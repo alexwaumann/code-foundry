@@ -119,14 +119,14 @@ func (h *Plugin) CallFrontend(ctx context.Context, req *connect.Request[v1.CallF
 		return nil, pageCallError(err)
 	}
 	out := pageActionResult(plugin.ActionResult{
-		Data: res.JSON, Message: res.Message, ExitCode: res.ExitCode, Question: res.Confirmation, Handover: res.Handover,
+		Data: res.JSON, Message: res.Message, ExitCode: res.ExitCode, Question: res.Confirmation,
 	})
 	out.Asked = res.Asked
 	return connect.NewResponse(out), nil
 }
 
 // pageActionResult is what an action did, the same for a plugin's page and a trusted HTML file.
-// The question and the handover are for the window.
+// The question is for the window.
 func pageActionResult(res plugin.ActionResult) *v1.CallFrontendResponse {
 	out := &v1.CallFrontendResponse{
 		Message: res.Message, DataJson: string(res.Data), ExitCode: int32(res.ExitCode), Asked: res.Question != nil,
@@ -136,13 +136,6 @@ func pageActionResult(res plugin.ActionResult) *v1.CallFrontendResponse {
 		if t := q.Thread; t != nil {
 			out.Confirmation.Thread = &v1.ThreadWork{Repo: t.Repo, Number: t.Number, Operation: t.Operation, Task: t.Task}
 		}
-	}
-	switch h := res.Handover; {
-	case h == nil:
-	case h.OpenURL != "":
-		out.Handover = &v1.Handover{Value: &v1.Handover_OpenUrl{OpenUrl: h.OpenURL}}
-	default:
-		out.Handover = &v1.Handover{Value: &v1.Handover_Copy{Copy: h.Copy}}
 	}
 	return out
 }

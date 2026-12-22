@@ -342,7 +342,7 @@ home directory; so must an unpacked release tarball you try):
   subscribes. Subscribe a test thread (`thread new --no-project --created-by=` as above):
   `code-foundry thread subscribe --id <thread> --plugin <name>/<source> --arg k=v`;
   `thread subscriptions --id <thread>` shows it; make the event happen (or a command that
-  fires it), then `code-foundry thread items --id <thread>` shows `wake: <title>`. The
+  fires it), then `code-foundry thread read <thread>` shows `wake: <title>`. The
   wake starts the stopped thread's Claude (one cheap turn): unsubscribe when done.
 - **Ask again.** The user's yes, secrets and the data dir outlive `plugin uninstall <name>`
   (for a dev plugin it removes only the link), so a reinstall or a new `plugin dev`

@@ -9,7 +9,7 @@ import { Charts } from "./charts.js";
 import { Empty, Time, useActions, useClock } from "./common.js";
 import { queueItems, summaries, updated } from "./dashboard.js";
 import { useBoard, useStatus, type Board as Lists } from "./data.js";
-import { filtered, groups, key, queues, sections, target, type Section } from "./model.js";
+import { address, filtered, groups, key, queues, sections, target, type Section } from "./model.js";
 
 export function Queue({ hosted }: { hosted: boolean }) {
   const { data, error } = useBoard();
@@ -219,7 +219,7 @@ function Board({ data, hosted }: { data: Lists; hosted: boolean }) {
         const { search, section } = item;
         return <div className="cap muted text-caption">
           Showing {matches[section].length} of {summary[section].count}
-          {search && <button {...nav} className="text-link" onClick={() => void run("search", () => view.invoke("pr.search.open", { kind: search }))}>
+          {search && <button {...nav} className="text-link" onClick={() => void run("search", () => view.invoke("url.open", { url: search }))}>
             See all on GitHub <ExternalLink /></button>}
         </div>;
       }
@@ -227,7 +227,7 @@ function Board({ data, hosted }: { data: Lists; hosted: boolean }) {
       const layout = layouts.get(item.section)!;
       const next = items.ids[index + 1];
       const last = !next || items.entries.get(next)?.kind === "section";
-      const external = () => void run("github", () => view.invoke("pr.github.open", target(pr)));
+      const external = () => void run("github", () => view.invoke("url.open", { url: address(target(pr)) }));
       return <button {...nav} className={"queue-row text-body" + (last ? " last" : "")} style={layout.style}
         data-quiet={item.section === "reviewed" || (item.section === "merged" && !involved)}
         aria-description={[key(pr), pr.author?.login, involved && "involving you", pr.partial && "partial data"].filter(Boolean).join(", ")}

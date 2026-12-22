@@ -41,8 +41,8 @@ func TestPaneCollapse(t *testing.T) {
 		if !collapsed(f, "p-right") || res.Message != "collapsed pane p-right" {
 			t.Fatalf("collapsed %v, %q", collapsed(f, "p-right"), res.Message)
 		}
-		if show := f.must(t, fromCLI, "layout.show", nil).Message; !strings.Contains(show, "pane p-right (collapsed)") {
-			t.Errorf("layout show does not mark it:\n%s", show)
+		if show := f.must(t, fromCLI, "layout.get", nil).Message; !strings.Contains(show, "pane p-right (collapsed)") {
+			t.Errorf("layout get does not mark it:\n%s", show)
 		}
 		res = f.must(t, fromCLI, "pane.collapse", map[string]string{"pane": "p-right", "on": "true"})
 		if !strings.HasSuffix(res.Message, "(nothing changed)") {

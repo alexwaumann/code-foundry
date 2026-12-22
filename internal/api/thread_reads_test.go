@@ -121,7 +121,7 @@ func threadReads() []pageReadCase {
 				Repeat: true, Note: "then <ship>", CreatedAt: readAt, FiredCount: 2, LastFiredAt: readAt})
 			p.threads.PutSubscription(thread.Subscription{ID: "sub-2", SubscriberID: lead.ID, TargetKind: thread.TargetThread, TargetID: tabThread, Condition: thread.CondSettled})
 		})},
-		{op: "thread.snooze-events", name: "full", args: `{` + id + `}`, set: with(func(p *operationPages) {
+		{op: "thread.snooze.events", name: "full", args: `{` + id + `}`, set: with(func(p *operationPages) {
 			p.threads.Events = thread.SnoozeEvents{RecentPlugins: []string{"ci/deploy"},
 				PullRequests: []thread.SnoozePullRequest{{Target: "o/r#7", Number: 7, Title: "Fix <it>", Conditions: []thread.Condition{thread.CondMerged}}},
 				Plugins:      []thread.PluginSource{{Target: "ci/deploy", Title: "Deploy", PluginName: "CI", Args: map[string]string{"env": "prod"}}}}
@@ -157,7 +157,6 @@ func threadReads() []pageReadCase {
 				{ProjectID: "p-1", ProjectName: "One", Outcome: thread.PlacementRefused, Path: "/w/one", Branch: "topic", Message: "it is <in use>"},
 			}})
 		}},
-		{op: "thread.pull-request-owner", name: "itself", args: `{` + id + `,"repo":"O/R","number":7}`, set: threads},
 		{op: "thread.removed", name: "full", args: `{}`, watch: true, set: with(func(p *operationPages) {
 			p.threads.Now = func() time.Time { return readAt }
 			_ = p.threads.Remove(p.t.Context(), tabThread)

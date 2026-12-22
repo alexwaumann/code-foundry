@@ -648,6 +648,11 @@ declare module "@cf/view" {
       id: string;
       label: string;
       disabled?: boolean;
+      /**
+       * Text that the app copies when the item is chosen, before `onSelect`: up to 1,000 characters.
+       * `copyText` cannot do it there, since the click was in the app's menu and not in the page.
+       */
+      copy?: string;
       /** A tab-menu selection can start one synchronous privileged call. */
       onSelect: () => void;
   }
@@ -657,7 +662,7 @@ declare module "@cf/view" {
        * once. For a page with a clear step of its own, such as a button that says "Merge now", or a
        * user who asked for no question. Leave it out otherwise, and the app's dialog asks. It is
        * still an action: it needs the click. What else there is to ask is asked: a second question,
-       * about uncommitted work, which thread gets the work, where a link leads.
+       * about uncommitted work, or which thread gets the work.
        */
       yes?: boolean;
   }
@@ -1148,6 +1153,11 @@ declare module "@cf/view" {
    * watches, and none between two commits or with an empty side.
    */
   export function useComparison(target: ComparisonTarget | null): ComparisonState;
+  /** A pull request at one head commit. */
+  interface PullRequestRevision extends PullRequestTarget {
+      /** The full commit. */
+      headSha: string;
+  }
   /** A pull request's patch. Give both commits of the `commit` of "pr.detail": the same head has another patch when its base moves. */
   export interface PullRequestDiffTarget extends PullRequestRevision {
       baseSha?: string;
@@ -1194,7 +1204,8 @@ declare module "@cf/view" {
   /**
    * Copies text to the clipboard and resolves to whether it did. WebKit allows it only for a few
    * seconds after a click or a key press in the page, so have the text ready, or nearly. It
-   * leaves the focus and what is selected alone.
+   * leaves the focus and what is selected alone. A page without a build step has it as
+   * `cf.copyText`.
    */
   export function copyText(text: string): Promise<boolean>;
   export interface MarkdownProps {
@@ -1303,9 +1314,9 @@ declare module "@cf/view" {
   /** Why a call of a page failed, the same list for every call. Treat one you do not know as "failed": a later app may have more. */
   export type PageErrorCode = "invalid" | "not-found" | "changed" | "unavailable" | "timeout" | "too-large" | "too-many" | "cancelled" | "declined" | "confirmation-required" | "gesture" | "untrusted" | "failed";
   /** The reads a page can also watch. */
-  export type WatchName = "action.get" | "action.last" | "action.list" | "action.run.get" | "action.run.output" | "action.runs" | "backdrop.list" | "daemon.capabilities" | "dictation.status" | "ember.archive.list" | "ember.board" | "ember.followup.list" | "ember.memory.list" | "ember.request.list" | "ember.request.messages" | "ember.status" | "ember.task" | "ember.task.versions" | "file.stat" | "git.changes" | "git.operation.get" | "git.operation.output" | "git.operations" | "git.refs" | "git.worktree" | "git.worktrees" | "memory.get" | "notification.get" | "notification.list" | "plugin.browse" | "plugin.environment" | "plugin.get" | "plugin.installs" | "plugin.list" | "plugin.logs" | "plugin.menu" | "pr.branch" | "pr.checks" | "pr.dashboard" | "pr.detail" | "pr.get" | "pr.reviewers" | "pr.viewer" | "project.get" | "project.list" | "repo.activity" | "search.activity" | "search.get" | "search.recent" | "settings.file" | "settings.get" | "settings.schema" | "skill.installed" | "skill.registries" | "skill.search" | "terminal.get" | "terminal.list" | "terminal.text" | "theme.check" | "theme.get" | "theme.list" | "thread.agents" | "thread.checkouts" | "thread.commands" | "thread.get" | "thread.list" | "thread.mcp" | "thread.pending" | "thread.removed" | "thread.subscriptions" | "thread.transcript" | "thread.usage" | "update.get" | "workspace.get" | "workspace.list";
+  export type WatchName = "action.get" | "action.last" | "action.list" | "action.run.get" | "action.run.output" | "action.runs" | "backdrop.list" | "daemon.capabilities" | "dictation.status" | "ember.archive.list" | "ember.board" | "ember.followup.list" | "ember.memory.list" | "ember.request.list" | "ember.request.messages" | "ember.status" | "ember.task.get" | "ember.task.versions" | "file.stat" | "git.changes" | "git.operation.get" | "git.operation.output" | "git.operations" | "git.refs" | "git.worktree" | "git.worktrees" | "memory.get" | "notification.get" | "notification.list" | "plugin.browse" | "plugin.environment" | "plugin.get" | "plugin.installs" | "plugin.list" | "plugin.logs" | "plugin.menu" | "pr.branch" | "pr.checks" | "pr.dashboard" | "pr.detail" | "pr.get" | "pr.reviewers" | "pr.viewer" | "project.get" | "project.list" | "repo.activity" | "search.get" | "search.recent" | "settings.file" | "settings.get" | "settings.schema" | "skill.installed" | "skill.registries" | "skill.search" | "terminal.get" | "terminal.list" | "terminal.text" | "theme.check" | "theme.get" | "theme.list" | "thread.agents" | "thread.checkouts" | "thread.commands" | "thread.get" | "thread.list" | "thread.mcp" | "thread.pending" | "thread.removed" | "thread.subscriptions" | "thread.transcript" | "thread.usage" | "update.get" | "workspace.get" | "workspace.list";
   /** What a page may ask for ahead of the read or watch that needs it. */
-  export type PrefetchName = "action.get" | "action.last" | "action.list" | "action.run.get" | "action.run.output" | "action.runs" | "backdrop.list" | "backdrop.read" | "daemon.capabilities" | "dictation.status" | "ember.archive.list" | "ember.board" | "ember.followup.list" | "ember.memory.list" | "ember.request.list" | "ember.request.messages" | "ember.status" | "ember.task" | "ember.task.versions" | "file.stat" | "git.changes" | "git.commit" | "git.operation.get" | "git.operation.output" | "git.operations" | "git.refs" | "git.worktree" | "git.worktrees" | "memory.get" | "notification.get" | "notification.list" | "plugin.browse" | "plugin.environment" | "plugin.get" | "plugin.installs" | "plugin.list" | "plugin.logs" | "plugin.menu" | "pr.branch" | "pr.checks" | "pr.dashboard" | "pr.detail" | "pr.diff" | "pr.file" | "pr.get" | "pr.reviewers" | "pr.viewer" | "project.get" | "project.list" | "repo.activity" | "search.activity" | "search.get" | "search.recent" | "settings.file" | "settings.get" | "settings.schema" | "skill.installed" | "skill.registries" | "skill.search" | "terminal.get" | "terminal.list" | "terminal.text" | "theme.check" | "theme.get" | "theme.list" | "thread.agents" | "thread.checkouts" | "thread.commands" | "thread.get" | "thread.list" | "thread.mcp" | "thread.pending" | "thread.removed" | "thread.subscriptions" | "thread.transcript" | "thread.usage" | "update.get" | "workspace.get" | "workspace.list";
+  export type PrefetchName = "action.get" | "action.last" | "action.list" | "action.run.get" | "action.run.output" | "action.runs" | "backdrop.list" | "backdrop.read" | "daemon.capabilities" | "dictation.status" | "ember.archive.list" | "ember.board" | "ember.followup.list" | "ember.memory.list" | "ember.request.list" | "ember.request.messages" | "ember.status" | "ember.task.get" | "ember.task.versions" | "file.stat" | "git.changes" | "git.commit" | "git.operation.get" | "git.operation.output" | "git.operations" | "git.refs" | "git.worktree" | "git.worktrees" | "memory.get" | "notification.get" | "notification.list" | "plugin.browse" | "plugin.environment" | "plugin.get" | "plugin.installs" | "plugin.list" | "plugin.logs" | "plugin.menu" | "pr.branch" | "pr.checks" | "pr.dashboard" | "pr.detail" | "pr.diff" | "pr.file" | "pr.get" | "pr.reviewers" | "pr.viewer" | "project.get" | "project.list" | "repo.activity" | "search.get" | "search.recent" | "settings.file" | "settings.get" | "settings.schema" | "skill.installed" | "skill.registries" | "skill.search" | "terminal.get" | "terminal.list" | "terminal.text" | "theme.check" | "theme.get" | "theme.list" | "thread.agents" | "thread.checkouts" | "thread.commands" | "thread.get" | "thread.list" | "thread.mcp" | "thread.pending" | "thread.removed" | "thread.subscriptions" | "thread.transcript" | "thread.usage" | "update.get" | "workspace.get" | "workspace.list";
   /** Every read: what it takes, and its result. */
   export interface ReadTypes {
       /** One action. */
@@ -1387,12 +1398,12 @@ declare module "@cf/view" {
       /** The icon of one of them, or of Finder. An editor whose icon cannot be read is not-found. */
       "editor.icon": [
           {
-              /** The app's bundle id, as editor.list gives it, or com.apple.finder. */
-              bundle: string;
+              /** Its bundle id, as editor.list gives it, or com.apple.finder. */
+              app: string;
           },
           AppIcon
       ];
-      /** The editors installed on this Mac that the app can open a folder or a file in. */
+      /** The editors installed on this Mac, which editor.open can open a file or a folder in. */
       "editor.list": [
           {
               /** Looks again, for one that was installed since the app last looked. Only when the user asks for it. */
@@ -1502,12 +1513,10 @@ declare module "@cf/view" {
           },
           EmberMessagePage
       ];
-      /** What resetting Ember would clear, and what has to end before it can. Only the user resets it, in Settings. */
-      "ember.reset.review": [Record<string, never>, EmberResetSummary];
       /** Whether Ember is on, how full its chat is, how many tasks it has in each state and what keeping its memory has cost. contextTokens moves at the end of every turn. */
       "ember.status": [Record<string, never>, EmberState];
       /** One of Ember's tasks, as ember.board has it. */
-      "ember.task": [
+      "ember.task.get": [
           {
               /** The task's id, as ember.board gives it: t- and 8 hex digits. */
               id: string;
@@ -1927,8 +1936,6 @@ declare module "@cf/view" {
           },
           GitHubRepositories
       ];
-      /** Whether the agent searches now, and whether a result waits that the user has not seen. A step or a hit of a search does not move it. */
-      "search.activity": [Record<string, never>, SearchActivityState];
       /** One search: what the agent does, what it has found and its answer. A watch of one that runs follows it step by step, at most ten times a second. It is not-found once the user removes it. */
       "search.get": [
           {
@@ -1967,8 +1974,8 @@ declare module "@cf/view" {
               /** Words that all have to be in the name, the description, the keywords or the author. Everything by name if left out. */
               query?: string;
               kind?: SkillKind;
-              /** enterprise or community. All of them if left out. */
-              tier?: SkillTier;
+              /** All of them if left out. */
+              tier?: SkillSearchTier;
               /** 50 if left out, 500 at most. */
               limit?: number;
               /** next of the page before, with the same other arguments. If that page's last entry is at another place by now, the error is changed: start again without it. */
@@ -1979,7 +1986,13 @@ declare module "@cf/view" {
       /** One terminal. */
       "terminal.get": [TerminalTarget, Terminal];
       /** The app's terminals, oldest first: shells, actions, plugins' and skills' own, also those that have exited and are still shown. The command that runs in a shell is not among what it tells, since its arguments can hold a secret. */
-      "terminal.list": [Record<string, never>, TerminalListResult];
+      "terminal.list": [
+          {
+              /** Only the terminals that this plugin owns. */
+              plugin?: string;
+          },
+          TerminalListResult
+      ];
       /** What a terminal shows, as plain text: its screen, or more rows of what scrolled off it. A watch has it at most about ten times a second. Reading and watching leave the terminal as it is: neither resizes it, wakes it or keeps it open. */
       "terminal.text": [
           {
@@ -2110,17 +2123,6 @@ declare module "@cf/view" {
           },
           PromptList
       ];
-      /** Which thread a pull request of a thread comes from: itself, or one that it or another one made. */
-      "thread.pull-request-owner": [
-          {
-              /** The thread that has the pull request among its linkedPullRequests. */
-              id: string;
-              /** owner/name */
-              repo: string;
-              number: number;
-          },
-          PullRequestOwner
-      ];
       /** The threads that were removed in the last 24 hours, the latest first, with what they reported and cost. Those from before the app last started are forgotten. */
       "thread.removed": [Record<string, never>, RemovedThreads];
       /** Searches the names of threads and what was said in them. */
@@ -2134,8 +2136,8 @@ declare module "@cf/view" {
               children?: Inclusion;
               /** What subagents said is not searched otherwise. */
               subagents?: Inclusion;
-              /** Threads that a plugin keeps for itself are not searched otherwise. */
-              owned?: Inclusion;
+              /** Only the threads that the plugin of this name keeps for itself, or those of every plugin for *. They are not searched otherwise. */
+              plugin?: string;
               /** At most this many hits in all, and this many names, up to 500. 50 if left out. */
               limit?: number;
               /** At most this many hits of one thread. 5 if left out. */
@@ -2144,7 +2146,7 @@ declare module "@cf/view" {
           ThreadSearchResult
       ];
       /** What a thread can be snoozed until, as the app's menu lists it. It may ask GitHub about the thread's pull requests. */
-      "thread.snooze-events": [
+      "thread.snooze.events": [
           {
               /** The thread's id. A plugin's page in a thread's tab has it from its view. */
               id: string;
@@ -2251,15 +2253,17 @@ declare module "@cf/view" {
           },
           NavigationResult
       ];
-      /** Opens a file or a folder in the user's editor, as the app's own Open in editor does. Nothing at the path is not-found. What file.stat refuses is invalid, and so is a file in a temp folder. Changes no watch: the result does not wait. */
+      /** Opens a file or a folder in the user's editor, or in another that is installed, as the app's own Open in does. Nothing at the path is not-found. What file.stat refuses is invalid, and so is a file in a temp folder. Changes no watch: the result does not wait. */
       "editor.open": [
           {
               /** Absolute, or relative to base. A path that is ~ or begins with ~/ is in the home folder. Any other ~ is a plain character. */
               path: string;
               /** The folder a relative path starts from, such as a checkout's: absolute, or with ~ as in path. A relative path needs it, since a page has no folder of its own. Any other path ignores it. */
               base?: string;
-              /** The line to go to, counted from 1, if the editor takes one. Nothing for a folder. */
+              /** The line to go to, counted from 1, if the editor takes one. Nothing for a folder, and nothing with app. */
               line?: number;
+              /** The bundle id of the editor to open it with, as editor.list gives it. No other app is opened. Without one it is the editor that the user has set. */
+              app?: string;
           },
           null
       ];
@@ -2308,8 +2312,6 @@ declare module "@cf/view" {
           },
           null
       ];
-      /** Copies the host's branch name for the expected head. Changes no watch: the result does not wait. */
-      "pr.branch.copy": [PullRequestRevision, null];
       /** Ticks or clears a task in the description. The result waits for the page's watches of pr.branch, pr.dashboard, pr.detail, pr.get. */
       "pr.checkbox": [
           {
@@ -2349,20 +2351,6 @@ declare module "@cf/view" {
       ];
       /** Turns the pull request back into a draft. The result waits for the page's watches of pr.branch, pr.dashboard, pr.detail, pr.get. */
       "pr.draft": [PullRequestTarget, null];
-      /** Opens the pull request on GitHub. Changes no watch: the result does not wait. */
-      "pr.github.open": [PullRequestTarget, null];
-      /** Copies the pull request's link. Changes no watch: the result does not wait. */
-      "pr.link.copy": [PullRequestTarget, null];
-      /** Opens a link found in this pull request. Other sites require a host prompt. Changes no watch: the result does not wait. */
-      "pr.link.open": [
-          {
-              /** owner/name */
-              repo: string;
-              number: number;
-              url: string;
-          },
-          null
-      ];
       /** Merges the pull request if its head is still the commit shown. The result waits for the page's watches of pr.branch, pr.dashboard, pr.detail, pr.get, repo.activity. */
       "pr.merge": [
           {
@@ -2411,13 +2399,6 @@ declare module "@cf/view" {
           },
           null
       ];
-      /** Opens the dashboard's project search on GitHub. Changes no watch: the result does not wait. */
-      "pr.search.open": [
-          {
-              kind: ProjectSearch;
-          },
-          null
-      ];
       /** Opens the pull request in a tab. Changes no watch: the result does not wait. */
       "pr.show": [PullRequestTarget, NavigationResult];
       /** Asks a thread the user picks about the pull request. The result waits for the page's watches of thread.get, thread.list, thread.transcript. */
@@ -2448,18 +2429,30 @@ declare module "@cf/view" {
           },
           NavigationResult
       ];
-      /** Starts the user's shell in a new terminal and takes them to its tab. It belongs to the thread, or without one to the checkout that cwd is in. A page types nothing into it: a command that the user is to run goes in their composer (composer.stage) or on their clipboard. The result waits for the page's watches of terminal.get, terminal.list. */
+      /** Starts the user's shell in a new terminal and takes them to its tab. It belongs to the thread, or without one to the checkout that cwd is in. A plugin's page types nothing into it: a command that the user is to run goes in their composer (composer.stage) or on their clipboard. The result waits for the page's watches of terminal.get, terminal.list. */
       "terminal.new": [
           {
               /** The id of the thread that it belongs to. A plugin's page in a thread's tab may leave it out, and it is then the tab's thread. Any other page names one, or a cwd. */
               thread?: string;
               /** The folder it starts in, an absolute path. The thread's checkout if left out. Without a thread it has to be in a checkout of one of the user's projects. */
               cwd?: string;
+              /** A command line that is typed into the shell once it has printed its prompt, then Return. The shell stays open after it. Only an HTML page may give it. A plugin runs a command with its own program. */
+              run?: string;
+              /** false: open its tab and leave the user where they are. If left out, they are taken there if they clicked. */
+              focus?: boolean;
           },
           Terminal | null
       ];
       /** Opens a terminal's tab, or shows the one it has. A thread's quick terminal opens under its thread. Changes no watch: the result does not wait. */
-      "terminal.open": [TerminalTarget, NavigationResult];
+      "terminal.open": [
+          {
+              /** The terminal's id, as terminal.list gives it. */
+              id: string;
+              /** false: open its tab and leave the user where they are. If left out, they are taken there if they clicked. */
+              focus?: boolean;
+          },
+          NavigationResult
+      ];
       /** Archives the thread, or unarchives it. Archiving a thread that works ends its turn, but for one that archives itself, which is archived when its turn ends and is among deferred. The result waits for the page's watches of terminal.get, terminal.list, thread.get, thread.list. */
       "thread.archive": [
           {
@@ -2475,6 +2468,8 @@ declare module "@cf/view" {
           {
               /** The thread's id. A plugin's page in a thread's tab has it from its view. */
               id: string;
+              /** false: open its tab and leave the user where they are. If left out, they are taken there if they clicked. */
+              focus?: boolean;
           },
           NavigationResult
       ];
@@ -2742,7 +2737,7 @@ declare module "@cf/view" {
   /** DictationModel is the speech model. */
   export interface DictationModel {
       name: string;
-      sizeBytes: number;
+      size: number;
       downloaded: boolean;
       /** Left out when none runs. */
       download?: DictationDownload;
@@ -2805,7 +2800,7 @@ declare module "@cf/view" {
   export interface EmberArchive {
       id: string;
       /** When Ember was reset. */
-      at?: string;
+      archivedAt?: string;
       messages: number;
   }
   /** EmberArchivePage is ember.archive.read's result. */
@@ -2818,7 +2813,7 @@ declare module "@cf/view" {
   }
   /** EmberArchivedMessage is a message of such a chat. */
   export interface EmberArchivedMessage {
-      at?: string;
+      createdAt?: string;
       /** The user's. Any other is Ember's. */
       user: boolean;
       text: string;
@@ -2834,7 +2829,7 @@ declare module "@cf/view" {
       /** What wakes Ember at a certain time, the next one first. */
       timers: EmberTimer[];
   }
-  /** EmberTaskSummary is a task of ember.board, and ember.task's result. */
+  /** EmberTaskSummary is a task of ember.board, and ember.task.get's result. */
   export interface EmberTaskSummary {
       id: string;
       title: string;
@@ -2869,10 +2864,8 @@ declare module "@cf/view" {
       state?: ThreadState;
       status?: ThreadStatus;
       statusReason?: string;
-      /** Of its last report. finished: its turn ended without one, and reportSummary is how its last message begins. Left out if there is none since the task was last changed. */
-      reportStatus?: ThreadReportStatus;
-      reportSummary?: string;
-      reportAt?: string;
+      /** Its last report, as thread.get has it. Left out if there is none since the task was last changed. */
+      report?: ThreadReport;
       createdAt?: string;
       lastActivityAt?: string;
       archived: boolean;
@@ -2893,6 +2886,17 @@ declare module "@cf/view" {
   export type ThreadState = "starting" | "connected" | "closing" | "disconnected";
   /** ThreadStatus is what a thread is doing. */
   export type ThreadStatus = "busy" | "idle" | "attention" | "error";
+  /** ThreadReport is what a thread says about its task, for the one that made it. */
+  export interface ThreadReport {
+      /** finished is the app's own: its turn ended without a report, and summary is the start of its last message. */
+      status: ThreadReportStatus;
+      summary?: string;
+      /** What else it reported, a JSON object of up to 16 KiB. Select the other fields when you do not read it. */
+      data?: unknown;
+      createdAt?: string;
+      /** It is about an earlier turn. */
+      stale?: boolean;
+  }
   /** ThreadReportStatus is how a thread's task went, in its own words. */
   export type ThreadReportStatus = "done" | "blocked" | "failed" | "progress" | "finished";
   /** EmberWorkerSetup is a thread's setup in short. */
@@ -2918,8 +2922,8 @@ declare module "@cf/view" {
       state?: ThreadState;
       status?: ThreadStatus;
       statusReason?: string;
-      reportStatus?: ThreadReportStatus;
-      reportSummary?: string;
+      /** As that of the task's own thread. */
+      report?: ThreadReport;
       lastActivityAt?: string;
       /** 1 for a thread that the task's own thread made. */
       depth: number;
@@ -2972,7 +2976,7 @@ declare module "@cf/view" {
   }
   /** EmberFollowUpEvent is something that happened to a follow-up. */
   export interface EmberFollowUpEvent {
-      at?: string;
+      createdAt?: string;
       /** A state that it came to, or else what was done with it. */
       kind: EmberFollowUpEventKind;
       text?: string;
@@ -3033,7 +3037,7 @@ declare module "@cf/view" {
   }
   /** EmberRecord is one thing on record with Ember. */
   export interface EmberRecord {
-      at?: string;
+      createdAt?: string;
       /** user, origin, follow-up and decision are messages of the user's, reply is Ember's, and answer is what the user chose when asked. report is a thread's about its task, and version is an earlier result of a task. */
       kind: EmberRecordKind;
       text: string;
@@ -3086,7 +3090,7 @@ declare module "@cf/view" {
   /** EmberMessage is a message of the user's to Ember. */
   export interface EmberMessage {
       itemId: string;
-      at?: string;
+      createdAt?: string;
       text: string;
       /** The paths of the files that came with it. */
       attachments: string[];
@@ -3098,30 +3102,6 @@ declare module "@cf/view" {
   }
   /** EmberMessageKind is what a message is to its request. */
   export type EmberMessageKind = "origin" | "follow-up" | "decision";
-  /** EmberResetSummary is ember.reset.review's result. */
-  export interface EmberResetSummary {
-      enabled: boolean;
-      threadId?: string;
-      /** These go to an archive. The rest is cleared. */
-      messages: number;
-      memories: number;
-      requests: number;
-      tasks: number;
-      /** Those that are scheduled. */
-      followUps: number;
-      /** Follow-ups that wait for an answer. */
-      questions: number;
-      timers: number;
-      proposals: number;
-      /** What works for Ember now. With any of these it cannot be reset. */
-      blockers: EmberResetBlocker[];
-  }
-  /** EmberResetBlocker is something that has to end before a reset. */
-  export interface EmberResetBlocker {
-      title: string;
-      detail: string;
-      threadId?: string;
-  }
   /** EmberState is ember.status's result. */
   export interface EmberState {
       /** The setting ember.enabled. */
@@ -3156,7 +3136,7 @@ declare module "@cf/view" {
   /** EmberUse is the tokens and the cost of one or more calls. */
   export interface EmberUse {
       /** When the last of them was. */
-      at?: string;
+      lastUsedAt?: string;
       calls: number;
       /** With those that were cached. */
       inputTokens: number;
@@ -3406,9 +3386,9 @@ declare module "@cf/view" {
       text: string;
       ranges: TextRange[];
       /** The line begins before text. */
-      cutStart: boolean;
+      truncatedStart: boolean;
       /** It goes on after it. */
-      cutEnd: boolean;
+      truncatedEnd: boolean;
   }
   /** TextRange is a match in a text. */
   export interface TextRange {
@@ -3830,7 +3810,7 @@ declare module "@cf/view" {
       /** Its buttons, the main one first. */
       actions: NotificationAction[];
       /** Dismissed, withdrawn and resolved ones are closed. */
-      status: NotificationStatus;
+      state: NotificationState;
       /** The user saw it since it last arrived. */
       seen?: boolean;
       /** When its source wanted it shown, if not at once. */
@@ -3870,8 +3850,8 @@ declare module "@cf/view" {
       /** Can be "". */
       value: string;
   }
-  /** NotificationStatus is where a notification is. */
-  export type NotificationStatus = "shown" | "snoozed" | "scheduled" | "dismissed" | "withdrawn" | "resolved";
+  /** NotificationState is where a notification is. */
+  export type NotificationState = "shown" | "snoozed" | "scheduled" | "dismissed" | "withdrawn" | "resolved";
   /** Notifications is notification.list's result. */
   export interface Notifications {
       /** Those shown first: the time-sensitive ones, then the newest. Then those that come later, the next one first. */
@@ -4181,7 +4161,7 @@ declare module "@cf/view" {
   export interface PluginLogLine {
       /** Grows by one a line, and starts at 1 again when the app's daemon does. */
       seq: number;
-      at?: string;
+      createdAt?: string;
       /** log and stderr are the plugin's, build is its build's, host is the app's. */
       source: PluginLogSource;
       /** Of a line that the plugin logged. */
@@ -4191,7 +4171,7 @@ declare module "@cf/view" {
   /** PluginLogSource is who wrote a line of a plugin's log. */
   export type PluginLogSource = "log" | "stderr" | "build" | "host";
   /** PluginLogLevel is how bad a logged line is. */
-  export type PluginLogLevel = "debug" | "info" | "warn" | "error";
+  export type PluginLogLevel = "debug" | "info" | "warning" | "error";
   /** PluginMenuList is plugin.menu's result. */
   export interface PluginMenuList {
       /** One for each plugin that offers a command here, by display name. */
@@ -4365,14 +4345,6 @@ declare module "@cf/view" {
    * protection and checks.
    */
   export type MergeStatus = "behind" | "blocked" | "clean" | "dirty" | "has-hooks" | "unknown" | "unstable" | "draft";
-  /** PullRequestRevision names a pull request at one head commit. */
-  export interface PullRequestRevision {
-      /** owner/name */
-      repo: string;
-      number: number;
-      /** The full commit. */
-      headSha: string;
-  }
   /** PullRequestChecks is pr.checks's result: the checks of a pull request's head. */
   export interface PullRequestChecks {
       /** owner/name */
@@ -4770,8 +4742,6 @@ declare module "@cf/view" {
       /** Asked already. */
       requested: boolean;
   }
-  /** ProjectSearch is one of the dashboard's two searches. */
-  export type ProjectSearch = "open" | "merged";
   /** PullRequestTaskKind is something a pull request needs done. */
   export type PullRequestTaskKind = "checks" | "review" | "conversations" | "conflicts" | "behind" | "review-request";
   /** Viewer is pr.viewer's result: who is signed in to GitHub. */
@@ -4893,19 +4863,6 @@ declare module "@cf/view" {
       /** How many match on GitHub. */
       total: number;
   }
-  /** SearchActivityState is search.activity's result. */
-  export interface SearchActivityState {
-      /** How many searches run. */
-      running: number;
-      /** The newest of them. */
-      runningId?: string;
-      /** The one that ended last and that the user has not looked at. */
-      unseenId?: string;
-      unseenStatus?: SearchStatus;
-      unseenHits: number;
-  }
-  /** SearchStatus is how an agent's search is. */
-  export type SearchStatus = "running" | "done" | "failed" | "cancelled";
   /**
    * SearchEntry is one search. One with the mode find has its id, query, createdAt and
    * findHits, and nothing of the rest.
@@ -4917,7 +4874,7 @@ declare module "@cf/view" {
       query: string;
       createdAt?: string;
       endedAt?: string;
-      status?: SearchStatus;
+      state?: SearchState;
       /** Why it failed, or how it was cut short. */
       error?: string;
       /** Markdown, in which [2] stands for the hit with n 2. */
@@ -4942,6 +4899,8 @@ declare module "@cf/view" {
   }
   /** SearchMode is what sort of search it is. */
   export type SearchMode = "agent" | "find";
+  /** SearchState is how an agent's search is. */
+  export type SearchState = "running" | "done" | "failed" | "cancelled";
   /** SearchHit is a message that the agent found. */
   export interface SearchHit {
       n: number;
@@ -4954,7 +4913,7 @@ declare module "@cf/view" {
       /** The message's number in its thread. */
       ordinal: number;
       speaker?: SearchSpeaker;
-      itemCreatedAt?: string;
+      createdAt?: string;
       quote: string;
       why: string;
       opened: boolean;
@@ -5190,6 +5149,8 @@ declare module "@cf/view" {
       /** What was left out of it, and why. */
       issues: string[];
   }
+  /** SkillSearchTier is a tier that has marketplaces to search. */
+  export type SkillSearchTier = "enterprise" | "community";
   /** SkillSearchResult is skill.search's result. */
   export interface SkillSearchResult {
       items: SkillEntry[];
@@ -5441,7 +5402,7 @@ declare module "@cf/view" {
       effort?: string;
       /** The thread's turn does not wait for it. */
       background?: boolean;
-      status: ThreadAgentStatus;
+      state: ThreadAgentState;
       /** What it does now, or did last. */
       activity?: string;
       lastTool?: string;
@@ -5464,8 +5425,8 @@ declare module "@cf/view" {
       unpriced?: boolean;
       usage?: ThreadTokens;
   }
-  /** ThreadAgentStatus is how far a subagent is. */
-  export type ThreadAgentStatus = "running" | "done" | "failed";
+  /** ThreadAgentState is how far a subagent is. */
+  export type ThreadAgentState = "running" | "done" | "failed";
   /** ThreadTokens is how many tokens were used. */
   export interface ThreadTokens {
       /** How many requests to the model. Left out where they are not counted. */
@@ -5534,7 +5495,7 @@ declare module "@cf/view" {
       /** There is nothing at path. */
       missing?: boolean;
       /** The worktree was made for the thread. When it is missing, the next start makes it again. */
-      worktreeMode?: boolean;
+      createdWorktree?: boolean;
       /** The branch it was made for. */
       createdBranch?: string;
       /** Another branch than that one is checked out now. */
@@ -5730,13 +5691,13 @@ declare module "@cf/view" {
       /** name names the branch, fetch gets what it starts from, worktree makes a checkout and start starts Claude. */
       kind: ThreadSetupStepKind;
       /** warning: it failed, and the setup went on without it. */
-      status: ThreadSetupStepStatus;
+      state: ThreadSetupStepState;
       projectId?: string;
       projectName?: string;
       /** What is fetched, or what the worktree starts from. */
       ref?: string;
-      /** How old the local copy of ref is that was used because fetching failed. */
-      refAt?: string;
+      /** The date of the newest commit in the local copy of ref, which was used because fetching failed. */
+      refCommittedAt?: string;
       branch?: string;
       /** The branch was there already. */
       existing?: boolean;
@@ -5747,8 +5708,8 @@ declare module "@cf/view" {
   }
   /** ThreadSetupStepKind is what a step of a thread's setup does. */
   export type ThreadSetupStepKind = "name" | "fetch" | "worktree" | "start";
-  /** ThreadSetupStepStatus is how a step of a thread's setup went. */
-  export type ThreadSetupStepStatus = "pending" | "running" | "done" | "warning" | "failed";
+  /** ThreadSetupStepState is how a step of a thread's setup went. */
+  export type ThreadSetupStepState = "pending" | "running" | "done" | "warning" | "failed";
   /** LinkedPullRequest is a pull request of a thread. */
   export interface LinkedPullRequest {
       /** owner/name */
@@ -5765,17 +5726,6 @@ declare module "@cf/view" {
   }
   /** LinkedPullRequestRole is what a pull request is to a thread. */
   export type LinkedPullRequestRole = "review";
-  /** ThreadReport is what a thread says about its task, for the one that made it. */
-  export interface ThreadReport {
-      /** finished is the app's own: its turn ended without a report, and summary is the start of its last message. */
-      status: ThreadReportStatus;
-      summary?: string;
-      /** What else it reported, a JSON object of up to 16 KiB. Select the other fields when you do not read it. */
-      data?: unknown;
-      at?: string;
-      /** It is about an earlier turn. */
-      stale?: boolean;
-  }
   /** ThreadSnoozeEvent is what a thread is snoozed until. */
   export interface ThreadSnoozeEvent {
       /** A pull request or a plugin's event. */
@@ -5863,7 +5813,7 @@ declare module "@cf/view" {
       /** The message, Claude's text or thinking, the error, a command's output, a note, or what a compaction kept. */
       text?: string;
       /** Something in it is cut, which thread.item has whole. */
-      cut?: boolean;
+      truncated?: boolean;
       /** The text is about a request that failed, and not Claude's. */
       apiError?: boolean;
       message?: TranscriptMessage;
@@ -5918,7 +5868,7 @@ declare module "@cf/view" {
       toolUseId: string;
       name: string;
       /** failed: it returned an error, or it was cut off, which output then says. */
-      status: ToolCallStatus;
+      state: ToolCallState;
       /** What it was given, as the text of a JSON object. A cut one, and one still being written, is no whole object. */
       input?: string;
       /** What it returned, as Claude reads it. */
@@ -5928,8 +5878,8 @@ declare module "@cf/view" {
       /** That data, as JSON text. Only in thread.item. */
       result?: string;
   }
-  /** ToolCallStatus is how far a call of a tool is. */
-  export type ToolCallStatus = "running" | "done" | "failed";
+  /** ToolCallState is how far a call of a tool is. */
+  export type ToolCallState = "running" | "done" | "failed";
   /** TranscriptRequest is a permission or a question with its answer. */
   export interface TranscriptRequest {
       /** What an answer names it by. */
@@ -5943,9 +5893,9 @@ declare module "@cf/view" {
       displayName?: string;
       title?: string;
       description?: string;
-      /** What the tool would be given, as the text of a JSON object. It is cut where inputCut says so, and thread.item has all of it. */
+      /** What the tool would be given, as the text of a JSON object. It is cut where inputTruncated says so, and thread.item has all of it. */
       input?: string;
-      inputCut?: boolean;
+      inputTruncated?: boolean;
       /** The path it may not touch without being asked for. */
       blockedPath?: string;
       /** Why it has to be asked for. */
@@ -6146,7 +6096,7 @@ declare module "@cf/view" {
   /** MCPServer is an MCP server of a thread. */
   export interface MCPServer {
       name: string;
-      status: MCPServerStatus;
+      state: MCPServerState;
       /** What the server calls itself. */
       serverName?: string;
       version?: string;
@@ -6159,8 +6109,8 @@ declare module "@cf/view" {
       transport?: MCPTransport;
       tools: MCPTool[];
   }
-  /** MCPServerStatus is how an MCP server is. */
-  export type MCPServerStatus = "connected" | "failed" | "needs-auth" | "pending" | "disabled";
+  /** MCPServerState is how an MCP server is. */
+  export type MCPServerState = "connected" | "failed" | "needs-auth" | "pending" | "disabled";
   /** MCPTransport is how Claude Code talks to an MCP server. */
   export type MCPTransport = "stdio" | "http" | "sse" | "sdk" | "claudeai-proxy";
   /** MCPTool is a tool of an MCP server, with what the server says of it. */
@@ -6195,9 +6145,9 @@ declare module "@cf/view" {
       displayName?: string;
       title?: string;
       description?: string;
-      /** What the tool would be given, as the text of a JSON object. It is cut where inputCut says so, and thread.item has all of it. */
+      /** What the tool would be given, as the text of a JSON object. It is cut where inputTruncated says so, and thread.item has all of it. */
       input?: string;
-      inputCut?: boolean;
+      inputTruncated?: boolean;
       /** The path it may not touch without being asked for. */
       blockedPath?: string;
       /** Why it has to be asked for. */
@@ -6249,15 +6199,10 @@ declare module "@cf/view" {
       itemId: string;
       text: string;
       /** The text is cut, and thread.item has all of it. */
-      cut?: boolean;
+      truncated?: boolean;
       /** The text as the composer had it, with its tags. Left out of one that is cut. */
       composerText?: string;
-      sentAt?: string;
-  }
-  /** PullRequestOwner is thread.pull-request-owner's result. */
-  export interface PullRequestOwner {
-      /** The thread it comes from. That of the arguments when it has it from no other. */
-      threadId: string;
+      createdAt?: string;
   }
   /** RemovedThreads is thread.removed's result. */
   export interface RemovedThreads {
@@ -6342,7 +6287,7 @@ declare module "@cf/view" {
       /** Of what a subagent said: the toolUseId of the call that started the subagent. */
       parentToolUseId?: string;
   }
-  /** SnoozeChoices is thread.snooze-events's result. */
+  /** SnoozeChoices is thread.snooze.events's result. */
   export interface SnoozeChoices {
       /** The thread's open pull requests that something can still happen to, the newest first. */
       pullRequests: SnoozePullRequest[];
@@ -6485,8 +6430,7 @@ declare module "@cf/view" {
   export interface WorkspaceSummary {
       id: string;
       name: string;
-      /** Project ids. */
-      members: string[];
+      projectIds: string[];
       /** The user's own folder that it was made from, if it was. */
       rootPath?: string;
       /** That folder is not there now: it was moved or renamed. */

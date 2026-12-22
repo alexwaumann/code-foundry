@@ -299,10 +299,10 @@ components and type roles, Lucide's icons and the following `@cf/view` exports. 
 | `Diff`, `useComparison`, `usePullRequestDiff` | Read and draw a [diff](git.md#draw-a-diff). |
 | `Markdown` | Pass `text`. See [files](files.md) and [images and links](navigation.md#pr-detail-links). `onTask(item, checked)` receives the zero-based index and original text in `item`. While saving, `taskOverrides` is a `Map<number, boolean>` from index to checked, never a plain object. Clear it on source change. |
 | `useFind(ref, items)` | [Find](views.md#find-in-a-page) in items that are not drawn. |
-| `copyText(text)` | Copies text on a click or key press. See [files](files.md). |
+| `copyText(text)` | Copies text on a click or key press. See [files](files.md#copying). |
 | `usePreference(key, initial)` | A saved JSON value and setter. Keys share 8 KiB per page and context. |
 | `useSharedPreference(key, initial)` | The same for [all targets](views.md#keep-a-choice-for-all-files). |
-| `useDraft(key, initial)` | A value and setter for temporary tab state such as a filter. Keys share 800 KiB in memory. Keep drafts small as each change sends the whole object. |
+| `useDraft(key, initial)` | A value and setter for temporary tab state (a filter). Keys share 800 KiB in memory. Keep drafts small: each change sends the whole object. |
 | `Sortable` | A vertical list. Pass `label`, `items` (unique string ids), `getLabel(id)`, `renderItem(id)` and `onReorder(ids)`. The grip supports drag, arrows, Home and End. See the starter's `ui/overview.js`. |
 
 For a large collection, filter and sort before passing the IDs to `VirtualList`.

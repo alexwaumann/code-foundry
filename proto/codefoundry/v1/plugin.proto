@@ -662,16 +662,6 @@ message ThreadWork {
   string task = 4;
 }
 
-// Handover is what the window does at the end of a navigation. It never tells the page.
-message Handover {
-  oneof value {
-    // For the user's browser.
-    string open_url = 1;
-    // For the clipboard.
-    string copy = 2;
-  }
-}
-
 message CallFrontendResponse {
   string message = 1;
   string data_json = 2;
@@ -679,7 +669,8 @@ message CallFrontendResponse {
   // Handed to the app for confirmation. No action has run yet.
   bool asked = 4;
   FrontendConfirmation confirmation = 5;
-  Handover handover = 6;
+  reserved 6;
+  reserved "handover";
 }
 
 message WatchFrontendResourcesRequest {

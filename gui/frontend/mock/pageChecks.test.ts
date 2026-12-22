@@ -17,7 +17,9 @@ it("gives a self-contained page no advice about /cf/", () => {
 
 it.each([
   ['cf.invoke("thread.send", {id, text})', 'cf.invoke("thread.send") (no such action; a verb goes through cf.run)'],
-  ['cf.invoke("thread.open", {id: t.id, focus: true})', 'cf.invoke("thread.open") (does not take focus; it takes id)'],
+  ['cf.invoke("thread.open", {id: t.id, pane: "p-1"})', 'cf.invoke("thread.open") (does not take pane; it takes id, focus)'],
+  ['cf.run("thread.archive", {id})', 'cf.run("thread.archive") (an action: use cf.invoke, with its arguments in camelCase)'],
+  ['cf.run("thread.list")', 'cf.run("thread.list") (a read: use cf.read or cf.watch)'],
   ['cf.invoke("pr.get", {repo, number})', 'cf.invoke("pr.get") (a read: use cf.read or cf.watch)'],
 ])("names a call that always fails: %s", (code, said) => {
   expect(pageWarnings(`${bridged}<script>${code}</script>`)).toEqual([expect.stringContaining(`always fails: ${said}. `)]);

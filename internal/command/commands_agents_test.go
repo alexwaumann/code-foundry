@@ -54,7 +54,7 @@ func TestAgentsCommandsAvailability(t *testing.T) {
 func TestThreadAgentsCommandReadsOnce(t *testing.T) {
 	reg, _, _ := newAgentsRegistry(t)
 	data := changingData(reg, "thread.agents", func(n int) any {
-		return pageapi.ThreadAgentList{Items: []pageapi.ThreadAgent{{ID: "a1", Description: fmt.Sprintf("answer %d", n), SpawnDepth: 1, Status: "done"}}}
+		return pageapi.ThreadAgentList{Items: []pageapi.ThreadAgent{{ID: "a1", Description: fmt.Sprintf("answer %d", n), SpawnDepth: 1, State: "done"}}}
 	})
 	res, err := reg.Invoke(context.Background(), command.Context{}, "thread.agents", map[string]string{"id": "s1"})
 	if err != nil {
@@ -81,7 +81,7 @@ func TestFormatAgents(t *testing.T) {
 		{name: "none", want: "no subagent runs in this thread"},
 		{
 			name: "a run",
-			runs: []pageapi.ThreadAgent{{Description: "Outer", AgentType: "general-purpose", SpawnDepth: 1, Status: "done", DurationMS: 4000}},
+			runs: []pageapi.ThreadAgent{{Description: "Outer", AgentType: "general-purpose", SpawnDepth: 1, State: "done", DurationMS: 4000}},
 			want: "Agents: 0 running (0 in the background) · 1 this thread\n" +
 				"NAME   TYPE             MODEL    MODE        STATUS  ELAPSED  TOOLS  TOKENS\n" +
 				"Outer  general-purpose  inherit  foreground  done    4s       -      -",
@@ -90,11 +90,11 @@ func TestFormatAgents(t *testing.T) {
 			name: "every state, nested, woken",
 			runs: []pageapi.ThreadAgent{
 				{Description: "Slow count", AgentType: "general-purpose", Model: "haiku", Effort: "low", Background: true, SpawnDepth: 1,
-					Status: "running", StartedAt: at(time.Hour), ResumedAt: at(12 * time.Second), ToolUses: 3, ContextTokens: 16137,
+					State: "running", StartedAt: at(time.Hour), ResumedAt: at(12 * time.Second), ToolUses: 3, ContextTokens: 16137,
 					Activity: "Running Sleep 6 seconds", LastTool: "Bash"},
-				{Description: "Outer", AgentType: "general-purpose", SpawnDepth: 1, Status: "done",
+				{Description: "Outer", AgentType: "general-purpose", SpawnDepth: 1, State: "done",
 					StartedAt: at(2 * time.Hour), EndedAt: at(2*time.Hour - 65*time.Second), ContextTokens: 950, Summary: "outer done\nmore"},
-				{Description: "Inner", SpawnDepth: 2, Status: "failed", Error: "stopped", DurationMS: 2*3600_000 + 5*60_000},
+				{Description: "Inner", SpawnDepth: 2, State: "failed", Error: "stopped", DurationMS: 2*3600_000 + 5*60_000},
 				{AgentType: "Explore", SpawnDepth: 3, ContextTokens: 1_250_000},
 			},
 			want: "Agents: 1 running (1 in the background) · 4 this thread\n" +

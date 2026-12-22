@@ -53,7 +53,7 @@ func pluginByName(ctx context.Context, b PluginBackend, name string) (*v1.Plugin
 
 // RegisterPlugin registers the plugin management verbs: plugin.list, plugin.enable,
 // plugin.disable, plugin.restart, plugin.reload, plugin.logs, plugin.dev,
-// plugin.secrets.list, plugin.secrets.delete, plugin.env, plugin.wakes and
+// plugin.secrets.list, plugin.secrets.delete, plugin.environment, plugin.wakes and
 // plugin.skills.enable|disable. A plugin's own commands
 // (plugin.<name>.<command>) come from the plugin store (Registry.ReplacePrefix).
 func RegisterPlugin(r *Registry, b PluginBackend) error {
@@ -482,7 +482,7 @@ func formatPluginLog(log pageapi.PluginLog) string {
 		if l.Level != "" {
 			tag += " " + string(l.Level)
 		}
-		fmt.Fprintf(&sb, "%s %-10s %s\n", l.At.Local().Format("15:04:05.000"), tag, l.Text)
+		fmt.Fprintf(&sb, "%s %-10s %s\n", l.CreatedAt.Local().Format("15:04:05.000"), tag, l.Text)
 	}
 	if len(log.Items) == 0 {
 		sb.WriteString("(nothing logged yet)\n")

@@ -81,14 +81,17 @@ type member struct {
 	// arg: somebody gives it, where a result's field is given to them.
 	arg bool
 	doc string
-	// values are those of a oneOf.
+	// values are those of a oneOf, and typ the name of its type.
 	values []string
+	typ    string
 }
 
 type operation struct {
 	decl
 	args   []member
 	result reflect.Type
+	// read: it only tells something, and a page may watch it.
+	read bool
 }
 
 type verb struct {
@@ -96,6 +99,8 @@ type verb struct {
 	args []flagged
 	// json is the declared type of its --json, nil without a declaration.
 	json reflect.Type
+	// read: it only tells something.
+	read bool
 }
 
 // flagged is a command's flag.
@@ -168,7 +173,7 @@ type loader struct {
 }
 
 func (l *loader) operation(op pageapi.Operation) {
-	o := operation{decl: l.source.literal("pluginsdk/pageapi", op.Name), result: op.Result()}
+	o := operation{decl: l.source.literal("pluginsdk/pageapi", op.Name), result: op.Result(), read: op.Kind == pageapi.Read}
 	for _, f := range op.OutsideArgs() {
 		o.args = append(o.args, l.member(o.decl, f, true))
 	}
@@ -206,7 +211,7 @@ func (l *loader) method(m pluginproto.Method) {
 }
 
 func (l *loader) command(c command.Command) {
-	v := verb{decl: l.source.literal("internal/command", c.Name), json: c.JSON}
+	v := verb{decl: l.source.literal("internal/command", c.Name), json: c.JSON, read: c.ReadOnly}
 	kinds := map[command.ArgType]kind{command.Bool: yesNo, command.Int: number, command.Enum: oneOf}
 	for _, a := range c.Args {
 		m := member{decl: v.decl, kind: kinds[a.Type], arg: true, doc: a.Description, values: a.Enum}
@@ -290,11 +295,8 @@ func (l *loader) member(at decl, f pageapi.Field, arg bool) member {
 	if f.Text {
 		m.kind = numeral
 	}
-	if t := f.Type; t.Kind() == reflect.Pointer {
-		m.values = pageapi.Values(t.Elem())
-	} else {
-		m.values = pageapi.Values(t)
-	}
+	t := bare(f.Type)
+	m.values, m.typ = pageapi.Values(t), t.Name()
 	return m
 }
 

@@ -112,7 +112,7 @@ func TestCommands(t *testing.T) {
 	if res, err := h.Command(ctx, "mark", map[string]string{"level": "warning", "reason": "look"}, pluginsdk.UiContext{ThreadID: "t-1"}); err != nil || res.Message != "warning mark on t-1: look (unchanged, shown)" {
 		t.Errorf("mark again = %+v, %v", res, err)
 	}
-	if n, status, ok := h.Notification("mark:t-1"); !ok || status != plugintest.StatusShown || n.Thread != "t-1" || n.Level != pluginsdk.NotifyWarning || n.Title != "look" || len(n.Actions) != 1 {
+	if n, status, ok := h.Notification("mark:t-1"); !ok || status != plugintest.StateShown || n.Thread != "t-1" || n.Level != pluginsdk.NotifyWarning || n.Title != "look" || len(n.Actions) != 1 {
 		t.Errorf("notification = %+v %s %v", n, status, ok)
 	}
 	if res, err := h.Command(ctx, "mark", map[string]string{"level": "none"}, pluginsdk.UiContext{ThreadID: "t-1"}); err != nil || res.Message != "withdrew the mark on t-1" {

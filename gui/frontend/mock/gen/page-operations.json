@@ -75,13 +75,10 @@
     "ember.request.messages": {
       "result": "EmberMessagePage"
     },
-    "ember.reset.review": {
-      "result": "EmberResetSummary"
-    },
     "ember.status": {
       "result": "EmberState"
     },
-    "ember.task": {
+    "ember.task.get": {
       "result": "EmberTaskSummary"
     },
     "ember.task.version": {
@@ -246,9 +243,6 @@
     "repo.search": {
       "result": "GitHubRepositories"
     },
-    "search.activity": {
-      "result": "SearchActivityState"
-    },
     "search.get": {
       "result": "SearchEntry"
     },
@@ -342,16 +336,13 @@
     "thread.prompts": {
       "result": "PromptList"
     },
-    "thread.pull-request-owner": {
-      "result": "PullRequestOwner"
-    },
     "thread.removed": {
       "result": "RemovedThreads"
     },
     "thread.search": {
       "result": "ThreadSearchResult"
     },
-    "thread.snooze-events": {
+    "thread.snooze.events": {
       "result": "SnoozeChoices"
     },
     "thread.subscriptions": {
@@ -1590,7 +1581,7 @@
           "type": "string"
         },
         {
-          "name": "sizeBytes",
+          "name": "size",
           "type": "number"
         },
         {
@@ -1807,7 +1798,7 @@
           "type": "string"
         },
         {
-          "name": "at",
+          "name": "archivedAt",
           "type": "time",
           "optional": true
         },
@@ -1845,7 +1836,7 @@
     "EmberArchivedMessage": {
       "fields": [
         {
-          "name": "at",
+          "name": "createdAt",
           "type": "time",
           "optional": true
         },
@@ -2016,7 +2007,7 @@
     "EmberFollowUpEvent": {
       "fields": [
         {
-          "name": "at",
+          "name": "createdAt",
           "type": "time",
           "optional": true
         },
@@ -2160,7 +2151,7 @@
           "type": "string"
         },
         {
-          "name": "at",
+          "name": "createdAt",
           "type": "time",
           "optional": true
         },
@@ -2238,7 +2229,7 @@
     "EmberRecord": {
       "fields": [
         {
-          "name": "at",
+          "name": "createdAt",
           "type": "time",
           "optional": true
         },
@@ -2357,72 +2348,6 @@
         {
           "name": "more",
           "type": "boolean"
-        }
-      ]
-    },
-    "EmberResetBlocker": {
-      "fields": [
-        {
-          "name": "title",
-          "type": "string"
-        },
-        {
-          "name": "detail",
-          "type": "string"
-        },
-        {
-          "name": "threadId",
-          "type": "string",
-          "optional": true
-        }
-      ]
-    },
-    "EmberResetSummary": {
-      "fields": [
-        {
-          "name": "enabled",
-          "type": "boolean"
-        },
-        {
-          "name": "threadId",
-          "type": "string",
-          "optional": true
-        },
-        {
-          "name": "messages",
-          "type": "number"
-        },
-        {
-          "name": "memories",
-          "type": "number"
-        },
-        {
-          "name": "requests",
-          "type": "number"
-        },
-        {
-          "name": "tasks",
-          "type": "number"
-        },
-        {
-          "name": "followUps",
-          "type": "number"
-        },
-        {
-          "name": "questions",
-          "type": "number"
-        },
-        {
-          "name": "timers",
-          "type": "number"
-        },
-        {
-          "name": "proposals",
-          "type": "number"
-        },
-        {
-          "name": "blockers",
-          "type": "EmberResetBlocker[]"
         }
       ]
     },
@@ -2636,14 +2561,10 @@
           "optional": true
         },
         {
-          "name": "reportStatus",
-          "type": "ThreadReportStatus",
-          "optional": true
-        },
-        {
-          "name": "reportSummary",
-          "type": "string",
-          "optional": true
+          "name": "report",
+          "type": "ThreadReport",
+          "optional": true,
+          "empty": true
         },
         {
           "name": "lastActivityAt",
@@ -2693,7 +2614,7 @@
     "EmberUse": {
       "fields": [
         {
-          "name": "at",
+          "name": "lastUsedAt",
           "type": "time",
           "optional": true
         },
@@ -2840,19 +2761,10 @@
           "optional": true
         },
         {
-          "name": "reportStatus",
-          "type": "ThreadReportStatus",
-          "optional": true
-        },
-        {
-          "name": "reportSummary",
-          "type": "string",
-          "optional": true
-        },
-        {
-          "name": "reportAt",
-          "type": "time",
-          "optional": true
+          "name": "report",
+          "type": "ThreadReport",
+          "optional": true,
+          "empty": true
         },
         {
           "name": "createdAt",
@@ -3667,8 +3579,8 @@
           "type": "string"
         },
         {
-          "name": "status",
-          "type": "MCPServerStatus"
+          "name": "state",
+          "type": "MCPServerState"
         },
         {
           "name": "serverName",
@@ -3706,7 +3618,7 @@
         }
       ]
     },
-    "MCPServerStatus": {
+    "MCPServerState": {
       "values": [
         "connected",
         "failed",
@@ -4046,8 +3958,8 @@
           "type": "NotificationAction[]"
         },
         {
-          "name": "status",
-          "type": "NotificationStatus"
+          "name": "state",
+          "type": "NotificationState"
         },
         {
           "name": "seen",
@@ -4148,7 +4060,7 @@
         "error"
       ]
     },
-    "NotificationStatus": {
+    "NotificationState": {
       "values": [
         "shown",
         "snoozed",
@@ -4298,7 +4210,7 @@
           "optional": true
         },
         {
-          "name": "inputCut",
+          "name": "inputTruncated",
           "type": "boolean",
           "optional": true
         },
@@ -4864,7 +4776,7 @@
       "values": [
         "debug",
         "info",
-        "warn",
+        "warning",
         "error"
       ]
     },
@@ -4875,7 +4787,7 @@
           "type": "number"
         },
         {
-          "name": "at",
+          "name": "createdAt",
           "type": "time",
           "optional": true
         },
@@ -5953,14 +5865,6 @@
         }
       ]
     },
-    "PullRequestOwner": {
-      "fields": [
-        {
-          "name": "threadId",
-          "type": "string"
-        }
-      ]
-    },
     "PullRequestReviewThread": {
       "fields": [
         {
@@ -6461,33 +6365,6 @@
         }
       ]
     },
-    "SearchActivityState": {
-      "fields": [
-        {
-          "name": "running",
-          "type": "number"
-        },
-        {
-          "name": "runningId",
-          "type": "string",
-          "optional": true
-        },
-        {
-          "name": "unseenId",
-          "type": "string",
-          "optional": true
-        },
-        {
-          "name": "unseenStatus",
-          "type": "SearchStatus",
-          "optional": true
-        },
-        {
-          "name": "unseenHits",
-          "type": "number"
-        }
-      ]
-    },
     "SearchEntry": {
       "fields": [
         {
@@ -6513,8 +6390,8 @@
           "optional": true
         },
         {
-          "name": "status",
-          "type": "SearchStatus",
+          "name": "state",
+          "type": "SearchState",
           "optional": true
         },
         {
@@ -6620,7 +6497,7 @@
           "optional": true
         },
         {
-          "name": "itemCreatedAt",
+          "name": "createdAt",
           "type": "time",
           "optional": true
         },
@@ -6656,7 +6533,7 @@
         "question"
       ]
     },
-    "SearchStatus": {
+    "SearchState": {
       "values": [
         "running",
         "done",
@@ -6745,7 +6622,7 @@
           "type": "string"
         },
         {
-          "name": "cut",
+          "name": "truncated",
           "type": "boolean",
           "optional": true
         },
@@ -6755,7 +6632,7 @@
           "optional": true
         },
         {
-          "name": "sentAt",
+          "name": "createdAt",
           "type": "time",
           "optional": true
         }
@@ -7488,11 +7365,11 @@
           "type": "TextRange[]"
         },
         {
-          "name": "cutStart",
+          "name": "truncatedStart",
           "type": "boolean"
         },
         {
-          "name": "cutEnd",
+          "name": "truncatedEnd",
           "type": "boolean"
         }
       ]
@@ -7873,8 +7750,8 @@
           "optional": true
         },
         {
-          "name": "status",
-          "type": "ThreadAgentStatus"
+          "name": "state",
+          "type": "ThreadAgentState"
         },
         {
           "name": "activity",
@@ -7957,7 +7834,7 @@
         }
       ]
     },
-    "ThreadAgentStatus": {
+    "ThreadAgentState": {
       "values": [
         "running",
         "done",
@@ -8045,7 +7922,7 @@
           "optional": true
         },
         {
-          "name": "worktreeMode",
+          "name": "createdWorktree",
           "type": "boolean",
           "optional": true
         },
@@ -8398,7 +8275,7 @@
           "empty": true
         },
         {
-          "name": "at",
+          "name": "createdAt",
           "type": "time",
           "optional": true
         },
@@ -8534,8 +8411,8 @@
           "type": "ThreadSetupStepKind"
         },
         {
-          "name": "status",
-          "type": "ThreadSetupStepStatus"
+          "name": "state",
+          "type": "ThreadSetupStepState"
         },
         {
           "name": "projectId",
@@ -8553,7 +8430,7 @@
           "optional": true
         },
         {
-          "name": "refAt",
+          "name": "refCommittedAt",
           "type": "time",
           "optional": true
         },
@@ -8597,7 +8474,7 @@
         "start"
       ]
     },
-    "ThreadSetupStepStatus": {
+    "ThreadSetupStepState": {
       "values": [
         "pending",
         "running",
@@ -9112,7 +8989,7 @@
         }
       ]
     },
-    "ToolCallStatus": {
+    "ToolCallState": {
       "values": [
         "running",
         "done",
@@ -9198,7 +9075,7 @@
           "optional": true
         },
         {
-          "name": "cut",
+          "name": "truncated",
           "type": "boolean",
           "optional": true
         },
@@ -9413,7 +9290,7 @@
           "optional": true
         },
         {
-          "name": "inputCut",
+          "name": "inputTruncated",
           "type": "boolean",
           "optional": true
         },
@@ -9517,8 +9394,8 @@
           "type": "string"
         },
         {
-          "name": "status",
-          "type": "ToolCallStatus"
+          "name": "state",
+          "type": "ToolCallState"
         },
         {
           "name": "input",
@@ -9907,7 +9784,7 @@
           "type": "string"
         },
         {
-          "name": "members",
+          "name": "projectIds",
           "type": "string[]"
         },
         {

@@ -25,7 +25,6 @@ var (
 	toTab    = pageapi.NewNavigation[goArgs, pageapi.NavigationResult]("test.tab", pageapi.AnyPage)
 	toTabSay = pageapi.NewNavigation[goArgs, pageapi.None]("test.silent", pageapi.AnyPage)
 	intoTab  = pageapi.NewNavigation[goArgs, pageapi.NavigationResult]("test.into", pageapi.AnyPage)
-	inWindow = pageapi.NewNavigation[goArgs, pageapi.None]("test.window", pageapi.AnyPage)
 	toThread = pageapi.NewNavigation[goArgs, pageapi.None]("test.work", pageapi.AnyPage)
 )
 
@@ -66,13 +65,12 @@ func wayEnv(t *testing.T, found *int) (*env, *layouttest.Fake) {
 	return newEnv(t, func(o *plugin.Options) {
 		o.Tabs = tabsOver{store}
 		o.Facts = &fakeFacts{threads: map[string]plugin.ThreadFacts{"s-1": {ID: "s-1"}}}
-		o.Operations = []pageapi.Operation{toTab.Operation, toTabSay.Operation, intoTab.Operation, inWindow.Operation, toThread.Operation}
+		o.Operations = []pageapi.Operation{toTab.Operation, toTabSay.Operation, intoTab.Operation, toThread.Operation}
 		o.Providers = []plugin.Provider{
 			plugin.ToTab(toTab, tab), plugin.ToTab(toTabSay, tab),
 			plugin.IntoTab(intoTab, way[*layout.Tab]{found, func(to string) *layout.Tab {
 				return &layout.Tab{Kind: "diff", Title: "Diff", Params: map[string]string{"project": "p-1", "worktree": "/w", "head": to, "oldPath": ""}}
 			}}),
-			plugin.InWindow(inWindow, way[plugin.Handover]{found, func(to string) plugin.Handover { return plugin.Handover{Copy: to} }}),
 			plugin.ToThread(toThread, way[plugin.ThreadWork]{found, func(to string) plugin.ThreadWork {
 				return plugin.ThreadWork{Repo: to, Number: 1, Operation: "ask"}
 			}}),
@@ -101,7 +99,7 @@ func TestNavigationToATab(t *testing.T) {
 	click := detail
 	click.Interactive = true
 	for _, want := range []string{`{"existing":false,"focused":true}`, `{"existing":true,"focused":true}`} {
-		if r := call(click, false, toTab.Name, `{"to":"Near"}`, nil); string(r.JSON) != want || r.Handover != nil || r.Asked {
+		if r := call(click, false, toTab.Name, `{"to":"Near"}`, nil); string(r.JSON) != want || r.Asked {
 			t.Errorf("%+v, want %s", r, want)
 		}
 	}
@@ -140,7 +138,6 @@ func TestNavigationInTheWindow(t *testing.T) {
 	var found int
 	e, store := wayEnv(t, &found)
 	page, _, _, call := e.frontendCalls()
-	before := store.Snapshot().Rev
 	click := page
 	click.Interactive = true
 	denied := plugin.ErrFailedPrecondition
@@ -151,23 +148,17 @@ func TestNavigationInTheWindow(t *testing.T) {
 		return call(req, false, name, args, want)
 	}
 
-	r := call(click, false, inWindow.Name, `{"to":"NEAR"}`, nil)
-	if r.Handover == nil || *r.Handover != (plugin.Handover{Copy: "near"}) || r.Asked || r.JSON != nil {
-		t.Errorf("%+v", r)
-	}
-	call(click, false, inWindow.Name, `{"to":"nowhere"}`, denied)
-
 	const far = `{"to":"far"}`
-	r = call(click, false, inWindow.Name, far, nil)
+	r := call(click, false, toTab.Name, far, nil)
 	q := r.Confirmation
-	if !r.Asked || q == nil || q.Message != "Go far?" || q.Caller != "demo" || q.Thread != nil || r.Handover != nil {
+	if !r.Asked || q == nil || q.Message != "Go far?" || q.Caller != "demo" || q.Thread != nil || r.JSON != nil {
 		t.Fatalf("%+v %+v", r, q)
 	}
-	call(click, false, inWindow.Name, far, denied) // it already asks
-	if r = answer(inWindow.Name, far, q.ID, true, nil); r.Handover == nil || r.Handover.Copy != "far" || r.Asked {
+	call(click, false, toTab.Name, far, denied) // it already asks
+	if r = answer(toTab.Name, far, q.ID, true, nil); string(r.JSON) != `{"existing":false,"focused":true}` || r.Asked {
 		t.Errorf("%+v", r)
 	}
-	answer(inWindow.Name, far, q.ID, true, denied)
+	answer(toTab.Name, far, q.ID, true, denied)
 
 	// The thread that the user picks is the answer, and nobody else learns which.
 	const near = `{"to":"near"}`
@@ -176,7 +167,7 @@ func TestNavigationInTheWindow(t *testing.T) {
 	if !r.Asked || q == nil || q.Thread == nil || *q.Thread != (plugin.ThreadWork{Repo: "near", Number: 1, Operation: "ask"}) || q.Caller != "demo" || q.Message != "" {
 		t.Fatalf("%+v %+v", r, q)
 	}
-	if r = answer(toThread.Name, near, q.ID, true, nil); r.Asked || r.Handover != nil || r.JSON != nil || r.Message != "" {
+	if r = answer(toThread.Name, near, q.ID, true, nil); r.Asked || r.JSON != nil || r.Message != "" {
 		t.Errorf("%+v", r)
 	}
 	q = call(click, false, toThread.Name, near, nil).Confirmation
@@ -184,9 +175,9 @@ func TestNavigationInTheWindow(t *testing.T) {
 		t.Errorf("%+v", r)
 	}
 
-	was := found
-	for _, name := range []string{inWindow.Name, toThread.Name} {
-		req := page
+	was, before := found, store.Snapshot().Rev
+	{
+		name, req := toThread.Name, page
 		req.Command, req.ArgsJSON = name, near
 		_, err := e.m.CallFrontend(t.Context(), req)
 		if !errors.Is(err, denied) || plugin.PageErrorText(err) != name+" goes on in the app's window, so it takes a click in the page there" {

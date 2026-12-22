@@ -14,7 +14,7 @@ import { openShellApp, paneNode, seedLayout, threadTab } from "./shell";
 const BODY = `<body style="margin:0;padding:20px;font:14px system-ui;background:var(--cf-canvas);color:var(--cf-text)">
 <h2 style="margin:0 0 8px">Team board</h2>
 <p style="color:var(--cf-text-muted)">Threads to look at today.</p>
-<p><button id="read">Load threads</button> <button id="pin">Pin s-1</button> <output id="out"></output></p>`;
+<p><button id="read">Load threads</button> <button id="notify">Notify</button> <output id="out"></output></p>`;
 
 /** A page that loads the script at the address without a number. */
 const FRAMED = `<!doctype html><link rel="stylesheet" href="/cf/theme.css"><script src="/cf/bridge.js"></script>${BODY}
@@ -22,7 +22,7 @@ const FRAMED = `<!doctype html><link rel="stylesheet" href="/cf/theme.css"><scri
   const out = document.getElementById("out");
   document.getElementById("read").onclick = async () => { const r = await cf.read("thread.list", {}); out.textContent = r.ok ? "read" : r.code; };
   // As a page from then runs a command: what went wrong is thrown.
-  document.getElementById("pin").onclick = () => cf.run("thread.pin", { id: "s-1", pinned: true }).then(() => { out.textContent = "pinned"; }, (e) => { out.textContent = e.code; });
+  document.getElementById("notify").onclick = () => cf.run("ui.notify", { title: "Board" }).then(() => { out.textContent = "notified"; }, (e) => { out.textContent = e.code; });
 </script>`;
 
 /** A self-contained page whose first line has no number. */
@@ -76,14 +76,14 @@ test("an old page in a tab runs its action once the user said it works, and is n
   await openTab(page, path);
   const shown = page.frameLocator('[data-testid="file-html-frame"]');
   await asks(page, shown);
-  await shown.locator("#pin").click();
+  await shown.locator("#notify").click();
   await expect(shown.locator("#out")).toHaveText("unavailable");
-  expect((await invocations()).filter((i) => i.name === "thread.pin")).toEqual([]);
+  expect((await invocations()).filter((i) => i.name === "ui.notify")).toEqual([]);
 
   await dismiss(notice(page)).click();
   await expect(notice(page)).toHaveCount(0);
-  await shown.locator("#pin").click();
-  await expect(shown.locator("#out")).toHaveText("pinned");
+  await shown.locator("#notify").click();
+  await expect(shown.locator("#out")).toHaveText("notified");
 
   await page.reload();
   const again = page.frameLocator('[data-testid="file-html-frame"]');

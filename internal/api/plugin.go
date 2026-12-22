@@ -292,7 +292,7 @@ func pluginError(err error) error {
 	case errors.Is(err, plugin.ErrInvalidArgument):
 		code = connect.CodeInvalidArgument
 	case errors.Is(err, plugin.ErrPreferencesFull):
-		code = connect.CodeResourceExhausted
+		return tooLarge(err)
 	case errors.Is(err, plugin.ErrPluginRefused):
 		code = connect.CodeAborted
 	case errors.Is(err, plugin.ErrFailedPrecondition), errors.Is(err, plugin.ErrDevBuildFailed):

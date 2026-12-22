@@ -23,20 +23,22 @@ func init() {
 // an update can come after the removal. So nothing here takes a terminal from an event. Each
 // one only says to ask the store again, which no longer has it.
 
-// terminalList is every terminal.
+// terminalList is every terminal, or those of a plugin.
 type terminalList struct{ Deps }
 
-func (terminalList) Normalize(*pageapi.None) error { return nil }
+func (terminalList) Normalize(*pageapi.TerminalListArgs) error { return nil }
 
-func (p terminalList) Read(ctx context.Context, _ pageapi.None) (pageapi.TerminalListResult, error) {
+func (p terminalList) Read(ctx context.Context, a pageapi.TerminalListArgs) (pageapi.TerminalListResult, error) {
 	out := pageapi.TerminalListResult{Items: []pageapi.Terminal{}}
 	for _, t := range p.Terminals.List(ctx) {
-		out.Items = append(out.Items, pageTerminal(t))
+		if a.Plugin == "" || t.Labels[termlabel.Plugin] == a.Plugin {
+			out.Items = append(out.Items, pageTerminal(t))
+		}
 	}
 	return out, nil
 }
 
-func (p terminalList) Changes(pageapi.None) []plugin.Change {
+func (p terminalList) Changes(pageapi.TerminalListArgs) []plugin.Change {
 	// A program can write a new title all the time.
 	return []plugin.Change{calm(
 		plugin.On[terminal.TerminalUpdated](p.Bus, nil),

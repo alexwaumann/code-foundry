@@ -73,7 +73,7 @@ async function themeList(world: World): Promise<{ message: string; resultJson: s
       sb += `${line}\n`;
     }
   }
-  sb += "\nchange one of yours with theme edit <id> (the app's editor), or save a new version with theme save (theme show <id> prints the file to start from)\n";
+  sb += "\nchange one of yours with theme edit <id> (the app's editor), or save a new version with theme save (theme get <id> prints the file to start from)\n";
   const issues = (snap.issues ?? []).map((i) => ({ file: i.file ?? "", message: i.message ?? "" }));
   if (issues.length > 0) {
     sb += `not loaded (fix the file in ${snap.dir ?? ""}, or remove it with theme delete --file <name>):\n`;

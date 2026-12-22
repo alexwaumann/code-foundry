@@ -60,9 +60,9 @@ func TestLogBufferRotatesAndTails(t *testing.T) {
 	for i := range 10 {
 		b.add("stderr", "", strings.Repeat("x", 30)+string(rune('a'+i)))
 	}
-	b.add("log", "warn", "careful\n")
+	b.add("log", "warning", "careful\n")
 	got := b.tail(0)
-	if len(got) != 3 || got[2].Text != "careful" || got[2].Seq != 11 || got[2].Level != "warn" {
+	if len(got) != 3 || got[2].Text != "careful" || got[2].Seq != 11 || got[2].Level != "warning" {
 		t.Fatalf("tail %+v", got)
 	}
 	if len(b.tail(2)) != 2 {
@@ -84,7 +84,7 @@ func TestLogBufferRotatesAndTails(t *testing.T) {
 	if len(cur) > 200 || len(old) > 200 {
 		t.Errorf("sizes %d %d", len(cur), len(old))
 	}
-	if !strings.HasSuffix(string(cur), "2026-10-18T09:00:00.000Z log warn careful\n") {
+	if !strings.HasSuffix(string(cur), "2026-10-18T09:00:00.000Z log warning careful\n") {
 		t.Errorf("format: %q", cur)
 	}
 }

@@ -25,7 +25,7 @@ import (
 // Two rules make the same verbs safe for a model:
 //   - From inside a thread (a thread's CLI, a page or a plugin: not Context.FromUser) a verb
 //     acts only on the ids it is given. The user's focused space, pane or tab is not a
-//     default there: the call is refused, and `layout show` lists the ids.
+//     default there: the call is refused, and `layout get` lists the ids.
 //   - From inside a thread a verb never moves the user's focus unless --focus is given: the
 //     op runs with KeepFocus, so a tab it opens or moves becomes active in its own pane and
 //     waits behind the focused tab in the focused pane. A verb whose only effect is to move
@@ -39,7 +39,7 @@ type LayoutDeps struct {
 	// Layout is the layout store. Nil registers the commands failing with Unimplemented.
 	Layout layoutstore.Store
 	// Thread checks the thread a verb names, lists and archives the threads of a space
-	// being removed, and names threads in layout.show. Nil: unchecked, nothing archived,
+	// being removed, and names threads in layout.get. Nil: unchecked, nothing archived,
 	// threads shown by id.
 	Thread ThreadBackend
 	// Settings reads layout.thread_info, the info card of a thread never toggled, for
@@ -135,7 +135,7 @@ func implicit(uctx Context, arg, noun string) error {
 		return nil
 	}
 	return InvalidArg(arg, "from inside a thread, name the %s (--%s): the user's focused %s is not yours to act on; "+
-		"`code-foundry layout show` lists the ids", noun, arg, noun)
+		"`code-foundry layout get` lists the ids", noun, arg, noun)
 }
 
 // spaceArg is the --space of a verb acting on one space (default: the current one).
@@ -309,7 +309,7 @@ func (l layout) resolveSpace(_ context.Context, arg, ref string) (string, error)
 	return "", connect.NewError(connect.CodeNotFound, fmt.Errorf("no space %q (code-foundry space list)", ref))
 }
 
-// RegisterLayout registers the layout commands: layout.show, space.*, pane.*, tab.*,
+// RegisterLayout registers the layout commands: layout.get, space.*, pane.*, tab.*,
 // thread.open, thread.close, thread.space.move, composer.new and composer.draft.*, and the
 // tab, pane, split, space and draft id kinds they take.
 func RegisterLayout(r *Registry, d LayoutDeps) error {
@@ -357,11 +357,11 @@ func RegisterLayout(r *Registry, d LayoutDeps) error {
 	return errors.Join(errs...)
 }
 
-// readCommands are layout.show, space.list and tab.list.
+// readCommands are layout.get, space.list and tab.list.
 func (l layout) readCommands() []Command {
 	return []Command{
 		{
-			Name: "layout.show", Title: "Show Layout", Category: layoutCategory,
+			Name: "layout.get", Title: "Show Layout", Category: layoutCategory,
 			JSON: reflect.TypeFor[LayoutView](),
 			Description: "Print the layout: each space, its pane tree as an indented outline with split, pane and tab ids, " +
 				"each tab's kind and thread, the active tab of each pane (*) and the focused pane. --json prints the whole layout.",
@@ -438,7 +438,7 @@ func (l layout) readCommands() []Command {
 	}
 }
 
-// LayoutView is layout.show's JSON: the spaces at a revision and the pane area the daemon lays
+// LayoutView is layout.get's JSON: the spaces at a revision and the pane area the daemon lays
 // them out in.
 type LayoutView struct {
 	Revision int64   `json:"revision"`

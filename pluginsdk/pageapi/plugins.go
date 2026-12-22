@@ -258,15 +258,15 @@ func (PluginLogSource) Values() []string { return []string{"log", "stderr", "bui
 // PluginLogLevel is how bad a logged line is.
 type PluginLogLevel string
 
-func (PluginLogLevel) Values() []string { return []string{"debug", "info", "warn", "error"} }
+func (PluginLogLevel) Values() []string { return []string{"debug", "info", "warning", "error"} }
 
 // PluginLogLine is one line of a plugin's log.
 type PluginLogLine struct {
-	Seq    int32           `json:"seq" doc:"Grows by one a line, and starts at 1 again when the app's daemon does."`
-	At     time.Time       `json:"at,omitzero"`
-	Source PluginLogSource `json:"source" doc:"log and stderr are the plugin's, build is its build's, host is the app's."`
-	Level  PluginLogLevel  `json:"level,omitempty" doc:"Of a line that the plugin logged."`
-	Text   string          `json:"text"`
+	Seq       int32           `json:"seq" doc:"Grows by one a line, and starts at 1 again when the app's daemon does."`
+	CreatedAt time.Time       `json:"createdAt,omitzero"`
+	Source    PluginLogSource `json:"source" doc:"log and stderr are the plugin's, build is its build's, host is the app's."`
+	Level     PluginLogLevel  `json:"level,omitempty" doc:"Of a line that the plugin logged."`
+	Text      string          `json:"text"`
 }
 
 // PluginEnvironmentArgs are plugin.environment's.

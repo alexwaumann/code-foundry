@@ -283,7 +283,7 @@ func levelName(l slog.Level) pageapi.PluginLogLevel {
 	case l >= slog.LevelError:
 		return "error"
 	case l >= slog.LevelWarn:
-		return "warn"
+		return "warning"
 	case l >= slog.LevelInfo:
 		return "info"
 	default:

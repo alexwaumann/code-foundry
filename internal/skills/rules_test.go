@@ -55,7 +55,7 @@ var rules = []rule{
 	{note: "control-7-skill-routing", file: entryFile, description: true,
 		says: []string{"version", "model", "effort", "usage", "cost", "worktree", "file", "diff", "html", "chart", "theme", "preference", "remember", `\bprs?\b`}},
 	{note: "control-7-skill-routing", file: entryFile, says: []string{
-		`never .{0,30}skill or command names`, "memory add", `usage\.show`, `view\.open\.file`, `view\.open\.diff`, `view\.open\.pr`,
+		`never .{0,30}skill or command names`, "memory add", `thread usage`, `view\.open\.file`, `view\.open\.diff`, `view\.open\.pr`,
 		`pr\.create`, `project\.github\.publish`, "--focus", `\.html`, `threads\.default_worktree`, "/model"}},
 	{note: "control-7-skill-routing", file: helpFile, says: []string{
 		// A "show me" is a tab beside the thread (shell-7-view-open; it was "your own side panel"),
@@ -109,7 +109,7 @@ var rules = []rule{
 	{note: "workspaces-v2-5-skills", file: orchFile, says: []string{"thread checkouts", "--new-worktree", "--new-branch", "one worker per checkout", "--projects", "never a branch"}},
 	// The store goes by what is remembered, not by the verb.
 	{note: "control-8-memory-scope", file: helpFile, description: true, says: []string{"standing preference"}},
-	{note: "control-8-memory-scope", file: helpFile, says: []string{"memory add", "memory show", "your own memory files", "each labelled"}},
+	{note: "control-8-memory-scope", file: helpFile, says: []string{"memory add", "memory get", "your own memory files", "each labelled"}},
 	// A changed memory reaches open threads only after a restart.
 	{note: "control-6-memory-fixes", file: helpFile, says: []string{"after a restart", "remove the old entry"}},
 	// The source at the build's own revision, and the dev build's caveat.
@@ -153,7 +153,7 @@ var rules = []rule{
 		"ember request messages", "ember request add", "requestId", "--item", "--changes", "--day tomorrow", "--exclude", "--move-to", "local clock", "alternatives",
 		"every proposal needs", "never decide", "--revision", "--action deliver", "--action ask", "combined reply", "receipt"}},
 	{note: "ember-requests", file: emberFile, says: []string{"ember request messages", "ember request add", "--request <id>", "reference/requests.md"}},
-	{note: "ember-requests", file: skills.Ember + "/reference/requests.md", says: []string{"ember request list", "ember request show", "ember request link", "--decision", "review task", "continue request", "review request", "separate instructions"}},
+	{note: "ember-requests", file: skills.Ember + "/reference/requests.md", says: []string{"ember request list", "ember request get", "ember request link", "--decision", "review task", "continue request", "review request", "separate instructions"}},
 	{note: "ember-recall", file: emberFile, says: []string{"answer history and memory questions yourself", "ember recall"}},
 	{note: "ember-recall", file: skills.Ember + "/reference/requests.md", says: []string{"ember recall --around", "never silently link", "cf-task://", "ember memory edit", "ember memory forget", "ember chat ·", "paraphrases"}},
 	// The first battle test: steering a worker, its questions, the task loop (S1 to S6).

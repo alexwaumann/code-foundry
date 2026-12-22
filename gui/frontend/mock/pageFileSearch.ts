@@ -77,7 +77,7 @@ export const fileSearchReads: Readonly<Record<string, Answer>> = {
           projectId: f.projectId ?? "", checkout: f.checkout ?? "", path: f.path ?? "", ignored: f.ignored ?? false,
           lines: {
             items: shown.map((l) => ({
-              line: l.line ?? 0, text: l.text ?? "", ranges: (l.ranges ?? []).map((r) => ({ start: r.start ?? 0, end: r.end ?? 0 })), cutStart: l.cutStart ?? false, cutEnd: l.cutEnd ?? false,
+              line: l.line ?? 0, text: l.text ?? "", ranges: (l.ranges ?? []).map((r) => ({ start: r.start ?? 0, end: r.end ?? 0 })), truncatedStart: l.cutStart ?? false, truncatedEnd: l.cutEnd ?? false,
             })),
             more: !!f.lineCountCapped || shown.length < (f.lineCount ?? 0), ...(!f.lineCountCapped && { total: f.lineCount ?? 0 }),
           },

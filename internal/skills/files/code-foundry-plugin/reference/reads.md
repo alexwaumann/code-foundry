@@ -138,7 +138,7 @@ a longer list watch only the rows in view. One watch more is refused with the co
 | --- | --- | --- |
 | "project.list" | `{}` | `items`: each project with its folder, default branch, GitHub repository, and `error` if the folder cannot be read. To watch. |
 | "project.get" | `{ id }` | One of them. To watch. |
-| "workspace.list" | `{}` | `items`: each workspace with its `members`, folders, `instructions` file and `skills`. To watch. |
+| "workspace.list" | `{}` | `items`: each workspace with its `projectIds`, folders, `instructions` file and `skills`. To watch. |
 | "workspace.get" | `{ id }` | One of them. To watch. |
 | "project.inspect" | `{ path }` | What adding a folder would add: `git`, and the `childRepos` in a folder that is none. |
 | "project.publish-owners" | `{ allowStale? }` | The GitHub accounts a project can be published to, with who may see a repository there, and `fetchedAt`, when the app asked GitHub. |
@@ -160,7 +160,7 @@ a thread in it next ends a turn. A read always looks.
 | "terminal.text" | `{ id, rows?, before?, unwrap? }` | What a terminal shows, as plain text. |
 | "git.operations", "git.operation.get" | `{ project?, worktree? }`, `{ id }` | The app's fetches, pulls, pushes and pull requests that run, and the last that ended in each checkout, with `summary`, which says why one failed. |
 | "git.operation.output" | `{ id }` | The commands it ran and what they printed; `truncated` if only the end is kept. |
-| "editor.list", "editor.icon" | `{}`, `{ bundle }` | The installed editors, and the icon of one. These two cannot be watched. |
+| "editor.list", "editor.icon" | `{}`, `{ app }` | The installed editors, and the icon of one by its `bundleId`. "editor.open" opens a file or a folder in it. These two cannot be watched. |
 
 A list never has output. The two texts come with their newest part, at most about ten times a
 second while something prints. `before` is there while there is something

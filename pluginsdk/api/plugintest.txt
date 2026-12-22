@@ -1,15 +1,15 @@
 # What the package exports, as `make sdk-api` writes it. A line that goes or changes breaks plugins.
 
-const StatusDismissed pageapi.NotificationStatus = "dismissed"
-	StatusDismissed: the user closed it.
-const StatusResolved pageapi.NotificationStatus = "resolved"
-	StatusResolved: the user pressed a button that closes it.
-const StatusScheduled pageapi.NotificationStatus = "scheduled"
-	StatusScheduled: it waits for its ShowAt.
-const StatusShown pageapi.NotificationStatus = "shown"
-	StatusShown: it is in the bell.
-const StatusWithdrawn pageapi.NotificationStatus = "withdrawn"
-	StatusWithdrawn: the plugin withdrew it.
+const StateDismissed pageapi.NotificationState = "dismissed"
+	StateDismissed: the user closed it.
+const StateResolved pageapi.NotificationState = "resolved"
+	StateResolved: the user pressed a button that closes it.
+const StateScheduled pageapi.NotificationState = "scheduled"
+	StateScheduled: it waits for its ShowAt.
+const StateShown pageapi.NotificationState = "shown"
+	StateShown: it is in the bell.
+const StateWithdrawn pageapi.NotificationState = "withdrawn"
+	StateWithdrawn: the plugin withdrew it.
 type Data struct
 	Data is what a resource answers for some arguments: DataOf or DataError makes one.
 type Host struct
@@ -48,8 +48,8 @@ func (*Host) Invocations() []pluginsdk.InvokeParams
 	Invocations returns the host/invoke calls the plugin made.
 func (*Host) Logs() []pluginsdk.LogParams
 	Logs returns the log notifications.
-func (*Host) Notification(key string) (pluginsdk.Notification, pageapi.NotificationStatus, bool)
-	Notification returns the plugin's notification with key as the bell has it now, and its status (StatusShown, StatusScheduled, StatusDismissed, StatusResolved or StatusWithdrawn).
+func (*Host) Notification(key string) (pluginsdk.Notification, pageapi.NotificationState, bool)
+	Notification returns the plugin's notification with key as the bell has it now, and its state (StateShown, StateScheduled, StateDismissed, StateResolved or StateWithdrawn).
 func (*Host) NotificationWithdrawals() []string
 	NotificationWithdrawals returns the keys of the plugin's notification/withdraw calls.
 func (*Host) Notifications() []PostedNotification

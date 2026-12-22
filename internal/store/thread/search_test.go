@@ -119,6 +119,8 @@ func TestSearchScopes(t *testing.T) {
 			[]string{"Archived:Archived-u", "Orphan:Orphan-u", "Other:Other-u", "Top:Top-u", "Top:top-sub"}},
 		{"hidden children only", SearchQuery{Query: "needle", Children: SearchOnly}, []string{"Child:Child-u"}},
 		{"plugins' threads only", SearchQuery{Query: "needle", Owned: SearchOnly}, []string{"Owned:Owned-u"}},
+		{"one plugin's threads", SearchQuery{Query: "needle", Owner: "plugin:nobody"}, nil},
+		{"every plugin's threads", SearchQuery{Query: "needle", Owner: "plugin:"}, []string{"Owned:Owned-u"}},
 		{"subagents only", SearchQuery{Query: "needle", Subagents: SearchOnly}, []string{"Top:top-sub"}},
 		{"everything", SearchQuery{Query: "needle", Children: SearchInclude, Owned: SearchInclude, Subagents: SearchInclude},
 			[]string{"Archived:Archived-u", "Child:Child-u", "Orphan:Orphan-u", "Other:Other-u", "Owned:Owned-u", "Top:Top-u", "Top:top-sub"}},

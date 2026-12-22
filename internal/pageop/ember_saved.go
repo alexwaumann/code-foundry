@@ -40,9 +40,6 @@ func init() {
 	provide(func(d Deps) plugin.Provider {
 		return plugin.OneShot(pageapi.EmberArchiveRead, emberArchiveRead{emberForUser{d}})
 	})
-	provide(func(d Deps) plugin.Provider {
-		return plugin.OneShot(pageapi.EmberResetReview, emberResetReview{emberForUser{d}})
-	})
 }
 
 // emberMemoryList is what Ember remembers.
@@ -229,7 +226,7 @@ func (p emberArchiveList) Read(context.Context, pageapi.None) (pageapi.EmberArch
 	}
 	out := pageapi.EmberArchiveListResult{Items: make([]pageapi.EmberArchive, len(list))}
 	for i, a := range list {
-		out.Items[i] = pageapi.EmberArchive{ID: a.ID, At: fromMillis(a.AtMs), Messages: a.Messages}
+		out.Items[i] = pageapi.EmberArchive{ID: a.ID, ArchivedAt: fromMillis(a.AtMs), Messages: a.Messages}
 	}
 	return out, nil
 }
@@ -261,7 +258,7 @@ func (p emberArchiveRead) Read(_ context.Context, a pageapi.EmberArchiveArgs) (p
 	}
 	out := pageapi.EmberArchivePage{Items: make([]pageapi.EmberArchivedMessage, len(page.Messages))}
 	for i, m := range page.Messages {
-		out.Items[i] = pageapi.EmberArchivedMessage{At: fromMillis(m.AtMs), User: m.User, Text: m.Text}
+		out.Items[i] = pageapi.EmberArchivedMessage{CreatedAt: fromMillis(m.AtMs), User: m.User, Text: m.Text}
 	}
 	// Fifty long messages can be more than an answer holds.
 	n, err := pageSize(out.Items, len(out.Items))
@@ -272,19 +269,4 @@ func (p emberArchiveRead) Read(_ context.Context, a pageapi.EmberArchiveArgs) (p
 		out.Items, out.More, out.Next = out.Items[:n:n], true, cursor(from+n, a.ID)
 	}
 	return out, nil
-}
-
-// emberResetReview is what a reset would clear.
-type emberResetReview struct{ emberForUser }
-
-func (emberResetReview) Normalize(*pageapi.None) error { return nil }
-
-// Read never has the token that the app's own review gives: with it whoever reads this could
-// reset Ember.
-func (p emberResetReview) Read(ctx context.Context, _ pageapi.None) (pageapi.EmberResetSummary, error) {
-	r, err := p.Ember.CountReset(ctx)
-	if err != nil {
-		return pageapi.EmberResetSummary{}, emberError(err)
-	}
-	return publicrecord.EmberResetSummary(r), nil
 }

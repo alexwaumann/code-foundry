@@ -22,3 +22,9 @@ it("a retired document cannot remove the new menu or host fallback", () => {
   remove();
   expect(useMenus.getState().has("t")).toBe(false);
 });
+
+it("an item may bring a text to copy", () => {
+  expect(parseMenu([{ id: "a", label: "Copy link", copy: "https://x.test" }])).toEqual([{ id: "a", label: "Copy link", disabled: false, copy: "https://x.test" }]);
+  expect(parseMenu([{ id: "a", label: "Copy link", copy: 1 }])).toBeNull();
+  expect(parseMenu([{ id: "a", label: "Copy link", copy: "x".repeat(1001) }])).toBeNull();
+});

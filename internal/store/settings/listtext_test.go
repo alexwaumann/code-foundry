@@ -36,6 +36,7 @@ func TestOldFilesOfTheLists(t *testing.T) {
 		{KeyEmberWorkerModels, `"claude-haiku-5-5[1m],claude-opus-5-5[1m]"`, `["claude-haiku-5-5[1m]","claude-opus-5-5[1m]"]`, `"claude-haiku-5-5[1m], claude-opus-5-5[1m]"`},
 		{KeyDictationOtherAudio, `"do_nothing"`, "do-nothing", `"do-nothing"`},
 		{KeyDictationOtherAudio, `"lower"`, "lower", `"lower"`},
+		{KeyLogLevel, `"warn"`, "warning", `"warning"`},
 	} {
 		t.Run(tt.key+" "+tt.file, func(t *testing.T) {
 			f := field(t, tt.key)

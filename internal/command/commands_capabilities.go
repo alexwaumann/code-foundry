@@ -545,7 +545,7 @@ func capSkills(_ context.Context, env capEnv) (capDetail, error) {
 			fmt.Fprintf(&b, "  %s %s (%s, %s): %s\n", in.Kind, in.Name, from, state, in.Purpose)
 		}
 	default:
-		b.WriteString("Installed for Claude Code: none (code-foundry skill browse lists them; Settings, Skills).\n")
+		b.WriteString("Installed for Claude Code: none (code-foundry skill search lists them; Settings, Skills).\n")
 	}
 	if js.InstalledError != "" {
 		fmt.Fprintf(&b, "Installed plugins could not be listed: %s\n", js.InstalledError)

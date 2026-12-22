@@ -4,8 +4,14 @@ import { useInstance } from "./ask";
 import { bytes, client } from "./client";
 import type { DiffFile } from "./Diff";
 import { Failure } from "./fileParts";
-import type { PageErrorCode, PullRequestRevision, PullRequestTarget } from "./operations";
+import type { PageErrorCode, PullRequestTarget } from "./operations";
 import type { CallOptions } from "./view";
+
+/** A pull request at one head commit. */
+interface PullRequestRevision extends PullRequestTarget {
+  /** The full commit. */
+  headSha: string;
+}
 
 /** A pull request's patch. Give both commits of the `commit` of "pr.detail": the same head has another patch when its base moves. */
 export interface PullRequestDiffTarget extends PullRequestRevision {

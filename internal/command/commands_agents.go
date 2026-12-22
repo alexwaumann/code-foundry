@@ -65,7 +65,7 @@ func RegisterAgents(r *Registry, b AgentsBackend, e Emitter) error {
 // thread counts them).
 func agentRunning(runs []pageapi.ThreadAgent) (all, background int) {
 	for _, r := range runs {
-		if r.Status != "running" {
+		if r.State != "running" {
 			continue
 		}
 		all++
@@ -113,7 +113,7 @@ func agentElapsed(r pageapi.ThreadAgent, now time.Time) time.Duration {
 		from = r.ResumedAt
 	}
 	switch {
-	case r.Status == "running" && !from.IsZero():
+	case r.State == "running" && !from.IsZero():
 		return max(now.Sub(from), 0)
 	case r.DurationMS > 0:
 		return time.Duration(r.DurationMS) * time.Millisecond
@@ -172,13 +172,13 @@ func FormatAgents(runs []pageapi.ThreadAgent, now time.Time) string {
 			tools = fmt.Sprint(n)
 		}
 		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", agentName(r), dash(r.AgentType), agentModel(r), mode,
-			dash(string(r.Status)), shortDuration(agentElapsed(r, now)), tools, shortTokens(int64(r.ContextTokens)))
+			dash(string(r.State)), shortDuration(agentElapsed(r, now)), tools, shortTokens(int64(r.ContextTokens)))
 	}
 	_ = tw.Flush()
 	var lines []string
 	for _, r := range runs {
 		var what string
-		switch r.Status {
+		switch r.State {
 		case "running":
 			what = firstLine(r.Activity)
 			if t := r.LastTool; t != "" {

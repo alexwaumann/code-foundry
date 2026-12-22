@@ -3,7 +3,7 @@ package pageapi
 // The editors on this Mac.
 var (
 	// EditorList is editor.list.
-	EditorList = read[EditorListArgs, EditorListResult]("editor.list", AnyPage, "The editors installed on this Mac that the app can open a folder or a file in.")
+	EditorList = read[EditorListArgs, EditorListResult]("editor.list", AnyPage, "The editors installed on this Mac, which editor.open can open a file or a folder in.")
 	// EditorIcon is editor.icon.
 	EditorIcon = read[EditorIconArgs, AppIcon]("editor.icon", AnyPage, "The icon of one of them, or of Finder. An editor whose icon cannot be read is not-found.")
 )
@@ -27,7 +27,7 @@ type EditorApp struct {
 
 // EditorIconArgs are editor.icon's.
 type EditorIconArgs struct {
-	Bundle string `json:"bundle" doc:"The app's bundle id, as editor.list gives it, or com.apple.finder."`
+	App string `json:"app" doc:"Its bundle id, as editor.list gives it, or com.apple.finder."`
 }
 
 // AppIcon is editor.icon's result.

@@ -198,7 +198,7 @@ export function searchThreads(world: World, req: SearchThreadsRequest): SearchRe
   const perThread = Math.min(req.perThread > 0 ? req.perThread : DEFAULT_PER_THREAD, limit);
   // SearchScope.has: whether the search takes what is (or is not) of the kind.
   const takes = (is: boolean, kind: SearchInclude) => (is ? req.include.includes(kind) || req.only.includes(kind) : !req.only.includes(kind));
-  const scope = [...world.threads.values()].filter((t) => takes(!!t.owner, SearchInclude.OWNED) && takes(!world.inSidebar(t), SearchInclude.CHILDREN));
+  const scope = [...world.threads.values()].filter((t) => (req.owner ? (req.owner.endsWith(":") ? t.owner.startsWith(req.owner) : t.owner === req.owner) : takes(!!t.owner, SearchInclude.OWNED)) && takes(!world.inSidebar(t), SearchInclude.CHILDREN));
 
   const threads = (req.only.includes(SearchInclude.SUBAGENTS) ? [] : scope)
     .flatMap((t) => {

@@ -26,7 +26,7 @@ export interface MemoryEntryView {
   file: string;
   /** Its id (the file name without ".md"): `memory remove --id` takes it and refuses once it is gone. */
   id: string;
-  /** The number `memory show` prints and `memory remove` takes. */
+  /** The number `memory get` prints and `memory remove` takes. */
   index: number;
   text: string;
   /** When it was added (ms); null when unknown (a file added by hand). */

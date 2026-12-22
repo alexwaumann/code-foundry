@@ -77,7 +77,7 @@ func Item(m *v1.ThreadItem, whole bool) pageapi.TranscriptItem {
 			return s
 		}
 		s, shorter := Cut(s, most)
-		out.Cut = out.Cut || shorter
+		out.Truncated = out.Truncated || shorter
 		return s
 	}
 	switch p := m.GetPayload().(type) {
@@ -97,7 +97,7 @@ func Item(m *v1.ThreadItem, whole bool) pageapi.TranscriptItem {
 	case *v1.ThreadItem_ToolCall:
 		t := p.ToolCall
 		out.Tool = &pageapi.TranscriptTool{
-			ToolUseID: t.GetToolUseId(), Name: t.GetName(), Status: Named[pageapi.ToolCallStatus](t.GetStatus()),
+			ToolUseID: t.GetToolUseId(), Name: t.GetName(), State: Named[pageapi.ToolCallState](t.GetStatus()),
 			Input: text(t.GetInputJson(), MaxToolText), Output: text(t.GetOutput(), MaxToolText), HasResult: t.GetResultJson() != "",
 		}
 		if whole {
@@ -109,7 +109,7 @@ func Item(m *v1.ThreadItem, whole bool) pageapi.TranscriptItem {
 			ThreadRequest: Request(m, whole), State: Named[pageapi.ThreadRequestState](r.GetState()), Decision: Closed[pageapi.RequestDecision](r.GetDecision()), Message: r.GetMessage(),
 			Answers: []pageapi.QuestionAnswer{},
 		}
-		out.Cut = out.Request.InputCut
+		out.Truncated = out.Request.InputTruncated
 		for question, answer := range r.GetAnswers() {
 			out.Request.Answers = append(out.Request.Answers, pageapi.QuestionAnswer{Question: question, Answer: answer})
 		}
@@ -146,7 +146,7 @@ func Item(m *v1.ThreadItem, whole bool) pageapi.TranscriptItem {
 		if whole {
 			out.HTML.Markup, out.HTML.Thumbnail = h.GetMarkup(), h.GetThumbnail()
 		} else {
-			out.Cut = h.GetMarkup() != "" || h.GetThumbnail() != ""
+			out.Truncated = h.GetMarkup() != "" || h.GetThumbnail() != ""
 		}
 	case *v1.ThreadItem_Theme:
 		t := p.Theme
@@ -189,7 +189,7 @@ func Request(it *v1.ThreadItem, whole bool) pageapi.ThreadRequest {
 		var input, plan bool
 		out.Input, input = Cut(out.Input, MaxToolText)
 		out.Plan, plan = Cut(out.Plan, MaxItemText)
-		out.InputCut = input || plan
+		out.InputTruncated = input || plan
 	}
 	if u := r.GetPassedUp(); u != nil {
 		out.PassedUp = &pageapi.PassedUpRequest{ThreadID: u.GetFromThreadId(), Name: u.GetFromName(), ThreadAsk: u.GetThreadAsk(), Assuming: u.GetAssuming(), ByApp: u.GetByApp()}

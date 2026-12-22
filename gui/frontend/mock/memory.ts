@@ -255,7 +255,7 @@ export class MockMemory {
     this.deps.publish(this.event());
   }
 
-  /** AppMemory: what memory.get gives, and memory.show prints. */
+  /** AppMemory: what memory.get gives. */
   appMemory() {
     const { entries: _, version: __, error, ...rest } = wire(MemorySnapshotSchema, this.snapshot());
     return { entries: this.publicEntries(), ...rest, ...(error ? { error } : {}) };
@@ -369,9 +369,9 @@ export class MockMemory {
       this.calls.push(`${name} ${JSON.stringify(a)}`);
     };
     return [
-      verb("memory.show", {
+      verb("memory.get", {
         run: (_c, a) => {
-          record("memory.show", a);
+          record("memory.get", a);
           // One read, which the text shows and --json is; a folder it could not read is the command's failure.
           const m = this.appMemory();
           if (typeof m.error === "string" && m.error) throw new CommandError("unavailable", m.error, true);
@@ -450,7 +450,7 @@ function leftOutWords(reason: string): string {
   return reason;
 }
 
-/** formatMemory: memory.show's text, an entry threads do not get marked with why. */
+/** formatMemory: memory.get's text, an entry threads do not get marked with why. */
 function formatMemory(entries: { index: number; text: string; leftOut?: string }[]): string {
   if (entries.length === 0) return 'No preferences remembered. Add one with: code-foundry memory add "<preference>"';
   return entries.map((e) => `${String(e.index)}. ${e.text}${e.leftOut ? ` [not given to threads: ${leftOutWords(e.leftOut)}]` : ""}`).join("\n");

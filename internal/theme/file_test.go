@@ -266,7 +266,7 @@ func TestVersionIsForGood(t *testing.T) {
 }
 
 // TestUnknownKeysAreKept: what a later release wrote into a stored file is written again,
-// where it was, and changes neither the version nor what theme.show prints.
+// where it was, and changes neither the version nor what theme.get prints.
 func TestUnknownKeysAreKept(t *testing.T) {
 	data := validJSON(t, func(m map[string]any) {
 		m["mood"], base(m)["glow"], terminal(m)["bold"] = "calm <b>", map[string]any{"a": []any{1.0, nil}}, "#FFFFFF"
@@ -278,7 +278,7 @@ func TestUnknownKeysAreKept(t *testing.T) {
 	}
 	plain, err := ParseFile(f.Marshal())
 	if err != nil || plain.Version() != f.Version() {
-		t.Errorf("theme.show's form is not the plain theme: %v", err)
+		t.Errorf("theme.get's form is not the plain theme: %v", err)
 	}
 	if got := string(plain.MarshalStored()); got != string(plain.Marshal()) {
 		t.Errorf("a plain theme is stored as\n%s", got)

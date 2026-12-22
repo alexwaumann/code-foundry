@@ -44,7 +44,7 @@
           const Icon = c.send ? Send : Pencil;
           return (
             <button key={c.text} type="button" disabled={dim}
-              onClick={() => { clear(); if (c.send) onSend?.(c.text); cf.run(c.send ? "thread.send" : "composer.stage", { text: c.text }).then(say); }}
+              onClick={() => { clear(); if (c.send) onSend?.(c.text); (c.send ? cf.run("thread.send", { text: c.text }) : cf.invoke("composer.stage", { thread: cf.thread?.id, text: c.text })).then(say); }}
               className="group flex items-start gap-2 rounded-2xl border border-cf-border bg-cf-surface-raised px-3 py-1.5 text-left text-body-sm text-cf-text hover:border-cf-border-strong hover:bg-cf-control-hover disabled:opacity-50">
               <span className="min-w-0">“{c.text}”{c.note && <span className="ml-2 inline-block whitespace-nowrap text-caption text-cf-text-muted">{c.note}</span>}</span>
               <Icon className="mt-0.5 size-3.5 shrink-0 text-cf-text-muted hover-accent" />

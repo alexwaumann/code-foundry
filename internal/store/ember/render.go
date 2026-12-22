@@ -155,7 +155,7 @@ func (board Board) Text(timers []Timer, now time.Time, loc *time.Location) strin
 	tasks := board.Tasks
 	var b strings.Builder
 	b.WriteString("# Task board\n\n")
-	fmt.Fprintf(&b, "As of %s. `code-foundry ember board` prints it live; `ember task show <id>` one task.\n", now.In(loc).Format("2006-01-02 15:04 MST"))
+	fmt.Fprintf(&b, "As of %s. `code-foundry ember board` prints it live; `ember task get <id>` one task.\n", now.In(loc).Format("2006-01-02 15:04 MST"))
 	b.WriteString(zoneLine(now, loc))
 	done := "Done"
 	if board.Today {
@@ -396,7 +396,7 @@ func renderRequests(requests []Request, loc *time.Location) string {
 		return ""
 	}
 	var b strings.Builder
-	b.WriteString("\n## Recent requests\n\nUse `code-foundry ember request show <id>` for decisions and outcomes, `ember request list` for older work.\n")
+	b.WriteString("\n## Recent requests\n\nUse `code-foundry ember request get <id>` for decisions and outcomes, `ember request list` for older work.\n")
 	for _, r := range requests[:min(10, len(requests))] {
 		fmt.Fprintf(&b, "- %s · %s · %s · tasks %s\n", r.CreatedAt.In(loc).Format(time.DateOnly), r.ID, r.Title, oneLine(strings.Join(r.TaskIDs, ", "), 160))
 	}

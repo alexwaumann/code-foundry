@@ -256,6 +256,8 @@ func TestPagesStageText(t *testing.T) {
 		}
 	}
 	call(board, false, "composer.stage", `{"text":"d"}`, plugin.ErrInvalidArgument)
+	// No plugin's page types into a shell: nobody was asked whether it may run programs.
+	call(linked, false, "terminal.new", `{"run":"make"}`, plugin.ErrInvalidArgument)
 	var got []string
 	for _, i := range emit.Intents() {
 		got = append(got, i.GetStageComposer().GetThreadId()+" "+i.GetStageComposer().GetText())

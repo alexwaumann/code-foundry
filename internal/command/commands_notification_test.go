@@ -93,7 +93,7 @@ func TestNotificationCommands(t *testing.T) {
 				v := res.JSON.(command.NotificationPosted)
 				id = v.Notification.ID
 				if v.Outcome != "posted" || v.Notification.Source != "command" || v.Notification.Level != "error" || !v.Notification.TimeSensitive ||
-					v.Notification.Status != "shown" || !v.Notification.ArrivedAt.Equal(time.Date(2026, 11, 16, 9, 0, 0, 0, time.UTC)) {
+					v.Notification.State != "shown" || !v.Notification.ArrivedAt.Equal(time.Date(2026, 11, 16, 9, 0, 0, 0, time.UTC)) {
 					t.Errorf("post view %+v", v)
 				}
 			}},
@@ -117,8 +117,8 @@ func TestNotificationCommands(t *testing.T) {
 		{name: "dismiss again", cmd: "notification.dismiss", args: map[string]string{"id": "<id>"}, wantMsg: "was dismissed already"},
 		{name: "post the dismissed content", cmd: "notification.post", args: map[string]string{"title": "Build failed", "key": "ci", "level": "error", "body": "3 tests"},
 			wantMsg: "unchanged: notification n-", check: func(t *testing.T, res command.Result) {
-				if v := res.JSON.(command.NotificationPosted); v.Notification.Status != "dismissed" {
-					t.Errorf("status %s, want dismissed", v.Notification.Status)
+				if v := res.JSON.(command.NotificationPosted); v.Notification.State != "dismissed" {
+					t.Errorf("status %s, want dismissed", v.Notification.State)
 				}
 			}},
 		{name: "list all shows the dismissed one", cmd: "notification.list", args: map[string]string{"all": "true"}, wantMsg: "dismissed"},
@@ -253,7 +253,7 @@ func TestNotificationAct(t *testing.T) {
 				t.Fatal(err)
 			default:
 				v := out.JSON.(command.NotificationActed)
-				if string(v.Notification.Status) != tt.wantState || v.Action.Label != tt.action.Label {
+				if string(v.Notification.State) != tt.wantState || v.Action.Label != tt.action.Label {
 					t.Errorf("act view %+v", v)
 				}
 				// What ran is what the record says: a card kept from before --repo reads as it runs.

@@ -176,17 +176,13 @@ func (f *argFlag) Set(s string) error {
 func (f *argFlag) IsBoolFlag() bool { return f.spec.GetType() == v1.ArgType_ARG_TYPE_BOOL }
 
 // resolveCommand finds the command named by the longest prefix of words, joined with
-// dots. It returns the command and how many words it consumed. When no prefix names a
-// command, a prefix naming a domain with a "show" command runs that: `code-foundry
-// usage` is usage.show (command names have at least two segments).
+// dots. It returns the command and how many words it consumed.
 func resolveCommand(cmds []*v1.Command, words []string) (*v1.Command, int) {
-	for _, suffix := range []string{"", ".show"} {
-		for n := len(words); n > 0; n-- {
-			name := strings.Join(words[:n], ".") + suffix
-			for _, c := range cmds {
-				if c.GetName() == name {
-					return c, n
-				}
+	for n := len(words); n > 0; n-- {
+		name := strings.Join(words[:n], ".")
+		for _, c := range cmds {
+			if c.GetName() == name {
+				return c, n
 			}
 		}
 	}
@@ -246,14 +242,6 @@ func (cl *cli) unknown(ctx context.Context, c *client.Client, err error) error {
 func (cl *cli) lookupIn(cmds []*v1.Command, args []string) (*v1.Command, []string, error) {
 	words := leadingWords(args)
 	cmd, n := resolveCommand(cmds, words)
-	if cmd != nil && cmd.GetName() != strings.Join(words[:n], ".") && wantsHelp(args[n:]) {
-		// `theme --help`: the group's own help, not that of the .show it would run.
-		if group := groupCommands(cmds, words[:n]); len(group) > 1 {
-			writeGroup(cl.stdout, strings.Join(words[:n], " "), group)
-			fmt.Fprintf(cl.stdout, "(`code-foundry %s` alone runs %s)\n", strings.Join(words[:n], " "), cmd.GetName())
-			return nil, nil, errHelp
-		}
-	}
 	if cmd == nil {
 		if group := groupCommands(cmds, words); len(group) > 0 {
 			if wantsHelp(args[len(words):]) {
@@ -608,10 +596,9 @@ func (cl *cli) commandHelp(ctx context.Context, words []string) error {
 	if err != nil {
 		return err
 	}
-	// A group (`help thread`, and `help theme`, which alone would run theme.show) lists
-	// its commands.
-	if cmd, n := resolveCommand(cmds, leadingWords(words)); cmd == nil || (n == len(words) && cmd.GetName() != strings.Join(words, ".")) {
-		if group := groupCommands(cmds, words); (len(group) > 1 || cmd == nil && len(group) > 0) && len(leadingWords(words)) == len(words) {
+	// A group (`help thread`) lists its commands.
+	if cmd, _ := resolveCommand(cmds, leadingWords(words)); cmd == nil {
+		if group := groupCommands(cmds, words); len(group) > 0 && len(leadingWords(words)) == len(words) {
 			writeGroup(cl.stdout, strings.Join(words, " "), group)
 			return nil
 		}

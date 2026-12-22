@@ -160,7 +160,7 @@ func (l layout) paneCommands() []Command {
 		{
 			Name: "pane.resize", Title: "Resize Panes", Category: layoutCategory,
 			JSON: layoutJSON,
-			Description: "Set the shares of a split's children (layout show prints split ids and their sizes), e.g. " +
+			Description: "Set the shares of a split's children (layout get prints split ids and their sizes), e.g. " +
 				"--split s-3k2j --sizes 0.6,0.4. Each is positive; they are scaled to sum to 1.",
 			Args: []ArgSpec{
 				{Name: "split", Type: String, ID: SplitID, Required: true, Description: "The split" + IDHelp},

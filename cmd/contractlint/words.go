@@ -31,6 +31,7 @@ var words = []struct {
 	{"builtin", "built-in", nil},
 	{"followup", "follow-up", nil},
 	{"pull-request", "pr", nil},
+	{"warn", "warning", nil},
 }
 
 // gitHubs are the sets whose values are GitHub's, and keep its words: what people read there
@@ -49,6 +50,16 @@ var kept = map[string]string{
 	"thread.reports --status":     "finished",
 	"thread.subscribe --until":    "finished",
 }
+
+// statuses are the types that a field may be called status for. Everything else has a state: how
+// far it is, in one word. A status is what somebody says or what stands beside a state: what a
+// thread does while its state says whether it runs, how its task went by its own report, what
+// Git says of a file, and what GitHub calls so.
+var statuses = []string{"CheckStatus", "FileChange", "MergeStatus", "ThreadReportStatus", "ThreadStatus"}
+
+// planned are the types whose at is not when something happened, which has a name of its own
+// (createdAt, archivedAt), but what the thing is set for.
+var planned = []string{"EmberFollowUp", "EmberFollowUpChange", "WaitTarget"}
 
 // ids are the sets whose values are not words but the names that somebody else gave.
 var ids = map[string]string{

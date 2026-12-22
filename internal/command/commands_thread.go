@@ -134,7 +134,7 @@ var threadDecisions = map[string]v1.ThreadDecision{
 }
 
 // RegisterThread registers thread.send, thread.compact, thread.respond, thread.interrupt,
-// thread.message.cancel, thread.message.resend, thread.items, thread.read, thread.set-model, thread.set-mode, thread.set-effort, thread.wait,
+// thread.message.cancel, thread.message.resend, thread.read, thread.set-model, thread.set-mode, thread.set-effort, thread.wait,
 // thread.subscribe, thread.unsubscribe and thread.subscriptions.
 func RegisterThread(r *Registry, b ThreadBackend) error {
 	idArg := ArgSpec{Name: "id", Type: String, Required: true, Context: ContextThread, ID: ThreadID, Description: "Thread id" + IDHelp}
@@ -363,36 +363,6 @@ func RegisterThread(r *Registry, b ThreadBackend) error {
 		},
 		threadMessageCancel(b, idArg),
 		threadMessageResend(b, idArg),
-		Command{
-			Name:         "thread.items",
-			JSON:         reflect.TypeFor[ThreadItemList](),
-			NoPalette:    true,
-			ReadOnly:     true,
-			Title:        "Show Thread Conversation",
-			Description:  "Print a thread's conversation as a readable log.",
-			Category:     "Thread",
-			NoKeybinding: true,
-			Args: []ArgSpec{
-				idArg,
-				{Name: "full", Type: Bool, Description: "Print whole texts, tool inputs and outputs instead of one line each"},
-			},
-			When: hasThread,
-			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-				res, err := b.ListItems(ctx, connect.NewRequest(&v1.ListThreadItemsRequest{ThreadId: a.String("id")}))
-				if r, ok := removedFrom(err); ok {
-					return Result{}, removedError(r, "") // exit 1, like thread.read
-				}
-				if err != nil {
-					return Result{}, err
-				}
-				snap := res.Msg.GetSnapshot()
-				items := make([]pageapi.TranscriptItem, len(snap.GetItems()))
-				for i, it := range snap.GetItems() {
-					items[i] = publicrecord.Item(it, a.Bool("full"))
-				}
-				return Result{Message: FormatThreadItems(snap, a.Bool("full")), JSON: ThreadItemList{Items: items}}, nil
-			},
-		},
 		Command{
 			Name:        "thread.set-model",
 			JSON:        threadRecord,

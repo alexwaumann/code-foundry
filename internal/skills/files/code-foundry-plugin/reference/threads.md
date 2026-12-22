@@ -21,9 +21,9 @@ what `select` and a failure's `code` are. All fields, with what each means, are 
 | "thread.mcp" | `{ id }` | MCP servers, their state and tools. |
 | "thread.checkouts" | `{ id }` | Where it works, with the Git status of each place. |
 | "thread.removed" | `{}` | Threads removed in the last 24 hours. |
-| "thread.search" | `{ query, projects?, … }` | Finds names (`threads`) and what was said, by thread (`groups`). `children`, `subagents` and `owned` take `"include"` or `"only"`. Not to watch. |
+| "thread.search" | `{ query, projects?, … }` | Finds names (`threads`) and what was said, by thread (`groups`). `children` and `subagents` take `"include"` or `"only"`, `plugin` a name. Not to watch. |
 | "thread.prompts" | `{ id?, projects?, query?, limit? }` | What the user sent, newest first: `items`, and `more`. One thread's with `id`, the projects' with `projects`, else every thread's. Not to watch. |
-| "thread.snooze-events", "thread.placement", "thread.pull-request-owner" | | What a thread can be snoozed until, where a new one would work, which thread made a pull request. Not to watch. |
+| "thread.snooze.events", "thread.placement" | | What a thread can be snoozed until, where a new one would work. Not to watch. |
 
 A page can read any thread, not only its own. Nothing here has the value of a secret or of an
 environment variable from the app's settings. What was said in a conversation is there as it was said.
@@ -62,7 +62,7 @@ What a status means to the user, as the sidebar has it:
 
 What a thread waits for is a `target` with its `kind`: `thread` has `threadId`, `action-run` has
 `runId`, `pr` has `repo` and `number`, `plugin` has `plugin` and `event`, `timer` has `at` or
-`every`. A subscription, a thread's `snoozeEvent` and "thread.snooze-events" all have it. The command
+`every`. A subscription, a thread's `snoozeEvent` and "thread.snooze.events" all have it. The command
 `thread.snooze` takes one as text: `until-pr` as `owner/name#123`, `until-plugin` as `plugin/event`.
 
 ## What waits for an answer
@@ -93,7 +93,7 @@ const older = await cfView.read("thread.transcript", { id, limit: 30, before: la
 - Every `kind` has its text in `text` and the rest in one object: `message`, `tool`, `request`,
   `turn`, `compaction`, `note`, `html` or `theme`. A later app may have kinds that you do not
   know. Skip them.
-- Texts over 32 KiB, and a tool's input and output over 4 KiB, are cut. `cut` is then set, and
+- Texts over 32 KiB, and a tool's input and output over 4 KiB, are cut. `truncated` is then set, and
   "thread.item" has all of it, for when the user opens it.
 - While Claude writes, the watch gives the whole page again up to 10 times a second. Key the rows
   by `id`, and watch few items: the ones above no longer change. For only the state of a

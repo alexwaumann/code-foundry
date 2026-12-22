@@ -68,7 +68,7 @@ export interface SnoozeEventsView {
 
 export const NO_SNOOZE_EVENTS: SnoozeEventsView = { pullRequests: [], plugins: [], recentPlugins: [] };
 
-/** thread.snooze.events' JSON (the read thread.snooze-events); null when it is not one. */
+/** thread.snooze.events' JSON (the read thread.snooze.events); null when it is not one. */
 export function parseSnoozeEvents(json: string): SnoozeEventsView | null {
   let v: unknown;
   try {

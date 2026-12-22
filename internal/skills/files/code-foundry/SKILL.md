@@ -24,7 +24,7 @@ pages, tabs, buttons, Settings labels; never skill or command names.
 |---|---|
 | How to do something, a setting or keybinding | the code-foundry-help skill |
 | A standing preference ("always open PRs as drafts") | `code-foundry memory add <text>` (not child threads); for a set of projects, one repo or a skill: `reference/scopes.md` |
-| What it cost, token usage | `code-foundry usage.show` (`--all` for every thread) |
+| What it cost, token usage | `code-foundry thread usage` (`--all` for every thread) |
 | A thread's model, effort or permission mode | `thread get --json` reads them; `thread.set-model '<id>'` (ids: its `--help`), `thread.set-effort <level>`, `thread.set-mode <mode>` change them. The app replaces /model, /effort, /fast, /mcp, /rename and /clear: the composer's pickers, the MCP panel, Rename Thread, a new thread |
 | What changed in this thread | The branch's commits since its base (`baseRef` in `thread get --json`, else origin's default branch) plus uncommitted work, not uncommitted work alone |
 | This thread's checkouts, subagents, child threads, MCP servers, linked PRs | `thread checkouts`; `thread agents`; `thread list --created-by $CODE_FOUNDRY_THREAD`; `thread mcp` (your session's start list goes stale); `thread get --json`'s `linkedPullRequests`, `thread pr link <url>` adds one (`pr.create` links its own) |

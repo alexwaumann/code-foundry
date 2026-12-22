@@ -8,13 +8,13 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// plugin.env (docs/notes/plugins-3-events-flags-env.md): what plugins contribute to new
+// plugin.environment (docs/notes/plugins-3-events-flags-env.md): what plugins contribute to new
 // Claude threads (session/setEnvironment), as applied, with the issues found; new
 // shells get the env and PATH entries too (plugins-env-restart.md).
 
 func pluginEnvCmd(r *Registry) Command {
 	return Command{
-		Name:      "plugin.env",
+		Name:      "plugin.environment",
 		NoPalette: true,
 		ReadOnly:  true,
 		Title:     "Show Plugin Session Environment",
@@ -85,7 +85,7 @@ func formatPluginEnvs(name string, envs []pageapi.PluginEnvironment) string {
 	return strings.Join(append(blocks, pluginEnvApplies), "\n\n")
 }
 
-// pluginEnvApplies closes plugin.env's listing: who gets the contribution, and when
+// pluginEnvApplies closes plugin.environment's listing: who gets the contribution, and when
 // (docs/notes/plugins-env-restart.md).
 const pluginEnvApplies = "New threads in scope get this, and new terminal shells in scope get the env and PATH " +
 	"entries too. Running threads and shells keep what they started with; a thread shows \"Plugin environment changed\" " +

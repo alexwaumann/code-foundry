@@ -54,7 +54,7 @@ func (oneValue) Values() []string { return []string{"ONE_VALUE_REVIEW"} }
 type spelledWrong string
 
 func (spelledWrong) Values() []string {
-	return []string{"canceled", "tooLong", "built_in", "unknown", "pull-request"}
+	return []string{"canceled", "tooLong", "built_in", "unknown", "pull-request", "warn"}
 }
 
 // level has an error that is no failure: nothing of it runs.
@@ -140,6 +140,10 @@ func verbOf(name string, json reflect.Type, args ...command.ArgSpec) func(*loade
 	return func(l *loader) { l.command(command.Command{Name: name, JSON: json, Args: args}) }
 }
 
+func readOf(name string, json reflect.Type) func(*loader) {
+	return func(l *loader) { l.command(command.Command{Name: name, JSON: json, ReadOnly: true}) }
+}
+
 func TestRules(t *testing.T) {
 	number := command.ArgSpec{Name: "number", Type: command.Int, Required: true}
 	for name, tc := range map[string]struct {
@@ -170,6 +174,7 @@ func TestRules(t *testing.T) {
 			`spelledWrong has the value "pull-request"; the contract's word is "pr" (value-word)`,
 			`spelledWrong has the value "tooLong"; write "too-long" (value-spelling)`,
 			`spelledWrong has the value "unknown" for none; leave the field out instead (value-unset)`,
+			`spelledWrong has the value "warn"; the contract's word is "warning" (value-word)`,
 			`thing.wait --until has the value "checks_done"; write "checks-done" (value-spelling)`,
 			`thing.wait --until has the value "finished"; the contract's word is "done" (value-word)`,
 		}},
@@ -191,17 +196,21 @@ func TestRules(t *testing.T) {
 			`args: threadIds is the wrong name; write threads, since an argument is named for what it names; only a result has its id (name-id)`,
 		}},
 		"names": {declare: []func(*loader){read[pageapi.None, names]("thing.get")}, want: []string{
+			`names: at does not say what happened then; write createdAt, or name what it was like archivedAt (name-at)`,
 			`names: authorIsBot is the wrong name; write authorBot, since a yes/no name needs no is (name-is)`,
 			`names: baseRevision is the wrong name; write baseEtag, since a token that is only compared is an etag; a revision is a number (name-etag)`,
 			`names: data is the wrong name; write contents, since bytes are contents, with mime beside them (name-bytes)`,
 			`names: finishedAt is the wrong name; write endedAt, since a time ends in At, and what ran has startedAt and endedAt (name-time)`,
 			`names: headRepoSlug is the wrong name; write headRepo, since a repository is named repo everywhere (name-slug)`,
+			`names: inputCut is the wrong name; write inputTruncated, since what is not whole is truncated everywhere (name-truncated)`,
 			`names: isError is the wrong name; a yes/no name needs no is (name-is)`,
 			`names: lastError is the wrong name; write error, since what was fetched has fetchedAt, refreshing and error (name-error)`,
+			`names: lastStatus says how far something is; write lastState (name-status)`,
 			`names: lastUpdated is the wrong name; a time ends in At, and what ran has startedAt and endedAt (name-time)`,
 			`names: level is a text whose doc lists its values; declare a type with them (value-in-doc)`,
 			`names: mimeType is the wrong name; write mime, since bytes are contents, with mime beside them (name-bytes)`,
 			`names: size is a number written as text; make it a number, or an etag if it is only compared (number-as-text)`,
+			`names: status says how far something is; write state (name-status)`,
 			`names: the field "Untagged" is not spelled like the others; write "untagged" (name-spelling)`,
 		}},
 		"a type and an operation": {declare: []func(*loader){read[pageapi.None, GetThingResponse]("thing.getIt")}, want: []string{
@@ -219,6 +228,7 @@ func TestRules(t *testing.T) {
 			read[pageapi.None, textBack]("thing.output"), read[cursorArgs, listPage]("thing.log"), read[afterArgs, numberedPage]("thing.history"),
 			verbOf("thing.print", reflect.TypeFor[goodPage](), command.ArgSpec{Name: "last", Type: command.Int}),
 		}, want: []string{
+			`thing.browse reads main.goodPage, and so does thing.search; give the two one name, or make one of them an argument of the other (read-twin)`,
 			`thing.browse takes offset for a list, which can change between two pages; take after, and give next (paging)`,
 			`thing.closed gives next and does not take it back; add after, a text (paging)`,
 			`thing.diff gives next and does not take it back; add offset, a number (paging)`,
@@ -226,6 +236,7 @@ func TestRules(t *testing.T) {
 			`thing.history gives next as a number, and a list's is a text; a place in a list moves when the list changes (paging)`,
 			`thing.list gives next and does not take it back; add after, a text (paging)`,
 			`thing.log gives next and does not take it back; add after, a text (paging)`,
+			`thing.log reads main.listPage, and so does thing.list; give the two one name, or make one of them an argument of the other (read-twin)`,
 			`thing.log takes cursor, which is another way to page; a list goes on with after, and one text or file with offset (paging)`,
 			`thing.output gives before and does not take it back; add before, a number (paging)`,
 			`thing.print takes last, which is another way to page; a list goes on with after, and one text or file with offset (paging)`,
@@ -233,7 +244,7 @@ func TestRules(t *testing.T) {
 			`thing.search takes after and does not give the next one; add next, left out at the end (paging)`,
 		}},
 		"lists": {declare: []func(*loader){
-			read[pageapi.None, cut]("thing.get"), read[pageapi.None, silent]("thing.search"), read[pageapi.None, counted]("thing.match"), read[afterArgs, paged]("thing.list"), read[pageapi.None, part]("thing.read"),
+			read[pageapi.None, cut]("thing.get"), read[pageapi.None, silent]("thing.search"), read[pageapi.None, counted]("thing.match"), read[afterArgs, paged]("thing.list"), read[pageapi.None, part]("thing.read"), read[pageapi.None, textBesideList]("thing.ask"),
 			read[bothArgs, bothWays]("thing.log"), read[bothArgs, bothWaysWrong]("thing.history"),
 		}, want: []string{
 			`bothWaysWrong is read both ways, and its before and after say where there are more; leave out more and next (list-items)`,
@@ -288,6 +299,15 @@ func TestRules(t *testing.T) {
 			`thing.get: --method has other values than the page operation's; make them the same (command-args)`,
 			`thing.get: --repo can be left out, and the page operation's cannot; make them the same (command-args)`,
 			`thing.get: --repo-slug is the wrong name; write --repo, since a repository is named repo everywhere (name-slug)`,
+		}},
+		"one read under two names": {declare: []func(*loader){
+			read[pageapi.None, result]("thing.get"), read[pageapi.None, result]("part.get"), read[pageapi.None, pageapi.None]("thing.none"), read[pageapi.None, pageapi.None]("part.none"),
+			readOf("thing.get", reflect.TypeFor[result]()), readOf("thing.view", reflect.TypeFor[*result]()), readOf("person.show", reflect.TypeFor[person]()),
+			verbOf("thing.make", reflect.TypeFor[result]()), verbOf("thing.show", reflect.TypeFor[person]()),
+		}, want: []string{
+			`part.get reads main.result, and so does thing.get; give the two one name, or make one of them an argument of the other (read-twin)`,
+			`person.show only reads; name it person.get, since what shows takes somebody somewhere (read-show)`,
+			`thing.view reads main.result, and so does thing.get; give the two one name, or make one of them an argument of the other (read-twin)`,
 		}},
 		"a command's JSON": {declare: []func(*loader){
 			verbOf("thing.a", nil),
@@ -430,8 +450,12 @@ type names struct {
 	FinishedAt   time.Time `json:"finishedAt,omitzero"`
 	LastUpdated  time.Time `json:"lastUpdated,omitzero"`
 	SnoozedUntil time.Time `json:"snoozedUntil,omitzero"`
+	At           time.Time `json:"at,omitzero"`
+	Status       phase     `json:"status"`
+	LastStatus   phase     `json:"lastStatus"`
 	Data         []byte    `json:"data"`
 	MimeType     string    `json:"mimeType"`
+	InputCut     bool      `json:"inputCut"`
 	BaseRevision string    `json:"baseRevision"`
 	FetchedAt    time.Time `json:"fetchedAt,omitzero"`
 	LastError    string    `json:"lastError"`
@@ -537,6 +561,13 @@ type cursorArgs struct {
 type part struct {
 	Contents  []byte `json:"contents"`
 	Truncated bool   `json:"truncated"`
+}
+
+// textBesideList has a text that can be cut, and a list that never is.
+type textBesideList struct {
+	Input          string   `json:"input"`
+	InputTruncated bool     `json:"inputTruncated"`
+	Questions      []string `json:"questions"`
 }
 
 type commandArgs struct {

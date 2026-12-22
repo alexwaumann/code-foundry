@@ -10,186 +10,97 @@ import (
 	"strings"
 	"text/tabwriter"
 
-	"connectrpc.com/connect"
-
-	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// Token usage (docs/notes/session-usage.md). The daemon prices every bucket
-// (UsageBucket.cost_usd, .unpriced) so this file only adds up.
+// Token usage (docs/notes/session-usage.md). thread.usage's read has every bucket with its
+// price, so the text here only adds up.
 
-// UsageModel is one model's row in a usage report.
-type UsageModel struct {
-	Model        string  `json:"model"`
-	Requests     int64   `json:"requests"`
-	Input        int64   `json:"input"`
-	Output       int64   `json:"output"`
-	CacheRead    int64   `json:"cacheRead"`
-	CacheWrite5m int64   `json:"cacheWrite5m"`
-	CacheWrite1h int64   `json:"cacheWrite1h"`
-	Tokens       int64   `json:"tokens"`
-	CostUSD      float64 `json:"costUsd"`
-	// CacheSavingsUSD is what cache reads saved against the input rate (priced buckets).
-	CacheSavingsUSD float64 `json:"cacheSavingsUsd"`
-	// Unpriced: some of the row's buckets have no known rate; CostUSD leaves them out
-	// and the text table shows "—".
-	Unpriced bool `json:"unpriced,omitempty"`
-	// Share of the priced total cost, 0..1; 0 when unpriced.
-	Share float64 `json:"share"`
+// usageRow is one model's row of the table, or the total's.
+type usageRow struct {
+	pageapi.UsageBucket
+	tokens int
+	share  float64 // of the cost of all, 0..1; 0 when unpriced
 }
 
-// UsageDay is one bucket of a usage report, as the daemon sent it.
-type UsageDay struct {
-	Day          string  `json:"day"`
-	Model        string  `json:"model"`
-	Tier         string  `json:"tier,omitempty"`
-	Speed        string  `json:"speed,omitempty"`
-	Requests     int64   `json:"requests"`
-	Input        int64   `json:"input"`
-	Output       int64   `json:"output"`
-	CacheRead    int64   `json:"cacheRead"`
-	CacheWrite5m int64   `json:"cacheWrite5m"`
-	CacheWrite1h int64   `json:"cacheWrite1h"`
-	CostUSD      float64 `json:"costUsd"`
-	// CacheSavingsUSD: the daemon's UsageBucket.cache_savings_usd.
-	CacheSavingsUSD float64 `json:"cacheSavingsUsd"`
-	Unpriced        bool    `json:"unpriced,omitempty"`
+func (m *usageRow) add(b pageapi.UsageBucket) {
+	m.Requests += b.Requests
+	m.Input += b.Input
+	m.Output += b.Output
+	m.CacheRead += b.CacheRead
+	m.CacheWrite5m += b.CacheWrite5m
+	m.CacheWrite1h += b.CacheWrite1h
+	m.CostUSD += b.CostUSD
+	m.CacheSavingsUSD += b.CacheSavingsUSD
+	m.Unpriced = m.Unpriced || b.Unpriced
+	m.tokens += b.Input + b.Output + b.CacheRead + b.CacheWrite5m + b.CacheWrite1h
 }
 
-// UsageReport is usage.show's --json result.
-type UsageReport struct {
-	// ThreadID is the thread's with --thread; empty for every thread.
-	ThreadID string `json:"threadId,omitempty"`
-	// Threads is how many live threads are summed (1 with --thread); Retired is true
-	// when removed threads' usage is included.
-	Threads int          `json:"threads"`
-	Retired bool         `json:"retired"`
-	Models  []UsageModel `json:"models"`
-	Total   UsageModel   `json:"total"`
-	Buckets []UsageDay   `json:"buckets"`
-	// AgentRuns are the thread's subagent runs (with --thread); their usage is already
-	// in the totals above.
-	AgentRuns []UsageRun `json:"agentRuns" doc:"The thread's subagent runs, with --thread: their usage is in the rest already. Empty for every thread."`
-}
-
-// UsageRunStatus is whether a subagent run still runs.
-type UsageRunStatus string
-
-func (UsageRunStatus) Values() []string { return []string{"open", "closed"} }
-
-// UsageRun is one subagent run of a thread in a usage report.
-type UsageRun struct {
-	ID          string         `json:"id"`
-	Description string         `json:"description"`
-	AgentType   string         `json:"agentType"`
-	Model       string         `json:"model"`
-	Background  bool           `json:"background,omitempty"`
-	Status      UsageRunStatus `json:"status"`
-	SpawnDepth  int32          `json:"spawnDepth"`
-	Requests    int64          `json:"requests"`
-	Tokens      int64          `json:"tokens"`
-	CostUSD     float64        `json:"costUsd"`
-	Unpriced    bool           `json:"unpriced,omitempty"`
-}
-
-// usageRuns summarizes a thread's runs.
-func usageRuns(runs []*v1.AgentRun) []UsageRun {
-	out := make([]UsageRun, 0, len(runs))
-	for _, r := range runs {
-		t := summarizeUsage(r.GetUsage()).Total
-		status := UsageRunStatus("closed")
-		if r.GetStatus() == v1.AgentRunStatus_AGENT_RUN_STATUS_OPEN {
-			status = "open"
+// sumUsage adds the buckets up per model (by cost, then tokens, then name) and in total.
+func sumUsage(buckets []pageapi.UsageBucket) (models []usageRow, total usageRow) {
+	total.Model = "TOTAL"
+	byModel := map[string]*usageRow{}
+	for _, b := range buckets {
+		m, ok := byModel[b.Model]
+		if !ok {
+			m = &usageRow{UsageBucket: pageapi.UsageBucket{Model: b.Model}}
+			byModel[b.Model] = m
 		}
-		out = append(out, UsageRun{ID: r.GetId(), Description: r.GetDescription(), AgentType: r.GetAgentType(), Model: r.GetModel(),
-			Background: r.GetBackground(), Status: status, SpawnDepth: r.GetSpawnDepth(), Requests: t.Requests, Tokens: t.Tokens,
-			CostUSD: r.GetCostUsd(), Unpriced: r.GetUnpriced()})
+		m.add(b)
+		total.add(b)
 	}
-	return out
+	for _, m := range byModel {
+		if !m.Unpriced && total.CostUSD > 0 {
+			m.share = m.CostUSD / total.CostUSD
+		}
+		models = append(models, *m)
+	}
+	if total.CostUSD > 0 {
+		total.share = 1
+	}
+	slices.SortFunc(models, func(a, b usageRow) int {
+		return cmp.Or(cmp.Compare(b.CostUSD, a.CostUSD), cmp.Compare(b.tokens, a.tokens), strings.Compare(a.Model, b.Model))
+	})
+	return models, total
 }
 
-// renderRuns is the agent runs table under a thread's usage.
-func renderRuns(runs []UsageRun) string {
-	if len(runs) == 0 {
+// renderAgentUsage is the table of a thread's subagents under its usage.
+func renderAgentUsage(agents []pageapi.ThreadAgent) string {
+	if len(agents) == 0 {
 		return ""
 	}
 	var sb strings.Builder
-	open := 0
-	for _, r := range runs {
-		if r.Status == "open" {
-			open++
+	running := 0
+	for _, a := range agents {
+		if a.State == "running" {
+			running++
 		}
 	}
-	noun := "runs"
-	if len(runs) == 1 {
-		noun = "run"
+	noun := "subagents"
+	if len(agents) == 1 {
+		noun = "subagent"
 	}
-	fmt.Fprintf(&sb, "\n%d agent %s (%d open), included above:\n\n", len(runs), noun, open)
+	fmt.Fprintf(&sb, "\n%d %s (%d running), included above:\n\n", len(agents), noun, running)
 	tw := tabwriter.NewWriter(&sb, 0, 4, 2, ' ', 0)
-	_, _ = fmt.Fprintln(tw, "STATUS\tRUN\tTYPE\tMODEL\tREQUESTS\tTOKENS\tCOST")
-	for _, r := range runs {
-		desc := cmp.Or(r.Description, r.ID)
-		if r.Background {
+	_, _ = fmt.Fprintln(tw, "STATUS\tSUBAGENT\tTYPE\tMODEL\tREQUESTS\tTOKENS\tCOST")
+	for _, a := range agents {
+		desc := cmp.Or(a.Description, a.ID)
+		if a.Background {
 			desc += " (background)"
 		}
-		cost := formatUSD(r.CostUSD)
-		if r.Unpriced {
+		cost := formatUSD(a.CostUSD)
+		if a.Unpriced {
 			cost += " + unpriced"
 		}
-		_, _ = fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\t%s\n", r.Status, desc, cmp.Or(r.AgentType, "—"), cmp.Or(r.Model, "inherited"),
-			groupInt(r.Requests), formatTokens(r.Tokens), cost)
+		var t pageapi.ThreadTokens
+		if a.Usage != nil {
+			t = *a.Usage
+		}
+		_, _ = fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\t%s\n", a.State, desc, cmp.Or(a.AgentType, "—"), cmp.Or(a.Model, "inherited"),
+			groupInt(int64(t.Requests)), formatTokens(int64(t.Input+t.Output+t.CacheRead+t.CacheWrite)), cost)
 	}
 	_ = tw.Flush()
 	return sb.String()
-}
-
-// summarizeUsage adds buckets up per model (rows by cost, then tokens, then name) and
-// in total. Buckets with the same key from different threads are listed separately.
-func summarizeUsage(buckets []*v1.UsageBucket) UsageReport {
-	rep := UsageReport{Total: UsageModel{Model: "TOTAL"}, Models: []UsageModel{}, Buckets: []UsageDay{}}
-	byModel := map[string]*UsageModel{}
-	add := func(m *UsageModel, b *v1.UsageBucket) {
-		m.Requests += b.GetRequests()
-		m.Input += b.GetInput()
-		m.Output += b.GetOutput()
-		m.CacheRead += b.GetCacheRead()
-		m.CacheWrite5m += b.GetCacheWrite_5M()
-		m.CacheWrite1h += b.GetCacheWrite_1H()
-		m.Tokens += b.GetInput() + b.GetOutput() + b.GetCacheRead() + b.GetCacheWrite_5M() + b.GetCacheWrite_1H()
-		m.CostUSD += b.GetCostUsd()
-		m.CacheSavingsUSD += b.GetCacheSavingsUsd()
-		m.Unpriced = m.Unpriced || b.GetUnpriced()
-	}
-	for _, b := range buckets {
-		m, ok := byModel[b.GetModel()]
-		if !ok {
-			m = &UsageModel{Model: b.GetModel()}
-			byModel[b.GetModel()] = m
-		}
-		add(m, b)
-		add(&rep.Total, b)
-		rep.Buckets = append(rep.Buckets, UsageDay{Day: b.GetDay(), Model: b.GetModel(), Tier: b.GetTier(), Speed: b.GetSpeed(),
-			Requests: b.GetRequests(), Input: b.GetInput(), Output: b.GetOutput(), CacheRead: b.GetCacheRead(),
-			CacheWrite5m: b.GetCacheWrite_5M(), CacheWrite1h: b.GetCacheWrite_1H(), CostUSD: b.GetCostUsd(), CacheSavingsUSD: b.GetCacheSavingsUsd(),
-			Unpriced: b.GetUnpriced()})
-	}
-	for _, m := range byModel {
-		if !m.Unpriced && rep.Total.CostUSD > 0 {
-			m.Share = m.CostUSD / rep.Total.CostUSD
-		}
-		rep.Models = append(rep.Models, *m)
-	}
-	if rep.Total.CostUSD > 0 {
-		rep.Total.Share = 1
-	}
-	slices.SortFunc(rep.Models, func(a, b UsageModel) int {
-		return cmp.Or(cmp.Compare(b.CostUSD, a.CostUSD), cmp.Compare(b.Tokens, a.Tokens), strings.Compare(a.Model, b.Model))
-	})
-	slices.SortStableFunc(rep.Buckets, func(a, b UsageDay) int {
-		return cmp.Or(strings.Compare(a.Day, b.Day), strings.Compare(a.Model, b.Model),
-			strings.Compare(a.Tier, b.Tier), strings.Compare(a.Speed, b.Speed))
-	})
-	return rep
 }
 
 // formatTokens is a compact count: 812, 41.2K, 12.3M, 1.05B.
@@ -235,11 +146,11 @@ func groupInt(n int64) string {
 	return b.String()
 }
 
-// renderUsage is usage.show's text: a heading, the per-model table with totals, and
-// the token buckets in full.
-func renderUsage(heading string, rep UsageReport) string {
+// renderUsage is thread.usage's text: a heading, the per-model table with totals, and
+// the kinds of token in full.
+func renderUsage(heading string, rep pageapi.UsageReport) string {
 	var sb strings.Builder
-	t := rep.Total
+	models, t := sumUsage(rep.Buckets)
 	cost := formatUSD(t.CostUSD)
 	if t.Unpriced {
 		cost += " + unpriced"
@@ -248,89 +159,94 @@ func renderUsage(heading string, rep UsageReport) string {
 	if t.Requests == 1 {
 		requests = "request"
 	}
-	fmt.Fprintf(&sb, "%s: %s %s · %s tokens · %s\n", heading, groupInt(t.Requests), requests, formatTokens(t.Tokens), cost)
-	if len(rep.Models) == 0 {
+	fmt.Fprintf(&sb, "%s: %s %s · %s tokens · %s\n", heading, groupInt(int64(t.Requests)), requests, formatTokens(int64(t.tokens)), cost)
+	if len(models) == 0 {
 		sb.WriteString("No usage yet.\n")
 		return sb.String()
 	}
 	sb.WriteString("\n")
 	tw := tabwriter.NewWriter(&sb, 0, 4, 2, ' ', 0)
-	row := func(m UsageModel) {
-		cost, share := formatUSD(m.CostUSD), strconv.FormatFloat(m.Share*100, 'f', 0, 64)+"%"
+	row := func(m usageRow) {
+		cost, share := formatUSD(m.CostUSD), strconv.FormatFloat(m.share*100, 'f', 0, 64)+"%"
 		if m.Unpriced && m.Model != "TOTAL" {
 			cost, share = "—", "—"
 		}
-		_, _ = fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\n", m.Model, groupInt(m.Requests), formatTokens(m.Tokens), cost, share)
+		_, _ = fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\n", m.Model, groupInt(int64(m.Requests)), formatTokens(int64(m.tokens)), cost, share)
 	}
 	_, _ = fmt.Fprintln(tw, "MODEL\tREQUESTS\tTOKENS\tCOST\tSHARE")
-	for _, m := range rep.Models {
+	for _, m := range models {
 		row(m)
 	}
 	row(t)
 	_ = tw.Flush()
-	fmt.Fprintf(&sb, "\nInput %s · Output %s · Cache read %s · Cache write 5m %s · Cache write 1h %s\n",
-		groupInt(t.Input), groupInt(t.Output), groupInt(t.CacheRead), groupInt(t.CacheWrite5m), groupInt(t.CacheWrite1h))
+	fmt.Fprintf(&sb, "\nInput %s · Output %s · Cache read %s · Cache write 5m %s · Cache write 1h %s\n", groupInt(int64(t.Input)),
+		groupInt(int64(t.Output)), groupInt(int64(t.CacheRead)), groupInt(int64(t.CacheWrite5m)), groupInt(int64(t.CacheWrite1h)))
 	fmt.Fprintf(&sb, "Cache savings %s\n", formatUSD(t.CacheSavingsUSD))
 	return sb.String()
 }
 
-// RegisterUsage registers usage.show, the CLI's token usage report (`code-foundry
-// usage [--thread <id>] [--json]`). The GUI's entry point is view.usage.
-func RegisterUsage(r *Registry, b ThreadBackend) error {
+// RegisterUsage registers thread.usage, the CLI's token usage report. The GUI's entry point
+// is view.usage.
+func RegisterUsage(r *Registry) error {
 	return r.Register(Command{
-		Name:      "usage.show",
-		JSON:      reflect.TypeFor[UsageReport](),
+		Name:      "thread.usage",
+		JSON:      reflect.TypeFor[pageapi.UsageReport](),
 		NoPalette: true,
 		ReadOnly:  true,
 		Title:     "Show Token Usage",
-		Description: "Print token usage and its cost at Claude API rates, per model with totals: " +
-			"one thread (default inside a thread: that thread), else every thread plus removed ones.",
+		Description: "Print the tokens used and their cost at Claude API rates, per model with totals: of one thread (default inside a thread: " +
+			"that thread) or one of its subagents, else of every thread there ever was. --json has them by day and model.",
 		Category:     "View",
 		NoKeybinding: true,
 		Args: []ArgSpec{
-			{Name: "thread", Type: String, Context: ContextThread, ID: ThreadID,
-				Description: "Thread id (default: the thread this runs in, $CODE_FOUNDRY_THREAD; outside a thread: every thread, plus removed threads)" + IDHelp},
-			{Name: "all", Type: Bool, Description: "Every thread plus removed ones, also inside a thread"},
+			{Name: "id", Type: String, Positional: true, Context: ContextThread, ID: ThreadID,
+				Description: "Thread id (default: the thread this runs in, $CODE_FOUNDRY_THREAD; outside a thread: every thread, removed ones too)" + IDHelp},
+			{Name: "agent", Type: String, Description: "Only this subagent of the thread: its id in thread agents"},
+			{Name: "since", Type: String, Description: "Only what was used on this day and later (YYYY-MM-DD, UTC)"},
+			{Name: "all", Type: Bool, CLIOnly: true, Description: "Every thread, removed ones too, also inside a thread"},
 		},
 		// CLI only: the palette has view.usage, which opens the Usage page.
 		When: func(c Context) bool { return c.ActiveView == "" },
-		Run: func(ctx context.Context, _ Context, args Args) (Result, error) {
-			if args.Bool("all") && args.Given("thread") {
-				return Result{}, InvalidArg("all", "with --thread: pass one or the other")
-			}
-			if id := args.String("thread"); id != "" && !args.Bool("all") {
-				res, err := b.Get(ctx, connect.NewRequest(&v1.GetThreadRequest{Id: id}))
-				if err != nil {
-					return Result{}, err
+		Run: func(ctx context.Context, uctx Context, args Args) (Result, error) {
+			id, more := args.String("id"), map[string]any{}
+			if args.Bool("all") {
+				if args.Given("id") {
+					return Result{}, InvalidArg("all", "with a thread: pass one or the other")
 				}
-				s := res.Msg.GetThread()
-				rep := summarizeUsage(s.GetUsage())
-				rep.ThreadID, rep.Threads = s.GetId(), 1
-				rep.AgentRuns = usageRuns(s.GetAgentRuns())
-				heading := "Thread " + s.GetId()
-				if s.GetName() != "" {
-					heading += " (" + s.GetName() + ")"
-				}
-				return Result{Message: strings.TrimRight(renderUsage(heading, rep)+renderRuns(rep.AgentRuns), "\n"), JSON: rep}, nil
+				id, more["id"] = "", nil
 			}
-			res, err := b.List(ctx, connect.NewRequest(&v1.ListThreadsRequest{}))
+			rep, err := readOnce[pageapi.UsageReport](ctx, r, uctx, "thread.usage", args, more)
 			if err != nil {
 				return Result{}, err
 			}
-			var all []*v1.UsageBucket
-			for _, s := range res.Msg.GetThreads() {
-				all = append(all, s.GetUsage()...)
+			since := ""
+			if s := args.String("since"); s != "" {
+				since = " since " + s
 			}
-			retired := res.Msg.GetRetiredUsage()
-			all = append(all, retired...)
-			rep := summarizeUsage(all)
-			rep.Threads, rep.Retired = len(res.Msg.GetThreads()), len(retired) > 0
-			heading := fmt.Sprintf("All threads (%d", rep.Threads)
-			if rep.Retired {
-				heading += " + removed"
+			if id == "" {
+				return Result{Message: strings.TrimRight(renderUsage("All threads, removed ones too"+since, rep), "\n"), JSON: rep}, nil
 			}
-			heading += ")"
-			return Result{Message: strings.TrimRight(renderUsage(heading, rep), "\n"), JSON: rep}, nil
+			th, err := readOperation[pageapi.ThreadSummary](ctx, r, "thread.get", pageapi.ThreadGetArgs{ID: pageapi.Thread(id)})
+			if err != nil {
+				return Result{}, err
+			}
+			heading := "Thread " + id
+			if th.Name != "" {
+				heading += " (" + th.Name + ")"
+			}
+			if agent := args.String("agent"); agent != "" {
+				heading = "Subagent " + agent + " of thread " + strings.TrimPrefix(heading, "Thread ")
+			}
+			text := renderUsage(heading+since, rep)
+			// What a subagent used has no days here, so only the whole thread's report lists them.
+			if since == "" && args.String("agent") == "" {
+				agents, err := readOperation[pageapi.ThreadAgentList](ctx, r, "thread.agents", pageapi.ThreadIDArgs{ID: id})
+				if err != nil {
+					return Result{}, err
+				}
+				text += renderAgentUsage(agents.Items)
+			}
+			return Result{Message: strings.TrimRight(text, "\n"), JSON: rep}, nil
 		},
 	})
 }

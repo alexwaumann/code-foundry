@@ -51,10 +51,9 @@ it("reads Ember's board with why a task is open", async () => {
   expect(none).toMatchObject({ more: true, total: all.total });
   expect(none.items.filter((t) => !t.parentId).every((t) => t.state !== "done" && t.state !== "cancelled")).toBe(true);
   expect(await failure("ember.board", { to: "soon" })).toEqual(["invalid", "to: use a local date (YYYY-MM-DD)"]);
-  for (const t of all.items) expect(await read("ember.task", { id: t.id })).toEqual(t);
-  expect(await failure("ember.task", { id: "t-none" })).toEqual(["not-found", 'Ember has no task with the id "t-none"']);
-  const { memories } = await read("ember.reset.review");
-  expect((await read("ember.memory.list")).items).toHaveLength(memories);
+  for (const t of all.items) expect(await read("ember.task.get", { id: t.id })).toEqual(t);
+  expect(await failure("ember.task.get", { id: "t-none" })).toEqual(["not-found", 'Ember has no task with the id "t-none"']);
+  expect((await read("ember.memory.list")).items).toHaveLength(world.ember.memory.length);
   expect(await failure("ember.request.messages", { from: "soon" })).toEqual(["invalid", "from: use a local date (YYYY-MM-DD)"]);
   expect(await failure("ember.recall", { around: "i", query: "x" })).toEqual(["invalid", "around is in place of a search: give nothing else with it"]);
   const first = await read("ember.recall", { limit: 1 });
@@ -107,7 +106,7 @@ it("watches the board, the searches and dictation", async () => {
   world.dictation.control(new URLSearchParams({ state: "listening" }));
   // That the user dictates, and nothing of what they say or where.
   expect(await dictation.next()).toEqual({
-    enabled: true, state: "listening", micDenied: false, model: { name: expect.any(String) as string, sizeBytes: expect.any(Number) as number, downloaded: true },
+    enabled: true, state: "listening", micDenied: false, model: { name: expect.any(String) as string, size: expect.any(Number) as number, downloaded: true },
     session: { id: expect.any(String) as string, startedAt: expect.any(String) as string, stopping: false },
   });
   world.dictation.endSession(DictationEndReason.SILENCE);

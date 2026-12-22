@@ -193,6 +193,40 @@ They are part of the public contract: none is renamed or removed under `/cf/v1/`
 Everything else in the stylesheet is internal and can change in any release: the other slots
 (chrome, sidebar, messages, update, scrim, terminal and shell colours), the component names
 such as `--card` and `--primary`, and the radii. They are still served, so a page that uses one
-keeps working for now. The classes of `/cf/v1/ui.css` are promised only as the look of `@cf/ui`'s
-components. A page can use the utilities among them, but one the app no longer needs can go;
-`view.inline` names each class of a page that the sheet does not have.
+keeps working for now.
+
+### Classes a page can rely on
+
+`/cf/v1/ui.css` has these Tailwind utilities for a page's own layout, and none of them goes or
+changes its meaning under `/cf/v1/`. Braces hold the choices, an empty one for none: `{p,px}-{1,2}`
+is `p-1`, `p-2`, `px-1` and `px-2`. `<colour>` is a `--cf-` variable listed above, without its two
+dashes: `bg-cf-surface`.
+
+```classes
+{,hover:}{bg,text,border}-<colour> {fill,stroke}-<colour>
+text-{title,display,display-sm,heading,subheading,overline,body,body-sm,label,caption,caption-sm,link,code}
+rounded-{sm,md,lg,pane,2xl,full} rounded-{t,b,l,r}-{sm,md,lg,pane,2xl}
+block inline-block inline flex inline-flex grid inline-grid contents hidden table
+flex-{row,col,wrap,1,auto,none} grow shrink shrink-0 grow-0
+items-{start,center,end,stretch,baseline} justify-{start,center,end,between,around,evenly}
+self-{start,center,end,stretch} content-{start,center,between}
+{gap,gap-x,gap-y,p,px,py,pt,pb,pl,pr,m,mx,my,mt,mb,ml,mr}-{0,0.5,1,1.5,2,2.5,3,4,5,6,8,10,12,16}
+{m,mx,my,mt,mb,ml,mr}-auto {space-x,space-y}-{1,2,3,4,6}
+{w,h,min-w,min-h,max-w,max-h}-{0,1,2,3,4,5,6,7,8,9,10,11,12,14,16,20,24,28,32,36,40,44,48,52,56,60,64,72,80,88,96,104,112,120,128,144,160}
+{w,h}-{full,auto,fit,screen,px} {min-w,min-h}-{full,fit} max-h-{full,screen}
+max-w-{xs,sm,md,lg,xl,2xl,3xl,4xl,5xl,6xl,7xl,full,prose,none} size-{3,3.5,4,5,6,8,10,12}
+{,sm:,md:,lg:}grid-cols-{1,2,3,4,5,6,12} {,sm:,md:,lg:}col-span-{1,2,3,4,6,full}
+{sm:,md:,lg:}{flex,hidden,block,flex-row,flex-col}
+overflow-{auto,hidden,visible,x-auto,y-auto} truncate whitespace-{nowrap,normal,pre-wrap}
+break-{words,all} line-clamp-{1,2,3} text-{left,center,right} font-{normal,medium,semibold,bold}
+tabular-nums uppercase italic {,hover:}underline no-underline
+border border-{0,2,t,b,l,r,x,y,dashed,solid} divide-{x,y} divide-cf-{border,divider}
+shadow shadow-{xs,sm,md,lg,xl,none} opacity-{0,50,60,70,80,100} hover:opacity-80 disabled:opacity-50
+relative absolute fixed sticky static {inset,top,bottom,left,right}-{0,2,4} z-{0,10,20,50}
+cursor-{pointer,default,not-allowed} select-{none,text} pointer-events-none sr-only
+transition transition-{colors,opacity,transform} duration-{150,200,300} animate-{spin,pulse}
+```
+
+The sheet has more classes: what `@cf/ui`'s own components are drawn with. Those are internal, and
+one that the app no longer needs can go. `view.inline` names each class of a page that the sheet
+does not have.

@@ -26,6 +26,7 @@ import { PageAccessSchema, PageCheckProblemSchema, PageOwnerSource, type CheckPa
 import { HOME } from "./filesystem";
 import { cleanAbs, guarded } from "./fsRules";
 import { CommandError } from "./errors";
+import { tooLarge } from "./pageReadFailed";
 import { otherContract, refusedSelfContained } from "./pageChecks";
 import { pageCheckError, type MockShots } from "./shots";
 
@@ -286,7 +287,7 @@ export class MockPages {
     const page = this.accessOf(abs);
     if (!documentId) return { page };
     const doc = this.artifactAt(abs);
-    if (doc && !doc.bytes) throw new ConnectError("verified artifact document exceeds 16 MiB", Code.ResourceExhausted);
+    if (doc && !doc.bytes) throw tooLarge("verified artifact document exceeds 16 MiB");
     if (!doc?.bytes || doc.documentId !== documentId) throw new ConnectError(NOT_TRUSTED, Code.FailedPrecondition);
     return { page, artifactHtml: doc.bytes.slice() };
   }
@@ -326,7 +327,7 @@ export class MockPages {
       stored[key] = goCompact(value);
       // The file's bytes as pagestorage.Set writes them: the keys in order, each value compact.
       const bytes = 2 + Object.entries(stored).reduce((n, [k, v], i) => n + (i > 0 ? 1 : 0) + Buffer.byteLength(JSON.stringify(k), "utf8") + 1 + Buffer.byteLength(v, "utf8"), 0);
-      if (bytes > MAX) throw new ConnectError("page storage is full (256 KiB per page); remove something first", Code.ResourceExhausted);
+      if (bytes > MAX) throw tooLarge("page storage is full (256 KiB per page); remove something first");
     }
     this.storage.set(abs, stored);
     // As the daemon's page.StorageChanged: every client's copies of the page read it again.

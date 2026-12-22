@@ -342,7 +342,7 @@ export class MockNotifications {
   /** A notification in the notification.* commands' JSON: as notification.get reads it (pageapi.Notification). */
   view(n: Note): Record<string, unknown> {
     const m = publicJson(NotificationSchema, this.msg(n), { alwaysEmitImplicit: true });
-    return { ...m, actions: (Array.isArray(m.actions) ? (m.actions as Record<string, unknown>[]) : []).map(button) };
+    return { ...m, state: m.status, actions: (Array.isArray(m.actions) ? (m.actions as Record<string, unknown>[]) : []).map(button) };
   }
 
   /** The daemon's order: shown first (time-sensitive, then the newest arrival), then snoozed and scheduled by when they come back. */

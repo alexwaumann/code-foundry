@@ -38,8 +38,9 @@ Imports (`/cf/v1/jsx.js` maps them; no other bare name resolves):
   shows in a red box at the top of the page and in the console. Fix the file and the viewer reloads.
 - No charting or other library: draw charts as SVG in JSX (`<rect>`, `<path>`), coloured
   with `var(--cf-chart-1)` … `var(--cf-chart-6)`.
-- `/cf/v1/ui.css` is a fixed set, not all of Tailwind: the components' own classes and everyday
-  utilities (flex, grid, gap, padding, margin, `bg-cf-*`, `text-cf-*`, `border-cf-*` and their
+- `/cf/v1/ui.css` is a fixed set, not all of Tailwind: the components' own classes, which can
+  change, and everyday utilities, which stay (all: "Classes a page can rely on" in the
+  code-foundry-help skill's `reference/themes.md`: flex, grid, gap, padding, margin, `bg-cf-*`, `text-cf-*`, `border-cf-*` and their
   `hover:`, the type roles, `rounded-*`, and `w-`, `h-`, `min-h-`, `max-h-` … in 4px steps up to
   160: `min-h-112` is 448px). A class it lacks (`line-through`, `font-mono`) or an arbitrary
   value (`min-h-[420px]`, `grid-cols-[2fr_1fr]`) does nothing; view.inline names each. Use the

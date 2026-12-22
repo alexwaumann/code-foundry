@@ -34,4 +34,5 @@ export interface PageCalls {
   afterValues: (goOn: () => void) => void;
   request: (url: unknown, init: unknown) => { args: Omit<FetchAnswer, "status" | "statusText"> & { method: string; timeout: number }; host: string; failure?: never } | { failure: PageFailure };
   answered: (host: string, result: PageResult<FetchAnswer>) => PageResult<PageFetchResponse>;
+  copyText: (text: string) => Promise<boolean>;
 }

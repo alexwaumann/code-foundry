@@ -244,7 +244,7 @@ function onlyFocus(ctx: UiContext | undefined, args: Record<string, string>, nam
 /** implicit: a default from the user's focus is refused for a call from inside a thread. */
 function implicit(ctx: UiContext | undefined, arg: string, noun: string): void {
   if (callerIsUser(ctx)) return;
-  invalidArg(`from inside a thread, name the ${noun} (--${arg}): the user's focused ${noun} is not yours to act on; \`code-foundry layout show\` lists the ids`);
+  invalidArg(`from inside a thread, name the ${noun} (--${arg}): the user's focused ${noun} is not yours to act on; \`code-foundry layout get\` lists the ids`);
 }
 
 /** The current space's focused pane (focused), refused from inside a thread. */
@@ -406,9 +406,9 @@ export function terminalCommands(world: World): CommandEntry[] {
       },
     }),
     verb("terminal.list", {
-      run: async () => {
+      run: async (_ctx, a) => {
         // One read, which the text shows and the JSON is. It has no command lines, so the text says only whether something runs.
-        const list = (await world.operationResult("terminal.list")) as TerminalListResult;
+        const list = (await world.operationResult("terminal.list", a.plugin ? { plugin: a.plugin } : {})) as TerminalListResult;
         const rows = [["ID", "STATE", "CWD", "BUSY", "LABELS"]];
         for (const t of list.items) {
           const state = t.state === "exited" && t.exitCode !== undefined ? `exited ${String(t.exitCode)}` : t.state;

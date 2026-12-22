@@ -140,6 +140,7 @@ type TaskThread struct {
 	Status         thread.Status
 	StatusReason   string
 	Report         thread.Report
+	ReportStale    bool // thread.Thread.ReportStale
 	CreatedAt      time.Time
 	LastActivityAt time.Time
 	Archived       bool

@@ -107,7 +107,7 @@ func (f *fakeNotes) Post(_ context.Context, source string, n pluginsdk.Notificat
 	}
 	f.active[k] = n
 	f.posts = append(f.posts, k)
-	return pluginsdk.NotifyResult{ID: "n-" + k, Key: n.Key, Outcome: out, Status: "shown"}, nil
+	return pluginsdk.NotifyResult{ID: "n-" + k, Key: n.Key, Outcome: out, State: "shown"}, nil
 }
 
 func (f *fakeNotes) Withdraw(_ context.Context, source, key string) (bool, error) {
@@ -201,7 +201,7 @@ func TestNotificationPost(t *testing.T) {
 	}{
 		{"posted", "notes", pluginsdk.Notification{Key: "a", Title: "A", Thread: "s-1",
 			Actions: []pluginsdk.NotificationAction{open("open", map[string]string{"item": "7"}), pluginsdk.OpenAction("Logs", "https://example.com")}},
-			`{"id":"n-notes/a","key":"a","outcome":"posted","status":"shown"}`},
+			`{"id":"n-notes/a","key":"a","outcome":"posted","state":"shown"}`},
 		{"same key from another plugin is its own", "other", pluginsdk.Notification{Key: "a", Title: "A"},
 			`{"id":"n-other/a","key":"a","outcome":"posted"`},
 		{"a command it does not declare", "notes", pluginsdk.Notification{Key: "b", Title: "B", Actions: []pluginsdk.NotificationAction{open("deploy", nil)}},

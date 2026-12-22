@@ -143,7 +143,7 @@ function groupsOf(world: World, ctx: UiContext | undefined): Record<string, () =
       if (installed.length > 0) {
         text += "Installed for Claude Code, from the marketplace or local in ~/.claude/skills (code-foundry skill.* verbs; Settings, Skills):\n";
         for (const i of installed) text += `  ${i.kind} ${i.name} (${i.local ? "local" : (i.registry ?? "")}, ${i.enabled ? "enabled" : "disabled"}): ${i.purpose ?? ""}\n`;
-      } else text += "Installed for Claude Code: none (code-foundry skill browse lists them; Settings, Skills).\n";
+      } else text += "Installed for Claude Code: none (code-foundry skill search lists them; Settings, Skills).\n";
       if (err) text += `Installed plugins could not be listed: ${err}\n`;
       text += note;
       return {

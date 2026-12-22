@@ -153,7 +153,10 @@ type SearchThreadsRequest struct {
 	// Only what these name, of what the search leaves out by default: threads that are all of
 	// them, and with SUBAGENTS only what subagents said (and no thread names). Each one is
 	// included with it.
-	Only          []SearchInclude `protobuf:"varint,6,rep,packed,name=only,proto3,enum=codefoundry.v1.SearchInclude" json:"only,omitempty"`
+	Only []SearchInclude `protobuf:"varint,6,rep,packed,name=only,proto3,enum=codefoundry.v1.SearchInclude" json:"only,omitempty"`
+	// Only threads with this owner, as ThreadFilter.owner has it: "plugin:<name>", or "plugin:"
+	// for every plugin's. They are included with it.
+	Owner         string `protobuf:"bytes,7,opt,name=owner,proto3" json:"owner,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -228,6 +231,13 @@ func (x *SearchThreadsRequest) GetOnly() []SearchInclude {
 		return x.Only
 	}
 	return nil
+}
+
+func (x *SearchThreadsRequest) GetOwner() string {
+	if x != nil {
+		return x.Owner
+	}
+	return ""
 }
 
 // SearchMatchRange is one match in a text: [start, end) in code points (not UTF-16
@@ -669,7 +679,7 @@ var File_codefoundry_v1_thread_search_proto protoreflect.FileDescriptor
 
 const file_codefoundry_v1_thread_search_proto_rawDesc = "" +
 	"\n" +
-	"\"codefoundry/v1/thread_search.proto\x12\x0ecodefoundry.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xee\x01\n" +
+	"\"codefoundry/v1/thread_search.proto\x12\x0ecodefoundry.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\x84\x02\n" +
 	"\x14SearchThreadsRequest\x12\x14\n" +
 	"\x05query\x18\x01 \x01(\tR\x05query\x127\n" +
 	"\ainclude\x18\x02 \x03(\x0e2\x1d.codefoundry.v1.SearchIncludeR\ainclude\x12\x1f\n" +
@@ -678,7 +688,8 @@ const file_codefoundry_v1_thread_search_proto_rawDesc = "" +
 	"\x05limit\x18\x04 \x01(\x05R\x05limit\x12\x1d\n" +
 	"\n" +
 	"per_thread\x18\x05 \x01(\x05R\tperThread\x121\n" +
-	"\x04only\x18\x06 \x03(\x0e2\x1d.codefoundry.v1.SearchIncludeR\x04only\":\n" +
+	"\x04only\x18\x06 \x03(\x0e2\x1d.codefoundry.v1.SearchIncludeR\x04only\x12\x14\n" +
+	"\x05owner\x18\a \x01(\tR\x05owner\":\n" +
 	"\x10SearchMatchRange\x12\x14\n" +
 	"\x05start\x18\x01 \x01(\x05R\x05start\x12\x10\n" +
 	"\x03end\x18\x02 \x01(\x05R\x03end\"\xdf\x01\n" +

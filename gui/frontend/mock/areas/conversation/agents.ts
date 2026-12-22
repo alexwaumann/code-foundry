@@ -38,7 +38,7 @@ const at = (t: string | undefined) => (t ? Date.parse(t) : undefined);
 
 function elapsed(r: ThreadAgent, now: number): number {
   const from = at(r.resumedAt) ?? at(r.startedAt);
-  if (r.status === "running" && from !== undefined) return Math.max(now - from, 0);
+  if (r.state === "running" && from !== undefined) return Math.max(now - from, 0);
   if ((r.durationMs ?? 0) > 0) return r.durationMs ?? 0;
   const end = at(r.endedAt);
   if (from !== undefined && end !== undefined) return Math.max(end - from, 0);
@@ -63,21 +63,21 @@ function shortTokens(n: number): string {
 /** FormatAgents: the runs as thread.agents reads them. */
 export function formatAgents(runs: readonly ThreadAgent[], now = Date.now()): string {
   if (runs.length === 0) return "no subagent runs in this thread";
-  const running = runs.filter((r) => r.status === "running");
+  const running = runs.filter((r) => r.state === "running");
   const background = running.filter((r) => r.background && r.spawnDepth <= 1).length;
   const head = `Agents: ${String(running.length)} running (${String(background)} in the background) · ${String(runs.length)} this thread`;
   const rows = [["NAME", "TYPE", "MODEL", "MODE", "STATUS", "ELAPSED", "TOOLS", "TOKENS"]];
   for (const r of runs) {
     const tools = r.toolUses ?? 0;
-    rows.push([name(r), dash(r.agentType), model(r), r.background ? "background" : "foreground", dash(r.status), shortDuration(elapsed(r, now)), tools > 0 ? String(tools) : "-", shortTokens(r.contextTokens ?? 0)]);
+    rows.push([name(r), dash(r.agentType), model(r), r.background ? "background" : "foreground", dash(r.state), shortDuration(elapsed(r, now)), tools > 0 ? String(tools) : "-", shortTokens(r.contextTokens ?? 0)]);
   }
   const lines: string[] = [];
   for (const r of runs) {
     let what: string;
-    if (r.status === "running") {
+    if (r.state === "running") {
       what = firstLine(r.activity);
       if (r.lastTool) what = trimSpace(`${what} (${r.lastTool})`);
-    } else if (r.status === "failed") what = `error: ${firstLine(r.error)}`;
+    } else if (r.state === "failed") what = `error: ${firstLine(r.error)}`;
     else what = firstLine(r.summary);
     if (what) lines.push(`${label(r)}: ${what}`);
   }

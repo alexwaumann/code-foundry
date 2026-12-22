@@ -46,11 +46,21 @@ func dataFailure(err error) error {
 	if about == pageapi.Invalid {
 		code = connect.CodeInvalidArgument
 	}
-	out := connect.NewError(code, errors.New(plugin.PageErrorText(err)))
-	if d, derr := connect.NewErrorDetail(&v1.PageCallFailure{Code: string(about)}); derr == nil {
-		out.AddDetail(d)
+	return saying(connect.NewError(code, errors.New(plugin.PageErrorText(err))), about)
+}
+
+// tooLarge is err for what is over a size limit. Connect has one code for that and for a rate
+// limit, which without this detail it means to a page and to the CLI.
+func tooLarge(err error) error {
+	return saying(connect.NewError(connect.CodeResourceExhausted, err), pageapi.TooLarge)
+}
+
+// saying is err with the code that a page and the CLI read, where Connect's is not enough.
+func saying(err *connect.Error, code pageapi.ErrorCode) *connect.Error {
+	if d, derr := connect.NewErrorDetail(&v1.PageCallFailure{Code: string(code)}); derr == nil {
+		err.AddDetail(d)
 	}
-	return out
+	return err
 }
 
 // ReadData answers data.read.

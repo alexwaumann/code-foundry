@@ -74,7 +74,7 @@ func TestTabKeepAndTheReadVerbs(t *testing.T) {
 	f.thread.Others = []*v1.Thread{arch}
 	f.must(t, fromApp, "thread.open", map[string]string{"id": arch.Id, "preview": "true"})
 	tab := openThreadTab(f.state(), arch.Id)
-	for _, verb := range []string{"tab.list", "layout.show"} {
+	for _, verb := range []string{"tab.list", "layout.get"} {
 		if res := f.must(t, fromCLI, verb, nil); !strings.Contains(res.Message, arch.Id+" (preview)") {
 			t.Errorf("%s does not mark the preview:\n%s", verb, res.Message)
 		}

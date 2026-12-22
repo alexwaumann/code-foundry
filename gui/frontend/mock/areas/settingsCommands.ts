@@ -1,5 +1,5 @@
 /**
- * settings.get, settings.set, settings.reset, settings.path and settings.reveal, as
+ * settings.get, settings.set, settings.reset, settings.file and settings.reveal, as
  * internal/command/commands_settings.go runs them over the mock's settings store.
  */
 import type { SettingField } from "../../src/gen/codefoundry/v1/settings_pb";
@@ -100,7 +100,7 @@ export function settingsCommands(world: World): CommandEntry[] {
         return out(`${key} = ${shown(f, snap)} (default)${restartNote(f)}`, settingJson(world, key), settingsWarnings(snap, ""));
       },
     }),
-    verb("settings.path", {
+    verb("settings.file", {
       run: () => out(world.settings.snapshot().path ?? "", world.operationResult("settings.file"), []),
     }),
     verb("settings.reveal", {

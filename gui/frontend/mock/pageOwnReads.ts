@@ -8,15 +8,15 @@ import { Code, ConnectError } from "@connectrpc/connect";
 import { DictationSnapshotSchema } from "../src/gen/codefoundry/v1/dictation_pb";
 import { EmberBoardSchema, EmberStatusSchema } from "../src/gen/codefoundry/v1/ember_pb";
 import { EventSource } from "../src/gen/codefoundry/v1/events_pb";
-import { SearchActivitySchema, SearchEntrySchema } from "../src/gen/codefoundry/v1/search_pb";
+import { SearchEntrySchema } from "../src/gen/codefoundry/v1/search_pb";
 import { BadAfter, evidenceNext, GoneAfter, publicMessage, publicRequest, recordSearchError, searchMessages, searchRecords, searchRequests, selectBoard } from "./areas/ember";
 import { EMBER_DIR, unclosed } from "./ember";
-import { inspectReset } from "./emberReset";
 import { CommandError } from "./errors";
 import { pageRefused, cleanAbs } from "./fsRules";
 import { HOME } from "./filesystem";
 import { CHANGES, cursor, resolved, sideOf } from "./gitCompare";
 import { goQuote } from "./invoke";
+import { report, threadRecord } from "./publicRecords";
 import { pageReadFailed, pageReadRefused } from "./pageReadFailed";
 import { registerReads } from "./readRegistry";
 import type { Answer } from "./pageReads";
@@ -45,10 +45,19 @@ function everyTask(world: World) {
   const all = world.ember.derived();
   return { timers: b.timers, items: b.tasks.map((t): Task => {
     const now = all.find((x) => x.id === t.id);
-    const thread = t.thread as { descendants?: unknown[]; descendantsTotal?: number } | undefined;
-    const team = thread && { items: thread.descendants ?? [], more: (thread.descendantsTotal ?? 0) > (thread.descendants?.length ?? 0), total: thread.descendantsTotal ?? 0 };
-    return { ...t, endedAt: t.doneAt, unclosed: now ? unclosed(now, all) : "", ...(thread && { thread: { ...thread, descendants: team } }) };
+    const thread = t.thread as Reporter & { descendants?: Reporter[]; descendantsTotal?: number } | undefined;
+    const team = thread && { items: (thread.descendants ?? []).map((d) => ({ ...d, report: emberReport(world, d) })), more: (thread.descendantsTotal ?? 0) > (thread.descendants?.length ?? 0), total: thread.descendantsTotal ?? 0 };
+    return { ...t, endedAt: t.doneAt, unclosed: now ? unclosed(now, all) : "", ...(thread && { thread: { ...thread, report: emberReport(world, thread), descendants: team } }) };
   }) };
+}
+
+interface Reporter { id: string; reportStatus?: string; reportSummary?: string; reportAt?: string }
+
+/** publicrecord.emberReport: what thread.get has of the report, of a thread of Ember's own data what the board has. */
+function emberReport(world: World, t: Reporter) {
+  if (!t.reportStatus) return undefined;
+  const live = world.threads.get(t.id);
+  return (live && threadRecord(world.threadMsg(live)).report) ?? report({ ...t });
 }
 
 /** FollowUpQuery.Select as ember.followup.list gives it: the flags' words, exclude a list. */
@@ -56,13 +65,13 @@ function followUpList(world: World, args: Record<string, unknown>) {
   const given = Object.entries(args).filter(([k, v]) => k !== "exclude" && typeof v === "string" && v !== "").map(([k, v]): [string, string] => [k === "moveTo" ? "move-to" : k, v as string]);
   const exclude = Array.isArray(args.exclude) ? args.exclude.filter((x): x is string => typeof x === "string") : [];
   const out = world.ember.agenda.list({ ...Object.fromEntries(given), ...(exclude.length && { exclude: exclude.join("\n") }) });
-  return { zone: out.zone, followUps: out.followUps, proposals: out.proposals, changes: out.changes ?? [], error: "" };
+  return { zone: out.zone, followUps: out.followUps.map((f) => ({ ...f, events: f.events.map(({ at, ...e }) => ({ ...e, createdAt: at })) })), proposals: out.proposals, changes: out.changes ?? [], error: "" };
 }
 
 /** A search as a page has it: when it ended, not when it finished. */
 function searchEntry(e: Parameters<typeof wire<typeof SearchEntrySchema>>[1]) {
-  const { finishedAt, ...rest } = wire(SearchEntrySchema, e) as Record<string, unknown>;
-  return { ...rest, endedAt: finishedAt };
+  const { finishedAt, status, hits, ...rest } = wire(SearchEntrySchema, e) as Record<string, unknown> & { hits: Record<string, unknown>[] };
+  return { ...rest, state: status, endedAt: finishedAt, hits: hits.map((h) => ({ ...h, createdAt: h.itemCreatedAt })) };
 }
 
 /** emberError: a message that is gone has changed, a next that no recall gave is invalid. */
@@ -107,7 +116,7 @@ function savedVersion(world: World, id: string, version: number) {
 export const ownReads: Readonly<Record<string, Answer>> = {
   "ember.status": ({ world }) => ({ ...wire(EmberStatusSchema, world.ember.status()), dir: EMBER_DIR, resetId: world.ember.resetId }),
   "ember.board": ({ world, args }) => board(world, args),
-  "ember.task": ({ world, args }) => {
+  "ember.task.get": ({ world, args }) => {
     const id = taskId(args.id);
     const task = everyTask(world).items.find((t) => t.id === id);
     if (!task) throw pageReadFailed(`Ember has no task with the id ${goQuote(id)}`, "not-found");
@@ -128,7 +137,7 @@ export const ownReads: Readonly<Record<string, Answer>> = {
     if (around && (text(args.query).trim() || args.from || args.to || args.limit || args.after)) throw pageReadRefused("around is in place of a search: give nothing else with it");
     const { entries, more } = after(() => searchRecords(world, { ...recordSearch(args), around, after: text(args.after) }));
     const last = entries.at(-1);
-    return dated({ items: entries.map(({ state, ...e }) => ({ ...e, ...(state && { state: publicWord(state) }) })), more, ...(more && !around && last && { next: evidenceNext(last) }) });
+    return dated({ items: entries.map(({ state, at, ...e }) => ({ ...e, createdAt: at, ...(state && { state: publicWord(state) }) })), more, ...(more && !around && last && { next: evidenceNext(last) }) });
   },
   "ember.memory.list": ({ world }) => ({ items: world.ember.memory }),
   "ember.task.versions": ({ world, args }) => ({
@@ -155,7 +164,7 @@ export const ownReads: Readonly<Record<string, Answer>> = {
     if (!sides) throw pageReadFailed("this file was not saved with the version", "not-found");
     return { base: sideOf(sides.old ?? {}, 1 << 19), head: sideOf(sides.new ?? {}, 1 << 19), error: sides.error };
   },
-  "ember.archive.list": ({ world }) => ({ items: world.ember.archives.map(({ id, atMs, rows }) => ({ id, at: new Date(atMs).toISOString(), messages: rows.length })) }),
+  "ember.archive.list": ({ world }) => ({ items: world.ember.archives.map(({ id, atMs, rows }) => ({ id, archivedAt: new Date(atMs).toISOString(), messages: rows.length })) }),
   "ember.archive.read": ({ world, args }) => {
     if (!text(args.id)) throw pageReadRefused("expected an archive's id");
     const rows = world.ember.archives.find((a) => a.id === args.id)?.rows, { start: offset, id: of } = cursor(text(args.after));
@@ -163,9 +172,8 @@ export const ownReads: Readonly<Record<string, Answer>> = {
     if (of !== undefined && of !== args.id) throw pageReadRefused("after is not the next of an earlier page");
     if (offset && offset >= rows.length) throw new ConnectError("invalid chat offset", Code.InvalidArgument);
     const next = offset + 50 < rows.length ? offset + 50 : 0;
-    return { items: rows.slice(offset, offset + 50).map(({ atMs, user, text }) => ({ at: new Date(atMs).toISOString(), user, text })), more: next > 0, ...(next && { next: `${String(next)}.${text(args.id)}` }) };
+    return { items: rows.slice(offset, offset + 50).map(({ atMs, user, text }) => ({ createdAt: new Date(atMs).toISOString(), user, text })), more: next > 0, ...(next && { next: `${String(next)}.${text(args.id)}` }) };
   },
-  "ember.reset.review": ({ world }) => inspectReset(world).review,
 
   // ---- the rest ----
 
@@ -181,16 +189,15 @@ export const ownReads: Readonly<Record<string, Answer>> = {
     }
   },
   "search.recent": ({ world }) => ({ items: world.searches.list().map(searchEntry) }),
-  "search.activity": ({ world }) => wire(SearchActivitySchema, world.searches.activity()),
   "dictation.status": ({ world }) => {
     // Who dictates, the microphones and the Mac are the app's own.
     const { enabled, state, error, micDenied, model, session } = wire(DictationSnapshotSchema, world.dictation.snapshot()) as Record<string, unknown> & {
-      model: { download?: { bytesPerSecond?: number } }; session?: Record<string, unknown>;
+      model: { sizeBytes?: number; download?: { bytesPerSecond?: number } }; session?: Record<string, unknown>;
     };
     const { bytesPerSecond, ...download } = model.download ?? {};
     return {
       enabled, state, ...(error !== "" && { error }), micDenied,
-      model: { ...model, ...(model.download && { download: { ...download, ...(bytesPerSecond && { bytesPerSecond }) } }) },
+      model: { ...model, size: model.sizeBytes, ...(model.download && { download: { ...download, ...(bytesPerSecond && { bytesPerSecond }) } }) },
       ...(session && { session: { id: session.id, startedAt: session.startedAt, stopping: session.stopping } }),
     };
   },
@@ -200,7 +207,7 @@ registerReads(ownReads);
 
 /** pageop's emberPrivate and emberForUser: why the agent of a thread may not have this at the command line. */
 export function threadRefusal(world: World, resource: string, thread: string): string | undefined {
-  if (!thread || !resource.startsWith("ember.") || ["ember.status", "ember.board", "ember.task"].includes(resource)) return undefined;
+  if (!thread || !resource.startsWith("ember.") || ["ember.status", "ember.board", "ember.task.get"].includes(resource)) return undefined;
   if (/^ember\.(archive|reset)\./.test(resource)) return "only the user can read this at the command line, not a thread";
   return thread === world.ember.status().threadId ? undefined : "only the user and Ember can read this at the command line, not another thread";
 }

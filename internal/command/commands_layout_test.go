@@ -330,7 +330,7 @@ func TestLayoutArgumentShapes(t *testing.T) {
 				t.Fatal(err)
 			}
 			if !tt.pane(f.state()) {
-				t.Errorf("layout after: %s", f.must(t, fromCLI, "layout.show", nil).Message)
+				t.Errorf("layout after: %s", f.must(t, fromCLI, "layout.get", nil).Message)
 			}
 		})
 	}
@@ -458,12 +458,12 @@ func TestSpaceRemoveRefusesBeforeAsking(t *testing.T) {
 	}
 }
 
-// layout.show prints the outline a model reads ids from; ids resolve from unique suffixes,
+// layout.get prints the outline a model reads ids from; ids resolve from unique suffixes,
 // and spaces by name.
 func TestLayoutShowAndIDs(t *testing.T) {
 	f := newLayoutFixture(t)
 	f.thread.Others = []*v1.Thread{{Id: "s-aaaa00000001", Name: "Fix login"}}
-	res := f.must(t, fromThread, "layout.show", nil)
+	res := f.must(t, fromThread, "layout.get", nil)
 	for _, want := range []string{
 		"laid out in 1180x820",
 		`space sp-main "Main" (current)`,
@@ -474,13 +474,13 @@ func TestLayoutShowAndIDs(t *testing.T) {
 		`space sp-two "Two"`,
 	} {
 		if !strings.Contains(res.Message, want) {
-			t.Errorf("layout.show lacks %q:\n%s", want, res.Message)
+			t.Errorf("layout.get lacks %q:\n%s", want, res.Message)
 		}
 	}
 	if v, ok := res.JSON.(command.LayoutView); !ok || len(v.Spaces) != 2 || v.Width != 1180 {
 		t.Errorf("JSON %#v", res.JSON)
 	}
-	if res := f.must(t, fromCLI, "layout.show", map[string]string{"space": "two"}); strings.Contains(res.Message, "sp-main") {
+	if res := f.must(t, fromCLI, "layout.get", map[string]string{"space": "two"}); strings.Contains(res.Message, "sp-main") {
 		t.Errorf("--space two:\n%s", res.Message)
 	}
 	// "diff" is a unique suffix of t-diff; "-two" of p-two needs 4 characters.
@@ -510,8 +510,8 @@ func TestLayoutWithoutAStore(t *testing.T) {
 	if err := command.RegisterLayout(reg, command.LayoutDeps{}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := reg.Invoke(context.Background(), fromCLI, "layout.show", nil); connect.CodeOf(err) != connect.CodeUnimplemented {
-		t.Errorf("layout.show: %v", err)
+	if _, err := reg.Invoke(context.Background(), fromCLI, "layout.get", nil); connect.CodeOf(err) != connect.CodeUnimplemented {
+		t.Errorf("layout.get: %v", err)
 	}
 }
 

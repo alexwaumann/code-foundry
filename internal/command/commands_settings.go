@@ -116,7 +116,7 @@ const (
 	ViewSettings = "settings"
 )
 
-// RegisterSettings registers settings.get, settings.set, settings.reset, settings.path
+// RegisterSettings registers settings.get, settings.set, settings.reset, settings.file
 // and settings.reveal. reveal may be nil (RevealInFinder).
 func RegisterSettings(r *Registry, b SettingsBackend, reveal RevealFunc) error {
 	if reveal == nil {
@@ -256,12 +256,12 @@ func RegisterSettings(r *Registry, b SettingsBackend, reveal RevealFunc) error {
 			},
 		},
 		Command{
-			Name:         "settings.path",
+			Name:         "settings.file",
 			JSON:         reflect.TypeFor[pageapi.SettingsFileState](),
 			NoPalette:    true,
 			ReadOnly:     true,
 			Title:        "Settings File Path",
-			Description:  "Print the settings file's path. With --json, the file as settings.file has it: what in it could not be used, and which settings wait for a restart.",
+			Description:  "Print the settings file's path. --json also has what in it could not be used, and which settings wait for a restart.",
 			Category:     "Settings",
 			NoKeybinding: true,
 			Run: func(ctx context.Context, _ Context, _ Args) (Result, error) {

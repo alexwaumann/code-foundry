@@ -213,7 +213,7 @@ func (p pluginLogs) Read(ctx context.Context, a pageapi.PluginLogsArgs) (out pag
 	out = pageapi.PluginLog{Items: []pageapi.PluginLogLine{}, Path: res.GetPath()}
 	for _, l := range lines[first:end] {
 		out.Items = append(out.Items, pageapi.PluginLogLine{
-			Seq: int32(l.GetSeq()), At: timeOf(l.GetTime()), Source: closed[pageapi.PluginLogSource](l.GetSource()), Level: closed[pageapi.PluginLogLevel](l.GetLevel()), Text: l.GetText(),
+			Seq: int32(l.GetSeq()), CreatedAt: timeOf(l.GetTime()), Source: closed[pageapi.PluginLogSource](l.GetSource()), Level: closed[pageapi.PluginLogLevel](l.GetLevel()), Text: l.GetText(),
 		})
 	}
 	if first > 0 && first < end {

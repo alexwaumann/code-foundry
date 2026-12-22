@@ -75,7 +75,7 @@ func (a *actor) postNotification(ctx context.Context, method string, n pluginsdk
 	}
 	if res.Outcome == pluginsdk.NotifyUnchanged {
 		// A plugin re-asserting its notification on every poll is routine.
-		a.hostDebug("notification %s unchanged (%s)", res.Key, res.Status)
+		a.hostDebug("notification %s unchanged (%s)", res.Key, res.State)
 	} else {
 		a.hostLog("notification %s %s: %s", res.Key, res.Outcome, strings.TrimSpace(n.Title))
 	}

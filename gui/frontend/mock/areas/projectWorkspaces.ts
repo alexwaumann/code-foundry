@@ -129,7 +129,7 @@ export function workspaceCommands(world: World): CommandEntry[] {
       run: async (ctx, a) => {
         const ref = wsRef(ctx, a);
         const bundle = (a.app ?? "").trim();
-        if (!bundle) throw new CommandError("invalid", "name the editor app by its bundle id (worktree editors lists them)");
+        if (!bundle) throw new CommandError("invalid", "name the editor app by its bundle id (editor list lists them)");
         const w = findWorkspace(world, ref);
         let app: ReturnType<typeof editorApp>;
         try {

@@ -12,7 +12,8 @@ const codes: Partial<Record<Code, PageErrorCode>> = {
   [Code.FailedPrecondition]: "unavailable",
   [Code.Unavailable]: "unavailable",
   [Code.DeadlineExceeded]: "timeout",
-  [Code.ResourceExhausted]: "too-large",
+  // As many as there may be, or a rate limit. What is too large says so itself.
+  [Code.ResourceExhausted]: "unavailable",
   [Code.Canceled]: "cancelled",
 };
 

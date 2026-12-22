@@ -424,7 +424,7 @@ function unknownClasses(p: Page): string[] {
 
 /** How many calls the warning of unknown actions names before "…". */
 const UNKNOWN_ACTION_MAX = 8;
-const invokeCall = /\b(cf|cfView|view)\.invoke\(\s*(?:"([^"\n]*)"|'([^'\n]*)')\s*([,)])/g;
+const invokeCall = /\b(cf|cfView|view)\.(invoke|run)\(\s*(?:"([^"\n]*)"|'([^'\n]*)')\s*([,)])/g;
 const viewImport = /["']@cf\/view["']/;
 const literalKey = /^(?:([A-Za-z_$][\w$]*)|"([^"]*)"|'([^']*)')\s*(?::|$)/;
 
@@ -433,15 +433,19 @@ function unknownActions(p: Page): string[] {
   for (const m of p.text.matchAll(invokeCall)) {
     const client = m[1] ?? "";
     if (client === "view" && !viewImport.test(p.text)) continue;
-    const name = (m[2] ?? "") + (m[3] ?? "");
-    const call = `${client}.invoke("${name}")`;
-    const op = pageOperations.get(name);
+    const does = m[2] ?? "";
+    const name = (m[3] ?? "") + (m[4] ?? "");
+    const call = `${client}.${does}("${name}")`;
+    const found = pageOperations.get(name);
+    const op = found?.needs === "plugin" ? undefined : found;
+    if (does === "run" && (client !== "cf" || p.self || !op)) continue;
     let wrong: string;
-    if (!op || op.needs === "plugin") wrong = call + (p.self ? " (no such action)" : " (no such action; a verb goes through cf.run)");
+    if (does === "run") wrong = `${call} (${op?.kind === "read" ? "a read: use cf.read or cf.watch" : "an action: use cf.invoke, with its arguments in camelCase"})`;
+    else if (!op) wrong = call + (p.self ? " (no such action)" : " (no such action; a verb goes through cf.run)");
     else if (op.kind === "read") wrong = `${call} (a read: use ${client}.read or ${client}.watch)`;
     else {
       const takes = Object.keys(op.args);
-      const not = m[4] === "," ? [...new Set(literalKeys(p.text, m.index + m[0].length))].filter((k) => !takes.includes(k)) : [];
+      const not = m[5] === "," ? [...new Set(literalKeys(p.text, m.index + m[0].length))].filter((k) => !takes.includes(k)) : [];
       if (not.length === 0) continue;
       wrong = call + (takes.length === 0 ? " (takes no arguments)" : ` (does not take ${not.join(", ")}; it takes ${takes.join(", ")})`);
     }

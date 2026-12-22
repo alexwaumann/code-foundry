@@ -16,6 +16,9 @@ const (
 	// plumbing: how the app, its pages and its host talk to the daemon. What goes through it is
 	// public, or the caller's own.
 	plumbing reason = "plumbing"
+	// noView: no view could want it, however much of the app it replaces. It serves one act that
+	// no page can do, or sums up what a public read says. The entry names that act or that read.
+	noView reason = "no view"
 )
 
 var listed = lists{covered: covered, same: same, changes: changes, private: private}
@@ -76,11 +79,10 @@ var covered = map[string][]string{
 	"rpc Thread.ListPrompts":               {"thread.prompts"},
 	"rpc Thread.ListSubscriptions":         {"thread.subscriptions"},
 	"rpc Thread.McpStatus":                 {"thread.mcp"},
-	"rpc Thread.PullRequestOwner":          {"thread.pull-request-owner"},
 	"rpc Thread.ReadAttachment":            {"thread.attachment"},
 	"rpc Thread.Search":                    {"thread.search"},
 	"rpc Thread.SlashCommands":             {"thread.commands"},
-	"rpc Thread.SnoozeEvents":              {"thread.snooze-events"},
+	"rpc Thread.SnoozeEvents":              {"thread.snooze.events"},
 	"rpc Thread.Wait":                      {"thread.get", "thread.pending", "thread.transcript"}, // it ends at what a watch of these tells
 	"rpc Thread.WatchThread":               {"thread.transcript", "thread.agents", "thread.mcp", "thread.commands", "thread.subscriptions"},
 	"rpc Action.GetRun":                    {"action.run.get", "action.run.output"},
@@ -135,7 +137,6 @@ var covered = map[string][]string{
 	"topic ember.Changed":               {"ember.board", "ember.request.list", "ember.followup.list", "ember.status"},
 	"topic ember.MemoryChanged":         {"ember.memory.list"},
 	"topic memory.Event":                {"memory.get"},
-	"topic search.Activity":             {"search.activity"},
 	"topic search.Changed":              {"search.get", "search.recent"},
 	"topic thread.Event":                {"thread.list", "thread.get", "thread.agents", "thread.usage", "thread.removed"},
 	"topic thread.SubscriptionsChanged": {"thread.subscriptions"},
@@ -156,15 +157,14 @@ var covered = map[string][]string{
 	"verb ember.memory.list":      {"ember.memory.list"},
 	"verb ember.recall":           {"ember.recall"},
 	"verb ember.request.messages": {"ember.request.messages"},
-	"verb ember.reset.prepare":    {"ember.reset.review"},
 	"verb ember.status":           {"ember.status"},
 	"verb daemon.capabilities":    {"daemon.capabilities", "daemon.version", "plugin.list", "skill.installed", "settings.schema"},
 	"verb plugin.wakes":           {"plugin.list"},
-	"verb settings.path":          {"settings.file"},
+	"verb settings.file":          {"settings.file"},
 	"verb theme.check":            {"theme.check"},
 	"verb theme.list":             {"theme.list"},
-	"verb theme.show":             {"theme.get"},
-	"verb usage.show":             {"thread.usage", "thread.agents"},
+	"verb theme.get":              {"theme.get"},
+	"verb thread.usage":           {"thread.usage", "thread.agents"},
 }
 
 // records are the messages that a resource gives field by field, so that a field which the
@@ -262,13 +262,13 @@ var records = map[string]record{
 		},
 		without: map[string]string{"dirty": "one of the four counts is not 0"},
 	},
-	"Workspace": {resource: "workspace.list", at: "items"},
+	"Workspace": {resource: "workspace.list", at: "items", as: map[string]string{"members": "projectIds"}},
 	// thread.list has the same record.
 	"Thread": {
 		resource: "thread.get",
 		as: map[string]string{
 			"checkoutPaths": "checkouts", "depth": "thread.list depths", "kind": "residentName", "autoSavedAfter": "autoSavedAfterSeconds",
-			"reportStatus": "report.status", "reportSummary": "report.summary", "reportData": "report.data", "reportAt": "report.at", "reportStale": "report.stale",
+			"reportStatus": "report.status", "reportSummary": "report.summary", "reportData": "report.data", "reportAt": "report.createdAt", "reportStale": "report.stale",
 			"backgroundAgentsRunning": "background.agentCount", "backgroundShellsRunning": "background.shellCount",
 			"backgroundShells": "background.shells", "backgroundWakePending": "background.wakePending",
 			"pending": "thread.pending items", "agentRuns": "thread.agents items", "usage": "thread.usage buckets",
@@ -280,7 +280,7 @@ var records = map[string]record{
 		},
 	},
 	"ThreadSetup":       {resource: "thread.get", at: "setup"},
-	"ThreadSetupStep":   {resource: "thread.get", at: "setup.steps"},
+	"ThreadSetupStep":   {resource: "thread.get", at: "setup.steps", as: map[string]string{"status": "state", "refAt": "refCommittedAt"}},
 	"ThreadSnoozeEvent": {resource: "thread.get", at: "snoozeEvent", as: map[string]string{"since": "snoozedAt", "kind": "target.kind"}},
 	"ThreadMove":        {resource: "thread.get", at: "pendingMove"},
 	"ApiRetry":          {resource: "thread.get", at: "retry"},
@@ -288,14 +288,16 @@ var records = map[string]record{
 	"LinkedPullRequest": {resource: "thread.get", at: "linkedPullRequests", as: map[string]string{"slug": "repo"}},
 	"RemovedThread": {
 		resource: "thread.removed", at: "items",
-		as: map[string]string{"reportStatus": "report.status", "reportSummary": "report.summary", "reportData": "report.data", "reportAt": "report.at", "createdBy": "createdByThreadId"},
+		as: map[string]string{"reportStatus": "report.status", "reportSummary": "report.summary", "reportData": "report.data", "reportAt": "report.createdAt", "createdBy": "createdByThreadId"},
 	},
-	"FileMatch":             {resource: "file.match", at: "items", as: map[string]string{"isDir": "dir"}},
-	"TextFileMatch":         {resource: "file.match.text", at: "items", as: map[string]string{"lineCount": "lines.total", "lineCountCapped": "lines.more"}},
-	"TextLineMatch":         {resource: "file.match.text", at: "items.lines.items"},
-	"EmberStatus":           {resource: "ember.status"},
-	"EmberTask":             {resource: "ember.task", as: map[string]string{"doneAt": "endedAt"}},
-	"EmberTaskThread":       {resource: "ember.task", at: "thread", as: map[string]string{"descendantsTotal": "descendants.total"}},
+	"FileMatch":     {resource: "file.match", at: "items", as: map[string]string{"isDir": "dir"}},
+	"TextFileMatch": {resource: "file.match.text", at: "items", as: map[string]string{"lineCount": "lines.total", "lineCountCapped": "lines.more"}},
+	"TextLineMatch": {resource: "file.match.text", at: "items.lines.items", as: map[string]string{"cutStart": "truncatedStart", "cutEnd": "truncatedEnd"}},
+	"EmberStatus":   {resource: "ember.status"},
+	"EmberTask":     {resource: "ember.task.get", as: map[string]string{"doneAt": "endedAt"}},
+	"EmberTaskThread": {resource: "ember.task.get", at: "thread", as: map[string]string{
+		"descendantsTotal": "descendants.total", "reportStatus": "report.status", "reportSummary": "report.summary", "reportAt": "report.createdAt",
+	}},
 	"EmberRequest":          {resource: "ember.request.list", at: "items"},
 	"EmberTimer":            {resource: "ember.board", at: "timers"},
 	"EmberVersion":          {resource: "ember.task.versions", at: "items", as: map[string]string{"updatedAtMs": "updatedAt"}},
@@ -310,7 +312,7 @@ var records = map[string]record{
 			"heartbeat": "keeps the app's stream open",
 		},
 	},
-	"DictationModel": {resource: "dictation.status", at: "model"},
+	"DictationModel": {resource: "dictation.status", at: "model", as: map[string]string{"sizeBytes": "size"}},
 	"DictationSession": {
 		resource: "dictation.status", at: "session",
 		without: map[string]string{"clientId": "whether the words go to the app or to another one is the user's"},
@@ -318,22 +320,21 @@ var records = map[string]record{
 	"MemorySnapshot": {resource: "memory.get", without: map[string]string{"version": "counts the changes, for a client that joins a read with a stream"}},
 	"MemoryEntry":    {resource: "memory.get", at: "entries", as: map[string]string{"created": "createdAt"}},
 	"SearchEntry": {
-		resource: "search.get", as: map[string]string{"finishedAt": "endedAt"},
+		resource: "search.get", as: map[string]string{"finishedAt": "endedAt", "status": "state"},
 		without: map[string]string{"version": "counts the changes, for a client that joins a read with a stream"},
 	},
-	"AgentSearchHit":  {resource: "search.get", at: "hits"},
+	"AgentSearchHit":  {resource: "search.get", at: "hits", as: map[string]string{"itemCreatedAt": "createdAt"}},
 	"AgentSearchStep": {resource: "search.get", at: "steps"},
-	"SearchActivity":  {resource: "search.activity"},
 	"UsageBucket":     {resource: "thread.usage", at: "buckets"},
 	"ThreadAgentRun": {
 		resource: "thread.agents", at: "items",
-		as: map[string]string{"totalTokens": "contextTokens"},
+		as: map[string]string{"totalTokens": "contextTokens", "status": "state"},
 	},
 	"ThreadSubscription": {resource: "thread.subscriptions", at: "items", as: map[string]string{"target": "target.kind", "targetId": "target.threadId"}},
 	"SlashCommand":       {resource: "thread.commands", at: "items"},
-	"McpServer":          {resource: "thread.mcp", at: "servers"},
+	"McpServer":          {resource: "thread.mcp", at: "servers", as: map[string]string{"status": "state"}},
 	"McpTool":            {resource: "thread.mcp", at: "servers.tools"},
-	"SentPrompt":         {resource: "thread.prompts", at: "items"},
+	"SentPrompt":         {resource: "thread.prompts", at: "items", as: map[string]string{"sentAt": "createdAt"}},
 	"SearchThreadName":   {resource: "thread.search", at: "threads.items"},
 	"SearchThreadGroup":  {resource: "thread.search", at: "groups.items", as: map[string]string{"totalHits": "total", "hits": "items"}},
 	"SearchHit": {
@@ -343,7 +344,7 @@ var records = map[string]record{
 	"ThreadCheckout": {
 		resource: "thread.checkouts", at: "checkouts",
 		as: map[string]string{
-			"branch": "worktree.branch", "head": "worktree.head", "isMain": "worktree.main", "status": "worktree.status", "current": "worktree.state",
+			"branch": "worktree.branch", "head": "worktree.head", "isMain": "worktree.main", "status": "worktree.status", "current": "worktree.state", "worktreeMode": "createdWorktree",
 		},
 		without: map[string]string{"detached": "it has no branch"},
 	},
@@ -364,8 +365,8 @@ var records = map[string]record{
 	},
 	"AssistantTextItem": {resource: "thread.transcript", at: "items"},
 	"ToolCallItem": {
-		resource: "thread.item", at: "tool", as: map[string]string{"inputJson": "input", "resultJson": "result"},
-		without: map[string]string{"isError": "status failed says it"},
+		resource: "thread.item", at: "tool", as: map[string]string{"inputJson": "input", "resultJson": "result", "status": "state"},
+		without: map[string]string{"isError": "state failed says it"},
 	},
 	"ThreadRequestItem": {
 		resource: "thread.item", at: "request",
@@ -414,7 +415,7 @@ var records = map[string]record{
 	},
 	"Backdrop":        {resource: "backdrop.list", at: "items"},
 	"UpdateStatus":    {resource: "update.get", as: map[string]string{"checking": "refreshing", "lastCheckedAt": "fetchedAt", "lastCheckError": "error"}},
-	"Notification":    {resource: "notification.list", at: "items"}, // and notification.get
+	"Notification":    {resource: "notification.list", at: "items", as: map[string]string{"status": "state"}}, // and notification.get
 	"InstalledSkill":  {resource: "skill.installed", at: "items", as: map[string]string{"lastUpdated": "updatedAt"}},
 	"SkillEntry":      {resource: "skill.search", at: "items", as: map[string]string{"lastUpdated": "updatedAt"}},
 	"SkillRegistry":   {resource: "skill.registries", at: "items", as: map[string]string{"refreshedAt": "fetchedAt"}},
@@ -440,11 +441,16 @@ var private = map[reason]map[string]string{
 		"topic layout.Event":                  "as Layout.Get",
 		"topic update.RelaunchRequested":      "tells the windows to open again",
 		"topic update.RestartRequested":       "tells the windows that the daemon restarts",
-		"verb layout.show":                    "as Layout.Get",
+		"verb layout.get":                     "as Layout.Get",
 		"verb layout.threads-open-as.preview": "which tabs a setting would close",
 		"verb space.list":                     "as Layout.Get",
 		"verb tab.list":                       "as Layout.Get",
 		"verb ui.presence":                    "whether a window has the focus",
+	},
+	noView: {
+		"rpc Thread.PullRequestOwner": "the thread that a task for a pull request goes to instead of the one named: `pr task --thread` looks it up and says where the task went",
+		"topic search.Activity":       "the row of the sidebar, summed up from the searches that search.recent has",
+		"verb ember.reset.prepare":    "what a reset would clear, with the token for it. Only the user resets Ember, in Settings",
 	},
 	plumbing: {
 		"rpc Command.List":                  "what a client can invoke. `code-foundry help` prints it",
@@ -493,17 +499,15 @@ var same = map[string]string{
 	"verb ember.board":          "rpc Ember.WatchBoard",
 	"verb ember.followup.list":  "rpc Ember.WatchBoard",
 	"verb ember.request.list":   "rpc Ember.WatchBoard",
-	"verb ember.request.show":   "rpc Ember.WatchBoard",
+	"verb ember.request.get":    "rpc Ember.WatchBoard",
 	"verb ember.task.list":      "rpc Ember.WatchBoard",
-	"verb ember.task.show":      "rpc Ember.WatchBoard",
+	"verb ember.task.get":       "rpc Ember.WatchBoard",
 	"verb ember.task.versions":  "rpc Ember.ListVersions",
-	"verb memory.show":          "rpc Memory.Get",
+	"verb memory.get":           "rpc Memory.Get",
 	"verb notification.list":    "rpc Notification.List",
-	"verb plugin.env":           "rpc Plugin.Environment",
+	"verb plugin.environment":   "rpc Plugin.Environment",
 	"verb plugin.list":          "rpc Plugin.List",
 	"verb plugin.logs":          "rpc Plugin.Logs",
-	"verb plugin.terminals":     "rpc Terminal.List",
-	"verb plugin.threads":       "rpc Thread.List",
 	"verb pr.checks":            "rpc Gh.GetPullRequest",
 	"verb project.list":         "rpc Project.List",
 	"verb search.get":           "rpc Search.Get",
@@ -514,7 +518,6 @@ var same = map[string]string{
 	"verb thread.checkouts":     "rpc Thread.Checkouts",
 	"verb thread.commands":      "rpc Thread.SlashCommands",
 	"verb thread.get":           "rpc Thread.Get",
-	"verb thread.items":         "rpc Thread.ListItems",
 	"verb thread.list":          "rpc Thread.List",
 	"verb thread.prompts":       "rpc Thread.ListPrompts",
 	"verb thread.read":          "rpc Thread.ListItems",
@@ -524,7 +527,7 @@ var same = map[string]string{
 	"verb thread.subscriptions": "rpc Thread.ListSubscriptions",
 	"verb thread.wait":          "rpc Thread.Wait",
 	"verb workspace.list":       "rpc Workspace.List",
-	"verb worktree.editors":     "rpc GitOps.ListEditorApps",
+	"verb editor.list":          "rpc GitOps.ListEditorApps",
 }
 
 // changes are the rpcs that do something rather than tell something.

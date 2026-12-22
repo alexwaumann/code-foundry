@@ -1,13 +1,9 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { Clipboard } from "@wailsio/runtime";
-import { openExternal } from "@/api/app";
 import { callFrontend } from "@/api/plugin";
 import { answerConfirm, requestConfirm, useConfirmStore } from "@/stores/confirm";
 import { followRevert, runFrontendCall } from "./frontendAction";
 import type { ThreadPrompt } from "./pageAction";
 
-vi.mock("@wailsio/runtime", () => ({ Clipboard: { SetText: vi.fn() } }));
-vi.mock("@/api/app", () => ({ openExternal: vi.fn() }));
 vi.mock("@/api/plugin", () => ({ callFrontend: vi.fn() }));
 const api = vi.mocked(callFrontend);
 const req = { instance: "board", binding: "bound", command: "pr.merge", argsJson: "{}", version: 2, readOnly: false };
@@ -22,8 +18,6 @@ beforeEach(() => {
 afterEach(() => {
   answerConfirm(false);
   vi.useRealTimers();
-  vi.mocked(openExternal).mockReset();
-  vi.mocked(Clipboard.SetText).mockReset();
 });
 
 it("returns only the completion and sends the answer for the exact originating request", async () => {
@@ -90,39 +84,18 @@ it("surfaces a changed head after confirmation without replaying", async () => {
   expect(api).toHaveBeenCalledTimes(2);
 });
 
-it.each([["copy", "topic/one"], ["openUrl", "https://github.com/owner/repo/pull/42"]] as const)("does what the daemon leaves to the window (%s) and does not tell the page", async (to, text) => {
-  const signal = new AbortController().signal;
-  api.mockReset().mockResolvedValue({ ...done, handover: { to, text } });
-  expect(await runFrontendCall(req, signal)).toEqual(told);
-  expect(to === "copy" ? Clipboard.SetText : openExternal).toHaveBeenCalledExactlyOnceWith(text);
-  expect(to === "copy" ? openExternal : Clipboard.SetText).not.toHaveBeenCalled();
-  await expect(runFrontendCall(req, AbortSignal.abort())).rejects.toThrow();
-  await expect(runFrontendCall({ ...req, readOnly: true }, signal)).rejects.toThrow("Invalid");
-  expect(vi.mocked(openExternal).mock.calls.length + vi.mocked(Clipboard.SetText).mock.calls.length).toBe(1);
-});
-
-it.each(["file:///secret", "javascript:run()", "https://a@b.example/", "topic/one"])("opens no %s", async text => {
-  api.mockReset().mockResolvedValue({ ...done, handover: { to: "openUrl", text } });
-  await expect(runFrontendCall(req, new AbortController().signal)).rejects.toThrow();
-  expect(openExternal).not.toHaveBeenCalled();
-});
-
-it.each(["approved", "refused", "declined", "cancelled"])("asks before it opens a link: %s", async outcome => {
-  const text = "https://github.com.example.org/guide";
-  const asks = { id: "once", caller: "Queue", title: "Open github.com.example.org in your browser?", message: text, label: "Open link", tone: "neutral" };
-  api.mockReset().mockResolvedValueOnce({ ...done, asked: true, question: asks });
-  if (outcome === "refused") api.mockRejectedValueOnce(new Error("link unavailable"));
-  else api.mockResolvedValueOnce({ ...done, handover: { to: "openUrl", text } });
+it("withdraws the question of a page that has gone", async () => {
   const controller = new AbortController();
   const action = runFrontendCall(req, controller.signal);
   await Promise.resolve();
-  expect(useConfirmStore.getState().pending).toMatchObject({ guarded: true, caller: "Queue", message: text, confirmLabel: "Open link", tone: "neutral" });
-  expect(openExternal).not.toHaveBeenCalled();
-  if (outcome === "cancelled") controller.abort();
-  else answerConfirm(outcome !== "declined");
-  if (outcome === "refused") await expect(action).rejects.toThrow("link unavailable");
-  else expect(await action).toMatchObject(outcome === "approved" ? told : { ok: false, code: outcome });
-  expect(vi.mocked(openExternal).mock.calls).toEqual(outcome === "approved" ? [[text]] : []);
+  controller.abort();
+  expect(await action).toMatchObject({ ok: false, code: "cancelled" });
+  expect(api.mock.calls[1]?.[2]?.approved).toBe(false);
+});
+
+it("takes no question for a read", async () => {
+  await expect(runFrontendCall({ ...req, readOnly: true }, new AbortController().signal)).rejects.toThrow("Invalid");
+  expect(useConfirmStore.getState().pending).toBeNull();
 });
 
 const work = { repo: "org/repo", number: 2, operation: "task", task: "review-request" };

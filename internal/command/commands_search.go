@@ -349,7 +349,7 @@ func cmpName(name, id string) string {
 
 // searchStatusWord is how the CLI says a search's status: one that somebody stopped (status
 // cancelled) is stopped, as `search stop` did.
-func searchStatusWord(s pageapi.SearchStatus) string {
+func searchStatusWord(s pageapi.SearchState) string {
 	if s == "cancelled" {
 		return "stopped"
 	}
@@ -371,7 +371,7 @@ func FormatSearchHistory(list []pageapi.SearchEntry, now time.Time) string {
 			b.WriteString("\n")
 			continue
 		}
-		status := searchStatusWord(e.Status)
+		status := searchStatusWord(e.State)
 		if e.Unseen {
 			status += "*"
 		}
@@ -386,7 +386,7 @@ func FormatSearchEntry(e pageapi.SearchEntry, now time.Time) string {
 		return fmt.Sprintf("%s  find  %s  %s", e.ID, age(e.CreatedAt, now), e.Query)
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "%s  %s", e.ID, searchStatusWord(e.Status))
+	fmt.Fprintf(&b, "%s  %s", e.ID, searchStatusWord(e.State))
 	if e.DurationMs > 0 {
 		fmt.Fprintf(&b, " in %s", (time.Duration(e.DurationMs) * time.Millisecond).Round(time.Second))
 	}
@@ -401,7 +401,7 @@ func FormatSearchEntry(e pageapi.SearchEntry, now time.Time) string {
 	for _, h := range e.Hits {
 		b.WriteString(FormatSearchHit(h) + "\n")
 	}
-	if len(e.Hits) == 0 && e.Status != "running" {
+	if len(e.Hits) == 0 && e.State != "running" {
 		b.WriteString("no verified hits\n")
 	}
 	if e.Answer != "" {
@@ -409,7 +409,7 @@ func FormatSearchEntry(e pageapi.SearchEntry, now time.Time) string {
 	}
 	if e.PromotedThreadID != "" {
 		b.WriteString("\ncontinued as thread " + e.PromotedThreadID)
-	} else if e.Status != "running" && e.ClaudeSessionID != "" {
+	} else if e.State != "running" && e.ClaudeSessionID != "" {
 		b.WriteString("\nContinue it as a thread: code-foundry search promote " + e.ID)
 	}
 	return strings.TrimRight(b.String(), "\n")

@@ -58,7 +58,7 @@ func TestAPagesYesLeavesNavigationAsked(t *testing.T) {
 	page, _, _, call := e.frontendCalls()
 	click := page
 	click.Interactive, click.Yes = true, true
-	if r := call(click, false, inWindow.Name, `{"to":"far"}`, nil); !r.Asked || r.Confirmation == nil || r.Confirmation.Message != "Go far?" {
+	if r := call(click, false, toTab.Name, `{"to":"far"}`, nil); !r.Asked || r.Confirmation == nil || r.Confirmation.Message != "Go far?" {
 		t.Errorf("on the way out: %+v", r)
 	}
 	if r := call(click, false, toThread.Name, `{"to":"near"}`, nil); !r.Asked || r.Confirmation == nil || r.Confirmation.Thread == nil {

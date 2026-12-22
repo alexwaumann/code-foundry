@@ -45,13 +45,13 @@ export function summaries(d, rows, filtered) {
         authored: { count: rows.authored.length, subtitle: authored || "none open" },
         projects: {
             count: rows.projects.length + (filtered ? 0 : hidden(d.projectOpen)), subtitle: "in your projects, updated in the last month",
-            capped: hidden(d.projectOpen) > 0, search: d.projectOpen?.searchUrl ? "open" : undefined,
+            capped: hidden(d.projectOpen) > 0, search: d.projectOpen?.searchUrl || undefined,
         },
         merged: {
             count: involved + more, subtitle: join(involved && involved + " involving you", more && more + " more") || "No merges",
             capped: hidden(d.projectMerged) > 0 || hidden(d.recentlyMerged) > 0,
             // The search on GitHub has the projects' merges, so it is all of them only when that is the one cut.
-            search: hidden(d.projectMerged) > 0 && d.projectMerged?.searchUrl ? "merged" : undefined,
+            search: (hidden(d.projectMerged) > 0 && d.projectMerged?.searchUrl) || undefined,
         },
     };
 }

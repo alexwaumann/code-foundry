@@ -57,7 +57,7 @@ func Thread(t *v1.Thread) pageapi.ThreadSummary {
 	if t.GetReportStatus() != 0 {
 		out.Report = &pageapi.ThreadReport{
 			Status: Named[pageapi.ThreadReportStatus](t.GetReportStatus()), Summary: t.GetReportSummary(), Data: ReportData(t.GetReportData()),
-			At: Time(t.GetReportAt()), Stale: t.GetReportStale(),
+			CreatedAt: Time(t.GetReportAt()), Stale: t.GetReportStale(),
 		}
 	}
 	if e := t.GetSnoozeEvent(); e != nil {
@@ -84,8 +84,8 @@ func threadSetup(s *v1.ThreadSetup) *pageapi.ThreadSetup {
 	}
 	for _, st := range s.GetSteps() {
 		out.Steps = append(out.Steps, pageapi.ThreadSetupStep{
-			Kind: Named[pageapi.ThreadSetupStepKind](st.GetKind()), Status: Named[pageapi.ThreadSetupStepStatus](st.GetStatus()),
-			ProjectID: st.GetProjectId(), ProjectName: st.GetProjectName(), Ref: st.GetRef(), RefAt: Time(st.GetRefAt()), Branch: st.GetBranch(),
+			Kind: Named[pageapi.ThreadSetupStepKind](st.GetKind()), State: Named[pageapi.ThreadSetupStepState](st.GetStatus()),
+			ProjectID: st.GetProjectId(), ProjectName: st.GetProjectName(), Ref: st.GetRef(), RefCommittedAt: Time(st.GetRefAt()), Branch: st.GetBranch(),
 			Existing: st.GetExisting(), StartedAt: Time(st.GetStartedAt()), EndedAt: Time(st.GetEndedAt()), Warning: st.GetWarning(), Error: st.GetError(),
 		})
 	}

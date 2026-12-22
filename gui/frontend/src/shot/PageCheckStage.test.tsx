@@ -11,7 +11,7 @@ const grant = vi.hoisted(() => ({ page: null as unknown }));
 vi.mock("@/api/command", async (orig) => ({
   ...(await orig<typeof import("@/api/command")>()),
   invokeCommand: calls.invoke,
-  listCommands: () => Promise.resolve([{ name: "thread.list", readOnly: true, args: [] }, ...WRITES.map((name) => ({ name, args: [] }))]),
+  listCommands: () => Promise.resolve([{ name: "space.list", readOnly: true, args: [] }, ...WRITES.map((name) => ({ name, args: [] }))]),
 }));
 vi.mock("@/api/page", async (orig) => ({
   ...(await orig<typeof import("@/api/page")>()),
@@ -32,7 +32,7 @@ vi.mock("@/stores/fileStamps", () => ({ fileWatcher: { watch: () => () => {}, ch
 
 const PAGES = "http://127.0.0.1:4100";
 /** One of each kind of write a trusted page runs without a question. */
-const WRITES = ["git.push", "pr.comment", "terminal.new", "file.export", "settings.set", "thread.send", "ui.notify"];
+const WRITES = ["git.push", "memory.clear", "terminal.kill", "file.export", "settings.set", "thread.send", "ui.notify"];
 const { PageCheckStage } = await import("./PageCheckStage");
 const { usePageCheckStage } = await import("./pageCheckRunner");
 
@@ -71,14 +71,14 @@ async function checked(page: Partial<PageAccessView>) {
 // whatever the frame's focus says: these commands ask no question that would hold them back.
 it("runs a page's reads and none of its writes", async () => {
   const { send, problem } = await checked({});
-  send({ type: "cf:run", id: "read", verb: "thread.list", args: {} });
+  send({ type: "cf:run", id: "read", verb: "space.list", args: {} });
   await vi.waitFor(() => { expect(calls.invoke).toHaveBeenCalled(); });
   for (const verb of WRITES) send({ type: "cf:run", id: verb, verb, args: {} });
   await vi.waitFor(() => { expect(problem).toHaveBeenCalledTimes(WRITES.length); });
   for (const verb of WRITES) expect(problem).toHaveBeenCalledWith(expect.objectContaining({ kind: "bridge", call: verb, code: "gesture" }));
   send({ type: "cf:store", id: "s", key: "k", value: "v" });
   send({ type: "cf:open", url: "https://example.org" });
-  expect(calls.invoke.mock.calls.map((c) => c[0] as string)).toEqual(["thread.list"]);
+  expect(calls.invoke.mock.calls.map((c) => c[0] as string)).toEqual(["space.list"]);
   expect(calls.store).not.toHaveBeenCalled();
   expect(calls.open).not.toHaveBeenCalled();
   expect(useConfirmStore.getState().pending).toBeNull();

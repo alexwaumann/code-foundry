@@ -79,9 +79,9 @@ func TestThemeCommands(t *testing.T) {
 			wantErr: `argument "theme": Catppuccin Latte ("catppuccin-latte") is a light theme; the dark theme must be one of "github-dark", "catppuccin-mocha"`},
 		{name: "unknown id", cmd: "theme.set-light", args: map[string]string{"theme": "sepia"}, wantErr: `unknown theme "sepia"; light themes are "github-light"`},
 		{name: "missing id", cmd: "theme.set-dark", wantErr: `missing required argument "theme"`},
-		{name: "show a curated theme", cmd: "theme.show", args: map[string]string{"theme": "nord"},
+		{name: "show a curated theme", cmd: "theme.get", args: map[string]string{"id": "nord"},
 			wantMsg: []string{"{\n  \"id\": \"nord\",\n  \"name\": \"Nord\",", `"ansi": [`}, wantJSON: `"id":"nord"`},
-		{name: "show an unknown theme", cmd: "theme.show", args: map[string]string{"theme": "sepia"}, wantErr: `no theme "sepia" (theme list prints the ids)`},
+		{name: "show an unknown theme", cmd: "theme.get", args: map[string]string{"id": "sepia"}, wantErr: `no theme "sepia" (theme list prints the ids)`},
 		{name: "delete a curated theme", cmd: "theme.delete", args: map[string]string{"theme": "nord"}, wantErr: `"nord" is a curated theme`},
 	}
 	for _, tt := range tests {
@@ -165,7 +165,7 @@ func TestThemeSaveDuplicateDelete(t *testing.T) {
 			wantMsg: []string{"saved Gruvbox, warmer (gruvbox-dark-copy-2)"}},
 		{name: "duplicate a user theme", cmd: "theme.duplicate", args: map[string]string{"theme": "ocean-dusk"},
 			wantMsg: []string{"saved Ocean Dusk copy (ocean-dusk-copy)", "from: Ocean Dusk (ocean-dusk)", "pinned: 2 slots"}},
-		{name: "show a user theme", cmd: "theme.show", args: map[string]string{"theme": "ocean-dusk"},
+		{name: "show a user theme", cmd: "theme.get", args: map[string]string{"id": "ocean-dusk"},
 			wantMsg: []string{`"from": "catppuccin-mocha",`, `"--cf-accent": "#5fb3b3"`}},
 		{name: "delete the theme in use", cmd: "theme.delete", args: map[string]string{"theme": "ocean-dusk"},
 			wantMsg: []string{"deleted Ocean Dusk (ocean-dusk)", "now dark theme = Catppuccin Mocha (catppuccin-mocha)"}},
@@ -241,7 +241,7 @@ func TestThemeCommandsWithoutThemes(t *testing.T) {
 	if err := command.RegisterTheme(reg, command.ThemeDeps{Settings: api.NewSettings(store)}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := reg.Invoke(context.Background(), command.Context{}, "theme.show", map[string]string{"theme": "nord"}); connect.CodeOf(err) != connect.CodeUnimplemented {
+	if _, err := reg.Invoke(context.Background(), command.Context{}, "theme.get", map[string]string{"id": "nord"}); connect.CodeOf(err) != connect.CodeUnimplemented {
 		t.Errorf("show = %v", err)
 	}
 	if res, err := reg.Invoke(context.Background(), command.Context{}, "theme.list", nil); err != nil || strings.Contains(res.Message, "theme edit <id>") {

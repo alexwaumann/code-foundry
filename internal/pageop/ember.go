@@ -26,7 +26,6 @@ type Ember interface {
 	GetVersionFile(ctx context.Context, task string, version uint32, path string) (project.CompareSides, error)
 	ListArchives() ([]ember.Archive, error)
 	ReadArchive(id string, offset int) (ember.ArchivePage, error)
-	CountReset(ctx context.Context) (ember.ResetReview, error)
 	// Now is the store's clock, in the user's zone.
 	Now() time.Time
 }
@@ -60,7 +59,7 @@ func (p emberStatus) Read(context.Context, pageapi.None) (pageapi.EmberState, er
 }
 
 func emberUse(u ember.ConsolidationUsage) pageapi.EmberUse {
-	return pageapi.EmberUse{At: utc(u.At), Calls: u.Calls, InputTokens: int(u.InputTokens), OutputTokens: int(u.OutputTokens), CostUSD: u.CostUSD}
+	return pageapi.EmberUse{LastUsedAt: utc(u.At), Calls: u.Calls, InputTokens: int(u.InputTokens), OutputTokens: int(u.OutputTokens), CostUSD: u.CostUSD}
 }
 
 func (p emberStatus) Changes(pageapi.None) []plugin.Change { return p.emberChanges() }

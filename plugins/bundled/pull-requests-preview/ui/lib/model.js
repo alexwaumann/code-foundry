@@ -1,6 +1,10 @@
 export function target(pr) {
     return { repo: pr.repo, number: pr.number };
 }
+/** The pull request's page on GitHub. */
+export function address({ repo, number }) {
+    return "https://github.com/" + repo + "/pull/" + number;
+}
 export function key(pr) {
     return pr.repo.toLowerCase() + "#" + pr.number;
 }

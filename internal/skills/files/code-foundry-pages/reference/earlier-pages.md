@@ -24,8 +24,9 @@ To update one: load `/cf/v1/bridge.js` (a self-contained page: first line
 | Before | Now |
 | --- | --- |
 | `await cf.run(verb, args)` resolved `{text, json, exitCode}` and rejected with `e.code`, `e.message` | `{ok: true, data, message}`: `data` was `json`, `message` was `text`. `{ok: false, code, error}` in place of a rejection, also for a verb that ends with an error (`failed`, its `--json` as `data`) |
-| `cf.run("pr.merge", {"repo-slug", "head-sha", …})` and the other actions (`verbs.md`) | `cf.invoke("pr.merge", {repo, number, method, headSha})`: the action's names, in camelCase |
-| `cf.run("thread.new")`'s thread; a bare list from `thread.items`, `thread.reports`, `space.list`, `tab.list` or `data.list` | `{thread, reused}`; `{items}` |
+| `cf.run` of an operation: `cf.run("pr.merge", {"repo-slug", "head-sha", …})`, `cf.run("thread.list")` | `cf.invoke("pr.merge", {repo, number, method, headSha})`, `cf.read("thread.list")`: `cf.run` answers `invalid` and names the call; arguments are in camelCase |
+| `cf.run("thread.open")`, `cf.run("terminal.open")`, `cf.run("terminal.new")` without `focus` | `cf.invoke` of the same with `focus: false`: without it the user is taken there |
+| `cf.run("thread.new")`'s thread; a bare list from `thread.reports`, `space.list`, `tab.list` or `data.list` | `{thread, reused}`; `{items}` |
 | `cf.fetch` resolved `{status, ok, …}` and rejected with no answer | `{ok: true, data: {status, statusText, url, headers, text(), json()}}` for every answer: `ok` is that there was one, and the HTTP status is in `data` (`status`) (a 404 is `ok: true`). No answer: `{ok: false, code, error}` |
 | `result.asked`, `result.exitCode`, `result.reason`, `result.revoked` | Gone: `code` says why a call failed (`errors-and-limits.md`); `declined` is the user's no, `cancelled` the page's own, `timeout` no answer |
 | `cf.on(source, fn)`, `cf.off`, `cf.sources`; `cfView.on`, `useEvent` | `cf.watch(name, args, fn)` (`cfView.watch`, `useResource`): the table below |
@@ -42,13 +43,14 @@ To update one: load `/cf/v1/bridge.js` (a self-contained page: first line
 | `action.run.output`'s `first`, and `before: data.start` there and in `terminal.text` | `before`, there when there is something earlier: give it back as `before` |
 | `skill.search`'s and `file.infer`'s `offset`; `ember.archive.read`'s `next`, a number | `after`: `next` of the page before, a text |
 | `file.match.text`'s `lines`, `lineCount`, `lineCountCapped` | `lines`: `{items, more, total}`, without `total` above 999 |
-| `cf.run("thread.read")`'s `last`, `more` and `next` | `limit`; `before` and `after`, there when there are more that way, and `mark`, to give as `after` later for what is new |
+| `thread.read`'s `last`, `more` and `next` | `limit`; `before` and `after`, there when there are more that way, and `mark`, to give as `after` later for what is new |
 | `thread.search`'s `threads` and `groups` lists, `totalHits`, `totalThreads`, `truncated` | `threads` and `groups` are `{items, more, total}`, a group's hits its `items`; `groups.hitCount` counts the hits in all groups; `partial` |
 | `thread.list`'s `archived: true`, `onlyArchived: true`, `resident: true`, `label: "a,b"` | `archived: "include"`, `archived: "only"`, `resident: "include"`, `labels: ["a", "b"]`. `sidebar: false` has only the others |
-| `thread.search`'s `children`, `subagents`, `owned`: true | `"include"`, or `"only"` for nothing else |
+| `thread.search`'s `children`, `subagents`: true | `"include"`, or `"only"` for nothing else |
+| `thread.search`'s `owned` | `plugin`, as `thread.list` has it: a plugin's name, or `*` for the threads of every one |
 | `pr.auto-merge`'s `off: true` | `on: false` |
 | A setting's `value` in `settings.get`, `defaultValue`, `dependsOnValue` and an option's `value` in `settings.schema`: text such as `"true"`, `"14"` or `"a, b"` | JSON by the setting's `type`: `true`, `14`, `["a", "b"]` (type `list`). A hidden one has no `value`. `min` and `max` only for an `int`. `dictation.other_audio` is `do-nothing`, not `do_nothing` |
-| A tool's `isError`, a turn's `isError`, `snoozeEvent.since`, Ember's `doneAt`, a search's `finishedAt`, a project's `githubSlug` | `status` `failed`, `failed`, `snoozedAt`, `endedAt`, `endedAt`, `repo` |
+| A tool's `isError`, a turn's `isError`, `snoozeEvent.since`, Ember's `doneAt`, a search's `finishedAt`, a project's `githubSlug` | `state` `failed`, `failed`, `snoozedAt`, `endedAt`, `endedAt`, `repo` |
 
 What a `cf.on` source gave has other names too:
 
@@ -69,7 +71,7 @@ What a `cf.on` source gave has other names too:
 | `plugin` | `plugin.list`: `items` | |
 | `terminal` | `terminal.list`: `items` | `labels` is a list of `name` and `value`. `threadId`, `projectId` and `actionId` are fields now. |
 | `project` | `project.list`: `items`, and `git.worktrees` with a `project`: `worktrees`, `remotes` | `githubSlug` is `repo`. `isMain` is `main`. In `status`, `ahead` and `behind` are in `upstream`, and `baseRef`, `baseAhead`, `baseBehind` are `name`, `ahead`, `behind` of `base`. No `branch`: detached. All counts 0: not dirty. |
-| `workspace` | `workspace.list`: `items` | `members` is a list of project ids. |
+| `workspace` | `workspace.list`: `items` | `members` is `projectIds`. |
 | `settings` | `settings.get`, with the `keys` you need: `items`. `settings.file`: `revision`, `loadError`, `issues`, `restartPending` | `items` is a list of `key` and `value`, the value a text, a number, a boolean or a list. |
 | `update` | `update.get` | |
 | `ember` | `ember.board`: `items`, `timers`, and `ember.status` | They answer also while Ember is not on screen. `items` lacks the tasks closed before today: ask for them with `from`. |
@@ -102,4 +104,18 @@ these changes. It gets no message above it: `code-foundry page.check <path>` nam
 | `useThreads()`, `useThread(id)` | `useResource("thread.list", args, {select})`, `useResource("thread.get", {id}, {select})` |
 | `readPullRequestDiff`, `readPullRequestFile`, `parsePatch` | `usePullRequestDiff` and `Diff`; `cfView.read("pr.diff", …)`, `cfView.read("pr.file", …)` |
 | `phraseAtCaret(text, before, after)` | A line of your own: a space where the text around the caret has none |
+| `ember.task`, `thread.snooze-events` | `ember.task.get`, `thread.snooze.events` |
+| `cf.run` of `theme.show`, `memory.show`, `layout.show`, `ember.task.show`, `ember.request.show` | `cf.read` of `theme.get` (its `id`), `memory.get` and `ember.task.get`; `cf.run` of `layout.get` and `ember.request.get` |
+| `cf.run` of `usage.show`, `thread.placement.check`, `plugin.env`, `worktree.editors`, `skill.browse`, `settings.path` | `cf.read` of `thread.usage`, `thread.placement`, `plugin.environment`, `editor.list`, `skill.search`, `settings.file` |
+| `cf.run` of `thread.items`, `plugin.threads`, `plugin.terminals` | `cf.read` of `thread.transcript`, of `thread.list` and `terminal.list` with a `plugin` |
+| `pr.github.open`, `pr.link.open`, `pr.search.open` | `cf.invoke("url.open", {url})`: a pull request's `url`, the link, the `searchUrl` of the dashboard's list |
+| `pr.link.copy`, `pr.branch.copy` | `cf.copyText(text)`: the pull request's `url`, its `head.branch` |
+| `search.activity` | `search.recent`: the `state` and `unseen` of its `items` |
+| `ember.reset.review`, `thread.pull-request-owner` | Nothing: only the app has a use for them |
+| `bundle` of `editor.icon` | `app` |
+| `status` of a search, a subagent (`thread.agents`), a tool call, an MCP server, a step of a thread's `setup` and a notification; `unseenStatus` | `state`, `unseenState`. A thread, its report, a changed file and a check keep `status` |
+| `at` of a report, of Ember's messages and records and of a plugin's log line; `sentAt` of a prompt, `itemCreatedAt` of a search's hit | `createdAt`. An archive of Ember's has `archivedAt`, its use `lastUsedAt` |
+| `reportStatus`, `reportSummary`, `reportAt` of a thread on Ember's board | `report`, as `thread.get` has it |
+| `members` of a workspace, `worktreeMode` of a checkout, `refAt` of a setup's step, `sizeBytes` of the dictation model, the level `warn` of a plugin's log line | `projectIds`, `createdWorktree`, `refCommittedAt`, `size`, `warning` |
+| `cut` of a conversation's item or a prompt, `inputCut` of a request, `cutStart` and `cutEnd` of a line of `file.match.text` | `truncated`, `inputTruncated`, `truncatedStart`, `truncatedEnd` |
 | `ArchiveIcon`, `LucideArchive`, `LucideIcon` of `@cf/icons` | `Archive`, and the type `IconComponent` |

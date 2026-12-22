@@ -49,7 +49,7 @@ func TestPageOpensThreadsAndTerminals(t *testing.T) {
 	if err := reg.RegisterAll(opener("thread.open", map[string]bool{"s-1": true}), opener("terminal.open", map[string]bool{"t-1": false})); err != nil {
 		t.Fatal(err)
 	}
-	h := NewPage(e.store, e.root, nil).WithArtifactActions(actionsOver(t, reg, &linkGitHub{}))
+	h := NewPage(e.store, e.root, nil).WithArtifactActions(actionsOver(t, reg))
 	srv := httptest.NewServer(h.Route().Handler)
 	t.Cleanup(srv.Close)
 	client := codefoundryv1connect.NewPageServiceClient(srv.Client(), srv.URL)
@@ -82,7 +82,8 @@ func TestPageOpensThreadsAndTerminals(t *testing.T) {
 		{op: "terminal.open", args: `{}`, code: connect.CodeInvalidArgument},
 		// The command's layout arguments are the command line's.
 		{op: "thread.open", args: `{"id":"s-1","pane":"p-1"}`, code: connect.CodeInvalidArgument},
-		{op: "terminal.open", args: `{"id":"t-1","focus":false}`, code: connect.CodeInvalidArgument},
+		// The user stays where they are when the page says so.
+		{op: "terminal.open", args: `{"id":"t-1","focus":false}`, want: `{"existing":false,"focused":false}`},
 	} {
 		got, err := invoke(tt.op, tt.args)
 		if (err == nil) != (tt.code == 0) || err != nil && (connect.CodeOf(err) != tt.code || strings.Contains(err.Error(), "private")) || got != tt.want {
@@ -95,6 +96,7 @@ func TestPageOpensThreadsAndTerminals(t *testing.T) {
 		"thread.open s-1 focus=true from=CALL_ORIGIN_PAGE",
 		"terminal.open t-1 focus=true from=CALL_ORIGIN_PAGE",
 		"terminal.open t-2 focus=true from=CALL_ORIGIN_PAGE",
+		"terminal.open t-1 focus=false from=CALL_ORIGIN_PAGE",
 	}
 	if strings.Join(calls, "\n") != strings.Join(want, "\n") {
 		t.Errorf("the commands ran as\n%s\nwant\n%s", strings.Join(calls, "\n"), strings.Join(want, "\n"))

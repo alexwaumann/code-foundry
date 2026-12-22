@@ -257,7 +257,7 @@ interface EntryView {
   [key: string]: unknown;
 }
 
-/** SkillBrowseView: skill.browse's JSON. */
+/** SkillSearchView: what skill.search's text shows. */
 interface BrowseView {
   total: number;
   next?: string;
@@ -291,8 +291,8 @@ function truncateRunes(s: string, max: number): string {
   return r.length <= max ? s : `${r.slice(0, max - 1).join("").trim()}…`;
 }
 
-/** formatSkillBrowse: the hits as a table, the paging line, a failed refresh, the marketplaces. */
-function formatSkillBrowse(v: BrowseView): string {
+/** formatSkillSearch: the hits as a table, the paging line, a failed refresh, the marketplaces. */
+function formatSkillSearch(v: BrowseView): string {
   if (v.registries.length === 0) return v.error ? `${NO_MARKETPLACE}\nerror: ${v.error}` : NO_MARKETPLACE;
   let out: string;
   if (v.entries.length === 0) out = "nothing matches\n";
@@ -638,9 +638,9 @@ export class MockSkills {
 
   commands(world: World): CommandEntry[] {
     return [
-      verb("skill.browse", {
+      verb("skill.search", {
         run: async (_c, a) => {
-          this.record("skill.browse", a, ["query", "tier", "kind", "limit", "after", "refresh"]);
+          this.record("skill.search", a, ["query", "tier", "kind", "limit", "after", "refresh"]);
           const refreshError = a.refresh === "true" ? this.refreshNow() : "";
           const found = await world.operationResult("skill.search", {
             ...(a.query ? { query: a.query } : {}), ...(a.kind ? { kind: a.kind } : {}), ...(a.tier ? { tier: a.tier } : {}), limit: Number(a.limit ?? 50), ...(a.after ? { after: a.after } : {}),
@@ -648,7 +648,7 @@ export class MockSkills {
           const { hits, total } = searchEntries(this.catalogue(), { text: a.query ?? "", tier: (a.tier ?? "") as Tier | "", kind: (a.kind ?? "") as Kind | "", limit: Number(a.limit ?? 50), offset: cursor(a.after).start });
           const v = { ...this.browseView(hits, total, refreshError), next: found.next };
           const warnings = refreshError ? [`the marketplaces were not updated: ${refreshError}`] : [];
-          return { message: formatSkillBrowse(v), resultJson: JSON.stringify(found), ...(warnings.length ? { warnings } : {}) };
+          return { message: formatSkillSearch(v), resultJson: JSON.stringify(found), ...(warnings.length ? { warnings } : {}) };
         },
       }),
       verb("skill.install", {

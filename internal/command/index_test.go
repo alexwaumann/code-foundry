@@ -12,7 +12,7 @@ import (
 // for. Adding a verb here is a decision: the default is to be listed.
 //
 //   - The thread info card and its menus: action.last,
-//     thread.shell.stop, view.thread-info, worktree.editors.
+//     thread.shell.stop, view.thread-info, editor.list.
 //   - GUI pickers, where agents call the verb behind them: composer.history, thread.move.open
 //     (thread.move), thread.new-like (thread new --like), thread.workspace (workspace new),
 //     pr.goto (the palette's Go to Pull Request; agents read pull requests with pr.* and gh;
@@ -43,11 +43,11 @@ import (
 //   - Only Ember and the user may use Ember’s private memory, request and review commands. Ember learns
 //     them from its own rules.
 var noIndex = []string{
-	"action.last",
-	"composer.history", "composer.new",
+	"action.last", "composer.history", "composer.new",
+	"editor.list",
 	"ember.followup.act", "ember.followup.decide", "ember.followup.list", "ember.followup.propose",
 	"ember.memory.add", "ember.memory.edit", "ember.memory.forget", "ember.memory.list", "ember.recall", "ember.remember",
-	"ember.request.add", "ember.request.link", "ember.request.list", "ember.request.messages", "ember.request.show",
+	"ember.request.add", "ember.request.get", "ember.request.link", "ember.request.list", "ember.request.messages",
 	"ember.task.revise", "ember.task.versions",
 	"file.export",
 	"notification.act", "notification.clear", "notification.dismiss", "notification.list", "notification.post",
@@ -57,7 +57,7 @@ var noIndex = []string{
 	"terminal.cycle", "terminal.quick", "thread.finished.next", "thread.look", "thread.message.cancel", "thread.message.resend",
 	"thread.move.open", "thread.needs.next", "thread.new-like", "thread.prompts",
 	"thread.regenerate-name", "thread.restart", "thread.shell.stop", "thread.snooze.default", "thread.snooze.events", "thread.stop-waiting", "thread.unread", "thread.workspace",
-	"view.thread-diff", "view.thread-info", "worktree.editors",
+	"view.thread-diff", "view.thread-info",
 }
 
 func TestNoIndexCommandsAreTheList(t *testing.T) {

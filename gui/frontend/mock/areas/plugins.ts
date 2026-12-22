@@ -20,7 +20,7 @@ import {
   SurfaceActRequestSchema,
   SurfaceRefSchema,
 } from "../../src/gen/codefoundry/v1/plugin_pb";
-import type { PluginLog, Plugins, TerminalListResult } from "../../src/pagelib/operations";
+import type { PluginLog, Plugins } from "../../src/pagelib/operations";
 import { verb, type CommandEntry } from "../command";
 import { CommandError } from "../errors";
 import { folderInfo, HOME } from "../filesystem";
@@ -34,12 +34,10 @@ import { changePageWatches, settlePageWatches, watchPage } from "../pageWatches"
 import {
   enabledMessage,
   formatBrowse,
-  formatOwnedThreads,
   formatPluginEnvs,
   formatPluginLog,
   formatPluginMenu,
   formatPlugins,
-  formatPluginTerminals,
   formatSurface,
   formatUpdates,
   formatWakeSources,
@@ -175,19 +173,6 @@ function pluginNew(world: World, name: string, parent: string, owner: string, fr
   const lines = [`created ${dir} (module ${module}, ${String(SCAFFOLD_FILES.length)} files)`, `next: cd ${quoteArg(dir)} && code-foundry plugin dev "$PWD" --watch --follow=false`];
   if (!owner) lines.push(`before publishing: go mod edit -module github.com/<owner>/${DIR_PREFIX}${name}`);
   return { message: lines.join("\n"), resultJson: JSON.stringify({ dir, module, files: SCAFFOLD_FILES, finish: [] }) };
-}
-
-// -------------------------------------------------------------------------------------
-// plugin.threads: threadPlace with no workspace names, as formatThreadList gets them
-
-function threadPlace(world: World, t: { projectId?: string; workspaceId?: string; worktreePath?: string }): string {
-  if (!t.projectId && !t.workspaceId) return "no project";
-  const r = t.projectId ? world.projects.get(t.projectId) : undefined;
-  if (r) {
-    const w = r.worktrees.find((x) => x.path.replace(/\/+$/, "") === (t.worktreePath ?? "").replace(/\/+$/, "") && x.branch);
-    return w ? `${r.name}@${w.branch}` : r.name;
-  }
-  return t.projectId || (t.worktreePath ?? "").split("/").filter(Boolean).pop() || ".";
 }
 
 // -------------------------------------------------------------------------------------
@@ -445,7 +430,7 @@ export const commands: AreaCommands = (world) => {
         return `deleted secret ${a.key ?? ""} of plugin ${a.name ?? ""}`;
       },
     }),
-    verb("plugin.env", {
+    verb("plugin.environment", {
       run: async (_ctx, a) => {
         const envs = plugins.environment(a.name ?? "");
         return out(formatPluginEnvs(a.name ?? "", envs), await world.operationResult("plugin.environment", a.name ? { name: a.name } : {}));
@@ -493,29 +478,6 @@ export const commands: AreaCommands = (world) => {
     }),
     verb("plugin.new", {
       run: (_ctx, a) => Promise.resolve(pluginNew(world, a.name ?? "", a.dir ?? "", a.owner ?? "", yes(a, "frontend"))),
-    }),
-    verb("plugin.threads", {
-      run: async (_ctx, a) => {
-        const name = a.name ?? "", limit = Number(a.limit ?? 50);
-        if (!(limit >= 1)) throw new CommandError("invalid", "must be a positive integer");
-        const list = await world.operationResult("thread.list", { plugin: name, archived: "include", limit });
-        const owned = [...world.threads.values()].filter((t) => t.owner === `plugin:${name}`).sort((x, y) => y.lastActivityAt.getTime() - x.lastActivityAt.getTime());
-        const threads = owned.slice(0, limit).map((t) => world.threadMsg(t));
-        if (threads.length === 0) return out(`plugin ${name} has no threads`, list);
-        return out(formatOwnedThreads(threads, (t) => threadPlace(world, t)), list);
-      },
-    }),
-    verb("plugin.terminals", {
-      run: async (ctx, a) => {
-        const name = a.name ?? "";
-        const hide = callerUnnamed(ctx);
-        const { items: all } = await world.operationResult("terminal.list") as TerminalListResult;
-        const terminals = [...world.terms.values()]
-          .filter((t) => t.labels.kind === "plugin" && t.labels.plugin === name)
-          .map((t) => world.terminalMsg(t))
-          .map((t) => (hide ? { ...t, foreground: "", lastCommand: "" } : t));
-        return out(formatPluginTerminals(name, terminals), { items: all.filter((t) => t.plugin === name) });
-      },
     }),
     verb("plugin.open", { run: (ctx, a) => Promise.resolve(plugins.openPluginTab(ctx, a)) }),
     verb("plugin.surface", {

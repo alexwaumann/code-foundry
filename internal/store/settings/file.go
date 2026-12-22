@@ -199,9 +199,9 @@ func replaceRetired(raw map[string]string) (written map[string]string) {
 	return written
 }
 
-// respell puts the public contract's spelling in place of the one from before it, in the two
-// settings where a file can still have that: an event of threads.snooze_events (checks_done)
-// and dictation.other_audio (do_nothing). Any other word stays.
+// respell puts the public contract's spelling in place of the one from before it, in the
+// settings where a file can still have that: an event of threads.snooze_events (checks_done),
+// dictation.other_audio (do_nothing) and advanced.log_level (warn). Any other word stays.
 func respell(raw map[string]string) {
 	now := func(old string, known []string) string {
 		if word := publicvalue.Word(old); slices.Contains(known, word) {
@@ -211,6 +211,9 @@ func respell(raw map[string]string) {
 	}
 	if v, ok := raw[KeyDictationOtherAudio]; ok {
 		raw[KeyDictationOtherAudio] = now(v, []string{OtherAudioDoNothing})
+	}
+	if raw[KeyLogLevel] == "warn" {
+		raw[KeyLogLevel] = "warning"
 	}
 	if events, err := settingvalue.DecodeList(raw[KeySnoozeEvents]); err == nil {
 		for i, event := range events {

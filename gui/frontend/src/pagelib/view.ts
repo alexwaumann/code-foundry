@@ -247,6 +247,11 @@ export interface TabMenuItem {
   id: string;
   label: string;
   disabled?: boolean;
+  /**
+   * Text that the app copies when the item is chosen, before `onSelect`: up to 1,000 characters.
+   * `copyText` cannot do it there, since the click was in the app's menu and not in the page.
+   */
+  copy?: string;
   /** A tab-menu selection can start one synchronous privileged call. */
   onSelect: () => void;
 }
@@ -257,7 +262,7 @@ export interface InvokeOptions extends CallOptions {
    * once. For a page with a clear step of its own, such as a button that says "Merge now", or a
    * user who asked for no question. Leave it out otherwise, and the app's dialog asks. It is
    * still an action: it needs the click. What else there is to ask is asked: a second question,
-   * about uncommitted work, which thread gets the work, where a link leads.
+   * about uncommitted work, or which thread gets the work.
    */
   yes?: boolean;
 }

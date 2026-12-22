@@ -34,6 +34,9 @@ func (f *Fake) Search(_ context.Context, q thread.SearchQuery) (thread.SearchRes
 			call += " only-" + flag.name
 		}
 	}
+	if q.Owner != "" {
+		call += " owner=" + q.Owner
+	}
 	if len(q.ProjectIDs) > 0 {
 		call += " projects=" + strings.Join(q.ProjectIDs, ",")
 	}

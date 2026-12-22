@@ -47,16 +47,7 @@ const refused: Readonly<Record<string, (args: Args) => string | false>> = {
     : (!a.method || !isSha(a.headSha)) && "pr.auto-merge needs a method and the full headSha shown in the review",
   "pr.comment": (a) => !String(a.body).trim() && "a body is required",
   "pr.review": (a) => !isSha(a.headSha) ? "pr.review needs the full headSha shown in the review" : a.verdict !== "approve" && !String(a.body ?? "").trim() && "a body is required",
-  "pr.branch.copy": (a) => !isSha(a.headSha) && "expected the full pull request head SHA",
   "pr.diff.show": (a) => !!a.path && !isRepoPath(String(a.path)) && "expected a repository-relative file path",
-  "pr.link.open": (a) => !isWeb(String(a.url)) && NOT_WEB,
-};
-
-// The arguments of the command that a page does not choose (thread_actions.go).
-const fixed: Record<string, Record<string, string>> = {
-  "thread.archive": { archived: "true" },
-  // A click in the window takes the user to the new tab (InNewTab).
-  "terminal.new": { focus: "true" },
 };
 
 function checkedArgs(name: string, json: string, thread?: string): Args {
@@ -90,8 +81,8 @@ const dataJson = (name: string, value: unknown) => {
 
 function navigation(world: World, name: string, args: Args): Run {
   return (yes) => {
-    const { data, question, handover } = navigations[name]?.(world, args) ?? {};
-    return Promise.resolve(question && !yes ? { question } : { result: { ...dataJson(name, data), ...(handover && { handover: { value: handover } }) } });
+    const { data, question } = navigations[name]?.(world, args) ?? {};
+    return Promise.resolve(question && !yes ? { question } : { result: dataJson(name, data) });
   };
 }
 
@@ -101,7 +92,7 @@ export const ownTabs = new Set(["thread.open", "terminal.open"]);
 
 function ownTab(world: World, name: string, args: Args, by: MessageInitShape<typeof UiContextSchema>): Run {
   return async (_yes, signal) => {
-    const result = await world.invoke(name, create(UiContextSchema, by), { id: String(args.id), focus: "true" }, false, true, signal);
+    const result = await world.invoke(name, create(UiContextSchema, by), { id: String(args.id), focus: String(args.focus !== false) }, false, true, signal);
     return { result: dataJson(name, typeof result === "string" ? {} : JSON.parse(result.resultJson || "{}")) };
   };
 }
@@ -115,7 +106,12 @@ function launch(world: World, name: string, args: Args): Run {
 
 // The command of the action's name does it (internal/store/plugin ByCommand).
 function byCommand(world: World, name: string, args: Args, by: MessageInitShape<typeof UiContextSchema>, said: boolean): Run {
-  const given = { ...Object.fromEntries(Object.entries(args).map(([key, value]) => [commandArg(key), String(value)])), ...fixed[name] };
+  const given = Object.fromEntries(Object.entries(args).map(([key, value]) => [commandArg(key), String(value)]));
+  // InNewTab: a click takes the user to the tab, and no plugin's page types into the shell.
+  if (name === "terminal.new") {
+    if (args.run !== undefined && by.origin === CallOrigin.PLUGIN) throw pageReadRefused("run of terminal.new is for HTML pages: a plugin's page types nothing into a shell");
+    given.focus = String(args.focus !== false);
+  }
   return async (yes, signal) => {
     try {
       const result = await world.invoke(name, create(UiContextSchema, by), given, yes || (said && "yes"), true, signal);

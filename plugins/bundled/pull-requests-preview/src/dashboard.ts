@@ -2,13 +2,12 @@ import type { Board, Status } from "./data.js";
 import { groups, key, statusLabel, type Row, type Section } from "./model.js";
 
 type Rows = Record<Section, Row[]>;
-type Search = "open" | "merged";
-interface Summary { count: number; subtitle: string; search?: Search; capped?: boolean }
+interface Summary { count: number; subtitle: string; search?: string; capped?: boolean }
 type Entry =
   | { kind: "section"; section: Section }
   | { kind: "repo"; repo: string; count: number }
   | { kind: "row"; section: Section; row: Row }
-  | { kind: "cap"; section: Section; search?: Search };
+  | { kind: "cap"; section: Section; search?: string };
 
 export function updated(d: Pick<Status, "fetchedAt" | "projectsFetchedAt">) {
   return d.fetchedAt && d.projectsFetchedAt && Date.parse(d.projectsFetchedAt) < Date.parse(d.fetchedAt)
@@ -60,13 +59,13 @@ export function summaries(d: Board, rows: Rows, filtered: boolean): Record<Secti
     authored: { count: rows.authored.length, subtitle: authored || "none open" },
     projects: {
       count: rows.projects.length + (filtered ? 0 : hidden(d.projectOpen)), subtitle: "in your projects, updated in the last month",
-      capped: hidden(d.projectOpen) > 0, search: d.projectOpen?.searchUrl ? "open" : undefined,
+      capped: hidden(d.projectOpen) > 0, search: d.projectOpen?.searchUrl || undefined,
     },
     merged: {
       count: involved + more, subtitle: join(involved && involved + " involving you", more && more + " more") || "No merges",
       capped: hidden(d.projectMerged) > 0 || hidden(d.recentlyMerged) > 0,
       // The search on GitHub has the projects' merges, so it is all of them only when that is the one cut.
-      search: hidden(d.projectMerged) > 0 && d.projectMerged?.searchUrl ? "merged" : undefined,
+      search: (hidden(d.projectMerged) > 0 && d.projectMerged?.searchUrl) || undefined,
     },
   };
 }

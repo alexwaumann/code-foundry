@@ -42,7 +42,7 @@ export async function rpcAsync<T>(fn: () => Promise<T>): Promise<T> {
 
 /**
  * fn's answer, or, when it finds the thread removed (a NotFound with its RemovedThread),
- * removedError: thread.read's and thread.items' not found, with what is known of it (removedFrom).
+ * removedError: thread.read's not found, with what is known of it (removedFrom).
  */
 export async function orRemoved(fn: () => Promise<InvokeOut>): Promise<InvokeOut> {
   try {

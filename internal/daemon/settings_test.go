@@ -73,7 +73,7 @@ func TestApplySettings(t *testing.T) {
 	applySettings(st, reg, level, false)
 
 	if _, err := st.Update(context.Background(), map[string]string{
-		settings.KeyDefaultModel: "claude-sonnet-5-5[1m]", settings.KeyDefaultEffort: "high", settings.KeyLogLevel: "warn",
+		settings.KeyDefaultModel: "claude-sonnet-5-5[1m]", settings.KeyDefaultEffort: "high", settings.KeyLogLevel: "warning",
 		settings.KeybindingKey("terminal.new"): "none", settings.KeybindingKey("thread.new"): "cmd+t",
 	}); err != nil {
 		t.Fatal(err)

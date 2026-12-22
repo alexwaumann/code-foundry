@@ -75,7 +75,7 @@ func notificationAction(a notification.Action) pageapi.NotificationAction {
 // notificationRecord is n as the notification reads give it, its times in UTC as theirs are.
 func notificationRecord(n notification.Notification) pageapi.Notification {
 	v := pageapi.Notification{ID: n.ID, Source: n.Source, Key: n.Key, Level: pageapi.NotificationLevel(n.Level), TimeSensitive: n.TimeSensitive,
-		Title: n.Title, Body: n.Body, ThreadID: n.ThreadID, Actions: []pageapi.NotificationAction{}, Status: pageapi.NotificationStatus(n.Status()),
+		Title: n.Title, Body: n.Body, ThreadID: n.ThreadID, Actions: []pageapi.NotificationAction{}, State: pageapi.NotificationState(n.Status()),
 		ShowAt: utc(n.ShowAt), CreatedAt: utc(n.CreatedAt), UpdatedAt: utc(n.UpdatedAt), ArrivedAt: utc(n.ArrivedAt), SnoozedUntil: utc(n.SnoozedUntil), Seen: n.Seen}
 	for _, a := range n.Present().Actions {
 		v.Actions = append(v.Actions, notificationAction(a))
@@ -381,8 +381,8 @@ func formatNotifications(ns []pageapi.Notification, now time.Time) string {
 	tw := tabwriter.NewWriter(&b, 0, 4, 2, ' ', 0)
 	_, _ = fmt.Fprintln(tw, "ID\tSTATUS\tLEVEL\tSOURCE\tTITLE\tACTIONS")
 	for _, n := range ns {
-		status := string(n.Status)
-		switch notification.Status(n.Status) {
+		status := string(n.State)
+		switch notification.Status(n.State) {
 		case notification.StatusSnoozed:
 			status += " until " + formatSnoozeTime(n.SnoozedUntil, now, time.Local)
 		case notification.StatusScheduled:

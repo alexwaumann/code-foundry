@@ -135,7 +135,7 @@ func (l layout) threadCommands() []Command {
 				notForPages(paneIDArg("split", "In a new pane on --edge of this pane (a pane of the thread's space)")),
 				notForPages(edgeArg("edge", "With --split: the edge of that pane")),
 				notForPages(edgeArg("outer", "In a new pane on this edge of the whole pane area of the thread's space")),
-				notForPages(focusArg),
+				focusArg,
 				{Name: "preview", Type: Bool, CLIOnly: true, Description: "As the space's preview tab when the thread is archived, snoozed or a child (otherwise a kept tab)"},
 				{Name: "beside", Type: String, CLIOnly: true, Description: "In a new pane on the right of this pane, or of this thread's pane (a pane id or a thread id, " +
 					"in the thread's space); refused when layout.threads_open_as is single"},

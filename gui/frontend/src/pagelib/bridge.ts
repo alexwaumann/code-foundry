@@ -6,6 +6,8 @@ import type { PageErrorCode, Snapshot, ViewClient } from "./view";
 export interface Internals {
   /** Also hears of the page's own writes, which `subscribe` does not bring. */
   observe: (listener: () => void) => () => void;
+  /** What a page has as `cf.copyText` (internal/bridge/calls.js). */
+  copyText: (text: string) => Promise<boolean>;
   /** What is wrong with the options of a call, if anything is. */
   wrongOptions: (options: unknown) => PageFailure | null;
   /** A text for one watch: the same for the same resource, arguments and fields. */

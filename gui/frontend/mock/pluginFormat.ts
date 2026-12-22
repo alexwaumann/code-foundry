@@ -9,8 +9,6 @@ import { HOME } from "./filesystem";
 import type { PluginMenuGroupJSON } from "./pluginManifests";
 import { timestampDate, timestampFromDate, type Timestamp, type TimestampSchema } from "@bufbuild/protobuf/wkt";
 import type { PluginDetails, PluginLog, PluginWake } from "../src/pagelib/operations";
-import { ThreadKind, ThreadState, ThreadStatus, type ThreadSchema } from "../src/gen/codefoundry/v1/thread_lifecycle_pb";
-import { TerminalState, type TerminalSchema } from "../src/gen/codefoundry/v1/terminal_pb";
 import {
   PluginDevBuildState,
   PluginIndexRelation,
@@ -32,8 +30,6 @@ type StateInit = MessageInitShape<typeof SurfaceStateSchema>;
 type InstallInit = MessageInitShape<typeof InstallPluginResponseSchema>;
 type UpdateInit = MessageInitShape<typeof PluginUpdateSchema>;
 type BrowseInit = MessageInitShape<typeof BrowsePluginsResponseSchema>;
-type ThreadInit = MessageInitShape<typeof ThreadSchema>;
-type TerminalInit = MessageInitShape<typeof TerminalSchema>;
 
 /** Go's text/tabwriter as the commands use it (minwidth 0, padding 2, spaces): each tab-ended cell padded to its column's width. */
 export function tabulate(lines: string[]): string {
@@ -157,7 +153,7 @@ export function formatPluginLogLine(l: { time?: Timestamp | undefined; source?: 
 /** formatPluginLog: plugin.logs' text, with where the lines before and after them are. */
 export function formatPluginLog(log: PluginLog): string {
   let out = log.before ? `(earlier lines: --before ${log.before})\n` : "";
-  for (const l of log.items) out += `${formatPluginLogLine({ time: l.at ? timestampFromDate(new Date(l.at)) : undefined, source: l.source, level: l.level, text: l.text })}\n`;
+  for (const l of log.items) out += `${formatPluginLogLine({ time: l.createdAt ? timestampFromDate(new Date(l.createdAt)) : undefined, source: l.source, level: l.level, text: l.text })}\n`;
   if (log.items.length === 0) out += "(nothing logged yet)\n";
   if (log.after) out += `(later lines: --after ${log.after})\n`;
   return `${out}log file: ${log.path}`;
@@ -175,7 +171,7 @@ function envScopeWords(s: EnvInit["scope"]): string {
 const PLUGIN_ENV_APPLIES =
   'New threads in scope get this, and new terminal shells in scope get the env and PATH entries too. Running threads and shells keep what they started with; a thread shows "Plugin environment changed" until restarted (thread restart <id>).';
 
-/** formatPluginEnvs: plugin.env's text. */
+/** formatPluginEnvs: plugin.environment's text. */
 export function formatPluginEnvs(name: string, envs: EnvInit[]): string {
   if (envs.length === 0) return name ? `plugin ${name} adds nothing to new threads` : "no plugin adds anything to new threads";
   const blocks = envs.map((e) => {
@@ -363,68 +359,6 @@ export function formatBrowse(r: BrowseInit): string {
     out += `${line}\n`;
   }
   return out.replace(/\n+$/, "");
-}
-
-/** formatPluginTerminals: plugin.terminals' text. */
-export function formatPluginTerminals(name: string, terms: TerminalInit[]): string {
-  if (terms.length === 0) return `plugin ${name} has no terminals`;
-  const lines = ["ID\tSTATE\tTITLE\tPROGRAM\tCWD"];
-  for (const t of terms) {
-    const state = t.state === TerminalState.EXITED ? `exited (${String(t.exitCode ?? 0)})` : "running";
-    const argv0 = t.argv?.[0];
-    const prog = argv0 ? (argv0.split("/").pop() ?? argv0) : "-";
-    lines.push(`${t.id ?? ""}\t${state}\t${t.labels?.title || t.title || "-"}\t${prog}\t${t.cwd ?? ""}`);
-  }
-  return tabulate(lines);
-}
-
-/** age: how long ago, in one unit ("now", "42s", "5m", "3h", "2d"). */
-function age(t: Date | undefined, now: Date): string {
-  if (!t || t.getTime() <= 0) return "-";
-  const s = (now.getTime() - t.getTime()) / 1000;
-  if (s < 1) return "now";
-  if (s < 60) return `${String(Math.floor(s))}s`;
-  if (s < 3600) return `${String(Math.floor(s / 60))}m`;
-  if (s < 48 * 3600) return `${String(Math.floor(s / 3600))}h`;
-  return `${String(Math.floor(s / 86400))}d`;
-}
-
-/** threadStatusWord (without the waiting words, which no plugin thread here has). */
-function threadStatusWord(s: ThreadInit): string {
-  let w: string;
-  switch (s.status) {
-    case ThreadStatus.BUSY:
-      return "busy";
-    case ThreadStatus.IDLE:
-      return "idle";
-    case ThreadStatus.NEEDS_ATTENTION:
-      w = "attention";
-      break;
-    case ThreadStatus.ERROR:
-      w = "error";
-      break;
-    default:
-      return s.state === ThreadState.DISCONNECTED ? "not started" : "starting";
-  }
-  return s.statusReason ? `${w} (${s.statusReason})` : w;
-}
-
-/** formatThreadList for an owner's threads (plugin.threads): id, status, name, place, age, marks, owner. */
-export function formatOwnedThreads(threads: ThreadInit[], place: (t: ThreadInit) => string, now = new Date()): string {
-  if (threads.length === 0) return "no threads";
-  const lines = threads.map((s) => {
-    let line = `${s.id ?? ""}\t${threadStatusWord(s)}\t${s.name || "(unnamed)"}\t${place(s)}\t${age(tsDate(s.lastActivityAt ?? s.createdAt), now)}`;
-    const marks: string[] = [];
-    if (s.transcriptMissing) marks.push("transcript deleted");
-    if (s.archivedAt) marks.push("archived");
-    if (s.snoozedUntil) marks.push("snoozed");
-    if (s.savedAt) marks.push(s.autoSavedAfter ? "saved automatically" : "saved");
-    if (s.kind === ThreadKind.RESIDENT) marks.push(`resident ${s.residentName ?? ""}`);
-    if (marks.length > 0) line += `  [${marks.join(", ")}]`;
-    if (s.owner) line += `  (${s.owner})`;
-    return line;
-  });
-  return tabulate(lines);
 }
 
 /** formatPluginMenu (commands_plugin_menu.go): each plugin's name, then its commands. */

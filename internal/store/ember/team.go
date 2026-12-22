@@ -38,6 +38,7 @@ type TeamMember struct {
 	Status         thread.Status
 	StatusReason   string
 	Report         thread.Report
+	ReportStale    bool
 	LastActivityAt time.Time
 	// Depth is how far below the task's thread it is (1: a thread that one created).
 	Depth int
@@ -80,7 +81,7 @@ func (ix *teamIndex) team(root string) Team {
 		}
 		if len(out.Members) < MaxTeamList {
 			out.Members = append(out.Members, TeamMember{
-				ID: t.ID, Name: t.Name, State: t.State, Status: t.Status, StatusReason: t.StatusReason, Report: t.Report,
+				ID: t.ID, Name: t.Name, State: t.State, Status: t.Status, StatusReason: t.StatusReason, Report: t.Report, ReportStale: t.ReportStale(),
 				LastActivityAt: t.LastActivityAt, Depth: e.Depth,
 			})
 		}

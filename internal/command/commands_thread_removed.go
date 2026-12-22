@@ -56,7 +56,7 @@ func removedWaitResult(r *v1.RemovedThread, what string) Result {
 	return Result{Message: removedText(r, what), JSON: removedReport(r), ExitCode: 1}
 }
 
-// removedError is thread.get's, thread.wait's, thread.send's, thread.read's and thread.items'
+// removedError is thread.get's, thread.wait's, thread.send's and thread.read's
 // answer for a removed thread: as a read of it, not found, which exits 1 (not the usage exit 2
 // of an unknown id), with what removedText says of it. what, when set, starts the message.
 func removedError(r *v1.RemovedThread, what string) error {

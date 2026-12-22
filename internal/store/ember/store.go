@@ -769,7 +769,7 @@ func (s *Store) derivedTasksLocked(threads *thread.Snapshot) []Task {
 			w, ok := ix.byID[t.ThreadID]
 			t.Thread = newTaskThread(t.ThreadID, w, ok)
 			if staleReport(t) {
-				t.Thread.Report = thread.Report{}
+				t.Thread.Report, t.Thread.ReportStale = thread.Report{}, false
 			}
 			if t.State.Open() && !t.Thread.Removed {
 				t.Thread.Team = ix.team(t.ThreadID)
@@ -808,7 +808,7 @@ func newTaskThread(id string, t thread.Thread, ok bool) *TaskThread {
 		return &TaskThread{ID: id, Removed: true}
 	}
 	return &TaskThread{
-		ID: id, Name: t.Name, State: t.State, Status: t.Status, StatusReason: t.StatusReason, Report: t.Report,
+		ID: id, Name: t.Name, State: t.State, Status: t.Status, StatusReason: t.StatusReason, Report: t.Report, ReportStale: t.ReportStale(),
 		CreatedAt: t.CreatedAt, LastActivityAt: t.LastActivityAt, Archived: !t.ArchivedAt.IsZero(), Saved: !t.SavedAt.IsZero(), Setup: t.Setup,
 	}
 }

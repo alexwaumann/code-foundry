@@ -27,7 +27,7 @@ type WorkspaceOpenDeps struct {
 // folder in an installed editor (docs/notes/workspace-page-polish.md), with the gitops op
 // worktree.open.editor --app runs. It takes a workspace rather than a path: a workspace's
 // folder is its root or its managed dir under the config home. The app is a bundle id
-// from worktree.editors, so the palette does not list it (the page offers each app by name).
+// from editor.list, so the palette does not list it (the page offers each app by name).
 func RegisterWorkspaceOpen(r *Registry, d WorkspaceOpenDeps) error {
 	return r.RegisterAll(Command{
 		Name:        "workspace.open.editor",
@@ -38,7 +38,7 @@ func RegisterWorkspaceOpen(r *Registry, d WorkspaceOpenDeps) error {
 		Category:    "Workspace",
 		Args: []ArgSpec{
 			{Name: "workspace", Type: String, Positional: true, Description: "Workspace id or name (default: the active workspace)"},
-			{Name: "app", Type: String, Required: true, Description: "The editor app's bundle id (`worktree editors` lists them)"},
+			{Name: "app", Type: String, Required: true, Description: "The editor app's bundle id (`editor list` lists them)"},
 		},
 		When: func(c Context) bool {
 			return c.ActiveWorkspaceID != "" || c.ActiveView == "" || c.ActiveView == "projects"
@@ -53,7 +53,7 @@ func RegisterWorkspaceOpen(r *Registry, d WorkspaceOpenDeps) error {
 			}
 			bundle := strings.TrimSpace(a.String("app"))
 			if bundle == "" {
-				return Result{}, InvalidArg("app", "name the editor app by its bundle id (worktree editors lists them)")
+				return Result{}, InvalidArg("app", "name the editor app by its bundle id (editor list lists them)")
 			}
 			w, err := findWorkspace(ctx, d.Workspace, ref)
 			if err != nil {

@@ -196,7 +196,7 @@ func (p matchText) Read(ctx context.Context, a pageapi.FileMatchTextArgs) (pagea
 }
 
 func textLine(l textsearch.Line) pageapi.TextLineMatch {
-	out := pageapi.TextLineMatch{Line: l.Number, Text: l.Text, Ranges: make([]pageapi.TextRange, len(l.Ranges)), CutStart: l.CutStart, CutEnd: l.CutEnd}
+	out := pageapi.TextLineMatch{Line: l.Number, Text: l.Text, Ranges: make([]pageapi.TextRange, len(l.Ranges)), TruncatedStart: l.CutStart, TruncatedEnd: l.CutEnd}
 	for i, r := range l.Ranges {
 		out.Ranges[i] = pageapi.TextRange{Start: r.Start, End: r.End}
 	}

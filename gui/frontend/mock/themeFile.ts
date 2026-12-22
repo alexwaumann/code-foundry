@@ -190,7 +190,7 @@ function check(data: string, res: { file: unknown }): string {
     if (!OVERRIDE.test(k)) return `overrides: ${goQuote(k)} is not a slot name (--cf-…, --terminal-…, --syn-… or --sh-…)`;
     const hint = RETIRED_SLOTS[k];
     if (hint) return `overrides: ${goQuote(k)} was removed from the app; ${hint}`;
-    if (!isSlot(k)) return `overrides: ${goQuote(k)} is not a slot (the Slots section of THEMES.md, the help skill's reference/themes.md, lists them; theme show github-dark prints a file to start from)`;
+    if (!isSlot(k)) return `overrides: ${goQuote(k)} is not a slot (the Slots section of THEMES.md, the help skill's reference/themes.md, lists them; theme get github-dark prints a file to start from)`;
     if (!ANY_HEX.test(v)) return `overrides[${goQuote(k)}]: ${goQuote(v)} is not #rrggbb or #rrggbbaa`;
   }
   return "";

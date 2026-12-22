@@ -1168,7 +1168,7 @@
       "internal": true
     },
     {
-      "name": "ember.request.show",
+      "name": "ember.request.get",
       "title": "Ember: Show Request",
       "description": "Show the original message, follow-ups, decisions, tasks and subtasks with workers, reports and outcomes.",
       "category": "Ember",
@@ -1186,7 +1186,7 @@
       "noIndex": true
     },
     {
-      "name": "ember.task.show",
+      "name": "ember.task.get",
       "title": "Ember: Show Task",
       "description": "Show one task: its state, detail, outcome, parent and subtasks, and its worker thread's status and report.",
       "category": "Ember",
@@ -2548,7 +2548,7 @@
     {
       "name": "pane.resize",
       "title": "Resize Panes",
-      "description": "Set the shares of a split's children (layout show prints split ids and their sizes), e.g. --split s-3k2j --sizes 0.6,0.4. Each is positive; they are scaled to sum to 1.",
+      "description": "Set the shares of a split's children (layout get prints split ids and their sizes), e.g. --split s-3k2j --sizes 0.6,0.4. Each is positive; they are scaled to sum to 1.",
       "category": "Layout",
       "args": [
         {
@@ -2568,7 +2568,7 @@
       "noPalette": true
     },
     {
-      "name": "layout.show",
+      "name": "layout.get",
       "title": "Show Layout",
       "description": "Print the layout: each space, its pane tree as an indented outline with split, pane and tab ids, each tab's kind and thread, the active tab of each pane (*) and the focused pane. --json prints the whole layout.",
       "category": "Layout",
@@ -3347,46 +3347,6 @@
       "noPalette": true
     },
     {
-      "name": "plugin.terminals",
-      "title": "List Plugin Terminals",
-      "description": "List the terminals a plugin owns (terminal/create): id, state, title, program and directory. terminal kill and terminal close take their ids, and terminal open shows one in a tab; the plugin closes them, and disabling it does too.",
-      "category": "Plugin",
-      "args": [
-        {
-          "name": "name",
-          "type": "ARG_TYPE_STRING",
-          "required": true,
-          "description": "Plugin name (code-foundry plugin list)",
-          "positional": true
-        }
-      ],
-      "readOnly": true,
-      "noPalette": true
-    },
-    {
-      "name": "plugin.threads",
-      "title": "List Plugin Threads",
-      "description": "List the Claude threads a plugin owns (thread/create), archived ones too, the most recently active first. They are hidden from the sidebar and thread list; thread read, send and the other thread verbs take their ids like any thread's.",
-      "category": "Plugin",
-      "args": [
-        {
-          "name": "name",
-          "type": "ARG_TYPE_STRING",
-          "required": true,
-          "description": "Plugin name (code-foundry plugin list)",
-          "positional": true
-        },
-        {
-          "name": "limit",
-          "type": "ARG_TYPE_INT",
-          "description": "At most this many, the most recently active",
-          "defaultValue": "50"
-        }
-      ],
-      "readOnly": true,
-      "noPalette": true
-    },
-    {
       "name": "plugin.wakes",
       "title": "List Plugin Wake Sources",
       "description": "List the plugins' wake sources: events a thread waits for with `code-foundry thread subscribe --plugin <plugin>/<source>` instead of polling. Each with its args (which default from the subscribing thread: its id, pull request or project), its scope and the line that subscribes.",
@@ -3570,7 +3530,7 @@
       "noPalette": true
     },
     {
-      "name": "plugin.env",
+      "name": "plugin.environment",
       "title": "Show Plugin Session Environment",
       "description": "Print what plugins add to new Claude threads (and, without the --add-dir directories, to new shells): environment variables (names only: a value may be a secret), PATH entries and --add-dir directories, which projects get them, and what was refused or lost to another plugin. One plugin's with a name.",
       "category": "Plugin",
@@ -5206,7 +5166,7 @@
     {
       "name": "theme.duplicate",
       "title": "Duplicate Theme",
-      "description": "Copy a theme into your themes, to change it. The copy's id is <id>-copy (then -2, ...) and it records the theme it came from; print its file with theme show and save the changed file with theme save.",
+      "description": "Copy a theme into your themes, to change it. The copy's id is <id>-copy (then -2, ...) and it records the theme it came from; print its file with theme get and save the changed file with theme save.",
       "category": "Settings",
       "args": [
         {
@@ -5280,20 +5240,20 @@
     {
       "name": "memory.remove",
       "title": "Memory: Forget a Preference",
-      "description": "Forget one remembered preference: by its number in `memory show`, its text, its id, or text found in it alone; --id names it by id only and fails once it is gone, whatever the list looks like then. New threads no longer get it. Refused in a thread another thread started.",
+      "description": "Forget one remembered preference: by its number in `memory get`, its text, its id, or text found in it alone; --id names it by id only and fails once it is gone, whatever the list looks like then. New threads no longer get it. Refused in a thread another thread started.",
       "category": "Settings",
       "args": [
         {
           "name": "entry",
           "type": "ARG_TYPE_STRING",
-          "description": "The entry's number in memory show, its text, its id, or text that only that entry contains",
+          "description": "The entry's number in memory get, its text, its id, or text that only that entry contains",
           "positional": true,
           "rest": true
         },
         {
           "name": "id",
           "type": "ARG_TYPE_STRING",
-          "description": "The entry's id (memory show --json): its file name without .md. Instead of entry"
+          "description": "The entry's id (memory get --json): its file name without .md. Instead of entry"
         }
       ],
       "noPalette": true
@@ -5317,7 +5277,7 @@
       "noPalette": true
     },
     {
-      "name": "memory.show",
+      "name": "memory.get",
       "title": "Memory: Show Preferences",
       "description": "List the user's standing preferences about Code Foundry and how the model behaves in it, numbered. Every thread's system prompt carries them from its start.",
       "category": "Settings",
@@ -5505,9 +5465,9 @@
       ]
     },
     {
-      "name": "settings.path",
+      "name": "settings.file",
       "title": "Settings File Path",
-      "description": "Print the settings file's path. With --json, the file as settings.file has it: what in it could not be used, and which settings wait for a restart.",
+      "description": "Print the settings file's path. --json also has what in it could not be used, and which settings wait for a restart.",
       "category": "Settings",
       "readOnly": true,
       "noPalette": true
@@ -5529,13 +5489,13 @@
       "noPalette": true
     },
     {
-      "name": "theme.show",
+      "name": "theme.get",
       "title": "Show Theme File",
-      "description": "Print a theme's file (curated or yours) as JSON. It is the format theme save reads. With --json it prints the theme as theme.get has it.",
+      "description": "Print a theme's file (curated or yours) as JSON. It is the format theme save reads. --json is the theme with its colors, and whether it is yours.",
       "category": "Settings",
       "args": [
         {
-          "name": "theme",
+          "name": "id",
           "type": "ARG_TYPE_ENUM",
           "required": true,
           "description": "A theme id (theme list prints them)",
@@ -5570,55 +5530,6 @@
       "noPalette": true
     },
     {
-      "name": "skill.browse",
-      "title": "Browse Skills",
-      "description": "Search the plugins and skills of the marketplaces Claude Code has (claude plugin marketplace list): name, description, keywords and author, name matches first; no query lists them by name. Shows what is installed and each marketplace's state.",
-      "category": "Skill",
-      "args": [
-        {
-          "name": "query",
-          "type": "ARG_TYPE_STRING",
-          "description": "Words that must all match (case-insensitive)",
-          "positional": true
-        },
-        {
-          "name": "tier",
-          "type": "ARG_TYPE_ENUM",
-          "description": "Only this tier",
-          "enumValues": [
-            "enterprise",
-            "community"
-          ]
-        },
-        {
-          "name": "kind",
-          "type": "ARG_TYPE_ENUM",
-          "description": "Only plugins or only skills",
-          "enumValues": [
-            "plugin",
-            "skill"
-          ]
-        },
-        {
-          "name": "limit",
-          "type": "ARG_TYPE_INT",
-          "description": "At most this many (up to 500)",
-          "defaultValue": "50"
-        },
-        {
-          "name": "after",
-          "type": "ARG_TYPE_STRING",
-          "description": "Go on after a page of the same search: its next"
-        },
-        {
-          "name": "refresh",
-          "type": "ARG_TYPE_BOOL",
-          "description": "Update the marketplaces first (claude plugin marketplace update; network)"
-        }
-      ],
-      "noPalette": true
-    },
-    {
       "name": "skill.disable",
       "title": "Disable Skill",
       "description": "Disable an installed marketplace plugin (claude plugin disable), or move a skill out of ~/.claude/skills into Code Foundry's disabled skills (skill enable brings it back). Threads that are running keep it until they restart. New threads pick this up at once.",
@@ -5628,7 +5539,7 @@
           "name": "name",
           "type": "ARG_TYPE_STRING",
           "required": true,
-          "description": "The plugin or skill's name (code-foundry skill browse); <name>@<marketplace> names a plugin",
+          "description": "The plugin or skill's name (code-foundry skill search); <name>@<marketplace> names a plugin",
           "positional": true
         },
         {
@@ -5654,7 +5565,7 @@
           "name": "name",
           "type": "ARG_TYPE_STRING",
           "required": true,
-          "description": "The plugin or skill's name (code-foundry skill browse); <name>@<marketplace> names a plugin",
+          "description": "The plugin or skill's name (code-foundry skill search); <name>@<marketplace> names a plugin",
           "positional": true
         },
         {
@@ -5679,7 +5590,7 @@
           "name": "name",
           "type": "ARG_TYPE_STRING",
           "required": true,
-          "description": "The plugin or skill's name (code-foundry skill browse); <name>@<marketplace> names a plugin",
+          "description": "The plugin or skill's name (code-foundry skill search); <name>@<marketplace> names a plugin",
           "positional": true
         },
         {
@@ -5734,6 +5645,55 @@
       "noPalette": true
     },
     {
+      "name": "skill.search",
+      "title": "Search Skills",
+      "description": "Search the plugins and skills of the marketplaces Claude Code has (claude plugin marketplace list): name, description, keywords and author, name matches first; no query lists them by name. Shows what is installed and each marketplace's state.",
+      "category": "Skill",
+      "args": [
+        {
+          "name": "query",
+          "type": "ARG_TYPE_STRING",
+          "description": "Words that must all match (case-insensitive)",
+          "positional": true
+        },
+        {
+          "name": "tier",
+          "type": "ARG_TYPE_ENUM",
+          "description": "Only this tier",
+          "enumValues": [
+            "enterprise",
+            "community"
+          ]
+        },
+        {
+          "name": "kind",
+          "type": "ARG_TYPE_ENUM",
+          "description": "Only plugins or only skills",
+          "enumValues": [
+            "plugin",
+            "skill"
+          ]
+        },
+        {
+          "name": "limit",
+          "type": "ARG_TYPE_INT",
+          "description": "At most this many (up to 500)",
+          "defaultValue": "50"
+        },
+        {
+          "name": "after",
+          "type": "ARG_TYPE_STRING",
+          "description": "Go on after a page of the same search: its next"
+        },
+        {
+          "name": "refresh",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Update the marketplaces first (claude plugin marketplace update; network)"
+        }
+      ],
+      "noPalette": true
+    },
+    {
       "name": "skill.uninstall",
       "title": "Uninstall Skill",
       "description": "Uninstall a marketplace plugin (claude plugin uninstall) or delete a skill Code Foundry installed (from ~/.claude/skills or the disabled skills) and its record. A local skill is deleted with skill remove. Threads that are running keep it until they restart. New threads pick this up at once.",
@@ -5743,7 +5703,7 @@
           "name": "name",
           "type": "ARG_TYPE_STRING",
           "required": true,
-          "description": "The plugin or skill's name (code-foundry skill browse); <name>@<marketplace> names a plugin",
+          "description": "The plugin or skill's name (code-foundry skill search); <name>@<marketplace> names a plugin",
           "positional": true
         },
         {
@@ -5865,6 +5825,13 @@
       "title": "List Terminals",
       "description": "List every terminal with its state, working directory now, what runs in it, and labels (who it belongs to).",
       "category": "Terminal",
+      "args": [
+        {
+          "name": "plugin",
+          "type": "ARG_TYPE_STRING",
+          "description": "Only the terminals this plugin owns"
+        }
+      ],
       "readOnly": true,
       "noPalette": true
     },
@@ -6369,7 +6336,7 @@
         {
           "name": "at",
           "type": "ARG_TYPE_STRING",
-          "description": "A finished turn to fork from: its turn end's item id, or its #ordinal (a \"turn end\" line of thread items). The fork's conversation and timeline end with that turn; later turns, and items placed after it, are left out (default: the whole conversation)"
+          "description": "A finished turn to fork from: its turn end's item id, or its #ordinal (a \"turn end\" line of thread read). The fork's conversation and timeline end with that turn; later turns, and items placed after it, are left out (default: the whole conversation)"
         },
         {
           "name": "focus",
@@ -7129,7 +7096,7 @@
     {
       "name": "thread.read",
       "title": "Read Thread",
-      "description": "Print a thread's latest items as a log, like thread.items, or those before or after an item. --json: {items, before, after, mark}.",
+      "description": "Print a thread's latest items as a readable log, or those before or after an item. --json: {items, before, after, mark}.",
       "category": "Thread",
       "args": [
         {
@@ -7451,18 +7418,14 @@
           ]
         },
         {
-          "name": "owned",
-          "type": "ARG_TYPE_ENUM",
-          "description": "Plugins' threads, else left out",
-          "enumValues": [
-            "include",
-            "only"
-          ]
+          "name": "plugin",
+          "type": "ARG_TYPE_STRING",
+          "description": "Only the threads this plugin owns, or * for every plugin's (else left out)"
         },
         {
           "name": "all",
           "type": "ARG_TYPE_BOOL",
-          "description": "All three of those too"
+          "description": "Children, subagents and plugins' threads too"
         },
         {
           "name": "limit",
@@ -7783,28 +7746,6 @@
           "positional": true,
           "id": true,
           "contextBound": true
-        }
-      ],
-      "readOnly": true,
-      "noPalette": true
-    },
-    {
-      "name": "thread.items",
-      "title": "Show Thread Conversation",
-      "description": "Print a thread's conversation as a readable log.",
-      "category": "Thread",
-      "args": [
-        {
-          "name": "id",
-          "type": "ARG_TYPE_STRING",
-          "description": "Thread id (or a unique suffix of 4+ characters) (default: the active thread)",
-          "id": true,
-          "contextBound": true
-        },
-        {
-          "name": "full",
-          "type": "ARG_TYPE_BOOL",
-          "description": "Print whole texts, tool inputs and outputs instead of one line each"
         }
       ],
       "readOnly": true,
@@ -9062,22 +9003,33 @@
       ]
     },
     {
-      "name": "usage.show",
+      "name": "thread.usage",
       "title": "Show Token Usage",
-      "description": "Print token usage and its cost at Claude API rates, per model with totals: one thread (default inside a thread: that thread), else every thread plus removed ones.",
+      "description": "Print the tokens used and their cost at Claude API rates, per model with totals: of one thread (default inside a thread: that thread) or one of its subagents, else of every thread there ever was. --json has them by day and model.",
       "category": "View",
       "args": [
         {
-          "name": "thread",
+          "name": "id",
           "type": "ARG_TYPE_STRING",
-          "description": "Thread id (default: the thread this runs in, $CODE_FOUNDRY_THREAD; outside a thread: every thread, plus removed threads) (or a unique suffix of 4+ characters)",
+          "description": "Thread id (default: the thread this runs in, $CODE_FOUNDRY_THREAD; outside a thread: every thread, removed ones too) (or a unique suffix of 4+ characters)",
+          "positional": true,
           "id": true,
           "contextBound": true
         },
         {
+          "name": "agent",
+          "type": "ARG_TYPE_STRING",
+          "description": "Only this subagent of the thread: its id in thread agents"
+        },
+        {
+          "name": "since",
+          "type": "ARG_TYPE_STRING",
+          "description": "Only what was used on this day and later (YYYY-MM-DD, UTC)"
+        },
+        {
           "name": "all",
           "type": "ARG_TYPE_BOOL",
-          "description": "Every thread plus removed ones, also inside a thread"
+          "description": "Every thread, removed ones too, also inside a thread"
         }
       ],
       "readOnly": true,
@@ -9234,7 +9186,7 @@
           "name": "app",
           "type": "ARG_TYPE_STRING",
           "required": true,
-          "description": "The editor app's bundle id (`worktree editors` lists them)"
+          "description": "The editor app's bundle id (`editor list` lists them)"
         }
       ],
       "noPalette": true
@@ -9355,7 +9307,7 @@
       ]
     },
     {
-      "name": "worktree.editors",
+      "name": "editor.list",
       "title": "List Editor Apps",
       "description": "List the editors installed as apps (VS Code, Cursor, Zed, Devin, Sublime Text, JetBrains IDEs, Xcode) that `worktree open editor --app` opens with.",
       "category": "Worktree",
@@ -9396,7 +9348,7 @@
         {
           "name": "app",
           "type": "ARG_TYPE_STRING",
-          "description": "Open with this installed editor app instead: its bundle id (`worktree editors` lists them); --line is then ignored"
+          "description": "Open with this installed editor app instead: its bundle id (`editor list` lists them); --line is then ignored"
         }
       ],
       "keybindings": [

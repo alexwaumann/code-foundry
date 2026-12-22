@@ -16,7 +16,7 @@ import (
 // The marker is per verb, not per call, so a verb with a flag that does work is not
 // read-only (docs/notes/bridge-fix-floor.md): thread.mcp (it can start a stopped Claude,
 // asks Claude when nothing is cached, writes the database and publishes the change),
-// skill.browse (--refresh is skill.refresh) and plugin.browse (--refresh, or an index
+// skill.search (--refresh is skill.refresh) and plugin.browse (--refresh, or an index
 // older than an hour, fetches the registries and writes the cache). A page lists them
 // from a click. Kept on purpose:
 //   - pr.checks reads the gh store's cache and asks GitHub only after about 30 s or once
@@ -38,20 +38,20 @@ var readOnly = []string{
 	"dictation.status",
 	"ember.board", "ember.archive.list", "ember.archive.read", "ember.reset.prepare",
 	"ember.followup.list",
-	"ember.memory.list", "ember.recall", "ember.request.list", "ember.request.messages", "ember.request.show", "ember.status", "ember.task.list", "ember.task.show", "ember.task.versions",
-	"memory.show", "notification.list", "page.check", "page.get",
-	"plugin.env", "plugin.list", "plugin.logs", "plugin.menu", "plugin.secrets.list", "plugin.terminals", "plugin.threads", "plugin.wakes",
+	"ember.memory.list", "ember.recall", "ember.request.list", "ember.request.messages", "ember.request.get", "ember.status", "ember.task.list", "ember.task.get", "ember.task.versions",
+	"memory.get", "notification.list", "page.check", "page.get",
+	"plugin.environment", "plugin.list", "plugin.logs", "plugin.menu", "plugin.secrets.list", "plugin.wakes",
 	"pr.checks",
 	"project.list",
-	"settings.get", "settings.path",
+	"settings.get", "settings.file",
 	"terminal.list",
-	"theme.check", "theme.list", "theme.show",
-	"thread.agents", "thread.checkouts", "thread.commands", "thread.get", "thread.items", "thread.list", "thread.prompts", "thread.search", "thread.snooze.events", "thread.read", "search.recent", "search.get",
+	"theme.check", "theme.list", "theme.get",
+	"thread.agents", "thread.checkouts", "thread.commands", "thread.get", "thread.list", "thread.prompts", "thread.search", "thread.snooze.events", "thread.read", "search.recent", "search.get",
 	"thread.reports", "thread.subscriptions", "thread.wait",
 	"ui.presence",
-	"usage.show",
-	"workspace.list", "worktree.editors",
-	"layout.show", "layout.threads-open-as.preview", "space.list", "tab.list",
+	"thread.usage",
+	"workspace.list", "editor.list",
+	"layout.get", "layout.threads-open-as.preview", "space.list", "tab.list",
 }
 
 // Every registered command is classified on purpose: the read-only ones are exactly the
@@ -83,7 +83,6 @@ func TestReadOnlyMarker(t *testing.T) {
 		want bool
 	}{
 		{"thread.get", true},
-		{"thread.items", true},
 		{"thread.wait", true},
 		{"action.wait", true},
 		{"pr.checks", true},
@@ -104,7 +103,7 @@ func TestReadOnlyMarker(t *testing.T) {
 		{"ember.task.add", false},
 		// Refreshes make the daemon work, and so do verbs with a refreshing flag.
 		{"thread.mcp", false},
-		{"skill.browse", false},
+		{"skill.search", false},
 		{"plugin.browse", false},
 		{"project.refresh", false},
 		{"pr.refresh", false},

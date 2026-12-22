@@ -58,6 +58,18 @@ var rules = []rule{
 	{name: "name-id", check: eachName(noID, "an argument is named for what it names; only a result has its id")},
 	{name: "name-is", check: eachName(noIs, "a yes/no name needs no is")},
 	{name: "name-time", check: eachName(timeAt, "a time ends in At, and what ran has startedAt and endedAt")},
+	{name: "name-at", check: eachField(func(t object, m member, r report) {
+		if m.name == "at" && m.kind == moment && !slices.Contains(planned, t.name) {
+			r(m.decl, "at does not say what happened then; write createdAt, or name what it was like archivedAt")
+		}
+	})},
+	{name: "name-status", check: eachField(func(_ object, m member, r report) {
+		w := split(m.name)
+		if last := len(w) - 1; m.kind == oneOf && w[last] == "status" && !slices.Contains(statuses, m.typ) {
+			r(m.decl, "%s says how far something is; write %s", m.name, join(append(w[:last], "state"), m.name))
+		}
+	})},
+	{name: "name-truncated", check: eachName(truncatedName, "what is not whole is truncated everywhere")},
 	{name: "name-bytes", check: eachName(bytesName, "bytes are contents, with mime beside them")},
 	{name: "name-etag", check: eachName(etag, "a token that is only compared is an etag; a revision is a number")},
 	{name: "name-error", check: eachName(errorName, "what was fetched has fetchedAt, refreshing and error")},
@@ -109,6 +121,14 @@ var rules = []rule{
 	}},
 	{name: "command-args", check: sameArgs},
 	{name: "command-result", check: results},
+	{name: "read-twin", check: readTwins},
+	{name: "read-show", check: func(c contract, r report) {
+		for _, v := range c.commands {
+			if thing, show := strings.CutSuffix(v.name, ".show"); show && v.read {
+				r(v.decl, "%s only reads; name it %s.get, since what shows takes somebody somewhere", v.name, thing)
+			}
+		}
+	}},
 }
 
 var (
@@ -245,6 +265,14 @@ func bytesName(w []string, m member, _ []member) ([]string, bool) {
 		return []string{"contents"}, true
 	}
 	return []string{"mime"}, slices.Equal(w, []string{"mime", "type"})
+}
+
+func truncatedName(w []string, _ member, _ []member) ([]string, bool) {
+	i := slices.Index(w, "cut")
+	if i < 0 {
+		return nil, false
+	}
+	return slices.Concat(w[:i], []string{"truncated"}, w[i+1:]), true
 }
 
 func etag(w []string, m member, _ []member) ([]string, bool) {
@@ -407,9 +435,11 @@ func cutLists(c contract, r report) {
 			at, w := m.decl, split(m.name)
 			at.name = t.name
 			of := func(l member) bool { return l.name+"Total" == m.name || m.name == "totalCount" }
+			// inputTruncated beside the text input is about that one.
+			text := slices.ContainsFunc(t.fields, func(f member) bool { return f.kind != list && f.name+"Truncated" == m.name })
 			switch last := w[len(w)-1]; {
 			case len(lists(t)) == 0:
-			case m.kind == yesNo && (last == "truncated" || slices.Equal(w, []string{"has", "more"})):
+			case m.kind == yesNo && !text && (last == "truncated" || slices.Equal(w, []string{"has", "more"})):
 				r(at, "%s: %s is another word for more; give the list as {items, more, total}", t.name, m.name)
 			case m.kind == number && slices.ContainsFunc(lists(t), of):
 				r(at, "%s: %s is another word for total; give the list as {items, more, total}", t.name, m.name)
@@ -599,6 +629,43 @@ func results(c contract, r report) {
 			if op.name == v.name && bare(op.result) != bare(v.json) {
 				r(v.decl, "the --json of %s is %s, and the page operation of that name gives %s; give that", v.name, v.json, op.result)
 			}
+		}
+	}
+}
+
+// readTwins finds one thing that is read under two names: a record that two reads give, of the
+// page operations and the commands together. Who knows one of them would not find the other.
+func readTwins(c contract, r report) {
+	type read struct {
+		decl
+		name string
+	}
+	first := map[reflect.Type]read{}
+	check := func(at decl, name string, t reflect.Type) {
+		if t == nil || undeclared(t) != "" {
+			return
+		}
+		t = bare(t)
+		if t.Name() == "" || t == reflect.TypeFor[pageapi.None]() || t == reflect.TypeFor[command.ResourceValue]() {
+			return
+		}
+		a, ok := first[t]
+		if !ok {
+			first[t] = read{at, name}
+			return
+		}
+		if a.name != name {
+			r(at, "%s reads %s, and so does %s; give the two one name, or make one of them an argument of the other", name, t, a.name)
+		}
+	}
+	for _, op := range c.operations {
+		if op.read {
+			check(op.decl, op.name, op.result)
+		}
+	}
+	for _, v := range c.commands {
+		if v.read {
+			check(v.decl, v.name, v.json)
 		}
 	}
 }

@@ -16,6 +16,10 @@ const dispose = cfView.setTabMenu?.([
 ])
 ```
 
+To copy something give the item a `copy`, the text itself: the app copies it, then calls
+`onSelect`. `copyText` works only after a click or a key press in the page, and this one was in
+the app's menu.
+
 Only visible, interactive plugin documents receive picks. A pick can run
 one operation synchronously, subject to the usual scope and
 confirmation checks. It confers no background privileges.
@@ -68,19 +72,16 @@ Use `cfView.invoke("pr.show", pr)` for a row in a host dashboard to respect
 the user's detail preference. In a standalone tab, use the first call
 above to open your own detail.
 
-"pr.link.copy" and "pr.github.open" copy or open a pull request's link on GitHub. The host
-constructs the link. Both return null data on success.
+A pull request's page on GitHub is an address like any other: the `url` of each read of one.
+"url.open" opens it, and `cf.copyText` copies it ([copying](files.md#copying)).
 
 ```js
-copy.onclick = () => cfView.invoke("pr.link.copy", pr)
-github.onclick = () => cfView.invoke("pr.github.open", pr)
+copy.onclick = () => cf.copyText(detail.pullRequest.url)
+github.onclick = () => cfView.invoke("url.open", { url: detail.pullRequest.url })
 ```
 
-For a capped project list, "pr.search.open" opens the whole search on GitHub. Call
-`cfView.invoke("pr.search.open", { kind: "open" })` for projectOpen or
-use `"merged"` for projectMerged. The host opens the current project
-search in the browser. The page only chooses the list. Filtered counts
-can describe loaded rows only.
+For a capped project list, `projectOpen` and `projectMerged` of "pr.dashboard" have the whole
+search on GitHub as `searchUrl`. Filtered counts can describe loaded rows only.
 
 ### Prefetch what is one click away
 
@@ -123,8 +124,9 @@ shell.onclick = () => cfView.invoke("terminal.new", { thread: id })
 
 "terminal.new" starts the user's shell in a new terminal and shows its tab. In a tab of a thread it needs
 no arguments. Else name a `thread`, or a `cwd`: an absolute path, without a thread in a checkout of one of the user's projects.
-`result.data` is the terminal as `terminal.get` has it. A page types nothing there: put
-a command in the composer. "terminal.open" with an `id` shows one that there is.
+`result.data` is the terminal as `terminal.get` has it. A plugin's page types nothing there: put
+a command in the composer. "terminal.open" with an `id` shows one that there is. With `focus: false` each of the three opens the tab and
+leaves the user where they are.
 
 ### Files and web addresses
 
@@ -137,8 +139,8 @@ docs.onclick = () => cfView.invoke("url.open", { url: "https://example.org/guide
 
 It opens in the user's browser without a question and returns null data. It takes absolute
 http and https addresses without a user name or password, and refuses all others. A pull
-request opens there too: use "pr.show" for a tab of the app. For a link inside a pull
-request use "pr.link.open", which checks that the link is in it.
+request opens there too: use "pr.show" for a tab of the app. Anybody can write a link into a
+pull request or a file, so show where it leads, as a `title` or in its text.
 
 ### Put text in a composer
 
@@ -181,19 +183,12 @@ can follow the new PR with a separate "pr.show" check. Keep a manual link.
 
 ### PR detail links
 
-An interactive page can use destinations in the current PR.
+"pr.detail" has the addresses of a pull request's checks and comments, and its branch.
 
 ```js
-const headSha = detail.commit.sha
-copyBranch.onclick = () => cfView.invoke("pr.branch.copy", { ...pr, headSha })
-checkButton.onclick = () => cfView.invoke("pr.link.open", { ...pr, url: check.url })
+copyBranch.onclick = () => cf.copyText(detail.pullRequest.head.branch)
+checkButton.onclick = () => cfView.invoke("url.open", { url: check.url })
 ```
-
-The host copies the branch for the expected full SHA. It accepts HTTP(S)
-links in PR Markdown, checks, comment permalinks and commit pages for
-commits in the current detail. Other origins than HTTPS github.com need
-confirmation, whatever the page says. The host rechecks the destination when the user agrees.
-The page receives null on success. Handle failure and cancellation.
 
 In `Markdown`, `onLink(url)` handles HTTP(S) clicks. Use `linkBase` to
 resolve relative URLs and `onExternalLink` for modified clicks. For PR

@@ -532,10 +532,10 @@ export class MockThemes {
     };
     const allIds = () => [...this.sorted().map((t) => t.id), ...curated.map((t) => t.id)];
     return [
-      verb("theme.show", {
-        enums: { theme: { values: allIds, miss: (v) => `no theme ${goQuote(v)} (theme list prints the ids)` } },
+      verb("theme.get", {
+        enums: { id: { values: allIds, miss: (v) => `no theme ${goQuote(v)} (theme list prints the ids)` } },
         run: async (_c, a) => {
-          const { file, user } = this.find(a.theme ?? "");
+          const { file, user } = this.find(a.id ?? "");
           const json = user ? fileJson(file as MockUserTheme) : { id: file.id, name: file.name, scheme: file.scheme, ...(file.pair ? { pair: file.pair } : {}), source: file.source, base: file.base, ...(file.overrides ? { overrides: file.overrides } : {}) };
           return { message: JSON.stringify(json, null, 2), resultJson: JSON.stringify(await world.operationResult("theme.get", { id: file.id })) };
         },

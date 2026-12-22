@@ -72,8 +72,8 @@ func TestAvailability(t *testing.T) {
 		{"daemon.status", command.Context{}, true},
 		{"terminal.open", command.Context{}, true},
 		{"ui.notify", command.Context{}, true},
-		{"usage.show", command.Context{}, true},
-		{"usage.show", command.Context{Window: true, ActiveView: "thread"}, false},
+		{"thread.usage", command.Context{}, true},
+		{"thread.usage", command.Context{Window: true, ActiveView: "thread"}, false},
 		{"view.usage", command.Context{Window: true, ActiveView: "thread"}, true},
 		{"terminal.new", command.Context{}, true}, // the CLI (no view): owner from --cwd
 		{"terminal.new", command.Context{Window: true, ActiveView: "pullrequests"}, false},

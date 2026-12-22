@@ -1,5 +1,3 @@
-import { Clipboard } from "@wailsio/runtime";
-import { openExternal } from "@/api/app";
 import { cancelled, declined, failed } from "@/api/pageFailure";
 import { pageOperations } from "@/api/pageOperations";
 import type { PageQuestion, PageReply } from "@/api/plugin";
@@ -45,16 +43,6 @@ async function pickThread(question: PageQuestion, signal: AbortSignal, agree: ()
   return { timeout: unanswered, declined, cancelled, failed: failed("unavailable", "the app could not ask which thread this is for") }[outcome];
 }
 
-async function carryOut({ to, text }: NonNullable<PageReply["handover"]>) {
-  if (to === "copy") {
-    await Clipboard.SetText(text);
-    return;
-  }
-  const url = new URL(text);
-  if (!["https:", "http:"].includes(url.protocol) || url.username || url.password) throw new Error("Invalid destination");
-  await openExternal(url.href);
-}
-
 /** Actions that show the tab of what they made. */
 const showTheirTab: ReadonlySet<string> = new Set(["terminal.new", "companion.open"]);
 /** The tab that an operation opens often covers its page, which then still hears how it went. */
@@ -70,9 +58,8 @@ function either(a: AbortSignal, b: AbortSignal): AbortSignal {
   return controller.signal;
 }
 
-/** Ends an action of a page: asks the user what the daemon asks, and does in this window what
- * the daemon leaves to it. The page gets the result and learns neither the question nor the
- * destination. Its promise stays pending until then. `shown` ends what needs the page on screen. `agreed`
+/** Ends an action of a page: asks the user what the daemon asks. The page gets the result and
+ * does not learn the question. Its promise stays pending until then. `shown` ends what needs the page on screen. `agreed`
  * hears the user's yes. */
 export async function endAction(command: string, reply: PageReply, life: AbortSignal, answer: Answer, { prompt, gate = ask => ask(), shown, agreed: onAgreed }: { prompt?: ThreadPrompt | undefined; gate?: QuestionGate | undefined; shown?: AbortSignal | undefined; agreed?: (() => void) | undefined } = {}): Promise<PageResult<unknown>> {
   const signal = shown ? either(life, shown) : life;
@@ -97,10 +84,5 @@ export async function endAction(command: string, reply: PageReply, life: AbortSi
   }
   // What it says of itself with an exit code, which a terminal shows, is a failure here.
   if (done.exitCode) return { ...failed("failed", done.message), ...(done.data !== undefined && { data: done.data }) };
-  if (done.handover) {
-    life.throwIfAborted();
-    if (signal.aborted) return cancelled;
-    await carryOut(done.handover);
-  }
   return { ok: true, data: done.data, ...(done.message && { message: done.message }) };
 }

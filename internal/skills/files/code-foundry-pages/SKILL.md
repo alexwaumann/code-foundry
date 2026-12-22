@@ -10,7 +10,7 @@ description: "Build an HTML or React page that reads Code Foundry live and acts 
 Reply visuals: `view.visual --html -`. For a Page, use Write for one themed `.html` file in
 `$CODE_FOUNDRY_PAGES` so the page is trusted from the start. Stay in this thread's folder, outside
 the repository and home. Never read other threads' folders or the app's home. Use
-`/cf/v1/bridge.js` for live data and CLI commands.
+`/cf/v1/bridge.js` for live data and commands.
 
 **Read first**, whole: `reference/components.md` (`@cf/ui`) and `reference/react.md`. Grep the
 rest: `storage-and-apis.md` (threads' statuses, storage, `cf.fetch`; contents at the top),
@@ -28,9 +28,8 @@ code-foundry-plugin skill). One answer: a reply.
 
 1. Find the actions and verbs (`reference/verbs.md`, `daemon.capabilities --group commands`)
    and their args (`code-foundry help <verb>`); a setting's range: the code-foundry-help skill's
-   `reference/settings.md` (never try values on the user's real settings).
-2. Names: `cf.run`'s `data` is the verb's `--json` (run it in Bash), and a verb and an operation
-   of one name give the same JSON: short words (`idle`), what is not set left out. A read's fields:
+   `reference/settings.md` (never try them on the user's).
+2. Names: a call's `data` is the same JSON as that verb's `--json` (run it in Bash): short words (`idle`), what is not set left out. A read's fields:
    `code-foundry data list <resource> --paths`.
 3. One file, no build step: React (below, not a CDN), or plain DOM if tiny (`reference/examples.md`).
 4. Paint only with `@cf/ui`, `/cf/v1/ui.css`'s classes or `/cf/v1/theme.css`'s `--cf-<name>` variables:
@@ -76,17 +75,16 @@ A **mockup of another product** ("make it look real"): leave out both stylesheet
 ```
 
 - `cf.invoke(action, args)` for actions: `cf.invoke("pr.merge", {repo, number, method: "squash", headSha})`.
-  `cf.run(verb, flags)` for other verbs, flags without the dashes: `cf.run("thread.new", {prompt,
+  `cf.run(verb, flags)` for the other verbs, flags without the dashes: `cf.run("thread.new", {prompt,
   "new-worktree": true})`. Values: texts, numbers, booleans, lists. Never pass `force`.
-- **Reads run any time** (on load, in a callback): `cf.readOnly` lists them (thread.get, thread.list, usage.show, pr.checks, settings.get).
+- **Reads run any time** (on load, in a callback): `cf.read`, `cf.watch` (thread.get, thread.list, pr.checks, settings.get), and the verbs in `cf.readOnly`.
 - **Actions and other verbs run only from a click or key press in the page**: in the `click` (or
   `submit`) handler, never on load, from a timer or a callback. The press counts for 5 seconds:
-  start the call before any slow await. For several, start them all in the handler: `await Promise.all(items.map((x) => cf.invoke(…)))`; a slider on `change`, not `input`.
+  start the call before any slow await. For several, start all at once: `await Promise.all(items.map((x) => cf.invoke(…)))`; a slider on `change`, not `input`.
 - **The app asks the user** before a merge, delete, restart or replaced file: add no `confirm()`. A third arg `{yes: true}` skips it, for a button like "Merge now" (`verbs.md`). Others (push, comment) run on the click. One question at a time, 5 s apart, 3 a minute (more give `unavailable`): no loop.
 - **On success** your watches have the change, an earlier `cf.read` has not: watch what an action
-  changes, never refetch, never print `text`.
-- **This thread**: pass `id` (`id: cf.thread?.id` for the page's own: without one, archive, remove and snooze
-  refuse it). Leave it out of lists of threads to act on: archiving it closes the page.
+  changes, never refetch.
+- **This thread**: pass `id` (`id: cf.thread?.id`: its own; archive, remove and snooze need it). Leave it out of lists of threads to act on: archiving it closes the page.
 - **Threads a page starts** (`thread.new`) are this thread's hidden children (`"created-by": ""` and a `project` id: the user's own);
   pass a `prompt` and a `key` per row (a second click resolves with the same thread).
 - **Results** never reject: `{ok: true, data, message?}` or `{ok: false, code, error}`. Show `error` where it happened
@@ -104,11 +102,10 @@ watches are one, and a change to several comes at once, so never reconcile two. 
 there: the last data, still right as far as known. Without it show none. PRs, projects, threads, files, git, terminals, app, Ember: the
 code-foundry-plugin skill's `reads.md` ("After an action": what comes later), `threads.md`, `files.md`, `git.md`, `app.md`, `own-data.md`.
 
-A timer may only redraw ("5m ago") or refetch external APIs (a minute or more
-apart). Group threads as the sidebar does (`storage-and-apis.md`).
+A timer may only redraw ("5m ago") or refetch external APIs, once a minute at
+most. Group threads as the sidebar does (`storage-and-apis.md`).
 
-**Rows stay put**: sort by id or the user's order, re-sort only on a Refresh
-click or while nothing is hovered; a button acts on the id its row was drawn with.
+**Rows stay put**: sort by id or the user's order, re-sort only on a Refresh click or while nothing is hovered; a button acts on the id its row was drawn with.
 
 ## State
 
@@ -122,8 +119,8 @@ field, then `cf.storage`.
 ## Show it, then say what it does
 
 Run `code-foundry view.inline <path> --title "<name>" --icon dashboard --description "<purpose>"`
-once per file. Fix warnings in place. The card opens the latest file (`--panel` opens beside the thread).
-Then run
+once per file. Fix warnings. The card opens the latest file (`--panel` opens beside the thread).
+Then
 `code-foundry page.check <path> --shot "$CODE_FOUNDRY_PAGES/shot.png"` after each edit until clean; look at the shot. Reply in 2-3 sentences: what it shows, what each
 button does, that the app asks before merging or archiving; for "track" or "watch", that it
 updates only when shown (offer a wake). The check clicks nothing: never say a button works.

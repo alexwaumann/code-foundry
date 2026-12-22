@@ -52,7 +52,7 @@ var renderings = []Rendering{
 		"cf.read(name, args, {select, signal}) reads; cf.watch(name, args, fn, {select}) calls fn with the same now and after each change, and returns " +
 		"what stops it; cf.invoke(name, args, {yes, signal}) does an action or opens something: pull requests, threads, files, git and more " +
 		"(" + strings.Join([]string{pageapi.PRDashboard.Name, pageapi.FileStat.Name, pageapi.ThreadOpen.Name}, ", ") + "), the fields in select only. Watch for live data. " +
-		"cf.run(verb, {flag: value}, {yes, timeout, signal}) runs any other command as your thread's CLI would (the same verbs and flags; values are strings, numbers, " +
+		"cf.run(verb, {flag: value}, {yes, timeout, signal}) runs any command that is none of those operations, as your thread's CLI would (the same verbs and flags; values are strings, numbers, " +
 		"booleans or a list of these), data being what the verb prints with --json (zero fields left out). " +
 		"What changes anything (every action, and all verbs but reads such as settings get) runs only from a click or key press in the page, within 5 seconds of it, so " +
 		"a quick read awaited first still counts. The app's own dialog asks the user where a confirmation is needed; {yes: true} " +
@@ -69,6 +69,7 @@ var renderings = []Rendering{
 		"its data is {status, statusText, url, headers, text(), json()} (the body whole, text and json answer at once) for every status, so a 404 is ok: true with " +
 		"data.status 404. Without an answer it is ok: false: invalid (a bad URL, a refused host: this Mac's own and link-local addresses; private networks are allowed), unavailable (no connection) " +
 		"or timeout (30 s by default, 120 s at most); bodies up to 1 MiB out and 8 MiB back; no cookies or Origin are sent. " +
+		"cf.copyText(text) copies text on a click or key press and resolves to whether it did. " +
 		"Sign-in redirects (SSO, OAuth) do not work in the frame: ask the user for a token instead, keep it in cf.storage and send it " +
 		"in a header with cf.fetch."},
 }

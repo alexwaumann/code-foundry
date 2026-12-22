@@ -65,7 +65,6 @@ func TestRemovedThreadCommands(t *testing.T) {
 		{name: "wait after an item", cmd: "thread.wait", args: map[string]string{"id": "s-00000000000q", "after": "3"}, wantMsg: plain},
 		{name: "read", cmd: "thread.read", args: map[string]string{"id": "s-2a058e5a795a"}, wantMsg: removed + "created by: s-p\nlabels: e4\n" + report + cost},
 		{name: "read by suffix", cmd: "thread.read", args: map[string]string{"id": "000q"}, wantMsg: plain},
-		{name: "items", cmd: "thread.items", args: map[string]string{"id": "s-00000000000q"}, wantMsg: plain},
 		{name: "send", cmd: "thread.send", args: map[string]string{"id": "s-00000000000q", "text": "hi"}, wantMsg: plain},
 		{name: "send --wait", cmd: "thread.send", args: map[string]string{"id": "s-00000000000q", "text": "hi", "wait": "true"}, wantMsg: plain},
 		{name: "get of an unknown id", cmd: "thread.get", args: map[string]string{"id": "s-nope"}, wantCode: connect.CodeNotFound},

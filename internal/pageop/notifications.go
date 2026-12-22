@@ -105,10 +105,11 @@ func notificationRecord(n *v1.Notification) (pageapi.Notification, error) {
 	actions := n.GetActions()
 	bare := &v1.Notification{
 		Id: n.GetId(), Source: n.GetSource(), Key: n.GetKey(), Level: n.GetLevel(), TimeSensitive: n.GetTimeSensitive(), Title: n.GetTitle(), Body: n.GetBody(),
-		ThreadId: n.GetThreadId(), Status: n.GetStatus(), Seen: n.GetSeen(), ShowAt: n.GetShowAt(), CreatedAt: n.GetCreatedAt(), UpdatedAt: n.GetUpdatedAt(),
+		ThreadId: n.GetThreadId(), Seen: n.GetSeen(), ShowAt: n.GetShowAt(), CreatedAt: n.GetCreatedAt(), UpdatedAt: n.GetUpdatedAt(),
 		ArrivedAt: n.GetArrivedAt(), SnoozedUntil: n.GetSnoozedUntil(),
 	}
 	out, err := sameFields[pageapi.Notification](bare)
+	out.State = named[pageapi.NotificationState](n.GetStatus())
 	out.Actions = []pageapi.NotificationAction{}
 	for _, a := range actions {
 		out.Actions = append(out.Actions, notificationAction(a))

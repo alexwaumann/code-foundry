@@ -199,7 +199,7 @@ function pluginLogs(world: World, args: Args) {
   if (before && after) throw pageReadRefused("before and after together: give one");
   installed(world, name);
   const log = message(PluginLogsResponseSchema, world.plugins.logs(name));
-  const lines = list(log.lines).map(({ time, ...l }) => ({ ...l, seq: Number(l.seq), ...(time ? { at: time } : {}) }));
+  const lines = list(log.lines).map(({ time, ...l }) => ({ ...l, seq: Number(l.seq), ...(time ? { createdAt: time } : {}) }));
   // From after on, the first lines; else the last, before before when it is given.
   let first = after ? lines.findIndex((l) => l.seq > after) : 0, end = before ? lines.findIndex((l) => l.seq >= before) : lines.length;
   if (first < 0) first = lines.length;

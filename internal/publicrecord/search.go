@@ -10,7 +10,7 @@ import (
 func SearchEntry(e *v1.SearchEntry) pageapi.SearchEntry {
 	out := pageapi.SearchEntry{
 		ID: e.GetId(), Mode: Named[pageapi.SearchMode](e.GetMode()), Query: e.GetQuery(), CreatedAt: Time(e.GetCreatedAt()),
-		EndedAt: Time(e.GetFinishedAt()), Status: searchStatus(e.GetStatus()), Error: e.GetError(), Answer: e.GetAnswer(),
+		EndedAt: Time(e.GetFinishedAt()), State: searchState(e.GetStatus()), Error: e.GetError(), Answer: e.GetAnswer(),
 		Hits: make([]pageapi.SearchHit, len(e.GetHits())), Steps: make([]pageapi.SearchStep, len(e.GetSteps())),
 		Searches: int(e.GetSearches()), ThreadsRead: int(e.GetThreadsRead()), ClaudeSessionID: e.GetClaudeSessionId(), Model: e.GetModel(),
 		CostUSD: e.GetCostUsd(), DurationMs: int(e.GetDurationMs()), Unseen: e.GetUnseen(), PromotedThreadID: e.GetPromotedThreadId(),
@@ -19,7 +19,7 @@ func SearchEntry(e *v1.SearchEntry) pageapi.SearchEntry {
 	for i, h := range e.GetHits() {
 		out.Hits[i] = pageapi.SearchHit{
 			N: int(h.GetN()), ThreadID: h.GetThreadId(), ThreadName: h.GetThreadName(), Archived: h.GetArchived(), ItemID: h.GetItemId(),
-			Ordinal: int(h.GetOrdinal()), Speaker: Named[pageapi.SearchSpeaker](h.GetSpeaker()), ItemCreatedAt: Time(h.GetItemCreatedAt()),
+			Ordinal: int(h.GetOrdinal()), Speaker: Named[pageapi.SearchSpeaker](h.GetSpeaker()), CreatedAt: Time(h.GetItemCreatedAt()),
 			Quote: h.GetQuote(), Why: h.GetWhy(), Opened: h.GetOpened(), ReportedAt: Time(h.GetReportedAt()),
 		}
 	}
@@ -33,10 +33,10 @@ func SearchEntry(e *v1.SearchEntry) pageapi.SearchEntry {
 	return out
 }
 
-// searchStatus has the contract's word for a search that somebody stopped.
-func searchStatus(s v1.SearchStatus) pageapi.SearchStatus {
+// searchState has the contract's word for a search that somebody stopped.
+func searchState(s v1.SearchStatus) pageapi.SearchState {
 	if s == v1.SearchStatus_SEARCH_STATUS_STOPPED {
 		return "cancelled"
 	}
-	return Named[pageapi.SearchStatus](s)
+	return Named[pageapi.SearchState](s)
 }

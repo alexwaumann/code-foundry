@@ -1045,7 +1045,7 @@ the CLI and a thread's model reach the same op:
 
 | Family | Verbs | Does |
 | --- | --- | --- |
-| layout | `layout.show` (`--json`), `space.list`, `tab.list` | read the layout: spaces, splits with sizes, panes, tabs, each thread's space and remembered tabs |
+| layout | `layout.get` (`--json`), `space.list`, `tab.list` | read the layout: spaces, splits with sizes, panes, tabs, each thread's space and remembered tabs |
 | space | `space.new`, `.rename`, `.remove` (`--to` a space or `--archive` its threads; asks first), `.switch` (`--index n`), `.move` | the top bar's spaces |
 | pane | `pane.focus` and `.focus.<left/down/up/right>`, `.move.<dir>` (swap), `.move` (beside, into, the outer edge, another space), `.split`, `.close`, `.resize`, `.fullscreen`, `.collapse` | panes; the GUI passes the drawn neighbour as `--to` |
 | tab | `tab.focus`, `.move`, `.close`, `.close-others`, `.next`, `.previous`, `.rename`, `.auto-name` | tabs; `tab.close` on a thread's tab is `thread.close`; `tab.close-others` keeps one tab of its pane (one reopen entry; terminals among them ask) |
@@ -1696,7 +1696,7 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
   checks before it opens or copies a link for a page it asks the app's GitHub service
   (`Options.GitHub`). A merge, an auto-merge or a review from a page names the commit its
   user saw: the action declares `headSha` as required, and the commands refuse a page's
-  `cf.run` without one (`checkHeadSHA`). A plugin's page and a trusted HTML file get the same result,
+  call without one (`checkHeadSHA`). A plugin's page and a trusted HTML file get the same result,
   and a bundled plugin has no operation of its own (`private_door_test.go`). A trusted HTML
   file's events about threads, projects and workspaces carry what the reads answer. A page
   is told a failure's sentence and its code (`PageErrorText`); the log has the whole error.
@@ -1739,9 +1739,12 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
   tells of one. The reads are not called `file.find`: that name, and `file.search`, are the
   commands Go to File and Find in File, and a command and an operation that share a name are
   the same thing. A text search has 12 seconds of its own, and it ends with the read that asked.
-* **Every read is public.** `internal/pageop/coverage_list_test.go` names each rpc, bus topic and
-  read-only command with the resource that gives the same, or with why it has none: a secret,
-  the state of the windows, or plumbing. A new one fails the test until it is there. Whoever adds a
+* **What a view shows is public, whatever it is a view of.** Anyone can build one that is as good as
+  the app's own. `internal/pageop/coverage_list_test.go` names each rpc, bus topic and read-only
+  command with the resource that gives the same, or with why it has none: a secret, the state of
+  the windows, plumbing, or that only one dialog of the app needs it and no view could want it
+  (`noView`). That last one is the exception: a public read is a promise for all of 1.x, and what
+  only the app asks for needs none (`docs/notes/unpublished-reads.md`). A new one fails the test until it is there. Whoever adds a
   resource also adds a call of it to `watched` (`TestEveryResourceIsWatched`, next).
 * **Every action is checked against every resource** (`internal/daemon/daemontest`). `TestActions`
   starts the whole daemon on scratch homes and repositories with a stand-in `claude`, and runs one
@@ -2223,6 +2226,7 @@ without giving its content to the shell.
   `UiService.PublishTheme`; the pages listener serves them as `/cf/v1/theme.css` and
   `/cf/v1/theme.json` (`internal/theme`, `docs/notes/theme-css-route.md`). A page can rely on the
   names in `theme.PageTokens`, which `docs/THEMES.md` lists; the others are served and internal.
+  It lists the classes of `ui.css` that stay, too (`internal/pagelib/promised_classes_test.go`).
 * **What a frame cannot do**: the frame has no window to open, no dialog and no download, and
   a site loaded in it cannot sign in. The daemon writes `internal/preview/frame.js` into every
   HTML document a frame navigates to: a clicked link to another site, `window.open` and a GET
@@ -2494,8 +2498,16 @@ after it needs the next major version.
   the one thing that an operation is about. `repo` is always `owner/name`; nothing is a slug.
 * **Yes/no names** have no `is` or `has` where a noun or an adjective says it: `draft`, `resolved`,
   `bot`, and in `when` `thread.pr`, as `thread` and `project` say there is one.
-* **Times** end in `At`, or in `Until` if something lasts to then (`snoozedUntil`). What ran has
-  `startedAt` and `endedAt`, whatever it was. A time is RFC 3339 in any offset, and readers compare
+* **How far a thing is, is its `state`** (a search, a subagent, a tool call, a notification, a step
+  of a setup), and there is one of it. A `status` is only what stands beside a state or what
+  somebody says (`name-status`, with the types in `words.go`): what a thread does while its `state`
+  says whether its process runs, what its report says, what Git says of a file, what GitHub calls so.
+  Something that is not as it should be and still goes on is a `warning`, never `warn`, in a log's
+  level as in a card's.
+* **Times** end in `At`, or in `Until` if something lasts to then (`snoozedUntil`). A bare `at` is
+  only what something is set for (a follow-up, a timer); when it came to be is `createdAt`, and
+  anything else has its verb (`archivedAt`, `name-at`). What ran has `startedAt` and `endedAt`,
+  whatever it was. A time is RFC 3339 in any offset, and readers compare
   instants: Ember writes the user's.
 * **Bytes** are `contents` (base64) with `mime`; text is `text`. Numbers are numbers, never text. A
   token that is only compared is `etag`; `revision` is a number that counts. What a plugin's page
@@ -2514,7 +2526,9 @@ after it needs the next major version.
   the next call takes as `after`, so one function can go through any of them. A list that is read
   both ways, as a conversation is from its end back and from an item on, has `before` and `after`
   in place of `more` and `next`: each is there when there are more at its end, and the call takes
-  it under the same name. One blob that was cut by its size says `truncated`.
+  it under the same name. One blob that was cut by its size says
+  `truncated`, as everything does that is not whole (`name-truncated`): an item of a conversation,
+  a line.
 * **There is one way to read on** (`paging`), and what an answer gives is what the next call takes.
   A list goes on with a text, `next` as `after`: a cursor that nobody computes, since a number would
   skip or repeat an entry once the list changed. Where the order can change between two pages
@@ -2563,6 +2577,13 @@ after it needs the next major version.
   form depends on the kind.
 * **A type is named for what it is** (`PullRequest`), not for the call that gives it, because the next
   call gives it too.
+* **One read has one name.** What a page reads as `theme.get` the CLI reads as `theme get`, and no two
+  reads give the same record (`read-twin`): the threads of a plugin are `thread.list` with its name,
+  not a verb of their own. A read of one thing is `<thing>.get` and one of many `<thing>.list`;
+  `show` takes somebody somewhere (`pr.show`, `diff.show`), so nothing that only reads is called that
+  (`read-show`). A name that is a part of another's family is under it (`thread.snooze.events`, beside
+  `thread.snooze`). Two reads of the same subject with different records are two things and keep two
+  names: `thread.transcript` is what a page draws, `thread.read` a log that an agent reads.
 * **Same name, same thing.** A command and a page operation that share a name take the same arguments
   (`headSha` is `--head-sha`), with the same defaults, and give the same JSON. A flag that makes sense
   at a command line alone (`--follow`) says so with `CLIOnly`. What only the app sets is no part of
@@ -2612,7 +2633,8 @@ after it needs the next major version.
   in an HTML page (`window.cf`), with one result: `{ok: true, data, message?}` or
   `{ok: false, code, error, data?}` (a failed read or watch keeps its last value), the codes
   declared in `pluginsdk/pageapi/errors.go` (§13). An HTML page also has `cf.run` for the verbs
-  that are no operation. A plugin backend gets no daemon token: what it needs is a public
+  that are no operation: it answers `invalid` for one that is, and names the call
+  (`runsAsOperation`), so that a name has one set of arguments in a page. A plugin backend gets no daemon token: what it needs is a public
   operation or a host call.
 * **A version says what it was written for.** A plugin's manifest has `protocol: 2`
   (`pluginsdk.ProtocolVersion`, §10), an HTML page loads its files from `/cf/v1/` (an

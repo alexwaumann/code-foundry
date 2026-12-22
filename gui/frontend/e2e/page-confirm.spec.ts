@@ -49,7 +49,7 @@ const callFromPage = (page: Page) =>
   doc(page)
     .locator("body")
     .evaluate(() => {
-      void (window as unknown as { cf: { run: (verb: string) => Promise<unknown> } }).cf.run("thread.archive").catch(() => undefined);
+      void (window as unknown as { cf: { invoke: (name: string, args: object) => Promise<unknown> } }).cf.invoke("thread.archive", { id: "s-1" });
     });
 
 test("the question opens on Cancel with Change off, so a key meant for the page says no", async ({ page }) => {

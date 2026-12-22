@@ -14,11 +14,11 @@ func TestSearchEntryWords(t *testing.T) {
 		Hits:  []*v1.AgentSearchHit{{N: 1, Speaker: v1.SearchSpeaker_SEARCH_SPEAKER_ASSISTANT}},
 		Steps: []*v1.AgentSearchStep{{Kind: v1.AgentSearchStepKind_AGENT_SEARCH_STEP_KIND_READ}},
 	})
-	if e.Mode != "agent" || e.Status != "cancelled" || e.Hits[0].Speaker != "assistant" || e.Steps[0].Kind != "read" {
-		t.Errorf("mode %q, status %q, speaker %q, step kind %q; want agent, cancelled, assistant, read", e.Mode, e.Status, e.Hits[0].Speaker, e.Steps[0].Kind)
+	if e.Mode != "agent" || e.State != "cancelled" || e.Hits[0].Speaker != "assistant" || e.Steps[0].Kind != "read" {
+		t.Errorf("mode %q, status %q, speaker %q, step kind %q; want agent, cancelled, assistant, read", e.Mode, e.State, e.Hits[0].Speaker, e.Steps[0].Kind)
 	}
 	for _, s := range []v1.SearchStatus{v1.SearchStatus_SEARCH_STATUS_RUNNING, v1.SearchStatus_SEARCH_STATUS_DONE, v1.SearchStatus_SEARCH_STATUS_FAILED} {
-		if got := publicrecord.SearchEntry(&v1.SearchEntry{Status: s}).Status; got == "" {
+		if got := publicrecord.SearchEntry(&v1.SearchEntry{Status: s}).State; got == "" {
 			t.Errorf("%v has no word", s)
 		}
 	}

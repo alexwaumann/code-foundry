@@ -73,20 +73,20 @@ func TestPollsCfRun(t *testing.T) {
 		name, text string
 		want       bool
 	}{
-		{"a named callback that calls cf.run", `async function load() { await cf.run("thread.list") } setInterval(load, 5000)`, true},
-		{"an inline callback", `setInterval(async () => { draw(await cf.run("pr.checks", {number: 4})) }, 3000)`, true},
-		{"a callback calling a function that does", `const load = async () => { s = await cf.run("usage.show") }; setInterval(() => { load() }, 60000)`, true},
-		{"useCallback", `const refresh = useCallback(async () => { set(await cf.run("thread.list")) }, []); useEffect(() => { const i = setInterval(refresh, 9000); return () => clearInterval(i) }, [])`, true},
-		{"a setTimeout loop", `function poll() { cf.run("pr.checks", {number: 4}).then(draw); setTimeout(poll, 5000) }`, true},
+		{"a named callback that calls cf.run", `async function load() { await cf.run("space.list") } setInterval(load, 5000)`, true},
+		{"an inline callback", `setInterval(async () => { draw(await cf.run("tab.list", {number: 4})) }, 3000)`, true},
+		{"a callback calling a function that does", `const load = async () => { s = await cf.run("tab.list") }; setInterval(() => { load() }, 60000)`, true},
+		{"useCallback", `const refresh = useCallback(async () => { set(await cf.run("space.list")) }, []); useEffect(() => { const i = setInterval(refresh, 9000); return () => clearInterval(i) }, [])`, true},
+		{"a setTimeout loop", `function poll() { cf.run("tab.list", {number: 4}).then(draw); setTimeout(poll, 5000) }`, true},
 		// Thread 2 of the pages trial: a ticker for "5m ago" labels in a page that archives from a click.
-		{"a label ticker", `async function archive(id) { await cf.run("thread.archive", {id}) }
+		{"a label ticker", `async function archive(id) { await cf.run("project.remove", {id}) }
 useEffect(() => { const i = setInterval(() => tick((n) => n + 1), 30000); return () => clearInterval(i); }, []); // only "5m ago"`, false},
-		{"a clock", `cf.watch("thread.list", {}, draw); btn.onclick = () => cf.run("thread.pin", {id}); setInterval(() => { clock.textContent = new Date().toLocaleTimeString() }, 1000)`, false},
-		{"a cf.fetch refresh", `async function load() { const r = await cf.fetch(url); show(r.json()) } btn.onclick = () => cf.run("thread.pin", {id}); setInterval(load, 60000)`, false},
+		{"a clock", `cf.watch("thread.list", {}, draw); btn.onclick = () => cf.run("thread.snooze", {id}); setInterval(() => { clock.textContent = new Date().toLocaleTimeString() }, 1000)`, false},
+		{"a cf.fetch refresh", `async function load() { const r = await cf.fetch(url); show(r.json()) } btn.onclick = () => cf.run("thread.snooze", {id}); setInterval(load, 60000)`, false},
 		{"an expression arrow stops at its statement", `const now = () => setNow(Date.now());
-async function act() { await cf.run("thread.pin", {id}) }
+async function act() { await cf.run("thread.snooze", {id}) }
 setInterval(now, 1000)`, false},
-		{"a flash message", `btn.onclick = () => cf.run("thread.pin", {id}).then(() => { msg.hidden = false; setTimeout(() => { msg.hidden = true }, 2000) })`, false},
+		{"a flash message", `btn.onclick = () => cf.run("thread.snooze", {id}).then(() => { msg.hidden = false; setTimeout(() => { msg.hidden = true }, 2000) })`, false},
 		{"no cf.run at all", `setInterval(() => cf.fetch(url), 1000)`, false},
 	}
 	for _, tt := range tests {

@@ -105,6 +105,7 @@ import {
   parsePageMessage,
   readyMessage,
   runResult,
+  runsAsOperation,
   unknownAction,
   unknownVerb,
   yesInArgs,
@@ -388,8 +389,8 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
       return {};
     });
     void Promise.all([verbs, storage]).then(([cmds, values]) => {
-      const readOnly = cmds.filter((c) => c.readOnly).map((c) => c.name);
-      post(forDoc, readyMessage(access, publishedTheme(), readOnly, values, cmds.map((c) => c.name)));
+      const runs = cmds.filter((c) => !runsAsOperation(c.name));
+      post(forDoc, readyMessage(access, publishedTheme(), runs.filter((c) => c.readOnly).map((c) => c.name), values, runs.map((c) => c.name)));
       frame.check?.busy(-1);
     });
   };
@@ -525,7 +526,7 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
       return;
     }
     const { path } = page;
-    const refused = refusal(id);
+    const refused = runsAsOperation(verb) ?? refusal(id);
     if (refused) {
       answer(forDoc, id, verb, refused);
       return;

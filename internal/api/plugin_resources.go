@@ -14,11 +14,7 @@ import (
 // pageCallError is a failed read, watch, action or navigation of a page: pluginError in the
 // words for a page, with the code for the page as a detail.
 func pageCallError(err error) error {
-	out := connect.NewError(connect.CodeOf(pluginError(err)), errors.New(plugin.PageErrorText(err)))
-	if d, derr := connect.NewErrorDetail(&v1.PageCallFailure{Code: string(plugin.ReadErrorCode(err))}); derr == nil {
-		out.AddDetail(d)
-	}
-	return out
+	return saying(connect.NewError(connect.CodeOf(pluginError(err)), errors.New(plugin.PageErrorText(err))), plugin.ReadErrorCode(err))
 }
 
 // WatchFrontendResources is everything that one mounted page watches.

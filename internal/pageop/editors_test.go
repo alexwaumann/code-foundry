@@ -16,8 +16,8 @@ func TestEditors(t *testing.T) {
 	m := manager(t, d)
 	for _, tc := range []struct{ op, args, want string }{
 		{"editor.list", `{}`, `{"items":[{"name":"Zed","bundleId":"dev.zed.Zed","path":"/Applications/Zed.app"}]}`},
-		{"editor.icon", `{"bundle":"dev.zed.Zed"}`, `{"mime":"image/png","contents":"cG5n"}`},
-		{"editor.icon", `{"bundle":"com.example.none"}`, `not-found: no icon for "com.example.none": it is not an editor that the app found, or its icon cannot be read`},
+		{"editor.icon", `{"app":"dev.zed.Zed"}`, `{"mime":"image/png","contents":"cG5n"}`},
+		{"editor.icon", `{"app":"com.example.none"}`, `not-found: no icon for "com.example.none": it is not an editor that the app found, or its icon cannot be read`},
 	} {
 		if got := told(m.ReadArtifactResource(t.Context(), tc.op, tc.args)); got != tc.want {
 			t.Errorf("%s %s: %s, want %s", tc.op, tc.args, got, tc.want)

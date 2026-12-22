@@ -76,13 +76,13 @@ func TestNotifications(t *testing.T) {
 		name, title string
 		dismiss     bool
 		want        pluginsdk.NotifyOutcome
-		wantStatus  pageapi.NotificationStatus
+		wantStatus  pageapi.NotificationState
 	}{
-		{"first post", "Build failed", false, pluginsdk.NotifyPosted, plugintest.StatusShown},
-		{"same content", "Build failed", false, pluginsdk.NotifyUnchanged, plugintest.StatusShown},
-		{"changed content", "Build failed again", false, pluginsdk.NotifyUpdated, plugintest.StatusShown},
-		{"dismissed, same content", "Build failed again", true, pluginsdk.NotifyUnchanged, plugintest.StatusDismissed},
-		{"dismissed, changed content", "Build failed thrice", false, pluginsdk.NotifyPosted, plugintest.StatusShown},
+		{"first post", "Build failed", false, pluginsdk.NotifyPosted, plugintest.StateShown},
+		{"same content", "Build failed", false, pluginsdk.NotifyUnchanged, plugintest.StateShown},
+		{"changed content", "Build failed again", false, pluginsdk.NotifyUpdated, plugintest.StateShown},
+		{"dismissed, same content", "Build failed again", true, pluginsdk.NotifyUnchanged, plugintest.StateDismissed},
+		{"dismissed, changed content", "Build failed thrice", false, pluginsdk.NotifyPosted, plugintest.StateShown},
 	} {
 		if step.dismiss {
 			if err := h.DismissNotification("build"); err != nil {
@@ -90,7 +90,7 @@ func TestNotifications(t *testing.T) {
 			}
 		}
 		r, err := post("post", map[string]string{"key": "build", "title": step.title})
-		if err != nil || r.Outcome != step.want || r.Status != step.wantStatus || r.Key != "build" {
+		if err != nil || r.Outcome != step.want || r.State != step.wantStatus || r.Key != "build" {
 			t.Errorf("%s: %+v, %v; want %s %s", step.name, r, err, step.want, step.wantStatus)
 		}
 	}
@@ -99,7 +99,7 @@ func TestNotifications(t *testing.T) {
 	if res, err := h.PressAction(ctx, "build", 0); err != nil || res.Message != "opened 7" {
 		t.Fatalf("press = %q, %v", res.Message, err)
 	}
-	if _, status, _ := h.Notification("build"); status != plugintest.StatusResolved || len(opened) != 1 {
+	if _, status, _ := h.Notification("build"); status != plugintest.StateResolved || len(opened) != 1 {
 		t.Errorf("after press: %s, opened %v", status, opened)
 	}
 

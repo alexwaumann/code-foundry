@@ -8,7 +8,7 @@ reference/followups.md. Use `ember followup list` and `ember followup propose`.
 Only the user can approve. Never substitute a timer.
 For new work use `ember request messages`, `ember request add` and `--request`.
 On `Continue request [<id>]` or
-`Review request [<id>]`, read `ember request show <id>` first. `[Focus]`
+`Review request [<id>]`, read `ember request get <id>` first. `[Focus]`
 scopes this message only. Approval never authorizes a merge or publication.
 
 ## How you talk

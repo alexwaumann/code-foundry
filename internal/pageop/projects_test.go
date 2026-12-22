@@ -110,10 +110,10 @@ func TestWorkspacesAreWatched(t *testing.T) {
 		}
 		store.Put(one)
 		store.Put(workspace.Workspace{ID: "w-2", Name: "two", ManagedDir: "/m2"})
-		const first = `{"id":"w-1","name":"one","members":["p-1"],"rootPath":"/root","rootMissing":true,"createdAt":"1970-01-01T00:01:00Z",` +
+		const first = `{"id":"w-1","name":"one","projectIds":["p-1"],"rootPath":"/root","rootMissing":true,"createdAt":"1970-01-01T00:01:00Z",` +
 			`"defaultPrimary":"workspace","managedDir":"/managed","instructions":"/managed/CLAUDE.md","skills":["ship"]}`
 		list, get := watch(t, d, "workspace.list", `{}`), watch(t, d, "workspace.get", `{"id":"w-1"}`)
-		list.want("at first", `{"items":[`+first+`,{"id":"w-2","name":"two","members":[],"managedDir":"/m2","skills":[]}]}`)
+		list.want("at first", `{"items":[`+first+`,{"id":"w-2","name":"two","projectIds":[],"managedDir":"/m2","skills":[]}]}`)
 		get.want("at first", first)
 		// The store does not follow the folders by itself, so a read looks at them.
 		if calls := store.Calls(); !slices.Contains(calls, "EnsureDirs") || !slices.Contains(calls, "EnsureDirs w-1") {
@@ -121,12 +121,12 @@ func TestWorkspacesAreWatched(t *testing.T) {
 		}
 
 		store.Put(workspace.Workspace{ID: "w-2", Name: "zwei", ManagedDir: "/m2"})
-		list.want("a rename", `{"items":[`+first+`,{"id":"w-2","name":"zwei","members":[],"managedDir":"/m2","skills":[]}]}`)
+		list.want("a rename", `{"items":[`+first+`,{"id":"w-2","name":"zwei","projectIds":[],"managedDir":"/m2","skills":[]}]}`)
 		get.want("another one's rename", "")
 		if err := store.Remove(t.Context(), "w-1"); err != nil {
 			t.Fatal(err)
 		}
-		list.want("one removed", `{"items":[{"id":"w-2","name":"zwei","members":[],"managedDir":"/m2","skills":[]}]}`)
+		list.want("one removed", `{"items":[{"id":"w-2","name":"zwei","projectIds":[],"managedDir":"/m2","skills":[]}]}`)
 		get.want("removed", `not-found: no workspace with the id "w-1"`)
 	})
 }

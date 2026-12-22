@@ -126,14 +126,14 @@ func RegisterTerminal(r *Registry, d TerminalDeps) error {
 				{Name: "thread", Type: String, Context: ContextThread, ID: ThreadID, Description: "The thread it belongs to (default: the thread this runs in, $CODE_FOUNDRY_THREAD; in the app: the active one)" + IDHelp},
 				{Name: "cwd", Type: Path, Description: "Working directory; without a thread or worktree context, its registered worktree owns the shell"},
 				notForPages(ArgSpec{Name: "argv", Type: String, Description: `Command line, split like a shell would (e.g. "claude --model opus")`}),
-				notForPages(ArgSpec{Name: "run", Type: String, Description: "A command line typed into the new shell once it has printed its prompt, then Return; " +
-					"the shell stays open after it. A multi-line value is pasted whole where the shell supports bracketed paste, else typed line by line"}),
+				{Name: "run", Type: String, Description: "A command line typed into the new shell once it has printed its prompt, then Return; " +
+					"the shell stays open after it. A multi-line value is pasted whole where the shell supports bracketed paste, else typed line by line"},
 				{Name: "here", Type: Path, DefaultToCwd: true, CLIOnly: true, Description: "Where the CLI runs: without a thread, worktree or --cwd, " +
 					"the registered worktree containing it owns the shell, which starts there (CLI default: the working directory)"},
 				notForPages(ArgSpec{Name: "quick", Type: Bool, Description: "The thread's quick terminal (needs a thread): one per thread; " +
 					"when it is running it is returned, and --run types into it when its shell is at its prompt (busy: a new terminal of the thread runs it)"}),
 				notForPages(terminalPaneArg),
-				notForPages(focusArg),
+				focusArg,
 			},
 			When: canStartShell,
 			WhyUnavailable: func(Context) string {
@@ -223,10 +223,11 @@ func RegisterTerminal(r *Registry, d TerminalDeps) error {
 			Description:  "List every terminal with its state, working directory now, what runs in it, and labels (who it belongs to).",
 			Category:     "Terminal",
 			NoKeybinding: true,
-			Run: func(ctx context.Context, uctx Context, _ Args) (Result, error) {
+			Args:         []ArgSpec{{Name: "plugin", Type: String, Description: "Only the terminals this plugin owns"}},
+			Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
 				// One read, which the text shows and --json is. It has no command lines (what runs
 				// in a terminal), so the text says only whether something runs.
-				list, err := readOperation[pageapi.TerminalListResult](ctx, r, "terminal.list", nil)
+				list, err := readOnce[pageapi.TerminalListResult](ctx, r, uctx, "terminal.list", a, nil)
 				if err != nil {
 					return Result{}, err
 				}

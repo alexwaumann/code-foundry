@@ -137,7 +137,8 @@ function terminal(init: MessageInitShape<typeof TerminalSchema>): Terminal {
   };
 }
 
-export const terminalList = (world: World) => ({ items: world.terminalList().map(terminal) });
+export const terminalList = (world: World, args: ReadTypes["terminal.list"][0]) =>
+  ({ items: world.terminalList().map(terminal).filter((t) => !args.plugin || t.plugin === args.plugin) });
 
 function term(world: World, id: string) {
   const t = world.terms.get(needId(id, "a terminal's"));
@@ -212,7 +213,7 @@ export const gitOperationOutput = (world: World, a: Args<"git.operation.output">
 export const editorList = (): EditorListResult => ({ items: EDITOR_APPS });
 
 /** The mock has no app's artwork (GitOpsService.ListAppIcons). */
-export function editorIcon({ bundle: bundleId }: Args<"editor.icon">): never {
+export function editorIcon({ app: bundleId }: Args<"editor.icon">): never {
   needId(bundleId, "an app's bundle");
   throw pageReadFailed(`no icon for ${goQuote(bundleId)}: it is not an editor that the app found, or its icon cannot be read`, "not-found");
 }

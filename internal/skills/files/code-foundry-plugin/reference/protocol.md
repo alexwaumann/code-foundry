@@ -107,7 +107,7 @@ first. An error from the factory or from `Act` is shown to the user
 
 | Method | Kind | Params → result | SDK |
 |---|---|---|---|
-| `log` | notification | `{level: debug\|info\|warn\|error, msg, attrs}` | `h.Log()` (slog) |
+| `log` | notification | `{level: debug\|info\|warning\|error, msg, attrs}` | `h.Log()` (slog) |
 | `host/invoke` | request | `{command, args, context, confirm: never\|ask\|yes}` → `CommandResult`, with `asked: {windows}` when the user is asked first | `Invoke` |
 | `secret/get` / `set` / `delete` / `list` | request | `{key}` → `{value, found}`; `{key, value}`; `{key}`; → `[{key, updatedAt}]` | `h.Secrets()` |
 | `view/update` | request | `{instance, view: Page}` → `{version}` | `UpdatePage` |
@@ -123,7 +123,7 @@ first. An error from the factory or from `Act` is shown to the user
 | `terminal/close` / `list` | request | `{id}`; `{}` → `[PluginTerminal]` | `CloseTerminal`, `Terminals` |
 | `terminal/read` | request | `{id, maxBytes, scrollback}` → `{text, truncated, lines}`: its screen as plain text, with `scrollback` the scrollback and the screen; no trailing newline, `lines` counted | `ReadTerminal` |
 | `wake/fire` | request | `{source, match, title, payload, notification?}` → `{delivered, notification?}`: an attached notification is raised only when no thread got the wake, unless time-sensitive (its outcome is `routed` when not raised) | `FireWake` |
-| `notification/post` | request | `{key?, level?, timeSensitive?, title, body?, thread?, showAt?, actions?}` → `{id, key, outcome, status}` | `Notify` |
+| `notification/post` | request | `{key?, level?, timeSensitive?, title, body?, thread?, showAt?, actions?}` → `{id, key, outcome, state}` | `Notify` |
 | `notification/withdraw` | request | `{key}` → `{withdrawn}` | `WithdrawNotification` |
 
 What each does and its limits: `host-api.md`, `reads.md`, `wakes.md`, `owned.md`. A method this host does not

@@ -342,25 +342,26 @@ func TestGitOpsKeybindings(t *testing.T) {
 	}
 }
 
-// worktree.editors looks for the apps again when asked, then prints the read editor.list.
-func TestWorktreeEditors(t *testing.T) {
-	reg, be := newGitOpsRegistry(t)
+// editor.list prints the read of that name, which looks for the apps again when asked.
+func TestEditorList(t *testing.T) {
+	reg, _ := newGitOpsRegistry(t)
 	data := commandtest.WithData(reg).Answer("editor.list", pageapi.EditorListResult{Items: []pageapi.EditorApp{{Name: "Zed", BundleID: "dev.zed.Zed", Path: "/Applications/Zed.app"}}})
-	res, err := reg.Invoke(context.Background(), command.Context{}, "worktree.editors", map[string]string{"refresh": "true"})
+	res, err := reg.Invoke(context.Background(), command.Context{}, "editor.list", map[string]string{"refresh": "true"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(res.Message, "BUNDLE ID") || !strings.Contains(res.Message, "dev.zed.Zed") {
 		t.Errorf("message = %q", res.Message)
 	}
-	if reqs := be.Requests(); len(reqs) != 1 || !proto.Equal(reqs[0], &v1.ListEditorAppsRequest{Refresh: true}) {
-		t.Errorf("requests = %v", reqs)
-	}
 	data.Answer("editor.list", pageapi.EditorListResult{Items: []pageapi.EditorApp{}})
-	if res, _ := reg.Invoke(context.Background(), command.Context{}, "worktree.editors", nil); !strings.Contains(res.Message, "no known editor app") {
+	if res, _ := reg.Invoke(context.Background(), command.Context{}, "editor.list", nil); !strings.Contains(res.Message, "no known editor app") {
 		t.Errorf("empty message = %q", res.Message)
 	}
-	if reqs := be.Requests(); len(reqs) != 1 {
-		t.Errorf("without --refresh it asked %v", reqs[1:])
+	var asked []string
+	for _, q := range data.Asked() {
+		asked = append(asked, q.ArgsJSON)
+	}
+	if want := []string{`{"refresh":true}`, `{}`}; !slices.Equal(asked, want) {
+		t.Errorf("read with %v, want %v", asked, want)
 	}
 }

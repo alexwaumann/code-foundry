@@ -397,7 +397,7 @@ type DictationModel struct
 DictationModel.Download *DictationDownload `json:"download,omitempty"`
 DictationModel.Downloaded bool `json:"downloaded"`
 DictationModel.Name string `json:"name"`
-DictationModel.SizeBytes int `json:"sizeBytes"`
+DictationModel.Size int `json:"size"`
 type DictationOpenSession struct
 DictationOpenSession.ID string `json:"id"`
 DictationOpenSession.StartedAt time.Time `json:"startedAt,omitzero"`
@@ -475,16 +475,17 @@ EditorApp.BundleID string `json:"bundleId"`
 EditorApp.Name string `json:"name"`
 EditorApp.Path string `json:"path"`
 type EditorIconArgs struct
-EditorIconArgs.Bundle string `json:"bundle"`
+EditorIconArgs.App string `json:"app"`
 type EditorListArgs struct
 EditorListArgs.Refresh bool `json:"refresh,omitempty"`
 type EditorListResult struct
 EditorListResult.Items []EditorApp `json:"items"`
 type EditorOpenArgs struct
 EditorOpenArgs embeds FileTarget
+EditorOpenArgs.App string `json:"app,omitempty"`
 EditorOpenArgs.Line int `json:"line,omitempty" min:"1"`
 type EmberArchive struct
-EmberArchive.At time.Time `json:"at,omitzero"`
+EmberArchive.ArchivedAt time.Time `json:"archivedAt,omitzero"`
 EmberArchive.ID string `json:"id"`
 EmberArchive.Messages int `json:"messages"`
 type EmberArchiveArgs struct
@@ -497,7 +498,7 @@ EmberArchivePage.Items []EmberArchivedMessage `json:"items"`
 EmberArchivePage.More bool `json:"more"`
 EmberArchivePage.Next string `json:"next,omitempty"`
 type EmberArchivedMessage struct
-EmberArchivedMessage.At time.Time `json:"at,omitzero"`
+EmberArchivedMessage.CreatedAt time.Time `json:"createdAt,omitzero"`
 EmberArchivedMessage.Text string `json:"text"`
 EmberArchivedMessage.User bool `json:"user"`
 type EmberBoardArgs struct
@@ -543,7 +544,7 @@ EmberFollowUpChange.RequestID string `json:"requestId,omitempty"`
 EmberFollowUpChange.Revision int `json:"revision,omitempty"`
 EmberFollowUpChange.Title string `json:"title,omitempty"`
 type EmberFollowUpEvent struct
-EmberFollowUpEvent.At time.Time `json:"at,omitzero"`
+EmberFollowUpEvent.CreatedAt time.Time `json:"createdAt,omitzero"`
 EmberFollowUpEvent.ItemID string `json:"itemId,omitempty"`
 EmberFollowUpEvent.Kind EmberFollowUpEventKind `json:"kind"`
 EmberFollowUpEvent.Text string `json:"text,omitempty"`
@@ -597,8 +598,8 @@ func (EmberMemoryKind) Values() []string
 type EmberMemoryListResult struct
 EmberMemoryListResult.Items []EmberMemory `json:"items"`
 type EmberMessage struct
-EmberMessage.At time.Time `json:"at,omitzero"`
 EmberMessage.Attachments []string `json:"attachments"`
+EmberMessage.CreatedAt time.Time `json:"createdAt,omitzero"`
 EmberMessage.ItemID string `json:"itemId"`
 EmberMessage.Kind EmberMessageKind `json:"kind,omitempty"`
 EmberMessage.RequestID string `json:"requestId,omitempty"`
@@ -626,8 +627,8 @@ EmberRecallResult.More bool `json:"more"`
 EmberRecallResult.Next string `json:"next,omitempty"`
 EmberRecallResult.Warning string `json:"warning,omitempty"`
 type EmberRecord struct
-EmberRecord.At time.Time `json:"at,omitzero"`
 EmberRecord.Branch string `json:"branch,omitempty"`
+EmberRecord.CreatedAt time.Time `json:"createdAt,omitzero"`
 EmberRecord.Detail string `json:"detail,omitempty"`
 EmberRecord.ItemID string `json:"itemId,omitempty"`
 EmberRecord.Kind EmberRecordKind `json:"kind"`
@@ -666,22 +667,6 @@ EmberRequestListArgs.To string `json:"to,omitempty"`
 type EmberRequestListResult struct
 EmberRequestListResult.Items []EmberRequest `json:"items"`
 EmberRequestListResult.More bool `json:"more"`
-type EmberResetBlocker struct
-EmberResetBlocker.Detail string `json:"detail"`
-EmberResetBlocker.ThreadID string `json:"threadId,omitempty"`
-EmberResetBlocker.Title string `json:"title"`
-type EmberResetSummary struct
-EmberResetSummary.Blockers []EmberResetBlocker `json:"blockers"`
-EmberResetSummary.Enabled bool `json:"enabled"`
-EmberResetSummary.FollowUps int `json:"followUps"`
-EmberResetSummary.Memories int `json:"memories"`
-EmberResetSummary.Messages int `json:"messages"`
-EmberResetSummary.Proposals int `json:"proposals"`
-EmberResetSummary.Questions int `json:"questions"`
-EmberResetSummary.Requests int `json:"requests"`
-EmberResetSummary.Tasks int `json:"tasks"`
-EmberResetSummary.ThreadID string `json:"threadId,omitempty"`
-EmberResetSummary.Timers int `json:"timers"`
 type EmberSearchArgs struct
 EmberSearchArgs.After string `json:"after,omitempty"`
 EmberSearchArgs.From string `json:"from,omitempty"`
@@ -741,8 +726,7 @@ EmberTeamMember.Depth int `json:"depth"`
 EmberTeamMember.ID string `json:"id"`
 EmberTeamMember.LastActivityAt time.Time `json:"lastActivityAt,omitzero"`
 EmberTeamMember.Name string `json:"name,omitempty"`
-EmberTeamMember.ReportStatus ThreadReportStatus `json:"reportStatus,omitempty"`
-EmberTeamMember.ReportSummary string `json:"reportSummary,omitempty"`
+EmberTeamMember.Report *ThreadReport `json:"report,omitempty"`
 EmberTeamMember.State ThreadState `json:"state,omitempty"`
 EmberTeamMember.Status ThreadStatus `json:"status,omitempty"`
 EmberTeamMember.StatusReason string `json:"statusReason,omitempty"`
@@ -757,10 +741,10 @@ EmberUnclosed has "report"
 EmberUnclosed has "pieces"
 func (EmberUnclosed) Values() []string
 type EmberUse struct
-EmberUse.At time.Time `json:"at,omitzero"`
 EmberUse.Calls int `json:"calls"`
 EmberUse.CostUSD float64 `json:"costUsd"`
 EmberUse.InputTokens int `json:"inputTokens"`
+EmberUse.LastUsedAt time.Time `json:"lastUsedAt,omitzero"`
 EmberUse.OutputTokens int `json:"outputTokens"`
 type EmberVersion struct
 EmberVersion.Branch string `json:"branch,omitempty"`
@@ -801,9 +785,7 @@ EmberWorker.ID string `json:"id"`
 EmberWorker.LastActivityAt time.Time `json:"lastActivityAt,omitzero"`
 EmberWorker.Name string `json:"name,omitempty"`
 EmberWorker.Removed bool `json:"removed"`
-EmberWorker.ReportAt time.Time `json:"reportAt,omitzero"`
-EmberWorker.ReportStatus ThreadReportStatus `json:"reportStatus,omitempty"`
-EmberWorker.ReportSummary string `json:"reportSummary,omitempty"`
+EmberWorker.Report *ThreadReport `json:"report,omitempty"`
 EmberWorker.Saved bool `json:"saved"`
 EmberWorker.Setup *EmberWorkerSetup `json:"setup,omitempty"`
 EmberWorker.State ThreadState `json:"state,omitempty"`
@@ -1094,17 +1076,17 @@ MCPServer.Name string `json:"name"`
 MCPServer.Scope string `json:"scope,omitempty"`
 MCPServer.ServerName string `json:"serverName,omitempty"`
 MCPServer.Source string `json:"source,omitempty"`
-MCPServer.Status MCPServerStatus `json:"status"`
+MCPServer.State MCPServerState `json:"state"`
 MCPServer.Tools []MCPTool `json:"tools"`
 MCPServer.Transport MCPTransport `json:"transport,omitempty"`
 MCPServer.Version string `json:"version,omitempty"`
-type MCPServerStatus string
-MCPServerStatus has "connected"
-MCPServerStatus has "failed"
-MCPServerStatus has "needs-auth"
-MCPServerStatus has "pending"
-MCPServerStatus has "disabled"
-func (MCPServerStatus) Values() []string
+type MCPServerState string
+MCPServerState has "connected"
+MCPServerState has "failed"
+MCPServerState has "needs-auth"
+MCPServerState has "pending"
+MCPServerState has "disabled"
+func (MCPServerState) Values() []string
 type MCPTool struct
 MCPTool.Description string `json:"description,omitempty"`
 MCPTool.Destructive bool `json:"destructive,omitempty"`
@@ -1220,7 +1202,7 @@ Notification.Seen bool `json:"seen,omitempty"`
 Notification.ShowAt time.Time `json:"showAt,omitzero"`
 Notification.SnoozedUntil time.Time `json:"snoozedUntil,omitzero"`
 Notification.Source string `json:"source"`
-Notification.Status NotificationStatus `json:"status"`
+Notification.State NotificationState `json:"state"`
 Notification.ThreadID string `json:"threadId,omitempty"`
 Notification.TimeSensitive bool `json:"timeSensitive,omitempty"`
 Notification.Title string `json:"title"`
@@ -1253,14 +1235,14 @@ func (NotificationLevel) Values() []string
 type NotificationListArgs struct
 NotificationListArgs.After string `json:"after,omitempty"`
 NotificationListArgs.Closed int32 `json:"closed,omitempty" min:"0"`
-type NotificationStatus string
-NotificationStatus has "shown"
-NotificationStatus has "snoozed"
-NotificationStatus has "scheduled"
-NotificationStatus has "dismissed"
-NotificationStatus has "withdrawn"
-NotificationStatus has "resolved"
-func (NotificationStatus) Values() []string
+type NotificationState string
+NotificationState has "shown"
+NotificationState has "snoozed"
+NotificationState has "scheduled"
+NotificationState has "dismissed"
+NotificationState has "withdrawn"
+NotificationState has "resolved"
+func (NotificationState) Values() []string
 type Notifications struct
 Notifications.Closed *ClosedNotifications `json:"closed,omitempty"`
 Notifications.Items []Notification `json:"items"`
@@ -1314,9 +1296,6 @@ PRFileArgs.Path string `json:"path"`
 type PRImageArgs struct
 PRImageArgs embeds PullRequestTarget
 PRImageArgs.URL string `json:"url"`
-type PRLinkOpenArgs struct
-PRLinkOpenArgs embeds PullRequestTarget
-PRLinkOpenArgs.URL string `json:"url"`
 type PRMergeArgs struct
 PRMergeArgs embeds PullRequestTarget
 PRMergeArgs.DeleteBranch bool `json:"deleteBranch,omitempty"`
@@ -1335,8 +1314,6 @@ PRReviewRequestArgs.Requested *bool `json:"requested,omitempty"`
 type PRReviewersArgs struct
 PRReviewersArgs embeds PullRequestTarget
 PRReviewersArgs.Query string `json:"query,omitempty"`
-type PRSearchOpenArgs struct
-PRSearchOpenArgs.Kind ProjectSearch `json:"kind"`
 type PRThreadTaskArgs struct
 PRThreadTaskArgs embeds PullRequestTarget
 PRThreadTaskArgs.Kind PullRequestTaskKind `json:"kind"`
@@ -1494,11 +1471,11 @@ PluginLog.Path string `json:"path"`
 type PluginLogLevel string
 PluginLogLevel has "debug"
 PluginLogLevel has "info"
-PluginLogLevel has "warn"
+PluginLogLevel has "warning"
 PluginLogLevel has "error"
 func (PluginLogLevel) Values() []string
 type PluginLogLine struct
-PluginLogLine.At time.Time `json:"at,omitzero"`
+PluginLogLine.CreatedAt time.Time `json:"createdAt,omitzero"`
 PluginLogLine.Level PluginLogLevel `json:"level,omitempty"`
 PluginLogLine.Seq int32 `json:"seq"`
 PluginLogLine.Source PluginLogSource `json:"source"`
@@ -1671,10 +1648,6 @@ ProjectRefs.Items []GitRef `json:"items"`
 ProjectRefs.More bool `json:"more"`
 ProjectRefs.Next string `json:"next,omitempty"`
 ProjectRefs.Total int `json:"total"`
-type ProjectSearch string
-ProjectSearch has "open"
-ProjectSearch has "merged"
-func (ProjectSearch) Values() []string
 type ProjectSummary struct
 ProjectSummary.DefaultBranch string `json:"defaultBranch,omitempty"`
 ProjectSummary.Error string `json:"error,omitempty"`
@@ -1813,11 +1786,6 @@ PullRequestLabel.Name string `json:"name"`
 type PullRequestLabels struct
 PullRequestLabels.Items []PullRequestLabel `json:"items"`
 PullRequestLabels.More bool `json:"more"`
-type PullRequestOwner struct
-PullRequestOwner.ThreadID string `json:"threadId"`
-type PullRequestOwnerArgs struct
-PullRequestOwnerArgs embeds PullRequestTarget
-PullRequestOwnerArgs.ID string `json:"id"`
 type PullRequestReviewThread struct
 PullRequestReviewThread.Comments PullRequestComments `json:"comments"`
 PullRequestReviewThread.ID string `json:"id"`
@@ -1978,12 +1946,6 @@ type Reviews struct
 Reviews.Items []Review `json:"items"`
 Reviews.More bool `json:"more"`
 Reviews.Total *int32 `json:"total,omitempty"`
-type SearchActivityState struct
-SearchActivityState.Running int `json:"running"`
-SearchActivityState.RunningID string `json:"runningId,omitempty"`
-SearchActivityState.UnseenHits int `json:"unseenHits"`
-SearchActivityState.UnseenID string `json:"unseenId,omitempty"`
-SearchActivityState.UnseenStatus SearchStatus `json:"unseenStatus,omitempty"`
 type SearchArgs struct
 SearchArgs.ID string `json:"id"`
 type SearchEntry struct
@@ -2002,7 +1964,7 @@ SearchEntry.Model string `json:"model,omitempty"`
 SearchEntry.PromotedThreadID string `json:"promotedThreadId,omitempty"`
 SearchEntry.Query string `json:"query"`
 SearchEntry.Searches int `json:"searches"`
-SearchEntry.Status SearchStatus `json:"status,omitempty"`
+SearchEntry.State SearchState `json:"state,omitempty"`
 SearchEntry.Steps []SearchStep `json:"steps"`
 SearchEntry.ThreadsRead int `json:"threadsRead"`
 SearchEntry.Unseen bool `json:"unseen"`
@@ -2010,7 +1972,7 @@ type SearchHistory struct
 SearchHistory.Items []SearchEntry `json:"items"`
 type SearchHit struct
 SearchHit.Archived bool `json:"archived"`
-SearchHit.ItemCreatedAt time.Time `json:"itemCreatedAt,omitzero"`
+SearchHit.CreatedAt time.Time `json:"createdAt,omitzero"`
 SearchHit.ItemID string `json:"itemId"`
 SearchHit.N int `json:"n"`
 SearchHit.Opened bool `json:"opened"`
@@ -2030,12 +1992,12 @@ SearchSpeaker has "user"
 SearchSpeaker has "assistant"
 SearchSpeaker has "question"
 func (SearchSpeaker) Values() []string
-type SearchStatus string
-SearchStatus has "running"
-SearchStatus has "done"
-SearchStatus has "failed"
-SearchStatus has "cancelled"
-func (SearchStatus) Values() []string
+type SearchState string
+SearchState has "running"
+SearchState has "done"
+SearchState has "failed"
+SearchState has "cancelled"
+func (SearchState) Values() []string
 type SearchStep struct
 SearchStep.Done bool `json:"done"`
 SearchStep.Failed bool `json:"failed"`
@@ -2055,12 +2017,12 @@ SearchStepKind has "other"
 func (SearchStepKind) Values() []string
 type SentPrompt struct
 SentPrompt.ComposerText string `json:"composerText,omitempty"`
-SentPrompt.Cut bool `json:"cut,omitempty"`
+SentPrompt.CreatedAt time.Time `json:"createdAt,omitzero"`
 SentPrompt.ItemID string `json:"itemId"`
-SentPrompt.SentAt time.Time `json:"sentAt,omitzero"`
 SentPrompt.Text string `json:"text"`
 SentPrompt.ThreadID string `json:"threadId"`
 SentPrompt.ThreadName string `json:"threadName,omitempty"`
+SentPrompt.Truncated bool `json:"truncated,omitempty"`
 type SettingData json.RawMessage
 func (SettingData) MarshalJSON() ([]byte, error)
 func (*SettingData) UnmarshalJSON(data []byte) error
@@ -2176,12 +2138,16 @@ SkillSearchArgs.After string `json:"after,omitempty"`
 SkillSearchArgs.Kind SkillKind `json:"kind,omitempty"`
 SkillSearchArgs.Limit int `json:"limit,omitempty" min:"1"`
 SkillSearchArgs.Query string `json:"query,omitempty"`
-SkillSearchArgs.Tier SkillTier `json:"tier,omitempty"`
+SkillSearchArgs.Tier SkillSearchTier `json:"tier,omitempty"`
 type SkillSearchResult struct
 SkillSearchResult.Items []SkillEntry `json:"items"`
 SkillSearchResult.More bool `json:"more"`
 SkillSearchResult.Next string `json:"next,omitempty"`
 SkillSearchResult.Total int32 `json:"total"`
+type SkillSearchTier string
+SkillSearchTier has "enterprise"
+SkillSearchTier has "community"
+func (SkillSearchTier) Values() []string
 type SkillTier string
 SkillTier has "public"
 SkillTier has "enterprise"
@@ -2249,11 +2215,18 @@ func (TerminalKind) Values() []string
 type TerminalLabel struct
 TerminalLabel.Name string `json:"name"`
 TerminalLabel.Value string `json:"value"`
+type TerminalListArgs struct
+TerminalListArgs.Plugin string `json:"plugin,omitempty"`
 type TerminalListResult struct
 TerminalListResult.Items []Terminal `json:"items"`
 type TerminalNewArgs struct
 TerminalNewArgs.Cwd string `json:"cwd,omitempty"`
+TerminalNewArgs.Focus *bool `json:"focus,omitempty"`
+TerminalNewArgs.Run string `json:"run,omitempty"`
 TerminalNewArgs.Thread string `json:"thread,omitempty"`
+type TerminalOpenArgs struct
+TerminalOpenArgs.Focus *bool `json:"focus,omitempty"`
+TerminalOpenArgs.ID string `json:"id"`
 type TerminalRows struct
 TerminalRows.Before int `json:"before,omitempty"`
 TerminalRows.End int `json:"end"`
@@ -2278,11 +2251,11 @@ TextFileMatch.Lines TextLineMatches `json:"lines"`
 TextFileMatch.Path string `json:"path"`
 TextFileMatch.ProjectID string `json:"projectId"`
 type TextLineMatch struct
-TextLineMatch.CutEnd bool `json:"cutEnd"`
-TextLineMatch.CutStart bool `json:"cutStart"`
 TextLineMatch.Line int `json:"line"`
 TextLineMatch.Ranges []TextRange `json:"ranges"`
 TextLineMatch.Text string `json:"text"`
+TextLineMatch.TruncatedEnd bool `json:"truncatedEnd"`
+TextLineMatch.TruncatedStart bool `json:"truncatedStart"`
 type TextLineMatches struct
 TextLineMatches.Items []TextLineMatch `json:"items"`
 TextLineMatches.More bool `json:"more"`
@@ -2390,7 +2363,7 @@ ThreadAgent.ParentID string `json:"parentId,omitempty"`
 ThreadAgent.ResumedAt time.Time `json:"resumedAt,omitzero"`
 ThreadAgent.SpawnDepth int32 `json:"spawnDepth"`
 ThreadAgent.StartedAt time.Time `json:"startedAt,omitzero"`
-ThreadAgent.Status ThreadAgentStatus `json:"status"`
+ThreadAgent.State ThreadAgentState `json:"state"`
 ThreadAgent.Summary string `json:"summary,omitempty"`
 ThreadAgent.ToolUseID string `json:"toolUseId,omitempty"`
 ThreadAgent.ToolUses int `json:"toolUses,omitempty"`
@@ -2398,11 +2371,11 @@ ThreadAgent.Unpriced bool `json:"unpriced,omitempty"`
 ThreadAgent.Usage *ThreadTokens `json:"usage,omitempty"`
 type ThreadAgentList struct
 ThreadAgentList.Items []ThreadAgent `json:"items"`
-type ThreadAgentStatus string
-ThreadAgentStatus has "running"
-ThreadAgentStatus has "done"
-ThreadAgentStatus has "failed"
-func (ThreadAgentStatus) Values() []string
+type ThreadAgentState string
+ThreadAgentState has "running"
+ThreadAgentState has "done"
+ThreadAgentState has "failed"
+func (ThreadAgentState) Values() []string
 type ThreadArchiveArgs struct
 ThreadArchiveArgs embeds OnThread
 ThreadArchiveArgs.Archived *bool `json:"archived,omitempty"`
@@ -2427,7 +2400,7 @@ ThreadCheckoutDetails.Git bool `json:"git,omitempty"`
 ThreadCheckoutDetails.Instructions string `json:"instructions,omitempty"`
 ThreadCheckoutDetails.Missing bool `json:"missing,omitempty"`
 ThreadCheckoutDetails.Moved bool `json:"moved,omitempty"`
-ThreadCheckoutDetails.Own bool `json:"worktreeMode,omitempty"`
+ThreadCheckoutDetails.Own bool `json:"createdWorktree,omitempty"`
 ThreadCheckoutDetails.Path string `json:"path,omitempty"`
 ThreadCheckoutDetails.Primary bool `json:"primary,omitempty"`
 ThreadCheckoutDetails.ProjectID string `json:"projectId"`
@@ -2521,6 +2494,9 @@ type ThreadNameMatches struct
 ThreadNameMatches.Items []ThreadNameMatch `json:"items"`
 ThreadNameMatches.More bool `json:"more"`
 ThreadNameMatches.Total int32 `json:"total"`
+type ThreadOpenArgs struct
+ThreadOpenArgs.Focus *bool `json:"focus,omitempty"`
+ThreadOpenArgs.ID string `json:"id"`
 type ThreadPendingArgs struct
 ThreadPendingArgs.ID string `json:"id,omitempty"`
 type ThreadPinArgs struct
@@ -2549,7 +2525,7 @@ type ThreadRenameArgs struct
 ThreadRenameArgs embeds OnThread
 ThreadRenameArgs.Name string `json:"name"`
 type ThreadReport struct
-ThreadReport.At time.Time `json:"at,omitzero"`
+ThreadReport.CreatedAt time.Time `json:"createdAt,omitzero"`
 ThreadReport.Data json.RawMessage `json:"data,omitempty"`
 ThreadReport.Stale bool `json:"stale,omitempty"`
 ThreadReport.Status ThreadReportStatus `json:"status"`
@@ -2568,7 +2544,7 @@ ThreadRequest.BlockedPath string `json:"blockedPath,omitempty"`
 ThreadRequest.Description string `json:"description,omitempty"`
 ThreadRequest.DisplayName string `json:"displayName,omitempty"`
 ThreadRequest.Input string `json:"input,omitempty"`
-ThreadRequest.InputCut bool `json:"inputCut,omitempty"`
+ThreadRequest.InputTruncated bool `json:"inputTruncated,omitempty"`
 ThreadRequest.Kind ThreadRequestKind `json:"kind"`
 ThreadRequest.PassedUp *PassedUpRequest `json:"passedUp,omitempty"`
 ThreadRequest.Plan string `json:"plan,omitempty"`
@@ -2598,8 +2574,8 @@ ThreadRetry.RetryAt time.Time `json:"retryAt,omitzero"`
 type ThreadSearchArgs struct
 ThreadSearchArgs.Children Inclusion `json:"children,omitempty"`
 ThreadSearchArgs.Limit *int32 `json:"limit,omitempty" min:"1"`
-ThreadSearchArgs.Owned Inclusion `json:"owned,omitempty"`
 ThreadSearchArgs.PerThread *int32 `json:"perThread,omitempty" min:"1"`
+ThreadSearchArgs.Plugin string `json:"plugin,omitempty"`
 ThreadSearchArgs.Projects []string `json:"projects,omitempty"`
 ThreadSearchArgs.Query string `json:"query"`
 ThreadSearchArgs.Subagents Inclusion `json:"subagents,omitempty"`
@@ -2631,9 +2607,9 @@ ThreadSetupStep.Kind ThreadSetupStepKind `json:"kind"`
 ThreadSetupStep.ProjectID string `json:"projectId,omitempty"`
 ThreadSetupStep.ProjectName string `json:"projectName,omitempty"`
 ThreadSetupStep.Ref string `json:"ref,omitempty"`
-ThreadSetupStep.RefAt time.Time `json:"refAt,omitzero"`
+ThreadSetupStep.RefCommittedAt time.Time `json:"refCommittedAt,omitzero"`
 ThreadSetupStep.StartedAt time.Time `json:"startedAt,omitzero"`
-ThreadSetupStep.Status ThreadSetupStepStatus `json:"status"`
+ThreadSetupStep.State ThreadSetupStepState `json:"state"`
 ThreadSetupStep.Warning string `json:"warning,omitempty"`
 type ThreadSetupStepKind string
 ThreadSetupStepKind has "name"
@@ -2641,13 +2617,13 @@ ThreadSetupStepKind has "fetch"
 ThreadSetupStepKind has "worktree"
 ThreadSetupStepKind has "start"
 func (ThreadSetupStepKind) Values() []string
-type ThreadSetupStepStatus string
-ThreadSetupStepStatus has "pending"
-ThreadSetupStepStatus has "running"
-ThreadSetupStepStatus has "done"
-ThreadSetupStepStatus has "warning"
-ThreadSetupStepStatus has "failed"
-func (ThreadSetupStepStatus) Values() []string
+type ThreadSetupStepState string
+ThreadSetupStepState has "pending"
+ThreadSetupStepState has "running"
+ThreadSetupStepState has "done"
+ThreadSetupStepState has "warning"
+ThreadSetupStepState has "failed"
+func (ThreadSetupStepState) Values() []string
 type ThreadSnoozeEvent struct
 ThreadSnoozeEvent.Args []NameValue `json:"args"`
 ThreadSnoozeEvent.Condition ThreadSubscriptionCondition `json:"condition,omitempty"`
@@ -2782,11 +2758,11 @@ type ThreadUsageArgs struct
 ThreadUsageArgs.Agent string `json:"agent,omitempty"`
 ThreadUsageArgs.ID string `json:"id,omitempty"`
 ThreadUsageArgs.Since string `json:"since,omitempty"`
-type ToolCallStatus string
-ToolCallStatus has "running"
-ToolCallStatus has "done"
-ToolCallStatus has "failed"
-func (ToolCallStatus) Values() []string
+type ToolCallState string
+ToolCallState has "running"
+ToolCallState has "done"
+ToolCallState has "failed"
+func (ToolCallState) Values() []string
 type TranscriptArgs struct
 TranscriptArgs.After string `json:"after,omitempty"`
 TranscriptArgs.Agent string `json:"agent,omitempty"`
@@ -2806,7 +2782,6 @@ type TranscriptItem struct
 TranscriptItem.APIError bool `json:"apiError,omitempty"`
 TranscriptItem.Compaction *Compaction `json:"compaction,omitempty"`
 TranscriptItem.CreatedAt time.Time `json:"createdAt,omitzero"`
-TranscriptItem.Cut bool `json:"cut,omitempty"`
 TranscriptItem.HTML *TranscriptHTML `json:"html,omitempty"`
 TranscriptItem.ID string `json:"id"`
 TranscriptItem.Kind TranscriptItemKind `json:"kind"`
@@ -2819,6 +2794,7 @@ TranscriptItem.Streaming bool `json:"streaming,omitempty"`
 TranscriptItem.Text string `json:"text,omitempty"`
 TranscriptItem.Theme *TranscriptTheme `json:"theme,omitempty"`
 TranscriptItem.Tool *TranscriptTool `json:"tool,omitempty"`
+TranscriptItem.Truncated bool `json:"truncated,omitempty"`
 TranscriptItem.Turn *TranscriptTurn `json:"turn,omitempty"`
 TranscriptItem.UpdatedAt time.Time `json:"updatedAt,omitzero"`
 type TranscriptItemKind string
@@ -2876,7 +2852,7 @@ TranscriptTool.Input string `json:"input,omitempty"`
 TranscriptTool.Name string `json:"name"`
 TranscriptTool.Output string `json:"output,omitempty"`
 TranscriptTool.Result string `json:"result,omitempty"`
-TranscriptTool.Status ToolCallStatus `json:"status"`
+TranscriptTool.State ToolCallState `json:"state"`
 TranscriptTool.ToolUseID string `json:"toolUseId"`
 type TranscriptTurn struct
 TranscriptTurn.CostUSD *float64 `json:"costUsd,omitempty"`
@@ -2983,8 +2959,8 @@ WorkspaceSummary.DefaultPrimary string `json:"defaultPrimary,omitempty"`
 WorkspaceSummary.ID string `json:"id"`
 WorkspaceSummary.Instructions string `json:"instructions,omitempty"`
 WorkspaceSummary.ManagedDir string `json:"managedDir,omitempty"`
-WorkspaceSummary.Members []string `json:"members"`
 WorkspaceSummary.Name string `json:"name"`
+WorkspaceSummary.ProjectIDs []string `json:"projectIds"`
 WorkspaceSummary.RootMissing bool `json:"rootMissing,omitempty"`
 WorkspaceSummary.RootPath string `json:"rootPath,omitempty"`
 WorkspaceSummary.Skills []string `json:"skills"`
@@ -3071,9 +3047,8 @@ var EmberMemoryList = watch[None, EmberMemoryListResult]("ember.memory.list", An
 var EmberRecall = read[EmberRecallArgs, EmberRecallResult]("ember.recall", AnyPage)
 var EmberRequestList = watch[EmberRequestListArgs, EmberRequestListResult]("ember.request.list", AnyPage)
 var EmberRequestMessages = watch[EmberSearchArgs, EmberMessagePage]("ember.request.messages", AnyPage)
-var EmberResetReview = read[None, EmberResetSummary]("ember.reset.review", AnyPage)
 var EmberStatus = watch[None, EmberState]("ember.status", AnyPage)
-var EmberTask = watch[EmberTaskArgs, EmberTaskSummary]("ember.task", AnyPage)
+var EmberTask = watch[EmberTaskArgs, EmberTaskSummary]("ember.task.get", AnyPage)
 var EmberTaskVersion = read[EmberVersionArgs, EmberVersionFiles]("ember.task.version", AnyPage)
 var EmberTaskVersionFile = read[EmberVersionFileArgs, EmberVersionFile]("ember.task.version.file", AnyPage)
 var EmberTaskVersions = watch[EmberTaskArgs, EmberVersionListResult]("ember.task.versions", AnyPage)
@@ -3103,7 +3078,6 @@ var NotificationGet = watch[NotificationArgs, Notification]("notification.get", 
 var NotificationList = watch[NotificationListArgs, Notifications]("notification.list", AnyPage)
 var PRAutoMerge = action[PRAutoMergeArgs, None]("pr.auto-merge", AnyPage)
 var PRBranch = watch[PRBranchArgs, BranchPullRequests]("pr.branch", AnyPage)
-var PRBranchCopy = navigation[PullRequestRevision, None]("pr.branch.copy", AnyPage)
 var PRCheckbox = action[PRCheckboxArgs, None]("pr.checkbox", AnyPage)
 var PRChecks = watch[PRChecksArgs, PullRequestChecks]("pr.checks", AnyPage)
 var PRClose = action[PullRequestTarget, None]("pr.close", AnyPage)
@@ -3115,10 +3089,7 @@ var PRDiffShow = navigation[PRDiffShowArgs, NavigationResult]("pr.diff.show", An
 var PRDraft = action[PullRequestTarget, None]("pr.draft", AnyPage)
 var PRFile = readFixed[PRFileArgs, PullRequestFile]("pr.file", AnyPage)
 var PRGet = watch[PullRequestTarget, PullRequest]("pr.get", AnyPage)
-var PRGithubOpen = navigation[PullRequestTarget, None]("pr.github.open", AnyPage)
 var PRImage = read[PRImageArgs, PullRequestImage]("pr.image", AnyPage)
-var PRLinkCopy = navigation[PullRequestTarget, None]("pr.link.copy", AnyPage)
-var PRLinkOpen = navigation[PRLinkOpenArgs, None]("pr.link.open", AnyPage)
 var PRMerge = action[PRMergeArgs, *MergeOutcome]("pr.merge", AnyPage)
 var PRReady = action[PullRequestTarget, None]("pr.ready", AnyPage)
 var PRRefresh = action[PullRequestTarget, None]("pr.refresh", AnyPage)
@@ -3127,7 +3098,6 @@ var PRRevert = action[PullRequestTarget, *RevertOutcome]("pr.revert", AnyPage)
 var PRReview = action[PRReviewArgs, *ReviewOutcome]("pr.review", AnyPage)
 var PRReviewRequest = action[PRReviewRequestArgs, None]("pr.review.request", AnyPage)
 var PRReviewers = watch[PRReviewersArgs, ReviewerCandidates]("pr.reviewers", AnyPage)
-var PRSearchOpen = navigation[PRSearchOpenArgs, None]("pr.search.open", AnyPage)
 var PRShow = navigation[PullRequestTarget, NavigationResult]("pr.show", AnyPage)
 var PRThreadAsk = navigation[PullRequestTarget, None]("pr.thread.ask", AnyPage)
 var PRThreadExplain = navigation[PullRequestTarget, None]("pr.thread.explain", AnyPage)
@@ -3150,7 +3120,6 @@ var ProjectPublishOwners = read[PublishOwnersArgs, PublishOwners]("project.publi
 var RepoActivity = watch[RepoArgs, RepositoryActivity]("repo.activity", AnyPage)
 var RepoGet = read[RepoArgs, GitHubRepository]("repo.get", AnyPage)
 var RepoSearch = read[RepoSearchArgs, GitHubRepositories]("repo.search", AnyPage)
-var SearchActivity = watch[None, SearchActivityState]("search.activity", AnyPage)
 var SearchGet = watch[SearchArgs, SearchEntry]("search.get", AnyPage)
 var SearchRecent = watch[None, SearchHistory]("search.recent", AnyPage)
 var SettingsFile = watch[None, SettingsFileState]("settings.file", AnyPage)
@@ -3161,9 +3130,9 @@ var SkillRegistries = watch[None, MarketplaceList]("skill.registries", AnyPage)
 var SkillSearch = watch[SkillSearchArgs, SkillSearchResult]("skill.search", AnyPage)
 var SurfaceOpen = navigation[SurfaceOpenArgs, NavigationResult]("surface.open", InstalledPlugin)
 var TerminalGet = watch[TerminalTarget, Terminal]("terminal.get", AnyPage)
-var TerminalList = watch[None, TerminalListResult]("terminal.list", AnyPage)
+var TerminalList = watch[TerminalListArgs, TerminalListResult]("terminal.list", AnyPage)
 var TerminalNew = action[TerminalNewArgs, *Terminal]("terminal.new", AnyPage)
-var TerminalOpen = navigation[TerminalTarget, NavigationResult]("terminal.open", AnyPage)
+var TerminalOpen = navigation[TerminalOpenArgs, NavigationResult]("terminal.open", AnyPage)
 var TerminalText = watch[TerminalTextArgs, TerminalRows]("terminal.text", AnyPage)
 var ThemeCheck = watch[ThemeArgs, ThemeContrast]("theme.check", AnyPage)
 var ThemeGet = watch[ThemeArgs, Theme]("theme.get", AnyPage)
@@ -3178,16 +3147,15 @@ var ThreadGet = watch[ThreadGetArgs, ThreadSummary]("thread.get", AnyPage)
 var ThreadItem = read[ThreadItemArgs, TranscriptItem]("thread.item", AnyPage)
 var ThreadList = watch[ThreadFilter, ThreadListResult]("thread.list", AnyPage)
 var ThreadMCP = watch[ThreadIDArgs, ThreadMCPStatus]("thread.mcp", AnyPage)
-var ThreadOpen = navigation[ThreadIDArgs, NavigationResult]("thread.open", AnyPage)
+var ThreadOpen = navigation[ThreadOpenArgs, NavigationResult]("thread.open", AnyPage)
 var ThreadPending = watch[ThreadPendingArgs, PendingRequests]("thread.pending", AnyPage)
 var ThreadPin = action[ThreadPinArgs, None]("thread.pin", LinkedThread)
 var ThreadPlacement = read[ThreadPlacementArgs, PlacementReport]("thread.placement", AnyPage)
 var ThreadPrompts = read[ThreadPromptsArgs, PromptList]("thread.prompts", AnyPage)
-var ThreadPullRequestOwner = read[PullRequestOwnerArgs, PullRequestOwner]("thread.pull-request-owner", AnyPage)
 var ThreadRemoved = watch[None, RemovedThreads]("thread.removed", AnyPage)
 var ThreadRename = action[ThreadRenameArgs, None]("thread.rename", LinkedThread)
 var ThreadSearch = read[ThreadSearchArgs, ThreadSearchResult]("thread.search", AnyPage)
-var ThreadSnoozeEvents = read[ThreadIDArgs, SnoozeChoices]("thread.snooze-events", AnyPage)
+var ThreadSnoozeEvents = read[ThreadIDArgs, SnoozeChoices]("thread.snooze.events", AnyPage)
 var ThreadSubscriptions = watch[ThreadSubscriptionsArgs, ThreadSubscriptionList]("thread.subscriptions", AnyPage)
 var ThreadTranscript = watch[TranscriptArgs, TranscriptPage]("thread.transcript", AnyPage)
 var ThreadUsage = watch[ThreadUsageArgs, UsageReport]("thread.usage", AnyPage)

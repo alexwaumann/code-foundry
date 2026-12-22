@@ -209,7 +209,7 @@ func pageError(err error) error {
 	case errors.Is(err, page.ErrGuarded), errors.Is(err, page.ErrRefused):
 		code = connect.CodePermissionDenied
 	case errors.Is(err, page.ErrArtifactTooLarge), errors.Is(err, page.ErrStorageFull):
-		code = connect.CodeResourceExhausted
+		return tooLarge(err)
 	case errors.Is(err, page.ErrUnverifiedArtifact), errors.Is(err, page.ErrStaleTrust):
 		code = connect.CodeFailedPrecondition
 	case errors.Is(err, context.Canceled):

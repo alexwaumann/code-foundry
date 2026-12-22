@@ -138,7 +138,7 @@ func TestRenderPagesSkill(t *testing.T) {
 			t.Errorf("errors-and-limits.md does not say what to do on %s", code)
 		}
 	}
-	// Reads it calls read-only are read-only.
+	// Reads it names are reads of cf.read and cf.watch.
 	readOnly := map[string]bool{}
 	args := map[string][]string{}
 	for _, c := range src.Commands {
@@ -148,9 +148,9 @@ func TestRenderPagesSkill(t *testing.T) {
 			args[c.GetName()] = append(args[c.GetName()], a.GetName())
 		}
 	}
-	for _, v := range []string{"thread.get", "thread.list", "usage.show", "pr.checks", "settings.get"} {
-		if !readOnly[v] || !strings.Contains(body, v) {
-			t.Errorf("%s is named as a read but is not read-only (or not named)", v)
+	for _, v := range []string{"thread.get", "thread.list", "pr.checks", "settings.get"} {
+		if op, ok := pageapi.Lookup(v); !ok || op.Kind != pageapi.Read || !strings.Contains(body, v) {
+			t.Errorf("%s is named as a read but is none (or not named)", v)
 		}
 	}
 
@@ -163,6 +163,10 @@ func TestRenderPagesSkill(t *testing.T) {
 			known, ok := args[verb]
 			if !ok {
 				t.Errorf("%s: cf.run(%q): no such verb", f, verb)
+				continue
+			}
+			if op, is := pageapi.Lookup(verb); is && op.Needs != pageapi.InstalledPlugin && !strings.HasSuffix(f, "earlier-pages.md") {
+				t.Errorf("%s: cf.run(%q) is refused: it is an operation", f, verb)
 				continue
 			}
 			for _, k := range argKey.FindAllStringSubmatch(obj, -1) {

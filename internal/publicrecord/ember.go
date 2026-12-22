@@ -35,7 +35,7 @@ func EmberTask(t ember.Task, all []ember.Task) pageapi.EmberTaskSummary {
 	if w := t.Thread; w != nil {
 		out.Thread = &pageapi.EmberWorker{
 			ID: w.ID, Name: w.Name, State: threadState(w.State), Status: threadStatus(w.Status), StatusReason: w.StatusReason,
-			ReportStatus: reportStatus(w.Report.Status), ReportSummary: w.Report.Summary, ReportAt: In(w.Report.At, time.UTC),
+			Report:    emberReport(w.Report, w.ReportStale),
 			CreatedAt: In(w.CreatedAt, time.UTC), LastActivityAt: In(w.LastActivityAt, time.UTC), Archived: w.Archived, Saved: w.Saved, Removed: w.Removed,
 			DescendantsWorking: w.Team.Working, DescendantsWaiting: w.Team.Waiting,
 			Descendants: pageapi.EmberTeam{Items: []pageapi.EmberTeamMember{}, More: w.Team.Total > len(w.Team.Members), Total: w.Team.Total},
@@ -46,11 +46,19 @@ func EmberTask(t ember.Task, all []ember.Task) pageapi.EmberTaskSummary {
 		for _, m := range w.Team.Members {
 			out.Thread.Descendants.Items = append(out.Thread.Descendants.Items, pageapi.EmberTeamMember{
 				ID: m.ID, Name: m.Name, State: threadState(m.State), Status: threadStatus(m.Status), StatusReason: m.StatusReason,
-				ReportStatus: reportStatus(m.Report.Status), ReportSummary: m.Report.Summary, LastActivityAt: In(m.LastActivityAt, time.UTC), Depth: m.Depth,
+				Report: emberReport(m.Report, m.ReportStale), LastActivityAt: In(m.LastActivityAt, time.UTC), Depth: m.Depth,
 			})
 		}
 	}
 	return out
+}
+
+// emberReport is what a thread of a task reported, nil for nothing.
+func emberReport(r thread.Report, stale bool) *pageapi.ThreadReport {
+	if r.Status == thread.ReportNone {
+		return nil
+	}
+	return &pageapi.ThreadReport{Status: reportStatus(r.Status), Summary: r.Summary, Data: ReportData(r.Data), CreatedAt: In(r.At, time.UTC), Stale: stale}
 }
 
 // EmberBoard is ember.board: the tasks that b shows and Ember's timers.
@@ -98,7 +106,7 @@ func EmberRequest(r ember.Request) pageapi.EmberRequest {
 // EmberMessage is a message of the user's to Ember.
 func EmberMessage(m ember.RequestMessage) pageapi.EmberMessage {
 	return pageapi.EmberMessage{
-		ItemID: m.ItemID, At: In(m.At, time.UTC), Text: m.Text, Attachments: orEmpty(m.Attachments), RequestID: m.RequestID, TaskID: m.TaskID,
+		ItemID: m.ItemID, CreatedAt: In(m.At, time.UTC), Text: m.Text, Attachments: orEmpty(m.Attachments), RequestID: m.RequestID, TaskID: m.TaskID,
 		Kind: Closed[pageapi.EmberMessageKind](m.Kind),
 	}
 }
@@ -107,7 +115,7 @@ func EmberMessage(m ember.RequestMessage) pageapi.EmberMessage {
 func EmberFollowUp(f ember.FollowUp, loc *time.Location) pageapi.EmberFollowUp {
 	events := make([]pageapi.EmberFollowUpEvent, len(f.Events))
 	for j, e := range f.Events {
-		events[j] = pageapi.EmberFollowUpEvent{At: In(e.At, loc), Kind: Closed[pageapi.EmberFollowUpEventKind](e.Kind), Text: e.Text, ItemID: e.ItemID}
+		events[j] = pageapi.EmberFollowUpEvent{CreatedAt: In(e.At, loc), Kind: Closed[pageapi.EmberFollowUpEventKind](e.Kind), Text: e.Text, ItemID: e.ItemID}
 	}
 	return pageapi.EmberFollowUp{
 		ID: f.ID, RequestID: f.RequestID, Title: f.Title, Project: f.Project, Instruction: f.Instruction, At: In(f.At, loc),
@@ -150,17 +158,4 @@ func EmberFollowUps(s *ember.Snapshot, sel ember.FollowUpSelection) pageapi.Embe
 // EmberMemory is one thing that Ember remembers.
 func EmberMemory(e ember.MemoryEntry) pageapi.EmberMemory {
 	return pageapi.EmberMemory{ID: e.ID, Kind: Closed[pageapi.EmberMemoryKind](e.Kind), Text: e.Text, Project: e.Project, Source: e.Source, Date: e.Date}
-}
-
-// EmberResetSummary is what a reset of Ember would clear, without the token that the app's own
-// review has: whoever has that can reset Ember.
-func EmberResetSummary(r ember.ResetReview) pageapi.EmberResetSummary {
-	out := pageapi.EmberResetSummary{
-		Enabled: r.Enabled, ThreadID: r.ThreadID, Messages: r.Messages, Memories: r.Memories, Requests: r.Requests, Tasks: r.Tasks,
-		FollowUps: r.FollowUps, Questions: r.Questions, Timers: r.Timers, Proposals: r.Proposals, Blockers: make([]pageapi.EmberResetBlocker, len(r.Blockers)),
-	}
-	for i, b := range r.Blockers {
-		out.Blockers[i] = pageapi.EmberResetBlocker(b)
-	}
-	return out
 }

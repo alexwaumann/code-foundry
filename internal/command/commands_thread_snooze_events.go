@@ -35,7 +35,7 @@ func threadSnoozeEvents(r *Registry, b ThreadBackend, idArg ArgSpec) Command {
 			if err != nil {
 				return Result{}, err
 			}
-			// The text and --json (as thread.snooze-events reads it) of one answer.
+			// The text and --json (as the read of this name gives it) of one answer.
 			return Result{Message: snoozeEventsText(res.Msg), JSON: publicrecord.SnoozeChoices(res.Msg)}, nil
 		},
 	}

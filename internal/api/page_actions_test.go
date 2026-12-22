@@ -24,22 +24,6 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/plugin/plugintest"
 )
 
-// linkGitHub has a pull request with one check, until gone.
-type linkGitHub struct {
-	codefoundryv1connect.UnimplementedGhServiceHandler
-	gone atomic.Bool
-}
-
-const checkLink = "https://example.org/check"
-
-func (g *linkGitHub) GetPullRequestDetail(_ context.Context, q *connect.Request[v1.GetPullRequestDetailRequest]) (*connect.Response[v1.GetPullRequestDetailResponse], error) {
-	d := &v1.PullRequestDetail{PullRequest: &v1.PullRequest{RepoSlug: "org/repo", Number: q.Msg.Number}}
-	if !g.gone.Load() {
-		d.Checks = []*v1.CheckRun{{Url: checkLink}}
-	}
-	return connect.NewResponse(&v1.GetPullRequestDetailResponse{Detail: d}), nil
-}
-
 // openTabs has every tab open already, in the thread private.
 type openTabs struct{}
 
@@ -50,11 +34,10 @@ func (openTabs) OpenTab(_ context.Context, tb *layout.Tab, at plugin.Placement) 
 	return layout.Result{Tab: "private", Existing: true}, nil
 }
 
-// actionsOver is the plugin store with the app's actions and navigations, over reg and github.
-func actionsOver(t *testing.T, reg *command.Registry, github codefoundryv1connect.GhServiceHandler) *plugin.Manager {
+// actionsOver is the plugin store with the app's actions and navigations, over reg.
+func actionsOver(t *testing.T, reg *command.Registry) *plugin.Manager {
 	t.Helper()
 	root, deps := t.TempDir(), pageoptest.Deps()
-	deps.Gh = github
 	providers, err := pageop.Providers(deps)
 	if err != nil {
 		t.Fatal(err)
@@ -120,8 +103,7 @@ func TestArtifactActions(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	github := &linkGitHub{}
-	h := NewPage(e.store, e.root, nil).WithArtifactActions(actionsOver(t, reg, github))
+	h := NewPage(e.store, e.root, nil).WithArtifactActions(actionsOver(t, reg))
 	srv := httptest.NewServer(h.Route().Handler)
 	t.Cleanup(srv.Close)
 	client := codefoundryv1connect.NewPageServiceClient(srv.Client(), srv.URL)
@@ -270,21 +252,6 @@ func TestArtifactActions(t *testing.T) {
 	approve(old, q.Id, connect.CodeFailedPrecondition)
 
 	result(invoke(ctx, "pr.show", target), `{"existing":true,"focused":true}`)
-	copied := invoke(ctx, "pr.link.copy", target)
-	if !copied.Receive() || copied.Msg().GetResult().GetHandover().GetCopy() != "https://github.com/org/repo/pull/7" || copied.Msg().GetResult().GetDataJson() != "" {
-		t.Fatalf("got %v %v", copied.Msg(), copied.Err())
-	}
-	const open = `{"repo":"org/repo","number":7,"url":"` + checkLink + `"}`
-	link := invoke(ctx, "pr.link.open", open)
-	approve(p.DocumentID, asks(link, checkLink).Id, 0)
-	if !link.Receive() || link.Msg().GetResult().GetHandover().GetOpenUrl() != checkLink {
-		t.Fatalf("got %v %v", link.Msg(), link.Err())
-	}
-	link = invoke(ctx, "pr.link.open", open)
-	q = asks(link, checkLink)
-	github.gone.Store(true)
-	approve(p.DocumentID, q.Id, 0)
-	fail(link, connect.CodeFailedPrecondition)
 
 	changed := invoke(ctx, "pr.revert", target)
 	id = question(changed)
@@ -319,7 +286,7 @@ func TestArtifactActionOutlivesAnEdit(t *testing.T) {
 			}); err != nil {
 				t.Fatal(err)
 			}
-			srv := httptest.NewServer(NewPage(e.store, e.root, nil).WithArtifactActions(actionsOver(t, reg, &linkGitHub{})).Route().Handler)
+			srv := httptest.NewServer(NewPage(e.store, e.root, nil).WithArtifactActions(actionsOver(t, reg)).Route().Handler)
 			defer srv.Close()
 			go func() {
 				<-running

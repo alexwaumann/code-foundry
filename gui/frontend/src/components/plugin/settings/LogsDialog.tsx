@@ -70,7 +70,7 @@ export function LogsDialog({ plugin, displayName, onClose }: { plugin: string; d
         <div className="min-h-40 flex-1 overflow-auto rounded-md border border-cf-border bg-cf-surface-sunken/40 px-2 py-1.5 font-mono text-caption-sm select-text" data-testid="plugin-logs-lines">
           {lines.length === 0 && !error && <p className="text-cf-text-muted">Nothing logged yet.</p>}
           {lines.map((l) => (
-            <div key={l.seq} className={cn("flex gap-2 whitespace-pre-wrap", l.level === "error" ? "text-cf-error-text" : l.level === "warn" ? "text-cf-warning-text" : "text-cf-text")}>
+            <div key={l.seq} className={cn("flex gap-2 whitespace-pre-wrap", l.level === "error" ? "text-cf-error-text" : l.level === "warning" ? "text-cf-warning-text" : "text-cf-text")}>
               <span className="shrink-0 text-cf-text-muted tabular-nums">{clock(l.timeMs)}</span>
               <span className="w-16 shrink-0 text-cf-text-muted">{l.source === "log" ? `log ${l.level}` : l.source}</span>
               <span className="min-w-0 break-words">{l.text}</span>

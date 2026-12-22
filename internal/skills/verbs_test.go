@@ -274,9 +274,6 @@ func (s surface) checkVerb(words []string, call string) []string {
 		cmd = s.commands[strings.Join(words[:n], ".")]
 	}
 	if cmd == nil {
-		cmd = s.commands[joined+".show"]
-	}
-	if cmd == nil {
 		if s.groups[joined] {
 			return nil
 		}
@@ -328,8 +325,15 @@ func (s surface) checkLooseFlags(text string) []string {
 	return problems
 }
 
-// checkFile checks one static skill file and says how many calls it read.
+// beforeCell is the first cell of a table's row.
+var beforeCell = regexp.MustCompile(`(?m)^\| (?:[^|]|\\\|)* \|`)
+
+// checkFile checks one static skill file and says how many calls it read. What the tables of
+// earlier-pages.md have under Before is gone, and is not looked for.
 func (s surface) checkFile(name, text string) (problems []string, calls int) {
+	if filepath.Base(name) == "earlier-pages.md" {
+		text = beforeCell.ReplaceAllString(text, "|")
+	}
 	shell := func(block string) {
 		for _, call := range shellCalls(block) {
 			if loc := cliCall.FindStringIndex(call); loc != nil {
@@ -451,7 +455,6 @@ func TestResolveChecker(t *testing.T) {
 		// Calls that are right.
 		{"good call", "`code-foundry thread new --name x --notify --json --context-thread y`", nil},
 		{"spaced and dotted", "`code-foundry thread.new`, `code-foundry project worktree cleanup <p> --yes`", nil},
-		{"a domain's show", "`code-foundry usage`", nil},
 		{"a group", "`code-foundry thread`, `code-foundry project worktree`", nil},
 		{"positionals", `` + "`code-foundry thread report done \"it's done\" --data '{\"a\": 1}'`", nil},
 		{"pipe to another tool", "`code-foundry thread list --json | jq --raw-output .`", nil},

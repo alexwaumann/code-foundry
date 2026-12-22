@@ -12,7 +12,7 @@ import (
 )
 
 // A run's progress is derived from its tool calls: each Bash call that runs `code-foundry
-// thread search` is a SEARCH step, `thread read` (or `thread items`) a READ step, `search
+// thread search` is a SEARCH step, `thread read` a READ step, `search
 // report` no step (its hit shows instead), anything else an OTHER step. A step is made
 // when its call arrives (Done false: the current step) and completed by its result.
 

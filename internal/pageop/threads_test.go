@@ -426,8 +426,8 @@ func TestThreadIsWrittenOnceForEveryList(t *testing.T) {
 // transcriptPage is what a test reads of thread.transcript.
 type transcriptPage struct {
 	Items []struct {
-		ID, Text string
-		Cut      bool
+		ID, Text  string
+		Truncated bool
 	}
 	Before, After string
 	ETag          string
@@ -486,8 +486,8 @@ func TestTranscriptPages(t *testing.T) {
 				t.Errorf("%v: %d bytes", args, size)
 			}
 			for _, it := range p.Items {
-				if long := strings.HasPrefix(it.ID, "i-") && strings.HasSuffix(it.ID, "0"); it.Cut != long || len(it.Text) > 32<<10 || strings.ContainsRune(it.Text, '�') {
-					t.Errorf("%s: cut is %t, %d bytes", it.ID, it.Cut, len(it.Text))
+				if long := strings.HasPrefix(it.ID, "i-") && strings.HasSuffix(it.ID, "0"); it.Truncated != long || len(it.Text) > 32<<10 || strings.ContainsRune(it.Text, '�') {
+					t.Errorf("%s: cut is %t, %d bytes", it.ID, it.Truncated, len(it.Text))
 				}
 			}
 			if direction == "before" {
@@ -561,8 +561,8 @@ func TestTranscriptItemWhole(t *testing.T) {
 	d.store.PutItems("s-1", thread.Item{ID: "tool", Kind: thread.KindToolCall, Tool: &thread.ToolCall{ToolUseID: "tool", Name: "Read", Status: thread.ToolDone, InputJSON: `{}`, Output: long, ResultJSON: `{"a":1}`}})
 	m := manager(t, d.Deps)
 	type item struct {
-		Cut  bool
-		Tool struct {
+		Truncated bool
+		Tool      struct {
 			Output, Result string
 			HasResult      bool
 		}
@@ -572,19 +572,19 @@ func TestTranscriptItemWhole(t *testing.T) {
 	if err := json.Unmarshal(v.Data, &page); err != nil {
 		t.Fatal(err, v.Err)
 	}
-	if it := page.Items[0]; !it.Cut || len(it.Tool.Output) != 4<<10 || it.Tool.Result != "" || !it.Tool.HasResult {
-		t.Errorf("in a page: cut %t, %d bytes, result %q", it.Cut, len(it.Tool.Output), it.Tool.Result)
+	if it := page.Items[0]; !it.Truncated || len(it.Tool.Output) != 4<<10 || it.Tool.Result != "" || !it.Tool.HasResult {
+		t.Errorf("in a page: cut %t, %d bytes, result %q", it.Truncated, len(it.Tool.Output), it.Tool.Result)
 	}
 	// All of it is over the limit of one value, so what is needed is selected.
 	if v := m.ReadArtifactResource(t.Context(), "thread.item", `{"id":"s-1","item":"tool"}`); plugin.ReadErrorCode(v.Err) != pageapi.TooLarge {
 		t.Errorf("3 MiB in one value: %v", v.Err)
 	}
 	var whole item
-	v = m.ReadArtifactResource(t.Context(), "thread.item", `{"id":"s-1","item":"tool"}`, "cut", "tool.result")
+	v = m.ReadArtifactResource(t.Context(), "thread.item", `{"id":"s-1","item":"tool"}`, "truncated", "tool.result")
 	if err := json.Unmarshal(v.Data, &whole); err != nil {
 		t.Fatal(err, v.Err)
 	}
-	if whole.Cut || whole.Tool.Result != `{"a":1}` {
+	if whole.Truncated || whole.Tool.Result != `{"a":1}` {
 		t.Errorf("the item: %s", v.Data)
 	}
 }
@@ -680,7 +680,7 @@ func TestWrongThreadArguments(t *testing.T) {
 		"thread.mcp":                {`{}`},
 		"thread.commands":           {`{}`},
 		"thread.checkouts":          {`{}`},
-		"thread.snooze-events":      {`{}`},
+		"thread.snooze.events":      {`{}`},
 		"thread.prompts":            {`{"limit":201}`, `{"id":"s-1","projects":["p-1"]}`},
 		"thread.search":             {`{}`, `{"query":"  "}`, `{"query":"a","limit":501}`},
 		"thread.placement":          {`{"projects":[]}`},
@@ -707,12 +707,12 @@ func TestThreadWords(t *testing.T) {
 	for name, words := range map[string][]string{
 		"PermissionMode": pageapi.PermissionMode("").Values(), "LinkedPullRequestRole": pageapi.LinkedPullRequestRole("").Values(),
 		"ThreadSetupPhase": pageapi.ThreadSetupPhase("").Values(), "ThreadSetupStepKind": pageapi.ThreadSetupStepKind("").Values(),
-		"ThreadSetupStepStatus": pageapi.ThreadSetupStepStatus("").Values(), "ThreadReportStatus": pageapi.ThreadReportStatus("").Values(),
+		"ThreadSetupStepStatus": pageapi.ThreadSetupStepState("").Values(), "ThreadReportStatus": pageapi.ThreadReportStatus("").Values(),
 		"MessageOrigin": pageapi.MessageOrigin("").Values(), "ThreadRelation": pageapi.ThreadRelation("").Values(), "ReplyMark": pageapi.ReplyMark("").Values(),
-		"MessageDelivery": pageapi.MessageDelivery("").Values(), "ToolCallStatus": pageapi.ToolCallStatus("").Values(),
-		"ThreadRequestState": pageapi.ThreadRequestState("").Values(), "ThreadAgentStatus": pageapi.ThreadAgentStatus("").Values(),
+		"MessageDelivery": pageapi.MessageDelivery("").Values(), "ToolCallStatus": pageapi.ToolCallState("").Values(),
+		"ThreadRequestState": pageapi.ThreadRequestState("").Values(), "ThreadAgentStatus": pageapi.ThreadAgentState("").Values(),
 		"ThreadSubscriptionTarget": pageapi.WaitTargetKind("").Values(), "ThreadSubscriptionCondition": pageapi.ThreadSubscriptionCondition("").Values(),
-		"McpServerStatus": pageapi.MCPServerStatus("").Values(), "PlacementOutcome": pageapi.PlacementOutcome("").Values(), "SearchSpeaker": pageapi.SearchSpeaker("").Values(),
+		"McpServerStatus": pageapi.MCPServerState("").Values(), "PlacementOutcome": pageapi.PlacementOutcome("").Values(), "SearchSpeaker": pageapi.SearchSpeaker("").Values(),
 	} {
 		d, err := protoregistry.GlobalFiles.FindDescriptorByName(protoreflect.FullName("codefoundry.v1." + name))
 		if err != nil {

@@ -12,6 +12,7 @@
  *                                    headers, body, timeout, signal}
  *   cf.run(verb, flags?, opts?)      a command of the CLI that is none of the operations above;
  *                                    opts {signal, yes, timeout}
+ *   cf.copyText(text)                copies text on a click or key press; resolves to whether it did
  *   cf.ready                         a Promise, resolved once the app said hello (cf:ready)
  *   cf.thread {id, name} | null      the thread the page acts for; null: none (errors-and-limits.md)
  *   cf.theme {id, scheme, vars}      the app's theme; cf.onTheme(fn) on every change
@@ -20,8 +21,8 @@
  *                                    result; .onChange(fn)
  *
  * The first four are what window.cfView gives a plugin's page and a self-contained one, where
- * window.cf has them as well: one way to write them works in every page (calls.js has what both
- * share). They and cf.run give {ok: true, data, message?} or {ok: false, code, error, data?}. None
+ * window.cf has them and cf.copyText as well: one way to write them works in every page (calls.js
+ * has what both share). They and cf.run give {ok: true, data, message?} or {ok: false, code, error, data?}. None
  * of them throws or rejects for what can happen while the page runs, and none has to wait for
  * cf.ready in the page. An answer to a fetch is {status, statusText, url, headers, text(), json()},
  * whatever the status: a 404 is an answer, and only a fetch without one has failed.
@@ -891,6 +892,7 @@
     resize: resize,
     storage: storage,
     fetch: fetchVia,
+    copyText: calls.copyText,
   };
   // In a page from before, then() goes on when a run, a fetch or a write worked, and catch() has what
   // went wrong. These fail to it as they did, so that no refusal passes for a success. What came

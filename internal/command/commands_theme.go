@@ -205,6 +205,8 @@ func RegisterTheme(r *Registry, d ThemeDeps) error {
 			return ids
 		},
 		EnumMiss: func(v string) error { return fmt.Errorf("no theme %q (theme list prints the ids)", v) }}
+	themeID := withDescription(anyTheme, "A theme id (theme list prints them)")
+	themeID.Name = "id"
 	return r.RegisterAll(
 		Command{
 			Name:         "theme.list",
@@ -257,22 +259,22 @@ func RegisterTheme(r *Registry, d ThemeDeps) error {
 			},
 		},
 		Command{
-			Name:         "theme.show",
+			Name:         "theme.get",
 			JSON:         themeJSON,
 			NoPalette:    true,
 			ReadOnly:     true,
 			Title:        "Show Theme File",
-			Description:  "Print a theme's file (curated or yours) as JSON. It is the format theme save reads. With --json it prints the theme as theme.get has it.",
+			Description:  "Print a theme's file (curated or yours) as JSON. It is the format theme save reads. --json is the theme with its colors, and whether it is yours.",
 			Category:     "Settings",
 			NoKeybinding: true,
-			Args:         []ArgSpec{withDescription(anyTheme, "A theme id (theme list prints them)")},
+			Args:         []ArgSpec{themeID},
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 				if err := needThemes(); err != nil {
 					return Result{}, err
 				}
-				f, _, err := themes.Get(a.String("theme"))
+				f, _, err := themes.Get(a.String("id"))
 				if err != nil {
-					return Result{}, themeErr("theme", err)
+					return Result{}, themeErr("id", err)
 				}
 				t, err := readOperation[pageapi.Theme](ctx, r, "theme.get", pageapi.ThemeArgs{ID: f.ID})
 				if err != nil {
@@ -372,7 +374,7 @@ func RegisterTheme(r *Registry, d ThemeDeps) error {
 			JSON:  reflect.TypeFor[ThemeSaved](),
 			Title: "Duplicate Theme",
 			Description: "Copy a theme into your themes, to change it. The copy's id is <id>-copy (then -2, ...) and it records the theme it came from; " +
-				"print its file with theme show and save the changed file with theme save.",
+				"print its file with theme get and save the changed file with theme save.",
 			Category: "Settings",
 			Args: []ArgSpec{
 				withDescription(anyTheme, "The theme to copy (theme list prints the ids)"),
@@ -654,7 +656,7 @@ func themeList(vals map[string]string, showing string, set theme.Set, themes The
 		// Not "your themes are files in …": a thread read that as leave to edit them in
 		// place, which adds no card and keeps no Undo (theme-fuzz-daemon, model 2).
 		sb.WriteString("\nchange one of yours with theme edit <id> (the app's editor), or save a new version with theme save " +
-			"(theme show <id> prints the file to start from)\n")
+			"(theme get <id> prints the file to start from)\n")
 		if issues := themes.Snapshot().Issues; len(issues) > 0 {
 			fmt.Fprintf(&sb, "not loaded (fix the file in %s, or remove it with theme delete --file <name>):\n", themes.Dir())
 			for _, is := range issues {

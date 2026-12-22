@@ -85,12 +85,19 @@ func ByCommand[A, R any](op pageapi.ActionOp[A, R], normalize func(*A) error, fi
 }
 
 // InNewTab is ByCommand for an action whose command opens a tab for what it makes. The user is
-// taken there if they clicked, as by a navigation (ToOwnTab).
-func InNewTab[A, R any](op pageapi.ActionOp[A, R], normalize func(*A) error) Provider {
-	return byCommand(op, normalize, nil, true)
+// taken there if they clicked, as by a navigation (ToOwnTab). htmlOnly are the command's names of
+// the arguments that no plugin's page may give.
+func InNewTab[A, R any](op pageapi.ActionOp[A, R], normalize func(*A) error, htmlOnly ...string) Provider {
+	return byCommand(op, normalize, nil, true, htmlOnly...)
 }
 
-func byCommand[A, R any](op pageapi.ActionOp[A, R], normalize func(*A) error, fixed map[string]string, focuses bool) Provider {
+// goesThere is whether the user is taken to the tab that a command opens: when they clicked,
+// unless the page says to leave them where they are.
+func goesThere(given map[string]string, by actionCaller) string {
+	return strconv.FormatBool(by.window && given["focus"] != "false")
+}
+
+func byCommand[A, R any](op pageapi.ActionOp[A, R], normalize func(*A) error, fixed map[string]string, focuses bool, htmlOnly ...string) Provider {
 	return Provider{op: op.Operation, command: true, fixed: fixed, act: func(m *Manager, call pageCall) (*PageAction, error) {
 		args, err := checkedArgs(op.Operation, call, normalize)
 		if err != nil {
@@ -104,6 +111,11 @@ func byCommand[A, R any](op pageapi.ActionOp[A, R], normalize func(*A) error, fi
 		given, err := commandArgs(args)
 		if err != nil {
 			return nil, err
+		}
+		for _, name := range htmlOnly {
+			if _, ok := given[name]; ok && call.plugin != "" {
+				return nil, fmt.Errorf("%w: %s of %s is for HTML pages: a plugin's page types nothing into a shell", ErrInvalidArgument, name, op.Name)
+			}
 		}
 		maps.Copy(given, fixed)
 		return &PageAction{key: keyOf(op.Operation, args), step: commandStep(m, op, given, focuses)}, nil
@@ -187,7 +199,7 @@ func namedCommandStep(m *Manager, c namedCommand, args map[string]string, agreed
 		args := args
 		if c.focuses {
 			args = maps.Clone(args)
-			args["focus"] = strconv.FormatBool(by.window)
+			args["focus"] = goesThere(args, by)
 		}
 		res, err := m.invoke(ctx, by, c.name, args, agreed)
 		var ce *command.ConfirmError
@@ -342,9 +354,8 @@ type ActionResult struct {
 	// Message is the words of a command for the user.
 	Message  string
 	ExitCode int
-	// Question and Handover are for the app's window alone.
+	// Question is for the app's window alone.
 	Question *FrontendConfirmation
-	Handover *Handover
 }
 
 // FrontendConfirmation is a question that only the app's window gets. The page hears how its

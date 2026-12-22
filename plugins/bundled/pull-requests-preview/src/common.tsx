@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, CircleAlert, GitMerge, GitPullRequest, GitPullRequestClosed, GitPullRequestDraft, X } from "@cf/icons";
-import type { PageResult, PullRequest } from "@cf/view";
+import { copyText, type PageResult, type PullRequest } from "@cf/view";
 import { ended } from "./feedback.js";
 import { age } from "./model.js";
 
@@ -11,6 +11,11 @@ export function useClock() {
     return () => clearInterval(id);
   }, []);
   return now;
+}
+
+/** Copies text, as an action for run. */
+export async function copied(text: string): Promise<PageResult<null>> {
+  return await copyText(text) ? { ok: true, data: null } : { ok: false, code: "failed", error: "Could not copy" };
 }
 
 export function useActions() {
