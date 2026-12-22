@@ -59,7 +59,6 @@ var watched = []string{
 	`action.runs {"project":"$project"}`,
 	`backdrop.list`,
 	`daemon.capabilities`,
-	`dictation.session`,
 	`dictation.status`,
 	`ember.archive.list`,
 	`ember.board`,

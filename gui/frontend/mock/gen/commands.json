@@ -466,7 +466,7 @@
     {
       "name": "dictation.status",
       "title": "Dictation Status",
-      "description": "Show dictation's state: on or off, the model and its download, the open session, this Mac's chip and memory.",
+      "description": "Show dictation's state: on or off, the model and its download, the open session.",
       "category": "Dictation",
       "readOnly": true,
       "noPalette": true

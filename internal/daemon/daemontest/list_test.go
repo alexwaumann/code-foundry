@@ -56,7 +56,7 @@ var elsewhere = []covered{
 	{"companion.open companion.detach terminal.detach-companion", "a tab of an installed plugin",
 		"terminal.get terminal.list", "internal/daemon.TestCompanionLifecycle internal/command.TestDetachCompanion"},
 	{"dictation.allow dictation.download dictation.download.cancel dictation.hold dictation.remove dictation.start dictation.stop dictation.toggle", "a microphone and a model of some hundred megabytes",
-		"dictation.session dictation.status", "internal/pageop.TestDictationWatches"},
+		"dictation.status", "internal/pageop.TestDictationWatch"},
 	{"file.save", "a File tab, whose window saves the file",
 		"file.stat git.changes thread.checkouts", "internal/store/project.TestWrittenFileIsShown"},
 	{"plugin.browse plugin.install plugin.update", "a plugin registry",

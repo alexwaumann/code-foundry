@@ -176,10 +176,17 @@ export const ownReads: Readonly<Record<string, Answer>> = {
   "search.recent": ({ world }) => ({ entries: world.searches.list().map(searchEntry) }),
   "search.activity": ({ world }) => wire(SearchActivitySchema, world.searches.activity()),
   "dictation.status": ({ world }) => {
-    const status = wire(DictationSnapshotSchema, world.dictation.snapshot()) as { inputs?: { devices: { transport: string }[] } };
-    return { ...status, inputs: status.inputs && { ...status.inputs, devices: status.inputs.devices.map((d) => ({ ...d, transport: publicWord(d.transport) })) } };
+    // Who dictates, the microphones and the Mac are the app's own.
+    const { enabled, state, error, micDenied, model, session } = wire(DictationSnapshotSchema, world.dictation.snapshot()) as Record<string, unknown> & {
+      model: { download?: { bytesPerSecond?: number } }; session?: Record<string, unknown>;
+    };
+    const { bytesPerSecond, ...download } = model.download ?? {};
+    return {
+      enabled, state, ...(error !== "" && { error }), micDenied,
+      model: { ...model, ...(model.download && { download: { ...download, ...(bytesPerSecond && { bytesPerSecond }) } }) },
+      ...(session && { session: { id: session.id, startedAt: session.startedAt, stopping: session.stopping } }),
+    };
   },
-  "dictation.session": ({ world }) => world.dictation.transcript(),
 };
 
 registerReads(ownReads);

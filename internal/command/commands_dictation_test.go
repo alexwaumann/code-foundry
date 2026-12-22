@@ -17,8 +17,7 @@ import (
 func dictationSnapshot(state v1.DictationState, mut func(*v1.DictationSnapshot)) *v1.DictationSnapshot {
 	s := &v1.DictationSnapshot{
 		Enabled: state != v1.DictationState_DICTATION_STATE_DISABLED, State: state,
-		Model:    &v1.DictationModel{Name: "ggml-large-v3-turbo-q8_0.bin", SizeBytes: 874188075, Downloaded: true},
-		Hardware: &v1.DictationHardware{Chip: "Apple M1 Pro", MemoryBytes: 16 << 30, M1Family: true},
+		Model: &v1.DictationModel{Name: "ggml-large-v3-turbo-q8_0.bin", SizeBytes: 874188075, Downloaded: true},
 	}
 	if mut != nil {
 		mut(s)
@@ -126,46 +125,30 @@ func TestDictationStatus(t *testing.T) {
 		snap *v1.DictationSnapshot
 		want string
 	}{
-		{"ready on an M1", dictationSnapshot(v1.DictationState_DICTATION_STATE_READY, nil),
-			"dictation: ready\nthis Mac: Apple M1 Pro, 16 GB (an M1: each phrase takes a few seconds)"},
+		{"ready", dictationSnapshot(v1.DictationState_DICTATION_STATE_READY, nil), "dictation: ready"},
+		{"listening", dictationSnapshot(v1.DictationState_DICTATION_STATE_LISTENING, func(s *v1.DictationSnapshot) {
+			s.Session = &v1.DictationSession{Id: "dict-1", ClientId: "system"}
+		}), "dictation: listening (session dict-1)"},
 		{"off without model", dictationSnapshot(v1.DictationState_DICTATION_STATE_DISABLED, func(s *v1.DictationSnapshot) {
 			s.Model.Downloaded = false
-			s.Hardware = &v1.DictationHardware{Chip: "Apple M4 Pro", MemoryBytes: 48 << 30}
-		}), "dictation: off; the model is not downloaded (dictation.download)\nthis Mac: Apple M4 Pro, 48 GB"},
+		}), "dictation: off; the model is not downloaded (dictation.download)"},
 		{"downloading", dictationSnapshot(v1.DictationState_DICTATION_STATE_DOWNLOADING, func(s *v1.DictationSnapshot) {
 			s.Model.Download = &v1.DictationDownload{ReceivedBytes: 557_000_000, TotalBytes: 874_188_075, BytesPerSecond: 11_000_000}
-			s.Hardware = nil
 		}), "dictation: downloading the model: 557 MB of 874 MB at 11 MB/s"},
 		{"download failed from every source", dictationSnapshot(v1.DictationState_DICTATION_STATE_DISABLED, func(s *v1.DictationSnapshot) {
 			s.Model.Downloaded = false
 			s.Error = "Download failed:\nGitHub: gh is not logged in (run gh auth login)\nhuggingface.co: the server answered 403 Forbidden"
-			s.Hardware = nil
 		}), "dictation: off; the model is not downloaded (dictation.download)\nDownload failed:\nGitHub: gh is not logged in (run gh auth login)\nhuggingface.co: the server answered 403 Forbidden"},
 		{"download failed", dictationSnapshot(v1.DictationState_DICTATION_STATE_DISABLED, func(s *v1.DictationSnapshot) {
 			s.Model.Downloaded = false
 			s.Error = "Download failed: the downloaded model is damaged (sha256 mismatch)"
-			s.Hardware = nil
 		}), "dictation: off; the model is not downloaded (dictation.download); Download failed: the downloaded model is damaged (sha256 mismatch)"},
 		{"failed", dictationSnapshot(v1.DictationState_DICTATION_STATE_ERROR, func(s *v1.DictationSnapshot) {
 			s.Error = "the dictation engine is not installed"
-			s.Hardware = nil
 		}), "dictation: failed: the dictation engine is not installed"},
 		{"denied mic", dictationSnapshot(v1.DictationState_DICTATION_STATE_UNLOADED, func(s *v1.DictationSnapshot) {
 			s.MicDenied = true
-			s.Hardware = nil
 		}), "dictation: unloaded; it loads again when you next dictate; macOS denied the microphone"},
-		{"hold key not allowed", dictationSnapshot(v1.DictationState_DICTATION_STATE_READY, func(s *v1.DictationSnapshot) {
-			s.Accessibility = &v1.DictationAccessibility{}
-			s.Hardware = nil
-		}), "dictation: ready; the hold key is not allowed (dictation.allow)"},
-		{"hold key not heard", dictationSnapshot(v1.DictationState_DICTATION_STATE_READY, func(s *v1.DictationSnapshot) {
-			s.Accessibility = &v1.DictationAccessibility{Granted: true, TapSilent: true}
-			s.Hardware = nil
-		}), "dictation: ready; the hold key is allowed but not heard: restart the app (app.restart)"},
-		{"hold key allowed", dictationSnapshot(v1.DictationState_DICTATION_STATE_READY, func(s *v1.DictationSnapshot) {
-			s.Accessibility = &v1.DictationAccessibility{Granted: true}
-			s.Hardware = nil
-		}), "dictation: ready"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			reg := newDictationRegistry(t, &commandtest.Dictation{}, tc.snap, &commandtest.Emitter{})

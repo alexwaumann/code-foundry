@@ -100,7 +100,7 @@ func DictationSummary(s *v1.DictationSnapshot) string {
 	case v1.DictationState_DICTATION_STATE_UNLOADED:
 		out = "unloaded; it loads again when you next dictate"
 	case v1.DictationState_DICTATION_STATE_LISTENING:
-		out = fmt.Sprintf("listening (session %s, for %s)", s.GetSession().GetId(), s.GetSession().GetClientId())
+		out = fmt.Sprintf("listening (session %s)", s.GetSession().GetId())
 	case v1.DictationState_DICTATION_STATE_ERROR:
 		return "failed: " + s.GetError()
 	default:
@@ -114,14 +114,6 @@ func DictationSummary(s *v1.DictationSnapshot) string {
 	}
 	if s.GetMicDenied() {
 		out += "; macOS denied the microphone"
-	}
-	if a := s.GetAccessibility(); s.GetEnabled() && a != nil {
-		switch {
-		case !a.GetGranted():
-			out += "; the hold key is not allowed (dictation.allow)"
-		case a.GetTapSilent():
-			out += "; the hold key is allowed but not heard: restart the app (app.restart)"
-		}
 	}
 	return out
 }
@@ -331,22 +323,14 @@ func RegisterDictation(r *Registry, d DictationDeps) error {
 			NoKeybinding: true,
 			ReadOnly:     true,
 			Title:        "Dictation Status",
-			Description:  "Show dictation's state: on or off, the model and its download, the open session, this Mac's chip and memory.",
+			Description:  "Show dictation's state: on or off, the model and its download, the open session.",
 			Category:     dictationCategory,
 			Run: func(ctx context.Context, _ Context, _ Args) (Result, error) {
 				s := status()
 				if s == nil {
 					return Result{}, errors.New("dictation is unavailable in this daemon")
 				}
-				hw := s.GetHardware()
-				msg := "dictation: " + DictationSummary(s)
-				if hw.GetChip() != "" {
-					msg += fmt.Sprintf("\nthis Mac: %s, %d GB", hw.GetChip(), hw.GetMemoryBytes()>>30)
-					if hw.GetM1Family() {
-						msg += " (an M1: each phrase takes a few seconds)"
-					}
-				}
-				return dictationResult(ctx, r, msg)
+				return dictationResult(ctx, r, "dictation: "+DictationSummary(s))
 			},
 		},
 	)
