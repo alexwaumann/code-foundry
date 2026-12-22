@@ -17,6 +17,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/alexwaumann/code-foundry/internal/bus"
+	"github.com/alexwaumann/code-foundry/internal/childproc"
 	"github.com/alexwaumann/code-foundry/internal/paths"
 	"github.com/alexwaumann/code-foundry/internal/store/project"
 	"github.com/alexwaumann/code-foundry/internal/store/terminal"
@@ -46,6 +47,8 @@ type ProjectSource interface {
 // Options configures a Manager. DB and Terminals are required.
 type Options struct {
 	DB *sql.DB
+	// Children records the processes it starts, for the daemon that follows one that died.
+	Children *childproc.Ledger
 	// Terminals holds the shells terminal.new started for threads; Remove kills a
 	// thread's (shells.go). Claude itself never runs in a terminal.
 	Terminals terminal.Store

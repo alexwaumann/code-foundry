@@ -29,6 +29,10 @@ import (
 type Proc struct {
 	PID, PPID, PGID int
 	Start           time.Time
+	// Foreground is the foreground process group of its terminal; 0 without a terminal.
+	Foreground int
+	// Zombie has exited and waits for its parent to read how.
+	Zombie bool
 	// Exe is the executable's path; "" when it could not be read.
 	Exe string
 	// Cwd is the working directory; "" when it could not be read.
@@ -51,12 +55,29 @@ func List() ([]Proc, error) {
 	}
 	out := make([]Proc, 0, len(kps))
 	for _, kp := range kps {
-		out = append(out, Proc{
-			PID: int(kp.Proc.P_pid), PPID: int(kp.Eproc.Ppid), PGID: int(kp.Eproc.Pgid),
-			Start: time.Unix(kp.Proc.P_starttime.Sec, int64(kp.Proc.P_starttime.Usec)*1000),
-		})
+		out = append(out, procOf(&kp))
 	}
 	return out, nil
+}
+
+// Get returns process pid, without Exe and Cwd.
+func Get(pid int) (Proc, error) {
+	kp, err := unix.SysctlKinfoProc("kern.proc.pid", pid)
+	if err != nil {
+		return Proc{}, fmt.Errorf("procscan: process %d: %w", pid, err)
+	}
+	return procOf(kp), nil
+}
+
+// procStatZombie is SZOMB of <sys/proc.h>.
+const procStatZombie = 5
+
+func procOf(kp *unix.KinfoProc) Proc {
+	return Proc{
+		PID: int(kp.Proc.P_pid), PPID: int(kp.Eproc.Ppid), PGID: int(kp.Eproc.Pgid),
+		Start:      time.Unix(kp.Proc.P_starttime.Sec, int64(kp.Proc.P_starttime.Usec)*1000),
+		Foreground: max(int(kp.Eproc.Tpgid), 0), Zombie: kp.Proc.P_stat == procStatZombie,
+	}
 }
 
 // In returns the user's processes for which pick (given a Proc without Exe and Cwd)

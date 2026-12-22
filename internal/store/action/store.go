@@ -18,6 +18,7 @@ import (
 	"unicode"
 
 	"github.com/alexwaumann/code-foundry/internal/bus"
+	"github.com/alexwaumann/code-foundry/internal/childproc"
 	"github.com/alexwaumann/code-foundry/internal/store/project"
 	"github.com/alexwaumann/code-foundry/internal/store/terminal"
 )
@@ -53,6 +54,8 @@ type Options struct {
 	Thread func(id string) (ThreadPlace, bool)
 	Bus    *bus.Bus     // default: a private bus
 	Log    *slog.Logger // default: slog.Default()
+	// Children records the processes it starts, for the daemon that follows one that died.
+	Children *childproc.Ledger
 	// Shell is the shell that runs commands (`<Shell> -lc <command>`). Default: $SHELL,
 	// else /bin/zsh.
 	Shell string

@@ -34,6 +34,7 @@ import (
 
 	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/capability"
+	"github.com/alexwaumann/code-foundry/internal/childproc"
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 )
 
@@ -241,6 +242,8 @@ type Options struct {
 	Threads Threads
 	Bus     *bus.Bus     // default: a private bus
 	Log     *slog.Logger // default: slog.Default()
+	// Children records the processes it starts, for the daemon that follows one that died.
+	Children *childproc.Ledger
 	// Claude is the claude executable. Default "claude".
 	Claude string
 	// ClaudeDir is Claude's config dir (projects/<slug>/<session>.jsonl): Forget deletes

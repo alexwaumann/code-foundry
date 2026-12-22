@@ -19,6 +19,8 @@ import (
 	"sync"
 	"syscall"
 	"time"
+
+	"github.com/alexwaumann/code-foundry/internal/procscan"
 )
 
 // StderrTail is how much of the process's stderr is kept.
@@ -46,6 +48,10 @@ type Spec struct {
 	StderrLine func(line string)
 	// Name prefixes errors (default "childproc").
 	Name string
+	// Ledger records the process while it runs, so the next daemon can stop it, as far as
+	// Reach (default procscan.ReachGroup), when this one dies. Nil records nothing.
+	Ledger *Ledger
+	Reach  procscan.Reach
 }
 
 // Process is a started child.
@@ -103,12 +109,14 @@ func Start(spec Spec) (*Process, error) {
 		}
 		return nil, fmt.Errorf("%s: start %s: %w", name, spec.Argv[0], err)
 	}
+	drop := spec.Ledger.Track(cmd.Process.Pid, spec.Reach, name)
 	_ = pw.Close()
 	_ = ew.Close()
 	p := &Process{cmd: cmd, stdin: stdin, stdout: &output{f: pr}, done: make(chan struct{}), stderrDone: make(chan struct{})}
 	go p.readStderr(er, spec.StderrLine)
 	go func() {
 		err := cmd.Wait()
+		drop()
 		p.exitCode = exitCode(cmd, err)
 		// Let the stderr reader catch up first, so LastStderrLine after Done has the
 		// line a crashing process wrote on its way out. Bounded: a grandchild holding

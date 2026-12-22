@@ -227,7 +227,7 @@ func (m *Manager) spawnStream(ctx context.Context, s Thread, r *runner, argv, en
 	// A run the daemon lost (crash) may have left items open.
 	closeUnfinished(st.proj.w, "the thread's process ended")
 	proc, err := claudestream.Start(claudestream.Spec{
-		Argv: argv, Env: env, Dir: s.WorktreePath,
+		Argv: argv, Env: env, Dir: s.WorktreePath, Ledger: m.opts.Children,
 		Conn: claudestream.Options{Log: m.log.With("thread", s.ID)},
 	})
 	if err != nil {

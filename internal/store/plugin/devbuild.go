@@ -79,7 +79,7 @@ func (m *Manager) runDevBuild(ctx context.Context, dir, build string, logs *logB
 	res := devBuildResult{exit: -1}
 	proc, err := childproc.Start(childproc.Spec{
 		Argv: []string{m.opts.Shell, "-lc", build}, BaseEnv: m.minimalEnviron(), Dir: dir,
-		Name: "build", StderrLine: line,
+		Name: "build", StderrLine: line, Ledger: m.opts.Children,
 	})
 	if err != nil {
 		res.err = err

@@ -36,6 +36,7 @@ import (
 
 	"github.com/alexwaumann/code-foundry/internal/api"
 	"github.com/alexwaumann/code-foundry/internal/capability"
+	"github.com/alexwaumann/code-foundry/internal/childproc"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/command/all"
 	"github.com/alexwaumann/code-foundry/internal/fsx"
@@ -150,6 +151,12 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 	ctx, restart := context.WithCancelCause(ctx)
 	defer restart(nil)
 
+	// Before any store opens, and so before any thread can start: what a daemon that died
+	// left running stops first, its Claude above all, which works on in the thread the
+	// next message (or restart wake) resumes (docs/notes/r2-orphans.md).
+	children := childproc.NewLedger(p.Children(), log.With("component", "children"))
+	children.StopLeft(ctx)
+
 	// The loopback listener and its token exist before the stores: every Claude
 	// thread gets them in its environment (threadEnv), so the CLI inside a thread
 	// reaches this daemon over TCP. Sandboxed threads cannot use the Unix socket.
@@ -180,7 +187,7 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 	clients := api.NewClients(pres)
 	// Scoped tokens (agent search's runs) the loopback listener accepts beside token.
 	caps := capability.NewRegistry(nil)
-	st, err := openStores(ctx, log, p, threadEnv(port, token), loopbackURL(port), caps, pres, opts.GitHub)
+	st, err := openStores(ctx, log, p, children, threadEnv(port, token), loopbackURL(port), caps, pres, opts.GitHub)
 	if err != nil {
 		return err
 	}
@@ -290,7 +297,7 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 	plugins, err := plugin.New(plugin.Options{
 		Services: pageFetch,
 		Bundled:  packages.Bundled,
-		Dir:      p.Plugins(), DataDir: p.PluginData(), LogDir: p.PluginLogs(),
+		Dir:      p.Plugins(), DataDir: p.PluginData(), LogDir: p.PluginLogs(), Children: children,
 		DB: st.db, Commands: settingsCommandHost{Registry: commands, settings: st.settings}, Bus: events, Log: log.With("component", "plugins"),
 		Home: st.home, HostVersion: opts.Version.Version,
 		Providers: pageReads, FileRefused: pageFiles.Refused, Facts: facts, Emitter: pluginEmitter, Tabs: pluginTabs{layout: st.layout},

@@ -202,7 +202,7 @@ func (r *runner) respawn() {
 	err := r.m.ensureCwd(context.Background(), s)
 	if err == nil {
 		proc, err = claudestream.Start(claudestream.Spec{
-			Argv: argv, Env: env, Dir: r.cwd,
+			Argv: argv, Env: env, Dir: r.cwd, Ledger: r.m.opts.Children,
 			Conn: claudestream.Options{Log: r.m.log.With("thread", r.id)},
 		})
 	}
