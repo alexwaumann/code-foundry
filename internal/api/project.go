@@ -46,6 +46,8 @@ type Project struct {
 	cleanupAbandoned func(project.Worktree) bool
 	// cleanupRemoving backs project.CleanupOptions.Removing; nil is nothing.
 	cleanupRemoving func(context.Context, project.Worktree)
+	// stacked backs DeleteBranch's rule for pull requests (WithStacked); nil asks nothing.
+	stacked gh.Stacked
 	// baseFromOrigin reads projects.base_from_origin for CreateWorktree; nil is on
 	// (WithBaseFromOrigin).
 	baseFromOrigin func() bool

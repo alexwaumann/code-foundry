@@ -1546,7 +1546,10 @@ type DeleteBranchRequest struct {
 	// naming the unmerged commits).
 	Force bool `protobuf:"varint,3,opt,name=force,proto3" json:"force,omitempty"`
 	// Also `git push origin --delete <branch>`, leased on the tip that was checked. A
-	// branch origin does not have is not an error.
+	// branch origin does not have is not an error. Without force the open pull requests on
+	// GitHub that are based on it get the default branch as their base first, as deleting
+	// their base would close them for good; if they cannot, nothing is deleted
+	// (FailedPrecondition). With force GitHub closes them.
 	Remote        bool `protobuf:"varint,4,opt,name=remote,proto3" json:"remote,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1615,8 +1618,13 @@ type DeleteBranchResponse struct {
 	// Whether the local branch existed and was deleted; whether origin's was.
 	LocalDeleted  bool `protobuf:"varint,1,opt,name=local_deleted,json=localDeleted,proto3" json:"local_deleted,omitempty"`
 	RemoteDeleted bool `protobuf:"varint,2,opt,name=remote_deleted,json=remoteDeleted,proto3" json:"remote_deleted,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// The open pull requests that were based on origin's branch: those given moved_to as their
+	// base before it went, and those that GitHub closes with it (force, as far as GitHub told).
+	MovedPullRequests  []int32 `protobuf:"varint,3,rep,packed,name=moved_pull_requests,json=movedPullRequests,proto3" json:"moved_pull_requests,omitempty"`
+	MovedTo            string  `protobuf:"bytes,4,opt,name=moved_to,json=movedTo,proto3" json:"moved_to,omitempty"`
+	ClosedPullRequests []int32 `protobuf:"varint,5,rep,packed,name=closed_pull_requests,json=closedPullRequests,proto3" json:"closed_pull_requests,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *DeleteBranchResponse) Reset() {
@@ -1661,6 +1669,27 @@ func (x *DeleteBranchResponse) GetRemoteDeleted() bool {
 		return x.RemoteDeleted
 	}
 	return false
+}
+
+func (x *DeleteBranchResponse) GetMovedPullRequests() []int32 {
+	if x != nil {
+		return x.MovedPullRequests
+	}
+	return nil
+}
+
+func (x *DeleteBranchResponse) GetMovedTo() string {
+	if x != nil {
+		return x.MovedTo
+	}
+	return ""
+}
+
+func (x *DeleteBranchResponse) GetClosedPullRequests() []int32 {
+	if x != nil {
+		return x.ClosedPullRequests
+	}
+	return nil
 }
 
 type CleanupWorktreesRequest struct {
@@ -5282,10 +5311,13 @@ const file_codefoundry_v1_project_proto_rawDesc = "" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x16\n" +
 	"\x06branch\x18\x02 \x01(\tR\x06branch\x12\x14\n" +
 	"\x05force\x18\x03 \x01(\bR\x05force\x12\x16\n" +
-	"\x06remote\x18\x04 \x01(\bR\x06remote\"b\n" +
+	"\x06remote\x18\x04 \x01(\bR\x06remote\"\xdf\x01\n" +
 	"\x14DeleteBranchResponse\x12#\n" +
 	"\rlocal_deleted\x18\x01 \x01(\bR\flocalDeleted\x12%\n" +
-	"\x0eremote_deleted\x18\x02 \x01(\bR\rremoteDeleted\"m\n" +
+	"\x0eremote_deleted\x18\x02 \x01(\bR\rremoteDeleted\x12.\n" +
+	"\x13moved_pull_requests\x18\x03 \x03(\x05R\x11movedPullRequests\x12\x19\n" +
+	"\bmoved_to\x18\x04 \x01(\tR\amovedTo\x120\n" +
+	"\x14closed_pull_requests\x18\x05 \x03(\x05R\x12closedPullRequests\"m\n" +
 	"\x17CleanupWorktreesRequest\x12\x18\n" +
 	"\aproject\x18\x01 \x01(\tR\aproject\x12\x12\n" +
 	"\x04path\x18\x02 \x01(\tR\x04path\x12\x17\n" +

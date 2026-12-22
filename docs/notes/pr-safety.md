@@ -41,7 +41,17 @@ only says "Could not open the pull request." Both cases now ask which branch is 
 (`missingBranch`) and say so as FAILED_PRECONDITION. Checked on GitHub: once the branch is restored,
 `viewerCanReopen` is true again.
 
-## Left
+## Deleting a branch without a merge
 
-`project branch delete --remote` deletes origin's branch with git, so it still closes the pull
-requests based on it: the project store knows nothing of GitHub, and it is not a merge.
+`project branch delete --remote` deletes origin's branch with `git push origin --delete`, which closes
+them just the same (checked on GitHub). It moves them first too.
+
+- The project store knows nothing of GitHub, so it only says when (`DeleteBranchOptions.BeforeOrigin`):
+  every check has passed, nothing is deleted yet, and an error keeps the branch here and on origin.
+  `api.Project.DeleteBranch` has the rule, over `gh.Stacked`. It is not called for a branch that a
+  worktree has, which git refuses to delete.
+- They get the project's default branch: without `--force` the branch was just found merged into it.
+- When GitHub does not tell or one cannot move, the error names what is left, and `--force`.
+- `--force` moves nothing, as the branch may hold what is merged nowhere. The result names the pull
+  requests that GitHub closes, if it can be told within 10 s.
+- The repository is that of origin's push URL. One that is not on github.com is deleted from as before.

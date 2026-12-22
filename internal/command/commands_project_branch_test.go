@@ -28,12 +28,21 @@ func TestProjectBranchDelete(t *testing.T) {
 		wantMsg     string
 		wantErr     error
 		wantConfirm string
+		answer      *v1.DeleteBranchResponse // nil: what was asked for is deleted
 	}{
 		{name: "by id", args: map[string]string{"project": "r1", "branch": "cf/x"}, confirmed: true,
 			wantReq: &v1.DeleteBranchRequest{ProjectId: "r1", Branch: "cf/x"}, wantMsg: "deleted branch cf/x locally"},
 		{name: "by name, forced, with origin", args: map[string]string{"project": "app", "branch": "cf/x", "force": "true", "remote": "true"},
 			confirmed: true, wantReq: &v1.DeleteBranchRequest{ProjectId: "r1", Branch: "cf/x", Force: true, Remote: true},
 			wantMsg: "deleted branch cf/x locally and on origin"},
+		{name: "pull requests based on it moved", args: map[string]string{"project": "r1", "branch": "cf/x", "remote": "true"}, confirmed: true,
+			answer:  &v1.DeleteBranchResponse{LocalDeleted: true, RemoteDeleted: true, MovedPullRequests: []int32{7, 9}, MovedTo: "main"},
+			wantReq: &v1.DeleteBranchRequest{ProjectId: "r1", Branch: "cf/x", Remote: true},
+			wantMsg: "deleted branch cf/x locally and on origin; moved #7, #9 to main"},
+		{name: "pull requests based on it closed", args: map[string]string{"project": "r1", "branch": "cf/x", "remote": "true", "force": "true"}, confirmed: true,
+			answer:  &v1.DeleteBranchResponse{RemoteDeleted: true, ClosedPullRequests: []int32{7, 9}},
+			wantReq: &v1.DeleteBranchRequest{ProjectId: "r1", Branch: "cf/x", Remote: true, Force: true},
+			wantMsg: "deleted branch cf/x on origin; GitHub closes #7, #9, based on it"},
 		{name: "the context project", ctx: command.Context{ActiveProjectID: "r1"}, args: map[string]string{"branch": "cf/x"}, confirmed: true,
 			wantReq: &v1.DeleteBranchRequest{ProjectId: "r1", Branch: "cf/x"}},
 		{name: "asks first, naming the project", args: map[string]string{"project": "r1", "branch": "cf/x"}, wantConfirm: "Delete branch cf/x of project app?"},
@@ -47,7 +56,7 @@ func TestProjectBranchDelete(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			reg := newRegistry()
-			p := &commandtest.Project{Projects: projects}
+			p := &commandtest.Project{Projects: projects, DeletedBranch: tt.answer}
 			if err := command.RegisterProject(reg, p, nil); err != nil {
 				t.Fatal(err)
 			}

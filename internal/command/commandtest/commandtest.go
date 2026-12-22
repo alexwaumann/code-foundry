@@ -185,6 +185,8 @@ type Project struct {
 	OnCleanup func(*v1.CleanupWorktreesRequest) (*v1.CleanupWorktreesResponse, error)
 	// OnRemoveWorktree, when set, answers RemoveWorktree's error.
 	OnRemoveWorktree func(*v1.RemoveWorktreeRequest) error
+	// DeletedBranch, when set, is DeleteBranch's answer.
+	DeletedBranch *v1.DeleteBranchResponse
 }
 
 var _ command.ProjectBackend = (*Project)(nil)
@@ -239,11 +241,14 @@ func (f *Project) RemoveWorktree(_ context.Context, r *connect.Request[v1.Remove
 }
 
 // DeleteBranch records the request and answers that the local branch went, and
-// origin's when asked.
+// origin's when asked, or with DeletedBranch.
 func (f *Project) DeleteBranch(_ context.Context, r *connect.Request[v1.DeleteBranchRequest]) (*connect.Response[v1.DeleteBranchResponse], error) {
 	f.record(r.Msg)
 	if f.Err != nil {
 		return nil, f.Err
+	}
+	if f.DeletedBranch != nil {
+		return connect.NewResponse(f.DeletedBranch), nil
 	}
 	return connect.NewResponse(&v1.DeleteBranchResponse{LocalDeleted: true, RemoteDeleted: r.Msg.GetRemote()}), nil
 }

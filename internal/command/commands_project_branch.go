@@ -2,6 +2,7 @@ package command
 
 import (
 	"context"
+	"fmt"
 	"reflect"
 	"strings"
 
@@ -23,7 +24,9 @@ func branchDeleteCommand(r *Registry, b ProjectBackend, notGit NotGitFunc) Comma
 		Title:     "Delete Branch",
 		Description: "Delete a branch no worktree has checked out (its worktree removed); remote: origin's too. " +
 			"Without force the branch, and origin's copy, must be merged into the default branch (or landed there " +
-			"squash- or rebase-merged); otherwise nothing is deleted and the error counts the unmerged commits.",
+			"squash- or rebase-merged); otherwise nothing is deleted and the error counts the unmerged commits. " +
+			"Open pull requests based on origin's branch move to the default branch first; if one cannot, nothing is " +
+			"deleted. With force GitHub closes them.",
 		Category: "Project",
 		Args: []ArgSpec{
 			{Name: "project", Type: String, Required: true, Context: ContextProject, Positional: true, ID: ProjectID, Description: ProjectRefHelp},
@@ -66,7 +69,22 @@ func branchDeleteCommand(r *Registry, b ProjectBackend, notGit NotGitFunc) Comma
 			if a.Bool("remote") && !res.Msg.GetRemoteDeleted() {
 				msg += " (origin did not have it)"
 			}
+			if moved := res.Msg.GetMovedPullRequests(); len(moved) > 0 {
+				msg += "; moved " + pullRequestNumbers(moved) + " to " + res.Msg.GetMovedTo()
+			}
+			if closed := res.Msg.GetClosedPullRequests(); len(closed) > 0 {
+				msg += "; GitHub closes " + pullRequestNumbers(closed) + ", based on it"
+			}
 			return Result{Message: msg, JSON: DeletedBranch{Branch: branch, Local: res.Msg.GetLocalDeleted(), Remote: res.Msg.GetRemoteDeleted()}}, nil
 		},
 	}
+}
+
+// pullRequestNumbers is "#2, #5".
+func pullRequestNumbers(numbers []int32) string {
+	out := make([]string, len(numbers))
+	for i, n := range numbers {
+		out[i] = fmt.Sprintf("#%d", n)
+	}
+	return strings.Join(out, ", ")
 }

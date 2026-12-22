@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -107,6 +108,90 @@ func TestDeleteBranch(t *testing.T) {
 	}
 	if _, err := h.store.DeleteBranch(ctx, DeleteBranchOptions{ProjectID: "nope", Branch: "x"}); !errors.Is(err, ErrNotFound) {
 		t.Errorf("unknown project: %v", err)
+	}
+}
+
+// onGitHub is a runner whose origin pushes to acme/app on GitHub, as far as git tells.
+type onGitHub struct{ Runner }
+
+func (r onGitHub) Run(ctx context.Context, dir string, args ...string) ([]byte, error) {
+	if slices.Equal(args, []string{"remote", "get-url", "--push", "origin"}) {
+		return []byte("git@github.com:acme/app.git\n"), nil
+	}
+	return r.Runner.Run(ctx, dir, args...)
+}
+
+// Before a branch goes from an origin on GitHub, BeforeOrigin hears of it with nothing deleted
+// yet, and its error keeps the branch in both places. A delete that would be refused anyway, or
+// that leaves origin alone, does not call it.
+func TestDeleteBranchBeforeOrigin(t *testing.T) {
+	refused := errors.New("kept for a pull request")
+	const merged, unmerged, here, checked = "merged", "unmerged", "here", "checked"
+	tests := []struct {
+		name      string
+		o         DeleteBranchOptions
+		elsewhere bool // origin is not on GitHub
+		answer    error
+		called    *OriginBranch
+		wantErr   error
+		deleted   bool // in both places
+	}{
+		{name: "merged", o: DeleteBranchOptions{Branch: merged, Remote: true}, called: &OriginBranch{Slug: "acme/app", Branch: merged, Into: "main"}, deleted: true},
+		{name: "it fails", o: DeleteBranchOptions{Branch: merged, Remote: true}, answer: refused, called: &OriginBranch{Slug: "acme/app", Branch: merged, Into: "main"}, wantErr: refused},
+		{name: "forced", o: DeleteBranchOptions{Branch: unmerged, Remote: true, Force: true}, called: &OriginBranch{Slug: "acme/app", Branch: unmerged}, deleted: true},
+		{name: "not merged", o: DeleteBranchOptions{Branch: unmerged, Remote: true}, wantErr: ErrFailedPrecondition},
+		{name: "a worktree has it", o: DeleteBranchOptions{Branch: checked, Remote: true}, wantErr: ErrFailedPrecondition},
+		{name: "here only", o: DeleteBranchOptions{Branch: merged}},
+		{name: "origin does not have it", o: DeleteBranchOptions{Branch: here, Remote: true}},
+		{name: "not on GitHub", o: DeleteBranchOptions{Branch: merged, Remote: true}, elsewhere: true, deleted: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			f := newFixture(t)
+			var opts Options
+			if !tt.elsewhere {
+				opts.Runner = onGitHub{ExecRunner{}}
+			}
+			h := startHarness(t, "", opts)
+			r, err := h.store.Register(t.Context(), f.project)
+			if err != nil {
+				t.Fatal(err)
+			}
+			git(t, f.project, "branch", here)
+			git(t, f.project, "branch", merged)
+			git(t, f.project, "checkout", "-q", "-b", unmerged)
+			git(t, f.project, "commit", "-q", "--allow-empty", "-m", "work")
+			writeFile(t, filepath.Join(f.project, "u.txt"), "u\n")
+			git(t, f.project, "add", ".")
+			git(t, f.project, "commit", "-q", "-m", "more work")
+			git(t, f.project, "checkout", "-q", "main")
+			git(t, f.project, "worktree", "add", "-q", "-b", checked, filepath.Join(f.base, "checked"))
+			git(t, f.project, "push", "-q", "origin", merged, unmerged, checked)
+			there := func() (local, origin bool) {
+				heads := strings.Fields(git(t, f.project, "ls-remote", "--heads", "origin"))
+				return git(t, f.project, "branch", "--list", tt.o.Branch) != "", slices.Contains(heads, "refs/heads/"+tt.o.Branch)
+			}
+
+			var called *OriginBranch
+			tt.o.ProjectID = r.ID
+			tt.o.BeforeOrigin = func(_ context.Context, b OriginBranch) error {
+				called = &b
+				if local, origin := there(); !local || !origin {
+					t.Errorf("already deleted: local %t, origin %t", !local, !origin)
+				}
+				return tt.answer
+			}
+			_, err = h.store.DeleteBranch(t.Context(), tt.o)
+			if !errors.Is(err, tt.wantErr) {
+				t.Fatalf("err = %v, want %v", err, tt.wantErr)
+			}
+			if !reflect.DeepEqual(called, tt.called) {
+				t.Errorf("called with %+v, want %+v", called, tt.called)
+			}
+			if local, origin := there(); (tt.deleted || tt.wantErr != nil) && (local == tt.deleted || origin == tt.deleted) {
+				t.Errorf("here %t, on origin %t, want deleted %t", local, origin, tt.deleted)
+			}
+		})
 	}
 }
 

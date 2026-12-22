@@ -207,7 +207,7 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 
 	started = time.Now()
 	events := st.bus
-	projectAPI := api.NewProject(st.project, events).WithGitHub(st.gh, st.cloner).WithNewProjects(st.newProjects, st.gh).
+	projectAPI := api.NewProject(st.project, events).WithGitHub(st.gh, st.cloner).WithNewProjects(st.newProjects, st.gh).WithStacked(st.gh).
 		WithCleanupHold(func(w project.Worktree) string {
 			return cleanupHold(w.Path, checkoutThreads(st.thread.Snapshot(), st.thread.CheckoutsOf), st.terminal.List(context.Background()))
 		}).

@@ -25,6 +25,20 @@ type DeleteBranchOptions struct {
 	// Remote also deletes origin's branch (`git push origin --delete <branch>`, leased
 	// on the tip that was checked); a branch origin does not have is not an error.
 	Remote bool
+	// BeforeOrigin runs before a branch goes from an origin on GitHub: every check has
+	// passed and nothing is deleted yet, nor will be when it fails (its error is
+	// DeleteBranch's). The app's rule for the pull requests based on the branch, which the
+	// project store knows nothing of. Nil is nothing.
+	BeforeOrigin func(ctx context.Context, b OriginBranch) error
+}
+
+// OriginBranch is a branch DeleteBranch is about to delete on GitHub.
+type OriginBranch struct {
+	Slug   string // "owner/name" of the repository origin pushes to
+	Branch string
+	// Into is the default branch, which Branch was found merged into; "" with Force, which
+	// compares nothing.
+	Into string
 }
 
 // DeleteBranchResult says what DeleteBranch deleted.
@@ -67,11 +81,14 @@ func (g *Git) DeleteBranch(ctx context.Context, o DeleteBranchOptions) (DeleteBr
 		// A worktree deleted by hand still "uses" the branch for git.
 		g.dropStaleWorktrees(ctx, m, "", o.Branch)
 	}
-	remoteTip := ""
+	remoteTip, slug := "", ""
 	if o.Remote {
-		if _, err := g.runner.Run(ctx, m.Path, "remote", "get-url", "origin"); err != nil {
+		// The push URL: that is where the branch goes from.
+		url, err := g.runner.Run(ctx, m.Path, "remote", "get-url", "--push", "origin")
+		if err != nil {
 			return res, fmt.Errorf("%w: %s has no origin remote", ErrFailedPrecondition, m.Name)
 		}
+		slug = ParseGitHubSlug(string(trimNL(url)))
 		if !o.Force {
 			// Origin's copy may hold commits the remote-tracking ref has not seen:
 			// read its tip now. A failed fetch keeps the ref we have; the push is
@@ -97,6 +114,17 @@ func (g *Git) DeleteBranch(ctx context.Context, o DeleteBranchOptions) (DeleteBr
 			}
 		}
 	}
+	onOrigin := o.Remote && (o.Force || remoteTip != "")
+	// git refuses to delete a branch that a worktree has, below: then nothing goes from origin.
+	if onOrigin && slug != "" && o.BeforeOrigin != nil && !g.checkedOut(ctx, m, o.Branch) {
+		b := OriginBranch{Slug: slug, Branch: o.Branch}
+		if !o.Force {
+			b.Into = strings.TrimPrefix(shortRef(g.mergeBase(ctx, m)), "origin/")
+		}
+		if err := o.BeforeOrigin(ctx, b); err != nil {
+			return res, err
+		}
+	}
 	if localTip != "" {
 		// Checked above (or Force): -D, since -d would refuse a squash-merged branch
 		// whose upstream is gone. git still refuses a branch a worktree has.
@@ -106,7 +134,7 @@ func (g *Git) DeleteBranch(ctx context.Context, o DeleteBranchOptions) (DeleteBr
 		res.Local = true
 		g.log.Info("branch deleted", "project", m.ID, "branch", o.Branch, "force", o.Force)
 	}
-	if o.Remote && (o.Force || remoteTip != "") {
+	if onOrigin {
 		pctx, cancel := context.WithTimeout(ctx, fetchTimeout)
 		defer cancel()
 		args := []string{"push", "origin", "--delete", o.Branch}
@@ -143,6 +171,12 @@ func (g *Git) revParse(ctx context.Context, dir, ref string) string {
 		return ""
 	}
 	return string(trimNL(out))
+}
+
+// checkedOut reports whether a worktree, the main one included, has branch checked out.
+func (g *Git) checkedOut(ctx context.Context, m *projectMeta, branch string) bool {
+	out, err := g.runner.Run(ctx, m.Path, "for-each-ref", "--format=%(worktreepath)", "refs/heads/"+branch)
+	return err == nil && len(trimNL(out)) > 0
 }
 
 // mergeBase is the ref a branch must be merged into before it is deleted without force:

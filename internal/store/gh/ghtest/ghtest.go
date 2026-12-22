@@ -27,6 +27,8 @@ type Store struct {
 	cards    []gh.Repository               // search.go
 	owners   []gh.PublishOwner             // owners.go
 	ownersAt time.Time                     // owners.go
+	stacked  map[string][]int              // stacked.go, by "slug branch"
+	stuck    int                           // stacked.go
 	diffs    map[string]gh.PullRequestDiff // files.go
 	files    map[string]gh.PullRequestFile // files.go
 	watched  []string                      // watch.go
