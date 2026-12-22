@@ -9,8 +9,8 @@ export interface MetadataProps { detail: Detail; manage?: ReactNode; links: Link
 
 export function Metadata({ detail, manage, links, now }: MetadataProps) {
   const { pullRequest: pr, commit } = detail;
-  const author = pr.author.login ?? "";
-  const avatar = pr.author.avatarUrl || detail.comments.items.find(c => c.author?.login === author && c.author.avatarUrl)?.author?.avatarUrl;
+  const author = pr.author?.login ?? "";
+  const avatar = pr.author?.avatarUrl || detail.comments.items.find(c => c.author?.login === author && c.author.avatarUrl)?.author?.avatarUrl;
   return <aside className="metadata">
     <MetadataField label="Author">
       <span className="identity"><Avatar login={author} url={avatar} />{author || "ghost"}</span>
@@ -39,9 +39,9 @@ export function Metadata({ detail, manage, links, now }: MetadataProps) {
       {detail.labels.more && <button className="text-link" onClick={links.github}>More labels on GitHub</button>}
     </MetadataField>}
     {!!commit.commits.total && <MetadataField className="commits" label="Commits">{commit.commits.total}
-      {commit.commits.items.slice(0, 5).map(c => <button key={c.sha} className="muted" title={c.headline}
+      {commit.commits.items.slice(0, 5).map(c => <button key={c.sha} className="muted" title={c.subject}
         onClick={() => links.external("https://github.com/" + pr.repo + "/commit/" + c.sha)}>
-        <code>{c.sha.slice(0, 7)}</code> {c.headline}</button>)}
+        <code>{c.sha.slice(0, 7)}</code> {c.subject}</button>)}
       {commit.commits.total > 5 && <button className="text-link" onClick={links.github}>More on GitHub</button>}
     </MetadataField>}
   </aside>;

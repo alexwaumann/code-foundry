@@ -251,8 +251,15 @@ export interface ReadTypes {
     /** next of the page before. */
     after?: number;
   }, EmberArchivePage];
-  /** Ember's tasks, each with the thread that works on it, and Ember's timers. While a task's thread works its lastActivityAt moves often: select what you show. */
-  "ember.board": [Record<string, never>, EmberBoardResult];
+  /** Ember's open tasks and those closed today, or on the days asked for, each with the thread that works on it, and Ember's timers. While a task's thread works its lastActivityAt moves often: select what you show. */
+  "ember.board": [{
+    /** The first day of those closed, as YYYY-MM-DD in the user's time zone. Today if to is left out too. */
+    from?: string;
+    /** The last day, in the same way. */
+    to?: string;
+    /** At most this many closed tasks, those closed last, up to 200. The pieces of a task do not count. 50 if left out. */
+    limit?: number;
+  }, EmberBoardResult];
   /** What Ember is to come back to at a certain time, the soonest first, and the changes to that which wait for the user's yes. Its times are in zone. */
   "ember.followup.list": [{
     /** Only the follow-up with this id. */
@@ -631,7 +638,7 @@ export interface ReadTypes {
     /** owner/name */
     repo: string;
   }, GitHubRepository];
-  /** The repositories of GitHub that match best, at most 20. Each call is a search on GitHub. */
+  /** The repositories of GitHub that match best, the first 20. Each call is a search on GitHub. */
   "repo.search": [{
     /** What GitHub's search takes: words, or a qualifier such as org:name. */
     query: string;
@@ -1431,8 +1438,12 @@ export interface EmberArchivedMessage {
 
 /** EmberBoardResult is ember.board's result. */
 export interface EmberBoardResult {
-  /** All of them, also those that are done, in the board's order. */
-  tasks: EmberTaskSummary[];
+  /** The tasks in the board's order. A task and its pieces are always there together. */
+  items: EmberTaskSummary[];
+  /** Closed tasks are left out: ask for them with from, to and limit. */
+  more: boolean;
+  /** All of Ember's tasks. */
+  total: number;
   /** What wakes Ember at a certain time, the next one first. */
   timers: EmberTimer[];
 }
@@ -2177,23 +2188,36 @@ export interface ChangedFile {
 
 /** CommitDetails is git.commit's result. */
 export interface CommitDetails {
-  /** The full SHA. As a side it is {kind: "ref", ref: commit}. */
-  commit: string;
-  /** As much of it as names the commit in this repository, for showing. */
-  shortCommit: string;
+  /** The full SHA. */
+  sha: string;
+  /** The first paragraph of the message on one line, cut at 1 KiB with an … at the end. */
+  subject: string;
+  /** Left out where it is not known, as for the last commit of a repository's default branch. */
+  author?: CommitAuthor;
+  /** Left out for a commit of GitHub, and if the commit has no date that can be read. */
+  authoredAt?: string;
+  /** Later than authoredAt if the commit was changed, as by a rebase. Left out if the commit has no date that can be read. */
+  committedAt?: string;
+  /** As much of sha as names the commit in this repository, for showing. */
+  shortSha: string;
   /** Full SHAs, more than one for a merge. Compare with the first to see what the commit changed. Without any, compare with {kind: "empty"}. */
   parents: string[];
   /** The commit has parents that this clone did not download, so parents is empty and what the commit changed is not known. */
   shallow: boolean;
-  /** The first paragraph of the message on one line, cut at 1 KiB with an … at the end. */
-  subject: string;
-  /** The author's name. */
-  author: string;
-  /** Left out if the commit has no date that can be read. */
-  authoredAt?: string;
-  authorEmail: string;
   /** The message after the subject, without blank lines around it. Cut at 64 KiB with an … at the end. */
   body: string;
+}
+
+/**
+ * CommitAuthor is who wrote a commit: the name and the email that git has, and the account that
+ * GitHub finds by the email.
+ */
+export interface CommitAuthor {
+  name?: string;
+  /** Left out for a commit of GitHub. */
+  email?: string;
+  /** The account on GitHub. Left out for a commit of a checkout, and when the email is that of no account. */
+  login?: string;
 }
 
 /**
@@ -2224,7 +2248,7 @@ export interface GitHistory {
   base: ResolvedSource;
   head: ResolvedSource;
   /** The commits, in the order of git log: newest first by the commit date. Up to 500 on a page. */
-  items: Commit[];
+  items: CheckoutCommit[];
   /** More commits follow on another page. */
   more: boolean;
   /** Give it to git.log as after for the commits that follow. Left out on the last page. */
@@ -2233,22 +2257,24 @@ export interface GitHistory {
   total: number;
 }
 
-/** Commit is one commit as a list shows it. */
-export interface Commit {
-  /** The full SHA. As a side it is {kind: "ref", ref: commit}. */
-  commit: string;
-  /** As much of it as names the commit in this repository, for showing. */
-  shortCommit: string;
+/** CheckoutCommit is a commit as git has it in a checkout. As a side it is {kind: "ref", ref: sha}. */
+export interface CheckoutCommit {
+  /** The full SHA. */
+  sha: string;
+  /** The first paragraph of the message on one line, cut at 1 KiB with an … at the end. */
+  subject: string;
+  /** Left out where it is not known, as for the last commit of a repository's default branch. */
+  author?: CommitAuthor;
+  /** Left out for a commit of GitHub, and if the commit has no date that can be read. */
+  authoredAt?: string;
+  /** Later than authoredAt if the commit was changed, as by a rebase. Left out if the commit has no date that can be read. */
+  committedAt?: string;
+  /** As much of sha as names the commit in this repository, for showing. */
+  shortSha: string;
   /** Full SHAs, more than one for a merge. Compare with the first to see what the commit changed. Without any, compare with {kind: "empty"}. */
   parents: string[];
   /** The commit has parents that this clone did not download, so parents is empty and what the commit changed is not known. */
   shallow: boolean;
-  /** The first paragraph of the message on one line, cut at 1 KiB with an … at the end. */
-  subject: string;
-  /** The author's name. */
-  author: string;
-  /** Left out if the commit has no date that can be read. */
-  authoredAt?: string;
 }
 
 /** GitOperationTarget names one operation. */
@@ -2963,7 +2989,8 @@ export interface PullRequest {
   /** Left out while partial. */
   state?: PullRequestState;
   draft: boolean;
-  author: Person;
+  /** Left out for a deleted account, and while partial. */
+  author?: Person;
   /** The head branch is in a fork. */
   crossRepository: boolean;
   head: PullRequestHead;
@@ -2987,9 +3014,9 @@ export interface PullRequest {
 
 export type PullRequestState = "open" | "closed" | "merged";
 
-/** Person is somebody on GitHub. A deleted account has no login. */
+/** Person is somebody on GitHub. Where the account was deleted, the person is left out. */
 export interface Person {
-  login?: string;
+  login: string;
   name?: string;
   avatarUrl?: string;
   /** Left out where GitHub did not say, as for the author of a pull request. */
@@ -3299,16 +3326,22 @@ export interface PullRequestAtCommit {
 
 export interface PullRequestCommits {
   /** The last 100. */
-  items: PullRequestCommit[];
+  items: Commit[];
   more: boolean;
   total: number;
 }
 
-export interface PullRequestCommit {
+/** Commit is one commit, of a checkout or of GitHub. */
+export interface Commit {
+  /** The full SHA. */
   sha: string;
-  headline: string;
-  /** Its login when the commit's email is that of an account, and the name that git has. */
-  author: Person;
+  /** The first paragraph of the message on one line, cut at 1 KiB with an … at the end. */
+  subject: string;
+  /** Left out where it is not known, as for the last commit of a repository's default branch. */
+  author?: CommitAuthor;
+  /** Left out for a commit of GitHub, and if the commit has no date that can be read. */
+  authoredAt?: string;
+  /** Later than authoredAt if the commit was changed, as by a rebase. Left out if the commit has no date that can be read. */
   committedAt?: string;
 }
 
@@ -3495,7 +3528,10 @@ export interface ReviewOutcome {
 
 /** ReviewerCandidates is pr.reviewers's result. */
 export interface ReviewerCandidates {
+  /** Those asked already, all of them, then those who match query. */
   items: ReviewerCandidate[];
+  /** More people match query: ask with more of the name. */
+  more: boolean;
 }
 
 /** ReviewerCandidate is somebody who can be asked for a review. */
@@ -3611,9 +3647,8 @@ export interface RepositoryActivity {
 /** DefaultBranchStatus is the last commit of a default branch and its checks. */
 export interface DefaultBranchStatus {
   branch: string;
-  sha: string;
-  headline: string;
-  committedAt?: string;
+  /** Left out until a poll has read it. */
+  commit?: Commit;
   checks?: CheckRollup;
   /** The checks that failed. */
   failing: Check[];
@@ -3643,8 +3678,12 @@ export interface GitHubRepository {
 
 /** GitHubRepositories is repo.search's result. */
 export interface GitHubRepositories {
-  /** The best matches first. */
+  /** The best matches first, at most 20. */
   items: GitHubRepository[];
+  /** More match: search for more words. */
+  more: boolean;
+  /** How many match on GitHub. */
+  total: number;
 }
 
 /** SearchActivityState is search.activity's result. */

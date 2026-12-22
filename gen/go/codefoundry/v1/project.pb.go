@@ -4410,8 +4410,10 @@ func (x *SearchGitHubRequest) GetQuery() string {
 }
 
 type SearchGitHubResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Repositories  []*GitHubRepository    `protobuf:"bytes,1,rep,name=repositories,proto3" json:"repositories,omitempty"`
+	state        protoimpl.MessageState `protogen:"open.v1"`
+	Repositories []*GitHubRepository    `protobuf:"bytes,1,rep,name=repositories,proto3" json:"repositories,omitempty"`
+	// How many match, also those that are not here.
+	Total         int32 `protobuf:"varint,2,opt,name=total,proto3" json:"total,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4451,6 +4453,13 @@ func (x *SearchGitHubResponse) GetRepositories() []*GitHubRepository {
 		return x.Repositories
 	}
 	return nil
+}
+
+func (x *SearchGitHubResponse) GetTotal() int32 {
+	if x != nil {
+		return x.Total
+	}
+	return 0
 }
 
 type LookupGitHubRequest struct {
@@ -5521,9 +5530,10 @@ const file_codefoundry_v1_project_proto_rawDesc = "" +
 	"clone_path\x18\b \x01(\tR\tclonePath\x12*\n" +
 	"\x11clone_path_exists\x18\t \x01(\bR\x0fclonePathExists\"+\n" +
 	"\x13SearchGitHubRequest\x12\x14\n" +
-	"\x05query\x18\x01 \x01(\tR\x05query\"\\\n" +
+	"\x05query\x18\x01 \x01(\tR\x05query\"r\n" +
 	"\x14SearchGitHubResponse\x12D\n" +
-	"\frepositories\x18\x01 \x03(\v2 .codefoundry.v1.GitHubRepositoryR\frepositories\"?\n" +
+	"\frepositories\x18\x01 \x03(\v2 .codefoundry.v1.GitHubRepositoryR\frepositories\x12\x14\n" +
+	"\x05total\x18\x02 \x01(\x05R\x05total\"?\n" +
 	"\x13LookupGitHubRequest\x12\x14\n" +
 	"\x05owner\x18\x01 \x01(\tR\x05owner\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\"X\n" +

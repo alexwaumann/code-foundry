@@ -114,7 +114,7 @@ func (s *Store) ReviewerCandidates(_ context.Context, slug string, number int, q
 		return gh.ReviewerCandidates{}, fmt.Errorf("%w: %s", gh.ErrNotFound, key)
 	}
 	q := strings.ToLower(strings.TrimSpace(query))
-	out := gh.ReviewerCandidates{Candidates: []gh.ReviewerCandidate{}}
+	out := gh.ReviewerCandidates{Candidates: []gh.ReviewerCandidate{}, More: c.More && q != ""}
 	for _, x := range c.Candidates {
 		if x.Requested || q != "" && (strings.Contains(strings.ToLower(x.Login), q) || strings.Contains(strings.ToLower(x.Name), q)) {
 			out.Candidates = append(out.Candidates, x)

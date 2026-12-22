@@ -139,7 +139,10 @@ func TestEmberReads(t *testing.T) {
 		want     []string // in the result, or all of it
 	}{
 		{"ember.status", `{}`, []string{`"threadId":"s-ember"`, `"dir":"/ember"`, `"resetId":"r-1"`, `"epoch":2`, `"contextTokens":10`, `"doing":1`, `"last":{"at":"1970-01-01T00:00:05Z","calls":1,"inputTokens":7`, `"total":{"calls":3`}},
-		{"ember.board", `{}`, []string{`"state":"doing"`, `"status":"busy"`, `"reportStatus":"done"`, `"descendants":{"items":[{"id":"s-c"`, `"every":"1h30m"`}},
+		{"ember.board", `{}`, []string{`{"items":[{"id":"t-1"`, `"state":"doing"`, `"status":"busy"`, `"reportStatus":"done"`, `"descendants":{"items":[{"id":"s-c"`, `"more":false,"total":1`, `"every":"1h30m"`}},
+		{"ember.board", `{"from":"soon"}`, []string{`invalid: invalid argument: from: use a local date (YYYY-MM-DD)`}},
+		{"ember.board", `{"from":"2026-10-02","to":"2026-10-01"}`, []string{`to: end date precedes start date`}},
+		{"ember.board", `{"limit":201}`, []string{`limit is at most 200`}},
 		{"ember.task", `{"id":"t-1"}`, []string{`{"id":"t-1"`, `"reportSummary":"Half"`, `"lastActivityAt":"1970-01-01T00:00:30Z"`}},
 		{"ember.task", `{"id":"t-2"}`, []string{`not-found: Ember has no task with the id "t-2"`}},
 		{"ember.task", `{"id":""}`, []string{`invalid: invalid argument: expected a task's id`}},

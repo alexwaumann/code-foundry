@@ -298,23 +298,37 @@ type GitLogArgs struct {
 
 // GitHistory is git.log's result: a page of the commits, with what is the same on every page.
 type GitHistory struct {
-	Base  ResolvedSource `json:"base"`
-	Head  ResolvedSource `json:"head"`
-	Items []Commit       `json:"items" doc:"The commits, in the order of git log: newest first by the commit date. Up to 500 on a page."`
-	More  bool           `json:"more" doc:"More commits follow on another page."`
-	Next  string         `json:"next,omitempty" doc:"Give it to git.log as after for the commits that follow. Left out on the last page."`
-	Total int            `json:"total" doc:"The commits of all pages."`
+	Base  ResolvedSource   `json:"base"`
+	Head  ResolvedSource   `json:"head"`
+	Items []CheckoutCommit `json:"items" doc:"The commits, in the order of git log: newest first by the commit date. Up to 500 on a page."`
+	More  bool             `json:"more" doc:"More commits follow on another page."`
+	Next  string           `json:"next,omitempty" doc:"Give it to git.log as after for the commits that follow. Left out on the last page."`
+	Total int              `json:"total" doc:"The commits of all pages."`
 }
 
-// Commit is one commit as a list shows it.
+// Commit is one commit, of a checkout or of GitHub.
 type Commit struct {
-	Commit      string    `json:"commit" doc:"The full SHA. As a side it is {kind: \"ref\", ref: commit}."`
-	ShortCommit string    `json:"shortCommit" doc:"As much of it as names the commit in this repository, for showing."`
-	Parents     []string  `json:"parents" doc:"Full SHAs, more than one for a merge. Compare with the first to see what the commit changed. Without any, compare with {kind: \"empty\"}."`
-	Shallow     bool      `json:"shallow" doc:"The commit has parents that this clone did not download, so parents is empty and what the commit changed is not known."`
-	Subject     string    `json:"subject" doc:"The first paragraph of the message on one line, cut at 1 KiB with an … at the end."`
-	Author      string    `json:"author" doc:"The author's name."`
-	AuthoredAt  time.Time `json:"authoredAt,omitzero" doc:"Left out if the commit has no date that can be read."`
+	SHA         string        `json:"sha" doc:"The full SHA."`
+	Subject     string        `json:"subject" doc:"The first paragraph of the message on one line, cut at 1 KiB with an … at the end."`
+	Author      *CommitAuthor `json:"author,omitempty" doc:"Left out where it is not known, as for the last commit of a repository's default branch."`
+	AuthoredAt  time.Time     `json:"authoredAt,omitzero" doc:"Left out for a commit of GitHub, and if the commit has no date that can be read."`
+	CommittedAt time.Time     `json:"committedAt,omitzero" doc:"Later than authoredAt if the commit was changed, as by a rebase. Left out if the commit has no date that can be read."`
+}
+
+// CommitAuthor is who wrote a commit: the name and the email that git has, and the account that
+// GitHub finds by the email.
+type CommitAuthor struct {
+	Name  string `json:"name,omitempty"`
+	Email string `json:"email,omitempty" doc:"Left out for a commit of GitHub."`
+	Login string `json:"login,omitempty" doc:"The account on GitHub. Left out for a commit of a checkout, and when the email is that of no account."`
+}
+
+// CheckoutCommit is a commit as git has it in a checkout. As a side it is {kind: "ref", ref: sha}.
+type CheckoutCommit struct {
+	Commit
+	ShortSHA string   `json:"shortSha" doc:"As much of sha as names the commit in this repository, for showing."`
+	Parents  []string `json:"parents" doc:"Full SHAs, more than one for a merge. Compare with the first to see what the commit changed. Without any, compare with {kind: \"empty\"}."`
+	Shallow  bool     `json:"shallow" doc:"The commit has parents that this clone did not download, so parents is empty and what the commit changed is not known."`
 }
 
 // GitCommitArgs are git.commit's.
@@ -325,9 +339,8 @@ type GitCommitArgs struct {
 
 // CommitDetails is git.commit's result.
 type CommitDetails struct {
-	Commit
-	AuthorEmail string `json:"authorEmail"`
-	Body        string `json:"body" doc:"The message after the subject, without blank lines around it. Cut at 64 KiB with an … at the end."`
+	CheckoutCommit
+	Body string `json:"body" doc:"The message after the subject, without blank lines around it. Cut at 64 KiB with an … at the end."`
 }
 
 // GitRefsArgs are git.refs's.

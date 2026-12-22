@@ -43,9 +43,15 @@ function watch<N extends keyof ReadTypes>(world: World, resource: N, args: objec
 
 it("reads Ember's board with why a task is open", async () => {
   const { world, read, failure } = fixture();
-  const { tasks } = await read("ember.board");
-  expect(tasks.map((t) => t.id)).toEqual(world.ember.list().map((t) => t.id));
-  for (const t of tasks) expect(await read("ember.task", { id: t.id })).toEqual(t);
+  // Every task there is, and by itself only what is open or closed today.
+  const all = await read("ember.board", { from: "2000-01-01", limit: 200 });
+  expect(all.items.map((t) => t.id)).toEqual(world.ember.list().map((t) => t.id));
+  expect(all).toMatchObject({ more: false, total: all.items.length });
+  const none = await read("ember.board", { from: "2000-01-01", to: "2000-01-01" });
+  expect(none).toMatchObject({ more: true, total: all.total });
+  expect(none.items.filter((t) => !t.parentId).every((t) => t.state !== "done" && t.state !== "cancelled")).toBe(true);
+  expect(await failure("ember.board", { to: "soon" })).toEqual(["invalid", "to: use a local date (YYYY-MM-DD)"]);
+  for (const t of all.items) expect(await read("ember.task", { id: t.id })).toEqual(t);
   expect(await failure("ember.task", { id: "t-none" })).toEqual(["not-found", 'Ember has no task with the id "t-none"']);
   const { memories } = await read("ember.reset.review");
   expect((await read("ember.memory.list")).items).toHaveLength(memories);
@@ -78,9 +84,9 @@ it("gives Ember's thread and the user what another thread does not get", async (
 it("watches the board, the searches and dictation", async () => {
   const { world } = fixture();
   const board = watch(world, "ember.board");
-  expect(await board.next()).toHaveProperty("tasks");
+  expect(await board.next()).toHaveProperty("items");
   const id = world.ember.addTask({ title: "Try the board", detail: "", state: 1, parentId: "", threadId: "" });
-  expect((await board.next() as ReadTypes["ember.board"][1]).tasks.map((t) => t.id)).toContain(id);
+  expect((await board.next() as ReadTypes["ember.board"][1]).items.map((t) => t.id)).toContain(id);
   board.stop();
 
   const memory = watch(world, "ember.memory.list");

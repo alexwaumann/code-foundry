@@ -300,7 +300,7 @@ committed.
 ```js
 const log = await cfView.read("git.log", { project, worktree, base, head })
 if (!log.ok) return showError(log.error, log.code)
-for (const c of log.data.items) renderCommit(c.shortCommit, c.subject, c.author, c.authoredAt)
+for (const c of log.data.items) renderCommit(c.shortSha, c.subject, c.author?.name, c.authoredAt)
 if (log.data.more) showMoreButton(log.data.next) // 500 at a time: pass next as after
 ```
 
@@ -311,11 +311,16 @@ if (log.data.more) showMoreButton(log.data.next) // 500 at a time: pass next as 
 | `merge-base`, `ref` | That commit. |
 
 To show what one commit changed, compare `{ kind: "ref", ref: c.parents[0] }` with
-`{ kind: "ref", ref: c.commit }`. The first commit of a repository has no parents: use
+`{ kind: "ref", ref: c.sha }`. The first commit of a repository has no parents: use
 `{ kind: "empty" }`. With `shallow: true` the parents were not downloaded, so there is
 nothing to compare with.
 
-"git.commit" adds the `body` of the message and the `authorEmail`. It takes a full SHA and
+A commit has the same `sha`, `subject`, `author` (`name`, `email`, `login`), `authoredAt` and
+`committedAt` here, in "pr.detail" and in "repo.activity", so one component shows any of them.
+What the source does not have is left out: git knows no `login`, and GitHub's commits come
+without `email` and `authoredAt`.
+
+"git.commit" adds the `body` of the message. It takes a full SHA and
 no other name, and what it gives never changes. Ask for it when a commit is opened, not for
 each row.
 

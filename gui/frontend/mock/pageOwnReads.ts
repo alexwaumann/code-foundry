@@ -9,9 +9,8 @@ import { DictationSnapshotSchema } from "../src/gen/codefoundry/v1/dictation_pb"
 import { EmberBoardSchema, EmberStatusSchema } from "../src/gen/codefoundry/v1/ember_pb";
 import { EventSource } from "../src/gen/codefoundry/v1/events_pb";
 import { SearchActivitySchema, SearchEntrySchema } from "../src/gen/codefoundry/v1/search_pb";
-import { BadAfter, evidenceNext, GoneAfter, publicMessage, publicRequest, recordSearchError, searchMessages, searchRecords, searchRequests } from "./areas/ember";
+import { BadAfter, evidenceNext, GoneAfter, publicMessage, publicRequest, recordSearchError, searchMessages, searchRecords, searchRequests, selectBoard } from "./areas/ember";
 import { EMBER_DIR, unclosed } from "./ember";
-import { publicFollowUp } from "./emberFollowUps";
 import { inspectReset } from "./emberReset";
 import { CommandError } from "./errors";
 import { pageRefused, cleanAbs } from "./fsRules";
@@ -34,10 +33,17 @@ const dated = (v: unknown) => JSON.parse(JSON.stringify(v)) as JsonValue;
 
 type Task = Record<string, unknown> & { id: string };
 
-function board(world: World) {
-  const b = wire(EmberBoardSchema, world.ember.board()) as { tasks: Task[]; timers: unknown[]; requests: unknown[]; followUps: unknown[]; followUpProposals: unknown[]; followUpError?: string };
+function board(world: World, args: Record<string, unknown>) {
+  const { items, timers } = everyTask(world);
+  const shown = new Set(selectBoard(world.ember.derived(), recordSearch(args, 50), new Date()).tasks.map((t) => t.id));
+  const some = items.filter((t) => shown.has(t.id));
+  return { items: some, more: some.length < items.length, total: items.length, timers };
+}
+
+function everyTask(world: World) {
+  const b = wire(EmberBoardSchema, world.ember.board()) as { tasks: Task[]; timers: unknown[] };
   const all = world.ember.derived();
-  return { ...b, followUps: b.followUps.map((f) => publicFollowUp(f as { state?: string })), tasks: b.tasks.map((t): Task => {
+  return { timers: b.timers, items: b.tasks.map((t): Task => {
     const now = all.find((x) => x.id === t.id);
     const thread = t.thread as { descendants?: unknown[]; descendantsTotal?: number } | undefined;
     const team = thread && { items: thread.descendants ?? [], more: (thread.descendantsTotal ?? 0) > (thread.descendants?.length ?? 0), total: thread.descendantsTotal ?? 0 };
@@ -76,8 +82,8 @@ function taskId(v: unknown): string {
 }
 
 /** ember.Search as a page gives it. */
-function recordSearch(args: Record<string, unknown>) {
-  const search = { query: text(args.query), from: text(args.from), to: text(args.to), limit: limited(args.limit, 20, 200) };
+function recordSearch(args: Record<string, unknown>, usual = 20) {
+  const search = { query: text(args.query), from: text(args.from), to: text(args.to), limit: limited(args.limit, usual, 200) };
   const bad = recordSearchError(search);
   if (bad) throw pageReadRefused(`${bad.field}: ${bad.text}`);
   return search;
@@ -100,10 +106,10 @@ function savedVersion(world: World, id: string, version: number) {
 
 export const ownReads: Readonly<Record<string, Answer>> = {
   "ember.status": ({ world }) => ({ ...wire(EmberStatusSchema, world.ember.status()), dir: EMBER_DIR, resetId: world.ember.resetId }),
-  "ember.board": ({ world }) => board(world),
+  "ember.board": ({ world, args }) => board(world, args),
   "ember.task": ({ world, args }) => {
     const id = taskId(args.id);
-    const task = board(world).tasks.find((t) => t.id === id);
+    const task = everyTask(world).items.find((t) => t.id === id);
     if (!task) throw pageReadFailed(`Ember has no task with the id ${goQuote(id)}`, "not-found");
     return task;
   },

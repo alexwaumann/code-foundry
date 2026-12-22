@@ -7,9 +7,9 @@ import "time"
 // one that is renamed or removed breaks them. The host's own messages have more and may
 // change; a field that is not here must not reach a page.
 
-// Person is somebody on GitHub. A deleted account has no login.
+// Person is somebody on GitHub. Where the account was deleted, the person is left out.
 type Person struct {
-	Login     string `json:"login,omitempty"`
+	Login     string `json:"login"`
 	Name      string `json:"name,omitempty"`
 	AvatarURL string `json:"avatarUrl,omitempty"`
 	Bot       bool   `json:"bot,omitempty" doc:"Left out where GitHub did not say, as for the author of a pull request."`
@@ -123,7 +123,7 @@ type PullRequest struct {
 	Title           string           `json:"title"`
 	State           PullRequestState `json:"state,omitempty" doc:"Left out while partial."`
 	Draft           bool             `json:"draft"`
-	Author          Person           `json:"author"`
+	Author          *Person          `json:"author,omitempty" doc:"Left out for a deleted account, and while partial."`
 	CrossRepository bool             `json:"crossRepository" doc:"The head branch is in a fork."`
 	Head            PullRequestHead  `json:"head"`
 	Base            PullRequestBase  `json:"base"`
@@ -314,16 +314,9 @@ type PullRequestAtCommit struct {
 }
 
 type PullRequestCommits struct {
-	Items []PullRequestCommit `json:"items" doc:"The last 100."`
-	More  bool                `json:"more"`
-	Total int32               `json:"total"`
-}
-
-type PullRequestCommit struct {
-	SHA         string    `json:"sha"`
-	Headline    string    `json:"headline"`
-	Author      Person    `json:"author" doc:"Its login when the commit's email is that of an account, and the name that git has."`
-	CommittedAt time.Time `json:"committedAt,omitzero"`
+	Items []Commit `json:"items" doc:"The last 100."`
+	More  bool     `json:"more"`
+	Total int32    `json:"total"`
 }
 
 type PullRequestLabels struct {
@@ -424,7 +417,8 @@ type AutoMerge struct {
 
 // ReviewerCandidates is pr.reviewers's result.
 type ReviewerCandidates struct {
-	Items []ReviewerCandidate `json:"items"`
+	Items []ReviewerCandidate `json:"items" doc:"Those asked already, all of them, then those who match query."`
+	More  bool                `json:"more" doc:"More people match query: ask with more of the name."`
 }
 
 // ReviewerCandidate is somebody who can be asked for a review.

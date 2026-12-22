@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { allChanges, baseBranch, moved, sideName, toCommit } from "../src/sides.ts";
 
 const sha = (c: string) => c.repeat(40);
-const commit = (c: string, ...parents: string[]) => ({ commit: sha(c), shortCommit: c.repeat(7), parents: parents.map(sha), shallow: false, subject: c, author: "" });
+const commit = (c: string, ...parents: string[]) => ({ sha: sha(c), shortSha: c.repeat(7), parents: parents.map(sha), shallow: false, subject: c });
 const tab = { base: { kind: "merge-base" }, head: { kind: "working-tree" }, path: "new.ts", oldPath: "old.ts", seq: 2 } as const;
 
 test("what a side is called", () => {

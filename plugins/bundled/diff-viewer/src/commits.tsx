@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ChevronRight, ExternalLink } from "@cf/icons";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger, ListBox, Tip } from "@cf/ui";
-import { useResource, view, type Commit, type CommitDetails, type DiffSource, type GitHistory } from "@cf/view";
+import { useResource, view, type CheckoutCommit, type CommitDetails, type DiffSource, type GitHistory } from "@cf/view";
 import { IconButton } from "./buttons.js";
 import { age, commitRows, count, ROW } from "./rows.js";
 import { useNow } from "./useNow.js";
@@ -27,7 +27,7 @@ export function useCommits(target: { project: string; worktree: string; base: Di
   return { log: read?.of === key ? read.log : null, reload };
 }
 
-const subjectOf = ({ subject }: Pick<Commit, "subject">) => subject || "(no message)";
+const subjectOf = ({ subject }: Pick<CheckoutCommit, "subject">) => subject || "(no message)";
 
 function Age({ at }: { at: string | undefined }) {
   const now = useNow();
@@ -40,15 +40,15 @@ interface CommitListProps {
   current: string | undefined;
   open: boolean;
   onOpen: (open: boolean) => void;
-  onPick: (commit: Commit) => void;
+  onPick: (commit: CheckoutCommit) => void;
   beside: boolean;
   height: number;
 }
 
 /** The commits of the comparison. One that is picked is compared with its parent, and the list stays as it is. */
 export function CommitList({ log: { items: commits, total }, current, open, onOpen, onPick, beside, height }: CommitListProps) {
-  const shas = useMemo(() => commits.map(({ commit }) => commit), [commits]);
-  const bySha = useMemo(() => new Map(commits.map((commit) => [commit.commit, commit])), [commits]);
+  const shas = useMemo(() => commits.map(({ sha }) => sha), [commits]);
+  const bySha = useMemo(() => new Map(commits.map((commit) => [commit.sha, commit])), [commits]);
   const pick = useCallback((sha: string) => { const commit = bySha.get(sha); if (commit) onPick(commit); }, [bySha, onPick]);
   return <Collapsible className="commits" open={open} onOpenChange={onOpen}>
     <CollapsibleTrigger className="heading text-body-sm"><ChevronRight />Commits<span className="place text-caption">{total}</span></CollapsibleTrigger>
@@ -57,7 +57,7 @@ export function CommitList({ log: { items: commits, total }, current, open, onOp
         tip={(sha) => { const commit = bySha.get(sha); return commit && { label: subjectOf(commit), whenTruncated: true }; }}
         renderItem={(sha) => {
           const commit = bySha.get(sha);
-          return commit && <><span className="subject">{subjectOf(commit)}</span><span className="sha text-caption-sm">{commit.shortCommit}</span><Age at={commit.authoredAt} /></>;
+          return commit && <><span className="subject">{subjectOf(commit)}</span><span className="sha text-caption-sm">{commit.shortSha}</span><Age at={commit.authoredAt} /></>;
         }} /></div>
       {total > commits.length && <p className="foot text-caption-sm">First {commits.length} of {count(total, "commit")}</p>}
     </CollapsibleContent>
@@ -65,7 +65,7 @@ export function CommitList({ log: { items: commits, total }, current, open, onOp
 }
 
 /** Above the diff of one commit: its message, and the way to it on GitHub. */
-export function CommitBand({ projectId, worktree, sha, commit, onUrl }: { projectId: string; worktree: string; sha: string; commit: Commit | undefined; onUrl: (url: string) => void }) {
+export function CommitBand({ projectId, worktree, sha, commit, onUrl }: { projectId: string; worktree: string; sha: string; commit: CheckoutCommit | undefined; onUrl: (url: string) => void }) {
   const [details, setDetails] = useState<CommitDetails | null>(null);
   const slug = useResource("project.get", { id: projectId }, { select: ["repo"] }).data?.repo;
   useEffect(() => {
@@ -77,7 +77,7 @@ export function CommitBand({ projectId, worktree, sha, commit, onUrl }: { projec
   return <section className="commit" aria-label="Commit">
     <div className="line">
       <Tip label={shown ? subjectOf(shown) : ""} whenTruncated maxLines={8}><p className="subject text-body-sm">{shown && subjectOf(shown)}</p></Tip>
-      <span className="sha text-caption-sm">{shown?.shortCommit ?? sha.slice(0, 7)}</span>
+      <span className="sha text-caption-sm">{shown?.shortSha ?? sha.slice(0, 7)}</span>
       <Age at={shown?.authoredAt} />
       {slug && <IconButton icon={ExternalLink} label="Open on GitHub" onClick={() => onUrl(`https://github.com/${slug}/commit/${sha}`)} />}
     </div>

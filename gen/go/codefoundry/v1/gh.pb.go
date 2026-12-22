@@ -4128,8 +4128,10 @@ func (x *ListReviewerCandidatesRequest) GetQuery() string {
 }
 
 type ListReviewerCandidatesResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Candidates    []*ReviewerCandidate   `protobuf:"bytes,1,rep,name=candidates,proto3" json:"candidates,omitempty"`
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	Candidates []*ReviewerCandidate   `protobuf:"bytes,1,rep,name=candidates,proto3" json:"candidates,omitempty"`
+	// More people match the query than are here. The pending requests are all here.
+	More          bool `protobuf:"varint,3,opt,name=more,proto3" json:"more,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4169,6 +4171,13 @@ func (x *ListReviewerCandidatesResponse) GetCandidates() []*ReviewerCandidate {
 		return x.Candidates
 	}
 	return nil
+}
+
+func (x *ListReviewerCandidatesResponse) GetMore() bool {
+	if x != nil {
+		return x.More
+	}
+	return false
 }
 
 type ReviewerCandidate struct {
@@ -6488,11 +6497,12 @@ const file_codefoundry_v1_gh_proto_rawDesc = "" +
 	"\x1dListReviewerCandidatesRequest\x12\x1b\n" +
 	"\trepo_slug\x18\x01 \x01(\tR\brepoSlug\x12\x16\n" +
 	"\x06number\x18\x02 \x01(\x05R\x06number\x12\x14\n" +
-	"\x05query\x18\x03 \x01(\tR\x05query\"t\n" +
+	"\x05query\x18\x03 \x01(\tR\x05query\"\x88\x01\n" +
 	"\x1eListReviewerCandidatesResponse\x12A\n" +
 	"\n" +
 	"candidates\x18\x01 \x03(\v2!.codefoundry.v1.ReviewerCandidateR\n" +
-	"candidatesJ\x04\b\x02\x10\x03R\ttruncated\"\xc1\x01\n" +
+	"candidates\x12\x12\n" +
+	"\x04more\x18\x03 \x01(\bR\x04moreJ\x04\b\x02\x10\x03R\ttruncated\"\xc1\x01\n" +
 	"\x11ReviewerCandidate\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x120\n" +
 	"\x04kind\x18\x02 \x01(\x0e2\x1c.codefoundry.v1.ReviewerKindR\x04kind\x12\x14\n" +

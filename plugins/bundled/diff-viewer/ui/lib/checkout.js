@@ -72,7 +72,7 @@ export function Checkout({ model, given }) {
     const { log, reload: readLog } = useCommits(hasCommits ? { project: projectId, worktree, base: of.base, head: of.head } : null, stamp);
     const commits = log?.items ?? [];
     const pickCommit = useCallback((commit) => {
-        if (commit.commit !== location.commit?.sha)
+        if (commit.sha !== location.commit?.sha)
             go(toCommit(commit, location));
     }, [location, go]);
     const setSides = (toBase, toHead) => {
@@ -104,7 +104,7 @@ export function Checkout({ model, given }) {
                 : _jsx("p", { className: "loading text-caption", children: "Loading\u2026" });
         if (data && !path && !visit && !commits.length)
             return shown();
-        return _jsxs("div", { className: beside ? "columns" : "stack", children: [!hide.includes("files") && _jsx(FileList, { files: listed.items, current: found?.path, onPick: pick, beside: beside, height: height, query: query, onQuery: setQuery, folded: folded, onFold: setFolded, totals: listed.totals, notes: notes, footHeight: commits.length ? commitsHeight(commits.length, height, beside, commitsOpen) : 0, foot: log && commits.length > 0 && _jsx(CommitList, { log: log, current: visit?.sha, open: commitsOpen, onOpen: setCommitsOpen, onPick: pickCommit, beside: beside, height: height }) }, String(beside)), _jsxs("div", { className: "right", children: [visit && _jsx(CommitBand, { projectId: projectId, worktree: worktree, sha: visit.sha, commit: commits.find(({ commit }) => commit === visit.sha), onUrl: (url) => void act(view.invoke("url.open", { url })) }, visit.sha), shown()] })] });
+        return _jsxs("div", { className: beside ? "columns" : "stack", children: [!hide.includes("files") && _jsx(FileList, { files: listed.items, current: found?.path, onPick: pick, beside: beside, height: height, query: query, onQuery: setQuery, folded: folded, onFold: setFolded, totals: listed.totals, notes: notes, footHeight: commits.length ? commitsHeight(commits.length, height, beside, commitsOpen) : 0, foot: log && commits.length > 0 && _jsx(CommitList, { log: log, current: visit?.sha, open: commitsOpen, onOpen: setCommitsOpen, onPick: pickCommit, beside: beside, height: height }) }, String(beside)), _jsxs("div", { className: "right", children: [visit && _jsx(CommitBand, { projectId: projectId, worktree: worktree, sha: visit.sha, commit: commits.find(({ sha }) => sha === visit.sha), onUrl: (url) => void act(view.invoke("url.open", { url })) }, visit.sha), shown()] })] });
     }
     return _jsxs("main", { children: [!hide.includes("compare") && _jsx(CompareBar, { projectId: projectId, base: base, head: head, names: names, wide: beside, look: look, onSides: setSides, onAll: visit ? () => go(allChanges(visit)) : undefined }), problem && _jsx(Notice, { onDismiss: () => setProblem(""), children: problem }), data && error && _jsxs(Notice, { children: ["Refresh failed: ", error] }), body()] });
 }

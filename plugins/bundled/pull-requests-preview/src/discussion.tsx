@@ -97,8 +97,8 @@ export function Discussion({ detail, now, links, timeline }: {
           const { commit } = row;
           return <button className="commit" ref={atEnd} title={commit.sha}
             onClick={() => links.external("https://github.com/" + detail.pullRequest.repo + "/commit/" + commit.sha)}>
-            <Avatar login={commit.author.login || commit.author.name || ""} />
-            <span><strong>{commit.headline}</strong>
+            <Avatar login={commit.author?.login || commit.author?.name || ""} />
+            <span><strong>{commit.subject}</strong>
               <code>{commit.sha.slice(0, 7)}</code> <Time value={row.at} now={now} relative />
             </span>
           </button>;

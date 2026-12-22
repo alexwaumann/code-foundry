@@ -29,11 +29,11 @@ const (
 	// commitFieldMax is what the list keeps of each field as it arrives: enough for the parents
 	// of any real merge, 99 of them.
 	commitFieldMax = 4 << 10
-	// commitFormat is sha, short sha, parents, author time, subject and author, which `-z` ends
-	// with a NUL too: no message can hold one.
-	commitFormat = "%H%x00%h%x00%P%x00%at%x00%s%x00%an"
+	// commitFormat is sha, short sha, parents, author time, subject, author, the author's email
+	// and commit time, which `-z` ends with a NUL too: no message can hold one.
+	commitFormat = "%H%x00%h%x00%P%x00%at%x00%s%x00%an%x00%ae%x00%ct"
 	// commitFields is how many NUL-separated fields one commit has.
-	commitFields = 6
+	commitFields = 8
 	// commitGone is the answer for a sha that names no commit here.
 	commitGone = "this commit is not in this checkout"
 )
@@ -48,8 +48,9 @@ type CompareCommit struct {
 	// Parents has none for a root commit and several for a merge.
 	Parents         []string
 	Subject, Author string
-	// AuthoredAt is zero when the commit's date cannot be read.
-	AuthoredAt time.Time
+	AuthorEmail     string
+	// AuthoredAt and CommittedAt are zero when the commit's date cannot be read.
+	AuthoredAt, CommittedAt time.Time
 	// Shallow is a commit without Parents only because the clone stops there.
 	Shallow bool
 }
@@ -124,16 +125,23 @@ func parseCommit(f []string) (CompareCommit, bool) {
 	if len(f) < commitFields || !isSHA(f[0]) {
 		return CompareCommit{}, false
 	}
-	c := CompareCommit{SHA: f[0], ShortSHA: f[1], Subject: commitText(f[4], commitSubjectMax), Author: commitText(f[5], commitSubjectMax)}
+	c := CompareCommit{SHA: f[0], ShortSHA: f[1], Subject: commitText(f[4], commitSubjectMax), Author: commitText(f[5], commitSubjectMax), AuthorEmail: commitText(f[6], commitSubjectMax),
+		AuthoredAt: commitTime(f[3]), CommittedAt: commitTime(f[7])}
 	for parent := range strings.FieldsSeq(f[2]) {
 		if isSHA(parent) { // not the last one of a cut field
 			c.Parents = append(c.Parents, parent)
 		}
 	}
-	if sec, err := strconv.ParseInt(f[3], 10, 64); err == nil {
-		c.AuthoredAt = time.Unix(sec, 0)
-	}
 	return c, true
+}
+
+// commitTime reads a time as git writes it, zero for what is no time.
+func commitTime(s string) time.Time {
+	sec, err := strconv.ParseInt(s, 10, 64)
+	if err != nil {
+		return time.Time{}
+	}
+	return time.Unix(sec, 0)
 }
 
 // markShallow marks the parentless commits of a shallow clone: git shows the boundary as a root,

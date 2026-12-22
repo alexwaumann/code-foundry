@@ -185,8 +185,31 @@ function formatTask(t: BoardTask, all: BoardTask[], now: Date): string {
   return b.trimEnd();
 }
 
-/** ember.RenderBoard: BOARD.md. */
-function renderBoard(tasks: BoardTask[], timers: { id: string; nextAt: Date; every: string; note: string }[], now: Date): string {
+/** The part of the board that ember.board shows (internal/store/ember board.go). */
+export interface ShownBoard { tasks: BoardTask[]; total: number; today: boolean; done: Set<string> }
+
+/** ember.SelectBoard: the tasks with something open, and the closed ones of the days from and to, today without either. */
+export function selectBoard(tasks: BoardTask[], { from, to, limit }: Omit<RecordSearch, "query">, now: Date): ShownBoard {
+  const today = !from && !to;
+  const shown = onDays({ from: today ? goTime(now).slice(0, 10) : from, to });
+  const root = (t: BoardTask) => t.parentId || t.id;
+  const opened = new Set(tasks.filter((t) => open(t.state)).map(root));
+  const done = new Set<string>();
+  const closed = new Map<string, number>();
+  for (const t of tasks) {
+    const at = t.state === EmberTaskState.DONE ? t.doneAt : t.updatedAt;
+    if (open(t.state) || !at || !shown(at)) continue;
+    done.add(t.id);
+    closed.set(root(t), Math.max(closed.get(root(t)) ?? 0, at.getTime()));
+  }
+  const last = [...closed].filter(([id]) => !opened.has(id)).sort(([a, x], [b, y]) => y - x || (a < b ? -1 : 1));
+  const whole = new Set((limit > 0 ? last.slice(0, limit) : last).map(([id]) => id));
+  for (const t of tasks) if (whole.has(root(t))) done.add(t.id);
+  return { tasks: tasks.filter((t) => opened.has(root(t)) || whole.has(root(t))), total: tasks.length, today, done };
+}
+
+/** ember.Board.Text: BOARD.md. */
+function renderBoard({ tasks, total, today, done }: ShownBoard, timers: { id: string; nextAt: Date; every: string; note: string }[], now: Date): string {
   const sameDay = (a: Date) => a.getFullYear() === now.getFullYear() && a.getMonth() === now.getMonth() && a.getDate() === now.getDate();
   const clock = (d: Date) => `${sameDay(d) ? `${p2(d.getHours())}:${p2(d.getMinutes())}` : short(d)} ${zoneAbbr(d)}`;
   const abbr = zoneAbbr(now);
@@ -195,15 +218,6 @@ function renderBoard(tasks: BoardTask[], timers: { id: string; nextAt: Date; eve
   let b = "# Task board\n\n";
   b += `As of ${String(now.getFullYear())}-${p2(now.getMonth() + 1)}-${p2(now.getDate())} ${p2(now.getHours())}:${p2(now.getMinutes())} ${abbr}. \`code-foundry ember board\` prints it live; \`ember task show <id>\` one task.\n`;
   b += `Time zone: ${zone}, local times. Every time in this seed is local; give the user local times, never UTC.\n`;
-  const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const closedToday = (t: BoardTask) =>
-    (t.state === EmberTaskState.DONE && t.doneAt !== null && t.doneAt >= midnight) || (t.state === EmberTaskState.CANCELLED && t.updatedAt >= midnight);
-  const doneToday = (t: BoardTask) => {
-    if (closedToday(t)) return true;
-    if (open(t.state) || !t.parentId) return false;
-    const p = tasks.find((x) => x.id === t.parentId);
-    return p !== undefined && closedToday(p);
-  };
   const line = (t: BoardTask) => {
     let l = `${t.id} ${t.title}`;
     const u = unclosedWords(t, tasks);
@@ -218,7 +232,7 @@ function renderBoard(tasks: BoardTask[], timers: { id: string; nextAt: Date; eve
     ["In progress", (t) => t.state === EmberTaskState.DOING],
     ["Up next", (t) => t.state === EmberTaskState.TODO],
     ["Blocked", (t) => t.state === EmberTaskState.BLOCKED],
-    ["Done today", doneToday],
+    [today ? "Done today" : "Done", (t) => done.has(t.id)],
   ];
   let shown = 0;
   sections.forEach(([title, inSec], i) => {
@@ -242,16 +256,9 @@ function renderBoard(tasks: BoardTask[], timers: { id: string; nextAt: Date; eve
       }
     }
   });
-  if (tasks.length === 0) b += "\nNo tasks yet.\n";
-  let done = 0;
-  let cancelled = 0;
-  for (const t of tasks) {
-    if (open(t.state) || doneToday(t)) continue;
-    if (t.state === EmberTaskState.DONE) done++;
-    else if (t.state === EmberTaskState.CANCELLED) cancelled++;
-  }
-  if (done + cancelled > 0) b += `\nEarlier: ${String(done)} done, ${String(cancelled)} cancelled (\`code-foundry ember task list --all\`).\n`;
-  else if (shown === 0 && tasks.length > 0) b += "\nNothing open.\n";
+  if (total === 0) b += "\nNo tasks yet.\n";
+  // The open ones are all shown, so the others are closed.
+  if (total > shown) b += `\nNot shown: ${String(total - shown)} closed (\`code-foundry ember board --from <YYYY-MM-DD>\`, or \`ember task list --all\`).\n`;
   return b;
 }
 
@@ -306,6 +313,15 @@ export function recordSearchError({ from, to, limit }: RecordSearch): { field: s
   }
   if (from && to && from > to) return { field: "to", text: "end date precedes start date" };
   return limit < 0 ? { field: "limit", text: "limit must be nonnegative" } : undefined;
+}
+
+/** requestFilter: the flags of a search, checked. */
+function recordSearchArgs(ctx: UiContext | undefined, a: Record<string, string>, usual: number): RecordSearch {
+  const search = { query: (a.query ?? "").trim().toLowerCase(), from: a.from, to: a.to, limit: Number(a.limit ?? usual) };
+  if (givenArg(ctx, "limit") && (search.limit < 1 || search.limit > 200)) throw new CommandError("invalid", `limit is 1 to 200, not ${String(search.limit)}`);
+  const bad = recordSearchError(search);
+  if (bad) throw new CommandError("invalid", bad.text);
+  return search;
 }
 
 const onDays = ({ from, to }: Pick<RecordSearch, "from" | "to">) => (at: Date) => {
@@ -441,12 +457,7 @@ function requestCommands(world: World): CommandEntry[] {
   };
   const search = (kind: "messages" | "list" | "recall") => async (ctx: UiContext | undefined, a: Record<string, string>) => {
     requestAccess(world, ctx);
-    const { from, to } = a;
-    const query = (a.query ?? "").trim().toLowerCase();
-    const limit = Number(a.limit ?? 20);
-    if (givenArg(ctx, "limit") && (limit < 1 || limit > 200)) throw new CommandError("invalid", `limit is 1 to 200, not ${String(limit)}`);
-    const bad = recordSearchError({ query, from, to, limit });
-    if (bad) throw new CommandError("invalid", bad.text);
+    const { query, from, to, limit } = recordSearchArgs(ctx, a, 20);
     // One read, which the text shows and --json is.
     const readArgs = (args: Record<string, unknown>) => Object.fromEntries(Object.entries(args).filter(([, v]) => v !== undefined && v !== ""));
     if (kind === "recall") {
@@ -596,9 +607,10 @@ export const commands: AreaCommands = (world) => {
       },
     }),
     verb("ember.board", {
-      run: () => {
-        const all = ember.derived();
-        return Promise.resolve({ message: renderBoard(all, ember.timerList(), new Date()).trimEnd(), resultJson: goJSON(readSync(world, "ember.board", {})) });
+      run: (c, a) => {
+        const search = recordSearchArgs(c, a, 50);
+        const board = selectBoard(ember.derived(), search, new Date());
+        return Promise.resolve({ message: renderBoard(board, ember.timerList(), new Date()).trimEnd(), resultJson: goJSON(readSync(world, "ember.board", { from: a.from, to: a.to, limit: search.limit })) });
       },
     }),
     verb("ember.memory.list", {

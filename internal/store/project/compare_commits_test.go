@@ -137,7 +137,9 @@ func TestCompareEmptyTree(t *testing.T) {
 // none, a message may be empty, and its bytes cannot break the response.
 func TestParseCompareCommits(t *testing.T) {
 	sha, parent := strings.Repeat("a", 40), strings.Repeat("b", 40)
-	row := func(fields ...string) string { return strings.Join(append(fields, "Ann"), "\x00") + "\x00" }
+	row := func(fields ...string) string {
+		return strings.Join(append(fields, "Ann", "ann@example.com", "2000"), "\x00") + "\x00"
+	}
 	tests := []struct {
 		name string
 		out  string
@@ -162,7 +164,7 @@ func TestParseCompareCommits(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			got := parseCompareCommits([]byte(tt.out))
 			if !slices.EqualFunc(got, tt.want, func(a, b CompareCommit) bool {
-				return a.AuthoredAt.Equal(b.AuthoredAt) && a.SHA == b.SHA && a.ShortSHA == b.ShortSHA && a.Author == "Ann" && slices.Equal(a.Parents, b.Parents) && a.Subject == b.Subject
+				return a.AuthoredAt.Equal(b.AuthoredAt) && a.SHA == b.SHA && a.ShortSHA == b.ShortSHA && a.Author == "Ann" && a.AuthorEmail == "ann@example.com" && a.CommittedAt.Equal(time.Unix(2000, 0)) && slices.Equal(a.Parents, b.Parents) && a.Subject == b.Subject
 			}) {
 				t.Errorf("parsed %+v, want %+v", got, tt.want)
 			}

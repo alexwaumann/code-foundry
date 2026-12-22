@@ -82,12 +82,12 @@ function toMsg(f: Fixture): GitHubRepoInit {
   };
 }
 
-export function searchGitHub(query: string): { repositories: GitHubRepoInit[] } {
+export function searchGitHub(query: string): { repositories: GitHubRepoInit[]; total: number } {
   const q = query.trim().toLowerCase();
   if (!q) throw new ConnectError("invalid argument: empty search", Code.InvalidArgument);
   if ((query.trim().match(/[\s\S]/gu) ?? []).length > 256) throw new ConnectError("invalid argument: search is longer than 256 characters", Code.InvalidArgument);
   const hits = fixtures.filter((f) => `${f.owner}/${f.name} ${f.description ?? ""}`.toLowerCase().includes(q));
-  return { repositories: hits.slice(0, 20).map(toMsg) };
+  return { repositories: hits.slice(0, 20).map(toMsg), total: hits.length };
 }
 
 function find(owner: string, name: string): Fixture | undefined {

@@ -112,7 +112,7 @@ export function queues(d) {
     // GitHub returns only the first of the viewer's merges: one that they wrote is theirs without that.
     for (const pr of d.projectMerged?.items ?? [])
         if (include(pr))
-            rows.merged.push({ ...row(pr), involved: !!viewer && pr.author.login?.toLowerCase() === viewer });
+            rows.merged.push({ ...row(pr), involved: !!viewer && pr.author?.login.toLowerCase() === viewer });
     for (const section of groups) {
         rows[section].sort((a, b) => {
             if (section === "merged")
@@ -133,7 +133,7 @@ export function filtered(rows, query, repo, attention) {
                 return false;
             if (attention && group !== "needs" && !(group === "authored" && status.rank <= 5))
                 return false;
-            const text = [key(pr), pr.title, "@" + (pr.author.login ?? ""), pr.head.branch, reason, status.label, statusLabel(status.label)].join(" ").toLowerCase();
+            const text = [key(pr), pr.title, "@" + (pr.author?.login ?? ""), pr.head.branch, reason, status.label, statusLabel(status.label)].join(" ").toLowerCase();
             return words.every(word => text.includes(word));
         });
     }
@@ -166,7 +166,7 @@ export function conversation(d, oldest = false) {
 export function activity(d, oldest = false) {
     const pr = d.pullRequest;
     const events = [
-        { kind: "event", id: "opened", label: "Pull request opened", actor: pr.author.login, at: pr.createdAt, rank: 1 },
+        { kind: "event", id: "opened", label: "Pull request opened", actor: pr.author?.login, at: pr.createdAt, rank: 1 },
     ];
     if (pr.state === "merged") {
         events.push({ kind: "event", id: "merged", label: "Pull request merged", actor: d.mergedBy?.login, at: pr.mergedAt || d.closedAt, rank: 5 });

@@ -14,7 +14,7 @@ var (
 	// EmberStatus is ember.status.
 	EmberStatus = watch[None, EmberState]("ember.status", AnyPage, "Whether Ember is on, how full its chat is, how many tasks it has in each state and what keeping its memory has cost. contextTokens moves at the end of every turn.")
 	// EmberBoard is ember.board.
-	EmberBoard = watch[None, EmberBoardResult]("ember.board", AnyPage, "Ember's tasks, each with the thread that works on it, and Ember's timers. While a task's thread works its lastActivityAt moves often: select what you show.")
+	EmberBoard = watch[EmberBoardArgs, EmberBoardResult]("ember.board", AnyPage, "Ember's open tasks and those closed today, or on the days asked for, each with the thread that works on it, and Ember's timers. While a task's thread works its lastActivityAt moves often: select what you show.")
 	// EmberTask is ember.task.
 	EmberTask = watch[EmberTaskArgs, EmberTaskSummary]("ember.task", AnyPage, "One of Ember's tasks, as ember.board has it.")
 	// EmberRequestList is ember.request.list.
@@ -82,9 +82,18 @@ type EmberTaskCounts struct {
 	Cancelled int `json:"cancelled"`
 }
 
+// EmberBoardArgs are ember.board's. They choose among the closed tasks: the open ones are always there.
+type EmberBoardArgs struct {
+	From  string `json:"from,omitempty" doc:"The first day of those closed, as YYYY-MM-DD in the user's time zone. Today if to is left out too."`
+	To    string `json:"to,omitempty" doc:"The last day, in the same way."`
+	Limit int    `json:"limit,omitempty" min:"1" doc:"At most this many closed tasks, those closed last, up to 200. The pieces of a task do not count. 50 if left out."`
+}
+
 // EmberBoardResult is ember.board's result.
 type EmberBoardResult struct {
-	Tasks  []EmberTaskSummary `json:"tasks" doc:"All of them, also those that are done, in the board's order."`
+	Items  []EmberTaskSummary `json:"items" doc:"The tasks in the board's order. A task and its pieces are always there together."`
+	More   bool               `json:"more" doc:"Closed tasks are left out: ask for them with from, to and limit."`
+	Total  int                `json:"total" doc:"All of Ember's tasks."`
 	Timers []EmberTimer       `json:"timers" doc:"What wakes Ember at a certain time, the next one first."`
 }
 

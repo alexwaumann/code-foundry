@@ -1060,6 +1060,46 @@
         }
       ]
     },
+    "CheckoutCommit": {
+      "fields": [
+        {
+          "name": "sha",
+          "type": "string"
+        },
+        {
+          "name": "subject",
+          "type": "string"
+        },
+        {
+          "name": "author",
+          "type": "CommitAuthor",
+          "optional": true,
+          "empty": true
+        },
+        {
+          "name": "authoredAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "committedAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "shortSha",
+          "type": "string"
+        },
+        {
+          "name": "parents",
+          "type": "string[]"
+        },
+        {
+          "name": "shallow",
+          "type": "boolean"
+        }
+      ]
+    },
     "CheckoutSkill": {
       "fields": [
         {
@@ -1166,20 +1206,8 @@
     "Commit": {
       "fields": [
         {
-          "name": "commit",
+          "name": "sha",
           "type": "string"
-        },
-        {
-          "name": "shortCommit",
-          "type": "string"
-        },
-        {
-          "name": "parents",
-          "type": "string[]"
-        },
-        {
-          "name": "shallow",
-          "type": "boolean"
         },
         {
           "name": "subject",
@@ -1187,11 +1215,37 @@
         },
         {
           "name": "author",
-          "type": "string"
+          "type": "CommitAuthor",
+          "optional": true,
+          "empty": true
         },
         {
           "name": "authoredAt",
           "type": "time",
+          "optional": true
+        },
+        {
+          "name": "committedAt",
+          "type": "time",
+          "optional": true
+        }
+      ]
+    },
+    "CommitAuthor": {
+      "fields": [
+        {
+          "name": "name",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "email",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "login",
+          "type": "string",
           "optional": true
         }
       ]
@@ -1199,11 +1253,31 @@
     "CommitDetails": {
       "fields": [
         {
-          "name": "commit",
+          "name": "sha",
           "type": "string"
         },
         {
-          "name": "shortCommit",
+          "name": "subject",
+          "type": "string"
+        },
+        {
+          "name": "author",
+          "type": "CommitAuthor",
+          "optional": true,
+          "empty": true
+        },
+        {
+          "name": "authoredAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "committedAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "shortSha",
           "type": "string"
         },
         {
@@ -1213,23 +1287,6 @@
         {
           "name": "shallow",
           "type": "boolean"
-        },
-        {
-          "name": "subject",
-          "type": "string"
-        },
-        {
-          "name": "author",
-          "type": "string"
-        },
-        {
-          "name": "authoredAt",
-          "type": "time",
-          "optional": true
-        },
-        {
-          "name": "authorEmail",
-          "type": "string"
         },
         {
           "name": "body",
@@ -1479,17 +1536,10 @@
           "type": "string"
         },
         {
-          "name": "sha",
-          "type": "string"
-        },
-        {
-          "name": "headline",
-          "type": "string"
-        },
-        {
-          "name": "committedAt",
-          "type": "time",
-          "optional": true
+          "name": "commit",
+          "type": "Commit",
+          "optional": true,
+          "empty": true
         },
         {
           "name": "checks",
@@ -1804,8 +1854,16 @@
     "EmberBoardResult": {
       "fields": [
         {
-          "name": "tasks",
+          "name": "items",
           "type": "EmberTaskSummary[]"
+        },
+        {
+          "name": "more",
+          "type": "boolean"
+        },
+        {
+          "name": "total",
+          "type": "number"
         },
         {
           "name": "timers",
@@ -3135,7 +3193,7 @@
         },
         {
           "name": "items",
-          "type": "Commit[]"
+          "type": "CheckoutCommit[]"
         },
         {
           "name": "more",
@@ -3157,6 +3215,14 @@
         {
           "name": "items",
           "type": "GitHubRepository[]"
+        },
+        {
+          "name": "more",
+          "type": "boolean"
+        },
+        {
+          "name": "total",
+          "type": "number"
         }
       ]
     },
@@ -4274,8 +4340,7 @@
       "fields": [
         {
           "name": "login",
-          "type": "string",
-          "optional": true
+          "type": "string"
         },
         {
           "name": "name",
@@ -5449,7 +5514,9 @@
         },
         {
           "name": "author",
-          "type": "Person"
+          "type": "Person",
+          "optional": true,
+          "empty": true
         },
         {
           "name": "crossRepository",
@@ -5681,32 +5748,11 @@
         }
       ]
     },
-    "PullRequestCommit": {
-      "fields": [
-        {
-          "name": "sha",
-          "type": "string"
-        },
-        {
-          "name": "headline",
-          "type": "string"
-        },
-        {
-          "name": "author",
-          "type": "Person"
-        },
-        {
-          "name": "committedAt",
-          "type": "time",
-          "optional": true
-        }
-      ]
-    },
     "PullRequestCommits": {
       "fields": [
         {
           "name": "items",
-          "type": "PullRequestCommit[]"
+          "type": "Commit[]"
         },
         {
           "name": "more",
@@ -6338,6 +6384,10 @@
         {
           "name": "items",
           "type": "ReviewerCandidate[]"
+        },
+        {
+          "name": "more",
+          "type": "boolean"
         }
       ]
     },

@@ -83,7 +83,7 @@ func pullRequestOf(pr *v1.PullRequest) pageapi.PullRequest {
 	out := pageapi.PullRequest{
 		Repo: pr.GetRepoSlug(), Number: pr.GetNumber(), ID: pr.GetNodeId(), URL: pr.GetUrl(), Revision: pr.GetRevision(), Partial: pr.GetPartial(),
 		Title: pr.GetTitle(), State: wordOf[pageapi.PullRequestState](pr.GetState()), Draft: pr.GetDraft(),
-		Author: pageapi.Person{Login: pr.GetAuthor()}, CrossRepository: pr.GetIsCrossRepository(),
+		Author: someone(pr.GetAuthor()), CrossRepository: pr.GetIsCrossRepository(),
 		Head: pageapi.PullRequestHead{Repo: pr.GetHeadRepoSlug(), Branch: pr.GetHeadRef(), SHA: pr.GetHeadSha()},
 		Base: pageapi.PullRequestBase{Branch: pr.GetBaseRef(), SHA: pr.GetBaseSha()},
 		Review: pageapi.PullRequestReviews{
@@ -179,7 +179,7 @@ func branchOf(b *v1.GetBranchPullRequestsResponse) pageapi.BranchPullRequests {
 }
 
 func reviewerCandidatesOf(r *v1.ListReviewerCandidatesResponse) pageapi.ReviewerCandidates {
-	out := pageapi.ReviewerCandidates{Items: make([]pageapi.ReviewerCandidate, len(r.GetCandidates()))}
+	out := pageapi.ReviewerCandidates{Items: make([]pageapi.ReviewerCandidate, len(r.GetCandidates())), More: r.GetMore()}
 	for i, c := range r.GetCandidates() {
 		out.Items[i] = pageapi.ReviewerCandidate{
 			Reviewer: pageapi.Reviewer{
@@ -254,7 +254,7 @@ func detailOf(d *v1.PullRequestDetail, now *v1.PullRequest) pageapi.PullRequestD
 			SHA: at.GetHeadSha(), BaseSHA: at.GetBaseSha(), Current: at.GetHeadSha() == now.GetHeadSha(),
 			Checks: pageapi.Checks{CheckRollup: rollupOf(at.GetChecks()), Items: checksOf(d.GetChecks()), More: d.GetChecksTruncated()},
 			Commits: pageapi.PullRequestCommits{
-				Items: make([]pageapi.PullRequestCommit, len(d.GetCommits())),
+				Items: make([]pageapi.Commit, len(d.GetCommits())),
 				More:  int(d.GetCommitCount()) > len(d.GetCommits()), Total: max(d.GetCommitCount(), int32(len(d.GetCommits()))),
 			},
 			Additions: at.GetAdditions(), Deletions: at.GetDeletions(), ChangedFiles: at.GetChangedFiles(),
@@ -290,8 +290,8 @@ func detailOf(d *v1.PullRequestDetail, now *v1.PullRequest) pageapi.PullRequestD
 		out.Commit.Checks.MayAppearUntil = command.ChecksMayAppearUntil(out.Commit.Checks, now, time.Now())
 	}
 	for i, c := range d.GetCommits() {
-		out.Commit.Commits.Items[i] = pageapi.PullRequestCommit{
-			SHA: c.GetSha(), Headline: c.GetHeadline(), Author: pageapi.Person{Login: c.GetAuthorLogin(), Name: c.GetAuthorName()},
+		out.Commit.Commits.Items[i] = pageapi.Commit{
+			SHA: c.GetSha(), Subject: c.GetHeadline(), Author: commitAuthor(pageapi.CommitAuthor{Login: c.GetAuthorLogin(), Name: c.GetAuthorName()}),
 			CommittedAt: timeOf(c.GetCommittedAt()),
 		}
 	}
@@ -325,8 +325,10 @@ func repoActivityOf(a *v1.GetRepoActivityResponse) pageapi.RepositoryActivity {
 	}
 	if b := a.GetDefaultBranch(); b != nil {
 		out.DefaultBranch = &pageapi.DefaultBranchStatus{
-			Branch: b.GetBranch(), SHA: b.GetSha(), Headline: b.GetHeadline(), CommittedAt: timeOf(b.GetCommittedAt()),
-			Failing: checksOf(b.GetFailing()), FetchedAt: timeOf(b.GetFetchedAt()), Error: b.GetLastError(),
+			Branch: b.GetBranch(), Failing: checksOf(b.GetFailing()), FetchedAt: timeOf(b.GetFetchedAt()), Error: b.GetLastError(),
+		}
+		if b.GetSha() != "" {
+			out.DefaultBranch.Commit = &pageapi.Commit{SHA: b.GetSha(), Subject: b.GetHeadline(), CommittedAt: timeOf(b.GetCommittedAt())}
 		}
 		if b.GetRollup() != nil {
 			r := rollupOf(b.GetRollup())

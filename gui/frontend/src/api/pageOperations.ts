@@ -183,7 +183,11 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     argsLimit: 8192,
   }],
   ["ember.board", {
-    kind: "read", watch: true, prefetch: true, needs: "", args: {},
+    kind: "read", watch: true, prefetch: true, needs: "", args: {
+      from: { type: "string", required: false },
+      to: { type: "string", required: false },
+      limit: { type: "number", required: false, min: 1 },
+    },
     argsLimit: 8192,
   }],
   ["ember.followup.list", {

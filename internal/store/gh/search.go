@@ -41,11 +41,17 @@ type Repository struct {
 // Slug is "owner/name" as GitHub spells it.
 func (r Repository) Slug() string { return r.Owner + "/" + r.Name }
 
+// RepositoryMatches is the first of the repositories that a search found, and how many there are.
+type RepositoryMatches struct {
+	Repositories []Repository
+	Total        int
+}
+
 // Finder finds repositories on github.com. *Store implements it; ghtest.Store fakes it.
 type Finder interface {
 	// SearchRepositories returns the first MaxSearchResults repositories matching
 	// query (GitHub's search syntax), best match first.
-	SearchRepositories(ctx context.Context, query string) ([]Repository, error)
+	SearchRepositories(ctx context.Context, query string) (RepositoryMatches, error)
 	// LookupRepository returns one repository; ErrNotFound when it does not exist or
 	// the viewer cannot see it.
 	LookupRepository(ctx context.Context, owner, name string) (Repository, error)
@@ -54,18 +60,18 @@ type Finder interface {
 var _ Finder = (*Store)(nil)
 
 // SearchRepositories implements Finder.
-func (s *Store) SearchRepositories(ctx context.Context, query string) ([]Repository, error) {
+func (s *Store) SearchRepositories(ctx context.Context, query string) (RepositoryMatches, error) {
 	q := strings.TrimSpace(query)
 	switch {
 	case q == "":
-		return nil, fmt.Errorf("%w: empty search", ErrInvalidArgument)
+		return RepositoryMatches{}, fmt.Errorf("%w: empty search", ErrInvalidArgument)
 	case utf8.RuneCountInString(q) > SearchQueryMax:
-		return nil, fmt.Errorf("%w: search is longer than %d characters", ErrInvalidArgument, SearchQueryMax)
+		return RepositoryMatches{}, fmt.Errorf("%w: search is longer than %d characters", ErrInvalidArgument, SearchQueryMax)
 	}
-	return submitRead(ctx, s, "search|"+q, func(ctx context.Context) ([]Repository, error) {
+	return submitRead(ctx, s, "search|"+q, func(ctx context.Context) (RepositoryMatches, error) {
 		data, err := s.call(ctx, querySearchRepositories, map[string]any{"q": q})
 		if err != nil && !isPartial(err) {
-			return nil, err
+			return RepositoryMatches{}, err
 		}
 		return decodeSearchRepositories(data)
 	})
@@ -124,17 +130,18 @@ func (c *repositoryCardJSON) repository() (Repository, bool) {
 	return r, true
 }
 
-func decodeSearchRepositories(data []byte) ([]Repository, error) {
+func decodeSearchRepositories(data []byte) (RepositoryMatches, error) {
 	var d struct {
 		Search *struct {
+			Count int                   `json:"repositoryCount"`
 			Nodes []*repositoryCardJSON `json:"nodes"`
 		} `json:"search"`
 	}
 	if err := json.Unmarshal(data, &d); err != nil {
-		return nil, fmt.Errorf("decode repository search: %w", err)
+		return RepositoryMatches{}, fmt.Errorf("decode repository search: %w", err)
 	}
 	if d.Search == nil {
-		return nil, fmt.Errorf("decode repository search: no search result")
+		return RepositoryMatches{}, fmt.Errorf("decode repository search: no search result")
 	}
 	out := make([]Repository, 0, len(d.Search.Nodes))
 	for _, n := range d.Search.Nodes {
@@ -142,7 +149,7 @@ func decodeSearchRepositories(data []byte) ([]Repository, error) {
 			out = append(out, r)
 		}
 	}
-	return out, nil
+	return RepositoryMatches{Repositories: out, Total: d.Search.Count}, nil
 }
 
 func decodeLookupRepository(data []byte) (Repository, error) {

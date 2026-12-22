@@ -186,7 +186,7 @@ func TestRules(t *testing.T) {
 			`the operation "thing.getIt" is not words separated by dots; write it like pr.review.request (operation-name)`,
 		}},
 		"lists": {declare: []func(*loader){
-			read[pageapi.None, cut]("thing.get"), read[pageapi.None, paged]("thing.list"), read[pageapi.None, part]("thing.read"),
+			read[pageapi.None, cut]("thing.get"), read[pageapi.None, silent]("thing.search"), read[pageapi.None, counted]("thing.match"), read[pageapi.None, paged]("thing.list"), read[pageapi.None, part]("thing.read"),
 			read[pageapi.None, bothWays]("thing.log"), read[pageapi.None, bothWaysWrong]("thing.history"),
 		}, want: []string{
 			`bothWaysWrong is read both ways, and its before and after say where there are more; leave out more and next (list-items)`,
@@ -196,6 +196,8 @@ func TestRules(t *testing.T) {
 			`cut: the list labels is left out when it is empty; take omitempty away and give [] instead (list-absent)`,
 			`paged does not say whether there are more; add more beside its list (list-items)`,
 			`paged: the list threads can be cut short; name it items (list-items)`,
+			`silent: the list repositories ends at some number and does not say when it did; give it as {items, more, total} (list-cut)`,
+			`the result of thing.search is a list in repositories; give it in items (list-named)`,
 		}},
 		"a command and its operation": {declare: []func(*loader){
 			read[commandArgs, result]("thing.get"),
@@ -356,6 +358,15 @@ type cut struct {
 	Mine            []string `json:"mine"`
 	MineTotal       int      `json:"mineTotal"`
 	Labels          []string `json:"labels,omitempty"`
+}
+
+type silent struct {
+	Repositories []string `json:"repositories" doc:"The best matches first, at most 20."`
+}
+
+type counted struct {
+	Lines     []string `json:"lines" doc:"The first 50 of them."`
+	LineCount int      `json:"lineCount"`
 }
 
 type paged struct {

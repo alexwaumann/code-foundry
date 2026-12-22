@@ -146,14 +146,23 @@ func RegisterEmber(r *Registry, d EmberDeps) error {
 			NoPalette:    true,
 			ReadOnly:     true,
 			Title:        "Ember: Board",
-			Description:  "Print Ember's task board as markdown: in progress, up next, blocked and done today, with ids and each worker's progress.",
+			Description:  "Print Ember's task board as markdown: in progress, up next, blocked and done today (or on the days of --from and --to), with ids and each worker's progress.",
 			Category:     emberCategory,
 			NoKeybinding: true,
+			Args: []ArgSpec{
+				{Name: "from", Type: String, Description: "The first day of the closed tasks, as a local date (YYYY-MM-DD); today without --to"},
+				{Name: "to", Type: String, Description: "The last day, in the same way"},
+				{Name: "limit", Type: Int, Default: "50", Description: "At most this many closed tasks, those closed last, up to 200"},
+			},
 			Run: func(ctx context.Context, c Context, a Args) (Result, error) {
-				// The markdown and --json of one snapshot, which ember.board reads too.
-				snap := d.Ember.Snapshot()
-				return Result{Message: strings.TrimRight(ember.RenderBoard(snap.Tasks, snap.Timers, d.Now(), time.Local), "\n"),
-					JSON: publicrecord.EmberBoard(snap)}, nil
+				f, err := requestFilter(a)
+				if err != nil {
+					return Result{}, err
+				}
+				// The markdown and --json of one selection, which the read ember.board makes too.
+				snap, now := d.Ember.Snapshot(), d.Now().In(time.Local)
+				board := ember.SelectBoard(snap.Tasks, f, now)
+				return Result{Message: strings.TrimRight(board.Text(snap.Timers, now, time.Local), "\n"), JSON: publicrecord.EmberBoard(board, snap.Timers)}, nil
 			},
 		},
 		Command{

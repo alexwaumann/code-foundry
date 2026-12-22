@@ -871,6 +871,8 @@ message ListReviewerCandidatesResponse {
   reserved 2;
   reserved "truncated";
   repeated ReviewerCandidate candidates = 1;
+  // More people match the query than are here. The pending requests are all here.
+  bool more = 3;
 }
 
 message ReviewerCandidate {

@@ -27,15 +27,15 @@ func (h *Project) SearchGitHub(ctx context.Context, req *connect.Request[v1.Sear
 	if h.github == nil || h.cloner == nil {
 		return nil, errNoGitHub
 	}
-	rs, err := h.github.SearchRepositories(ctx, req.Msg.GetQuery())
+	found, err := h.github.SearchRepositories(ctx, req.Msg.GetQuery())
 	if err != nil {
 		return nil, ghError(err)
 	}
-	out := make([]*v1.GitHubRepository, len(rs))
-	for i, r := range rs {
+	out := make([]*v1.GitHubRepository, len(found.Repositories))
+	for i, r := range found.Repositories {
 		out[i] = h.githubRepoToProto(r)
 	}
-	return connect.NewResponse(&v1.SearchGitHubResponse{Repositories: out}), nil
+	return connect.NewResponse(&v1.SearchGitHubResponse{Repositories: out, Total: int32(found.Total)}), nil
 }
 
 // LookupGitHub returns one github.com repository.

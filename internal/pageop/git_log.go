@@ -54,7 +54,7 @@ func (p gitLog) Read(ctx context.Context, a pageapi.GitLogArgs) (pageapi.GitHist
 	}
 	out := pageapi.GitHistory{
 		Base: resolved(*a.Base, l.Base, l.BaseRef), Head: resolved(*a.Head, l.Head, l.BaseRef),
-		Items: make([]pageapi.Commit, len(l.Commits)), Total: l.Total,
+		Items: make([]pageapi.CheckoutCommit, len(l.Commits)), Total: l.Total,
 	}
 	for i, c := range l.Commits {
 		out.Items[i] = commit(c)
@@ -71,14 +71,30 @@ func (p gitLog) Read(ctx context.Context, a pageapi.GitLogArgs) (pageapi.GitHist
 }
 
 // commit is c as a page gets it.
-func commit(c project.CompareCommit) pageapi.Commit {
-	out := pageapi.Commit{Commit: c.SHA, ShortCommit: c.ShortSHA, Parents: c.Parents, Shallow: c.Shallow, Subject: c.Subject, Author: c.Author}
+func commit(c project.CompareCommit) pageapi.CheckoutCommit {
+	out := pageapi.CheckoutCommit{ShortSHA: c.ShortSHA, Parents: c.Parents, Shallow: c.Shallow, Commit: pageapi.Commit{
+		SHA: c.SHA, Subject: c.Subject, Author: commitAuthor(pageapi.CommitAuthor{Name: c.Author, Email: c.AuthorEmail}),
+		AuthoredAt: commitTime(c.AuthoredAt), CommittedAt: commitTime(c.CommittedAt),
+	}}
 	if out.Parents == nil {
 		out.Parents = []string{}
 	}
-	// Whoever makes a commit gives it any time, also one that JSON has no text for.
-	if at := c.AuthoredAt.UTC(); at.Year() > 0 && at.Before(time.Date(10000, 1, 1, 0, 0, 0, 0, time.UTC)) {
-		out.AuthoredAt = at
-	}
 	return out
+}
+
+// commitAuthor is a, nil when nothing is known of whoever wrote the commit.
+func commitAuthor(a pageapi.CommitAuthor) *pageapi.CommitAuthor {
+	if a == (pageapi.CommitAuthor{}) {
+		return nil
+	}
+	return &a
+}
+
+// commitTime is at in UTC. Whoever makes a commit gives it any time, also one that JSON has no
+// text for: that is zero.
+func commitTime(at time.Time) time.Time {
+	if at = at.UTC(); at.Year() > 0 && at.Before(time.Date(10000, 1, 1, 0, 0, 0, 0, time.UTC)) {
+		return at
+	}
+	return time.Time{}
 }

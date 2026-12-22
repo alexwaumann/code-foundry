@@ -34,7 +34,7 @@ export function Cells({ layout, row, viewer, now }) {
     const cells = {
         Repository: _jsx("span", { title: pr.repo, className: "muted", children: pr.repo.split("/").at(-1) }),
         "#": _jsxs("span", { className: "muted num", children: [_jsx(PullIcon, { pr: pr }), "#", pr.number] }),
-        Author: _jsx("span", { className: "muted", children: viewer && pr.author.login?.toLowerCase() === viewer.toLowerCase() ? "you" : pr.author.login || "ghost" }),
+        Author: _jsx("span", { className: "muted", children: viewer && pr.author?.login.toLowerCase() === viewer.toLowerCase() ? "you" : pr.author?.login || "ghost" }),
         Title: _jsxs("span", { className: "row-title", title: pr.title, children: [pr.draft && _jsx("small", { children: "DRAFT" }), pr.title || key(pr)] }),
         Why: _jsx(Reason, { reason: reason }),
         "Your review": _jsx(Reason, { reason: reason }),

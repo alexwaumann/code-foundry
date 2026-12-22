@@ -31,9 +31,9 @@ func TestGitLogResult(t *testing.T) {
 		}}, nil
 	}
 	want := `{"base":{"kind":"merge-base","ref":"origin/main","commit":"b"},"head":{"kind":"working-tree","commit":"h"},"items":[` +
-		`{"commit":"h","shortCommit":"h1","parents":["c","d"],"shallow":false,"subject":"s","author":"Ann","authoredAt":"2026-01-02T02:04:05Z"},` +
-		`{"commit":"c","shortCommit":"","parents":[],"shallow":true,"subject":"","author":""},` +
-		`{"commit":"d","shortCommit":"","parents":[],"shallow":false,"subject":"","author":""}],"more":false,"total":3}`
+		`{"sha":"h","subject":"s","author":{"name":"Ann"},"authoredAt":"2026-01-02T02:04:05Z","shortSha":"h1","parents":["c","d"],"shallow":false},` +
+		`{"sha":"c","subject":"","shortSha":"","parents":[],"shallow":true},` +
+		`{"sha":"d","subject":"","shortSha":"","parents":[],"shallow":false}],"more":false,"total":3}`
 	res := m.ReadArtifactResource(t.Context(), "git.log", with(""))
 	if got := told(res); got != want {
 		t.Errorf("got  %s\nwant %s", got, want)
@@ -90,8 +90,8 @@ func TestGitLogPages(t *testing.T) {
 				t.Fatalf("page %d: %d commits of %d, %s", pages, len(v.Items), v.Total, failed)
 			}
 			for _, c := range v.Items {
-				if c.Commit != fmt.Sprint(n) {
-					t.Fatalf("commit %d is %s", n, c.Commit)
+				if c.SHA != fmt.Sprint(n) {
+					t.Fatalf("commit %d is %s", n, c.SHA)
 				}
 				n++
 			}
@@ -115,10 +115,10 @@ func TestGitCommitResult(t *testing.T) {
 		if req != (project.CompareCommitRequest{ProjectID: "p", Path: "/p", SHA: "c"}) {
 			t.Errorf("asks for %+v", req)
 		}
-		return project.CommitDetail{CompareCommit: project.CompareCommit{SHA: "c", ShortSHA: "c1", Subject: "s", Author: "Ann", AuthoredAt: time.Unix(0, 0)}, AuthorEmail: "ann@example.com", Body: "b"}, nil
+		return project.CommitDetail{CompareCommit: project.CompareCommit{SHA: "c", ShortSHA: "c1", Subject: "s", Author: "Ann", AuthorEmail: "ann@example.com", AuthoredAt: time.Unix(0, 0), CommittedAt: time.Unix(60, 0)}, Body: "b"}, nil
 	}
 	res := m.ReadArtifactResource(t.Context(), "git.commit", with(`,"commit":"c"`))
-	if got, want := told(res), `{"commit":"c","shortCommit":"c1","parents":[],"shallow":false,"subject":"s","author":"Ann","authoredAt":"1970-01-01T00:00:00Z","authorEmail":"ann@example.com","body":"b"}`; got != want {
+	if got, want := told(res), `{"sha":"c","subject":"s","author":{"name":"Ann","email":"ann@example.com"},"authoredAt":"1970-01-01T00:00:00Z","committedAt":"1970-01-01T00:01:00Z","shortSha":"c1","parents":[],"shallow":false,"body":"b"}`; got != want {
 		t.Errorf("got  %s\nwant %s", got, want)
 	}
 	if err := plugintest.CheckResult(pageapi.GitCommit.Operation, res.Data, false); err != nil {
@@ -188,11 +188,11 @@ func TestGitHistoryOfARepository(t *testing.T) {
 	if err := json.Unmarshal([]byte(r.ask(t, "git.log", "")), &log); err != nil {
 		t.Fatal(err)
 	}
-	if log.Total != 1 || len(log.Items) != 1 || log.Items[0].Subject != "two" || log.Items[0].Author != "t" ||
-		log.Head.Commit != log.Items[0].Commit || len(log.Items[0].Parents) != 1 || log.Items[0].Parents[0] != log.Base.Commit {
+	if log.Total != 1 || len(log.Items) != 1 || log.Items[0].Subject != "two" || log.Items[0].Author == nil || log.Items[0].Author.Name != "t" ||
+		log.Head.Commit != log.Items[0].SHA || len(log.Items[0].Parents) != 1 || log.Items[0].Parents[0] != log.Base.Commit {
 		t.Errorf("log = %+v", log)
 	}
-	if got := r.ask(t, "git.commit", `,"commit":"`+log.Items[0].Commit+`"`); !strings.Contains(got, `"subject":"two","author":"t"`) || !strings.Contains(got, `"authorEmail":"t@example.com","body":""`) {
+	if got := r.ask(t, "git.commit", `,"commit":"`+log.Items[0].SHA+`"`); !strings.Contains(got, `"subject":"two","author":{"name":"t","email":"t@example.com"}`) || !strings.Contains(got, `"body":""`) {
 		t.Errorf("git.commit: %s", got)
 	}
 	if got := r.ask(t, "git.commit", `,"commit":"`+strings.Repeat("0", 40)+`"`); got != "not-found: this commit is not in this checkout" {

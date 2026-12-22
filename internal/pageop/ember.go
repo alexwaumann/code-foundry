@@ -87,13 +87,24 @@ func (d Deps) emberChangesOf(of func(*ember.Snapshot) string) plugin.Change {
 // what the user told Ember, and not everyone gets them (emberPrivate).
 type emberBoard struct{ Deps }
 
-func (emberBoard) Normalize(*pageapi.None) error { return nil }
+const boardUnasked = 50 // how many closed tasks the board has if a page does not say
 
-func (p emberBoard) Read(context.Context, pageapi.None) (pageapi.EmberBoardResult, error) {
-	return publicrecord.EmberBoard(p.Ember.Snapshot()), nil
+func (emberBoard) Normalize(a *pageapi.EmberBoardArgs) error {
+	if err := checkLimit(&a.Limit, boardUnasked, recordsMost); err != nil {
+		return err
+	}
+	return checkDays(a.From, a.To)
 }
 
-func (p emberBoard) Changes(pageapi.None) []plugin.Change { return p.emberChanges() }
+func (p emberBoard) Read(_ context.Context, a pageapi.EmberBoardArgs) (pageapi.EmberBoardResult, error) {
+	snap := p.Ember.Snapshot()
+	return publicrecord.EmberBoard(ember.SelectBoard(snap.Tasks, ember.Search{From: a.From, To: a.To, Limit: a.Limit}, p.Ember.Now()), snap.Timers), nil
+}
+
+// Changes are those of the board, and a look now and then for the day that has ended.
+func (p emberBoard) Changes(pageapi.EmberBoardArgs) []plugin.Change {
+	return append(p.emberChanges(), plugin.Every(10*time.Minute))
+}
 
 // emberTask is one task of the board.
 type emberTask struct{ Deps }

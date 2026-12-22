@@ -53,7 +53,7 @@ function cut<T>(items: T[], total: unknown) {
 export function pullRequestOf(pr: Json) {
   return {
     repo: pr.repoSlug, number: num(pr.number), id: pr.nodeId, url: pr.url, revision: num(pr.revision), partial: !!pr.partial,
-    title: pr.title, state: pr.state ?? "", draft: !!pr.draft, author: { login: pr.author }, crossRepository: !!pr.isCrossRepository,
+    title: pr.title, state: pr.state ?? "", draft: !!pr.draft, author: someone(pr.author), crossRepository: !!pr.isCrossRepository,
     head: { repo: pr.headRepoSlug, branch: pr.headRef, sha: pr.headSha }, base: { branch: pr.baseRef, sha: pr.baseSha },
     ...(pr.checks ? { checks: rollupOf(pr.checks as Json) } : {}),
     review: {
@@ -107,6 +107,7 @@ export const viewerOf = (v: Json) => ({ account: account(v.viewer as Json | unde
 export const branchOf = (b: Json) => ({ items: pullRequestsOf(b.pullRequests), fetchedAt: b.fetchedAt, error: b.lastError });
 
 export const reviewerCandidatesOf = (r: Json) => ({
+  more: !!r.more,
   items: list(r.candidates).map((c) => ({
     kind: c.kind || "user", login: c.login, id: c.id, name: c.name, avatarUrl: c.avatarUrl, requested: !!c.isRequested,
   })),
@@ -164,7 +165,7 @@ export function detailOf(d: Json, now: Json) {
         ...(current && mayAppear(checks, now.state === "open", Date.parse(typeof now.updatedAt === "string" ? now.updatedAt : "") || 0, Date.now())),
       },
       commits: {
-        items: commits.map((c) => ({ sha: c.sha, headline: c.headline, author: { login: c.authorLogin, name: c.authorName }, committedAt: c.committedAt })),
+        items: commits.map((c) => ({ sha: c.sha, subject: c.headline, author: { login: c.authorLogin, name: c.authorName }, committedAt: c.committedAt })),
         more: num(d.commitCount) > commits.length, total: Math.max(num(d.commitCount), commits.length),
       },
       additions: num(at.additions), deletions: num(at.deletions), changedFiles: num(at.changedFiles),
@@ -204,7 +205,7 @@ export function repoActivityOf(a: Json) {
     recentlyMerged: { items: pullRequestsOf(a.recentlyMerged), more: !!a.recentlyMergedTruncated },
     ...(b ? {
       defaultBranch: {
-        branch: b.branch, sha: b.sha, headline: b.headline, committedAt: b.committedAt,
+        branch: b.branch, ...(b.sha ? { commit: { sha: b.sha, subject: b.headline, committedAt: b.committedAt } } : {}),
         ...(b.rollup ? { checks: rollupOf(b.rollup as Json) } : {}),
         failing: list(b.failing).map(checkOf), fetchedAt: b.fetchedAt, error: b.lastError,
       },

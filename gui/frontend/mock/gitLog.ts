@@ -6,7 +6,7 @@
 import { create } from "@bufbuild/protobuf";
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { CompareWorktreeResponseSchema, ListCompareCommitsResponseSchema, type CompareCommit } from "../src/gen/codefoundry/v1/project_pb";
-import type { Commit, CommitDetails, GitHistory, ProjectRefs, ReadTypes } from "../src/pagelib/operations";
+import type { CheckoutCommit, CommitDetails, GitHistory, ProjectRefs, ReadTypes } from "../src/pagelib/operations";
 import { asked, checkout, cursor, digest, resolved, source } from "./gitCompare";
 import { goQuote } from "./invoke";
 import { pageReadFailed, pageReadRefused } from "./pageReadFailed";
@@ -15,10 +15,13 @@ import type { World } from "./world";
 const PAGE_COMMITS = 500;
 const PAGE_REFS = 2000;
 
-const commit = (c: CompareCommit): Commit => ({
-  commit: c.sha, shortCommit: c.shortSha, parents: c.parent ? [c.parent] : [], shallow: c.shallow, subject: c.subject,
-  author: "Ada Park", ...(c.authoredAt && { authoredAt: timestampDate(c.authoredAt).toISOString() }),
-});
+const commit = (c: CompareCommit): CheckoutCommit => {
+  const at = c.authoredAt && timestampDate(c.authoredAt).toISOString();
+  return {
+    sha: c.sha, subject: c.subject, author: { name: "Ada Park", email: "ada@example.com" }, ...(at && { authoredAt: at, committedAt: at }),
+    shortSha: c.shortSha, parents: c.parent ? [c.parent] : [], shallow: c.shallow,
+  };
+};
 
 export function gitLog(world: World, a: ReadTypes["git.log"][0]): GitHistory {
   const base = a.base ?? { kind: "merge-base" }, head = a.head ?? { kind: "working-tree" };
@@ -48,7 +51,7 @@ export function gitCommit(world: World, a: ReadTypes["git.commit"][0]): CommitDe
     const log = create(ListCompareCommitsResponseSchema, files.compareCommits(a.project, a.worktree, undefined, undefined));
     const found = log.commits.find((c) => c.sha === a.commit);
     if (error || !found) throw pageReadFailed(error || "this commit is not in this checkout", "not-found");
-    return { ...commit(found), authorEmail: "ada@example.com", body: body.trim() };
+    return { ...commit(found), body: body.trim() };
   });
 }
 

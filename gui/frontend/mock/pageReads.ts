@@ -240,7 +240,9 @@ const reads: Record<string, Answer> = {
     const query = text(args.query).trim();
     if (!query || Array.from(query).length > 256) throw pageReadRefused("expected what to search for, of at most 256 characters");
     const found = message(SearchGitHubResponseSchema, searchGitHub(query));
-    return { items: (found.repositories as Record<string, unknown>[] | undefined ?? []).map(repositoryOf) };
+    const items = (found.repositories as Record<string, unknown>[] | undefined ?? []).map(repositoryOf);
+    const total = Number(found.total ?? 0);
+    return { items, more: items.length < total, total };
   },
 
   ...threadReads,

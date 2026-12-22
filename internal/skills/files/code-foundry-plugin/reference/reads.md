@@ -24,10 +24,10 @@ code-foundry-pages skill).
 | "pr.get" | `{ repo, number }` | One `PullRequest`, as a row of the lists above has it: title, state, `head` and `base`, the counts of its `checks`, `review`. `review.requested` and `review.latest` are the first 10 `items`, with `more` and GitHub's `total` (left out for a closed PR). |
 | "pr.checks" | `{ repo, number }`, or `{}` for the thread's PR | `checks`: the counts and `items`, each check with its status, conclusion and link. The counts can be newer: with `total` above 0 and no `items` there are checks, not listed yet. With `mayAppearUntil` there are none yet: GitHub can take a minute to list them after a push, so read again then before you say that there are none. |
 | "pr.detail" | `{ repo, number }` | The PR now (`pullRequest`), the checks, commits and mergeability of one `commit`, and `body`, `labels`, `reviewers`, `comments`, `reviewThreads`, what the user may do (`viewer`, `merging`) and `refreshing`. [The two parts](#the-two-parts-of-prdetail). |
-| "pr.reviewers" | `{ repo, number, query? }` | `items`: users and teams to ask for a review. Limit the search text to 256 UTF-8 bytes. |
-| "repo.activity" | `{ repo }` | The default branch's last commit and its checks, the user's recently merged PRs and monthly counts. For a repository that no project is of, `tracked` is false and only those PRs are there. |
+| "pr.reviewers" | `{ repo, number, query? }` | `items`: users and teams to ask for a review, those asked already first. `more`: more people match, so ask with more of the name. Limit the search text to 256 UTF-8 bytes. |
+| "repo.activity" | `{ repo }` | The `defaultBranch` with its last `commit` and its `checks`, the user's recently merged PRs and monthly counts. For a repository that no project is of, `tracked` is false and only those PRs are there. |
 | "repo.get" | `{ repo }` | One repository of GitHub and where the app would clone it. Not a watch. |
-| "repo.search" | `{ query }` | At most 20 repositories of GitHub. Not a watch. |
+| "repo.search" | `{ query }` | `items`: the 20 repositories of GitHub that match best, with `more` and the `total`. Not a watch. |
 
 Take the one that has what you show. They differ in what they ask of GitHub, which allows the
 user only so many requests an hour:

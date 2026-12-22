@@ -887,18 +887,19 @@ export class PrDetailWorld {
     const list = this.candidateList(slug, number);
     const byLogin = (a: CandidateInit, b: CandidateInit) => (a.login ?? "").localeCompare(b.login ?? "");
     const requested = list.filter((c) => c.isRequested).sort(byLogin);
-    const found =
+    const matches =
       q === ""
         ? []
         : list
             .filter((c) => c.kind !== ReviewerKind.TEAM)
             .map((c) => ({ c, rank: searchRank(c, q) }))
-            .filter((x): x is { c: CandidateInit; rank: number } => x.rank !== null)
+            .filter((x): x is { c: CandidateInit; rank: number } => x.rank !== null);
+    const found = matches
             .slice(0, CANDIDATE_SEARCH_LIMIT)
             .filter((x) => !x.c.isRequested)
             .sort((a, b) => a.rank - b.rank || byLogin(a.c, b.c))
             .map((x) => x.c);
-    return { candidates: [...requested, ...found] };
+    return { candidates: [...requested, ...found], more: matches.length > CANDIDATE_SEARCH_LIMIT };
   }
 
   /** The candidates (stored, mutable), made up from teammates when none are set. */

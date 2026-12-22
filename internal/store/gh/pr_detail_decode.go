@@ -337,10 +337,6 @@ type candidateUserJSON struct {
 }
 
 type candidateUsersJSON struct {
-	Nodes []candidateUserJSON `json:"nodes"`
-}
-
-type allAssignableUsersJSON struct {
 	PageInfo struct {
 		HasNextPage bool `json:"hasNextPage"`
 	} `json:"pageInfo"`
@@ -350,7 +346,7 @@ type allAssignableUsersJSON struct {
 type reviewerCandidatesData struct {
 	Repository *struct {
 		// AllAssignable is present when the full repository list was requested (@include(if: $all)).
-		AllAssignable *allAssignableUsersJSON `json:"allAssignable"`
+		AllAssignable *candidateUsersJSON `json:"allAssignable"`
 		// Absent when the search was skipped (@include(if: $search)); T0..T3 search each
 		// word of a query of several (@include(if: $sN)).
 		AssignableUsers *candidateUsersJSON `json:"assignableUsers"`
@@ -419,11 +415,21 @@ func decodeReviewerCandidatesFull(data []byte, tokens []string) (decodedReviewer
 				AvatarURL: rr.AvatarURL, Requested: true})
 		}
 	}
-	var users []candidateUserJSON
-	for _, l := range []*candidateUsersJSON{d.Repository.AssignableUsers, d.Repository.T0, d.Repository.T1, d.Repository.T2, d.Repository.T3} {
+	var words []bool // whether the list of each word is cut
+	// Whoever matches every word is in the list of each, so one word's whole list has them all.
+	whole := d.Repository.AssignableUsers
+	users, more := []candidateUserJSON(nil), whole != nil && whole.PageInfo.HasNextPage
+	if whole != nil {
+		users = whole.Nodes
+	}
+	for _, l := range []*candidateUsersJSON{d.Repository.T0, d.Repository.T1, d.Repository.T2, d.Repository.T3} {
 		if l != nil {
 			users = append(users, l.Nodes...)
+			words = append(words, l.PageInfo.HasNextPage)
 		}
+	}
+	if len(words) > 0 {
+		more = !slices.Contains(words, false)
 	}
 	for _, u := range users {
 		key := strings.ToLower(u.Login)
@@ -443,7 +449,7 @@ func decodeReviewerCandidatesFull(data []byte, tokens []string) (decodedReviewer
 		slices.SortStableFunc(others, byLogin)
 	}
 	out := decodedReviewerCandidates{
-		result:    ReviewerCandidates{Candidates: append(slices.Clone(requested), others...)},
+		result:    ReviewerCandidates{Candidates: append(slices.Clone(requested), others...), More: more},
 		author:    author,
 		requested: requested,
 	}

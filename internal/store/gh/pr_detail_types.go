@@ -198,6 +198,8 @@ type ReviewerCandidate struct {
 // results, each by login, without the pull request's author or duplicates.
 type ReviewerCandidates struct {
 	Candidates []ReviewerCandidate
+	// More: more people match the search than GitHub or the store gave.
+	More bool
 }
 
 // ReviewRequest asks for (or withdraws) a review.

@@ -298,13 +298,14 @@ func localReviewerCandidates(author string, requested, assignable []ReviewerCand
 			return strings.Compare(strings.ToLower(a.Login), strings.ToLower(b.Login))
 		})
 	}
-	if len(others) > reviewerSearchLimit {
+	more := len(others) > reviewerSearchLimit
+	if more {
 		others = others[:reviewerSearchLimit]
 	}
 	out := make([]ReviewerCandidate, 0, len(requested)+len(others))
 	out = append(out, requested...)
 	out = append(out, others...)
-	return ReviewerCandidates{Candidates: out}
+	return ReviewerCandidates{Candidates: out, More: more}
 }
 
 // reviewerSearchTokens splits a search into its words: on whitespace and commas, empty

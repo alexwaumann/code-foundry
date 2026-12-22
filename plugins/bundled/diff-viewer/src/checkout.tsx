@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Copy, FileText, FolderOpen, GitCompare, RefreshCw, SquareArrowOutUpRight, TriangleAlert } from "@cf/icons";
 import { Button } from "@cf/ui";
-import { useComparison, useDraft, usePreference, useResource, view, type CheckoutComparison, type Commit, type ComparisonFile, type DiffFile, type DiffLocation, type DiffSource, type LocationChange, type ViewContext } from "@cf/view";
+import { useComparison, useDraft, usePreference, useResource, view, type CheckoutComparison, type CheckoutCommit, type ComparisonFile, type DiffFile, type DiffLocation, type DiffSource, type LocationChange, type ViewContext } from "@cf/view";
 import { CopyButton, IconButton } from "./buttons.js";
 import { CommitBand, CommitList, commitsHeight, useCommits } from "./commits.js";
 import { CompareBar } from "./compareBar.js";
@@ -76,8 +76,8 @@ export function Checkout({ model, given }: { model: ViewContext & Required<Pick<
   const stamp = checkout.data || checkout.error ? JSON.stringify([checkout.data?.head, branch, !visit && [data?.base, data?.head].map((side) => side?.kind === "ref" && side.commit)]) : null;
   const { log, reload: readLog } = useCommits(hasCommits ? { project: projectId, worktree, base: of.base, head: of.head } : null, stamp);
   const commits = log?.items ?? [];
-  const pickCommit = useCallback((commit: Commit) => {
-    if (commit.commit !== location.commit?.sha) go(toCommit(commit, location));
+  const pickCommit = useCallback((commit: CheckoutCommit) => {
+    if (commit.sha !== location.commit?.sha) go(toCommit(commit, location));
   }, [location, go]);
 
   const setSides = (toBase: DiffSource, toHead: DiffSource) => {
@@ -121,7 +121,7 @@ export function Checkout({ model, given }: { model: ViewContext & Required<Pick<
         footHeight={commits.length ? commitsHeight(commits.length, height, beside, commitsOpen) : 0}
         foot={log && commits.length > 0 && <CommitList log={log} current={visit?.sha} open={commitsOpen} onOpen={setCommitsOpen} onPick={pickCommit} beside={beside} height={height} />} />}
       <div className="right">
-        {visit && <CommitBand key={visit.sha} projectId={projectId} worktree={worktree} sha={visit.sha} commit={commits.find(({ commit }) => commit === visit.sha)} onUrl={(url) => void act(view.invoke("url.open", { url }))} />}
+        {visit && <CommitBand key={visit.sha} projectId={projectId} worktree={worktree} sha={visit.sha} commit={commits.find(({ sha }) => sha === visit.sha)} onUrl={(url) => void act(view.invoke("url.open", { url }))} />}
         {shown()}
       </div>
     </div>;
