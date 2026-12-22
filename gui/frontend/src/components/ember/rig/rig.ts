@@ -1,10 +1,8 @@
 import { GESTURES, OPEN, type Cue, type GestureName, type Script } from "./gestures";
 import { cinder, coal, glint, MOTE_SLOTS, thrown, type Flying, type Mote } from "./motes";
-import { CHANNELS, clamp, REST, SPRING_LIST, type Channel, type Pose, type Vec } from "./pose";
+import { CHANNELS, clamp, REST, SPRING_LIST, stepSprings, SUBSTEP, type Channel, type Pose, type Vec } from "./pose";
 import { STATUSES, type RigStatus } from "./statuses";
 
-/** The longest a spring is stepped at once, so a slow frame moves it as two quick ones would. */
-const SUBSTEP = 1 / 110;
 /** A flame that holds still is drawn as its status looks once it has settled in. */
 const LONG_AGO = 60;
 
@@ -43,6 +41,7 @@ export class EmberRig {
   private bridge: (Play & { parted: boolean }) | null = null;
   private playing: (Play & { name: GestureName; pose: Partial<Pose> }) | null = null;
   private held: Partial<Pose> | null = null;
+  private minding: Partial<Pose> | null = null;
   private wish: Vec | null = null;
   private point: (() => Vec | null) | null = null;
   private drift: Vec = { x: 0, y: 0 };
@@ -117,7 +116,7 @@ export class EmberRig {
   get gesture(): GestureName | null { return this.playing?.name ?? null; }
 
   /** Play a gesture over the status, in place of any other. */
-  play(name: GestureName, { side = 1, count = 1 }: Partial<Cue> = {}) {
+  play(name: GestureName, { side = 1, count = 1, glad = true }: Partial<Cue> = {}) {
     if (this.frozen) return;
     const pose = { ...OPEN };
     const steps = GESTURES[name]({
@@ -127,7 +126,7 @@ export class EmberRig {
       blink: () => { this.shut = .11; },
       toss: (...motes) => { this.toss(...motes); },
       place: (next) => { this.place(next); },
-    }, { side, count });
+    }, { side, count, glad });
     this.playing = { name, steps, wait: 0, pose };
     this.changed();
   }
@@ -146,6 +145,14 @@ export class EmberRig {
   }
   /** Something holds it: it has no hand free for a pose of its own. */
   get busy() { return this.held !== null; }
+
+  /** How it needs you while a spark beside it is the one that asks: this instead of the status's
+   * own lean and mark. Whatever catches its eye, a hold and a gesture all go before it. */
+  mind(pose: Partial<Pose> | null) {
+    if (pose === this.minding) return;
+    this.minding = pose;
+    this.changed();
+  }
 
   /** A push, in units per second. */
   kick(channel: Channel, speed: number) {
@@ -238,10 +245,7 @@ export class EmberRig {
     const d = dt / n;
     const { pose, speed } = this;
     for (let i = 0; i < n; i++) {
-      for (const [k, stiffness, damping] of SPRING_LIST) {
-        speed[k] += ((want[k] - pose[k]) * stiffness - speed[k] * damping) * d;
-        pose[k] += speed[k] * d;
-      }
+      stepSprings(SPRING_LIST, pose, speed, want, d);
       const drag = clamp(this.drift.x * -1.7, -15, 15) + clamp(pose.rot * -.12, -3, 3);
       this.lagSpeed += ((drag - this.lag) * 170 - this.lagSpeed * 11) * d;
       this.lag += this.lagSpeed * d;
@@ -270,6 +274,7 @@ export class EmberRig {
       wave: (rate, phase = 0) => frozen ? 0 : Math.sin(since * rate + phase),
       glance: this.glance,
     }));
+    if (this.minding && this.shown === "attention") Object.assign(want, this.minding);
     if (this.wish && this.shown !== "asleep") {
       want.lx = this.wish.x * 1.35;
       want.ly = this.wish.y * 1.2;

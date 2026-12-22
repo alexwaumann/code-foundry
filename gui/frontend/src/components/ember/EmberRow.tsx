@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef, type Ref } from "react";
 import { Workflow } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "@/components/ui/context-menu";
@@ -31,7 +31,7 @@ import { useEmberSelected } from "./useEmberSelected";
  * waits on Ember alone (its worker reported and is idle); Worker idle while a task is
  * doing with no one on it; Blocked while a task is blocked and nothing else goes on.
  */
-export function EmberLine({ threadId, pinned = false }: { threadId: string; pinned?: boolean }) {
+export function EmberLine({ threadId, pinned = false, countRef }: { threadId: string; pinned?: boolean; countRef?: Ref<HTMLSpanElement> }) {
   const doing = useDoingCount();
   const toCheck = useToCheckCount();
   const t = useThreadsStore(
@@ -48,7 +48,7 @@ export function EmberLine({ threadId, pinned = false }: { threadId: string; pinn
   const words = emberStatusWords(t, { working, toCheck, doing, waiting, waitingWords, blocked });
   const title = useRowTitle();
   const count = working > 0 && (
-    <span className="inline-flex items-center gap-1 text-caption-sm text-cf-text-muted tabular-nums" data-testid="ember-row-threads">
+    <span className="inline-flex items-center gap-1 text-caption-sm text-cf-text-muted tabular-nums" data-testid="ember-row-threads" ref={countRef}>
       {pinned && <Workflow className="size-3" aria-hidden />}
       {working} {working === 1 ? "thread" : "threads"}
     </span>
@@ -117,6 +117,7 @@ function EmberRowShown({ threadId }: { threadId: string }) {
   useEffect(() => holdEmberBoard(), []);
   const flame = useFlameState(threadId);
   const selected = useEmberSelected(threadId);
+  const count = useRef<HTMLSpanElement>(null);
   const cursor = useUiStore((s) => s.cursorKey === EMBER_ROW_KEY);
   return (
     <ContextMenu modal={false}>
@@ -139,9 +140,9 @@ function EmberRowShown({ threadId }: { threadId: string }) {
             openEmber(threadId);
           }}
         >
-          <EmberPlace name="row" size="row" state={flame} />
+          <EmberPlace name="row" size="row" state={flame} count={count} />
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <EmberLine threadId={threadId} pinned />
+            <EmberLine threadId={threadId} pinned countRef={count} />
           </span>
         </div>
       </ContextMenuTrigger>

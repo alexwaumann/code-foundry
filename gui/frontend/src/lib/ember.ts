@@ -255,7 +255,7 @@ function workerDot(th: WorkerLike, state: EmberTaskStateView): TaskDot {
  * error says more than a report; while the task is doing, its latest report's summary
  * (muted) says more than "Working" or "Idle"; else the worker's status words.
  */
-function workerMeta(th: WorkerLike, doing: boolean, names: ReadonlyMap<string, string>): Words {
+export function workerMeta(th: WorkerLike, doing: boolean, names: ReadonlyMap<string, string>): Words {
   const words = workerWords(th);
   if (words.tone === "amber" || words.tone === "red") return words;
   if (th.reportStatus === "blocked") return { text: "Blocked", tone: "amber" };
@@ -273,10 +273,10 @@ export function withNames(text: string, names: ReadonlyMap<string, string>): str
   return text.replace(THREAD_ID, (id) => names.get(id) || id);
 }
 
-/** The names of the card's threads (its workers and their teams), by id: what a lead's report names. */
-function cardNames(c: BoardCard): Map<string, string> {
+/** The names of the tasks' threads (their workers and those workers' teams), by id: what a lead's report names. */
+export function threadNames(tasks: readonly EmberTaskView[]): Map<string, string> {
   const names = new Map<string, string>();
-  for (const t of [c.task, ...c.subtasks]) {
+  for (const t of tasks) {
     const th = t.thread;
     if (!th) continue;
     if (th.name) names.set(th.id, th.name);
@@ -340,7 +340,7 @@ function subtaskMeta(s: EmberTaskView, names: ReadonlyMap<string, string>): Word
 
 export function workerRows(c: BoardCard): WorkerRow[] {
   const rows: WorkerRow[] = [];
-  const names = cardNames(c);
+  const names = threadNames([c.task, ...c.subtasks]);
   // Subtasks' workers have rows of their own: a lead's team does not repeat them.
   const shown = new Set(c.subtasks.flatMap((s) => (s.thread ? [s.thread.id] : [])));
   const own = c.task.thread;
@@ -378,40 +378,63 @@ export function workerRows(c: BoardCard): WorkerRow[] {
   return rows;
 }
 
+/** A thread of the board's, and the task it works for (its own before its lead's). */
+export interface BoardThread {
+  thread: EmberTaskThreadView | EmberTaskDescendantView;
+  task: EmberTaskView;
+}
+
+/** The threads a count of the board's is made of: those it lists, by id, and how many more it only counts. */
+export interface BoardThreads {
+  listed: ReadonlyMap<string, BoardThread>;
+  unlisted: number;
+}
+
 /**
  * Distinct threads matching `is` over the tasks' worker threads and their teams (a
  * subtask's worker may sit in its parent lead's team too). The daemon lists ten of a
  * team; its counts (`extra` of a thread) cover the rest.
  */
-function countThreads(tasks: readonly EmberTaskView[], is: (th: WorkerLike) => boolean, extra: (th: EmberTaskThreadView) => number, only: (t: EmberTaskView) => boolean): number {
-  const ids = new Set<string>();
+function pickThreads(tasks: readonly EmberTaskView[], is: (th: WorkerLike) => boolean, extra: (th: EmberTaskThreadView) => number, only: (t: EmberTaskView) => boolean): BoardThreads {
+  const listed = new Map<string, BoardThread>();
   const seen = new Set<string>();
   let unlisted = 0;
-  for (const t of tasks) {
-    const th = t.thread;
-    if (!th || !only(t)) continue;
-    if (is(th)) ids.add(th.id);
+  for (const task of tasks) {
+    const th = task.thread;
+    if (!th || !only(task)) continue;
+    if (is(th)) listed.set(th.id, { thread: th, task });
     if (seen.has(th.id)) continue;
     seen.add(th.id);
-    const listed = th.descendants.filter(is);
-    for (const d of listed) ids.add(d.id);
-    unlisted += Math.max(0, extra(th) - listed.length);
+    const team = th.descendants.filter(is);
+    for (const d of team) if (!listed.has(d.id)) listed.set(d.id, { thread: d, task });
+    unlisted += Math.max(0, extra(th) - team.length);
   }
-  return ids.size + unlisted;
+  return { listed, unlisted };
 }
 
-/** Distinct threads that are working, over the given tasks: their workers (a lead waiting on its team included) and the leads' teams. */
+const total = (threads: BoardThreads) => threads.listed.size + threads.unlisted;
+
+/** The threads that are working, over the given tasks: their workers (a lead waiting on its team included) and the leads' teams. */
+export function threadsWorking(tasks: readonly EmberTaskView[]): BoardThreads {
+  return pickThreads(tasks, workerBusy, (th) => th.descendantsWorking, () => true);
+}
+
+/** The threads waiting on the user's answer (a permission request or question) among the workers of doing and blocked tasks and their teams. */
+export function threadsWaiting(tasks: readonly EmberTaskView[]): BoardThreads {
+  return pickThreads(tasks, workerAsks, (th) => th.descendantsWaiting, (t) => t.state === "doing" || t.state === "blocked");
+}
+
+/** How many distinct threads are working (threadsWorking). */
 export function workingThreads(tasks: readonly EmberTaskView[]): number {
-  return countThreads(tasks, workerBusy, (th) => th.descendantsWorking, () => true);
+  return total(threadsWorking(tasks));
 }
 
 /**
- * Threads waiting on the user's answer (a permission request or question) among the
- * workers of doing and blocked tasks and their teams: the pinned row's "Needs input" and
- * Ember's place in cmd+shift+a. Only answering clears it, not opening Ember's chat.
+ * How many threads wait on the user's answer (threadsWaiting): the pinned row's "Needs
+ * input" and Ember's place in cmd+shift+a. Only answering clears it, not opening Ember's chat.
  */
 export function waitingThreads(tasks: readonly EmberTaskView[]): number {
-  return countThreads(tasks, workerAsks, (th) => th.descendantsWaiting, (t) => t.state === "doing" || t.state === "blocked");
+  return total(threadsWaiting(tasks));
 }
 
 /** A task's worker, or one of its team, waits on the user. */

@@ -27,7 +27,7 @@ function run(rig: EmberRig, seconds: number, each?: () => void) {
  */
 const STEP: Partial<Record<Channel, number>> = {
   rot: 3.5, sq: .1, h: 6, x: 1, lx: .3, ly: .3, wide: .05, heat: .12, speed: .2, spin: .1,
-  leftX: 5, leftY: 9, leftTurn: 14, rightX: 5, rightY: 9, rightTurn: 14, helperX: 6, helperY: 5, helperTurn: 5,
+  leftX: 5, leftY: 9, leftTurn: 14, rightX: 5, rightY: 9, rightTurn: 14,
 };
 const step = (channel: Channel) => STEP[channel] ?? .25;
 
@@ -157,7 +157,7 @@ describe("gestures", () => {
     }
     expect(took).toBeLessThan(4);
     run(rig, 2);
-    for (const k of ["smile", "prompt", "dizzy", "squint", "mouth", "left", "right", "desk", "helper", "warm", "follow", "drain"] as const) {
+    for (const k of ["smile", "prompt", "dizzy", "squint", "mouth", "left", "right", "desk", "warm", "follow", "drain"] as const) {
       expect(rig.pose[k], k).toBeCloseTo(REST[k], 1);
     }
     expect(Math.cos(rig.pose.spin * Math.PI * 2)).toBeCloseTo(1, 1);
@@ -178,12 +178,14 @@ describe("gestures", () => {
     const [left, right] = ([-1, 1] as const).map((side) => {
       const rig = live();
       rig.play("send", { side });
-      run(rig, .6);
+      run(rig, .45);
       return rig.pose;
     });
-    expect(left?.helperX).toBeLessThan(20);
-    expect(right?.helperX).toBeGreaterThan(44);
-    expect(Math.sign(left?.rot ?? 0)).toBe(-Math.sign(right?.rot ?? 0));
+    expect(left?.lx).toBeLessThan(-.8);
+    expect(right?.lx).toBeGreaterThan(.8);
+    expect(left?.rot).toBeLessThan(-5);
+    expect(right?.rot).toBeGreaterThan(5);
+    expect(right?.mouth).toBeGreaterThan(.4);
   });
 
   it("dizzy swirls the eyes and rocks both ways, and gives the status its face back", () => {

@@ -84,7 +84,8 @@ start from, and interrupt, wherever Ember is.
 | `plume.ts` | the outline: its flicker, its height (`heat`) and how far its tips trail (`lag`) |
 | `rig.ts` | `EmberRig`: all of the above stepped by an explicit `dt`. No React, DOM or clock |
 | `view.ts` | writes a rig's pose to one SVG (`FlameArt.tsx`), and only what changed |
-| `stage.ts` | `attachRig(rig, svg)`, `onFrame(step)` for what moves with it, and the one frame loop |
+| `spark.ts`, `crew.ts`, `sparkView.ts` | the threads' sparks: one of them, all of Ember's, and their drawing |
+| `stage.ts` | `attachRig(rig, svg)`, `attachCrew(crew, draw)`, `onFrame(step)` for what moves with them, and the one frame loop |
 
 `Flame.tsx` draws a rig, `LiveFlame.tsx` decides which gesture plays (`LiveFlame` under the
 pointer, `EmberLife` by itself), `flamePointer.ts` reads
@@ -108,6 +109,8 @@ What others can tell a rig (`rig.ts` has the rest):
   to zero on landing.
 - `look({ x, y })`: a direction. `watch(() => point)`: a point on the screen, asked for before
   each frame. While Ember looks at something the eyes come out from behind the prompt.
+- `mind(pose)`: how it needs you while a spark beside it is the one that asks. It counts only in
+  `attention`, and a look, a hold and a gesture all go before it.
 - `hold(pose)`: values from outside, over the status and under a gesture, until `hold(null)`.
 - `kick(value, speed)`, `toss(mote)`. `sprout()`: grow up from the ground.
 
@@ -118,7 +121,7 @@ component may unmount late.
 Gotchas:
 
 - `toss` is not undone when a gesture is cut. A star already thrown fades by itself.
-- A prop (a paw, the helper) is put in place with `place` only while it cannot be seen.
+- A prop (a paw) is put in place with `place` only while it cannot be seen.
 - `spin` rests at any whole number. Setting it back to 0 would unwind the turn.
 - WebKit has no CSS filter on a part of an SVG, so the grey of sleep is on the whole SVG.
 - A script's own orders reach the stage in the middle of a frame (`ticking`).
@@ -127,8 +130,9 @@ Gotchas:
 ### What it costs
 
 One `requestAnimationFrame` loop steps and draws every live flame: 0.10 to 0.17 ms of script a
-frame for one, in WebKit (the sketch took 0.15). It stops when no flame is live, the page is
-hidden, or everything is still and at rest. A frame of flight takes 0.31 ms. The coals glow on the
+frame for one, in WebKit (the sketch took 0.15). Four sparks beside it add 0.04 ms. It stops when no
+flame is live, the page is hidden, or everything is still and at rest (a spark at work never is, one
+that asks soon is). A frame of flight takes 0.31 ms. The coals glow on the
 same loop. A flame marked `still` (the nav icon, the empty board's) draws its status in one frame. Only sleep, waking and a peek
 move it, for a second or so.
 
@@ -144,6 +148,63 @@ reset dialog had one each until 2026-12-22. The dialog's own fade is not Ember's
 The settings switch follows the saved value. Switched off, the eyes close, the head dips, the
 colour fades and two Zs come up. It is a status like the others (`asleep`), so the switch can be
 reversed in the middle of the nod.
+
+## Its sparks are the threads
+
+Until 2026-12-22 a helper flew out and vanished when the number of working threads rose. Now
+Ember spits out one spark per thread. In the chat's header it stays beside Ember, on the same
+floor line, until that thread stops.
+
+- **Who has one** is the board's own rule: `lib/emberSparks.ts` reads the same sets that
+  `workingThreads` and `waitingThreads` count (`threadsWorking`, `threadsWaiting`), so sparks and
+  "+N" always add up to the words. A thread that asks keeps its spark. A lead waiting on its team
+  has one too, since the board counts it.
+- **Places** go right, left, right, left. A spark keeps its place while it lives and while there is
+  room for it. The last place that fits is kept for "+N" (threads the board only counts, and those
+  without a place), so a spark never makes way for it. In a narrower header there are fewer, then
+  only "+N", then nothing. The room is measured between the header's two groups of buttons, never
+  taken from a breakpoint. Ten sparks at most.
+- **What is news** is `sparkNews(before, now)`: null for a first snapshot, a reconnect, a reset, a
+  new epoch, another resident, or a hidden page. Then the sparks are just put where they belong,
+  growing in. `run` in `stores/ember` tells the first board of a stream from the ones after it: the
+  store still has the last board when another view opens a new stream.
+- **Glad or not**: a thread that finished hops, runs home, and Ember smiles and flares. One that
+  failed, was stopped, put away or cancelled, or that has no name on the board, just runs home.
+- **Asking**: three hops, then it holds the "!". While the only ones that need you are sparks with a
+  place, Ember puts its own "!" away, leans to the first of them and looks at it. With a reason of
+  its own (its own prompt, a due follow-up, an asker in "+N") it keeps its mark and only looks.
+- **In the row** the spark flies to the thread count, and one coming home leaves from there. On the
+  rail there is no count, so there is only the spit.
+- **In a leap** they go with Ember. To the chat they come out of the thread count, follow it one
+  behind the other (45 ms behind, then 14 ms each) and hop to their places as it lands. Home they
+  leave their places the same way and go into the count. In the air they are not buttons. A thread
+  that starts there grows in beside Ember, and one that is done runs to it, both without a gesture:
+  Ember's body belongs to the flight. The empty chat's perch has no places, so they go into Ember.
+
+`SparkCrew` decides who flies when. The window has one (`emberCrew` beside `emberRig` in
+`place/ember.ts`), which `EmberLife` ties to the board (`useBoardSparks`). Its sparks are placed from
+Ember's feet, wherever those are, and are drawn once, where Ember is: `EmberPlace` or `EmberAir`. So
+a handover changes no number, and a spark keeps its springs through it. `lift()` is Ember taking
+off, `carry(feet, width)` every frame of a flight, `ground(…)` where it landed and what places there
+are, `away()` no Ember on the page. In the air a spark stays where it was on the screen and catches
+up, which is what makes a train of them. React renders only when a spark, a button or "+N" comes or goes. `crew.join({ rig,
+play })` gives it the live Ember. `play` may refuse (attention, a celebration): then a new spark
+grows in and one that is done runs home by itself. `crew.whenHome(run)` is how the board's
+celebration waits for the last spark.
+
+The art and the buttons are apart: the art flies, and the button (24 × 28 px, 26 apart) sits at the
+place, in a layer of the header's, only while Ember is in that header (`HeaderSparks`). A spark's
+size is a scale of its art, so growing from the row to the header lays nothing out.
+
+Gotchas:
+
+- The room is measured on the frame after a resize. Seating renders, and doing that inside the
+  `ResizeObserver` callback made WebKit report a loop.
+- The row's count can go with its last thread, so the crew asks where it is before React renders.
+- Its place there is measured as Ember takes off. In the air the row's feet are not on the page.
+- Tests share the window's rig and crew. Unmount, then let the clock run, or the next test gets a
+  frame loop that waits for a frame that never comes.
+- A thread that ends before its turn to be spat out never shows, and nothing comes home for it.
 
 ## Finishing work
 
@@ -173,9 +234,7 @@ Ember’s own turn and its workers share a clock while the flame is live.
 A short keyboard solo alternates with a squint and head shake at irregular
 intervals. A sneeze can sneak in after a minute of work. A long run ends
 with a stretch once Ember is idle. Returning to the window after a minute
-away earns a wave. The helper flies out or comes home when the number of
-working threads rises or falls on the live board. Batch changes get one
-helper. A reset or reconnect sets a new baseline.
+away earns a wave.
 
 A gesture plays once and lets go, and the springs return to the status.
 Attention interrupts work poses, and finishing the board still takes

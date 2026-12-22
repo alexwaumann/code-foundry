@@ -1,6 +1,8 @@
 import { isPageVisible, onVisibilityChange } from "@/api/stream";
 import { toward } from "./pose";
+import type { SparkCrew } from "./crew";
 import type { EmberRig } from "./rig";
+import type { Spark } from "./spark";
 import { FlameView } from "./view";
 
 /** A frame that took longer than this is played as if it had not, so a pause never throws a spring. */
@@ -12,6 +14,8 @@ interface Act { rig: EmberRig; view: FlameView; fresh: boolean; release: () => v
 const acts = new Map<EmberRig, Act>();
 /** What else moves with them, before the rigs do. */
 const steps = new Set<(dt: number) => void>();
+/** The sparks beside them, stepped and drawn on the same frames. */
+const crews = new Map<SparkCrew, (spark: Spark) => void>();
 let frame = 0;
 let last = 0;
 let ticking = false;
@@ -32,8 +36,14 @@ function tick(now: number) {
     rig.step(dt);
     view.draw(rig);
   }
+  for (const [crew, draw] of crews) if (!crew.resting) play(crew, draw, dt);
   ticking = false;
   wake();
+}
+
+function play(crew: SparkCrew, draw: (spark: Spark) => void, dt: number) {
+  crew.step(dt);
+  for (const spark of crew.snapshot().sparks) draw(spark);
 }
 
 /** The loop runs only while the page shows and some rig has somewhere to go. */
@@ -45,6 +55,11 @@ function wake() {
   }
   for (const { rig, fresh } of acts.values()) {
     if (!fresh && rig.resting) continue;
+    frame = requestAnimationFrame(tick);
+    return;
+  }
+  for (const crew of crews.keys()) {
+    if (crew.resting) continue;
     frame = requestAnimationFrame(tick);
     return;
   }
@@ -75,7 +90,7 @@ function start() {
 
 /** Nothing left to draw or to step. */
 function close() {
-  if (acts.size || steps.size) return;
+  if (acts.size || steps.size || crews.size) return;
   cancelAnimationFrame(frame);
   frame = 0;
   unwatch?.();
@@ -88,6 +103,22 @@ export function onFrame(step: (dt: number) => void): () => void {
   start();
   return () => {
     if (steps.delete(step)) close();
+  };
+}
+
+/**
+ * Step a crew's sparks with the flames, and hand each to `draw` on every frame one of them
+ * moves. Like a rig a crew is drawn in one place: the last to ask has it.
+ */
+export function attachCrew(crew: SparkCrew, draw: (spark: Spark) => void): () => void {
+  crews.set(crew, draw);
+  const mute = crew.listen(start);
+  start();
+  return () => {
+    mute();
+    if (crews.get(crew) !== draw) return;
+    crews.delete(crew);
+    close();
   };
 }
 

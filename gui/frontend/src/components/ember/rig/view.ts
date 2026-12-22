@@ -15,14 +15,14 @@ const SHAPES: Record<MoteShape, string> = {
   orbiter: "M38 -25Q39 -15 47 -14Q39 -13 38 -3Q37 -13 29 -14Q37 -15 38 -25Z",
 };
 
-const r = (v: number) => String(Math.round(v * 100) / 100);
+export const r = (v: number) => String(Math.round(v * 100) / 100);
 const move = (x: number, y: number) => `translate(${r(x)} ${r(y)})`;
 /** Turn and scale about a point. */
 const about = (x: number, y: number, dx: number, dy: number, turn: number, sx: number, sy = sx) =>
   `${move(x + dx, y + dy)} rotate(${r(turn)}) scale(${r(sx)} ${r(sy)}) ${move(-x, -y)}`;
 
 /** One element of the art. It is written to only when a value changes. */
-class Part {
+export class Part {
   private readonly last: Record<string, string | undefined> = {};
   private readonly el: Element;
   constructor(el: Element) { this.el = el; }
@@ -139,8 +139,6 @@ export class FlameView {
     };
     paw("left", 17);
     paw("right", 47);
-    const helper = clamp(p.helper, 0, 1.2);
-    if (at("helper")?.show(helper > .04 ? 1 : 0)) place("helper", about(0, 0, p.helperX, p.helperY, p.helperTurn, helper));
 
     for (const [slot, part] of this.motes.entries()) {
       const mote = rig.motes[slot];

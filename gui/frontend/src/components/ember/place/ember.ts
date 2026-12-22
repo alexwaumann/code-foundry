@@ -5,6 +5,7 @@ import { useSettingsStore } from "@/stores/settings";
 import { useThreadsStore } from "@/stores/threads";
 import { useUiStore } from "@/stores/ui";
 import { selectionIsEmber } from "@/surfaces/emberTarget";
+import { SparkCrew } from "../rig/crew";
 import { EmberRig } from "../rig/rig";
 import { onFrame } from "../rig/stage";
 import type { Spot } from "./flight";
@@ -14,6 +15,8 @@ import { Trail } from "./trail";
 
 /** The window's one Ember. Every place draws this rig, one at a time. */
 export const emberRig = new EmberRig();
+/** Its threads' sparks, which go where it goes. */
+export const emberCrew = new SparkCrew();
 
 const useWhereabouts = create<Whereabouts>()(() => ({ here: null, air: false, near: null, inChat: false }));
 
@@ -25,8 +28,8 @@ export const useEmberInAir = () => useWhereabouts((s) => s.air);
 /** Whether Ember is in its chat, or on its way there. */
 export const useEmberInChat = () => useWhereabouts((s) => s.inChat);
 
-/** What it flies on: a layer over the window, the flame's box and the trail. */
-interface Layer { el: HTMLElement; body: HTMLElement; trail: SVGSVGElement }
+/** What it flies on: a layer over the window, the flame's box, the point its feet are at and the trail. */
+interface Layer { el: HTMLElement; body: HTMLElement; feet: HTMLElement; trail: SVGSVGElement }
 let layer: Layer | null = null;
 const trail = new Trail();
 
@@ -71,10 +74,19 @@ const roamer = new Roamer({
   now,
   spot,
   // The box is as big as the art's own units, so nothing is laid out for a frame.
-  draw: ({ x, y, w }) => { if (layer) layer.body.style.transform = `translate(${String(x - w / 2)}px, ${String(y - w * 9 / 8)}px) scale(${String(w / 64)})`; },
+  draw: ({ x, y, w }) => {
+    // The feet are 65 of the art's 72 units down.
+    const feet = { x, y: y - w * 7 / 64 };
+    emberCrew.carry(feet, w);
+    if (!layer) return;
+    layer.body.style.transform = `translate(${String(x - w / 2)}px, ${String(y - w * 9 / 8)}px) scale(${String(w / 64)})`;
+    layer.feet.style.transform = `translate(${String(feet.x)}px, ${String(feet.y)}px)`;
+  },
   trail: (dt, flight) => trail.step(dt, flight, layer?.trail ?? null),
   show: (next) => {
     const s = useWhereabouts.getState();
+    if (next.air) emberCrew.lift();
+    else if (!next.here) emberCrew.away();
     if (s.here !== next.here || s.air !== next.air || s.near !== next.near || s.inChat !== next.inChat) useWhereabouts.setState(next);
   },
   run: onFrame,

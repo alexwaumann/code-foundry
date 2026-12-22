@@ -8,7 +8,7 @@ const POKED_WITHIN = 1500;
 
 /** Follow the pointer near the flame, even before it crosses the flame itself.
  * Only the live icon listens. Never take capture or cancel a row's click. */
-export function watchFlamePointer(el: HTMLElement, rig: EmberRig, react: (kind: "hello" | "pet" | "boop" | "dizzy", cue?: Cue) => void) {
+export function watchFlamePointer(el: HTMLElement, rig: EmberRig, react: (kind: "hello" | "pet" | "boop" | "dizzy", cue?: Partial<Cue>) => void) {
   let frame = 0;
   let forget = 0;
   let lastStroke = 0;

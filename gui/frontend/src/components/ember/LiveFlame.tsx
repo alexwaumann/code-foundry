@@ -1,13 +1,15 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { isPageAttended, isPageVisible, onPageStateChange } from "@/api/stream";
-import { workingThreads, type FlameState } from "@/lib/ember";
+import type { FlameState } from "@/lib/ember";
 import { isCelebration } from "@/lib/emberFinish";
 import { useEmberStore } from "@/stores/ember";
 import { Flame, type FlameSize } from "./Flame";
 import { watchFlamePointer } from "./flamePointer";
+import type { SparkCrew } from "./rig/crew";
 import type { GestureName } from "./rig/gestures";
 import type { EmberRig } from "./rig/rig";
 import type { RigStatus } from "./rig/statuses";
+import { useBoardSparks } from "./useBoardSparks";
 
 const LONG_RUN = 60_000;
 const workingPose = (gesture: GestureName | null) => gesture === "typing" || gesture === "focus" || gesture === "sneeze";
@@ -41,8 +43,9 @@ export function LiveFlame({ rig, state, size }: { rig: EmberRig; state: FlameSta
   return <Flame ref={flame} rig={rig} state={state} size={size} />;
 }
 
-/** What Ember does by itself, wherever it is: once for the window's one rig. */
-export function EmberLife({ rig, state }: { rig: EmberRig; state: FlameState }) {
+/** What Ember and its sparks do by themselves, wherever it is: once for the window's one rig. */
+export function EmberLife({ rig, crew, state }: { rig: EmberRig; crew: SparkCrew; state: FlameState }) {
+  useBoardSparks(crew);
   const phase = state === "thinking" ? "working" : state;
   const started = useRef<number | null>(null);
   const status = useRef(state);
@@ -66,22 +69,25 @@ export function EmberLife({ rig, state }: { rig: EmberRig; state: FlameState }) 
 
   useEffect(() => {
     return useEmberStore.subscribe((now, before) => {
-      if (now.lastCelebration !== before.lastCelebration) {
-        if (now.lastCelebration) rig.play(now.lastCelebration);
-        return;
-      }
-      // First snapshots, reconnects, and resets aren't worker handoffs.
-      const a = before.board;
-      const b = now.board;
-      if (a === b || before.error || now.error || !a?.status.enabled || !b?.status.enabled ||
-        a.status.threadId !== b.status.threadId || a.status.epoch !== b.status.epoch || a.resetId !== b.resetId || !isPageVisible()) return;
-      const delta = workingThreads(b.tasks) - workingThreads(a.tasks);
-      const relay = delta > 0 ? "send" : "return";
-      const current = rig.gesture;
-      const free = !current || workingPose(current) || current === "send" || current === "return";
-      if (delta && free && current !== relay && fits(relay, status.current)) rig.play(relay);
+      const gesture = now.lastCelebration;
+      if (!gesture || gesture === before.lastCelebration) return;
+      // The last spark comes home first.
+      crew.whenHome(() => { rig.play(gesture); });
     });
-  }, [rig]);
+  }, [crew, rig]);
+
+  useEffect(() => {
+    return crew.join({
+      rig,
+      play: (gesture, cue) => {
+        const now = rig.gesture;
+        const free = !rig.busy && (!now || workingPose(now) || now === "send" || now === "return");
+        if (!free || !fits(gesture, status.current)) return false;
+        rig.play(gesture, cue);
+        return true;
+      },
+    });
+  }, [crew, rig]);
 
   useEffect(() => {
     if (phase !== "working") {
