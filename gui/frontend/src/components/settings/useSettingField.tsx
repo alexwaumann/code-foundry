@@ -13,6 +13,7 @@ const editors: Record<SettingFieldView["type"], SettingEditor> = {
   int: TextEditor,
   string: TextEditor,
   path: TextEditor,
+  list: TextEditor,
   keybinding: KeybindingEditor,
 };
 

@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ThreadView } from "@/api/threads";
 import type { MenuKit } from "@/components/thread/menuKit";
+import { listSetting } from "@/lib/settingList";
 import { useSettingsStore } from "@/stores/settings";
 import { useSnoozeEventPickerStore } from "@/stores/snoozeEvents";
 import { useThreadsStore } from "@/stores/threads";
@@ -43,8 +44,8 @@ function setEvents(o: { pullRequests?: unknown[]; plugins?: unknown[]; recentPlu
   events = JSON.stringify(o);
 }
 
-function setChecked(v: string | undefined): void {
-  useSettingsStore.setState({ snapshot: { values: v === undefined ? {} : { "threads.snooze_events": v }, path: "", revision: 1, loadError: "", issues: [], restartPending: [] } });
+function setChecked(v: string[] | undefined): void {
+  useSettingsStore.setState({ snapshot: { values: v === undefined ? {} : { "threads.snooze_events": listSetting(v) }, path: "", revision: 1, loadError: "", issues: [], restartPending: [] } });
 }
 
 /** The submenu as lines: a label line's text, or an item's event key. */
@@ -77,7 +78,7 @@ describe("Until event", () => {
       ],
       recentPlugins: [on("test-watcher", "tests-finished")],
     });
-    setChecked("checks-done review merged plugin:hello/tick plugin:disk-watch/low plugin:doc-preview/deploy");
+    setChecked(["checks-done", "review", "merged", "plugin:hello/tick", "plugin:disk-watch/low", "plugin:doc-preview/deploy"]);
     render(<SnoozePresetItems id="s-1" Item={Item} Separator={() => <hr />} kit={kit} />);
     await screen.findByTestId("snooze-until-event");
     expect(lines()).toEqual([
@@ -124,7 +125,7 @@ describe("Until event", () => {
 
   it("keeps More events when nothing is checked", async () => {
     setEvents({ pullRequests: [pr(812, "Fix login")], plugins: [{ target: on("hello", "tick"), title: "Tick", pluginName: "Hello" }] });
-    setChecked("none");
+    setChecked([]);
     render(<SnoozePresetItems id="s-1" Item={Item} Separator={() => <hr />} kit={kit} />);
     await screen.findByTestId("snooze-until-event");
     expect(lines()).toEqual(["More events…", "Choose what shows here…"]);

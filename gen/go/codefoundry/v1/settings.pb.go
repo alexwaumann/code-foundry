@@ -35,6 +35,8 @@ const (
 	SettingType_SETTING_TYPE_PATH SettingType = 5
 	// A keyboard chord in the GUI's syntax ("cmd+shift+n"), or "none" to unbind.
 	SettingType_SETTING_TYPE_KEYBINDING SettingType = 6
+	// A list of texts, as a JSON array: ["a","b"], and [] for none.
+	SettingType_SETTING_TYPE_LIST SettingType = 7
 )
 
 // Enum value maps for SettingType.
@@ -47,6 +49,7 @@ var (
 		4: "SETTING_TYPE_ENUM",
 		5: "SETTING_TYPE_PATH",
 		6: "SETTING_TYPE_KEYBINDING",
+		7: "SETTING_TYPE_LIST",
 	}
 	SettingType_value = map[string]int32{
 		"SETTING_TYPE_UNSPECIFIED": 0,
@@ -56,6 +59,7 @@ var (
 		"SETTING_TYPE_ENUM":        4,
 		"SETTING_TYPE_PATH":        5,
 		"SETTING_TYPE_KEYBINDING":  6,
+		"SETTING_TYPE_LIST":        7,
 	}
 )
 
@@ -1586,7 +1590,7 @@ const file_codefoundry_v1_settings_proto_rawDesc = "" +
 	"\x04name\x18\x01 \x01(\tR\x04name\"G\n" +
 	"\x14ReadBackdropResponse\x12\x12\n" +
 	"\x04data\x18\x01 \x01(\fR\x04data\x12\x1b\n" +
-	"\tmime_type\x18\x02 \x01(\tR\bmimeType*\xbc\x01\n" +
+	"\tmime_type\x18\x02 \x01(\tR\bmimeType*\xd3\x01\n" +
 	"\vSettingType\x12\x1c\n" +
 	"\x18SETTING_TYPE_UNSPECIFIED\x10\x00\x12\x17\n" +
 	"\x13SETTING_TYPE_STRING\x10\x01\x12\x14\n" +
@@ -1594,7 +1598,8 @@ const file_codefoundry_v1_settings_proto_rawDesc = "" +
 	"\x11SETTING_TYPE_BOOL\x10\x03\x12\x15\n" +
 	"\x11SETTING_TYPE_ENUM\x10\x04\x12\x15\n" +
 	"\x11SETTING_TYPE_PATH\x10\x05\x12\x1b\n" +
-	"\x17SETTING_TYPE_KEYBINDING\x10\x062\xa5\x05\n" +
+	"\x17SETTING_TYPE_KEYBINDING\x10\x06\x12\x15\n" +
+	"\x11SETTING_TYPE_LIST\x10\a2\xa5\x05\n" +
 	"\x0fSettingsService\x12b\n" +
 	"\tGetSchema\x12(.codefoundry.v1.GetSettingsSchemaRequest\x1a).codefoundry.v1.GetSettingsSchemaResponse\"\x00\x12P\n" +
 	"\x03Get\x12\".codefoundry.v1.GetSettingsRequest\x1a#.codefoundry.v1.GetSettingsResponse\"\x00\x12Y\n" +

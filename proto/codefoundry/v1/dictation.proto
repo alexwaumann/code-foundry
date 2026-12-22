@@ -124,7 +124,7 @@ message DictationSnapshot {
   bool composer_target = 13;
   // What the host last reported; unset until it has (no host, or dictation off so far).
   DictationAccessibility accessibility = 14;
-  // dictation.other_audio: "do_nothing" or "lower" (the host ramps the default output down
+  // dictation.other_audio: "do-nothing" or "lower" (the host ramps the default output down
   // for a hold; docs/notes/dictation-other-audio.md).
   string other_audio = 15;
   // dictation.microphone: a device UID, "" for the system default.

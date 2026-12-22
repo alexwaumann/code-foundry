@@ -10,9 +10,6 @@
 import { Code, ConnectError } from "@connectrpc/connect";
 import { goQuote } from "./invoke";
 
-/** files.include_ignored's default (settings.DefaultIncludeIgnored). */
-export const DEFAULT_INCLUDE_IGNORED =
-  ".env*, CLAUDE.local.md, .claude/settings.local.json";
 const MAX_PATTERNS = 100;
 const MAX_PATTERN_LEN = 200;
 const MAX_SUGGEST = 100;
@@ -156,33 +153,15 @@ export function cleanIncludePatterns(input: readonly string[]): string[] {
 }
 
 /** fsx.CheckIncludeSetting, for the mock settings store. */
-export function checkIncludeSetting(v: string): void {
-  if (v.trim().toLowerCase() === "none") return;
+export function checkIncludeSetting(patterns: string[]): void {
   try {
-    cleanIncludePatterns(
-      v
-        .split(",")
-        .map((p) => p.trim())
-        .filter(Boolean),
-    );
+    cleanIncludePatterns(patterns);
   } catch (e) {
     throw new Error(
       (e as ConnectError).rawMessage.replace(/^invalid argument: /, ""),
       { cause: e },
     );
   }
-}
-
-/** fsx.SplitIncludeSetting: none or comma-separated, blanks, repeats and invalid ones dropped. */
-export function splitIncludeSetting(v: string): string[] {
-  if (v.trim().toLowerCase() === "none") return [];
-  const out: string[] = [];
-  for (const raw of v.split(",")) {
-    const p = raw.trim();
-    if (p !== "" && !out.includes(p) && includePatternError(p) === "")
-      out.push(p);
-  }
-  return out;
 }
 
 /** One segment's glob ("*", "?", "[...]", "\\x") as a regex; null when malformed. */

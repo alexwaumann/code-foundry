@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 import type { SnoozeEventsView } from "@/api/snoozeEvents";
+import { listSetting } from "./settingList";
 import { eventRowMatches, formatSnoozeEventsSetting, hasSnoozeEvents, moreEventRows, parseSnoozeEventsSetting, snoozeEventArgs, untilEventMenu } from "./snoozeEvents";
 
 const ALL = ["checks-done", "review", "merged", "comment", "head-pushed", "closed", "review-requested"];
@@ -31,14 +32,14 @@ describe("untilEventMenu", () => {
   });
 
   it("follows the setting: unchecked events go, checked extra ones come, in menu order", () => {
-    const menu = untilEventMenu(evs({ pullRequests: [pr(812)] }), parseSnoozeEventsSetting("closed comment merged"));
+    const menu = untilEventMenu(evs({ pullRequests: [pr(812)] }), parseSnoozeEventsSetting(listSetting(["closed", "comment", "merged"])));
     expect(menu.pullRequests[0]?.events.map((e) => e.condition)).toEqual(["merged", "comment", "closed"]);
-    expect(untilEventMenu(evs({ pullRequests: [pr(812)] }), parseSnoozeEventsSetting("none")).pullRequests).toEqual([]);
+    expect(untilEventMenu(evs({ pullRequests: [pr(812)] }), parseSnoozeEventsSetting("[]")).pullRequests).toEqual([]);
   });
 
   it("puts the recently used plugin events first, then fills up to three from the checked ones", () => {
     const plugins = [plugin("a/one"), plugin("b/two"), plugin("c/three"), plugin("d/four"), plugin("e/five")];
-    const checked = parseSnoozeEventsSetting("checks-done plugin:a/one plugin:d/four plugin:e/five");
+    const checked = parseSnoozeEventsSetting(listSetting(["checks-done", "plugin:a/one", "plugin:d/four", "plugin:e/five"]));
     // gone/x was used but is not running now: skipped.
     const menu = untilEventMenu(evs({ plugins, recentPlugins: ["c/three", "gone/x", "a/one"] }), checked);
     expect(menu.plugins.map((p) => p.target)).toEqual(["c/three", "a/one", "d/four"]);
@@ -88,14 +89,14 @@ describe("More events", () => {
 });
 
 describe("the setting", () => {
-  it("reads the default when unset, and none as nothing", () => {
+  it("reads the default when unset, and an empty list as nothing", () => {
     expect([...DEFAULTS]).toEqual(["checks-done", "review", "merged"]);
-    expect(parseSnoozeEventsSetting("none").size).toBe(0);
+    expect(parseSnoozeEventsSetting("[]").size).toBe(0);
   });
 
-  it("writes events in menu order and plugin sources sorted, none when empty", () => {
-    expect(formatSnoozeEventsSetting(new Set(["plugin:b/x", "merged", "plugin:a/y", "checks-done"]))).toBe("checks-done merged plugin:a/y plugin:b/x");
-    expect(formatSnoozeEventsSetting(new Set())).toBe("none");
+  it("writes events in menu order and plugin sources sorted", () => {
+    expect(formatSnoozeEventsSetting(new Set(["plugin:b/x", "merged", "plugin:a/y", "checks-done"]))).toBe(listSetting(["checks-done", "merged", "plugin:a/y", "plugin:b/x"]));
+    expect(formatSnoozeEventsSetting(new Set())).toBe("[]");
   });
 });
 

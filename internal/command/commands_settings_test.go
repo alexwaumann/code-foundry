@@ -56,14 +56,14 @@ func TestSettingsCommands(t *testing.T) {
 		wantCode connect.Code
 	}{
 		{name: "get one", cmd: "settings.get", args: map[string]string{"keys": "appearance.font_size"}, wantMsg: "13",
-			wantJSON: `{"items":[{"key":"appearance.font_size","value":"13"}]}`},
+			wantJSON: `{"items":[{"key":"appearance.font_size","value":13}]}`},
 		{name: "get all", cmd: "settings.get", wantMsg: `appearance.theme = "system"`,
 			wantJSON: `{"key":"keybindings.thread.new","value":"cmd+n"}`},
 		{name: "get all: an enum", cmd: "settings.get",
 			wantJSON: `{"key":"appearance.theme","value":"system"}`},
 		{name: "get unknown", cmd: "settings.get", args: map[string]string{"keys": "nope.nope"}, wantErr: command.ErrInvalidArgs},
 		{name: "set", cmd: "settings.set", args: map[string]string{"key": "appearance.font_size", "value": "15"},
-			wantMsg: `appearance.font_size = "15"`, wantJSON: `{"key":"appearance.font_size","value":"15"}`},
+			wantMsg: "appearance.font_size = 15", wantJSON: `{"key":"appearance.font_size","value":15}`},
 		{name: "set restart field notes it", cmd: "settings.set", args: map[string]string{"key": "appearance.scrollback_lines", "value": "20000"},
 			wantMsg: "(applies after a daemon restart)"},
 		{name: "set keybinding", cmd: "settings.set", args: map[string]string{"key": "keybindings.thread.new", "value": "Shift+Cmd+N"},
@@ -72,6 +72,20 @@ func TestSettingsCommands(t *testing.T) {
 			wantCode: connect.CodeInvalidArgument},
 		{name: "set reserved chord", cmd: "settings.set", args: map[string]string{"key": "keybindings.thread.new", "value": "cmd+k"},
 			wantCode: connect.CodeInvalidArgument},
+		{name: "get a list", cmd: "settings.get", args: map[string]string{"keys": "files.include_ignored"}, wantMsg: ".env*, CLAUDE.local.md, .claude/settings.local.json",
+			wantJSON: `"value":[".env*","CLAUDE.local.md",".claude/settings.local.json"]`},
+		{name: "get all: a list and a switch", cmd: "settings.get", wantMsg: "files.include_ignored = [\".env*\",\"CLAUDE.local.md\",\".claude/settings.local.json\"]\n",
+			wantJSON: `{"key":"dictation.enabled","value":false}`},
+		{name: "set a list", cmd: "settings.set", args: map[string]string{"key": "appearance.font_family", "value": "SF Mono,Menlo"},
+			wantMsg: `appearance.font_family = ["SF Mono","Menlo"]`, wantJSON: `{"key":"appearance.font_family","value":["SF Mono","Menlo"]}`},
+		{name: "set a list, as a page's array comes", cmd: "settings.set", args: map[string]string{"key": "threads.snooze_events", "value": "review\nclosed"},
+			wantJSON: `"value":["review","closed"]}`},
+		{name: "set an empty list", cmd: "settings.set", args: map[string]string{"key": "files.include_ignored", "value": ""},
+			wantMsg: "files.include_ignored = []", wantJSON: `{"key":"files.include_ignored","value":[]}`},
+		{name: "none is no empty list", cmd: "settings.set", args: map[string]string{"key": "threads.snooze_events", "value": "none"}, wantCode: connect.CodeInvalidArgument},
+		{name: "a list is no json", cmd: "settings.set", args: map[string]string{"key": "appearance.font_family", "value": `["Menlo"]`}, wantErr: command.ErrInvalidArgs},
+		{name: "an empty text", cmd: "settings.set", args: map[string]string{"key": "projects.branch_prefix", "value": ""}, wantErr: command.ErrInvalidArgs},
+		{name: "reset a list", cmd: "settings.reset", args: map[string]string{"key": "plugins.registries"}, wantMsg: "plugins.registries = [] (default)"},
 		{name: "set needs a value", cmd: "settings.set", args: map[string]string{"key": "appearance.font_size"}, wantErr: command.ErrInvalidArgs},
 		{name: "reset", cmd: "settings.reset", args: map[string]string{"key": "appearance.theme"}, wantMsg: `appearance.theme = "system" (default)`},
 		{name: "path", cmd: "settings.path", wantMsg: "settings.toml"},
@@ -270,8 +284,12 @@ func TestSettingChangeCallers(t *testing.T) {
 					if err != nil {
 						t.Fatalf("refused: %v", err)
 					}
-					if s.cmd == "settings.set" && after != s.value {
-						t.Errorf("value = %q, want %q", after, s.value)
+					want := s.value
+					if s.key == "plugins.registries" {
+						want = `["` + s.value + `"]`
+					}
+					if s.cmd == "settings.set" && after != want {
+						t.Errorf("value = %q, want %q", after, want)
 					}
 				case asks:
 					if !errors.As(err, &ce) || ce.Command != s.cmd {

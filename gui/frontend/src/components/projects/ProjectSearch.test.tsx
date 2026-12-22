@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { Code, ConnectError } from "@connectrpc/connect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { IncludeSuggestionsView } from "@/api/filesystem";
+import { listSetting } from "@/lib/settingList";
 
 /**
  * A project page's Search section (docs/notes/file-search-2-includes-gui.md): the effective
@@ -43,7 +44,7 @@ beforeEach(() => {
   save.fn.mockClear();
   suggest.mockReset();
   suggest.mockResolvedValue(NOTHING);
-  useSettingsStore.setState({ snapshot: { values: { [KEY]: ".env*, CLAUDE.local.md" }, path: "", revision: 1, loadError: "", issues: [], restartPending: [] } });
+  useSettingsStore.setState({ snapshot: { values: { [KEY]: listSetting([".env*", "CLAUDE.local.md"]) }, path: "", revision: 1, loadError: "", issues: [], restartPending: [] } });
   updateProject("repo-cf", (p) => ({ ...p, includeIgnored: ["docs/scratch/", ".env*"] }));
   // The daemon's project.files.include: refuses ../, else sets the list and publishes the project.
   daemon.handlers.set("project.files.include", (inv) => {
@@ -107,17 +108,17 @@ describe("the Search section's list", () => {
     view();
     fireEvent.click(screen.getByRole("button", { name: "Remove CLAUDE.local.md" }));
     await settled();
-    expect(save.fn).toHaveBeenCalledWith({ [KEY]: ".env*" });
+    expect(save.fn).toHaveBeenCalledWith({ [KEY]: listSetting([".env*"]) });
     expect(lastInvocation("project.files.include")).toBeUndefined();
     expect(rows()).toEqual([".env* all projects", "docs/scratch/"]);
   });
 
-  it("removing the setting's last pattern stores none", async () => {
-    useSettingsStore.setState({ snapshot: { values: { [KEY]: "CLAUDE.local.md" }, path: "", revision: 1, loadError: "", issues: [], restartPending: [] } });
+  it("removing the setting's last pattern leaves an empty list", async () => {
+    useSettingsStore.setState({ snapshot: { values: { [KEY]: listSetting(["CLAUDE.local.md"]) }, path: "", revision: 1, loadError: "", issues: [], restartPending: [] } });
     view();
     fireEvent.click(screen.getByRole("button", { name: "Remove CLAUDE.local.md" }));
     await settled();
-    expect(save.fn).toHaveBeenCalledWith({ [KEY]: "none" });
+    expect(save.fn).toHaveBeenCalledWith({ [KEY]: "[]" });
   });
 });
 
@@ -131,8 +132,8 @@ describe("the add field", () => {
     expect(field().value).toBe("");
     await type("build/");
     await press({ key: "Enter", metaKey: true });
-    expect(save.fn).toHaveBeenCalledWith({ [KEY]: ".env*, CLAUDE.local.md, build/" });
-    expect(setting()).toBe(".env*, CLAUDE.local.md, build/");
+    expect(save.fn).toHaveBeenCalledWith({ [KEY]: listSetting([".env*", "CLAUDE.local.md", "build/"]) });
+    expect(setting()).toBe(listSetting([".env*", "CLAUDE.local.md", "build/"]));
     expect(rows().at(2)).toBe("build/ all projects");
     expect(field().value).toBe("");
     // The list shows both; neither is toasted.
@@ -209,7 +210,7 @@ describe("suggestions", () => {
     await press({ key: "ArrowDown" });
     expect(suggestions()[1]).toBe("*gui/frontend/test-results/ | 212 files");
     await press({ key: "Enter", metaKey: true });
-    expect(save.fn).toHaveBeenCalledWith({ [KEY]: ".env*, CLAUDE.local.md, gui/frontend/test-results/" });
+    expect(save.fn).toHaveBeenCalledWith({ [KEY]: listSetting([".env*", "CLAUDE.local.md", "gui/frontend/test-results/"]) });
   });
 
   it("typed text that begins a suggestion's path picks it, so Enter adds the entry", async () => {

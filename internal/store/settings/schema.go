@@ -13,12 +13,14 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/fsx"
 	"github.com/alexwaumann/code-foundry/internal/model"
+	"github.com/alexwaumann/code-foundry/internal/settingvalue"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin/registry"
 	"github.com/alexwaumann/code-foundry/internal/theme"
 )
 
 // Type is a field's value type. Values travel as strings; the type drives parsing, the
-// TOML encoding, and the GUI's input widget.
+// TOML encoding, and the GUI's input widget. What a value is in the public contract, a
+// number or a list say, internal/settingvalue has.
 type Type int
 
 const (
@@ -34,6 +36,9 @@ const (
 	Path
 	// Keybinding is a chord ("cmd+shift+n"), "none" to unbind, or "" for the default.
 	Keybinding
+	// List is texts, travelling as a JSON array (settingvalue.EncodeList): "" is the
+	// default, as everywhere, and "[]" no items. Field.file is how the file has it.
+	List
 )
 
 // Group is a table in the file. Where the settings page shows a field is its Page and
@@ -113,10 +118,14 @@ type Field struct {
 	// whether it is set (internal/pageop), and so has to a new place that shows settings.
 	Secret bool
 
-	// bind returns a pointer into s (*string, *int, or *bool) for static fields.
+	// bind returns a pointer into s (*string, *int, *bool or *[]string) for static fields.
 	bind func(s *Settings) any
-	// check is extra validation run after parsing (e.g. an executable exists).
-	check func(v string) error
+	// check is extra validation run after parsing (e.g. an executable exists); checkList is a
+	// List field's.
+	check     func(v string) error
+	checkList func(items []string) error
+	// file is how the file writes a List field.
+	file listText
 	// unlisted, when set, explains an Enum value outside Enum in place of the generic
 	// "want one of" (a theme of the other scheme).
 	unlisted func(v string) error
@@ -309,28 +318,33 @@ const (
 	KeyEmberEpochTokens          = "ember.epoch_context_tokens"
 	KeyEmberEpochHours           = "ember.epoch_max_hours"
 	keybindingKeyPrefix          = GroupKeybindings + "."
-	// DefaultIncludeIgnored is files.include_ignored's default: the ignored files people
-	// most often want to open (fsx.SplitIncludeSetting reads it).
-	DefaultIncludeIgnored   = ".env*, CLAUDE.local.md, .claude/settings.local.json"
-	defaultFontFamily       = "JetBrainsMono Nerd Font Mono, JetBrains Mono, SF Mono, Menlo"
-	defaultScrollback       = 30000
-	defaultCloseGrace       = 10
-	defaultCacheTTL         = 3600
-	defaultGhPollSeconds    = 60
-	defaultFetchSeconds     = 120
-	defaultSoundVolume      = 50
-	defaultAlertCooldown    = 60
-	defaultEmberEpochTokens = 400000
-	defaultEmberEpochHours  = 24
+	defaultScrollback            = 30000
+	defaultCloseGrace            = 10
+	defaultCacheTTL              = 3600
+	defaultGhPollSeconds         = 60
+	defaultFetchSeconds          = 120
+	defaultSoundVolume           = 50
+	defaultAlertCooldown         = 60
+	defaultEmberEpochTokens      = 400000
+	defaultEmberEpochHours       = 24
+)
+
+// Defaults of the lists.
+var (
+	// DefaultIncludeIgnored is files.include_ignored's: the ignored files people most often
+	// want to open.
+	DefaultIncludeIgnored = []string{".env*", "CLAUDE.local.md", ".claude/settings.local.json"}
+	// DefaultSnoozeEvents is threads.snooze_events': checks finish, reviewed, merged.
+	DefaultSnoozeEvents = []string{"checks-done", "review", "merged"}
+	defaultFontFamily   = []string{"JetBrainsMono Nerd Font Mono", "JetBrains Mono", "SF Mono", "Menlo"}
 )
 
 // emberEfforts are ember.effort's levels.
 var emberEfforts = []string{"low", "medium", "high"}
 
-// checkModelList validates a comma-separated list of model registry values (at least
-// one, each listed once).
-func checkModelList(v string) error {
-	ids := SplitList(v)
+// checkModelList validates a list of model registry values (at least one, each listed
+// once).
+func checkModelList(ids []string) error {
 	if len(ids) == 0 {
 		return errors.New("want at least one model id")
 	}
@@ -343,17 +357,6 @@ func checkModelList(v string) error {
 		}
 	}
 	return nil
-}
-
-// SplitList splits a comma-separated setting, trimming each entry and dropping blanks.
-func SplitList(v string) []string {
-	var out []string
-	for p := range strings.SplitSeq(v, ",") {
-		if p = strings.TrimSpace(p); p != "" {
-			out = append(out, p)
-		}
-	}
-	return out
 }
 
 // appearance.backdrop values: the bundled forest art, nothing, or the image named by
@@ -491,23 +494,23 @@ var staticFields = slices.Concat([]Field{
 	{
 		// The GUI's Until event submenu (docs/notes/snooze-until-event.md): the pull request
 		// events and plugin wake sources it offers; the GUI draws the section as checkboxes.
-		Key: KeySnoozeEvents, Group: GroupThreads, Page: PageGeneral, Section: "until-event", Type: String, Title: "Events in “Until event”",
-		Description: "The events a snooze menu's Until event offers, separated by spaces: pull request events (" + strings.Join(SnoozePullRequestEvents, ", ") +
-			") and plugin wake sources as plugin:<plugin>/<source>. none for none.",
-		Default: DefaultSnoozeEvents, Placeholder: DefaultSnoozeEvents,
-		check: checkSnoozeEvents,
-		bind:  func(s *Settings) any { return &s.Threads.SnoozeEvents },
+		Key: KeySnoozeEvents, Group: GroupThreads, Page: PageGeneral, Section: "until-event", Type: List, Title: "Events in “Until event”",
+		Description: "The events a snooze menu's Until event offers: pull request events (" + strings.Join(SnoozePullRequestEvents, ", ") +
+			") and plugin wake sources as plugin:<plugin>/<source>.",
+		Default: settingvalue.EncodeList(DefaultSnoozeEvents), Placeholder: strings.Join(DefaultSnoozeEvents, ", "),
+		checkList: checkSnoozeEvents, file: listText{spaces: true, joiner: " ", none: true},
+		bind: func(s *Settings) any { return &s.Threads.SnoozeEvents },
 	},
 	// General › Files.
 	{
-		Key: KeyIncludeIgnored, Group: GroupFiles, Page: PageGeneral, Section: "files", Type: String, Title: "Ignored files to include",
-		Description: "Git-ignored files that Go to File, @ in the prompt and text search still find, in every project, as .gitignore-style patterns separated by commas. " +
+		Key: KeyIncludeIgnored, Group: GroupFiles, Page: PageGeneral, Section: "files", Type: List, Title: "Ignored files to include",
+		Description: "Git-ignored files that Go to File, @ in the prompt and text search still find, in every project, as .gitignore-style patterns. " +
 			"A pattern without a slash matches a name at any depth (.env*), one with a slash a path from the project's folder (docs/scratch/), " +
 			"and a trailing slash only folders. A name never reaches inside an ignored folder that does not match itself, so .env* skips node_modules. " +
-			"A project can add its own patterns. none for no patterns.",
-		Default: DefaultIncludeIgnored, Placeholder: ".env*, docs/scratch/",
-		check: fsx.CheckIncludeSetting,
-		bind:  func(s *Settings) any { return &s.Files.IncludeIgnored },
+			"A project can add its own patterns.",
+		Default: settingvalue.EncodeList(DefaultIncludeIgnored), Placeholder: ".env*, docs/scratch/",
+		checkList: fsx.CheckIncludeSetting, file: listText{joiner: ", ", none: true},
+		bind: func(s *Settings) any { return &s.Files.IncludeIgnored },
 	},
 	// General › Updates.
 	{
@@ -566,9 +569,10 @@ var staticFields = slices.Concat([]Field{
 	{
 		// The GUI bundles JetBrainsMono Nerd Font Mono (gui/frontend/public/fonts). Its own
 		// stack, used when this is empty, is DEFAULT_TERMINAL_FONT_FAMILY in src/terminal/fonts.ts.
-		Key: KeyFontFamily, Group: GroupAppearance, Page: PageAppearance, Section: "terminal", Type: String, Title: "Font family",
+		Key: KeyFontFamily, Group: GroupAppearance, Page: PageAppearance, Section: "terminal", Type: List, Title: "Font family",
 		Description: "Fonts to try, separated by commas; the first one installed is used. JetBrainsMono Nerd Font Mono ships with the app, and Menlo is always the last fallback.",
-		Default:     defaultFontFamily, Placeholder: defaultFontFamily,
+		Default:     settingvalue.EncodeList(defaultFontFamily), Placeholder: strings.Join(defaultFontFamily, ", "),
+		checkList: checkFonts, file: listText{joiner: ", "},
 		bind: func(s *Settings) any { return &s.Appearance.FontFamily },
 	},
 	{
@@ -797,18 +801,18 @@ var staticFields = slices.Concat([]Field{
 		bind: func(s *Settings) any { return &s.Plugins.BackgroundTabs },
 	},
 	{
-		Key: KeyPausedBackground, Group: GroupPlugins, Page: PagePlugins, Section: "background", Type: String, Title: "Paused plugins",
-		Description: "Plugins excluded from background updates, separated by commas.",
-		Default:     "", UserOnly: true, check: checkPausedBackground,
+		Key: KeyPausedBackground, Group: GroupPlugins, Page: PagePlugins, Section: "background", Type: List, Title: "Paused plugins",
+		Description: "Plugins excluded from background updates.",
+		Default:     settingvalue.EncodeList(nil), UserOnly: true, checkList: checkPausedBackground, file: listText{joiner: ", "},
 		bind: func(s *Settings) any { return &s.Plugins.PausedBackground },
 	},
 	// Plugins › Registries.
 	{
-		Key: KeyPluginRegistries, Group: GroupPlugins, Page: PagePlugins, Section: "registries", Type: String, Title: "Plugin registries",
+		Key: KeyPluginRegistries, Group: GroupPlugins, Page: PagePlugins, Section: "registries", Type: List, Title: "Plugin registries",
 		Description: "Where Browse all and installs look for plugins, in order; the first registry listing a name wins. Each is a GitHub repository URL (private ones work through your gh login) or an https URL of an index.json, separated by commas. With no registries, Browse all still lists built-in plugins. You can also install a release or link a folder.",
-		Default:     "", Placeholder: "https://github.com/<owner>/<repo>", UserOnly: true,
-		check: checkRegistries,
-		bind:  func(s *Settings) any { return &s.Plugins.Registries },
+		Default:     settingvalue.EncodeList(nil), Placeholder: "https://github.com/<owner>/<repo>", UserOnly: true,
+		checkList: checkRegistries, file: listText{spaces: true, joiner: ", ", none: true},
+		bind: func(s *Settings) any { return &s.Plugins.Registries },
 	},
 	// Ember (docs/notes/ember-2-store.md): read by the Ember store (internal/store/ember),
 	// live.
@@ -858,11 +862,11 @@ var staticFields = slices.Concat([]Field{
 		bind: func(s *Settings) any { return &s.Ember.Effort },
 	},
 	{
-		Key: KeyEmberWorkerModels, Group: GroupEmber, Page: PageEmber, Section: "models", DependsOn: KeyEmberEnabled, Type: String, Title: "Worker threads",
+		Key: KeyEmberWorkerModels, Group: GroupEmber, Page: PageEmber, Section: "models", DependsOn: KeyEmberEnabled, Type: List, Title: "Worker threads",
 		Description: "Models for Ember's worker threads. With several, new workers take turns.",
-		Default:     model.EmberWorkersDefault, Placeholder: model.EmberWorkersDefault,
-		check: checkModelList,
-		bind:  func(s *Settings) any { return &s.Ember.WorkerModels },
+		Default:     settingvalue.EncodeList(model.EmberWorkersDefault), Placeholder: strings.Join(model.EmberWorkersDefault, ", "),
+		checkList: checkModelList, file: listText{joiner: ", "},
+		bind: func(s *Settings) any { return &s.Ember.WorkerModels },
 	},
 	{
 		Key: KeyEmberWorkerEffort, Group: GroupEmber, Page: PageEmber, Section: "models", DependsOn: KeyEmberEnabled, Type: Enum, Title: "Worker reasoning",
@@ -950,6 +954,10 @@ func (f Field) withThemes(set theme.Set) Field {
 	}
 	return f
 }
+
+// StaticFields are every field except the per-command keybindings, in display order. The
+// theme slots have the curated themes.
+func StaticFields() []Field { return slices.Clone(staticFields) }
 
 // fieldsFor is staticFields with the theme slots' choices from themes.
 func fieldsFor(themes theme.Set) []Field {
@@ -1080,6 +1088,8 @@ func (f Field) parse(v string) (string, error) {
 			return "", err
 		}
 		out = c
+	case List:
+		return f.parseList(v)
 	default:
 		out = v
 	}
@@ -1089,6 +1099,30 @@ func (f Field) parse(v string) (string, error) {
 		}
 	}
 	return out, nil
+}
+
+// parseList validates and canonicalizes a List field's value: its items trimmed, blanks
+// dropped.
+func (f Field) parseList(v string) (string, error) {
+	given, err := settingvalue.DecodeList(v)
+	if err != nil {
+		return "", err
+	}
+	items := make([]string, 0, len(given))
+	for _, item := range given {
+		if item = strings.TrimSpace(item); item != "" {
+			items = append(items, item)
+		}
+	}
+	if f.checkList != nil {
+		if err := f.checkList(items); err != nil {
+			return "", err
+		}
+	}
+	if err := f.file.holds(items); err != nil {
+		return "", err
+	}
+	return settingvalue.EncodeList(items), nil
 }
 
 func enumList(vals []string) string {
@@ -1179,12 +1213,17 @@ func checkBackdropChoice(o Options, values map[string]string) error {
 
 var backgroundName = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,63}$`)
 
-func checkPausedBackground(v string) error {
-	if v == "" {
-		return nil
+// checkFonts wants a font: with none, the terminal has nothing to draw with.
+func checkFonts(fonts []string) error {
+	if len(fonts) == 0 {
+		return errors.New("want at least one font")
 	}
-	for name := range strings.SplitSeq(v, ",") {
-		if !backgroundName.MatchString(strings.TrimSpace(name)) {
+	return nil
+}
+
+func checkPausedBackground(names []string) error {
+	for _, name := range names {
+		if !backgroundName.MatchString(name) {
 			return fmt.Errorf("%q is not a plugin name", name)
 		}
 	}
@@ -1192,8 +1231,8 @@ func checkPausedBackground(v string) error {
 }
 
 // checkRegistries validates plugins.registries: every entry a registry URL.
-func checkRegistries(v string) error {
-	_, err := registry.ParseList(v)
+func checkRegistries(urls []string) error {
+	_, err := registry.ParseList(urls)
 	return err
 }
 
@@ -1202,19 +1241,13 @@ func checkRegistries(v string) error {
 // checks-failed).
 var SnoozePullRequestEvents = []string{"checks-done", "review", "merged", "comment", "head-pushed", "closed", "review-requested"}
 
-// DefaultSnoozeEvents is threads.snooze_events' default: checks finish, reviewed, merged.
-const DefaultSnoozeEvents = "checks-done review merged"
-
 // snoozePluginEvent is a plugin wake source in threads.snooze_events.
 var snoozePluginEvent = regexp.MustCompile(`^plugin:[a-z0-9][a-z0-9-]{0,63}/[a-z0-9-]{1,64}$`)
 
 // checkSnoozeEvents checks threads.snooze_events: known pull request events and
-// plugin:<plugin>/<source> words, or none.
-func checkSnoozeEvents(v string) error {
-	if strings.TrimSpace(v) == "none" {
-		return nil
-	}
-	for _, w := range strings.Fields(v) {
+// plugin:<plugin>/<source> words.
+func checkSnoozeEvents(words []string) error {
+	for _, w := range words {
 		if !slices.Contains(SnoozePullRequestEvents, w) && !snoozePluginEvent.MatchString(w) {
 			return fmt.Errorf("%q is not a pull request event (%s) or plugin:<plugin>/<source>", w, strings.Join(SnoozePullRequestEvents, ", "))
 		}

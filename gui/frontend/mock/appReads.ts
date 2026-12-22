@@ -6,7 +6,7 @@
 import { create, type DescMessage, type MessageInitShape } from "@bufbuild/protobuf";
 import { EventSource } from "../src/gen/codefoundry/v1/events_pb";
 import { BrowsePluginsResponseSchema, ListPluginsResponseSchema, PluginEnvironmentResponseSchema, PluginInstallPhase, PluginLogsResponseSchema } from "../src/gen/codefoundry/v1/plugin_pb";
-import { GetSettingsSchemaResponseSchema, ListBackdropsResponseSchema, SettingsSnapshotSchema } from "../src/gen/codefoundry/v1/settings_pb";
+import { GetSettingsSchemaResponseSchema, ListBackdropsResponseSchema, SettingsSnapshotSchema, SettingType } from "../src/gen/codefoundry/v1/settings_pb";
 import { ListInstalledSkillsResponseSchema, ListSkillRegistriesResponseSchema, SearchSkillsRequestSchema, SearchSkillsResponseSchema, SkillKindSchema, SkillTierSchema } from "../src/gen/codefoundry/v1/skill_pb";
 import { GetUpdateStatusResponseSchema } from "../src/gen/codefoundry/v1/update_pb";
 import { daemonVersionJson } from "./daemonCommands";
@@ -19,6 +19,7 @@ import { limited } from "./pageOwnReads";
 import { WELCOME_PAGE } from "./pages";
 import { pluginMenuList } from "./pluginMenu";
 import { parsePublic, publicJson, publicWord } from "./publicValue";
+import { publicSetting } from "./settingValue";
 import { groups as settingGroups, PATH as SETTINGS_PATH } from "./settings";
 import { versionOf } from "./userThemes";
 import type { World } from "./world";
@@ -62,15 +63,21 @@ function settings(world: World) {
   return { snapshot, hidden };
 }
 
+/** A setting's text as the public contract has it, by the setting's key. */
+function publicSettings(world: World): (key: string, text: string) => unknown {
+  const types = new Map(world.settings.fields().map((f) => [f.key, f.type]));
+  return (key, text) => publicSetting(types.get(key) ?? SettingType.STRING, text);
+}
+
 function settingsGet(world: World, args: Args) {
-  const { snapshot, hidden } = settings(world);
+  const { snapshot, hidden } = settings(world), of = publicSettings(world);
   const values = snapshot.values as Record<string, string>;
   const asked = keysOf(args);
   return {
     items: (asked.length ? asked : Object.keys(values).sort()).map((key) => {
       const value = values[key];
       if (value === undefined) throw missing("setting", key);
-      return hidden.has(key) ? { key, value: "", hidden: true, set: value !== "" } : { key, value };
+      return hidden.has(key) ? { key, hidden: true, set: value !== "" } : { key, value: of(key, value) };
     }),
   };
 }
@@ -87,11 +94,13 @@ function settingsSchema(world: World, args: Args) {
   const schema = schemaOf(world), asked = keysOf(args);
   const fields = list(schema.fields);
   for (const key of asked) if (!fields.some((f) => f.key === key)) throw missing("setting", key);
-  const texts = (v: unknown) => (v ?? []) as string[];
+  const texts = (v: unknown) => (v ?? []) as string[], of = publicSettings(world);
   return {
     ...schema,
-    fields: fields.filter((f) => !asked.length || asked.includes(f.key as string)).map((f) => ({
-      ...f, hidden: f.secret, min: Number(f.min), max: Number(f.max),
+    fields: fields.filter((f) => !asked.length || asked.includes(f.key as string)).map(({ min, max, defaultValue, dependsOnValue, ...f }) => ({
+      ...f, hidden: f.secret, defaultValue: of(f.key as string, defaultValue as string),
+      ...(f.type === "int" && { min: Number(min), max: Number(max) }),
+      ...(f.dependsOn !== "" && { dependsOnValue: of(f.dependsOn as string, (dependsOnValue as string) || "true") }),
       options: texts(f.enumValues).map((value, i) => ({ value, label: texts(f.enumLabels)[i], description: texts(f.enumDescriptions)[i], example: texts(f.enumExamples)[i] })),
       replaced: Object.entries(f.enumReplaced as Record<string, string>).sort().map(([value, replacement]) => ({ value, replacement })),
     })),

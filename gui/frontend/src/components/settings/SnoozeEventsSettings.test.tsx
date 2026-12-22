@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PluginView } from "@/api/plugin";
 import type { SettingFieldView, SettingsSchemaView } from "@/api/settings";
+import { listSetting } from "@/lib/settingList";
 
 /**
  * Settings › General › Events in “Until event” (docs/notes/snooze-until-event.md):
@@ -31,12 +32,12 @@ const field: SettingFieldView = {
   title: "Events in “Until event”",
   description: "The events a snooze menu's Until event offers.",
   group: "threads",
-  type: "string",
+  type: "list",
   enumValues: [],
   enumLabels: [],
   enumDescriptions: [],
   enumExamples: [],
-  defaultValue: "checks-done review merged",
+  defaultValue: listSetting(["checks-done", "review", "merged"]),
   restartRequired: false,
   min: 0,
   max: 0,
@@ -110,17 +111,17 @@ describe("Events in “Until event”", () => {
     const check = (word: string) => screen.getAllByTestId("snooze-events-row").find((r) => r.dataset.event === word)?.querySelector('[role="checkbox"]') as HTMLElement;
     fireEvent.click(check("plugin:hello/tick"));
     await act(() => Promise.resolve());
-    expect(save.fn).toHaveBeenLastCalledWith({ [KEY]: "checks-done review merged plugin:hello/tick" });
+    expect(save.fn).toHaveBeenLastCalledWith({ [KEY]: listSetting(["checks-done", "review", "merged", "plugin:hello/tick"]) });
     fireEvent.click(check("review"));
     await act(() => Promise.resolve());
     fireEvent.click(check("closed"));
     await act(() => Promise.resolve());
-    expect(save.fn).toHaveBeenLastCalledWith({ [KEY]: "checks-done merged closed plugin:hello/tick" });
+    expect(save.fn).toHaveBeenLastCalledWith({ [KEY]: listSetting(["checks-done", "merged", "closed", "plugin:hello/tick"]) });
     expect(rows().filter((r) => r.endsWith(" on"))).toEqual(["checks-done on", "merged on", "closed on", "plugin:hello/tick on"]);
   });
 
-  it("stores none when the last one goes", async () => {
-    setValue("merged");
+  it("stores an empty list when the last one goes", async () => {
+    setValue(listSetting(["merged"]));
     render(
       <Dialog open>
         <SettingsPage />
@@ -128,7 +129,7 @@ describe("Events in “Until event”", () => {
     );
     fireEvent.click(screen.getAllByTestId("snooze-events-row").find((r) => r.dataset.event === "merged")?.querySelector('[role="checkbox"]') as HTMLElement);
     await act(() => Promise.resolve());
-    expect(save.fn).toHaveBeenLastCalledWith({ [KEY]: "none" });
+    expect(save.fn).toHaveBeenLastCalledWith({ [KEY]: "[]" });
   });
 
   it("the search finds the setting and edits it as the same checkboxes in its row, not as text", async () => {
@@ -144,6 +145,6 @@ describe("Events in “Until event”", () => {
     expect(within(editor).getAllByTestId("snooze-events-row").map((r) => r.dataset.event)).toEqual(["checks-done", "review", "merged", "comment", "head-pushed", "closed", "review-requested", "plugin:doc-preview/deploy", "plugin:hello/tick"]);
     fireEvent.click(within(editor).getAllByTestId("snooze-events-row").find((r) => r.dataset.event === "comment")?.querySelector('[role="checkbox"]') as HTMLElement);
     await act(() => Promise.resolve());
-    expect(save.fn).toHaveBeenLastCalledWith({ [KEY]: "checks-done review merged comment" });
+    expect(save.fn).toHaveBeenLastCalledWith({ [KEY]: listSetting(["checks-done", "review", "merged", "comment"]) });
   });
 });

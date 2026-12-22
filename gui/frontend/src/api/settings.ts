@@ -12,7 +12,7 @@ import {
 import { daemon, type DaemonConnection } from "./endpoint";
 import { ms } from "./timestamp";
 
-export type SettingTypeView = "string" | "int" | "bool" | "enum" | "path" | "keybinding";
+export type SettingTypeView = "string" | "int" | "bool" | "enum" | "path" | "keybinding" | "list";
 
 export interface SettingFieldView {
   key: string;
@@ -87,7 +87,7 @@ export interface SettingIssueView {
 }
 
 export interface SettingsSnapshotView {
-  /** Every field's effective value (defaults included), string-encoded by type. */
+  /** Every field's effective value (defaults included), string-encoded by type (a list as lib/settingList has it). */
   values: Readonly<Record<string, string>>;
   path: string;
   revision: number;
@@ -113,6 +113,7 @@ const typeMap: Record<SettingType, SettingTypeView> = {
   [SettingType.ENUM]: "enum",
   [SettingType.PATH]: "path",
   [SettingType.KEYBINDING]: "keybinding",
+  [SettingType.LIST]: "list",
 };
 
 export function toSettingFieldView(f: SettingField): SettingFieldView {

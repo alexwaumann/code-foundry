@@ -1310,14 +1310,6 @@ export function timerRows(timers: readonly EmberTimerView[], now: number): Timer
 
 // ---------- ember.worker_models ----------
 
-/** The ids in a comma-separated list, in order. */
-export function modelList(value: string): string[] {
-  return value
-    .split(",")
-    .map((s) => s.trim())
-    .filter(Boolean);
-}
-
 /** The list with `id` toggled: removed when in it (unless it is the last one), appended otherwise. */
 export function toggleModel(list: readonly string[], id: string): string[] {
   if (!list.includes(id)) return [...list, id];

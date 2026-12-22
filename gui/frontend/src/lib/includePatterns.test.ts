@@ -14,26 +14,24 @@ import {
   withoutPattern,
   withPattern,
 } from "./includePatterns";
+import { listSetting } from "./settingList";
 
 const DEFAULTS = [".env*", "CLAUDE.local.md", ".claude/settings.local.json"];
 
 describe("parseIncludeSetting", () => {
   it.each([
-    ["the default value", ".env*, CLAUDE.local.md, .claude/settings.local.json", DEFAULTS],
-    ["none is empty", "none", []],
-    ["None in any case, padded", "  NONE ", []],
-    ["blanks and repeats dropped, trimmed", " a/ ,, b ,a/,", ["a/", "b"]],
-    ["one pattern", "scratch/", ["scratch/"]],
+    ["the default value", DEFAULTS, DEFAULTS],
+    ["the empty list", [], []],
+    ["repeats dropped", ["a/", "b", "a/"], ["a/", "b"]],
   ])("%s", (_, value, want) => {
-    expect(parseIncludeSetting(value)).toEqual(want);
+    expect(parseIncludeSetting(listSetting(value))).toEqual(want);
   });
 });
 
 describe("formatPatterns", () => {
-  it("joins with a comma and a space; the empty list is none (an empty value would bring the defaults back)", () => {
+  it("joins with a comma and a space; the empty list is none", () => {
     expect(formatPatterns(["a", "b/"])).toBe("a, b/");
     expect(formatPatterns([])).toBe("none");
-    expect(parseIncludeSetting(formatPatterns([]))).toEqual([]);
   });
 });
 
@@ -41,7 +39,7 @@ describe("restoring defaults", () => {
   it.each([
     ["nothing missing", DEFAULTS, [], DEFAULTS],
     ["one removed, user patterns added", [".env*", ".claude/settings.local.json", "*.local.json", "scratch/"], ["CLAUDE.local.md"], [".env*", ".claude/settings.local.json", "*.local.json", "scratch/", "CLAUDE.local.md"]],
-    ["all removed (none)", [], DEFAULTS, DEFAULTS],
+    ["all removed", [], DEFAULTS, DEFAULTS],
     ["only the user's own", ["scratch/"], DEFAULTS, ["scratch/", ...DEFAULTS]],
   ])("%s", (_, list, missing, restored) => {
     expect(missingDefaults(list, DEFAULTS)).toEqual(missing);
@@ -59,9 +57,9 @@ describe("restoring defaults", () => {
 });
 
 describe("editing a list", () => {
-  it("removes one; removing the last leaves the empty list (stored as none)", () => {
+  it("removes one; removing the last leaves the empty list", () => {
     expect(withoutPattern(["a", "b"], "a")).toEqual(["b"]);
-    expect(formatPatterns(withoutPattern(["a"], "a"))).toBe("none");
+    expect(withoutPattern(["a"], "a")).toEqual([]);
   });
 
   it("adds at the end; a pattern already there leaves the same list", () => {

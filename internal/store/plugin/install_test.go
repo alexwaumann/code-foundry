@@ -46,7 +46,7 @@ func newRegRig(t *testing.T) *regRig {
 			Fetcher:  registry.Fetcher{Gh: g.gh, HTTP: g.srv.Client()},
 			Log:      slog.New(slog.DiscardHandler),
 		})
-		locs, err := registry.ParseList(g.srv.URL + "/index.json")
+		locs, err := registry.ParseList([]string{g.srv.URL + "/index.json"})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -495,7 +495,7 @@ func TestRegistriesSettingAndCachedOffers(t *testing.T) {
 	if p, _ := m.Snapshot().Plugin("hello"); p.Update != nil {
 		t.Fatalf("offer without registries = %+v", p.Update)
 	}
-	locs, _ := registry.ParseList(g.srv.URL + "/index.json")
+	locs, _ := registry.ParseList([]string{g.srv.URL + "/index.json"})
 	g.srv.Close() // the cache must do
 	m.SetRegistries(locs)
 	if p, _ := m.Snapshot().Plugin("hello"); p.Update == nil {

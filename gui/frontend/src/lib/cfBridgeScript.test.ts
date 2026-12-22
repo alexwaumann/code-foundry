@@ -154,10 +154,10 @@ describe("bridge.js", () => {
   it("runs a read-only verb without a gesture and gives its result", async () => {
     const h = load();
     h.ready();
-    const p = h.cf.run("thread.get", { id: "t-2", json: true, last: 3, skip: undefined });
+    const p = h.cf.run("thread.get", { id: "t-2", json: true, last: 3, skip: undefined, keys: ["a", 1, true], none: [] });
     await flush();
     const [run] = h.sent("cf:run");
-    expect(run).toEqual({ type: "cf:run", cf: 1, nonce: N, id: run?.id, verb: "thread.get", args: { id: "t-2", json: "true", last: "3" } });
+    expect(run).toEqual({ type: "cf:run", cf: 1, nonce: N, id: run?.id, verb: "thread.get", args: { id: "t-2", json: "true", last: "3", keys: "a\n1\ntrue", none: "" } });
     h.send({ type: "cf:result", id: run?.id, result: { ok: true, message: "ok", data: {"a":1} } });
     await expect(p).resolves.toEqual({ ok: true, message: "ok", data: { a: 1 } });
   });
@@ -292,7 +292,7 @@ describe("bridge.js", () => {
     const h = load();
     h.ready();
     await expect(h.cf.run("")).resolves.toMatchObject({ ok: false, code: "invalid" });
-    await expect(h.cf.run("thread.get", { x: { y: 1 } })).resolves.toMatchObject({ ok: false, code: "invalid" });
+    for (const x of [{ y: 1 }, [["a"]], [null], ["a\nb"]]) await expect(h.cf.run("thread.get", { x })).resolves.toMatchObject({ ok: false, code: "invalid" });
     await expect(h.cf.run("thread.get", ["a"])).resolves.toMatchObject({ ok: false, code: "invalid" });
   });
 

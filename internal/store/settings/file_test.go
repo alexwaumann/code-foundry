@@ -27,8 +27,8 @@ func TestDecode(t *testing.T) {
 		{name: "unquoted dotted keybinding keys are flattened", in: "[keybindings]\nthread.new = \"cmd+j\"\nproject.worktree.new = \"cmd+alt+n\"\n",
 			want: map[string]string{"keybindings.thread.new": "cmd+j", "keybindings.project.worktree.new": "cmd+alt+n"}},
 		{name: "top-level key", in: "theme = \"dark\"\n", want: map[string]string{"theme": "dark"}},
-		{name: "a list reads comma-separated", in: "[plugins]\nregistries = [\"o/a\", \"https://x.example/index.json\"]\n",
-			want: map[string]string{"plugins.registries": "o/a, https://x.example/index.json"}},
+		{name: "a list", in: "[plugins]\nregistries = [\"o/a\", \"https://x.example/index.json\"]\n",
+			want: map[string]string{"plugins.registries": `["o/a","https://x.example/index.json"]`}},
 		{name: "syntax error", in: "[threads\n", wantErr: true},
 	}
 	for _, tt := range tests {
@@ -50,11 +50,11 @@ func TestDecode(t *testing.T) {
 // A file from before the events had hyphens reads without an issue, as it reads now.
 func TestDecodeRespelledEvents(t *testing.T) {
 	for in, want := range map[string]string{
-		"checks_done review merged":                "checks-done review merged",
-		"head_pushed  review_requested plugin:a/b": "head-pushed review-requested plugin:a/b",
-		"none":           "none",
-		"review  closed": "review  closed",
-		"changed_by_hand checks-done plugin:a_b/c_d": "changed_by_hand checks-done plugin:a_b/c_d",
+		"checks_done review merged":                `["checks-done","review","merged"]`,
+		"head_pushed  review_requested plugin:a/b": `["head-pushed","review-requested","plugin:a/b"]`,
+		"none":           "[]",
+		"review  closed": `["review","closed"]`,
+		"changed_by_hand checks-done plugin:a_b/c_d": `["changed_by_hand","checks-done","plugin:a_b/c_d"]`,
 	} {
 		raw, err := decode([]byte("[threads]\nsnooze_events = \"" + in + "\"\n"))
 		if err != nil || raw[KeySnoozeEvents] != want {
@@ -189,14 +189,17 @@ func TestRenderRoundTrip(t *testing.T) {
 		KeyAutoName:                   "false",
 		KeyUtilityModel:               "claude-haiku-5-5[1m]",
 		KeyFontSize:                   "15",
-		KeyFontFamily:                 `Weird "Font" \ Name`,
+		KeyFontFamily:                 `["Weird \"Font\" \\ Name","Menlo"]`,
+		KeySnoozeEvents:               `["review","plugin:a/b"]`,
+		KeyIncludeIgnored:             "[]",
 		KeybindingKey("thread.new"):   "cmd+shift+n",
 		KeybindingKey("terminal.new"): "none",
 	}
 	out := render(accepted, nil)
 	text := string(out)
 	for _, want := range []string{
-		"[threads]\n", "auto_name = false\n", "[models]\n", "utility = \"claude-haiku-5-5[1m]\"\n", "font_size = 15\n", `font_family = "Weird \"Font\" \\ Name"` + "\n",
+		"[threads]\n", "auto_name = false\n", "[models]\n", "utility = \"claude-haiku-5-5[1m]\"\n", "font_size = 15\n", `font_family = "Weird \"Font\" \\ Name, Menlo"` + "\n",
+		"snooze_events = \"review plugin:a/b\"\n", "include_ignored = \"none\"\n",
 		"# default_model = \"claude-opus-5-5[1m]\"\n", "# default_effort = \"medium\"\n", "# scrollback_lines = 30000\n", `"thread.new" = "cmd+shift+n"` + "\n",
 		"Applies after a daemon restart.",
 	} {

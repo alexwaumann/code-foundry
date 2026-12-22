@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/settingvalue"
 )
 
 // WriteSettings lists every field of the settings schema (SettingsService.GetSchema),
@@ -62,7 +63,7 @@ func WriteSettings(w io.Writer, groups []*v1.SettingGroup, fields []*v1.SettingF
 }
 
 // SettingTypeName is a setting type's lower-case name: "string", "int", "bool", "enum",
-// "path", "keybinding".
+// "path", "keybinding", "list".
 func SettingTypeName(t v1.SettingType) string {
 	return strings.ToLower(strings.TrimPrefix(t.String(), "SETTING_TYPE_"))
 }
@@ -97,13 +98,15 @@ func settingType(f *v1.SettingField) string {
 		return r
 	case v1.SettingType_SETTING_TYPE_BOOL:
 		return name + " (`true` or `false`)"
+	case v1.SettingType_SETTING_TYPE_LIST:
+		return name + " (commas between the items)"
 	}
 	return name
 }
 
-// settingDefault is "`value`", or "none" for an empty default.
+// settingDefault is "`value`" as `settings set` takes it, or "none" for an empty default.
 func settingDefault(f *v1.SettingField) string {
-	if d := f.GetDefaultValue(); d != "" {
+	if d := settingvalue.Typed(f.GetType(), f.GetDefaultValue()); d != "" {
 		return "`" + d + "`"
 	}
 	if f.GetType() == v1.SettingType_SETTING_TYPE_KEYBINDING {

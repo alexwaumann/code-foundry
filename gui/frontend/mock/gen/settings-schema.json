@@ -268,21 +268,21 @@
     {
       "key": "threads.snooze_events",
       "title": "Events in “Until event”",
-      "description": "The events a snooze menu's Until event offers, separated by spaces: pull request events (checks-done, review, merged, comment, head-pushed, closed, review-requested) and plugin wake sources as plugin:<plugin>/<source>. none for none.",
+      "description": "The events a snooze menu's Until event offers: pull request events (checks-done, review, merged, comment, head-pushed, closed, review-requested) and plugin wake sources as plugin:<plugin>/<source>.",
       "group": "threads",
-      "type": "SETTING_TYPE_STRING",
-      "defaultValue": "checks-done review merged",
-      "placeholder": "checks-done review merged",
+      "type": "SETTING_TYPE_LIST",
+      "defaultValue": "[\"checks-done\",\"review\",\"merged\"]",
+      "placeholder": "checks-done, review, merged",
       "page": "general",
       "section": "until-event"
     },
     {
       "key": "files.include_ignored",
       "title": "Ignored files to include",
-      "description": "Git-ignored files that Go to File, @ in the prompt and text search still find, in every project, as .gitignore-style patterns separated by commas. A pattern without a slash matches a name at any depth (.env*), one with a slash a path from the project's folder (docs/scratch/), and a trailing slash only folders. A name never reaches inside an ignored folder that does not match itself, so .env* skips node_modules. A project can add its own patterns. none for no patterns.",
+      "description": "Git-ignored files that Go to File, @ in the prompt and text search still find, in every project, as .gitignore-style patterns. A pattern without a slash matches a name at any depth (.env*), one with a slash a path from the project's folder (docs/scratch/), and a trailing slash only folders. A name never reaches inside an ignored folder that does not match itself, so .env* skips node_modules. A project can add its own patterns.",
       "group": "files",
-      "type": "SETTING_TYPE_STRING",
-      "defaultValue": ".env*, CLAUDE.local.md, .claude/settings.local.json",
+      "type": "SETTING_TYPE_LIST",
+      "defaultValue": "[\".env*\",\"CLAUDE.local.md\",\".claude/settings.local.json\"]",
       "placeholder": ".env*, docs/scratch/",
       "page": "general",
       "section": "files"
@@ -483,8 +483,8 @@
       "title": "Font family",
       "description": "Fonts to try, separated by commas; the first one installed is used. JetBrainsMono Nerd Font Mono ships with the app, and Menlo is always the last fallback.",
       "group": "appearance",
-      "type": "SETTING_TYPE_STRING",
-      "defaultValue": "JetBrainsMono Nerd Font Mono, JetBrains Mono, SF Mono, Menlo",
+      "type": "SETTING_TYPE_LIST",
+      "defaultValue": "[\"JetBrainsMono Nerd Font Mono\",\"JetBrains Mono\",\"SF Mono\",\"Menlo\"]",
       "placeholder": "JetBrainsMono Nerd Font Mono, JetBrains Mono, SF Mono, Menlo",
       "page": "appearance",
       "section": "terminal"
@@ -718,10 +718,10 @@
       "group": "dictation",
       "type": "SETTING_TYPE_ENUM",
       "enumValues": [
-        "do_nothing",
+        "do-nothing",
         "lower"
       ],
-      "defaultValue": "do_nothing",
+      "defaultValue": "do-nothing",
       "enumLabels": [
         "Leave as is",
         "Lower volume"
@@ -950,9 +950,10 @@
     {
       "key": "plugins.paused_background",
       "title": "Paused plugins",
-      "description": "Plugins excluded from background updates, separated by commas.",
+      "description": "Plugins excluded from background updates.",
       "group": "plugins",
-      "type": "SETTING_TYPE_STRING",
+      "type": "SETTING_TYPE_LIST",
+      "defaultValue": "[]",
       "page": "plugins",
       "section": "background",
       "userOnly": true
@@ -962,7 +963,8 @@
       "title": "Plugin registries",
       "description": "Where Browse all and installs look for plugins, in order; the first registry listing a name wins. Each is a GitHub repository URL (private ones work through your gh login) or an https URL of an index.json, separated by commas. With no registries, Browse all still lists built-in plugins. You can also install a release or link a folder.",
       "group": "plugins",
-      "type": "SETTING_TYPE_STRING",
+      "type": "SETTING_TYPE_LIST",
+      "defaultValue": "[]",
       "placeholder": "https://github.com/<owner>/<repo>",
       "page": "plugins",
       "section": "registries",
@@ -1098,8 +1100,8 @@
       "title": "Worker threads",
       "description": "Models for Ember's worker threads. With several, new workers take turns.",
       "group": "ember",
-      "type": "SETTING_TYPE_STRING",
-      "defaultValue": "claude-opus-5-5[1m]",
+      "type": "SETTING_TYPE_LIST",
+      "defaultValue": "[\"claude-opus-5-5[1m]\"]",
       "placeholder": "claude-opus-5-5[1m]",
       "page": "ember",
       "section": "models",

@@ -39,6 +39,7 @@ To update one: load `/cf/v1/bridge.js` (a self-contained page: first line
 | `thread.transcript`'s `agent`: a subagent's `toolUseId` | its `id` in `thread.agents`, as `thread.usage` takes it |
 | `thread.item`'s `itemId`, `projectIds` of `thread.search` and `thread.prompts`, `thread.attachment`'s `mimeType`, `part` and `more` | `item`, `projects`, `mime`, `offset` and `next` (a byte offset, as `backdrop.read` has) |
 | `thread.search`'s `threads` and `groups` lists, `totalHits`, `totalThreads`, `truncated` | `threads` and `groups` are `{items, more, total}`, a group's hits its `items`; `groups.hitCount` counts the hits in all groups; `partial` |
+| A setting's `value` in `settings.get`, `defaultValue`, `dependsOnValue` and an option's `value` in `settings.schema`: text such as `"true"`, `"14"` or `"a, b"` | JSON by the setting's `type`: `true`, `14`, `["a", "b"]` (type `list`). A hidden one has no `value`. `min` and `max` only for an `int`. `dictation.other_audio` is `do-nothing`, not `do_nothing` |
 | A tool's `isError`, a turn's `isError`, `snoozeEvent.since`, Ember's `doneAt`, a search's `finishedAt`, a project's `githubSlug` | `status` `failed`, `failed`, `snoozedAt`, `endedAt`, `endedAt`, `repo` |
 
 What a `cf.on` source gave has other names too:
@@ -61,7 +62,7 @@ What a `cf.on` source gave has other names too:
 | `terminal` | `terminal.list`: `items` | `labels` is a list of `name` and `value`. `threadId`, `projectId` and `actionId` are fields now. |
 | `project` | `project.list`: `items`, and `git.worktrees` with a `project`: `worktrees`, `remotes` | `githubSlug` is `repo`. `isMain` is `main`. In `status`, `ahead` and `behind` are in `upstream`, and `baseRef`, `baseAhead`, `baseBehind` are `name`, `ahead`, `behind` of `base`. No `branch`: detached. All counts 0: not dirty. |
 | `workspace` | `workspace.list`: `items` | `members` is a list of project ids. |
-| `settings` | `settings.get`, with the `keys` you need: `items`. `settings.file`: `revision`, `loadError`, `issues`, `restartPending` | `items` is a list of `key` and `value`. |
+| `settings` | `settings.get`, with the `keys` you need: `items`. `settings.file`: `revision`, `loadError`, `issues`, `restartPending` | `items` is a list of `key` and `value`, the value a text, a number, a boolean or a list. |
 | `update` | `update.get` | |
 | `ember` | `ember.board`: `items`, `timers`, and `ember.status` | They answer also while Ember is not on screen. `items` lacks the tasks closed before today: ask for them with `from`. |
 | `ui` | Nothing. It was removed without a replacement. | |

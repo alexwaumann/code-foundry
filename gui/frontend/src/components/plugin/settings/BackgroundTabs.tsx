@@ -4,6 +4,7 @@ import { RowSwitch } from "@/components/settings/catalog/CatalogRow";
 import type { SectionFields } from "@/components/settings/model";
 import { SectionCard } from "@/components/settings/SectionCard";
 import { SettingRow } from "@/components/settings/SettingRow";
+import { listSetting } from "@/lib/settingList";
 import { artifactOwner, pausedPlugins, useBackgroundCounts } from "@/shell/pageCache";
 import { usePluginsStore } from "@/stores/plugins";
 import { saveSettings, useSettingValue } from "@/stores/settings";
@@ -48,7 +49,7 @@ export function BackgroundTabs({ section }: { section: SectionFields }) {
     if (enabled) next.delete(name);
     else next.add(name);
     setBusy(true);
-    void saveSettings({ "plugins.paused_background": [...next].sort().join(",") }).then(result => {
+    void saveSettings({ "plugins.paused_background": listSetting([...next].sort()) }).then(result => {
       setBusy(false);
       setError(result.ok ? "" : result.error);
     });

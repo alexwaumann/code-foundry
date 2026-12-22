@@ -46,6 +46,7 @@ func TestRegisterValidation(t *testing.T) {
 			c.Args = []ArgSpec{{Name: "by", Type: String, Context: ContextThread, DefaultToThreadEnv: true}}
 		}), "only a string arg"},
 		{"file or stdin on a string", valid(func(c *Command) { c.Args = []ArgSpec{{Name: "data", Type: String, FileOrStdin: true}} }), ""},
+		{"an optional arg that allows an empty value", valid(func(c *Command) { c.Args = []ArgSpec{{Name: "data", Type: String, AllowEmpty: true}} }), "only a required string arg"},
 		{"file or stdin on a bool", valid(func(c *Command) { c.Args = []ArgSpec{{Name: "data", Type: Bool, FileOrStdin: true}} }), "only a string arg"},
 		{"segment starts with digit", valid(func(c *Command) { c.Name = "test.2d" }), "name must match"},
 		{"trailing dot", valid(func(c *Command) { c.Name = "test." }), "name must match"},

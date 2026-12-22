@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SettingFieldView, SettingPageView, SettingsSchemaView } from "@/api/settings";
+import { listSetting } from "@/lib/settingList";
 
 // The settings sheet over a small schema shaped like the daemon's: the page logic (nav,
 // sections, pairs, dependents, keybinding buckets, search, Escape) is the GUI's; the real
@@ -77,7 +78,7 @@ const fields: SettingFieldView[] = [
   // A field in another section that depends on a toggle (no real one does today).
   f("threads.name_style", "Name style", "enum", "general", "textgen", { enumValues: ["short", "long"], defaultValue: "short", dependsOn: "threads.auto_name" }),
   f("threads.cache_ttl_seconds", "Prompt cache lifetime", "int", "general", "lifecycle", { defaultValue: "3600", unit: "s", min: 60, max: 86400 }),
-  f("appearance.font_family", "Terminal font", "string", "appearance", "terminal", { defaultValue: "" }),
+  f("appearance.font_family", "Terminal font", "list", "appearance", "terminal", { defaultValue: listSetting(["Menlo"]) }),
   f("appearance.font_size", "Terminal font size", "int", "appearance", "terminal", { defaultValue: "13", unit: "pt", min: 9, max: 28 }),
   f("appearance.scrollback_lines", "Scrollback", "int", "appearance", "terminal", { defaultValue: "30000", min: 100, max: 100000, restartRequired: true }),
   f("appearance.backdrop", "Backdrop", "enum", "appearance", "window", { enumValues: ["forest", "none", "custom"], defaultValue: "forest" }),
@@ -225,6 +226,23 @@ describe("the settings page", () => {
     expect(within(row("appearance.font_size")).queryByTestId("restart-hint")).toBeNull();
     const terminal = document.querySelector('[data-section="terminal"]');
     expect(terminal?.querySelector('[data-setting="appearance.scrollback_lines"] [data-testid="restart-hint"]')).not.toBeNull();
+  });
+
+  it("a list is typed with commas between its items; cleared, the setting is reset", () => {
+    setValues({ "appearance.font_family": listSetting(["Iosevka", "Menlo"]) });
+    open("appearance");
+    const field = () => within(row("appearance.font_family")).getByRole<HTMLInputElement>("textbox");
+    const enter = (text: string) => {
+      fireEvent.change(field(), { target: { value: text } });
+      fireEvent.blur(field());
+    };
+    expect(field().value).toBe("Iosevka, Menlo");
+    enter("Iosevka, Menlo");
+    expect(save.fn).not.toHaveBeenCalled();
+    enter("SF Mono ,, Menlo");
+    expect(save.fn).toHaveBeenLastCalledWith({ "appearance.font_family": listSetting(["SF Mono", "Menlo"]) });
+    enter("");
+    expect(save.fn).toHaveBeenLastCalledWith({ "appearance.font_family": "" });
   });
 
   it("a dependent row dims while its toggle is off (its editor still works); across sections it says why", () => {

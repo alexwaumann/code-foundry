@@ -81,6 +81,7 @@ var settingTypes = map[settings.Type]v1.SettingType{
 	settings.Enum:       v1.SettingType_SETTING_TYPE_ENUM,
 	settings.Path:       v1.SettingType_SETTING_TYPE_PATH,
 	settings.Keybinding: v1.SettingType_SETTING_TYPE_KEYBINDING,
+	settings.List:       v1.SettingType_SETTING_TYPE_LIST,
 }
 
 // settingsError maps store errors: a rejected change is InvalidArgument with a

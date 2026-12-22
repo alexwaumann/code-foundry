@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SettingFieldView, SettingsSchemaView } from "@/api/settings";
+import { listSetting } from "@/lib/settingList";
 
 // A save lands in the snapshot at once, as the daemon's events stream brings it back.
 const save = vi.hoisted(() => ({ fn: vi.fn() }));
@@ -27,12 +28,12 @@ const field: SettingFieldView = {
   title: "Worker models",
   description: "",
   group: "ember",
-  type: "string",
+  type: "list",
   enumValues: [],
   enumLabels: [],
   enumDescriptions: [],
   enumExamples: [],
-  defaultValue: "claude-opus-4-7[1m],claude-opus-4-8[1m]",
+  defaultValue: listSetting(["claude-opus-4-7[1m]", "claude-opus-4-8[1m]"]),
   restartRequired: false,
   min: 0,
   max: 0,
@@ -58,7 +59,7 @@ beforeEach(() => {
   useSettingsStore.setState({
     schema,
     modelChoices: choices,
-    snapshot: { values: { [KEY]: "claude-opus-4-7[1m],claude-opus-4-8[1m]" }, path: "", revision: 1, loadError: "", issues: [], restartPending: [] },
+    snapshot: { values: { [KEY]: listSetting(["claude-opus-4-7[1m]", "claude-opus-4-8[1m]"]) }, path: "", revision: 1, loadError: "", issues: [], restartPending: [] },
   });
   useViewsStore.setState({ settingsPage: "ember" });
 });
@@ -96,16 +97,16 @@ describe("Settings › Ember", () => {
     expect(chip("claude-sonnet-5[1m]").textContent).toBe("Sonnet 5");
     await click("claude-sonnet-5[1m]");
     expect(pressed("claude-sonnet-5[1m]")).toBe("true");
-    expect(value()).toBe("claude-opus-4-7[1m],claude-opus-4-8[1m],claude-sonnet-5[1m]");
+    expect(value()).toBe(listSetting(["claude-opus-4-7[1m]", "claude-opus-4-8[1m]", "claude-sonnet-5[1m]"]));
     await click("claude-opus-4-7[1m]");
     await click("claude-opus-4-8[1m]");
-    expect(value()).toBe("claude-sonnet-5[1m]");
+    expect(value()).toBe(listSetting(["claude-sonnet-5[1m]"]));
     // The last one cannot be released.
     expect(chip("claude-sonnet-5[1m]").getAttribute("aria-disabled")).toBe("true");
     save.fn.mockClear();
     await click("claude-sonnet-5[1m]");
     expect(pressed("claude-sonnet-5[1m]")).toBe("true");
     expect(save.fn).not.toHaveBeenCalled();
-    expect(value()).toBe("claude-sonnet-5[1m]");
+    expect(value()).toBe(listSetting(["claude-sonnet-5[1m]"]));
   });
 });

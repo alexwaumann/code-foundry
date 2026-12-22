@@ -5,6 +5,7 @@
  * thread.snooze args an event takes.
  */
 import type { SnoozeEventsView, SnoozePluginView } from "@/api/snoozeEvents";
+import { listSetting, settingList } from "./settingList";
 
 /** The setting that says which events the submenu offers (internal/store/settings KeySnoozeEvents). */
 export const SNOOZE_EVENTS_KEY = "threads.snooze_events";
@@ -21,7 +22,7 @@ export const PR_EVENTS: readonly { condition: string; label: string }[] = [
 ];
 
 /** The setting's default: Checks finish, Reviewed, Merged. */
-export const DEFAULT_SNOOZE_EVENTS = "checks-done review merged";
+export const DEFAULT_SNOOZE_EVENTS: readonly string[] = ["checks-done", "review", "merged"];
 
 /** At most this many pull requests, and this many plugin events, in the submenu. */
 export const MENU_CAP = 3;
@@ -36,18 +37,16 @@ export function pluginEventKey(target: string): string {
   return `plugin:${target}`;
 }
 
-/** The setting's words as a set ("none" and "" are empty). */
+/** The setting's words as a set. */
 export function parseSnoozeEventsSetting(value: string | undefined): Set<string> {
-  const words = (value ?? DEFAULT_SNOOZE_EVENTS).split(/\s+/).filter((w) => w !== "" && w !== "none");
-  return new Set(words);
+  return new Set(value === undefined ? DEFAULT_SNOOZE_EVENTS : settingList(value));
 }
 
-/** The set as the setting's value: pull request events in menu order, then plugin sources sorted; "none" when empty. */
+/** The set as the setting's value: pull request events in menu order, then plugin sources sorted. */
 export function formatSnoozeEventsSetting(checked: ReadonlySet<string>): string {
   const prs = PR_EVENTS.map((e) => e.condition).filter((c) => checked.has(c));
   const plugins = [...checked].filter((w) => w.startsWith("plugin:")).sort();
-  const all = [...prs, ...plugins];
-  return all.length === 0 ? "none" : all.join(" ");
+  return listSetting([...prs, ...plugins]);
 }
 
 /** A snooze until an event, as the menu picks it. */

@@ -41,42 +41,10 @@ const (
 	maxIncludedVisits = 100_000
 )
 
-// IncludeNone is the setting value for "no patterns": an empty value means the default
-// list, like plugins.registries.
-const IncludeNone = "none"
-
-// SplitIncludeSetting reads files.include_ignored's value: comma-separated patterns,
-// trimmed, blanks and duplicates dropped, or IncludeNone for none. Invalid patterns are
-// dropped (the settings store refuses them, so only a value it never accepted has any).
-func SplitIncludeSetting(v string) []string {
-	if strings.EqualFold(strings.TrimSpace(v), IncludeNone) {
-		return nil
-	}
-	var out []string
-	for p := range strings.SplitSeq(v, ",") {
-		p = strings.TrimSpace(p)
-		if p == "" || slices.Contains(out, p) || checkIncludePattern(p) != nil {
-			continue
-		}
-		out = append(out, p)
-	}
-	return out
-}
-
-// CheckIncludeSetting validates files.include_ignored's value (SplitIncludeSetting's
-// form): every pattern valid, at most MaxIncludePatterns. Duplicates are allowed; the
-// reader drops them.
-func CheckIncludeSetting(v string) error {
-	if strings.EqualFold(strings.TrimSpace(v), IncludeNone) {
-		return nil
-	}
-	var ps []string
-	for p := range strings.SplitSeq(v, ",") {
-		if p = strings.TrimSpace(p); p != "" {
-			ps = append(ps, p)
-		}
-	}
-	if _, err := CleanIncludePatterns(ps); err != nil {
+// CheckIncludeSetting validates files.include_ignored's value: every pattern valid, at
+// most MaxIncludePatterns different ones.
+func CheckIncludeSetting(patterns []string) error {
+	if _, err := CleanIncludePatterns(patterns); err != nil {
 		// The settings store says which setting; the sentinel's words add nothing.
 		return errors.New(strings.TrimPrefix(err.Error(), ErrInvalidArgument.Error()+": "))
 	}
@@ -85,7 +53,7 @@ func CheckIncludeSetting(v string) error {
 
 // CleanIncludePatterns trims each pattern, drops repeats (the first stays) and checks
 // every one: not empty, at most MaxIncludePatternLen bytes, one line without control
-// characters or commas (the setting is a comma-separated list), no leading "!" (there is
+// characters or commas (they separate patterns where a list is typed), no leading "!" (there is
 // nothing to re-exclude), "#" (a comment in .gitignore), "/" or "~" (not a path from the
 // root of the disk or home), no "." or ".." or empty segment, at most four "**"
 // segments, and a well-formed glob. At most MaxIncludePatterns patterns. Errors wrap

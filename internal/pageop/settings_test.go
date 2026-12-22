@@ -2,6 +2,7 @@ package pageop_test
 
 import (
 	"context"
+	"encoding/json"
 	"maps"
 	"slices"
 	"strings"
@@ -29,7 +30,7 @@ type secretSettings struct {
 
 func (s secretSettings) GetSchema(context.Context, *connect.Request[v1.GetSettingsSchemaRequest]) (*connect.Response[v1.GetSettingsSchemaResponse], error) {
 	return connect.NewResponse(&v1.GetSettingsSchemaResponse{Fields: []*v1.SettingField{
-		{Key: "key", Type: v1.SettingType_SETTING_TYPE_STRING, Secret: true}, {Key: "theme", Type: v1.SettingType_SETTING_TYPE_ENUM},
+		{Key: "key", Type: v1.SettingType_SETTING_TYPE_STRING, DefaultValue: "", Secret: true}, {Key: "theme", Type: v1.SettingType_SETTING_TYPE_ENUM},
 	}}), nil
 }
 
@@ -54,7 +55,7 @@ func TestASecretSettingStaysHidden(t *testing.T) {
 		if value != "" && strings.Contains(got, value) {
 			t.Errorf("the secret is in %s", got)
 		}
-		want := `{"key":"key","value":"","hidden":true`
+		want := `{"key":"key","hidden":true`
 		if set != "" {
 			want += "," + set
 		}
@@ -134,7 +135,7 @@ func TestSettingsMatchTheirSchema(t *testing.T) {
 	defer func() { _ = store.Close() }()
 	d.Settings = api.NewSettings(store)
 	m := manager(t, d)
-	values := map[string]string{}
+	values := map[string]pageapi.SettingData{}
 	for _, v := range read[pageapi.SettingValues](t, m, "settings.get", `{}`).Items {
 		values[v.Key] = v.Value
 	}
@@ -145,13 +146,66 @@ func TestSettingsMatchTheirSchema(t *testing.T) {
 	}
 	for i, f := range fields {
 		got := schema.Fields[i]
-		if _, ok := values[f.Key]; !ok || got.Key != f.Key || got.Title != f.Title || len(got.Options) != len(f.Enum) || len(got.Replaced) != len(f.EnumReplaced) {
+		if len(values[f.Key]) == 0 || len(got.DefaultValue) == 0 || got.Key != f.Key || got.Title != f.Title || len(got.Options) != len(f.Enum) || len(got.Replaced) != len(f.EnumReplaced) {
 			t.Errorf("%s: %+v", f.Key, got)
 		}
 		for j, o := range got.Options {
-			if o.Value != f.Enum[j] || len(f.EnumLabels) > 0 && o.Label != f.EnumLabels[j] {
+			if text := ""; json.Unmarshal(o.Value, &text) != nil || text != f.Enum[j] || len(f.EnumLabels) > 0 && o.Label != f.EnumLabels[j] {
 				t.Errorf("%s: option %d is %+v", f.Key, j, o)
 			}
+		}
+		// The type says what the values are.
+		for _, v := range []pageapi.SettingData{values[f.Key], got.DefaultValue} {
+			var value any
+			if err := json.Unmarshal(v, &value); err != nil {
+				t.Errorf("%s: %s: %v", f.Key, v, err)
+			}
+			ok := false
+			switch got.Type {
+			case "int":
+				_, ok = value.(float64)
+			case "bool":
+				_, ok = value.(bool)
+			case "list":
+				_, ok = value.([]any)
+			default:
+				_, ok = value.(string)
+			}
+			if !ok {
+				t.Errorf("%s, a %s, has the value %s", f.Key, got.Type, v)
+			}
+		}
+		if (got.Min != nil) != (got.Type == "int") || (got.Max != nil) != (got.Type == "int") || (len(got.DependsOnValue) > 0) != (got.DependsOn != "") {
+			t.Errorf("%s: %+v", f.Key, got)
+		}
+	}
+}
+
+// The schema as a page reads it: JSON values, a bound of 0, and none where there is no bound.
+func TestSettingsSchemaValues(t *testing.T) {
+	d := deps()
+	store, err := settingstest.New(t.Context(), t.TempDir(), bus.New(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = store.Close() }()
+	d.Settings = api.NewSettings(store)
+	m := manager(t, d)
+	for key, want := range map[string][]string{
+		"plugins.background_tabs":      {`"defaultValue":3`, `"min":0,"max":5`},
+		"ember.worker_models":          {`"defaultValue":["claude-opus-5-5[1m]"]`, `"dependsOn":"ember.enabled","dependsOnValue":true`},
+		"plugins.registries":           {`"defaultValue":[]`},
+		"dictation.sounds":             {`"defaultValue":true`},
+		"projects.branch_instructions": {`"defaultValue":""`, `"dependsOn":"projects.branch_naming","dependsOnValue":"custom"`},
+	} {
+		raw := told(m.ReadArtifactResource(t.Context(), "settings.schema", `{"keys":["`+key+`"]}`))
+		for _, w := range want {
+			if !strings.Contains(raw, w) {
+				t.Errorf("%s: no %s in %s", key, w, raw)
+			}
+		}
+		if strings.Contains(raw, `"min"`) != slices.Contains(want, `"min":0,"max":5`) {
+			t.Errorf("%s: %s", key, raw)
 		}
 	}
 }

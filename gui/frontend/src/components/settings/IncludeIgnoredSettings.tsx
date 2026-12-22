@@ -82,7 +82,7 @@ function IncludeRows({ editor }: { editor: Editor }) {
 /**
  * Settings › General › Files, drawn as the setting's own section (sectionBodies): headed by
  * the setting's title, a card of its patterns with × each and an add field at the bottom,
- * and "Restore N defaults" at the heading's right. Removing the last pattern stores `none`.
+ * and "Restore N defaults" at the heading's right. Removing the last pattern leaves an empty list.
  */
 export function IncludeIgnoredSection({ section }: { section: SectionFields }) {
   const field = section.fields.find((f) => f.key === "files.include_ignored");

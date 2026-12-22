@@ -41,7 +41,7 @@ func TestRegistry(t *testing.T) {
 	if len(Labels()) != len(Values()) {
 		t.Fatalf("Labels not parallel to Values")
 	}
-	for _, v := range append([]string{Default, UtilityDefault, EmberDefault}, strings.Split(EmberWorkersDefault, ",")...) {
+	for _, v := range append([]string{Default, UtilityDefault, EmberDefault}, EmberWorkersDefault...) {
 		if !Known(v) {
 			t.Errorf("default %q is not in the registry", v)
 		}

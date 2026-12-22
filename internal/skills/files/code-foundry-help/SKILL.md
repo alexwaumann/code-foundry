@@ -31,9 +31,10 @@ description: "Answer how-to questions about Code Foundry, the app this thread ru
 - `code-foundry settings set <key> <value>` validates and writes a value; `settings reset <key>`
   restores the default; `settings get [--keys <key>]` reads values, and `code-foundry data read
   settings.schema` says each one's title, description, type and default.
-- Values: an enum takes one of the values in `reference/settings.md` (quote model ids in the
-  shell: `'claude-opus-5-5[1m]'`); a bool `true` or `false`; an int within its bounds; a
-  keybinding a chord such as `cmd+shift+n`, or `none` to unbind (`keybindings.thread.new`).
+- Values: an enum takes one of those in `reference/settings.md` (quote model ids:
+  `'claude-opus-5-5[1m]'`); a bool `true` or `false`; an int within its bounds; a list all its
+  items (`'.env*, scratch/'`), `""` for none; a keybinding a chord such as `cmd+shift+n`, or
+  `none` to unbind.
 - Never edit settings or theme files by hand: `settings set`; colours, `theme save` (the code-foundry skill).
 - A user-only setting (`reference/settings.md`) is refused from a thread: tell the user to change it in Settings.
 

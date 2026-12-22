@@ -9,7 +9,7 @@ import "google/protobuf/timestamp.proto";
 // up and published like edits made through Update.
 //
 // Every value travels as a string, encoded by its field's type (bool "true"/"false",
-// int in decimal, everything else verbatim), like command args. The schema describes
+// int in decimal, a list as a JSON array of strings, everything else verbatim). The schema describes
 // each field, so a client renders a form without hardcoding any setting.
 service SettingsService {
   // GetSchema returns every field, the file groups they belong to, and the pages and
@@ -54,6 +54,8 @@ enum SettingType {
   SETTING_TYPE_PATH = 5;
   // A keyboard chord in the GUI's syntax ("cmd+shift+n"), or "none" to unbind.
   SETTING_TYPE_KEYBINDING = 6;
+  // A list of texts, as a JSON array: ["a","b"], and [] for none.
+  SETTING_TYPE_LIST = 7;
 }
 
 message SettingField {

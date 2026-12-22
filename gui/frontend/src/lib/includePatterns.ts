@@ -1,33 +1,23 @@
 /**
  * Include patterns (docs/notes/file-search-1-includes.md, file-search-2-includes-gui.md):
  * git-ignored files that file search lists anyway. Two lists: the files.include_ignored
- * setting (comma-separated, `none` for the empty list, since an empty value means unset and
- * brings the defaults back) and each project's own (ProjectView.includeIgnored, set whole
- * through project.files.include). Validation is the daemon's; the GUI only refuses what
+ * setting and each project's own (ProjectView.includeIgnored, set whole through
+ * project.files.include). Validation is the daemon's; the GUI only refuses what
  * would silently turn one pattern into several (a comma).
  */
 
-export const INCLUDE_SETTING = "files.include_ignored";
-/** The setting's word for no patterns (fsx.IncludeNone). */
-export const INCLUDE_NONE = "none";
+import { settingList, typedList } from "./settingList";
 
-/** The setting's value read as a list: `none` is empty; split at commas, trimmed, blanks and repeats dropped (fsx.SplitIncludeSetting, without validation). */
+export const INCLUDE_SETTING = "files.include_ignored";
+
+/** The setting's value as patterns, repeats dropped. */
 export function parseIncludeSetting(value: string): string[] {
-  if (value.trim().toLowerCase() === INCLUDE_NONE) return [];
-  const out: string[] = [];
-  for (const raw of value.split(",")) {
-    const p = raw.trim();
-    if (p !== "" && !out.includes(p)) out.push(p);
-  }
-  return out;
+  return [...new Set(settingList(value))];
 }
 
-/**
- * A list as the setting's value or project.files.include's patterns arg: comma-separated,
- * `none` when empty (for the setting, an empty value would mean the defaults).
- */
+/** A project's list as project.files.include's patterns arg: comma-separated, `none` when empty. */
 export function formatPatterns(patterns: readonly string[]): string {
-  return patterns.length === 0 ? INCLUDE_NONE : patterns.join(", ");
+  return patterns.length === 0 ? "none" : typedList(patterns);
 }
 
 /** The defaults (the field's default value) that the list does not have, in the defaults' order. */
@@ -56,8 +46,7 @@ export function withPattern(patterns: readonly string[], p: string): readonly st
 
 /**
  * The typed text as one pattern to add: trimmed; an error for what the GUI refuses before
- * the daemon sees it (empty, a comma: the lists are comma-separated, so it would add
- * several). The daemon's message for a comma, so both read the same.
+ * the daemon sees it (empty, a comma: that separates patterns where a list is typed). The daemon's message for a comma, so both read the same.
  */
 export function typedPattern(text: string): { pattern: string; error: string } {
   const pattern = text.trim();

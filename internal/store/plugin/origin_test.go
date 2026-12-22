@@ -219,7 +219,7 @@ func TestNoUpdateFromAnotherRegistry(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(g.served, "index2.json"), b, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	locs, err := registry.ParseList(g.srv.URL + "/index2.json," + g.srv.URL + "/index.json")
+	locs, err := registry.ParseList([]string{g.srv.URL + "/index2.json", g.srv.URL + "/index.json"})
 	if err != nil {
 		t.Fatal(err)
 	}

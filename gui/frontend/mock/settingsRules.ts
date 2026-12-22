@@ -6,11 +6,13 @@
  * (mock/gen/settings-rules.json); the checks themselves are ported here by name.
  */
 import { SettingType, type SettingField } from "../src/gen/codefoundry/v1/settings_pb";
+import { listSetting } from "../src/lib/settingList";
 import rules from "./gen/settings-rules.json";
 import { HOME } from "./filesystem";
 import { checkIncludeSetting } from "./includeIgnored";
 import { expandPath, goQuote } from "./invoke";
 import { MODELS } from "./models";
+import { decodeList } from "./settingValue";
 
 const chords = rules.chords;
 const keyPattern = new RegExp(chords.keyPattern);
@@ -61,12 +63,34 @@ export function validateBinding(raw: string): string {
 /** settings.KeybindingNone. */
 export const KEYBINDING_NONE = "none";
 
-/** SplitList: a comma-separated setting, each entry trimmed, blanks dropped. */
-export function splitList(v: string): string[] {
-  return v
-    .split(",")
-    .map((p) => p.trim())
+const FILE_LISTS: Readonly<Record<string, { spaces?: boolean; none?: boolean }>> = rules.fileLists;
+
+/** What the text of a settings file is for key: a list's items as they travel (listText.decode), any other text as it is. */
+export function fromFile(key: string, text: string): string {
+  const form = FILE_LISTS[key];
+  if (!form || text === "") return text;
+  if (form.none && text.trim().toLowerCase() === "none") return listSetting([]);
+  return listSetting(
+    text
+      .split(form.spaces ? /[,\s]+/ : ",")
+      .map((x) => x.trim())
+      .filter(Boolean),
+  );
+}
+
+/** Field.parseList: the items trimmed, blanks dropped, checked, and such as the file can have (listText.holds). */
+function parseList(key: string, v: string): string {
+  const items = decodeList(v)
+    .map((x) => x.trim())
     .filter(Boolean);
+  const name = (rules.fieldChecks as Record<string, string>)[key];
+  if (name) LIST_CHECKS[name]?.(items);
+  const form = FILE_LISTS[key];
+  if (form?.none && items.length === 1 && items[0]?.toLowerCase() === "none") throw new Error(`${goQuote(items[0])} cannot be the only item: the settings file has it for an empty list`);
+  if (items.some((x) => (form?.spaces ? /[,\s]/ : /,/).test(x))) {
+    throw new Error(form?.spaces ? "an item has a comma or a space, which separate items" : "an item has a comma, which separates items");
+  }
+  return listSetting(items);
 }
 
 /** enumList: each value quoted, comma-separated. */
@@ -74,8 +98,7 @@ export function enumList(vals: readonly string[]): string {
   return vals.map(goQuote).join(", ");
 }
 
-function checkModelList(v: string): void {
-  const ids = splitList(v);
+function checkModelList(ids: string[]): void {
   if (ids.length === 0) throw new Error("want at least one model id");
   const values = MODELS.map((m) => m.value);
   ids.forEach((id, i) => {
@@ -156,12 +179,11 @@ function parseLocation(raw: string): string {
 }
 
 /** registry.ParseList's errors, joined as errors.Join joins them (one per line). */
-function checkRegistries(v: string): void {
-  if (v.trim().toLowerCase() === "none") return;
+function checkRegistries(urls: string[]): void {
   const errs: string[] = [];
-  for (const f of v.split(/[, \n\t\r]+/).filter(Boolean)) {
+  for (const u of urls) {
     try {
-      parseLocation(f);
+      parseLocation(u);
     } catch (err) {
       errs.push((err as Error).message);
     }
@@ -172,9 +194,8 @@ function checkRegistries(v: string): void {
 const SNOOZE_EVENTS: readonly string[] = rules.snoozePullRequestEvents;
 const SNOOZE_PLUGIN_EVENT = /^plugin:[a-z0-9][a-z0-9-]{0,63}\/[a-z0-9-]{1,64}$/;
 
-function checkSnoozeEvents(v: string): void {
-  if (v.trim() === "none") return;
-  for (const w of v.split(/\s+/).filter(Boolean)) {
+function checkSnoozeEvents(words: string[]): void {
+  for (const w of words) {
     if (!SNOOZE_EVENTS.includes(w) && !SNOOZE_PLUGIN_EVENT.test(w)) {
       throw new Error(`${goQuote(w)} is not a pull request event (${SNOOZE_EVENTS.join(", ")}) or plugin:<plugin>/<source>`);
     }
@@ -183,26 +204,32 @@ function checkSnoozeEvents(v: string): void {
 
 /** Each named check (settings.namedChecks), ported. */
 const NAMED_CHECKS: Record<string, (v: string) => void> = {
-  modelList: checkModelList,
   branchPrefix: checkBranchPrefix,
   executable: checkExecutable,
   backdropFile: checkBackdropFile,
-  registries: checkRegistries,
-  pausedBackground: (v) => {
-    if (!v) return;
-    for (const name of v.split(",")) {
-      if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(name.trim())) throw new Error(`"${name}" is not a plugin name`);
-    }
-  },
   pluginView: (v) => {
     if (v && !/^plugin\.[a-z][a-z0-9]*(-[a-z0-9]+)*\.[a-z][a-z0-9]*(-[a-z0-9]+)*$/.test(v)) throw new Error("choose plugin.<name>.<surface> or leave empty for the original view");
+  },
+};
+
+/** Those of the lists (Field.checkList). */
+const LIST_CHECKS: Record<string, (items: string[]) => void> = {
+  modelList: checkModelList,
+  fonts: (fonts) => {
+    if (fonts.length === 0) throw new Error("want at least one font");
+  },
+  registries: checkRegistries,
+  pausedBackground: (names) => {
+    for (const name of names) {
+      if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(name)) throw new Error(`"${name}" is not a plugin name`);
+    }
   },
   snoozeEvents: checkSnoozeEvents,
   includeIgnored: checkIncludeSetting,
 };
 
 for (const [key, name] of Object.entries(rules.fieldChecks)) {
-  if (!NAMED_CHECKS[name]) throw new Error(`mock/settingsRules.ts: ${key} runs the daemon's check ${name}, which the mock has not ported`);
+  if (!NAMED_CHECKS[name] && !LIST_CHECKS[name]) throw new Error(`mock/settingsRules.ts: ${key} runs the daemon's check ${name}, which the mock has not ported`);
 }
 
 /** Field.check of a key: undefined when the field has none. */
@@ -298,6 +325,8 @@ export function parseField(f: SettingField, v: string, set: ThemeSet): string {
       if (v.trim().toLowerCase() === KEYBINDING_NONE) return KEYBINDING_NONE;
       out = validateBinding(v);
       break;
+    case SettingType.LIST:
+      return parseList(f.key, v);
     default:
       out = v;
   }

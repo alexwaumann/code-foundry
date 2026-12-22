@@ -107,7 +107,7 @@ func run(ctx context.Context, out string) error {
 	if err != nil {
 		return err
 	}
-	rules := SettingsRules{Chords: command.Syntax(), FieldChecks: checks, SnoozePullRequestEvents: settings.SnoozePullRequestEvents}
+	rules := SettingsRules{Chords: command.Syntax(), FieldChecks: checks, SnoozePullRequestEvents: settings.SnoozePullRequestEvents, FileLists: settings.FileLists()}
 	caps, err := capabilities(ctx, reg, func() []command.ShippedSkill { return shipped })
 	if err != nil {
 		return err
@@ -143,6 +143,8 @@ type SettingsRules struct {
 	Chords                  command.ChordSyntax `json:"chords"`
 	FieldChecks             map[string]string   `json:"fieldChecks"`
 	SnoozePullRequestEvents []string            `json:"snoozePullRequestEvents"`
+	// FileLists is how the settings file has each list.
+	FileLists map[string]settings.FileList `json:"fileLists"`
 }
 
 // Models is internal/model's registry: the models in display order, the retired ones with
@@ -156,7 +158,7 @@ type Models struct {
 	Default             string            `json:"default"`
 	UtilityDefault      string            `json:"utilityDefault"`
 	EmberDefault        string            `json:"emberDefault"`
-	EmberWorkersDefault string            `json:"emberWorkersDefault"`
+	EmberWorkersDefault []string          `json:"emberWorkersDefault"`
 }
 
 // Effort is one offered effort level and its label.
@@ -358,6 +360,8 @@ type DeclaredArg struct {
 	// value that is not one of them.
 	EnumFunc bool `json:"enumFunc,omitempty"`
 	EnumMiss bool `json:"enumMiss,omitempty"`
+	// AllowEmpty: an empty value counts as given.
+	AllowEmpty bool `json:"allowEmpty,omitempty"`
 	// ShowSize: an unnamed caller's question shows the value's size, not the value.
 	ShowSize bool `json:"showSize,omitempty"`
 }
@@ -400,7 +404,7 @@ func declared(reg *command.Registry, listed []command.Listed) (Declared, error) 
 		for _, a := range c.Args {
 			da := DeclaredArg{
 				Context: contextNames[a.Context], Required: a.Required, IDList: a.IDList, EnumFunc: a.EnumFunc != nil, EnumMiss: a.EnumMiss != nil,
-				ShowSize: a.ShowSize,
+				AllowEmpty: a.AllowEmpty, ShowSize: a.ShowSize,
 			}
 			if a.ID != command.NoID {
 				name, ok := idNames[a.ID]

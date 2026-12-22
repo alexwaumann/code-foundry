@@ -8,6 +8,7 @@ import { CommandError } from "../errors";
 import type { InvokeOut } from "../gitops";
 import { callerIsUser, goQuote } from "../invoke";
 import type { SettingsSnapshotInit } from "../settings";
+import { parseTyped, publicSetting, typed } from "../settingValue";
 import { type World } from "../world";
 import type { UiContext } from "../../src/gen/codefoundry/v1/command_pb";
 
@@ -53,6 +54,9 @@ function restartNote(f: Field): string {
   return f.restartRequired ? " (applies after a daemon restart)" : "";
 }
 
+/** f's value in snap, as JSON. */
+const shown = (f: Field, snap: SettingsSnapshotInit): string => JSON.stringify(publicSetting(f.type, snap.values?.[f.key] ?? ""));
+
 async function out(message: string, json: Promise<unknown>, warnings: string[]): Promise<InvokeOut> {
   return { message, resultJson: JSON.stringify(await json), ...(warnings.length ? { warnings } : {}) };
 }
@@ -71,8 +75,10 @@ export function settingsCommands(world: World): CommandEntry[] {
         for (const k of keys) if (!world.settings.fields().some((x) => x.key === k)) throw new CommandError("invalid", `unknown setting ${goQuote(k)} (run \`code-foundry settings get\` to list them)`);
         const one = keys.length === 1 ? (keys[0] ?? "") : "";
         const warnings = settingsWarnings(world.settings.snapshot(), one);
-        const vals = (await world.operationResult("settings.get", keys.length ? { keys } : {})) as { items: { key: string; value: string }[] };
-        const message = one && vals.items.length === 1 ? (vals.items[0]?.value ?? "") : vals.items.map((v) => `${v.key} = ${goQuote(v.value)}`).join("\n");
+        const vals = (await world.operationResult("settings.get", keys.length ? { keys } : {})) as { items: { key: string; value?: unknown; hidden?: boolean }[] };
+        const only = one ? vals.items[0] : undefined;
+        if (only) return out(only.hidden ? "" : typed(field(world, one).type, world.settings.values()[one] ?? ""), Promise.resolve(vals), warnings);
+        const message = vals.items.map((v) => `${v.key} = ${v.hidden ? "(hidden)" : JSON.stringify(v.value)}`).join("\n");
         return out(message, Promise.resolve(vals), warnings);
       },
     }),
@@ -81,9 +87,8 @@ export function settingsCommands(world: World): CommandEntry[] {
         const key = a.key ?? "";
         const f = field(world, key);
         settingChange(world, ctx, f);
-        const snap = world.settings.update({ [key]: a.value ?? "" });
-        const v = snap.values?.[key] ?? "";
-        return out(`${key} = ${goQuote(v)}${restartNote(f)}`, settingJson(world, key), settingsWarnings(snap, ""));
+        const snap = world.settings.update({ [key]: parseTyped(key, f.type, a.value ?? "") });
+        return out(`${key} = ${shown(f, snap)}${restartNote(f)}`, settingJson(world, key), settingsWarnings(snap, ""));
       },
     }),
     verb("settings.reset", {
@@ -92,8 +97,7 @@ export function settingsCommands(world: World): CommandEntry[] {
         const f = field(world, key);
         settingChange(world, ctx, f);
         const snap = world.settings.update({ [key]: "" });
-        const v = snap.values?.[key] ?? "";
-        return out(`${key} = ${goQuote(v)} (default)${restartNote(f)}`, settingJson(world, key), settingsWarnings(snap, ""));
+        return out(`${key} = ${shown(f, snap)} (default)${restartNote(f)}`, settingJson(world, key), settingsWarnings(snap, ""));
       },
     }),
     verb("settings.path", {

@@ -5128,7 +5128,7 @@
           "name": "value",
           "type": "ARG_TYPE_STRING",
           "required": true,
-          "description": "New value (bool: true/false; keybinding: a chord such as \"cmd+shift+n\", or \"none\")",
+          "description": "New value (bool: true/false; list: its items with commas between them, \"\" for an empty list; keybinding: a chord such as \"cmd+shift+n\", or \"none\")",
           "positional": true
         }
       ],
@@ -5501,7 +5501,7 @@
     {
       "name": "settings.get",
       "title": "Show Settings",
-      "description": "Print every setting as key = value, or with one --keys that setting's value alone. A password, a token or a key is never printed. `code-foundry data read settings.schema` says what each setting is: its title, type, default and values.",
+      "description": "Print every setting as key = value, the value as JSON, or with one --keys that setting's value alone, as settings set takes it. A password, a token or a key is never printed. `code-foundry data read settings.schema` says what each setting is: its title, type, default and values.",
       "category": "Settings",
       "args": [
         {

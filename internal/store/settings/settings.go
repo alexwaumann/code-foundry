@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/alexwaumann/code-foundry/internal/command"
+	"github.com/alexwaumann/code-foundry/internal/settingvalue"
 	"github.com/alexwaumann/code-foundry/internal/theme"
 )
 
@@ -49,9 +50,8 @@ type Settings struct {
 
 // Files configures file search (FilesystemService.SearchFiles).
 type Files struct {
-	// IncludeIgnored is the comma-separated patterns of git-ignored files every project's
-	// search lists too, or fsx.IncludeNone (fsx.SplitIncludeSetting reads it).
-	IncludeIgnored string
+	// IncludeIgnored is the patterns of git-ignored files every project's search lists too.
+	IncludeIgnored []string
 }
 
 // Layout configures the window shell's panes (internal/store/layout).
@@ -111,7 +111,7 @@ const (
 
 // dictation.other_audio's values.
 const (
-	OtherAudioDoNothing = "do_nothing"
+	OtherAudioDoNothing = "do-nothing"
 	OtherAudioLower     = "lower"
 )
 
@@ -121,9 +121,8 @@ type Ember struct {
 	Autonomy, Interruptions string
 	Model                   string // a model registry value; default model.EmberDefault
 	Effort                  string // low, medium, high
-	// WorkerModels is the comma-separated model ids its worker threads alternate
-	// between (SplitList reads it).
-	WorkerModels       string
+	// WorkerModels is the model ids its worker threads alternate between.
+	WorkerModels       []string
 	WorkerEffort       string
 	EpochContextTokens int
 	EpochMaxHours      int
@@ -137,8 +136,8 @@ type Threads struct {
 	DefaultEffort   string // default "medium"
 	DefaultWorktree string // WorktreeNew or WorktreeCurrent; read by the GUI's composer and by a thread move without a placement
 	AutoName        bool
-	DefaultSnooze   string // command.SnoozeDefaults; thread.snooze.default's preset, default "tomorrow"
-	SnoozeEvents    string // the Until event menu's events (KeySnoozeEvents); the GUI reads it
+	DefaultSnooze   string   // command.SnoozeDefaults; thread.snooze.default's preset, default "tomorrow"
+	SnoozeEvents    []string // the Until event menu's events (KeySnoozeEvents); the GUI reads it
 	// AutoSaveAfter and AutoArchiveAfter are auto-tidy's two times (TidyAfter reads them):
 	// TidyOff, the default, or how long before the daemon saves an idle thread for later,
 	// and archives a thread saved for later (internal/daemon/auto_tidy.go).
@@ -229,7 +228,7 @@ type Appearance struct {
 	Theme       string // the scheme: system, dark, light
 	ThemeDark   string // a dark theme id (internal/theme); default github-dark
 	ThemeLight  string // a light theme id; default github-light
-	FontFamily  string
+	FontFamily  []string
 	FontSize    int
 	Zoom        int    // percent; scales the whole GUI
 	Density     string // compact, comfortable
@@ -267,14 +266,14 @@ const (
 
 // Plugins configures package sources and the default views chosen by the user.
 type Plugins struct {
-	// Registries is the plugins.registries value: registry URLs separated by commas
-	// (registry.ParseList reads it).
-	Registries string
+	// Registries is the plugins.registries value: registry URLs (registry.ParseList reads
+	// them).
+	Registries []string
 	// Views is the kind of the plugin surface chosen for each of the app's views, by the
 	// role's name (hostkit.ViewRoles); empty for the original.
 	Views            map[string]string
 	BackgroundTabs   int
-	PausedBackground string // comma-separated plugin names
+	PausedBackground []string // plugin names
 }
 
 // Advanced holds executable overrides and logging.
@@ -399,7 +398,9 @@ func resolveThemes(raw map[string]string, cmds []CommandInfo, themes theme.Set) 
 				r.issues = append(r.issues, Issue{f.Key, msg})
 			} else {
 				v = p
-				r.accepted[f.Key] = p
+				if f.Type != List || !f.file.unset(p) {
+					r.accepted[f.Key] = p
+				}
 			}
 		}
 		r.values[f.Key] = v
@@ -459,7 +460,8 @@ func (r resolved) fileValues(raw map[string]string) (keep map[string]string, dro
 	return keep, slices.Compact(dropped)
 }
 
-// set stores the canonical string v into a *string, *int, or *bool, or hands it to a func.
+// set stores the canonical string v into a *string, *int, *bool or *[]string, or hands it to
+// a func.
 func set(p any, v string) {
 	switch p := p.(type) {
 	case *string:
@@ -468,6 +470,8 @@ func set(p any, v string) {
 		*p, _ = strconv.Atoi(v)
 	case *bool:
 		*p = v == "true"
+	case *[]string:
+		*p, _ = settingvalue.DecodeList(v)
 	case func(string):
 		p(v)
 	}

@@ -371,7 +371,7 @@ import { TreeWindows, type TreeWindow } from "./treeWindow";
 import { listedAt, listedChildren, resetText, searchText, setMockText, setTextDelay } from "./textSearch";
 import { cloneRepo, lookupGitHub, resetClones, searchGitHub } from "./clone";
 import { renameProjectIn } from "./projectRename";
-import { ignoredPath, type MockIgnored, resetIgnored, setIncludeCap, setIncludeIgnoredIn, setMockIgnored, splitIncludeSetting } from "./includeIgnored";
+import { ignoredPath, type MockIgnored, resetIgnored, setIncludeCap, setIncludeIgnoredIn, setMockIgnored } from "./includeIgnored";
 import { createProject, listPublishOwners } from "./create";
 import { eventSnapshots } from "./eventSnapshots";
 import { retiredUsage } from "./usage";
@@ -492,8 +492,8 @@ world.onWorktreeRemoved = (path) => {
 };
 setFileAt((abs) => mockFiles.kindAt(abs) === "file");
 setWrittenUnder((checkout) => mockFiles.writtenUnder(checkout));
-mockFiles.listedAt = (abs) => listedAt(world.projects, abs, splitIncludeSetting(world.settings.value("files.include_ignored")));
-mockFiles.listedChildren = (abs) => listedChildren(world.projects, abs, splitIncludeSetting(world.settings.value("files.include_ignored")));
+mockFiles.listedAt = (abs) => listedAt(world.projects, abs, world.settings.list("files.include_ignored"));
+mockFiles.listedChildren = (abs) => listedChildren(world.projects, abs, world.settings.list("files.include_ignored"));
 mockFiles.treeChildren = (abs) => treeChildren(abs);
 world.readFile = (baseDir, path) => mockFiles.readFile(baseDir, path, 1n);
 world.pages.publish = (v) => world.events.publish({ source: EventSource.PAGE, event: { event: { case: "page", value: v } } });
@@ -640,11 +640,11 @@ function routes(base: ConnectRouter): void {
       return listDirectories(req.prefix, registered);
     },
     listSkills: (req) => ({ skills: listSkills(world.projects, req.sources, req.includeUser, req.includeApp ? world.plugins.appSkills() : []) }),
-    searchFiles: (req) => searchFiles(world.projects, req, splitIncludeSetting(world.settings.value("files.include_ignored"))),
+    searchFiles: (req) => searchFiles(world.projects, req, world.settings.list("files.include_ignored")),
     searchText: (req, ctx) =>
       tracked(
         "FilesystemService/SearchText",
-        searchText(world.projects, req, splitIncludeSetting(world.settings.value("files.include_ignored")), (abs) => mockFiles.textOf(abs), ctx.signal),
+        searchText(world.projects, req, world.settings.list("files.include_ignored"), (abs) => mockFiles.textOf(abs), ctx.signal),
       ),
   }));
 

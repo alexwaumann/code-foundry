@@ -61,27 +61,21 @@ func TestCleanIncludePatterns(t *testing.T) {
 }
 
 func TestIncludeSetting(t *testing.T) {
-	tests := []struct {
-		v    string
-		want []string
-		err  bool
+	for _, tt := range []struct {
+		v   []string
+		err string
 	}{
-		{v: "", want: nil},
-		{v: "none", want: nil},
-		{v: " None ", want: nil},
-		{v: ".env*, CLAUDE.local.md,,.env*", want: []string{".env*", "CLAUDE.local.md"}},
-		{v: "docs/scratch/", want: []string{"docs/scratch/"}},
-		{v: ".env*, !x", want: []string{".env*"}, err: true},
-	}
-	for _, tt := range tests {
-		t.Run(tt.v, func(t *testing.T) {
-			if got := SplitIncludeSetting(tt.v); !slices.Equal(got, tt.want) {
-				t.Errorf("SplitIncludeSetting = %q, want %q", got, tt.want)
-			}
-			if err := CheckIncludeSetting(tt.v); (err != nil) != tt.err {
-				t.Errorf("CheckIncludeSetting = %v, want error %t", err, tt.err)
-			}
-		})
+		{v: nil},
+		{v: []string{".env*", "CLAUDE.local.md", ".env*", "docs/scratch/"}},
+		{v: []string{".env*", "!x"}, err: `pattern "!x" starts with !: these patterns only add files, so there is nothing to exclude again`},
+	} {
+		got := ""
+		if err := CheckIncludeSetting(tt.v); err != nil {
+			got = err.Error()
+		}
+		if got != tt.err {
+			t.Errorf("%q: %q, want %q", tt.v, got, tt.err)
+		}
 	}
 }
 

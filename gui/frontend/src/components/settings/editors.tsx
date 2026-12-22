@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { chordFromEvent, formatChord } from "@/keys/chord";
+import { listSetting, settingList, splitTyped, typedList } from "@/lib/settingList";
 import { cn } from "@/lib/utils";
 import type { EditorProps } from "./editor";
 import { EnumOptionItem } from "./EnumOptions";
@@ -81,16 +82,19 @@ export function EnumEditor({ field, value, pending, invalid, commit, markDefault
 }
 
 /**
- * Text and number inputs commit on Enter or blur; Escape reverts. A number input is
+ * Text and number inputs commit on Enter or blur; Escape reverts. A list is typed with commas
+ * between its items. A number input is
  * narrow and right-aligned, with the field's unit ("s", "%") as a muted suffix inside it.
  */
 export function TextEditor({ field, value, pending, invalid, commit, setError }: EditorProps) {
+  const list = field.type === "list";
+  const text = list ? typedList(settingList(value)) : value;
   const onKey = (e: ReactKeyboardEvent<HTMLInputElement>) => {
     if (e.key === "Enter") e.currentTarget.blur();
     if (e.key === "Escape") {
       e.preventDefault();
       e.stopPropagation();
-      e.currentTarget.value = value;
+      e.currentTarget.value = text;
       setError(null);
       e.currentTarget.blur();
     }
@@ -103,7 +107,7 @@ export function TextEditor({ field, value, pending, invalid, commit, setError }:
       aria-label={field.title}
       aria-invalid={invalid || undefined}
       className={cn(
-        (field.type === "path" || field.type === "string") && "text-body-sm font-mono",
+        (field.type === "path" || field.type === "string" || list) && "text-body-sm font-mono",
         // No stepper arrows: they would sit on the unit.
         number && "text-right tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none",
       )}
@@ -112,13 +116,14 @@ export function TextEditor({ field, value, pending, invalid, commit, setError }:
       type={number ? "number" : "text"}
       min={number ? field.min : undefined}
       max={number ? field.max : undefined}
-      defaultValue={value}
-      placeholder={field.placeholder || field.defaultValue}
+      defaultValue={text}
+      placeholder={field.placeholder || (list ? "" : field.defaultValue)}
       disabled={pending}
       spellCheck={false}
       onKeyDown={onKey}
       onBlur={(e) => {
-        if (e.currentTarget.value !== value) commit(e.currentTarget.value);
+        const typed = e.currentTarget.value;
+        if (typed !== text) commit(list && typed !== "" ? listSetting(splitTyped(typed)) : typed);
       }}
     />
   );

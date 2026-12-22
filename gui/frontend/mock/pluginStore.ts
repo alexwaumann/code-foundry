@@ -252,7 +252,7 @@ export interface PluginDeps {
   /** thread.send (hello's send command, and what its demo asks the assistant). */
   sendToThread: (id: string, text: string) => void;
   /** The plugins.registries setting (mock/pluginRegistry.ts). */
-  registries: () => string;
+  registries: () => string[];
   /** This Code Foundry's version (the mock updater's), for plugins needing a newer one. */
   hostVersion: () => string;
   /** UiIntent ShowView, to the windows: how many got it. */

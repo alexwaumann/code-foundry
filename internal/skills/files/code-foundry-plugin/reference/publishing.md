@@ -6,7 +6,7 @@ A plugin ships as GitHub release tarballs listed in a registry: a git repository
 or a workplace's private one) whose `plugins/<name>.json` entries name each plugin's
 tarballs and their SHA-256 sums, checked by its `scripts/validate.py` in CI. Code Foundry
 configures no registry by default: a user lists the ones they trust in the
-`plugins.registries` setting (comma-separated). Code Foundry installs from the registry
+`plugins.registries` setting (a list). Code Foundry installs from the registry
 for the user (download, hash check, one question); the author's part ends with the registry
 pull request, to a registry the user chose ("Which registry").
 
@@ -167,7 +167,7 @@ plugin names. Read the configured ones:
 code-foundry settings get --keys plugins.registries
 ```
 
-It prints the setting as stored, comma-separated: `<owner>/<repo>`,
+It prints them with commas between, each one `<owner>/<repo>`,
 `https://github.com/<owner>/<repo>` (the repository `<owner>/<repo>`) or an index URL;
 an empty line when there is none. (`code-foundry plugin browse` names each with its
 plugins, or says none is configured.)

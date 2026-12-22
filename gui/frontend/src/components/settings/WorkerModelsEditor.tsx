@@ -1,7 +1,8 @@
 import { Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tip } from "@/components/ui/tooltip";
-import { modelList, toggleModel } from "@/lib/ember";
+import { toggleModel } from "@/lib/ember";
+import { listSetting, settingList } from "@/lib/settingList";
 import { cn } from "@/lib/utils";
 import { useModelChoices } from "@/stores/settings";
 import type { EditorProps } from "./editor";
@@ -15,7 +16,7 @@ import type { EditorProps } from "./editor";
  */
 export function WorkerModelsEditor({ field, value, pending, invalid, commit }: EditorProps) {
   const models = useModelChoices();
-  const list = modelList(value);
+  const list = settingList(value);
   return (
     <div className="flex flex-wrap justify-end gap-1.5" role="group" aria-label={field.title} aria-invalid={invalid || undefined} data-testid="ember-worker-models">
       {models.map((m) => {
@@ -34,7 +35,7 @@ export function WorkerModelsEditor({ field, value, pending, invalid, commit }: E
             className={cn("rounded-full px-2.5 font-medium", on ? "border-cf-info bg-cf-info-surface text-cf-text hover:bg-cf-info/18 dark:border-cf-info dark:bg-cf-info-surface dark:hover:bg-cf-info/18" : "text-cf-text-muted")}
             onClick={() => {
               if (last) return;
-              commit(toggleModel(list, m.value).join(","));
+              commit(listSetting(toggleModel(list, m.value)));
             }}
           >
             {on && <Check aria-hidden />}

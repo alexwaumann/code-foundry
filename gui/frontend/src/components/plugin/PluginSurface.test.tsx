@@ -32,6 +32,7 @@ import { PluginSurface } from "./PluginSurface";
 import { changeShared } from "./sharedPreferences";
 import { DefaultView } from "./DefaultView";
 import { useSettingsStore } from "@/stores/settings";
+import { listSetting } from "@/lib/settingList";
 
 vi.mock("@/api/command", async (orig) => ({ ...(await orig<typeof import("@/api/command")>()), ...(await import("@/test/daemonFakes")).commandFakes }));
 vi.mock("@/api/documentFetch", () => ({ documentFetch: vi.fn() }));
@@ -1385,7 +1386,7 @@ describe("custom plugin pages", () => {
       expect(pageCredential).toHaveBeenCalledOnce();
       receive(id, { ...msg, type: "cf:view:read", id: 12 });
       expect(api).toHaveBeenCalledOnce();
-      view.rerender(<Dashboard hidden paused="hello" />);
+      view.rerender(<Dashboard hidden paused={listSetting(["hello"])} />);
       expect(streams[0]?.signal.aborted).toBe(true);
       expect(api.mock.calls[0]?.[1].aborted).toBe(true);
       expect(messages.slice(-2).map(m => m.data)).toEqual([{ type: "cf:view:held", id: 14 }, { type: "cf:view:held", id: 12 }]);

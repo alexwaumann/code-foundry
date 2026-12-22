@@ -1,6 +1,9 @@
 package pageapi
 
-import "time"
+import (
+	"encoding/json"
+	"time"
+)
 
 // The user's settings.
 var (
@@ -28,10 +31,23 @@ type SettingValues struct {
 
 // SettingValue is one setting as it applies.
 type SettingValue struct {
-	Key    string `json:"key"`
-	Value  string `json:"value" doc:"As text: a number in decimal, a switch as true or false. It can be \"\", and always is when hidden."`
-	Hidden bool   `json:"hidden,omitempty" doc:"It holds a password, a token or a key, which no read gives. set says whether there is one."`
-	Set    bool   `json:"set,omitempty" doc:"Only with hidden: it has a value."`
+	Key    string      `json:"key"`
+	Value  SettingData `json:"value,omitempty" doc:"As the setting's type says. A text can be \"\". Left out if hidden."`
+	Hidden bool        `json:"hidden,omitempty" doc:"It holds a password, a token or a key, which no read gives. set says whether there is one."`
+	Set    bool        `json:"set,omitempty" doc:"Only with hidden: it has a value."`
+}
+
+// SettingData is a value of a setting, and the setting's type says which: int a number, bool a
+// boolean, list a list of strings, and every other type a string.
+type SettingData json.RawMessage
+
+// MarshalJSON writes the value as it is.
+func (d SettingData) MarshalJSON() ([]byte, error) { return json.RawMessage(d).MarshalJSON() }
+
+// UnmarshalJSON keeps the value as it is, for the type that the caller expects:
+// json.Unmarshal(value, &number).
+func (d *SettingData) UnmarshalJSON(data []byte) error {
+	return (*json.RawMessage)(d).UnmarshalJSON(data)
 }
 
 // SettingsFileState is settings.file's result.
@@ -78,11 +94,11 @@ type SettingSection struct {
 	Description string `json:"description,omitempty"`
 }
 
-// SettingType is what a setting's text stands for.
+// SettingType is what a setting's value is.
 type SettingType string
 
 func (SettingType) Values() []string {
-	return []string{"string", "int", "bool", "enum", "path", "keybinding"}
+	return []string{"string", "int", "bool", "enum", "path", "keybinding", "list"}
 }
 
 // SettingField is one setting.
@@ -92,10 +108,10 @@ type SettingField struct {
 	Description     string          `json:"description,omitempty"`
 	Group           string          `json:"group" doc:"The id of its group."`
 	Type            SettingType     `json:"type"`
-	DefaultValue    string          `json:"defaultValue" doc:"As value of settings.get. It can be \"\"."`
+	DefaultValue    SettingData     `json:"defaultValue" doc:"As value of settings.get. A text can be \"\"."`
 	Options         []SettingOption `json:"options" doc:"The values of an enum. The empty one means no preference."`
-	Min             int32           `json:"min,omitempty" doc:"The least a number may be."`
-	Max             int32           `json:"max,omitempty" doc:"The most. 0, with min 0, is no limit."`
+	Min             *int32          `json:"min,omitempty" doc:"The least a number may be. Left out if there is no such bound."`
+	Max             *int32          `json:"max,omitempty" doc:"The most. Left out as min is."`
 	Unit            string          `json:"unit,omitempty"`
 	Placeholder     string          `json:"placeholder,omitempty"`
 	RestartRequired bool            `json:"restartRequired,omitempty" doc:"A change applies once the app's daemon restarts."`
@@ -105,17 +121,17 @@ type SettingField struct {
 	Section         string          `json:"section" doc:"The id of its section there."`
 	Row             string          `json:"row,omitempty" doc:"Settings of a section with the same row stand side by side."`
 	DependsOn       string          `json:"dependsOn,omitempty" doc:"The key of the setting that turns this one on."`
-	DependsOnValue  string          `json:"dependsOnValue,omitempty" doc:"What that one has to be. Left out, it is a switch that has to be on."`
+	DependsOnValue  SettingData     `json:"dependsOnValue,omitempty" doc:"What that one has to be: true for a switch. There whenever dependsOn is."`
 	Replaced        []SettingOption `json:"replaced" doc:"Values it no longer takes. replacement is what each reads as now."`
 }
 
 // SettingOption is a value that a setting can have, or could.
 type SettingOption struct {
-	Value       string `json:"value" doc:"Can be \"\"."`
-	Label       string `json:"label,omitempty" doc:"Its name in the app, if that is not the value."`
-	Description string `json:"description,omitempty"`
-	Example     string `json:"example,omitempty"`
-	Replacement string `json:"replacement,omitempty"`
+	Value       SettingData `json:"value" doc:"Can be \"\"."`
+	Label       string      `json:"label,omitempty" doc:"Its name in the app, if that is not the value."`
+	Description string      `json:"description,omitempty"`
+	Example     string      `json:"example,omitempty"`
+	Replacement SettingData `json:"replacement,omitempty"`
 }
 
 // Backdrops is backdrop.list's result.

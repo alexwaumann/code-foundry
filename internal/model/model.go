@@ -70,9 +70,9 @@ const UtilityDefault = "claude-sonnet-5-5[1m]"
 // (ember.model) do not pick one.
 const EmberDefault = "claude-opus-5-5[1m]"
 
-// EmberWorkersDefault is the comma-separated models Ember's worker threads alternate
-// between when the settings (ember.worker_models) do not pick them.
-const EmberWorkersDefault = "claude-opus-5-5[1m]"
+// EmberWorkersDefault are the models Ember's worker threads alternate between when the
+// settings (ember.worker_models) do not pick them.
+var EmberWorkersDefault = []string{"claude-opus-5-5[1m]"}
 
 // Values returns every Value in display order.
 func Values() []string {

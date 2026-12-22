@@ -7,13 +7,12 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
-	"github.com/alexwaumann/code-foundry/internal/fsx"
 )
 
 // includeCommand is project.files.include: set a project's include patterns, the
 // git-ignored files its file search lists too on top of the files.include_ignored
-// setting's (docs/notes/file-search-1-includes.md). The whole list at once, like the
-// setting: comma-separated, none to clear.
+// setting's (docs/notes/file-search-1-includes.md). The whole list at once,
+// comma-separated, none to clear.
 func includeCommand(r *Registry, b ProjectBackend, projectArg ArgSpec) Command {
 	projectArg.Positional = true
 	return Command{
@@ -48,7 +47,7 @@ func includeCommand(r *Registry, b ProjectBackend, projectArg ArgSpec) Command {
 // splitPatterns reads the patterns arg: comma-separated, trimmed, blanks dropped, or
 // none. Validation is the daemon's.
 func splitPatterns(v string) []string {
-	if strings.EqualFold(strings.TrimSpace(v), fsx.IncludeNone) {
+	if strings.EqualFold(strings.TrimSpace(v), "none") {
 		return nil
 	}
 	var out []string

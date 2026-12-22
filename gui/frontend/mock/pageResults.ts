@@ -108,6 +108,10 @@ function shaped(type: string, value: unknown, at: string): unknown {
   }
   if (type === "time") return wireTime(String(value));
   if (type === "json") return value ?? null;
+  if (type === "setting") {
+    if (["string", "number", "boolean"].includes(typeof value) || (Array.isArray(value) && value.every((v) => typeof v === "string"))) return value;
+    throw new Error(`${at}: ${JSON.stringify(value)} is no value of a setting`);
+  }
   const zero = type === "number" ? 0 : type === "boolean" ? false : "";
   if (value !== undefined && typeof value !== typeof zero) throw new Error(`${at}: ${JSON.stringify(value)} is not a ${type}`);
   return value ?? zero;

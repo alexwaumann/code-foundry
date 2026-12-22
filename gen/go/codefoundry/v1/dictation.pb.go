@@ -230,7 +230,7 @@ type DictationSnapshot struct {
 	ComposerTarget bool `protobuf:"varint,13,opt,name=composer_target,json=composerTarget,proto3" json:"composer_target,omitempty"`
 	// What the host last reported; unset until it has (no host, or dictation off so far).
 	Accessibility *DictationAccessibility `protobuf:"bytes,14,opt,name=accessibility,proto3" json:"accessibility,omitempty"`
-	// dictation.other_audio: "do_nothing" or "lower" (the host ramps the default output down
+	// dictation.other_audio: "do-nothing" or "lower" (the host ramps the default output down
 	// for a hold; docs/notes/dictation-other-audio.md).
 	OtherAudio string `protobuf:"bytes,15,opt,name=other_audio,json=otherAudio,proto3" json:"other_audio,omitempty"`
 	// dictation.microphone: a device UID, "" for the system default.
