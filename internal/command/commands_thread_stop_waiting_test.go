@@ -147,3 +147,37 @@ func TestThreadStopWaitingResident(t *testing.T) {
 		t.Fatalf("err = %v, want the store's refusal", err)
 	}
 }
+
+// In the GUI a resident thread is not offered it, since the store always refuses. The CLI
+// has no view, and is told why (TestThreadStopWaitingResident).
+func TestThreadStopWaitingAvailability(t *testing.T) {
+	regular, resident := v1.ThreadKind_THREAD_KIND_UNSPECIFIED, v1.ThreadKind_THREAD_KIND_RESIDENT
+	tests := []struct {
+		name     string
+		ctx      command.Context
+		kind     v1.ThreadKind
+		err      error
+		want     bool
+		wantRead bool
+	}{
+		{name: "gui", ctx: command.Context{ActiveThreadID: "s5", ActiveView: "thread"}, kind: regular, want: true, wantRead: true},
+		{name: "gui, resident", ctx: command.Context{ActiveThreadID: "s5", ActiveView: "thread"}, kind: resident, wantRead: true},
+		{name: "gui, no such thread", ctx: command.Context{ActiveThreadID: "s5", ActiveView: "thread"}, err: connect.NewError(connect.CodeNotFound, errors.New("gone")), wantRead: true},
+		{name: "gui, no thread in view", ctx: command.Context{ActiveView: "projects"}},
+		{name: "cli", ctx: command.Context{ActiveThreadID: "s5"}, kind: regular, want: true},
+		{name: "cli, resident", ctx: command.Context{ActiveThreadID: "s5"}, kind: resident, want: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			reg, b, _ := newLifecycleRegistry(t)
+			b.Current, b.GetErrs = &v1.Thread{Kind: tt.kind}, map[string]error{"s5": tt.err}
+			c, _ := reg.Get("thread.stop-waiting")
+			if got := c.Available(tt.ctx); got != tt.want {
+				t.Errorf("available = %v, want %v", got, tt.want)
+			}
+			if got := len(b.Requests()); (got == 1) != tt.wantRead || got > 1 {
+				t.Errorf("%d reads of the thread, want one: %v", got, tt.wantRead)
+			}
+		})
+	}
+}

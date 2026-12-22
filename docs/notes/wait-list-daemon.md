@@ -34,7 +34,8 @@ the sidebar's "Waiting" word and the reason grammar are unchanged.
   `ThreadService.StopWaiting`, not the client looping, so the wakes go in one step under
   the subscription lock: every subscription of the thread, the wakes on their way to it,
   the wakes held for it. Then its shells, each through `StopShell` (one note each, SIGTERM
-  then SIGKILL).
+  then SIGKILL). A resident thread refuses it, so no window offers it there
+  (`canStopWaiting`); the CLI, which has no view, runs into the refusal and shows why.
 * **A wake on its way can be taken back until its Send starts.** A thread wake is not just
   queued: the drain pops the first one and keeps it through the batch window (1 to 5 s) and
   while the message is built, where clearing the queue cannot reach it. Those are

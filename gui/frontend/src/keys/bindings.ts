@@ -215,7 +215,7 @@ export function isStartable(c: CommandView): boolean {
  * NoPalette (Command.no_palette: queries, model and CLI verbs, opaque-id prompts, Ember's
  * task board; internal/command/palette_test.go keeps the list). thread.run-in only for a
  * thread with somewhere else to run, thread.new-like only for one with a project or
- * workspace, thread.snooze.clear only for one the daemon woke, thread.unread only for one idle at its prompt (lib/threadRow,
+ * workspace, thread.snooze.clear only for one the daemon woke, thread.stop-waiting not for Ember's, thread.unread only for one idle at its prompt (lib/threadRow,
  * lib/markUnread; the daemon's availability is the same rule, this keeps a list
  * fetched before the thread changed honest), thread.move.open only for one the move picker
  * takes (lib/move canMove), file.save only over a tab that is editing, a command with a live
@@ -227,6 +227,8 @@ export function inPalette(c: CommandView): boolean {
   if (c.name === "thread.new-like" && !canNewLike(activeThread())) return false;
   // thread.snooze.clear: only while the thread reads Woke (the daemon's rule; the list may predate the wake or the clear).
   if (c.name === "thread.snooze.clear" && statusLine(activeThread()).kind !== "snoozeEnded") return false;
+  // thread.stop-waiting: not in Ember's chat, which refuses it (the daemon's rule; the list may be of the thread shown before).
+  if (c.name === "thread.stop-waiting" && activeThread()?.resident !== undefined) return false;
   // thread.unread: only for a thread idle at its prompt (lib/markUnread; the daemon's rule, for a list fetched before it changed).
   if (c.name === "thread.unread" && !canMarkUnread(activeThread())) return false;
   // thread.move.open: not for an archived, resident or moving thread either (lib/move canMove).

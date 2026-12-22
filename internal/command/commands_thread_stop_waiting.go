@@ -74,6 +74,21 @@ func shellIDs(shells []*v1.BackgroundShell) string {
 // errShellsChanged refuses a yes given to another list of shells. Nothing was stopped.
 var errShellsChanged = errors.New("the thread's background shells changed since you were asked; nothing was stopped, so ask again")
 
+// canStopWaiting is thread.stop-waiting's When: in a window, not for a resident thread, which
+// always refuses it. From the CLI whenever a thread is named, so that the refusal says why.
+func canStopWaiting(b ThreadBackend) func(Context) bool {
+	return func(c Context) bool {
+		if !hasThread(c) {
+			return false
+		}
+		if c.ActiveView == "" {
+			return true
+		}
+		res, err := b.Get(context.Background(), connect.NewRequest(&v1.GetThreadRequest{Id: c.ActiveThreadID}))
+		return err == nil && res.Msg.GetThread().GetKind() != v1.ThreadKind_THREAD_KIND_RESIDENT
+	}
+}
+
 func threadStopWaitingCmd(b ThreadBackend, idArg ArgSpec) Command {
 	// A resident thread refuses in Run (the store's rule), so it is not asked first.
 	shells := func(ctx context.Context, a Args) []*v1.BackgroundShell {
@@ -93,7 +108,7 @@ func threadStopWaitingCmd(b ThreadBackend, idArg ArgSpec) Command {
 		Category:     "Thread",
 		NoKeybinding: true,
 		Args:         []ArgSpec{idArg, shownArg},
-		When:         hasThread,
+		When:         canStopWaiting(b),
 		Confirm:      "Stop this thread's background shells?",
 		ConfirmLabel: "Stop waiting",
 		BindConfirm:  shownArg.Name,
