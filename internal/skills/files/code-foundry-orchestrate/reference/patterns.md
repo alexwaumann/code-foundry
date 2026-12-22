@@ -58,8 +58,8 @@ code-foundry thread new --project 4e1f0a7b9c2d --new-worktree \
 
 code-foundry thread wait 7d10 --for 1h
 # thread s-3f9a1c2b7d10 Fix the login redirect: needs attention (permission: Bash npm test)
-# pending permission 9c41…: Bash {"command":"npm test"}; answer with: code-foundry thread respond --id s-3f9a1c2b7d10 allow (or deny --message "why")
-code-foundry thread respond --id 7d10 allow
+# pending permission 9c41…: Bash {"command":"npm test"}; answer with: code-foundry thread respond --id s-3f9a1c2b7d10 --request 9c41… allow (or deny --message "why")
+code-foundry thread respond --id 7d10 --request 9c41… allow
 code-foundry thread wait 7d10 --for 1h
 # thread s-3f9a1c2b7d10 Fix the login redirect: needs attention (finished)
 
@@ -70,7 +70,8 @@ code-foundry thread read 7d10 --last 5
 
 If the wait times out (exit 1), wait again. If the status is "needs attention" with a
 question or permission instead of "finished", `thread read` shows it; answer with
-`code-foundry thread respond --id 7d10 ...` or `thread send --id 7d10 --reply wanted "..."`. Tell the
+`code-foundry thread respond --id 7d10 ...` (it says what is pending when you leave out which
+request or what to answer) or `thread send --id 7d10 --reply wanted "..."`. Tell the
 user the PR's link. Archive once they are happy with it:
 `code-foundry thread archive --ids 7d10 --yes`.
 
@@ -264,7 +265,7 @@ to the user; tell them about a denial or something you found, once. Add to the p
 "when an edit is denied, apply the reason before you retry; never resend the same
 edit". When a child asks a question while others wait for permission, first answer
 every pending request you can (`thread list --created-by $CODE_FOUNDRY_THREAD` shows who
-is waiting). A worker's question is yours to answer (`thread respond --id <child> --answer
+is waiting). A worker's question is yours to answer (`thread respond --id <child> --request <request_id> --answer
 "<option label>"`); pass it up only as `reference/wakes.md` says, never with a question
 tool of your own: it would hold back every other child until the user answers. Never tell
 a child not to use its question tool.

@@ -204,7 +204,7 @@ function threadNewAsk(w: World, c: Ctx, a: Args): CreateAsk {
     notify: bool(a, "notify") || has(a, "notify-group"),
     notifyGroup: a["notify-group"] ?? "",
     notifyRepeat: bool(a, "notify-repeat"),
-    requestId: a["request-id"] ?? "",
+    requestId: a.key ?? "",
     backgroundSetup: bool(a, "background-setup"),
     rest: a,
   };
@@ -454,7 +454,10 @@ function focusCreated(w: World, a: Args, s: MockThread): void {
   w.focusThread(s.id);
 }
 
-/** thread.new's and thread.new-like's reply. */
+/** ThreadCreated: thread.new's --json. */
+const createdJson = (t: Thread, reused: boolean) => JSON.stringify({ thread: threadRecord(t), reused });
+
+/** thread.new's and thread.new-like's reply; its --json is the thread, as thread.new-like's. */
 function createdReply(w: World, c: Ctx, a: Args, ask: Pick<CreateAsk, "backgroundSetup" | "noProject" | "like" | "notify" | "createdBy" | "notifyRepeat">, r: Created): InvokeResult {
   const t = msg(w, r.s);
   focusCreated(w, a, r.s);
@@ -799,8 +802,9 @@ export const commands: AreaCommands = (w) => {
       run: async (c, a) => {
         const ask = threadNewAsk(w, c, a);
         const r = await createThread(w, ask);
-        if (r.reused) return result(`thread ${threadLabel(msg(w, r.s))} in ${r.s.worktreePath} was created earlier for request id ${ask.requestId}; nothing new started`, json(msg(w, r.s)));
-        return createdReply(w, c, a, ask, r);
+        if (r.reused) return result(`thread ${threadLabel(msg(w, r.s))} in ${r.s.worktreePath} was created earlier for request id ${ask.requestId}; nothing new started`, createdJson(msg(w, r.s), true));
+        const made = createdReply(w, c, a, ask, r);
+        return { ...made, resultJson: createdJson(msg(w, r.s), false) };
       },
     }),
     verb("thread.new-like", {

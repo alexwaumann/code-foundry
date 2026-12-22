@@ -95,6 +95,15 @@ export function threadRequest(kind: string, r: Json, whole: boolean) {
   };
 }
 
+/** A request that waits for its answer, as thread.pending gives it (publicrecord.Pending); undefined for any other item. */
+export function pendingRequest(thread: { id: string; name: string }, init: MessageInitShape<typeof ThreadItemSchema>, summary: string) {
+  const kind = init.payload?.case;
+  if (kind !== "permission" && kind !== "question") return undefined;
+  const m = message(ThreadItemSchema, init), r = m[kind] as Json;
+  if (r.state !== "pending") return undefined;
+  return { ...threadRequest(kind, r, false), threadId: thread.id, threadName: thread.name, itemId: text(m.id), createdAt: text(m.createdAt), summary };
+}
+
 /** An item as a page gets it, whole or at the sizes of a page of the conversation (transcriptItem, publicrecord.Item). */
 export function transcriptItem(init: MessageInitShape<typeof ThreadItemSchema>, whole: boolean): Json {
   const m = message(ThreadItemSchema, init);

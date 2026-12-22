@@ -44,7 +44,7 @@ beforeEach(() => {
   pdfSummary.mockImplementation(() => new Promise(() => undefined));
   useComposeStore.setState({ drafts: {} });
   useHealthStore.setState({ status: "ok" });
-  daemon.handlers.set("thread.new", () => ({ message: "", resultJson: JSON.stringify({ id: "s-new" }) }));
+  daemon.handlers.set("thread.new", () => ({ message: "", resultJson: JSON.stringify({ thread: { id: "s-new" }, reused: false }) }));
 });
 
 afterEach(async () => {
@@ -237,7 +237,7 @@ describe("put back from records", () => {
     });
     await expect(sendDraft({ kind: "home" }, DEFAULTS)).resolves.toBe(false);
     expect(getDraft(HOME)).toMatchObject({ phase: "idle", error: "old.png: no longer staged; send again to attach it anew", attachments: [{ stagedPath: null }] });
-    daemon.handlers.set("thread.new", () => ({ message: "", resultJson: JSON.stringify({ id: "s-new" }) }));
+    daemon.handlers.set("thread.new", () => ({ message: "", resultJson: JSON.stringify({ thread: { id: "s-new" }, reused: false }) }));
     const sent = sendDraft({ kind: "home" }, DEFAULTS);
     await flush();
     net.stages[1]?.resolve("/att/new.png");

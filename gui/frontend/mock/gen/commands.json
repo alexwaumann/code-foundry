@@ -6069,7 +6069,7 @@
     {
       "name": "thread.respond",
       "title": "Answer Thread Request",
-      "description": "Answer a thread's pending permission request or question (default: the oldest pending one). A question takes answer (the option label). Prints what is still pending.",
+      "description": "Answer a thread's pending permission request (decision) or question (answer). Told too little, it answers nothing and lists what is pending. Prints what is still pending.",
       "category": "Thread",
       "args": [
         {
@@ -6082,19 +6082,18 @@
         {
           "name": "decision",
           "type": "ARG_TYPE_ENUM",
-          "description": "allow, allow-session (allow and keep Claude's suggested rule for the session), or deny",
+          "description": "allow, allow-session (allow and keep Claude's suggested rule for the session), or deny (required without answer)",
           "enumValues": [
             "allow",
             "allow-session",
             "deny"
           ],
-          "defaultValue": "allow",
           "positional": true
         },
         {
           "name": "request",
           "type": "ARG_TYPE_STRING",
-          "description": "Request id (default: the oldest pending request)"
+          "description": "Request id (required while several are pending)"
         },
         {
           "name": "answer",
@@ -6943,7 +6942,7 @@
         {
           "name": "key",
           "type": "ARG_TYPE_STRING",
-          "description": "An idempotency key (at most 128 characters): repeating thread.new with a key its creator used in the last 24 hours prints the thread made then and starts nothing"
+          "description": "An idempotency key (at most 128 characters): repeating thread.new with a key its creator used in the last 24 hours prints the thread made then and starts nothing (--json: reused is true)"
         },
         {
           "name": "compose",
@@ -7527,7 +7526,7 @@
         {
           "name": "wait",
           "type": "ARG_TYPE_BOOL",
-          "description": "Then wait like thread.wait until Claude has answered it and the thread settled: its turn ended, or it asks for a permission or an answer, which it prints with the thread respond line (--json: the thread, not the message item)"
+          "description": "Then wait like thread.wait until Claude has answered it and the thread settled"
         },
         {
           "name": "for",
@@ -7851,7 +7850,7 @@
     {
       "name": "thread.reports",
       "title": "Show Thread Reports",
-      "description": "The reports of threads: one line each (`-`: no report yet; `(data)`: it has JSON data, see full; `*`: from before its last message). --json: one object each.",
+      "description": "The reports of threads: one line each (`-`: no report yet; `(data)`: it has JSON data, see full; `*`: from before its last message). --json: items, with more and total.",
       "category": "Thread",
       "args": [
         {
@@ -8261,7 +8260,7 @@
     {
       "name": "thread.wait",
       "title": "Wait for Thread",
-      "description": "Wait until a thread settles: its turn ended, or it asks for a permission or an answer (another condition with --until); returns at once when it already has. Prints the thread's status and any pending request with the thread respond line that answers it (--json: the thread). Exits 1 on timeout or removal.",
+      "description": "Wait until a thread settles: its turn ended, or it asks for a permission or an answer (another condition with --until); returns at once when it already has. Prints the thread's status and any pending request with the thread respond line that answers it. A question from a thread you created ends the wait early (--json: ended is asked). Exits 1 on timeout or removal.",
       "category": "Thread",
       "args": [
         {

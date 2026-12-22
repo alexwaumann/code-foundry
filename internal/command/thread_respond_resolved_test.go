@@ -40,12 +40,12 @@ func TestThreadRespondResolvedRequest(t *testing.T) {
 	}{
 		{
 			name: "allowed, allow again", items: []thread.Item{permItem("r1", thread.RequestAllowed, thread.DecisionAllow, "")},
-			args:    map[string]string{"request": "r1"},
+			args:    map[string]string{"request": "r1", "decision": "allow"},
 			wantMsg: "Edit README.md: already allowed (allow); nothing pending",
 		},
 		{
 			name: "allowed for the session, allow", items: []thread.Item{permItem("r1", thread.RequestAllowed, thread.DecisionAllowForSession, "")},
-			args:    map[string]string{"request": "r1"},
+			args:    map[string]string{"request": "r1", "decision": "allow"},
 			wantMsg: "Edit README.md: already allowed (allow_session); nothing pending",
 		},
 		{
@@ -65,12 +65,12 @@ func TestThreadRespondResolvedRequest(t *testing.T) {
 		},
 		{
 			name: "denied, allow", items: []thread.Item{permItem("r1", thread.RequestDenied, thread.DecisionDeny, "not now")},
-			args:       map[string]string{"request": "r1"},
+			args:       map[string]string{"request": "r1", "decision": "allow"},
 			wantFailed: true, wantMsg: "request r1 (Edit README.md) was already denied: not now; it cannot be changed",
 		},
 		{
 			name: "cancelled", items: []thread.Item{permItem("r1", thread.RequestCancelled, "", "withdrawn by Claude")},
-			args:       map[string]string{"request": "r1"},
+			args:       map[string]string{"request": "r1", "decision": "allow"},
 			wantFailed: true, wantMsg: "request r1 (Edit README.md) was cancelled (withdrawn by Claude); it can no longer be answered",
 		},
 		{
@@ -95,7 +95,7 @@ func TestThreadRespondResolvedRequest(t *testing.T) {
 		},
 		{
 			name: "question answered, no answer given", items: []thread.Item{questionItem("q1", thread.RequestAllowed, blue)},
-			args:       map[string]string{"request": "q1"},
+			args:       map[string]string{"request": "q1", "decision": "allow"},
 			wantFailed: true, wantMsg: `request q1 (Which color?) was already answered "Which color?": Blue; it cannot be changed`,
 		},
 		{
@@ -110,12 +110,12 @@ func TestThreadRespondResolvedRequest(t *testing.T) {
 		},
 		{
 			name: "no such request, others pending", items: []thread.Item{other, questionItem("q2", thread.RequestPending, nil)},
-			args:      map[string]string{"request": "r9"},
+			args:      map[string]string{"request": "r9", "decision": "allow"},
 			wantUsage: true, wantMsg: "thread s1 has no request r9; pending: r2, q2",
 		},
 		{
 			name: "no such request, nothing pending", items: []thread.Item{permItem("r1", thread.RequestAllowed, thread.DecisionAllow, "")},
-			args:      map[string]string{"request": "r9"},
+			args:      map[string]string{"request": "r9", "decision": "allow"},
 			wantUsage: true, wantMsg: "thread s1 has no request r9; nothing is pending",
 		},
 		{
@@ -165,16 +165,16 @@ func TestThreadRespondResolvedBetweenReadAndAnswer(t *testing.T) {
 	}{
 		{
 			name: "allowed by another", resolved: permItem("r1", thread.RequestAllowed, thread.DecisionAllow, ""),
-			args: map[string]string{}, wantMsg: "Edit README.md: already allowed (allow); nothing pending",
+			args: map[string]string{"decision": "allow"}, wantMsg: "Edit README.md: already allowed (allow); nothing pending",
 		},
 		{
 			name: "denied by another", resolved: permItem("r1", thread.RequestDenied, thread.DecisionDeny, ""),
-			args: map[string]string{"request": "r1"}, wantFailed: true,
+			args: map[string]string{"request": "r1", "decision": "allow"}, wantFailed: true,
 			wantMsg: "request r1 (Edit README.md) was already denied; it cannot be changed",
 		},
 		{
 			name: "withdrawn by Claude", resolved: permItem("r1", thread.RequestCancelled, "", "withdrawn by Claude"),
-			args: map[string]string{"request": "r1"}, wantFailed: true,
+			args: map[string]string{"request": "r1", "decision": "allow"}, wantFailed: true,
 			wantMsg: "request r1 (Edit README.md) was cancelled (withdrawn by Claude); it can no longer be answered",
 		},
 	}

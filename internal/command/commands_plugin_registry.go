@@ -25,6 +25,11 @@ type PluginInstalled struct {
 	RemovedThreadIDs []string              `json:"removedThreadIds" doc:"With --force, the threads of the plugin of another source whose name it took, which were removed."`
 }
 
+// PluginUpdateList is plugin.update's --json.
+type PluginUpdateList struct {
+	Items []PluginUpdateOutcome `json:"items" doc:"Each plugin that has a newer version, also one that is not offered or was not installed."`
+}
+
 // PluginUpdateOutcome is one plugin in plugin.update's JSON.
 type PluginUpdateOutcome struct {
 	Name           string                  `json:"name"`
@@ -198,7 +203,7 @@ func RegisterPluginRegistry(r *Registry, b PluginRegistryBackend, threads Plugin
 		},
 		Command{
 			Name:  "plugin.update",
-			JSON:  reflect.TypeFor[[]PluginUpdateOutcome](),
+			JSON:  reflect.TypeFor[PluginUpdateList](),
 			Title: "Update Plugins",
 			Description: "Install the newer versions the registries list, of one plugin or of every installed plugin; " +
 				"--check only lists them. A plugin updates only from the source it was installed from: its registry, or for " +
@@ -219,7 +224,7 @@ func RegisterPluginRegistry(r *Registry, b PluginRegistryBackend, threads Plugin
 					return Result{}, err
 				}
 				ups := res.Msg.GetUpdates()
-				return Result{Message: formatUpdates(ups, waitingForUpdate(ctx, r, a.String("name"), ups), a.Bool("check")), JSON: pluginUpdates(ups)}, nil
+				return Result{Message: formatUpdates(ups, waitingForUpdate(ctx, r, a.String("name"), ups), a.Bool("check")), JSON: PluginUpdateList{Items: pluginUpdates(ups)}}, nil
 			},
 		},
 		Command{

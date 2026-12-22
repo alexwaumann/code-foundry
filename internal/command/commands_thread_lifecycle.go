@@ -152,7 +152,7 @@ func RegisterThreadLifecycle(r *Registry, b ThreadBackend, e Emitter, opts ...Th
 	return r.RegisterAll(
 		Command{
 			Name:  "thread.new",
-			JSON:  threadRecord,
+			JSON:  reflect.TypeFor[ThreadCreated](),
 			Title: "New Thread",
 			Description: "Start Claude Code in a worktree (default: the active worktree, else the active project's main worktree, else where the thread this runs in runs), or in a new worktree. " +
 				"Inside a thread it copies that thread's projects, branch and mode. " +
@@ -191,7 +191,7 @@ func RegisterThreadLifecycle(r *Registry, b ThreadBackend, e Emitter, opts ...Th
 				{Name: "notify-group", Type: String, Description: "Like notify, but one wake for the group: its threads' wakes wait until all of them settled, and come at once for a failure, a prompt or a question"},
 				createdFocusArg,
 				{Name: "key", Type: String, Description: "An idempotency key (at most 128 characters): repeating thread.new with a key its creator used " +
-					"in the last 24 hours prints the thread made then and starts nothing"},
+					"in the last 24 hours prints the thread made then and starts nothing (--json: reused is true)"},
 				composeArg,
 			},
 			When: canStartThread,
@@ -285,9 +285,8 @@ func RegisterThreadLifecycle(r *Registry, b ThreadBackend, e Emitter, opts ...Th
 				}
 				s := res.Msg.GetThread()
 				if res.Msg.GetReused() {
-					// The JSON is the thread, as the first time.
 					return Result{Message: "thread " + threadLabel(s) + " in " + s.GetWorktreePath() +
-						" was created earlier for request id " + req.GetRequestId() + "; nothing new started", JSON: publicrecord.Thread(s)}, nil
+						" was created earlier for request id " + req.GetRequestId() + "; nothing new started", JSON: ThreadCreated{Thread: publicrecord.Thread(s), Reused: true}}, nil
 				}
 				focusCreated(e, a, s)
 				msg := createdMessage(req, res.Msg, r.projectNamer(ctx))
@@ -299,7 +298,7 @@ func RegisterThreadLifecycle(r *Registry, b ThreadBackend, e Emitter, opts ...Th
 				if req.GetNotify() {
 					msg += "; " + notifyLine(req)
 				}
-				return Result{Message: msg, JSON: publicrecord.Thread(s), Warnings: warnings}, nil
+				return Result{Message: msg, JSON: ThreadCreated{Thread: publicrecord.Thread(s)}, Warnings: warnings}, nil
 			},
 		},
 		threadNewLike(r, b, e, o),

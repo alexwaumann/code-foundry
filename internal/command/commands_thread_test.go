@@ -90,7 +90,7 @@ func TestThreadCommands(t *testing.T) {
 			wantMsg: "sent to thread s1 (#1); wait with: code-foundry thread wait s1 --after 1", wantCalls: []string{"Send s1 go on attachments=/a.png"},
 		},
 		{
-			name: "respond allows the oldest pending request", cmd: "thread.respond", args: map[string]string{"id": "s1"},
+			name: "respond names the other pending requests", cmd: "thread.respond", args: map[string]string{"id": "s1", "decision": "allow", "request": "r1"},
 			items: []thread.Item{
 				{ID: "perm-r1", Kind: thread.KindPermission, Request: &thread.Request{RequestID: "r1", ToolName: "Write", State: thread.RequestPending}},
 				{ID: "perm-r2", Kind: thread.KindPermission, Request: &thread.Request{RequestID: "r2", ToolName: "Bash", State: thread.RequestPending}},
@@ -111,7 +111,7 @@ func TestThreadCommands(t *testing.T) {
 			wantMsg: "answered \"Which color?\": Blue; nothing pending", wantCalls: []string{"Respond s1 r1 allow"},
 		},
 		{
-			name: "question needs an answer", cmd: "thread.respond", args: map[string]string{"id": "s1"},
+			name: "question needs an answer", cmd: "thread.respond", args: map[string]string{"id": "s1", "decision": "allow"},
 			items:   []thread.Item{{ID: "q-r1", Kind: thread.KindQuestion, Request: &thread.Request{RequestID: "r1", InputJSON: question, State: thread.RequestPending}}},
 			wantErr: command.ErrInvalidArgs,
 		},
@@ -206,6 +206,68 @@ func TestThreadCommands(t *testing.T) {
 	}
 }
 
+// thread.respond answers nothing that it was not told to answer, and in that way: its error
+// lists what is pending with the lines that answer it.
+func TestThreadRespondAssumesNothing(t *testing.T) {
+	permission := thread.Item{ID: "perm-r1", Kind: thread.KindPermission, Request: &thread.Request{RequestID: "r1", ToolName: "Bash", InputJSON: `{"command":"rm x"}`, State: thread.RequestPending}}
+	question := thread.Item{ID: "q-r2", Kind: thread.KindQuestion, Request: &thread.Request{RequestID: "r2", ToolName: "AskUserQuestion",
+		InputJSON: `{"questions":[{"question":"Which color?","options":[{"label":"Red"},{"label":"Blue"}]}]}`, State: thread.RequestPending}}
+	const (
+		permissionLine = "\npending permission r1: Bash {\"command\":\"rm x\"}; answer with: code-foundry thread respond --id s1 --request r1 allow (or deny --message \"why\")"
+		questionLine   = "\npending question r2: Which color? (options: Red | Blue); answer with: code-foundry thread respond --id s1 --request r2 --answer \"<label>\""
+	)
+	tests := []struct {
+		name  string
+		items []thread.Item
+		args  map[string]string
+		want  string
+	}{
+		{"nothing said", []thread.Item{permission}, map[string]string{}, "say what to answer: allow, allow-session or deny, or --answer for a question" + permissionLine},
+		{"a message alone", []thread.Item{permission}, map[string]string{"message": "no, use the other file"},
+			"--message is the reason of a deny and never allows a request: give deny with it, or leave it out" + permissionLine},
+		{"a message with allow", []thread.Item{permission}, map[string]string{"decision": "allow", "request": "r1", "message": "ok, but"},
+			"--message is the reason of a deny and never allows a request: give deny with it, or leave it out" + permissionLine},
+		{"interrupt without deny", []thread.Item{permission}, map[string]string{"decision": "allow", "interrupt": "true"}, "--interrupt goes only with deny" + permissionLine},
+		{"several, none named", []thread.Item{permission, question}, map[string]string{"decision": "allow"},
+			"2 requests are pending: name the one to answer with --request" + permissionLine + questionLine},
+		{"an answer for a permission", []thread.Item{permission}, map[string]string{"answer": "Blue"},
+			"request r1 is a permission and takes no --answer: give allow, allow-session or deny" + permissionLine},
+		{"an answer with deny", []thread.Item{question}, map[string]string{"decision": "deny", "answer": "Blue"}, "give deny or --answer, not both" + questionLine},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			reg, fake := newThreadRegistry(t)
+			fake.PutItems("s1", tt.items...)
+			tt.args["id"] = "s1"
+			_, err := reg.Invoke(context.Background(), command.Context{}, "thread.respond", tt.args)
+			if !errors.Is(err, command.ErrInvalidArgs) || !strings.HasSuffix(err.Error(), tt.want) {
+				t.Errorf("err %v, want a usage error %q", err, tt.want)
+			}
+			if calls := fake.Calls(); len(calls) > 0 {
+				t.Errorf("answered: %q", calls)
+			}
+		})
+	}
+}
+
+// The --json of thread.respond has the answered item and what is still pending.
+func TestThreadRespondJSON(t *testing.T) {
+	reg, fake := newThreadRegistry(t)
+	fake.PutItems("s1", permItem("r1", thread.RequestPending, "", ""), permItem("r2", thread.RequestPending, "", ""))
+	args := map[string]string{"id": "s1", "decision": "allow", "request": "r1"}
+	for _, again := range []bool{false, true} { // answered now, and before
+		res, err := reg.Invoke(context.Background(), command.Context{}, "thread.respond", args)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out, ok := res.JSON.(command.ThreadResponded)
+		if !ok || out.Item.Request == nil || out.Item.Request.RequestID != "r1" || len(out.Pending) != 1 || out.Pending[0].RequestID != "r2" ||
+			out.Pending[0].ThreadID != "s1" || out.Pending[0].ThreadName != "fix" || out.Pending[0].Summary == "" {
+			t.Errorf("again %v: JSON = %+v", again, res.JSON)
+		}
+	}
+}
+
 // thread.respond from the CLI names the request Claude asks next, a few ms after the
 // answer (parallel tool calls are asked one after the other; w2a finding 2). The GUI
 // (a view in its context) does not wait for it.
@@ -237,7 +299,7 @@ func TestThreadRespondNamesTheNextRequest(t *testing.T) {
 				fake.PutItems("s1", answered,
 					thread.Item{ID: "perm-r2", Kind: thread.KindPermission, Request: &thread.Request{RequestID: "r2", ToolName: "Bash", Description: "rm -r docs", State: thread.RequestPending}})
 			}()
-			res, err := reg.Invoke(context.Background(), tt.uctx, "thread.respond", map[string]string{"id": "s1"})
+			res, err := reg.Invoke(context.Background(), tt.uctx, "thread.respond", map[string]string{"id": "s1", "decision": "allow"})
 			if err != nil {
 				t.Fatal(err)
 			}

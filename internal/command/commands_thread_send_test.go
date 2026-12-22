@@ -164,7 +164,7 @@ func TestThreadSendWaitSettlesAtPrompt(t *testing.T) {
 	}
 	a := <-done
 	want := "thread s1 fix: needs attention (permission: Bash rm x)\n" +
-		`pending permission r1: Bash {"command":"rm x"}; answer with: code-foundry thread respond --id s1 allow (or deny --message "why")`
+		`pending permission r1: Bash {"command":"rm x"}; answer with: code-foundry thread respond --id s1 --request r1 allow (or deny --message "why")`
 	if a.err != nil || a.res.Message != want {
 		t.Fatalf("answer %q, %v; want %q", a.res.Message, a.err, want)
 	}

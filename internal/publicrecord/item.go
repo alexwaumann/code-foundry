@@ -197,5 +197,13 @@ func Request(it *v1.ThreadItem, whole bool) pageapi.ThreadRequest {
 	return out
 }
 
+// Pending is what thread id, called name, waits for the user to answer: it, a request that is
+// pending, as thread.pending lists it. summary is it in one line.
+func Pending(id, name, summary string, it *v1.ThreadItem) pageapi.PendingRequest {
+	return pageapi.PendingRequest{
+		ThreadID: id, ThreadName: name, ItemID: it.GetId(), CreatedAt: Time(it.GetCreatedAt()), Summary: summary, ThreadRequest: Request(it, false),
+	}
+}
+
 // planTool is the tool with which Claude asks to have its plan approved.
 const planTool = "ExitPlanMode"

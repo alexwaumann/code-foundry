@@ -752,7 +752,7 @@ function taskStart(world: World): CommandEntry {
         labels: labels.join(","),
         notify: "true",
         "notify-repeat": "true",
-        "request-id": p.id,
+        key: p.id,
       };
       for (const name of ["brief", "budget", "base"]) if (a[name]) raw[name] = a[name] ?? "";
       if (newWorktree) raw["new-worktree"] = "true";
@@ -765,7 +765,8 @@ function taskStart(world: World): CommandEntry {
       } catch (err) {
         throw wrapError(worker, err);
       }
-      const w = (out.resultJson ? JSON.parse(out.resultJson) : {}) as { id?: string; worktreePath?: string; baseRef?: string };
+      const made = (out.resultJson ? JSON.parse(out.resultJson) : {}) as { thread?: { id?: string; worktreePath?: string; baseRef?: string } };
+      const w = made.thread ?? {};
       const tid = w.id ?? "";
       if (!tid) throw new CommandError("unavailable", `thread.new answered no thread for task ${p.id}`, true);
       let id: string;

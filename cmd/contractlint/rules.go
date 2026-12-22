@@ -6,6 +6,8 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+
+	"github.com/alexwaumann/code-foundry/internal/command"
 )
 
 // report takes a problem: the declaration and what to write instead.
@@ -78,6 +80,7 @@ var rules = []rule{
 		}
 	}},
 
+	{name: "list-bare", check: bareLists},
 	{name: "list-cut", check: cutLists},
 	{name: "list-items", check: pagedLists},
 	{name: "list-absent", check: eachField(func(t object, m member, r report) {
@@ -270,6 +273,23 @@ func twins(c contract, r report) {
 			a, e = e, a
 		}
 		r(e.decl, "%s has the same values as %s; use one type for both", e.name, a.name)
+	}
+}
+
+// bareLists finds a result that is a list by itself, which can gain no field: not even that
+// there is more of it.
+func bareLists(c contract, r report) {
+	check := func(at decl, what string, t reflect.Type) {
+		if t == nil || t == reflect.TypeFor[command.ResourceValue]() || t.Kind() != reflect.Slice {
+			return
+		}
+		r(at, "%s is a bare list, which nothing can be added to; give an object with the list as items", what)
+	}
+	for _, op := range c.operations {
+		check(op.decl, "the result of "+op.name, op.result)
+	}
+	for _, v := range c.commands {
+		check(v.decl, "the --json of "+v.name, v.json)
 	}
 }
 

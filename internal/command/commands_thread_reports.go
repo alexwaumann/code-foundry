@@ -22,12 +22,19 @@ import (
 // one call, for an agent that created them and would otherwise read each with
 // thread.get or harvest its wake messages. It reads ThreadService.List with a
 // ThreadFilter like thread.list; the report status is filtered here, since the filter
-// has no field for it. --json is a compact array of ReportedThread, not whole threads.
+// has no field for it. --json has a compact ReportedThread for each, not whole threads.
 
 // ThreadReportsStatuses are thread.reports' status values: a report status
 // (ThreadReportStatuses), finished for the daemon's own, or none for threads without a
 // report.
 var ThreadReportsStatuses = append(slices.Clone(ThreadReportStatuses), "finished", "none")
+
+// ReportedThreadList is thread.reports' --json.
+type ReportedThreadList struct {
+	Items []ReportedThread `json:"items"`
+	More  bool             `json:"more" doc:"There are more than limit let through."`
+	Total int              `json:"total" doc:"How many there are without limit."`
+}
 
 // ReportedThread is a thread in thread.reports' --json: who it is and how its task went.
 type ReportedThread struct {
@@ -57,12 +64,12 @@ func (r ReportedThread) reportStatus() string {
 func RegisterThreadReports(r *Registry, b ThreadBackend) error {
 	return r.Register(Command{
 		Name:      "thread.reports",
-		JSON:      reflect.TypeFor[[]ReportedThread](),
+		JSON:      reflect.TypeFor[ReportedThreadList](),
 		NoPalette: true,
 		ReadOnly:  true,
 		Title:     "Show Thread Reports",
 		Description: "The reports of threads: one line each " +
-			"(`-`: no report yet; `(data)`: it has JSON data, see full; `*`: from before its last message). --json: one object each.",
+			"(`-`: no report yet; `(data)`: it has JSON data, see full; `*`: from before its last message). --json: items, with more and total.",
 		Category:     "Thread",
 		NoKeybinding: true,
 		Args: []ArgSpec{
@@ -100,7 +107,11 @@ func RegisterThreadReports(r *Registry, b ThreadBackend) error {
 				all = append(all, removedReport(r))
 			}
 			out := filterReports(all, a.String("status"), limit)
-			return Result{Message: formatThreadReports(out, f, a.Bool("full")), JSON: out}, nil
+			msg := formatThreadReports(out.Items, f, a.Bool("full"))
+			if out.More {
+				msg += fmt.Sprintf("\n(the %d most recently active of %d; a larger --limit lists more)", len(out.Items), out.Total)
+			}
+			return Result{Message: msg, JSON: out}, nil
 		},
 	})
 }
@@ -121,16 +132,18 @@ func resolveCreatedBy(ctx context.Context, b ThreadBackend, by string) (string, 
 
 // filterReports keeps the reports whose status is status ("" any, "none" no report),
 // at most limit of them (0: all).
-func filterReports(reports []ReportedThread, status string, limit int) []ReportedThread {
-	out := []ReportedThread{}
+func filterReports(reports []ReportedThread, status string, limit int) ReportedThreadList {
+	out := ReportedThreadList{Items: []ReportedThread{}}
 	for _, r := range reports {
 		if status != "" && r.reportStatus() != status {
 			continue
 		}
-		out = append(out, r)
-		if limit > 0 && len(out) == limit {
-			break
+		out.Total++
+		if limit > 0 && len(out.Items) == limit {
+			out.More = true
+			continue
 		}
+		out.Items = append(out.Items, r)
 	}
 	return out
 }

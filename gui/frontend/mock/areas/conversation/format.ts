@@ -9,6 +9,7 @@ import { MessageOrigin, MessageDelivery, ThreadRequestState, ToolCallStatus, typ
 import { CommandError } from "../../errors";
 import { goQuote } from "../../invoke";
 import { publicWord } from "../../publicValue";
+import { pendingRequest } from "../../publicRecords";
 import { requestStateWord } from "../../thread";
 import { fields, trimSpace } from "../../goStrings";
 
@@ -315,13 +316,24 @@ function compactInput(raw: string): string {
   return `${bytes.subarray(0, cut).toString("utf8")}… [${String(bytes.length - cut)} more bytes; thread read --full has it all]`;
 }
 
-/** pendingLines: each pending request of a connected thread asking for one, with the thread respond line that answers it. */
-export function pendingLines(s: ThreadInit, items: readonly ItemInit[], pending: readonly PendingInit[]): string[] {
+/** askedFor: whether a wait returned at a connected thread that asks for a permission or an answer. */
+export function askedFor(s: ThreadInit): boolean {
   const r = s.statusReason ?? "";
-  if (s.state !== ThreadState.CONNECTED || s.status !== ThreadStatus.NEEDS_ATTENTION || !(r.startsWith("permission:") || r.startsWith("question:"))) return [];
-  const respond = `code-foundry thread respond --id ${s.id ?? ""}`;
+  return s.state === ThreadState.CONNECTED && s.status === ThreadStatus.NEEDS_ATTENTION && (r.startsWith("permission:") || r.startsWith("question:"));
+}
+
+/** pendingRecords: the requests thread s waits to have answered, as thread.pending gives them, without the one with the id answered. */
+export function pendingRecords(s: { id: string; name: string }, items: readonly ItemInit[], pending: readonly PendingInit[], answered: string) {
+  return pending.flatMap((p) => {
+    const it = p.requestId === answered ? undefined : items.find((x) => x.id === p.itemId);
+    return (it && pendingRequest(s, it, p.summary ?? "")) ?? [];
+  });
+}
+
+/** pendingLines: each pending request of thread id, with the thread respond line that answers it. */
+export function pendingLines(id: string, items: readonly ItemInit[], pending: readonly PendingInit[]): string[] {
   return pending.map((p) => {
-    const cmd = pending.length > 1 ? `${respond} --request ${p.requestId ?? ""}` : respond;
+    const cmd = `code-foundry thread respond --id ${id} --request ${p.requestId ?? ""}`;
     const req = itemRequest(items.find((x) => x.id === p.itemId));
     if (p.question) {
       const qs = questionsOf(req?.inputJson);

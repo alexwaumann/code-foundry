@@ -230,7 +230,7 @@ const ASK_RULE = "The answer arrives as a message: at your next tool call, or as
 const LIST_STATUS: Partial<Record<ThreadStatus, string>> = { [ThreadStatus.BUSY]: "busy", [ThreadStatus.IDLE]: "idle", [ThreadStatus.NEEDS_ATTENTION]: "attention", [ThreadStatus.ERROR]: "error" };
 
 /** thread.reports' rows (commands_thread_reports.go threadReport, removedReport) over ThreadService.List with the command's filter. */
-function threadReports(world: World, a: Record<string, string>): Record<string, unknown>[] {
+function threadReports(world: World, a: Record<string, string>): { rows: Record<string, unknown>[]; total: number } {
   let by = trimSpace(a["created-by"] ?? "");
   if (by && by !== "user") by = resolveId("thread", by, [...world.threads.keys()]);
   // all here only adds the archived and removed threads: ThreadFilter.all would also drop created-by and labels.
@@ -284,13 +284,8 @@ function threadReports(world: World, a: Record<string, string>): Record<string, 
   }
   const status = a.status ?? "";
   const limit = Number(a.limit || "0");
-  const out: Record<string, unknown>[] = [];
-  for (const r of rows) {
-    if (status && r.reportStatus !== status) continue;
-    out.push(r);
-    if (limit > 0 && out.length === limit) break;
-  }
-  return out;
+  const wanted = rows.filter((r) => !status || r.reportStatus === status);
+  return { rows: limit > 0 ? wanted.slice(0, limit) : wanted, total: wanted.length };
 }
 
 /** A row as thread.reports' --json has it (ReportedThread): the report as thread.get has it. */
@@ -388,9 +383,10 @@ export function metadataCommands(world: World): CommandEntry[] {
       run: (_ctx, a) => {
         const limit = Number(a.limit || "0");
         if (limit < 0) throw new CommandError("invalid", `limit must be 0 (no limit) or more, not ${String(limit)}`);
-        const out = threadReports(world, a);
+        const { rows, total } = threadReports(world, a), more = rows.length < total;
         const f = { archived: a.archived === "true" || a.all === "true", all: a.all === "true", tree: (a["descendants-of"] ?? "") !== "" };
-        return plainResult(formatThreadReports(out, f, a.full === "true"), out.map(reportedThread));
+        const text = formatThreadReports(rows, f, a.full === "true") + (more ? `\n(the ${String(rows.length)} most recently active of ${String(total)}; a larger --limit lists more)` : "");
+        return plainResult(text, { items: rows.map(reportedThread), more, total });
       },
     }),
     verb("thread.pass-up", {

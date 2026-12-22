@@ -245,7 +245,7 @@ func capabilities(ctx context.Context, reg *command.Registry, shipped func() []c
 
 // DataResources is what data.list prints, and which of the pages' operations it has none of.
 type DataResources struct {
-	// Text is the list without a resource's name, and Resources its JSON with --paths.
+	// Text is the list without a resource's name, and Resources the items of its JSON with --paths.
 	Text      string          `json:"text"`
 	Resources json.RawMessage `json:"resources"`
 	// Texts are what it says about each resource alone, without its paths.
@@ -274,7 +274,11 @@ func dataResources(ctx context.Context, reg *command.Registry) (DataResources, e
 	if err != nil {
 		return out, err
 	}
-	out.Resources = json.RawMessage(js)
+	var listed struct{ Items json.RawMessage }
+	if err := json.Unmarshal([]byte(js), &listed); err != nil {
+		return out, err
+	}
+	out.Resources = listed.Items
 	for _, op := range pageapi.Operations() {
 		if err := op.CheckCaller(false); err != nil {
 			out.Refused[op.Name] = err.Error()

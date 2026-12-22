@@ -675,7 +675,7 @@ export class MockSkills {
               .map((i) => ({ kind: i.kind, name: i.name, ...(i.registry ? { registry: i.registry } : {}), ...(i.version ? { version: i.version } : {}), update: this.offer(i), enabled: i.enabled }));
             // Each offer: the version on offer, and the one installed as previousVersion.
             const offers = views.map((v) => ({ op: "update", kind: v.kind, name: v.name, ...(v.registry ? { registry: v.registry } : {}), version: v.update, ...(v.version ? { previousVersion: v.version } : {}) }));
-            return { message: formatSkillUpdates(views), resultJson: JSON.stringify(offers) };
+            return { message: formatSkillUpdates(views), resultJson: JSON.stringify({ items: offers }) };
           }
           const targets = a.name ? [this.inst(a.name, a.kind ?? "")] : [...this.installed.values()].filter((i) => this.offer(i) !== "" && (!a.kind || i.kind === a.kind));
           const changes: string[] = [];
@@ -705,7 +705,7 @@ export class MockSkills {
             changes.push(this.change("update", i, { previousVersion: from, needsSetup: !i.setupDone }));
           }
           if (changes.length > 0) this.bump();
-          return { message: lines.join("\n") || "every plugin and skill is up to date", resultJson: `[${changes.join(",")}]` };
+          return { message: lines.join("\n") || "every plugin and skill is up to date", resultJson: `{"items":[${changes.join(",")}]}` };
         },
       }),
       verb("skill.uninstall", {

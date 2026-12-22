@@ -116,12 +116,6 @@ var (
 	_ ThreadBackend = codefoundryv1connect.ThreadServiceClient(nil)
 )
 
-// ThreadSent is thread.send's --json.
-type ThreadSent struct {
-	Item   pageapi.TranscriptItem `json:"item" doc:"The message, as thread.item gives it."`
-	Thread *pageapi.ThreadSummary `json:"thread,omitempty" doc:"With wait: the thread once it settled, as thread.wait gives it."`
-}
-
 // threadRecord is the --json of a command that prints a thread, as thread.get does.
 var threadRecord = reflect.TypeFor[pageapi.ThreadSummary]()
 
@@ -168,8 +162,7 @@ func RegisterThread(r *Registry, b ThreadBackend) error {
 				// leaves it out (docs/notes/prompt-history-1-daemon.md).
 				{Name: "by", Type: String, DefaultToThreadEnv: true, ID: ThreadID,
 					Description: "Thread that sends it, kept on the message so the user's prompt history leaves it out (the CLI sets it from $CODE_FOUNDRY_THREAD)"},
-				{Name: "wait", Type: Bool, Description: "Then wait like thread.wait until Claude has answered it and the thread settled: " +
-					"its turn ended, or it asks for a permission or an answer, which it prints with the thread respond line (--json: the thread, not the message item)"},
+				{Name: "wait", Type: Bool, Description: "Then wait like thread.wait until Claude has answered it and the thread settled"},
 				withDefault(ArgSpec{Name: "for", Type: String, Description: "With wait: how long to wait at most, as thread.wait's for"},
 					waitForArg.Default),
 				{Name: "notify", Type: Bool, Default: "true", Description: "When by's --notify subscription to the thread ended with its finish, subscribe it again, " +
@@ -225,15 +218,16 @@ func RegisterThread(r *Registry, b ThreadBackend) error {
 				case n > 0:
 					sent += "; " + sendNext(ctx, b, uctx.CallerThreadID, id, n)
 				}
-				out := ThreadSent{Item: publicrecord.Item(item, true)}
+				message := publicrecord.Item(item, true)
+				out := ThreadSent{Item: &message}
 				if !a.Bool("wait") {
 					return Result{Message: sent, JSON: out}, nil
 				}
 				// Past the message's own item: the status of the turn before it (still
 				// "finished" until the new turn's busy is published) does not count.
 				res2, err := waitThread(ctx, b, id, "settled", item.GetId(), limit, sent+"; ", by)
-				if t, ok := res2.JSON.(pageapi.ThreadSummary); ok {
-					out.Thread = &t
+				if w, ok := res2.JSON.(ThreadWaited); ok {
+					out.ThreadWaited = &w
 				}
 				res2.JSON = out
 				return res2, err
@@ -242,18 +236,18 @@ func RegisterThread(r *Registry, b ThreadBackend) error {
 		threadCompact(b, idArg),
 		Command{
 			Name:      "thread.respond",
-			JSON:      reflect.TypeFor[pageapi.TranscriptItem](),
+			JSON:      reflect.TypeFor[ThreadResponded](),
 			NoPalette: true,
 			Title:     "Answer Thread Request",
-			Description: "Answer a thread's pending permission request or question (default: the oldest pending one). " +
-				"A question takes answer (the option label). Prints what is still pending.",
+			Description: "Answer a thread's pending permission request (decision) or question (answer). " +
+				"Told too little, it answers nothing and lists what is pending. Prints what is still pending.",
 			Category:     "Thread",
 			NoKeybinding: true,
 			Args: []ArgSpec{
 				idArg,
-				{Name: "decision", Type: Enum, Enum: ThreadDecisions, Default: "allow", Positional: true,
-					Description: "allow, allow-session (allow and keep Claude's suggested rule for the session), or deny"},
-				{Name: "request", Type: String, Description: "Request id (default: the oldest pending request)"},
+				{Name: "decision", Type: Enum, Enum: ThreadDecisions, Positional: true,
+					Description: "allow, allow-session (allow and keep Claude's suggested rule for the session), or deny (required without answer)"},
+				{Name: "request", Type: String, Description: "Request id (required while several are pending)"},
 				{Name: "answer", Type: String, Description: `A question's answer: an option label (one question) or {"question": "label", ...}`},
 				{Name: "message", Type: String, FileOrStdin: true, Description: "With deny: the reason Claude sees (@<path>: read from that file, -: stdin)"},
 				{Name: "interrupt", Type: Bool, Description: "With deny: also stop the turn"},
@@ -267,14 +261,18 @@ func RegisterThread(r *Registry, b ThreadBackend) error {
 				}
 				snap := items.Msg.GetSnapshot()
 				req := a.String("request")
+				if err := respondArgs(a, snap); err != nil {
+					return Result{}, err
+				}
 				var pending *v1.ThreadPendingRequest
 				for _, p := range snap.GetPending() {
-					if req == "" || p.GetRequestId() == req {
+					if req == "" || p.GetRequestId() == req { // respondArgs: without req there is at most one
 						pending = p
 						break
 					}
 				}
-				decision := threadDecisions[a.String("decision")]
+				// An answer alone allows the question: it is what the user would choose in it.
+				decision := threadDecisions[cmp.Or(a.String("decision"), "allow")]
 				if pending == nil {
 					if req == "" {
 						// Nothing about the arguments is wrong: the command's own failure, exit 1.
@@ -283,7 +281,10 @@ func RegisterThread(r *Registry, b ThreadBackend) error {
 					// Answered or cancelled already (an agent retrying its own answer), or
 					// never this thread's.
 					if it := requestItem(snap, req); it != nil && requestResolved(it) {
-						return respondedBefore(snap, it, decision, a.String("answer"))
+						if a.Has("answer") && it.GetQuestion() == nil {
+							return Result{}, noQuestion(req, snap)
+						}
+						return respondedBefore(snap, threadName(ctx, b, id), it, decision, a.String("answer"))
 					}
 					return Result{}, InvalidArg("request", "thread %s has no request %s%s", id, req, pendingIDs(snap.GetPending()))
 				}
@@ -291,6 +292,9 @@ func RegisterThread(r *Registry, b ThreadBackend) error {
 					ThreadId: id, RequestId: pending.GetRequestId(), Decision: decision,
 					// Trimmed: a reason piped in (--message -) ends with a newline.
 					Message: strings.TrimSpace(a.String("message")), Interrupt: a.Bool("interrupt"),
+				}
+				if a.Has("answer") && !pending.GetQuestion() {
+					return Result{}, noQuestion(pending.GetRequestId(), snap)
 				}
 				if pending.GetQuestion() && msg.Decision != v1.ThreadDecision_THREAD_DECISION_DENY {
 					questions := questionTexts(snap, pending.GetItemId())
@@ -305,7 +309,7 @@ func RegisterThread(r *Registry, b ThreadBackend) error {
 					if again, lerr := b.ListItems(ctx, connect.NewRequest(&v1.ListThreadItemsRequest{ThreadId: id})); lerr == nil {
 						snap := again.Msg.GetSnapshot()
 						if it := requestItem(snap, pending.GetRequestId()); it != nil && requestResolved(it) {
-							return respondedBefore(snap, it, decision, a.String("answer"))
+							return respondedBefore(snap, threadName(ctx, b, id), it, decision, a.String("answer"))
 						}
 					}
 				}
@@ -327,10 +331,13 @@ func RegisterThread(r *Registry, b ThreadBackend) error {
 						After: res.Msg.GetItem().GetId(), Timeout: durationpb.New(respondSettle),
 					}))
 				}
+				out := ThreadResponded{Item: publicrecord.Item(res.Msg.GetItem(), true), Pending: []pageapi.PendingRequest{}}
 				if after, err := b.ListItems(ctx, connect.NewRequest(&v1.ListThreadItemsRequest{ThreadId: id})); err == nil {
-					line += "; " + stillPending(after.Msg.GetSnapshot().GetPending(), pending.GetRequestId())
+					snap := after.Msg.GetSnapshot()
+					line += "; " + stillPending(snap.GetPending(), pending.GetRequestId())
+					out.Pending = pendingRecords(snap, threadName(ctx, b, id), pending.GetRequestId())
 				}
-				return Result{Message: line, JSON: publicrecord.Item(res.Msg.GetItem(), true)}, nil
+				return Result{Message: line, JSON: out}, nil
 			},
 		},
 		Command{
@@ -359,7 +366,7 @@ func RegisterThread(r *Registry, b ThreadBackend) error {
 		threadMessageResend(b, idArg),
 		Command{
 			Name:         "thread.items",
-			JSON:         reflect.TypeFor[[]pageapi.TranscriptItem](),
+			JSON:         reflect.TypeFor[ThreadItemList](),
 			NoPalette:    true,
 			ReadOnly:     true,
 			Title:        "Show Thread Conversation",
@@ -384,7 +391,7 @@ func RegisterThread(r *Registry, b ThreadBackend) error {
 				for i, it := range snap.GetItems() {
 					items[i] = publicrecord.Item(it, a.Bool("full"))
 				}
-				return Result{Message: FormatThreadItems(snap, a.Bool("full")), JSON: items}, nil
+				return Result{Message: FormatThreadItems(snap, a.Bool("full")), JSON: ThreadItemList{Items: items}}, nil
 			},
 		},
 		Command{
@@ -463,6 +470,53 @@ func RegisterThread(r *Registry, b ThreadBackend) error {
 		threadUnsubscribe(b),
 		threadSubscriptions(r, b),
 	)
+}
+
+// respondArgs refuses thread.respond's args that do not say what to answer, or how: nothing is
+// answered by a default, since what is pending may not be what the caller has in mind. Its error
+// lists what is pending in snap, each with the line that answers it.
+func respondArgs(a Args, snap *v1.ThreadItemsSnapshot) error {
+	refuse := func(arg, format string, args ...any) error {
+		return InvalidArg(arg, "%s%s", fmt.Sprintf(format, args...), listed(pendingLines(snap)))
+	}
+	decision, pending := a.String("decision"), snap.GetPending()
+	switch {
+	case len(pending) == 0 && a.String("request") == "":
+		return nil // the caller says so
+	case decision != "deny" && a.Has("message"):
+		return refuse("message", "--message is the reason of a deny and never allows a request: give deny with it, or leave it out")
+	case decision != "deny" && a.Bool("interrupt"):
+		return refuse("interrupt", "--interrupt goes only with deny")
+	case decision == "deny" && a.Has("answer"):
+		return refuse("answer", "give deny or --answer, not both")
+	case decision == "" && !a.Has("answer"):
+		return refuse("decision", "say what to answer: allow, allow-session or deny, or --answer for a question")
+	case a.String("request") == "" && len(pending) > 1:
+		return refuse("request", "%d requests are pending: name the one to answer with --request", len(pending))
+	}
+	return nil
+}
+
+// noQuestion refuses an answer to request, which asks for a permission.
+func noQuestion(request string, snap *v1.ThreadItemsSnapshot) error {
+	return InvalidArg("answer", "request %s is a permission and takes no --answer: give allow, allow-session or deny%s", request, listed(pendingLines(snap)))
+}
+
+// listed are lines under a message; "" for none.
+func listed(lines []string) string {
+	if len(lines) == 0 {
+		return ""
+	}
+	return "\n" + strings.Join(lines, "\n")
+}
+
+// threadName is the name of thread id, "" when it has none or cannot be read.
+func threadName(ctx context.Context, b ThreadBackend, id string) string {
+	res, err := b.Get(ctx, connect.NewRequest(&v1.GetThreadRequest{Id: id}))
+	if err != nil {
+		return ""
+	}
+	return res.Msg.GetThread().GetName()
 }
 
 // sendNext is what thread.send tells its caller to do next about message n to thread

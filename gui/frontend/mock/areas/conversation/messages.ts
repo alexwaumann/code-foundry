@@ -21,7 +21,7 @@ import { callerThread, givenArg, goQuote } from "../../invoke";
 import { MODELS } from "../../models";
 import { oneLine } from "../../thread";
 import type { World } from "../../world";
-import { answeredLine, describeRequest, parseAnswers, pendingIds, questionTexts, requestItem, requestResolved, respondedBefore, stillPending, threadLabel, askingThread, type ItemInit } from "./format";
+import { answeredLine, describeRequest, parseAnswers, pendingIds, pendingLines, pendingRecords, questionTexts, requestItem, requestResolved, respondedBefore, stillPending, threadLabel, askingThread, type ItemInit } from "./format";
 import { removedError } from "../lifecycleWords";
 import { plainResult } from "./rpc";
 import { threadRecord, transcriptItem } from "../../publicRecords";
@@ -210,9 +210,9 @@ export function messageCommands(world: World): CommandEntry[] {
         else if (!wait && n > 0n) sent += `; ${sendNext(world, caller, id, n)}`;
         const out = { item: transcriptItem(item, true) };
         if (!wait) return plainResult(sent, out);
-        // ThreadSent: the message, and with wait the thread once it settled.
+        // ThreadSent: the message, and with wait thread.wait's fields.
         const settled = await waitThread(world, { id, until: "settled", after: item.id ?? "", limitMs: limit, what: `${sent}; `, by }, undefined);
-        return { ...settled, resultJson: JSON.stringify({ ...out, thread: JSON.parse(settled.resultJson) as unknown }) };
+        return { ...settled, resultJson: JSON.stringify({ ...out, ...(JSON.parse(settled.resultJson) as object) }) };
       },
     }),
     verb("thread.compact", {
@@ -263,6 +263,7 @@ export function messageCommands(world: World): CommandEntry[] {
       when: hasThread,
       run: (_ctx, a) => {
         const id = a.id ?? "";
+        // An answer alone allows the question.
         const decision = (a.decision || "allow") as "allow" | "allow-session" | "deny";
         const req = a.request ?? "";
         const message = trimSpace(a.message ?? "");
@@ -270,24 +271,27 @@ export function messageCommands(world: World): CommandEntry[] {
         world.thread(id);
         const items = logs.itemsOf(id);
         const pendingList = logs.pendingOf(id);
+        respondArgs(a, pendingLines(id, items, pendingList));
         const pending = pendingList.find((p) => req === "" || p.requestId === req);
         if (!pending) {
           // Nothing about the arguments is wrong: the command's own failure, exit 1.
           if (req === "") throw new CommandError("unavailable", `thread ${id} has no pending request`, true);
           const it = requestItem(items, req);
           if (it && requestResolved(it)) {
+            if (a.answer !== undefined && it.payload?.case !== "question") throw noQuestion(req, pendingLines(id, items, pendingList));
             const r = respondedBefore(items, pendingList, it, decision, a.answer ?? "");
-            return plainResult(r.message, transcriptItem(r.item, true));
+            return plainResult(r.message, { item: transcriptItem(r.item, true), pending: pendingRecords(world.thread(id), items, pendingList, req) });
           }
           throw new CommandError("invalid", `thread ${id} has no request ${req}${pendingIds(pendingList)}`);
         }
+        if (a.answer !== undefined && !pending.question) throw noQuestion(pending.requestId ?? "", pendingLines(id, items, pendingList));
         let answers: Record<string, string> = {};
         if (pending.question && decision !== "deny") answers = parseAnswers(a.answer ?? "", questionTexts(items, pending.itemId ?? ""));
         const it = logs.respond(id, pending.requestId ?? "", decision, answers, message, a.interrupt === "true");
         let line = `${pending.summary ?? ""}: ${describeRequest(it)}`;
         if (it.payload?.case === "question" && Object.keys(it.payload.value.answers ?? {}).length > 0) line = answeredLine(it.payload.value.answers ?? {});
         line += `; ${stillPending(logs.pendingOf(id), pending.requestId ?? "")}`;
-        return plainResult(line, transcriptItem(it, true));
+        return plainResult(line, { item: transcriptItem(it, true), pending: pendingRecords(world.thread(id), logs.itemsOf(id), logs.pendingOf(id), pending.requestId ?? "") });
       },
     }),
     verb("thread.set-model", {
@@ -329,6 +333,23 @@ export function messageCommands(world: World): CommandEntry[] {
       },
     }),
   ];
+}
+
+/** respondArgs: refuses thread.respond's args that do not say what to answer, or how; lines are what is pending. */
+function respondArgs(a: Record<string, string>, lines: string[]): void {
+  const refuse = (why: string) => new CommandError("invalid", [why, ...lines].join("\n"));
+  const deny = a.decision === "deny", answer = a.answer !== undefined;
+  if (lines.length === 0 && !a.request) return;
+  if (!deny && a.message !== undefined) throw refuse("--message is the reason of a deny and never allows a request: give deny with it, or leave it out");
+  if (!deny && a.interrupt === "true") throw refuse("--interrupt goes only with deny");
+  if (deny && answer) throw refuse("give deny or --answer, not both");
+  if (!a.decision && !answer) throw refuse("say what to answer: allow, allow-session or deny, or --answer for a question");
+  if (!a.request && lines.length > 1) throw refuse(`${String(lines.length)} requests are pending: name the one to answer with --request`);
+}
+
+/** noQuestion: an answer to a request that asks for a permission. */
+function noQuestion(request: string, lines: string[]): CommandError {
+  return new CommandError("invalid", [`request ${request} is a permission and takes no --answer: give allow, allow-session or deny`, ...lines].join("\n"));
 }
 
 /** onTurn: working, or asking within its turn. */

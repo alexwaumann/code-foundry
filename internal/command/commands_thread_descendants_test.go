@@ -134,7 +134,7 @@ func TestThreadReportsDescendants(t *testing.T) {
 	if res.Message != want {
 		t.Errorf("output =\n%s\nwant\n%s", res.Message, want)
 	}
-	reports := res.JSON.([]command.ReportedThread)
+	reports := res.JSON.(command.ReportedThreadList).Items
 	var depths []int32
 	for _, r := range reports {
 		if r.Depth == nil {

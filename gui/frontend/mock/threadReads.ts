@@ -9,7 +9,7 @@ import { create } from "@bufbuild/protobuf";
 import {
   CheckPlacementResponseSchema, SnoozeEventsResponseSchema, ThreadCheckoutsResponseSchema, ThreadSchema,
 } from "../src/gen/codefoundry/v1/thread_lifecycle_pb";
-import { McpStatusResponseSchema, SlashCommandsResponseSchema, ThreadAgentRunSchema, ThreadItemSchema } from "../src/gen/codefoundry/v1/thread_pb";
+import { McpStatusResponseSchema, SlashCommandsResponseSchema, ThreadAgentRunSchema } from "../src/gen/codefoundry/v1/thread_pb";
 import { ListPromptsRequestSchema, ListPromptsResponseSchema, PromptScope } from "../src/gen/codefoundry/v1/thread_prompts_pb";
 import { SearchInclude, SearchThreadsRequestSchema, SearchThreadsResponseSchema } from "../src/gen/codefoundry/v1/thread_search_pb";
 import { mcpStatusStarted } from "./areas/conversation/mcp";
@@ -23,7 +23,7 @@ import { pageReadFailed, pageReadRefused } from "./pageReadFailed";
 import type { PageRead } from "./pageReads";
 import { declaredValue } from "./pageResults";
 import { listPrompts } from "./prompts";
-import { cut, KINDS, list, MAX_PAGE, MAX_TOOL_TEXT, message, nameValues, number, removedRecord, strings, subscriptionRecord, text, threadRequest, threadSummary, tokens, transcriptItem, type Json } from "./publicRecords";
+import { cut, KINDS, list, MAX_PAGE, MAX_TOOL_TEXT, message, nameValues, number, removedRecord, strings, pendingRequest, subscriptionRecord, text, threadSummary, tokens, transcriptItem, type Json } from "./publicRecords";
 import { registerReads } from "./readRegistry";
 import { searchThreads } from "./search";
 import { builtinSlashCommandsFixture } from "./slashCommands";
@@ -149,13 +149,7 @@ function pending({ world, args }: PageRead) {
   const id = text(args.id).trim();
   const requests = (id ? [threadOf(world, id)] : [...world.threads.values()]).flatMap((t) => {
     const { items, pending: waiting } = world.logs.snapshotValue(t.id);
-    return items.flatMap((it) => {
-      const p = it.payload;
-      if (p?.case !== "permission" && p?.case !== "question") return [];
-      const m = message(ThreadItemSchema, it), r = m[p.case] as Json;
-      if (r.state !== "pending") return [];
-      return [{ ...threadRequest(p.case, r, false), threadId: t.id, threadName: t.name, itemId: it.id, createdAt: text(m.createdAt), summary: waiting.find((w) => w.itemId === it.id)?.summary ?? "" }];
-    });
+    return items.flatMap((it) => pendingRequest(t, it, waiting.find((w) => w.itemId === it.id)?.summary ?? "") ?? []);
   });
   return { requests: requests.sort((a, b) => a.createdAt.localeCompare(b.createdAt)) };
 }

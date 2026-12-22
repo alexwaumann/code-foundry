@@ -144,7 +144,7 @@ beforeEach(() => {
   card.refusals.clear();
   useComposeStore.setState({ drafts: {}, refs: {}, preview: null });
   settings({});
-  daemon.handlers.set("thread.new", () => ({ message: "", resultJson: JSON.stringify({ id: "s-new-1" }) }));
+  daemon.handlers.set("thread.new", () => ({ message: "", resultJson: JSON.stringify({ thread: { id: "s-new-1" }, reused: false }) }));
 });
 
 afterEach(() => {
@@ -378,7 +378,7 @@ describe("the composer's project set", () => {
     // After the Create the daemon's hints repeat the lines shown above: no toast says them again.
     // (CreateThreadResponse.hints, in lib/collisionHints hintLine's words.)
     const hints = ["sketches @ main is also open in Busy one"];
-    daemon.handlers.set("thread.new", () => ({ message: "", resultJson: JSON.stringify({ id: "s-new-1" }), warnings: hints }));
+    daemon.handlers.set("thread.new", () => ({ message: "", resultJson: JSON.stringify({ thread: { id: "s-new-1" }, reused: false }), warnings: hints }));
     await sendPrompt("Pair on the parser");
     expect(invocationsOf("thread.new")).toHaveLength(1);
     expect(useUiStore.getState().selection).toEqual({ kind: "thread", id: "s-new-1" });

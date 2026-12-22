@@ -82,7 +82,7 @@ describe("a failed start and the Work in picker (compose.spec.ts)", () => {
   it("the refusal shows, the draft stays editable; Project folder drops the base; editing clears the error; the send works in the folder", async () => {
     daemon.handlers.set("thread.new", (inv) => {
       if (inv.args.prompt?.includes("FAIL")) throw refuse("create worktree: git fetch origin main: exit status 128");
-      return { message: "", resultJson: JSON.stringify({ id: "s-new-1" }) };
+      return { message: "", resultJson: JSON.stringify({ thread: { id: "s-new-1" }, reused: false }) };
     });
     composeIn("repo-cf");
     render(<SelectedComposer />);
@@ -254,7 +254,7 @@ describe("sending in the background (docs/notes/instant-threads-4-composer.md)",
   });
 
   it("no hints in the reply toast nothing, and the thread opens", async () => {
-    daemon.handlers.set("thread.new", () => ({ message: "", resultJson: JSON.stringify({ id: "s-new" }), warnings: [] }));
+    daemon.handlers.set("thread.new", () => ({ message: "", resultJson: JSON.stringify({ thread: { id: "s-new" }, reused: false }), warnings: [] }));
     composeIn("repo-cf");
     render(<SelectedComposer />);
     await settle();
