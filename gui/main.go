@@ -190,7 +190,10 @@ func main() {
 	app.OnShutdown(duck.close)
 	hold := newMacHoldService(log, duck)
 	go hold.run(watchCtx)
-	go watchHostIntents(watchCtx, daemonService.connect, askAccessibility, log)
+	// The commands that only this process can carry out (hostintents.go).
+	go watchHostIntents(watchCtx, daemonService.connect, hostIntents{
+		viewDictationAllow: askAccessibility,
+	}, log)
 	// The input devices (inputs.go): the settings row follows them.
 	inputs := newInputReporter(&coreAudioInputs{}, p.InputNames(), log)
 	go inputs.run(watchCtx)

@@ -11,8 +11,14 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/client"
 )
 
-// viewDictationAllow is command.ViewDictationAllow.
+// The ShowView names the host acts on: command.ViewDictationAllow (the host does not link the
+// command package, which brings every store with it).
 const viewDictationAllow = "dictation.allow"
+
+// hostIntents is what the host does, by ShowView name. A command that only the host can carry
+// out emits a ShowView of its own and has an entry here (main.go). Each runs on the watcher's
+// goroutine, so it returns at once.
+type hostIntents map[string]func()
 
 // intentRetry is how long the watcher waits before reconnecting to the daemon.
 const intentRetry = 2 * time.Second
@@ -34,11 +40,11 @@ type hostIntentWatcher struct {
 	open  func(ctx context.Context) (intentStream, error)
 	log   *slog.Logger
 	retry time.Duration
-	allow func()
+	do    hostIntents
 }
 
 // watchHostIntents runs the watcher until ctx ends, reconnecting when the daemon restarts.
-func watchHostIntents(ctx context.Context, connectDaemon func(context.Context) (*client.Client, error), allow func(), log *slog.Logger) {
+func watchHostIntents(ctx context.Context, connectDaemon func(context.Context) (*client.Client, error), do hostIntents, log *slog.Logger) {
 	w := hostIntentWatcher{
 		open: func(ctx context.Context) (intentStream, error) {
 			c, err := connectDaemon(ctx)
@@ -49,7 +55,7 @@ func watchHostIntents(ctx context.Context, connectDaemon func(context.Context) (
 		},
 		log:   log,
 		retry: intentRetry,
-		allow: allow,
+		do:    do,
 	}
 	w.run(ctx)
 }
@@ -76,9 +82,10 @@ func (w *hostIntentWatcher) once(ctx context.Context) error {
 	}
 	defer func() { _ = stream.Close() }()
 	for stream.Receive() {
-		if stream.Msg().GetShowView().GetName() == viewDictationAllow {
-			w.log.Info("dictation: asking for Accessibility")
-			w.allow()
+		name := stream.Msg().GetShowView().GetName()
+		if do := w.do[name]; do != nil {
+			w.log.Info("a command for the host", "name", name)
+			do()
 		}
 	}
 	return stream.Err()
