@@ -11,7 +11,8 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// What opens in the user's other apps, and what does not: no page names a program.
+// What opens in the user's other apps, and what does not: a page names no program but an
+// editor that the app found (desktop's TestOpenEditorApp).
 func TestOtherApps(t *testing.T) {
 	p, _ := openPages(t)
 	apps := p.d.Desktop.(*desktoptest.Fake)
@@ -35,7 +36,8 @@ func TestOtherApps(t *testing.T) {
 		{"editor.open", args{"path": notes + "/key"}, "", pageapi.Invalid, "keys and Code Foundry's own data may not be read"},
 		{"editor.open", args{"path": "/etc/hosts"}, "", pageapi.Invalid, "outside"},
 		{"editor.open", args{"path": file, "line": 0}, "", pageapi.Invalid, "line"},
-		{"editor.open", args{"path": file, "app": "com.apple.Terminal"}, "", pageapi.Invalid, "app"},
+		{"editor.open", args{"path": file, "app": "dev.zed.Zed"}, "OpenEditor " + repo + " " + file + ":0 app=dev.zed.Zed", "", ""},
+		{"editor.open", args{"path": file, "app": 7}, "", pageapi.Invalid, "app"},
 		{"file.reveal", args{"path": file}, "Reveal " + repo + " " + file, "", ""},
 		{"file.reveal", args{"path": notes}, "Reveal " + notes, "", ""},
 		{"file.reveal", args{"path": notes + "/none"}, "", pageapi.NotFound, "there is nothing at"},

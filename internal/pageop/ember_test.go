@@ -87,9 +87,6 @@ func (f *fakeEmber) ReadArchive(string, int) (ember.ArchivePage, error) {
 	next := 1
 	return ember.ArchivePage{Messages: []ember.ArchiveMessage{{AtMs: 1000, User: true, Text: "before"}}, NextOffset: &next}, nil
 }
-func (f *fakeEmber) CountReset(context.Context) (ember.ResetReview, error) {
-	return ember.ResetReview{Messages: 3, Blockers: []ember.ResetBlocker{{Title: "Busy", Detail: "a thread works", ThreadID: "s-w"}}}, nil
-}
 
 func at(sec int64) time.Time { return time.Unix(sec, 0) }
 
@@ -171,7 +168,6 @@ func TestEmberReads(t *testing.T) {
 		{"ember.task.versions", `{"id":"t-1"}`, []string{`{"items":[{"taskId":"t-1","version":2,"updatedAt":"1970-01-01T00:00:01.500Z","title":"One"}]}`}},
 		{"ember.archive.list", `{}`, []string{`{"items":[{"id":"A","archivedAt":"1970-01-01T00:00:02Z","messages":1}]}`}},
 		{"ember.archive.read", `{"id":"A"}`, []string{`{"items":[{"createdAt":"1970-01-01T00:00:01Z","user":true,"text":"before"}],"more":true,"next":"1.A"}`}},
-		{"ember.reset.review", `{}`, []string{`"messages":3`, `"blockers":[{"title":"Busy","detail":"a thread works","threadId":"s-w"}]`}},
 	} {
 		got := told(m.ReadArtifactResource(t.Context(), tc.op, tc.args))
 		for _, want := range tc.want {
@@ -192,7 +188,7 @@ func TestEmberKeepsThreadsOut(t *testing.T) {
 		"ember.status": everyone, "ember.board": everyone, "ember.task.get": everyone,
 		"ember.request.list": hers, "ember.request.messages": hers, "ember.followup.list": hers, "ember.recall": hers, "ember.memory.list": hers,
 		"ember.task.versions": hers, "ember.task.version": hers, "ember.task.version.file": hers,
-		"ember.archive.list": users, "ember.archive.read": users, "ember.reset.review": users,
+		"ember.archive.list": users, "ember.archive.read": users,
 	} {
 		args := map[string]string{
 			"ember.task.get": `{"id":"t-1"}`, "ember.task.versions": `{"id":"t-1"}`, "ember.task.version": `{"id":"t-1","version":2}`,

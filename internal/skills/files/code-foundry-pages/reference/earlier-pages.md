@@ -107,6 +107,11 @@ these changes. It gets no message above it: `code-foundry page.check <path>` nam
 | `cf.run` of `theme.show`, `memory.show`, `layout.show`, `ember.task.show`, `ember.request.show` | The same with `get`, and the theme's `id` |
 | `cf.run` of `usage.show`, `thread.placement.check`, `plugin.env`, `worktree.editors`, `skill.browse`, `settings.path` | `cf.read` of `thread.usage`, `thread.placement`, `plugin.environment`, `editor.list`, `skill.search`, `settings.file` |
 | `cf.run` of `thread.items`, `plugin.threads`, `plugin.terminals` | `cf.read` of `thread.transcript`, of `thread.list` and `terminal.list` with a `plugin` |
+| `pr.github.open`, `pr.link.open`, `pr.search.open` | `cf.invoke("url.open", {url})`: a pull request's `url`, the link, the `searchUrl` of the dashboard's list |
+| `pr.link.copy`, `pr.branch.copy` | `cf.copyText(text)`: the pull request's `url`, its `head.branch` |
+| `search.activity` | `search.recent`: the `state` and `unseen` of its `items` |
+| `ember.reset.review`, `thread.pull-request-owner` | Nothing: only the app has a use for them |
+| `bundle` of `editor.icon` | `app` |
 | `status` of a search, a subagent (`thread.agents`), a tool call, an MCP server, a step of a thread's `setup` and a notification; `unseenStatus` | `state`, `unseenState`. A thread, its report, a changed file and a check keep `status` |
 | `at` of a report, of Ember's messages and records and of a plugin's log line; `sentAt` of a prompt, `itemCreatedAt` of a search's hit | `createdAt`. An archive of Ember's has `archivedAt`, its use `lastUsedAt` |
 | `reportStatus`, `reportSummary`, `reportAt` of a thread on Ember's board | `report`, as `thread.get` has it |

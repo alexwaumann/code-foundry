@@ -40,9 +40,6 @@ func init() {
 	provide(func(d Deps) plugin.Provider {
 		return plugin.OneShot(pageapi.EmberArchiveRead, emberArchiveRead{emberForUser{d}})
 	})
-	provide(func(d Deps) plugin.Provider {
-		return plugin.OneShot(pageapi.EmberResetReview, emberResetReview{emberForUser{d}})
-	})
 }
 
 // emberMemoryList is what Ember remembers.
@@ -272,19 +269,4 @@ func (p emberArchiveRead) Read(_ context.Context, a pageapi.EmberArchiveArgs) (p
 		out.Items, out.More, out.Next = out.Items[:n:n], true, cursor(from+n, a.ID)
 	}
 	return out, nil
-}
-
-// emberResetReview is what a reset would clear.
-type emberResetReview struct{ emberForUser }
-
-func (emberResetReview) Normalize(*pageapi.None) error { return nil }
-
-// Read never has the token that the app's own review gives: with it whoever reads this could
-// reset Ember.
-func (p emberResetReview) Read(ctx context.Context, _ pageapi.None) (pageapi.EmberResetSummary, error) {
-	r, err := p.Ember.CountReset(ctx)
-	if err != nil {
-		return pageapi.EmberResetSummary{}, emberError(err)
-	}
-	return publicrecord.EmberResetSummary(r), nil
 }

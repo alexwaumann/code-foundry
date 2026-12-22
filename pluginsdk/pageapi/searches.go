@@ -9,8 +9,6 @@ var (
 	SearchGet = watch[SearchArgs, SearchEntry]("search.get", AnyPage, "One search: what the agent does, what it has found and its answer. A watch of one that runs follows it step by step, at most ten times a second. It is not-found once the user removes it.")
 	// SearchRecent is search.recent.
 	SearchRecent = watch[None, SearchHistory]("search.recent", AnyPage, "The user's last 50 searches, newest first, each as search.get has it. One that runs moves with each of its steps: select what you show.")
-	// SearchActivity is search.activity.
-	SearchActivity = watch[None, SearchActivityState]("search.activity", AnyPage, "Whether the agent searches now, and whether a result waits that the user has not seen. A step or a hit of a search does not move it.")
 )
 
 // SearchArgs name one search.
@@ -102,13 +100,4 @@ type SearchStep struct {
 	ThreadName  string         `json:"threadName,omitempty"`
 	FromOrdinal int            `json:"fromOrdinal,omitempty" doc:"The first message that it read."`
 	ToOrdinal   int            `json:"toOrdinal,omitempty"`
-}
-
-// SearchActivityState is search.activity's result.
-type SearchActivityState struct {
-	Running     int         `json:"running" doc:"How many searches run."`
-	RunningID   string      `json:"runningId,omitempty" doc:"The newest of them."`
-	UnseenID    string      `json:"unseenId,omitempty" doc:"The one that ended last and that the user has not looked at."`
-	UnseenState SearchState `json:"unseenState,omitempty"`
-	UnseenHits  int         `json:"unseenHits"`
 }

@@ -475,13 +475,14 @@ EditorApp.BundleID string `json:"bundleId"`
 EditorApp.Name string `json:"name"`
 EditorApp.Path string `json:"path"`
 type EditorIconArgs struct
-EditorIconArgs.Bundle string `json:"bundle"`
+EditorIconArgs.App string `json:"app"`
 type EditorListArgs struct
 EditorListArgs.Refresh bool `json:"refresh,omitempty"`
 type EditorListResult struct
 EditorListResult.Items []EditorApp `json:"items"`
 type EditorOpenArgs struct
 EditorOpenArgs embeds FileTarget
+EditorOpenArgs.App string `json:"app,omitempty"`
 EditorOpenArgs.Line int `json:"line,omitempty" min:"1"`
 type EmberArchive struct
 EmberArchive.ArchivedAt time.Time `json:"archivedAt,omitzero"`
@@ -666,22 +667,6 @@ EmberRequestListArgs.To string `json:"to,omitempty"`
 type EmberRequestListResult struct
 EmberRequestListResult.Items []EmberRequest `json:"items"`
 EmberRequestListResult.More bool `json:"more"`
-type EmberResetBlocker struct
-EmberResetBlocker.Detail string `json:"detail"`
-EmberResetBlocker.ThreadID string `json:"threadId,omitempty"`
-EmberResetBlocker.Title string `json:"title"`
-type EmberResetSummary struct
-EmberResetSummary.Blockers []EmberResetBlocker `json:"blockers"`
-EmberResetSummary.Enabled bool `json:"enabled"`
-EmberResetSummary.FollowUps int `json:"followUps"`
-EmberResetSummary.Memories int `json:"memories"`
-EmberResetSummary.Messages int `json:"messages"`
-EmberResetSummary.Proposals int `json:"proposals"`
-EmberResetSummary.Questions int `json:"questions"`
-EmberResetSummary.Requests int `json:"requests"`
-EmberResetSummary.Tasks int `json:"tasks"`
-EmberResetSummary.ThreadID string `json:"threadId,omitempty"`
-EmberResetSummary.Timers int `json:"timers"`
 type EmberSearchArgs struct
 EmberSearchArgs.After string `json:"after,omitempty"`
 EmberSearchArgs.From string `json:"from,omitempty"`
@@ -1311,9 +1296,6 @@ PRFileArgs.Path string `json:"path"`
 type PRImageArgs struct
 PRImageArgs embeds PullRequestTarget
 PRImageArgs.URL string `json:"url"`
-type PRLinkOpenArgs struct
-PRLinkOpenArgs embeds PullRequestTarget
-PRLinkOpenArgs.URL string `json:"url"`
 type PRMergeArgs struct
 PRMergeArgs embeds PullRequestTarget
 PRMergeArgs.DeleteBranch bool `json:"deleteBranch,omitempty"`
@@ -1332,8 +1314,6 @@ PRReviewRequestArgs.Requested *bool `json:"requested,omitempty"`
 type PRReviewersArgs struct
 PRReviewersArgs embeds PullRequestTarget
 PRReviewersArgs.Query string `json:"query,omitempty"`
-type PRSearchOpenArgs struct
-PRSearchOpenArgs.Kind ProjectSearch `json:"kind"`
 type PRThreadTaskArgs struct
 PRThreadTaskArgs embeds PullRequestTarget
 PRThreadTaskArgs.Kind PullRequestTaskKind `json:"kind"`
@@ -1668,10 +1648,6 @@ ProjectRefs.Items []GitRef `json:"items"`
 ProjectRefs.More bool `json:"more"`
 ProjectRefs.Next string `json:"next,omitempty"`
 ProjectRefs.Total int `json:"total"`
-type ProjectSearch string
-ProjectSearch has "open"
-ProjectSearch has "merged"
-func (ProjectSearch) Values() []string
 type ProjectSummary struct
 ProjectSummary.DefaultBranch string `json:"defaultBranch,omitempty"`
 ProjectSummary.Error string `json:"error,omitempty"`
@@ -1810,11 +1786,6 @@ PullRequestLabel.Name string `json:"name"`
 type PullRequestLabels struct
 PullRequestLabels.Items []PullRequestLabel `json:"items"`
 PullRequestLabels.More bool `json:"more"`
-type PullRequestOwner struct
-PullRequestOwner.ThreadID string `json:"threadId"`
-type PullRequestOwnerArgs struct
-PullRequestOwnerArgs embeds PullRequestTarget
-PullRequestOwnerArgs.ID string `json:"id"`
 type PullRequestReviewThread struct
 PullRequestReviewThread.Comments PullRequestComments `json:"comments"`
 PullRequestReviewThread.ID string `json:"id"`
@@ -1975,12 +1946,6 @@ type Reviews struct
 Reviews.Items []Review `json:"items"`
 Reviews.More bool `json:"more"`
 Reviews.Total *int32 `json:"total,omitempty"`
-type SearchActivityState struct
-SearchActivityState.Running int `json:"running"`
-SearchActivityState.RunningID string `json:"runningId,omitempty"`
-SearchActivityState.UnseenHits int `json:"unseenHits"`
-SearchActivityState.UnseenID string `json:"unseenId,omitempty"`
-SearchActivityState.UnseenState SearchState `json:"unseenState,omitempty"`
 type SearchArgs struct
 SearchArgs.ID string `json:"id"`
 type SearchEntry struct
@@ -3074,7 +3039,6 @@ var EmberMemoryList = watch[None, EmberMemoryListResult]("ember.memory.list", An
 var EmberRecall = read[EmberRecallArgs, EmberRecallResult]("ember.recall", AnyPage)
 var EmberRequestList = watch[EmberRequestListArgs, EmberRequestListResult]("ember.request.list", AnyPage)
 var EmberRequestMessages = watch[EmberSearchArgs, EmberMessagePage]("ember.request.messages", AnyPage)
-var EmberResetReview = read[None, EmberResetSummary]("ember.reset.review", AnyPage)
 var EmberStatus = watch[None, EmberState]("ember.status", AnyPage)
 var EmberTask = watch[EmberTaskArgs, EmberTaskSummary]("ember.task.get", AnyPage)
 var EmberTaskVersion = read[EmberVersionArgs, EmberVersionFiles]("ember.task.version", AnyPage)
@@ -3106,7 +3070,6 @@ var NotificationGet = watch[NotificationArgs, Notification]("notification.get", 
 var NotificationList = watch[NotificationListArgs, Notifications]("notification.list", AnyPage)
 var PRAutoMerge = action[PRAutoMergeArgs, None]("pr.auto-merge", AnyPage)
 var PRBranch = watch[PRBranchArgs, BranchPullRequests]("pr.branch", AnyPage)
-var PRBranchCopy = navigation[PullRequestRevision, None]("pr.branch.copy", AnyPage)
 var PRCheckbox = action[PRCheckboxArgs, None]("pr.checkbox", AnyPage)
 var PRChecks = watch[PRChecksArgs, PullRequestChecks]("pr.checks", AnyPage)
 var PRClose = action[PullRequestTarget, None]("pr.close", AnyPage)
@@ -3118,10 +3081,7 @@ var PRDiffShow = navigation[PRDiffShowArgs, NavigationResult]("pr.diff.show", An
 var PRDraft = action[PullRequestTarget, None]("pr.draft", AnyPage)
 var PRFile = readFixed[PRFileArgs, PullRequestFile]("pr.file", AnyPage)
 var PRGet = watch[PullRequestTarget, PullRequest]("pr.get", AnyPage)
-var PRGithubOpen = navigation[PullRequestTarget, None]("pr.github.open", AnyPage)
 var PRImage = read[PRImageArgs, PullRequestImage]("pr.image", AnyPage)
-var PRLinkCopy = navigation[PullRequestTarget, None]("pr.link.copy", AnyPage)
-var PRLinkOpen = navigation[PRLinkOpenArgs, None]("pr.link.open", AnyPage)
 var PRMerge = action[PRMergeArgs, *MergeOutcome]("pr.merge", AnyPage)
 var PRReady = action[PullRequestTarget, None]("pr.ready", AnyPage)
 var PRRefresh = action[PullRequestTarget, None]("pr.refresh", AnyPage)
@@ -3130,7 +3090,6 @@ var PRRevert = action[PullRequestTarget, *RevertOutcome]("pr.revert", AnyPage)
 var PRReview = action[PRReviewArgs, *ReviewOutcome]("pr.review", AnyPage)
 var PRReviewRequest = action[PRReviewRequestArgs, None]("pr.review.request", AnyPage)
 var PRReviewers = watch[PRReviewersArgs, ReviewerCandidates]("pr.reviewers", AnyPage)
-var PRSearchOpen = navigation[PRSearchOpenArgs, None]("pr.search.open", AnyPage)
 var PRShow = navigation[PullRequestTarget, NavigationResult]("pr.show", AnyPage)
 var PRThreadAsk = navigation[PullRequestTarget, None]("pr.thread.ask", AnyPage)
 var PRThreadExplain = navigation[PullRequestTarget, None]("pr.thread.explain", AnyPage)
@@ -3153,7 +3112,6 @@ var ProjectPublishOwners = read[PublishOwnersArgs, PublishOwners]("project.publi
 var RepoActivity = watch[RepoArgs, RepositoryActivity]("repo.activity", AnyPage)
 var RepoGet = read[RepoArgs, GitHubRepository]("repo.get", AnyPage)
 var RepoSearch = read[RepoSearchArgs, GitHubRepositories]("repo.search", AnyPage)
-var SearchActivity = watch[None, SearchActivityState]("search.activity", AnyPage)
 var SearchGet = watch[SearchArgs, SearchEntry]("search.get", AnyPage)
 var SearchRecent = watch[None, SearchHistory]("search.recent", AnyPage)
 var SettingsFile = watch[None, SettingsFileState]("settings.file", AnyPage)
@@ -3186,7 +3144,6 @@ var ThreadPending = watch[ThreadPendingArgs, PendingRequests]("thread.pending", 
 var ThreadPin = action[ThreadPinArgs, None]("thread.pin", LinkedThread)
 var ThreadPlacement = read[ThreadPlacementArgs, PlacementReport]("thread.placement", AnyPage)
 var ThreadPrompts = read[ThreadPromptsArgs, PromptList]("thread.prompts", AnyPage)
-var ThreadPullRequestOwner = read[PullRequestOwnerArgs, PullRequestOwner]("thread.pull-request-owner", AnyPage)
 var ThreadRemoved = watch[None, RemovedThreads]("thread.removed", AnyPage)
 var ThreadRename = action[ThreadRenameArgs, None]("thread.rename", LinkedThread)
 var ThreadSearch = read[ThreadSearchArgs, ThreadSearchResult]("thread.search", AnyPage)

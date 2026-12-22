@@ -64,7 +64,6 @@ export type WatchName =
   | "project.get"
   | "project.list"
   | "repo.activity"
-  | "search.activity"
   | "search.get"
   | "search.recent"
   | "settings.file"
@@ -146,7 +145,6 @@ export type PrefetchName =
   | "project.get"
   | "project.list"
   | "repo.activity"
-  | "search.activity"
   | "search.get"
   | "search.recent"
   | "settings.file"
@@ -235,10 +233,10 @@ export interface ReadTypes {
   "dictation.status": [Record<string, never>, DictationSummary];
   /** The icon of one of them, or of Finder. An editor whose icon cannot be read is not-found. */
   "editor.icon": [{
-    /** The app's bundle id, as editor.list gives it, or com.apple.finder. */
-    bundle: string;
+    /** Its bundle id, as editor.list gives it, or com.apple.finder. */
+    app: string;
   }, AppIcon];
-  /** The editors installed on this Mac that the app can open a folder or a file in. */
+  /** The editors installed on this Mac, which editor.open can open a file or a folder in. */
   "editor.list": [{
     /** Looks again, for one that was installed since the app last looked. Only when the user asks for it. */
     refresh?: boolean;
@@ -327,8 +325,6 @@ export interface ReadTypes {
     /** next of the page before, with the same other arguments: the older ones that match. */
     after?: string;
   }, EmberMessagePage];
-  /** What resetting Ember would clear, and what has to end before it can. Only the user resets it, in Settings. */
-  "ember.reset.review": [Record<string, never>, EmberResetSummary];
   /** Whether Ember is on, how full its chat is, how many tasks it has in each state and what keeping its memory has cost. contextTokens moves at the end of every turn. */
   "ember.status": [Record<string, never>, EmberState];
   /** One of Ember's tasks, as ember.board has it. */
@@ -644,8 +640,6 @@ export interface ReadTypes {
     /** What GitHub's search takes: words, or a qualifier such as org:name. */
     query: string;
   }, GitHubRepositories];
-  /** Whether the agent searches now, and whether a result waits that the user has not seen. A step or a hit of a search does not move it. */
-  "search.activity": [Record<string, never>, SearchActivityState];
   /** One search: what the agent does, what it has found and its answer. A watch of one that runs follows it step by step, at most ten times a second. It is not-found once the user removes it. */
   "search.get": [{
     /** As search.recent gives it. */
@@ -779,14 +773,6 @@ export interface ReadTypes {
     /** At most this many, up to 200. 50 if left out. */
     limit?: number;
   }, PromptList];
-  /** Which thread a pull request of a thread comes from: itself, or one that it or another one made. */
-  "thread.pull-request-owner": [{
-    /** The thread that has the pull request among its linkedPullRequests. */
-    id: string;
-    /** owner/name */
-    repo: string;
-    number: number;
-  }, PullRequestOwner];
   /** The threads that were removed in the last 24 hours, the latest first, with what they reported and cost. Those from before the app last started are forgotten. */
   "thread.removed": [Record<string, never>, RemovedThreads];
   /** Searches the names of threads and what was said in them. */
@@ -885,14 +871,16 @@ export interface CommandTypes {
     /** The file to show, as git.file takes it. The whole comparison stays listed, and a file that is not in it is no error. */
     path?: string;
   }, NavigationResult];
-  /** Opens a file or a folder in the user's editor, as the app's own Open in editor does. Nothing at the path is not-found. What file.stat refuses is invalid, and so is a file in a temp folder. Changes no watch: the result does not wait. */
+  /** Opens a file or a folder in the user's editor, or in another that is installed, as the app's own Open in does. Nothing at the path is not-found. What file.stat refuses is invalid, and so is a file in a temp folder. Changes no watch: the result does not wait. */
   "editor.open": [{
     /** Absolute, or relative to base. A path that is ~ or begins with ~/ is in the home folder. Any other ~ is a plain character. */
     path: string;
     /** The folder a relative path starts from, such as a checkout's: absolute, or with ~ as in path. A relative path needs it, since a page has no folder of its own. Any other path ignores it. */
     base?: string;
-    /** The line to go to, counted from 1, if the editor takes one. Nothing for a folder. */
+    /** The line to go to, counted from 1, if the editor takes one. Nothing for a folder, and nothing with app. */
     line?: number;
+    /** The bundle id of the editor to open it with, as editor.list gives it. No other app is opened. Without one it is the editor that the user has set. */
+    app?: string;
   }, null];
   /** Opens a file in a tab of the app, in the viewer that the user has chosen, or shows its tab if it is open. Nothing at the path is not-found, and a folder is invalid. A file that no page may read opens too: the user sees it, and the page is not told whether there is anything at that path. Changes no watch: the result does not wait. */
   "file.open": [{
@@ -930,8 +918,6 @@ export interface CommandTypes {
     /** Needed to turn it on: as pr.merge's. */
     headSha?: string;
   }, null];
-  /** Copies the host's branch name for the expected head. Changes no watch: the result does not wait. */
-  "pr.branch.copy": [PullRequestRevision, null];
   /** Ticks or clears a task in the description. The result waits for the page's watches of pr.branch, pr.dashboard, pr.detail, pr.get. */
   "pr.checkbox": [{
     /** owner/name */
@@ -962,17 +948,6 @@ export interface CommandTypes {
   }, NavigationResult];
   /** Turns the pull request back into a draft. The result waits for the page's watches of pr.branch, pr.dashboard, pr.detail, pr.get. */
   "pr.draft": [PullRequestTarget, null];
-  /** Opens the pull request on GitHub. Changes no watch: the result does not wait. */
-  "pr.github.open": [PullRequestTarget, null];
-  /** Copies the pull request's link. Changes no watch: the result does not wait. */
-  "pr.link.copy": [PullRequestTarget, null];
-  /** Opens a link found in this pull request. Other sites require a host prompt. Changes no watch: the result does not wait. */
-  "pr.link.open": [{
-    /** owner/name */
-    repo: string;
-    number: number;
-    url: string;
-  }, null];
   /** Merges the pull request if its head is still the commit shown. The result waits for the page's watches of pr.branch, pr.dashboard, pr.detail, pr.get, repo.activity. */
   "pr.merge": [{
     /** owner/name */
@@ -1011,10 +986,6 @@ export interface CommandTypes {
     kind?: ReviewerKind;
     /** false: take the request back. true if left out. */
     requested?: boolean;
-  }, null];
-  /** Opens the dashboard's project search on GitHub. Changes no watch: the result does not wait. */
-  "pr.search.open": [{
-    kind: ProjectSearch;
   }, null];
   /** Opens the pull request in a tab. Changes no watch: the result does not wait. */
   "pr.show": [PullRequestTarget, NavigationResult];
@@ -1757,32 +1728,6 @@ export interface EmberMessage {
 
 /** EmberMessageKind is what a message is to its request. */
 export type EmberMessageKind = "origin" | "follow-up" | "decision";
-
-/** EmberResetSummary is ember.reset.review's result. */
-export interface EmberResetSummary {
-  enabled: boolean;
-  threadId?: string;
-  /** These go to an archive. The rest is cleared. */
-  messages: number;
-  memories: number;
-  requests: number;
-  tasks: number;
-  /** Those that are scheduled. */
-  followUps: number;
-  /** Follow-ups that wait for an answer. */
-  questions: number;
-  timers: number;
-  proposals: number;
-  /** What works for Ember now. With any of these it cannot be reset. */
-  blockers: EmberResetBlocker[];
-}
-
-/** EmberResetBlocker is something that has to end before a reset. */
-export interface EmberResetBlocker {
-  title: string;
-  detail: string;
-  threadId?: string;
-}
 
 /** EmberState is ember.status's result. */
 export interface EmberState {
@@ -3151,15 +3096,6 @@ export type Mergeable = "mergeable" | "conflicting" | "unknown";
  */
 export type MergeStatus = "behind" | "blocked" | "clean" | "dirty" | "has-hooks" | "unknown" | "unstable" | "draft";
 
-/** PullRequestRevision names a pull request at one head commit. */
-export interface PullRequestRevision {
-  /** owner/name */
-  repo: string;
-  number: number;
-  /** The full commit. */
-  headSha: string;
-}
-
 /** PullRequestChecks is pr.checks's result: the checks of a pull request's head. */
 export interface PullRequestChecks {
   /** owner/name */
@@ -3597,9 +3533,6 @@ export interface ReviewerCandidate {
   requested: boolean;
 }
 
-/** ProjectSearch is one of the dashboard's two searches. */
-export type ProjectSearch = "open" | "merged";
-
 /** PullRequestTaskKind is something a pull request needs done. */
 export type PullRequestTaskKind = "checks" | "review" | "conversations" | "conflicts" | "behind" | "review-request";
 
@@ -3736,21 +3669,6 @@ export interface GitHubRepositories {
   total: number;
 }
 
-/** SearchActivityState is search.activity's result. */
-export interface SearchActivityState {
-  /** How many searches run. */
-  running: number;
-  /** The newest of them. */
-  runningId?: string;
-  /** The one that ended last and that the user has not looked at. */
-  unseenId?: string;
-  unseenState?: SearchState;
-  unseenHits: number;
-}
-
-/** SearchState is how an agent's search is. */
-export type SearchState = "running" | "done" | "failed" | "cancelled";
-
 /**
  * SearchEntry is one search. One with the mode find has its id, query, createdAt and
  * findHits, and nothing of the rest.
@@ -3788,6 +3706,9 @@ export interface SearchEntry {
 
 /** SearchMode is what sort of search it is. */
 export type SearchMode = "agent" | "find";
+
+/** SearchState is how an agent's search is. */
+export type SearchState = "running" | "done" | "failed" | "cancelled";
 
 /** SearchHit is a message that the agent found. */
 export interface SearchHit {
@@ -5207,12 +5128,6 @@ export interface SentPrompt {
   /** The text as the composer had it, with its tags. Left out of one that is cut. */
   composerText?: string;
   createdAt?: string;
-}
-
-/** PullRequestOwner is thread.pull-request-owner's result. */
-export interface PullRequestOwner {
-  /** The thread it comes from. That of the arguments when it has it from no other. */
-  threadId: string;
 }
 
 /** RemovedThreads is thread.removed's result. */

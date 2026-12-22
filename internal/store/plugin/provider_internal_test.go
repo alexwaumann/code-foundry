@@ -23,8 +23,8 @@ func (a answers[R]) Read(context.Context, pageapi.None) (R, error) { return a.va
 
 type nowhere struct{}
 
-func (nowhere) Normalize(*pageapi.None) error                        { return nil }
-func (nowhere) Find(context.Context, pageapi.None) (Handover, error) { return Handover{}, nil }
+func (nowhere) Normalize(*pageapi.None) error                          { return nil }
+func (nowhere) Find(context.Context, pageapi.None) (ThreadWork, error) { return ThreadWork{}, nil }
 
 // Each declared operation has one provider that can answer it. The table here is the
 // test's own: the daemon's is checked where it is made (TestPageProviders).
@@ -41,7 +41,7 @@ func TestCheckProviders(t *testing.T) {
 	act, number := pageapi.NewAction[pageapi.None, pageapi.None]("test.act", pageapi.AnyPage), pageapi.NewAction[pageapi.None, leaf]("test.number", pageapi.AnyPage)
 	byAct := ByCommand(act, nil, nil)
 	show := pageapi.NewNavigation[pageapi.None, pageapi.None]("test.show", pageapi.AnyPage)
-	byShow := InWindow(show, nowhere{})
+	byShow := ToThread(show, nowhere{})
 	ops, all := []pageapi.Operation{one, two, companion, act.Operation, show.Operation, pageapi.SurfaceOpen.Operation}, []Provider{byOne, byTwo, byAct, byShow}
 	for _, tc := range []struct {
 		want      string

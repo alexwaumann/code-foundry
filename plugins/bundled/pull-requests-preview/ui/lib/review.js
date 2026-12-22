@@ -3,13 +3,13 @@ import { Button, SegmentedTabs, DropdownMenuItem as Item, DropdownMenuItemConten
 import { useEffect, useMemo, useState } from "react";
 import { ArrowDownUp, ChevronDown, Eye, FileDiff, GitCommitHorizontal, History, RefreshCw } from "@cf/icons";
 import { Markdown, parsePullRequestUrl, PluginsMenu, useDraft, useResource, useView, view } from "@cf/view";
-import { Changes, Empty, useActions, useClock } from "./common.js";
+import { Changes, copied, Empty, useActions, useClock } from "./common.js";
 import { useDetail } from "./data.js";
 import { missingText } from "./detail.js";
 import { attachment } from "./images.js";
 import { Discussion } from "./discussion.js";
 import { Files } from "./files.js";
-import { activity, age } from "./model.js";
+import { activity, address, age } from "./model.js";
 import { Lifecycle } from "./lifecycle.js";
 import { Metadata } from "./metadata.js";
 import { Requirements } from "./requirements.js";
@@ -59,7 +59,7 @@ export function Review({ prTarget, hosted }) {
         setTab(next);
     }
     const diff = (path) => void run("diff", () => view.invoke("pr.diff.show", { ...prTarget, path }));
-    const external = (url) => void run("link", () => view.invoke("pr.link.open", { ...prTarget, url }));
+    const external = (url) => void run("link", () => view.invoke("url.open", { url }));
     function follow(url) {
         const ref = parsePullRequestUrl(url);
         if (!ref || (ref.anchored && ref.number === prTarget.number && ref.repo.toLowerCase() === prTarget.repo.toLowerCase())) {
@@ -79,10 +79,10 @@ export function Review({ prTarget, hosted }) {
             selectFile(t.path);
             setTab("files");
         },
-        external, github: () => void run("github", () => view.invoke("pr.github.open", prTarget)),
+        external, github: () => external(address(prTarget)),
         markdown: { image: attachment, linkBase: "https://github.com/", onLink: follow, onExternalLink: external },
     };
-    function copy() { void run("copy", () => view.invoke("pr.link.copy", prTarget), "Link copied"); }
+    function copy() { void run("copy", () => copied(address(prTarget)), "Link copied"); }
     useEffect(() => {
         function shortcut(e) {
             if (e.defaultPrevented || e.isComposing || e.altKey || e.ctrlKey || !e.metaKey || !e.shiftKey ||
@@ -119,7 +119,7 @@ export function Review({ prTarget, hosted }) {
     function refresh() { void run("refresh", () => view.invoke("pr.refresh", prTarget), "Refreshed"); }
     useEffect(() => view.setTabMenu?.([
         { id: "refresh", label: "Refresh", disabled: !!busy || refreshing, onSelect: refresh },
-        { id: "copy", label: "Copy link", disabled: !!busy, onSelect: copy },
+        { id: "copy", label: "Copy link", disabled: !!busy, copy: address(prTarget), onSelect: () => void run("copy", () => Promise.resolve({ ok: true, data: null }), "Link copied") },
         { id: "github", label: "Open on GitHub", disabled: !!busy, onSelect: links.github },
     ]), [busy, refreshing, prTarget.repo, prTarget.number]);
     const refreshLabel = _jsxs(_Fragment, { children: [_jsx(RefreshCw, { className: refreshing ? "spin" : "" }), refreshing ? "Refreshing…" : "Refresh"] });
@@ -127,8 +127,8 @@ export function Review({ prTarget, hosted }) {
     const hint = refreshing ? "Refreshing…" : (fetched ? "Updated " + fetched + (fetched === "now" ? "" : " ago") : "Not fetched yet") +
         (stale ? " · last fetch failed" : "");
     const menu = (secondary) => _jsxs(_Fragment, { children: [!!available.length && _jsx(Label, { children: "Start a thread" }), available.map(([name, label]) => _jsx(Item, { disabled: !!busy || (name === "pr.thread.fix" && !fresh), onSelect: () => void run(name, () => view.invoke(name, prTarget)), children: _jsx(Content, { title: label }) }, name)), !!available.length && _jsx(Separator, {}), _jsx(Label, { children: "This pull request" }), !hosted && _jsx(Item, { disabled: !!busy, onSelect: () => void run("show", () => view.invoke("pr.show", prTarget)), children: _jsx(Content, { title: "Open in app" }) }), granted.comment && _jsx(Item, { disabled: !!busy || !writable, onSelect: comment.open, children: _jsx(Content, { title: comment.draft ? "Edit comment" : "Comment" }) }), secondary, snapshot?.commands.includes("pr.thread.link") && _jsx(Item, { disabled: !!busy, onSelect: () => void run("link", () => view.invoke("pr.thread.link", prTarget), "Thread linked"), children: _jsx(Content, { title: "Link to thread" }) }), _jsx(PluginsMenu, { target: prTarget, disabled: !!busy, onRun: (go, c) => void run(c.name, go, message => { if (message)
-                    actions.note(message); }), children: _jsx(Content, { title: "Plugins" }) }), _jsx(Separator, {}), _jsx(Item, { disabled: !!busy, onSelect: links.github, children: _jsx(Content, { title: "Open on GitHub" }) }), _jsx(Item, { "aria-keyshortcuts": "Meta+Shift+C", disabled: !!busy, onSelect: copy, children: _jsx(Content, { title: "Copy link", children: _jsx(DropdownMenuShortcut, { children: "\u21E7\u2318C" }) }) }), pr?.head.branch && commit?.sha && snapshot?.commands.includes("pr.branch.copy") &&
-                _jsx(Item, { disabled: !!busy, onSelect: () => void run("branch", () => view.invoke("pr.branch.copy", { ...prTarget, headSha: commit.sha }), "Branch copied"), children: _jsx(Content, { title: "Copy branch name" }) }), _jsx(Item, { disabled: !!busy || refreshing, onSelect: (e) => { e.preventDefault(); refresh(); }, children: _jsx(Content, { title: "Refresh", busy: refreshing, hint: hint }) })] });
+                    actions.note(message); }), children: _jsx(Content, { title: "Plugins" }) }), _jsx(Separator, {}), _jsx(Item, { disabled: !!busy, onSelect: links.github, children: _jsx(Content, { title: "Open on GitHub" }) }), _jsx(Item, { "aria-keyshortcuts": "Meta+Shift+C", disabled: !!busy, onSelect: copy, children: _jsx(Content, { title: "Copy link", children: _jsx(DropdownMenuShortcut, { children: "\u21E7\u2318C" }) }) }), pr?.head.branch &&
+                _jsx(Item, { disabled: !!busy, onSelect: () => void run("branch", () => copied(pr.head.branch), "Branch copied"), children: _jsx(Content, { title: "Copy branch name" }) }), _jsx(Item, { disabled: !!busy || refreshing, onSelect: (e) => { e.preventDefault(); refresh(); }, children: _jsx(Content, { title: "Refresh", busy: refreshing, hint: hint }) })] });
     const reviewButton = access?.review && granted.review && _jsxs(Button, { size: "sm", variant: access.requested ? "default" : "outline", disabled: !!busy || !writable, onClick: review.open, children: [_jsx(Eye, {}), review.draft ? "Resume review" : access.mine ? verdicts[access.mine].mine : "Review"] });
     return _jsxs("div", { className: "review", children: [stale && _jsxs("p", { className: "alert warning", role: "alert", children: [pr && "Last known version. ", error || d?.error || "Refresh failed."] }), missing && pr && _jsx("p", { className: "alert warning", role: "alert", children: missingText(missing) }), message, !pr || !commit ? _jsxs(_Fragment, { children: [_jsxs("header", { className: "headline queue-title", children: [_jsxs("span", { className: "repo", children: [prTarget.repo, " #", prTarget.number] }), _jsx(Button, { className: "push", variant: "outline", size: "sm", disabled: !!busy || refreshing, onClick: refresh, children: refreshLabel })] }), _jsx(Empty, { title: loading || d?.refreshing || !stale ? "Loading pull request…" : "Couldn’t load pull request", detail: stale ? "Check your GitHub connection and refresh." : undefined })] }) : _jsxs(_Fragment, { children: [_jsx(Lifecycle, { detail: d, target: prTarget, actions: actions, login: login, writable: writable, now: now, hosted: hosted, menu: menu, review: reviewButton }), _jsxs("div", { className: "detail-nav", children: [_jsx(SegmentedTabs, { label: "Pull request", value: section, onChange: switchTab, items: [
                                     { id: "overview", label: "Overview" }, { id: "activity", label: "Activity" },

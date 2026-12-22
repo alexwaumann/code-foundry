@@ -3,7 +3,7 @@ import { endAction, type ThreadPrompt } from "./pageAction";
 
 export async function runFrontendCall(req: FrontendCall, signal: AbortSignal, prompt?: ThreadPrompt, asks?: AbortSignal, agreed?: () => void) {
   const reply = await callFrontend(req, signal);
-  if (req.readOnly && (reply.question || reply.handover)) throw new Error("Invalid answer to a read");
+  if (req.readOnly && reply.question) throw new Error("Invalid answer to a read");
   const confirmationId = reply.question?.id ?? "";
   return endAction(req.command, reply, signal, {
     agree: () => callFrontend(req, signal, { confirmationId, approved: true }),

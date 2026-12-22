@@ -69,6 +69,7 @@ var renderings = []Rendering{
 		"its data is {status, statusText, url, headers, text(), json()} (the body whole, text and json answer at once) for every status, so a 404 is ok: true with " +
 		"data.status 404. Without an answer it is ok: false: invalid (a bad URL, a refused host: this Mac's own and link-local addresses; private networks are allowed), unavailable (no connection) " +
 		"or timeout (30 s by default, 120 s at most); bodies up to 1 MiB out and 8 MiB back; no cookies or Origin are sent. " +
+		"cf.copyText(text) copies text on a click or key press and resolves to whether it did. " +
 		"Sign-in redirects (SSO, OAuth) do not work in the frame: ask the user for a token instead, keep it in cf.storage and send it " +
 		"in a header with cf.fetch."},
 }

@@ -411,8 +411,8 @@ export interface FrontendCall {
 export type PageReply = ReturnType<typeof pageReply>;
 export type PageQuestion = NonNullable<PageReply["question"]>;
 
-/** With a question nothing has run yet. That and the handover are for the window, never for the page. */
-export function pageReply({ message, dataJson, exitCode, asked, confirmation, handover }: CallFrontendResponse) {
+/** With a question nothing has run yet. That is for the window, never for the page. */
+export function pageReply({ message, dataJson, exitCode, asked, confirmation }: CallFrontendResponse) {
   const question = confirmation && {
     id: confirmation.id, title: confirmation.title, message: confirmation.message,
     label: confirmation.label, caller: confirmation.caller, tone: confirmation.tone,
@@ -421,11 +421,9 @@ export function pageReply({ message, dataJson, exitCode, asked, confirmation, ha
       operation: confirmation.thread.operation, task: confirmation.thread.task,
     } }),
   };
-  const to = handover?.value;
   return {
     ok: true, message, data: dataJson ? JSON.parse(dataJson) as unknown : null, exitCode, asked,
     ...(question && { question }),
-    ...(to?.case && { handover: { to: to.case, text: to.value } }),
   };
 }
 

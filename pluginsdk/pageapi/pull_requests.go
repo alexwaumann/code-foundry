@@ -54,16 +54,6 @@ var (
 	PRShow = navigation[PullRequestTarget, NavigationResult]("pr.show", AnyPage, changes(), "Opens the pull request in a tab.")
 	// PRDiffShow is pr.diff.show.
 	PRDiffShow = navigation[PRDiffShowArgs, NavigationResult]("pr.diff.show", AnyPage, changes(), "Opens the pull request's diff in a tab, at a file.")
-	// PRSearchOpen is pr.search.open.
-	PRSearchOpen = navigation[PRSearchOpenArgs, None]("pr.search.open", AnyPage, changes(), "Opens the dashboard's project search on GitHub.")
-	// PRGithubOpen is pr.github.open.
-	PRGithubOpen = navigation[PullRequestTarget, None]("pr.github.open", AnyPage, changes(), "Opens the pull request on GitHub.")
-	// PRLinkOpen is pr.link.open.
-	PRLinkOpen = navigation[PRLinkOpenArgs, None]("pr.link.open", AnyPage, changes(), "Opens a link found in this pull request. Other sites require a host prompt.")
-	// PRLinkCopy is pr.link.copy.
-	PRLinkCopy = navigation[PullRequestTarget, None]("pr.link.copy", AnyPage, changes(), "Copies the pull request's link.")
-	// PRBranchCopy is pr.branch.copy.
-	PRBranchCopy = navigation[PullRequestRevision, None]("pr.branch.copy", AnyPage, changes(), "Copies the host's branch name for the expected head.")
 	// PRThreadLink is pr.thread.link.
 	PRThreadLink = navigation[PullRequestTarget, None]("pr.thread.link", AnyPage, changes("thread.get", "thread.list"), "Links the pull request to a thread the user picks.")
 	// PRThreadAsk is pr.thread.ask.
@@ -184,17 +174,6 @@ type PRDiffShowArgs struct {
 	Path string `json:"path,omitempty"`
 }
 
-// PRSearchOpenArgs are pr.search.open's.
-type PRSearchOpenArgs struct {
-	Kind ProjectSearch `json:"kind"`
-}
-
-// PRLinkOpenArgs are pr.link.open's.
-type PRLinkOpenArgs struct {
-	PullRequestTarget
-	URL string `json:"url"`
-}
-
 // PRThreadTaskArgs are pr.thread.task's.
 type PRThreadTaskArgs struct {
 	PullRequestTarget
@@ -210,11 +189,6 @@ func (MergeMethod) Values() []string { return []string{"merge", "squash", "rebas
 type ReviewVerdict string
 
 func (ReviewVerdict) Values() []string { return []string{"approve", "comment", "request-changes"} }
-
-// ProjectSearch is one of the dashboard's two searches.
-type ProjectSearch string
-
-func (ProjectSearch) Values() []string { return []string{"open", "merged"} }
 
 // PullRequestTaskKind is something a pull request needs done.
 type PullRequestTaskKind string

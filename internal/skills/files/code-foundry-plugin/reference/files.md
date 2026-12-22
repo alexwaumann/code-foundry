@@ -158,7 +158,7 @@ as the reads and return no data. `ok: false` comes with the reason in `error`.
 | Operation | Arguments | Effect |
 | --- | --- | --- |
 | "file.open" | `{ path, base?, line?, endLine?, edit? }` | A tab of the app, in the viewer the user has chosen. A file that is open already gets its tab shown, at the line. |
-| "editor.open" | `{ path, base?, line? }` | The user's own editor. Takes a folder too. |
+| "editor.open" | `{ path, base?, line?, app? }` | The user's own editor, or `app`, an editor's id from "editor.list", at no line. Takes a folder too. |
 | "file.reveal" | `{ path, base? }` | Selected in Finder, never opened or run. Takes a folder too. |
 
 ```js
@@ -237,11 +237,12 @@ text. Undefined leaves either to `base`, or to the default without one.
 
 ## Copying
 
-`copyText(text)` resolves to whether the text was copied. The system allows it only for a
-few seconds after a click or key press in the page, so have the text ready.
+`cf.copyText(text)` resolves to whether the text was copied. `copyText` of `@cf/view` is the same.
+The system allows it only for a few seconds after a click or key press in the page, so have the
+text ready.
 
 ```js
 copyButton.onclick = async () => {
-  note.textContent = await copyText(text) ? "Copied" : "Could not copy"
+  note.textContent = await cf.copyText(text) ? "Copied" : "Could not copy"
 }
 ```

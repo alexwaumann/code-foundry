@@ -70,10 +70,6 @@ func (f *fakeSearches) Get(id string) (search.Entry, error) {
 	return search.Entry{}, search.ErrNotFound
 }
 
-func (f *fakeSearches) Activity() search.Activity {
-	return search.Activity{Running: 1, RunningID: f.List()[0].ID}
-}
-
 func (f *fakeSearches) change(of func(*search.Entry)) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -94,11 +90,10 @@ func TestSearchWatches(t *testing.T) {
 		d.Searches = f
 		m := manager(t, d.Deps)
 		running, find := watches(t, m, "search.get", `{"id":"a-1"}`), watches(t, m, "search.get", `{"id":"f-1"}`)
-		recent, activity := watches(t, m, "search.recent", `{}`), watches(t, m, "search.activity", `{}`)
+		recent := watches(t, m, "search.recent", `{}`)
 		running.want("at first", `"mode":"agent","query":"where","createdAt":"1970-01-01T00:00:01Z","state":"running"`)
 		find.want("at first", `"mode":"find"`)
 		recent.want("at first", `{"items":[{"id":"a-1"`)
-		activity.want("at first", `{"running":1,"runningId":"a-1"`)
 
 		for i := range 30 {
 			f.change(func(e *search.Entry) {

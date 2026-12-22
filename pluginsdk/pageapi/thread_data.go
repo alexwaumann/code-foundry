@@ -35,8 +35,6 @@ var (
 	ThreadCheckouts = watch[ThreadIDArgs, ThreadCheckoutList]("thread.checkouts", AnyPage, "The checkouts a thread works in, with what git.worktrees has of each, the instructions in it, and the folder of the thread's workspace. Reading starts no Git command.")
 	// ThreadPlacement is thread.placement.
 	ThreadPlacement = read[ThreadPlacementArgs, PlacementReport]("thread.placement", AnyPage, "Where a new thread in these projects would work, without making anything.")
-	// ThreadPullRequestOwner is thread.pull-request-owner.
-	ThreadPullRequestOwner = read[PullRequestOwnerArgs, PullRequestOwner]("thread.pull-request-owner", AnyPage, "Which thread a pull request of a thread comes from: itself, or one that it or another one made.")
 	// ThreadRemoved is thread.removed.
 	ThreadRemoved = watch[None, RemovedThreads]("thread.removed", AnyPage, "The threads that were removed in the last 24 hours, the latest first, with what they reported and cost. Those from before the app last started are forgotten.")
 )
@@ -728,17 +726,6 @@ type PlacementOutcome string
 
 func (PlacementOutcome) Values() []string {
 	return []string{"new", "share", "folder", "refused"}
-}
-
-// PullRequestOwnerArgs are thread.pull-request-owner's.
-type PullRequestOwnerArgs struct {
-	ID string `json:"id" doc:"The thread that has the pull request among its linkedPullRequests."`
-	PullRequestTarget
-}
-
-// PullRequestOwner is thread.pull-request-owner's result.
-type PullRequestOwner struct {
-	ThreadID string `json:"threadId" doc:"The thread it comes from. That of the arguments when it has it from no other."`
 }
 
 // RemovedThreads is thread.removed's result.

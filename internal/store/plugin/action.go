@@ -342,9 +342,8 @@ type ActionResult struct {
 	// Message is the words of a command for the user.
 	Message  string
 	ExitCode int
-	// Question and Handover are for the app's window alone.
+	// Question is for the app's window alone.
 	Question *FrontendConfirmation
-	Handover *Handover
 }
 
 // FrontendConfirmation is a question that only the app's window gets. The page hears how its

@@ -160,7 +160,7 @@ a thread in it next ends a turn. A read always looks.
 | "terminal.text" | `{ id, rows?, before?, unwrap? }` | What a terminal shows, as plain text. |
 | "git.operations", "git.operation.get" | `{ project?, worktree? }`, `{ id }` | The app's fetches, pulls, pushes and pull requests that run, and the last that ended in each checkout, with `summary`, which says why one failed. |
 | "git.operation.output" | `{ id }` | The commands it ran and what they printed; `truncated` if only the end is kept. |
-| "editor.list", "editor.icon" | `{}`, `{ bundle }` | The installed editors, and the icon of one. These two cannot be watched. |
+| "editor.list", "editor.icon" | `{}`, `{ app }` | The installed editors, and the icon of one by its `bundleId`. "editor.open" opens a file or a folder in it. These two cannot be watched. |
 
 A list never has output. The two texts come with their newest part, at most about ten times a
 second while something prints. `before` is there while there is something

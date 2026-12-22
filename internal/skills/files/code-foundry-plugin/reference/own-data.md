@@ -27,7 +27,6 @@ Ember is the user's resident agent, with a board of tasks and a thread to work o
 | "ember.recall" | `{ query?, from?, to?, limit?, after? }` or `{ around }` | no | `items`: messages, replies, tasks and reports that have all words of the query; `more`, and `next` to give as `after`. |
 | "ember.archive.list" | `{}` | yes | `items`: chats from before a reset. |
 | "ember.archive.read" | `{ id, after? }` | no | 50 messages as `items`; `more`, and `next` to give as `after`. |
-| "ember.reset.review" | `{}` | no | What a reset would clear, and its `blockers`. Only the user resets Ember, in Settings. |
 
 - The board is kept when Ember is off. `enabled` of "ember.status" says which it is.
 - A thread that works moves its task's `thread.lastActivityAt` all the time, so select what you
@@ -36,7 +35,7 @@ Ember is the user's resident agent, with a board of tasks and a thread to work o
   ("report"), or all its pieces are closed ("pieces").
 - After a reset `resetId` of "ember.status" is another one: drop what you kept from before.
 - In a terminal a thread's agent gets the status and the tasks alone, unless the thread is
-  Ember's own. The archives and the review of a reset are for the user.
+  Ember's own. The archives are for the user.
 
 ## The user's searches of their threads
 
@@ -44,10 +43,11 @@ Ember is the user's resident agent, with a board of tasks and a thread to work o
 | --- | --- | --- | --- |
 | "search.recent" | `{}` | yes | `items`: the last 50, newest first. |
 | "search.get" | `{ id }` | yes | One: `query`, `state`, the agent's `steps`, `hits` and `answer`. |
-| "search.activity" | `{}` | yes | `running`, `runningId`, and `unseenId` of a result that waits for the user. |
 
 Watch "search.get" to follow an agent as it searches. It tells of every step, at most ten times
-a second. `[2]` in `answer` stands for the hit with `n: 2`.
+a second. `[2]` in `answer` stands for the hit with `n: 2`. For a mark such as the sidebar's, watch
+"search.recent" with `select: ["items.id", "items.state", "items.unseen"]`: a result that the user
+has not looked at is `unseen`.
 
 ## Standing preferences
 

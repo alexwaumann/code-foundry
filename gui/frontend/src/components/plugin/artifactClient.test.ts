@@ -34,10 +34,10 @@ it("lets only a self-contained document ask to work while its tab is hidden", ()
   expect(src).not.toContain("cf-package://");
 });
 
-it.each([true, false])("has the four calls under the name that other pages have them by (artifact %s)", artifact => {
+it.each([true, false])("has the four calls and copyText under the name that other pages have them by (artifact %s)", artifact => {
   const { page, sdk } = load(artifact);
   const of = Object.entries(sdk).filter(([name]) => ["read", "watch", "invoke", "fetch"].includes(name));
-  expect(page.cf).toEqual(Object.fromEntries(of));
+  expect(page.cf).toEqual({ ...Object.fromEntries(of), copyText: expect.any(Function) as unknown });
   expect(of).toHaveLength(4);
 });
 

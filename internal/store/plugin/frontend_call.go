@@ -27,13 +27,12 @@ type FrontendCall struct {
 	Prefetch bool
 }
 
-// FrontendResult distinguishes an operation that ran from a pending confirmation. Both that and
-// a handover are for the window, never for the page.
+// FrontendResult distinguishes an operation that ran from a pending confirmation, which is
+// for the window and never for the page.
 type FrontendResult struct {
 	pluginsdk.CommandResult
 	Asked        bool
 	Confirmation *FrontendConfirmation
-	Handover     *Handover
 }
 
 type pageCaller struct {
@@ -191,7 +190,7 @@ func (m *Manager) CallFrontend(ctx context.Context, req FrontendCall) (FrontendR
 	}
 	return FrontendResult{
 		CommandResult: pluginsdk.CommandResult{Message: res.Message, JSON: res.Data, ExitCode: res.ExitCode},
-		Asked:         res.Question != nil, Confirmation: res.Question, Handover: res.Handover,
+		Asked:         res.Question != nil, Confirmation: res.Question,
 	}, nil
 }
 

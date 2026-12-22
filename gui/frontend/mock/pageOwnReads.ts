@@ -8,10 +8,9 @@ import { Code, ConnectError } from "@connectrpc/connect";
 import { DictationSnapshotSchema } from "../src/gen/codefoundry/v1/dictation_pb";
 import { EmberBoardSchema, EmberStatusSchema } from "../src/gen/codefoundry/v1/ember_pb";
 import { EventSource } from "../src/gen/codefoundry/v1/events_pb";
-import { SearchActivitySchema, SearchEntrySchema } from "../src/gen/codefoundry/v1/search_pb";
+import { SearchEntrySchema } from "../src/gen/codefoundry/v1/search_pb";
 import { BadAfter, evidenceNext, GoneAfter, publicMessage, publicRequest, recordSearchError, searchMessages, searchRecords, searchRequests, selectBoard } from "./areas/ember";
 import { EMBER_DIR, unclosed } from "./ember";
-import { inspectReset } from "./emberReset";
 import { CommandError } from "./errors";
 import { pageRefused, cleanAbs } from "./fsRules";
 import { HOME } from "./filesystem";
@@ -175,7 +174,6 @@ export const ownReads: Readonly<Record<string, Answer>> = {
     const next = offset + 50 < rows.length ? offset + 50 : 0;
     return { items: rows.slice(offset, offset + 50).map(({ atMs, user, text }) => ({ createdAt: new Date(atMs).toISOString(), user, text })), more: next > 0, ...(next && { next: `${String(next)}.${text(args.id)}` }) };
   },
-  "ember.reset.review": ({ world }) => inspectReset(world).review,
 
   // ---- the rest ----
 
@@ -191,10 +189,6 @@ export const ownReads: Readonly<Record<string, Answer>> = {
     }
   },
   "search.recent": ({ world }) => ({ items: world.searches.list().map(searchEntry) }),
-  "search.activity": ({ world }) => {
-    const activity = wire(SearchActivitySchema, world.searches.activity());
-    return { ...activity, unseenState: activity.unseenStatus };
-  },
   "dictation.status": ({ world }) => {
     // Who dictates, the microphones and the Mac are the app's own.
     const { enabled, state, error, micDenied, model, session } = wire(DictationSnapshotSchema, world.dictation.snapshot()) as Record<string, unknown> & {

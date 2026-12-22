@@ -68,8 +68,8 @@ func TestInvokeWithYes(t *testing.T) {
 	}
 }
 
-// A self-contained page's yes runs a command that asks, once the page is trusted. Where its
-// link leads and which thread gets its work are asked still.
+// A self-contained page's yes runs a command that asks, once the page is trusted. Which
+// thread gets its work is asked still.
 func TestArtifactActionWithYes(t *testing.T) {
 	e := newPageEnv(t)
 	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
@@ -80,7 +80,7 @@ func TestArtifactActionWithYes(t *testing.T) {
 	if err := reg.Register(revertCommand(&ran)); err != nil {
 		t.Fatal(err)
 	}
-	h := NewPage(e.store, e.root, nil).WithArtifactActions(actionsOver(t, reg, &linkGitHub{}))
+	h := NewPage(e.store, e.root, nil).WithArtifactActions(actionsOver(t, reg))
 	srv := httptest.NewServer(h.Route().Handler)
 	t.Cleanup(srv.Close)
 	client := codefoundryv1connect.NewPageServiceClient(srv.Client(), srv.URL)
@@ -121,13 +121,8 @@ func TestArtifactActionWithYes(t *testing.T) {
 	if r, err := first("pr.revert", target, false); err != nil || !r.GetAsked() || ran.Load() != 1 {
 		t.Errorf("without yes: %v %v, ran %d", r, err, ran.Load())
 	}
-	for name, raw := range map[string]string{
-		"pr.thread.ask": target,
-		"pr.link.open":  `{"repo":"org/repo","number":7,"url":"` + checkLink + `"}`,
-	} {
-		if r, err := first(name, raw, true); err != nil || !r.GetAsked() || r.GetConfirmation().GetId() == "" {
-			t.Errorf("%s: %v %v, want its question", name, r, err)
-		}
+	if r, err := first("pr.thread.ask", target, true); err != nil || !r.GetAsked() || r.GetConfirmation().GetId() == "" {
+		t.Errorf("pr.thread.ask: %v %v, want its question", r, err)
 	}
 }
 

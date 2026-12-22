@@ -27,6 +27,8 @@ result's `data` is the action's own, often null.
 | `cf.invoke("composer.stage")` | `text` goes in the composer for the user to send (never sent); `thread` an id, needed, also for this one (cf.thread.id); its data says staged false when the thread is not on screen |
 | `cf.invoke("url.open")`, `cf.invoke("file.open")`, `cf.invoke("file.reveal")`, `cf.invoke("editor.open")` | `url`; `path` (`line`) |
 
+To copy text call `cf.copyText(text)` in the click handler: it resolves to whether it did.
+
 ## Commands: cf.run
 
 Every other verb the CLI runs works the same way (`memory.add`, `view.open.url`…), as

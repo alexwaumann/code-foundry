@@ -26,7 +26,6 @@ type Ember interface {
 	GetVersionFile(ctx context.Context, task string, version uint32, path string) (project.CompareSides, error)
 	ListArchives() ([]ember.Archive, error)
 	ReadArchive(id string, offset int) (ember.ArchivePage, error)
-	CountReset(ctx context.Context) (ember.ResetReview, error)
 	// Now is the store's clock, in the user's zone.
 	Now() time.Time
 }

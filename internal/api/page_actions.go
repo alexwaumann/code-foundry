@@ -159,7 +159,7 @@ func (h *Page) InvokeArtifactAction(ctx context.Context, req *connect.Request[v1
 	if check() != nil {
 		// It is done, and the user is told so. The page that asked is not there any more, or not
 		// trusted, and what it would have got is for no other.
-		out.DataJson, out.Handover = "", nil
+		out.DataJson = ""
 	}
 	return stream.Send(&v1.ArtifactActionResponse{Result: out})
 }

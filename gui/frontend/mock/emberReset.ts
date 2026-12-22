@@ -19,8 +19,8 @@ function result(data: unknown) {
   return Promise.resolve({ message: "", resultJson: goJSON(data) });
 }
 
-/** Store.CountReset: what a reset would clear, and what is in its way. */
-export function inspectReset(world: World) {
+/** Store.ReviewReset: what a reset would clear, and what is in its way. */
+function inspectReset(world: World) {
   const ember = world.ember;
   const threadId = ember.status().threadId ?? "";
   const rows = recalledChat(world, ember.requestHistory().messages, new Map()).map((e) => ({
@@ -48,7 +48,6 @@ export function resetCommands(world: World) {
   const ember = world.ember;
   const inspect = () => inspectReset(world);
   return [
-    // The read ember.reset.review never has the token, so the command that gives it is named apart.
     verb("ember.reset.prepare", {
       run(ctx) {
         check(ctx, true);

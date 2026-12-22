@@ -94,3 +94,21 @@ test("a frame sent to another site is covered with Reload, which brings the page
   await expect(f.locator("#out")).toBeVisible();
   await expect(left).toHaveCount(0);
 });
+
+// A page's frame has no clipboard of its own to write to, and WebKit's copy command says there that it
+// did nothing. What each way does: src/lib/cfCopyText.test.ts.
+test("cf.copyText copies after a click in the frame, and says so when it could not", async ({ page }) => {
+  const html = `<!doctype html><script src="/cf/v1/bridge.js"></script><p id="load"></p><button id="copy">Copy</button><script>
+    const say = (id, copied) => { document.getElementById(id).textContent = String(copied); };
+    cf.copyText("on load").then((copied) => say("load", copied));
+    document.getElementById("copy").onclick = async () => say("copy", await cf.copyText("from the page"));
+  </script>`;
+  await mockPost(`fs/write?path=${encodeURIComponent(`${CF}/docs/plain.html`)}&text=${encodeURIComponent(html)}`);
+  await openApp(page);
+  await row(page, "s:s-1").click();
+  await openThreadChanges(page);
+  await page.evaluate(`__cfModule("/src/stores/filePanel.ts").then((m) => m.openFileInPanel("current", ${JSON.stringify({ project: "repo-cf", base: CF, path: "docs/plain.html" })}))`);
+  await expect(frame(page).locator("#load")).toHaveText("false");
+  await frame(page).locator("#copy").click();
+  await expect(frame(page).locator("#copy")).toHaveText("true");
+});

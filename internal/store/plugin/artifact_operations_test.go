@@ -52,11 +52,11 @@ func TestPrefetchable(t *testing.T) {
 	}
 	want := []string{
 		"checkout.skills", "companion.status", "daemon.version", "editor.icon", "editor.list",
-		"ember.archive.read", "ember.recall", "ember.reset.review", "ember.task.version", "ember.task.version.file",
+		"ember.archive.read", "ember.recall", "ember.task.version", "ember.task.version.file",
 		"file.directories", "file.ignored", "file.infer", "file.match", "file.match.text", "file.read", "file.url",
 		"git.compare", "git.file", "git.log",
 		"pr.image", "project.inspect", "project.publish-owners", "repo.get", "repo.search",
-		"thread.attachment", "thread.commands.builtin", "thread.item", "thread.placement", "thread.prompts", "thread.pull-request-owner", "thread.search", "thread.snooze.events",
+		"thread.attachment", "thread.commands.builtin", "thread.item", "thread.placement", "thread.prompts", "thread.search", "thread.snooze.events",
 	}
 	if !slices.Equal(not, want) {
 		t.Errorf("not prefetched: %v, want %v", not, want)

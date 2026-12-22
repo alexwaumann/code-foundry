@@ -47,9 +47,7 @@ const refused: Readonly<Record<string, (args: Args) => string | false>> = {
     : (!a.method || !isSha(a.headSha)) && "pr.auto-merge needs a method and the full headSha shown in the review",
   "pr.comment": (a) => !String(a.body).trim() && "a body is required",
   "pr.review": (a) => !isSha(a.headSha) ? "pr.review needs the full headSha shown in the review" : a.verdict !== "approve" && !String(a.body ?? "").trim() && "a body is required",
-  "pr.branch.copy": (a) => !isSha(a.headSha) && "expected the full pull request head SHA",
   "pr.diff.show": (a) => !!a.path && !isRepoPath(String(a.path)) && "expected a repository-relative file path",
-  "pr.link.open": (a) => !isWeb(String(a.url)) && NOT_WEB,
 };
 
 // The arguments of the command that a page does not choose (thread_actions.go).
@@ -90,8 +88,8 @@ const dataJson = (name: string, value: unknown) => {
 
 function navigation(world: World, name: string, args: Args): Run {
   return (yes) => {
-    const { data, question, handover } = navigations[name]?.(world, args) ?? {};
-    return Promise.resolve(question && !yes ? { question } : { result: { ...dataJson(name, data), ...(handover && { handover: { value: handover } }) } });
+    const { data, question } = navigations[name]?.(world, args) ?? {};
+    return Promise.resolve(question && !yes ? { question } : { result: dataJson(name, data) });
   };
 }
 

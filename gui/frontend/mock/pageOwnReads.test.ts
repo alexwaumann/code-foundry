@@ -53,8 +53,7 @@ it("reads Ember's board with why a task is open", async () => {
   expect(await failure("ember.board", { to: "soon" })).toEqual(["invalid", "to: use a local date (YYYY-MM-DD)"]);
   for (const t of all.items) expect(await read("ember.task.get", { id: t.id })).toEqual(t);
   expect(await failure("ember.task.get", { id: "t-none" })).toEqual(["not-found", 'Ember has no task with the id "t-none"']);
-  const { memories } = await read("ember.reset.review");
-  expect((await read("ember.memory.list")).items).toHaveLength(memories);
+  expect((await read("ember.memory.list")).items).toHaveLength(world.ember.memory.length);
   expect(await failure("ember.request.messages", { from: "soon" })).toEqual(["invalid", "from: use a local date (YYYY-MM-DD)"]);
   expect(await failure("ember.recall", { around: "i", query: "x" })).toEqual(["invalid", "around is in place of a search: give nothing else with it"]);
   const first = await read("ember.recall", { limit: 1 });

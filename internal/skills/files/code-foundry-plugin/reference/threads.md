@@ -23,7 +23,7 @@ what `select` and a failure's `code` are. All fields, with what each means, are 
 | "thread.removed" | `{}` | Threads removed in the last 24 hours. |
 | "thread.search" | `{ query, projects?, … }` | Finds names (`threads`) and what was said, by thread (`groups`). `children` and `subagents` take `"include"` or `"only"`, `plugin` a name. Not to watch. |
 | "thread.prompts" | `{ id?, projects?, query?, limit? }` | What the user sent, newest first: `items`, and `more`. One thread's with `id`, the projects' with `projects`, else every thread's. Not to watch. |
-| "thread.snooze.events", "thread.placement", "thread.pull-request-owner" | | What a thread can be snoozed until, where a new one would work, which thread made a pull request. Not to watch. |
+| "thread.snooze.events", "thread.placement" | | What a thread can be snoozed until, where a new one would work. Not to watch. |
 
 A page can read any thread, not only its own. Nothing here has the value of a secret or of an
 environment variable from the app's settings. What was said in a conversation is there as it was said.

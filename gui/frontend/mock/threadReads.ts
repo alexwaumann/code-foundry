@@ -16,7 +16,6 @@ import { mcpStatusStarted } from "./areas/conversation/mcp";
 import { listSubscriptions } from "./areas/conversation/subscriptions";
 import * as lifecycle from "./areas/lifecycleBackend";
 import { LIST_STATES, LIST_STATUSES, pluginOwner } from "./areas/threadLifecycle";
-import { normalizeSlug } from "./ghRules";
 import { gitWorktrees } from "./gitWorktrees";
 import { goQuote, resolveId } from "./invoke";
 import { pageReadFailed, pageReadRefused } from "./pageReadFailed";
@@ -274,13 +273,6 @@ export const threadReads: Record<string, (read: PageRead) => unknown> = {
     if (!strings(args.projects).length) throw pageReadRefused("name at least one project with projects");
     const m = message(CheckPlacementResponseSchema, lifecycle.checkPlacement(world, strings(args.projects), text(args.branch), !!args.checkout));
     return { ...m, projects: m.members };
-  },
-  "thread.pull-request-owner": ({ world, args }) => {
-    const id = threadID(args), number = Number(args.number ?? 0);
-    let repo: string;
-    try { repo = normalizeSlug(text(args.repo)); } catch { throw pageReadRefused("repo must be owner/name"); }
-    if (number < 1) throw pageReadRefused("number must be a positive integer");
-    return { threadId: lifecycle.pullRequestOwner(world, id, [repo], number) };
   },
   "thread.removed": ({ world }) => ({
     items: lifecycle.tombstones(world).sort((a, b) => b.removedAtMs - a.removedAtMs).map((r) => {

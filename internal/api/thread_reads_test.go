@@ -157,7 +157,6 @@ func threadReads() []pageReadCase {
 				{ProjectID: "p-1", ProjectName: "One", Outcome: thread.PlacementRefused, Path: "/w/one", Branch: "topic", Message: "it is <in use>"},
 			}})
 		}},
-		{op: "thread.pull-request-owner", name: "itself", args: `{` + id + `,"repo":"O/R","number":7}`, set: threads},
 		{op: "thread.removed", name: "full", args: `{}`, watch: true, set: with(func(p *operationPages) {
 			p.threads.Now = func() time.Time { return readAt }
 			_ = p.threads.Remove(p.t.Context(), tabThread)

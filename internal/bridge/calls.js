@@ -1,4 +1,4 @@
-// What read, watch, invoke and fetch have in common in both clients of a page: bridge.js, which
+// What read, watch, invoke, fetch and copyText have in common in both clients of a page: bridge.js, which
 // an HTML page in a frame loads, and pageClient.js (gui/frontend/src/components/plugin), which
 // the app puts into a plugin's page and a self-contained one. It is a plain script, since neither
 // has a build step: the daemon serves it in front of the one, and the app puts it in front of the
@@ -6,7 +6,7 @@
 // before any script of the page runs. Its types are in the app's pageCalls.ts.
 //
 // A call's result is {ok: true, data, message?} or {ok: false, code, error, data?}, with a code of
-// pluginsdk/pageapi. None of the four throws or rejects for what can happen while a page runs.
+// pluginsdk/pageapi. None of those four throws or rejects for what can happen while a page runs.
 (function () {
   "use strict";
 
@@ -207,6 +207,41 @@
     };
   }
 
+  // Copies text and resolves to whether it did, in the page itself: the app is not asked. A
+  // browser allows it only for a few seconds after a click or a key press in the page. It leaves
+  // the focus and what is selected alone.
+  function copyText(text) {
+    text = String(text);
+    // A document that is no secure context has no clipboard.
+    if (!navigator.clipboard) return Promise.resolve(copyByCommand(text));
+    return navigator.clipboard.writeText(text).then(function () { return true; }, function () { return false; });
+  }
+
+  // The copy command, with its event filled in.
+  function copyByCommand(text) {
+    var copied = false;
+    // Cancelled, WebKit runs the command with nothing selected too.
+    function allow(e) { e.preventDefault(); }
+    function fill(e) {
+      if (e.clipboardData) e.clipboardData.setData("text/plain", text);
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      copied = !!e.clipboardData;
+    }
+    document.addEventListener("beforecopy", allow, true);
+    document.addEventListener("copy", fill, true);
+    try {
+      // Deprecated, and the only copy without the clipboard. In a frame without a secure context
+      // WebKit's answers false for a copy that it did: the event, which comes only with a click
+      // or a key press, says it.
+      document.execCommand("copy");
+      return copied;
+    } finally {
+      document.removeEventListener("beforecopy", allow, true);
+      document.removeEventListener("copy", fill, true);
+    }
+  }
+
   window.__cfCalls = {
     limits: limits,
     failure: failure,
@@ -222,5 +257,6 @@
     afterValues: afterValues,
     request: request,
     answered: answered,
+    copyText: copyText,
   };
 })();

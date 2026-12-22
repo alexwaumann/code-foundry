@@ -2,13 +2,13 @@ import { Button, SegmentedTabs, DropdownMenuItem as Item, DropdownMenuItemConten
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ArrowDownUp, ChevronDown, Eye, FileDiff, GitCommitHorizontal, History, RefreshCw } from "@cf/icons";
 import { Markdown, parsePullRequestUrl, PluginsMenu, useDraft, useResource, useView, view, type PullRequestTarget } from "@cf/view";
-import { Changes, Empty, useActions, useClock } from "./common.js";
+import { Changes, copied, Empty, useActions, useClock } from "./common.js";
 import { useDetail } from "./data.js";
 import { missingText, type Missing } from "./detail.js";
 import { attachment } from "./images.js";
 import { Discussion, type Links } from "./discussion.js";
 import { Files } from "./files.js";
-import { activity, age, type Location } from "./model.js";
+import { activity, address, age, type Location } from "./model.js";
 import { Lifecycle } from "./lifecycle.js";
 import { Metadata, type MetadataProps } from "./metadata.js";
 import { Requirements } from "./requirements.js";
@@ -75,7 +75,7 @@ export function Review({ prTarget, hosted }: { prTarget: PullRequestTarget; host
     setTab(next);
   }
   const diff = (path?: string) => void run("diff", () => view.invoke("pr.diff.show", { ...prTarget, path }));
-  const external = (url: string) => void run("link", () => view.invoke("pr.link.open", { ...prTarget, url }));
+  const external = (url: string) => void run("link", () => view.invoke("url.open", { url }));
   function follow(url: string) {
     const ref = parsePullRequestUrl(url);
     if (!ref || (ref.anchored && ref.number === prTarget.number && ref.repo.toLowerCase() === prTarget.repo.toLowerCase())) {
@@ -95,10 +95,10 @@ export function Review({ prTarget, hosted }: { prTarget: PullRequestTarget; host
       selectFile(t.path);
       setTab("files");
     },
-    external, github: () => void run("github", () => view.invoke("pr.github.open", prTarget)),
+    external, github: () => external(address(prTarget)),
     markdown: { image: attachment, linkBase: "https://github.com/", onLink: follow, onExternalLink: external },
   };
-  function copy() { void run("copy", () => view.invoke("pr.link.copy", prTarget), "Link copied"); }
+  function copy() { void run("copy", () => copied(address(prTarget)), "Link copied"); }
   useEffect(() => {
     function shortcut(e: KeyboardEvent) {
       if (e.defaultPrevented || e.isComposing || e.altKey || e.ctrlKey || !e.metaKey || !e.shiftKey ||
@@ -132,7 +132,7 @@ export function Review({ prTarget, hosted }: { prTarget: PullRequestTarget; host
   function refresh() { void run("refresh", () => view.invoke("pr.refresh", prTarget), "Refreshed"); }
   useEffect(() => view.setTabMenu?.([
     { id: "refresh", label: "Refresh", disabled: !!busy || refreshing, onSelect: refresh },
-    { id: "copy", label: "Copy link", disabled: !!busy, onSelect: copy },
+    { id: "copy", label: "Copy link", disabled: !!busy, copy: address(prTarget), onSelect: () => void run("copy", () => Promise.resolve({ ok: true, data: null }), "Link copied") },
     { id: "github", label: "Open on GitHub", disabled: !!busy, onSelect: links.github },
   ]), [busy, refreshing, prTarget.repo, prTarget.number]);
   const refreshLabel = <><RefreshCw className={refreshing ? "spin" : ""} />{refreshing ? "Refreshing…" : "Refresh"}</>;
@@ -165,9 +165,8 @@ export function Review({ prTarget, hosted }: { prTarget: PullRequestTarget; host
     <Separator />
     <Item disabled={!!busy} onSelect={links.github}><Content title="Open on GitHub" /></Item>
     <Item aria-keyshortcuts="Meta+Shift+C" disabled={!!busy} onSelect={copy}><Content title="Copy link"><DropdownMenuShortcut>⇧⌘C</DropdownMenuShortcut></Content></Item>
-    {pr?.head.branch && commit?.sha && snapshot?.commands.includes("pr.branch.copy") &&
-      <Item disabled={!!busy} onSelect={() => void run("branch", () =>
-        view.invoke("pr.branch.copy", { ...prTarget, headSha: commit.sha }), "Branch copied")}><Content title="Copy branch name" /></Item>}
+    {pr?.head.branch &&
+      <Item disabled={!!busy} onSelect={() => void run("branch", () => copied(pr.head.branch!), "Branch copied")}><Content title="Copy branch name" /></Item>}
     <Item disabled={!!busy || refreshing} onSelect={(e: Event) => { e.preventDefault(); refresh(); }}>
       <Content title="Refresh" busy={refreshing} hint={hint} />
     </Item>

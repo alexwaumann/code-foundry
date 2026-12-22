@@ -527,7 +527,7 @@ describe("custom plugin pages", () => {
     await waitFor(() => { expect(lastPost()?.data).toMatchObject({ type: "cf:view:snapshot" }); });
     expect(screen.queryByTestId("plugin-top")).toBeNull();
     expect(screen.queryByRole("button", { name: "Details" })).toBeNull();
-    receive(doc, { type: "cf:view:tabMenu", revision: 42, items: [{ id: "pin", label: "Pin thread" }] });
+    receive(doc, { type: "cf:view:tabMenu", revision: 42, items: [{ id: "pin", label: "Pin thread" }, { id: "link", label: "Copy link", copy: "https://x.test/7" }] });
     const invoke = { type: "cf:view:invoke", version: 2, args: { pinned: true }, command: "thread.pin" };
     receive(doc, { ...invoke, id: 1 });
     expect(api).not.toHaveBeenCalled();
@@ -536,6 +536,14 @@ describe("custom plugin pages", () => {
     receive(doc, { ...invoke, id: 2 });
     expect(api).toHaveBeenCalledTimes(1);
     await tick();
+    // The app copies, since the click was its own.
+    const writeText = vi.fn(() => Promise.resolve());
+    vi.stubGlobal("navigator", Object.assign(Object.create(navigator) as Navigator, { clipboard: { writeText } }));
+    vi.stubGlobal("isSecureContext", true);
+    onTestFinished(() => { vi.unstubAllGlobals(); });
+    chooseTabItem(tab.id, "Copy link");
+    expect(writeText).toHaveBeenCalledExactlyOnceWith("https://x.test/7");
+    expect(lastPost()?.data).toEqual({ type: "cf:view:tabSelected", revision: 42, id: "link" });
   });
 
   it("anchors window dialogs to a click, takes their yes as one and cancels pending forms", async () => {

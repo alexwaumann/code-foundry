@@ -66,7 +66,7 @@ export function Requirements({ target, detail, login, actions, writable, links }
       return <section key={row.text} className="requirement">
         <Mark className={row.tone} />
         <div className="condition"><strong>{text}</strong>{note && <p className="muted">{note}</p>}</div>
-        {row.link && grants?.includes("pr.link.open") && <button className="control" disabled={!!actions.busy}
+        {row.link && grants?.includes("url.open") && <button className="control" disabled={!!actions.busy}
           onClick={() => links.external(row.link!)}>Approve on GitHub <ExternalLink /></button>}
         {kind && grants?.includes("pr.thread.task") && <button className="control" disabled={!!actions.busy || !writable}
           onClick={() => void actions.run(kind, () => view.invoke("pr.thread.task", { ...target, kind }))}>

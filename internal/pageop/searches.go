@@ -15,7 +15,6 @@ import (
 type Searches interface {
 	List() []search.Entry
 	Get(id string) (search.Entry, error)
-	Activity() search.Activity
 }
 
 var _ Searches = (*search.Store)(nil)
@@ -23,7 +22,6 @@ var _ Searches = (*search.Store)(nil)
 func init() {
 	provide(func(d Deps) plugin.Provider { return plugin.Watched(pageapi.SearchGet, searchGet{d}) })
 	provide(func(d Deps) plugin.Provider { return plugin.Watched(pageapi.SearchRecent, searchRecent{d}) })
-	provide(func(d Deps) plugin.Provider { return plugin.Watched(pageapi.SearchActivity, searchActivity{d}) })
 }
 
 // searchGet is one search.
@@ -75,11 +73,6 @@ func (d Deps) hitChanged(entries func() []search.Entry) plugin.Change {
 	})
 }
 
-// threadGone is a thread that was removed, which takes its messages out of every search.
-func (d Deps) threadGone() plugin.Change {
-	return calm(plugin.On(d.Bus, func(e thread.Event) bool { _, ok := e.(thread.Removed); return ok }))
-}
-
 // searchRecent is the history.
 type searchRecent struct{ Deps }
 
@@ -128,18 +121,4 @@ func searchState(s search.Status) pageapi.SearchState {
 		return "cancelled"
 	}
 	return closed[pageapi.SearchState](string(s))
-}
-
-// searchActivity is what the sidebar shows of the searches.
-type searchActivity struct{ Deps }
-
-func (searchActivity) Normalize(*pageapi.None) error { return nil }
-
-func (p searchActivity) Read(context.Context, pageapi.None) (pageapi.SearchActivityState, error) {
-	a := p.Searches.Activity()
-	return pageapi.SearchActivityState{Running: a.Running, RunningID: a.RunningID, UnseenID: a.UnseenID, UnseenState: searchState(a.UnseenStatus), UnseenHits: a.UnseenHits}, nil
-}
-
-func (p searchActivity) Changes(pageapi.None) []plugin.Change {
-	return []plugin.Change{plugin.On[search.Activity](p.Bus, nil), p.threadGone()}
 }

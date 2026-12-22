@@ -7,17 +7,44 @@ import (
 
 	"connectrpc.com/connect"
 
-	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 	"github.com/alexwaumann/code-foundry/internal/store/ember"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// EmberResetPrepared is ember.reset.prepare's JSON: what the read ember.reset.review gives, and
-// the token of this review. The read never has the token, so the command that does has a name of
-// its own.
+// EmberResetPrepared is ember.reset.prepare's JSON: what resetting Ember would clear, and the
+// token of this review. No page reads it, since only the user resets Ember, in Settings.
 type EmberResetPrepared struct {
-	pageapi.EmberResetSummary
-	Token string `json:"token" doc:"What ember.reset.apply takes: it resets only what this review counted."`
+	Enabled   bool                `json:"enabled"`
+	ThreadID  string              `json:"threadId,omitempty"`
+	Messages  int                 `json:"messages" doc:"These go to an archive. The rest is cleared."`
+	Memories  int                 `json:"memories"`
+	Requests  int                 `json:"requests"`
+	Tasks     int                 `json:"tasks"`
+	FollowUps int                 `json:"followUps" doc:"Those that are scheduled."`
+	Questions int                 `json:"questions" doc:"Follow-ups that wait for an answer."`
+	Timers    int                 `json:"timers"`
+	Proposals int                 `json:"proposals"`
+	Blockers  []EmberResetBlocker `json:"blockers" doc:"What works for Ember now. With any of these it cannot be reset."`
+	Token     string              `json:"token" doc:"What ember.reset.apply takes: it resets only what this review counted."`
+}
+
+// EmberResetBlocker is something that has to end before a reset.
+type EmberResetBlocker struct {
+	Title    string `json:"title"`
+	Detail   string `json:"detail"`
+	ThreadID string `json:"threadId,omitempty"`
+}
+
+func emberResetPrepared(r ember.ResetReview) EmberResetPrepared {
+	out := EmberResetPrepared{
+		Enabled: r.Enabled, ThreadID: r.ThreadID, Messages: r.Messages, Memories: r.Memories, Requests: r.Requests, Tasks: r.Tasks,
+		FollowUps: r.FollowUps, Questions: r.Questions, Timers: r.Timers, Proposals: r.Proposals, Token: r.Token,
+		Blockers: make([]EmberResetBlocker, len(r.Blockers)),
+	}
+	for i, b := range r.Blockers {
+		out.Blockers[i] = EmberResetBlocker(b)
+	}
+	return out
 }
 
 // EmberResetDone is ember.reset.apply's JSON.
@@ -55,7 +82,7 @@ func registerEmberReset(r *Registry, store EmberBackend) error {
 				if err != nil {
 					return Result{}, err
 				}
-				return Result{JSON: EmberResetPrepared{EmberResetSummary: publicrecord.EmberResetSummary(review), Token: review.Token}}, nil
+				return Result{JSON: emberResetPrepared(review)}, nil
 			}),
 		},
 		Command{

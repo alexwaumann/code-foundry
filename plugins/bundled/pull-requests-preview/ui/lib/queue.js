@@ -10,7 +10,7 @@ import { Charts } from "./charts.js";
 import { Empty, Time, useActions, useClock } from "./common.js";
 import { queueItems, summaries, updated } from "./dashboard.js";
 import { useBoard, useStatus } from "./data.js";
-import { filtered, groups, key, queues, sections, target } from "./model.js";
+import { address, filtered, groups, key, queues, sections, target } from "./model.js";
 export function Queue({ hosted }) {
     const { data, error } = useBoard();
     const status = useStatus().data;
@@ -211,13 +211,13 @@ function Board({ data, hosted }) {
                                 return _jsxs("h3", { className: "repo-group text-label", children: [item.repo, " ", _jsx("span", { className: "muted", children: item.count })] });
                             if (item.kind === "cap") {
                                 const { search, section } = item;
-                                return _jsxs("div", { className: "cap muted text-caption", children: ["Showing ", matches[section].length, " of ", summary[section].count, search && _jsxs("button", { ...nav, className: "text-link", onClick: () => void run("search", () => view.invoke("pr.search.open", { kind: search })), children: ["See all on GitHub ", _jsx(ExternalLink, {})] })] });
+                                return _jsxs("div", { className: "cap muted text-caption", children: ["Showing ", matches[section].length, " of ", summary[section].count, search && _jsxs("button", { ...nav, className: "text-link", onClick: () => void run("search", () => view.invoke("url.open", { url: search })), children: ["See all on GitHub ", _jsx(ExternalLink, {})] })] });
                             }
                             const { pr, involved } = item.row;
                             const layout = layouts.get(item.section);
                             const next = items.ids[index + 1];
                             const last = !next || items.entries.get(next)?.kind === "section";
-                            const external = () => void run("github", () => view.invoke("pr.github.open", target(pr)));
+                            const external = () => void run("github", () => view.invoke("url.open", { url: address(target(pr)) }));
                             return _jsx("button", { ...nav, className: "queue-row text-body" + (last ? " last" : ""), style: layout.style, "data-quiet": item.section === "reviewed" || (item.section === "merged" && !involved), "aria-description": [key(pr), pr.author?.login, involved && "involving you", pr.partial && "partial data"].filter(Boolean).join(", "), "aria-keyshortcuts": "Meta+Enter", onPointerMove: e => {
                                     if (pointer.current === id || (!e.movementX && !e.movementY) || performance.now() < scrolling.current)
                                         return;

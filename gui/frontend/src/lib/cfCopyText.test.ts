@@ -1,5 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { copyText } from "./copyText";
+import CALLS from "../../../../internal/bridge/calls.js?raw";
+import type { PageCalls } from "@/components/plugin/pageCalls";
+
+// What cf.copyText and the page library's copyText both are.
+const page: { __cfCalls?: PageCalls } = {};
+// oxlint-disable-next-line typescript/no-implied-eval
+const run = new Function("window", CALLS) as (window: unknown) => void;
+run(page);
+const copyText = (text: string) => page.__cfCalls?.copyText(text);
 
 /** The copy command as WebKit runs it in a click: a copy event, taken when it is cancelled. */
 function command(allowed: boolean) {
@@ -10,7 +18,8 @@ function command(allowed: boolean) {
     const event = Object.assign(new Event("copy", { bubbles: true, cancelable: true }), { clipboardData: { setData: (type: string, value: string) => data.set(type, value) } });
     document.dispatchEvent(event);
     taken.push(data.get("text/plain") ?? "");
-    return true;
+    // As it answers in a page's frame, for a copy that it did.
+    return false;
   });
   Object.assign(document, { execCommand: run });
   return taken;

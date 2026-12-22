@@ -23,10 +23,12 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// Whatever the daemon can tell, a page, a plugin and the command line can read: as a resource
-// declared in pluginsdk/pageapi, watched where it changes. This test keeps that so. It finds
-// what the daemon can tell in the three places that show it, and coverage_list_test.go has to
-// name each once:
+// Whatever the daemon can tell and a view could want, a page, a plugin and the command line can
+// read: as a resource declared in pluginsdk/pageapi, watched where it changes. So anybody can
+// build a view as good as the app's own. Each read is a promise to keep, though: what no such
+// view could want has none, and its entry says why. This test keeps that so. It finds what the
+// daemon can tell in the three places that show it, and coverage_list_test.go has to name each
+// once:
 //
 //	rpc Gh.GetViewer      every rpc in proto/
 //	topic gh.Polled       every type published on the bus

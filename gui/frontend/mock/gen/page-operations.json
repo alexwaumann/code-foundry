@@ -75,9 +75,6 @@
     "ember.request.messages": {
       "result": "EmberMessagePage"
     },
-    "ember.reset.review": {
-      "result": "EmberResetSummary"
-    },
     "ember.status": {
       "result": "EmberState"
     },
@@ -246,9 +243,6 @@
     "repo.search": {
       "result": "GitHubRepositories"
     },
-    "search.activity": {
-      "result": "SearchActivityState"
-    },
     "search.get": {
       "result": "SearchEntry"
     },
@@ -341,9 +335,6 @@
     },
     "thread.prompts": {
       "result": "PromptList"
-    },
-    "thread.pull-request-owner": {
-      "result": "PullRequestOwner"
     },
     "thread.removed": {
       "result": "RemovedThreads"
@@ -2357,72 +2348,6 @@
         {
           "name": "more",
           "type": "boolean"
-        }
-      ]
-    },
-    "EmberResetBlocker": {
-      "fields": [
-        {
-          "name": "title",
-          "type": "string"
-        },
-        {
-          "name": "detail",
-          "type": "string"
-        },
-        {
-          "name": "threadId",
-          "type": "string",
-          "optional": true
-        }
-      ]
-    },
-    "EmberResetSummary": {
-      "fields": [
-        {
-          "name": "enabled",
-          "type": "boolean"
-        },
-        {
-          "name": "threadId",
-          "type": "string",
-          "optional": true
-        },
-        {
-          "name": "messages",
-          "type": "number"
-        },
-        {
-          "name": "memories",
-          "type": "number"
-        },
-        {
-          "name": "requests",
-          "type": "number"
-        },
-        {
-          "name": "tasks",
-          "type": "number"
-        },
-        {
-          "name": "followUps",
-          "type": "number"
-        },
-        {
-          "name": "questions",
-          "type": "number"
-        },
-        {
-          "name": "timers",
-          "type": "number"
-        },
-        {
-          "name": "proposals",
-          "type": "number"
-        },
-        {
-          "name": "blockers",
-          "type": "EmberResetBlocker[]"
         }
       ]
     },
@@ -5940,14 +5865,6 @@
         }
       ]
     },
-    "PullRequestOwner": {
-      "fields": [
-        {
-          "name": "threadId",
-          "type": "string"
-        }
-      ]
-    },
     "PullRequestReviewThread": {
       "fields": [
         {
@@ -6445,33 +6362,6 @@
           "type": "number",
           "optional": true,
           "empty": true
-        }
-      ]
-    },
-    "SearchActivityState": {
-      "fields": [
-        {
-          "name": "running",
-          "type": "number"
-        },
-        {
-          "name": "runningId",
-          "type": "string",
-          "optional": true
-        },
-        {
-          "name": "unseenId",
-          "type": "string",
-          "optional": true
-        },
-        {
-          "name": "unseenState",
-          "type": "SearchState",
-          "optional": true
-        },
-        {
-          "name": "unseenHits",
-          "type": "number"
         }
       ]
     },

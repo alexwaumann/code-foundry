@@ -32,14 +32,12 @@ function fixture() {
     return { message: "private", resultJson: '{"number":8,"body":"private"}' };
   });
   const apply = vi.fn(() => ({ result: { existing: true, thread: "private" } }));
-  const detail = { pullRequest: { repoSlug: "org/repo", number: 7 }, body: "[Guide](https://example.org/guide)" };
-  const gh = { prDetails: { get: () => detail } };
   const files = new MockFiles(() => undefined);
   files.writeFile({ path: HOME + "/notes/a.go", baseDir: "", contents: bytes, modifiedAt: 0n, size: 0n, force: true, create: false });
   const projects = new Map([["p-1", { id: "p-1", name: "notes", path: HOME + "/notes", worktrees: [{ path: HOME + "/notes", branch: "main" }] }]]);
   const submit = vi.fn((_kind: number, title: string) => Promise.resolve({ state: GitOpState.SUCCEEDED, title, summary: "" }));
   const settings = { value: () => "code" };
-  const world = { pages, events, invoke, layout: { apply }, gh, files, projects, projectMsg: (p: object) => p, gitops: { submit, failNext: new Set() }, settings } as unknown as World;
+  const world = { pages, events, invoke, layout: { apply }, files, projects, projectMsg: (p: object) => p, gitops: { submit, failNext: new Set() }, settings } as unknown as World;
   const api = artifactActionHandlers(world);
   function decide(trusted: boolean) {
     // Trusting again is another document: the one refused does not come back.
@@ -58,7 +56,7 @@ function fixture() {
   const act = pluginPageActions(world);
   const plugin = (confirmationId = "", approved = false) => act({ path: "", view: "prs/board", check: () => undefined, thread: "s-2" },
     { command: "pr.revert", argsJson: '{"repo":"org/repo","number":7}', yes: false, confirmationId, approved }, ctx.signal);
-  return { run, invoke, decide, approve, events, apply, detail, submit, plugin };
+  return { run, invoke, decide, approve, events, apply, submit, plugin };
 }
 
 /** The question of a reply that asks one. */
@@ -94,13 +92,13 @@ it("requires a trusted page and accepts just the public arguments", async () => 
   await pin.return?.();
 });
 
-it("takes the page's yes for a command's question, not for where a link leads", async () => {
+it("takes the page's yes for a command's question, not for which thread gets the work", async () => {
   const { run, invoke } = fixture();
   expect((await run("pr.revert", undefined, true).next()).value).toEqual({ result: { message: "private", dataJson: '{"number":8}' } });
   expect(invoke).toHaveBeenCalledExactlyOnceWith("pr.revert", expect.anything(), { repo: "org/repo", number: "7" }, "yes", true, expect.anything());
-  const link = run("pr.link.open", { repo: "org/repo", number: 7, url: "https://example.org/guide" }, true);
-  asked((await link.next()).value);
-  await link.return?.();
+  const task = run("pr.thread.ask", { repo: "org/repo", number: 7 }, true);
+  asked((await task.next()).value);
+  await task.return?.();
 });
 
 it.each([true, false])("honors an answer only while the page is trusted (%s)", async allowed => {
@@ -166,8 +164,8 @@ it.each([true, false])("withdraws the thread chooser with the page's trust (%s)"
   expect(events.size).toBe(0);
 });
 
-it("opens an unlinked diff once and revalidates a link before handing it to the browser", async () => {
-  const { run, apply, detail, approve } = fixture();
+it("opens an unlinked diff once", async () => {
+  const { run, apply } = fixture();
   const target = { repo: "Org/Repo", number: 7 };
   await expect(run("pr.diff.show", { ...target, path: "../bad" }).next()).rejects.toThrow();
   const tab = run("pr.diff.show", { ...target, path: "src/main.go" });
@@ -177,25 +175,10 @@ it("opens an unlinked diff once and revalidates a link before handing it to the 
     tab: { id: "", kind: "prdiff", title: "Diff #7", params: { slug: "org/repo", number: "7", path: "src/main.go", seq: expect.any(String) as string } },
   }, "", {}, false);
   await tab.return?.();
-  const url = "https://example.org/guide", handover = { value: { case: "openUrl", value: url } };
-  for (const gone of [false, true]) {
-    const link = run("pr.link.open", { ...target, url });
-    const question = asked((await link.next()).value);
-    expect(question).toMatchObject({ title: "Open example.org in your browser?", message: url, tone: "neutral" });
-    const pending = link.next();
-    if (gone) detail.body = "`" + url + "`";
-    await approve(question.id);
-    if (gone) await expect(pending).rejects.toMatchObject({ code: Code.FailedPrecondition });
-    else expect((await pending).value).toEqual({ result: { handover } });
-    await link.return?.();
-  }
-  const copied = run("pr.link.copy", target);
-  expect((await copied.next()).value).toEqual({ result: { handover: { value: { case: "copy", value: "https://github.com/org/repo/pull/7" } } } });
-  await copied.return?.();
 });
 
 it("says why an action failed, as the daemon does", async () => {
-  const { run, invoke, detail } = fixture();
+  const { run, invoke } = fixture();
   invoke.mockImplementation(() => { throw new CommandError("unavailable", "the thread is archived"); });
   const at = { repo: "org/repo", number: 7 };
   for (const [command, args, rawMessage, code] of [
@@ -205,11 +188,7 @@ it("says why an action failed, as the daemon does", async () => {
     ["pr.merge", { ...at, method: "squash", headSha: "a" }, "pr.merge needs the full headSha shown in the review", Code.InvalidArgument],
     ["pr.merge", { ...at, method: "squash" }, 'pr.merge needs "headSha"', Code.InvalidArgument],
     ["pr.review", { ...at, verdict: "approve" }, 'pr.review needs "headSha"', Code.InvalidArgument],
-    ["pr.link.open", { ...at, url: "file:///x" }, "expected an http or https address without a user name or a password", Code.InvalidArgument],
-    ["pr.link.open", { ...at, url: "https://example.org/other" }, "link unavailable, refresh the pull request", Code.FailedPrecondition],
   ] as const) await expect(run(command, args).next(), command).rejects.toMatchObject({ code, rawMessage });
-  detail.pullRequest.number = 8;
-  await expect(run("pr.branch.copy", { ...at, headSha: "a".repeat(40) }).next()).rejects.toMatchObject({ rawMessage: "pull request unavailable" });
 });
 
 it("holds an action to its declared limits and to what its provider checks", async () => {

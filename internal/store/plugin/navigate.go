@@ -11,8 +11,7 @@ import (
 )
 
 // Navigator provides one declared navigation (pluginsdk/pageapi), whose arguments are an A. D
-// is where it can lead: a tab of the app (ToTab), or what the app's window does (InWindow,
-// ToThread). As with an Actor, the manager has checked the arguments against the declaration,
+// is where it can lead: a tab of the app (ToTab), or a thread that the user picks (ToThread). As with an Actor, the manager has checked the arguments against the declaration,
 // decides who may go, and does not tell who asks. One that asks the user first is an Asker too.
 type Navigator[A, D any] interface {
 	// Normalize is a Reader's.
@@ -20,15 +19,6 @@ type Navigator[A, D any] interface {
 	// Find is where it leads. The text of an error is for the page, whose user has not been
 	// taken anywhere.
 	Find(context.Context, A) (D, error)
-}
-
-// Handover is what the app's window does at the end of a navigation, one of these. The page
-// hears that it is done, and not what it was.
-type Handover struct {
-	// OpenURL is an address for the user's browser.
-	OpenURL string
-	// Copy is a text for the clipboard.
-	Copy string
 }
 
 // ThreadWork is a pull request for a thread that the user picks, or for a new one. The window
@@ -103,13 +93,6 @@ func ToOwnTab[A, R any](op pageapi.NavigationOp[A, R], normalize func(*A) error)
 		}
 		return &PageAction{key: keyOf(op.Operation, args), step: step}, nil
 	}}
-}
-
-// InWindow provides a navigation that the app's window ends.
-func InWindow[A any](op pageapi.NavigationOp[A, pageapi.None], n Navigator[A, Handover]) Provider {
-	return navigation(op, n, func(_ *Manager, _ context.Context, _ actionCaller, to Handover) (stepResult, error) {
-		return stepResult{ActionResult: ActionResult{Handover: &to}}, nil
-	}).windowOnly()
 }
 
 // ToThread provides a navigation that gives a pull request to a thread the user picks. Their

@@ -27,6 +27,7 @@ import { usePagePortAvailable } from "@/components/files/pagePort";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { frameChordOf } from "@/keys/frameKeys";
+import { copyText } from "@/lib/clipboard";
 import { notify } from "@/lib/notify";
 import { addPageError, documentErrorOf, documentFailureOf, type PageError } from "@/lib/pageErrors";
 import { useActiveTheme } from "@/lib/theme";
@@ -188,6 +189,9 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
       select(key) {
         if (handle.current !== ready) return;
         gesture.pick();
+        // While the click is still going on: the page hears of it too late to copy anything.
+        const text = menu.items.find(i => i.id === key)?.copy;
+        if (text) void copyText(text);
         ready.post({ type: "cf:view:tabSelected", revision: menu.revision, id: key }, "*");
       },
     });

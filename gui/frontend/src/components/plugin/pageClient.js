@@ -58,7 +58,7 @@
   let menuRevision = 0;
   function publishMenu() {
     if (!snapshot || !menuRevision || capture) return;
-    send("tabMenu", { revision: menuRevision, items: menu.map(({ id, label, disabled }) => ({ id, label, disabled: !!disabled })) });
+    send("tabMenu", { revision: menuRevision, items: menu.map(({ id, label, disabled, copy }) => ({ id, label, disabled: !!disabled, ...(copy && { copy }) })) });
   }
   // Every message names the target it is for. Versions start again with each, so the shell
   // could not tell a late call by its version.
@@ -649,7 +649,7 @@
       setTabMenu(items) {
         if (items.length > 12 || new Set(items.map(i => i.id)).size !== items.length ||
             items.some(i => !/^[a-zA-Z0-9._-]{1,64}$/.test(i.id) || !i.label.trim() || i.label.length > 80 ||
-              /[\p{Cc}\p{Cf}]/u.test(i.label) || typeof i.onSelect !== "function")) throw new TypeError("Invalid tab menu");
+              /[\p{Cc}\p{Cf}]/u.test(i.label) || (i.copy !== undefined && (typeof i.copy !== "string" || i.copy.length > 1000)) || typeof i.onSelect !== "function")) throw new TypeError("Invalid tab menu");
         const revision = ++menuRevision;
         menu = items.map(item => ({ ...item }));
         publishMenu();
@@ -770,6 +770,7 @@
       return () => { observers.delete(listener); };
     },
     wrongOptions: common.wrongOptions,
+    copyText: common.copyText,
     // For useResource, whose components share the state of a watch as well as the watch.
     watchKey: common.watchKey,
     watched(key) {
@@ -806,9 +807,12 @@
   }
   window.cfView = Object.freeze(client);
 
-  // The same four as bridge.js gives a page in a frame, so that they are written one way in every
-  // page. A page may have a cf of its own.
-  window.cf = Object.fromEntries(Object.entries(client).filter(([name]) => ["read", "watch", "invoke", "fetch"].includes(name)));
+  // The same as bridge.js gives a page in a frame, so that they are written one way in every page.
+  // A page may have a cf of its own.
+  window.cf = {
+    ...Object.fromEntries(Object.entries(client).filter(([name]) => ["read", "watch", "invoke", "fetch"].includes(name))),
+    copyText: common.copyText,
+  };
 
   // Our own jump to the top of another target is no place of the reader's. Events come once a
   // frame: one that finds the document elsewhere is of the page or the reader, who went on.

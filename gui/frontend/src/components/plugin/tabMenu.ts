@@ -1,6 +1,6 @@
 import { create } from "zustand";
 
-export type PageMenuItem = { id: string; label: string; disabled: boolean };
+export type PageMenuItem = { id: string; label: string; disabled: boolean; copy?: string };
 interface Contribution {
   items: PageMenuItem[];
   select: (id: string) => void;
@@ -46,7 +46,9 @@ export function parseMenu(value: unknown): PageMenuItem[] | null {
     if (typeof id !== "string" || !/^[a-zA-Z0-9._-]{1,64}$/.test(id) || items.some(i => i.id === id) ||
         typeof label !== "string" || !label.trim() || label.length > 80 || /[\p{Cc}\p{Cf}]/u.test(label) ||
         ("disabled" in item && typeof item.disabled !== "boolean")) return null;
-    items.push({ id, label: label.trim(), disabled: "disabled" in item && item.disabled === true });
+    const copy = "copy" in item ? item.copy : undefined;
+    if (copy !== undefined && (typeof copy !== "string" || copy.length > 1000)) return null;
+    items.push({ id, label: label.trim(), disabled: "disabled" in item && item.disabled === true, ...(copy && { copy }) });
   }
   return items;
 }

@@ -31,7 +31,7 @@ func (p editorOpen) Act(ctx context.Context, a pageapi.EditorOpenArgs) (none pag
 	if err != nil {
 		return none, err
 	}
-	o.Line = a.Line
+	o.Line, o.App = a.Line, a.App
 	return none, launched(p.Desktop.OpenEditor(ctx, o))
 }
 

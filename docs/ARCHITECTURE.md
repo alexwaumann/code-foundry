@@ -1739,9 +1739,12 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
   tells of one. The reads are not called `file.find`: that name, and `file.search`, are the
   commands Go to File and Find in File, and a command and an operation that share a name are
   the same thing. A text search has 12 seconds of its own, and it ends with the read that asked.
-* **Every read is public.** `internal/pageop/coverage_list_test.go` names each rpc, bus topic and
-  read-only command with the resource that gives the same, or with why it has none: a secret,
-  the state of the windows, or plumbing. A new one fails the test until it is there. Whoever adds a
+* **What a view shows is public, whatever it is a view of.** Anyone can build one that is as good as
+  the app's own. `internal/pageop/coverage_list_test.go` names each rpc, bus topic and read-only
+  command with the resource that gives the same, or with why it has none: a secret, the state of
+  the windows, plumbing, or that only one dialog of the app needs it and no view could want it
+  (`noView`). That last one is the exception: a public read is a promise for all of 1.x, and what
+  only the app asks for needs none (`docs/notes/unpublished-reads.md`). A new one fails the test until it is there. Whoever adds a
   resource also adds a call of it to `watched` (`TestEveryResourceIsWatched`, next).
 * **Every action is checked against every resource** (`internal/daemon/daemontest`). `TestActions`
   starts the whole daemon on scratch homes and repositories with a stand-in `claude`, and runs one

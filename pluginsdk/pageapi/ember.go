@@ -37,8 +37,6 @@ var (
 	EmberArchiveList = watch[None, EmberArchiveListResult]("ember.archive.list", AnyPage, "Ember's chats from before it was reset, newest first.")
 	// EmberArchiveRead is ember.archive.read.
 	EmberArchiveRead = read[EmberArchiveArgs, EmberArchivePage]("ember.archive.read", AnyPage, "One of those chats, 50 messages at a time, the oldest first.")
-	// EmberResetReview is ember.reset.review.
-	EmberResetReview = read[None, EmberResetSummary]("ember.reset.review", AnyPage, "What resetting Ember would clear, and what has to end before it can. Only the user resets it, in Settings.")
 )
 
 // EmberState is ember.status's result.
@@ -483,26 +481,4 @@ type EmberArchivedMessage struct {
 	CreatedAt time.Time `json:"createdAt,omitzero"`
 	User      bool      `json:"user" doc:"The user's. Any other is Ember's."`
 	Text      string    `json:"text"`
-}
-
-// EmberResetSummary is ember.reset.review's result.
-type EmberResetSummary struct {
-	Enabled   bool                `json:"enabled"`
-	ThreadID  string              `json:"threadId,omitempty"`
-	Messages  int                 `json:"messages" doc:"These go to an archive. The rest is cleared."`
-	Memories  int                 `json:"memories"`
-	Requests  int                 `json:"requests"`
-	Tasks     int                 `json:"tasks"`
-	FollowUps int                 `json:"followUps" doc:"Those that are scheduled."`
-	Questions int                 `json:"questions" doc:"Follow-ups that wait for an answer."`
-	Timers    int                 `json:"timers"`
-	Proposals int                 `json:"proposals"`
-	Blockers  []EmberResetBlocker `json:"blockers" doc:"What works for Ember now. With any of these it cannot be reset."`
-}
-
-// EmberResetBlocker is something that has to end before a reset.
-type EmberResetBlocker struct {
-	Title    string `json:"title"`
-	Detail   string `json:"detail"`
-	ThreadID string `json:"threadId,omitempty"`
 }

@@ -78,7 +78,7 @@ func TestWrongArguments(t *testing.T) {
 		"terminal.text":        {`{"id":""}`, `{"id":"t","rows":0}`, `{"id":"t","before":0}`},
 		"git.operation.get":    {`{"id":""}`},
 		"git.operation.output": {`{"id":""}`},
-		"editor.icon":          {`{}`, `{"bundleId":""}`},
+		"editor.icon":          {`{}`, `{"app":""}`},
 
 		"settings.get":       {`{"keys":"theme"}`, `{"keys":[""]}`, `{"keys":["theme"," "]}`},
 		"settings.schema":    {`{"keys":[" "]}`},

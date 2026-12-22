@@ -16,6 +16,9 @@ const (
 	// plumbing: how the app, its pages and its host talk to the daemon. What goes through it is
 	// public, or the caller's own.
 	plumbing reason = "plumbing"
+	// noView: no view could want it, however much of the app it replaces. It serves one act that
+	// no page can do, or sums up what a public read says. The entry names that act or that read.
+	noView reason = "no view"
 )
 
 var listed = lists{covered: covered, same: same, changes: changes, private: private}
@@ -76,7 +79,6 @@ var covered = map[string][]string{
 	"rpc Thread.ListPrompts":               {"thread.prompts"},
 	"rpc Thread.ListSubscriptions":         {"thread.subscriptions"},
 	"rpc Thread.McpStatus":                 {"thread.mcp"},
-	"rpc Thread.PullRequestOwner":          {"thread.pull-request-owner"},
 	"rpc Thread.ReadAttachment":            {"thread.attachment"},
 	"rpc Thread.Search":                    {"thread.search"},
 	"rpc Thread.SlashCommands":             {"thread.commands"},
@@ -135,7 +137,6 @@ var covered = map[string][]string{
 	"topic ember.Changed":               {"ember.board", "ember.request.list", "ember.followup.list", "ember.status"},
 	"topic ember.MemoryChanged":         {"ember.memory.list"},
 	"topic memory.Event":                {"memory.get"},
-	"topic search.Activity":             {"search.activity"},
 	"topic search.Changed":              {"search.get", "search.recent"},
 	"topic thread.Event":                {"thread.list", "thread.get", "thread.agents", "thread.usage", "thread.removed"},
 	"topic thread.SubscriptionsChanged": {"thread.subscriptions"},
@@ -156,7 +157,6 @@ var covered = map[string][]string{
 	"verb ember.memory.list":      {"ember.memory.list"},
 	"verb ember.recall":           {"ember.recall"},
 	"verb ember.request.messages": {"ember.request.messages"},
-	"verb ember.reset.prepare":    {"ember.reset.review"},
 	"verb ember.status":           {"ember.status"},
 	"verb daemon.capabilities":    {"daemon.capabilities", "daemon.version", "plugin.list", "skill.installed", "settings.schema"},
 	"verb plugin.wakes":           {"plugin.list"},
@@ -325,7 +325,6 @@ var records = map[string]record{
 	},
 	"AgentSearchHit":  {resource: "search.get", at: "hits", as: map[string]string{"itemCreatedAt": "createdAt"}},
 	"AgentSearchStep": {resource: "search.get", at: "steps"},
-	"SearchActivity":  {resource: "search.activity", as: map[string]string{"unseenStatus": "unseenState"}},
 	"UsageBucket":     {resource: "thread.usage", at: "buckets"},
 	"ThreadAgentRun": {
 		resource: "thread.agents", at: "items",
@@ -447,6 +446,11 @@ var private = map[reason]map[string]string{
 		"verb space.list":                     "as Layout.Get",
 		"verb tab.list":                       "as Layout.Get",
 		"verb ui.presence":                    "whether a window has the focus",
+	},
+	noView: {
+		"rpc Thread.PullRequestOwner": "the thread that a task for a pull request goes to instead of the one named: `pr task --thread` looks it up and says where the task went",
+		"topic search.Activity":       "the row of the sidebar, summed up from the searches that search.recent has",
+		"verb ember.reset.prepare":    "what a reset would clear, with the token for it. Only the user resets Ember, in Settings",
 	},
 	plumbing: {
 		"rpc Command.List":                  "what a client can invoke. `code-foundry help` prints it",

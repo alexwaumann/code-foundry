@@ -8,9 +8,7 @@ import type { PageHandle } from "./NativePage";
 import { ArtifactResources } from "./artifactResources";
 import type { ThreadPrompt } from "@/components/plugin/pageAction";
 
-const rpc = vi.hoisted(() => ({ invokeArtifactAction: vi.fn(), approveArtifactAction: vi.fn(), copy: vi.fn(), external: vi.fn() }));
-vi.mock("@wailsio/runtime", () => ({ Clipboard: { SetText: rpc.copy } }));
-vi.mock("@/api/app", () => ({ openExternal: rpc.external }));
+const rpc = vi.hoisted(() => ({ invokeArtifactAction: vi.fn(), approveArtifactAction: vi.fn() }));
 vi.mock("@/api/endpoint", () => ({ daemon: { client: () => Promise.resolve(rpc) } }));
 const doc = { path: "/a.html", artifactId: "a", documentId: "d" };
 const command = "pr.revert";
@@ -139,27 +137,9 @@ it("withdraws the host chooser when the page loses its trust before the decision
   expect(rpc.approveArtifactAction).not.toHaveBeenCalled();
 });
 
-it("does what the daemon leaves to the window, and the page learns only that it is done", async () => {
-  const url = "https://github.com/org/repo/pull/7";
-  const { session, post } = open();
-  rpc.invokeArtifactAction.mockImplementation(async function* ({ command: name }: { command: string }) {
-    yield await Promise.resolve(reply({ handover: { value: { case: name === "pr.link.copy" ? "copy" : "openUrl", value: url } } }));
-  });
-  session.receive({ ...request, command: "pr.link.copy" });
-  await vi.waitFor(() => { expect(post).toHaveBeenCalledOnce(); });
-  expect(rpc.copy).toHaveBeenCalledExactlyOnceWith(url);
-  expect(rpc.external).not.toHaveBeenCalled();
-  session.receive({ ...request, command: "pr.github.open", id: 2 });
-  await vi.waitFor(() => { expect(post).toHaveBeenCalledTimes(2); });
-  expect(rpc.external).toHaveBeenCalledExactlyOnceWith(url);
-  for (const [message] of post.mock.calls) expect(message).toMatchObject({ result: { ok: true, data: null } });
-  expect(JSON.stringify(post.mock.calls)).not.toContain(url);
-});
-
 it.each([
   ["tells a page that its own tab has covered how that went", "file.open", {}, { ok: true, data: null }],
-  ["asks nothing for a page that is covered by now", "pr.link.open", { asked: true, confirmation: question }, { ok: false, code: "cancelled" }],
-  ["opens nothing for a page that is covered by now", "pr.github.open", { handover: { value: { case: "openUrl", value: "https://github.com" } } }, { ok: false, code: "cancelled" }],
+  ["asks nothing for a page that is covered by now", "pr.revert", { asked: true, confirmation: question }, { ok: false, code: "cancelled" }],
   ["does not wait for a change of a page that is covered", "pr.close", {}, { ok: false, code: "cancelled" }],
 ])("%s", async (_name, name, more, result) => {
   const { session, post } = open();
@@ -177,7 +157,6 @@ it.each([
   await vi.waitFor(() => { expect(post).toHaveBeenCalledOnce(); });
   expect(post.mock.calls[0]?.[0]).toMatchObject({ id: 1, result });
   expect(useConfirmStore.getState().pending).toBeNull();
-  expect(rpc.external).not.toHaveBeenCalled();
 });
 
 describe.each(["hidden", "closed"])("a page that is %s", where => {

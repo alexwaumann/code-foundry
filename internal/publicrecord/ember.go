@@ -159,16 +159,3 @@ func EmberFollowUps(s *ember.Snapshot, sel ember.FollowUpSelection) pageapi.Embe
 func EmberMemory(e ember.MemoryEntry) pageapi.EmberMemory {
 	return pageapi.EmberMemory{ID: e.ID, Kind: Closed[pageapi.EmberMemoryKind](e.Kind), Text: e.Text, Project: e.Project, Source: e.Source, Date: e.Date}
 }
-
-// EmberResetSummary is what a reset of Ember would clear, without the token that the app's own
-// review has: whoever has that can reset Ember.
-func EmberResetSummary(r ember.ResetReview) pageapi.EmberResetSummary {
-	out := pageapi.EmberResetSummary{
-		Enabled: r.Enabled, ThreadID: r.ThreadID, Messages: r.Messages, Memories: r.Memories, Requests: r.Requests, Tasks: r.Tasks,
-		FollowUps: r.FollowUps, Questions: r.Questions, Timers: r.Timers, Proposals: r.Proposals, Blockers: make([]pageapi.EmberResetBlocker, len(r.Blockers)),
-	}
-	for i, b := range r.Blockers {
-		out.Blockers[i] = pageapi.EmberResetBlocker(b)
-	}
-	return out
-}
