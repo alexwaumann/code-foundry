@@ -87,6 +87,8 @@ type Dictation struct {
 	// HoldKey is the Option key that dictates while held: HoldKeyLeft, HoldKeyRight
 	// or HoldKeyBoth (either one works).
 	HoldKey string
+	// HandsFree makes a double tap of the hold key dictate until its next tap.
+	HandsFree bool
 	// Microphone is the input to listen to, by device UID; "" follows the system default.
 	Microphone string
 	// AvoidBluetooth passes over a Bluetooth system default when another input is usable.

@@ -305,6 +305,7 @@ const (
 	KeyDictationEnabled          = "dictation.enabled"
 	KeyDictationAnywhere         = "dictation.anywhere"
 	KeyDictationHoldKey          = "dictation.hold_key"
+	KeyDictationHandsFree        = "dictation.hands_free"
 	KeyDictationMicrophone       = "dictation.microphone"
 	KeyDictationAvoidBluetooth   = "dictation.avoid_bluetooth"
 	KeyDictationSounds           = "dictation.sounds"
@@ -677,7 +678,7 @@ var staticFields = slices.Concat([]Field{
 	},
 	{
 		Key: KeyDictationHoldKey, Group: GroupDictation, Page: PageDictation, Section: "dictation", DependsOn: KeyDictationEnabled, Type: Enum, Title: "Hold key",
-		Description: "Hold to dictate, release to finish. Both means either Option key works.",
+		Description: "Hold to dictate and release to finish, or double-tap to dictate hands-free and tap once more to finish. Escape discards. Both means either Option key works.",
 		Enum:        []string{HoldKeyLeft, HoldKeyRight, HoldKeyBoth},
 		EnumLabels:  []string{"Left ⌥", "Right ⌥", "Both ⌥"},
 		Default:     HoldKeyBoth,
@@ -710,6 +711,12 @@ var staticFields = slices.Concat([]Field{
 		bind:        func(s *Settings) any { return &s.Dictation.CleanUp },
 	},
 	// Behind the section's Advanced disclosure (the GUI's advancedFields.ts).
+	{
+		Key: KeyDictationHandsFree, Group: GroupDictation, Page: PageDictation, Section: "dictation", DependsOn: KeyDictationEnabled, Type: Bool, Title: "Double-tap for hands-free",
+		Description: "Off, only holding the key dictates. Turn it off if another app uses a double tap of Option.",
+		Default:     "true",
+		bind:        func(s *Settings) any { return &s.Dictation.HandsFree },
+	},
 	{
 		Key: KeyDictationAvoidBluetooth, Group: GroupDictation, Page: PageDictation, Section: "dictation", DependsOn: KeyDictationEnabled, Type: Bool, Title: "Avoid Bluetooth microphones",
 		Description: "When the system default is Bluetooth, use the Mac’s microphone, so headphones stay out of low-quality call audio.",

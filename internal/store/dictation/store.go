@@ -165,6 +165,8 @@ type Prefs struct {
 	Anywhere bool
 	// HoldKey is dictation.hold_key: left, right or both.
 	HoldKey string
+	// HandsFree is dictation.hands_free.
+	HandsFree bool
 	// Sounds is dictation.sounds.
 	Sounds bool
 	// SoundVolume is notifications.sound_volume, which the sounds play at.

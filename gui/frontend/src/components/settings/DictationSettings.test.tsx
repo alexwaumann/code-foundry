@@ -55,6 +55,7 @@ const field: SettingFieldView = {
 const anywhere: SettingFieldView = { ...field, key: "dictation.anywhere", title: "Dictate anywhere", dependsOn: field.key };
 const holdKey: SettingFieldView = { ...field, key: "dictation.hold_key", title: "Hold key", type: "enum", enumValues: ["left", "right", "either", "both"], enumLabels: ["Left ⌥", "Right ⌥", "Either ⌥", "Both ⌥"], defaultValue: "either", dependsOn: field.key };
 const microphone: SettingFieldView = { ...field, key: "dictation.microphone", title: "Microphone", type: "string", description: "Follows the input chosen in System Settings.", defaultValue: "", dependsOn: field.key };
+const handsFree: SettingFieldView = { ...field, key: "dictation.hands_free", title: "Double-tap for hands-free", defaultValue: "true", dependsOn: field.key };
 const avoid: SettingFieldView = { ...field, key: "dictation.avoid_bluetooth", title: "Avoid Bluetooth microphones", defaultValue: "true", dependsOn: field.key };
 const sounds: SettingFieldView = { ...field, key: "dictation.sounds", title: "Sounds", defaultValue: "true", dependsOn: field.key };
 const otherAudio: SettingFieldView = { ...field, key: "dictation.other_audio", title: "Other audio", type: "enum", enumValues: ["do-nothing", "lower"], enumLabels: ["Leave as is", "Lower volume"], defaultValue: "do-nothing", dependsOn: field.key };
@@ -62,7 +63,7 @@ const cleanUp: SettingFieldView = { ...field, key: "dictation.clean_up", title: 
 const symbols: SettingFieldView = { ...field, key: "dictation.spoken_symbols", title: "Spoken symbols", dependsOn: field.key };
 const formatting: SettingFieldView = { ...field, key: "dictation.spoken_formatting", title: "Spoken formatting", defaultValue: "true", dependsOn: field.key };
 const section = { id: "dictation", title: "Dictation", description: "Speak into any composer. Transcribed on this Mac with Whisper; audio never leaves it." };
-const schema: SettingsSchemaView = { groups: [], fields: [field, anywhere, holdKey, microphone, sounds, otherAudio, cleanUp, avoid, symbols, formatting], pages: [{ id: "dictation", title: "Dictation", description: "", sections: [section] }] };
+const schema: SettingsSchemaView = { groups: [], fields: [field, anywhere, holdKey, microphone, sounds, otherAudio, cleanUp, handsFree, avoid, symbols, formatting], pages: [{ id: "dictation", title: "Dictation", description: "", sections: [section] }] };
 
 const M1 = { chip: "Apple M1 Pro", memoryBytes: 16 * 2 ** 30, m1Family: true };
 const NO_MODEL = { downloaded: false, sizeBytes: 874_188_075 };
@@ -131,8 +132,8 @@ describe("Settings › Dictation", () => {
     fireEvent.click(toggle);
     expect(toggle.getAttribute("aria-expanded")).toBe("true");
     const card = within(sec).getByTestId("settings-advanced");
-    expect([...card.querySelectorAll("[data-setting]")].map((r) => r.getAttribute("data-setting"))).toEqual(["dictation.avoid_bluetooth", "dictation.spoken_symbols", "dictation.spoken_formatting"]);
-    expect(within(card).getAllByRole("switch").map((s) => s.getAttribute("aria-checked"))).toEqual(["true", "false", "true"]);
+    expect([...card.querySelectorAll("[data-setting]")].map((r) => r.getAttribute("data-setting"))).toEqual(["dictation.hands_free", "dictation.avoid_bluetooth", "dictation.spoken_symbols", "dictation.spoken_formatting"]);
+    expect(within(card).getAllByRole("switch").map((s) => s.getAttribute("aria-checked"))).toEqual(["true", "true", "false", "true"]);
     expect(card.querySelector('[data-testid="dictation-model-row"]')).toBeNull();
 
     fireEvent.click(toggle);

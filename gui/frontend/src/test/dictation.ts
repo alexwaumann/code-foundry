@@ -206,6 +206,8 @@ export const fakeDictationApi = {
   async startDictation(clientId: string): Promise<string> {
     calls.push(`start ${clientId}`);
     if (startGate) await startGate;
+    // As the daemon does: the same client starting again gets its open session back.
+    for (const s of sessions.values()) if (s.clientId === clientId) return s.id;
     const id = `dict-${String(nextId++)}`;
     sessions.set(id, { id, clientId, events: new Channel() });
     return id;

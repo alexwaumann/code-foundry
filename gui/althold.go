@@ -27,8 +27,16 @@ const (
 
 const (
 	// altHoldMin is how long the key must stay down to count. Under it, it was a tap. It is
-	// also how long a modifier can still cancel the hold.
+	// also how long a modifier can still cancel the hold, and from then on an Escape is the
+	// hold's own.
 	altHoldMin = 300 * time.Millisecond
+	// altKeyCancels is how long any other key can still cancel the hold.
+	altKeyCancels = time.Second
+	// altDoubleTap is the longest pause between two taps that make a double tap.
+	altDoubleTap = 300 * time.Millisecond
+
+	// keyCodeEscape is kVK_Escape. althold_darwin.go has it too.
+	keyCodeEscape uint32 = 53
 )
 
 // altEventKind matches cfAltRecord's kind in althold_darwin.go.
@@ -39,7 +47,7 @@ const (
 	altEventKeyDown
 	altEventDisabledByTimeout
 	altEventDisabledByUserInput
-	altEventMouseDown // any button; the hold ignores it, a continuation does not
+	altEventMouseDown // any button: no hold ends with it, but it is no tap either, and ends a continuation
 )
 
 // altEvent is one event from the tap.
@@ -103,16 +111,18 @@ type altReportKind int
 
 const (
 	altReportStarted   altReportKind = iota // the key went down: open the session
-	altReportDiscarded                      // the hold is over and does not count, because of Why
-	altReportCounted                        // the key came up on a hold that counts
+	altReportLocked                         // it was a double tap: the session goes on with nothing held
+	altReportDiscarded                      // the dictation is over and does not count, because of Why
+	altReportCounted                        // the dictation is over and counts
 )
 
 // altReport is one thing the machine has to say. Every Started is followed by exactly one
-// Discarded or Counted. Why never names a key: logs must not read as a keylogger's.
+// Discarded or Counted, unless letGo comes first; a Locked may come in between. Why never
+// names a key: logs must not read as a keylogger's.
 type altReport struct {
 	Kind altReportKind
-	Held time.Duration // on Counted, and on a Discarded that came at the release
-	Why  string
+	Held time.Duration // on Counted by the keys, and on a Discarded that came at the release
+	Why  string        // on Discarded, and on a Counted the keys did not make
 }
 
 // holdPhase is where a press has got to.
@@ -121,37 +131,58 @@ type holdPhase int
 const (
 	phaseIdle    holdPhase = iota // nothing down that matters
 	phaseHolding                  // a hold runs
+	phaseLocked                   // a hands-free dictation runs: nothing needs to be held
 	phaseWaiting                  // this press will not start or count: wait for the keys to come up
 )
 
-// altHold decides whether the hold key was held, as a dictation. The rules start from
-// Hex's and differ on one point: Hex's hold ends with any other key or modifier, and here
-// a modifier only cancels in the first altHoldMin, because a real hold was lost to a second
-// Option key 15.7 s in. A key that is not a modifier cancels at any time: Option plus a key
-// is a shortcut the user meant, so Option+arrow and Option+letter stay what they were.
+// altHold decides whether the hold key was held, as a dictation, or double-tapped, for one
+// that goes on with nothing held. The rules start from Hex's (src/suppression/hotkey.rs);
+// docs/notes/dictation-hold-key.md says where they differ and why.
 //
 //   - A clean press starts the hold at once, so the session opens on the press. With other
 //     modifiers already down it was a chord, and nothing starts.
 //   - holdBoth runs from the first key down to the last key up, and the other side going
 //     down at any time changes nothing. For holdLeft and holdRight the other side is a
 //     modifier like any other.
-//   - A hold shorter than altHoldMin is discarded at the release.
+//   - A modifier cancels a hold in its first altHoldMin, any other key in its first
+//     altKeyCancels: Option plus a key is a shortcut the user meant, so Option+arrow and
+//     Option+letter stay what they were. Later, only Escape does.
+//   - A hold shorter than altHoldMin is a tap, and discarded at the release. A second tap
+//     within altDoubleTap locks its session instead.
+//   - Locked, a clean tap of the hold key ends it, at the release: Option on its way to a
+//     shortcut is not a tap. Escape discards it, and nothing else does anything.
 //
 // It only observes: the zero value is ready, and nothing here touches the event stream.
 // The Alts' state comes from each event's flags, not from counting edges, so an event lost
 // to a full pipe or a disabled tap is corrected by the next one.
 type altHold struct {
-	mode        holdKeyMode
+	mode holdKeyMode
+	// handsFree is dictation.hands_free: a double tap locks.
+	handsFree   bool
 	left, right bool
 	flags       uint64 // as of the last flags event
 
 	phase holdPhase
 	start time.Duration
+	// clicked: a mouse button went down during this hold, so it is no tap.
+	clicked bool
+	// second: this hold began as the second tap of a double tap.
+	second bool
+	// tapped: the last thing that happened was a tap, over at tapAt.
+	tapped bool
+	tapAt  time.Duration
+	// ending: locked, and the hold key is down with nothing else touched since.
+	ending bool
 }
 
-// SetMode changes which keys make a hold. A hold in progress is discarded.
+// SetMode changes which keys make a hold. A hold in progress is discarded; a locked
+// dictation goes on, and a tap of the new key ends it.
 func (h *altHold) SetMode(m holdKeyMode) []altReport {
 	if m == h.mode {
+		return nil
+	}
+	if h.phase == phaseLocked {
+		h.mode, h.ending = m, false
 		return nil
 	}
 	out := h.interrupt("the hold key setting changed")
@@ -164,15 +195,37 @@ func (h *altHold) SetMode(m holdKeyMode) []altReport {
 func (h *altHold) Step(ev altEvent) []altReport {
 	switch ev.Kind {
 	case altEventKeyDown:
-		if h.phase == phaseHolding {
-			return h.cancel("a key was pressed during the hold")
-		}
+		return h.key(ev)
+	case altEventMouseDown:
+		h.tapped, h.clicked, h.ending = false, true, false
 	case altEventFlags:
 		return h.flagsChanged(ev)
 	case altEventDisabledByTimeout:
-		return h.interrupt("macOS disabled the tap (timeout)")
+		return h.missed("macOS disabled the tap (timeout)")
 	case altEventDisabledByUserInput:
-		return h.interrupt("macOS disabled the tap (user input)")
+		return h.missed("macOS disabled the tap (user input)")
+	}
+	return nil
+}
+
+// key is a key that is not a modifier going down.
+func (h *altHold) key(ev altEvent) []altReport {
+	h.tapped, h.ending = false, false
+	// With Command it is Force Quit's.
+	escape := ev.KeyCode == keyCodeEscape && ev.Flags&flagCommand == 0
+	switch h.phase {
+	case phaseHolding:
+		switch held := ev.At - h.start; {
+		case escape && held >= altHoldMin:
+			return h.cancel("the user cancelled it")
+		case held < altKeyCancels:
+			return h.cancel("a key was pressed early in the hold")
+		}
+	case phaseLocked:
+		if escape {
+			h.settle()
+			return []altReport{{Kind: altReportDiscarded, Why: "the user cancelled it"}}
+		}
 	}
 	return nil
 }
@@ -183,69 +236,72 @@ func (h *altHold) flagsChanged(ev altEvent) []altReport {
 	pressed |= (ev.Flags ^ h.flags) & flagCapsLock
 	h.flags = ev.Flags
 	h.left, h.right = ev.Flags&flagLeftAlt != 0, ev.Flags&flagRightAlt != 0
-	leftDown, rightDown := h.left && !wasLeft, h.right && !wasRight
+	if h.mode == holdLeft && h.right && !wasRight {
+		pressed |= flagRightAlt
+	}
+	if h.mode == holdRight && h.left && !wasLeft {
+		pressed |= flagLeftAlt
+	}
+	if pressed != 0 {
+		h.tapped, h.ending = false, false
+	}
 
 	switch h.phase {
 	case phaseIdle:
-		return h.idle(ev, leftDown, rightDown)
+		switch {
+		case h.cleanPress(wasLeft, wasRight):
+			return h.begin(ev.At)
+		case !h.keysUp():
+			h.phase = phaseWaiting
+		}
 	case phaseHolding:
-		if !h.triggerDown() {
+		if h.keysUp() {
 			return h.release(ev.At)
-		}
-		if h.mode == holdLeft && rightDown {
-			pressed |= flagLeftAlt
-		}
-		if h.mode == holdRight && leftDown {
-			pressed |= flagRightAlt
 		}
 		if pressed != 0 && ev.At-h.start < altHoldMin {
 			return h.cancel(modifierNames(pressed) + " pressed early in the hold")
 		}
-	}
-	if h.phase == phaseWaiting && h.keysUp() {
-		h.phase = phaseIdle
+	case phaseLocked:
+		if h.ending && h.keysUp() {
+			h.settle()
+			return []altReport{{Kind: altReportCounted, Held: ev.At - h.start}}
+		}
+		if h.cleanPress(wasLeft, wasRight) {
+			h.ending = true
+		}
+	case phaseWaiting:
+		if h.keysUp() {
+			h.phase = phaseIdle
+		}
 	}
 	return nil
 }
 
-// idle looks for a press. A key that went down with others already held was a chord.
-func (h *altHold) idle(ev altEvent, leftDown, rightDown bool) []altReport {
-	var candidate, other bool
+// cleanPress reports whether the hold key just went down, with no other modifier held: with
+// one, it was a chord.
+func (h *altHold) cleanPress(wasLeft, wasRight bool) bool {
+	if h.flags&heldModifiers != 0 {
+		return false
+	}
 	switch h.mode {
 	case holdLeft:
-		candidate, other = leftDown, h.right
+		return h.left && !wasLeft && !h.right
 	case holdRight:
-		candidate, other = rightDown, h.left
-	default:
-		candidate = leftDown || rightDown
+		return h.right && !wasRight && !h.left
 	}
-	switch {
-	case !candidate:
-		if !h.keysUp() {
-			h.phase = phaseWaiting
-		}
-		return nil
-	case other || ev.Flags&heldModifiers != 0:
-		h.phase = phaseWaiting
-		return nil
-	}
-	return h.begin(ev.At)
+	return !h.keysUp() && !wasLeft && !wasRight
 }
 
 func (h *altHold) begin(at time.Duration) []altReport {
-	h.phase, h.start = phaseHolding, at
+	h.second = h.handsFree && h.tapped && at-h.tapAt <= altDoubleTap
+	h.phase, h.start, h.tapped, h.clicked = phaseHolding, at, false, false
 	return []altReport{{Kind: altReportStarted}}
 }
 
-// triggerDown reports whether the keys that make the hold are down.
-func (h *altHold) triggerDown() bool {
-	switch h.mode {
-	case holdLeft:
-		return h.left
-	case holdRight:
-		return h.right
-	}
-	return h.left || h.right
+// lock lets the running session go on with nothing held.
+func (h *altHold) lock() []altReport {
+	h.phase, h.ending = phaseLocked, false
+	return []altReport{{Kind: altReportLocked}}
 }
 
 // keysUp reports whether nothing of a press this mode cares about is still down.
@@ -260,8 +316,13 @@ func (h *altHold) keysUp() bool {
 }
 
 func (h *altHold) release(at time.Duration) []altReport {
-	h.settle()
 	held := at - h.start
+	tap := held < altHoldMin && !h.clicked && h.flags&heldModifiers == 0
+	if tap && h.second {
+		return h.lock()
+	}
+	h.settle()
+	h.tapped, h.tapAt = tap, at
 	if held < altHoldMin {
 		return []altReport{{
 			Kind: altReportDiscarded,
@@ -278,20 +339,40 @@ func (h *altHold) cancel(why string) []altReport {
 	return []altReport{{Kind: altReportDiscarded, Why: why}}
 }
 
-// interrupt ends whatever was going on: while the tap was off, events went by unseen.
+// missed is a while in which events went by unseen, over now. The release of a hold may have
+// been one of them, so a hold ends. A locked dictation waits for no release and goes on.
+func (h *altHold) missed(why string) []altReport {
+	if h.phase == phaseLocked {
+		h.ending = false
+		return nil
+	}
+	return h.interrupt(why)
+}
+
+// interrupt ends whatever was going on, as nothing more will be heard. A hold is discarded,
+// as its release may have gone by. A locked dictation counts: nobody let go of anything.
 // What is known of the keys stays, so a key still down cannot read as a new press.
 func (h *altHold) interrupt(why string) []altReport {
 	var out []altReport
-	if h.phase == phaseHolding {
+	switch h.phase {
+	case phaseHolding:
 		out = []altReport{{Kind: altReportDiscarded, Why: why}}
+	case phaseLocked:
+		out = []altReport{{Kind: altReportCounted, Why: why}}
 	}
-	h.settle()
+	h.letGo()
 	return out
+}
+
+// letGo is for a dictation that ended by itself: the next press is a new one.
+func (h *altHold) letGo() {
+	h.tapped = false
+	h.settle()
 }
 
 // settle leaves a press behind: idle, or waiting for what is still down.
 func (h *altHold) settle() {
-	h.phase = phaseIdle
+	h.phase, h.ending = phaseIdle, false
 	if !h.keysUp() {
 		h.phase = phaseWaiting
 	}

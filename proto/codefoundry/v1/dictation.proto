@@ -137,6 +137,8 @@ message DictationSnapshot {
   // field): the host pastes a hold's words into it. With this and composer_target both
   // unset, a hold in the window goes nowhere.
   bool field_target = 20;
+  // dictation.hands_free: a double tap of the hold key dictates with nothing held.
+  bool hands_free = 21;
   // What those two settings choose among those inputs (docs/notes/dictation-microphone.md);
   // unset without inputs.
   DictationMicrophonePick microphone_pick = 19;

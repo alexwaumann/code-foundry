@@ -47,7 +47,7 @@ func openDictation(log *slog.Logger, p paths.Paths, b *bus.Bus, st *settings.Sto
 			all := st.Settings()
 			s := all.Dictation
 			return dictation.Prefs{
-				Anywhere: s.Anywhere, HoldKey: s.HoldKey, Sounds: s.Sounds, SoundVolume: all.Notifications.SoundVolume,
+				Anywhere: s.Anywhere, HoldKey: s.HoldKey, HandsFree: s.HandsFree, Sounds: s.Sounds, SoundVolume: all.Notifications.SoundVolume,
 				OtherAudio: s.OtherAudio, Microphone: s.Microphone, AvoidBluetooth: s.AvoidBluetooth,
 				Spoken: dictate.Spoken{CleanUp: s.CleanUp, Formatting: s.SpokenFormatting, Symbols: s.SpokenSymbols},
 			}

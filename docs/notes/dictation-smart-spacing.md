@@ -12,7 +12,8 @@ Always on, no setting. Composers have their own spacing, and never reach this co
   `setInitialCase`, all pure. Ported from Hex's `src_paste.rs`; `HEX-LICENSE.md` names them.
 * `gui/paste_darwin.go`: `cfCharBeforeCaret`, from Hex's `char_before_caret`.
 * `gui/hold.go`: `land` fits the text (`fitCaret`); `continuation`, `countsAsInput`.
-* `gui/althold_darwin.go`: the tap also hears mouse-down, still listen-only.
+* `gui/althold_darwin.go`: the tap also hears mouse-down, still listen-only (the Escape's own tap came later,
+  `dictation-hold-key.md`).
 
 ## Decisions
 

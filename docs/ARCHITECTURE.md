@@ -59,7 +59,8 @@ Three processes, one protocol.
   (`dictation-overlay.html`) that reads the daemon and asks to be hidden when it has played
   the session (`gui/overlay.go`, `docs/notes/dictate-anywhere-overlay.md`).
   With dictation on and Accessibility granted it listens for the hold key on a listen-only
-  event tap: it runs `dictation.hold` for the window's composer, or opens a `system` session
+  event tap, with a second one that takes the Escape only while a dictation runs
+  (`docs/notes/dictation-hold-key.md`): it runs `dictation.hold` for the window's composer, or opens a `system` session
   and pastes the phrases into the app in front (`gui/hold.go`,
   `docs/notes/dictate-anywhere.md`). One GUI runs per home: a second launch shows the first's
   window and exits (`gui/singleinstance.go`).
@@ -631,7 +632,7 @@ Services (v1):
   ones for the bell's corner badge (`notification.seen`, `docs/notes/notification-seen.md`). A notification
   naming a thread is withdrawn when the thread is removed
   (`internal/daemon/notification_threads.go`; `docs/notes/notifications-1-store.md`).
-* `DictationService` — Watch (the whole state: on/off, the anywhere, hold key and sounds
+* `DictationService` — Watch (the whole state: on/off, the anywhere, hold key, hands-free and sounds
   settings, model and download, this Mac, the open session, mic denied, the host's
   Accessibility report, the window's composer target), Download, CancelDownload, RemoveModel, Start, Stop,
   Session (one session's levels, phrases and end), Audio (the Wails host's microphone

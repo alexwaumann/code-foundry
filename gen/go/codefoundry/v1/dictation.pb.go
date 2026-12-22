@@ -243,6 +243,8 @@ type DictationSnapshot struct {
 	// field): the host pastes a hold's words into it. With this and composer_target both
 	// unset, a hold in the window goes nowhere.
 	FieldTarget bool `protobuf:"varint,20,opt,name=field_target,json=fieldTarget,proto3" json:"field_target,omitempty"`
+	// dictation.hands_free: a double tap of the hold key dictates with nothing held.
+	HandsFree bool `protobuf:"varint,21,opt,name=hands_free,json=handsFree,proto3" json:"hands_free,omitempty"`
 	// What those two settings choose among those inputs (docs/notes/dictation-microphone.md);
 	// unset without inputs.
 	MicrophonePick *DictationMicrophonePick `protobuf:"bytes,19,opt,name=microphone_pick,json=microphonePick,proto3" json:"microphone_pick,omitempty"`
@@ -409,6 +411,13 @@ func (x *DictationSnapshot) GetInputs() *DictationInputs {
 func (x *DictationSnapshot) GetFieldTarget() bool {
 	if x != nil {
 		return x.FieldTarget
+	}
+	return false
+}
+
+func (x *DictationSnapshot) GetHandsFree() bool {
+	if x != nil {
+		return x.HandsFree
 	}
 	return false
 }
@@ -2124,7 +2133,7 @@ var File_codefoundry_v1_dictation_proto protoreflect.FileDescriptor
 const file_codefoundry_v1_dictation_proto_rawDesc = "" +
 	"\n" +
 	"\x1ecodefoundry/v1/dictation.proto\x12\x0ecodefoundry.v1\x1a\x1ecodefoundry/v1/heartbeat.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x17\n" +
-	"\x15WatchDictationRequest\"\x89\a\n" +
+	"\x15WatchDictationRequest\"\xa8\a\n" +
 	"\x11DictationSnapshot\x12\x18\n" +
 	"\aenabled\x18\x01 \x01(\bR\aenabled\x124\n" +
 	"\x05state\x18\x02 \x01(\x0e2\x1e.codefoundry.v1.DictationStateR\x05state\x124\n" +
@@ -2149,7 +2158,9 @@ const file_codefoundry_v1_dictation_proto_rawDesc = "" +
 	"microphone\x12'\n" +
 	"\x0favoid_bluetooth\x18\x11 \x01(\bR\x0eavoidBluetooth\x127\n" +
 	"\x06inputs\x18\x12 \x01(\v2\x1f.codefoundry.v1.DictationInputsR\x06inputs\x12!\n" +
-	"\ffield_target\x18\x14 \x01(\bR\vfieldTarget\x12P\n" +
+	"\ffield_target\x18\x14 \x01(\bR\vfieldTarget\x12\x1d\n" +
+	"\n" +
+	"hands_free\x18\x15 \x01(\bR\thandsFree\x12P\n" +
 	"\x0fmicrophone_pick\x18\x13 \x01(\v2'.codefoundry.v1.DictationMicrophonePickR\x0emicrophonePick\"T\n" +
 	"\x0eDictationInput\x12\x10\n" +
 	"\x03uid\x18\x01 \x01(\tR\x03uid\x12\x12\n" +

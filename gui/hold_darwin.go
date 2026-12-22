@@ -57,6 +57,7 @@ import (
 // macHoldOS is holdOS on macOS.
 type macHoldOS struct {
 	duck *ducker
+	log  *slog.Logger
 }
 
 // newMacHoldService returns the hold key's service for this Mac.
@@ -65,7 +66,7 @@ func newMacHoldService(log *slog.Logger, duck *ducker) *holdService {
 	if err != nil {
 		log.Warn("dictation: this executable's path", "err", err)
 	}
-	return newHoldService(macHoldOS{duck: duck}, accessibilityListName(C.cfAtLeastMacOS27() != 0), exe, log)
+	return newHoldService(macHoldOS{duck: duck, log: log}, accessibilityListName(C.cfAtLeastMacOS27() != 0), exe, log)
 }
 
 // askAccessibility is dictation.allow. Safe from any goroutine; returns at once.
@@ -85,10 +86,13 @@ func (macHoldOS) keyAge() time.Duration {
 	return time.Duration(float64(C.cfKeyAge()) * float64(time.Second))
 }
 
-func (macHoldOS) startTap() (altListener, error) {
+func (m macHoldOS) startTap() (altListener, error) {
 	tap, err := startAltTap()
 	if err != nil {
 		return nil, err
+	}
+	if !tap.takesEscape {
+		m.log.Warn("dictation: no tap for the key that cancels; the app in front will get it too")
 	}
 	return tap, nil
 }
