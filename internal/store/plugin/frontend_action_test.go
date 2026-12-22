@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"runtime"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -289,5 +290,80 @@ func TestFrontendConcurrentApproval(t *testing.T) {
 	a, b := <-errs, <-errs
 	if ran.Load() != 1 || (a == nil) == (b == nil) || !errors.Is(errors.Join(a, b), plugin.ErrFailedPrecondition) {
 		t.Fatal(ran.Load(), a, b)
+	}
+}
+
+func TestActionOutlivesItsPage(t *testing.T) { onBothPages(t, testActionOutlivesItsPage) }
+
+// An action that has begun runs to its end and says how that was, though the tab is closed or
+// the plugin turned off meanwhile. A question that is still open then runs nothing.
+func testActionOutlivesItsPage(t *testing.T, backend bool) {
+	for name, tc := range map[string]struct {
+		off  bool
+		fail error
+	}{
+		"closed": {}, "closed, and it fails": {fail: errors.New("the branch is protected")}, "plugin off": {off: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			e, _, _ := actionEnv(t)
+			e.backend = backend
+			running, release := make(chan struct{}), make(chan struct{})
+			var ran atomic.Int32
+			if err := e.reg.Register(command.Command{Name: "thread.rename", Title: "Rename", Category: "Thread",
+				Args:    []command.ArgSpec{{Name: "id", Type: command.String}, {Name: "name", Type: command.String}},
+				Confirm: "Rename to {name}?", Run: func(ctx context.Context, _ command.Context, _ command.Args) (command.Result, error) {
+					ran.Add(1)
+					close(running)
+					<-release
+					// Whatever would stop it has its turn.
+					for range 10_000 {
+						runtime.Gosched()
+					}
+					return command.Result{Message: "Renamed"}, errors.Join(ctx.Err(), tc.fail)
+				}}); err != nil {
+				t.Fatal(err)
+			}
+			_, req, w, call := e.frontendCalls()
+			req.Command, req.Interactive = "thread.rename", true
+			left := req
+			left.ArgsJSON = `{"name":"never"}`
+			left.ConfirmationID = call(left, false, left.Command, left.ArgsJSON, nil).Confirmation.ID
+			left.Approved = true
+			req.ArgsJSON = `{"name":"next"}`
+			req.ConfirmationID = call(req, false, req.Command, req.ArgsJSON, nil).Confirmation.ID
+			req.Approved = true
+			type end struct {
+				res plugin.FrontendResult
+				err error
+			}
+			ended := make(chan end, 1)
+			go func() {
+				res, err := e.m.CallFrontend(t.Context(), req)
+				ended <- end{res, err}
+			}()
+			<-running
+			if tc.off {
+				if _, err := e.m.Disable(t.Context(), "demo"); err != nil {
+					t.Fatal(err)
+				}
+			} else {
+				w.cancel()
+				for range w.ch {
+				}
+			}
+			call(left, false, left.Command, left.ArgsJSON, plugin.ErrFailedPrecondition)
+			close(release)
+			got := <-ended
+			if tc.fail != nil {
+				if got.err == nil || !strings.Contains(got.err.Error(), tc.fail.Error()) || strings.Contains(got.err.Error(), context.Canceled.Error()) {
+					t.Errorf("got %v, want %v", got.err, tc.fail)
+				}
+			} else if got.err != nil || got.res.Message != "Renamed" {
+				t.Errorf("got %+v %v, want the message of the command", got.res, got.err)
+			}
+			if ran.Load() != 1 {
+				t.Errorf("ran %d times", ran.Load())
+			}
+		})
 	}
 }

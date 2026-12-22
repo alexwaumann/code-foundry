@@ -187,7 +187,7 @@ function beginPending(watchKey: string, key: string) {
 
 /**
  * Runs an action (by key) of the page version on screen in the plugin. Pending
- * from now until the plugin answers; its refusal is toasted. Resolves whether it took it.
+ * from now until the plugin answers; its refusal is toasted, also when the page has gone. Resolves whether it took it.
  */
 export async function runPageAction(watchKey: string, key: string): Promise<boolean> {
   const e = usePluginSurfacesStore.getState().watches[watchKey];
@@ -203,8 +203,9 @@ export async function runPageAction(watchKey: string, key: string): Promise<bool
     return pending.current();
   } catch (err) {
     invalidateOnTransportError(err);
-    if (!pending.current()) return false;
-    notify({ level: "error", title: "The plugin did not take that", description: errorMessage(err) });
+    // A page that has gone meanwhile does not show what this is about.
+    const title = pending.current() ? "The plugin did not take that" : `${e.page?.details.labels[key] ?? key} failed`;
+    notify({ level: "error", title, description: errorMessage(err) });
     return false;
   } finally {
     pending.finish();

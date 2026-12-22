@@ -39,11 +39,8 @@ func (m *Manager) RequestPageBackend(ctx context.Context, binding string, req pl
 	if err := in.lockOpen(ctx, conn); err != nil {
 		return nil, err
 	}
-	live := func() bool {
-		return in.openConn == conn && in.page.session == a.pageSession && in.page.id() == binding &&
-			len(in.watchers) > 0 && in.state.Phase == PhaseLive && in.view != nil
-	}
-	current := live() && in.version == req.Version
+	current := in.openConn == conn && in.page.session == a.pageSession && in.page.id() == binding &&
+		len(in.watchers) > 0 && in.state.Phase == PhaseLive && in.view != nil && in.version == req.Version
 	allowed := current && slices.Contains(in.view.Requests, req.Name)
 	in.mu.Unlock()
 	if !current {
@@ -69,12 +66,6 @@ func (m *Manager) RequestPageBackend(ctx context.Context, binding string, req pl
 		default:
 			return nil, err
 		}
-	}
-	in.mu.Lock()
-	samePage := live()
-	in.mu.Unlock()
-	if !samePage {
-		return nil, staleVersionError{}
 	}
 	if len(reply) > pluginsdk.MaxPageReply || !json.Valid(reply) {
 		return nil, fmt.Errorf("%w: expected a JSON reply up to 256 KiB", ErrPluginRefused)

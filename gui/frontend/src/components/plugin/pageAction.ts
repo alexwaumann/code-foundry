@@ -55,14 +55,8 @@ async function carryOut({ to, text }: NonNullable<PageReply["handover"]>) {
   await openExternal(url.href);
 }
 
+/** The tab that a navigation opens often covers its page, which then still hears how it went. */
 export const isNavigation = (command: string) => pageOperations.get(command)?.kind === "navigation";
-
-/** A controller for the part of a navigation that its page must be on screen for: a question, and
- * what this window does. The tab it opens often covers the page, which is then no reason to
- * cancel the rest, and the page hears how it went. Undefined for any other operation. */
-export function navigationAsks(command: string): AbortController | undefined {
-  return isNavigation(command) ? new AbortController() : undefined;
-}
 
 /** A signal that aborts with the first of the two. */
 function either(a: AbortSignal, b: AbortSignal): AbortSignal {
@@ -89,7 +83,8 @@ export async function endAction(command: string, reply: PageReply, life: AbortSi
       onAgreed?.();
       return answer.agree();
     };
-    const stopped = await gate(() => question.thread
+    // Nobody is asked for a page that has gone meanwhile.
+    const stopped = signal.aborted ? cancelled : await gate(() => question.thread
       ? pickThread(question, signal, async () => { agreed = await agree(); }, prompt)
       : confirmAction(command, question, signal));
     if (!agreed && (stopped || signal.aborted)) answer.withdraw();

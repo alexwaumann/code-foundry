@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import * as notices from "@/lib/notify";
 import { emptyContext } from "@/stores/context";
 import { usePluginSurfacesStore } from "@/stores/pluginSurfaces";
 import { callFrontend, pagePreferences, reportPageErrors, requestPageBackend } from "@/api/plugin";
@@ -82,6 +83,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   // No document waits for the next test.
   window.dispatchEvent(new Event("pagehide"));
   vi.unstubAllGlobals();
@@ -236,6 +238,24 @@ it("prefetches for the target in view, and ends that with it", async () => {
   await vi.advanceTimersByTimeAsync(1000);
   expect(callFrontend).toHaveBeenCalledOnce();
   expect(posts().slice(sent).filter((m) => m.type !== "cf:view:snapshot" && m.type !== "cf:view:enter")).toEqual([]);
+});
+
+it.each(["another target", "nothing"])("tells the user that the plugin's backend refused a request of a page that shows %s by now", async next => {
+  const notice = vi.spyOn(notices, "notify");
+  const tab = await opened();
+  let refuse!: (err: Error) => void;
+  const api = vi.mocked(requestPageBackend).mockReset().mockReturnValue(new Promise((_, reject) => { refuse = reject; }));
+  receive(A, { type: "cf:view:request", id: 1, version: 1, command: "save", args: {} });
+  await tick();
+  if (next === "nothing") tab.unmount();
+  else tab.rerender(view(B));
+  await tick();
+  expect(api.mock.calls[0]?.[1].aborted).toBe(false);
+  const sent = posts("response").length;
+  refuse(new Error("enter a count"));
+  await tick();
+  expect(notice.mock.calls).toEqual([[{ level: "error", title: "An action of Reader failed", description: "enter a count" }]]);
+  expect(posts("response")).toHaveLength(sent);
 });
 
 it("ends what the old target has running", async () => {

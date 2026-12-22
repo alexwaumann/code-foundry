@@ -166,6 +166,7 @@ const SHOWS_ITSELF: ReadonlySet<string> = new Set([
   "workspace.open.editor",
   "view.open.url",
 ]);
+export const showsItself = (command: string): boolean => SHOWS_ITSELF.has(command);
 
 /** Longest daemon message that is the success toast's title by itself (one line, it says what happened). */
 const TITLE_MAX = 64;
@@ -283,7 +284,7 @@ export async function runCommandForResult(
       return any ? result : null;
     }
     // Git operations report through their own toast (gitops events); skip the duplicate.
-    const silent = told || opts.quiet || opts.inView || SHOWS_ITSELF.has(name);
+    const silent = told || opts.quiet || opts.inView || showsItself(name);
     if (!silent && res.message && !isGitOpResult(res.resultJson)) notify({ level: "success", ...commandSuccessNotice(title, res.message) });
     return result;
   } catch (err) {
