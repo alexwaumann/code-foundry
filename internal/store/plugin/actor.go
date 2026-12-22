@@ -229,7 +229,7 @@ func (a *actor) once(info spawnInfo) (err error) {
 	a.m.update(a.name, a, func(e *entry) { e.state = StateStarting })
 
 	proc, err := childproc.Start(childproc.Spec{
-		Argv: argv, BaseEnv: a.m.pluginEnv(a.name, info, dataDir), Dir: info.dir, Name: "plugin " + a.name,
+		Argv: argv, BaseEnv: a.m.pluginEnv(a.name, info, dataDir), Dir: info.dir, Name: "plugin " + a.name, Ledger: o.Children,
 		StderrLine: func(l string) { info.logs.add("stderr", "", l) },
 	})
 	if err != nil {

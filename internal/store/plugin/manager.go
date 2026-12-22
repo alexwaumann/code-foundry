@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"github.com/alexwaumann/code-foundry/internal/bus"
+	"github.com/alexwaumann/code-foundry/internal/childproc"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/fsx"
 	"github.com/alexwaumann/code-foundry/internal/pluginskills"
@@ -72,8 +73,10 @@ type Options struct {
 	// Dir holds the packages (paths.Plugins), DataDir the plugins' own state
 	// (paths.PluginData), LogDir their logs (paths.PluginLogs).
 	Dir, DataDir, LogDir string
-	DB                   *sql.DB
-	Commands             CommandHost
+	// Children records the processes it starts, for the daemon that follows one that died.
+	Children *childproc.Ledger
+	DB       *sql.DB
+	Commands CommandHost
 	// Secrets keeps secret values (default Keychain{}).
 	Secrets SecretStore
 	Bus     *bus.Bus     // default: a private bus

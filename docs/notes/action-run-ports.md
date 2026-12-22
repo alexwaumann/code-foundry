@@ -88,7 +88,7 @@ clears the ports under the same lock, so its own `RunUpdated` carries none: a ru
 between probe and publish gets no stale ports and no extra event.
 
 Daemon restart: nothing to do. A clean stop kills the runs and the new daemon has none; after
-a SIGKILL a background run's server lives on, unknown to the new daemon, as before.
+a SIGKILL the new daemon stops the runs of the dead one as it starts (`r2-orphans.md`).
 
 ## CLI
 

@@ -376,7 +376,7 @@ func (l *loop) stoppedEnd() runEnd {
 func (l *loop) run(env []string) runEnd {
 	s, e := l.s, l.e
 	argv := runArgs(s.opts.Claude, e.ClaudeSessionID, e.Model, systemPrompt(e.ID, s.opts.MaxHits))
-	proc, err := claudestream.Start(claudestream.Spec{Argv: argv, Env: env, Dir: s.cwd(),
+	proc, err := claudestream.Start(claudestream.Spec{Argv: argv, Env: env, Dir: s.cwd(), Ledger: s.opts.Children,
 		Conn: claudestream.Options{Log: s.log.With("search", e.ID)}})
 	if err != nil {
 		return runEnd{status: StatusFailed, note: "Claude did not start: " + err.Error(), err: err}

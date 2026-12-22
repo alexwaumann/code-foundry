@@ -49,6 +49,7 @@ type actor struct {
 	killed   atomic.Pointer[[]int]
 	observer Observer // Spec.Observer; may be nil. Called on the actor only.
 	colors   *Colors  // the colors at creation; may be nil. Set before run starts.
+	untrack  func()   // drops the shell's record in Options.Children; called once it has exited
 	reqs     chan func()
 	done     chan struct{} // closed when run returns
 
@@ -126,6 +127,7 @@ func (a *actor) run(ready chan<- error) {
 	go a.readLoop()
 	go func() {
 		_ = a.cmd.Wait()
+		a.untrack()
 		a.waitCh <- a.cmd.ProcessState
 	}()
 

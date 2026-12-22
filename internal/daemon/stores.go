@@ -13,6 +13,7 @@ import (
 
 	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/capability"
+	"github.com/alexwaumann/code-foundry/internal/childproc"
 	"github.com/alexwaumann/code-foundry/internal/db"
 	"github.com/alexwaumann/code-foundry/internal/fsx"
 	"github.com/alexwaumann/code-foundry/internal/paths"
@@ -187,7 +188,7 @@ type stores struct {
 // whether an open thread view counts as seen (thread.Options.Attended). Agent search's
 // runs get the loopback endpoint and a scoped token of caps instead of threadEnv
 // (internal/capability).
-func openStores(ctx context.Context, log *slog.Logger, p paths.Paths, threadEnv []string, endpoint string, caps *capability.Registry,
+func openStores(ctx context.Context, log *slog.Logger, p paths.Paths, children *childproc.Ledger, threadEnv []string, endpoint string, caps *capability.Registry,
 	pres *presence.Tracker, github func(*gh.Options)) (_ *stores, err error) {
 	s := &stores{bus: bus.New(), repos: repolock.New()}
 	defer func() {
@@ -305,7 +306,7 @@ func openStores(ctx context.Context, log *slog.Logger, p paths.Paths, threadEnv 
 		Gh: settings.ExpandedPath(cfg.Advanced.GhPath), // "": it looks for gh each time
 	})
 	s.terminal = terminal.New(terminal.Options{
-		Bus: s.bus, Logger: log.With("store", "terminal"), MaxScrollbackLines: uint(cfg.Appearance.ScrollbackLines),
+		Bus: s.bus, Logger: log.With("store", "terminal"), Children: children, MaxScrollbackLines: uint(cfg.Appearance.ScrollbackLines),
 	})
 	// Workspaces open before threads: a spawn of a thread that references one reads it
 	// (and re-checks its managed dir). New makes every managed dir.
@@ -323,7 +324,7 @@ func openStores(ctx context.Context, log *slog.Logger, p paths.Paths, threadEnv 
 		return nil, err
 	}
 	if s.action, err = action.New(ctx, action.Options{
-		DB: s.db, Projects: s.project, Terminals: s.terminal, Bus: s.bus, Log: log.With("store", "action"),
+		DB: s.db, Projects: s.project, Terminals: s.terminal, Bus: s.bus, Log: log.With("store", "action"), Children: children,
 		Thread: func(id string) (action.ThreadPlace, bool) {
 			if s.thread == nil {
 				return action.ThreadPlace{}, false
@@ -348,7 +349,7 @@ func openStores(ctx context.Context, log *slog.Logger, p paths.Paths, threadEnv 
 	s.archived.ctx, s.archived.cancel = context.WithCancel(context.WithoutCancel(ctx))
 	threadLog := log.With("store", "thread")
 	if s.thread, err = thread.New(ctx, thread.Options{
-		DB: s.db, Terminals: s.terminal, Projects: s.project, Workspaces: s.workspace, Bus: s.bus, Log: threadLog,
+		DB: s.db, Terminals: s.terminal, Projects: s.project, Workspaces: s.workspace, Bus: s.bus, Log: threadLog, Children: children,
 		Claude: claude, CloseTimeout: cfg.CloseGrace(),
 		Namer:          settingsNamer(s.settings, thread.ClaudeNamer(claude, "/tmp", threadLog)),
 		BranchNaming:   branchNaming(s.settings),
@@ -407,7 +408,7 @@ func openStores(ctx context.Context, log *slog.Logger, p paths.Paths, threadEnv 
 	}
 	// After thread: hits are verified against its items, and Promote makes a thread.
 	if s.search, err = search.New(ctx, search.Options{
-		DB: s.db, Threads: s.thread, Bus: s.bus, Log: log.With("store", "search"), Claude: claude,
+		DB: s.db, Threads: s.thread, Bus: s.bus, Log: log.With("store", "search"), Claude: claude, Children: children,
 		// Not threadEnv: the run's CLI reaches the daemon with a token scoped to its
 		// search (thread.search, thread.read, its own search.report), never the daemon's.
 		Dir: p.Search(), Endpoint: endpoint, Credentials: caps,

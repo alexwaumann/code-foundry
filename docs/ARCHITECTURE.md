@@ -174,7 +174,9 @@ internal/
   capability/              scoped bearer tokens (Agent search's run): the RPCs and commands a
                            scope allows, issue/revoke/expiry; the loopback auth and the
                            command handler check them
-  childproc/               a child process in its own group with owned pipes (Claude, plugins)
+  childproc/               a child process in its own group with owned pipes (Claude, plugins), and
+                           the ledger of the children that run, which the daemon after one that
+                           died stops (docs/notes/r2-orphans.md)
   dictate/                 the dictation engine's protocol, phrase segmentation and output
                            filters (pure Go); dictate/whisper is the cgo model actor
   ripgrep/                 finds the shipped ripgrep (code-foundry-rg beside the daemon; PATH
@@ -185,7 +187,8 @@ internal/
                            Checkout first (gitops' queue), repository second, one part at a time
                            (Do); the project store's fetches on a timer give way to the rest (DoBackground)
   procscan/                the user's processes by working directory (sysctl + lsof), and
-                           stopping process groups: what a thread left running in its worktree
+                           stopping process groups: what a thread left running in its worktree,
+                           what a dead daemon left running
   db/                      SQLite (modernc.org/sqlite, WAL) + migrations; refuses a database
                            migrated by a newer build (db.ErrNewerSchema)
   termsave/                each shell's last folder and foreground command (terminal_restore), for
@@ -961,6 +964,12 @@ reason, so the layout glue closes the thread's tabs first (§14). A snooze remov
   `Options.WorktreeRoot`); in a project's own checkout they only log them. Never for a
   cwd that is home or above it or that another live thread shares, never an app bundle
   (`strays.go`, `internal/procscan`, `docs/notes/ember-fixes-2-small.md`).
+* **A daemon that dies** (SIGKILL, a crash) ends none of its children, and a Claude works on
+  to the end of its turn. So each long-lived child (Claude, background action runs, plugins,
+  dev builds, terminals' shells) has a small file in `<home>/children` while it runs: its pid
+  and the kernel's start time (`childproc.Ledger`). The next daemon, holding the lock and
+  before it opens a store, stops what those files still name exactly, as far as a clean stop
+  would have: SIGTERM, SIGKILL after 2 s, 4 s in all at most (`docs/notes/r2-orphans.md`).
 * Persists thread metadata in SQLite so the sidebar can show resumable threads after a
   daemon restart. v1 does not keep Claude processes alive across daemon restarts.
 

@@ -18,12 +18,16 @@ import (
 	"time"
 
 	"github.com/alexwaumann/code-foundry/internal/bus"
+	"github.com/alexwaumann/code-foundry/internal/childproc"
+	"github.com/alexwaumann/code-foundry/internal/procscan"
 )
 
 // Options configures a Manager. Zero values take the documented defaults.
 type Options struct {
 	Bus    *bus.Bus     // events are published here; default: a private bus
 	Logger *slog.Logger // default: slog.Default()
+	// Children records the processes it starts, for the daemon that follows one that died.
+	Children *childproc.Ledger
 	// MaxScrollbackLines bounds each emulator's scrollback, in rows: a long line takes
 	// several, more when the terminal is narrow. Default 30,000.
 	MaxScrollbackLines uint
@@ -135,17 +139,18 @@ func (m *Manager) Create(ctx context.Context, spec Spec) (Terminal, error) {
 	}
 	info.Pid = cmd.Process.Pid
 	info.StartedAt = m.opts.Now()
+	untrack := m.opts.Children.Track(info.Pid, procscan.ReachTerminal, "terminal")
 
 	log := m.opts.Logger.With("terminal", info.ID, "pid", info.Pid)
 	a := newActor(info.ID, cmd, master, info, m.opts.Bus, log, m.opts, &m.drops)
-	a.observer = spec.Observer
+	a.observer, a.untrack = spec.Observer, untrack
 	a.colors = m.colors.Load()
 	ready := make(chan error, 1)
 	go a.run(ready)
 	if err := <-ready; err != nil {
 		_ = signalGroup(info.Pid, syscall.SIGKILL)
 		_ = master.Close()
-		go func() { _ = cmd.Wait() }()
+		go func() { _ = cmd.Wait(); untrack() }()
 		return Terminal{}, err
 	}
 

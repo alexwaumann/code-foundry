@@ -15,6 +15,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/childproc"
 	"github.com/alexwaumann/code-foundry/internal/paths"
+	"github.com/alexwaumann/code-foundry/internal/procscan"
 	"github.com/alexwaumann/code-foundry/internal/store/project"
 	"github.com/alexwaumann/code-foundry/internal/store/terminal"
 	"github.com/alexwaumann/code-foundry/internal/termlabel"
@@ -232,9 +233,11 @@ func (m *Manager) startProcess(rec *runRec, env []string) error {
 		return fmt.Errorf("run action %s: %w", rec.run.ActionName, err)
 	}
 	rec.pid = cmd.Process.Pid
+	drop := m.opts.Children.Track(rec.pid, procscan.ReachGroup, "action")
 	go func() {
 		defer m.wg.Done()
 		err := cmd.Wait()
+		drop()
 		if err != nil && !errors.Is(err, exec.ErrWaitDelay) {
 			var ee *exec.ExitError
 			if !errors.As(err, &ee) {

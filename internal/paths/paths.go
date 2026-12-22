@@ -118,6 +118,10 @@ func (p Paths) PagesKey() string { return filepath.Join(p.home, "pages.key") }
 // Lock is the single-instance lock file.
 func (p Paths) Lock() string { return filepath.Join(p.home, "daemon.lock") }
 
+// Children holds one small file per long-lived process the daemon has started and that still
+// runs (childproc.Ledger): what the next daemon stops when this one dies.
+func (p Paths) Children() string { return filepath.Join(p.home, "children") }
+
 // DB is the SQLite database.
 func (p Paths) DB() string { return filepath.Join(p.home, "db.sqlite") }
 
