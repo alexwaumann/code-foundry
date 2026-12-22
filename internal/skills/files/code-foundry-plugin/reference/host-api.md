@@ -324,36 +324,6 @@ that was not running learns nothing, so still read a secret when you need it and
 found" rather than caching that it exists. Test it with plugintest's
 `h.SetSecret(key, value)` and `h.DeleteSecret(key)`.
 
-## Request another plugin's credential
-
-Only a backend can request another plugin's key, and the user decides each
-one. Use a known owner plugin ID and a non-sensitive key name. Both plugins
-must be enabled.
-
-```go
-secrets := h.Secrets()
-decision, err := secrets.RequestAccess(ctx, "releases", "tracker-token", pluginsdk.SecretRead)
-if err != nil {
-    return err
-}
-if decision != pluginsdk.SecretAllowed {
-    return fmt.Errorf("credential access is %s. Review Credential sharing in Settings → Plugins", decision)
-}
-token, found, err := secrets.GetShared(ctx, "releases", "tracker-token")
-```
-
-Explain the need in your setup UI. The request returns immediately.
-Check again on user retry. Repeating the same request returns the saved
-decision, including a denial. Never spin on a pending decision. Handle
-revocation on every call. Keep raw values in the backend and out of
-logs, actions and JavaScript.
-
-To rotate an existing key, request `pluginsdk.SecretReplace` separately,
-then call `secrets.ReplaceShared(ctx, owner, key, newValue)`. It cannot
-read, list, create or delete the owner's keys. A read grant exposes the
-value to your backend. Use only the operation you need. Test with
-`plugintest.Options.SharedSecrets` and `h.SetSharedSecret`.
-
 ## Toasts
 
 `h.Toast(pluginsdk.ToastInfo, "Rerun started")` shows a short message in the app's

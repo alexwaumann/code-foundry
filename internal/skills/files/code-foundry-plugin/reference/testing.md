@@ -37,8 +37,8 @@ Drive it like the host:
 | `h.Command(ctx, "greet", args, uctx)` | `command/invoke`: returns the plugin's `CommandResult` or error |
 | `h.OpenSurface(ctx, instance, "status", uctx)` | `surface/open` + `visibility true` |
 | `h.OpenSurfaceWith(ctx, pluginsdk.SurfaceOpen{Instance, Surface, Context, Facts})` | the same with the facts that its `when` reads |
-| `h.Act(ctx, pluginsdk.SurfaceAct{Instance: inst, Action: "retry"})` | one of the page's actions (Version 0 = the latest). The daemon refuses one that the page does not have now; here it reaches the handler |
-| `h.RequestPage(ctx, pluginsdk.PageRequest{Instance: inst, Name: "set-count", Input: json.RawMessage(`{"count":1}`)}, &reply)` | one of the page's requests, its reply decoded into `reply` |
+| `h.Act(ctx, pluginsdk.SurfaceAct{Instance: inst, Name: "retry"})` | one of the page's actions (Version 0 = the latest). The daemon refuses one that the page does not have now; here it reaches the handler |
+| `h.RequestPage(ctx, pluginsdk.SurfaceRequest{Instance: inst, Name: "set-count", Input: json.RawMessage(`{"count":1}`)}, &reply)` | one of the page's requests, its reply decoded into `reply` |
 | `h.Visibility(instance, false)`, `h.CloseSurface(instance)`, `h.CloseSurfaceFor(instance, pluginsdk.CloseContextGone)` | visibility and close notifications (`CloseSurface` says `idle`) |
 | `h.Ping(ctx)`, `h.Shutdown(ctx)` | ping; shutdown and what `Serve` returned |
 | `h.SetSecret(key, value)`, `h.DeleteSecret(key)` | a secret as if the user had saved or deleted it: `secret/changed` |
@@ -117,7 +117,7 @@ const inst = "ci/runs/thread:s-1" // <plugin>/<surface>/<scope>: any string work
 if err := h.OpenSurface(ctx, inst, "runs", pluginsdk.UiContext{ThreadID: "s-1"}); err != nil {
 	t.Fatal(err)
 }
-if err := h.Act(ctx, pluginsdk.SurfaceAct{Instance: inst, Action: "retry"}); err != nil {
+if err := h.Act(ctx, pluginsdk.SurfaceAct{Instance: inst, Name: "retry"}); err != nil {
 	t.Fatal(err)
 }
 raw, _ := h.View(inst)
@@ -184,7 +184,7 @@ and a linked one can have different models and operations. `--model`
 omits package files, storage and document handles. The model
 contains whatever the plugin published, so treat it as application data.
 
-- **Executable plugins** publish the model and the action keys. Run one with
+- **Executable plugins** publish the model and the actions. Run one with
   `plugin act <name> <surface> <action>` and read the model again.
 - **Backend requests** take JSON input and return `data` to the caller.
   For Minimal, inspect `requests` in the model and run

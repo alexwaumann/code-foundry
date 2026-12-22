@@ -219,31 +219,6 @@ func (h *Host) Secrets() Secrets { return Secrets{h: h} }
 // Secrets reads and writes the plugin's secrets.
 type Secrets struct{ h *Host }
 
-// RequestAccess asks the user in Settings → Plugins for read or replacement
-// access to one other plugin's key. It returns immediately. Repeating the
-// request returns the current decision without prompting again.
-func (s Secrets) RequestAccess(ctx context.Context, owner, key string, access SecretAccess) (SecretDecision, error) {
-	var res SecretAccessResult
-	err := s.h.conn.Call(ctx, MethodSecretRequestAccess, SecretAccessParams{Owner: owner, Key: key, Access: access}, &res)
-	return res.Decision, err
-}
-
-// GetShared reads a value only with the user's explicit SecretRead grant.
-// Keep the value in the backend. Never pass it to a page or a log.
-func (s Secrets) GetShared(ctx context.Context, owner, key string) (string, bool, error) {
-	var res SecretGetResult
-	if err := s.h.conn.Call(ctx, MethodSecretGetShared, SharedSecretParams{Owner: owner, Key: key}, &res); err != nil {
-		return "", false, err
-	}
-	return res.Value, res.Found, nil
-}
-
-// ReplaceShared requires SecretReplace. It cannot create or delete a key,
-// or read back the previous value.
-func (s Secrets) ReplaceShared(ctx context.Context, owner, key, value string) error {
-	return s.h.conn.Call(ctx, MethodSecretReplaceShared, SharedSecretParams{Owner: owner, Key: key, Value: value}, nil)
-}
-
 // Get returns a secret's value and whether it is set.
 func (s Secrets) Get(ctx context.Context, key string) (string, bool, error) {
 	var res SecretGetResult

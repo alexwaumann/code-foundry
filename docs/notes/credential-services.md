@@ -45,8 +45,8 @@ if (state.ok && state.data.origin === origin) await refresh()
   The ordinary `configure` editor saves a key without a service.
 - Review the destination and remove the key under **Settings → Plugins →
   Secrets** or the artifact's **Permissions**. Service use grants no raw
-  read or replacement access. A Go backend's own secrets permission and
-  [explicit sharing](credential-sharing.md) remain independent.
+  read or replacement access. A Go backend's own secrets permission
+  remains independent.
 - An approved read needs no new prompt. A hidden tab can start a read only
   with **Keep active while open** and a slot in the shared limit. Switching
   tabs dismisses any open Permissions panel and pending removal. A capture

@@ -170,26 +170,6 @@ func (h *Plugin) FollowLogs(ctx context.Context, req *connect.Request[v1.FollowP
 	return nil
 }
 
-// ListSecretShares serves the host's review panel. It never sees values.
-func (h *Plugin) ListSecretShares(ctx context.Context, _ *connect.Request[v1.ListSecretSharesRequest]) (*connect.Response[v1.ListSecretSharesResponse], error) {
-	shares, err := h.store.SecretShares(ctx)
-	if err != nil {
-		return nil, pluginError(err)
-	}
-	out := &v1.ListSecretSharesResponse{}
-	for _, s := range shares {
-		out.Shares = append(out.Shares, &v1.PluginSecretShare{Id: s.ID, Owner: s.Owner, Recipient: s.Recipient, Key: s.Key, Access: string(s.Access), Decision: string(s.Decision)})
-	}
-	return connect.NewResponse(out), nil
-}
-
-func (h *Plugin) DecideSecretShare(ctx context.Context, req *connect.Request[v1.DecideSecretShareRequest]) (*connect.Response[v1.DecideSecretShareResponse], error) {
-	if err := h.store.DecideSecretShare(ctx, req.Msg.Id, req.Msg.Allow); err != nil {
-		return nil, pluginError(err)
-	}
-	return connect.NewResponse(&v1.DecideSecretShareResponse{}), nil
-}
-
 // ListSecrets returns a plugin's secret names.
 func (h *Plugin) ListSecrets(ctx context.Context, req *connect.Request[v1.ListPluginSecretsRequest]) (*connect.Response[v1.ListPluginSecretsResponse], error) {
 	list, err := h.store.Secrets(ctx, req.Msg.GetName())

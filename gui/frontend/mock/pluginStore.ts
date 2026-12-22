@@ -2051,7 +2051,7 @@ export class MockPlugins {
     }
     const key = req.action;
     if (!key) throw invalid("name the action");
-    if (!view.page.actions?.some((a) => a.key === key)) throw invalid(`the page has no action ${q(key)} now`);
+    if (!view.page.actions?.some((a) => a.name === key)) throw invalid(`the page has no action ${q(key)} now`);
     const ctx = req.context ?? (req.instance ? undefined : req.ref?.context);
     this.log(inst.plugin, `${key} on ${instance} (version ${String(current)})`);
     await refusals(() => view.act(key, this.pageHost, ctx));
@@ -2063,7 +2063,7 @@ export class MockPlugins {
     const i = this.instances.get(q.instance);
     const { view } = i ?? {};
     if (!i || !view?.page || view.phase !== SurfacePhase.LIVE || q.binding !== view.extras.preferencesId || q.version !== BigInt(view.version)) throw staleVersion();
-    if (!view.page.requests?.includes(q.name)) throw precondition(`request ${goQuote(q.name)} is unavailable on this page`);
+    if (!view.page.requests?.some((r) => r.name === q.name)) throw precondition(`request ${goQuote(q.name)} is unavailable on this page`);
     return goJSON(await refusals(() => view.request(q.name, this.pageHost, JSON.parse(q.inputJson) as Record<string, unknown>, q.context)));
   }
 

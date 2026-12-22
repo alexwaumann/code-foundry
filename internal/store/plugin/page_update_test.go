@@ -11,7 +11,7 @@ import (
 )
 
 func TestDecodePage(t *testing.T) {
-	const raw = `{"key":"board","title":"Board","summary":"Open runs","model":{"id":9007199254740993},"actions":[{"key":"refresh","label":"Refresh runs"}]}`
+	const raw = `{"key":"board","title":"Board","summary":"Open runs","model":{"id":9007199254740993},"actions":[{"name":"refresh","label":"Refresh runs"}]}`
 	page, canon, err := decodePage(pluginsdk.ViewUpdateParams{View: json.RawMessage(raw)})
 	if err != nil || page.Key != "board" || string(canon) != raw {
 		t.Fatalf("page %+v, %v:\n%s", page, err, canon)
@@ -24,8 +24,10 @@ func TestDecodePage(t *testing.T) {
 		{`{"key":"board","title":"Board","x":"` + strings.Repeat("a", maxRawPage) + `"}`, "at most"},
 		{`{"key":"board","title":"Board","nodes":[]}`, "nodes"},
 		{`{"key":"board","title":"Board","html":"<p>User-supplied layout</p>"}`, "html"},
-		{`{"key":"board","title":"Board","actions":[{"key":"open","label":"Open","command":"thread.open"}]}`, "command"},
-		{`{"key":"board","title":"Board","actions":[{"key":"x","label":"one"},{"key":"x","label":"two"}]}`, "duplicate"},
+		{`{"key":"board","title":"Board","actions":[{"name":"open","label":"Open","command":"thread.open"}]}`, "command"},
+		{`{"key":"board","title":"Board","actions":[{"name":"x","label":"one"},{"name":"x","label":"two"}]}`, "duplicate"},
+		{`{"key":"board","title":"Board","actions":[{"key":"open","label":"Open"}]}`, "key"},
+		{`{"key":"board","title":"Board","requests":["save"]}`, "requests"},
 	} {
 		if _, _, err := decodePage(pluginsdk.ViewUpdateParams{View: json.RawMessage(tt.view)}); err == nil || !strings.Contains(err.Error(), tt.want) {
 			t.Errorf("%.80s: %v, want one with %q", tt.view, err, tt.want)
@@ -83,7 +85,7 @@ func TestPageRevision(t *testing.T) {
 		t.Fatalf("state %+v", st)
 	}
 	issue("surface board: its last page was rejected: " + refused)
-	ver, err := send(`{"key":"board","title":"Board","actions":[{"key":"clear","label":"Clear"}]}`)
+	ver, err := send(`{"key":"board","title":"Board","actions":[{"name":"clear","label":"Clear"}]}`)
 	if err != nil {
 		t.Fatal(err)
 	}

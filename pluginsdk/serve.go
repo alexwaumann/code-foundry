@@ -48,8 +48,8 @@ type Plugin struct {
 	// exited): read what it printed with Host.ReadTerminal (Host.ReadTerminalWith for the
 	// scrollback too), close it when done.
 	OnTerminalExit func(ctx context.Context, h *Host, ex TerminalExited)
-	// OnSecretChanged learns that somebody else saved or deleted one of its secrets: the user,
-	// or another plugin that they let replace it. Read a saved one again (Host.Secrets().Get);
+	// OnSecretChanged learns that the user saved or deleted one of its secrets.
+	// Read a saved one again (Host.Secrets().Get);
 	// after a deletion (c.Deleted) drop what was read from it and ask again (a form, a notice).
 	OnSecretChanged func(ctx context.Context, h *Host, c SecretChanged)
 	// OnWakeSubscribed learns that a thread subscribed to one of the manifest's wake
@@ -205,8 +205,8 @@ func (s *server) handle(ctx context.Context, method string, params json.RawMessa
 		return fn(ctx, s.h, req)
 	case MethodSurfaceOpen:
 		return s.openSurface(ctx, params)
-	case MethodPageRequest:
-		var req PageRequest
+	case MethodSurfaceRequest:
+		var req SurfaceRequest
 		if err := json.Unmarshal(params, &req); err != nil {
 			return nil, NewError(CodeInvalidParams, "surface/request: %v", err)
 		}

@@ -14,21 +14,19 @@ import (
 // PageCredentialRequest carries the same document binding as preferences.
 // Only a native submission includes a value and the revision it replaces.
 type PageCredentialRequest struct {
-	Instance, Binding, Key  string
-	ServiceOrigin           string
-	FetchURL                *string
-	Value                   *string
-	ExpectedUpdatedAtMS     int64
-	ExpectedSharingRevision string
+	Instance, Binding, Key string
+	ServiceOrigin          string
+	FetchURL               *string
+	Value                  *string
+	ExpectedUpdatedAtMS    int64
 }
 
 // PageCredentialInfo is for the host. The SDK sees only status or the JSON response.
 type PageCredentialInfo struct {
-	Plugin, ServiceOrigin    string
-	Response                 proxyfetch.ServiceResult
-	BackendAccess            bool
-	Sharing, SharingRevision string
-	UpdatedAtMS              int64
+	Plugin, ServiceOrigin string
+	Response              proxyfetch.ServiceResult
+	BackendAccess         bool
+	UpdatedAtMS           int64
 }
 
 // PageCredential does not retrieve a secret for a status check or edit.
@@ -57,15 +55,11 @@ func (m *Manager) PageCredential(ctx context.Context, req PageCredentialRequest)
 	if err != nil {
 		return PageCredentialInfo{}, err
 	}
-	sharing, revision, err := m.sharingNotice(ctx, name, req.Key)
-	if err != nil {
-		return PageCredentialInfo{}, err
-	}
-	info := PageCredentialInfo{Plugin: name, BackendAccess: slot.backend, UpdatedAtMS: at, Sharing: sharing, SharingRevision: revision, ServiceOrigin: slot.origin}
+	info := PageCredentialInfo{Plugin: name, BackendAccess: slot.backend, UpdatedAtMS: at, ServiceOrigin: slot.origin}
 	if req.Value == nil {
 		return info, nil
 	}
-	if req.ExpectedUpdatedAtMS != at || req.ExpectedSharingRevision != revision {
+	if req.ExpectedUpdatedAtMS != at {
 		return PageCredentialInfo{}, fmt.Errorf("%w: credential changed while the editor was open", ErrFailedPrecondition)
 	}
 	if err := m.writeSecretLocked(ctx, name, req.Key, *req.Value); err != nil {

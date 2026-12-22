@@ -18,17 +18,22 @@ type Page struct {
 	Summary string       `json:"summary,omitempty"`
 	Model   any          `json:"model,omitempty"`
 	Actions []PageAction `json:"actions,omitempty"`
-	// Requests names the operations that accept input and return JSON
-	// through PageRequester on this revision.
-	Requests []string `json:"requests,omitempty"`
+	// Requests are the operations that take input and answer JSON (SurfaceRequester).
+	Requests []PageRequest `json:"requests,omitempty"`
 }
 
-// PageAction is an enabled operation. Its key becomes SurfaceAct.Action.
-// Omit actions that are unavailable in this revision.
+// PageAction is an operation without input that the user can run on this revision. Its
+// name comes back as SurfaceAct.Name. Omit actions that are unavailable now.
 // The host uses Label for inspection and recovery outside the document.
 type PageAction struct {
-	Key   string `json:"key"`
+	Name  string `json:"name"`
 	Label string `json:"label"`
+}
+
+// PageRequest is an operation with input that the page can call on this revision. Its name
+// comes back as SurfaceRequest.Name.
+type PageRequest struct {
+	Name string `json:"name"`
 }
 
 // Validate checks the same contract in the SDK and daemon.
@@ -44,23 +49,24 @@ func (p Page) Validate() error {
 		return fmt.Errorf("page.summary: at most 1024 characters")
 	}
 	if len(p.Actions)+len(p.Requests) > 128 {
-		return fmt.Errorf("page.actions: at most 128 operations")
+		return fmt.Errorf("page.actions: at most 128 actions and requests")
 	}
+	// One name is one operation: an action and a request never share it.
 	seen := make(map[string]bool)
 	for i, a := range p.Actions {
-		if !ValidName(a.Key) || strings.HasPrefix(a.Key, "cf-") || seen[a.Key] {
-			return fmt.Errorf("page.actions[%d].key: invalid, reserved or duplicate key %q", i, a.Key)
+		if !validOperation(a.Name) || seen[a.Name] {
+			return fmt.Errorf("page.actions[%d].name: invalid, reserved or duplicate name %q", i, a.Name)
 		}
 		if strings.TrimSpace(a.Label) == "" || !valid(a.Label, MaxTitle) {
 			return fmt.Errorf("page.actions[%d].label: required, at most %d characters", i, MaxTitle)
 		}
-		seen[a.Key] = true
+		seen[a.Name] = true
 	}
-	for i, name := range p.Requests {
-		if !ValidName(name) || strings.HasPrefix(name, "cf-") || seen[name] {
-			return fmt.Errorf("page.requests[%d]: invalid, reserved or duplicate name %q", i, name)
+	for i, r := range p.Requests {
+		if !validOperation(r.Name) || seen[r.Name] {
+			return fmt.Errorf("page.requests[%d].name: invalid, reserved or duplicate name %q", i, r.Name)
 		}
-		seen[name] = true
+		seen[r.Name] = true
 	}
 	raw, err := json.Marshal(p)
 	if err != nil {
@@ -71,6 +77,9 @@ func (p Page) Validate() error {
 	}
 	return nil
 }
+
+// validOperation says whether name may be an action's or a request's: cf- is the host's.
+func validOperation(name string) bool { return ValidName(name) && !strings.HasPrefix(name, "cf-") }
 
 // updateTimeout bounds one view/update round trip.
 const updateTimeout = 10 * time.Second

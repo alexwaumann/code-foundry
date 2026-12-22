@@ -48,7 +48,7 @@ type panel struct {
 func said(text string, actions ...string) pluginsdk.Page {
 	p := pluginsdk.Page{Key: "page", Title: "Page", Summary: text}
 	for _, a := range actions {
-		p.Actions = append(p.Actions, pluginsdk.PageAction{Key: a, Label: a})
+		p.Actions = append(p.Actions, pluginsdk.PageAction{Name: a, Label: a})
 	}
 	return p
 }
@@ -64,21 +64,7 @@ func (p *panel) Act(ctx context.Context, act pluginsdk.SurfaceAct) error {
 	if act.Context.ThreadID != "" {
 		p.h.Log().Info("act", "viewer", act.Context.ThreadID)
 	}
-	switch act.Action {
-	case "companion":
-		if _, err := p.h.Companion(ctx, p.inst, "erase", "review"); pluginsdk.ErrorCode(err) != pluginsdk.CodeInvalidParams {
-			return fmt.Errorf("unexpected unknown operation result: %v", err)
-		}
-		if _, err := p.h.Companion(ctx, p.inst+"/other", pluginsdk.CompanionOpen, "review"); pluginsdk.ErrorCode(err) != pluginsdk.CodeNotFound {
-			return fmt.Errorf("unexpected foreign instance result: %v", err)
-		}
-		state, err := p.h.Companion(ctx, p.inst, pluginsdk.CompanionOpen, "review")
-		if err != nil {
-			return err
-		}
-		p.mu.Lock()
-		p.got = string(state.State)
-		p.mu.Unlock()
+	switch act.Name {
 	case "inc":
 		p.mu.Lock()
 		p.n++
@@ -476,23 +462,6 @@ func TestSurfaceLifecycle(t *testing.T) {
 	}
 	if w5 := e.watch("proj", s1); w5.key != "surf/proj/project:p-1" {
 		t.Errorf("project key from the thread: %s", w5.key)
-	}
-}
-
-func TestSurfaceCompanions(t *testing.T) {
-	calls := make(companionSink, 3)
-	e := newSurfEnv(t, func(o *plugin.Options) { o.Companions = calls })
-	w := e.watch("panel", s1)
-	w.view("first", contains("count 0"))
-	if _, err := e.act(w.key, plugin.ActRequest{Action: "companion", Context: command.Context{ActiveThreadID: "s-2"}}); err != nil {
-		t.Fatal(err)
-	}
-	w.view("companion", contains("got open"))
-	if len(calls) != 1 {
-		t.Fatalf("want one granted request, got %d", len(calls))
-	}
-	if r := <-calls; r.Instance != w.key || r.ThreadID != "s-1" || r.Link == "" || r.Label != "Surf" || r.Op != pluginsdk.CompanionOpen {
-		t.Fatalf("wrong instance or viewer supplied the thread: %+v", r)
 	}
 }
 

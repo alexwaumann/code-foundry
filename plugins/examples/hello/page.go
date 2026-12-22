@@ -42,39 +42,39 @@ func (d *demo) render() error {
 		Model:   demoModel{Thread: d.open.Context.ThreadID, Clicks: d.clicks},
 		// Actions take no input, so the CLI and the Details view can offer them too.
 		Actions: []pluginsdk.PageAction{
-			{Key: "click", Label: "Click me"},
-			{Key: "pin", Label: "Pin to this thread"},
-			{Key: "unpin", Label: "Unpin"},
-			{Key: "open-assistant", Label: "Open the assistant"},
-			{Key: "open-clock", Label: "Open the clock"},
+			{Name: "click", Label: "Click me"},
+			{Name: "pin", Label: "Pin to this thread"},
+			{Name: "unpin", Label: "Unpin"},
+			{Name: "open-assistant", Label: "Open the assistant"},
+			{Name: "open-clock", Label: "Open the clock"},
 		},
 		// A request takes an object and answers only the page that asked.
-		Requests: []string{"ask-assistant"},
+		Requests: []pluginsdk.PageRequest{{Name: "ask-assistant"}},
 	})
 }
 
 // Act runs one of the page's actions.
 func (d *demo) Act(ctx context.Context, act pluginsdk.SurfaceAct) error {
-	switch act.Action {
+	switch act.Name {
 	case "click":
 		d.mu.Lock()
 		d.clicks++
 		d.mu.Unlock()
 	case "pin", "unpin":
 		// The fact hello.pinned makes the Hello Pinned surface available on this thread.
-		return d.h.SetContextBool("pinned", act.Action == "pin", pluginsdk.ForThread(d.open.Context.ThreadID))
+		return d.h.SetContextBool("pinned", act.Name == "pin", pluginsdk.ForThread(d.open.Context.ThreadID))
 	case "open-assistant":
 		return d.own.openAssistant(ctx, d.h, act.Context)
 	case "open-clock":
 		return d.own.openShell(ctx, d.h, act.Context)
 	default:
-		return fmt.Errorf("unknown action %q", act.Action)
+		return fmt.Errorf("unknown action %q", act.Name)
 	}
 	return d.render()
 }
 
 // Request sends what the user typed to the assistant.
-func (d *demo) Request(ctx context.Context, req pluginsdk.PageRequest) (any, error) {
+func (d *demo) Request(ctx context.Context, req pluginsdk.SurfaceRequest) (any, error) {
 	if req.Name != "ask-assistant" {
 		return nil, fmt.Errorf("unknown request %q", req.Name)
 	}
@@ -110,7 +110,7 @@ func note(title, text string) pluginsdk.SurfaceFactory {
 type static struct{}
 
 func (static) Act(_ context.Context, act pluginsdk.SurfaceAct) error {
-	return fmt.Errorf("unknown action %q", act.Action)
+	return fmt.Errorf("unknown action %q", act.Name)
 }
 func (static) Visibility(bool)             {}
 func (static) Close(pluginsdk.CloseReason) {}

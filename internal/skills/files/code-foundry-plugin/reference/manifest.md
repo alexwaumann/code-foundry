@@ -120,7 +120,7 @@ To move such a plugin to this Code Foundry:
    and fix what no longer compiles: `go doc` names what each type has now. Events are gone:
    watch the resource instead (`pluginsdk.Watch`, `reads.md`); a flag on a thread is a
    notification about it (`Host.Notify` with `Thread`, `host-api.md`); the action of a
-   `SurfaceAct` is in `Action`; `PluginThread` and `PluginTerminal` have `ID`.
+   `SurfaceAct` is in `Name`; `PluginThread` and `PluginTerminal` have `ID`.
 3. A program that used `CODE_FOUNDRY_ENDPOINT` and `CODE_FOUNDRY_TOKEN` calls `Host.Invoke`,
    `Read` or `Watch` instead.
 4. Bump `version`, run `go test ./...` and `plugin dev`, and release it (`publishing.md`).

@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/alexwaumann/code-foundry/pluginsdk"
-	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 	"github.com/alexwaumann/code-foundry/pluginsdk/plugintest"
 )
 
@@ -164,34 +163,5 @@ func TestTypedSetContext(t *testing.T) {
 		`{"key":"jobs","value":[]},{"key":"on","value":null}]`
 	if string(got) != want {
 		t.Errorf("contexts\n%s\nwant\n%s", got, want)
-	}
-}
-
-func TestCompanion(t *testing.T) {
-	const instance = "demo/activity/thread:s-1"
-	hosts := make(chan *pluginsdk.Host, 1)
-	p := pluginsdk.Plugin{Surfaces: map[string]pluginsdk.SurfaceFactory{
-		"activity": func(_ context.Context, h *pluginsdk.Host, _ pluginsdk.SurfaceOpen) (pluginsdk.Surface, error) {
-			hosts <- h
-			return surface{}, nil
-		},
-	}}
-	h := plugintest.Start(t, p, plugintest.Options{
-		Companion: func(_ context.Context, p pluginsdk.CompanionParams) (pageapi.CompanionState, error) {
-			if p.Instance != instance || p.Op != pluginsdk.CompanionOpen || p.Task != "review" {
-				t.Errorf("unexpected companion request: %+v", p)
-			}
-			return pageapi.CompanionState{State: "open"}, nil
-		},
-	})
-	if err := h.OpenSurface(t.Context(), instance, "activity", pluginsdk.UiContext{ThreadID: "s-1"}); err != nil {
-		t.Fatal(err)
-	}
-	host := <-hosts
-	if state, err := host.Companion(t.Context(), instance, pluginsdk.CompanionOpen, "review"); err != nil || state.State != "open" {
-		t.Fatal(state, err)
-	}
-	if _, err := host.Companion(t.Context(), instance, "erase", "review"); pluginsdk.ErrorCode(err) != pluginsdk.CodeInvalidParams {
-		t.Errorf("unknown operation: %v", err)
 	}
 }

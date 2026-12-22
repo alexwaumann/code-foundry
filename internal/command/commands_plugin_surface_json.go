@@ -19,7 +19,7 @@ type PluginSurface struct {
 	Version    uint64             `json:"version" doc:"Of the view: it grows with every view the plugin sends. 0 until the first."`
 	Page       json.RawMessage    `json:"page,omitempty" doc:"What a packaged page is given: its key, title, summary, model, actions and requests. Left out before the first view, with --quiet and for a page operation."`
 	Model      *SurfacePageModel  `json:"model,omitempty" doc:"With --model: what the page can see and call."`
-	Acted      string             `json:"acted,omitempty" doc:"plugin.act: the key of the action that ran."`
+	Acted      string             `json:"acted,omitempty" doc:"plugin.act: the name of the action that ran."`
 	Read       string             `json:"read,omitempty" doc:"The read that --read ran."`
 	Invoke     string             `json:"invoke,omitempty" doc:"The command that --invoke ran."`
 	Request    string             `json:"request,omitempty" doc:"The request that --request sent."`
@@ -57,15 +57,20 @@ type SurfacePageModel struct {
 	Summary  string             `json:"summary,omitempty"`
 	Model    json.RawMessage    `json:"model" doc:"What the page is given: a packaged page's model, or a frontend page's context."`
 	Actions  []SurfaceAction    `json:"actions" doc:"A packaged page's actions, for plugin act."`
-	Requests []string           `json:"requests" doc:"A packaged page's requests, for plugin act --request."`
+	Requests []SurfaceRequest   `json:"requests" doc:"A packaged page's requests, for plugin act --request."`
 	Reads    []SurfaceOperation `json:"reads" doc:"A frontend page's reads, for plugin surface --read."`
 	Commands []SurfaceOperation `json:"commands" doc:"A frontend page's commands, for plugin act --invoke."`
 }
 
 // SurfaceAction is one of a packaged page's actions.
 type SurfaceAction struct {
-	Key   string `json:"key"`
+	Name  string `json:"name"`
 	Label string `json:"label"`
+}
+
+// SurfaceRequest is one of a packaged page's requests.
+type SurfaceRequest struct {
+	Name string `json:"name"`
 }
 
 // SurfaceOperation is a read or command that a frontend page may call.

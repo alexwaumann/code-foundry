@@ -56,6 +56,6 @@ restarting restored the grouped grant without a second prompt. The CLI
 reported eight reads and 25 actions in the global queue. The original
 PR provider remains the default.
 
-Artifact permission prompts, the shared budget for continued background
-subscriptions, and credential sharing are tracked in the
+Artifact permission prompts and the shared budget for continued background
+subscriptions are tracked in the
 [roadmap](../PLUGIN-ROADMAP.md#shared-sdk-and-rendering-roadmap).

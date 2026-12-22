@@ -479,7 +479,7 @@ func TestCallFrontend(t *testing.T) {
 
 func TestRequestPageBackend(t *testing.T) {
 	_, surfaces, c := newSurfaceServer(t)
-	surfaces.Backend = func(_ context.Context, binding string, r pluginsdk.PageRequest) (json.RawMessage, error) {
+	surfaces.Backend = func(_ context.Context, binding string, r pluginsdk.SurfaceRequest) (json.RawMessage, error) {
 		// The backend hears which thread the page that asks is about, as with an action.
 		if binding != "document" || r.Instance != "demo/main/global" || r.Version != 7 || r.Name != "set-count" || string(r.Input) != `{"count":0}` ||
 			r.Context.ThreadID != "s-1" || r.Context.ProjectID != "p-1" {

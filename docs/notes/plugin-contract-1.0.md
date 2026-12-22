@@ -58,6 +58,29 @@ wait for its turn, and is not held to what one thread may do to another.
 
 `SurfaceOpen.facts["pr"]` was no fact. The surface's context has `repo` and `number`.
 
+## One word for an operation's name
+
+An operation of a page has a `name`: in `Page.actions`, in `Page.requests`, in `surface/act` and in
+`surface/request`. It was `key`, a bare string, `action` and `name`. `requests` is a list of objects
+as `actions` is, so a request can get a label or a read-only mark without a break. In Go a page
+declares `PageAction` and `PageRequest`, and the surface receives `SurfaceAct` and `SurfaceRequest`
+(`SurfaceRequester` handles the latter). `plugin surface --model --json` prints the same objects.
+The page's own `snapshot.actions` and `snapshot.requests` stay lists of names: a page asks whether
+one is there, and knows what it means.
+
+## Unpublished
+
+Nothing outside this repository used these, so they went rather than be frozen:
+
+* `surface/companion` and `Host.Companion`. The page operations `companion.*` do the same, with a
+  type each, and a companion opens from a click, which is the page's.
+* `secret/requestAccess`, `getShared` and `replaceShared`: one plugin reading or replacing another's
+  secret, with the section in Settings where the user decided. The record of decisions
+  (`plugin-data/.credential-shares.json`: names, no values) stays on disk and is not read. When this
+  comes back it needs a new file, so that an old yes is not taken for a new one.
+* `view/update` as a notification. The SDK only ever sent the request, and the notification lost the
+  host's refusal of a page.
+
 ## Facts
 
 `thread.pr.url`, `.number` and `.repo` are of the same pull request, the thread's first.

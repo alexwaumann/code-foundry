@@ -498,7 +498,7 @@ func TestManifestRead(t *testing.T) {
 			t.Errorf("ArgSpec.type is not a closed set")
 		}
 	}
-	for _, name := range []string{"ArgType", "ArgContext", "PluginScope", "PluginMenu", "PluginWakeArgType", "CompanionOp"} {
+	for _, name := range []string{"ArgType", "ArgContext", "PluginScope", "PluginMenu", "PluginWakeArgType"} {
 		if !slices.ContainsFunc(c.enums, func(e enum) bool { return e.name == name && len(e.values) > 0 }) {
 			t.Errorf("no values of %s", name)
 		}

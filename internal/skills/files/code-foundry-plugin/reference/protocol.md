@@ -88,8 +88,8 @@ nothing: the old process keeps running.
 | `surface/open` | request (5 s) | `SurfaceOpen{instance, surface, context, facts}` → `{}` | `Plugin.Surfaces[surface]` |
 | `surface/visibility` | notification | `{instance, visible}`: viewers went from none to some (also right after open) or back | `Surface.Visibility` |
 | `surface/close` | notification | `{instance, reason}`: `idle` (no viewer for 10 minutes), `context-gone` (thread archived or removed, project removed), `unavailable` (the `when` stopped holding) | `Surface.Close(reason)`; the SDK adds `shutdown` and `reopened` |
-| `surface/act` | request (10 s) | `SurfaceAct{instance, context, version, action}`: one of the page's actions → `{}` | `Surface.Act` |
-| `surface/request` | request (10 s) | `PageRequest{instance, context, version, name, input}` → the reply, for a request that the page named | `PageRequester.Request` |
+| `surface/act` | request (10 s) | `SurfaceAct{instance, context, version, name}`: one of the page's actions → `{}` | `Surface.Act` |
+| `surface/request` | request (10 s) | `SurfaceRequest{instance, context, version, name, input}` → the reply, for a request that the page named | `SurfaceRequester.Request` |
 | `terminal/exited` | notification | `{terminalId, exitCode}`: one of its terminals' process exited | `Plugin.OnTerminalExit` |
 | `secret/changed` | notification | `{key, deleted?}`: somebody else than its backend saved one of its secrets, or with `deleted` deleted it | `Plugin.OnSecretChanged` |
 | `wake/subscribed` | notification | `{id, source, args, context, repeat, rearm}`: a thread subscribed to a wake source; every live one again after each `initialized`, with `rearm: true` | `Plugin.OnWakeSubscribed` |
@@ -110,9 +110,7 @@ first. An error from the factory or from `Act` is shown to the user
 | `log` | notification | `{level: debug\|info\|warn\|error, msg, attrs}` | `h.Log()` (slog) |
 | `host/invoke` | request | `{command, args, context, confirm: never\|ask\|yes}` → `CommandResult`, with `asked: {windows}` when the user is asked first | `Invoke`, `InvokeAsk`, `InvokeYes` |
 | `secret/get` / `set` / `delete` / `list` | request | `{key}` → `{value, found}`; `{key, value}`; `{key}`; → `[{key, updatedAt}]` | `h.Secrets()` |
-| `secret/requestAccess` / `getShared` / `replaceShared` | request | `{owner, key, access}` → `{decision}`; `{owner, key}` → `{value, found}`; `{owner, key, value}` (another plugin's secret, `host-api.md`) | `RequestAccess`, `GetShared`, `ReplaceShared` of `h.Secrets()` |
-| `surface/companion` | request | `{instance, op: status\|open\|focus\|detach, task}` → `{state, retained}`: what the page operation `companion.<op>` does | `h.Companion(ctx, instance, op, task)` |
-| `view/update` | request (or notification) | `{instance, view: Page}` → `{version}` | `UpdatePage` |
+| `view/update` | request | `{instance, view: Page}` → `{version}` | `UpdatePage` |
 | `view/toast` | notification | `{instance?, level: success\|info\|warning\|error, text, description?}`: text is the title | `Toast`, `ToastIn`, `ToastWith` |
 | `context/set` | notification | `{key, value, thread? \| project?}` | `SetContext` |
 | `data/read` | request | `{resource, args, select}` → `{data}` (`reads.md`) | `Read` |

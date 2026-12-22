@@ -22,7 +22,7 @@ type Surfaces struct {
 	Why       string
 	// Unknown marks "<plugin>/<surface>" unavailable for now (a fact not known yet).
 	Unknown     map[string]bool
-	Backend     func(context.Context, string, pluginsdk.PageRequest) (json.RawMessage, error)
+	Backend     func(context.Context, string, pluginsdk.SurfaceRequest) (json.RawMessage, error)
 	Call        func(context.Context, plugin.FrontendCall) (plugin.FrontendResult, error)
 	Preferences func(string, string, *string) (string, error)
 	Shared      func(string, string, *string) (string, error)
@@ -214,7 +214,7 @@ func (s *Surfaces) SettlePageWatches(context.Context, string, time.Time, string)
 	return 0, plugin.ErrNotFound
 }
 
-func (s *Surfaces) RequestPageBackend(ctx context.Context, binding string, req pluginsdk.PageRequest) (json.RawMessage, error) {
+func (s *Surfaces) RequestPageBackend(ctx context.Context, binding string, req pluginsdk.SurfaceRequest) (json.RawMessage, error) {
 	if s.Backend == nil {
 		return nil, plugin.ErrFailedPrecondition
 	}

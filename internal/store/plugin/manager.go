@@ -225,7 +225,6 @@ type Manager struct {
 	operations   map[string]pageapi.Operation
 	providers    map[string]Provider
 	secretOwners secretOwners
-	shareMu      sync.Mutex // serializes the host's credential sharing record
 	opts         Options
 	log          *slog.Logger
 

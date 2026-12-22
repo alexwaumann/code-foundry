@@ -41,9 +41,8 @@ const (
 	// readable with terminal/read, until the plugin closes it.
 	MethodTerminalExited = "terminal/exited"
 	// MethodSecretChanged (notification): SecretChanged, when one of the plugin's secrets was
-	// saved or deleted by anyone but its own backend (Plugin.OnSecretChanged): the user in the
-	// credential editor of one of its pages, `plugin secrets delete` or Settings, or another
-	// plugin that the user lets replace it. Not sent for the plugin's own secret/set and
+	// saved or deleted by the user (Plugin.OnSecretChanged): in the credential editor of one of
+	// its pages, with `plugin secrets delete` or in Settings. Not sent for the plugin's own secret/set and
 	// secret/delete.
 	MethodSecretChanged = "secret/changed"
 )
@@ -66,13 +65,10 @@ const (
 	// MethodSecretGet, MethodSecretSet, MethodSecretDelete, MethodSecretList (requests)
 	// reach the plugin's own Keychain namespace. The first three of these constants reach
 	// another plugin's secret, once the user has allowed this plugin that operation on it.
-	MethodSecretRequestAccess = "secret/requestAccess"
-	MethodSecretGetShared     = "secret/getShared"
-	MethodSecretReplaceShared = "secret/replaceShared"
-	MethodSecretGet           = "secret/get"
-	MethodSecretSet           = "secret/set"
-	MethodSecretDelete        = "secret/delete"
-	MethodSecretList          = "secret/list"
+	MethodSecretGet    = "secret/get"
+	MethodSecretSet    = "secret/set"
+	MethodSecretDelete = "secret/delete"
+	MethodSecretList   = "secret/list"
 	// A method that the host does not know answers CodeMethodNotFound.
 	//
 	// MethodViewUpdate (request): ViewUpdateParams → ViewUpdateResult. The whole Page
@@ -268,45 +264,6 @@ func (p *LogParams) UnmarshalJSON(b []byte) error {
 	return nil
 }
 
-// SecretAccess is one independently revocable permission on a named key.
-type SecretAccess string
-
-func (SecretAccess) Values() []string { return []string{string(SecretRead), string(SecretReplace)} }
-
-const (
-	SecretRead    SecretAccess = "read"
-	SecretReplace SecretAccess = "replace"
-)
-
-// SecretDecision is what the user said to a plugin's request for another plugin's secret.
-type SecretDecision string
-
-func (SecretDecision) Values() []string {
-	return []string{string(SecretPending), string(SecretAllowed), string(SecretDenied)}
-}
-
-const (
-	SecretPending SecretDecision = "pending"
-	SecretAllowed SecretDecision = "allowed"
-	SecretDenied  SecretDecision = "denied"
-)
-
-type SecretAccessParams struct {
-	Owner  string       `json:"owner"`
-	Key    string       `json:"key"`
-	Access SecretAccess `json:"access"`
-}
-
-type SecretAccessResult struct {
-	Decision SecretDecision `json:"decision"`
-}
-
-type SharedSecretParams struct {
-	Owner string `json:"owner"`
-	Key   string `json:"key"`
-	Value string `json:"value,omitempty"`
-}
-
 // SecretKeyParams names one secret.
 type SecretKeyParams struct {
 	Key string `json:"key"`
@@ -452,8 +409,8 @@ type SurfaceAct struct {
 	Context UiContext `json:"context"`
 	// Version is the revision the user acted on (it may be older than the latest).
 	Version uint64 `json:"version"`
-	// Action is the PageAction's key.
-	Action string `json:"action"`
+	// Name is the PageAction's.
+	Name string `json:"name"`
 }
 
 // ViewUpdateParams is view/update's params.

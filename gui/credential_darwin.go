@@ -4,7 +4,7 @@ package main
 #include <stdlib.h>
 #include <stdint.h>
 #include <stdbool.h>
-extern void cfEditCredential(uintptr_t token, const char *pageID, const char *plugin, const char *key, const char *sharing, bool replace, bool backend, bool service, int maxBytes);
+extern void cfEditCredential(uintptr_t token, const char *pageID, const char *plugin, const char *key, const char *warning, bool replace, bool backend, bool service, int maxBytes);
 extern void cfCancelCredential(uintptr_t token);
 */
 import "C"
@@ -38,12 +38,11 @@ func (s *DaemonService) ConfigurePageCredential(ctx context.Context, pageID, ins
 	if err != nil {
 		return false, errors.New("could not verify the plugin credential")
 	}
-	value, err := promptCredential(ctx, pageID, before.Msg.Plugin, key, origin, before.Msg.Sharing, before.Msg.UpdatedAtMs != 0, before.Msg.BackendAccess, before.Msg.MaxBytes)
+	value, err := promptCredential(ctx, pageID, before.Msg.Plugin, key, origin, before.Msg.UpdatedAtMs != 0, before.Msg.BackendAccess, before.Msg.MaxBytes)
 	if err != nil || value == "" {
 		return false, err
 	}
 	req.ExpectedUpdatedAtMs = before.Msg.UpdatedAtMs
-	req.ExpectedSharingRevision = before.Msg.SharingRevision
 	req.Value = &value
 	if _, err := c.Plugin.PageCredential(ctx, connect.NewRequest(req)); err != nil {
 		if connect.CodeOf(err) == connect.CodeFailedPrecondition {
@@ -70,7 +69,7 @@ func (s *DaemonService) ConfigureArtifactCredential(ctx context.Context, pageID,
 	}
 	// Quote control characters in filenames, including text direction overrides.
 	owner := fmt.Sprintf("artifact %q", filepath.Base(path))
-	value, err := promptCredential(ctx, pageID, owner, key, origin, "", before.Msg.Saved, false, before.Msg.MaxBytes)
+	value, err := promptCredential(ctx, pageID, owner, key, origin, before.Msg.Saved, false, before.Msg.MaxBytes)
 	if err != nil || value == "" {
 		return false, err
 	}
@@ -85,21 +84,19 @@ func (s *DaemonService) ConfigureArtifactCredential(ctx context.Context, pageID,
 	return true, nil
 }
 
-func promptCredential(ctx context.Context, pageID, owner, key, origin, sharing string, replace, backend bool, maxBytes int32) (string, error) {
+func promptCredential(ctx context.Context, pageID, owner, key, origin string, replace, backend bool, maxBytes int32) (string, error) {
 	if err := ctx.Err(); err != nil {
 		return "", err
 	}
+	warning := ""
 	if origin != "" {
 		if !proxyfetch.ValidOrigin(origin) {
 			return "", errors.New("use an HTTPS service origin without a path")
 		}
-		if sharing != "" {
-			sharing += "\n\n"
-		}
-		sharing += "Allow JSON requests to any path on this service?\n\n" + origin + "\n\nThis service will receive the token. Only continue if you trust it."
+		warning = "Allow JSON requests to any path on this service?\n\n" + origin + "\n\nThis service will receive the token. Only continue if you trust it."
 	}
 	id, name, k := C.CString(pageID), C.CString(owner), C.CString(key)
-	notice := C.CString(sharing)
+	notice := C.CString(warning)
 	defer C.free(unsafe.Pointer(notice))
 	defer C.free(unsafe.Pointer(id))
 	defer C.free(unsafe.Pointer(name))

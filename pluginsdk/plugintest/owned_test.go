@@ -80,7 +80,7 @@ func TestOwnedThreadsTerminalsAndActContext(t *testing.T) {
 	if err := h.OpenSurface(ctx, "i-1", "s", pluginsdk.UiContext{}); err != nil {
 		t.Fatal(err)
 	}
-	if err := h.Act(ctx, pluginsdk.SurfaceAct{Instance: "i-1", Action: "go", Context: pluginsdk.UiContext{ThreadID: "s-9"}}); err != nil {
+	if err := h.Act(ctx, pluginsdk.SurfaceAct{Instance: "i-1", Name: "go", Context: pluginsdk.UiContext{ThreadID: "s-9"}}); err != nil {
 		t.Fatal(err)
 	}
 	if c := <-got; c.ThreadID != "s-9" {

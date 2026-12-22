@@ -52,7 +52,7 @@ saved group for each operation.
   Users remove keys from the artifact's Permissions panel.
 - [Host-authenticated JSON reads](credential-services.md) use a bearer
   token entered for one exact service. An artifact has no access to other
-  owners' keys. [Backend sharing](credential-sharing.md) is independent.
+  owners' keys.
 
 ## While a tab is open
 

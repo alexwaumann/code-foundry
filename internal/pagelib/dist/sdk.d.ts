@@ -783,7 +783,7 @@ declare module "@cf/view" {
        * Runs one of `snapshot.actions` in the page's backend, from a click or a key press. A refusal of
        * the backend is "failed" with its words, which the page has to show: the app does not.
        */
-      act(key: string): Promise<PageResult<null>>;
+      act(name: string): Promise<PageResult<null>>;
   }
   export const view: ViewClient;
   /** Returns null until the host delivers the first snapshot. */

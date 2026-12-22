@@ -3056,7 +3056,7 @@
         {
           "name": "action",
           "type": "ARG_TYPE_STRING",
-          "description": "The action's key",
+          "description": "The action's name",
           "positional": true
         },
         {

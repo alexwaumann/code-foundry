@@ -32,7 +32,7 @@ it("delivers the answer as fetch has it, and of a failure no detail", async () =
   const p = { instance: "test", binding: "live" };
   const url = "https://api.test/read";
   const signal = new AbortController().signal;
-  mocks.metadata.mockResolvedValueOnce({ httpStatus: 401, statusText: "401 Unauthorized", headers: { "content-type": "application/json" }, body: '{"expired":true}', sharing: "private" });
+  mocks.metadata.mockResolvedValueOnce({ httpStatus: 401, statusText: "401 Unauthorized", headers: { "content-type": "application/json" }, body: '{"expired":true}' });
   await expect(credentialFetch(p, "key", url, signal)).resolves.toEqual({ ok: true, data: { status: 401, statusText: "401 Unauthorized", url, headers: { "content-type": "application/json" }, body: '{"expired":true}' } });
   expect(mocks.metadata).toHaveBeenLastCalledWith({ ...p, key: "key", fetchUrl: url }, { signal, timeoutMs: 15000 });
   const doc = { path: "/a.html", artifactId: "a", documentId: "doc" };

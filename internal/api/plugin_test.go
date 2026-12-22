@@ -33,25 +33,6 @@ func newPluginServer(t *testing.T) (*plugintest.Fake, codefoundryv1connect.Plugi
 	return fake, codefoundryv1connect.NewPluginServiceClient(srv.Client(), srv.URL)
 }
 
-func TestPluginSecretShares(t *testing.T) {
-	f, c := newPluginServer(t)
-	f.Shares = []plugin.SecretShare{{ID: "r1", Owner: "notes", Recipient: "tracker", Key: "token", Access: pluginsdk.SecretRead, Decision: pluginsdk.SecretPending}}
-	list, err := c.ListSecretShares(t.Context(), connect.NewRequest(&v1.ListSecretSharesRequest{}))
-	if err != nil || len(list.Msg.Shares) != 1 {
-		t.Fatalf("list: %v", err)
-	}
-	r := list.Msg.Shares[0]
-	if r.Id != "r1" || r.Owner != "notes" || r.Key != "token" || r.Recipient != "tracker" || r.Access != "read" || r.Decision != "pending" {
-		t.Fatalf("unexpected metadata: %+v", r)
-	}
-	if _, err := c.DecideSecretShare(t.Context(), connect.NewRequest(&v1.DecideSecretShareRequest{Id: r.Id, Allow: true})); err != nil {
-		t.Fatal(err)
-	}
-	if calls := f.Calls(); len(calls) != 1 || calls[0] != "decide-secret r1 allow=true" {
-		t.Fatal(calls)
-	}
-}
-
 func helloPlugin() plugin.Plugin {
 	return plugin.Plugin{
 		Name: "hello", State: plugin.StateDisabled, NeedsConsent: true, Consent: "Enable Hello 0.1.0?", LogPath: "/logs/hello.log",

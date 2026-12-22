@@ -2,7 +2,7 @@
 
 A page with a form needs to send a value and get an answer. In UI 2 the
 executable advertises the allowed names on each revision of its page and
-implements `pluginsdk.PageRequester` on the same surface. The executable
+implements `pluginsdk.SurfaceRequester` on the same surface. The executable
 can omit the names on a host without `view.page.request.v1`. Executable
 protocol 1 and existing no-input actions are unchanged.
 
@@ -24,7 +24,7 @@ The handler runs without the surface lock. A model update on the same page
 during the handler is expected. A replacement page or executable invalidates
 the reply. A hidden capture cannot send a request.
 
-Actions and requests share 128 unique keys. Input must be a JSON object
+Actions and requests share 128 unique names. Input must be a JSON object
 of at most 8 KiB. Use `pluginsdk.DecodePageInput` with a struct and validate
 required fields, targets and business rules in the handler. Choose targets
 from the opened surface context. Replies are JSON up to 256 KiB. Keep

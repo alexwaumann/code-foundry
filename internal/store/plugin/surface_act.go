@@ -15,7 +15,6 @@ import (
 // here so this feature is its own file.
 func init() {
 	hostMethods[pluginsdk.MethodViewUpdate] = (*actor).viewUpdate
-	hostNotifications[pluginsdk.MethodViewUpdate] = func(a *actor, p json.RawMessage) { _, _ = a.viewUpdate(context.Background(), p) }
 	hostNotifications[pluginsdk.MethodViewToast] = (*actor).viewToast
 	hostNotifications[pluginsdk.MethodContextSet] = (*actor).contextSet
 }
@@ -135,7 +134,7 @@ func (m *Manager) Act(ctx context.Context, req ActRequest) (uint64, error) {
 	if viewer == (command.Context{}) && req.Instance == "" {
 		viewer = req.Ref.Context
 	}
-	act := pluginsdk.SurfaceAct{Instance: key, Version: ver, Action: req.Action, Context: UiContextOf(viewer)}
+	act := pluginsdk.SurfaceAct{Instance: key, Version: ver, Name: req.Action, Context: UiContextOf(viewer)}
 	m.surfLog(in.plugin, "%s on %s (version %d)", req.Action, key, ver)
 	timeout := m.opts.ActTimeout
 	cctx, cancel := context.WithTimeout(ctx, timeout)
@@ -160,7 +159,7 @@ func (in *instance) hasActionLocked(action string) error {
 	switch {
 	case action == "":
 		return fmt.Errorf("%w: name the action", ErrInvalidArgument)
-	case in.view == nil || !slices.ContainsFunc(in.view.Actions, func(a pluginsdk.PageAction) bool { return a.Key == action }):
+	case in.view == nil || !slices.ContainsFunc(in.view.Actions, func(a pluginsdk.PageAction) bool { return a.Name == action }):
 		return fmt.Errorf("%w: the page has no action %q now", ErrInvalidArgument, action)
 	}
 	return nil

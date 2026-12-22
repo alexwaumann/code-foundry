@@ -824,15 +824,12 @@ func (m *Manager) Uninstall(ctx context.Context, name string, purge bool) (Unins
 		m.stopActor(e, StateDisabled)
 	}
 	// Even when private data is retained, reinstalling requires a new
-	// user decision for cross-plugin access in either direction.
+	// approval of the services its credentials go to.
 	release, err := m.secretOwners.acquire(ctx, name)
 	if err != nil {
 		return UninstallResult{}, err
 	}
-	err = m.forgetShares(name, "")
-	if err == nil {
-		err = m.forgetService(ctx, name, "")
-	}
+	err = m.forgetService(ctx, name, "")
 	release()
 	if err != nil {
 		return UninstallResult{}, err

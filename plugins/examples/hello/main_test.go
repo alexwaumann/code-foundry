@@ -142,7 +142,7 @@ func TestDemo(t *testing.T) {
 	}
 	act := func(action string) {
 		t.Helper()
-		if err := h.Act(ctx, pluginsdk.SurfaceAct{Instance: inst, Action: action, Context: pluginsdk.UiContext{ThreadID: "s-1"}}); err != nil {
+		if err := h.Act(ctx, pluginsdk.SurfaceAct{Instance: inst, Name: action, Context: pluginsdk.UiContext{ThreadID: "s-1"}}); err != nil {
 			t.Fatalf("%s: %v", action, err)
 		}
 	}
@@ -171,7 +171,7 @@ func TestDemo(t *testing.T) {
 		t.Errorf("invocations %+v", inv)
 	}
 	for input, want := range map[string]string{`{"text":"say hello"}`: "", `{"text":" "}`: "write a message first"} {
-		err := h.RequestPage(ctx, pluginsdk.PageRequest{Instance: inst, Version: h.Version(inst), Name: "ask-assistant", Input: json.RawMessage(input)}, nil)
+		err := h.RequestPage(ctx, pluginsdk.SurfaceRequest{Instance: inst, Version: h.Version(inst), Name: "ask-assistant", Input: json.RawMessage(input)}, nil)
 		if (err == nil) != (want == "") || err != nil && !strings.Contains(err.Error(), want) {
 			t.Errorf("%s: %v", input, err)
 		}

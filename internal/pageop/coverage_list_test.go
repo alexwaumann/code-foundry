@@ -424,9 +424,8 @@ var records = map[string]record{
 // private is what stays out for good.
 var private = map[reason]map[string]string{
 	secret: {
-		"rpc Plugin.ListSecretShares": "which plugin may use another's secret, for the user alone to see and decide",
-		"rpc Plugin.ListSecrets":      "the plugins' keys in the Keychain. A plugin has its own from the SDK",
-		"verb plugin.secrets.list":    "as Plugin.ListSecrets",
+		"rpc Plugin.ListSecrets":   "the plugins' keys in the Keychain. A plugin has its own from the SDK",
+		"verb plugin.secrets.list": "as Plugin.ListSecrets",
 	},
 	spoken: {
 		"rpc Dictation.Session":        "the words of a dictation as they are heard, for the composer or the paste that they go to",
@@ -540,7 +539,7 @@ var changes = []string{
 	"rpc GitOps.CreatePullRequest", "rpc GitOps.Fetch", "rpc GitOps.OpenEditor", "rpc GitOps.OpenPullRequest", "rpc GitOps.OpenUrl", "rpc GitOps.Pull", "rpc GitOps.Push", "rpc GitOps.Reveal",
 	"rpc Layout.Apply", "rpc Layout.ImportLegacy", "rpc Layout.SetViewport",
 	"rpc Page.ApproveArtifactAction", "rpc Page.ArtifactCredential", "rpc Page.InvokeArtifactAction", "rpc Page.SetPageStorage",
-	"rpc Plugin.Act", "rpc Plugin.CallFrontend", "rpc Plugin.DecideSecretShare", "rpc Plugin.DeleteSecret", "rpc Plugin.Dev", "rpc Plugin.Disable", "rpc Plugin.Enable", "rpc Plugin.Install", "rpc Plugin.PageCredential", "rpc Plugin.Reload", "rpc Plugin.ReportPageErrors", "rpc Plugin.RequestPageBackend", "rpc Plugin.Restart", "rpc Plugin.SetSkill", "rpc Plugin.Uninstall", "rpc Plugin.Update",
+	"rpc Plugin.Act", "rpc Plugin.CallFrontend", "rpc Plugin.DeleteSecret", "rpc Plugin.Dev", "rpc Plugin.Disable", "rpc Plugin.Enable", "rpc Plugin.Install", "rpc Plugin.PageCredential", "rpc Plugin.Reload", "rpc Plugin.ReportPageErrors", "rpc Plugin.RequestPageBackend", "rpc Plugin.Restart", "rpc Plugin.SetSkill", "rpc Plugin.Uninstall", "rpc Plugin.Update",
 	"rpc Project.CleanupWorktrees", "rpc Project.Clone", "rpc Project.Create", "rpc Project.CreateWorktree", "rpc Project.Delete", "rpc Project.DeleteBranch", "rpc Project.InitGit", "rpc Project.Publish", "rpc Project.Refresh", "rpc Project.Register", "rpc Project.RemoveWorktree", "rpc Project.Rename", "rpc Project.SetIncludeIgnored", "rpc Project.Unregister",
 	"rpc Search.Clear", "rpc Search.Forget", "rpc Search.MarkSeen", "rpc Search.OpenHit", "rpc Search.Promote", "rpc Search.RecordFind", "rpc Search.Report", "rpc Search.StartAgent", "rpc Search.Stop",
 	"rpc Settings.ImportBackdrop", "rpc Settings.RemoveBackdrop", "rpc Settings.Update",

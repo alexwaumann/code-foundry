@@ -759,8 +759,8 @@
     remember(change, instance) { return remember("state", change, instance); },
     /** @param {unknown} change @param {string} [instance] */
     rememberDraft(change, instance) { return remember("draft", change, instance); },
-    /** @param {string} key */
-    act(key) { return call("act", key, {}); },
+    /** @param {string} name */
+    act(name) { return call("act", name, {}); },
   };
   // What only the SDK's own modules use (pagelib/bridge.ts). It is no part of what a page may count on.
   /** @type {import("../../pagelib/bridge").Internals} */

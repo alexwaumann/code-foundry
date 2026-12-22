@@ -6,8 +6,6 @@ import (
 	"reflect"
 	"slices"
 	"strings"
-
-	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // Method is one method of the protocol: who sends it, and the types of what it takes and
@@ -86,7 +84,7 @@ var methods = []Method{
 	{Name: MethodSurfaceClose, FromHost: true, Notification: true, Params: of[SurfaceClose]()},
 	{Name: MethodSurfaceAct, FromHost: true, Params: of[SurfaceAct]()},
 	// The answer is the JSON that the page declares for the request.
-	{Name: MethodPageRequest, FromHost: true, Params: of[PageRequest]()},
+	{Name: MethodSurfaceRequest, FromHost: true, Params: of[SurfaceRequest]()},
 	{Name: MethodTerminalExited, FromHost: true, Notification: true, Params: of[TerminalExited]()},
 	{Name: MethodSecretChanged, FromHost: true, Notification: true, Params: of[SecretChanged]()},
 	{Name: MethodWakeSubscribed, FromHost: true, Notification: true, Params: of[WakeSubscription]()},
@@ -100,10 +98,6 @@ var methods = []Method{
 	{Name: MethodSecretSet, Params: of[SecretSetParams]()},
 	{Name: MethodSecretDelete, Params: of[SecretKeyParams]()},
 	{Name: MethodSecretList, Result: of[[]SecretInfo]()},
-	{Name: MethodSecretRequestAccess, Params: of[SecretAccessParams](), Result: of[SecretAccessResult]()},
-	{Name: MethodSecretGetShared, Params: of[SharedSecretParams](), Result: of[SecretGetResult]()},
-	{Name: MethodSecretReplaceShared, Params: of[SharedSecretParams]()},
-	{Name: MethodSurfaceCompanion, Params: of[CompanionParams](), Result: of[pageapi.CompanionState]()},
 	{Name: MethodViewUpdate, Params: of[ViewUpdateParams](), Result: of[ViewUpdateResult]()},
 	{Name: MethodViewToast, Notification: true, Params: of[ToastParams]()},
 	{Name: MethodContextSet, Notification: true, Params: of[ContextParams]()},

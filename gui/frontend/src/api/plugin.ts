@@ -275,33 +275,6 @@ export async function listPlugins(signal?: AbortSignal, conn: DaemonConnection =
 }
 
 /** A secret a plugin keeps in the Keychain: its name and when it was set; never its value. */
-/** Metadata only. The receiving plugin cannot approve its own request. */
-export interface SecretShareView {
-  id: string;
-  owner: string;
-  key: string;
-  recipient: string;
-  access: "read" | "replace";
-  decision: "pending" | "allowed" | "denied";
-}
-
-export async function listSecretShares(signal: AbortSignal, conn: DaemonConnection = daemon): Promise<SecretShareView[]> {
-  const c = await conn.client(PluginService);
-  const { shares } = await c.listSecretShares({}, { signal, timeoutMs: 15000 });
-  return shares.map(({ id, owner, key, recipient, access, decision }): SecretShareView => {
-    if (!id || !owner || !key || !recipient || (access !== "read" && access !== "replace") ||
-        (decision !== "pending" && decision !== "allowed" && decision !== "denied")) {
-      throw new Error("Unrecognized credential request. Update Code Foundry to review it.");
-    }
-    return { id, owner, key, recipient, access, decision };
-  });
-}
-
-export async function decideSecretShare(id: string, allow: boolean, conn: DaemonConnection = daemon): Promise<void> {
-  const c = await conn.client(PluginService);
-  await c.decideSecretShare({ id, allow }, { timeoutMs: 15000 });
-}
-
 export interface PluginSecretView {
   key: string;
   serviceOrigin?: string;
@@ -398,7 +371,7 @@ function documentAssets(p: FrontendPage | PageAssets) {
 /** A view's page. An executable's files come with the first view and when they change: `previous`
  * has them otherwise, so its document stays mounted under a fresh model. */
 function toPage(v: SurfaceView, previous: PluginPage | undefined): PluginPage | null {
-  const p = JSON.parse(v.pageJson) as { key: string; title: string; summary?: string; model?: unknown; actions?: { key: string; label: string }[]; requests?: string[] };
+  const p = JSON.parse(v.pageJson) as { key: string; title: string; summary?: string; model?: unknown; actions?: { name: string; label: string }[]; requests?: { name: string }[] };
   const own = v.frontend;
   const files = own ?? v.pageAssets;
   const doc = files ? documentAssets(files) : previous?.packaged && previous;
@@ -406,8 +379,8 @@ function toPage(v: SurfaceView, previous: PluginPage | undefined): PluginPage | 
   return {
     key: own?.entry ?? p.key, title: p.title, html: doc.html,
     model: own ? JSON.parse(own.contextJson) as unknown : p.model,
-    actions: p.actions?.map((a) => a.key) ?? [],
-    details: { ...(p.summary && { summary: p.summary }), labels: Object.fromEntries(p.actions?.map((a) => [a.key, a.label]) ?? []), ...(p.requests && { requests: p.requests }) },
+    actions: p.actions?.map((a) => a.name) ?? [],
+    details: { ...(p.summary && { summary: p.summary }), labels: Object.fromEntries(p.actions?.map((a) => [a.name, a.label]) ?? []), ...(p.requests && { requests: p.requests.map((r) => r.name) }) },
     ...(v.preferencesId && { preferencesId: v.preferencesId }),
     bundle: files ? { ...doc.bundle, reads: files.reads, commands: files.commands, ...(own && { packageSession: own.packageSession, backgroundOwner: own.backgroundOwner }) } : doc.bundle,
     ...(!own && { packaged: true }),

@@ -82,7 +82,7 @@ describe("invokeConfirmed second-stage confirmation", () => {
 
   it("rejects a second stage raised by another command (plugin.act's button)", async () => {
     invokeCommand.mockRejectedValueOnce(second);
-    await expect(invokeConfirmed("plugin.act", { key: "rm" }, ctx)).rejects.toBe(second);
+    await expect(invokeConfirmed("plugin.act", { action: "rm" }, ctx)).rejects.toBe(second);
     expect(useConfirmStore.getState().pending).toBeNull();
   });
 });

@@ -151,7 +151,7 @@ func (m *Manager) CallFrontend(ctx context.Context, req FrontendCall) (FrontendR
 			}
 		}()
 	}
-	if op, ok := pluginsdk.CompanionOperation(req.Command); ok {
+	if op, ok := companionOp(req.Command); ok {
 		return a.pageCompanion(ctx, in, req, op)
 	}
 	if req.Prefetch {
