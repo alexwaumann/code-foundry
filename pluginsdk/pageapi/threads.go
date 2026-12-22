@@ -318,15 +318,9 @@ func (ThreadReportStatus) Values() []string {
 	return []string{"done", "blocked", "failed", "progress", "finished"}
 }
 
-// SnoozeEventKind is what sort of thing ends a snooze.
-type SnoozeEventKind string
-
-func (SnoozeEventKind) Values() []string { return []string{"pr", "plugin"} }
-
 // ThreadSnoozeEvent is what a thread is snoozed until.
 type ThreadSnoozeEvent struct {
-	Kind       SnoozeEventKind             `json:"kind"`
-	Target     string                      `json:"target" doc:"owner/name#123, or the plugin and the name of its event with a slash between them."`
+	Target     WaitTarget                  `json:"target" doc:"A pull request or a plugin's event."`
 	Condition  ThreadSubscriptionCondition `json:"condition,omitempty" doc:"What happens to the pull request. fired for a plugin's event."`
 	Args       []NameValue                 `json:"args" doc:"What the plugin's event was asked for with."`
 	Title      string                      `json:"title,omitempty"`

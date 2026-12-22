@@ -60,7 +60,7 @@ func Thread(t *v1.Thread) pageapi.ThreadSummary {
 	}
 	if e := t.GetSnoozeEvent(); e != nil {
 		out.SnoozeEvent = &pageapi.ThreadSnoozeEvent{
-			Kind: Closed[pageapi.SnoozeEventKind](e.GetKind()), Target: e.GetTarget(), Condition: Closed[pageapi.ThreadSubscriptionCondition](e.GetCondition()), Args: NameValues(e.GetArgs()), Title: e.GetTitle(),
+			Target: snoozeTarget(e.GetKind(), e.GetTarget()), Condition: Closed[pageapi.ThreadSubscriptionCondition](e.GetCondition()), Args: NameValues(e.GetArgs()), Title: e.GetTitle(),
 			PluginName: e.GetPluginName(), Label: e.GetLabel(), WaitingFor: e.GetWaitingFor(), SnoozedAt: Time(e.GetSince()),
 		}
 	}
@@ -165,7 +165,7 @@ func Subscriptions(list []*v1.ThreadSubscription) []pageapi.ThreadSubscription {
 	for _, s := range list {
 		out = append(out, pageapi.ThreadSubscription{
 			ID: s.GetId(), SubscriberID: s.GetSubscriberThreadId(), SubscriberName: s.GetSubscriberName(),
-			Target: Named[pageapi.ThreadSubscriptionTarget](s.GetTarget()), TargetID: s.GetTargetId(), TargetName: s.GetTargetName(), TargetStatus: s.GetTargetStatus(),
+			Target: subscriptionTarget(s.GetTarget(), s.GetTargetId()), TargetName: s.GetTargetName(), TargetStatus: s.GetTargetStatus(),
 			Condition: Named[pageapi.ThreadSubscriptionCondition](s.GetCondition()), Repeat: s.GetRepeat(), Note: s.GetNote(), Args: NameValues(s.GetArgs()),
 			CreatedAt: Time(s.GetCreatedAt()), FiredCount: int(s.GetFiredCount()), LastFiredAt: Time(s.GetLastFiredAt()),
 		})

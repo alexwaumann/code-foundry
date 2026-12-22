@@ -79,15 +79,22 @@ export function parseSnoozeEvents(json: string): SnoozeEventsView | null {
   if (!isRecord(v)) return null;
   const list = (x: unknown): unknown[] => (Array.isArray(x) ? x : []);
   const str = (x: unknown): string => (typeof x === "string" ? x : "");
+  const record = (x: unknown): Record<string, unknown> => (isRecord(x) ? x : {});
+  // The targets as thread.snooze's flags take them.
+  const pullRequest = (x: unknown) => {
+    const { repo, number } = record(x);
+    return { target: `${str(repo)}#${String(Number(number ?? 0))}`, number: Number(number ?? 0) };
+  };
+  const pluginEvent = (x: unknown) => `${str(record(x).plugin)}/${str(record(x).event)}`;
   return {
     pullRequests: list(v.pullRequests).filter(isRecord).map((p) => ({
-      target: str(p.target), number: typeof p.number === "number" ? p.number : 0, title: str(p.title), conditions: list(p.conditions).map(str).filter(Boolean),
+      ...pullRequest(p.target), title: str(p.title), conditions: list(p.conditions).map(str).filter(Boolean),
     })),
     plugins: list(v.plugins).filter(isRecord).map((p) => ({
-      target: str(p.target), title: str(p.title), pluginName: str(p.pluginName),
+      target: pluginEvent(p.target), title: str(p.title), pluginName: str(p.pluginName),
       args: Object.fromEntries(list(p.args).filter(isRecord).map((a) => [str(a.name), str(a.value)])),
     })),
-    recentPlugins: list(v.recentPlugins).map(str).filter(Boolean),
+    recentPlugins: list(v.recentPlugins).filter(isRecord).map(pluginEvent),
   };
 }
 

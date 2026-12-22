@@ -710,7 +710,7 @@ func TestThreadWords(t *testing.T) {
 		"MessageOrigin": pageapi.MessageOrigin("").Values(), "ThreadRelation": pageapi.ThreadRelation("").Values(), "ReplyMark": pageapi.ReplyMark("").Values(),
 		"MessageDelivery": pageapi.MessageDelivery("").Values(), "ToolCallStatus": pageapi.ToolCallStatus("").Values(),
 		"ThreadRequestState": pageapi.ThreadRequestState("").Values(), "ThreadAgentStatus": pageapi.ThreadAgentStatus("").Values(),
-		"ThreadSubscriptionTarget": pageapi.ThreadSubscriptionTarget("").Values(), "ThreadSubscriptionCondition": pageapi.ThreadSubscriptionCondition("").Values(),
+		"ThreadSubscriptionTarget": pageapi.WaitTargetKind("").Values(), "ThreadSubscriptionCondition": pageapi.ThreadSubscriptionCondition("").Values(),
 		"McpServerStatus": pageapi.MCPServerStatus("").Values(), "PlacementOutcome": pageapi.PlacementOutcome("").Values(), "SearchSpeaker": pageapi.SearchSpeaker("").Values(),
 	} {
 		d, err := protoregistry.GlobalFiles.FindDescriptorByName(protoreflect.FullName("codefoundry.v1." + name))

@@ -57,6 +57,11 @@ What a status means to the user, as the sidebar has it:
 - **Stopped in the middle**: `error`.
 - Any other idle thread has nothing to do.
 
+What a thread waits for is a `target` with its `kind`: `thread` has `threadId`, `action-run` has
+`runId`, `pr` has `repo` and `number`, `plugin` has `plugin` and `event`, `timer` has `at` or
+`every`. A subscription, a thread's `snoozeEvent` and "thread.snooze-events" all have it. The command
+`thread.snooze` takes one as text: `until-pr` as `owner/name#123`, `until-plugin` as `plugin/event`.
+
 ## What waits for an answer
 
 "thread.pending" has them in `items`, the oldest first. `kind` is `permission`, `question` or `plan`.

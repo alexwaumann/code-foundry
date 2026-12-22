@@ -44,12 +44,15 @@ func Placement(res *v1.CheckPlacementResponse) pageapi.PlacementReport {
 
 // SnoozeChoices is thread.snooze-events: what a thread can be snoozed until.
 func SnoozeChoices(res *v1.SnoozeEventsResponse) pageapi.SnoozeChoices {
-	out := pageapi.SnoozeChoices{PullRequests: []pageapi.SnoozePullRequest{}, Plugins: []pageapi.SnoozePluginEvent{}, RecentPlugins: append([]string{}, res.GetRecentPlugins()...)}
+	out := pageapi.SnoozeChoices{PullRequests: []pageapi.SnoozePullRequest{}, Plugins: []pageapi.SnoozePluginEvent{}, RecentPlugins: []pageapi.WaitTarget{}}
 	for _, e := range res.GetPullRequests() {
-		out.PullRequests = append(out.PullRequests, pageapi.SnoozePullRequest{Target: e.GetTarget(), Number: e.GetNumber(), Title: e.GetTitle(), Conditions: AllClosed[pageapi.ThreadSubscriptionCondition](e.GetConditions())})
+		out.PullRequests = append(out.PullRequests, pageapi.SnoozePullRequest{Target: pullRequestTarget(e.GetTarget()), Title: e.GetTitle(), Conditions: AllClosed[pageapi.ThreadSubscriptionCondition](e.GetConditions())})
 	}
 	for _, e := range res.GetPlugins() {
-		out.Plugins = append(out.Plugins, pageapi.SnoozePluginEvent{Target: e.GetTarget(), Title: e.GetTitle(), PluginName: e.GetPluginName(), Args: NameValues(e.GetArgs())})
+		out.Plugins = append(out.Plugins, pageapi.SnoozePluginEvent{Target: pluginTarget(e.GetTarget()), Title: e.GetTitle(), PluginName: e.GetPluginName(), Args: NameValues(e.GetArgs())})
+	}
+	for _, id := range res.GetRecentPlugins() {
+		out.RecentPlugins = append(out.RecentPlugins, pluginTarget(id))
 	}
 	return out
 }

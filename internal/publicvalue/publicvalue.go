@@ -28,8 +28,11 @@ var others = map[protoreflect.Name]string{
 	"SEARCH_STATUS_STOPPED":         "cancelled",
 	"DICTATION_END_REASON_ERROR":    "failed",
 	"PLUGIN_DEV_BUILD_STATE_OK":     "done",
-	"DIFF_SIDE_LEFT":                "base",
-	"DIFF_SIDE_RIGHT":               "head",
+	// As flags, when facts and the names of operations call it.
+	"THREAD_SUBSCRIPTION_TARGET_PULL_REQUEST": "pr",
+
+	"DIFF_SIDE_LEFT":  "base",
+	"DIFF_SIDE_RIGHT": "head",
 	// Zero means something here: it is of a public marketplace.
 	"SKILL_TIER_UNSPECIFIED": "public",
 }

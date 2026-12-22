@@ -4,7 +4,7 @@
  * reads and the areas' commands can use it.
  */
 import type { DescMessage, MessageInitShape } from "@bufbuild/protobuf";
-import { RemovedThreadSchema, ThreadSchema } from "../src/gen/codefoundry/v1/thread_lifecycle_pb";
+import { RemovedThreadSchema, SnoozeEventsResponseSchema, ThreadSchema } from "../src/gen/codefoundry/v1/thread_lifecycle_pb";
 import { ThreadItemSchema } from "../src/gen/codefoundry/v1/thread_pb";
 import { ThreadSubscriptionSchema } from "../src/gen/codefoundry/v1/thread_subscriptions_pb";
 import { publicJson } from "./publicValue";
@@ -44,7 +44,7 @@ export function threadSummary(thread: unknown): Json {
     linkedPullRequests: list(t.linkedPullRequests).map(({ slug, ...l }) => ({ ...l, repo: slug })),
     report: report(t), usageTotal: tokens(list(t.usage)),
     autoSavedAfterSeconds: Math.floor(Number.parseFloat(text(t.autoSavedAfter) || "0")),
-    snoozeEvent: snoozeEvent && { ...snoozeEvent, args: nameValues(snoozeEvent.args), snoozedAt: snoozeEvent.since },
+    snoozeEvent: snoozeEvent && { ...snoozeEvent, target: waitTarget(snoozeEvent.kind === "plugin" ? "plugin" : "pr", snoozeEvent.target), args: nameValues(snoozeEvent.args), snoozedAt: snoozeEvent.since },
     background: Object.values(background).some((v) => (Array.isArray(v) ? v.length : v)) ? background : undefined,
   };
 }
@@ -54,10 +54,30 @@ export function threadRecord(t: MessageInitShape<typeof ThreadSchema>): Json {
   return threadSummary(message(ThreadSchema, t));
 }
 
+/** What a thread waits for in its parts, from the app's kind and one text (internal/publicrecord/wait_target.go). */
+export function waitTarget(kind: string, stored: unknown): Json {
+  const id = text(stored);
+  const parts = (at: string): [string, string] => (id.includes(at) ? [id.slice(0, id.indexOf(at)), id.slice(id.indexOf(at) + 1)] : [id, ""]);
+  if (kind === "pr") return { kind, repo: parts("#")[0], number: Number(parts("#")[1]) };
+  if (kind === "plugin") return { kind, plugin: parts("/")[0], event: parts("/")[1] };
+  if (kind === "timer") return { kind, [parts(":")[0]]: parts(":")[1] };
+  return kind === "action-run" ? { kind, runId: id } : { kind, threadId: id };
+}
+
+/** thread.snooze-events (publicrecord.SnoozeChoices). */
+export function snoozeChoices(res: MessageInitShape<typeof SnoozeEventsResponseSchema>): Json {
+  const m = message(SnoozeEventsResponseSchema, res);
+  return {
+    pullRequests: list(m.pullRequests).map((p) => ({ ...p, target: waitTarget("pr", p.target) })),
+    plugins: list(m.plugins).map((p) => ({ ...p, target: waitTarget("plugin", p.target), args: nameValues(p.args) })),
+    recentPlugins: strings(m.recentPlugins).map((id) => waitTarget("plugin", id)),
+  };
+}
+
 /** A wake subscription as thread.subscriptions reads it (publicrecord.Subscriptions). */
 export function subscriptionRecord(sub: MessageInitShape<typeof ThreadSubscriptionSchema>): Json {
   const m = message(ThreadSubscriptionSchema, sub);
-  return { ...m, args: nameValues(m.args), firedCount: number(m.firedCount) };
+  return { ...m, target: waitTarget(text(m.target), m.targetId), args: nameValues(m.args), firedCount: number(m.firedCount) };
 }
 
 /** A removed thread as thread.removed reads it (publicrecord.Removed). */

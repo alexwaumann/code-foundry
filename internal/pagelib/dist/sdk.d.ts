@@ -5731,9 +5731,8 @@ declare module "@cf/view" {
   }
   /** ThreadSnoozeEvent is what a thread is snoozed until. */
   export interface ThreadSnoozeEvent {
-      kind: SnoozeEventKind;
-      /** owner/name#123, or the plugin and the name of its event with a slash between them. */
-      target: string;
+      /** A pull request or a plugin's event. */
+      target: WaitTarget;
       /** What happens to the pull request. fired for a plugin's event. */
       condition?: ThreadSubscriptionCondition;
       /** What the plugin's event was asked for with. */
@@ -5746,8 +5745,30 @@ declare module "@cf/view" {
       waitingFor?: string;
       snoozedAt?: string;
   }
-  /** SnoozeEventKind is what sort of thing ends a snooze. */
-  export type SnoozeEventKind = "pr" | "plugin";
+  /**
+   * WaitTarget is what a thread waits for, whether it is woken by it or snoozed until it. Its kind
+   * says which of the other fields it has.
+   */
+  export interface WaitTarget {
+      /** thread has threadId, action-run has runId, pr has repo and number, plugin has plugin and event, timer has at or every. */
+      kind: WaitTargetKind;
+      threadId?: string;
+      /** An action run. */
+      runId?: string;
+      /** owner/name of a pull request. */
+      repo?: string;
+      /** Of a pull request. */
+      number?: number;
+      plugin?: string;
+      /** The name of the plugin's event, as wakes of plugin.get has it. */
+      event?: string;
+      /** When a timer fires that does so once. */
+      at?: string;
+      /** How often a timer repeats, such as 1h30m. */
+      every?: string;
+  }
+  /** WaitTargetKind is what kind of thing a thread waits for. */
+  export type WaitTargetKind = "thread" | "action-run" | "pr" | "plugin" | "timer";
   /** ThreadSubscriptionCondition is what has to happen to it. */
   export type ThreadSubscriptionCondition = "settled" | "idle" | "attention" | "error" | "disconnected" | "finished" | "checks-done" | "checks-failed" | "checks-passed" | "review" | "comment" | "review-requested" | "head-pushed" | "merged" | "closed" | "changed" | "fired";
   /** ThreadBackground is what a thread started that its turns do not wait for. */
@@ -6296,21 +6317,20 @@ declare module "@cf/view" {
       /** The events of plugins. */
       plugins: SnoozePluginEvent[];
       /** The targets of those that the user chose last, the latest first. */
-      recentPlugins: string[];
+      recentPlugins: WaitTarget[];
   }
   /** SnoozePullRequest is a pull request that a thread can be snoozed until something happens to. */
   export interface SnoozePullRequest {
-      /** owner/name#123 */
-      target: string;
-      number: number;
+      /** until-pr of thread.snooze takes it as repo#number. */
+      target: WaitTarget;
       title: string;
       /** What can still happen to it. */
       conditions: ThreadSubscriptionCondition[];
   }
   /** SnoozePluginEvent is an event of a plugin that a thread can be snoozed until. */
   export interface SnoozePluginEvent {
-      /** The plugin and the name of its event with a slash between them. */
-      target: string;
+      /** until-plugin of thread.snooze takes it as plugin/event. */
+      target: WaitTarget;
       title: string;
       pluginName: string;
       /** What it would be asked for with. */
@@ -6326,9 +6346,7 @@ declare module "@cf/view" {
       /** The thread it wakes. */
       subscriberThreadId: string;
       subscriberName?: string;
-      target: ThreadSubscriptionTarget;
-      /** A thread, an action run, owner/name#123, or the plugin and the name of its event with a slash between them. */
-      targetId: string;
+      target: WaitTarget;
       targetName?: string;
       /** How the target is doing, in words. */
       targetStatus?: string;
@@ -6343,8 +6361,6 @@ declare module "@cf/view" {
       firedCount: number;
       lastFiredAt?: string;
   }
-  /** ThreadSubscriptionTarget is what kind of thing wakes a thread. */
-  export type ThreadSubscriptionTarget = "thread" | "action-run" | "pr" | "plugin" | "timer";
   /**
    * TranscriptPage is thread.transcript's result. It is read both ways, so it has before and
    * after where a list read one way has more and next.

@@ -7,7 +7,7 @@ import { createHash } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
 import { create } from "@bufbuild/protobuf";
 import {
-  CheckPlacementResponseSchema, SnoozeEventsResponseSchema, ThreadCheckoutsResponseSchema, ThreadSchema,
+  CheckPlacementResponseSchema, ThreadCheckoutsResponseSchema, ThreadSchema,
 } from "../src/gen/codefoundry/v1/thread_lifecycle_pb";
 import { McpStatusResponseSchema, SlashCommandsResponseSchema, ThreadAgentRunSchema } from "../src/gen/codefoundry/v1/thread_pb";
 import { ListPromptsRequestSchema, ListPromptsResponseSchema, PromptScope } from "../src/gen/codefoundry/v1/thread_prompts_pb";
@@ -23,7 +23,7 @@ import { pageReadFailed, pageReadRefused } from "./pageReadFailed";
 import type { PageRead } from "./pageReads";
 import { declaredValue } from "./pageResults";
 import { listPrompts } from "./prompts";
-import { cut, KINDS, list, MAX_PAGE, MAX_TOOL_TEXT, message, nameValues, number, removedRecord, strings, pendingRequest, subscriptionRecord, text, threadSummary, tokens, transcriptItem, type Json } from "./publicRecords";
+import { cut, KINDS, list, MAX_PAGE, MAX_TOOL_TEXT, message, number, removedRecord, snoozeChoices, strings, pendingRequest, subscriptionRecord, text, threadSummary, tokens, transcriptItem, type Json } from "./publicRecords";
 import { registerReads } from "./readRegistry";
 import { searchThreads } from "./search";
 import { builtinSlashCommandsFixture } from "./slashCommands";
@@ -255,10 +255,7 @@ export const threadReads: Record<string, (read: PageRead) => unknown> = {
   "thread.subscriptions": ({ world, args }) => {
     return { items: listSubscriptions(world, text(args.id)).map(subscriptionRecord) };
   },
-  "thread.snooze-events": ({ world, args }) => {
-    const m = message(SnoozeEventsResponseSchema, lifecycle.snoozeEvents(world, threadID(args)));
-    return { ...m, plugins: list(m.plugins).map((p) => ({ ...p, args: nameValues(p.args) })) };
-  },
+  "thread.snooze-events": ({ world, args }) => snoozeChoices(lifecycle.snoozeEvents(world, threadID(args))),
   "thread.commands": ({ world, args }) => ({ items: message(SlashCommandsResponseSchema, { commands: world.logs.slashCommandsOf(threadID(args)) }).commands }),
   "thread.commands.builtin": () => ({ items: message(SlashCommandsResponseSchema, { commands: builtinSlashCommandsFixture() }).commands, claudeCodeVersion: "2.1.339" }),
   "thread.mcp": async ({ world, args }) => {

@@ -2482,6 +2482,9 @@ its word table, with the reason beside it, so that the next name like it is judg
   only a checkout knows is beside it (`CheckoutCommit`). GitHub keeps its words for values (above),
   not for the names of fields that git has too: its `headline` is the `subject`, so that one component
   shows either. Somebody whose account was deleted is left out, wherever a person can be.
+  What a thread waits for is a `WaitTarget`, in subscriptions and in snoozes: its `kind`, and the
+  parts that say which one it is (`repo` and `number`, `plugin` and `event`), never one text whose
+  form depends on the kind.
 * **A type is named for what it is** (`PullRequest`), not for the call that gives it, because the next
   call gives it too.
 * **Same name, same thing.** A command and a page operation that share a name take the same arguments
