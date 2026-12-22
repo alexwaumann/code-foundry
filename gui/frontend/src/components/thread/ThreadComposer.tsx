@@ -34,7 +34,7 @@ const SETUP_PLACEHOLDER = "Add to your message. It goes in once Claude starts.";
 /** A setup its creator waits for: the daemon takes nothing, since its failure takes the thread too. */
 const BLOCKING_PLACEHOLDER = "You can reply once Claude has started.";
 import { cn } from "@/lib/utils";
-import { addAttachments, draftLifetime, openPreview, updateDraft, useDraft } from "@/stores/compose";
+import { addAttachments, draftLifetime, getDraft, openPreview, updateDraft, useDraft, type Draft } from "@/stores/compose";
 import { useKeepPreviewOnDraft } from "@/shell/preview";
 import { useThreadsStore } from "@/stores/threads";
 import { loadBuiltinCommands } from "@/stores/builtinCommands";
@@ -129,6 +129,7 @@ export function ThreadComposer({
   scopeBar,
   focusUnavailable = false,
   onEscape,
+  onEdit,
   onSent,
 }: {
   threadId: string;
@@ -149,8 +150,10 @@ export function ThreadComposer({
   scopeBar?: ReactNode;
   focusUnavailable?: boolean;
   onEscape?: (() => boolean) | undefined;
-  /** A send went through: the message is on its way and the draft is cleared (the floating composer collapses on it). */
-  onSent?: (() => void) | undefined;
+  /** The user changed the prompt, with keys, a paste, an input method or by voice. Not a draft that was restored, set or cleared. */
+  onEdit?: ((text: string) => void) | undefined;
+  /** A send went through: the message (`sent`, as it was in the draft) is on its way and the draft is cleared (the floating composer collapses on it). */
+  onSent?: ((sent: Draft) => void) | undefined;
 }) {
   const draftKey = threadDraftKey(threadId, emberFocus);
   // Writing to a preview tab's thread keeps its tab (shell/preview.ts).
@@ -320,10 +323,12 @@ export function ThreadComposer({
     editorRef.current?.focus();
   }, [sending, editorRef]);
 
-  const sendNow = () =>
-    sendThreadDraft(threadId, emberFocus).then((sent) => {
-      if (sent) onSent?.();
+  const sendNow = () => {
+    const draft = getDraft(draftKey);
+    return sendThreadDraft(threadId, emberFocus).then((sent) => {
+      if (sent) onSent?.(draft);
     });
+  };
   const send = () => {
     // Dictating: stop, let the last phrase land, then send what the prompt holds.
     if (focusUnavailable) return;
@@ -418,6 +423,7 @@ export function ThreadComposer({
               }
               onChange={(t) => {
                 updateDraft(draftKey, { text: t, error: null });
+                onEdit?.(t);
               }}
               onSubmit={send}
               onEscape={() => dictation.onEscape() || (onEscape?.() ?? false)}

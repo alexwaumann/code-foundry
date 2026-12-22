@@ -6,7 +6,7 @@ import { EmberRig } from "./rig/rig";
 import { attachRig } from "./rig/stage";
 import "./ember.css";
 
-export type FlameSize = "pane" | "row" | "header" | "nav" | "hero" | "rail" | "setting" | "air";
+export type FlameSize = "pane" | "row" | "header" | "nav" | "hero" | "rail" | "setting" | "composer" | "air";
 
 interface FlameProps {
   ref?: Ref<HTMLSpanElement>;

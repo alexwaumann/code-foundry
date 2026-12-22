@@ -373,3 +373,78 @@ describe("the sparks of an Ember that leaps", () => {
     expect(crew.snapshot().sparks.map((s) => s.id)).toEqual(["b", "c"]);
   });
 });
+
+describe("sparks whose Ember is at the composer for a moment", () => {
+  /** Ember's feet in the header, and where it is at the composer. */
+  const HEAD = { x: 700, y: 120 };
+  const DOWN = { x: 1000, y: 600 };
+  /** Four in the header, one of them asking, and Ember gone from under them. */
+  function apart(engaged = true) {
+    const crewed = crewOf("abCd");
+    crewed.run(1);
+    crewed.crew.carry(HEAD, 56);
+    crewed.crew.part(engaged);
+    return crewed;
+  }
+  const four = { a: x(0), b: x(1), c: x(2), d: x(3) };
+
+  it("stay in their places with their buttons, wherever it goes", () => {
+    const { crew, run, seats, spark } = apart();
+    crew.carry(DOWN, 50);
+    run(3);
+    expect(seats()).toEqual(four);
+    expect(spark("a")).toMatchObject({ x: x(0), y: 0 });
+  });
+
+  it("grow in and run to the coals without its mouth or its flare", () => {
+    const { crew, rig, played, run, seats } = apart();
+    crew.show(board("bCde"), news({ started: ["e"], ended: glad("a") }));
+    const heat = rig.pose.heat;
+    let hottest = heat;
+    run(2, () => { hottest = Math.max(hottest, rig.pose.heat); });
+    expect(played).toEqual([]);
+    expect(hottest - heat).toBeLessThan(.15);
+    expect(crew.snapshot().sparks.map((s) => s.id).sort()).toEqual(["b", "c", "d", "e"]);
+    // The new one has the place of the one that left, and the others didn't move.
+    expect(seats()).toEqual({ b: x(1), c: x(2), d: x(3), e: x(0) });
+  });
+
+  it("are all out at once if it leaves before it has spat them out, and it spits again when it is back", () => {
+    const { crew, played, run, spark } = crewOf("a");
+    run(1);
+    crew.show(board("abc"), news({ started: ["b", "c"] }));
+    run(.1);
+    crew.carry(HEAD, 56);
+    crew.part(true);
+    run(1);
+    expect(played).toHaveLength(1);
+    expect([spark("b"), spark("c")].map((s) => s?.pose.grow.toFixed(1))).toEqual(["1.0", "1.0"]);
+    crew.meet();
+    crew.show(board("abcd"), news({ started: ["d"] }));
+    run(1);
+    expect(played).toHaveLength(2);
+  });
+
+  it("keep a celebration back until it has time for one", () => {
+    const { crew, run } = apart();
+    let danced = 0;
+    crew.whenHome(() => { danced++; });
+    run(1);
+    expect(danced).toBe(0);
+    crew.part(false);
+    run(.1);
+    expect(danced).toBe(1);
+  });
+
+  it("set off from the header when it flies away from the composer, not from where it is", () => {
+    const { crew, spark } = apart();
+    crew.carry(DOWN, 50);
+    crew.lift();
+    // From its feet, which are down there now.
+    expect(spark("a")).toMatchObject({ x: x(0) + HEAD.x - DOWN.x, y: HEAD.y - DOWN.y });
+    crew.away();
+    crew.ground({ ember: 56, places: PLACES });
+    crew.show(board("ab"), news({ started: ["b"] }));
+    expect(crew.snapshot().sparks.map((s) => s.id)).toContain("a");
+  });
+});

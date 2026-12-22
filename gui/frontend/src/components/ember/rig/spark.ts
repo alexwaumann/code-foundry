@@ -116,6 +116,13 @@ export class Spark {
     this.loose = false;
   }
 
+  /** The point it is placed from is another one. */
+  move(by: Vec) {
+    this.x += by.x;
+    this.y += by.y;
+    this.flight = null;
+  }
+
   /**
    * Follow Ember through the air, `late` seconds behind it. Ember's feet moved by `by`, and a
    * spark that is placed from them stays where it was on the screen until it catches up.

@@ -43,6 +43,7 @@ export class EmberRig {
   private held: Partial<Pose> | null = null;
   private minding: Partial<Pose> | null = null;
   private wish: Vec | null = null;
+  private eye: Vec | null = null;
   private point: (() => Vec | null) | null = null;
   private drift: Vec = { x: 0, y: 0 };
   private frozen: boolean;
@@ -165,6 +166,10 @@ export class EmberRig {
     this.wish = direction;
   }
   get looking(): Vec | null { return this.wish; }
+  /** Keep an eye on something this way, while there is nothing nearer to look at. */
+  attend(direction: Vec | null) {
+    this.eye = direction;
+  }
 
   /** Follow a point on the screen, in client pixels. The view asks for it before every frame. */
   watch(point: (() => Vec | null) | null) {
@@ -191,6 +196,11 @@ export class EmberRig {
   peek() {
     this.place({ show: 0, h: -12, sq: .6 });
     this.kick("h", 90);
+  }
+
+  /** The ground went down under it by this much, in the art's units. It falls after it. */
+  fall(by: number) {
+    this.place({ h: this.pose.h + by });
   }
 
   /** Grow up from the ground, small and quick. */
@@ -275,9 +285,10 @@ export class EmberRig {
       glance: this.glance,
     }));
     if (this.minding && this.shown === "attention") Object.assign(want, this.minding);
-    if (this.wish && this.shown !== "asleep") {
-      want.lx = this.wish.x * 1.35;
-      want.ly = this.wish.y * 1.2;
+    const eye = this.wish ?? this.eye;
+    if (eye && this.shown !== "asleep") {
+      want.lx = eye.x * 1.35;
+      want.ly = eye.y * 1.2;
       // The eyes come out to look, even from behind the prompt.
       want.prompt = 0;
       want.cheeks = 1;

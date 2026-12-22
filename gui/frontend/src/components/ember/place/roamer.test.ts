@@ -8,16 +8,24 @@ const SPOTS: Record<PlaceName, Spot> = {
   row: { x: 36, y: 200, w: 32 },
   rail: { x: 20, y: 180, w: 18 },
   header: { x: 700, y: 120, w: 56 },
+  composer: { x: 1000, y: 600, w: 50 },
   perch: { x: 700, y: 560, w: 76 },
 };
+/** Where it snaps up a message. */
+const OVER: Spot = { x: 560, y: 540, w: 50 };
 const FRAME = 1 / 60;
 
 /** A window with the stores, the page and the frames in the test's hand. */
 class Page {
-  now: Now = { on: true, chat: false };
+  now: Now = { on: true, chat: false, typing: null };
   visible = true;
   hidden = new Set<PlaceName>();
-  where: Whereabouts = { here: null, air: false, near: null, inChat: false };
+  where: Whereabouts = { here: null, air: false, near: null, inChat: false, out: null, busy: false };
+  /** Whether there is room on the composer, and over it. */
+  room = true;
+  /** How many morsels are on the page, and how many there were. */
+  morsels = 0;
+  served = 0;
   /** Every spot it was drawn at in the air. */
   path: Spot[] = [];
   flights = 0;
@@ -29,6 +37,9 @@ class Page {
     rig: this.rig,
     now: () => this.now,
     spot: ({ name }) => this.hidden.has(name) ? null : this.spots[name],
+    fits: () => this.room,
+    over: () => this.room ? OVER : null,
+    sit: () => undefined,
     draw: (spot) => { this.path.push(spot); },
     trail: () => false,
     show: (where) => {
@@ -65,6 +76,28 @@ class Page {
   openThread() {
     this.select(false);
     this.leave("header");
+  }
+  /** In its chat, with a composer in the pane. */
+  openWithComposer() {
+    this.openChat();
+    this.enter("composer");
+    this.pass(1000);
+    this.path = [];
+    this.flights = 0;
+  }
+  write(typing: string | null) {
+    this.now = { ...this.now, typing };
+    this.ember.settle();
+  }
+  /** As the app does: what was written is over, then the message is there to be eaten. */
+  send(id = "composer") {
+    this.now = { ...this.now, typing: null };
+    this.ember.feed(id, () => {
+      this.morsels++;
+      this.served++;
+      return { at: { x: 400, y: 620 }, draw: () => undefined, clear: () => { this.morsels--; } };
+    });
+    this.ember.settle();
   }
   get at() { return this.where.air ? "air" : this.where.here; }
   get running() { return this.frame !== null; }
@@ -240,7 +273,7 @@ describe("the one Ember", () => {
 
   it("starts in the chat when that is what the window opens with, never in the row first", () => {
     page = new Page();
-    page.now = { on: true, chat: true };
+    page.now = { on: true, chat: true, typing: null };
     page.enter("row");
     page.pass(300);
     expect(page.at).toBeNull();
@@ -248,7 +281,7 @@ describe("the one Ember", () => {
     expect([page.at, page.flights]).toEqual(["header", 0]);
     // Without a header it doesn't wait for ever.
     page = new Page();
-    page.now = { on: true, chat: true };
+    page.now = { on: true, chat: true, typing: null };
     page.enter("row");
     page.pass(1300);
     expect(page.at).toBe("row");
@@ -269,13 +302,13 @@ describe("the one Ember", () => {
   it("goes out when Ember is turned off, wherever it was, and comes back on", () => {
     page.openChat();
     page.pass(300);
-    page.now = { on: false, chat: false };
+    page.now = { on: false, chat: false, typing: null };
     page.leave("header");
     page.leave("row");
     expect([page.at, page.rig.busy]).toEqual([null, false]);
     page.pass(1300);
     expect(page.running).toBe(false);
-    page.now = { on: true, chat: false };
+    page.now = { on: true, chat: false, typing: null };
     page.enter("row");
     expect([page.at, page.rig.pose.show]).toEqual(["row", 0]);
   });
@@ -293,5 +326,219 @@ describe("the one Ember", () => {
     page.rig.play("twirl");
     page.openThread();
     expect(page.rig.gesture).toBe("twirl");
+  });
+});
+
+/** Nothing of a trip or a meal is left: not on the page, not in the pose, and nothing runs. */
+const settled = () => {
+  expect([page.morsels, page.running, page.where.air, page.where.out, page.where.busy]).toEqual([0, false, false, null, false]);
+  expect(page.rig.busy).toBe(false);
+};
+
+describe("Ember at the composer", () => {
+  beforeEach(() => { page.openWithComposer(); });
+
+  it("goes down while the user writes, leaves its coals in the header, and goes up again", () => {
+    page.write("composer");
+    page.pass(120);
+    expect([page.at, page.where.out]).toEqual(["header", null]);
+    page.pass(60);
+    expect([page.at, page.where.out, page.where.busy]).toEqual(["air", "header", true]);
+    page.pass(600);
+    expect([page.at, page.where.out, page.where.inChat, page.where.busy]).toEqual(["composer", "header", true, false]);
+    expect([page.path.at(0), page.path.at(-1), page.flights]).toEqual([SPOTS.header, SPOTS.composer, 1]);
+    // Its hands are on the edge.
+    expect(page.rig.pose.left).toBeGreaterThan(.5);
+    page.path = [];
+    page.write(null);
+    page.pass(900);
+    expect([page.at, page.path.at(0), page.path.at(-1), page.flights]).toEqual(["header", SPOTS.composer, SPOTS.header, 2]);
+    expect(page.rig.pose.left).toBeLessThan(.1);
+    settled();
+  });
+
+  it("looks for itself whether the user still writes: a pause has no event", () => {
+    page.write("composer");
+    page.pass(900);
+    page.now = { ...page.now, typing: null };
+    page.pass(1000);
+    expect(page.at).toBe("header");
+  });
+
+  it("stays up without the room, and leaves when something comes in the way", () => {
+    page.room = false;
+    page.write("composer");
+    page.pass(500);
+    expect([page.at, page.flights]).toEqual(["header", 0]);
+    page.send();
+    page.pass(100);
+    expect([page.at, page.served]).toEqual(["header", 0]);
+    settled();
+    page.room = true;
+    page.write("composer");
+    page.pass(900);
+    expect(page.at).toBe("composer");
+    page.room = false;
+    page.pass(1000);
+    expect(page.at).toBe("header");
+  });
+
+  it("eats what is sent while it sits there, and only then goes up", () => {
+    page.write("composer");
+    page.pass(1000);
+    page.send();
+    page.pass(250);
+    expect([page.at, page.morsels, page.where.busy]).toEqual(["composer", 1, true]);
+    expect(page.rig.pose.mouth).toBeGreaterThan(.8);
+    page.pass(200);
+    expect([page.at, page.morsels]).toEqual(["composer", 0]);
+    page.pass(1500);
+    expect([page.at, page.flights, page.served]).toEqual(["header", 2, 1]);
+    settled();
+  });
+
+  it("eats what is sent on its way down when it is there", () => {
+    page.write("composer");
+    page.pass(400);
+    expect(page.at).toBe("air");
+    page.send();
+    page.pass(100);
+    expect([page.at, page.morsels]).toEqual(["air", 1]);
+    page.pass(900);
+    expect([page.at, page.morsels]).toEqual(["composer", 0]);
+    page.pass(1000);
+    expect([page.at, page.flights]).toEqual(["header", 2]);
+    settled();
+  });
+
+  it("dives for one that is sent while it is up: over the composer and back in one trip", () => {
+    page.send();
+    page.pass(100);
+    expect([page.at, page.morsels, page.rig.pose.sq > .1]).toEqual(["header", 1, true]);
+    page.pass(250);
+    expect([page.at, page.where.out]).toEqual(["air", "header"]);
+    page.pass(260);
+    expect([page.at, page.morsels]).toEqual(["air", 0]);
+    page.pass(1200);
+    expect([page.at, page.flights, page.path.at(-1)]).toEqual(["header", 1, SPOTS.header]);
+    expect(page.path).toContainEqual(OVER);
+    expect(jump(page.path)).toBeLessThan(45);
+    settled();
+  });
+
+  it("finishes what it is saying before it dives, but doesn't wait for ever", () => {
+    page.rig.play("send");
+    page.send();
+    page.pass(100);
+    expect([page.at, page.rig.gesture]).toEqual(["header", "send"]);
+    page.pass(1700);
+    expect([page.morsels, page.flights]).toEqual([0, 1]);
+    page.pass(1000);
+    settled();
+  });
+
+  it("eats several in turn on one trip, up or down", () => {
+    for (const down of [true, false]) {
+      if (down) {
+        page.write("composer");
+        page.pass(1000);
+      }
+      page.flights = page.served = 0;
+      for (let i = 0; i < 5; i++) {
+        page.send();
+        page.pass(150);
+      }
+      expect(page.served).toBeGreaterThanOrEqual(3);
+      expect(page.morsels).toBeLessThanOrEqual(3);
+      page.pass(5000);
+      expect([page.at, page.flights]).toEqual(["header", 1]);
+      settled();
+    }
+  });
+
+  it("stays when the user goes on writing while it eats", () => {
+    page.write("composer");
+    page.pass(1000);
+    page.send();
+    page.pass(200);
+    page.write("composer");
+    page.pass(1500);
+    expect([page.at, page.flights, page.morsels]).toEqual(["composer", 1, 0]);
+  });
+
+  it("takes the first message along from the perch", () => {
+    page = new Page();
+    page.enter("row");
+    page.select(true);
+    page.enter("perch");
+    page.pass(900);
+    page.send();
+    page.leave("perch");
+    page.enter("header");
+    page.enter("composer");
+    expect([page.at, page.morsels]).toEqual(["air", 1]);
+    page.pass(3000);
+    expect([page.at, page.morsels]).toEqual(["header", 0]);
+    settled();
+  });
+
+  /** Every moment there is to interrupt: writing, going down, there, eating, going up; and a dive. */
+  const moments: [string, () => void][] = [
+    ...[80, 300, 600, 900].map((ms): [string, () => void] => [`${String(ms)} ms after going down`, () => {
+      page.write("composer");
+      page.pass(ms);
+    }]),
+    ...[20, 250, 400, 600, 900, 1200].map((ms): [string, () => void] => [`${String(ms)} ms into a meal`, () => {
+      page.write("composer");
+      page.pass(1000);
+      page.send();
+      page.pass(ms);
+    }]),
+    ...[20, 120, 300, 480, 600, 700, 950].map((ms): [string, () => void] => [`${String(ms)} ms into a dive`, () => {
+      page.send();
+      page.pass(ms);
+    }]),
+  ];
+  const ends: [string, () => void, string | null][] = [
+    ["another thread is opened", () => {
+      page.select(false);
+      page.leave("composer");
+      page.leave("header");
+    }, "row"],
+    ["it is turned off", () => {
+      page.now = { on: false, chat: false, typing: null };
+      page.ember.settle();
+    }, null],
+    ["the window is hidden", () => {
+      page.now = { ...page.now, typing: null };
+      page.visible = false;
+      page.ember.hide();
+    }, "header"],
+    ["a question takes the composer away", () => { page.leave("composer"); }, "header"],
+    ["the chat is drawn anew", () => {
+      page.leave("header");
+      page.leave("composer");
+      page.enter("header", "header 2");
+      page.enter("composer", "composer 2");
+    }, "header 2"],
+    ["a reset empties the chat", () => {
+      page.now = { ...page.now, typing: null };
+      page.leave("composer");
+      page.leave("header");
+      page.enter("perch");
+    }, "perch"],
+  ];
+  it.each(ends)("is where it belongs, with nothing left over, when %s at any moment", (_, end, where) => {
+    for (const [when, until] of moments) {
+      page = new Page();
+      page.enter("row");
+      page.openWithComposer();
+      until();
+      end();
+      // One flame, or for a moment none, wherever it is.
+      page.pass(4000);
+      expect([when, page.at, page.rig.busy]).toEqual([when, where, false]);
+      settled();
+    }
   });
 });

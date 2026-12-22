@@ -16,8 +16,9 @@ export class Flight {
   speed: Vec;
   /** How far across the longest flight this one goes, for one that turned round on the way. */
   readonly span: number;
+  /** How long it takes in all. */
+  readonly seconds: number;
   private readonly from: Spot;
-  private readonly seconds: number;
   private readonly arc: Vec;
   private readonly carry: Vec;
   private time = 0;

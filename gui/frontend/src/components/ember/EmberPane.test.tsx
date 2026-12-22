@@ -17,9 +17,9 @@ vi.mock("./EmberTimeline", () => ({
   },
 }));
 vi.mock("@/components/thread/ThreadComposer", () => ({
-  ThreadComposer: ({ placeholder, busyPlaceholder, onSent }: { placeholder: string; busyPlaceholder: string; onSent?: () => void }) => (
+  ThreadComposer: ({ placeholder, busyPlaceholder, onSent }: { placeholder: string; busyPlaceholder: string; onSent?: (sent: { text: string; attachments: [] }) => void }) => (
     <div data-testid="thread-composer" data-placeholder={placeholder} data-busy-placeholder={busyPlaceholder}>
-      <button type="button" onClick={onSent}>Send (stand-in)</button>
+      <button type="button" onClick={() => { onSent?.({ text: "Hello", attachments: [] }); }}>Send (stand-in)</button>
     </div>
   ),
 }));
@@ -245,6 +245,35 @@ describe("EmberBody's dock", () => {
     } finally {
       localStorage.removeItem(checkpointKey(EMBER_THREAD));
       since.unmount();
+    }
+  });
+
+  it("has a place for itself on the composer, but not while something is asked or in the empty chat", () => {
+    const places = () => screen.queryAllByTestId("ember-place").map((el) => el.dataset.place);
+    const previous = useThreadStore.getState();
+    useThreadStore.setState({ logs: {}, synced: {} });
+    showBody();
+    expect(places()).toEqual([]);
+    try {
+      act(() => { applyWatchBatch(EMBER_THREAD, [{ kind: "snapshot", threadId: EMBER_THREAD, seq: 1, items: [], pending: [], mcp: null, commands: [], agents: [] }]); });
+      expect(places()).toEqual(["perch"]);
+      act(() => {
+        applyWatchBatch(EMBER_THREAD, [{ kind: "appended", threadId: EMBER_THREAD, seq: 2,
+          item: { id: "one", kind: "text", text: "Hello", ordinal: 1, createdAtMs: 2, updatedAtMs: 2, parentToolUseId: "", streaming: false } }]);
+      });
+      expect(places()).toEqual(["header", "composer"]);
+      // A worker's question is on the composer now.
+      act(() => { world.status("s-ember-team-put", "attention", "question: 404 or 422?"); });
+      expect(places()).toEqual(["header"]);
+      act(() => { world.status("s-ember-team-put", "busy", "working"); });
+      expect(places()).toEqual(["header", "composer"]);
+      // Its own takes the composer's place.
+      const pending = [{ requestId: "req-1", itemId: "ask-1", question: true, summary: "Which code?", toolName: "AskUserQuestion" }];
+      act(() => { applyWatchBatch(EMBER_THREAD, [{ kind: "pending", threadId: EMBER_THREAD, seq: 3, pending }]); });
+      expect(places()).toEqual(["header"]);
+    } finally {
+      cleanup();
+      act(() => { useThreadStore.setState(previous); });
     }
   });
 

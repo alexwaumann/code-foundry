@@ -4,7 +4,7 @@ import { useFlameState, useShownEmberThreadId } from "@/stores/ember";
 import { Flame } from "../Flame";
 import { SparkArts } from "../EmberSparks";
 import { EmberLife } from "../LiveFlame";
-import { emberCrew, emberRig, enterLayer, useEmberInAir } from "./ember";
+import { emberCrew, emberRig, enterLayer, useEmberInAir, useSparksInAir } from "./ember";
 
 /**
  * The layer Ember flies on, over the sidebar and the panes and under every menu and
@@ -39,5 +39,5 @@ function InAir({ state }: { state: FlameState }) {
 }
 
 function SparksInAir() {
-  return useEmberInAir() ? <SparkArts crew={emberCrew} /> : null;
+  return useSparksInAir() ? <SparkArts crew={emberCrew} /> : null;
 }
