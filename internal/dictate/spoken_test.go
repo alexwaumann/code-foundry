@@ -32,7 +32,7 @@ func TestSpokenSymbols(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.in, func(t *testing.T) {
-			if got := (Spoken{Symbols: true}).Apply(tt.in); got != tt.want {
+			if got := (Pipeline{Spoken{Symbols: true}}).Apply(tt.in); got != tt.want {
 				t.Errorf("got %q, want %q", got, tt.want)
 			}
 		})
@@ -79,7 +79,7 @@ func TestSpokenFormatting(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.in, func(t *testing.T) {
-			if got := (Spoken{Formatting: true}).Apply(tt.in); got != tt.want {
+			if got := (Pipeline{Spoken{Formatting: true}}).Apply(tt.in); got != tt.want {
 				t.Errorf("got %q, want %q", got, tt.want)
 			}
 		})
@@ -100,13 +100,13 @@ func TestSpokenChoice(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := tt.spoken.Apply(in); got != tt.want {
+			if got := (Pipeline{tt.spoken}).Apply(in); got != tt.want {
 				t.Errorf("got %q, want %q", got, tt.want)
 			}
 		})
 	}
 	// A symbol at a line's end keeps its break, with no space between them.
-	if got := (Spoken{Symbols: true, Formatting: true}).Apply("one comma new line two"); got != "one,\ntwo" {
+	if got := (Pipeline{Spoken{Symbols: true, Formatting: true}}).Apply("one comma new line two"); got != "one,\ntwo" {
 		t.Errorf("got %q", got)
 	}
 }
