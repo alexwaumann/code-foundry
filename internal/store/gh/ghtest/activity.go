@@ -1,17 +1,31 @@
 package ghtest
 
 import (
+	"cmp"
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/store/gh"
 )
 
+// known gives pull requests what the store knows of every one, whatever else a test left out.
+func known(prs []gh.PullRequest) []gh.PullRequest {
+	prs = slices.Clone(prs)
+	for i := range prs {
+		p := &prs[i]
+		p.URL = cmp.Or(p.URL, fmt.Sprintf("https://github.com/%s/pull/%d", p.Repo, p.Number))
+		p.HeadSHA = cmp.Or(p.HeadSHA, "0123456789012345678901234567890123456789")
+	}
+	return prs
+}
+
 // SetDashboard replaces the dashboard (including its Stats) and publishes
 // gh.DashboardUpdated.
 func (s *Store) SetDashboard(d gh.Dashboard) {
+	d.Authored, d.ReviewRequested, d.Reviewed, d.RecentlyMerged = known(d.Authored), known(d.ReviewRequested), known(d.Reviewed), known(d.RecentlyMerged)
 	s.update(func(n *gh.Snapshot) { n.Dashboard = d })
 	if s.bus != nil {
 		bus.Publish(s.bus, gh.DashboardUpdated{FetchedAt: d.FetchedAt})
@@ -52,6 +66,7 @@ func (s *Store) SetCanonicalSlug(slug, canon string) {
 // SetBranchPullRequests sets what BranchPullRequests returns for b.Slug and b.HeadRef
 // and publishes gh.BranchPullRequestsUpdated.
 func (s *Store) SetBranchPullRequests(b gh.BranchPullRequests) {
+	b.PullRequests = known(b.PullRequests)
 	s.mu.Lock()
 	s.branch[b.Slug+"@"+b.HeadRef] = b
 	s.mu.Unlock()

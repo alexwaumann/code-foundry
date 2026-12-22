@@ -1,8 +1,12 @@
 // @vitest-environment node
 import { setTimeout as sleep } from "node:timers/promises";
+import { create } from "@bufbuild/protobuf";
 import { expect, it } from "vitest";
+import { UiContextSchema } from "../src/gen/codefoundry/v1/command_pb";
+import { ThreadReportStatus } from "../src/gen/codefoundry/v1/thread_lifecycle_pb";
 import type { PendingRequests, ThreadListResult, TranscriptPage } from "../src/pagelib/operations";
 import { pageReads } from "./pageReads";
+import { HELLO_THREAD } from "./plugins";
 import { pageResource, watchPageResource } from "./pageResources";
 import { World } from "./world";
 
@@ -88,4 +92,20 @@ it("counts and cuts a list, and says how deep each thread is below another", asy
   const tree = await read<ThreadListResult>("thread.list", { descendantsOf: "s-lc-lead" });
   expect(tree.items.map((t, i) => [t.id, tree.depths[i]])).toEqual(expect.arrayContaining([["s-lc-lead", 0], ["s-lc-row", 1], ["s-lc-snap", 2]]));
   expect(await read<ThreadListResult>("thread.list", { descendantsOf: "s-lc-lead", limit: 1 })).toMatchObject({ items: [{}], more: true, total: tree.items.length });
+});
+
+it("names who made a thread and what it reported, and opens it as a navigation does", async () => {
+  const { world, id, read } = reads();
+  const child = [...world.threads.values()].find((t) => t.id !== id && !t.archivedAt && !t.owner);
+  if (!child) throw new Error("only one thread");
+  child.createdBy = id;
+  child.report = { status: ThreadReportStatus.DONE, summary: "Opened it", data: '{"pr":412}', at: new Date() };
+  expect(await read("thread.get", { id: child.id })).toMatchObject({ createdByThreadId: id, report: { data: { pr: 412 } } });
+  expect(await read("thread.get", { id: HELLO_THREAD })).toMatchObject({ plugin: "hello" });
+  expect(await read("thread.get", { id })).not.toHaveProperty("createdByThreadId");
+
+  const open = await world.invoke("thread.open", create(UiContextSchema, { activeView: "thread" }), { id, focus: "true" }, false, true);
+  if (typeof open === "string") throw new Error(open);
+  expect(JSON.parse(open.resultJson)).toEqual({ existing: expect.any(Boolean) as boolean, focused: true });
+  expect(open).toHaveProperty("layoutRevision", BigInt(world.layout.rev));
 });

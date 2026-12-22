@@ -51,7 +51,7 @@ export function useFeedback(mode, detail, target, login, writable, actions) {
         const clean = (label) => label.replace(/[\p{Cc}\p{Cf}]/gu, " ").trim().slice(0, 500);
         prompt(mode, {
             kind: "compose", title: review ? "Review" : "Comment", subject: target.repo + " #" + target.number,
-            description: clean(pr.title) || "Pull request", confirm: review ? "Submit review" : "Post comment",
+            description: clean(pr.title ?? "") || "Pull request", confirm: review ? "Submit review" : "Post comment",
             draftContext: context(login, head), markdown: true, placeholder: "Leave a comment…",
             ...(saved && { initialContext: context(saved.login, saved.head) }),
             ...(review && {

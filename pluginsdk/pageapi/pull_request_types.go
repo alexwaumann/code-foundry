@@ -118,9 +118,9 @@ type PullRequest struct {
 	// Revision is a whole number that grows when a field changes. Of two answers about one pull
 	// request, from any operations, the one with the higher revision is the newer.
 	Revision float64 `json:"revision"`
-	Partial  bool    `json:"partial" doc:"Only that it exists, and that it changed, is known so far: the title and the rest are empty until GitHub has been asked again."`
+	Partial  bool    `json:"partial" doc:"Only that it exists, and that it changed, is known so far: the title and the rest are left out, or 0, until GitHub has been asked again."`
 
-	Title           string           `json:"title"`
+	Title           string           `json:"title,omitempty" doc:"Left out while partial, and so are the branches."`
 	State           PullRequestState `json:"state,omitempty" doc:"Left out while partial."`
 	Draft           bool             `json:"draft"`
 	Author          *Person          `json:"author,omitempty" doc:"Left out for a deleted account, and while partial."`
@@ -147,13 +147,13 @@ type PullRequest struct {
 // PullRequestHead is where a pull request's changes are.
 type PullRequestHead struct {
 	Repo   string `json:"repo,omitempty" doc:"owner/name. Left out when the fork is gone, or for a closed pull request, which is read with less."`
-	Branch string `json:"branch"`
+	Branch string `json:"branch,omitempty"`
 	SHA    string `json:"sha" doc:"The head now. Where pr.detail's checks or commits are shown too, a merge and a review take its commit.sha."`
 }
 
 // PullRequestBase is where a pull request's changes go.
 type PullRequestBase struct {
-	Branch string `json:"branch"`
+	Branch string `json:"branch,omitempty"`
 	SHA    string `json:"sha,omitempty" doc:"The base branch's commit as GitHub last compared the pull request: the old side of its diff is the merge base of this and the head."`
 }
 
@@ -279,7 +279,7 @@ type PullRequestDetail struct {
 	PullRequest PullRequest         `json:"pullRequest" doc:"The pull request now: what pr.get gives."`
 	Commit      PullRequestAtCommit `json:"commit" doc:"What was read of one commit. After a push that is the commit before, until GitHub has been asked again."`
 
-	Body          string                   `json:"body" doc:"Markdown, as written."`
+	Body          string                   `json:"body" doc:"Markdown, as written. It can be \"\"."`
 	Labels        PullRequestLabels        `json:"labels"`
 	Reviewers     PullRequestReviewers     `json:"reviewers"`
 	Comments      PullRequestComments      `json:"comments"`
@@ -353,7 +353,7 @@ type PullRequestComment struct {
 	ID          string                 `json:"id"`
 	Kind        PullRequestCommentKind `json:"kind"`
 	Author      *Person                `json:"author,omitempty" doc:"Left out for a deleted account."`
-	Body        string                 `json:"body" doc:"Markdown, as written."`
+	Body        string                 `json:"body" doc:"Markdown, as written. It can be \"\"."`
 	CreatedAt   time.Time              `json:"createdAt,omitzero"`
 	URL         string                 `json:"url"`
 	Path        string                 `json:"path,omitempty" doc:"A comment on a line's file."`

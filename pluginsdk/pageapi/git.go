@@ -75,7 +75,7 @@ type Worktree struct {
 // WorktreeCleanup is whether Git has a reason to keep a worktree.
 type WorktreeCleanup struct {
 	Removable bool   `json:"removable" doc:"Removing the worktree loses no work: the app made it, nothing in it is uncommitted, and its commits are in the base. A thread, a terminal or a workspace may still use it, and the app then keeps it."`
-	Reason    string `json:"reason" doc:"Why, or why not, for people to read, such as uncommitted changes."`
+	Reason    string `json:"reason,omitempty" doc:"Why, or why not, for people to read, such as uncommitted changes."`
 }
 
 // WorktreeSetup is an action's run in a new worktree.
@@ -309,7 +309,7 @@ type GitHistory struct {
 // Commit is one commit, of a checkout or of GitHub.
 type Commit struct {
 	SHA         string        `json:"sha" doc:"The full SHA."`
-	Subject     string        `json:"subject" doc:"The first paragraph of the message on one line, cut at 1 KiB with an … at the end."`
+	Subject     string        `json:"subject" doc:"The first paragraph of the message on one line, cut at 1 KiB with an … at the end. It can be \"\"."`
 	Author      *CommitAuthor `json:"author,omitempty" doc:"Left out where it is not known, as for the last commit of a repository's default branch."`
 	AuthoredAt  time.Time     `json:"authoredAt,omitzero" doc:"Left out for a commit of GitHub, and if the commit has no date that can be read."`
 	CommittedAt time.Time     `json:"committedAt,omitzero" doc:"Later than authoredAt if the commit was changed, as by a rebase. Left out if the commit has no date that can be read."`
@@ -340,7 +340,7 @@ type GitCommitArgs struct {
 // CommitDetails is git.commit's result.
 type CommitDetails struct {
 	CheckoutCommit
-	Body string `json:"body" doc:"The message after the subject, without blank lines around it. Cut at 64 KiB with an … at the end."`
+	Body string `json:"body" doc:"The message after the subject, without blank lines around it. Cut at 64 KiB with an … at the end. It can be \"\"."`
 }
 
 // GitRefsArgs are git.refs's.

@@ -65,7 +65,7 @@ type Terminal struct {
 // TerminalLabel is a label of a terminal.
 type TerminalLabel struct {
 	Name  string `json:"name"`
-	Value string `json:"value"`
+	Value string `json:"value" doc:"Can be \"\"."`
 }
 
 // TerminalState is whether a terminal's program runs.
@@ -93,7 +93,7 @@ type TerminalTextArgs struct {
 
 // TerminalRows is terminal.text's result.
 type TerminalRows struct {
-	Text  string `json:"text" doc:"A line for each row, without colors, the spaces after its end and the empty rows at the bottom. The program can have printed a secret here."`
+	Text  string `json:"text" doc:"A line for each row, without colors, the spaces after its end and the empty rows at the bottom. The program can have printed a secret here. It can be \"\"."`
 	Start int    `json:"start" doc:"The first row that text is of, from 0 for the oldest that the terminal keeps. Above it are rows to read with before."`
 	End   int    `json:"end" doc:"The row after the last one."`
 	Total int    `json:"total" doc:"How many rows it keeps, its screen among them. Rows get other numbers when old ones are dropped, the terminal is cleared or it gets another width."`

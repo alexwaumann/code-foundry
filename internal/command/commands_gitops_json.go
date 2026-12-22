@@ -12,7 +12,7 @@ import (
 // worktree.reveal and view.open.url: what ran, once it is done. One that failed is the
 // command's error, with its output.
 type GitOperation struct {
-	ID        string           `json:"id" doc:"Unique while the app runs."`
+	ID        string           `json:"id"`
 	Kind      GitOperationKind `json:"kind"`
 	Title     string           `json:"title" doc:"Such as Push alex/feature."`
 	Worktree  string           `json:"worktree,omitempty" doc:"The checkout it ran in. Left out for open-url."`
@@ -21,7 +21,7 @@ type GitOperation struct {
 	StartedAt time.Time        `json:"startedAt,omitzero"`
 	EndedAt   time.Time        `json:"endedAt,omitzero"`
 	Summary   string           `json:"summary" doc:"What came of it, in a line: pushed alex/feature to origin (new branch)."`
-	Output    string           `json:"output" doc:"Every command that ran, with what it wrote, 64 KiB at most."`
+	Output    string           `json:"output,omitempty" doc:"Every command that ran, with what it wrote, 64 KiB at most."`
 	URL       string           `json:"url,omitempty" doc:"What it opened."`
 }
 

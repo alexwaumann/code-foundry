@@ -122,11 +122,11 @@ func TestQueueByCheckout(t *testing.T) {
 				}
 				return ev
 			}
-			if ev := fetch(tt.first); ev.Type != operation.Started || ev.Op.ID != "op-1" {
-				t.Fatalf("first op = %+v, want op-1 started", ev)
+			if ev := fetch(tt.first); ev.Type != operation.Started || ev.Op.ID != c.journal.ID(1) {
+				t.Fatalf("first op = %+v, want the first one started", ev)
 			}
 			ev := fetch(tt.second)
-			if waits := ev.Type == operation.Queued; waits != tt.waits || ev.Op.ID != "op-2" {
+			if waits := ev.Type == operation.Queued; waits != tt.waits || ev.Op.ID != c.journal.ID(2) {
 				t.Errorf("second op waits = %v, want %v (%+v)", waits, tt.waits, ev)
 			}
 			release()
@@ -226,7 +226,7 @@ func TestCallerLeavesWhileQueued(t *testing.T) {
 		ev := next(t, sub)
 		got = append(got, ev.Op.ID+" "+stateName(ev.Op.State))
 	}
-	if want := []string{"op-1 succeeded", "op-2 running", "op-2 succeeded"}; !slices.Equal(got, want) {
+	if want := []string{c.journal.ID(1) + " succeeded", c.journal.ID(2) + " running", c.journal.ID(2) + " succeeded"}; !slices.Equal(got, want) {
 		t.Errorf("events = %s, want %s", strings.Join(got, ", "), strings.Join(want, ", "))
 	}
 	wg.Wait()

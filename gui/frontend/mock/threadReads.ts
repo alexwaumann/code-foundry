@@ -189,7 +189,7 @@ function usage({ world, args }: PageRead) {
   if (since) buckets = buckets.filter((b) => text(b.day) >= since && b.day !== "unknown");
   const counts = ["requests", "input", "output", "cacheRead", "cacheWrite5m", "cacheWrite1h"];
   return {
-    buckets: buckets.map((b) => ({ ...b, ...Object.fromEntries(counts.map((name) => [name, number(b[name])])) })),
+    buckets: buckets.map((b) => ({ ...b, day: b.day === "unknown" ? undefined : b.day, ...Object.fromEntries(counts.map((name) => [name, number(b[name])])) })),
     costUsd: buckets.reduce((sum, b) => sum + number(b.costUsd), 0), unpriced: buckets.some((b) => b.unpriced),
   };
 }

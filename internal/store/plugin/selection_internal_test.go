@@ -253,6 +253,8 @@ func fillValue(v reflect.Value, depth int) {
 	case t.Kind() == reflect.Pointer && depth < 12:
 		v.Set(reflect.New(t.Elem()))
 		fillValue(v.Elem(), depth+1)
+	case t == reflect.TypeFor[json.RawMessage]():
+		v.SetBytes([]byte(`{"n": 1}`))
 	case t.Kind() == reflect.Slice && t.Elem().Kind() == reflect.Uint8:
 		v.SetBytes([]byte("bytes"))
 	case t.Kind() == reflect.Slice && depth < 12:

@@ -50,7 +50,7 @@ export function PullRequest({ target, threadId, given }: { target: PullRequestTa
 
   const onGitHub = () => void act(view.invoke("url.open", { url: `${pr?.url ?? `https://github.com/${target.repo}/pull/${target.number}`}/files` }));
   const refresh = () => void act(view.invoke("pr.refresh", target)).then(reload);
-  const refs = pr ? `${pr.base.branch} ← ${pr.head.branch}` : "";
+  const refs = pr?.base.branch && pr.head.branch ? `${pr.base.branch} ← ${pr.head.branch}` : "";
   const list = files && <FileList files={files} current={file?.path} onPick={pick} beside query={query} onQuery={setQuery} />;
 
   function body() {

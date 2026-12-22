@@ -155,7 +155,7 @@ func TestGitWorktreeIsItsRow(t *testing.T) {
 			}})
 		}
 		w := watch(t, d, "git.worktree", with(""))
-		const row = `{"path":"/p","main":false,"managed":false,"state":"current","status":{"staged":0,"modified":0,"untracked":0,"conflicted":0},"cleanup":{"removable":false,"reason":""}`
+		const row = `{"path":"/p","main":false,"managed":false,"state":"current","status":{"staged":0,"modified":0,"untracked":0,"conflicted":0},"cleanup":{"removable":false}`
 		w.want("at first", row+`,"setup":[]}`)
 		reads := git.Reads()
 		bus.Publish(d.Bus, project.GitStatusChanged{ProjectID: "p", Path: "/q"})

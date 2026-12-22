@@ -613,7 +613,7 @@ export function removedReport(r: RemovedThread): Record<string, unknown> {
     id: m.id,
     ...(m.name ? { name: m.name } : {}),
     ...(m.report ? { report: m.report } : {}),
-    ...(m.createdBy ? { createdBy: m.createdBy } : {}),
+    ...(m.createdByThreadId ? { createdByThreadId: m.createdByThreadId } : {}),
     labels: m.labels,
     ...(m.removedAt ? { removedAt: m.removedAt } : {}),
     costUsd: m.costUsd ?? 0,

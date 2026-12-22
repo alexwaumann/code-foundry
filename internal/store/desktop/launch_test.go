@@ -306,10 +306,16 @@ func TestLaunchesWhileGitIsFull(t *testing.T) {
 	if !git.Busy(dirs[0]) || git.Busy(w.a) {
 		t.Errorf("Busy = %v where a fetch runs and %v where only an editor opened", git.Busy(dirs[0]), git.Busy(w.a))
 	}
-	want := []string{
-		"op-1 fetch started", "op-2 fetch started", "op-3 fetch started", "op-4 fetch started", "op-5 fetch queued",
-		"op-6 reveal started", "op-6 reveal finished", "op-7 open-editor started", "op-7 open-editor finished",
-		"op-8 open-url started", "op-8 open-url finished",
+	var want []string
+	for _, ev := range []struct {
+		n     uint64
+		event string
+	}{
+		{1, "fetch started"}, {2, "fetch started"}, {3, "fetch started"}, {4, "fetch started"}, {5, "fetch queued"},
+		{6, "reveal started"}, {6, "reveal finished"}, {7, "open-editor started"}, {7, "open-editor finished"},
+		{8, "open-url started"}, {8, "open-url finished"},
+	} {
+		want = append(want, w.journal.ID(ev.n)+" "+ev.event)
 	}
 	if !slices.Equal(events, want) {
 		t.Errorf("events = %q\nwant %q", events, want)
@@ -318,7 +324,11 @@ func TestLaunchesWhileGitIsFull(t *testing.T) {
 	for _, op := range w.journal.Snapshot().Ops {
 		ids = append(ids, op.ID)
 	}
-	if want := []string{"op-1", "op-2", "op-3", "op-4", "op-5", "op-8", "op-7", "op-6"}; !slices.Equal(ids, want) {
+	want = nil
+	for _, n := range []uint64{1, 2, 3, 4, 5, 8, 7, 6} {
+		want = append(want, w.journal.ID(n))
+	}
+	if !slices.Equal(ids, want) {
 		t.Errorf("snapshot = %v, want active oldest first, then finished newest first: %v", ids, want)
 	}
 

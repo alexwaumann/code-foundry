@@ -227,6 +227,7 @@ function layoutResult(ctx: UiContext | undefined, c: { rev: number; changed: boo
   return {
     message: ctx?.activeView ? "" : message + (c.changed ? "" : " (nothing changed)"),
     resultJson: JSON.stringify(json ?? layoutChange(c)),
+    layoutRevision: BigInt(c.rev),
   };
 }
 

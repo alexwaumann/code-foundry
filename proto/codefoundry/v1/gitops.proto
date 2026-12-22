@@ -74,7 +74,7 @@ enum GitOpState {
 
 // GitOp is one operation and, once finished, its result.
 message GitOp {
-  // Unique for the daemon's lifetime ("op-17").
+  // Unique, also across restarts of the daemon ("op-3f9a01c2-17").
   string id = 1;
   GitOpKind kind = 2;
   GitOpState state = 3;

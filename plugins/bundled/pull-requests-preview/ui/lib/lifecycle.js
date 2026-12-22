@@ -32,6 +32,7 @@ export function Lifecycle(props) {
     const [outcome, setOutcome] = useDraft("outcome", null);
     const merged = pr.state === "merged";
     const busy = !!actions.busy;
+    const from = pr.head.branch ?? "its branch", into = pr.base.branch ?? "the base branch";
     const Icon = merged ? GitMerge : pr.state === "closed" ? GitPullRequestClosed :
         pr.draft ? GitPullRequestDraft : GitPullRequest;
     function record(operation, outcome) {
@@ -50,11 +51,11 @@ export function Lifecycle(props) {
                 { "": "", running: "Some optional checks are still running.", failing: "Some optional checks have failed." }[optionalChecks(detail)]].filter(Boolean).join(" ");
             prompt(key, {
                 kind: "confirm", title: auto ? "Set up auto-merge" : "Merge pull request",
-                subject: target.repo + " #" + target.number, description: pr.head.branch + " at " + commit.sha.slice(0, 7) + " into " + pr.base.branch,
+                subject: target.repo + " #" + target.number, description: from + " at " + commit.sha.slice(0, 7) + " into " + into,
                 confirm: "Continue to confirmation", ...(note && { note }),
-                choices: allowed.map(m => ({ id: m, label: methods[m].title, tone: "success", hint: methodHint(m, commit.commits.total, pr.base.branch) })),
+                choices: allowed.map(m => ({ id: m, label: methods[m].title, tone: "success", hint: methodHint(m, commit.commits.total, into) })),
                 ...(!auto && { checkbox: { label: "Delete remote branch after merge", disabled: !!keep,
-                        hint: keep || "Deletes origin/" + pr.head.branch + ". Local branches and worktrees stay in place." } }),
+                        hint: keep || "Deletes origin/" + from + ". Local branches and worktrees stay in place." } }),
             }, { choice: method, checked: !auto && !keep }, answer => {
                 // Keep the approved head pinned and recheck live authority and branch protection.
                 const latest = current.current;
@@ -106,7 +107,7 @@ export function Lifecycle(props) {
     // What the last action said, until the pull request is no longer as that left it.
     const told = outcome && stands(outcome, detail) ? outcome : null;
     const revert = told?.revert;
-    return _jsxs("header", { className: "review-header wash-" + status.tone, children: [_jsxs("div", { className: "headline", children: [_jsxs("span", { className: "repo text-caption muted", children: [pr.repo, " ", _jsxs("span", { children: ["#", pr.number] })] }), _jsx(ActionMenu, { label: "Pull request actions", icon: _jsx(Ellipsis, {}), children: props.menu(status.secondary.map(key => control(key, true))) })] }), _jsx("h1", { className: "text-heading", tabIndex: -1, children: pr.title || "#" + pr.number }), _jsxs("div", { className: "branches muted text-caption", title: pr.base.branch + " ← " + pr.head.branch, children: [_jsx("span", { children: pr.base.branch }), _jsx(ArrowLeft, {}), _jsx("span", { children: pr.head.branch })] }), _jsxs("div", { className: "headline readiness", "aria-label": "Merge status", children: [_jsxs("div", { className: "status text-heading " + status.tone, children: [_jsx(Icon, {}), status.title] }), merged && detail.mergeCommitSha && _jsx("code", { title: detail.mergeCommitSha, children: detail.mergeCommitSha.slice(0, 7) }), _jsx(Time, { value: merged ? pr.mergedAt : detail.closedAt, now: now, relative: true }), _jsxs("div", { className: "tools push decisions", children: [props.review, status.main && control(status.main)] })] }), told && _jsxs("div", { className: "headline outcome", role: "status", children: [told.pending || told.warning ? _jsx(CircleAlert, { className: "warning" }) : _jsx(CircleCheck, { className: "success" }), _jsx("span", { children: told.text }), revert && _jsxs("button", { className: "text-link", disabled: busy, onClick: () => void actions.run("open", () => hosted
+    return _jsxs("header", { className: "review-header wash-" + status.tone, children: [_jsxs("div", { className: "headline", children: [_jsxs("span", { className: "repo text-caption muted", children: [pr.repo, " ", _jsxs("span", { children: ["#", pr.number] })] }), _jsx(ActionMenu, { label: "Pull request actions", icon: _jsx(Ellipsis, {}), children: props.menu(status.secondary.map(key => control(key, true))) })] }), _jsx("h1", { className: "text-heading", tabIndex: -1, children: pr.title || "#" + pr.number }), _jsxs("div", { className: "branches muted text-caption", title: into + " ← " + from, children: [_jsx("span", { children: into }), _jsx(ArrowLeft, {}), _jsx("span", { children: from })] }), _jsxs("div", { className: "headline readiness", "aria-label": "Merge status", children: [_jsxs("div", { className: "status text-heading " + status.tone, children: [_jsx(Icon, {}), status.title] }), merged && detail.mergeCommitSha && _jsx("code", { title: detail.mergeCommitSha, children: detail.mergeCommitSha.slice(0, 7) }), _jsx(Time, { value: merged ? pr.mergedAt : detail.closedAt, now: now, relative: true }), _jsxs("div", { className: "tools push decisions", children: [props.review, status.main && control(status.main)] })] }), told && _jsxs("div", { className: "headline outcome", role: "status", children: [told.pending || told.warning ? _jsx(CircleAlert, { className: "warning" }) : _jsx(CircleCheck, { className: "success" }), _jsx("span", { children: told.text }), revert && _jsxs("button", { className: "text-link", disabled: busy, onClick: () => void actions.run("open", () => hosted
                             ? view.invoke("pr.show", { repo: target.repo, number: revert })
                             : view.invoke("surface.open", { surface: "detail", repo: target.repo, number: revert })), children: ["Open #", revert] }), _jsx("button", { className: "icon push", "aria-label": "Dismiss outcome", onClick: () => setOutcome(null), children: _jsx(X, {}) })] })] });
 }

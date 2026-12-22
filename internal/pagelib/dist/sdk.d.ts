@@ -2475,7 +2475,7 @@ declare module "@cf/view" {
               /** The thread's id. A plugin's page in a thread's tab has it from its view. */
               id: string;
           },
-          ThreadOpenResult
+          NavigationResult
       ];
       /** Pins the thread in the sidebar, or unpins it. The result waits for the page's watches of thread.get, thread.list. */
       "thread.pin": [
@@ -2596,7 +2596,7 @@ declare module "@cf/view" {
   export type ActionRunState = "running" | "done" | "failed";
   /** ActionRunText is action.run.output's result. */
   export interface ActionRunText {
-      /** stdout and stderr together, as printed, with the escape codes for colors if the command writes them to a file. */
+      /** stdout and stderr together, as printed, with the escape codes for colors if the command writes them to a file. It can be "". */
       text: string;
       /** Where text begins, in bytes since the run started. While it is more than first, read the part before it with before. */
       start: number;
@@ -2620,9 +2620,9 @@ declare module "@cf/view" {
       name: string;
       /** In bytes. */
       size: number;
-      /** In pixels. 0 if the file does not say. */
-      width: number;
-      height: number;
+      /** In pixels. Left out if the file does not say, and so is height. */
+      width?: number;
+      height?: number;
       addedAt?: string;
   }
   /**
@@ -2954,7 +2954,7 @@ declare module "@cf/view" {
       title: string;
       /** The name of the project that it is about. */
       project?: string;
-      instruction: string;
+      instruction?: string;
       at?: string;
       /** attention: it waits for the user to answer question. */
       state: EmberFollowUpState;
@@ -3509,7 +3509,7 @@ declare module "@cf/view" {
   export interface CommitDetails {
       /** The full SHA. */
       sha: string;
-      /** The first paragraph of the message on one line, cut at 1 KiB with an … at the end. */
+      /** The first paragraph of the message on one line, cut at 1 KiB with an … at the end. It can be "". */
       subject: string;
       /** Left out where it is not known, as for the last commit of a repository's default branch. */
       author?: CommitAuthor;
@@ -3523,7 +3523,7 @@ declare module "@cf/view" {
       parents: string[];
       /** The commit has parents that this clone did not download, so parents is empty and what the commit changed is not known. */
       shallow: boolean;
-      /** The message after the subject, without blank lines around it. Cut at 64 KiB with an … at the end. */
+      /** The message after the subject, without blank lines around it. Cut at 64 KiB with an … at the end. It can be "". */
       body: string;
   }
   /**
@@ -3576,7 +3576,7 @@ declare module "@cf/view" {
   export interface CheckoutCommit {
       /** The full SHA. */
       sha: string;
-      /** The first paragraph of the message on one line, cut at 1 KiB with an … at the end. */
+      /** The first paragraph of the message on one line, cut at 1 KiB with an … at the end. It can be "". */
       subject: string;
       /** Left out where it is not known, as for the last commit of a repository's default branch. */
       author?: CommitAuthor;
@@ -3593,7 +3593,7 @@ declare module "@cf/view" {
   }
   /** GitOperationTarget names one operation. */
   export interface GitOperationTarget {
-      /** The operation's id, as git.operations gives it. The app counts anew when it restarts. */
+      /** The operation's id, as git.operations gives it. */
       id: string;
   }
   /** GitOp is one operation and, once it ended, how that went. */
@@ -3623,7 +3623,7 @@ declare module "@cf/view" {
   export type GitOpState = "queued" | "running" | "done" | "failed";
   /** GitOperationLog is git.operation.output's result. */
   export interface GitOperationLog {
-      /** Each command after a $, then what it printed. The last 64 KiB. */
+      /** Each command after a $, then what it printed. The last 64 KiB. It can be "". */
       text: string;
   }
   /** GitOperationsResult is git.operations's result. */
@@ -3740,7 +3740,7 @@ declare module "@cf/view" {
       /** Removing the worktree loses no work: the app made it, nothing in it is uncommitted, and its commits are in the base. A thread, a terminal or a workspace may still use it, and the app then keeps it. */
       removable: boolean;
       /** Why, or why not, for people to read, such as uncommitted changes. */
-      reason: string;
+      reason?: string;
   }
   /** WorktreeSetup is an action's run in a new worktree. */
   export interface WorktreeSetup {
@@ -3858,6 +3858,7 @@ declare module "@cf/view" {
   /** NameValue is one entry of a list of names with their values. */
   export interface NameValue {
       name: string;
+      /** Can be "". */
       value: string;
   }
   /** NotificationStatus is where a notification is. */
@@ -3896,7 +3897,7 @@ declare module "@cf/view" {
       /** plugin.get has the installed one of this name. */
       name: string;
       displayName: string;
-      description: string;
+      description?: string;
       /** owner/name on GitHub. */
       repo?: string;
       version: string;
@@ -3981,8 +3982,8 @@ declare module "@cf/view" {
   export interface PluginDetails {
       name: string;
       displayName: string;
-      version: string;
-      description: string;
+      version?: string;
+      description?: string;
       /** crashed is tried again at nextRestartAt. failed is not. incompatible was made for another Code Foundry, whether it is enabled or not: see needsUpdate. */
       state: PluginState;
       /** With incompatible: plugin if it was made for an older Code Foundry, app if it needs a newer one. */
@@ -4004,7 +4005,7 @@ declare module "@cf/view" {
       /** Of its process, while it has one. */
       pid?: number;
       updateAvailable: boolean;
-      updateVersion: string;
+      updateVersion?: string;
       updateRegistry?: string;
       /** A newer version that this Code Foundry is too old for. */
       heldUpdate?: PluginHostNeed;
@@ -4016,7 +4017,8 @@ declare module "@cf/view" {
       skills: PluginSkill[];
       /** Where it came from. Left out if somebody put it in the folder. */
       install?: PluginInstallSource;
-      dir: string;
+      /** Its folder. Left out for one that comes with the app and has none. */
+      dir?: string;
       logPath: string;
       /** It is a link to a folder that somebody works in. */
       dev?: boolean;
@@ -4111,7 +4113,8 @@ declare module "@cf/view" {
   export type PluginSourceKind = "registry" | "github" | "path" | "bundled";
   /** PluginDevBuild is the build of a plugin that somebody works on. */
   export interface PluginDevBuild {
-      command: string;
+      /** Left out for one whose pages the app builds itself. */
+      command?: string;
       /** Left out when it is not built yet. */
       state?: PluginDevBuildState;
       /** Of the last build that ended, at endedAt: 0 when it went well, -1 if it did not start or took too long. Left out before one ended. */
@@ -4135,7 +4138,7 @@ declare module "@cf/view" {
       /** done and failed ended it. */
       phase: PluginInstallPhase;
       /** The phase in words, or why it failed. */
-      message: string;
+      message?: string;
       /** How much is downloaded, if that is known. */
       bytes?: number;
       updatedAt?: string;
@@ -4229,9 +4232,10 @@ declare module "@cf/view" {
       id?: string;
       url: string;
       revision: number;
-      /** Only that it exists, and that it changed, is known so far: the title and the rest are empty until GitHub has been asked again. */
+      /** Only that it exists, and that it changed, is known so far: the title and the rest are left out, or 0, until GitHub has been asked again. */
       partial: boolean;
-      title: string;
+      /** Left out while partial, and so are the branches. */
+      title?: string;
       /** Left out while partial. */
       state?: PullRequestState;
       draft: boolean;
@@ -4270,13 +4274,13 @@ declare module "@cf/view" {
   export interface PullRequestHead {
       /** owner/name. Left out when the fork is gone, or for a closed pull request, which is read with less. */
       repo?: string;
-      branch: string;
+      branch?: string;
       /** The head now. Where pr.detail's checks or commits are shown too, a merge and a review take its commit.sha. */
       sha: string;
   }
   /** PullRequestBase is where a pull request's changes go. */
   export interface PullRequestBase {
-      branch: string;
+      branch?: string;
       /** The base branch's commit as GitHub last compared the pull request: the old side of its diff is the merge base of this and the head. */
       sha?: string;
   }
@@ -4497,7 +4501,7 @@ declare module "@cf/view" {
       pullRequest: PullRequest;
       /** What was read of one commit. After a push that is the commit before, until GitHub has been asked again. */
       commit: PullRequestAtCommit;
-      /** Markdown, as written. */
+      /** Markdown, as written. It can be "". */
       body: string;
       labels: PullRequestLabels;
       reviewers: PullRequestReviewers;
@@ -4547,7 +4551,7 @@ declare module "@cf/view" {
   export interface Commit {
       /** The full SHA. */
       sha: string;
-      /** The first paragraph of the message on one line, cut at 1 KiB with an … at the end. */
+      /** The first paragraph of the message on one line, cut at 1 KiB with an … at the end. It can be "". */
       subject: string;
       /** Left out where it is not known, as for the last commit of a repository's default branch. */
       author?: CommitAuthor;
@@ -4602,7 +4606,7 @@ declare module "@cf/view" {
       kind: PullRequestCommentKind;
       /** Left out for a deleted account. */
       author?: Person;
-      /** Markdown, as written. */
+      /** Markdown, as written. It can be "". */
       body: string;
       createdAt?: string;
       url: string;
@@ -4974,7 +4978,7 @@ declare module "@cf/view" {
   /** SettingValue is one setting as it applies. */
   export interface SettingValue {
       key: string;
-      /** As text: a number in decimal, a switch as true or false. Empty if hidden. */
+      /** As text: a number in decimal, a switch as true or false. It can be "", and always is when hidden. */
       value: string;
       /** It holds a password, a token or a key, which no read gives. set says whether there is one. */
       hidden?: boolean;
@@ -5004,6 +5008,7 @@ declare module "@cf/view" {
       /** The id of its group. */
       group: string;
       type: SettingType;
+      /** As value of settings.get. It can be "". */
       defaultValue: string;
       /** The values of an enum. The empty one means no preference. */
       options: SettingOption[];
@@ -5036,6 +5041,7 @@ declare module "@cf/view" {
   export type SettingType = "string" | "int" | "bool" | "enum" | "path" | "keybinding";
   /** SettingOption is a value that a setting can have, or could. */
   export interface SettingOption {
+      /** Can be "". */
       value: string;
       /** Its name in the app, if that is not the value. */
       label?: string;
@@ -5242,6 +5248,7 @@ declare module "@cf/view" {
   /** TerminalLabel is a label of a terminal. */
   export interface TerminalLabel {
       name: string;
+      /** Can be "". */
       value: string;
   }
   /** TerminalListResult is terminal.list's result. */
@@ -5250,7 +5257,7 @@ declare module "@cf/view" {
   }
   /** TerminalRows is terminal.text's result. */
   export interface TerminalRows {
-      /** A line for each row, without colors, the spaces after its end and the empty rows at the bottom. The program can have printed a secret here. */
+      /** A line for each row, without colors, the spaces after its end and the empty rows at the bottom. The program can have printed a secret here. It can be "". */
       text: string;
       /** The first row that text is of, from 0 for the oldest that the terminal keeps. Above it are rows to read with before. */
       start: number;
@@ -5306,7 +5313,7 @@ declare module "@cf/view" {
       /** The theme it was copied from. */
       from?: string;
       /** The thread that made it. */
-      createdBy?: string;
+      createdByThreadId?: string;
       /** Where its colors are from. */
       source?: string;
       /** The colors that the rest is made from, as #rrggbb. */
@@ -5578,7 +5585,7 @@ declare module "@cf/view" {
       archivedAt?: string;
       snoozedUntil?: string;
       /** The thread that made it. */
-      createdBy?: string;
+      createdByThreadId?: string;
       /** What that thread was called then. */
       createdByName?: string;
       /** What that thread made it for. */
@@ -5618,7 +5625,7 @@ declare module "@cf/view" {
       contextRereadUsd?: number;
       /** Claude Code's own id of the conversation. */
       claudeSessionId?: string;
-      /** 1, and one more each time it was started over with an empty conversation. */
+      /** 1, and one more each time thread.reseed started it over with an empty conversation. */
       epoch?: number;
       /** It is started over once the running turn ends. */
       reseedPending?: boolean;
@@ -5634,8 +5641,8 @@ declare module "@cf/view" {
       pluginEnvStale?: boolean;
       /** What changed, with the names of variables and never their values. */
       pluginEnvChange?: string;
-      /** plugin: and the name of the plugin that keeps the thread for itself. The app does not list such a thread. */
-      owner?: string;
+      /** The plugin that keeps the thread for itself. The app does not list such a thread. */
+      plugin?: string;
       /** The name of one of the app's own agents, such as ember. Left out for any other thread. */
       residentName?: string;
   }
@@ -5723,8 +5730,8 @@ declare module "@cf/view" {
       /** finished is the app's own: its turn ended without a report, and summary is the start of its last message. */
       status: ThreadReportStatus;
       summary?: string;
-      /** A JSON object as text, of up to 16 KiB. Select the other fields when you do not read it. */
-      data?: string;
+      /** What else it reported, a JSON object of up to 16 KiB. Select the other fields when you do not read it. */
+      data?: unknown;
       at?: string;
       /** It is about an earlier turn. */
       stale?: boolean;
@@ -5995,7 +6002,7 @@ declare module "@cf/view" {
   /** TranscriptNote is what a note has beside its text. */
   export interface TranscriptNote {
       /** The thread that made this one. Only in the note that says so. */
-      createdBy?: string;
+      createdByThreadId?: string;
       /** The note is about a message to another thread. */
       sent?: ThreadMessageSent;
   }
@@ -6031,7 +6038,7 @@ declare module "@cf/view" {
   }
   /** TranscriptTheme is a color theme that a thread made. */
   export interface TranscriptTheme {
-      id: string;
+      id?: string;
       name?: string;
       /** The app shows it since. */
       applied?: boolean;
@@ -6120,24 +6127,6 @@ declare module "@cf/view" {
       readOnly?: boolean;
       destructive?: boolean;
       openWorld?: boolean;
-  }
-  /**
-   * ThreadOpenResult is thread.open's result: which tab the thread is in, and the layout's revision
-   * with it there, which the app's window waits for before it moves the keyboard to the tab.
-   */
-  export interface ThreadOpenResult {
-      /** The tab was already open. */
-      existing: boolean;
-      focused: boolean;
-      /** The layout's revision once the tab is in it. */
-      revision: number;
-      /** Whether the layout changed: false when the tab was open and focused already. */
-      changed: boolean;
-      spaceId: string;
-      paneId: string;
-      tabId: string;
-      /** Its pane opened folded, since there was no room to open it. */
-      collapsed?: boolean;
   }
   /** PendingRequests is thread.pending's result. */
   export interface PendingRequests {
@@ -6236,7 +6225,7 @@ declare module "@cf/view" {
       id: string;
       name?: string;
       removedAt?: string;
-      createdBy?: string;
+      createdByThreadId?: string;
       labels: string[];
       projectId?: string;
       report?: ThreadReport;
@@ -6390,8 +6379,8 @@ declare module "@cf/view" {
       tier?: string;
       /** fast, or left out for the usual one. */
       speed?: string;
-      /** YYYY-MM-DD in UTC, or unknown. */
-      day: string;
+      /** YYYY-MM-DD in UTC. Left out for use that Claude Code wrote no time for. */
+      day?: string;
       requests: number;
       /** Tokens that were neither read from the cache nor written to it. */
       input: number;
@@ -6418,17 +6407,17 @@ declare module "@cf/view" {
       state: UpdateState;
       /** The one that runs. */
       currentVersion: string;
-      /** The newest of the channel, as of the last check. Empty before the first. */
-      latestVersion: string;
-      /** The one that state is about. Empty when that is idle. */
-      targetVersion: string;
+      /** The newest of the channel, as of the last check. Left out before the first. */
+      latestVersion?: string;
+      /** The one that state is about. Left out when that is idle. */
+      targetVersion?: string;
       channel: UpdateChannel;
       /** This build looks for updates. */
       enabled: boolean;
       /** Why not, if it does not. */
-      disabledReason: string;
-      /** The GitHub repository of the releases. */
-      releaseRepo: string;
+      disabledReason?: string;
+      /** The GitHub repository of the releases. Left out for a build that has none. */
+      releaseRepo?: string;
       /** A check for a newer version runs now. */
       refreshing: boolean;
       /** When the last check asked for the newest version. Left out before the first. */
@@ -6436,11 +6425,11 @@ declare module "@cf/view" {
       /** Why the last check failed. */
       error?: string;
       /** What is new in targetVersion. */
-      notesUrl: string;
+      notesUrl?: string;
       /** The latest line of the download, while there is one. */
-      progress: string;
+      progress?: string;
       /** Why the update failed, when state is failed. */
-      failureReason: string;
+      failureReason?: string;
   }
   /** UpdateState is how far an update is. */
   export type UpdateState = "idle" | "available" | "downloading" | "downloaded" | "installed" | "restart-required" | "failed";

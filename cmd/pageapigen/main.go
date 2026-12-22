@@ -163,6 +163,8 @@ func (w *writer) ref(t reflect.Type) string {
 		return "null"
 	case t == reflect.TypeFor[time.Time]():
 		return "string"
+	case t == reflect.TypeFor[json.RawMessage]():
+		return "unknown"
 	}
 	switch t.Kind() {
 	case reflect.Bool:
@@ -410,8 +412,11 @@ func mockOperations(ops []pageapi.Operation) mockFileContent {
 }
 
 func (c mockFileContent) ref(t reflect.Type) string {
-	if t == reflect.TypeFor[time.Time]() {
+	switch t {
+	case reflect.TypeFor[time.Time]():
 		return "time"
+	case reflect.TypeFor[json.RawMessage]():
+		return "json"
 	}
 	values := pageapi.Values(t)
 	switch {
@@ -435,7 +440,7 @@ func (c mockFileContent) ref(t reflect.Type) string {
 			if !f.Text {
 				typ = c.ref(f.Type)
 			}
-			some := f.Type.Kind() == reflect.Pointer || f.Type == reflect.TypeFor[[]byte]()
+			some := f.Type.Kind() == reflect.Pointer || f.Type == reflect.TypeFor[[]byte]() || f.Type == reflect.TypeFor[json.RawMessage]()
 			fields = append(fields, mockField{Name: f.Name, Type: typ, Optional: f.Optional, Empty: f.Optional && some})
 		}
 		c.Types[t.Name()] = mockType{Fields: fields}

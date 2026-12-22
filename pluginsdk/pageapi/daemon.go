@@ -74,16 +74,16 @@ func (UpdateChannel) Values() []string { return []string{"stable", "tip"} }
 type UpdateStatus struct {
 	State          UpdateState   `json:"state" doc:"downloaded installs when the user restarts the app. installed and restart-required only wait for the restart."`
 	CurrentVersion string        `json:"currentVersion" doc:"The one that runs."`
-	LatestVersion  string        `json:"latestVersion" doc:"The newest of the channel, as of the last check. Empty before the first."`
-	TargetVersion  string        `json:"targetVersion" doc:"The one that state is about. Empty when that is idle."`
+	LatestVersion  string        `json:"latestVersion,omitempty" doc:"The newest of the channel, as of the last check. Left out before the first."`
+	TargetVersion  string        `json:"targetVersion,omitempty" doc:"The one that state is about. Left out when that is idle."`
 	Channel        UpdateChannel `json:"channel"`
 	Enabled        bool          `json:"enabled" doc:"This build looks for updates."`
-	DisabledReason string        `json:"disabledReason" doc:"Why not, if it does not."`
-	ReleaseRepo    string        `json:"releaseRepo" doc:"The GitHub repository of the releases."`
+	DisabledReason string        `json:"disabledReason,omitempty" doc:"Why not, if it does not."`
+	ReleaseRepo    string        `json:"releaseRepo,omitempty" doc:"The GitHub repository of the releases. Left out for a build that has none."`
 	Refreshing     bool          `json:"refreshing" doc:"A check for a newer version runs now."`
 	FetchedAt      time.Time     `json:"fetchedAt,omitzero" doc:"When the last check asked for the newest version. Left out before the first."`
 	Error          string        `json:"error,omitempty" doc:"Why the last check failed."`
-	NotesURL       string        `json:"notesUrl" doc:"What is new in targetVersion."`
-	Progress       string        `json:"progress" doc:"The latest line of the download, while there is one."`
-	FailureReason  string        `json:"failureReason" doc:"Why the update failed, when state is failed."`
+	NotesURL       string        `json:"notesUrl,omitempty" doc:"What is new in targetVersion."`
+	Progress       string        `json:"progress,omitempty" doc:"The latest line of the download, while there is one."`
+	FailureReason  string        `json:"failureReason,omitempty" doc:"Why the update failed, when state is failed."`
 }

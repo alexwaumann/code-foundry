@@ -148,7 +148,7 @@ func (GitOpState) EnumDescriptor() ([]byte, []int) {
 // GitOp is one operation and, once finished, its result.
 type GitOp struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Unique for the daemon's lifetime ("op-17").
+	// Unique, also across restarts of the daemon ("op-3f9a01c2-17").
 	Id    string     `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	Kind  GitOpKind  `protobuf:"varint,2,opt,name=kind,proto3,enum=codefoundry.v1.GitOpKind" json:"kind,omitempty"`
 	State GitOpState `protobuf:"varint,3,opt,name=state,proto3,enum=codefoundry.v1.GitOpState" json:"state,omitempty"`

@@ -2436,7 +2436,16 @@ its word table, with the reason beside it, so that the next name like it is judg
   the rest of the read is still given.
 * **What is not set is left out**, never `unspecified`, `""` or `0`: nobody then has to know which
   value means none. A `0`, `false` or `""` that means something stays. A list is always there, `[]`
-  when it is empty, so that nobody has to check before going through it.
+  when it is empty, so that nobody has to check before going through it. A text that can be `""`,
+  as of what somebody wrote, says so in its doc, and `publicrecord.RefuseUnset` has the tests of a
+  whole daemon refuse any other.
+* **JSON is given as JSON** (`report.data`), not as a text that the page parses. Only what can be cut
+  is text, as a tool's `input` and `result`: half a JSON value is none.
+* **A name says what its value is**, and what only the app's own window needs is in no record: a
+  thread's id is `createdByThreadId`, a plugin's name is `plugin`, and there is no `owner` whose text
+  says which kind of owner it is.
+* **An id is never another thing's later**, also after a restart: a page keeps one for longer than
+  the app runs. One that counts from 1 has something of its run in it (`operation.Journal`).
 * **A closed set of values is a type** with `Values()`, not a text whose doc lists them, which no
   page's compiler reads. Two types with the same values are one type, unless those are only the
   states of something that runs.

@@ -1,6 +1,9 @@
 package pageapi
 
-import "time"
+import (
+	"encoding/json"
+	"time"
+)
 
 // Threads, projects and workspaces.
 var (
@@ -21,7 +24,7 @@ var (
 	ThreadArchive = action[ThreadArchiveArgs, *ThreadBatch]("thread.archive", LinkedThread, changes("terminal.get", "terminal.list", "thread.get", "thread.list"), "Archives the thread, or unarchives it. Archiving a thread that works ends its turn, but for one that archives itself, which is archived when its turn ends and is among deferred.")
 
 	// ThreadOpen is thread.open.
-	ThreadOpen = navigation[ThreadIDArgs, ThreadOpenResult]("thread.open", AnyPage, changes(), "Opens a thread's tab, or shows the one it has.")
+	ThreadOpen = navigation[ThreadIDArgs, NavigationResult]("thread.open", AnyPage, changes(), "Opens a thread's tab, or shows the one it has.")
 
 	// ComposerStage is composer.stage.
 	ComposerStage = action[ComposerStageArgs, *ComposerStaged]("composer.stage", AnyPage, changes(), "Puts text in a thread's composer for the user to read, change and send. It goes on a new line after what they have typed, and is never sent. Only a thread that is on screen takes it, an archived one too. For any other, staged is false and nothing has changed. A thread that is gone is an error.")
@@ -182,7 +185,7 @@ type ThreadSummary struct {
 	StatusChangedAt    time.Time           `json:"statusChangedAt,omitzero"`
 	ArchivedAt         time.Time           `json:"archivedAt,omitzero"`
 	SnoozedUntil       time.Time           `json:"snoozedUntil,omitzero"`
-	CreatedBy          string              `json:"createdBy,omitempty" doc:"The thread that made it."`
+	CreatedBy          string              `json:"createdByThreadId,omitempty" doc:"The thread that made it."`
 	CreatedByName      string              `json:"createdByName,omitempty" doc:"What that thread was called then."`
 	Brief              string              `json:"brief,omitempty" doc:"What that thread made it for."`
 	ParentID           string              `json:"parentId,omitempty" doc:"The thread whose conversation it continues a copy of."`
@@ -203,7 +206,7 @@ type ThreadSummary struct {
 	CacheExpiresAt     time.Time           `json:"cacheExpiresAt,omitzero" doc:"When Claude's cache of the conversation ends. The next message then costs contextRereadUsd more."`
 	ContextRereadUSD   float64             `json:"contextRereadUsd,omitempty" doc:"What it costs to read the conversation again without the cache."`
 	ClaudeSessionID    string              `json:"claudeSessionId,omitempty" doc:"Claude Code's own id of the conversation."`
-	Epoch              int32               `json:"epoch,omitempty" doc:"1, and one more each time it was started over with an empty conversation."`
+	Epoch              int32               `json:"epoch,omitempty" doc:"1, and one more each time thread.reseed started it over with an empty conversation."`
 	ReseedPending      bool                `json:"reseedPending,omitempty" doc:"It is started over once the running turn ends."`
 	TranscriptMissing  bool                `json:"transcriptMissing,omitempty" doc:"Claude Code deleted the conversation, so it cannot go on with it."`
 	ExitCode           int32               `json:"exitCode,omitempty" doc:"What its last process exited with, if that is not 0."`
@@ -211,7 +214,7 @@ type ThreadSummary struct {
 	Error              string              `json:"error,omitempty" doc:"What last went wrong with it, such as a start, a setup or a move that failed."`
 	PluginEnvStale     bool                `json:"pluginEnvStale,omitempty" doc:"What plugins add to its environment changed since it started. A restart applies it."`
 	PluginEnvChange    string              `json:"pluginEnvChange,omitempty" doc:"What changed, with the names of variables and never their values."`
-	Owner              string              `json:"owner,omitempty" doc:"plugin: and the name of the plugin that keeps the thread for itself. The app does not list such a thread."`
+	Plugin             string              `json:"plugin,omitempty" doc:"The plugin that keeps the thread for itself. The app does not list such a thread."`
 	ResidentName       string              `json:"residentName,omitempty" doc:"The name of one of the app's own agents, such as ember. Left out for any other thread."`
 }
 
@@ -306,7 +309,7 @@ func (ThreadSetupStepStatus) Values() []string {
 type ThreadReport struct {
 	Status  ThreadReportStatus `json:"status" doc:"finished is the app's own: its turn ended without a report, and summary is the start of its last message."`
 	Summary string             `json:"summary,omitempty"`
-	Data    string             `json:"data,omitempty" doc:"A JSON object as text, of up to 16 KiB. Select the other fields when you do not read it."`
+	Data    json.RawMessage    `json:"data,omitempty" doc:"What else it reported, a JSON object of up to 16 KiB. Select the other fields when you do not read it."`
 	At      time.Time          `json:"at,omitzero"`
 	Stale   bool               `json:"stale,omitempty" doc:"It is about an earlier turn."`
 }
@@ -333,7 +336,7 @@ type ThreadSnoozeEvent struct {
 // NameValue is one entry of a list of names with their values.
 type NameValue struct {
 	Name  string `json:"name"`
-	Value string `json:"value"`
+	Value string `json:"value" doc:"Can be \"\"."`
 }
 
 // ThreadBackground is what a thread started that its turns do not wait for.
@@ -389,17 +392,4 @@ type WorkspaceSummary struct {
 	ManagedDir     string    `json:"managedDir,omitempty" doc:"The folder that the app keeps for it."`
 	Instructions   string    `json:"instructions,omitempty" doc:"The path of its CLAUDE.md or AGENTS.md, if it has one."`
 	Skills         []string  `json:"skills" doc:"The names of the skills in its folder."`
-}
-
-// ThreadOpenResult is thread.open's result: which tab the thread is in, and the layout's revision
-// with it there, which the app's window waits for before it moves the keyboard to the tab.
-type ThreadOpenResult struct {
-	Existing  bool   `json:"existing" doc:"The tab was already open."`
-	Focused   bool   `json:"focused"`
-	Revision  int    `json:"revision" doc:"The layout's revision once the tab is in it."`
-	Changed   bool   `json:"changed" doc:"Whether the layout changed: false when the tab was open and focused already."`
-	SpaceID   string `json:"spaceId"`
-	PaneID    string `json:"paneId"`
-	TabID     string `json:"tabId"`
-	Collapsed bool   `json:"collapsed,omitempty" doc:"Its pane opened folded, since there was no room to open it."`
 }

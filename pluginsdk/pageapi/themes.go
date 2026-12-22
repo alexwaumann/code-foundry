@@ -50,7 +50,7 @@ type Theme struct {
 	Selected  bool        `json:"selected,omitempty" doc:"The app uses it for its scheme."`
 	Pair      string      `json:"pair,omitempty" doc:"The theme that goes with it in the other scheme."`
 	From      string      `json:"from,omitempty" doc:"The theme it was copied from."`
-	CreatedBy string      `json:"createdBy,omitempty" doc:"The thread that made it."`
+	CreatedBy string      `json:"createdByThreadId,omitempty" doc:"The thread that made it."`
 	Source    string      `json:"source,omitempty" doc:"Where its colors are from."`
 	Base      ThemeBase   `json:"base" doc:"The colors that the rest is made from, as #rrggbb."`
 	Overrides []ThemeSlot `json:"overrides" doc:"The colors that it sets itself, by slot."`

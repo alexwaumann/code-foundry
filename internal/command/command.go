@@ -285,6 +285,9 @@ type Result struct {
 	// Warnings are notes about the result: the CLI prints each to stderr as a
 	// "warning: " line, keeping stdout the result. The palette ignores them.
 	Warnings []string
+	// LayoutRevision is the layout's revision with the change that the command made in it, 0
+	// for none. Only the app's window reads it: it waits for the change to arrive.
+	LayoutRevision int64
 }
 
 // NamePattern is the required shape of command names: lowercase dotted segments, at

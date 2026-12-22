@@ -272,7 +272,7 @@ var records = map[string]record{
 			"backgroundAgentsRunning": "background.agentCount", "backgroundShellsRunning": "background.shellCount",
 			"backgroundShells": "background.shells", "backgroundWakePending": "background.wakePending",
 			"pending": "thread.pending items", "agentRuns": "thread.agents items", "usage": "thread.usage buckets",
-			"lastError": "error",
+			"lastError": "error", "createdBy": "createdByThreadId", "owner": "plugin",
 		},
 		without: map[string]string{
 			"isCaller":    "about the one who asks, not the thread",
@@ -288,7 +288,7 @@ var records = map[string]record{
 	"LinkedPullRequest": {resource: "thread.get", at: "linkedPullRequests", as: map[string]string{"slug": "repo"}},
 	"RemovedThread": {
 		resource: "thread.removed", at: "items",
-		as: map[string]string{"reportStatus": "report.status", "reportSummary": "report.summary", "reportData": "report.data", "reportAt": "report.at"},
+		as: map[string]string{"reportStatus": "report.status", "reportSummary": "report.summary", "reportData": "report.data", "reportAt": "report.at", "createdBy": "createdByThreadId"},
 	},
 	"FileMatch":             {resource: "file.match", at: "items", as: map[string]string{"isDir": "dir"}},
 	"TextFileMatch":         {resource: "file.match.text", at: "items"},
@@ -380,7 +380,7 @@ var records = map[string]record{
 		},
 	},
 	"CompactionItem":    {resource: "thread.item", at: "compaction", as: map[string]string{"preTokens": "before", "postTokens": "after", "summary": "thread.item text"}},
-	"NoteItem":          {resource: "thread.item", at: "note", as: map[string]string{"text": "thread.item text"}},
+	"NoteItem":          {resource: "thread.item", at: "note", as: map[string]string{"text": "thread.item text", "createdBy": "createdByThreadId"}},
 	"ThreadMessageSent": {resource: "thread.item", at: "note.sent"},
 	"HtmlItem":          {resource: "thread.item", at: "html"},
 	"ThemeItem":         {resource: "thread.item", at: "theme", as: map[string]string{"theme": "id"}},

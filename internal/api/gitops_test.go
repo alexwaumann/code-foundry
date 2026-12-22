@@ -152,6 +152,9 @@ func (r slowLaunch) Run(ctx context.Context, _ operation.Cmd) operation.Result {
 	}
 }
 
+// numbered is an operation's ID without what tells one run of the app from another.
+func numbered(id string) string { return "op-" + id[strings.LastIndex(id, "-")+1:] }
+
 // The gitops source carries both stores' operations as one sequence. A client that
 // leaves while a launch runs finds it running in its next snapshot, then sees it end.
 func TestGitOpsEvents(t *testing.T) {
@@ -171,7 +174,7 @@ func TestGitOpsEvents(t *testing.T) {
 				t.Fatalf("stream ended: %v", s.Err())
 			}
 			describe := func(op *v1.GitOp) string {
-				return strings.ToLower(op.GetId() + " " + strings.TrimPrefix(op.GetKind().String(), "GIT_OP_KIND_") + " " + strings.TrimPrefix(op.GetState().String(), "GIT_OP_STATE_"))
+				return strings.ToLower(numbered(op.GetId()) + " " + strings.TrimPrefix(op.GetKind().String(), "GIT_OP_KIND_") + " " + strings.TrimPrefix(op.GetState().String(), "GIT_OP_STATE_"))
 			}
 			switch ev := s.Msg().GetEvent().(type) {
 			case *v1.GitOpsEvent_Snapshot:

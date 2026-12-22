@@ -49,7 +49,7 @@ func TestWrite(t *testing.T) {
 	known := func(typ string) bool {
 		typ = strings.TrimSuffix(typ, "[]")
 		_, ok := mock.Types[typ]
-		return ok || typ == "string" || typ == "number" || typ == "boolean" || typ == "time"
+		return ok || typ == "string" || typ == "number" || typ == "boolean" || typ == "time" || typ == "json"
 	}
 	for _, op := range pageapi.Operations() {
 		if op.Kind == pageapi.Read && !known(mock.Operations[op.Name].Result) {

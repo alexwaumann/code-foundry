@@ -146,7 +146,7 @@ type ActionRunOutputArgs struct {
 
 // ActionRunText is action.run.output's result.
 type ActionRunText struct {
-	Text  string `json:"text" doc:"stdout and stderr together, as printed, with the escape codes for colors if the command writes them to a file."`
+	Text  string `json:"text" doc:"stdout and stderr together, as printed, with the escape codes for colors if the command writes them to a file. It can be \"\"."`
 	Start int    `json:"start" doc:"Where text begins, in bytes since the run started. While it is more than first, read the part before it with before."`
 	End   int    `json:"end" doc:"Where it ends. It moves with everything that the run prints."`
 	First int    `json:"first" doc:"The oldest position that the app still has: the last 64 KiB are kept."`

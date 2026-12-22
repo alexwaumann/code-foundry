@@ -276,8 +276,8 @@ func (rows threadRows) format(removed []*v1.RemovedThread, f *v1.ThreadFilter, n
 		if s.CreatedBy != "" && !tree {
 			line += "  ↳ " + rowCreatorName(s, rows.names)
 		}
-		if o := s.Owner; o != "" {
-			line += "  (" + o + ")"
+		if s.Plugin != "" {
+			line += "  (plugin:" + s.Plugin + ")"
 		}
 		_, _ = fmt.Fprintln(tw, line)
 	}

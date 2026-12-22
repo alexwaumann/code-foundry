@@ -30,12 +30,12 @@ func detailFixture(at time.Time) gh.FullPullRequest {
 		CommitCount: 120,
 		Comments: []gh.Comment{
 			{ID: "IC_1", Kind: gh.CommentIssue, Author: "kim", Body: "why?", CreatedAt: at, URL: "https://c/1"},
-			{ID: "PRR_1", Kind: gh.CommentReview, Author: "kim", ReviewState: "CHANGES_REQUESTED", CreatedAt: at},
+			{ID: "PRR_1", Kind: gh.CommentReview, Author: "kim", ReviewState: "CHANGES_REQUESTED", CreatedAt: at, URL: "https://c/2"},
 		},
 		CommentsTruncated: true,
 		Threads: []gh.ReviewThread{{
 			ID: "PRRT_1", Path: "main.go", Line: 12, Side: "LEFT", Outdated: true, CommentsTruncated: true,
-			Comments: []gh.Comment{{ID: "PRRC_1", Kind: gh.CommentReviewComment, Author: "github-actions", AuthorBot: true, Path: "main.go", Body: "lint", ReviewID: "PRR_9"}},
+			Comments: []gh.Comment{{ID: "PRRC_1", Kind: gh.CommentReviewComment, Author: "github-actions", AuthorBot: true, Path: "main.go", Body: "lint", ReviewID: "PRR_9", URL: "https://c/3"}},
 		}},
 		ThreadsTruncated:   true,
 		LabelsTruncated:    true,

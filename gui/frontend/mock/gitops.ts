@@ -16,6 +16,8 @@ export interface InvokeOut {
   resultJson: string;
   /** InvokeCommandResponse.warnings (thread.new's collision hints). */
   warnings?: string[];
+  /** InvokeCommandResponse.layout_revision: the layout's with the command's change. */
+  layoutRevision?: bigint;
 }
 
 /** What linking pr.create's pull request to the calling thread did ("threadLink" in its JSON). */
@@ -71,6 +73,8 @@ export class MockGitOps {
   private last: GitOp[] = [];
   private lanes = new Map<string, Promise<unknown>>();
   private seq = 0;
+  /** An id is unique across restarts (internal/store/operation journal.go). */
+  private readonly run = Math.random().toString(16).slice(2, 10);
   /** Kinds whose next op fails (the fail control). */
   readonly failNext = new Set<GitOpKind>();
 
@@ -102,7 +106,7 @@ export class MockGitOps {
   submit(kind: GitOpKind, title: string, t: OpTarget, work: () => Outcome, failure: () => Outcome): Promise<GitOp> {
     const now = new Date();
     const op = create(GitOpSchema, {
-      id: `op-${String(++this.seq)}`,
+      id: `op-${this.run}-${String(++this.seq)}`,
       kind,
       state: GitOpState.QUEUED,
       title,

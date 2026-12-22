@@ -38,6 +38,7 @@ export function Lifecycle(props: Omit<EditorProps, "close"> & { now: number; hos
   const [outcome, setOutcome] = useDraft<Recorded | null>("outcome", null);
   const merged = pr.state === "merged";
   const busy = !!actions.busy;
+  const from = pr.head.branch ?? "its branch", into = pr.base.branch ?? "the base branch";
   const Icon = merged ? GitMerge : pr.state === "closed" ? GitPullRequestClosed :
     pr.draft ? GitPullRequestDraft : GitPullRequest;
 
@@ -56,11 +57,11 @@ export function Lifecycle(props: Omit<EditorProps, "close"> & { now: number; hos
         { "": "", running: "Some optional checks are still running.", failing: "Some optional checks have failed." }[optionalChecks(detail)]].filter(Boolean).join(" ");
       prompt(key, {
         kind: "confirm", title: auto ? "Set up auto-merge" : "Merge pull request",
-        subject: target.repo + " #" + target.number, description: pr.head.branch + " at " + commit.sha.slice(0, 7) + " into " + pr.base.branch,
+        subject: target.repo + " #" + target.number, description: from + " at " + commit.sha.slice(0, 7) + " into " + into,
         confirm: "Continue to confirmation", ...(note && { note }),
-        choices: allowed.map(m => ({ id: m, label: methods[m].title, tone: "success", hint: methodHint(m, commit.commits.total, pr.base.branch) })),
+        choices: allowed.map(m => ({ id: m, label: methods[m].title, tone: "success", hint: methodHint(m, commit.commits.total, into) })),
         ...(!auto && { checkbox: { label: "Delete remote branch after merge", disabled: !!keep,
-          hint: keep || "Deletes origin/" + pr.head.branch + ". Local branches and worktrees stay in place." } }),
+          hint: keep || "Deletes origin/" + from + ". Local branches and worktrees stay in place." } }),
       }, { choice: method, checked: !auto && !keep }, answer => {
         // Keep the approved head pinned and recheck live authority and branch protection.
         const latest = current.current;
@@ -124,8 +125,8 @@ export function Lifecycle(props: Omit<EditorProps, "close"> & { now: number; hos
       </ActionMenu>
     </div>
     <h1 className="text-heading" tabIndex={-1}>{pr.title || "#" + pr.number}</h1>
-    <div className="branches muted text-caption" title={pr.base.branch + " ← " + pr.head.branch}>
-      <span>{pr.base.branch}</span><ArrowLeft /><span>{pr.head.branch}</span>
+    <div className="branches muted text-caption" title={into + " ← " + from}>
+      <span>{into}</span><ArrowLeft /><span>{from}</span>
     </div>
     <div className="headline readiness" aria-label="Merge status">
       <div className={"status text-heading " + status.tone}><Icon />{status.title}</div>

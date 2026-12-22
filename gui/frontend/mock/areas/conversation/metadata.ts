@@ -296,7 +296,7 @@ function reportedJson(m: ThreadInit, depth: number | undefined): Record<string, 
   const rec = threadRecord(m);
   return {
     id: m.id ?? "", ...(m.name ? { name: m.name } : {}), status: rec.status, ...(rec.report ? { report: rec.report } : {}),
-    ...(m.createdBy ? { createdBy: m.createdBy } : {}), labels: [...(m.labels ?? [])], costUsd: m.costUsd ?? 0, ...(depth !== undefined ? { depth } : {}),
+    ...(m.createdBy ? { createdByThreadId: m.createdBy } : {}), labels: [...(m.labels ?? [])], costUsd: m.costUsd ?? 0, ...(depth !== undefined ? { depth } : {}),
   };
 }
 

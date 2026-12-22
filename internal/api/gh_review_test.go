@@ -35,7 +35,7 @@ func TestGhSubmitPullRequestReview(t *testing.T) {
 	}{
 		{name: "approve without a body", req: &v1.SubmitPullRequestReviewRequest{RepoSlug: "O/R", Number: 8, Event: approve},
 			want: &v1.SubmitPullRequestReviewResponse{Id: "PRR_8_0", Url: "https://github.com/o/r/pull/8#pullrequestreview-0",
-				State: v1.PullRequestReviewState_PULL_REQUEST_REVIEW_STATE_APPROVED, Author: "octocat", SubmittedAt: at},
+				State: v1.PullRequestReviewState_PULL_REQUEST_REVIEW_STATE_APPROVED, Author: "octocat", SubmittedAt: at, CommitSha: head},
 			wantRec: "review-submit o/r#8 APPROVE "},
 		{name: "of the commit shown", req: &v1.SubmitPullRequestReviewRequest{RepoSlug: "o/r", Number: 9, Event: approve, ExpectedHeadSha: head},
 			want: &v1.SubmitPullRequestReviewResponse{Id: "PRR_9_0", Url: "https://github.com/o/r/pull/9#pullrequestreview-0",
@@ -45,7 +45,7 @@ func TestGhSubmitPullRequestReview(t *testing.T) {
 			code: connect.CodeFailedPrecondition, errHas: "#9 has new commits", wantRec: "review-submit o/r#9 APPROVE  @" + strings.Repeat("c", 40)},
 		{name: "request changes", req: &v1.SubmitPullRequestReviewRequest{RepoSlug: "o/r", Number: 8, Event: changes, Body: " fix x "},
 			want: &v1.SubmitPullRequestReviewResponse{Id: "PRR_8_0", Url: "https://github.com/o/r/pull/8#pullrequestreview-0",
-				State: v1.PullRequestReviewState_PULL_REQUEST_REVIEW_STATE_CHANGES_REQUESTED, Author: "octocat", SubmittedAt: at},
+				State: v1.PullRequestReviewState_PULL_REQUEST_REVIEW_STATE_CHANGES_REQUESTED, Author: "octocat", SubmittedAt: at, CommitSha: head},
 			wantRec: "review-submit o/r#8 REQUEST_CHANGES fix x"},
 		{name: "comment on one's own", req: &v1.SubmitPullRequestReviewRequest{RepoSlug: "o/r", Number: 7, Event: comment, Body: "note"},
 			want: &v1.SubmitPullRequestReviewResponse{Id: "PRR_7_2", Url: "https://github.com/o/r/pull/7#pullrequestreview-2",
@@ -74,7 +74,7 @@ func TestGhSubmitPullRequestReview(t *testing.T) {
 			store, client, b := newGhTestBus(t)
 			store.SetViewer(gh.ViewerState{Authenticated: true, Viewer: &gh.Viewer{Login: "octocat"}})
 			store.SetFullPullRequest("o/r", detailFixture(time.Time{})) // #7 by octocat, two comments
-			store.SetFullPullRequest("o/r", gh.FullPullRequest{PullRequest: gh.PullRequest{ID: "PR_8", Number: 8, Author: "kim", State: gh.PullRequestOpen}})
+			store.SetFullPullRequest("o/r", gh.FullPullRequest{PullRequest: gh.PullRequest{ID: "PR_8", Number: 8, Author: "kim", State: gh.PullRequestOpen, HeadSHA: head}})
 			store.SetFullPullRequest("o/r", gh.FullPullRequest{PullRequest: gh.PullRequest{ID: "PR_9", Number: 9, Author: "kim", State: gh.PullRequestOpen, HeadSHA: head}})
 			store.SetError(tt.storeEr)
 			stream := ghEvents(t, ctx, store, b)

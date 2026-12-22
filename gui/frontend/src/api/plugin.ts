@@ -671,7 +671,7 @@ export function installOutcome(resultJson: string): InstallOutcomeView | null {
     const r = JSON.parse(resultJson) as { plugin?: PluginDetails; changed?: boolean } | null;
     const p = r?.plugin;
     if (!p) return null;
-    return { bundled: p.install?.kind === "bundled", name: p.name, version: p.version, changed: r.changed === true, enabled: p.enabled, needsConsent: p.needsConsent };
+    return { bundled: p.install?.kind === "bundled", name: p.name, version: p.version ?? "", changed: r.changed === true, enabled: p.enabled, needsConsent: p.needsConsent };
   } catch {
     return null;
   }

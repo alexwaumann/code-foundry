@@ -27,6 +27,15 @@ func Encode(result any, what string) (json.RawMessage, error) {
 	return w.Bytes(), nil
 }
 
+// emptyIsSaid is what the doc of a text says if "" is a value of it, as of what somebody wrote. In
+// any other text it stands for "not set", which is left out.
+const emptyIsSaid = `can be ""`
+
+// RefuseUnset has Encode refuse a text that is "" where its doc does not say it can be. The tests
+// that read the records of a whole daemon set it: a page is never to read "" as "not set", but a
+// field forgotten here is no reason to refuse the user's page the rest of the record.
+var RefuseUnset bool
+
 var marshaler = reflect.TypeFor[json.Marshaler]()
 
 // resultWriter writes what encoding/json would, but for the differences Encode names.
@@ -109,6 +118,9 @@ func (w *resultWriter) members(v reflect.Value, at string, first *bool) error {
 		}
 		if least := pageapi.MinOf(f.Tag); least != nil && member.CanInt() && member.Int() < int64(*least) {
 			return pageapi.Errorf(pageapi.Failed, "%s.%s is %d, less than %d", at, name, member.Int(), *least)
+		}
+		if RefuseUnset && member.Kind() == reflect.String && member.Len() == 0 && pageapi.Values(member.Type()) == nil && !strings.Contains(f.Tag.Get("doc"), emptyIsSaid) {
+			return pageapi.Errorf(pageapi.Failed, `%s.%s is "": leave it out (omitempty) when there is none, or say in its doc that it %s`, at, name, emptyIsSaid)
 		}
 		if !*first {
 			w.WriteByte(',')

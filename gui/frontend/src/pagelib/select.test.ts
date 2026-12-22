@@ -49,10 +49,10 @@ describe("the types of select", () => {
 
   it("checks the list of a read against its operation and narrows the data", () => {
     compiled((view, _, signal) => {
-      type Title = PageResult<{ pullRequest: { title: string } }>;
+      type Url = PageResult<{ pullRequest: { url: string } }>;
       const target = { repo: "a/b", number: 1 };
-      expectTypeOf(view.read("pr.detail", target, { select: ["pullRequest.title"] })).resolves.toEqualTypeOf<Title>();
-      expectTypeOf(view.read("pr.detail", target, { signal, select: ["pullRequest.title"] })).resolves.toEqualTypeOf<Title>();
+      expectTypeOf(view.read("pr.detail", target, { select: ["pullRequest.url"] })).resolves.toEqualTypeOf<Url>();
+      expectTypeOf(view.read("pr.detail", target, { signal, select: ["pullRequest.url"] })).resolves.toEqualTypeOf<Url>();
       for (const whole of [view.read("pr.detail", target), view.read("pr.detail", target, { signal })]) {
         expectTypeOf(whole).resolves.toEqualTypeOf<PageResult<PageReads["pr.detail"][1]>>();
       }

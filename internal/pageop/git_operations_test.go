@@ -47,30 +47,31 @@ func TestGitOperationsAreFollowed(t *testing.T) {
 			}()
 			synctest.Wait()
 		}
+		first, second := d.Operations.ID(1), d.Operations.ID(2)
 		f := follow(t, d, map[string]string{
-			"git.operations": `{"project":"p"}`, "git.operation.get": `{"id":"op-2"}`, "git.operation.output": `{"id":"op-2"}`,
+			"git.operations": `{"project":"p"}`, "git.operation.get": `{"id":"` + second + `"}`, "git.operation.output": `{"id":"` + second + `"}`,
 		})
 		f.want("at first", map[string][]string{"git.operations": {`{"items":[]}`}, "git.operation.get": {"not-found: "}, "git.operation.output": {"not-found: "}})
 		start(operation.KindFetch, "p", "/a", nil)
 		start(operation.KindPush, "p", "/a", errors.New("no remote named origin"))
 		f.want("one runs and one waits", map[string][]string{
-			"git.operations":    {`"id":"op-1","kind":"fetch","state":"running"`, `"id":"op-2","kind":"push","state":"queued"`},
+			"git.operations":    {`"id":"` + first + `","kind":"fetch","state":"running"`, `"id":"` + second + `","kind":"push","state":"queued"`},
 			"git.operation.get": {`"state":"queued"`, `"branch":"b"`}, "git.operation.output": {`{"text":""}`},
 		})
 		step <- struct{}{}
 		got := f.want("the first ended", map[string][]string{
 			"git.operations": {`"state":"running"`, `"state":"done"`}, "git.operation.get": {`"state":"running"`}, "git.operation.output": {`{"text":"$ git push\n"}`},
 		})
-		if list := got["git.operations"]; strings.Index(list, "op-2") > strings.Index(list, "op-1") {
+		if list := got["git.operations"]; strings.Index(list, second) > strings.Index(list, first) {
 			t.Errorf("the running one is not first: %s", list)
 		}
 		step <- struct{}{}
 		got = f.want("the second failed", map[string][]string{
-			"git.operations":       {`"id":"op-2"`, `"state":"failed"`, `"summary":"no remote named origin"`},
+			"git.operations":       {`"id":"` + second + `"`, `"state":"failed"`, `"summary":"no remote named origin"`},
 			"git.operation.get":    {`"state":"failed"`, `"endedAt":"`},
 			"git.operation.output": {`{"text":"$ git push\ndone\n"}`},
 		})
-		if strings.Contains(got["git.operations"], "op-1") {
+		if strings.Contains(got["git.operations"], first) {
 			t.Errorf("two that ended in one checkout: %s", got["git.operations"])
 		}
 		start(operation.KindFetch, "q", "/b", nil)
@@ -80,12 +81,12 @@ func TestGitOperationsAreFollowed(t *testing.T) {
 			step <- struct{}{}
 		}
 		f.want("another project's, and things that are opened", nil)
-		for args, want := range map[string]string{`{}`: "op-3", `{"worktree":"/a"}`: "op-2", `{"project":"nope"}`: "not-found: "} {
+		for args, want := range map[string]string{`{}`: d.Operations.ID(3), `{"worktree":"/a"}`: second, `{"project":"nope"}`: "not-found: "} {
 			if got := told(f.m.ReadArtifactResource(t.Context(), "git.operations", args)); !strings.Contains(got, want) {
 				t.Errorf("%s: %s, want %s", args, got, want)
 			}
 		}
-		if got := told(f.m.ReadArtifactResource(t.Context(), "git.operation.get", `{"id":"op-4"}`)); !strings.HasPrefix(got, "not-found: ") {
+		if got := told(f.m.ReadArtifactResource(t.Context(), "git.operation.get", `{"id":"`+d.Operations.ID(4)+`"}`)); !strings.HasPrefix(got, "not-found: ") {
 			t.Errorf("something that was opened: %s", got)
 		}
 		for i := range operation.KeepLast {

@@ -1,6 +1,8 @@
 package operation
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"slices"
 	"strconv"
 	"sync"
@@ -22,6 +24,7 @@ const KeepLast = 100
 type Journal struct {
 	bus *bus.Bus
 	now func() time.Time
+	run string // of the IDs: another one each time the app starts
 
 	mu       sync.Mutex
 	seq      uint64
@@ -37,10 +40,16 @@ func NewJournal(b *bus.Bus, now func() time.Time) *Journal {
 	if now == nil {
 		now = time.Now
 	}
-	j := &Journal{bus: b, now: now}
+	var run [4]byte
+	_, _ = rand.Read(run[:]) // never fails (crypto/rand)
+	j := &Journal{bus: b, now: now, run: hex.EncodeToString(run[:])}
 	j.snap.Store(&Snapshot{})
 	return j
 }
+
+// ID is the ID of the nth operation, from 1. A page can keep one for longer than the app runs, so
+// the count alone would name another operation after a restart.
+func (j *Journal) ID(n uint64) string { return "op-" + j.run + "-" + strconv.FormatUint(n, 10) }
 
 // Snapshot returns the current snapshot. It never returns nil.
 func (j *Journal) Snapshot() *Snapshot { return j.snap.Load() }
@@ -52,7 +61,7 @@ func (j *Journal) Snapshot() *Snapshot { return j.snap.Load() }
 func (j *Journal) add(op Op, enqueue func(*Op) (waits bool, err error)) error {
 	j.mu.Lock()
 	defer j.mu.Unlock()
-	op.ID, op.State, op.QueuedAt = "op-"+strconv.FormatUint(j.seq+1, 10), StateQueued, j.now()
+	op.ID, op.State, op.QueuedAt = j.ID(j.seq+1), StateQueued, j.now()
 	waits, err := enqueue(&op)
 	if err != nil {
 		return err

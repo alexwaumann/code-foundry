@@ -219,6 +219,9 @@ func (p *page) fresh(t *testing.T, skip func(call string) bool) map[string]strin
 			value, err := p.d.run(t, true, "data.read", map[string]any{"resource": name, "args": cmp.Or(args, "{}")})
 			if err != nil {
 				value = readCode(err)
+				if strings.Contains(err.Error(), "omitempty") { // publicrecord.RefuseUnset
+					t.Errorf("%s: %v", call, err)
+				}
 			}
 			mu.Lock()
 			defer mu.Unlock()

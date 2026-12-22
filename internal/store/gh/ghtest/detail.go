@@ -1,6 +1,7 @@
 package ghtest
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"strings"
@@ -32,6 +33,11 @@ func prKey(slug string, number int) (string, error) {
 // is of the pull request as it is now.
 func (s *Store) SetFullPullRequest(slug string, d gh.FullPullRequest) {
 	key, _ := gh.NormalizeSlug(slug)
+	d.PullRequest.Repo = cmp.Or(d.PullRequest.Repo, key)
+	d.PullRequest = known([]gh.PullRequest{d.PullRequest})[0]
+	if d.Now.Number != 0 {
+		d.Now = known([]gh.PullRequest{d.Now})[0]
+	}
 	s.mu.Lock()
 	if s.detail.full == nil {
 		s.detail.full = map[string]gh.FullPullRequest{}

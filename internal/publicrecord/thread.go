@@ -4,6 +4,7 @@
 package publicrecord
 
 import (
+	"encoding/json"
 	"reflect"
 	"slices"
 	"strings"
@@ -19,6 +20,7 @@ import (
 
 // Thread is a thread as thread.get, thread.list and the app's thread events give it.
 func Thread(t *v1.Thread) pageapi.ThreadSummary {
+	plugin, _ := strings.CutPrefix(t.GetOwner(), "plugin:")
 	out := pageapi.ThreadSummary{
 		ID: t.GetId(), ProjectID: t.GetProjectId(), ProjectIDs: t.GetProjectIds(), WorktreePath: t.GetWorktreePath(),
 		Name: t.GetName(), AutoNamed: t.GetAutoNamed(), NameProvisional: t.GetNameProvisional(), Naming: t.GetNaming(),
@@ -36,7 +38,7 @@ func Thread(t *v1.Thread) pageapi.ThreadSummary {
 		CacheExpiresAt: Time(t.GetCacheExpiresAt()), ContextRereadUSD: t.GetContextRereadUsd(),
 		ClaudeSessionID: t.GetClaudeSessionId(), Epoch: t.GetEpoch(), ReseedPending: t.GetReseedPending(), TranscriptMissing: t.GetTranscriptMissing(),
 		ExitCode: t.GetExitCode(), DisconnectReason: Closed[pageapi.DisconnectReason](t.GetDisconnectReason()), Error: t.GetLastError(),
-		PluginEnvStale: t.GetPluginEnvStale(), PluginEnvChange: t.GetPluginEnvChange(), Owner: t.GetOwner(), ResidentName: t.GetResidentName(),
+		PluginEnvStale: t.GetPluginEnvStale(), PluginEnvChange: t.GetPluginEnvChange(), Plugin: plugin, ResidentName: t.GetResidentName(),
 	}
 	for _, c := range t.GetCheckoutPaths() {
 		if c.GetPath() != "" { // else the thread has not recorded it yet
@@ -54,7 +56,7 @@ func Thread(t *v1.Thread) pageapi.ThreadSummary {
 	}
 	if t.GetReportStatus() != 0 {
 		out.Report = &pageapi.ThreadReport{
-			Status: Named[pageapi.ThreadReportStatus](t.GetReportStatus()), Summary: t.GetReportSummary(), Data: t.GetReportData(),
+			Status: Named[pageapi.ThreadReportStatus](t.GetReportStatus()), Summary: t.GetReportSummary(), Data: ReportData(t.GetReportData()),
 			At: Time(t.GetReportAt()), Stale: t.GetReportStale(),
 		}
 	}
@@ -112,6 +114,19 @@ func Time(t *timestamppb.Timestamp) time.Time {
 		return time.Time{}
 	}
 	return t.AsTime()
+}
+
+// ReportData is what a thread reported beside its summary, which the app keeps as the text it was
+// given. That is a JSON object, but one that does not parse is given as a JSON string.
+func ReportData(stored string) json.RawMessage {
+	switch {
+	case stored == "":
+		return nil
+	case json.Valid([]byte(stored)):
+		return json.RawMessage(stored)
+	}
+	s, _ := json.Marshal(stored) // a string always marshals
+	return s
 }
 
 // Named is an enum's value as a page gets it, "" for one that says nothing.
