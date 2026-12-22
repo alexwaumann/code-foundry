@@ -483,3 +483,20 @@ Fix: the test calls `read()` and takes `get()`, so every file is read whatever t
 
 Verified with a `performance.now` that steps 30 ms a call: before, all three cases failed; after, all
 passed.
+
+## PluginSurface "anchors window dialogs to a click" (vitest), 2026-12-22
+
+Sweep: call 8 was never answered, the last post was still the answer to 7 (sweep of 9d50d7a9a).
+The test took 6.9 s there, about 1 s when idle.
+
+Cause: `NativePage` gives a document up 4 s after its mount unless WebKit's own `ready` packet
+came. The tests' `receive` sent only the page's `cf:view:ready`, so any test that took longer
+lost its document midway, and what it sent then reached nobody. Two more limits were in reach:
+the app's ping, 3 s after the page is ready, could be the "last post" in place of an answer, and
+what a click allows ends 2 s after an action.
+
+Fix: `receive` sends WebKit's `ready` before the page's, as the native view does, for every test of
+the file. This test finds each answer by its call, and holds `performance.now`.
+
+Verified with 2.6 s of delay before call 6 and 1.5 s before call 8: before, the sweep's failure
+exactly; after, it passes, and also with 6 s at each.
