@@ -63,12 +63,12 @@ type ThreadListResult struct {
 
 // ProjectListResult is project.list's result.
 type ProjectListResult struct {
-	Projects []ProjectSummary `json:"projects"`
+	Items []ProjectSummary `json:"items"`
 }
 
 // WorkspaceListResult is workspace.list's result.
 type WorkspaceListResult struct {
-	Workspaces []WorkspaceSummary `json:"workspaces"`
+	Items []WorkspaceSummary `json:"items"`
 }
 
 // ThreadRenameArgs are thread.rename's.

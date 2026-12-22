@@ -24,7 +24,7 @@ func (threadCommands) Normalize(a *pageapi.ThreadIDArgs) error { return needID(&
 
 func (p threadCommands) Read(ctx context.Context, a pageapi.ThreadIDArgs) (pageapi.SlashCommandList, error) {
 	res, err := answer(p.Thread.SlashCommands(ctx, connect.NewRequest(&v1.SlashCommandsRequest{ThreadId: a.ID})))
-	return pageapi.SlashCommandList{Commands: slashCommands(res.GetCommands())}, err
+	return pageapi.SlashCommandList{Items: slashCommands(res.GetCommands())}, err
 }
 
 func (p threadCommands) Changes(a pageapi.ThreadIDArgs) []plugin.Change {
@@ -38,7 +38,7 @@ func (builtinCommands) Normalize(*pageapi.None) error { return nil }
 
 func (p builtinCommands) Read(ctx context.Context, _ pageapi.None) (pageapi.BuiltinCommands, error) {
 	res, err := answer(p.Thread.BuiltinSlashCommands(ctx, connect.NewRequest(&v1.BuiltinSlashCommandsRequest{})))
-	return pageapi.BuiltinCommands{Commands: slashCommands(res.GetCommands()), Version: res.GetClaudeCodeVersion()}, err
+	return pageapi.BuiltinCommands{Items: slashCommands(res.GetCommands()), Version: res.GetClaudeCodeVersion()}, err
 }
 
 func slashCommands(list []*v1.SlashCommand) []pageapi.SlashCommand {

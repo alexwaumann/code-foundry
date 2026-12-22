@@ -22,17 +22,17 @@ describe("parsePluginMenu", () => {
     ["null (no plugin)", "null", []],
     [
       "a group with its title and display name missing falls back to the names",
-      JSON.stringify({ groups: [{ plugin: "p", commands: [{ name: "plugin.p.a", arg: "thread" }] }] }),
+      JSON.stringify({ items: [{ plugin: "p", commands: [{ name: "plugin.p.a", arg: "thread" }] }] }),
       [{ plugin: "p", displayName: "p", commands: [{ name: "plugin.p.a", title: "plugin.p.a", confirm: false, arg: "thread", available: true }] }],
     ],
     [
       "a command without its arg is left out, and its group with it",
-      JSON.stringify({ groups: [{ plugin: "p", displayName: "P", commands: [{ name: "plugin.p.a", title: "A" }] }] }),
+      JSON.stringify({ items: [{ plugin: "p", displayName: "P", commands: [{ name: "plugin.p.a", title: "A" }] }] }),
       [],
     ],
     [
       "confirm and available as given",
-      JSON.stringify({ groups: [{ plugin: "p", displayName: "P", commands: [{ name: "plugin.p.a", title: "A", confirm: true, arg: "pr", available: false, reason: "checks" }] }] }),
+      JSON.stringify({ items: [{ plugin: "p", displayName: "P", commands: [{ name: "plugin.p.a", title: "A", confirm: true, arg: "pr", available: false, reason: "checks" }] }] }),
       [{ plugin: "p", displayName: "P", commands: [{ name: "plugin.p.a", title: "A", confirm: true, arg: "pr", available: false }] }],
     ],
   ])("%s", (_, json, want) => {

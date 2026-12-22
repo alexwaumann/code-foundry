@@ -50,7 +50,7 @@ type PublishOwnersArgs struct {
 
 // PublishOwners is project.publish-owners's result.
 type PublishOwners struct {
-	Owners    []PublishOwner `json:"owners" doc:"The user first, then organizations by login."`
+	Items     []PublishOwner `json:"items" doc:"The user first, then organizations by login."`
 	FetchedAt time.Time      `json:"fetchedAt,omitzero" doc:"When the list was asked of GitHub. It is older than 10 minutes only with allowStale."`
 }
 

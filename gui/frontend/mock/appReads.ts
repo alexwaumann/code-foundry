@@ -67,7 +67,7 @@ function settingsGet(world: World, args: Args) {
   const values = snapshot.values as Record<string, string>;
   const asked = keysOf(args);
   return {
-    values: (asked.length ? asked : Object.keys(values).sort()).map((key) => {
+    items: (asked.length ? asked : Object.keys(values).sort()).map((key) => {
       const value = values[key];
       if (value === undefined) throw missing("setting", key);
       return hidden.has(key) ? { key, value: "", hidden: true, set: value !== "" } : { key, value };
@@ -166,8 +166,8 @@ function notificationGet(world: World, args: Args) {
 /** A plugin as plugin.list and plugin.get give it: what last went wrong is its error, its protocol
  * once it ran, and the last dev build that ended at endedAt, with its exit code. */
 function plugins(world: World) {
-  const res = message(ListPluginsResponseSchema, { plugins: world.plugins.list(), ...world.plugins.dirs() });
-  return { ...res, plugins: list(res.plugins).map(({ protocol, ...p }) => renamed({ ...p, ...(protocol ? { protocol } : {}), ...(p.devBuild ? { devBuild: devBuild(p.devBuild as Json) } : {}) }, "lastError", "error")) };
+  const { plugins, ...dirs } = message(ListPluginsResponseSchema, { plugins: world.plugins.list(), ...world.plugins.dirs() });
+  return { ...dirs, items: list(plugins).map(({ protocol, ...p }) => renamed({ ...p, ...(protocol ? { protocol } : {}), ...(p.devBuild ? { devBuild: devBuild(p.devBuild as Json) } : {}) }, "lastError", "error")) };
 }
 
 function devBuild(b: Json): Json {
@@ -178,7 +178,7 @@ function devBuild(b: Json): Json {
 const pluginName = (args: Args) => named(args.name, "a plugin's name");
 
 function installed(world: World, name: string): Json {
-  const found = list(plugins(world).plugins).find((p) => p.name === name);
+  const found = plugins(world).items.find((p) => p.name === name);
   if (!found) throw missing("plugin", name);
   return found;
 }
@@ -216,7 +216,7 @@ function pluginEnvironment(world: World, args: Args) {
   const name = word(args.name);
   if (name) installed(world, name);
   const { environments } = message(PluginEnvironmentResponseSchema, { environments: world.plugins.environment(name) });
-  return { environments: list(environments).map(({ env, ...e }) => ({ ...e, variables: list(env).map((v) => v.key) })) };
+  return { items: list(environments).map(({ env, ...e }) => ({ ...e, variables: list(env).map((v) => v.key) })) };
 }
 
 // ---- All of them --------------------------------------------------------------------
@@ -226,7 +226,7 @@ export const appReads: Record<string, (read: { world: World; args: Args }) => un
   "settings.file": ({ world }) => settingsFile(world),
   "settings.schema": ({ world, args }) => settingsSchema(world, args),
   "backdrop.list": ({ world }) => ({
-    backdrops: list(message(ListBackdropsResponseSchema, { backdrops: world.backdrops.list() }).backdrops).map((b) => ({ ...b, size: Number(b.size) })),
+    items: list(message(ListBackdropsResponseSchema, { backdrops: world.backdrops.list() }).backdrops).map((b) => ({ ...b, size: Number(b.size) })),
   }),
   "backdrop.read": ({ world, args }) => backdropRead(world, args),
 
@@ -254,11 +254,11 @@ export const appReads: Record<string, (read: { world: World; args: Args }) => un
   "skill.installed": ({ world }) => {
     const { installed, ...rest } = message(ListInstalledSkillsResponseSchema, world.skills.list());
     const updated = (s: Json) => renamed(s, "lastUpdated", "updatedAt");
-    return { ...rest, installed: list(installed).map((s) => ({ ...updated(s), ...(s.update ? { update: updated(s.update as Json) } : {}) })) };
+    return { ...rest, items: list(installed).map((s) => ({ ...updated(s), ...(s.update ? { update: updated(s.update as Json) } : {}) })) };
   },
   "skill.registries": ({ world }) => {
     const { registries, ...rest } = message(ListSkillRegistriesResponseSchema, world.skills.registries());
-    return { ...rest, registries: list(registries).map((r) => ({ ...renamed(r, "refreshedAt", "fetchedAt"), url: withoutLogin(r.url), error: withoutLogin(r.error) })) };
+    return { ...rest, items: list(registries).map((r) => ({ ...renamed(r, "refreshedAt", "fetchedAt"), url: withoutLogin(r.url), error: withoutLogin(r.error) })) };
   },
   "skill.search": ({ world, args }) => {
     if (args.tier === "public") throw pageReadRefused("a search is for the tier enterprise or community, or for all of them without one");
@@ -276,7 +276,7 @@ export const appReads: Record<string, (read: { world: World; args: Args }) => un
   "plugin.logs": ({ world, args }) => pluginLogs(world, args),
   "plugin.environment": ({ world, args }) => pluginEnvironment(world, args),
   "plugin.installs": ({ world }) => ({
-    installs: world.plugins.registry.installs.map((i) => ({ ...i, phase: publicWord(PluginInstallPhase[i.phase]), message: withoutLogin(i.message), updatedAt: i.at.toISOString() })),
+    items: world.plugins.registry.installs.map((i) => ({ ...i, phase: publicWord(PluginInstallPhase[i.phase]), message: withoutLogin(i.message), updatedAt: i.at.toISOString() })),
   }),
   "plugin.browse": ({ world }) => message(BrowsePluginsResponseSchema, world.plugins.registry.browse(false)),
   "plugin.menu": ({ world, args }) => pluginMenuList(world, args),

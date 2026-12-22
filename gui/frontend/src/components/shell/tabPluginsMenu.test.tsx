@@ -55,7 +55,7 @@ beforeEach(async () => {
   useUiStore.setState({ selection: { kind: "thread", id: "s-1" } as never });
   daemon.handlers.set("plugin.menu", (inv) => ({
     message: "",
-    resultJson: JSON.stringify({ groups: inv.args.repo === "o/r" && inv.args.number === "7" ? PR_GROUPS : inv.args.thread === "s-1" ? THREAD_GROUPS : [] }),
+    resultJson: JSON.stringify({ items: inv.args.repo === "o/r" && inv.args.number === "7" ? PR_GROUPS : inv.args.thread === "s-1" ? THREAD_GROUPS : [] }),
   }));
   await seedLayout(
     layoutOf([

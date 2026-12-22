@@ -162,7 +162,7 @@ func TestEmberCommands(t *testing.T) {
 	if res := f.invoke(t, "ember.task.list", nil); res.Message != "no open tasks (--all includes done and cancelled ones)" {
 		t.Errorf("open list = %q", res.Message)
 	}
-	if res := f.invoke(t, "ember.task.list", map[string]string{"all": "true"}); len(res.JSON.(command.EmberTaskList).Tasks) != 2 {
+	if res := f.invoke(t, "ember.task.list", map[string]string{"all": "true"}); len(res.JSON.(command.EmberTaskList).Items) != 2 {
 		t.Errorf("all = %+v", res.JSON)
 	}
 	if res := f.invoke(t, "ember.board", nil); !strings.Contains(res.Message, "# Task board") || !strings.Contains(res.Message, "## Done today") {
@@ -235,10 +235,10 @@ func TestEmberCommandsReadOnce(t *testing.T) {
 			return pageapi.EmberState{Enabled: true, ThreadID: fmt.Sprintf("s-answer%d", n), Dir: "/e", Epoch: 2}
 		}, "thread: s-answer1, epoch 2"},
 		{"ember.memory.list", nil, func(n int) any {
-			return pageapi.EmberMemoryListResult{Entries: []pageapi.EmberMemory{{ID: "m-1", Kind: "working", Text: fmt.Sprintf("answer %d", n)}}}
+			return pageapi.EmberMemoryListResult{Items: []pageapi.EmberMemory{{ID: "m-1", Kind: "working", Text: fmt.Sprintf("answer %d", n)}}}
 		}, "m-1 [working] answer 1"},
 		{"ember.task.versions", map[string]string{"id": "t-00000001"}, func(n int) any {
-			return pageapi.EmberVersionListResult{Versions: []pageapi.EmberVersion{{TaskID: "t-00000001", Version: 1, Title: fmt.Sprintf("answer %d", n)}}}
+			return pageapi.EmberVersionListResult{Items: []pageapi.EmberVersion{{TaskID: "t-00000001", Version: 1, Title: fmt.Sprintf("answer %d", n)}}}
 		}, "v1 t-00000001@"},
 		{"ember.request.list", nil, func(n int) any {
 			return pageapi.EmberRequestListResult{Items: []pageapi.EmberRequest{{ID: "r-1", Title: fmt.Sprintf("answer %d", n), TaskIDs: []string{}}}, More: true}

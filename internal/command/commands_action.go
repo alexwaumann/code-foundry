@@ -151,7 +151,7 @@ func RegisterAction(r *Registry, d ActionDeps) error {
 				if err != nil {
 					return Result{}, err
 				}
-				return Result{Message: formatActions(list.Actions, c.ActiveThreadID, names, time.Now()), JSON: list}, nil
+				return Result{Message: formatActions(list.Items, c.ActiveThreadID, names, time.Now()), JSON: list}, nil
 			},
 		},
 		Command{
@@ -404,7 +404,7 @@ func RegisterAction(r *Registry, d ActionDeps) error {
 				if err != nil {
 					return Result{}, err
 				}
-				return Result{Message: formatRuns(runs.Runs, names), JSON: runs}, nil
+				return Result{Message: formatRuns(runs.Items, names), JSON: runs}, nil
 			},
 		},
 		Command{

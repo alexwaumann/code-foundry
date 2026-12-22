@@ -141,6 +141,6 @@ export const fileSearchReads: Readonly<Record<string, Answer>> = {
       } catch { return []; } // one that is gone
     });
     const users = user ? listSkills(world.projects, [], true).filter((s) => s.scope === SkillScope.USER) : [];
-    return { skills: [...of, ...users].filter((s) => !hidden(s.path ?? "")) };
+    return { items: [...of, ...users].filter((s) => !hidden(s.path ?? "")) };
   },
 };

@@ -304,12 +304,12 @@ func (checkoutSkills) Normalize(a *pageapi.CheckoutSkillsArgs) error {
 }
 
 func (p checkoutSkills) Read(ctx context.Context, a pageapi.CheckoutSkillsArgs) (pageapi.CheckoutSkillList, error) {
-	out := pageapi.CheckoutSkillList{Skills: []pageapi.CheckoutSkill{}}
+	out := pageapi.CheckoutSkillList{Items: []pageapi.CheckoutSkill{}}
 	hidden := p.Files.Hidden()
 	add := func(folder string, nested bool, at place) {
 		for _, s := range fsx.ReadSkills(filepath.Join(folder, ".claude"), nested, slog.Default()) {
 			if !hidden(s.Path) {
-				out.Skills = append(out.Skills, pageapi.CheckoutSkill{Name: s.Name, Description: s.Description, Path: s.Path, ProjectID: at.project, Checkout: at.checkout})
+				out.Items = append(out.Items, pageapi.CheckoutSkill{Name: s.Name, Description: s.Description, Path: s.Path, ProjectID: at.project, Checkout: at.checkout})
 			}
 		}
 	}

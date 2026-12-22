@@ -21,7 +21,7 @@ type GitOperationsArgs struct {
 
 // GitOperationsResult is git.operations's result.
 type GitOperationsResult struct {
-	Operations []GitOp `json:"operations" doc:"The ones that run or wait first, in the order they were asked for. Then the last that ended in each checkout, newest first, of at most 100 checkouts."`
+	Items []GitOp `json:"items" doc:"The ones that run or wait first, in the order they were asked for. Then the last that ended in each checkout, newest first, of at most 100 checkouts."`
 }
 
 // GitOperationTarget names one operation.

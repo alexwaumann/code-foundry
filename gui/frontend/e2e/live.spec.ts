@@ -50,7 +50,7 @@ test("threads end to end against the real daemon", async ({ page }) => {
   const created: string[] = [];
   try {
     // (a) A thread created from the CLI shows up in the sidebar, idle.
-    const s1 = cliJson("thread", "new", "--worktree", worktree, "--model", MODEL, "--effort", "medium") as LiveThread;
+    const { thread: s1 } = cliJson("thread", "new", "--worktree", worktree, "--model", MODEL, "--effort", "medium") as { thread: LiveThread };
     created.push(s1.id);
     await test.step("a: CLI-created thread is listed idle", async () => {
       await openApp(page);
@@ -112,7 +112,7 @@ test("threads end to end against the real daemon", async ({ page }) => {
     // "finished" in the CLI; showing the thread in the GUI clears it to idle.
     await test.step("c': an unwatched turn needs attention until viewed", async () => {
       await page.goto("about:blank"); // no GUI attached (thread.new would focus it)
-      const s2 = cliJson("thread", "new", "--worktree", worktree, "--model", MODEL, "--effort", "medium", "--name", "unwatched", "--prompt", "reply with the single word ping") as LiveThread;
+      const { thread: s2 } = cliJson("thread", "new", "--worktree", worktree, "--model", MODEL, "--effort", "medium", "--name", "unwatched", "--prompt", "reply with the single word ping") as { thread: LiveThread };
       created.push(s2.id);
       await expect
         .poll(

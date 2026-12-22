@@ -52,17 +52,17 @@ func TestNotifications(t *testing.T) {
 	d.Notification = bell{}
 	m := manager(t, d)
 	list := read[pageapi.Notifications](t, m, "notification.list", `{}`)
-	if len(list.Notifications) != 1 || list.Unseen != 1 || list.Closed != nil {
+	if len(list.Items) != 1 || list.Unseen != 1 || list.Closed != nil {
 		t.Fatalf("the open ones = %+v", list)
 	}
-	equal(t, "the buttons", list.Notifications[0].Actions, []pageapi.NotificationAction{
+	equal(t, "the buttons", list.Items[0].Actions, []pageapi.NotificationAction{
 		{Label: "Run", Resolves: true, Kind: "command", Command: "demo.run", Args: []pageapi.NameValue{{Name: "a", Value: "1"}, {Name: "b", Value: "2"}}},
 		{Label: "Tell", Kind: "send", Args: []pageapi.NameValue{}, ThreadID: "t", Text: "go on"},
 		{Label: "Begin", Kind: "start", Args: []pageapi.NameValue{}, Prompt: "fix it", ProjectID: "p"},
 		{Label: "Look", Kind: "open", Args: []pageapi.NameValue{}, URL: "https://example.com"},
 		{Label: "Later", Kind: "other", Args: []pageapi.NameValue{}},
 	})
-	equal(t, "notification.get", read[pageapi.Notification](t, m, "notification.get", `{"id":"n1"}`), list.Notifications[0])
+	equal(t, "notification.get", read[pageapi.Notification](t, m, "notification.get", `{"id":"n1"}`), list.Items[0])
 	// Two pages of the closed ones, the second after the first's next.
 	var ids []string
 	args := `{"closed":2}`
@@ -157,9 +157,9 @@ func TestNotificationListIsOneMoment(t *testing.T) {
 	d := deps()
 	d.Notification = api.NewNotification(&changingBell{Store: s, t: t, at: 1, id: ids[0]})
 	list := read[pageapi.Notifications](t, manager(t, d), "notification.list", `{"closed":10}`)
-	onceEach(t, ids, list.Notifications, list.Closed.Items)
-	if len(list.Notifications) == 2 && list.Unseen != 2 || len(list.Notifications) == 1 && list.Unseen != 1 {
-		t.Errorf("%d shown, %d unseen", len(list.Notifications), list.Unseen)
+	onceEach(t, ids, list.Items, list.Closed.Items)
+	if len(list.Items) == 2 && list.Unseen != 2 || len(list.Items) == 1 && list.Unseen != 1 {
+		t.Errorf("%d shown, %d unseen", len(list.Items), list.Unseen)
 	}
 }
 
@@ -194,9 +194,9 @@ func TestNotificationListAllIsOneMoment(t *testing.T) {
 		t.Fatal(err)
 	}
 	out := res.JSON.(pageapi.Notifications)
-	onceEach(t, ids, out.Notifications, out.Closed.Items)
-	if len(out.Notifications) != 0 || out.Closed.Total != int32(len(ids)) {
-		t.Errorf("%d shown, %d closed of %d", len(out.Notifications), len(out.Closed.Items), out.Closed.Total)
+	onceEach(t, ids, out.Items, out.Closed.Items)
+	if len(out.Items) != 0 || out.Closed.Total != int32(len(ids)) {
+		t.Errorf("%d shown, %d closed of %d", len(out.Items), len(out.Closed.Items), out.Closed.Total)
 	}
 	if strings.Count(res.Message, "dismissed") != len(ids) {
 		t.Errorf("the table has %d dismissed, want %d", strings.Count(res.Message, "dismissed"), len(ids))

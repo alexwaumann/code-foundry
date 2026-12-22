@@ -410,7 +410,7 @@
     "ActionListResult": {
       "fields": [
         {
-          "name": "actions",
+          "name": "items",
           "type": "ProjectAction[]"
         }
       ]
@@ -561,7 +561,7 @@
     "ActionRunsResult": {
       "fields": [
         {
-          "name": "runs",
+          "name": "items",
           "type": "ActionRun[]"
         }
       ]
@@ -743,7 +743,7 @@
     "Backdrops": {
       "fields": [
         {
-          "name": "backdrops",
+          "name": "items",
           "type": "Backdrop[]"
         }
       ]
@@ -778,7 +778,7 @@
     "BranchPullRequests": {
       "fields": [
         {
-          "name": "pullRequests",
+          "name": "items",
           "type": "PullRequest[]"
         },
         {
@@ -796,7 +796,7 @@
     "BuiltinCommands": {
       "fields": [
         {
-          "name": "commands",
+          "name": "items",
           "type": "SlashCommand[]"
         },
         {
@@ -1090,7 +1090,7 @@
     "CheckoutSkillList": {
       "fields": [
         {
-          "name": "skills",
+          "name": "items",
           "type": "CheckoutSkill[]"
         }
       ]
@@ -1737,7 +1737,7 @@
     "EditorListResult": {
       "fields": [
         {
-          "name": "editors",
+          "name": "items",
           "type": "EditorApp[]"
         }
       ]
@@ -1762,7 +1762,7 @@
     "EmberArchiveListResult": {
       "fields": [
         {
-          "name": "archives",
+          "name": "items",
           "type": "EmberArchive[]"
         }
       ]
@@ -2081,7 +2081,7 @@
     "EmberMemoryListResult": {
       "fields": [
         {
-          "name": "entries",
+          "name": "items",
           "type": "EmberMemory[]"
         }
       ]
@@ -2741,7 +2741,7 @@
     "EmberVersionListResult": {
       "fields": [
         {
-          "name": "versions",
+          "name": "items",
           "type": "EmberVersion[]"
         }
       ]
@@ -3155,7 +3155,7 @@
     "GitHubRepositories": {
       "fields": [
         {
-          "name": "repositories",
+          "name": "items",
           "type": "GitHubRepository[]"
         }
       ]
@@ -3299,7 +3299,7 @@
     "GitOperationsResult": {
       "fields": [
         {
-          "name": "operations",
+          "name": "items",
           "type": "GitOp[]"
         }
       ]
@@ -3525,7 +3525,7 @@
     "InstalledSkills": {
       "fields": [
         {
-          "name": "installed",
+          "name": "items",
           "type": "InstalledSkill[]"
         },
         {
@@ -3739,7 +3739,7 @@
     "MarketplaceList": {
       "fields": [
         {
-          "name": "registries",
+          "name": "items",
           "type": "Marketplace[]"
         },
         {
@@ -4077,7 +4077,7 @@
     "Notifications": {
       "fields": [
         {
-          "name": "notifications",
+          "name": "items",
           "type": "Notification[]"
         },
         {
@@ -4258,7 +4258,7 @@
     "PendingRequests": {
       "fields": [
         {
-          "name": "requests",
+          "name": "items",
           "type": "PendingRequest[]"
         }
       ]
@@ -4640,7 +4640,7 @@
     "PluginEnvironmentList": {
       "fields": [
         {
-          "name": "environments",
+          "name": "items",
           "type": "PluginEnvironment[]"
         }
       ]
@@ -4701,7 +4701,7 @@
     "PluginInstallList": {
       "fields": [
         {
-          "name": "installs",
+          "name": "items",
           "type": "PluginInstall[]"
         }
       ]
@@ -4861,7 +4861,7 @@
     "PluginMenuList": {
       "fields": [
         {
-          "name": "groups",
+          "name": "items",
           "type": "PluginMenuGroup[]"
         }
       ]
@@ -5175,7 +5175,7 @@
     "Plugins": {
       "fields": [
         {
-          "name": "plugins",
+          "name": "items",
           "type": "PluginDetails[]"
         },
         {
@@ -5243,7 +5243,7 @@
     "ProjectListResult": {
       "fields": [
         {
-          "name": "projects",
+          "name": "items",
           "type": "ProjectSummary[]"
         }
       ]
@@ -5412,7 +5412,7 @@
     "PublishOwners": {
       "fields": [
         {
-          "name": "owners",
+          "name": "items",
           "type": "PublishOwner[]"
         },
         {
@@ -6142,7 +6142,7 @@
     "RemovedThreads": {
       "fields": [
         {
-          "name": "threads",
+          "name": "items",
           "type": "RemovedThread[]"
         }
       ]
@@ -6351,7 +6351,7 @@
     "ReviewerCandidates": {
       "fields": [
         {
-          "name": "candidates",
+          "name": "items",
           "type": "ReviewerCandidate[]"
         }
       ]
@@ -6519,7 +6519,7 @@
     "SearchHistory": {
       "fields": [
         {
-          "name": "entries",
+          "name": "items",
           "type": "SearchEntry[]"
         }
       ]
@@ -6940,7 +6940,7 @@
     "SettingValues": {
       "fields": [
         {
-          "name": "values",
+          "name": "items",
           "type": "SettingValue[]"
         }
       ]
@@ -7139,7 +7139,7 @@
     "SlashCommandList": {
       "fields": [
         {
-          "name": "commands",
+          "name": "items",
           "type": "SlashCommand[]"
         }
       ]
@@ -7348,7 +7348,7 @@
     "TerminalListResult": {
       "fields": [
         {
-          "name": "terminals",
+          "name": "items",
           "type": "Terminal[]"
         }
       ]
@@ -7872,7 +7872,7 @@
     "ThreadAgentList": {
       "fields": [
         {
-          "name": "agents",
+          "name": "items",
           "type": "ThreadAgent[]"
         }
       ]
@@ -8715,7 +8715,7 @@
     "ThreadSubscriptionList": {
       "fields": [
         {
-          "name": "subscriptions",
+          "name": "items",
           "type": "ThreadSubscription[]"
         }
       ]
@@ -9798,7 +9798,7 @@
     "WorkspaceListResult": {
       "fields": [
         {
-          "name": "workspaces",
+          "name": "items",
           "type": "WorkspaceSummary[]"
         }
       ]

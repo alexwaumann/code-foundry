@@ -58,9 +58,9 @@ it("pages through a conversation in both directions", async () => {
 
 it("says what a thread waits for, of one and of all", async () => {
   const { id, read } = reads("permission");
-  const { requests } = await read<PendingRequests>("thread.pending", { id });
+  const { items: requests } = await read<PendingRequests>("thread.pending", { id });
   expect(requests).toMatchObject([{ threadId: id, kind: "permission", summary: expect.stringMatching(/./) as string }]);
-  expect((await read<PendingRequests>("thread.pending")).requests).toContainEqual(requests[0]);
+  expect((await read<PendingRequests>("thread.pending")).items).toContainEqual(requests[0]);
 });
 
 it("gives a watch what concerns it", async () => {

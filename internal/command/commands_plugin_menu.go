@@ -46,7 +46,7 @@ func RegisterPluginMenu(r *Registry) error {
 			if err != nil {
 				return Result{}, err
 			}
-			return Result{Message: formatPluginMenu(list.Groups), JSON: list}, nil
+			return Result{Message: formatPluginMenu(list.Items), JSON: list}, nil
 		},
 	})
 }

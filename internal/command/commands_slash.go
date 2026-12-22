@@ -50,7 +50,7 @@ func RegisterSlash(r *Registry, b SlashBackend) error {
 				return Result{}, err
 			}
 			// The text and --json (as thread.commands reads it) of one answer.
-			return Result{Message: FormatSlashCommands(res.Msg.GetCommands()), JSON: pageapi.SlashCommandList{Commands: publicrecord.SlashCommands(res.Msg.GetCommands())}}, nil
+			return Result{Message: FormatSlashCommands(res.Msg.GetCommands()), JSON: pageapi.SlashCommandList{Items: publicrecord.SlashCommands(res.Msg.GetCommands())}}, nil
 		},
 	})
 }

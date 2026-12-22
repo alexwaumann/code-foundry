@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/alexwaumann/code-foundry/internal/command"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // report takes a problem: the declaration and what to write instead.
@@ -84,6 +85,7 @@ var rules = []rule{
 	{name: "flag-pair", check: flagPairs},
 	{name: "thing-first", check: thingFirst},
 	{name: "list-bare", check: bareLists},
+	{name: "list-named", check: namedLists},
 	{name: "list-cut", check: cutLists},
 	{name: "list-items", check: pagedLists},
 	{name: "list-absent", check: eachField(func(t object, m member, r report) {
@@ -327,6 +329,45 @@ func bareLists(c contract, r report) {
 	}
 	for _, v := range c.commands {
 		check(v.decl, "the --json of "+v.name, v.json)
+	}
+}
+
+// aboutLists are the fields that tell something of the list beside them.
+var aboutLists = []string{"total", "error", "fetchedAt", "readAt", "refreshing", "etag"}
+
+// namedLists finds a result that is one list, always whole, under another name than items (one that
+// is cut is list-items' to find): that of a <thing>.list, and any with nothing in it but the list
+// and what is about it. A result with several lists names each, and one with facts of its own
+// (thread.mcp's checked) is a record that has a list.
+func namedLists(c contract, r report) {
+	check := func(at decl, what, name string, t reflect.Type) {
+		if t != nil && t.Kind() == reflect.Pointer {
+			t = t.Elem()
+		}
+		if t == nil || t.Kind() != reflect.Struct {
+			return
+		}
+		var lists []string
+		alone := true
+		for _, f := range pageapi.Fields(t) {
+			if slices.Contains([]string{"more", "next", "before", "after"}, f.Name) {
+				return
+			}
+			if kindOf(f.Type) == list {
+				lists = append(lists, f.Name)
+			} else if !slices.Contains(aboutLists, f.Name) {
+				alone = false
+			}
+		}
+		if len(lists) == 1 && lists[0] != "items" && (alone || strings.HasSuffix(name, ".list")) {
+			r(at, "%s is a list in %s; give it in items", what, lists[0])
+		}
+	}
+	for _, op := range c.operations {
+		check(op.decl, "the result of "+op.name, op.name, op.result)
+	}
+	for _, v := range c.commands {
+		check(v.decl, "the --json of "+v.name, v.name, v.json)
 	}
 }
 

@@ -455,7 +455,7 @@ export const commands: AreaCommands = (world) => {
     verb("plugin.wakes", {
       run: async (_ctx, a) => {
         const name = (a.name ?? "").trim();
-        const { plugins: list } = await world.operationResult("plugin.list") as Plugins;
+        const { items: list } = await world.operationResult("plugin.list") as Plugins;
         const mine = name ? list.filter((p) => p.name === name) : list;
         if (name && mine.length === 0) throw new CommandError("invalid", `no plugin ${JSON.stringify(name)} (code-foundry plugin list)`);
         const sources = mine.flatMap((p) => wakeSourceJson(p));
@@ -482,8 +482,8 @@ export const commands: AreaCommands = (world) => {
           }
           args = { repo: item.slice(0, item.lastIndexOf("#")), number: Number(a.number) };
         }
-        const list = await world.operationResult("plugin.menu", args) as { groups: PluginMenuGroupJSON[] };
-        return out(formatPluginMenu(list.groups), list);
+        const list = await world.operationResult("plugin.menu", args) as { items: PluginMenuGroupJSON[] };
+        return out(formatPluginMenu(list.items), list);
       },
     }),
     verb("plugin.copy", {
@@ -510,12 +510,12 @@ export const commands: AreaCommands = (world) => {
       run: async (ctx, a) => {
         const name = a.name ?? "";
         const hide = callerUnnamed(ctx);
-        const { terminals: all } = await world.operationResult("terminal.list") as TerminalListResult;
+        const { items: all } = await world.operationResult("terminal.list") as TerminalListResult;
         const terminals = [...world.terms.values()]
           .filter((t) => t.labels.kind === "plugin" && t.labels.plugin === name)
           .map((t) => world.terminalMsg(t))
           .map((t) => (hide ? { ...t, foreground: "", lastCommand: "" } : t));
-        return out(formatPluginTerminals(name, terminals), { terminals: all.filter((t) => t.plugin === name) });
+        return out(formatPluginTerminals(name, terminals), { items: all.filter((t) => t.plugin === name) });
       },
     }),
     verb("plugin.open", { run: (ctx, a) => Promise.resolve(plugins.openPluginTab(ctx, a)) }),
@@ -562,7 +562,7 @@ export const commands: AreaCommands = (world) => {
       run: async (_ctx, a) => {
         const check = yes(a, "check");
         const updates = await plugins.update(a.name ?? "", check);
-        const { plugins: list } = await world.operationResult("plugin.list") as Plugins;
+        const { items: list } = await world.operationResult("plugin.list") as Plugins;
         const waiting = list
           .filter((p) => p.state === "incompatible" && !p.dev && (!a.name || p.name === a.name) && !updates.some((u) => u.name === p.name))
           .map((p) => `${p.error ?? ""}${p.needsUpdate === "plugin" ? "; no version for this one is available yet" : ""}`);

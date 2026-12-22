@@ -24,7 +24,7 @@ it("turns a page's times into milliseconds, and its next into the offset only wh
 });
 
 it("lists previous chats from archives", async () => {
-  replies({ archives: [{ id: "r1", at: "2026-12-17T15:30:00Z", messages: 3 }] });
+  replies({ items: [{ id: "r1", at: "2026-12-17T15:30:00Z", messages: 3 }] });
   expect(await listEmberArchives()).toEqual([{ id: "r1", atMs: Date.parse("2026-12-17T15:30:00Z"), messages: 3 }]);
 });
 

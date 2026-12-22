@@ -84,7 +84,7 @@ export interface LiveProject {
 }
 
 export function listProjects(): LiveProject[] {
-  return (cliJson("project", "list") as { projects?: LiveProject[] }).projects ?? [];
+  return (cliJson("project", "list") as { items?: LiveProject[] }).items ?? [];
 }
 
 /** The id of the registered project at dir ("" when none). */
@@ -102,7 +102,7 @@ export function liveProject(): LiveProject {
 
 /** A workspace by name, with its projects in member order. */
 export function liveWorkspace(name: string): { workspace: { id: string; name: string }; members: LiveProject[] } {
-  const w = ((cliJson("workspace", "list") as { workspaces?: { id: string; name: string; members?: string[] }[] }).workspaces ?? []).find((x) => x.name === name);
+  const w = ((cliJson("workspace", "list") as { items?: { id: string; name: string; members?: string[] }[] }).items ?? []).find((x) => x.name === name);
   if (!w) throw new Error(`no workspace ${name} (docs/notes/live-e2e.md)`);
   const projects = listProjects();
   const members = (w.members ?? []).flatMap((id) => projects.filter((p) => p.id === id));
@@ -123,7 +123,7 @@ export interface LiveThread {
 
 /** Every thread, archived ones too. */
 export function listThreads(): LiveThread[] {
-  return (cliJson("thread", "list", "--archived", "--limit", "0") as { threads?: LiveThread[] }).threads ?? [];
+  return (cliJson("thread", "list", "--archived", "--limit", "0") as { items?: LiveThread[] }).items ?? [];
 }
 
 export function threadInfo(id: string): LiveThread | undefined {

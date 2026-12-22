@@ -163,7 +163,7 @@ type pluginData struct {
 }
 
 func (d pluginData) ReadData(context.Context, command.DataRequest) (json.RawMessage, error) {
-	js, err := json.Marshal(pageapi.Plugins{Plugins: d.plugins})
+	js, err := json.Marshal(pageapi.Plugins{Items: d.plugins})
 	return js, errors.Join(d.err, err)
 }
 

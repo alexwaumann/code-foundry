@@ -38,9 +38,9 @@ export function menuItemOf(world: World, args: Args): MenuItem {
 }
 
 /** plugin.menu's result. */
-export function pluginMenuList(world: World, args: Args): { groups: PluginMenuGroupJSON[] } {
+export function pluginMenuList(world: World, args: Args): { items: PluginMenuGroupJSON[] } {
   const { menu, item } = menuItemOf(world, args);
-  return { groups: world.plugins.menu(menu, item) };
+  return { items: world.plugins.menu(menu, item) };
 }
 
 /** Manager.menuContext: the thread's with its place, the pull request's alone. */

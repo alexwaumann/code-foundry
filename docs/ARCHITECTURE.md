@@ -2455,9 +2455,14 @@ its word table, with the reason beside it, so that the next name like it is judg
   both ways, as a conversation is from its end back and from an item on, has `before` and `after`
   in place of `more` and `next`: each is there when there are more at its end, and the call takes
   it under the same name. One blob that was cut by its size says `truncated`.
-* **A result is never a bare list** (`list-bare`): it is an object with the list as `items`, since
-  an array can gain nothing, not even that there is more of it. A field that is a list, always
-  whole, is an array.
+* **A result that is one list has it in `items`** (`list-named`), also a list that is always whole:
+  who can go through one of them can go through each, and it stays so when one is cut short
+  later. It is an object, never a bare list (`list-bare`), since an array can gain nothing, not even
+  that there is more of it. What is about the list stands beside `items` (`unseen` of
+  `notification.list`, `pluginsDir` of `plugin.list`). A result with several lists names each for what
+  is in it (`theme.list`, `ember.followup.list`), and so does a record that has a list among its facts
+  (`servers` of `thread.mcp`, whose first fact is whether Claude has told them; `entries` of
+  `memory.get`, beside its limits). A field that is a list, always whole, is an array.
 * **A yes/no flag that is given is a value.** `--open=false` closes, however often it is said; only
   a call without the flag toggles, where a verb toggles at all. So one yes/no is one flag, never two
   for its two sides (`flag-pair`): with `--close` beside `--open`, nobody can guess what

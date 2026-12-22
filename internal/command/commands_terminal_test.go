@@ -250,7 +250,7 @@ func TestTerminalList(t *testing.T) {
 	two := 2
 	// Each read answers another folder for t-1: the text and --json show the one read.
 	data := changingData(reg, "terminal.list", func(n int) any {
-		return pageapi.TerminalListResult{Terminals: []pageapi.Terminal{
+		return pageapi.TerminalListResult{Items: []pageapi.Terminal{
 			{ID: "t-1", Cwd: "/src/app/sub", LiveCwd: fmt.Sprintf("/src/app/sub%d", n), State: "running",
 				Labels: []pageapi.TerminalLabel{{Name: "kind", Value: "shell"}, {Name: "project", Value: "r1"}, {Name: "worktree", Value: "/src/app"}}},
 			{ID: "t-3", Cwd: "/home", LiveCwd: "/home/src", State: "running", Busy: true, Labels: []pageapi.TerminalLabel{{Name: "kind", Value: "shell"}}},

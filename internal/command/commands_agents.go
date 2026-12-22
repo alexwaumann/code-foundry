@@ -55,7 +55,7 @@ func RegisterAgents(r *Registry, b AgentsBackend, e Emitter) error {
 				if err != nil {
 					return Result{}, err
 				}
-				return Result{Message: FormatAgents(list.Agents, time.Now()), JSON: list}, nil
+				return Result{Message: FormatAgents(list.Items, time.Now()), JSON: list}, nil
 			},
 		},
 	)

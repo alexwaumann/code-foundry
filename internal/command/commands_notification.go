@@ -201,7 +201,7 @@ func RegisterNotification(r *Registry, d NotificationDeps) error {
 					}
 					return Result{Message: formatNotifications(ns, now())}, nil
 				}
-				ns := out.Notifications
+				ns := out.Items
 				if out.Closed != nil {
 					ns = append(slices.Clone(ns), out.Closed.Items...)
 				}

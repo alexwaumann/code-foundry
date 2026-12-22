@@ -161,7 +161,7 @@ func TestSearchReadsOnce(t *testing.T) {
 		want string
 	}{
 		{"search.recent", nil, func(n int) any {
-			return pageapi.SearchHistory{Entries: []pageapi.SearchEntry{{ID: "q-1", Mode: "agent", Query: fmt.Sprintf("answer %d", n),
+			return pageapi.SearchHistory{Items: []pageapi.SearchEntry{{ID: "q-1", Mode: "agent", Query: fmt.Sprintf("answer %d", n),
 				Status: "cancelled", Unseen: true, Hits: []pageapi.SearchHit{}, Steps: []pageapi.SearchStep{}}}}
 		}, "answer 1 (stopped*, 0 hits)"},
 		{"search.get", map[string]string{"id": "q-1"}, func(n int) any {

@@ -50,7 +50,7 @@ func TestGitOperationsAreFollowed(t *testing.T) {
 		f := follow(t, d, map[string]string{
 			"git.operations": `{"project":"p"}`, "git.operation.get": `{"id":"op-2"}`, "git.operation.output": `{"id":"op-2"}`,
 		})
-		f.want("at first", map[string][]string{"git.operations": {`{"operations":[]}`}, "git.operation.get": {"not-found: "}, "git.operation.output": {"not-found: "}})
+		f.want("at first", map[string][]string{"git.operations": {`{"items":[]}`}, "git.operation.get": {"not-found: "}, "git.operation.output": {"not-found: "}})
 		start(operation.KindFetch, "p", "/a", nil)
 		start(operation.KindPush, "p", "/a", errors.New("no remote named origin"))
 		f.want("one runs and one waits", map[string][]string{
@@ -93,7 +93,7 @@ func TestGitOperationsAreFollowed(t *testing.T) {
 			step <- struct{}{}
 		}
 		f.want("others took its place", map[string][]string{
-			"git.operations": {`{"operations":[]}`}, "git.operation.get": {"not-found: "}, "git.operation.output": {"not-found: "},
+			"git.operations": {`{"items":[]}`}, "git.operation.get": {"not-found: "}, "git.operation.output": {"not-found: "},
 		})
 	})
 }

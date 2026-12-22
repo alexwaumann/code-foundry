@@ -418,7 +418,7 @@ func TestNotificationListAll(t *testing.T) {
 		if page.More {
 			page.Next = strconv.Itoa(end)
 		}
-		return pageapi.Notifications{Notifications: []pageapi.Notification{}, Closed: page}, nil
+		return pageapi.Notifications{Items: []pageapi.Notification{}, Closed: page}, nil
 	})
 	res, err := r.Invoke(context.Background(), command.Context{}, "notification.list", map[string]string{"all": "true"})
 	if err != nil {

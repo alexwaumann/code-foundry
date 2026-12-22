@@ -409,7 +409,7 @@ export function terminalCommands(world: World): CommandEntry[] {
         // One read, which the text shows and the JSON is. It has no command lines, so the text says only whether something runs.
         const list = (await world.operationResult("terminal.list")) as TerminalListResult;
         const rows = [["ID", "STATE", "CWD", "BUSY", "LABELS"]];
-        for (const t of list.terminals) {
+        for (const t of list.items) {
           const state = t.state === "exited" && t.exitCode !== undefined ? `exited ${String(t.exitCode)}` : t.state;
           const labels = t.labels.length === 0 ? "-" : t.labels.map((l) => `${l.name}=${l.value}`).join(" ");
           rows.push([t.id, state, t.liveCwd || t.cwd, t.busy ? "yes" : "-", labels]);

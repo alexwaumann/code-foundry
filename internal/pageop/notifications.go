@@ -41,7 +41,7 @@ func (n notificationList) Read(ctx context.Context, a pageapi.NotificationListAr
 	}
 	snap := res.GetSnapshot()
 	out.Unseen, out.TimeSensitive = snap.GetUnseen(), snap.GetTimeSensitive()
-	if out.Notifications, err = notificationRecords(snap.GetNotifications()); err != nil {
+	if out.Items, err = notificationRecords(snap.GetNotifications()); err != nil {
 		return out, err
 	}
 	if a.Closed == 0 {

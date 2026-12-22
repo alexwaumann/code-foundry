@@ -1132,7 +1132,7 @@ export type OfferedActionSource = "none" | "thread" | "project" | "first";
 /** ActionListResult is action.list's result. */
 export interface ActionListResult {
   /** By project, then in the order the user gave them. */
-  actions: ProjectAction[];
+  items: ProjectAction[];
 }
 
 /** ActionRunTarget names one run. */
@@ -1184,13 +1184,13 @@ export interface ActionRunText {
 
 /** ActionRunsResult is action.runs's result. */
 export interface ActionRunsResult {
-  runs: ActionRun[];
+  items: ActionRun[];
 }
 
 /** Backdrops is backdrop.list's result. */
 export interface Backdrops {
   /** Oldest first. */
-  backdrops: Backdrop[];
+  items: Backdrop[];
 }
 
 /** Backdrop is a picture the user added. */
@@ -1225,7 +1225,7 @@ export interface BackdropPart {
 /** CheckoutSkillList is checkout.skills's result. */
 export interface CheckoutSkillList {
   /** By checkout, then the user's, each by name. */
-  skills: CheckoutSkill[];
+  items: CheckoutSkill[];
 }
 
 /** CheckoutSkill is a skill or a command. */
@@ -1386,7 +1386,7 @@ export interface AppIcon {
 
 /** EditorListResult is editor.list's result. */
 export interface EditorListResult {
-  editors: EditorApp[];
+  items: EditorApp[];
 }
 
 /** EditorApp is an installed editor. */
@@ -1401,7 +1401,7 @@ export interface EditorApp {
 
 /** EmberArchiveListResult is ember.archive.list's result. */
 export interface EmberArchiveListResult {
-  archives: EmberArchive[];
+  items: EmberArchive[];
 }
 
 /** EmberArchive is a chat from before a reset. */
@@ -1629,7 +1629,7 @@ export type EmberFollowUpAction = "create" | "move" | "cancel";
 
 /** EmberMemoryListResult is ember.memory.list's result. */
 export interface EmberMemoryListResult {
-  entries: EmberMemory[];
+  items: EmberMemory[];
 }
 
 /** EmberMemory is one thing that Ember remembers. */
@@ -1907,7 +1907,7 @@ export interface GitFileVersion {
 
 /** EmberVersionListResult is ember.task.versions's result. */
 export interface EmberVersionListResult {
-  versions: EmberVersion[];
+  items: EmberVersion[];
 }
 
 /** EmberVersion is a saved result of a task. */
@@ -2294,7 +2294,7 @@ export interface GitOperationLog {
 /** GitOperationsResult is git.operations's result. */
 export interface GitOperationsResult {
   /** The ones that run or wait first, in the order they were asked for. Then the last that ended in each checkout, newest first, of at most 100 checkouts. */
-  operations: GitOp[];
+  items: GitOp[];
 }
 
 /**
@@ -2553,7 +2553,7 @@ export type NotificationStatus = "shown" | "snoozed" | "scheduled" | "dismissed"
 /** Notifications is notification.list's result. */
 export interface Notifications {
   /** Those shown first: the time-sensitive ones, then the newest. Then those that come later, the next one first. */
-  notifications: Notification[];
+  items: Notification[];
   /** How many are shown that the user has not seen. */
   unseen: number;
   /** How many of those shown are time-sensitive. */
@@ -2650,7 +2650,7 @@ export interface PluginRegistry {
 /** PluginEnvironmentList is plugin.environment's result. */
 export interface PluginEnvironmentList {
   /** By plugin. Empty for a plugin that adds nothing. */
-  environments: PluginEnvironment[];
+  items: PluginEnvironment[];
 }
 
 /** PluginEnvironment is what one plugin adds to new threads. */
@@ -2843,7 +2843,7 @@ export type PluginDevBuildState = "running" | "done" | "failed";
 /** PluginInstallList is plugin.installs' result. */
 export interface PluginInstallList {
   /** The one that moved last first. */
-  installs: PluginInstall[];
+  items: PluginInstall[];
 }
 
 /** PluginInstall is one install or update. */
@@ -2868,7 +2868,7 @@ export type PluginInstallPhase = "resolving" | "downloading" | "verifying" | "ex
 /** Plugins is plugin.list's result. */
 export interface Plugins {
   /** By name. */
-  plugins: PluginDetails[];
+  items: PluginDetails[];
   /** Where they are installed. */
   pluginsDir: string;
   /** Where each has a folder of its own for its data. */
@@ -2911,7 +2911,7 @@ export type PluginLogLevel = "debug" | "info" | "warn" | "error";
 /** PluginMenuList is plugin.menu's result. */
 export interface PluginMenuList {
   /** One for each plugin that offers a command here, by display name. */
-  groups: PluginMenuGroup[];
+  items: PluginMenuGroup[];
 }
 
 /**
@@ -2945,7 +2945,7 @@ export type MergeMethod = "merge" | "squash" | "rebase";
 
 /** BranchPullRequests is pr.branch's result. */
 export interface BranchPullRequests {
-  pullRequests: PullRequest[];
+  items: PullRequest[];
   fetchedAt?: string;
   error?: string;
 }
@@ -3500,7 +3500,7 @@ export interface ReviewOutcome {
 
 /** ReviewerCandidates is pr.reviewers's result. */
 export interface ReviewerCandidates {
-  candidates: ReviewerCandidate[];
+  items: ReviewerCandidate[];
 }
 
 /** ReviewerCandidate is somebody who can be asked for a review. */
@@ -3572,13 +3572,13 @@ export interface FolderRepository {
 
 /** ProjectListResult is project.list's result. */
 export interface ProjectListResult {
-  projects: ProjectSummary[];
+  items: ProjectSummary[];
 }
 
 /** PublishOwners is project.publish-owners's result. */
 export interface PublishOwners {
   /** The user first, then organizations by login. */
-  owners: PublishOwner[];
+  items: PublishOwner[];
   /** When the list was asked of GitHub. It is older than 10 minutes only with allowStale. */
   fetchedAt?: string;
 }
@@ -3649,7 +3649,7 @@ export interface GitHubRepository {
 /** GitHubRepositories is repo.search's result. */
 export interface GitHubRepositories {
   /** The best matches first. */
-  repositories: GitHubRepository[];
+  items: GitHubRepository[];
 }
 
 /** SearchActivityState is search.activity's result. */
@@ -3749,7 +3749,7 @@ export type SearchStepKind = "search" | "read" | "other";
 
 /** SearchHistory is search.recent's result. */
 export interface SearchHistory {
-  entries: SearchEntry[];
+  items: SearchEntry[];
 }
 
 /** SettingsFileState is settings.file's result. */
@@ -3774,7 +3774,7 @@ export interface SettingIssue {
 /** SettingValues is settings.get's result. */
 export interface SettingValues {
   /** By key. */
-  values: SettingValue[];
+  items: SettingValue[];
 }
 
 /** SettingValue is one setting as it applies. */
@@ -3873,7 +3873,7 @@ export interface SettingSection {
 /** InstalledSkills is skill.installed's result. */
 export interface InstalledSkills {
   /** By name. */
-  installed: InstalledSkill[];
+  items: InstalledSkill[];
   /** Why Claude Code's plugins could not be listed. Those here are from the last time they could. */
   pluginsError?: string;
 }
@@ -3933,7 +3933,7 @@ export interface SkillOffer {
 
 /** MarketplaceList is skill.registries' result. */
 export interface MarketplaceList {
-  registries: Marketplace[];
+  items: Marketplace[];
   /** The app fetches them from their sources now. */
   refreshing: boolean;
   /** Why they could not be listed. Those here are from the last time they could. */
@@ -4077,7 +4077,7 @@ export interface TerminalLabel {
 
 /** TerminalListResult is terminal.list's result. */
 export interface TerminalListResult {
-  terminals: Terminal[];
+  items: Terminal[];
 }
 
 /** TerminalRows is terminal.text's result. */
@@ -4219,7 +4219,7 @@ export interface ThemeFileIssue {
 
 /** ThreadAgentList is thread.agents's result. */
 export interface ThreadAgentList {
-  agents: ThreadAgent[];
+  items: ThreadAgent[];
 }
 
 /** ThreadAgent is a subagent of a thread. */
@@ -4352,7 +4352,7 @@ export interface ThreadCheckoutDetails {
 
 /** SlashCommandList is thread.commands's result. */
 export interface SlashCommandList {
-  commands: SlashCommand[];
+  items: SlashCommand[];
 }
 
 /** SlashCommand is a command that Claude Code takes as a message. */
@@ -4368,7 +4368,7 @@ export interface SlashCommand {
 
 /** BuiltinCommands is thread.commands.builtin's result. */
 export interface BuiltinCommands {
-  commands: SlashCommand[];
+  items: SlashCommand[];
   /** The Claude Code they are of. */
   claudeCodeVersion?: string;
 }
@@ -5026,7 +5026,7 @@ export interface ThreadOpenResult {
 
 /** PendingRequests is thread.pending's result. */
 export interface PendingRequests {
-  requests: PendingRequest[];
+  items: PendingRequest[];
 }
 
 /** PendingRequest is something a thread waits for the user to answer. */
@@ -5122,7 +5122,7 @@ export interface PullRequestOwner {
 
 /** RemovedThreads is thread.removed's result. */
 export interface RemovedThreads {
-  threads: RemovedThread[];
+  items: RemovedThread[];
 }
 
 /** RemovedThread is what is kept of a thread that was removed. */
@@ -5243,7 +5243,7 @@ export interface SnoozePluginEvent {
 
 /** ThreadSubscriptionList is thread.subscriptions's result. */
 export interface ThreadSubscriptionList {
-  subscriptions: ThreadSubscription[];
+  items: ThreadSubscription[];
 }
 
 /** ThreadSubscription is something that wakes a thread. */
@@ -5390,5 +5390,5 @@ export interface WorkspaceSummary {
 
 /** WorkspaceListResult is workspace.list's result. */
 export interface WorkspaceListResult {
-  workspaces: WorkspaceSummary[];
+  items: WorkspaceSummary[];
 }

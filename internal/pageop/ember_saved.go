@@ -55,9 +55,9 @@ func (p emberMemoryList) Read(context.Context, pageapi.None) (pageapi.EmberMemor
 	if err != nil {
 		return pageapi.EmberMemoryListResult{}, emberError(err)
 	}
-	out := pageapi.EmberMemoryListResult{Entries: make([]pageapi.EmberMemory, len(list))}
+	out := pageapi.EmberMemoryListResult{Items: make([]pageapi.EmberMemory, len(list))}
 	for i, e := range list {
-		out.Entries[i] = publicrecord.EmberMemory(e)
+		out.Items[i] = publicrecord.EmberMemory(e)
 	}
 	return out, nil
 }
@@ -78,9 +78,9 @@ func (p emberVersions) Read(ctx context.Context, a pageapi.EmberTaskArgs) (pagea
 	if err != nil {
 		return pageapi.EmberVersionListResult{}, emberError(err)
 	}
-	out := pageapi.EmberVersionListResult{Versions: make([]pageapi.EmberVersion, len(list))}
+	out := pageapi.EmberVersionListResult{Items: make([]pageapi.EmberVersion, len(list))}
 	for i, v := range list {
-		out.Versions[i] = pageapi.EmberVersion{
+		out.Items[i] = pageapi.EmberVersion{
 			TaskID: v.TaskID, Version: int(v.Version), UpdatedAt: fromMillis(v.UpdatedAtMs), Title: v.Title, Outcome: v.Outcome, Branch: v.Branch, Warning: v.Warning,
 		}
 	}
@@ -227,9 +227,9 @@ func (p emberArchiveList) Read(context.Context, pageapi.None) (pageapi.EmberArch
 	if err != nil {
 		return pageapi.EmberArchiveListResult{}, emberError(err)
 	}
-	out := pageapi.EmberArchiveListResult{Archives: make([]pageapi.EmberArchive, len(list))}
+	out := pageapi.EmberArchiveListResult{Items: make([]pageapi.EmberArchive, len(list))}
 	for i, a := range list {
-		out.Archives[i] = pageapi.EmberArchive{ID: a.ID, At: fromMillis(a.AtMs), Messages: a.Messages}
+		out.Items[i] = pageapi.EmberArchive{ID: a.ID, At: fromMillis(a.AtMs), Messages: a.Messages}
 	}
 	return out, nil
 }

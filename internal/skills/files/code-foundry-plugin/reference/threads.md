@@ -59,7 +59,7 @@ What a status means to the user, as the sidebar has it:
 
 ## What waits for an answer
 
-"thread.pending" has `requests`, the oldest first. `kind` is `permission`, `question` or `plan`.
+"thread.pending" has them in `items`, the oldest first. `kind` is `permission`, `question` or `plan`.
 `summary` is the request in one line, and `input`, `questions` and `plan` are the whole of it.
 One that a thread passed up for another has `passedUp`.
 

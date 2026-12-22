@@ -33,7 +33,7 @@ function reader() {
 it("answers every read about the app in the declared shape", async () => {
   const { world, read, stop } = reader();
   world.backdrops.import("/pictures/a.png");
-  const notification = (await read<Notifications>("notification.list", { closed: 5 })).notifications[0];
+  const notification = (await read<Notifications>("notification.list", { closed: 5 })).items[0];
   const args: Record<string, object> = {
     "plugin.get": { name: "hello" }, "plugin.logs": { name: "hello" }, "theme.get": { id: "nord" }, "theme.check": { id: "ocean-dusk" },
     "notification.get": { id: notification?.id }, "backdrop.read": { name: world.backdrops.list()[0]?.name }, "plugin.menu": { repo: "org/repo", number: 7 },
@@ -50,7 +50,7 @@ it("gives a list and its one item the same record", async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
   onTestFinished(() => { vi.useRealTimers(); });
   const { read, stop } = reader();
-  const { plugins } = await read<Plugins>("plugin.list");
+  const { items: plugins } = await read<Plugins>("plugin.list");
   for (const p of plugins) expect(await read<PluginDetails>("plugin.get", { name: p.name })).toEqual(p);
   const { themes, dark } = await read<Themes>("theme.list");
   expect(themes.filter((t) => t.selected).map((t) => t.id)).toContain(dark);
@@ -60,7 +60,7 @@ it("gives a list and its one item the same record", async () => {
 
 it("gives the names of variables, and what a page asks of the settings", async () => {
   const { read, failure, world, watch, stop } = reader();
-  const { environments } = await read<PluginEnvironmentList>("plugin.environment", { name: "hello" });
+  const { items: environments } = await read<PluginEnvironmentList>("plugin.environment", { name: "hello" });
   expect(environments).toMatchObject([{ plugin: "hello", variables: ["CF_HELLO"] }]);
   expect(environments[0]).not.toHaveProperty("env");
 
@@ -72,19 +72,19 @@ it("gives the names of variables, and what a page asks of the settings", async (
   expect(fields[0]?.options.map((o) => o.value)).toContain("system");
   const next = watch("settings.get", theme);
   const was = world.settings.value("appearance.theme");
-  expect(await next<SettingValues>()).toEqual({ values: [{ key: "appearance.theme", value: was }] });
+  expect(await next<SettingValues>()).toEqual({ items: [{ key: "appearance.theme", value: was }] });
   world.settings.update({ "appearance.theme_dark": "nord" }); // is no news to this watch
   world.settings.update({ "appearance.theme": was === "dark" ? "light" : "dark" });
-  expect(await next<SettingValues>()).toEqual({ values: [{ key: "appearance.theme", value: was === "dark" ? "light" : "dark" }] });
+  expect(await next<SettingValues>()).toEqual({ items: [{ key: "appearance.theme", value: was === "dark" ? "light" : "dark" }] });
   stop.abort();
 });
 
 it("follows an install, a plugin's log and a theme's check", async () => {
   const { world, watch, stop } = reader();
-  const installs = watch("plugin.installs", {}, ["installs.phase", "installs.message"]);
-  expect(await installs<PluginInstallList>()).toEqual({ installs: [] });
+  const installs = watch("plugin.installs", {}, ["items.phase", "items.message"]);
+  expect(await installs<PluginInstallList>()).toEqual({ items: [] });
   world.plugins.registry.progress("demo", "demo", "1.0.0", PluginInstallPhase.DOWNLOADING, "from https://me:pa55@example.com/x", 5);
-  expect(await installs<PluginInstallList>()).toEqual({ installs: [{ phase: "downloading", message: "from https://example.com/x" }] });
+  expect(await installs<PluginInstallList>()).toEqual({ items: [{ phase: "downloading", message: "from https://example.com/x" }] });
 
   const log = watch("plugin.logs", { name: "hello", limit: 1 }, ["items.seq", "before"]);
   const last = (await log<PluginLog>()).items[0]?.seq ?? 0;

@@ -59,8 +59,8 @@ async function out(message: string, json: Promise<unknown>, warnings: string[]):
 
 /** The setting as settings.get has it now: settings.set's and settings.reset's --json. */
 async function settingJson(world: World, key: string): Promise<unknown> {
-  const vals = (await world.operationResult("settings.get", { keys: [key] })) as { values: unknown[] };
-  return vals.values[0];
+  const vals = (await world.operationResult("settings.get", { keys: [key] })) as { items: unknown[] };
+  return vals.items[0];
 }
 
 export function settingsCommands(world: World): CommandEntry[] {
@@ -71,8 +71,8 @@ export function settingsCommands(world: World): CommandEntry[] {
         for (const k of keys) if (!world.settings.fields().some((x) => x.key === k)) throw new CommandError("invalid", `unknown setting ${goQuote(k)} (run \`code-foundry settings get\` to list them)`);
         const one = keys.length === 1 ? (keys[0] ?? "") : "";
         const warnings = settingsWarnings(world.settings.snapshot(), one);
-        const vals = (await world.operationResult("settings.get", keys.length ? { keys } : {})) as { values: { key: string; value: string }[] };
-        const message = one && vals.values.length === 1 ? (vals.values[0]?.value ?? "") : vals.values.map((v) => `${v.key} = ${goQuote(v.value)}`).join("\n");
+        const vals = (await world.operationResult("settings.get", keys.length ? { keys } : {})) as { items: { key: string; value: string }[] };
+        const message = one && vals.items.length === 1 ? (vals.items[0]?.value ?? "") : vals.items.map((v) => `${v.key} = ${goQuote(v.value)}`).join("\n");
         return out(message, Promise.resolve(vals), warnings);
       },
     }),

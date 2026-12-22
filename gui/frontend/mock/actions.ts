@@ -1042,13 +1042,13 @@ export class MockActions {
           // projectColumn and projectCell: every project's list says whose each one is.
           const whose = (id: string) => (names ? [names.get(id) || id] : []);
           const message =
-            list.actions.length === 0
+            list.items.length === 0
               ? names
                 ? "no actions in any project (add one: code-foundry action add <name> --command '<command line>')"
                 : noActions
               : table([
                   [...(names ? ["PROJECT"] : []), "NAME", "ID", "ICON", "RUNS IN", "ON NEW WORKTREE", "LAST RUN", "COMMAND"],
-                  ...list.actions.map((a) => [
+                  ...list.items.map((a) => [
                     ...whose(a.projectId),
                     a.name,
                     a.id,
@@ -1160,13 +1160,13 @@ export class MockActions {
           const { projectId, names } = this.listProject(args);
           const res = (await world.operationResult("action.runs", projectId ? { project: projectId } : {})) as ActionRunsResult;
           const message =
-            res.runs.length === 0
+            res.items.length === 0
               ? names
                 ? "no action runs since the daemon started"
                 : "no action runs in this project since the daemon started"
               : table([
                   [...(names ? ["PROJECT"] : []), "RUN", "ACTION", "STATE", "WHERE", "OWNER", "STARTED", "PORTS"],
-                  ...res.runs.map((r) => [
+                  ...res.items.map((r) => [
                     ...(names ? [names.get(r.projectId) || r.projectId] : []),
                     r.id,
                     r.actionName,

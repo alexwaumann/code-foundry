@@ -29,7 +29,7 @@ func TestPluginWakes(t *testing.T) {
 		{Name: "quiet", Version: "1.0.0", State: v1.PluginState_PLUGIN_STATE_RUNNING, Enabled: true},
 	}}
 	reg := newRegistry()
-	commandtest.WithData(reg).Answer("plugin.list", pageapi.Plugins{Plugins: []pageapi.PluginDetails{
+	commandtest.WithData(reg).Answer("plugin.list", pageapi.Plugins{Items: []pageapi.PluginDetails{
 		{Name: "gh", DisplayName: "GitHub", Version: "0.1.0", State: "running", Enabled: true,
 			Wakes: []pageapi.PluginWake{{Name: "checks-done", Title: "Checks done", Description: "Every check on the head completed.", Scope: "pr",
 				SubscribeLine: "code-foundry thread subscribe --plugin gh/checks-done",

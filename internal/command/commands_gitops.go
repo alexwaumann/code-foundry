@@ -322,7 +322,7 @@ func RegisterGitOps(r *Registry, d GitOpsDeps) error {
 				if err != nil {
 					return Result{}, err
 				}
-				return Result{Message: formatEditorApps(list.Editors), JSON: list}, nil
+				return Result{Message: formatEditorApps(list.Items), JSON: list}, nil
 			},
 		},
 		Command{

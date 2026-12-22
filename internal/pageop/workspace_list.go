@@ -58,7 +58,7 @@ func (d Deps) workspaceChange(id string) plugin.Change {
 // WorkspaceListResult is what a page gets of several workspaces.
 func WorkspaceListResult(list []*v1.Workspace) (out pageapi.WorkspaceListResult) {
 	for _, w := range list {
-		out.Workspaces = append(out.Workspaces, WorkspaceSummary(w))
+		out.Items = append(out.Items, WorkspaceSummary(w))
 	}
 	return out
 }

@@ -23,7 +23,7 @@ type NotificationArgs struct {
 
 // Notifications is notification.list's result.
 type Notifications struct {
-	Notifications []Notification       `json:"notifications" doc:"Those shown first: the time-sensitive ones, then the newest. Then those that come later, the next one first."`
+	Items         []Notification       `json:"items" doc:"Those shown first: the time-sensitive ones, then the newest. Then those that come later, the next one first."`
 	Unseen        int32                `json:"unseen" doc:"How many are shown that the user has not seen."`
 	TimeSensitive int32                `json:"timeSensitive" doc:"How many of those shown are time-sensitive."`
 	Closed        *ClosedNotifications `json:"closed,omitempty" doc:"The dismissed, withdrawn and resolved ones that the app keeps, a page of them. Left out unless closed is given."`

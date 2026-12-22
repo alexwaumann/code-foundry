@@ -171,8 +171,8 @@ var covered = map[string][]string{
 // daemon tells and the resource does not cannot go unnoticed (TestEveryFieldIsPublic). A field
 // that is not here has its own name in the resource.
 var records = map[string]record{
-	"Action":          {resource: "action.list", at: "actions"},
-	"ActionRunRecord": {resource: "action.list", at: "actions.lastRun"},
+	"Action":          {resource: "action.list", at: "items"},
+	"ActionRunRecord": {resource: "action.list", at: "items.lastRun"},
 	"ActionRun": {
 		resource: "action.run.get",
 		as:       map[string]string{"output": "action.run.output text", "outputTruncated": "action.run.output first", "finishedAt": "endedAt"},
@@ -190,7 +190,7 @@ var records = map[string]record{
 		as:       map[string]string{"output": "git.operation.output text", "finishedAt": "endedAt"},
 		without:  map[string]string{"durationMs": "from startedAt to endedAt"},
 	},
-	"EditorApp": {resource: "editor.list", at: "editors"},
+	"EditorApp": {resource: "editor.list", at: "items"},
 	"AppIcon": {
 		resource: "editor.icon",
 		as:       map[string]string{"png": "contents"},
@@ -243,7 +243,7 @@ var records = map[string]record{
 	},
 	"GitHubRepository": {resource: "repo.get", as: map[string]string{"isArchived": "archived", "isFork": "fork"}},
 	"Project": {
-		resource: "project.list", at: "projects",
+		resource: "project.list", at: "items",
 		as: map[string]string{"remotes": "git.worktrees remotes", "worktrees": "git.worktrees worktrees", "githubSlug": "repo"},
 	},
 	"Worktree": {
@@ -262,7 +262,7 @@ var records = map[string]record{
 		},
 		without: map[string]string{"dirty": "one of the four counts is not 0"},
 	},
-	"Workspace": {resource: "workspace.list", at: "workspaces"},
+	"Workspace": {resource: "workspace.list", at: "items"},
 	// thread.list has the same record.
 	"Thread": {
 		resource: "thread.get",
@@ -271,7 +271,7 @@ var records = map[string]record{
 			"reportStatus": "report.status", "reportSummary": "report.summary", "reportData": "report.data", "reportAt": "report.at", "reportStale": "report.stale",
 			"backgroundAgentsRunning": "background.agentCount", "backgroundShellsRunning": "background.shellCount",
 			"backgroundShells": "background.shells", "backgroundWakePending": "background.wakePending",
-			"pending": "thread.pending requests", "agentRuns": "thread.agents agents", "usage": "thread.usage buckets",
+			"pending": "thread.pending items", "agentRuns": "thread.agents items", "usage": "thread.usage buckets",
 			"lastError": "error",
 		},
 		without: map[string]string{
@@ -287,7 +287,7 @@ var records = map[string]record{
 	"BackgroundShell":   {resource: "thread.get", at: "background.shells"},
 	"LinkedPullRequest": {resource: "thread.get", at: "linkedPullRequests", as: map[string]string{"slug": "repo"}},
 	"RemovedThread": {
-		resource: "thread.removed", at: "threads",
+		resource: "thread.removed", at: "items",
 		as: map[string]string{"reportStatus": "report.status", "reportSummary": "report.summary", "reportData": "report.data", "reportAt": "report.at"},
 	},
 	"FileMatch":             {resource: "file.match", at: "items", as: map[string]string{"isDir": "dir"}},
@@ -298,7 +298,7 @@ var records = map[string]record{
 	"EmberTaskThread":       {resource: "ember.task", at: "thread", as: map[string]string{"descendantsTotal": "descendants.total"}},
 	"EmberRequest":          {resource: "ember.request.list", at: "items"},
 	"EmberTimer":            {resource: "ember.board", at: "timers"},
-	"EmberVersion":          {resource: "ember.task.versions", at: "versions", as: map[string]string{"updatedAtMs": "updatedAt"}},
+	"EmberVersion":          {resource: "ember.task.versions", at: "items", as: map[string]string{"updatedAtMs": "updatedAt"}},
 	"EmberFollowUp":         {resource: "ember.followup.list", at: "followUps"},
 	"EmberFollowUpProposal": {resource: "ember.followup.list", at: "proposals"},
 	"DictationSnapshot": {
@@ -326,11 +326,11 @@ var records = map[string]record{
 	"SearchActivity":  {resource: "search.activity"},
 	"UsageBucket":     {resource: "thread.usage", at: "buckets"},
 	"ThreadAgentRun": {
-		resource: "thread.agents", at: "agents",
+		resource: "thread.agents", at: "items",
 		as: map[string]string{"totalTokens": "contextTokens"},
 	},
-	"ThreadSubscription": {resource: "thread.subscriptions", at: "subscriptions"},
-	"SlashCommand":       {resource: "thread.commands", at: "commands"},
+	"ThreadSubscription": {resource: "thread.subscriptions", at: "items"},
+	"SlashCommand":       {resource: "thread.commands", at: "items"},
 	"McpServer":          {resource: "thread.mcp", at: "servers"},
 	"McpTool":            {resource: "thread.mcp", at: "servers.tools"},
 	"SentPrompt":         {resource: "thread.prompts", at: "items"},
@@ -385,9 +385,9 @@ var records = map[string]record{
 	"HtmlItem":          {resource: "thread.item", at: "html"},
 	"ThemeItem":         {resource: "thread.item", at: "theme", as: map[string]string{"theme": "id"}},
 	// plugin.get has the same record.
-	"Plugin": {resource: "plugin.list", at: "plugins", as: map[string]string{"lastError": "error"}},
+	"Plugin": {resource: "plugin.list", at: "items", as: map[string]string{"lastError": "error"}},
 	"PluginSurface": {
-		resource: "plugin.list", at: "plugins.surfaces",
+		resource: "plugin.list", at: "items.surfaces",
 		without: map[string]string{
 			"available":         "it depends on what a window shows, and is false here for most",
 			"unavailableReason": "as available",
@@ -395,7 +395,7 @@ var records = map[string]record{
 		},
 	},
 	"PluginEnvironment": {
-		resource: "plugin.environment", at: "environments",
+		resource: "plugin.environment", at: "items",
 		as: map[string]string{"env": "variables"}, // never the values
 	},
 	"PluginIndexEntry": {
@@ -403,8 +403,8 @@ var records = map[string]record{
 		without: map[string]string{"installed": "plugin.get has it by the same name"},
 	},
 	"PluginRegistry":        {resource: "plugin.browse", at: "registries"},
-	"PluginInstallProgress": {resource: "plugin.installs", at: "installs"},
-	"SettingsSnapshot":      {resource: "settings.file", as: map[string]string{"values": "settings.get values"}},
+	"PluginInstallProgress": {resource: "plugin.installs", at: "items"},
+	"SettingsSnapshot":      {resource: "settings.file", as: map[string]string{"values": "settings.get items"}},
 	"SettingField": {
 		resource: "settings.schema", at: "fields",
 		as: map[string]string{
@@ -412,12 +412,12 @@ var records = map[string]record{
 			"enumExamples": "options.example", "enumReplaced": "replaced.replacement",
 		},
 	},
-	"Backdrop":        {resource: "backdrop.list", at: "backdrops"},
+	"Backdrop":        {resource: "backdrop.list", at: "items"},
 	"UpdateStatus":    {resource: "update.get", as: map[string]string{"checking": "refreshing", "lastCheckedAt": "fetchedAt", "lastCheckError": "error"}},
-	"Notification":    {resource: "notification.list", at: "notifications"}, // and notification.get
-	"InstalledSkill":  {resource: "skill.installed", at: "installed", as: map[string]string{"lastUpdated": "updatedAt"}},
+	"Notification":    {resource: "notification.list", at: "items"}, // and notification.get
+	"InstalledSkill":  {resource: "skill.installed", at: "items", as: map[string]string{"lastUpdated": "updatedAt"}},
 	"SkillEntry":      {resource: "skill.search", at: "items", as: map[string]string{"lastUpdated": "updatedAt"}},
-	"SkillRegistry":   {resource: "skill.registries", at: "registries", as: map[string]string{"refreshedAt": "fetchedAt"}},
+	"SkillRegistry":   {resource: "skill.registries", at: "items", as: map[string]string{"refreshedAt": "fetchedAt"}},
 	"VersionResponse": {resource: "daemon.version"},
 }
 

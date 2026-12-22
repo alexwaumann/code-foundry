@@ -40,7 +40,7 @@ function ReviewerSearch(props: EditorProps) {
       const reply = await view.read("pr.reviewers", { repo, number, query }, cancel);
       if (cancel.signal.aborted) return;
       if (!reply.ok) setResult({ query, error: reply.error });
-      else setResult({ query, candidates: reply.data.candidates });
+      else setResult({ query, candidates: reply.data.items });
     }, query ? 250 : 0);
     return () => {
       clearTimeout(timer);

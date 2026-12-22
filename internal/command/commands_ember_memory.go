@@ -67,7 +67,7 @@ func registerEmberMemory(r *Registry, store EmberBackend) error {
 					return Result{}, err
 				}
 				var lines []string
-				for _, e := range list.Entries {
+				for _, e := range list.Items {
 					label := string(e.Kind)
 					for _, part := range []string{e.Project, e.Date, e.Source} {
 						if part != "" {

@@ -83,13 +83,13 @@ func RegisterPluginOwned(r *Registry, d PluginOwnedDeps) error {
 				if err != nil {
 					return Result{}, err
 				}
-				mine := pageapi.TerminalListResult{Terminals: []pageapi.Terminal{}}
-				for _, t := range all.Terminals {
+				mine := pageapi.TerminalListResult{Items: []pageapi.Terminal{}}
+				for _, t := range all.Items {
 					if t.Plugin == a.String("name") {
-						mine.Terminals = append(mine.Terminals, t)
+						mine.Items = append(mine.Items, t)
 					}
 				}
-				return Result{Message: formatPluginTerminals(a.String("name"), mine.Terminals), JSON: mine}, nil
+				return Result{Message: formatPluginTerminals(a.String("name"), mine.Items), JSON: mine}, nil
 			},
 		},
 	)

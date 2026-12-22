@@ -56,7 +56,7 @@ func TestSettingsCommands(t *testing.T) {
 		wantCode connect.Code
 	}{
 		{name: "get one", cmd: "settings.get", args: map[string]string{"keys": "appearance.font_size"}, wantMsg: "13",
-			wantJSON: `{"values":[{"key":"appearance.font_size","value":"13"}]}`},
+			wantJSON: `{"items":[{"key":"appearance.font_size","value":"13"}]}`},
 		{name: "get all", cmd: "settings.get", wantMsg: `appearance.theme = "system"`,
 			wantJSON: `{"key":"keybindings.thread.new","value":"cmd+n"}`},
 		{name: "get all: an enum", cmd: "settings.get",

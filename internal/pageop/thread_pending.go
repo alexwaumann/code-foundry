@@ -45,10 +45,10 @@ func (p threadPending) Read(ctx context.Context, a pageapi.ThreadPendingArgs) (o
 			return out, storeError(err)
 		}
 		for _, it := range items {
-			out.Requests = append(out.Requests, publicrecord.Pending(t.ID, t.Name, it.Summary(), p.Threads.messages.Item(it)))
+			out.Items = append(out.Items, publicrecord.Pending(t.ID, t.Name, it.Summary(), p.Threads.messages.Item(it)))
 		}
 	}
-	slices.SortStableFunc(out.Requests, func(a, b pageapi.PendingRequest) int { return a.CreatedAt.Compare(b.CreatedAt) })
+	slices.SortStableFunc(out.Items, func(a, b pageapi.PendingRequest) int { return a.CreatedAt.Compare(b.CreatedAt) })
 	return out, nil
 }
 

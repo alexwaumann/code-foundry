@@ -110,16 +110,16 @@ func TestSettingsByKey(t *testing.T) {
 		two := following(t, m, "settings.get", `{"keys":["scheme"," dark ","scheme"]}`)
 		later := following(t, m, "settings.get", `{"keys":["key.run"]}`)
 		schema := following(t, m, "settings.schema", `{"keys":["key.run"]}`, "fields.key", "fields.title")
-		equal(t, "one", one(), `{"values":[{"key":"scheme","value":"system"}]}`)
-		equal(t, "two", two(), `{"values":[{"key":"dark","value":"ember"},{"key":"scheme","value":"system"}]}`)
+		equal(t, "one", one(), `{"items":[{"key":"scheme","value":"system"}]}`)
+		equal(t, "two", two(), `{"items":[{"key":"dark","value":"ember"},{"key":"scheme","value":"system"}]}`)
 		equal(t, "no such key", later(), `not-found: no setting "key.run"`)
 		equal(t, "nor in the schema", schema(), `not-found: no setting "key.run"`)
 
 		store.set("dark", "nord")
 		equal(t, "another setting", one(), "")
-		equal(t, "one of two", two(), `{"values":[{"key":"dark","value":"nord"},{"key":"scheme","value":"system"}]}`)
+		equal(t, "one of two", two(), `{"items":[{"key":"dark","value":"nord"},{"key":"scheme","value":"system"}]}`)
 		store.set("key.run", "cmd+j")
-		equal(t, "its command came", later(), `{"values":[{"key":"key.run","value":"cmd+j"}]}`)
+		equal(t, "its command came", later(), `{"items":[{"key":"key.run","value":"cmd+j"}]}`)
 		equal(t, "in the schema", schema(), `{"fields":[{"key":"key.run","title":"The key.run"}]}`)
 	})
 }
@@ -135,7 +135,7 @@ func TestSettingsMatchTheirSchema(t *testing.T) {
 	d.Settings = api.NewSettings(store)
 	m := manager(t, d)
 	values := map[string]string{}
-	for _, v := range read[pageapi.SettingValues](t, m, "settings.get", `{}`).Values {
+	for _, v := range read[pageapi.SettingValues](t, m, "settings.get", `{}`).Items {
 		values[v.Key] = v.Value
 	}
 	schema := read[pageapi.SettingSchema](t, m, "settings.schema", `{}`)

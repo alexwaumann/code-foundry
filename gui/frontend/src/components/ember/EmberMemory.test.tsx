@@ -17,7 +17,7 @@ const user = (id: string, text: string, over: Partial<Extract<ThreadItemView, { 
 });
 const message = "Leave internal fixes out of the release notes.";
 const fact: EmberMemoryEntry = { id: "m1", kind: "personal", text: "Use short summaries.", source: "Added manually", date: "2026-10-12" };
-const list = (...entries: EmberMemoryEntry[]) => ({ resultJson: JSON.stringify({ entries }) });
+const list = (...items: EmberMemoryEntry[]) => ({ resultJson: JSON.stringify({ items }) });
 const click = (name: string) => { fireEvent.click(screen.getByRole("button", { name })); };
 function open() {
   render(<EmberMemory threadId="ember" className="" />);
@@ -44,7 +44,7 @@ describe("Ember memory", () => {
     ]);
     expect(Array.from(sources)).toEqual([["Ember chat · sent", message]]);
     expect(sourceText("Ember chat · sent", new Map())).toBe("Message unavailable in this chat");
-    expect(readMemories('{"entries":[{"kind":"secret"}]}')).toBeNull();
+    expect(readMemories('{"items":[{"kind":"secret"}]}')).toBeNull();
     expect(readMemories("broken")).toBeNull();
   });
 

@@ -20,7 +20,7 @@ type SearchArgs struct {
 
 // SearchHistory is search.recent's result.
 type SearchHistory struct {
-	Entries []SearchEntry `json:"entries"`
+	Items []SearchEntry `json:"items"`
 }
 
 // SearchMode is what sort of search it is.

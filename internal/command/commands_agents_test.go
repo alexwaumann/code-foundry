@@ -54,7 +54,7 @@ func TestAgentsCommandsAvailability(t *testing.T) {
 func TestThreadAgentsCommandReadsOnce(t *testing.T) {
 	reg, _, _ := newAgentsRegistry(t)
 	data := changingData(reg, "thread.agents", func(n int) any {
-		return pageapi.ThreadAgentList{Agents: []pageapi.ThreadAgent{{ID: "a1", Description: fmt.Sprintf("answer %d", n), SpawnDepth: 1, Status: "done"}}}
+		return pageapi.ThreadAgentList{Items: []pageapi.ThreadAgent{{ID: "a1", Description: fmt.Sprintf("answer %d", n), SpawnDepth: 1, Status: "done"}}}
 	})
 	res, err := reg.Invoke(context.Background(), command.Context{}, "thread.agents", map[string]string{"id": "s1"})
 	if err != nil {

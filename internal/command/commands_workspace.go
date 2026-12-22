@@ -96,12 +96,12 @@ func RegisterWorkspace(r *Registry, b WorkspaceBackend) error {
 				if err != nil {
 					return Result{}, err
 				}
-				if len(list.Workspaces) == 0 {
+				if len(list.Items) == 0 {
 					return Result{Message: "no workspaces", JSON: list}, nil
 				}
-				lines := make([]string, len(list.Workspaces))
+				lines := make([]string, len(list.Items))
 				name := r.projectNamer(ctx)
-				for i, w := range list.Workspaces {
+				for i, w := range list.Items {
 					lines[i] = describeWorkspace(w, name)
 				}
 				return Result{Message: strings.Join(lines, "\n"), JSON: list}, nil

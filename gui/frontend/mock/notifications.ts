@@ -324,8 +324,8 @@ export class MockNotifications {
   /** The bell as notification.list reads it: the open ones, then with closed a page of the closed ones after after (pageapi.Notifications). */
   readList(closed: number, after = ""): Record<string, unknown> {
     const res = publicJson(ListNotificationsResponseSchema, this.listResponse(false), { alwaysEmitImplicit: true });
-    const snapshot = res.snapshot as Record<string, unknown>;
-    const out: Record<string, unknown> = { ...snapshot, notifications: this.active().map((n) => this.view(n)) };
+    const { notifications: _open, ...counts } = res.snapshot as Record<string, unknown>;
+    const out: Record<string, unknown> = { ...counts, items: this.active().map((n) => this.view(n)) };
     if (closed === 0) return out;
     const shut = this.closed();
     const { page, next } = closedPage(shut, after, closed);

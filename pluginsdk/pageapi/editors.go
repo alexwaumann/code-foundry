@@ -15,7 +15,7 @@ type EditorListArgs struct {
 
 // EditorListResult is editor.list's result.
 type EditorListResult struct {
-	Editors []EditorApp `json:"editors"`
+	Items []EditorApp `json:"items"`
 }
 
 // EditorApp is an installed editor.

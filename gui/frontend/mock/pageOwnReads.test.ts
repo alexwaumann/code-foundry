@@ -48,7 +48,7 @@ it("reads Ember's board with why a task is open", async () => {
   for (const t of tasks) expect(await read("ember.task", { id: t.id })).toEqual(t);
   expect(await failure("ember.task", { id: "t-none" })).toEqual(["not-found", 'Ember has no task with the id "t-none"']);
   const { memories } = await read("ember.reset.review");
-  expect((await read("ember.memory.list")).entries).toHaveLength(memories);
+  expect((await read("ember.memory.list")).items).toHaveLength(memories);
   expect(await failure("ember.request.messages", { from: "soon" })).toEqual(["invalid", "from: use a local date (YYYY-MM-DD)"]);
   expect(await failure("ember.recall", { around: "i", query: "x" })).toEqual(["invalid", "around is in place of a search: give nothing else with it"]);
   const first = await read("ember.recall", { limit: 1 });
@@ -84,9 +84,9 @@ it("watches the board, the searches and dictation", async () => {
   board.stop();
 
   const memory = watch(world, "ember.memory.list");
-  expect(await memory.next()).toHaveProperty("entries");
+  expect(await memory.next()).toHaveProperty("items");
   world.ember.remember("Likes tea");
-  expect(((await memory.next()) as ReadTypes["ember.memory.list"][1]).entries.map((e) => e.text)).toContain("Likes tea");
+  expect(((await memory.next()) as ReadTypes["ember.memory.list"][1]).items.map((e) => e.text)).toContain("Likes tea");
   memory.stop();
 
   const entry = world.searches.recordFind("resize", 3);
@@ -119,7 +119,7 @@ it("finds files but those that a page may not read", async () => {
   const one = await read("file.match.text", { checkouts, query: "resize", limit: 1 });
   expect(one).toMatchObject({ more: true, caseSensitive: false, items: [{ path: "docs/resize.md", lines: [{ line: 1 }] }] });
   expect(await read("file.infer", { checkouts, path: "resize.ts" })).toEqual({ items: [{ projectId: "repo-cf", checkout: root, path: "src/resize.ts", ignored: false }], more: false });
-  expect((await read("checkout.skills", { checkouts, user: true })).skills.map((s) => s.checkout)).toContain(root);
+  expect((await read("checkout.skills", { checkouts, user: true })).items.map((s) => s.checkout)).toContain(root);
   expect(await read("file.ignored", { project: "repo-cf", text: "*.local" })).toHaveProperty("items");
 
   // The home folder is a project of its own here, with a key in it.

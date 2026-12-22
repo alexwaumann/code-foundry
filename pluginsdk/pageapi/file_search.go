@@ -168,7 +168,7 @@ type CheckoutSkillsArgs struct {
 
 // CheckoutSkillList is checkout.skills's result.
 type CheckoutSkillList struct {
-	Skills []CheckoutSkill `json:"skills" doc:"By checkout, then the user's, each by name."`
+	Items []CheckoutSkill `json:"items" doc:"By checkout, then the user's, each by name."`
 }
 
 // CheckoutSkill is a skill or a command.

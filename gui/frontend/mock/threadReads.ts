@@ -151,7 +151,7 @@ function pending({ world, args }: PageRead) {
     const { items, pending: waiting } = world.logs.snapshotValue(t.id);
     return items.flatMap((it) => pendingRequest(t, it, waiting.find((w) => w.itemId === it.id)?.summary ?? "") ?? []);
   });
-  return { requests: requests.sort((a, b) => a.createdAt.localeCompare(b.createdAt)) };
+  return { items: requests.sort((a, b) => a.createdAt.localeCompare(b.createdAt)) };
 }
 
 // ---- The rest --------------------------------------------------------------------------
@@ -160,7 +160,7 @@ function agents({ world, args }: PageRead) {
   const t = threadOf(world, threadID(args));
   const used = new Map(list(message(ThreadSchema, world.threadMsg(t)).agentRuns).map((r) => [r.id, r]));
   return {
-    agents: world.logs.agentsOf(t.id).map((init) => {
+    items: world.logs.agentsOf(t.id).map((init) => {
       const r = message(ThreadAgentRunSchema, init), run = used.get(r.id);
       return {
         ...r, contextTokens: number(r.totalTokens), toolUses: number(r.toolUses), durationMs: number(r.durationMs), status: r.status ?? "done",
@@ -253,14 +253,14 @@ export const threadReads: Record<string, (read: PageRead) => unknown> = {
   "thread.agents": agents,
   "thread.usage": usage,
   "thread.subscriptions": ({ world, args }) => {
-    return { subscriptions: listSubscriptions(world, text(args.id)).map(subscriptionRecord) };
+    return { items: listSubscriptions(world, text(args.id)).map(subscriptionRecord) };
   },
   "thread.snooze-events": ({ world, args }) => {
     const m = message(SnoozeEventsResponseSchema, lifecycle.snoozeEvents(world, threadID(args)));
     return { ...m, plugins: list(m.plugins).map((p) => ({ ...p, args: nameValues(p.args) })) };
   },
-  "thread.commands": ({ world, args }) => message(SlashCommandsResponseSchema, { commands: world.logs.slashCommandsOf(threadID(args)) }),
-  "thread.commands.builtin": () => ({ ...message(SlashCommandsResponseSchema, { commands: builtinSlashCommandsFixture() }), claudeCodeVersion: "2.1.339" }),
+  "thread.commands": ({ world, args }) => ({ items: message(SlashCommandsResponseSchema, { commands: world.logs.slashCommandsOf(threadID(args)) }).commands }),
+  "thread.commands.builtin": () => ({ items: message(SlashCommandsResponseSchema, { commands: builtinSlashCommandsFixture() }).commands, claudeCodeVersion: "2.1.339" }),
   "thread.mcp": async ({ world, args }) => {
     const { status } = message(McpStatusResponseSchema, { status: await mcpStatusStarted(world, threadID(args), false) }) as { status?: Json };
     return { checked: !!status, checkedAt: status?.checkedAt, servers: status?.servers };
@@ -281,7 +281,7 @@ export const threadReads: Record<string, (read: PageRead) => unknown> = {
     return { threadId: lifecycle.pullRequestOwner(world, id, [repo], number) };
   },
   "thread.removed": ({ world }) => ({
-    threads: lifecycle.tombstones(world).sort((a, b) => b.removedAtMs - a.removedAtMs).map((r) => {
+    items: lifecycle.tombstones(world).sort((a, b) => b.removedAtMs - a.removedAtMs).map((r) => {
       return removedRecord(r);
     }),
   }),
