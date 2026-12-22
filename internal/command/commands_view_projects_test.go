@@ -39,7 +39,7 @@ func TestViewProjectsPage(t *testing.T) {
 			if err := command.RegisterView(reg, command.ViewDeps{Emitter: emit, Workspaces: ws, Layout: store}); err != nil {
 				t.Fatal(err)
 			}
-			res, err := reg.Invoke(context.Background(), command.Context{ActiveThreadID: "s1", ActiveView: "thread"}, "view.projects", tt.args)
+			res, err := reg.Invoke(context.Background(), command.Context{ActiveThreadID: "s1", Window: true, ActiveView: "thread"}, "view.projects", tt.args)
 			if tt.wantErr != "" {
 				var ce *connect.Error
 				var ae *command.ArgError

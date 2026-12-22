@@ -12,7 +12,7 @@ import (
 // the overrides itself, and the registry has them from the last change by the time a
 // plugin's commands come or go (docs/notes/keybinding-reset-default.md).
 func setSettingsCommands(st *settings.Store, reg *command.Registry) {
-	listed := reg.List(command.Context{}, true)
+	listed := reg.Declared()
 	cmds := make([]settings.CommandInfo, len(listed))
 	for i, l := range listed {
 		cmds[i] = settings.CommandInfo{

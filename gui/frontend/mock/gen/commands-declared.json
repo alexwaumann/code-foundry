@@ -119,6 +119,7 @@
     },
     "composer.draft.clear": {
       "noKeybinding": true,
+      "internal": "window",
       "args": {
         "draft": {
           "required": true,
@@ -128,6 +129,7 @@
     },
     "composer.draft.discard": {
       "noKeybinding": true,
+      "internal": "window",
       "args": {
         "draft": {
           "required": true,
@@ -137,6 +139,7 @@
     },
     "composer.draft.label": {
       "noKeybinding": true,
+      "internal": "window",
       "args": {
         "draft": {
           "required": true,
@@ -146,6 +149,7 @@
     },
     "composer.draft.open": {
       "noKeybinding": true,
+      "internal": "window",
       "args": {
         "draft": {
           "required": true,
@@ -155,6 +159,7 @@
     },
     "composer.draft.start": {
       "noKeybinding": true,
+      "internal": "window",
       "args": {
         "tab": {
           "required": true,
@@ -242,7 +247,8 @@
       ]
     },
     "dictation.hold": {
-      "noKeybinding": true
+      "noKeybinding": true,
+      "internal": "window"
     },
     "dictation.remove": {
       "confirm": "Remove the dictation model? Dictation stops until you download it again (about 0.9 GB).",
@@ -268,10 +274,12 @@
       ]
     },
     "ember.archive.list": {
-      "noKeybinding": true
+      "noKeybinding": true,
+      "internal": "window"
     },
     "ember.archive.read": {
       "noKeybinding": true,
+      "internal": "window",
       "args": {
         "id": {
           "required": true
@@ -414,6 +422,7 @@
     },
     "ember.reset.apply": {
       "noKeybinding": true,
+      "internal": "window",
       "args": {
         "confirmation": {
           "required": true
@@ -424,7 +433,8 @@
       }
     },
     "ember.reset.prepare": {
-      "noKeybinding": true
+      "noKeybinding": true,
+      "internal": "window"
     },
     "ember.status": {
       "noKeybinding": true
@@ -541,6 +551,9 @@
         "path": {
           "required": true
         },
+        "replaces": {
+          "internal": "question"
+        },
         "text": {
           "showSize": true
         },
@@ -562,7 +575,9 @@
         "whyUnavailable"
       ]
     },
-    "file.save": {},
+    "file.save": {
+      "internal": "window"
+    },
     "file.search": {
       "computed": [
         "when",
@@ -627,6 +642,7 @@
     },
     "layout.threads-open-as.preview": {
       "noKeybinding": true,
+      "internal": "window",
       "args": {
         "to": {
           "required": true
@@ -755,6 +771,7 @@
     },
     "page.update.dismiss": {
       "noKeybinding": true,
+      "internal": "window",
       "args": {
         "path": {
           "required": true
@@ -764,7 +781,8 @@
     "pane.close": {
       "args": {
         "next": {
-          "id": "thread"
+          "id": "thread",
+          "internal": "window"
         },
         "pane": {
           "id": "pane"
@@ -793,7 +811,8 @@
           "id": "pane"
         },
         "to": {
-          "id": "pane"
+          "id": "pane",
+          "internal": "window"
         }
       }
     },
@@ -803,7 +822,8 @@
           "id": "pane"
         },
         "to": {
-          "id": "pane"
+          "id": "pane",
+          "internal": "window"
         }
       }
     },
@@ -813,7 +833,8 @@
           "id": "pane"
         },
         "to": {
-          "id": "pane"
+          "id": "pane",
+          "internal": "window"
         }
       }
     },
@@ -823,7 +844,8 @@
           "id": "pane"
         },
         "to": {
-          "id": "pane"
+          "id": "pane",
+          "internal": "window"
         }
       }
     },
@@ -858,7 +880,8 @@
           "id": "pane"
         },
         "to": {
-          "id": "pane"
+          "id": "pane",
+          "internal": "window"
         }
       }
     },
@@ -868,7 +891,8 @@
           "id": "pane"
         },
         "to": {
-          "id": "pane"
+          "id": "pane",
+          "internal": "window"
         }
       }
     },
@@ -878,7 +902,8 @@
           "id": "pane"
         },
         "to": {
-          "id": "pane"
+          "id": "pane",
+          "internal": "window"
         }
       }
     },
@@ -888,7 +913,8 @@
           "id": "pane"
         },
         "to": {
-          "id": "pane"
+          "id": "pane",
+          "internal": "window"
         }
       }
     },
@@ -922,6 +948,9 @@
         "confirmIf"
       ],
       "args": {
+        "asked": {
+          "internal": "question"
+        },
         "name": {
           "required": true
         },
@@ -958,6 +987,9 @@
         "confirmIf"
       ],
       "args": {
+        "consent-digest": {
+          "internal": "question"
+        },
         "path": {
           "required": true
         }
@@ -980,6 +1012,9 @@
         "confirmIf"
       ],
       "args": {
+        "consent-digest": {
+          "internal": "question"
+        },
         "name": {
           "required": true
         }
@@ -1612,6 +1647,7 @@
     },
     "search.find": {
       "noKeybinding": true,
+      "internal": "window",
       "args": {
         "query": {
           "required": true
@@ -1637,6 +1673,7 @@
     "search.open": {},
     "search.open-hit": {
       "noKeybinding": true,
+      "internal": "window",
       "args": {
         "hit": {
           "required": true
@@ -1659,6 +1696,7 @@
     },
     "search.report": {
       "noKeybinding": true,
+      "internal": "search",
       "args": {
         "item": {
           "required": true
@@ -1679,6 +1717,7 @@
     },
     "search.seen": {
       "noKeybinding": true,
+      "internal": "window",
       "args": {
         "id": {
           "required": true
@@ -1840,7 +1879,8 @@
     "tab.close": {
       "args": {
         "next": {
-          "id": "thread"
+          "id": "thread",
+          "internal": "window"
         },
         "tab": {
           "id": "tab"
@@ -1964,6 +2004,7 @@
     },
     "terminal.detach-companion": {
       "noKeybinding": true,
+      "internal": "window",
       "computed": [
         "when"
       ],
@@ -2247,7 +2288,8 @@
           "idList": true
         },
         "next": {
-          "id": "thread"
+          "id": "thread",
+          "internal": "window"
         }
       }
     },
@@ -2300,7 +2342,8 @@
           "id": "thread"
         },
         "next": {
-          "id": "thread"
+          "id": "thread",
+          "internal": "window"
         }
       }
     },
@@ -2403,9 +2446,6 @@
         "when"
       ],
       "args": {
-        "by": {
-          "id": "thread"
-        },
         "id": {
           "context": "thread",
           "required": true,
@@ -2557,11 +2597,21 @@
         "when"
       ],
       "args": {
+        "background-setup": {
+          "internal": "window"
+        },
         "compose": {
-          "id": "tab"
+          "id": "tab",
+          "internal": "window"
+        },
+        "composer-prompt": {
+          "internal": "window"
         },
         "created-by": {
           "id": "thread"
+        },
+        "draft-json": {
+          "internal": "window"
         },
         "like": {
           "id": "thread"
@@ -2580,8 +2630,18 @@
         "when"
       ],
       "args": {
+        "background-setup": {
+          "internal": "window"
+        },
         "compose": {
-          "id": "tab"
+          "id": "tab",
+          "internal": "window"
+        },
+        "composer-prompt": {
+          "internal": "window"
+        },
+        "draft-json": {
+          "internal": "window"
         },
         "id": {
           "context": "thread",
@@ -2595,7 +2655,8 @@
       "noKeybinding": true,
       "args": {
         "from": {
-          "id": "thread"
+          "id": "thread",
+          "internal": "window"
         },
         "id": {
           "required": true,
@@ -2615,9 +2676,6 @@
         "when"
       ],
       "args": {
-        "by": {
-          "id": "thread"
-        },
         "id": {
           "required": true,
           "id": "thread"
@@ -2633,14 +2691,6 @@
           "context": "thread",
           "required": true,
           "id": "thread"
-        }
-      }
-    },
-    "thread.placement.check": {
-      "noKeybinding": true,
-      "args": {
-        "projects": {
-          "required": true
         }
       }
     },
@@ -2745,7 +2795,8 @@
           "idList": true
         },
         "next": {
-          "id": "thread"
+          "id": "thread",
+          "internal": "window"
         }
       }
     },
@@ -2855,8 +2906,8 @@
         "when"
       ],
       "args": {
-        "by": {
-          "id": "thread"
+        "composer-text": {
+          "internal": "window"
         },
         "id": {
           "context": "thread",
@@ -2983,7 +3034,8 @@
           "idList": true
         },
         "next": {
-          "id": "thread"
+          "id": "thread",
+          "internal": "window"
         }
       }
     },
@@ -3043,6 +3095,9 @@
           "context": "thread",
           "required": true,
           "id": "thread"
+        },
+        "shown-digest": {
+          "internal": "question"
         }
       }
     },

@@ -46,7 +46,7 @@ func readablePR() *commandtest.PullRequestChecks {
 }
 
 // The GUI's caller as notification.act passes it on: the window's view, no thread.
-var appNoThread = command.Context{ActiveView: "thread"}
+var appNoThread = command.Context{Window: true, ActiveView: "thread"}
 
 // view.open.pr --repo with no thread: the pull request's tab of no thread in the current
 // space, by the placement the Pull Requests page's rows use (the focused pane), focused for the

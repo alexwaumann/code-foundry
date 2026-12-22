@@ -21,7 +21,7 @@ import (
 func revertCommand(ran *atomic.Int32) command.Command {
 	return command.Command{
 		Name: "pr.revert", Title: "Revert", Category: "Test", Confirm: "Revert #{number}?", BindConfirm: "digest",
-		Args: []command.ArgSpec{{Name: "repo", Type: command.String}, {Name: "number", Type: command.Int}, {Name: "digest", Type: command.String}},
+		Args: []command.ArgSpec{{Name: "repo", Type: command.String}, {Name: "number", Type: command.Int}, {Name: "digest", Type: command.String, Internal: command.ForQuestion}},
 		Run: func(context.Context, command.Context, command.Args) (command.Result, error) {
 			ran.Add(1)
 			return command.Result{JSON: map[string]any{"number": 8}}, nil

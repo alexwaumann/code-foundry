@@ -112,7 +112,7 @@ var needsConsent = []string{"plugin.dev", "plugin.enable", "plugin.install"}
 func TestConsentIsNeverGivenForTheUser(t *testing.T) {
 	var got []string
 	f := newFixture(t)
-	for _, l := range f.reg.List(command.Context{}, true) {
+	for _, l := range f.reg.Declared() {
 		if c, _ := f.reg.Get(l.Name); c.Consent {
 			got = append(got, l.Name)
 		}

@@ -97,7 +97,7 @@ func TestArtifactActions(t *testing.T) {
 		},
 	}, command.Command{
 		Name: "pr.revert", Title: "Revert", Category: "Test", Confirm: "Revert #{number}?", BindConfirm: "digest",
-		Args: []command.ArgSpec{{Name: "repo", Type: command.String}, {Name: "number", Type: command.Int}, {Name: "digest", Type: command.String}},
+		Args: []command.ArgSpec{{Name: "repo", Type: command.String}, {Name: "number", Type: command.Int}, {Name: "digest", Type: command.String, Internal: command.ForQuestion}},
 		Run: func(_ context.Context, c command.Context, a command.Args) (command.Result, error) {
 			runs.Add(1)
 			if c.Origin != command.OriginPage || a.String("repo") != "org/repo" || a.Int("number") != 7 || a.String("digest") != command.ConfirmDigest("Revert #7?") {

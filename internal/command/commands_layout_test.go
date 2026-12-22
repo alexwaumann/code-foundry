@@ -21,7 +21,7 @@ import (
 // The callers a layout verb tells apart: the app (a view), the user's own CLI (no view, no
 // thread) and a thread's CLI (no view, the thread it runs in).
 var (
-	fromApp    = command.Context{ActiveView: "thread", ActiveThreadID: "s-aaaa00000001"}
+	fromApp    = command.Context{Window: true, ActiveView: "thread", ActiveThreadID: "s-aaaa00000001"}
 	fromCLI    = command.Context{Origin: command.OriginCLI}
 	fromThread = command.Context{Origin: command.OriginCLI, ActiveThreadID: "s-me0000000001"}
 )

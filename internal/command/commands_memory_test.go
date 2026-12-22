@@ -271,7 +271,7 @@ func TestMemoryCaller(t *testing.T) {
 			args: map[string]string{"text": "Use tabs"}, wantCode: connect.CodeUnknown, errHas: "look up the calling thread s-other", wantLeft: []string{"Keep it short"}},
 		{name: "the user's terminal", cmd: "memory.add", args: map[string]string{"text": "Use tabs"},
 			wantLog: "by=\"\"", wantLeft: []string{"Keep it short", "Use tabs"}},
-		{name: "the GUI viewing a child thread", uctx: command.Context{ActiveThreadID: "s-child", ActiveView: "thread"}, cmd: "memory.clear",
+		{name: "the GUI viewing a child thread", uctx: command.Context{ActiveThreadID: "s-child", Window: true, ActiveView: "thread"}, cmd: "memory.clear",
 			wantLog: "by=\"\"", wantLeft: nil},
 	} {
 		t.Run(tt.name, func(t *testing.T) {

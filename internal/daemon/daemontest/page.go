@@ -16,6 +16,7 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/client"
 )
 
 const session = "page"
@@ -82,15 +83,28 @@ func (d *Daemon) command(t *testing.T, user bool, name string, args map[string]a
 }
 
 func (d *Daemon) run(t *testing.T, user bool, name string, args map[string]any) (resultJSON string, err error) {
-	words := make(map[string]string, len(args))
-	for k, v := range args {
-		words[k] = fmt.Sprint(v)
-	}
 	from := &v1.UiContext{Origin: v1.CallOrigin_CALL_ORIGIN_PAGE, PagePath: d.Root + "/page.html"}
 	if user {
 		from = &v1.UiContext{ActiveView: "settings", ActiveWorktreePath: d.Active}
 	}
-	res, err := d.Command.Invoke(t.Context(), connect.NewRequest(&v1.InvokeCommandRequest{Name: name, Args: words, Context: from, Yes: true, Confirmed: user}))
+	return invoke(t, d.Client, &v1.InvokeCommandRequest{Name: name, Context: from, Yes: true, Confirmed: user}, args)
+}
+
+// runAs runs a command as the CLI does in the Claude process of a thread or a search (as).
+func (d *Daemon) runAs(t *testing.T, who, name string, args map[string]any) (resultJSON string, err error) {
+	from := &v1.UiContext{Origin: v1.CallOrigin_CALL_ORIGIN_CLI}
+	if who != "search" {
+		from.ActiveThreadId = who
+	}
+	return invoke(t, d.as(t, who), &v1.InvokeCommandRequest{Name: name, Context: from}, args)
+}
+
+func invoke(t *testing.T, c *client.Client, req *v1.InvokeCommandRequest, args map[string]any) (resultJSON string, err error) {
+	req.Args = make(map[string]string, len(args))
+	for k, v := range args {
+		req.Args[k] = fmt.Sprint(v)
+	}
+	res, err := c.Command.Invoke(t.Context(), connect.NewRequest(req))
 	if err != nil {
 		return "", err
 	}

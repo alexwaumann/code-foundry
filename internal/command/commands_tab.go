@@ -83,7 +83,6 @@ func (l layout) tabCommands() []Command {
 				if n := len(c.Result.Kept); n > 0 {
 					msg += fmt.Sprintf("; %s of its thread remembered", plural(n, "linked tab"))
 				}
-				msg += nextMessage(c.Result)
 				return layoutResult(uctx, c, msg), nil
 			},
 		},

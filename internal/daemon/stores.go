@@ -182,13 +182,12 @@ type stores struct {
 }
 
 // openStores opens the database, applies migrations, and starts every store. On
-// error, whatever was started is closed again. threadEnv is added to every Claude
-// process's environment (see threadEnv in daemon.go). pres is the GUI presence: its
+// error, whatever was started is closed again. Every Claude process gets the loopback
+// endpoint and a token of caps that names its thread (threadEnv). pres is the GUI presence: its
 // kind paces the GitHub poll (gh.Options.Presence), and whether it is attended decides
 // whether an open thread view counts as seen (thread.Options.Attended). Agent search's
-// runs get the loopback endpoint and a scoped token of caps instead of threadEnv
-// (internal/capability).
-func openStores(ctx context.Context, log *slog.Logger, p paths.Paths, children *childproc.Ledger, threadEnv []string, endpoint string, caps *capability.Registry,
+// runs get the endpoint and a scoped token of caps instead (internal/capability).
+func openStores(ctx context.Context, log *slog.Logger, p paths.Paths, children *childproc.Ledger, endpoint string, caps *capability.Registry,
 	pres *presence.Tracker, github func(*gh.Options)) (_ *stores, err error) {
 	s := &stores{bus: bus.New(), repos: repolock.New()}
 	defer func() {
@@ -324,7 +323,7 @@ func openStores(ctx context.Context, log *slog.Logger, p paths.Paths, children *
 		return nil, err
 	}
 	if s.action, err = action.New(ctx, action.Options{
-		DB: s.db, Projects: s.project, Terminals: s.terminal, Bus: s.bus, Log: log.With("store", "action"), Children: children,
+		DB: s.db, Projects: s.project, Terminals: s.terminal, Bus: s.bus, Log: log.With("store", "action"), Children: children, Token: caps.ThreadToken,
 		Thread: func(id string) (action.ThreadPlace, bool) {
 			if s.thread == nil {
 				return action.ThreadPlace{}, false
@@ -356,7 +355,7 @@ func openStores(ctx context.Context, log *slog.Logger, p paths.Paths, children *
 		BaseFromOrigin: baseFromOrigin(s.settings),
 		// A Move without a placement follows threads.default_worktree, as the composer does.
 		NewWorktreeDefault: newWorktreeDefault(s.settings),
-		AttachmentsDir:     p.Attachments(), SkillsDir: p.Claude(), Env: threadEnv, CacheTTL: cfg.CacheTTL(),
+		AttachmentsDir:     p.Attachments(), SkillsDir: p.Claude(), Env: threadEnv(endpoint), Token: caps.ThreadToken, CacheTTL: cfg.CacheTTL(),
 		// The user's standing preferences, read at every spawn into the system prompt
 		// (docs/notes/control-3-app-memory.md).
 		Memory: s.memory.Injected,

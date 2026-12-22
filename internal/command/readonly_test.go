@@ -46,7 +46,7 @@ var readOnly = []string{
 	"settings.get", "settings.path",
 	"terminal.list",
 	"theme.check", "theme.list", "theme.show",
-	"thread.agents", "thread.checkouts", "thread.commands", "thread.get", "thread.items", "thread.list", "thread.placement.check", "thread.prompts", "thread.search", "thread.snooze.events", "thread.read", "search.recent", "search.get",
+	"thread.agents", "thread.checkouts", "thread.commands", "thread.get", "thread.items", "thread.list", "thread.prompts", "thread.search", "thread.snooze.events", "thread.read", "search.recent", "search.get",
 	"thread.reports", "thread.subscriptions", "thread.wait",
 	"ui.presence",
 	"usage.show",
@@ -59,7 +59,7 @@ var readOnly = []string{
 func TestReadOnlyCommandsAreTheList(t *testing.T) {
 	f := newFixture(t)
 	var got []string
-	for _, l := range f.reg.List(command.Context{}, true) {
+	for _, l := range f.reg.Declared() {
 		if l.ReadOnly {
 			got = append(got, l.Name)
 		}

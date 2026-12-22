@@ -219,15 +219,20 @@ func TestThreadSubscriptionCommands(t *testing.T) {
 			wantReqs: []proto.Message{&v1.CreateThreadRequest{ProjectId: "r1", PermissionMode: auto, CreatedBy: "s-me", Notify: true, NotifyRepeat: true}}},
 		{name: "notify-repeat needs notify", cmd: "thread.new", args: map[string]string{"project": "r1", "created-by": "s-me", "notify-repeat": "true"},
 			wantErr: command.ErrInvalidArgs},
-		{name: "send renews a notify by default", cmd: "thread.send", args: map[string]string{"id": "s-k", "text": "more", "by": "s-lead"},
+		{name: "send renews a notify by default", cmd: "thread.send", ctx: command.Context{Thread: "s-lead"}, args: map[string]string{"id": "s-k", "text": "more"},
 			wantReqs: []proto.Message{&v1.SendThreadMessageRequest{ThreadId: "s-k", Text: "more", ByThreadId: "s-lead"}}},
-		{name: "send with notify=false", cmd: "thread.send", args: map[string]string{"id": "s-k", "text": "more", "by": "s-lead", "notify": "false"},
+		{name: "send with notify=false", cmd: "thread.send", ctx: command.Context{Thread: "s-lead"}, args: map[string]string{"id": "s-k", "text": "more", "notify": "false"},
 			wantReqs: []proto.Message{&v1.SendThreadMessageRequest{ThreadId: "s-k", Text: "more", ByThreadId: "s-lead", NoNotify: true}}},
-		// The sender is the thread the CLI runs in even when by is left empty: what the
-		// daemon lets it do to a snoozed or archived thread hangs on it.
-		{name: "send from a thread with by left empty is still that thread's", cmd: "thread.send", ctx: inThread, args: map[string]string{"id": "s-k", "text": "more"},
-			wantReqs: []proto.Message{&v1.SendThreadMessageRequest{ThreadId: "s-k", Text: "more", ByThreadId: inThread.ActiveThreadID}}},
-		{name: "send from the app is the user's", cmd: "thread.send", ctx: command.Context{ActiveThreadID: "s-k", ActiveView: "thread"}, args: map[string]string{"id": "s-k", "text": "more"},
+		// The sender is the thread whose credential the call has: --context-thread names what
+		// is active, and no sender.
+		{name: "send that names another active thread is still its own thread's", cmd: "thread.send", ctx: command.Context{Thread: "s-lead", ActiveThreadID: "s-other"},
+			args:     map[string]string{"id": "s-k", "text": "more"},
+			wantReqs: []proto.Message{&v1.SendThreadMessageRequest{ThreadId: "s-k", Text: "more", ByThreadId: "s-lead"}}},
+		{name: "send that says it is a thread, without its credential, is the user's", cmd: "thread.send", ctx: inThread, args: map[string]string{"id": "s-k", "text": "more"},
+			wantReqs: []proto.Message{&v1.SendThreadMessageRequest{ThreadId: "s-k", Text: "more"}}},
+		{name: "send from a page in the window is its thread's", cmd: "thread.send", ctx: command.Context{Window: true, Origin: command.OriginPage, ActiveThreadID: "s-page"}, args: map[string]string{"id": "s-k", "text": "more"},
+			wantReqs: []proto.Message{&v1.SendThreadMessageRequest{ThreadId: "s-k", Text: "more", ByThreadId: "s-page"}}},
+		{name: "send from the app is the user's", cmd: "thread.send", ctx: command.Context{ActiveThreadID: "s-k", Window: true, ActiveView: "thread"}, args: map[string]string{"id": "s-k", "text": "more"},
 			wantReqs: []proto.Message{&v1.SendThreadMessageRequest{ThreadId: "s-k", Text: "more"}}},
 		{name: "notify needs created-by", cmd: "thread.new", ctx: inThread, args: map[string]string{"project": "r1", "notify": "true"}, wantErr: command.ErrInvalidArgs},
 	}
@@ -286,8 +291,8 @@ func TestThreadSendWaitDoesNotRenewNotify(t *testing.T) {
 	if err := command.RegisterThread(reg, b); err != nil {
 		t.Fatal(err)
 	}
-	_, _ = reg.Invoke(context.Background(), command.Context{}, "thread.send",
-		map[string]string{"id": "s-k", "text": "more", "by": "s-lead", "wait": "true", "for": "1s"})
+	_, _ = reg.Invoke(context.Background(), command.Context{Thread: "s-lead"}, "thread.send",
+		map[string]string{"id": "s-k", "text": "more", "wait": "true", "for": "1s"})
 	reqs := b.Requests()
 	if len(reqs) == 0 {
 		t.Fatal("no requests")

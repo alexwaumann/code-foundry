@@ -51,7 +51,7 @@ func TestCommandLinesByCaller(t *testing.T) {
 		uctx  command.Context
 		reads bool
 	}{
-		{"the app", command.Context{ActiveView: "thread"}, true},
+		{"the app", command.Context{Window: true, ActiveView: "thread"}, true},
 		{"the CLI", command.Context{Origin: command.OriginCLI}, true},
 		{"a thread's model", command.Context{Origin: command.OriginCLI, ActiveThreadID: "s-1"}, true},
 		{"a plugin", command.Context{Origin: command.OriginPlugin}, true},

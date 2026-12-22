@@ -66,7 +66,7 @@ func TestSearchCommands(t *testing.T) {
 		{3, true, `hit [2] accepted: #12 of "Poller design" (s-b); the quote was too long, so it was trimmed at a word to its first 16 characters: "the poller keeps"; 3 more allowed`},
 	} {
 		b.left, b.trimmed = tt.left, tt.trimmed
-		res, err = r.Invoke(ctx, command.Context{}, "search.report", map[string]string{"search": "q-1", "thread": "s-b", "item": "#12",
+		res, err = r.Invoke(ctx, command.Context{Search: "q-1"}, "search.report", map[string]string{"search": "q-1", "thread": "s-b", "item": "#12",
 			"quote": "it's here", "why": "because"})
 		if err != nil {
 			t.Fatal(err)
@@ -78,7 +78,7 @@ func TestSearchCommands(t *testing.T) {
 	if b.report.GetItem() != "#12" || b.report.GetQuote() != "it's here" || b.report.GetSearchId() != "q-1" {
 		t.Errorf("report request = %v", b.report)
 	}
-	if _, err := r.Invoke(ctx, command.Context{}, "search.report", map[string]string{"search": "q-1", "thread": "s-b", "item": "#12", "quote": "x"}); err == nil ||
+	if _, err := r.Invoke(ctx, command.Context{Search: "q-1"}, "search.report", map[string]string{"search": "q-1", "thread": "s-b", "item": "#12", "quote": "x"}); err == nil ||
 		!strings.Contains(err.Error(), "why") {
 		t.Errorf("report without --why = %v", err)
 	}
@@ -127,7 +127,7 @@ func TestSearchFindHits(t *testing.T) {
 			if err := command.RegisterSearch(r, command.SearchDeps{Search: b}); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := r.Invoke(context.Background(), command.Context{}, "search.find", tt.args); err != nil {
+			if _, err := r.Invoke(context.Background(), inWindow, "search.find", tt.args); err != nil {
 				t.Fatal(err)
 			}
 			if b.got.GetQuery() != "fingerprint" || b.got.GetHits() != tt.hits {

@@ -2,6 +2,7 @@ package command_test
 
 import (
 	"context"
+	"errors"
 	"reflect"
 	"slices"
 	"testing"
@@ -75,7 +76,7 @@ func TestPageTrustCommand(t *testing.T) {
 		caller  command.Context
 		allowed bool
 	}{
-		{command.Context{ActiveView: "file"}, true},
+		{command.Context{Window: true, ActiveView: "file"}, true},
 		{command.Context{Origin: command.OriginCLI}, true},
 		{command.Context{Origin: command.OriginPage, ActiveView: "file"}, false},
 		{command.Context{Origin: command.OriginPlugin, ActiveView: "file"}, false},
@@ -92,23 +93,23 @@ func TestPageTrustCommand(t *testing.T) {
 		}
 		b.Pages = map[string]page.Access{"/board.html": {Path: "/board.html", Trusted: true}}
 		_, err = r.Invoke(t.Context(), tt.caller, "page.update.dismiss", map[string]string{"path": "/board.html"})
-		if tt.allowed && err != nil || !tt.allowed && connect.CodeOf(err) != connect.CodePermissionDenied {
+		if tt.caller.Window && err != nil || !tt.caller.Window && !errors.Is(err, command.ErrUnavailable) {
 			t.Fatalf("dismiss, %+v: %v", tt, err)
 		}
-		if b.Pages["/board.html"].UpdateDismissed != tt.allowed {
+		if b.Pages["/board.html"].UpdateDismissed != tt.caller.Window {
 			t.Fatalf("dismiss, %+v: %+v", tt, b.Pages)
 		}
 	}
 	b.Pages = map[string]page.Access{"/board.html": {Path: "/board.html", TrustRevision: "seen"}}
-	if _, err := r.Invoke(t.Context(), command.Context{ActiveView: "file"}, "page.update.dismiss", map[string]string{"path": "/board.html"}); connect.CodeOf(err) != connect.CodePermissionDenied {
+	if _, err := r.Invoke(t.Context(), command.Context{Window: true, ActiveView: "file"}, "page.update.dismiss", map[string]string{"path": "/board.html"}); connect.CodeOf(err) != connect.CodePermissionDenied {
 		t.Fatalf("dismiss for an untrusted page: %v", err)
 	}
 	args["etag"] = "stale"
-	if _, err := r.Invoke(t.Context(), command.Context{ActiveView: "file"}, "page.trust.set", args); connect.CodeOf(err) != connect.CodeAborted {
+	if _, err := r.Invoke(t.Context(), command.Context{Window: true, ActiveView: "file"}, "page.trust.set", args); connect.CodeOf(err) != connect.CodeAborted {
 		t.Fatalf("stale: %v", err)
 	}
 	args["etag"], args["action"] = "seen", "allow-bridge"
-	if _, err := r.Invoke(t.Context(), command.Context{ActiveView: "file"}, "page.trust.set", args); err == nil {
+	if _, err := r.Invoke(t.Context(), command.Context{Window: true, ActiveView: "file"}, "page.trust.set", args); err == nil {
 		t.Fatal("a third kind of trust")
 	}
 }

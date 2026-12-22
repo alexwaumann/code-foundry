@@ -43,7 +43,7 @@ func TestThreadStopWaiting(t *testing.T) {
 			wantReqs: []proto.Message{get, get, get}},
 		{name: "confirmed: it runs", ctx: command.Context{ActiveThreadID: "s5"}, shells: []*v1.BackgroundShell{shell("npm run dev", "")}, confirmed: true,
 			wantReqs: []proto.Message{stop}},
-		{name: "unavailable without a thread", ctx: command.Context{ActiveView: "pullrequests"}, wantErr: command.ErrUnavailable},
+		{name: "unavailable without a thread", ctx: command.Context{Window: true, ActiveView: "pullrequests"}, wantErr: command.ErrUnavailable},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -160,10 +160,10 @@ func TestThreadStopWaitingAvailability(t *testing.T) {
 		want     bool
 		wantRead bool
 	}{
-		{name: "gui", ctx: command.Context{ActiveThreadID: "s5", ActiveView: "thread"}, kind: regular, want: true, wantRead: true},
-		{name: "gui, resident", ctx: command.Context{ActiveThreadID: "s5", ActiveView: "thread"}, kind: resident, wantRead: true},
-		{name: "gui, no such thread", ctx: command.Context{ActiveThreadID: "s5", ActiveView: "thread"}, err: connect.NewError(connect.CodeNotFound, errors.New("gone")), wantRead: true},
-		{name: "gui, no thread in view", ctx: command.Context{ActiveView: "projects"}},
+		{name: "gui", ctx: command.Context{ActiveThreadID: "s5", Window: true, ActiveView: "thread"}, kind: regular, want: true, wantRead: true},
+		{name: "gui, resident", ctx: command.Context{ActiveThreadID: "s5", Window: true, ActiveView: "thread"}, kind: resident, wantRead: true},
+		{name: "gui, no such thread", ctx: command.Context{ActiveThreadID: "s5", Window: true, ActiveView: "thread"}, err: connect.NewError(connect.CodeNotFound, errors.New("gone")), wantRead: true},
+		{name: "gui, no thread in view", ctx: command.Context{Window: true, ActiveView: "projects"}},
 		{name: "cli", ctx: command.Context{ActiveThreadID: "s5"}, kind: regular, want: true},
 		{name: "cli, resident", ctx: command.Context{ActiveThreadID: "s5"}, kind: resident, want: true},
 	}

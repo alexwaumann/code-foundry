@@ -60,16 +60,13 @@ func TestCloseVerbsOpenTheNextThread(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name+" "+tt.args["next"], func(t *testing.T) {
 			f := newLayoutFixture(t)
-			res := f.must(t, fromCLI, tt.name, tt.args) // the app gets no message: the layout shows it
+			f.must(t, inWindow, tt.name, tt.args)
 			st := f.state()
 			if got := strip(st, "p-left"); got != tt.want {
 				t.Errorf("p-left: %s, want %s", got, tt.want)
 			}
 			if tt.args["next"] == "" {
 				return
-			}
-			if !strings.Contains(res.Message, "thread "+nextB+" opened in its place") {
-				t.Errorf("message %q does not say the next thread opened", res.Message)
 			}
 			if f.focus() != "sp-main/p-left/"+core.ThreadTab(st, nextB) {
 				t.Errorf("focus %s, want the next thread's tab in p-left", f.focus())

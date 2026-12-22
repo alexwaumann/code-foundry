@@ -48,13 +48,11 @@ func threadPassUpCmd(b ThreadBackend) Command {
 		Args: []ArgSpec{
 			{Name: "id", Type: String, Required: true, Positional: true, ID: ThreadID, Description: "The worker whose request goes up" + IDHelp},
 			{Name: "request", Type: String, Description: "Its pending request's id (default: its oldest pending question or permission prompt, else its thread ask)"},
-			{Name: "by", Type: String, DefaultToThreadEnv: true, ID: ThreadID,
-				Description: "The lead passing it up, a thread above the worker (the CLI sets it from $CODE_FOUNDRY_THREAD)"},
 		},
 		When: hasThreadOrCLI,
-		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
+		Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
 			res, err := b.PassUp(ctx, connect.NewRequest(&v1.PassUpQuestionRequest{
-				LeadThreadId: a.String("by"), WorkerId: a.String("id"), RequestId: a.String("request"),
+				LeadThreadId: uctx.SenderThread(), WorkerId: a.String("id"), RequestId: a.String("request"),
 			}))
 			if err != nil {
 				return Result{}, err

@@ -104,8 +104,8 @@ func TestThreadOpenAtADropPlace(t *testing.T) {
 	}
 }
 
-// Drafts are the user's text: a thread's model can read their ids (layout show) but cannot
-// discard or clear one. The window, the user's CLI, a plugin and a trusted page end one.
+// Drafts are the user's text: anybody can read their ids (layout show), and only the window,
+// where the text is, ends one.
 func TestDraftsAreTheUsers(t *testing.T) {
 	for _, verb := range []string{"composer.draft.discard", "composer.draft.clear"} {
 		t.Run(verb, func(t *testing.T) {
@@ -119,18 +119,14 @@ func TestDraftsAreTheUsers(t *testing.T) {
 			if out, err := json.Marshal(f.must(t, fromThread, "layout.show", nil).JSON); err != nil || !strings.Contains(string(out), d) {
 				t.Errorf("layout show --json from a thread does not list draft %s (%v):\n%s", d, err, out)
 			}
-			_, err := f.run(t, fromThread, verb, map[string]string{"draft": d})
-			var fe *command.FailedError
-			if !errors.As(err, &fe) || !strings.Contains(err.Error(), "the user's") || drafts() != 1 {
-				t.Fatalf("from a thread: %v, %d drafts; want a refusal and the draft kept", err, drafts())
+			for _, uctx := range []command.Context{fromThread, fromCLI, {Origin: command.OriginPlugin}, fromPage} {
+				if _, err := f.run(t, uctx, verb, map[string]string{"draft": d}); !errors.Is(err, command.ErrUnavailable) || drafts() != 1 {
+					t.Fatalf("from %+v: %v, %d drafts; want a refusal and the draft kept", uctx, err, drafts())
+				}
 			}
 			f.must(t, fromApp, verb, map[string]string{"draft": d})
-			for _, uctx := range []command.Context{fromApp, fromCLI, {Origin: command.OriginPlugin}, fromPage} {
-				d := draft()
-				f.must(t, uctx, verb, map[string]string{"draft": d})
-				if drafts() != 0 {
-					t.Fatalf("%+v did not end the draft", uctx)
-				}
+			if drafts() != 0 {
+				t.Fatal("the window did not end the draft")
 			}
 		})
 	}

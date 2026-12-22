@@ -22,7 +22,7 @@ func TestThreadPutsItselfAway(t *testing.T) {
 	background := &v1.Thread{Name: "drv", State: connected, Status: v1.ThreadStatus_THREAD_STATUS_IDLE, BackgroundShellsRunning: 1}
 	self := command.Context{ActiveThreadID: "s5"}
 	other := command.Context{ActiveThreadID: "s9"}
-	gui := command.Context{ActiveThreadID: "s5", ActiveView: "thread"}
+	gui := command.Context{ActiveThreadID: "s5", Window: true, ActiveView: "thread"}
 	archive := map[string]string{"id": "s5", "archived": "true"}
 	save := map[string]string{"id": "s5", "save": "true"}
 	snooze := map[string]string{"id": "s5", "until": "2099-01-02T15:04:00Z"}
@@ -116,7 +116,7 @@ func TestPutAwayByThread(t *testing.T) {
 	}{
 		{"the thread itself", command.Context{ActiveThreadID: "s5"}, "s5"},
 		{"another thread", command.Context{ActiveThreadID: "s9"}, "s9"},
-		{"the GUI", command.Context{ActiveThreadID: "s5", ActiveView: "thread"}, ""},
+		{"the GUI", command.Context{ActiveThreadID: "s5", Window: true, ActiveView: "thread"}, ""},
 		{"a plugin about the thread", command.Context{ActiveThreadID: "s5", Origin: command.OriginPlugin}, ""},
 		{"a terminal outside any thread", command.Context{}, ""},
 	}

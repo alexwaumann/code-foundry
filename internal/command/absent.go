@@ -28,15 +28,18 @@ func (r *Registry) SetAbsences(a Absences) {
 	r.absences = a
 }
 
-// WhyAbsent is why the command called name is not registered, "" when it is or when nothing
-// knows. The CLI and a page's bridge ask it (CommandService.Missing) for a name that is not in
-// the list they resolve names against.
+// WhyAbsent is why the command called name is not registered, or is not a caller's to run
+// (Internal); "" when it is anybody's or when nothing knows. The CLI and a page's bridge ask
+// it (CommandService.Missing) for a name that is not in the list they resolve names against.
 func (r *Registry) WhyAbsent(name string) string {
 	r.mu.RLock()
-	_, ok := r.cmds[name]
+	c, ok := r.cmds[name]
 	a := r.absences
 	r.mu.RUnlock()
-	if ok || a == nil {
+	if ok {
+		return c.Internal.refusal(name)
+	}
+	if a == nil {
 		return ""
 	}
 	return a.WhyAbsent(name)

@@ -80,7 +80,7 @@ func TestTerminalNewOwner(t *testing.T) {
 		{name: "a thread still being set up has nowhere to start", ctx: command.Context{ActiveThreadID: "s1"}, thread: &v1.Thread{Id: "s1", ProjectId: "r1"},
 			wantMsg: "thread s1 has no checkout yet"},
 		// Else the context's worktree.
-		{name: "worktree in the GUI", ctx: command.Context{ActiveProjectID: "r1", ActiveWorktreePath: feat, ActiveView: "projects"},
+		{name: "worktree in the GUI", ctx: command.Context{ActiveProjectID: "r1", ActiveWorktreePath: feat, Window: true, ActiveView: "projects"},
 			wantCwd: feat, wantLabels: termlabel.Shell("", "r1", feat)},
 		{name: "--context-worktree beats the working directory", ctx: command.Context{ActiveWorktreePath: feat}, args: here(app + "/docs"),
 			wantCwd: feat, wantLabels: termlabel.Shell("", "r1", feat)},
@@ -111,8 +111,8 @@ func TestTerminalNewOwner(t *testing.T) {
 			wantErr: command.ErrInvalidArgs, wantMsg: "/cf-test/elsewhere is not inside a registered project"},
 		{name: "CLI without any path", ctx: cli, wantErr: command.ErrInvalidArgs, wantMsg: "needs a thread, a worktree, or --cwd"},
 		// The GUI offers it only with a thread or a worktree.
-		{name: "pull requests page", ctx: command.Context{ActiveView: "pullrequests"}, wantErr: command.ErrUnavailable},
-		{name: "a project alone is not enough", ctx: command.Context{ActiveProjectID: "r1", ActiveView: "compose"}, wantErr: command.ErrUnavailable},
+		{name: "pull requests page", ctx: command.Context{Window: true, ActiveView: "pullrequests"}, wantErr: command.ErrUnavailable},
+		{name: "a project alone is not enough", ctx: command.Context{ActiveProjectID: "r1", Window: true, ActiveView: "compose"}, wantErr: command.ErrUnavailable},
 		{name: "bad argv", ctx: cli, args: map[string]string{"here": app, "argv": `"oops`}, wantErr: command.ErrInvalidArgs},
 	}
 	for _, tt := range tests {

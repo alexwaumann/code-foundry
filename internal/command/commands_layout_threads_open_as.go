@@ -34,7 +34,8 @@ func (ThreadsOpenAs) Values() []string {
 // (docs/notes/threads-open-as-1-rules.md).
 func (l layout) threadsOpenAsCommand() Command {
 	return Command{
-		Name: "layout.threads-open-as.preview", Title: "Preview Threads Open As", Category: layoutCategory,
+		Internal: ForWindow,
+		Name:     "layout.threads-open-as.preview", Title: "Preview Threads Open As", Category: layoutCategory,
 		JSON: reflect.TypeFor[ThreadsOpenAsPreview](),
 		Description: "Say what switching the setting layout.threads_open_as to --to would change, without changing anything: the thread " +
 			"tabs and composers it would close (closed threads stay in the sidebar; their linked tabs are remembered and their terminals " +
@@ -46,7 +47,7 @@ func (l layout) threadsOpenAsCommand() Command {
 		},
 		// The GUI's switch dialog reads it; agents switch with settings.set (NoIndex: not in
 		// the agents' guide, still in `code-foundry commands` and help).
-		ReadOnly: true, NoPalette: true, NoKeybinding: true, NoIndex: true,
+		ReadOnly: true, NoPalette: true, NoKeybinding: true,
 		Run: func(_ context.Context, _ Context, a Args) (Result, error) {
 			snap, err := l.state()
 			if err != nil {

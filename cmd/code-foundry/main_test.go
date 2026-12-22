@@ -139,11 +139,13 @@ func TestConnectOptionsFromEnv(t *testing.T) {
 		name    string
 		env     map[string]string
 		wantURL string // "" means the Unix socket
+		token   string // over the socket: the thread that asks
 		wantErr bool
 	}{
-		{"outside a thread", nil, "", false},
-		{"inside a thread", map[string]string{"CODE_FOUNDRY_ENDPOINT": "http://127.0.0.1:5555", "CODE_FOUNDRY_TOKEN": "t"}, "http://127.0.0.1:5555", false},
-		{"endpoint without token", map[string]string{"CODE_FOUNDRY_ENDPOINT": "http://127.0.0.1:5555"}, "", true},
+		{"outside a thread", nil, "", "", false},
+		{"a thread's action run", map[string]string{"CODE_FOUNDRY_TOKEN": "t"}, "", "t", false},
+		{"inside a thread", map[string]string{"CODE_FOUNDRY_ENDPOINT": "http://127.0.0.1:5555", "CODE_FOUNDRY_TOKEN": "t"}, "http://127.0.0.1:5555", "", false},
+		{"endpoint without token", map[string]string{"CODE_FOUNDRY_ENDPOINT": "http://127.0.0.1:5555"}, "", "", true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -155,8 +157,8 @@ func TestConnectOptionsFromEnv(t *testing.T) {
 			if opts.Endpoint != nil {
 				got = opts.Endpoint.BaseURL
 			}
-			if got != tt.wantURL {
-				t.Fatalf("endpoint = %q, want %q", got, tt.wantURL)
+			if got != tt.wantURL || opts.Token != tt.token {
+				t.Fatalf("endpoint = %q, token %q; want %q, %q", got, opts.Token, tt.wantURL, tt.token)
 			}
 		})
 	}

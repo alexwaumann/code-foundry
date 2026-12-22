@@ -37,8 +37,8 @@ func TestAgentsCommandsAvailability(t *testing.T) {
 		want bool
 	}{
 		{"cli", command.Context{ActiveThreadID: "s1"}, true},
-		{"gui thread", command.Context{ActiveThreadID: "s1", ActiveView: "thread"}, true},
-		{"no thread", command.Context{ActiveView: "projects"}, false},
+		{"gui thread", command.Context{ActiveThreadID: "s1", Window: true, ActiveView: "thread"}, true},
+		{"no thread", command.Context{Window: true, ActiveView: "projects"}, false},
 	}
 	for _, tt := range tests {
 		for _, name := range []string{"thread.agents"} {

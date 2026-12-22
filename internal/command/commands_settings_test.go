@@ -224,8 +224,8 @@ func TestSettingChangeCallers(t *testing.T) {
 		// What happens to an ordinary and to a user-only setting.
 		ordinary, userOnly int
 	}{
-		{name: "the app", ctx: command.Context{ActiveView: "settings"}, ordinary: ok, userOnly: ok},
-		{name: "the app, a thread selected", ctx: command.Context{ActiveView: "thread", ActiveThreadID: "s-1"}, ordinary: ok, userOnly: ok},
+		{name: "the app", ctx: command.Context{Window: true, ActiveView: "settings"}, ordinary: ok, userOnly: ok},
+		{name: "the app, a thread selected", ctx: command.Context{Window: true, ActiveView: "thread", ActiveThreadID: "s-1"}, ordinary: ok, userOnly: ok},
 		{name: "a plain CLI", ctx: command.Context{}, ordinary: ok, userOnly: ok},
 		{name: "a thread's CLI", ctx: command.Context{ActiveThreadID: "s-1"}, ordinary: ok, userOnly: refused},
 		{name: "a thread's CLI with --yes", ctx: command.Context{ActiveThreadID: "s-1"}, yes: true, ordinary: ok, userOnly: refused},

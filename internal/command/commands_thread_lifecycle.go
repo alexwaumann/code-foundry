@@ -176,8 +176,8 @@ func RegisterThreadLifecycle(r *Registry, b ThreadBackend, e Emitter, opts ...Th
 				{Name: "branch", Type: String, Description: "The new worktree's branch: an existing one is checked out; a new one with a / is used as given, else it is the slug the naming mode wraps (feat/<slug>, <prefix>/<slug>); needs new-worktree"},
 				{Name: "name", Type: String, Description: "Thread name (default: generated from the first message)"},
 				{Name: "prompt", Type: String, FileOrStdin: true, Description: "The first message" + FileInput},
-				{Name: "attachments", Type: String, Description: "Comma-separated image or PDF paths from StageAttachment, appended to the prompt"},
-				{Name: "composer-prompt", Type: String, Description: "The GUI's text of prompt with its tag tokens, for display (the GUI sets it)"},
+				attachmentsArg,
+				{Name: "composer-prompt", Type: String, Internal: ForWindow, Description: "The GUI's text of prompt with its tag tokens, for display"},
 				backgroundSetupArg, draftJSONArg,
 				{Name: "no-project", Type: Bool, Description: "Start the thread without a project, in your home directory (no placement or worktree flags with it)"},
 				{Name: "created-by", Type: String, DefaultToThreadEnv: true, ID: ThreadID,
@@ -208,7 +208,7 @@ func RegisterThreadLifecycle(r *Registry, b ThreadBackend, e Emitter, opts ...Th
 				req := &v1.CreateThreadRequest{
 					ProjectId: a.String("project"), WorktreePath: a.Path("worktree"), Model: a.String("model"),
 					Effort: a.String("effort"), Name: a.String("name"), InitialPrompt: a.String("prompt"),
-					ComposerPrompt: a.String("composer-prompt"), PermissionMode: threadPermissionModes[a.String("permission")], Attachments: splitList(a.String("attachments")),
+					ComposerPrompt: a.String("composer-prompt"), PermissionMode: threadPermissionModes[a.String("permission")],
 					WorkspaceId: ws, NoProject: a.Bool("no-project"),
 					ProjectIds: projects, LikeThreadId: a.String("like"), NewBranch: a.Bool("new-branch"),
 					CreatedBy: a.String("created-by"), Brief: a.String("brief"), Labels: splitList(a.String("labels")),
@@ -277,6 +277,9 @@ func RegisterThreadLifecycle(r *Registry, b ThreadBackend, e Emitter, opts ...Th
 					req.CheckoutMode = true
 				}
 				if err := o.checkComposer(a.String("compose")); err != nil {
+					return Result{}, err
+				}
+				if req.Attachments, err = stageAttachments(ctx, b, a); err != nil {
 					return Result{}, err
 				}
 				res, err := b.Create(ctx, connect.NewRequest(req))
@@ -433,7 +436,6 @@ func RegisterThreadLifecycle(r *Registry, b ThreadBackend, e Emitter, opts ...Th
 		threadMove(r, b, idArg),
 		threadMoveOpen(e, idArg),
 		threadCheckouts(r, b),
-		threadPlacementCheck(r, b),
 		threadPrompts(r, b),
 		threadSearch(r, b),
 		threadPin(b, idArg),

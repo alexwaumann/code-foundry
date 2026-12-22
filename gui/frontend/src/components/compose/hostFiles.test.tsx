@@ -126,7 +126,7 @@ describe("native drops on the composer", () => {
     });
     fireEvent.click(screen.getByTestId("composer-send"));
     await waitFor(() => {
-      expect(lastInvocation("thread.new")?.args.attachments).toBe(paths.join(","));
+      expect(lastInvocation("thread.new")?.args.attachments).toBe(paths.join("\n"));
     });
     // Staged once, at the drop.
     expect(staged).toHaveLength(2);

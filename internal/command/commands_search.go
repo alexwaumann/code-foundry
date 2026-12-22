@@ -153,6 +153,7 @@ func RegisterSearch(r *Registry, d SearchDeps) error {
 			},
 		},
 		Command{
+			Internal:     ForWindow,
 			Name:         "search.open-hit",
 			JSON:         searchEntryJSON,
 			NoPalette:    true,
@@ -170,6 +171,7 @@ func RegisterSearch(r *Registry, d SearchDeps) error {
 			},
 		},
 		Command{
+			Internal:     ForWindow,
 			Name:         "search.seen",
 			JSON:         searchEntryJSON,
 			NoPalette:    true,
@@ -187,6 +189,7 @@ func RegisterSearch(r *Registry, d SearchDeps) error {
 			},
 		},
 		Command{
+			Internal:     ForWindow,
 			Name:         "search.find",
 			JSON:         searchEntryJSON,
 			NoPalette:    true,
@@ -258,6 +261,7 @@ func RegisterSearch(r *Registry, d SearchDeps) error {
 			},
 		},
 		Command{
+			Internal:  ForSearch,
 			Name:      "search.report",
 			JSON:      reflect.TypeFor[SearchReported](),
 			NoPalette: true,

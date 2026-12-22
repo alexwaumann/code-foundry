@@ -278,6 +278,15 @@ func TestRules(t *testing.T) {
 		}, want: []string{
 			`thing.show has --open and --close for one yes/no; keep --open, whose =false says the other (flag-pair)`,
 		}},
+		"a flag that is the app's own": {declare: []func(*loader){
+			verbOf("thing.send", command.NoJSON,
+				command.ArgSpec{Name: "draft", Type: command.String, Description: "The composer's draft (the GUI sets it)"},
+				command.ArgSpec{Name: "shown", Type: command.String, Description: "Set by the confirmation: what was shown"},
+				command.ArgSpec{Name: "theme", Type: command.String, Description: "Also set it as the app's theme"}),
+		}, want: []string{
+			`thing.send: --draft is a flag that its doc says nobody but the app sets; mark it Internal, or say what a script has of it (command-internal)`,
+			`thing.send: --shown is a flag that its doc says nobody but the app sets; mark it Internal, or say what a script has of it (command-internal)`,
+		}},
 		"a rename that begins with the name": {declare: []func(*loader){
 			verbOf("thing.rename", command.NoJSON, command.ArgSpec{Name: "name", Required: true, Positional: true}, command.ArgSpec{Name: "thing"}),
 			verbOf("place.rename", command.NoJSON, command.ArgSpec{Name: "place", Required: true, Positional: true}, command.ArgSpec{Name: "name", Required: true, Positional: true}),

@@ -203,21 +203,12 @@ func writeCategory(w io.Writer, level, cat string, list []*v1.Command, detailed 
 // guideShowsArg: the arg gets its own line. Not the thread id every thread command
 // takes (the intro explains it; the usage shows [--id]), nor the ids of thread remove
 // and archive (a Conventions line; the usage shows [--ids]), nor descendants-of and
-// archive's include-root (a Conventions line), nor the args only the GUI
-// sets (its composer's text, staged attachments) or the CLI sets from the environment
-// (thread interrupt's --by), nor a plugin arg (plugins' own
-// threads, plugin wake sources and their --arg: left out like the plugin namespace; the
-// skills and `plugin wakes` carry them).
+// archive's include-root (a Conventions line), nor a plugin arg (plugins' own threads,
+// plugin wake sources and their --arg: left out like the plugin namespace; the skills and
+// `plugin wakes` carry them).
 func guideShowsArg(a *v1.ArgSpec) bool {
-	return !threadIDArg(a) && !threadIDsArg(a) && !setForYouArg(a) &&
+	return !threadIDArg(a) && !threadIDsArg(a) &&
 		a.GetName() != "plugin" && a.GetName() != "arg" && a.GetName() != "descendants-of" && a.GetName() != "include-root"
-}
-
-// setForYouArg: only the GUI or the CLI sets a, so a model has no use for it: the composer's
-// text and draft, staged attachments, the id the CLI fills in from the environment.
-func setForYouArg(a *v1.ArgSpec) bool {
-	d := a.GetDescription()
-	return strings.Contains(d, "(the GUI sets it)") || strings.Contains(d, "(the CLI sets it") || strings.Contains(d, "from StageAttachment")
 }
 
 // threadIDsArg: a's the "ids" of a thread command (several threads at once).

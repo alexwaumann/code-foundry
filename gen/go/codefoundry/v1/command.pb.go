@@ -294,7 +294,10 @@ type ArgSpec struct {
 	ContextBound bool `protobuf:"varint,13,opt,name=context_bound,json=contextBound,proto3" json:"context_bound,omitempty"`
 	// The last positional arg takes every bare word left on the CLI, joined by spaces
 	// (`code-foundry memory add always open PRs as drafts`).
-	Rest          bool `protobuf:"varint,14,opt,name=rest,proto3" json:"rest,omitempty"`
+	Rest bool `protobuf:"varint,14,opt,name=rest,proto3" json:"rest,omitempty"`
+	// Only the app's window sets the arg (its composer's text): List has it for no other
+	// caller, and Invoke refuses it from one.
+	Internal      bool `protobuf:"varint,15,opt,name=internal,proto3" json:"internal,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -427,6 +430,13 @@ func (x *ArgSpec) GetRest() bool {
 	return false
 }
 
+func (x *ArgSpec) GetInternal() bool {
+	if x != nil {
+		return x.Internal
+	}
+	return false
+}
+
 type Command struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Dotted, stable identifier, e.g. "terminal.new", "project.add".
@@ -454,7 +464,10 @@ type Command struct {
 	NoPalette bool `protobuf:"varint,10,opt,name=no_palette,json=noPalette,proto3" json:"no_palette,omitempty"`
 	// The agents' command index leaves it out: a control of the GUI or the user's own, with
 	// no use to a model. The CLI, --help and daemon.capabilities still have it.
-	NoIndex       bool `protobuf:"varint,11,opt,name=no_index,json=noIndex,proto3" json:"no_index,omitempty"`
+	NoIndex bool `protobuf:"varint,11,opt,name=no_index,json=noIndex,proto3" json:"no_index,omitempty"`
+	// The command is the app's own: List has it for the window alone, which keeps it from the
+	// pages it shows, and Invoke refuses it from anybody else.
+	Internal      bool `protobuf:"varint,12,opt,name=internal,proto3" json:"internal,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -562,6 +575,13 @@ func (x *Command) GetNoPalette() bool {
 func (x *Command) GetNoIndex() bool {
 	if x != nil {
 		return x.NoIndex
+	}
+	return false
+}
+
+func (x *Command) GetInternal() bool {
+	if x != nil {
+		return x.Internal
 	}
 	return false
 }
@@ -936,7 +956,8 @@ type ConfirmationRequired struct {
 	// declining leaves nothing done, and the CLI's --yes fails with the message.
 	Declined *InvokeCommandResponse `protobuf:"bytes,5,opt,name=declined,proto3" json:"declined,omitempty"`
 	// Set on a command's own (first) confirmation when its yes must stay bound to what
-	// was shown (plugin consent: {"consent-digest": "<digest of the message>"}). If the
+	// was shown (plugin consent). The values are the daemon's, sealed: hand them back as they
+	// are. If the
 	// user agrees, invoke again with these args merged over the original ones and
 	// confirmed set; unlike args it is not a second stage, so the command's own presenter
 	// still asks. A client applies them only to the command it invoked. The CLI's --yes
@@ -1105,7 +1126,7 @@ const file_codefoundry_v1_command_proto_rawDesc = "" +
 	"\x06origin\x18\b \x01(\x0e2\x1a.codefoundry.v1.CallOriginR\x06origin\x12\x1b\n" +
 	"\tpage_path\x18\t \x01(\tR\bpagePath\x12.\n" +
 	"\x13active_pull_request\x18\n" +
-	" \x01(\tR\x11activePullRequestJ\x04\b\a\x10\bR\x17active_session_rendered\"\xd4\x03\n" +
+	" \x01(\tR\x11activePullRequestJ\x04\b\a\x10\bR\x17active_session_rendered\"\xf0\x03\n" +
 	"\aArgSpec\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12+\n" +
 	"\x04type\x18\x02 \x01(\x0e2\x17.codefoundry.v1.ArgTypeR\x04type\x12\x1a\n" +
@@ -1126,7 +1147,8 @@ const file_codefoundry_v1_command_proto_rawDesc = "" +
 	"repeatable\x12\x0e\n" +
 	"\x02id\x18\f \x01(\bR\x02id\x12#\n" +
 	"\rcontext_bound\x18\r \x01(\bR\fcontextBound\x12\x12\n" +
-	"\x04rest\x18\x0e \x01(\bR\x04rest\"\xea\x02\n" +
+	"\x04rest\x18\x0e \x01(\bR\x04rest\x12\x1a\n" +
+	"\binternal\x18\x0f \x01(\bR\binternal\"\x86\x03\n" +
 	"\aCommand\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12 \n" +
@@ -1140,7 +1162,8 @@ const file_codefoundry_v1_command_proto_rawDesc = "" +
 	"\n" +
 	"no_palette\x18\n" +
 	" \x01(\bR\tnoPalette\x12\x19\n" +
-	"\bno_index\x18\v \x01(\bR\anoIndex\"{\n" +
+	"\bno_index\x18\v \x01(\bR\anoIndex\x12\x1a\n" +
+	"\binternal\x18\f \x01(\bR\binternal\"{\n" +
 	"\x13ListCommandsRequest\x123\n" +
 	"\acontext\x18\x01 \x01(\v2\x19.codefoundry.v1.UiContextR\acontext\x12/\n" +
 	"\x13include_unavailable\x18\x02 \x01(\bR\x12includeUnavailable\"K\n" +

@@ -24,7 +24,7 @@ func TestEmberFollowUpReview(t *testing.T) {
 	f.invoke(t, "ember.enable", nil)
 	id := f.store.Snapshot().Status.ThreadID
 	resident := command.Context{Origin: command.OriginCLI, ActiveThreadID: id}
-	window := command.Context{ActiveView: "thread", ActiveThreadID: id}
+	window := command.Context{Window: true, ActiveView: "thread", ActiveThreadID: id}
 	f.threads.PutItems(id,
 		thread.Item{ID: "original", Kind: thread.KindUserMessage, Text: "Check Atlas"},
 		thread.Item{ID: "later", Kind: thread.KindUserMessage, Text: "Check again in two days"},

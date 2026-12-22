@@ -44,7 +44,7 @@ func TestThreadSnoozeIDs(t *testing.T) {
 		{name: "busy and asking threads save without asking", args: map[string]string{"ids": "55556666,77778888", "save": "true"},
 			wantMsg: "saved 2 threads for later: s-cccc55556666, s-dddd77778888", wantIDs: []string{"s-cccc55556666", "s-dddd77778888"}, wantSave: true},
 		// In a thread id defaults to the caller's own thread; ids replaces it.
-		{name: "ids ignore the context thread", ctx: command.Context{ActiveThreadID: "s-cccc55556666", ActiveView: "thread"},
+		{name: "ids ignore the context thread", ctx: command.Context{ActiveThreadID: "s-cccc55556666", Window: true, ActiveView: "thread"},
 			args: map[string]string{"ids": "11112222", "save": "true"}, wantIDs: []string{"s-aaaa11112222"}, wantSave: true,
 			wantMsg: "saved 1 thread for later: s-aaaa11112222"},
 		{name: "ids with neither until nor save", args: map[string]string{"ids": "11112222"}, wantErr: command.ErrInvalidArgs},

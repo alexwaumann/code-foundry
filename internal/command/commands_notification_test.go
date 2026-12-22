@@ -182,7 +182,7 @@ func TestNotificationCommands(t *testing.T) {
 // thread or project, and resolves the notification when the action does.
 func TestNotificationAct(t *testing.T) {
 	ctx := context.Background()
-	gui := command.Context{ActiveView: "thread", ActiveThreadID: "s-7754a478e649", ActiveProjectID: "web", ActiveWorktreePath: "/w"}
+	gui := command.Context{Window: true, ActiveView: "thread", ActiveThreadID: "s-7754a478e649", ActiveProjectID: "web", ActiveWorktreePath: "/w"}
 	for _, tt := range []struct {
 		name      string
 		action    notification.ActionSpec

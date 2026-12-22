@@ -157,9 +157,10 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 	children := childproc.NewLedger(p.Children(), log.With("component", "children"))
 	children.StopLeft(ctx)
 
-	// The loopback listener and its token exist before the stores: every Claude
-	// thread gets them in its environment (threadEnv), so the CLI inside a thread
-	// reaches this daemon over TCP. Sandboxed threads cannot use the Unix socket.
+	// The loopback listener and its tokens exist before the stores: every Claude
+	// thread gets the listener and a token of its own in its environment (threadEnv), so
+	// the CLI inside a thread reaches this daemon over TCP. Sandboxed threads cannot use
+	// the Unix socket. This token is the window's: the host reads it from its file.
 	token, err := newToken()
 	if err != nil {
 		return err
@@ -185,9 +186,10 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 	// starts, so before any stream can join.
 	pres := presence.New()
 	clients := api.NewClients(pres)
-	// Scoped tokens (agent search's runs) the loopback listener accepts beside token.
+	// The threads' tokens, and the scoped ones (agent search's runs), which the loopback
+	// listener accepts beside token.
 	caps := capability.NewRegistry(nil)
-	st, err := openStores(ctx, log, p, children, threadEnv(port, token), loopbackURL(port), caps, pres, opts.GitHub)
+	st, err := openStores(ctx, log, p, children, loopbackURL(port), caps, pres, opts.GitHub)
 	if err != nil {
 		return err
 	}
@@ -534,7 +536,7 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 	// server streams (Watch, Attach) return instead of holding shutdown for its timeout.
 	reqCtx, cancelRequests := context.WithCancel(ctx)
 	defer cancelRequests()
-	unixSrv := newServer(reqCtx, log, "unix", logRequests(log, "unix", mux))
+	unixSrv := newServer(reqCtx, log, "unix", logRequests(log, "unix", nameThread(caps, mux)))
 	pageRoutes := newPageRoutes(grants, liveTheme, log)
 	tunnel := newTunnel(log.With("component", "wstunnel"), token, caps, pagesPort, opts.DevOrigins, mux)
 	tcpSrv := newServer(reqCtx, log, "loopback", logRequests(log, "loopback",

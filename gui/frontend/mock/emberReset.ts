@@ -6,12 +6,12 @@ import { verb } from "./command";
 import { recalledChat } from "./emberRecall";
 import { goJSON } from "./goJson";
 import { readSync } from "./readRegistry";
-import { confirmedIn, fromWindow } from "./invoke";
+import { confirmedIn } from "./invoke";
 import type { World } from "./world";
 
 function check(ctx: UiContext | undefined, settings = false) {
-  if (!fromWindow(ctx) || (settings && ctx?.activeView !== "settings")) {
-    throw new ConnectError("Open Ember in Code Foundry to do this", Code.PermissionDenied);
+  if (settings && ctx?.activeView !== "settings") {
+    throw new ConnectError("open Ember in Settings to do this", Code.PermissionDenied);
   }
 }
 

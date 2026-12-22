@@ -1,6 +1,8 @@
 package daemontest
 
 import (
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -32,6 +34,9 @@ type Action struct {
 	Args Args
 	// User: only the user may, in the app or with the CLI. A page is refused.
 	User bool
+	// As: the Claude of that thread runs it ("$lead"), or the one of the agent search
+	// ("search"), with its own credential.
+	As string
 	// Before is what has to be there first.
 	Before steps
 	// Meanwhile is what somebody else does right before it, of which nothing may have told the
@@ -364,7 +369,7 @@ var threads = []Action{
 		Changes: "thread.transcript"},
 	{Name: "thread.new", Args: Args{"project": "$project", "prompt": "Hello", "name": "Worker", "created-by": "$lead"}, Before: steps{claude("ask.jsonl")}, Makes: ids{"thread": "thread.id"}, Until: []string{asks, attention},
 		Changes: "thread.list", Later: "thread.list"},
-	{Name: "thread.pass-up", Args: Args{"id": "$thread", "by": "$lead"},
+	{Name: "thread.pass-up", As: "$lead", Args: Args{"id": "$thread"},
 		Changes: "thread.pending thread.transcript"},
 	{Name: "thread.respond", Args: Args{"id": "$thread", "answer": "Red"}, Until: []string{finished},
 		Changes: "thread.get thread.list thread.pending thread.transcript", Later: "thread.get thread.list thread.transcript"},
@@ -378,7 +383,7 @@ var threads = []Action{
 	{Name: "thread.message.resend", Args: Args{"id": "$thread", "message": "$message"}, Until: []string{finished},
 		Changes: "thread.get thread.list thread.transcript", Later: "thread.get thread.list thread.mcp thread.transcript"},
 	// A setup whose fetch waits for a remote that says nothing.
-	{Name: "thread.new", Args: Args{"project": "$second", "prompt": "Hello", "name": "Slow", "new-worktree": true, "background-setup": true}, Before: steps{git("lib", "config", "remote.origin.uploadpack", "cat -")},
+	{Name: "thread.new", User: true, Args: Args{"project": "$second", "prompt": "Hello", "name": "Slow", "new-worktree": true, "background-setup": true}, Before: steps{git("lib", "config", "remote.origin.uploadpack", "cat -")},
 		Makes: ids{"setup": "thread.id"}, Until: []string{fetching},
 		Changes: "thread.list", Later: "thread.list"},
 	{Name: "thread.setup.cancel", Args: Args{"id": "$setup"}, Until: []string{canceled},
@@ -500,6 +505,9 @@ func receipt(t *testing.T, w *world) {
 // agentSearch starts an agent search and leaves it running, which search.agent waits for.
 func agentSearch(t *testing.T, w *world) {
 	t.Helper()
+	if err := os.Remove(filepath.Join(w.Claude, "token-search")); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		t.Fatal(err) // of the search before it
+	}
 	res, err := w.Search.StartAgent(t.Context(), connect.NewRequest(&v1.StartAgentSearchRequest{Question: "Which?"}))
 	if err != nil {
 		t.Fatal(err)
@@ -553,11 +561,11 @@ var app = []Action{
 		Changes: "settings.file settings.get theme.get theme.list"},
 	{Name: "theme.delete", Args: Args{"theme": "$theme"},
 		Changes: "settings.schema theme.check theme.get theme.list"},
-	{Name: "search.find", Args: Args{"query": "table", "hits": 3}, Makes: ids{"search": "id"},
+	{Name: "search.find", User: true, Args: Args{"query": "table", "hits": 3}, Makes: ids{"search": "id"},
 		Changes: "search.recent"},
 	{Name: "search.forget", Args: Args{"id": "$search"},
 		Changes: "search.get search.recent"},
-	{Name: "search.find", Args: Args{"query": "table", "hits": 3},
+	{Name: "search.find", User: true, Args: Args{"query": "table", "hits": 3},
 		Changes: "search.recent"},
 	{Name: "search.clear",
 		Changes: "search.recent"},
@@ -633,15 +641,15 @@ var app = []Action{
 		Changes: "skill.registries"},
 	{Name: "search.agent", Args: Args{"question": "Which table?"}, Before: steps{claude("text-table.jsonl"), keeps}, Makes: ids{"search": "id"},
 		Changes: "search.activity search.recent"},
-	{Name: "search.seen", Args: Args{"id": "$search"},
+	{Name: "search.seen", User: true, Args: Args{"id": "$search"},
 		Changes: "search.activity search.get search.recent"},
 	{Name: "search.promote", Args: Args{"id": "$search"}, Until: []string{`thread.list has "statusReason":"finished"`},
 		Changes: "search.get search.recent thread.list", Later: "thread.list"},
 	{Name: "theme.ask", Args: Args{"description": "Warm"}, Makes: ids{"thread": "id"}, Until: []string{finished},
 		Changes: "thread.list", Later: "thread.list"},
-	{Name: "search.report", Args: Args{"search": "$search", "thread": "$thread", "item": "#2", "quote": "Order from Sun", "why": "It has one"}, Before: steps{claude(), agentSearch},
+	{Name: "search.report", As: "search", Args: Args{"search": "$search", "thread": "$thread", "item": "#2", "quote": "Order from Sun", "why": "It has one"}, Before: steps{claude(), agentSearch},
 		Changes: "search.get search.recent"},
-	{Name: "search.open-hit", Args: Args{"id": "$search", "hit": 1},
+	{Name: "search.open-hit", User: true, Args: Args{"id": "$search", "hit": 1},
 		Changes: "search.get search.recent"},
 	{Name: "search.stop", Args: Args{"id": "$search"},
 		Changes: "search.activity search.get search.recent"},

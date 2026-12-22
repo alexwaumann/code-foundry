@@ -284,7 +284,7 @@ func TestViewInline(t *testing.T) {
 	}
 	// In the app with no thread selected it is not available (When: hasThreadOrCLI).
 	reg, _ := panelRegistry(t, &commandtest.Thread{})
-	if _, err := reg.Invoke(context.Background(), command.Context{ActiveView: "projects"}, "view.inline", map[string]string{"path": "/wt/a.html"}); !errors.Is(err, command.ErrUnavailable) {
+	if _, err := reg.Invoke(context.Background(), command.Context{Window: true, ActiveView: "projects"}, "view.inline", map[string]string{"path": "/wt/a.html"}); !errors.Is(err, command.ErrUnavailable) {
 		t.Errorf("in the app outside a thread: err = %v, want ErrUnavailable", err)
 	}
 }

@@ -17,7 +17,7 @@ func TestThreadUnread(t *testing.T) {
 	idle := &v1.Thread{Name: "drv", Status: v1.ThreadStatus_THREAD_STATUS_IDLE, StatusReason: "at prompt"}
 	busy := &v1.Thread{Name: "drv", Status: v1.ThreadStatus_THREAD_STATUS_BUSY, StatusReason: "working"}
 	mark := &v1.MarkUnreadRequest{Id: "s5"}
-	inView := command.Context{ActiveView: "thread", ActiveThreadID: "s5"}
+	inView := command.Context{Window: true, ActiveView: "thread", ActiveThreadID: "s5"}
 
 	tests := []struct {
 		name     string
@@ -37,7 +37,7 @@ func TestThreadUnread(t *testing.T) {
 		{name: "a thread that is not idle is refused by the daemon", ctx: inView, current: busy,
 			wantCode: connect.CodeFailedPrecondition, wantReqs: []proto.Message{mark}},
 		{name: "no thread from the CLI", wantErr: command.ErrInvalidArgs, wantReqs: []proto.Message{}},
-		{name: "no thread in a window", ctx: command.Context{ActiveView: "pullrequests"}, wantErr: command.ErrUnavailable, wantReqs: []proto.Message{}},
+		{name: "no thread in a window", ctx: command.Context{Window: true, ActiveView: "pullrequests"}, wantErr: command.ErrUnavailable, wantReqs: []proto.Message{}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -96,7 +96,7 @@ func TestThreadUnreadIDs(t *testing.T) {
 		{name: "every one is marked", args: map[string]string{"ids": "11112222,33334444"},
 			wantMsg: "marked 2 threads unread: s-aaaa11112222, s-bbbb33334444", wantIDs: []string{"s-aaaa11112222", "s-bbbb33334444"}},
 		// In a window id is the thread in view; ids replaces it.
-		{name: "ids ignore the thread in view", ctx: command.Context{ActiveView: "thread", ActiveThreadID: "s-aaaa11112222"},
+		{name: "ids ignore the thread in view", ctx: command.Context{Window: true, ActiveView: "thread", ActiveThreadID: "s-aaaa11112222"},
 			args: map[string]string{"ids": "33334444"}, wantMsg: "marked 1 thread unread: s-bbbb33334444", wantIDs: []string{"s-bbbb33334444"}},
 		{name: "one refused, the rest are marked and it exits 1", args: map[string]string{"ids": "11112222,33334444"},
 			fail:     map[string]error{"s-aaaa11112222": refused},

@@ -65,7 +65,7 @@ func TestEmberMemoryCaller(t *testing.T) {
 		c      command.Context
 		source string
 	}{
-		{"window", command.Context{ActiveView: "thread", ActiveThreadID: "s-other"}, "Added by you"},
+		{"window", command.Context{Window: true, ActiveView: "thread", ActiveThreadID: "s-other"}, "Added by you"},
 		{"terminal", command.Context{Origin: command.OriginCLI}, "Added by you"},
 		{"resident", command.Context{Origin: command.OriginCLI, ActiveThreadID: id}, "Saved by Ember"},
 		{"other thread", command.Context{Origin: command.OriginCLI, ActiveThreadID: "s-worker"}, ""},

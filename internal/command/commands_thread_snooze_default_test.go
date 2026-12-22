@@ -17,7 +17,9 @@ import (
 func TestThreadSnoozeDefault(t *testing.T) {
 	a := idle("s-aaaa11112222", "one")
 	busy := &v1.Thread{Id: "s-cccc55556666", Name: "three", State: v1.ThreadState_THREAD_STATE_CONNECTED, Status: v1.ThreadStatus_THREAD_STATUS_BUSY}
-	inView := func(id string) command.Context { return command.Context{ActiveView: "thread", ActiveThreadID: id} }
+	inView := func(id string) command.Context {
+		return command.Context{Window: true, ActiveView: "thread", ActiveThreadID: id}
+	}
 	now := time.Now()
 	tomorrow := time.Date(now.Year(), now.Month(), now.Day()+1, 9, 0, 0, 0, time.Local)
 	tests := []struct {
@@ -45,7 +47,7 @@ func TestThreadSnoozeDefault(t *testing.T) {
 		{name: "a busy thread saves without asking", ctx: inView("s-cccc55556666"), setting: "save", wantSave: true},
 		{name: "from the CLI with an id", args: map[string]string{"id": "11112222"}, wantUntil: func(u time.Time) bool { return u.Equal(tomorrow) }},
 		{name: "a to it does not know", ctx: inView("s-aaaa11112222"), args: map[string]string{"to": "soon"}, wantErr: command.ErrInvalidArgs},
-		{name: "no thread in a window", ctx: command.Context{ActiveView: "pullrequests"}, wantErr: command.ErrUnavailable},
+		{name: "no thread in a window", ctx: command.Context{Window: true, ActiveView: "pullrequests"}, wantErr: command.ErrUnavailable},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

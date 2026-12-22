@@ -107,7 +107,7 @@ func TestThemeSaveContrast(t *testing.T) {
 		{name: "a slow report arrives within the wait", windows: 1, gui: true, delay: 100 * time.Millisecond, checked: true, want: []string{"contrast: ok"}},
 		{name: "the app never reports", windows: 1,
 			want: []string{"contrast: not checked yet (the app has not reported on this version yet; theme check ocean-dusk in a moment)"}},
-		{name: "from the app's editor: no wait", windows: 1, uctx: command.Context{ActiveView: "themes"},
+		{name: "from the app's editor: no wait", windows: 1, uctx: command.Context{Window: true, ActiveView: "themes"},
 			want: []string{"contrast: shown in the Themes page's editor"}},
 	}
 	for _, tt := range tests {

@@ -547,7 +547,7 @@ export function threadArgs(place: ThreadPlace, d: PromptArgsInput, attachments: 
   // (only when it has any: without tags it is the prompt itself).
   const composer = d.composerText?.trim() ?? "";
   if (prompt && composer && composer !== prompt) args["composer-prompt"] = composer;
-  if (attachments.length > 0) args.attachments = attachments.join(",");
+  if (attachments.length > 0) args.attachments = attachments.join("\n");
   return args;
 }
 

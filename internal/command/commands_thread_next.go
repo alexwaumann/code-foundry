@@ -19,8 +19,8 @@ import (
 
 // nextThreadArg is --next.
 var nextThreadArg = ArgSpec{
-	Name: "next", Type: String, ID: ThreadID,
-	Description: "When this closes the last thread open in its space: the thread that opens in its place (the GUI sets it)" + IDHelp,
+	Name: "next", Type: String, ID: ThreadID, Internal: ForWindow,
+	Description: "When this closes the last thread open in its space: the thread that opens in its place" + IDHelp,
 }
 
 // putAwayNext is a ThreadBackend whose put-aways do their layout part first, with next: an
@@ -102,12 +102,4 @@ func focusedLast(store layoutstore.Store, ids []string) []string {
 		return ids
 	}
 	return append(slices.Delete(slices.Clone(ids), i, i+1), f)
-}
-
-// nextMessage is what a close's message adds when a next thread took the place.
-func nextMessage(r core.Result) string {
-	if r.Next == "" {
-		return ""
-	}
-	return "; thread " + r.Next + " opened in its place"
 }

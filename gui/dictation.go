@@ -121,15 +121,20 @@ type micChoice struct {
 }
 
 // watchDictation runs the dictation watcher over the host's daemon client until ctx
-// ends, reconnecting when the daemon restarts (connectDaemon may start it).
-func watchDictation(ctx context.Context, connectDaemon func(context.Context) (*client.Client, error), mic microphone, anywhere func(on bool), overlay overlayObserver, hold, inputs holdObserver, log *slog.Logger) {
+// ends, reconnecting when the daemon restarts (connectDaemon may start it). window is the
+// daemon's endpoint with the window's token, for the one command the host runs itself.
+func watchDictation(ctx context.Context, connectDaemon func(context.Context) (*client.Client, error), window func() (client.Endpoint, error), mic microphone, anywhere func(on bool), overlay overlayObserver, hold, inputs holdObserver, log *slog.Logger) {
 	w := dictationWatcher{
 		dial: func(ctx context.Context) (dictationConn, error) {
 			c, err := connectDaemon(ctx)
 			if err != nil {
 				return nil, err
 			}
-			return daemonDictation{c: c.Dictation, commands: c.Command}, nil
+			ep, err := window()
+			if err != nil {
+				return nil, err
+			}
+			return daemonDictation{c: c.Dictation, commands: client.NewLoopback(ep.BaseURL, ep.Token).Command}, nil
 		},
 		mic:        mic,
 		log:        log,
@@ -483,7 +488,8 @@ func (d daemonDictation) Hold(ctx context.Context, phase string) error {
 	_, err := d.commands.Invoke(ctx, connect.NewRequest(&v1.InvokeCommandRequest{
 		Name: "dictation.hold",
 		Args: map[string]string{"phase": phase},
-		// The app's own key: a call that names no view is an unnamed caller's, which is asked.
+		// The app's own key: a call that names no view is an unnamed caller's. The daemon
+		// runs this one only for the window's token (docs/notes/internal-commands.md).
 		Context: &v1.UiContext{ActiveView: "dictation"},
 	}))
 	return err

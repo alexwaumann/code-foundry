@@ -68,6 +68,17 @@ func NewLoopback(baseURL, token string) *Client {
 	return newClient(hc, baseURL)
 }
 
+// newNamed is New for a process that has a thread's token and no endpoint (an action run of the
+// thread): the socket lets everybody in, and the token says which thread asks. "": none.
+func newNamed(p paths.Paths, token string) *Client {
+	if token == "" {
+		return New(p)
+	}
+	hc := unixHTTPClient(p.Socket())
+	hc.Transport = &bearerTransport{token: token, next: hc.Transport}
+	return newClient(hc, unixBaseURL)
+}
+
 func newClient(hc *http.Client, baseURL string) *Client {
 	return &Client{
 		Health:    codefoundryv1connect.NewHealthServiceClient(hc, baseURL),
@@ -105,7 +116,7 @@ type Endpoint struct {
 // connect to Unix sockets.
 const (
 	EnvEndpoint = paths.EnvEndpoint // http://127.0.0.1:<port>
-	EnvToken    = paths.EnvToken    // the loopback bearer token
+	EnvToken    = paths.EnvToken    // the bearer token, which names the thread
 )
 
 // EndpointFromEnv reads EnvEndpoint and EnvToken with getenv (os.Getenv). ok is false

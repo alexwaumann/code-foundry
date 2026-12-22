@@ -47,8 +47,8 @@ func TestThreadCommandsAvailability(t *testing.T) {
 		want bool
 	}{
 		{"cli", command.Context{ActiveThreadID: "s1"}, true},
-		{"gui thread", command.Context{ActiveThreadID: "s1", ActiveView: "thread"}, true},
-		{"no thread", command.Context{ActiveView: "projects"}, false},
+		{"gui thread", command.Context{ActiveThreadID: "s1", Window: true, ActiveView: "thread"}, true},
+		{"no thread", command.Context{Window: true, ActiveView: "projects"}, false},
 	}
 	for _, tt := range tests {
 		for _, name := range []string{"thread.send", "thread.respond", "thread.interrupt", "thread.items", "thread.set-model", "thread.set-mode", "thread.set-effort"} {
@@ -75,6 +75,7 @@ func TestThreadCommands(t *testing.T) {
 		name      string
 		items     []thread.Item
 		cmd       string
+		ctx       command.Context
 		args      map[string]string
 		wantErr   error
 		wantMsg   string
@@ -82,12 +83,13 @@ func TestThreadCommands(t *testing.T) {
 	}{
 		{
 			name: "send with the composer's text", cmd: "thread.send",
+			ctx:     inWindow,
 			args:    map[string]string{"id": "s1", "text": "/tdd go", "composer-text": "[/tdd](cf-skill://~/tdd) go"},
 			wantMsg: "sent to thread s1 (#1); wait with: code-foundry thread wait s1 --after 1", wantCalls: []string{"Send s1 /tdd go composer=[/tdd](cf-skill://~/tdd) go"},
 		},
 		{
-			name: "send", cmd: "thread.send", args: map[string]string{"id": "s1", "text": "go on", "attachments": "/a.png"},
-			wantMsg: "sent to thread s1 (#1); wait with: code-foundry thread wait s1 --after 1", wantCalls: []string{"Send s1 go on attachments=/a.png"},
+			name: "send", cmd: "thread.send", args: map[string]string{"id": "s1", "text": "go on", "attachments": "/a, b.png"},
+			wantMsg: "sent to thread s1 (#1); wait with: code-foundry thread wait s1 --after 1", wantCalls: []string{"StageAttachmentFile /a, b.png ", "Send s1 go on attachments=/attachments/1-a, b.png"},
 		},
 		{
 			name: "respond names the other pending requests", cmd: "thread.respond", args: map[string]string{"id": "s1", "decision": "allow", "request": "r1"},
@@ -181,7 +183,7 @@ func TestThreadCommands(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			reg, fake := newThreadRegistry(t)
 			fake.PutItems("s1", tt.items...)
-			res, err := reg.Invoke(context.Background(), command.Context{}, tt.cmd, tt.args)
+			res, err := reg.Invoke(context.Background(), tt.ctx, tt.cmd, tt.args)
 			switch {
 			case tt.wantErr != nil:
 				if !errors.Is(err, tt.wantErr) {
@@ -279,7 +281,7 @@ func TestThreadRespondNamesTheNextRequest(t *testing.T) {
 		want string
 	}{
 		{name: "cli", want: "Edit README.md: allowed (allow); 1 more pending: permission: Bash rm -r docs (request r2)"},
-		{name: "gui", uctx: command.Context{ActiveView: "thread", ActiveThreadID: "s1"}, want: "Edit README.md: allowed (allow); nothing pending"},
+		{name: "gui", uctx: command.Context{Window: true, ActiveView: "thread", ActiveThreadID: "s1"}, want: "Edit README.md: allowed (allow); nothing pending"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

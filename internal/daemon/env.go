@@ -48,14 +48,10 @@ func scrubClaudeEnv(log *slog.Logger) []string {
 }
 
 // threadEnv is what every Claude session gets on top of the daemon's environment:
-// this daemon's loopback endpoint and bearer token. The CLI prefers them over the
-// Unix socket (client.EndpointFromEnv), which sandboxed threads cannot connect to.
-func threadEnv(port int, token string) []string {
-	return []string{
-		paths.EnvEndpoint + "=" + loopbackURL(port),
-		paths.EnvToken + "=" + token,
-	}
-}
+// this daemon's loopback endpoint. With the token of its thread (thread.Options.Token) the
+// CLI prefers it over the Unix socket (client.EndpointFromEnv), which sandboxed threads
+// cannot connect to.
+func threadEnv(endpoint string) []string { return []string{paths.EnvEndpoint + "=" + endpoint} }
 
 // loopbackURL is the API's loopback endpoint (paths.EnvEndpoint's value).
 func loopbackURL(port int) string { return "http://127.0.0.1:" + strconv.Itoa(port) }
@@ -63,7 +59,7 @@ func loopbackURL(port int) string { return "http://127.0.0.1:" + strconv.Itoa(po
 // scrubEndpointEnv removes an inherited endpoint, token and thread id (a daemon
 // started by hand from inside a thread), so this daemon's plain terminals and action
 // runs do not point the CLI at the other daemon or at a thread of it. Threads get this
-// daemon's own values (threadEnv, and their own paths.EnvThread).
+// daemon's own values (threadEnv, and their own paths.EnvThread and paths.EnvToken).
 func scrubEndpointEnv(log *slog.Logger) {
 	var vars []string
 	for _, k := range []string{paths.EnvEndpoint, paths.EnvToken, paths.EnvThread, paths.EnvPages} {

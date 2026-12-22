@@ -75,7 +75,7 @@ func stampEnv(t *testing.T, ran *[]stampArgs, result func(stampArgs) (*stamped, 
 	})
 	err := e.reg.Register(command.Command{
 		Name: "test.command", Title: "Stamp", Category: "Test",
-		Args:    []command.ArgSpec{{Name: "place", Type: command.String, Required: true}, {Name: "times", Type: command.Int}, {Name: "text", Type: command.String}, {Name: "seen", Type: command.String}},
+		Args:    []command.ArgSpec{{Name: "place", Type: command.String, Required: true}, {Name: "times", Type: command.Int}, {Name: "text", Type: command.String}, {Name: "seen", Type: command.String, Internal: command.ForQuestion}},
 		Confirm: "Stamp the {place}?", ConfirmLabel: "Stamp it", ConfirmTone: command.ConfirmToneSuccess,
 		ConfirmIf:   func(_ context.Context, _ command.Context, a command.Args) bool { return a.String("place") == "desk" },
 		BindConfirm: "seen", ConfirmBind: func(context.Context, command.Context, command.Args, string) string { return "clean" },

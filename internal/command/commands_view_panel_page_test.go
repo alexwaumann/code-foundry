@@ -48,7 +48,7 @@ func TestPanelPage(t *testing.T) {
 		{name: "a title too long for a tab", args: map[string]string{"path": "/wt/welcome.html", "title": strings.Repeat("x", 101)}, files: page("/wt/welcome.html", bridged), argErr: "title"},
 		{name: "an .HTM file", args: map[string]string{"path": "/wt/OLD.HTM"}, files: page("/wt/OLD.HTM", bridged),
 			wantParams: map[string]string{"path": "/wt/OLD.HTM", "project": "r1", "base": "/wt", "page": "1"}, wantMsg: "opened tab t-n1 beside thread s-aaaaaaaaaaa1; windows=1"},
-		{name: "in the app, no message", ctx: command.Context{ActiveThreadID: "s-aaaaaaaaaaa1", ActiveView: "thread"},
+		{name: "in the app, no message", ctx: command.Context{ActiveThreadID: "s-aaaaaaaaaaa1", Window: true, ActiveView: "thread"},
 			args: map[string]string{"path": "/wt/welcome.html"}, files: page("/wt/welcome.html", bridged),
 			wantParams: map[string]string{"path": "/wt/welcome.html", "project": "r1", "base": "/wt", "page": "1"}},
 		{name: "no window open", args: map[string]string{"path": "/wt/welcome.html"}, files: page("/wt/welcome.html", bridged), noWindow: true,

@@ -159,7 +159,8 @@ func (m *Manager) StageAttachment(ctx context.Context, name, mimeType string, da
 // StageAttachment's), limits, page count and naming. path must be absolute (else
 // ErrInvalidArgument) and name a regular file (ErrNotFound when missing,
 // ErrInvalidArgument for a directory or anything else). The size limit is checked
-// before the copy, which streams; a file that grows past it meanwhile is refused too.
+// before the copy, which streams; a file that grows past it meanwhile is refused too. A file
+// that is staged already is itself, and is not copied again.
 func (m *Manager) StageAttachmentFile(ctx context.Context, path, mimeType string, pages int) (string, error) {
 	if _, err := m.attachmentsDir(); err != nil {
 		return "", err
@@ -173,6 +174,9 @@ func (m *Manager) StageAttachmentFile(ctx context.Context, path, mimeType string
 		if declared, err = declaredAttachmentType(mimeType); err != nil {
 			return "", err
 		}
+	}
+	if staged, err := checkAttachments(m.opts.AttachmentsDir, []string{path}); err == nil {
+		return staged[0], nil
 	}
 	// Stat before opening: opening a FIFO would block.
 	fi, err := os.Stat(path)

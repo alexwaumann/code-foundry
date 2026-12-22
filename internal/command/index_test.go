@@ -11,7 +11,7 @@ import (
 // a control of the GUI, or the user's own, that a model has no use for or has a better verb
 // for. Adding a verb here is a decision: the default is to be listed.
 //
-//   - The thread info card and its menus: action.last, thread.placement.check,
+//   - The thread info card and its menus: action.last,
 //     thread.shell.stop, view.thread-info, worktree.editors.
 //   - GUI pickers, where agents call the verb behind them: composer.history, thread.move.open
 //     (thread.move), thread.new-like (thread new --like), thread.workspace (workspace new),
@@ -43,21 +43,19 @@ import (
 //   - Only Ember and the user may use Ember’s private memory, request and review commands. Ember learns
 //     them from its own rules.
 var noIndex = []string{
-	"action.last", "composer.draft.clear", "composer.draft.discard", "composer.draft.label", "composer.draft.open",
-	"composer.draft.start", "composer.history", "composer.new",
-	"ember.archive.list", "ember.archive.read",
+	"action.last",
+	"composer.history", "composer.new",
 	"ember.followup.act", "ember.followup.decide", "ember.followup.list", "ember.followup.propose",
 	"ember.memory.add", "ember.memory.edit", "ember.memory.forget", "ember.memory.list", "ember.recall", "ember.remember",
 	"ember.request.add", "ember.request.link", "ember.request.list", "ember.request.messages", "ember.request.show",
-	"ember.reset.apply", "ember.reset.prepare",
 	"ember.task.revise", "ember.task.versions",
-	"file.export", "layout.threads-open-as.preview",
+	"file.export",
 	"notification.act", "notification.clear", "notification.dismiss", "notification.list", "notification.post",
-	"notification.seen", "notification.snooze", "notification.withdraw", "page.find", "page.find.next", "page.find.previous", "page.get", "page.trust.set", "page.update.dismiss",
+	"notification.seen", "notification.snooze", "notification.withdraw", "page.find", "page.find.next", "page.find.previous", "page.get", "page.trust.set",
 	"pane.focus", "pane.focus.down", "pane.focus.left", "pane.focus.right", "pane.focus.up", "pane.fullscreen", "pane.move.down",
 	"pane.move.left", "pane.move.right", "pane.move.up", "pane.split", "pr.goto", "space.move", "tab.auto-name", "tab.close-others", "tab.closes-with-thread", "tab.next", "tab.previous", "tab.rename", "tab.reopen",
-	"terminal.cycle", "terminal.detach-companion", "terminal.quick", "thread.finished.next", "thread.look", "thread.message.cancel", "thread.message.resend",
-	"thread.move.open", "thread.needs.next", "thread.new-like", "thread.placement.check", "thread.prompts",
+	"terminal.cycle", "terminal.quick", "thread.finished.next", "thread.look", "thread.message.cancel", "thread.message.resend",
+	"thread.move.open", "thread.needs.next", "thread.new-like", "thread.prompts",
 	"thread.regenerate-name", "thread.restart", "thread.shell.stop", "thread.snooze.default", "thread.snooze.events", "thread.stop-waiting", "thread.unread", "thread.workspace",
 	"view.thread-diff", "view.thread-info", "worktree.editors",
 }

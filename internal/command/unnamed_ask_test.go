@@ -18,7 +18,7 @@ var (
 	fromUnknown   = command.Context{ActiveThreadID: "s-1", Origin: command.OriginUnknown}
 	fromFuture    = command.Context{ActiveThreadID: "s-1", Origin: v1.CallOrigin(99)}
 	fromPlugin    = command.Context{ActiveThreadID: "s-1", Origin: command.OriginPlugin}
-	fromGUI       = command.Context{ActiveThreadID: "s-1", ActiveView: "thread"}
+	fromGUI       = command.Context{ActiveThreadID: "s-1", Window: true, ActiveView: "thread"}
 	fromThreadCLI = command.Context{ActiveThreadID: "s-1", Origin: command.OriginCLI}
 	fromPlainCLI  = command.Context{Origin: command.OriginCLI}
 )
@@ -204,7 +204,7 @@ func TestUnnamedConfirmShowsTheCall(t *testing.T) {
 			}},
 		command.Command{Name: "x.bound", Title: "Bound", Category: "X",
 			Confirm: "Bind this?", BindConfirm: "shown",
-			Args: []command.ArgSpec{{Name: "shown", Type: command.String}},
+			Args: []command.ArgSpec{{Name: "shown", Type: command.String, Internal: command.ForQuestion}},
 			Run: func(context.Context, command.Context, command.Args) (command.Result, error) {
 				return command.Result{}, nil
 			}},
@@ -254,7 +254,7 @@ func TestUnnamedConfirmShowsTheCall(t *testing.T) {
 	// The digest a store compares is of the command's own words, not of what an unnamed caller sees.
 	_, err = reg.Invoke(context.Background(), fromUnknown, "x.bound", nil)
 	var ce *command.ConfirmError
-	if !errors.As(err, &ce) || ce.Bind["shown"] != command.ConfirmDigest("Bind this?") {
+	if !errors.As(err, &ce) || !strings.HasPrefix(ce.Bind["shown"], command.ConfirmDigest("Bind this?")+".") {
 		t.Errorf("err = %v, bind %v", err, ce.Bind)
 	}
 }
@@ -436,7 +436,7 @@ func TestFromUser(t *testing.T) {
 		ctx  command.Context
 		want bool
 	}{
-		{"GUI", command.Context{ActiveView: "thread", CallerThreadID: "s-1"}, true},
+		{"GUI", command.Context{Window: true, ActiveView: "thread", CallerThreadID: "s-1"}, true},
 		{"plain CLI", command.Context{Origin: command.OriginCLI}, true},
 		{"thread CLI", command.Context{Origin: command.OriginCLI, CallerThreadID: "s-1"}, false},
 		{"page", command.Context{Origin: command.OriginPage}, false},

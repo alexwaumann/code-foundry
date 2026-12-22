@@ -12,15 +12,21 @@
 // token passes as before, a scoped one passes only for AllowProcedure's procedures and
 // with its Scope in the request context, where the command handler (internal/api) checks
 // AllowCommand before it invokes anything.
+//
+// It also says who a request is from (Caller), which is read from its token and from nothing
+// the request says of itself: the daemon's own token is the app's window, and every thread's
+// processes carry a token of that thread (docs/notes/internal-commands.md).
 package capability
 
 import (
 	"context"
+	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
 	"time"
 
@@ -33,6 +39,32 @@ var ErrDenied = errors.New("not allowed for agent search's credential")
 // TokenPrefix starts every scoped token, so one is told from the daemon token at a glance
 // (in a log line, never the token itself).
 const TokenPrefix = "cfcap_"
+
+// ThreadTokenPrefix starts every thread's token.
+const ThreadTokenPrefix = "cfthr_"
+
+// Caller is who a request is from, as its token has it.
+type Caller struct {
+	// Window: the app's window, which holds the daemon's own token (<home>/daemon.token).
+	Window bool
+	// Thread is the thread whose process asks, by the token in its environment; "" for a
+	// process of no thread.
+	Thread string
+}
+
+type callerKey struct{}
+
+// WithCaller is ctx for a request from c.
+func WithCaller(ctx context.Context, c Caller) context.Context {
+	return context.WithValue(ctx, callerKey{}, c)
+}
+
+// CallerFromContext is who the request ctx belongs to is from; the zero Caller when its token
+// says nothing, as for the user's own CLI on the Unix socket.
+func CallerFromContext(ctx context.Context) Caller {
+	c, _ := ctx.Value(callerKey{}).(Caller)
+	return c
+}
 
 // Scope is what a scoped token may do.
 type Scope struct {
@@ -93,6 +125,8 @@ func FromContext(ctx context.Context) (Scope, bool) {
 // SHA-256, so a lookup compares no secret byte by byte.
 type Registry struct {
 	now func() time.Time
+	// threadKey signs the threads' tokens; new with every daemon, as the daemon's token is.
+	threadKey [32]byte
 
 	mu     sync.Mutex
 	grants map[[sha256.Size]byte]grant
@@ -108,7 +142,36 @@ func NewRegistry(now func() time.Time) *Registry {
 	if now == nil {
 		now = time.Now
 	}
-	return &Registry{now: now, grants: map[[sha256.Size]byte]grant{}}
+	r := &Registry{now: now, grants: map[[sha256.Size]byte]grant{}}
+	_, _ = rand.Read(r.threadKey[:]) // never fails (crypto/rand)
+	return r
+}
+
+// ThreadToken is the token of the processes of the thread called id ("": of a Claude that is no
+// thread's, such as the one asked for its built-in commands). It does all that the daemon's own
+// token does, but it says which thread asks, and that it is not the window.
+func (r *Registry) ThreadToken(id string) string {
+	return ThreadTokenPrefix + id + "." + hex.EncodeToString(r.signThread(id))
+}
+
+// Thread is the thread whose token this is; false when it is no thread's of this daemon.
+func (r *Registry) Thread(token string) (id string, ok bool) {
+	rest, ok := strings.CutPrefix(token, ThreadTokenPrefix)
+	if r == nil || !ok {
+		return "", false
+	}
+	id, sig, _ := strings.Cut(rest, ".")
+	got, err := hex.DecodeString(sig)
+	if err != nil || !hmac.Equal(got, r.signThread(id)) {
+		return "", false
+	}
+	return id, true
+}
+
+func (r *Registry) signThread(id string) []byte {
+	mac := hmac.New(sha256.New, r.threadKey[:])
+	mac.Write([]byte(id))
+	return mac.Sum(nil)
 }
 
 // Issue makes a token for scope that expires after ttl at the latest; revoke ends it

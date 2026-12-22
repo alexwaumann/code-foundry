@@ -13,13 +13,13 @@ import { MessageOrigin, ThreadRequestState, type PassUpQuestionRequest } from ".
 import { verb, type CommandEntry } from "../../command";
 import { CommandError } from "../../errors";
 import type { World } from "../../world";
-import { goTable, plural, questionsOf, threadLabel, type ItemInit, type ThreadInit } from "./format";
+import { askingThread, goTable, plural, questionsOf, threadLabel, type ItemInit, type ThreadInit } from "./format";
 import { plainResult } from "./rpc";
 import { setAskSource } from "./wait";
 import { threadRecord, transcriptItem } from "../../publicRecords";
 import { create } from "@bufbuild/protobuf";
 import { RemovedThreadSchema } from "../../../src/gen/codefoundry/v1/thread_lifecycle_pb";
-import { resolveId } from "../../invoke";
+import { callerThread, resolveId } from "../../invoke";
 import { list } from "../lifecycleBackend";
 import { removedReport, subtreeName } from "../lifecycleWords";
 import { deliverAsk, WAKE_LIMIT } from "../../wakeText";
@@ -391,8 +391,8 @@ export function metadataCommands(world: World): CommandEntry[] {
     }),
     verb("thread.pass-up", {
       when: hasThreadOrCLI,
-      run: (_ctx, a) => {
-        const res = passUp(world, { leadThreadId: a.by ?? "", workerId: a.id ?? "", requestId: a.request ?? "" });
+      run: (ctx, a) => {
+        const res = passUp(world, { leadThreadId: askingThread(ctx, callerThread(ctx)), workerId: a.id ?? "", requestId: a.request ?? "" });
         let msg = `passed thread ${threadLabel(res.worker)}'s ${res.permission ? "permission prompt" : "question"} up to the user; keep working. `;
         msg += res.threadAsk
           ? "It goes on with its assumption; the user's answer reaches it as your message, and you are woken with the answer"

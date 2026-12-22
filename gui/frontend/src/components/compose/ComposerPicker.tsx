@@ -22,7 +22,7 @@ interface PickerOption {
   /** The label is a name in monospace (a branch). */
   mono?: boolean;
   /**
-   * Shown greyed and not picked (a branch the daemon would refuse, thread.placement.check),
+   * Shown greyed and not picked (a branch the daemon would refuse, api/placement.ts),
    * with `unavailable` as its tooltip: the reason, before anything is sent.
    */
   unavailable?: string;

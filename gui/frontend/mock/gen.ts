@@ -45,6 +45,8 @@ export interface DeclaredArg {
   allowEmpty?: boolean;
   /** ArgSpec.ShowSize: an unnamed caller's question shows the value's size. */
   showSize?: boolean;
+  /** ArgSpec.Internal: only the app's window sets it, or only the answer to a question carries it back. */
+  internal?: "window" | "question";
 }
 
 /** One command's part (cmd/mockgen DeclaredCommand). */
@@ -57,6 +59,8 @@ export interface DeclaredCommand {
   bindConfirm?: string;
   /** Command.Consent: a yes up front leaves it asked. */
   consent?: boolean;
+  /** Command.Internal: only the app's window runs it, or only the agent search it belongs to. */
+  internal?: "window" | "search";
   noKeybinding?: boolean;
   keybindingsYield?: boolean;
   /** The funcs the Go Command sets, which follow state and so are the mock entry's to supply. */

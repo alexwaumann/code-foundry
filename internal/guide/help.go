@@ -3,7 +3,6 @@ package guide
 import (
 	"fmt"
 	"io"
-	"slices"
 	"strings"
 	"text/tabwriter"
 
@@ -21,8 +20,7 @@ const (
 	// commands states those once (WriteCommonFlags).
 	HelpReference
 	// HelpThread is the CLI's text inside a thread, where a model reads it and pays for each
-	// byte: no flag only the GUI or the CLI sets, and the common flags on one line. Those
-	// flags still work.
+	// byte: the common flags on one line.
 	HelpThread
 )
 
@@ -39,11 +37,7 @@ func WriteHelp(w io.Writer, cmd *v1.Command, style HelpStyle) {
 		name, pos, strings.ReplaceAll(name, ".", " "), pos)
 
 	tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
-	args := cmd.GetArgs()
-	if style == HelpThread {
-		args = slices.DeleteFunc(slices.Clone(args), setForYouArg)
-	}
-	if len(args) > 0 {
+	if args := cmd.GetArgs(); len(args) > 0 {
 		fmt.Fprintln(tw, "\nFlags:")
 		for _, a := range args {
 			flag, detail := helpFlag(a), ArgDetail(a)

@@ -26,7 +26,7 @@ func TestWorkspaceReveal(t *testing.T) {
 	}{
 		{name: "a synthetic workspace: its managed dir", args: map[string]string{"workspace": "shop"}, want: "/workspaces/w-1"},
 		{name: "a rooted one by name in any case: its root", args: map[string]string{"workspace": "MONO"}, want: "/Users/me/mono"},
-		{name: "the active workspace", ctx: command.Context{ActiveWorkspaceID: "w-2", ActiveView: "thread"}, want: "/Users/me/mono"},
+		{name: "the active workspace", ctx: command.Context{ActiveWorkspaceID: "w-2", Window: true, ActiveView: "thread"}, want: "/Users/me/mono"},
 		{name: "unknown", args: map[string]string{"workspace": "nope"}, wantCode: connect.CodeNotFound},
 		{name: "none named", wantErr: command.ErrInvalidArgs},
 	}

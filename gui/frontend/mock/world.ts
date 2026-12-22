@@ -9,8 +9,8 @@ import { randomBytes } from "node:crypto";
 import { operationResult } from "./pageResources";
 import { detectContentType } from "./sniff";
 import { ArgType, UiContextSchema, type UiContext } from "../src/gen/codefoundry/v1/command_pb";
-import { daemonCommand, declaredCommand } from "./gen";
-import { checkRequired, confirmDigest, expandPath, fromUser, goQuote, missingContextArg, unnamedConfirm, unnamedQuestion, parseArgs, renderConfirm, resolveIds, shortIdHint, unnamed, type Answer, type CallContext, type IdKind } from "./invoke";
+import { daemonCommand, declaredCommand, type DeclaredCommand } from "./gen";
+import { checkRequired, confirmDigest, expandPath, fromUser, goQuote, missingContextArg, unnamedConfirm, unnamedQuestion, parseArgs, renderConfirm, resolveIds, shortIdHint, unnamed, fromWindow, internalRefusal, ownArgs, sealed, type Answer, type CallContext, type IdKind } from "./invoke";
 import { areaCommands } from "./areas";
 import { threadTotal } from "./threadReads";
 // The user's own reads, for the commands that print them.
@@ -596,6 +596,12 @@ export class ConfirmNeeded extends Error {
   }
 }
 
+/** Registry.sealQuestion: the question with what its answer carries back sealed. */
+function sealQuestion(q: ConfirmNeeded, declared: DeclaredCommand | undefined): ConfirmNeeded {
+  const bind = Object.fromEntries(Object.entries(q.bind).map(([arg, v]) => [arg, declared?.args?.[arg]?.internal === "question" ? sealed(q.command, arg, v) : v]));
+  return new ConfirmNeeded(q.command, q.title, q.message, q.confirmLabel, q.args, q.tone, bind, q.declined);
+}
+
 // In its own module so mock/thread.ts can throw it without importing the world.
 export { CommandError };
 
@@ -792,7 +798,7 @@ function initialProjects(): MockProject[] {
  */
 function firstMessageOf(args: Record<string, string>): MockThread["firstMessage"] {
   const text = trimSpace(args.prompt ?? "");
-  const attachments = (args.attachments ?? "").split(",").filter(Boolean);
+  const attachments = (args.attachments ?? "").split("\n").filter(Boolean);
   return text || attachments.length > 0 ? { text, attachments, composerText: trimSpace(args["composer-prompt"] ?? "") } : null;
 }
 
@@ -5464,7 +5470,8 @@ export class World {
    * ThreadService.Create gets none, so a request without them makes a thread with Claude's
    * defaults (model and effort "").
    */
-  async newThread(ctx: UiContext | undefined, args: Record<string, string>, init: Partial<MockThread> = {}): Promise<InvokeOut> {
+  async newThread(ctx: UiContext | undefined, given: Record<string, string>, init: Partial<MockThread> = {}): Promise<InvokeOut> {
+    const args = given.attachments ? { ...given, attachments: this.stageAttachments(given.attachments).join("\n") } : given;
     if (args["no-project"] === "true") return this.newHomeThread(ctx, args, init);
     if (args.like) return this.newLikeThread(args.like, args, init);
     if (args.workspace || args.projects) return this.newWorkspaceThread(args, init);
@@ -5477,9 +5484,6 @@ export class World {
     const prompt = args.prompt ?? "";
     const permission = args.permission ?? "";
     if (permission && !(permission in permissionModes)) throw new CommandError("invalid", `permission must be supervised, accept-edits or auto`);
-    for (const p of (args.attachments ?? "").split(",").filter(Boolean)) {
-      if (!this.attachments.has(p)) throw new CommandError("invalid", `attachment ${p} was not staged`);
-    }
     const lineage = this.createdByArgs(args);
     const slug = promptSlug(prompt);
     const gen = this.generation;
@@ -5650,9 +5654,6 @@ export class World {
     const prompt = args.prompt ?? "";
     const permission = args.permission ?? "";
     const first = firstMessageOf(args);
-    for (const p of (args.attachments ?? "").split(",").filter(Boolean)) {
-      if (!this.attachments.has(p)) throw new CommandError("invalid", `attachment ${p} was not staged`);
-    }
     const lineage = this.createdByArgs(args);
     const scripted = this.scriptedSetup(args);
     const gen = this.generation;
@@ -5960,6 +5961,11 @@ export class World {
     this.attachments.set(path, { name, mimeType, size, pages });
     if (size > 0) this.attachmentBytes.set(path, data.slice());
     return path;
+  }
+
+  /** stageAttachments (commands_thread_attachments.go): the files of --attachments, one a line; a staged one is itself. */
+  stageAttachments(files: string): string[] {
+    return files.split("\n").filter(Boolean).map((p) => (p === MOCK_ATTACHMENT || this.attachments.has(p) ? p : this.stageAttachmentPath(p, "")));
   }
 
   /**
@@ -6473,7 +6479,14 @@ export class World {
   }
 
   listCommands(ctx: UiContext | undefined, includeUnavailable: boolean): (Omit<CmdDef, "confirm" | "confirmIf"> & { available: boolean; requiresConfirmation: boolean })[] {
+    // What is internal is the window's alone, and what a question carries back nobody's.
+    const window = fromWindow(ctx);
     return this.effectiveRegistry()
+      .filter(({ cmd }) => window ? declaredCommand(cmd.name)?.internal !== "search" : !declaredCommand(cmd.name)?.internal)
+      .map((e) => ({ ...e, cmd: { ...e.cmd, args: e.cmd.args.filter((a) => {
+        const internal = declaredCommand(e.cmd.name)?.args?.[a.name]?.internal;
+        return !internal || (window && internal === "window");
+      }) } }))
       .map(({ cmd: { confirm, confirmIf: _if, confirmLabel: _label, ...cmd }, when, declared }) => ({ ...cmd, available: when(ctx), requiresConfirmation: daemonCommand(cmd.name)?.requiresConfirmation ?? (confirm !== undefined || declared?.confirm !== undefined) }))
       .filter((c) => includeUnavailable || c.available)
       .sort(listOrder);
@@ -6563,7 +6576,10 @@ export class World {
     }
     const { cmd } = entry;
     const decl = declaredCommand(name) ?? entry.declared;
-    const parsed = parseArgs(name, cmd.args, decl, raw, ctx);
+    const window = !fromRpc || fromWindow(ctx);
+    const refusal = internalRefusal(name, decl);
+    if (refusal && (fromRpc && decl?.internal === "search" || !window)) throw new CommandError("unavailable", refusal);
+    const parsed = parseArgs(name, cmd.args, decl, ownArgs(name, decl, raw, window), ctx);
     const args = parsed.args;
     const eff = resolveIds(name, cmd.args, decl, args, parsed.eff, {
       list: (kind) => this.ids.listers[kind]?.(),
@@ -6597,7 +6613,7 @@ export class World {
         if (computed.has("confirmLabel") && typeof cmd.confirmLabel === "function") label = cmd.confirmLabel(call, values) || label;
         const bind: Record<string, string> = {};
         if (decl.bindConfirm) bind[decl.bindConfirm] = computed.has("confirmBind") && cmd.confirmBind ? cmd.confirmBind(call, values, message) : confirmDigest(message);
-        throw new ConfirmNeeded(name, title, isUnnamed ? unnamedConfirm(name, cmd.args, decl, args, message) : message, label, {}, decl.confirmTone ?? "", bind);
+        throw sealQuestion(new ConfirmNeeded(name, title, isUnnamed ? unnamedConfirm(name, cmd.args, decl, args, message) : message, label, {}, decl.confirmTone ?? "", bind), decl);
       }
     } else if (cmd.confirm && !confirmed && (cmd.confirmIf?.(call, values) ?? true)) {
       // No template: a plugin's command, or a question the daemon's own Run raises.
@@ -6610,6 +6626,7 @@ export class World {
     }
     // shortIDHint: a NotFound after an id too short to be a suffix says so.
     const hinted = (err: unknown): unknown => {
+      if (err instanceof ConfirmNeeded && err.command === name) return sealQuestion(err, decl);
       const hint = err instanceof CommandError && err.kind === "notfound" ? shortIdHint(cmd.args, decl, args) : "";
       return hint && err instanceof CommandError ? new CommandError("notfound", err.message + hint) : err;
     };

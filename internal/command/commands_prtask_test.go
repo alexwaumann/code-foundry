@@ -267,7 +267,7 @@ func TestPullRequestTask(t *testing.T) {
 			wantFocus:  true},
 		{name: "thread: sent into it as a follow-up, nothing listed, created or focused",
 			args: args("o/r", "checks", "thread", "s-lead0000001"),
-			uctx: command.Context{ActiveView: "thread", ActiveThreadID: "s-lead0000001"},
+			uctx: command.Context{Window: true, ActiveView: "thread", ActiveThreadID: "s-lead0000001"},
 			setup: func(f *prThreadFixture) {
 				f.thread.Others, f.thread.SentOrdinal = []*v1.Thread{{Id: "s-lead0000001", Name: "Lead"}}, 12
 			},
@@ -381,7 +381,7 @@ func TestPullRequestTask(t *testing.T) {
 			wantCode:   connect.CodeFailedPrecondition, wantErrMsg: "thread is starting"},
 		{name: "thread: forwarded, the owner's last reviewed head scopes the re-review and the owner is marked, not the sender",
 			args: args("o/r", "review-request", "thread", "s-lead0000001"),
-			uctx: command.Context{ActiveView: "thread"},
+			uctx: command.Context{Window: true, ActiveView: "thread"},
 			setup: func(f *prThreadFixture) {
 				f.gh.Detail.PullRequest.HeadSha = "bbbbbbb2222222222"
 				lead := reviewer("s-lead0000001", "")
@@ -417,7 +417,7 @@ func TestPullRequestTask(t *testing.T) {
 			wantJSON:   command.PRTaskResult{ThreadID: "s-lead0000001", Sent: true}},
 		{name: "thread: forwarded to the thread that owns the link, noted in the sender, which is woken once",
 			args: args("o/r", "checks", "thread", "s-lead0000001"),
-			uctx: command.Context{ActiveView: "thread", ActiveThreadID: "s-lead0000001"},
+			uctx: command.Context{Window: true, ActiveView: "thread", ActiveThreadID: "s-lead0000001"},
 			setup: func(f *prThreadFixture) {
 				f.thread.Others = []*v1.Thread{{Id: "s-lead0000001", Name: "Lead"}, {Id: "s-kid00000001", Name: "Kid"}}
 				f.thread.Owners, f.thread.SentOrdinal = map[string]string{"s-lead0000001": "s-kid00000001"}, 4
@@ -546,7 +546,7 @@ func TestPullRequestTask(t *testing.T) {
 			wantJSON:   command.PRTaskResult{ThreadID: "s-lead0000001", Sent: true}},
 		{name: "thread: a sender that cannot be woken (archived): the prompt promises no wake, the note and the message say why",
 			args: args("o/r", "checks", "thread", "s-lead0000001"),
-			uctx: command.Context{ActiveView: "thread", ActiveThreadID: "s-lead0000001"},
+			uctx: command.Context{Window: true, ActiveView: "thread", ActiveThreadID: "s-lead0000001"},
 			setup: func(f *prThreadFixture) {
 				f.thread.Others = []*v1.Thread{{Id: "s-lead0000001", Name: "Lead"}, {Id: "s-kid00000001", Name: "Kid"}}
 				f.thread.Owners, f.thread.SentOrdinal = map[string]string{"s-lead0000001": "s-kid00000001"}, 4

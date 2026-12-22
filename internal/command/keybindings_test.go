@@ -33,7 +33,7 @@ func TestNoKeybindingCommands(t *testing.T) {
 		"settings.get", "settings.path", "settings.reset", "settings.set",
 		"skill.browse",
 		"terminal.detach-companion", "terminal.list", "terminal.open", "theme.check", "theme.list", "theme.restore", "theme.save", "theme.show",
-		"thread.agent.open", "thread.agents", "thread.ask", "thread.pass-up", "thread.checkouts", "thread.commands", "thread.focus", "thread.get", "thread.info", "thread.items", "thread.list", "thread.look", "thread.mcp", "thread.message.cancel", "thread.message.resend", "thread.move.open", "thread.new-like", "thread.placement.check", "thread.prompts", "thread.search", "thread.read", "thread.report", "thread.reports", "thread.reseed", "thread.respond", "thread.setup.cancel", "thread.setup.discard", "thread.setup.retry", "thread.shell.stop", "thread.snooze.events", "thread.stop-waiting", "thread.unsnooze",
+		"thread.agent.open", "thread.agents", "thread.ask", "thread.pass-up", "thread.checkouts", "thread.commands", "thread.focus", "thread.get", "thread.info", "thread.items", "thread.list", "thread.look", "thread.mcp", "thread.message.cancel", "thread.message.resend", "thread.move.open", "thread.new-like", "thread.prompts", "thread.search", "thread.read", "thread.report", "thread.reports", "thread.reseed", "thread.respond", "thread.setup.cancel", "thread.setup.discard", "thread.setup.retry", "thread.shell.stop", "thread.snooze.events", "thread.stop-waiting", "thread.unsnooze",
 		"thread.subscribe", "thread.subscriptions", "thread.unsubscribe", "thread.wait",
 		"ui.focus.project", "ui.notify", "ui.palette.open", "ui.presence",
 		"usage.show", "view.inline", "view.visual", "view.open.diff", "view.open.file", "view.open.gallery", "view.open.page", "view.open.pr", "view.open.url",
@@ -42,7 +42,7 @@ func TestNoKeybindingCommands(t *testing.T) {
 		"composer.draft.clear", "composer.draft.discard", "composer.draft.label", "composer.draft.open", "composer.draft.start",
 	}
 	var got []string
-	for _, l := range f.reg.List(command.Context{}, true) {
+	for _, l := range f.reg.Declared() {
 		if l.NoKeybinding {
 			got = append(got, l.Name)
 		}
@@ -66,7 +66,7 @@ func sharedRoot(name string) string {
 func TestKeybindingsAreUniqueAndNotReserved(t *testing.T) {
 	f := newFixture(t)
 	owner := map[string]string{} // normalized chord -> command
-	for _, l := range f.reg.List(command.Context{}, true) {
+	for _, l := range f.reg.Declared() {
 		for _, k := range l.Command.Keybindings {
 			chord, err := command.NormalizeChord(k)
 			if err != nil {
@@ -187,7 +187,7 @@ func TestShellKeyTable(t *testing.T) {
 	}
 	f := newFixture(t)
 	owner := map[string]string{}
-	for _, l := range f.reg.List(command.Context{}, true) {
+	for _, l := range f.reg.Declared() {
 		for _, k := range l.Command.Keybindings {
 			c, _ := command.NormalizeChord(k)
 			owner[c] = l.Command.Name
@@ -245,7 +245,7 @@ func TestRetiredChords(t *testing.T) {
 		`cmd+\`:       "the panel split",
 		`cmd+alt+\`:   "the split panel's other group",
 	}
-	for _, l := range f.reg.List(command.Context{}, true) {
+	for _, l := range f.reg.Declared() {
 		for _, k := range l.Command.Keybindings {
 			c, _ := command.NormalizeChord(k)
 			if what, ok := retired[c]; ok {

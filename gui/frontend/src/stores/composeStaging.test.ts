@@ -120,7 +120,7 @@ describe("staging as attached", () => {
     net.stages[1]?.resolve("/att/2.png");
     await expect(sent).resolves.toBe(true);
     expect(net.stages).toHaveLength(3);
-    expect(lastInvocation("thread.new")?.args.attachments).toBe("/att/1.png,/att/2.png");
+    expect(lastInvocation("thread.new")?.args.attachments).toBe("/att/1.png\n/att/2.png");
   });
 
   it("a restart waits for the stages under way, at most as long as it is given", async () => {

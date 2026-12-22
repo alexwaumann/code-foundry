@@ -57,7 +57,7 @@ func (e cardEnv) cardRequests() []*v1.ShowThreadThemeRequest {
 
 func TestThemeSaveCardAndToast(t *testing.T) {
 	thread := command.Context{ActiveThreadID: "s-5f963f4547cc"}
-	gui := command.Context{ActiveView: "themes", ActiveThreadID: "s-1"}
+	gui := command.Context{Window: true, ActiveView: "themes", ActiveThreadID: "s-1"}
 	data := string(oceanDusk(t))
 	recoloured := strings.Replace(data, `"#5fb3b3"`, `"#6fc3c3"`, 1)
 	paired := strings.Replace(data, `"scheme": "dark",`, "\"scheme\": \"dark\",\n  \"pair\": \"ocean-dawn\",", 1)

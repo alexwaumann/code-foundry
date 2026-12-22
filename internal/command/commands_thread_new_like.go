@@ -32,9 +32,9 @@ func threadNewLike(r *Registry, b ThreadBackend, e Emitter, o threadLifecycleOpt
 			{Name: "effort", Type: Enum, Enum: ThreadEfforts, Description: "As thread new's"},
 			{Name: "permission", Type: Enum, Enum: ThreadPermissions, Default: "auto", Description: "As thread new's"},
 			{Name: "prompt", Type: String, FileOrStdin: true, Description: "The first message" + FileInput},
-			{Name: "composer-prompt", Type: String, Description: "The GUI composer's text of prompt with its tag tokens, kept on the first message for display (the GUI sets it)"},
+			{Name: "composer-prompt", Type: String, Internal: ForWindow, Description: "The GUI composer's text of prompt with its tag tokens, kept on the first message for display"},
 			backgroundSetupArg, draftJSONArg,
-			{Name: "attachments", Type: String, Description: "Comma-separated image or PDF paths from StageAttachment, appended to the prompt"},
+			attachmentsArg,
 			{Name: "name", Type: String, Description: "Thread name"},
 			createdFocusArg, composeArg,
 		},
@@ -44,13 +44,17 @@ func threadNewLike(r *Registry, b ThreadBackend, e Emitter, o threadLifecycleOpt
 				LikeThreadId: a.String("id"), ProjectId: a.String("project"),
 				Model: a.String("model"), Effort: a.String("effort"), Name: a.String("name"),
 				InitialPrompt: a.String("prompt"), ComposerPrompt: a.String("composer-prompt"),
-				PermissionMode: threadPermissionModes[a.String("permission")], Attachments: splitList(a.String("attachments")),
+				PermissionMode: threadPermissionModes[a.String("permission")],
 				// As thread.new: a model or effort from the settings' default, not chosen.
 				ModelDefaulted:  a.String("model") != "" && !a.Given("model"),
 				EffortDefaulted: a.String("effort") != "" && !a.Given("effort"),
 				BackgroundSetup: a.Bool("background-setup"), DraftJson: a.String("draft-json"),
 			}
 			if err := o.checkComposer(a.String("compose")); err != nil {
+				return Result{}, err
+			}
+			var err error
+			if req.Attachments, err = stageAttachments(ctx, b, a); err != nil {
 				return Result{}, err
 			}
 			res, err := b.Create(ctx, connect.NewRequest(req))

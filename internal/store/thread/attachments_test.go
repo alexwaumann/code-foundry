@@ -262,9 +262,17 @@ func TestStageAttachmentFile(t *testing.T) {
 			}
 		})
 	}
-	// Refusals leave nothing behind: only the seven staged files are there.
-	if entries, err := os.ReadDir(dir); err != nil || len(entries) != 7 {
-		t.Errorf("attachments dir has %d entries, %v; want 7", len(entries), err)
+	// A file that is staged already is itself: the composer hands thread.send its own.
+	staged, err := e.m.StageAttachmentFile(e.ctx(), write("a, b.png", pngData), "", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if again, err := e.m.StageAttachmentFile(e.ctx(), staged, "", 0); err != nil || again != staged {
+		t.Errorf("staged again as %q, %v; want %q", again, err, staged)
+	}
+	// Refusals leave nothing behind: only the eight staged files are there.
+	if entries, err := os.ReadDir(dir); err != nil || len(entries) != 8 {
+		t.Errorf("attachments dir has %d entries, %v; want 8", len(entries), err)
 	}
 
 	off := newEnv(t)

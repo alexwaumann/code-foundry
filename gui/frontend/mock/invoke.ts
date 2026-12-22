@@ -151,6 +151,38 @@ export function fromWindow(ctx: UiContext | undefined): boolean {
   return (ctx?.origin ?? CallOrigin.UNSPECIFIED) === CallOrigin.UNSPECIFIED && Boolean(ctx?.activeView);
 }
 
+/**
+ * Internal.refusal (internal.go): why a command that is not the caller's to run is refused;
+ * undefined for a public one. The mock has no tokens: the window is a call with the app's origin
+ * and a view, and there is no agent search's own run.
+ */
+export function internalRefusal(command: string, declared: DeclaredCommand | undefined): string | undefined {
+  if (declared?.internal === "search") return `${command} is agent search's own: only the search it belongs to runs it`;
+  return declared?.internal === "window" ? `${command} is the app's own: only its window runs it` : undefined;
+}
+
+/** Registry.seal: a value that a question hands out, so that only the answer to it carries it back. */
+export function sealed(command: string, arg: string, value: string): string {
+  return `${value}.${createHash("sha256").update(JSON.stringify(["the mock's key", command, arg, value]), "utf8").digest("hex")}`;
+}
+
+/** Registry.ownArgs: raw with what a question carried opened; an internal arg is refused from who may not give it. */
+export function ownArgs(command: string, declared: DeclaredCommand | undefined, raw: Record<string, string>, window: boolean): Record<string, string> {
+  const out = { ...raw };
+  for (const [name, spec] of Object.entries(declared?.args ?? {})) {
+    const v = raw[name];
+    if (v === undefined || !spec.internal) continue;
+    if (spec.internal === "window") {
+      if (!window) throw new CommandError("invalid", `${command}: argument ${goQuote(name)} is the app's own: only its window sets it`);
+      continue;
+    }
+    const value = v.slice(0, Math.max(0, v.lastIndexOf(".")));
+    if (sealed(command, name, value) !== v) throw new CommandError("invalid", `${command}: argument ${goQuote(name)} is the app's own: it comes with the answer to the command's question`);
+    out[name] = value;
+  }
+  return out;
+}
+
 /** command.Args: the values after parsing, defaults and context, and which the caller gave. */
 export interface ParsedArgs {
   /** Every arg with a value, as the daemon would hand it to Run, as a string ("true", "12", a cleaned path). */

@@ -194,7 +194,7 @@ func main() {
 	// The input devices (inputs.go): the settings row follows them.
 	inputs := newInputReporter(&coreAudioInputs{}, p.InputNames(), log)
 	go inputs.run(watchCtx)
-	go watchDictation(watchCtx, daemonService.connect, newAVMicrophone(log), anywhere, overlayService, hold, inputs, log)
+	go watchDictation(watchCtx, daemonService.connect, daemonService.endpoint, newAVMicrophone(log), anywhere, overlayService, hold, inputs, log)
 	// The host draws `plugin surface --shot` for the daemon in a window never on a display
 	// (shot.go). Stopped as the app starts quitting, before its windows go.
 	shotService.panel = newShotWindow(app, log)
