@@ -312,6 +312,7 @@
  *   POST /__mock/ember?enabled=true&versions=2    (two completed release notes reviews, including PNGs)
  *   POST /__mock/ember?enabled=true&empty=true   (first visit, no tasks or chat yet)
  *   POST /__mock/ember?enabled=true&live=true     (the same, Ember added on a turn with a message queued: mock/emberChat.ts scriptEmberLive)
+ *   POST /__mock/ember/deliver?task=t-…[&text=…]  (its worker's wake and Ember's reply naming the task: its card arrives there)
  */
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { Code, ConnectError, cors as connectCors, type ConnectRouter } from "@connectrpc/connect";
@@ -1218,6 +1219,11 @@ function control(req: IncomingMessage, res: ServerResponse, path: string, q: URL
   }
   if (req.method === "POST" && path === "/__mock/ember") {
     emberControl(res, q);
+    return;
+  }
+  if (req.method === "POST" && path === "/__mock/ember/deliver") {
+    const ok = world.deliverEmberTask(q.get("task") ?? "", q.get("text") ?? "");
+    json(res, ok ? 200 : 404, ok ? { ok } : { error: "no such task" });
     return;
   }
   const actionCtl = /^\/__mock\/action\/([a-z]+)$/.exec(path);

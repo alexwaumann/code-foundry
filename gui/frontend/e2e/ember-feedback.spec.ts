@@ -10,7 +10,7 @@ async function openPreview(page: Page) {
   await page.getByTestId("sidebar-ember").click();
   const chat = page.getByTestId("ember-pane");
   const card = chat.getByRole("region", { name: "Add release notes for 0.20" });
-  await chat.getByRole("button", { name: "Go to result for Add release notes for 0.20" }).last().click();
+  await chat.getByRole("region", { name: "Add release notes for 0.20" }).scrollIntoViewIfNeeded();
   await card.getByRole("button", { name: "Open preview" }).click();
   const panel = chat.getByRole("complementary", { name: "Preview" });
   const image = panel.getByRole("img", { name: /v2: docs/ });

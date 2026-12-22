@@ -74,6 +74,8 @@ import { APP_SOURCE, MockNotifications } from "./notifications";
 import { MockThemes } from "./userThemes";
 import { MockSkills } from "./skills";
 import { EMBER_THREAD, emberWorkers, MockEmber } from "./ember";
+import { scriptDelivered } from "./emberChat";
+import { EmberTaskState } from "../src/gen/codefoundry/v1/ember_pb";
 import { MockEmberVersions } from "./emberVersions";
 import { MockDictation } from "./dictation";
 import { MockSearches } from "./agentSearch";
@@ -2381,6 +2383,21 @@ export class World {
       this.ember.changed();
     }
     return id;
+  }
+
+  /**
+   * Ember's reply naming a task (POST /__mock/ember/deliver, mock/emberChat.ts scriptDelivered),
+   * appended to its chat now, so the task's card arrives there. False for an unknown task.
+   */
+  deliverEmberTask(id: string, text: string): boolean {
+    const task = this.ember.task(id);
+    if (!task) return false;
+    const worker = task.threadId ? this.threads.get(task.threadId) : undefined;
+    const say = text || (task.state === EmberTaskState.BLOCKED ? `${task.title} is stuck: ${task.outcome}` : `${task.title} is done.`);
+    this.logs.script(this.addResident(), (s) => {
+      scriptDelivered(s, { id, title: task.title, threadId: worker?.id ?? "", threadName: worker?.name ?? "", text: say });
+    }, true);
+    return true;
   }
 
   /**

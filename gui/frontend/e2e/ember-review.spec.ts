@@ -8,12 +8,12 @@ test("review keeps focus in Ember and stacks the worker’s two images in a narr
   await page.getByTestId("sidebar-ember").click();
   const chat = page.getByTestId("ember-pane");
   const card = chat.getByRole("region", { name: "Add release notes for 0.20" });
-  await chat.getByRole("button", { name: "Go to result for Add release notes for 0.20" }).last().click();
-  const base = await card.screenshot();
-  // A two-line outcome gives the screenshots distinct heights even when the
-  // in-progress card already has a full row of actions.
+  // Two cards of distinct heights stand in for a screenshot before and after: the blocked
+  // wails card, and the notes card that Ember's reply on their two-line outcome brings.
+  const base = await chat.getByRole("region", { name: "Bump wails to v3.1" }).screenshot();
   const args = { id: "t-1a2b3c4d", outcome: "Published the notes.\nRefreshed the screenshot." };
   await page.evaluate(`__cfModule("/src/stores/commands.ts").then(m => m.runCommandForResult("ember.task.done", ${JSON.stringify(args)}, {quiet:true}))`);
+  await mockPost("ember/deliver?task=t-1a2b3c4d");
   const review = card.getByRole("button", { name: /Review/ });
   await expect(review).toBeVisible();
   const working = await card.screenshot();
@@ -56,8 +56,8 @@ test("a review returns to the same result and the decision follows the selected 
   const chat = page.getByTestId("ember-pane");
   const title = "Add release notes for 0.20";
   const card = chat.getByRole("region", { name: title });
-  await chat.getByRole("button", { name: "Go to result for " + title }).last().click();
   await page.evaluate(`__cfModule("/src/stores/commands.ts").then(m => m.runCommandForResult("ember.task.done", {id:"t-1a2b3c4d",outcome:"Notes ready."}, {quiet:true}))`);
+  await mockPost("ember/deliver?task=t-1a2b3c4d");
   const review = card.getByRole("button", { name: "Review " + title });
   await review.click();
   const dialog = page.getByRole("dialog", { name: "Review" });

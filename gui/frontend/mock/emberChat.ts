@@ -236,3 +236,19 @@ export function scriptEmberLive(s: EmberChatScript, now = Date.now()): void {
   s.tool("Bash", { command: "make -C docs site" }, { status: ToolCallStatus.RUNNING }, { at: ago(20) });
   s.it({ case: "userMessage", value: { text: "And tell me which PRs it still lacks.", attachments: [], queued: true, delivery: MessageDelivery.QUEUED } }, { at: ago(8) });
 }
+
+/**
+ * Ember telling the user a task finished or is stuck: its worker's wake and a reply naming
+ * the task, which delivers the task's card at the chat's end (lib/emberConversation). The
+ * release notes after POST /__mock/ember?versions=2, any task after POST /__mock/ember/deliver.
+ */
+export function scriptDelivered(s: EmberChatScript, task: { id: string; title: string; threadId: string; threadName: string; text: string }, now = Date.now()): void {
+  const at = (sec: number) => new Date(now + sec * 1000);
+  const { end, text } = helpers(s);
+  if (task.threadId) {
+    const title = `Thread "${task.threadName}" (${task.threadId}) is idle: finished.`;
+    wakeMessage(s, threadWake(at(0), { id: task.threadId, name: task.threadName, task: task.id, report: { status: "done", summary: task.text }, title }), at(0));
+  }
+  text(`${task.text}\n\n[${task.title}](cf-task://${task.id})`, at(1));
+  end(at(2), 2_000);
+}

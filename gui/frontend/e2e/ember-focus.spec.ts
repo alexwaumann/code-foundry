@@ -9,7 +9,10 @@ async function preview(page: Page) {
   await page.getByTestId("sidebar-ember").click();
   const chat = page.getByTestId("ember-pane");
   const card = chat.getByRole("region", { name: "Add release notes for 0.20" });
-  await chat.getByRole("button", { name: "Go to result for Add release notes for 0.20" }).last().click();
+  // A working task is a live line; stuck, Ember's reply brings its card to the chat's end.
+  await page.evaluate(`__cfModule("/src/stores/commands.ts").then(m => m.runCommandForResult("ember.task.update", {id:"t-1a2b3c4d",state:"blocked"}, {quiet:true}))`);
+  await mockPost("ember/deliver?task=t-1a2b3c4d");
+  await card.scrollIntoViewIfNeeded();
   const editor = chat.getByTestId("thread-composer").locator('[contenteditable="true"]');
   await editor.fill("A separate idea for tomorrow");
   await card.getByRole("button", { name: "Open preview" }).click();
@@ -47,7 +50,7 @@ test("preview stays beside one composer, Escape restores the main draft before c
 });
 
 test("a sent Focus reply stays at the tail, links back to the request and remains findable after Back", async ({ page }) => {
-  const { chat, editor, card, focus } = await preview(page);
+  const { chat, editor, focus } = await preview(page);
   await focus.click();
   const message = "Keep the upgrade separate from the release.";
   await expect(editor).toBeFocused();
@@ -71,7 +74,7 @@ test("a sent Focus reply stays at the tail, links back to the request and remain
   }
   await link.last().click();
   await expect(chat.getByTestId("thread-user").filter({ hasText: "Write the release notes" })).toBeInViewport();
-  await expect(card).toBeInViewport();
+  await expect(chat.getByTestId("ember-live-line").filter({ hasText: "Add release notes for 0.20" })).toBeInViewport();
   await chat.getByRole("button", { name: "Back to main chat" }).click();
   await expect(editor).toHaveText("A separate idea for tomorrow");
 
@@ -102,10 +105,12 @@ test("reopening a preview compares the two saved captures after the working file
   };
   await fixture(first);
   await task("done", { outcome: "Wrote the release notes." });
+  await mockPost("ember/deliver?task=t-1a2b3c4d");
   await expect(panel.getByRole("button", { name: "Approve v1" })).toBeVisible();
   await task("update", { state: "doing" });
   await fixture(second);
   await task("done", { outcome: "Added links to the pull requests." });
+  await mockPost("ember/deliver?task=t-1a2b3c4d");
   await expect(panel.getByRole("button", { name: "Approve v2" })).toBeVisible();
   await panel.getByRole("button", { name: "Close preview" }).click();
   await fixture(await editor.screenshot());

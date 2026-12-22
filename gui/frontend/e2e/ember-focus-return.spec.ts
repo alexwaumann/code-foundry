@@ -8,7 +8,7 @@ async function start(page: Page) {
   await openApp(page);
   await page.getByTestId("sidebar-ember").click();
   const chat = page.getByTestId("ember-pane");
-  await chat.getByRole("button", { name: "Go to result for Add release notes for 0.20" }).last().click();
+  await chat.getByRole("region", { name: "Add release notes for 0.20" }).scrollIntoViewIfNeeded();
   await chat.getByRole("region", { name: "Add release notes for 0.20" }).getByRole("button", { name: "Open preview" }).click();
   await expect(chat.getByRole("img", { name: /v2: docs/ })).toBeInViewport();
   const editor = chat.getByTestId("thread-composer").locator('[contenteditable="true"]');
@@ -89,6 +89,10 @@ test("Focus and Main chat restore their own row, selections and attachment chips
   const file = chat.getByTestId("thread-file-input");
   const image = await chat.getByRole("img", { name: /v2: docs/ }).screenshot();
   const attach = (name: string) => file.setInputFiles([{ name, mimeType: "image/png", buffer: image }]);
+  // Off the bottom (the result arrived there), so Main chat has a row of its own to return to.
+  await timeline.hover();
+  await page.mouse.wheel(0, -400);
+  await expect.poll(() => timeline.evaluate((el) => el.scrollHeight - el.scrollTop - el.clientHeight)).toBeGreaterThan(200);
 
   await editor.press("Meta+ArrowRight");
   await attach("main.png");
@@ -158,6 +162,8 @@ test("a direct switch keeps two request carets and returns to Main chat’s save
   await editor.press("ArrowLeft");
   await expect.poll(() => page.evaluate(() => getSelection()?.anchorOffset)).toBe("Keep the draft on ".length);
   async function switchTo(task: string, title: RegExp) {
+    // A card sits under the reply that delivered it: the task's live line goes there.
+    await chat.getByTestId("ember-live-line").filter({ hasText: task }).click();
     await chat.getByRole("region", { name: task }).getByRole("button", { name: "Open preview" }).click();
     if (shots && task.startsWith("Fix the flaky")) {
       await chat.getByRole("button", { name: title }).waitFor();
