@@ -11,6 +11,7 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/command/all"
+	"github.com/alexwaumann/code-foundry/internal/pluginproto"
 	"github.com/alexwaumann/code-foundry/pluginsdk"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
@@ -120,8 +121,8 @@ func load(root string) (contract, error) {
 	for _, op := range pageapi.Operations() {
 		l.operation(op)
 	}
-	codes := make([]string, len(pageapi.ErrorCodes))
-	for i, code := range pageapi.ErrorCodes {
+	codes := make([]string, len(pageapi.ErrorCodes()))
+	for i, code := range pageapi.ErrorCodes() {
 		codes[i] = string(code)
 	}
 	l.out.enums = append(l.out.enums, enum{decl: l.source.typ(reflect.TypeFor[pageapi.ErrorCode]()), values: codes})
@@ -133,20 +134,23 @@ func load(root string) (contract, error) {
 	for _, c := range reg.List(command.Context{}, true) {
 		l.command(c.Command)
 	}
-	for _, m := range pluginsdk.Methods() {
+	for _, m := range pluginproto.Methods() {
 		l.method(m)
 	}
 	// plugin.json is what the author of a plugin writes, as a call's arguments are.
 	l.typ(reflect.TypeFor[pluginsdk.Manifest](), true)
-	l.out.enums = append(l.out.enums, l.source.constants("pluginsdk")...)
-	// The rest of what pluginsdk declares, as far as the source tells.
-	read := map[string]bool{}
-	for t := range l.seen {
-		if directory(t) == "pluginsdk" {
-			read[t.Name()] = true
+	// The rest of what the protocol's packages declare, as far as the source tells: the SDK that
+	// authors import, and what it shares with the app.
+	for _, dir := range []string{"pluginsdk", "pluginsdk/unstable/hostkit"} {
+		l.out.enums = append(l.out.enums, l.source.constants(dir)...)
+		read := map[string]bool{}
+		for t := range l.seen {
+			if directory(t) == dir {
+				read[t.Name()] = true
+			}
 		}
+		l.out.types = append(l.out.types, l.source.structs(dir, read)...)
 	}
-	l.out.types = append(l.out.types, l.source.structs("pluginsdk", read)...)
 	l.out.facts = l.source.keys("internal/store/plugin", "hostFacts")
 	if len(l.out.facts) == 0 {
 		l.source.errs = append(l.source.errs, errors.New("no facts in internal/store/plugin: where is hostFacts?"))
@@ -171,10 +175,10 @@ func (l *loader) operation(op pageapi.Operation) {
 	l.typ(op.Result(), false)
 }
 
-// method reads the types of a method of the plugin protocol, which pluginsdk.Methods declares.
+// method reads the types of a method of the plugin protocol, which pluginproto.Methods declares.
 // What the plugin writes, the params of what it sends and its answers to the host, is held to
 // the rules of arguments; what the host writes, to those of results.
-func (l *loader) method(m pluginsdk.Method) {
+func (l *loader) method(m pluginproto.Method) {
 	if m.Params != nil {
 		l.typ(m.Params, !m.FromHost)
 	}

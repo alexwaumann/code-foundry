@@ -19,7 +19,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin/registry"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin/registry/registrytest"
-	"github.com/alexwaumann/code-foundry/pluginsdk/pack"
+	"github.com/alexwaumann/code-foundry/pluginsdk/unstable/pack"
 )
 
 // regRig is a registry served by httptest (index.json and tarballs from one directory)

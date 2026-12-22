@@ -2,7 +2,7 @@ package plugin
 
 import (
 	"github.com/alexwaumann/code-foundry/pluginsdk"
-	"github.com/alexwaumann/code-foundry/pluginsdk/pack"
+	"github.com/alexwaumann/code-foundry/pluginsdk/unstable/pack"
 )
 
 // PageAssets belongs to the daemon. A plugin can select the entry declared
@@ -30,7 +30,7 @@ func (w *devWatcher) reloadPages(dir string) (bool, error) {
 	m.mu.Lock()
 	e := m.entries[w.name]
 	if e == nil || e.dir != dir || e.actor == nil || e.state != StateRunning ||
-		e.manifest.FrontendOnly() || !e.manifest.HasFrontend() || w.ctx.Err() != nil {
+		frontendOnly(e.manifest) || !hasFrontend(e.manifest) || w.ctx.Err() != nil {
 		m.mu.Unlock()
 		return false, nil
 	}

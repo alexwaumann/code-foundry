@@ -140,5 +140,5 @@ export const DATA = read("data-resources.json") as unknown as {
 /** The host facts a plugin's when clause may name (plugin.HostFactNames), sorted. */
 export const HOST_FACTS = read("plugin-facts.json") as string[];
 
-/** The names a manifest may not use, and pluginsdk.NameRule for the others (cmd/mockgen pluginNames). */
+/** The names a manifest may not use, and hostkit.NameRule for the others (cmd/mockgen pluginNames). */
 export const PLUGIN_NAMES = read("plugin-names.json") as unknown as { rule: string; reserved: string[]; reservedArgs: string[] };

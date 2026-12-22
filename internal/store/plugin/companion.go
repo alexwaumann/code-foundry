@@ -71,7 +71,7 @@ func (a *actor) companion(ctx context.Context, in *instance, op CompanionOp, tas
 		m.mu.Unlock()
 		return zero, pluginsdk.NewError(pluginsdk.CodeUnavailable, "companion tabs are unavailable")
 	}
-	origin, label := e.row.Origin, e.manifest.DisplayNameOr()
+	origin, label := e.row.Origin, displayName(e.manifest)
 	m.mu.Unlock()
 	in.mu.Lock()
 	thread := in.pctx.ThreadID

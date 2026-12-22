@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/alexwaumann/code-foundry/pluginsdk"
+	"github.com/alexwaumann/code-foundry/pluginsdk/unstable/hostkit"
 )
 
 // Exercise the real watch, actor and view/update validation. The helper is
@@ -40,7 +41,7 @@ func TestPackagedWatch(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		params, err := json.Marshal(pluginsdk.ViewUpdateParams{Instance: in.key, View: raw})
+		params, err := json.Marshal(hostkit.ViewUpdateParams{Instance: in.key, View: raw})
 		if err != nil {
 			t.Fatal(err)
 		}

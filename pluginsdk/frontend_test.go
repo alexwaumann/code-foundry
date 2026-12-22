@@ -9,12 +9,7 @@ func TestFrontendManifest(t *testing.T) {
 		valid bool
 	}{
 		{"page", func(*Manifest) {}, true},
-		{"with an executable", func(m *Manifest) {
-			m.Exec = []string{"app"}
-			if !m.HasFrontend() || m.FrontendOnly() {
-				t.Fatal("wrong runtime")
-			}
-		}, true},
+		{"with an executable", func(m *Manifest) { m.Exec = []string{"app"} }, true},
 		{"invalid entry", func(m *Manifest) {
 			m.Exec = []string{"app"}
 			m.Surfaces[0].Entry = "../bad.html"
@@ -25,14 +20,9 @@ func TestFrontendManifest(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			m := Manifest{Name: "sample", Version: "1.0.0", Protocol: ProtocolVersion, Surfaces: []SurfaceSpec{{ID: "board", Title: "Board", Entry: "ui/views/index.html"}}}
 			tc.edit(&m)
-			if err := m.Validate(); (err == nil) != tc.valid {
-				t.Fatalf("Validate = %v, want valid %v", err, tc.valid)
+			if err := m.validate(); (err == nil) != tc.valid {
+				t.Fatalf("validate = %v, want valid %v", err, tc.valid)
 			}
 		})
-	}
-	for _, p := range []string{"./ui/index.html", "/ui/index.html", "ui//app.js", "ui/../plugin.json", "ui/.env", "ui/%2Fh", "ui/foo#bar", "ui/a?b", "ui/a\\b", "app.js"} {
-		if FrontendPath(p) {
-			t.Errorf("accepted %q", p)
-		}
 	}
 }

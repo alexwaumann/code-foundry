@@ -14,6 +14,7 @@ import (
 
 	"github.com/alexwaumann/code-foundry/pluginsdk"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
+	"github.com/alexwaumann/code-foundry/pluginsdk/unstable/hostkit"
 )
 
 // Wake sources (docs/notes/plugins-wake-sources.md): the manifest's wakes are events an
@@ -52,14 +53,14 @@ type WakeSub struct {
 const maxFiresPerSecond = 20
 
 func init() {
-	hostMethods[pluginsdk.MethodWakeFire] = (*actor).wakeFire
+	hostMethods[hostkit.MethodWakeFire] = (*actor).wakeFire
 }
 
 // actorWakes is an actor's wake state: whether the running plugin has been armed
 // (subscriptions are sent only then, in order, under mu) and its fire rate.
 type actorWakes struct {
 	mu   sync.Mutex
-	conn *pluginsdk.Conn // set by arm, cleared by disarm
+	conn *hostkit.Conn // set by arm, cleared by disarm
 	rate rateLimiter
 }
 
@@ -68,7 +69,7 @@ func (m *Manager) wakeSink() WakeSink { return m.opts.Wakes }
 // armWakes sends the starting plugin every live subscription to its sources (rearm
 // set), then wake/armed with their count (also 0, so the plugin can drop state for
 // subscriptions that ended while it was down), then lets WakeChanged send the next ones.
-func (a *actor) armWakes(conn *pluginsdk.Conn) {
+func (a *actor) armWakes(conn *hostkit.Conn) {
 	sink := a.m.wakeSink()
 	a.wakes.mu.Lock()
 	defer a.wakes.mu.Unlock()
@@ -80,9 +81,9 @@ func (a *actor) armWakes(conn *pluginsdk.Conn) {
 	for _, s := range subs {
 		sub := a.m.wakeSubscription(s)
 		sub.Rearm = true
-		_ = conn.Notify(pluginsdk.MethodWakeSubscribed, sub)
+		_ = conn.Notify(hostkit.MethodWakeSubscribed, sub)
 	}
-	_ = conn.Notify(pluginsdk.MethodWakeArmed, pluginsdk.WakeArmed{Count: len(subs)})
+	_ = conn.Notify(hostkit.MethodWakeArmed, pluginsdk.WakeArmed{Count: len(subs)})
 	if len(subs) > 0 {
 		a.hostLog("re-armed %d wake subscriptions", len(subs))
 	}
@@ -114,16 +115,16 @@ func (m *Manager) WakeChanged(s WakeSub, added bool) {
 		return
 	}
 	if added {
-		_ = a.wakes.conn.Notify(pluginsdk.MethodWakeSubscribed, m.wakeSubscription(s))
+		_ = a.wakes.conn.Notify(hostkit.MethodWakeSubscribed, m.wakeSubscription(s))
 		a.hostLog("wake subscription %s to %s by %s (%s)", s.ID, s.Source, s.ThreadID, argsOrNone(s.Args))
 		return
 	}
-	_ = a.wakes.conn.Notify(pluginsdk.MethodWakeUnsubscribed, pluginsdk.WakeUnsubscribed{ID: s.ID, Source: s.Source})
+	_ = a.wakes.conn.Notify(hostkit.MethodWakeUnsubscribed, pluginsdk.WakeUnsubscribed{ID: s.ID, Source: s.Source})
 	a.hostDebug("wake subscription %s to %s ended", s.ID, s.Source)
 }
 
 func argsOrNone(args map[string]string) string {
-	if f := pluginsdk.FormatWakeArgs(args); f != "" {
+	if f := formatWakeArgs(args); f != "" {
 		return f
 	}
 	return "no args"
@@ -152,14 +153,14 @@ type wakeFireParams struct {
 func (a *actor) wakeFire(ctx context.Context, params json.RawMessage) (any, error) {
 	sink := a.m.wakeSink()
 	if sink == nil {
-		return nil, notServed(pluginsdk.MethodWakeFire)
+		return nil, notServed(hostkit.MethodWakeFire)
 	}
-	p, err := decodeParams[wakeFireParams](pluginsdk.MethodWakeFire, params)
+	p, err := decodeParams[wakeFireParams](hostkit.MethodWakeFire, params)
 	if err != nil {
 		return nil, err
 	}
 	pl, _ := a.m.Snapshot().Plugin(a.name)
-	spec, ok := pl.Manifest.Wake(p.Source)
+	spec, ok := wakeSource(pl.Manifest, p.Source)
 	if !ok {
 		return nil, pluginsdk.NewError(pluginsdk.CodeNotFound, "wake/fire: plugin.json declares no wake source %q", p.Source)
 	}
@@ -167,7 +168,7 @@ func (a *actor) wakeFire(ctx context.Context, params json.RawMessage) (any, erro
 		return pluginsdk.NewError(pluginsdk.CodeInvalidParams, "wake/fire: "+format, args...)
 	}
 	for k := range p.Match {
-		if _, ok := spec.Arg(k); !ok {
+		if _, ok := wakeArg(spec, k); !ok {
 			return nil, invalid("wake source %s has no arg %q", p.Source, k)
 		}
 	}
@@ -184,9 +185,9 @@ func (a *actor) wakeFire(ctx context.Context, params json.RawMessage) (any, erro
 	}
 	if p.Notification != nil {
 		if a.m.opts.Notifications == nil {
-			return nil, notServed(pluginsdk.MethodNotificationPost)
+			return nil, notServed(hostkit.MethodNotificationPost)
 		}
-		if err := a.checkNotification(pluginsdk.MethodWakeFire, *p.Notification); err != nil {
+		if err := a.checkNotification(hostkit.MethodWakeFire, *p.Notification); err != nil {
 			return nil, err
 		}
 	}
@@ -238,7 +239,7 @@ func (m *Manager) dropUndeclaredWakes(name string, mf pluginsdk.Manifest, logs *
 	}
 	var gone []string
 	for _, s := range sink.Subscriptions(name) {
-		if _, ok := mf.Wake(s.Source); !ok && !slices.Contains(gone, s.Source) {
+		if _, ok := wakeSource(mf, s.Source); !ok && !slices.Contains(gone, s.Source) {
 			gone = append(gone, s.Source)
 		}
 	}
@@ -281,7 +282,7 @@ func (m *Manager) sweepWakes() {
 // arg left without a value is ErrInvalidArgument naming it. The plugin must be enabled
 // (it need not be running: it re-arms when it starts).
 func (m *Manager) ResolveWake(_ context.Context, threadID, projectID, target string, args map[string]string) (map[string]string, error) {
-	plugin, source, err := pluginsdk.ParseWakeTarget(target)
+	plugin, source, err := parseWakeTarget(target)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %v (code-foundry plugin wakes lists the wake sources)", ErrInvalidArgument, err)
 	}
@@ -292,7 +293,7 @@ func (m *Manager) ResolveWake(_ context.Context, threadID, projectID, target str
 	case !p.Enabled:
 		return nil, fmt.Errorf("%w: plugin %s is disabled; enable it to subscribe to its wake sources", ErrFailedPrecondition, plugin)
 	}
-	spec, ok := p.Manifest.Wake(source)
+	spec, ok := wakeSource(p.Manifest, source)
 	if !ok {
 		var names []string
 		for _, w := range p.Manifest.Wakes {
@@ -308,7 +309,7 @@ func (m *Manager) ResolveWake(_ context.Context, threadID, projectID, target str
 	out := map[string]string{}
 	var problems, missing []string
 	for name, v := range args {
-		a, ok := spec.Arg(name)
+		a, ok := wakeArg(spec, name)
 		if !ok {
 			problems = append(problems, fmt.Sprintf("%s/%s has no arg %q", plugin, source, name))
 			continue
@@ -322,7 +323,7 @@ func (m *Manager) ResolveWake(_ context.Context, threadID, projectID, target str
 			}
 			v = nv
 		}
-		if err := a.Check(v); err != nil {
+		if err := hostkit.CheckWakeArg(a.Type, a.Enum, v); err != nil {
 			problems = append(problems, fmt.Sprintf("%s: %v", name, err))
 			continue
 		}
@@ -446,7 +447,7 @@ func (m *Manager) DescribeWake(target string) (string, string) {
 	if !ok {
 		return target, "plugin gone"
 	}
-	w, ok := p.Manifest.Wake(source)
+	w, ok := wakeSource(p.Manifest, source)
 	if !ok {
 		return p.DisplayName() + ": " + source, "source gone"
 	}
@@ -463,4 +464,27 @@ func WakeSubscribeLine(plugin string, w pluginsdk.WakeSpec) string {
 		}
 	}
 	return line
+}
+
+// parseWakeTarget splits a subscription's target, "<plugin>/<source>", checking both names' shapes.
+func parseWakeTarget(target string) (plugin, source string, err error) {
+	plugin, source, ok := strings.Cut(target, "/")
+	switch {
+	case !ok || plugin == "" || source == "":
+		return "", "", fmt.Errorf("%q is not <plugin>/<source>", target)
+	case !hostkit.ValidName(plugin):
+		return "", "", fmt.Errorf("%q is not a plugin name", plugin)
+	case !hostkit.ValidName(source):
+		return "", "", fmt.Errorf("%q is not a wake source name", source)
+	}
+	return plugin, source, nil
+}
+
+// formatWakeArgs is a subscription's args as "k=v k2=v2", sorted by name ("" for none).
+func formatWakeArgs(args map[string]string) string {
+	parts := make([]string, 0, len(args))
+	for _, k := range slices.Sorted(maps.Keys(args)) {
+		parts = append(parts, k+"="+args[k])
+	}
+	return strings.Join(parts, " ")
 }

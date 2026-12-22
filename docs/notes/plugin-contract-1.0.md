@@ -14,10 +14,10 @@ this protocol whose minimum is met is checked as strictly as before.
 
 ## Names
 
-* One rule, `pluginsdk.ValidName`, for a plugin, its commands' parts, arguments, surfaces, wake
+* One rule, `hostkit.ValidName`, for a plugin, its commands' parts, arguments, surfaces, wake
   sources, pages, actions and requests. A plugin without commands could be called `1password` or
   `a--b`; it could then never get a command.
-* `ReservedNames` also has the roots of the host's facts, and the verbs and roots that it may get.
+* `hostkit.ReservedNames` also has the roots of the host's facts, and the verbs and roots that it may get.
   A fact root taken after 1.0 would take over the facts of a plugin with that name. Two tests hold
   the list to the facts and to the `plugin.*` verbs that there are.
 * A plugin that was installed under a name that is no longer good is listed with the reason and does

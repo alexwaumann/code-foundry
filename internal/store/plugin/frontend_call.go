@@ -85,7 +85,7 @@ func (m *Manager) callingPage(req FrontendCall) (pageCaller, error) {
 	if e == nil || e.state != StateRunning || e.actor == nil || e.actor.pageSession != session {
 		return pageCaller{}, staleVersionError{}
 	}
-	return pageCaller{in: in, page: pg, actor: e.actor, name: e.manifest.DisplayNameOr(), uctx: uctx}, nil
+	return pageCaller{in: in, page: pg, actor: e.actor, name: displayName(e.manifest), uctx: uctx}, nil
 }
 
 // pageOperation is the operation called name, if g's page may run it.

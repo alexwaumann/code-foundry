@@ -221,7 +221,7 @@ export interface PluginSurfaceBodyProps {
   /** What part of its target that tab shows (Snapshot.location), and how the page changes it. */
   location?: PageLocation | undefined;
   setLocation?: LocationWrite | undefined;
-  /** The provider's page can go on with another target (pluginsdk.ViewRole.Reuse). */
+  /** The provider's page can go on with another target (hostkit.ViewRole.Reuse). */
   reusable?: boolean;
   /** The watch the page comes from (stores/pluginSurfaces): the caller starts and stops it. */
   watchKey: string;

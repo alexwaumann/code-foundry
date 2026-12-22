@@ -5,15 +5,14 @@ import (
 	"errors"
 	"fmt"
 	"path"
-	"reflect"
 	"regexp"
 	"slices"
 	"sort"
-	"strconv"
 	"strings"
 	"unicode/utf8"
 
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
+	"github.com/alexwaumann/code-foundry/pluginsdk/unstable/hostkit"
 )
 
 // ManifestFile is the manifest's file name inside a plugin's package directory.
@@ -28,14 +27,16 @@ const ProtocolVersion = 2
 // reads it before it runs anything (consent, listing, commands that stay listed while
 // the plugin is down); initialize may narrow it, never widen it.
 type Manifest struct {
-	// Name is the plugin's id and its directory's name, a name as every other here (ValidName)
-	// and none of ReservedNames: its commands are plugin.<name>.<command>, its surfaces'
-	// plugin.<name>.show.<surface>, its facts <name>.<key>.
+	// Name is the plugin's id and its directory's name, lower-case letters, digits and
+	// single hyphens, a letter first, at most 64 characters. Its commands are
+	// plugin.<name>.<command>, its surfaces' plugin.<name>.show.<surface>, its facts <name>.<key>,
+	// so a name that Code Foundry has there itself (list, thread, settings, …) is refused.
 	Name string `json:"name"`
 	// DisplayName is shown in lists and as the commands' palette group (default Name).
 	DisplayName string `json:"displayName,omitempty"`
 	// Version is a strict semantic version without a leading v ("0.3.0", "1.0.0-rc.1").
-	Version     string `json:"version"`
+	Version string `json:"version"`
+	// Description says what the plugin does, in at most 300 characters.
 	Description string `json:"description,omitempty"`
 	// Protocol is the version that the plugin was made for: ProtocolVersion. A plugin with
 	// another number, or with none, stays installed and is not started until it is updated.
@@ -65,15 +66,18 @@ type Manifest struct {
 	Wakes []WakeSpec `json:"wakes,omitempty"`
 	// Skills is a folder of the package ("skills") whose subfolders with a SKILL.md are
 	// Claude Code skills that every thread loads while the plugin is enabled (skills.go):
-	// at most MaxSkills, each named by SkillName.
+	// at most 10. The folder named like the plugin is the skill /<plugin>, any other
+	// /<plugin>-<folder>.
 	Skills string `json:"skills,omitempty"`
 }
 
 // CommandSpec declares one plugin command.
 type CommandSpec struct {
 	// Name is one or more dotted kebab-case segments ("greet", "run.rerun-failed").
-	Name        string `json:"name"`
-	Title       string `json:"title"`
+	Name string `json:"name"`
+	// Title is what the palette and the menus call it, in at most MaxTitle characters.
+	Title string `json:"title"`
+	// Description says what it does: the command's help text.
 	Description string `json:"description,omitempty"`
 	// When is an availability predicate over host facts, evaluated by the host: where it
 	// does not hold the command is listed as unavailable (and says why when run).
@@ -82,8 +86,9 @@ type CommandSpec struct {
 	// ({arg} placeholders allowed), unless who runs it answers: the CLI's --yes, ConfirmYes.
 	Confirm string `json:"confirm,omitempty"`
 	// TimeoutSeconds bounds one invocation (default 30, at most 600).
-	TimeoutSeconds int       `json:"timeoutSeconds,omitempty"`
-	Args           []ArgSpec `json:"args,omitempty"`
+	TimeoutSeconds int `json:"timeoutSeconds,omitempty"`
+	// Args are its arguments: the CLI's flags, and what the palette asks for.
+	Args []ArgSpec `json:"args,omitempty"`
 	// Menus are the app's menus that offer the command for the item they belong to: a
 	// thread's (MenuThread) or a pull request's (MenuPR). The command needs an arg
 	// of the matching context (thread, pr), which the host fills with the item clicked.
@@ -93,30 +98,11 @@ type CommandSpec struct {
 
 // Menus a command can be offered in.
 const (
+	// MenuThread is the menu of a thread, on its tab and in the sidebar.
 	MenuThread pageapi.PluginMenu = "thread"
-	MenuPR     pageapi.PluginMenu = "pr"
+	// MenuPR is the menu of a pull request.
+	MenuPR pageapi.PluginMenu = "pr"
 )
-
-// menuContexts is the arg context a command offered in a menu takes the menu's item in.
-var menuContexts = map[pageapi.PluginMenu]ArgContext{
-	MenuThread: ArgContextThread,
-	MenuPR:     ArgContextPR,
-}
-
-// MenuArg is the arg that takes the item of menu: the command's first arg with the menu's
-// context. False when it has none (Validate refuses such a manifest).
-func (c CommandSpec) MenuArg(menu pageapi.PluginMenu) (ArgSpec, bool) {
-	want, ok := menuContexts[menu]
-	if !ok {
-		return ArgSpec{}, false
-	}
-	for _, a := range c.Args {
-		if a.Context == want {
-			return a, true
-		}
-	}
-	return ArgSpec{}, false
-}
 
 // ArgType is what the text of a command's argument stands for. Values travel as strings.
 type ArgType string
@@ -127,11 +113,16 @@ func (ArgType) Values() []string {
 
 // Arg types.
 const (
+	// ArgString is any text. An arg without a type is one.
 	ArgString ArgType = "string"
-	ArgBool   ArgType = "bool"
-	ArgInt    ArgType = "int"
-	ArgEnum   ArgType = "enum"
-	ArgPath   ArgType = "path"
+	// ArgBool is true or false.
+	ArgBool ArgType = "bool"
+	// ArgInt is a whole number.
+	ArgInt ArgType = "int"
+	// ArgEnum is one of the values in ArgSpec.Enum.
+	ArgEnum ArgType = "enum"
+	// ArgPath is a path: absolute, or under ~/ in a default.
+	ArgPath ArgType = "path"
 )
 
 // ArgContext is what of the caller an argument is when nobody gives it: its active thread,
@@ -145,22 +136,31 @@ func (ArgContext) Values() []string {
 // Arg contexts. A pr arg's value is "owner/name#123": the pull request tab the caller is
 // on, else the first pull request of its thread (its branch's, else the newest it linked).
 const (
-	ArgContextThread   ArgContext = "thread"
-	ArgContextProject  ArgContext = "project"
+	// ArgContextThread is the id of the active thread.
+	ArgContextThread ArgContext = "thread"
+	// ArgContextProject is the id of the active project.
+	ArgContextProject ArgContext = "project"
+	// ArgContextWorktree is the folder of the active checkout.
 	ArgContextWorktree ArgContext = "worktree"
+	// ArgContextTerminal is the id of the active terminal.
 	ArgContextTerminal ArgContext = "terminal"
-	ArgContextPR       ArgContext = "pr"
+	// ArgContextPR is a pull request, as owner/name#123.
+	ArgContextPR ArgContext = "pr"
 )
 
 // ArgSpec declares one command argument. Values travel as strings.
 type ArgSpec struct {
 	// Name is kebab-case; it is also the CLI flag.
-	Name        string   `json:"name"`
-	Type        ArgType  `json:"type,omitempty"` // ArgString when left out
-	Description string   `json:"description,omitempty"`
-	Required    bool     `json:"required,omitempty"`
-	Enum        []string `json:"enum,omitempty"`
-	Default     string   `json:"default,omitempty"`
+	Name string  `json:"name"`
+	Type ArgType `json:"type,omitempty"` // ArgString when left out
+	// Description says what it is for: the flag's help text.
+	Description string `json:"description,omitempty"`
+	// Required: the command is refused without it. A required arg has no Default.
+	Required bool `json:"required,omitempty"`
+	// Enum are the values that an ArgEnum has, and only that.
+	Enum []string `json:"enum,omitempty"`
+	// Default is the value when nobody gives one. Without it the arg is then absent.
+	Default string `json:"default,omitempty"`
 	// Positional args also take bare words on the CLI, in declaration order.
 	Positional bool `json:"positional,omitempty"`
 	// Context is set for string and path args only.
@@ -169,20 +169,29 @@ type ArgSpec struct {
 
 // Surface scopes: what one instance of a surface is for.
 const (
-	ScopeGlobal   pageapi.PluginScope = "global"
-	ScopeThread   pageapi.PluginScope = "thread"
-	ScopeProject  pageapi.PluginScope = "project"
+	// ScopeGlobal: one for the whole app.
+	ScopeGlobal pageapi.PluginScope = "global"
+	// ScopeThread: one for each thread, and what a surface without a scope has.
+	ScopeThread pageapi.PluginScope = "thread"
+	// ScopeProject: one for each project.
+	ScopeProject pageapi.PluginScope = "project"
+	// ScopeWorktree: one for each checkout.
 	ScopeWorktree pageapi.PluginScope = "worktree"
-	ScopePR       pageapi.PluginScope = "pr"
-	ScopeItem     pageapi.PluginScope = "item"
-	ScopeFile     pageapi.PluginScope = "file"
+	// ScopePR: one for each pull request.
+	ScopePR pageapi.PluginScope = "pr"
+	// ScopeItem: one for each item of the plugin's own, by the id that it opens it with.
+	ScopeItem pageapi.PluginScope = "item"
+	// ScopeFile: one for each file. Only a surface that stands in for the app's file view has it.
+	ScopeFile pageapi.PluginScope = "file"
 )
 
 // SurfaceSpec declares one surface: an HTML page of the package.
 type SurfaceSpec struct {
 	// Entry is the page's document under ui/ ("ui/index.html").
 	Entry string `json:"entry"`
-	ID    string `json:"id"`
+	// ID is the surface's name in the plugin (Plugin.Surfaces), by the rule of Manifest.Name.
+	ID string `json:"id"`
+	// Title is what its tab is called, in at most MaxTitle characters.
 	Title string `json:"title"`
 	// PreferenceVersion is the schema of this surface's saved page preferences.
 	// Increment it when a new version cannot read the previous format.
@@ -190,65 +199,18 @@ type SurfaceSpec struct {
 	// Icon is a lucide icon name (unknown names fall back).
 	Icon  string              `json:"icon,omitempty"`
 	Scope pageapi.PluginScope `json:"scope,omitempty"` // default ScopeThread
-	When  string              `json:"when,omitempty"`
-	// Provides offers this surface in Settings as a default view (ViewRoles). The
-	// user chooses an implementation.
+	// When is an availability predicate, as CommandSpec.When has it: where it does not hold the
+	// surface is not offered, and an open one closes (CloseUnavailable).
+	When string `json:"when,omitempty"`
+	// Provides offers this surface in Settings in place of a view of the app's own, such as its
+	// Diff tab: the user chooses who draws it. reference/views.md of the plugin skill lists the
+	// views by the word to write here, with the scope that each needs.
 	Provides string `json:"provides,omitempty"`
 }
 
-// Views which can be provided by a surface without a when clause.
-const (
-	ViewPRs    = "prs"
-	ViewPR     = "pr"
-	ViewFile   = "file"
-	ViewDiff   = "diff"
-	ViewPRDiff = "pr-diff"
-)
-
-// ReservedNames are names no plugin can have: a plugin's commands stand beside the host's own
-// plugin.* verbs (plugin.<name>.<command>), and its facts beside the host's in a when clause
-// (<name>.<key>). Those that the host does not use yet are kept for it, since taking one later
-// would take over a plugin's commands or facts.
-var ReservedNames = []string{
-	// The host's plugin.* verbs.
-	"list", "show", "install", "uninstall", "enable", "disable", "restart", "logs", "dev",
-	"reload", "surface", "act", "secrets", "update", "env", "threads", "terminals", "browse", "wakes", "new",
-	"skills", "menu", "open", "copy",
-	// Verbs it may get.
-	"registry", "registries", "settings", "data", "trust", "get", "cache", "check", "publish",
-	"build", "test", "search", "status", "info", "config",
-	// The first part of the host's facts.
-	"thread", "project", "workspace", "pr",
-	// Those it may get.
-	"terminal", "repo", "git", "app", "file", "ember", "view", "page", "tab", "pane", "space",
-	"worktree", "action", "host", "plugin", "code-foundry",
-}
-
-// ReservedArgNames are the CLI flags that every command has, and those it may get. An arg may
-// not use them, nor any name that starts with reservedArgPrefix.
-var ReservedArgNames = []string{
-	"json", "help", "h", "yes",
-	"format", "quiet", "verbose", "version", "timeout", "no-input", "no-color",
-}
-
-// reservedArgPrefix starts the flags that say what the caller is looking at (--context-thread).
-const reservedArgPrefix = "context-"
-
-// MaxName is how long a name may be, in characters (ValidName).
-const MaxName = 64
-
-// ValidName is the one rule for a name in the protocol, the plugin's own as well as that of a
-// surface, an argument, a wake source, a page, its actions and its requests: lower-case letters
-// and digits, a letter first, with single hyphens between, at most MaxName characters. A
-// command's name is one or more of them with dots between.
-func ValidName(name string) bool { return len(name) <= MaxName && namePattern.MatchString(name) }
-
-// NameRule is ValidName in words.
-const NameRule = "must be lower-case letters, digits and single hyphens, a letter first, at most 64 characters"
-
 func validCommandName(name string) bool {
 	for part := range strings.SplitSeq(name, ".") {
-		if !ValidName(part) {
+		if !hostkit.ValidName(part) {
 			return false
 		}
 	}
@@ -256,7 +218,6 @@ func validCommandName(name string) bool {
 }
 
 var (
-	namePattern   = regexp.MustCompile(`^[a-z][a-z0-9]*(-[a-z0-9]+)*$`)
 	iconPattern   = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 	placeholderRE = regexp.MustCompile(`\{([a-z][a-z0-9]*(?:-[a-z0-9]+)*)\}`)
 	// semverPattern is semver.org's strict pattern, without a leading v.
@@ -267,19 +228,22 @@ var (
 
 // Limits on manifest fields.
 const (
-	MaxDisplayName    = 60
-	MaxDescription    = 300
-	MaxTitle          = 80
-	MaxCommands       = 100
-	MaxSurfaces       = 20
-	DefaultTimeout    = 30
-	MaxTimeoutSeconds = 600
+	maxDisplayName    = 60
+	maxDescription    = 300
+	maxCommands       = 100
+	maxSurfaces       = 20
+	defaultTimeout    = 30
+	maxTimeoutSeconds = 600
 )
 
-// ParseManifest decodes plugin.json. Unknown fields are not an error (forward
+// MaxTitle is how many characters a title may have: a command's, a surface's or a wake source's
+// in the manifest, a page's (Page.Title) and the label of an action of it.
+const MaxTitle = 80
+
+// parseManifest decodes plugin.json. Unknown fields are not an error (forward
 // compatibility); they come back as warnings ("commands[1].keybindings: unknown field").
-// The manifest is not validated: call Validate.
-func ParseManifest(data []byte) (Manifest, []string, error) {
+// The manifest is not validated: call validate.
+func parseManifest(data []byte) (Manifest, []string, error) {
 	var m Manifest
 	if err := json.Unmarshal(data, &m); err != nil {
 		return Manifest{}, nil, fmt.Errorf("%s: %w", ManifestFile, err)
@@ -362,27 +326,27 @@ func jsonFieldNames(schema any) []string {
 
 // LoadManifest parses and validates plugin.json.
 func LoadManifest(data []byte) (Manifest, []string, error) {
-	m, warnings, err := ParseManifest(data)
+	m, warnings, err := parseManifest(data)
 	if err != nil {
 		return Manifest{}, nil, err
 	}
-	if err := m.Validate(); err != nil {
+	if err := m.validate(); err != nil {
 		return m, warnings, err
 	}
 	return m, warnings, nil
 }
 
-// Validate checks the manifest's shape. The error joins one error per problem, each
+// validate checks the manifest's shape. The error joins one error per problem, each
 // naming its field ("commands[0].args[1].type: …").
-func (m Manifest) Validate() error {
+func (m Manifest) validate() error {
 	var errs []error
 	bad := func(field, format string, a ...any) {
 		errs = append(errs, fmt.Errorf("%s: %s", field, fmt.Sprintf(format, a...)))
 	}
 	switch {
-	case !ValidName(m.Name):
-		bad("name", "%q %s", m.Name, NameRule)
-	case slices.Contains(ReservedNames, m.Name):
+	case !hostkit.ValidName(m.Name):
+		bad("name", "%q %s", m.Name, hostkit.NameRule)
+	case hostkit.ReservedName(m.Name):
 		bad("name", "%q is reserved for Code Foundry's own commands and facts", m.Name)
 	}
 	if !semverPattern.MatchString(m.Version) {
@@ -391,29 +355,31 @@ func (m Manifest) Validate() error {
 	if m.MinHostVersion != "" && !semverPattern.MatchString(m.MinHostVersion) {
 		bad("minHostVersion", "%q is not a semantic version (0.31.0, no leading v)", m.MinHostVersion)
 	}
-	if utf8.RuneCountInString(m.DisplayName) > MaxDisplayName {
-		bad("displayName", "longer than %d characters", MaxDisplayName)
+	if utf8.RuneCountInString(m.DisplayName) > maxDisplayName {
+		bad("displayName", "longer than %d characters", maxDisplayName)
 	}
-	if utf8.RuneCountInString(m.Description) > MaxDescription {
-		bad("description", "longer than %d characters", MaxDescription)
+	if utf8.RuneCountInString(m.Description) > maxDescription {
+		bad("description", "longer than %d characters", maxDescription)
 	}
 	if m.Protocol != ProtocolVersion {
 		bad("protocol", "must be %d, the version that the plugin is made for", ProtocolVersion)
 	}
-	if m.FrontendOnly() {
-		m.validateFrontend(bad)
+	if len(m.Exec) == 0 && len(m.Surfaces) > 0 && m.Surfaces[0].Entry != "" {
+		if len(m.Commands) > 0 || len(m.Wakes) > 0 {
+			bad("exec", "commands and wakes need an executable")
+		}
 	} else if err := validateExec(m.Exec); err != nil {
 		bad("exec", "%v", err)
 	}
-	if len(m.Commands) > MaxCommands {
-		bad("commands", "more than %d", MaxCommands)
+	if len(m.Commands) > maxCommands {
+		bad("commands", "more than %d", maxCommands)
 	}
 	seen := map[string]bool{}
 	for i, c := range m.Commands {
 		f := fmt.Sprintf("commands[%d]", i)
 		switch {
 		case !validCommandName(c.Name):
-			bad(f+".name", "%q: each part between the dots %s", c.Name, NameRule)
+			bad(f+".name", "%q: each part between the dots %s", c.Name, hostkit.NameRule)
 		case c.Name == "show" || strings.HasPrefix(c.Name, "show."):
 			bad(f+".name", "%q is reserved for surfaces", c.Name)
 		case seen[c.Name]:
@@ -423,8 +389,8 @@ func (m Manifest) Validate() error {
 		if c.Title == "" || utf8.RuneCountInString(c.Title) > MaxTitle {
 			bad(f+".title", "required, at most %d characters", MaxTitle)
 		}
-		if c.TimeoutSeconds < 0 || c.TimeoutSeconds > MaxTimeoutSeconds {
-			bad(f+".timeoutSeconds", "must be 0 (default %d) to %d", DefaultTimeout, MaxTimeoutSeconds)
+		if c.TimeoutSeconds < 0 || c.TimeoutSeconds > maxTimeoutSeconds {
+			bad(f+".timeoutSeconds", "must be 0 (default %d) to %d", defaultTimeout, maxTimeoutSeconds)
 		}
 		args := map[string]bool{}
 		for j, a := range c.Args {
@@ -444,17 +410,17 @@ func (m Manifest) Validate() error {
 		}
 		validateMenus(f, c, bad)
 	}
-	if len(m.Surfaces) > MaxSurfaces {
-		bad("surfaces", "more than %d", MaxSurfaces)
+	if len(m.Surfaces) > maxSurfaces {
+		bad("surfaces", "more than %d", maxSurfaces)
 	}
 	ids := map[string]bool{}
 	for i, s := range m.Surfaces {
 		f := fmt.Sprintf("surfaces[%d]", i)
-		if !FrontendPath(s.Entry) || path.Ext(s.Entry) != ".html" {
+		if !hostkit.AssetPath(s.Entry) || path.Ext(s.Entry) != ".html" {
 			bad(f+".entry", "expected a package path such as ui/index.html")
 		}
-		if !ValidName(s.ID) {
-			bad(f+".id", "%q %s", s.ID, NameRule)
+		if !hostkit.ValidName(s.ID) {
+			bad(f+".id", "%q %s", s.ID, hostkit.NameRule)
 		} else if ids[s.ID] {
 			bad(f+".id", "%q declared twice", s.ID)
 		}
@@ -466,15 +432,15 @@ func (m Manifest) Validate() error {
 			bad(f+".icon", "%q is not a lucide icon name", s.Icon)
 		}
 		if s.Provides != "" {
-			if role, ok := ViewRoleNamed(s.Provides); !ok {
+			if role, ok := hostkit.ViewRoleNamed(s.Provides); !ok {
 				bad(f+".provides", "unknown view %q", s.Provides)
 			} else if s.Scope != role.Scope || s.When != "" {
 				bad(f+".provides", "%q needs scope %q and no when clause", s.Provides, role.Scope)
 			}
 		}
 		// Only the app's File tabs have a file to give: a file surface has no tab of its own.
-		if s.Scope == ScopeFile && s.Provides != ViewFile {
-			bad(f+".scope", "file is the scope of a surface with provides %q", ViewFile)
+		if s.Scope == ScopeFile && s.Provides != hostkit.ViewFile {
+			bad(f+".scope", "file is the scope of a surface with provides %q", hostkit.ViewFile)
 		}
 		if s.Scope != "" && !known(s.Scope) {
 			bad(f+".scope", "unknown scope %q", s.Scope)
@@ -499,8 +465,9 @@ func validateMenus(f string, c CommandSpec, bad func(field, format string, a ...
 		case seen[menu]:
 			bad(f+".menus", "%q listed twice", menu)
 		default:
-			if _, ok := c.MenuArg(menu); !ok {
-				bad(f+".menus", "%q needs an arg with context %q, which takes the %s clicked", menu, menuContexts[menu], menuNoun[menu])
+			// A menu is called as the context of the arg that takes its item.
+			if !slices.ContainsFunc(c.Args, func(a ArgSpec) bool { return a.Context == ArgContext(menu) }) {
+				bad(f+".menus", "%q needs an arg with context %q, which takes the %s clicked", menu, menu, menuNoun[menu])
 			}
 		}
 		seen[menu] = true
@@ -532,9 +499,9 @@ func (a ArgSpec) validate() error {
 		t = ArgString
 	}
 	switch {
-	case !ValidName(a.Name):
-		return fmt.Errorf("name %q %s", a.Name, NameRule)
-	case slices.Contains(ReservedArgNames, a.Name) || strings.HasPrefix(a.Name, reservedArgPrefix):
+	case !hostkit.ValidName(a.Name):
+		return fmt.Errorf("name %q %s", a.Name, hostkit.NameRule)
+	case hostkit.ReservedArgName(a.Name):
 		return fmt.Errorf("name %q is reserved for a CLI flag", a.Name)
 	case !known(t):
 		return fmt.Errorf("unknown type %q", a.Type)
@@ -553,34 +520,8 @@ func (a ArgSpec) validate() error {
 	case t == ArgEnum && a.Default != "" && !slices.Contains(a.Enum, a.Default):
 		return fmt.Errorf("default %q is not one of the values", a.Default)
 	case a.Default != "":
-		if err := parseArgValue(t, a.Enum, a.Default); err != nil {
+		if err := hostkit.CheckArg(string(t), a.Enum, a.Default); err != nil {
 			return fmt.Errorf("default: %w", err)
-		}
-	}
-	return nil
-}
-
-// parseArgValue checks a value of an arg of type t the way the host's command registry
-// parses it (a default it cannot parse keeps every command of the plugin unregistered):
-// a bool is true or false (strconv.ParseBool), an int a whole number that fits in an
-// int, a path absolute or under ~/.
-func parseArgValue(t ArgType, enum []string, v string) error {
-	switch t {
-	case ArgBool:
-		if _, err := strconv.ParseBool(v); err != nil {
-			return fmt.Errorf("want true or false, got %q", v)
-		}
-	case ArgInt:
-		if _, err := strconv.Atoi(v); err != nil {
-			return fmt.Errorf("want an integer, got %q", v)
-		}
-	case ArgEnum:
-		if !slices.Contains(enum, v) {
-			return fmt.Errorf("want one of %s, got %q", strings.Join(enum, ", "), v)
-		}
-	case ArgPath:
-		if v != "~" && !strings.HasPrefix(v, "~/") && !strings.HasPrefix(v, "/") {
-			return fmt.Errorf("want an absolute path or one under ~/, got %q", v)
 		}
 	}
 	return nil
@@ -594,56 +535,3 @@ type enum interface {
 
 // known says whether v is one of its type's values.
 func known[T enum](v T) bool { return slices.Contains(v.Values(), string(v)) }
-
-// Supported is the manifest without the commands, surfaces and wakes that have a word this
-// protocol does not have, such as a scope of a newer one: what the host can show of a plugin
-// that was made for another protocol. Nothing else of it is checked.
-func (m Manifest) Supported() Manifest {
-	without := func(v any) bool { return !allKnown(reflect.ValueOf(v)) }
-	m.Commands = slices.DeleteFunc(slices.Clone(m.Commands), func(c CommandSpec) bool { return without(c) })
-	m.Surfaces = slices.DeleteFunc(slices.Clone(m.Surfaces), func(s SurfaceSpec) bool { return without(s) })
-	m.Wakes = slices.DeleteFunc(slices.Clone(m.Wakes), func(w WakeSpec) bool { return without(w) })
-	return m
-}
-
-// allKnown says whether every word of a closed set in v, a field of it or an item of a list in
-// it, is one of that set's values or left out.
-func allKnown(v reflect.Value) bool {
-	switch v.Kind() {
-	case reflect.Pointer:
-		return v.IsNil() || allKnown(v.Elem())
-	case reflect.Slice:
-		for i := range v.Len() {
-			if !allKnown(v.Index(i)) {
-				return false
-			}
-		}
-	case reflect.Struct:
-		for i := range v.NumField() {
-			if !allKnown(v.Field(i)) {
-				return false
-			}
-		}
-	case reflect.String:
-		if words := pageapi.Values(v.Type()); words != nil && v.String() != "" {
-			return slices.Contains(words, v.String())
-		}
-	}
-	return true
-}
-
-// DisplayNameOr returns DisplayName, else Name.
-func (m Manifest) DisplayNameOr() string {
-	if m.DisplayName != "" {
-		return m.DisplayName
-	}
-	return m.Name
-}
-
-// Timeout returns the command's invocation timeout in seconds (DefaultTimeout when 0).
-func (c CommandSpec) Timeout() int {
-	if c.TimeoutSeconds <= 0 {
-		return DefaultTimeout
-	}
-	return min(c.TimeoutSeconds, MaxTimeoutSeconds)
-}

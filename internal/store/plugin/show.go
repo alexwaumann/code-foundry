@@ -172,8 +172,8 @@ func (m *Manager) showCommands(name string, mf pluginsdk.Manifest) []command.Com
 			Name:  ShowCommand(name, spec.ID),
 			Title: "Show " + spec.Title,
 			Description: fmt.Sprintf("Open %s's %s surface %s (%s scope). Available where the surface is: "+
-				"`code-foundry plugin surface %s %s` prints its view.", mf.DisplayNameOr(), spec.Title, as, spec.Scope, name, spec.ID),
-			Category:       mf.DisplayNameOr(),
+				"`code-foundry plugin surface %s %s` prints its view.", displayName(mf), spec.Title, as, spec.Scope, name, spec.ID),
+			Category:       displayName(mf),
 			Args:           args,
 			When:           func(uctx command.Context) bool { return m.surfaceAvailability(spec, uctx).ok },
 			WhyUnavailable: func(uctx command.Context) string { return m.surfaceAvailability(spec, uctx).reason },

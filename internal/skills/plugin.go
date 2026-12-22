@@ -15,8 +15,8 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/guide"
 	"github.com/alexwaumann/code-foundry/plugins"
-	"github.com/alexwaumann/code-foundry/pluginsdk"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
+	"github.com/alexwaumann/code-foundry/pluginsdk/unstable/hostkit"
 )
 
 // Plugin is the skill for building Code Foundry plugins (docs/notes/plugins-4-skill.md).
@@ -40,8 +40,8 @@ func placeholders(src Sources) map[string]string {
 		"commandsRef":    commandsIndexPath(src.SkillsDir),
 		"welcomePage":    welcomePage(src.PagesDir),
 		"facts":          codeList(src.Facts),
-		"reservedNames":  codeList(pluginsdk.ReservedNames),
-		"reservedArgs":   codeList(pluginsdk.ReservedArgNames),
+		"reservedNames":  codeList(hostkit.ReservedNames()),
+		"reservedArgs":   codeList(hostkit.ReservedArgNames()),
 		"pageOperations": pageOperations(),
 		"viewRoles":      viewRoles(),
 		"iconNames":      strings.Join(iconNames, " "),
@@ -52,8 +52,8 @@ func placeholders(src Sources) map[string]string {
 
 // errorCodes are the codes a page's call fails with.
 func errorCodes() []string {
-	codes := make([]string, len(pageapi.ErrorCodes))
-	for i, code := range pageapi.ErrorCodes {
+	codes := make([]string, len(pageapi.ErrorCodes()))
+	for i, code := range pageapi.ErrorCodes() {
 		codes[i] = string(code)
 	}
 	return codes
@@ -70,11 +70,11 @@ func pageOperations() string {
 	return b.String()
 }
 
-// viewRoles are the app's views that a surface can draw (pluginsdk.ViewRoles).
+// viewRoles are the app's views that a surface can draw (hostkit.ViewRoles).
 func viewRoles() string {
 	var b strings.Builder
 	b.WriteString("| `provides` | `scope` | In Settings | Setting | What the page can set |\n|---|---|---|---|---|")
-	for _, r := range pluginsdk.ViewRoles {
+	for _, r := range hostkit.ViewRoles() {
 		fmt.Fprintf(&b, "\n| `%s` | `%s` | %s | `%s` | %s |", r.Name, r.Scope, r.Title, r.Setting, cmp.Or(codeList(r.Keeps), "-"))
 	}
 	return b.String()
@@ -189,7 +189,7 @@ var pluginHelpers = []string{"pr.checks"}
 func isPluginVerb(name string) bool {
 	rest, ok := strings.CutPrefix(name, "plugin.")
 	first, _, nested := strings.Cut(rest, ".")
-	return ok && (!nested || slices.Contains(pluginsdk.ReservedNames, first))
+	return ok && (!nested || hostkit.ReservedName(first))
 }
 
 // pluginCLIReference renders the plugin verbs' and helpers' help texts.

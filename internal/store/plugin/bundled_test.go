@@ -14,6 +14,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/plugins"
 	"github.com/alexwaumann/code-foundry/pluginsdk"
+	"github.com/alexwaumann/code-foundry/pluginsdk/unstable/hostkit"
 )
 
 func bundleRelease(t *testing.T, version string) fstest.MapFS {
@@ -276,7 +277,7 @@ func TestBundledPreviewCopy(t *testing.T) {
 	m := e.start()
 	const name = "pull-requests-preview"
 	original, ok := m.Snapshot().Plugin(name)
-	if !ok || original.Enabled || !original.NeedsConsent || !original.Manifest.FrontendOnly() {
+	if !ok || original.Enabled || !original.NeedsConsent || len(original.Manifest.Exec) > 0 {
 		t.Fatalf("expected disabled frontend-only preview, got %+v", original)
 	}
 	if _, err := m.Enable(t.Context(), name, true); err != nil {
@@ -287,7 +288,7 @@ func TestBundledPreviewCopy(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !c.Dev || c.Enabled || !c.NeedsConsent || len(c.Manifest.Surfaces) != 2 ||
-		c.Manifest.Surfaces[0].Provides != pluginsdk.ViewPRs || c.Manifest.Surfaces[1].Provides != pluginsdk.ViewPR {
+		c.Manifest.Surfaces[0].Provides != hostkit.ViewPRs || c.Manifest.Surfaces[1].Provides != hostkit.ViewPR {
 		t.Fatalf("expected independent queue and detail views, got %+v", c)
 	}
 	for _, file := range []string{"src/app.tsx", "ui/lib/app.js", "sdk.d.ts", "tsconfig.json", "package.json"} {

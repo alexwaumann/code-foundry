@@ -31,7 +31,7 @@ export interface PageContext {
 
 const MIME: Record<string, string> = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css" };
 
-/** Manifest.FrontendOnly: a package of pages, without a program to start. */
+/** A package of pages, without a program to start. */
 export function frontendOnly(m: { exec?: string[]; surfaces?: { entry?: string }[] }): boolean {
   return !m.exec?.length && Boolean(m.surfaces?.[0]?.entry);
 }

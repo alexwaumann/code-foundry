@@ -7,12 +7,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/alexwaumann/code-foundry/pluginsdk"
+	"github.com/alexwaumann/code-foundry/pluginsdk/unstable/hostkit"
 )
 
 func TestDecodePage(t *testing.T) {
 	const raw = `{"key":"board","title":"Board","summary":"Open runs","model":{"id":9007199254740993},"actions":[{"name":"refresh","label":"Refresh runs"}]}`
-	page, canon, err := decodePage(pluginsdk.ViewUpdateParams{View: json.RawMessage(raw)})
+	page, canon, err := decodePage(hostkit.ViewUpdateParams{View: json.RawMessage(raw)})
 	if err != nil || page.Key != "board" || string(canon) != raw {
 		t.Fatalf("page %+v, %v:\n%s", page, err, canon)
 	}
@@ -29,7 +29,7 @@ func TestDecodePage(t *testing.T) {
 		{`{"key":"board","title":"Board","actions":[{"key":"open","label":"Open"}]}`, "key"},
 		{`{"key":"board","title":"Board","requests":["save"]}`, "requests"},
 	} {
-		if _, _, err := decodePage(pluginsdk.ViewUpdateParams{View: json.RawMessage(tt.view)}); err == nil || !strings.Contains(err.Error(), tt.want) {
+		if _, _, err := decodePage(hostkit.ViewUpdateParams{View: json.RawMessage(tt.view)}); err == nil || !strings.Contains(err.Error(), tt.want) {
 			t.Errorf("%.80s: %v, want one with %q", tt.view, err, tt.want)
 		}
 	}
@@ -55,7 +55,7 @@ func TestPageRevision(t *testing.T) {
 	in.mu.Unlock()
 	send := func(raw string) (uint64, error) {
 		t.Helper()
-		params, err := json.Marshal(pluginsdk.ViewUpdateParams{Instance: in.key, View: json.RawMessage(raw)})
+		params, err := json.Marshal(hostkit.ViewUpdateParams{Instance: in.key, View: json.RawMessage(raw)})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -63,7 +63,7 @@ func TestPageRevision(t *testing.T) {
 		if err != nil {
 			return 0, err
 		}
-		return res.(pluginsdk.ViewUpdateResult).Version, nil
+		return res.(hostkit.ViewUpdateResult).Version, nil
 	}
 	state := func() SurfaceState {
 		in.mu.Lock()

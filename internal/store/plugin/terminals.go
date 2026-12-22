@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/alexwaumann/code-foundry/pluginsdk"
+	"github.com/alexwaumann/code-foundry/pluginsdk/unstable/hostkit"
 )
 
 // Plugin terminals (terminal/create, terminal/close, terminal/list;
@@ -60,16 +61,16 @@ const (
 	// terminal/read with scrollback: by default and at most.
 	maxScrollbackRead = 1 << 20
 	// maxReadEncoded bounds the text as a JSON string, so the answer fits a protocol line
-	// (pluginsdk.MaxLine) even when most of it is escaped ('<' is six bytes).
+	// (hostkit.MaxLine) even when most of it is escaped ('<' is six bytes).
 	maxReadEncoded = 3 << 20
 )
 
 func init() {
 	for method, fn := range map[string]func(*actor, context.Context, json.RawMessage) (any, error){
-		pluginsdk.MethodTerminalCreate: (*actor).terminalCreate,
-		pluginsdk.MethodTerminalClose:  (*actor).terminalClose,
-		pluginsdk.MethodTerminalList:   (*actor).terminalList,
-		pluginsdk.MethodTerminalRead:   (*actor).terminalRead,
+		hostkit.MethodTerminalCreate: (*actor).terminalCreate,
+		hostkit.MethodTerminalClose:  (*actor).terminalClose,
+		hostkit.MethodTerminalList:   (*actor).terminalList,
+		hostkit.MethodTerminalRead:   (*actor).terminalRead,
 	} {
 		hostMethods[method] = fn
 	}
@@ -77,7 +78,7 @@ func init() {
 
 // terminalCreate serves terminal/create.
 func (a *actor) terminalCreate(ctx context.Context, params json.RawMessage) (any, error) {
-	const method = pluginsdk.MethodTerminalCreate
+	const method = hostkit.MethodTerminalCreate
 	terms := a.m.opts.Terminals
 	if terms == nil {
 		return nil, notServed(method)
@@ -138,7 +139,7 @@ func (a *actor) terminalCreate(ctx context.Context, params json.RawMessage) (any
 
 // terminalClose serves terminal/close.
 func (a *actor) terminalClose(ctx context.Context, params json.RawMessage) (any, error) {
-	const method = pluginsdk.MethodTerminalClose
+	const method = hostkit.MethodTerminalClose
 	terms := a.m.opts.Terminals
 	if terms == nil {
 		return nil, notServed(method)
@@ -163,7 +164,7 @@ func (a *actor) terminalClose(ctx context.Context, params json.RawMessage) (any,
 // terminalList serves terminal/list.
 func (a *actor) terminalList(context.Context, json.RawMessage) (any, error) {
 	if a.m.opts.Terminals == nil {
-		return nil, notServed(pluginsdk.MethodTerminalList)
+		return nil, notServed(hostkit.MethodTerminalList)
 	}
 	list := a.m.opts.Terminals.Owned(a.name)
 	if list == nil {
@@ -177,7 +178,7 @@ func (a *actor) terminalList(context.Context, json.RawMessage) (any, error) {
 // start), and its line count. Neither read ends with a newline: the emulator's screen
 // text has one after the last row with text when rows below it are blank.
 func (a *actor) terminalRead(ctx context.Context, params json.RawMessage) (any, error) {
-	const method = pluginsdk.MethodTerminalRead
+	const method = hostkit.MethodTerminalRead
 	terms := a.m.opts.Terminals
 	if terms == nil {
 		return nil, notServed(method)
@@ -271,7 +272,7 @@ func (m *Manager) TerminalExited(id string, exitCode int) {
 	if conn == nil {
 		return
 	}
-	_ = conn.Notify(pluginsdk.MethodTerminalExited, pluginsdk.TerminalExited{TerminalID: id, ExitCode: exitCode})
+	_ = conn.Notify(hostkit.MethodTerminalExited, pluginsdk.TerminalExited{TerminalID: id, ExitCode: exitCode})
 	m.surfLog(owner, "terminal %s exited (%d)", id, exitCode)
 }
 

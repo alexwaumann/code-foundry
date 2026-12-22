@@ -3,7 +3,11 @@
 // package directory's contents at its root (plugin.json and the executable its exec
 // names), plus a checksums.txt of `<sha256>  <file>` lines and, optionally, the
 // registry entry (plugins/<name>.json in a registry repository). The pluginpack command
-// (pluginsdk/cmd/pluginpack) is its command line. Standard library only.
+// (pluginsdk/cmd/pluginpack) is its command line, and that is what a plugin's author uses.
+//
+// The package itself is outside the compatibility promise, as is everything below
+// pluginsdk/unstable: any release of the module may change or remove a Go name here. The
+// command's flags, the tarball's layout and the registry entry's members are not.
 package pack
 
 import (
@@ -61,8 +65,8 @@ func Check(dir string) (pluginsdk.Manifest, error) {
 	if err != nil {
 		return pluginsdk.Manifest{}, fmt.Errorf("%s: %w", pluginsdk.ManifestFile, err)
 	}
-	if m.HasFrontend() {
-		if _, err := ReadFrontend(dir, m); err != nil || m.FrontendOnly() {
+	if len(m.Surfaces) > 0 {
+		if _, err := ReadFrontend(dir, m); err != nil || len(m.Exec) == 0 {
 			return m, err
 		}
 	}

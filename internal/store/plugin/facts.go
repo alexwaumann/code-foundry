@@ -13,7 +13,8 @@ import (
 
 	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/command"
-	"github.com/alexwaumann/code-foundry/pluginsdk"
+	"github.com/alexwaumann/code-foundry/internal/publicvalue"
+	"github.com/alexwaumann/code-foundry/pluginsdk/unstable/hostkit"
 )
 
 // FactSource is what the host knows about threads, projects and pull requests, for
@@ -85,9 +86,9 @@ type CheckRun struct {
 	CompletedAt time.Time `json:"completedAt,omitzero"`
 }
 
-// Provider is who ran a check (pluginsdk.CheckProvider): "github-actions", another
+// Provider is who ran a check (publicvalue.CheckProvider): "github-actions", another
 // app's slug, or "status".
-func (c CheckRun) Provider() string { return pluginsdk.CheckProvider(c.App, c.URL) }
+func (c CheckRun) Provider() string { return publicvalue.CheckProvider(c.App, c.URL) }
 
 // hostFact computes one host fact for a context.
 type hostFact func(e *factEnv) value
@@ -677,7 +678,7 @@ var contextKeyPattern = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_-]*(\.[A-Za-z_]
 // "project:<id>") → key → value. They belong to the run (conn) that set them, so a
 // restarted plugin starts with none.
 type pluginFacts struct {
-	conn  *pluginsdk.Conn
+	conn  *hostkit.Conn
 	n     int
 	scope map[string]map[string]value
 }
@@ -689,7 +690,7 @@ type contextFacts struct {
 }
 
 // set records a fact for the plugin's run conn; it reports whether it changed.
-func (c *contextFacts) set(conn *pluginsdk.Conn, plugin, scope, key string, v value) (bool, error) {
+func (c *contextFacts) set(conn *hostkit.Conn, plugin, scope, key string, v value) (bool, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.by == nil {
@@ -776,14 +777,14 @@ func scopeProject(id string) string {
 }
 
 // conn returns the plugin's live connection; nil when it is not running.
-func (m *Manager) conn(name string) *pluginsdk.Conn {
+func (m *Manager) conn(name string) *hostkit.Conn {
 	conn, _, _ := m.run(name)
 	return conn
 }
 
 // run is conn, with what its pages belong to: the session in their binding, and what closes when
 // the plugin is stopped or replaced.
-func (m *Manager) run(name string) (conn *pluginsdk.Conn, session string, stop <-chan struct{}) {
+func (m *Manager) run(name string) (conn *hostkit.Conn, session string, stop <-chan struct{}) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	e := m.entries[name]

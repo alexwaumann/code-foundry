@@ -16,6 +16,7 @@ import (
 
 	"github.com/alexwaumann/code-foundry/pluginsdk"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
+	"github.com/alexwaumann/code-foundry/pluginsdk/unstable/hostkit"
 )
 
 // Plugin threads (thread/create, thread/send, thread/archive, thread/list;
@@ -86,10 +87,10 @@ func PluginOfOwner(owner string) string {
 
 func init() {
 	for method, fn := range map[string]func(*actor, context.Context, json.RawMessage) (any, error){
-		pluginsdk.MethodThreadCreate:  (*actor).threadCreate,
-		pluginsdk.MethodThreadSend:    (*actor).threadSend,
-		pluginsdk.MethodThreadArchive: (*actor).threadArchive,
-		pluginsdk.MethodThreadList:    (*actor).threadList,
+		hostkit.MethodThreadCreate:  (*actor).threadCreate,
+		hostkit.MethodThreadSend:    (*actor).threadSend,
+		hostkit.MethodThreadArchive: (*actor).threadArchive,
+		hostkit.MethodThreadList:    (*actor).threadList,
 	} {
 		hostMethods[method] = fn
 	}
@@ -178,7 +179,7 @@ func (a *actor) ownThread(method, id string) error {
 
 // threadCreate serves thread/create.
 func (a *actor) threadCreate(ctx context.Context, params json.RawMessage) (any, error) {
-	const method = pluginsdk.MethodThreadCreate
+	const method = hostkit.MethodThreadCreate
 	threads := a.m.opts.Threads
 	if threads == nil {
 		return nil, notServed(method)
@@ -243,7 +244,7 @@ func (a *actor) threadCreate(ctx context.Context, params json.RawMessage) (any, 
 
 // threadSend serves thread/send.
 func (a *actor) threadSend(ctx context.Context, params json.RawMessage) (any, error) {
-	const method = pluginsdk.MethodThreadSend
+	const method = hostkit.MethodThreadSend
 	if a.m.opts.Threads == nil {
 		return nil, notServed(method)
 	}
@@ -269,7 +270,7 @@ func (a *actor) threadSend(ctx context.Context, params json.RawMessage) (any, er
 
 // threadArchive serves thread/archive.
 func (a *actor) threadArchive(ctx context.Context, params json.RawMessage) (any, error) {
-	const method = pluginsdk.MethodThreadArchive
+	const method = hostkit.MethodThreadArchive
 	if a.m.opts.Threads == nil {
 		return nil, notServed(method)
 	}
@@ -290,7 +291,7 @@ func (a *actor) threadArchive(ctx context.Context, params json.RawMessage) (any,
 // threadList serves thread/list.
 func (a *actor) threadList(context.Context, json.RawMessage) (any, error) {
 	if a.m.opts.Threads == nil {
-		return nil, notServed(pluginsdk.MethodThreadList)
+		return nil, notServed(hostkit.MethodThreadList)
 	}
 	list := a.m.opts.Threads.Owned(OwnerOf(a.name))
 	if list == nil {

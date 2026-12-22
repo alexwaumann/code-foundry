@@ -271,7 +271,7 @@ type Plugins struct {
 	// (registry.ParseList reads it).
 	Registries string
 	// Views is the kind of the plugin surface chosen for each of the app's views, by the
-	// role's name (pluginsdk.ViewRoles); empty for the original.
+	// role's name (hostkit.ViewRoles); empty for the original.
 	Views            map[string]string
 	BackgroundTabs   int
 	PausedBackground string // comma-separated plugin names

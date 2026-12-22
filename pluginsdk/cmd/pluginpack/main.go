@@ -21,7 +21,7 @@ import (
 	"runtime"
 	"strings"
 
-	"github.com/alexwaumann/code-foundry/pluginsdk/pack"
+	"github.com/alexwaumann/code-foundry/pluginsdk/unstable/pack"
 )
 
 func main() {

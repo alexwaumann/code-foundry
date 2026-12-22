@@ -10,6 +10,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/pluginsdk"
+	"github.com/alexwaumann/code-foundry/pluginsdk/unstable/hostkit"
 )
 
 // noThreads is a FactSource that knows every project and no thread.
@@ -49,7 +50,7 @@ func TestSurfaceHubRecoversDroppedEvents(t *testing.T) {
 				if tt.installed {
 					// Running, and the instance open in it.
 					r, w := io.Pipe()
-					conn := pluginsdk.NewConn(r, io.Discard, pluginsdk.ConnOptions{})
+					conn := hostkit.NewConn(r, io.Discard, hostkit.ConnOptions{})
 					defer w.Close()
 					logs := newLogBuffer(t.TempDir()+"/p.log", 1<<20, 10, time.Now)
 					defer logs.close()

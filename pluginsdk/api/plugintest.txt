@@ -1,0 +1,154 @@
+# What the package exports, as `make sdk-api` writes it. A line that goes or changes breaks plugins.
+
+const StatusDismissed pageapi.NotificationStatus = "dismissed"
+	StatusDismissed: the user closed it.
+const StatusResolved pageapi.NotificationStatus = "resolved"
+	StatusResolved: the user pressed a button that closes it.
+const StatusScheduled pageapi.NotificationStatus = "scheduled"
+	StatusScheduled: it waits for its ShowAt.
+const StatusShown pageapi.NotificationStatus = "shown"
+	StatusShown: it is in the bell.
+const StatusWithdrawn pageapi.NotificationStatus = "withdrawn"
+	StatusWithdrawn: the plugin withdrew it.
+type Data struct
+	Data is what a resource answers for some arguments: DataOf or DataError makes one.
+type Host struct
+	Host is the fake host.
+func (*Host) Act(ctx context.Context, act pluginsdk.SurfaceAct) error
+	Act sends surface/act: the user ran the page action act.Name.
+func (*Host) ActiveNotifications() []pluginsdk.Notification
+	ActiveNotifications returns the plugin's shown and scheduled notifications, by key.
+func (*Host) Close()
+	Close closes the host side; the plugin sees its stdin end.
+func (*Host) CloseSurface(instance string) error
+	CloseSurface sends surface/close with reason idle (no viewer for the grace).
+func (*Host) CloseSurfaceFor(instance string, reason pluginsdk.CloseReason) error
+	CloseSurfaceFor sends surface/close with a reason: pluginsdk.CloseContextGone (the thread was archived), pluginsdk.CloseUnavailable (the when clause stopped holding), ….
+func (*Host) Command(ctx context.Context, name string, args map[string]string, uctx pluginsdk.UiContext) (pluginsdk.CommandResult, error)
+	Command invokes one of the plugin's commands (command/invoke).
+func (*Host) Contexts() []pluginsdk.ContextParams
+	Contexts returns the context/set notifications.
+func (*Host) CreatedTerminals() []pluginsdk.TerminalCreateParams
+	CreatedTerminals returns the terminal/create calls the host accepted.
+func (*Host) CreatedThreads() []pluginsdk.ThreadCreateParams
+	CreatedThreads returns the thread/create calls the host accepted.
+func (*Host) DataDir() string
+	DataDir is the plugin's data directory (Options.DataDir, else a temporary one).
+func (*Host) DataWatches() []pluginsdk.DataParams
+	DataWatches are the watches that the plugin has now, in no order: a surface that closed has none left.
+func (*Host) DeleteSecret(key string) error
+	DeleteSecret deletes a secret as the user would (`plugin secrets delete`, Settings) and sends the plugin secret/changed {key, deleted: true} (Plugin.OnSecretChanged).
+func (*Host) DismissNotification(key string) error
+	DismissNotification dismisses the notification with key, as the user would: a post of the same content stays dismissed.
+func (*Host) Environments() []pluginsdk.Environment
+	Environments returns the session/setEnvironment calls.
+func (*Host) ExitTerminal(id string, code int)
+	ExitTerminal marks one of the plugin's terminals exited with code and sends the plugin terminal/exited (Plugin.OnTerminalExit), as the real host does.
+func (*Host) Invocations() []pluginsdk.InvokeParams
+	Invocations returns the host/invoke calls the plugin made.
+func (*Host) Logs() []pluginsdk.LogParams
+	Logs returns the log notifications.
+func (*Host) Notification(key string) (pluginsdk.Notification, pageapi.NotificationStatus, bool)
+	Notification returns the plugin's notification with key as the bell has it now, and its status (StatusShown, StatusScheduled, StatusDismissed, StatusResolved or StatusWithdrawn).
+func (*Host) NotificationWithdrawals() []string
+	NotificationWithdrawals returns the keys of the plugin's notification/withdraw calls.
+func (*Host) Notifications() []PostedNotification
+	Notifications returns every post the plugin made, refused ones too, in order.
+func (*Host) OpenSurface(ctx context.Context, instance, surface string, uctx pluginsdk.UiContext) error
+	OpenSurface opens a surface instance (surface/open) and tells the plugin it is visible, as the host does for its first viewer.
+func (*Host) OpenSurfaceWith(ctx context.Context, open pluginsdk.SurfaceOpen) error
+	OpenSurfaceWith is OpenSurface with the whole surface/open: Facts too, which are those that the surface's when clause reads.
+func (*Host) Ping(ctx context.Context) error
+	Ping pings the plugin.
+func (*Host) PluginTerminals() []pluginsdk.PluginTerminal
+	PluginTerminals returns the plugin's open terminals.
+func (*Host) PluginThreads() []pluginsdk.PluginThread
+	PluginThreads returns the plugin's threads (thread/create, oldest first).
+func (*Host) PressAction(ctx context.Context, key string, index int) (pluginsdk.CommandResult, error)
+	PressAction presses action index (0, the primary) of the active notification with key, as the user would.
+func (*Host) PressedActions() []PressedAction
+	PressedActions returns the send, start and open actions PressAction pressed.
+func (*Host) RequestPage(ctx context.Context, req pluginsdk.SurfaceRequest, out any) error
+	RequestPage exercises the current revision's request handler.
+func (*Host) Secret(key string) (string, bool)
+	Secret returns a stored secret.
+func (*Host) SetData(d Data)
+	SetData sets what a resource answers from now on, and tells the plugin's watches of it.
+func (*Host) SetSecret(key, value string) error
+	SetSecret saves a secret as the user would (a page's cfView.credentials.configure) and sends the plugin secret/changed {key} (Plugin.OnSecretChanged).
+func (*Host) SetTerminalScrollback(id, text string)
+	SetTerminalScrollback sets what terminal/read with scrollback answers for one of the plugin's terminals (its scrollback and screen as plain text); without it, such a read answers SetTerminalText's text.
+func (*Host) SetTerminalText(id, text string)
+	SetTerminalText sets what terminal/read answers for one of the plugin's terminals (its screen as plain text).
+func (*Host) SetThread(id string, fn func(t *pluginsdk.PluginThread))
+	SetThread changes one of the plugin's threads as the real host would (a status after a turn, say).
+func (*Host) Shutdown(ctx context.Context) error
+	Shutdown asks the plugin to stop and returns what Serve returned.
+func (*Host) SubscribeWake(source string, args map[string]string, uctx pluginsdk.UiContext) (string, error)
+	SubscribeWake subscribes a thread with uctx to source with args, repeating (it stays after fires), and sends wake/subscribed.
+func (*Host) SubscribeWakeWith(sub pluginsdk.WakeSubscription) (string, error)
+	SubscribeWakeWith sends wake/subscribed for sub (Repeat false: a one-shot, removed by the first fire that reaches it).
+func (*Host) TerminalReads() []pluginsdk.TerminalReadParams
+	TerminalReads returns the terminal/read calls the plugin made, with their Scrollback and MaxBytes.
+func (*Host) ThreadSends() []pluginsdk.ThreadSendParams
+	ThreadSends returns the thread/send calls the host accepted.
+func (*Host) Toasts() []pluginsdk.ToastParams
+	Toasts returns the view/toast notifications.
+func (*Host) UnsubscribeWake(id string) error
+	UnsubscribeWake removes a subscription and sends wake/unsubscribed.
+func (*Host) Version(instance string) uint64
+	Version returns how many pages an instance has published (its latest revision).
+func (*Host) View(instance string) (json.RawMessage, bool)
+	View returns the last page an instance published (pluginsdk.Page as JSON).
+func (*Host) Visibility(instance string, visible bool) error
+	Visibility sends surface/visibility.
+func (*Host) WaitFor(timeout time.Duration, cond func(h *Host) bool)
+	WaitFor waits until cond is true, checking it at once, after every call the plugin makes to the host, and every 20 ms (so cond may also read the plugin's own state).
+func (*Host) WakeDelivered() []int
+	WakeDelivered returns how many subscriptions each recorded fire reached (0 for a refused one), in the order of WakeFires.
+func (*Host) WakeFires() []pluginsdk.WakeFire
+	WakeFires returns the plugin's wake/fire calls (refused ones too).
+func (*Host) WakeSubscriptions() []pluginsdk.WakeSubscription
+	WakeSubscriptions returns the live subscriptions.
+type Options struct
+	Options configures Start.
+Options.Commands []pluginsdk.CommandSpec
+	Commands are the manifest's commands: a notification's command action naming another, or an arg its command does not declare, is refused (notify.go).
+Options.Data []Data
+	Data is what the app's resources answer from the start (DataOf, DataError), so that Init can read and watch them; SetData changes it.
+Options.DataDir string
+	DataDir is the plugin's data dir (default t.TempDir()).
+Options.Invoke func(ctx context.Context, p pluginsdk.InvokeParams) (pluginsdk.InvokeResult, error)
+	Invoke answers host/invoke calls.
+Options.Name string
+	Name is the plugin's name (default "test").
+Options.NoInitWait bool
+	NoInitWait makes Start return right after the handshake instead of waiting (up to 5 s) for Plugin.Init to return; for a plugin whose Init blocks.
+Options.Secrets map[string]string
+	Secrets are stored before the plugin starts (so Init can read them).
+Options.WakeSubscriptions []pluginsdk.WakeSubscription
+	WakeSubscriptions are the live wake subscriptions at start, as after a restart: Start sends each (an empty Subscription gets "wsub-<n>") with Rearm set right after initialized, then wake/armed with their count, as the host does (wake/armed with 0 when there are none).
+Options.Wakes []pluginsdk.WakeSpec
+	Wakes are the manifest's wake sources: wake/fire is refused for another source or a match arg a source does not declare (wakes.go).
+type PostedNotification struct
+	PostedNotification is one post the plugin made: by notification/post, or attached to a wake fire (Fire true), with what the fake did with it (Err set when it was refused).
+PostedNotification.Err error
+	Err is why the host refused it, nil if it did not.
+PostedNotification.Fire bool
+	Fire: it was attached to a wake fire.
+PostedNotification.Notification pluginsdk.Notification
+	Notification is what the plugin posted.
+PostedNotification.Result pluginsdk.NotifyResult
+	Result is what the post did.
+type PressedAction struct
+	PressedAction is an action PressAction pressed that the fake cannot run itself (send, start, open): the test checks it was the right one.
+PressedAction.Action pluginsdk.NotificationAction
+	Action is the button.
+PressedAction.Key string
+	Key is the notification's.
+func DataError[A, R any](resource pageapi.Readable[A, R], args A, code pageapi.ErrorCode, text string) Data
+	DataError makes resource fail for args.
+func DataOf[A, R any](resource pageapi.Readable[A, R], args A, value R) Data
+	DataOf is the value of resource for args:
+func Start(t testing.TB, p pluginsdk.Plugin, opts Options) *Host
+	Start serves p against a new fake host, completes the handshake and waits for p.Init to return (Options.NoInitWait: not), so what Init sets up is in place.

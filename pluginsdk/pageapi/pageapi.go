@@ -30,6 +30,26 @@
 // An operation grants nothing and asks nothing. A page is trusted or it is not, and a
 // trusted one may call them all. An action runs from a click and asks the user only if what
 // answers it has a question of its own, which the host shows in its dialog.
+//
+// # What stays
+//
+// A plugin in Go names a declaration (PRDetail), its arguments and its result, so all three are
+// under the promise of the module (package pluginsdk), which one major version of it keeps:
+//
+//   - A declared operation stays, with its Go name, its name, its argument and result types and
+//     what it needs. A read that can be watched stays one.
+//   - The types stay, with their fields, those fields' types and JSON names, and the words of a
+//     closed set. An argument that may be left out may be left out for good.
+//   - What is added breaks nobody: an operation, a type, a field, an argument that may be left
+//     out, a word. Write the fields' names in a struct literal, and have a default for a word
+//     that you do not know.
+//   - An operation that the app cannot serve any more keeps its declaration, which then says
+//     Deprecated and what to use instead, and every call of it fails with Unavailable. It goes
+//     in the next major version, with the next protocol.
+//
+// The rest of the package is how the app reads the declarations: Operation, Field and what gives
+// them. It is here because the declarations are made of it. No plugin has a use for it, each
+// name of it says that it is outside the promise, and any release may change it.
 package pageapi
 
 import (
@@ -39,7 +59,7 @@ import (
 	"strings"
 )
 
-// Kind is what a call does.
+// Kind is what a call does. Outside the promise: only the app uses it.
 type Kind string
 
 const (
@@ -54,6 +74,7 @@ const (
 )
 
 // Needs is what a page must have before it may call an operation.
+// Outside the promise: only the app uses it.
 type Needs string
 
 const (
@@ -72,7 +93,9 @@ const (
 // None is the arguments or the result of an operation that has none.
 type None struct{}
 
-// Operation is one declared operation. The zero value is none.
+// Operation is one declared operation, as the app looks at it. The zero value is none. Outside
+// the promise: only the app uses it. A plugin gives the declaration (PRDetail) to pluginsdk.Read
+// and pluginsdk.Watch, and asks it nothing.
 type Operation struct {
 	Name string
 	Kind Kind
@@ -122,22 +145,22 @@ type ActionOp[A, R any] struct{ Operation }
 type NavigationOp[A, R any] struct{ Operation }
 
 // NewRead makes a read without declaring it, for the host's own tests: no page has it and
-// nothing is generated from it.
+// nothing is generated from it. Outside the promise, as are the three below.
 func NewRead[A, R any](name string, needs Needs) ReadOp[A, R] {
 	return ReadOp[A, R]{operation[A, R](Operation{Name: name, Kind: Read, Needs: needs})}
 }
 
-// NewWatch is NewRead for a read that can also be watched.
+// NewWatch is NewRead for a read that can also be watched. Outside the promise.
 func NewWatch[A, R any](name string, needs Needs) WatchOp[A, R] {
 	return WatchOp[A, R]{operation[A, R](Operation{Name: name, Kind: Read, Watch: true, Needs: needs})}
 }
 
-// NewAction is NewRead for an action.
+// NewAction is NewRead for an action. Outside the promise.
 func NewAction[A, R any](name string, needs Needs, changes ...string) ActionOp[A, R] {
 	return ActionOp[A, R]{operation[A, R](Operation{Name: name, Kind: Action, Needs: needs, changes: strings.Join(changes, " ")})}
 }
 
-// NewNavigation is NewRead for a navigation.
+// NewNavigation is NewRead for a navigation. Outside the promise.
 func NewNavigation[A, R any](name string, needs Needs) NavigationOp[A, R] {
 	return NavigationOp[A, R]{operation[A, R](Operation{Name: name, Kind: Navigation, Needs: needs})}
 }
@@ -185,13 +208,13 @@ func navigation[A, R any](name string, needs Needs, c changed, doc string) Navig
 	return NavigationOp[A, R]{declare[A, R](Operation{Name: name, Kind: Navigation, Needs: needs, Doc: doc, changes: c.names})}
 }
 
-// Lookup is the operation of that name.
+// Lookup is the operation of that name. Outside the promise: only the app uses it.
 func Lookup(name string) (Operation, bool) {
 	op, ok := declared[name]
 	return op, ok
 }
 
-// Operations are all of them, by name.
+// Operations are all of them, by name. Outside the promise: only the app uses it.
 func Operations() []Operation {
 	out := make([]Operation, 0, len(declared))
 	for _, op := range declared {
@@ -237,7 +260,7 @@ func (o Operation) arguments(thread bool) []Field {
 }
 
 // SharedArgs is how many bytes of JSON the arguments of a call may have together. A text with
-// a Max is not among them.
+// a Max is not among them. Outside the promise: only the app uses it.
 const SharedArgs = 8 << 10
 
 // ArgsLimit is how many bytes of JSON the operation's arguments may have at most: SharedArgs,
@@ -250,7 +273,7 @@ func (o Operation) ArgsLimit() int {
 	return limit
 }
 
-// Names are the fields' names.
+// Names are the fields' names. Outside the promise: only the app uses it.
 func Names(fields []Field) []string {
 	out := make([]string, len(fields))
 	for i, f := range fields {

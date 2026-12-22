@@ -1,4 +1,4 @@
-package pluginsdk
+package hostkit
 
 import (
 	"context"
@@ -67,19 +67,19 @@ func TestConnBoundsTheNotificationQueue(t *testing.T) {
 	send(1)
 	waitFor(t, "the handler", func() bool { return started.Load() == 1 })
 	const over = 500
-	send(MaxNotifications + over)
+	send(maxNotifications + over)
 	waitFor(t, "the drops", func() bool {
 		c.nmu.Lock()
 		defer c.nmu.Unlock()
 		return c.ndropped == over
 	})
 	close(release)
-	waitFor(t, "the queue to drain", func() bool { return handled.Load() == 1+MaxNotifications })
+	waitFor(t, "the queue to drain", func() bool { return handled.Load() == 1+maxNotifications })
 	if want := fmt.Sprintf("dropped %d notifications while the queue was full", over); !iss.has(want) {
 		t.Errorf("no report %q", want)
 	}
 	send(1)
-	waitFor(t, "one sent after the burst", func() bool { return handled.Load() == 2+MaxNotifications })
+	waitFor(t, "one sent after the burst", func() bool { return handled.Load() == 2+maxNotifications })
 	n := 0
 	for _, m := range iss.all {
 		if strings.Contains(m, "dropping notifications") {
@@ -136,7 +136,7 @@ func TestConnAnswersMalformedMessages(t *testing.T) {
 	defer func() { _ = c.Close() }()
 	_, _ = io.WriteString(w, `{"jsonrpc":2,"id":3,"method":"echo"}`+"\n")
 	waitFor(t, "an answer", func() bool { return strings.Contains(string(out.Bytes()), `"id":3`) })
-	if got := string(out.Bytes()); !strings.Contains(got, fmt.Sprintf(`"code":%d`, CodeInvalidRequest)) {
+	if got := string(out.Bytes()); !strings.Contains(got, fmt.Sprintf(`"code":%d`, codeInvalidRequest)) {
 		t.Errorf("answer %s", got)
 	}
 
@@ -146,7 +146,7 @@ func TestConnAnswersMalformedMessages(t *testing.T) {
 	_, _ = io.WriteString(w, `{"jsonrpc":"2.0","id":1,"error":{"code":"bad","message":7}}`+"\n")
 	select {
 	case err := <-errc:
-		if ErrorCode(err) != CodeInvalidRequest || !strings.Contains(err.Error(), "malformed response") {
+		if ErrorCode(err) != codeInvalidRequest || !strings.Contains(err.Error(), "malformed response") {
 			t.Fatalf("err = %v", err)
 		}
 	case <-time.After(5 * time.Second):

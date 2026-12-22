@@ -1,14 +1,13 @@
 package all_test
 
 import (
-	"slices"
 	"strings"
 	"testing"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/command/all"
-	"github.com/alexwaumann/code-foundry/pluginsdk"
+	"github.com/alexwaumann/code-foundry/pluginsdk/unstable/hostkit"
 )
 
 // A plugin's commands are plugin.<name>.<command>, so no plugin can have the name of one of the
@@ -25,8 +24,8 @@ func TestPluginVerbsAreReserved(t *testing.T) {
 			continue
 		}
 		verbs++
-		if verb, _, _ := strings.Cut(rest, "."); !slices.Contains(pluginsdk.ReservedNames, verb) {
-			t.Errorf("%s: a plugin may be named %q; add it to pluginsdk.ReservedNames", c.Name, verb)
+		if verb, _, _ := strings.Cut(rest, "."); !hostkit.ReservedName(verb) {
+			t.Errorf("%s: a plugin may be named %q; add it to reservedNames of pluginsdk/unstable/hostkit", c.Name, verb)
 		}
 	}
 	if verbs == 0 {

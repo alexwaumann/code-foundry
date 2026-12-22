@@ -10,6 +10,7 @@ import (
 
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/pluginsdk"
+	"github.com/alexwaumann/code-foundry/pluginsdk/unstable/hostkit"
 )
 
 // Prefix is where plugin commands live: plugin.<name>.<command>.
@@ -60,7 +61,7 @@ func (m *Manager) commandsFor(name string, mf pluginsdk.Manifest) []command.Comm
 			Name:           Prefix(name) + spec.Name,
 			Title:          spec.Title,
 			Description:    spec.Description,
-			Category:       mf.DisplayNameOr(),
+			Category:       displayName(mf),
 			Args:           args,
 			Confirm:        spec.Confirm,
 			Run: func(ctx context.Context, uctx command.Context, a command.Args) (command.Result, error) {
@@ -130,7 +131,7 @@ func rawArgs(specs []pluginsdk.ArgSpec, a command.Args) map[string]string {
 // params error as an invalid argument), a timeout, or the plugin not running.
 func (m *Manager) runCommand(ctx context.Context, name string, spec pluginsdk.CommandSpec, uctx command.Context, a command.Args) (command.Result, error) {
 	m.mu.Lock()
-	var conn *pluginsdk.Conn
+	var conn *hostkit.Conn
 	why := "plugin " + name + " is not installed"
 	if e := m.entries[name]; e != nil {
 		if e.actor != nil {
@@ -148,11 +149,11 @@ func (m *Manager) runCommand(ctx context.Context, name string, spec pluginsdk.Co
 	if err != nil {
 		return command.Result{}, err
 	}
-	timeout := time.Duration(spec.Timeout()) * time.Second
+	timeout := time.Duration(timeoutSeconds(spec)) * time.Second
 	cctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	var res pluginsdk.CommandResult
-	err = conn.Call(cctx, pluginsdk.MethodCommandInvoke, pluginsdk.CommandRequest{
+	err = conn.Call(cctx, hostkit.MethodCommandInvoke, pluginsdk.CommandRequest{
 		Command: spec.Name, Args: raw,
 		Context: UiContextOf(uctx),
 	}, &res)

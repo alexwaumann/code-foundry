@@ -14,6 +14,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/pluginsdk"
+	"github.com/alexwaumann/code-foundry/pluginsdk/unstable/hostkit"
 )
 
 // Surface instances (docs/notes/plugins-2-surfaces.md). One instance is one surface for
@@ -384,10 +385,10 @@ type instance struct {
 	// counts those that were logged.
 	pageErrors     []PageError
 	pageErrorLines int
-	openConn       *pluginsdk.Conn // surface/open answered on it
-	opened         chan struct{}   // closed when the surface/open in flight ends (endOpeningLocked)
-	openingConn    *pluginsdk.Conn // surface/open in flight on it
-	openVersion    uint64          // version when the last open was sent
+	openConn       *hostkit.Conn // surface/open answered on it
+	opened         chan struct{} // closed when the surface/open in flight ends (endOpeningLocked)
+	openingConn    *hostkit.Conn // surface/open in flight on it
+	openVersion    uint64        // version when the last open was sent
 	grace          *time.Timer
 	firstView      *time.Timer
 	closedAt       time.Time // zero while open or watched
@@ -733,7 +734,7 @@ func (h *surfaceHub) release(in *instance, w *watcher) {
 	in.grace = time.AfterFunc(h.m.opts.SurfaceGrace, func() { h.graceOver(in) })
 	in.mu.Unlock()
 	if conn != nil {
-		_ = conn.Notify(pluginsdk.MethodSurfaceVisibility, pluginsdk.SurfaceVisibility{Instance: in.key, Visible: false})
+		_ = conn.Notify(hostkit.MethodSurfaceVisibility, hostkit.SurfaceVisibility{Instance: in.key, Visible: false})
 	}
 }
 
@@ -752,7 +753,7 @@ func (h *surfaceHub) graceOver(in *instance) {
 	in.closedAt = h.m.opts.Now()
 	in.mu.Unlock()
 	if conn != nil {
-		_ = conn.Notify(pluginsdk.MethodSurfaceClose, pluginsdk.SurfaceClose{Instance: in.key, Reason: pluginsdk.CloseIdle})
+		_ = conn.Notify(hostkit.MethodSurfaceClose, pluginsdk.SurfaceClose{Instance: in.key, Reason: pluginsdk.CloseIdle})
 		h.m.surfLog(in.plugin, "closed %s (no viewer for %s)", in.key, shortDuration(h.m.opts.SurfaceGrace))
 	}
 	h.mu.Lock()
@@ -781,7 +782,7 @@ func (h *surfaceHub) activate(in *instance) {
 	case in.openConn == conn:
 		in.openPageLocked(session, stop)
 		in.mu.Unlock()
-		_ = conn.Notify(pluginsdk.MethodSurfaceVisibility, pluginsdk.SurfaceVisibility{Instance: in.key, Visible: true})
+		_ = conn.Notify(hostkit.MethodSurfaceVisibility, hostkit.SurfaceVisibility{Instance: in.key, Visible: true})
 		return
 	case in.openingConn == conn:
 		in.openPageLocked(session, stop)
@@ -813,9 +814,9 @@ func (in *instance) endOpeningLocked() {
 	}
 }
 
-func (h *surfaceHub) open(in *instance, conn *pluginsdk.Conn, open pluginsdk.SurfaceOpen) {
+func (h *surfaceHub) open(in *instance, conn *hostkit.Conn, open pluginsdk.SurfaceOpen) {
 	ctx, cancel := context.WithTimeout(context.Background(), surfaceOpenTimeout)
-	err := conn.Call(ctx, pluginsdk.MethodSurfaceOpen, open, nil)
+	err := conn.Call(ctx, hostkit.MethodSurfaceOpen, open, nil)
 	cancel()
 	in.mu.Lock()
 	if in.openingConn != conn {
@@ -849,7 +850,7 @@ func (h *surfaceHub) open(in *instance, conn *pluginsdk.Conn, open pluginsdk.Sur
 	visible := len(in.watchers) > 0
 	in.mu.Unlock()
 	h.m.surfLog(in.plugin, "opened %s", in.key)
-	_ = conn.Notify(pluginsdk.MethodSurfaceVisibility, pluginsdk.SurfaceVisibility{Instance: in.key, Visible: visible})
+	_ = conn.Notify(hostkit.MethodSurfaceVisibility, hostkit.SurfaceVisibility{Instance: in.key, Visible: visible})
 }
 
 // pull is what a watcher has not seen yet: the state, then the view, then toasts.

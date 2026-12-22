@@ -13,7 +13,9 @@ import (
 	"unicode/utf8"
 
 	"github.com/alexwaumann/code-foundry/internal/command"
+	"github.com/alexwaumann/code-foundry/internal/pluginproto"
 	"github.com/alexwaumann/code-foundry/pluginsdk"
+	"github.com/alexwaumann/code-foundry/pluginsdk/unstable/hostkit"
 )
 
 // hostMethod serves one plugin → host request.
@@ -22,16 +24,16 @@ type hostMethod func(a *actor, ctx context.Context, params json.RawMessage) (any
 // hostMethods are the requests this host serves, to every plugin that runs. Adding a
 // method is a new entry (the other files add theirs in init), not a branch.
 var hostMethods = map[string]hostMethod{
-	pluginsdk.MethodHostInvoke:   (*actor).hostInvoke,
-	pluginsdk.MethodSecretGet:    (*actor).secretGet,
-	pluginsdk.MethodSecretSet:    (*actor).secretSet,
-	pluginsdk.MethodSecretDelete: (*actor).secretDelete,
-	pluginsdk.MethodSecretList:   (*actor).secretList,
+	hostkit.MethodHostInvoke:   (*actor).hostInvoke,
+	hostkit.MethodSecretGet:    (*actor).secretGet,
+	hostkit.MethodSecretSet:    (*actor).secretSet,
+	hostkit.MethodSecretDelete: (*actor).secretDelete,
+	hostkit.MethodSecretList:   (*actor).secretList,
 }
 
 // hostNotifications are the notifications this host serves.
 var hostNotifications = map[string]func(a *actor, params json.RawMessage){
-	pluginsdk.MethodLog: (*actor).logNotification,
+	hostkit.MethodLog: (*actor).logNotification,
 }
 
 // notServed answers a method whose backing this host was built without (no thread
@@ -41,14 +43,14 @@ func notServed(method string) error {
 }
 
 // handle serves a plugin's request (on the Conn's goroutine for it). Its params are checked
-// against the protocol's declaration first (pluginsdk.CheckParams), the one place for every
+// against the protocol's declaration first (pluginproto.CheckParams), the one place for every
 // method, so no method takes a name it does not have as one left out.
 func (a *actor) handle(ctx context.Context, method string, params json.RawMessage) (any, error) {
 	serve, ok := hostMethods[method]
 	if !ok {
 		return nil, pluginsdk.NewError(pluginsdk.CodeMethodNotFound, "unknown method %q", method)
 	}
-	if err := pluginsdk.CheckParams(method, params); err != nil {
+	if err := pluginproto.CheckParams(method, params); err != nil {
 		return nil, err
 	}
 	return serve(a, ctx, params)
@@ -58,7 +60,7 @@ func (a *actor) handle(ctx context.Context, method string, params json.RawMessag
 // with a line in the plugin's log, since a notification has no answer to say so.
 func (a *actor) notify(_ context.Context, method string, params json.RawMessage) {
 	if fn, ok := hostNotifications[method]; ok {
-		if err := pluginsdk.CheckParams(method, params); err != nil {
+		if err := pluginproto.CheckParams(method, params); err != nil {
 			a.hostLogAt("warn", "dropped: %v", err)
 			return
 		}
@@ -110,7 +112,7 @@ const maxEchoPerSecond = 100
 // logNotification writes a log notification into the plugin's log and echoes it to the
 // daemon's log (plugin=<name>, at its level, rate-limited).
 func (a *actor) logNotification(params json.RawMessage) {
-	p, err := decodeParams[pluginsdk.LogParams](pluginsdk.MethodLog, params)
+	p, err := decodeParams[pluginsdk.LogParams](hostkit.MethodLog, params)
 	if err != nil {
 		a.hostLog("bad log notification: %v", err)
 		return
@@ -153,14 +155,14 @@ func managementVerb(name string) bool {
 	// Two-segment names always belong to the host. Adding plugin.copy
 	// need not invalidate a package that already uses plugin.copy.show.*.
 	verb, _, nested := strings.Cut(rest, ".")
-	return !nested || slices.Contains(pluginsdk.ReservedNames, verb)
+	return !nested || hostkit.ReservedName(verb)
 }
 
 // hostInvoke runs a command for the plugin through the registry, as caller plugin:<name>.
 // With confirm "yes" the plugin answers the command's question itself; what that leaves to ask
 // fails as with "never".
 func (a *actor) hostInvoke(ctx context.Context, params json.RawMessage) (any, error) {
-	p, err := decodeParams[pluginsdk.InvokeParams](pluginsdk.MethodHostInvoke, params)
+	p, err := decodeParams[pluginsdk.InvokeParams](hostkit.MethodHostInvoke, params)
 	if err != nil {
 		return nil, err
 	}
@@ -284,7 +286,7 @@ func checkSecretKey(key string) error {
 }
 
 func (a *actor) secretGet(ctx context.Context, params json.RawMessage) (any, error) {
-	p, err := decodeParams[pluginsdk.SecretKeyParams](pluginsdk.MethodSecretGet, params)
+	p, err := decodeParams[hostkit.SecretKeyParams](hostkit.MethodSecretGet, params)
 	if err != nil {
 		return nil, err
 	}
@@ -300,11 +302,11 @@ func (a *actor) secretGet(ctx context.Context, params json.RawMessage) (any, err
 	if err != nil {
 		return nil, pluginsdk.NewError(pluginsdk.CodeInternal, "%v", err)
 	}
-	return pluginsdk.SecretGetResult{Value: v, Found: ok}, nil
+	return hostkit.SecretGetResult{Value: v, Found: ok}, nil
 }
 
 func (a *actor) secretSet(ctx context.Context, params json.RawMessage) (any, error) {
-	p, err := decodeParams[pluginsdk.SecretSetParams](pluginsdk.MethodSecretSet, params)
+	p, err := decodeParams[hostkit.SecretSetParams](hostkit.MethodSecretSet, params)
 	if err != nil {
 		return nil, err
 	}
@@ -332,7 +334,7 @@ func (a *actor) secretSet(ctx context.Context, params json.RawMessage) (any, err
 }
 
 func (a *actor) secretDelete(ctx context.Context, params json.RawMessage) (any, error) {
-	p, err := decodeParams[pluginsdk.SecretKeyParams](pluginsdk.MethodSecretDelete, params)
+	p, err := decodeParams[hostkit.SecretKeyParams](hostkit.MethodSecretDelete, params)
 	if err != nil {
 		return nil, err
 	}

@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/alexwaumann/code-foundry/pluginsdk"
+	"github.com/alexwaumann/code-foundry/pluginsdk/unstable/hostkit"
 )
 
 func field(t *testing.T, key string) Field {
@@ -535,15 +535,15 @@ func TestSnoozeEventsField(t *testing.T) {
 	}
 }
 
-// The choices of Settings › Plugins › Default views come from pluginsdk.ViewRoles. The keys
+// The choices of Settings › Plugins › Default views come from hostkit.ViewRoles. The keys
 // are in people's settings files, so they are written out here.
 func TestDefaultPluginViews(t *testing.T) {
 	keys := map[string]string{
-		pluginsdk.ViewPRs: "plugins.pull_requests_view", pluginsdk.ViewPR: "plugins.pull_request_view", pluginsdk.ViewFile: "plugins.file_view",
-		pluginsdk.ViewDiff: "plugins.diff_view", pluginsdk.ViewPRDiff: "plugins.pull_request_diff_view",
+		hostkit.ViewPRs: "plugins.pull_requests_view", hostkit.ViewPR: "plugins.pull_request_view", hostkit.ViewFile: "plugins.file_view",
+		hostkit.ViewDiff: "plugins.diff_view", hostkit.ViewPRDiff: "plugins.pull_request_diff_view",
 	}
-	if len(keys) != len(pluginsdk.ViewRoles) {
-		t.Errorf("%d roles, and %d keys here", len(pluginsdk.ViewRoles), len(keys))
+	if len(keys) != len(hostkit.ViewRoles()) {
+		t.Errorf("%d roles, and %d keys here", len(hostkit.ViewRoles()), len(keys))
 	}
 	for role, key := range keys {
 		f := field(t, key)

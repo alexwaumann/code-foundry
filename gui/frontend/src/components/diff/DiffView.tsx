@@ -250,7 +250,7 @@ function Comparison({ tabId, tabTitle, target }: DiffViewProps) {
   );
 }
 
-/** The tab for whoever draws it: a plugin's page with the role "diff" if one is chosen in Settings (pluginsdk/view_role.go), or `children`. */
+/** The tab for whoever draws it: a plugin's page with the role "diff" if one is chosen in Settings (pluginsdk/unstable/hostkit/view_role.go), or `children`. */
 function ProvidedDiff({ children, ...props }: DiffViewProps & { children: ReactNode }) {
   const { tabId, target } = props;
   const pane = useShellPane();

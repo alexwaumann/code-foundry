@@ -12,8 +12,8 @@ import (
 	"unicode"
 
 	"github.com/alexwaumann/code-foundry/internal/publicvalue"
-	"github.com/alexwaumann/code-foundry/pluginsdk"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
+	"github.com/alexwaumann/code-foundry/pluginsdk/unstable/hostkit"
 )
 
 // Availability predicates: the when clauses of manifest commands and surfaces, a small
@@ -721,7 +721,7 @@ func checkFactName(name string) error {
 		}
 	}
 	// No plugin has a reserved name, so its facts are the host's: this one's, or a later one's.
-	if slices.Contains(pluginsdk.ReservedNames, segs[0]) {
+	if hostkit.ReservedName(segs[0]) {
 		if _, ok := hostFacts[name]; !ok {
 			return fmt.Errorf("unknown fact %q (host facts: %s)", name, strings.Join(HostFactNames(), ", "))
 		}

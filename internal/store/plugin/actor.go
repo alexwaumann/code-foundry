@@ -19,6 +19,17 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/childproc"
 	"github.com/alexwaumann/code-foundry/internal/fsx"
 	"github.com/alexwaumann/code-foundry/pluginsdk"
+	"github.com/alexwaumann/code-foundry/pluginsdk/unstable/hostkit"
+)
+
+// Environment variables of a plugin's process (reference/protocol.md of the plugin skill).
+const (
+	// envPlugin is the plugin's name.
+	envPlugin = "CODE_FOUNDRY_PLUGIN"
+	// envPluginDir is the package directory (also the process's working directory).
+	envPluginDir = "CODE_FOUNDRY_PLUGIN_DIR"
+	// envPluginData is the plugin's own state directory (0700), kept across updates.
+	envPluginData = "CODE_FOUNDRY_PLUGIN_DATA"
 )
 
 // errPermanent marks a start failure retrying cannot fix (an unsupported protocol, a
@@ -40,7 +51,7 @@ type actor struct {
 	frontend  *frontendPackage // immutable while running, guarded by m.mu
 	pageCalls rateLimiter      // shared across the installation’s mounted pages
 	mu        sync.Mutex
-	conn      *pluginsdk.Conn
+	conn      *hostkit.Conn
 	logs      *logBuffer
 	ignored   map[string]bool // unknown notifications already logged this run
 	echo      rateLimiter
@@ -78,7 +89,7 @@ func (a *actor) stopping() bool {
 }
 
 // running returns the live Conn, nil when the plugin is not running.
-func (a *actor) running() *pluginsdk.Conn {
+func (a *actor) running() *hostkit.Conn {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	return a.conn
@@ -206,11 +217,11 @@ func (a *actor) once(info spawnInfo) (err error) {
 	}
 	a.mu.Unlock()
 	defer closeOnce(envReady)
-	if mf.FrontendOnly() {
+	if frontendOnly(mf) {
 		closeOnce(envReady)
 		return a.runFrontend(info)
 	}
-	if mf.HasFrontend() {
+	if hasFrontend(mf) {
 		if err := a.loadPages(info.dir, mf); err != nil {
 			return fmt.Errorf("%w: %w", errPermanent, err)
 		}
@@ -238,14 +249,14 @@ func (a *actor) once(info spawnInfo) (err error) {
 	// hung is this run's: the outbound queue overflowed, the plugin stopped reading.
 	hung := make(chan struct{}, 1)
 	data := newBackendData()
-	conn := pluginsdk.NewConn(proc.Stdout(), proc.Stdin(), pluginsdk.ConnOptions{
+	conn := hostkit.NewConn(proc.Stdout(), proc.Stdin(), hostkit.ConnOptions{
 		Handle: a.handle,
 		Notify: a.notify,
 		// A watched resource always has one request that waits for its next value, and one more
 		// when it ends, which all may do at once. They and the values leave everything else the
 		// room it has without them.
-		MaxInflight: pluginsdk.MaxInflight + 2*maxBackendWatches,
-		MaxQueue:    pluginsdk.MaxQueue + MaxReadBytes,
+		MaxInflight: hostkit.MaxInflight + 2*maxBackendWatches,
+		MaxQueue:    hostkit.MaxQueue + MaxReadBytes,
 		Answered:    data.answered,
 		OnIssue: func(msg string) {
 			info.logs.add("host", "", "protocol: "+msg)
@@ -279,11 +290,11 @@ func (a *actor) once(info spawnInfo) (err error) {
 	a.m.update(a.name, a, func(e *entry) { e.pid = proc.Pid() })
 
 	ictx, cancel := context.WithTimeout(context.Background(), o.InitTimeout)
-	var res pluginsdk.InitializeResult
-	err = conn.Call(ictx, pluginsdk.MethodInitialize, pluginsdk.InitializeParams{
+	var res hostkit.InitializeResult
+	err = conn.Call(ictx, hostkit.MethodInitialize, hostkit.InitializeParams{
 		Protocol: pluginsdk.ProtocolVersion,
-		Host:     pluginsdk.HostInfo{Version: o.HostVersion, Capabilities: hostCapabilities},
-		Plugin:   pluginsdk.PluginInfo{Name: a.name, Dir: info.dir, DataDir: dataDir, Dev: info.dev},
+		Host:     hostkit.HostInfo{Version: o.HostVersion, Capabilities: hostCapabilities},
+		Plugin:   hostkit.PluginInfo{Name: a.name, Dir: info.dir, DataDir: dataDir, Dev: info.dev},
 	}, &res)
 	cancel()
 	if err != nil {
@@ -297,7 +308,7 @@ func (a *actor) once(info spawnInfo) (err error) {
 	if res.Protocol != pluginsdk.ProtocolVersion {
 		return fmt.Errorf("%w: its program was built with a pluginsdk for protocol %d, and plugin.json says %d: build it again", errPermanent, res.Protocol, mf.Protocol)
 	}
-	if err := conn.Notify(pluginsdk.MethodInitialized, struct{}{}); err != nil {
+	if err := conn.Notify(hostkit.MethodInitialized, struct{}{}); err != nil {
 		return a.exitError(proc, err.Error())
 	}
 	now := o.Now()
@@ -336,7 +347,7 @@ func (a *actor) once(info spawnInfo) (err error) {
 			return nil
 		case <-ping.C:
 			pctx, cancel := context.WithTimeout(context.Background(), o.PingTimeout)
-			err := conn.Call(pctx, pluginsdk.MethodPing, struct{}{}, nil)
+			err := conn.Call(pctx, hostkit.MethodPing, struct{}{}, nil)
 			cancel()
 			if err == nil {
 				misses = 0
@@ -379,10 +390,10 @@ func (a *actor) exitError(proc *childproc.Process, why string) error {
 
 // shutdown asks the plugin to stop, then closes stdin, then SIGTERM, then SIGKILL to
 // its process group, each after the grace.
-func (a *actor) shutdown(conn *pluginsdk.Conn, proc *childproc.Process) {
+func (a *actor) shutdown(conn *hostkit.Conn, proc *childproc.Process) {
 	o := a.m.opts
 	ctx, cancel := context.WithTimeout(context.Background(), o.ShutdownTimeout)
-	_ = conn.Call(ctx, pluginsdk.MethodShutdown, struct{}{}, nil)
+	_ = conn.Call(ctx, hostkit.MethodShutdown, struct{}{}, nil)
 	cancel()
 	_ = proc.Stdin().Close()
 	wait := func(d time.Duration) bool {
@@ -445,9 +456,9 @@ func isMinimalEnv(k string) bool {
 // pluginEnv is the plugin process's whole environment.
 func (m *Manager) pluginEnv(name string, info spawnInfo, dataDir string) []string {
 	return append(m.minimalEnviron(),
-		pluginsdk.EnvPlugin+"="+name,
-		pluginsdk.EnvPluginDir+"="+info.dir,
-		pluginsdk.EnvPluginData+"="+dataDir,
+		envPlugin+"="+name,
+		envPluginDir+"="+info.dir,
+		envPluginData+"="+dataDir,
 	)
 }
 

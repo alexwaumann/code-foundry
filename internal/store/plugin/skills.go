@@ -25,7 +25,7 @@ import (
 
 // Skill is one of a plugin's skills as the store has it.
 type Skill struct {
-	// Name is what threads call it (pluginsdk.SkillName), without the slash.
+	// Name is what threads call it (pluginskills.SkillName), without the slash.
 	Name        string
 	Folder      string
 	Description string

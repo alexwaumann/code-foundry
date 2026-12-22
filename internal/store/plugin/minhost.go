@@ -2,6 +2,7 @@ package plugin
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -94,8 +95,9 @@ func (m *Manager) releaseNeeds(ctx context.Context, repo, tag string) (protocol 
 	}
 	mf, foreign := m.foreignManifest(data)
 	if !foreign {
-		if mf, _, err = pluginsdk.ParseManifest(data); err != nil {
-			return 0, "", err
+		// Its two versions are all that is wanted: the rest may not be valid for this app.
+		if err := json.Unmarshal(data, &mf); err != nil {
+			return 0, "", fmt.Errorf("%s: %w", pluginsdk.ManifestFile, err)
 		}
 	}
 	return mf.Protocol, mf.MinHostVersion, nil

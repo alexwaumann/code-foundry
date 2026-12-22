@@ -239,12 +239,18 @@ go-lint: gui-dist-stub ghostty-vt whisper-cpp
 	go run ./cmd/contractlint
 	export GOTOOLCHAIN="$$(go env GOVERSION)" && cd pluginsdk && go vet ./... && "$$(cd .. && go tool -n staticcheck)" ./...
 
+## sdk-api: write what the packages of pluginsdk/ export to pluginsdk/api/*.txt, after a change that
+## adds to them. The tests hold the packages to the files. BREAKING=1 also takes lines out, which
+## breaks plugins (docs/ARCHITECTURE.md §15).
+sdk-api:
+	cd pluginsdk && go test . -run '^TestAPI$$' -count 1 -update $(if $(BREAKING),-breaking)
+
 ## fuzz: run every plugin fuzz target for FUZZTIME each (default 30s), one after another
 ## (docs/notes/plugins-9-fuzz.md). Not part of check. A failing input lands in the
 ## package's testdata/fuzz/<target>/: name it and commit it as a regression seed.
 FUZZTIME ?= 30s
 FUZZ_TARGETS := \
-	pluginsdk:.:FuzzSplitter pluginsdk:.:FuzzConn pluginsdk:.:FuzzParseManifest pluginsdk:.:FuzzMatchCommand \
+	pluginsdk:./unstable/hostkit:FuzzSplitter pluginsdk:./unstable/hostkit:FuzzConn pluginsdk:.:FuzzParseManifest \
 	.:./internal/store/plugin:FuzzDecodePage .:./internal/store/plugin:FuzzPredicate \
 	.:./internal/store/plugin:FuzzValidateEnvironment .:./internal/store/plugin:FuzzManifestCommands .:./internal/store/plugin:FuzzOwnedParams \
 	.:./internal/store/plugin/registry:FuzzParseIndex .:./internal/store/plugin/registry:FuzzVersion \

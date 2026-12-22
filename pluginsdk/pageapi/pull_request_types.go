@@ -70,12 +70,14 @@ type Check struct {
 	EndedAt       time.Time       `json:"endedAt,omitzero"`
 }
 
+// CheckStatus is how far a check is.
 type CheckStatus string
 
 func (CheckStatus) Values() []string {
 	return []string{"queued", "in-progress", "completed", "waiting", "pending", "requested"}
 }
 
+// CheckConclusion is how a check ended.
 type CheckConclusion string
 
 func (CheckConclusion) Values() []string {
@@ -92,6 +94,7 @@ type CheckRollup struct {
 	Skipped int32            `json:"skipped" doc:"Also neutral and stale ones."`
 }
 
+// CheckRollupState is the state of a commit's checks together, in GitHub's words.
 type CheckRollupState string
 
 func (CheckRollupState) Values() []string {
@@ -178,12 +181,14 @@ type Reviews struct {
 	Total *int32   `json:"total,omitempty" doc:"How many GitHub has. Left out where it was not counted, as for a closed pull request."`
 }
 
+// ReviewDecision is what the reviews of a pull request come to.
 type ReviewDecision string
 
 func (ReviewDecision) Values() []string {
 	return []string{"approved", "changes-requested", "review-required"}
 }
 
+// Mergeable is whether a pull request can be merged without conflicts.
 type Mergeable string
 
 func (Mergeable) Values() []string {
@@ -198,6 +203,7 @@ func (MergeStatus) Values() []string {
 	return []string{"behind", "blocked", "clean", "dirty", "has-hooks", "unknown", "unstable", "draft"}
 }
 
+// PullRequestState is whether a pull request is open.
 type PullRequestState string
 
 func (PullRequestState) Values() []string {
@@ -248,6 +254,7 @@ type ProjectPullRequests struct {
 	SearchURL string        `json:"searchUrl,omitempty" doc:"The same search on GitHub."`
 }
 
+// ActivityStats is the user's activity on GitHub month by month.
 type ActivityStats struct {
 	Months        []MonthActivity `json:"months" doc:"The last six months, the current one first."`
 	CommitsSource CommitsSource   `json:"commitsSource,omitempty" doc:"What commits counts: those that a search finds, or where that gives none the contributions of the user's profile."`
@@ -260,6 +267,7 @@ type CommitsSource string
 
 func (CommitsSource) Values() []string { return []string{"search", "contributions"} }
 
+// MonthActivity is the activity of one month.
 type MonthActivity struct {
 	Month   string `json:"month" doc:"YYYY-MM"`
 	Commits int32  `json:"commits"`
@@ -313,22 +321,26 @@ type PullRequestAtCommit struct {
 	MergeStatus  MergeStatus        `json:"mergeStatus,omitempty"`
 }
 
+// PullRequestCommits are the commits of a pull request.
 type PullRequestCommits struct {
 	Items []Commit `json:"items" doc:"The last 100."`
 	More  bool     `json:"more"`
 	Total int32    `json:"total"`
 }
 
+// PullRequestLabels are the labels of a pull request.
 type PullRequestLabels struct {
 	Items []PullRequestLabel `json:"items" doc:"The first 20."`
 	More  bool               `json:"more"`
 }
 
+// PullRequestLabel is one label of a pull request.
 type PullRequestLabel struct {
 	Name  string `json:"name"`
 	Color string `json:"color" doc:"Hex, without #."`
 }
 
+// PullRequestReviewers are the reviewers of a pull request.
 type PullRequestReviewers struct {
 	Items []PullRequestReviewer `json:"items" doc:"Those asked first, then by their latest review, the newest first."`
 	More  bool                  `json:"more"`
@@ -344,11 +356,13 @@ type PullRequestReviewer struct {
 	Stale       bool        `json:"stale" doc:"The review is of another commit than commit.sha."`
 }
 
+// PullRequestComments are the comments of a pull request, or of one thread of its review.
 type PullRequestComments struct {
 	Items []PullRequestComment `json:"items" doc:"The conversation's comments and reviews, the last 100 of each, oldest first. Comments on lines are in reviewThreads."`
 	More  bool                 `json:"more"`
 }
 
+// PullRequestComment is one comment, or a review with its text.
 type PullRequestComment struct {
 	ID          string                 `json:"id"`
 	Kind        PullRequestCommentKind `json:"kind"`
@@ -361,17 +375,20 @@ type PullRequestComment struct {
 	ReviewID    string                 `json:"reviewId,omitempty" doc:"The review that a comment on a line is part of."`
 }
 
+// PullRequestCommentKind is what a comment was written as.
 type PullRequestCommentKind string
 
 func (PullRequestCommentKind) Values() []string {
 	return []string{"issue-comment", "review", "review-comment"}
 }
 
+// PullRequestReviewThreads are the threads of a pull request's reviews.
 type PullRequestReviewThreads struct {
 	Items []PullRequestReviewThread `json:"items" doc:"The last 50, oldest first."`
 	More  bool                      `json:"more"`
 }
 
+// PullRequestReviewThread is the comments on one place in the diff.
 type PullRequestReviewThread struct {
 	ID       string              `json:"id"`
 	Path     string              `json:"path"`
@@ -382,6 +399,7 @@ type PullRequestReviewThread struct {
 	Comments PullRequestComments `json:"comments" doc:"The first 20, oldest first."`
 }
 
+// DiffSide is the side of a diff that a comment is on.
 type DiffSide string
 
 func (DiffSide) Values() []string {
@@ -409,6 +427,7 @@ type Merging struct {
 	AutoMerge AutoMerge     `json:"autoMerge"`
 }
 
+// AutoMerge is whether GitHub merges a pull request by itself.
 type AutoMerge struct {
 	Allowed bool        `json:"allowed" doc:"The repository allows it."`
 	Enabled bool        `json:"enabled" doc:"GitHub merges the pull request once its requirements pass."`

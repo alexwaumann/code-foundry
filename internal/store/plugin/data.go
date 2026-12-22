@@ -10,6 +10,7 @@ import (
 
 	"github.com/alexwaumann/code-foundry/pluginsdk"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
+	"github.com/alexwaumann/code-foundry/pluginsdk/unstable/hostkit"
 )
 
 // The app's resources for those who have no page: a plugin's backend (data/read, data/watch,
@@ -32,10 +33,10 @@ const (
 )
 
 func init() {
-	hostMethods[pluginsdk.MethodDataRead] = (*actor).dataRead
-	hostMethods[pluginsdk.MethodDataWatch] = (*actor).dataWatch
-	hostMethods[pluginsdk.MethodDataNext] = (*actor).dataNext
-	hostMethods[pluginsdk.MethodDataUnwatch] = (*actor).dataUnwatch
+	hostMethods[hostkit.MethodDataRead] = (*actor).dataRead
+	hostMethods[hostkit.MethodDataWatch] = (*actor).dataWatch
+	hostMethods[hostkit.MethodDataNext] = (*actor).dataNext
+	hostMethods[hostkit.MethodDataUnwatch] = (*actor).dataUnwatch
 }
 
 // DataCall is a read or a watch by somebody at the command line.
@@ -129,7 +130,7 @@ func (o resourceOwner) full() error {
 
 // backendData is what one run of a plugin's process watches. It ends with that process.
 type backendData struct {
-	conn *pluginsdk.Conn
+	conn *hostkit.Conn
 	ctx  context.Context
 	stop context.CancelFunc
 	// turn is taken from when an answer with a value may be queued for the plugin until it is.
@@ -171,7 +172,7 @@ func (d *backendData) room(ctx context.Context, n int) {
 
 // answered gives the turn to the next once the answer to method is queued (ConnOptions).
 func (d *backendData) answered(method string) {
-	if method != pluginsdk.MethodDataRead && method != pluginsdk.MethodDataNext {
+	if method != hostkit.MethodDataRead && method != hostkit.MethodDataNext {
 		return
 	}
 	select {
@@ -182,7 +183,7 @@ func (d *backendData) answered(method string) {
 
 // startData and endData are for the plugin's run: from when its requests can be served until
 // its process is over.
-func (a *actor) startData(d *backendData, conn *pluginsdk.Conn) {
+func (a *actor) startData(d *backendData, conn *hostkit.Conn) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	d.conn = conn
@@ -203,7 +204,7 @@ func (a *actor) backend() (*backendData, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if a.data == nil {
-		return nil, pluginsdk.DataError(pageapi.Unavailable, "the plugin is not running")
+		return nil, hostkit.DataError(pageapi.Unavailable, "the plugin is not running")
 	}
 	return a.data, nil
 }
@@ -214,14 +215,14 @@ func (a *actor) dataCall(method string, params json.RawMessage) (string, pageCal
 	if err != nil {
 		return "", pageCall{}, err
 	}
-	if err := a.m.checkCaller(p.Resource, "", method == pluginsdk.MethodDataWatch); err != nil {
+	if err := a.m.checkCaller(p.Resource, "", method == hostkit.MethodDataWatch); err != nil {
 		return "", pageCall{}, dataError(err)
 	}
 	return p.Resource, DataCall{Args: string(p.Args), Select: p.Select}.call(), nil
 }
 
 func dataError(err error) error {
-	return pluginsdk.DataError(ReadErrorCode(err), PageErrorText(err))
+	return hostkit.DataError(ReadErrorCode(err), PageErrorText(err))
 }
 
 func (a *actor) dataRead(ctx context.Context, params json.RawMessage) (any, error) {
@@ -231,14 +232,14 @@ func (a *actor) dataRead(ctx context.Context, params json.RawMessage) (any, erro
 	}
 	var s ResourceSnapshot
 	defer func() { d.room(ctx, len(s.Data)) }()
-	op, call, err := a.dataCall(pluginsdk.MethodDataRead, params)
+	op, call, err := a.dataCall(hostkit.MethodDataRead, params)
 	if err != nil {
 		return nil, err
 	}
 	if s = a.m.readResource(ctx, op, call); s.Err != nil {
 		return nil, dataError(s.Err)
 	}
-	return pluginsdk.DataValue{Data: s.Data}, nil
+	return hostkit.DataValue{Data: s.Data}, nil
 }
 
 func (a *actor) dataWatch(_ context.Context, params json.RawMessage) (any, error) {
@@ -246,7 +247,7 @@ func (a *actor) dataWatch(_ context.Context, params json.RawMessage) (any, error
 	if err != nil {
 		return nil, err
 	}
-	op, call, err := a.dataCall(pluginsdk.MethodDataWatch, params)
+	op, call, err := a.dataCall(hostkit.MethodDataWatch, params)
 	if err != nil {
 		return nil, err
 	}
@@ -261,7 +262,7 @@ func (a *actor) dataWatch(_ context.Context, params json.RawMessage) (any, error
 	d.next++
 	id := "watch-" + strconv.Itoa(d.next)
 	d.watches[id] = &backendWatch{values: values, stop: stop}
-	return pluginsdk.DataWatchRef{Watch: id}, nil
+	return hostkit.DataWatchRef{Watch: id}, nil
 }
 
 // dataNext waits for the watch's next value. Until the plugin asks for it, the newest is in the
@@ -273,7 +274,7 @@ func (a *actor) dataNext(ctx context.Context, params json.RawMessage) (any, erro
 	}
 	var s ResourceSnapshot
 	defer func() { d.room(ctx, len(s.Data)) }()
-	ref, err := decodeParams[pluginsdk.DataWatchRef](pluginsdk.MethodDataNext, params)
+	ref, err := decodeParams[hostkit.DataWatchRef](hostkit.MethodDataNext, params)
 	if err != nil {
 		return nil, err
 	}
@@ -288,12 +289,12 @@ func (a *actor) dataNext(ctx context.Context, params json.RawMessage) (any, erro
 		}
 	}
 	if !ok {
-		return nil, pluginsdk.DataError(pageapi.NotFound, fmt.Sprintf("there is no watch %q, or it has ended", ref.Watch))
+		return nil, hostkit.DataError(pageapi.NotFound, fmt.Sprintf("there is no watch %q, or it has ended", ref.Watch))
 	}
 	if s.Err != nil {
-		return pluginsdk.DataValue{Data: s.Data, Error: PageErrorText(s.Err), Code: ReadErrorCode(s.Err)}, nil
+		return hostkit.DataValue{Data: s.Data, Error: PageErrorText(s.Err), Code: ReadErrorCode(s.Err)}, nil
 	}
-	return pluginsdk.DataValue{Data: s.Data}, nil
+	return hostkit.DataValue{Data: s.Data}, nil
 }
 
 func (a *actor) dataUnwatch(_ context.Context, params json.RawMessage) (any, error) {
@@ -301,7 +302,7 @@ func (a *actor) dataUnwatch(_ context.Context, params json.RawMessage) (any, err
 	if err != nil {
 		return nil, err
 	}
-	ref, err := decodeParams[pluginsdk.DataWatchRef](pluginsdk.MethodDataUnwatch, params)
+	ref, err := decodeParams[hostkit.DataWatchRef](hostkit.MethodDataUnwatch, params)
 	if err != nil {
 		return nil, err
 	}

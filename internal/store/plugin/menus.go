@@ -40,7 +40,7 @@ func (m *Manager) Menu(menu pageapi.PluginMenu, item string) []pageapi.PluginMen
 
 // menuCommand is spec as menu offers it in uctx; false when it does not.
 func (m *Manager) menuCommand(plugin string, spec pluginsdk.CommandSpec, menu pageapi.PluginMenu, uctx command.Context) (pageapi.PluginMenuCommand, bool) {
-	arg, ok := spec.MenuArg(menu)
+	arg, ok := menuArg(spec, menu)
 	if !ok || !slices.Contains(spec.Menus, menu) {
 		return pageapi.PluginMenuCommand{}, false
 	}

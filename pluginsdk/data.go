@@ -4,58 +4,21 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"time"
 
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
-)
-
-// The app's data for a plugin's backend (Read, Watch): the same resources, arguments and
-// values as a page's, by the declarations in pageapi.
-const (
-	// MethodDataRead (plugin → host) reads a resource once (DataParams); the answer is a
-	// DataValue. A failure is a JSON-RPC error whose data is a DataErrorData.
-	MethodDataRead = "data/read"
-	// MethodDataWatch (plugin → host) starts a watch of a resource (DataParams) and answers
-	// with its id (DataWatchRef). It is the plugin's until data/unwatch, or until its process
-	// ends.
-	MethodDataWatch = "data/watch"
-	// MethodDataNext (plugin → host, DataWatchRef) waits until the watch has a value that it
-	// has not answered with yet, and answers with the newest (DataValue): values in between
-	// are skipped. An error is an answer too, with the last value if that still stands, and the
-	// watch goes on after it. The plugin asks
-	// again when it has taken the answer, so a slow one never has values waiting for it.
-	MethodDataNext = "data/next"
-	// MethodDataUnwatch (plugin → host, DataWatchRef) ends a watch, and its data/next. Once it
-	// is answered, the watch no longer counts as one of the plugin's.
-	MethodDataUnwatch = "data/unwatch"
+	"github.com/alexwaumann/code-foundry/pluginsdk/unstable/hostkit"
 )
 
 // DataParams name a resource and what is wanted of it. Args is its argument object, {} if
 // absent, and Select the paths of the fields wanted, all of them if empty.
 type DataParams struct {
-	Resource string          `json:"resource"`
-	Args     json.RawMessage `json:"args,omitempty"`
-	Select   []string        `json:"select,omitempty"`
-}
-
-// DataWatchRef is a watch.
-type DataWatchRef struct {
-	Watch string `json:"watch"`
-}
-
-// DataValue is one whole value of a resource, or why it cannot be read now: Error, and Code
-// beside it. A watch then has the last value as Data, unless the failure is that there is none
-// any more (pageapi.ErrorCode.KeepsValue).
-type DataValue struct {
-	Data  json.RawMessage   `json:"data,omitempty"`
-	Error string            `json:"error,omitempty"`
-	Code  pageapi.ErrorCode `json:"code,omitempty"`
-}
-
-// DataErrorData is the data of the JSON-RPC error of a read or a watch that failed.
-type DataErrorData struct {
-	Code pageapi.ErrorCode `json:"code"`
+	// Resource is the resource's name: "pr.detail" for pageapi.PRDetail.
+	Resource string `json:"resource"`
+	// Args are its arguments as a JSON object.
+	Args json.RawMessage `json:"args,omitempty"`
+	// Select are the paths of fields of the result, as Read takes them.
+	Select []string `json:"select,omitempty"`
 }
 
 // Read reads one of the app's resources, such as pageapi.PRDetail: what pages read, with the
@@ -77,8 +40,8 @@ func Read[A, R any](ctx context.Context, h *Host, resource pageapi.Readable[A, R
 	if err != nil {
 		return out, err
 	}
-	var res DataValue
-	if err := h.conn.Call(ctx, MethodDataRead, params, &res); err != nil {
+	var res hostkit.DataValue
+	if err := h.conn.Call(ctx, hostkit.MethodDataRead, params, &res); err != nil {
 		return out, dataError(err)
 	}
 	return dataValue[R](op, res)
@@ -86,6 +49,7 @@ func Read[A, R any](ctx context.Context, h *Host, resource pageapi.Readable[A, R
 
 // Update is what a watch has to say: the whole value as it is now, or why it cannot be read now.
 type Update[R any] struct {
+	// Value is the resource's value, the zero one if there is none to show (Kept).
 	Value R
 	// Err has a code (pageapi.CodeOf). The watch goes on, and the next update may have a new
 	// value: one that is unavailable is tried again by itself, and any other error stays until
@@ -122,18 +86,18 @@ func Watch[A, R any](ctx context.Context, h *Host, resource pageapi.WatchOp[A, R
 	// The calls of a watch outlive ctx, since an answer that nobody waits for would be a watch
 	// that nobody ends. They end with the connection.
 	calls := context.WithoutCancel(ctx)
-	var ref DataWatchRef
-	if err := h.conn.Call(calls, MethodDataWatch, params, &ref); err != nil {
+	var ref hostkit.DataWatchRef
+	if err := h.conn.Call(calls, hostkit.MethodDataWatch, params, &ref); err != nil {
 		return nil, dataError(err)
 	}
 	out := make(chan Update[R], 1)
 	// The host answers the data/next that waits once the watch is over.
-	context.AfterFunc(ctx, func() { _ = h.insist(calls, MethodDataUnwatch, ref, nil) })
+	context.AfterFunc(ctx, func() { _ = h.insist(calls, hostkit.MethodDataUnwatch, ref, nil) })
 	go func() {
 		defer close(out)
 		for {
-			var next DataValue
-			if err := h.insist(calls, MethodDataNext, ref, &next); err != nil {
+			var next hostkit.DataValue
+			if err := h.insist(calls, hostkit.MethodDataNext, ref, &next); err != nil {
 				return
 			}
 			if ctx.Err() != nil {
@@ -142,7 +106,7 @@ func Watch[A, R any](ctx context.Context, h *Host, resource pageapi.WatchOp[A, R
 			var u Update[R]
 			u.Value, u.Err = dataValue[R](op, next)
 			if next.Error != "" && len(next.Data) > 0 {
-				last, err := dataValue[R](op, DataValue{Data: next.Data})
+				last, err := dataValue[R](op, hostkit.DataValue{Data: next.Data})
 				u.Value, u.Kept = last, err == nil
 			}
 			// Only this goroutine sends, so there is room once the last one is out.
@@ -184,7 +148,7 @@ func dataParams(op pageapi.Operation, args any, paths []string) (DataParams, err
 	return DataParams{Resource: op.Name, Args: raw, Select: paths}, nil
 }
 
-func dataValue[R any](op pageapi.Operation, v DataValue) (R, error) {
+func dataValue[R any](op pageapi.Operation, v hostkit.DataValue) (R, error) {
 	var out R
 	if v.Error != "" {
 		return out, &pageapi.Error{Code: v.Code, Err: errors.New(v.Error)}
@@ -211,25 +175,9 @@ func dataError(err error) error {
 	case e.Code == CodeRateLimited:
 		return &pageapi.Error{Code: pageapi.Unavailable, Err: err}
 	}
-	var d DataErrorData
+	var d hostkit.DataErrorData
 	if json.Unmarshal(e.Data, &d) != nil || d.Code == "" {
 		d.Code = pageapi.Failed
 	}
 	return &pageapi.Error{Code: d.Code, Err: err}
-}
-
-// DataError is the JSON-RPC error of a read or a watch that failed with err, for a host:
-// its data has the code (DataErrorData).
-func DataError(code pageapi.ErrorCode, text string) *Error {
-	e := &Error{Code: CodeInternal, Message: text}
-	switch code {
-	case pageapi.Invalid:
-		e.Code = CodeInvalidParams
-	case pageapi.NotFound:
-		e.Code = CodeNotFound
-	case pageapi.Unavailable, pageapi.Timeout, pageapi.TooMany:
-		e.Code = CodeUnavailable
-	}
-	e.Data = json.RawMessage(fmt.Sprintf(`{"code":%q}`, string(code)))
-	return e
 }

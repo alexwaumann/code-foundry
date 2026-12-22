@@ -11,6 +11,7 @@ import (
 
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/pluginsdk"
+	"github.com/alexwaumann/code-foundry/pluginsdk/unstable/hostkit"
 )
 
 // Fuzz targets for the daemon side of plugins (docs/notes/plugins-9-fuzz.md). `make fuzz`
@@ -27,7 +28,7 @@ func FuzzDecodePage(f *testing.F) {
 	}
 	f.Fuzz(func(t *testing.T, raw []byte) {
 		decode := func(raw []byte) (*pluginsdk.Page, []byte, error) {
-			return decodePage(pluginsdk.ViewUpdateParams{View: raw})
+			return decodePage(hostkit.ViewUpdateParams{View: raw})
 		}
 		_, canon, err := decode(raw)
 		if err != nil {

@@ -13,6 +13,7 @@ import (
 
 	"github.com/alexwaumann/code-foundry/internal/db/dbtest"
 	"github.com/alexwaumann/code-foundry/pluginsdk"
+	"github.com/alexwaumann/code-foundry/pluginsdk/unstable/hostkit"
 )
 
 // A single test credential. Hooks run after a successful Keychain change,
@@ -47,7 +48,7 @@ func secretActor(t *testing.T) (*actor, *ownerKeychain) {
 	k := &ownerKeychain{}
 	m := &Manager{opts: Options{DB: dbtest.Open(t), Now: time.Now, Secrets: k}, entries: map[string]*entry{}}
 	a := newActor(m, "notes")
-	a.conn = &pluginsdk.Conn{}
+	a.conn = &hostkit.Conn{}
 	m.entries[a.name] = &entry{name: a.name, actor: a, row: row{Enabled: true}, state: StateStarting}
 	return a, k
 }
@@ -137,7 +138,7 @@ func TestSecretQueuedCallsRecheckInstallation(t *testing.T) {
 	old.queued(t)
 	remove.queued(t)
 	next := newActor(m, a.name)
-	next.conn = &pluginsdk.Conn{}
+	next.conn = &hostkit.Conn{}
 	m.mu.Lock()
 	m.entries[a.name].actor = next
 	m.entries[a.name].row.Origin = "github:another/repository"

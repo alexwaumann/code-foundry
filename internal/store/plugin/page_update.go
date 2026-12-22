@@ -7,10 +7,11 @@ import (
 	"fmt"
 
 	"github.com/alexwaumann/code-foundry/pluginsdk"
+	"github.com/alexwaumann/code-foundry/pluginsdk/unstable/hostkit"
 )
 
 // decodePage is a view/update's page, with the JSON that viewers get.
-func decodePage(p pluginsdk.ViewUpdateParams) (*pluginsdk.Page, []byte, error) {
+func decodePage(p hostkit.ViewUpdateParams) (*pluginsdk.Page, []byte, error) {
 	if len(p.View) > maxRawPage {
 		return nil, nil, fmt.Errorf("page: at most %d bytes", maxRawPage)
 	}

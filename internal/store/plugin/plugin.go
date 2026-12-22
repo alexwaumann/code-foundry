@@ -291,10 +291,10 @@ func ConsentText(m pluginsdk.Manifest, origin string, skills int) string {
 		from = "comes from " + originWords(origin) + ". It "
 	}
 	what := fmt.Sprintf("can read your files and runs programs as you (%s).", strings.Join(m.Exec, " "))
-	if m.FrontendOnly() {
+	if frontendOnly(m) {
 		what = "adds pages that can read your files and use Code Foundry for you. It runs no program of its own."
 	}
-	text := fmt.Sprintf("Enable %s %s? It %s%s", m.DisplayNameOr(), m.Version, from, what)
+	text := fmt.Sprintf("Enable %s %s? It %s%s", displayName(m), m.Version, from, what)
 	switch {
 	case skills == 1:
 		text += " It also teaches your agents 1 skill."

@@ -12,6 +12,7 @@ building on it.
 ```
 make gen      # buf generate (Go + TS), then make mockgen. Generated code is committed.
 make mockgen  # the command registry and settings schema, as the daemon declares them, into gui/frontend/mock/gen for the mock daemon; the page operations (pluginsdk/pageapi) into the page SDK's types and the bridge's list
+make sdk-api  # what the plugin SDK's packages export, into pluginsdk/api, after adding a name to one (BREAKING=1 to take one out); go test holds them to it
 make build    # builds ./bin/code-foundry and ./bin/code-foundry-dictate; copies ripgrep to ./bin/code-foundry-rg
 make check    # gofmt, go vet, staticcheck, go test ./..., frontend typecheck + lint + test (the frontend phase is skipped when the branch touches none of scripts/frontend-inputs.txt; CHECK_ALL=1 runs it)
 make gui-e2e  # Playwright (WebKit, 4 workers) against the mock daemon; not part of check
@@ -39,6 +40,8 @@ make gui-dev    # make build, then the GUI with hot reload (auto-starts the daem
   plugin protocol) follow the rules in `docs/ARCHITECTURE.md` §15, which `go run ./cmd/contractlint`
   (in `make check`) holds them to. It refuses any violation: a rule that is wrong for a name is
   changed, with its reason.
+- `pluginsdk`, its `plugintest` and its `pageapi` are what plugin authors import: every exported name is
+  a promise. What only the app uses goes in `internal/`, what both sides use in `pluginsdk/unstable`.
 - Features add files, not edits. Registries over switch statements.
 
 ## Go

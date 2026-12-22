@@ -5,14 +5,14 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/alexwaumann/code-foundry/pluginsdk"
+	"github.com/alexwaumann/code-foundry/internal/pluginproto"
 )
 
 // The host serves the methods that the protocol declares as a plugin's, each as the kind it is
 // declared as: a request has one answer, which a second form as a notification would lose.
 func TestHostMethodsDeclared(t *testing.T) {
 	var requests, notifications []string
-	for _, m := range pluginsdk.Methods() {
+	for _, m := range pluginproto.Methods() {
 		switch {
 		case m.FromHost:
 		case m.Notification:
@@ -31,7 +31,7 @@ func TestHostMethodsDeclared(t *testing.T) {
 		slices.Sort(tt.served)
 		slices.Sort(tt.declared)
 		if !slices.Equal(tt.served, tt.declared) {
-			t.Errorf("%s: the host serves %v, pluginsdk.Methods declares %v", tt.kind, tt.served, tt.declared)
+			t.Errorf("%s: the host serves %v, pluginproto.Methods declares %v", tt.kind, tt.served, tt.declared)
 		}
 	}
 }

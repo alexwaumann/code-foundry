@@ -10,15 +10,19 @@ import (
 	"unicode/utf8"
 
 	"github.com/alexwaumann/code-foundry/pluginsdk"
+	"github.com/alexwaumann/code-foundry/pluginsdk/unstable/hostkit"
 )
 
 // A package has one immutable public directory. Each WebKit view gets its
-// own copy. Bound both the encoded message and the number of resources.
+// own copy, so both its size and the number of its files are bounded.
 const (
+	// MaxFrontendBytes is how large the files of ui/ may be together.
 	MaxFrontendBytes = 4 << 20
-	MaxFrontendFiles = 256
+	// maxFrontendFiles is how many files and directories ui/ may have, itself included.
+	maxFrontendFiles = 256
 )
 
+// Asset is one public file of a package: its content, and the type that it is served as.
 type Asset struct {
 	MIME string
 	Data []byte
@@ -54,10 +58,10 @@ func readFrontend(m pluginsdk.Manifest, stat func(string) (fs.FileInfo, error), 
 	var read func(string) error
 	read = func(name string) error {
 		count++
-		if count > MaxFrontendFiles {
-			return fmt.Errorf("ui: at most %d files and directories", MaxFrontendFiles)
+		if count > maxFrontendFiles {
+			return fmt.Errorf("ui: at most %d files and directories", maxFrontendFiles)
 		}
-		if name != "ui" && !pluginsdk.FrontendPath(name) {
+		if name != "ui" && !hostkit.AssetPath(name) {
 			return fmt.Errorf("unsupported asset path %q", name)
 		}
 		info, err := stat(name)
@@ -77,7 +81,7 @@ func readFrontend(m pluginsdk.Manifest, stat func(string) (fs.FileInfo, error), 
 			if !ok {
 				return fmt.Errorf("%s: directory cannot be listed", name)
 			}
-			list, err := dir.ReadDir(MaxFrontendFiles + 1)
+			list, err := dir.ReadDir(maxFrontendFiles + 1)
 			if err != nil && err != io.EOF {
 				return err
 			}

@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
+	"github.com/alexwaumann/code-foundry/pluginsdk/unstable/hostkit"
 )
 
 func validManifest() Manifest {
@@ -88,10 +89,10 @@ func TestManifestValidate(t *testing.T) {
 		{name: "plugin named menu", mutate: func(m *Manifest) { m.Name = "menu" }, want: "reserved"},
 		{name: "plugin named as a fact root", mutate: func(m *Manifest) { m.Name = "thread" }, want: "reserved"},
 		{name: "plugin named as a likely fact root", mutate: func(m *Manifest) { m.Name = "terminal" }, want: "reserved"},
-		{name: "plugin name starts with a digit", mutate: func(m *Manifest) { m.Name = "2fa" }, want: NameRule},
-		{name: "plugin name with two hyphens", mutate: func(m *Manifest) { m.Name = "a--b" }, want: NameRule},
-		{name: "plugin name ends with a hyphen", mutate: func(m *Manifest) { m.Name = "a-" }, want: NameRule},
-		{name: "command name starts with a digit", mutate: func(m *Manifest) { m.Commands[0].Name = "greet.2" }, want: NameRule},
+		{name: "plugin name starts with a digit", mutate: func(m *Manifest) { m.Name = "2fa" }, want: hostkit.NameRule},
+		{name: "plugin name with two hyphens", mutate: func(m *Manifest) { m.Name = "a--b" }, want: hostkit.NameRule},
+		{name: "plugin name ends with a hyphen", mutate: func(m *Manifest) { m.Name = "a-" }, want: hostkit.NameRule},
+		{name: "command name starts with a digit", mutate: func(m *Manifest) { m.Commands[0].Name = "greet.2" }, want: hostkit.NameRule},
 		{name: "confirm unknown placeholder", mutate: func(m *Manifest) { m.Commands[1].Confirm = "Drop {what}?" }, want: "unknown arg"},
 		{name: "surface id bad", mutate: func(m *Manifest) { m.Surfaces[0].ID = "Main" }, want: "surfaces[0].id"},
 		{name: "surface scope bad", mutate: func(m *Manifest) { m.Surfaces[0].Scope = "repo" }, want: "unknown scope"},
@@ -102,7 +103,7 @@ func TestManifestValidate(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			m := validManifest()
 			tt.mutate(&m)
-			err := m.Validate()
+			err := m.validate()
 			switch {
 			case tt.want == "" && err != nil:
 				t.Fatalf("unexpected error: %v", err)
@@ -132,7 +133,7 @@ func TestParseManifestWarnsUnknownFields(t *testing.T) {
 			t.Errorf("missing warning %q in %q", w, warnings)
 		}
 	}
-	if _, _, err := ParseManifest([]byte("{")); err == nil {
+	if _, _, err := parseManifest([]byte("{")); err == nil {
 		t.Error("syntax error not reported")
 	}
 }
@@ -152,25 +153,9 @@ func TestJSONFieldNames(t *testing.T) {
 	}
 }
 
-func TestCheckProvider(t *testing.T) {
-	tests := []struct{ app, url, want string }{
-		{"github-actions", "", "github-actions"},
-		{"buildkite", "https://github.com/o/r/actions/runs/1", "buildkite"},
-		{"", "https://github.com/o/r/actions/runs/1/job/2", "github-actions"},
-		{"", "https://jenkins.example.com/job/x/1/", "status"},
-		{"", "https://github.com/o/r/pull/1", "status"},
-		{"", "", "status"},
-	}
-	for _, tt := range tests {
-		if got := CheckProvider(tt.app, tt.url); got != tt.want {
-			t.Errorf("CheckProvider(%q, %q) = %q, want %q", tt.app, tt.url, got, tt.want)
-		}
-	}
-}
-
 func TestProvidedViews(t *testing.T) {
 	mf, warnings, err := LoadManifest([]byte(`{"name":"sample","protocol":2,"version":"1.0.0","surfaces":[{"id":"queue","title":"Queue","scope":"global","entry":"ui/index.html","provides":"prs"}]}`))
-	if err != nil || len(warnings) != 0 || mf.Surfaces[0].Provides != ViewPRs {
+	if err != nil || len(warnings) != 0 || mf.Surfaces[0].Provides != hostkit.ViewPRs {
 		t.Fatalf("load: %+v %v %v", mf, warnings, err)
 	}
 	for _, tt := range []struct {
@@ -179,47 +164,31 @@ func TestProvidedViews(t *testing.T) {
 		when  string
 		ok    bool
 	}{
-		{ViewPRs, ScopeGlobal, "", true},
-		{ViewPR, ScopePR, "", true},
-		{ViewPRs, ScopeThread, "", false},
-		{ViewPR, ScopeGlobal, "", false},
-		{ViewPR, ScopePR, "thread.pr", false},
-		{ViewFile, ScopeFile, "", true},
-		{ViewFile, ScopeItem, "", false},
-		{ViewFile, ScopeFile, "thread", false},
-		{ViewPRs, ScopeFile, "", false},
-		{ViewDiff, ScopeWorktree, "", true},
-		{ViewDiff, ScopeThread, "", false},
-		{ViewPRDiff, ScopePR, "", true},
-		{ViewPRDiff, ScopeWorktree, "", false},
+		{hostkit.ViewPRs, ScopeGlobal, "", true},
+		{hostkit.ViewPR, ScopePR, "", true},
+		{hostkit.ViewPRs, ScopeThread, "", false},
+		{hostkit.ViewPR, ScopeGlobal, "", false},
+		{hostkit.ViewPR, ScopePR, "thread.pr", false},
+		{hostkit.ViewFile, ScopeFile, "", true},
+		{hostkit.ViewFile, ScopeItem, "", false},
+		{hostkit.ViewFile, ScopeFile, "thread", false},
+		{hostkit.ViewPRs, ScopeFile, "", false},
+		{hostkit.ViewDiff, ScopeWorktree, "", true},
+		{hostkit.ViewDiff, ScopeThread, "", false},
+		{hostkit.ViewPRDiff, ScopePR, "", true},
+		{hostkit.ViewPRDiff, ScopeWorktree, "", false},
 		{"", ScopeItem, "", true},
 		{"unknown", ScopeGlobal, "", false},
 	} {
 		mf := Manifest{Name: "reviews", Version: "1.0.0", Protocol: ProtocolVersion,
 			Surfaces: []SurfaceSpec{{ID: "queue", Title: "Queue", Entry: "ui/index.html", Provides: tt.view, Scope: tt.scope, When: tt.when}}}
-		if err := mf.Validate(); (err == nil) != tt.ok || (err != nil && !strings.Contains(err.Error(), ".provides")) {
+		if err := mf.validate(); (err == nil) != tt.ok || (err != nil && !strings.Contains(err.Error(), ".provides")) {
 			t.Errorf("%+v: %v", tt, err)
 		}
 	}
 	// Nothing opens a file surface that the app's File tabs cannot show.
 	m := Manifest{Name: "reader", Version: "1.0.0", Protocol: ProtocolVersion, Surfaces: []SurfaceSpec{{ID: "file", Title: "File", Entry: "ui/index.html", Scope: ScopeFile}}}
-	if err := m.Validate(); err == nil || !strings.Contains(err.Error(), ".scope") {
+	if err := m.validate(); err == nil || !strings.Contains(err.Error(), ".scope") {
 		t.Fatalf("file surface that provides nothing: %v", err)
-	}
-}
-
-func TestViewRoles(t *testing.T) {
-	names, settings := map[string]bool{}, map[string]bool{}
-	for _, r := range ViewRoles {
-		if r.Name == "" || r.Scope == "" || r.Setting == "" || r.Title == "" || r.Description == "" || names[r.Name] || settings[r.Setting] {
-			t.Errorf("incomplete or declared twice: %+v", r)
-		}
-		names[r.Name], settings[r.Setting] = true, true
-		if got, ok := ViewRoleNamed(r.Name); !ok || !reflect.DeepEqual(got, r) {
-			t.Errorf("ViewRoleNamed(%q) = %+v, %v", r.Name, got, ok)
-		}
-	}
-	if _, ok := ViewRoleNamed(""); ok {
-		t.Error("a surface that provides nothing has a role")
 	}
 }

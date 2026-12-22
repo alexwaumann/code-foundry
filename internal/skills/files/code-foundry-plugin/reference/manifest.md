@@ -324,7 +324,7 @@ Host facts (this build): {{cf.facts}}.
 | `thread.pr.urls` (list) | all of the thread's pull requests, the first one first |
 | `project`, `project.id`, `.name`, `.repo` (`owner/name`), `.git` | the context's project, else the thread's |
 | `workspace`, `workspace.id` | the context's workspace, else the thread's |
-| `pr.checks` (any), `pr.checks.provider`, `.app`, `.name`, `.workflow`, `.url`, `.conclusion` (lists) | the checks of the context's pull request (the pull request tab in focus or clicked, `--context-pr`), else of the thread's first pull request. `provider` is the GitHub App's slug (`github-actions`), `github-actions` for an Actions URL, else `status` (a commit status: Jenkins and other external CI); `pluginsdk.CheckProvider` computes it the same way. `.conclusion` is `success`, `failure`, `neutral`, `cancelled`, `timed-out`, `action-required`, `skipped`, `stale` or `startup-failure` |
+| `pr.checks` (any), `pr.checks.provider`, `.app`, `.name`, `.workflow`, `.url`, `.conclusion` (lists) | the checks of the context's pull request (the pull request tab in focus or clicked, `--context-pr`), else of the thread's first pull request. `provider` is the GitHub App's slug (`github-actions`), `github-actions` for an Actions URL, else `status` (a commit status: Jenkins and other external CI); the `pr.checks` operation has it as `provider` too. `.conclusion` is `success`, `failure`, `neutral`, `cancelled`, `timed-out`, `action-required`, `skipped`, `stale` or `startup-failure` |
 | `<plugin>.<key>` | what a plugin set with `Host.SetContext` (`reference/host-api.md`): the thread's value, else the project's, else the global one |
 
 Examples: `thread.pr`, `project.repo == "acme/api"`, `!thread || thread.status == "idle"`,

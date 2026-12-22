@@ -9,31 +9,32 @@ import (
 	"sync"
 
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
+	"github.com/alexwaumann/code-foundry/pluginsdk/unstable/hostkit"
 )
 
 // Host is the plugin's handle on Code Foundry. Every method is one protocol call over
 // stdio. Every installed plugin may use all of it.
 type Host struct {
-	conn *Conn
+	conn *hostkit.Conn
 	log  *slog.Logger
 
 	mu   sync.Mutex
-	init InitializeParams
+	init hostkit.InitializeParams
 }
 
-func newHost(conn *Conn) *Host {
+func newHost(conn *hostkit.Conn) *Host {
 	h := &Host{conn: conn}
 	h.log = slog.New(&logHandler{conn: conn, level: slog.LevelDebug})
 	return h
 }
 
-func (h *Host) setInit(p InitializeParams) {
+func (h *Host) setInit(p hostkit.InitializeParams) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.init = p
 }
 
-func (h *Host) info() InitializeParams {
+func (h *Host) info() hostkit.InitializeParams {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	return h.init
@@ -88,7 +89,7 @@ func (h *Host) notify(ctx context.Context, method string, params any) error {
 // what the user has clearly chosen already, such as a button that says "Merge now".
 func (h *Host) Invoke(ctx context.Context, p InvokeParams) (InvokeResult, error) {
 	var res InvokeResult
-	err := h.conn.Call(ctx, MethodHostInvoke, p, &res)
+	err := h.conn.Call(ctx, hostkit.MethodHostInvoke, p, &res)
 	return res, err
 }
 
@@ -101,14 +102,14 @@ func (h *Host) SetContext(ctx context.Context, p ContextParams) error {
 	if v, ok := p.Value.([]string); ok && v == nil {
 		p.Value = []string{} // an empty list, not the null that removes the fact
 	}
-	return h.notify(ctx, MethodContextSet, p)
+	return h.notify(ctx, hostkit.MethodContextSet, p)
 }
 
 // SetEnvironment pushes the plugin's contribution to new Claude sessions. Push it again
 // whenever it changes; an empty Environment withdraws it.
 func (h *Host) SetEnvironment(ctx context.Context, env Environment) (EnvironmentResult, error) {
 	var res EnvironmentResult
-	err := h.conn.Call(ctx, MethodSetEnvironment, env, &res)
+	err := h.conn.Call(ctx, hostkit.MethodSetEnvironment, env, &res)
 	return res, err
 }
 
@@ -116,7 +117,7 @@ func (h *Host) SetEnvironment(ctx context.Context, env Environment) (Environment
 // to whoever has that surface instance on screen (not inside the panel: a message that
 // should stay belongs in the page).
 func (h *Host) Toast(ctx context.Context, p ToastParams) error {
-	return h.notify(ctx, MethodViewToast, p)
+	return h.notify(ctx, hostkit.MethodViewToast, p)
 }
 
 // CreateThread makes a Claude thread the plugin owns: hidden from the user's thread list,
@@ -125,7 +126,7 @@ func (h *Host) Toast(ctx context.Context, p ToastParams) error {
 // again once its prompt cache expires, and its cost counts.
 func (h *Host) CreateThread(ctx context.Context, p ThreadCreateParams) (ThreadCreateResult, error) {
 	var res ThreadCreateResult
-	err := h.conn.Call(ctx, MethodThreadCreate, p, &res)
+	err := h.conn.Call(ctx, hostkit.MethodThreadCreate, p, &res)
 	return res, err
 }
 
@@ -133,19 +134,19 @@ func (h *Host) CreateThread(ctx context.Context, p ThreadCreateParams) (ThreadCr
 // it is stopped). To write to the user's own thread instead, Invoke thread.send with
 // its id.
 func (h *Host) SendThread(ctx context.Context, p ThreadSendParams) error {
-	return h.conn.Call(ctx, MethodThreadSend, p, nil)
+	return h.conn.Call(ctx, hostkit.MethodThreadSend, p, nil)
 }
 
 // ArchiveThread archives one of the plugin's threads (its Claude stops). A later
 // SendThread brings it back.
 func (h *Host) ArchiveThread(ctx context.Context, p ThreadRef) error {
-	return h.conn.Call(ctx, MethodThreadArchive, p, nil)
+	return h.conn.Call(ctx, hostkit.MethodThreadArchive, p, nil)
 }
 
 // Threads lists the plugin's threads, archived ones included, oldest first.
 func (h *Host) Threads(ctx context.Context) ([]PluginThread, error) {
 	var res []PluginThread
-	if err := h.conn.Call(ctx, MethodThreadList, struct{}{}, &res); err != nil {
+	if err := h.conn.Call(ctx, hostkit.MethodThreadList, struct{}{}, &res); err != nil {
 		return nil, err
 	}
 	return res, nil
@@ -156,13 +157,13 @@ func (h *Host) Threads(ctx context.Context) ([]PluginThread, error) {
 // the daemon.
 func (h *Host) CreateTerminal(ctx context.Context, p TerminalCreateParams) (TerminalCreateResult, error) {
 	var res TerminalCreateResult
-	err := h.conn.Call(ctx, MethodTerminalCreate, p, &res)
+	err := h.conn.Call(ctx, hostkit.MethodTerminalCreate, p, &res)
 	return res, err
 }
 
 // CloseTerminal kills one of the plugin's terminals and forgets it.
 func (h *Host) CloseTerminal(ctx context.Context, p TerminalRef) error {
-	return h.conn.Call(ctx, MethodTerminalClose, p, nil)
+	return h.conn.Call(ctx, hostkit.MethodTerminalClose, p, nil)
 }
 
 // ReadTerminal returns the plain text on one of the plugin's terminals' screen or, with
@@ -171,14 +172,14 @@ func (h *Host) CloseTerminal(ctx context.Context, p TerminalRef) error {
 // runs to show progress.
 func (h *Host) ReadTerminal(ctx context.Context, p TerminalReadParams) (TerminalReadResult, error) {
 	var res TerminalReadResult
-	err := h.conn.Call(ctx, MethodTerminalRead, p, &res)
+	err := h.conn.Call(ctx, hostkit.MethodTerminalRead, p, &res)
 	return res, err
 }
 
 // Terminals lists the plugin's terminals.
 func (h *Host) Terminals(ctx context.Context) ([]PluginTerminal, error) {
 	var res []PluginTerminal
-	if err := h.conn.Call(ctx, MethodTerminalList, struct{}{}, &res); err != nil {
+	if err := h.conn.Call(ctx, hostkit.MethodTerminalList, struct{}{}, &res); err != nil {
 		return nil, err
 	}
 	return res, nil
@@ -193,8 +194,8 @@ type Secrets struct{ h *Host }
 
 // Get returns a secret's value and whether it is set.
 func (s Secrets) Get(ctx context.Context, key string) (string, bool, error) {
-	var res SecretGetResult
-	if err := s.h.conn.Call(ctx, MethodSecretGet, SecretKeyParams{Key: key}, &res); err != nil {
+	var res hostkit.SecretGetResult
+	if err := s.h.conn.Call(ctx, hostkit.MethodSecretGet, hostkit.SecretKeyParams{Key: key}, &res); err != nil {
 		return "", false, err
 	}
 	return res.Value, res.Found, nil
@@ -202,18 +203,18 @@ func (s Secrets) Get(ctx context.Context, key string) (string, bool, error) {
 
 // Set stores a secret (non-empty; Delete removes one).
 func (s Secrets) Set(ctx context.Context, key, value string) error {
-	return s.h.conn.Call(ctx, MethodSecretSet, SecretSetParams{Key: key, Value: value}, nil)
+	return s.h.conn.Call(ctx, hostkit.MethodSecretSet, hostkit.SecretSetParams{Key: key, Value: value}, nil)
 }
 
 // Delete removes a secret; removing an unset one is not an error.
 func (s Secrets) Delete(ctx context.Context, key string) error {
-	return s.h.conn.Call(ctx, MethodSecretDelete, SecretKeyParams{Key: key}, nil)
+	return s.h.conn.Call(ctx, hostkit.MethodSecretDelete, hostkit.SecretKeyParams{Key: key}, nil)
 }
 
 // List returns the stored secrets' names and when they were set.
 func (s Secrets) List(ctx context.Context) ([]SecretInfo, error) {
 	var res []SecretInfo
-	if err := s.h.conn.Call(ctx, MethodSecretList, struct{}{}, &res); err != nil {
+	if err := s.h.conn.Call(ctx, hostkit.MethodSecretList, struct{}{}, &res); err != nil {
 		return nil, err
 	}
 	return res, nil
@@ -221,7 +222,7 @@ func (s Secrets) List(ctx context.Context) ([]SecretInfo, error) {
 
 // logHandler sends slog records as log notifications.
 type logHandler struct {
-	conn   *Conn
+	conn   *hostkit.Conn
 	level  slog.Level
 	attrs  []slog.Attr
 	groups []string
@@ -246,7 +247,7 @@ func (l *logHandler) Handle(_ context.Context, r slog.Record) error {
 	if len(attrs) > 0 {
 		p.Attrs = attrs
 	}
-	if err := l.conn.Notify(MethodLog, p); err != nil {
+	if err := l.conn.Notify(hostkit.MethodLog, p); err != nil {
 		// The host is gone or not reading: stderr still reaches the plugin's log file.
 		fmt.Fprintf(os.Stderr, "%s %s %v\n", p.Level, p.Msg, attrs)
 	}

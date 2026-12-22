@@ -3016,6 +3016,7 @@ export interface PullRequest {
   mergedAt?: string;
 }
 
+/** PullRequestState is whether a pull request is open. */
 export type PullRequestState = "open" | "closed" | "merged";
 
 /** Person is somebody on GitHub. Where the account was deleted, the person is left out. */
@@ -3056,6 +3057,7 @@ export interface CheckRollup {
   skipped: number;
 }
 
+/** CheckRollupState is the state of a commit's checks together, in GitHub's words. */
 export type CheckRollupState = "pending" | "success" | "failure" | "error" | "expected";
 
 /** PullRequestReviews is what the reviews of a pull request come to. */
@@ -3068,6 +3070,7 @@ export interface PullRequestReviews {
   latest: Reviews;
 }
 
+/** ReviewDecision is what the reviews of a pull request come to. */
 export type ReviewDecision = "approved" | "changes-requested" | "review-required";
 
 /** Reviewers is a list of reviewers that GitHub may have more of than it gives. */
@@ -3115,6 +3118,7 @@ export interface Review {
 /** ReviewState is what a review says. */
 export type ReviewState = "pending" | "commented" | "approved" | "changes-requested" | "dismissed";
 
+/** Mergeable is whether a pull request can be merged without conflicts. */
 export type Mergeable = "mergeable" | "conflicting" | "unknown";
 
 /**
@@ -3191,8 +3195,10 @@ export interface Check {
   endedAt?: string;
 }
 
+/** CheckStatus is how far a check is. */
 export type CheckStatus = "queued" | "in-progress" | "completed" | "waiting" | "pending" | "requested";
 
+/** CheckConclusion is how a check ended. */
 export type CheckConclusion = "success" | "failure" | "neutral" | "cancelled" | "skipped" | "timed-out" | "action-required" | "stale" | "startup-failure";
 
 /** PullRequestTarget names a pull request. */
@@ -3248,6 +3254,7 @@ export interface PullRequests {
   total: number;
 }
 
+/** ActivityStats is the user's activity on GitHub month by month. */
 export interface ActivityStats {
   /** The last six months, the current one first. */
   months: MonthActivity[];
@@ -3257,6 +3264,7 @@ export interface ActivityStats {
   error?: string;
 }
 
+/** MonthActivity is the activity of one month. */
 export interface MonthActivity {
   /** YYYY-MM */
   month: string;
@@ -3328,6 +3336,7 @@ export interface PullRequestAtCommit {
   mergeStatus?: MergeStatus;
 }
 
+/** PullRequestCommits are the commits of a pull request. */
 export interface PullRequestCommits {
   /** The last 100. */
   items: Commit[];
@@ -3349,18 +3358,21 @@ export interface Commit {
   committedAt?: string;
 }
 
+/** PullRequestLabels are the labels of a pull request. */
 export interface PullRequestLabels {
   /** The first 20. */
   items: PullRequestLabel[];
   more: boolean;
 }
 
+/** PullRequestLabel is one label of a pull request. */
 export interface PullRequestLabel {
   name: string;
   /** Hex, without #. */
   color: string;
 }
 
+/** PullRequestReviewers are the reviewers of a pull request. */
 export interface PullRequestReviewers {
   /** Those asked first, then by their latest review, the newest first. */
   items: PullRequestReviewer[];
@@ -3389,12 +3401,14 @@ export interface PullRequestReviewer {
   stale: boolean;
 }
 
+/** PullRequestComments are the comments of a pull request, or of one thread of its review. */
 export interface PullRequestComments {
   /** The conversation's comments and reviews, the last 100 of each, oldest first. Comments on lines are in reviewThreads. */
   items: PullRequestComment[];
   more: boolean;
 }
 
+/** PullRequestComment is one comment, or a review with its text. */
 export interface PullRequestComment {
   id: string;
   kind: PullRequestCommentKind;
@@ -3412,14 +3426,17 @@ export interface PullRequestComment {
   reviewId?: string;
 }
 
+/** PullRequestCommentKind is what a comment was written as. */
 export type PullRequestCommentKind = "issue-comment" | "review" | "review-comment";
 
+/** PullRequestReviewThreads are the threads of a pull request's reviews. */
 export interface PullRequestReviewThreads {
   /** The last 50, oldest first. */
   items: PullRequestReviewThread[];
   more: boolean;
 }
 
+/** PullRequestReviewThread is the comments on one place in the diff. */
 export interface PullRequestReviewThread {
   id: string;
   path: string;
@@ -3432,6 +3449,7 @@ export interface PullRequestReviewThread {
   comments: PullRequestComments;
 }
 
+/** DiffSide is the side of a diff that a comment is on. */
 export type DiffSide = "base" | "head";
 
 /** ViewerScope is what the user may do with a pull request. */
@@ -3454,6 +3472,7 @@ export interface Merging {
   autoMerge: AutoMerge;
 }
 
+/** AutoMerge is whether GitHub merges a pull request by itself. */
 export interface AutoMerge {
   /** The repository allows it. */
   allowed: boolean;
@@ -3668,6 +3687,7 @@ export interface RecentlyMerged {
   more: boolean;
 }
 
+/** GitHubRepository is one repository on GitHub, and where the app has or would have its clone. */
 export interface GitHubRepository {
   owner: string;
   name: string;

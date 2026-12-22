@@ -113,7 +113,7 @@ func types(ops []pageapi.Operation, docs map[string]string) string {
 	var b strings.Builder
 	b.WriteString(header)
 	b.WriteString("\n/** Why a call of a page failed, the same list for every call. Treat one you do not know as \"failed\": a later app may have more. */\nexport type PageErrorCode =")
-	for _, code := range pageapi.ErrorCodes {
+	for _, code := range pageapi.ErrorCodes() {
 		fmt.Fprintf(&b, "\n  | %s", quote(string(code)))
 	}
 	fmt.Fprintf(&b, ";\n\n/** The reads a page can also watch. */\nexport type WatchName =%s;\n", watches.String())
@@ -394,7 +394,7 @@ type mockFileContent struct {
 
 func mockOperations(ops []pageapi.Operation) mockFileContent {
 	out := mockFileContent{Operations: map[string]mockOperation{}, Types: map[string]mockType{}}
-	for _, code := range pageapi.ErrorCodes {
+	for _, code := range pageapi.ErrorCodes() {
 		if code.KeepsValue() {
 			out.KeepsValue = append(out.KeepsValue, code)
 		}

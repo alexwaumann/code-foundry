@@ -1,6 +1,6 @@
 /**
- * pluginsdk's ParseManifest and Manifest.Validate (pluginsdk/manifest.go, wake.go), as the
- * plugin store runs them on a plugin.json the mock disk holds:
+ * pluginsdk's LoadManifest (pluginsdk/manifest.go, wake.go), as the
+ * plugin store runs it on a plugin.json the mock disk holds:
  *
  * - encoding/json's decode into the Manifest struct: keys matched exactly, else without
  *   case (bytes.EqualFold), null leaving a field as it was, and the first type error in the
@@ -339,7 +339,7 @@ export interface DecodedManifest {
   skills?: string;
 }
 
-/** pluginsdk.ValidName: the one rule for a name of the protocol. */
+/** hostkit.ValidName: the one rule for a name of the protocol. */
 export const validName = (name: string) => name.length <= 64 && /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/.test(name);
 const ICON = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const PLACEHOLDER = /\{([a-z][a-z0-9]*(?:-[a-z0-9]+)*)\}/g;
@@ -544,7 +544,7 @@ function wakeArgError(a: Arg): string {
 /** FrontendPath of a page: an .html file under ui/. */
 const isPageEntry = (entry: string) => entry.length <= 512 && /^ui(\/[A-Za-z0-9_@-][A-Za-z0-9_@.-]*)+$/.test(entry) && entry.endsWith(".html");
 
-/** Manifest.Validate: one line per problem, in Validate's order. */
+/** LoadManifest: one line per problem, in its order. */
 export function validateManifest(m: DecodedManifest): string[] {
   const errs: string[] = [];
   const bad = (field: string, msg: string) => errs.push(`${field}: ${msg}`);

@@ -6,7 +6,6 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -14,7 +13,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin/registry"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin/registry/registrytest"
-	"github.com/alexwaumann/code-foundry/pluginsdk"
+	"github.com/alexwaumann/code-foundry/pluginsdk/unstable/hostkit"
 )
 
 func TestBackoff(t *testing.T) {
@@ -174,8 +173,8 @@ func TestInstallRefusedWhileBusyEndsItsProgress(t *testing.T) {
 // be read.
 func TestFactRootsAreReserved(t *testing.T) {
 	for name := range hostFacts {
-		if root, _, _ := strings.Cut(name, "."); !slices.Contains(pluginsdk.ReservedNames, root) {
-			t.Errorf("the fact %s: a plugin may be named %q; add it to pluginsdk.ReservedNames", name, root)
+		if root, _, _ := strings.Cut(name, "."); !hostkit.ReservedName(root) {
+			t.Errorf("the fact %s: a plugin may be named %q; add it to reservedNames of pluginsdk/unstable/hostkit", name, root)
 		}
 	}
 }

@@ -8,13 +8,14 @@ import (
 	"slices"
 
 	"github.com/alexwaumann/code-foundry/pluginsdk"
+	"github.com/alexwaumann/code-foundry/pluginsdk/unstable/hostkit"
 )
 
 // RequestPageBackend can reach only the executable that owns this document.
 // The plugin can publish a newer model during the call. Deliver its answer
 // to the same page, never to a replacement document or executable.
 func (m *Manager) RequestPageBackend(ctx context.Context, binding string, req pluginsdk.SurfaceRequest) (json.RawMessage, error) {
-	if err := req.Validate(); err != nil {
+	if err := hostkit.CheckPageRequest(req.Instance, req.Version, req.Name, req.Input); err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrInvalidArgument, err)
 	}
 	in := m.surf.lookup(req.Instance)
@@ -56,7 +57,7 @@ func (m *Manager) RequestPageBackend(ctx context.Context, binding string, req pl
 		return nil, err
 	}
 	var reply json.RawMessage
-	if err := conn.Call(ctx, pluginsdk.MethodSurfaceRequest, req, &reply); err != nil {
+	if err := conn.Call(ctx, hostkit.MethodSurfaceRequest, req, &reply); err != nil {
 		var refused *pluginsdk.Error
 		switch {
 		case errors.As(err, &refused):

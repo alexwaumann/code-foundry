@@ -17,7 +17,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/fsx"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin/registry"
-	"github.com/alexwaumann/code-foundry/pluginsdk/pack"
+	"github.com/alexwaumann/code-foundry/pluginsdk/unstable/pack"
 )
 
 // Install, uninstall and dev links (docs/notes/plugins-7-registry.md).
@@ -623,12 +623,12 @@ func (m *Manager) checkPackage(dir string, p plan) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	if mf.HasFrontend() {
+	if hasFrontend(mf) {
 		if _, err := pack.ReadFrontend(real, mf); err != nil {
 			return nil, err
 		}
 	}
-	if !mf.FrontendOnly() {
+	if !frontendOnly(mf) {
 		if _, err := resolveExec(real, mf.Exec); err != nil {
 			return nil, err
 		}

@@ -43,8 +43,10 @@ const (
 	Failed ErrorCode = "failed"
 )
 
-// ErrorCodes are all of them.
-var ErrorCodes = []ErrorCode{Invalid, NotFound, Changed, Unavailable, Timeout, TooLarge, TooMany, Cancelled, Declined, Gesture, Untrusted, Failed}
+// ErrorCodes are all the codes there are in this version.
+func ErrorCodes() []ErrorCode {
+	return []ErrorCode{Invalid, NotFound, Changed, Unavailable, Timeout, TooLarge, TooMany, Cancelled, Declined, Gesture, Untrusted, Failed}
+}
 
 // KeepsValue reports what a watch that fails with c still shows: the last value that was read,
 // beside the error, or nothing. This is the one place that decides it, for whoever watches.
@@ -67,7 +69,7 @@ func (c ErrorCode) KeepsValue() bool {
 }
 
 // Retried reports whether whoever follows a value that fails with c asks for it again: there was
-// no answer, and the next call may get one.
+// no answer, and the next call may get one. Outside the promise: only the app uses it.
 func (c ErrorCode) Retried() bool { return c == Unavailable || c == Timeout }
 
 // Error is a provider's error with the code the page gets. Its text is the error's alone.
@@ -76,7 +78,10 @@ type Error struct {
 	Err  error
 }
 
+// Error is the text of Err.
 func (e *Error) Error() string { return e.Err.Error() }
+
+// Unwrap is Err.
 func (e *Error) Unwrap() error { return e.Err }
 
 // Errorf is fmt.Errorf with a code.

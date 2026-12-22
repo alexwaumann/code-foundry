@@ -17,6 +17,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/pluginsdk"
+	"github.com/alexwaumann/code-foundry/pluginsdk/unstable/hostkit"
 )
 
 // The "wakes" helper plugin: it keeps what wake/subscribed and wake/unsubscribed told
@@ -67,7 +68,7 @@ func wakesPlugin() pluginsdk.Plugin {
 				defer mu.Unlock()
 				var out []string
 				for id, s := range armed {
-					line := fmt.Sprintf("%s %s %s %s/%s x%d", id, s.Source, pluginsdk.FormatWakeArgs(s.Args), s.Context.ThreadID, s.Context.ProjectID, sent[id])
+					line := fmt.Sprintf("%s %s %s %s/%s x%d", id, s.Source, argsText(s.Args), s.Context.ThreadID, s.Context.ProjectID, sent[id])
 					if s.Rearm {
 						line += " rearm"
 					}
@@ -129,11 +130,11 @@ func (f *fakeSink) Fire(p, display, source string, match map[string]string, titl
 	defer f.mu.Unlock()
 	n := 0
 	for _, s := range f.subs {
-		if s.Plugin == p && s.Source == source && pluginsdk.MatchWake(s.Args, match) {
+		if s.Plugin == p && s.Source == source && hostkit.MatchWake(s.Args, match) {
 			n++
 		}
 	}
-	f.fires = append(f.fires, fmt.Sprintf("%s|%s|%s|%s|%s|%s", p, display, source, pluginsdk.FormatWakeArgs(match), title, payload))
+	f.fires = append(f.fires, fmt.Sprintf("%s|%s|%s|%s|%s|%s", p, display, source, argsText(match), title, payload))
 	return n
 }
 
@@ -438,4 +439,13 @@ func TestWakesGone(t *testing.T) {
 	if !slices.Equal(gone, want) {
 		t.Fatalf("after uninstall and removal: %q, want %q", gone, want)
 	}
+}
+
+// argsText is args as "k=v k2=v2", sorted by name.
+func argsText(args map[string]string) string {
+	var parts []string
+	for _, k := range slices.Sorted(maps.Keys(args)) {
+		parts = append(parts, k+"="+args[k])
+	}
+	return strings.Join(parts, " ")
 }
