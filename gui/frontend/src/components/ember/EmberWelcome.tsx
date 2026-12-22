@@ -1,17 +1,26 @@
-import type { Ref } from "react";
+import { useLayoutEffect, useRef } from "react";
+import type { FlameState } from "@/lib/ember";
 import { useViewsStore } from "@/stores/views";
-import { LiveFlame } from "./LiveFlame";
+import { emberRig } from "./place/ember";
+import { EmberPlace } from "./place/EmberPlace";
 
 /** The welcome takes no space in the dock. Its hands rest on the composer's
  * top edge, so the editor can grow and the timeline keeps its usual inset. */
-export function EmberWelcome({ perch, active, reset }: { perch: Ref<HTMLSpanElement>; active: boolean; reset?: boolean }) {
+export function EmberWelcome({ state, reset }: { state: FlameState; reset?: boolean }) {
+  const perch = useRef<HTMLSpanElement>(null);
   const hidden = useViewsStore((s) => s.settingsOpen);
+  // A reset is made in the settings, over the chat. Ember comes up again as they close.
+  const covered = useRef(hidden);
+  useLayoutEffect(() => {
+    if (covered.current && !hidden && reset && perch.current?.querySelector(".cf-flame")) emberRig.peek();
+    covered.current = hidden;
+  }, [hidden, reset]);
   return (
     <div className="cf-ember-welcome">
       <div className="intro" data-testid="ember-empty">
         <span ref={perch} className="perch" aria-hidden>
           <i /><i /><i />
-          <LiveFlame state="idle" size="hero" active={active && !hidden} peek={reset && active && !hidden} />
+          <EmberPlace name="perch" size="hero" state={state} />
           <span className="hands" />
         </span>
         <div className="text-center">

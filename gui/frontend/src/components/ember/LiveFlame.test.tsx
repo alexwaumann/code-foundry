@@ -1,9 +1,18 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { Profiler } from "react";
+import { Profiler, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { FlameState } from "@/lib/ember";
 import { useEmberStore } from "@/stores/ember";
 import { EmberWorld } from "@/test/emberBoard";
-import { LiveFlame } from "./LiveFlame";
+import { EmberLife, LiveFlame } from "./LiveFlame";
+import { EmberRig } from "./rig/rig";
+
+/** Ember in one place, with the life it has in all of them. */
+function Ember({ state, away = false, rig: given }: { state: FlameState; away?: boolean; rig?: EmberRig }) {
+  const [own] = useState(() => new EmberRig({ status: state }));
+  const rig = given ?? own;
+  return <><EmberLife rig={rig} state={state} />{!away && <LiveFlame rig={rig} state={state} size="pane" />}</>;
+}
 
 const flame = () => screen.getByTestId("ember-flame");
 const pose = () => flame().dataset.motion;
@@ -36,9 +45,9 @@ afterEach(() => {
 
 describe("Ember's live gestures", () => {
   it("keeps one work clock across thinking and working, sneezes rarely, then stretches after a long run", () => {
-    const { rerender } = render(<LiveFlame state="thinking" size="pane" active />);
+    const { rerender } = render(<Ember state="thinking" />);
     tick(1500);
-    rerender(<LiveFlame state="working" size="pane" active />);
+    rerender(<Ember state="working" />);
     tick(700);
     expect(pose()).toBe("typing");
     tick(400);
@@ -54,31 +63,31 @@ describe("Ember's live gestures", () => {
       tick(4500);
     }
     finish();
-    rerender(<LiveFlame state="idle" size="pane" active />);
+    rerender(<Ember state="idle" />);
     tick(1400);
     expect(pose()).toBeUndefined();
     tick(700);
     expect(pose()).toBe("stretch");
-    rerender(<LiveFlame state="thinking" size="pane" active />);
+    rerender(<Ember state="thinking" />);
     expect(pose()).toBeUndefined();
   });
 
   it("drops a work pose for a prompt, and waiting on the user doesn't earn a stretch", () => {
-    const { rerender } = render(<LiveFlame state="working" size="row" active />);
+    const { rerender } = render(<Ember state="working" />);
     tick(3000);
     expect(pose()).toBe("typing");
-    rerender(<LiveFlame state="attention" size="row" active />);
+    rerender(<Ember state="attention" />);
     tick(90_000);
     expect(opacity("call")).toBe(1);
     expect(pose()).toBeUndefined();
-    rerender(<LiveFlame state="idle" size="row" active />);
+    rerender(<Ember state="idle" />);
     tick(5000);
     expect(pose()).toBeUndefined();
   });
 
   it("greets live worker changes, including team members, without replaying snapshots or reconnects", () => {
     const world = new EmberWorld();
-    const { rerender } = render(<LiveFlame state="working" size="pane" active />);
+    const { rerender } = render(<Ember state="working" />);
     act(() => { world.publish(); });
     expect(pose()).toBeUndefined();
     act(() => { world.status("s-ember-team-put", "idle"); });
@@ -86,10 +95,8 @@ describe("Ember's live gestures", () => {
     finish();
     act(() => { world.status("s-ember-team-put", "busy"); });
     expect(pose()).toBe("send");
-    rerender(<LiveFlame state="working" size="pane" active={false} />);
-    expect(pose()).toBeUndefined();
-    act(() => { world.status("s-ember-team-put", "idle"); });
-    rerender(<LiveFlame state="working" size="pane" active />);
+    rerender(<Ember state="working" />);
+    finish();
     act(() => {
       useEmberStore.setState({ error: "reconnecting" });
       world.status("s-ember-team-put", "busy");
@@ -103,7 +110,7 @@ describe("Ember's live gestures", () => {
   });
 
   it("lets a finish play through a tap and then returns to the status", () => {
-    render(<LiveFlame state="idle" size="pane" active />);
+    render(<Ember state="idle" />);
     fireEvent.pointerEnter(flame());
     expect(pose()).toBe("hello");
     fireEvent.pointerDown(flame(), { button: 0 });
@@ -118,7 +125,7 @@ describe("Ember's live gestures", () => {
   });
 
   it("is made dizzy by five quick taps, not by four or by five slow ones", () => {
-    render(<LiveFlame state="idle" size="pane" active />);
+    render(<Ember state="idle" />);
     tap(4);
     expect(pose()).toBe("boop");
     tick(1600);
@@ -137,30 +144,36 @@ describe("Ember's live gestures", () => {
   });
 
   it("is not dizzy while it needs you, whichever came first", () => {
-    const { rerender } = render(<LiveFlame state="working" size="pane" active />);
+    const { rerender } = render(<Ember state="working" />);
     tap(5);
     expect(pose()).toBe("dizzy");
-    rerender(<LiveFlame state="attention" size="pane" active />);
+    rerender(<Ember state="attention" />);
     expect(pose()).toBeUndefined();
     tap(5);
     expect(pose()).toBe("boop");
   });
 
-  it("renders nothing for a gesture, and leaves a still flame alone", () => {
+  it("renders nothing for a gesture", () => {
     let renders = 0;
-    const flameIn = (active: boolean) => (
-      <Profiler id="flame" onRender={() => { renders++; }}><LiveFlame state="idle" size="pane" active={active} /></Profiler>
-    );
-    const { rerender } = render(flameIn(true));
+    render(<Profiler id="flame" onRender={() => { renders++; }}><Ember state="idle" /></Profiler>);
     const before = renders;
     tap(5);
     tick(4000);
     expect(renders).toBe(before);
-    rerender(flameIn(false));
-    tick(100);
-    expect(vi.getTimerCount()).toBe(0);
-    tap(1);
-    expect(pose()).toBeUndefined();
+  });
+
+  it("goes on with its life between two places, but starts no work pose while it is held", () => {
+    const rig = new EmberRig({ status: "working" });
+    const { rerender } = render(<Ember state="working" rig={rig} />);
+    rerender(<Ember state="working" rig={rig} away />);
+    rig.hold({ sq: .3 });
+    tick(3500);
+    expect(rig.gesture).toBeNull();
+    rig.hold(null);
+    act(() => { useEmberStore.setState({ lastCelebration: "twirl" }); });
+    expect(rig.gesture).toBe("twirl");
+    rerender(<Ember state="working" rig={rig} />);
+    expect(flame().dataset.celebration).toBe("twirl");
   });
 
   it("waves once after a minute away, never on an ordinary focus change or a duplicate focus event", () => {
@@ -170,7 +183,7 @@ describe("Ember's live gestures", () => {
       window.dispatchEvent(new Event(yes ? "focus" : "blur"));
       tick(100);
     };
-    render(<LiveFlame state="idle" size="hero" active />);
+    render(<Ember state="idle" />);
     focus(false);
     tick(1000);
     focus(true);

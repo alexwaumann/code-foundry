@@ -1,38 +1,49 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { isPageAttended, isPageVisible, onPageStateChange } from "@/api/stream";
 import { workingThreads, type FlameState } from "@/lib/ember";
 import { isCelebration } from "@/lib/emberFinish";
 import { useEmberStore } from "@/stores/ember";
-import { Flame } from "./Flame";
+import { Flame, type FlameSize } from "./Flame";
 import { watchFlamePointer } from "./flamePointer";
 import type { GestureName } from "./rig/gestures";
-import { EmberRig } from "./rig/rig";
+import type { EmberRig } from "./rig/rig";
+import type { RigStatus } from "./rig/statuses";
 
 const LONG_RUN = 60_000;
 const workingPose = (gesture: GestureName | null) => gesture === "typing" || gesture === "focus" || gesture === "sneeze";
 const greeting = (gesture: GestureName) => gesture === "hello" || gesture === "boop" || gesture === "pet";
 
 /** Whether a gesture may play over a status. A change of status can always take the flame back. */
-function fits(gesture: GestureName, status: FlameState): boolean {
+function fits(gesture: GestureName, status: RigStatus): boolean {
   if (status === "attention") return greeting(gesture) || isCelebration(gesture);
   if (gesture === "stretch") return status === "idle";
   return status !== "idle" || !workingPose(gesture);
 }
 
-interface LiveFlameProps {
-  state: FlameState;
-  size: "pane" | "row" | "rail" | "header" | "hero";
-  active: boolean;
-  className?: string;
-  peek?: boolean;
+/** Ember in a place where a pointer can reach it. A gesture plays over the status
+ * on the rig's own clock, and nothing here renders for it. */
+export function LiveFlame({ rig, state, size }: { rig: EmberRig; state: FlameState; size: FlameSize }) {
+  const flame = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const el = flame.current;
+    if (!el) return;
+    return watchFlamePointer(el, rig, (asked, cue) => {
+      const now = rig.gesture;
+      if (isCelebration(now) || now === "dizzy") return;
+      // Someone who needs you has no time to be dizzy.
+      const kind = fits(asked, rig.status) ? asked : "boop";
+      // A tap always lands. A hand resting on Ember, or still rubbing, starts nothing over.
+      if (kind === "hello" && (now === "pet" || now === "boop")) return;
+      if (kind === now && kind !== "boop") return;
+      rig.play(kind, cue);
+    });
+  }, [rig]);
+  return <Flame ref={flame} rig={rig} state={state} size={size} />;
 }
 
-/** Only the foreground flame reacts. A gesture plays over the status on the
- * rig's own clock, and nothing here renders for it. */
-export function LiveFlame({ state, size, active, className, peek }: LiveFlameProps) {
-  const flame = useRef<HTMLSpanElement>(null);
-  const [rig] = useState(() => new EmberRig({ status: state, still: !active }));
-  const phase = !active ? "still" : state === "thinking" ? "working" : state;
+/** What Ember does by itself, wherever it is: once for the window's one rig. */
+export function EmberLife({ rig, state }: { rig: EmberRig; state: FlameState }) {
+  const phase = state === "thinking" ? "working" : state;
   const started = useRef<number | null>(null);
   const status = useRef(state);
 
@@ -42,20 +53,8 @@ export function LiveFlame({ state, size, active, className, peek }: LiveFlamePro
   }, [rig, state]);
 
   useEffect(() => {
-    const el = flame.current;
-    if (!active || !el) return;
-    const release = watchFlamePointer(el, rig, (asked, cue) => {
-      const now = rig.gesture;
-      if (isCelebration(now) || now === "dizzy") return;
-      // Someone who needs you has no time to be dizzy.
-      const kind = fits(asked, status.current) ? asked : "boop";
-      // A tap always lands. A hand resting on Ember, or still rubbing, starts nothing over.
-      if (kind === "hello" && (now === "pet" || now === "boop")) return;
-      if (kind === now && kind !== "boop") return;
-      rig.play(kind, cue);
-    });
     let away: number | null = null;
-    const unwatch = onPageStateChange(() => {
+    return onPageStateChange(() => {
       if (!isPageAttended()) {
         away ??= Date.now();
         return;
@@ -63,11 +62,9 @@ export function LiveFlame({ state, size, active, className, peek }: LiveFlamePro
       if (away !== null && Date.now() - away >= LONG_RUN && !isCelebration(rig.gesture) && fits("wave", status.current)) rig.play("wave");
       away = null;
     });
-    return () => { release(); unwatch(); };
-  }, [active, rig]);
+  }, [rig]);
 
   useEffect(() => {
-    if (!active || size === "hero") return;
     return useEmberStore.subscribe((now, before) => {
       if (now.lastCelebration !== before.lastCelebration) {
         if (now.lastCelebration) rig.play(now.lastCelebration);
@@ -84,7 +81,7 @@ export function LiveFlame({ state, size, active, className, peek }: LiveFlamePro
       const free = !current || workingPose(current) || current === "send" || current === "return";
       if (delta && free && current !== relay && fits(relay, status.current)) rig.play(relay);
     });
-  }, [active, rig, size]);
+  }, [rig]);
 
   useEffect(() => {
     if (phase !== "working") {
@@ -106,7 +103,7 @@ export function LiveFlame({ state, size, active, className, peek }: LiveFlamePro
     let sneezeAt = Date.now() + LONG_RUN * (1 + Math.random());
     function play() {
       const pose = Date.now() >= sneezeAt ? "sneeze" : next;
-      if (isPageVisible() && !rig.gesture) rig.play(pose);
+      if (isPageVisible() && !rig.gesture && !rig.busy) rig.play(pose);
       if (pose === "sneeze") sneezeAt = Date.now() + LONG_RUN * (2 + Math.random() * 2);
       else next = pose === "typing" ? "focus" : "typing";
       timer = setTimeout(play, 8500 + Math.random() * 8500);
@@ -114,6 +111,5 @@ export function LiveFlame({ state, size, active, className, peek }: LiveFlamePro
     let timer = setTimeout(play, 2200 + Math.random() * 1200);
     return () => { clearTimeout(timer); };
   }, [phase, rig]);
-
-  return <Flame ref={flame} rig={rig} state={state} size={size} className={className} still={!active} peek={peek} />;
+  return null;
 }

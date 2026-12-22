@@ -1,6 +1,6 @@
 /* Ember keeps its own colours in every theme, and stays alive with Reduce Motion
    on, all of it: add no reduced-motion rule for it (docs/notes/ember-flame.md). */
-.cf-flame, .cf-ember-welcome, .cf-ember-landing, .cf-ember-header, .cf-ember-requests {
+.cf-flame, .cf-ember-welcome, .cf-ember-header, .cf-ember-requests, .cf-ember-air, .cf-ember-coals {
   --cf-flame-tip: #ffad26;
   --cf-flame-orange: #ff7025;
   --cf-flame-red: #f83c27;
@@ -11,13 +11,13 @@
   --cf-flame-eye: #fff6c9;
   --cf-flame-cheek: #fc704c;
 }
-.cf-flame {
+.cf-flame, .cf-ember-place {
   position: relative;
   display: inline-block;
   flex: none;
   vertical-align: middle;
 }
-.cf-flame[data-size="row"] {
+:is(.cf-flame, .cf-ember-place)[data-size="row"] {
   width: 32px;
   height: 36px;
 }
@@ -25,7 +25,7 @@
   width: 22px;
   height: 25px;
 }
-.cf-flame[data-size="pane"] {
+:is(.cf-flame, .cf-ember-place)[data-size="pane"] {
   width: var(--ember-size, 56px);
   height: auto;
   aspect-ratio: 8 / 9;
@@ -34,7 +34,7 @@
   width: 42px;
   height: 47.25px;
 }
-.cf-flame[data-size="rail"] {
+:is(.cf-flame, .cf-ember-place)[data-size="rail"] {
   width: 18px;
   height: 20px;
 }
@@ -42,7 +42,11 @@
   width: 14px;
   height: 16px;
 }
-.cf-flame[data-size="hero"] {
+:is(.cf-flame, .cf-ember-place)[data-size="hero"] {
+  width: 64px;
+  height: 72px;
+}
+.cf-flame[data-size="air"] {
   width: 64px;
   height: 72px;
 }
@@ -54,6 +58,63 @@
   overflow: visible;
   pointer-events: none;
 }
+
+/* Where the one Ember is, was or will be (place/): the room stays, the flame comes and goes. */
+.cf-ember-place > .cf-flame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.cf-ember-coals {
+  position: absolute;
+  inset: auto 0 1px;
+  width: 100%;
+  overflow: visible;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity .25s;
+}
+.cf-ember-coals[data-lit] { opacity: 1; }
+.cf-ember-coals.tray {
+  position: relative;
+  inset: auto;
+  display: inline-block;
+  width: 64px;
+  height: 72px;
+}
+.cf-ember-coals .ash { fill: var(--cf-flame-coal); }
+.cf-ember-coals .coal { fill: color-mix(in srgb, var(--cf-flame-coal) 50%, var(--cf-flame-ink)); }
+.cf-ember-coals .ember {
+  fill: none;
+  stroke: var(--cf-flame-tip);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+
+/* What Ember flies on: over the panes and the sidebar, under the menus and dialogs (z-50). */
+.cf-ember-air {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  overflow: hidden;
+  pointer-events: none;
+}
+.cf-ember-air > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: var(--cf-flame-orange);
+}
+.cf-ember-air [data-tone="gold"] { fill: var(--cf-flame-gold); }
+.cf-ember-air > .body {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+}
+.cf-ember-air .cf-flame { display: block; }
 
 /* The art's fixed colours. What moves is written to it by the pose rig
    (rig/, docs/notes/ember-flame.md): no keyframes and no transitions here. */
@@ -126,11 +187,13 @@
   aspect-ratio: 8 / 9;
   transform: translateY(6px);
 }
-.cf-ember-welcome .perch .cf-flame {
+.cf-ember-welcome .perch .cf-ember-place {
   width: 100%;
   height: 100%;
-  pointer-events: auto;
 }
+.cf-ember-welcome .perch .cf-flame { pointer-events: auto; }
+/* The hands and stars are Ember's, so they come with it. */
+.cf-ember-welcome .perch:not(:has(.cf-flame)) :is(i, .hands) { visibility: hidden; }
 .cf-ember-welcome .perch::before {
   content: "";
   position: absolute;
@@ -193,17 +256,6 @@
   display: flex;
   position: relative;
   z-index: 10;
-}
-.cf-ember-landing i {
-  position: absolute;
-  pointer-events: none;
-  width: 4px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--cf-flame-orange);
-}
-.cf-ember-landing i:nth-of-type(even) {
-  background: var(--cf-flame-gold);
 }
 
 .cf-thread .dock:has(> .cf-ember-welcome) {
