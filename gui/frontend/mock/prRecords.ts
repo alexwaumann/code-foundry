@@ -22,7 +22,7 @@ function account(v: Json | undefined) {
 const someone = (login: unknown) => (login ? { login } : undefined);
 
 function rollupOf(c: Json | undefined) {
-  return { state: c?.state ?? "", total: num(c?.total), passed: num(c?.passed), failed: num(c?.failed), pending: num(c?.pending), skipped: num(c?.skipped) };
+  return { state: (c?.state ?? "") as string, total: num(c?.total), passed: num(c?.passed), failed: num(c?.failed), pending: num(c?.pending), skipped: num(c?.skipped) };
 }
 
 /** pluginsdk.CheckProvider: who reported a check. */
@@ -127,6 +127,23 @@ const reviewerOf = (r: Json) => ({
   state: r.state ?? "", submittedAt: r.submittedAt, requested: !!r.requested, stale: !!r.stale,
 });
 
+/** checksAppearWithin of commands_pr_checks.go. */
+export const CHECKS_APPEAR_WITHIN_MS = 120_000;
+
+export interface CountedChecks {
+  state?: string;
+  total: number;
+  items: readonly unknown[];
+}
+
+export const withoutChecks = (c: CountedChecks): boolean => !c.state && c.total === 0 && c.items.length === 0;
+
+/** ChecksMayAppearUntil: an open pull request without checks that changed (ms) moments ago may still get them. */
+export function mayAppear(c: CountedChecks, open: boolean, updated: number, now: number): { mayAppearUntil?: string } {
+  const until = updated + CHECKS_APPEAR_WITHIN_MS;
+  return withoutChecks(c) && open && updated && until > now ? { mayAppearUntil: new Date(until).toISOString().replace(".000Z", "Z") } : {};
+}
+
 /**
  * detailOf: the GitHub store's d as a page gets it. After a push, all of d's pull request is of
  * the commit before, while the rest of the app shows the new one: so now is pullRequest, and of
@@ -135,12 +152,17 @@ const reviewerOf = (r: Json) => ({
 export function detailOf(d: Json, now: Json) {
   const at = (d.pullRequest ?? {}) as Json;
   const commits = list(d.commits);
+  const checks = { ...rollupOf(at.checks as Json | undefined), items: list(d.checks).map(checkOf) };
+  const current = at.headSha === now.headSha;
   const permission = oneOf(d.viewerPermission, ["admin", "maintain", "write", "triage", "read"]);
   return {
     pullRequest: pullRequestOf(now),
     commit: {
-      sha: at.headSha, baseSha: at.baseSha, current: at.headSha === now.headSha,
-      checks: { ...rollupOf(at.checks as Json | undefined), items: list(d.checks).map(checkOf), more: !!d.checksTruncated, ...(d.fetchFailed ? {} : { error: d.lastError }) },
+      sha: at.headSha, baseSha: at.baseSha, current,
+      checks: {
+        ...checks, more: !!d.checksTruncated, ...(d.fetchFailed ? {} : { error: d.lastError }),
+        ...(current && mayAppear(checks, now.state === "open", Date.parse(typeof now.updatedAt === "string" ? now.updatedAt : "") || 0, Date.now())),
+      },
       commits: {
         items: commits.map((c) => ({ sha: c.sha, headline: c.headline, author: { login: c.authorLogin, name: c.authorName }, committedAt: c.committedAt })),
         more: num(d.commitCount) > commits.length, total: Math.max(num(d.commitCount), commits.length),

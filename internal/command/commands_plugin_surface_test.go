@@ -204,23 +204,19 @@ func TestPullRequestChecksText(t *testing.T) {
 		{"all", &v1.CheckRollup{State: success, Total: 1, Passed: 1}, []*v1.CheckRun{passed}, "success: 1 passed"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			b := &commandtest.PullRequestChecks{Res: &v1.GetPullRequestResponse{PullRequest: &v1.PullRequest{Checks: tt.counts}, Checks: tt.listed}}
+			pr := &v1.PullRequest{Checks: tt.counts, State: v1.PullRequestState_PULL_REQUEST_STATE_OPEN}
+			justOpened := strings.HasSuffix(tt.want, "yet: ")
+			if justOpened {
+				pr.UpdatedAt = timestamppb.Now()
+			}
+			b := &commandtest.PullRequestChecks{Res: &v1.GetPullRequestResponse{PullRequest: pr, Checks: tt.listed}}
 			reg := newRegistry()
 			if err := command.RegisterPullRequestChecks(reg); err != nil {
 				t.Fatal(err)
 			}
-			data := commandtest.WithData(reg).AnswerFunc("pr.checks", func(json.RawMessage) (any, error) {
+			commandtest.WithData(reg).AnswerFunc("pr.checks", func(json.RawMessage) (any, error) {
 				return command.ReadPullRequestChecks(t.Context(), b, "o/r", 7)
 			})
-			justOpened := strings.HasSuffix(tt.want, "yet: ")
-			if justOpened {
-				data.AnswerFunc("pr.get", func(args json.RawMessage) (any, error) {
-					if string(args) != `{"number":7,"repo":"o/r"}` {
-						t.Errorf("pr.get of %s", args)
-					}
-					return pageapi.PullRequest{State: "open", UpdatedAt: time.Now()}, nil
-				})
-			}
 			res, err := reg.Invoke(t.Context(), command.Context{}, "pr.checks", map[string]string{"repo": "o/r", "number": "7"})
 			if err != nil {
 				t.Fatal(err)
@@ -228,6 +224,9 @@ func TestPullRequestChecksText(t *testing.T) {
 			lines := strings.Split(res.Message, "\n")
 			if lines[1] != tt.want && (!justOpened || !strings.HasPrefix(lines[1], tt.want)) || (len(lines) > 2) != (len(tt.listed) > 0) {
 				t.Errorf("message:\n%s\nwant the line %q", res.Message, tt.want)
+			}
+			if js, _ := json.Marshal(res.JSON); strings.Contains(string(js), `"mayAppearUntil"`) != justOpened {
+				t.Errorf("json, which must agree with the text:\n%s", js)
 			}
 		})
 	}

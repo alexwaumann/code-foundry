@@ -37,7 +37,7 @@ import type { InvokeOut } from "../gitops";
 import { callerThread } from "../invoke";
 import { methodNames, methodWords, reviewVerdicts } from "../prDetail";
 import { linkOwner } from "../prTask";
-import { checkProvider } from "../prRecords";
+import { CHECKS_APPEAR_WITHIN_MS, checkProvider, mayAppear, withoutChecks, type CountedChecks } from "../prRecords";
 import { publicValue } from "../publicValue";
 import { linkedPullRequestMsg, type World } from "../world";
 import type { AreaCommands, AreaService } from "./area";
@@ -121,21 +121,16 @@ function checkOf(c: { id?: string; checkRunId?: bigint; workflowRunId?: bigint; 
   };
 }
 
-/**
- * "no checks", or that there are none yet when the pull request changed within two minutes
- * (commands_pr_checks.go noChecksLine; shortDuration of commands_agents.go).
- */
-export function noChecksLine(open: boolean, updated: number, now: number): string {
-  const s = Math.max(1, Math.floor((now - updated) / 1000));
-  if (!open || !updated || s >= 120) return "no checks";
-  const since = s < 60 ? `${String(s)}s` : `${String(Math.floor(s / 60))}m ${String(s % 60).padStart(2, "0")}s`;
-  return `no checks yet: the pull request changed ${since} ago, and GitHub can take a minute to list them`;
-}
-
-/** What the counts say, above the checks (commands_pr_checks.go countsLine). */
-export function countsLine(c: { state?: string; total: number; failed: number; pending: number; passed: number; skipped: number; items: readonly unknown[] }): string {
+/** What the counts say, above the checks (commands_pr_checks.go countsLine; shortDuration of commands_agents.go). */
+export function countsLine(c: CountedChecks & { failed: number; pending: number; passed: number; skipped: number; mayAppearUntil?: string }, now: number): string {
   const listed = c.items.length > 0;
-  if (!c.state && c.total === 0 && !listed) return "no checks";
+  if (withoutChecks(c)) {
+    const until = c.mayAppearUntil ? Date.parse(c.mayAppearUntil) : 0;
+    if (until <= now) return "no checks";
+    const s = Math.max(1, Math.floor((CHECKS_APPEAR_WITHIN_MS - (until - now)) / 1000));
+    const since = s < 60 ? `${String(s)}s` : `${String(Math.floor(s / 60))}m ${String(s % 60).padStart(2, "0")}s`;
+    return `no checks yet: the pull request changed ${since} ago, and GitHub can take a minute to list them`;
+  }
   const counts = (["failed", "pending", "passed", "skipped"] as const).filter((k) => c[k] > 0).map((k) => `${String(c[k])} ${k}`).join(", ");
   return `${c.state ?? "checks"}${counts ? `: ${counts}` : ""}${listed ? "" : " (not listed yet)"}`;
 }
@@ -162,24 +157,25 @@ function prChecks(world: World, a: Args): Promise<InvokeOut> {
   const headSha = res.pullRequest.headSha ?? "";
   const rollup = res.pullRequest.checks;
   const error = (res as { lastError?: string }).lastError ?? "";
+  const now = Date.now();
+  const updated = res.pullRequest.updatedAt;
+  const counted = {
+    ...(rollup?.state ? { state: publicValue(CheckRollupStateSchema, rollup.state) } : {}),
+    total: rollup?.total ?? 0, passed: rollup?.passed ?? 0, failed: rollup?.failed ?? 0, pending: rollup?.pending ?? 0, skipped: rollup?.skipped ?? 0,
+    items: checks.map(({ started: _s, ended: _e, ...c }) => Object.fromEntries(Object.entries(c).filter(([k, v]) => v !== "" || k === "name" || k === "status" || k === "provider"))),
+    more: res.checksTruncated,
+  };
   const json = {
     repo: slug,
     number,
     url,
     headSha,
-    checks: {
-      ...(rollup?.state ? { state: publicValue(CheckRollupStateSchema, rollup.state) } : {}),
-      total: rollup?.total ?? 0, passed: rollup?.passed ?? 0, failed: rollup?.failed ?? 0, pending: rollup?.pending ?? 0, skipped: rollup?.skipped ?? 0,
-      items: checks.map(({ started: _s, ended: _e, ...c }) => Object.fromEntries(Object.entries(c).filter(([k, v]) => v !== "" || k === "name" || k === "status" || k === "provider"))),
-      more: res.checksTruncated,
-    },
+    checks: { ...counted, ...mayAppear(counted, res.pullRequest.state === PullRequestState.OPEN, updated ? timestampMs(updated) : 0, now) },
     ...(res.fetchedAt ? { fetchedAt: goTime(res.fetchedAt as Timestamp) } : {}),
     ...(error ? { error } : {}),
   };
   const total = rollup?.total ?? 0;
-  const updated = res.pullRequest.updatedAt;
-  let counts = countsLine(json.checks);
-  if (counts === "no checks") counts = noChecksLine(res.pullRequest.state === PullRequestState.OPEN, updated ? timestampMs(updated) : 0, Date.now());
+  const counts = countsLine(json.checks, now);
   const incomplete = res.checksTruncated ? ` (incomplete: lists ${String(checks.length)}${total > checks.length ? ` of ${String(total)}` : ""} checks)` : "";
   let msg = `${slug}#${String(number)}${url ? ` ${url}` : ""}${error ? ` (cached; refresh failed: ${error})` : ""}${incomplete}\n${counts}`;
   if (checks.length > 0) {
