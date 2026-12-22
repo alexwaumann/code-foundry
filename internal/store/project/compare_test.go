@@ -55,6 +55,9 @@ func row(c CompareChange) string {
 	if c.Submodule {
 		s += " submodule"
 	}
+	if c.BaseMode != "" || c.HeadMode != "" {
+		s += " mode " + c.BaseMode + " " + c.HeadMode
+	}
 	return s
 }
 
@@ -243,6 +246,84 @@ func TestCompareWorktreePaths(t *testing.T) {
 	}
 	if c := f.compare(t, DiffSource{}, sourceWorking, "new-name.txt"); len(c.Files) != 1 || c.Files[0].OldPath != "old-name.txt" {
 		t.Errorf("a rename asked for by path lost its source: %+v", c.Files)
+	}
+}
+
+// A mode that changed is given with both, base first whichever way git was asked. A file that is
+// only on one side has no change of mode, and one that kept its mode says nothing of it.
+func TestCompareModes(t *testing.T) {
+	f := newCompareFixture(t)
+	mergeBase := DiffSource{Kind: SourceMergeBase}
+	at := func(name string) string { return filepath.Join(f.path, name) }
+	chmod := func(name string) {
+		t.Helper()
+		if err := os.Chmod(at(name), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	link := func(name string) {
+		t.Helper()
+		if err := errors.Join(os.RemoveAll(at(name)), os.Symlink("keep.txt", at(name))); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writeFile(t, at("alone.sh"), "x\n")
+	writeFile(t, at("edited.sh"), "x\n")
+	writeFile(t, at("moved.sh"), "1\n2\n3\n4\n5\n")
+	link("link")
+	writeFile(t, at("file"), "keep.txt\n")
+	git(t, f.path, "add", "alone.sh", "edited.sh", "moved.sh", "link", "file")
+	git(t, f.path, "commit", "-q", "-m", "modes")
+
+	chmod("alone.sh")
+	writeFile(t, at("edited.sh"), "y\n")
+	chmod("edited.sh")
+	git(t, f.path, "mv", "moved.sh", "run.sh")
+	chmod("run.sh")
+	if err := os.Remove(at("link")); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, at("link"), "now a file\n")
+	link("file")
+	writeFile(t, at("untracked.sh"), "u\n")
+	chmod("untracked.sh")
+
+	paths := []string{"alone.sh", "edited.sh", "moved.sh", "run.sh", "link", "file", "untracked.sh"}
+	there := []string{
+		"M alone.sh +0 -0 mode 100644 100755", "M edited.sh +1 -1 mode 100644 100755", "T file +1 -1 mode 100644 120000",
+		"T link +1 -1 mode 120000 100644", "R run.sh <- moved.sh +0 -0 mode 100644 100755", "? untracked.sh +1 -0",
+	}
+	back := []string{
+		"M alone.sh +0 -0 mode 100755 100644", "M edited.sh +1 -1 mode 100755 100644", "T file +1 -1 mode 120000 100644",
+		"T link +1 -1 mode 100644 120000", "R moved.sh <- run.sh +0 -0 mode 100755 100644", "D untracked.sh +0 -1",
+	}
+	compare := func(name string, base, head DiffSource, want []string) {
+		t.Helper()
+		if got := rows(f.compare(t, base, head, paths...).Files); !slices.Equal(got, want) {
+			t.Errorf("%s =\n  %s\nwant\n  %s", name, strings.Join(got, "\n  "), strings.Join(want, "\n  "))
+		}
+	}
+	compare("HEAD to working tree", sourceRef("HEAD"), sourceWorking, there)
+	compare("working tree to HEAD", sourceWorking, sourceRef("HEAD"), back)
+
+	// A new file on the branch: nothing had another mode at the merge base.
+	compare("merge base to working tree", mergeBase, sourceWorking, []string{
+		"A alone.sh +1 -0", "A edited.sh +1 -0", "A file +1 -0", "A link +1 -0", "A run.sh +5 -0", "? untracked.sh +1 -0",
+	})
+
+	git(t, f.path, "add", ".")
+	compare("HEAD to staged", sourceRef("HEAD"), sourceStaged, append(slices.Clone(there[:5]), "A untracked.sh +1 -0"))
+	git(t, f.path, "commit", "-q", "-m", "changed modes")
+	for range 2 { // the second is of the cache
+		compare("commit to commit", sourceRef("HEAD~1"), sourceRef("HEAD"), append(slices.Clone(there[:5]), "A untracked.sh +1 -0"))
+	}
+	compare("commit to commit, the other way", sourceRef("HEAD"), sourceRef("HEAD~1"), back)
+
+	// On both sides, though git has it as removed and untracked: its mode is not known.
+	git(t, f.path, "rm", "-q", "--cached", "alone.sh")
+	compare("removed from the index", sourceStaged, sourceWorking, []string{"? alone.sh +1 -0"})
+	if got := rows(f.compare(t, sourceRef("HEAD"), sourceWorking, "alone.sh").Files); !slices.Equal(got, []string{"M alone.sh +0 -0"}) {
+		t.Errorf("only in HEAD and on disk = %q", got)
 	}
 }
 
@@ -845,7 +926,7 @@ func TestParseCompareZ(t *testing.T) {
 		{"cut short after a raw header", raw("100644", "100644", "M"), []string{}},
 		{"only the stat changed: no numstat record", raw("100644", "100644", "M") + "t.txt\x00", []string{}},
 		{"only the stat changed, reversed", ":100644 100644 " + z40 + " " + a40 + " M\x00t.txt\x00", []string{}},
-		{"a mode change has no counts either", raw("100644", "100755", "M") + "run.sh\x000\t0\trun.sh\x00", []string{"M run.sh +0 -0"}},
+		{"a mode change has no counts either", raw("100644", "100755", "M") + "run.sh\x000\t0\trun.sh\x00", []string{"M run.sh +0 -0 mode 100644 100755"}},
 		{"a submodule with zeros stays", raw("160000", "160000", "M") + "sub\x00", []string{"M sub +0 -0 submodule"}},
 		{"both oids known, no counts", ":100644 100644 " + a40 + " " + a40 + " M\x00t.txt\x00", []string{"M t.txt +0 -0"}},
 	}

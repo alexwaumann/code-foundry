@@ -3173,7 +3173,11 @@ type CompareFile struct {
 	Deleted int32 `protobuf:"varint,5,opt,name=deleted,proto3" json:"deleted,omitempty"`
 	Binary  bool  `protobuf:"varint,6,opt,name=binary,proto3" json:"binary,omitempty"`
 	// A submodule on either side; the counts then mean nothing.
-	Submodule     bool `protobuf:"varint,7,opt,name=submodule,proto3" json:"submodule,omitempty"`
+	Submodule bool `protobuf:"varint,7,opt,name=submodule,proto3" json:"submodule,omitempty"`
+	// Git's modes ("100644", "100755" for an executable file, "120000" for a symlink) when the
+	// two sides have different ones. Empty when they do not, or when the file is on one side.
+	BaseMode      string `protobuf:"bytes,8,opt,name=base_mode,json=baseMode,proto3" json:"base_mode,omitempty"`
+	HeadMode      string `protobuf:"bytes,9,opt,name=head_mode,json=headMode,proto3" json:"head_mode,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3255,6 +3259,20 @@ func (x *CompareFile) GetSubmodule() bool {
 		return x.Submodule
 	}
 	return false
+}
+
+func (x *CompareFile) GetBaseMode() string {
+	if x != nil {
+		return x.BaseMode
+	}
+	return ""
+}
+
+func (x *CompareFile) GetHeadMode() string {
+	if x != nil {
+		return x.HeadMode
+	}
+	return ""
 }
 
 type CompareWorktreeResponse struct {
@@ -5359,7 +5377,7 @@ const file_codefoundry_v1_project_proto_rawDesc = "" +
 	"\x04path\x18\x02 \x01(\tR\x04path\x12.\n" +
 	"\x04base\x18\x03 \x01(\v2\x1a.codefoundry.v1.DiffSourceR\x04base\x12.\n" +
 	"\x04head\x18\x04 \x01(\v2\x1a.codefoundry.v1.DiffSourceR\x04head\x12\x14\n" +
-	"\x05paths\x18\x05 \x03(\tR\x05paths\"\xba\x01\n" +
+	"\x05paths\x18\x05 \x03(\tR\x05paths\"\xf4\x01\n" +
 	"\vCompareFile\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x19\n" +
 	"\bold_path\x18\x02 \x01(\tR\aoldPath\x12\x16\n" +
@@ -5367,7 +5385,9 @@ const file_codefoundry_v1_project_proto_rawDesc = "" +
 	"\x05added\x18\x04 \x01(\x05R\x05added\x12\x18\n" +
 	"\adeleted\x18\x05 \x01(\x05R\adeleted\x12\x16\n" +
 	"\x06binary\x18\x06 \x01(\bR\x06binary\x12\x1c\n" +
-	"\tsubmodule\x18\a \x01(\bR\tsubmodule\"\xdf\x03\n" +
+	"\tsubmodule\x18\a \x01(\bR\tsubmodule\x12\x1b\n" +
+	"\tbase_mode\x18\b \x01(\tR\bbaseMode\x12\x1b\n" +
+	"\thead_mode\x18\t \x01(\tR\bheadMode\"\xdf\x03\n" +
 	"\x17CompareWorktreeResponse\x121\n" +
 	"\x05files\x18\x01 \x03(\v2\x1b.codefoundry.v1.CompareFileR\x05files\x12\x1c\n" +
 	"\ttruncated\x18\x02 \x01(\bR\ttruncated\x12\x1f\n" +

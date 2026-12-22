@@ -9,8 +9,9 @@ import type { FileRow } from "./files";
 
 /** The list's rows, in the diff's order (a pull request has no conflicts to put first). */
 export function prFileRows(model: PrDiffModel): FileRow[] {
-  return model.files.map(
-    (f): FileRow => ({
+  return model.files.map((f): FileRow => {
+    const { prevMode: from, mode: to } = f.fileDiff;
+    return {
       key: `f:${f.path}`,
       dir: f.dir,
       name: f.name,
@@ -22,8 +23,9 @@ export function prFileRows(model: PrDiffModel): FileRow[] {
       submodule: false,
       conflict: false,
       oldPath: f.prevPath,
-    }),
-  );
+      ...(from && to && from !== to && { mode: { from, to } }),
+    };
+  });
 }
 
 /** The counts the list and the files control show: every file the diff holds. */

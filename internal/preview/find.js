@@ -269,7 +269,9 @@
       const height = Math.min(rect.height, box.clientHeight);
       if (down && (rect.top < top - 1 || rect.top + height > top + box.clientHeight + 1 || (clear && covered(el, rect.left + rect.width / 2, rect.top + rect.height / 2)))) box.scrollTo({ top: scrollTop + rect.top - top - box.clientHeight / 3, behavior: "instant" });
       const pad = Math.min(24, box.clientWidth / 8);
-      if (across && (rect.left < left || rect.right > left + box.clientWidth - pad) && rect.left !== left + pad) box.scrollTo({ left: scrollLeft + (rect.width < box.clientWidth / 2 ? rect.left - left - box.clientWidth / 2 : rect.left - left - pad), behavior: "instant" });
+      // A column that stays at the left takes its width from what is in view, which the page says as for any scrolling.
+      const start = left + (parseFloat(style.scrollPaddingLeft) || 0);
+      if (across && (rect.left < start || rect.right > left + box.clientWidth - pad) && rect.left !== start + pad) box.scrollTo({ left: scrollLeft + (rect.width < box.clientWidth / 2 ? rect.left - left - box.clientWidth / 2 : rect.left - start - pad), behavior: "instant" });
       moved ||= Math.abs(box.scrollTop - scrollTop) >= 1 || Math.abs(box.scrollLeft - scrollLeft) >= 1;
     };
     for (let at = /** @type {Element | null} */ (el); at && at !== page && at !== document.documentElement; at = above(at)) into(at);

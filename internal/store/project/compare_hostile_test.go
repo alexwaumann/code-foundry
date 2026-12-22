@@ -773,7 +773,11 @@ func TestCompareStatDirtyFiles(t *testing.T) {
 				t.Fatal(err)
 			}
 			slices.SortFunc(list, func(a, b CompareChange) int { return strings.Compare(a.Path, b.Path) })
-			want := []string{"M b.bin +0 -0 binary", "M empty.txt +0 -0", "M t.txt +1 -1"}
+			mode := "100644 100755"
+			if c.base.Kind == SourceWorkingTree {
+				mode = "100755 100644"
+			}
+			want := []string{"M b.bin +0 -0 binary", "M empty.txt +0 -0 mode " + mode, "M t.txt +1 -1"}
 			if got := rows(list); !slices.Equal(got, want) {
 				t.Errorf("= %q, want %q", got, want)
 			}

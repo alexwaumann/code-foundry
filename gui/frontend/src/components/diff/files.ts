@@ -1,4 +1,4 @@
-import type { CompareFileSidesView, CompareFileView, CompareSideView, CompareSource, CompareView } from "@/api/compare";
+import type { CompareFileSidesView, CompareFileView, CompareSideView, CompareSource, CompareView, ModeChange } from "@/api/compare";
 import { splitPath } from "@/lib/path";
 import { plainPath } from "@/lib/plainText";
 
@@ -21,13 +21,18 @@ export interface FileRow {
   conflict: boolean;
   /** A rename's or copy's source; "" otherwise. */
   oldPath: string;
+  /** Only when it changed. */
+  mode?: ModeChange;
 }
+
+/** What became of the file's mode, in a sentence, which says whether it can be executed. Undefined when that is the same. */
+export const modeChange = ({ mode }: Pick<FileRow, "mode">): string | undefined => mode && `Its mode changed from ${mode.from} to ${mode.to}.`;
 
 /** The list's rows: conflicted files first, then the daemon's order. */
 export function buildFileRows(files: readonly CompareFileView[]): FileRow[] {
   const rows = files.map((f): FileRow => {
     const [dir, name] = splitPath(f.path);
-    return { key: `f:${f.path}`, dir, name, path: f.path, status: f.status, added: f.added, deleted: f.deleted, binary: f.binary, submodule: f.submodule, conflict: f.status === "U", oldPath: f.oldPath };
+    return { key: `f:${f.path}`, dir, name, path: f.path, status: f.status, added: f.added, deleted: f.deleted, binary: f.binary, submodule: f.submodule, conflict: f.status === "U", oldPath: f.oldPath, ...(f.mode && { mode: f.mode }) };
   });
   // Array.prototype.sort is stable: the rest keep their order.
   return rows.sort((a, b) => Number(b.conflict) - Number(a.conflict));

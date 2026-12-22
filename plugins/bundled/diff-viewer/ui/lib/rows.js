@@ -24,13 +24,12 @@ export function step(files, path, by) {
     const at = files.findIndex((file) => file.path === path);
     return files[at < 0 ? 0 : at + by];
 }
-/** Why a file whose contents did not change is listed, where that is known: a patch says it, and Git lists a modified file for nothing else. */
-export function besideContents({ status, patch, added, deleted, truncated }) {
-    if (patch !== undefined) {
-        const [, from, to] = /^old mode (\d+)\r?\nnew mode (\d+)/m.exec(patch) ?? [];
-        return from && to && `Its mode changed from ${from} to ${to}.`;
-    }
-    return status === "modified" && !added && !deleted && !truncated ? "Something else about the file changed, such as its permissions." : undefined;
+/** What became of the file's mode, which says whether it can be executed. */
+export const modeChange = ({ baseMode, headMode }) => baseMode && headMode && `Its mode changed from ${baseMode} to ${headMode}.`;
+/** Why a file whose contents did not change is listed, where that is known: Git lists a modified file for nothing else. */
+export function besideContents(file) {
+    const { status, patch, added, deleted, truncated } = file;
+    return modeChange(file) ?? (patch === undefined && status === "modified" && !added && !deleted && !truncated ? "Something else about the file changed." : undefined);
 }
 export const ROW = 30;
 /** How many rows the list has above the diff, and how few are no list. */

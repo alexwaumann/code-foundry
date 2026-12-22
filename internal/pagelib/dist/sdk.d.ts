@@ -692,6 +692,9 @@ declare module "@cf/internal/pagelib/Diff" {
       /** Where it was, if it was renamed or copied. */
       oldPath?: string;
       status?: FileChange;
+      /** Git's modes of the two sides, if they differ: "100644" and "100755" for a file that became executable. */
+      baseMode?: string;
+      headMode?: string;
       /** Lines, shown until the diff itself is there to count. */
       added?: number;
       deleted?: number;
@@ -2891,6 +2894,10 @@ declare module "@cf/internal/pagelib/operations" {
       binary: boolean;
       /** A repository inside the checkout. Its text is the commit it is at. */
       submodule: boolean;
+      /** Git's mode of the base side, if the head side has another one: 100644 is a file, 100755 an executable one, 120000 a symlink, 160000 a repository. Left out with headMode if the mode did not change, or if one side does not have the file. */
+      baseMode?: string;
+      /** The same of the head side. */
+      headMode?: string;
       /** Give it to git.file as etag, with the base source and oldPath, or path without one. It stays the same until that side of this file changes. */
       baseEtag: string;
       /** The same for the head source and path. */

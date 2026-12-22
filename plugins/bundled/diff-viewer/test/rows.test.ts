@@ -46,11 +46,13 @@ test("the first changed line", () => {
 });
 
 test("a file whose contents are the same is listed for something else", () => {
-  const patch = "diff --git a/run.sh b/run.sh\nold mode 100644\nnew mode 100755\n";
-  expect(besideContents({ path: "bin/run.sh", status: "modified", patch })).toBe("Its mode changed from 100644 to 100755.");
+  const mode = { baseMode: "100644", headMode: "100755" };
+  const said = "Its mode changed from 100644 to 100755.";
+  expect(besideContents({ path: "bin/run.sh", status: "modified", patch: "", ...mode })).toBe(said);
+  expect(besideContents({ path: "bin/run.sh", status: "modified", added: 0, deleted: 0, ...mode })).toBe(said);
   expect(besideContents({ path: "empty", status: "added", patch: "diff --git a/empty b/empty\nnew file mode 100644\n" })).toBeUndefined();
   const file = { path: "bin/run.sh", status: "modified", added: 0, deleted: 0 } as const;
-  expect(besideContents(file)).toContain("permissions");
+  expect(besideContents(file)).toBe("Something else about the file changed.");
   // Their contents did change: past the first MiB, or between the list and the read.
   for (const more of [{ truncated: true }, { added: 1 }, { status: "conflicted" }] as const) expect(besideContents({ ...file, ...more })).toBeUndefined();
 });

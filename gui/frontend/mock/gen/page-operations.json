@@ -1330,6 +1330,16 @@
           "type": "boolean"
         },
         {
+          "name": "baseMode",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "headMode",
+          "type": "string",
+          "optional": true
+        },
+        {
           "name": "baseEtag",
           "type": "string"
         },

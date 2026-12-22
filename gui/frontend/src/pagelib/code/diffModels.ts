@@ -55,14 +55,19 @@ export interface DiffEntry {
 const hasContents = (file: DiffFile) => !file.binary && (file.patch !== undefined || file.base !== undefined && file.head !== undefined);
 
 function sameContents(a: DiffFile, b: DiffFile): boolean {
-  return a === b || (a.path === b.path && a.oldPath === b.oldPath && a.status === b.status && !a.binary === !b.binary && a.patch === b.patch && a.base === b.base && a.head === b.head);
+  return a === b || (a.path === b.path && a.oldPath === b.oldPath && a.status === b.status && !a.binary === !b.binary && a.baseMode === b.baseMode && a.headMode === b.headMode && a.patch === b.patch && a.base === b.base && a.head === b.head);
 }
+
+/** What became of a file's mode, as in "100644 → 100755". Null if it is the same. */
+export const modeOf = ({ baseMode, headMode }: { baseMode?: string | undefined; headMode?: string | undefined }): string | null => (baseMode && headMode && baseMode !== headMode ? `${baseMode} → ${headMode}` : null);
 
 /** A file whose sides are the same, or that has no lines. */
 function nothingIn(file: DiffFile): string {
   if (file.status === "renamed" || file.status === "copied") return "Contents unchanged";
   if (file.base === null) return "Empty file";
   if (file.head === null) return "Was empty";
+  const mode = modeOf(file);
+  if (mode) return `Mode ${mode}`;
   return "No changes in the contents";
 }
 

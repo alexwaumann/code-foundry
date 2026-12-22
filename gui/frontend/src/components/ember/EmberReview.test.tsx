@@ -120,6 +120,15 @@ describe("review from an Ember result", () => {
     expect(await dialog.findByText("No changes in this working tree")).toBeTruthy();
   });
 
+  it.each([["alone", "", "review-mode-only"], ["with an edit", "M", "review-mode"]])("says that a file's mode changed, %s", async (_name, status, testId) => {
+    const text = { ...absent, present: true, text: "x\n" };
+    const files = [{ ...image("run.sh"), status: "M", binary: false, mode: { from: "100644", to: "100755" } }];
+    vi.mocked(compareWorktree).mockResolvedValue({ ...empty, files, totalFiles: 1 });
+    vi.mocked(getCompareFile).mockResolvedValue({ error: "", status, old: text, new: status ? { ...text, text: "y\n" } : text });
+    show();
+    expect((await open().findByTestId(testId)).textContent).toContain("Its mode changed from 100644 to 100755.");
+  });
+
   it("reads only an explicit pair from the list against its pinned base and never renders a truncated image", async () => {
     const files = [image("app.after.png"), image("app.before.png"), image("other.png")];
     vi.mocked(compareWorktree).mockResolvedValue({ ...empty, files, totalFiles: 3 });

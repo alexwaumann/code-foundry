@@ -242,6 +242,8 @@ type ComparedFile struct {
 	Deleted   int        `json:"deleted"`
 	Binary    bool       `json:"binary"`
 	Submodule bool       `json:"submodule" doc:"A repository inside the checkout. Its text is the commit it is at."`
+	BaseMode  string     `json:"baseMode,omitempty" doc:"Git's mode of the base side, if the head side has another one: 100644 is a file, 100755 an executable one, 120000 a symlink, 160000 a repository. Left out with headMode if the mode did not change, or if one side does not have the file."`
+	HeadMode  string     `json:"headMode,omitempty" doc:"The same of the head side."`
 	BaseEtag  string     `json:"baseEtag" doc:"Give it to git.file as etag, with the base source and oldPath, or path without one. It stays the same until that side of this file changes."`
 	HeadEtag  string     `json:"headEtag" doc:"The same for the head source and path."`
 }

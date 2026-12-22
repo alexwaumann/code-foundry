@@ -23,6 +23,13 @@ describe("cutPatch", () => {
     expect(found.map(({ patch }) => patch).join("")).toBe(git);
   });
 
+  it("has both modes of a file whose mode changed, and of no other", async () => {
+    const patch = "diff --git a/a.sh b/a.sh\nold mode 100644\nnew mode 100755\ndiff --git a/b.sh b/b.sh\nnew file mode 100755\nindex 0..1\n--- /dev/null\n+++ b/b.sh\n@@ -0,0 +1 @@\n+x\n";
+    const [a, b] = await files(patch);
+    expect(a).toMatchObject({ path: "a.sh", baseMode: "100644", headMode: "100755" });
+    expect(b).not.toHaveProperty("headMode");
+  });
+
   it("reads a patch that git did not write", async () => {
     expect(await files("Only in b: c\n--- a.txt\t2026-01-01\n+++ b.txt\t2026-01-02\n@@ -1 +1 @@\n-x\n+y\n--- /dev/null\n+++ c.txt\n@@ -0,0 +1 @@\n+z\n")).toMatchObject([
       { path: "b.txt", status: "modified", added: 1, deleted: 1 }, { path: "c.txt", status: "added", added: 1 },

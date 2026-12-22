@@ -133,8 +133,8 @@ export const ownReads: Readonly<Record<string, Answer>> = {
     const sum = (key: "added" | "deleted") => hidden.reduce((n, f) => n + f[key], 0);
     return {
       base: resolved({ kind: "merge-base" }, c.base?.sha, c.baseRef), head: resolved({ kind: "working-tree" }, c.head?.sha, c.baseRef),
-      items: c.files.filter((f) => !hidden.includes(f)).map(({ path, oldPath, status, added, deleted, binary, submodule }) => ({
-        path, oldPath, status: CHANGES[status] ?? "modified", added, deleted, binary, submodule,
+      items: c.files.filter((f) => !hidden.includes(f)).map(({ path, oldPath, status, added, deleted, binary, submodule, baseMode, headMode }) => ({
+        path, oldPath, status: CHANGES[status] ?? "modified", added, deleted, binary, submodule, ...(baseMode && { baseMode, headMode }),
       })),
       totals: { files: c.totalFiles - hidden.length, added: c.totalAdded - sum("added"), deleted: c.totalDeleted - sum("deleted") },
       more: c.truncated, skippedNames: c.skippedNames, refusedFiles: hidden.length, error: c.error,

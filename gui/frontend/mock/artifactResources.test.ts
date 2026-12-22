@@ -360,7 +360,7 @@ it("compares a checkout for a page and refuses what changed since", async () => 
   if (!project) throw new Error("no project");
   const rows = [
     { path: "README.md", status: "M", added: 3, deleted: 1, uncommitted: true },
-    { path: "src/app.ts", oldPath: "src/main.ts", status: "R" },
+    { path: "src/app.ts", oldPath: "src/main.ts", status: "R", baseMode: "100644", headMode: "100755" },
     { path: "aaa.txt", status: "?", added: 1, uncommitted: true },
   ];
   const files = world.files = new MockFiles(at => at === worktree ? { projectId: project.id, baseRef: "origin/main", files: rows } : undefined);
@@ -374,6 +374,7 @@ it("compares a checkout for a page and refuses what changed since", async () => 
   const all = await read<GitComparison>("git.compare");
   expect(all.items.map(f => [f.path, f.status])).toEqual([["README.md", "modified"], ["aaa.txt", "untracked"], ["src/app.ts", "renamed"]]);
   expect(all).toMatchObject({ base: { kind: "merge-base", ref: "origin/main" }, head: { kind: "working-tree" }, totals: { files: 3, added: 4, deleted: 1 }, unmatchedPaths: [] });
+  expect(all.items.map(f => [f.baseMode, f.headMode])).toEqual([[undefined, undefined], [undefined, undefined], ["100644", "100755"]]);
   expect(all.base.commit).toMatch(/^[0-9a-f]{40}$/);
   for (const f of all.items) {
     const sides = [{ source: { kind: "merge-base" }, path: f.oldPath ?? f.path, etag: f.baseEtag }, { source: { kind: "working-tree" }, path: f.path, etag: f.headEtag }];

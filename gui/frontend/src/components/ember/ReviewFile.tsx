@@ -4,7 +4,7 @@ import { getCompareFile, type CompareFileSidesView, type CompareSideView, type C
 import type { DiffSelection } from "@/components/code/CodeDiff";
 import { useCompared } from "@/components/code/useCompared";
 import { DiffCode } from "@/components/diff/DiffFile";
-import type { FileRow } from "@/components/diff/files";
+import { modeChange, type FileRow } from "@/components/diff/files";
 import { FileHeader } from "@/components/files/FileHeader";
 import { FileEmptyState, FileLoading, NoticeBar } from "@/components/files/states";
 import { useBlobSrc } from "@/components/files/useBlobSrc";
@@ -34,6 +34,8 @@ export function ReviewFile(props: FileProps) {
   const image = isReviewImage(file) && sides && (pair || sides.old.binary || sides.new.binary || sides.old.truncated || sides.new.truncated);
   const before = pair?.[0].path ?? (file.oldPath || file.path);
   const after = pair?.[1].path ?? file.path;
+  const changed = !!sides?.status && (sides.old.present || sides.new.present);
+  const became = modeChange(file);
   const both = image && sides.old.present && sides.new.present;
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
@@ -48,13 +50,16 @@ export function ReviewFile(props: FileProps) {
           </RadioGroup>
         )}
       />
+      {!error && changed && became && <NoticeBar testId="review-mode">{became}</NoticeBar>}
       {error ? (
         <FileEmptyState icon={TriangleAlert} heading="Cannot read the diff" detail={error} testId="review-file-error">
           <Button variant="outline" size="sm" onClick={read.reload}>Retry</Button>
         </FileEmptyState>
       ) : !sides ? (
         <FileLoading />
-      ) : !sides.status || (!sides.old.present && !sides.new.present) ? (
+      ) : !changed && became ? (
+        <FileEmptyState icon={FileDiff} heading="No changes in the contents" detail={became} testId="review-mode-only" />
+      ) : !changed ? (
         <FileEmptyState icon={FileDiff} heading="This file has no changes now" detail="Refresh the comparison to update the file list." testId="review-unchanged" />
       ) : image ? (
         <div className="@container min-h-0 flex-1 overflow-auto bg-cf-surface-sunken/50" tabIndex={0}>

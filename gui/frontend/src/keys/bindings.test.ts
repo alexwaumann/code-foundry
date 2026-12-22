@@ -1128,6 +1128,17 @@ describe("inPalette", () => {
       expect(inPalette(cmd({ name: "thread.unread" }))).toBe(want);
     }
   });
+
+  it("thread.stop-waiting not in Ember's chat, whatever the list fetched before said", () => {
+    useUiStore.setState({ selection: { kind: "thread", id: "s1" } });
+    for (const [over, want] of [
+      [{}, true],
+      [{ resident: "ember" }, false],
+    ] as const) {
+      useThreadsStore.setState({ byId: { s1: thread("s1", over) }, order: ["s1"] });
+      expect(inPalette(cmd({ name: "thread.stop-waiting" }))).toBe(want);
+    }
+  });
 });
 
 describe("the find chords, by where the keyboard is", () => {

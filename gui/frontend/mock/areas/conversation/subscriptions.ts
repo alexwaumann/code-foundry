@@ -1663,7 +1663,13 @@ export function subscriptionCommands(world: World): CommandEntry[] {
       },
     }),
     verb("thread.stop-waiting", {
-      when: (ctx) => Boolean(ctx?.activeThreadId),
+      // canStopWaiting: in a window, not for the resident thread.
+      when: (ctx) => {
+        if (!ctx?.activeThreadId) return false;
+        if (!ctx.activeView) return true;
+        const t = world.threads.get(ctx.activeThreadId);
+        return t !== undefined && !t.resident;
+      },
       confirmIf: (_ctx, a) => shellsOf(world, a.id ?? "").length > 0,
       confirm: (_ctx, a) => stopWaitingConfirm(shellsOf(world, a.id ?? "")),
       confirmBind: (_ctx, a, asked) => {

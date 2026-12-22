@@ -170,7 +170,7 @@ func comparedFiles(list []project.CompareChange) []pageapi.ComparedFile {
 	for i, f := range list {
 		out[i] = pageapi.ComparedFile{
 			Path: f.Path, OldPath: f.OldPath, Status: fileChange(f.Status), Added: f.Added, Deleted: f.Deleted,
-			Binary: f.Binary, Submodule: f.Submodule, BaseEtag: sideRevision(f.BaseRevision), HeadEtag: sideRevision(f.HeadRevision),
+			Binary: f.Binary, Submodule: f.Submodule, BaseMode: f.BaseMode, HeadMode: f.HeadMode, BaseEtag: sideRevision(f.BaseRevision), HeadEtag: sideRevision(f.HeadRevision),
 		}
 	}
 	return out

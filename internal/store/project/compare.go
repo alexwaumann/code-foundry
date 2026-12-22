@@ -50,6 +50,8 @@ const (
 	hashBatch = 256
 	// submoduleMode is a gitlink's mode, in `git diff --raw` and `git ls-files -s`.
 	submoduleMode = "160000"
+	// noMode is the mode `git diff --raw` prints for a side without the file.
+	noMode = "000000"
 	// objectsMissing is the answer for a partial clone without an object it needs: guarded
 	// fetches nothing.
 	objectsMissing = "this comparison needs objects that are not on this machine: this is a partial clone, and a comparison does not fetch"
@@ -119,6 +121,10 @@ type CompareChange struct {
 	Added, Deleted int
 	Binary         bool
 	Submodule      bool
+	// BaseMode and HeadMode are git's modes of a file whose mode differs ("100644" and
+	// "100755", a file that became executable), "" for one that has the same on both sides or
+	// is on one alone.
+	BaseMode, HeadMode string
 	// BaseRevision and HeadRevision are the sides' FileVersion.Revision, "" for a side
 	// without the file. Only CheckoutReader.Compare sets them.
 	BaseRevision, HeadRevision string
@@ -497,6 +503,9 @@ func parseCompareZ(out []byte) []CompareChange {
 				continue
 			}
 			c := CompareChange{Status: f[4][:1], Path: toks[i+1], Submodule: f[0] == ":"+submoduleMode || f[1] == submoduleMode, unread: statOnlyOID(f), baseOID: rawOID(f[2]), headOID: rawOID(f[3])}
+			if from, to := strings.TrimPrefix(f[0], ":"), f[1]; from != to && from != noMode && to != noMode {
+				c.BaseMode, c.HeadMode = from, to
+			}
 			i += 2
 			if (c.Status == "R" || c.Status == "C") && i < len(toks) {
 				c.OldPath, c.Path = c.Path, toks[i]

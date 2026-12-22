@@ -1,6 +1,7 @@
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import type { DiffFile } from "../Diff";
 import { DiffModels, FOLDED_OVER } from "./diffModels";
+import { noteOf, wordsOf } from "./fileRow";
 
 const file = (path: string, base: string | null, head: string | null, more: Partial<DiffFile> = {}): DiffFile => ({ path, status: "modified", base, head, ...more });
 const entry = (models: DiffModels, id: string) => models.get().find((one) => one.id === id);
@@ -19,6 +20,23 @@ describe("DiffModels", () => {
       ["c.txt", 0, 0, "No changes in the contents"], ["pic.png", undefined, undefined, undefined], ["p.txt", 1, 1, null],
       ["q.txt", 0, 0, "Nothing here reads as a diff"], ["later.txt", undefined, undefined, undefined],
     ]);
+  });
+
+  it("says of each file that its mode changed, once", () => {
+    const mode = { baseMode: "100644", headMode: "100755" };
+    const patch = "diff --git a/p.txt b/p.txt\nold mode 100644\nnew mode 100755\n";
+    const models = new DiffModels();
+    models.update([
+      file("alone.txt", "x\n", "x\n", mode), file("edited.txt", "x\n", "y\n", mode), file("moved.txt", "x\n", "x\n", { status: "renamed", oldPath: "old.txt", ...mode }),
+      file("tool", null, null, { binary: true, ...mode }), { path: "p.txt", patch }, { path: "q.txt", patch: `${patch}--- a/p.txt\n+++ b/p.txt\n@@ -1 +1 @@\n-x\n+y\n` }, file("same.txt", "x\n", "y\n"),
+    ]);
+    expect(models.get().map((one) => [one.id, wordsOf(one), noteOf(one)])).toEqual([
+      ["alone.txt", "", "Mode 100644 → 100755"], ["edited.txt", "mode 100644 → 100755", null], ["moved.txt", "renamed, mode 100644 → 100755", "Contents unchanged"],
+      ["tool", "mode 100644 → 100755", "Binary file"], ["p.txt", "", "Mode 100644 → 100755"], ["q.txt", "mode 100644 → 100755", null], ["same.txt", "", null],
+    ]);
+    // Back to the mode it had: the contents are the same ones, what is said of them is not.
+    models.update([file("alone.txt", "x\n", "x\n")]);
+    expect(models.get().map(noteOf)).toEqual(["No changes in the contents"]);
   });
 
   it("keeps the entry of a file that is the same, and its diff when only the file's other fields are others", () => {
