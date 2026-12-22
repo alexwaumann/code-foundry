@@ -9,8 +9,9 @@ import (
 	"strings"
 )
 
-// report posts a finished sweep: the commit status, the main-red issue, and on green the
-// tip release. GitHub's side is best effort: what failed is logged, and the sweep counts.
+// report posts a finished sweep: the commit status and the main-red issue, and on green
+// names the commit whose tip release is due. GitHub's side is best effort: what failed is
+// logged, and the sweep counts.
 func (s *sweeper) report(ctx context.Context, st *state, r *result) error {
 	if r.Green {
 		return s.green(ctx, st, r)
@@ -59,12 +60,7 @@ func (s *sweeper) green(ctx context.Context, st *state, r *result) error {
 	}
 	st.Green = r.SHA
 	if s.cfg.Release {
-		if _, err := s.x.out(ctx, "", "", "gh", "workflow", "run", "release.yml", "--repo", s.cfg.Repo, "--ref", "main",
-			"-f", "channel=tip", "-f", "commit="+r.SHA); err != nil {
-			s.logf("starting the tip release of %s: %v", short(r.SHA), err)
-		} else {
-			s.logf("started the tip release of %s", short(r.SHA))
-		}
+		st.wantRelease(r.SHA) // the tick starts it (tendRelease)
 	}
 	return nil
 }

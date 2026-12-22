@@ -33,8 +33,9 @@ func (s *sweeper) git(ctx context.Context, args ...string) (string, error) {
 	return s.x.out(ctx, s.cfg.Work, "", "git", args...)
 }
 
-// tick sweeps the branch's newest commit when it is due (or always, with force), then
-// tells the coordinator of it if it has not been told.
+// tick sweeps the branch's newest commit when it is due (or always, with force), then sees
+// to the tip release of the newest green one and tells the coordinator of the sweep if it
+// has not been told.
 func (s *sweeper) tick(ctx context.Context, force bool) error {
 	l, err := lock(s.cfg)
 	if err != nil {
@@ -60,6 +61,12 @@ func (s *sweeper) tick(ctx context.Context, force bool) error {
 		st.Last = r
 		if err := st.save(s.cfg); err != nil {
 			return err
+		}
+	}
+	if s.cfg.Release {
+		st.adoptRelease()
+		if err := s.tendRelease(ctx, st); err != nil {
+			s.logf("the tip release of %s (looked at again next tick): %v", short(st.Release.SHA), err)
 		}
 	}
 	if s.cfg.Agents {
@@ -180,7 +187,8 @@ func (s *sweeper) post(ctx context.Context, sha, state, desc, url string) {
 	}
 }
 
-// show is `sweep status`: where everything is, the last sweep and the fix in flight.
+// show is `sweep status`: where everything is, the last sweep, the newest green commit's
+// tip release and the coordinator.
 func (s *sweeper) show() error {
 	st, err := loadState(s.cfg)
 	if err != nil {
@@ -200,6 +208,9 @@ func (s *sweeper) show() error {
 	}
 	if st.Green != "" {
 		fmt.Fprintf(w, "green    %s\n", short(st.Green))
+	}
+	if st.Release != nil {
+		fmt.Fprintf(w, "release  %s %s\n", short(st.Release.SHA), st.Release.describe())
 	}
 	if st.Coordinator != nil {
 		fmt.Fprintf(w, "coord    %q %s (told of %s)\n", s.cfg.coordinatorTitle(), st.Coordinator.ID, short(st.Told))
