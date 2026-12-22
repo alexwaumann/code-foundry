@@ -48,37 +48,36 @@ func ownedPlugin() pluginsdk.Plugin {
 			"create": call(func(ctx context.Context, h *pluginsdk.Host, p json.RawMessage) (any, error) {
 				var c pluginsdk.ThreadCreateParams
 				_ = json.Unmarshal(p, &c)
-				return h.CreateThread(ctx, c)
+				res, err := h.CreateThread(ctx, c)
+				return res.ThreadID, err
 			}),
 			"send": call(func(ctx context.Context, h *pluginsdk.Host, p json.RawMessage) (any, error) {
 				var c pluginsdk.ThreadSendParams
 				_ = json.Unmarshal(p, &c)
-				return "sent", h.SendThread(ctx, c.ID, c.Text)
+				return "sent", h.SendThread(ctx, c)
 			}),
 			"archive": call(func(ctx context.Context, h *pluginsdk.Host, p json.RawMessage) (any, error) {
 				var c pluginsdk.ThreadRef
 				_ = json.Unmarshal(p, &c)
-				return "archived", h.ArchiveThread(ctx, c.ID)
+				return "archived", h.ArchiveThread(ctx, c)
 			}),
 			"threads": call(func(ctx context.Context, h *pluginsdk.Host, _ json.RawMessage) (any, error) { return h.Threads(ctx) }),
 			"term": call(func(ctx context.Context, h *pluginsdk.Host, p json.RawMessage) (any, error) {
 				var c pluginsdk.TerminalCreateParams
 				_ = json.Unmarshal(p, &c)
-				return h.CreateTerminal(ctx, c)
+				res, err := h.CreateTerminal(ctx, c)
+				return res.TerminalID, err
 			}),
 			"termclose": call(func(ctx context.Context, h *pluginsdk.Host, p json.RawMessage) (any, error) {
 				var c pluginsdk.TerminalRef
 				_ = json.Unmarshal(p, &c)
-				return "closed", h.CloseTerminal(ctx, c.ID)
+				return "closed", h.CloseTerminal(ctx, c)
 			}),
 			"terms": call(func(ctx context.Context, h *pluginsdk.Host, _ json.RawMessage) (any, error) { return h.Terminals(ctx) }),
 			"termread": call(func(ctx context.Context, h *pluginsdk.Host, p json.RawMessage) (any, error) {
 				var c pluginsdk.TerminalReadParams
 				_ = json.Unmarshal(p, &c)
-				if c.Scrollback {
-					return h.ReadTerminalWith(ctx, c.ID, pluginsdk.ReadTerminalOptions{Scrollback: true, MaxBytes: c.MaxBytes})
-				}
-				return h.ReadTerminal(ctx, c.ID, c.MaxBytes)
+				return h.ReadTerminal(ctx, c)
 			}),
 			"exits": func(context.Context, *pluginsdk.Host, pluginsdk.CommandRequest) (pluginsdk.CommandResult, error) {
 				exitsMu.Lock()

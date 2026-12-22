@@ -140,6 +140,12 @@ func (m *Manager) wakeSubscription(s WakeSub) pluginsdk.WakeSubscription {
 	return pluginsdk.WakeSubscription{ID: s.ID, Source: s.Source, Args: maps.Clone(s.Args), Context: uctx, Repeat: s.Repeat}
 }
 
+// wakeFireParams is a WakeFire with the payload as the plugin wrote it.
+type wakeFireParams struct {
+	pluginsdk.WakeFire
+	Payload json.RawMessage `json:"payload"`
+}
+
 // wakeFire serves wake/fire. An attached notification (notify.go) is checked before the
 // wake goes and routed after it: a normal one is raised only when no subscribed thread
 // got the wake, a time-sensitive one always.
@@ -148,7 +154,7 @@ func (a *actor) wakeFire(ctx context.Context, params json.RawMessage) (any, erro
 	if sink == nil {
 		return nil, notServed(pluginsdk.MethodWakeFire)
 	}
-	p, err := decodeParams[pluginsdk.WakeFire](pluginsdk.MethodWakeFire, params)
+	p, err := decodeParams[wakeFireParams](pluginsdk.MethodWakeFire, params)
 	if err != nil {
 		return nil, err
 	}

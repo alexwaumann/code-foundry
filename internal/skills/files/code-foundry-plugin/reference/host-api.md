@@ -3,9 +3,9 @@
 {{cf.provenance}}
 
 Every handler gets `h *pluginsdk.Host`. Each method is one protocol call, open to every
-enabled plugin. Requests take a context: pass the handler's `ctx`
-(it ends when the call it serves ends) or your own with a timeout. `SetContext`, `Toast`,
-`ToastIn` and `ToastWith` are notifications: no context, and their error only says the message could
+enabled plugin. It takes a context and the call's params struct, and returns the call's result
+struct. Pass the handler's `ctx` (it ends when the call it serves ends) or your own with a
+timeout. `SetContext` and `Toast` are notifications: their error only says the message could
 not be sent (a refusal shows in the plugin's log).
 
 ## Identity and logging
@@ -27,28 +27,31 @@ not be sent (a refusal shows in the plugin's log).
 ## Invoke: run a Code Foundry command
 
 ```go
-res, err := h.Invoke(ctx, "thread.send", map[string]string{"text": "The deploy failed: …"},
-	pluginsdk.UiContext{ThreadID: threadID})
+res, err := h.Invoke(ctx, pluginsdk.InvokeParams{
+	Command: "thread.send",
+	Args:    map[string]string{"text": "The deploy failed: …"},
+	Context: pluginsdk.UiContext{ThreadID: threadID},
+})
 ```
 
 - Any command works but the host's `plugin.<verb>` management ones. The list of commands and their positional args:
   `reference/host-commands.md` (thread and view ones: `host-commands-thread-view.md`); every
   flag of one: `code-foundry help <command>`.
-- `args` are the command's arg names (its flags) as strings; booleans "true"/"false".
-  The context (`UiContext{ThreadID, ProjectID, WorktreePath, TerminalID, WorkspaceID}`)
+- `Args` are the command's arg names (its flags) as strings; booleans "true"/"false".
+  `Context` (`UiContext{ThreadID, ProjectID, WorktreePath, TerminalID, WorkspaceID}`)
   is what "the active thread" etc. means to the command: pass the thread the user is
   looking at (from `req.Context` or `SurfaceOpen.Context`).
 - The result: `res.Message` (what the CLI would print), `res.JSON` (what `--json` prints:
   decode it), `res.ExitCode`. The host logs each call as `plugin:<name>`.
 - A command that asks the user first (destructive ones; shown with `--yes`) fails with
-  -32003 `CodeConfirmationRequired`. Two other calls say what becomes of the question:
-  `h.InvokeAsk(...)` hands it to the GUI, which shows the command's own confirm
-  dialog; it answers at once, with `res.Asked` set (`Windows` is how many app windows are
-  open), and fails like Invoke when no window is open. Learn the outcome by watching what the command
+  -32003 `CodeConfirmationRequired`. `Confirm` says what becomes of the question:
+  `pluginsdk.ConfirmAsk` hands it to the GUI, which shows the command's own confirm
+  dialog; the call answers at once, with `res.Asked` set (`Windows` is how many app windows are
+  open), and fails as without `Confirm` when no window is open. Learn the outcome by watching what the command
   changes (`reads.md`): a "no" changes nothing.
-  `h.InvokeYes(...)` answers it, as the CLI's `--yes` does, and the command runs at once.
+  `pluginsdk.ConfirmYes` answers it, as the CLI's `--yes` does, and the command runs at once.
 - **When to say yes**: the user took a clear step for exactly this already, such as your
-  button that says "Merge now", or told the plugin not to ask. Otherwise use InvokeAsk, so
+  button that says "Merge now", or told the plugin not to ask. Otherwise use `ConfirmAsk`, so
   the app's dialog says what is about to happen. The same yes goes on a notification's
   button (`Confirm: pluginsdk.ConfirmYes`). It answers the command's own question and no
   other: a second one, about uncommitted work that a removal would delete, fails with -32003
@@ -100,7 +103,7 @@ res, err := h.Notify(ctx, pluginsdk.Notification{
 		pluginsdk.OpenAction("Logs", runURL),
 	},
 })
-gone, err := h.WithdrawNotification(ctx, "deploy-prod") // what it reported is over
+_, err = h.WithdrawNotification(ctx, pluginsdk.NotificationWithdraw{Key: "deploy-prod"}) // what it reported is over
 ```
 
 - A notification goes in the bell in the app's top bar: one list, the same in every space.
@@ -126,8 +129,8 @@ gone, err := h.WithdrawNotification(ctx, "deploy-prod") // what it reported is o
   not; `Resolves` overrides. Dismiss, Snooze and the thread's link are the host's, on
   every card: never add them.
 - **Open the panel on an item**: the button runs the plugin's own command, which selects
-  the item in its view state and calls `h.Invoke(ctx, "plugin.<name>.show.<surface>",
-  map[string]string{"focus": "true"}, pluginsdk.UiContext{ThreadID: id})`. The example's `notify.go` does it.
+  the item in its view state and invokes `plugin.<name>.show.<surface>` with `focus: "true"` in the
+  context of the thread. The example's `notify.go` does it.
 - **The host raises the arrival toast**, with the buttons, when a notification arrives:
   never toast for a notification.
 - **About a thread**: set `Thread`, a key of your own per
@@ -146,14 +149,9 @@ gone, err := h.WithdrawNotification(ctx, "deploy-prod") // what it reported is o
 ## SetContext: facts for when clauses
 
 ```go
-_ = h.SetContext(pluginsdk.ContextParams{Key: "failing", Value: true, Thread: id})    // gh-actions.failing on that thread
-_ = h.SetContext(pluginsdk.ContextParams{Key: "signed-in", Value: true})                // global
-_ = h.SetContext(pluginsdk.ContextParams{Key: "failing", Value: nil, Thread: id})     // remove
-// The same, typed:
-_ = h.SetContextBool("failing", true, pluginsdk.ForThread(id))
-_ = h.SetContextBool("signed-in", true)
-_ = h.ClearContext("failing", pluginsdk.ForThread(id))
-// also SetContextString, SetContextInt, SetContextStrings; pluginsdk.ForProject(id)
+_ = h.SetContext(ctx, pluginsdk.ContextParams{Key: "failing", Value: true, Thread: id}) // gh-actions.failing on that thread
+_ = h.SetContext(ctx, pluginsdk.ContextParams{Key: "signed-in", Value: true})           // global
+_ = h.SetContext(ctx, pluginsdk.ContextParams{Key: "failing", Thread: id})              // no value: remove
 ```
 
 - Readable in every `when` clause as `<plugin>.<key>`: the thread's value, else the
@@ -326,17 +324,18 @@ found" rather than caching that it exists. Test it with plugintest's
 
 ## Toasts
 
-`h.Toast(pluginsdk.ToastInfo, "Rerun started")` shows a short message in the app's
-toaster (bottom right), in every window, the text as its title.
-`h.ToastIn(instance, level, text)` shows the same toast only to whoever has that
-instance on screen: not inside the surface. The plugin's name is not on a toast, so the
-text has to say what it is about.
+```go
+_ = h.Toast(ctx, pluginsdk.ToastParams{Level: pluginsdk.ToastInfo, Text: "Rerun started"})
+```
+
+shows a short message in the app's toaster (bottom right), in every window, `Text` as its
+title. With `Instance` only whoever has that instance on screen sees it, in the toaster too
+and not inside the surface. The plugin's name is not on a toast, so the text has to say what
+it is about.
 Levels: `ToastSuccess`, `ToastInfo`, `ToastWarning`, `ToastError`;
 each tints the card. For a message that should stay with the surface, put it in the model.
 
-`h.ToastWith(pluginsdk.ToastParams{Instance, Level, Text, Description})` adds a
-description: `Text` is the title and the description goes under it, with or without an
-instance. Keep the text short, it is the title
+`Description` goes under the title. Keep the text short, it is the title
 ("Note saved", "Build #42 queued again"); the detail goes in the description ("On build
 #41"). Text up to 200 characters, description up to 500, at most one toast a second per
 plugin (more are dropped). A command's `Message` is toasted anyway when it runs from the
@@ -348,7 +347,8 @@ the result lands elsewhere: "Sent to the thread") or for background work that fi
 
 ## Elsewhere
 
-`h.UpdatePage`: `pages.md`.
+`h.UpdatePage`: `pages.md`. From a goroutine that outlives its handler, give it a context of its own
+(`context.Background()`: the call gives up after 10 seconds by itself).
 `pluginsdk.Read`, `pluginsdk.Watch` (the app's data): `reads.md`.
-`h.FireWake`, `h.FireWakeNotify`: `wakes.md`. `h.CreateThread`, `h.CreateTerminal`: `owned.md`.
+`h.FireWake`: `wakes.md`. `h.CreateThread`, `h.CreateTerminal`: `owned.md`.
 

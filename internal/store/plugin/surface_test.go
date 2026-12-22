@@ -41,7 +41,6 @@ type panel struct {
 	inst string
 	mu   sync.Mutex
 	n    int
-	got  string
 }
 
 // said is a page that says text where a test reads it: the SurfaceView's JSON.
@@ -53,11 +52,11 @@ func said(text string, actions ...string) pluginsdk.Page {
 	return p
 }
 
-func (p *panel) show() error {
+func (p *panel) show(ctx context.Context) error {
 	p.mu.Lock()
-	page := said(fmt.Sprintf("count %d; got %s", p.n, p.got), "inc", "flood", "fail", "hang", "exit", "companion")
+	page := said(fmt.Sprintf("count %d", p.n), "inc", "flood", "fail", "hang", "exit")
 	p.mu.Unlock()
-	return p.h.UpdatePage(p.inst, page)
+	return p.h.UpdatePage(ctx, p.inst, page)
 }
 
 func (p *panel) Act(ctx context.Context, act pluginsdk.SurfaceAct) error {
@@ -74,7 +73,7 @@ func (p *panel) Act(ctx context.Context, act pluginsdk.SurfaceAct) error {
 			p.mu.Lock()
 			p.n = 1000 + i
 			p.mu.Unlock()
-			if err := p.show(); err != nil {
+			if err := p.show(ctx); err != nil {
 				return err
 			}
 		}
@@ -90,7 +89,7 @@ func (p *panel) Act(ctx context.Context, act pluginsdk.SurfaceAct) error {
 	case "exit": // the plugin stops while it has the act
 		os.Exit(3)
 	}
-	return p.show()
+	return p.show(ctx)
 }
 
 func (p *panel) Visibility(v bool) { p.h.Log().Info("visibility", "instance", p.inst, "visible", v) }
@@ -114,8 +113,8 @@ func (still) Close(pluginsdk.CloseReason)                     {}
 
 func surfacePlugin() pluginsdk.Plugin {
 	setCtx := func(v any) pluginsdk.CommandFunc {
-		return func(_ context.Context, h *pluginsdk.Host, req pluginsdk.CommandRequest) (pluginsdk.CommandResult, error) {
-			return pluginsdk.CommandResult{Message: "ok"}, h.SetContext(pluginsdk.ContextParams{Key: "on", Value: v, Thread: req.Context.ThreadID})
+		return func(ctx context.Context, h *pluginsdk.Host, req pluginsdk.CommandRequest) (pluginsdk.CommandResult, error) {
+			return pluginsdk.CommandResult{Message: "ok"}, h.SetContext(ctx, pluginsdk.ContextParams{Key: "on", Value: v, Thread: req.Context.ThreadID})
 		}
 	}
 	return pluginsdk.Plugin{
@@ -126,15 +125,15 @@ func surfacePlugin() pluginsdk.Plugin {
 			"on":  setCtx(true),
 			"off": setCtx(nil),
 			"ask": func(ctx context.Context, h *pluginsdk.Host, _ pluginsdk.CommandRequest) (pluginsdk.CommandResult, error) {
-				res, err := h.InvokeAsk(ctx, "thread.archive", nil, pluginsdk.UiContext{ThreadID: "s-1"})
+				res, err := h.Invoke(ctx, pluginsdk.InvokeParams{Command: "thread.archive", Context: pluginsdk.UiContext{ThreadID: "s-1"}, Confirm: pluginsdk.ConfirmAsk})
 				res.JSON, _ = json.Marshal(res.Asked)
 				return res.CommandResult, err
 			},
-			"toast": func(_ context.Context, h *pluginsdk.Host, req pluginsdk.CommandRequest) (pluginsdk.CommandResult, error) {
+			"toast": func(ctx context.Context, h *pluginsdk.Host, req pluginsdk.CommandRequest) (pluginsdk.CommandResult, error) {
 				if d := req.Arg("description"); d != "" {
-					return pluginsdk.CommandResult{}, h.ToastWith(pluginsdk.ToastParams{Instance: req.Arg("instance"), Level: pluginsdk.ToastSuccess, Text: "Saved", Description: d})
+					return pluginsdk.CommandResult{}, h.Toast(ctx, pluginsdk.ToastParams{Instance: req.Arg("instance"), Level: pluginsdk.ToastSuccess, Text: "Saved", Description: d})
 				}
-				return pluginsdk.CommandResult{}, h.ToastIn(req.Arg("instance"), pluginsdk.ToastError, "boom")
+				return pluginsdk.CommandResult{}, h.Toast(ctx, pluginsdk.ToastParams{Instance: req.Arg("instance"), Level: pluginsdk.ToastError, Text: "boom"})
 			},
 			"hold-open": func(context.Context, *pluginsdk.Host, pluginsdk.CommandRequest) (pluginsdk.CommandResult, error) {
 				openGate.mu.Lock()
@@ -171,22 +170,22 @@ func surfacePlugin() pluginsdk.Plugin {
 				}
 				p := &panel{h: h, inst: open.Instance}
 				h.Log().Info("open", "instance", open.Instance, "thread", open.Context.ThreadID, "project", open.Context.ProjectID, "facts", len(open.Facts))
-				return p, p.show()
+				return p, p.show(ctx)
 			},
-			"gated": func(_ context.Context, h *pluginsdk.Host, open pluginsdk.SurfaceOpen) (pluginsdk.Surface, error) {
-				return still{}, h.UpdatePage(open.Instance, said("gated"))
+			"gated": func(ctx context.Context, h *pluginsdk.Host, open pluginsdk.SurfaceOpen) (pluginsdk.Surface, error) {
+				return still{}, h.UpdatePage(ctx, open.Instance, said("gated"))
 			},
-			"checks": func(_ context.Context, h *pluginsdk.Host, open pluginsdk.SurfaceOpen) (pluginsdk.Surface, error) {
+			"checks": func(ctx context.Context, h *pluginsdk.Host, open pluginsdk.SurfaceOpen) (pluginsdk.Surface, error) {
 				facts, _ := json.Marshal(map[string]any{"facts": open.Facts, "repo": open.Context.Repo, "number": open.Context.Number})
-				return still{}, h.UpdatePage(open.Instance, said(string(facts)))
+				return still{}, h.UpdatePage(ctx, open.Instance, said(string(facts)))
 			},
 			"silent": func(context.Context, *pluginsdk.Host, pluginsdk.SurfaceOpen) (pluginsdk.Surface, error) {
 				return still{}, nil
 			},
 			// Shows its view, then takes a while to answer surface/open.
-			"slowopen": func(_ context.Context, h *pluginsdk.Host, o pluginsdk.SurfaceOpen) (pluginsdk.Surface, error) {
+			"slowopen": func(ctx context.Context, h *pluginsdk.Host, o pluginsdk.SurfaceOpen) (pluginsdk.Surface, error) {
 				p := &panel{h: h, inst: o.Instance}
-				if err := p.show(); err != nil {
+				if err := p.show(ctx); err != nil {
 					return nil, err
 				}
 				time.Sleep(300 * time.Millisecond)
@@ -688,7 +687,7 @@ func TestAsyncChecksFact(t *testing.T) {
 	e.facts.mu.Unlock()
 }
 
-func TestInvokeAskAndToasts(t *testing.T) {
+func TestInvokeAskedAndToasts(t *testing.T) {
 	e := newSurfEnv(t, nil)
 	r, err := e.invoke("plugin.surf.ask", nil, command.Context{})
 	if err != nil || !strings.Contains(r.Message, "asked the user to confirm thread.archive") {

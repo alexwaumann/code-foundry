@@ -25,14 +25,15 @@ func notifier(opened *[]string) pluginsdk.Plugin {
 			return pluginsdk.CommandResult{JSON: js}, err
 		},
 		"withdraw": func(ctx context.Context, h *pluginsdk.Host, req pluginsdk.CommandRequest) (pluginsdk.CommandResult, error) {
-			gone, err := h.WithdrawNotification(ctx, req.Arg("key"))
-			if gone {
+			res, err := h.WithdrawNotification(ctx, pluginsdk.NotificationWithdraw{Key: req.Arg("key")})
+			if res.Withdrawn {
 				return pluginsdk.CommandResult{Message: "gone"}, err
 			}
 			return pluginsdk.CommandResult{Message: "none"}, err
 		},
 		"fire": func(ctx context.Context, h *pluginsdk.Host, req pluginsdk.CommandRequest) (pluginsdk.CommandResult, error) {
-			r, err := h.FireWakeNotify(ctx, "done", nil, "done", nil, note(req))
+			n := note(req)
+			r, err := h.FireWake(ctx, pluginsdk.WakeFire{Source: "done", Title: "done", Notification: &n})
 			js, _ := json.Marshal(r)
 			return pluginsdk.CommandResult{JSON: js}, err
 		},

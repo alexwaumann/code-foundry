@@ -86,7 +86,8 @@ func (h *Host) WakeSubscriptions() []pluginsdk.WakeSubscription {
 	return slices.Clone(h.wakes.subs)
 }
 
-// WakeFires returns the plugin's wake/fire calls (refused ones too).
+// WakeFires returns the plugin's wake/fire calls (refused ones too). The Payload of each is
+// its JSON, a json.RawMessage.
 func (h *Host) WakeFires() []pluginsdk.WakeFire {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -105,11 +106,16 @@ func (h *Host) handleWakes(_ context.Context, method string, params json.RawMess
 	if method != pluginsdk.MethodWakeFire {
 		return nil, false, nil
 	}
-	f, err := decode[pluginsdk.WakeFire](params)
+	sent, err := decode[struct {
+		pluginsdk.WakeFire
+		Payload json.RawMessage `json:"payload"`
+	}](params)
 	if err != nil {
 		return nil, true, err
 	}
-	err = h.checkFire(f)
+	f := sent.WakeFire
+	f.Payload = sent.Payload
+	err = h.checkFire(f, sent.Payload)
 	if err == nil {
 		err = h.checkFireNote(f.Notification)
 	}
@@ -143,7 +149,7 @@ func (h *Host) handleWakes(_ context.Context, method string, params json.RawMess
 }
 
 // checkFire refuses a fire the host would.
-func (h *Host) checkFire(f pluginsdk.WakeFire) error {
+func (h *Host) checkFire(f pluginsdk.WakeFire, payload json.RawMessage) error {
 	invalid := func(format string, a ...any) error {
 		return pluginsdk.NewError(pluginsdk.CodeInvalidParams, "wake/fire: "+format, a...)
 	}
@@ -153,9 +159,9 @@ func (h *Host) checkFire(f pluginsdk.WakeFire) error {
 		return invalid("title is one line, required")
 	case utf8.RuneCountInString(title) > pluginsdk.MaxWakeTitle:
 		return invalid("title longer than %d characters", pluginsdk.MaxWakeTitle)
-	case len(f.Payload) > pluginsdk.MaxWakePayload:
-		return invalid("payload of %d bytes (at most %d)", len(f.Payload), pluginsdk.MaxWakePayload)
-	case len(f.Payload) > 0 && !json.Valid(f.Payload):
+	case len(payload) > pluginsdk.MaxWakePayload:
+		return invalid("payload of %d bytes (at most %d)", len(payload), pluginsdk.MaxWakePayload)
+	case len(payload) > 0 && !json.Valid(payload):
 		return invalid("payload is not JSON")
 	}
 	if h.opts.Wakes == nil {

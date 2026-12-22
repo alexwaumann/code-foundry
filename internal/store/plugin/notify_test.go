@@ -47,11 +47,12 @@ func notesPlugin() pluginsdk.Plugin {
 			return answer(h.Notify(ctx, note(req)))
 		},
 		"withdraw": func(ctx context.Context, h *pluginsdk.Host, req pluginsdk.CommandRequest) (pluginsdk.CommandResult, error) {
-			gone, err := h.WithdrawNotification(ctx, req.Arg("key"))
-			return answer(gone, err)
+			res, err := h.WithdrawNotification(ctx, pluginsdk.NotificationWithdraw{Key: req.Arg("key")})
+			return answer(res.Withdrawn, err)
 		},
 		"fire": func(ctx context.Context, h *pluginsdk.Host, req pluginsdk.CommandRequest) (pluginsdk.CommandResult, error) {
-			return answer(h.FireWakeNotify(ctx, req.Arg("source"), nil, "done", nil, note(req)))
+			n := note(req)
+			return answer(h.FireWake(ctx, pluginsdk.WakeFire{Source: req.Arg("source"), Title: "done", Notification: &n}))
 		},
 		"open": func(_ context.Context, _ *pluginsdk.Host, req pluginsdk.CommandRequest) (pluginsdk.CommandResult, error) {
 			return msg("opened " + req.Arg("item"))

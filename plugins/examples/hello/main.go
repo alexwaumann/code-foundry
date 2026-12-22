@@ -52,8 +52,8 @@ func plugin() pluginsdk.Plugin {
 		OnWakeUnsubscribed: func(_ context.Context, h *pluginsdk.Host, u pluginsdk.WakeUnsubscribed) { ticks.unsubscribed(h, u) },
 		// After a start's replay: hello keeps its ticks in memory, so there is nothing saved
 		// to prune; a plugin that saves subscriptions drops those not replayed here.
-		OnWakeArmed: func(_ context.Context, h *pluginsdk.Host, count int) {
-			h.Log().Info("wake subscriptions replayed", "count", count)
+		OnWakeArmed: func(_ context.Context, h *pluginsdk.Host, a pluginsdk.WakeArmed) {
+			h.Log().Info("wake subscriptions replayed", "count", a.Count)
 		},
 		Init: func(ctx context.Context, h *pluginsdk.Host) error {
 			h.Log().Info("hello is up", "host", h.HostVersion(), "data_dir", h.DataDir(), "dev", h.Dev())
@@ -145,7 +145,9 @@ func send(ctx context.Context, h *pluginsdk.Host, req pluginsdk.CommandRequest) 
 	if err != nil {
 		return pluginsdk.CommandResult{}, err
 	}
-	res, err := h.Invoke(ctx, "thread.send", map[string]string{"text": req.Arg("text")}, pluginsdk.UiContext{ThreadID: id})
+	res, err := h.Invoke(ctx, pluginsdk.InvokeParams{
+		Command: "thread.send", Args: map[string]string{"text": req.Arg("text")}, Context: pluginsdk.UiContext{ThreadID: id},
+	})
 	if err != nil {
 		return pluginsdk.CommandResult{}, fmt.Errorf("thread.send: %w", err)
 	}
@@ -173,12 +175,12 @@ func recall(ctx context.Context, h *pluginsdk.Host, _ pluginsdk.CommandRequest) 
 }
 
 // unpin withdraws the pinned surface from a thread (the hello.pinned context fact).
-func unpin(_ context.Context, h *pluginsdk.Host, req pluginsdk.CommandRequest) (pluginsdk.CommandResult, error) {
+func unpin(ctx context.Context, h *pluginsdk.Host, req pluginsdk.CommandRequest) (pluginsdk.CommandResult, error) {
 	id, err := threadArg(req)
 	if err != nil {
 		return pluginsdk.CommandResult{}, err
 	}
-	if err := h.ClearContext("pinned", pluginsdk.ForThread(id)); err != nil {
+	if err := h.SetContext(ctx, pluginsdk.ContextParams{Key: "pinned", Value: nil, Thread: id}); err != nil {
 		return pluginsdk.CommandResult{}, err
 	}
 	return pluginsdk.CommandResult{Message: "unpinned from " + id}, nil
@@ -204,11 +206,11 @@ func mark(ctx context.Context, h *pluginsdk.Host, req pluginsdk.CommandRequest) 
 	}
 	level := req.Arg("level")
 	if level == "none" {
-		gone, err := h.WithdrawNotification(ctx, markKey(id))
+		res, err := h.WithdrawNotification(ctx, pluginsdk.NotificationWithdraw{Key: markKey(id)})
 		if err != nil {
 			return pluginsdk.CommandResult{}, fmt.Errorf("mark: %w", err)
 		}
-		if !gone {
+		if !res.Withdrawn {
 			return pluginsdk.CommandResult{Message: "no mark on " + id}, nil
 		}
 		return pluginsdk.CommandResult{Message: "withdrew the mark on " + id}, nil
@@ -229,5 +231,8 @@ func openDemo(ctx context.Context, h *pluginsdk.Host, req pluginsdk.CommandReque
 	if err != nil {
 		return pluginsdk.CommandResult{}, err
 	}
-	return h.Invoke(ctx, "plugin.hello.show.demo", map[string]string{"focus": "true"}, pluginsdk.UiContext{ThreadID: id})
+	res, err := h.Invoke(ctx, pluginsdk.InvokeParams{
+		Command: "plugin.hello.show.demo", Args: map[string]string{"focus": "true"}, Context: pluginsdk.UiContext{ThreadID: id},
+	})
+	return res.CommandResult, err
 }

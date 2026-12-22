@@ -108,10 +108,10 @@ first. An error from the factory or from `Act` is shown to the user
 | Method | Kind | Params → result | SDK |
 |---|---|---|---|
 | `log` | notification | `{level: debug\|info\|warn\|error, msg, attrs}` | `h.Log()` (slog) |
-| `host/invoke` | request | `{command, args, context, confirm: never\|ask\|yes}` → `CommandResult`, with `asked: {windows}` when the user is asked first | `Invoke`, `InvokeAsk`, `InvokeYes` |
+| `host/invoke` | request | `{command, args, context, confirm: never\|ask\|yes}` → `CommandResult`, with `asked: {windows}` when the user is asked first | `Invoke` |
 | `secret/get` / `set` / `delete` / `list` | request | `{key}` → `{value, found}`; `{key, value}`; `{key}`; → `[{key, updatedAt}]` | `h.Secrets()` |
 | `view/update` | request | `{instance, view: Page}` → `{version}` | `UpdatePage` |
-| `view/toast` | notification | `{instance?, level: success\|info\|warning\|error, text, description?}`: text is the title | `Toast`, `ToastIn`, `ToastWith` |
+| `view/toast` | notification | `{instance?, level: success\|info\|warning\|error, text, description?}`: text is the title | `Toast` |
 | `context/set` | notification | `{key, value, thread? \| project?}` | `SetContext` |
 | `data/read` | request | `{resource, args, select}` → `{data}` (`reads.md`) | `Read` |
 | `data/watch` / `unwatch` | request | `{resource, args, select}` → `{watch}`; `{watch}` → `{}` | `Watch` |
@@ -121,8 +121,8 @@ first. An error from the factory or from `Act` is shown to the user
 | `thread/send` / `archive` / `list` | request | `{id, text}`; `{id}`; `{}` → `[PluginThread]` | `SendThread`, `ArchiveThread`, `Threads` |
 | `terminal/create` | request | `{argv, cwd, env, name}` → `{terminalId}` | `CreateTerminal` |
 | `terminal/close` / `list` | request | `{id}`; `{}` → `[PluginTerminal]` | `CloseTerminal`, `Terminals` |
-| `terminal/read` | request | `{id, maxBytes, scrollback}` → `{text, truncated, lines}`: its screen as plain text, with `scrollback` the scrollback and the screen; no trailing newline, `lines` counted | `ReadTerminal`, `ReadTerminalWith` |
-| `wake/fire` | request | `{source, match, title, payload, notification?}` → `{delivered, notification?}`: an attached notification is raised only when no thread got the wake, unless time-sensitive (its outcome is `routed` when not raised) | `FireWake`, `FireWakeNotify` |
+| `terminal/read` | request | `{id, maxBytes, scrollback}` → `{text, truncated, lines}`: its screen as plain text, with `scrollback` the scrollback and the screen; no trailing newline, `lines` counted | `ReadTerminal` |
+| `wake/fire` | request | `{source, match, title, payload, notification?}` → `{delivered, notification?}`: an attached notification is raised only when no thread got the wake, unless time-sensitive (its outcome is `routed` when not raised) | `FireWake` |
 | `notification/post` | request | `{key?, level?, timeSensitive?, title, body?, thread?, showAt?, actions?}` → `{id, key, outcome, status}` | `Notify` |
 | `notification/withdraw` | request | `{key}` → `{withdrawn}` | `WithdrawNotification` |
 
@@ -142,7 +142,7 @@ a line in the plugin's log.
 | -32603 | `CodeInternal` | any other error, a panic |
 | -32001 | `CodePermissionDenied` | the call is never open to a plugin (a `plugin.<verb>` management command) |
 | -32002 | `CodeUnavailable` | not available in that context (the message says why), an archived thread |
-| -32003 | `CodeConfirmationRequired` | the command asks the user first (`data.message`); use `InvokeAsk`, or `InvokeYes` (`host-api.md`). With `data.args`, only those arguments answer it |
+| -32003 | `CodeConfirmationRequired` | the command asks the user first (`data.message`); send `confirm: ask`, or `yes` (`host-api.md`). With `data.args`, only those arguments answer it |
 | -32004 | `CodeNotFound` | no such command, surface, instance or thread |
 | -32005 | `CodeRateLimited` | too fast (notifications, toasts) |
 

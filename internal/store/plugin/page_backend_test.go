@@ -20,25 +20,25 @@ type modelSurface struct {
 	n    int
 }
 
-func newModelSurface(_ context.Context, h *pluginsdk.Host, open pluginsdk.SurfaceOpen) (pluginsdk.Surface, error) {
+func newModelSurface(ctx context.Context, h *pluginsdk.Host, open pluginsdk.SurfaceOpen) (pluginsdk.Surface, error) {
 	s := &modelSurface{host: h, inst: open.Instance}
-	return s, s.show("page")
+	return s, s.show(ctx, "page")
 }
 
-func (s *modelSurface) show(key string) error {
-	return s.host.UpdatePage(s.inst, pluginsdk.Page{Key: key, Title: "Page", Model: s.n,
+func (s *modelSurface) show(ctx context.Context, key string) error {
+	return s.host.UpdatePage(ctx, s.inst, pluginsdk.Page{Key: key, Title: "Page", Model: s.n,
 		Actions: []pluginsdk.PageAction{{Name: "next", Label: "Next"}, {Name: "other", Label: "Other"}, {Name: "exit", Label: "Exit"}}})
 }
 
-func (s *modelSurface) Act(_ context.Context, act pluginsdk.SurfaceAct) error {
+func (s *modelSurface) Act(ctx context.Context, act pluginsdk.SurfaceAct) error {
 	s.n++
 	switch act.Name {
 	case "exit":
 		os.Exit(3)
 	case "other":
-		return s.show("other")
+		return s.show(ctx, "other")
 	}
-	return s.show("page")
+	return s.show(ctx, "page")
 }
 
 // onBothPages runs a test of what a page may do in the app on one of a plugin without a backend

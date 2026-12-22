@@ -27,16 +27,16 @@ type demoModel struct {
 }
 
 func demoFactory(own *owned) pluginsdk.SurfaceFactory {
-	return func(_ context.Context, h *pluginsdk.Host, open pluginsdk.SurfaceOpen) (pluginsdk.Surface, error) {
+	return func(ctx context.Context, h *pluginsdk.Host, open pluginsdk.SurfaceOpen) (pluginsdk.Surface, error) {
 		d := &demo{h: h, own: own, open: open}
-		return d, d.render()
+		return d, d.render(ctx)
 	}
 }
 
-func (d *demo) render() error {
+func (d *demo) render(ctx context.Context) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	return d.h.UpdatePage(d.open.Instance, pluginsdk.Page{
+	return d.h.UpdatePage(ctx, d.open.Instance, pluginsdk.Page{
 		Key: "demo", Title: "Hello Demo",
 		Summary: fmt.Sprintf("Clicked %d times", d.clicks),
 		Model:   demoModel{Thread: d.open.Context.ThreadID, Clicks: d.clicks},
@@ -62,7 +62,7 @@ func (d *demo) Act(ctx context.Context, act pluginsdk.SurfaceAct) error {
 		d.mu.Unlock()
 	case "pin", "unpin":
 		// The fact hello.pinned makes the Hello Pinned surface available on this thread.
-		return d.h.SetContextBool("pinned", act.Name == "pin", pluginsdk.ForThread(d.open.Context.ThreadID))
+		return d.h.SetContext(ctx, pluginsdk.ContextParams{Key: "pinned", Value: act.Name == "pin", Thread: d.open.Context.ThreadID})
 	case "open-assistant":
 		return d.own.openAssistant(ctx, d.h, act.Context)
 	case "open-clock":
@@ -70,7 +70,7 @@ func (d *demo) Act(ctx context.Context, act pluginsdk.SurfaceAct) error {
 	default:
 		return fmt.Errorf("unknown action %q", act.Name)
 	}
-	return d.render()
+	return d.render(ctx)
 }
 
 // Request sends what the user typed to the assistant.
@@ -99,8 +99,8 @@ func (d *demo) Close(pluginsdk.CloseReason) {}
 // note serves a surface whose page shows one sentence: hello's two surfaces that exist to
 // show a when clause.
 func note(title, text string) pluginsdk.SurfaceFactory {
-	return func(_ context.Context, h *pluginsdk.Host, open pluginsdk.SurfaceOpen) (pluginsdk.Surface, error) {
-		return static{}, h.UpdatePage(open.Instance, pluginsdk.Page{
+	return func(ctx context.Context, h *pluginsdk.Host, open pluginsdk.SurfaceOpen) (pluginsdk.Surface, error) {
+		return static{}, h.UpdatePage(ctx, open.Instance, pluginsdk.Page{
 			Key: "note", Title: title, Summary: text, Model: map[string]string{"title": title, "text": text},
 		})
 	}

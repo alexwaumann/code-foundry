@@ -253,8 +253,10 @@ type WakeFire struct {
 	// "<plugin>: <source> — <title>".
 	Title string `json:"title"`
 	// Payload is any JSON (at most MaxWakePayload bytes), handed to the agent as is.
-	Payload json.RawMessage `json:"payload,omitempty"`
-	// Notification, when set, is the event's notification: raised only when no subscribed thread got the wake, unless it is time-sensitive (FireWakeNotify).
+	Payload any `json:"payload,omitempty"`
+	// Notification, when set, is the event's notification: raised only when no subscribed
+	// thread got the wake, unless it is time-sensitive. Report an event this way, once: a
+	// separate Notify for an event that also wakes a thread puts it in front of the user twice.
 	Notification *Notification `json:"notification,omitempty"`
 }
 
@@ -268,19 +270,21 @@ type WakeFireResult struct {
 }
 
 // FireWake fires one of the plugin's wake sources: every thread subscribed to it whose
-// subscription's args all equal match's gets a wake message with title and payload
-// (encoded as JSON; nil is null). It returns how many threads were woken.
-func (h *Host) FireWake(ctx context.Context, source string, match map[string]string, title string, payload any) (int, error) {
-	raw, err := json.Marshal(payload)
+// subscription's args all equal Match's gets a wake message with Title and Payload. The
+// result says how many threads were woken, and what became of an attached Notification
+// (NotifyRouted when a thread took it).
+func (h *Host) FireWake(ctx context.Context, p WakeFire) (WakeFireResult, error) {
+	raw, err := json.Marshal(p.Payload)
 	if err != nil {
-		return 0, fmt.Errorf("pluginsdk: encode wake payload: %w", err)
+		return WakeFireResult{}, fmt.Errorf("pluginsdk: encode wake payload: %w", err)
 	}
 	if len(raw) > MaxWakePayload {
-		return 0, fmt.Errorf("pluginsdk: wake payload of %d bytes (at most %d)", len(raw), MaxWakePayload)
+		return WakeFireResult{}, fmt.Errorf("pluginsdk: wake payload of %d bytes (at most %d)", len(raw), MaxWakePayload)
 	}
+	p.Payload = json.RawMessage(raw)
 	var res WakeFireResult
-	err = h.conn.Call(ctx, MethodWakeFire, WakeFire{Source: source, Match: match, Title: title, Payload: raw}, &res)
-	return res.Delivered, err
+	err = h.conn.Call(ctx, MethodWakeFire, p, &res)
+	return res, err
 }
 
 // WakeHint is the plugin's WakeHint for its own name.

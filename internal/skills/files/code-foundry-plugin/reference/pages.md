@@ -419,7 +419,7 @@ The run gets its link in `open.Context.ThreadID`. Send a new model and the opera
 available at this revision. Keep the page key stable to preserve focus.
 
 ```go
-return h.UpdatePage(open.Instance, pluginsdk.Page{
+return h.UpdatePage(ctx, open.Instance, pluginsdk.Page{
     Key: "results", Title: "Results", Summary: "One failed build",
     Model: map[string]string{"build": build},
     Actions: []pluginsdk.PageAction{{Name: "retry", Label: "Retry build"}},

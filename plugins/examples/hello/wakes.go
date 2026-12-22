@@ -104,13 +104,16 @@ func (t *ticker) fire(ctx context.Context, h *pluginsdk.Host, every string, time
 	t.n[every]++
 	n := t.n[every]
 	t.mu.Unlock()
-	match, title := map[string]string{"every": every}, fmt.Sprintf("tick %d (every %s)", n, every)
-	payload := map[string]any{"n": n, "every": every, "at": time.Now().UTC().Format(time.RFC3339)}
-	res, err := h.FireWakeNotify(ctx, "tick", match, title, payload, pluginsdk.Notification{
-		Key: "tick-" + every, TimeSensitive: timeSensitive,
-		Title:   fmt.Sprintf("Tick %d (every %s)", n, every),
-		Body:    "hello's tick wake source fired.",
-		Actions: []pluginsdk.NotificationAction{pluginsdk.CommandAction("Fire again", "fire-tick", map[string]string{"every": every})},
+	res, err := h.FireWake(ctx, pluginsdk.WakeFire{
+		Source: "tick", Match: map[string]string{"every": every},
+		Title:   fmt.Sprintf("tick %d (every %s)", n, every),
+		Payload: map[string]any{"n": n, "every": every, "at": time.Now().UTC().Format(time.RFC3339)},
+		Notification: &pluginsdk.Notification{
+			Key: "tick-" + every, TimeSensitive: timeSensitive,
+			Title:   fmt.Sprintf("Tick %d (every %s)", n, every),
+			Body:    "hello's tick wake source fired.",
+			Actions: []pluginsdk.NotificationAction{pluginsdk.CommandAction("Fire again", "fire-tick", map[string]string{"every": every})},
+		},
 	})
 	return res.Delivered, res.Notification, err
 }

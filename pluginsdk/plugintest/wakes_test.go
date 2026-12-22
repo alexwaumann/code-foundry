@@ -35,11 +35,11 @@ func TestWakes(t *testing.T) {
 				if pr := req.Arg("pr"); pr != "" {
 					match["pr"] = pr
 				}
-				n, err := h.FireWake(ctx, req.Arg("source"), match, "checks done", map[string]any{"conclusion": "success"})
+				res, err := h.FireWake(ctx, pluginsdk.WakeFire{Source: req.Arg("source"), Match: match, Title: "checks done", Payload: map[string]any{"conclusion": "success"}})
 				if err != nil {
 					return pluginsdk.CommandResult{}, err
 				}
-				return pluginsdk.CommandResult{Message: strings.Repeat("x", n)}, nil
+				return pluginsdk.CommandResult{Message: strings.Repeat("x", res.Delivered)}, nil
 			},
 		},
 	}
@@ -79,7 +79,7 @@ func TestWakes(t *testing.T) {
 		t.Fatalf("an undeclared source: %v", err)
 	}
 	fires := h.WakeFires()
-	if len(fires) != 4 || fires[0].Title != "checks done" || string(fires[0].Payload) != `{"conclusion":"success"}` {
+	if len(fires) != 4 || fires[0].Title != "checks done" || fmt.Sprintf("%s", fires[0].Payload) != `{"conclusion":"success"}` {
 		t.Fatalf("fires %+v", fires)
 	}
 	if d := h.WakeDelivered(); len(d) != 4 || d[0] != 1 || d[1] != 2 || d[2] != 1 || d[3] != 0 {
@@ -96,12 +96,12 @@ func TestWakes(t *testing.T) {
 func TestFireWakeLimits(t *testing.T) {
 	errs := make(chan error, 3)
 	p := pluginsdk.Plugin{Init: func(ctx context.Context, h *pluginsdk.Host) error {
-		_, err := h.FireWake(ctx, "tick", nil, "big", strings.Repeat("x", pluginsdk.MaxWakePayload))
+		_, err := h.FireWake(ctx, pluginsdk.WakeFire{Source: "tick", Title: "big", Payload: strings.Repeat("x", pluginsdk.MaxWakePayload)})
 		errs <- err
-		_, err = h.FireWake(ctx, "tick", nil, "two\nlines", nil)
+		_, err = h.FireWake(ctx, pluginsdk.WakeFire{Source: "tick", Title: "two\nlines"})
 		errs <- err
 		// The host trims the title before it checks it.
-		_, err = h.FireWake(ctx, "tick", nil, " "+strings.Repeat("x", pluginsdk.MaxWakeTitle)+"\n", nil)
+		_, err = h.FireWake(ctx, pluginsdk.WakeFire{Source: "tick", Title: " " + strings.Repeat("x", pluginsdk.MaxWakeTitle) + "\n"})
 		errs <- err
 		return nil
 	}}
@@ -143,7 +143,7 @@ func TestWakeRearmAndArmed(t *testing.T) {
 					}
 					rearmed[s.ID] = true
 				},
-				OnWakeArmed: func(_ context.Context, _ *pluginsdk.Host, count int) {
+				OnWakeArmed: func(_ context.Context, _ *pluginsdk.Host, a pluginsdk.WakeArmed) {
 					mu.Lock()
 					defer mu.Unlock()
 					var kept []string
@@ -154,7 +154,7 @@ func TestWakeRearmAndArmed(t *testing.T) {
 						}
 						kept = append(kept, id)
 					}
-					result = fmt.Sprintf("armed %d: %s", count, strings.Join(kept, ","))
+					result = fmt.Sprintf("armed %d: %s", a.Count, strings.Join(kept, ","))
 				},
 			}
 			h := plugintest.Start(t, p, plugintest.Options{WakeSubscriptions: tt.replay})

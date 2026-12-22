@@ -62,9 +62,9 @@ type status struct {
 	count int
 }
 
-func newStatus(_ context.Context, h *pluginsdk.Host, open pluginsdk.SurfaceOpen) (pluginsdk.Surface, error) {
+func newStatus(ctx context.Context, h *pluginsdk.Host, open pluginsdk.SurfaceOpen) (pluginsdk.Surface, error) {
 	s := &status{h: h, open: open, opened: time.Now()}
-	return s, s.render()
+	return s, s.render(ctx)
 }
 
 // The page owns its markup, and reads what Code Foundry knows by itself (the thread's name in
@@ -74,7 +74,7 @@ type statusModel struct {
 	Count  int       `json:"count"`
 }
 
-func (s *status) render() error {
+func (s *status) render(ctx context.Context) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	requests := []pluginsdk.PageRequest{{Name: "set-count"}}
@@ -82,7 +82,7 @@ func (s *status) render() error {
 	if s.count > 0 {
 		actions = append(actions, pluginsdk.PageAction{Name: "reset", Label: "Reset"})
 	}
-	return s.h.UpdatePage(s.open.Instance, pluginsdk.Page{
+	return s.h.UpdatePage(ctx, s.open.Instance, pluginsdk.Page{
 		Key: "status", Title: "Minimal",
 		Summary: fmt.Sprintf("Count is %d", s.count),
 		Model:   statusModel{Opened: s.opened, Count: s.count},
@@ -91,7 +91,7 @@ func (s *status) render() error {
 }
 
 // Act handles the view's events: the buttons' event names.
-func (s *status) Act(_ context.Context, act pluginsdk.SurfaceAct) error {
+func (s *status) Act(ctx context.Context, act pluginsdk.SurfaceAct) error {
 	s.mu.Lock()
 	switch act.Name {
 	case "count":
@@ -103,13 +103,13 @@ func (s *status) Act(_ context.Context, act pluginsdk.SurfaceAct) error {
 		return fmt.Errorf("unknown action %q", act.Name)
 	}
 	s.mu.Unlock()
-	return s.render()
+	return s.render(ctx)
 }
 
 // Request accepts an explicit value from the form. A pointer distinguishes
 // zero from missing input. The response goes only to the caller, while the
 // updated model reaches everyone looking at this instance.
-func (s *status) Request(_ context.Context, req pluginsdk.SurfaceRequest) (any, error) {
+func (s *status) Request(ctx context.Context, req pluginsdk.SurfaceRequest) (any, error) {
 	if req.Name != "set-count" {
 		return nil, fmt.Errorf("unknown request %q", req.Name)
 	}
@@ -126,7 +126,7 @@ func (s *status) Request(_ context.Context, req pluginsdk.SurfaceRequest) (any, 
 	previous := s.count
 	s.count = *input.Count
 	s.mu.Unlock()
-	return map[string]int{"previous": previous}, s.render()
+	return map[string]int{"previous": previous}, s.render(ctx)
 }
 
 // Visibility says whether anyone is looking; a plugin that polls pauses while hidden.

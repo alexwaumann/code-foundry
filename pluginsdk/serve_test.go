@@ -35,7 +35,8 @@ func testPlugin(initDone chan<- struct{}) pluginsdk.Plugin {
 				return pluginsdk.CommandResult{Message: v}, nil
 			},
 			"send": func(ctx context.Context, h *pluginsdk.Host, req pluginsdk.CommandRequest) (pluginsdk.CommandResult, error) {
-				return h.Invoke(ctx, "thread.send", map[string]string{"text": req.Arg("text")}, req.Context)
+				res, err := h.Invoke(ctx, pluginsdk.InvokeParams{Command: "thread.send", Args: map[string]string{"text": req.Arg("text")}, Context: req.Context})
+				return res.CommandResult, err
 			},
 		},
 	}
@@ -88,24 +89,26 @@ func TestServeCommands(t *testing.T) {
 	}
 }
 
-// What the host does with a command's question is the method's: fail, ask, or take the yes.
+// What the host does with a command's question is the call's Confirm.
 func TestInvokeConfirm(t *testing.T) {
-	invoke := func(f func(*pluginsdk.Host, context.Context, string, map[string]string, pluginsdk.UiContext) (pluginsdk.CommandResult, error)) pluginsdk.CommandFunc {
-		return func(ctx context.Context, h *pluginsdk.Host, _ pluginsdk.CommandRequest) (pluginsdk.CommandResult, error) {
-			return f(h, ctx, "pr.merge", nil, pluginsdk.UiContext{})
-		}
-	}
 	h := plugintest.Start(t, pluginsdk.Plugin{Commands: map[string]pluginsdk.CommandFunc{
-		"never": invoke((*pluginsdk.Host).Invoke), "ask": invoke(func(h *pluginsdk.Host, ctx context.Context, command string, args map[string]string, uctx pluginsdk.UiContext) (pluginsdk.CommandResult, error) {
-			res, err := h.InvokeAsk(ctx, command, args, uctx)
+		"merge": func(ctx context.Context, h *pluginsdk.Host, req pluginsdk.CommandRequest) (pluginsdk.CommandResult, error) {
+			res, err := h.Invoke(ctx, pluginsdk.InvokeParams{Command: "pr.merge", Confirm: pluginsdk.Confirm(req.Arg("confirm"))})
+			if res.Asked != nil {
+				res.Message += fmt.Sprintf(" in %d windows", res.Asked.Windows)
+			}
 			return res.CommandResult, err
-		}), "yes": invoke((*pluginsdk.Host).InvokeYes),
+		},
 	}}, plugintest.Options{Invoke: func(_ context.Context, p pluginsdk.InvokeParams) (pluginsdk.InvokeResult, error) {
-		return pluginsdk.InvokeResult{CommandResult: pluginsdk.CommandResult{Message: string(p.Confirm)}}, nil
+		res := pluginsdk.InvokeResult{CommandResult: pluginsdk.CommandResult{Message: string(p.Confirm)}}
+		if p.Confirm == pluginsdk.ConfirmAsk {
+			res.Asked = &pluginsdk.AskedResult{Windows: 2}
+		}
+		return res, nil
 	}})
-	for name, want := range map[string]string{"never": "", "ask": "ask", "yes": "yes"} {
-		if res, err := h.Command(t.Context(), name, nil, pluginsdk.UiContext{}); err != nil || res.Message != want {
-			t.Errorf("%s: confirm = %q, %v, want %q", name, res.Message, err, want)
+	for confirm, want := range map[string]string{"": "", "ask": "ask in 2 windows", "yes": "yes"} {
+		if res, err := h.Command(t.Context(), "merge", map[string]string{"confirm": confirm}, pluginsdk.UiContext{}); err != nil || res.Message != want {
+			t.Errorf("confirm %q: %q, %v, want %q", confirm, res.Message, err, want)
 		}
 	}
 }
@@ -157,7 +160,9 @@ func TestServeHoldsBackUntilInit(t *testing.T) {
 		OnWakeSubscribed: func(_ context.Context, _ *pluginsdk.Host, s pluginsdk.WakeSubscription) {
 			note(fmt.Sprintf("subscribed %s rearm=%v", s.ID, s.Rearm))
 		},
-		OnWakeArmed: func(_ context.Context, _ *pluginsdk.Host, n int) { note(fmt.Sprintf("armed %d", n)) },
+		OnWakeArmed: func(_ context.Context, _ *pluginsdk.Host, a pluginsdk.WakeArmed) {
+			note(fmt.Sprintf("armed %d", a.Count))
+		},
 		OnWakeUnsubscribed: func(_ context.Context, _ *pluginsdk.Host, u pluginsdk.WakeUnsubscribed) {
 			note("unsubscribed " + u.ID)
 		},

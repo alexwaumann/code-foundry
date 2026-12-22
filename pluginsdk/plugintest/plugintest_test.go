@@ -32,7 +32,7 @@ func TestStartOptionsAndSurfaceFacts(t *testing.T) {
 			return err
 		},
 		Surfaces: map[string]pluginsdk.SurfaceFactory{
-			"runs": func(_ context.Context, h *pluginsdk.Host, open pluginsdk.SurfaceOpen) (pluginsdk.Surface, error) {
+			"runs": func(ctx context.Context, h *pluginsdk.Host, open pluginsdk.SurfaceOpen) (pluginsdk.Surface, error) {
 				var pr struct {
 					Repo   string `json:"repo"`
 					Number int    `json:"number"`
@@ -40,7 +40,7 @@ func TestStartOptionsAndSurfaceFacts(t *testing.T) {
 				if err := json.Unmarshal(open.Facts["pr"], &pr); err != nil {
 					return nil, err
 				}
-				return surface{}, h.UpdatePage(open.Instance, pluginsdk.Page{Key: "runs", Title: "Runs", Model: pr.Repo})
+				return surface{}, h.UpdatePage(ctx, open.Instance, pluginsdk.Page{Key: "runs", Title: "Runs", Model: pr.Repo})
 			},
 		},
 	}
@@ -79,8 +79,8 @@ func (s reasonSurface) Close(r pluginsdk.CloseReason)                 { s.got <-
 func TestCloseReasons(t *testing.T) {
 	got := make(chan pluginsdk.CloseReason, 8)
 	p := pluginsdk.Plugin{Surfaces: map[string]pluginsdk.SurfaceFactory{
-		"s": func(_ context.Context, h *pluginsdk.Host, open pluginsdk.SurfaceOpen) (pluginsdk.Surface, error) {
-			return reasonSurface{got: got}, h.UpdatePage(open.Instance, pluginsdk.Page{Key: "s", Title: "S"})
+		"s": func(ctx context.Context, h *pluginsdk.Host, open pluginsdk.SurfaceOpen) (pluginsdk.Surface, error) {
+			return reasonSurface{got: got}, h.UpdatePage(ctx, open.Instance, pluginsdk.Page{Key: "s", Title: "S"})
 		},
 	}}
 	h := plugintest.Start(t, p, plugintest.Options{})
@@ -139,18 +139,19 @@ func TestSecretChangesNotify(t *testing.T) {
 	}
 }
 
-// The typed SetContext helpers send the same context/set as SetContext.
-func TestTypedSetContext(t *testing.T) {
+// SetContext sends each kind of value; a nil list is an empty one, not the null that removes.
+func TestSetContext(t *testing.T) {
 	var h *plugintest.Host
-	p := pluginsdk.Plugin{Init: func(_ context.Context, ph *pluginsdk.Host) error {
-		for _, err := range []error{
-			ph.SetContextBool("on", true),
-			ph.SetContextString("stage", "deploy", pluginsdk.ForThread("s-1")),
-			ph.SetContextInt("failed", 2, pluginsdk.ForProject("p-1")),
-			ph.SetContextStrings("jobs", nil),
-			ph.ClearContext("on"),
+	p := pluginsdk.Plugin{Init: func(ctx context.Context, ph *pluginsdk.Host) error {
+		var none []string
+		for _, c := range []pluginsdk.ContextParams{
+			{Key: "on", Value: true},
+			{Key: "stage", Value: "deploy", Thread: "s-1"},
+			{Key: "failed", Value: 2, Project: "p-1"},
+			{Key: "jobs", Value: none},
+			{Key: "on"},
 		} {
-			if err != nil {
+			if err := ph.SetContext(ctx, c); err != nil {
 				return err
 			}
 		}

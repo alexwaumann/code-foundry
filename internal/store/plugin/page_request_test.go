@@ -20,19 +20,19 @@ type requestSurface struct {
 	host *pluginsdk.Host
 }
 
-func newRequestSurface(_ context.Context, h *pluginsdk.Host, open pluginsdk.SurfaceOpen) (pluginsdk.Surface, error) {
+func newRequestSurface(ctx context.Context, h *pluginsdk.Host, open pluginsdk.SurfaceOpen) (pluginsdk.Surface, error) {
 	p := pluginsdk.Page{Key: "editor", Title: "Editor", Requests: []pluginsdk.PageRequest{{Name: "submit"}, {Name: "huge"}, {Name: "fail"}, {Name: "replace"}}}
-	return &requestSurface{host: h}, h.UpdatePage(open.Instance, p)
+	return &requestSurface{host: h}, h.UpdatePage(ctx, open.Instance, p)
 }
 
-func (s *requestSurface) Request(_ context.Context, req pluginsdk.SurfaceRequest) (any, error) {
+func (s *requestSurface) Request(ctx context.Context, req pluginsdk.SurfaceRequest) (any, error) {
 	switch req.Name {
 	case "huge":
 		return strings.Repeat("a", pluginsdk.MaxPageReply), nil
 	case "fail":
 		return nil, errors.New("try a different value")
 	case "replace":
-		return "old document", s.host.UpdatePage(req.Instance, pluginsdk.Page{Key: "different", Title: "Next"})
+		return "old document", s.host.UpdatePage(ctx, req.Instance, pluginsdk.Page{Key: "different", Title: "Next"})
 	case "submit":
 		type fields struct {
 			Count int `json:"count"`
@@ -41,7 +41,7 @@ func (s *requestSurface) Request(_ context.Context, req pluginsdk.SurfaceRequest
 		if err != nil {
 			return nil, err
 		}
-		return value, s.host.UpdatePage(req.Instance, pluginsdk.Page{Key: "editor", Title: "Editor", Model: value, Requests: []pluginsdk.PageRequest{{Name: "replace"}}})
+		return value, s.host.UpdatePage(ctx, req.Instance, pluginsdk.Page{Key: "editor", Title: "Editor", Model: value, Requests: []pluginsdk.PageRequest{{Name: "replace"}}})
 	}
 	return nil, fmt.Errorf("unexpected request")
 }
