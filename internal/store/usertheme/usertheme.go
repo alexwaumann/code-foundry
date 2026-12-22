@@ -1,6 +1,6 @@
 // Package usertheme is the user's own colour themes: one JSON file per theme in the
 // themes directory (paths.Themes), in the curated catalog's format plus `from` and
-// `created_by` (theme.File; docs/notes/user-themes.md). The theme.* commands write it
+// `createdBy` (theme.File; docs/notes/user-themes.md). The theme.* commands write it
 // through Store (Save, Duplicate, Restore, Delete, DeleteFile); a file written or edited
 // by hand is read the same way. A file that does not validate is listed in the snapshot's
 // Issues with why, never rewritten by a read; DeleteFile removes one on request.
@@ -14,6 +14,7 @@
 package usertheme
 
 import (
+	"bytes"
 	"cmp"
 	"errors"
 	"fmt"
@@ -211,6 +212,7 @@ func (s *Store) Save(f theme.File) (Saved, error) {
 
 func (s *Store) saveLocked(f theme.File) (Saved, error) {
 	// Round trip through the file format, so what is saved is exactly what a read sees.
+	given := f
 	f, err := theme.ParseFile(f.Marshal())
 	if err != nil {
 		return Saved{}, err
@@ -219,6 +221,9 @@ func (s *Store) saveLocked(f theme.File) (Saved, error) {
 		return Saved{}, fmt.Errorf("%w: %q is a curated theme's id; save under another id (theme duplicate %s makes a copy)", ErrCurated, f.ID, f.ID)
 	}
 	was, replaced := s.Snapshot().Get(f.ID)
+	// What a later release put in the file, this one does not lose: a restored version or a
+	// copy brings its own, anything else keeps what is in the file it replaces.
+	f = f.WithUnknownOf(given, was)
 	if err := os.MkdirAll(s.opts.Dir, 0o700); err != nil {
 		return Saved{}, fmt.Errorf("themes: %w", err)
 	}
@@ -227,7 +232,7 @@ func (s *Store) saveLocked(f theme.File) (Saved, error) {
 		return Saved{}, err
 	}
 	replaced = replaced || existed // an invalid file with that name: overwritten too
-	if err := writeAtomic(path, f.Marshal(), mode); err != nil {
+	if err := writeAtomic(path, f.MarshalStored(), mode); err != nil {
 		return Saved{}, err
 	}
 	s.log.Info("themes: saved", "id", f.ID, "replaced", replaced, "created_by", f.CreatedBy)
@@ -430,7 +435,7 @@ func same(a, b *Snapshot) bool {
 		return false
 	}
 	for i := range a.Themes {
-		if string(a.Themes[i].Marshal()) != string(b.Themes[i].Marshal()) {
+		if !bytes.Equal(a.Themes[i].MarshalStored(), b.Themes[i].MarshalStored()) {
 			return false
 		}
 	}
@@ -489,7 +494,7 @@ func (s *Store) read() ([]theme.File, []Issue, []theme.Header) {
 	}
 	for name, note := range notes {
 		if s.noted[name] != note {
-			s.log.Info("themes: read leniently (the file is put right on its next save)", "file", name, "note", note)
+			s.log.Info("themes: read leniently", "file", name, "note", note)
 		}
 	}
 	s.noted = notes
@@ -533,8 +538,8 @@ func readFile(path string, names map[string]bool) (theme.File, theme.Header, []s
 	if h.ID == "" {
 		h.ID = stem
 	}
-	// What an older release accepted is put right in what loads (the file is not
-	// rewritten; its next save writes it right).
+	// What another release accepted or wrote is put right in what loads (the file is not
+	// rewritten; its next save writes it right, and keeps what this version does not know).
 	f, forgiven, err := theme.ParseStored(data)
 	switch {
 	case err != nil:

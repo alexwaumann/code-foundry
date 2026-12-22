@@ -6,7 +6,7 @@
  *   bun run themes:check path/to/theme.json [more.json …]
  *
  * Exits 1 when a file is refused or a pair falls short. A file is read as a user theme (the
- * daemon's rules: `source` optional, `from` and `created_by` checked); nothing is installed.
+ * daemon's rules: `source` optional, `from` and `createdBy` checked); nothing is installed.
  */
 import fs from "node:fs";
 import path from "node:path";

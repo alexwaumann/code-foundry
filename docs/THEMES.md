@@ -50,13 +50,17 @@ themes, under an id no theme has.
 ```
 
 - **Required**: `id`, `name`, `scheme`, `source` (optional in your own themes, which may
-  also have `from` and `created_by`), and `base` with `canvas`, `surface`, `text`,
+  also have `from` and `createdBy`), and `base` with `canvas`, `surface`, `text`,
   `accent`, `success`, `warning`, `error`, `info`, `highlight` and `terminal.foreground` and
   `terminal.ansi`. **Optional**: `pair` (the theme of the other scheme it belongs with),
   `base.link` (the info colour's text when absent), `terminal.cursor` (the foreground),
   `terminal.cursorText` (ignored under 3:1 on the cursor), `terminal.selection` (the
   foreground at 20% over the surface; replaced under 3:1 against the foreground) and
-  `overrides`. Any other field is refused.
+  `overrides`. Any other field is refused when a theme is saved or imported. In a file
+  that is already in the themes directory it is ignored, since a later release may have
+  written it, and it stays there when the app saves the theme again; the same goes for an
+  override of a slot this release does not have. `createdBy` was `created_by` before 1.0,
+  which is still read.
 - **id**: lowercase letters and digits, words joined by single dashes, at most 64
   characters (`^[a-z0-9]+(?:-[a-z0-9]+)*$`). The daemon refuses any other id.
 - **Colours** in `base` are `#rrggbb` (any case; stored lowercase).
