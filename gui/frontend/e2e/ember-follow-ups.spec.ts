@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mockPost, openApp, resetMock } from "./fixtures";
+import { openFromMore } from "./emberMore";
 
 async function setup(page: Page, mode: "upcoming" | "proposal" | "results" | "history") {
   await resetMock();
@@ -9,18 +10,16 @@ async function setup(page: Page, mode: "upcoming" | "proposal" | "results" | "hi
   await page.getByTestId("sidebar-ember").click();
   const pane = page.getByTestId("ember-pane");
   const clock = pane.getByTestId("ember-follow-up-clock");
-  const shelf = pane.getByTestId("ember-shelf");
   const agenda = pane.getByTestId("ember-agenda");
   const editor = pane.getByTestId("thread-composer").locator('[contenteditable="true"]');
   await expect(clock).toBeVisible();
   const row = (id: number) => agenda.locator('[data-follow-up-id="fu-' + String(id) + '"]');
-  return { pane, shelf, clock, agenda, editor, row };
+  return { pane, clock, agenda, editor, row };
 }
 
 test("six upcoming checks share one clock and preserve a draft across pin and Continue", async ({ page }) => {
-  const { pane, shelf, clock, agenda, editor, row } = await setup(page, "upcoming");
+  const { pane, clock, agenda, editor, row } = await setup(page, "upcoming");
   await expect(clock).toHaveAccessibleName(/6 upcoming/);
-  await expect(shelf).toHaveCount(0);
   await editor.fill("Next week’s plan");
   await clock.click();
   await expect(agenda.getByTestId("ember-agenda-row")).toHaveCount(6);
@@ -87,10 +86,11 @@ test("a conversational edit shared with the journal is approved once, as a batch
 });
 
 test("a grouped delivery has individual links, a decision and a missed check", async ({ page }) => {
-  const { pane, shelf, agenda, clock, row } = await setup(page, "results");
+  const { pane, agenda, clock, row } = await setup(page, "results");
   const receipt = pane.getByTestId("ember-journal-follow-ups").filter({ hasText: "Build and signing passed" });
   await expect(receipt).toContainText("Crash rate doubled");
-  await shelf.getByRole("button", { name: /^Release checks/ }).click();
+  await clock.click();
+  await row(0).click();
   await agenda.getByRole("button", { name: "Show result" }).click();
   await expect(agenda).toBeHidden();
   await expect(receipt).toBeInViewport();
@@ -105,11 +105,17 @@ test("a grouped delivery has individual links, a decision and a missed check", a
 });
 
 test("only a successful delivery retires after 24 hours and stays in History", async ({ page }) => {
-  const { shelf, pane, agenda, row } = await setup(page, "history");
-  await expect(shelf).toContainText("Review crash reports");
-  await expect(shelf).toContainText("Check the landing page");
-  await expect(shelf).not.toContainText("Release checks");
-  await pane.getByTestId("ember-requests").click();
+  const { pane, agenda, clock, row } = await setup(page, "history");
+  // The two waiting on the user show on the clock and lead the agenda; the delivery has retired.
+  await expect(clock).toHaveAccessibleName(/^2 follow-ups need you/);
+  await clock.click();
+  const needs = agenda.getByRole("region", { name: "Needs you" });
+  await expect(needs).toContainText("Review crash reports");
+  await expect(needs).toContainText("Check the landing page");
+  await expect(needs).not.toContainText("Release checks");
+  await page.keyboard.press("Escape");
+  await expect(agenda).toBeHidden();
+  await openFromMore(pane, "Requests");
   await page.getByRole("button", { name: /Follow-ups/ }).last().click();
   await agenda.getByRole("button", { name: "History" }).click();
   await row(0).click();

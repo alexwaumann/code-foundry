@@ -58,7 +58,8 @@ const { openFileInPanel } = vi.hoisted(() => ({ openFileInPanel: vi.fn<(target: 
 vi.mock("@/stores/filePanel", () => ({ openFileInPanel }));
 vi.mock("@/stores/ember", async (orig) => ({ ...(await orig<typeof import("@/stores/ember")>()), holdEmberBoard: () => () => undefined }));
 
-const { EmberActivity } = await import("./EmberActivity");
+const { More } = await import("@/test/emberMore");
+const { pickFromMore } = await import("@/test/emberMorePick");
 const { EmberTimeline } = await import("./EmberTimeline");
 const { EmberPathPlace } = await import("./EmberPane");
 const { useEmberAskStore } = await import("@/stores/emberAsk");
@@ -99,7 +100,7 @@ function show(working = false, bridge?: InstanceType<typeof TimelineBridge>) {
   return render(
     <ThreadContext.Provider value={{ threadId: EMBER_THREAD, cwd: DIR }}>
       <EmberPathPlace>
-        <EmberActivity threadId={EMBER_THREAD} className="" />
+        <More threadId={EMBER_THREAD} />
         <EmberTimeline threadId={EMBER_THREAD} working={working} strips={working} bottomInset={0} bridge={bridge} />
       </EmberPathPlace>
     </ThreadContext.Provider>,
@@ -150,7 +151,7 @@ describe("EmberTimeline", () => {
     expect(screen.getByRole("button", { name: "Copy prompt" })).toBeTruthy();
     for (const testId of ["thread-turn-gutter", "thread-turn-header", "thread-tool", "thread-fork-here"]) expect(screen.queryByTestId(testId)).toBeNull();
     const before = texts();
-    fireEvent.click(screen.getByRole("button", { name: "Activity" }));
+    pickFromMore("Activity");
     const activity = screen.getByRole("dialog", { name: "Activity" });
     const summary = within(activity).getByRole("button", { name: /started 1 worker/ });
     expect(summary.textContent).toContain("5.0s");
@@ -202,7 +203,7 @@ describe("EmberTimeline", () => {
     expect(screen.queryByTestId("thread-worker-card")).toBeNull();
     expect(rowTypes()).toEqual(["user", "text", "text"]);
     expect(screen.queryByText(/wake from Release notes/)).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Activity" }));
+    pickFromMore("Activity");
     const history = within(screen.getByRole("dialog", { name: "Activity" }));
     const wakes = history.getAllByRole("button", { name: /wake from Release notes/ });
     expect(wakes).toHaveLength(2);
@@ -344,7 +345,7 @@ describe("EmberTimeline", () => {
     show();
     expect(screen.getByTestId("ember-list").textContent).toContain("The build failed.");
     expect(screen.getByTestId("ember-list").textContent).toContain("Interrupted");
-    fireEvent.click(screen.getByRole("button", { name: "Activity" }));
+    pickFromMore("Activity");
     const history = within(screen.getByRole("dialog", { name: "Activity" }));
     fireEvent.click(history.getByRole("button", { name: /Check the build.*Failed/ }));
     expect(history.getByText("The build failed.")).toBeTruthy();

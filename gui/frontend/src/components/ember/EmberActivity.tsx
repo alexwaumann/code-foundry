@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { Activity, CheckCircle2, ChevronRight, CircleAlert, Clock, X } from "lucide-react";
 import { VirtualStack } from "@/components/pr/VirtualStack";
 import { StatusCircle } from "@/components/status/StatusCircle";
@@ -6,7 +6,7 @@ import { useThreadActivity } from "@/components/thread/activity";
 import { useThreadCtx } from "@/components/thread/context";
 import { TimelineRowView } from "@/components/thread/rows";
 import { Button } from "@/components/ui/button";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
 import { Tip } from "@/components/ui/tooltip";
 import { buildEmberActivity, workSummary, type ActivityEntry } from "@/lib/ember";
 import { sentTime } from "@/lib/format";
@@ -102,29 +102,37 @@ function History({ threadId }: { threadId: string }) {
   );
 }
 
-export function EmberActivity({ threadId, className }: { threadId: string; className: string }) {
-  const [open, setOpen] = useState(false);
+/**
+ * The resident log's turns over the chat, opened from the header's ⋯ menu (EmberMore). It hangs
+ * from that menu's button: `children` draws it, passing it through `anchor`. Reading it leaves the
+ * composer as it was: the keyboard goes back there, its caret in place.
+ */
+export function EmberActivity({ threadId, open, onOpenChange, returnTo, children }: {
+  threadId: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  /** Where the keyboard goes back to when it closes (the composer it was in); the anchor without one. */
+  returnTo: () => HTMLElement | null;
+  children: (anchor: (button: ReactElement) => ReactElement) => ReactNode;
+}) {
+  // Positioned within the chat's pane.
   const [boundary, setBoundary] = useState<Element | null>(null);
-  const trigger = useRef<HTMLButtonElement>(null);
+  const button = useRef<HTMLElement | null>(null);
+  const anchorRef = useCallback((el: HTMLElement | null) => {
+    button.current = el;
+    setBoundary(el?.closest("[data-thread-id]") ?? null);
+  }, []);
+  const anchor = useCallback((b: ReactElement) => <PopoverAnchor asChild ref={anchorRef}>{b}</PopoverAnchor>, [anchorRef]);
   const scroller = useRef<HTMLDivElement>(null);
   const previous = useRef<HTMLElement | null>(null);
   return (
-    <Popover open={open} onOpenChange={(next) => {
-      if (next) setBoundary(trigger.current?.closest("[data-thread-id]") ?? null);
-      setOpen(next);
-    }}>
-      <PopoverTrigger asChild>
-        <Button type="button" variant="ghost" size="xs" className={cn(className, "data-[state=open]:bg-cf-control-hover data-[state=open]:text-cf-text")}
-          data-testid="ember-show-work" aria-label="Activity"
-          ref={trigger} onMouseDown={(e) => { e.preventDefault(); }}>
-          <Activity aria-hidden /><span className="cf-ember-action-label">Activity</span>
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent align="end" collisionBoundary={boundary} collisionPadding={8} aria-label="Activity" data-keys-local=""
+    <Popover open={open} onOpenChange={onOpenChange}>
+      {children(anchor)}
+      <PopoverContent align="start" collisionBoundary={boundary} collisionPadding={8} aria-label="Activity" data-keys-local=""
         className="cf-thread flex max-h-[min(32rem,var(--radix-popover-content-available-height))] w-[min(26rem,var(--radix-popover-content-available-width))] flex-col"
         onOpenAutoFocus={(e) => {
           e.preventDefault();
-          previous.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+          previous.current = returnTo() ?? button.current;
           const el = scroller.current;
           if (el) {
             // Radix sets the available height when it positions the portal.
@@ -132,9 +140,7 @@ export function EmberActivity({ threadId, className }: { threadId: string; class
             el.focus({ preventScroll: true });
           }
         }}
-        onInteractOutside={(e) => {
-          if (!(e.target instanceof Node && trigger.current?.contains(e.target))) previous.current = null;
-        }}
+        onInteractOutside={() => { previous.current = null; }}
         onCloseAutoFocus={(e) => {
           if (!previous.current?.isConnected || previous.current === document.body) return;
           e.preventDefault();
@@ -143,7 +149,7 @@ export function EmberActivity({ threadId, className }: { threadId: string; class
         <div className="flex shrink-0 items-center gap-2 border-b border-cf-divider py-2 pr-2 pl-4">
           <Activity aria-hidden className="size-4 text-cf-text-muted" />
           <h2 className="flex-1 text-subheading">Activity</h2>
-          <Button type="button" variant="ghost" size="icon-xs" aria-label="Close activity" onClick={() => { setOpen(false); }}><X aria-hidden /></Button>
+          <Button type="button" variant="ghost" size="icon-xs" aria-label="Close activity" onClick={() => { onOpenChange(false); }}><X aria-hidden /></Button>
         </div>
         <div ref={scroller} tabIndex={0} data-scroll-root="" className="min-h-0 overflow-y-auto overscroll-contain p-1.5 outline-none">
           <History threadId={threadId} />

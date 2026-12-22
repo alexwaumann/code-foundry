@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { CF, mockPost, mockUrl, openApp, resetMock } from "./fixtures";
+import { openFromMore } from "./emberMore";
 
 async function preview(page: Page) {
   await resetMock();
@@ -78,7 +79,7 @@ test("a sent Focus reply stays at the tail, links back to the request and remain
   await chat.getByRole("button", { name: "Back to main chat" }).click();
   await expect(editor).toHaveText("A separate idea for tomorrow");
 
-  await chat.getByTestId("ember-requests").click();
+  await openFromMore(chat, "Requests");
   const history = page.getByRole("dialog", { name: "Requests" });
   await history.getByRole("button", { name: /^Release notes for 0.20 and Wails upgrade/ }).click();
   await history.getByRole("button", { name: /Follow-up.*Keep the upgrade separate/ }).click();

@@ -3,7 +3,7 @@ import { create } from "zustand";
 /**
  * The workers' questions above Ember's composer (components/ember/EmberAsk): folded to one
  * line or open, and the question something asked to bring to the front (a live line's
- * click, the request strip). One resident Ember, so one state.
+ * click, a Board card's Answer). One resident Ember, so one state.
  */
 interface EmberAskState {
   folded: boolean;
@@ -28,4 +28,23 @@ export function useEmberQuestionsFolded(): boolean {
 
 export function useEmberQuestionFront(): EmberAskState["front"] {
   return useEmberAskStore((s) => s.front);
+}
+
+/** How many places draw the questions now (EmberAsk while Ember's chat is on screen and nothing hides them). */
+let places = 0;
+
+/** EmberAsk's, while it is mounted: the questions have a place above Ember's composer. Returns the unregister. */
+export function registerEmberQuestions(): () => void {
+  places++;
+  let done = false;
+  return () => {
+    if (done) return;
+    done = true;
+    places--;
+  };
+}
+
+/** Whether a worker's question brought to the front (showEmberQuestion) shows above Ember's composer now. */
+export function emberQuestionsShown(): boolean {
+  return places > 0;
 }

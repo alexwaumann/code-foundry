@@ -12,6 +12,12 @@ const { focusEmberTask, useEmberStore } = await import("@/stores/ember");
 const { useUiStore } = await import("@/stores/ui");
 const { useNeedsStore } = await import("@/stores/needs");
 const { useThreadStore } = await import("@/stores/thread");
+const { registerEmberQuestions, useEmberAskStore } = await import("@/stores/emberAsk");
+const { registerTimeline } = await import("@/stores/cite");
+const { getDraft, clearDraft } = await import("@/stores/compose");
+const { threadDraftKey } = await import("@/lib/threadDraft");
+const { takeBoardReply, resetBoardReply } = await import("./boardReply");
+const { EMBER_THREAD } = await import("@/test/emberBoard");
 
 /**
  * The Board panel (docs/notes/ember-3-gui.md, ember-fixes-1-gui.md, ember-fixes-2-gui.md,
@@ -260,5 +266,64 @@ describe("BoardSurface", () => {
     });
     expect(card("t-1a2b3c4d").dataset.focused).toBe("true");
     expect(card("t-9c0d1e2f").dataset.focused).toBeUndefined();
+  });
+});
+
+describe("BoardSurface: Answer and Reply lead to Ember's chat", () => {
+  const key = threadDraftKey(EMBER_THREAD);
+  const asking = () => {
+    act(() => {
+      useThreadStore.setState({ pending: { "s-ember-notes": { threadId: "s-ember-notes", seq: 1, pending: [{ requestId: "r-1", itemId: "i-1", question: false, toolName: "Bash", summary: "Bash gh release edit v0.19.1" }] } } });
+      world.status("s-ember-notes", "attention", "permission: Bash");
+    });
+  };
+  /** The board with a request (the user's message u7) linking the notes task. */
+  const linked = () => {
+    act(() => {
+      useEmberStore.setState((s) => ({ board: s.board && { ...s.board, requests: [{ id: "r-7", title: "Release notes", itemId: "u7", createdAtMs: 1, updatedAtMs: 1, taskIds: ["t-1a2b3c4d"], decisionIds: [], followupIds: [] }] } }));
+    });
+  };
+  afterEach(() => {
+    clearDraft(key);
+    resetBoardReply();
+    useEmberAskStore.setState({ folded: false, front: null });
+  });
+
+  it("Answer brings the worker's question up above Ember's composer while it is there, else the Needs you popup", () => {
+    render(<BoardSurface />);
+    asking();
+    const shown = registerEmberQuestions();
+    useEmberAskStore.setState({ folded: true });
+    fireEvent.click(within(card("t-1a2b3c4d")).getByTestId("ember-task-answer"));
+    expect(useEmberAskStore.getState()).toMatchObject({ folded: false, front: { worker: "s-ember-notes" } });
+    expect(useNeedsStore.getState().popup).toBeNull();
+    shown();
+    fireEvent.click(within(card("t-1a2b3c4d")).getByTestId("ember-task-answer"));
+    expect(useNeedsStore.getState()).toMatchObject({ popup: "s-ember-notes", popupRequest: "r-1" });
+  });
+
+  it("Reply quotes the task by title and id from the request's message into the composer on screen", () => {
+    render(<BoardSurface />);
+    linked();
+    const off = registerTimeline(EMBER_THREAD, { scroller: document.createElement("div"), showRow: () => true, unpin: () => undefined, rowKeys: () => [], rowStart: () => undefined, topRow: () => 0 });
+    try {
+      const reply = within(card("t-1a2b3c4d")).getByRole("button", { name: "Reply about Add release notes for 0.20" });
+      fireEvent.click(reply);
+      expect(Object.values(getDraft(key).citations)).toMatchObject([{ threadId: EMBER_THREAD, itemId: "u7", text: "Add release notes for 0.20 (task t-1a2b3c4d)", comment: "" }]);
+      expect(useUiStore.getState().selection).not.toEqual({ kind: "thread", id: EMBER_THREAD });
+      expect(takeBoardReply(EMBER_THREAD)).toBeNull();
+    } finally {
+      off();
+    }
+  });
+
+  it("Reply with Ember's chat not on screen opens it, and the quote waits for its composer", () => {
+    render(<BoardSurface />);
+    fireEvent.click(within(card("t-1a2b3c4d")).getByRole("button", { name: "Reply about Add release notes for 0.20" }));
+    expect(useUiStore.getState().selection).toEqual({ kind: "thread", id: EMBER_THREAD });
+    expect(Object.values(getDraft(key).citations)).toEqual([]);
+    // No request links it: the quote has no message to go back to.
+    expect(takeBoardReply(EMBER_THREAD)).toMatchObject({ itemId: "", text: "Add release notes for 0.20 (task t-1a2b3c4d)" });
+    expect(takeBoardReply(EMBER_THREAD)).toBeNull();
   });
 });

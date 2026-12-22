@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { mockPost, openApp, resetMock } from "./fixtures";
+import { openFromMore } from "./emberMore";
 
 test("a started task's live line scrolls to the card its delivering reply brought; its disclosure opens in place on a narrow pane", async ({ page }) => {
   await resetMock();
@@ -68,10 +69,9 @@ test("the saved capture opens Preview and Activity preserves the focused editor 
   const caret = () => editor.evaluate(() => document.getSelection()?.focusOffset);
   const offset = await caret();
   const activity = page.getByRole("dialog", { name: "Activity" });
-  const trigger = chat.getByRole("button", { name: "Activity" });
-  await trigger.click();
+  await openFromMore(chat, "Activity");
   await expect(activity).toBeInViewport({ ratio: 1 });
-  await trigger.click();
+  await page.keyboard.press("Escape");
   await expect(activity).toHaveCount(0);
   await expect(editor).toBeFocused();
   await expect(editor).toHaveText("Keep my Focus draft");
@@ -101,8 +101,7 @@ if (shots) {
       const image = chat.getByRole("img", { name: /Preview v2/ });
       await expect.poll(() => image.evaluate((img) => (img as HTMLImageElement).naturalHeight)).toBeGreaterThan(0);
       await capture("journal");
-      const trigger = chat.getByRole("button", { name: "Activity" });
-      await trigger.click();
+      await openFromMore(chat, "Activity");
       const activity = page.getByRole("dialog", { name: "Activity" });
       await activity.getByRole("button", { name: /started 2 workers/ }).click();
       await capture("activity");
@@ -111,10 +110,12 @@ if (shots) {
       await page.setViewportSize({ width: 420, height: 910 });
       await prompt.click();
       await capture("narrow-journal");
-      await trigger.click();
+      await openFromMore(chat, "Activity");
       await expect(activity).toBeInViewport({ ratio: 1 });
       await capture("narrow-activity");
       await page.keyboard.press("Escape");
+      // Up at the prompt the list has not drawn the result, which is near the bottom.
+      await chat.getByRole("button", { name: "Jump to bottom" }).click();
       await image.evaluate((img) => img.closest("section")?.scrollIntoView({ block: "start" }));
       const box = await image.boundingBox();
       if (!box) throw new Error("Missing saved screenshot");

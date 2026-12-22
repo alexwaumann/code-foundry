@@ -1,13 +1,14 @@
-import { useMemo, useRef, useState } from "react";
+import { useContext, useMemo, useRef, useState, type RefObject } from "react";
 import { useShallow } from "zustand/react/shallow";
-import { ArrowUpRight, ChevronDown, History, MessagesSquare, Search, X } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, ChevronDown, Focus, History, MessagesSquare, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { liveRowKey, resultRowKey } from "@/lib/emberConversation";
 import { ownMessage, requestIndex } from "@/lib/emberRequests";
 import { threadDraftKey } from "@/lib/threadDraft";
 import { focusCiteTarget } from "@/stores/cite";
+import type { EmberTaskView } from "@/api/ember";
 import { useEmberResetId, useEmberStore } from "@/stores/ember";
 import { useThreadStore } from "@/stores/thread";
 import { useAgenda } from "./useAgenda";
@@ -15,11 +16,36 @@ import { FollowUpsLink } from "./EmberAgendaHost";
 import { ReplyToWork } from "./EmberReply";
 import { EmberArchiveLink } from "./EmberArchive";
 import { jumpToRequestItem } from "./requestJump";
+import { EmberFocusContext } from "./useEmberFocus";
 
 const PAGE = 20;
+
+/** Where the keyboard goes when the drawer closes: the composer (a Reply), a request in focus, the agenda, else the menu's button. */
+type Return = "compose" | "focus" | "agenda" | null;
 const states = { todo: "Queued", doing: "In progress", blocked: "Blocked", done: "Done", cancelled: "Canceled" };
 
-function RequestHistory({ threadId, close }: { threadId: string; close: (compose: boolean) => void }) {
+/**
+ * Focus on a request (its open work first, else its first), or back to the main chat from the
+ * one in focus: the request strip's quick look had it, and this is its home now.
+ */
+function FocusRequest({ itemId, work, disabled, close }: { itemId: string; work: readonly EmberTaskView[]; disabled: boolean; close: () => void }) {
+  const pane = useContext(EmberFocusContext);
+  if (!pane) return null;
+  const lead = work.find((t) => t.state !== "done" && t.state !== "cancelled") ?? work[0];
+  if (pane.target?.id === itemId) return (
+    <Button type="button" variant="ghost" size="xs" disabled={pane.busy} onClick={() => { close(); pane.back(); }}>
+      <ArrowLeft aria-hidden />Back to main chat
+    </Button>
+  );
+  return (
+    <Button type="button" variant="ghost" size="xs" disabled={disabled || !lead || pane.busy || pane.stale}
+      onClick={() => { if (lead) { close(); pane.switchTo(lead.id, itemId); } }}>
+      <Focus aria-hidden />Focus
+    </Button>
+  );
+}
+
+function RequestHistory({ threadId, close }: { threadId: string; close: (to: Return) => void }) {
   const requests = useEmberStore(({ board }) => board && "status" in board && board.status.threadId === threadId ? board.requests : undefined);
   const tasks = useEmberStore((s) => s.board?.tasks);
   const error = useEmberStore((s) => s.error);
@@ -41,7 +67,7 @@ function RequestHistory({ threadId, close }: { threadId: string; close: (compose
     void (async () => {
       for (const key of [id, ...fallbacks]) {
         if (await jumpToRequestItem(threadId, key)) {
-          close(false);
+          close(null);
           return;
         }
       }
@@ -99,10 +125,11 @@ function RequestHistory({ threadId, close }: { threadId: string; close: (compose
                 {!work.length && !notes.length && <p className="mt-2 text-caption text-cf-text-muted">No linked work yet.</p>}
                 {missing && <p role="status" className="mt-2 text-caption text-cf-warning-text">This item isn’t in the loaded conversation.</p>}
               </>}
-              <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
-                <Button type="button" variant="ghost" size="xs" disabled={prompt === undefined} className="-ml-1 text-cf-text-muted"
+              <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                <Button type="button" variant="ghost" size="xs" disabled={prompt === undefined} className="-ml-1 mr-auto text-cf-text-muted"
                   onClick={() => { select(r.id); jump(r.itemId); }}><MessagesSquare aria-hidden />Show in chat</Button>
-                <ReplyToWork threadId={threadId} itemId={r.itemId} kind="request" id={r.id} name={r.title} onReply={() => { close(true); }} />
+                <FocusRequest itemId={r.itemId} work={work} disabled={!!error} close={() => { close("focus"); }} />
+                <ReplyToWork threadId={threadId} itemId={r.itemId} kind="request" id={r.id} name={r.title} onReply={() => { close("compose"); }} />
               </div>
             </section>
           );
@@ -113,20 +140,23 @@ function RequestHistory({ threadId, close }: { threadId: string; close: (compose
   );
 }
 
-export function EmberRequests({ threadId, className }: { threadId: string; className: string }) {
-  const [open, setOpen] = useState(false);
+/**
+ * The Requests drawer, opened from the header's ⋯ menu (EmberMore). The keyboard goes back to
+ * `returnTo` (the menu's button) when it closes, to the composer after a Reply, or to the agenda.
+ */
+export function EmberRequests({ threadId, open, onOpenChange, returnTo }: {
+  threadId: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  returnTo: RefObject<HTMLElement | null>;
+}) {
   const resetId = useEmberResetId(threadId);
   const agenda = useAgenda();
-  const trigger = useRef<HTMLButtonElement>(null);
-  /** Where the keyboard goes once the dialog has closed; the button that opened it without one. */
-  const next = useRef<"compose" | "agenda" | null>(null);
+  /** Where the keyboard goes once the dialog has closed; the menu's button without one. */
+  const next = useRef<Return>(null);
+  const setOpen = onOpenChange;
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button ref={trigger} type="button" variant="ghost" size="xs" className={className} aria-label="Requests" data-testid="ember-requests">
-          <History aria-hidden /><span className="cf-ember-action-label">Requests</span>
-        </Button>
-      </DialogTrigger>
       <DialogContent className="top-3 right-3 bottom-3 left-auto flex w-[28rem] translate-x-0 flex-col overflow-hidden motion-safe:data-[state=open]:slide-in-from-right-4 motion-safe:data-[state=closed]:slide-out-to-right-4"
         onOpenAutoFocus={(event) => {
           event.preventDefault();
@@ -135,13 +165,13 @@ export function EmberRequests({ threadId, className }: { threadId: string; class
         onCloseAutoFocus={(event) => {
           const to = next.current;
           next.current = null;
-          if (!to) return;
           event.preventDefault();
           if (to === "compose") focusCiteTarget(threadDraftKey(threadId));
-          else {
+          // The focused request's composer takes it (useEmberFocus).
+          else if (to !== "focus") {
             // The button first: the agenda gives the keyboard back to what had it.
-            trigger.current?.focus({ preventScroll: true });
-            agenda?.show();
+            returnTo.current?.focus({ preventScroll: true });
+            if (to === "agenda") agenda?.show();
           }
         }}>
         <div className="flex items-center gap-3 border-b border-cf-divider bg-linear-to-r from-cf-warning-surface/40 to-transparent p-4">
@@ -156,7 +186,7 @@ export function EmberRequests({ threadId, className }: { threadId: string; class
         </div>
         <FollowUpsLink open={() => { next.current = "agenda"; setOpen(false); }} />
         {resetId && <EmberArchiveLink resetId={resetId} />}
-        <RequestHistory threadId={threadId} close={(reply) => { next.current = reply ? "compose" : null; setOpen(false); }} />
+        <RequestHistory threadId={threadId} close={(to) => { next.current = to; setOpen(false); }} />
       </DialogContent>
     </Dialog>
   );

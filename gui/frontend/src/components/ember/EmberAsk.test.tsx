@@ -15,7 +15,7 @@ const { useThreadStore } = await import("@/stores/thread");
 /**
  * The workers' questions above Ember's composer: one at a time with "1 of N", the worker's
  * own request answered in place, folded to one line, brought to the front by a live line, and
- * never taking the keyboard. That the answer reaches the worker is e2e's (ember-shelf.spec.ts).
+ * never taking the keyboard. That the answer reaches the worker is e2e's (ember-requests-focus.spec.ts).
  */
 
 const NOTES = "s-ember-notes";

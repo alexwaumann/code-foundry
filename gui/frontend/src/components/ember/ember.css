@@ -1,6 +1,6 @@
 /* Ember keeps its own colours in every theme, and stays alive with Reduce Motion
    on, all of it: add no reduced-motion rule for it (docs/notes/ember-flame.md). */
-.cf-flame, .cf-ember-sparks, .cf-ember-welcome, .cf-ember-header, .cf-ember-requests, .cf-ember-air, .cf-ember-coals {
+.cf-flame, .cf-ember-sparks, .cf-ember-welcome, .cf-ember-header, .cf-ember-air, .cf-ember-coals {
   --cf-flame-tip: #ffad26;
   --cf-flame-orange: #ff7025;
   --cf-flame-red: #f83c27;
@@ -385,9 +385,6 @@
   --ember-head: 52px;
   background: none;
 }
-@container (max-width: 570px) {
-  .cf-ember-header .cf-ember-action-label { display: none; }
-}
 @container ember (width < 520px) {
   .cf-ember-header {
     --ember-head: 64px;
@@ -396,74 +393,21 @@
   }
 }
 
-.cf-ember-requests {
-  display: grid;
-  min-width: 0;
-  flex: 1;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
-}
-.cf-ember-request {
-  display: flex;
-  position: relative;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-  padding: 10px 14px;
-  text-align: left;
-}
-.cf-ember-request + .cf-ember-request::before {
-  content: "";
-  position: absolute;
-  inset: 12px auto 12px 0;
-  border-left: 1px solid var(--cf-divider);
-}
-.cf-ember-request[aria-current] {
-  background: linear-gradient(to top, color-mix(in srgb, var(--cf-warning) 7%, transparent), transparent);
-}
-.cf-ember-request[aria-current]::after {
-  content: "";
-  position: absolute;
-  inset: auto 12px -1px;
-  height: 2px;
-  border-radius: 2px;
-  background: linear-gradient(to right, var(--cf-flame-orange), var(--cf-flame-tip));
-}
-.cf-ember-request[data-status="needs"] {
-  color: var(--cf-warning-text);
-  background: linear-gradient(110deg, var(--cf-warning-surface), color-mix(in srgb, var(--cf-warning) 4%, transparent));
-}
-.cf-ember-request:is(:hover, [aria-expanded="true"]) { background-color: var(--cf-control-hover); }
-@container ember (width < 600px) {
-  .cf-ember-requests[data-count="4"] { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: row; }
-  .cf-ember-request { padding: 6px 8px; }
-  .cf-ember-request:nth-child(3)::before { display: none; }
-}
-
-/* The next time stays beside Requests without displacing the centered flame. */
-.cf-ember-clock { max-width: 12rem; }
+/*
+ * Left of the flame the ⋯ menu and the next follow-up's time, right of it the Board button;
+ * neither side reaches the flame's middle (its half and a margin: 50cqi - 36px; with the menu's
+ * button, the clock's room is 32px less), down to a 320px pane.
+ */
+.cf-ember-clock { max-width: min(12rem, 50cqi - 72px); }
+.cf-ember-board-button { max-width: calc(50cqi - 36px); }
 @container ember (width < 900px) {
-  .cf-ember-header:has(.cf-ember-clock) [data-testid="ember-memory"] .cf-ember-action-label,
   .cf-ember-count { display: none; }
 }
-@container ember (width < 690px) {
-  .cf-ember-header:has(.cf-ember-clock) .cf-ember-action-label { display: none; }
-  .cf-ember-clock { max-width: min(9rem, 50cqi - 120px); }
-}
-@container ember (width < 500px) {
-  .cf-ember-header:has(.cf-ember-clock) [data-testid="pane-actions"] > span:first-child {
-    display: grid;
-    grid-template-columns: auto auto;
-    justify-items: start;
-  }
-  .cf-ember-header .cf-ember-clock {
-    grid-column: 1 / -1;
-    grid-row: 2;
-    max-width: calc(50cqi - 40px);
-    height: 22px;
-    border: 0;
-    padding-inline: 6px;
-  }
+@container ember (width < 520px) {
+  /* The icon and the status stay; nothing to set apart from the word, and the flame is 44px. */
+  .cf-ember-header .cf-ember-board-word { display: none; }
+  .cf-ember-header .cf-ember-board-status { margin-left: 0; border-left: 0; padding-left: 0; }
+  .cf-ember-board-button { max-width: calc(50cqi - 28px); }
 }
 
 /* A worker's request above Ember's composer (EmberAsk): the strip is its box, so the request's own border goes. */
