@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { invocations, mockPost, openApp, resetMock } from "./fixtures";
+import { invocations, mockPost, openApp, openStreams, resetMock } from "./fixtures";
 
 async function setup(page: Page) {
   await resetMock();
@@ -9,7 +9,7 @@ async function setup(page: Page) {
   await openApp(page);
   await page.getByTestId("sidebar-ember").click();
   const pane = page.getByTestId("ember-pane");
-  await expect(pane.getByTestId("ember-decision")).toBeVisible();
+  await expect(pane.getByTestId("ember-ask")).toBeVisible();
   const run = async (verb: string, args: Record<string, string>) => {
     const response = await page.evaluate<{ resultJson: string }>(`__cfModule("/src/stores/commands.ts").then(m => m.runCommandForResult("ember.${verb}", ${JSON.stringify(args)}, {quiet:true}))`);
     return JSON.parse(response.resultJson) as unknown;
@@ -58,13 +58,14 @@ test("looking in on a worker and switching Focus protect each of three drafts", 
   await expect(editor).toHaveText("Please rerun the test");
   await pane.getByRole("button", { name: "Back to main chat" }).click();
   await expect(editor).toHaveText("Tomorrow’s plan");
+  // The question waits above the composer whether the strip is open or not, and only there.
   await shelf.getByRole("button", { name: "Collapse requests" }).click();
-  await expect(pane.getByTestId("ember-decision")).toBeVisible();
+  await expect(pane.getByTestId("ember-ask")).toBeVisible();
   await shelf.getByRole("button", { name: "Expand requests" }).click();
-  await expect(pane.getByTestId("ember-decision")).toBeHidden();
+  await expect(pane.getByTestId("ember-ask")).toBeVisible();
 });
 
-test("answer a live question from a different request without leaving Focus", async ({ page }) => {
+test("answer a live question above the composer without leaving Focus", async ({ page }) => {
   const pane = await setup(page);
   const shelf = pane.getByTestId("ember-shelf");
   const editor = pane.getByTestId("thread-composer").locator('[contenteditable="true"]');
@@ -73,8 +74,10 @@ test("answer a live question from a different request without leaving Focus", as
   await editor.fill("A draft for the test");
   await mockPost("thread/ask?id=s-ember-team-put&kind=question");
   await shelf.getByRole("button", { name: /^Notes API,/ }).click();
-  const question = page.getByTestId("thread-question");
+  await page.getByRole("dialog", { name: "Notes API" }).getByRole("button", { name: "Answer above the message box" }).click();
+  const question = pane.getByTestId("ember-ask").getByTestId("thread-question");
   await expect(question).toBeVisible();
+  await expect(page.getByTestId("thread-question")).toHaveCount(1);
   await question.focus();
   await page.keyboard.press("2");
   await expect(question.getByRole("radio").nth(1)).toHaveAttribute("aria-checked", "true");
@@ -94,6 +97,28 @@ test("answer a live question from a different request without leaving Focus", as
   await page.keyboard.press("Escape");
   await pane.getByRole("button", { name: "Dismiss finished requests" }).click();
   await expect(pane.getByText("While you were focused")).toHaveCount(0);
+});
+
+test("the questions above the composer hold one worker's stream at a time, and none while folded", async ({ page }) => {
+  await resetMock();
+  await mockPost("ember?enabled=true");
+  await openApp(page);
+  await page.getByTestId("sidebar-ember").click();
+  const pane = page.getByTestId("ember-pane");
+  await expect(pane.getByTestId("thread-text").first()).toBeVisible();
+  await expect.poll(async () => (await openStreams())["ThreadService/WatchThread"]).toBe(1);
+  for (const id of ["s-ember-notes", "s-ember-team-put"]) {
+    await mockPost(`thread/status?id=${id}&status=attention&reason=` + encodeURIComponent("question: Which one?"));
+  }
+  const ask = pane.getByTestId("ember-ask");
+  await expect(ask).toContainText("1 of 2");
+  await expect.poll(async () => (await openStreams())["ThreadService/WatchThread"]).toBe(2);
+  await ask.getByRole("button", { name: "Next question" }).click();
+  await expect(ask).toContainText("2 of 2");
+  await expect.poll(async () => (await openStreams())["ThreadService/WatchThread"]).toBe(2);
+  await ask.getByRole("button", { name: "Fold the questions" }).click();
+  await expect(ask).toHaveText("2 questions waiting");
+  await expect.poll(async () => (await openStreams())["ThreadService/WatchThread"]).toBe(1);
 });
 
 const shots = process.env.SHOTS;
@@ -121,11 +146,8 @@ if (shots) {
       await expect(pane.getByTestId("ember-focus-bar")).toBeVisible();
       await pane.screenshot({ path: shots + "/focus-" + scheme + ".png", animations: "disabled", scale: "css" });
       await mockPost("thread/ask?id=s-ember-team-put&kind=question");
-      await shelf.getByRole("button", { name: /^Notes API/ }).click();
-      await expect(page.getByTestId("thread-question")).toBeVisible();
-      await expect(page.getByRole("dialog", { name: "Notes API" })).toBeVisible();
+      await expect(pane.getByTestId("ember-ask").getByTestId("thread-question")).toBeVisible();
       await page.screenshot({ path: shots + "/quick-" + scheme + ".png", animations: "disabled", scale: "css" });
-      await page.keyboard.press("Escape");
       await page.getByTestId("top-bar-sidebar-toggle").click();
       await page.setViewportSize({ width: 420, height: 775 });
       await expect(pane.getByTestId("ember-focus-bar")).toBeInViewport();

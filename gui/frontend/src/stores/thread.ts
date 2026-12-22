@@ -828,7 +828,7 @@ export function useSlashCommands(threadId: string): readonly SlashCommandView[] 
  * The thread's pending requests: the Watch's once it has synced, else the EventService's.
  * A log kept from an earlier visit stopped following them when its Watch closed.
  */
-function pendingOf(s: ThreadState, threadId: string): readonly ThreadPendingView[] {
+export function pendingOf(s: ThreadState, threadId: string): readonly ThreadPendingView[] {
   const log = s.logs[threadId];
   return (log && threadId in s.synced ? log.pending : s.pending[threadId]?.pending) ?? NO_PENDING;
 }

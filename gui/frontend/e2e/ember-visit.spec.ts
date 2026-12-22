@@ -11,7 +11,7 @@ test("Ember links to the waiting worker and brings back one update when work fin
   await row.click();
   await expect(pane.getByTestId("thread-text").first()).toBeVisible();
   await mockPost("thread/status?id=s-ember-team-put&status=attention&reason=" + encodeURIComponent("question: 404 or 422?"));
-  await pane.getByTestId("ember-decision").getByRole("button").click();
+  await pane.getByTestId("ember-ask").getByRole("button", { name: "Open thread Notes API: validate PUT /notes/:id" }).click();
   await expect(page.locator('[data-thread-id="s-ember-team-put"][data-region="content"]')).toBeVisible();
 
   const task = (verb: string, args: Record<string, string>) =>
@@ -27,7 +27,7 @@ test("Ember links to the waiting worker and brings back one update when work fin
   await page.getByRole("option", { name: /Decisions only/ }).click();
   await expect(choice).toHaveAttribute("data-value", "decisions");
   await page.getByRole("button", { name: "Close settings" }).click();
-  await expect(pane.getByTestId("ember-decision")).toBeVisible();
+  await expect(pane.getByTestId("ember-ask")).toBeVisible();
   await recap.getByRole("button", { name: /Since you left/ }).click();
   await recap.getByRole("button", { name: /Review release notes/ }).click();
   await expect(page.getByTestId("ember-board")).toBeVisible();

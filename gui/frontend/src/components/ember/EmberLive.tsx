@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 import { getTimeline } from "@/stores/cite";
 import { useEmberStore } from "@/stores/ember";
 import { openEmberBoard } from "@/stores/emberPanel";
-import { openNeedsPopup } from "@/stores/needs";
+import { showEmberQuestion } from "@/stores/emberAsk";
 
 const icons: Record<Exclude<LiveTone, "working">, { Icon: typeof Circle; color: string }> = {
   needs: { Icon: MessageCircleQuestion, color: "text-cf-warning-text" },
@@ -21,9 +21,9 @@ const icons: Record<Exclude<LiveTone, "working">, { Icon: typeof Circle; color: 
   cancelled: { Icon: CircleMinus, color: "text-cf-text-muted" },
 };
 
-/** A waiting worker's question opens where it can be answered: its needs popup, or the Board when no worker is named. */
+/** A waiting worker's question comes to the front above the composer; the Board when no worker is named. */
 const showQuestion = (worker: string, taskId: string) => {
-  if (worker) openNeedsPopup(worker);
+  if (worker) showEmberQuestion(worker);
   else openEmberBoard(taskId);
 };
 

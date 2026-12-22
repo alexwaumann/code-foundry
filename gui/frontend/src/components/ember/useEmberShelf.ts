@@ -31,9 +31,7 @@ export function useEmberShelf(threadId: string, compact: boolean, focused?: stri
   }
   const updates = entries.filter((entry) => finished.includes(entry.request.itemId) && entry.status === "ready");
   const { visible, more } = shelfSlots(entries, focused, peek);
-  // Keep the dock's existing alert for unlinked, collapsed and overflow work.
   const show = entries.length > 1 || !!entries[0]?.followUps.length;
-  const shown = new Set(!collapsed && show ? visible.flatMap((row) => row.tasks.map((task) => task.id)) : []);
   if (peek && (collapsed || !show || !entries.some((r) => r.request.itemId === peek && (r.lead || r.followUps.length > 1)))) open("");
-  return { entries, visible, more, shown, focused, collapsed, collapse, peek, open, updates, dismiss: () => { setFinished([]); } };
+  return { entries, visible, more, focused, collapsed, collapse, peek, open, updates, dismiss: () => { setFinished([]); } };
 }

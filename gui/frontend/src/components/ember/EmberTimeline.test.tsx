@@ -61,6 +61,7 @@ vi.mock("@/stores/ember", async (orig) => ({ ...(await orig<typeof import("@/sto
 const { EmberActivity } = await import("./EmberActivity");
 const { EmberTimeline } = await import("./EmberTimeline");
 const { EmberPathPlace } = await import("./EmberPane");
+const { useEmberAskStore } = await import("@/stores/emberAsk");
 const { ThreadContext } = await import("@/components/thread/context");
 const { TimelineBridge } = await import("@/components/thread/timelineBridge");
 const { useThreadStore } = await import("@/stores/thread");
@@ -241,6 +242,9 @@ describe("EmberTimeline", () => {
     });
     expect(line.dataset.tone).toBe("needs");
     expect(line.textContent).toContain("Needs you");
+    // Its click brings the worker's question to the front above the composer.
+    fireEvent.click(line);
+    expect(useEmberAskStore.getState()).toMatchObject({ folded: false, front: { worker: "s-ember-team-put" } });
     act(() => {
       world.task("t-4c5d6e7f", { state: "blocked", outcome: "Waiting on an answer" });
     });

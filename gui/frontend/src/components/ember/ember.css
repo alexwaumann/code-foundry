@@ -428,3 +428,8 @@
     padding-inline: 6px;
   }
 }
+
+/* A worker's request above Ember's composer (EmberAsk): the strip is its box, so the request's own border goes. */
+.cf-thread .cf-ember-ask .pend-stack { margin: 0; border: 0; border-radius: 0; }
+/* Clear of the composer, folded or not: the dock's own children rule (thread.css) would set the margin to 0. */
+.cf-thread .dock > .cf-ember-ask { margin-bottom: 8px; }
