@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { dragSelect, mockPost, openApp, openStreams, resetMock } from "./fixtures";
 
 /**
@@ -43,6 +43,13 @@ test("the row sits 8px under the menu pane, above the first thread row", async (
   expect(rowBox && firstBox && rowBox.y + rowBox.height <= firstBox.y).toBe(true);
 });
 
+/** The lengths of the flame's two outlines, as the browser draws them. */
+const outline = (flame: Locator) => flame.evaluate((el) =>
+  Array.from(el.querySelectorAll<SVGPathElement>('[data-part="fire"], [data-part="core"]'), (path) => path.getTotalLength()));
+/** One term of what an SVG part's own transform comes to. */
+const matrix = (part: Locator, term: "b" | "e") =>
+  part.evaluate((el, name) => (el as SVGGElement).transform.baseVal.consolidate()?.matrix[name] ?? 0, term);
+
 // Sample the actual curves. A CSS transform on the whole icon leaves their lengths unchanged.
 test("Ember's flame changes shape in WebKit even with Reduce Motion on", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -50,7 +57,7 @@ test("Ember's flame changes shape in WebKit even with Reduce Motion on", async (
   await openApp(page);
   const flame = emberRow(page).getByTestId("ember-flame");
   await expect(flame).toHaveAttribute("data-state", "working");
-  const lengths = () => flame.evaluate((el) => Array.from(el.querySelectorAll("path"), (path) => path.getTotalLength()));
+  const lengths = () => outline(flame);
   const initial = await lengths();
   await expect.poll(lengths).not.toEqual(initial);
 });
@@ -64,7 +71,7 @@ test("the flame tracks a nearby pointer, leans into strokes and still opens the 
   const box = await flame.boundingBox();
   if (!box) throw new Error("missing header flame");
   const move = (x: number) => page.mouse.move(box.x + x * box.width, box.y + box.height / 2);
-  const direction = () => flame.locator(".gaze").evaluate((g) => new DOMMatrix(getComputedStyle(g).transform).m41);
+  const direction = () => matrix(flame.locator(".gaze"), "e");
   await move(-.5);
   await expect.poll(direction).toBeLessThan(-1);
   await move(1.5);
@@ -72,11 +79,12 @@ test("the flame tracks a nearby pointer, leans into strokes and still opens the 
   await move(.15);
   await move(.85);
   await move(.15);
-  await expect(flame.locator(".heart")).toHaveCount(1);
-  await expect.poll(() => flame.locator("svg").evaluate((svg) => new DOMMatrix(getComputedStyle(svg).transform).m12)).toBeLessThan(-.05);
+  const heart = flame.locator('[data-shape="heart"]');
+  await expect(heart).toHaveCount(1);
+  await expect.poll(() => matrix(flame.locator(".sprite"), "b")).toBeLessThan(-.05);
   // Holding still yields the prompt again without another pointer event.
-  await expect(flame.locator(".heart")).toHaveCount(0);
-  await expect(flame.locator(".command")).toHaveCSS("opacity", "1");
+  await expect(heart).toHaveCount(0);
+  await expect(flame.locator(".command")).toHaveAttribute("opacity", "1");
 });
 
 test("the first message takes Ember from the composer to the header, where the last task gets one celebration", async ({ page }) => {
@@ -121,16 +129,18 @@ test("turning Ember off closes its eyes and lets it settle before the Zs appear,
   const toggle = row.getByRole("switch");
   const flame = row.getByTestId("ember-flame");
   const z = row.locator(".doze path").last();
-  await expect(z).toHaveCSS("opacity", "0");
+  const body = flame.locator(".sprite");
+  await expect(z).toHaveAttribute("opacity", "0");
   await toggle.click();
   await expect(flame).toHaveAttribute("data-asleep", "true");
-  await expect(flame.locator("animate")).toHaveCount(0);
-  await expect(z).toHaveCSS("opacity", "1");
-  await expect(flame).toHaveCSS("opacity", "0.72");
+  await expect(z).toBeVisible();
+  await expect(z).toHaveAttribute("opacity", "1");
+  await expect(body).toHaveAttribute("opacity", "0.72");
   await toggle.click();
-  await expect(z).toHaveCSS("opacity", "0");
-  await expect(flame).toHaveCSS("opacity", "1");
-  await expect(flame.locator("animate")).toHaveCount(2);
+  await expect(z).toHaveAttribute("opacity", "0");
+  await expect(body).toHaveAttribute("opacity", "1");
+  const awake = await outline(flame);
+  await expect.poll(() => outline(flame)).not.toEqual(awake);
 });
 
 // The row opening the chat (selected), the chat's header and prompt, and the row's menu: src/components/ember/EmberRow.test.tsx ("a click opens the chat…", "its menu: Open board and Settings only…") and EmberPane.test.tsx ("the flame and Ember, the board's summary…").

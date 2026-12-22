@@ -11,7 +11,7 @@ export function EmberWelcome({ perch, active, reset }: { perch: Ref<HTMLSpanElem
       <div className="intro" data-testid="ember-empty">
         <span ref={perch} className="perch" aria-hidden>
           <i /><i /><i />
-          <LiveFlame state="idle" size="hero" active={active && !hidden} className={reset && active && !hidden ? "cf-ember-peek" : ""} />
+          <LiveFlame state="idle" size="hero" active={active && !hidden} peek={reset && active && !hidden} />
           <span className="hands" />
         </span>
         <div className="text-center">

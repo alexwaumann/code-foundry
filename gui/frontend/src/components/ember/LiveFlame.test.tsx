@@ -1,4 +1,5 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { Profiler } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useEmberStore } from "@/stores/ember";
 import { EmberWorld } from "@/test/emberBoard";
@@ -10,15 +11,16 @@ function tick(ms: number) {
   act(() => { vi.advanceTimersByTime(ms); });
 }
 
-// jsdom exposes WebkitAnimation but no AnimationEvent, so React listens
-// for the prefixed name on this platform.
-function animationEnd(node: Element) {
-  fireEvent(node, new Event("webkitAnimationEnd", { bubbles: true }));
-}
+/** Let the gesture play to its end on the rig's own clock. */
 function finish() {
-  const sprite = flame().querySelector(".sprite");
-  if (!sprite) throw new Error("missing sprite");
-  animationEnd(sprite);
+  for (let ms = 0; ms < 4000 && (pose() ?? flame().dataset.celebration); ms += 100) tick(100);
+}
+const opacity = (part: string) => Number(flame().querySelector(`[data-part="${part}"]`)?.getAttribute("opacity"));
+function tap(times: number, every = 200) {
+  for (let i = 0; i < times; i++) {
+    if (i) tick(every);
+    fireEvent.pointerDown(flame(), { button: 0 });
+  }
 }
 
 beforeEach(() => {
@@ -39,14 +41,19 @@ describe("Ember's live gestures", () => {
     rerender(<LiveFlame state="working" size="pane" active />);
     tick(700);
     expect(pose()).toBe("typing");
-    expect(flame().querySelectorAll(".paw")).toHaveLength(2);
-    finish();
+    tick(400);
+    expect([opacity("left"), opacity("right")]).toEqual([1, 1]);
+    // Each comes 8.5 s after the last, which has let go of the flame well before.
+    tick(4000);
     expect(pose()).toBeUndefined();
+    tick(4100);
     for (const expected of ["focus", "typing", "focus", "typing", "focus", "typing", "sneeze", "focus"]) {
-      tick(8500);
       expect(pose()).toBe(expected);
-      finish();
+      tick(4000);
+      expect(pose()).toBeUndefined();
+      tick(4500);
     }
+    finish();
     rerender(<LiveFlame state="idle" size="pane" active />);
     tick(1400);
     expect(pose()).toBeUndefined();
@@ -62,7 +69,7 @@ describe("Ember's live gestures", () => {
     expect(pose()).toBe("typing");
     rerender(<LiveFlame state="attention" size="row" active />);
     tick(90_000);
-    expect(flame().querySelector(".call")).toBeTruthy();
+    expect(opacity("call")).toBe(1);
     expect(pose()).toBeUndefined();
     rerender(<LiveFlame state="idle" size="row" active />);
     tick(5000);
@@ -81,7 +88,6 @@ describe("Ember's live gestures", () => {
     expect(pose()).toBe("send");
     rerender(<LiveFlame state="working" size="pane" active={false} />);
     expect(pose()).toBeUndefined();
-    expect(flame().querySelector("animate")).toBeNull();
     act(() => { world.status("s-ember-team-put", "idle"); });
     rerender(<LiveFlame state="working" size="pane" active />);
     act(() => {
@@ -96,7 +102,7 @@ describe("Ember's live gestures", () => {
     expect(pose()).toBeUndefined();
   });
 
-  it("lets a finish play through a tap and returns to status when the sprite itself settles", () => {
+  it("lets a finish play through a tap and then returns to the status", () => {
     render(<LiveFlame state="idle" size="pane" active />);
     fireEvent.pointerEnter(flame());
     expect(pose()).toBe("hello");
@@ -104,12 +110,56 @@ describe("Ember's live gestures", () => {
     expect(pose()).toBe("boop");
     act(() => { useEmberStore.setState({ lastCelebration: "twirl" }); });
     fireEvent.pointerDown(flame(), { button: 0 });
-    const orbit = flame().querySelector(".orbit");
-    if (!orbit) throw new Error("missing orbit");
-    animationEnd(orbit);
+    tick(300);
     expect(flame().dataset.celebration).toBe("twirl");
     finish();
     expect(flame().dataset.celebration).toBeUndefined();
+    expect(pose()).toBeUndefined();
+  });
+
+  it("is made dizzy by five quick taps, not by four or by five slow ones", () => {
+    render(<LiveFlame state="idle" size="pane" active />);
+    tap(4);
+    expect(pose()).toBe("boop");
+    tick(1600);
+    tap(5, 450);
+    expect(pose()).toBe("boop");
+    tick(1600);
+    tap(5);
+    expect(pose()).toBe("dizzy");
+    tick(500);
+    expect(opacity("swirls")).toBe(1);
+    // Another tap doesn't wake it early, and it comes round by itself.
+    tap(1);
+    expect(pose()).toBe("dizzy");
+    finish();
+    expect(pose()).toBeUndefined();
+  });
+
+  it("is not dizzy while it needs you, whichever came first", () => {
+    const { rerender } = render(<LiveFlame state="working" size="pane" active />);
+    tap(5);
+    expect(pose()).toBe("dizzy");
+    rerender(<LiveFlame state="attention" size="pane" active />);
+    expect(pose()).toBeUndefined();
+    tap(5);
+    expect(pose()).toBe("boop");
+  });
+
+  it("renders nothing for a gesture, and leaves a still flame alone", () => {
+    let renders = 0;
+    const flameIn = (active: boolean) => (
+      <Profiler id="flame" onRender={() => { renders++; }}><LiveFlame state="idle" size="pane" active={active} /></Profiler>
+    );
+    const { rerender } = render(flameIn(true));
+    const before = renders;
+    tap(5);
+    tick(4000);
+    expect(renders).toBe(before);
+    rerender(flameIn(false));
+    tick(100);
+    expect(vi.getTimerCount()).toBe(0);
+    tap(1);
     expect(pose()).toBeUndefined();
   });
 

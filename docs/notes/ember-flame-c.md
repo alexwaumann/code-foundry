@@ -3,6 +3,11 @@
 Alex reported the flame looked small and never moved. Two causes, one PR, frontend only
 (`components/ember/Flame.tsx`, `ember.css`).
 
+> Superseded. The drawing below (eyebrows, catch-lights, a mouth per state, the `0 -2 32 36`
+> viewBox) and its CSS animations are gone. [ember-flame.md](ember-flame.md) describes the
+> flame there is now and how it moves. What still holds: it fills its viewBox, its colours are
+> its own (`--cf-flame-*`), and it ignores Reduce Motion, since 2026-12-22 in all it does.
+
 ## Why it was small
 
 The sketch's paths covered 12.8 of the 24-unit viewBox width and 19.6 of 26 in height, so
@@ -15,9 +20,10 @@ boxes grew: row 28×32 (in the 50px row), header 18×20, nav 14×16 (lucide's 14
 Alex's Mac has Reduce Motion on, and `ember.css` honoured `prefers-reduced-motion` by
 stilling everything. Decision: that setting is for interaction animations, which a
 mascot's idle motion is not, so the flame ignores it. There is no reduced-motion block
-any more, on purpose; do not add one back.
+any more, on purpose; do not add one back. (The peek and the reset dialog got one of their
+own later. The user had those removed too, 2026-12-22.)
 
-## The drawing (sketch option C)
+## The drawing then (sketch option C)
 
 Sketched as static HTML (three options, A: the old glyph cropped, B: a chubby body with
 blush, C: B with eyebrows) and shown animated in chat; Alex chose C. A chubby flame with
