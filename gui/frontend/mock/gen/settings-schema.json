@@ -672,7 +672,7 @@
     {
       "key": "dictation.hold_key",
       "title": "Hold key",
-      "description": "Hold to dictate, release to finish. Both means either Option key works.",
+      "description": "Hold to dictate and release to finish, or double-tap to dictate hands-free and tap once more to finish. Escape discards. Both means either Option key works.",
       "group": "dictation",
       "type": "SETTING_TYPE_ENUM",
       "enumValues": [
@@ -734,6 +734,17 @@
       "key": "dictation.clean_up",
       "title": "Clean up what you say",
       "description": "Leaves out “um”, “uh” and repeated words, and writes spoken code as code: “dash dash dry dash run” is --dry-run.",
+      "group": "dictation",
+      "type": "SETTING_TYPE_BOOL",
+      "defaultValue": "true",
+      "page": "dictation",
+      "section": "dictation",
+      "dependsOn": "dictation.enabled"
+    },
+    {
+      "key": "dictation.hands_free",
+      "title": "Double-tap for hands-free",
+      "description": "Off, only holding the key dictates. Turn it off if another app uses a double tap of Option.",
       "group": "dictation",
       "type": "SETTING_TYPE_BOOL",
       "defaultValue": "true",

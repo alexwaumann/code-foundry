@@ -124,6 +124,28 @@ func TestTapWatch(t *testing.T) {
 type fakeTap struct {
 	events  chan altEvent
 	stopped bool
+
+	mu sync.Mutex
+	// escapes is what was asked about the Escape: "take <from>" or "leave".
+	escapes []string
+}
+
+func (f *fakeTap) TakeEscape(from time.Duration) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.escapes = append(f.escapes, "take "+from.String())
+}
+
+func (f *fakeTap) LeaveEscape() {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.escapes = append(f.escapes, "leave")
+}
+
+func (f *fakeTap) asked() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.Clone(f.escapes)
 }
 
 func newFakeTap() *fakeTap { return &fakeTap{events: make(chan altEvent, 8)} }
@@ -629,9 +651,21 @@ func TestHoldRuns(t *testing.T) {
 			want:   []string{"start system", "stop s1", "tone start"},
 		},
 		{
-			name: "system: a key cancels at any time", front: inNotes,
+			name: "system: a key in the first second cancels", front: inNotes,
 			conn:   holdScript{phrases: []string{"One."}},
+			events: []altEvent{press, keyAt(900, 14), flagsAt(9100, 0)},
+			want:   []string{"start system", "stop s1", "tone start"},
+		},
+		{
+			name: "system: a key later does not", front: inNotes,
+			conn:   holdScript{flushed: []string{"Kept."}},
 			events: []altEvent{press, keyAt(9000, 14), flagsAt(9100, 0)},
+			want:   []string{"paste Kept.", "release s1", "start system", "tone start", "tone stop"},
+		},
+		{
+			name: "system: Escape cancels at any time", front: inNotes,
+			conn:   holdScript{phrases: []string{"One."}},
+			events: []altEvent{press, keyAt(9000, keyCodeEscape), flagsAt(9100, 0)},
 			want:   []string{"start system", "stop s1", "tone start"},
 		},
 		{

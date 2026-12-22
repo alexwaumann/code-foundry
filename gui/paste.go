@@ -122,8 +122,8 @@ type pasteFacts struct {
 }
 
 // decidePaste says what to do with the text. Keys only go to the app the user was in when
-// they pressed the hold key: anywhere else, or into a password field, they could land
-// somewhere nobody meant, so the text waits on the clipboard.
+// they pressed the hold key (to start, or to end a hands-free dictation): anywhere else, or into
+// a password field, they could land somewhere nobody meant, so the text waits on the clipboard.
 func decidePaste(f pasteFacts) pasteAction {
 	switch {
 	case f.Text == "":
@@ -141,7 +141,7 @@ func decidePaste(f pasteFacts) pasteAction {
 func clipboardReason(f pasteFacts) string {
 	switch {
 	case f.Pressed.PID == 0:
-		return "no app in front at the press"
+		return "nothing took text at the press"
 	case f.Front.PID != f.Pressed.PID:
 		return "the app in front changed from " + f.Pressed.Name + " to " + f.Front.Name
 	case f.Password:

@@ -34,7 +34,8 @@ anything, working in your home folder. For a thread in a project, click **New th
 file and <kbd>/</kbd> to run one of the project's skills or commands. To speak instead
 of typing, turn on Settings › **Dictation** (a one-time model download; audio
 never leaves your Mac), then press the microphone beside the paperclip, or hold
-<kbd>⌥</kbd>, speak and let go, once macOS allows it (the **Allow** button there). Turn on
+<kbd>⌥</kbd>, speak and let go, once macOS allows it (the **Allow** button there). Or tap
+<kbd>⌥</kbd> twice to speak hands-free and once more to finish; <kbd>Esc</kbd> discards. Turn on
 **Dictate anywhere** to do the same in any app: the text is pasted where you were typing.
 
 Under the prompt, **Model** picks the model, **Reasoning** how hard it thinks, and

@@ -12,6 +12,7 @@ import { useSettingsStore } from "@/stores/settings";
 const HIDDEN_WHILE_OFF: ReadonlySet<string> = new Set([
   "dictation.anywhere",
   "dictation.hold_key",
+  "dictation.hands_free",
   "dictation.microphone",
   "dictation.sounds",
   "dictation.other_audio",

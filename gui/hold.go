@@ -16,10 +16,11 @@ import (
 )
 
 // The hold key (docs/notes/dictate-anywhere.md): hold Option, speak, release, and the text
-// lands. One path, two destinations. With Code Foundry in front and a composer to dictate
-// into, the window runs the session through dictation.hold, exactly as its mic does. Anywhere
-// else (another text field of the window, or with dictation.anywhere on another app) the
-// host opens a "system" session itself, collects the phrases and pastes once.
+// lands. Or double-tap it, speak, and tap it again (docs/notes/dictation-hold-key.md), which is
+// the same run with another end. One path, two destinations. With Code Foundry in front and a
+// composer to dictate into, the window runs the session through dictation.hold, exactly as its
+// mic does. Anywhere else (another text field of the window, or with dictation.anywhere on
+// another app) the host opens a "system" session itself, collects the phrases and pastes once.
 //
 // Nothing here may hold up the tap, or the next key: the service's loop only reads events
 // and hands out work. A run per hold talks to the daemon, and one goroutine pastes.
@@ -36,6 +37,9 @@ const (
 	holdTrustPoll = time.Second
 	// holdTrustRecheck is how often it looks once all is well, to notice a revoked grant.
 	holdTrustRecheck = 5 * time.Second
+	// windowStartWait is how long the window has to open its session for a hands-free
+	// dictation, once the model is loaded. After it, there is none to wait for.
+	windowStartWait = 3 * time.Second
 	// tapSilentChecks is how many checks in a row must find keys the tap did not hear.
 	tapSilentChecks = 3
 
@@ -140,6 +144,10 @@ const (
 type altListener interface {
 	Events() <-chan altEvent
 	Stop()
+	// TakeEscape keeps an Escape from the app in front from the tap's time `from` on, until
+	// LeaveEscape. The Escape still arrives on Events. Both return at once.
+	TakeEscape(from time.Duration)
+	LeaveEscape()
 }
 
 // holdOS is what the hold key asks of macOS (macHoldOS; a fake in tests).
@@ -201,7 +209,23 @@ type holdUpdate struct {
 	snap *v1.DictationSnapshot
 }
 
-// holdRun is one press, from the key going down to its session's end.
+// holdHow is how a dictation ended.
+type holdHow int
+
+const (
+	endDiscarded holdHow = iota // dropped
+	endCounted                  // the keys ended it: what it heard lands
+	endGone                     // its session ended first: what it heard lands, and there is nothing to stop
+)
+
+// holdEnd is how a dictation ended.
+type holdEnd struct {
+	how holdHow
+	// here is what routing reads now, set when a tap ended a hands-free dictation.
+	here *holdFacts
+}
+
+// holdRun is one dictation of the hold key, from the key going down to its session's end.
 type holdRun struct {
 	conn  dictationConn
 	facts holdFacts
@@ -214,17 +238,62 @@ type holdRun struct {
 	// other is the session open at the press, which gives way to a system session.
 	other string
 	prev  *holdRun
+	// tap is what heard the press, at start on its clock.
+	tap   altListener
+	start time.Duration
 
-	// over: the keeper decided how it ends. A tone not yet played then stays silent.
+	// route is where it goes (a holdRoute), once runHold has looked.
+	route atomic.Int32
+	// locked closes when it goes on hands-free. handsFree says the same and window follows
+	// the window's session from then on; both are the keeper's.
+	locked    chan struct{}
+	handsFree bool
+	window    windowSession
+
+	// over: the keeper decided how it ends. A tone not yet played then stays silent, and mu
+	// keeps the Escape from being taken after it was left.
+	mu   sync.Mutex
 	over atomic.Bool
 	// released is the session a system hold released, for the next press to cut its tail.
 	released atomic.Pointer[string]
-	// end says how the hold ended: true counted. Buffered, sent once.
-	end  chan bool
+	// end says how it ended. Buffered, sent once.
+	end  chan holdEnd
 	done chan struct{}
 }
 
-// pasteJob is the text of a counted hold on its way to the app it was meant for.
+// windowSession tells from the snapshots when the session a window runs for a hands-free
+// dictation has ended by itself: silence, an engine failure, its own stop button, a sent
+// prompt. The host never learns the session's id, so it is the first one open.
+type windowSession struct {
+	since time.Time // when it locked, or was last seen loading
+	other string    // the session open at the press, which is on its way out
+	id    string
+}
+
+// ended takes a look at the snapshot.
+func (w *windowSession) ended(now time.Time, s *v1.DictationSnapshot) bool {
+	open := ""
+	switch s.GetState() {
+	case v1.DictationState_DICTATION_STATE_LISTENING:
+		if !s.GetSession().GetStopping() {
+			open = s.GetSession().GetId()
+		}
+	case v1.DictationState_DICTATION_STATE_LOADING:
+		w.since = now
+	}
+	if w.id != "" {
+		return open != w.id
+	}
+	late := now.Sub(w.since) >= windowStartWait
+	if open != "" && (open != w.other || late) { // the window keeps a session it already had
+		w.id = open
+		return false
+	}
+	return late
+}
+
+// pasteJob is the text of a counted hold on its way to the app it was meant for: the one in
+// front when the hold key was pressed, or tapped to end a hands-free dictation.
 type pasteJob struct {
 	text    string
 	pressed frontApp
@@ -258,7 +327,9 @@ type holdService struct {
 
 	updates chan holdUpdate
 	pastes  chan pasteJob
-	ctx     context.Context // set by run; a background context in tests
+	// overs gets each run that finished without being told to.
+	overs chan *holdRun
+	ctx   context.Context // set by run; a background context in tests
 	// inputs counts what ends a continuation; continued belongs to the paste goroutine.
 	inputs    atomic.Uint64
 	continued *continuation
@@ -286,6 +357,7 @@ func newHoldService(os_ holdOS, listName, executable string, log *slog.Logger) *
 		pasteWait: time.Sleep,
 		updates:   make(chan holdUpdate, 1),
 		pastes:    make(chan pasteJob, 8),
+		overs:     make(chan *holdRun, 8),
 		ctx:       context.Background(),
 	}
 }
@@ -344,8 +416,11 @@ func (s *holdService) run(ctx context.Context) {
 			} else {
 				s.tapEnded()
 			}
+		case r := <-s.overs:
+			s.runOver(r)
 		case now := <-ticker.C:
 			s.check(now)
+			s.watchWindow(now)
 		}
 	}
 }
@@ -355,6 +430,8 @@ func (s *holdService) period() time.Duration {
 	switch {
 	case !s.snap.GetEnabled():
 		return 0
+	case s.current != nil && s.current.handsFree:
+		return holdTrustPoll // for watchWindow
 	case s.trusted && s.tap != nil && s.watch.heard:
 		return holdTrustRecheck
 	}
@@ -366,9 +443,17 @@ func (s *holdService) update(u holdUpdate) {
 	if u.snap == nil {
 		// A restarted daemon knows nothing of the last report.
 		s.sent = nil
+		// A hold waits for its release. Nothing else would end a hands-free dictation, and with
+		// the stream gone the microphone is closed.
+		if r := s.current; r != nil && r.handsFree {
+			for _, r := range s.hold.interrupt("the daemon went away") {
+				s.act(r)
+			}
+		}
 		return
 	}
 	s.snap = u.snap
+	s.hold.handsFree = u.snap.GetHandsFree()
 	for _, r := range s.hold.SetMode(parseHoldKey(u.snap.GetHoldKey())) {
 		s.act(r)
 	}
@@ -377,7 +462,9 @@ func (s *holdService) update(u holdUpdate) {
 		s.trusted = false
 		return
 	}
-	s.check(time.Now())
+	now := time.Now()
+	s.check(now)
+	s.watchWindow(now)
 }
 
 // check looks at the grant and the tap, and tells the daemon what changed.
@@ -441,8 +528,8 @@ func (s *holdService) tapEnded() {
 	s.tap = nil
 }
 
-// interrupt treats the tap as disabled, so the machine lets go of a hold. Keys went by
-// unseen, so nothing can continue.
+// interrupt ends what is going on, as nothing hears the keys any more: a hold is discarded, a
+// hands-free dictation lands. Keys went by unseen, so nothing can continue.
 func (s *holdService) interrupt(why string) {
 	s.inputs.Add(1)
 	for _, r := range s.hold.interrupt(why) {
@@ -498,32 +585,51 @@ func (s *holdService) act(r altReport) {
 	switch r.Kind {
 	case altReportStarted:
 		s.begin()
+	case altReportLocked:
+		s.lock(time.Now())
 	case altReportDiscarded:
 		s.log.Debug("dictation: hold discarded", "why", r.Why)
-		s.finish(false)
+		s.finish(holdEnd{how: endDiscarded})
 	case altReportCounted:
-		s.finish(true)
+		end := holdEnd{how: endCounted}
+		if c := s.current; c != nil && c.handsFree {
+			s.log.Info("dictation: hands-free ended", "why", r.Why)
+			if r.Why == "" {
+				here := s.facts()
+				end.here = &here
+			}
+		}
+		s.finish(end)
+	}
+}
+
+// facts is what routing reads from the daemon's last word.
+func (s *holdService) facts() holdFacts {
+	return holdFacts{
+		Usable:         dictationUsable(s.snap),
+		Anywhere:       s.snap.GetAnywhere(),
+		ComposerTarget: s.snap.GetComposerTarget(),
+		FieldTarget:    s.snap.GetFieldTarget(),
 	}
 }
 
 // begin hands a press to a run of its own.
 func (s *holdService) begin() {
 	if s.conn == nil || s.snap == nil {
+		s.hold.letGo()
 		return
 	}
 	r := &holdRun{
-		conn: s.conn,
-		facts: holdFacts{
-			Usable:         dictationUsable(s.snap),
-			Anywhere:       s.snap.GetAnywhere(),
-			ComposerTarget: s.snap.GetComposerTarget(),
-			FieldTarget:    s.snap.GetFieldTarget(),
-		},
+		conn:    s.conn,
+		facts:   s.facts(),
 		other:   s.snap.GetSession().GetId(),
 		prev:    s.last,
+		tap:     s.tap,
+		start:   s.hold.start,
 		lower:   s.snap.GetOtherAudio() == holdLowerAudio,
 		decided: make(chan struct{}),
-		end:     make(chan bool, 1),
+		locked:  make(chan struct{}),
+		end:     make(chan holdEnd, 1),
 		done:    make(chan struct{}),
 	}
 	if s.snap.GetSounds() {
@@ -533,18 +639,76 @@ func (s *holdService) begin() {
 	go s.runHold(r)
 }
 
-func (s *holdService) finish(counted bool) {
+// lock tells the current run that it goes on hands-free.
+func (s *holdService) lock(now time.Time) {
 	if r := s.current; r != nil {
-		s.current = nil
-		r.over.Store(true)
-		close(r.decided)
-		r.end <- counted
+		r.handsFree = true
+		r.window = windowSession{since: now, other: r.other}
+		close(r.locked)
+		s.log.Info("dictation: hands-free")
+	}
+}
+
+// finish tells the current run how it ended. Every dictation ends here, whatever ended it, so
+// this is where the audio and the Escape are given back.
+func (s *holdService) finish(end holdEnd) {
+	r := s.current
+	if r == nil {
+		return
+	}
+	s.current = nil
+	r.mu.Lock()
+	r.over.Store(true)
+	if r.tap != nil {
+		r.tap.LeaveEscape()
+	}
+	r.mu.Unlock()
+	close(r.decided)
+	r.end <- end
+}
+
+// takeEscape gives run r the Escape that cancels it: the app in front must not get it too,
+// where it could stop a turn or close a dialog. Only from altHoldMin on, as altHold does.
+func (s *holdService) takeEscape(r *holdRun) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.tap != nil && !r.over.Load() {
+		r.tap.TakeEscape(r.start + altHoldMin)
+	}
+}
+
+// runOver: a run finished by itself (it had nowhere to go, its session did not start or has
+// ended), so the machine lets go of the keys.
+func (s *holdService) runOver(r *holdRun) {
+	if s.current == r {
+		s.hold.letGo()
+		s.finish(holdEnd{how: endGone})
+	}
+}
+
+// watchWindow looks whether the window's hands-free session has ended by itself.
+func (s *holdService) watchWindow(now time.Time) {
+	r := s.current
+	if r == nil || !r.handsFree || holdRoute(r.route.Load()) != routeComposer {
+		return
+	}
+	if r.window.ended(now, s.snap) {
+		s.log.Info("dictation: hands-free ended", "why", "the window's session is over")
+		s.runOver(r)
 	}
 }
 
 // runHold is one press: where it goes, the start tone, and the session.
 func (s *holdService) runHold(r *holdRun) {
-	defer close(r.done)
+	defer func() {
+		close(r.done)
+		if !r.over.Load() {
+			select {
+			case s.overs <- r:
+			case <-s.ctx.Done():
+			}
+		}
+	}()
 	// Only this goroutine reads prev; letting go of it keeps a chain of finished runs
 	// from staying reachable through s.last.
 	defer func() { r.prev = nil }()
@@ -555,6 +719,8 @@ func (s *holdService) runHold(r *holdRun) {
 	if route == routeNowhere {
 		return
 	}
+	r.route.Store(int32(route))
+	s.takeEscape(r)
 	if r.lower {
 		// Only from here: a shortcut like Option+Left ends a hold sooner and must not dip it.
 		s.os.lowerAudio(altHoldMin, r.decided)
@@ -573,13 +739,23 @@ func (s *holdService) runHold(r *holdRun) {
 	s.runSystem(r, pressed)
 }
 
-// waitEnd is how the hold ended; false too when the app is quitting.
-func (s *holdService) waitEnd(r *holdRun) bool {
-	select {
-	case counted := <-r.end:
-		return counted
-	case <-s.ctx.Done():
-		return false
+// waitEnd is how the dictation ended; discarded too when the app is quitting. session closes
+// when its session has ended (nil when only the keeper can tell). A hands-free one is then
+// over; a hold still waits for its release, as a paste under a held key is no good.
+func (s *holdService) waitEnd(r *holdRun, session <-chan struct{}) holdEnd {
+	var gone <-chan struct{}
+	locked := r.locked
+	for {
+		select {
+		case end := <-r.end:
+			return end
+		case <-locked:
+			locked, gone = nil, session
+		case <-gone:
+			return holdEnd{how: endGone}
+		case <-s.ctx.Done():
+			return holdEnd{how: endDiscarded}
+		}
 	}
 }
 
@@ -591,14 +767,18 @@ func (s *holdService) stopTone(r *holdRun) {
 }
 
 // runComposer leaves the session to the window: it starts one on the press and ends it on
-// the release, whatever phase its Start has reached.
+// the release, whatever phase its Start has reached. The window is not told of a lock: until
+// the release, its session goes on.
 func (s *holdService) runComposer(r *holdRun) {
 	s.holdPhase(r, holdPhasePress)
-	if !s.waitEnd(r) {
+	switch s.waitEnd(r, nil).how {
+	case endDiscarded:
 		s.holdPhase(r, holdPhaseDiscard)
 		return
+	case endCounted:
+		s.holdPhase(r, holdPhaseRelease)
+	case endGone:
 	}
-	s.holdPhase(r, holdPhaseRelease)
 	s.stopTone(r)
 }
 
@@ -632,21 +812,30 @@ func (s *holdService) runSystem(r *holdRun, pressed frontApp) {
 		s.discardSession(r, id)
 		return
 	}
-	if !s.waitEnd(r) {
+	end := s.waitEnd(r, sess.ended)
+	if end.how == endDiscarded {
 		s.discardSession(r, id)
 		return
 	}
 	// The microphone stays open for the tail, so the tone sounds into it: the engine knows
 	// its length and takes nothing there for speech, and it does not end up as text.
-	r.released.Store(&id)
 	finished := make(chan struct{})
+	if end.how == endCounted {
+		r.released.Store(&id)
+	}
 	go func() {
 		defer close(finished)
+		if end.how == endGone {
+			return
+		}
 		if err := r.conn.Release(s.ctx, id); err != nil {
 			s.log.Warn("dictation: release the session", "err", err)
 		}
 	}()
 	s.stopTone(r)
+	if end.here != nil {
+		pressed = s.appHere(*end.here)
+	}
 	timeout := time.After(s.flushWait)
 	for _, over := range []<-chan struct{}{sess.ended, finished} {
 		select {
@@ -661,6 +850,19 @@ func (s *holdService) runSystem(r *holdRun, pressed frontApp) {
 	case s.pastes <- pasteJob{text: joinPhrases(sess.collected()), pressed: pressed}:
 	case <-s.ctx.Done():
 	}
+}
+
+// appHere is the app a tap that ends a hands-free dictation puts the text into: the user may
+// have moved on since it began, and is where they want it. None (the text then waits on the
+// clipboard) where a hold would not paste either: a terminal of ours, or another app with
+// dictation.anywhere off.
+func (s *holdService) appHere(f holdFacts) frontApp {
+	front := s.os.frontmost()
+	f.Usable, f.OwnApp = true, front.PID == s.selfPID
+	if routeHold(f) != routeSystem {
+		return frontApp{}
+	}
+	return front
 }
 
 // cutTail ends the last hold's tail now: a press means the next words are for this hold, and

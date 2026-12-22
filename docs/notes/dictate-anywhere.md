@@ -24,7 +24,9 @@ The PR that finishes "dictate anywhere": hold Option, speak, release, and the te
 * **On press, the session starts and the mic opens.** A hold under 300 ms is a Stop without
   flush, so it ends DISCARDED. Hex's rule stopped at the release, so the 300 ms is only
   judged then; there is no timer in the machine.
-* **Modifiers cancel only before 300 ms; a key at any time.** With `left` or `right` the
+* **Modifiers cancel only before 300 ms.** A key did at any time; since
+  `dictation-hold-key.md` it does in the first second, then only Escape does, and a double tap
+  goes on with nothing held. With `left` or `right` the
   other Option is a modifier like any other. With `both` (either key works) it is
   nothing at any time, and the hold runs from the first key down to the last key up.
 * **A press with a modifier already down is a chord**, and starts nothing. It must end

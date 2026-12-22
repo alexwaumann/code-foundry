@@ -228,6 +228,7 @@ export class MockDictation {
       // The daemon's Prefs: the dictation.* settings the host follows, and the volume its sounds play at.
       anywhere: this.deps.setting("dictation.anywhere") === "true",
       holdKey: this.deps.setting("dictation.hold_key"),
+      handsFree: this.deps.setting("dictation.hands_free") === "true",
       sounds: this.deps.setting("dictation.sounds") === "true",
       soundVolume: Number(this.deps.setting("notifications.sound_volume")) || 0,
       otherAudio: this.deps.setting("dictation.other_audio"),

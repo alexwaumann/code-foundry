@@ -7,6 +7,7 @@ package main
 #include <ApplicationServices/ApplicationServices.h>
 #include <fcntl.h>
 #include <stdatomic.h>
+#include <stdbool.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -15,8 +16,14 @@ package main
 
 // A listen-only event tap for the hold key (docs/notes/dictate-anywhere.md): Option still
 // reaches other apps. Everything here runs on the one thread that created the tap, except
-// cfAltTapStop. The callback never enters Go: it writes a fixed-size record to a pipe that
-// Go reads, and a full pipe drops the record rather than hold up the tap.
+// cfAltTapStop and cfAltTapEscape. The callback never enters Go: it writes a fixed-size
+// record to a pipe that Go reads, and a full pipe drops the record rather than hold up the
+// tap.
+//
+// A second tap beside it keeps one key from the app in front: the Escape that cancels a
+// dictation (docs/notes/dictation-hold-key.md). Every key waits for a tap like that, so it is
+// off except while a dictation runs. It sits at the session, ahead of the listening tap, so
+// what it takes only it reports.
 
 // cfAltRecord is decoded by decodeAltRecord. Under PIPE_BUF, so a write is all or nothing.
 typedef struct {
@@ -42,7 +49,18 @@ typedef struct {
 	int fd;
 	uint32_t dropped;
 	atomic_bool stopping;
+
+	CFMachPortRef escape;            // NULL when macOS refused it
+	CFRunLoopSourceRef escapeSource;
+	CFRunLoopSourceRef escapeWake;   // runs cfAltEscapeApply on this thread
+	_Atomic uint64_t escapeFrom;     // CLOCK_UPTIME_RAW, ns: from then on an Escape is taken
+	bool escapeDown;                 // one was taken and is still down
 } cfAltTap;
+
+// CF_KEY_ESCAPE is kVK_Escape; keyCodeEscape in althold.go. CF_ESCAPE_NEVER is escapeFrom
+// with no dictation running.
+#define CF_KEY_ESCAPE 53
+#define CF_ESCAPE_NEVER UINT64_MAX
 
 // CF_TAP_HEALTH_SECONDS: how often the tap's thread checks that macOS left it running.
 #define CF_TAP_HEALTH_SECONDS 5.0
@@ -88,6 +106,38 @@ static CGEventRef cfAltTapCallback(CGEventTapProxy proxy, CGEventType type, CGEv
 	}
 }
 
+// cfAltEscapeApply turns the Escape tap on while a dictation wants it, and until the key it
+// took has come up. It never runs inside that tap's callback, which still owes an answer.
+static void cfAltEscapeApply(void* info) {
+	cfAltTap* t = info;
+	if (t->escape == NULL) return;
+	bool on = t->escapeDown || atomic_load(&t->escapeFrom) != CF_ESCAPE_NEVER;
+	if (CGEventTapIsEnabled(t->escape) != on) CGEventTapEnable(t->escape, on);
+}
+
+// cfAltEscapeCallback takes an Escape whole, down, repeats and up, or not at all. The same
+// Escape as altHold's: with Command it is Force Quit's.
+static CGEventRef cfAltEscapeCallback(CGEventTapProxy proxy, CGEventType type, CGEventRef event, void* info) {
+	cfAltTap* t = info;
+	if (type == kCGEventTapDisabledByTimeout || type == kCGEventTapDisabledByUserInput) {
+		CFRunLoopSourceSignal(t->escapeWake);
+		return event;
+	}
+	if (type != kCGEventKeyDown && type != kCGEventKeyUp) return event;
+	if (CGEventGetIntegerValueField(event, kCGKeyboardEventKeycode) != CF_KEY_ESCAPE) return event;
+	bool taken = t->escapeDown;
+	if (type == kCGEventKeyUp) {
+		t->escapeDown = false;
+		CFRunLoopSourceSignal(t->escapeWake);
+		return taken ? NULL : event;
+	}
+	if (CGEventGetIntegerValueField(event, kCGKeyboardEventAutorepeat) != 0) return taken ? NULL : event;
+	t->escapeDown = clock_gettime_nsec_np(CLOCK_UPTIME_RAW) >= atomic_load(&t->escapeFrom) && (CGEventGetFlags(event) & kCGEventFlagMaskCommand) == 0;
+	if (!t->escapeDown) return event;
+	cfAltTapSend(t, 1, event);
+	return NULL;
+}
+
 // cfAltTapHealth catches what the callback cannot: macOS can disable a tap without
 // telling it, and a tap can be invalidated. A disabled tap reads as one disabled by
 // timeout, which discards a hold in progress. An invalid one ends the run loop, which
@@ -101,7 +151,41 @@ static void cfAltTapHealth(CFRunLoopTimerRef timer, void* info) {
 		CGEventTapEnable(t->port, true);
 		cfAltTapSend(t, 2, NULL);
 	}
+	if (t->escapeDown && !CGEventSourceKeyState(kCGEventSourceStateCombinedSessionState, CF_KEY_ESCAPE)) {
+		t->escapeDown = false; // its key-up went by unseen
+	}
+	cfAltEscapeApply(t);
 }
+
+// cfAltEscapeCreate makes the Escape tap, turned off. Without it an Escape still cancels, as
+// the listening tap hears it, but the app in front gets it too.
+static void cfAltEscapeCreate(cfAltTap* t) {
+	atomic_store(&t->escapeFrom, CF_ESCAPE_NEVER);
+	CGEventMask mask = CGEventMaskBit(kCGEventKeyDown) | CGEventMaskBit(kCGEventKeyUp);
+	t->escape = CGEventTapCreate(kCGSessionEventTap, kCGHeadInsertEventTap, kCGEventTapOptionDefault, mask, cfAltEscapeCallback, t);
+	if (t->escape == NULL) return;
+	CGEventTapEnable(t->escape, false);
+	CFRunLoopSourceContext context = {0};
+	context.info = t;
+	context.perform = cfAltEscapeApply;
+	t->escapeWake = CFRunLoopSourceCreate(kCFAllocatorDefault, 0, &context);
+	CFRunLoopAddSource(t->loop, t->escapeWake, kCFRunLoopCommonModes);
+	t->escapeSource = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, t->escape, 0);
+	CFRunLoopAddSource(t->loop, t->escapeSource, kCFRunLoopCommonModes);
+}
+
+static void cfAltEscapeFree(cfAltTap* t) {
+	if (t->escape == NULL) return;
+	CGEventTapEnable(t->escape, false);
+	CFRunLoopRemoveSource(t->loop, t->escapeSource, kCFRunLoopCommonModes);
+	CFMachPortInvalidate(t->escape);
+	CFRunLoopSourceInvalidate(t->escapeWake);
+	CFRelease(t->escapeSource);
+	CFRelease(t->escapeWake);
+	CFRelease(t->escape);
+}
+
+static int cfAltTapHasEscape(cfAltTap* t) { return t->escape != NULL ? 1 : 0; }
 
 // cfAltTapCreate makes the tap on this thread's run loop, writing to fd (duplicated, and
 // non-blocking). NULL when macOS refuses it, which is the only reason it gives.
@@ -128,6 +212,7 @@ static cfAltTap* cfAltTapCreate(int fd) {
 	t->health = CFRunLoopTimerCreate(kCFAllocatorDefault, CFAbsoluteTimeGetCurrent() + CF_TAP_HEALTH_SECONDS, CF_TAP_HEALTH_SECONDS, 0, 0, cfAltTapHealth, &context);
 	CFRunLoopAddTimer(t->loop, t->health, kCFRunLoopCommonModes);
 	CGEventTapEnable(t->port, true);
+	cfAltEscapeCreate(t);
 	// A hidden app can be napped, and a napped callback misses its deadline and gets the
 	// tap disabled. Idle sleep stays allowed.
 	@autoreleasepool {
@@ -146,7 +231,18 @@ static void cfAltTapRun(cfAltTap* t) {
 	}
 }
 
-// cfAltTapStop is the one call from another thread; CFRunLoopStop allows it.
+// cfAltTapEscape says from when on an Escape is a dictation's. Called from other threads: it
+// stores the time and wakes this one.
+static void cfAltTapEscape(cfAltTap* t, uint64_t from) {
+	if (t->escape == NULL) return;
+	atomic_store(&t->escapeFrom, from);
+	CFRunLoopSourceSignal(t->escapeWake);
+	CFRunLoopWakeUp(t->loop);
+}
+
+static void cfAltTapLeaveEscape(cfAltTap* t) { cfAltTapEscape(t, CF_ESCAPE_NEVER); }
+
+// cfAltTapStop is called from another thread too; CFRunLoopStop allows it.
 static void cfAltTapStop(cfAltTap* t) {
 	atomic_store(&t->stopping, true);
 	CFRunLoopStop(t->loop);
@@ -160,6 +256,7 @@ static void cfAltTapFree(cfAltTap* t) {
 	}
 	CFRunLoopTimerInvalidate(t->health);
 	CFRelease(t->health);
+	cfAltEscapeFree(t);
 	CGEventTapEnable(t->port, false);
 	CFRunLoopRemoveSource(t->loop, t->source, kCFRunLoopCommonModes);
 	CFMachPortInvalidate(t->port);
@@ -178,12 +275,15 @@ import (
 	"os"
 	"runtime"
 	"sync"
+	"time"
 )
 
 // altTap is a running tap. Events arrive on Events until Stop, or until macOS ends the
 // tap, and the channel then closes.
 type altTap struct {
 	events <-chan altEvent
+	// takesEscape: the tap that keeps an Escape from the app in front was made too.
+	takesEscape bool
 
 	mu     sync.Mutex
 	native *C.cfAltTap // nil once its thread has freed it
@@ -209,6 +309,7 @@ func startAltTap() (*altTap, error) {
 		defer close(t.done)
 		native := C.cfAltTapCreate(C.int(w.Fd()))
 		t.native = native
+		t.takesEscape = native != nil && C.cfAltTapHasEscape(native) != 0
 		created <- native != nil
 		if native == nil {
 			return
@@ -233,6 +334,24 @@ func startAltTap() (*altTap, error) {
 		_ = r.Close()
 	}()
 	return t, nil
+}
+
+// TakeEscape implements altListener.
+func (t *altTap) TakeEscape(from time.Duration) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.native != nil {
+		C.cfAltTapEscape(t.native, C.uint64_t(from))
+	}
+}
+
+// LeaveEscape implements altListener.
+func (t *altTap) LeaveEscape() {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.native != nil {
+		C.cfAltTapLeaveEscape(t.native)
+	}
 }
 
 // Stop ends the tap and waits for its thread to let go of it.

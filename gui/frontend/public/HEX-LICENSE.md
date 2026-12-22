@@ -9,7 +9,8 @@ with_smart_spacing and char_before_caret. What happens to a phrase's text
 spoken code) ports its English word lists and rules, and the volume ramp behind
 Other audio (gui/duck.go, gui/duck_darwin.go) ports its output ducking. Choosing a microphone
 (internal/dictate/microphone.go, gui/inputs.go, gui/inputs_darwin.go) ports its rules for
-Bluetooth, closed lids and stand-ins. That project is distributed under the MIT License below.
+Bluetooth, closed lids and stand-ins. The hold key's rules (gui/althold.go) start from its
+hotkey.rs and take its times. That project is distributed under the MIT License below.
 
 MIT License
 
