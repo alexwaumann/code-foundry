@@ -197,6 +197,7 @@ func TestPullRequestChecksText(t *testing.T) {
 		want   string // the line after the pull request's
 	}{
 		{"none", nil, nil, "no checks"},
+		{"none of one just opened", nil, nil, "no checks yet: "},
 		{"counted, not listed", &v1.CheckRollup{State: pending, Total: 1, Pending: 1}, nil, "pending: 1 pending (not listed yet)"},
 		{"expected, none reported", &v1.CheckRollup{State: pending}, nil, "pending (not listed yet)"},
 		{"more counted than listed", &v1.CheckRollup{State: pending, Total: 3, Pending: 2, Passed: 1}, []*v1.CheckRun{passed}, "pending: 2 pending, 1 passed"},
@@ -208,15 +209,24 @@ func TestPullRequestChecksText(t *testing.T) {
 			if err := command.RegisterPullRequestChecks(reg); err != nil {
 				t.Fatal(err)
 			}
-			commandtest.WithData(reg).AnswerFunc("pr.checks", func(json.RawMessage) (any, error) {
+			data := commandtest.WithData(reg).AnswerFunc("pr.checks", func(json.RawMessage) (any, error) {
 				return command.ReadPullRequestChecks(t.Context(), b, "o/r", 7)
 			})
+			justOpened := strings.HasSuffix(tt.want, "yet: ")
+			if justOpened {
+				data.AnswerFunc("pr.get", func(args json.RawMessage) (any, error) {
+					if string(args) != `{"number":7,"repo":"o/r"}` {
+						t.Errorf("pr.get of %s", args)
+					}
+					return pageapi.PullRequest{State: "open", UpdatedAt: time.Now()}, nil
+				})
+			}
 			res, err := reg.Invoke(t.Context(), command.Context{}, "pr.checks", map[string]string{"repo": "o/r", "number": "7"})
 			if err != nil {
 				t.Fatal(err)
 			}
 			lines := strings.Split(res.Message, "\n")
-			if lines[1] != tt.want || (len(lines) > 2) != (len(tt.listed) > 0) {
+			if lines[1] != tt.want && (!justOpened || !strings.HasPrefix(lines[1], tt.want)) || (len(lines) > 2) != (len(tt.listed) > 0) {
 				t.Errorf("message:\n%s\nwant the line %q", res.Message, tt.want)
 			}
 		})

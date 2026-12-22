@@ -75,7 +75,14 @@ func RegisterPullRequestChecks(r *Registry) error {
 			if !ok {
 				return Result{}, Failed(errors.New("the app's data cannot be read here"))
 			}
-			return Result{Message: formatChecks(out), JSON: out}, nil
+			counts := countsLine(out.Checks)
+			if counts == noChecks {
+				// Not worth failing for: without it the line is only less exact.
+				if pr, ok, err := readAs[pageapi.PullRequest](ctx, r, c, "pr.get", map[string]any{"repo": out.Repo, "number": out.Number}); ok && err == nil {
+					counts = noChecksLine(pr, time.Now())
+				}
+			}
+			return Result{Message: formatChecks(out, counts), JSON: out}, nil
 		},
 	})
 }
@@ -129,12 +136,29 @@ func knownWord(w string, words []string) string {
 	return w
 }
 
+const noChecks = "no checks"
+
+// checksAppearWithin is how long after a pull request changed no checks may only mean that
+// GitHub has not listed them yet.
+const checksAppearWithin = 2 * time.Minute
+
+// noChecksLine is noChecks, or that there are none yet when the pull request, which has none,
+// was opened or changed (a push) so recently that they may still come: whoever reads "no
+// checks" may merge.
+func noChecksLine(pr pageapi.PullRequest, now time.Time) string {
+	since := max(time.Second, now.Sub(pr.UpdatedAt)) // GitHub's clock may be ahead
+	if pr.State != "open" || pr.UpdatedAt.IsZero() || since >= checksAppearWithin {
+		return noChecks
+	}
+	return "no checks yet: the pull request changed " + shortDuration(since) + " ago, and GitHub can take a minute to list them"
+}
+
 // countsLine is what the counts say, above the checks: "pending: 1 pending, 2 passed". The
 // counts may be newer than the list, so an empty list is "no checks" only when nothing is
 // counted either.
 func countsLine(c pageapi.Checks) string {
 	if c.State == "" && c.Total == 0 && len(c.Items) == 0 {
-		return "no checks"
+		return noChecks
 	}
 	var counts []string
 	for _, n := range []struct {
@@ -155,7 +179,8 @@ func countsLine(c pageapi.Checks) string {
 	return line
 }
 
-func formatChecks(p pageapi.PullRequestChecks) string {
+// formatChecks is p's text; counts is the line above the checks.
+func formatChecks(p pageapi.PullRequestChecks, counts string) string {
 	var sb strings.Builder
 	fmt.Fprintf(&sb, "%s#%d", p.Repo, p.Number)
 	if p.URL != "" {
@@ -171,7 +196,7 @@ func formatChecks(p pageapi.PullRequestChecks) string {
 		}
 		sb.WriteString(" checks)")
 	}
-	sb.WriteString("\n" + countsLine(p.Checks))
+	sb.WriteString("\n" + counts)
 	if len(p.Checks.Items) == 0 {
 		return sb.String()
 	}
