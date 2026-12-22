@@ -3,7 +3,7 @@ import { CalendarClock, ChevronRight } from "lucide-react";
 import { useElementWidth } from "@/lib/useElementWidth";
 import { Button } from "@/components/ui/button";
 import { Tip } from "@/components/ui/tooltip";
-import { nextFollowUps, useFollowUpNow } from "@/lib/emberFollowUps";
+import { nextFollowUps, useFollowUpNow, waitingFollowUps } from "@/lib/emberFollowUps";
 import { cn } from "@/lib/utils";
 import { useEmberStore } from "@/stores/ember";
 import { EmberAgenda } from "./EmberAgenda";
@@ -15,28 +15,37 @@ const day = new Intl.DateTimeFormat(undefined, { weekday: "short" });
 const time = new Intl.DateTimeFormat(undefined, { hour: "numeric" });
 const precise = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
 
+/**
+ * The follow-ups beside the ⋯ menu, whenever there are any: the next one's time, "Review" for
+ * proposed changes, "Check agenda" for a problem, and, amber, "Needs you" while some wait on the
+ * user (a question, a missed run: the request strip showed those; the agenda lists them first).
+ */
 export function FollowUpClock({ threadId }: { threadId: string }) {
   const agenda = useAgenda();
   const board = useEmberStore((s) => s.board?.status.threadId === threadId ? s.board : null);
   const upcoming = nextFollowUps(board);
+  const waiting = waitingFollowUps(board).length;
   const next = upcoming[0];
   const proposals = board?.followUpProposals?.length ?? 0;
   const problem = board?.followUpError;
-  if (!agenda || (!next && !proposals && !problem)) return null;
+  if (!agenda || (!next && !proposals && !problem && !waiting)) return null;
   const date = new Date(next?.atMs ?? 0);
   const when = day.format(date) + " " + (date.getMinutes() ? precise : time).format(date);
-  const text = problem ? "Check agenda" : proposals ? "Review" : when;
-  const count = proposals || upcoming.length;
-  const label = problem || (proposals ? "Review schedule changes" : "Next follow-up · " + (next?.title ?? "") + " · " + date.toLocaleString());
+  const text = problem ? "Check agenda" : proposals ? "Review" : waiting ? "Needs you" : when;
+  const count = proposals || waiting || upcoming.length;
+  const label = problem || (proposals ? "Review schedule changes"
+    : waiting ? `${String(waiting)} ${waiting === 1 ? "follow-up needs" : "follow-ups need"} you`
+    : "Next follow-up · " + (next?.title ?? "") + " · " + date.toLocaleString());
+  const amber = proposals > 0 || !!problem || waiting > 0;
   return (
     <Tip label={label}>
       <Button type="button" variant="ghost" size="xs" data-testid="ember-follow-up-clock" aria-expanded={agenda.visible}
         aria-label={label + " · " + String(upcoming.length) + " upcoming"} onClick={() => { agenda.show(); }}
-        className={cn("cf-ember-clock gap-1 border border-cf-border px-1.5 text-caption text-cf-text-secondary tabular-nums",
-          agenda.visible && "bg-cf-info-surface text-cf-info-text", (proposals > 0 || problem) && "bg-cf-warning-surface text-cf-warning-text")}>
-        <CalendarClock aria-hidden className={cn("size-3.5", !proposals && !problem && "text-cf-info-text")} />
+        className={cn("cf-ember-clock min-w-0 gap-1 border border-cf-border px-1.5 text-caption text-cf-text-secondary tabular-nums",
+          agenda.visible && "bg-cf-info-surface text-cf-info-text", amber && "bg-cf-warning-surface text-cf-warning-text")}>
+        <CalendarClock aria-hidden className={cn("size-3.5", !amber && "text-cf-info-text")} />
         <span className="truncate">{text}</span>
-        {!!count && <span className="border-l border-current/20 pl-1.5 text-caption-sm">{count}{!proposals && <span className="cf-ember-count"> upcoming</span>}</span>}
+        {!!count && <span className="border-l border-current/20 pl-1.5 text-caption-sm">{count}{!proposals && !waiting && <span className="cf-ember-count"> upcoming</span>}</span>}
       </Button>
     </Tip>
   );

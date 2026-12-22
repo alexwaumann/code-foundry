@@ -8,8 +8,7 @@ import { EmberWorld } from "@/test/emberBoard";
 import { buildEmberRows } from "./ember";
 import { buildEmberConversation } from "./emberConversation";
 import { followUpResultKey, withFollowUps } from "./emberFollowUpJournal";
-import { FOLLOW_UP_DAY, nextFollowUps, waitingFollowUps } from "./emberFollowUps";
-import { shelfEntries } from "./emberShelf";
+import { nextFollowUps, waitingFollowUps } from "./emberFollowUps";
 import type { TimelineItem } from "./threadTimeline";
 
 const base = Date.now();
@@ -25,16 +24,13 @@ const board = (followUps: EmberFollowUpView[]) => ({
   })),
 });
 
-it("keeps schedules off the shelf and unresolved questions there indefinitely, one slot per request", () => {
+it("lists the next schedules, and the questions and missed ones as waiting", () => {
   const data = board([
     { ...follow("later", "scheduled"), atMs: base + 10_000 }, follow("first", "scheduled"), follow("done", "delivered"),
     follow("question", "needs"), follow("concurrent", "running", "question"), follow("offline", "missed"), follow("gone", "canceled"),
   ]);
   expect(nextFollowUps(data).map((f) => f.id)).toEqual(["first", "later"]);
   expect(waitingFollowUps(data).map((f) => f.id)).toEqual(["question", "offline"]);
-  expect(shelfEntries(data, [], base + FOLLOW_UP_DAY - 1).map((e) => e.status)).toEqual(["ready", "needs", "needs"]);
-  expect(shelfEntries(data, [], base + FOLLOW_UP_DAY).map((e) => e.request.id)).toEqual(["offline", "question"]);
-  expect(shelfEntries(data, [], base + 300 * FOLLOW_UP_DAY).map((e) => e.followUps.length)).toEqual([1, 2]);
 });
 
 it("never presents a partial approval when a newer daemon adds an unknown change", () => {

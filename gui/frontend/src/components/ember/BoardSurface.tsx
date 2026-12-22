@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { AlarmClock, Circle, CircleCheck, CirclePause, CircleX, GitBranch, ListChecks, MessageCircleQuestion, X } from "lucide-react";
+import { AlarmClock, Circle, CircleCheck, CirclePause, CircleX, GitBranch, ListChecks, MessageCircleQuestion, Reply, X } from "lucide-react";
 import type { EmberTaskView } from "@/api/ember";
 import { Button } from "@/components/ui/button";
 import { Tip } from "@/components/ui/tooltip";
@@ -13,6 +13,7 @@ import { runCommandForResult } from "@/stores/commands";
 import { holdEmberBoard, useBoardCounts, useEmberStore, useEmberTasks, useEmberTimers } from "@/stores/ember";
 import { useOpenRequests } from "@/stores/thread";
 import { answerAsk } from "./boardAnswer";
+import { replyFromBoard } from "./boardReply";
 import { Flame } from "./Flame";
 import { Coals } from "./place/Coals";
 import { useEmberInChat } from "./place/ember";
@@ -251,7 +252,7 @@ function TaskCard({ card, now, focused }: { card: BoardCard; now: number; focuse
   const closed = (t.state === "done" || t.state === "cancelled") && t.outcome;
   return (
     <li
-      className={cn("rounded-lg border border-cf-divider px-2.5 pt-2 pb-1.5 transition-shadow", ask && "border-cf-warning/35", focused === t.id && "ring-2 ring-cf-focus/60")}
+      className={cn("group/card rounded-lg border border-cf-divider px-2.5 pt-2 pb-1.5 transition-shadow", ask && "border-cf-warning/35", focused === t.id && "ring-2 ring-cf-focus/60")}
       data-testid="ember-task"
       data-task={t.id}
       data-state={t.state}
@@ -261,10 +262,25 @@ function TaskCard({ card, now, focused }: { card: BoardCard; now: number; focuse
       <div className="flex min-h-5 min-w-0 items-center gap-2">
         <CardIcon card={card} asks={ask !== null} />
         <Tip label={t.title} whenTruncated>
-          <span className={cn("min-w-0 flex-1 truncate text-label font-semibold", t.state === "cancelled" && "text-cf-text-muted line-through")} data-testid="ember-task-title">
+          <span className={cn("min-w-0 truncate text-label font-semibold", t.state === "cancelled" && "text-cf-text-muted line-through")} data-testid="ember-task-title">
             {t.title}
           </span>
         </Tip>
+        <Tip label="Reply">
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            className="-my-1 shrink-0 text-cf-text-muted opacity-0 group-hover/card:opacity-100 group-focus-within/card:opacity-100 hover:text-cf-text [@media(hover:none)]:opacity-100"
+            aria-label={`Reply about ${t.title}`}
+            data-testid="ember-task-reply"
+            onClick={() => {
+              replyFromBoard(t);
+            }}
+          >
+            <Reply aria-hidden />
+          </Button>
+        </Tip>
+        <span className="flex-1" />
         <span className={cn("shrink-0 text-caption tabular-nums", toneText(meta.tone))} data-testid="ember-task-meta">
           {meta.text}
         </span>

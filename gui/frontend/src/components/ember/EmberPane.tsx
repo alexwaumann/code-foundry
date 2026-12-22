@@ -19,7 +19,7 @@ import { promptDraft, type EmberMemoryEntry } from "@/lib/emberMemory";
 import { projectPlace, type ProjectRoot } from "@/lib/pathChips";
 import { cn } from "@/lib/utils";
 import type { Draft } from "@/stores/compose";
-import { holdEmberBoard, useEmberEnabled, useEmberResetId, useFlameState, useHeaderDot, useHeaderSummary } from "@/stores/ember";
+import { holdEmberBoard, useEmberEnabled, useEmberResetId, useFlameState, useHeaderDot, useHeaderSummary, useWaitingThreads, useWorkingThreads } from "@/stores/ember";
 import { openEmberSettings, toggleEmberBoard, useEmberBoardShown } from "@/stores/emberPanel";
 import { useAskStrip } from "@/shell/askStrip";
 import { useCurrentTarget } from "@/shell/host";
@@ -31,9 +31,6 @@ import { PaneOverlay } from "@/components/thread/InlineHtml";
 import { FocusBar, FocusCrumb } from "./EmberFocus";
 import { EmberFocusContext, useEmberFocus } from "./useEmberFocus";
 import { EmberAgendaHost, FollowUpClock } from "./EmberAgendaHost";
-import { EmberShelf } from "./EmberShelf";
-import { useEmberShelf } from "./useEmberShelf";
-import { EmberActivity } from "./EmberActivity";
 import { EmberPreview } from "./EmberPreview";
 import { EmberTimeline } from "./EmberTimeline";
 import { Flame } from "./Flame";
@@ -42,9 +39,11 @@ import { noteEdit, noteSent } from "./place/ember";
 import { HeaderSparks } from "./EmberSparks";
 import { EmberWelcome } from "./EmberWelcome";
 import { EmberArchiveLink } from "./EmberArchive";
-import { EmberMemory, RememberPrompt } from "./EmberMemory";
-import { EmberRequests } from "./EmberRequests";
+import { RememberPrompt } from "./EmberMemory";
+import { EmberMore } from "./EmberMore";
 import { ReplyToMessage } from "./EmberReply";
+import { replyWith } from "./replyWith";
+import { takeBoardReply } from "./boardReply";
 import { EmberRecap } from "./EmberVisit";
 import { dismissEmberSince } from "@/stores/emberSince";
 import { EmberAsk } from "./EmberAsk";
@@ -86,41 +85,73 @@ function EmberOff() {
   );
 }
 
-/** The memory drawer, Board beside the chat and Activity over it, and between them the sparks of an Ember in `place`. */
+/**
+ * The Board button: "Board · 2 need you" (amber) while workers wait on the user, else
+ * "Board · 7 working", else "Board". In a narrow pane the word Board goes and the icon and the
+ * status stay (ember.css).
+ */
+function BoardButton() {
+  const panelKey = useCurrentTarget();
+  const shown = useEmberBoardShown(panelKey);
+  const needs = useWaitingThreads();
+  const working = useWorkingThreads();
+  const status = needs > 0 ? `${String(needs)} ${needs === 1 ? "needs" : "need"} you` : working > 0 ? `${String(working)} working` : "";
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      size="xs"
+      className={cn(TOGGLE, "cf-ember-board-button min-w-0 text-cf-text", shown && TOGGLE_ON)}
+      aria-pressed={shown}
+      aria-label={status ? "Board, " + status : "Board"}
+      data-testid="ember-board-toggle"
+      data-status={needs > 0 ? "needs" : working > 0 ? "working" : undefined}
+      onMouseDown={(e) => {
+        e.preventDefault();
+      }}
+      onClick={() => {
+        toggleEmberBoard();
+      }}
+    >
+      <SquareKanban aria-hidden />
+      <span className={cn(status && "cf-ember-board-word")}>Board</span>
+      {status && (
+        <span className={cn("cf-ember-board-status ml-0.5 flex min-w-0 items-center gap-1.5 border-l border-cf-border-strong pl-2", needs > 0 ? "text-cf-warning-text" : "text-cf-text-muted")}
+          data-testid="ember-board-status">
+          {needs > 0 && <span className="mx-0.5 size-1.5 shrink-0 rounded-full bg-cf-warning ring-3 ring-cf-warning/15" aria-hidden />}
+          <span className="truncate">{status}</span>
+        </span>
+      )}
+    </Button>
+  );
+}
+
+/** The ⋯ menu and the follow-up clock left of the flame, the Board button right of it, and between them the sparks of an Ember in `place`. */
 function HeaderActions({ threadId, place, children }: { threadId: string; place: string; children: ReactNode }) {
   const enabled = useEmberEnabled();
-  const panelKey = useCurrentTarget();
-  const board = useEmberBoardShown(panelKey);
   const left = useRef<HTMLSpanElement>(null);
   const right = useRef<HTMLSpanElement>(null);
   return (
     <span className="contents [--wails-draggable:no-drag]" data-testid="pane-actions">
-      <span className="flex items-center gap-0.5" ref={left}>{children}</span>
+      <span className="flex min-w-0 items-center gap-0.5" ref={left}>{children}</span>
       <HeaderSparks place={place} threadId={threadId} left={left} right={right} />
-      <span className="flex items-center gap-0.5" ref={right}>
-        {enabled && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="xs"
-            className={cn(TOGGLE, board && TOGGLE_ON)}
-            aria-pressed={board}
-            aria-label="Board"
-            data-testid="ember-board-toggle"
-            onMouseDown={(e) => {
-              e.preventDefault();
-            }}
-            onClick={() => {
-              toggleEmberBoard();
-            }}
-          >
-            <SquareKanban aria-hidden /><span className="cf-ember-action-label">Board</span>
-          </Button>
-        )}
-        <EmberActivity key={threadId} threadId={threadId} className={TOGGLE} />
+      <span className="flex min-w-0 items-center justify-end gap-0.5" ref={right}>
+        {enabled && <BoardButton />}
       </span>
     </span>
   );
+}
+
+/**
+ * A Board card's Reply made while this chat was not on screen (boardReply.ts) goes into the
+ * composer a frame after it mounts: the editor StrictMode replays in dev is the one that stays then.
+ */
+function BoardReplyLanding({ threadId }: { threadId: string }) {
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => { replyWith(threadId, takeBoardReply(threadId)); });
+    return () => { cancelAnimationFrame(frame); };
+  }, [threadId]);
+  return null;
 }
 
 /** Every project's checkouts as "<project id> <path>" (a primitive list, so a git refresh does not re-render the chat). */
@@ -146,7 +177,7 @@ export function EmberPathPlace({ children }: { children: ReactNode }) {
  * Ember's chat in the content pane (docs/notes/ember-3-gui.md, ember-thread-parity.md): its
  * thread's Watch (ThreadPane's WatchedThread holds the stream) and turns, drawn as a
  * thread's (EmberTimeline: the thread's rows with Ember's layer), with its own header (the
- * flame, "Ember", the board's summary, Board and Show work), empty state and path place,
+ * flame, "Ember", the board's summary, the ⋯ menu and the Board button), empty state and path place,
  * then what ThreadBody has around its list (docs/notes/ember-thread-parity.md, PR 2): the
  * prompt rail, the row above the composer (ComposerRow: Working, Waiting on, Jump to bottom;
  * the snooze segment never shows, Ember is never snoozed), the short pane's ask strip, the
@@ -208,7 +239,6 @@ function EmberChat({ threadId, resetId }: { threadId: string; resetId: string })
   const welcome = enabled && loaded && empty && !working && open.length === 0;
   const [paneRef, height] = useElementHeight();
   const compact = height > 0 && height < 520;
-  const shelf = useEmberShelf(threadId, compact, focus.target?.id);
   const summary = useHeaderSummary();
   function escape() {
     if ((!focus.taskId && !focus.target) || focus.busy || findOpen || document.querySelector('[role=menu][data-state=open], [data-slot=popover-content][data-state=open], [data-slot=select-content][data-state=open]')) return false;
@@ -253,14 +283,13 @@ function EmberChat({ threadId, resetId }: { threadId: string; resetId: string })
             </Tip>
             <span className="sr-only">{focus.taskId || focus.target ? <FocusCrumb /> : <HeaderStatus enabled={enabled} />}</span>
             <HeaderActions threadId={threadId} place={place}>
-              <EmberRequests key={`requests:${threadId}`} threadId={threadId} className={TOGGLE} />
+              <EmberMore threadId={threadId} className={TOGGLE} remember={remember} clearRemember={() => { setRemember(null); }} />
               <FollowUpClock threadId={threadId} />
-              <EmberMemory key={threadId} threadId={threadId} className={TOGGLE} initial={remember} clear={() => { setRemember(null); }} />
             </HeaderActions>
           </PaneHeader>
           }>
-          {enabled && !welcome && <EmberShelf threadId={threadId} shelf={shelf} />}
           {enabled && active && <EmberRecap threadId={threadId} />}
+          {enabled && <BoardReplyLanding threadId={threadId} />}
           {welcome && resetId && <EmberArchiveLink resetId={resetId} welcome />}
           <div className={cn("grid min-h-0 min-w-0 flex-1 grid-cols-1 grid-rows-[minmax(0,1fr)]",
             focus.taskId && "grid-rows-[minmax(0,32%)_minmax(0,1fr)] @max-[760px]/ember:has-[[data-ember-feedback]]:grid-rows-[minmax(0,60%)_minmax(0,1fr)] @min-[760px]/ember:grid-cols-[1fr_min(45%,44rem)] @min-[760px]/ember:grid-rows-[minmax(0,1fr)]")}>

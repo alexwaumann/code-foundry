@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { dragSelect, mockPost, openApp, openStreams, resetMock } from "./fixtures";
+import { openFromMore } from "./emberMore";
 
 /**
  * Ember in the GUI (docs/notes/ember-3-gui.md) over the mock's Ember (mock/ember.ts, its
@@ -152,7 +153,7 @@ test("Activity opens above the same journal position at the end, middle and begi
   await openApp(page);
   await openChat(page);
   const chat = pane(page);
-  const trigger = chat.getByRole("button", { name: "Activity" });
+  const more = chat.getByTestId("ember-more");
   const timeline = chat.getByTestId("thread-timeline");
   const editor = chat.getByTestId("thread-composer").locator('[contenteditable="true"]');
   await editor.fill("Keep this draft");
@@ -165,7 +166,7 @@ test("Activity opens above the same journal position at the end, middle and begi
     }
     await editor.focus();
     const before = await position();
-    await trigger.click();
+    await openFromMore(chat, "Activity");
     const activity = page.getByRole("dialog", { name: "Activity" });
     await expect(activity).toBeInViewport({ ratio: 1 });
     await activity.getByRole("button", { name: /started 2 workers/ }).click();
@@ -180,10 +181,16 @@ test("Activity opens above the same journal position at the end, middle and begi
     await expect(editor).toHaveText("Keep this draft");
     expect(await position()).toEqual(before);
   }
-  await trigger.press("Enter");
+  // By keyboard: the menu's button, Activity its third item; the keyboard comes back to the button.
+  await more.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("menuitem", { name: "Requests" })).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
   await expect(page.getByRole("dialog", { name: "Activity" })).toBeInViewport();
   await page.keyboard.press("Escape");
-  await expect(trigger).toBeFocused();
+  await expect(more).toBeFocused();
 });
 
 test("Find and citations reveal earlier prose between tools in place", async ({ page }) => {
@@ -259,7 +266,7 @@ test("the live timer keeps the original start, and Jump to bottom returns to the
   await jumpShown(page).click();
   await expect(jumpShown(page)).toHaveCount(0);
   await expect(queued).toBeInViewport();
-  await chat.getByRole("button", { name: "Activity" }).click();
+  await openFromMore(chat, "Activity");
   const activity = page.getByRole("dialog", { name: "Activity" });
   await activity.getByRole("button", { name: /Does the notes worker/ }).click();
   await expect(activity.getByTestId("thread-tool").last()).toBeInViewport();

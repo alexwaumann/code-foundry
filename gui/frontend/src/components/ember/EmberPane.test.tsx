@@ -1,9 +1,10 @@
-import { act, cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ThreadView } from "@/api/threads";
 import type { TimelineBridge } from "@/components/thread/timelineBridge";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { EMBER_THREAD, EmberWorld, putEmberThread, setEmberEnabled } from "@/test/emberBoard";
+import { pickFromMore } from "@/test/emberMorePick";
 
 // The board stream is the store's; the test publishes boards itself. The chat's rows, its
 // composer and its cite layer are their own components' (and ember.spec.ts's): stand-ins
@@ -48,6 +49,11 @@ const { checkpointKey, visit } = await import("@/lib/emberVisit");
 
 let world: EmberWorld;
 
+/** The Board button's name, words and status. */
+const boardButton = () => {
+  const b = screen.getByTestId("ember-board-toggle");
+  return { label: b.getAttribute("aria-label"), text: b.textContent, status: b.dataset.status };
+};
 const showBody = () => render(<TooltipProvider><EmberBody threadId={EMBER_THREAD} /></TooltipProvider>);
 const header = () => screen.getByTestId("thread-header");
 const summary = () => screen.getByTestId("ember-header-status");
@@ -69,26 +75,30 @@ afterEach(() => {
 });
 
 describe("EmberBody's header", () => {
-  it("the flame and Ember, the board's summary, Board and Activity; no archive; Ember's prompt", () => {
+  it("the flame and Ember, the board's summary, the ⋯ menu and Board; no archive; Ember's prompt", () => {
     showBody();
     expect(screen.getByTestId("ember-title").textContent).toBe("Ember");
     expect(summary().textContent).toBe("4 threads working · 1 blocked · 1 queued");
     // The blocked wails task: amber.
     expect(dot()).toBe("amber");
-    expect(screen.getByTestId("ember-board-toggle").getAttribute("aria-pressed")).toBe("false");
-    expect(screen.getByTestId("ember-show-work").getAttribute("aria-expanded")).toBe("false");
+    const board = screen.getByTestId("ember-board-toggle");
+    expect(board.getAttribute("aria-pressed")).toBe("false");
+    // Requests, Memory and Activity are in the ⋯ menu.
+    expect(screen.getByRole("button", { name: "More" }).getAttribute("aria-haspopup")).toBe("menu");
+    for (const name of ["Requests", "Memory", "Activity"]) expect(screen.queryByRole("button", { name })).toBeNull();
     expect(header().querySelector('[data-command-button="thread.archive"]')).toBeNull();
     expect(screen.getByTestId("thread-composer").dataset.placeholder).toBe("Tell Ember what you want done…");
     expect(screen.getByTestId("thread-composer").dataset.busyPlaceholder).toBe("Tell Ember more; it reads it mid-turn…");
   });
 
-  it("the summary follows the board: workers waiting on the user first, then timers", () => {
+  it("the summary and the Board button follow the board: workers waiting on the user first, then timers", () => {
     showBody();
     // A team member finishing leaves the count.
     act(() => {
       world.status("s-ember-team-post", "attention", "finished");
     });
     expect(summary().textContent).toBe("3 threads working · 1 blocked · 1 queued");
+    expect(boardButton()).toEqual({ label: "Board, 3 working", text: "Board3 working", status: "working" });
     act(() => {
       world.status("s-ember-team-post", "busy", "working");
     });
@@ -96,10 +106,12 @@ describe("EmberBody's header", () => {
       world.status("s-ember-team-put", "attention", "question: 404 or 422 for a bad id?");
     });
     expect(summary().textContent).toBe("1 needs you · 3 threads working · 1 blocked · 1 queued");
+    expect(boardButton()).toEqual({ label: "Board, 1 needs you", text: "Board1 needs you", status: "needs" });
     act(() => {
       world.status("s-ember-notes", "attention", "permission: Bash git push");
     });
     expect(summary().textContent).toBe("2 need you · 2 threads working · 1 blocked · 1 queued");
+    expect(boardButton()).toEqual({ label: "Board, 2 need you", text: "Board2 need you", status: "needs" });
     expect(dot()).toBe("amber");
     act(() => {
       world.addTimer("sub-1", 30, { note: "check the notes draft" });
@@ -142,20 +154,16 @@ describe("EmberBody's header", () => {
     expect(toggle.getAttribute("aria-pressed")).toBe("true");
   });
 
-  it("opens and dismisses Activity independently of chat and thread fold choices", () => {
+  it("opens and dismisses Activity independently of chat and thread fold choices", async () => {
     const folds = { [EMBER_THREAD]: { "u-1": true, "u-2": false }, "s-other": { "u-9": true } };
     const expanded = { [EMBER_THREAD]: { "t:tool-1": true } };
     useThreadStore.setState({ folds, expanded });
     showBody();
-    const trigger = screen.getByRole("button", { name: "Activity" });
-    expect(trigger.dataset.testid).toBe("ember-show-work");
-    expect(trigger.getAttribute("aria-haspopup")).toBe("dialog");
-    fireEvent.click(trigger);
-    const history = screen.getByRole("dialog", { name: "Activity" });
-    expect(trigger.getAttribute("aria-expanded")).toBe("true");
-    expect(trigger.getAttribute("aria-controls")).toBe(history.id);
+    pickFromMore("Activity");
+    const history = await screen.findByRole("dialog", { name: "Activity" });
+    expect(history.textContent).toContain("Activity");
     fireEvent.click(screen.getByRole("button", { name: "Close activity" }));
-    expect(trigger.getAttribute("aria-expanded")).toBe("false");
+    await waitFor(() => { expect(screen.queryByRole("dialog", { name: "Activity" })).toBeNull(); });
     expect(useThreadStore.getState().folds).toBe(folds);
     expect(useThreadStore.getState().expanded).toBe(expanded);
   });
@@ -181,7 +189,7 @@ describe("EmberBody's dock", () => {
       expect(screen.getByTestId("ember-empty")).toBeTruthy();
       expect(screen.queryByTestId("ember-reset-notice")).toBeNull();
       act(() => { timeline.bridge?.setAway(true); });
-      fireEvent.click(screen.getByRole("button", { name: "Requests" }));
+      pickFromMore("Requests");
       expect(screen.getByRole("dialog", { name: "Requests" })).toBeTruthy();
       act(() => {
         useEmberStore.setState({ board: { ...world.board(), resetId: "reset", tasks: [] } });
@@ -233,6 +241,8 @@ describe("EmberBody's dock", () => {
     world.task("t-1a2b3c4d", { state: "done" });
     world.task("t-4c5d6e7f", { state: "blocked", outcome: "Needs a decision" });
     const since = renderHook(() => useEmberSince(EMBER_THREAD));
+    // A visit is while the window has focus (jsdom's hasFocus says so only once something took it).
+    const focus = vi.spyOn(document, "hasFocus").mockReturnValue(true);
     const view = showBody();
     try {
       expect(since.result.current).toEqual({ after: "e1", at: left, work: "1 blocked · 1 finished" });
@@ -245,6 +255,7 @@ describe("EmberBody's dock", () => {
     } finally {
       localStorage.removeItem(checkpointKey(EMBER_THREAD));
       since.unmount();
+      focus.mockRestore();
     }
   });
 

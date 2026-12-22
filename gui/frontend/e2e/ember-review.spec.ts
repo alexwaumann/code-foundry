@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { CF, mockPost, mockUrl, openApp, resetMock } from "./fixtures";
+import { openFromMore } from "./emberMore";
 
 test("review keeps focus in Ember and stacks the worker’s two images in a narrow window", async ({ page }) => {
   await resetMock();
@@ -89,13 +90,13 @@ test("an earlier decision leads back to chat and a Reply to the request rejoins 
   const chat = page.getByTestId("ember-pane");
   const history = page.getByRole("dialog", { name: "Requests" });
   const reveal = history.getByRole("button", { name: /^Release notes for 0.20 and Wails upgrade/ });
-  await chat.getByTestId("ember-requests").click();
+  await openFromMore(chat, "Requests");
   await expect(history.getByRole("searchbox")).toBeFocused();
   await history.getByRole("searchbox").fill("link each release note");
   await reveal.click();
   await history.getByRole("button", { name: /Decision.*Leave wails for now/ }).click();
   await expect(chat.getByTestId("thread-user").filter({ hasText: "Leave wails for now" })).toBeInViewport();
-  await chat.getByTestId("ember-requests").click();
+  await openFromMore(chat, "Requests");
   await history.getByRole("button", { name: "Reply to Release notes for 0.20 and Wails upgrade" }).click();
   const editor = chat.locator('[contenteditable="true"]').first();
   await expect(editor).toBeFocused();
@@ -107,7 +108,7 @@ test("an earlier decision leads back to chat and a Reply to the request rejoins 
   const sent = chat.getByTestId("thread-user").filter({ hasText: note });
   await expect(sent.getByTestId("thread-tag")).toContainText("Release notes for 0.20");
   await expect(sent).toBeInViewport();
-  await chat.getByTestId("ember-requests").click();
+  await openFromMore(chat, "Requests");
   await reveal.click();
   await expect(history.getByRole("button", { name: /Follow-up.*Keep the dependency change separate/ })).toBeVisible();
 });

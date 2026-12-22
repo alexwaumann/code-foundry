@@ -3,13 +3,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ThreadItemView } from "@/api/thread";
 import { memorySources, readMemories, sourceText, type EmberMemoryEntry } from "@/lib/emberMemory";
 import { forgetEmberNotes } from "@/stores/emberNotes";
-import { EmberMemory } from "./EmberMemory";
+import { More } from "@/test/emberMore";
+import { pickFromMore } from "@/test/emberMorePick";
 
 const command = vi.hoisted(() => vi.fn());
 const items = vi.hoisted(() => vi.fn());
-vi.mock("@/stores/commands", () => ({ runCommandForResult: command }));
-vi.mock("@/stores/thread", () => ({ getThreadItems: items }));
-vi.mock("@/stores/threadActions", () => ({ threadContext: (activeThreadId: string) => ({ activeView: "thread", activeThreadId }) }));
+vi.mock("@/stores/commands", async (orig) => ({ ...(await orig<typeof import("@/stores/commands")>()), runCommandForResult: command }));
+vi.mock("@/stores/thread", async (orig) => ({ ...(await orig<typeof import("@/stores/thread")>()), getThreadItems: items }));
+vi.mock("@/stores/threadActions", async (orig) => ({ ...(await orig<typeof import("@/stores/threadActions")>()), threadContext: (activeThreadId: string) => ({ activeView: "thread", activeThreadId }) }));
 const options = { ctx: { activeView: "thread", activeThreadId: "ember" }, quiet: true };
 
 const user = (id: string, text: string, over: Partial<Extract<ThreadItemView, { kind: "user" }>> = {}): ThreadItemView => ({
@@ -20,9 +21,9 @@ const fact: EmberMemoryEntry = { id: "m1", kind: "personal", text: "Use short su
 const list = (...items: EmberMemoryEntry[]) => ({ resultJson: JSON.stringify({ items }) });
 const click = (name: string) => { fireEvent.click(screen.getByRole("button", { name })); };
 function open() {
-  render(<EmberMemory threadId="ember" className="" />);
+  render(<More threadId="ember" />);
   expect(command).not.toHaveBeenCalled();
-  click("Memory");
+  pickFromMore("Memory");
 }
 
 beforeEach(() => {
@@ -142,16 +143,16 @@ describe("Ember memory", () => {
     type("Half a thought");
     escape();
     expect(screen.queryByRole("dialog")).toBeNull();
-    click("Memory");
+    pickFromMore("Memory");
     expect(field().value).toBe("Half a thought");
     cleanup();
-    render(<EmberMemory threadId="ember" className="" />);
-    click("Memory");
+    render(<More threadId="ember" />);
+    pickFromMore("Memory");
     expect(field().value).toBe("Half a thought");
     click(submit);
     await screen.findByText(fact.text);
     escape();
-    click("Memory");
+    pickFromMore("Memory");
     await screen.findByText(fact.text);
     expect(screen.queryByLabelText("What should Ember remember?")).toBeNull();
   });
@@ -166,7 +167,7 @@ describe("Ember memory", () => {
     click("New memory");
     expect(field().value).toBe("");
     escape();
-    click("Memory");
+    pickFromMore("Memory");
     await screen.findByText(fact.text);
   });
 
@@ -179,7 +180,7 @@ describe("Ember memory", () => {
     type("Half a thought");
     escape();
     cleanup();
-    render(<EmberMemory threadId="ember" className="" initial={prompt} clear={clear} />);
+    render(<More threadId="ember" remember={prompt} clear={clear} />);
     expect(field().value).toBe(message);
     click("Cancel");
     await screen.findByText(fact.text);

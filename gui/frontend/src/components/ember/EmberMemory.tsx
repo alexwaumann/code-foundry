@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { ArrowLeft, BookmarkPlus, BookOpen, Check, ChevronDown, Folder, History, ListTodo, LockKeyhole, MessagesSquare, Plus, RefreshCw, Search, UserRound, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Tip } from "@/components/ui/tooltip";
@@ -288,24 +288,32 @@ export function RememberPrompt({ onClick }: { onClick: () => void }) {
 }
 
 /** One drawer for the header and for all prompts, even when a virtual row unmounts. */
-export function EmberMemory({ threadId, className, initial = null, clear }: {
+/**
+ * What Ember remembers, opened from the header's ⋯ menu (EmberMore) or with a draft from a
+ * message's Remember (`initial`). The keyboard goes back to `returnTo` (the menu's button).
+ */
+export function EmberMemory({ threadId, open, onOpenChange, returnTo, initial = null, clear }: {
   threadId: string;
-  className: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  returnTo: RefObject<HTMLElement | null>;
   initial?: EmberMemoryEntry | null;
   clear?: () => void;
 }) {
-  const [open, setOpen] = useState(false);
+  const previous = useRef<HTMLElement | null>(null);
   return (
     <Dialog open={open || !!initial} onOpenChange={(next) => {
-      setOpen(next);
+      onOpenChange(next);
       if (!next) clear?.();
     }}>
-      <DialogTrigger asChild>
-        <Button type="button" variant="ghost" size="xs" className={className} aria-label="Memory" data-testid="ember-memory">
-          <BookOpen aria-hidden /><span className="cf-ember-action-label">Memory</span>
-        </Button>
-      </DialogTrigger>
-      <DialogContent className="top-3 right-3 bottom-3 left-auto flex w-[26rem] translate-x-0 flex-col overflow-hidden motion-safe:data-[state=open]:slide-in-from-right-4 motion-safe:data-[state=closed]:slide-out-to-right-4">
+      <DialogContent className="top-3 right-3 bottom-3 left-auto flex w-[26rem] translate-x-0 flex-col overflow-hidden motion-safe:data-[state=open]:slide-in-from-right-4 motion-safe:data-[state=closed]:slide-out-to-right-4"
+        onOpenAutoFocus={() => { previous.current = document.activeElement instanceof HTMLElement ? document.activeElement : null; }}
+        onCloseAutoFocus={(event) => {
+          // Back to a message's Remember; opened from the menu (whose item has gone), to its button.
+          if (previous.current?.isConnected && previous.current !== document.body) return;
+          event.preventDefault();
+          returnTo.current?.focus({ preventScroll: true });
+        }}>
         <div className="flex items-center gap-3 border-b border-cf-divider bg-linear-to-r from-cf-warning-surface/40 to-transparent p-4">
           <BookOpen aria-hidden className="size-5 text-cf-warning-text" />
           <div className="flex-1">

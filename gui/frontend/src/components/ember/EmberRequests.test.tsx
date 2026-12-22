@@ -1,4 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import type { ComponentProps } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ThreadItemView } from "@/api/thread";
 import { requestIndex } from "@/lib/emberRequests";
@@ -9,8 +10,10 @@ import { useEmberStore } from "@/stores/ember";
 import { forgetEmberNotes } from "@/stores/emberNotes";
 import { EMBER_THREAD, EmberWorld, setEmberEnabled } from "@/test/emberBoard";
 import { EmberAgendaHost } from "./EmberAgendaHost";
-import { EmberRequests } from "./EmberRequests";
 import { EmberReviewActions } from "./EmberReviewActions";
+import { EmberFocusContext } from "./useEmberFocus";
+import { More } from "@/test/emberMore";
+import { pickFromMore } from "@/test/emberMorePick";
 
 const command = vi.hoisted(() => vi.fn());
 vi.mock("@/stores/commands", async (orig) => ({ ...(await orig<typeof import("@/stores/commands")>()), runCommandForResult: command }));
@@ -67,8 +70,8 @@ describe("resuming a request", () => {
 
   it("searches, then Reply quotes the request by title and id without sending or overwriting the draft", () => {
     updateDraft(key, { text: "My draft" });
-    render(<EmberRequests threadId={EMBER_THREAD} className="" />);
-    click("Requests");
+    render(<More threadId={EMBER_THREAD} />);
+    pickFromMore("Requests");
     fireEvent.change(screen.getByRole("searchbox"), { target: { value: "absent" } });
     expect(screen.getByText("No matching requests.")).toBeTruthy();
     fireEvent.change(screen.getByRole("searchbox"), { target: { value: "0.20 release" } });
@@ -80,15 +83,47 @@ describe("resuming a request", () => {
   });
 });
 
+describe("Focus, from Requests (the request strip's quick look had it)", () => {
+  type Pane = NonNullable<ComponentProps<typeof EmberFocusContext.Provider>["value"]>;
+  const pane = (target: Partial<Pane["target"]> | null = null) => ({
+    target, busy: false, stale: false, switchTo: vi.fn(), back: vi.fn(),
+  });
+  const show = (fake: ReturnType<typeof pane>) => render(
+    <EmberFocusContext.Provider value={fake as unknown as Pane}><More threadId={EMBER_THREAD} /></EmberFocusContext.Provider>,
+  );
+
+  it("focuses on the request's work and closes the drawer; in focus, it is the way back to the main chat", async () => {
+    const fake = pane();
+    show(fake);
+    pickFromMore("Requests");
+    click("Focus");
+    expect(fake.switchTo).toHaveBeenCalledWith(task.parentId, "u1");
+    await waitFor(() => { expect(screen.queryByRole("dialog")).toBeNull(); });
+    cleanup();
+    const focused = pane({ id: "u1", title: "Release notes", threadId: EMBER_THREAD });
+    show(focused);
+    pickFromMore("Requests");
+    expect(screen.queryByRole("button", { name: "Focus" })).toBeNull();
+    click("Back to main chat");
+    expect(focused.back).toHaveBeenCalled();
+  });
+
+  it("is off while the composer sends or the request's focus has gone", () => {
+    show({ ...pane(), busy: true });
+    pickFromMore("Requests");
+    expect(screen.getByRole("button", { name: "Focus" }).hasAttribute("disabled")).toBe(true);
+  });
+});
+
 describe("Follow-ups, opened from Requests", () => {
-  const requests = () => screen.getByRole("button", { name: "Requests" });
+  const more = () => screen.getByRole("button", { name: "More" });
   const agenda = () => screen.findByTestId("ember-agenda");
 
   it("takes the keyboard once the dialog is gone, closes on Escape and gives it back to Requests", async () => {
-    render(<EmberAgendaHost threadId={EMBER_THREAD} header={<EmberRequests threadId={EMBER_THREAD} className="" />}><textarea /></EmberAgendaHost>);
+    render(<EmberAgendaHost threadId={EMBER_THREAD} header={<More threadId={EMBER_THREAD} />}><textarea /></EmberAgendaHost>);
     // Twice: the second time the panel is already open when the dialog closes over it.
     for (const open of [false, true]) {
-      click("Requests");
+      pickFromMore("Requests");
       fireEvent.click(screen.getByRole("button", { name: /^Follow-ups/ }));
       const panel = await agenda();
       await waitFor(() => {
@@ -101,13 +136,13 @@ describe("Follow-ups, opened from Requests", () => {
       if (!open) continue;
       fireEvent.keyDown(panel, { key: "Escape" });
       expect(screen.queryByTestId("ember-agenda")).toBeNull();
-      await waitFor(() => { expect(document.activeElement).toBe(requests()); });
+      await waitFor(() => { expect(document.activeElement).toBe(more()); });
     }
   });
 
   it("dims the chat behind it as every other overlay does, so it never gets lighter", async () => {
-    render(<EmberAgendaHost threadId={EMBER_THREAD} header={<EmberRequests threadId={EMBER_THREAD} className="" />}><textarea /></EmberAgendaHost>);
-    click("Requests");
+    render(<EmberAgendaHost threadId={EMBER_THREAD} header={<More threadId={EMBER_THREAD} />}><textarea /></EmberAgendaHost>);
+    pickFromMore("Requests");
     fireEvent.click(screen.getByRole("button", { name: /^Follow-ups/ }));
     await agenda();
     expect(screen.getByRole("button", { name: "Dismiss follow-ups" }).className.split(" ")).toContain("bg-cf-scrim");

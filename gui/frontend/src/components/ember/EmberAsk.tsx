@@ -9,14 +9,14 @@ import { Tip } from "@/components/ui/tooltip";
 import { waitingAsks, waitingLabel, type EmberAsk as Ask } from "@/lib/emberAsk";
 import { focusCiteTarget, visibleThreadDraftKey } from "@/stores/cite";
 import { useEmberTasks } from "@/stores/ember";
-import { foldEmberQuestions, useEmberQuestionFront, useEmberQuestionsFolded } from "@/stores/emberAsk";
+import { foldEmberQuestions, registerEmberQuestions, useEmberQuestionFront, useEmberQuestionsFolded } from "@/stores/emberAsk";
 import { openThread } from "@/stores/openThread";
 import { pendingOf, startThreadWatch, useThreadPending, useThreadStore, useThreadSynced, useThreadWatch } from "@/stores/thread";
 import { useThreadsStore } from "@/stores/threads";
 
 /**
  * One worker's real question or permission request, answered here (the thread's own
- * RequestPanel over the worker's stream, as the request strip's quick look does). The watch
+ * RequestPanel over the worker's stream, as the Needs you popup does). The watch
  * lives while this is on screen. Nothing here takes the keyboard: the request's controls
  * focus only once the user works in them, and an answer given from inside hands the
  * keyboard back to Ember's composer.
@@ -72,6 +72,8 @@ function KeepWatch({ worker }: { worker: string }) {
  * questions waiting". Shows every question, so each is always answerable here.
  */
 export function EmberAsk({ threadId }: { threadId: string }) {
+  // Answer on a Board card brings a question here while this is mounted (boardAnswer.ts).
+  useEffect(() => registerEmberQuestions(), []);
   const tasks = useEmberTasks();
   // Each worker answered here, with the requests answered: the board says so a moment after
   // the answer, so until then the worker's next request (asking again at once, or while

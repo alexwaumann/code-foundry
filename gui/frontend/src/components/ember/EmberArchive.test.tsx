@@ -6,7 +6,8 @@ import { clearDraft, getDraft, updateDraft } from "@/stores/compose";
 import { useEmberStore } from "@/stores/ember";
 import { EMBER_THREAD as threadId, EmberWorld } from "@/test/emberBoard";
 import { EmberArchiveLink } from "./EmberArchive";
-import { EmberRequests } from "./EmberRequests";
+import { More } from "@/test/emberMore";
+import { pickFromMore } from "@/test/emberMorePick";
 
 vi.mock("@/api/emberReset", () => ({ listEmberArchives: vi.fn(), readEmberArchive: vi.fn() }));
 const command = vi.hoisted(() => vi.fn());
@@ -70,8 +71,8 @@ describe("previous Ember chats", () => {
     let finish!: (value: EmberArchivePage) => void;
     const pending = new Promise<EmberArchivePage>((resolve) => { finish = resolve; });
     vi.mocked(readEmberArchive).mockReturnValueOnce(pending);
-    render(<EmberRequests threadId={threadId} className="" />);
-    click("Requests");
+    render(<More threadId={threadId} />);
+    pickFromMore("Requests");
     fireEvent.change(screen.getByRole("searchbox"), { target: { value: "recent" } });
     fireEvent.click(await screen.findByRole("button", { name: "Previous chats" }));
     fireEvent.keyDown(await screen.findByRole("combobox", { name: "Archived chat" }), { key: "Enter" });

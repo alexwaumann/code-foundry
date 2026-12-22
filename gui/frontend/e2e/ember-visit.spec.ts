@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mockPost, openApp, resetMock } from "./fixtures";
+import { openFromMore } from "./emberMore";
 
 test("Ember links to the waiting worker and marks what is new with one line when work finishes in another tab", async ({ page }) => {
   await resetMock();
@@ -194,10 +195,10 @@ test("a delivered prompt opens the private editor and the saved source survives 
   await expect(memory.getByText(fact)).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(memory).toHaveCount(0);
-  await pane.getByTestId("ember-memory").click();
+  await openFromMore(pane, "Memory");
   const saved = memory.getByTestId("ember-memory-entry").filter({ hasText: fact });
   await saved.getByRole("button", { name: "Source" }).click();
   await expect(saved.locator("blockquote")).toContainText(message);
   await memory.getByRole("button", { name: "Close memory" }).click();
-  await expect(pane.getByTestId("ember-memory")).toBeFocused();
+  await expect(pane.getByTestId("ember-more")).toBeFocused();
 });
