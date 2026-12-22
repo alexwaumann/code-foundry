@@ -76,13 +76,22 @@ test("back to a long stretch of news, the chat opens at the New since line; to a
   expect(at && box && at.y + at.height <= box.y + box.height).toBe(true);
 });
 
-/** The window loses focus (another app is in front) or gets it back, as WebKit under Playwright cannot do itself. */
+/**
+ * The window loses focus (another app is in front) or gets it back, as WebKit under Playwright cannot
+ * do itself. Losing it ends the visit: this waits until the visit is stored.
+ */
 async function windowFocus(page: Page, focused: boolean): Promise<void> {
+  const stored = () => page.evaluate(() => localStorage.getItem("code-foundry.ember-visit.v1.s-resident-ember"));
+  const before = await stored();
   await page.evaluate((on) => {
     Object.defineProperty(document, "hasFocus", { value: () => on, configurable: true });
     window.dispatchEvent(new Event(on ? "focus" : "blur"));
   }, focused);
+  if (!focused) await expect.poll(stored).not.toBe(before);
 }
+
+/** Two frames: what the chat does when the line comes (it decides in an animation frame) is done. */
+const frames = (page: Page) => page.evaluate(() => new Promise((done) => { requestAnimationFrame(() => { requestAnimationFrame(done); }); }));
 
 async function emberChat(page: Page) {
   await resetMock();
@@ -94,19 +103,24 @@ async function emberChat(page: Page) {
   await expect(pane.getByTestId("thread-text").first()).toBeVisible();
   const task = async (verb: string, args: Record<string, string>) =>
     page.evaluate<{ resultJson: string }>(`__cfModule("/src/stores/commands.ts").then(m => m.runCommandForResult("ember.task.${verb}", ${JSON.stringify(args)}, {quiet:true}))`);
-  /** A task finishes while the window is away. */
+  /** A task finishes while the window is away; the board says so. */
   const finish = async () => {
     const { id } = JSON.parse((await task("add", { title: "Review release notes", state: "doing" })).resultJson) as { id: string };
     await task("done", { id, outcome: "Ready for review" });
+    await expect.poll(() => page.evaluate<string | undefined>(`__cfModule("/src/stores/ember.ts").then((m) =>
+      m.useEmberStore.getState().board?.tasks.find((x) => x.id === ${JSON.stringify(id)})?.state)`)).toBe("done");
     return id;
   };
+  /** How many items Ember's chat has (Ember's replies arrive through its watch). */
+  const items = () => page.evaluate<number>(`__cfModule("/src/stores/thread.ts").then((m) =>
+    m.useThreadStore.getState().logs["s-resident-ember"]?.order.length ?? 0)`);
   // The row at the list's top (by its words: a line inserted above it moves its index) and where it sits.
   const place = () => list.evaluate((el) => {
     const box = el.getBoundingClientRect();
     const row = [...el.querySelectorAll("[data-index]")].find((r) => r.getBoundingClientRect().bottom > box.top);
     return row ? `${row.textContent.slice(0, 60)}@${String(Math.round(row.getBoundingClientRect().top - box.top))}` : "";
   });
-  return { pane, list, line: pane.getByTestId("ember-since"), finish, place };
+  return { pane, list, line: pane.getByTestId("ember-since"), finish, place, items };
 }
 
 test("back in the window after reading further up: the line comes, and the chat stays exactly where it was", async ({ page }) => {
@@ -119,7 +133,6 @@ test("back in the window after reading further up: the line comes, and the chat 
   await list.hover();
   await page.mouse.wheel(0, -260);
   await expect(list).not.toHaveAttribute("data-at-bottom");
-  await page.waitForTimeout(300);
   const before = await place();
   const topRow = () => list.evaluate((el) => {
     const box = el.getBoundingClientRect();
@@ -128,13 +141,11 @@ test("back in the window after reading further up: the line comes, and the chat 
   expect(await topRow()).toContain("grouped by feature");
 
   await windowFocus(page, false);
-  await page.waitForTimeout(300);
   await finish();
-  await page.waitForTimeout(300);
   await windowFocus(page, true);
   await expect(line).toHaveCount(1);
   await expect(line).toContainText("1 finished");
-  await page.waitForTimeout(500);
+  await frames(page);
   expect(await place()).toBe(before);
   // The line went in above the reply being read.
   const [box, at] = await Promise.all([list.boundingBox(), line.boundingBox()]);
@@ -143,13 +154,14 @@ test("back in the window after reading further up: the line comes, and the chat 
 });
 
 test("back in the window from the bottom: the chat goes to the line when what came is taller than the view", async ({ page }) => {
-  const { list, line, finish } = await emberChat(page);
+  const { list, line, finish, items } = await emberChat(page);
   await expect(list).toHaveAttribute("data-at-bottom", "true");
   await windowFocus(page, false);
   const id = await finish();
+  const had = await items();
   const say = "Review release notes is done. " + "The notes are grouped by feature, each with a link to its pull request. ".repeat(6);
   for (let i = 0; i < 4; i++) await mockPost(`ember/deliver?task=${id}&text=${encodeURIComponent(say)}`);
-  await page.waitForTimeout(300);
+  await expect.poll(items).toBeGreaterThanOrEqual(had + 4);
   await windowFocus(page, true);
   await expect(line).toBeVisible();
   await expect.poll(async () => {
