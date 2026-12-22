@@ -297,3 +297,53 @@ func TestArtifactActions(t *testing.T) {
 		t.Fatal("ran stale action")
 	}
 }
+
+// The file of a page can change while its action runs, by the action itself or an agent. What
+// was done is told all the same, without what only the page that asked may have.
+func TestArtifactActionOutlivesAnEdit(t *testing.T) {
+	for name, fail := range map[string]error{"done": nil, "failed": errors.New("the branch is protected")} {
+		t.Run(name, func(t *testing.T) {
+			e := newPageEnv(t)
+			const html = "<!-- cf:artifact v1 -->activity"
+			p := e.artifact(t, "activity.html", html)
+			reg := command.NewRegistry()
+			running, release := make(chan struct{}), make(chan struct{})
+			if err := reg.Register(command.Command{
+				Name: "pr.revert", Title: "Revert", Category: "Test",
+				Args: []command.ArgSpec{{Name: "repo", Type: command.String}, {Name: "number", Type: command.Int}},
+				Run: func(ctx context.Context, _ command.Context, _ command.Args) (command.Result, error) {
+					close(running)
+					<-release
+					return command.Result{Message: "Reverted", JSON: map[string]any{"number": 8}}, errors.Join(ctx.Err(), fail)
+				},
+			}); err != nil {
+				t.Fatal(err)
+			}
+			srv := httptest.NewServer(NewPage(e.store, e.root, nil).WithArtifactActions(actionsOver(t, reg, &linkGitHub{})).Route().Handler)
+			defer srv.Close()
+			go func() {
+				<-running
+				if err := os.WriteFile(p.Path, []byte(html+"!"), 0600); err != nil {
+					t.Error(err)
+				}
+				close(release)
+			}()
+			s, err := codefoundryv1connect.NewPageServiceClient(srv.Client(), srv.URL).InvokeArtifactAction(t.Context(), connect.NewRequest(&v1.InvokeArtifactActionRequest{
+				Path: p.Path, ArtifactId: p.ArtifactID, DocumentId: p.DocumentID, Command: "pr.revert", ArgsJson: `{"repo":"org/repo","number":7}`}))
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer func() { _ = s.Close() }()
+			got := s.Receive()
+			if fail != nil {
+				if got || connect.CodeOf(s.Err()) != connect.CodeFailedPrecondition || !strings.Contains(s.Err().Error(), fail.Error()) {
+					t.Fatalf("got %v %v, want why it failed", s.Msg(), s.Err())
+				}
+				return
+			}
+			if r := s.Msg().GetResult(); !got || r.GetMessage() != "Reverted" || r.GetDataJson() != "" {
+				t.Fatalf("got %v %v, want the message alone", r, s.Err())
+			}
+		})
+	}
+}

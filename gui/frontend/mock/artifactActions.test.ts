@@ -124,6 +124,17 @@ it.each([true, false])("honors an answer only while the page is trusted (%s)", a
   expect(events.size).toBe(0);
 });
 
+it("says how an action ended whose page has changed meanwhile, and nothing more", async () => {
+  const { run, decide, invoke } = fixture();
+  const during = (end: () => { message: string; resultJson: string }) => {
+    invoke.mockImplementationOnce(() => { decide(false); return end(); });
+    return run("pr.revert", undefined, true).next();
+  };
+  expect((await during(() => ({ message: "Reverted", resultJson: '{"number":8}' }))).value).toEqual({ result: { message: "Reverted", exitCode: 0 } });
+  decide(true);
+  await expect(during(() => { throw new CommandError("unavailable", "the branch is protected"); })).rejects.toMatchObject({ code: Code.FailedPrecondition });
+});
+
 it("asks for a plugin's page with one call, and takes the answer with the next", async () => {
   const { plugin, invoke } = fixture();
   const asks = await plugin();

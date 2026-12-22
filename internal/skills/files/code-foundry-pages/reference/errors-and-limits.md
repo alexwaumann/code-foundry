@@ -41,7 +41,9 @@ get the same object as `data`: do not change it in place. So let each row of a l
 
 - **On screen only.** A page runs only while it is on screen: a closed viewer or
   another thread stops it, and one behind another tab or in another space is unloaded and loads
-  afresh when shown (keep in `cf.storage` what should come back). To be told or have it done
+  afresh when shown (keep in `cf.storage` what should come back). An action that has begun
+  (`cf.invoke`, a `cf.run` that changes something) goes on, and the app tells the user in a toast
+  that it failed, or what it said. An open question is taken back, and a run with `wait` ends. To be told or have it done
   later, that is a wake.
 - **No sign-in.** SSO and OAuth redirects fail. For an external API ask the user to paste an API
   token into a password field, keep it in `cf.storage`, send it in a header with `cf.fetch` (CORS

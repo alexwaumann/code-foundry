@@ -161,7 +161,7 @@ function running(world: World, name: string, args: Args, by: MessageInitShape<ty
 /** CallFrontend for the actions of plugins' pages: what one asks is an answer, and the user's comes with a second call. */
 export function pluginPageActions(world: World) {
   const questions = new Map<string, { of: string; run: Run }>();
-  return async ({ view, check, thread }: PageCaller, req: Pick<CallFrontendRequest, "command" | "argsJson" | "yes" | "confirmationId" | "approved">, signal: AbortSignal): Promise<MessageInitShape<typeof CallFrontendResponseSchema>> => {
+  return async ({ view, thread }: PageCaller, req: Pick<CallFrontendRequest, "command" | "argsJson" | "yes" | "confirmationId" | "approved">, signal: AbortSignal): Promise<MessageInitShape<typeof CallFrontendResponseSchema>> => {
     const args = checkedArgs(req.command, req.argsJson, thread);
     const of = JSON.stringify([view, req.command, args]);
     const answered = questions.get(req.confirmationId);
@@ -171,15 +171,14 @@ export function pluginPageActions(world: World) {
       if (!req.approved) return {};
     }
     const run = answered?.run ?? running(world, req.command, args, { origin: CallOrigin.PLUGIN, activeThreadId: thread ?? "" }, req.yes);
+    // One that has begun runs to its end and says how that was, though its page has gone.
     try {
       const { question, result = {} } = await run(req.approved, signal);
-      check();
       if (!question) return result;
       const id = randomUUID();
       questions.set(id, { of, run });
       return { asked: true, confirmation: { ...question, id, caller: view.split("/")[0] ?? "" } };
     } catch (err) {
-      check();
       throw pageCallError(err);
     }
   };
@@ -203,9 +202,10 @@ export function artifactActionHandlers(world: World): Handlers {
       const document = req.documentId || req.path;
       const spec = pageOperations.get(command);
       if (!spec || spec.kind === "read" || spec.needs === "plugin") throw pageReadRefused(`${goQuote(command)} is no action that a page has`);
+      const refused = new ConnectError("refused", Code.PermissionDenied);
       const check = () => {
         signal.throwIfAborted();
-        if (!authorized(world, req)) throw new ConnectError("refused", Code.PermissionDenied);
+        if (!authorized(world, req)) throw refused;
       };
       check();
       const args = checkedArgs(command, req.argsJson);
@@ -218,8 +218,8 @@ export function artifactActionHandlers(world: World): Handlers {
       calls.add(key);
       try {
         let done = await run(false, signal);
-        check();
         if (done.question) {
+          check();
           const id = randomUUID();
           const { live, leave } = world.events.join(signal, source => source === EventSource.PAGE);
           const approved = new Promise<void>(approve => { questions.set(id, { document, approve }); });
@@ -235,12 +235,12 @@ export function artifactActionHandlers(world: World): Handlers {
             leave();
           }
           done = await run(true, signal);
-          check();
         }
-        yield { result: done.result ?? {} };
+        // Done, and the user hears of it. A page that has changed meanwhile gets no more.
+        const { result = {} } = done;
+        yield { result: authorized(world, req) ? result : { message: result.message ?? "", exitCode: result.exitCode ?? 0 } };
       } catch (err) {
-        check();
-        throw pageCallError(err);
+        throw err === refused ? refused : pageCallError(err);
       } finally {
         calls.delete(key);
         if (!calls.size) active.delete(document);

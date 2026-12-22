@@ -8,7 +8,8 @@
  * The frame (HtmlFrame) hands on only messages from its own window, at its origin, with its
  * nonce (docs/notes/bridge-fix-frames.md); `cf:ready` answers `cf:hello` and nothing else.
  *
- * Every new document in the frame starts over: its predecessor's calls are aborted, its
+ * Every new document in the frame starts over: its predecessor's reads and waits are aborted, an
+ * action of its that has begun goes on and the user hears how it ends (stores/leftAction.ts), its
  * watches stop, its errors are cleared (onDocument), a confirmation it opened is cancelled and answers still on their way
  * to it are dropped. A document says hello as its script starts and bye as it goes
  * (pagehide); a load with no hello since the one before is a document without the script
@@ -84,6 +85,7 @@
  */
 import { listCommands, missingCommand, type CommandView, type UiContextView } from "@/api/command";
 import { artifactActions } from "@/api/artifactActions";
+import { isGitOpFailure, isGitOpResult } from "@/api/gitops";
 import { getPageFileStorage, proxyPageFetch, refusedPageOf, setPageFileStorage, type PageEventView, type PageStorageValues } from "@/api/page";
 import type { ProxyFetchCall } from "@/api/proxyFetch";
 import { failed, pageFailure } from "@/api/pageFailure";
@@ -125,6 +127,7 @@ import { invokeConfirmed } from "./commands";
 import { requestConfirm, withdrawConfirm, type ConfirmRequest } from "./confirm";
 import { isAbort } from "@/api/stream";
 import { emptyContext } from "./context";
+import { tellEnd } from "./leftAction";
 import { noticePageResult } from "./pageSaved";
 import { useThreadsStore } from "./threads";
 
@@ -308,8 +311,9 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
   let outdated = false;
   /** The runs whose question is open or queued, by call id: cancel declines it. */
   const asking = new Map<CallId, { cancelled: boolean; req: ConfirmRequest }>();
-  /** The document's runs in flight, by call id: cancel and a new document abort them. */
-  const running = new Map<CallId, AbortController>();
+  /** The document's runs in flight, by call id: cancel aborts them. A new document does too, but
+   * for one that `acts`: that one goes on, and the user hears how it ends (`left`). */
+  const running = new Map<CallId, { abort: AbortController; acts?: boolean; left?: true }>();
   /** The document's reads, watches and actions, from its first one on. */
   let resources: FramedResources | null = null;
   /** The reads and actions not answered yet and the watches, by call id; `waiting`: nothing came for it so far. */
@@ -430,13 +434,17 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
     if (r.kind === "watch" && dev) dev.subscriptions--;
   };
 
-  /** Aborts the document's runs, stops its watches and takes back its questions. */
+  /** Ends the document's reads and watches and takes back its questions. An action goes on. */
   const stopAll = () => {
-    for (const c of running.values()) c.abort();
+    for (const call of running.values()) {
+      if (call.acts) call.left = true;
+      else call.abort.abort();
+    }
     running.clear();
-    for (const id of [...reading.keys()]) endResource(id);
+    // First, as a call that is stopped by itself is one that the page gave up on.
     resources?.close();
     resources = null;
+    for (const id of [...reading.keys()]) endResource(id);
     for (const call of asking.values()) withdrawConfirm(call.req);
     asking.clear();
   };
@@ -444,7 +452,7 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
   /** A page gave up on a run: its Invoke is aborted, and its question, open or queued, declined. */
   const cancel = (id: CallId) => {
     endResource(id);
-    running.get(id)?.abort();
+    running.get(id)?.abort.abort();
     const call = asking.get(id);
     if (!call) return;
     call.cancelled = true;
@@ -523,7 +531,8 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
       return;
     }
     const abort = new AbortController();
-    running.set(id, abort);
+    const call: { abort: AbortController; acts?: boolean; left?: true } = { abort };
+    running.set(id, call);
     frame.check?.busy(1);
     const question = { declined: false, refused: null as PageFailure | null, started: false };
     try {
@@ -554,11 +563,17 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
       const callArgs = spec ? fillPageArgs(args, spec.args, { threadId: tid, cwd }) : args;
       const gaveUp = () => abort.signal.aborted;
       if (gaveUp()) return;
+      // One that was told to wait ends with whoever waits.
+      call.acts = !!spec && !spec.readOnly && callArgs.wait !== "true";
       const began = Date.now();
       const res = await invokeConfirmed(verb, callArgs, pageContext(tid, path), undefined, {
         signal: abort.signal,
         ...(yes && { yes }),
         ask: async (req) => {
+          if (call.left) {
+            question.declined = true;
+            return false;
+          }
           // A later stage of a run is the same question going on, not a new one.
           const why = question.started ? null : askRefusal();
           if (why !== null) {
@@ -572,11 +587,16 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
           return yes;
         },
       });
-      if (question.refused) answer(forDoc, id, verb, question.refused);
+      // What the page watches shows it what the verb did before it hears that it is done.
+      if (!spec?.readOnly && !question.refused && !question.declined && !call.left) await resources?.settled(began);
+      if (call.left) {
+        // Of a question that went with the page the user hears only what was done before it. A git
+        // operation and a saved file have a toast of their own.
+        const result = question.refused ?? (question.declined && !res ? declinedRun(res) : runResult(res));
+        if (!isGitOpResult(res?.resultJson ?? "") && !(tid && noticePageResult(tid, verb, res))) tellEnd(verb, frame.pageName, result);
+      } else if (question.refused) answer(forDoc, id, verb, question.refused);
       else if (question.declined) answer(forDoc, id, verb, declinedRun(res));
       else {
-        // What the page watches shows it what the verb did before it hears that it is done.
-        if (!spec?.readOnly) await resources?.settled(began);
         if (!gaveUp()) answer(forDoc, id, verb, runResult(res));
         // The saved file's notice opens it in the thread's panel: a page with no thread has none.
         // It comes last, since the window draws it before it gets to anything else.
@@ -585,6 +605,11 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
     } catch (err) {
       // An aborted call's page gave up on it, or is gone: nobody to answer.
       if (abort.signal.aborted && isAbort(err)) return;
+      if (call.left) {
+        if (refusedPageOf(err)) stale();
+        if (!isGitOpFailure(err)) tellEnd(verb, frame.pageName, pageFailure(err));
+        return;
+      }
       // The daemon would not run a call of a page that is no longer trusted (another window
       // or the CLI stopped it): say so, and read the grant again so the frame follows.
       if (refusedPageOf(err)) {
@@ -597,7 +622,7 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
       if (!tid && e.error.includes(NO_ACTIVE_THREAD)) answer(forDoc, id, verb, failed("unavailable", `${needsThread(verb).error} unless its args name the thread: ${e.error}`));
       else answer(forDoc, id, verb, e);
     } finally {
-      if (running.get(id) === abort) running.delete(id);
+      if (running.get(id) === call) running.delete(id);
       frame.check?.busy(-1);
     }
   };
@@ -615,7 +640,8 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
       return;
     }
     const abort = new AbortController();
-    running.set(m.id, abort);
+    const started = { abort };
+    running.set(m.id, started);
     frame.check?.busy(1);
     const req: ProxyFetchCall = { url: m.url, method: m.method, headers: m.headers, body: m.body, timeoutMs: m.timeout };
     try {
@@ -625,7 +651,7 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
       if (isTrustError(err)) stale();
       answer(forDoc, m.id, call, pageErrorOf(err));
     } finally {
-      if (running.get(m.id) === abort) running.delete(m.id);
+      if (running.get(m.id) === started) running.delete(m.id);
       frame.check?.busy(-1);
     }
   };

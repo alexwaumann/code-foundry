@@ -16,8 +16,10 @@ import { PageFetches } from "@/components/plugin/pageFetch";
 import { PagePrefetches } from "@/components/plugin/pagePrefetches";
 import { PageStreams } from "@/components/plugin/pageStreams";
 import { PageWatches } from "@/components/plugin/pageWatches";
+import { fileName } from "@/lib/filePath";
 import { pageCachePolicy } from "@/shell/pageCache";
-import { endAction, navigationAsks, type QuestionGate, type ThreadPrompt } from "@/components/plugin/pageAction";
+import { tellEnd } from "@/stores/leftAction";
+import { endAction, isNavigation, type QuestionGate, type ThreadPrompt } from "@/components/plugin/pageAction";
 import { PageGesture } from "@/components/plugin/pageGesture";
 import type { PageHandle } from "./NativePage";
 
@@ -32,9 +34,22 @@ type Call = "read" | "invoke" | "credential" | "service";
 interface Pending {
   controller: AbortController;
   kind: Call;
+  /** Of an action: ends what it needs its page on screen for, a question and what this window does. */
   asks?: AbortController | undefined;
+  /** It goes on when it has covered its page, which hears how it went. */
+  navigates?: boolean;
   /** An action that has succeeded. The page hears of it once its watches show what it did. */
   done?: true;
+  /** The page was hidden meanwhile and was told "cancelled", or it has gone. */
+  left?: true;
+}
+
+/** The page hears no more of a call. A question and a read end with that. An action goes on, as
+ * the daemon may be well into it, and the user hears how it ends. */
+function leave(call: Pending) {
+  call.asks?.abort();
+  if (call.kind === "invoke") call.left = true;
+  else call.controller.abort();
 }
 
 /** Owned by one mounted document: a native one, or one in a frame for its reads and watches
@@ -79,11 +94,11 @@ export class ArtifactResources {
     if (active === false) this.fetches.stop(this.port);
     for (const [id, call] of this.pending) {
       if ((call.kind === "read" && active !== false) || (call.kind === "service" && this.active) || call.done) continue;
-      if (call.asks) {
-        call.asks.abort();
+      if (call.navigates) {
+        call.asks?.abort();
         continue;
       }
-      call.controller.abort();
+      leave(call);
       this.pending.delete(id);
       if (call.kind === "invoke" || call.kind === "credential") this.respond(id, false, cancelled);
       else this.park(id);
@@ -163,7 +178,7 @@ export class ArtifactResources {
     if (watch) {
       this.watches.add({ id, resource: command, argsJson: query.argsJson, ...fields });
     } else {
-      const shown = invoke ? navigationAsks(command) : undefined;
+      const shown = invoke ? new AbortController() : undefined;
       void this.call(id, invoke ? "invoke" : "read", (signal, agreed) => invoke
         ? runArtifactAction(this.identity, { command, argsJson: query.argsJson, yes: msg.yes === true }, signal,
           (reply, active, answer) => endAction(command, reply, active, answer, { ...this.asks, shown: shown?.signal, agreed }))
@@ -203,7 +218,11 @@ export class ArtifactResources {
 
   private async call(id: number, kind: Call, run: (signal: AbortSignal, agreed: () => void) => Promise<PageResult<unknown>>, asks?: AbortController, action?: string) {
     const controller = new AbortController();
-    const call: Pending = { controller, kind, asks };
+    const call: Pending = { controller, kind, asks, navigates: !!action && isNavigation(action) };
+    const respond = (result: PageResult<unknown>) => {
+      if (call.left) tellEnd(action ?? "", fileName(this.identity.path), result);
+      else if (!controller.signal.aborted) this.respond(id, false, result);
+    };
     this.pending.set(id, call);
     const acts = kind === "invoke" || kind === "credential" ? this.gesture.start() : undefined;
     let declined = false;
@@ -212,13 +231,13 @@ export class ArtifactResources {
       const result = await run(controller.signal, () => { acts?.agreed(); });
       declined = !result.ok && result.code === "declined";
       if (kind === "credential" && result.ok) acts?.agreed();
-      if (kind === "invoke" && result.ok) {
+      if (kind === "invoke" && result.ok && !call.left) {
         call.done = true;
         await this.settled(began, action);
       }
-      if (!controller.signal.aborted) this.respond(id, false, result);
+      respond(result);
     } catch (err) {
-      if (!controller.signal.aborted) this.respond(id, false, artifactAccessLost(err) ? revoked : pageFailure(err));
+      respond(artifactAccessLost(err) ? revoked : pageFailure(err));
     } finally {
       acts?.end(declined);
       if (this.pending.get(id)?.controller === controller) this.pending.delete(id);
@@ -226,7 +245,7 @@ export class ArtifactResources {
   }
 
   close() {
-    for (const call of this.pending.values()) call.controller.abort();
+    for (const call of this.pending.values()) leave(call);
     this.pending.clear();
     this.fetches.stop();
     this.prefetches.stop();
