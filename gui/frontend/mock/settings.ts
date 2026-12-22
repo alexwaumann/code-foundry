@@ -5,16 +5,17 @@
  * (mock/settingsRules.ts: Field.parse, the named checks, the theme slots' fallback, the
  * keybinding overrides with their collisions and yields), so a value the app cannot use
  * shows its default and is listed in Issues. "Hand edits" to the file are simulated with
- * POST /__mock/settings/external?<key>=<value>[&loadError=…].
+ * POST /__mock/settings/external?<key>=<value>[&loadError=…], a list as the file has it.
  */
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import { SettingType, type SettingField, type SettingFieldSchema, type SettingsSnapshotSchema } from "../src/gen/codefoundry/v1/settings_pb";
 import { CommandError } from "./errors";
+import { listSetting, settingList } from "../src/lib/settingList";
 import { declaredCommand, noKeybinding, SETTING_GROUPS, SETTING_PAGES, STATIC_SETTING_FIELDS } from "./gen";
 import { MODELS } from "./models";
 import { FIXTURE_REGISTRY } from "./pluginRegistry";
 import { goQuote } from "./invoke";
-import { KEYBINDING_NONE, parseField, themeSlotFallback, themeSlotScheme, tryNormalizeChord, type SetTheme, type ThemeSet } from "./settingsRules";
+import { KEYBINDING_NONE, fromFile, parseField, themeSlotFallback, themeSlotScheme, tryNormalizeChord, type SetTheme, type ThemeSet } from "./settingsRules";
 
 type FieldInit = MessageInitShape<typeof SettingFieldSchema> & { key: string; type: SettingType; defaultValue: string; group: string; page: string; section: string };
 /** A SettingPage init, kept plain so pages() can spread it. */
@@ -111,7 +112,7 @@ interface Resolved {
  * (plugins.registries is empty by default), so Browse has something to list.
  */
 function initialRaw(): Record<string, string> {
-  return { "plugins.registries": FIXTURE_REGISTRY };
+  return { "plugins.registries": listSetting([FIXTURE_REGISTRY]) };
 }
 
 export class MockSettings {
@@ -239,6 +240,11 @@ export class MockSettings {
     return this.resolveStatic(this.raw).values[key] ?? "";
   }
 
+  /** A list setting's items. */
+  list(key: string): string[] {
+    return settingList(this.value(key));
+  }
+
   /** Effective values (defaults included). */
   values(): Record<string, string> {
     return this.resolve(this.raw).values;
@@ -314,7 +320,8 @@ export class MockSettings {
     else {
       this.loadError = "";
       const next = { ...this.raw };
-      for (const [k, v] of Object.entries(values)) {
+      for (const [k, text] of Object.entries(values)) {
+        const v = fromFile(k, text);
         if (v === "") Reflect.deleteProperty(next, k);
         else next[k] = v;
       }

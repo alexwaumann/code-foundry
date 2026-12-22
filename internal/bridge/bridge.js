@@ -183,15 +183,25 @@
     return n > MAX_CHARS;
   }
 
+  // The text of a flag's value: a list goes as one line for each item, as a flag given several
+  // times does. undefined for what no flag takes.
+  function flagText(v) {
+    if (Array.isArray(v)) {
+      var items = v.map(function (x) { return Array.isArray(x) ? undefined : flagText(x); });
+      return items.every(function (x) { return x !== undefined && !/\n/.test(x); }) ? items.join("\n") : undefined;
+    }
+    return typeof v === "object" ? undefined : String(v);
+  }
+
   // The flags of a command, which are texts, as {flags} or what is wrong with them.
   function flagsOf(verb, args) {
     var flags = {};
     var names = Object.keys(args);
     for (var i = 0; i < names.length; i++) {
-      var v = args[names[i]];
-      if (v === null) continue;
-      if (typeof v === "object") return { failure: failure("invalid", verb + ": " + names[i] + " is a text, a number or a boolean") };
-      flags[names[i]] = String(v);
+      if (args[names[i]] === null) continue;
+      var text = flagText(args[names[i]]);
+      if (text === undefined) return { failure: failure("invalid", verb + ": " + names[i] + " is a text, a number, a boolean or a list of these, an item without a line break") };
+      flags[names[i]] = text;
     }
     return { flags: flags };
   }

@@ -4998,13 +4998,18 @@ declare module "@cf/view" {
   /** SettingValue is one setting as it applies. */
   export interface SettingValue {
       key: string;
-      /** As text: a number in decimal, a switch as true or false. It can be "", and always is when hidden. */
-      value: string;
+      /** As the setting's type says. A text can be "". Left out if hidden. */
+      value?: SettingData;
       /** It holds a password, a token or a key, which no read gives. set says whether there is one. */
       hidden?: boolean;
       /** Only with hidden: it has a value. */
       set?: boolean;
   }
+  /**
+   * SettingData is a value of a setting, and the setting's type says which: int a number, bool a
+   * boolean, list a list of strings, and every other type a string.
+   */
+  export type SettingData = string | number | boolean | string[];
   /** SettingSchema is settings.schema's result. */
   export interface SettingSchema {
       /** The tables of the settings file. */
@@ -5028,13 +5033,13 @@ declare module "@cf/view" {
       /** The id of its group. */
       group: string;
       type: SettingType;
-      /** As value of settings.get. It can be "". */
-      defaultValue: string;
+      /** As value of settings.get. A text can be "". */
+      defaultValue: SettingData;
       /** The values of an enum. The empty one means no preference. */
       options: SettingOption[];
-      /** The least a number may be. */
+      /** The least a number may be. Left out if there is no such bound. */
       min?: number;
-      /** The most. 0, with min 0, is no limit. */
+      /** The most. Left out as min is. */
       max?: number;
       unit?: string;
       placeholder?: string;
@@ -5052,22 +5057,22 @@ declare module "@cf/view" {
       row?: string;
       /** The key of the setting that turns this one on. */
       dependsOn?: string;
-      /** What that one has to be. Left out, it is a switch that has to be on. */
-      dependsOnValue?: string;
+      /** What that one has to be: true for a switch. There whenever dependsOn is. */
+      dependsOnValue?: SettingData;
       /** Values it no longer takes. replacement is what each reads as now. */
       replaced: SettingOption[];
   }
-  /** SettingType is what a setting's text stands for. */
-  export type SettingType = "string" | "int" | "bool" | "enum" | "path" | "keybinding";
+  /** SettingType is what a setting's value is. */
+  export type SettingType = "string" | "int" | "bool" | "enum" | "path" | "keybinding" | "list";
   /** SettingOption is a value that a setting can have, or could. */
   export interface SettingOption {
       /** Can be "". */
-      value: string;
+      value: SettingData;
       /** Its name in the app, if that is not the value. */
       label?: string;
       description?: string;
       example?: string;
-      replacement?: string;
+      replacement?: SettingData;
   }
   /** SettingPage is one page of the settings page. */
   export interface SettingPage {

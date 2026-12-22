@@ -1,6 +1,8 @@
 // @vitest-environment node
+import { create } from "@bufbuild/protobuf";
 import { ConnectError } from "@connectrpc/connect";
 import { expect, it, onTestFinished, vi } from "vitest";
+import { UiContextSchema } from "../src/gen/codefoundry/v1/command_pb";
 import { PageCallFailureSchema, PluginInstallPhase } from "../src/gen/codefoundry/v1/plugin_pb";
 import type {
   BackdropPart, Notification, Notifications, PluginDetails, PluginEnvironmentList, PluginInstallList, PluginLog, Plugins, SettingSchema, SettingValues, Theme, ThemeContrast, Themes,
@@ -76,6 +78,27 @@ it("gives the names of variables, and what a page asks of the settings", async (
   world.settings.update({ "appearance.theme_dark": "nord" }); // is no news to this watch
   world.settings.update({ "appearance.theme": was === "dark" ? "light" : "dark" });
   expect(await next<SettingValues>()).toEqual({ items: [{ key: "appearance.theme", value: was === "dark" ? "light" : "dark" }] });
+  stop.abort();
+});
+
+it("gives each setting's value as the JSON its type says", async () => {
+  const { read, world, stop } = reader();
+  const { fields } = await read<SettingSchema>("settings.schema");
+  const values = new Map((await read<SettingValues>("settings.get")).items.map((v) => [v.key, v.value]));
+  const kinds: Record<string, string> = { int: "number", bool: "boolean", list: "object" };
+  for (const f of fields) {
+    for (const v of [values.get(f.key), f.defaultValue]) expect(typeof v, f.key).toBe(kinds[f.type] ?? "string");
+    expect([f.min, f.max].every((n) => typeof n === "number"), f.key).toBe(f.type === "int");
+    if (f.dependsOn) expect(typeof f.dependsOnValue, f.key).toBe(typeof values.get(f.dependsOn));
+  }
+  const set = async (value: string) => {
+    const out = await world.invoke("settings.set", create(UiContextSchema), { key: "threads.snooze_events", value }, true);
+    return JSON.parse(typeof out === "string" ? out : out.resultJson) as unknown;
+  };
+  expect(await set("review, closed")).toEqual({ key: "threads.snooze_events", value: ["review", "closed"] });
+  expect(await set("")).toEqual({ key: "threads.snooze_events", value: [] });
+  await expect(set('["review"]')).rejects.toThrow("not as JSON");
+  await expect(set("none")).rejects.toThrow("none");
   stop.abort();
 });
 

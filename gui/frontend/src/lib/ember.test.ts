@@ -15,7 +15,6 @@ import {
   flameState,
   headerSummary,
   linkMeta,
-  modelList,
   restartCuts,
   rowTitle,
   shellSegments,
@@ -690,7 +689,6 @@ describe("idle workers and tasks waiting on Ember", () => {
 
 describe("worker models", () => {
   it("toggles a model, keeping the last one", () => {
-    expect(modelList(" a, b ,,c")).toEqual(["a", "b", "c"]);
     expect(toggleModel(["a", "b"], "c")).toEqual(["a", "b", "c"]);
     expect(toggleModel(["a", "b"], "a")).toEqual(["b"]);
     expect(toggleModel(["a"], "a")).toEqual(["a"]);

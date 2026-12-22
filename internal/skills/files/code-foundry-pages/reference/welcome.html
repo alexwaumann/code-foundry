@@ -124,7 +124,7 @@
         cf.run("dictation.download", {}).then(say).then((r) => { if (r.ok) setNote(r.message); });
         return;
       }
-      cf.run("settings.set", { key: "dictation.enabled", value: String(next) }).then(say).then((r) => { if (r.ok && next) onOn(); });
+      cf.run("settings.set", { key: "dictation.enabled", value: next }).then(say).then((r) => { if (r.ok && next) onOn(); });
     };
     return (
       <div>

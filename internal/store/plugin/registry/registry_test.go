@@ -122,14 +122,14 @@ func TestParseLocation(t *testing.T) {
 			}
 		})
 	}
-	locs, err := registry.ParseList("o/a, https://github.com/o/a\nhttps://x.example/index.json")
+	locs, err := registry.ParseList([]string{"o/a", "https://github.com/o/a", "https://x.example/index.json"})
 	if err != nil || len(locs) != 2 || locs[1].IndexURL != "https://x.example/index.json" {
 		t.Errorf("ParseList = %+v, %v", locs, err)
 	}
-	if locs, err := registry.ParseList("none"); err != nil || len(locs) != 0 {
-		t.Errorf("ParseList(none) = %+v, %v", locs, err)
+	if locs, err := registry.ParseList(nil); err != nil || len(locs) != 0 {
+		t.Errorf("ParseList of nothing = %+v, %v", locs, err)
 	}
-	if _, err := registry.ParseList("o/a, http://evil.example/index.json"); err == nil {
+	if _, err := registry.ParseList([]string{"o/a", "http://evil.example/index.json"}); err == nil {
 		t.Error("ParseList should report the bad URL")
 	}
 }
@@ -172,7 +172,7 @@ func TestClientCacheAndMerge(t *testing.T) {
 	cache := t.TempDir()
 	newClient := func() *registry.Client {
 		c := registry.NewClient(registry.Options{CacheDir: cache, Fetcher: registry.Fetcher{Gh: gh, HTTP: srv.Client()}, Now: clk.now, Log: slog.New(slog.DiscardHandler)})
-		locs, err := registry.ParseList("o/main, " + srv.URL + "/index.json, o/missing")
+		locs, err := registry.ParseList([]string{"o/main", srv.URL + "/index.json", "o/missing"})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -225,7 +225,7 @@ func TestClientCacheAndMerge(t *testing.T) {
 		t.Errorf("cached: %s, hits %d -> %d", names(m), before, hits.Load())
 	}
 	// Changing the registries: the first one listed wins.
-	locs, _ := registry.ParseList(srv.URL + "/index.json, o/main")
+	locs, _ := registry.ParseList([]string{srv.URL + "/index.json", "o/main"})
 	if !c.SetLocations(locs) || c.SetLocations(locs) {
 		t.Error("SetLocations should report a change once")
 	}
@@ -244,7 +244,7 @@ func TestCachedDoesNotWaitForAFetch(t *testing.T) {
 	}))
 	defer srv.Close()
 	c := registry.NewClient(registry.Options{CacheDir: t.TempDir(), Fetcher: registry.Fetcher{HTTP: srv.Client()}, Log: slog.New(slog.DiscardHandler)})
-	locs, err := registry.ParseList(srv.URL + "/index.json")
+	locs, err := registry.ParseList([]string{srv.URL + "/index.json"})
 	if err != nil {
 		t.Fatal(err)
 	}

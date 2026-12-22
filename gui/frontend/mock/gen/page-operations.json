@@ -6771,7 +6771,7 @@
         },
         {
           "name": "defaultValue",
-          "type": "string"
+          "type": "setting"
         },
         {
           "name": "options",
@@ -6780,12 +6780,14 @@
         {
           "name": "min",
           "type": "number",
-          "optional": true
+          "optional": true,
+          "empty": true
         },
         {
           "name": "max",
           "type": "number",
-          "optional": true
+          "optional": true,
+          "empty": true
         },
         {
           "name": "unit",
@@ -6832,8 +6834,9 @@
         },
         {
           "name": "dependsOnValue",
-          "type": "string",
-          "optional": true
+          "type": "setting",
+          "optional": true,
+          "empty": true
         },
         {
           "name": "replaced",
@@ -6874,7 +6877,7 @@
       "fields": [
         {
           "name": "value",
-          "type": "string"
+          "type": "setting"
         },
         {
           "name": "label",
@@ -6893,8 +6896,9 @@
         },
         {
           "name": "replacement",
-          "type": "string",
-          "optional": true
+          "type": "setting",
+          "optional": true,
+          "empty": true
         }
       ]
     },
@@ -6960,7 +6964,8 @@
         "bool",
         "enum",
         "path",
-        "keybinding"
+        "keybinding",
+        "list"
       ]
     },
     "SettingValue": {
@@ -6971,7 +6976,9 @@
         },
         {
           "name": "value",
-          "type": "string"
+          "type": "setting",
+          "optional": true,
+          "empty": true
         },
         {
           "name": "hidden",

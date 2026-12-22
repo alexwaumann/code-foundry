@@ -23,7 +23,7 @@ import { CommandError } from "../errors";
 import { resolveCheckout, resolveSources, sourceEntries } from "../filesystem";
 import { guarded as previewGuarded } from "../fsRules";
 import type { MockFiles } from "../files";
-import { splitIncludeSetting, suggestIncludeIgnored } from "../includeIgnored";
+import { suggestIncludeIgnored } from "../includeIgnored";
 import { blankArg, byteSize, callerThread, callSignal, confirmedIn, fromWindow, givenArg, goQuote, callerUnnamed } from "../invoke";
 import { probe } from "../pageFiles";
 import { formatPageCheck, nextCheckLine, pageCheckFailed, pageWarnings, WARN_SHOWN_BEFORE } from "../pageChecks";
@@ -420,7 +420,7 @@ export const filesystemService: AreaService<typeof FilesystemService> = (world) 
   },
   inferFiles: (req) => {
     const sources = resolveSources(world.projects, req.sources);
-    const patterns = splitIncludeSetting(world.settings.value("files.include_ignored"));
+    const patterns = world.settings.list("files.include_ignored");
     const lists = sources.map((src) => sourceEntries(src, patterns).filter((f) => !f.isDir));
     const limit = req.choices ? 50 : 2;
     const results = req.paths.map((path) => {
@@ -450,7 +450,7 @@ export const filesystemService: AreaService<typeof FilesystemService> = (world) 
     const p = resolveCheckout(world.projects, req.projectId, "");
     const project = world.projects.get(p.id);
     if (project?.git === false) throw new ConnectError(`project ${project.name} is not a git repository, so it has no ignored files`, Code.FailedPrecondition);
-    const effective = [...splitIncludeSetting(world.settings.value("files.include_ignored")), ...(project?.includeIgnored ?? [])];
+    const effective = [...world.settings.list("files.include_ignored"), ...(project?.includeIgnored ?? [])];
     return suggestIncludeIgnored(p.id, true, effective, req.text, req.limit);
   },
 });

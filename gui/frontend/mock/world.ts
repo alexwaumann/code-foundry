@@ -1186,7 +1186,7 @@ export class World {
       if (!this.threads.has(id)) throw new CommandError("notfound", `no thread ${id}`);
       this.logs.send(id, text, []);
     },
-    registries: () => this.settings.value("plugins.registries"),
+    registries: () => this.settings.list("plugins.registries"),
     hostVersion: () => this.update.status.currentVersion,
     showView: (name) => this.emitTo({ intent: { case: "showView", value: { name } } }),
     openTab: (tab, focus, pane, by) => this.layout.apply({ op: "open_surface", tab, focus, by, ...(pane ? { pane } : {}) }, "", { keep_focus: !focus }).result,

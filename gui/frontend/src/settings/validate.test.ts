@@ -19,6 +19,7 @@ describe("validateSetting", () => {
     ["path tilde", field({ type: "path" }), "~/wt/{project}", { ok: true, value: "~/wt/{project}" }],
     ["path relative", field({ type: "path" }), "bin/claude", { ok: false, error: "Enter an absolute path (or ~/…)." }],
     ["string verbatim", field({}), "  Iosevka ", { ok: true, value: "  Iosevka " }],
+    ["list as its editor encodes it", field({ type: "list" }), '["a","b"]', { ok: true, value: '["a","b"]' }],
   ])("%s", (_name, f, raw, want) => {
     expect(validateSetting(f, raw)).toEqual(want);
   });

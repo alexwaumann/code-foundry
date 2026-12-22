@@ -130,7 +130,7 @@ export type DictationSnapshot = Message<"codefoundry.v1.DictationSnapshot"> & {
   accessibility?: DictationAccessibility | undefined;
 
   /**
-   * dictation.other_audio: "do_nothing" or "lower" (the host ramps the default output down
+   * dictation.other_audio: "do-nothing" or "lower" (the host ramps the default output down
    * for a hold; docs/notes/dictation-other-audio.md).
    *
    * @generated from field: string other_audio = 15;

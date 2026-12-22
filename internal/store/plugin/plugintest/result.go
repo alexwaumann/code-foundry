@@ -102,6 +102,15 @@ func checkValue(t reflect.Type, v any, at string, every bool) error {
 	if t == reflect.TypeFor[json.RawMessage]() {
 		return nil // any JSON
 	}
+	if t == reflect.TypeFor[pageapi.SettingData]() {
+		switch v := v.(type) {
+		case string, bool, float64:
+			return nil
+		case []any:
+			return checkValue(reflect.TypeFor[[]string](), v, at, every)
+		}
+		return bad()
+	}
 	switch t.Kind() {
 	case reflect.Bool:
 		if _, ok := v.(bool); !ok {

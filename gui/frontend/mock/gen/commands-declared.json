@@ -1715,7 +1715,8 @@
           "required": true
         },
         "value": {
-          "required": true
+          "required": true,
+          "allowEmpty": true
         }
       }
     },

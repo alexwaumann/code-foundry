@@ -46,10 +46,9 @@ export const LOOPBACK_REGISTRY = "http://127.0.0.1:8765/index.json";
 /** Acme's own registry, which the mock does not configure: acme-data and the fillers came from it. */
 export const ACME_REGISTRY = "https://plugins.acme.dev/index.json";
 
-/** The plugins.registries value as the daemon reads it: URLs separated by commas or spaces. */
-export function parseRegistries(v: string): string[] {
-  if (v.trim().toLowerCase() === "none") return [];
-  return [...new Set(v.split(/[\s,]+/).filter(Boolean).map((u) => u.replace(/\/+$/, "")))];
+/** The plugins.registries setting's URLs as the daemon reads them (registry.ParseList). */
+export function parseRegistries(urls: readonly string[]): string[] {
+  return [...new Set(urls.map((u) => u.replace(/\/+$/, "")))];
 }
 
 /** A registry entry: the package's manifest, its repository and the registry listing it. */
@@ -68,7 +67,7 @@ export interface InstalledInfo {
 
 export interface RegistryDeps {
   /** The plugins.registries setting's value. */
-  registries: () => string;
+  registries: () => string[];
   installed: (name: string) => InstalledInfo | null;
   /** The installed plugin as PluginService.List has it (Browse's installed). */
   plugin: (name: string) => PluginInit | undefined;

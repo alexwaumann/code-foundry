@@ -7,7 +7,7 @@ import (
 
 func TestEmberWorkerModels(t *testing.T) {
 	tests := []struct {
-		raw, want, issue string
+		raw, want, issue string // the items with commas between them
 	}{
 		{raw: "claude-haiku-5-5[1m]", want: "claude-haiku-5-5[1m]"},
 		{raw: "claude-opus-5-5[1m], claude-sonnet-5-5[1m]", want: "claude-opus-5-5[1m], claude-sonnet-5-5[1m]"},
@@ -17,8 +17,8 @@ func TestEmberWorkerModels(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.raw, func(t *testing.T) {
-			r := resolve(map[string]string{KeyEmberWorkerModels: tt.raw}, nil)
-			if got := r.settings.Ember.WorkerModels; got != tt.want {
+			r := resolve(map[string]string{KeyEmberWorkerModels: listOf(tt.raw)}, nil)
+			if got := strings.Join(r.settings.Ember.WorkerModels, ", "); got != tt.want {
 				t.Errorf("value = %q, want %q", got, tt.want)
 			}
 			var issue string
@@ -31,9 +31,6 @@ func TestEmberWorkerModels(t *testing.T) {
 				t.Errorf("issue = %q, want %q", issue, tt.issue)
 			}
 		})
-	}
-	if got := SplitList(" a, ,b ,"); len(got) != 2 || got[0] != "a" || got[1] != "b" {
-		t.Errorf("SplitList = %q", got)
 	}
 }
 

@@ -82,6 +82,7 @@
     "advanced.claude_path": "executable",
     "advanced.gh_path": "executable",
     "appearance.backdrop_file": "backdropFile",
+    "appearance.font_family": "fonts",
     "ember.worker_models": "modelList",
     "files.include_ignored": "includeIgnored",
     "plugins.diff_view": "pluginView",
@@ -102,5 +103,21 @@
     "head-pushed",
     "closed",
     "review-requested"
-  ]
+  ],
+  "fileLists": {
+    "appearance.font_family": {},
+    "ember.worker_models": {},
+    "files.include_ignored": {
+      "none": true
+    },
+    "plugins.paused_background": {},
+    "plugins.registries": {
+      "spaces": true,
+      "none": true
+    },
+    "threads.snooze_events": {
+      "spaces": true,
+      "none": true
+    }
+  }
 }

@@ -2053,16 +2053,19 @@ SentPrompt.SentAt time.Time `json:"sentAt,omitzero"`
 SentPrompt.Text string `json:"text"`
 SentPrompt.ThreadID string `json:"threadId"`
 SentPrompt.ThreadName string `json:"threadName,omitempty"`
+type SettingData json.RawMessage
+func (SettingData) MarshalJSON() ([]byte, error)
+func (*SettingData) UnmarshalJSON(data []byte) error
 type SettingField struct
-SettingField.DefaultValue string `json:"defaultValue"`
+SettingField.DefaultValue SettingData `json:"defaultValue"`
 SettingField.DependsOn string `json:"dependsOn,omitempty"`
-SettingField.DependsOnValue string `json:"dependsOnValue,omitempty"`
+SettingField.DependsOnValue SettingData `json:"dependsOnValue,omitempty"`
 SettingField.Description string `json:"description,omitempty"`
 SettingField.Group string `json:"group"`
 SettingField.Hidden bool `json:"hidden,omitempty"`
 SettingField.Key string `json:"key"`
-SettingField.Max int32 `json:"max,omitempty"`
-SettingField.Min int32 `json:"min,omitempty"`
+SettingField.Max *int32 `json:"max,omitempty"`
+SettingField.Min *int32 `json:"min,omitempty"`
 SettingField.Options []SettingOption `json:"options"`
 SettingField.Page string `json:"page"`
 SettingField.Placeholder string `json:"placeholder,omitempty"`
@@ -2085,8 +2088,8 @@ type SettingOption struct
 SettingOption.Description string `json:"description,omitempty"`
 SettingOption.Example string `json:"example,omitempty"`
 SettingOption.Label string `json:"label,omitempty"`
-SettingOption.Replacement string `json:"replacement,omitempty"`
-SettingOption.Value string `json:"value"`
+SettingOption.Replacement SettingData `json:"replacement,omitempty"`
+SettingOption.Value SettingData `json:"value"`
 type SettingPage struct
 SettingPage.Description string `json:"description,omitempty"`
 SettingPage.ID string `json:"id"`
@@ -2107,12 +2110,13 @@ SettingType has "bool"
 SettingType has "enum"
 SettingType has "path"
 SettingType has "keybinding"
+SettingType has "list"
 func (SettingType) Values() []string
 type SettingValue struct
 SettingValue.Hidden bool `json:"hidden,omitempty"`
 SettingValue.Key string `json:"key"`
 SettingValue.Set bool `json:"set,omitempty"`
-SettingValue.Value string `json:"value"`
+SettingValue.Value SettingData `json:"value,omitempty"`
 type SettingValues struct
 SettingValues.Items []SettingValue `json:"items"`
 type SettingsArgs struct

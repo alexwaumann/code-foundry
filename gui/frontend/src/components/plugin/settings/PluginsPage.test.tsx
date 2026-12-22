@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CommandView } from "@/api/command";
 import type { IndexEntryView, InstallProgressView, PluginEnvironmentView, PluginView, RegistryView } from "@/api/plugin";
 import type { SettingPageView, SettingsSchemaView } from "@/api/settings";
+import { listSetting } from "@/lib/settingList";
 import type { ThreadView } from "@/api/threads";
 import * as settings from "@/stores/settings";
 import { useCommandsStore } from "@/stores/commands";
@@ -667,7 +668,7 @@ describe("Settings → Plugins: the page menu", () => {
     const prior = settings.useSettingsStore.getState().snapshot;
     const save = vi.spyOn(settings, "saveSettings").mockResolvedValue({ ok: true });
     try {
-      const values = { "plugins.background_tabs": "3", "plugins.paused_background": "other" };
+      const values = { "plugins.background_tabs": "3", "plugins.paused_background": listSetting(["other"]) };
       settings.useSettingsStore.setState({ snapshot: { values, path: "", revision: 1, loadError: "", issues: [], restartPending: [] } });
       const fields: SettingsSchemaView["fields"] = [{
         key: "plugins.background_tabs", title: "Background tab limit", group: "plugins", page: "plugins", section: "background",
@@ -680,7 +681,7 @@ describe("Settings → Plugins: the page menu", () => {
       const toggles = screen.getAllByTestId("plugin-background-switch");
       expect(toggles).toHaveLength(1);
       fireEvent.click(screen.getByRole("switch", { name: "Keep live active while open" }));
-      await waitFor(() => { expect(save).toHaveBeenCalledWith({ "plugins.paused_background": "live,other" }); });
+      await waitFor(() => { expect(save).toHaveBeenCalledWith({ "plugins.paused_background": listSetting(["live", "other"]) }); });
       act(() => { setPlugins([]); });
       expect(screen.queryByTestId("plugin-background-switch")).toBeNull();
       expect(screen.getByText("Background tab limit")).toBeTruthy();

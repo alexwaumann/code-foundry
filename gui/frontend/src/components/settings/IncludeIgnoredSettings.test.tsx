@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SettingFieldView, SettingsSchemaView } from "@/api/settings";
+import { listSetting } from "@/lib/settingList";
 
 /**
  * Settings › General › Files: files.include_ignored as a pattern list
@@ -26,13 +27,14 @@ const { SettingsPage } = await import("./SettingsPage");
 const { useSettingsStore } = await import("@/stores/settings");
 const { useViewsStore } = await import("@/stores/views");
 
-const DEFAULT = ".env*, CLAUDE.local.md, .claude/settings.local.json";
+const DEFAULTS = [".env*", "CLAUDE.local.md", ".claude/settings.local.json"];
+const DEFAULT = listSetting(DEFAULTS);
 const field: SettingFieldView = {
   key: KEY,
   title: "Ignored files to include",
-  description: "Git-ignored files that Go to File and @ still find, in every project, as .gitignore-style patterns separated by commas. none for no patterns.",
+  description: "Git-ignored files that Go to File and @ still find, in every project, as .gitignore-style patterns.",
   group: "files",
-  type: "string",
+  type: "list",
   enumValues: [],
   enumLabels: [],
   enumDescriptions: [],
@@ -99,13 +101,13 @@ describe("Ignored files to include", () => {
     expect(screen.queryByTestId("include-restore")).toBeNull();
     expect(addInput().getAttribute("placeholder")).toBe("Add a pattern, like *.local.json or scratch/");
     // No raw text field for the value.
-    expect(screen.queryByDisplayValue(DEFAULT)).toBeNull();
+    expect(screen.queryByDisplayValue(DEFAULTS.join(", "))).toBeNull();
   });
 
   it("× removes a pattern: the rest is saved, and the missing default is offered back", async () => {
     open();
     await remove("CLAUDE.local.md");
-    expect(save.fn).toHaveBeenCalledWith({ [KEY]: ".env*, .claude/settings.local.json" });
+    expect(save.fn).toHaveBeenCalledWith({ [KEY]: listSetting([".env*", ".claude/settings.local.json"]) });
     expect(rows()).toEqual([".env* default", ".claude/settings.local.json default"]);
     expect(screen.getByTestId("include-restore").textContent).toBe("Restore 1 default");
   });
@@ -113,7 +115,7 @@ describe("Ignored files to include", () => {
   it("Enter adds the typed pattern at the end (no badge) and clears the field", async () => {
     open();
     await add("  scratch/ ");
-    expect(save.fn).toHaveBeenCalledWith({ [KEY]: `${DEFAULT}, scratch/` });
+    expect(save.fn).toHaveBeenCalledWith({ [KEY]: listSetting([...DEFAULTS, "scratch/"]) });
     expect(rows().at(-1)).toBe("scratch/");
     expect((addInput() as HTMLInputElement).value).toBe("");
   });
@@ -125,22 +127,23 @@ describe("Ignored files to include", () => {
   });
 
   it("Restore appends only the missing defaults and keeps the user's own patterns where they are", async () => {
-    setValue(".env*, .claude/settings.local.json, *.local.json, scratch/");
+    setValue(listSetting([".env*", ".claude/settings.local.json", "*.local.json", "scratch/"]));
     open();
     expect(rows()).toEqual([".env* default", ".claude/settings.local.json default", "*.local.json", "scratch/"]);
     fireEvent.click(screen.getByTestId("include-restore"));
     await settled();
-    expect(save.fn).toHaveBeenCalledWith({ [KEY]: ".env*, .claude/settings.local.json, *.local.json, scratch/, CLAUDE.local.md" });
-    expect(value()).toBe(".env*, .claude/settings.local.json, *.local.json, scratch/, CLAUDE.local.md");
+    const restored = listSetting([".env*", ".claude/settings.local.json", "*.local.json", "scratch/", "CLAUDE.local.md"]);
+    expect(save.fn).toHaveBeenCalledWith({ [KEY]: restored });
+    expect(value()).toBe(restored);
     expect(screen.queryByTestId("include-restore")).toBeNull();
   });
 
-  it("removing the last pattern stores none (an empty value would bring the defaults back); none lists nothing and offers all three", async () => {
-    setValue("scratch/");
+  it("removing the last pattern leaves an empty list, not the defaults, and offers all three", async () => {
+    setValue(listSetting(["scratch/"]));
     open();
     expect(screen.getByTestId("include-restore").textContent).toBe("Restore 3 defaults");
     await remove("scratch/");
-    expect(save.fn).toHaveBeenCalledWith({ [KEY]: "none" });
+    expect(save.fn).toHaveBeenCalledWith({ [KEY]: "[]" });
     expect(rows()).toEqual([]);
     expect(screen.getByTestId("include-restore").textContent).toBe("Restore 3 defaults");
     fireEvent.click(screen.getByTestId("include-restore"));
@@ -182,7 +185,7 @@ describe("Ignored files to include", () => {
     expect(within(editor).getAllByTestId("include-row").map((r) => r.dataset.pattern)).toEqual([".env*", "CLAUDE.local.md", ".claude/settings.local.json"]);
     fireEvent.click(within(editor).getByRole("button", { name: "Remove .env*" }));
     await settled();
-    expect(save.fn).toHaveBeenCalledWith({ [KEY]: "CLAUDE.local.md, .claude/settings.local.json" });
+    expect(save.fn).toHaveBeenCalledWith({ [KEY]: listSetting(["CLAUDE.local.md", ".claude/settings.local.json"]) });
     expect(within(results).getByTestId("include-restore").textContent).toBe("Restore 1 default");
   });
 });

@@ -12,6 +12,7 @@ import (
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
+	"github.com/alexwaumann/code-foundry/internal/settingvalue"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
@@ -152,15 +153,17 @@ func RegisterSettings(r *Registry, b SettingsBackend, reveal RevealFunc) error {
 			NoPalette: true,
 			ReadOnly:  true,
 			Title:     "Show Settings",
-			Description: "Print every setting as key = value, or with one --keys that setting's value alone. A password, a token " +
-				"or a key is never printed. `code-foundry data read settings.schema` says what each setting is: its title, type, default and values.",
+			Description: "Print every setting as key = value, the value as JSON, or with one --keys that setting's value alone, as settings set takes it. " +
+				"A password, a token or a key is never printed. `code-foundry data read settings.schema` says what each setting is: its title, type, default and values.",
 			Category:     "Settings",
 			NoKeybinding: true,
 			Args:         []ArgSpec{{Name: "keys", Type: String, Repeatable: true, Description: "A setting's key, such as appearance.theme; repeat it for more (default: all)"}},
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 				keys := slices.DeleteFunc(strings.Split(a.String("keys"), "\n"), func(k string) bool { return strings.TrimSpace(k) == "" })
+				var f *v1.SettingField
 				for _, k := range keys {
-					if _, _, err := field(ctx, k); err != nil {
+					var err error
+					if f, _, err = field(ctx, k); err != nil {
 						return Result{}, InvalidArg("keys", "unknown setting %q (run `code-foundry settings get` to list them)", k)
 					}
 				}
@@ -178,11 +181,19 @@ func RegisterSettings(r *Registry, b SettingsBackend, reveal RevealFunc) error {
 					return Result{}, err
 				}
 				if one != "" && len(vals.Items) == 1 {
-					return Result{Message: vals.Items[0].Value, JSON: vals, Warnings: warns}, nil
+					msg := ""
+					if !vals.Items[0].Hidden {
+						msg = settingvalue.Typed(f.GetType(), res.Msg.GetSettings().GetValues()[one])
+					}
+					return Result{Message: msg, JSON: vals, Warnings: warns}, nil
 				}
 				var sb strings.Builder
 				for _, v := range vals.Items {
-					fmt.Fprintf(&sb, "%s = %q\n", v.Key, v.Value)
+					value := string(v.Value)
+					if v.Hidden {
+						value = "(hidden)"
+					}
+					fmt.Fprintf(&sb, "%s = %s\n", v.Key, value)
 				}
 				return Result{Message: strings.TrimRight(sb.String(), "\n"), JSON: vals, Warnings: warns}, nil
 			},
@@ -195,8 +206,8 @@ func RegisterSettings(r *Registry, b SettingsBackend, reveal RevealFunc) error {
 			Description:  "Set one setting. The value is validated against the setting's type and written to the settings file. A user-only setting is refused from a page, a plugin or a thread.",
 			Category:     "Settings",
 			NoKeybinding: true,
-			Args: []ArgSpec{keyArg, {Name: "value", Type: String, Required: true, Positional: true,
-				Description: `New value (bool: true/false; keybinding: a chord such as "cmd+shift+n", or "none")`}},
+			Args: []ArgSpec{keyArg, {Name: "value", Type: String, Required: true, Positional: true, AllowEmpty: true,
+				Description: `New value (bool: true/false; list: its items with commas between them, "" for an empty list; keybinding: a chord such as "cmd+shift+n", or "none")`}},
 			Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
 				key := a.String("key")
 				f, schema, err := field(ctx, key)
@@ -206,12 +217,16 @@ func RegisterSettings(r *Registry, b SettingsBackend, reveal RevealFunc) error {
 				if err := settingChange(uctx, f, schema.GetPages()); err != nil {
 					return Result{}, err
 				}
-				res, err := b.Update(ctx, connect.NewRequest(&v1.UpdateSettingsRequest{Values: map[string]string{key: a.String("value")}}))
+				value, err := settingvalue.ParseTyped(f.GetType(), a.String("value"))
+				if err != nil {
+					return Result{}, InvalidArg("value", "%s: %v", key, err)
+				}
+				res, err := b.Update(ctx, connect.NewRequest(&v1.UpdateSettingsRequest{Values: map[string]string{key: value}}))
 				if err != nil {
 					return Result{}, err
 				}
 				v := res.Msg.GetSettings().GetValues()[key]
-				return settingResult(ctx, r, fmt.Sprintf("%s = %q%s", key, v, restartNote(f)), key, settingsWarnings(res.Msg.GetSettings(), ""))
+				return settingResult(ctx, r, fmt.Sprintf("%s = %s%s", key, settingvalue.Public(f.GetType(), v), restartNote(f)), key, settingsWarnings(res.Msg.GetSettings(), ""))
 			},
 		},
 		Command{
@@ -237,7 +252,7 @@ func RegisterSettings(r *Registry, b SettingsBackend, reveal RevealFunc) error {
 					return Result{}, err
 				}
 				v := res.Msg.GetSettings().GetValues()[key]
-				return settingResult(ctx, r, fmt.Sprintf("%s = %q (default)%s", key, v, restartNote(f)), key, settingsWarnings(res.Msg.GetSettings(), ""))
+				return settingResult(ctx, r, fmt.Sprintf("%s = %s (default)%s", key, settingvalue.Public(f.GetType(), v), restartNote(f)), key, settingsWarnings(res.Msg.GetSettings(), ""))
 			},
 		},
 		Command{

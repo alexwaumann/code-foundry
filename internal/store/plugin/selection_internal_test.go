@@ -240,6 +240,8 @@ func fillValue(v reflect.Value, depth int) {
 	switch t := v.Type(); {
 	case t == reflect.TypeFor[time.Time]():
 		v.Set(reflect.ValueOf(time.Unix(1, 0)))
+	case t == reflect.TypeFor[pageapi.SettingData]():
+		v.SetBytes([]byte(`["a",{"b":1}]`))
 	case pageapi.Values(t) != nil:
 		v.SetString(pageapi.Values(t)[0])
 	case t.Kind() == reflect.String:

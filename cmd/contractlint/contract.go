@@ -12,6 +12,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/command/all"
 	"github.com/alexwaumann/code-foundry/internal/pluginproto"
+	"github.com/alexwaumann/code-foundry/internal/store/settings"
 	"github.com/alexwaumann/code-foundry/pluginsdk"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
@@ -134,6 +135,7 @@ func load(root string) (contract, error) {
 	for _, c := range reg.List(command.Context{}, true) {
 		l.command(c.Command)
 	}
+	l.settings(settings.StaticFields())
 	for _, m := range pluginproto.Methods() {
 		l.method(m)
 	}
@@ -173,6 +175,22 @@ func (l *loader) operation(op pageapi.Operation) {
 	l.out.operations = append(l.out.operations, o)
 	l.typ(op.ArgsType(), true)
 	l.typ(op.Result(), false)
+}
+
+// settings reads the values of the settings that have a closed set of them. Their keys are the
+// settings file's, whose tables and names are spelled as TOML files do, with underscores.
+func (l *loader) settings(fields []settings.Field) {
+	add := func(key string, values []string) {
+		l.out.enums = append(l.out.enums, enum{decl: l.source.literal("internal/store/settings", key), values: values})
+	}
+	for _, f := range fields {
+		switch {
+		case f.Type == settings.Enum:
+			add(f.Key, f.Enum)
+		case f.Key == settings.KeySnoozeEvents:
+			add(f.Key, settings.SnoozePullRequestEvents) // its other items name a plugin's
+		}
+	}
 }
 
 // method reads the types of a method of the plugin protocol, which pluginproto.Methods declares.
@@ -292,6 +310,9 @@ func kindOf(t reflect.Type) kind {
 	case t == reflect.TypeFor[command.ResourceValue]():
 		// What data.read and data.watch print is the value of the resource that the call names:
 		// that resource's result, which no type here can be. It is JSON, and no bytes.
+		return other
+	case t == reflect.TypeFor[pageapi.SettingData]():
+		// A setting's value is a number, a boolean, a text or a list, as the setting's type says.
 		return other
 	case pageapi.Values(t) != nil:
 		return oneOf

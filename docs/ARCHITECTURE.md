@@ -195,6 +195,7 @@ internal/
                            its restore after a daemon restart (docs/notes/terminal-restore.md)
   client/                  Go client for the daemon API, used by CLI and the Wails host
   paths/                   XDG-ish paths: config dir, socket, token, db, logs, worktrees, projects
+  settingvalue/            a setting's value in its forms: as it travels, as it is typed, as JSON
   guide/                   the agent guide and the skills' references, rendered from commands and settings
   skills/                  the Claude Code skills written for every thread at daemon start
                            (the entry skill, orchestrate, help, plugin, pages), and Ember's own (ember)
@@ -2486,6 +2487,12 @@ after it needs the next major version.
   declares itself (its model, a request's reply) is that JSON as it is (`json.RawMessage`), and so
   is what `data.read` and `data.watch` print, the value of the resource the call names
   (`command.ResourceValue`).
+* **A setting's value is the JSON its type says** (`pageapi.SettingData`): a number, a boolean, a text,
+  or an array of texts for a `list`, wherever one is given (value, default, option, the value
+  another setting depends on). Inside the app it travels as text (`internal/settingvalue` has every
+  form of it). On a command line a list is one argument with commas between its items, `""` for the
+  empty one, and in `cf.run` an array. The words of the settings follow the rule of values too; their
+  keys do not, since they are the names in the user's file.
 * **What was fetched** says how fresh it is in the same fields everywhere: `fetchedAt`, `refreshing`
   and `error`.
 * **A list that can be cut short** is `{items, more, total?}`, with `next` where it has pages, which

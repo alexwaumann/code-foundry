@@ -17,6 +17,7 @@ import (
 
 	"github.com/alexwaumann/code-foundry/internal/model"
 	"github.com/alexwaumann/code-foundry/internal/publicvalue"
+	"github.com/alexwaumann/code-foundry/internal/settingvalue"
 )
 
 // File format: TOML, one table per group, keys without the group prefix:
@@ -97,6 +98,11 @@ func decodeWritten(data []byte) (raw, written map[string]string, err error) {
 		flatten(raw, group, tbl)
 	}
 	renameMovedKeys(raw)
+	for _, f := range staticFields {
+		if v, ok := raw[f.Key]; ok && f.Type == List {
+			raw[f.Key] = f.file.decode(v)
+		}
+	}
 	written = replaceRetired(raw)
 	dropRetiredKeys(raw)
 	dropRetiredChords(raw)
@@ -143,7 +149,7 @@ func renameMovedKeys(raw map[string]string) {
 }
 
 // modelKeys are the settings that hold one model registry value; modelListKeys hold a
-// comma-separated list of them. effortKeys hold one of the offered effort levels
+// list of them. effortKeys hold one of the offered effort levels
 // (command.ThreadEfforts); ember.effort offers only levels none of which was retired.
 var (
 	modelKeys     = []string{KeyDefaultModel, KeyUtilityModel, KeyEmberModel}
@@ -177,7 +183,7 @@ func replaceRetired(raw map[string]string) (written map[string]string) {
 		if !ok {
 			continue
 		}
-		ids := SplitList(v)
+		ids, _ := settingvalue.DecodeList(v)
 		if !slices.ContainsFunc(ids, func(id string) bool { return model.Current(id) != id }) {
 			continue
 		}
@@ -187,27 +193,31 @@ func replaceRetired(raw map[string]string) (written map[string]string) {
 				out = append(out, id)
 			}
 		}
-		raw[k] = strings.Join(out, ",")
+		raw[k] = settingvalue.EncodeList(out)
 	}
-	if v, ok := raw[KeySnoozeEvents]; ok {
-		raw[KeySnoozeEvents] = respelledEvents(v)
-	}
+	respell(raw)
 	return written
 }
 
-// respelledEvents is a file's threads.snooze_events with the events as they are spelled now:
-// a file can still say checks_done. Other words, and a value without an old one, stay.
-func respelledEvents(v string) string {
-	words := strings.Fields(v)
-	for i, w := range words {
-		if now := publicvalue.Word(w); now != w && slices.Contains(SnoozePullRequestEvents, now) {
-			words[i] = now
+// respell puts the public contract's spelling in place of the one from before it, in the two
+// settings where a file can still have that: an event of threads.snooze_events (checks_done)
+// and dictation.other_audio (do_nothing). Any other word stays.
+func respell(raw map[string]string) {
+	now := func(old string, known []string) string {
+		if word := publicvalue.Word(old); slices.Contains(known, word) {
+			return word
 		}
+		return old
 	}
-	if slices.Equal(words, strings.Fields(v)) {
-		return v
+	if v, ok := raw[KeyDictationOtherAudio]; ok {
+		raw[KeyDictationOtherAudio] = now(v, []string{OtherAudioDoNothing})
 	}
-	return strings.Join(words, " ")
+	if events, err := settingvalue.DecodeList(raw[KeySnoozeEvents]); err == nil {
+		for i, event := range events {
+			events[i] = now(event, SnoozePullRequestEvents)
+		}
+		raw[KeySnoozeEvents] = settingvalue.EncodeList(events)
+	}
 }
 
 // dropRetiredKeys deletes raw's retiredKeys.
@@ -455,6 +465,9 @@ func render(values map[string]string, issues []Issue) []byte {
 			if f.Type == Int {
 				desc += fmt.Sprintf(" Range %d to %d%s.", f.Min, f.Max, unitWords[f.Unit])
 			}
+			if f.Type == List {
+				desc += " " + f.file.describe()
+			}
 			if f.Restart {
 				desc += " Applies after a daemon restart."
 			}
@@ -511,6 +524,10 @@ func encodeValue(f Field, v string) string {
 	case Bool:
 		if v == "true" || v == "false" {
 			return v
+		}
+	case List:
+		if items, err := settingvalue.DecodeList(v); err == nil {
+			return tomlString(f.file.encode(items))
 		}
 	}
 	return tomlString(v)

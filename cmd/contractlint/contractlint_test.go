@@ -11,6 +11,7 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/pluginproto"
+	"github.com/alexwaumann/code-foundry/internal/store/settings"
 	"github.com/alexwaumann/code-foundry/pluginsdk"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
@@ -261,6 +262,15 @@ func TestRules(t *testing.T) {
 		}, want: []string{
 			`the --json of thing.list is a list in things; give it in items (list-named)`,
 			`the result of thing.people is a list in people; give it in items (list-named)`,
+		}},
+		"settings": {declare: []func(*loader){func(l *loader) {
+			l.settings([]settings.Field{
+				{Key: settings.KeyDictationOtherAudio, Type: settings.Enum, Enum: []string{"do_nothing", "lower"}},
+				{Key: settings.KeyDefaultModel, Type: settings.Enum, Enum: []string{"claude-opus-5-5[1m]"}},
+				{Key: settings.KeyBranchPrefix, Type: settings.String, Default: "my_prefix"},
+			})
+		}}, want: []string{
+			`dictation.other_audio has the value "do_nothing"; write "do-nothing" (value-spelling)`,
 		}},
 		"two flags for one yes/no": {declare: []func(*loader){
 			verbOf("thing.show", command.NoJSON, command.ArgSpec{Name: "open", Type: command.Bool}, command.ArgSpec{Name: "close", Type: command.Bool}),

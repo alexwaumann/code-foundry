@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -55,18 +56,18 @@ func TestRetiredModelSettings(t *testing.T) {
 		{
 			name:  "two retired workers become one",
 			file:  "[ember]\nworker_models = \"claude-opus-4-7[1m], claude-opus-4-8[1m]\"\n",
-			want:  map[string]string{KeyEmberWorkerModels: "claude-opus-5-5[1m]"},
+			want:  map[string]string{KeyEmberWorkerModels: `["claude-opus-5-5[1m]"]`},
 			saved: []string{"worker_models = \"claude-opus-5-5[1m]\"\n"},
 		},
 		{
 			name: "a retired worker beside its replacement",
 			file: "[ember]\nworker_models = \"claude-opus-5-5[1m],claude-opus-4-8[1m],claude-haiku-5-5[1m]\"\n",
-			want: map[string]string{KeyEmberWorkerModels: "claude-opus-5-5[1m],claude-haiku-5-5[1m]"},
+			want: map[string]string{KeyEmberWorkerModels: `["claude-opus-5-5[1m]","claude-haiku-5-5[1m]"]`},
 		},
 		{
 			name: "a retired worker among others keeps their order",
 			file: "[ember]\nworker_models = \"claude-haiku-5-5[1m],claude-sonnet-4-6[1m]\"\n",
-			want: map[string]string{KeyEmberWorkerModels: "claude-haiku-5-5[1m],claude-sonnet-5-5[1m]"},
+			want: map[string]string{KeyEmberWorkerModels: `["claude-haiku-5-5[1m]","claude-sonnet-5-5[1m]"]`},
 		},
 		// Haiku 4.5 is replaced by Sonnet 5.5 (not Haiku 5.5), in every model setting.
 		{
@@ -86,8 +87,8 @@ func TestRetiredModelSettings(t *testing.T) {
 		{
 			name:  "a Haiku 4.5 worker beside Sonnet 5.5 becomes one",
 			file:  "[ember]\nworker_models = \"claude-sonnet-5-5[1m],claude-4.5-haiku[1m],claude-opus-5-5[1m]\"\n",
-			want:  map[string]string{KeyEmberWorkerModels: "claude-sonnet-5-5[1m],claude-opus-5-5[1m]"},
-			saved: []string{"worker_models = \"claude-sonnet-5-5[1m],claude-opus-5-5[1m]\"\n"},
+			want:  map[string]string{KeyEmberWorkerModels: `["claude-sonnet-5-5[1m]","claude-opus-5-5[1m]"]`},
+			saved: []string{"worker_models = \"claude-sonnet-5-5[1m], claude-opus-5-5[1m]\"\n"},
 		},
 		// The retired effort level max reads as xhigh, in every effort setting that offered it.
 		{
@@ -110,7 +111,7 @@ func TestRetiredModelSettings(t *testing.T) {
 				"worker_models = \"claude-haiku-5-5[1m], claude-opus-5-5[1m]\"\nworker_effort = \"low\"\n",
 			want: map[string]string{
 				KeyDefaultModel: "claude-haiku-5-5[1m]", KeyEmberModel: "claude-sonnet-5-5[1m]",
-				KeyEmberWorkerModels: "claude-haiku-5-5[1m], claude-opus-5-5[1m]",
+				KeyEmberWorkerModels: `["claude-haiku-5-5[1m]","claude-opus-5-5[1m]"]`,
 				KeyDefaultEffort:     "xhigh", KeyEmberWorkerEffort: "low",
 			},
 			saved: []string{"default_model = \"claude-haiku-5-5[1m]\"\n", "worker_models = \"claude-haiku-5-5[1m], claude-opus-5-5[1m]\"\n", "default_effort = \"xhigh\"\n"},
@@ -136,7 +137,7 @@ func TestRetiredModelSettings(t *testing.T) {
 					t.Errorf("%s = %q, want %q", k, got, want)
 				}
 			}
-			if got := Read(path); got.Threads.DefaultModel != snap.Settings.Threads.DefaultModel || got.Ember != snap.Settings.Ember {
+			if got := Read(path); got.Threads.DefaultModel != snap.Settings.Threads.DefaultModel || !reflect.DeepEqual(got.Ember, snap.Settings.Ember) {
 				t.Errorf("Read = %+v / %+v, want the store's %+v / %+v", got.Threads, got.Ember, snap.Settings.Threads, snap.Settings.Ember)
 			}
 			if _, err := s.Update(context.Background(), map[string]string{KeyFontSize: "14"}); err != nil {

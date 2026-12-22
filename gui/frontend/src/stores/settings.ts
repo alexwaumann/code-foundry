@@ -10,6 +10,7 @@ import { getSettingsSchema, SettingsValidationError, updateSettings, type Settin
 import { errorMessage } from "@/api/stream";
 import type { Choice } from "@/lib/compose";
 import { currentModel, FALLBACK_MODEL_CHOICES, modelChoicesFromSchema, modelReplacedFromSchema } from "@/lib/models";
+import { settingList, typedList } from "@/lib/settingList";
 import { setThemePreference, setThemeSlots } from "@/lib/theme";
 import { DEFAULT_TERMINAL_FONT_FAMILY, FONT_FALLBACKS } from "@/terminal/fonts";
 import { refreshCommands } from "./commands";
@@ -101,8 +102,8 @@ export function useSettingValue(key: string): string | undefined {
 
 /** CSS font-family for the terminal: the setting plus fallbacks, else the bundled font's stack. */
 export function terminalFontFamily(setting: string | undefined): string {
-  const v = setting?.trim();
-  return v ? `${v}, ${FONT_FALLBACKS}` : DEFAULT_TERMINAL_FONT_FAMILY;
+  const fonts = settingList(setting);
+  return fonts.length > 0 ? `${typedList(fonts)}, ${FONT_FALLBACKS}` : DEFAULT_TERMINAL_FONT_FAMILY;
 }
 
 export function useTerminalFontFamily(): string {

@@ -165,6 +165,9 @@ func (w *writer) ref(t reflect.Type) string {
 		return "string"
 	case t == reflect.TypeFor[json.RawMessage]():
 		return "unknown"
+	case t == reflect.TypeFor[pageapi.SettingData]():
+		w.name(t, func() string { return "export type SettingData = string | number | boolean | string[];\n" })
+		return t.Name()
 	}
 	switch t.Kind() {
 	case reflect.Bool:
@@ -371,7 +374,7 @@ type mockOperation struct {
 }
 
 // mockType is a result's object or enum. A member's type is "string", "number", "boolean",
-// "time" or the name of another mockType, with [] behind it for a list.
+// "time", "setting" (any of a setting's values) or the name of another mockType, with [] behind it for a list.
 type mockType struct {
 	Fields []mockField `json:"fields,omitempty"`
 	Values []string    `json:"values,omitempty"`
@@ -417,6 +420,8 @@ func (c mockFileContent) ref(t reflect.Type) string {
 		return "time"
 	case reflect.TypeFor[json.RawMessage]():
 		return "json"
+	case reflect.TypeFor[pageapi.SettingData]():
+		return "setting"
 	}
 	values := pageapi.Values(t)
 	switch {
@@ -440,7 +445,7 @@ func (c mockFileContent) ref(t reflect.Type) string {
 			if !f.Text {
 				typ = c.ref(f.Type)
 			}
-			some := f.Type.Kind() == reflect.Pointer || f.Type == reflect.TypeFor[[]byte]() || f.Type == reflect.TypeFor[json.RawMessage]()
+			some := f.Type.Kind() == reflect.Pointer || f.Type == reflect.TypeFor[[]byte]() || f.Type == reflect.TypeFor[json.RawMessage]() || f.Type == reflect.TypeFor[pageapi.SettingData]()
 			fields = append(fields, mockField{Name: f.Name, Type: typ, Optional: f.Optional, Empty: f.Optional && some})
 		}
 		c.Types[t.Name()] = mockType{Fields: fields}

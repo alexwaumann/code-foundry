@@ -104,6 +104,9 @@ type ArgSpec struct {
 	// by spaces: `memory add always open PRs as drafts` needs no quotes. String
 	// positional args only.
 	Rest bool
+	// AllowEmpty makes an empty value one that a Required arg can have (String args only):
+	// Run finds it with Args.Blank. Without it an empty value counts as none given.
+	AllowEmpty bool
 	// ShowSize makes an unnamed caller's question (Context.Unnamed) show this value's size,
 	// not the value: a file's contents, which would not fit the dialog (String args only).
 	ShowSize bool
@@ -152,6 +155,8 @@ func (s ArgSpec) validate() error {
 		return errors.New("only a path or project arg can default to the working directory")
 	case s.DefaultToThreadEnv && (s.Type != String || s.Context != NoContext || s.Default != ""):
 		return errors.New("only a string arg without a context or default can default to $CODE_FOUNDRY_THREAD")
+	case s.AllowEmpty && (s.Type != String || !s.Required || s.Context != NoContext):
+		return errors.New("only a required string arg without a context can allow an empty value")
 	case s.ShowSize && s.Type != String:
 		return errors.New("only a string arg shows its size")
 	case s.FileOrStdin && s.Type != String:
@@ -263,7 +268,7 @@ func NewArgs(vals map[string]any) Args { return Args{vals: maps.Clone(vals)} }
 
 // parseArgs validates raw against specs and applies defaults. It returns the typed args
 // and uctx with explicitly passed context-bound args overlaid. Empty strings count as
-// absent, so a palette can send blank fields. Required args are checked separately
+// absent (but see ArgSpec.AllowEmpty), so a palette can send blank fields. Required args are checked separately
 // (checkRequired) so that availability is reported before missing arguments.
 func parseArgs(specs []ArgSpec, raw map[string]string, uctx Context) (Args, Context, error) {
 	for _, name := range slices.Sorted(maps.Keys(raw)) {
@@ -309,7 +314,7 @@ func parseArgs(specs []ArgSpec, raw map[string]string, uctx Context) (Args, Cont
 // checkRequired returns an *ArgError for the first required spec without a value.
 func checkRequired(specs []ArgSpec, a Args) error {
 	for _, s := range specs {
-		if s.Required && !a.Has(s.Name) {
+		if s.Required && !a.Has(s.Name) && !(s.AllowEmpty && a.Blank(s.Name)) {
 			return &ArgError{Arg: s.Name, Msg: fmt.Sprintf("missing required argument %q", s.Name)}
 		}
 	}

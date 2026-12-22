@@ -5,6 +5,7 @@
 import type { SettingFieldView, SettingPageView, SettingSectionView, SettingsSchemaView } from "@/api/settings";
 import { formatChord } from "@/keys/chord";
 import { enumOptionLabel } from "@/lib/models";
+import { settingList, typedList } from "@/lib/settingList";
 import { OWNED_KEYS } from "./ownedKeys";
 
 /**
@@ -46,7 +47,7 @@ export function explainedOptions(f: SettingFieldView): ExplainedOption[] {
 export function displayValue(f: SettingFieldView, v: string): string {
   if (f.type === "keybinding") return v === "none" ? "unbound" : v ? formatChord(v) : "unbound";
   if (f.type === "enum") return enumLabel(f, v);
-  return v === "" ? "default" : v;
+  return (f.type === "list" ? typedList(settingList(v)) : v) || "default";
 }
 
 /** A card's rows after the first are separated by a hairline. */

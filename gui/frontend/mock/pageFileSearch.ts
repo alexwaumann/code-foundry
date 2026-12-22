@@ -9,7 +9,7 @@ import type { ReadTypes, TextMatches } from "../src/pagelib/operations";
 import { listDirectories, listSkills, resolveSources, searchFiles, sourceEntries, type SearchSource } from "./filesystem";
 import { checkPageRead, cleanAbs, pageRefused, resolveReadPath } from "./fsRules";
 import { MAX_WORDS, words as fuzzyWords } from "./fuzzy";
-import { splitIncludeSetting, suggestIncludeIgnored } from "./includeIgnored";
+import { suggestIncludeIgnored } from "./includeIgnored";
 import { goQuote } from "./invoke";
 import { limited } from "./pageOwnReads";
 import { probe } from "./pageFiles";
@@ -22,7 +22,7 @@ import type { World } from "./world";
 const PAGE_BYTES = 1 << 20;
 
 const hidden = (abs: string) => pageRefused(cleanAbs(abs));
-const includes = (world: World) => splitIncludeSetting(world.settings.value("files.include_ignored"));
+const includes = (world: World) => world.settings.list("files.include_ignored");
 
 function disk(world: World) {
   if (!world.files) throw pageReadFailed("this world has no files");

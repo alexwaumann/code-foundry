@@ -62,18 +62,13 @@ func ParseLocation(raw string) (Location, error) {
 	return Location{URL: norm, IndexURL: idx}, nil
 }
 
-// ParseList reads the plugins.registries setting: URLs separated by commas, spaces or
-// newlines, in priority order (the first registry listing a name wins). "none" is the
-// empty list. Duplicates are dropped.
-func ParseList(s string) ([]Location, error) {
-	if strings.EqualFold(strings.TrimSpace(s), "none") {
-		return nil, nil
-	}
-	fields := strings.FieldsFunc(s, func(r rune) bool { return r == ',' || r == ' ' || r == '\n' || r == '\t' || r == '\r' })
+// ParseList reads the plugins.registries setting: URLs in priority order (the first
+// registry listing a name wins). Duplicates are dropped.
+func ParseList(urls []string) ([]Location, error) {
 	var out []Location
 	var errs []error
-	for _, f := range fields {
-		loc, err := ParseLocation(f)
+	for _, u := range urls {
+		loc, err := ParseLocation(u)
 		if err != nil {
 			errs = append(errs, err)
 			continue

@@ -77,7 +77,7 @@ func TestFieldParse(t *testing.T) {
 		{key: KeyClaudePath, in: exe, want: exe},
 		{key: KeyClaudePath, in: plain, err: plain + " is not an executable file"},
 		{key: KeyClaudePath, in: "/nope/claude", err: "/nope/claude does not exist"},
-		{key: KeyFontFamily, in: "Iosevka", want: "Iosevka"},
+		{key: KeyFontFamily, in: `[" Iosevka ","","SF Mono"]`, want: `["Iosevka","SF Mono"]`},
 		{key: KeyDockBadge, in: "false", want: "false"},
 		{key: KeySound, in: "on", err: `want true or false, got "on"`},
 		{key: KeySoundVolume, in: "0", want: "0"},
@@ -408,19 +408,23 @@ func TestPages(t *testing.T) {
 	}
 }
 
+// listOf is a List field's value: the items of text, which has commas between them. "" stays
+// an unset one.
+func listOf(text string) string { return listText{}.decode(text) }
+
 func TestPluginRegistriesField(t *testing.T) {
 	tests := []struct {
 		raw, want, issue string
 	}{
 		{raw: "", want: ""},
 		{raw: "o/a, https://x.example/index.json", want: "o/a, https://x.example/index.json"},
-		{raw: "none", want: "none"},
+		{raw: ",", want: ""},
 		{raw: "o/a, http://x.example/index.json", want: "", issue: "plain http only for localhost"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.raw, func(t *testing.T) {
-			r := resolve(map[string]string{KeyPluginRegistries: tt.raw}, nil)
-			if got := r.settings.Plugins.Registries; got != tt.want {
+			r := resolve(map[string]string{KeyPluginRegistries: listOf(tt.raw)}, nil)
+			if got := strings.Join(r.settings.Plugins.Registries, ", "); got != tt.want {
 				t.Errorf("value = %q, want %q", got, tt.want)
 			}
 			var issue string
@@ -484,23 +488,24 @@ func TestUserOnlyFields(t *testing.T) {
 }
 
 // files.include_ignored: the default is the three patterns; a value without one of them
-// stays as set (removing a default is not "unset"), none is no patterns, and an invalid
-// pattern is an issue that keeps the default.
+// stays as set (removing a default is not "unset"), an empty list is no patterns, and an
+// invalid pattern is an issue that keeps the default.
 func TestIncludeIgnoredField(t *testing.T) {
+	byDefault := strings.Join(DefaultIncludeIgnored, ", ")
 	tests := []struct {
 		raw, want, issue string
 	}{
-		{raw: "", want: DefaultIncludeIgnored},
+		{raw: "", want: byDefault},
 		{raw: "CLAUDE.local.md, .claude/settings.local.json", want: "CLAUDE.local.md, .claude/settings.local.json"},
-		{raw: "none", want: "none"},
+		{raw: ",", want: ""},
 		{raw: ".env*, docs/scratch/", want: ".env*, docs/scratch/"},
-		{raw: ".env*, !x", want: DefaultIncludeIgnored, issue: "starts with !"},
-		{raw: "/etc/hosts", want: DefaultIncludeIgnored, issue: "relative to the project"},
+		{raw: ".env*, !x", want: byDefault, issue: "starts with !"},
+		{raw: "/etc/hosts", want: byDefault, issue: "relative to the project"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.raw, func(t *testing.T) {
-			r := resolve(map[string]string{KeyIncludeIgnored: tt.raw}, nil)
-			if got := r.settings.Files.IncludeIgnored; got != tt.want {
+			r := resolve(map[string]string{KeyIncludeIgnored: listOf(tt.raw)}, nil)
+			if got := strings.Join(r.settings.Files.IncludeIgnored, ", "); got != tt.want {
 				t.Errorf("value = %q, want %q", got, tt.want)
 			}
 			var issue string
@@ -519,17 +524,18 @@ func TestIncludeIgnoredField(t *testing.T) {
 // threads.snooze_events: the Until event menu's events (docs/notes/snooze-until-event.md).
 func TestSnoozeEventsField(t *testing.T) {
 	f := field(t, KeySnoozeEvents)
-	if f.Page != PageGeneral || f.Section != "until-event" || f.Default != "checks-done review merged" || f.Type != String {
+	if f.Page != PageGeneral || f.Section != "until-event" || f.Default != `["checks-done","review","merged"]` || f.Type != List {
 		t.Errorf("field = %+v", f)
 	}
 	for _, tt := range []struct {
 		in string
 		ok bool
 	}{
-		{"", true}, {"none", true}, {"checks-done review merged", true}, {"comment  closed plugin:hello/tick", true},
+		{",", true}, {"checks-done, review, merged", true}, {"comment, closed, plugin:hello/tick", true},
+		{"none", false}, {"checks-done review", false},
 		{"changed", false}, {"checks-passed", false}, {"checks_done", false}, {"plugin:hello", false}, {"plugin:Hello/tick", false}, {"tick", false},
 	} {
-		if _, err := f.parse(tt.in); (err == nil) != tt.ok {
+		if _, err := f.parse(listOf(tt.in)); (err == nil) != tt.ok {
 			t.Errorf("parse(%q) err = %v, want ok %v", tt.in, err, tt.ok)
 		}
 	}
@@ -567,15 +573,15 @@ func TestDefaultPluginViews(t *testing.T) {
 }
 
 func TestPluginBackgroundSettings(t *testing.T) {
-	if r := resolve(nil, nil); r.settings.Plugins.BackgroundTabs != 3 || r.settings.Plugins.PausedBackground != "" {
+	if r := resolve(nil, nil); r.settings.Plugins.BackgroundTabs != 3 || len(r.settings.Plugins.PausedBackground) != 0 {
 		t.Fatal(r.settings.Plugins)
 	}
 	for _, tt := range []struct {
 		limit, paused string
 		valid         bool
 	}{{"0", "", true}, {"5", "dashboard, my-monitor", true}, {"6", "", false},
-		{"-1", "", false}, {"2", "a,,b", false}, {"1", "*", false}, {"3", "a/b", false}} {
-		r := resolve(map[string]string{KeyBackgroundTabs: tt.limit, KeyPausedBackground: tt.paused}, nil)
+		{"-1", "", false}, {"2", "a,,b", true}, {"1", "*", false}, {"3", "a/b", false}} {
+		r := resolve(map[string]string{KeyBackgroundTabs: tt.limit, KeyPausedBackground: listOf(tt.paused)}, nil)
 		if (len(r.issues) == 0) != tt.valid {
 			t.Errorf("%+v: %v", tt, r.issues)
 		}

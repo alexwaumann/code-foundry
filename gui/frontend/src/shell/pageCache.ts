@@ -1,6 +1,7 @@
 import { useLayoutEffect } from "react";
 import { createStore, useStore } from "zustand";
 import { useShallow } from "zustand/react/shallow";
+import { settingList } from "@/lib/settingList";
 import { useShellPane } from "./paneContext";
 
 // All spaces share the main window. Visible documents never compete for
@@ -101,7 +102,7 @@ export function createPageCache(policy: typeof pageCachePolicy) {
 const cache = createPageCache(pageCachePolicy);
 
 export function pausedPlugins(value: string | undefined) {
-  return new Set(value?.split(",").map(name => name.trim()).filter(Boolean));
+  return new Set(settingList(value));
 }
 
 // Keep the same keyed pane when it leaves the current space, folds to a

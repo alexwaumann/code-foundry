@@ -41,6 +41,8 @@ export interface DeclaredArg {
   /** ArgSpec.EnumFunc / EnumMiss: the daemon computes the choices, or a miss's refusal, when asked. */
   enumFunc?: boolean;
   enumMiss?: boolean;
+  /** ArgSpec.AllowEmpty: an empty value counts as given. */
+  allowEmpty?: boolean;
   /** ArgSpec.ShowSize: an unnamed caller's question shows the value's size. */
   showSize?: boolean;
 }

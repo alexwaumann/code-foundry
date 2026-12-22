@@ -169,7 +169,7 @@ type Prefs struct {
 	Sounds bool
 	// SoundVolume is notifications.sound_volume, which the sounds play at.
 	SoundVolume int
-	// OtherAudio is dictation.other_audio: do_nothing or lower.
+	// OtherAudio is dictation.other_audio: do-nothing or lower.
 	OtherAudio string
 	// Microphone is dictation.microphone, AvoidBluetooth dictation.avoid_bluetooth.
 	Microphone     string

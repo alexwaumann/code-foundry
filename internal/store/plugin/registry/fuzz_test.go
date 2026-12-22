@@ -114,7 +114,7 @@ func FuzzParseLocation(f *testing.F) {
 				t.Fatalf("release %+v from %q", rel, raw)
 			}
 		}
-		_, _ = ParseList(raw + "," + raw)
+		_, _ = ParseList([]string{raw, raw})
 		_, _, _ = ParseRepoRef(raw)
 	})
 }

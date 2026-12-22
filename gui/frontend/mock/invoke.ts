@@ -289,6 +289,7 @@ function requiredArg(spec: ArgDef, declared: DeclaredCommand | undefined): boole
 /** checkRequired: the first required spec without a value. */
 export function checkRequired(command: string, specs: ArgDef[], declared: DeclaredCommand | undefined, args: ParsedArgs): void {
   for (const s of specs) {
+    if (declared?.args?.[s.name]?.allowEmpty && args.blank.has(s.name)) continue;
     if (requiredArg(s, declared) && args.values[s.name] === undefined) throw new CommandError("invalid", `${command}: missing required argument ${goQuote(s.name)}`);
   }
 }

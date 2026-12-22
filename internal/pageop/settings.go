@@ -1,6 +1,7 @@
 package pageop
 
 import (
+	"bytes"
 	"cmp"
 	"context"
 	"maps"
@@ -11,6 +12,7 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/settingvalue"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/settings"
 	"github.com/alexwaumann/code-foundry/internal/store/usertheme"
@@ -45,7 +47,7 @@ func normalizeKeys(a *pageapi.SettingsArgs) error {
 }
 
 func (s settingsGet) Read(ctx context.Context, a pageapi.SettingsArgs) (out pageapi.SettingValues, err error) {
-	snap, hidden, err := s.settings(ctx)
+	snap, types, hidden, err := s.settings(ctx)
 	if err != nil {
 		return out, err
 	}
@@ -61,7 +63,7 @@ func (s settingsGet) Read(ctx context.Context, a pageapi.SettingsArgs) (out page
 		case hidden[k]:
 			out.Items = append(out.Items, pageapi.SettingValue{Key: k, Hidden: true, Set: v != ""})
 		default:
-			out.Items = append(out.Items, pageapi.SettingValue{Key: k, Value: v})
+			out.Items = append(out.Items, pageapi.SettingValue{Key: k, Value: settingvalue.Public(types[k], v)})
 		}
 	}
 	return out, nil
@@ -71,21 +73,21 @@ func (s settingsGet) Changes(pageapi.SettingsArgs) []plugin.Change {
 	return []plugin.Change{plugin.On[settings.Changed](s.Bus, nil)}
 }
 
-// settings is the settings, and the keys of those that hold a secret.
-func (d Deps) settings(ctx context.Context) (*v1.SettingsSnapshot, map[string]bool, error) {
+// settings is the settings, the type of each by its key, and the keys of those that hold a secret.
+func (d Deps) settings(ctx context.Context) (snap *v1.SettingsSnapshot, types map[string]v1.SettingType, hidden map[string]bool, err error) {
 	schema, err := answer(d.Settings.GetSchema(ctx, connect.NewRequest(&v1.GetSettingsSchemaRequest{})))
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
-	hidden := map[string]bool{}
+	types, hidden = map[string]v1.SettingType{}, map[string]bool{}
 	for _, f := range schema.GetFields() {
-		hidden[f.GetKey()] = f.GetSecret()
+		types[f.GetKey()], hidden[f.GetKey()] = f.GetType(), f.GetSecret()
 	}
 	res, err := answer(d.Settings.Get(ctx, connect.NewRequest(&v1.GetSettingsRequest{})))
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
-	return res.GetSettings(), hidden, nil
+	return res.GetSettings(), types, hidden, nil
 }
 
 // settingsFile is all about the settings but their values.
@@ -94,7 +96,7 @@ type settingsFile struct{ Deps }
 func (settingsFile) Normalize(*pageapi.None) error { return nil }
 
 func (s settingsFile) Read(ctx context.Context, _ pageapi.None) (out pageapi.SettingsFileState, err error) {
-	snap, hidden, err := s.settings(ctx)
+	snap, _, hidden, err := s.settings(ctx)
 	if err != nil {
 		return out, err
 	}
@@ -131,13 +133,17 @@ func (s settingsSchema) Read(ctx context.Context, a pageapi.SettingsArgs) (out p
 	if out.Pages, err = allSameFields[pageapi.SettingPage](res.GetPages()); err != nil {
 		return out, err
 	}
+	types := map[string]v1.SettingType{}
+	for _, f := range res.GetFields() {
+		types[f.GetKey()] = f.GetType()
+	}
 	missing := slices.Clone(a.Keys)
 	for _, f := range res.GetFields() {
 		if len(a.Keys) > 0 && !slices.Contains(a.Keys, f.GetKey()) {
 			continue
 		}
 		missing = slices.DeleteFunc(missing, func(k string) bool { return k == f.GetKey() })
-		out.Fields = append(out.Fields, settingField(f))
+		out.Fields = append(out.Fields, settingField(f, types[f.GetDependsOn()]))
 	}
 	if len(missing) > 0 {
 		return pageapi.SettingSchema{}, notFound("setting", missing[0])
@@ -145,13 +151,22 @@ func (s settingsSchema) Read(ctx context.Context, a pageapi.SettingsArgs) (out p
 	return out, nil
 }
 
-func settingField(f *v1.SettingField) pageapi.SettingField {
+// settingField is f, which is used with a setting of type switchType or with none.
+func settingField(f *v1.SettingField, switchType v1.SettingType) pageapi.SettingField {
+	data := func(text string) pageapi.SettingData { return settingvalue.Public(f.GetType(), text) }
 	out := pageapi.SettingField{
 		Key: f.GetKey(), Title: f.GetTitle(), Description: f.GetDescription(), Group: f.GetGroup(), Type: named[pageapi.SettingType](f.GetType()),
-		DefaultValue: f.GetDefaultValue(), Min: int32(f.GetMin()), Max: int32(f.GetMax()), Unit: f.GetUnit(), Placeholder: f.GetPlaceholder(),
+		DefaultValue: data(f.GetDefaultValue()), Unit: f.GetUnit(), Placeholder: f.GetPlaceholder(),
 		RestartRequired: f.GetRestartRequired(), UserOnly: f.GetUserOnly(), Hidden: f.GetSecret(), Page: f.GetPage(), Section: f.GetSection(), Row: f.GetRow(),
-		DependsOn: f.GetDependsOn(), DependsOnValue: f.GetDependsOnValue(),
-		Options: []pageapi.SettingOption{}, Replaced: []pageapi.SettingOption{},
+		DependsOn: f.GetDependsOn(),
+		Options:   []pageapi.SettingOption{}, Replaced: []pageapi.SettingOption{},
+	}
+	if f.GetType() == v1.SettingType_SETTING_TYPE_INT {
+		least, most := int32(f.GetMin()), int32(f.GetMax())
+		out.Min, out.Max = &least, &most
+	}
+	if f.GetDependsOn() != "" {
+		out.DependsOnValue = settingvalue.Public(switchType, cmp.Or(f.GetDependsOnValue(), "true"))
 	}
 	// The lists are parallel to the values, or empty.
 	at := func(list []string, i int) string {
@@ -162,13 +177,13 @@ func settingField(f *v1.SettingField) pageapi.SettingField {
 	}
 	for i, v := range f.GetEnumValues() {
 		out.Options = append(out.Options, pageapi.SettingOption{
-			Value: v, Label: at(f.GetEnumLabels(), i), Description: at(f.GetEnumDescriptions(), i), Example: at(f.GetEnumExamples(), i),
+			Value: data(v), Label: at(f.GetEnumLabels(), i), Description: at(f.GetEnumDescriptions(), i), Example: at(f.GetEnumExamples(), i),
 		})
 	}
 	for was, now := range f.GetEnumReplaced() {
-		out.Replaced = append(out.Replaced, pageapi.SettingOption{Value: was, Replacement: now})
+		out.Replaced = append(out.Replaced, pageapi.SettingOption{Value: data(was), Replacement: data(now)})
 	}
-	slices.SortFunc(out.Replaced, func(a, b pageapi.SettingOption) int { return cmp.Compare(a.Value, b.Value) })
+	slices.SortFunc(out.Replaced, func(a, b pageapi.SettingOption) int { return bytes.Compare(a.Value, b.Value) })
 	return out
 }
 

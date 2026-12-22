@@ -36,7 +36,8 @@ function PluginRow({ name }) {
 ```
 
 - **Name the settings you need.** A watch of `{ keys: ["appearance.theme"] }` hears of no other.
-  A value is text: `"true"`, `"14"`. `keybindings.<command>` is there while the command is, so a
+  A value is JSON of the setting's `type`: `true` for a `bool`, `14` for an `int`, an array of
+  texts for a `list`, else a text. `keybindings.<command>` is there while the command is, so a
   plugin that stops can make it `not-found`.
 - **No read gives a secret.** A setting that holds one has `hidden` and `set` and no value.
   `plugin.environment` has the names of variables. What plugins keep in the Keychain is nowhere.

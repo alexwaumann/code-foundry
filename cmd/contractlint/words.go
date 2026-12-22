@@ -52,7 +52,10 @@ var kept = map[string]string{
 
 // ids are the sets whose values are not words but the names that somebody else gave.
 var ids = map[string]string{
-	"--model": "Claude Code's ids of its models",
+	"--model":               "Claude Code's ids of its models",
+	"threads.default_model": "as --model",
+	"models.utility":        "as --model",
+	"ember.model":           "as --model",
 }
 
 func isID(e enum) bool {
