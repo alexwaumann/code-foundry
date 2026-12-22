@@ -28,11 +28,11 @@ export function savedPath(verb: string, res: InvokeResultView | null): string {
 
 /**
  * Shows "Saved <name>" for a page's run that wrote a file, with Open (a File tab in the
- * tab beside the thread) and Show in Finder; nothing for any other run.
+ * tab beside the thread) and Show in Finder; nothing, and false, for any other run.
  */
-export function noticePageResult(threadId: string, verb: string, res: InvokeResultView | null): void {
+export function noticePageResult(threadId: string, verb: string, res: InvokeResultView | null): boolean {
   const path = savedPath(verb, res);
-  if (!path) return;
+  if (!path) return false;
   const t = useThreadsStore.getState().byId[threadId];
   const project = t?.projectId ?? "";
   const dir = t?.worktreePath || path.slice(0, path.lastIndexOf("/"));
@@ -53,4 +53,5 @@ export function noticePageResult(threadId: string, verb: string, res: InvokeResu
       },
     },
   });
+  return true;
 }

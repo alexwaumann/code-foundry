@@ -155,7 +155,8 @@ argument withdraws it; `{ yes: true }` there
 submission may leave a completed change. Never retry automatically: what
 you watch soon shows whether it was done. When the user goes to another tab
 meanwhile, the page gets `cancelled` and the action goes on: the app tells the
-user in a toast that it failed, or what it said. Show nothing for `cancelled`.
+user in a toast that it failed, or what it said. It does the same when the user
+closes the tab. Show nothing for `cancelled`.
 
 On success, `message` says what was done, and `data` is the action's result.
 Most actions give null.
@@ -480,7 +481,8 @@ Call from a click or key press. With TypeScript, use
 is a JSON object up to 8 KiB and replies can use 256 KiB. Honor the Go
 context's 10-second deadline. Disable duplicate submissions while waiting.
 A cancelled request may already have changed state. Check the model before
-retrying. See `testing.md` for headless calls.
+retrying. One whose page was hidden or closed goes on, and the app shows the user
+the error you return, if any, in a toast: word it so that it makes sense there. See `testing.md` for headless calls.
 
 ## A plugin whose surfaces are not pages
 

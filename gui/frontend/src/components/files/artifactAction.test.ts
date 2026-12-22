@@ -1,6 +1,8 @@
 import { Code, ConnectError } from "@connectrpc/connect";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { runArtifactAction } from "@/api/artifactActions";
+import * as notices from "@/lib/notify";
+import { useCommandsStore } from "@/stores/commands";
 import { answerConfirm, useConfirmStore } from "@/stores/confirm";
 import type { PageHandle } from "./NativePage";
 import { ArtifactResources } from "./artifactResources";
@@ -41,6 +43,7 @@ function prompt(more: object = {}, result = reply({ dataJson: '{"number":8}' }))
 
 afterEach(() => {
   answerConfirm(false);
+  vi.restoreAllMocks();
   vi.resetAllMocks();
 });
 
@@ -175,6 +178,58 @@ it.each([
   expect(post.mock.calls[0]?.[0]).toMatchObject({ id: 1, result });
   expect(useConfirmStore.getState().pending).toBeNull();
   expect(rpc.external).not.toHaveBeenCalled();
+});
+
+describe.each(["hidden", "closed"])("a page that is %s", where => {
+  const leave = (session: ArtifactResources) => { if (where === "closed") session.close(); else session.setHidden(true, true); };
+
+  it.each([
+    ["refused", { level: "error", title: "Revert Pull Request failed", description: "the branch is protected" }],
+    ["done", { level: "success", title: "Reverted #7" }],
+    ["done without a word", null],
+    ["refused, and of no command", { level: "error", title: "An action of a.html failed", description: "the branch is protected" }],
+  ] as const)("goes on with an action that the user agreed to, and says how it ended: %s", async (how, told) => {
+    const notice = vi.spyOn(notices, "notify").mockReturnValue("");
+    useCommandsStore.setState({ commands: how.endsWith("command") ? [] : [{ name: command, title: "Revert Pull Request" } as never] });
+    const { session, post } = open();
+    let end!: () => void;
+    const ended = new Promise<void>(resolve => { end = resolve; });
+    let signal: AbortSignal | undefined;
+    rpc.invokeArtifactAction.mockImplementation(async function* (_req, options: { signal: AbortSignal }) {
+      ({ signal } = options);
+      yield reply({ asked: true, confirmation: question });
+      await ended;
+      if (how.startsWith("refused")) throw new ConnectError("the branch is protected", Code.FailedPrecondition);
+      yield reply({ message: how === "done" ? "Reverted #7" : "" });
+    });
+    rpc.approveArtifactAction.mockResolvedValue({});
+    session.receive(request);
+    await vi.waitFor(() => { expect(useConfirmStore.getState().pending).toBeTruthy(); });
+    answerConfirm(true);
+    await vi.waitFor(() => { expect(rpc.approveArtifactAction).toHaveBeenCalledOnce(); });
+    leave(session);
+    expect(signal?.aborted).toBe(false);
+    const heard = post.mock.calls.length;
+    expect(heard).toBe(where === "hidden" ? 1 : 0);
+    end();
+    await vi.waitFor(() => { expect(signal?.aborted).toBe(true); });
+    await new Promise(resolve => { setTimeout(resolve, 0); });
+    expect(notice.mock.calls).toEqual(told ? [[told]] : []);
+    expect(post).toHaveBeenCalledTimes(heard);
+  });
+
+  it("takes its open question back and says nothing", async () => {
+    const notice = vi.spyOn(notices, "notify").mockReturnValue("");
+    const { session } = open();
+    prompt();
+    session.receive(request);
+    await vi.waitFor(() => { expect(useConfirmStore.getState().pending).toBeTruthy(); });
+    leave(session);
+    await vi.waitFor(() => { expect(useConfirmStore.getState().pending).toBeNull(); });
+    await new Promise(resolve => { setTimeout(resolve, 0); });
+    expect(rpc.approveArtifactAction).not.toHaveBeenCalled();
+    expect(notice).not.toHaveBeenCalled();
+  });
 });
 
 it("tells the page why its action failed", async () => {

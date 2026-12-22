@@ -112,7 +112,10 @@ func TestPageBackend(t *testing.T) {
 	r.Version = next.Version
 	check(r, next.PreferencesID, plugin.ErrFailedPrecondition)
 	r.Name = "replace"
-	check(r, next.PreferencesID, plugin.ErrFailedPrecondition)
+	// It was done, whatever is on screen by then.
+	if data := check(r, next.PreferencesID, nil); data != `"old document"` {
+		t.Fatal(data)
+	}
 	w.cancel()
 	for range w.ch {
 	}

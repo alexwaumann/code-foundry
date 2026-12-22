@@ -38,9 +38,7 @@ window does itself end with the page. The call goes on, and `tellEnd` says how i
 as the app does for its own commands: that it failed, or the action's message, such as why a branch
 was kept. It says nothing of a question that was taken back.
 
-Not covered: a tab that is closed while its action runs. The daemon ends a call with its page, so
-its answer says nothing about the merge. A trusted HTML page (`artifactResources.ts`) still ends its
-calls when it is hidden, without a toast.
+A closed tab and a trusted HTML page came later: `r2-page-actions.md`.
 
 ## Checking a plugin's page in a browser
 

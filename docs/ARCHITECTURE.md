@@ -1877,6 +1877,10 @@ built: `docs/notes/plugins-1-core.md` through `plugins-14-flag-guidance.md`.
   and for one page and one path. Each request opens the file through `fsx.Reader`. It sends
   CORS headers for any origin, since pages have the origin `null` like every sandboxed
   document: the id is what keeps others out. `/media/`, the File tab's own route, sends none.
+  What a page reads or watches ends with it. An action that has begun does not
+  (`docs/notes/r2-page-actions.md`): it runs to its end though the page is hidden, closed or
+  replaced, and the window tells the user how it ended (`stores/leftAction.ts`). A question that is
+  still open is taken back with its page.
   An operation declared `WhileOpen` is told how long its page lives (`plugin.OpenPage`): for a
   plugin's page that is its surface, for a trusted HTML file the stream the window keeps while
   it shows the file (`PageService.HoldArtifact`).
@@ -2198,7 +2202,8 @@ without giving its content to the shell.
   (`internal/command/unnamed_ask.go`). An untrusted page has nothing, whichever thread owns or
   shows it: the GUI gives it an opaque frame and a bridge that refuses every call
   (`usePageThread.ts` `pageBridge`), and the daemon refuses what names it
-  (`UiContext.page_path`, `PageService`). Ending the trust cancels its running operations and streams. Trust kept by older versions (an
+  (`UiContext.page_path`, `PageService`). Ending the trust cancels its running operations and streams; an edit
+  ends all but an action that has begun, which answers with its message and no data. Trust kept by older versions (an
   owner row without a record, an answer in `page_consent`) is read where it is and never
   rewritten; a refusal among it still wins.
 * **Page storage**: WebKit keeps a cross-site frame's localStorage for the session only, so

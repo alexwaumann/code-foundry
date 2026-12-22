@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CommandView, ConfirmationView } from "@/api/command";
 import type { ThreadView } from "@/api/threads";
 import { NOT_TRUSTED } from "@/lib/bridge";
+import * as notices from "@/lib/notify";
 import { answerConfirm, registerConfirmPresenter, requestConfirm, useConfirmStore } from "./confirm";
 import { useThreadsStore } from "./threads";
 
@@ -737,7 +738,80 @@ describe("bridge host", () => {
     expect(errors).toEqual([]);
   });
 
-  it("aborts every run in flight once disposed", async () => {
+  describe.each([
+    ["is closed", (h: ReturnType<typeof host>["h"]) => { h.dispose(); }],
+    ["has another document", (h: ReturnType<typeof host>["h"]) => { h.receive(hello); }],
+  ])("an action whose page %s", (_how, leave) => {
+    const flush = () => new Promise((r) => setTimeout(r, 10));
+    /** Runs a verb that the daemon has begun, leaves the page and has the verb end as `end` says. */
+    async function left(verb: string, args: Record<string, string>, end: () => unknown) {
+      const notice = vi.spyOn(notices, "notify").mockReturnValue("");
+      notice.mockClear();
+      invokeCommand.mockClear();
+      let settle!: () => void;
+      invokeCommand.mockImplementationOnce(() => new Promise((resolve) => { settle = () => { resolve(Promise.resolve().then(end)); }; }));
+      const { h, posts } = host();
+      h.receive(run("a", verb, args));
+      await vi.waitFor(() => { expect(invokeCommand).toHaveBeenCalledOnce(); });
+      leave(h);
+      const opts = invokeCommand.mock.calls[0]?.[4] as { signal: AbortSignal };
+      expect(opts.signal.aborted).toBe(false);
+      settle();
+      await flush();
+      expect(posts.filter((p) => p.type !== "cf:ready")).toEqual([]);
+      return notice.mock.calls.map(([n]) => n);
+    }
+
+    it("goes on, and the user hears how it ended", async () => {
+      expect(await left("ui.notify", {}, () => { throw new Error("no window"); })).toEqual([{ level: "error", title: "An action of page.html failed", description: "no window" }]);
+      expect(await left("ui.notify", {}, () => ({ message: "Told 2 windows", resultJson: "" }))).toEqual([{ level: "success", title: "Told 2 windows" }]);
+      expect(await left("ui.notify", {}, () => ({ message: "", resultJson: "" }))).toEqual([]);
+    });
+
+    it("is told once: a git operation and a saved file have a toast of their own", async () => {
+      expect(await left("ui.notify", {}, () => ({ message: "Pushed", resultJson: '{"id":"op-1","kind":"push"}' }))).toEqual([]);
+      noticePageResult.mockReturnValueOnce(true);
+      expect(await left("file.export", {}, () => ({ message: "Saved /a.csv", resultJson: "" }))).toEqual([]);
+      expect(noticePageResult).toHaveBeenCalledOnce();
+    });
+
+    it("is asked nothing about, and says only what was done before the question", async () => {
+      expect(await left("thread.archive", {}, () => { throw archiveConfirm; })).toEqual([]);
+      const more = new NeedsConfirm({ ...archiveConfirm.confirm, args: { force: "true" }, declined: { message: "Archived 1 of 2", resultJson: "" } });
+      expect(await left("thread.archive", {}, () => { throw more; })).toEqual([{ level: "success", title: "Archived 1 of 2" }]);
+      expect(useConfirmStore.getState().pending).toBeNull();
+      expect(invokeCommand).toHaveBeenCalledOnce();
+    });
+
+    it("ends when it was told to wait", async () => {
+      const gone = hanging();
+      const notice = vi.spyOn(notices, "notify").mockReturnValue("");
+      const { h } = host();
+      h.receive(run("a", "ui.notify", { wait: "true" }));
+      await vi.waitFor(() => { expect(invokeCommand).toHaveBeenCalledOnce(); });
+      leave(h);
+      await gone;
+      await flush();
+      expect(notice).not.toHaveBeenCalled();
+    });
+
+    it("goes on when it came by cf.invoke", async () => {
+      const notice = vi.spyOn(notices, "notify").mockReturnValue("");
+      let fail!: (err: Error) => void;
+      actions.run.mockReturnValueOnce(new Promise((_, reject) => { fail = reject; }));
+      const { h, posts } = host();
+      h.receive({ cf: 1, type: "cf:invoke", id: "a", name: "pr.merge", args: {} });
+      await vi.waitFor(() => { expect(actions.run).toHaveBeenCalledOnce(); });
+      leave(h);
+      expect(actions.run.mock.calls[0]?.[2]).toMatchObject({ aborted: false });
+      fail(new Error("GitHub refused the merge"));
+      await flush();
+      expect(notice.mock.calls).toEqual([[{ level: "error", title: "An action of page.html failed", description: "GitHub refused the merge" }]]);
+      expect(posts.filter((p) => p.type !== "cf:ready")).toEqual([]);
+    });
+  });
+
+  it("aborts every run in flight that reads once disposed", async () => {
     const gone = hanging();
     const { h } = host();
     h.receive(run("w", "thread.wait"));

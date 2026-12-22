@@ -138,15 +138,19 @@ func (m *Manager) CallFrontend(ctx context.Context, req FrontendCall) (FrontendR
 		return FrontendResult{}, staleVersionError{}
 	default:
 	}
-	go func() {
-		select {
-		case <-pg.done:
-			cancel()
-		case <-pg.stop:
-			cancel()
-		case <-ctx.Done():
-		}
-	}()
+	// What the page reads ends with it. An action has begun, and stopping it halfway would leave
+	// nobody able to say what it did: it goes on, and the window tells the user how it ended.
+	if req.ReadOnly {
+		go func() {
+			select {
+			case <-pg.done:
+				cancel()
+			case <-pg.stop:
+				cancel()
+			case <-ctx.Done():
+			}
+		}()
+	}
 	if op, ok := pluginsdk.CompanionOperation(req.Command); ok {
 		return a.pageCompanion(ctx, in, req, op)
 	}

@@ -31,7 +31,8 @@ func (h *Page) WithArtifactActions(a ArtifactActor) *Page {
 
 // An action lives on its original RPC, including while the host asks the
 // user. A reply can only wake that call. It cannot supply replacement args,
-// outlive the page's trust or run the command a second time.
+// outlive the page's trust or run the command a second time. An edit of the
+// page ends its open question, and not an action that has begun.
 type artifactActions struct {
 	actor  ArtifactActor
 	mu     sync.Mutex
@@ -147,12 +148,18 @@ func (h *Page) InvokeArtifactAction(ctx context.Context, req *connect.Request[v1
 		}
 		res, err = asked.Yes.Run(active)
 	}
-	if err := check(); err != nil {
-		return pageError(err)
+	if cause := context.Cause(active); err != nil && cause != nil {
+		return pageError(cause) // the end of the page's trust stopped it
 	}
 	if err != nil {
 		return pageCallError(err)
 	}
 	finish() // whoever has the result may do it again at once
-	return stream.Send(&v1.ArtifactActionResponse{Result: pageActionResult(res)})
+	out := pageActionResult(res)
+	if check() != nil {
+		// It is done, and the user is told so. The page that asked is not there any more, or not
+		// trusted, and what it would have got is for no other.
+		out.DataJson, out.Handover = "", nil
+	}
+	return stream.Send(&v1.ArtifactActionResponse{Result: out})
 }

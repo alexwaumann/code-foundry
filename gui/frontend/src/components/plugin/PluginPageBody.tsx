@@ -9,7 +9,7 @@ import { PageGesture } from "./pageGesture";
 import { credentialArgs } from "./credentialArgs";
 import { notSelected, selectedFields } from "./selectedFields";
 import { credentialFetch, pageCredential } from "@/api/pageCredential";
-import { followRevert, runFrontendCall, tellEnd } from "./frontendAction";
+import { followRevert, runFrontendCall } from "./frontendAction";
 import { useWindowDialog } from "./windowDialog";
 import { usePageDictation } from "./usePageDictation";
 import { usePageReport } from "./usePageReport";
@@ -33,6 +33,7 @@ import { useActiveTheme } from "@/lib/theme";
 import type { PageDocument } from "@/components/files/pageDocuments";
 import { useShellPane } from "@/shell/paneContext";
 import { runPageAction, usePluginSurfacesStore } from "@/stores/pluginSurfaces";
+import { tellEnd } from "@/stores/leftAction";
 import { usePluginsStore } from "@/stores/plugins";
 import { useViewCtx } from "./context";
 import { PageCaptureContext } from "./pageCapture";
@@ -94,14 +95,24 @@ function park(port: PageHandle | null, id: number) {
 interface PageCall {
   controller: AbortController;
   readOnly: boolean;
+  /** An action, of the app or of the plugin's backend. */
+  acts: boolean;
   /** Of an operation: ends what it needs its page on screen for, a question and what this window does. */
   asks?: AbortController | undefined;
   /** It goes on when it has covered its page, which hears how it went. */
   navigates?: boolean;
   /** An action that has succeeded. The page hears of it once its watches show what it did. */
   done?: true;
-  /** The page was hidden meanwhile and was told "cancelled". */
+  /** The page was hidden meanwhile and was told "cancelled", or it has gone. */
   left?: true;
+}
+
+/** The page hears no more of a call. A question and a read end with that. An action goes on, as
+ * the daemon may be well into it, and the user hears how it ends. */
+function leave(call: PageCall) {
+  call.asks?.abort();
+  if (call.acts) call.left = true;
+  else call.controller.abort();
 }
 
 type DocumentProps = PageBodyProps & {
@@ -209,11 +220,11 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
     // Settle its promise as well as dismissing any native confirmation.
     for (const [seq, call] of calls.current) {
       if ((call.readOnly && background !== false) || call.done) continue;
-      call.asks?.abort();
-      if (call.navigates) continue;
-      // The daemon has the action, and may be well into it. The user hears how that ends.
-      if (call.asks) call.left = true;
-      else call.controller.abort();
+      if (call.navigates) {
+        call.asks?.abort();
+        continue;
+      }
+      leave(call);
       calls.current.delete(seq);
       if (call.readOnly) park(handle.current, seq);
       else handle.current?.post({ type: "cf:view:response", id: seq, result: cancelled }, "*");
@@ -224,7 +235,7 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
   const resources = useRef<PageWatches>(undefined);
   const endCalls = useCallback(() => {
     resources.current?.clear();
-    for (const call of calls.current.values()) call.controller.abort();
+    for (const call of calls.current.values()) leave(call);
     calls.current.clear();
     fetches.stop();
     prefetches.stop();
@@ -535,7 +546,7 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
       }
       const controller = new AbortController();
       const asks = msg.type === "cf:view:invoke" ? new AbortController() : undefined;
-      const call: PageCall = { controller, readOnly, asks, navigates: !!asks && isNavigation(command) };
+      const call: PageCall = { controller, readOnly, acts: backend || !!asks, asks, navigates: !!asks && isNavigation(command) };
       calls.current.set(seq, call);
       const acts = readOnly ? undefined : gesture.start();
       let declined = false;
@@ -552,14 +563,14 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
         .then(async result => {
           declined = !result.ok && result.code === "declined";
           if (result.ok && (windowPrompt || dictate || credential)) acts?.agreed();
-          if (call.left) {
-            tellEnd(command, provider ?? caller ?? page.title, result);
-            return;
-          }
-          if ((backend || msg.type === "cf:view:invoke") && result.ok && !controller.signal.aborted) {
+          if (call.acts && !call.left && result.ok && !controller.signal.aborted) {
             call.done = true;
             // A request to the plugin's backend may have done anything; an action says what it changes.
             await resources.current?.settled(began, backend ? undefined : command);
+          }
+          if (call.left) {
+            tellEnd(command, provider ?? caller ?? page.title, result);
+            return;
           }
           if (controller.signal.aborted) return;
           respond(result);

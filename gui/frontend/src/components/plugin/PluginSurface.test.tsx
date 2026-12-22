@@ -1436,52 +1436,97 @@ describe("custom plugin pages", () => {
     await waitFor(() => { expect(lastPost()?.data).toMatchObject({ type: "cf:view:response", id: 11, result: { ok: true, data: null } }); });
   });
 
-  it.each([
-    ["refused", "GitHub refused the merge", { level: "error", title: "Merge Pull Request failed", description: "GitHub refused the merge" }],
-    ["done", "Merged #2; kept origin/topic: it is the base branch", { level: "success", title: "Merged #2; kept origin/topic: it is the base branch" }],
-    ["not answered yet", "", null],
-  ] as const)("tells the user how an action ended whose page was left: %s", async (how, text, told) => {
-    enable();
-    useCommandsStore.setState(({ commands }) => ({ commands: [...commands, command("pr.merge", "Merge Pull Request")] }));
-    const notice = vi.spyOn(notices, "notify");
-    const tab = makeTab("plugin.hello.demo", "Hello Demo");
-    const at = (hidden: boolean) => (
-      <ShellPaneContext.Provider value={{ paneId: "pane", focused: !hidden, background: hidden }}><PluginSurface tab={tab} /><ConfirmDialog /></ShellPaneContext.Provider>
-    );
-    const view = render(at(false));
-    await tick();
-    vi.mocked(pagePreferences).mockResolvedValue({ state: "", shared: "" });
-    const done = { ok: true, exitCode: 0, asked: false, message: text, data: null };
-    const question = { id: "once", caller: "Hello", title: "Merge Pull Request", message: "Merge #2?", label: "Merge", tone: "success" };
-    let end!: () => void;
-    const api = vi.mocked(callFrontend).mockReset().mockResolvedValueOnce({ ...done, message: "", asked: true, question })
-      .mockReturnValueOnce(new Promise((resolve, reject) => {
-        end = () => { if (how === "refused") reject(new ConnectError(text, Code.FailedPrecondition)); else resolve(done); };
-      }));
-    const page = { key: "custom", title: "Queue", html, preferencesId: "key",
-      bundle: { entry: "ui/index.html", assets: {}, backgroundOwner: "hello", reads: [], commands: ["pr.merge"] } };
-    await send({ kind: "state", instance: INSTANCE, phase: "live", message: "", pluginState: "running" }, pageAt(2, page));
-    const id = mount();
-    receive(id, { type: "cf:view:ready" });
-    await waitFor(() => { expect(lastPost()?.data).toMatchObject({ type: "cf:view:snapshot" }); });
-    receive(id, { type: "cf:view:invoke", id: 12, command: "pr.merge", version: 2, args: {} }, true);
-    await tick();
-    expect(useConfirmStore.getState().pending).toMatchObject({ message: "Merge #2?" });
-    if (how !== "not answered yet") act(() => { answerConfirm(true); });
-    await tick();
-    view.rerender(at(true));
-    expect(lastPost()?.data).toMatchObject({ type: "cf:view:response", id: 12, result: { ok: false, code: "cancelled" } });
-    // A question goes with its page, and nothing ran.
-    expect(useConfirmStore.getState().pending).toBeNull();
-    const sent = messages.length;
-    end();
-    await tick();
-    await waitFor(() => { expect(api.mock.calls[1]?.[2]).toEqual({ confirmationId: "once", approved: told !== null }); });
-    expect(notice.mock.calls).toEqual(told ? [[told]] : []);
-    expect(messages.slice(sent).filter(m => m.type === "post")).toEqual([]);
+  describe.each(["hidden", "closed"])("a page that is %s", where => {
+    it.each([
+      ["refused", "GitHub refused the merge", { level: "error", title: "Merge Pull Request failed", description: "GitHub refused the merge" }],
+      ["done", "Merged #2; kept origin/topic: it is the base branch", { level: "success", title: "Merged #2; kept origin/topic: it is the base branch" }],
+      ["done without a word", "", null],
+      ["not answered yet", "", null],
+    ] as const)("tells the user how an action ended whose page was left: %s", async (how, text, told) => {
+      enable();
+      useCommandsStore.setState(({ commands }) => ({ commands: [...commands, command("pr.merge", "Merge Pull Request")] }));
+      const notice = vi.spyOn(notices, "notify");
+      const tab = makeTab("plugin.hello.demo", "Hello Demo");
+      const at = (hidden: boolean) => (
+        <ShellPaneContext.Provider value={{ paneId: "pane", focused: !hidden, background: hidden }}><PluginSurface tab={tab} /><ConfirmDialog /></ShellPaneContext.Provider>
+      );
+      const view = render(at(false));
+      await tick();
+      vi.mocked(pagePreferences).mockResolvedValue({ state: "", shared: "" });
+      const done = { ok: true, exitCode: 0, asked: false, message: text, data: null };
+      const question = { id: "once", caller: "Hello", title: "Merge Pull Request", message: "Merge #2?", label: "Merge", tone: "success" };
+      let end!: () => void;
+      const api = vi.mocked(callFrontend).mockReset().mockResolvedValueOnce({ ...done, message: "", asked: true, question })
+        .mockReturnValueOnce(new Promise((resolve, reject) => {
+          end = () => { if (how === "refused") reject(new ConnectError(text, Code.FailedPrecondition)); else resolve(done); };
+        }));
+      const page = { key: "custom", title: "Queue", html, preferencesId: "key",
+        bundle: { entry: "ui/index.html", assets: {}, backgroundOwner: "hello", reads: [], commands: ["pr.merge"] } };
+      await send({ kind: "state", instance: INSTANCE, phase: "live", message: "", pluginState: "running" }, pageAt(2, page));
+      const id = mount();
+      receive(id, { type: "cf:view:ready" });
+      await waitFor(() => { expect(lastPost()?.data).toMatchObject({ type: "cf:view:snapshot" }); });
+      receive(id, { type: "cf:view:invoke", id: 12, command: "pr.merge", version: 2, args: {} }, true);
+      await tick();
+      expect(useConfirmStore.getState().pending).toMatchObject({ message: "Merge #2?" });
+      if (how !== "not answered yet") act(() => { answerConfirm(true); });
+      await tick();
+      if (where === "closed") view.unmount();
+      else {
+        view.rerender(at(true));
+        expect(lastPost()?.data).toMatchObject({ type: "cf:view:response", id: 12, result: { ok: false, code: "cancelled" } });
+      }
+      // A question goes with its page, and nothing ran.
+      expect(useConfirmStore.getState().pending).toBeNull();
+      const sent = messages.length;
+      end();
+      await tick();
+      await waitFor(() => { expect(api.mock.calls[1]?.[2]).toEqual({ confirmationId: "once", approved: how !== "not answered yet" }); });
+      expect(notice.mock.calls).toEqual(told ? [[told]] : []);
+      expect(messages.slice(sent).filter(m => m.type === "post")).toEqual([]);
+    });
   });
 
-  it("allows background reads, requires a gesture for mutations and cancels on removal", async () => {
+  it("says once what an action did whose page closed before it heard", async () => {
+    enable();
+    await openDemo();
+    vi.mocked(pagePreferences).mockResolvedValue({ state: "", shared: "" });
+    const notice = vi.spyOn(notices, "notify");
+    vi.mocked(callFrontend).mockReset().mockResolvedValue({ ok: true, asked: false, exitCode: 0, message: "Archived", data: null });
+    await send(pageAt(2, { html, preferencesId: "key", bundle: { entry: "ui/index.html", assets: {}, reads: ["thread.get"], commands: ["thread.archive"] } }));
+    const doc = mount();
+    receive(doc, { type: "cf:view:ready" });
+    await waitFor(() => { expect(lastPost()?.data).toMatchObject({ type: "cf:view:snapshot" }); });
+    watchDaemon.answer = () => ({ refused: false, result: { ok: true, data: "old" } });
+    receive(doc, { type: "cf:view:watchResource", id: 1, version: 2, command: "thread.get", args: {} });
+    await waitFor(() => { expect(lastPost()?.data).toMatchObject({ type: "cf:view:resource" }); });
+    // Its answer waits for what the page watches, and the tab goes meanwhile.
+    watchDaemon.settle = () => new Promise(() => {});
+    receive(doc, { type: "cf:view:invoke", id: 2, version: 2, command: "thread.archive", args: {} }, true);
+    await tick();
+    expect(notice).not.toHaveBeenCalled();
+    cleanup();
+    await waitFor(() => { expect(notice.mock.calls).toEqual([[{ level: "success", title: "Archived" }]]); });
+    await tick();
+    expect(notice).toHaveBeenCalledOnce();
+  });
+
+  it("tells the user that the plugin refused an action whose tab is closed", async () => {
+    const notice = vi.spyOn(notices, "notify");
+    const close = startSurfaceWatch("tab", { plugin: "hello", surface: "demo", context: getUiContext() });
+    await tick();
+    await send(pageAt(1));
+    let refuse!: (err: Error) => void;
+    surfaces.answer = () => new Promise((_, reject) => { refuse = reject; });
+    const ended = runPageAction("tab", "click");
+    await tick();
+    close();
+    refuse(new Error("the build is locked"));
+    expect(await ended).toBe(false);
+    expect(notice.mock.calls).toEqual([[{ level: "error", title: "Click me failed", description: "the build is locked" }]]);
+  });
+
+  it("allows background reads, requires a gesture for mutations and tells a page that went nothing", async () => {
     enable();
     const demoTab = await openDemo();
     vi.mocked(pagePreferences).mockResolvedValue({ state: "", shared: "" });
@@ -1521,10 +1566,13 @@ describe("custom plugin pages", () => {
     receive(doc, { ...pin, id: 3, yes: true }, true);
     receive(doc, { ...read, id: 4, yes: true });
     expect(api.mock.calls.slice(2).map(([req]) => req.yes)).toEqual([true, undefined]);
-    const signal = api.mock.calls[1]?.[1];
-    expect(signal?.aborted).toBe(false);
+    api.mockReturnValueOnce(new Promise(() => {}));
+    receive(doc, { ...read, id: 5 });
+    const aborted = () => [1, api.mock.calls.length - 1].map(n => api.mock.calls[n]?.[1].aborted);
+    expect(aborted()).toEqual([false, false]);
     chooseTabItem(demoTab.id, "Plugin details");
-    expect(signal?.aborted).toBe(true);
+    // The action goes on, and the read ends.
+    expect(aborted()).toEqual([false, true]);
     const sent = messages.length;
     finish(result);
     await tick();
