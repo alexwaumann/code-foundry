@@ -24,6 +24,9 @@
 }
 .cf-ember-entry[data-speaker="ember"] .cf-ember-byline::before {
   transform: none;
+}
+.cf-ember-dot,
+.cf-ember-entry[data-speaker="ember"] .cf-ember-byline::before {
   width: 8px;
   height: 8px;
   border-radius: 50%;

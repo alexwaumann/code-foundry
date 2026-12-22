@@ -11,6 +11,8 @@ import { cn } from "@/lib/utils";
 import { runCommandForResult } from "@/stores/commands";
 import { holdEmberBoard, useBoardCounts, useEmberStore, useEmberTasks, useEmberTimers } from "@/stores/ember";
 import { Flame } from "./Flame";
+import { Coals } from "./place/Coals";
+import { useEmberInChat } from "./place/ember";
 import { openThread } from "@/stores/openThread";
 
 /** Done today shows this many cards until "+N more" is clicked. */
@@ -308,6 +310,8 @@ function Board() {
   const sections = boardSections(tasks, now);
   const timers = timerRows(useEmberTimers(), now);
   const [allDone, setAllDone] = useState(false);
+  // Ember is beside the board then, so the tray has only its coals.
+  const inChat = useEmberInChat();
   const scroller = useRef<HTMLDivElement>(null);
   const { target, marked } = useFocusedTask(scroller, tasks);
   // A link from a previous visit can point past today's cap or even past midnight.
@@ -338,7 +342,7 @@ function Board() {
               <span className="absolute top-6 right-3 grid h-12 w-10 rotate-22 place-items-center rounded-md border border-cf-border-strong bg-cf-surface-sunken">
                 <GitBranch className="size-5" />
               </span>
-              <Flame state="idle" size="hero" still peek />
+              {inChat ? <Coals className="tray" /> : <Flame state="idle" size="hero" still peek />}
               <span className="absolute inset-x-2 -bottom-0.5 h-5 rounded-t-sm rounded-b-pane border border-cf-border-strong bg-cf-control">
                 <span className="mx-auto mt-1 block h-1 w-9 rounded-full bg-cf-surface" />
               </span>

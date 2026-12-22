@@ -38,13 +38,12 @@ import { EmberActivity } from "./EmberActivity";
 import { EmberPreview } from "./EmberPreview";
 import { EmberTimeline } from "./EmberTimeline";
 import { Flame } from "./Flame";
-import { LiveFlame } from "./LiveFlame";
+import { EmberPlace } from "./place/EmberPlace";
 import { EmberWelcome } from "./EmberWelcome";
 import { EmberArchiveLink } from "./EmberArchive";
 import { EmberMemory, RememberPrompt } from "./EmberMemory";
 import { EmberRequests, RequestReference } from "./EmberRequests";
 import { EmberDecision, EmberRecap } from "./EmberVisit";
-import { useEmberEntrance } from "./useEmberEntrance";
 import { useEmberSelected } from "./useEmberSelected";
 import "@/components/thread/thread.css";
 
@@ -195,7 +194,6 @@ function EmberChat({ threadId, resetId }: { threadId: string; resetId: string })
   const compact = height > 0 && height < 520;
   const shelf = useEmberShelf(threadId, compact, focus.target?.id);
   const summary = useHeaderSummary();
-  const { perch, landing } = useEmberEntrance(threadId, enabled && loaded && !welcome && active);
   function escape() {
     if ((!focus.taskId && !focus.target) || focus.busy || findOpen || document.querySelector('[role=menu][data-state=open], [data-slot=popover-content][data-state=open], [data-slot=select-content][data-state=open]')) return false;
     if (focus.target) focus.back();
@@ -225,9 +223,7 @@ function EmberChat({ threadId, resetId }: { threadId: string; resetId: string })
                 {!enabled ? (
                   <Flame state="idle" size="pane" still asleep />
                 ) : loaded && !welcome && (
-                  <span className="cf-ember-landing" ref={landing} aria-hidden>
-                    <LiveFlame state={flame} size="pane" active={active} />
-                  </span>
+                  <span className="cf-ember-landing"><EmberPlace name="header" size="pane" state={flame} /></span>
                 )}
                 <span className={welcome || !loaded ? "text-label text-cf-text" : "sr-only"}>Ember</span>
               </span>
@@ -280,7 +276,7 @@ function EmberChat({ threadId, resetId }: { threadId: string; resetId: string })
                   {/* The pill row (docs/notes/composer-row-pill.md): its Waiting segment covers Ember's background subagents, so no agents strip. */}
                   <ComposerRow key={`row:${threadId}`} threadId={threadId} working={working} bridge={bridge} />
                   {enabled && !welcome && open.length === 0 && <EmberDecision shown={shelf.shown} />}
-                  {welcome && <EmberWelcome perch={perch} active={active} reset={!!resetId} />}
+                  {welcome && <EmberWelcome state={flame} reset={!!resetId} />}
                   {enabled && !focus.target && <RequestReference threadId={threadId} />}
                   {enabled ? (
                     <ThreadComposer

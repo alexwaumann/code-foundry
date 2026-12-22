@@ -13,6 +13,7 @@ import { ConfirmDialog } from "@/components/confirm/ConfirmDialog";
 import { ReviewDialog } from "@/components/pr/ReviewDialog";
 import { ConsentDialog } from "@/components/plugin/ConsentDialog";
 import { HelpOverlay } from "@/components/help/HelpOverlay";
+import { EmberAir } from "@/components/ember/place/EmberAir";
 import { SettingsSheet } from "@/components/settings/SettingsSheet";
 import { UsageSheet } from "@/components/usage/UsageSheet";
 import { CommandPalette } from "@/components/palette/CommandPalette";
@@ -126,6 +127,7 @@ export function App() {
             <Shell />
           </div>
         </ShellDnd>
+        <EmberAir />
         <SettingsSheet />
         <UsageSheet />
         <CommandPalette />

@@ -7,7 +7,7 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, Dia
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { sentTime } from "@/lib/format";
 import { useEmberStore } from "@/stores/ember";
-import { Flame } from "./Flame";
+import "./ember-journal.css";
 
 function Retry({ reload }: { reload: () => void }) {
   return (
@@ -31,7 +31,7 @@ function Transcript({ archive }: { archive: EmberArchive }) {
           className="min-h-0 divide-y divide-cf-divider overflow-y-auto overscroll-contain rounded-lg border border-cf-border">
           {data.messages.map(({ atMs, user, text }, i) => (
             <li key={i} className="flex items-start gap-2.5 px-3 py-2.5">
-              {user ? <UserRound aria-hidden className="mt-0.5 size-4 shrink-0 text-cf-text-muted" /> : <Flame size="nav" state="idle" still />}
+              {user ? <UserRound aria-hidden className="mt-0.5 size-4 shrink-0 text-cf-text-muted" /> : <span aria-hidden className="cf-ember-dot" />}
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-baseline justify-between gap-x-2">
                   <strong className="text-label font-semibold">{user ? "You" : "Ember"}</strong>

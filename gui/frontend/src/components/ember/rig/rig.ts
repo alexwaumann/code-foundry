@@ -144,6 +144,8 @@ export class EmberRig {
     this.held = pose;
     this.changed();
   }
+  /** Something holds it: it has no hand free for a pose of its own. */
+  get busy() { return this.held !== null; }
 
   /** A push, in units per second. */
   kick(channel: Channel, speed: number) {
@@ -182,6 +184,12 @@ export class EmberRig {
   peek() {
     this.place({ show: 0, h: -12, sq: .6 });
     this.kick("h", 90);
+  }
+
+  /** Grow up from the ground, small and quick. */
+  sprout() {
+    this.place({ show: 0, h: 0, sq: .6, heat: .4 });
+    this.kick("sq", -3);
   }
 
   get still() { return this.frozen; }

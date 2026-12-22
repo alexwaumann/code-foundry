@@ -104,7 +104,7 @@ test("the first message takes Ember from the composer to the header, where the l
   await page.keyboard.press("Enter");
   await expect(intro).toHaveCount(0);
   await expect(header).toBeVisible();
-  await expect(emberRow(page).getByTestId("ember-flame")).toHaveAttribute("data-still", "true");
+  await expect(emberRow(page).getByTestId("ember-flame")).toHaveCount(0);
   await expect(header).toHaveAttribute("data-state", "idle", { timeout: 10_000 });
   await expect(pane(page).getByTestId("thread-user")).toContainText("Draft the release notes.");
 

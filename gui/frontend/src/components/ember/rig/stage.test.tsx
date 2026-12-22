@@ -2,7 +2,7 @@ import { cleanup, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FlameArt } from "../FlameArt";
 import { EmberRig } from "./rig";
-import { attachRig } from "./stage";
+import { attachRig, onFrame } from "./stage";
 
 /** Two places Ember can be drawn: a row and a header, say. */
 function places(plain = false) {
@@ -99,6 +99,23 @@ describe("the stage", () => {
     expect(rig.clock).toBeGreaterThan(clock);
     expect(rig.clock).toBeLessThan(clock + .1);
     release();
+  });
+
+  it("runs what else moves in the same loop, with or without a rig, and stops with it", () => {
+    const [svg] = places();
+    const order: string[] = [];
+    const rig = new EmberRig();
+    vi.spyOn(rig, "step").mockImplementation(() => { order.push("rig"); });
+    const release = attachRig(rig, svg);
+    const stop = onFrame((dt) => { order.push(dt > 0 && dt < .04 ? "step" : "long"); });
+    vi.advanceTimersByTime(40);
+    expect(order.slice(0, 4)).toEqual(["step", "rig", "step", "rig"]);
+    release();
+    order.length = 0;
+    vi.advanceTimersByTime(40);
+    expect(order.length).toBeGreaterThan(1);
+    stop();
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it("turns the eyes to a point on the screen", () => {

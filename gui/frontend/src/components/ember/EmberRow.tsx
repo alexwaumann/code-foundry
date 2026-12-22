@@ -21,7 +21,7 @@ import {
 import { EMBER_ROW_KEY, openEmber, openEmberBoard, openEmberSettings } from "@/stores/emberPanel";
 import { useThreadsStore } from "@/stores/threads";
 import { useUiStore } from "@/stores/ui";
-import { LiveFlame } from "./LiveFlame";
+import { EmberPlace } from "./place/EmberPlace";
 import { useEmberSelected } from "./useEmberSelected";
 
 /**
@@ -139,7 +139,7 @@ function EmberRowShown({ threadId }: { threadId: string }) {
             openEmber(threadId);
           }}
         >
-          <LiveFlame state={flame} size="row" active={!selected} />
+          <EmberPlace name="row" size="row" state={flame} />
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
             <EmberLine threadId={threadId} pinned />
           </span>
