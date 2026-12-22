@@ -2,8 +2,15 @@ import type { Celebration } from "@/lib/emberFinish";
 import { burst, glint, heart, orbit, puff, spray, type Mote } from "./motes";
 import type { Channel, Pose } from "./pose";
 
-/** How a gesture was asked for: the side it turns to, and which of several in a row it is. */
-export interface Cue { side: -1 | 1; count: number }
+/** How a gesture was asked for: the side it turns to, which of several in a row it is, and whether it is good news. */
+export interface Cue { side: -1 | 1; count: number; glad: boolean }
+
+/** Seconds from the start of `send` to the spark leaving Ember's mouth, quicker for each after the first, and its time in the air. */
+export const SPIT_AT = { first: .3, next: .2 };
+export const SPIT_FLIGHT = .43;
+/** Seconds a spark hops for joy before it runs home, and how long it runs. */
+export const HOP_HOME = .32;
+export const RUN_HOME = .43;
 
 /** What a script may do. Setting a value only moves where its spring rests. */
 export interface Hands {
@@ -249,34 +256,25 @@ export const GESTURES = {
     set({ sq: -.02, lidL: 1, lidR: 1 });
     yield .5;
   },
-  /** A worker starts: a little flame pops out and hops off. */
-  *send({ set, kick, place, pose }, { side }) {
-    if (pose.helper < .05) place({ helperX: 31, helperY: 21, helperTurn: 0 });
-    set({ rot: side * -9, sq: .17, lx: side * 1.1, ly: -.7 });
-    yield .28;
-    set({ rot: side * 5, x: side * -5, h: 3, sq: -.05, helper: 1, helperX: 32 + side * 25, helperY: 4, helperTurn: side * 13 });
-    yield .36;
-    set({ x: side * -6, h: 0, sq: 0, rot: side * 6, helperX: 32 + side * 34, helperY: 22, helperTurn: side * -9 });
-    yield .26;
-    kick("helperY", -90);
-    set({ helperTurn: side * 8 });
-    yield .26;
-    set({ helper: 0, helperX: 32 + side * 49, helperY: 0, x: 0, rot: 0 });
-    yield .39;
+  /** A thread starts: a breath to the other side, then its spark is spat out to this one (crew.ts throws it). */
+  *send({ set, kick }, { side, count }) {
+    set({ rot: side * -9, lx: side * -.8, ly: -.3, heat: 1.18, sq: -.07 });
+    yield SPIT_AT[count > 1 ? "next" : "first"] - .07;
+    set({ rot: side * 12, lx: side * 1.3, ly: 0, mouth: .75, sq: .13, heat: .92 });
+    yield .07 + SPIT_FLIGHT;
+    set({ rot: 0, mouth: 0, sq: 0, heat: 1 });
+    kick("heat", 2);
+    yield .12;
   },
-  /** A worker is done: the little flame comes back for a nuzzle. */
-  *return({ set, place, pose }, { side }) {
-    if (pose.helper < .05) place({ helperX: 32 + side * 47, helperY: 7, helperTurn: side * -14 });
-    set({ lx: side * 1.1, ly: -.5, helper: 1, helperX: 32 + side * 33, helperY: 14, helperTurn: side * -12, x: side * -6, rot: side * 6 });
-    yield .42;
-    set({ helperY: 25, helperTurn: side * 8, rot: side * -5, h: 3 });
-    yield .33;
-    set({ smile: 1, helperX: 32 + side * 27, helperY: 30, helperTurn: side * -21, x: 0, h: 0, rot: side * 7, sq: .1 });
-    yield .55;
-    set({ helper: 0, helperX: 32 + side * 6, helperY: 22, rot: 0, sq: -.03 });
-    yield .2;
-    set({ smile: 0, sq: 0 });
-    yield .25;
+  /** A thread is done: Ember watches its spark run home, and is pleased if it did what it set out to. */
+  *return({ set, kick }, { side, glad }) {
+    set({ lx: side * 1.3, ly: .4, rot: side * 7 });
+    yield HOP_HOME + .3;
+    set({ rot: 0, sq: .16, smile: glad ? 1 : 0 });
+    yield RUN_HOME - .3;
+    set({ sq: 0, heat: glad ? 1.5 : 1, lx: 0, ly: 0 });
+    if (!glad) kick("sq", 1.2);
+    yield glad ? .52 : .2;
   },
 } satisfies Record<string, Script>;
 

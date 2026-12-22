@@ -70,6 +70,13 @@ export const burst = (): Partial<Mote>[] => [
   star({ x: 49, y: 30, dx: 20, dy: -20 }),
 ].map((m) => ({ ...m, life: .95, spin: 14, size: 1.02, grown: .24, fades: .4, end: 1.1 }));
 
+/** The fire flares as a spark comes home: small stars, thrown all round. */
+export const flare = (random: () => number): Partial<Mote>[] => (["tip", "gold", "orange", "tip", "red"] as const).map((tone, i) => {
+  const a = (i / 5 + random() * .05) * Math.PI * 2;
+  const reach = 33 * (.75 + random() * .4);
+  return star({ tone, x: 32, y: 27, dx: Math.cos(a) * reach, dy: Math.sin(a) * reach, size: .24 + random() * .18, life: .75 + random() * .25, fades: .3 });
+});
+
 /** A ribbon with a star at its tip, swept once around Ember. */
 export const orbit = (): Partial<Mote>[] => (["swoosh", "orbiter"] as const).map((shape) =>
   ({ shape, tone: shape === "swoosh" ? "gold" : "tip", x: 32, y: 36, turn: -75, spin: 150, life: 1.05, grown: .25, fades: .42, end: 1.1 }));

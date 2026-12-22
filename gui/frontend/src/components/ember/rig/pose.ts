@@ -24,8 +24,6 @@ export const REST = {
   left: 0, leftX: 0, leftY: 0, leftTurn: 0,
   right: 0, rightX: 0, rightY: 0, rightTurn: 0,
   desk: 0,
-  /** The little flame a worker leaves or comes home as. */
-  helper: 0, helperX: 31, helperY: 21, helperTurn: 0,
   /** Asleep, the colour drains. Peeking out, the whole flame shows up. */
   drain: 0, show: 1,
 };
@@ -46,7 +44,19 @@ const SPRINGS: Partial<Record<Channel, Spring>> = {
   leftX: PAW, leftY: PAW, leftTurn: PAW, rightX: PAW, rightY: PAW, rightTurn: PAW,
   drain: [60, 15], show: [300, 34],
 };
-export const SPRING_LIST = CHANNELS.map((channel) => [channel, ...(SPRINGS[channel] ?? EVEN)] as const);
+type Named<K extends string> = readonly [value: K, ...Spring];
+export const SPRING_LIST = CHANNELS.map((channel): Named<Channel> => [channel, ...(SPRINGS[channel] ?? EVEN)]);
+
+/** The longest a spring is stepped at once, so a slow frame moves it as two quick ones would. */
+export const SUBSTEP = 1 / 110;
+
+/** Step every spring toward where it should rest. Ember and its sparks move by this alone. */
+export function stepSprings<K extends string>(springs: readonly Named<K>[], pose: Record<K, number>, speed: Record<K, number>, want: Record<K, number>, d: number) {
+  for (const [k, stiffness, damping] of springs) {
+    speed[k] += ((want[k] - pose[k]) * stiffness - speed[k] * damping) * d;
+    pose[k] += speed[k] * d;
+  }
+}
 
 export const clamp = (v: number, low: number, high: number) => Math.min(high, Math.max(low, v));
 export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;

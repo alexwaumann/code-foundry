@@ -93,12 +93,7 @@ export function FlameArt({ ref, plain = false }: { ref?: Ref<SVGSVGElement>; pla
             <ellipse data-part="left" className="paw" cx="17" cy="62" rx="6.5" ry="5.4" {...hidden} />
             <ellipse data-part="right" className="paw" cx="47" cy="62" rx="6.5" ry="5.4" {...hidden} />
           </g>
-          <g data-part="helper" className="helper" {...hidden}>
-            <path d="M-9 1Q-9 -3 -6 -7L-5 -4Q0 -7 0 -14Q6 -10 5 -5L7 -7Q12 2 7 6Q4 9 0 9Q-9 9 -9 1" fill="var(--cf-flame-orange)" />
-            <path d="M-7 2Q-7 -1 -4 -3L-3 -1Q1 -4 1 -7Q7 -1 7 3Q7 7 0 7Q-7 7 -7 2" fill={core} />
-            <path d="M-2.8 0V2M2.8 0V2" stroke="var(--cf-flame-ink)" strokeWidth="2.2" strokeLinecap="round" />
-          </g>
-        </>
+                  </>
       )}
       {Array.from({ length: slots }, (_, i) => <path key={i} className="mote" {...hidden} />)}
     </svg>

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { Loader2, SquareKanban } from "lucide-react";
 import { CiteLayer } from "@/components/thread/cite/CiteLayer";
@@ -39,6 +39,7 @@ import { EmberPreview } from "./EmberPreview";
 import { EmberTimeline } from "./EmberTimeline";
 import { Flame } from "./Flame";
 import { EmberPlace } from "./place/EmberPlace";
+import { HeaderSparks } from "./EmberSparks";
 import { EmberWelcome } from "./EmberWelcome";
 import { EmberArchiveLink } from "./EmberArchive";
 import { EmberMemory, RememberPrompt } from "./EmberMemory";
@@ -82,15 +83,18 @@ function EmberOff() {
   );
 }
 
-/** The memory drawer, Board beside the chat and Activity over it. */
-function HeaderActions({ threadId, children }: { threadId: string; children: ReactNode }) {
+/** The memory drawer, Board beside the chat and Activity over it, and between them the sparks of an Ember in `place`. */
+function HeaderActions({ threadId, place, children }: { threadId: string; place: string; children: ReactNode }) {
   const enabled = useEmberEnabled();
   const panelKey = useCurrentTarget();
   const board = useEmberBoardShown(panelKey);
+  const left = useRef<HTMLSpanElement>(null);
+  const right = useRef<HTMLSpanElement>(null);
   return (
     <span className="contents [--wails-draggable:no-drag]" data-testid="pane-actions">
-      <span className="flex items-center gap-0.5">{children}</span>
-      <span className="flex items-center gap-0.5">
+      <span className="flex items-center gap-0.5" ref={left}>{children}</span>
+      <HeaderSparks place={place} threadId={threadId} left={left} right={right} />
+      <span className="flex items-center gap-0.5" ref={right}>
         {enabled && (
           <Button
             type="button"
@@ -160,6 +164,7 @@ function EmberChat({ threadId, resetId }: { threadId: string; resetId: string })
   const enabled = useEmberEnabled();
   const cwd = useThreadsStore((s) => s.byId[threadId]?.worktreePath ?? "");
   const flame = useFlameState(threadId);
+  const place = useId();
   const { loaded, empty, catchingUp, watchError, open, busy, working, timelineWorking, timelineStrips } = useThreadActivity(threadId);
   const [dockAttach, dockHeight] = useElementHeight();
   const bridge = useTimelineBridge();
@@ -223,13 +228,13 @@ function EmberChat({ threadId, resetId }: { threadId: string; resetId: string })
                 {!enabled ? (
                   <Flame state="idle" size="pane" still asleep />
                 ) : loaded && !welcome && (
-                  <span className="cf-ember-landing"><EmberPlace name="header" size="pane" state={flame} /></span>
+                  <span className="cf-ember-landing"><EmberPlace id={place} name="header" size="pane" state={flame} /></span>
                 )}
                 <span className={welcome || !loaded ? "text-label text-cf-text" : "sr-only"}>Ember</span>
               </span>
             </Tip>
             <span className="sr-only">{focus.taskId || focus.target ? <FocusCrumb /> : <HeaderStatus enabled={enabled} />}</span>
-            <HeaderActions threadId={threadId}>
+            <HeaderActions threadId={threadId} place={place}>
               <EmberRequests key={`requests:${threadId}`} threadId={threadId} className={TOGGLE} />
               <FollowUpClock threadId={threadId} />
               <EmberMemory key={threadId} threadId={threadId} className={TOGGLE} initial={remember} clear={() => { setRemember(null); }} />

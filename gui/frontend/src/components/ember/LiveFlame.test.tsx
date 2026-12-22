@@ -3,15 +3,16 @@ import { Profiler, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FlameState } from "@/lib/ember";
 import { useEmberStore } from "@/stores/ember";
-import { EmberWorld } from "@/test/emberBoard";
 import { EmberLife, LiveFlame } from "./LiveFlame";
+import { SparkCrew } from "./rig/crew";
 import { EmberRig } from "./rig/rig";
 
 /** Ember in one place, with the life it has in all of them. */
 function Ember({ state, away = false, rig: given }: { state: FlameState; away?: boolean; rig?: EmberRig }) {
   const [own] = useState(() => new EmberRig({ status: state }));
+  const [crew] = useState(() => new SparkCrew());
   const rig = given ?? own;
-  return <><EmberLife rig={rig} state={state} />{!away && <LiveFlame rig={rig} state={state} size="pane" />}</>;
+  return <><EmberLife rig={rig} crew={crew} state={state} />{!away && <LiveFlame rig={rig} state={state} size="pane" />}</>;
 }
 
 const flame = () => screen.getByTestId("ember-flame");
@@ -82,30 +83,6 @@ describe("Ember's live gestures", () => {
     expect(pose()).toBeUndefined();
     rerender(<Ember state="idle" />);
     tick(5000);
-    expect(pose()).toBeUndefined();
-  });
-
-  it("greets live worker changes, including team members, without replaying snapshots or reconnects", () => {
-    const world = new EmberWorld();
-    const { rerender } = render(<Ember state="working" />);
-    act(() => { world.publish(); });
-    expect(pose()).toBeUndefined();
-    act(() => { world.status("s-ember-team-put", "idle"); });
-    expect(pose()).toBe("return");
-    finish();
-    act(() => { world.status("s-ember-team-put", "busy"); });
-    expect(pose()).toBe("send");
-    rerender(<Ember state="working" />);
-    finish();
-    act(() => {
-      useEmberStore.setState({ error: "reconnecting" });
-      world.status("s-ember-team-put", "busy");
-    });
-    expect(pose()).toBeUndefined();
-    const next = world.board();
-    act(() => {
-      useEmberStore.setState({ board: { ...next, resetId: "new-chat", tasks: [] } });
-    });
     expect(pose()).toBeUndefined();
   });
 

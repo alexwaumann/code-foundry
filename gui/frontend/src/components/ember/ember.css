@@ -1,6 +1,6 @@
 /* Ember keeps its own colours in every theme, and stays alive with Reduce Motion
    on, all of it: add no reduced-motion rule for it (docs/notes/ember-flame.md). */
-.cf-flame, .cf-ember-welcome, .cf-ember-header, .cf-ember-requests, .cf-ember-air, .cf-ember-coals {
+.cf-flame, .cf-ember-sparks, .cf-ember-welcome, .cf-ember-header, .cf-ember-requests, .cf-ember-air, .cf-ember-coals {
   --cf-flame-tip: #ffad26;
   --cf-flame-orange: #ff7025;
   --cf-flame-red: #f83c27;
@@ -114,6 +114,11 @@
   top: 0;
   transform-origin: 0 0;
 }
+.cf-ember-air > .feet {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
 .cf-ember-air .cf-flame { display: block; }
 
 /* The art's fixed colours. What moves is written to it by the pose rig
@@ -147,6 +152,61 @@
   stroke-width: 3;
 }
 .cf-flame:is([data-size="nav"], [data-size="rail"], [data-size="header"]) .cheeks { display: none; }
+
+/* The sparks are drawn from Ember's feet (rig/sparkView.ts), which are 65 of the art's 72 down.
+   In the air its feet are a point that place/ember.ts moves. The header's buttons for them
+   have a layer of their own there, over the art. */
+.cf-ember-sparks {
+  position: absolute;
+  z-index: 11;
+  left: 50%;
+  top: calc(65 / 72 * 100%);
+  height: 0;
+  pointer-events: none;
+}
+.cf-ember-sparks[data-place="header"] {
+  --ember: var(--ember-size, 56px);
+  left: calc(50% - var(--ember) / 2);
+  top: calc(50% + var(--ember) * 29 / 64);
+  width: var(--ember);
+}
+.cf-ember-sparks .spark {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 24px;
+  height: 28px;
+  overflow: visible;
+  transform-origin: 50% 92.86%;
+}
+.cf-ember-sparks .line {
+  fill: none;
+  stroke: var(--cf-flame-ink);
+  stroke-linecap: round;
+  stroke-width: 2.2;
+}
+.cf-ember-sparks .call {
+  fill: var(--cf-flame-gold);
+  stroke: var(--cf-flame-ink);
+  stroke-width: .6;
+}
+/* A place beside Ember: 24 pixels wide, and the next is 26 away (lib/emberSparks). */
+.cf-ember-sparks .spot {
+  position: absolute;
+  bottom: -3px;
+  width: 24px;
+  height: 28px;
+  transform: translateX(-50%);
+  pointer-events: auto;
+}
+.cf-ember-sparks .more {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  height: 24px;
+  white-space: nowrap;
+  cursor: default;
+}
 
 /* Only the switch has room for the Zs. */
 .cf-flame .doze { display: none; }

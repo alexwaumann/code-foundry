@@ -44,11 +44,13 @@ interface EmberState {
   board: EmberBoardView | null;
   /** Why the stream retries; null while it is fine. */
   error: string | null;
+  /** Counts the runs of boards that follow each other. The first of a run (a new stream, or one after a retry) tells how things are, not what just happened. */
+  run: number;
   /** The task the Board panel scrolls to (a task link's click), bumped by seq for a repeat click. */
   focus: { id: string; seq: number } | null;
 }
 
-export const useEmberStore = create<EmberState>()(() => ({ reset: null, board: null, error: null, focus: null, lastCelebration: null }));
+export const useEmberStore = create<EmberState>()(() => ({ reset: null, board: null, error: null, run: 0, focus: null, lastCelebration: null }));
 
 const NO_TASKS: readonly EmberTaskView[] = [];
 const NO_TIMERS: readonly EmberTimerView[] = [];
@@ -99,9 +101,10 @@ export function holdEmberBoard(): () => void {
             board = { ...board, followUpProposals: proposals };
           }
         }
+        const first = live === null;
         live = id ? board : null;
         const celebrate = finished(live, id ? useThreadsStore.getState().byId[id] : undefined);
-        useEmberStore.setState({ board, error: null, ...(celebrate && { lastCelebration: nextCelebration() }) });
+        useEmberStore.setState((s) => ({ board, error: null, run: first ? s.run + 1 : s.run, ...(celebrate && { lastCelebration: nextCelebration() }) }));
       },
       onStatus: (status, err) => {
         if (status === "retrying") {
