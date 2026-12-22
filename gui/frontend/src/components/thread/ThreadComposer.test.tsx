@@ -425,7 +425,7 @@ describe("a quote no draft has", () => {
 });
 
 describe("onSent", () => {
-  it("is called once a send went through, and not for a refused one", async () => {
+  it("is called with the message once a send went through, and not for a refused one", async () => {
     const onSent = vi.fn();
     updateDraft(KEY, { text: "first" });
     render(<ThreadComposer threadId="s-r1" pending={[]} busy={false} onSent={onSent} />);
@@ -433,6 +433,7 @@ describe("onSent", () => {
     await waitFor(() => {
       expect(onSent).toHaveBeenCalledTimes(1);
     });
+    expect(onSent.mock.calls[0]).toEqual([expect.objectContaining({ text: "first", attachments: [] })]);
     expect(draftText()).toBe("");
 
     daemon.handlers.set("thread.send", () => {
@@ -444,6 +445,23 @@ describe("onSent", () => {
     fireEvent.click(screen.getByTestId("thread-send"));
     expect((await screen.findByTestId("thread-composer-error")).textContent).toBe("The thread is gone.");
     expect(onSent).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("onEdit", () => {
+  it("is called for what the user changes, not for a draft that is restored, set, sent or already there", async () => {
+    const onEdit = vi.fn();
+    updateDraft(KEY, { text: "was there" });
+    render(<ThreadComposer threadId="s-r1" pending={[]} busy={false} onEdit={onEdit} />);
+    act(() => { updateDraft(KEY, { text: "from the prompt history" }); });
+    expect(editor().textContent).toBe("from the prompt history");
+    expect(onEdit).not.toHaveBeenCalled();
+    act(() => { (editor() as unknown as { editor: { commands: { insertContent: (s: string) => boolean } } }).editor.commands.insertContent("!"); });
+    expect(onEdit.mock.calls).toEqual([["from the prompt history!"]]);
+    fireEvent.click(screen.getByTestId("thread-send"));
+    await waitFor(() => { expect(draftText()).toBe(""); });
+    expect(editor().textContent).toBe("");
+    expect(onEdit).toHaveBeenCalledTimes(1);
   });
 });
 

@@ -5,7 +5,7 @@ import { placesIn, type SparkThread } from "@/lib/emberSparks";
 import { useEmberStore } from "@/stores/ember";
 import { openThread } from "@/stores/openThread";
 import { useThreadsStore } from "@/stores/threads";
-import { emberCrew, useEmberHere } from "./place/ember";
+import { emberCrew, useEmberHere, useEmberOut } from "./place/ember";
 import type { CrewView, SparkCrew } from "./rig/crew";
 import type { Vec } from "./rig/pose";
 import { SparkView } from "./rig/sparkView";
@@ -78,10 +78,12 @@ const GAP = 6;
  * One spark for each thread that works or waits on the user, on Ember's floor line in the
  * chat's header (docs/notes/ember-flame.md). It sits between the header's two groups of
  * buttons and takes the places there is room for between them. Only while Ember is in `place`,
- * this header's: they come and go with it.
+ * this header's, or has left it for the composer below: they come and go with it.
  */
 export function HeaderSparks({ place, ...header }: { place: string } & Header) {
-  return useEmberHere(place) ? <Seated crew={emberCrew} {...header} /> : null;
+  const here = useEmberHere(place);
+  const out = useEmberOut(place);
+  return here || out ? <Seated crew={emberCrew} {...header} /> : null;
 }
 
 interface Header { threadId: string; left: RefObject<HTMLElement | null>; right: RefObject<HTMLElement | null> }

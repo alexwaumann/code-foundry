@@ -18,6 +18,7 @@ import { restoreFeedback } from "@/stores/emberFeedback";
 import { promptDraft, type EmberMemoryEntry } from "@/lib/emberMemory";
 import { projectPlace, type ProjectRoot } from "@/lib/pathChips";
 import { cn } from "@/lib/utils";
+import type { Draft } from "@/stores/compose";
 import { holdEmberBoard, useEmberEnabled, useEmberResetId, useFlameState, useHeaderDot, useHeaderSummary } from "@/stores/ember";
 import { openEmberSettings, toggleEmberBoard, useEmberBoardShown } from "@/stores/emberPanel";
 import { useAskStrip } from "@/shell/askStrip";
@@ -37,6 +38,7 @@ import { EmberPreview } from "./EmberPreview";
 import { EmberTimeline } from "./EmberTimeline";
 import { Flame } from "./Flame";
 import { EmberPlace } from "./place/EmberPlace";
+import { noteEdit, noteSent } from "./place/ember";
 import { HeaderSparks } from "./EmberSparks";
 import { EmberWelcome } from "./EmberWelcome";
 import { EmberArchiveLink } from "./EmberArchive";
@@ -166,6 +168,7 @@ function EmberChat({ threadId, resetId }: { threadId: string; resetId: string })
   const cwd = useThreadsStore((s) => s.byId[threadId]?.worktreePath ?? "");
   const flame = useFlameState(threadId);
   const place = useId();
+  const composer = useId();
   const { loaded, empty, catchingUp, watchError, open, busy, working, timelineWorking, timelineStrips } = useThreadActivity(threadId);
   const [dockAttach, dockHeight] = useElementHeight();
   const bridge = useTimelineBridge();
@@ -213,6 +216,13 @@ function EmberChat({ threadId, resetId }: { threadId: string; resetId: string })
     else focus.close();
     return true;
   }
+  // A place for each draft: with another one in the composer Ember goes back up.
+  const lookout = `${composer}:${focus.draftKey}`;
+  const onEdit = (text: string) => { noteEdit(lookout, text); };
+  const onSent = (sent: Draft) => {
+    noteSent(lookout, sent, dockEl.current);
+    jumpOnSend();
+  };
   const askKey = open.map((p) => p.requestId).join(" ");
   const askStrip = useAskStrip(shellPane !== null && open.length > 0, bodyRef, dockEl, askKey);
   return (
@@ -291,6 +301,12 @@ function EmberChat({ threadId, resetId }: { threadId: string; resetId: string })
                   {/* A worker's question is answered here; Ember's own question takes the composer instead. */}
                   {enabled && !welcome && open.length === 0 && <EmberAsk threadId={threadId} />}
                   {welcome && <EmberWelcome state={flame} reset={!!resetId} />}
+                  {/* Only with nothing to ask: then Ember stays in the header with its "!". A press on it leaves the keyboard in the editor. */}
+                  {enabled && loaded && !welcome && open.length === 0 && flame !== "attention" && (
+                    <div className="cf-ember-lookout" onMouseDown={(e) => { e.preventDefault(); }}>
+                      <EmberPlace key={lookout} id={lookout} name="composer" size="composer" state={flame} />
+                    </div>
+                  )}
                   {enabled ? (
                     <ThreadComposer
                       key={focus.draftKey}
@@ -305,7 +321,8 @@ function EmberChat({ threadId, resetId }: { threadId: string; resetId: string })
                       askStrip={askStrip && shellPane ? shellPane.paneId : null}
                       placeholder={prompt || PLACEHOLDER}
                       busyPlaceholder={prompt || BUSY_PLACEHOLDER}
-                      onSent={jumpOnSend}
+                      onEdit={onEdit}
+                      onSent={onSent}
                     />
                   ) : (
                     <EmberOff />

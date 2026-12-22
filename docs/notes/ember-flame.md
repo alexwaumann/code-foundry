@@ -17,6 +17,9 @@ Now every place draws the same rig, one at a time. `components/ember/place/`:
 | `roamer.ts` | `Roamer`: rest, crouch, air or away. No React, DOM or clock, so vitest holds all of it |
 | `flight.ts` | one way through the air: the arc, the growing, and turning round at speed |
 | `trail.ts` | the sparks a flight leaves |
+| `typing.ts` | `Typing`: whether the user is writing, and in which composer |
+| `meal.ts`, `morsel.ts` | `Meal`: the messages Ember eats, one after another; one of them, as a chip in the air |
+| `desk.ts` | what is on the page round a composer: room for Ember, its box in the air over it, the caret |
 | `ember.ts` | the window's rig and roamer, tied to the stores, the page and the frame loop |
 | `EmberPlace.tsx` | a place: it keeps its room, and shows the flame, coals (row, rail) or nothing |
 | `EmberAir.tsx` | the layer Ember flies on, and `EmberLife`, what it does by itself, once |
@@ -56,6 +59,52 @@ Gotchas:
 - The layer is z 45: over everything in the panes, under menus, popovers and dialogs (50).
 - The flame in the air is 64 px wide and scaled by a transform, so a frame lays nothing out.
 - A blur on part of an SVG does nothing in WebKit, so the coals' glow is a gradient.
+
+### At the composer
+
+While the user writes, Ember sits on the composer's top edge at the right end (the place
+`composer`, 50 px wide, hands on the edge) and its eyes follow the caret. What is sent it eats.
+
+- **Writing** begins with the first key 900 ms into a run, and is over 4 s after the last key, when
+  everything is erased, or with a send (`typing.ts`). It is judged at a key, so one word and a
+  pause brings nobody down. A file's chip put into the text is not writing.
+- **Only the user's edits count**: `ThreadComposer`'s `onEdit`, which is the editor's own `onChange`
+  (keys, paste, input methods, dictation). A draft that is restored, set or cleared doesn't call it.
+  `onSent` hands over the draft as it was sent. The composer knows nothing of Ember. Both are
+  optional and only `EmberPane` passes them.
+- **A send while it is down** is eaten there (0.33 s in the air, a gulp, a flare: 0.84 s), then it goes up.
+  Sent while it is up, Ember dives, snaps the chip out of the air over the composer and is back
+  in one trip. That is the one flight that ends in no place (`Roamer.dive`). The first message goes
+  along on the way up from the perch.
+- **Several**: three at most, the one in its mouth among them. They hover higher one behind the other
+  and are eaten in turn on the same trip. Any more are sent without a chip.
+- **It stays up**, and a send is not eaten, while anything waits for the user (Ember's own question
+  or a thread's, so in `attention`) and where it would cover something: `isClear` looks at every row
+  docked there and at the pane's edges. It looks again 10 times a second while it is down, which
+  also is how the 4 s end: `Typing` has no timer. An open slash or mention menu keeps it from
+  coming. One that opens while it is there is drawn over it.
+- **The composer grows** and Ember goes along, since its place hangs on the edge. When the text goes,
+  the edge drops and Ember falls after it (`rig.fall`).
+- **The coals** glow in the header it left (`Whereabouts.out`) and the sparks stay round them, buttons
+  and all: they are how you reach a thread, and must not go because someone types. Meanwhile
+  (`SparkCrew.part`) a new one grows in and one that is done runs to the coals, both without
+  Ember's mouth. A celebration waits until it has landed or finished eating.
+- **The mouth** is used for one thing at a time: a dive waits for a spit, a welcome or a celebration,
+  0.9 s at most, and nothing is spat out or welcomed while Ember is away from the header.
+- A place's id has the draft's key in it. With another draft in the composer (Focus) Ember goes up.
+- Its flame takes the pointer as anywhere. The wrapper cancels `mousedown`, so a tap leaves the
+  keyboard and the caret in the editor.
+
+Gotchas:
+
+- `ComposerRow` has an invisible copy of itself as wide as the pane, for measuring. `isClear` skips
+  what has `visibility: hidden`.
+- The art's feet are 65 of its 72 units down, so a box on the edge reaches a little below it.
+- At rest on the composer it has a pose of its own (`HANDS`), so `rig.busy` is true there and none of
+  the work solos play. The prompt face comes back 1.2 s after the last key.
+- Whatever puts Ember to rest has to put the crouch away too (`stand`). A chat drawn anew in the
+  crouch before a dive once left it flat.
+- Drive it with the page visible. A hidden window ends the writing and drops every chip.
 
 Other flames: the settings (nav, switch, reset dialog) keep their own, being about Ember. The
 empty board's tray has coals while Ember is in the chat, and its still flame otherwise. The
@@ -133,7 +182,11 @@ One `requestAnimationFrame` loop steps and draws every live flame: 0.10 to 0.17 
 frame for one, in WebKit (the sketch took 0.15). Four sparks beside it add 0.04 ms. It stops when no
 flame is live, the page is hidden, or everything is still and at rest (a spark at work never is, one
 that asks soon is). A frame of flight takes 0.31 ms. The coals glow on the
-same loop. A flame marked `still` (the nav icon, the empty board's) draws its status in one frame. Only sleep, waking and a peek
+same loop.
+At the composer, in the development build (median of 9 runs, before and after it could go there): a key
+costs 3.07 and 3.28 ms of script, a key to the next frame 9.3 and 9.7 ms, a frame 0.22 and
+0.25 ms. All of it is less than two runs of the same build differ. An edit costs `Typing` two
+comparisons, and the caret is measured once a frame at most and only after it moved. A flame marked `still` (the nav icon, the empty board's) draws its status in one frame. Only sleep, waking and a peek
 move it, for a second or so.
 
 ### Reduce Motion
@@ -180,6 +233,7 @@ floor line, until that thread stops.
   leave their places the same way and go into the count. In the air they are not buttons. A thread
   that starts there grows in beside Ember, and one that is done runs to it, both without a gesture:
   Ember's body belongs to the flight. The empty chat's perch has no places, so they go into Ember.
+- **At the composer** they stay in the header (see there).
 
 `SparkCrew` decides who flies when. The window has one (`emberCrew` beside `emberRig` in
 `place/ember.ts`), which `EmberLife` ties to the board (`useBoardSparks`). Its sparks are placed from

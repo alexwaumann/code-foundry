@@ -64,12 +64,14 @@ export class SparkCrew {
   /** Ember is on the page, and in the air. */
   private seen = false;
   private aloft = false;
+  /** Ember has left them in the header for a moment, from where its feet were. While `engaged` it has no time for them either. */
+  private left: { feet: Vec; engaged: boolean } | null = null;
   /** Ember's feet on the screen in the air, how far they moved since the last step, and its width. */
   private feet: Vec = { x: 0, y: 0 };
   private moved: Vec = { x: 0, y: 0 };
   private wide = 0;
   /** What is due, and when, on the crew's own clock. */
-  private due: { at: number; run: () => void }[] = [];
+  private due: { at: number; run: () => void; spit: boolean }[] = [];
   private clock = 0;
   private mouthFree = 0;
   /** Threads whose spark is still in Ember. */
@@ -105,7 +107,7 @@ export class SparkCrew {
       const home = news.ended.filter(({ id }) => !this.unspat.delete(id)).map(({ id, glad }) => ({ glad, spark: this.take(id) }));
       for (let i = 0; i < news.endedUnnamed; i++) home.push({ glad: false, spark: null });
       this.bringHome(home);
-      if (this.hearth) {
+      if (this.hearth && !this.left) {
         for (const id of news.started.slice(0, MOST_SPAT)) this.spit(id);
         for (let i = news.started.length; i < Math.min(MOST_SPAT, news.started.length + news.startedUnnamed); i++) this.spit(null);
       }
@@ -131,6 +133,12 @@ export class SparkCrew {
   /** Ember takes off, from where `carry` last said. They all go with it: from their places, or out of the number. */
   lift() {
     if (this.aloft) return;
+    if (this.left) {
+      // They set off after it from the header, wherever it is by now.
+      const by = { x: this.left.feet.x - this.feet.x, y: this.left.feet.y - this.feet.y };
+      for (const spark of this.sparks) spark.move(by);
+      this.meet();
+    }
     this.countAt = this.grounds.count?.() ?? null;
     this.hush();
     this.seen = this.aloft = true;
@@ -139,6 +147,27 @@ export class SparkCrew {
     this.place();
     this.countAt = null;
   }
+
+  /**
+   * Ember goes down to the composer and will be back. They stay round its coals: a thread that
+   * starts meanwhile grows in there, and one that is done runs to the coals. `engaged`: it is
+   * in the air or eating, so a celebration waits.
+   */
+  part(engaged: boolean) {
+    if (this.left) {
+      this.left.engaged = engaged;
+      return;
+    }
+    this.left = { feet: this.feet, engaged };
+    // Those still in Ember are out without its help. One on its way home goes on.
+    this.due = this.due.filter((d) => !d.spit);
+    this.unspat.clear();
+    this.mouthFree = this.clock;
+    if (this.seen) this.place();
+  }
+
+  /** Ember is back with them. */
+  meet() { this.left = null; }
 
   /** Where Ember's feet are on the screen, on every frame of a flight and as it begins. */
   carry(feet: Vec, wide: number) {
@@ -150,6 +179,7 @@ export class SparkCrew {
 
   /** Ember is nowhere on the page. What was under way is over. */
   away() {
+    this.meet();
     if (!this.seen) return;
     this.seen = this.aloft = false;
     this.hush();
@@ -212,7 +242,7 @@ export class SparkCrew {
     if (this.aloft) this.follow(dt);
     for (const spark of this.sparks) spark.step(dt);
     if (this.sparks.some((s) => s.leaving && s.gone && !s.flying)) this.drop((s) => s.leaving && s.gone && !s.flying);
-    if (!this.homing.size && this.hearth?.rig.gesture !== "return") this.done();
+    if (!this.homing.size && !this.left?.engaged && this.hearth?.rig.gesture !== "return") this.done();
   }
 
   /** Whatever waited for the last one home. */
@@ -231,8 +261,8 @@ export class SparkCrew {
     this.moved = { x: 0, y: 0 };
   }
 
-  private later(seconds: number, run: () => void) {
-    this.due.push({ at: this.clock + seconds, run });
+  private later(seconds: number, run: () => void, spit = false) {
+    this.due.push({ at: this.clock + seconds, run, spit });
     this.changed();
   }
 
@@ -340,13 +370,13 @@ export class SparkCrew {
         this.later(out, () => {
           if (id) this.unspat.delete(id);
           if (live()) this.fling(id, side);
-        });
+        }, true);
         return;
       }
       if (!id) return;
       this.unspat.delete(id);
       this.grow(id);
-    });
+    }, true);
     this.run();
   }
 
@@ -389,14 +419,14 @@ export class SparkCrew {
       const arrive = () => {
         if (!this.homing.delete(token)) return;
         if (spark) this.drop((s) => s === spark);
-        if (!glad || !this.hearth) return;
+        if (!glad || !this.hearth || this.left) return;
         const { rig } = this.hearth;
         rig.toss(...flare(this.random));
         // Pleased, it flares by itself. Busy with something else, it still feels the warmth.
         if (rig.gesture !== "return") rig.kick("heat", 5);
       };
       this.later(i * every, () => {
-        if (i === 0) {
+        if (i === 0 && !this.left) {
           const x = spark?.x ?? from?.x ?? 1;
           this.hearth?.play("return", { side: x < 0 ? -1 : 1, glad: home.some((h) => h.glad) });
         }

@@ -30,6 +30,10 @@
   height: auto;
   aspect-ratio: 8 / 9;
 }
+:is(.cf-flame, .cf-ember-place)[data-size="composer"] {
+  width: 50px;
+  height: 56.25px;
+}
 .cf-flame[data-size="setting"] {
   width: 42px;
   height: 47.25px;
@@ -76,6 +80,12 @@
   transition: opacity .25s;
 }
 .cf-ember-coals[data-lit] { opacity: 1; }
+/* In the header they lie on its floor line, no bigger than in the row. */
+.cf-ember-place[data-place="header"] > .cf-ember-coals {
+  inset: auto 0 calc(7 / 72 * 100%);
+  width: 32px;
+  margin-inline: auto;
+}
 .cf-ember-coals.tray {
   position: relative;
   inset: auto;
@@ -120,6 +130,33 @@
   top: 0;
 }
 .cf-ember-air .cf-flame { display: block; }
+/* A sent message on its way to Ember's mouth (place/morsel.ts). */
+.cf-ember-air > .morsel {
+  position: absolute;
+  left: 0;
+  top: 0;
+  border: 1px solid var(--cf-border);
+  border-radius: 6px;
+  padding: 3px 7px;
+  background: var(--cf-surface-overlay);
+  color: var(--cf-text);
+  font: 12px / 1.35 var(--font-mono);
+  white-space: nowrap;
+}
+
+/* On the composer's top edge, over the send button. Like the welcome it takes no space in the dock. */
+.cf-thread .dock > .cf-ember-lookout {
+  position: relative;
+  z-index: 1;
+  height: 0;
+  pointer-events: none;
+}
+.cf-ember-lookout > .cf-ember-place {
+  position: absolute;
+  right: 18px;
+  bottom: -9.5px;
+}
+.cf-ember-lookout .cf-flame { pointer-events: auto; }
 
 /* The art's fixed colours. What moves is written to it by the pose rig
    (rig/, docs/notes/ember-flame.md): no keyframes and no transitions here. */
