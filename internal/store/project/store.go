@@ -1312,6 +1312,9 @@ func (g *Git) RemoveWorktree(ctx context.Context, opts RemoveWorktreeOptions) er
 	}
 	g.log.Info("worktree removed", "project", m.ID, "path", path)
 	g.forgetMade(ctx, g.now(), path)
+	if opts.Removed != nil {
+		opts.Removed(wt)
+	}
 	if opts.DeleteBranch || opts.DeleteMadeBranch != "" {
 		// After the reconcile below, which says nothing when the watcher has had one run
 		// since the checkout went: that one saw the branch still there.

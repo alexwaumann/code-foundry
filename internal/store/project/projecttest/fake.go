@@ -40,6 +40,9 @@ type Fake struct {
 	// WorktreeRoot is where CreateWorktree puts worktrees without a path, like
 	// project.Options.WorktreeRoot. New sets it to DefaultWorktreeRoot.
 	WorktreeRoot string
+	// Listed is the branch ListedBranch gives for a path: what git still lists for a worktree
+	// whose folder was deleted by hand. This fake does not notice that by itself.
+	Listed map[string]string
 	// AllowedRoot, when set, makes Register refuse paths outside it (compared
 	// lexically), like project.Options.AllowedRoot. Empty accepts any absolute path.
 	AllowedRoot string
@@ -349,6 +352,13 @@ func (f *Fake) DefaultWorktreePath(projectID, branch string) string {
 	return filepath.Join(f.WorktreeRoot, filepath.FromSlash(slug), strings.ReplaceAll(branch, "/", "-"))
 }
 
+// ListedBranch is what Listed has for path.
+func (f *Fake) ListedBranch(_ context.Context, _, path string) string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.Listed[path]
+}
+
 // RemoveWorktree implements project.GitChanges.
 func (f *Fake) RemoveWorktree(_ context.Context, o project.RemoveWorktreeOptions) error {
 	f.mu.Lock()
@@ -376,6 +386,7 @@ func (f *Fake) RemoveWorktree(_ context.Context, o project.RemoveWorktreeOptions
 		defer f.mu.Unlock()
 		return &project.UncommittedError{Worktrees: []project.Worktree{r.Worktrees[i]}}
 	}
+	wt := r.Worktrees[i]
 	r.Worktrees = slices.Delete(slices.Clone(r.Worktrees), i, i+1)
 	f.projects[r.ID] = r
 	f.rebuild()
@@ -388,6 +399,9 @@ func (f *Fake) RemoveWorktree(_ context.Context, o project.RemoveWorktreeOptions
 		if err := os.RemoveAll(o.Path); err != nil {
 			return err
 		}
+	}
+	if o.Removed != nil {
+		o.Removed(wt)
 	}
 	f.publish(project.WorktreeRemoved{ProjectID: r.ID, Path: o.Path})
 	f.publish(project.ProjectUpdated{Project: r})

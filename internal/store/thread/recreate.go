@@ -12,9 +12,9 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/project"
 )
 
-// Recreating a cleaned-up worktree (docs/notes/recreate-worktree.md). A cleanup
+// Recreating a removed worktree (docs/notes/recreate-worktree.md). A cleanup
 // (project.worktree.cleanup) removes merged worktrees the app made and keeps their
-// branches. A thread whose worktree went that way is made whole again when something
+// branches, and project.worktree.remove removes the one it is given. A thread whose worktree went that way is made whole again when something
 // starts its Claude (a message, running): the worktree is made again at the
 // same path, so Claude's transcript (keyed by the path) is found and --resume keeps its
 // memory. Viewing a thread never recreates anything.
@@ -22,8 +22,8 @@ import (
 // It applies when the cwd is missing, lies under the app's worktrees directory
 // (Options.WorktreeRoot) and its branch is known: the row has one, or, for a thread
 // started in a worktree made for something else (checkout mode: no branch of its own),
-// the cleanup recorded it. Anything else keeps the refusal resumeLaunch gives a missing
-// worktree. The branch is the one the worktree had checked
+// the removal recorded it, or git still lists it (withListedHead: a folder deleted by hand).
+// Anything else keeps the refusal ensureCwd gives a missing worktree. The branch is the one the worktree had checked
 // out when the cleanup removed it (Thread.LastHeads, recorded by RememberHead; it may
 // have moved off the created-for branch: the path is the thread's checkout,
 // docs/notes/thread-checkouts.md) while that branch exists locally or on origin, else
@@ -67,7 +67,7 @@ func movedFrom(created string) string {
 }
 
 // recreateFor is the branch s's cwd worktree is made again for when its last HEAD is not
-// to be had: the created-for branch, or the one a cleanup recorded when s has none; ""
+// to be had: the created-for branch, or the one its removal recorded when s has none; ""
 // when neither is known.
 func recreateFor(s Thread) string { return cmp.Or(s.Branch, s.LastHeads[s.ProjectID]) }
 
@@ -77,6 +77,22 @@ func recreateFor(s Thread) string { return cmp.Or(s.Branch, s.LastHeads[s.Projec
 func (m *Manager) recreatable(s Thread) bool {
 	return recreateFor(s) != "" && s.ProjectID != "" && m.opts.Projects != nil &&
 		project.InsideRoot(s.WorktreePath, m.opts.WorktreeRoot)
+}
+
+// withListedHead is s, whose cwd is missing, with the branch git still lists for it as its last
+// HEAD when no other branch is known: nobody recorded one when the folder was deleted by hand.
+// It is recorded here, as making the worktree again drops git's entry first.
+func (m *Manager) withListedHead(ctx context.Context, s Thread) Thread {
+	if recreateFor(s) != "" || s.ProjectID == "" || m.opts.Projects == nil || !project.InsideRoot(s.WorktreePath, m.opts.WorktreeRoot) {
+		return s
+	}
+	branch := m.opts.Projects.ListedBranch(ctx, s.ProjectID, s.WorktreePath)
+	if branch == "" {
+		return s
+	}
+	m.RememberHead(project.Worktree{ProjectID: s.ProjectID, Path: s.WorktreePath, Branch: branch})
+	s.LastHeads = withHead(s.LastHeads, s.ProjectID, branch)
+	return s
 }
 
 // remadeNote is the timeline line for member worktrees ensureMembers made again: on
@@ -130,7 +146,10 @@ func takeoverNote(project, was, now, branch string) string {
 // thread as it is now (STARTING, and busy for a message), which startStopped otherwise
 // publishes only once the launch is decided.
 func (m *Manager) ensureWorktree(ctx context.Context, s Thread) (*recreatedWorktree, error) {
-	if _, err := os.Stat(s.WorktreePath); err == nil || !os.IsNotExist(err) || !m.recreatable(s) {
+	if _, err := os.Stat(s.WorktreePath); err == nil || !os.IsNotExist(err) {
+		return nil, nil
+	}
+	if s = m.withListedHead(ctx, s); !m.recreatable(s) {
 		return nil, nil
 	}
 	m.update(s.ID, false, func(*record) {})
@@ -241,8 +260,9 @@ func (m *Manager) originHas(ctx context.Context, dir, branch string) bool {
 // RememberHead records w's branch as the last HEAD (Thread.LastHeads) of every thread
 // whose worktree-mode checkout of w's project is at w's path, and of every thread without
 // a branch of its own that runs there (started in an existing worktree): the daemon's cleanups call
-// it right before they remove w (project.CleanupOptions.Removing), since the project
-// snapshot forgets HEAD with the worktree. A detached HEAD, or the created-for branch,
+// it right before they remove w (project.CleanupOptions.Removing) and project.worktree.remove
+// right after (project.RemoveWorktreeOptions.Removed), since the project snapshot forgets HEAD
+// with the worktree. A detached HEAD, or the created-for branch,
 // drops the entry: the created-for branch is then the one made again. Persisted.
 func (m *Manager) RememberHead(w project.Worktree) {
 	if w.Path == "" || w.IsMain || w.ProjectID == "" {
@@ -268,7 +288,7 @@ func (m *Manager) RememberHead(w project.Worktree) {
 				r.s.LastHeads = withHead(r.s.LastHeads, w.ProjectID, branch)
 			}
 		})
-		m.log.Info("branch of a worktree a cleanup removes recorded for its thread", "thread", t.ID, "project", w.ProjectID, "path", w.Path, "last_head", branch)
+		m.log.Info("branch of a removed worktree recorded for its thread", "thread", t.ID, "project", w.ProjectID, "path", w.Path, "last_head", branch)
 	}
 }
 

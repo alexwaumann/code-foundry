@@ -42,6 +42,9 @@ type ProjectSource interface {
 	// Refresh reads a project's worktrees now, rather than at the next event.
 	Refresh(ctx context.Context, id string) error
 	DefaultWorktreePath(projectID, branch string) string
+	// ListedBranch is the branch git still lists for the worktree at path, whose folder may be
+	// gone; "" for none.
+	ListedBranch(ctx context.Context, projectID, path string) string
 }
 
 // Options configures a Manager. DB and Terminals are required.
@@ -972,9 +975,9 @@ func (m *Manager) Fork(ctx context.Context, id string, o ForkOptions) (Thread, e
 		m.setTranscriptMissing(id, parent.ClaudeSessionID, parent.needsTranscript())
 		return Thread{}, ErrTranscriptMissing
 	}
-	// A worktree a cleanup removed is made again below (recreate.go); any other missing
+	// A worktree that was removed is made again below (recreate.go); any other missing
 	// cwd is refused before anything is made.
-	if _, err := os.Stat(parent.WorktreePath); err != nil && (!os.IsNotExist(err) || !m.recreatable(parent)) {
+	if _, err := os.Stat(parent.WorktreePath); err != nil && (!os.IsNotExist(err) || !m.recreatable(m.withListedHead(ctx, parent))) {
 		return Thread{}, fmt.Errorf("%w: worktree %s: %v", ErrFailedPrecondition, parent.WorktreePath, err)
 	}
 	// What the fork copies, and where its conversation ends (all of it without At).

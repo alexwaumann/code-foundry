@@ -212,6 +212,7 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 			return cleanupHold(w.Path, checkoutThreads(st.thread.Snapshot(), st.thread.CheckoutsOf), st.terminal.List(context.Background()))
 		}).
 		WithCleanupAbandoned(abandonedBy(st.thread), beforeRemoval(log, st.thread.RememberHead)).
+		WithWorktreeRemoved(st.thread.RememberHead).
 		WithBaseFromOrigin(baseFromOrigin(st.settings)).
 		WithBeforeUnregister(st.archived.unregistering).
 		WithAfterUnregister(unregistered(log, st.action, st.workspace))

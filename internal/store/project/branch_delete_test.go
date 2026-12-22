@@ -230,7 +230,16 @@ func TestRemoveWorktreeDeleteBranch(t *testing.T) {
 	}
 	for _, c := range cases {
 		w := mk(c.branch, c.commit)
-		err := h.store.RemoveWorktree(ctx, RemoveWorktreeOptions{ProjectID: r.ID, Path: w.Path, DeleteBranch: true, Force: c.force})
+		told := ""
+		err := h.store.RemoveWorktree(ctx, RemoveWorktreeOptions{ProjectID: r.ID, Path: w.Path, DeleteBranch: true, Force: c.force, Removed: func(w Worktree) {
+			told = w.Branch
+			if git(t, f.project, "branch", "--list", w.Branch) == "" {
+				t.Errorf("%s: its branch went before anybody was told", w.Branch)
+			}
+		}})
+		if told != c.branch {
+			t.Errorf("%s: told that the worktree of %q went", c.branch, told)
+		}
 		if !errors.Is(err, c.wantErr) {
 			t.Fatalf("%s: RemoveWorktree = %v; want %v", c.branch, err, c.wantErr)
 		}

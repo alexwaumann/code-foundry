@@ -42,6 +42,10 @@ func TestWorktreeDeletedByHand(t *testing.T) {
 	if _, err := h.store.DeleteBranch(ctx, DeleteBranchOptions{ProjectID: r.ID, Branch: "other"}); err != nil {
 		t.Fatalf("delete the branch of a hand-deleted worktree: %v", err)
 	}
+	// Its branch can be asked for until then.
+	if got, dropped := h.store.ListedBranch(ctx, r.ID, stale.Path), h.store.ListedBranch(ctx, r.ID, other.Path); got != "stale" || dropped != "" {
+		t.Errorf("listed branches %q and %q, want stale and none", got, dropped)
+	}
 	list := git(t, f.project, "worktree", "list", "--porcelain")
 	if strings.Contains(list, other.Path) || !strings.Contains(list, stale.Path) {
 		t.Errorf("worktree list after:\n%s", list)

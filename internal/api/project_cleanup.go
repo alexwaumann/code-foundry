@@ -28,6 +28,14 @@ func (h *Project) WithCleanupAbandoned(abandoned func(project.Worktree) bool, re
 	return h
 }
 
+// WithWorktreeRemoved sets what RemoveWorktree tells of the worktree it removed, before its
+// branch may go too: the daemon records the branch for the threads that worked there, as a
+// cleanup does.
+func (h *Project) WithWorktreeRemoved(removed func(project.Worktree)) *Project {
+	h.worktreeRemoved = removed
+	return h
+}
+
 // CleanupWorktrees removes the project's merged, clean, unheld worktrees
 // (project.Cleanup), or with dry_run lists them. It reports only what it removed: with
 // a path, a worktree it kept fails the call (FailedPrecondition, with why); a dry run

@@ -13,8 +13,9 @@ removed used to come back on X. Now it comes back on Y, at the same path.
 - Members (`ensureMembers`) follow the same rule.
 - The note names the branch checked out and, when it is not X, says so in one clause:
   "... recreated from branch Y, where this thread had moved from X."
-- Nothing recorded (rows from before, a worktree removed by hand or by
-  `project worktree remove`): unchanged.
+- Nothing recorded (rows from before, a worktree removed by hand): unchanged. Since
+  `docs/notes/r2-git-safety.md` `project worktree remove` records it too, and a thread with
+  no branch of its own takes the one git still lists for a folder deleted by hand.
 
 ## Decisions
 
@@ -54,8 +55,6 @@ removed used to come back on X. Now it comes back on Y, at the same path.
   exists. It is used only once that checkout is missing again, so a later hand removal
   after another switch would bring back the older branch. Accepted: rare, and the branch
   still exists.
-- `project worktree remove` (explicit) does not record HEAD. It is not a cleanup and
-  may delete the branch.
 - In the e2e, the archive cleanup removed the clean worktree on its own, before
   `project worktree cleanup` could. The second round leaves an untracked file so the
   archive keeps it and `project worktree cleanup --force` removes it.

@@ -300,16 +300,17 @@ func TestStartRemakesMemberOnLastHead(t *testing.T) {
 }
 
 // A thread started in a worktree the app made for something else (a New Worktree, another
-// thread's) has no branch of its own. A cleanup that removes the worktree records the one
-// it had checked out, and the next message makes the worktree again on it, at the same
-// path; with the branch gone too, from the default base. Without a record (the worktree
-// removed another way) the refusal stays.
+// thread's) has no branch of its own. What removes the worktree records the one it had
+// checked out, or git still lists it for a folder deleted by hand, and the next message makes
+// the worktree again on it, at the same path; with the branch gone too, from the default base.
+// With neither the refusal stays.
 func TestSendRecreatesAnExistingWorktree(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
 		name    string
 		refs    []string
-		removed project.Worktree // what the cleanup removed; zero: it was no cleanup
+		removed project.Worktree // what was removed; zero: nobody recorded it
+		listed  string           // the branch git still lists there
 		mainOn  string
 		// wantNote a part of the note; wantErr: the start fails with it and makes nothing.
 		wantNote, wantErr string
@@ -322,7 +323,9 @@ func TestSendRecreatesAnExistingWorktree(t *testing.T) {
 			wantErr: "is on feat/x; switch it to another branch"},
 		{name: "detached", refs: []string{"refs/heads/feat/x"}, removed: project.Worktree{Detached: true, Head: "abc1234"},
 			wantErr: "is missing"},
-		{name: "not removed by a cleanup", refs: []string{"refs/heads/feat/x"}, wantErr: "is missing"},
+		{name: "deleted by hand", refs: []string{"refs/heads/feat/x"}, listed: "feat/x",
+			wantNote: "The worktree was removed and has been recreated from branch feat/x. Untracked"},
+		{name: "nobody knows its branch", refs: []string{"refs/heads/feat/x"}, wantErr: "is missing"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -361,6 +364,9 @@ func TestSendRecreatesAnExistingWorktree(t *testing.T) {
 					}
 				}
 				re.projects.Put(r)
+			}
+			if tt.listed != "" {
+				re.projects.Listed = map[string]string{wt.Path: tt.listed}
 			}
 			creates := len(re.projects.created())
 			if _, err := e.m.Send(e.ctx(), s.ID, Message{Text: "again"}); err != nil {
