@@ -163,16 +163,16 @@ const reads: Record<string, Answer> = {
     return reviewerCandidatesOf(message(ListReviewerCandidatesResponseSchema, prDetailCall(() => world.gh.prDetails.listCandidates(repo, number, query))));
   },
   "pr.diff": ({ world, args }) => {
-    const part = Number(args.part ?? 0), wanted = text(args.etag);
-    if (part < 0 || part > 3 || (part === 0) !== (wanted === "")) throw pageReadRefused("expected the first diff part, or its etag and a later part");
-    if (part && !/^[0-9a-f]{64}$/i.test(wanted)) throw pageReadRefused("invalid diff etag");
+    const start = Number(args.offset ?? 0), wanted = text(args.etag);
+    if (start < 0 || start >= 4 << 20 || (start === 0) !== (wanted === "")) throw pageReadRefused("expected no offset and no etag, or the next and the etag of an earlier diff part");
+    if (start && !/^[0-9a-f]{64}$/i.test(wanted)) throw pageReadRefused("invalid diff etag");
     const base = text(args.baseSha).toLowerCase();
     if (base && !isCommitSha(base)) throw pageReadRefused("expected the full pull request base SHA");
     const at = revision(args);
     const ofBase = (sha: string) => {
       if (base && sha.toLowerCase() !== base) throw pageReadFailed("pull request base changed, refresh before reading changes", "changed");
     };
-    if (!part) ofBase(pullRequestAt(world, at).baseSha);
+    if (!start) ofBase(pullRequestAt(world, at).baseSha);
     let d;
     try {
       d = world.gh.prDiffs.diff(at.repo, at.number, false);
@@ -182,14 +182,15 @@ const reads: Record<string, Answer> = {
     }
     if (d.headSha.toLowerCase() !== at.headSha) throw pageReadFailed("diff head changed, refresh before reading changes", "changed");
     ofBase(d.baseSha);
-    const patch = Buffer.from(d.diff), size = 1 << 20;
+    const patch = Buffer.from(d.diff);
     const of = createHash("sha256").update(d.headSha + "\0" + d.baseSha + "\0" + d.diff).digest("hex");
-    // pr_diff.go: each part begins at a character, so that each is whole text.
-    const start = runeStart(patch, part * size), end = runeStart(patch, (part + 1) * size);
-    if (part && (of !== wanted || start >= patch.length)) throw pageReadFailed("diff changed or part unavailable, reload the file list", "changed");
+    if (start && of !== wanted) throw pageReadFailed("diff changed, reload the file list", "changed");
+    if (start > patch.length) throw pageReadRefused(`the patch has only ${String(patch.length)} bytes`);
+    // pr_diff.go: each part ends before a character, so that each is whole text.
+    const end = runeStart(patch, start + (1 << 20));
     const bytes = patch.subarray(start, end), asText = utf8(bytes);
     return {
-      etag: of, headSha: d.headSha, baseSha: d.baseSha, truncated: d.truncated, more: end < patch.length, mime: "text/x-diff",
+      etag: of, headSha: d.headSha, baseSha: d.baseSha, truncated: d.truncated, size: patch.length, ...(end < patch.length && { next: end }), mime: "text/x-diff",
       ...(asText !== undefined && JSON.stringify(asText).length <= CONTENTS_BYTES ? { text: asText } : { contents: bytes.toString("base64") }),
     };
   },

@@ -74,8 +74,8 @@ is left out, and nothing says that it was.
 | Read | Arguments | Data |
 | --- | --- | --- |
 | "file.match" | `{ checkouts, query?, filesOnly?, limit? }` | `items`, best first: `projectId`, `checkout`, `path`, `dir`, `ignored`, and `pathPositions` to mark; `more`. |
-| "file.match.text" | `{ checkouts, query, matchCase?, wholeWord?, regex?, limit? }` | `items`, a file each, with `path`, `lineCount` and `lines` (`line`, `text`, `ranges`); `more`, `timedOut`, `caseSensitive`. |
-| "file.infer" | `{ checkouts, path, offset? }` | The files that a path in a text may mean: `items`, `more`. Open the only one, or ask. |
+| "file.match.text" | `{ checkouts, query, matchCase?, wholeWord?, regex?, limit? }` | `items`, a file each, with `path` and `lines`: `items` (`line`, `text`, `ranges`), `more` and `total`; `more`, `timedOut`, `caseSensitive`. |
+| "file.infer" | `{ checkouts, path, after? }` | The files that a path in a text may mean: `items`, `more`, and `next` to give as `after`. Open the only one, or ask. |
 | "file.directories" | `{ prefix }` | Folders that complete a path as it is typed: `items` (`path`, `name`, `git`), `more`, `completion`. |
 | "file.ignored" | `{ project, text?, limit? }` | What Git ignores in a project, and what `text` as a pattern would include in searches. |
 | "checkout.skills" | `{ checkouts?, user? }` | `items`: the skills of the checkouts' and the user's `.claude` folders: `name`, `description`, `path`. |

@@ -159,9 +159,13 @@ func (p matchText) Read(ctx context.Context, a pageapi.FileMatchTextArgs) (pagea
 				return errFull
 			}
 			m := pageapi.TextFileMatch{ProjectID: at.project, Checkout: at.checkout, Path: f.Path, Ignored: f.Ignored,
-				LineCount: f.LineCount, LineCountCapped: f.LineCountCapped, Lines: make([]pageapi.TextLineMatch, min(len(f.Lines), room))}
-			for i := range m.Lines {
-				m.Lines[i] = textLine(f.Lines[i])
+				Lines: pageapi.TextLineMatches{Items: make([]pageapi.TextLineMatch, min(len(f.Lines), room))}}
+			shown := m.Lines.Items
+			for i := range shown {
+				shown[i] = textLine(f.Lines[i])
+			}
+			if m.Lines.More = f.LineCountCapped || len(shown) < f.LineCount; !f.LineCountCapped {
+				m.Lines.Total = &f.LineCount
 			}
 			text, err := json.Marshal(m)
 			if err != nil {
@@ -171,7 +175,7 @@ func (p matchText) Read(ctx context.Context, a pageapi.FileMatchTextArgs) (pagea
 				return errFull
 			}
 			out.Items = append(out.Items, m)
-			if lines += len(m.Lines); len(m.Lines) < len(f.Lines) {
+			if lines += len(shown); len(shown) < len(f.Lines) {
 				return errFull
 			}
 		}
@@ -208,8 +212,8 @@ func (fileInfer) Normalize(a *pageapi.FileInferArgs) error {
 	if !filepath.IsLocal(a.Path) || filepath.Clean(a.Path) != a.Path || a.Path == "." || strings.HasPrefix(a.Path, "~/") {
 		return errors.New("path is not the plain relative path of a file")
 	}
-	if a.Offset < 0 {
-		return errors.New("offset is not negative")
+	if err := checkAfter(a.After); err != nil {
+		return err
 	}
 	return checkCheckouts(a.Checkouts, 1)
 }
@@ -222,20 +226,31 @@ func (p fileInfer) Read(ctx context.Context, a pageapi.FileInferArgs) (pageapi.I
 	if err != nil {
 		return pageapi.InferredFiles{}, err
 	}
-	rows, err := p.Finder.Index().InferFiles(ctx, p.Files.Roots, srcs, []string{a.Path}, a.Offset, inferredFiles+1)
+	// A later page begins with the last file of the one before, to see that it is still there.
+	from, _, _ := cutCursor(a.After)
+	before := min(from, 1)
+	rows, err := p.Finder.Index().InferFiles(ctx, p.Files.Roots, srcs, []string{a.Path}, from-before, before+inferredFiles+1)
 	if err != nil {
 		return pageapi.InferredFiles{}, err
 	}
-	matches := rows[0]
-	out := pageapi.InferredFiles{More: len(matches) > inferredFiles}
-	matches = matches[:min(len(matches), inferredFiles)]
-	out.Items = make([]pageapi.InferredFile, len(matches))
-	for i, m := range matches {
+	found := make([]pageapi.InferredFile, len(rows[0]))
+	for i, m := range rows[0] {
 		at := places[m.Source]
-		out.Items[i] = pageapi.InferredFile{ProjectID: at.project, Checkout: at.checkout, Path: m.Path, Ignored: m.Ignored}
+		found[i] = pageapi.InferredFile{ProjectID: at.project, Checkout: at.checkout, Path: m.Path, Ignored: m.Ignored}
+	}
+	if before > 0 && (len(found) == 0 || afterFile(from, found[0]) != a.After) {
+		return pageapi.InferredFiles{}, errMoved
+	}
+	found = found[before:]
+	out := pageapi.InferredFiles{Items: found, More: len(found) > inferredFiles}
+	if out.More {
+		out.Items = found[:inferredFiles:inferredFiles]
+		out.Next = afterFile(from+inferredFiles, found[inferredFiles-1])
 	}
 	return out, nil
 }
+
+func afterFile(from int, f pageapi.InferredFile) string { return afterItem(from, f.Checkout, f.Path) }
 
 // fileDirectories completes a path to folders.
 type fileDirectories struct{ Deps }

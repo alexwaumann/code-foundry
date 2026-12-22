@@ -1006,13 +1006,16 @@ enum ThreadItemRole {
 
 // ThreadItemsQuery selects a page of a thread's items: those of role (every item when
 // UNSPECIFIED); with since, the first last of them after it (oldest first, so paging
-// with next_since leaves no gap), else the last last of them. last 0: no limit.
+// with next_since leaves no gap); with before, the last last of them before it; else the
+// last last of them all. last 0: no limit.
 message ThreadItemsQuery {
   int32 last = 1;
   // An item id, or an ordinal in decimal: only items after it. NOT_FOUND for an id
   // that is not the thread's.
   string since = 2;
   ThreadItemRole role = 3;
+  // Like since: only items before it. Not with since (INVALID_ARGUMENT).
+  string before = 4;
 }
 
 message ThreadItemsPage {
@@ -1024,8 +1027,11 @@ message ThreadItemsPage {
   // read (a tool call gets its result, a request its answer): read from an earlier
   // since, or the whole snapshot, to see that.
   string next_since = 3;
-  // More items match after this page (only with since and last).
+  // More items match after this page (only with last, and since or before).
   bool more = 4;
+  // More items match before this page. Pass the id of its item with the lowest ordinal,
+  // which this is, as before to read them; empty when there are none.
+  string before = 5;
 }
 
 message WatchThreadRequest {

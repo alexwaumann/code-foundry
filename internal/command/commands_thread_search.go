@@ -144,6 +144,6 @@ func FormatSearch(res *v1.SearchThreadsResponse, now time.Time) string {
 		}
 		_ = tw.Flush()
 	}
-	sb.WriteString("\nRead around a hit: code-foundry thread read --id <thread> --after <#N-3> --last 6")
+	sb.WriteString("\nRead around a hit: code-foundry thread read --id <thread> --after <#N-3> --limit 6")
 	return sb.String()
 }

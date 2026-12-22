@@ -88,6 +88,7 @@ var rules = []rule{
 	{name: "list-named", check: namedLists},
 	{name: "list-cut", check: cutLists},
 	{name: "list-items", check: pagedLists},
+	{name: "paging", check: paging},
 	{name: "list-absent", check: eachField(func(t object, m member, r report) {
 		if m.kind == list && m.optional && !t.args {
 			r(m.decl, "the list %s is left out when it is empty; take omitempty away and give [] instead", m.name)
@@ -393,8 +394,7 @@ var says = regexp.MustCompile(`(?i)(^|[,:;.] )(at most|up to|the (first|last)) [
 func cutLists(c contract, r report) {
 	for _, t := range c.types {
 		for _, m := range lists(t) {
-			// A count of what is listed tells it too, as lineCount does beside lines.
-			tells := []string{"more", "next", "before", "after", "total", strings.TrimSuffix(m.name, "s") + "Count"}
+			tells := []string{"more", "next", "before", "after", "total"}
 			told := slices.ContainsFunc(t.fields, func(m member) bool { return slices.Contains(tells, m.name) })
 			if !t.args && !told && says.MatchString(m.doc) {
 				r(m.decl, "%s: the list %s ends at some number and does not say when it did; give it as {items, more, total}", t.name, m.name)
@@ -438,6 +438,91 @@ func pagedLists(c contract, r report) {
 			r(t.decl, "%s does not say whether there are more; add more beside its list", t.name)
 		}
 	}
+}
+
+// otherPaging are the names that other programs give a number to page with.
+var otherPaging = []string{"page", "part", "chunk", "skip", "first", "last", "index", "position", "from"}
+
+// paging holds every call that gives its answer in parts to one of two ways, so that one
+// function can read any of them to the end: a list goes on with after (and back with before),
+// which are texts, and one text or file with offset, a number. What the answer gives as next
+// (or before, or after) is what the next call takes.
+func paging(c contract, r report) {
+	for _, op := range c.operations {
+		pagedCall(op.decl, op.args, op.result, r)
+	}
+	for _, v := range c.commands {
+		args := make([]member, len(v.args))
+		for i, a := range v.args {
+			args[i] = a.member
+		}
+		pagedCall(v.decl, args, v.json, r)
+	}
+}
+
+func pagedCall(at decl, args []member, result reflect.Type, r report) {
+	if result == nil || bare(result).Kind() != reflect.Struct || undeclared(result) != "" {
+		return
+	}
+	arg := func(name string) kind {
+		if i := slices.IndexFunc(args, func(m member) bool { return m.name == name }); i >= 0 {
+			return args[i].kind
+		}
+		return ""
+	}
+	lists, asked := cursors(result, true)
+	for _, a := range args {
+		if lists+len(asked) > 0 && (a.name == "cursor" || a.kind == number && slices.Contains(otherPaging, a.name)) {
+			r(at, "%s takes %s, which is another way to page; a list goes on with after, and one text or file with offset", at.name, a.name)
+		}
+	}
+	gives := func(name string) bool {
+		return slices.ContainsFunc(asked, func(m member) bool { return m.name == name })
+	}
+	switch {
+	case arg("offset") == "":
+	case lists > 0:
+		r(at, "%s takes offset for a list, which can change between two pages; take after, and give next", at.name)
+	case !gives("next"):
+		r(at, "%s takes offset and does not give the next one; add next, left out at the end", at.name)
+	}
+	if lists > 0 && arg("after") != "" && !gives("next") && !gives("after") {
+		r(at, "%s takes after and does not give the next one; add next, left out at the end", at.name)
+	}
+	for _, m := range asked {
+		if lists > 0 && m.kind == number {
+			r(at, "%s gives %s as a number, and a list's is a text; a place in a list moves when the list changes", at.name, m.name)
+			continue
+		}
+		takes, want := m.name, m.kind
+		if m.name == "next" {
+			if takes = "after"; m.kind == number {
+				takes = "offset"
+			}
+		}
+		if arg(takes) != want {
+			r(at, "%s gives %s and does not take it back; add %s, a %s", at.name, m.name, takes, want)
+		}
+	}
+}
+
+// cursors reads how many lists of items a result has, itself or in a field, and the next, before
+// and after it says where to go on with. A field that is a record without a list, such as the
+// thread of a wait, is about something else.
+func cursors(t reflect.Type, top bool) (lists int, asked []member) {
+	for _, f := range pageapi.Fields(bare(t)) {
+		switch k := kindOf(f.Type); {
+		case k == list && f.Name == "items":
+			lists++
+		case slices.Contains([]string{"next", "before", "after"}, f.Name) && (k == text || k == number):
+			asked = append(asked, member{decl: decl{name: f.Name}, kind: k})
+		case k == other && top && bare(f.Type).Kind() == reflect.Struct:
+			if n, in := cursors(f.Type, false); n > 0 {
+				lists, asked = lists+n, append(asked, in...)
+			}
+		}
+	}
+	return lists, asked
 }
 
 // sameArgs holds a command to the operation of its name.

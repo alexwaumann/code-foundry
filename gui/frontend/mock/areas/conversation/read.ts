@@ -77,18 +77,22 @@ export function readCommands(world: World): CommandEntry[] {
       when: hasThread,
       run: (_ctx, a) =>
         orRemoved(() => {
-          const last = intArg(a, "last", 20);
-          if (last < 0) throw new CommandError("invalid", `last must be 0 (all) or more, not ${String(last)}`);
+          const last = intArg(a, "limit", 20);
+          if (last < 0) throw new CommandError("invalid", `limit must be 0 (all) or more, not ${String(last)}`);
           const id = a.id ?? "";
-          const since = a.after ?? "";
+          const since = a.after ?? "", before = a.before ?? "";
+          if (since && before) throw new CommandError("invalid", "give before or after, not both");
           world.thread(id);
-          const res = listItems(world, create(ListThreadItemsRequestSchema, { threadId: id, query: { last, since, role: ROLES[a.role ?? ""] ?? ThreadItemRole.UNSPECIFIED } }));
-          const page = (res as { page?: { items: ItemInit[]; nextSince: string; more: boolean } }).page ?? { items: [], nextSince: since, more: false };
+          const res = listItems(world, create(ListThreadItemsRequestSchema, { threadId: id, query: { last, since, before, role: ROLES[a.role ?? ""] ?? ThreadItemRole.UNSPECIFIED } }));
+          const page = (res as { page?: { items: ItemInit[]; nextSince: string; more: boolean; before: string } }).page ?? { items: [], nextSince: since, more: false, before: "" };
+          const mark = page.nextSince, after = !page.more || !page.items.length ? "" : mark === since ? page.items.at(-1)?.id ?? "" : mark;
           let msg = formatThreadItems(id, page.items, a.full === "true");
           if (page.items.length === 0 && since !== "") msg = `(nothing after ${since} yet)`;
-          else if (page.more) msg += `\n(more: --after ${page.nextSince} reads on)`;
-          // ThreadReadPage: next is left out when there is none.
-          return plainResult(msg, { items: page.items.map((it) => transcriptItem(it, a.full === "true")), more: page.more, ...(page.nextSince ? { next: page.nextSince } : {}) });
+          else if (page.items.length === 0 && before) msg = `(nothing before ${before})`;
+          if (page.before && !since) msg = `(earlier: --before ${page.before})\n${msg}`;
+          if (after && !before) msg += `\n(more: --after ${after} reads on)`;
+          // ThreadReadPage: what there is none of is left out.
+          return plainResult(msg, { items: page.items.map((it) => transcriptItem(it, a.full === "true")), ...(page.before && { before: page.before }), ...(after && { after }), ...(mark && { mark }) });
         }),
     }),
     verb("thread.prompts", {
@@ -171,5 +175,5 @@ function formatSearch(res: ReturnType<typeof searchThreads>): string {
     });
     if (rows.length > 0) sb += `${goTable(rows)}\n`;
   }
-  return `${sb}\nRead around a hit: code-foundry thread read --id <thread> --after <#N-3> --last 6`;
+  return `${sb}\nRead around a hit: code-foundry thread read --id <thread> --after <#N-3> --limit 6`;
 }

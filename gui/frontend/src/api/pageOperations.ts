@@ -178,7 +178,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
   ["ember.archive.read", {
     kind: "read", watch: false, needs: "", args: {
       id: { type: "string", required: true },
-      after: { type: "number", required: false, min: 0 },
+      after: { type: "string", required: false },
     },
     argsLimit: 8192,
   }],
@@ -293,7 +293,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     kind: "read", watch: false, needs: "", args: {
       checkouts: { type: "strings", required: true },
       path: { type: "string", required: true },
-      offset: { type: "number", required: false },
+      after: { type: "string", required: false },
     },
     argsLimit: 8192,
   }],
@@ -596,7 +596,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       number: { type: "number", required: true, min: 1 },
       headSha: { type: "string", required: true },
       baseSha: { type: "string", required: false },
-      part: { type: "number", required: false, min: 0 },
+      offset: { type: "number", required: false, min: 0 },
       etag: { type: "string", required: false },
     },
     argsLimit: 8192,
@@ -884,7 +884,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       kind: { type: "string", required: false, values: ["plugin", "skill"] },
       tier: { type: "string", required: false, values: ["public", "enterprise", "community"] },
       limit: { type: "number", required: false, min: 1 },
-      offset: { type: "number", required: false, min: 0 },
+      after: { type: "string", required: false },
     },
     argsLimit: 8192,
   }],

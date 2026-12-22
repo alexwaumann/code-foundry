@@ -43,6 +43,23 @@ it("answers every read of threads in the form that is declared", async () => {
   for (const name of names) expect(await read(name, args[name] ?? { id }), name).toBeTypeOf("object");
 });
 
+it("pages through thread.read back from its end and on from its start", async () => {
+  const { id, world } = reads();
+  type Page = Pick<TranscriptPage, "items" | "before" | "after"> & { mark?: string };
+  const page = async (args: Record<string, string>) => {
+    const out = await world.invoke("thread.read", create(UiContextSchema), { id, ...args });
+    return JSON.parse(typeof out === "string" ? "" : out.resultJson) as Page;
+  };
+  const all = await page({ limit: "0" });
+  expect([all.before, all.after, all.mark]).toEqual([undefined, undefined, all.items.at(-1)?.id]);
+  const some = all.items.slice(-5);
+  const last = await page({ limit: "2" });
+  const middle = await page({ limit: "3", before: last.before ?? "" });
+  expect([...middle.items, ...last.items]).toEqual(some);
+  expect(await page({ limit: "2", after: middle.after ?? "" })).toEqual(last);
+  expect((await page({ after: all.mark ?? "" })).items).toEqual([]);
+});
+
 it("pages through a conversation in both directions", async () => {
   const { id, read } = reads();
   const all = await read<TranscriptPage>("thread.transcript", { id, limit: 200 });

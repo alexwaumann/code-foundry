@@ -161,7 +161,7 @@ test("a pull request opens at a file, shows more of it around a change, and list
         pullRequest: { number: 7, title: "Seven", head: { sha: "c".repeat(40), branch: "seven" }, base: { branch: "main" }, state: "open", author: { login: "o" }, url: "https://github.com/o/r/pull/7" },
         reviewers: { items: [], more: false }, viewer: { canUpdate: false, canClose: false, canReopen: false },
       },
-      "pr.diff": { headSha: sha, baseSha: "b".repeat(40), etag: "1", text: patch, more: false, truncated: false },
+      "pr.diff": { headSha: sha, baseSha: "b".repeat(40), etag: "1", text: patch, size: patch.length, truncated: false },
       "pr.file": { exists: true, text: textOf(code.map((text, i) => (i === 39 ? "changed();" : text))), truncated: false, binary: false },
     },
   });

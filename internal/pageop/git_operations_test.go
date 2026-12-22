@@ -56,11 +56,11 @@ func TestGitOperationsAreFollowed(t *testing.T) {
 		start(operation.KindPush, "p", "/a", errors.New("no remote named origin"))
 		f.want("one runs and one waits", map[string][]string{
 			"git.operations":    {`"id":"` + first + `","kind":"fetch","state":"running"`, `"id":"` + second + `","kind":"push","state":"queued"`},
-			"git.operation.get": {`"state":"queued"`, `"branch":"b"`}, "git.operation.output": {`{"text":""}`},
+			"git.operation.get": {`"state":"queued"`, `"branch":"b"`}, "git.operation.output": {`{"text":"","truncated":false}`},
 		})
 		step <- struct{}{}
 		got := f.want("the first ended", map[string][]string{
-			"git.operations": {`"state":"running"`, `"state":"done"`}, "git.operation.get": {`"state":"running"`}, "git.operation.output": {`{"text":"$ git push\n"}`},
+			"git.operations": {`"state":"running"`, `"state":"done"`}, "git.operation.get": {`"state":"running"`}, "git.operation.output": {`{"text":"$ git push\n","truncated":false}`},
 		})
 		if list := got["git.operations"]; strings.Index(list, second) > strings.Index(list, first) {
 			t.Errorf("the running one is not first: %s", list)
@@ -69,7 +69,7 @@ func TestGitOperationsAreFollowed(t *testing.T) {
 		got = f.want("the second failed", map[string][]string{
 			"git.operations":       {`"id":"` + second + `"`, `"state":"failed"`, `"summary":"no remote named origin"`},
 			"git.operation.get":    {`"state":"failed"`, `"endedAt":"`},
-			"git.operation.output": {`{"text":"$ git push\ndone\n"}`},
+			"git.operation.output": {`{"text":"$ git push\ndone\n","truncated":false}`},
 		})
 		if strings.Contains(got["git.operations"], first) {
 			t.Errorf("two that ended in one checkout: %s", got["git.operations"])

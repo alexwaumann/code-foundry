@@ -1012,7 +1012,7 @@
         },
         {
           "name": "after",
-          "type": "ARG_TYPE_INT",
+          "type": "ARG_TYPE_STRING",
           "description": "Go on after a page: its next"
         }
       ],
@@ -5604,10 +5604,9 @@
           "defaultValue": "50"
         },
         {
-          "name": "offset",
-          "type": "ARG_TYPE_INT",
-          "description": "Skip this many matches: the next page",
-          "defaultValue": "0"
+          "name": "after",
+          "type": "ARG_TYPE_STRING",
+          "description": "Go on after a page of the same search: its next"
         },
         {
           "name": "refresh",
@@ -7119,7 +7118,7 @@
     {
       "name": "thread.read",
       "title": "Read Thread",
-      "description": "Print a thread's latest items as a readable log, like thread.items: the last 20, or with after the ones after an item (oldest first, at most last). --json: {items, more, next}.",
+      "description": "Print a thread's latest items as a log, like thread.items, or those before or after an item. --json: {items, before, after, mark}.",
       "category": "Thread",
       "args": [
         {
@@ -7131,20 +7130,25 @@
           "contextBound": true
         },
         {
-          "name": "last",
+          "name": "limit",
           "type": "ARG_TYPE_INT",
-          "description": "How many items: the last ones, or with after the first ones after it (0: all)",
+          "description": "How many: the last, or after one the first (0: all)",
           "defaultValue": "20"
+        },
+        {
+          "name": "before",
+          "type": "ARG_TYPE_STRING",
+          "description": "Only items before this one: its id, ordinal (#N in the log) or before of a previous read"
         },
         {
           "name": "after",
           "type": "ARG_TYPE_STRING",
-          "description": "Only items after this one: an item id (next of a previous read) or its ordinal (#N in the log)"
+          "description": "Only items after this one, given alike (after or mark of a previous read)"
         },
         {
           "name": "role",
           "type": "ARG_TYPE_ENUM",
-          "description": "Only items of this role: user, assistant (Claude's text), tool (calls, permission requests, questions), note, or wake",
+          "description": "Only of this role: assistant is Claude's text; tool is calls, permission requests, questions",
           "enumValues": [
             "user",
             "assistant",
@@ -7156,7 +7160,7 @@
         {
           "name": "full",
           "type": "ARG_TYPE_BOOL",
-          "description": "Print whole texts, tool inputs and outputs instead of one line each"
+          "description": "Whole texts, tool inputs and outputs, not one line each"
         }
       ],
       "readOnly": true,

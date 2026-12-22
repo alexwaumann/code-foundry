@@ -175,7 +175,7 @@ var records = map[string]record{
 	"ActionRunRecord": {resource: "action.list", at: "items.lastRun"},
 	"ActionRun": {
 		resource: "action.run.get",
-		as:       map[string]string{"output": "action.run.output text", "outputTruncated": "action.run.output first", "finishedAt": "endedAt"},
+		as:       map[string]string{"output": "action.run.output text", "outputTruncated": "action.run.output before", "finishedAt": "endedAt"},
 	},
 	"Terminal": {
 		resource: "terminal.get",
@@ -291,8 +291,8 @@ var records = map[string]record{
 		as: map[string]string{"reportStatus": "report.status", "reportSummary": "report.summary", "reportData": "report.data", "reportAt": "report.at", "createdBy": "createdByThreadId"},
 	},
 	"FileMatch":             {resource: "file.match", at: "items", as: map[string]string{"isDir": "dir"}},
-	"TextFileMatch":         {resource: "file.match.text", at: "items"},
-	"TextLineMatch":         {resource: "file.match.text", at: "items.lines"},
+	"TextFileMatch":         {resource: "file.match.text", at: "items", as: map[string]string{"lineCount": "lines.total", "lineCountCapped": "lines.more"}},
+	"TextLineMatch":         {resource: "file.match.text", at: "items.lines.items"},
 	"EmberStatus":           {resource: "ember.status"},
 	"EmberTask":             {resource: "ember.task", as: map[string]string{"doneAt": "endedAt"}},
 	"EmberTaskThread":       {resource: "ember.task", at: "thread", as: map[string]string{"descendantsTotal": "descendants.total"}},

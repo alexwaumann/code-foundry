@@ -200,7 +200,7 @@ export interface ReadTypes {
     id: string;
     /** At most this many bytes. 16384 if left out, 65536 at most. */
     limit?: number;
-    /** Only what was printed before this position: the start of what you have, to read further back. Without it you get the newest. */
+    /** before of a part: what was printed before it. Without it you get the newest. */
     before?: number;
   }, ActionRunText];
   /** The runs of one project's actions or of all, newest first, those that ended too. The app forgets them when it restarts, and keeps the newest 50 of a project. What one printed is in action.run.output. */
@@ -250,7 +250,7 @@ export interface ReadTypes {
     /** As ember.archive.list gives it. */
     id: string;
     /** next of the page before. */
-    after?: number;
+    after?: string;
   }, EmberArchivePage];
   /** Ember's open tasks and those closed today, or on the days asked for, each with the thread that works on it, and Ember's timers. While a task's thread works its lastActivityAt moves often: select what you show. */
   "ember.board": [{
@@ -377,8 +377,8 @@ export interface ReadTypes {
     checkouts: string[];
     /** Relative and plain: main.go or src/main.go, with no ./ and no .. in it. */
     path: string;
-    /** How many matches to pass over, to go on after an answer with more. */
-    offset?: number;
+    /** next of the page before, with the same other arguments. If that page's last file is at another place by now, the error is changed: start again without it. */
+    after?: string;
   }, InferredFiles];
   /** The files and folders of some checkouts whose names match a query, best first, as the app's file finder ranks them. Cheap enough to ask at each key press. Without a query it is what is at the top. */
   "file.match": [{
@@ -579,9 +579,9 @@ export interface ReadTypes {
     headSha: string;
     /** The full base commit, commit.baseSha of pr.detail. The same head has another patch when its base moves, so without it the host keeps no prefetched patch. */
     baseSha?: string;
-    /** Counted from 0. A later part needs the first one's etag. */
-    part?: number;
-    /** The etag of the first part, for a later one. */
+    /** The byte to begin at: the next of the part before. It needs that part's etag. */
+    offset?: number;
+    /** The etag of the part before, with offset. If the patch is another one by now, the error is changed: start again without the two. */
     etag?: string;
   }, DiffPart];
   /** One file of the head repository at a pull request's head commit. */
@@ -678,8 +678,8 @@ export interface ReadTypes {
     tier?: SkillTier;
     /** 50 if left out, 500 at most. */
     limit?: number;
-    /** How many matches to skip. */
-    offset?: number;
+    /** next of the page before, with the same other arguments. If that page's last entry is at another place by now, the error is changed: start again without it. */
+    after?: string;
   }, SkillSearchResult];
   /** One terminal. */
   "terminal.get": [TerminalTarget, Terminal];
@@ -691,7 +691,7 @@ export interface ReadTypes {
     id: string;
     /** The newest rows, this many. As many as its screen has if left out, and never more than 5000, or fewer in a very wide terminal. */
     rows?: number;
-    /** Only rows before this one: the start of what you have, to read further back. */
+    /** before of a part: the rows before it. Without it you get the newest. */
     before?: number;
     /** Joins the rows of a line that was too long for the terminal, so that a path or a message is in one piece. */
     unwrap?: boolean;
@@ -1182,12 +1182,12 @@ export type ActionRunState = "running" | "done" | "failed";
 export interface ActionRunText {
   /** stdout and stderr together, as printed, with the escape codes for colors if the command writes them to a file. It can be "". */
   text: string;
-  /** Where text begins, in bytes since the run started. While it is more than first, read the part before it with before. */
+  /** Where text begins, in bytes since the run started. */
   start: number;
   /** Where it ends. It moves with everything that the run prints. */
   end: number;
-  /** The oldest position that the app still has: the last 64 KiB are kept. */
-  first: number;
+  /** The app has output before this: give it as before to read it. Left out when it has none, which is also when start is not 0 and the output before it is gone: the last 64 KiB are kept. */
+  before?: number;
 }
 
 /** ActionRunsResult is action.runs's result. */
@@ -1426,7 +1426,7 @@ export interface EmberArchivePage {
   /** There are later messages. */
   more: boolean;
   /** Give it as after for them. Left out on the last page. */
-  next?: number;
+  next?: string;
 }
 
 /** EmberArchivedMessage is a message of such a chat. */
@@ -1993,8 +1993,10 @@ export interface IgnoredFile {
 export interface InferredFiles {
   /** Up to 50. Open the only one, and let the user choose between several. */
   items: InferredFile[];
-  /** There are more: ask again with an offset. */
+  /** There are more. */
   more: boolean;
+  /** Give it as after for them. Left out on the last page. */
+  next?: string;
 }
 
 /** InferredFile is a file that a path may mean. */
@@ -2055,12 +2057,17 @@ export interface TextFileMatch {
   path: string;
   /** As for file.match. */
   ignored: boolean;
-  /** The first 50 of them. */
-  lines: TextLineMatch[];
-  /** How many lines match, also those that lines leaves out. */
-  lineCount: number;
-  /** There are more: it counts to 999. */
-  lineCountCapped: boolean;
+  /** The lines that match. */
+  lines: TextLineMatches;
+}
+
+/** TextLineMatches is the first matching lines of a file, up to 50. */
+export interface TextLineMatches {
+  items: TextLineMatch[];
+  /** More lines of the file match. */
+  more: boolean;
+  /** How many lines match. Left out when they are more than 999, which are not counted. */
+  total?: number;
 }
 
 /** TextLineMatch is a line with a match. */
@@ -2314,8 +2321,10 @@ export type GitOpState = "queued" | "running" | "done" | "failed";
 
 /** GitOperationLog is git.operation.output's result. */
 export interface GitOperationLog {
-  /** Each command after a $, then what it printed. The last 64 KiB. It can be "". */
+  /** Each command after a $, then what it printed. It can be "". */
   text: string;
+  /** Only the last 64 KiB are here. */
+  truncated: boolean;
 }
 
 /** GitOperationsResult is git.operations's result. */
@@ -3484,19 +3493,21 @@ export interface AutoMerge {
 }
 
 /**
- * DiffPart is pr.diff's result: one part of a patch. The patch is in text, cut between
+ * DiffPart is pr.diff's result: a part of a patch, up to 1 MiB. The patch is in text, cut between
  * characters, so that the parts put together are the patch. A part that is not valid UTF-8, or
  * too long as text, has its bytes in contents.
  */
 export interface DiffPart {
-  /** Names the one patch that this is a part of. A later part takes it. */
+  /** Names the one patch that this is a part of. The next part takes it. */
   etag: string;
   headSha: string;
   baseSha: string;
   /** GitHub's patch was too long to be sent whole, so files at its end are missing. */
   truncated: boolean;
-  /** A later part follows. */
-  more: boolean;
+  /** The whole patch's, in bytes. */
+  size: number;
+  /** The offset of the next part. Left out in the last one. */
+  next?: number;
   /** What the file is, by its name, else by its first bytes. Left out when neither tells. */
   mime?: string;
   /** The file, or the part, as text, cut between characters. Empty for an empty file. */
@@ -4041,8 +4052,10 @@ export interface Marketplace {
 /** SkillSearchResult is skill.search's result. */
 export interface SkillSearchResult {
   items: SkillEntry[];
-  /** More match after these: ask again with an offset. */
+  /** More match after these. */
   more: boolean;
+  /** Give it as after for them. Left out on the last page. */
+  next?: string;
   /** How many match altogether. */
   total: number;
 }
@@ -4152,10 +4165,12 @@ export interface TerminalListResult {
 export interface TerminalRows {
   /** A line for each row, without colors, the spaces after its end and the empty rows at the bottom. The program can have printed a secret here. It can be "". */
   text: string;
-  /** The first row that text is of, from 0 for the oldest that the terminal keeps. Above it are rows to read with before. */
+  /** The first row that text is of, from 0 for the oldest that the terminal keeps. */
   start: number;
   /** The row after the last one. */
   end: number;
+  /** There are rows above these: give it as before to read them. Left out when there are none. */
+  before?: number;
   /** How many rows it keeps, its screen among them. Rows get other numbers when old ones are dropped, the terminal is cleared or it gets another width. */
   total: number;
 }

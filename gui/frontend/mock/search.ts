@@ -271,7 +271,7 @@ function roleMatches(role: ThreadItemRole, it: ItemInit): boolean {
 }
 
 /**
- * thread_read.go sinceOrdinal: the ordinal of the item with that id, else the number itself
+ * thread_read.go itemOrdinal: the ordinal of the item with that id, else the number itself
  * ("5" or "#5", a whole number); null for "". Anything else is NotFound.
  */
 export function sinceOrdinal(items: readonly ItemInit[], since: string): number | null {
@@ -286,7 +286,7 @@ export function sinceOrdinal(items: readonly ItemInit[], since: string): number 
 /**
  * ListItems: the snapshot, or with a query a page (the daemon's pageItems): the items of
  * the role after `since` (an item id or ordinal), the first `last` of them by ordinal, else
- * the last `last`; the page keeps the log's order and is cut by ordinal range. nextSince is
+ * the last `last`, with `before` of those before it; the page keeps the log's order and is cut by ordinal range. nextSince is
  * the highest-ordinal item before the first still streaming, else since.
  */
 export function listItems(world: World, req: ListThreadItemsRequest) {
@@ -294,11 +294,12 @@ export function listItems(world: World, req: ListThreadItemsRequest) {
   const q = req.query;
   if (!q) return { snapshot: snap };
   const items = snap.items;
-  const since = sinceOrdinal(items, q.since);
+  const since = sinceOrdinal(items, q.since), before = sinceOrdinal(items, q.before);
   const ord = (it: ItemInit) => Number(it.ordinal ?? 0);
-  const sel = items.filter((it) => (since === null || ord(it) > since) && roleMatches(q.role, it));
+  const all = items.filter((it) => roleMatches(q.role, it));
+  const sel = all.filter((it) => (since === null || ord(it) > since) && (before === null || ord(it) < before));
   let page = sel;
-  let more = false;
+  let more = before !== null && all.some((it) => ord(it) >= before);
   if (q.last > 0 && sel.length > q.last) {
     const byOrd = [...sel].sort((a, b) => ord(a) - ord(b));
     let keep = byOrd.slice(-q.last);
@@ -315,5 +316,7 @@ export function listItems(world: World, req: ListThreadItemsRequest) {
     if (it.streaming) break;
     nextSince = it.id ?? "";
   }
-  return { page: { threadId: req.threadId, items: page, nextSince, more } };
+  const first = Math.min(...page.map(ord));
+  const earlier = all.some((it) => ord(it) < first) ? page.find((it) => ord(it) === first)?.id ?? "" : "";
+  return { page: { threadId: req.threadId, items: page, nextSince, more, before: earlier } };
 }

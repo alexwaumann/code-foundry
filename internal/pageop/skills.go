@@ -90,14 +90,30 @@ func (skillSearch) Normalize(a *pageapi.SkillSearchArgs) error {
 	if a.Tier != "" && publicvalue.Parse[v1.SkillTier](string(a.Tier)) == 0 {
 		return pageapi.Errorf(pageapi.Invalid, "a search is for the tier enterprise or community, or for all of them without one")
 	}
-	return checkLimit(&a.Limit, defaultSkills, maxSkills)
+	if err := checkLimit(&a.Limit, defaultSkills, maxSkills); err != nil {
+		return err
+	}
+	return checkAfter(a.After)
 }
 
 func (s skillSearch) Read(ctx context.Context, a pageapi.SkillSearchArgs) (out pageapi.SkillSearchResult, err error) {
-	res, err := answer(s.Skill.Search(ctx, connect.NewRequest(&v1.SearchSkillsRequest{
-		Query: a.Query, Kind: publicvalue.Parse[v1.SkillKind](string(a.Kind)), Tier: publicvalue.Parse[v1.SkillTier](string(a.Tier)),
-		Limit: int32(a.Limit), Offset: a.Offset,
-	})))
+	search := func(offset, limit int) (*v1.SearchSkillsResponse, error) {
+		return answer(s.Skill.Search(ctx, connect.NewRequest(&v1.SearchSkillsRequest{
+			Query: a.Query, Kind: publicvalue.Parse[v1.SkillKind](string(a.Kind)), Tier: publicvalue.Parse[v1.SkillTier](string(a.Tier)),
+			Limit: int32(limit), Offset: int32(offset),
+		})))
+	}
+	from, _, _ := cutCursor(a.After)
+	if from > 0 {
+		last, err := search(from-1, 1)
+		if err != nil {
+			return out, err
+		}
+		if e := last.GetEntries(); len(e) == 0 || afterSkill(from, e[0]) != a.After {
+			return out, errMoved
+		}
+	}
+	res, err := search(from, a.Limit)
 	if err != nil {
 		return out, err
 	}
@@ -108,8 +124,14 @@ func (s skillSearch) Read(ctx context.Context, a pageapi.SkillSearchArgs) (out p
 			out.Items[i].UpdatedAt = timeOf(m.GetLastUpdated())
 		}
 	}
-	out.More = int(a.Offset)+len(out.Items) < int(out.Total)
+	if n := len(out.Items); n > 0 && from+n < int(out.Total) {
+		out.More, out.Next = true, afterSkill(from+n, res.GetEntries()[n-1])
+	}
 	return out, err
+}
+
+func afterSkill(from int, e *v1.SkillEntry) string {
+	return afterItem(from, e.GetRegistry(), e.GetKind().String(), e.GetPath(), e.GetName())
 }
 
 func (s skillSearch) Changes(pageapi.SkillSearchArgs) []plugin.Change { return s.skillsRead() }

@@ -109,8 +109,8 @@ type PRReviewersArgs struct {
 type PRDiffArgs struct {
 	PullRequestRevision
 	BaseSHA string `json:"baseSha,omitempty" doc:"The full base commit, commit.baseSha of pr.detail. The same head has another patch when its base moves, so without it the host keeps no prefetched patch."`
-	Part    int    `json:"part,omitempty" min:"0" doc:"Counted from 0. A later part needs the first one's etag."`
-	Etag    string `json:"etag,omitempty" doc:"The etag of the first part, for a later one."`
+	Offset  int    `json:"offset,omitempty" min:"0" doc:"The byte to begin at: the next of the part before. It needs that part's etag."`
+	Etag    string `json:"etag,omitempty" doc:"The etag of the part before, with offset. If the patch is another one by now, the error is changed: start again without the two."`
 }
 
 // PRFileArgs are pr.file's.
@@ -223,15 +223,16 @@ func (PullRequestTaskKind) Values() []string {
 	return []string{"checks", "review", "conversations", "conflicts", "behind", "review-request"}
 }
 
-// DiffPart is pr.diff's result: one part of a patch. The patch is in text, cut between
+// DiffPart is pr.diff's result: a part of a patch, up to 1 MiB. The patch is in text, cut between
 // characters, so that the parts put together are the patch. A part that is not valid UTF-8, or
 // too long as text, has its bytes in contents.
 type DiffPart struct {
-	Etag      string `json:"etag" doc:"Names the one patch that this is a part of. A later part takes it."`
+	Etag      string `json:"etag" doc:"Names the one patch that this is a part of. The next part takes it."`
 	HeadSHA   string `json:"headSha"`
 	BaseSHA   string `json:"baseSha"`
 	Truncated bool   `json:"truncated" doc:"GitHub's patch was too long to be sent whole, so files at its end are missing."`
-	More      bool   `json:"more" doc:"A later part follows."`
+	Size      int    `json:"size" doc:"The whole patch's, in bytes."`
+	Next      int    `json:"next,omitempty" doc:"The offset of the next part. Left out in the last one."`
 	FileContents
 }
 

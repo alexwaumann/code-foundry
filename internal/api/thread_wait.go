@@ -180,7 +180,7 @@ func (h *Thread) waitGone(id, what string) (*connect.Response[v1.WaitThreadRespo
 }
 
 // reactedAfter reads the thread's items: the ordinal of the item after names (its id,
-// else an ordinal; thread_read.go's sinceOrdinal), or with after empty of the thread's
+// else an ordinal; thread_read.go's itemOrdinal), or with after empty of the thread's
 // latest message, and whether Claude reacted after it. A thread with no message has
 // nothing to react to: reacted.
 func (h *Thread) reactedAfter(ctx context.Context, id, after string) (int64, bool, error) {
@@ -194,7 +194,7 @@ func (h *Thread) reactedAfter(ctx context.Context, id, after string) (int64, boo
 		if ord, ok = lastMessage(snap.Items); !ok {
 			return 0, true, nil
 		}
-	} else if ord, _, err = sinceOrdinal(snap.Items, after); err != nil {
+	} else if ord, _, err = itemOrdinal(snap.Items, after); err != nil {
 		return 0, false, err
 	}
 	for i := range snap.Items {

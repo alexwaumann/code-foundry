@@ -68,13 +68,18 @@ type TextMatches struct {
 
 // TextFileMatch is a file with matching lines.
 type TextFileMatch struct {
-	ProjectID       string          `json:"projectId"`
-	Checkout        string          `json:"checkout"`
-	Path            string          `json:"path" doc:"In the checkout."`
-	Ignored         bool            `json:"ignored" doc:"As for file.match."`
-	Lines           []TextLineMatch `json:"lines" doc:"The first 50 of them."`
-	LineCount       int             `json:"lineCount" doc:"How many lines match, also those that lines leaves out."`
-	LineCountCapped bool            `json:"lineCountCapped" doc:"There are more: it counts to 999."`
+	ProjectID string          `json:"projectId"`
+	Checkout  string          `json:"checkout"`
+	Path      string          `json:"path" doc:"In the checkout."`
+	Ignored   bool            `json:"ignored" doc:"As for file.match."`
+	Lines     TextLineMatches `json:"lines" doc:"The lines that match."`
+}
+
+// TextLineMatches is the first matching lines of a file, up to 50.
+type TextLineMatches struct {
+	Items []TextLineMatch `json:"items"`
+	More  bool            `json:"more" doc:"More lines of the file match."`
+	Total *int            `json:"total,omitempty" doc:"How many lines match. Left out when they are more than 999, which are not counted."`
 }
 
 // TextLineMatch is a line with a match.
@@ -96,13 +101,14 @@ type TextRange struct {
 type FileInferArgs struct {
 	Checkouts []string `json:"checkouts" doc:"As for file.match, with the one that the text is about first. If another one is gone, the first is looked in alone, since nobody could tell that a match elsewhere is the only one."`
 	Path      string   `json:"path" doc:"Relative and plain: main.go or src/main.go, with no ./ and no .. in it."`
-	Offset    int      `json:"offset,omitempty" doc:"How many matches to pass over, to go on after an answer with more."`
+	After     string   `json:"after,omitempty" doc:"next of the page before, with the same other arguments. If that page's last file is at another place by now, the error is changed: start again without it."`
 }
 
 // InferredFiles is file.infer's result.
 type InferredFiles struct {
 	Items []InferredFile `json:"items" doc:"Up to 50. Open the only one, and let the user choose between several."`
-	More  bool           `json:"more" doc:"There are more: ask again with an offset."`
+	More  bool           `json:"more" doc:"There are more."`
+	Next  string         `json:"next,omitempty" doc:"Give it as after for them. Left out on the last page."`
 }
 
 // InferredFile is a file that a path may mean.

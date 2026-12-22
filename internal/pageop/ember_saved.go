@@ -246,11 +246,16 @@ func (emberArchiveRead) Normalize(a *pageapi.EmberArchiveArgs) error {
 	if a.ID == "" {
 		return errors.New("expected an archive's id")
 	}
-	return nil
+	return checkAfter(a.After)
 }
 
 func (p emberArchiveRead) Read(_ context.Context, a pageapi.EmberArchiveArgs) (pageapi.EmberArchivePage, error) {
-	page, err := p.Ember.ReadArchive(a.ID, a.After)
+	// An archive never changes, so its id is the list's.
+	from, id, _ := cutCursor(a.After)
+	if a.After != "" && id != a.ID {
+		return pageapi.EmberArchivePage{}, errCursor
+	}
+	page, err := p.Ember.ReadArchive(a.ID, from)
 	if err != nil {
 		return pageapi.EmberArchivePage{}, emberError(err)
 	}
@@ -258,18 +263,14 @@ func (p emberArchiveRead) Read(_ context.Context, a pageapi.EmberArchiveArgs) (p
 	for i, m := range page.Messages {
 		out.Items[i] = pageapi.EmberArchivedMessage{At: fromMillis(m.AtMs), User: m.User, Text: m.Text}
 	}
-	if page.NextOffset != nil {
-		out.Next = *page.NextOffset
-	}
 	// Fifty long messages can be more than an answer holds.
 	n, err := pageSize(out.Items, len(out.Items))
 	if err != nil {
 		return pageapi.EmberArchivePage{}, err
 	}
-	if n < len(out.Items) {
-		out.Items, out.Next = out.Items[:n:n], a.After+n
+	if n < len(out.Items) || page.NextOffset != nil {
+		out.Items, out.More, out.Next = out.Items[:n:n], true, cursor(from+n, a.ID)
 	}
-	out.More = out.Next > 0
 	return out, nil
 }
 

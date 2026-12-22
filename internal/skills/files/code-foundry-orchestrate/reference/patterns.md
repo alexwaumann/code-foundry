@@ -65,7 +65,7 @@ code-foundry thread wait 7d10 --for 1h
 
 code-foundry thread reports --created-by $CODE_FOUNDRY_THREAD
 # s-3f9a1c2b7d10  finished  Fix the login redirect  Redirect to ?next after login; PR #41
-code-foundry thread read 7d10 --last 5
+code-foundry thread read 7d10 --limit 5
 ```
 
 If the wait times out (exit 124), wait again. If the status is "needs attention" with a
@@ -193,7 +193,7 @@ relay: a caveat is what you could not get fixed.
 gh pr diff 87 --repo acme/web          # or git diff in the child's worktree (read-only)
 code-foundry thread send --id 5e6f "Review of PR #87: the loader in routes/admin.tsx still uses the old API; switch it and add a test. Push to the same branch." --wait --for 30m
 # thread s-1a2b3c4d5e6f Bump the router: needs attention (finished)
-code-foundry thread read 5e6f --last 10
+code-foundry thread read 5e6f --limit 10
 ```
 
 `send --wait` is for a child you are not subscribed to; a `--notify` child gets `send`

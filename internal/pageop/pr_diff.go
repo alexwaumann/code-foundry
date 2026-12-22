@@ -28,10 +28,10 @@ type prDiff struct{ Deps }
 const diffPartBytes = 1 << 20
 
 func (prDiff) Normalize(a *pageapi.PRDiffArgs) error {
-	if a.Part < 0 || a.Part >= gh.PullRequestDiffMax/diffPartBytes || (a.Part == 0) != (a.Etag == "") {
-		return errors.New("expected the first diff part, or its etag and a later part")
+	if a.Offset < 0 || a.Offset >= gh.PullRequestDiffMax || (a.Offset == 0) != (a.Etag == "") {
+		return errors.New("expected no offset and no etag, or the next and the etag of an earlier diff part")
 	}
-	if raw, err := hex.DecodeString(a.Etag); a.Part > 0 && (err != nil || len(raw) != sha256.Size) {
+	if raw, err := hex.DecodeString(a.Etag); a.Offset > 0 && (err != nil || len(raw) != sha256.Size) {
 		return errors.New("invalid diff etag")
 	}
 	if a.BaseSHA != "" && !gh.IsCommitSHA(a.BaseSHA) {
@@ -46,7 +46,7 @@ func (prDiff) Names(a pageapi.PRDiffArgs) bool { return a.BaseSHA != "" }
 
 func (p prDiff) Read(ctx context.Context, a pageapi.PRDiffArgs) (pageapi.DiffPart, error) {
 	var none pageapi.DiffPart
-	if a.Part == 0 {
+	if a.Offset == 0 {
 		// Also so that the store knows the commits of the patch it fetches.
 		pr, err := p.pullRequestAt(ctx, a.PullRequestRevision)
 		if err != nil {
@@ -70,20 +70,27 @@ func (p prDiff) Read(ctx context.Context, a pageapi.PRDiffArgs) (pageapi.DiffPar
 		return none, errBaseChanged()
 	}
 	patch := []byte(d.GetDiff())
-	// Each part begins at a character, so that each is whole text.
-	etag, start := patchEtag(a.PullRequestTarget, d), runeStart(patch, a.Part*diffPartBytes)
-	if a.Part > 0 && (etag != a.Etag || start >= len(patch)) {
-		return none, pageapi.Errorf(pageapi.Changed, "diff changed or part unavailable, reload the file list")
+	etag, start := patchEtag(a.PullRequestTarget, d), a.Offset
+	if start > 0 && etag != a.Etag {
+		return none, pageapi.Errorf(pageapi.Changed, "diff changed, reload the file list")
 	}
-	end := runeStart(patch, (a.Part+1)*diffPartBytes)
+	if start > len(patch) {
+		return none, pageapi.Errorf(pageapi.Invalid, "the patch has only %d bytes", len(patch))
+	}
+	// Each part ends before a character, so that each is whole text.
+	end := runeStart(patch, start+diffPartBytes)
 	part, cut := textOrBytes(patchMIME, patch[start:end], false)
 	if cut { // its escapes make it too long as text
 		part = pageapi.FileContents{MIME: patchMIME, Contents: patch[start:end]}
 	}
-	return pageapi.DiffPart{
+	out := pageapi.DiffPart{
 		Etag: etag, HeadSHA: d.GetHeadSha(), BaseSHA: d.GetBaseSha(), Truncated: d.GetTruncated(),
-		More: end < len(patch), FileContents: part,
-	}, nil
+		Size: len(patch), FileContents: part,
+	}
+	if end < len(patch) {
+		out.Next = end
+	}
+	return out, nil
 }
 
 // patchMIME is what a patch is.

@@ -68,6 +68,12 @@ export function cursor(after: string | undefined): { start: number; id?: string 
   return { start: Number(start), id };
 }
 
+/** The cursor for what follows the item before start, in a list that changes by itself (afterItem). */
+export const afterItem = (start: number, ...item: string[]) => `${String(start)}.${digest(item.join("\0")).slice(0, 24)}`;
+
+/** A page that the one before does not lead to any more (errMoved). */
+export const moved = () => pageReadFailed("the list is another one since the page before: start again", "changed");
+
 /** One file of a side. The fixtures have two versions of a file: the branch's base and what is there now. */
 function version(files: MockFiles, t: CheckoutTarget, s: DiffSource, path: string): Version {
   if (s.kind === "empty") return {};

@@ -36,7 +36,8 @@ export interface EmberArchiveMessage {
 
 export interface EmberArchivePage {
   messages: readonly EmberArchiveMessage[];
-  nextOffset: number | null;
+  /** The page that follows, null on the last one. */
+  next: string | null;
 }
 
 /** What the daemon prints: times are RFC 3339, and a field it leaves out is empty. */
@@ -45,7 +46,7 @@ interface ResetJSON extends Omit<EmberResetReview, "threadId" | "blockers"> {
   blockers: readonly { title: string; detail: string; threadId?: string }[];
 }
 interface ArchiveJSON { id: string; at?: string; messages: number }
-interface ArchivePageJSON { items: readonly { at?: string; user: boolean; text: string }[]; more: boolean; next?: number }
+interface ArchivePageJSON { items: readonly { at?: string; user: boolean; text: string }[]; more: boolean; next?: string }
 
 const ms = (at: string | undefined) => (at ? Date.parse(at) : 0);
 
@@ -75,10 +76,10 @@ export async function listEmberArchives(): Promise<readonly EmberArchive[]> {
   return items.map((a) => ({ id: a.id, atMs: ms(a.at), messages: a.messages }));
 }
 
-export async function readEmberArchive(id: string, after = 0): Promise<EmberArchivePage> {
-  const page = await command<ArchivePageJSON>("ember.archive.read", { id, after: String(after) });
+export async function readEmberArchive(id: string, after = ""): Promise<EmberArchivePage> {
+  const page = await command<ArchivePageJSON>("ember.archive.read", { id, ...(after && { after }) });
   return {
     messages: page.items.map((m) => ({ atMs: ms(m.at), user: m.user, text: m.text })),
-    nextOffset: page.more && page.next !== undefined ? page.next : null,
+    next: page.next ?? null,
   };
 }

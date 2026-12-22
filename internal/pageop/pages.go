@@ -38,6 +38,13 @@ func checkAfter(after string) error {
 	return nil
 }
 
+// errMoved is a page that the one before does not lead to any more.
+var errMoved = pageapi.Errorf(pageapi.Changed, "the list is another one since the page before: start again")
+
+// afterItem is the cursor for what follows the item at from-1, for a list that changes by itself
+// and is not kept: its id is the last item's, which has to be at its place when it is read on.
+func afterItem(from int, item ...string) string { return cursor(from, digest(item...)) }
+
 // digest is the id of a list that is made of parts.
 func digest(parts ...string) string {
 	sum := sha256.New()

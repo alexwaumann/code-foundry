@@ -24,10 +24,10 @@ beforeEach(() => {
   HTMLElement.prototype.scrollIntoView = vi.fn();
   useEmberStore.setState({ board: { ...new EmberWorld().board(), resetId: latest.id } });
   vi.mocked(listEmberArchives).mockResolvedValue([latest, older]);
-  vi.mocked(readEmberArchive).mockImplementation((id, offset) => Promise.resolve({
-    messages: id === older.id ? [message("From the first chat")] : offset ? [message("Last message")] :
+  vi.mocked(readEmberArchive).mockImplementation((id, after) => Promise.resolve({
+    messages: id === older.id ? [message("From the first chat")] : after ? [message("Last message")] :
       [message(text), { ...message("Ember’s response"), user: false }, ...Array.from({ length: 48 }, () => message("More"))],
-    nextOffset: id === latest.id && !offset ? 50 : null,
+    next: id === latest.id && !after ? "50.latest" : null,
   }));
 });
 
@@ -53,14 +53,15 @@ describe("previous Ember chats", () => {
     expect(list.children[0]?.textContent).toContain("You");
     expect(list.children[1]?.textContent).toContain("Ember");
     expect(list.children).toHaveLength(50);
-    expect(readEmberArchive).toHaveBeenCalledExactlyOnceWith(latest.id, 0);
+    expect(readEmberArchive).toHaveBeenCalledExactlyOnceWith(latest.id, "");
     click("Later messages");
     await screen.findByText("Last message");
     expect(screen.queryByText(text)).toBeNull();
-    expect(readEmberArchive).toHaveBeenLastCalledWith(latest.id, 50);
+    expect(readEmberArchive).toHaveBeenLastCalledWith(latest.id, "50.latest");
+    expect(within(dialog).getByRole("status").textContent).toBe("51–51 of 51");
     click("Earlier messages");
     await screen.findByText(text);
-    expect(readEmberArchive).toHaveBeenLastCalledWith(latest.id, 0);
+    expect(readEmberArchive).toHaveBeenLastCalledWith(latest.id, "");
     click("Back to Ember");
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(command).not.toHaveBeenCalled();
@@ -78,9 +79,9 @@ describe("previous Ember chats", () => {
     fireEvent.keyDown(await screen.findByRole("combobox", { name: "Archived chat" }), { key: "Enter" });
     fireEvent.click(await screen.findByRole("option", { name: /1 message$/ }));
     await screen.findByText("From the first chat");
-    expect(readEmberArchive).toHaveBeenLastCalledWith(older.id, 0);
+    expect(readEmberArchive).toHaveBeenLastCalledWith(older.id, "");
     await act(async () => {
-      finish({ messages: [message("Wrong chat")], nextOffset: null });
+      finish({ messages: [message("Wrong chat")], next: null });
       await pending;
     });
     expect(screen.queryByText("Wrong chat")).toBeNull();

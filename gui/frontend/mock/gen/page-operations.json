@@ -547,8 +547,9 @@
           "type": "number"
         },
         {
-          "name": "first",
-          "type": "number"
+          "name": "before",
+          "type": "number",
+          "optional": true
         }
       ]
     },
@@ -1683,8 +1684,13 @@
           "type": "boolean"
         },
         {
-          "name": "more",
-          "type": "boolean"
+          "name": "size",
+          "type": "number"
+        },
+        {
+          "name": "next",
+          "type": "number",
+          "optional": true
         },
         {
           "name": "mime",
@@ -1831,7 +1837,7 @@
         },
         {
           "name": "next",
-          "type": "number",
+          "type": "string",
           "optional": true
         }
       ]
@@ -3362,6 +3368,10 @@
         {
           "name": "text",
           "type": "string"
+        },
+        {
+          "name": "truncated",
+          "type": "boolean"
         }
       ]
     },
@@ -3476,6 +3486,11 @@
         {
           "name": "more",
           "type": "boolean"
+        },
+        {
+          "name": "next",
+          "type": "string",
+          "optional": true
         }
       ]
     },
@@ -7152,6 +7167,11 @@
           "type": "boolean"
         },
         {
+          "name": "next",
+          "type": "string",
+          "optional": true
+        },
+        {
           "name": "total",
           "type": "number"
         }
@@ -7413,6 +7433,11 @@
           "type": "number"
         },
         {
+          "name": "before",
+          "type": "number",
+          "optional": true
+        },
+        {
           "name": "total",
           "type": "number"
         }
@@ -7444,15 +7469,7 @@
         },
         {
           "name": "lines",
-          "type": "TextLineMatch[]"
-        },
-        {
-          "name": "lineCount",
-          "type": "number"
-        },
-        {
-          "name": "lineCountCapped",
-          "type": "boolean"
+          "type": "TextLineMatches"
         }
       ]
     },
@@ -7477,6 +7494,24 @@
         {
           "name": "cutEnd",
           "type": "boolean"
+        }
+      ]
+    },
+    "TextLineMatches": {
+      "fields": [
+        {
+          "name": "items",
+          "type": "TextLineMatch[]"
+        },
+        {
+          "name": "more",
+          "type": "boolean"
+        },
+        {
+          "name": "total",
+          "type": "number",
+          "optional": true,
+          "empty": true
         }
       ]
     },

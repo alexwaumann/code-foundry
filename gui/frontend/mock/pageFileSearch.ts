@@ -10,6 +10,7 @@ import { listDirectories, listSkills, resolveSources, searchFiles, sourceEntries
 import { checkPageRead, cleanAbs, pageRefused, resolveReadPath } from "./fsRules";
 import { MAX_WORDS, words as fuzzyWords } from "./fuzzy";
 import { suggestIncludeIgnored } from "./includeIgnored";
+import { afterItem, cursor, moved } from "./gitCompare";
 import { goQuote } from "./invoke";
 import { limited } from "./pageOwnReads";
 import { probe } from "./pageFiles";
@@ -73,10 +74,13 @@ export const fileSearchReads: Readonly<Record<string, Answer>> = {
           break;
         }
         out.items.push({
-          projectId: f.projectId ?? "", checkout: f.checkout ?? "", path: f.path ?? "", ignored: f.ignored ?? false, lineCount: f.lineCount ?? 0, lineCountCapped: f.lineCountCapped ?? false,
-          lines: shown.map((l) => ({
-            line: l.line ?? 0, text: l.text ?? "", ranges: (l.ranges ?? []).map((r) => ({ start: r.start ?? 0, end: r.end ?? 0 })), cutStart: l.cutStart ?? false, cutEnd: l.cutEnd ?? false,
-          })),
+          projectId: f.projectId ?? "", checkout: f.checkout ?? "", path: f.path ?? "", ignored: f.ignored ?? false,
+          lines: {
+            items: shown.map((l) => ({
+              line: l.line ?? 0, text: l.text ?? "", ranges: (l.ranges ?? []).map((r) => ({ start: r.start ?? 0, end: r.end ?? 0 })), cutStart: l.cutStart ?? false, cutEnd: l.cutEnd ?? false,
+            })),
+            more: !!f.lineCountCapped || shown.length < (f.lineCount ?? 0), ...(!f.lineCountCapped && { total: f.lineCount ?? 0 }),
+          },
         });
         lines += shown.length;
         out.more = shown.length < all.length;
@@ -90,11 +94,11 @@ export const fileSearchReads: Readonly<Record<string, Answer>> = {
     return out;
   },
   "file.infer": ({ world, args }) => {
-    const { checkouts, path, offset = 0 } = args as unknown as ReadTypes["file.infer"][0];
+    const { checkouts, path, after } = args as unknown as ReadTypes["file.infer"][0];
     if (!path || path === "." || path.startsWith("/") || path.startsWith("~/") || cleanAbs(`/${path}`) !== `/${path}` || path.split("/").includes("..")) {
       throw pageReadRefused("path is not the plain relative path of a file");
     }
-    if (offset < 0) throw pageReadRefused("offset is not negative");
+    const { start } = cursor(after);
     checkCheckouts(checkouts);
     let named: SearchSource[];
     try {
@@ -112,7 +116,10 @@ export const fileSearchReads: Readonly<Record<string, Answer>> = {
         matches.push({ projectId: src.project.id, checkout: src.checkout, path: f.path, ignored: f.ignored });
       }
     }
-    return { items: matches.slice(offset, offset + 50), more: matches.length > offset + 50 };
+    const next = (at: number) => afterItem(at, matches[at - 1]?.checkout ?? "", matches[at - 1]?.path ?? "");
+    if (start && next(start) !== after) throw moved();
+    const more = matches.length > start + 50;
+    return { items: matches.slice(start, start + 50), more, ...(more && { next: next(start + 50) }) };
   },
   "file.directories": ({ world, args }) => {
     const { prefix } = args as unknown as ReadTypes["file.directories"][0];

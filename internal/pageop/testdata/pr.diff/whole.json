@@ -1,1 +1,1 @@
-{"etag":"a74b2b8d35e015272a36e1a196be92ef4b25508b9edc287b882a5800c960e8d7","headSha":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","baseSha":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","truncated":false,"more":false,"mime":"text/x-diff","text":"diff --git a/a b/a\n-<a>\n+é\n"}
+{"etag":"a74b2b8d35e015272a36e1a196be92ef4b25508b9edc287b882a5800c960e8d7","headSha":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","baseSha":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","truncated":false,"size":28,"mime":"text/x-diff","text":"diff --git a/a b/a\n-<a>\n+é\n"}

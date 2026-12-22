@@ -26,7 +26,7 @@ Ember is the user's resident agent, with a board of tasks and a thread to work o
 | "ember.task.version.file" | `{ id, version, path }` | no | `base` and `head` of one file. |
 | "ember.recall" | `{ query?, from?, to?, limit?, after? }` or `{ around }` | no | `items`: messages, replies, tasks and reports that have all words of the query; `more`, and `next` to give as `after`. |
 | "ember.archive.list" | `{}` | yes | `items`: chats from before a reset. |
-| "ember.archive.read" | `{ id, after? }` | no | 50 messages as `items`; `more`, and `next` to give as `after` unless they are the last. |
+| "ember.archive.read" | `{ id, after? }` | no | 50 messages as `items`; `more`, and `next` to give as `after`. |
 | "ember.reset.review" | `{}` | no | What a reset would clear, and its `blockers`. Only the user resets Ember, in Settings. |
 
 - The board is kept when Ember is off. `enabled` of "ember.status" says which it is.

@@ -18,6 +18,12 @@ const DefaultWorkers = 4
 // MaxOutput caps Op.Output; the tail is kept.
 const MaxOutput = 64 << 10
 
+// truncated begins an output that was cut to its tail.
+const truncated = "…(truncated)\n"
+
+// Truncated says whether output, an Op's, is only the end of what there was.
+func Truncated(output string) bool { return strings.HasPrefix(output, truncated) }
+
 // ExecutorOptions configures NewExecutor.
 type ExecutorOptions struct {
 	// Journal records the operations. Required.
@@ -240,7 +246,7 @@ func (x *Run) Note(format string, a ...any) {
 func (x *Run) output() string {
 	s := x.out.String()
 	if len(s) > MaxOutput {
-		s = "…(truncated)\n" + strings.ToValidUTF8(s[len(s)-MaxOutput:], "")
+		s = truncated + strings.ToValidUTF8(s[len(s)-MaxOutput:], "")
 	}
 	return s
 }

@@ -87,14 +87,15 @@ func (TerminalKind) Values() []string {
 type TerminalTextArgs struct {
 	TerminalTarget
 	Rows   int  `json:"rows,omitempty" min:"1" doc:"The newest rows, this many. As many as its screen has if left out, and never more than 5000, or fewer in a very wide terminal."`
-	Before int  `json:"before,omitempty" min:"1" doc:"Only rows before this one: the start of what you have, to read further back."`
+	Before int  `json:"before,omitempty" min:"1" doc:"before of a part: the rows before it. Without it you get the newest."`
 	Unwrap bool `json:"unwrap,omitempty" doc:"Joins the rows of a line that was too long for the terminal, so that a path or a message is in one piece."`
 }
 
 // TerminalRows is terminal.text's result.
 type TerminalRows struct {
-	Text  string `json:"text" doc:"A line for each row, without colors, the spaces after its end and the empty rows at the bottom. The program can have printed a secret here. It can be \"\"."`
-	Start int    `json:"start" doc:"The first row that text is of, from 0 for the oldest that the terminal keeps. Above it are rows to read with before."`
-	End   int    `json:"end" doc:"The row after the last one."`
-	Total int    `json:"total" doc:"How many rows it keeps, its screen among them. Rows get other numbers when old ones are dropped, the terminal is cleared or it gets another width."`
+	Text   string `json:"text" doc:"A line for each row, without colors, the spaces after its end and the empty rows at the bottom. The program can have printed a secret here. It can be \"\"."`
+	Start  int    `json:"start" doc:"The first row that text is of, from 0 for the oldest that the terminal keeps."`
+	End    int    `json:"end" doc:"The row after the last one."`
+	Before int    `json:"before,omitempty" doc:"There are rows above these: give it as before to read them. Left out when there are none."`
+	Total  int    `json:"total" doc:"How many rows it keeps, its screen among them. Rows get other numbers when old ones are dropped, the terminal is cleared or it gets another width."`
 }

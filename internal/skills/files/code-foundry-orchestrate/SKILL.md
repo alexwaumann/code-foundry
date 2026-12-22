@@ -85,7 +85,7 @@ ones you create stay out of it: they are yours to answer.
    restarts, interrupts, following up from a wake turn (never `send --wait` there).
 3. **Collect.** `code-foundry thread reports --created-by $CODE_FOUNDRY_THREAD` prints one
    line per child (`finished`: its turn ended, with the head of its last message; `-`: not
-   yet). `thread read <id>` prints its last 20 items (`--after <next>` reads on); answer with the line
+   yet). `thread read <id>` prints its last 20 items (`--before` and `--after` read on); answer with the line
    `thread wait` prints.
 4. **Check the batch before the roll-up**: for each pair of branches that touch one
    file, whether they fit together (`reference/patterns.md` §8: pairwise `git merge-tree`,

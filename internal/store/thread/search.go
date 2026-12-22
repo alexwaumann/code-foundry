@@ -106,7 +106,7 @@ type SearchGroup struct {
 type SearchHit struct {
 	ThreadID string
 	ItemID   string
-	// Ordinal is the item's in ThreadID's log (thread.read --after <ordinal-1> --last 1
+	// Ordinal is the item's in ThreadID's log (thread.read --after <ordinal-1> --limit 1
 	// reads it; a fork's copy has its own).
 	Ordinal int64
 	Kind    ItemKind

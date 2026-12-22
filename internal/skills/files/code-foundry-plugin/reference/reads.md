@@ -159,15 +159,16 @@ a thread in it next ends a turn. A read always looks.
 | "terminal.list", "terminal.get" | `{}`, `{ id }` | What each terminal belongs to, its folder, size and `state`, and whether a command runs (`busy`). Which command is left out: it can hold a secret. |
 | "terminal.text" | `{ id, rows?, before?, unwrap? }` | What a terminal shows, as plain text. |
 | "git.operations", "git.operation.get" | `{ project?, worktree? }`, `{ id }` | The app's fetches, pulls, pushes and pull requests that run, and the last that ended in each checkout, with `summary`, which says why one failed. |
-| "git.operation.output" | `{ id }` | The commands it ran and what they printed. |
+| "git.operation.output" | `{ id }` | The commands it ran and what they printed; `truncated` if only the end is kept. |
 | "editor.list", "editor.icon" | `{}`, `{ bundle }` | The installed editors, and the icon of one. These two cannot be watched. |
 
 A list never has output. The two texts come with their newest part, at most about ten times a
-second while something prints. To show more, read the part before `start`:
+second while something prints. `before` is there while there is something
+earlier: give it back to read that.
 
 ```js
 const stop = cfView.watch("terminal.text", { id, rows: 200, unwrap: true }, r => r.ok && show(r.data))
-const older = await cfView.read("terminal.text", { id, rows: 200, before: data.start, unwrap: true })
+const older = await cfView.read("terminal.text", { id, rows: 200, before: data.before, unwrap: true })
 ```
 
 Watching a terminal never resizes it or keeps it open. Its `start` is a row number and moves once

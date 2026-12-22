@@ -18,21 +18,20 @@ const sameCommit = (a = "", b = "") => a.toLowerCase() === b.toLowerCase();
 export async function readPullRequestDiff({ repo, number, headSha, baseSha }: PullRequestDiffTarget, { signal }: CallOptions = {}) {
   const decoder = new TextDecoder();
   let text = "";
-  let etag: string | undefined;
-  for (let part = 0; part < 4; part++) {
+  let next: { offset: number; etag: string } | undefined;
+  for (;;) {
     signal?.throwIfAborted();
-    const result = await client.read("pr.diff", { repo, number, headSha, ...(baseSha && { baseSha }), part, etag }, { signal });
+    const result = await client.read("pr.diff", { repo, number, headSha, ...(baseSha && { baseSha }), ...next }, { signal });
     if (!result.ok) throw new Failure(result.error, result.code);
     const data = result.data;
-    if (!data.etag || (etag && etag !== data.etag) || !sameCommit(data.headSha, headSha) || (baseSha && !sameCommit(data.baseSha, baseSha))) {
+    if (!data.etag || (next && next.etag !== data.etag) || !sameCommit(data.headSha, headSha) || (baseSha && !sameCommit(data.baseSha, baseSha))) {
       throw new Failure("Diff changed while reading. Try again.", "changed");
     }
-    etag = data.etag;
     // Each part begins at a character: one of bytes, where its text was not valid, decodes alone.
     text += data.text ?? decoder.decode(bytes(data.contents ?? ""));
-    if (!data.more) return { text, headSha: data.headSha, baseSha: data.baseSha, truncated: data.truncated };
+    if (!data.next) return { text, headSha: data.headSha, baseSha: data.baseSha, truncated: data.truncated };
+    next = { offset: data.next, etag: data.etag };
   }
-  throw new Failure("Diff exceeds the host limit", "too-large");
 }
 
 /** A file from the head repository. Check `exists`, `binary` and `truncated` before expanding context. */

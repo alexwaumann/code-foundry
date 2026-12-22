@@ -237,16 +237,16 @@ const file = await cfView.read("pr.file", { ...target, path }, { signal })
 if (!file.ok) showError(file.error)
 else if (file.data.exists && !file.data.binary && !file.data.truncated) showSource(file.data.text)
 
-let etag, patch = ""
-for (let part = 0, more = true; more; part++) {
-  const { ok, error, data } = await cfView.read("pr.diff", { ...target, baseSha, part, etag }, { signal })
+let etag, offset = 0, patch = ""
+do {
+  const { ok, error, data } = await cfView.read("pr.diff", { ...target, baseSha, offset, etag }, { signal })
   if (!ok) return showError(error) // also when the head or the base moved meanwhile
   patch += data.text ?? atob(data.contents)
-  ;({ etag, more } = data)
-}
+  ;({ etag, next: offset } = data)
+} while (offset !== undefined)
 ```
 
-Of "pr.diff" pass the first part's `etag` and increment `part` from 1 while `more` is true.
+Of "pr.diff" give `next` back as `offset`, with the first part's `etag`, until there is none.
 Each part has its `text`, or its bytes in base64 `contents` where they are not
 text; each begins at a character, so the parts put together are the patch.
 The host caps patches at 4 MiB and files at 1 MiB. "pr.file"

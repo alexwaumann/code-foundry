@@ -98,7 +98,7 @@ func writeThreadConventions(w io.Writer) {
 	p("  from another thread says which it carries: answer a wanted one once, with the answer; never confirm the others.")
 	p("- A timer wakes you on a schedule: `thread subscribe --every 30m` (at least 1m) or `--at 2h` (or an RFC 3339")
 	p("  time) sends a `Timer sub-… fired` wake; `thread unsubscribe --timers` ends them. Check on slow work this way.")
-	p("- `code-foundry thread read <id>` prints a thread's last items; `--after <next>` (from `--json`) reads on.")
+	p("- `code-foundry thread read <id>` prints a thread's last items; `--after <mark>` (from `--json`) prints what came since.")
 	p("  `thread get <id>` has its status, brief, labels and report.")
 	p("- `thread list` leaves archived threads out (`--archived`, `--all`) and shows the 50 most recently active (`--limit`).")
 	p("- Your children: `code-foundry thread list --created-by $%s`, and their reports in one call:", paths.EnvThread)

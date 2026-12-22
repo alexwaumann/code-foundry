@@ -88,7 +88,7 @@ func (gitOperationOutput) Normalize(a *pageapi.GitOperationTarget) error {
 
 func (p gitOperationOutput) Read(_ context.Context, a pageapi.GitOperationTarget) (pageapi.GitOperationLog, error) {
 	o, err := p.operation(a.ID)
-	return pageapi.GitOperationLog{Text: o.Output}, err
+	return pageapi.GitOperationLog{Text: o.Output, Truncated: operation.Truncated(o.Output)}, err
 }
 
 func (p gitOperationOutput) Changes(a pageapi.GitOperationTarget) []plugin.Change {

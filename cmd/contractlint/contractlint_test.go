@@ -187,12 +187,37 @@ func TestRules(t *testing.T) {
 			`GetThingResponse is named for the call that gives it; name it for what it is, like PullRequest (type-name)`,
 			`the operation "thing.getIt" is not words separated by dots; write it like pr.review.request (operation-name)`,
 		}},
+		"paged right": {declare: []func(*loader){
+			read[afterArgs, listPage]("thing.list"), read[afterArgs, nestedPage]("thing.closed"), read[offsetArgs, textPart]("thing.read"),
+			read[beforeArgs, textBack]("thing.output"), read[pageapi.None, goodPage]("thing.search"),
+			verbOf("thing.wait", reflect.TypeFor[result](), command.ArgSpec{Name: "after", Type: command.String}),
+		}},
+		"paged another way": {declare: []func(*loader){
+			read[pageapi.None, listPage]("thing.list"), read[pageapi.None, nestedPage]("thing.closed"), read[afterArgs, goodPage]("thing.search"),
+			read[offsetArgs, goodPage]("thing.browse"), read[offsetArgs, textEnd]("thing.read"), read[partArgs, textPart]("thing.diff"),
+			read[pageapi.None, textBack]("thing.output"), read[cursorArgs, listPage]("thing.log"), read[afterArgs, numberedPage]("thing.history"),
+			verbOf("thing.print", reflect.TypeFor[goodPage](), command.ArgSpec{Name: "last", Type: command.Int}),
+		}, want: []string{
+			`thing.browse takes offset for a list, which can change between two pages; take after, and give next (paging)`,
+			`thing.closed gives next and does not take it back; add after, a text (paging)`,
+			`thing.diff gives next and does not take it back; add offset, a number (paging)`,
+			`thing.diff takes part, which is another way to page; a list goes on with after, and one text or file with offset (paging)`,
+			`thing.history gives next as a number, and a list's is a text; a place in a list moves when the list changes (paging)`,
+			`thing.list gives next and does not take it back; add after, a text (paging)`,
+			`thing.log gives next and does not take it back; add after, a text (paging)`,
+			`thing.log takes cursor, which is another way to page; a list goes on with after, and one text or file with offset (paging)`,
+			`thing.output gives before and does not take it back; add before, a number (paging)`,
+			`thing.print takes last, which is another way to page; a list goes on with after, and one text or file with offset (paging)`,
+			`thing.read takes offset and does not give the next one; add next, left out at the end (paging)`,
+			`thing.search takes after and does not give the next one; add next, left out at the end (paging)`,
+		}},
 		"lists": {declare: []func(*loader){
-			read[pageapi.None, cut]("thing.get"), read[pageapi.None, silent]("thing.search"), read[pageapi.None, counted]("thing.match"), read[pageapi.None, paged]("thing.list"), read[pageapi.None, part]("thing.read"),
-			read[pageapi.None, bothWays]("thing.log"), read[pageapi.None, bothWaysWrong]("thing.history"),
+			read[pageapi.None, cut]("thing.get"), read[pageapi.None, silent]("thing.search"), read[pageapi.None, counted]("thing.match"), read[afterArgs, paged]("thing.list"), read[pageapi.None, part]("thing.read"),
+			read[bothArgs, bothWays]("thing.log"), read[bothArgs, bothWaysWrong]("thing.history"),
 		}, want: []string{
 			`bothWaysWrong is read both ways, and its before and after say where there are more; leave out more and next (list-items)`,
 			`bothWaysWrong: the list entries can be cut short; name it items (list-items)`,
+			`counted: the list lines ends at some number and does not say when it did; give it as {items, more, total} (list-cut)`,
 			`cut: checksTruncated is another word for more; give the list as {items, more, total} (list-cut)`,
 			`cut: mineTotal is another word for total; give the list as {items, more, total} (list-cut)`,
 			`cut: the list labels is left out when it is empty; take omitempty away and give [] instead (list-absent)`,
@@ -406,6 +431,63 @@ type bothWaysWrong struct {
 	Earlier bool     `json:"earlier"`
 	Before  string   `json:"before,omitempty"`
 	More    bool     `json:"more"`
+}
+
+type listPage struct {
+	Items []string `json:"items"`
+	More  bool     `json:"more"`
+	Next  string   `json:"next,omitempty"`
+}
+
+type numberedPage struct {
+	Items []string `json:"items"`
+	More  bool     `json:"more"`
+	Next  int      `json:"next,omitempty"`
+}
+
+type nestedPage struct {
+	Unseen int      `json:"unseen"`
+	Closed listPage `json:"closed"`
+}
+
+type textPart struct {
+	Text string `json:"text"`
+	Next int64  `json:"next,omitempty"`
+}
+
+type textEnd struct {
+	Text string `json:"text"`
+	Size int64  `json:"size"`
+}
+
+type textBack struct {
+	Text   string `json:"text"`
+	Before int    `json:"before,omitempty"`
+}
+
+type afterArgs struct {
+	After string `json:"after,omitempty"`
+}
+
+type bothArgs struct {
+	Before string `json:"before,omitempty"`
+	After  string `json:"after,omitempty"`
+}
+
+type beforeArgs struct {
+	Before int `json:"before,omitempty"`
+}
+
+type offsetArgs struct {
+	Offset int64 `json:"offset,omitempty"`
+}
+
+type partArgs struct {
+	Part int `json:"part,omitempty"`
+}
+
+type cursorArgs struct {
+	Cursor string `json:"cursor,omitempty"`
 }
 
 // part is one blob, which says truncated.

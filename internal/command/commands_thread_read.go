@@ -16,13 +16,15 @@ import (
 // another thread. The daemon pages (ListThreadItemsRequest.query), so a long
 // conversation is not sent whole. A separate command rather than thread.items with more
 // args: its defaults differ (the last 20 items, not all) and so does its JSON (a page
-// with next, not the snapshot with pending requests and agents).
+// with before and after).
 
-// ThreadReadPage is thread.read's --json: the items it printed, and where to read on.
+// ThreadReadPage is thread.read's --json: the items it printed, and where to read on. Like
+// thread.transcript it is read both ways.
 type ThreadReadPage struct {
-	Items []pageapi.TranscriptItem `json:"items"`
-	More  bool                     `json:"more" doc:"More items match after these (only with after and last): give next as after to read them."`
-	Next  string                   `json:"next,omitempty" doc:"Give it as after to read on: the id of the last item, or of the last one before a text still streaming (which the next read gives again, whole by then). Left out when there is nothing to read after."`
+	Items  []pageapi.TranscriptItem `json:"items"`
+	Before string                   `json:"before,omitempty" doc:"More items match before these: give it as before to read them. Left out when there are none, and on a page without items."`
+	After  string                   `json:"after,omitempty" doc:"More items match after these: give it as after to read them. Left out when there are none, and on a page without items."`
+	Mark   string                   `json:"mark,omitempty" doc:"Where these end: give it as after later, for what the thread said since. A text that was still being written comes again then, whole. Left out when there is nothing to read after."`
 }
 
 // ThreadItemRoles are thread.read's role values.
@@ -44,25 +46,29 @@ func threadRead(b ThreadBackend, idArg ArgSpec) Command {
 		NoPalette: true,
 		ReadOnly:  true,
 		Title:     "Read Thread",
-		Description: "Print a thread's latest items as a readable log, like thread.items: the last 20, or with after the ones " +
-			"after an item (oldest first, at most last). --json: {items, more, next}.",
+		Description: "Print a thread's latest items as a log, like thread.items, or those before or after an item. " +
+			"--json: {items, before, after, mark}.",
 		Category:     "Thread",
 		NoKeybinding: true,
 		Args: []ArgSpec{
 			idArg,
-			{Name: "last", Type: Int, Default: "20", Description: "How many items: the last ones, or with after the first ones after it (0: all)"},
-			{Name: "after", Type: String, Description: "Only items after this one: an item id (next of a previous read) or its ordinal (#N in the log)"},
-			{Name: "role", Type: Enum, Enum: ThreadItemRoles, Description: "Only items of this role: user, assistant (Claude's text), tool (calls, permission requests, questions), note, or wake"},
-			{Name: "full", Type: Bool, Description: "Print whole texts, tool inputs and outputs instead of one line each"},
+			{Name: "limit", Type: Int, Default: "20", Description: "How many: the last, or after one the first (0: all)"},
+			{Name: "before", Type: String, Description: "Only items before this one: its id, ordinal (#N in the log) or before of a previous read"},
+			{Name: "after", Type: String, Description: "Only items after this one, given alike (after or mark of a previous read)"},
+			{Name: "role", Type: Enum, Enum: ThreadItemRoles, Description: "Only of this role: assistant is Claude's text; tool is calls, permission requests, questions"},
+			{Name: "full", Type: Bool, Description: "Whole texts, tool inputs and outputs, not one line each"},
 		},
 		When: hasThread,
 		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-			if a.Int("last") < 0 {
-				return Result{}, InvalidArg("last", "last must be 0 (all) or more, not %d", a.Int("last"))
+			if a.Int("limit") < 0 {
+				return Result{}, InvalidArg("limit", "limit must be 0 (all) or more, not %d", a.Int("limit"))
 			}
-			id, since := a.String("id"), a.String("after")
+			id, since, before := a.String("id"), a.String("after"), a.String("before")
+			if since != "" && before != "" {
+				return Result{}, InvalidArg("before", "give before or after, not both")
+			}
 			res, err := b.ListItems(ctx, connect.NewRequest(&v1.ListThreadItemsRequest{ThreadId: id, Query: &v1.ThreadItemsQuery{
-				Last: int32(a.Int("last")), Since: since, Role: threadItemRoles[a.String("role")],
+				Last: int32(a.Int("limit")), Since: since, Before: before, Role: threadItemRoles[a.String("role")],
 			}}))
 			if gone, ok := removedFrom(err); ok {
 				return Result{}, removedError(gone, "") // like thread.get and thread.wait
@@ -72,13 +78,25 @@ func threadRead(b ThreadBackend, idArg ArgSpec) Command {
 			}
 			p := res.Msg.GetPage()
 			msg := FormatThreadItems(&v1.ThreadItemsSnapshot{ThreadId: id, Items: p.GetItems()}, a.Bool("full"))
+			page := ThreadReadPage{Items: []pageapi.TranscriptItem{}, Before: p.GetBefore(), Mark: p.GetNextSince()}
+			if n := len(p.GetItems()); n > 0 && p.GetMore() {
+				// The mark can be since itself, when all of these are still being written.
+				if page.After = page.Mark; page.After == since {
+					page.After = p.GetItems()[n-1].GetId()
+				}
+			}
 			switch {
 			case len(p.GetItems()) == 0 && since != "":
 				msg = "(nothing after " + since + " yet)"
-			case p.GetMore():
-				msg += fmt.Sprintf("\n(more: --after %s reads on)", p.GetNextSince())
+			case len(p.GetItems()) == 0 && before != "":
+				msg = "(nothing before " + before + ")"
 			}
-			page := ThreadReadPage{Items: []pageapi.TranscriptItem{}, More: p.GetMore(), Next: p.GetNextSince()}
+			if page.Before != "" && since == "" {
+				msg = fmt.Sprintf("(earlier: --before %s)\n", page.Before) + msg
+			}
+			if page.After != "" && before == "" {
+				msg += fmt.Sprintf("\n(more: --after %s reads on)", page.After)
+			}
 			for _, it := range p.GetItems() {
 				page.Items = append(page.Items, publicrecord.Item(it, a.Bool("full")))
 			}

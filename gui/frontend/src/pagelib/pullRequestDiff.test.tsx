@@ -14,13 +14,13 @@ async function openPage() {
   await import("./code/patchFiles");
   const page = { ...sdk, base: sha("0"), files: {} as Record<string, object>, truncated: false, patch, fail: null as string | null, code: undefined as string | undefined };
   sdk.post.mockImplementation((data) => {
-    const { type, id, command, args } = data as { type: string; id: number; command: string; args: { headSha: string; baseSha?: string; part: number; path: string } };
+    const { type, id, command, args } = data as { type: string; id: number; command: string; args: { headSha: string; baseSha?: string; offset?: number; path: string } };
     if (type !== "cf:view:read") return;
     const bytes = new TextEncoder().encode(page.patch(args.headSha[0] ?? ""));
     // The first part is text up to the é, and the second has its bytes.
     const cut = bytes.indexOf(0xc3);
-    const of = args.part === 0 ? { text: new TextDecoder().decode(bytes.slice(0, cut)) } : { contents: btoa(String.fromCharCode(...bytes.slice(cut))) };
-    const read = command === "pr.file" ? page.files[args.path] : { etag: args.headSha, headSha: args.headSha, baseSha: page.base, truncated: page.truncated, more: args.part === 0, ...of };
+    const of = !args.offset ? { text: new TextDecoder().decode(bytes.slice(0, cut)), next: cut } : { contents: btoa(String.fromCharCode(...bytes.slice(cut))) };
+    const read = command === "pr.file" ? page.files[args.path] : { etag: args.headSha, headSha: args.headSha, baseSha: page.base, truncated: page.truncated, size: bytes.length, ...of };
     setTimeout(() => { sdk.deliver("response", { id, result: page.fail ? { ok: false, error: page.fail, code: page.code } : { ok: true, asked: false, exitCode: 0, message: "", data: read } }); });
   });
   sdk.deliver("snapshot", snap);
@@ -67,9 +67,9 @@ describe("usePullRequestDiff", () => {
     expect(result.current.data).toBeUndefined();
     await soon(() => { expect(result.current.data).toMatchObject({ headSha: sha("1"), baseSha: sha("d") }); });
     expect(result.current.data?.files[0]?.patch).toContain("+rebased\n");
-    expect(page.sent("read").map(({ args }) => args)).toMatchObject([
-      { ...at(sha("0")), part: 0 }, { ...at(sha("0")), part: 1, etag: sha("1") },
-      { ...at(sha("d")), part: 0 }, { ...at(sha("d")), part: 1, etag: sha("1") },
+    expect(page.sent("read").map(({ args }) => args)).toEqual([
+      at(sha("0")), { ...at(sha("0")), offset: 60, etag: sha("1") },
+      at(sha("d")), { ...at(sha("d")), offset: 60, etag: sha("1") },
     ]);
   });
 

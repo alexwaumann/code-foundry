@@ -38,6 +38,11 @@ To update one: load `/cf/v1/bridge.js` (a self-contained page: first line
 | `thread.transcript`'s `earlier`, `later` and `revision`, and `before: items[0].id` | `before` and `after`, there when there are more that way: give either back under the same name. `etag` |
 | `thread.transcript`'s `agent`: a subagent's `toolUseId` | its `id` in `thread.agents`, as `thread.usage` takes it |
 | `thread.item`'s `itemId`, `projectIds` of `thread.search` and `thread.prompts`, `thread.attachment`'s `mimeType`, `part` and `more` | `item`, `projects`, `mime`, `offset` and `next` (a byte offset, as `backdrop.read` has) |
+| `pr.diff`'s `part` and `more` | `offset` and `next`, with the `etag` of the first part |
+| `action.run.output`'s `first`, and `before: data.start` there and in `terminal.text` | `before`, there when there is something earlier: give it back as `before` |
+| `skill.search`'s and `file.infer`'s `offset`; `ember.archive.read`'s `next`, a number | `after`: `next` of the page before, a text |
+| `file.match.text`'s `lines`, `lineCount`, `lineCountCapped` | `lines`: `{items, more, total}`, without `total` above 999 |
+| `cf.run("thread.read")`'s `last`, `more` and `next` | `limit`; `before` and `after`, there when there are more that way, and `mark`, to give as `after` later for what is new |
 | `thread.search`'s `threads` and `groups` lists, `totalHits`, `totalThreads`, `truncated` | `threads` and `groups` are `{items, more, total}`, a group's hits its `items`; `groups.hitCount` counts the hits in all groups; `partial` |
 | A setting's `value` in `settings.get`, `defaultValue`, `dependsOnValue` and an option's `value` in `settings.schema`: text such as `"true"`, `"14"` or `"a, b"` | JSON by the setting's `type`: `true`, `14`, `["a", "b"]` (type `list`). A hidden one has no `value`. `min` and `max` only for an `int`. `dictation.other_audio` is `do-nothing`, not `do_nothing` |
 | A tool's `isError`, a turn's `isError`, `snoozeEvent.since`, Ember's `doneAt`, a search's `finishedAt`, a project's `githubSlug` | `status` `failed`, `failed`, `snoozedAt`, `endedAt`, `endedAt`, `repo` |

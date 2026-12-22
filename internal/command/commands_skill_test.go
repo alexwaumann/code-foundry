@@ -6,18 +6,22 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/api"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
 	"github.com/alexwaumann/code-foundry/internal/db/dbtest"
+	"github.com/alexwaumann/code-foundry/internal/pageop/pageoptest"
 	"github.com/alexwaumann/code-foundry/internal/store/skill"
 	"github.com/alexwaumann/code-foundry/internal/store/skill/marketplace/marketplacetest"
 	"github.com/alexwaumann/code-foundry/internal/store/skill/skilltest"
 	"github.com/alexwaumann/code-foundry/internal/termlabel"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 type skillFixture struct {
@@ -32,9 +36,15 @@ type skillFixture struct {
 // marketplace and a fake claude (enterprise-data 1.4.0 installable).
 func newSkillFixture(t *testing.T) skillFixture {
 	t.Helper()
+	return skillFixtureOf(t, skilltest.Marketplace{Name: "ai-marketplace", Source: "github", Repo: "acme/ai-marketplace", InstallLocation: marketplacetest.Checkout(t)})
+}
+
+// skillFixtureOf is newSkillFixture with these marketplaces.
+func skillFixtureOf(t *testing.T, marketplaces ...skilltest.Marketplace) skillFixture {
+	t.Helper()
 	f := skillFixture{reg: newRegistry(), claude: skilltest.New(), term: &commandtest.Terminal{},
 		skillsDir: filepath.Join(t.TempDir(), "skills")}
-	f.claude.Set([]skilltest.Marketplace{{Name: "ai-marketplace", Source: "github", Repo: "acme/ai-marketplace", InstallLocation: marketplacetest.Checkout(t)}}, nil)
+	f.claude.Set(marketplaces, nil)
 	f.claude.SetAvailable("enterprise-data@ai-marketplace", "1.4.0")
 	s, err := skill.New(skill.Options{DB: dbtest.Open(t), Claude: f.claude, SkillsDir: f.skillsDir, DisabledDir: filepath.Join(t.TempDir(), "disabled"),
 		Log: slog.New(slog.DiscardHandler), Now: func() time.Time { return time.Date(2026, 10, 20, 12, 0, 0, 0, time.UTC) }})
@@ -50,6 +60,9 @@ func newSkillFixture(t *testing.T) skillFixture {
 	if err := command.RegisterSkill(f.reg, command.SkillDeps{Skills: s, Terminal: f.term, Project: project, Thread: thread}); err != nil {
 		t.Fatal(err)
 	}
+	d := pageoptest.Deps()
+	d.Skill = api.NewSkill(s)
+	f.reg.SetData(pageData(t, d))
 	return f
 }
 
@@ -74,7 +87,7 @@ func TestSkillCommands(t *testing.T) {
 				"enterprise-data  plugin (2 skills)  enterprise  1.4.0     -          Data Platform  Query the data warehouse and its catalog.\n" +
 				"marketplace ai-marketplace (acme/ai-marketplace): 4 plugin(s), 3 skill(s), read"},
 		{name: "browse filtered and limited", cmd: "skill.browse", args: map[string]string{"kind": "skill", "tier": "enterprise", "limit": "1"},
-			wantMsg: "1 of 2 shown (--limit or --offset shows more)"},
+			wantMsg: "1 of 2 shown (more: --after 1."},
 		{name: "browse a bad tier", cmd: "skill.browse", args: map[string]string{"tier": "gold"}, wantErr: command.ErrInvalidArgs},
 		{name: "install a skill", cmd: "skill.install", args: map[string]string{"name": "pr-review"},
 			wantMsg: "installed skill pr-review 20260305 from ai-marketplace (" + filepath.Join(f.skillsDir, "pr-review") + ")\n" +
@@ -226,7 +239,50 @@ func TestSkillCommandsWithoutStore(t *testing.T) {
 	if _, err := r.Invoke(context.Background(), command.Context{}, "skill.install", map[string]string{"name": "x"}); err == nil {
 		t.Error("install without a store succeeded")
 	}
-	res, err := r.Invoke(context.Background(), command.Context{}, "skill.browse", nil)
+}
+
+// TestSkillBrowsePages: the --after that a page prints leads through the whole search, and a list
+// that is another one by then is refused.
+func TestSkillBrowsePages(t *testing.T) {
+	f := newSkillFixture(t)
+	browse := func(args map[string]string) (pageapi.SkillSearchResult, string, error) {
+		res, err := f.invoke(t, command.Context{}, "skill.browse", args, false)
+		found, _ := res.JSON.(pageapi.SkillSearchResult)
+		return found, res.Message, err
+	}
+	all, _, err := browse(nil)
+	if err != nil || len(all.Items) < 3 || all.Next != "" {
+		t.Fatalf("%+v %v", all, err)
+	}
+	var got []pageapi.SkillEntry
+	for after := ""; ; {
+		page, text, err := browse(map[string]string{"limit": "2", "after": after})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(text, "(more: --after "+page.Next+")") != (page.Next != "") {
+			t.Errorf("next %q in\n%s", page.Next, text)
+		}
+		got = append(got, page.Items...)
+		if after = page.Next; after == "" {
+			break
+		}
+	}
+	if !reflect.DeepEqual(got, all.Items) {
+		t.Errorf("the pages have %+v, want %+v", got, all.Items)
+	}
+	first, _, err := browse(map[string]string{"limit": "1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := browse(map[string]string{"kind": "skill", "after": first.Next}); err == nil || !strings.Contains(err.Error(), "start again") {
+		t.Errorf("the next of another search: %v", err)
+	}
+}
+
+func TestSkillBrowseWithoutMarketplaces(t *testing.T) {
+	f := skillFixtureOf(t)
+	res, err := f.invoke(t, command.Context{}, "skill.browse", nil, false)
 	if err != nil || !strings.Contains(res.Message, "Claude Code has no plugin marketplace; add your organization's with: claude plugin marketplace add <owner>/<repo> (for example the ai-marketplace repository)") {
 		t.Errorf("browse = %q, %v", res.Message, err)
 	}

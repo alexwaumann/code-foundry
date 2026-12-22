@@ -82,7 +82,7 @@ export function resetCommands(world: World) {
     verb("ember.archive.read", {
       run(ctx, args) {
         check(ctx);
-        return result(readSync(world, "ember.archive.read", { id: args.id, after: Number(args.after ?? 0) }));
+        return result(readSync(world, "ember.archive.read", { id: args.id, ...(args.after && { after: args.after }) }));
       },
     }),
   ];

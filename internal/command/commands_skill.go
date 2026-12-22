@@ -9,7 +9,6 @@ import (
 	"strconv"
 	"strings"
 	"text/tabwriter"
-	"time"
 
 	"connectrpc.com/connect"
 
@@ -30,7 +29,6 @@ import (
 // SkillBackend is the skill store (*skill.Store) as the skill.* commands use it.
 type SkillBackend interface {
 	Snapshot() *skill.Snapshot
-	Search(q marketplace.Query) marketplace.Result
 	Refresh(ctx context.Context) error
 	Install(ctx context.Context, name string, kind marketplace.Kind) (skill.Change, error)
 	Enable(ctx context.Context, name string, kind marketplace.Kind) (skill.Change, error)
@@ -87,7 +85,7 @@ func RegisterSkill(r *Registry, d SkillDeps) error {
 				{Name: "tier", Type: Enum, Enum: []string{string(marketplace.TierEnterprise), string(marketplace.TierCommunity)}, Description: "Only this tier"},
 				{Name: "kind", Type: Enum, Enum: []string{string(marketplace.KindPlugin), string(marketplace.KindSkill)}, Description: "Only plugins or only skills"},
 				{Name: "limit", Type: Int, Default: "50", Description: "At most this many (up to 500)"},
-				{Name: "offset", Type: Int, Default: "0", Description: "Skip this many matches: the next page"},
+				{Name: "after", Type: String, Description: "Go on after a page of the same search: its next"},
 				{Name: "refresh", Type: Bool, Description: "Update the marketplaces first (claude plugin marketplace update; network)"},
 			},
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
@@ -95,23 +93,18 @@ func RegisterSkill(r *Registry, d SkillDeps) error {
 				if a.Bool("refresh") {
 					refreshErr = d.Skills.Refresh(ctx)
 				}
-				res := d.Skills.Search(marketplace.Query{
-					Text: a.String("query"), Tier: marketplace.Tier(a.String("tier")), Kind: kindOf(a), Limit: a.Int("limit"), Offset: a.Int("offset"),
-				})
-				out := browseView(d.Skills.Snapshot(), res)
 				var warnings []string
 				if refreshErr != nil {
-					out.RefreshError = refreshErr.Error()
 					warnings = append(warnings, "the marketplaces were not updated: "+refreshErr.Error())
 				}
 				found, err := readOperation[pageapi.SkillSearchResult](ctx, r, "skill.search", pageapi.SkillSearchArgs{
 					Query: a.String("query"), Kind: pageapi.SkillKind(a.String("kind")), Tier: pageapi.SkillTier(a.String("tier")),
-					Limit: a.Int("limit"), Offset: int32(a.Int("offset")),
+					Limit: a.Int("limit"), After: a.String("after"),
 				})
 				if err != nil {
 					return Result{}, err
 				}
-				return Result{Message: formatSkillBrowse(out), JSON: found, Warnings: warnings}, nil
+				return Result{Message: formatSkillBrowse(found, d.Skills.Snapshot(), refreshErr), JSON: found, Warnings: warnings}, nil
 			},
 		},
 		Command{
@@ -304,11 +297,11 @@ func RegisterSkill(r *Registry, d SkillDeps) error {
 			Category: "Skill",
 			Run: func(ctx context.Context, _ Context, _ Args) (Result, error) {
 				err := d.Skills.Refresh(ctx)
-				view := browseView(d.Skills.Snapshot(), marketplace.Result{})
-				if err != nil && len(view.Registries) == 0 {
+				snap := d.Skills.Snapshot()
+				if err != nil && len(snap.Registries) == 0 {
 					return Result{}, Failed(err)
 				}
-				msg := formatRegistries(view)
+				msg := formatRegistries(snap)
 				if err != nil {
 					msg += "\nerror: " + err.Error()
 				}
@@ -407,53 +400,6 @@ func pastOp(op skill.Op) string {
 	return string(op) + "ed"
 }
 
-// SkillBrowseView is skill.browse's JSON: one page of hits, the marketplaces, errors.
-type SkillBrowseView struct {
-	Total      int                 `json:"total"`
-	Entries    []SkillEntryView    `json:"entries"`
-	Registries []SkillRegistryView `json:"registries"`
-	// Error is why the marketplaces could not be listed; RefreshError why --refresh failed.
-	Error        string `json:"error,omitempty"`
-	RefreshError string `json:"refreshError,omitempty"`
-}
-
-// SkillEntryView is a marketplace.Entry with what is installed of it.
-type SkillEntryView struct {
-	Kind            marketplace.Kind `json:"kind"`
-	Tier            marketplace.Tier `json:"tier,omitempty"`
-	Name            string           `json:"name"`
-	Description     string           `json:"description,omitempty"`
-	By              string           `json:"by,omitempty"`
-	Version         string           `json:"version,omitempty"`
-	DeclaredVersion string           `json:"declaredVersion,omitempty"`
-	LastUpdated     *time.Time       `json:"lastUpdated,omitempty"`
-	Registry        string           `json:"registry"`
-	Path            string           `json:"path,omitempty"`
-	Keywords        []string         `json:"keywords,omitempty"`
-	Skills          []string         `json:"skills,omitempty"`
-	SetupScript     string           `json:"setupScript,omitempty"`
-	// Installed is "", "enabled" or "disabled"; InstalledVersion its version; Update the
-	// version an update would bring.
-	Installed        string `json:"installed,omitempty"`
-	InstalledVersion string `json:"installedVersion,omitempty"`
-	Update           string `json:"update,omitempty"`
-}
-
-// SkillRegistryView is a skill.Registry.
-type SkillRegistryView struct {
-	Name    string     `json:"name"`
-	Repo    string     `json:"repo,omitempty"`
-	Source  string     `json:"source,omitempty"`
-	Dir     string     `json:"dir"`
-	Owner   string     `json:"owner,omitempty"`
-	Plugins int        `json:"plugins"`
-	Skills  int        `json:"skills"`
-	Shallow bool       `json:"shallow,omitempty"`
-	ReadAt  *time.Time `json:"readAt,omitempty"`
-	Error   string     `json:"error,omitempty"`
-	Issues  []string   `json:"issues,omitempty"`
-}
-
 // SkillChangeList is skill.update's --json.
 type SkillChangeList struct {
 	Items []SkillChange `json:"items" doc:"Each that was updated, or with check that has an update."`
@@ -505,69 +451,40 @@ type SkillInstalledView struct {
 	Enabled  bool             `json:"enabled"`
 }
 
-func timePtr(t time.Time) *time.Time {
-	if t.IsZero() {
-		return nil
-	}
-	return &t
-}
-
-func browseView(snap *skill.Snapshot, res marketplace.Result) SkillBrowseView {
-	out := SkillBrowseView{Total: res.Total, Entries: []SkillEntryView{}, Registries: []SkillRegistryView{}, Error: snap.Err}
-	for _, e := range res.Entries {
-		v := SkillEntryView{
-			Kind: e.Kind, Tier: e.Tier, Name: e.Name, Description: e.Description, By: e.By, Version: e.Version,
-			DeclaredVersion: e.DeclaredVersion, LastUpdated: timePtr(e.LastUpdated), Registry: e.Registry, Path: e.Path,
-			Keywords: e.Keywords, Skills: e.Skills, SetupScript: e.SetupScript,
-		}
-		if in, ok := snap.InstalledOf(e); ok {
-			v.Installed, v.InstalledVersion = "disabled", in.Version
-			if in.Enabled {
-				v.Installed = "enabled"
-			}
-			if in.Update != nil {
-				v.Update = in.Update.Version
-			}
-		}
-		out.Entries = append(out.Entries, v)
-	}
-	for _, r := range snap.Registries {
-		out.Registries = append(out.Registries, SkillRegistryView{
-			Name: r.Name, Repo: r.Repo, Source: r.Source, Dir: r.Dir, Owner: r.Owner, Plugins: r.Plugins, Skills: r.Skills,
-			Shallow: r.Shallow, ReadAt: timePtr(r.ReadAt), Error: r.Err, Issues: r.Issues,
-		})
-	}
-	return out
-}
-
 // noMarketplace is skill.browse's answer when Claude Code has no marketplace.
 const noMarketplace = "Claude Code has no plugin marketplace; add your organization's with: claude plugin marketplace add <owner>/<repo> " +
 	"(for example the " + skill.ExpectedMarketplace + " repository)"
 
-func formatSkillBrowse(v SkillBrowseView) string {
+func formatSkillBrowse(found pageapi.SkillSearchResult, snap *skill.Snapshot, refreshErr error) string {
 	var sb strings.Builder
-	if len(v.Registries) == 0 {
+	if len(snap.Registries) == 0 {
 		sb.WriteString(noMarketplace)
-		if v.Error != "" {
-			sb.WriteString("\nerror: " + v.Error)
+		if snap.Err != "" {
+			sb.WriteString("\nerror: " + snap.Err)
 		}
 		return sb.String()
 	}
-	if len(v.Entries) == 0 {
+	if len(found.Items) == 0 {
 		sb.WriteString("nothing matches\n")
 	} else {
 		tw := tabwriter.NewWriter(&sb, 0, 4, 2, ' ', 0)
 		_, _ = fmt.Fprintln(tw, "NAME\tKIND\tTIER\tVERSION\tINSTALLED\tBY\tDESCRIPTION")
-		for _, e := range v.Entries {
-			inst := cmp.Or(e.Installed, "-")
-			if e.Update != "" {
+		for _, e := range found.Items {
+			inst, tier := string(e.State), string(e.Tier)
+			if e.State == "not-installed" {
+				inst = "-"
+			}
+			if e.UpdateVersion != "" {
 				inst += " (update)"
+			}
+			if e.Tier == "public" {
+				tier = "-"
 			}
 			kind := string(e.Kind)
 			if len(e.Skills) > 0 {
 				kind += " (" + plural(len(e.Skills), "skill") + ")"
 			}
-			_, _ = fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\t%s\n", e.Name, kind, cmp.Or(string(e.Tier), "-"), cmp.Or(e.Version, "-"),
+			_, _ = fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\t%s\n", e.Name, kind, tier, cmp.Or(e.Version, "-"),
 				inst, cmp.Or(e.By, "-"), truncateRunes(e.Description, 60))
 		}
 		_ = tw.Flush()
@@ -577,41 +494,41 @@ func formatSkillBrowse(v SkillBrowseView) string {
 		}
 		sb.Reset()
 		sb.WriteString(strings.Join(lines, "\n"))
-		if v.Total > len(v.Entries) {
-			fmt.Fprintf(&sb, "%d of %d shown (--limit or --offset shows more)\n", len(v.Entries), v.Total)
+		if found.More {
+			fmt.Fprintf(&sb, "%d of %d shown (more: --after %s)\n", len(found.Items), found.Total, found.Next)
 		}
 	}
-	if v.RefreshError != "" {
-		sb.WriteString("refresh failed: " + v.RefreshError + "\n")
+	if refreshErr != nil {
+		sb.WriteString("refresh failed: " + refreshErr.Error() + "\n")
 	}
-	sb.WriteString(formatRegistries(v))
+	sb.WriteString(formatRegistries(snap))
 	return strings.TrimRight(sb.String(), "\n")
 }
 
-func formatRegistries(v SkillBrowseView) string {
-	if len(v.Registries) == 0 {
+func formatRegistries(snap *skill.Snapshot) string {
+	if len(snap.Registries) == 0 {
 		return noMarketplace
 	}
 	var sb strings.Builder
-	for _, r := range v.Registries {
+	for _, r := range snap.Registries {
 		fmt.Fprintf(&sb, "marketplace %s", r.Name)
 		if r.Repo != "" {
 			fmt.Fprintf(&sb, " (%s)", r.Repo)
 		}
 		fmt.Fprintf(&sb, ": %d plugin(s), %d skill(s)", r.Plugins, r.Skills)
-		if r.ReadAt != nil {
+		if !r.ReadAt.IsZero() {
 			sb.WriteString(", read " + r.ReadAt.Local().Format("2006-01-02 15:04"))
 		}
 		sb.WriteString("\n")
-		if r.Error != "" {
-			sb.WriteString("  error: " + r.Error + "\n")
+		if r.Err != "" {
+			sb.WriteString("  error: " + r.Err + "\n")
 		}
 		for _, is := range r.Issues {
 			sb.WriteString("  issue: " + is + "\n")
 		}
 	}
-	if v.Error != "" {
-		sb.WriteString("error: " + v.Error + "\n")
+	if snap.Err != "" {
+		sb.WriteString("error: " + snap.Err + "\n")
 	}
 	return strings.TrimRight(sb.String(), "\n")
 }
@@ -658,10 +575,9 @@ type noSkills struct{}
 
 var errNoSkills = connect.NewError(connect.CodeUnimplemented, errors.New("the skill store is not running"))
 
-func (noSkills) Snapshot() *skill.Snapshot                   { return &skill.Snapshot{} }
-func (noSkills) Search(marketplace.Query) marketplace.Result { return marketplace.Result{} }
-func (noSkills) Refresh(context.Context) error               { return errNoSkills }
-func (noSkills) Updates(marketplace.Kind) []skill.Installed  { return nil }
+func (noSkills) Snapshot() *skill.Snapshot                  { return &skill.Snapshot{} }
+func (noSkills) Refresh(context.Context) error              { return errNoSkills }
+func (noSkills) Updates(marketplace.Kind) []skill.Installed { return nil }
 func (noSkills) Remove(context.Context, string) (skill.Change, error) {
 	return skill.Change{}, errNoSkills
 }
