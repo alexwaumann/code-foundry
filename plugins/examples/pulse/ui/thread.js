@@ -9,19 +9,17 @@ const shown = /** @type {const} */ (['id', 'name', 'status', 'statusReason', 'la
 function Thread() {
   const page = useView()
   const id = page?.model.threadId
-  const { data: thread, loading, code } = useResource('thread.get', id ? { id } : null, shown)
+  const { data: thread, loading, code } = useResource('thread.get', id ? { id } : null, { select: shown })
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
   if (loading || !page) return h('p', { role: 'status' }, 'Loading thread…')
   if (!thread || code === 'not-found') return h('p', { role: 'status' }, 'Thread unavailable')
 
-  /** @param {'terminal' | 'thread'} kind */
-  const open = async kind => {
+  /** @param {Promise<import('@cf/view').PageResult<unknown>>} opening */
+  const open = async opening => {
     setPending(true)
-    const ok = kind === 'terminal'
-      ? (await view.invoke('companion.open', { task: 'review' })).ok
-      : await view.open('thread')
-    setError(ok ? '' : 'Could not open the linked tab.')
+    const result = await opening
+    setError(result.ok ? '' : result.error)
     setPending(false)
   }
   return h('article', null,
@@ -33,8 +31,8 @@ function Thread() {
       thread.model && h('div', null, h(Bot), thread.model),
       h('div', null, h(Clock3), lastActive(thread))),
     h('div', { className: 'actions' },
-      page.actions.includes('open-thread') && h(Button, { size: 'sm', onClick: () => open('thread'), disabled: pending }, h(MessageSquare), 'Open thread'),
-      page.commands.includes('companion.open') && h(Button, { size: 'sm', variant: 'outline', onClick: () => open('terminal'), disabled: pending }, h(Terminal), 'Open terminal')),
+      page.commands.includes('thread.open') && h(Button, { size: 'sm', onClick: () => open(view.invoke('thread.open', { id: thread.id })), disabled: pending }, h(MessageSquare), 'Open thread'),
+      page.commands.includes('companion.open') && h(Button, { size: 'sm', variant: 'outline', onClick: () => open(view.invoke('companion.open', { task: 'review' })), disabled: pending }, h(Terminal), 'Open terminal')),
     error && h('p', { role: 'alert' }, error))
 }
 

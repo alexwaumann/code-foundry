@@ -187,8 +187,12 @@ func (m *Manager) readPreferences(f preferenceFile, key string) (json.RawMessage
 	return nil, m.writePreferences(f, key, json.RawMessage("null"))
 }
 
+// ErrPreferencesFull is for what does not fit in a plugin's preference file.
+var ErrPreferencesFull = pagestorage.ErrFull
+
 // writePreferences replaces a record, or removes it for JSON null. When the file is full, the
-// records of single targets that were written longest ago go.
+// records of single targets that were written longest ago go. ErrPreferencesFull when that is
+// not enough.
 func (m *Manager) writePreferences(f preferenceFile, key string, state json.RawMessage) error {
 	var value *string
 	if string(state) != "null" {

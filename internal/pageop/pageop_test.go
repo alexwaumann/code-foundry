@@ -156,7 +156,8 @@ func matches(cmd command.Command, f pageapi.Field) error {
 		case f.Type.Kind().String() != "string":
 			want = command.Int
 		}
-		if a.Type != want && (a.Type != command.Enum || want != command.String) {
+		// The page's path is absolute, so there is no folder for the command to resolve it from.
+		if a.Type != want && (a.Type != command.Enum && a.Type != command.Path || want != command.String) {
 			return fmt.Errorf("--%s is a %s, declared a %s", name, a.Type, want)
 		}
 		for _, v := range values {

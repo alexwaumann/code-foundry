@@ -1,10 +1,10 @@
 import type { ReactNode } from "react";
-import { ClipboardCopy, Copy, FolderOpen, Pencil, RefreshCw, SquareArrowOutUpRight, WrapText, type LucideIcon } from "@cf/icons";
+import { ClipboardCopy, Copy, FolderOpen, Pencil, RefreshCw, SquareArrowOutUpRight, WrapText, type IconComponent } from "@cf/icons";
 import { RadioGroup, RadioGroupChoice, Tip } from "@cf/ui";
 import { CopyButton, IconButton } from "./buttons.js";
 
 interface HeaderProps {
-  icon: LucideIcon;
+  icon: IconComponent;
   name: string;
   folder: string;
   path: string;

@@ -31,9 +31,9 @@ environment variable from the app's settings. What was said in a conversation is
 ## A list of threads
 
 ```tsx
-const { data } = useResource("thread.list", { sidebar: true, snoozed: false, limit: 200 }, [
+const { data } = useResource("thread.list", { sidebar: true, snoozed: false, limit: 200 }, { select: [
   "items.id", "items.name", "items.status", "items.statusReason",
-])
+] })
 ```
 
 - Without arguments: the 50 most recently active threads of the user that are not archived.

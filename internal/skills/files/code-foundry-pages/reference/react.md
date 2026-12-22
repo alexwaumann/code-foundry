@@ -26,7 +26,7 @@ Imports (`/cf/v1/jsx.js` maps them; no other bare name resolves):
 - `react` and `react-dom/client` (`createRoot`): React 19, the app's own.
 - `react-dom` (`createPortal`, `flushSync`); `react/jsx-runtime` is what JSX compiles to.
 - `@cf/ui`: the components, `cn` and `toast`; `reference/components.md` lists every one.
-- `@cf/icons`: all of lucide-react by name (`import { Archive, Check } from "@cf/icons"`).
+- `@cf/icons`: every Lucide icon by its plain name (`import { Archive, Check } from "@cf/icons"`).
 
 ## How /cf/v1/jsx.js runs a page
 

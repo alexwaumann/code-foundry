@@ -112,10 +112,9 @@ export function keptFor(draft: unknown, key: string, name: string): Record<strin
   return all && Object.hasOwn(all, name) ? record(all[name]) : null;
 }
 
-/** The draft with that put in it; null when the page keeps something there that is no record. */
-export function withKept(draft: unknown, key: string, name: string, value: object): Record<string, unknown> | null {
-  const rest = draft === null || draft === undefined ? {} : record(draft);
-  if (!rest) return null;
+/** The draft with that put in it. */
+export function withKept(draft: unknown, key: string, name: string, value: object): Record<string, unknown> {
+  const rest = record(draft) ?? {};
   const others = Object.entries(record(rest[key]) ?? {}).filter(([other]) => other !== name);
   return { ...rest, [key]: Object.fromEntries([...others.slice(1 - MAX_PLACES), [name, value]]) };
 }
@@ -132,5 +131,5 @@ export function savedPlace(draft: unknown, name: string): SavedPlace | undefined
   return { line, offset, left, ...keptReveal(p) };
 }
 
-/** The draft with a file's place put in it; null when the page keeps something there that is no record. */
-export const withPlace = (draft: unknown, name: string, place: SavedPlace): Record<string, unknown> | null => withKept(draft, PLACES_KEY, name, place);
+/** The draft with a file's place put in it. */
+export const withPlace = (draft: unknown, name: string, place: SavedPlace): Record<string, unknown> => withKept(draft, PLACES_KEY, name, place);

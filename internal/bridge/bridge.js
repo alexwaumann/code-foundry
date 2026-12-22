@@ -16,7 +16,8 @@
  *   cf.thread {id, name} | null      the thread the page acts for; null: none (errors-and-limits.md)
  *   cf.theme {id, scheme, vars}      the app's theme; cf.onTheme(fn) on every change
  *   cf.resize(height?)               the card follows the page's height by itself
- *   cf.storage(prefix?)              the page file's storage, kept across restarts; .onChange(fn) hears other copies
+ *   cf.storage(prefix?)              kept for the page file: get, keys; set, remove, clear give a
+ *                                    result; .onChange(fn)
  *
  * The first four are what window.cfView gives a plugin's page and a self-contained one, where
  * window.cf has them as well: one way to write them works in every page (calls.js has what both
@@ -55,7 +56,7 @@
   // The daemon puts this in front of the script at the address without a number.
   var outdated = window.__cfOutdated === true;
   delete window.__cfOutdated;
-  if (window.cf && window.cf.version) return;
+  if (window.cf && window.cf.ready) return;
 
   var VERSION = 1; // of the messages
   var CONTRACT = 1; // what the page is written for, as in /cf/v1/
@@ -82,7 +83,7 @@
   var queue = []; // ids of runs and fetches waiting for one of the MAX_RUNS places, oldest first
   var sending = 0; // runs and fetches posted and not answered
   var acting = 0; // actions posted and not answered
-  var stores = {}; // storage write id -> {key, resolve, reject}
+  var stores = {}; // storage write id -> {key, before, resolve}
   var stored = {}; // the thread's page storage: key -> the value's JSON text
   var writing = {}; // key -> writes not answered yet; cf:storage leaves those keys alone
   var reads = {}; // read id -> {msg, finish}, those at the app
@@ -637,35 +638,55 @@
   }
 
   // One write through to the app (cf:store; text null removes), applied here at once. A
-  // refusal (the storage is full, the key too long) rejects with what was there put back,
-  // so keys() and clear() right after it do not see the refused key; the app's cf:storage
-  // after it puts back what is stored.
+  // refusal (the storage is full, the key too long) puts back what was there before the page
+  // hears of it, so keys() and clear() right after it do not see the refused key; the app's
+  // cf:storage after it puts back what is stored.
   function write(key, text) {
     var before = stored[key];
     if (text === null) delete stored[key];
     else stored[key] = text;
     writing[key] = (writing[key] || 0) + 1;
     var id = nextId();
-    var done = new Promise(function (resolve, reject) {
-      stores[id] = { key: key, before: before, resolve: resolve, reject: reject };
+    return new Promise(function (resolve) {
+      stores[id] = { key: key, before: before, resolve: resolve };
+      post({ type: "cf:store", id: id, key: key, value: text });
     });
-    done.catch(function (e) {
-      if (window.console) console.error("cf.storage: " + e.message);
-    });
-    post({ type: "cf:store", id: id, key: key, value: text });
-    return done;
+  }
+
+  // A write that failed is in the console too, for a page that does not look at its result.
+  function told(result) {
+    if (!result.ok && window.console) console.error("cf.storage: " + result.error);
+    return result;
+  }
+
+  // A write once the app said hello, in the order of the calls.
+  function afterHello(run) {
+    return (readyMsg ? run() : whenReady(READY_MS).then(run, function (e) { return failure(e.code, e.message); })).then(told);
+  }
+
+  function put(key, value) {
+    var text;
+    try {
+      text = JSON.stringify(value);
+    } catch (e) {
+      return Promise.resolve(told(failure("invalid", "the value of " + key + " is not JSON")));
+    }
+    if (text !== undefined && tooLarge({ type: "cf:store", key: key, value: text })) return Promise.resolve(told(failure("too-large", key + " is too large (256 KiB at most)")));
+    return afterHello(function () { return write(key, text === undefined ? null : text); });
   }
 
   // In a page that is not trusted it is empty, and the app refuses each write (settle).
   function storage(prefix) {
-    if (!readyMsg) throw cfError("unavailable", "cf.storage: Code Foundry has not answered this page yet; await cf.ready first");
     var base = prefix ? String(prefix) + ":" : "";
+    // What the page would take for an empty storage before the app gave it what is there, and
+    // then write over it.
     function own() {
+      if (!readyMsg) throw cfError("unavailable", "cf.storage: Code Foundry has not answered this page yet; await cf.ready before get and keys");
       return Object.keys(stored).filter(function (k) { return k.indexOf(base) === 0; });
     }
     return {
       get: function (key) {
-        var raw = stored[base + key];
+        var raw = own().indexOf(base + key) < 0 ? undefined : stored[base + key];
         if (raw === undefined) return null;
         try {
           return JSON.parse(raw);
@@ -674,18 +695,20 @@
         }
       },
       set: function (key, value) {
-        var text = JSON.stringify(value);
-        if (text !== undefined && tooLarge({ type: "cf:store", key: base + key, value: text })) return Promise.reject(cfError("invalid", "cf.storage: " + key + " is too large (256 KiB at most)"));
-        return write(base + key, text === undefined ? null : text);
+        return put(base + key, value);
       },
       remove: function (key) {
-        return write(base + key, null);
+        return put(base + key, undefined);
       },
       keys: function () {
         return own().map(function (k) { return k.slice(base.length); });
       },
       clear: function () {
-        return Promise.all(own().map(function (k) { return write(k, null); }));
+        return afterHello(function () {
+          return Promise.all(own().map(function (k) { return write(k, null); })).then(function (results) {
+            return results.filter(function (r) { return !r.ok; })[0] || { ok: true, data: null };
+          });
+        });
       },
       onChange: function (fn) {
         return watch(base, function () {
@@ -735,18 +758,23 @@
     }
   }
 
-  // cf.storage(prefix).onChange(fn): fn(keys) once now (a microtask later) with every key the
-  // prefix holds, as cf.watch calls with the value now, then with the keys another copy of the
-  // page or the app changed (set or removed); the storage holds the new values when fn runs.
-  // Returns an unsubscribe.
+  // cf.storage(prefix).onChange(fn): fn(keys) once now (a microtask later, or once the app said
+  // hello) with every key the prefix holds, as cf.watch calls with the value now, then with the
+  // keys another copy of the page or the app changed (set or removed); the storage holds the new
+  // values when fn runs. Returns an unsubscribe.
   function watch(base, keysNow, fn) {
     if (typeof fn !== "function") throw cfError("invalid", "cf.storage().onChange(fn): a function");
     var w = { base: base, fn: fn };
-    watchers.push(w);
-    Promise.resolve().then(function () {
-      if (watchers.indexOf(w) >= 0) tell(w, keysNow());
-    });
+    var on = true;
+    // Before the hello it would hear of that as of a change, and then once more.
+    if (readyMsg) watchers.push(w);
+    (readyMsg ? Promise.resolve() : whenReady(0)).then(function () {
+      if (!on) return;
+      if (watchers.indexOf(w) < 0) watchers.push(w);
+      tell(w, keysNow());
+    }, function () {}); // outside the app nothing is ever stored
     return function () {
+      on = false;
       watchers = watchers.filter(function (x) { return x !== w; });
     };
   }
@@ -758,7 +786,7 @@
       delete stores[id];
       if (--writing[w.key] <= 0) delete writing[w.key];
       if (result.ok) {
-        w.resolve();
+        w.resolve({ ok: true, data: null });
         return;
       }
       // Refused, and no later write of the key in flight (its value stays): the key as it
@@ -769,7 +797,7 @@
         else stored[w.key] = w.before;
         if (stored[w.key] !== refusedText) announce([w.key]);
       }
-      w.reject(cfError(result.code, result.error));
+      w.resolve(failure(result.code, result.error));
       return;
     }
     if (pending[id]) pending[id].finish(result);
@@ -841,7 +869,6 @@
   }
 
   var cf = {
-    version: VERSION,
     ready: ready,
     thread: null,
     theme: null,
@@ -855,8 +882,8 @@
     storage: storage,
     fetch: fetchVia,
   };
-  // In a page from before, then() goes on when a run or a fetch worked, and catch() has what went
-  // wrong. These two fail to it as they did, so that no refusal passes for a success. What came
+  // In a page from before, then() goes on when a run, a fetch or a write worked, and catch() has what
+  // went wrong. These fail to it as they did, so that no refusal passes for a success. What came
   // later (read, watch, invoke) never rejected in any page.
   function rejecting(call, wrong) {
     return function () {
@@ -873,6 +900,11 @@
     cf.fetch = rejecting(fetchVia, function (answer) {
       return answer.status >= 200 && answer.status < 300 ? null : failure("failed", new URL(answer.url).host + " answered " + answer.status);
     });
+    cf.storage = function (prefix) {
+      var s = storage(prefix);
+      ["set", "remove", "clear"].forEach(function (name) { s[name] = rejecting(s[name]); });
+      return s;
+    };
   }
   // A page from before may look for what is gone before it asks the app for anything, which then
   // hears of it here, so that it can say that the page needs an update.

@@ -1,7 +1,7 @@
 // Package pagelib serves the page library (docs/notes/page-library.md): what a page the
 // model shows loads from /cf/v1/ to be a React app built from the app's own components, with
 // no build step. React as ES modules, @cf/ui (every components/ui component and cn) with
-// its stylesheet, @cf/icons (all of lucide-react), the TSX loader /cf/v1/jsx.js that installs
+// its stylesheet, @cf/icons (lucide-react's icons), the TSX loader /cf/v1/jsx.js that installs
 // the import map, and the Tailwind browser runtime with the app's theme.
 //
 // Pages are files that live for years, so the addresses have a version (Contains says what v1
@@ -92,7 +92,7 @@ var ImportMap = []Import{
 	{"react-dom/client", Prefix + "react-dom-client.js", "createRoot"},
 	{"react/jsx-runtime", Prefix + "jsx-runtime.js", "what the loader's JSX compiles to"},
 	{"@cf/ui", Prefix + "ui.js", "every components/ui component, cn and toast"},
-	{"@cf/icons", Prefix + "icons.js", "all of lucide-react"},
+	{"@cf/icons", Prefix + "icons.js", "every lucide icon by its plain name"},
 }
 
 // The scripts and the stylesheet a page includes by path.

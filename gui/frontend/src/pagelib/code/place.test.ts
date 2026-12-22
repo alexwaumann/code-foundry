@@ -47,9 +47,9 @@ describe("a page's places", () => {
     expect(savedPlace(draft, "toString")).toBeUndefined();
   });
 
-  it("leaves a draft alone that is no record, and ignores a place it cannot read", () => {
-    expect(withPlace("text", "a.ts", place)).toBeNull();
-    expect(withPlace([1], "a.ts", place)).toBeNull();
+  it("starts from nothing when the draft is no record, and ignores a place it cannot read", () => {
+    expect(withPlace("text", "a.ts", place)).toEqual({ [PLACES_KEY]: { "a.ts": place } });
+    expect(withPlace([1], "a.ts", place)).toEqual({ [PLACES_KEY]: { "a.ts": place } });
     expect(savedPlace({ [PLACES_KEY]: { "a.ts": { line: "9" } } }, "a.ts")).toBeUndefined();
     expect(savedPlace(null, "a.ts")).toBeUndefined();
   });

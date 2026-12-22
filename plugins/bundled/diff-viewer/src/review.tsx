@@ -17,8 +17,8 @@ const fields = [
 
 /** The reader's review of the pull request, written in the app's dialog. Shown to those that GitHub takes one from. It is of `head`, the commit whose diff they see, whatever was pushed since. */
 export function Review({ target, head, onProblem }: { target: PullRequestTarget; head: string | undefined; onProblem: (problem: string) => void }) {
-  const login = useResource("pr.viewer", {}, ["account.login"]).data?.account?.login.toLowerCase() ?? "";
-  const detail = useResource("pr.detail", target, fields).data;
+  const login = useResource("pr.viewer", {}, { select: ["account.login"] }).data?.account?.login.toLowerCase() ?? "";
+  const detail = useResource("pr.detail", target, { select: fields }).data;
   const [draft, setDraft] = useDraft<DialogValue | null>("review", null);
   const [busy, setBusy] = useState(false);
   const asking = useRef<AbortController | null>(null);
@@ -33,8 +33,8 @@ export function Review({ target, head, onProblem }: { target: PullRequestTarget;
     if (asking.current) return;
     onProblem("");
     const { signal } = asking.current = new AbortController();
-    const forget = dialogs.register("review", {
-      kind: "compose", title: "Review", subject: `${target.repo} #${target.number}`, description: pr.title.slice(0, 500) || "Pull request", confirm: "Submit comment", markdown: true,
+    const answer = await dialogs.open({
+      id: "review", kind: "compose", title: "Review", subject: `${target.repo} #${target.number}`, description: pr.title.slice(0, 500) || "Pull request", confirm: "Submit comment", markdown: true,
       draftContext: `@${login} · ${head}`, placeholder: "Leave a comment",
       choices: [
         { id: "comment", label: "Comment", confirm: "Submit comment", placeholder: "Leave a comment" },
@@ -42,9 +42,7 @@ export function Review({ target, head, onProblem }: { target: PullRequestTarget;
         { id: "request-changes", label: "Request changes", confirm: "Request changes", tone: "danger", disabled: own, placeholder: "What needs to change before this merges?" },
       ],
       ...(own && { note: "You can’t approve or request changes on your own pull request." }),
-    });
-    const answer = await dialogs.open("review", draft ?? { text: "", choice: own ? "comment" : mine?.verdict ?? "approve" }, { signal });
-    forget();
+    }, draft ?? { text: "", choice: own ? "comment" : mine?.verdict ?? "approve" }, { signal });
     asking.current = null;
     if (signal.aborted) return;
     if (!answer.ok) {

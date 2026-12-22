@@ -10,6 +10,8 @@ var (
 	TerminalGet = watch[TerminalTarget, Terminal]("terminal.get", AnyPage, "One terminal.")
 	// TerminalText is terminal.text.
 	TerminalText = watch[TerminalTextArgs, TerminalRows]("terminal.text", AnyPage, "What a terminal shows, as plain text: its screen, or more rows of what scrolled off it. A watch has it at most about ten times a second. Reading and watching leave the terminal as it is: neither resizes it, wakes it or keeps it open.")
+	// TerminalNew is terminal.new.
+	TerminalNew = action[TerminalNewArgs, *Terminal]("terminal.new", AnyPage, changes("terminal.get", "terminal.list"), "Starts the user's shell in a new terminal and takes them to its tab. It belongs to the thread, or without one to the checkout that cwd is in. A page types nothing into it: a command that the user is to run goes in their composer (composer.stage) or on their clipboard.")
 	// TerminalOpen is terminal.open.
 	TerminalOpen = navigation[TerminalTarget, NavigationResult]("terminal.open", AnyPage, changes(), "Opens a terminal's tab, or shows the one it has. A thread's quick terminal opens under its thread.")
 )
@@ -22,6 +24,12 @@ type TerminalListResult struct {
 // TerminalTarget names one terminal.
 type TerminalTarget struct {
 	ID string `json:"id" doc:"The terminal's id, as terminal.list gives it."`
+}
+
+// TerminalNewArgs are terminal.new's. A page of a thread or of a checkout needs none of them.
+type TerminalNewArgs struct {
+	Thread string `json:"thread,omitempty" doc:"The id of the thread that it belongs to. A plugin's page in a thread's tab may leave it out, and it is then the tab's thread. Any other page names one, or a cwd."`
+	Cwd    string `json:"cwd,omitempty" doc:"The folder it starts in, an absolute path. The thread's checkout if left out. Without a thread it has to be in a checkout of one of the user's projects."`
 }
 
 // Terminal is a terminal and what it belongs to.

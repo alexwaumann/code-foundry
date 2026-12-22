@@ -32,7 +32,7 @@ describe("mapping", () => {
 
   it("gives a page without a backend its files, with a decoded entry and binary assets", () => {
     const view = toSurfaceUpdateView(create(SurfaceUpdateSchema, { update: { case: "view", value: {
-      instance: "pulse/activity/thread:s-1", version: 1n, pageJson: '{"key":"activity","title":"Activity","summary":"Pulse 1.0.0","actions":[{"key":"open-terminal","label":"New terminal"}]}',
+      instance: "pulse/activity/thread:s-1", version: 1n, pageJson: '{"key":"activity","title":"Activity","summary":"Pulse 1.0.0"}',
       frontend: {
         entry: "ui/index.html", packageSession: "installation", backgroundOwner: "test", reads: ["thread.get"], commands: ["thread.pin"], contextJson: '{"threadId":"s-1"}',
         files: {
@@ -42,7 +42,7 @@ describe("mapping", () => {
       },
     } } }));
     expect(view !== HEARTBEAT && view?.kind === "view" && view.page).toEqual({
-      key: "ui/index.html", title: "Activity", details: { summary: "Pulse 1.0.0", labels: { "open-terminal": "New terminal" } }, html: "<p>→</p>", model: { threadId: "s-1" }, actions: ["open-terminal"],
+      key: "ui/index.html", title: "Activity", details: { summary: "Pulse 1.0.0", labels: {} }, html: "<p>→</p>", model: { threadId: "s-1" }, actions: [],
       bundle: { entry: "ui/index.html", packageSession: "installation", backgroundOwner: "test", reads: ["thread.get"], commands: ["thread.pin"], assets: { "ui/icon.png": { mime: "image/png", data: "AP8A" } } },
     });
   });

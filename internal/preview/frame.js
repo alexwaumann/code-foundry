@@ -629,7 +629,7 @@
   }
   // Whether the document uses the app's theme: its stylesheet, or the bridge, which hands it.
   function themed() {
-    return files.some(function (f) { return /^\/cf\/(v\d+\/)?(theme\.css|bridge\.js)$/.test(f); }) || !!(window.cf && window.cf.version);
+    return files.some(function (f) { return /^\/cf\/(v\d+\/)?(theme\.css|bridge\.js)$/.test(f); }) || !!(window.cf && window.cf.ready);
   }
   var Observer = window.PerformanceObserver;
   if (typeof Observer === "function") {

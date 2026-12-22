@@ -5,9 +5,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
+	"net/url"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -47,6 +49,11 @@ func TestBearerJSON(t *testing.T) {
 		}
 		w.Header().Set("Content-Type", "application/problem+json; charset=utf-8")
 		w.Header().Set("X-Private", token)
+		w.Header().Set("X-Account", "ada")
+		w.Header().Set("ETag", `"1"`)
+		w.Header().Set("X-RateLimit-Remaining", "9")
+		w.Header().Set("Retry-After", token)
+		w.Header().Add("Link", `</ok?page=2&t=`+url.QueryEscape(token)+`>; rel="next"`)
 		w.Header().Set("Set-Cookie", "hidden=yes")
 		switch r.URL.Path {
 		case "/redirect":
@@ -81,13 +88,21 @@ func TestBearerJSON(t *testing.T) {
 		status int
 		body   string
 	}{
-		{"/ok?x=1", 200, `{"read":true}`}, {"/empty", 204, "null"}, {"/denied", 403, `{"reason":"expired"}`},
+		{"/ok?x=1", 200, `{"read":true}`}, {"/empty", 204, ""}, {"/denied", 403, `{"reason":"expired"}`},
 		{"/redirect", 0, ""}, {"/echo", 0, ""}, {"/escaped", 0, ""}, {"/large", 0, ""}, {"/text", 0, ""}, {"/invalid", 0, ""},
 	} {
 		before := calls.Load()
 		got, err := c.BearerJSON(t.Context(), "plugin:example", srv.URL, srv.URL+tc.path, load)
-		if calls.Load() != before+1 || got.Status != tc.status || got.JSON != tc.body || (err == nil) != (tc.status != 0) || err != nil && strings.Contains(err.Error(), token) {
-			t.Errorf("%s: status %d, %d bytes, %v", tc.path, got.Status, len(got.JSON), err)
+		if calls.Load() != before+1 || got.Status != tc.status || got.Body != tc.body || (err == nil) != (tc.status != 0) || err != nil && strings.Contains(err.Error(), token) {
+			t.Errorf("%s: status %d, %d bytes, %v", tc.path, got.Status, len(got.Body), err)
+		}
+		if tc.status == 0 {
+			continue
+		}
+		// Nothing of the account, no cookie, and no value that has the token.
+		delete(got.Header, "date")
+		if want := map[string]string{"content-type": "application/problem+json; charset=utf-8", "etag": `"1"`, "x-ratelimit-remaining": "9"}; !maps.Equal(got.Header, want) || got.Text != http.StatusText(tc.status) {
+			t.Errorf("%s: %q, headers %v", tc.path, got.Text, got.Header)
 		}
 	}
 	before := calls.Load()

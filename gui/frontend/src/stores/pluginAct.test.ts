@@ -15,7 +15,7 @@ describe("runPageAction", () => {
         w: { plugin: "hello", surface: "demo", instance: "hello/demo/pr:o/r#1", phase: "live", message: "", pluginState: "running", version: 2, page: null, error: null, away: false, opened: { version: 2, preferencesId: undefined }, context },
       },
     });
-    expect(await runPageAction("w", "ask-main")).toBe(true);
+    expect(await runPageAction("w", "ask-main")).toEqual({ ok: true, data: null });
     expect(actOnSurface).toHaveBeenCalledWith({ instance: "hello/demo/pr:o/r#1", version: 2, action: "ask-main", context });
   });
 });

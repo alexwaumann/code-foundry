@@ -326,7 +326,7 @@ func RegisterAction(r *Registry, d ActionDeps) error {
 				if run.GetMode() == v1.ActionRunMode_ACTION_RUN_MODE_TERMINAL && run.GetTerminalId() != "" {
 					// The run is seen in its terminal's tab: linked to the run's thread and placed by the rules
 					// (a worktree's run: unlinked, in the focused pane). An exited run keeps it, to read its output.
-					if tab, err = openTerminalTab(ctx, d.Layout, c, o.thread, run.GetTerminalId(), ""); err != nil {
+					if tab, err = openTerminalTab(ctx, d.Layout, c, o.thread, run.GetTerminalId(), "", c.FromUser()); err != nil {
 						return Result{}, err
 					}
 				}

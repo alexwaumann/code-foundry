@@ -1,6 +1,6 @@
 /** What the hooks that read share. */
 import { useSyncExternalStore } from "react";
-import { client } from "./client";
+import { client, sdk } from "./client";
 import { Failure } from "./fileParts";
 import type { ReadTypes } from "./operations";
 import type { ReadOptions } from "./view";
@@ -17,4 +17,4 @@ export async function ask<K extends "file.read" | "file.url" | "git.compare" | "
 }
 
 /** What a hook reads belongs to the page's target, so that a page given another one starts anew. */
-export const useInstance = () => useSyncExternalStore(client.observe, () => client.getSnapshot()?.instance);
+export const useInstance = () => useSyncExternalStore(sdk.observe, () => client.getSnapshot()?.instance);

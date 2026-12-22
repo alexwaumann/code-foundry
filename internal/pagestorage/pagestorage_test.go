@@ -62,7 +62,7 @@ func TestSetLatestMakesRoom(t *testing.T) {
 		t.Fatalf("kept %v, want all but the two set longest ago, z and 1", got)
 	}
 	// No room even without all that may go: nothing is written.
-	if err := set("huge", value(200)); !errors.Is(err, pagestorage.ErrInvalid) {
+	if err := set("huge", value(200)); !errors.Is(err, pagestorage.ErrFull) {
 		t.Fatalf("over the limit: %v", err)
 	}
 	if got := keys(); len(got) != 7 {

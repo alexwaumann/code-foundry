@@ -30,7 +30,8 @@ cfView.subscribe(next => {
 
 for (const b of buttons) {
   b.addEventListener('click', () => run(async () => {
-    if (!(await cfView.act(b.value))) alert.textContent = 'That did not work. Try again.'
+    const result = await cfView.act(b.value)
+    if (!result.ok) alert.textContent = result.error
   }))
 }
 

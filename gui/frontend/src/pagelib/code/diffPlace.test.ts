@@ -9,7 +9,7 @@ describe("a page's diffs", () => {
   it("keeps a place, folds and the last reveal beside what else is kept", () => {
     const code = withPlace({ filter: "x" }, "a.ts", { line: 1, offset: 0, left: 0 });
     const draft = withDiff(code, "Local changes", { place, reveal: "r", folded: { "b.ts": true } });
-    expect(draft).toMatchObject(code ?? {});
+    expect(draft).toMatchObject(code);
     expect(savedDiff(draft, "Local changes")).toEqual({ place, reveal: "r", folded: { "b.ts": true } });
     expect(savedDiff(draft, "constructor")).toEqual({});
   });
@@ -23,6 +23,6 @@ describe("a page's diffs", () => {
 
   it("ignores what it cannot read", () => {
     expect(savedDiff({ "cf.diff": { d: { place: { path: "a.ts", line: "9" }, folded: { a: "yes", b: false }, reveal: {} } } }, "d")).toEqual({ folded: { b: false } });
-    expect(withDiff([], "d", { place })).toBeNull();
+    expect(withDiff([], "d", { place })).toEqual({ "cf.diff": { d: { place } } });
   });
 });

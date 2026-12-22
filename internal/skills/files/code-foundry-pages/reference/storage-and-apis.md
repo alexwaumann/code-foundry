@@ -42,9 +42,10 @@ pointer makes a click act on the wrong one. So:
 ## Page storage, in detail
 
 `get(key)` and `keys()` answer at once from the copy the page got with `cf.ready`; `set`,
-`remove` and `clear` change that copy at once and return a Promise that rejects when the
-storage is full or the write was refused: the value is then put back. An untrusted page's
-storage is empty, and each write to it rejects with `untrusted`.
+`remove` and `clear` change that copy at once and return a Promise of the result every call has:
+`{ok: true}`, or `{ok: false, code, error}`, and the value is then put back. `too-large`: the storage is
+full. `invalid`: the value is no JSON, or the key too long. An untrusted page's storage is empty,
+and each write to it answers `untrusted`. Where losing what the user typed would hurt, show `error`.
 
 Save as the user types. A write made in `pagehide` is kept too when the page is closed, reloaded,
 hidden or edited, but not when the app quits.

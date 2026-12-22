@@ -29,7 +29,7 @@ func TestHeadlessPluginPage(t *testing.T) {
 		want  []string
 		fail  bool
 	}{
-		{"model", map[string]string{"model": "true"}, "", []string{`"model":{"threadId":"s-1"}`, `"kind":"frontend"`, `"reads":[{"name":"thread.get","args":["id"]}]`, `"commands":[{"name":"thread.pin","args":["pinned"]}]`, `"actions":[{"key":"open-thread","label":"Open thread"}]`}, false},
+		{"model", map[string]string{"model": "true"}, "", []string{`"model":{"threadId":"s-1"}`, `"kind":"frontend"`, `"reads":[{"name":"thread.get","args":["id"]}]`, `"commands":[{"name":"thread.pin","args":["pinned"]}]`}, false},
 		{"read", map[string]string{"read": "thread.get", "version": "7", "select": "name,id"}, "", []string{`"data":{"name":"ready"}`}, false},
 		{"invoke", map[string]string{"invoke": "thread.pin", "args": `{"pinned":false}`}, "", []string{`"asked":true`, `"message":"approval pending"`}, false},
 		{"navigate", map[string]string{"invoke": "surface.open", "args": `{"surface":"queue"}`}, "", []string{`"data":{"existing":true,"focused":false}`}, false},
@@ -54,7 +54,7 @@ func TestHeadlessPluginPage(t *testing.T) {
 			}
 			view := &plugin.SurfaceView{Instance: key, Version: 7, PreferencesID: "private-binding", Frontend: frontend,
 				Reads: []string{"thread.get"}, Commands: []string{"thread.pin"},
-				JSON: []byte(`{"key":"main","title":"Main","actions":[{"key":"open-thread","label":"Open thread"}]}`)}
+				JSON: []byte(`{"key":"main","title":"Main"}`)}
 			if tc.page != "" {
 				view.JSON = []byte(tc.page)
 				view.Frontend = nil

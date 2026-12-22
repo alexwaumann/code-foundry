@@ -5847,9 +5847,16 @@
     {
       "name": "terminal.new",
       "title": "New Terminal",
-      "description": "Start a shell (or argv) that belongs to the active thread, else to the active worktree, else to the registered worktree containing --cwd (from the CLI: the working directory). It starts in --cwd, else in the CLI's working directory when that chose the owner, else in the thread's or worktree's directory. With --run, a command line is typed into it once it has printed its prompt (the shell stays open). With --quick it is the thread's quick terminal: a thread has one, and when it is running that one is returned instead; with --run as well, the command is typed into it only while its shell is at its prompt: when a command is still running in it (or that cannot be read), a new terminal of the thread runs it instead, and that one is returned.",
+      "description": "Start a shell (or argv) that belongs to the active thread (--thread: that one), else to the active worktree, else to the registered worktree containing --cwd (from the CLI: the working directory). It starts in --cwd, else in the CLI's working directory when that chose the owner, else in the thread's or worktree's directory. With --run, a command line is typed into it once it has printed its prompt (the shell stays open). With --quick it is the thread's quick terminal: a thread has one, and when it is running that one is returned instead; with --run as well, the command is typed into it only while its shell is at its prompt: when a command is still running in it (or that cannot be read), a new terminal of the thread runs it instead, and that one is returned.",
       "category": "Terminal",
       "args": [
+        {
+          "name": "thread",
+          "type": "ARG_TYPE_STRING",
+          "description": "The thread it belongs to (default: the thread this runs in, $CODE_FOUNDRY_THREAD; in the app: the active one) (or a unique suffix of 4+ characters)",
+          "id": true,
+          "contextBound": true
+        },
         {
           "name": "cwd",
           "type": "ARG_TYPE_PATH",
@@ -5881,6 +5888,11 @@
           "type": "ARG_TYPE_STRING",
           "description": "Open the terminal's tab in this pane (the pane's + menu) instead of placing it (or a unique suffix of 4+ characters)",
           "id": true
+        },
+        {
+          "name": "focus",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there"
         }
       ],
       "keybindings": [

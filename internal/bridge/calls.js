@@ -62,7 +62,8 @@
   // without one, and the call could not be cancelled.
   function wrongOptions(options) {
     if (options === undefined || options === null) return null;
-    if (typeof options !== "object" || Array.isArray(options)) return failure("invalid", "the options of a call are an object, such as { signal }");
+    if (Array.isArray(options)) return failure("invalid", "give the fields to select in the options, as { select: [...] }");
+    if (typeof options !== "object") return failure("invalid", "the options of a call are an object, such as { signal }");
     if ("aborted" in options) return failure("invalid", "give the signal in the options, as { signal }");
     if (!signalOrNone(options.signal)) return failure("invalid", notASignal);
     if (options.select !== undefined && !(Array.isArray(options.select) && options.select.every(function (p) { return typeof p === "string"; }))) {

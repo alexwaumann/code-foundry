@@ -38,7 +38,7 @@ vi.mock("@/api/page", async (importOriginal) => ({
     fileStore.sets.push(`${path} ${key}`);
     const vals = Object.fromEntries(Object.entries({ ...fileStore.values.get(path) }).filter(([k]) => k !== key));
     if (value !== null) vals[key] = value;
-    if (Object.keys(vals).length > 3) return Promise.reject(new ConnectError("page storage is full (256 KiB per page)", Code.InvalidArgument));
+    if (Object.keys(vals).length > 3) return Promise.reject(new ConnectError("page storage is full (256 KiB per page)", Code.ResourceExhausted));
     fileStore.values.set(path, vals);
     return Promise.resolve({ ...vals });
   },
@@ -657,7 +657,7 @@ describe("bridge host", () => {
     h.receive({ cf: 1, type: "cf:store", id: "w", key: "d", value: "4" });
     await vi.waitFor(() => {
       expect(posts).toEqual([
-        { type: "cf:result", id: "w", result: { ok: false, code: "invalid", error: expect.stringMatching(/page storage is full/) as unknown } },
+        { type: "cf:result", id: "w", result: { ok: false, code: "too-large", error: expect.stringMatching(/page storage is full/) as unknown } },
         { type: "cf:storage", values: { a: "1", b: "2", c: "3" } },
       ]);
     });

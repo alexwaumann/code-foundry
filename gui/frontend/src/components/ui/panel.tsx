@@ -4,7 +4,12 @@ import { cn } from "@/lib/utils";
 /** Compact panel navigation. The parent owns the panel content and its lifetime. */
 export function SegmentedTabs<T extends string>({ label, items, value, onChange, className }: {
   label: string;
-  items: readonly { id: T; label: string; testId?: string }[];
+  items: readonly {
+    id: T;
+    label: string;
+    /** @internal */
+    testId?: string;
+  }[];
   value: T;
   onChange: (id: T) => void;
   className?: string;
@@ -38,11 +43,13 @@ export function SegmentedTabs<T extends string>({ label, items, value, onChange,
 }
 
 /** A metadata label and value in a query container. At 680px the label stacks above the value. */
-export function MetadataField({ label, children, testId, className }: {
-  label: string; children: ReactNode; testId?: string; className?: string;
+export function MetadataField({ label, children, className, ...own }: {
+  label: string; children: ReactNode; className?: string;
+  /** @internal */
+  testId?: string;
 }) {
   return (
-    <div className={cn("flex min-w-0 items-center gap-2 @min-[680px]:flex-col @min-[680px]:items-stretch @min-[680px]:gap-1.5", className)} data-testid={testId}>
+    <div className={cn("flex min-w-0 items-center gap-2 @min-[680px]:flex-col @min-[680px]:items-stretch @min-[680px]:gap-1.5", className)} data-testid={own.testId}>
       <span className="shrink-0 text-caption text-cf-text-muted">{label}</span>
       <div className="flex min-w-0 flex-wrap items-center gap-1.5 text-body-sm text-cf-text">{children}</div>
     </div>

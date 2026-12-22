@@ -87,7 +87,7 @@ Stop watching targets you no longer display. For React, import `useResource` fro
 
 ```tsx
 function Title({ target }) {
-  const { data, error } = useResource("pr.get", target, ["title"])
+  const { data, error } = useResource("pr.get", target, { select: ["title"] })
   return <h2>{data?.title ?? error ?? "Loading…"}</h2>
 }
 ```
@@ -114,7 +114,7 @@ keep it in a store of your own:
 
 ```tsx
 function Row({ pr }) {
-  const { data } = useResource("pr.get", pr, ["title", "checks.state"])
+  const { data } = useResource("pr.get", pr, { select: ["title", "checks.state"] })
   return <li>{data?.title} {data?.checks?.state}</li>
 }
 ```
@@ -182,9 +182,9 @@ fields and no others, in the same shape as before:
 import { useResource } from "@cf/view"
 
 function ReviewQueue() {
-  const { data, error } = useResource("pr.dashboard", {}, [
+  const { data, error } = useResource("pr.dashboard", {}, { select: [
     "reviewRequested.items.url", "reviewRequested.items.title", "reviewRequested.items.checks.state",
-  ])
+  ] })
   if (!data) return <p>{error ?? "Loading…"}</p>
   return <ul>{data.reviewRequested.items.map(pr => <li key={pr.url}>{pr.title} {pr.checks?.state}</li>)}</ul>
 }

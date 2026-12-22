@@ -75,7 +75,7 @@ func TestArtifactCredentialService(t *testing.T) {
 			read := ArtifactCredentialRequest{ArtifactDocument: q.ArtifactDocument, Key: q.Key, FetchURL: &url}
 			deny := func(req ArtifactCredentialRequest) {
 				t.Helper()
-				if result, err := e.s.ArtifactCredential(ctx, req); err == nil || result.Response.JSON != "" {
+				if result, err := e.s.ArtifactCredential(ctx, req); err == nil || result.Response.Body != "" {
 					t.Fatal("unauthorized response")
 				}
 			}
@@ -94,7 +94,7 @@ func TestArtifactCredentialService(t *testing.T) {
 			if svc.Calls != 0 {
 				t.Fatal("invalid request reached service")
 			}
-			if got, err := e.s.ArtifactCredential(ctx, read); err != nil || got.Response.JSON != `{"count":3}` {
+			if got, err := e.s.ArtifactCredential(ctx, read); err != nil || got.Response.Body != `{"count":3}` {
 				t.Fatalf("read: %+v %v", got, err)
 			}
 			revoke := func() {

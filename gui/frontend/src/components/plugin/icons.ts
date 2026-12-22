@@ -10,7 +10,7 @@ import { Circle, Puzzle, type LucideIcon } from "lucide-react";
 const NOT_ICONS = new Set(["Icon", "LucideProvider"]);
 
 /** `trash-2` to `Trash2`: lucide's export for a kebab name. */
-function exportName(name: string): string {
+export function exportName(name: string): string {
   return name
     .split("-")
     .map((part) => part.charAt(0).toUpperCase() + part.slice(1))

@@ -112,8 +112,8 @@ func TestEverydayVerbsRunUnaskedFromAPage(t *testing.T) {
 		args map[string]string
 		want string // what an unnamed caller's question shows
 	}{
-		{"terminal with a program", "terminal.new", map[string]string{"argv": "touch /tmp/x"}, `terminal.new --argv "touch /tmp/x"`},
-		{"terminal with a typed line", "terminal.new", map[string]string{"run": "ls\nrm x"}, `terminal.new --run "ls\nrm x"`},
+		{"terminal with a program", "terminal.new", map[string]string{"argv": "touch /tmp/x"}, `terminal.new --thread "s-1" --argv "touch /tmp/x"`},
+		{"terminal with a typed line", "terminal.new", map[string]string{"run": "ls\nrm x"}, `terminal.new --thread "s-1" --run "ls\nrm x"`},
 		{"a worktree", "project.worktree.new", map[string]string{"project": "r", "branch": "b"}, `project.worktree.new --project "r" --branch "b"`},
 		{"a folder to add", "project.add", map[string]string{"path": "/w/repo"}, `project.add --path "/w/repo"`},
 		{"a folder of repositories", "project.add-workspace", map[string]string{"folder": "/w"}, `project.add-workspace --folder "/w"`},

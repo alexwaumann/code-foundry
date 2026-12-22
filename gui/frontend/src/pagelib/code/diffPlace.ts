@@ -41,8 +41,8 @@ export function savedDiff(draft: unknown, name: string): SavedDiff {
   return { ...keptReveal(kept), ...(place && { place }), ...(folded.length > 0 && { folded: Object.fromEntries(folded) }) };
 }
 
-/** The draft with that put in it; null when the page keeps something there that is no record. */
-export function withDiff(draft: unknown, name: string, { folded, ...saved }: SavedDiff): Record<string, unknown> | null {
+/** The draft with that put in it. */
+export function withDiff(draft: unknown, name: string, { folded, ...saved }: SavedDiff): Record<string, unknown> {
   const folds = Object.entries(folded ?? {}).slice(-MAX_FOLDED);
   return withKept(draft, DIFFS_KEY, name, { ...saved, ...(folds.length > 0 && { folded: Object.fromEntries(folds) }) });
 }

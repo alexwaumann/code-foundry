@@ -113,7 +113,7 @@ func RegisterTerminal(r *Registry, d TerminalDeps) error {
 			Name:  "terminal.new",
 			JSON:  terminalJSON,
 			Title: "New Terminal",
-			Description: "Start a shell (or argv) that belongs to the active thread, else to the active worktree, " +
+			Description: "Start a shell (or argv) that belongs to the active thread (--thread: that one), else to the active worktree, " +
 				"else to the registered worktree containing --cwd (from the CLI: the working directory). " +
 				"It starts in --cwd, else in the CLI's working directory when that chose the owner, else in the thread's or worktree's directory. " +
 				"With --run, a command line is typed into it once it has printed its prompt (the shell stays open). " +
@@ -123,15 +123,17 @@ func RegisterTerminal(r *Registry, d TerminalDeps) error {
 			Category:    "Terminal",
 			Keybindings: []string{"cmd+t"},
 			Args: []ArgSpec{
+				{Name: "thread", Type: String, Context: ContextThread, ID: ThreadID, Description: "The thread it belongs to (default: the thread this runs in, $CODE_FOUNDRY_THREAD; in the app: the active one)" + IDHelp},
 				{Name: "cwd", Type: Path, Description: "Working directory; without a thread or worktree context, its registered worktree owns the shell"},
-				{Name: "argv", Type: String, Description: `Command line, split like a shell would (e.g. "claude --model opus")`},
-				{Name: "run", Type: String, Description: "A command line typed into the new shell once it has printed its prompt, then Return; " +
-					"the shell stays open after it. A multi-line value is pasted whole where the shell supports bracketed paste, else typed line by line"},
-				{Name: "here", Type: Path, DefaultToCwd: true, Description: "Where the CLI runs: without a thread, worktree or --cwd, " +
+				notForPages(ArgSpec{Name: "argv", Type: String, Description: `Command line, split like a shell would (e.g. "claude --model opus")`}),
+				notForPages(ArgSpec{Name: "run", Type: String, Description: "A command line typed into the new shell once it has printed its prompt, then Return; " +
+					"the shell stays open after it. A multi-line value is pasted whole where the shell supports bracketed paste, else typed line by line"}),
+				{Name: "here", Type: Path, DefaultToCwd: true, CLIOnly: true, Description: "Where the CLI runs: without a thread, worktree or --cwd, " +
 					"the registered worktree containing it owns the shell, which starts there (CLI default: the working directory)"},
-				{Name: "quick", Type: Bool, Description: "The thread's quick terminal (needs a thread): one per thread; " +
-					"when it is running it is returned, and --run types into it when its shell is at its prompt (busy: a new terminal of the thread runs it)"},
-				terminalPaneArg,
+				notForPages(ArgSpec{Name: "quick", Type: Bool, Description: "The thread's quick terminal (needs a thread): one per thread; " +
+					"when it is running it is returned, and --run types into it when its shell is at its prompt (busy: a new terminal of the thread runs it)"}),
+				notForPages(terminalPaneArg),
+				notForPages(focusArg),
 			},
 			When: canStartShell,
 			WhyUnavailable: func(Context) string {
@@ -197,7 +199,7 @@ func RegisterTerminal(r *Registry, d TerminalDeps) error {
 				if quickShell {
 					msg = "created thread " + owner.thread + "'s quick terminal " + t.GetId()
 				} else {
-					tab, err := openTerminalTab(ctx, d.Layout, c, owner.thread, t.GetId(), a.String("pane"))
+					tab, err := openTerminalTab(ctx, d.Layout, c, owner.thread, t.GetId(), a.String("pane"), wantsFocus(c, a))
 					if err != nil {
 						return Result{}, err
 					}

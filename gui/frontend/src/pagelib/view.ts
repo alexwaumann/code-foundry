@@ -1,14 +1,11 @@
 /** @cf/view. One module instance per plugin document, with no app store. */
 import { useCallback, useMemo, useSyncExternalStore } from "react";
 import type { SetStateAction } from "react";
-import { client } from "./client";
-import { threadsStore } from "./threads";
-import type { PatchFile } from "./patch";
+import { client, sdk } from "./client";
 import type { PageFetchResponse, PageResult } from "./result";
 import type { FieldPath, Selected } from "./select";
 export type { FieldPath, Selected } from "./select";
 export type { PageFailure, PageFetchResponse, PageResult } from "./result";
-export { phraseAtCaret } from "@/lib/phraseAtCaret";
 export { parsePullRequestUrl, type PullRequestUrl } from "@/lib/prUrl";
 export { useFile, useFileUrl, type FileBytes, type FileOptions, type FileRange, type FileState, type FileText, type FileUrlState } from "./useFile";
 export { VirtualList, type VirtualListProps } from "./VirtualList";
@@ -16,14 +13,14 @@ export { useFind } from "./useFind";
 export { Code, type CodeProps, type LineRange } from "./Code";
 export { Diff, type DiffFile, type DiffInsert, type DiffLines, type DiffProps, type DiffSelection, type LineSide } from "./Diff";
 export { useComparison, type CheckoutComparison, type ComparisonFile, type ComparisonState, type ComparisonTarget } from "./useComparison";
-export { readPullRequestDiff, readPullRequestFile, usePullRequestDiff, type PullRequestDiff, type PullRequestDiffState, type PullRequestDiffTarget } from "./pullRequestDiff";
+export { usePullRequestDiff, type PullRequestDiff, type PullRequestDiffState, type PullRequestDiffTarget } from "./pullRequestDiff";
 export { copyText } from "./copyText";
 export { Markdown, type MarkdownProps } from "./Markdown";
 export { Sortable, type SortableProps } from "./Sortable";
 export { PluginsMenu, type PluginsMenuProps } from "./PluginsMenu";
 export { usePluginActions, type PluginActions, type PluginActionsTarget } from "./usePluginActions";
 
-import type { CommandTypes, DiffSource, MergeMethod, PageErrorCode, PullRequestTarget, PrefetchName, ReadTypes, ThreadSummary, WatchName } from "./operations";
+import type { CommandTypes, DiffSource, MergeMethod, PageErrorCode, PullRequestTarget, PrefetchName, ReadTypes, WatchName } from "./operations";
 export type * from "./operations";
 
 /** What a page shows. */
@@ -43,7 +40,6 @@ export interface ViewContext {
   worktreePath?: string;
   workspaceId?: string;
   terminalId?: string;
-  view?: string;
 }
 
 /** Where in its file a page with the role "file" was opened. */
@@ -129,9 +125,10 @@ export interface Snapshot<Model = ViewContext, Location = ViewLocation> {
    * plugin's own, and for a page that the CLI draws.
    */
   location?: Location | null;
-  /** This target's own saved value (remember). */
+  /** What this target keeps (remember): an object, or null for nothing. Read each member with care,
+   * since an earlier version of the page may have saved it, even something that is no object. */
   state: unknown;
-  /** This target's own draft (rememberDraft). */
+  /** This target's own draft (rememberDraft): an object, or null for nothing. */
   draft: unknown;
   /** What all pages of this surface keep together (rememberShared). Installed pages only. */
   shared?: Readonly<Record<string, unknown>>;
@@ -141,7 +138,6 @@ export interface Snapshot<Model = ViewContext, Location = ViewLocation> {
   requests: readonly string[];
 }
 
-export type { PatchFile, PatchHunk, PatchBlock } from "./patch";
 type ReviewArgs = { headSha: string } & ({ verdict: "approve"; body?: string } | { verdict: "comment" | "request-changes"; body: string });
 type AutoMergeArgs = { off: true } | { off?: false; method: MergeMethod; headSha: string };
 
@@ -185,6 +181,10 @@ export interface SelectOptions<P extends string = never> {
 export interface CallOptions {
   signal?: AbortSignal | undefined;
 }
+export interface CredentialOptions extends CallOptions {
+  /** The HTTPS origin of the service that the token is for, such as "https://api.example.com". */
+  origin?: string | undefined;
+}
 export interface ReadOptions<P extends string = never> extends SelectOptions<P>, CallOptions {}
 
 export type PageResources = Pick<ReadTypes, WatchName>;
@@ -216,6 +216,9 @@ export interface DialogChoice {
 
 /** A window dialog uses host controls. It never runs plugin code in the shell. */
 export interface WindowDialog {
+  /** Names the dialog among those of the page that keep a draft, so it goes with `draftContext`:
+   * at most 64 letters, digits, dots, dashes and underscores. */
+  id?: string;
   kind: "confirm" | "compose";
   title: string;
   confirm: string;
@@ -225,7 +228,7 @@ export interface WindowDialog {
   choices?: readonly DialogChoice[];
   checkbox?: { label: string; hint?: string; disabled?: boolean };
   placeholder?: string;
-  /** Keeps unsent text private to this tab. A change of context requires acknowledgement. */
+  /** Keeps unsent text private to this tab, under `id`. A change of context requires acknowledgement. */
   draftContext?: string;
   /** Context of a previously submitted value supplied as initial text. */
   initialContext?: string;
@@ -235,8 +238,8 @@ export interface WindowDialog {
 export interface DialogValue { text: string; choice: string; checked: boolean }
 export type DialogResult = PageResult<DialogValue> & { draftSaved?: boolean; discarded?: boolean };
 export interface WindowDialogs {
-  register(name: string, dialog: WindowDialog): () => void;
-  open(name: string, initial?: Partial<DialogValue>, options?: CallOptions): Promise<DialogResult>;
+  /** Draws it over the window, from a click or a key press, and answers with what the user gave. */
+  open(dialog: WindowDialog, initial?: Partial<DialogValue>, options?: CallOptions): Promise<DialogResult>;
 }
 
 
@@ -278,12 +281,12 @@ export interface ViewClient {
    * search, from top to bottom. Returns what ends it. With React, `useFind`.
    */
   onFind(element: Element, items: FindItems): () => void;
-  /** Registered window dialogs are available to installed pages only. */
+  /** Window dialogs are there for installed pages only. */
   dialogs?: WindowDialogs;
   /** Replace this document's tab actions. Dispose to remove this exact registration. */
   setTabMenu?(items: readonly TabMenuItem[]): () => void;
   /** Gesture required. The user records and approves text in Code Foundry. No audio is shared. */
-  dictate?(options?: CallOptions): Promise<PageResult<string>>;
+  dictate?(options?: CallOptions): Promise<PageResult<{ text: string }>>;
   /**
    * An HTTP request made by Code Foundry, for a service whose CORS rules refuse the page's own
    * fetch. Every HTTP status is an answer, so look at `data.status` too. No gesture needed.
@@ -294,12 +297,18 @@ export interface ViewClient {
   readonly credentials?: {
     /** Checks for a saved entry without reading the secret. */
     status(key: string, options?: CallOptions): Promise<PageResult<{ saved: boolean; origin?: string }>>;
-    /** Ask the user to enter a bearer token for one HTTPS origin, from a gesture. */
-    connect(key: string, origin: string, options?: CallOptions): Promise<PageResult<{ saved: boolean }>>;
-    /** GET JSON from the service approved at entry. Check the HTTP status on success. */
-    fetch(key: string, url: string, options?: CallOptions): Promise<PageResult<{ status: number; body: unknown }>>;
-    /** Opens the host editor from a fresh user gesture. Cancel leaves the key alone. */
-    configure(key: string, options?: CallOptions): Promise<PageResult<{ saved: boolean }>>;
+    /**
+     * Opens the app's editor for the key, from a click or a key press. With `origin`, one HTTPS
+     * origin, the user enters a bearer token for that service, which `fetch` then sends. Without,
+     * it is a secret for the plugin's backend. `declined` leaves the key as it was.
+     */
+    configure(key: string, options?: CredentialOptions): Promise<PageResult<{ saved: boolean }>>;
+    /**
+     * GET with the token from the service that the user approved for it. The answer is that of the
+     * client's `fetch`, for every HTTP status, but its `headers` are only those that are known to
+     * tell nothing of the account: a header that is missing there may have been in the answer.
+     */
+    fetch(key: string, url: string | URL, options?: CallOptions): Promise<PageResult<PageFetchResponse>>;
   };
   /**
    * Self-contained pages only: keep the page working while its tab is hidden, within the user's
@@ -335,14 +344,18 @@ export interface ViewClient {
   getSnapshot: <Model = ViewContext, Location = ViewLocation>() => Snapshot<Model, Location> | null;
   subscribe<Model = ViewContext, Location = ViewLocation>(listener: (snapshot: Snapshot<Model, Location>) => void): () => void;
   /**
-   * Keep a small JSON value for one target: 8 KiB at most, across restarts. It replaces the one
-   * from before. Without `instance` the target is the current one. A view that goes away after
-   * the change to another target names its own, `snapshot.instance` as it had it. One that this
-   * document never showed is ignored.
+   * Keep small JSON values for one target, across restarts: `state`, 8 KiB at most together. Only
+   * the members named change. Null removes one, and null in place of the object removes all.
+   * Without `instance` the target is the current one. A view that goes away after the change to
+   * another target names its own, `snapshot.instance` as it had it.
+   *
+   * The page has the change at once. The result says whether it is kept. With "too-large" and
+   * "invalid" nothing changed. After any other failure, such as "unavailable" for a page behind
+   * another tab, the page still has it, and it is saved with the next one that is.
    */
-  remember(value: unknown, instance?: string): void;
-  /** Keep a JSON draft for one target while its tab is open, in memory only. `instance` is as for `remember`. */
-  rememberDraft(value: unknown, instance?: string): void;
+  remember(change: Record<string, unknown> | null, instance?: string): Promise<PageResult<null>>;
+  /** As `remember`, for `draft`: while the tab is open, in memory only, 800 KiB at most together. */
+  rememberDraft(change: Record<string, unknown> | null, instance?: string): Promise<PageResult<null>>;
   /**
    * Set what the app's tab shows, for a page that draws one with a role: on "diff" the two sides
    * and the file, on "pull-request-diff" the file. It is kept with the tab, across restarts, so a
@@ -361,26 +374,22 @@ export interface ViewClient {
    */
   setTitle?(text: string, instance?: string): void;
   /**
-   * Keep values for every target of this surface: 8 KiB of JSON at most together, across
-   * restarts. Only the members named change, and null removes one. Every open page of the
-   * surface gets them in `shared`. False when they would take more, and then nothing changes.
-   * Throws for anything but an object. Installed pages only.
+   * As `remember`, for `shared`: values of every target of this surface, 8 KiB at most together.
+   * Every open page of the surface gets them. Installed pages only.
    */
-  rememberShared?(patch: Record<string, unknown>): boolean;
-  act(key: string): Promise<boolean>;
-  open(kind: "thread" | "terminal"): Promise<boolean>;
+  rememberShared?(change: Record<string, unknown> | null): Promise<PageResult<null>>;
+  /**
+   * Runs one of `snapshot.actions` in the page's backend, from a click or a key press. A refusal of
+   * the backend is "failed" with its words, which the page has to show: the app does not.
+   */
+  act(key: string): Promise<PageResult<null>>;
 }
 
 export const view: ViewClient = client;
 
-/** Load the parser on demand. */
-export async function parsePatch(text: string): Promise<PatchFile[]> {
-  return (await import("./patch")).parse(text);
-}
-
 /** Returns null until the host delivers the first snapshot. */
 export function useView<Model = ViewContext, Location = ViewLocation>(): Snapshot<Model, Location> | null {
-  return useSyncExternalStore(client.observe, view.getSnapshot<Model, Location>);
+  return useSyncExternalStore(sdk.observe, view.getSnapshot<Model, Location>);
 }
 
 /**
@@ -394,28 +403,35 @@ export function useView<Model = ViewContext, Location = ViewLocation>(): Snapsho
  * `data`, so never change it in place. Whatever fields each of them selects, all show a change of
  * the resource in one commit. One that mounts later begins with the value that is there.
  *
- * With `select` the data has only those fields, and the component renders again only when one of
- * them changed. The list may be written in the call: the same fields are the same key.
+ * With `{ select }` the data has only those fields, and the component renders again only when one of
+ * them changed. The options may be written in the call: the same fields are the same key.
  */
 export function useResource<K extends keyof PageResources, P extends FieldPath<PageResources[K][1]> = never>(
-  name: K, args: PageResources[K][0] | null, select?: readonly P[],
+  name: K, args: PageResources[K][0] | null, options?: SelectOptions<P>,
 ) {
   type State = { loading: boolean; data?: Selected<PageResources[K][1], P>; error?: string; code?: PageErrorCode };
-  const key = args && client.watchKey(name, args, select);
-  const store = useMemo(() => key === null ? suspended : client.watched(key), [key]);
+  // A page without types may give a bare list, which would be taken for no selection at all.
+  const wrong = sdk.wrongOptions(options)?.error;
+  const key = args && sdk.watchKey(name, args, options?.select);
+  const store = useMemo(() => wrong !== undefined ? refusing(wrong) : key === null ? suspended : sdk.watched(key), [key, wrong]);
   return useSyncExternalStore(store.subscribe, store.get as () => State);
 }
 const nothing = { loading: false };
 const suspended = { get: () => nothing, subscribe: () => () => {} };
+function refusing(error: string) {
+  const state = { loading: false, error, code: "invalid" as const };
+  return { get: () => state, subscribe: () => () => {} };
+}
 
-/** Save a small JSON preference for this target across reopens. The setter stays with the target
- * it was rendered for, so a view can still save while it unmounts because of another one. */
+/** Save a small JSON preference for this target across reopens, as the member `name` of `state`.
+ * Null is a value like any other here. The setter stays with the target it was rendered for, so a
+ * view can still save while it unmounts because of another one. */
 export function usePreference<T>(name: string, initial: T): [T, (next: SetStateAction<T>) => void] {
   return useValue("state", name, initial);
 }
 
 /** Keep a small JSON preference for every target of this surface, such as line wrap. A change in
- * one open page shows in the others. */
+ * one open page shows in the others. Null goes back to `initial`. */
 export function useSharedPreference<T>(name: string, initial: T): [T, (next: SetStateAction<T>) => void] {
   return useValue("shared", name, initial);
 }
@@ -435,46 +451,10 @@ function useValue<T>(field: "state" | "draft" | "shared", name: string, initial:
   }
   const read = useCallback((values: Record<string, unknown>) => Object.hasOwn(values, name) ? values[name] as T : initial, [initial, name]);
   const set = useCallback((next: SetStateAction<T>) => {
-    const values = bag(field === "shared" ? view.getSnapshot()?.shared : client.valuesOf(instance)?.[field]);
+    const values = bag(field === "shared" ? view.getSnapshot()?.shared : sdk.valuesOf(instance)?.[field]);
     const value = typeof next === "function" ? (next as (prev: T) => T)(read(values)) : next;
-    if (field === "shared") {
-      view.rememberShared?.({ [name]: value });
-      return;
-    }
-    const updated = { ...values, [name]: value };
-    if (field === "state") view.remember(updated, instance);
-    else view.rememberDraft(updated, instance);
+    if (field === "shared") void view.rememberShared?.({ [name]: value });
+    else sdk.put(field, name, value, instance);
   }, [field, instance, name, read]);
   return [read(bag(state)), set];
-}
-
-/** The user's threads, as useThreads gives them. */
-export interface Threads {
-  /** The last active first, and the archived ones after the others: up to 1000 of each. */
-  readonly items: readonly ThreadSummary[];
-  /** There are more than 1000 active or more than 1000 archived ones, and items lacks the oldest of them. */
-  readonly more: boolean;
-  /** How many there are, those that items lacks too. */
-  readonly total: number;
-}
-
-/**
- * The user's threads with all their fields, the last active first and the archived ones after the
- * others: up to 1000 of each, and more says that there are others. Null until they are there. For a
- * list of your own, `useResource` of "thread.list" takes filters and only the fields you draw.
- */
-export function useThreads(): Threads | null {
-  // The archived ones are watched apart, so that they are not sent again at each change of the
-  // others. A thread that moves between the two is one row all along (threadsStore).
-  const store = threads ??= threadsStore();
-  return useSyncExternalStore(store.subscribe, store.get);
-}
-let threads: ReturnType<typeof threadsStore> | undefined;
-
-/** One thread with all its fields. Null while it is not known, undefined if absent. */
-export function useThread(id: string | undefined): ThreadSummary | null | undefined {
-  const { data, code } = useResource("thread.get", id ? { id } : null);
-  const connected = useSyncExternalStore(client.observe, () => view.getSnapshot() !== null);
-  if (!id) return connected ? undefined : null;
-  return code === "not-found" ? undefined : data ?? null;
 }

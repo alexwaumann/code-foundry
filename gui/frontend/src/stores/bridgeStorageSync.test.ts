@@ -163,7 +163,7 @@ describe("a page's copies in one window", () => {
     await settle();
     daemon.full = true;
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
-    await expect(card.s.set("n", 2)).rejects.toMatchObject({ code: "failed" });
+    await expect(card.s.set("n", 2)).resolves.toMatchObject({ ok: false, code: "failed" });
     error.mockRestore();
     expect(card.heard).toEqual([["n"], ["n"]]);
     expect(card.shown.n).toBe(1);

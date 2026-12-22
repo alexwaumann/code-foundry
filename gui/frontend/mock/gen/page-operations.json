@@ -285,6 +285,9 @@
     "terminal.list": {
       "result": "TerminalListResult"
     },
+    "terminal.new": {
+      "result": "Terminal"
+    },
     "terminal.open": {
       "result": "NavigationResult"
     },

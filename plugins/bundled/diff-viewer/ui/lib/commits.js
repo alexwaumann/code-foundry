@@ -46,7 +46,7 @@ export function CommitList({ log: { items: commits, total }, current, open, onOp
 /** Above the diff of one commit: its message, and the way to it on GitHub. */
 export function CommitBand({ projectId, worktree, sha, commit, onUrl }) {
     const [details, setDetails] = useState(null);
-    const slug = useResource("project.get", { id: projectId }, ["repo"]).data?.repo;
+    const slug = useResource("project.get", { id: projectId }, { select: ["repo"] }).data?.repo;
     useEffect(() => {
         const stop = new AbortController();
         void view.read("git.commit", { project: projectId, worktree, commit: sha }, stop).then((result) => { if (!stop.signal.aborted && result.ok)

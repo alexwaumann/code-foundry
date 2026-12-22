@@ -22,7 +22,6 @@ type Result = { ok: true; data: unknown; message?: string } | { ok: false; code:
 type Fetched = { ok: true; data: { status: number; statusText: string; url: string; headers: Record<string, string>; text(): string; json(): unknown } } | { ok: false; code: string; error: string };
 
 interface Cf {
-  version: number;
   ready: Promise<unknown>;
   thread: { id: string; name: string } | null;
   theme: { id: string; scheme: string; vars: Record<string, string> } | null;
@@ -33,7 +32,7 @@ interface Cf {
   fetch(url: unknown, init?: unknown): Promise<Fetched>;
   read(name: unknown, args?: unknown, options?: unknown): Promise<Result>;
   watch(name: unknown, args: unknown, fn: unknown, options?: unknown): () => void;
-  storage(prefix?: string): { get(k: string): unknown; set(k: string, v: unknown): Promise<void>; remove(k: string): Promise<void>; keys(): string[]; clear(): Promise<unknown>; onChange(fn: (keys: string[]) => void): () => void };
+  storage(prefix?: string): { get(k: string): unknown; set(k: string, v: unknown): Promise<Result>; remove(k: string): Promise<Result>; keys(): string[]; clear(): Promise<Result>; onChange(fn: (keys: string[]) => void): () => void };
 }
 
 /** The nonce the fake frame's URL carries (HtmlFrame's `?cf-nonce=<nonce>`). */
@@ -456,7 +455,7 @@ describe("bridge.js", () => {
     await h.cf.ready;
     const big = "x".repeat(256 * 1024);
     await expect(h.cf.run("thread.get", { body: big })).resolves.toMatchObject({ ok: false, code: "invalid", error: expect.stringMatching(/too large: 256 KiB of text at most, all together \(base64/) as unknown });
-    await expect(h.cf.storage().set("k", big)).rejects.toMatchObject({ code: "invalid", message: /too large/ });
+    await expect(h.cf.storage().set("k", big)).resolves.toMatchObject({ ok: false, code: "too-large", error: expect.stringMatching(/too large/) as unknown });
     expect(h.cf.storage().get("k")).toBeNull();
     expect(h.sent("cf:run")).toEqual([]);
     expect(h.sent("cf:store")).toEqual([]);
@@ -468,7 +467,7 @@ describe("bridge.js", () => {
     await h.cf.ready;
     const max = BRIDGE_LIMITS.messageChars;
     await expect(h.cf.run("thread.get", { body: "x".repeat(max - "thread.getbody".length) })).resolves.toMatchObject({ ok: false, code: "invalid", error: expect.stringMatching(/too large/) as unknown });
-    await expect(h.cf.storage().set("k", "x".repeat(max - 10))).rejects.toMatchObject({ code: "invalid", message: /too large/ });
+    await expect(h.cf.storage().set("k", "x".repeat(max - 10))).resolves.toMatchObject({ ok: false, code: "too-large" });
     expect(h.sent("cf:run")).toEqual([]);
     expect(h.sent("cf:store")).toEqual([]);
     void h.cf.run("thread.get", { body: "x".repeat(max - 64) });
@@ -508,7 +507,8 @@ describe("bridge.js", () => {
 
   it("reads storage from cf:ready and writes it through to the app, under a prefix", async () => {
     const h = load();
-    expect(() => h.cf.storage()).toThrow(/await cf.ready/);
+    expect(() => h.cf.storage().get("visits")).toThrow(/await cf.ready/);
+    expect(() => h.cf.storage().keys()).toThrow(/await cf.ready/);
     h.ready({ storage: { "todo:items": "[1,2]", visits: "4", odd: "not json" } });
     await h.cf.ready;
     const s = h.cf.storage("todo");
@@ -521,10 +521,12 @@ describe("bridge.js", () => {
     const [w] = h.sent("cf:store");
     expect(w).toEqual({ type: "cf:store", cf: 1, nonce: N, id: w?.id, key: "todo:items", value: "[1,2,3]" });
     h.send({ type: "cf:result", id: w?.id, result: { ok: true, data: null } });
-    await expect(done).resolves.toBeUndefined();
+    await expect(done).resolves.toEqual({ ok: true, data: null });
     expect(s.keys()).toEqual(["items"]);
-    void s.clear();
+    const cleared = s.clear();
     expect(h.sent("cf:store").at(-1)).toMatchObject({ key: "todo:items", value: null });
+    h.send({ type: "cf:result", id: h.sent("cf:store").at(-1)?.id, result: { ok: true, data: null } });
+    await expect(cleared).resolves.toEqual({ ok: true, data: null });
     expect(s.keys()).toEqual([]);
     expect(h.cf.storage().keys().sort()).toEqual(["odd", "visits"]);
     // Raw localStorage is the page's own, untouched.
@@ -543,9 +545,9 @@ describe("bridge.js", () => {
     expect(s.get("b")).toBeNull();
     expect(s.get("c")).toBe(3);
     const [w] = h.sent("cf:store");
-    h.send({ type: "cf:result", id: w?.id, result: { ok: false, code: "invalid", error: "page storage is full (256 KiB per thread)" } });
-    await expect(refused).rejects.toMatchObject({ code: "invalid", message: /full/ });
-    expect(error).toHaveBeenCalledWith("cf.storage: page storage is full (256 KiB per thread)");
+    h.send({ type: "cf:result", id: w?.id, result: { ok: false, code: "too-large", error: "page storage is full (256 KiB per page)" } });
+    await expect(refused).resolves.toEqual({ ok: false, code: "too-large", error: "page storage is full (256 KiB per page)" });
+    expect(error).toHaveBeenCalledWith("cf.storage: page storage is full (256 KiB per page)");
     error.mockRestore();
     h.send({ type: "cf:storage", values: { a: "1", c: "3" } });
     expect(s.get("a")).toBe(1);
@@ -565,11 +567,58 @@ describe("bridge.js: a refused write", () => {
     expect(s.keys()).toEqual([long]);
     const [w, v] = h.sent("cf:store");
     for (const m of [w, v]) h.send({ type: "cf:result", id: m?.id, result: { ok: false, code: "invalid", error: "keys are at most 1024 bytes" } });
-    await expect(refused).rejects.toMatchObject({ code: "invalid" });
-    await expect(changed).rejects.toMatchObject({ code: "invalid" });
+    await expect(refused).resolves.toMatchObject({ ok: false, code: "invalid" });
+    await expect(changed).resolves.toMatchObject({ ok: false, code: "invalid" });
     error.mockRestore();
     expect(s.keys()).toEqual([]);
     expect(h.cf.storage().get("a")).toBe(1);
+  });
+
+  it("writes in the order of the calls when it is asked before the app's hello, and never throws", async () => {
+    const h = load();
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const s = h.cf.storage("p");
+    const seen = vi.fn();
+    s.onChange(seen);
+    const first = s.set("k", 1);
+    const second = s.set("k", 2);
+    const loop: Record<string, unknown> = {};
+    loop.self = loop;
+    await expect(s.set("loop", loop)).resolves.toMatchObject({ ok: false, code: "invalid", error: expect.stringMatching(/not JSON/) as unknown });
+    expect(h.sent("cf:store")).toEqual([]);
+    h.ready({ storage: { "p:old": "1" } });
+    await flush();
+    expect(seen).toHaveBeenCalledTimes(1);
+    const sent = h.sent("cf:store");
+    expect(sent.map((m) => m.value)).toEqual(["1", "2"]);
+    for (const m of sent) h.send({ type: "cf:result", id: m.id, result: { ok: true, data: null } });
+    await expect(Promise.all([first, second])).resolves.toEqual([{ ok: true, data: null }, { ok: true, data: null }]);
+    expect(s.get("k")).toBe(2);
+    error.mockRestore();
+  });
+
+  it("answers clear() with what failed", async () => {
+    const h = load();
+    h.ready({ storage: { a: "1", b: "2" } });
+    await h.cf.ready;
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const done = h.cf.storage().clear();
+    const [a, b] = h.sent("cf:store");
+    h.send({ type: "cf:result", id: a?.id, result: { ok: true, data: null } });
+    h.send({ type: "cf:result", id: b?.id, result: { ok: false, code: "unavailable", error: "gone" } });
+    await expect(done).resolves.toEqual({ ok: false, code: "unavailable", error: "gone" });
+    error.mockRestore();
+  });
+
+  it("rejects in a page written for the bridge without a version, as it did", async () => {
+    const h = load({ outdated: true });
+    h.ready({ storage: {} });
+    await h.cf.ready;
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const refused = h.cf.storage().set("k", 1);
+    h.send({ type: "cf:result", id: h.sent("cf:store")[0]?.id, result: { ok: false, code: "invalid", error: "full" } });
+    await expect(refused).rejects.toMatchObject({ code: "invalid" });
+    error.mockRestore();
   });
 
   it("keeps a later write of the same key still on the way", async () => {
@@ -582,7 +631,7 @@ describe("bridge.js: a refused write", () => {
     void s.set("k", 2);
     const [w] = h.sent("cf:store");
     h.send({ type: "cf:result", id: w?.id, result: { ok: false, code: "invalid", error: "full" } });
-    await expect(first).rejects.toMatchObject({ code: "invalid" });
+    await expect(first).resolves.toMatchObject({ ok: false, code: "invalid" });
     error.mockRestore();
     expect(s.get("k")).toBe(2);
   });
@@ -666,7 +715,7 @@ describe("bridge.js: cf.storage(prefix).onChange (docs/notes/page-storage-change
     expect(fn).not.toHaveBeenCalled();
     const [m] = h.sent("cf:store");
     h.send({ type: "cf:result", id: m?.id, result: { ok: false, code: "invalid", error: "page storage is full" } });
-    await expect(refused).rejects.toMatchObject({ code: "invalid" });
+    await expect(refused).resolves.toMatchObject({ ok: false, code: "invalid" });
     error.mockRestore();
     expect(fn).toHaveBeenCalledWith(["n"]);
     expect(s.get("n")).toBe(1);
@@ -742,7 +791,7 @@ describe("bridge.js: a page no thread owns (docs/notes/page-ownership-gui.md)", 
     s.onChange(heard);
     const w = s.set("text", "hi");
     h.send({ type: "cf:result", id: h.sent("cf:store")[0]?.id, result: { ok: false, code: "untrusted", error: why } });
-    await expect(w).rejects.toMatchObject({ code: "untrusted", message: why });
+    await expect(w).resolves.toEqual({ ok: false, code: "untrusted", error: why });
     error.mockRestore();
     expect(s.get("text")).toBeNull();
     expect(heard).toHaveBeenCalledWith(["text"]);

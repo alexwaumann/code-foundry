@@ -19,7 +19,7 @@ import { PageWatches } from "@/components/plugin/pageWatches";
 import { fileName } from "@/lib/filePath";
 import { pageCachePolicy } from "@/shell/pageCache";
 import { tellEnd } from "@/stores/leftAction";
-import { endAction, isNavigation, type QuestionGate, type ThreadPrompt } from "@/components/plugin/pageAction";
+import { endAction, opensTab, type QuestionGate, type ThreadPrompt } from "@/components/plugin/pageAction";
 import { PageGesture } from "@/components/plugin/pageGesture";
 import type { PageHandle } from "./NativePage";
 
@@ -218,7 +218,7 @@ export class ArtifactResources {
 
   private async call(id: number, kind: Call, run: (signal: AbortSignal, agreed: () => void) => Promise<PageResult<unknown>>, asks?: AbortController, action?: string) {
     const controller = new AbortController();
-    const call: Pending = { controller, kind, asks, navigates: !!action && isNavigation(action) };
+    const call: Pending = { controller, kind, asks, navigates: !!action && opensTab(action) };
     const respond = (result: PageResult<unknown>) => {
       if (call.left) tellEnd(action ?? "", fileName(this.identity.path), result);
       else if (!controller.signal.aborted) this.respond(id, false, result);

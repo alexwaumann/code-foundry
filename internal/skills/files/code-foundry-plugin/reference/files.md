@@ -204,7 +204,7 @@ give `Code` the new `text` and do not remount it: it shows the text at once, col
 lines a moment later and keeps the lines in view where they are. When colors arrive, nothing but
 color changes: the place and the selection stay. For
 another target a remount, as with `key={view.instance}`, is right. `Code` keeps the place in
-each file by `name`, through a reload too, under the draft key `cf.code`. `useDraft` leaves that key alone. If you call `cfView.rememberDraft` yourself, carry it over.
+each file by `name`, through a reload too, under the draft key `cf.code`. `useDraft` leaves that key alone. `cfView.rememberDraft` does too, unless you name it or clear all with null.
 
 Changes between two texts, or a patch: [`Diff`](git.md#draw-a-diff).
 

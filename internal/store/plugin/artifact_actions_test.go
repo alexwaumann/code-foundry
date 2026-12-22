@@ -50,6 +50,8 @@ func TestArtifactActions(t *testing.T) {
 		{"thread.archive", `{"id":"s-abc"}`, map[string]string{"id": "s-abc"}},
 		{"thread.archive", `{"id":"s-abc","archived":false}`, map[string]string{"id": "s-abc", "archived": "false"}},
 		{"composer.stage", `{"text":" a\n","thread":"s-abc"}`, map[string]string{"text": " a\n", "thread": "s-abc"}},
+		{"terminal.new", "{}", map[string]string{"focus": "true"}},
+		{"terminal.new", `{"thread":"s-abc","cwd":"/w/lib"}`, map[string]string{"thread": "s-abc", "cwd": "/w/lib", "focus": "true"}},
 		{"pr.refresh", target + "}", pr(nil)},
 		{"pr.review", target + `,"headSha":"` + sha + `","verdict":"approve"}`, pr(map[string]string{"head-sha": sha, "verdict": "approve"})},
 		{"pr.review", target + `,"headSha":"` + sha + `","verdict":"comment","body":" <why> "}`, pr(map[string]string{"head-sha": sha, "verdict": "comment", "body": "<why>"})},
@@ -92,7 +94,7 @@ func TestArtifactActions(t *testing.T) {
 	}
 	reg.name = ""
 	for _, tc := range []struct{ name, raw string }{
-		{"pr.viewer", "{}"}, {"pr.thread.ask", "{}"}, {"thread.get", `{"id":"s-abc"}`}, {"terminal.new", "{}"}, {"thread.remove", `{"id":"s-abc"}`},
+		{"pr.viewer", "{}"}, {"pr.thread.ask", "{}"}, {"thread.get", `{"id":"s-abc"}`}, {"terminal.new", `{"cwd":"lib"}`}, {"terminal.new", `{"run":"make"}`}, {"terminal.quick", "{}"}, {"thread.remove", `{"id":"s-abc"}`},
 		{"plugin.enable", `{"name":"demo"}`}, {"surface.open", `{"surface":"main"}`}, {"companion.open", `{"task":"a"}`}, {"pr.merge ", target + "}"},
 		{"thread.pin", `{"pinned":true}`}, {"thread.pin", `{"id":"suffix","pinned":true}`}, {"thread.pin", `{"id":"s-a,s-b","pinned":true}`},
 		{"thread.archive", `{"ids":"s-a,s-b"}`},

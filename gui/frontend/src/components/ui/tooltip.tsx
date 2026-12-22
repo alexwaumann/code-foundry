@@ -76,7 +76,7 @@ function Tip({
   maxLines,
   delay,
   className,
-  "data-testid": testId,
+  ...own
 }: {
   label: React.ReactNode
   children: React.ReactElement
@@ -90,8 +90,10 @@ function Tip({
   /** Open delay in ms for this tooltip (0: instant); absent: the provider's. */
   delay?: number
   className?: string
+  /** @internal */
   "data-testid"?: string
 }) {
+  const testId = own["data-testid"]
   const [open, setOpen] = React.useState(false)
   const triggerRef = React.useRef<HTMLButtonElement>(null)
   // A press on the trigger (or inside it) keeps the tooltip shut until the pointer leaves:

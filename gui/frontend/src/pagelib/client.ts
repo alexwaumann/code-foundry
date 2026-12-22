@@ -1,13 +1,7 @@
-import type { Bridge } from "./bridge";
+import { injected } from "./bridge";
 
-// The injected client predates this SDK. Existing vanilla subscribers receive
-// model changes only, while React also observes local preference writes.
-function injected(): Bridge {
-  const bridge = (window as Window & { cfView?: Bridge }).cfView;
-  if (!bridge) throw new Error("@cf/view requires a Code Foundry plugin page");
-  return bridge;
-}
-export const client = injected();
+// Vanilla subscribers hear of model changes only, while React also observes the page's own writes.
+export const { view: client, sdk } = injected();
 
 /** A base64 text's bytes. */
 export function bytes(base64: string) {

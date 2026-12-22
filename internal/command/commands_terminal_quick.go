@@ -21,17 +21,16 @@ import (
 // the shell is the window.
 
 // openTerminalTab gives new terminal id a tab: linked to thread and placed by the rules, or,
-// for a shell of no thread, unlinked in the focused pane of the current space. From the user
-// it takes the focus; from inside a thread it never does. Without a layout it does nothing.
+// for a shell of no thread, unlinked in the focused pane of the current space. focus takes the
+// user there (wantsFocus). Without a layout it does nothing.
 // It returns a phrase for the command's message. pane (a pane's "+" menu) puts
 // the tab in that pane instead. terminal.new, terminal.new-free and action.run's terminal runs use it.
-func openTerminalTab(ctx context.Context, store layoutstore.Store, uctx Context, thread, id, pane string) (string, error) {
+func openTerminalTab(ctx context.Context, store layoutstore.Store, uctx Context, thread, id, pane string, focus bool) (string, error) {
 	if store == nil {
 		return "", nil
 	}
-	focus := uctx.FromUser()
 	tb := &core.Tab{Kind: "terminal", Thread: thread, Params: map[string]string{core.TerminalParam: id}}
-	c, err := layout{store: store}.apply(ctx, &core.OpenSurface{Pane: pane, Tab: tb, Focus: focus, User: uctx.FromUser(), By: uctx.AskingThread()}, !focus)
+	c, err := layout{store: store}.apply(ctx, &core.OpenSurface{Pane: pane, Tab: tb, Focus: focus, User: focus, By: uctx.AskingThread()}, !focus)
 	if err != nil {
 		return "", fmt.Errorf("created terminal %s, but could not open its tab: %w", id, err)
 	}

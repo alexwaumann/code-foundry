@@ -114,6 +114,18 @@ reported. The app drops a hint when the tab is not in view, when two prefetches 
 after eight of one operation in a minute, and for a minute after one failed. So never wait for
 it, and open the tab or make the call as usual.
 
+### Threads and terminals
+
+```js
+helper.onclick = () => cfView.invoke("thread.open", { id })
+shell.onclick = () => cfView.invoke("terminal.new", { thread: id })
+```
+
+"terminal.new" starts the user's shell in a new terminal and shows its tab. In a tab of a thread it needs
+no arguments. Else name a `thread`, or a `cwd`: an absolute path, without a thread in a checkout of one of the user's projects.
+`result.data` is the terminal as `terminal.get` has it. A page types nothing there: put
+a command in the composer. "terminal.open" with an `id` shows one that there is.
+
 ### Files and web addresses
 
 To open a file in a tab, in the user's editor or in Finder, see
@@ -154,8 +166,8 @@ quote.onclick = async () => {
 In an installed page, show a voice control when
 `view.getSnapshot()?.controls?.dictation` and "view.dictate" are present.
 Call `await view.dictate({ signal })` from a gesture. Code Foundry owns the
-microphone and editable transcript. Insert `result.data` only on success.
-Use `phraseAtCaret(text, before, after)` from `@cf/view` for spacing.
+microphone and editable transcript. Insert `result.data.text` when `ok`, with a
+space before or after it where the text around the caret has none.
 Cancel on unmount. The page receives no audio or partial transcript.
 
 ### Repository preferences

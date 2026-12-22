@@ -1,12 +1,12 @@
 import { useLayoutEffect, useRef } from "react";
 import { useDraft, view } from "@cf/view";
 import { bodyStatus, ended, reviewAccess, verdicts } from "./feedback.js";
-// Register at the gesture so the dialog describes the exact snapshot the
+// Made at the gesture, so that the dialog describes the exact snapshot the
 // user saw. Abandon an outstanding prompt when its target changes.
 export function usePrompt(actions, identity) {
     const active = useRef(undefined);
     useLayoutEffect(() => () => active.current?.abort(), [identity]);
-    return (name, spec, initial, submit, cancel) => {
+    return (id, spec, initial, submit, cancel) => {
         if (active.current || actions.busy)
             return;
         const dialogs = view.dialogs;
@@ -17,9 +17,7 @@ export function usePrompt(actions, identity) {
         actions.clear();
         const request = new AbortController();
         active.current = request;
-        const remove = dialogs.register(name, spec);
-        void dialogs.open(name, initial, { signal: request.signal }).then(result => {
-            remove();
+        void dialogs.open({ ...spec, id }, initial, { signal: request.signal }).then(result => {
             active.current = undefined;
             if (request.signal.aborted)
                 return;

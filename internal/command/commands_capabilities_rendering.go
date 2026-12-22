@@ -41,9 +41,9 @@ var renderings = []Rendering{
 	{"html", "An .html or .htm file opens rendered and interactive in the File tab (scripts on, sandboxed, served " +
 		"by the daemon's preview), through its path chip or view.open.file; a toggle shows the source. A page that links " +
 		"<link rel=\"stylesheet\" href=\"/cf/v1/theme.css\"> gets the user's theme: the type-role classes (.text-body…) and the variables " +
-		"a page can rely on (" + pageTokens() + "; the others in it are internal and can change); /cf/v1/theme.json has the colors for scripts, and the frame is posted {type: \"cf:theme\", id, scheme, vars} " +
-		"on load and on every theme change; a page that applies it replies {type: \"cf:theme:ack\"} and keeps its state, any other " +
-		"reloads 300 ms later. The frame's prefers-color-scheme is the app's scheme, but paint with the variables, not fixed colors " +
+		"a page can rely on (" + pageTokens() + "; the others in it are internal and can change); /cf/v1/theme.json has the colors for scripts. " +
+		"On a theme change a page with the bridge script (below) keeps its state and hears of it in cf.onTheme(fn); any other reloads. " +
+		"The frame's prefers-color-scheme is the app's scheme, but paint with the variables, not fixed colors " +
 		"or prefers-color-scheme blocks. view.inline adds a Page link that opens the dedicated viewer."},
 	{"visual", "Proactively illustrate comparisons, trends and explanations with code-foundry view.visual --html - (stdin, 256 KiB). Each call saves a separate immutable reply snapshot. Supply a responsive HTML fragment with inline layout and color styles, var(--cf-text), var(--cf-accent), var(--cf-border), SVG charts with viewBox, details/summary, or <div data-tabs><section data-tab='A'>…</section><section data-tab='B'>…</section></div>. No scripts, style sheets, links, images, forms, network, storage or app calls. Use a Page for those."},
 	{"bridge", "A page shown with view.inline can call Code Foundry: <script src=\"" + bridge.Path + "\"></script> gives window.cf. " +
@@ -60,7 +60,7 @@ var renderings = []Rendering{
 		"cf.onTheme(fn) hears theme changes (the script applies them and acks); the card follows the page's height by itself " +
 		"(cf.resize() forces it). cf.storage(prefix) is the page file's storage, kept by Code Foundry (256 KiB): it persists across " +
 		"reloads and app restarts, every thread showing the file sees the same data, and another page file has its own; " +
-		"get/keys answer at once, set/remove/clear return a Promise; .onChange(fn) calls fn(keys) now and when another open copy " +
+		"get/keys answer at once, after cf.ready; set/remove/clear give a result as every call does, too-large when it is full; .onChange(fn) calls fn(keys) now and when another open copy " +
 		"of the page (its card, a tab) changed keys, never for its own writes; raw localStorage lasts only until the app quits. " +
 		"A page runs only while it is on screen, so no background " +
 		"work: a wake (thread subscribe) or a plugin. " +

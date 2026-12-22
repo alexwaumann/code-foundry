@@ -403,5 +403,10 @@ message ArtifactCredentialResponse {
   string service_origin = 5;
   // Only set on a successful authenticated exchange.
   int32 http_status = 6;
-  string body_json = 7;
+  // JSON, or empty for a status without a body.
+  string body = 7;
+  // The standard text of http_status, not what the service wrote.
+  string status_text = 8;
+  // Lower-case header name → value: only those that are safe to show (proxyfetch.ServiceResult).
+  map<string, string> headers = 9;
 }

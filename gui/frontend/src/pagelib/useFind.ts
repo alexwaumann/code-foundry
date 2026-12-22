@@ -1,8 +1,8 @@
 import { useLayoutEffect, type RefObject } from "react";
-import type { FindItems, ViewClient } from "./view";
+import { injected } from "./bridge";
+import type { FindItems } from "./view";
 
-/** As in Code: `@cf/view` itself would make this and the page's own imports one chunk. */
-const { cfView: view } = window as unknown as { cfView: ViewClient };
+const { view } = injected();
 
 /**
  * `view.onFind` for the element of a ref, for as long as it is there. Give the items as the

@@ -30,7 +30,7 @@ A list and the read of one have the same record, so a row can be a component tha
 
 ```tsx
 function PluginRow({ name }) {
-  const { data } = useResource("plugin.get", { name }, ["displayName", "state", "updateVersion"])
+  const { data } = useResource("plugin.get", { name }, { select: ["displayName", "state", "updateVersion"] })
   return <li>{data?.displayName} {data?.state === "running" ? "runs" : "is off"}</li>
 }
 ```

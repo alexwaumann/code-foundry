@@ -1,11 +1,12 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import * as notices from "@/lib/notify";
 import { emptyContext } from "@/stores/context";
 import { usePluginSurfacesStore } from "@/stores/pluginSurfaces";
 import { callFrontend, pagePreferences, reportPageErrors, requestPageBackend } from "@/api/plugin";
 import { documentFetch } from "@/api/documentFetch";
 import { watchDaemon, watchFakes } from "@/test/pageWatchFakes";
+import { resetSurfaces, surfaces } from "@/test/pluginSurfaceFakes";
 import { ShellPaneContext } from "@/shell/paneContext";
 import { ViewContext } from "./context";
 import { PluginPageBody } from "./PluginPageBody";
@@ -126,6 +127,62 @@ it("keeps what the page says of a target for that one, also after it was left", 
   expect(posts("snapshot").at(-1)).toMatchObject({ instance: A, draft: "half a comment", scroll: { x: 0, y: 700 } });
 });
 
+it("tells the page how each of its values was kept, also of a target that it has left", async () => {
+  const warn = vi.spyOn(notices, "notify");
+  const tab = await opened();
+  const answer = (call: number) => posts("response").find((m) => m.id === call)?.result;
+  let save!: () => void;
+  vi.mocked(pagePreferences).mockReturnValueOnce(new Promise((_, reject) => { save = () => { reject(new Error("the disk is full")); }; }));
+  receive(A, { type: "cf:view:draft", id: 1, state: { text: "Hi" } });
+  receive(A, { type: "cf:view:remember", id: 2, state: { fold: [1] } });
+  receive(A, { type: "cf:view:remember", id: 3, state: { text: "é".repeat(4096) } });
+  receive("reader/file/file:1:/w/c.ts", { type: "cf:view:remember", id: 4, state: {} });
+  await tick();
+  expect(answer(1)).toEqual({ ok: true, data: null });
+  expect(answer(2)).toBeUndefined();
+  expect(answer(3)).toMatchObject({ ok: false, code: "too-large" });
+  expect(answer(4)).toMatchObject({ ok: false, code: "invalid" });
+  tab.rerender(view(B));
+  await tick();
+  save();
+  await tick();
+  expect(answer(2)).toMatchObject({ ok: false, error: "the disk is full" });
+  receive(B, { type: "cf:view:shared", id: 5, patch: { wrap: true }, seq: 1 });
+  await tick();
+  expect(answer(5)).toEqual({ ok: true, data: null });
+  // One that the page refused itself. The user hears of it, and so do the tab's errors.
+  warn.mockClear();
+  receive(B, { type: "cf:view:oversize", kib: 800, call: "rememberDraft", error: "too much" });
+  expect(warn).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ level: "warning", title: "Plugin state exceeds the 800 KiB limit" }));
+  await tick();
+  expect(vi.mocked(reportPageErrors).mock.calls.at(-1)?.[1]).toMatchObject([{ message: "rememberDraft: too much" }]);
+});
+
+it("says why it does not run an action of the backend, and leaves a refusal to the page", async () => {
+  const notice = vi.spyOn(notices, "notify");
+  const tab = await opened();
+  onTestFinished(resetSurfaces);
+  const act = async (id: number, change: object, more?: { present: boolean }) => {
+    receive(A, { type: "cf:view:act", id, command: "click", version: 1, ...change }, more);
+    await tick();
+    return posts("response").find((m) => m.id === id)?.result;
+  };
+  expect(await act(1, { command: "gone" })).toEqual({ ok: false, code: "invalid", error: 'the page\'s backend offers no action "gone" now' });
+  expect(await act(2, { version: 7 })).toMatchObject({ ok: false, code: "unavailable" });
+  expect(await act(3, {}, { present: false })).toMatchObject({ ok: false, code: "gesture" });
+  surfaces.answer = () => Promise.reject(new Error("the build is locked"));
+  expect(await act(4, {})).toMatchObject({ ok: false, error: "the build is locked" });
+  expect(notice).not.toHaveBeenCalled();
+  // Nobody is left to show it once the page has gone, so the user is told.
+  let refuse!: () => void;
+  surfaces.answer = () => new Promise((_, reject) => { refuse = () => { reject(new Error("the build is locked")); }; });
+  expect(await act(5, {})).toBeUndefined();
+  tab.unmount();
+  refuse();
+  await tick();
+  expect(notice.mock.calls).toEqual([[{ level: "error", title: "click failed", description: "the build is locked" }]]);
+});
+
 it("sets no location in a tab that has none, and says so for the target that the page is on", async () => {
   const tab = await opened();
   const change = { path: "b.ts" };
@@ -167,7 +224,7 @@ it("runs no late call for the new target, whose version is the same, and answers
   receive(A, { ...call, type: "cf:view:invoke", id: 2, command: "thread.pin" });
   receive(A, { type: "cf:view:fetch", id: 3, args: { url: "https://api.test/", method: "GET", headers: {}, body: "", timeout: 1000 } });
   receive(A, { ...call, type: "cf:view:watchResource", id: 4, command: "git.file" });
-  receive(A, { type: "cf:view:act", id: 5, key: "click", version: 1 });
+  receive(A, { type: "cf:view:act", id: 5, command: "click", version: 1 });
   receive(A, { type: "cf:view:watch", source: "thread" });
   // One that has said yes to the question already runs no more than the others.
   receive(A, { ...call, type: "cf:view:invoke", id: 7, command: "thread.pin", yes: true });
@@ -176,7 +233,7 @@ it("runs no late call for the new target, whose version is the same, and answers
   expect(posts().slice(sent)).toEqual([
     ...[1, 2, 3].map((id) => ({ type: "cf:view:response", id, result: cancelled })),
     { type: "cf:view:resource", id: 4, result: cancelled },
-    { type: "cf:view:result", id: 5, ok: false },
+    { type: "cf:view:response", id: 5, result: cancelled },
     { type: "cf:view:response", id: 7, result: cancelled },
   ]);
   for (const api of [callFrontend, documentFetch]) expect(api).not.toHaveBeenCalled();
@@ -199,7 +256,7 @@ it("hands a page the result of an action, a request or an element after what the
   const calls = [
     { ...call, type: "cf:view:invoke", id: 2, command: "thread.pin" },
     { ...call, type: "cf:view:request", id: 3, command: "save" },
-    { type: "cf:view:act", id: 4, key: "click", version: 1 },
+    { type: "cf:view:act", id: 4, command: "click", version: 1 },
   ];
   for (const msg of calls) {
     const sent = posts().length, asked = watchFakes.settlePageWatches.mock.calls.length;
@@ -211,7 +268,7 @@ it("hands a page the result of an action, a request or an element after what the
     await vi.waitFor(() => { expect(posts().slice(sent)).toHaveLength(2); });
     expect(posts().slice(sent)).toMatchObject([{ type: "cf:view:resource", values: [{ id: 1 }] }, { id: msg.id }]);
   }
-  expect(posts("result").at(-1)).toMatchObject({ id: 4, ok: true });
+  expect(posts("response").at(-1)).toMatchObject({ id: 4, result: { ok: true, data: null } });
   // An action says which of the page's watches it can change; a request or an element may change any.
   expect(watchFakes.settlePageWatches.mock.calls.slice(-3).map(c => c[3])).toEqual(["thread.pin", undefined, undefined]);
 

@@ -288,7 +288,7 @@ func TestStorage(t *testing.T) {
 		{"no key", "", strp("1"), nil, ErrInvalidArgument},
 		{"a too long key", strings.Repeat("k", pagestorage.KeyMax+1), strp("1"), nil, ErrInvalidArgument},
 		{"not JSON", "k", strp("{"), nil, ErrInvalidArgument},
-		{"too big", "big", &big, nil, ErrInvalidArgument},
+		{"too big", "big", &big, nil, ErrStorageFull},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			got, err := e.s.SetStorage(ctx, p, tt.key, tt.value)

@@ -908,6 +908,14 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     kind: "read", watch: true, prefetch: true, needs: "", args: {},
     argsLimit: 8192,
   }],
+  ["terminal.new", {
+    kind: "action", watch: false, needs: "", args: {
+      thread: { type: "string", required: false },
+      cwd: { type: "string", required: false },
+    },
+    argsLimit: 8192,
+    changes: ["terminal.get", "terminal.list"],
+  }],
   ["terminal.open", {
     kind: "navigation", watch: false, needs: "", args: {
       id: { type: "string", required: true },

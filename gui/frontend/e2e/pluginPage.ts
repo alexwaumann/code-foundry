@@ -132,6 +132,7 @@ function host(theme: { scheme: string; slots: Record<string, string> }) {
       const key = data.type === "cf:view:draft" ? "draft" : "state";
       self[key] = data.state;
       sessionStorage.setItem(key, JSON.stringify(data.state));
+      port.postMessage({ type: "cf:view:response", id, result: { ok: true, data: null } });
     };
   });
 }

@@ -14,7 +14,7 @@ import { useWindowDialog } from "./windowDialog";
 import { usePageDictation } from "./usePageDictation";
 import { usePageReport } from "./usePageReport";
 import { usePageFind } from "./usePageFind";
-import { isNavigation } from "./pageAction";
+import { opensTab } from "./pageAction";
 import { useThreadPrompt } from "./useThreadPrompt";
 import { callFrontend, requestPageBackend, type PluginPage } from "@/api/plugin";
 import { cancelled, failed, noGesture, pageFailure, tooManyCalls } from "@/api/pageFailure";
@@ -58,12 +58,17 @@ const enterWait = 500;
 /** What a document says of itself, whatever it shows. All else is of the target it names. */
 const ofDocument = new Set(["cf:view:pong", "cf:view:tabMenu", "cf:view:shared", "cf:chord"]);
 /** Answers to what a page asks, by the message. The rest of its messages get none. */
-const answers: Readonly<Record<string, "response" | "resource" | "result">> = {
-  "cf:view:act": "result", "cf:view:watchResource": "resource", "cf:view:read": "response", "cf:view:invoke": "response", "cf:view:request": "response", "cf:view:dialog": "response",
+const answers: Readonly<Record<string, "response" | "resource">> = {
+  "cf:view:act": "response", "cf:view:watchResource": "resource", "cf:view:read": "response", "cf:view:invoke": "response", "cf:view:request": "response", "cf:view:dialog": "response",
   "cf:view:dictate": "response", "cf:view:fetch": "response", "cf:view:credential": "response", "cf:view:credentialStatus": "response", "cf:view:credentialFetch": "response",
 };
 
 const noCalls = failed("unavailable", "this page has no access to Code Foundry");
+const kept: PageResult<null> = { ok: true, data: null };
+const picture = failed("unavailable", "a picture of the page changes nothing");
+const offScreen = failed("unavailable", "this runs only while the page's tab is on screen");
+const justChanged = failed("unavailable", "the plugin has just changed: call again");
+const keepsNothing = failed("unavailable", "a page behind another tab keeps nothing: it is kept with the next value that the page keeps on screen");
 
 /** What stays with a document when another tab takes it. */
 interface DocumentMemory {
@@ -75,13 +80,25 @@ interface DocumentMemory {
   missing: string[];
   /** It was given a read back that met a hidden page, and asks nothing until it hears that it is in view. */
   parked?: boolean;
+  /** The body that has it, and what it is to be told once one has it again. */
+  port?: PageHandle | undefined;
+  untold: unknown[];
   menu?: { revision: number; items: PageMenuItem[] };
 }
 const memories = new WeakMap<PageDocument, DocumentMemory>();
 function memoryOf(doc: PageDocument): DocumentMemory {
-  const memory = memories.get(doc) ?? { targets: new Map(), sharedSeq: 0, missing: [] };
+  const memory = memories.get(doc) ?? { targets: new Map(), sharedSeq: 0, missing: [], untold: [] };
   memories.set(doc, memory);
   return memory;
+}
+
+/** Tells a page how a value was kept, also once its document has gone on to another tab: a change of
+ * target does not end a write. */
+function tellKept(memory: DocumentMemory, id: unknown, result: PageResult<null>) {
+  if (typeof id !== "number") return;
+  const data = { type: "cf:view:response", id, result };
+  if (memory.port) memory.port.post(data, "*");
+  else memory.untold.push(data);
 }
 
 /** Gives a read back to a page behind another tab, which asks again once it is in view (cf:view:resume). */
@@ -247,10 +264,14 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
     capture?.publish(null);
     // Back from the other view is a new document, for whoever wants to be rid of this one.
     if (handle.current && tabState(identity)?.other) handle.current.document.fit = false;
+    if (handle.current) memoryOf(handle.current.document).port = undefined;
     handle.current = h;
     // A reconnect can deliver a new package with the same version number.
     if (h) {
-      const { sharedSeq, menu, targets } = memoryOf(h.document);
+      const memory = memoryOf(h.document);
+      const { sharedSeq, menu, targets } = memory;
+      memory.port = h;
+      for (const data of memory.untold.splice(0)) h.post(data, "*");
       // A document that had this very target goes by the place it has itself.
       if (landReader(tabId, identity) && h.taken && targets.has(instance)) {
         h.document.fit = false;
@@ -355,31 +376,33 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
     ready.post({ type: "cf:view:resume" }, "*");
   }, [ready, hidden, background]);
 
+  const tooLarge = (kib: number) => { notify({ level: "warning", id: "page-size-" + identity, title: `Plugin state exceeds the ${String(kib)} KiB limit` }); };
   /** Keeps what a page says of one target, which may be one that it has left since. */
-  function keep(msg: Record<string, unknown>, of: string, { tabId, identity, id }: { tabId: string; identity: string; id: string | undefined }) {
+  async function keep(msg: Record<string, unknown>, of: string, { tabId, identity, id }: { tabId: string; identity: string; id: string | undefined }): Promise<PageResult<null>> {
     if (msg.type === "cf:view:scroll") {
       const { x, y } = msg;
       if (typeof x === "number" && typeof y === "number" && Number.isFinite(x) && Number.isFinite(y)) {
         rememberTab(tabId, identity, { scroll: { x, y } });
       }
-      return;
+      return kept;
     }
-    if (msg.state === undefined) return;
+    if (msg.state === undefined) return failed("invalid", "there is no value to keep");
     const json = JSON.stringify(msg.state);
     // Two full Markdown drafts (65,536 characters with JSON escapes)
     // plus tab controls. Persistent preferences retain their own limit.
     const limit = msg.type === "cf:view:draft" ? 800 : 8;
     if (new TextEncoder().encode(json).length > limit * 1024) {
-      notify({ level: "warning", id: "page-size-" + identity, title: `Plugin state exceeds the ${String(limit)} KiB limit` });
-      return;
+      tooLarge(limit);
+      return failed("too-large", `what is kept takes at most ${String(limit)} KiB of JSON`);
     }
     if (msg.type === "cf:view:draft") {
       rememberTab(tabId, identity, { draft: msg.state });
-      return;
+      return kept;
     }
     if (of === instance) saved.current = msg.state;
-    if (id) void savePreferences(of, id, json);
-    else rememberTab(tabId, identity, { state: msg.state });
+    if (id) return savePreferences(of, id, json);
+    rememberTab(tabId, identity, { state: msg.state });
+    return kept;
   }
 
   // Behind the effects that give the page its target, which it must have first.
@@ -429,10 +452,21 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
       return;
     }
     if (msg.type === "cf:view:scroll" || msg.type === "cf:view:remember" || msg.type === "cf:view:draft") {
-      if (!target) return;
+      if (!target) {
+        tellKept(memory, msg.id, failed("invalid", "this page has not shown that target"));
+        return;
+      }
       if (typeof msg.write === "number") target.writes = msg.write;
       // Only a visible interactive document keeps anything.
-      if (!capture && !hidden) keep(msg, msg.instance as string, target);
+      if (capture || hidden) tellKept(memory, msg.id, capture ? picture : keepsNothing);
+      else void keep(msg, msg.instance as string, target).then(result => { tellKept(memory, msg.id, result); });
+      return;
+    }
+    if (msg.type === "cf:view:oversize") {
+      // The page has refused it itself. Nobody may read what its call answered, so the user hears of it too.
+      if (capture || hidden || typeof msg.kib !== "number") return;
+      tooLarge(msg.kib);
+      if (msg.instance === instance) onErrors(list => addPageError(list, { call: String(msg.call).slice(0, 40), code: "too-large", message: String(msg.error).slice(0, 300), atMs: Date.now() }));
       return;
     }
     if (msg.type === "cf:view:location") {
@@ -451,7 +485,7 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
       // A call of a target that the page has left since, or of none. It never runs for this one.
       const answer = answers[String(msg.type)];
       if (answer && Number.isSafeInteger(msg.id)) {
-        port.post({ type: "cf:view:" + answer, id: msg.id, ...(answer === "result" ? { ok: false } : { result: failed("cancelled", "the page was given another target") }) }, "*");
+        port.post({ type: "cf:view:" + answer, id: msg.id, result: failed("cancelled", "the page was given another target") }, "*");
       }
       return;
     }
@@ -514,15 +548,15 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
         : !known || !given ? failed("invalid", credential
           ? "a key is named with up to 128 letters, digits, dots, hyphens and underscores, and its request takes one URL"
           : `this plugin has no ${backend ? "request" : readOnly ? "read" : "action"} ${JSON.stringify(command)} for its pages`)
-        : capture && (credential || !readOnly) ? failed("unavailable", "a picture of the page changes nothing")
-        : hidden && !readOnly ? failed("unavailable", "this runs only while the page's tab is on screen")
+        : capture && (credential || !readOnly) ? picture
+        : hidden && !readOnly ? offScreen
         : windowPrompt && (dictation.request || dialog) || dictate && (dialog || windowDialog.request) ? failed("unavailable", "another dialog is open")
         : dictate && !canDictate ? failed("unavailable", "dictation is not available")
         : !readOnly && !gesture.allows(port.press()) ? noGesture
         : !watch && calls.current.size >= 8 ? tooManyCalls
         : entry?.error ? failed("unavailable", entry.error)
         : entry?.phase !== "live" || entry.instance !== instance || entry.page?.preferencesId !== id ||
-          (entry.version !== version || msg.version !== version) && !(ownCall && page.packaged) ? failed("unavailable", "the plugin has just changed: call again")
+          (entry.version !== version || msg.version !== version) && !(ownCall && page.packaged) ? justChanged
         : null;
       if (refused || !id || !given || typeof command !== "string") {
         respond(refused ?? noCalls);
@@ -546,12 +580,13 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
       }
       const controller = new AbortController();
       const asks = msg.type === "cf:view:invoke" ? new AbortController() : undefined;
-      const call: PageCall = { controller, readOnly, acts: backend || !!asks, asks, navigates: !!asks && isNavigation(command) };
+      const call: PageCall = { controller, readOnly, acts: backend || !!asks, asks, navigates: !!asks && opensTab(command) };
       calls.current.set(seq, call);
       const acts = readOnly ? undefined : gesture.start();
       let declined = false;
+      // oxlint-disable-next-line react/purity -- this runs on a page's message, never while rendering.
       const began = Date.now();
-      const promise: Promise<PageResult<unknown>> = windowPrompt ? windowDialog.open(command, args, controller.signal)
+      const promise: Promise<PageResult<unknown>> = windowPrompt ? windowDialog.open(args, controller.signal)
         : dictate ? dictation.start(controller.signal) : input?.url
         ? credentialFetch({ instance, binding: id }, command, input.url, controller.signal)
         : credential
@@ -591,20 +626,25 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
     }
     if (msg.type === "cf:view:shared") {
       if (typeof msg.seq !== "number" || typeof msg.patch !== "object" || !msg.patch || Array.isArray(msg.patch)) return;
-      if (!capture && !hidden && !changeShared(instance, id, msg.patch as SharedValues)) {
-        notify({ level: "warning", id: "page-size-" + identity, title: "Plugin state exceeds the 8 KiB limit" });
+      if (capture || hidden) {
+        tellKept(memory, msg.id, capture ? picture : failed("unavailable", "a page behind another tab changes no shared values"));
+      } else {
+        void changeShared(instance, id, msg.patch as SharedValues).then(result => {
+          if (!result.ok && result.code === "too-large") tooLarge(8);
+          tellKept(memory, msg.id, result);
+        });
       }
       // Also when nothing changed: the page then hears what is kept.
       memory.sharedSeq = msg.seq;
       setSharedSeq(msg.seq);
       return;
     }
-    // Only a visible interactive document can edit preferences, send
-    // shortcuts or dispatch actions, even on a forged gesture.
-    if (capture || hidden) {
-      if (msg.type === "cf:view:act" && Number.isSafeInteger(msg.id)) port.post({ type: "cf:view:result", id: msg.id, ok: false }, "*");
+    if (msg.type === "cf:view:act") {
+      if (typeof msg.id === "number" && Number.isSafeInteger(msg.id)) actInBackend(port, msg.id, msg.command, msg.version);
       return;
     }
+    // Only a visible interactive document can send shortcuts, even on a forged gesture.
+    if (capture || hidden) return;
     const chord = frameChordOf(data);
     if (chord && port.present()) {
       if (find.chord(chord)) return;
@@ -612,29 +652,34 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
         port.focusShell();
         replayKey(port.element, key);
       });
-      return;
     }
-    if (msg.type !== "cf:view:act" || !Number.isSafeInteger(msg.id)) return;
-    const reply = (ok: boolean) => {
-      if (handle.current === port) port.post({ type: "cf:view:result", id: msg.id, ok }, "*");
-    };
-    // Read the watch now. A new view may have arrived before React rendered
-    // it. No event name, data, context or form values come from the document.
+  }
+
+  /** An action of the page's backend. It gets its name alone: no data, context or form values come from the document. */
+  function actInBackend(port: PageHandle, id: number, key: unknown, asked: unknown) {
+    const reply = (result: PageResult<null>) => { port.post({ type: "cf:view:response", id, result }, "*"); };
+    // Read the watch now. A new view may have arrived before React rendered it.
     const { watches, pending } = usePluginSurfacesStore.getState();
     const entry = watches[watchKey];
-    if (
-      !gesture.allows(port.press()) || entry?.phase !== "live" || entry.error || entry.instance !== instance ||
-      entry.version !== version || msg.version !== version || typeof msg.key !== "string" ||
-      pending[watchKey]?.[msg.key] || !entry.page?.actions?.includes(msg.key)
-    ) {
-      reply(false);
+    const refused = capture ? picture : hidden ? offScreen
+      : !gesture.allows(port.press()) ? noGesture
+      : entry?.error ? failed("unavailable", entry.error)
+      : entry?.phase !== "live" || entry.instance !== instance || entry.version !== version || asked !== version ? justChanged
+      : typeof key !== "string" || !entry.page?.actions?.includes(key) ? failed("invalid", `the page's backend offers no action ${JSON.stringify(key)} now`)
+      : pending[watchKey]?.[key] ? failed("unavailable", "this action is still running")
+      : null;
+    if (refused || typeof key !== "string") {
+      reply(refused ?? justChanged);
       return;
     }
+    const label = entry?.page?.details.labels[key] ?? key;
     const acts = gesture.start();
     const began = Date.now();
-    void runPageAction(watchKey, msg.key).then(async ok => {
-      if (ok) await resources.current?.settled(began);
-      reply(ok);
+    void runPageAction(watchKey, key).then(async result => {
+      if (result.ok) await resources.current?.settled(began);
+      if (handle.current === port) reply(result);
+      // Nobody else is left to say so.
+      else if (!result.ok) notify({ level: "error", title: label + " failed", description: result.error });
     }).finally(() => { acts.end(); });
   }
 
@@ -682,7 +727,9 @@ function PageDetails({ page, version }: { page: PluginPage; version: number }) {
     const live = usePluginSurfacesStore.getState().watches[watchKey];
     if (live?.instance !== instance || live.version !== version || live.phase !== "live" ||
       live.error || !live.page?.actions?.includes(key)) return;
-    void runPageAction(watchKey, key);
+    void runPageAction(watchKey, key).then(result => {
+      if (!result.ok) notify({ level: "error", title: "The plugin did not take that", description: result.error });
+    });
   }
   return (
     <div className="min-h-0 flex-1 overflow-auto p-4">

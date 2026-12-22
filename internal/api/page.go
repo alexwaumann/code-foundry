@@ -189,7 +189,7 @@ func (h *Page) ArtifactCredential(ctx context.Context, req *connect.Request[v1.A
 		return nil, pageError(err)
 	}
 	return connect.NewResponse(&v1.ArtifactCredentialResponse{
-		ServiceOrigin: status.ServiceOrigin, HttpStatus: int32(status.Response.Status), BodyJson: status.Response.JSON,
+		ServiceOrigin: status.ServiceOrigin, HttpStatus: int32(status.Response.Status), StatusText: status.Response.Text, Headers: status.Response.Header, Body: status.Response.Body,
 		Revision: status.Revision, Saved: status.Saved, MaxBytes: int32(status.MaxBytes), CleanupPending: status.CleanupPending,
 	}), nil
 }
@@ -208,7 +208,7 @@ func pageError(err error) error {
 		code = connect.CodeNotFound
 	case errors.Is(err, page.ErrGuarded), errors.Is(err, page.ErrRefused):
 		code = connect.CodePermissionDenied
-	case errors.Is(err, page.ErrArtifactTooLarge):
+	case errors.Is(err, page.ErrArtifactTooLarge), errors.Is(err, page.ErrStorageFull):
 		code = connect.CodeResourceExhausted
 	case errors.Is(err, page.ErrUnverifiedArtifact), errors.Is(err, page.ErrStaleTrust):
 		code = connect.CodeFailedPrecondition

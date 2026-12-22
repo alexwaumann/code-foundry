@@ -1,14 +1,11 @@
 package plugin
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
 	"slices"
-	"strings"
 	"time"
 
-	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/pluginsdk"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pack"
 )
@@ -81,11 +78,6 @@ type FrontendPage struct {
 	owner           *frontendPackage
 }
 
-var linkedTabs = []struct{ key, label, command string }{
-	{"open-thread", "Open thread", "thread.open"},
-	{"open-terminal", "New terminal", "terminal.new"},
-}
-
 func (in *instance) openFrontend(pkg *frontendPackage) {
 	in.mu.Lock()
 	defer in.mu.Unlock()
@@ -111,11 +103,6 @@ func (in *instance) openFrontend(pkg *frontendPackage) {
 	contextJSON, _ := json.Marshal(in.pctx)
 	pg := &FrontendPage{PackageSession: pkg.pageSession, BackgroundOwner: pkg.backgroundOwner, owner: pkg, Entry: spec.Entry, Files: pkg.files, Context: contextJSON}
 	v := &pluginsdk.Page{Key: in.surfaceID, Title: spec.Title, Summary: m.DisplayNameOr() + " " + m.Version}
-	if in.pctx.ThreadID != "" && strings.HasPrefix(in.scope, "thread:") {
-		for _, tab := range linkedTabs {
-			v.Actions = append(v.Actions, pluginsdk.PageAction{Key: tab.key, Label: tab.label})
-		}
-	}
 	in.version++
 	in.forgetPageErrorsLocked()
 	in.viewJSON, _ = json.Marshal(v)
@@ -124,36 +111,4 @@ func (in *instance) openFrontend(pkg *frontendPackage) {
 	in.page = bindPage(pkg.pageSession, savedKey(in), pg.Entry)
 	in.setStateLocked(PhaseLive, "", StateRunning)
 	in.openPageLocked(pkg.pageSession, pkg.stop)
-}
-
-// A page supplies a key. The instance supplies the thread. No page-supplied
-// arguments, shell input, paths or caller context go to the command registry.
-func (m *Manager) actFrontend(ctx context.Context, in *instance, pkg *frontendPackage, req ActRequest) (uint64, error) {
-	in.mu.Lock()
-	pg, ver, thread := in.frontend, in.version, in.pctx.ThreadID
-	live := in.state.Phase == PhaseLive
-	err := in.hasActionLocked(req.Action)
-	in.mu.Unlock()
-	if pg == nil || pg.owner != pkg || !live || (req.Version != 0 && req.Version != ver) {
-		return 0, staleVersionError{}
-	}
-	if err != nil {
-		return 0, err
-	}
-	for _, tab := range linkedTabs {
-		if tab.key != req.Action {
-			continue
-		}
-		var args map[string]string
-		if tab.command == "thread.open" {
-			args = map[string]string{"id": thread, "focus": "true"}
-		}
-		uctx := command.Context{ActiveThreadID: thread, Origin: command.OriginPlugin}
-		_, err := m.opts.Commands.Invoke(ctx, uctx, tab.command, args)
-		if err != nil {
-			return 0, fmt.Errorf("%w: %v", ErrPluginRefused, err)
-		}
-		return ver, nil
-	}
-	return 0, fmt.Errorf("%w: unknown linked tab", ErrFailedPrecondition)
 }

@@ -55,8 +55,10 @@ async function carryOut({ to, text }: NonNullable<PageReply["handover"]>) {
   await openExternal(url.href);
 }
 
-/** The tab that a navigation opens often covers its page, which then still hears how it went. */
-export const isNavigation = (command: string) => pageOperations.get(command)?.kind === "navigation";
+/** Actions that show the tab of what they made. */
+const showTheirTab: ReadonlySet<string> = new Set(["terminal.new", "companion.open"]);
+/** The tab that an operation opens often covers its page, which then still hears how it went. */
+export const opensTab = (command: string) => pageOperations.get(command)?.kind === "navigation" || showTheirTab.has(command);
 
 /** A signal that aborts with the first of the two. */
 function either(a: AbortSignal, b: AbortSignal): AbortSignal {

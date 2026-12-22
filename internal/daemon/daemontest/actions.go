@@ -322,7 +322,7 @@ var threads = []Action{
 		Changes: "thread.get thread.list", Later: "thread.get thread.list thread.transcript"},
 	{Name: "thread.regenerate-name", Args: Args{"id": "$thread"},
 		Changes: "thread.get thread.list"},
-	{Name: "terminal.new", Args: Args{"argv": "cat", "here": "$app"}, Makes: ids{"terminal": "id"},
+	{Name: "terminal.new", Args: Args{"cwd": "$app"}, Makes: ids{"terminal": "id"}, Until: []string{`terminal.text {"id":"$terminal"} has $`},
 		Changes: "terminal.list"},
 	{Name: "terminal.quick", Args: Args{"id": "$thread", "open": true},
 		Changes: "terminal.list"},
