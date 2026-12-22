@@ -302,7 +302,7 @@ describe("the Pull Requests page", () => {
     expect(sections()).toHaveLength(5);
     expect(document.activeElement).toBe(list);
 
-    // An open tooltip takes the first Escape (Radix prevents its default); the second clears the filter.
+    // An open tooltip does not hold the Escape back: the same one closes it and clears the filter.
     fireEvent.click(card("review"));
     const repo = rows("review")[0]?.querySelector("span") as HTMLElement;
     fireEvent.pointerMove(repo, { pointerType: "mouse" });
@@ -310,11 +310,7 @@ describe("the Pull Requests page", () => {
       expect(screen.queryByRole("tooltip")?.textContent).toBe(SLUG);
     });
     fireEvent.keyDown(list, { key: "Escape" });
-    await vi.waitFor(() => {
-      expect(screen.queryByRole("tooltip")).toBeNull();
-    });
-    expect(sections()).toEqual(["prs-review"]);
-    fireEvent.keyDown(list, { key: "Escape" });
+    expect(screen.queryByRole("tooltip")).toBeNull();
     expect(sections()).toHaveLength(5);
 
     // The filtered section empties after a poll: the filter goes, and does not come back when it refills.

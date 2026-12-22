@@ -98,7 +98,7 @@ function Body({ d }: { d: DashboardView }) {
   return (
     <NavProvider value={nav.ctx}>
       {/* Escape anywhere on the page (the list, a card) shows every section again, unless something
-          open on it (a tooltip, a menu) already took the key. */}
+          open on it (a menu) already took the key. */}
       <div
         className="flex flex-col gap-6"
         onKeyDown={(e) => {

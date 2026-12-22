@@ -59,9 +59,9 @@ short (`whenTruncated`).
   hovered.
 - **Escape.** An open tooltip is Radix's topmost dismissable layer and only the topmost
   layer listens for Escape, so with a tooltip open in a menu, Escape closed the tooltip
-  and left the menu (seen live). `Tip` sends the Escape on to the focused element once
-  the tooltip has unmounted (two frames later, when the menu listens again), so a tooltip
-  never swallows a key.
+  and left the menu (seen live). `Tip` takes its tooltip away before Radix hears the key,
+  so the Escape goes on as if the tooltip had not been there. (At first `Tip` sent a second
+  Escape later instead, which undid a second thing: `escape-once.md`.)
 
 The thread row tooltip (`SidebarRow` `ThreadTooltip`) and the composer tag tooltips
 (`TagView`) keep their own `Tooltip` markup (richer than a label); the MCP hint icons now

@@ -1,4 +1,5 @@
 import * as React from "react"
+import { flushSync } from "react-dom"
 import { Tooltip as TooltipPrimitive } from "radix-ui"
 import { cn } from "@/lib/utils"
 
@@ -64,7 +65,7 @@ function TooltipContent({ className, sideOffset = 6, alignOffset, collisionPaddi
  * - It opens on hover and on focus reached by keyboard navigation, not on the focus a
  *   closing menu hands back to its trigger or a dialog gives its first button, not after
  *   a press until the pointer leaves, and not while a nested Tip is hovered (`wanted`).
- * - Escape closes it and then reaches what is under it (`EscapeForwarder`).
+ * - Escape takes it away and goes on to what is under it (`GivesWayToEscape`).
  */
 function Tip({
   label,
@@ -95,13 +96,15 @@ function Tip({
 }) {
   const testId = own["data-testid"]
   const [open, setOpen] = React.useState(false)
+  // An Escape took the content away (GivesWayToEscape). Radix still counts the tooltip as open
+  // until the pointer or the focus leaves the trigger, so it stays shut until then.
+  const [gone, setGone] = React.useState(false)
+  const giveWay = React.useCallback(() => { setGone(true) }, [])
   const triggerRef = React.useRef<HTMLButtonElement>(null)
   // A press on the trigger (or inside it) keeps the tooltip shut until the pointer leaves:
   // Radix only cancels an open that is already showing, so one still in its delay would
   // pop up over the menu the press opened (and take its Escape).
   const pressed = React.useRef(false)
-  // Where an Escape that closed the tooltip goes next (see EscapeForwarder).
-  const escapeTo = React.useRef<Element | null>(null)
   React.useEffect(listenForNavKeys, [])
   // Without a label the trigger stays in place (no remount, focus kept) and never opens.
   const has = label !== null && label !== undefined && label !== false && label !== ""
@@ -110,6 +113,7 @@ function Tip({
       open={has && open}
       onOpenChange={(next) => {
         const el = triggerRef.current
+        setGone(false)
         setOpen(next && !pressed.current && wanted(el) && (!whenTruncated || truncated(el)))
       }}
       disableHoverableContent
@@ -129,16 +133,13 @@ function Tip({
       >
         {children}
       </TooltipTrigger>
-      {has && (
+      {has && !gone && (
         <TooltipContent
           side={side}
           align={align}
           sideOffset={sideOffset}
           className={cn("max-w-80 px-2.5 py-1.5 text-body-sm break-words whitespace-pre-line", className)}
           data-testid={testId}
-          onEscapeKeyDown={() => {
-            escapeTo.current = document.activeElement ?? document.body
-          }}
         >
           {maxLines ? (
             <span className="line-clamp-(--tip-lines)" style={{ "--tip-lines": maxLines } as React.CSSProperties} data-testid={testId && `${testId}-clamp`}>
@@ -147,34 +148,41 @@ function Tip({
           ) : (
             label
           )}
-          <EscapeForwarder target={escapeTo} />
+          <GivesWayToEscape giveWay={giveWay} />
         </TooltipContent>
       )}
     </Tooltip>
   )
 }
 
+/** Radix's event for a change in its stack of layers: each layer then looks again whether it is the topmost. */
+const LAYERS_CHANGED = "dismissableLayer.update"
+
 /**
- * An open tooltip is the topmost Radix dismissable layer, and only the topmost layer
- * hears Escape: hovering a Tip in a menu (or over a dialog, a popover) and pressing
- * Escape would close the tooltip and leave the menu open. So the Escape that closed a
- * tooltip is sent again once its content has unmounted (the next layer down listens
- * again a frame later), to wherever the focus was: as if the tooltip had not been there.
+ * A tooltip is the topmost Radix dismissable layer from its opening to the end of its fade out,
+ * and only the topmost layer hears Escape: a menu, dialog or popover under a tooltip would stay
+ * open. Radix also marks the Escape as handled. So the tooltip goes before Radix hears the key
+ * (the window's capture phase is ahead of the document's), and the one Escape the user pressed
+ * goes on as if the tooltip had not been there.
+ *
+ * It must not be sent again later instead: what has the focus hears the key itself, so a second
+ * one undoes a second thing, after keys pressed since (docs/notes/escape-once.md).
  */
-function EscapeForwarder({ target }: { target: React.RefObject<Element | null> }) {
-  React.useEffect(
-    () => () => {
-      const to = target.current
-      target.current = null
-      if (!to) return
-      requestAnimationFrame(() =>
-        requestAnimationFrame(() => {
-          if (to.isConnected) to.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true, cancelable: true }))
-        })
-      )
-    },
-    [target]
-  )
+function GivesWayToEscape({ giveWay }: { giveWay: () => void }) {
+  React.useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return
+      flushSync(giveWay)
+      // The layer under it listens from its next render: now, not a frame later.
+      flushSync(() => {
+        document.dispatchEvent(new CustomEvent(LAYERS_CHANGED))
+      })
+    }
+    window.addEventListener("keydown", onKeyDown, true)
+    return () => {
+      window.removeEventListener("keydown", onKeyDown, true)
+    }
+  }, [giveWay])
   return null
 }
 
