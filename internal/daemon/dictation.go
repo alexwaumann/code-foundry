@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 
 	"github.com/alexwaumann/code-foundry/internal/bus"
+	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/dictate"
 	"github.com/alexwaumann/code-foundry/internal/paths"
 	"github.com/alexwaumann/code-foundry/internal/store/dictation"
@@ -38,6 +39,16 @@ func dictateBin() string {
 	return filepath.Join(update.RunningDir(), dictateBinName)
 }
 
+// pasteLastChord is what the host listens for in every app: the command's own keybinding, so
+// there is one setting for it. The commands are known a moment after the store opens, which is a
+// settings change of its own.
+func pasteLastChord(values map[string]string) string {
+	if c := values[settings.KeybindingKey(command.DictationPasteLast)]; c != settings.KeybindingNone {
+		return c
+	}
+	return ""
+}
+
 // openDictation opens the dictation store and keeps it on the settings.
 func openDictation(log *slog.Logger, p paths.Paths, b *bus.Bus, st *settings.Store) *dictation.Store {
 	bin := dictateBin()
@@ -50,7 +61,8 @@ func openDictation(log *slog.Logger, p paths.Paths, b *bus.Bus, st *settings.Sto
 			return dictation.Prefs{
 				Anywhere: s.Anywhere, HoldKey: s.HoldKey, HandsFree: s.HandsFree, Sounds: s.Sounds, SoundVolume: all.Notifications.SoundVolume,
 				OtherAudio: s.OtherAudio, Microphone: s.Microphone, AvoidBluetooth: s.AvoidBluetooth,
-				Spoken: dictate.Spoken{CleanUp: s.CleanUp, Formatting: s.SpokenFormatting, Symbols: s.SpokenSymbols},
+				Spoken:         dictate.Spoken{CleanUp: s.CleanUp, Formatting: s.SpokenFormatting, Symbols: s.SpokenSymbols},
+				PasteLastChord: pasteLastChord(st.Snapshot().Values),
 			}
 		},
 		Enable: func() error {

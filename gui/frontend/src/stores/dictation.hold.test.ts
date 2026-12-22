@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@/api/dictation", async (orig) => ({ ...(await orig<typeof import("@/api/dictation")>()), ...(await import("@/test/dictation")).fakeDictationApi }));
 
 const { fakeDictation, dictationSnap } = await import("@/test/dictation");
-const { holdDictation, presentDictationHold, registerDictationTarget, resetDictationForTests, useDictationStore } = await import("./dictation");
+const { holdDictation, presentDictationHold, registerDictationTarget, resetDictationForTests, takePaste, toggleDictation, useDictationStore } = await import("./dictation");
 const uiStore = await import("./ui");
 const shell = await import("@/test/shellLayout");
 const { resetLayout } = await import("./layout");
@@ -112,6 +112,21 @@ describe("dictation.hold", () => {
     presentDictationHold("press");
     expect(active()?.sessionId).toBe(id);
     expect(fakeDictation.calls.filter((c) => c.startsWith("start"))).toEqual(["start c1"]);
+    presentDictationHold("release");
+    await idle();
+  });
+
+  it("a discard leaves a session the mic opened alone: it was a shortcut with Option in it", async () => {
+    await hold();
+    composer("c1");
+    toggleDictation("c1");
+    await listening();
+    presentDictationHold("press");
+    presentDictationHold("discard");
+    await Promise.resolve();
+    expect(active()?.phase).toBe("listening");
+    expect(fakeDictation.calls).toEqual(["start c1"]);
+    presentDictationHold("press");
     presentDictationHold("release");
     await idle();
   });
@@ -394,4 +409,45 @@ describe("where dictation goes from what has the keyboard", () => {
     expect(pressed()).toBe("nowhere");
   });
 });
+});
+
+describe("a paste of the host's", () => {
+  it("goes into the composer or the text field that has the keyboard", async () => {
+    const c = composer("c1");
+    const other = document.createElement("textarea");
+    document.body.append(other);
+    for (const el of [c.input, other]) {
+      el.focus();
+      expect(await takePaste()).toBe(true);
+      expect(document.activeElement).toBe(el);
+    }
+  });
+
+  it("has the thread's composer take the keyboard from what cannot take text", async () => {
+    uiStore.useUiStore.setState({ selection: { kind: "compose" } } as never);
+    const c = composer("c1");
+    c.input.setAttribute("type", "text");
+    expect(await takePaste()).toBe(true);
+    expect(document.activeElement).toBe(c.input);
+  });
+
+  it("is refused where nothing takes text", async () => {
+    expect(await takePaste()).toBe(false);
+  });
+
+  it("waits for a closing dialog to give the keyboard back", async () => {
+    const c = composer("c1");
+    const dialog = document.createElement("div");
+    dialog.setAttribute("role", "dialog");
+    dialog.dataset.state = "closed";
+    const search = document.createElement("input");
+    dialog.append(search);
+    document.body.append(dialog);
+    search.focus();
+    const asked = takePaste();
+    c.input.focus();
+    dialog.remove();
+    expect(await asked).toBe(true);
+    expect(document.activeElement).toBe(c.input);
+  });
 });

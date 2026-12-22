@@ -29,6 +29,12 @@ static double cfKeyAge(void) {
 	return key < flags ? key : flags;
 }
 
+// cfModifiersDown: Shift, Control, Option or Command is held, on the hardware.
+static int cfModifiersDown(void) {
+	CGEventFlags held = kCGEventFlagMaskShift | kCGEventFlagMaskControl | kCGEventFlagMaskAlternate | kCGEventFlagMaskCommand;
+	return (CGEventSourceFlagsState(kCGEventSourceStateHIDSystemState) & held) != 0;
+}
+
 // cfAXAsk asks for Accessibility, which also adds this executable to the list, and opens
 // the list in System Settings. The anchor is the same from macOS 13 to 27. On the main
 // queue, so it is safe from any goroutine and never waits on AppKit.
@@ -112,3 +118,7 @@ func (macHoldOS) pasteboard() pasteHost { return &generalPasteboard{} }
 func (macHoldOS) copyText(text string) error { return copyToClipboard(text) }
 
 func (macHoldOS) typeText(text string) error { return typeText(text) }
+
+func (macHoldOS) pasteHere() pasteHost { return &ownPasteboard{} }
+
+func (macHoldOS) modifiersDown() bool { return C.cfModifiersDown() != 0 }

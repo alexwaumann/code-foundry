@@ -12,7 +12,8 @@ itself is Hex's too, under the Apache License 2.0. The volume ramp behind
 Other audio (gui/duck.go, gui/duck_darwin.go) ports its output ducking. Choosing a microphone
 (internal/dictate/microphone.go, gui/inputs.go, gui/inputs_darwin.go) ports its rules for
 Bluetooth, closed lids and stand-ins. The hold key's rules (gui/althold.go) start from its
-hotkey.rs and take its times. That project is distributed under the MIT License below.
+hotkey.rs and take its times. Paste last (gui/chord.go, gui/pastelast.go) takes the gesture of its
+gesture.rs, a tap to paste and a hold to choose, with its time. That project is distributed under the MIT License below.
 
 MIT License
 

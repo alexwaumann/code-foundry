@@ -12,55 +12,55 @@ import (
 )
 
 // A 14-inch MacBook Pro: a 32 pt notch, the Dock at the bottom.
-var notchedScreen = overlayScreen{
-	Frame:   overlayRect{0, 0, 1512, 982},
-	Visible: overlayRect{0, 70, 1512, 880},
+var notchedScreen = panelScreen{
+	Frame:   panelRect{0, 0, 1512, 982},
+	Visible: panelRect{0, 70, 1512, 880},
 	SafeTop: 32,
 }
 
 func TestOverlayFrame(t *testing.T) {
 	tests := []struct {
 		name string
-		s    overlayScreen
+		s    panelScreen
 		// plateTop is where the plate's top edge must land, in screen space.
 		plateTop float64
-		want     overlayRect
+		want     panelRect
 	}{
 		{
 			name:     "flat screen: under the 24 pt menu bar",
-			s:        overlayScreen{Frame: overlayRect{0, 0, 1920, 1080}, Visible: overlayRect{0, 0, 1920, 1056}},
+			s:        panelScreen{Frame: panelRect{0, 0, 1920, 1080}, Visible: panelRect{0, 0, 1920, 1056}},
 			plateTop: 1050,
-			want:     overlayRect{888, 1011, 144, 52},
+			want:     panelRect{888, 1011, 144, 52},
 		},
 		{
 			name:     "notch: under the bar that covers it",
 			s:        notchedScreen,
 			plateTop: 944,
-			want:     overlayRect{684, 905, 144, 52},
+			want:     panelRect{684, 905, 144, 52},
 		},
 		{
 			name:     "notch with the menu bar hidden: visibleFrame reaches the top, the plate stays under the notch",
-			s:        overlayScreen{Frame: notchedScreen.Frame, Visible: overlayRect{0, 0, 1512, 982}, SafeTop: 32},
+			s:        panelScreen{Frame: notchedScreen.Frame, Visible: panelRect{0, 0, 1512, 982}, SafeTop: 32},
 			plateTop: 944,
-			want:     overlayRect{684, 905, 144, 52},
+			want:     panelRect{684, 905, 144, 52},
 		},
 		{
 			name:     "flat screen, menu bar hidden: 6 pt under the top edge",
-			s:        overlayScreen{Frame: overlayRect{0, 0, 1920, 1080}, Visible: overlayRect{0, 0, 1920, 1080}},
+			s:        panelScreen{Frame: panelRect{0, 0, 1920, 1080}, Visible: panelRect{0, 0, 1920, 1080}},
 			plateTop: 1074,
-			want:     overlayRect{888, 1035, 144, 52},
+			want:     panelRect{888, 1035, 144, 52},
 		},
 		{
 			name:     "a screen left of and below the primary: negative coordinates",
-			s:        overlayScreen{Frame: overlayRect{-1600, -900, 1600, 900}, Visible: overlayRect{-1600, -900, 1600, 876}},
+			s:        panelScreen{Frame: panelRect{-1600, -900, 1600, 900}, Visible: panelRect{-1600, -900, 1600, 876}},
 			plateTop: -30,
-			want:     overlayRect{-872, -69, 144, 52},
+			want:     panelRect{-872, -69, 144, 52},
 		},
 		{
 			name:     "odd width: whole points",
-			s:        overlayScreen{Frame: overlayRect{0, 0, 1367, 768}, Visible: overlayRect{0, 0, 1367, 744}},
+			s:        panelScreen{Frame: panelRect{0, 0, 1367, 768}, Visible: panelRect{0, 0, 1367, 744}},
 			plateTop: 738,
-			want:     overlayRect{612, 699, 144, 52},
+			want:     panelRect{612, 699, 144, 52},
 		},
 	}
 	for _, tt := range tests {
@@ -72,32 +72,6 @@ func TestOverlayFrame(t *testing.T) {
 			// The plate is centred in the window, so its top follows from the frame.
 			if top := got.Y + got.Height/2 + overlayPlateHeight/2; top != tt.plateTop {
 				t.Errorf("plate top %v, want %v", top, tt.plateTop)
-			}
-		})
-	}
-}
-
-func TestOverlayScreenAt(t *testing.T) {
-	primary := overlayScreen{Frame: overlayRect{0, 0, 1512, 982}}
-	right := overlayScreen{Frame: overlayRect{1512, 0, 1920, 1080}}
-	above := overlayScreen{Frame: overlayRect{0, 982, 1512, 900}}
-	screens := []overlayScreen{primary, right, above}
-	tests := []struct {
-		name string
-		x, y float64
-		want overlayScreen
-	}{
-		{"on the primary", 100, 100, primary},
-		{"on the right", 2000, 500, right},
-		{"the top row of the right screen", 2000, 1080, right},
-		{"the left column of the right screen", 1512, 100, right},
-		{"the screen above", 100, 1500, above},
-		{"on no screen: the primary", 5000, 5000, primary},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if got := overlayScreenAt(screens, tt.x, tt.y); got != tt.want {
-				t.Errorf("screen %+v, want %+v", got, tt.want)
 			}
 		})
 	}
@@ -139,6 +113,13 @@ func TestOverlayService(t *testing.T) {
 	done := func(id string) step { return func(o *OverlayService, _ func()) { o.PageDone(id) } }
 	lost := func(o *OverlayService, _ func()) { o.lost() }
 	linger := func(_ *OverlayService, fire func()) { fire() }
+	// see with the session having lasted long enough to show.
+	seen := func(s *v1.DictationSnapshot) step {
+		return func(o *OverlayService, _ func()) {
+			o.observe(s)
+			o.show(overlaySession(s))
+		}
+	}
 
 	tests := []struct {
 		name  string
@@ -157,57 +138,67 @@ func TestOverlayService(t *testing.T) {
 		},
 		{
 			name:  "a system session shows it once and the page hides it",
-			steps: []step{see(snapReady), see(snapFor("s1", "system", false)), see(snapFor("s1", "system", true)), see(snapReady), done("s1")},
+			steps: []step{see(snapReady), seen(snapFor("s1", "system", false)), see(snapFor("s1", "system", true)), see(snapReady), done("s1")},
 			want:  []string{"show:s1", "hide"},
 		},
 		{
 			name:  "a shown session is the page's answer on load",
-			steps: []step{see(snapFor("s1", "system", false))},
+			steps: []step{seen(snapFor("s1", "system", false))},
 			want:  []string{"show:s1"},
 			ready: "s1",
 		},
 		{
 			name:  "the page finishes before the snapshot says so: the clock never hides twice",
-			steps: []step{see(snapFor("s1", "system", false)), done("s1"), see(snapReady), linger},
+			steps: []step{seen(snapFor("s1", "system", false)), done("s1"), see(snapReady), linger},
 			want:  []string{"show:s1", "hide"},
 		},
 		{
 			name:  "a page that never finishes is hidden after the session",
-			steps: []step{see(snapFor("s1", "system", false)), see(snapReady), linger},
+			steps: []step{seen(snapFor("s1", "system", false)), see(snapReady), linger},
 			want:  []string{"show:s1", "hide"},
 		},
 		{
 			name:  "the stream dropping starts the same clock",
-			steps: []step{see(snapFor("s1", "system", false)), lost, linger},
+			steps: []step{seen(snapFor("s1", "system", false)), lost, linger},
 			want:  []string{"show:s1", "hide"},
 		},
 		{
 			name:  "a reconnect that sees the session still open stops the clock",
-			steps: []step{see(snapFor("s1", "system", false)), lost, see(snapFor("s1", "system", false)), linger},
+			steps: []step{seen(snapFor("s1", "system", false)), lost, seen(snapFor("s1", "system", false)), linger},
 			want:  []string{"show:s1"},
 			ready: "s1",
 		},
 		{
 			name:  "a hidden session is not shown again by a reconnect",
-			steps: []step{see(snapFor("s1", "system", false)), done("s1"), see(snapFor("s1", "system", false))},
+			steps: []step{seen(snapFor("s1", "system", false)), done("s1"), seen(snapFor("s1", "system", false))},
 			want:  []string{"show:s1", "hide"},
 		},
 		{
 			name:  "the next session takes over a window still playing the last, and the old page done is ignored",
-			steps: []step{see(snapFor("s1", "system", false)), see(snapReady), see(snapFor("s2", "system", false)), done("s1"), linger},
+			steps: []step{seen(snapFor("s1", "system", false)), see(snapReady), seen(snapFor("s2", "system", false)), done("s1"), linger},
 			want:  []string{"show:s1", "show:s2"},
 			ready: "s2",
 		},
 		{
 			name:  "a stale clock does not hide the next session",
-			steps: []step{see(snapFor("s1", "system", false)), lost, see(snapFor("s2", "system", false)), linger},
+			steps: []step{seen(snapFor("s1", "system", false)), lost, seen(snapFor("s2", "system", false)), linger},
 			want:  []string{"show:s1", "show:s2"},
 			ready: "s2",
 		},
 		{
 			name:  "a composer taking over ends it like any session end",
-			steps: []step{see(snapFor("s1", "system", false)), see(snapFor("c1", "thread:1@r1", false)), done("s1")},
+			steps: []step{seen(snapFor("s1", "system", false)), see(snapFor("c1", "thread:1@r1", false)), done("s1")},
 			want:  []string{"show:s1", "hide"},
+		},
+		{
+			name:  "a session cancelled at once, as a shortcut's is, never shows",
+			steps: []step{see(snapReady), see(snapFor("s1", "system", false)), see(snapReady), func(o *OverlayService, _ func()) { o.show("s1") }},
+		},
+		{
+			name:  "nor does one the stream was lost on, until it is seen again",
+			steps: []step{see(snapFor("s1", "system", false)), lost, func(o *OverlayService, _ func()) { o.show("s1") }, seen(snapFor("s1", "system", false))},
+			want:  []string{"show:s1"},
+			ready: "s1",
 		},
 	}
 	for _, tt := range tests {
@@ -218,11 +209,15 @@ func TestOverlayService(t *testing.T) {
 			// The fake clock: the armed callback, dropped when cancelled.
 			var armed func()
 			o.after = func(d time.Duration, fn func()) func() {
-				if d != overlayLinger {
+				switch d {
+				case overlayLinger:
+					armed = fn
+					return func() { armed = nil }
+				case overlayShowDelay: // the steps say when it is over
+				default:
 					t.Errorf("clock armed for %v", d)
 				}
-				armed = fn
-				return func() { armed = nil }
+				return func() {}
 			}
 			fire := func() {
 				if fn := armed; fn != nil {

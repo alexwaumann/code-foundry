@@ -499,6 +499,23 @@
       "internal": true
     },
     {
+      "name": "dictation.paste-last",
+      "title": "Paste Last Dictation",
+      "description": "Paste the newest dictation again, into the app in front. Its keybinding works in every app, and held down it opens the recent dictations instead.",
+      "category": "Dictation",
+      "keybindings": [
+        "alt+shift+v"
+      ],
+      "internal": true
+    },
+    {
+      "name": "dictation.recent.open",
+      "title": "Recent Dictations",
+      "description": "Choose one of the last 20 dictations to paste or copy. They are kept in the app's memory until it quits.",
+      "category": "Dictation",
+      "internal": true
+    },
+    {
       "name": "dictation.remove",
       "title": "Remove Dictation Model",
       "description": "Delete the dictation model from this Mac, stopping dictation until it is downloaded again.",

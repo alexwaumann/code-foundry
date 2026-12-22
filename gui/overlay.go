@@ -25,6 +25,10 @@ const (
 	// overlayLinger is how long the page has, once the session is gone, to ask for the hide
 	// (it needs under 1 s). A page that died must not leave the window up.
 	overlayLinger = 3 * time.Second
+	// overlayShowDelay is how long a session has to last before it shows: the Option of a
+	// shortcut starts a hold that the next key cancels, and must not flash the plate. With
+	// holdToneDelay, so the plate and the start tone still come together.
+	overlayShowDelay = 100 * time.Millisecond
 
 	// overlayPlateHeight and overlayPlateGap: the plate, and its gap under the menu bar.
 	overlayPlateHeight = 26.0
@@ -36,43 +40,14 @@ const (
 	overlayWindowHeight = 52.0
 )
 
-// overlayRect is a rectangle in AppKit's screen space: points, y up, the origin at its
-// bottom left.
-type overlayRect struct {
-	X, Y, Width, Height float64
-}
-
-func (r overlayRect) top() float64 { return r.Y + r.Height }
-
-// overlayScreen is one NSScreen.
-type overlayScreen struct {
-	Frame   overlayRect
-	Visible overlayRect
-	// SafeTop is safeAreaInsets.top: the notch's height, 0 on a flat screen.
-	SafeTop float64
-}
-
-// overlayScreenAt is the screen with the pointer, else the first (the primary).
-// NSEvent.mouseLocation's y runs up to and including a screen's top, so the top edge
-// belongs to the screen. screens must not be empty.
-func overlayScreenAt(screens []overlayScreen, x, y float64) overlayScreen {
-	for _, s := range screens {
-		f := s.Frame
-		if x >= f.X && x < f.X+f.Width && y >= f.Y && y <= f.top() {
-			return s
-		}
-	}
-	return screens[0]
-}
-
 // overlayFrame is the window's frame on screen: centred, the plate overlayPlateGap under
 // the menu bar. Under the notch too where a full-screen space hides the menu bar and
 // visibleFrame reaches the top of a notched screen. Whole points, so the plate does not
 // land between pixels on a 1x display.
-func overlayFrame(s overlayScreen) overlayRect {
+func overlayFrame(s panelScreen) panelRect {
 	plateTop := math.Min(s.Visible.top(), s.Frame.top()-s.SafeTop) - overlayPlateGap
 	middle := plateTop - overlayPlateHeight/2
-	return overlayRect{
+	return panelRect{
 		X:      math.Round(s.Frame.X + (s.Frame.Width-overlayWindowWidth)/2),
 		Y:      math.Round(middle - overlayWindowHeight/2),
 		Width:  overlayWindowWidth,
@@ -110,6 +85,9 @@ type OverlayService struct {
 	// does not show it again.
 	session string
 	visible bool
+	// pending is a session waiting out overlayShowDelay, and cancelShow ends its wait.
+	pending    string
+	cancelShow func()
 	// cancelLinger is set while the linger clock runs.
 	cancelLinger func()
 }
@@ -129,15 +107,37 @@ func (o *OverlayService) observe(s *v1.DictationSnapshot) {
 	defer o.mu.Unlock()
 	switch {
 	case id == "":
+		o.dropPendingLocked()
 		o.armLingerLocked()
+	case id == o.pending:
 	case id != o.session:
-		o.stopLingerLocked()
-		o.session, o.visible = id, true
-		o.log.Info("dictation overlay: showing", "session", id)
-		o.panel.show(id)
+		o.dropPendingLocked()
+		o.pending = id
+		o.cancelShow = o.after(overlayShowDelay, func() { o.show(id) })
 	default:
 		// The same session again (a reconnect): the page has it, or has finished with it.
 		o.stopLingerLocked()
+	}
+}
+
+// show is a session that has lasted overlayShowDelay.
+func (o *OverlayService) show(id string) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if o.pending != id {
+		return
+	}
+	o.pending, o.cancelShow = "", nil
+	o.stopLingerLocked()
+	o.session, o.visible = id, true
+	o.log.Info("dictation overlay: showing", "session", id)
+	o.panel.show(id)
+}
+
+func (o *OverlayService) dropPendingLocked() {
+	if o.pending != "" {
+		o.cancelShow()
+		o.pending, o.cancelShow = "", nil
 	}
 }
 
@@ -145,6 +145,7 @@ func (o *OverlayService) observe(s *v1.DictationSnapshot) {
 func (o *OverlayService) lost() {
 	o.mu.Lock()
 	defer o.mu.Unlock()
+	o.dropPendingLocked()
 	o.armLingerLocked()
 }
 

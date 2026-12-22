@@ -142,6 +142,9 @@ message DictationSnapshot {
   // What those two settings choose among those inputs (docs/notes/dictation-microphone.md);
   // unset without inputs.
   DictationMicrophonePick microphone_pick = 19;
+  // The effective keybinding of dictation.paste-last in canonical form ("alt+shift+v"), ""
+  // for none: the host makes it a system hot key.
+  string paste_last_chord = 22;
 }
 
 // DictationInput is one input device.

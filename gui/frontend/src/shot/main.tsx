@@ -14,11 +14,13 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "../index.css";
+import { inHost } from "@/api/host";
 import { listPlugins } from "@/api/plugin";
-import { inShotHost, reportPageCheckToHost, reportShotToHost, shotPageReady } from "@/api/shot";
-import { getPublishedTheme, type PublishedTheme } from "@/api/ui";
+import { reportPageCheckToHost, reportShotToHost, shotPageReady } from "@/api/shot";
+import { getPublishedTheme } from "@/api/ui";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import type { PageCheckReport } from "@/lib/pageCheck";
+import { setPageTheme } from "@/lib/pageTheme";
 import { DEFAULT_DARK, DEFAULT_LIGHT, themeById } from "@/themes";
 import { publishedTheme } from "@/lib/theme";
 import { startEventSync } from "@/stores/events";
@@ -37,15 +39,6 @@ declare global {
     /** Starts a shot request or a page check, replacing the one in hand (src/shot/controller.ts, pageCheckRunner.ts). */
     cfShot?: (req: ShotRequest | PageCheckRequest) => void;
   }
-}
-
-/** <html> with the theme's resolved slots, id and scheme, as lib/theme.ts syncDocumentScheme sets them in the app. */
-function setTheme(theme: PublishedTheme): void {
-  const root = document.documentElement;
-  for (const [name, value] of Object.entries(theme.vars)) root.style.setProperty(name, value);
-  root.dataset.theme = theme.id;
-  root.classList.toggle("dark", theme.scheme === "dark");
-  root.style.colorScheme = theme.scheme;
 }
 
 async function loadPlugins(): Promise<void> {
@@ -111,8 +104,8 @@ const controller = new ShotController({
       ? { id: preset.id, scheme: preset.scheme, vars: preset.slots }
       : await getPublishedTheme().catch(publishedTheme);
     if (!stage || useShotStage.getState().stage !== stage) return;
-    setTheme(theme);
-    if (inShotHost()) {
+    setPageTheme(theme);
+    if (inHost()) {
       useShotStage.setState({ capture: {
         theme,
         publish: (paint) => {
@@ -127,13 +120,13 @@ const controller = new ShotController({
     await frame();
     await frame();
   },
-  ...(inShotHost() ? { pagePaint: () => useShotStage.getState().paint } : {}),
+  ...(inHost() ? { pagePaint: () => useShotStage.getState().paint } : {}),
   measure,
   report,
 });
 
 const checks = new PageCheckRunner({
-  applyTheme: async () => { setTheme(await getPublishedTheme()); },
+  applyTheme: async () => { setPageTheme(await getPublishedTheme()); },
   follow: () => startEventSync({ observer: true }),
   report: (id: string, r: PageCheckReport) => {
     // Marked first, as a surface's report is.

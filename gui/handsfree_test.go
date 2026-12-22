@@ -131,7 +131,7 @@ func TestHandsFreeEnds(t *testing.T) {
 		{"system: dictation is turned off", nil, notesApp, sees(off), pasted},
 		{"system: the daemon goes", nil, notesApp, lost, pasted},
 		{"system: into the app in front at the ending tap", nil, notesApp, in(mailApp, send(endingTap)), pasted},
-		{"system: into a field of our own", field, notesApp, in(ownApp, send(endingTap)), pasted},
+		{"system: into a field of our own", field, notesApp, in(ownApp, send(endingTap)), []string{"paste here Said.", "release s1", "tone stop"}},
 		{"system: not into whatever else of ours has the keyboard", nil, notesApp, in(ownApp, send(endingTap)), copied},
 		{"system: with anywhere off, not into another app", func(s *v1.DictationSnapshot) { s.FieldTarget, s.Anywhere = true, false }, ownApp, in(mailApp, send(endingTap)), copied},
 		{"composer: a tap releases it", target, ownApp, send(typing, endingTap), []string{"hold release", "tone stop"}},

@@ -1,4 +1,4 @@
-import { inShotHost } from "@/api/shot";
+import { inHost } from "@/api/host";
 import { PageCaptureContext } from "@/components/plugin/pageCapture";
 import { PluginSurfaceBody } from "@/components/plugin/PluginSurface";
 import { useShotStage } from "./stageStore";
@@ -8,7 +8,7 @@ export function Stage() {
   const stage = useShotStage((s) => s.stage);
   const capture = useShotStage((s) => s.capture);
   // Mount a custom page only once its first model has the published theme.
-  if (!stage || (inShotHost() && !capture)) return null;
+  if (!stage || (inHost() && !capture)) return null;
   return (
     <div className="flex h-screen w-screen flex-col overflow-hidden bg-cf-surface text-cf-text" data-testid="shot-stage">
       <PageCaptureContext.Provider value={capture}>

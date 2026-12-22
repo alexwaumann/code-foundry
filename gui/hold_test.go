@@ -197,6 +197,17 @@ type fakeHoldOS struct {
 	beforeKnown bool
 	beforeWait  chan struct{}
 	logCaret    bool // logs each read, for the tests about them
+	modifiers   int  // how many more looks find a modifier held
+}
+
+// pasteHere is the pasteboard of a paste into our own window.
+func (f *fakeHoldOS) pasteHere() pasteHost { return &holdPasteboard{log: f.log, here: true} }
+
+func (f *fakeHoldOS) modifiersDown() bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.modifiers--
+	return f.modifiers >= 0
 }
 
 func (f *fakeHoldOS) set(edit func(*fakeHoldOS)) {
@@ -304,6 +315,7 @@ type holdPasteboard struct {
 	log     *holdLog
 	postErr error
 	block   chan struct{} // Save waits on it when set
+	here    bool          // into our own window
 }
 
 func (p *holdPasteboard) Save() (int, int) {
@@ -314,7 +326,11 @@ func (p *holdPasteboard) Save() (int, int) {
 }
 
 func (p *holdPasteboard) Write(text string) (int64, error) {
-	p.log.add("paste " + text)
+	if p.here {
+		p.log.add("paste here " + text)
+	} else {
+		p.log.add("paste " + text)
+	}
 	return 1, nil
 }
 
@@ -516,7 +532,7 @@ func newHoldRig(t *testing.T) *holdRig {
 	return r
 }
 
-// fireTones runs the tone timers now, as if 40 ms went by. Called after the run got there.
+// fireTones runs the tone timers now, as if holdToneDelay went by. Called after the run got there.
 func (r *holdRig) fireTones() {
 	r.mu.Lock()
 	timers := r.timer
@@ -746,7 +762,7 @@ func TestHoldRuns(t *testing.T) {
 			name: "own app with a text field pastes into itself", snap: func(s *v1.DictationSnapshot) { s.FieldTarget = true }, front: inOwnApp,
 			conn:   holdScript{flushed: []string{"Text."}},
 			events: []altEvent{press, release},
-			want:   []string{"paste Text.", "release s1", "start system", "tone start", "tone stop"},
+			want:   []string{"paste here Text.", "release s1", "start system", "tone start", "tone stop"},
 		},
 		{name: "anywhere off in another app does nothing at all", snap: anywhereOff, front: inNotes, events: []altEvent{press, release}, notimer: true},
 		{name: "anywhere off in another app, a composer behind it", snap: func(s *v1.DictationSnapshot) { s.Anywhere, s.ComposerTarget = false, true }, front: inNotes, events: []altEvent{press, release}, notimer: true},
@@ -755,7 +771,7 @@ func TestHoldRuns(t *testing.T) {
 			name: "anywhere off in our app with a text field pastes into itself", snap: func(s *v1.DictationSnapshot) { s.Anywhere, s.FieldTarget = false, true }, front: inOwnApp,
 			conn:   holdScript{flushed: []string{"Text."}},
 			events: []altEvent{press, release},
-			want:   []string{"paste Text.", "release s1", "start system", "tone start", "tone stop"},
+			want:   []string{"paste here Text.", "release s1", "start system", "tone start", "tone stop"},
 		},
 		{name: "our app with nothing to take it does nothing at all", front: inOwnApp, events: []altEvent{press, release}, notimer: true},
 		{name: "a failed engine does nothing", snap: func(s *v1.DictationSnapshot) { s.State = v1.DictationState_DICTATION_STATE_ERROR }, front: inNotes, events: []altEvent{press, release}, notimer: true},
@@ -808,7 +824,7 @@ func TestHoldRuns(t *testing.T) {
 	}
 }
 
-// Started and cancelled inside 40 ms: the start tone never plays.
+// Started and cancelled inside holdToneDelay: the start tone never plays.
 func TestHoldToneCancelled(t *testing.T) {
 	for _, tt := range []struct {
 		name   string
@@ -1319,8 +1335,8 @@ func TestHoldSettingChanges(t *testing.T) {
 	run := r.s.last
 	r.s.update(holdUpdate{conn: r.conn, snap: holdSnapshot(func(s *v1.DictationSnapshot) { s.HoldKey = "left" })})
 	<-run.done
-	if got := r.log.all(); !slices.Contains(got, "stop s1") {
-		t.Errorf("changing the key did not discard the hold: %v", got)
+	if got := r.log.all(); !slices.Contains(got, "finish s1") || slices.Contains(got, "release s1") {
+		t.Errorf("changing the key did not end the hold: %v", got)
 	}
 	r.s.event(flagsAt(100, 0))
 	before := r.s.last

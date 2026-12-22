@@ -36,10 +36,12 @@ apps use a double tap of Option too, and somebody with one of those needs a way 
 * **A click, a key, a modifier or a disabled tap between two taps** makes them two single taps.
 * **An Escape before 300 ms is a key like any other.** Option+Escape is a system shortcut. With
   Command it is Force Quit's, always.
-* **Events missed** (macOS disabled the tap for a moment): a hold is discarded, as its release may
-  have gone by. A locked dictation waits for no release and goes on.
+* **Events missed** (macOS disabled the tap for a moment): a hold ends and is not pasted, as its
+  release may have gone by. A locked dictation waits for no release and goes on.
 * **Nothing more to hear** (the grant revoked, the tap gone, dictation off, the daemon lost): a
-  hold is discarded as before; a locked dictation counts, and what was heard lands.
+  hold ends and is not pasted; a locked dictation counts, and what was heard lands.
+* **A hold that ended in one of these two ways is not the user's doing**, so its words are kept
+  with the recent dictations as "Not pasted" (`dictation-recent.md`).
 * A changed `dictation.hold_key` leaves a locked dictation running; a tap of the new key ends it.
 
 ### One run, another end
@@ -112,15 +114,15 @@ that locks at its release. Deliberately not the same:
 * **Hands-free with no key** (a menu item): `altHold.begin` then `lock`, their reports acted on in
   the service's loop. From there it is any locked dictation, and a tap or Escape ends it.
 * **Pausing the hold key**: `stopTap(why)`, which lands a locked dictation first.
-* **A chord with Option in it** (⌥⇧V): while locked it ends nothing. As a fresh press it starts and
-  cancels a hold within its first moments, as any Option shortcut does.
+* **A chord with Option in it** (⌥⇧V, `dictation-recent.md`): while locked it ends nothing. As a
+  fresh press it starts and cancels a hold within its first moments, as any Option shortcut does.
 
 ## Known
 
-* A tap longer than 40 ms plays the start tone, as it did before, so a double tap can sound it
-  twice. Waiting out 300 ms would silence it for taps and delay it for every hold.
-* An Option tap while the microphone button's session listens in that composer discards that
-  session. It did before.
+* A tap longer than 120 ms plays the start tone, so a double tap can sound it twice. (It was 40 ms
+  until ⌥⇧V, whose Option must be silent.) Waiting out 300 ms would silence it for taps and delay it for every hold.
+* An Option tap while the microphone button's session listens in that composer leaves that session
+  alone. It discarded it until ⌥⇧V, whose Option is such a tap.
 
 ## Verification
 

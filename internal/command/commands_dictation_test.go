@@ -256,3 +256,47 @@ func TestDictationAllow(t *testing.T) {
 		})
 	}
 }
+
+// The host pastes dictated words for these two, so only the window's own keys, palette and
+// buttons run them: whoever else did could read the words where they are typed.
+func TestDictationRecentCommands(t *testing.T) {
+	ready := dictationSnapshot(v1.DictationState_DICTATION_STATE_READY, nil)
+	off := dictationSnapshot(v1.DictationState_DICTATION_STATE_DISABLED, func(s *v1.DictationSnapshot) { s.Enabled = false })
+	for _, name := range []string{command.DictationPasteLast, command.DictationRecentOpen} {
+		for _, tc := range []struct {
+			name  string
+			snap  *v1.DictationSnapshot
+			ctx   command.Context
+			emits bool
+		}{
+			{"the window", ready, inWindow, true},
+			{"the window, dictation off", off, inWindow, false},
+			{"a page in the window", ready, command.Context{Window: true, ActiveView: "thread", Origin: command.OriginPage}, false},
+			{"a plugin", ready, command.Context{Window: true, ActiveView: "thread", Origin: command.OriginPlugin}, false},
+			{"an agent", ready, command.Context{Thread: "s-1", Origin: command.OriginCLI}, false},
+			{"an agent that says it is the window", ready, command.Context{Thread: "s-1", ActiveView: "thread"}, false},
+			{"the user's CLI", ready, command.Context{Origin: command.OriginCLI}, false},
+		} {
+			t.Run(name+" "+tc.name, func(t *testing.T) {
+				e := &commandtest.Emitter{Delivered: 1, OpenWindows: 1}
+				reg := newDictationRegistry(t, &commandtest.Dictation{}, tc.snap, e)
+				res, err := reg.Invoke(t.Context(), tc.ctx, name, nil)
+				if !tc.emits {
+					if err == nil || len(e.Intents()) != 0 {
+						t.Errorf("err %v, intents %v", err, e.Intents())
+					}
+					return
+				}
+				if err != nil {
+					t.Fatal(err)
+				}
+				if got := e.Intents(); len(got) != 1 || got[0].GetShowView().GetName() != name || len(got[0].GetShowView().GetParams()) != 0 {
+					t.Errorf("intents %v", got)
+				}
+				if res.JSON != (command.EmitResult{Windows: 1, Receivers: 1}) {
+					t.Errorf("result %+v", res)
+				}
+			})
+		}
+	}
+}

@@ -181,6 +181,8 @@ type Prefs struct {
 	// Every phrase goes through dictate.Pipeline here, so a composer and a paste get the same
 	// text.
 	Spoken dictate.Spoken
+	// PasteLastChord is the effective keybinding of dictation.paste-last, "" for none.
+	PasteLastChord string
 }
 
 // Accessibility is what the host reported macOS allows the hold key.

@@ -62,7 +62,11 @@ drive() {
     const [method, ...args] = process.argv.slice(1);
     const value = (a) => (a.startsWith("json:") ? JSON.parse(a.slice(5)) : a);
     const call = JSON.stringify(["main.DriveService." + method, ...args.map(value)]);
-    const js = `const { Call } = await import("/wails/runtime.js");
+    // The import is a second runtime beside the one in the app'"'"'s bundle, and takes the place where the
+    // host hands events over. The app'"'"'s is put back, or it would hear none from here on.
+    const js = `const own = { ...window._wails };
+      const { Call } = await import("/wails/runtime.js");
+      Object.assign(window._wails, own);
       return Call.ByName(...${call}).then((value) => ({ value: value ?? null }), (e) => ({ error: String(e.message) }));`;
     console.log(JSON.stringify({ js, timeout_ms: 45000 }));' -- "$@")" |
     bun -e '

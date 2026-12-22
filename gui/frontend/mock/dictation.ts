@@ -234,10 +234,17 @@ export class MockDictation {
       otherAudio: this.deps.setting("dictation.other_audio"),
       microphone: this.deps.setting("dictation.microphone"),
       avoidBluetooth: this.deps.setting("dictation.avoid_bluetooth") === "true",
+      pasteLastChord: this.pasteLastChord(),
       ...(this.inputs
         ? { inputs: this.inputs, microphonePick: pickMicrophone(this.inputs, this.deps.setting("dictation.microphone"), this.deps.setting("dictation.avoid_bluetooth") === "true") }
         : {}),
     };
+  }
+
+  /** dictation.paste-last's keybinding, "" for none (pasteLastChord in internal/daemon/dictation.go). */
+  private pasteLastChord(): string {
+    const chord = this.deps.setting("keybindings.dictation.paste-last");
+    return chord === "none" ? "" : chord;
   }
 
   /** The last published snapshot, as JSON: like the daemon's publishLocked, a change that leaves it equal publishes nothing. */
@@ -539,6 +546,10 @@ export class MockDictation {
           return emitted(c, "dictation.allow");
         },
       }),
+      // The host carries these two out, so here they only say so (docs/notes/dictation-recent.md).
+      ...["dictation.paste-last", "dictation.recent.open"].map((name) =>
+        verb(name, { when: () => this.deps.enabled(), whyUnavailable: () => off, run: (c) => emitted(c, name) }),
+      ),
       verb("dictation.start", {
         run: async () => {
           const id = await this.start("cli");

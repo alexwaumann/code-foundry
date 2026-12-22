@@ -248,6 +248,9 @@ type DictationSnapshot struct {
 	// What those two settings choose among those inputs (docs/notes/dictation-microphone.md);
 	// unset without inputs.
 	MicrophonePick *DictationMicrophonePick `protobuf:"bytes,19,opt,name=microphone_pick,json=microphonePick,proto3" json:"microphone_pick,omitempty"`
+	// The effective keybinding of dictation.paste-last in canonical form ("alt+shift+v"), ""
+	// for none: the host makes it a system hot key.
+	PasteLastChord string `protobuf:"bytes,22,opt,name=paste_last_chord,json=pasteLastChord,proto3" json:"paste_last_chord,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -427,6 +430,13 @@ func (x *DictationSnapshot) GetMicrophonePick() *DictationMicrophonePick {
 		return x.MicrophonePick
 	}
 	return nil
+}
+
+func (x *DictationSnapshot) GetPasteLastChord() string {
+	if x != nil {
+		return x.PasteLastChord
+	}
+	return ""
 }
 
 // DictationInput is one input device.
@@ -2133,7 +2143,7 @@ var File_codefoundry_v1_dictation_proto protoreflect.FileDescriptor
 const file_codefoundry_v1_dictation_proto_rawDesc = "" +
 	"\n" +
 	"\x1ecodefoundry/v1/dictation.proto\x12\x0ecodefoundry.v1\x1a\x1ecodefoundry/v1/heartbeat.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x17\n" +
-	"\x15WatchDictationRequest\"\xa8\a\n" +
+	"\x15WatchDictationRequest\"\xd2\a\n" +
 	"\x11DictationSnapshot\x12\x18\n" +
 	"\aenabled\x18\x01 \x01(\bR\aenabled\x124\n" +
 	"\x05state\x18\x02 \x01(\x0e2\x1e.codefoundry.v1.DictationStateR\x05state\x124\n" +
@@ -2161,7 +2171,8 @@ const file_codefoundry_v1_dictation_proto_rawDesc = "" +
 	"\ffield_target\x18\x14 \x01(\bR\vfieldTarget\x12\x1d\n" +
 	"\n" +
 	"hands_free\x18\x15 \x01(\bR\thandsFree\x12P\n" +
-	"\x0fmicrophone_pick\x18\x13 \x01(\v2'.codefoundry.v1.DictationMicrophonePickR\x0emicrophonePick\"T\n" +
+	"\x0fmicrophone_pick\x18\x13 \x01(\v2'.codefoundry.v1.DictationMicrophonePickR\x0emicrophonePick\x12(\n" +
+	"\x10paste_last_chord\x18\x16 \x01(\tR\x0epasteLastChord\"T\n" +
 	"\x0eDictationInput\x12\x10\n" +
 	"\x03uid\x18\x01 \x01(\tR\x03uid\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1c\n" +

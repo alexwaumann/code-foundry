@@ -13,6 +13,9 @@ pastes into other apps (`clientId: "system"`), and kept the last session's until
   never passes. The pages listener serves no RPC, CORS refuses its origin, and neither
   bridge passes on a Connect call, so a page cannot reach `DictationService`. A scoped token
   (agent search) is refused it too: `internal/capability` allows by name.
+* The Wails host reads the stream of a composer's session beside the window, with the daemon's token,
+  and keeps the last 20 dictations in its own memory for the user to paste again
+  (`dictation-recent.md`). The daemon still keeps none, and no read, verb or event has them.
 * What stays: a program that runs as the user and reads the daemon's token from the home can call
   `DictationService` as the app does. The token is the boundary there (ARCHITECTURE §4), and a
   process of the user can read more than that.

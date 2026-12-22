@@ -44,6 +44,15 @@ const (
 // that needs the grant. Windows ignore it.
 const ViewDictationAllow = "dictation.allow"
 
+// DictationPasteLast and DictationRecentOpen are commands, and the ShowView names they emit. Like
+// dictation.allow, only the GUI host acts on them: it alone has the dictated words
+// (docs/notes/dictation-recent.md). DictationPasteLast's keybinding is also the chord that the
+// host listens for in every app.
+const (
+	DictationPasteLast  = "dictation.paste-last"
+	DictationRecentOpen = "dictation.recent.open"
+)
+
 // DictationBackend is the slice of DictationService the dictation.* commands need, in
 // generated Connect signatures (see TerminalBackend for why).
 type DictationBackend interface {
@@ -121,7 +130,7 @@ func DictationSummary(s *v1.DictationSnapshot) string {
 func megabytes(n int64) string { return fmt.Sprintf("%d MB", n/1_000_000) }
 
 // RegisterDictation registers dictation.toggle, dictation.hold, dictation.allow,
-// dictation.start, dictation.stop, dictation.download, dictation.download.cancel,
+// dictation.paste-last, dictation.recent.open, dictation.start, dictation.stop, dictation.download, dictation.download.cancel,
 // dictation.remove and dictation.status.
 func RegisterDictation(r *Registry, d DictationDeps) error {
 	if d.Dictation == nil {
@@ -136,6 +145,17 @@ func RegisterDictation(r *Registry, d DictationDeps) error {
 	// The mic works once dictation is on and the model is there.
 	usable := func(Context) bool { s := status(); return s.GetEnabled() && s.GetModel().GetDownloaded() }
 	state := func() v1.DictationState { return status().GetState() }
+	enabled := func(Context) bool { return status().GetEnabled() }
+	// forHost is a command that only the GUI host can carry out.
+	forHost := func(name string) func(context.Context, Context, Args) (Result, error) {
+		return func(_ context.Context, uctx Context, _ Args) (Result, error) {
+			if d.Emitter == nil {
+				return Result{}, fmt.Errorf("%w: the app is not open", ErrUnavailable)
+			}
+			return EmitTo(d.Emitter, showViewIntent(name, nil)).CLIResult(uctx), nil
+		}
+	}
+	off := func(Context) string { return "dictation is off (Settings → Dictation)" }
 	return r.RegisterAll(
 		Command{
 			Name:        "dictation.toggle",
@@ -205,6 +225,33 @@ func RegisterDictation(r *Registry, d DictationDeps) error {
 				}
 				return EmitTo(d.Emitter, showViewIntent(ViewDictationAllow, nil)).CLIResult(uctx), nil
 			},
+		},
+		// Both are the window's alone: an agent or a plugin that ran them would have words the user
+		// dictated typed where it can read them.
+		Command{
+			Internal: ForWindow,
+			Name:     DictationPasteLast,
+			JSON:     emitJSON,
+			Title:    "Paste Last Dictation",
+			Description: "Paste the newest dictation again, into the app in front. Its keybinding works in every app, and held down it opens the " +
+				"recent dictations instead.",
+			Category:         dictationCategory,
+			Keybindings:      []string{"alt+shift+v"},
+			KeybindingsYield: true,
+			When:             enabled,
+			WhyUnavailable:   off,
+			Run:              forHost(DictationPasteLast),
+		},
+		Command{
+			Internal:       ForWindow,
+			Name:           DictationRecentOpen,
+			JSON:           emitJSON,
+			Title:          "Recent Dictations",
+			Description:    "Choose one of the last 20 dictations to paste or copy. They are kept in the app's memory until it quits.",
+			Category:       dictationCategory,
+			When:           enabled,
+			WhyUnavailable: off,
+			Run:            forHost(DictationRecentOpen),
 		},
 		Command{
 			Name:         "dictation.start",

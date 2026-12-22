@@ -62,7 +62,11 @@ Three processes, one protocol.
   event tap, with a second one that takes the Escape only while a dictation runs
   (`docs/notes/dictation-hold-key.md`): it runs `dictation.hold` for the window's composer, or opens a `system` session
   and pastes the phrases into the app in front (`gui/hold.go`,
-  `docs/notes/dictate-anywhere.md`). One GUI runs per home: a second launch shows the first's
+  `docs/notes/dictate-anywhere.md`). It keeps the last 20 dictations in memory, which nothing else
+  has: ⌥⇧V in any app pastes the newest again or, held, opens the picker of them, a panel with
+  its own page (`dictation-picker.html`; `gui/recent.go`, `gui/pastelast.go`, `gui/picker.go`,
+  `docs/notes/dictation-recent.md`). A command that only the host can carry out reaches it as a
+  `ShowView` with a name in `hostIntents` (`gui/hostintents.go`). One GUI runs per home: a second launch shows the first's
   window and exits (`gui/singleinstance.go`).
   No business logic lives in the Wails host.
   A home other than the default one gets its own WebKit data store (`gui/webstorage.go`).

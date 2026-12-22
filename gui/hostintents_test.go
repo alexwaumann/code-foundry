@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"slices"
 	"testing"
 	"time"
 
@@ -32,32 +33,36 @@ func showView(name string) *v1.UiIntent {
 	return &v1.UiIntent{Intent: &v1.UiIntent_ShowView_{ShowView: &v1.UiIntent_ShowView{Name: name}}}
 }
 
+// Each intent runs the function its name is registered for, and only that one.
 func TestHostIntentWatcher(t *testing.T) {
 	tests := []struct {
 		name    string
 		intents []*v1.UiIntent
-		want    int
+		want    []string
 	}{
-		{"dictation.allow", []*v1.UiIntent{showView(viewDictationAllow)}, 1},
-		{"twice", []*v1.UiIntent{showView(viewDictationAllow), showView(viewDictationAllow)}, 2},
-		{"another view", []*v1.UiIntent{showView("dictation.toggle")}, 0},
-		{"another intent", []*v1.UiIntent{{Intent: &v1.UiIntent_OpenPalette_{OpenPalette: &v1.UiIntent_OpenPalette{}}}}, 0},
+		{"dictation.allow", []*v1.UiIntent{showView(viewDictationAllow)}, []string{"allow"}},
+		{"in order", []*v1.UiIntent{showView("other"), showView(viewDictationAllow), showView("other")}, []string{"other", "allow", "other"}},
+		{"another view", []*v1.UiIntent{showView("dictation.toggle")}, nil},
+		{"another intent", []*v1.UiIntent{{Intent: &v1.UiIntent_OpenPalette_{OpenPalette: &v1.UiIntent_OpenPalette{}}}}, nil},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			var asked int
+			var ran []string
 			w := hostIntentWatcher{
 				open: func(context.Context) (intentStream, error) {
 					return &fakeIntentStream{intents: tt.intents}, nil
 				},
-				log:   slog.New(slog.DiscardHandler),
-				allow: func() { asked++ },
+				log: slog.New(slog.DiscardHandler),
+				do: hostIntents{
+					viewDictationAllow: func() { ran = append(ran, "allow") },
+					"other":            func() { ran = append(ran, "other") },
+				},
 			}
 			if err := w.once(context.Background()); err != nil {
 				t.Fatal(err)
 			}
-			if asked != tt.want {
-				t.Errorf("asked %d times, want %d", asked, tt.want)
+			if !slices.Equal(ran, tt.want) {
+				t.Errorf("ran %v, want %v", ran, tt.want)
 			}
 		})
 	}
