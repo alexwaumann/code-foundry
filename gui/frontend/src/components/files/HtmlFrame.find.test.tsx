@@ -1,4 +1,5 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { Fragment, useLayoutEffect, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { CommandView } from "@/api/command";
 import type { PageCheckTap } from "@/lib/pageCheck";
@@ -27,12 +28,19 @@ const chord = (key: string) => ({ type: "cf:chord", key, code: "Key" + key.toUpp
 const noop = () => {};
 const quietCheck: PageCheckTap = { loaded: noop, fail: noop, note: noop, resize: noop, problem: noop, busy: noop, call: noop, stored: noop, attach: () => noop };
 
-function mount({ check, tabId = "t-1", trusted = true }: { check?: PageCheckTap; tabId?: string | null; trusted?: boolean } = {}) {
+/** Its frame's `load` comes as soon as the frame is in the DOM, before the passive effects of the same commit. */
+function LoadsAtOnce({ children }: { children: ReactNode }) {
+  useLayoutEffect(() => { screen.getByTestId("frame").dispatchEvent(new Event("load")); }, []);
+  return children;
+}
+
+function mount({ check, tabId = "t-1", trusted = true, atOnce = false }: { check?: PageCheckTap; tabId?: string | null; trusted?: boolean; atOnce?: boolean } = {}) {
+  const Loads = atOnce ? LoadsAtOnce : Fragment;
   render(
     <section data-pane-id="p-1">
       <ShellPaneContext.Provider value={{ paneId: "p-1", focused: true }}>
-        <HtmlFrame url={`${PAGES}/preview/g1/page.html`} name="page.html" testId="frame" tabId={tabId ?? undefined} check={check}
-          bridge={trusted ? { kind: "trusted", path: "/p/page.html", thread: "t-1" } : undefined} />
+        <Loads><HtmlFrame url={`${PAGES}/preview/g1/page.html`} name="page.html" testId="frame" tabId={tabId ?? undefined} check={check}
+          bridge={trusted ? { kind: "trusted", path: "/p/page.html", thread: "t-1" } : undefined} /></Loads>
       </ShellPaneContext.Provider>
     </section>,
   );
@@ -76,6 +84,12 @@ it.each([true, false])("searches a page in a tab once its document answered (tru
   expect(asked).toMatchObject({ query: "fox" });
   page.send({ type: "cf:view:found", id: asked?.id, index: 0, total: 2, capped: false });
   expect(screen.getByTestId("page-find-count").textContent).toBe("1 of 2");
+});
+
+it("searches a page whose document loaded before the frame's effects ran", () => {
+  const page = mount({ atOnce: true });
+  page.send({ type: "cf:here", seq: 1, files: [], theme: false });
+  expect(canSearchPage()).toBe(true);
 });
 
 it("goes on in the next document, once that one answered", () => {

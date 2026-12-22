@@ -439,3 +439,21 @@ Cause: the test read what the fake Claude had been sent once the thread was conn
 two messages. The prompt goes out just after the handshake, so a slow machine had only the first.
 
 Fix: wait for the prompt, as the next line already did, and then look at what came first.
+
+## InlineHtml "leaves Escape to the page's find bar, which closes first" (vitest), 2026-12-22
+
+`make check`: `expected false to be true` at `presentPageFind("open")`, twice on unrelated branches.
+
+Cause: in the code, not the test. After each `load` the frame posts `cf:ping` with a number, and
+only the answer with that number makes its document searchable. HtmlFrame set the number back to 0
+for a new frame in a passive effect. As in the first entry here, `findByTestId` can resolve before
+the frame's passive effects ran: the test's `load` then made the ping number 1, the pending reset
+put it back to 0, and the answer to ping 1 was ignored. In the app, a page that loads while the
+window is busy could go the same way: find would not open on it until its next load.
+
+Fix: the reset is a layout effect, in the commit that puts the frame in the DOM, so no `load` comes
+before it. The test is unchanged. `HtmlFrame.find.test.tsx` has the order on purpose: a `load`
+from a parent's layout effect, which comes before any passive effect.
+
+Verified with a probe that held the thread for 5 ms after `findByTestId` resolved, before React's
+next task: before, 20 of 20 runs failed; after, 0 of 20. The new test fails on the old code.

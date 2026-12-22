@@ -599,7 +599,8 @@ export function HtmlFrame({
   // The frame load whose document went to another site.
   const [leftKey, setLeftKey] = useState<string | null>(null);
   const left = leftKey === frameKey;
-  useEffect(() => {
+  // Before the frame can load: a later effect could run after `load`, and forget the ping that its document answers.
+  useLayoutEffect(() => {
     here.current = { seen: false, ping: 0, answered: 0, going: false };
     clearTimeout(leftTimer.current);
   }, [frameKey]);
