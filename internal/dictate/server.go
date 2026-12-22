@@ -67,7 +67,12 @@ type Server struct {
 	// tail is the session's release tail, while it runs: the audio goes there instead of the
 	// segmenter, and its end request is still to be answered.
 	tail *releaseTail
+	// cleaning is the clean-up model's side; nil without one.
+	cleaning *cleaning
 }
+
+// SetCleaner gives the engine a clean-up model to run. Call it before Serve.
+func (s *Server) SetCleaner(model Cleaner) { s.cleaning = newCleaning(model, s.enc, s.log) }
 
 // NewServer writes replies and events to out.
 func NewServer(backend Backend, out io.Writer, log *slog.Logger) *Server {
@@ -139,11 +144,20 @@ func (q *inbox) pop(ctx context.Context) (inboxItem, bool) {
 // on shutdown and EOF.
 func (s *Server) Serve(ctx context.Context, in io.Reader, pressure <-chan Pressure) error {
 	q := newInbox()
+	if s.cleaning != nil {
+		var cleaner sync.WaitGroup
+		cctx, stop := context.WithCancel(ctx)
+		cleaner.Go(func() { s.cleaning.run(cctx) })
+		defer cleaner.Wait()
+		defer stop()
+	}
 	go func() {
 		dec := NewDecoder(in)
 		for {
 			m, err := dec.Next()
 			switch {
+			case err == nil && m.Method == MethodCleanUp && m.ID != nil && s.cleaning != nil:
+				s.cleaning.ask(m)
 			case err == nil:
 				q.push(inboxItem{msg: m})
 			case errors.Is(err, io.EOF):
@@ -251,6 +265,16 @@ func (s *Server) call(m Message) (any, error) {
 		}
 		s.end(p)
 		return nil, nil
+	case MethodCleanUpModel:
+		var p CleanUpModelParams
+		if err := unmarshalParams(m.Params, &p); err != nil {
+			return nil, err
+		}
+		if s.cleaning == nil {
+			return nil, errNoCleaner
+		}
+		s.cleaning.use(p.Dir)
+		return nil, nil
 	case MethodStatus:
 		return StatusResult{State: s.state, ModelLoaded: s.backend.Loaded(), RSSBytes: s.backend.RSS()}, nil
 	case MethodShutdown:
@@ -304,6 +328,7 @@ func (s *Server) load(p LoadParams) (LoadResult, error) {
 			return LoadResult{}, err
 		}
 	}
+	s.whisperLoaded(true)
 	s.unloadDue = false
 	return LoadResult{LoadMS: time.Since(start).Milliseconds(), RSSBytes: s.backend.RSS()}, nil
 }
@@ -311,8 +336,15 @@ func (s *Server) load(p LoadParams) (LoadResult, error) {
 func (s *Server) unload() {
 	s.closeSession(false)
 	s.backend.Unload()
+	s.whisperLoaded(false)
 	s.unloadDue = false
 	s.setState(StateIdle)
+}
+
+func (s *Server) whisperLoaded(loaded bool) {
+	if s.cleaning != nil {
+		s.cleaning.follow(loaded)
+	}
 }
 
 func (s *Server) begin(p BeginParams) error {
@@ -496,6 +528,7 @@ func (s *Server) onPressure(p Pressure) {
 func (s *Server) pressureUnload() {
 	s.log.Info("dictate: unloading the model under memory pressure")
 	s.backend.Unload()
+	s.whisperLoaded(false)
 	s.unloadDue = false
 	s.setState(StateIdle)
 	s.emit(EventUnloaded, UnloadedEvent{Reason: UnloadReasonMemoryPressure})

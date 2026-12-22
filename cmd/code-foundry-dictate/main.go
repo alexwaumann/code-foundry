@@ -7,6 +7,8 @@
 //	code-foundry-dictate --transcribe x.wav --model ggml-….bin
 //	                                          transcribe a 16 kHz mono 16-bit WAV, one
 //	                                          JSON phrase per line, then exit
+//	code-foundry-dictate --clean-up DIR       clean up each line of stdin with the model in
+//	                                          DIR, one JSON line for each, then exit
 package main
 
 import (
@@ -22,6 +24,8 @@ import (
 	"time"
 
 	"github.com/alexwaumann/code-foundry/internal/dictate"
+	"github.com/alexwaumann/code-foundry/internal/dictate/cleanup"
+	"github.com/alexwaumann/code-foundry/internal/dictate/cleanup/coreml"
 	"github.com/alexwaumann/code-foundry/internal/dictate/whisper"
 	"github.com/alexwaumann/code-foundry/internal/version"
 )
@@ -36,6 +40,8 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	showVersion := fs.Bool("version", false, "print the version and exit")
 	wav := fs.String("transcribe", "", "transcribe a 16 kHz mono 16-bit PCM WAV file and exit")
 	model := fs.String("model", "", "the whisper model for --transcribe")
+	cleaner := fs.String("clean-up", "", "clean up each line of stdin with the clean-up model in this folder and exit")
+	recognizer := fs.String("clean-up-as", string(cleanup.Whisper), "for --clean-up: the recogniser the text is said to come from (qwen3, apple or parakeet)")
 	verbose := fs.Bool("v", false, "debug logs on stderr")
 	if err := fs.Parse(args); err != nil {
 		return 2
@@ -62,6 +68,14 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return 0
 	}
 
+	if *cleaner != "" {
+		if err := cleanUp(*cleaner, cleanup.Recognizer(*recognizer), stdin, stdout, log); err != nil {
+			log.Error("dictate: clean up", "err", err)
+			return 1
+		}
+		return 0
+	}
+
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 	engine := whisper.Start(log)
@@ -71,7 +85,9 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		log.Warn("dictate: memory pressure is not watched", "err", err)
 	}
 	log.Info("dictate: serving", "version", version.Version, "whisper", engine.Version())
-	if err := dictate.NewServer(engine, stdout, log).Serve(ctx, stdin, pressure); err != nil && ctx.Err() == nil {
+	server := dictate.NewServer(engine, stdout, log)
+	server.SetCleaner(&coreml.Cleaner{})
+	if err := server.Serve(ctx, stdin, pressure); err != nil && ctx.Err() == nil {
 		log.Error("dictate: serve", "err", err)
 		return 1
 	}

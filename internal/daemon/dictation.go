@@ -18,8 +18,9 @@ import (
 // <home>/dictation/models, runs the engine (code-foundry-dictate, beside this executable)
 // while dictation.enabled is on (live: every settings change calls ConfigChanged) and
 // keeps the model loaded. A finished download turns dictation.enabled on. The model
-// downloads from GitHub through gh first, then Hugging
-// Face (docs/notes/dictation-6-model-mirror.md).
+// downloads from GitHub through gh first, then Hugging Face
+// (docs/notes/dictation-6-model-mirror.md); the small clean-up model follows by itself, from
+// GitHub alone (docs/notes/dictation-cleanup-model.md).
 
 // EnvDictateBin overrides where the engine is found (development: a build in another
 // worktree, or a stand-in).
@@ -41,7 +42,7 @@ func dictateBin() string {
 func openDictation(log *slog.Logger, p paths.Paths, b *bus.Bus, st *settings.Store) *dictation.Store {
 	bin := dictateBin()
 	d := dictation.New(dictation.Options{
-		Dir: p.DictationModels(), Bus: b, Log: log,
+		Dir: p.DictationModels(), Bus: b, Log: log, CleanUpModel: dictation.CleanUpModel,
 		Enabled: func() bool { return st.Settings().Dictation.Enabled },
 		Prefs: func() dictation.Prefs {
 			all := st.Settings()

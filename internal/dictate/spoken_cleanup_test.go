@@ -235,7 +235,7 @@ func TestPipelineModel(t *testing.T) {
 	}{
 		{"no model", Pipeline{Spoken: on}, 0, "Wait five no six ms\n--force"},
 		{"no answer", Pipeline{Spoken: on, Model: answer("half an ans", false)}, 1, "Wait five no six ms\n--force"},
-		{"answer", Pipeline{Spoken: on, Model: answer("Wait 6 ms\ndash dash force", true)}, 1, "Wait 6 ms\n--force"},
+		{"answer", Pipeline{Spoken: on, Model: answer("Wait 6 ms\n--force", true)}, 1, "Wait 6 ms\n--force"},
 		{"nothing left", Pipeline{Spoken: on, Model: answer("", true)}, 1, ""},
 		{"switched off", Pipeline{Spoken: Spoken{Formatting: true}, Model: answer("no", true)}, 0, "Um, wait five no six ms\ndash dash force"},
 	}
@@ -249,11 +249,29 @@ func TestPipelineModel(t *testing.T) {
 				t.Errorf("asked %q", asked)
 			}
 			for _, a := range asked {
-				if a != "Wait five no six ms\ndash dash force" {
+				if a != "Wait five no six ms\n--force" {
 					t.Errorf("asked %q", a)
 				}
 			}
 		})
+	}
+}
+
+// The model starts every phrase as a sentence. One that goes on with the last one stays small.
+func TestModelKeepsStart(t *testing.T) {
+	tests := []struct{ said, cleaned, want string }{
+		{"and then we, we left", "And then we left", "and then we left"},
+		{"so, like, open it", "Open it", "Open it"},
+		{"Priya.Raman at northwind.io", "priya.raman@northwind.io", "priya.raman@northwind.io"},
+		{"first line\nsecond line", "First line\nSecond line", "first line\nsecond line"},
+		{"And then we left", "And then we left", "And then we left"},
+		{"\"yes\" they said", "\"Yes\" they said", "\"yes\" they said"},
+	}
+	for _, tt := range tests {
+		p := Pipeline{Spoken: Spoken{CleanUp: true}, Model: func(context.Context, string) (string, bool) { return tt.cleaned, true }}
+		if got := p.Apply(context.Background(), tt.said, ""); got != tt.want {
+			t.Errorf("%q cleaned to %q: got %q, want %q", tt.said, tt.cleaned, got, tt.want)
+		}
 	}
 }
 

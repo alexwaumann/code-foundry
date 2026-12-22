@@ -2,6 +2,7 @@ package dictate
 
 import (
 	"context"
+	"strings"
 	"time"
 )
 
@@ -26,8 +27,9 @@ type Spoken struct {
 // must return once ctx is done.
 type CleanUpModel func(ctx context.Context, phrase string) (cleaned string, ok bool)
 
-// CleanUpWait bounds the clean-up model's time on one phrase.
-const CleanUpWait = time.Second
+// CleanUpWait bounds the clean-up model's time on one phrase. It takes 5 ms, and 80 ms at most
+// of 4,000 measured (docs/notes/dictation-cleanup-model.md).
+const CleanUpWait = 250 * time.Millisecond
 
 // Pipeline is what happens to a phrase between Whisper and whoever reads it. The engine is not
 // told, so the prompt it primes Whisper with stays what was really said.
@@ -44,14 +46,15 @@ type Pipeline struct {
 //     later step is reading.
 //  2. fillers: an "um" would stand between the words the later steps look for.
 //  3. vocabulary (not here yet): a misheard term gets its spelling, for the model to keep.
-//  4. model: reads whole words, so it comes before a step that joins them.
-//  5. code: the spoken code that needs no model. It finds what the model left, or did not see.
+//  4. code: the spoken code that needs no model. Before the model, which writes some of it half
+//     ("git push --force- with dash lease") and leaves what is code already.
+//  5. model: the rest, which takes a guess: restarts, e-mail addresses, links, numbers.
 //  6. symbols: every "slash" and "comma" still a word, so it is last.
 var textSteps = []textStep{
 	{"formatting", func(p Pipeline) bool { return p.Formatting }, rule(func(text string) string { return applyMarks(applyFormatting(text)) })},
 	{"fillers", func(p Pipeline) bool { return p.CleanUp }, rule(func(text string) string { return applyStutters(applyFillers(text)) })},
-	{"model", func(p Pipeline) bool { return p.CleanUp && p.Model != nil }, applyModel},
 	{"code", func(p Pipeline) bool { return p.CleanUp }, rule(applyCode)},
+	{"model", func(p Pipeline) bool { return p.CleanUp && p.Model != nil }, applyModel},
 	{"symbols", func(p Pipeline) bool { return p.Symbols }, rule(applySymbols)},
 }
 
@@ -69,9 +72,27 @@ func applyModel(ctx context.Context, p Pipeline, text string) string {
 	ctx, cancel := context.WithTimeout(ctx, CleanUpWait)
 	defer cancel()
 	if cleaned, ok := p.Model(ctx, text); ok {
-		return cleaned
+		return keepStart(text, cleaned)
 	}
 	return text
+}
+
+// keepStart takes back the capital the model gave a line's first word. Whisper has heard the
+// phrase before, so it knows whether this one goes on with that sentence; the model has not, and
+// starts every phrase as a sentence.
+func keepStart(said, cleaned string) string {
+	from, to := strings.Split(said, "\n"), strings.Split(cleaned, "\n")
+	if len(from) != len(to) {
+		return cleaned
+	}
+	for i := range to {
+		was, is := parsePhrase(from[i]), parsePhrase(to[i])
+		if len(was.words) > 0 && len(is.words) > 0 && is.words[0] == capitalized(was.words[0]) {
+			is.words[0] = was.words[0]
+			to[i] = is.String()
+		}
+	}
+	return strings.Join(to, "\n")
 }
 
 // Apply is said as it should be written, "" when nothing of it should be. A phrase is the only

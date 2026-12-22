@@ -84,7 +84,8 @@ frames stop mid-tail, `TailWait` (700 ms) ends it with what arrived.
 ## Gotchas
 
 * `TailWait` has to outlast the base by the burst size at least. The daemon's bound on the
-  `end` is `FlushWait + TailWait`, and the host's 3 s and the page's 2.5 s still cover it.
+  `end` is `FlushWait + TailWait`, and the host's 3 s and the page's 2.5 s still cover it with
+  a phrase's clean-up after it (250 ms at most, docs/notes/dictation-cleanup-model.md).
 * `score()` must return once a tail finishes: closing the session empties `pending`.
 * The mic still runs until the session ends, through the flush, as before; the engine drops
   those frames.

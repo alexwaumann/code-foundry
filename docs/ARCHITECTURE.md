@@ -157,7 +157,8 @@ internal/
                            one file per entry with provenance, and MEMORY.md), appended to
                            every thread's system prompt at spawn
     dictation/             voice dictation: the Whisper model (<home>/dictation/models,
-                           resumed download, sha256-pinned), the code-foundry-dictate engine
+                           resumed download, sha256-pinned) and the small clean-up model that
+                           follows it by itself, the code-foundry-dictate engine
                            process (stdio JSON), one session at a time, the model kept loaded
                            (docs/notes/dictation-2-daemon.md)
     search/                the search dialog's history and Agent search's hidden runs
@@ -181,7 +182,9 @@ internal/
   dictate/                 the dictation engine's protocol, phrase segmentation and output
                            filters, and the steps a phrase's text goes through (spoken*.go;
                            docs/notes/dictation-spoken-text.md), pure Go; dictate/whisper is
-                           the cgo model actor
+                           the cgo model actor. dictate/cleanup turns the clean-up model's
+                           labels into text, pure Go; cleanup/coreml is its cgo actor
+                           (docs/notes/dictation-cleanup-model.md)
   ripgrep/                 finds the shipped ripgrep (code-foundry-rg beside the daemon; PATH
                            only for a dev build) and checks it runs
                            (docs/notes/file-search-3-ripgrep.md)

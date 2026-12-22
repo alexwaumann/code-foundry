@@ -29,6 +29,12 @@ const (
 	MethodEnd      = "end"
 	MethodStatus   = "status"
 	MethodShutdown = "shutdown"
+	// MethodCleanUpModel says where the clean-up model is. The engine keeps it loaded for as
+	// long as Whisper is, and answers at once.
+	MethodCleanUpModel = "clean_up_model"
+	// MethodCleanUp cleans up a phrase. It is answered beside the others, so it does not wait
+	// for Whisper to finish the next one.
+	MethodCleanUp = "clean_up"
 	// MethodAudio is a notification: no id, no reply.
 	MethodAudio = "audio"
 )
@@ -76,6 +82,22 @@ func (m Message) IsNotification() bool { return m.ID == nil }
 type LoadParams struct {
 	Model    string `json:"model"`
 	Language string `json:"language"`
+}
+
+// CleanUpModelParams are clean_up_model's params.
+type CleanUpModelParams struct {
+	// Dir is the unpacked model, "" to use none.
+	Dir string `json:"dir"`
+}
+
+// CleanUpParams are clean_up's params.
+type CleanUpParams struct {
+	Text string `json:"text"`
+}
+
+// CleanUpResult is clean_up's result.
+type CleanUpResult struct {
+	Text string `json:"text"`
 }
 
 // LoadResult is load's result.
