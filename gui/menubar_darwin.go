@@ -4,6 +4,7 @@ package main
 #cgo CFLAGS: -x objective-c
 #cgo LDFLAGS: -framework Cocoa
 #import <Cocoa/Cocoa.h>
+#include "menubar_item_darwin.h"
 
 // cfSetAccessory takes the app out of the Dock and the app switcher (accessory activation)
 // or puts it back. On the main thread only.
@@ -27,14 +28,15 @@ import (
 	_ "embed"
 	"log/slog"
 	"sync/atomic"
+	"unsafe"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
 )
 
 // menuBarIcon is the menu bar item's template image: lucide's anvil, black on clear, at
-// 48px. Wails sizes it to the bar's thickness (24pt, so this is @2x) and AppKit tints it
-// for light and dark menu bars.
+// 48px. It is sized to the bar's thickness (24pt, so this is @2x) and AppKit tints it for light
+// and dark menu bars.
 //
 //go:embed build/menubaricon.png
 var menuBarIcon []byte
@@ -44,17 +46,14 @@ type appMenuBarHost struct {
 	app    *application.App
 	window *application.WebviewWindow
 	log    *slog.Logger
-	// open and redrawDock run for the item's Open and after the Dock tile comes back.
-	open       func()
+	// redrawDock runs after the Dock tile comes back.
 	redrawDock func()
-	// tray exists from the first showItem on; only menuBar's calls touch it, one at a time.
-	tray *application.SystemTray
 	// hideOnExit: conceal is waiting for the window to leave fullscreen.
 	hideOnExit atomic.Bool
 }
 
 // installMenuBar returns the app's menuBar, wired to the window's close and to the app's
-// shutdown. The item itself appears with the first setAnywhere(true).
+// shutdown. The item itself appears with the first setAnywhere(true), with theBarMenu's menu.
 func installMenuBar(app *application.App, window *application.WebviewWindow, appService *AppService, log *slog.Logger) *menuBar {
 	host := &appMenuBarHost{app: app, window: window, log: log, redrawDock: func() {
 		// AppKit makes a new tile for an executable without a bundle (icon.go).
@@ -62,7 +61,6 @@ func installMenuBar(app *application.App, window *application.WebviewWindow, app
 		appService.badge.redraw()
 	}}
 	bar := &menuBar{host: host}
-	host.open = bar.open
 	window.RegisterHook(events.Common.WindowClosing, func(e *application.WindowEvent) {
 		if bar.windowClosing() {
 			e.Cancel()
@@ -81,23 +79,16 @@ func installMenuBar(app *application.App, window *application.WebviewWindow, app
 }
 
 func (h *appMenuBarHost) showItem() {
-	if h.tray != nil {
-		h.tray.Show()
-		return
-	}
-	menu := application.NewMenu()
-	menu.Add("Open Code Foundry").OnClick(func(*application.Context) { h.open() })
-	menu.Add("Quit Code Foundry").OnClick(func(*application.Context) { h.app.Quit() })
-	h.tray = h.app.SystemTray.New()
-	h.tray.SetTemplateIcon(menuBarIcon)
-	h.tray.SetMenu(menu)
+	h.setItem(true)
 	h.log.Info("menu bar item shown")
 }
 
-func (h *appMenuBarHost) hideItem() {
-	if h.tray != nil {
-		h.tray.Hide()
-	}
+func (h *appMenuBarHost) hideItem() { h.setItem(false) }
+
+func (h *appMenuBarHost) setItem(on bool) {
+	application.InvokeSync(func() {
+		C.cfMenuBarItemShow(C.bool(on), unsafe.Pointer(&menuBarIcon[0]), C.int(len(menuBarIcon)))
+	})
 }
 
 func (h *appMenuBarHost) conceal() {

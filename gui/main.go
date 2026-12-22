@@ -185,6 +185,8 @@ func main() {
 			overlayPanel.prepare()
 		}
 	}
+	// What the menu bar item's menu holds, top to bottom (menubar_items.go).
+	theBarMenu.Store(&barMenu{sections: []menuSection{appSection(bar.open, app.Quit)}})
 	// The hold key (hold.go): held in any app, it starts and ends a session.
 	// Other audio (duck.go): after application.New, so a second launch has ended and only this
 	// process can be lowering. Starting it puts back what a crash left low; quitting, or a
