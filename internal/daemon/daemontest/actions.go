@@ -45,7 +45,8 @@ type Action struct {
 	// Later are those that work after the reply changes, the first time or once more.
 	Later string
 	// Until is when that work is over: "thread.get {…} has text", each, or "has another text" if
-	// it may have that text already.
+	// it may have that text already. One that is there before the action, of a resource that the
+	// action has not changed by its reply, waits for nothing and is refused.
 	Until []string
 }
 
@@ -228,7 +229,10 @@ const (
 	ready     = `plugin.logs {"name":"$plugin"} has another ready: `
 	running   = `plugin.get {"name":"$plugin"} has "state":"running"`
 	fetching  = `thread.get {"id":"$setup"} has "status":"running"`
-	canceled  = `thread.get {"id":"$setup"} has "phase":"cancelled"`
+	// noCards: none is shown. The closed ones are in an items of their own, so what follows the list
+	// is part of it.
+	noCards  = `notification.list {"closed":50} has "items":[],"unseen":`
+	canceled = `thread.get {"id":"$setup"} has "phase":"cancelled"`
 	// The daemon notes that a setup script has run only after its terminal says that it exited.
 	setUp = `skill.installed has "setupScript":"install.sh"}`
 )
@@ -313,7 +317,7 @@ var threads = []Action{
 		Changes: "thread.checkouts thread.get thread.list thread.transcript", Later: "thread.transcript"},
 	{Name: "thread.mcp", Args: Args{"id": "$thread", "refresh": true},
 		Changes: "thread.mcp"},
-	{Name: "thread.compact", Args: Args{"id": "$thread"}, Until: []string{`notification.list {"closed":50} has "items":[]`},
+	{Name: "thread.compact", Args: Args{"id": "$thread"}, Until: []string{noCards},
 		Changes: "thread.get thread.list thread.transcript", Later: "notification.list thread.get thread.list thread.mcp thread.transcript"},
 	{Name: "thread.restart", Args: Args{"id": "$thread"}, Until: []string{restarted},
 		Later: "thread.transcript"},
@@ -748,7 +752,7 @@ var PullRequests = []Action{
 		Changes: "pr.branch pr.dashboard pr.detail pr.get repo.activity"},
 	{Name: "pr.revert", Args: Args{"repo": "o/web", "number": 1},
 		Changes: "pr.dashboard"},
-	{Name: "notification.act", Args: Args{"id": "$notification", "action": 2}, Before: steps{claude("text-table.jsonl"), read("notification", "notification.list", "items.id")}, Makes: ids{"thread": "contents.threadId"}, Until: []string{finished, `notification.list {"closed":50} has "items":[]`},
+	{Name: "notification.act", Args: Args{"id": "$notification", "action": 2}, Before: steps{claude("text-table.jsonl"), read("notification", "notification.list", "items.id")}, Makes: ids{"thread": "contents.threadId"}, Until: []string{finished, noCards},
 		Changes: "git.changes git.operations git.refs git.worktrees notification.get notification.list thread.list", Later: "notification.get notification.list thread.list"},
 	{Name: "pr.review", Args: Args{"repo": "o/web", "number": 2, "verdict": "approve", "headSha": "0000000000000000000000000000000000000002"}, Before: steps{pr("2", "theirs")},
 		Changes: "pr.dashboard pr.detail pr.get pr.reviewers"},

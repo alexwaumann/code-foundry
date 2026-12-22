@@ -207,3 +207,25 @@ func TestListed(t *testing.T) {
 		})
 	}
 }
+
+func TestWaitsForNothing(t *testing.T) {
+	// The bell with a card, as before the action, and then without it.
+	const card, none = `{"items":[{"id":"n"}],"unseen":1,"closed":{"items":[]}}`, `{"items":[],"unseen":0,"closed":{"items":[{"id":"n"}]}}`
+	tests := []struct {
+		name, until, reply string
+		want               bool
+	}{
+		{"still to come", `a.list has "items":[],"unseen":`, card, false},
+		{"in another list all along", `a.list has "items":[]`, card, true},
+		{"there before, and something changed", `a.list has "items":[]`, none, false},
+		{"another", `a.list has another "id"`, card, false},
+		{"of what the action made", `a.get {"id":"b"} has "id"`, card, false},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := waitsForNothing(tc.until, map[string]string{"a.list": card}, map[string]string{"a.list": tc.reply}); got != tc.want {
+				t.Errorf("%s: %v, want %v", tc.until, got, tc.want)
+			}
+		})
+	}
+}

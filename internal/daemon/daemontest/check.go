@@ -171,6 +171,14 @@ func (w *world) comes(t *testing.T, until string, before map[string]string) {
 	}
 }
 
+// waitsForNothing reports that what an Until says was there before the action, in a resource that
+// showed the same when it resolved. The work that it stands for would then go on into the next
+// action, which is blamed for what it changes.
+func waitsForNothing(until string, before, reply map[string]string) bool {
+	call, text, once := strings.Cut(until, " has ")
+	return once && !strings.HasPrefix(text, "another ") && strings.Contains(before[call], text) && reply[call] == before[call]
+}
+
 func resource(call string) string {
 	name, _, _ := strings.Cut(call, " ")
 	return name
@@ -220,6 +228,9 @@ func (w *world) do(t *testing.T, a Action) {
 	}
 	w.open(t)
 	for _, until := range a.Until {
+		if call := w.filled(t, until); waitsForNothing(call, before, reply) {
+			t.Fatalf("Until has %s, which was so before the action: it waits for nothing", call)
+		}
 		w.comes(t, until, before)
 	}
 	for _, call := range w.quiet(t, func(call string) bool {
