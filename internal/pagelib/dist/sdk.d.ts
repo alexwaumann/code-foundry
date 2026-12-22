@@ -372,7 +372,7 @@ declare module "@cf/ui" {
    * - It opens on hover and on focus reached by keyboard navigation, not on the focus a
    *   closing menu hands back to its trigger or a dialog gives its first button, not after
    *   a press until the pointer leaves, and not while a nested Tip is hovered (`wanted`).
-   * - Escape closes it and then reaches what is under it (`EscapeForwarder`).
+   * - Escape takes it away and goes on to what is under it (`GivesWayToEscape`).
    */
   export function Tip({ label, children, side, align, sideOffset, whenTruncated, maxLines, delay, className, ...own }: {
       label: React.ReactNode;

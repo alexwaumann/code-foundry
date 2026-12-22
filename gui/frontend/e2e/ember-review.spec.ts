@@ -42,6 +42,9 @@ test("review keeps focus in Ember and stacks the worker’s two images in a narr
   await expect.poll(async () => new Set(await positions()).size).toBe(1);
   await page.setViewportSize({ width: 414, height: 750 });
   await expect.poll(async () => new Set(await positions()).size).toBe(2);
+  // The images stack by a container query, at once; the file list goes from beside the file to
+  // above it a render later. Until then its 260px leave the file's header too little room.
+  await expect(dialog.getByTestId("diff-file-list")).toHaveAttribute("data-layout", "top");
   expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   await dialog.getByRole("radio", { name: "Both" }).press("ArrowRight");
   await expect(dialog.getByRole("radio", { name: "After" })).toBeFocused();

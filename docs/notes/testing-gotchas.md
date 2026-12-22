@@ -47,8 +47,8 @@ works around it today; the file named is a place to copy from.
 - A tooltip opens on focus reached by a navigation key (`tooltipText` in `src/test/tooltip.ts`)
   only on a focusable trigger; a span needs a pointer move and the open delay
   (`hoverTooltipText`).
-- A tooltip left open on a trigger focused by a key is a dismissable layer: the next Escape
-  closes it, not the popover. Open such a popover with pointerdown then click.
+- A `Tooltip` with its own markup (not a `Tip`) left open on a trigger is a dismissable layer:
+  the next Escape closes it, not the popover. A `Tip` gives way to the Escape (`escape-once.md`).
 
 ## TanStack Virtual
 

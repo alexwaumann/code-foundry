@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { Fragment } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { tooltipText } from "@/test/tooltip";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "./dropdown-menu";
 import { Tip } from "./tooltip";
 
 afterEach(cleanup);
@@ -189,5 +190,65 @@ describe("Tip", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  // It used to be sent a second time once the tooltip had gone: a permission's deny reason took
+  // the first Escape, and the second put the keyboard in the composer, which got the next digit.
+  it.each([
+    ["open under the pointer", false],
+    ["closed, still fading out", true],
+  ])("Escape reaches the focused element once, as pressed, with a tooltip %s", async (_name, fading) => {
+    // jsdom runs no animations: with a name for the closed one's, Radix keeps it until it ends.
+    const computed = window.getComputedStyle.bind(window);
+    const styles = vi.spyOn(window, "getComputedStyle").mockImplementation((el, pseudo) => new Proxy(computed(el, pseudo), {
+      get: (style, key) => {
+        if (key === "animationName") return (el as HTMLElement).dataset.state === "closed" ? "leaving" : "none";
+        const value: unknown = Reflect.get(style, key, style);
+        return typeof value === "function" ? value.bind(style) as unknown : value;
+      },
+    }));
+    try {
+      const keys: boolean[] = [];
+      render(
+        <>
+          <Tip label="Attach files" delay={0} data-testid="tip"><button type="button">x</button></Tip>
+          <input onKeyDown={(e) => { keys.push(e.defaultPrevented); }} />
+        </>,
+      );
+      const button = screen.getByRole("button");
+      fireEvent.pointerMove(button, { pointerType: "mouse" });
+      await screen.findByTestId("tip");
+      act(() => { screen.getByRole("textbox").focus(); });
+      if (fading) fireEvent.pointerLeave(button);
+      expect(screen.getByTestId("tip").dataset.state).toBe(fading ? "closed" : "delayed-open");
+      fireEvent.keyDown(screen.getByRole("textbox"), { key: "Escape" });
+      expect(screen.queryByTestId("tip")).toBeNull();
+      // The frames in which it was sent again.
+      await act(async () => { for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame); });
+      expect(keys).toEqual([false]);
+      // Shut until the pointer comes back.
+      fireEvent.pointerLeave(button);
+      fireEvent.pointerMove(button, { pointerType: "mouse" });
+      expect(await screen.findByTestId("tip")).toBeTruthy();
+    } finally {
+      styles.mockRestore();
+    }
+  });
+
+  it("the same Escape closes the menu under an open tooltip", async () => {
+    render(
+      <DropdownMenu defaultOpen>
+        <DropdownMenuTrigger>Menu</DropdownMenuTrigger>
+        <DropdownMenuContent>
+          <Tip label="Runs make check" delay={0} data-testid="tip"><DropdownMenuItem>Check</DropdownMenuItem></Tip>
+        </DropdownMenuContent>
+      </DropdownMenu>,
+    );
+    const item = await screen.findByRole("menuitem");
+    fireEvent.keyDown(screen.getByRole("menu"), { key: "ArrowDown" });
+    await screen.findByTestId("tip");
+    fireEvent.keyDown(item, { key: "Escape" });
+    expect(screen.queryByTestId("tip")).toBeNull();
+    expect(screen.queryByRole("menu")).toBeNull();
   });
 });
