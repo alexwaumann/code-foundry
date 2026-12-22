@@ -19,6 +19,7 @@ vi.mock("./EmberTimeline", () => ({
 vi.mock("@/components/thread/ThreadComposer", () => ({
   ThreadComposer: ({ placeholder, busyPlaceholder }: { placeholder: string; busyPlaceholder: string }) => <div data-testid="thread-composer" data-placeholder={placeholder} data-busy-placeholder={busyPlaceholder} />,
 }));
+vi.mock("@/stores/thread", async (orig) => ({ ...(await orig<typeof import("@/stores/thread")>()), startThreadWatch: () => () => undefined }));
 vi.mock("@/components/thread/cite/CiteLayer", () => ({ CiteLayer: () => null }));
 vi.mock("@/api/layout", async (orig) => (await import("@/test/fakeLayout")).fakeLayoutApi(await orig()));
 vi.mock("@/api/emberReset", () => ({ listEmberArchives: () => Promise.resolve([{ id: "reset", atMs: 1000, messages: 1 }]) }));
@@ -29,7 +30,6 @@ const { openEmberBoard } = await import("@/stores/emberPanel");
 const { layoutSettled, resetFakeLayout, threadSeed } = await import("@/test/fakeLayout");
 const { layoutTabs } = await import("@/test/layoutTabs");
 const { applyWatchBatch, useThreadStore } = await import("@/stores/thread");
-const { useNeedsStore, closeNeedsPopup } = await import("@/stores/needs");
 const { useThreadsStore } = await import("@/stores/threads");
 const { useUiStore } = await import("@/stores/ui");
 const { useViewsStore } = await import("@/stores/views");
@@ -195,23 +195,22 @@ describe("EmberBody's dock", () => {
       useThreadStore.setState(before);
     }
   });
-  it("a real worker question opens over the conversation, with priority given to Ember's own pending request", () => {
+  it("a worker's question waits above the composer, and gives way while Ember's own request is open", () => {
     const worker = "s-ember-team-put";
     const pending = [{ requestId: "req-1", itemId: "ask-1", question: true, summary: "Which code?", toolName: "AskUserQuestion" }];
     const previous = useThreadStore.getState().pending;
     world.status(worker, "attention", "question: 404 or 422?");
-    useThreadStore.setState({ pending: { [worker]: { threadId: worker, seq: 2, pending } } });
     showBody();
     try {
-      fireEvent.click(screen.getByRole("button", { name: /Which code/ }));
-      expect(useNeedsStore.getState()).toMatchObject({ popup: worker, popupRequest: "req-1" });
+      const ask = screen.getByTestId("ember-ask");
+      expect(ask.getAttribute("aria-label")).toBe("Question from Notes API: validate PUT /notes/:id");
+      expect(ask.textContent).toContain("404 or 422?");
       expect(useUiStore.getState().selection).toEqual({ kind: "thread", id: EMBER_THREAD });
       act(() => {
         useThreadStore.setState({ pending: { [EMBER_THREAD]: { threadId: EMBER_THREAD, seq: 3, pending } } });
       });
-      expect(screen.queryByTestId("ember-decision")).toBeNull();
+      expect(screen.queryByTestId("ember-ask")).toBeNull();
     } finally {
-      closeNeedsPopup();
       act(() => { useThreadStore.setState({ pending: previous }); });
     }
   });

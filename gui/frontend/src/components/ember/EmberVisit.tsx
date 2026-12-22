@@ -1,19 +1,17 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { ArrowDown, ArrowUpRight, ChevronDown, CircleCheck, CirclePause, Clock3, MessageCircleQuestion, ShieldAlert, SlidersHorizontal, X } from "lucide-react";
+import { ArrowDown, ChevronDown, CircleCheck, CirclePause, Clock3, SlidersHorizontal, X } from "lucide-react";
 import { isPageAttended, onPageStateChange } from "@/api/stream";
 import { Button } from "@/components/ui/button";
 import { Tip } from "@/components/ui/tooltip";
 import type { TimelineBridge } from "@/components/thread/timelineBridge";
 import { EMBER_INTERRUPTIONS, interruptions } from "@/lib/emberAttention";
-import { checkpointKey, nextDecision, replyCount, sinceVisit, visit, type EmberVisit } from "@/lib/emberVisit";
+import { checkpointKey, replyCount, sinceVisit, visit, type EmberVisit } from "@/lib/emberVisit";
 import { cn } from "@/lib/utils";
-import { useEmberStore, useEmberTasks } from "@/stores/ember";
+import { useEmberStore } from "@/stores/ember";
 import { openEmberBoard, openEmberSettings } from "@/stores/emberPanel";
-import { openNeedsPopup } from "@/stores/needs";
-import { openThread } from "@/stores/openThread";
 import { isRecord } from "@/stores/persisted";
 import { useSettingValue } from "@/stores/settings";
-import { structOf, useOpenRequests, useThreadStore, useThreadSynced } from "@/stores/thread";
+import { structOf, useThreadStore, useThreadSynced } from "@/stores/thread";
 
 function readVisit(id: string): EmberVisit | null {
   try {
@@ -142,37 +140,4 @@ export function EmberRecap(props: VisitProps) {
   const synced = useThreadSynced(props.threadId);
   const ready = useEmberStore((s) => s.board?.status.threadId === props.threadId);
   return attended && synced && ready ? <VisitSummary key={props.threadId} {...props} /> : null;
-}
-
-/** A real question or permission belongs to its worker. Only its request UI can answer it. */
-export function EmberDecision({ shown }: { shown?: ReadonlySet<string> }) {
-  const tasks = useEmberTasks();
-  const decision = nextDecision(shown?.size ? tasks.filter((task) => !shown.has(task.id)) : tasks);
-  const [request] = useOpenRequests(decision?.worker ?? "");
-  if (!decision) return null;
-  const { worker, task, title, question, count } = decision;
-  const detail = request?.summary || question;
-  const Icon = request && !request.question ? ShieldAlert : MessageCircleQuestion;
-  return (
-    <div className="pb-2" data-testid="ember-decision">
-      <button
-        type="button"
-        className="flex w-full items-center gap-3 rounded-lg border border-cf-warning/25 bg-cf-surface bg-linear-to-r from-cf-warning-surface to-transparent px-3 py-2 text-left hover:border-cf-warning/60"
-        onClick={() => {
-          if (request) openNeedsPopup(worker, null, request.requestId);
-          else if (worker) openThread(worker);
-          else openEmberBoard(task.id);
-        }}
-      >
-        <Icon aria-hidden className="size-4 shrink-0 text-cf-warning-text" />
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-caption font-medium text-cf-warning-text">
-            {count === 1 ? "Needs your input" : `${String(count)} threads need you`}{detail && ` · ${title}`}
-          </span>
-          <span className="block truncate text-body">{detail || title}</span>
-        </span>
-        <span className="flex items-center gap-1 text-label">Review <ArrowUpRight aria-hidden className="size-3.5" /></span>
-      </button>
-    </div>
-  );
 }

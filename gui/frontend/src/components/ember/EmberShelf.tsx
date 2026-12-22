@@ -1,8 +1,5 @@
-import { useContext, useEffect, useMemo, useState } from "react";
-import { ArrowLeft, ArrowUpRight, ChevronDown, ChevronUp, CircleCheck, CirclePause, Clock3, Focus, LoaderCircle, MessagesSquare, X } from "lucide-react";
-import { ThreadContext } from "@/components/thread/context";
-import { RequestPanel } from "@/components/thread/PendingPrompt";
-import { useRequestSteps } from "@/components/thread/useRequestSteps";
+import { useContext, useEffect, useState } from "react";
+import { ArrowLeft, ArrowUpRight, ChevronDown, ChevronUp, CircleCheck, CirclePause, Clock3, Focus, LoaderCircle, MessageCircleQuestion, MessagesSquare, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tip } from "@/components/ui/tooltip";
@@ -11,11 +8,9 @@ import { shelfLabels, type ShelfEntry } from "@/lib/emberShelf";
 import { cn } from "@/lib/utils";
 import { useKeyboardReturn } from "@/shell/keyboardReturn";
 import { useEmberStore } from "@/stores/ember";
+import { showEmberQuestion } from "@/stores/emberAsk";
 import { openEmberBoard } from "@/stores/emberPanel";
 import { useSettingValue } from "@/stores/settings";
-import { openThread } from "@/stores/openThread";
-import { startThreadWatch, useThreadPending, useThreadSynced, useThreadWatch } from "@/stores/thread";
-import { useThreadsStore } from "@/stores/threads";
 import { jumpToRequestItem } from "./requestJump";
 import { useAgenda } from "./useAgenda";
 import { EmberFocusContext } from "./useEmberFocus";
@@ -33,42 +28,6 @@ function Status({ status, label }: Pick<ShelfEntry, "status"> & { label?: string
         <Icon aria-hidden className={cn("size-3.5 shrink-0", running && "text-cf-info-text", status === "working" && "motion-safe:animate-spin", finished && "text-cf-success-text")} />}
       <span className="truncate">{label ?? shelfLabels[status]}</span>
     </span>
-  );
-}
-
-/** Watch only the worker being inspected. The board's question text is a
- * hint, never a request id. Only the worker's actual prompt can take input. */
-function QuickAnswer({ worker, question, close }: { worker: string; question?: string; close: () => void }) {
-  useEffect(() => startThreadWatch(worker), [worker]);
-  const { error } = useThreadWatch(worker);
-  const pending = useThreadPending(worker);
-  const steps = useRequestSteps(pending, null);
-  const synced = useThreadSynced(worker);
-  const cwd = useThreadsStore((s) => s.byId[worker]?.worktreePath ?? "");
-  const ctx = useMemo(() => ({ threadId: worker, cwd }), [worker, cwd]);
-  const resolved = synced && steps.slots.length > 0 && !steps.current;
-  useEffect(() => {
-    if (resolved) close();
-  }, [resolved, close]);
-  if (!error && synced && steps.pending) {
-    return (
-      <ThreadContext.Provider value={ctx}>
-        <div className="cf-thread" data-thread-id={worker}>
-          <RequestPanel steps={steps} back={close} right={
-            <Button variant="ghost" size="xs" onClick={() => { close(); openThread(worker); }}>Open thread<ArrowUpRight /></Button>
-          } />
-        </div>
-      </ThreadContext.Provider>
-    );
-  }
-  return (
-    <div className="space-y-2">
-      <p className="text-body">{question || "A worker needs your input."}</p>
-      {error && <p role="alert" className="text-caption text-cf-warning-text">{error}</p>}
-      <Button type="button" size="sm" variant="outline" onClick={() => { close(); openThread(worker); }}>
-        Review in thread <ArrowUpRight aria-hidden />
-      </Button>
-    </div>
   );
 }
 
@@ -106,7 +65,15 @@ function QuickLook({ entry, threadId, close }: { entry: ShelfEntry; threadId: st
         </Button>
       ))}
       {error ? <p role="alert" className="text-caption text-cf-warning-text">Couldn’t refresh requests. {error}</p> :
-        decision?.worker ? <QuickAnswer key={decision.worker} worker={decision.worker} question={decision.question} close={close} /> :
+        decision?.worker ? (
+          // The question is answered above the composer, never here as well (EmberAsk).
+          <div className="space-y-2">
+            <p className="text-body">{decision.question || "A worker needs your input."}</p>
+            <Button type="button" size="sm" variant="outline" onClick={() => { close(); showEmberQuestion(decision.worker); }}>
+              <MessageCircleQuestion aria-hidden />Answer above the message box
+            </Button>
+          </div>
+        ) :
         decision ? <Button size="sm" variant="outline" onClick={() => { close(); openEmberBoard(decision.task.id); }}>Review on Board</Button> :
         <div className="space-y-2">{roots.map((task) => {
           const detail = task.outcome || task.thread?.reportSummary || task.detail;

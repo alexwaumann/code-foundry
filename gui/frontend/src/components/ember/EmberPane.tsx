@@ -44,7 +44,8 @@ import { EmberWelcome } from "./EmberWelcome";
 import { EmberArchiveLink } from "./EmberArchive";
 import { EmberMemory, RememberPrompt } from "./EmberMemory";
 import { EmberRequests, RequestReference } from "./EmberRequests";
-import { EmberDecision, EmberRecap } from "./EmberVisit";
+import { EmberRecap } from "./EmberVisit";
+import { EmberAsk } from "./EmberAsk";
 import { useEmberSelected } from "./useEmberSelected";
 import "@/components/thread/thread.css";
 
@@ -280,7 +281,8 @@ function EmberChat({ threadId, resetId }: { threadId: string; resetId: string })
                 <div className="dock" ref={dockRef}>
                   {/* The pill row (docs/notes/composer-row-pill.md): its Waiting segment covers Ember's background subagents, so no agents strip. */}
                   <ComposerRow key={`row:${threadId}`} threadId={threadId} working={working} bridge={bridge} />
-                  {enabled && !welcome && open.length === 0 && <EmberDecision shown={shelf.shown} />}
+                  {/* A worker's question is answered here; Ember's own question takes the composer instead. */}
+                  {enabled && !welcome && open.length === 0 && <EmberAsk threadId={threadId} />}
                   {welcome && <EmberWelcome state={flame} reset={!!resetId} />}
                   {enabled && !focus.target && <RequestReference threadId={threadId} />}
                   {enabled ? (
