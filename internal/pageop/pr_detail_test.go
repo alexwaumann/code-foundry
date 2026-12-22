@@ -5,8 +5,10 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/pageop"
@@ -81,5 +83,23 @@ func TestPullRequestDetail(t *testing.T) {
 		if !reflect.DeepEqual(pushed, detail) {
 			t.Errorf("the push moved something else: %+v", pushed)
 		}
+	}
+}
+
+// A pull request without checks that changed a moment ago may still get them, which its detail
+// and pr.checks say alike; the commit before a push gets no more.
+func TestPullRequestDetailChecksMayAppear(t *testing.T) {
+	changed := time.Now().Add(-10 * time.Second).UTC()
+	stored := &v1.PullRequestDetail{PullRequest: &v1.PullRequest{RepoSlug: "o/r", Number: 7, HeadSha: strings.Repeat("a", 40),
+		State: v1.PullRequestState_PULL_REQUEST_STATE_OPEN, UpdatedAt: timestamppb.New(changed)}}
+	now := proto.CloneOf(stored.PullRequest)
+	detail, _ := detailAndSummary(t, onePullRequest{detail: stored, now: now})
+	if got := detail.Commit.Checks.MayAppearUntil; !got.Equal(changed.Add(2 * time.Minute)) {
+		t.Errorf("until %v, want two minutes after %v", got, changed)
+	}
+	now.HeadSha = strings.Repeat("b", 40)
+	detail, _ = detailAndSummary(t, onePullRequest{detail: stored, now: now})
+	if got := detail.Commit.Checks.MayAppearUntil; !got.IsZero() {
+		t.Errorf("of the commit before: %v", got)
 	}
 }

@@ -2372,6 +2372,7 @@
         "checks.items.endedAt",
         "checks.more",
         "checks.error",
+        "checks.mayAppearUntil",
         "fetchedAt",
         "error"
       ]
@@ -2922,6 +2923,7 @@
         "commit.checks.items.endedAt",
         "commit.checks.more",
         "commit.checks.error",
+        "commit.checks.mayAppearUntil",
         "commit.commits",
         "commit.commits.items",
         "commit.commits.items.sha",

@@ -64,7 +64,9 @@ context thread and an `id` of another thread it is that thread's message and nee
 `pr.checks` (a pull request's checks, `--json` shape `{repo, number, url, headSha,
 checks: {state, total, passed, failed, pending, skipped, items: [{id, checkRunId?,
 workflowRunId?, name, workflow, status, conclusion, app, provider, url, startedAt, endedAt}],
-more}, fetchedAt, error}`, all on `headSha`; `more: true` when that commit has more checks than
+more, mayAppearUntil?}, fetchedAt, error}`, all on `headSha`; `mayAppearUntil`: there are none, but
+the pull request changed so recently that GitHub may still list some, so ask again then before you
+take it for one without checks; `more: true` when that commit has more checks than
 are listed, so read "all passed" from the counts, never from `items`. `id` is the same check in
 every read and watch, also in `pr.detail` (a check run's GitHub node id, a commit status's
 name): key rows by it, and a job run again comes as a new `id`. `checkRunId` is the number

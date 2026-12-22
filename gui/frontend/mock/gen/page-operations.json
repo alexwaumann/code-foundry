@@ -1134,6 +1134,11 @@
           "name": "error",
           "type": "string",
           "optional": true
+        },
+        {
+          "name": "mayAppearUntil",
+          "type": "time",
+          "optional": true
         }
       ]
     },

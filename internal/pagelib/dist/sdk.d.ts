@@ -4061,6 +4061,8 @@ declare module "@cf/internal/pagelib/operations" {
       more: boolean;
       /** Why the list is cut short, when a page of it could not be read. */
       error?: string;
+      /** There are no checks, but the open pull request was opened, pushed to or otherwise changed so recently that GitHub may not have listed them: read again then before you take it for one without checks. Left out when there are checks, and once that time has passed. */
+      mayAppearUntil?: string;
   }
   /** Check is one check of a commit: a check run, or a commit status. */
   export interface Check {

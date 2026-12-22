@@ -12,13 +12,13 @@ them to the default branch first, or deletes nothing. Of the ways the app delete
 
 GitHub lists the checks a moment after the push. `pr checks` says "no checks yet: the pull request
 changed 12s ago, and GitHub can take a minute to list them" while an open pull request without any
-changed less than two minutes ago (`noChecksLine`).
+changed less than two minutes ago.
 
-- When it changed is `updatedAt` of the read `pr.get`, asked for only when there are none. A comment moves
-  it too, so a repository without CI says "yet" for two minutes after one. The daemon knows nothing
-  closer: a commit's date is not when it was pushed.
-- `--json` does not tell the two apart: `pr.checks` has no time of the last change. An `updatedAt`
-  there would; it is proposed, not added.
+- `--json`, `pr.checks` and `pr.detail` say it as `checks.mayAppearUntil`, the time from which "none" can be
+  taken as final; the text is made of it. It is a time and not a yes/no, so that a watch need not be told
+  again when it has passed, and the two minutes are known to the daemon alone (`ChecksMayAppearUntil`).
+- It counts from the pull request's `updatedAt`. A comment moves that too, so a repository without CI says
+  "yet" for two minutes after one. The daemon knows nothing closer: a commit's date is not when it was pushed.
 - `thread subscribe --until checks-done` never fired for a pull request without checks.
 
 ## A thread could not go on after "Remove worktree"

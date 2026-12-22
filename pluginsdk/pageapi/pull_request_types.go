@@ -104,6 +104,8 @@ type Checks struct {
 	Items []Check `json:"items" doc:"Those that failed first."`
 	More  bool    `json:"more" doc:"The commit has more checks than are listed, so the listed ones do not say that all passed."`
 	Error string  `json:"error,omitempty" doc:"Why the list is cut short, when a page of it could not be read."`
+	// MayAppearUntil tells "none yet" from "none".
+	MayAppearUntil time.Time `json:"mayAppearUntil,omitzero" doc:"There are no checks, but the open pull request was opened, pushed to or otherwise changed so recently that GitHub may not have listed them: read again then before you take it for one without checks. Left out when there are checks, and once that time has passed."`
 }
 
 // PullRequest is one pull request as the lists have it: pr.get gives it, and so do the rows of

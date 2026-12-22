@@ -4,6 +4,7 @@ import (
 	"reflect"
 	"slices"
 	"strings"
+	"time"
 
 	"google.golang.org/protobuf/reflect/protoreflect"
 
@@ -284,6 +285,9 @@ func detailOf(d *v1.PullRequestDetail, now *v1.PullRequest) pageapi.PullRequestD
 		out.Error = d.GetLastError()
 	} else {
 		out.Commit.Checks.Error = d.GetLastError()
+	}
+	if out.Commit.Current {
+		out.Commit.Checks.MayAppearUntil = command.ChecksMayAppearUntil(out.Commit.Checks, now, time.Now())
 	}
 	for i, c := range d.GetCommits() {
 		out.Commit.Commits.Items[i] = pageapi.PullRequestCommit{

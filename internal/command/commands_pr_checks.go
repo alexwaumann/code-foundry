@@ -40,7 +40,8 @@ func RegisterPullRequestChecks(r *Registry) error {
 		Title:     "List Pull Request Checks",
 		Description: "List the checks on a pull request's head commit: name, workflow, status, conclusion, the GitHub App " +
 			"that ran it (provider: github-actions, another app, or status for commit statuses), its details URL, and " +
-			"when it started and ended. A commit with more checks than are fetched says so (checks.more). " +
+			"when it started and ended. A commit with more checks than are fetched says so (checks.more), and " +
+			"checks.mayAppearUntil that there are none yet, as the pull request changed moments ago. " +
 			"Name the pull request (repo and number) or a thread (--thread, " +
 			"--context-thread): its branch's pull request, else the newest one Claude linked. Cached for about 30 s, " +
 			"and fetched again once the GitHub poll sees the pull request move.",
@@ -75,14 +76,7 @@ func RegisterPullRequestChecks(r *Registry) error {
 			if !ok {
 				return Result{}, Failed(errors.New("the app's data cannot be read here"))
 			}
-			counts := countsLine(out.Checks)
-			if counts == noChecks {
-				// Not worth failing for: without it the line is only less exact.
-				if pr, ok, err := readAs[pageapi.PullRequest](ctx, r, c, "pr.get", map[string]any{"repo": out.Repo, "number": out.Number}); ok && err == nil {
-					counts = noChecksLine(pr, time.Now())
-				}
-			}
-			return Result{Message: formatChecks(out, counts), JSON: out}, nil
+			return Result{Message: formatChecks(out, time.Now()), JSON: out}, nil
 		},
 	})
 }
@@ -110,6 +104,7 @@ func ReadPullRequestChecks(ctx context.Context, b PullRequestChecksBackend, repo
 	for _, c := range res.Msg.GetChecks() {
 		out.Checks.Items = append(out.Checks.Items, CheckOf(c))
 	}
+	out.Checks.MayAppearUntil = ChecksMayAppearUntil(out.Checks, pr, time.Now())
 	return out, nil
 }
 
@@ -136,29 +131,37 @@ func knownWord(w string, words []string) string {
 	return w
 }
 
-const noChecks = "no checks"
-
 // checksAppearWithin is how long after a pull request changed no checks may only mean that
 // GitHub has not listed them yet.
 const checksAppearWithin = 2 * time.Minute
 
-// noChecksLine is noChecks, or that there are none yet when the pull request, which has none,
-// was opened or changed (a push) so recently that they may still come: whoever reads "no
-// checks" may merge.
-func noChecksLine(pr pageapi.PullRequest, now time.Time) string {
-	since := max(time.Second, now.Sub(pr.UpdatedAt)) // GitHub's clock may be ahead
-	if pr.State != "open" || pr.UpdatedAt.IsZero() || since >= checksAppearWithin {
-		return noChecks
+// ChecksMayAppearUntil is pageapi.Checks.MayAppearUntil of c, the checks of pr's head: whoever
+// reads that there are none may merge. Zero when there are some, or no more are to be expected.
+func ChecksMayAppearUntil(c pageapi.Checks, pr *v1.PullRequest, now time.Time) time.Time {
+	if !withoutChecks(c) || pr.GetState() != v1.PullRequestState_PULL_REQUEST_STATE_OPEN || pr.GetUpdatedAt() == nil {
+		return time.Time{}
 	}
-	return "no checks yet: the pull request changed " + shortDuration(since) + " ago, and GitHub can take a minute to list them"
+	until := pr.GetUpdatedAt().AsTime().Add(checksAppearWithin)
+	if !until.After(now) {
+		return time.Time{}
+	}
+	return until
 }
 
-// countsLine is what the counts say, above the checks: "pending: 1 pending, 2 passed". The
-// counts may be newer than the list, so an empty list is "no checks" only when nothing is
-// counted either.
-func countsLine(c pageapi.Checks) string {
-	if c.State == "" && c.Total == 0 && len(c.Items) == 0 {
-		return noChecks
+// withoutChecks reports whether c has none. The counts may be newer than the list, so an empty
+// list says so only when nothing is counted either.
+func withoutChecks(c pageapi.Checks) bool {
+	return c.State == "" && c.Total == 0 && len(c.Items) == 0
+}
+
+// countsLine is what the counts say, above the checks: "pending: 1 pending, 2 passed".
+func countsLine(c pageapi.Checks, now time.Time) string {
+	if withoutChecks(c) {
+		if !c.MayAppearUntil.After(now) {
+			return "no checks"
+		}
+		since := max(time.Second, checksAppearWithin-c.MayAppearUntil.Sub(now)) // GitHub's clock may be ahead
+		return "no checks yet: the pull request changed " + shortDuration(since) + " ago, and GitHub can take a minute to list them"
 	}
 	var counts []string
 	for _, n := range []struct {
@@ -179,8 +182,7 @@ func countsLine(c pageapi.Checks) string {
 	return line
 }
 
-// formatChecks is p's text; counts is the line above the checks.
-func formatChecks(p pageapi.PullRequestChecks, counts string) string {
+func formatChecks(p pageapi.PullRequestChecks, now time.Time) string {
 	var sb strings.Builder
 	fmt.Fprintf(&sb, "%s#%d", p.Repo, p.Number)
 	if p.URL != "" {
@@ -196,7 +198,7 @@ func formatChecks(p pageapi.PullRequestChecks, counts string) string {
 		}
 		sb.WriteString(" checks)")
 	}
-	sb.WriteString("\n" + counts)
+	sb.WriteString("\n" + countsLine(p.Checks, now))
 	if len(p.Checks.Items) == 0 {
 		return sb.String()
 	}
