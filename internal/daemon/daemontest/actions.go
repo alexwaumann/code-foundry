@@ -434,7 +434,7 @@ var projects = []Action{
 		Changes: "action.get action.last action.list"},
 	{Name: "action.run", Args: Args{"action": "$action", "background": true, "here": "$app"}, Makes: ids{"run": "id"},
 		Changes: "action.get action.last action.list action.runs"},
-	{Name: "action.stop", Args: Args{"run": "$run"},
+	{Name: "action.stop", Args: Args{"run": "$run"}, Until: []string{`action.run.get {"id":"$run"} has "endedAt"`},
 		Later: "action.run.get action.runs"},
 	{Name: "action.remove", User: true, Args: Args{"project": "$project", "action": "$action"},
 		Changes: "action.get action.last action.list"},
