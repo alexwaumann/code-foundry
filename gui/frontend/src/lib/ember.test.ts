@@ -3,10 +3,13 @@ import type { EmberTaskThreadView, EmberTaskView, EmberTimerView } from "@/api/e
 import type { ThreadItemView } from "@/api/thread";
 import {
   blockedTasks,
+  boardGroups,
+  boardRows,
   boardSections,
   budgetStop,
   buildEmberActivity,
   buildEmberRows,
+  cardAsk,
   cardMeta,
   emberStatusWords,
   flameState,
@@ -19,6 +22,7 @@ import {
   splitTaskLinks,
   timerRows,
   toggleModel,
+  treeRails,
   unclosed,
   unclosedTasks,
   unclosedWords,
@@ -339,8 +343,8 @@ describe("the board", () => {
 
   it("gives a card its right side and its worker rows", () => {
     const [p, b] = boardSections(all, NOW).inProgress;
-    expect(p && cardMeta(p)).toEqual({ text: "1 of 3", tone: "muted" });
-    expect(b && cardMeta(b)).toEqual({ text: "blocked", tone: "amber" });
+    expect(p && cardMeta(p)).toEqual({ text: "1 of 3 done", tone: "muted" });
+    expect(b && cardMeta(b)).toEqual({ text: "Blocked", tone: "amber" });
     expect(
       (p ? workerRows(p) : []).map((r) => [r.title, r.dot, r.meta.text, r.threadId]),
     ).toEqual([
@@ -380,6 +384,110 @@ describe("the board", () => {
     const [card] = boardSections([lead], NOW).inProgress;
     expect(card && workerRows(card)[0]?.meta.text).toBe("2 workers started: Habit colour, s-0a1b2c3d4e5f");
     expect(withNames("see s-zz", new Map())).toBe("see s-zz");
+  });
+});
+
+describe("the Board's layout", () => {
+  const asking = (id: string, reason = "question: 404 or 422?") => thread({ id, status: "attention", statusReason: reason });
+  const member = (id: string, depth: number, over: Partial<EmberTaskThreadView["descendants"][number]> = {}) => ({
+    id,
+    name: id,
+    state: "connected" as const,
+    status: "busy" as const,
+    statusReason: "working",
+    reportStatus: null,
+    reportSummary: "",
+    lastActivityAtMs: NOW - MIN,
+    depth,
+    ...over,
+  });
+  const doing = task("t-doing", { state: "doing", threadId: "s-d", thread: thread({ id: "s-d" }) });
+  const blocked = task("t-blocked", { state: "blocked", outcome: "no certificate", threadId: "s-b", thread: thread({ id: "s-b", state: "disconnected", status: "attention", statusReason: "finished", reportStatus: "blocked" }) });
+  const asks = task("t-asks", { state: "doing", threadId: "s-a", thread: asking("s-a") });
+  const parent = task("t-parent", { state: "doing" });
+  const pieceAsks = task("t-piece", { state: "doing", parentId: "t-parent", threadId: "s-p", thread: asking("s-p", "permission: Bash") });
+  const unlisted = task("t-lead", { state: "doing", threadId: "s-l", thread: thread({ id: "s-l", status: "idle", statusReason: "waiting on 12 child threads", descendantsWaiting: 1, descendantsTotal: 12 }) });
+  const next = task("t-next");
+
+  it("puts the cards whose threads wait on the user in Needs you, then blocked before doing, in board order", () => {
+    const g = boardGroups([doing, blocked, asks, parent, pieceAsks, unlisted, next], NOW);
+    expect(g.needsYou.map((c) => c.task.id)).toEqual(["t-asks", "t-parent", "t-lead"]);
+    expect(g.inProgress.map((c) => c.task.id)).toEqual(["t-blocked", "t-doing"]);
+    expect(g.upNext.map((c) => c.task.id)).toEqual(["t-next"]);
+    // The header's counts still count Needs you as in progress.
+    expect(boardSections([doing, blocked, asks, parent, pieceAsks, unlisted, next], NOW).inProgress).toHaveLength(5);
+  });
+
+  it.each([
+    ["its own worker's question", { task: asks, subtasks: [] }, { worker: "s-a", question: "404 or 422?", thread: "s-a", status: "" }],
+    ["a piece's permission request", { task: parent, subtasks: [pieceAsks] }, { worker: "s-p", question: "", thread: "s-p", status: "" }],
+    [
+      "a listed thread of a lead's team",
+      { task: task("t-l2", { state: "blocked", thread: thread({ id: "s-l2", descendants: [member("s-m1", 1), member("s-m2", 2, { status: "attention", statusReason: "question: which port?" })], descendantsTotal: 2, descendantsWaiting: 1 }) }), subtasks: [] },
+      { worker: "s-m2", question: "which port?", thread: "s-m2", status: "" },
+    ],
+    ["only the lead's count: the lead", { task: unlisted, subtasks: [] }, { worker: "", question: "", thread: "s-l", status: "" }],
+    ["a budget stop: its words", { task: task("t-bud", { state: "doing", thread: asking("s-bud", "budget reached: $0.21 of $0.20") }), subtasks: [] }, { worker: "s-bud", question: "", thread: "s-bud", status: "Stopped at budget · $0.21 of $0.20" }],
+    ["nothing asks", { task: doing, subtasks: [] }, null],
+    ["a todo task", { task: task("t-todo", { thread: asking("s-t") }), subtasks: [] }, null],
+    ["a closed piece's old question", { task: parent, subtasks: [{ ...pieceAsks, state: "done" as const }] }, null],
+  ])("cardAsk: %s", (_n, card, want) => {
+    expect(cardAsk(card)).toEqual(want);
+  });
+
+  it.each([
+    ["one row", [0], [[false]]],
+    ["three rows", [0, 0, 0], [[true], [true], [false]]],
+    ["a team, then a row", [0, 1, 1, 0], [[true], [true, true], [true, false], [false]]],
+    ["a team as the last rows", [0, 1, 1], [[false], [false, true], [false, false]]],
+    [
+      "a nested team, then more of the team, then a row",
+      [0, 1, 1, 2, 1, 0],
+      [[true], [true, true], [true, true], [true, true, false], [true, false], [false]],
+    ],
+    ["a nested team ending the card", [0, 1, 2], [[false], [false, false], [false, false, false]]],
+  ])("treeRails: %s", (_n, depths, want) => {
+    expect(treeRails(depths)).toEqual(want);
+  });
+
+  it("boardRows: a done piece's outcome in its row with its branch under it, capitalised states, each row's line", () => {
+    const pieces = [
+      task("t-p1", { title: "List", state: "done", parentId: "t-parent", outcome: "42 PRs", branch: "cf/prs", doneAtMs: NOW - MIN }),
+      task("t-p2", { title: "Link", parentId: "t-parent" }),
+      task("t-p3", { title: "Bump", state: "done", parentId: "t-parent", doneAtMs: NOW - MIN }),
+      task("t-p4", { title: "Docs", state: "cancelled", parentId: "t-parent", outcome: "not needed" }),
+    ];
+    const rows = boardRows({ task: parent, subtasks: pieces });
+    expect(rows.map((r) => [r.title, r.meta.text, r.branch, r.outcome, r.report, r.rails])).toEqual([
+      ["List", "42 PRs", "cf/prs", "", true, [true]],
+      ["Link", "Queued", "", "", false, [true]],
+      ["Bump", "Done", "", "", false, [true]],
+      ["Docs", "Canceled", "", "not needed", false, [false]],
+    ]);
+  });
+
+  it("boardRows: a row does not repeat the card's Blocked; a piece's Blocked under a parent stays", () => {
+    expect(boardRows({ task: blocked, subtasks: [] }).map((r) => r.meta.text)).toEqual([""]);
+    const piece = task("t-pb", { title: "Sign", state: "blocked", parentId: "t-parent", threadId: "s-pb", thread: thread({ id: "s-pb", state: "disconnected", status: "attention", statusReason: "finished", reportStatus: "blocked" }) });
+    expect(boardRows({ task: parent, subtasks: [piece] }).map((r) => r.meta.text)).toEqual(["Blocked"]);
+  });
+
+  it("boardRows: a lead's team hangs from the lead, nested deeper, capped at three levels; the lead has children", () => {
+    const lead = task("t-ld", {
+      state: "doing",
+      threadId: "s-ld",
+      thread: thread({ id: "s-ld", name: "Lead: guide", status: "idle", statusReason: "waiting on 3 child threads", descendantsTotal: 4, descendantsWorking: 3, descendants: [member("s-1", 1), member("s-2", 2), member("s-3", 5), member("s-4", 1, { reportSummary: "two left" })] }),
+    });
+    const rows = boardRows({ task: lead, subtasks: [] });
+    expect(rows.map((r) => [r.threadId, r.depth, r.children, r.rails])).toEqual([
+      ["s-ld", 0, true, [false]],
+      ["s-1", 1, true, [false, true]],
+      ["s-2", 2, true, [false, true, false]],
+      ["s-3", 3, false, [false, true, false, false]],
+      ["s-4", 1, false, [false, false]],
+    ]);
+    expect(rows[4]?.meta).toEqual({ text: "two left", tone: "muted" });
+    expect(rows[4]?.report).toBe(true);
   });
 });
 
@@ -569,7 +677,7 @@ describe("idle workers and tasks waiting on Ember", () => {
     expect(unclosed(finished, [finished])).toBe("report");
     expect(unclosedWords(finished, [finished])).toBe("Worker finished, waiting for Ember to check");
     const [card] = boardSections([finished], NOW).inProgress;
-    expect(card && cardMeta(card)).toEqual({ text: "finished", tone: "emerald" });
+    expect(card && cardMeta(card)).toEqual({ text: "Finished", tone: "emerald" });
     expect((card ? workerRows(card) : []).map((r) => r.dot)).toEqual(["done"]);
   });
 

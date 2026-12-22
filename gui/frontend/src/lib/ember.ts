@@ -206,16 +206,24 @@ export function cardProgress(c: BoardCard): { done: number; total: number } | nu
  */
 export function cardMeta(c: BoardCard): Words {
   const p = cardProgress(c);
-  if (p) return { text: `${String(p.done)} of ${String(p.total)}`, tone: "muted" };
+  if (p) return { text: `${String(p.done)} of ${String(p.total)} done`, tone: "muted" };
   const t = c.task;
-  if (t.state === "done" || t.state === "cancelled" || t.state === "todo") return { text: stateWords[t.state], tone: "muted" };
-  if (t.state === "blocked") return { text: stateWords.blocked, tone: "amber" };
-  if (unclosed(t, c.subtasks) === "report" && t.thread?.reportStatus) return reportedWords(t.thread.reportStatus);
+  if (t.state === "done" || t.state === "cancelled" || t.state === "todo") return { text: capital(stateWords[t.state]), tone: "muted" };
+  if (t.state === "blocked") return { text: capital(stateWords.blocked), tone: "amber" };
+  if (unclosed(t, c.subtasks) === "report" && t.thread?.reportStatus) {
+    const words = reportedWords(t.thread.reportStatus);
+    return { ...words, text: capital(words.text) };
+  }
   if (t.thread) {
     const words = workerWords(t.thread);
     return t.thread.descendantsWaiting > 0 && words.tone !== "red" ? NEEDS_INPUT : words;
   }
-  return { text: stateWords[t.state], tone: "muted" };
+  return { text: capital(stateWords[t.state]), tone: "muted" };
+}
+
+/** "queued" as a status on its own: "Queued". */
+function capital(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 /** A worker row under a card: the task's own worker, or a subtask with its worker. */
@@ -376,6 +384,143 @@ export function workerRows(c: BoardCard): WorkerRow[] {
     if (th) rows.push(...teamRows(th, s, shown, names));
   }
   return rows;
+}
+
+// ---------- the Board's layout ----------
+
+/** The Board's sections in the order it shows them (boardSections, with In progress split). */
+export interface BoardGroups {
+  /** In progress cards whose worker, a thread of its team or a piece's worker waits on the user (cardAsk). */
+  needsYou: BoardCard[];
+  /** The other doing and blocked cards: blocked first, then doing, each in board order. */
+  inProgress: BoardCard[];
+  upNext: BoardCard[];
+  doneToday: BoardCard[];
+}
+
+export function boardGroups(tasks: readonly EmberTaskView[], now: number): BoardGroups {
+  const s = boardSections(tasks, now);
+  const needsYou = s.inProgress.filter((c) => cardAsk(c) !== null);
+  const rest = s.inProgress.filter((c) => !needsYou.includes(c));
+  return {
+    needsYou,
+    inProgress: [...rest.filter((c) => c.task.state === "blocked"), ...rest.filter((c) => c.task.state !== "blocked")],
+    upNext: s.upNext,
+    doneToday: s.doneToday,
+  };
+}
+
+/** What a card waits on the user for. */
+export interface CardAsk {
+  /** The thread that asks; "" when only a lead's count says one of its team does (the daemon lists ten). */
+  worker: string;
+  /** Its question, from its status ("question: 404 or 422?"); "" for a permission request or none. */
+  question: string;
+  /** The thread to open when no request is known: the worker, else the lead whose team asks. */
+  thread: string;
+  /** What the asking worker's status says when it is more than "Needs input" ("Stopped at budget · $0.21 of $0.20"); "" otherwise. */
+  status: string;
+}
+
+/** The question of a status reason "question: …"; "" for any other. */
+function questionOf(reason: string): string {
+  return /^question:\s*(.+)/is.exec(reason)?.[1]?.trim() ?? "";
+}
+
+/**
+ * The thread a doing or blocked card waits on the user for (EmberDecision's nextDecision, for one
+ * card): its own worker, a listed thread of a lead's team, or an open piece's worker or team, first
+ * found; else a lead whose count says one of its unlisted team does. Null when nothing asks.
+ */
+export function cardAsk(c: BoardCard): CardAsk | null {
+  if (c.task.state !== "doing" && c.task.state !== "blocked") return null;
+  const tasks = [c.task, ...c.subtasks];
+  const waiting = threadsWaiting(tasks);
+  const [first] = waiting.listed.values();
+  if (first) {
+    const who = first.thread;
+    const words = workerWords(who);
+    return { worker: who.id, question: questionOf(who.statusReason), thread: who.id, status: needsInput(words) ? "" : words.text };
+  }
+  if (waiting.unlisted === 0) return null;
+  const lead = tasks.find((t) => (t.state === "doing" || t.state === "blocked") && t.thread && !t.thread.archived && !t.thread.removed && t.thread.descendantsWaiting > 0)?.thread;
+  return lead ? { worker: "", question: "", thread: lead.id, status: "" } : null;
+}
+
+/** Whether a card's work goes on: its worker, a thread of its team, or a doing piece's (its icon turns). */
+export function cardWorks(c: BoardCard): boolean {
+  return taskWorks(c.task, c.subtasks);
+}
+
+/** The deepest a row is drawn: a team deeper than this hangs at this depth. */
+const MAX_ROW_DEPTH = 3;
+
+/** A thread row on the Board: a worker row with its tree line. */
+export interface BoardRow extends WorkerRow {
+  /**
+   * The tree line through the row, one flag per level 0..depth: at a level above the row's,
+   * whether the line passes on down (a later row hangs at that level); at its own, whether it
+   * goes on below the row's elbow (a later sibling).
+   */
+  rails: readonly boolean[];
+  /** The next row hangs from this one (a lead's team): a line runs from its dot down. */
+  children: boolean;
+  /** Its words are free text (a report, an outcome), which give the name the room first; a status word ("Needs input", "Queued") stays whole. */
+  report: boolean;
+}
+
+/**
+ * The tree line for rows at these depths (0 hangs from the card): at each level up to a row's
+ * own, the line goes on past the row when the next row at that level or shallower is at it.
+ */
+export function treeRails(depths: readonly number[]): boolean[][] {
+  return depths.map((d, i) => {
+    const rails: boolean[] = [];
+    for (let level = 0; level <= d; level++) {
+      let on = false;
+      for (let j = i + 1; j < depths.length; j++) {
+        const next = depths[j] ?? 0;
+        if (next <= level) {
+          on = next === level;
+          break;
+        }
+      }
+      rails.push(on);
+    }
+    return rails;
+  });
+}
+
+/** State words a row says on its own ("queued", "done"), which the Board capitalises. */
+const STATE_TEXTS: ReadonlySet<string> = new Set(Object.values(stateWords));
+
+/** A row's words that are a status (workerWords, workerMeta, the capitalised state words), not a report. */
+const STATUS_TEXTS: ReadonlySet<string> = new Set([
+  ...[...STATE_TEXTS].map(capital),
+  ...["Working", "Setting up", "Idle", "Needs input", "Finished", "Error", "Transcript deleted", "Setup failed", "Canceled", "Removed", "Archived", "Saved", "Blocked", "Failed"],
+]);
+
+/**
+ * The Board's rows for a card (workerRows): a done piece's outcome says what it came to in place
+ * of "done" (its branch stays under the row); a state word is capitalised; a row does not
+ * repeat "Blocked" when its card says it. Each row has its tree line (treeRails).
+ */
+export function boardRows(c: BoardCard): BoardRow[] {
+  const cardBlocked = cardMeta(c).text === "Blocked";
+  const rows = workerRows(c).map((r): WorkerRow => {
+    const depth = Math.min(r.depth, MAX_ROW_DEPTH);
+    if (r.subtask && r.dot === "done" && r.outcome && r.meta.text === stateWords.done) return { ...r, depth, meta: { text: r.outcome, tone: "muted" }, outcome: "" };
+    if (cardBlocked && r.meta.text === "Blocked") return { ...r, depth, meta: { text: "", tone: "muted" } };
+    if (STATE_TEXTS.has(r.meta.text)) return { ...r, depth, meta: { ...r.meta, text: capital(r.meta.text) } };
+    return { ...r, depth };
+  });
+  const rails = treeRails(rows.map((r) => r.depth));
+  return rows.map((r, i) => ({
+    ...r,
+    rails: rails[i] ?? [],
+    children: (rows[i + 1]?.depth ?? 0) > r.depth,
+    report: r.meta.text !== "" && !STATUS_TEXTS.has(r.meta.text) && !r.meta.text.startsWith("Stopped at budget"),
+  }));
 }
 
 /** A thread of the board's, and the task it works for (its own before its lead's). */
