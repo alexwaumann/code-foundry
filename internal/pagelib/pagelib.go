@@ -1,8 +1,11 @@
 // Package pagelib serves the page library (docs/notes/page-library.md): what a page the
-// model shows loads from /cf/ to be a React app built from the app's own components, with
+// model shows loads from /cf/v1/ to be a React app built from the app's own components, with
 // no build step. React as ES modules, @cf/ui (every components/ui component and cn) with
-// its stylesheet, @cf/icons (all of lucide-react), the TSX loader /cf/jsx.js that installs
+// its stylesheet, @cf/icons (all of lucide-react), the TSX loader /cf/v1/jsx.js that installs
 // the import map, and the Tailwind browser runtime with the app's theme.
+//
+// Pages are files that live for years, so the addresses have a version (Contains says what v1
+// is), and the ones from before there was a number serve v1 for good (Routes).
 //
 // dist/ is built from the GUI's sources by gui/frontend/vite.pagelib.config.ts (`make
 // pagelib`, which `make gen` runs) and committed like generated code; `make check`
@@ -18,23 +21,70 @@ import (
 	"io/fs"
 	"net/http"
 	"path"
+	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 )
 
-// Prefix is where the files are served, on the pages listener beside /cf/theme.css and
-// /cf/v1/bridge.js.
-const Prefix = "/cf/"
+// Prefix is where the files are served, on the pages listener beside /cf/v1/theme.css and
+// /cf/v1/bridge.js. OldPrefix is where they were before there was a version in the address.
+const (
+	Prefix    = "/cf/v1/"
+	OldPrefix = "/cf/"
+)
 
-// Import is one specifier of the import map /cf/jsx.js installs and the file it names.
+// Contains is what v1 means: the major version of each library that a page gets under Prefix. A
+// new major of any of them can break a page that is already written, so it gets a new prefix, and
+// this one stays. A test holds it to the versions that the app is built with.
+var Contains = []Library{{"React", 19}, {"Radix", 1}, {"lucide", 1}, {"sonner", 2}, {"Tailwind", 4}}
+
+// Library is one of them.
+type Library struct {
+	Name  string
+	Major int
+}
+
+// ContainsText is Contains as a sentence has it: "React 19, Radix 1, …".
+func ContainsText() string {
+	names := make([]string, len(Contains))
+	for i, l := range Contains {
+		names[i] = l.Name + " " + strconv.Itoa(l.Major)
+	}
+	return strings.Join(names, ", ")
+}
+
+// Unversioned are the addresses without a version that a document names, of the files that a page
+// includes or imports by path, sorted. The bridge's is told apart (bridge.Loads), since a page
+// that names it may also expect other results.
+func Unversioned(document string) []string {
+	var out []string
+	for _, m := range unversioned.FindAllString(document, -1) {
+		if !slices.Contains(out, m) {
+			out = append(out, m)
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
+var unversioned = regexp.MustCompile(`/cf/(?:(?:jsx|tailwind|ui|icons|react|react-dom|react-dom-client|jsx-runtime)\.js|(?:ui|theme)\.css|theme\.json)\b`)
+
+// Names says whether a document names a file of the page library or the theme by its address,
+// path being the one with the version: that one or the one from before it.
+func Names(document, path string) bool {
+	return strings.Contains(document, path) || strings.Contains(document, OldPrefix+strings.TrimPrefix(path, Prefix))
+}
+
+// Import is one specifier of the import map /cf/v1/jsx.js installs and the file it names.
 type Import struct {
 	Specifier string `json:"specifier"`
 	Path      string `json:"path"`
 	What      string `json:"what"`
 }
 
-// ImportMap is the import map /cf/jsx.js installs (src/pagelib/jsx.ts IMPORTS; the test
+// ImportMap is the import map /cf/v1/jsx.js installs (src/pagelib/jsx.ts IMPORTS; the test
 // checks the built loader names every path).
 var ImportMap = []Import{
 	{"react", Prefix + "react.js", "React 19, the app's"},
@@ -86,14 +136,44 @@ var files = func() map[string]file {
 		if err != nil {
 			return err
 		}
-		sum := sha256.Sum256(body)
-		out[Prefix+strings.TrimPrefix(p, "dist/")] = file{body: body, ctype: ctype, etag: `"` + hex.EncodeToString(sum[:8]) + `"`}
+		out[Prefix+strings.TrimPrefix(p, "dist/")] = newFile(body, ctype)
 		return nil
 	})
 	return out
 }()
 
-// Paths returns every path served, sorted.
+// aliases is what the addresses without a version serve, by path: v1, whatever comes after it. A
+// module there is one line that exports the module at its address with the version, not the same
+// text again, which a browser would run as a second React beside the first. The chunks are only
+// named by the modules, so they have no old address.
+var aliases = func() map[string]file {
+	out := map[string]file{}
+	for p, f := range files {
+		name := strings.TrimPrefix(p, Prefix)
+		switch {
+		case strings.HasPrefix(name, "chunks/"):
+			continue
+		case path.Ext(name) == ".js" && p != JSXPath && p != TailwindPath:
+			body := "export * from \"./v1/" + name + "\";\n"
+			if defaultExport.Match(f.body) {
+				body += "export { default } from \"./v1/" + name + "\";\n"
+			}
+			f = newFile([]byte(body), f.ctype)
+		}
+		out[OldPrefix+name] = f
+	}
+	return out
+}()
+
+// defaultExport is a default export as the build writes it.
+var defaultExport = regexp.MustCompile(`\bas default\b`)
+
+func newFile(body []byte, ctype string) file {
+	sum := sha256.Sum256(body)
+	return file{body: body, ctype: ctype, etag: `"` + hex.EncodeToString(sum[:8]) + `"`}
+}
+
+// Paths returns every path served under Prefix, sorted.
 func Paths() []string {
 	out := make([]string, 0, len(files))
 	for p := range files {
@@ -117,12 +197,14 @@ func UIExports() []string {
 	return names
 }
 
-// Routes returns a handler per served path, for the pages listener's route map (the most
-// specific route wins, so these sit beside the theme's /cf/ prefix).
+// Routes returns a handler per served path, those without a version included, for the pages
+// listener's route map (the most specific route wins, so these sit beside the theme's /cf/ prefix).
 func Routes() map[string]http.Handler {
-	out := make(map[string]http.Handler, len(files))
-	for p, f := range files {
-		out[p] = handler(p, f)
+	out := make(map[string]http.Handler, len(files)+len(aliases))
+	for _, served := range []map[string]file{files, aliases} {
+		for p, f := range served {
+			out[p] = handler(p, f)
+		}
 	}
 	return out
 }

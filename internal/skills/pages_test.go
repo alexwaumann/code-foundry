@@ -305,7 +305,7 @@ func TestRenderPagesSkill(t *testing.T) {
 	}
 	react := string(files[skills.Pages+"/reference/react.md"])
 	// What a page loads and the import map, from pagelib.
-	for _, want := range []string{pagelib.JSXPath, pagelib.UICSSPath, pagelib.TailwindPath, "/cf/theme.css", "/cf/v1/bridge.js"} {
+	for _, want := range []string{pagelib.JSXPath, pagelib.UICSSPath, pagelib.TailwindPath, "/cf/v1/theme.css", "/cf/v1/bridge.js"} {
 		if !strings.Contains(react, want) {
 			t.Errorf("reference/react.md lacks %q", want)
 		}

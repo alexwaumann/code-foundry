@@ -88,9 +88,9 @@ var rules = []rule{
 	{note: "file-edit-3-agent", file: entryFile, says: []string{`never ask for it in chat`, `view\.open\.file.{0,60}--edit`}},
 	{note: "file-edit-3-agent", file: helpFile, says: []string{`view\.open\.file --edit`}},
 	// Unthemed pages in the repo, and hand-posted cf:resize.
-	{note: "page-library-fixes-b", file: entryFile, says: []string{"code-foundry-pages skill first", `view\.inline`, `/cf/theme\.css`, `/cf/v1/bridge\.js`, `view\.visual`}},
-	{note: "page-library-fixes-b", file: helpFile, says: []string{"code-foundry-pages skill", `view\.inline`, `/cf/theme\.css`, `/cf/v1/bridge\.js`, `view\.visual`}},
-	{note: "page-library-fixes-b", file: pagesFile, says: []string{`/cf/theme\.css`, `/cf/v1/bridge\.js`, `view\.visual`}},
+	{note: "page-library-fixes-b", file: entryFile, says: []string{"code-foundry-pages skill first", `view\.inline`, `/cf/v1/theme\.css`, `/cf/v1/bridge\.js`, `view\.visual`}},
+	{note: "page-library-fixes-b", file: helpFile, says: []string{"code-foundry-pages skill", `view\.inline`, `/cf/v1/theme\.css`, `/cf/v1/bridge\.js`, `view\.visual`}},
+	{note: "page-library-fixes-b", file: pagesFile, says: []string{`/cf/v1/theme\.css`, `/cf/v1/bridge\.js`, `view\.visual`}},
 	{note: "page-library-fixes-b", file: skills.Pages + "/reference/examples.md", never: []string{"setinterval", "cf:resize"}},
 	// Overlays and tooltips that broke in a card, arbitrary classes that did nothing.
 	{note: "page-library-fixes-a", file: reactRef, says: []string{"<toaster />", "min-h-112", `theme\.css\?scheme=light`}},

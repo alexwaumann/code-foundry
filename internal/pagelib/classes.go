@@ -6,7 +6,7 @@ import (
 	"sync"
 )
 
-// uiClasses is every class name /cf/ui.css has a rule for, read once from the embedded
+// uiClasses is every class name /cf/v1/ui.css has a rule for, read once from the embedded
 // stylesheet the daemon serves: view.inline's unknown-class check
 // (docs/notes/pages-skill-trial.md) tests a page's classes against it, so the list cannot
 // drift from what a page gets.
@@ -14,7 +14,7 @@ var uiClasses = sync.OnceValue(func() map[string]bool {
 	return CSSClasses(string(files[UICSSPath].body))
 })
 
-// UIClass reports whether /cf/ui.css has a rule for class name (as a page writes it:
+// UIClass reports whether /cf/v1/ui.css has a rule for class name (as a page writes it:
 // hover:bg-cf-surface-raised, size-3.5, sm:grid-cols-2).
 func UIClass(name string) bool {
 	return uiClasses()[name]

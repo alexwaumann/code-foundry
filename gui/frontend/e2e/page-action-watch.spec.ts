@@ -44,7 +44,7 @@ const PLUGIN = `<!doctype html><div id="root"></div><script type="module">
   ${component(`view.invoke("thread.rename", { name })`)}
 </script>`;
 
-const FILE = `<!doctype html><script src="/cf/v1/bridge.js"></script><script src="/cf/jsx.js"></script><div id="root"></div><script type="text/tsx">
+const FILE = `<!doctype html><script src="/cf/v1/bridge.js"></script><script src="/cf/v1/jsx.js"></script><div id="root"></div><script type="text/tsx">
   import { createElement as h, useEffect, useState } from "react";
   import { createRoot } from "react-dom/client";
   await cf.ready;

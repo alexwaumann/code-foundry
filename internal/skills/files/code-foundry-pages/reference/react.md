@@ -11,39 +11,45 @@ a CDN. Another library (a chart, a map) may come from one by its full URL at an 
 
 | In the page | What it is |
 |---|---|
-| `<link rel="stylesheet" href="/cf/theme.css">` | the user's theme: `--cf-*` variables, type roles; follows theme switches |
-| `<link rel="stylesheet" href="/cf/ui.css">` | the components' styles and the app's Tailwind utilities, after theme.css |
+| `<link rel="stylesheet" href="/cf/v1/theme.css">` | the user's theme: `--cf-*` variables, type roles; follows theme switches |
+| `<link rel="stylesheet" href="/cf/v1/ui.css">` | the components' styles and the app's Tailwind utilities, after theme.css |
 | `<script src="/cf/v1/bridge.js"></script>` | `window.cf`; keeps the viewer themed |
-| `<script src="/cf/jsx.js"></script>` | the import map below, then compiles and runs every `text/tsx` script |
-| `<script src="/cf/tailwind.js"></script>` | optional: any Tailwind utility, generated in the page |
+| `<script src="/cf/v1/jsx.js"></script>` | the import map below, then compiles and runs every `text/tsx` script |
+| `<script src="/cf/v1/tailwind.js"></script>` | optional: any Tailwind utility, generated in the page |
 
-Imports (`/cf/jsx.js` maps them; no other bare name resolves):
+`v1` is what these files are for good: React 19, Radix 1, lucide 1, sonner 2 and Tailwind 4. A new
+major version of one gets another number. Older pages load the same files without it
+(`/cf/jsx.js`); they keep working, but always write `/cf/v1/`.
+
+Imports (`/cf/v1/jsx.js` maps them; no other bare name resolves):
 
 - `react` and `react-dom/client` (`createRoot`): React 19, the app's own.
 - `react-dom` (`createPortal`, `flushSync`); `react/jsx-runtime` is what JSX compiles to.
 - `@cf/ui`: the components, `cn` and `toast`; `reference/components.md` lists every one.
 - `@cf/icons`: all of lucide-react by name (`import { Archive, Check } from "@cf/icons"`).
 
-## How /cf/jsx.js runs a page
+## How /cf/v1/jsx.js runs a page
 
 - Put the code in `<script type="text/tsx">` (`text/jsx` and `text/babel` work too) after
-  `/cf/jsx.js` in `<head>`. TypeScript and JSX are compiled in the page (types stripped,
+  `/cf/v1/jsx.js` in `<head>`. TypeScript and JSX are compiled in the page (types stripped,
   not checked); each script runs as a module, in document order, top-level `await` allowed.
   Scripts share no variables: write the app as one script.
 - A syntax error, a failed import (a name `@cf/ui` does not export) or an uncaught error
   shows in a red box at the top of the page and in the console. Fix the file and the viewer reloads.
 - No charting or other library: draw charts as SVG in JSX (`<rect>`, `<path>`), coloured
   with `var(--cf-chart-1)` … `var(--cf-chart-6)`.
-- `/cf/ui.css` is a fixed set, not all of Tailwind: the components' own classes and everyday
+- `/cf/v1/ui.css` is a fixed set, not all of Tailwind: the components' own classes and everyday
   utilities (flex, grid, gap, padding, margin, `bg-cf-*`, `text-cf-*`, `border-cf-*` and their
   `hover:`, the type roles, `rounded-*`, and `w-`, `h-`, `min-h-`, `max-h-` … in 4px steps up to
   160: `min-h-112` is 448px). A class it lacks (`line-through`, `font-mono`) or an arbitrary
   value (`min-h-[420px]`, `grid-cols-[2fr_1fr]`) does nothing; view.inline names each. Use the
-  scale, a `style={{…}}` or a rule in your own `<style>`, or add `/cf/tailwind.js` for any
+  scale, a `style={{…}}` or a rule in your own `<style>`, or add `/cf/v1/tailwind.js` for any
   utility (`ui.css` still first; it compiles in the page, about 130 ms).
 - `dark:` follows the app's scheme. Paint with the cf colours (`bg-cf-surface-raised`,
   `text-cf-text-muted`, `border-cf-border`, `text-cf-success-text`), never `bg-white` or a
-  hex: the user's theme decides, dark or light.
+  hex: the user's theme decides, dark or light. The variables a page can rely on are listed in the
+  code-foundry-help skill's `reference/themes.md` ("Names a page can rely on") and by `code-foundry
+  daemon capabilities --group rendering`; the others in the stylesheet are internal and can change.
 
 ## The bridge in React
 
@@ -63,11 +69,11 @@ Imports (`/cf/jsx.js` maps them; no other bare name resolves):
 
 ## Light only, or bigger
 
-- **One scheme always** ("make it light only"): link `/cf/theme.css?scheme=light` (or
+- **One scheme always** ("make it light only"): link `/cf/v1/theme.css?scheme=light` (or
   `dark`). It serves the user's theme when it is of that scheme, else the default one, and
   the bridge keeps it when the app switches. Never redeclare `--cf-*` slots as hex: a page
-  that sets some keeps the other scheme in the rest (inputs, controls, menus), and the
-  components read names (`--primary`, `--card`) resolved from the slots on `:root`.
+  that sets some keeps the other scheme in the rest (inputs, controls, menus, and what the
+  components read).
 - **Bigger text** ("larger", "for a screen across the room"): `<html style="font-size: 18px">`
   (16px is normal). The type roles and every size and spacing utility are in rem, so the
   whole page scales together; never `font-size: … !important` on the roles.
@@ -77,10 +83,10 @@ Imports (`/cf/jsx.js` maps them; no other bare name resolves):
 ```html
 <!doctype html>
 <meta charset="utf-8">
-<link rel="stylesheet" href="/cf/theme.css">
-<link rel="stylesheet" href="/cf/ui.css">
+<link rel="stylesheet" href="/cf/v1/theme.css">
+<link rel="stylesheet" href="/cf/v1/ui.css">
 <script src="/cf/v1/bridge.js"></script>
-<script src="/cf/jsx.js"></script>
+<script src="/cf/v1/jsx.js"></script>
 <body class="text-body">
 <div id="root"></div>
 <script type="text/tsx">
@@ -158,11 +164,11 @@ Imports (`/cf/jsx.js` maps them; no other bare name resolves):
 When the user wants a screen of something else ("mock up the dashboard of a habit app, make it
 look like a real product, not like Code Foundry"), the page brings its own look:
 
-- Leave out `/cf/theme.css` and `/cf/ui.css`: no cf colours, no type roles, no `@cf/ui`
+- Leave out `/cf/v1/theme.css` and `/cf/v1/ui.css`: no cf colours, no type roles, no `@cf/ui`
   (its components are unstyled without them). Pick a palette and a font stack of its own.
 - Set the page's own background and `color-scheme` on `html`: without them the frame's
   default shows through.
-- React, `@cf/icons` and `/cf/tailwind.js` still work; with the runtime, name the palette in
+- React, `@cf/icons` and `/cf/v1/tailwind.js` still work; with the runtime, name the palette in
   a `<style type="text/tailwindcss">` `@theme` block (`--color-brand: #ff6b35;` gives
   `bg-brand`, `text-brand`). No `@import` in it: the runtime brings Tailwind.
 - Keep `/cf/v1/bridge.js` so the card fits the page's height; it changes nothing else here.
@@ -171,8 +177,8 @@ look like a real product, not like Code Foundry"), the page brings its own look:
 <!doctype html>
 <meta charset="utf-8">
 <script src="/cf/v1/bridge.js"></script>
-<script src="/cf/tailwind.js"></script>
-<script src="/cf/jsx.js"></script>
+<script src="/cf/v1/tailwind.js"></script>
+<script src="/cf/v1/jsx.js"></script>
 <style type="text/tailwindcss">
   @theme { --color-brand: #ff6b35; --color-ink: #1d1b16; --color-paper: #fbf7f0; --font-display: "Avenir Next", system-ui, sans-serif; }
   html { color-scheme: light; background: var(--color-paper); color: var(--color-ink); font-family: var(--font-display); }

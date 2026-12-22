@@ -9,15 +9,15 @@ import (
 )
 
 // The unknown-class check of view.inline's page warnings (docs/notes/pages-skill-trial.md):
-// /cf/ui.css is a fixed set of utilities, not all of Tailwind, so a page that links it and
+// /cf/v1/ui.css is a fixed set of utilities, not all of Tailwind, so a page that links it and
 // uses a class it lacks (line-through) gets nothing, silently. The set is the stylesheet the
 // daemon serves (pagelib.UIClass), so the check cannot drift from it.
 
 // WarnUnknownClass takes the classes, joined.
-const WarnUnknownClass = "page uses classes /cf/ui.css does not have, so they do nothing: %s. /cf/ui.css is a fixed set, " +
+const WarnUnknownClass = "page uses classes /cf/v1/ui.css does not have, so they do nothing: %s. /cf/v1/ui.css is a fixed set, " +
 	"not all of Tailwind: layout, spacing, sizes on the 4px scale, the type roles, rounded-*, the cf colors " +
 	"(bg-, text-, border- and hover:bg-cf-surface-raised, text-cf-text-muted, bg-cf-error-surface…); use one of those, " +
-	`a style attribute or a rule in the page's own <style>, or add <script src="/cf/tailwind.js"></script> for any utility`
+	`a style attribute or a rule in the page's own <style>, or add <script src="/cf/v1/tailwind.js"></script> for any utility`
 
 // unknownClassMax is how many unknown classes the warning names.
 const unknownClassMax = 8
@@ -44,13 +44,13 @@ var (
 // (internal/skills).
 func UnknownClasses(text string) []string { return unknownClasses(page{text: text}) }
 
-// unknownClasses returns the classes a page uses that /cf/ui.css lacks and the page does
+// unknownClasses returns the classes a page uses that /cf/v1/ui.css lacks and the page does
 // not define itself, in the order they first appear, at most unknownClassMax (the last
-// "…" when there are more). Nothing for a page that does not link /cf/ui.css (a plain page or
-// a mockup paints itself) or that loads /cf/tailwind.js (it makes any utility). An
+// "…" when there are more). Nothing for a page that does not link /cf/v1/ui.css (a plain page or
+// a mockup paints itself) or that loads /cf/v1/tailwind.js (it makes any utility). An
 // arbitrary value (min-h-[420px]) is WarnArbitraryClass's.
 func unknownClasses(p page) []string {
-	if !strings.Contains(p.text, pagelib.UICSSPath) || strings.Contains(p.text, pagelib.TailwindPath) {
+	if !pagelib.Names(p.text, pagelib.UICSSPath) || pagelib.Names(p.text, pagelib.TailwindPath) {
 		return nil
 	}
 	// The page's own: every .name in it (its <style>, a querySelector(".row")), and the

@@ -33,14 +33,14 @@ code-foundry-plugin skill). One answer: a reply.
    of one name give the same JSON: short words (`idle`), what is not set left out. A read's fields:
    `code-foundry data list <resource> --paths`.
 3. One file, no build step: React (below, not a CDN), or plain DOM if tiny (`reference/examples.md`).
-4. Paint only with `@cf/ui`, `/cf/ui.css`'s classes or `/cf/theme.css`'s `--cf-<name>` variables:
+4. Paint only with `@cf/ui`, `/cf/v1/ui.css`'s classes or `/cf/v1/theme.css`'s `--cf-<name>` variables:
    `canvas`, `surface`, `surface-raised`, `text`, `text-muted`, `accent`, `border`, and `success`,
-   `warning`, `error` (text `-text`, tint `-surface`). Each is a class: `bg-`, `text-`, `border-cf-<name>`
+   `warning`, `error` (text `-text`, tint `-surface`; all: `react.md`). Each is a class: `bg-`, `text-`, `border-cf-<name>`
    (`text-cf-text-muted`, `hover:bg-cf-surface-raised`). `ui.css` is a fixed
    set, not all of Tailwind: those, the type roles (`text-title`, `text-body`…), layout, spacing,
    sizes in 4px steps (`min-h-112`), `rounded-*`. No arbitrary values (`w-[217px]`), `line-through`
    or `font-mono`: view.inline names each class it lacks; use a `style`, your own `<style>`, or
-   `/cf/tailwind.js` for all of Tailwind. Never fixed colours or `prefers-color-scheme`, unless
+   `/cf/v1/tailwind.js` for all of Tailwind. Never fixed colours or `prefers-color-scheme`, unless
    mocking up another product.
 
 ## The skeleton
@@ -50,10 +50,10 @@ Only the components `reference/components.md` names; icons from `@cf/icons` (luc
 ```html
 <!doctype html>
 <meta charset="utf-8">
-<link rel="stylesheet" href="/cf/theme.css">
-<link rel="stylesheet" href="/cf/ui.css">
+<link rel="stylesheet" href="/cf/v1/theme.css">
+<link rel="stylesheet" href="/cf/v1/ui.css">
 <script src="/cf/v1/bridge.js"></script> <!-- follows theme switches -->
-<script src="/cf/jsx.js"></script> <!-- runs text/tsx scripts, shows errors -->
+<script src="/cf/v1/jsx.js"></script> <!-- runs text/tsx scripts, shows errors -->
 <body class="text-body"><div id="root"></div>
 <script type="text/tsx">
   import { useEffect, useState } from "react";

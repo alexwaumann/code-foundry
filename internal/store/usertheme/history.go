@@ -39,7 +39,7 @@ func (s *Store) keepVersion(f theme.File) {
 		s.log.Warn("themes: cannot keep the previous version", "id", f.ID, "err", err)
 		return
 	}
-	if err := writeAtomic(filepath.Join(dir, f.Version()+Ext), f.Marshal(), 0o600); err != nil {
+	if err := writeAtomic(filepath.Join(dir, f.Version()+Ext), f.MarshalStored(), 0o600); err != nil {
 		s.log.Warn("themes: cannot keep the previous version", "id", f.ID, "err", err)
 		return
 	}
@@ -98,7 +98,7 @@ func (s *Store) readAllHistory() map[string][]string {
 
 // Restore puts back a kept version of the user theme id (a theme card's Undo when the
 // save replaced the theme the slot already showed): the version's file is written as
-// <id>.json, exactly as it was (its created_by included), and what it replaces is kept in
+// <id>.json, exactly as it was (its createdBy included), and what it replaces is kept in
 // turn. ErrNotFound when that version is not kept (MaxHistory dropped it, or the theme
 // was deleted).
 func (s *Store) Restore(id, version string) (Saved, error) {

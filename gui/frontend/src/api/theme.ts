@@ -40,7 +40,7 @@ export function toUserThemeFile(t: UserTheme): UserThemeFile | null {
     scheme: t.scheme,
     ...opt("pair", t.pair),
     ...opt("from", t.from),
-    ...opt("created_by", t.createdBy),
+    ...opt("createdBy", t.createdBy),
     ...opt("source", t.source),
     base: b && {
       canvas: b.canvas,

@@ -562,7 +562,7 @@ describe("the frame script", () => {
     expect(got).toEqual([{ type: "cf:here", seq: 1, files: ["/preview/g/page.html", "/preview/g/js/app.js", "/preview/g/data.json", "/preview/g/css/site.css"], theme: false, height: 0, loader: "" }]);
     const theme = document.createElement("link");
     theme.rel = "stylesheet";
-    theme.href = "/cf/theme.css";
+    theme.href = "/cf/v1/theme.css";
     document.body.append(theme);
     f.message({ type: "cf:ping", seq: 2 });
     expect(got.at(-1)).toMatchObject({ theme: true });
@@ -570,10 +570,17 @@ describe("the frame script", () => {
 
   it("on its grant's own host, lists the paths there, the app's theme and bridge among them", () => {
     const own = "http://0123456789abcdef0123456789abcdef.localhost:9246";
-    const f = load({ at: `${own}/dist/index.html?cf-nonce=n#/about`, resources: [`${own}/assets/index.js`, `${own}/cf/theme.css`, `${own}/cf/v1/bridge.js`, "http://127.0.0.1:9246/preview/g/x.css"] });
+    const f = load({ at: `${own}/dist/index.html?cf-nonce=n#/about`, resources: [`${own}/assets/index.js`, `${own}/cf/v1/theme.css`, `${own}/cf/v1/bridge.js`, "http://127.0.0.1:9246/preview/g/x.css"] });
     const got = answers(f);
     f.message({ type: "cf:ping", seq: 1 });
-    expect(got).toEqual([{ type: "cf:here", seq: 1, files: ["/dist/index.html", "/assets/index.js", "/cf/theme.css", "/cf/v1/bridge.js"], theme: true, height: 0, loader: "" }]);
+    expect(got).toEqual([{ type: "cf:here", seq: 1, files: ["/dist/index.html", "/assets/index.js", "/cf/v1/theme.css", "/cf/v1/bridge.js"], theme: true, height: 0, loader: "" }]);
+  });
+
+  it.each(["/cf/theme.css", "/cf/bridge.js", "/cf/v1/theme.css", "/cf/v2/theme.css"])("says that a page with %s has the app's theme", (path) => {
+    const f = load({ resources: [`${location.origin}${path}`] });
+    const got = answers(f);
+    f.message({ type: "cf:ping", seq: 1 });
+    expect(got).toEqual([expect.objectContaining({ theme: true })]);
   });
 
   // A page check reads these (docs/notes/page-self-check.md).

@@ -19,7 +19,7 @@ var pluginCSS = sync.OnceValue(func() []byte {
 // documents at cf-sdk://v1/. No pages listener, grant, bridge or filesystem.
 // Returned bytes belong to the embedded bundle and must not be modified.
 func PluginAsset(name string) []byte {
-	p := "/cf" + name
+	p := strings.TrimSuffix(Prefix, "/") + name
 	if p == UICSSPath {
 		return pluginCSS()
 	}

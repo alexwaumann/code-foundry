@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 /*
- * /cf/jsx.js tells the frame script (internal/preview/frame.js) what it could not run and how
+ * /cf/v1/jsx.js tells the frame script (internal/preview/frame.js) what it could not run and how
  * it ended, as `cf:jsx` events, so a page check hears a compile error the page only shows in
  * its box (docs/notes/page-self-check.md). Uncaught errors are the frame script's own to hear.
  */

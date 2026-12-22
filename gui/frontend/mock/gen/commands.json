@@ -5376,7 +5376,7 @@
     {
       "name": "theme.save",
       "title": "Save Theme File",
-      "description": "Save a theme file as one of your themes. It replaces yours with the same id (the version it replaces is kept for Undo); a curated id is refused. From a thread, the file records the thread as created_by, and replacing a theme the thread did not make needs --replace. --apply also makes it the dark or light theme, per its scheme.",
+      "description": "Save a theme file as one of your themes. It replaces yours with the same id (the version it replaces is kept for Undo); a curated id is refused. From a thread, the file records the thread as createdBy, and replacing a theme the thread did not make needs --replace. --apply also makes it the dark or light theme, per its scheme.",
       "category": "Settings",
       "args": [
         {

@@ -11,15 +11,13 @@ import (
 func TestArtifactSDKFollowsTheEntry(t *testing.T) {
 	ctx := t.Context()
 	e := newEnv(t)
-	path := e.file(e.home, "queue.html")
 	const marker = "<!-- cf:artifact v1 -->"
-	e.put(path, marker)
-	if a := e.access(path); a.ArtifactSDK {
+	copied := e.file(e.home, "copy.html")
+	e.put(copied, marker)
+	if a := e.access(copied); a.ArtifactSDK {
 		t.Fatalf("the marker enabled the SDK: %+v", a)
 	}
-	if err := e.s.RecordCreation(ctx, path); err != nil {
-		t.Fatal(err)
-	}
+	path := e.earlier("queue.html", marker)
 	for _, tc := range []struct {
 		html string
 		sdk  bool
@@ -39,6 +37,60 @@ func TestArtifactSDKFollowsTheEntry(t *testing.T) {
 		if err != nil || loaded.ArtifactSDK != tc.sdk || loaded.DirectPreview != a.DirectPreview || string(data) != tc.html {
 			t.Fatalf("open: %+v, %v", loaded, err)
 		}
+	}
+}
+
+// No new self-contained pages are taken: what a thread creates from now on is an ordinary page,
+// whatever its first line says, wherever it lies. One from before stays what it was, and so does
+// one that the user trusts by hand.
+func TestTakesSelfContained(t *testing.T) {
+	ctx := t.Context()
+	e := newEnv(t)
+	inPages := func(name string) string { return e.file(e.pages, "t-a/"+name) }
+	create := func(path string) string {
+		t.Helper()
+		if err := e.s.RecordCreation(ctx, path); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	record := func(path, how string) string {
+		t.Helper()
+		if err := e.s.Record(ctx, "t-a", path, how); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	for _, tt := range []struct {
+		name, path string
+		takes, sdk bool
+	}{
+		{"from before", e.earlier("before.html", sdkPage), true, true},
+		{"from before, created again", create(e.earlier("again.html", sdkPage)), true, true},
+		{"new", e.created("new.html", sdkPage), false, false},
+		{"new, then shown", record(e.created("shown.html", sdkPage), Shown), false, false},
+		{"new in the thread's pages directory", record(create(inPages("new.html")), Written), false, false},
+		{"from before in the pages directory", record(inPages("before.html"), Written), true, true},
+		{"from before there, created again", create(record(inPages("again.html"), Written)), true, true},
+		{"there, from a shell", inPages("shell.html"), false, true},
+		{"trusted by the user", e.trusted("copied.html", sdkPage), true, true},
+		{"no thread's and not trusted", e.file(e.home, "plain.html"), false, false},
+		{"a thread showed it before", record(e.file(e.home, "known.html"), Shown), true, false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			e.put(tt.path, sdkPage)
+			takes, err := e.s.TakesSelfContained(ctx, tt.path)
+			if err != nil || takes != tt.takes {
+				t.Errorf("takes = %t, %v, want %t", takes, err, tt.takes)
+			}
+			a := e.access(tt.path)
+			if a.ArtifactSDK != tt.sdk || a.DirectPreview != (a.Trusted && !tt.sdk) {
+				t.Errorf("%+v", a)
+			}
+		})
+	}
+	if _, err := e.s.TakesSelfContained(ctx, filepath.Join(e.home, "gone.html")); !errors.Is(err, ErrNotFound) {
+		t.Errorf("no file: %v", err)
 	}
 }
 

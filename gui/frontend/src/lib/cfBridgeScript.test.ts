@@ -1140,7 +1140,7 @@ describe("bridge.js: a page's own next document", () => {
     ["another grant", "http://127.0.0.1:9246/preview/g2/docs/page.html", {}],
     ["another site", "https://example.com/preview/g1/docs/page.html", {}],
     ["another port", "http://127.0.0.1:9999/preview/g1/docs/page.html", {}],
-    ["outside the previews", "http://127.0.0.1:9246/cf/theme.json", {}],
+    ["outside the previews", "http://127.0.0.1:9246/cf/v1/theme.json", {}],
     ["a URL with a nonce already", `http://127.0.0.1:9246/preview/g1/docs/detail.html?cf-nonce=${N}`, {}],
     ["the same document", "http://127.0.0.1:9246/preview/g1/docs/page.html#part", { destination: { url: "http://127.0.0.1:9246/preview/g1/docs/page.html#part", sameDocument: true } }],
     ["a form's POST", "http://127.0.0.1:9246/preview/g1/docs/detail.html", { formData: {} }],

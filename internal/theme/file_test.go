@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"maps"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -44,7 +45,8 @@ func TestParseFile(t *testing.T) {
 	}{
 		{name: "valid"},
 		{name: "upper-case hex is normalised", edit: func(m map[string]any) { base(m)["accent"] = " #ABCDEF " }},
-		{name: "a created_by", edit: func(m map[string]any) { m["created_by"] = "s-5f963f4547cc" }},
+		{name: "a createdBy", edit: func(m map[string]any) { m["createdBy"] = "s-5f963f4547cc" }},
+		{name: "its name from before 1.0", edit: func(m map[string]any) { m["created_by"] = "s-5f963f4547cc" }},
 		{name: "no source", edit: func(m map[string]any) { delete(m, "source") }},
 		{name: "not JSON", raw: "{", want: "not JSON"},
 		{name: "an array", raw: "[]", want: "want a JSON object, got an array"},
@@ -63,7 +65,8 @@ func TestParseFile(t *testing.T) {
 		{name: "bad scheme", edit: func(m map[string]any) { m["scheme"] = "sepia" }, want: `scheme "sepia": must be dark or light`},
 		{name: "bad from", edit: func(m map[string]any) { m["from"] = "Github Dark" }, want: "from \"Github Dark\" is not a theme id"},
 		{name: "from itself", edit: func(m map[string]any) { m["from"] = "ocean-dusk" }, want: "cannot be copied from itself"},
-		{name: "bad created_by", edit: func(m map[string]any) { m["created_by"] = "a b" }, want: "not a thread id"},
+		{name: "bad createdBy", edit: func(m map[string]any) { m["createdBy"] = "a b" }, want: `createdBy "a b" is not a thread id`},
+		{name: "bad createdBy under its old name", edit: func(m map[string]any) { m["created_by"] = "a b" }, want: "not a thread id"},
 		{name: "missing base colour", edit: func(m map[string]any) { delete(base(m), "warning") }, want: "base.warning: missing"},
 		{name: "short base colour", edit: func(m map[string]any) { base(m)["accent"] = "#12" }, want: `base.accent: "#12" is not #rrggbb`},
 		{name: "alpha in base", edit: func(m map[string]any) { base(m)["surface"] = "#11223344" }, want: "base.surface"},
@@ -183,13 +186,21 @@ func TestParseStored(t *testing.T) {
 			notes: []string{"dropped the pin --cf-icon: the app no longer has that slot"}},
 		{name: "not slots", edit: pins(map[string]any{"--cf-primary": "#112233", "--cf-txet": "#112233", "--card": "#112233", "--cf-text": "#eeeeee"}),
 			scheme: "dark", overrides: map[string]string{"--cf-text": "#eeeeee"},
-			notes: []string{"dropped the pin --card: not a slot", "dropped the pin --cf-primary: not a slot", "dropped the pin --cf-txet: not a slot"}},
+			notes: []string{"dropped the pin --card: not a slot",
+				"ignored the pin --cf-primary: this version has no such slot (it stays in the file)",
+				"ignored the pin --cf-txet: this version has no such slot (it stays in the file)"}},
 		{name: "light surface on a dark theme", edit: func(m map[string]any) { base(m)["surface"] = "#f5ecd9" }, scheme: "light",
 			overrides: map[string]string{"--cf-accent": "#5fb3b3"}, notes: []string{"read as a light theme: its surface #f5ecd9 is light"}},
 		{name: "dark surface on a light theme", edit: func(m map[string]any) { m["scheme"] = "light" }, scheme: "dark",
 			overrides: map[string]string{"--cf-accent": "#5fb3b3"}, notes: []string{"read as a dark theme: its surface #0d1117 is dark"}},
 		{name: "a mid grey is still refused", edit: func(m map[string]any) { base(m)["surface"] = "#888888" }, wantErr: "too light for a dark scheme"},
 		{name: "a bad pin value is still refused", edit: pins(map[string]any{"--cf-text": "red"}), wantErr: "is not #rrggbb"},
+		{name: "keys of a later release", edit: func(m map[string]any) {
+			m["mood"], base(m)["glow"], terminal(m)["bold"] = "calm", map[string]any{"a": 1}, "#ffffff"
+		}, scheme: "dark", overrides: map[string]string{"--cf-accent": "#5fb3b3"}, notes: []string{
+			`ignored the key "mood": this version does not know it (it stays in the file)`,
+			`ignored the key "base.glow": this version does not know it (it stays in the file)`,
+			`ignored the key "base.terminal.bold": this version does not know it (it stays in the file)`}},
 		{name: "nothing to forgive", scheme: "dark", overrides: map[string]string{"--cf-accent": "#5fb3b3"}},
 	}
 	for _, tt := range tests {
@@ -212,5 +223,92 @@ func TestParseStored(t *testing.T) {
 				t.Errorf("ParseFile err = %v, notes %q", err, tt.notes)
 			}
 		})
+	}
+}
+
+// TestCreatedByNames: createdBy is written, and its name from before 1.0 is read, by the
+// strict reading, by the stored one and out of a transcript's theme card.
+func TestCreatedByNames(t *testing.T) {
+	strict := func(b []byte) (File, error) { return ParseFile(b) }
+	stored := func(b []byte) (File, error) { f, _, err := ParseStored(b); return f, err }
+	card := func(b []byte) (File, error) { var f File; err := json.Unmarshal(b, &f); return f, err }
+	for name, keys := range map[string]map[string]string{
+		"new": {"createdBy": "s-1"}, "old": {"created_by": "s-1"}, "both": {"createdBy": "s-1", "created_by": "s-2"},
+	} {
+		for how, read := range map[string]func([]byte) (File, error){"strict": strict, "stored": stored, "card": card} {
+			f, err := read(validJSON(t, func(m map[string]any) {
+				for k, v := range keys {
+					m[k] = v
+				}
+			}))
+			if err != nil || f.CreatedBy != "s-1" {
+				t.Errorf("%s, %s: createdBy %q, %v", name, how, f.CreatedBy, err)
+			}
+			if out := string(f.MarshalStored()); !strings.Contains(out, `"createdBy": "s-1"`) || strings.Contains(out, "created_by") {
+				t.Errorf("%s, %s: written as\n%s", name, how, out)
+			}
+		}
+	}
+}
+
+// TestVersionIsForGood: these were computed before created_by became createdBy. History
+// files and the theme cards in transcripts name versions, so they never change.
+func TestVersionIsForGood(t *testing.T) {
+	f, _ := Curated("github-dark")
+	f.ID, f.Name, f.From, f.CreatedBy = "ocean", "Ocean", "github-dark", "s-1"
+	if v := f.Version(); v != "32584f25fc7618982f9db2c4020b8fb6" {
+		t.Errorf("version with a thread = %s", v)
+	}
+	f.CreatedBy = ""
+	if v := f.Version(); v != "4674b3963fceda31d7c23ee9af3dac6b" {
+		t.Errorf("version without one = %s", v)
+	}
+}
+
+// TestUnknownKeysAreKept: what a later release wrote into a stored file is written again,
+// where it was, and changes neither the version nor what theme.show prints.
+func TestUnknownKeysAreKept(t *testing.T) {
+	data := validJSON(t, func(m map[string]any) {
+		m["mood"], base(m)["glow"], terminal(m)["bold"] = "calm <b>", map[string]any{"a": []any{1.0, nil}}, "#FFFFFF"
+		m["overrides"].(map[string]any)["--cf-aurora"] = "#112233"
+	})
+	f, _, err := ParseStored(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	plain, err := ParseFile(f.Marshal())
+	if err != nil || plain.Version() != f.Version() {
+		t.Errorf("theme.show's form is not the plain theme: %v", err)
+	}
+	if got := string(plain.MarshalStored()); got != string(plain.Marshal()) {
+		t.Errorf("a plain theme is stored as\n%s", got)
+	}
+	plain.Name = "Renamed"
+	saved := plain.WithUnknownOf(File{}, f)
+	var m, was map[string]any
+	if err := errors.Join(json.Unmarshal(saved.MarshalStored(), &m), json.Unmarshal(data, &was)); err != nil {
+		t.Fatal(err)
+	}
+	if want, got := was["overrides"].(map[string]any), m["overrides"].(map[string]any); m["mood"] != "calm <b>" || terminal(m)["bold"] != "#FFFFFF" ||
+		!reflect.DeepEqual(base(m)["glow"], base(was)["glow"]) || got["--cf-aurora"] != want["--cf-aurora"] || got["--cf-accent"] != "#5fb3b3" || m["name"] != "Renamed" {
+		t.Errorf("stored as\n%s", saved.MarshalStored())
+	}
+	again, notes, err := ParseStored(saved.MarshalStored())
+	if err != nil || len(notes) != 4 || string(again.MarshalStored()) != string(saved.MarshalStored()) {
+		t.Errorf("read again: %v, notes %q", err, notes)
+	}
+}
+
+// TestUnknownKeysNeverMakeAFileTooLarge: the file must read again after the save.
+func TestUnknownKeysNeverMakeAFileTooLarge(t *testing.T) {
+	data := validJSON(t, func(m map[string]any) { m["mood"], m["source"] = strings.Repeat("x", 62<<10), "" })
+	f, _, err := ParseStored(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	next := f
+	next.Source = strings.Repeat("\u2028", maxSourceLen) // six bytes each once written
+	if got := next.WithUnknownOf(f).MarshalStored(); len(got) > MaxFileBytes || strings.Contains(string(got), "mood") {
+		t.Errorf("%d bytes", len(got))
 	}
 }

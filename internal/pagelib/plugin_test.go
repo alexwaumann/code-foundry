@@ -13,7 +13,7 @@ func TestPluginAssets(t *testing.T) {
 		}
 	}
 	for _, path := range Paths() {
-		name := strings.TrimPrefix(path, "/cf")
+		name := strings.TrimPrefix(path, "/cf/v1")
 		if path != JSXPath && path != TailwindPath && len(PluginAsset(name)) == 0 {
 			t.Errorf("plugin module missing %s", name)
 		}

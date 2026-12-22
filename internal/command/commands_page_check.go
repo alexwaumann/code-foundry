@@ -171,7 +171,7 @@ func FormatPageCheck(res *v1.CheckPageResponse, shotPath string) string {
 		}
 	}
 	if r.GetLoader() == "running" {
-		b.WriteString("\nthe TSX loader (/cf/jsx.js) had not finished its scripts")
+		b.WriteString("\nthe TSX loader (/cf/v1/jsx.js) had not finished its scripts")
 	}
 	if !r.GetSettled() && r.GetFailure() == "" {
 		fmt.Fprintf(&b, "\nstill busy when the check stopped at %s", settle)

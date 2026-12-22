@@ -100,8 +100,8 @@ function parse(text: string): MockUserTheme {
   }
 }
 
-/** The file as the daemon writes it (theme.File's JSON names). */
-function fileJson(t: MockUserTheme): Record<string, unknown> {
+/** The file as the daemon writes it (theme.File's JSON names); `createdBy` is the name to give that key. */
+function fileJson(t: MockUserTheme, createdBy = "createdBy"): Record<string, unknown> {
   const b = t.base;
   const term = b.terminal;
   return {
@@ -110,7 +110,7 @@ function fileJson(t: MockUserTheme): Record<string, unknown> {
     scheme: t.scheme,
     ...(t.pair ? { pair: t.pair } : {}),
     ...(t.from ? { from: t.from } : {}),
-    ...(t.createdBy ? { created_by: t.createdBy } : {}),
+    ...(t.createdBy ? { [createdBy]: t.createdBy } : {}),
     ...(t.source ? { source: t.source } : {}),
     // theme.Base's field order, link and the terminal's optional colours left out when empty.
     base: {
@@ -173,10 +173,10 @@ export function protoThemeText(t: Partial<MessageInitShape<typeof UserThemeSchem
 
 /** The file's version: a hash of what it holds, as the daemon's theme.File.Version. */
 export function versionOf(t: MockUserTheme): string {
-  // File.Marshal: encoding/json's MarshalIndent (two spaces, HTML characters escaped) and a newline.
+  // The daemon's versionForm, which keeps the name from before 1.0: encoding/json's MarshalIndent (two spaces, HTML characters escaped) and a newline.
   const goEscape = (j: string) => j.replace(/[<>&\u2028\u2029]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`);
   return createHash("sha256")
-    .update(`${goEscape(JSON.stringify(fileJson(t), null, 2))}\n`)
+    .update(`${goEscape(JSON.stringify(fileJson(t, "created_by"), null, 2))}\n`)
     .digest("hex")
     .slice(0, 32);
 }

@@ -30,8 +30,9 @@ type File struct {
 	// From is the theme this one was copied from (curated or user), or "". A setting
 	// naming this theme falls back to it when this one is gone.
 	From string `json:"from,omitempty"`
-	// CreatedBy is the thread that wrote it, or "" (the user, or unknown).
-	CreatedBy string `json:"created_by,omitempty"`
+	// CreatedBy is the thread that wrote it, or "" (the user, or unknown). Files from before
+	// 1.0 call it created_by, which is still read (fileForm).
+	CreatedBy string `json:"createdBy,omitempty"`
 	// Source is where the colours came from; optional in a user theme.
 	Source string `json:"source,omitempty"`
 	Base   Base   `json:"base"`
@@ -39,6 +40,9 @@ type File struct {
 	// `--sh-*`), `#rrggbb` or `#rrggbbaa`. Each must be one of SlotNames(), the GUI's
 	// slots (its parseThemeFile, src/themes/slots.ts, refuses the same names).
 	Overrides map[string]string `json:"overrides,omitempty"`
+
+	// unknown is what the stored file holds that this version does not know (unknown.go).
+	unknown *unknown
 }
 
 // Base is what a theme must supply (ThemeBase in src/themes/slots.ts). Every colour is
@@ -95,7 +99,8 @@ var (
 // single dashes, at most MaxIDLen.
 func ValidID(id string) bool { return len(id) <= MaxIDLen && idPattern.MatchString(id) }
 
-// ParseFile reads a theme file: a JSON object with no unknown fields, then Validate.
+// ParseFile reads a theme file: a JSON object with no unknown fields, then Validate. It is
+// for a file somebody writes or imports now, where an unknown field is a typing error.
 // The result is normalised (lowercase hex, trimmed name). Errors wrap ErrInvalid and
 // name the first problem ("base.accent: "#12" is not #rrggbb").
 func ParseFile(data []byte) (File, error) {
@@ -110,13 +115,18 @@ var retiredSlots = map[string]string{
 	"--cf-sidebar-row-active": "pin --cf-sidebar-row-selected",
 }
 
-// ParseStored is ParseFile for a file already in the themes directory, forgiving what an
-// older release accepted (docs/notes/theme-fuzz-daemon.md), so an upgrade does not turn a
-// working theme into an issue: a pin of a name that is not a slot (a retired slot, a
-// misspelling, a shadcn name) is dropped, and a scheme its surface contradicts (a light
-// surface on a "dark" theme) is read as the surface's. Each forgiveness is a note ("dropped
-// the pin --cf-primary: not a slot"). A mid-grey surface suits neither scheme and is still
-// refused. Writes go through ParseFile, so the file is put right the next time it is saved.
+// ParseStored is ParseFile for a file already in the themes directory, forgiving what
+// another release accepted or wrote, so an upgrade or a downgrade does not turn a working
+// theme into an issue:
+//   - a key this version does not know is ignored, and so is a pin shaped like a slot it does
+//     not have: a later release may have written them. Both stay in the file when the app
+//     saves it again (MarshalStored);
+//   - a pin of a retired slot, or of a name no slot can have (a shadcn name), is dropped
+//     (docs/notes/theme-fuzz-daemon.md);
+//   - a scheme its surface contradicts (a light surface on a "dark" theme) is read as the
+//     surface's. A mid-grey surface suits neither scheme and is still refused.
+//
+// Each is a note ("dropped the pin --card: not a slot").
 func ParseStored(data []byte) (File, []string, error) {
 	return parse(data, true)
 }
@@ -130,18 +140,22 @@ func parse(data []byte, stored bool) (File, []string, error) {
 	}
 	data = bytes.TrimPrefix(data, utf8BOM)
 	dec := json.NewDecoder(bytes.NewReader(data))
-	dec.DisallowUnknownFields()
-	var f File
-	if err := dec.Decode(&f); err != nil {
+	if !stored {
+		dec.DisallowUnknownFields()
+	}
+	var form fileForm
+	if err := dec.Decode(&form); err != nil {
 		return File{}, nil, fmt.Errorf("%w: %s", ErrInvalid, jsonProblem(err))
 	}
 	if _, err := dec.Token(); !errors.Is(err, io.EOF) {
 		return File{}, nil, fmt.Errorf("%w: more than one JSON value", ErrInvalid)
 	}
+	f := form.file()
 	f.normalise()
 	var notes []string
 	if stored {
-		notes = f.forgive()
+		f.unknown, notes = unknownKeys(data)
+		notes = append(notes, f.forgive()...)
 	}
 	if err := f.Validate(); err != nil {
 		return File{}, nil, err
@@ -155,6 +169,9 @@ func (f *File) forgive() []string {
 	for _, k := range slices.Sorted(maps.Keys(f.Overrides)) {
 		if _, retired := retiredSlots[k]; retired {
 			notes = append(notes, fmt.Sprintf("dropped the pin %s: the app no longer has that slot", k))
+		} else if !IsSlot(k) && overridePattern.MatchString(k) {
+			notes = append(notes, fmt.Sprintf("ignored the pin %s: this version has no such slot (it stays in the file)", k))
+			f.keepPin(k, f.Overrides[k])
 		} else if !IsSlot(k) {
 			notes = append(notes, fmt.Sprintf("dropped the pin %s: not a slot", k))
 		} else {
@@ -263,7 +280,7 @@ func (f File) Validate() error {
 	case f.From == f.ID:
 		return bad("from: a theme cannot be copied from itself")
 	case f.CreatedBy != "" && (len(f.CreatedBy) > maxThreadLen || !threadPattern.MatchString(f.CreatedBy)):
-		return bad("created_by %q is not a thread id", f.CreatedBy)
+		return bad("createdBy %q is not a thread id", f.CreatedBy)
 	case utf8.RuneCountInString(f.Source) > maxSourceLen:
 		return bad("source: at most %d characters", maxSourceLen)
 	}
@@ -358,8 +375,9 @@ func (f File) Clone() File {
 	return f
 }
 
-// Marshal is the file as written to disk and printed by theme.show: indented JSON in
-// the field order above (overrides sorted by name), with a trailing newline.
+// Marshal is the file as theme.show prints it: indented JSON in the field order above
+// (overrides sorted by name), with a trailing newline. ParseFile reads it. MarshalStored is
+// the form on disk.
 func (f File) Marshal() []byte {
 	b, err := json.MarshalIndent(f, "", "  ")
 	if err != nil {
@@ -369,11 +387,32 @@ func (f File) Marshal() []byte {
 	return append(b, '\n')
 }
 
-// Version identifies the file's contents: the first 16 bytes of the SHA-256 of Marshal,
-// in hex. The theme events send it with each user theme and the GUI keys its contrast report
-// on it (Reports), so theme save can wait for the report on the file it just wrote.
+// versionForm is File as it was written before 1.0, when createdBy was created_by. Version
+// hashes this form for good: the versions name the files in the themes directory's history,
+// and the theme cards in transcripts hold them.
+type versionForm struct {
+	ID        string            `json:"id"`
+	Name      string            `json:"name"`
+	Scheme    string            `json:"scheme"`
+	Pair      string            `json:"pair,omitempty"`
+	From      string            `json:"from,omitempty"`
+	CreatedBy string            `json:"created_by,omitempty"`
+	Source    string            `json:"source,omitempty"`
+	Base      Base              `json:"base"`
+	Overrides map[string]string `json:"overrides,omitempty"`
+	unknown   *unknown
+}
+
+// Version identifies what the file says to this version of the app: the first 16 bytes of
+// the SHA-256 of its versionForm, in hex. The theme events send it with each user theme and
+// the GUI keys its contrast report on it (Reports), so theme save can wait for the report on
+// the file it just wrote.
 func (f File) Version() string {
-	sum := sha256.Sum256(f.Marshal())
+	b, err := json.MarshalIndent(versionForm(f), "", "  ")
+	if err != nil {
+		return "" // as Marshal: it cannot fail
+	}
+	sum := sha256.Sum256(append(b, '\n'))
 	return hex.EncodeToString(sum[:16])
 }
 

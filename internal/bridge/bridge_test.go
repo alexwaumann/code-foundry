@@ -10,10 +10,10 @@ import (
 
 func TestLoads(t *testing.T) {
 	for document, want := range map[string]Loaded{
-		`<script src="/cf/v1/bridge.js"></script>`:                              {Loaded: true},
-		`<script src="/cf/bridge.js"></script>`:                                 {Loaded: true, Old: true},
-		`<script src="/cf/v1/bridge.js"></script><p>was /cf/bridge.js`:          {Loaded: true},
-		`<link rel="stylesheet" href="/cf/theme.css"><script src="/cf/jsx.js">`: {},
+		`<script src="/cf/v1/bridge.js"></script>`:                                    {Loaded: true},
+		`<script src="/cf/bridge.js"></script>`:                                       {Loaded: true, Old: true},
+		`<script src="/cf/v1/bridge.js"></script><p>was /cf/bridge.js`:                {Loaded: true},
+		`<link rel="stylesheet" href="/cf/v1/theme.css"><script src="/cf/v1/jsx.js">`: {},
 		// A newer contract's address, or one there never was, is no script of this app.
 		`<script src="/cf/v2/bridge.js"></script>`:                                {Unsupported: []string{"/cf/v2/bridge.js"}},
 		`<script src="/cf/v0/bridge.js"></script><script src="/cf/v0/bridge.js">`: {Unsupported: []string{"/cf/v0/bridge.js"}},

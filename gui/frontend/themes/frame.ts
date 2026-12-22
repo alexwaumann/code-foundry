@@ -1,6 +1,6 @@
 /**
  * The frame stylesheet's committed parts (docs/notes/theme-css-route.md). The daemon serves
- * GET /cf/theme.css to pages the model writes: a `:root` block of the published theme's
+ * GET /cf/v1/theme.css to pages the model writes: a `:root` block of the published theme's
  * slots, then internal/theme/frame.css (this file's frameCss: the component aliases, the
  * radius scale and the type roles as plain CSS). Before the GUI publishes, it serves the
  * GitHub defaults from internal/theme/frame-defaults.json (frameDefaultsJson). Both are
@@ -100,7 +100,7 @@ export function radii(indexCss: string): [string, string][] {
 
 const decl = ([p, v]: [string, string]) => `  ${p}: ${v};`;
 
-/** internal/theme/frame.css: everything in /cf/theme.css except the published slots. */
+/** internal/theme/frame.css: everything in /cf/v1/theme.css except the published slots. */
 export function frameCss(indexCss: string): string {
   const root = [...Object.entries(COMPONENT_ALIASES).map(([name, slot]): [string, string] => [name, `var(${slot})`]), ...radii(indexCss), ...PAGE_VARS];
   const out = [
@@ -110,11 +110,11 @@ export function frameCss(indexCss: string): string {
     " * then the radius scale, then the type roles. :where() keeps the page defaults at zero",
     " * specificity, so any rule of the page's own wins. The roles sit in Tailwind's utilities",
     " * layer, as index.css's @utility roles do in the app, so a colour or weight utility of",
-    " * /cf/ui.css or /cf/tailwind.js (later in that layer) beats them; the statement names",
+    " * /cf/v1/ui.css or /cf/v1/tailwind.js (later in that layer) beats them; the statement names",
     " * Tailwind's layer order first, so a layer this file opens keeps its place: properties too,",
     " * whose --tw-* fallbacks (a WebKit without margin-trim) must lose to every utility.",
     " * html's background is in the base layer, so a utility on <html> beats it, and code's font,",
-    " * so /cf/ui.css's look of a document does. The background is",
+    " * so /cf/v1/ui.css's look of a document does. The background is",
     " * transparent where the app draws the surface behind the page (--cf-page-canvas,",
     " * internal/preview/paint.go): a body's background fills the view only while html has none. */",
     "@layer properties, theme, base, components, utilities;",
@@ -141,7 +141,7 @@ export function frameCss(indexCss: string): string {
     "}",
   ];
   out.push("@layer utilities {");
-  // In rem, as /cf/ui.css's roles (remRole): a page scales its type from the root.
+  // In rem, as /cf/v1/ui.css's roles (remRole): a page scales its type from the root.
   const inner = ([p, v]: [string, string]) => "  " + decl([p, remRole(`${p}: ${v}`).slice(p.length + 2)]);
   for (const r of typeRoles(indexCss)) {
     out.push(`  .${r.name} {`, ...r.decls.map(inner), "  }");

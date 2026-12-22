@@ -2158,11 +2158,15 @@ without giving its content to the shell.
   trust record by path (`store/page`, `update_dismissed`), so it lasts and does not come back for
   that file. Only a trusted page gets the notice. `page.check` reports the old address and every
   removed call with what to write instead, and the address of a contract that this app does not
-  have (`/cf/v2/bridge.js`), which serves nothing (`command.OtherContract`, `bridge.Loads`). A plugin page carries the
+  have (`/cf/v2/bridge.js`), which serves nothing (`command.OtherContract`, `bridge.Loads`).
+  No new self-contained page is taken: a page created since then is an ordinary one, whatever its
+  first line says (`page.Store.TakesSelfContained`, the `ordinary` of its trust record), and
+  `view.inline`, `view.open.page` and `page.check` say what to write instead. Those that were there
+  before, and one that the user trusts by hand, open and work. A plugin page carries the
   plugin protocol version instead, which the plugin store checks.
 * **The page library** (`internal/pagelib`, `docs/notes/page-library.md`): React as ES
   modules, `@cf/ui` (the app's `components/ui`), `@cf/icons` (lucide-react), the TSX loader
-  `/cf/jsx.js` and the Tailwind browser runtime with the app's theme, so a page needs no
+  `/cf/v1/jsx.js` and the Tailwind browser runtime with the app's theme, so a page needs no
   build step. `dist/` is built from the GUI's sources by `make pagelib` (which `make gen`
   runs) and committed; `make check` rebuilds it and fails on a diff. Plugin pages also get
   `@cf/view`: their client, `Code` and `Markdown`, which draw files as the app does, and `Diff` with the
@@ -2173,9 +2177,19 @@ without giving its content to the shell.
   A document in `cf-markdown` has the File tab's styles, taken from its stylesheets, and
   `lib/highlight`'s colours, in slices too. `ui.css` names the app's code font, without its
   icons (`scripts/page-fonts.sh`), so a page draws code alike on a Mac that lacks it.
+* **The version in a page's addresses.** Everything a page loads is under `/cf/v1/`. v1 means the
+  bridge's contract 1 and React 19, Radix 1, lucide 1, sonner 2 and Tailwind 4 (`pagelib.Contains`,
+  which a test holds to `package.json`). A new major version of one of them can break a page that is
+  already written, so it gets `/cf/v2/`, and v1 is served beside it. Pages from before there was a
+  version name `/cf/jsx.js`, `/cf/theme.css` and so on. Those addresses serve v1 for good, with no
+  notice in the page: a script or stylesheet as the same bytes, a module as one line that
+  re-exports the one under `/cf/v1/`, so that a page which mixes both still has one React
+  (`pagelib.Routes`). `view.inline` names them. Only the bridge's old address means something else
+  (above).
 * **The theme**: the GUI publishes its active theme and resolved slots with
-  `UiService.PublishTheme`; the pages listener serves them as `/cf/theme.css` and
-  `/cf/theme.json` (`internal/theme`, `docs/notes/theme-css-route.md`).
+  `UiService.PublishTheme`; the pages listener serves them as `/cf/v1/theme.css` and
+  `/cf/v1/theme.json` (`internal/theme`, `docs/notes/theme-css-route.md`). A page can rely on the
+  names in `theme.PageTokens`, which `docs/THEMES.md` lists; the others are served and internal.
 * **What a frame cannot do**: the frame has no window to open, no dialog and no download, and
   a site loaded in it cannot sign in. The daemon writes `internal/preview/frame.js` into every
   HTML document a frame navigates to: a clicked link to another site, `window.open` and a GET
@@ -2466,11 +2480,12 @@ its word table, with the reason beside it, so that the next name like it is judg
   that are no operation. A plugin backend gets no daemon token: what it needs is a public
   operation or a host call.
 * **A version says what it was written for.** A plugin's manifest has `protocol: 2`
-  (`pluginsdk.ProtocolVersion`, §10), an HTML page loads `/cf/v1/bridge.js` (or starts with
-  `<!-- cf:artifact v1 -->`, §13). What was written for another version fails in the open: the
+  (`pluginsdk.ProtocolVersion`, §10), an HTML page loads its files from `/cf/v1/` (an
+  older self-contained one starts with `<!-- cf:artifact v1 -->`, §13). What was written for another version fails in the open: the
   plugin is kept, not started, and says it needs an update; the page is shown and says so once it
   asks the app for something. Nothing old is read as if it were new, and there are no aliases
-  for old names.
+  for old names. The one exception is what a page loads: the addresses without a version serve v1,
+  which is what they always meant, since pages are files on the user's disk that live for years.
 
 The checker sees what is declared. Three things it cannot: the values that a `when` fact or a wake's
 payload gets at runtime, a default that is only in an operation's doc if it is no number, and

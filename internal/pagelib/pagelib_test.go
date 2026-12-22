@@ -2,10 +2,14 @@ package pagelib
 
 import (
 	"bytes"
+	"encoding/json"
+	"maps"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -47,6 +51,84 @@ func TestServedFiles(t *testing.T) {
 	for _, name := range []string{"Button", "Dialog", "Tabs", "Table", "cn", "toast"} {
 		if !slices.Contains(ui, name) {
 			t.Errorf("ui-exports.json lacks %s", name)
+		}
+	}
+}
+
+// The addresses from before there was a version serve v1 for good: what a page includes is the same
+// file, and a module is the export of the one with the version, so that a page with both has one
+// React and one @cf/ui.
+func TestOldAddresses(t *testing.T) {
+	routes := Routes()
+	get := func(path string) (int, string) {
+		h := routes[path]
+		if h == nil {
+			return http.StatusNotFound, ""
+		}
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+		return rec.Code, rec.Body.String()
+	}
+	for _, name := range []string{"jsx.js", "tailwind.js", "ui.css", "fonts/jetbrains-mono-regular.woff2"} {
+		_, now := get(Prefix + name)
+		if code, old := get(OldPrefix + name); code != http.StatusOK || old != now {
+			t.Errorf("%s: %d, the same as with the version: %t", name, code, old == now)
+		}
+	}
+	for name, want := range map[string]string{
+		"react.js":            "export * from \"./v1/react.js\";\nexport { default } from \"./v1/react.js\";\n",
+		"react-dom.js":        "export * from \"./v1/react-dom.js\";\nexport { default } from \"./v1/react-dom.js\";\n",
+		"react-dom-client.js": "export * from \"./v1/react-dom-client.js\";\n",
+		"jsx-runtime.js":      "export * from \"./v1/jsx-runtime.js\";\n",
+		"ui.js":               "export * from \"./v1/ui.js\";\n",
+		"icons.js":            "export * from \"./v1/icons.js\";\n",
+	} {
+		if _, got := get(OldPrefix + name); got != want {
+			t.Errorf("%s: %q, want %q", name, got, want)
+		}
+	}
+}
+
+// What v1 is said to mean is what the app is built with. A major version that fails here is a new
+// contract: it needs an address of its own (/cf/v2/), beside this one.
+func TestContains(t *testing.T) {
+	b, err := os.ReadFile("../../gui/frontend/package.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var pkg struct {
+		Dependencies    map[string]string `json:"dependencies"`
+		DevDependencies map[string]string `json:"devDependencies"`
+	}
+	if err := json.Unmarshal(b, &pkg); err != nil {
+		t.Fatal(err)
+	}
+	maps.Copy(pkg.Dependencies, pkg.DevDependencies)
+	packages := map[string][]string{"React": {"react", "react-dom"}, "Radix": {"radix-ui"}, "lucide": {"lucide-react"}, "sonner": {"sonner"},
+		"Tailwind": {"tailwindcss", "@tailwindcss/browser"}}
+	if len(packages) != len(Contains) {
+		t.Errorf("Contains has %d libraries, this test %d", len(Contains), len(packages))
+	}
+	for _, l := range Contains {
+		for _, name := range packages[l.Name] {
+			if major, _, _ := strings.Cut(pkg.Dependencies[name], "."); major != strconv.Itoa(l.Major) {
+				t.Errorf("v1 has %s %d, and the app is built with %s %s", l.Name, l.Major, name, pkg.Dependencies[name])
+			}
+		}
+	}
+	if got := ContainsText(); got != "React 19, Radix 1, lucide 1, sonner 2, Tailwind 4" {
+		t.Errorf("as text: %q", got)
+	}
+}
+
+func TestUnversioned(t *testing.T) {
+	for text, want := range map[string][]string{
+		`<link href="/cf/ui.css"><link href="/cf/theme.css?scheme=dark"><script src="/cf/jsx.js"></script>`: {"/cf/jsx.js", "/cf/theme.css", "/cf/ui.css"},
+		`import React from "/cf/react.js"; fetch("/cf/theme.json"); fetch("/cf/theme.json")`:                {"/cf/react.js", "/cf/theme.json"},
+		`<link href="/cf/v1/ui.css"><script src="/cf/bridge.js"></script><a href="/cf/notes.html">`:         nil,
+	} {
+		if got := Unversioned(text); !slices.Equal(got, want) {
+			t.Errorf("%s: %v, want %v", text, got, want)
 		}
 	}
 }

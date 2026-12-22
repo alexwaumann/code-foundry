@@ -2,8 +2,8 @@
  * The app's Tailwind theme for pages (docs/notes/page-library.md), read from index.css at
  * build time so a page's utility names are the app's without a second copy: the
  * `@theme inline` block (bg-cf-*, the shadcn names, the radius scale) and the type roles
- * (`@utility text-body`, …). vite.pagelib.config.ts puts them in /cf/ui.css and in
- * /cf/tailwind.js's runtime theme; the values are var()s of the slots /cf/theme.css sets.
+ * (`@utility text-body`, …). vite.pagelib.config.ts puts them in /cf/v1/ui.css and in
+ * /cf/v1/tailwind.js's runtime theme; the values are var()s of the slots /cf/v1/theme.css sets.
  * The dark variant stays Tailwind's (prefers-color-scheme): a frame's scheme is the app's.
  */
 
@@ -101,9 +101,9 @@ const SPACE = "0,0.5,1,1.5,2,2.5,3,4,5,6,8,10,12,16";
 const SIZES = "0,1,2,3,4,5,6,7,8,9,10,11,12,14,16,20,24,28,32,36,40,44,48,52,56,60,64,72,80,88,96,104,112,120,128,144,160";
 
 /**
- * Utilities /cf/ui.css carries beyond what the components use, so a React page's own layout
+ * Utilities /cf/v1/ui.css carries beyond what the components use, so a React page's own layout
  * works without the runtime: the cf colours (and hover), the type roles, the radius scale
- * and the everyday layout, spacing and sizing classes. Anything else needs /cf/tailwind.js.
+ * and the everyday layout, spacing and sizing classes. Anything else needs /cf/v1/tailwind.js.
  * Tailwind's `@source inline()` brace syntax.
  */
 export function pageSafelist(indexCss: string): string {
@@ -122,7 +122,7 @@ export function pageSafelist(indexCss: string): string {
     `{m,mx,my,mt,mb,ml,mr}-{${SPACE},auto}`,
     "{space-x,space-y}-{1,2,3,4,6}",
     // Sizes on the spacing scale (4px steps; min-h-112 is 448px), so a page needs no
-    // arbitrary value (min-h-[420px] is not here: only /cf/tailwind.js makes those).
+    // arbitrary value (min-h-[420px] is not here: only /cf/v1/tailwind.js makes those).
     `{w,h,min-w,min-h,max-w,max-h}-{${SIZES}}`,
     "{w,h}-{full,auto,fit,screen,px} {min-w,min-h}-{full,fit} max-w-{xs,sm,md,lg,xl,2xl,3xl,4xl,5xl,6xl,7xl,full,prose,none} max-h-{full,screen}",
     "size-{3,3.5,4,5,6,8,10,12}",

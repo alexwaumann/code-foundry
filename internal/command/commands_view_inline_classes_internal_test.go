@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-const uiHead = `<link rel="stylesheet" href="/cf/theme.css"><link rel="stylesheet" href="/cf/ui.css">`
+const uiHead = `<link rel="stylesheet" href="/cf/v1/theme.css"><link rel="stylesheet" href="/cf/v1/ui.css">`
 
 func TestUnknownClasses(t *testing.T) {
 	tests := []struct {
@@ -32,8 +32,8 @@ func TestUnknownClasses(t *testing.T) {
 			`<div class="js-card"></div><b class="mark"></b><script>document.querySelector(".js-card"); document.getElementsByClassName("mark")</script>`, nil},
 		{"an arbitrary value is the other check's", uiHead + `<div className="min-h-[420px]">`, nil},
 		{"interpolations are not classes", uiHead + "<div class=\"p-2 ${cls} ${a ? b : c}\">", nil},
-		{"no ui.css: the page paints itself", `<link rel="stylesheet" href="/cf/theme.css"><div class="line-through">`, nil},
-		{"the runtime makes any utility", uiHead + `<script src="/cf/tailwind.js"></script><div class="line-through">`, nil},
+		{"no ui.css: the page paints itself", `<link rel="stylesheet" href="/cf/v1/theme.css"><div class="line-through">`, nil},
+		{"the runtime makes any utility", uiHead + `<script src="/cf/v1/tailwind.js"></script><div class="line-through">`, nil},
 		{"each class once, in order", uiHead + `<i class="lowercase"></i><b class="line-through lowercase"></b>`, []string{"lowercase", "line-through"}},
 	}
 	for _, tt := range tests {

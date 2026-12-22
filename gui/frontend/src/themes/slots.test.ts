@@ -374,13 +374,22 @@ describe("parseThemeFile", () => {
     expect(parseThemeFile({ ...file, id: `a1-${"b".repeat(61)}` }).id).toHaveLength(64);
   });
 
-  it("reads a user theme file: source optional, from and created_by checked, the -text slots pinnable", () => {
-    const user = { id: "ocean", name: " Ocean ", scheme: "dark", from: "github-dark", created_by: "s-5f96", base: DARK, overrides: { "--cf-warning-text": "#E3B341" } };
+  it("reads a user theme file: source optional, from and createdBy checked, the -text slots pinnable", () => {
+    const user = { id: "ocean", name: " Ocean ", scheme: "dark", from: "github-dark", createdBy: "s-5f96", base: DARK, overrides: { "--cf-warning-text": "#E3B341" } };
     expect(parseThemeFile(user, { user: true })).toEqual({ id: "ocean", name: "Ocean", scheme: "dark", source: "", base: DARK, overrides: { "--cf-warning-text": "#e3b341" }, from: "github-dark", createdBy: "s-5f96" });
     expect(() => parseThemeFile({ ...user, from: "ocean" }, { user: true })).toThrow(/cannot be copied from itself/);
     expect(() => parseThemeFile({ ...user, from: "Git Hub" }, { user: true })).toThrow(/from "Git Hub" is not a theme id/);
-    expect(() => parseThemeFile({ ...user, created_by: "a b" }, { user: true })).toThrow(/not a thread id/);
-    expect(() => parseThemeFile({ ...user, createdBy: "s-1" }, { user: true })).toThrow(/unknown field "createdBy"/);
+    expect(() => parseThemeFile({ ...user, createdBy: "a b" }, { user: true })).toThrow(/not a thread id/);
+    expect(() => parseThemeFile({ ...user, createdby: "s-1" }, { user: true })).toThrow(/unknown field "createdby"/);
+  });
+
+  it("reads createdBy under the name files from before 1.0 have, and writes the new one", () => {
+    const old = { id: "ocean", name: "Ocean", scheme: "dark", created_by: "s-5f96", base: DARK };
+    const t = parseThemeFile(old, { user: true });
+    expect(t.createdBy).toBe("s-5f96");
+    expect(themeFileJson(t)).toMatchObject({ createdBy: "s-5f96" });
+    expect(themeFileJson(t)).not.toHaveProperty("created_by");
+    expect(parseThemeFile({ ...old, createdBy: "s-1" }, { user: true }).createdBy).toBe("s-1");
   });
 
   it("themeFileJson writes what parseThemeFile reads back", () => {

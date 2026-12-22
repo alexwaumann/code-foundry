@@ -892,7 +892,7 @@ export type PageCheckReport = Message<"codefoundry.v1.PageCheckReport"> & {
   loaded: boolean;
 
   /**
-   * The page library's TSX loader (/cf/jsx.js): "" when the page has none, "ready" when
+   * The page library's TSX loader (/cf/v1/jsx.js): "" when the page has none, "ready" when
    * every script ran, "error" when one did not, "running" when it had not finished.
    *
    * @generated from field: string loader = 2;
@@ -988,7 +988,7 @@ export const PageCheckReportSchema: GenMessage<PageCheckReport> = /*@__PURE__*/
 export type PageCheckProblem = Message<"codefoundry.v1.PageCheckProblem"> & {
   /**
    * "script" (an uncaught error), "rejection" (an unhandled promise rejection), "loader"
-   * (/cf/jsx.js: a compile, import or evaluation error), "resource" (a script, stylesheet
+   * (/cf/v1/jsx.js: a compile, import or evaluation error), "resource" (a script, stylesheet
    * or image that did not load), "bridge" (a cf.run, cf.invoke, cf.fetch, cf.storage, cf.read or cf.watch call
    * the app refused or that failed, or a call that was removed), "unsupported" (alert, confirm, a download, ...).
    *

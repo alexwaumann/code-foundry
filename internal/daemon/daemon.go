@@ -237,7 +237,7 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 		return err
 	}
 	grants := preview.NewGrants(preview.NewFloor(st.home, p).WithTemp(tempRoots)).WithKey(key)
-	// The GUI's active theme, published for pages the model writes (GET /cf/theme.css),
+	// The GUI's active theme, published for pages the model writes (GET /cf/v1/theme.css),
 	// and its contrast reports on the user's themes (theme save, theme check).
 	liveTheme, themeReports := theme.NewLive(), theme.NewReports()
 	// Shots of plugin surfaces (plugin surface --shot): the app's host draws them.
@@ -414,11 +414,12 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 			f, ok := liveTheme.Current()
 			return f.Scheme, ok
 		},
-		ShippedSkills: shipped,
-		Layout:        st.layout,
-		Pages:         pages,
-		PageCheck:     pageAPI,
-		PagesRoot:     p.Pages(),
+		ShippedSkills:      shipped,
+		Layout:             st.layout,
+		Pages:              pages,
+		PageCheck:          pageAPI,
+		PagesRoot:          p.Pages(),
+		TakesSelfContained: pages.TakesSelfContained,
 		PageShown: func(ctx context.Context, id, path string) {
 			if err := pages.Record(ctx, id, path, page.Shown); err != nil {
 				log.Debug("a page's owner not recorded", "thread", id, "path", path, "err", err)

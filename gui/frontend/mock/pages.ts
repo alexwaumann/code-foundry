@@ -25,7 +25,8 @@ import { create } from "@bufbuild/protobuf";
 import { PageAccessSchema, PageCheckProblemSchema, PageOwnerSource, type CheckPageResponseSchema, type PageEventSchema } from "../src/gen/codefoundry/v1/page_pb";
 import { HOME } from "./filesystem";
 import { cleanAbs, guarded } from "./fsRules";
-import { otherContract } from "./pageChecks";
+import { CommandError } from "./errors";
+import { otherContract, refusedSelfContained } from "./pageChecks";
 import { pageCheckError, type MockShots } from "./shots";
 
 type PageAccessInit = MessageInitShape<typeof PageAccessSchema>;
@@ -158,6 +159,28 @@ export class MockPages {
     const kept = this.artifacts.get(abs);
     if (kept || (!this.pagesThread(abs) && !this.ownersOf(abs).some((o) => o.how === "written"))) return kept;
     return { id: digest("page", abs), binding: "", revision: digest("revision", abs), credentials: {} };
+  }
+
+  /**
+   * page.Store.TakesSelfContained: the page may be a self-contained one, since it was there before
+   * no new ones were taken: something was decided of it, or a thread showed or wrote it. A page a
+   * test scripts counts as such a one; the mock makes none by a thread's Write.
+   */
+  takesSelfContained(path: string): boolean {
+    const abs = this.resolved(path);
+    return this.artifacts.has(abs) || this.ownersOf(abs).some((o) => o.how !== "pages-directory");
+  }
+
+  /** ViewDeps.refuseSelfContained: a new self-contained page is refused; what cannot be read is left to the verb. */
+  refuseSelfContained(base: string, path: string): void {
+    const abs = cleanAbs(path.startsWith("/") ? path : `${base}/${path}`);
+    let why: string;
+    try {
+      why = refusedSelfContained(abs, new TextDecoder().decode(this.world?.bytesAt(this.resolved(abs))), this.takesSelfContained(abs));
+    } catch {
+      return;
+    }
+    if (why) throw new CommandError("invalid", why);
   }
 
   /** A trusted page with the bytes its file has now (page.Store.edition). The document ID binds a view to them. */
@@ -400,7 +423,7 @@ export class MockPages {
       throw pageCheckError(err, NO_WINDOW);
     }
     // otherContract: what the page's own file has of another one, for which the render shows no sign.
-    const earlier = otherContract(new TextDecoder().decode(this.world?.bytesAt(abs) ?? new Uint8Array()));
+    const earlier = otherContract(new TextDecoder().decode(this.world?.bytesAt(abs) ?? new Uint8Array()), this.takesSelfContained(abs));
     return { ...(res.pageReport ? { report: { ...res.pageReport, problems: [...res.pageReport.problems, ...earlier.map((p) => create(PageCheckProblemSchema, p))] } } : {}), png: res.png, width, threadId: thread, path: abs };
   }
 }

@@ -14,7 +14,7 @@ export interface PublishedTheme {
 
 /**
  * Hands the daemon the active theme, which it serves to pages the model writes as
- * GET /cf/theme.css and /cf/theme.json (docs/notes/theme-css-route.md). A daemon older
+ * GET /cf/v1/theme.css and /cf/v1/theme.json (docs/notes/theme-css-route.md). A daemon older
  * than the RPC fails with OutdatedDaemonError.
  */
 export async function publishTheme(theme: PublishedTheme, conn: DaemonConnection = daemon): Promise<void> {

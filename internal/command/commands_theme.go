@@ -287,7 +287,7 @@ func RegisterTheme(r *Registry, d ThemeDeps) error {
 			NoPalette: true,
 			Title:     "Save Theme File",
 			Description: "Save a theme file as one of your themes. It replaces yours with the same id (the version it replaces is kept for Undo); a curated id is refused. " +
-				"From a thread, the file records the thread as created_by, and replacing a theme the thread did not make needs --replace. " +
+				"From a thread, the file records the thread as createdBy, and replacing a theme the thread did not make needs --replace. " +
 				"--apply also makes it the dark or light theme, per its scheme.",
 			Category:     "Settings",
 			NoKeybinding: true,

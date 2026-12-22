@@ -35,7 +35,7 @@ type Theme struct {
 	// From is the theme a user theme was copied from, or "" (File.From).
 	From string `json:"from,omitempty"`
 	// CreatedBy is the thread that wrote a user theme, or "" (File.CreatedBy).
-	CreatedBy string `json:"created_by,omitempty"`
+	CreatedBy string `json:"createdBy,omitempty"`
 	// User is true for a theme in the themes directory, false for a curated one.
 	User bool `json:"user,omitempty"`
 }

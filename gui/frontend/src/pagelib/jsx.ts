@@ -1,7 +1,7 @@
 /**
- * /cf/jsx.js (docs/notes/page-library.md): a page's React in TSX with no build step.
+ * /cf/v1/jsx.js (docs/notes/page-library.md): a page's React in TSX with no build step.
  *
- *   <script src="/cf/jsx.js"></script>
+ *   <script src="/cf/v1/jsx.js"></script>
  *   <script type="text/tsx"> import { Button } from "@cf/ui"; … </script>
  *
  * A classic script, so it runs before any module loads: it installs the import map
@@ -30,7 +30,8 @@ const IMPORTS: Record<string, string> = {
 };
 
 const self = document.currentScript instanceof HTMLScriptElement ? document.currentScript.src : "";
-const base = new URL("./", self || new URL("/cf/jsx.js", location.href).href).href;
+/** Where the modules are. At /cf/jsx.js, its address from before there was a version, the script maps to v1 too: the page has one React, however it loaded the loader. */
+const base = new URL(/\/cf\/jsx\.js$/.test(self.split(/[?#]/)[0] ?? "") ? "./v1/" : "./", self || new URL("/cf/v1/jsx.js", location.href).href).href;
 const root = document.documentElement;
 
 function installImportMap(): void {
@@ -50,7 +51,7 @@ let box: HTMLElement | null = null;
 /**
  * Shows an error in the page and logs it: one box at the top of the body, in the flow, so
  * the card grows to show it (a fixed box would sit outside a short card), newest last. In
- * the theme's error colours; a page without /cf/theme.css (a mockup) gets the system's.
+ * the theme's error colours; a page without /cf/v1/theme.css (a mockup) gets the system's.
  */
 function report(title: string, detail: string, err?: unknown): void {
   console.error("cf/jsx: " + title + "\n" + detail, err ?? "");
@@ -201,7 +202,7 @@ async function runAll(): Promise<void> {
 /**
  * The error a script handed window.reportError, while the error event it fires is being
  * dispatched. React reports a render's or an event handler's uncaught error that way, from
- * /cf/react-dom-client.js; in a frame of another origin (the opaque sandbox of a page no thread
+ * /cf/v1/react-dom-client.js; in a frame of another origin (the opaque sandbox of a page no thread
  * owns) WebKit gives that event "Script error." and no error, so the box had nothing to show.
  */
 let reported: { error: unknown } | null = null;

@@ -22,7 +22,7 @@ type PageCheck struct {
 type PageCheckReport struct {
 	// Loaded: the frame's document loaded and answered the app.
 	Loaded bool `json:"loaded"`
-	// Loader is how far the page library's TSX loader (/cf/jsx.js) got; left out when the
+	// Loader is how far the page library's TSX loader (/cf/v1/jsx.js) got; left out when the
 	// page has none.
 	Loader   PageLoader         `json:"loader,omitempty"`
 	Problems []PageCheckProblem `json:"problems"`

@@ -90,21 +90,14 @@ func (e pageEnv) trust(t *testing.T, path string, on bool) page.Access {
 	return a
 }
 
-// artifact is a self-contained page a thread created.
+// artifact is a self-contained page that the user trusted.
 func (e pageEnv) artifact(t *testing.T, name, html string) page.Access {
 	t.Helper()
 	path := filepath.Join(e.root, name)
 	if err := os.WriteFile(path, []byte(html), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := e.store.RecordCreation(t.Context(), path); err != nil {
-		t.Fatal(err)
-	}
-	a, err := e.store.Access(t.Context(), path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return a
+	return e.trust(t, path, true)
 }
 
 func TestPageCreatedByAThread(t *testing.T) {

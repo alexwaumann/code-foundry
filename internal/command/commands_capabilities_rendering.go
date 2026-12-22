@@ -6,6 +6,7 @@ import (
 
 	"github.com/alexwaumann/code-foundry/internal/bridge"
 	"github.com/alexwaumann/code-foundry/internal/pagelib"
+	"github.com/alexwaumann/code-foundry/internal/theme"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
@@ -39,9 +40,8 @@ var renderings = []Rendering{
 		"File tab, which draws its pages. Replies do not render PDFs inline."},
 	{"html", "An .html or .htm file opens rendered and interactive in the File tab (scripts on, sandboxed, served " +
 		"by the daemon's preview), through its path chip or view.open.file; a toggle shows the source. A page that links " +
-		"<link rel=\"stylesheet\" href=\"/cf/theme.css\"> gets the user's theme: --cf-* variables (surfaces, text, accent, " +
-		"status colors, sidebar, diff, charts), the shadcn names (--background, --card…), radii and type-role classes " +
-		"(.text-body…); /cf/theme.json has the same for scripts, and the frame is posted {type: \"cf:theme\", id, scheme, vars} " +
+		"<link rel=\"stylesheet\" href=\"/cf/v1/theme.css\"> gets the user's theme: the type-role classes (.text-body…) and the variables " +
+		"a page can rely on (" + pageTokens() + "; the others in it are internal and can change); /cf/v1/theme.json has the colors for scripts, and the frame is posted {type: \"cf:theme\", id, scheme, vars} " +
 		"on load and on every theme change; a page that applies it replies {type: \"cf:theme:ack\"} and keeps its state, any other " +
 		"reloads 300 ms later. The frame's prefers-color-scheme is the app's scheme, but paint with the variables, not fixed colors " +
 		"or prefers-color-scheme blocks. view.inline adds a Page link that opens the dedicated viewer."},
@@ -51,7 +51,7 @@ var renderings = []Rendering{
 		"Every call gives {ok: true, data, message?} or {ok: false, code, error}, and none of them rejects; code is one of " + codeNames() + ". " +
 		"cf.read(name, args, {select, signal}) reads; cf.watch(name, args, fn, {select}) calls fn with the same now and after each change, and returns " +
 		"what stops it; cf.invoke(name, args, {yes, signal}) does an action or opens something: pull requests, threads, files, git and more " +
-		"(pr.dashboard, file.stat, thread.send), the fields in select only. Watch for live data. " +
+		"(" + strings.Join([]string{pageapi.PRDashboard.Name, pageapi.FileStat.Name, pageapi.ThreadOpen.Name}, ", ") + "), the fields in select only. Watch for live data. " +
 		"cf.run(verb, {flag: value}, {yes, timeout, signal}) runs any other command as your thread's CLI would (the same verbs and flags; values are strings, numbers " +
 		"or booleans, sent as strings), data being what the verb prints with --json (zero fields left out). " +
 		"What changes anything (every action, and all verbs but reads such as settings get) runs only from a click or key press in the page, within 5 seconds of it, so " +
@@ -78,8 +78,9 @@ var renderings = []Rendering{
 func pageLibrary() []Rendering {
 	out := []Rendering{{"react pages", "A page shown with view.inline can be a React app with the app's own components and no build step: " +
 		"<script src=\"" + pagelib.JSXPath + "\"></script> in <head>, then the code in <script type=\"text/tsx\"> (modules, run in order) importing " +
-		"the specifiers below; link /cf/theme.css then " + pagelib.UICSSPath + " for the app's look. A mockup of another product skips both " +
-		"stylesheets and brings its own CSS. The code-foundry-pages skill has the skeletons and reference/components.md every component."}}
+		"the specifiers below; link /cf/v1/theme.css then " + pagelib.UICSSPath + " for the app's look. A mockup of another product skips both " +
+		"stylesheets and brings its own CSS. v1 in these addresses means " + pagelib.ContainsText() + ": a new major version of one of them gets " +
+		"another number, and v1 stays served, as do the addresses from before there was a number (/cf/jsx.js), which are v1. The code-foundry-pages skill has the skeletons and reference/components.md every component."}}
 	for _, im := range pagelib.ImportMap {
 		out = append(out, Rendering{im.Specifier, im.Path + ": " + im.What + "."})
 	}
@@ -87,7 +88,7 @@ func pageLibrary() []Rendering {
 		Rendering{pagelib.JSXPath, "the loader: installs that import map (unless the page has its own), transforms text/tsx, text/jsx and " +
 			"text/babel scripts (TypeScript and JSX, Sucrase) and runs them as modules in document order; a syntax, import or uncaught " +
 			"error shows in a box in the page."},
-		Rendering{pagelib.UICSSPath, "@cf/ui's stylesheet, after /cf/theme.css: the app's Tailwind utilities (bg-cf-*, text-cf-*, the type " +
+		Rendering{pagelib.UICSSPath, "@cf/ui's stylesheet, after /cf/v1/theme.css: the app's Tailwind utilities (bg-cf-*, text-cf-*, the type " +
 			"roles, rounded-pane…) and everyday layout and spacing classes."},
 		Rendering{pagelib.TailwindPath, "optional: the Tailwind v4 browser runtime with the app's theme, so any utility works (arbitrary " +
 			"values too), generated in the page; <style type=\"text/tailwindcss\"> adds rules (no @import)."},
@@ -104,6 +105,15 @@ var renderingsAfter = []Rendering{
 		"It renders markdown, images, PDFs and HTML, and highlights other text files; the user can edit a text file there, and view.open.file --edit asks them to."},
 	{"not rendered", "Math (LaTeX) and mermaid or other diagrams show as text or code; data: URI images and raw " +
 		"HTML blocks do not render."},
+}
+
+// pageTokens are theme.PageTokens, a group at a time: "surfaces: --cf-canvas, …; text: …".
+func pageTokens() string {
+	groups := make([]string, len(theme.PageTokens))
+	for i, g := range theme.PageTokens {
+		groups[i] = strings.ToLower(g.Name) + ": " + strings.Join(g.Tokens, ", ")
+	}
+	return strings.Join(groups, "; ")
 }
 
 // codeNames are the codes of a page's calls, as a list in a sentence.

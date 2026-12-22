@@ -894,8 +894,8 @@ export const UiService: GenService<{
   },
   /**
    * PublishTheme records the GUI's active theme and its resolved slots, so pages the model
-   * writes can paint in it: the loopback listener serves it as GET /cf/theme.css and
-   * /cf/theme.json (docs/notes/theme-css-route.md). The GUI calls it on connect and on
+   * writes can paint in it: the loopback listener serves it as GET /cf/v1/theme.css and
+   * /cf/v1/theme.json (docs/notes/theme-css-route.md). The GUI calls it on connect and on
    * every theme change. One per daemon, in memory: with several windows the last writer
    * wins (the theme is one per user). InvalidArgument for a bad id, scheme, name or value.
    *
@@ -908,7 +908,7 @@ export const UiService: GenService<{
   },
   /**
    * GetTheme is the theme as last published, for a window that does not run the theme
-   * engine (the dictation overlay): the same answer as /cf/theme.json, on the API listener.
+   * engine (the dictation overlay): the same answer as /cf/v1/theme.json, on the API listener.
    * Before the first publish it is GitHub Dark with published false.
    *
    * @generated from rpc codefoundry.v1.UiService.GetTheme

@@ -479,7 +479,7 @@ const BASE_COLOURS = ["canvas", "surface", "text", "accent", "success", "warning
  */
 export const THEME_ID = /^(?=.{1,64}$)[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
-/** A thread id as a user theme's created_by records it (file.go threadPattern). */
+/** A thread id as a user theme's createdBy records it (file.go threadPattern). */
 const THREAD_ID = /^[A-Za-z0-9_-]{1,64}$/;
 
 /**
@@ -515,8 +515,8 @@ function opaque(v: unknown, where: string): string {
   return hex;
 }
 
-/** The keys a theme file may have at each level (the daemon refuses any other: theme.ParseFile). */
-const FILE_KEYS = new Set(["id", "name", "scheme", "pair", "from", "created_by", "source", "base", "overrides"]);
+/** The keys a theme file may have at each level (the daemon refuses any other: theme.ParseFile). `created_by` is createdBy in a file from before 1.0. */
+const FILE_KEYS = new Set(["id", "name", "scheme", "pair", "from", "createdBy", "created_by", "source", "base", "overrides"]);
 const BASE_KEYS = new Set<string>([...BASE_COLOURS, "link", "terminal"]);
 const TERMINAL_KEYS = new Set(["foreground", "cursor", "cursorText", "selection", "ansi"]);
 
@@ -546,7 +546,7 @@ export interface ParsedThemeFile extends ThemeFile {
  *
  * The daemon's theme.ParseFile (internal/theme/file.go) holds a user theme file to the same
  * rules, so a file one takes the other does. `{ user: true }` reads one of those: `source`
- * is optional and `from` / `created_by` are checked; the curated catalog needs a source.
+ * is optional and `from` / `createdBy` are checked; the curated catalog needs a source.
  */
 export function parseThemeFile(json: unknown, opts: { user?: boolean } = {}): ParsedThemeFile {
   if (!isRecord(json)) throw new Error("theme: not an object");
@@ -621,8 +621,8 @@ export function parseThemeFile(json: unknown, opts: { user?: boolean } = {}): Pa
   const from = opts.user ? optStr("from", id) : "";
   if (from && !THEME_ID.test(from)) throw new Error(`${id}: from ${JSON.stringify(from)} is not a theme id`);
   if (from === id) throw new Error(`${id}: from: a theme cannot be copied from itself`);
-  const createdBy = opts.user ? optStr("created_by", id) : "";
-  if (createdBy && !THREAD_ID.test(createdBy)) throw new Error(`${id}: created_by ${JSON.stringify(createdBy)} is not a thread id`);
+  const createdBy = opts.user ? optStr("createdBy", id) || optStr("created_by", id) : "";
+  if (createdBy && !THREAD_ID.test(createdBy)) throw new Error(`${id}: createdBy ${JSON.stringify(createdBy)} is not a thread id`);
   return {
     id,
     name,
@@ -637,7 +637,7 @@ export function parseThemeFile(json: unknown, opts: { user?: boolean } = {}): Pa
 }
 
 /**
- * A theme as the daemon's file format writes it (theme.File's JSON: `created_by`, no
+ * A theme as the daemon's file format writes it (theme.File's JSON: `createdBy`, no
  * empty optional fields), for theme.save's `--data`. ParseFile there refuses any other key.
  */
 export function themeFileJson(t: ThemeFile & { readonly from?: string; readonly createdBy?: string }): Record<string, unknown> {
@@ -648,7 +648,7 @@ export function themeFileJson(t: ThemeFile & { readonly from?: string; readonly 
     scheme: t.scheme,
     ...(t.pair ? { pair: t.pair } : {}),
     ...(t.from ? { from: t.from } : {}),
-    ...(t.createdBy ? { created_by: t.createdBy } : {}),
+    ...(t.createdBy ? { createdBy: t.createdBy } : {}),
     ...(t.source ? { source: t.source } : {}),
     base: {
       ...Object.fromEntries(BASE_COLOURS.map((k) => [k, t.base[k]])),

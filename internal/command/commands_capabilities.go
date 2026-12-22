@@ -375,7 +375,7 @@ const panelItems = "view.open.file (--path, --line), view.open.diff (--path, --b
 
 // inlinePage is how a thread shows an HTML page in its own conversation (view.inline,
 // commands_view_inline.go; docs/notes/inline-html.md).
-const inlinePage = "view.visual --html - appends a fileless reply visual from stdin (see rendering). view.inline <path> (--title, --panel) adds a Page link to the conversation. Open launches its dedicated viewer. --panel also opens a tab beside you. Write durable pages in $CODE_FOUNDRY_PAGES with /cf/theme.css and " + bridge.Path + "."
+const inlinePage = "view.visual --html - appends a fileless reply visual from stdin (see rendering). view.inline <path> (--title, --panel) adds a Page link to the conversation. Open launches its dedicated viewer. --panel also opens a tab beside you. Write durable pages in $CODE_FOUNDRY_PAGES with /cf/v1/theme.css and " + bridge.Path + "."
 
 // surfaceWhat is what a surface verb's description says the surface shows: what follows
 // its lead ("Open the X surface beside a thread (from a thread: …): "), the

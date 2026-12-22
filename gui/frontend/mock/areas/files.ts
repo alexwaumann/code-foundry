@@ -199,6 +199,7 @@ function inlineCommand(world: World): CommandEntry {
       const path = a.path ?? "";
       const again = a.again === "true";
       const panel = a.panel === "true";
+      world.pages.refuseSelfContained(t.worktreePath, path);
       const res = await showHtml(world, { threadId: id, path, title: a.title ?? "", icon: a.icon ?? "", description: a.description ?? "", thumbnail: a.thumbnail ?? "", again, panel });
       const html = res.item?.payload.case === "html" ? res.item.payload.value : undefined;
       const out: { thread: string; item: string; path: string; panel?: Record<string, unknown>; reused?: boolean; warnings?: string[] } = {

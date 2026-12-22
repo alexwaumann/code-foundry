@@ -41,6 +41,8 @@ type panelDeps struct {
 	layout   *layouttest.Fake
 	terms    *commandtest.Terminal
 	notes    notification.Store
+	// takesSelfContained is all.Deps.TakesSelfContained.
+	takesSelfContained func(ctx context.Context, path string) (bool, error)
 	// pageShown is told of the pages view.open.page shows (all.Deps.PageShown).
 	pageShown func(ctx context.Context, threadID, path string)
 	// pagesRoot is the threads' pages directories' folder (all.Deps.PagesRoot).
@@ -156,7 +158,7 @@ func panelRegistryWith(t *testing.T, th *commandtest.Thread, d panelDeps) (*comm
 	if d.notes != nil {
 		deps.Notification = d.notes
 	}
-	deps.PageShown = d.pageShown
+	deps.PageShown, deps.TakesSelfContained = d.pageShown, d.takesSelfContained
 	deps.PagesRoot = d.pagesRoot
 	if err := all.Register(reg, deps); err != nil {
 		t.Fatal(err)

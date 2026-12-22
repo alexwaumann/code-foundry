@@ -310,3 +310,47 @@ func TestWatch(t *testing.T) {
 	}
 	wait()
 }
+
+// A file a later release wrote loads, and what this version does not know of it is still
+// there after the app saves the theme, copies it, and puts an earlier version back.
+func TestUnknownKeysOutliveASave(t *testing.T) {
+	s, dir := newStore(t)
+	data := strings.Replace(string(userFile(t, "warm", "Warm", "github-dark").Marshal()), "{\n", "{\n  \"mood\": \"calm\",\n", 1)
+	data = strings.Replace(data, `"id"`, `"created_by": "s-1", "id"`, 1)
+	write(t, filepath.Join(dir, "warm.json"), data)
+	snap := s.Load()
+	if len(snap.Issues) != 0 || len(snap.Themes) != 1 || snap.Themes[0].CreatedBy != "s-1" {
+		t.Fatalf("themes %+v, issues %+v", snap.Themes, snap.Issues)
+	}
+	holds := func(when, id string) {
+		t.Helper()
+		b, _ := os.ReadFile(filepath.Join(dir, id+Ext))
+		if !strings.Contains(string(b), `"mood": "calm"`) || strings.Contains(string(b), "created_by") {
+			t.Errorf("%s: %s", when, b)
+		}
+	}
+	next := userFile(t, "warm", "Warmer", "github-dark") // from theme.save or the editor: a plain file
+	saved, err := s.Save(next)
+	if err != nil {
+		t.Fatal(err)
+	}
+	holds("saved", "warm")
+	if _, err := s.Restore("warm", saved.PreviousVersion); err != nil {
+		t.Fatal(err)
+	}
+	holds("restored", "warm")
+	cp, err := s.Duplicate("warm", "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	holds("copied", cp.File.ID)
+	// Taken out by hand, it stays out.
+	write(t, filepath.Join(dir, "warm.json"), string(next.Marshal()))
+	s.Load()
+	if _, err := s.Save(next); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(dir, "warm.json")); strings.Contains(string(b), "mood") {
+		t.Errorf("back after a hand edit removed it: %s", b)
+	}
+}

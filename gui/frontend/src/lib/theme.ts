@@ -245,7 +245,7 @@ export function syncDocumentScheme(): () => void {
   return subscribe(apply);
 }
 
-/** The active theme as the daemon serves it to frames (GET /cf/theme.css, theme.json). */
+/** The active theme as the daemon serves it to frames (GET /cf/v1/theme.css, theme.json). */
 export function publishedTheme(): PublishedTheme {
   const t = activeTheme();
   return { id: t.id, scheme: t.scheme, vars: t.slots };
@@ -255,7 +255,7 @@ export function publishedTheme(): PublishedTheme {
  * What an HTML preview's frame is posted on load and on every theme change
  * (docs/notes/theme-css-route.md): `{ type: "cf:theme", id, scheme, vars }`, vars being
  * every resolved slot (`--cf-*`, `--terminal-*`, `--syn-*`, `--sh-*`). A page that wants
- * live updates listens for it; /cf/theme.css already gives it the theme on load.
+ * live updates listens for it; /cf/v1/theme.css already gives it the theme on load.
  */
 export interface ThemeFrameMessage extends PublishedTheme {
   type: "cf:theme";
@@ -306,7 +306,7 @@ export function resetPublishFailureForTest(): void {
 
 /**
  * Calls `cb` each time the daemon has the theme (a PublishTheme answered), so
- * `/cf/theme.css` serves it from then on. A preview frame reloads on it when the theme
+ * `/cf/v1/theme.css` serves it from then on. A preview frame reloads on it when the theme
  * changed since it loaded (HtmlFrame): a page that only links the stylesheet repaints too.
  */
 export function onThemePublished(cb: () => void): () => void {

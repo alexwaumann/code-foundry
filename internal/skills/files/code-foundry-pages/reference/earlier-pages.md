@@ -11,6 +11,13 @@ and fetches go through; its actions and every verb that is not read-only are ref
 still reject when they fail (`cf.fetch` also on an HTTP error status), but what they resolve with
 has the new shape. `code-foundry page.check <path>` names what is old in it.
 
+The other files without a version (`/cf/jsx.js`, `/cf/ui.css`, `/cf/theme.css`, `/cf/tailwind.js`)
+are the ones under `/cf/v1/`, so a page that loads them needs no update.
+
+No new self-contained pages are taken: `view.inline` and `view.open.page` refuse a new file that
+starts with `<!-- cf:artifact v1 -->`. Write an ordinary page (`react.md`). One that exists still
+opens and works, and you can edit it in place.
+
 To update one: load `/cf/v1/bridge.js` (a self-contained page: first line
 `<!-- cf:artifact v1 -->`), then go through every call:
 

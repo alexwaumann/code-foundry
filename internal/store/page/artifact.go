@@ -39,6 +39,10 @@ type artifactRecord struct {
 	// Settled: this record is the whole decision. Without it, what the user answered
 	// before trust was the only question still counts (olderTrust).
 	Settled bool `json:"settled,omitempty"`
+	// Ordinary: the page was created since no new self-contained pages are taken, so it is an
+	// ordinary one, whatever its first line says. A record without it is of a page from before, or
+	// one that the user trusted.
+	Ordinary bool `json:"ordinary,omitempty"`
 	// UpdateDismissed is the number of the contract (bridge.Contract) of which the user last said
 	// that the page works as it is, although it was written for an earlier one. 0: never.
 	UpdateDismissed int `json:"update_dismissed,omitempty"`
@@ -173,7 +177,7 @@ func (s *Store) edition(ctx context.Context, real, documentID string) (edition, 
 	switch {
 	case err == nil:
 		sum := sha256.Sum256(body)
-		ed.body, ed.sdk = body, sdkEntry(body)
+		ed.body, ed.sdk = body, sdkEntry(body) && !doc.Ordinary
 		ed.documentID = contentDigest("document:" + doc.ID + ":" + doc.Binding + ":" + hex.EncodeToString(sum[:]))
 	case errors.Is(err, ErrArtifactTooLarge) && documentID != "":
 		return edition{}, err
@@ -186,8 +190,9 @@ func (s *Store) edition(ctx context.Context, real, documentID string) (edition, 
 
 // RecordCreation trusts a page that a thread's agent created, or the app's
 // own. A path with a decision keeps it: creating the file again neither
-// replaces its identity nor lifts a revocation. Never call this from a show
-// command, a page request or transcript replay.
+// replaces its identity nor lifts a revocation. A page that is new is an ordinary
+// one (TakesSelfContained). Never call this from a show command, a page request or
+// transcript replay.
 func (s *Store) RecordCreation(ctx context.Context, path string) error {
 	real, err := s.Resolve(path)
 	if err != nil {
@@ -213,14 +218,56 @@ func (s *Store) recordCreation(ctx context.Context, real string) (bool, error) {
 		return false, err
 	}
 	dir, key, doc, err := s.record(ctx, real)
-	if err != nil || doc.ID != "" {
+	if err != nil {
 		return false, err
 	}
-	doc = artifactRecord{ID: rand.Text(), Settled: true, Binding: rand.Text(), Revision: rand.Text()}
-	return true, s.saveArtifact(dir, key, doc)
+	if doc.ID == "" {
+		doc = artifactRecord{ID: rand.Text(), Settled: true, Ordinary: true, Binding: rand.Text(), Revision: rand.Text()}
+		return true, s.saveArtifact(dir, key, doc)
+	}
+	// A page in a thread's own pages directory is trusted by its place, without a record. A new
+	// one gets one that says the same, and that it is new.
+	known, err := s.known(ctx, real, dir, doc)
+	if err != nil || known {
+		return false, err
+	}
+	doc.Settled, doc.Ordinary = true, true
+	return false, s.saveArtifact(dir, key, doc)
 }
 
-// An SDK document is self-contained. Don't change the renderer for HTML that
+// known says whether anything was decided or recorded of the page at real before now: a record, an
+// answer of the user or a thread that showed or wrote it. doc is what record gave. Called with
+// storeMu held.
+func (s *Store) known(ctx context.Context, real, dir string, doc artifactRecord) (bool, error) {
+	kept, err := readArtifact(dir)
+	if err != nil || kept.ID != "" || doc.Manual || doc.Suspended {
+		return true, err
+	}
+	if said, err := s.olderAnswer(ctx, real); err != nil || said != unanswered {
+		return true, err
+	}
+	claims, err := s.claims(ctx, real)
+	return len(claims) > 0, err
+}
+
+// TakesSelfContained says whether the page at path may be a self-contained one (SelfContained).
+// Those that existed when Code Foundry stopped taking new ones may, and so may one that the user
+// trusted by hand, which may come from another Mac. Every other page is an ordinary one.
+func (s *Store) TakesSelfContained(ctx context.Context, path string) (bool, error) {
+	real, err := s.Resolve(path)
+	if err != nil {
+		return false, err
+	}
+	s.storeMu.Lock()
+	defer s.storeMu.Unlock()
+	dir, _, doc, err := s.record(ctx, real)
+	if err != nil || doc.Ordinary {
+		return false, err
+	}
+	return s.known(ctx, real, dir, doc)
+}
+
+// An SDK document is self-contained. No new ones are taken (TakesSelfContained). Don't change the renderer for HTML that
 // depends on preview-relative assets or the bridge's script.
 func sdkEntry(content []byte) bool { return selfContained.Match(content) }
 

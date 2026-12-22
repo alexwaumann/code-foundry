@@ -27,7 +27,7 @@ const BASE: Shape = {
   link: "string",
   terminal: TERMINAL,
 };
-const FILE: Shape = { id: "string", name: "string", scheme: "string", pair: "string", from: "string", created_by: "string", source: "string", base: BASE, overrides: "map" };
+const FILE: Shape = { id: "string", name: "string", scheme: "string", pair: "string", from: "string", createdBy: "string", created_by: "string", source: "string", base: BASE, overrides: "map" };
 
 const MAX_FILE_BYTES = 64 << 10;
 const MAX_ID_LEN = 64;
@@ -142,7 +142,7 @@ function check(data: string, res: { file: unknown }): string {
   const scheme = s(f.scheme);
   const pair = s(f.pair);
   const from = s(f.from);
-  const createdBy = s(f.created_by);
+  const createdBy = s(f.createdBy) || s(f.created_by);
   const source = s(f.source);
   if (id === "") return "no id";
   if (!validId(id)) return `id ${goQuote(id)}: use lowercase letters, digits and dashes (at most ${String(MAX_ID_LEN)})`;
@@ -153,7 +153,7 @@ function check(data: string, res: { file: unknown }): string {
   if (pair !== "" && !validId(pair)) return `pair ${goQuote(pair)} is not a theme id`;
   if (from !== "" && !validId(from)) return `from ${goQuote(from)} is not a theme id`;
   if (from === id) return "from: a theme cannot be copied from itself";
-  if (createdBy !== "" && (createdBy.length > MAX_THREAD_LEN || !THREAD.test(createdBy))) return `created_by ${goQuote(createdBy)} is not a thread id`;
+  if (createdBy !== "" && (createdBy.length > MAX_THREAD_LEN || !THREAD.test(createdBy))) return `createdBy ${goQuote(createdBy)} is not a thread id`;
   if (Array.from(source).length > MAX_SOURCE_LEN) return `source: at most ${String(MAX_SOURCE_LEN)} characters`;
   const b = f.base ?? {};
   const t = b.terminal ?? {};

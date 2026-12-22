@@ -49,7 +49,7 @@ func credentialFixture(t *testing.T) (*env, *testKeychain, ArtifactCredentialReq
 	e := newEnv(t)
 	k := &testKeychain{values: make(map[string]string)}
 	e.s.o.Credentials, e.s.o.CredentialMaxBytes = k, 1800
-	path := e.created("tracker.html", sdkPage)
+	path := e.earlier("tracker.html", sdkPage)
 	p := e.access(path)
 	return e, k, ArtifactCredentialRequest{ArtifactDocument: ArtifactDocument{Path: p.Path, ArtifactID: p.ArtifactID, DocumentID: p.DocumentID}, Key: "tracker-token", Revision: p.TrustRevision}
 }
