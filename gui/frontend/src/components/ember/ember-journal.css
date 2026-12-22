@@ -1,73 +1,107 @@
 /* The journal keeps the shared thread row components and their hit targets.
-   Only the resident conversation changes presentation. */
+   Only the resident conversation changes presentation: chat bubbles, the user's on the
+   right tinted from the theme's accent, Ember's on the left on a neutral surface, no
+   bylines. Messages sent together sit 3px apart; a group starts 12px down, and after a
+   pause under a centred time (lib/emberBubbles). The left padding keeps room for the
+   prompt rail. */
 .cf-ember-entry {
+  --ember-bubble-max: min(82%, 560px);
+  --ember-you: color-mix(in oklab, var(--cf-accent) 24%, var(--cf-surface));
   position: relative;
   min-width: 0;
-  padding: 0 0 18px 24px;
+  padding: 3px 0 0 24px;
   color: var(--cf-text);
 }
-.cf-ember-entry .cf-ember-byline {
-  min-height: 20px;
-  margin-bottom: 3px;
-  padding-right: 54px;
+.cf-ember-entry[data-start] {
+  padding-top: 12px;
 }
-.cf-ember-entry .cf-ember-byline::before {
-  content: "";
-  position: absolute;
-  left: 3px;
-  top: 6px;
-  width: 7px;
-  height: 7px;
-  border-radius: 2px;
-  transform: rotate(45deg);
-  background: var(--cf-text-muted);
+.cf-ember-time {
+  padding: 18px 0 0;
+  text-align: center;
 }
-.cf-ember-entry[data-speaker="ember"] .cf-ember-byline::before {
-  transform: none;
+.cf-ember-time + .cf-ember-entry[data-start],
+.cf-ember-time + h3 + .cf-ember-entry[data-start] {
+  padding-top: 8px;
 }
-.cf-ember-dot,
-.cf-ember-entry[data-speaker="ember"] .cf-ember-byline::before {
+/* Ember's mark beside its messages in a reset's archive (EmberArchive). */
+.cf-ember-dot {
   width: 8px;
   height: 8px;
   border-radius: 50%;
   background: linear-gradient(165deg, var(--cf-warning), color-mix(in oklab, var(--cf-warning) 60%, var(--cf-error)) 65%, var(--cf-error));
 }
 .cf-ember-entry[data-request]::after {
-  content: "";
-  position: absolute;
-  left: 6px;
-  top: 20px;
-  bottom: 0;
-  width: 1px;
-  background: linear-gradient(var(--cf-divider), var(--cf-border), var(--cf-divider));
+  content: none;
 }
-.cf-ember-entry[data-speaker="ember"] .cf-ember-byline {
-  padding-right: 28px;
-}
-.cf-ember-entry[data-speaker="ember"] .cf-ember-byline > strong {
-  color: var(--cf-warning-text);
-}
-.cf-ember-entry[data-speaker="you"] .cf-ember-byline strong {
-  color: color-mix(in oklab, var(--cf-text) 80%, var(--cf-text-muted));
-}
-.cf-thread .cf-ember-entry .u,
-.cf-thread .cf-ember-entry .a-md {
+
+/* The user's message: its bubble at the right, Copy and Remember to its left on hover. */
+.cf-thread .cf-ember-entry .u {
   margin: 0;
-  align-items: flex-start;
   position: static;
 }
+.cf-thread .cf-ember-entry .u:not(.small) {
+  flex-direction: row-reverse;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 4px;
+}
+.cf-thread .cf-ember-entry .u:not(.small):not(:has(> ul)) {
+  flex-wrap: nowrap;
+}
+.cf-thread .cf-ember-entry .u:not(.small) > ul {
+  flex-basis: 100%;
+}
+.cf-thread .cf-ember-entry .u:not(.small) > .u-meta {
+  flex: none;
+}
 .cf-thread .cf-ember-entry .u > ul {
-  justify-content: flex-start;
+  justify-content: flex-end;
 }
 .cf-thread .cf-ember-entry .u .bubble {
-  color: color-mix(in oklab, var(--cf-text) 92%, var(--cf-text-muted));
-  border: 0;
-  background: none;
-  padding: 0;
-  max-width: 100%;
-  border-radius: 0;
+  min-width: 0;
+  max-width: var(--ember-bubble-max);
+  padding: 9px 14px;
+  border: 1px solid transparent;
+  border-radius: 16px;
+  background: var(--ember-you);
+  color: var(--cf-text);
+  font-size: inherit;
+  line-height: inherit;
 }
-.cf-thread .cf-ember-entry .u .bubble,
+.cf-thread .cf-ember-entry .u .bubble.queued {
+  border-style: dotted;
+  border-color: color-mix(in oklab, var(--cf-accent) 70%, transparent);
+}
+.cf-thread .cf-ember-entry[data-tail] .u .bubble {
+  border-bottom-right-radius: 6px;
+}
+.cf-thread .cf-ember-entry .u:not(.small) .u-meta {
+  margin: 0;
+  padding: 0;
+}
+.cf-ember-entry .u .when,
+.cf-ember-entry [data-testid="thread-steer-caption"] > :nth-last-child(2).sep,
+.cf-ember-entry [data-testid="thread-steer-caption"] > :nth-last-child(2).sep + span {
+  display: none;
+}
+
+/* Ember's reply: its bubble at the left, Copy beside it. A reply with a table, a code
+   block or a chart takes the column's full width, as its cards and pages do. */
+.cf-thread .cf-ember-entry .a-md {
+  width: fit-content;
+  max-width: var(--ember-bubble-max);
+  margin: 0;
+  padding: 9px 14px;
+  border-radius: 16px;
+  background: var(--cf-control);
+}
+.cf-thread .cf-ember-entry[data-tail] .a-md {
+  border-bottom-left-radius: 6px;
+}
+.cf-thread .cf-ember-entry .a-md:has(table, pre, .cf-code-view, svg.recharts-surface, img) {
+  width: auto;
+  max-width: 100%;
+}
 .cf-thread .cf-ember-entry .a-md > .cf-markdown {
   font-size: inherit;
   line-height: inherit;
@@ -75,25 +109,14 @@
 .cf-thread .cf-ember-entry .a-md > .cf-markdown + .cf-markdown {
   margin-top: 0.5em;
 }
-.cf-ember-entry .u .when,
-.cf-ember-entry:has(time) [data-testid="thread-steer-caption"] > :nth-last-child(2).sep,
-.cf-ember-entry:has(time) [data-testid="thread-steer-caption"] > :nth-last-child(2).sep + span {
-  display: none;
-}
-.cf-thread .cf-ember-entry .u:not(.small) .u-meta,
 .cf-thread .cf-ember-entry .copy-answer {
-  position: absolute;
-  top: -2px;
-  right: 0;
-  padding: 0;
-  margin: 0;
+  top: 4px;
 }
-.cf-thread .cf-ember-entry .u.small .u-meta {
-  flex-wrap: wrap;
+.cf-ember-under {
+  margin-top: 4px;
 }
-.cf-thread .cf-ember-entry:hover .u-meta .ib,
-.cf-thread .cf-ember-entry:hover .copy-answer {
-  opacity: 1;
+.cf-ember-entry[data-speaker="you"] .cf-ember-under {
+  justify-content: flex-end;
 }
 .cf-thread [data-turn-end]:has(> .cf-ember-entry, > .cf-ember-result) {
   padding-bottom: 4px;
@@ -101,10 +124,6 @@
 @container ember (max-width: 520px) {
   .cf-ember-entry {
     padding-left: 18px;
-  }
-  .cf-ember-entry .cf-ember-byline {
-    flex-wrap: wrap;
-    row-gap: 2px;
   }
 }
 

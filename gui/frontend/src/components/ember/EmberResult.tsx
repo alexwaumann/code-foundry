@@ -190,7 +190,7 @@ export const EmberResult = memo(function EmberResult({ taskId, rowKey }: { taskI
   const progressReport = task.thread?.reportStatus === "progress" && task.thread.reportSummary && report?.tone === "muted" ? report.text : "";
   const summary = task.state === "doing" ? unclosedWords(task, tasks) || progressReport : task.outcome;
   return (
-    <div className="cf-ember-result pb-4 pl-6 @max-[520px]/ember:pl-[18px]">
+    <div className="cf-ember-result pt-1.5 pb-1 pl-6 @max-[520px]/ember:pl-[18px]">
       <section
         className={cn(
           "max-w-3xl min-w-0 rounded-lg border border-cf-border bg-cf-surface-raised/50",

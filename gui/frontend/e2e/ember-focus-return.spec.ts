@@ -86,6 +86,13 @@ test("Focus and Main chat restore their own row, selections and attachment chips
   const timeline = chat.getByTestId("thread-timeline");
   const selected = () => page.evaluate(() => window.getSelection()?.toString());
   const top = () => timeline.evaluate((el) => el.scrollTop);
+  // The row at the list's top and where it sits: a row above it measured since (shorter or taller
+  // than its estimate) moves scrollTop, not what the reader sees.
+  const place = () => timeline.evaluate((el) => {
+    const box = el.getBoundingClientRect();
+    const row = [...el.querySelectorAll("[data-index]")].find((r) => r.getBoundingClientRect().bottom > box.top);
+    return row ? `${row.getAttribute("data-index") ?? ""}@${String(Math.round(row.getBoundingClientRect().top - box.top))}` : "";
+  });
   const file = chat.getByTestId("thread-file-input");
   const image = await chat.getByRole("img", { name: /v2: docs/ }).screenshot();
   const attach = (name: string) => file.setInputFiles([{ name, mimeType: "image/png", buffer: image }]);
@@ -100,7 +107,7 @@ test("Focus and Main chat restore their own row, selections and attachment chips
   await editor.press("Meta+ArrowLeft");
   await editor.press("Shift+ArrowRight");
   await expect.poll(selected).toBe("O");
-  const main = await top();
+  const main = await place();
   await focus.click();
   await expect(editor).toBeFocused();
   await expect(chat.getByTestId("thread-user").filter({ hasText: "Write the release notes" })).toBeInViewport({ ratio: 1 });
@@ -127,7 +134,7 @@ test("Focus and Main chat restore their own row, selections and attachment chips
   await editor.press("Escape");
   await expect(editor).toBeFocused();
   await expect.poll(selected).toBe("O");
-  await expect.poll(top).toBe(main);
+  await expect.poll(place).toBe(main);
   await expect(chat.getByTestId("attachment-open")).toHaveAccessibleName(/main.png/);
   await focus.click();
   await expect(editor).toBeFocused();
@@ -137,7 +144,7 @@ test("Focus and Main chat restore their own row, selections and attachment chips
   await page.keyboard.press("Shift+ArrowLeft");
   await expect.poll(selected).toBe("Ad");
   await back.click();
-  await expect.poll(top).toBe(main);
+  await expect.poll(place).toBe(main);
   await expect.poll(selected).toBe("O");
 });
 

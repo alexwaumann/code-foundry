@@ -124,7 +124,7 @@ afterEach(() => {
 const rowTypes = () => [...screen.getByTestId("ember-list").children].map((r) => r.getAttribute("data-row-type"));
 
 describe("EmberTimeline", () => {
-  it("keeps prose, copy and bylines in the journal and inspects real work separately", () => {
+  it("keeps prose and copy in bubbles, who spoke for screen readers, and inspects real work separately", () => {
     setLog([
       user("u1", "Validate the notes API input, and the same for thread read."),
       text("t1", "Two pieces, both can start now."),
@@ -134,9 +134,13 @@ describe("EmberTimeline", () => {
     ]);
     show();
     expect(rowTypes()).toEqual(["user", "text", "text"]);
-    expect(screen.getAllByText("You")).toHaveLength(1);
-    expect(screen.getAllByText("Ember")).toHaveLength(2);
-    expect(document.querySelectorAll("time")).toHaveLength(3);
+    // No byline on screen: who spoke is in the accessible text, the time centred once above the first message.
+    expect(screen.getAllByTestId("ember-speaker").map((s) => s.textContent.split(",")[0])).toEqual(["You", "Ember", "Ember"]);
+    expect(screen.getAllByTestId("ember-speaker").every((s) => s.classList.contains("sr-only"))).toBe(true);
+    expect(document.querySelectorAll(".cf-ember-time time")).toHaveLength(1);
+    // The prompt is a group of its own; Ember's two replies sit together, the last with the tail.
+    const entries = [...document.querySelectorAll<HTMLElement>(".cf-ember-entry")].map((e) => `${e.dataset.speaker ?? ""}:${e.dataset.start === undefined ? "" : "S"}${e.dataset.tail === undefined ? "" : "T"}`);
+    expect(entries).toEqual(["you:ST", "ember:S", "ember:T"]);
     expect(replies().map((r) => r.textContent.includes("On it. Two pieces"))).toEqual([true]);
     expect(texts()[0]?.textContent).toContain("both can start now");
     expect(texts()[0]?.hasAttribute("data-final")).toBe(false);
