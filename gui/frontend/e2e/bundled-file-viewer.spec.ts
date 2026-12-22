@@ -210,6 +210,22 @@ test("the names of a table's columns stand over their cells", async ({ page }) =
   expect(await lefts(names)).toEqual(await lefts(page.locator(".grid-row").nth(1)));
 });
 
+test("a wide table's row numbers stay at the left, over the cells that go under them", async ({ page }) => {
+  // Of 80 rows only those near the view are drawn, of 3 all are: two layouts of the list.
+  for (const rows of [80, 3]) {
+    await writeFile(page, "/r/wide.csv", Array.from({ length: rows }, (_, r) => Array.from({ length: 20 }, (_, c) => `value ${String(r)} ${String(c)}`).join(",")).join("\n"));
+    await showFile(page, { path: "/r/wide.csv" });
+    await expect(page.locator(".grid-row")).not.toHaveCount(0);
+    await page.evaluate(() => { scrollTo(800, 0); });
+    const numbers = await page.locator(".grid-row > .number").evaluateAll((cells) => cells.slice(0, 3).map((cell) => {
+      const { left, right, top, bottom } = cell.getBoundingClientRect();
+      const at = [left + 2, right - 2].map((x) => document.elementFromPoint(x, (top + bottom) / 2) === cell);
+      return { text: cell.textContent, left, at, clear: /^rgba\(.*, 0(\.\d+)?\)$/.test(getComputedStyle(cell).backgroundColor) };
+    }));
+    expect(numbers).toEqual(["", "1", "2"].map((text) => ({ text, left: 0, at: [true, true], clear: false })));
+  }
+});
+
 test("the header stays over what scrolls sideways, and a long name is cut before its buttons", async ({ page }) => {
   await page.setViewportSize({ width: 476, height: 700 });
   const header = () => page.locator("header").evaluate((el) => { const { left, right } = el.getBoundingClientRect(); return [left, right]; });

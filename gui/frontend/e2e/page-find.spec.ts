@@ -228,6 +228,21 @@ test.describe("each kind that draws some of a file", () => {
   }
 });
 
+test("a match under a table's row numbers is brought out", async ({ page }) => {
+  const path = `${CF}/wide.csv`;
+  const cells = (row: number) => Array.from({ length: 40 }, (_, c) => row === 1 && c === 20 ? "heron" : `value ${String(row)} ${String(c)}`).join(",");
+  await writeFile(path, [0, 1, 2].map(cells).join("\n"));
+  await openFile(page, "/Users/dev/src/file-viewer", bundled("file-viewer"), path);
+  const heron = viewer(page).getByText("heron", { exact: true });
+  await viewer(page).getByText("value 2 0", { exact: true }).click();
+  await heron.evaluate((el) => { scrollTo(el.getBoundingClientRect().left, 0); });
+  expect(await heron.evaluate((el) => el.getBoundingClientRect().left)).toBeLessThan(5);
+  await page.keyboard.press("Meta+f");
+  await page.keyboard.type("heron");
+  await expect(count(page)).toHaveText("1 of 1");
+  await expect.poll(() => current(page)).toMatchObject({ match: "heron", seen: true });
+});
+
 test("the bundled diff viewer finds in the lines that a diff leaves out", async ({ page }) => {
   await devPlugin("/Users/dev/src/diff-viewer", bundled("diff-viewer"));
   await mockPost("settings/external?plugins.diff_view=plugin.diff-viewer.diff");

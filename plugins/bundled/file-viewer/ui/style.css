@@ -35,13 +35,17 @@ header { position: sticky; top: 0; left: 0; z-index: 2; flex: none; box-sizing: 
 .widest { height: 0; overflow: hidden; visibility: hidden }
 .log.wraps code { white-space: pre-wrap; overflow-wrap: anywhere }
 
+/* The row numbers' column, which stays: what is under it is not in view. */
+html:has(.grid-table) { scroll-padding-left: 48px }
 .grid-table { width: max-content; min-width: 100%; font-size: 12px; line-height: 20px }
 .grid-head { position: sticky; top: 75px; z-index: 1; background: var(--cf-surface-raised) }
+.grid-head .grid-row > .number { background: var(--cf-surface-raised) }
 /* Not on the row: its columns are in ch, which is wider in a heavier font. */
 .grid-head span { font-weight: 500 }
 .grid-row { display: grid; border-bottom: 1px solid var(--cf-divider) }
 .grid-row > span { padding: 4px 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-right: 1px solid var(--cf-divider) }
-.grid-row > .number { -webkit-user-select: none; color: var(--cf-text-muted); text-align: right; font-variant-numeric: tabular-nums }
+/* It stays while the other columns go under it. */
+.grid-row > .number { position: sticky; left: 0; background: var(--cf-surface); -webkit-user-select: none; color: var(--cf-text-muted); text-align: right; font-variant-numeric: tabular-nums }
 
 .json, .json ul { margin: 0; padding: 0; list-style: none }
 .json { padding: 12px }
