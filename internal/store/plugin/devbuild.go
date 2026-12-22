@@ -97,11 +97,11 @@ func (m *Manager) runDevBuild(ctx context.Context, dir, build string, logs *logB
 			line(sc.Text())
 		}
 	}()
-	timer := time.NewTimer(m.opts.DevBuildTimeout)
-	defer timer.Stop()
+	timeout, stop := m.devw.buildTimer(m.opts.DevBuildTimeout)
+	defer stop()
 	select {
 	case <-proc.Done():
-	case <-timer.C:
+	case <-timeout:
 		res.timedOut = true
 	case <-ctx.Done():
 		res.err = context.Cause(ctx)

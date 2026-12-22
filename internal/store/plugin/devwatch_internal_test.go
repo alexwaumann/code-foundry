@@ -135,12 +135,15 @@ type devRig struct {
 	dir    string
 	ticks  chan time.Time
 	ticked chan struct{}
+	// timeouts ends the running build as timed out: a build never times out unless the
+	// test sends on it, so a loaded machine cannot run one out of time.
+	timeouts chan time.Time
 }
 
 func newDevRig(t *testing.T, build string, mod func(*Options)) *devRig {
 	t.Helper()
 	root := t.TempDir()
-	r := &devRig{t: t, dir: filepath.Join(root, "src", "w"), ticks: make(chan time.Time), ticked: make(chan struct{})}
+	r := &devRig{t: t, dir: filepath.Join(root, "src", "w"), ticks: make(chan time.Time), ticked: make(chan struct{}), timeouts: make(chan time.Time)}
 	r.opts = Options{
 		Dir: filepath.Join(root, "plugins"), DataDir: filepath.Join(root, "data"), LogDir: filepath.Join(root, "logs"),
 		DB: dbtest.Open(t), Commands: command.NewRegistry(), Log: slog.New(slog.DiscardHandler), Bus: bus.New(),
@@ -185,6 +188,7 @@ func (r *devRig) start() {
 	}
 	m.devw.ticker = func(time.Duration) (<-chan time.Time, func()) { return r.ticks, func() {} }
 	m.devw.ticked = r.ticked
+	m.devw.buildTimer = func(time.Duration) (<-chan time.Time, func()) { return r.timeouts, func() {} }
 	if err := m.Start(context.Background()); err != nil {
 		r.t.Fatal(err)
 	}
@@ -233,6 +237,18 @@ func (r *devRig) logText() string {
 func (r *devRig) plugin() Plugin {
 	p, _ := r.m.Snapshot().Plugin("w")
 	return p
+}
+
+// waitLog returns once the plugin's log has want.
+func (r *devRig) waitLog(want string) {
+	r.t.Helper()
+	deadline := time.Now().Add(15 * time.Second)
+	for !strings.Contains(r.logText(), want) {
+		if time.Now().After(deadline) {
+			r.t.Fatalf("waiting for %q in the log\n%s", want, r.logText())
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
 }
 
 func (r *devRig) waitState(s State) Plugin {
@@ -348,8 +364,17 @@ func TestDevWatchBuildFails(t *testing.T) {
 			r := newDevRig(t, "true", func(o *Options) { o.DevBuildTimeout = tt.timeout })
 			pid := r.plugin().PID
 			// The build command is the plugin's: change it the way `plugin dev --build` does.
-			if _, err := r.m.SetDevWatch(context.Background(), "w", true, tt.build); !errors.Is(err, ErrDevBuildFailed) ||
-				!strings.Contains(err.Error(), tt.log[0][len("build "):]) {
+			done := make(chan error, 1)
+			go func() {
+				_, err := r.m.SetDevWatch(context.Background(), "w", true, tt.build)
+				done <- err
+			}()
+			if tt.timeout > 0 {
+				// Time runs out once the build has said what it says.
+				r.waitLog(tt.log[0])
+				r.timeouts <- time.Now()
+			}
+			if err := <-done; !errors.Is(err, ErrDevBuildFailed) || !strings.Contains(err.Error(), tt.log[0][len("build "):]) {
 				t.Fatalf("first build: %v", err)
 			}
 			for _, want := range tt.log {
