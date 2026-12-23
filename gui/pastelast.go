@@ -202,6 +202,14 @@ func (s *pasteLastService) pasteLast() {
 	s.pasteInto(d.Text, front)
 }
 
+// pasteRecent pastes the recent dictation id, for the menu. Nothing if it is gone.
+func (s *pasteLastService) pasteRecent(id uint64) {
+	front := s.frontmost()
+	if d, ok := s.recent.get(id); ok && s.allowed(front) {
+		s.pasteInto(d.Text, front)
+	}
+}
+
 // openPicker is dictation.recent.open.
 func (s *pasteLastService) openPicker() {
 	if s.allowed(s.frontmost()) {

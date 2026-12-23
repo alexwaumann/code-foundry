@@ -75,6 +75,8 @@ export interface DictationAccessibilityView {
   granted: boolean;
   /** Granted, but the host's event tap hears nothing: it needs a restart. */
   tapSilent: boolean;
+  /** The user paused the hold key in the menu bar item, until they resume it or the app quits. */
+  paused: boolean;
   /** What System Settings calls the list on this macOS. */
   listName: string;
   /** The host's executable, for adding it to the list by hand. */
@@ -137,7 +139,7 @@ export function toDictationView(s: DictationSnapshot): DictationView {
     error: s.error,
     micDenied: s.micDenied,
     accessibility: s.accessibility
-      ? { granted: s.accessibility.granted, tapSilent: s.accessibility.tapSilent, listName: s.accessibility.listName, executable: s.accessibility.executable }
+      ? { granted: s.accessibility.granted, tapSilent: s.accessibility.tapSilent, paused: s.accessibility.paused, listName: s.accessibility.listName, executable: s.accessibility.executable }
       : null,
     composerTarget: s.composerTarget,
     fieldTarget: s.fieldTarget,

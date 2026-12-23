@@ -564,6 +564,13 @@
       "internal": true
     },
     {
+      "name": "dictation.hold.pause",
+      "title": "Pause Dictation Hold Key",
+      "description": "The hold key does nothing until it is resumed, or until the app quits. A hands-free dictation ends and its text lands; Dictate and the menu bar item still start one.",
+      "category": "Dictation",
+      "internal": true
+    },
+    {
       "name": "dictation.recent.open",
       "title": "Recent Dictations",
       "description": "Choose one of the last 20 dictations to paste or copy. They are kept in the app's memory until it quits.",
@@ -592,6 +599,13 @@
           "rest": true
         }
       ]
+    },
+    {
+      "name": "dictation.hold.resume",
+      "title": "Resume Dictation Hold Key",
+      "description": "Let the hold key dictate again after dictation.hold.pause.",
+      "category": "Dictation",
+      "internal": true
     },
     {
       "name": "dictation.start",

@@ -54,7 +54,9 @@ Three processes, one protocol.
   (`docs/notes/dictation-3-host.md`). While `dictation.enabled` and `dictation.anywhere` are
   on (it reads the settings from the same stream) it keeps a menu bar item, and closing the window hides it
   and drops the Dock icon instead of quitting (`gui/menubar.go`,
-  `docs/notes/dictate-anywhere-settings.md`). For a session whose client is `system` it
+  `docs/notes/dictate-anywhere-settings.md`). The item's menu is made of sections as it opens
+  (`gui/menubar_items.go`): dictation's rows start, paste, pick the microphone and pause the hold key
+  (`gui/menubar_dictation.go`, `docs/notes/dictation-menu-bar.md`). For a session whose client is `system` it
   shows the dictation overlay, a non-activating panel with its own small page
   (`dictation-overlay.html`) that reads the daemon and asks to be hidden when it has played
   the session (`gui/overlay.go`, `docs/notes/dictate-anywhere-overlay.md`).

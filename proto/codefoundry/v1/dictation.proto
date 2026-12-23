@@ -200,6 +200,9 @@ message DictationAccessibility {
   string list_name = 3;
   // The host's executable: what to add to the list by hand.
   string executable = 4;
+  // The user paused the hold key (the menu bar item): the host listens for no key until it is
+  // resumed, dictation is turned off or the app quits.
+  bool paused = 5;
 }
 
 // DictationModel is the one Whisper model.

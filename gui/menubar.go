@@ -88,3 +88,10 @@ func (m *menuBar) open() {
 func (m *menuBar) shuttingDown() {
 	m.quitting.Store(true)
 }
+
+// appSection is the end of the menu: the app itself.
+func appSection(open, quit func()) menuSection {
+	return func() []menuItem {
+		return []menuItem{{title: "Open Code Foundry", do: open}, {title: "Quit Code Foundry", do: quit}}
+	}
+}

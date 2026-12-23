@@ -275,7 +275,7 @@ func (h *Dictation) Inputs(_ context.Context, req *connect.Request[v1.DictationI
 func (h *Dictation) Accessibility(_ context.Context, req *connect.Request[v1.DictationAccessibilityRequest]) (*connect.Response[v1.DictationAccessibilityResponse], error) {
 	a := req.Msg.GetAccessibility()
 	h.store.ReportAccessibility(dictation.Accessibility{
-		Granted: a.GetGranted(), TapSilent: a.GetTapSilent(), ListName: a.GetListName(), Executable: a.GetExecutable(),
+		Granted: a.GetGranted(), TapSilent: a.GetTapSilent(), Paused: a.GetPaused(), ListName: a.GetListName(), Executable: a.GetExecutable(),
 	})
 	return connect.NewResponse(&v1.DictationAccessibilityResponse{}), nil
 }
@@ -338,7 +338,7 @@ func dictationSnapshotToProto(s dictation.Snapshot) *v1.DictationSnapshot {
 		out.Model.Download = &v1.DictationDownload{ReceivedBytes: d.Received, TotalBytes: d.Total, BytesPerSecond: d.BytesPerSecond}
 	}
 	if a := s.Accessibility; a != nil {
-		out.Accessibility = &v1.DictationAccessibility{Granted: a.Granted, TapSilent: a.TapSilent, ListName: a.ListName, Executable: a.Executable}
+		out.Accessibility = &v1.DictationAccessibility{Granted: a.Granted, TapSilent: a.TapSilent, Paused: a.Paused, ListName: a.ListName, Executable: a.Executable}
 	}
 	if in := s.Inputs; in != nil {
 		out.Inputs = &v1.DictationInputs{DefaultUid: in.Default, LidClosed: in.LidClosed, MicrophoneName: in.MicrophoneName}

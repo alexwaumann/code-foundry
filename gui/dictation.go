@@ -485,13 +485,7 @@ func (d daemonDictation) Session(ctx context.Context, sessionID string) (session
 }
 
 func (d daemonDictation) Hold(ctx context.Context, phase string) error {
-	_, err := d.commands.Invoke(ctx, connect.NewRequest(&v1.InvokeCommandRequest{
-		Name: "dictation.hold",
-		Args: map[string]string{"phase": phase},
-		// The app's own key: a call that names no view is an unnamed caller's. The daemon
-		// runs this one only for the window's token (docs/notes/internal-commands.md).
-		Context: &v1.UiContext{ActiveView: "dictation"},
-	}))
+	_, err := invokeAsWindow(ctx, d.commands, "dictation.hold", map[string]string{"phase": phase})
 	return err
 }
 

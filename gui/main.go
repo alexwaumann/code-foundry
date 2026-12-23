@@ -212,11 +212,24 @@ func main() {
 		app.Event.OnApplicationEvent(turn, func(*application.ApplicationEvent) { pasteLast.setActive(appIsActive()) })
 	}
 	go pasteLast.run(watchCtx)
+	// What the menu bar item's menu holds, top to bottom (menubar_items.go).
+	openURL := func(url string) {
+		if err := app.Browser.OpenURL(url); err != nil {
+			log.Warn("open a link of the menu bar", "err", err)
+		}
+	}
+	dictation := newDictationMenu(hold, pasteLast, newHostCommands(daemonService.endpoint, log), bar.open, openURL)
+	theBarMenu.Store(&barMenu{
+		sections: append(dictation.sections(), appSection(bar.open, app.Quit)),
+		shown:    func(open bool) { hold.menuShown(open, tapClock()) },
+	})
 	// The commands that only this process can carry out (hostintents.go).
 	go watchHostIntents(watchCtx, daemonService.connect, hostIntents{
 		viewDictationAllow:     askAccessibility,
 		viewDictationPasteLast: func() { go pasteLast.pasteLast() },
 		viewDictationRecent:    func() { go pasteLast.openPicker() },
+		viewDictationPause:     func() { go dictation.pause(true) },
+		viewDictationResume:    func() { go dictation.pause(false) },
 	}, log)
 	// The input devices (inputs.go): the settings row follows them.
 	inputs := newInputReporter(&coreAudioInputs{}, p.InputNames(), log)

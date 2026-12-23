@@ -123,6 +123,8 @@ type altReport struct {
 	Kind altReportKind
 	Held time.Duration // on Counted by the keys, and on a Discarded that came at the release
 	Why  string        // on Discarded, and on a Counted the keys did not make
+	// Asked, on Started: the menu asked for it, not a key.
+	Asked bool
 	// Missed, on Discarded: not the user's doing, the keys just cannot be heard any more.
 	Missed bool
 }
@@ -165,7 +167,7 @@ type altHold struct {
 	flags       uint64 // as of the last flags event
 
 	phase holdPhase
-	start time.Duration
+	since time.Duration // when it began
 	// clicked: a mouse button went down during this hold, so it is no tap.
 	clicked bool
 	// second: this hold began as the second tap of a double tap.
@@ -217,7 +219,7 @@ func (h *altHold) key(ev altEvent) []altReport {
 	escape := ev.KeyCode == keyCodeEscape && ev.Flags&flagCommand == 0
 	switch h.phase {
 	case phaseHolding:
-		switch held := ev.At - h.start; {
+		switch held := ev.At - h.since; {
 		case escape && held >= altHoldMin:
 			return h.cancel("the user cancelled it")
 		case held < altKeyCancels:
@@ -260,13 +262,13 @@ func (h *altHold) flagsChanged(ev altEvent) []altReport {
 		if h.keysUp() {
 			return h.release(ev.At)
 		}
-		if pressed != 0 && ev.At-h.start < altHoldMin {
+		if pressed != 0 && ev.At-h.since < altHoldMin {
 			return h.cancel(modifierNames(pressed) + " pressed early in the hold")
 		}
 	case phaseLocked:
 		if h.ending && h.keysUp() {
 			h.settle()
-			return []altReport{{Kind: altReportCounted, Held: ev.At - h.start}}
+			return []altReport{{Kind: altReportCounted, Held: ev.At - h.since}}
 		}
 		if h.cleanPress(wasLeft, wasRight) {
 			h.ending = true
@@ -296,8 +298,28 @@ func (h *altHold) cleanPress(wasLeft, wasRight bool) bool {
 
 func (h *altHold) begin(at time.Duration) []altReport {
 	h.second = h.handsFree && h.tapped && at-h.tapAt <= altDoubleTap
-	h.phase, h.start, h.tapped, h.clicked = phaseHolding, at, false, false
+	h.phase, h.since, h.tapped, h.clicked = phaseHolding, at, false, false
 	return []altReport{{Kind: altReportStarted}}
+}
+
+// start begins a dictation that no key was pressed for, locked from its start. Nothing while one
+// runs.
+func (h *altHold) start(at time.Duration) []altReport {
+	if h.phase == phaseHolding || h.phase == phaseLocked {
+		return nil
+	}
+	out := h.begin(at)
+	out[0].Asked = true
+	return append(out, h.lock()...)
+}
+
+// stop is the tap that ends a locked dictation, without the tap.
+func (h *altHold) stop(at time.Duration) []altReport {
+	if h.phase != phaseLocked {
+		return nil
+	}
+	h.settle()
+	return []altReport{{Kind: altReportCounted, Held: at - h.since}}
 }
 
 // lock lets the running session go on with nothing held.
@@ -318,7 +340,7 @@ func (h *altHold) keysUp() bool {
 }
 
 func (h *altHold) release(at time.Duration) []altReport {
-	held := at - h.start
+	held := at - h.since
 	tap := held < altHoldMin && !h.clicked && h.flags&heldModifiers == 0
 	if tap && h.second {
 		return h.lock()

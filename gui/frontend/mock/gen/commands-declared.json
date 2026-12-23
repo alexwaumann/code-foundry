@@ -250,6 +250,20 @@
       "noKeybinding": true,
       "internal": "window"
     },
+    "dictation.hold.pause": {
+      "internal": "window",
+      "computed": [
+        "when",
+        "whyUnavailable"
+      ]
+    },
+    "dictation.hold.resume": {
+      "internal": "window",
+      "computed": [
+        "when",
+        "whyUnavailable"
+      ]
+    },
     "dictation.paste-last": {
       "keybindingsYield": true,
       "internal": "window",

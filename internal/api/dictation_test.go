@@ -205,13 +205,13 @@ func TestDictationService(t *testing.T) {
 	recvUntil(t, watch, func(m *v1.DictationSnapshot) bool { return m.GetMicDenied() })
 
 	if _, err := c.Accessibility(ctx, connect.NewRequest(&v1.DictationAccessibilityRequest{Accessibility: &v1.DictationAccessibility{
-		Granted: true, TapSilent: true, ListName: "Accessibility", Executable: "/x",
+		Granted: true, TapSilent: true, Paused: true, ListName: "Accessibility", Executable: "/x",
 	}})); err != nil {
 		t.Fatal(err)
 	}
 	recvUntil(t, watch, func(m *v1.DictationSnapshot) bool {
 		a := m.GetAccessibility()
-		return a.GetGranted() && a.GetTapSilent() && a.GetListName() == "Accessibility" && a.GetExecutable() == "/x"
+		return a.GetGranted() && a.GetTapSilent() && a.GetPaused() && a.GetListName() == "Accessibility" && a.GetExecutable() == "/x"
 	})
 	if _, err := c.Inputs(ctx, connect.NewRequest(&v1.DictationInputsRequest{Inputs: &v1.DictationInputs{
 		DefaultUid: "pods", MicrophoneName: "Shure MV7",

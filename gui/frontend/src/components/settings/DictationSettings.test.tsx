@@ -302,9 +302,10 @@ describe("Settings › Dictation", () => {
 });
 
 describe("the hold key's permission row", () => {
-  const access = (o: Partial<{ granted: boolean; tapSilent: boolean; listName: string }> = {}) => ({
+  const access = (o: Partial<{ granted: boolean; tapSilent: boolean; paused: boolean; listName: string }> = {}) => ({
     granted: false,
     tapSilent: false,
+    paused: false,
     listName: "Device Control and Data Access",
     executable: "/Users/me/.code-foundry/app/Code Foundry",
     ...o,
@@ -361,6 +362,23 @@ describe("the hold key's permission row", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("paused: says so instead of that it is allowed, and Resume runs dictation.hold.resume", async () => {
+    const { sec } = await mount(dictationSnap({ accessibility: access({ granted: true, paused: true }) }));
+    expect(row(sec)?.getAttribute("data-state")).toBe("paused");
+    expect(row(sec)?.textContent).toContain("Hold key paused");
+    expect(screen.queryByTestId("dictation-allow")).toBeNull();
+    expect(screen.queryByTestId("dictation-access-chip")).toBeNull();
+    fireEvent.click(screen.getByTestId("dictation-resume"));
+    await vi.waitFor(() => {
+      expect(invoked()).toEqual(["dictation.hold.resume"]);
+    });
+  });
+
+  it("paused without the grant: the grant is what is missing", async () => {
+    const { sec } = await mount(dictationSnap({ accessibility: access({ paused: true }) }));
+    expect(row(sec)?.getAttribute("data-state")).toBe("ask");
   });
 
   it("granted but deaf: offers a restart through app.restart", async () => {

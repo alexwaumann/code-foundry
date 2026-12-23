@@ -192,6 +192,8 @@ type Accessibility struct {
 	Granted bool
 	// TapSilent: granted, but the host's event tap hears nothing.
 	TapSilent bool
+	// Paused: the user paused the hold key, so the host listens for no key.
+	Paused bool
 	// ListName is what System Settings calls the list; Executable is the host's path.
 	ListName, Executable string
 }
