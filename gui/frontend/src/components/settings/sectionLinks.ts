@@ -14,7 +14,7 @@ export const sectionLinks: Readonly<Partial<Record<string, ComponentType<{ class
 
 /** Rows drawn right before a field of a section's card, by the field's key; they come and go with it. */
 export const rowsBefore: Readonly<Partial<Record<string, ComponentType<{ className?: string | undefined }>>>> = {
-  "dictation.project_names": DictationVocabularyRow,
+  "dictation.learn_corrections": DictationVocabularyRow,
 };
 
 /**

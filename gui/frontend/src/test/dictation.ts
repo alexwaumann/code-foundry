@@ -10,7 +10,10 @@
  * ("stopped"), after the flush phrase when one is set; Start answers at once unless
  * `holdStart` made it wait.
  */
-import type { DictationEndView, DictationPlace, DictationSessionEventView, DictationTermView, DictationView } from "@/api/dictation";
+import { act, fireEvent } from "@testing-library/react";
+import type { Editor } from "@tiptap/core";
+import type { DictationEndView, DictationPlace, DictationSessionEventView, DictationTermView, DictationView, LearnedTermView } from "@/api/dictation";
+import type { DictationCorrection } from "@/lib/dictatedText";
 import type { Heartbeat } from "@/api/stream";
 
 /** A pushable stream: what a test pushes, the iterator yields; it ends on end() or the signal. */
@@ -112,6 +115,8 @@ function end(reason: DictationEndView = "stopped", sessionId = lastSession()): v
 const calls: string[] = [];
 const places: DictationPlace[] = [];
 const composerReports: boolean[] = [];
+const corrections: DictationCorrection[] = [];
+let taught: LearnedTermView[] = [];
 const fieldReports: boolean[] = [];
 
 interface FakeDictation {
@@ -121,6 +126,10 @@ interface FakeDictation {
   readonly places: readonly DictationPlace[];
   /** What the store reported with reportComposerTarget, in order. */
   readonly composerReports: readonly boolean[];
+  /** What the composers sent to learn from. */
+  readonly corrections: readonly DictationCorrection[];
+  /** What each learnDictationCorrections answers (nothing by default). */
+  teach(t: LearnedTermView[]): void;
   /** The `field` of each of those reports. */
   readonly fieldReports: readonly boolean[];
   /** Sends a snapshot to every open Watch; one opened later starts with it. */
@@ -147,6 +156,10 @@ export const fakeDictation: FakeDictation = {
   places,
   composerReports,
   fieldReports,
+  corrections,
+  teach(t) {
+    taught = t;
+  },
   publish(s) {
     latest = s;
     for (const w of watchers) w.push(s);
@@ -196,6 +209,8 @@ export const fakeDictation: FakeDictation = {
     places.length = 0;
     composerReports.length = 0;
     fieldReports.length = 0;
+    corrections.length = 0;
+    taught = [];
   },
 };
 
@@ -225,6 +240,11 @@ export const fakeDictationApi = {
     return s.events.iterate(signal);
   },
 
+  learnDictationCorrections(sent: readonly DictationCorrection[]): Promise<LearnedTermView[]> {
+    corrections.push(...sent);
+    return Promise.resolve(taught);
+  },
+
   reportComposerTarget(available: boolean, field = false): Promise<void> {
     composerReports.push(available);
     fieldReports.push(field);
@@ -250,3 +270,18 @@ export const fakeDictationApi = {
     return Promise.resolve();
   },
 };
+
+/** Types over a word of a prompt or a field, as the user's correction does. */
+export function typeOver(el: HTMLElement, word: string, typed: string): void {
+  const { editor } = el as HTMLElement & { editor?: Editor };
+  if (!editor) {
+    fireEvent.change(el, { target: { value: (el as HTMLTextAreaElement).value.replace(word, typed) } });
+    return;
+  }
+  act(() => {
+    editor.state.doc.descendants((n, pos) => {
+      const at = n.isText ? (n.text ?? "").indexOf(word) : -1;
+      if (at >= 0) editor.view.dispatch(editor.state.tr.insertText(typed, pos + at, pos + at + word.length));
+    });
+  });
+}

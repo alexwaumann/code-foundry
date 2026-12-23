@@ -119,6 +119,40 @@ test.describe("composer", () => {
     await expect(prompt(card)).toHaveAttribute("data-value", "First.\nSecond. Typed");
   });
 
+  // What is followed and what is not: src/components/compose/dictatedText.test.tsx. Which edits teach
+  // something: internal/dictate/corrections_test.go. Here the edits come from the keyboard.
+  test("a dictated word that is typed over is learned on Send, and Undo forgets it", async ({ page }) => {
+    await mockPost("dictation?state=ready");
+    await mockPost(`dictation/script?phrases=${encodeURIComponent("Ask Kovalchik about it.")}&gap=100`);
+    const card = await openThread(page);
+    await card.getByTestId("composer-input").click();
+    await page.keyboard.type("Hi.");
+    await card.getByTestId("dictation-mic").click();
+    await expect(prompt(card)).toHaveAttribute("data-value", "Hi. Ask Kovalchik about it.");
+    await card.getByTestId("dictation-pill").click();
+
+    // Select the word by keys, type over it, and type on in front of it all.
+    for (let i = 0; i < 2; i++) await page.keyboard.press("Alt+ArrowLeft");
+    await page.keyboard.press("ArrowLeft");
+    await page.keyboard.press("Alt+Shift+ArrowLeft");
+    await page.keyboard.type("Kowalczyk");
+    await page.keyboard.press("Meta+ArrowLeft");
+    await page.keyboard.type("Well. ");
+    await expect(prompt(card)).toHaveAttribute("data-value", "Well. Hi. Ask Kowalczyk about it.");
+    await page.keyboard.press("Enter");
+
+    const toast = page.locator("[data-sonner-toast]").filter({ hasText: "Learned" });
+    await expect(toast).toContainText("Learned “Kowalczyk”");
+    await toast.getByRole("button", { name: "Undo" }).click();
+    await expect(toast).toHaveCount(0);
+    await page.keyboard.press("Meta+Comma");
+    await page.getByRole("searchbox", { name: "Search settings" }).fill("whisper");
+    await page.getByTestId("settings-section-hit").click();
+    const words = page.getByTestId("dictation-vocabulary");
+    await expect(words.getByRole("button", { name: "Add term" })).toBeVisible();
+    await expect(words).not.toContainText("Kowalczyk");
+  });
+
   test("Escape in the prompt stops", async ({ page }) => {
     await mockPost("dictation?state=ready");
     await mockPost("dictation/script?phrases=&gap=1000");

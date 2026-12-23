@@ -2175,7 +2175,8 @@ type DictationTerm struct {
 	// What is written as spelling wherever it stands as whole words, whatever its case. A space in
 	// it is also a hyphen. 16 at most.
 	Misheard []string `protobuf:"bytes,2,rep,name=misheard,proto3" json:"misheard,omitempty"`
-	// It came from a correction. What the user adds or edits by hand is not learned.
+	// It came from a correction (LearnCorrections). What is added or edited by hand is not learned,
+	// so AddTerm and EditTerm ignore it.
 	Learned       bool `protobuf:"varint,3,opt,name=learned,proto3" json:"learned,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2583,6 +2584,203 @@ func (*RemoveDictationTermResponse) Descriptor() ([]byte, []int) {
 	return file_codefoundry_v1_dictation_proto_rawDescGZIP(), []int{43}
 }
 
+// DictationCorrection is one dictated text as dictation wrote it and as the user left it.
+type DictationCorrection struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Written string                 `protobuf:"bytes,1,opt,name=written,proto3" json:"written,omitempty"`
+	// U+FFFC stands for what neither dictation nor the user's keys wrote (a tag, a completion).
+	Edited        string `protobuf:"bytes,2,opt,name=edited,proto3" json:"edited,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DictationCorrection) Reset() {
+	*x = DictationCorrection{}
+	mi := &file_codefoundry_v1_dictation_proto_msgTypes[44]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DictationCorrection) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DictationCorrection) ProtoMessage() {}
+
+func (x *DictationCorrection) ProtoReflect() protoreflect.Message {
+	mi := &file_codefoundry_v1_dictation_proto_msgTypes[44]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DictationCorrection.ProtoReflect.Descriptor instead.
+func (*DictationCorrection) Descriptor() ([]byte, []int) {
+	return file_codefoundry_v1_dictation_proto_rawDescGZIP(), []int{44}
+}
+
+func (x *DictationCorrection) GetWritten() string {
+	if x != nil {
+		return x.Written
+	}
+	return ""
+}
+
+func (x *DictationCorrection) GetEdited() string {
+	if x != nil {
+		return x.Edited
+	}
+	return ""
+}
+
+type LearnDictationCorrectionsRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 50 are read at most.
+	Corrections   []*DictationCorrection `protobuf:"bytes,1,rep,name=corrections,proto3" json:"corrections,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *LearnDictationCorrectionsRequest) Reset() {
+	*x = LearnDictationCorrectionsRequest{}
+	mi := &file_codefoundry_v1_dictation_proto_msgTypes[45]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LearnDictationCorrectionsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LearnDictationCorrectionsRequest) ProtoMessage() {}
+
+func (x *LearnDictationCorrectionsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_codefoundry_v1_dictation_proto_msgTypes[45]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LearnDictationCorrectionsRequest.ProtoReflect.Descriptor instead.
+func (*LearnDictationCorrectionsRequest) Descriptor() ([]byte, []int) {
+	return file_codefoundry_v1_dictation_proto_rawDescGZIP(), []int{45}
+}
+
+func (x *LearnDictationCorrectionsRequest) GetCorrections() []*DictationCorrection {
+	if x != nil {
+		return x.Corrections
+	}
+	return nil
+}
+
+// LearnedDictationTerm is one entry that LearnCorrections added or changed.
+type LearnedDictationTerm struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Spelling string                 `protobuf:"bytes,1,opt,name=spelling,proto3" json:"spelling,omitempty"`
+	// The entry as it was, to put back. Unset for a new one.
+	Before        *DictationTerm `protobuf:"bytes,2,opt,name=before,proto3" json:"before,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *LearnedDictationTerm) Reset() {
+	*x = LearnedDictationTerm{}
+	mi := &file_codefoundry_v1_dictation_proto_msgTypes[46]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LearnedDictationTerm) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LearnedDictationTerm) ProtoMessage() {}
+
+func (x *LearnedDictationTerm) ProtoReflect() protoreflect.Message {
+	mi := &file_codefoundry_v1_dictation_proto_msgTypes[46]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LearnedDictationTerm.ProtoReflect.Descriptor instead.
+func (*LearnedDictationTerm) Descriptor() ([]byte, []int) {
+	return file_codefoundry_v1_dictation_proto_rawDescGZIP(), []int{46}
+}
+
+func (x *LearnedDictationTerm) GetSpelling() string {
+	if x != nil {
+		return x.Spelling
+	}
+	return ""
+}
+
+func (x *LearnedDictationTerm) GetBefore() *DictationTerm {
+	if x != nil {
+		return x.Before
+	}
+	return nil
+}
+
+type LearnDictationCorrectionsResponse struct {
+	state         protoimpl.MessageState  `protogen:"open.v1"`
+	Learned       []*LearnedDictationTerm `protobuf:"bytes,1,rep,name=learned,proto3" json:"learned,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *LearnDictationCorrectionsResponse) Reset() {
+	*x = LearnDictationCorrectionsResponse{}
+	mi := &file_codefoundry_v1_dictation_proto_msgTypes[47]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LearnDictationCorrectionsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LearnDictationCorrectionsResponse) ProtoMessage() {}
+
+func (x *LearnDictationCorrectionsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_codefoundry_v1_dictation_proto_msgTypes[47]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LearnDictationCorrectionsResponse.ProtoReflect.Descriptor instead.
+func (*LearnDictationCorrectionsResponse) Descriptor() ([]byte, []int) {
+	return file_codefoundry_v1_dictation_proto_rawDescGZIP(), []int{47}
+}
+
+func (x *LearnDictationCorrectionsResponse) GetLearned() []*LearnedDictationTerm {
+	if x != nil {
+		return x.Learned
+	}
+	return nil
+}
+
 var File_codefoundry_v1_dictation_proto protoreflect.FileDescriptor
 
 const file_codefoundry_v1_dictation_proto_rawDesc = "" +
@@ -2740,7 +2938,17 @@ const file_codefoundry_v1_dictation_proto_rawDesc = "" +
 	"\x19EditDictationTermResponse\"8\n" +
 	"\x1aRemoveDictationTermRequest\x12\x1a\n" +
 	"\bspelling\x18\x01 \x01(\tR\bspelling\"\x1d\n" +
-	"\x1bRemoveDictationTermResponse*\x9e\x02\n" +
+	"\x1bRemoveDictationTermResponse\"G\n" +
+	"\x13DictationCorrection\x12\x18\n" +
+	"\awritten\x18\x01 \x01(\tR\awritten\x12\x16\n" +
+	"\x06edited\x18\x02 \x01(\tR\x06edited\"i\n" +
+	" LearnDictationCorrectionsRequest\x12E\n" +
+	"\vcorrections\x18\x01 \x03(\v2#.codefoundry.v1.DictationCorrectionR\vcorrections\"i\n" +
+	"\x14LearnedDictationTerm\x12\x1a\n" +
+	"\bspelling\x18\x01 \x01(\tR\bspelling\x125\n" +
+	"\x06before\x18\x02 \x01(\v2\x1d.codefoundry.v1.DictationTermR\x06before\"c\n" +
+	"!LearnDictationCorrectionsResponse\x12>\n" +
+	"\alearned\x18\x01 \x03(\v2$.codefoundry.v1.LearnedDictationTermR\alearned*\x9e\x02\n" +
 	"\x0eDictationState\x12\x1f\n" +
 	"\x1bDICTATION_STATE_UNSPECIFIED\x10\x00\x12\x1c\n" +
 	"\x18DICTATION_STATE_DISABLED\x10\x01\x12\x1c\n" +
@@ -2757,7 +2965,7 @@ const file_codefoundry_v1_dictation_proto_rawDesc = "" +
 	"\x1cDICTATION_END_REASON_SILENCE\x10\x02\x12!\n" +
 	"\x1dDICTATION_END_REASON_DISABLED\x10\x03\x12\x1e\n" +
 	"\x1aDICTATION_END_REASON_ERROR\x10\x04\x12\"\n" +
-	"\x1eDICTATION_END_REASON_DISCARDED\x10\x052\xe4\f\n" +
+	"\x1eDICTATION_END_REASON_DISCARDED\x10\x052\xdf\r\n" +
 	"\x10DictationService\x12U\n" +
 	"\x05Watch\x12%.codefoundry.v1.WatchDictationRequest\x1a!.codefoundry.v1.DictationSnapshot\"\x000\x01\x12k\n" +
 	"\bDownload\x12-.codefoundry.v1.DownloadDictationModelRequest\x1a..codefoundry.v1.DownloadDictationModelResponse\"\x00\x12s\n" +
@@ -2775,7 +2983,8 @@ const file_codefoundry_v1_dictation_proto_rawDesc = "" +
 	"\aAddTerm\x12'.codefoundry.v1.AddDictationTermRequest\x1a(.codefoundry.v1.AddDictationTermResponse\"\x00\x12a\n" +
 	"\bEditTerm\x12(.codefoundry.v1.EditDictationTermRequest\x1a).codefoundry.v1.EditDictationTermResponse\"\x00\x12g\n" +
 	"\n" +
-	"RemoveTerm\x12*.codefoundry.v1.RemoveDictationTermRequest\x1a+.codefoundry.v1.RemoveDictationTermResponse\"\x00B\xc6\x01\n" +
+	"RemoveTerm\x12*.codefoundry.v1.RemoveDictationTermRequest\x1a+.codefoundry.v1.RemoveDictationTermResponse\"\x00\x12y\n" +
+	"\x10LearnCorrections\x120.codefoundry.v1.LearnDictationCorrectionsRequest\x1a1.codefoundry.v1.LearnDictationCorrectionsResponse\"\x00B\xc6\x01\n" +
 	"\x12com.codefoundry.v1B\x0eDictationProtoP\x01ZGgithub.com/alexwaumann/code-foundry/gen/go/codefoundry/v1;codefoundryv1\xa2\x02\x03CXX\xaa\x02\x0eCodefoundry.V1\xca\x02\x0eCodefoundry\\V1\xe2\x02\x1aCodefoundry\\V1\\GPBMetadata\xea\x02\x0fCodefoundry::V1b\x06proto3"
 
 var (
@@ -2791,120 +3000,129 @@ func file_codefoundry_v1_dictation_proto_rawDescGZIP() []byte {
 }
 
 var file_codefoundry_v1_dictation_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_codefoundry_v1_dictation_proto_msgTypes = make([]protoimpl.MessageInfo, 44)
+var file_codefoundry_v1_dictation_proto_msgTypes = make([]protoimpl.MessageInfo, 48)
 var file_codefoundry_v1_dictation_proto_goTypes = []any{
-	(DictationState)(0),                     // 0: codefoundry.v1.DictationState
-	(DictationEndReason)(0),                 // 1: codefoundry.v1.DictationEndReason
-	(*WatchDictationRequest)(nil),           // 2: codefoundry.v1.WatchDictationRequest
-	(*DictationSnapshot)(nil),               // 3: codefoundry.v1.DictationSnapshot
-	(*DictationInput)(nil),                  // 4: codefoundry.v1.DictationInput
-	(*DictationInputs)(nil),                 // 5: codefoundry.v1.DictationInputs
-	(*DictationMicrophonePick)(nil),         // 6: codefoundry.v1.DictationMicrophonePick
-	(*DictationAccessibility)(nil),          // 7: codefoundry.v1.DictationAccessibility
-	(*DictationModel)(nil),                  // 8: codefoundry.v1.DictationModel
-	(*DictationDownload)(nil),               // 9: codefoundry.v1.DictationDownload
-	(*DictationHardware)(nil),               // 10: codefoundry.v1.DictationHardware
-	(*DictationSession)(nil),                // 11: codefoundry.v1.DictationSession
-	(*DownloadDictationModelRequest)(nil),   // 12: codefoundry.v1.DownloadDictationModelRequest
-	(*DownloadDictationModelResponse)(nil),  // 13: codefoundry.v1.DownloadDictationModelResponse
-	(*CancelDictationDownloadRequest)(nil),  // 14: codefoundry.v1.CancelDictationDownloadRequest
-	(*CancelDictationDownloadResponse)(nil), // 15: codefoundry.v1.CancelDictationDownloadResponse
-	(*RemoveDictationModelRequest)(nil),     // 16: codefoundry.v1.RemoveDictationModelRequest
-	(*RemoveDictationModelResponse)(nil),    // 17: codefoundry.v1.RemoveDictationModelResponse
-	(*StartDictationRequest)(nil),           // 18: codefoundry.v1.StartDictationRequest
-	(*StartDictationResponse)(nil),          // 19: codefoundry.v1.StartDictationResponse
-	(*StopDictationRequest)(nil),            // 20: codefoundry.v1.StopDictationRequest
-	(*StopDictationResponse)(nil),           // 21: codefoundry.v1.StopDictationResponse
-	(*DictationSessionRequest)(nil),         // 22: codefoundry.v1.DictationSessionRequest
-	(*DictationSessionEvent)(nil),           // 23: codefoundry.v1.DictationSessionEvent
-	(*DictationLevel)(nil),                  // 24: codefoundry.v1.DictationLevel
-	(*DictationPhrase)(nil),                 // 25: codefoundry.v1.DictationPhrase
-	(*DictationEnded)(nil),                  // 26: codefoundry.v1.DictationEnded
-	(*DictationAudioFrame)(nil),             // 27: codefoundry.v1.DictationAudioFrame
-	(*DictationAudioResponse)(nil),          // 28: codefoundry.v1.DictationAudioResponse
-	(*DictationMicDeniedRequest)(nil),       // 29: codefoundry.v1.DictationMicDeniedRequest
-	(*DictationMicDeniedResponse)(nil),      // 30: codefoundry.v1.DictationMicDeniedResponse
-	(*DictationAccessibilityRequest)(nil),   // 31: codefoundry.v1.DictationAccessibilityRequest
-	(*DictationAccessibilityResponse)(nil),  // 32: codefoundry.v1.DictationAccessibilityResponse
-	(*DictationInputsRequest)(nil),          // 33: codefoundry.v1.DictationInputsRequest
-	(*DictationInputsResponse)(nil),         // 34: codefoundry.v1.DictationInputsResponse
-	(*DictationComposerTargetRequest)(nil),  // 35: codefoundry.v1.DictationComposerTargetRequest
-	(*DictationComposerTargetResponse)(nil), // 36: codefoundry.v1.DictationComposerTargetResponse
-	(*DictationTerm)(nil),                   // 37: codefoundry.v1.DictationTerm
-	(*WatchDictationVocabularyRequest)(nil), // 38: codefoundry.v1.WatchDictationVocabularyRequest
-	(*DictationVocabulary)(nil),             // 39: codefoundry.v1.DictationVocabulary
-	(*AddDictationTermRequest)(nil),         // 40: codefoundry.v1.AddDictationTermRequest
-	(*AddDictationTermResponse)(nil),        // 41: codefoundry.v1.AddDictationTermResponse
-	(*EditDictationTermRequest)(nil),        // 42: codefoundry.v1.EditDictationTermRequest
-	(*EditDictationTermResponse)(nil),       // 43: codefoundry.v1.EditDictationTermResponse
-	(*RemoveDictationTermRequest)(nil),      // 44: codefoundry.v1.RemoveDictationTermRequest
-	(*RemoveDictationTermResponse)(nil),     // 45: codefoundry.v1.RemoveDictationTermResponse
-	(*StreamHeartbeat)(nil),                 // 46: codefoundry.v1.StreamHeartbeat
-	(*timestamppb.Timestamp)(nil),           // 47: google.protobuf.Timestamp
+	(DictationState)(0),                       // 0: codefoundry.v1.DictationState
+	(DictationEndReason)(0),                   // 1: codefoundry.v1.DictationEndReason
+	(*WatchDictationRequest)(nil),             // 2: codefoundry.v1.WatchDictationRequest
+	(*DictationSnapshot)(nil),                 // 3: codefoundry.v1.DictationSnapshot
+	(*DictationInput)(nil),                    // 4: codefoundry.v1.DictationInput
+	(*DictationInputs)(nil),                   // 5: codefoundry.v1.DictationInputs
+	(*DictationMicrophonePick)(nil),           // 6: codefoundry.v1.DictationMicrophonePick
+	(*DictationAccessibility)(nil),            // 7: codefoundry.v1.DictationAccessibility
+	(*DictationModel)(nil),                    // 8: codefoundry.v1.DictationModel
+	(*DictationDownload)(nil),                 // 9: codefoundry.v1.DictationDownload
+	(*DictationHardware)(nil),                 // 10: codefoundry.v1.DictationHardware
+	(*DictationSession)(nil),                  // 11: codefoundry.v1.DictationSession
+	(*DownloadDictationModelRequest)(nil),     // 12: codefoundry.v1.DownloadDictationModelRequest
+	(*DownloadDictationModelResponse)(nil),    // 13: codefoundry.v1.DownloadDictationModelResponse
+	(*CancelDictationDownloadRequest)(nil),    // 14: codefoundry.v1.CancelDictationDownloadRequest
+	(*CancelDictationDownloadResponse)(nil),   // 15: codefoundry.v1.CancelDictationDownloadResponse
+	(*RemoveDictationModelRequest)(nil),       // 16: codefoundry.v1.RemoveDictationModelRequest
+	(*RemoveDictationModelResponse)(nil),      // 17: codefoundry.v1.RemoveDictationModelResponse
+	(*StartDictationRequest)(nil),             // 18: codefoundry.v1.StartDictationRequest
+	(*StartDictationResponse)(nil),            // 19: codefoundry.v1.StartDictationResponse
+	(*StopDictationRequest)(nil),              // 20: codefoundry.v1.StopDictationRequest
+	(*StopDictationResponse)(nil),             // 21: codefoundry.v1.StopDictationResponse
+	(*DictationSessionRequest)(nil),           // 22: codefoundry.v1.DictationSessionRequest
+	(*DictationSessionEvent)(nil),             // 23: codefoundry.v1.DictationSessionEvent
+	(*DictationLevel)(nil),                    // 24: codefoundry.v1.DictationLevel
+	(*DictationPhrase)(nil),                   // 25: codefoundry.v1.DictationPhrase
+	(*DictationEnded)(nil),                    // 26: codefoundry.v1.DictationEnded
+	(*DictationAudioFrame)(nil),               // 27: codefoundry.v1.DictationAudioFrame
+	(*DictationAudioResponse)(nil),            // 28: codefoundry.v1.DictationAudioResponse
+	(*DictationMicDeniedRequest)(nil),         // 29: codefoundry.v1.DictationMicDeniedRequest
+	(*DictationMicDeniedResponse)(nil),        // 30: codefoundry.v1.DictationMicDeniedResponse
+	(*DictationAccessibilityRequest)(nil),     // 31: codefoundry.v1.DictationAccessibilityRequest
+	(*DictationAccessibilityResponse)(nil),    // 32: codefoundry.v1.DictationAccessibilityResponse
+	(*DictationInputsRequest)(nil),            // 33: codefoundry.v1.DictationInputsRequest
+	(*DictationInputsResponse)(nil),           // 34: codefoundry.v1.DictationInputsResponse
+	(*DictationComposerTargetRequest)(nil),    // 35: codefoundry.v1.DictationComposerTargetRequest
+	(*DictationComposerTargetResponse)(nil),   // 36: codefoundry.v1.DictationComposerTargetResponse
+	(*DictationTerm)(nil),                     // 37: codefoundry.v1.DictationTerm
+	(*WatchDictationVocabularyRequest)(nil),   // 38: codefoundry.v1.WatchDictationVocabularyRequest
+	(*DictationVocabulary)(nil),               // 39: codefoundry.v1.DictationVocabulary
+	(*AddDictationTermRequest)(nil),           // 40: codefoundry.v1.AddDictationTermRequest
+	(*AddDictationTermResponse)(nil),          // 41: codefoundry.v1.AddDictationTermResponse
+	(*EditDictationTermRequest)(nil),          // 42: codefoundry.v1.EditDictationTermRequest
+	(*EditDictationTermResponse)(nil),         // 43: codefoundry.v1.EditDictationTermResponse
+	(*RemoveDictationTermRequest)(nil),        // 44: codefoundry.v1.RemoveDictationTermRequest
+	(*RemoveDictationTermResponse)(nil),       // 45: codefoundry.v1.RemoveDictationTermResponse
+	(*DictationCorrection)(nil),               // 46: codefoundry.v1.DictationCorrection
+	(*LearnDictationCorrectionsRequest)(nil),  // 47: codefoundry.v1.LearnDictationCorrectionsRequest
+	(*LearnedDictationTerm)(nil),              // 48: codefoundry.v1.LearnedDictationTerm
+	(*LearnDictationCorrectionsResponse)(nil), // 49: codefoundry.v1.LearnDictationCorrectionsResponse
+	(*StreamHeartbeat)(nil),                   // 50: codefoundry.v1.StreamHeartbeat
+	(*timestamppb.Timestamp)(nil),             // 51: google.protobuf.Timestamp
 }
 var file_codefoundry_v1_dictation_proto_depIdxs = []int32{
 	0,  // 0: codefoundry.v1.DictationSnapshot.state:type_name -> codefoundry.v1.DictationState
 	8,  // 1: codefoundry.v1.DictationSnapshot.model:type_name -> codefoundry.v1.DictationModel
 	10, // 2: codefoundry.v1.DictationSnapshot.hardware:type_name -> codefoundry.v1.DictationHardware
 	11, // 3: codefoundry.v1.DictationSnapshot.session:type_name -> codefoundry.v1.DictationSession
-	46, // 4: codefoundry.v1.DictationSnapshot.heartbeat:type_name -> codefoundry.v1.StreamHeartbeat
+	50, // 4: codefoundry.v1.DictationSnapshot.heartbeat:type_name -> codefoundry.v1.StreamHeartbeat
 	7,  // 5: codefoundry.v1.DictationSnapshot.accessibility:type_name -> codefoundry.v1.DictationAccessibility
 	5,  // 6: codefoundry.v1.DictationSnapshot.inputs:type_name -> codefoundry.v1.DictationInputs
 	6,  // 7: codefoundry.v1.DictationSnapshot.microphone_pick:type_name -> codefoundry.v1.DictationMicrophonePick
 	4,  // 8: codefoundry.v1.DictationInputs.devices:type_name -> codefoundry.v1.DictationInput
 	9,  // 9: codefoundry.v1.DictationModel.download:type_name -> codefoundry.v1.DictationDownload
-	47, // 10: codefoundry.v1.DictationSession.started_at:type_name -> google.protobuf.Timestamp
+	51, // 10: codefoundry.v1.DictationSession.started_at:type_name -> google.protobuf.Timestamp
 	3,  // 11: codefoundry.v1.DownloadDictationModelResponse.snapshot:type_name -> codefoundry.v1.DictationSnapshot
 	3,  // 12: codefoundry.v1.CancelDictationDownloadResponse.snapshot:type_name -> codefoundry.v1.DictationSnapshot
 	3,  // 13: codefoundry.v1.RemoveDictationModelResponse.snapshot:type_name -> codefoundry.v1.DictationSnapshot
 	24, // 14: codefoundry.v1.DictationSessionEvent.level:type_name -> codefoundry.v1.DictationLevel
 	25, // 15: codefoundry.v1.DictationSessionEvent.phrase:type_name -> codefoundry.v1.DictationPhrase
 	26, // 16: codefoundry.v1.DictationSessionEvent.ended:type_name -> codefoundry.v1.DictationEnded
-	46, // 17: codefoundry.v1.DictationSessionEvent.heartbeat:type_name -> codefoundry.v1.StreamHeartbeat
+	50, // 17: codefoundry.v1.DictationSessionEvent.heartbeat:type_name -> codefoundry.v1.StreamHeartbeat
 	1,  // 18: codefoundry.v1.DictationEnded.reason:type_name -> codefoundry.v1.DictationEndReason
 	7,  // 19: codefoundry.v1.DictationAccessibilityRequest.accessibility:type_name -> codefoundry.v1.DictationAccessibility
 	5,  // 20: codefoundry.v1.DictationInputsRequest.inputs:type_name -> codefoundry.v1.DictationInputs
 	37, // 21: codefoundry.v1.DictationVocabulary.terms:type_name -> codefoundry.v1.DictationTerm
-	46, // 22: codefoundry.v1.DictationVocabulary.heartbeat:type_name -> codefoundry.v1.StreamHeartbeat
+	50, // 22: codefoundry.v1.DictationVocabulary.heartbeat:type_name -> codefoundry.v1.StreamHeartbeat
 	37, // 23: codefoundry.v1.AddDictationTermRequest.term:type_name -> codefoundry.v1.DictationTerm
 	37, // 24: codefoundry.v1.EditDictationTermRequest.term:type_name -> codefoundry.v1.DictationTerm
-	2,  // 25: codefoundry.v1.DictationService.Watch:input_type -> codefoundry.v1.WatchDictationRequest
-	12, // 26: codefoundry.v1.DictationService.Download:input_type -> codefoundry.v1.DownloadDictationModelRequest
-	14, // 27: codefoundry.v1.DictationService.CancelDownload:input_type -> codefoundry.v1.CancelDictationDownloadRequest
-	16, // 28: codefoundry.v1.DictationService.RemoveModel:input_type -> codefoundry.v1.RemoveDictationModelRequest
-	18, // 29: codefoundry.v1.DictationService.Start:input_type -> codefoundry.v1.StartDictationRequest
-	20, // 30: codefoundry.v1.DictationService.Stop:input_type -> codefoundry.v1.StopDictationRequest
-	22, // 31: codefoundry.v1.DictationService.Session:input_type -> codefoundry.v1.DictationSessionRequest
-	27, // 32: codefoundry.v1.DictationService.Audio:input_type -> codefoundry.v1.DictationAudioFrame
-	29, // 33: codefoundry.v1.DictationService.MicDenied:input_type -> codefoundry.v1.DictationMicDeniedRequest
-	31, // 34: codefoundry.v1.DictationService.Accessibility:input_type -> codefoundry.v1.DictationAccessibilityRequest
-	33, // 35: codefoundry.v1.DictationService.Inputs:input_type -> codefoundry.v1.DictationInputsRequest
-	35, // 36: codefoundry.v1.DictationService.ComposerTarget:input_type -> codefoundry.v1.DictationComposerTargetRequest
-	38, // 37: codefoundry.v1.DictationService.WatchVocabulary:input_type -> codefoundry.v1.WatchDictationVocabularyRequest
-	40, // 38: codefoundry.v1.DictationService.AddTerm:input_type -> codefoundry.v1.AddDictationTermRequest
-	42, // 39: codefoundry.v1.DictationService.EditTerm:input_type -> codefoundry.v1.EditDictationTermRequest
-	44, // 40: codefoundry.v1.DictationService.RemoveTerm:input_type -> codefoundry.v1.RemoveDictationTermRequest
-	3,  // 41: codefoundry.v1.DictationService.Watch:output_type -> codefoundry.v1.DictationSnapshot
-	13, // 42: codefoundry.v1.DictationService.Download:output_type -> codefoundry.v1.DownloadDictationModelResponse
-	15, // 43: codefoundry.v1.DictationService.CancelDownload:output_type -> codefoundry.v1.CancelDictationDownloadResponse
-	17, // 44: codefoundry.v1.DictationService.RemoveModel:output_type -> codefoundry.v1.RemoveDictationModelResponse
-	19, // 45: codefoundry.v1.DictationService.Start:output_type -> codefoundry.v1.StartDictationResponse
-	21, // 46: codefoundry.v1.DictationService.Stop:output_type -> codefoundry.v1.StopDictationResponse
-	23, // 47: codefoundry.v1.DictationService.Session:output_type -> codefoundry.v1.DictationSessionEvent
-	28, // 48: codefoundry.v1.DictationService.Audio:output_type -> codefoundry.v1.DictationAudioResponse
-	30, // 49: codefoundry.v1.DictationService.MicDenied:output_type -> codefoundry.v1.DictationMicDeniedResponse
-	32, // 50: codefoundry.v1.DictationService.Accessibility:output_type -> codefoundry.v1.DictationAccessibilityResponse
-	34, // 51: codefoundry.v1.DictationService.Inputs:output_type -> codefoundry.v1.DictationInputsResponse
-	36, // 52: codefoundry.v1.DictationService.ComposerTarget:output_type -> codefoundry.v1.DictationComposerTargetResponse
-	39, // 53: codefoundry.v1.DictationService.WatchVocabulary:output_type -> codefoundry.v1.DictationVocabulary
-	41, // 54: codefoundry.v1.DictationService.AddTerm:output_type -> codefoundry.v1.AddDictationTermResponse
-	43, // 55: codefoundry.v1.DictationService.EditTerm:output_type -> codefoundry.v1.EditDictationTermResponse
-	45, // 56: codefoundry.v1.DictationService.RemoveTerm:output_type -> codefoundry.v1.RemoveDictationTermResponse
-	41, // [41:57] is the sub-list for method output_type
-	25, // [25:41] is the sub-list for method input_type
-	25, // [25:25] is the sub-list for extension type_name
-	25, // [25:25] is the sub-list for extension extendee
-	0,  // [0:25] is the sub-list for field type_name
+	46, // 25: codefoundry.v1.LearnDictationCorrectionsRequest.corrections:type_name -> codefoundry.v1.DictationCorrection
+	37, // 26: codefoundry.v1.LearnedDictationTerm.before:type_name -> codefoundry.v1.DictationTerm
+	48, // 27: codefoundry.v1.LearnDictationCorrectionsResponse.learned:type_name -> codefoundry.v1.LearnedDictationTerm
+	2,  // 28: codefoundry.v1.DictationService.Watch:input_type -> codefoundry.v1.WatchDictationRequest
+	12, // 29: codefoundry.v1.DictationService.Download:input_type -> codefoundry.v1.DownloadDictationModelRequest
+	14, // 30: codefoundry.v1.DictationService.CancelDownload:input_type -> codefoundry.v1.CancelDictationDownloadRequest
+	16, // 31: codefoundry.v1.DictationService.RemoveModel:input_type -> codefoundry.v1.RemoveDictationModelRequest
+	18, // 32: codefoundry.v1.DictationService.Start:input_type -> codefoundry.v1.StartDictationRequest
+	20, // 33: codefoundry.v1.DictationService.Stop:input_type -> codefoundry.v1.StopDictationRequest
+	22, // 34: codefoundry.v1.DictationService.Session:input_type -> codefoundry.v1.DictationSessionRequest
+	27, // 35: codefoundry.v1.DictationService.Audio:input_type -> codefoundry.v1.DictationAudioFrame
+	29, // 36: codefoundry.v1.DictationService.MicDenied:input_type -> codefoundry.v1.DictationMicDeniedRequest
+	31, // 37: codefoundry.v1.DictationService.Accessibility:input_type -> codefoundry.v1.DictationAccessibilityRequest
+	33, // 38: codefoundry.v1.DictationService.Inputs:input_type -> codefoundry.v1.DictationInputsRequest
+	35, // 39: codefoundry.v1.DictationService.ComposerTarget:input_type -> codefoundry.v1.DictationComposerTargetRequest
+	38, // 40: codefoundry.v1.DictationService.WatchVocabulary:input_type -> codefoundry.v1.WatchDictationVocabularyRequest
+	40, // 41: codefoundry.v1.DictationService.AddTerm:input_type -> codefoundry.v1.AddDictationTermRequest
+	42, // 42: codefoundry.v1.DictationService.EditTerm:input_type -> codefoundry.v1.EditDictationTermRequest
+	44, // 43: codefoundry.v1.DictationService.RemoveTerm:input_type -> codefoundry.v1.RemoveDictationTermRequest
+	47, // 44: codefoundry.v1.DictationService.LearnCorrections:input_type -> codefoundry.v1.LearnDictationCorrectionsRequest
+	3,  // 45: codefoundry.v1.DictationService.Watch:output_type -> codefoundry.v1.DictationSnapshot
+	13, // 46: codefoundry.v1.DictationService.Download:output_type -> codefoundry.v1.DownloadDictationModelResponse
+	15, // 47: codefoundry.v1.DictationService.CancelDownload:output_type -> codefoundry.v1.CancelDictationDownloadResponse
+	17, // 48: codefoundry.v1.DictationService.RemoveModel:output_type -> codefoundry.v1.RemoveDictationModelResponse
+	19, // 49: codefoundry.v1.DictationService.Start:output_type -> codefoundry.v1.StartDictationResponse
+	21, // 50: codefoundry.v1.DictationService.Stop:output_type -> codefoundry.v1.StopDictationResponse
+	23, // 51: codefoundry.v1.DictationService.Session:output_type -> codefoundry.v1.DictationSessionEvent
+	28, // 52: codefoundry.v1.DictationService.Audio:output_type -> codefoundry.v1.DictationAudioResponse
+	30, // 53: codefoundry.v1.DictationService.MicDenied:output_type -> codefoundry.v1.DictationMicDeniedResponse
+	32, // 54: codefoundry.v1.DictationService.Accessibility:output_type -> codefoundry.v1.DictationAccessibilityResponse
+	34, // 55: codefoundry.v1.DictationService.Inputs:output_type -> codefoundry.v1.DictationInputsResponse
+	36, // 56: codefoundry.v1.DictationService.ComposerTarget:output_type -> codefoundry.v1.DictationComposerTargetResponse
+	39, // 57: codefoundry.v1.DictationService.WatchVocabulary:output_type -> codefoundry.v1.DictationVocabulary
+	41, // 58: codefoundry.v1.DictationService.AddTerm:output_type -> codefoundry.v1.AddDictationTermResponse
+	43, // 59: codefoundry.v1.DictationService.EditTerm:output_type -> codefoundry.v1.EditDictationTermResponse
+	45, // 60: codefoundry.v1.DictationService.RemoveTerm:output_type -> codefoundry.v1.RemoveDictationTermResponse
+	49, // 61: codefoundry.v1.DictationService.LearnCorrections:output_type -> codefoundry.v1.LearnDictationCorrectionsResponse
+	45, // [45:62] is the sub-list for method output_type
+	28, // [28:45] is the sub-list for method input_type
+	28, // [28:28] is the sub-list for extension type_name
+	28, // [28:28] is the sub-list for extension extendee
+	0,  // [0:28] is the sub-list for field type_name
 }
 
 func init() { file_codefoundry_v1_dictation_proto_init() }
@@ -2925,7 +3143,7 @@ func file_codefoundry_v1_dictation_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_codefoundry_v1_dictation_proto_rawDesc), len(file_codefoundry_v1_dictation_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   44,
+			NumMessages:   48,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

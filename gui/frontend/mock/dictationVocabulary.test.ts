@@ -3,6 +3,7 @@ import { create } from "@bufbuild/protobuf";
 import { ConnectError } from "@connectrpc/connect";
 import { expect, it } from "vitest";
 import { CallOrigin, UiContextSchema } from "../src/gen/codefoundry/v1/command_pb";
+import { DictationCorrectionSchema } from "../src/gen/codefoundry/v1/dictation_pb";
 import { World } from "./world";
 
 const REFUSED = {
@@ -36,4 +37,25 @@ it("keeps the word list as the daemon does, and says no word of it", async () =>
   expect(await run("add", { term: "?!" })).toBe("this cannot be in the vocabulary: a term needs a letter or a digit");
   expect(await run("remove", { term: "Kubectl" })).toBe("removed from the dictation vocabulary");
   expect(world.vocabulary.list().terms).toEqual([{ spelling: "Wails", misheard: [], learned: false }]);
+});
+
+it("learns a corrected name with its misheard form, but not again once it was removed", async () => {
+  const world = new World();
+  world.settings.update({ "dictation.enabled": "true" });
+  const learn = (written: string, edited: string) => world.vocabulary.learn([create(DictationCorrectionSchema, { written, edited })]);
+  const fix = ["Ask koval chick today.", "Ask Kowalczyk today."] as const;
+
+  expect(learn("Ask her today.", "Ask him today.")).toEqual([]);
+  expect(learn(...fix)).toEqual([{ spelling: "Kowalczyk" }]);
+  expect(world.vocabulary.list().terms).toEqual([{ spelling: "Kowalczyk", misheard: ["koval chick"], learned: true }]);
+  expect(learn(...fix)).toEqual([]);
+  expect(learn("Ask koval check today.", fix[1])).toEqual([{ spelling: "Kowalczyk", before: { spelling: "Kowalczyk", misheard: ["koval chick"], learned: true } }]);
+
+  expect(learn("Ask Zofia today.", "Ask Zofie today.")).toEqual([{ spelling: "Zofie" }]);
+  expect(world.vocabulary.list().terms?.[0]).toEqual({ spelling: "Zofie", misheard: [], learned: true });
+
+  await world.invoke("dictation.vocabulary.remove", create(UiContextSchema, { origin: CallOrigin.CLI }), { term: "kowalczyk" });
+  expect(learn(...fix)).toEqual([]);
+  world.settings.update({ "dictation.learn_corrections": "false" });
+  expect(learn("Ask Marcus Webb.", "Ask Mareks Webb.")).toEqual([]);
 });

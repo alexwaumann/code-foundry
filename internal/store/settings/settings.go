@@ -106,6 +106,8 @@ type Dictation struct {
 	SpokenFormatting bool
 	// ProjectNames primes Whisper with a few names of the project dictated into.
 	ProjectNames bool
+	// LearnCorrections adds the spelling of a word the user fixed in a composer to the vocabulary.
+	LearnCorrections bool
 }
 
 // dictation.hold_key's values.

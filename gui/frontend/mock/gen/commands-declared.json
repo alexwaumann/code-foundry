@@ -306,12 +306,7 @@
       "computed": [
         "when",
         "whyUnavailable"
-      ],
-      "args": {
-        "learned": {
-          "internal": "window"
-        }
-      }
+      ]
     },
     "dictation.vocabulary.edit": {
       "noKeybinding": true,

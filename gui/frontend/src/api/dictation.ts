@@ -11,6 +11,7 @@ import {
   type DictationSnapshot,
   type DictationTerm,
 } from "@/gen/codefoundry/v1/dictation_pb";
+import type { DictationCorrection } from "@/lib/dictatedText";
 import { daemon, type DaemonConnection } from "./endpoint";
 import { HEARTBEAT, type Heartbeat } from "./stream";
 import { ms } from "./timestamp";
@@ -208,6 +209,20 @@ export function toDictationTermView(t: DictationTerm): DictationTermView {
 export async function* watchDictationVocabulary(signal: AbortSignal, conn: DaemonConnection = daemon): AsyncGenerator<DictationTermView[] | Heartbeat> {
   const c = await conn.client(DictationService);
   for await (const v of c.watchVocabulary({}, { signal })) yield v.heartbeat ? HEARTBEAT : v.terms.map(toDictationTermView);
+}
+
+/** What a correction added to the word list, or changed in it. */
+export interface LearnedTermView {
+  spelling: string;
+  /** The term as it was; null for a new one. */
+  before: { spelling: string; misheard: string[] } | null;
+}
+
+/** DictationService.LearnCorrections: the user's edits of dictated text, for the daemon to find the words dictation got wrong. */
+export async function learnDictationCorrections(corrections: readonly DictationCorrection[], conn: DaemonConnection = daemon): Promise<LearnedTermView[]> {
+  const c = await conn.client(DictationService);
+  const { learned } = await c.learnCorrections({ corrections: [...corrections] });
+  return learned.map((l) => ({ spelling: l.spelling, before: l.before ? { spelling: l.before.spelling, misheard: [...l.before.misheard] } : null }));
 }
 
 /** Tells the daemon where a hold in this window goes, for the host's hold key: a composer (available), the text field that has the keyboard (field), or neither. */

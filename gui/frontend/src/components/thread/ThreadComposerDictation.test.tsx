@@ -18,7 +18,7 @@ vi.mock("@/stores/threadActions", async (orig) => {
   };
 });
 
-const { fakeDictation, dictationSnap } = await import("@/test/dictation");
+const { fakeDictation, dictationSnap, typeOver } = await import("@/test/dictation");
 const { useSettingsStore } = await import("@/stores/settings");
 const { useComposeStore } = await import("@/stores/compose");
 const { useCommandsStore } = await import("@/stores/commands");
@@ -50,7 +50,7 @@ const pill = () => screen.findByTestId("dictation-pill");
 
 beforeEach(() => {
   sent.texts = [];
-  useSettingsStore.setState({ snapshot: { values: { "dictation.enabled": "true" }, path: "", revision: 1, loadError: "", issues: [], restartPending: [] } });
+  useSettingsStore.setState({ snapshot: { values: { "dictation.enabled": "true", "dictation.learn_corrections": "true" }, path: "", revision: 1, loadError: "", issues: [], restartPending: [] } });
 });
 afterEach(() => {
   cleanup();
@@ -93,6 +93,29 @@ describe("the thread composer's dictation", () => {
     });
     expect(screen.getByTestId("dictation-mic")).not.toBeNull();
     expect(fakeDictation.calls.at(-1)).toMatch(/^stop dict-\d+ true$/);
+  });
+
+  it("Send hands over what the user corrected in the dictated text, once", async () => {
+    await mount(dictationSnap());
+    fireEvent.click(mic());
+    await pill();
+    act(() => {
+      fakeDictation.phrase("Ask Kovalchik.");
+    });
+    const prompt = screen.getByTestId("composer-input");
+    await vi.waitFor(() => {
+      expect(prompt.textContent).toBe("Ask Kovalchik.");
+    });
+    typeOver(prompt, "Kovalchik", "Kowalczyk");
+    // Not while it is being typed: only a send says the text is as the user wants it.
+    expect(fakeDictation.corrections).toEqual([]);
+    for (const n of [1, 2]) {
+      fireEvent.click(screen.getByTestId("thread-send"));
+      await vi.waitFor(() => {
+        expect(sent.texts).toHaveLength(n);
+      });
+    }
+    expect(fakeDictation.corrections).toEqual([{ written: "Ask Kovalchik.", edited: "Ask Kowalczyk." }]);
   });
 
   it("Send is off in an empty prompt while not listening", async () => {

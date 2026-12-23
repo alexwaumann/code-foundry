@@ -185,6 +185,8 @@ type Prefs struct {
 	PasteLastChord string
 	// ProjectNames is dictation.project_names: Options.Names primes a session.
 	ProjectNames bool
+	// LearnCorrections is dictation.learn_corrections: Learn adds terms.
+	LearnCorrections bool
 }
 
 // Accessibility is what the host reported macOS allows the hold key.

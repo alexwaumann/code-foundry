@@ -7,7 +7,9 @@ spacing of pasted text (gui/paste.go, cfCharBeforeCaret in gui/paste_darwin.go) 
 with_smart_spacing and char_before_caret. What happens to a phrase's text
 (internal/dictate/spoken*.go: spoken formatting and symbols, filler words, repeated words and
 spoken code) ports its English word lists and rules, replacing the vocabulary's misheard forms
-(internal/dictate/vocabulary.go) starts from its dictionary.rs, and what the clean-up model's labels do to
+(internal/dictate/vocabulary.go) starts from its dictionary.rs, learning from corrections
+(internal/dictate/corrections.go, corrections_words.go, sound.go) starts from its correction_pairs.rs
+and correction_terms.rs with their word lists, and what the clean-up model's labels do to
 it (internal/dictate/cleanup, with testdata/tokenizer.json) is a port of its cleanup; the model
 itself is Hex's too, under the Apache License 2.0. The volume ramp behind
 Other audio (gui/duck.go, gui/duck_darwin.go) ports its output ducking. Choosing a microphone

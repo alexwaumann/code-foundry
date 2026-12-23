@@ -81,6 +81,12 @@ service DictationService {
   rpc EditTerm(EditDictationTermRequest) returns (EditDictationTermResponse) {}
   // RemoveTerm takes a term off the list. NotFound when it is not on it.
   rpc RemoveTerm(RemoveDictationTermRequest) returns (RemoveDictationTermResponse) {}
+  // LearnCorrections adds the spellings the user gave words that dictation got wrong in a composer
+  // (docs/notes/dictation-corrections.md). It learns nothing, and says so with an empty answer,
+  // from an edit that is no such correction, for a term the list cannot take, and with
+  // dictation.learn_corrections off. The texts are kept nowhere and are in no log or error.
+  // PermissionDenied for anyone but the app's window.
+  rpc LearnCorrections(LearnDictationCorrectionsRequest) returns (LearnDictationCorrectionsResponse) {}
 }
 
 // DictationState is dictation's state as the settings page and composers show it.
@@ -383,7 +389,8 @@ message DictationTerm {
   // What is written as spelling wherever it stands as whole words, whatever its case. A space in
   // it is also a hyphen. 16 at most.
   repeated string misheard = 2;
-  // It came from a correction. What the user adds or edits by hand is not learned.
+  // It came from a correction (LearnCorrections). What is added or edited by hand is not learned,
+  // so AddTerm and EditTerm ignore it.
   bool learned = 3;
 }
 
@@ -420,3 +427,26 @@ message RemoveDictationTermRequest {
 }
 
 message RemoveDictationTermResponse {}
+
+// DictationCorrection is one dictated text as dictation wrote it and as the user left it.
+message DictationCorrection {
+  string written = 1;
+  // U+FFFC stands for what neither dictation nor the user's keys wrote (a tag, a completion).
+  string edited = 2;
+}
+
+message LearnDictationCorrectionsRequest {
+  // 50 are read at most.
+  repeated DictationCorrection corrections = 1;
+}
+
+// LearnedDictationTerm is one entry that LearnCorrections added or changed.
+message LearnedDictationTerm {
+  string spelling = 1;
+  // The entry as it was, to put back. Unset for a new one.
+  DictationTerm before = 2;
+}
+
+message LearnDictationCorrectionsResponse {
+  repeated LearnedDictationTerm learned = 1;
+}

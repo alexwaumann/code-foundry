@@ -61,11 +61,12 @@ const sounds: SettingFieldView = { ...field, key: "dictation.sounds", title: "So
 const otherAudio: SettingFieldView = { ...field, key: "dictation.other_audio", title: "Other audio", type: "enum", enumValues: ["do-nothing", "lower"], enumLabels: ["Leave as is", "Lower volume"], defaultValue: "do-nothing", dependsOn: field.key };
 const cleanUp: SettingFieldView = { ...field, key: "dictation.clean_up", title: "Clean up what you say", defaultValue: "true", dependsOn: field.key };
 const projectNames: SettingFieldView = { ...field, key: "dictation.project_names", title: "Use project names", defaultValue: "true", dependsOn: field.key };
+const learn: SettingFieldView = { ...field, key: "dictation.learn_corrections", title: "Learn from corrections", defaultValue: "true", dependsOn: field.key };
 const symbols: SettingFieldView = { ...field, key: "dictation.spoken_symbols", title: "Spoken symbols", dependsOn: field.key };
 const formatting: SettingFieldView = { ...field, key: "dictation.spoken_formatting", title: "Spoken formatting", defaultValue: "true", dependsOn: field.key };
 const pasteLast: SettingFieldView = { ...field, key: "keybindings.dictation.paste-last", title: "Paste Last Dictation", type: "keybinding", defaultValue: "alt+shift+v", page: "keybindings", section: "dictation" };
 const section = { id: "dictation", title: "Dictation", description: "Speak into any composer. Transcribed on this Mac with Whisper; audio never leaves it." };
-const schema: SettingsSchemaView = { groups: [], fields: [field, anywhere, holdKey, microphone, sounds, otherAudio, cleanUp, projectNames, handsFree, avoid, symbols, formatting, pasteLast], pages: [{ id: "dictation", title: "Dictation", description: "", sections: [section] }] };
+const schema: SettingsSchemaView = { groups: [], fields: [field, anywhere, holdKey, microphone, sounds, otherAudio, cleanUp, learn, projectNames, handsFree, avoid, symbols, formatting, pasteLast], pages: [{ id: "dictation", title: "Dictation", description: "", sections: [section] }] };
 
 const M1 = { chip: "Apple M1 Pro", memoryBytes: 16 * 2 ** 30, m1Family: true };
 const NO_MODEL = { downloaded: false, sizeBytes: 874_188_075 };
@@ -162,12 +163,12 @@ describe("Settings › Dictation", () => {
     expect(sec.querySelector('[data-setting="keybindings.dictation.paste-last"]')).toBeNull();
   });
 
-  it("Vocabulary stands right before Use project names, and goes with it while dictation is off", async () => {
+  it("Vocabulary stands right before Learn from corrections, and both go while dictation is off", async () => {
     const { sec } = await mount(dictationSnap());
-    const names = () => sec.querySelector('[data-setting="dictation.project_names"]');
-    expect(names()?.previousElementSibling).toBe(within(sec).getByTestId("dictation-vocabulary"));
+    const learning = () => sec.querySelector('[data-setting="dictation.learn_corrections"]');
+    expect(learning()?.previousElementSibling).toBe(within(sec).getByTestId("dictation-vocabulary"));
     await publish(dictationSnap({ enabled: false, state: "disabled" }));
-    expect([names(), within(sec).queryByTestId("dictation-vocabulary")]).toEqual([null, null]);
+    expect([learning(), within(sec).queryByTestId("dictation-vocabulary")]).toEqual([null, null]);
   });
 
   describe("the Microphone row", () => {

@@ -72,10 +72,7 @@ needs three files. For this repository that is ripgrep, libghostty, navguard, bg
 
 ## For the next PRs
 
-* **Corrections (E):** `dictation.vocabulary.add --learned` (the window only) or `Store.AddTerm` with `Learned`: it
-  gets the chip, never respells the user's own entry, and editing it by hand clears the mark. Its settings row goes
-  between the two of this one: give it a schema field before `dictation.project_names` and move the key in
-  `rowsBefore` (`sectionLinks.ts`) to it.
+* **Corrections (E):** done, `docs/notes/dictation-corrections.md`. The `--learned` flag is gone: they have their own call.
 * **Menu bar (F):** "Add to vocabulary…" runs `dictation.vocabulary.add` without a term: one window opens
   Settings › Dictation at the form. Without a window the command says so, so open one first.
 

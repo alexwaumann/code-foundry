@@ -51,6 +51,9 @@ type vocabulary struct {
 	ready *dictate.Vocabulary
 	// err is why the file could not be read; the list is then left as it is on disk.
 	err error
+	// dropped has the spellings and the misheard forms that were taken off by hand since the daemon
+	// started (dropKey): a correction does not bring them back.
+	dropped map[string]bool
 }
 
 // loadVocabularyLocked reads the file. An entry that would be refused now is skipped.
@@ -88,9 +91,10 @@ func (s *Store) Vocabulary() []dictate.Term {
 	return slices.Clone(s.vocab.ready.Terms())
 }
 
-// AddTerm adds t. For a term the list has, however its capitals were written, it adds the misheard
-// forms and takes the new spelling; a learned one never makes the user's own entry learned.
+// AddTerm adds t by hand. For a term the list has, however its capitals were written, it adds the
+// misheard forms and takes the new spelling.
 func (s *Store) AddTerm(t dictate.Term) error {
+	t.Learned = false
 	t, err := cleanTerm(t)
 	if err != nil {
 		return err
@@ -100,12 +104,7 @@ func (s *Store) AddTerm(t dictate.Term) error {
 		if i < 0 {
 			return append(terms, t), check(terms, t, -1)
 		}
-		had := terms[i]
-		if t.Learned {
-			t.Spell = had.Spell
-		}
-		t.Learned = t.Learned && had.Learned
-		t.Misheard = append(slices.Clone(had.Misheard), t.Misheard...)
+		t.Misheard = append(slices.Clone(terms[i].Misheard), t.Misheard...)
 		if t, err = cleanTerm(t); err != nil {
 			return nil, err
 		}
@@ -117,6 +116,7 @@ func (s *Store) AddTerm(t dictate.Term) error {
 // EditTerm puts t in the place of the term spelled spell, whose spelling stays when t has none and
 // whose misheard forms stay with keepMisheard.
 func (s *Store) EditTerm(spell string, t dictate.Term, keepMisheard bool) error {
+	t.Learned = false
 	return s.changeVocabulary(func(terms []dictate.Term) ([]dictate.Term, error) {
 		i := findTerm(terms, spell)
 		if i < 0 {
@@ -151,10 +151,27 @@ func (s *Store) RemoveTerm(spell string) error {
 	})
 }
 
-// changeVocabulary writes what change makes of a copy of the list.
+// changeVocabulary writes what change, made by hand, makes of a copy of the list.
 func (s *Store) changeVocabulary(change func([]dictate.Term) ([]dictate.Term, error)) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	had := s.vocab.ready.Terms()
+	if err := s.changeVocabularyLocked(change); err != nil {
+		return err
+	}
+	if s.vocab.dropped == nil {
+		s.vocab.dropped = map[string]bool{}
+	}
+	for _, key := range dropKeys(had) {
+		s.vocab.dropped[key] = true
+	}
+	for _, key := range dropKeys(s.vocab.ready.Terms()) {
+		delete(s.vocab.dropped, key)
+	}
+	return nil
+}
+
+func (s *Store) changeVocabularyLocked(change func([]dictate.Term) ([]dictate.Term, error)) error {
 	if s.vocab.err != nil {
 		return s.vocab.err
 	}

@@ -463,12 +463,6 @@
           "type": "ARG_TYPE_STRING",
           "description": "What dictation writes instead, found as whole words in any case; repeat it for more (at most 16)",
           "repeatable": true
-        },
-        {
-          "name": "learned",
-          "type": "ARG_TYPE_BOOL",
-          "description": "It comes from a correction",
-          "internal": true
         }
       ]
     },

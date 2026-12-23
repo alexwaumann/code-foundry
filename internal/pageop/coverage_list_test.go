@@ -432,6 +432,7 @@ var private = map[reason]map[string]string{
 		"rpc Dictation.Session":             "the words of a dictation as they are heard, for the composer or the paste that they go to",
 		"topic dictation.SessionEvent":      "as Dictation.Session",
 		"rpc Dictation.WatchVocabulary":     "the user's word list for dictation: names of the people and things they work with",
+		"rpc Dictation.LearnCorrections":    "it answers the window with what a dictated text taught, words of that list",
 		"topic dictation.VocabularyChanged": "as Dictation.WatchVocabulary",
 	},
 	windowState: {

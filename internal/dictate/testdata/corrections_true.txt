@@ -1,0 +1,129 @@
+# What dictation wrote | what the user made of it | the term that is learned, with its misheard form
+# when it gets one, or "missed: " and the term that is not. In every line the user corrected a
+# misheard word, so a term is right to learn.
+Ask Kovalchik about the release. | Ask Kowalczyk about the release. | Kowalczyk
+Run cube cuttle get pods first. | Run kubectl get pods first. | kubectl = cube cuttle
+The kube control command hangs. | The kubectl command hangs. | kubectl = kube control
+Then cubectl apply it. | Then kubectl apply it. | kubectl = cubectl
+We ship it with whales on the Mac. | We ship it with Wails on the Mac. | Wails
+Use cloud code for this. | Use Claude Code for this. | Claude
+Ask cloud to write the tests. | Ask Claude to write the tests. | Claude
+I asked clawed about it. | I asked Claude about it. | Claude
+please talk to rowan ak tomorrow | please talk to Raunak tomorrow | Raunak = rowan ak
+The store is in zoo stand now. | The store is in zustand now. | zustand = zoo stand
+The store is in Zustant now. | The store is in Zustand now. | Zustand
+We moved the database to super base last week. | We moved the database to Supabase last week. | Supabase = super base
+Deploy the preview on Versel tonight. | Deploy the preview on Vercel tonight. | Vercel
+Send it to Raghu Nathan for review. | Send it to Raghunathan for review. | Raghunathan
+Meet Shavon at noon. | Meet Siobhan at noon. | missed: Siobhan
+Open it in ghosty and try again. | Open it in Ghostty and try again. | Ghostty
+Open it in ghost tea and try again. | Open it in Ghostty and try again. | Ghostty = ghost tea
+The mock jen step failed. | The mockgen step failed. | mockgen = mock jen
+Search it with rip grep. | Search it with ripgrep. | ripgrep = rip grep
+Search it with rib grep. | Search it with ripgrep. | ripgrep = rib grep
+The pods run on cooper netties. | The pods run on Kubernetes. | Kubernetes = cooper netties
+Put engine x in front of it. | Put nginx in front of it. | nginx = engine x
+Ask Mr. Win about the contract. | Ask Mr. Nguyen about the contract. | Nguyen
+The invite goes to Anika Kovalchik. | The invite goes to Anika Kowalczyk. | Kowalczyk
+Hi Jon, I talked to Catherine today. | Hi Jon, I talked to Kathryn today. | missed: Kathryn
+Hi Jon, I talked to Steven today. | Hi Jon, I talked to Stephen today. | missed: Stephen
+Give it to Marc for the review. | Give it to Mark for the review. | Mark
+Give it to Bryan for the review. | Give it to Brian for the review. | Brian
+Give it to Eric for the review. | Give it to Erik for the review. | Erik
+The design comes from Schmitt. | The design comes from Schmidt. | missed: Schmidt
+The design comes from Stefani. | The design comes from Stephanie. | Stephanie
+Tell Joaquin that Wakeen is here. | Tell Joaquin that Joaquin is here. | Joaquin
+Ping Sasha and Oleksander. | Ping Sasha and Oleksandr. | Oleksandr
+Pay the invoice from Lufthanser. | Pay the invoice from Lufthansa. | missed: Lufthansa
+Then vee test finds it. | Then vitest finds it. | vitest = vee test
+We render it with ex term. | We render it with xterm. | xterm = ex term
+Start the demon with lib ghosty. | Start the demon with libghostty. | libghostty = lib ghosty
+Is duck db fast enough? | Is DuckDB fast enough? | DuckDB = duck db
+Move the cache to reddis. | Move the cache to Redis. | Redis = reddis
+The meeting with Akeem moved. | The meeting with Hakeem moved. | missed: Hakeem
+Book a table at Cafe Muller. | Book a table at Cafe Müller. | missed: Müller
+Write to Jurgen about it. | Write to Jürgen about it. | Jürgen
+Our office in Wroclove is closed. | Our office in Wrocław is closed. | missed: Wrocław
+The talk by Djikstra was great. | The talk by Dijkstra was great. | missed: Dijkstra
+The talk by Dykstra was great. | The talk by Dijkstra was great. | Dijkstra
+I use neo vim for that. | I use Neovim for that. | Neovim
+Ask Preetha for the numbers. | Ask Pritha for the numbers. | Pritha
+We should ask Zavier. | We should ask Xavier. | Xavier
+Add the teller wind classes. | Add the Tailwind classes. | Tailwind = teller wind
+The bug is in type orm. | The bug is in typeorm. | typeorm = type orm
+Read the seller E docs. | Read the Celery docs. | missed: Celery
+The flow bite components look old. | The Flowbite components look old. | missed: Flowbite
+Our customer is Bosh. | Our customer is Bosch. | Bosch
+Our customer is Porsha in Stuttgart. | Our customer is Porsche in Stuttgart. | Porsche
+Check with Mohamed about the lease. | Check with Muhammad about the lease. | missed: Muhammad
+Check with Sean about the lease. | Check with Shaun about the lease. | Shaun
+The patch is from Lynus. | The patch is from Linus. | Linus
+Let us try fast a p i here. | Let us try FastAPI here. | FastAPI
+Ask Agnieshka for the deck. | Ask Agnieszka for the deck. | Agnieszka
+The report from Sigrun is late. | The report from Sigrún is late. | Sigrún
+Can you ping Dimitri? | Can you ping Dmitri? | missed: Dmitri
+Can you ping Yusuf and Hussein? | Can you ping Yousef and Hussein? | missed: Yousef
+Our lawyer is Ms. Okonko. | Our lawyer is Ms. Okonkwo. | Okonkwo
+Our lawyer is Ms. O'Conkwo. | Our lawyer is Ms. Okonkwo. | Okonkwo = O'Conkwo
+I had lunch with Gwen Le. | I had lunch with Nguyen Le. | missed: Nguyen
+We hired Philippa Greenburg. | We hired Philippa Greenberg. | Greenberg
+We hired Isabelle. | We hired Isobel. | Isobel
+The build uses bun and turbo pack. | The build uses bun and Turbopack. | missed: Turbopack
+The build uses es build. | The build uses esbuild. | esbuild
+Use pie dantic for that. | Use pydantic for that. | pydantic = pie dantic
+Use pedantic for that. | Use pydantic for that. | pydantic
+Run it through pie test. | Run it through pytest. | pytest
+Run it through pi test. | Run it through pytest. | pytest = pi test
+We pay for data dog. | We pay for Datadog. | Datadog
+We track it in linier. | We track it in Linear. | Linear
+The proxy is on boy. | The proxy is Envoy. | missed: Envoy
+We use tail wind for styling. | We use Tailwind for styling. | Tailwind
+The cluster runs on tail scale. | The cluster runs on Tailscale. | Tailscale
+We log to Graphana. | We log to Grafana. | Grafana
+Install it with home brew. | Install it with Homebrew. | Homebrew
+Send the trace to open telemetry. | Send the trace to OpenTelemetry. | missed: OpenTelemetry
+Is the q drant index ready? | Is the qdrant index ready? | qdrant
+Is the quadrant index ready? | Is the Qdrant index ready? | Qdrant
+It broke in lib get to. | It broke in libgit2. | missed: libgit2
+Open the t mux session. | Open the tmux session. | tmux
+Start a tea mux session. | Start a tmux session. | tmux = tea mux
+We use sequel light in the app. | We use SQLite in the app. | SQLite = sequel light
+The client is Volks Wagon. | The client is Volkswagen. | Volkswagen
+The office is near Sharlottenburg. | The office is near Charlottenburg. | Charlottenburg
+We flew over Reykavik. | We flew over Reykjavik. | missed: Reykjavik
+Dinner is at Kroytzberg. | Dinner is at Kreuzberg. | missed: Kreuzberg
+Read the paper by Lamport and Lynn. | Read the paper by Lamport and Lynch. | missed: Lynch
+Sync the notes to obsidion. | Sync the notes to Obsidian. | Obsidian = obsidion
+Then code foundary opens. | Then Code Foundry opens. | missed: Foundry
+The tool is called at Lassian. | The tool is called Atlassian. | Atlassian
+We signed with Accenture and Capgemeni. | We signed with Accenture and Capgemini. | Capgemini
+Ask Prea to join. | Ask Priya to join. | missed: Priya
+Ask Pria to join. | Ask Priya to join. | Priya
+Ask Kiera to join. | Ask Ciara to join. | missed: Ciara
+Ask Leah to join. | Ask Lia to join. | missed: Lia
+Ask Jeff to join. | Ask Geoff to join. | missed: Geoff
+Ask Allen to join. | Ask Alan to join. | missed: Alan
+Ask Kris to join. | Ask Chris to join. | missed: Chris
+Ask Vicram to join. | Ask Vikram to join. | Vikram
+Ask Shreya and Anand. | Ask Shreya and Anant. | missed: Anant
+The Zig port uses g hosty. | The Zig port uses ghostty. | ghostty = g hosty
+Ask Bartosh about the build. | Ask Bartosz about the build. | Bartosz
+Ask Zbigneev about the build. | Ask Zbigniew about the build. | missed: Zbigniew
+We hired Oluwashane and Chidi. | We hired Oluwaseun and Chidi. | Oluwaseun
+The vendor is Dasso Systems. | The vendor is Dassault Systems. | missed: Dassault
+Set it up with ansable. | Set it up with Ansible. | Ansible = ansable
+Run turbo repo for it. | Run Turborepo for it. | missed: Turborepo
+Use mermade for the chart. | Use Mermaid for the chart. | Mermaid = mermade
+Try the clued desktop app. | Try the Claude desktop app. | missed: Claude
+Then open code runs it. | Then opencode runs it. | opencode
+The docs are in Doxy Gen. | The docs are in Doxygen. | missed: Doxygen
+Ask Xiao Ming. | Ask Xiaoming. | missed: Xiaoming
+Ask Shao Ming about the logs. | Ask Xiaoming about the logs. | missed: Xiaoming
+We deploy with argo cd. | We deploy with ArgoCD. | ArgoCD = argo cd
+The font is Jet Brains Mono. | The font is JetBrains Mono. | JetBrains
+Send it to Mr. Fitzgerold. | Send it to Mr. Fitzgerald. | Fitzgerald
+Our intern is Beatrix. | Our intern is Beatriks. | Beatriks
+Use web kit for that. | Use WebKit for that. | WebKit
+push it to github | push it to GitHub | GitHub
+Dinner with Marcus tonight. | Dinner with Markus tonight. | Markus
+Test it on the ipad. | Test it on the iPad. | iPad

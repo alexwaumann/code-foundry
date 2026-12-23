@@ -12,7 +12,9 @@ import { findTrigger, LEAF_CHAR, type TriggerChar } from "@/lib/completion";
 import { phraseAtCaret } from "@/lib/dictation";
 import { spacedAtCaret } from "@/lib/droppedPaths";
 import { chipInsertText, chipToken, parseLine, parsePrompt, proseOf, serializePrompt, type PromptPiece, type PromptTag } from "@/lib/prompt";
+import { keepDictated, keptDictated, type DictationCorrection } from "@/lib/dictatedText";
 import { dictatedSlice } from "./dictatedSlice";
+import { dictatedMeta, DictatedTexts, dictatedTextKey, FOREIGN_TEXT, NOTHING_DICTATED, promptCorrections, saidMeta } from "./dictatedText";
 import { DictationLanding, dictationLandingKey, expireMeta, LANDED_MS, landedMeta, markerMeta } from "./dictationLanding";
 import { TagDraftContext, TAG_NODE, tagAttrs, tagOf } from "./tagContext";
 import { TagLanding, tagLandingKey } from "./tagLanding";
@@ -77,6 +79,8 @@ export interface PromptEditorHandle {
    * leaves the caret after it. Does not take focus. One undo step.
    */
   insertDictated(text: string): void;
+  /** What the user corrected in the dictated phrases (dictatedText.ts). Told once: Send takes the prompt. */
+  takeCorrections(): DictationCorrection[];
   /** Shows or hides the dot after the caret where the next dictated phrase lands. */
   setDictationMarker(on: boolean): void;
 }
@@ -258,7 +262,7 @@ export function PromptEditor({
   );
 
   const editor = useEditor({
-    extensions: [Document, Paragraph, Text, UndoRedo, TagNode, TagLanding, DictationLanding],
+    extensions: [Document, Paragraph, Text, UndoRedo, TagNode, TagLanding, DictationLanding, DictatedTexts],
     content: toDoc(value),
     editable: !disabled,
     editorProps: {
@@ -364,6 +368,7 @@ export function PromptEditor({
     editor
       .chain()
       .setMeta("addToHistory", false)
+      .setMeta(dictatedTextKey, NOTHING_DICTATED)
       .setContent(toDoc(value), { emitUpdate: false })
       .command(({ tr }) => {
         tr.setSelection(TextSelection.atEnd(tr.doc));
@@ -371,6 +376,19 @@ export function PromptEditor({
       })
       .run();
   }, [editor, value]);
+
+  // Which parts were dictated outlives the prompt, as its text does in the draft.
+  const draft = useRef(draftKey);
+  useLayoutEffect(() => {
+    draft.current = draftKey;
+  });
+  useLayoutEffect(() => {
+    const kept = keptDictated(draft.current, shown.current);
+    if (kept.length > 0) editor.view.dispatch(editor.state.tr.setMeta(dictatedTextKey, dictatedMeta(kept)));
+    return () => {
+      keepDictated(draft.current, shown.current, dictatedTextKey.getState(editor.state) ?? []);
+    };
+  }, [editor]);
 
   useImperativeHandle(
     handleRef,
@@ -482,6 +500,7 @@ export function PromptEditor({
             .chain()
             .focus()
             .insertContentAt({ from: sel.from, to: sel.to }, { type: "text", text: insert })
+            .setMeta(dictatedTextKey, FOREIGN_TEXT)
             .setTextSelection(sel.from + insert.length)
             .scrollIntoView()
             .run();
@@ -497,6 +516,7 @@ export function PromptEditor({
           if (insert === "") return;
           const at = Date.now();
           const tr = state.tr.replace(sel.from, sel.to, dictatedSlice(state.schema, insert));
+          tr.setMeta(dictatedTextKey, saidMeta(insert));
           const end = tr.mapping.map(sel.to);
           tr.setSelection(TextSelection.create(tr.doc, end));
           // A phrase that is only a line break has nothing to tint.
@@ -507,6 +527,12 @@ export function PromptEditor({
           setTimeout(() => {
             if (!editor.isDestroyed) editor.view.dispatch(editor.state.tr.setMeta(dictationLandingKey, expireMeta(at)));
           }, LANDED_MS + 100);
+        },
+        takeCorrections: () => {
+          if (editor.isDestroyed) return [];
+          const corrections = promptCorrections(editor.state);
+          editor.view.dispatch(editor.state.tr.setMeta(dictatedTextKey, NOTHING_DICTATED));
+          return corrections;
         },
         setDictationMarker: (on) => {
           if (editor.isDestroyed || dictationLandingKey.getState(editor.state)?.marker === on) return;
@@ -520,6 +546,7 @@ export function PromptEditor({
             .chain()
             .focus()
             .insertContentAt(range, { type: "text", text: spaced ? text : `${text} ` })
+            .setMeta(dictatedTextKey, FOREIGN_TEXT)
             .setTextSelection(range.from + text.length + 1)
             .scrollIntoView()
             .run();

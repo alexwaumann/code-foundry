@@ -314,6 +314,7 @@ const (
 	KeyDictationSpokenSymbols    = "dictation.spoken_symbols"
 	KeyDictationSpokenFormatting = "dictation.spoken_formatting"
 	KeyDictationProjectNames     = "dictation.project_names"
+	KeyDictationLearnCorrections = "dictation.learn_corrections"
 	KeyEmberModel                = "ember.model"
 	KeyEmberEffort               = "ember.effort"
 	KeyEmberWorkerModels         = "ember.worker_models"
@@ -712,6 +713,12 @@ var staticFields = slices.Concat([]Field{
 		bind:        func(s *Settings) any { return &s.Dictation.CleanUp },
 	},
 	// The word list stands above it: the dictation store's, not a setting.
+	{
+		Key: KeyDictationLearnCorrections, Group: GroupDictation, Page: PageDictation, Section: "dictation", DependsOn: KeyDictationEnabled, Type: Bool, Title: "Learn from corrections",
+		Description: "When you fix a word it got wrong in a Code Foundry composer and send, remember the spelling.",
+		Default:     "true",
+		bind:        func(s *Settings) any { return &s.Dictation.LearnCorrections },
+	},
 	{
 		Key: KeyDictationProjectNames, Group: GroupDictation, Page: PageDictation, Section: "dictation", DependsOn: KeyDictationEnabled, Type: Bool, Title: "Use project names",
 		Description: "Expects the names in the branches, files and thread titles of the project you’re in.",

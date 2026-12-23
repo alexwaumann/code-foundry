@@ -62,11 +62,7 @@ func TestVocabularyChanges(t *testing.T) {
 			append(slices.Clone(had), term{Spell: "Rust", Misheard: forms("rust")}), nil},
 		{"add to a term", add(term{Spell: "KubeCtl", Misheard: forms("cube cuddle", "Cube Control")}),
 			terms{{Spell: "KubeCtl", Misheard: forms("cube control", "cube cuddle")}, had[1]}, nil},
-		{"learn a form of the user's own term", add(term{Spell: "Kubectl", Misheard: forms("cube cuddle"), Learned: true}),
-			terms{{Spell: "kubectl", Misheard: forms("cube control", "cube cuddle")}, had[1]}, nil},
-		{"learn a form of a learned one", add(term{Spell: "Wails", Misheard: forms("wales"), Learned: true}),
-			terms{had[0], {Spell: "Wails", Misheard: forms("whales", "wales"), Learned: true}}, nil},
-		{"adding a learned one makes it the user's", add(term{Spell: "Wails"}),
+		{"adding a learned one makes it the user's", add(term{Spell: "Wails", Learned: true}),
 			terms{had[0], {Spell: "Wails", Misheard: forms("whales")}}, nil},
 		{"a form of another", add(term{Spell: "Cuddle", Misheard: forms("cube-control")}), nil, dictation.ErrTermTaken},
 		{"a form that is another", add(term{Spell: "tmux", Misheard: forms("wails")}), nil, dictation.ErrTermTaken},
@@ -100,12 +96,8 @@ func TestVocabularyChanges(t *testing.T) {
 					o.Vocabulary, o.Log = file, slog.New(slog.NewTextHandler(&log, &slog.HandlerOptions{Level: slog.LevelDebug}))
 				}})
 			}
+			saveVocabulary(t, file, had)
 			h := open()
-			for _, x := range had {
-				if err := h.store.AddTerm(x); err != nil {
-					t.Fatal(err)
-				}
-			}
 			changes := bus.Subscribe[dictation.VocabularyChanged](h.bus, 16)
 			err := tt.do(h.store)
 			if !errors.Is(err, tt.err) {
@@ -160,15 +152,23 @@ func vocabularyOf(n int) terms {
 
 func writeVocabulary(t *testing.T, list terms) string {
 	t.Helper()
+	file := filepath.Join(t.TempDir(), "vocabulary.json")
+	saveVocabulary(t, file, list)
+	return file
+}
+
+func saveVocabulary(t *testing.T, file string, list terms) {
+	t.Helper()
 	b, err := json.Marshal(map[string]any{"terms": list})
+	if err == nil {
+		err = os.MkdirAll(filepath.Dir(file), 0o700)
+	}
+	if err == nil {
+		err = os.WriteFile(file, b, 0o600)
+	}
 	if err != nil {
 		t.Fatal(err)
 	}
-	file := filepath.Join(t.TempDir(), "vocabulary.json")
-	if err := os.WriteFile(file, b, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	return file
 }
 
 // What the file has and could not be added is left out, and a file that is none is left alone.

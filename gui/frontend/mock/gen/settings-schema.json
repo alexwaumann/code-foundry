@@ -742,6 +742,17 @@
       "dependsOn": "dictation.enabled"
     },
     {
+      "key": "dictation.learn_corrections",
+      "title": "Learn from corrections",
+      "description": "When you fix a word it got wrong in a Code Foundry composer and send, remember the spelling.",
+      "group": "dictation",
+      "type": "SETTING_TYPE_BOOL",
+      "defaultValue": "true",
+      "page": "dictation",
+      "section": "dictation",
+      "dependsOn": "dictation.enabled"
+    },
+    {
       "key": "dictation.project_names",
       "title": "Use project names",
       "description": "Expects the names in the branches, files and thread titles of the project you’re in.",

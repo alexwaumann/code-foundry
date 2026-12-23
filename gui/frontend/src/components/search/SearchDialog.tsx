@@ -4,14 +4,15 @@ import type { SearchEntryView } from "@/api/search";
 import { errorMessage } from "@/api/stream";
 import { DictationMic } from "@/components/compose/DictationMic";
 import { useComposerDictation } from "@/components/compose/useComposerDictation";
+import { useDictatedField } from "@/components/compose/useDictatedField";
 import { RadioGroup, RadioGroupChoice } from "@/components/ui/radio-group";
 import { chordFromEvent } from "@/keys/chord";
 import { openingSelection, unseenCue, unseenToRestore, type SearchModeId, type SearchSession } from "@/lib/agentSearch";
-import { phraseAtCaret, phraseOnOneLine } from "@/lib/dictation";
 import { imeKeyDown } from "@/lib/ime";
 import { clearSearches, forgetSearch, startAgent } from "@/stores/agentSearch";
 import { useDictateChord } from "@/stores/commands";
 import { toggleDictation } from "@/stores/dictation";
+import { learnCorrections } from "@/stores/dictationLearning";
 import { clearSearchTarget, dropSearchSession, lastSearchMode, pendingSearchStart, saveSearchSession, searchSessionAt, searchTarget, setSearchMode, trackSearchStart } from "@/stores/searchDialog";
 import type { SearchDialogApi, SearchModeProps } from "./types";
 import { SEARCH_MODES, type SearchMode } from "./modes";
@@ -165,6 +166,9 @@ export function SearchDialog({
     if (q.trim() === "") setShown(null);
   }, []);
 
+  const field = useDictatedField(inputRef, { draft: "search-dialog", text: query, setText: editQuery, oneLine: true });
+  const { takeCorrections } = field;
+
   const changeMode = useCallback((m: SearchModeId) => {
     setModeId(m);
     setSearchMode(m);
@@ -202,6 +206,7 @@ export function SearchDialog({
     (question: string) => {
       const q = question.trim();
       if (q === "") return;
+      learnCorrections(takeCorrections());
       setModeId("agent");
       setSearchMode("agent");
       setStarting(true);
@@ -210,7 +215,7 @@ export function SearchDialog({
       trackSearchStart(q, result);
       awaitStart(result);
     },
-    [awaitStart],
+    [awaitStart, takeCorrections],
   );
 
   // Reopened while the question it closed on was still starting: that start, not a second.
@@ -269,20 +274,7 @@ export function SearchDialog({
 
   // Dictation into the field: the composer's mic and pill, and a chord bound to
   // dictation.toggle (none by default) while the dialog is open.
-  const insert = useCallback((text: string) => {
-    const el = inputRef.current;
-    if (!el) return;
-    const v = el.value;
-    const s = el.selectionStart ?? v.length;
-    const e = el.selectionEnd ?? s;
-    const piece = phraseAtCaret(phraseOnOneLine(text), v.slice(0, s), v.slice(e));
-    if (piece === "") return;
-    setQuery(v.slice(0, s) + piece + v.slice(e));
-    requestAnimationFrame(() => {
-      el.setSelectionRange(s + piece.length, s + piece.length);
-    });
-  }, []);
-  const dictation = useComposerDictation({ draftKey: "search-dialog", rootRef: headerRef, primary: false, insert });
+  const dictation = useComposerDictation({ draftKey: "search-dialog", rootRef: headerRef, primary: false, insert: field.insert });
   const dictateChord = useDictateChord();
 
   const onKeyDownCapture = (e: React.KeyboardEvent) => {
@@ -357,7 +349,7 @@ export function SearchDialog({
               modes={modes}
               setMode={changeMode}
               query={query}
-              setQuery={editQuery}
+              setQuery={field.edit}
               inputRef={inputRef}
               badges={badges}
               mic={showMic ? <DictationMic dictation={dictation} /> : null}

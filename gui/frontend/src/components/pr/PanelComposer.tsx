@@ -2,12 +2,14 @@ import { Loader2, type LucideIcon } from "lucide-react";
 import { useEffect, useId, useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
 import { DictationMic, DictationNote } from "@/components/compose/DictationMic";
 import { useComposerDictation } from "@/components/compose/useComposerDictation";
+import { useDictatedField } from "@/components/compose/useDictatedField";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Tip } from "@/components/ui/tooltip";
-import { LISTENING_PLACEHOLDER, phraseAtCaret } from "@/lib/dictation";
+import { LISTENING_PLACEHOLDER } from "@/lib/dictation";
 import { cn } from "@/lib/utils";
 import { focusPaneOf } from "@/shell/paneBox";
+import { learnCorrections } from "@/stores/dictationLearning";
 import { composerKeyAction } from "./keys";
 
 /**
@@ -102,30 +104,13 @@ export function PanelComposer({
   const inputId = useId();
   const hintId = useId();
   const rootRef = useRef<HTMLElement>(null);
-  // The latest text and submit: a dictated phrase and Send's wait for it outlive a render.
-  const latest = useRef({ text, onTextChange, onSubmit });
+  // The latest submit: Send's wait for a dictated phrase outlives a render.
+  const latest = useRef(onSubmit);
   useLayoutEffect(() => {
-    latest.current = { text, onTextChange, onSubmit };
+    latest.current = onSubmit;
   });
-  // Where the caret goes once a dictated phrase is in the text.
-  const caretAfter = useRef<number | null>(null);
-  const dictation = useComposerDictation({
-    draftKey: testIds.root,
-    rootRef,
-    primary: false,
-    insert: (phrase) => {
-      const el = ref.current;
-      const value = latest.current.text;
-      const start = el && document.activeElement === el ? el.selectionStart : value.length;
-      const end = el && document.activeElement === el ? el.selectionEnd : value.length;
-      const lineStart = value.lastIndexOf("\n", start - 1) + 1;
-      const nl = value.indexOf("\n", end);
-      const ins = phraseAtCaret(phrase, value.slice(lineStart, start), value.slice(end, nl === -1 ? undefined : nl));
-      if (ins === "") return;
-      caretAfter.current = start + ins.length;
-      latest.current.onTextChange(value.slice(0, start) + ins + value.slice(end));
-    },
-  });
+  const field = useDictatedField(ref, { draft: testIds.root, text, setText: onTextChange });
+  const dictation = useComposerDictation({ draftKey: testIds.root, rootRef, primary: false, insert: field.insert });
 
   // After the menu closes (it does not take focus back to its button for these items).
   useEffect(() => {
@@ -137,9 +122,6 @@ export function PanelComposer({
 
   useLayoutEffect(() => {
     if (ref.current) fitHeight(ref.current);
-    const at = caretAfter.current;
-    caretAfter.current = null;
-    if (at !== null && ref.current && document.activeElement === ref.current) ref.current.setSelectionRange(at, at);
   }, [text]);
 
   /** Closes, handing focus to its pane so the pane's keys keep working. */
@@ -155,7 +137,8 @@ export function PanelComposer({
       await dictation.flush();
       await new Promise((r) => setTimeout(r, 0));
     }
-    if (await latest.current.onSubmit()) close();
+    learnCorrections(field.takeCorrections());
+    if (await latest.current()) close();
   };
 
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -201,7 +184,7 @@ export function PanelComposer({
         className="max-h-[calc(6lh+1rem+2px)] min-h-0 resize-none overflow-y-auto text-body-sm read-only:opacity-70"
         data-testid={testIds.input}
         onChange={(e) => {
-          onTextChange(e.target.value);
+          field.edit(e.target.value);
         }}
         onKeyDown={onKeyDown}
       />

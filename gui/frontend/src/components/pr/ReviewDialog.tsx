@@ -3,15 +3,17 @@ import { useLayoutEffect, useRef, type KeyboardEvent } from "react";
 import type { PullRequestDetailView } from "@/api/gh";
 import { DictationMic, DictationNote } from "@/components/compose/DictationMic";
 import { useComposerDictation } from "@/components/compose/useComposerDictation";
+import { useDictatedField } from "@/components/compose/useDictatedField";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { RadioGroup, RadioGroupChoice } from "@/components/ui/radio-group";
 import { Textarea } from "@/components/ui/textarea";
 import { Tip } from "@/components/ui/tooltip";
-import { LISTENING_PLACEHOLDER, phraseAtCaret } from "@/lib/dictation";
+import { LISTENING_PLACEHOLDER } from "@/lib/dictation";
 import { cn } from "@/lib/utils";
 import { focusPaneOf } from "@/shell/paneBox";
 import { pullRequestKey, usePullRequestDetail, useViewerLogin } from "@/stores/gh";
+import { learnCorrections } from "@/stores/dictationLearning";
 import { submitReview, usePrPanelStore } from "@/stores/prPanel";
 import { clearReviewDraft, closeReviewDialog, reviewDialogShows, setReviewDraft, useReviewDialogStore, type ReviewDraft } from "@/stores/reviewDialog";
 import type { PrRef } from "@/surfaces/pullrequestTarget";
@@ -83,26 +85,15 @@ function ReviewDialogBody({ prRef, detail, viewer }: { prRef: PrRef; detail: Pul
   const pr = detail.pullRequest;
   const field = useRef<HTMLTextAreaElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
-  const caretAfter = useRef<number | null>(null);
   const sending = useRef(false);
-  const dictation = useComposerDictation({
-    draftKey: "pr-review-dialog",
-    rootRef,
-    primary: false,
-    insert: (phrase) => {
-      const el = field.current;
-      const value = useReviewDialogStore.getState().drafts[key]?.text ?? "";
-      const mine = el !== null && document.activeElement === el;
-      const start = mine ? el.selectionStart : value.length;
-      const end = mine ? el.selectionEnd : value.length;
-      const lineStart = value.lastIndexOf("\n", start - 1) + 1;
-      const nl = value.indexOf("\n", end);
-      const ins = phraseAtCaret(phrase, value.slice(lineStart, start), value.slice(end, nl === -1 ? undefined : nl));
-      if (ins === "") return;
-      caretAfter.current = start + ins.length;
-      setReviewDraft(prRef, { text: value.slice(0, start) + ins + value.slice(end) });
+  const dictated = useDictatedField(field, {
+    draft: `pr-review-dialog:${key}`,
+    text,
+    setText: (t) => {
+      setReviewDraft(prRef, { text: t });
     },
   });
+  const dictation = useComposerDictation({ draftKey: "pr-review-dialog", rootRef, primary: false, insert: dictated.insert });
   useLayoutEffect(() => {
     const el = field.current;
     if (el) {
@@ -110,9 +101,6 @@ function ReviewDialogBody({ prRef, detail, viewer }: { prRef: PrRef; detail: Pul
       el.style.height = "auto";
       el.style.height = `${String(el.scrollHeight + el.offsetHeight - el.clientHeight)}px`;
     }
-    const at = caretAfter.current;
-    caretAfter.current = null;
-    if (at !== null && field.current && document.activeElement === field.current) field.current.setSelectionRange(at, at);
   }, [text]);
 
   const submit = async () => {
@@ -126,6 +114,7 @@ function ReviewDialogBody({ prRef, detail, viewer }: { prRef: PrRef; detail: Pul
       }
       const now = useReviewDialogStore.getState().drafts[key] ?? EMPTY;
       if (!canSubmit(now.verdict, now.text) || disabled.includes(now.verdict) || usePrPanelStore.getState().reviewing[key] !== undefined) return;
+      learnCorrections(dictated.takeCorrections());
       const { head } = useReviewDialogStore.getState();
       closeReviewDialog();
       if (await submitReview(prRef, now.verdict, now.text, head)) clearReviewDraft(prRef);
@@ -231,7 +220,7 @@ function ReviewDialogBody({ prRef, detail, viewer }: { prRef: PrRef; detail: Pul
         className="mt-3 max-h-[calc(10lh+1rem+2px)] min-h-0 resize-none overflow-y-auto text-body-sm"
         data-testid="pr-review-dialog-input"
         onChange={(e) => {
-          setReviewDraft(prRef, { text: e.target.value });
+          dictated.edit(e.target.value);
         }}
       />
       <div className="mt-4 flex min-w-0 items-center gap-2">
