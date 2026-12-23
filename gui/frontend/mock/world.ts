@@ -1132,6 +1132,7 @@ export class World {
   });
   readonly vocabulary = new MockVocabulary({
     enabled: () => this.settings.value("dictation.enabled") === "true",
+    learns: () => this.settings.value("dictation.learn_corrections") === "true",
     emit: (name) => this.emitTo({ intent: { case: "showView", value: { name } } }),
     status: () => this.operationResult("dictation.status"),
   });

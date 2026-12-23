@@ -7,6 +7,8 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -40,6 +42,7 @@ func newDictationServer(t *testing.T) (*dictationtest.Launcher, codefoundryv1con
 	st := dictation.New(dictation.Options{
 		Dir: dir, Bus: b, Model: model, Launch: l.Launch, Clock: dictationtest.NewClock(time.Unix(0, 0)),
 		Enabled:  func() bool { return true },
+		Prefs:    func() dictation.Prefs { return dictation.Prefs{LearnCorrections: true} },
 		Hardware: func() dictation.Hardware { return dictation.HardwareOf("Apple M4 Pro", 48<<30) },
 	})
 	t.Cleanup(st.Close)
@@ -314,7 +317,7 @@ func TestDictationVocabulary(t *testing.T) {
 		_, err := c.AddTerm(ctx, connect.NewRequest(&v1.AddDictationTermRequest{Term: term}))
 		return err
 	}
-	wails := &v1.DictationTerm{Spelling: "Wails", Misheard: []string{"whales"}, Learned: true}
+	wails := &v1.DictationTerm{Spelling: "Wails", Misheard: []string{"whales"}}
 	tmux := &v1.DictationTerm{Spelling: "tmux"}
 	next()
 	for _, term := range []*v1.DictationTerm{wails, tmux} {
@@ -353,6 +356,43 @@ func TestDictationVocabulary(t *testing.T) {
 	next(&v1.DictationTerm{Spelling: "Wails 3", Misheard: []string{"whales"}})
 	if err := remove(); connect.CodeOf(err) != connect.CodeNotFound {
 		t.Errorf("remove again: %v", err)
+	}
+}
+
+func TestDictationLearnCorrections(t *testing.T) {
+	_, c := newDictationServer(t)
+	learn := func(as string, texts ...string) ([]*v1.LearnedDictationTerm, error) {
+		req := connect.NewRequest(&v1.LearnDictationCorrectionsRequest{})
+		for i := 0; i < len(texts); i += 2 {
+			req.Msg.Corrections = append(req.Msg.Corrections, &v1.DictationCorrection{Written: texts[i], Edited: texts[i+1]})
+		}
+		if as != "" {
+			req.Header().Set(asThread, as)
+		}
+		res, err := c.LearnCorrections(context.Background(), req)
+		if err != nil {
+			return nil, err
+		}
+		return res.Msg.GetLearned(), nil
+	}
+	heard := []string{"Ask koval chick.", "Ask Kowalczyk.", "See her.", "See him.", "Ask koval check.", "Ask Kowalczyk."}
+	if _, err := learn("s-1", heard...); connect.CodeOf(err) != connect.CodePermissionDenied || strings.Contains(err.Error(), "Koval") {
+		t.Errorf("a thread's process: %v", err)
+	}
+	if got, err := learn("", "See her.", "See him.", "", "", "\ufffc", "x"); err != nil || len(got) > 0 {
+		t.Errorf("ordinary edits: %v %v", got, err)
+	}
+	got, err := learn("", heard...)
+	want := []*v1.LearnedDictationTerm{
+		{Spelling: "Kowalczyk"},
+		{Spelling: "Kowalczyk", Before: &v1.DictationTerm{Spelling: "Kowalczyk", Misheard: []string{"koval chick"}, Learned: true}},
+	}
+	if err != nil || !slices.EqualFunc(got, want, func(a, b *v1.LearnedDictationTerm) bool { return proto.Equal(a, b) }) {
+		t.Errorf("got %v %v, want %v", got, err, want)
+	}
+	many := slices.Repeat([]string{"See her.", "See him."}, maxCorrections)
+	if got, err := learn("", append(many, "Run cube cuttle.", "Run kubectl.")...); err != nil || len(got) > 0 {
+		t.Errorf("past the bound: %v %v", got, err)
 	}
 }
 

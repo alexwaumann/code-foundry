@@ -21,6 +21,7 @@ type DictationVocabulary interface {
 	AddTerm(t dictate.Term) error
 	EditTerm(spell string, t dictate.Term, keepMisheard bool) error
 	RemoveTerm(spell string) error
+	Learn(written, edited string) []dictation.Learned
 }
 
 // WatchVocabulary sends the word list, then again after every change, and heartbeats. Only the app's
@@ -85,6 +86,29 @@ func (h *Dictation) RemoveTerm(_ context.Context, req *connect.Request[v1.Remove
 	return connect.NewResponse(&v1.RemoveDictationTermResponse{}), nil
 }
 
+// maxCorrections bounds what one LearnCorrections call reads: a message has a few dictated texts.
+const maxCorrections = 50
+
+// LearnCorrections learns from the texts the user corrected. It says nothing of why it learned
+// nothing, and only the app's window gets to ask: the answer tells what the list has.
+func (h *Dictation) LearnCorrections(ctx context.Context, req *connect.Request[v1.LearnDictationCorrectionsRequest]) (*connect.Response[v1.LearnDictationCorrectionsResponse], error) {
+	if !capability.CallerFromContext(ctx).Window {
+		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("only the app's window teaches dictation"))
+	}
+	out := &v1.LearnDictationCorrectionsResponse{}
+	texts := req.Msg.GetCorrections()
+	for _, c := range texts[:min(len(texts), maxCorrections)] {
+		for _, l := range h.store.Learn(c.GetWritten(), c.GetEdited()) {
+			learned := &v1.LearnedDictationTerm{Spelling: l.Spell}
+			if l.Before != nil {
+				learned.Before = termToProto(*l.Before)
+			}
+			out.Learned = append(out.Learned, learned)
+		}
+	}
+	return connect.NewResponse(out), nil
+}
+
 func vocabularyError(err error) error {
 	switch {
 	case errors.Is(err, dictation.ErrTermInvalid):
@@ -101,11 +125,15 @@ func vocabularyError(err error) error {
 func vocabularyToProto(terms []dictate.Term) *v1.DictationVocabulary {
 	out := &v1.DictationVocabulary{}
 	for _, t := range slices.Backward(terms) {
-		out.Terms = append(out.Terms, &v1.DictationTerm{Spelling: t.Spell, Misheard: t.Misheard, Learned: t.Learned})
+		out.Terms = append(out.Terms, termToProto(t))
 	}
 	return out
 }
 
+func termToProto(t dictate.Term) *v1.DictationTerm {
+	return &v1.DictationTerm{Spelling: t.Spell, Misheard: t.Misheard, Learned: t.Learned}
+}
+
 func termFromProto(t *v1.DictationTerm) dictate.Term {
-	return dictate.Term{Spell: t.GetSpelling(), Misheard: t.GetMisheard(), Learned: t.GetLearned()}
+	return dictate.Term{Spell: t.GetSpelling(), Misheard: t.GetMisheard()}
 }

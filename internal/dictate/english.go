@@ -23,7 +23,34 @@ func readWordList(path string) wordList {
 
 // has reports whether word, in lower case, is on the list.
 func (l wordList) has(word string) bool {
-	low, high := 0, len(l) // of the lines that may be it: low is where one starts
+	common, proper := l.spelled(word)
+	return common || proper
+}
+
+// spelled reports how word, given in lower case, is on the list: in small letters, with a capital
+// (a name), or both.
+func (l wordList) spelled(word string) (common, proper bool) {
+	for at := l.search(word); at < len(l); {
+		line := l[at:]
+		if i := bytes.IndexByte(line, '\n'); i >= 0 {
+			line = line[:i]
+		}
+		at += len(line) + 1
+		if strings.ToLower(string(line)) != word {
+			break
+		}
+		if string(line) == word {
+			common = true
+		} else {
+			proper = true
+		}
+	}
+	return common, proper
+}
+
+// search is where the first line that is not before word starts, in any case.
+func (l wordList) search(word string) int {
+	low, high := 0, len(l) // of the lines that may be it: each is where one starts
 	for low < high {
 		mid := low + (high-low)/2
 		start := bytes.LastIndexByte(l[low:mid], '\n') + 1 + low
@@ -31,14 +58,11 @@ func (l wordList) has(word string) bool {
 		if i := bytes.IndexByte(l[start:], '\n'); i >= 0 {
 			end = start + i
 		}
-		switch c := strings.Compare(strings.ToLower(string(l[start:end])), word); {
-		case c == 0:
-			return true
-		case c < 0:
-			low = end + 1
-		default:
+		if strings.Compare(strings.ToLower(string(l[start:end])), word) < 0 {
+			low = min(end+1, len(l))
+		} else {
 			high = start
 		}
 	}
-	return false
+	return low
 }

@@ -14,7 +14,7 @@ const { openReviewDialog, useReviewDialogStore } = await import("@/stores/review
 const { takePullRequests } = await import("@/stores/pullRequests");
 const { requestConfirm, useConfirmStore } = await import("@/stores/confirm");
 const { ReviewDialog } = await import("./ReviewDialog");
-const { fakeDictation, dictationSnap } = await import("@/test/dictation");
+const { fakeDictation, dictationSnap, typeOver } = await import("@/test/dictation");
 const { useSettingsStore } = await import("@/stores/settings");
 const { resetDictationForTests, useDictationStore } = await import("@/stores/dictation");
 
@@ -230,7 +230,7 @@ describe("the review dialog's mic", () => {
   });
 
   it("a phrase lands in its text after a space; Escape stops dictating before it cancels", async () => {
-    useSettingsStore.setState({ snapshot: { values: { "dictation.enabled": "true" }, path: "", revision: 1, loadError: "", issues: [], restartPending: [] } });
+    useSettingsStore.setState({ snapshot: { values: { "dictation.enabled": "true", "dictation.learn_corrections": "true" }, path: "", revision: 1, loadError: "", issues: [], restartPending: [] } });
     const snap = dictationSnap();
     fakeDictation.publish(snap);
     show("comment");
@@ -254,5 +254,24 @@ describe("the review dialog's mic", () => {
     expect(dialog()).not.toBeNull();
     fireEvent.keyDown(input(), { key: "Escape" });
     expect(dialog()).toBeNull();
+  });
+
+  it("submitting hands over what the user corrected in the dictated text", async () => {
+    useSettingsStore.setState({ snapshot: { values: { "dictation.enabled": "true", "dictation.learn_corrections": "true" }, path: "", revision: 1, loadError: "", issues: [], restartPending: [] } });
+    fakeDictation.publish(dictationSnap());
+    show("comment");
+    fireEvent.click(await screen.findByTestId("dictation-mic"));
+    await screen.findByTestId("dictation-pill");
+    act(() => {
+      fakeDictation.phrase("Ask Kovalchik.");
+    });
+    await vi.waitFor(() => {
+      expect(input().value).toBe("Ask Kovalchik.");
+    });
+    typeOver(input(), "Kovalchik", "Kowalczyk");
+    fireEvent.keyDown(input(), { key: "Enter", metaKey: true });
+    await vi.waitFor(() => {
+      expect(fakeDictation.corrections).toEqual([{ written: "Ask Kovalchik.", edited: "Ask Kowalczyk." }]);
+    });
   });
 });

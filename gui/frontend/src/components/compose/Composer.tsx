@@ -45,6 +45,7 @@ import {
 } from "@/lib/compose";
 import { skillSources, skillSourcesKey, type TriggerChar } from "@/lib/completion";
 import { LISTENING_PLACEHOLDER } from "@/lib/dictation";
+import { learnCorrections } from "@/stores/dictationLearning";
 import { byName, resolveSet, setName, WORKSPACE_PRIMARY, type ResolvedSet } from "@/lib/projectSet";
 import { NO_PROJECT } from "@/lib/threadRow";
 import { formatAttachmentSize, isReferenced } from "@/lib/prompt";
@@ -457,11 +458,14 @@ function ComposerCard({
       if (!busy && !empty)
         void dictation.flush().then(() => {
           const l = latestSend.current;
+          learnCorrections(editorRef.current?.takeCorrections());
           return sendDraft(l.target, l.defaults, l.hints, { composeTab: l.tabId });
         });
       return;
     }
-    if (canSend) void sendDraft(target, defaults, hints, { composeTab: tabId });
+    if (!canSend) return;
+    learnCorrections(editorRef.current?.takeCorrections());
+    void sendDraft(target, defaults, hints, { composeTab: tabId });
   };
 
   /** Pasted, dropped or picked files: thumbnails, and chips at the caret. */

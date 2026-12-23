@@ -42,7 +42,6 @@ func vocabularyCommands(r *Registry, d DictationDeps, status func() *v1.Dictatio
 			Args: []ArgSpec{
 				{Name: "term", Type: String, Positional: true, Rest: true, Description: "How it is spelled, " + maxTermHelp + " (several words need no quotes)"},
 				{Name: "misheard", Type: String, Repeatable: true, Description: misheardHelp},
-				{Internal: ForWindow, Name: "learned", Type: Bool, Description: "It comes from a correction"},
 			},
 			Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
 				term := strings.TrimSpace(a.String("term"))
@@ -53,7 +52,7 @@ func vocabularyCommands(r *Registry, d DictationDeps, status func() *v1.Dictatio
 					return openTermForm(d.Emitter, uctx)
 				}
 				_, err := d.Dictation.AddTerm(ctx, connect.NewRequest(&v1.AddDictationTermRequest{
-					Term: &v1.DictationTerm{Spelling: term, Misheard: misheardForms(a), Learned: a.Bool("learned")},
+					Term: &v1.DictationTerm{Spelling: term, Misheard: misheardForms(a)},
 				}))
 				if err != nil {
 					return Result{}, err

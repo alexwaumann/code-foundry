@@ -883,6 +883,7 @@ function routes(base: ConnectRouter): void {
     addTerm: (req) => (world.vocabulary.add(req.term ?? { spelling: "", misheard: [], learned: false }), {}),
     editTerm: (req) => (world.vocabulary.edit(req.spelling, req.term ?? { spelling: "", misheard: [], learned: false }, req.keepMisheard), {}),
     removeTerm: (req) => (world.vocabulary.remove(req.spelling), {}),
+    learnCorrections: (req) => ({ learned: world.vocabulary.learn(req.corrections) }),
     composerTarget: (req) => (world.dictation.setComposerTarget(req.available, req.field), {}),
   }));
 

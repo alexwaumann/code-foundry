@@ -8,7 +8,7 @@ vi.mock("@/api/project", async (orig) => ({ ...(await orig<typeof import("@/api/
 vi.mock("@/api/filesystem", async (orig) => ({ ...(await orig<typeof import("@/api/filesystem")>()), ...(await import("@/test/composerFakes")).filesystemFakes }));
 vi.mock("@/api/dictation", async (orig) => ({ ...(await orig<typeof import("@/api/dictation")>()), ...(await import("@/test/dictation")).fakeDictationApi }));
 
-const { fakeDictation, dictationSnap } = await import("@/test/dictation");
+const { fakeDictation, dictationSnap, typeOver } = await import("@/test/dictation");
 const { resetDictationForTests, useDictationStore } = await import("@/stores/dictation");
 const { getDraft, useComposeStore } = await import("@/stores/compose");
 const { lastInvocation } = await import("@/test/daemonFakes");
@@ -40,7 +40,7 @@ function DraftTab() {
 const stops = () => fakeDictation.calls.filter((c) => c.startsWith("stop "));
 
 beforeEach(() => {
-  seedComposer({ "dictation.enabled": "true" });
+  seedComposer({ "dictation.enabled": "true", "dictation.learn_corrections": "true" });
 });
 afterEach(() => {
   cleanup();
@@ -94,6 +94,31 @@ describe("dictation in a New thread tab's empty composer", () => {
     // Sent from the draft's key: the draft is cleared, not left holding what was sent.
     await vi.waitFor(() => {
       expect(getDraft("draft:d-1").text).toBe("");
+    });
+  });
+
+  it.each([
+    ["with the mic off", true],
+    ["while listening", false],
+  ])("Send %s hands over what the user corrected in the dictated text", async (_name, stopFirst) => {
+    await listen();
+    act(() => {
+      fakeDictation.phrase("Ask Kovalchik.");
+    });
+    const prompt = screen.getByTestId("composer-input");
+    await vi.waitFor(() => {
+      expect(prompt.textContent).toBe("Ask Kovalchik.");
+    });
+    typeOver(prompt, "Kovalchik", "Kowalczyk");
+    if (stopFirst) {
+      act(() => {
+        fakeDictation.end();
+      });
+      await screen.findByTestId("dictation-mic");
+    }
+    fireEvent.click(screen.getByTestId("composer-send"));
+    await vi.waitFor(() => {
+      expect(fakeDictation.corrections).toEqual([{ written: "Ask Kovalchik.", edited: "Ask Kowalczyk." }]);
     });
   });
 });

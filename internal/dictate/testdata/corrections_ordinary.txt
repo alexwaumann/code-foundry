@@ -1,0 +1,532 @@
+# What dictation wrote | what the user made of it. None of these should teach anything. "slips: " is
+# what one teaches all the same.
+# Another word
+Make the list fast. | Make the list quick.
+Move the button to the left. | Move the button to the right.
+We need a better name. | We need a shorter name.
+I like the first version. | I prefer the first version.
+Remove the header. | Delete the header.
+It should show a warning. | It should display a warning.
+The page is slow. | The page is sluggish.
+Fix the broken test. | Fix the flaky test.
+Add a small button. | Add a tiny button.
+Check the logs again. | Check the traces again.
+The worst case is fine. | The best case is fine.
+Send the later version. | Send the latest version.
+Open the setting. | Open the panel.
+Change the color. | Change the colour.
+Use a cache here. | Use a stash here.
+Read the message. | Read the massage.
+Close the dialog. | Close the modal.
+Give me the list. | Give me the lists of files.
+# Another fact
+We meet on Tuesday. | We meet on Wednesday.
+We meet on Tuesday. | We meet on Thursday.
+We meet on Sunday. | We meet on Monday.
+It ships in June. | It ships in July.
+Set the timeout to 30. | Set the timeout to 50.
+Set the timeout to thirty seconds. | Set the timeout to 30 seconds.
+We have ten users. | We have 10 users.
+It is on port 8080. | It is on port 8081.
+Use version v2 of the API. | Use version v3 of the API.
+The meeting is at 3. | The meeting is at 4.
+Ask Dan about it. | Ask Don about it.
+Ask Dan about it. | Ask Dana about it.
+Give it to Maria. | Give it to Marie.
+Give it to Julia. | Give it to Julie.
+Send it to Austin. | Send it to Boston.
+Send it to Anna. | Send it to Hannah.
+Send it to Tim. | Send it to Jim.
+Send it to Mark. | Send it to Mike.
+Send it to Eric. | Send it to Erica.
+Send it to Alan. | Send it to Ellen.
+We fly to Paris. | We fly to Berlin.
+We fly to London. | We fly to Lisbon.
+We fly to Berlin. | We fly to Bergen.
+We fly to Mumbai. | We fly to Dubai.
+Our customer is Siemens. | Our customer is Samsung.
+Cache it in Redis. | Cache it in Redux.
+Cache it in Redis. | Cache it in Valkey.
+Store it in Postgres. | Store it in MySQL.
+Host it on Vercel. | Host it on Netlify.
+Host it on Firebase. | Host it on Supabase.
+Write it in Go. | Write it in Rust.
+Write it with React. | Write it with Preact.
+Use Jest for this. | Use Vitest for this.
+Use npm for this. | Use pnpm for this.
+Use yarn for this. | Use bun for this.
+Ask Claude about it. | Ask Codex about it.
+Rename main to master. | Rename master to main.
+# Grammar and inflection
+The test run fast. | The test runs fast.
+He go home early. | He goes home early.
+Fix the test. | Fix the tests.
+It was break yesterday. | It was broken yesterday.
+I am write the docs. | I am writing the docs.
+The worktrees is gone. | The worktree is gone.
+Refactoring the store is hard. | Refactored stores are hard.
+We are rebasing it now. | We rebased it now.
+The linting is slow. | The linter is slow.
+Open the config. | Open the configs.
+Restart the daemons. | Restart the daemon.
+A kubernetes cluster is up. | A kubernetes's cluster is up.
+Run the vitest suites. | Run the vitests suite.
+Its broken. | It's broken.
+I cant see it. | I can't see it.
+Dont do that. | Don't do that.
+Your right about it. | You're right about it.
+Whose going to fix it? | Who's going to fix it?
+Their is a bug. | There is a bug.
+There tests fail. | Their tests fail.
+We went their yesterday. | We went there yesterday.
+It effects the layout. | It affects the layout.
+Its faster then before. | It's faster than before.
+Loose the header. | Lose the header.
+I want too see it. | I want to see it.
+We no the answer. | We know the answer.
+Right the docs. | Write the docs.
+I red the docs. | I read the docs.
+The weather it fails matters. | Whether it fails matters.
+Check the sight map. | Check the site map.
+The principle engineer agrees. | The principal engineer agrees.
+Break it down. | Brake it down.
+Pass the complement on. | Pass the compliment on.
+The hole page is blank. | The whole page is blank.
+Give me a peace of it. | Give me a piece of it.
+We should of tested it. | We should have tested it.
+# Slips of the fingers
+Do it because it is faster. | Do it becuase it is faster.
+It is definitely wrong. | It is definately wrong.
+We receive the event. | We recieve the event.
+Keep them separate. | Keep them seperate.
+See you tomorrow. | See you tommorow.
+That is weird. | That is wierd.
+Write to Michael about it. | Write to Micheal about it.
+We meet on Tuesday then. | We meet on Tuseday then.
+Ask Stephen about it. | Ask Stepgen about it.
+It occurred twice. | It occured twice.
+Change the environment. | Change the enviroment.
+Until it works. | Untill it works.
+The calendar is empty. | The calender is empty.
+Run it immediately. | Run it immediatly.
+The function returns a string. | The fucntion returns a string.
+The function returns a string. | The function retuns a string.
+The response is empty. | The respone is empty.
+Add an argument. | Add an arguement.
+It works on my machine. | It works on my machien.
+# Capitals and marks
+the build is red. | The build is red.
+Now, let us start. | now let us start
+We ship ember today. | We ship Ember today.
+Open the api docs. | Open the API docs.
+This is not done. | This is NOT done.
+Do it now please. | Do it NOW please.
+Never push to main. | NEVER push to main.
+Talk to the api team. | Talk to the API Team.
+Add a todo here. | Add a TODO here.
+We left. There cars were gone. | We left their cars. They were gone.
+Release notes: weakly sink | Release Notes: Weekly Sync
+The bill is late. | The Bill is late.
+Tell bill about it. | Tell Bill about it.
+He said the end. | He said "The End".
+Write kubectl there. | Write `kubectl` there.
+Wait for it. | Wait for it...
+# Written together or apart
+Set up the project. | Setup the project.
+The setup is easy. | The set up is easy.
+Log in first. | Login first.
+The back end is slow. | The backend is slow.
+The code base is old. | The codebase is old.
+Check out the branch. | Checkout the branch.
+The work tree is dirty. | The worktree is dirty.
+Remove the white space. | Remove the whitespace.
+It happens a lot. | It happens alot.
+Do it every day. | Do it everyday.
+At least try it. | Atleast try it.
+Add a feature flag. | Add a feature-flag.
+The read me is old. | The readme is old.
+The drop downs are broken. | The dropdown is broken.
+No one knows. | Noone knows.
+We ship an open source app. | We ship an open-source app.
+# Short forms and slang
+I am going to do it. | I am gonna do it.
+I want to do it. | I wanna do it.
+It is kind of slow. | It is kinda slow.
+Let me see. | Lemme see.
+Give me that. | Gimme that.
+Do it as soon as possible. | Do it asap.
+Open the pull request. | Open the PR.
+Open the pull requests. | Open the PRs.
+Clone the repository. | Clone the repo.
+Update the documentation. | Update the docs.
+The configuration is wrong. | The config is wrong.
+Open the application. | Open the app.
+Check the environment. | Check the env.
+Do it please. | Do it pls.
+Thanks for that. | Thx for that.
+It is late though. | It is late tho.
+The user interface is slow. | The UI is slow.
+I do not know. | I dunno.
+The directory is empty. | The dir is empty.
+Okay, do it. | Ok, do it.
+Fix the JavaScript. | Fix the JS.
+Fix the TypeScript. | Fix the TS.
+Store it in Postgres. | Store it in PostgreSQL.
+Ask Alex about it. | Ask Alexander about it.
+Ask Mike about it. | Ask Michael about it.
+# Names in code
+Call get user there. | Call getUser there.
+Set max retries to five. | Set maxRetries to five.
+Add a composer dictation test. | Add a ComposerDictation test.
+Open the thread composer. | Open the ThreadComposer.
+Use the use effect hook. | Use the useEffect hook.
+Use the use affect hook. | Use the useEffect hook.
+The user ID is wrong. | The user_id is wrong.
+The user ID is wrong. | The userId is wrong.
+Look at main dot go. | Look at main.go.
+Look at the read me. | Look at README.md.
+Open source main. | Open src/main.
+Run it with verbose. | Run it with --verbose.
+Ping the reviewer. | Ping @reviewer.
+See issue 12. | See #12.
+Call the function foo. | Call the function foo().
+Change the x term theme. | Change the xtermTheme.
+Look at the vocabulary store. | Look at the vocabularyStore.
+# Put in, taken out, written anew
+Fix the test. | Fix the failing test.
+Fix the test. | Fix the test in the Kowalczyk branch.
+Ask about it. | Ask Kowalczyk about it.
+Ask Kovalchik about the test. | Ask about the test.
+Fix the really slow test. | Fix the slow test.
+Um, fix the test. | Fix the test.
+Fix it. | Fix it and tell Siobhan.
+Can you look at the build and tell me why it fails? | Why does the build fail?
+Please make the sidebar a bit wider on small screens. | The sidebar is too narrow on a laptop. Widen it.
+We could move the store to another package later. | Move the store out of the package now.
+I think that the first one is better than the second. | Keep the first one.
+Tell the team that we ship. | Tell Tim that we ship.
+Ask the customer for more. | Ask our Costa Rica office for more.
+We talked about the plan yesterday. | We talked about Planetscale yesterday.
+Make a list of the open bugs. | Make a table of the open bugs.
+It crashes when I open it. | It crashes when I close it.
+# Words since the Mac's list
+Write a blog about it. | Write a vlog about it.
+Send an email. | Send a gmail.
+Record the podcast. | Record the podcasts.
+Open the website. | Open the webpage.
+Log it to the backend. | Log it to the backlog.
+Rerun the workflow. | Rerun the workflows.
+Update the plugin. | Update the plugins.
+Take a screenshot. | Take a snapshot.
+Resize the sidebar. | Resize the scrollbar.
+Mute the webinar. | Mute the webcam.
+# Written after the rules were, as they came to mind
+Move this to a new file. | Move this into a new file.
+Rewrite the parser from scratch. | Rework the parser from scratch.
+The tooltip overlaps the menu. | The tooltip covers the menu.
+Make sure the tests pass. | Ensure the tests pass.
+Look into the crash. | Look at the crash.
+The spinner never stops. | The spinner never ends.
+Could you explain this? | Can you explain this?
+I think we should ship it. | I believe we should ship it.
+Add more logging there. | Add some logging there.
+Add more logging there. | Add more tests there.
+Keep the old behavior. | Keep the old behaviour.
+Keep it as is for now. | Leave it as is for now.
+Use the existing helper. | Use the exiting helper.
+The queue is full. | The cue is full.
+Sort by date. | Sort by data.
+Write the test first. | Write the text first.
+Use a thread pool. | Use a thread poll.
+Add a lock around it. | Add a log around it.
+Fix the race. | Fix the trace.
+Drop the table. | Drop the label.
+Show the diff. | Show the div.
+Rename the branch. | Rename the brunch.
+Open a new tab. | Open a new tap.
+Push the commit. | Push the comment.
+The parser is broken. | The browser is broken.
+The mock is wrong. | The mark is wrong.
+Read the spec. | Read the specs.
+The linter complains. | The lint complains.
+The cache is stale. | The cash is stale.
+Merge it into main. | Merge it into Maine.
+Tell Sam it is done. | Tell Pam it is done.
+Tell Sam it is done. | Tell Samantha it is done.
+Tell Laura it is done. | Tell Lauren it is done.
+Tell Nick it is done. | Tell Rick it is done.
+Tell Chris it is done. | Tell Christine it is done.
+Tell Peter it is done. | Tell Petra it is done.
+Tell Carl it is done. | Tell Carol it is done.
+Tell Jan it is done. | Tell Jane it is done.
+Tell Ben it is done. | Tell Dan it is done.
+Tell Emma it is done. | Tell Emily it is done.
+Tell Oliver it is done. | Tell Olivia it is done.
+Tell Priya it is done. | Tell Prakash it is done.
+Tell Kovacs it is done. | Tell Kowalski it is done.
+Tell Schneider it is done. | Tell Schmidt it is done.
+Tell Nguyen it is done. | Tell Tran it is done.
+Tell Raj it is done. | Tell Ravi it is done.
+Tell Mohammed it is done. | Tell Mustafa it is done.
+The client is Airbus. | The client is Airbnb.
+The client is Nike. | The client is Nikon.
+The client is Toyota. | The client is Honda.
+The client is Adidas. | The client is Asics.
+We go to Munich. | We go to Zurich.
+We go to Vienna. | We go to Venice.
+We go to Prague. | We go to Porto.
+We go to Austria. | We go to Australia.
+We go to Shanghai. | We go to Shenzhen.
+We go to Taipei. | We go to Taichung.
+We go to Oslo. | We go to Warsaw.
+Our model is Sonnet. | Our model is Opus.
+Our model is Haiku. | Our model is Sonnet.
+Run it on Linux. | Run it on Windows.
+Run it on Ubuntu. | Run it on Debian.
+Run it in Chrome. | Run it in Chromium.
+Run it in Firefox. | Run it in Safari.
+Use Terraform for it. | Use Pulumi for it.
+Use Webpack for it. | Use Vite for it.
+Use Playwright for it. | Use Puppeteer for it.
+Use Docker for it. | Use Podman for it.
+Use Kafka for it. | Use RabbitMQ for it.
+Use Django for it. | Use Flask for it.
+Use Svelte for it. | Use Solid for it.
+Use GitHub for it. | Use GitLab for it.
+Use JavaScript for it. | Use TypeScript for it.
+Use zsh for it. | Use bash for it.
+Use mypy for it. | Use pyright for it.
+Pair with Anja. | Pair with Tanja.
+I asked her yesterday. | I asked him yesterday.
+They will send it. | We will send it.
+It took five minutes. | It took nine minutes.
+It took 15 minutes. | It took 50 minutes.
+It costs twelve dollars. | It costs $12.
+The invoice is due May 3. | The invoice is due May 8.
+In the second quarter. | In the third quarter.
+On the third of March. | On the 3rd of March.
+This behaves odd. | This behaves oddly.
+More simple is better. | Simpler is better.
+Less files is better. | Fewer files is better.
+The data are wrong. | The data is wrong.
+I seen it before. | I have seen it before.
+He don't know. | He doesn't know.
+Who did you ask? | Whom did you ask?
+An unique key. | A unique key.
+The childrens page. | The children's page.
+The criterias are met. | The criteria are met.
+It is there fault. | It is their fault.
+It is to slow. | It is too slow.
+We accept that case. | We except that case.
+Do you advise that? | Do you advice that?
+It lead to a crash. | It led to a crash.
+I past the test. | I passed the test.
+It depend on the store. | It depends on the store.
+The site is down for sale. | The site is down for Vercel maintenance.
+Please check the accomodation. | Please check the accommodation.
+Please commit the changes. | Please commmit the changes.
+Please refactor this. | Please refacotr this.
+Please review the schema. | Please review the shcema.
+Restart the server. | Restart the sever.
+Restart the server. | Restart the servre.
+Update the README file. | Update the REAMDE file.
+Ask Jennifer about it. | Ask Jenifer about it.
+Ask Jennifer about it. | Ask Jennfier about it.
+Ask Christopher about it. | Ask Chrsitopher about it.
+We are in Amsterdam. | We are in Amsterdma.
+We are in Philadelphia. | We are in Philadelhpia.
+We are in Barcelona. | We are in Barcelna.
+The kubernetes cluster is up. | The kuberentes cluster is up.
+The kubernetes cluster is up. | The kubernets cluster is up.
+Ship the release tonight | Ship the release tonight!
+so the plan is this | So, the plan is this:
+hello team | Hello Team
+section two covers sidebar design | Section Two Covers Sidebar Design
+this is really important | this is REALLY important
+use the json file | use the JSON file
+the url is wrong | the URL is wrong
+the css is wrong | the CSS is wrong
+Every one agreed. | Everyone agreed.
+Some times it fails. | Sometimes it fails.
+It is a work around. | It is a workaround.
+Use the drop down. | Use the dropdown.
+Fix the time out. | Fix the timeout.
+The end point is slow. | The endpoint is slow.
+Log out again. | Logout again.
+The web site is slow. | The website is slow.
+Use a short cut. | Use a shortcut.
+Follow up on it. | Followup on it.
+Its a one off. | It's a one-off.
+The run time is long. | The runtime is long.
+Let us go. | Let's go.
+You all should test it. | Y'all should test it.
+Tell me about it. | Tell me 'bout it.
+Because it is late. | Cuz it is late.
+See you later. | See ya later.
+The parameters are wrong. | The params are wrong.
+The arguments are wrong. | The args are wrong.
+The kubernetes config. | The k8s config.
+The specification says so. | The spec says so.
+The administrator can do it. | The admin can do it.
+Run the get status command. | Run the git status command.
+Run get push. | Run git push.
+Add an on click handler. | Add an onClick handler.
+Add a new thread button. | Add a NewThreadButton.
+Set the class name. | Set the className.
+Use the set state call. | Use the setState call.
+The error type is wrong. | The ErrorType is wrong.
+The thread ID is empty. | The threadID is empty.
+Rename it to user name. | Rename it to user_name.
+Rename it to user name. | Rename it to user-name.
+Open settings dot go. | Open settings.go.
+Open the docs folder. | Open the docs/ folder.
+Use the slash compact command. | Use the /compact command.
+Install at latest. | Install @latest.
+It uses the ex term theme. | It uses the xtermTheme.
+Look at the use thread hook. | Look at the useThread hook.
+Look at the mock gen target. | Look at the MockGen target.
+Check the P L I S T file. | Check the plist file.
+Ask the designer. | Ask Desiree.
+Ask your manager. | Ask Mansour.
+Talk to the client. | Talk to Clint.
+Talk to the marketing people. | Talk to Marketa.
+Then we can finally merge it. | Then we can finally merge.
+The panel should remember its width. | It should remember the panel's width.
+Move the badge next to the title please. | Put the badge after the title please.
+First fix the crash, then the flicker. | Fix the flicker first, then the crash.
+Make the thread list virtual so that it scrolls well. | Virtualize the thread list.
+The daemon should not log this text at all. | Nothing here belongs in the log.
+What does the Prometheus exporter do? | What does the exporter do?
+Remember that Agnieszka is away. | Remember that she is away.
+We need to talk about caching. | We need to talk about catching.
+The scroll jumps. | The scroll bar jumps.
+The scene is dark. | The screen is dark.
+Weather is nice in Kyoto. | Weather is nice in Tokyo.
+Send me the invoice. | Send me the receipt.
+Book the flight to Denver. | Book the flight to Dallas.
+Book the flight to Denver. | Book the flight to Dover.
+Dinner with Paul tonight. | Dinner with Paula tonight.
+Dinner with Lena tonight. | Dinner with Lea tonight.
+Dinner with Ivan tonight. | Dinner with Ian tonight.
+Dinner with Tomas tonight. | Dinner with Tobias tonight.
+Dinner with Felix tonight. | Dinner with Phoebe tonight.
+Dinner with Karim tonight. | Dinner with Karen tonight.
+Dinner with Sofia tonight. | Dinner with Sonia tonight.
+Dinner with Hassan tonight. | Dinner with Hossam tonight.
+Dinner with Kumar tonight. | Dinner with Kamal tonight.
+Dinner with Singh tonight. | Dinner with Sinha tonight.
+Dinner with Garcia tonight. | Dinner with Gomez tonight.
+Dinner with Petrov tonight. | Dinner with Pavlov tonight.
+We bank with Barclays. | We bank with Berkeley.
+We bank with Citi. | We bank with Chase.
+It runs on Lambda. | It runs on Fargate.
+It runs on Hetzner. | It runs on Heroku.
+It uses Mongo. | It uses Mongoose.
+It uses Next. | It uses Nuxt.
+It uses Nest. | It uses Next.
+It uses Pandas. | It uses Polars.
+It uses NumPy. | It uses SciPy.
+It uses Lodash. | It uses Ramda.
+It uses Prisma. | It uses Drizzle.
+It uses Elixir. | It uses Erlang.
+It uses Celery. | It uses Sidekiq.
+It uses Bootstrap. | It uses Bulma.
+It uses Kotlin. | It uses Swift.
+It uses Cypress. | It uses Selenium.
+It uses Jenkins. | It uses Jest.
+It uses Vim. | It uses Neovim.
+Fix the flickering tooltip in the sidebar. | Fix the flicker of the sidebar's tooltip.
+Our users wont notice. | Our users won't notice.
+Reply to Hanna. | Reply to Johanna.
+Reply to the thread. | Reply to Thea.
+It is a know issue. | It is a known issue.
+I will sent it. | I will send it.
+The button do nothing. | The button does nothing.
+She has wrote it. | She has written it.
+The page have two tabs. | The page has two tabs.
+Use the new one instead. | Use the new one insted.
+Check the behavior. | Check the behaviour.
+Organise the imports. | Organize the imports.
+Check the licence. | Check the license.
+Add a catalogue. | Add a catalog.
+Show it in gray. | Show it in grey.
+Cancelled runs stay. | Canceled runs stay.
+Keep it on screen. | Keep it onscreen.
+Pre fetch the rows. | Prefetch the rows.
+Re run the job. | Rerun the job.
+A sub agent does it. | A subagent does it.
+The sub agent does it. | The subagent does it.
+Non null values only. | Non-null values only.
+Check the wi fi. | Check the WiFi.
+Write unit tests for the new endpoint | Write Unit Tests for the New Endpoint
+What about the web socket? | What about the WebSocket?
+Ship it, John. | Ship it, Joan.
+See section four. | See section 4.
+Save it for the demo. | Save it for the memo.
+Ask the bot. | Ask Bart.
+Ask the lead. | Ask Leah.
+Ask an engineer. | Ask Annie.
+The bank is closed. | The Bank is closed.
+Skip the first test. | Skip the fist test.
+Keep the thread id. | Keep the threadId.
+The status is pending. | The Status is Pending.
+Sanitize the inputs. | Sanitise the inputs.
+Then run make check. | Then run `make check`.
+Look at the thread store. | Look at the ThreadStore.
+Use min width. | Use min-width.
+Set the z index. | Set the z-index.
+Set the z index. | Set the zIndex.
+It took ages. | It took hours.
+Ask Hossein about it. | Ask Hassan about it.
+Ask Tobin about it. | Ask Tobias about it.
+Ask Kovacs about it. | Ask Kovalenko about it.
+Ask Bogdan about it. | Ask Borislav about it.
+Ask Kovalenko about it. | Ask Kowalski about it.
+Ask Yevhen about it. | Ask Yevgeny about it.
+Ask Oleksii about it. | Ask Oleksandr about it.
+Ask Mykola about it. | Ask Mykhailo about it.
+Ask Zoltan about it. | Ask Zsolt about it.
+Ask Laszlo about it. | Ask Ladislav about it.
+Ask Anniken about it. | Ask Annika about it.
+Ask Sanna about it. | Ask Senna about it.
+Ask Pekka about it. | Ask Pietari about it.
+Ask Jukka about it. | Ask Jouko about it.
+Ask Mikko about it. | Ask Mika about it.
+Ask Chiamaka about it. | Ask Chioma about it.
+Ask Babajide about it. | Ask Babatunde about it.
+Ask Harpreet about it. | Ask Hardeep about it.
+Ask Manpreet about it. | Ask Mandeep about it.
+Ask Gurpreet about it. | Ask Gurdeep about it.
+Ask Jaspreet about it. | Ask Jasdeep about it.
+Ask Thanh about it. | Ask Tuan about it.
+Ask Huong about it. | Ask Hoang about it.
+Ask Soren about it. | Ask Steen about it.
+Ask Torben about it. | Ask Torsten about it.
+Ask Ingrid about it. | Ask Ingeborg about it.
+Ask Brynjar about it. | Ask Birgir about it.
+Ask Wiktor about it. | Ask Witold about it.
+Ask Slawomir about it. | Ask Stanislaw about it.
+Ask Karolina about it. | Ask Kamila about it.
+Ask Ozge about it. | Ask Oguz about it.
+Ask Emre about it. | Ask Eren about it.
+Ask Burak about it. | Ask Berk about it.
+Ask Selin about it. | Ask Selma about it.
+Ask Nguyet about it. | Ask Nguyen about it.
+Ask Lakisha about it. | Ask Latisha about it.
+Ask Darnell about it. | Ask Daniel about it.
+Host it on Railway. | Host it on Render.
+Host it on Linode. | Host it on Lightsail.
+Test it with Mocha. | Test it with Karma.
+Send it with Mailgun. | Send it with Mailchimp.
+Send it with Sendgrid. | Send it with Sendinblue.
+Track it with Matomo. | Track it with Mixpanel.
+Build it with Bazel. | Build it with Buck.
+Build it with Gradle. | Build it with Grunt.
+Lint it with Pylint. | Lint it with Pyflakes.
+We use Datastax. | We use Databricks.
+We use Zendesk. | We use Zapier.
+We use Calendly. | We use Cal.
+# A rare name in the place of another that sounds like it
+Ask Phuong about it. | Ask Phong about it. | slips: Phong
+Ask Marit about it. | Ask Merete about it. | slips: Merete
+Ask Keisha about it. | Ask Kesha about it. | slips: Kesha

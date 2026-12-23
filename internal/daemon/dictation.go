@@ -65,7 +65,7 @@ func openDictation(log *slog.Logger, p paths.Paths, b *bus.Bus, st *settings.Sto
 				OtherAudio: s.OtherAudio, Microphone: s.Microphone, AvoidBluetooth: s.AvoidBluetooth,
 				Spoken:         dictate.Spoken{CleanUp: s.CleanUp, Formatting: s.SpokenFormatting, Symbols: s.SpokenSymbols},
 				PasteLastChord: pasteLastChord(st.Snapshot().Values),
-				ProjectNames:   s.ProjectNames,
+				ProjectNames:   s.ProjectNames, LearnCorrections: s.LearnCorrections,
 			}
 		},
 		Enable: func() error {

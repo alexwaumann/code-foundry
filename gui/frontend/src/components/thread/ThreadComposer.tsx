@@ -40,6 +40,7 @@ import { useThreadsStore } from "@/stores/threads";
 import { loadBuiltinCommands } from "@/stores/builtinCommands";
 import { useSkillsLoaded } from "@/stores/skills";
 import { useSlashCommands } from "@/stores/thread";
+import { learnCorrections } from "@/stores/dictationLearning";
 import { interruptThread, sendThreadDraft, setThreadEffort, setThreadModel, setThreadPermission, threadDraftKey } from "@/stores/threadActions";
 import { useUiStore } from "@/stores/ui";
 import { registerCiteTarget } from "@/stores/cite";
@@ -325,6 +326,7 @@ export function ThreadComposer({
 
   const sendNow = () => {
     const draft = getDraft(draftKey);
+    learnCorrections(editorRef.current?.takeCorrections());
     return sendThreadDraft(threadId, emberFocus).then((sent) => {
       if (sent) onSent?.(draft);
     });

@@ -1,7 +1,9 @@
 /**
  * The mock's dictation vocabulary (internal/store/dictation/vocabulary.go, docs/notes/
  * dictation-vocabulary.md): the word list, DictationService's WatchVocabulary, AddTerm, EditTerm and
- * RemoveTerm, and the dictation.vocabulary.* commands. No answer but WatchVocabulary's has a word.
+ * RemoveTerm, and the dictation.vocabulary.* commands. No answer but WatchVocabulary's and
+ * LearnCorrections' has a word. Which edits teach something is internal/dictate's to say (corrections.go):
+ * the mock knows only a new name or term, in capitals, that starts as the words it replaced do.
  *
  *   POST /__mock/dictation/vocabulary?term=kubectl|cube%20cuttle,kube%20control&term=Wails|whales|learned
  *        (the whole list, the newest first; without a term it is emptied)
@@ -9,7 +11,7 @@
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
 import type { UiContext } from "../src/gen/codefoundry/v1/command_pb";
-import type { DictationVocabularySchema } from "../src/gen/codefoundry/v1/dictation_pb";
+import type { DictationCorrection, DictationVocabularySchema, LearnedDictationTermSchema } from "../src/gen/codefoundry/v1/dictation_pb";
 import { verb, type CommandEntry } from "./command";
 import type { EmitResult } from "./emit";
 import { CommandError } from "./errors";
@@ -41,6 +43,22 @@ function checkText(what: string, s: string, least: 1 | 2): void {
   if (n < least) throw invalid(least === 1 ? `${what} needs a letter or a digit` : `${what} needs 2 letters or digits`);
 }
 
+/** What an edit taught, as far as the mock can tell. */
+function taught(written: string, edited: string): Term | null {
+  const was = written.match(/[\p{L}\p{N}\uFFFC-]+/gu) ?? [];
+  const is = edited.match(/[\p{L}\p{N}\uFFFC-]+/gu) ?? [];
+  let from = 0;
+  while (from < was.length && was[from] === is[from]) from++;
+  let end = 0;
+  while (end < Math.min(was.length, is.length) - from && was.at(-1 - end) === is.at(-1 - end)) end++;
+  const heard = was.slice(from, was.length - end).join(" ");
+  const [spelling = "", ...more] = is.slice(from, is.length - end);
+  const alike = heard !== "" && heard[0]?.toLowerCase() === spelling[0]?.toLowerCase() && heard.toLowerCase() !== spelling.toLowerCase();
+  // Heard as a name it is somebody's, and stays theirs.
+  const aName = heard.split(" ").every((w) => /^\p{Lu}\p{Ll}*$/u.test(w));
+  return alike && more.length === 0 && from > 0 && /^\p{Lu}[\p{L}\p{N}-]{2,}$/u.test(spelling) ? { spelling, misheard: aName ? [] : [heard], learned: true } : null;
+}
+
 /** cleanTerm: t as it is stored, or why it cannot be. */
 function cleanTerm(t: Term): Term {
   const spelling = clean(t.spelling);
@@ -59,9 +77,13 @@ export class MockVocabulary {
   private terms: Term[] = [];
   private readonly hub = new Hub<ListInit>();
 
-  constructor(private readonly deps: { enabled: () => boolean; emit: (view: string) => EmitResult; status: () => Promise<unknown> }) {}
+  /** What was taken off by hand: a correction does not bring it back. */
+  private readonly dropped = new Set<string>();
+
+  constructor(private readonly deps: { enabled: () => boolean; learns: () => boolean; emit: (view: string) => EmitResult; status: () => Promise<unknown> }) {}
 
   reset(): void {
+    this.dropped.clear();
     this.set([]);
   }
 
@@ -96,23 +118,45 @@ export class MockVocabulary {
   }
 
   add(given: Term): void {
-    const t = cleanTerm(given);
+    const t = cleanTerm({ ...given, learned: false });
     const i = this.find(t.spelling);
-    const had = this.terms[i];
-    this.put(had ? cleanTerm({ spelling: t.learned ? had.spelling : t.spelling, misheard: [...had.misheard, ...t.misheard], learned: t.learned && had.learned }) : t, i);
+    this.put(cleanTerm({ ...t, misheard: [...(this.terms[i]?.misheard ?? []), ...t.misheard] }), i);
+    this.dropped.delete(t.spelling.toLowerCase());
   }
 
   edit(spelling: string, t: Term, keepMisheard: boolean): void {
     const i = this.find(spelling);
     const had = this.terms[i];
     if (!had) throw unknown();
-    this.put(cleanTerm({ spelling: clean(t.spelling) || had.spelling, misheard: keepMisheard ? had.misheard : t.misheard, learned: t.learned }), i);
+    const now = cleanTerm({ spelling: clean(t.spelling) || had.spelling, misheard: keepMisheard ? had.misheard : t.misheard, learned: false });
+    this.put(now, i);
+    this.dropped.add(had.spelling.toLowerCase()).delete(now.spelling.toLowerCase());
   }
 
   remove(spelling: string): void {
     const i = this.find(spelling);
     if (i < 0) throw unknown();
     this.set(this.terms.toSpliced(i, 1));
+    this.dropped.add(clean(spelling).toLowerCase());
+  }
+
+  /** LearnCorrections: what the list cannot take is left out without a word. */
+  learn(corrections: readonly DictationCorrection[]): MessageInitShape<typeof LearnedDictationTermSchema>[] {
+    if (!this.deps.enabled() || !this.deps.learns()) return [];
+    return corrections.flatMap(({ written, edited }) => {
+      const t = taught(written, edited);
+      if (!t || this.dropped.has(t.spelling.toLowerCase())) return [];
+      const i = this.find(t.spelling);
+      const before = this.terms[i];
+      try {
+        const now = cleanTerm(before ? { ...before, misheard: [...before.misheard, ...t.misheard] } : t);
+        if (before && now.misheard.length === before.misheard.length) return [];
+        this.put(now, i);
+        return [{ spelling: now.spelling, ...(before && { before }) }];
+      } catch {
+        return [];
+      }
+    });
   }
 
   control(q: URLSearchParams): Record<string, unknown> {
@@ -144,7 +188,7 @@ export class MockVocabulary {
             if (askingThread(c)) throw new CommandError("invalid", "term: give the term");
             return this.deps.emit("dictation.vocabulary.add").cliResult(c).then((out) => ({ message: typeof out === "string" ? out : out.message, resultJson: "" })); // nothing is added yet
           }
-          this.add({ spelling: term, misheard: forms(a), learned: a.learned === "true" });
+          this.add({ spelling: term, misheard: forms(a), learned: false });
           return result("added to the dictation vocabulary");
         },
       }),

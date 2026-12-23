@@ -93,6 +93,7 @@ vi.mock("@/api/threadSearch", async (orig) => ({
   readLastReply: () => Promise.resolve(null),
 }));
 vi.mock("@/api/command", async (orig) => ({ ...(await orig<typeof import("@/api/command")>()), ...(await import("@/test/daemonFakes")).commandFakes }));
+vi.mock("@/api/dictation", async (orig) => ({ ...(await orig<typeof import("@/api/dictation")>()), ...(await import("@/test/dictation")).fakeDictationApi }));
 
 const { useUiStore } = await import("@/stores/ui");
 const { useCommandsStore } = await import("@/stores/commands");
@@ -230,6 +231,33 @@ describe("DictateHint", () => {
     const { container } = render(<DictateHint canDictate={canDictate} />);
     expect(container.textContent).toBe(want);
   });
+});
+
+it("starting a search hands over what the user corrected in the dictated question", async () => {
+  const { fakeDictation, dictationSnap, typeOver } = await import("@/test/dictation");
+  const { resetDictationForTests } = await import("@/stores/dictation");
+  const { useSettingsStore } = await import("@/stores/settings");
+  const settings = useSettingsStore.getState().snapshot;
+  useSettingsStore.setState({ snapshot: { path: "", revision: 1, loadError: "", issues: [], restartPending: [], ...settings, values: { ...settings?.values, "dictation.enabled": "true", "dictation.learn_corrections": "true" } } });
+  fakeDictation.publish(dictationSnap());
+  await open();
+  fireEvent.click(await screen.findByTestId("dictation-mic"));
+  await screen.findByTestId("dictation-pill");
+  act(() => {
+    fakeDictation.phrase("What did Kovalchik say?");
+  });
+  await vi.waitFor(() => {
+    expect(input().value).toBe("What did Kovalchik say?");
+  });
+  typeOver(input(), "Kovalchik", "Kowalczyk");
+  startAgentSearch.mockResolvedValueOnce(entry());
+  key("Enter");
+  await settle(20);
+  expect(startAgentSearch).toHaveBeenCalledWith("What did Kowalczyk say?");
+  expect(fakeDictation.corrections).toEqual([{ written: "What did Kovalchik say?", edited: "What did Kowalczyk say?" }]);
+  resetDictationForTests();
+  fakeDictation.reset();
+  useSettingsStore.setState({ snapshot: settings });
 });
 
 describe("modes", () => {
