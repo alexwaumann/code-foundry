@@ -1,7 +1,6 @@
 /**
- * Agent search and the search history (SearchService; docs/notes/search-5-agent-daemon.md)
- * mapped to view models for the search dialog (docs/notes/search-6-agent-gui.md).
- * Generated types stay in this file.
+ * Agent search and the search history (SearchService) mapped to view models for the search
+ * dialog. Generated types stay in this file.
  */
 import {
   AgentSearchStepKind,

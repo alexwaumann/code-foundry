@@ -3,7 +3,7 @@ import { absolutize, locate, scriptLine, tagMismatch } from "./source";
 
 const BASE = "http://127.0.0.1:4000/preview/g/";
 
-describe("absolutize (docs/notes/page-library-fixes-a.md)", () => {
+describe("absolutize", () => {
   it("makes relative and root-relative import specifiers absolute", () => {
     const code = 'import a from "./a.js";\nimport "../b.js";\nexport { c } from "/c.js";\nconst d = await import("./d.js");\nimport { Button } from "@cf/ui";\n';
     expect(absolutize(code, BASE)).toBe(

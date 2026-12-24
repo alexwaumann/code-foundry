@@ -3,11 +3,9 @@ import { mockPost, openApp, resetMock, row, threadPrompt } from "./fixtures";
 import { keyboardPane, paneWith } from "./shell-surfaces";
 
 /**
- * The file finder (file.find, cmd+P; docs/notes/file-finder-2-gui.md) for what only the
- * whole app shows: the chord through the keymap from a thread's prompt, the dialog taking
- * the keyboard, Enter landing a File tab beside the thread (the keyboard moving into it), ⌘⏎ landing an @ file tag in the real ProseMirror prompt. Its rows,
- * groups, search and actions are
- * src/components/palette/FileFinder.test.tsx's and src/lib/fileFinder.test.ts's.
+ * The file finder (file.find, cmd+P) for what only the whole app shows: the chord through the keymap from a thread's prompt, the dialog taking the keyboard,
+ * Enter landing a File tab beside the thread (the keyboard moving into it), ⌘⏎ landing an @ file tag in the real ProseMirror prompt. Its rows, groups,
+ * search and actions are src/components/palette/FileFinder.test.tsx's and src/lib/fileFinder.test.ts's.
  */
 
 const palette = (page: Page) => page.getByTestId("palette");

@@ -12,13 +12,13 @@ function OpenItems<P extends RowMenuPart>({ items, parts, onPick }: { items: () 
 }
 
 /**
- * A Projects page row's right-click menu (docs/notes/projects-table-2-context-menus.md): the row
- * (`children`, a NavRow) wrapped in the trigger. Opening it puts the list's cursor on the row; `items`
- * is read only while it is open. As in OverflowMenu, keys inside the menu stay there, and the picked
- * item runs after the menu has closed and given the keyboard back to the page's list (an item that
- * opens a dialog, the palette or an inline editor then keeps its focus). Entries with a `kind`
- * (submenus, a split item) are drawn by `parts` (docs/notes/project-page-2-checkouts.md).
- * `className` styles the trigger's wrapper (a subgrid level in a table whose rows share columns).
+ * A Projects page row's right-click menu: the row (`children`, a NavRow) wrapped in the trigger.
+ * Opening it puts the list's cursor on the row; `items` is read only while it is open. As in
+ * OverflowMenu, keys inside the menu stay there, and the picked item runs after the menu has closed
+ * and given the keyboard back to the page's list (an item that opens a dialog, the palette or an
+ * inline editor then keeps its focus). Entries with a `kind` (submenus, a split item) are drawn by
+ * `parts`. `className` styles the trigger's wrapper (a subgrid level in a table whose rows share
+ * columns).
  */
 export function RowContextMenu<P extends RowMenuPart = never>({
   navKey,

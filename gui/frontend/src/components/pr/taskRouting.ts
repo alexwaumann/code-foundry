@@ -1,17 +1,15 @@
 /**
- * Where a readiness row's thread task goes (pr.task, docs/notes/pr-panel-tasks.md), as
- * pure data: the row's verb, the default target and the ▾ menu's targets. Table-tested in
- * taskRouting.test.ts.
+ * Where a readiness row's thread task goes (pr.task), as pure data: the row's verb, the
+ * default target and the ▾ menu's targets. Table-tested in taskRouting.test.ts.
  *
- * Routing (agreed; docs/notes/pr-task-forward.md): the targets are the user's own threads
- * that link this pull request (userThread: sidebar threads and Ember's, never a child
- * thread whose creator is alive), then a new thread. The selection is first and the
- * default when it is one of them (pr.task --thread); otherwise the default is a new thread
- * (no --thread: the daemon reuses or creates the worktree on the head branch, cloning the
- * repository first when it is no project). The others follow by most recent activity,
- * uncapped; archived ones are left out unless selected. A parent links its created
- * threads' pull requests, so the daemon forwards a task sent to it to the thread whose
- * own link it is.
+ * Routing (agreed): the targets are the user's own threads that link this pull request
+ * (userThread: sidebar threads and Ember's, never a child thread whose creator is alive),
+ * then a new thread. The selection is first and the default when it is one of them
+ * (pr.task --thread); otherwise the default is a new thread (no --thread: the daemon
+ * reuses or creates the worktree on the head branch, cloning the repository first when it
+ * is no project). The others follow by most recent activity, uncapped; archived ones are
+ * left out unless selected. A parent links its created threads' pull requests, so the
+ * daemon forwards a task sent to it to the thread whose own link it is.
  */
 import type { PullRequestDetailView } from "@/api/gh";
 import type { PrRef } from "@/surfaces/pullrequestTarget";

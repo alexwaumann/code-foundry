@@ -3,9 +3,8 @@ import { describe, expect, it } from "vitest";
 import { buildShellSections, jumpDigits, jumpOrder, shellRows, shellThreadOrder, type ShellListOptions, type ShellListThread } from "./shellSections";
 
 /**
- * cmd+1..9's order and the numbers the sidebar shows while cmd is held
- * (docs/notes/sidebar-jump-numbers.md): one order for both, the expanded list's rows as drawn or
- * the rail's icons.
+ * cmd+1..9's order and the numbers the sidebar shows while cmd is held: one order for both, the
+ * expanded list's rows as drawn or the rail's icons.
  */
 
 const t = (id: string, o: Partial<ShellListThread> = {}): ShellListThread => ({ id, pinned: false, group: "idle", archivedAtMs: null, snoozedUntilMs: null, spaceId: "A", ...o });

@@ -5,7 +5,7 @@
  * uncommitted work is never cleaned up (Remove worktree deletes it, asking first). Registered
  * as the command's confirm presenter, so every caller (the project menu, the "Remove the N
  * that are clean" button, the palette) gets it; without a project, or when the dry run fails,
- * the generic confirm asks with the daemon's words. docs/notes/cleanup-dialog.md.
+ * the generic confirm asks with the daemon's words.
  */
 import { notify } from "@/lib/notify";
 import { create } from "zustand";

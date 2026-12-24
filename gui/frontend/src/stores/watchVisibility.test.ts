@@ -1,9 +1,8 @@
 /**
- * Hiding and showing the window leaves the streams alone (docs/notes/ws-stall-workarounds.md).
- * The thread's Watch, Ember's board and dictation's Watch used to reopen on show, for fetch
- * in WKWebView holding back a stream's last bytes. Over the tunnel nothing is held, so a
- * show would only resend each snapshot (a thread's reaches 49 MB) and reconnect them all
- * at once.
+ * Hiding and showing the window leaves the streams alone. The thread's Watch, Ember's board
+ * and dictation's Watch used to reopen on show, for fetch in WKWebView holding back a stream's
+ * last bytes. Over the tunnel nothing is held, so a show would only resend each snapshot (a
+ * thread's reaches 49 MB) and reconnect them all at once.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DictationView } from "@/api/dictation";

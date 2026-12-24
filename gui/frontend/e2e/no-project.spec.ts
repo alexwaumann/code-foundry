@@ -1,9 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { openApp, resetMock } from "./fixtures";
 
-// Project-less threads, the GUI (docs/notes/no-project-2-gui.md): cmd+N's "No project"
-// row, its composer, and the thread it starts, against the mock's thread.new --no-project
-// (a thread in /Users/dev).
+// Project-less threads, the GUI: cmd+N's "No project" row, its composer, and the thread
+// it starts, against the mock's thread.new --no-project (a thread in /Users/dev).
 
 test.beforeEach(async () => {
   await resetMock();
@@ -37,7 +36,7 @@ test("No project: cmd+N, cmd+1 and a real send start a thread placed nowhere; cm
   await expect(page.getByTestId("thread-header-place")).toContainText("No project");
 
   // A shell of the thread starts in home: cmd+t's terminal tab, linked to the thread, named by its
-  // shell and folder while idle (shell-model.md, Terminals).
+  // shell and folder while idle.
   await page.keyboard.press("Meta+t");
   await expect(page.locator('[data-testid="shell-tab"][data-kind="terminal"]')).toHaveText("zsh · ~");
 

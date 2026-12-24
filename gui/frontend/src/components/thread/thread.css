@@ -23,9 +23,8 @@
      for contrast on the pane and code blocks), so a theme recolours both at once. */
   --t-mono: "JetBrainsMono Nerd Font Mono", "JetBrains Mono", "SF Mono", ui-monospace, Menlo, monospace;
   /* The gap between something resting over the conversation and the edge it rests against:
-     the composer row's pill above the composer card (docs/notes/composer-row-pill.md, "8px,
-     not 4") and the live worker card's pinned line below the thread's top edge
-     (docs/notes/worker-card-under-header.md). One value, so the two stay the same. */
+     the composer row's pill above the composer card and the live worker card's pinned line
+     below the thread's top edge. One value, so the two stay the same. */
   --float-gap: 8px;
   /* Where the pinned line rests: the gap below the scroll area's top edge; ThreadPane moves
      it below the find bar while that is open. */
@@ -541,9 +540,9 @@ html[data-thread-width="full"] {
   overflow-wrap: anywhere;
 }
 /* A turn's opening message; a smaller one (a steer, or a message still queued or never
-   read, docs/notes/steer-segments.md) sizes its bubble with utilities (UserBubble), which
-   these unlayered rules would otherwise beat. A steer's margins are its own; a queued
-   prompt-to-be keeps a prompt's, so turning into one moves only its size. */
+   read) sizes its bubble with utilities (UserBubble), which these unlayered rules would
+   otherwise beat. A steer's margins are its own; a queued prompt-to-be keeps a prompt's,
+   so turning into one moves only its size. */
 .cf-thread .u:not(.small) .bubble {
   max-width: 80%;
   border-radius: 16px;
@@ -557,10 +556,10 @@ html[data-thread-width="full"] {
 .cf-thread .u .sep {
   opacity: 0.5;
 }
-/* A message Claude has not read yet, or never read (UserBubble `delivery`,
-   docs/notes/steer-segments.md): a dotted accent border and the bubble dimmed. Only the
-   border's style and colour and the opacity change, so turning solid when Claude reads it
-   moves nothing. A state, not a transition: no animation, no fade. */
+/* A message Claude has not read yet, or never read (UserBubble `delivery`): a dotted
+   accent border and the bubble dimmed. Only the border's style and colour and the opacity
+   change, so turning solid when Claude reads it moves nothing. A state, not a transition:
+   no animation, no fade. */
 .cf-thread .u .bubble.queued {
   border-style: dotted;
   border-color: color-mix(in oklab, var(--cf-accent) 70%, transparent);
@@ -571,12 +570,12 @@ html[data-thread-width="full"] {
   color: var(--cf-text-muted);
   font-variant-numeric: tabular-nums;
 }
-/* A message's line under its bubble when it has a Copy (UserBubble, docs/notes/copy-prompt.md):
-   Copy, then the time (a steer's caption, a queued tag) at the right edge. Copy is always laid
-   out and only its opacity changes, with no fade, so nothing moves: shown while the bubble or
-   this line is hovered, while it has the keyboard focus, and while it shows its check. The
-   line reaches up over the message's 4px gap, so the pointer on its way from the bubble to
-   Copy never leaves both. */
+/* A message's line under its bubble when it has a Copy (UserBubble): Copy, then the time (a
+   steer's caption, a queued tag) at the right edge. Copy is always laid out and only its
+   opacity changes, with no fade, so nothing moves: shown while the bubble or this line is
+   hovered, while it has the keyboard focus, and while it shows its check. The line reaches up
+   over the message's 4px gap, so the pointer on its way from the bubble to Copy never leaves
+   both. */
 .cf-thread .u-meta {
   display: inline-flex;
   align-items: center;
@@ -592,9 +591,9 @@ html[data-thread-width="full"] {
 .cf-thread .u-meta .ib[data-copied] {
   opacity: 1;
 }
-/* A queued or not sent message's Cancel and Re-send (MessageActions,
-   docs/notes/cancel-queued-messages.md): plain words, always shown, at the row's left. No
-   taller than Copy (22px), so the row keeps its height when they go. */
+/* A queued or not sent message's Cancel and Re-send (MessageActions): plain words, always
+   shown, at the row's left. No taller than Copy (22px), so the row keeps its height when
+   they go. */
 .cf-thread .u-meta .mact {
   display: inline-flex;
   align-items: center;
@@ -863,11 +862,11 @@ html[data-thread-width="full"] {
 .cf-thread .thead .sep {
   opacity: 0.5;
 }
-/* The live shimmer (Shimmer.tsx; docs/notes/running-rows.md): a live header's "Working" and
-   a running row's label. A muted-to-text gradient clipped to the glyphs, its position
-   moving: theme tokens only, nothing lays out. Shimmer.tsx sets the duration and the
-   page-clock phase inline; 2s here is the header's, for a bare `.shimmer`. Not gated on
-   prefers-reduced-motion: it says something is running, it is not a transition. */
+/* The live shimmer (Shimmer.tsx): a live header's "Working" and a running row's label. A
+   muted-to-text gradient clipped to the glyphs, its position moving: theme tokens only,
+   nothing lays out. Shimmer.tsx sets the duration and the page-clock phase inline; 2s here
+   is the header's, for a bare `.shimmer`. Not gated on prefers-reduced-motion: it says
+   something is running, it is not a transition. */
 @keyframes cf-shimmer {
   to {
     background-position: -200% 0;
@@ -909,11 +908,11 @@ html[data-thread-width="full"] {
 .cf-thread [data-turn-end] {
   padding-bottom: 16px;
 }
-/* ---------- a finished turn's gutter (rows.tsx GutterRow, docs/notes/turn-gutter.md):
-   under its last row, Copy then "3 steps · $0.04 · Opus · 14:02" in the caption style.
-   Always laid out at its fixed height; only what is inside shows and hides, with no fade,
-   so nothing ever moves. Opacity rather than visibility, so Tab still reaches Copy on an
-   older turn (and :focus-within shows it). */
+/* ---------- a finished turn's gutter (rows.tsx GutterRow): under its last row, Copy then
+   "3 steps · $0.04 · Opus · 14:02" in the caption style. Always laid out at its fixed
+   height; only what is inside shows and hides, with no fade, so nothing ever moves.
+   Opacity rather than visibility, so Tab still reaches Copy on an older turn (and
+   :focus-within shows it). */
 .cf-thread .tgut {
   display: flex;
   align-items: center;
@@ -1002,12 +1001,11 @@ html[data-thread-width="full"] {
 .cf-thread .tgut .steps[aria-expanded="true"] svg {
   transform: rotate(90deg);
 }
-/* ---------- the card a run of the thread's own workers reads as (WorkerCard.tsx,
-   docs/notes/worker-card.md): a title line (a fold toggle once frozen), then a line per
-   child thread or native run: the mark and name, an exceptional state, the kind in a
-   mixed list and how long it worked at the right. The title line is a tinted band, words only, its
-   time (or, on a toggle, its chevron) ending on the lines' times' right edge
-   (docs/notes/worker-card-title-line.md). */
+/* ---------- the card a run of the thread's own workers reads as (WorkerCard.tsx): a title line (a
+   fold toggle once frozen), then a line per child thread or native run: the mark and name, an
+   exceptional state, the kind in a mixed list and how long it worked at the right. The title line
+   is a tinted band, words only, its time (or, on a toggle, its chevron) ending on the lines'
+   times' right edge. */
 .cf-thread {
   /* The space above a worker card: its pinned line's track starts that far under the row's top (Timeline StickTrack). */
   --wcard-top: 6px;
@@ -1071,14 +1069,12 @@ html[data-thread-width="full"] {
 .cf-thread .wcard .wh-under {
   visibility: hidden;
 }
-/* ---------- the live card's title line, kept in sight (WorkerPin.tsx, lib/workerPin.ts,
-   docs/notes/worker-card-under-header.md). The track runs from the card's title line to the
-   list's end and takes no pointer; the line in it sticks --float-gap (8px) below the scroll area's
-   top edge (below the find bar while that is open: --wpin-top, ThreadPane). It is the card's top: the same box as
-   the card's (its border, the title line), its own bottom border lying on the card's first
-   line's top one, opaque so the card's lines go under it. Its bottom corners round as the card's last
-   line slides under it (--pin-r). Under the find bar and the thread info card (the list's
-   pinned layer, z-index 10). */
+/* ---------- the live card's title line, kept in sight (WorkerPin.tsx, lib/workerPin.ts). The track runs from the
+   card's title line to the list's end and takes no pointer; the line in it sticks --float-gap (8px) below the
+   scroll area's top edge (below the find bar while that is open: --wpin-top, ThreadPane). It is the card's top:
+   the same box as the card's (its border, the title line), its own bottom border lying on the card's first line's
+   top one, opaque so the card's lines go under it. Its bottom corners round as the card's last line slides under
+   it (--pin-r). Under the find bar and the thread info card (the list's pinned layer, z-index 10). */
 .cf-thread .stick-track {
   position: absolute;
   z-index: 5;
@@ -1200,10 +1196,10 @@ html[data-thread-width="full"] {
     flex-basis: 32px;
   }
 }
-/* ---------- another thread's line (PeerLine.tsx, docs/notes/other-thread-lines.md): one
-   line per other thread this thread exchanged messages with in a run, under the worker card
-   when there is one: the dot, the name (it takes the width), the words, the time at the
-   right. It opens that thread. A frozen line reads dimmer. */
+/* ---------- another thread's line (PeerLine.tsx): one line per other thread this thread
+   exchanged messages with in a run, under the worker card when there is one: the dot, the
+   name (it takes the width), the words, the time at the right. It opens that thread. A
+   frozen line reads dimmer. */
 .cf-thread .pline {
   display: flex;
   align-items: center;
@@ -1460,10 +1456,10 @@ html[data-thread-width="full"] {
 .cf-thread .dock > .agents-strip {
   margin-bottom: 8px;
 }
-/* The row above a thread's composer (ComposerRow, docs/notes/composer-row-pill.md): always there at
-   its fixed height, so the pill coming and going moves nothing. It takes the place of the dock's
-   32px top padding and is 36px (the 28px pill at its top, --float-gap above the composer), so the
-   dock is 4px taller than without it. Only the pill takes the pointer. */
+/* The row above a thread's composer (ComposerRow): always there at its fixed height, so the pill
+   coming and going moves nothing. It takes the place of the dock's 32px top padding and is 36px
+   (the 28px pill at its top, --float-gap above the composer), so the dock is 4px taller than
+   without it. Only the pill takes the pointer. */
 .cf-thread .dock:has(> .composer-row) {
   padding-top: 0;
 }
@@ -1588,7 +1584,7 @@ html[data-thread-width="full"] {
   color: var(--t-amber);
   flex: none;
 }
-/* The line under a passed-up question's title (docs/notes/pass-up-question.md), aligned with the title's text. */
+/* The line under a passed-up question's title, aligned with the title's text. */
 .cf-thread .pend-sub {
   margin: 2px 0 0 23px;
 }

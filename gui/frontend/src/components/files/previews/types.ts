@@ -9,7 +9,8 @@ import type { FilePlace } from "../fileActions";
  * A preview kind: one way the File tab shows a file besides its text as code (markdown
  * rendered, an image, a PDF's pages, an SVG as a picture). Each kind is one file under
  * `previews/kinds/`, found by `registry.ts`; FileTab knows none of them by name.
- * docs/notes/file-previews-1-registry.md has the rules and how to add one.
+ * To add one, add its body here and its file there, and no shared file: two
+ * kinds that claim the same id, extension or mime fail registry.test.ts.
  */
 export interface PreviewKind {
   /** Stable id: the key of the remembered mode (codeView store `preview`), and `file-<id>-too-large`'s. */

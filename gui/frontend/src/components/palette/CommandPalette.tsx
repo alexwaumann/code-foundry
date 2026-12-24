@@ -201,8 +201,8 @@ function PaletteBody({ initialQuery, initialCommand, initialContext, close }: Bo
   // list until it commits (compositionend), and the field is not swapped under it.
   const composing = useRef<{ fromEmpty: boolean } | null>(null);
   // The command list's field, empty, given its first characters: "#", or a digit no command
-  // matches, makes the palette Go to Pull Request with them (docs/notes/palette-go-to-pull-request.md).
-  // Not while a named command's prompt is on its way: they start its answer.
+  // matches, makes the palette Go to Pull Request with them. Not while a named command's prompt is on
+  // its way: they start its answer.
   const jumpIfNumber = (typed: string) => {
     if (prompt || (pendingCommand && !fresh) || !jumpsToPullRequests(typed, available)) return false;
     useUiStore.getState().jumpToPullRequests(typed);

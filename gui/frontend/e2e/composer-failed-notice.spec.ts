@@ -1,12 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
 import { invocations, mockPost, openApp, resetMock, row, threadPrompt } from "./fixtures";
 
-// The thread composer's failed-prompt notice (docs/notes/composer-failed-notice.md) over
-// the mock's scripted thread s-r1: a turn that ends in error before any text (POST
-// /__mock/thread/fail-turn), and a turn whose request failed with Claude Code's API-error
-// text (POST /__mock/thread/api-error). A message Claude did not start for ("crashed") is not
-// sent: its own bubble has Re-send and Cancel and the notice passes it over (the rule:
-// src/lib/failedPrompt.test.ts; the bubble's Cancel: e2e/thread-cancel-message.spec.ts).
+// The thread composer's failed-prompt notice over the mock's scripted thread s-r1: a turn
+// that ends in error before any text (POST /__mock/thread/fail-turn), and a turn whose
+// request failed with Claude Code's API-error text (POST /__mock/thread/api-error). A message
+// Claude did not start for ("crashed") is not sent: its own bubble has Re-send and Cancel and
+// the notice passes it over (the rule: src/lib/failedPrompt.test.ts; the bubble's Cancel:
+// e2e/thread-cancel-message.spec.ts).
 
 test.beforeEach(async () => {
   await resetMock();

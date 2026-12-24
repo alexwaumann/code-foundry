@@ -70,9 +70,8 @@ const { clearSidebarSelection, useSidebarSelectionStore } = await import("@/stor
 vi.mock("@/api/threadSearch", async (orig) => ({ ...(await orig<typeof import("@/api/threadSearch")>()), readAskItems: () => new Promise(() => undefined) }));
 
 /**
- * The shell's sidebar list (docs/notes/shell-16-sidebar.md): which rows it draws with which lines,
- * and which verb each click, button and menu item runs. Membership and order are
- * lib/shellSections.test.ts's.
+ * The shell's sidebar list: which rows it draws with which lines, and which verb each click,
+ * button and menu item runs. Membership and order are lib/shellSections.test.ts's.
  */
 
 const thread = (o: Partial<ThreadView>) =>
@@ -185,7 +184,7 @@ describe("the shell sidebar list", () => {
     expect(runs.at(-1)).toEqual({ name: "thread.open", args: { id: "s-2", focus: "true" } });
   });
 
-  it("a Needs you row's title opens its popup instead (docs/notes/shell-17-needs-you.md); its first line still goes to the thread", async () => {
+  it("a Needs you row's title opens its popup instead; its first line still goes to the thread", async () => {
     render(<ShellSidebarList bodyHeight={800} />);
     fireEvent.click(within(rowOf("s:s-2")).getByTestId("thread-name"));
     await settle();
@@ -373,7 +372,7 @@ describe("the shell sidebar list", () => {
     fireEvent.click(within(sub).getByText("Review"));
     await settle();
     expect(runs).toEqual([{ name: "thread.space.move", args: { id: "s-5", space: "sp-b" }, thread: "s-5" }]);
-    // The row leaving the list is the result: no toast (docs/notes/toast-success-rule.md).
+    // The row leaving the list is the result: no toast.
     expect(notify).not.toHaveBeenCalled();
   });
 
@@ -460,10 +459,10 @@ describe("the Needs you and Active headers", () => {
 });
 
 /**
- * Snoozed and Archived rows drag as the others do (docs/notes/preview-tabs-2-row-drag.md). What a
- * drop runs is shell/drag/threadSource.test.ts's; here, which rows are drag sources and with what.
+ * Snoozed and Archived rows drag as the others do. What a drop runs is
+ * shell/drag/threadSource.test.ts's; here, which rows are drag sources and with what.
  */
-describe("a Needs you row's lines, one per open request (docs/notes/needs-you-line-items.md)", () => {
+describe("a Needs you row's lines, one per open request", () => {
   const req = (n: number, o: { question?: boolean; summary?: string } = {}) => ({ requestId: `req-${String(n)}`, itemId: `item-${String(n)}`, question: o.question ?? false, toolName: o.question ? "AskUserQuestion" : "Bash", summary: o.summary ?? `Bash cmd ${String(n)}` });
   const pending = (id: string, ...ps: ReturnType<typeof req>[]) => {
     act(() => {
@@ -483,7 +482,7 @@ describe("a Needs you row's lines, one per open request (docs/notes/needs-you-li
     expect((rowOf("s:s-2").parentElement as HTMLElement).style.height).toBe("");
   });
 
-  it("a worker's question its lead passed up: the lead's row and a line saying which thread it came from (docs/notes/pass-up-question.md)", () => {
+  it("a worker's question its lead passed up: the lead's row and a line saying which thread it came from", () => {
     render(<ShellSidebarList bodyHeight={800} />);
     pending("s-2", { ...req(1, { question: true, summary: "From Resize: Should the body drag too?" }), fromThreadId: "s-w" } as ReturnType<typeof req>);
     expect(lines("s:s-2")).toEqual(["question From Resize: Should the body drag too?"]);
@@ -528,8 +527,8 @@ describe("a Needs you row's lines, one per open request (docs/notes/needs-you-li
   });
 });
 
-// After a drag, dnd-kit swallows the next click for 50 ms (docs/notes/testing-gotchas.md): new describes go above this one.
-describe("a thread's notifications on its row (docs/notes/notifications-4-row-mark.md)", () => {
+// After a drag, dnd-kit swallows the next click for 50 ms: new describes go above this one.
+describe("a thread's notifications on its row", () => {
   const show = (...notes: NotificationView[]) => {
     act(() => {
       applyNotificationEvent(noteEvent(notes));
@@ -583,7 +582,7 @@ describe("a thread's notifications on its row (docs/notes/notifications-4-row-ma
   });
 });
 
-describe("selecting several rows (docs/notes/sidebar-bulk-select.md)", () => {
+describe("selecting several rows", () => {
   beforeEach(() => {
     clearSidebarSelection();
   });
@@ -922,7 +921,7 @@ describe("dragging Snoozed and Archived rows", () => {
     resetShellDrag();
   });
 
-  // First: after a drag, dnd-kit swallows the next click for 50 ms (docs/notes/testing-gotchas.md).
+  // First: after a drag, dnd-kit swallows the next click for 50 ms.
   it("a click opens the thread as the space's preview (thread.open --preview), archived or snoozed; an active row's does not", async () => {
     render(
       <Dnd>
@@ -1013,7 +1012,7 @@ describe("dragging Snoozed and Archived rows", () => {
   });
 });
 
-describe("renaming a thread in the list (docs/notes/rename-flow.md)", () => {
+describe("renaming a thread in the list", () => {
   const renames = () => renameThread.mock.calls;
   const input = () => screen.getByTestId<HTMLInputElement>("rename-input");
 

@@ -2,11 +2,11 @@ import { expect, test, type Page } from "@playwright/test";
 import { appPath, mockUrl, resetMock, threadPrompt } from "./fixtures";
 
 /**
- * Go to Thread (thread.goto; docs/notes/palette-go-to-thread.md), only what needs a browser:
- * the palette reaching the page, Escape handing the keyboard back to the prompt that had it,
- * and Enter opening a thread that lives in another space (the window switches to it). The
- * rows, their order, matching, dimming and which thread Enter or a click opens are vitest
- * (lib/gotoThread.test.ts, components/palette/GotoThread.test.tsx).
+ * Go to Thread (thread.goto), only what needs a browser: the palette reaching the page,
+ * Escape handing the keyboard back to the prompt that had it, and Enter opening a thread
+ * that lives in another space (the window switches to it). The rows, their order, matching,
+ * dimming and which thread Enter or a click opens are vitest (lib/gotoThread.test.ts,
+ * components/palette/GotoThread.test.tsx).
  */
 
 type Tab = { id: string; kind: string; thread: string };

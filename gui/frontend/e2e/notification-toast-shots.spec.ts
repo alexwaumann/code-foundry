@@ -2,10 +2,10 @@ import { expect, test } from "@playwright/test";
 import { mockPost, openApp, resetMock } from "./fixtures";
 
 /**
- * The arrival toasts (docs/notes/notifications-3-bell.md): screenshots only. What a toast's
- * corner does is tested in src/stores/notificationToasts.test.ts and notifications.spec.ts.
- * SHOTS=<dir> saves the window's bottom right corner with the GitHub cards' toasts
- * (POST /__mock/notifications/github), in both schemes (WebKit, 1280x800 at 2x).
+ * The arrival toasts: screenshots only. What a toast's corner does is tested in
+ * src/stores/notificationToasts.test.ts and notifications.spec.ts. SHOTS=<dir> saves the
+ * window's bottom right corner with the GitHub cards' toasts (POST
+ * /__mock/notifications/github), in both schemes (WebKit, 1280x800 at 2x).
  */
 
 test.beforeEach(async () => {

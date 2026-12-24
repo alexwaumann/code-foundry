@@ -143,8 +143,8 @@ function useTabSelection(linked: string): Selection {
 }
 
 /**
- * One plugin surface tab (docs/notes/plugins-5-gui.md): holds the instance open while the
- * tab shows or is retained (one WatchSurface) and draws its body (PluginSurfaceBody) for its linked thread or the window's selection, or says the surface is gone.
+ * One plugin surface tab: holds the instance open while the tab shows or is retained (one WatchSurface) and draws its body (PluginSurfaceBody) for its linked
+ * thread or the window's selection, or says the surface is gone.
  */
 export function PluginSurface({ tab }: { tab: Tab }) {
   // A tab linked to a thread draws for its thread wherever the window's selection is; an unlinked

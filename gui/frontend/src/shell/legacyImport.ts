@@ -1,15 +1,13 @@
 /**
- * The first-load import (docs/notes/shell-model.md, "First load for an existing user";
- * docs/notes/shell-18-legacy-import.md): before the window shell first draws, when the daemon's
- * layout says the import has not run, this window sends the classic window's stored side panels
- * and bottom panels (the raw localStorage strings: the daemon runs their migrations) to
+ * The first-load import: before the window shell first draws, when the daemon's layout says the
+ * import has not run, this window sends the classic window's stored side panels and bottom
+ * panels (the raw localStorage strings: the daemon runs their migrations) to
  * LayoutService.ImportLegacy, once, and draws from the layout it answers. Both keys stay in
  * localStorage (a downgraded window still finds them). A second window, or a retry after a lost
  * answer, gets "already imported" and the layout as it is.
  *
  * A failure does not leave the window blank: the shell shows what happened, with Try again and
  * "Open without them" (the next launch tries again, since the mark is still unset).
- * See docs/notes/shell-20-cutover.md.
  */
 import { create } from "zustand";
 import { importLegacy } from "@/api/layout";
@@ -19,7 +17,7 @@ import { requestPaneFocus, setShellMode, shellDrawn, useShellViewStore } from "@
 
 /**
  * The classic window's persisted side panels and bottom panels, read as raw strings: their stores
- * are gone (docs/notes/shell-21-remove-classic.md), the keys stay for this import.
+ * are gone, the keys stay for this import.
  */
 export const LEGACY_PANEL_KEY = "code-foundry.panel";
 export const LEGACY_BOTTOM_KEY = "code-foundry.bottom";

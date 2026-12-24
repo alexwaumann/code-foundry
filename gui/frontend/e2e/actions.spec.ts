@@ -1,13 +1,12 @@
 import { expect, test } from "@playwright/test";
 import { mockPost, openApp, resetMock } from "./fixtures";
 
-// Actions (docs/notes/actions-2-gui.md): a Projects page checkout's Run action submenu (the thread
-// header's Play menu is gone, docs/notes/thread-header-crumb.md), the thread info card's
-// action row, the editor dialog, and a run's bottom-panel tab with its command echo and
-// status line. Mock seeds
-// (mock/actions.ts): code-foundry (s-1's project) has Dev (runs until stopped), Test
-// (exits 1 after ~2.6 s), Check, Build, Install deps (on worktree create) and Debug daemon
-// (ignores SIGHUP: Stop ends it with 137 after ~3 s); every other project has none.
+// Actions: a Projects page checkout's Run action submenu (the thread header's Play menu is gone),
+// the thread info card's action row, the editor dialog, and a run's bottom-panel tab with its
+// command echo and status line. Mock seeds (mock/actions.ts): code-foundry (s-1's project) has Dev
+// (runs until stopped), Test (exits 1 after ~2.6 s), Check, Build, Install deps (on worktree
+// create) and Debug daemon (ignores SIGHUP: Stop ends it with 137 after ~3 s); every other project
+// has none.
 
 test.beforeEach(async () => {
   await resetMock();

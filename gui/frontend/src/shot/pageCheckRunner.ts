@@ -1,10 +1,10 @@
 /**
- * The shot page's page checks (code-foundry page.check; docs/notes/page-self-check.md). The
- * host hands one through window.cfShot with a `page`; the runner follows the app's state as
- * an observer (the slices a page's bridge needs), shows the page in a card's frame
- * (PageCheckStage), and once the check (lib/pageCheck.ts) reports, marks <html> and hands the
- * report to the host, which snapshots the frame. The frame and the state it followed go a
- * little after: the host has its snapshot by then, and nothing of the check stays running.
+ * The shot page's page checks (code-foundry page.check). The host hands one through
+ * window.cfShot with a `page`; the runner follows the app's state as an observer (the slices
+ * a page's bridge needs), shows the page in a card's frame (PageCheckStage), and once the
+ * check (lib/pageCheck.ts) reports, marks <html> and hands the report to the host, which
+ * snapshots the frame. The frame and the state it followed go a little after: the host has
+ * its snapshot by then, and nothing of the check stays running.
  */
 import { create } from "zustand";
 import { PageCheck, type PageCheckReport } from "@/lib/pageCheck";

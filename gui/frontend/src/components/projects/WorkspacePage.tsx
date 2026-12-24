@@ -34,14 +34,12 @@ function useMembersByName(workspaceId: string): string[] {
 }
 
 /**
- * A workspace's page (docs/notes/projects-redesign-3-workspace-page.md,
- * docs/notes/project-page-1-title-block.md): the pane header (crumb › name + picker, the
- * panel toggles), then its title block (WorkspaceTitle: name, "N projects · contents", and
- * its ⋯: the index row's context menu, components/projects/menus.ts workspaceMenu), its
- * Projects (where threads start, Start here, Remove, Add project), its Threads (Branch |
- * Thread | Changes) and its Instructions and skills (docs/notes/workspace-page-polish.md).
- * Keyboard: ↑/↓ walk the member rows (Enter opens nothing) and the thread rows (Enter opens
- * the thread).
+ * A workspace's page: the pane header (crumb › name + picker, the panel toggles), then its
+ * title block (WorkspaceTitle: name, "N projects · contents", and its ⋯: the index row's
+ * context menu, components/projects/menus.ts workspaceMenu), its Projects (where threads
+ * start, Start here, Remove, Add project), its Threads (Branch | Thread | Changes) and its
+ * Instructions and skills. Keyboard: ↑/↓ walk the member rows (Enter opens nothing) and the
+ * thread rows (Enter opens the thread).
  */
 export function WorkspacePage({ workspaceId, pageKey }: { workspaceId: string; pageKey: string }) {
   const loaded = useWorkspacesStore((s) => s.loaded);

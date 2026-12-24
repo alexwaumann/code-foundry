@@ -3,10 +3,9 @@ import { mockPost, openApp, resetMock, row, threadPrompt, threadsOpenAsTabs } fr
 import { openHeaderMenu } from "./shell-threads";
 
 /**
- * The thread header (docs/notes/thread-header-crumb.md) over the mock's POST
- * /__mock/thread-info scenarios: the header's menu giving the keyboard back. The rest is
- * unit-tested (the comments below say where). In the shell the header is the branch chip, the
- * thread info toggle and one menu (docs/notes/shell-model.md, "The thread's header").
+ * The thread header over the mock's POST /__mock/thread-info scenarios: the header's menu
+ * giving the keyboard back. The rest is unit-tested (the comments below say where). In the
+ * shell the header is the branch chip, the thread info toggle and one menu.
  */
 
 async function open(page: Page, scenario: string): Promise<string> {

@@ -15,8 +15,8 @@ import { ComposerRow } from "./ComposerRow";
 import { TimelineBridge } from "./timelineBridge";
 
 /**
- * A thread with no worktree yet (docs/notes/instant-threads-3-gui.md): worktreePath and its
- * checkouts are empty during its setup and after a failure. What reads them behaves.
+ * A thread with no worktree yet: worktreePath and its checkouts are empty during its setup
+ * and after a failure. What reads them behaves.
  */
 
 const setup = (phase: "running" | "failed") => ({ phase, startedAtMs: 1, endedAtMs: null, steps: [], error: "", background: true });

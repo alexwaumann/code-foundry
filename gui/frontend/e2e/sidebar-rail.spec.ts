@@ -2,13 +2,13 @@ import { expect, test, type Page } from "@playwright/test";
 import { mockPost, openApp, resetMock } from "./fixtures";
 
 /**
- * The collapsed sidebar's rail (docs/notes/sidebar-rail.md), what only a browser shows: its
- * width, Needs you and Active scrolling on their own without a scrollbar and
- * fading only the edge with more, a hover card landing beside the rail, and a Working, Snoozed or
- * Archived card landing beside it, staying open while the pointer crosses into it, its list capped
- * at 300px and scrolling inside it. Which icon a row gets, the sections, the separators, the cap,
- * what a click, a hover and a right click do, a card's rows and the update tile are vitest's
- * (components/sidebar/rail/*.test.ts*, components/update/UpdateTile.test.tsx).
+ * The collapsed sidebar's rail, what only a browser shows: its width, Needs you and Active
+ * scrolling on their own without a scrollbar and fading only the edge with more, a hover card
+ * landing beside the rail, and a Working, Snoozed or Archived card landing beside it, staying open
+ * while the pointer crosses into it, its list capped at 300px and scrolling inside it. Which icon
+ * a row gets, the sections, the separators, the cap, what a click, a hover and a right click do, a
+ * card's rows and the update tile are vitest's (components/sidebar/rail/*.test.ts*,
+ * components/update/UpdateTile.test.tsx).
  */
 
 async function collapse(page: Page): Promise<void> {

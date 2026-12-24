@@ -2,11 +2,11 @@ import { expect, test, type Page } from "@playwright/test";
 import { mockPost, openApp, resetMock, row } from "./fixtures";
 
 /**
- * Snoozing a thread until an event (docs/notes/snooze-until-event.md), what only the browser
- * shows: the row's menu reaching Until event's submenu, then More events taking the keyboard, a
- * typed filter and Enter snoozing until the event, the row moving to Snoozed with its label.
- * The submenu's contents, the fill rule, the filter, the settings section and the row's words
- * are vitest's (src/lib/snoozeEvents.test.ts, src/components/snooze/UntilEventMenu.test.tsx,
+ * Snoozing a thread until an event, what only the browser shows: the row's menu reaching Until
+ * event's submenu, then More events taking the keyboard, a typed filter and Enter snoozing until the
+ * event, the row moving to Snoozed with its label. The submenu's contents, the fill rule, the filter,
+ * the settings section and the row's words are vitest's (src/lib/snoozeEvents.test.ts,
+ * src/components/snooze/UntilEventMenu.test.tsx,
  * src/components/settings/SnoozeEventsSettings.test.tsx, src/components/sidebar/SidebarRow.test.tsx).
  * The thread: the thread info card's ws9 fixture (s-ti-ws), with open pull requests #1088,
  * #412, #58 and #57 (checks done on #57 and #412).

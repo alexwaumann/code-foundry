@@ -2,12 +2,11 @@ import { expect, test, type Frame, type Page } from "@playwright/test";
 import { appPath, CF, invocations, mockPost, mockUrl, resetMock } from "./fixtures";
 
 /**
- * The app's chords pressed in a page frame (docs/notes/page-frame-keys.md), what only a browser
- * shows: a click into a cross-origin frame focusing its pane, chords typed in the page reaching
- * the keymap (the palette, cmd+w, full screen and its Escape, a space switch from a thread's inline
- * page), and a page's forged chords changing nothing. Which messages the frame script sends is
- * src/lib/cfFrameScript.test.ts; which the app replays is src/keys/frameKeys.test.ts and
- * src/components/files/HtmlFrame.keys.test.tsx.
+ * The app's chords pressed in a page frame, what only a browser shows: a click into a cross-origin
+ * frame focusing its pane, chords typed in the page reaching the keymap (the palette, cmd+w, full
+ * screen and its Escape, a space switch from a thread's inline page), and a page's forged chords
+ * changing nothing. Which messages the frame script sends is src/lib/cfFrameScript.test.ts; which
+ * the app replays is src/keys/frameKeys.test.ts and src/components/files/HtmlFrame.keys.test.tsx.
  */
 
 type Tab = Record<string, unknown> & { id: string };

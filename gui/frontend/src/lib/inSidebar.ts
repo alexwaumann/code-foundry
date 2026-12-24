@@ -1,9 +1,9 @@
 /**
- * Child threads stay with their creator (docs/notes/no-sidebar-override-1-gui.md). A thread
- * another thread created (ThreadView.createdBy) is its creator's: it is in no sidebar list,
- * footer, keyboard order or attention count, and is reached through its creator's thread
- * info card (its lineage group), the palette and links instead. There is no setting and no
- * per-thread override; to take over a child's work the user forks it or starts a new thread.
+ * Child threads stay with their creator. A thread another thread created
+ * (ThreadView.createdBy) is its creator's: it is in no sidebar list, footer, keyboard order
+ * or attention count, and is reached through its creator's thread info card (its lineage
+ * group), the palette and links instead. There is no setting and no per-thread override; to
+ * take over a child's work the user forks it or starts a new thread.
  */
 import type { ThreadView } from "@/api/threads";
 
@@ -33,8 +33,8 @@ export function inSidebar(t: SidebarFields, byId: ThreadsById): boolean {
  * view.open.* verb's --focus: the user or an agent asked for this thread) selects any
  * thread. A non-explicit one (a thread-starting verb's creation focus) selects only a
  * thread in the sidebar: a hidden child never takes the view. The daemon sends no creation
- * focus for a child at all (docs/notes/child-never-takes-view.md); this rule is the
- * defence for a new GUI talking to an older daemon during an update.
+ * focus for a child at all; this rule is the defence for a new GUI talking to an older
+ * daemon during an update.
  */
 export function threadFocus(t: SidebarFields | undefined, byId: ThreadsById, explicit: boolean): "select" | "skip" | "wait" {
   if (t === undefined) return "wait";
@@ -61,7 +61,7 @@ export function sidebarAnchor(byId: Readonly<Record<string, SidebarFields & Pick
  * linking thread): its lead, the sidebar row that stands for it (sidebarAnchor), so a child's
  * diff or terminal names the thread the user can find. An archived lead still counts; a thread
  * whose creators were removed is its own lead. `id` itself when there is no anchor (not in the
- * list yet, a creator cycle). See docs/notes/linked-names-lead.md.
+ * list yet, a creator cycle).
  */
 export function leadOf(byId: Readonly<Record<string, SidebarFields & Pick<ThreadView, "id">>>, id: string): string {
   return sidebarAnchor(byId, id) ?? id;

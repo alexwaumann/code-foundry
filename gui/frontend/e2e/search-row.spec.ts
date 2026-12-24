@@ -1,10 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mockPost, openApp, openStreams, resetMock } from "./fixtures";
 
-// The sidebar's search row (docs/notes/search-sidebar-row.md), only the flow across the
-// dialog and the daemon's event stream, and that the row holds no stream of its own. Its
-// states, words and which command a click runs are vitest
-// (components/search/SearchNav.test.tsx, SearchTarget.test.tsx, lib/searchActivity.test.ts).
+// The sidebar's search row, only the flow across the dialog and the daemon's event stream,
+// and that the row holds no stream of its own. Its states, words and which command a click
+// runs are vitest (components/search/SearchNav.test.tsx, SearchTarget.test.tsx,
+// lib/searchActivity.test.ts).
 
 test.beforeEach(async () => {
   await resetMock();

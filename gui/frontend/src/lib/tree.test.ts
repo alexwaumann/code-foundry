@@ -331,7 +331,7 @@ describe("buildSections: the open thread under a collapsed footer", () => {
   });
 });
 
-describe("buildSections: hidden threads (a thread's children, docs/notes/hidden-children-2-gui.md)", () => {
+describe("buildSections: hidden threads (a thread's children)", () => {
   // One shown and one hidden thread in every section.
   const threads = [
     thread("pin", { pinned: true }),

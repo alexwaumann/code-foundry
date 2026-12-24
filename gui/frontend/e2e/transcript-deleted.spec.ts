@@ -1,10 +1,10 @@
 import { expect, test } from "@playwright/test";
 import { invocations, mockPost, openApp, resetMock, row, threadPrompt } from "./fixtures";
 
-// A thread whose transcript Claude Code deleted (docs/notes/transcript-deleted.md): it cannot
-// continue. Line 2 and the header say so, and the composer is a note with only Archive and
-// Remove: nothing can be typed, attached or sent. s-3 ("Fix resize race") is stopped in the
-// default world; the mock flags it as the daemon does.
+// A thread whose transcript Claude Code deleted: it cannot continue. Line 2 and the header
+// say so, and the composer is a note with only Archive and Remove: nothing can be typed,
+// attached or sent. s-3 ("Fix resize race") is stopped in the default world; the mock flags
+// it as the daemon does.
 
 test.beforeEach(async () => {
   await resetMock();

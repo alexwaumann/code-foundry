@@ -3,8 +3,8 @@ import { afterAll, vi } from "vitest";
 
 // findBy and waitFor are how a test finds out that something never came, so they are not a
 // hang guard (that is testTimeout, vite.config.ts). 5 s holds what comes well within a second on
-// an idle machine, on one 4 times slower (docs/notes/slow-suite.md), and a missing element still
-// fails soon. vitest's own waits get the same unless a test says otherwise.
+// an idle machine, on one 4 times slower, and a missing element still fails soon. vitest's own
+// waits get the same unless a test says otherwise.
 const waitLimit = 5_000;
 configure({ asyncUtilTimeout: waitLimit });
 const { waitFor, waitUntil } = vi;

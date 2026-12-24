@@ -1,10 +1,9 @@
 /**
- * The citation flow's shared state (docs/notes/citations.md): per thread, which composer
- * chip's comment is being edited and the open comment popover with its text; and the hand-offs between the pieces that do not share a
- * React tree: the thread's cite layer inserts a new citation into the composer
- * (registerCiteTarget), a composer chip or a sent chip asks the cite layer to go to the
- * quote's source (requestEdit, requestFlash), and the cite layer asks the timeline to
- * bring the quoted item's row into view (registerTimeline; the find bar's layer uses it too).
+ * The citation flow's shared state: per thread, which composer chip's comment is being edited and the open comment popover with its
+ * text; and the hand-offs between the pieces that do not share a React tree: the thread's cite layer inserts a new citation into the
+ * composer (registerCiteTarget), a composer chip or a sent chip asks the cite layer to go to the quote's source (requestEdit,
+ * requestFlash), and the cite layer asks the timeline to bring the quoted item's row into view (registerTimeline; the find bar's
+ * layer uses it too).
  */
 import { create } from "zustand";
 import type { CitationBody } from "@/lib/citation";
@@ -20,9 +19,9 @@ export interface CiteAnchor {
 }
 
 /**
- * An open comment popover (docs/notes/citations.md, "The comment stays open"). It lives here,
- * not in the cite layer, so it outlives the layer: a thread tab switched away and back, or the
- * thread moved to another pane, shows it again with its text. Memory only.
+ * An open comment popover. It lives here, not in the cite layer, so it outlives the layer: a
+ * thread tab switched away and back, or the thread moved to another pane, shows it again with
+ * its text. Memory only.
  */
 export interface OpenComment {
   /** Null: hangs above the composer chip being edited (its quote is not in the thread). */

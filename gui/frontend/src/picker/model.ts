@@ -1,4 +1,4 @@
-/** What the picker of recent dictations shows, as pure functions (docs/notes/dictation-recent.md). */
+/** What the picker of recent dictations shows, as pure functions. */
 import type { RecentDictation } from "@/api/picker";
 import { DAY, formatAge, formatDuration, SECOND } from "@/lib/duration";
 

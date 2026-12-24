@@ -33,9 +33,9 @@ function foundOf(msg: Record<string, unknown>, id: number): Omit<PageFound, "ans
 }
 
 /**
- * ⌘F in a page of a plugin, a self-contained one or any HTML page (docs/notes/page-find.md), for the
- * view that has its document. The bar and its keys are the app's, the search is the page's own
- * (internal/preview/find.js). `port` is the document once it shows its target, `box` what holds the page.
+ * ⌘F in a page of a plugin, a self-contained one or any HTML page, for the view that has its document.
+ * The bar and its keys are the app's, the search is the page's own (internal/preview/find.js). `port` is
+ * the document once it shows its target, `box` what holds the page.
  */
 export function usePageFind({ id, fills, port, box, paneId, on }: {
   /** The page's tab, or an id of its own. */

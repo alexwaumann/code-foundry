@@ -19,7 +19,7 @@ const SCROLL_WAIT_MS = 3000;
  * Scrolls the line into view, `at` of the way down the box (a third by default), once the library has rendered it. A
  * virtualized file renders only what is near the viewport, so the box first jumps to where
  * the line would be with unwrapped lines, which makes the library render it, then lands on
- * the rendered row. The jump waits for the file's first rows (docs/notes/file-tab-large-file-scroll.md).
+ * the rendered row. The jump waits for the file's first rows.
  */
 function useScrollToLine(box: RefObject<HTMLDivElement | null>, line: number | undefined, virtual: boolean, at: number) {
   useEffect(() => {

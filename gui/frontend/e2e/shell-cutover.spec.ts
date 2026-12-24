@@ -2,13 +2,13 @@ import { expect, test, type Page } from "@playwright/test";
 import { appPath, mockPost, mockUrl, resetMock } from "./fixtures";
 
 /**
- * The cutover (docs/notes/shell-20-cutover.md): the window shell is the default window, and
- * before it first draws it runs the first-load import of the classic window's stored panels
- * once. What needs the browser: the real localStorage strings reaching the daemon, the pane area
- * while the import fails, a reload not importing again, and the keyboard staying in a dialog the
- * user opened while the first draw waited. The import's rules are Go's (internal/layout
- * legacy_test.go), the gate's states vitest's (shell/legacyImport.test.tsx), the key table's
- * keys/shellKeys.test.ts and internal/command TestShellKeyTable.
+ * The cutover: the window shell is the default window, and before it first draws it runs the
+ * first-load import of the classic window's stored panels once. What needs the browser: the real
+ * localStorage strings reaching the daemon, the pane area while the import fails, a reload not
+ * importing again, and the keyboard staying in a dialog the user opened while the first draw
+ * waited. The import's rules are Go's (internal/layout legacy_test.go), the gate's states
+ * vitest's (shell/legacyImport.test.tsx), the key table's keys/shellKeys.test.ts and
+ * internal/command TestShellKeyTable.
  */
 
 // What a classic window persisted: a thread's side panel with a file and its bottom panel open.

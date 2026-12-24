@@ -24,7 +24,7 @@ const user = (text = "Fix the badge", o: { wake?: boolean; queued?: boolean; uns
 });
 const text = (t: string, parent = ""): ThreadItemView => ({ ...base({ parent }), kind: "text", text: t });
 const error = (t: string): ThreadItemView => ({ ...base(), kind: "error", text: t });
-/** Claude Code's synthetic API-error message (docs/notes/api-error-reply-flag.md). */
+/** Claude Code's synthetic API-error message. */
 const apiError = (t: string): ThreadItemView => ({ ...base(), kind: "text", text: t, apiError: true });
 const tool = (): ThreadItemView => ({ ...base(), kind: "tool", toolUseId: "toolu_1", name: "Bash", inputJson: "{}", status: "done", output: "", isError: false, resultJson: "" });
 const commandOutput = (t: string): ThreadItemView => ({ ...base(), kind: "commandOutput", text: t });
@@ -107,7 +107,7 @@ describe("failedPrompt", () => {
     ["no prompt at all", () => input([error("Claude did not start: killed")]), null],
     ["a wake message is not the user's", () => input([user("wake", { wake: true }), error("Claude did not start: killed")]), null],
     ["a queued message is still waiting", () => input([user("later", { queued: true }), error("Claude did not start: killed")]), null],
-    // docs/notes/cancel-queued-messages.md: its own bubble has Re-send and Cancel; the notice is about the prompt before it.
+    // Its own bubble has Re-send and Cancel; the notice is about the prompt before it.
     ["a not sent steer is passed over: Claude had replied to the prompt", () => input([user(), text("Looking now."), user("also this", { unsent: true }), error("Claude stopped unexpectedly (killed)")]), null],
     ["a not sent steer is passed over: the prompt before it got no reply", () => input([user(), tool(), user("also this", { unsent: true }), error("Claude stopped unexpectedly (killed)")]), STOPPED],
     // A start that failed for a message sent after the prompt's turn ended: the daemon marks it not sent, and its failure

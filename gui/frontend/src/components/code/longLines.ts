@@ -3,7 +3,6 @@
  * no break opportunity in a time that grows steeply with its length (a 244 KB line froze the
  * window for 13 s; 65,000 characters took 8 ms, 70,000 took 0.4 s, 100,000 took 2.6 s), so a
  * file with a line over WRAP_MAX_LINE scrolls instead of wrapping.
- * docs/notes/fuzz-2026-12-04-git-pr-polish.md has the timings.
  */
 export const WRAP_MAX_LINE = 50_000;
 

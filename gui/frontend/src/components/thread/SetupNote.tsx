@@ -10,12 +10,11 @@ import { useThreadsStore } from "@/stores/threads";
 const QUIET = "font-normal text-cf-text-muted hover:text-cf-text";
 
 /**
- * The composer's note at the top of the card on a setup that failed or was cancelled
- * (docs/notes/instant-threads-4-composer.md), in FailedPromptNote's slot, which stays silent
- * on such a thread: why, then Remove (its usual confirm), Edit (undoes the send:
- * stores/setupActions editSetup) and Try again (a message sent from this composer tries
- * again too). No close button: the thread stays stuck until one of them is used. Hidden while
- * the setup runs, so a retry takes it away at once.
+ * The composer's note at the top of the card on a setup that failed or was cancelled, in
+ * FailedPromptNote's slot, which stays silent on such a thread: why, then Remove (its usual
+ * confirm), Edit (undoes the send: stores/setupActions editSetup) and Try again (a message
+ * sent from this composer tries again too). No close button: the thread stays stuck until one
+ * of them is used. Hidden while the setup runs, so a retry takes it away at once.
  */
 export function SetupNote({ threadId }: { threadId: string }) {
   const line = useThreadsStore((s) => setupNoteLine(s.byId[threadId]?.setup));

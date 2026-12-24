@@ -12,11 +12,10 @@ const TONE: Readonly<Record<ThreadMarkTone, string>> = {
 };
 
 /**
- * A thread's notifications on its row (docs/notes/notifications-4-row-mark.md): a small bell and
- * how many shown notifications name the thread, beside the pull request tag and drawn like the
- * row's other counts. Nothing with none. It moves no section and changes no status word. No
- * tooltip: the row's hover card lists the notifications themselves, with their buttons; the
- * label is for screen readers.
+ * A thread's notifications on its row: a small bell and how many shown notifications name the
+ * thread, beside the pull request tag and drawn like the row's other counts. Nothing with none.
+ * It moves no section and changes no status word. No tooltip: the row's hover card lists the
+ * notifications themselves, with their buttons; the label is for screen readers.
  */
 export function NotificationMark({ id }: { id: string }) {
   const { count, tone } = useThreadMark(id);

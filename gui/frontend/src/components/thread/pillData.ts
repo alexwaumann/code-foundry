@@ -1,7 +1,7 @@
 /**
- * What the pill above the composer (ComposerRow, docs/notes/composer-row-pill.md) reads about its
- * thread: its snooze, what it waits on, and Stop waiting. The stores the old waiting and snooze
- * bars read; nothing here opens a stream.
+ * What the pill above the composer (ComposerRow) reads about its thread: its snooze, what it
+ * waits on, and Stop waiting. The stores the old waiting and snooze bars read; nothing here opens
+ * a stream.
  */
 import { useMemo, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
@@ -21,15 +21,15 @@ type SnoozeKey =
   | { kind: "none" };
 
 /**
- * The thread's snooze as the pill shows it: snoozed until a time, saved for later, woken
- * (docs/notes/clear-woken-thread.md), or null. Saved wins over a time, as the sidebar reads it.
+ * The thread's snooze as the pill shows it: snoozed until a time, saved for later, woken, or
+ * null. Saved wins over a time, as the sidebar reads it.
  */
 export function usePillSnooze(threadId: string): PillSnooze | null {
   const k = useThreadsStore(
     useShallow((s): SnoozeKey => {
       const t = s.byId[threadId];
       if (!t) return { kind: "none" };
-      // An event's snooze is a save with an event that ends it (docs/notes/snooze-until-event.md).
+      // An event's snooze is a save with an event that ends it.
       if (t.snoozeEvent) return { kind: "event", eventKind: t.snoozeEvent.kind, waitingFor: t.snoozeEvent.waitingFor };
       if (t.savedAtMs !== null) return { kind: "saved" };
       if (isSnoozed(t) && t.snoozedUntilMs !== null) return { kind: "snoozed", until: t.snoozedUntilMs };
@@ -62,12 +62,11 @@ export function useCanStopWaiting(threadId: string): boolean {
 }
 
 /**
- * What will wake this thread without the user, whatever its status says
- * (docs/notes/waiting-strip.md): its subscriptions, background shells and background
- * subagents. On a return to a thread it is there at once with what the thread waited on
- * when it was left, so the row does not change under the conversation a moment later; the
- * stop controls wait for the Watch to say what is current (useWaitListCurrent). Nothing shows
- * while the Watch is failing (useWaitListShown).
+ * What will wake this thread without the user, whatever its status says: its subscriptions,
+ * background shells and background subagents. On a return to a thread it is there at once
+ * with what the thread waited on when it was left, so the row does not change under the
+ * conversation a moment later; the stop controls wait for the Watch to say what is current
+ * (useWaitListCurrent). Nothing shows while the Watch is failing (useWaitListShown).
  */
 export function useWaitData(threadId: string): WaitData {
   const wakes = useWakes(threadId);

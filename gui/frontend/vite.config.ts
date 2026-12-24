@@ -47,9 +47,9 @@ export default defineConfig({
     environment: "jsdom",
     include: ["src/**/*.test.{ts,tsx}", "themes/**/*.test.ts", "mock/**/*.test.ts"],
     setupFiles: ["src/test/setup.ts"],
-    // The guard for a hang, as go test's -timeout is for Go (docs/notes/slow-suite.md): only a
-    // hang reaches it. The slowest working test takes 0.7 s, and 15 times that on a starved
-    // machine. A test does not set its own.
+    // The guard for a hang, as go test's -timeout is for Go: only a hang reaches it. The
+    // slowest working test takes 0.7 s, and 15 times that on a starved machine. A test does
+    // not set its own.
     testTimeout: 60_000,
     // A hook (a beforeAll that loads a lazy module, say) has the same guard.
     hookTimeout: 60_000,

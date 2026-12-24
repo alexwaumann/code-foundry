@@ -2,9 +2,9 @@ import type { ApiRetryView, ThreadView } from "@/api/threads";
 import { formatDuration } from "./duration";
 
 /**
- * The composer's "Rate limited · retrying in 20s (attempt 3 of 10)" line
- * (docs/notes/api-retry-note.md): Claude Code retries failed API requests itself, and
- * without this line a thread that waits on a 429 only shows "Working" with no output.
+ * The composer's "Rate limited · retrying in 20s (attempt 3 of 10)" line: Claude Code
+ * retries failed API requests itself, and without this line a thread that waits on a
+ * 429 only shows "Working" with no output.
  */
 
 /** How often a mounted note re-reads the clock, so the countdown moves. */

@@ -1,11 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
 import { infoCardOff, mockPost, openApp, resetMock, row, threadsOpenAsTabs } from "./fixtures";
 
-// Switching between threads (docs/notes/thread-switch-place.md), only what needs a browser:
-// what each painted frame of a long conversation shows as its tab opens (no frame without
-// rows, no Jump to bottom chip passing by), and where the list stands on coming back to it
-// (the row the reader left it at, or the bottom). Which row stands in for one that went:
-// vitest (src/lib/timelinePlace.test.ts). Over the mock's 160-row s-r1 and the short s-4.
+// Switching between threads, only what needs a browser: what each painted frame of a long
+// conversation shows as its tab opens (no frame without rows, no Jump to bottom chip
+// passing by), and where the list stands on coming back to it (the row the reader left it
+// at, or the bottom). Which row stands in for one that went: vitest
+// (src/lib/timelinePlace.test.ts). Over the mock's 160-row s-r1 and the short s-4.
 
 test.beforeEach(async () => {
   await resetMock();

@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { LayoutEventSchema } from "../src/gen/codefoundry/v1/layout_pb";
 import { applyOp, canon, decodeState, LayoutError, MockLayout, PORTED_OPS, seqIds, SEEDS, type LayoutEventInit, type Op, type State } from "./layout";
 
-/** internal/layout/testdata/ops: the cases Go's ops are pinned to (docs/notes/shell-1-layout-model.md). */
+/** internal/layout/testdata/ops: the cases Go's ops are pinned to. */
 const dir = new URL("../../../internal/layout/testdata/ops/", import.meta.url);
 const files = Object.fromEntries(
   readdirSync(dir)
@@ -211,7 +211,7 @@ describe("the mock's LayoutService", () => {
     expect(result).toMatchObject({ pane, rule });
   });
 
-  // The daemon's glue for a put-away (docs/notes/put-away-undo.md; Go's keep_pane.go cases).
+  // The daemon's glue for a put-away (Go's keep_pane.go cases).
   describe("a thread put away keeps a pane whose only tab was its own", () => {
     const tabsOf = (layout: MockLayout) => layout.state().spaces[0]?.root;
 

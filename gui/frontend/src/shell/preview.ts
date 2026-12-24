@@ -1,9 +1,8 @@
 /**
- * Preview tabs in the window (docs/notes/shell-model.md, "Preview tabs"): the daemon decides
- * what a preview is, replaces it and keeps it on a move, a send or a surface opened; the window
- * only sends `tab.keep` for what the user does to it here: typing in its thread's composer, a
- * double click on its tab, "Keep open" in the thread's menu. Reading (focus, scroll, find,
- * selecting text, the info toggle) keeps nothing. See docs/notes/preview-tabs-3-gui.md.
+ * Preview tabs in the window: the daemon decides what a preview is, replaces it and keeps it on
+ * a move, a send or a surface opened; the window only sends `tab.keep` for what the user does
+ * to it here: typing in its thread's composer, a double click on its tab, "Keep open" in the
+ * thread's menu. Reading (focus, scroll, find, selecting text, the info toggle) keeps nothing.
  */
 import { useEffect, useRef } from "react";
 import { threadDraftKey } from "@/lib/threadDraft";

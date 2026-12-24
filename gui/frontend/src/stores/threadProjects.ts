@@ -1,8 +1,8 @@
 /**
- * A thread's project set from the thread info card (docs/notes/thread-project-set.md):
- * thread.project.add and thread.project.remove, the registry's commands. The daemon asks
- * before removing a member with uncommitted changes (the confirm dialog runCommand opens),
- * leaves the workspace the thread came from, and notes either in the timeline.
+ * A thread's project set from the thread info card: thread.project.add and
+ * thread.project.remove, the registry's commands. The daemon asks before removing a member
+ * with uncommitted changes (the confirm dialog runCommand opens), leaves the workspace the
+ * thread came from, and notes either in the timeline.
  */
 import { create } from "zustand";
 import { runCommandForResult } from "./commands";

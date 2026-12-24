@@ -30,7 +30,7 @@ const prId = (p: PullRequestView): string => pullRequestKey(p.repoSlug, p.number
 
 /**
  * Splits the dashboard's review lists into what needs the viewer's review and what they
- * reviewed that waits on the author (docs/notes/prs-inbox-2-gui.md):
+ * reviewed that waits on the author:
  *
  * - every pull request in `requested` needs review: "requested_team" when its known
  *   requests do not name the viewer (GitHub's search matched a team request), else

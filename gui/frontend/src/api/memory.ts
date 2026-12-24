@@ -1,9 +1,9 @@
 /**
- * The app memory (docs/notes/memory-dir.md): the user's standing preferences about Code
- * Foundry and how the model behaves in it, which every thread's system prompt carries.
- * MemoryService only reads (Get, Watch; the EventService memory source carries the same
- * snapshots); remembering and forgetting are the memory.* commands. The only file that
- * uses the generated memory types.
+ * The app memory: the user's standing preferences about Code Foundry and how the model
+ * behaves in it, which every thread's system prompt carries. MemoryService only reads
+ * (Get, Watch; the EventService memory source carries the same snapshots); remembering
+ * and forgetting are the memory.* commands. The only file that uses the generated
+ * memory types.
  */
 import {
   MemoryService,

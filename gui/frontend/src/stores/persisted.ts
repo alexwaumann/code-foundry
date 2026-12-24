@@ -2,9 +2,9 @@
  * Guards for state read back from localStorage. Every build that runs on this machine
  * shares the same WebKit localStorage, so a persisted store may hold another build's shape
  * (or anything at all): zustand's default merge would put a persisted `null` where the
- * reducers expect an object and the app would fail to boot (docs/notes/html-preview-
- * interactive.md, docs/notes/frontend-robustness.md). Each persisted store's `merge` keeps
- * only the fields it knows, of the right type, and falls back to the default otherwise.
+ * reducers expect an object and the app would fail to boot. Each persisted store's `merge`
+ * keeps only the fields it knows, of the right type, and falls back to the default
+ * otherwise.
  */
 
 export const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);

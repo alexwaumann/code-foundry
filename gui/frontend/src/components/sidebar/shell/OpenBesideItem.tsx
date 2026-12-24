@@ -4,9 +4,9 @@ import { besidePane, useThreadsOpenAs } from "@/shell/threadsOpenAs";
 import { useLayoutStore } from "@/stores/layout";
 
 /**
- * First in a thread row's Open ▸ under Threads open as Panes (docs/notes/threads-open-as-2-gui.md):
- * opens the thread in a new thread pane on the right of the one a click would replace
- * (thread.open --beside). Not under Tabs (a click adds a tab) nor Single (one thread pane per space).
+ * First in a thread row's Open ▸ under Threads open as Panes: opens the thread in a new thread pane
+ * on the right of the one a click would replace (thread.open --beside). Not under Tabs (a click adds
+ * a tab) nor Single (one thread pane per space).
  */
 export function OpenBesideItem({ threadId, onPick }: { threadId: string; onPick: (a: LinkedAction) => void }) {
   const mode = useThreadsOpenAs();

@@ -1,9 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 import { appPath, mockPost, resetMock } from "./fixtures";
 
-// The first-run welcome on the home composer (docs/notes/welcome-composer.md): with zero
-// projects the No project composer greets and prefills, never sends, the tutorial prompt
-// naming the page the daemon placed (the mock's HealthService.Version says where).
+// The first-run welcome on the home composer: with zero projects the No project composer
+// greets and prefills, never sends, the tutorial prompt naming the page the daemon
+// placed (the mock's HealthService.Version says where).
 
 test.beforeEach(async () => {
   await resetMock();

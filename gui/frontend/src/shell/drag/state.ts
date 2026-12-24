@@ -1,7 +1,7 @@
 /**
  * The drag in progress in the pane grid (window-only, never stored): what is dragged, where it
  * would land, and what the drag layer draws for it. components/shell/ShellDnd.tsx writes it;
- * the dragged tab and pane read their own slice of it to dim. See docs/notes/shell-14-drag.md.
+ * the dragged tab and pane read their own slice of it to dim.
  */
 import { create } from "zustand";
 import type { Rect } from "@/shell/geometry/types";
@@ -25,7 +25,7 @@ export interface ShellDragState {
   rowThread: string;
   /**
    * The sidebar's selection being dragged with it, in display order (two or more, the grabbed row
-   * among them; docs/notes/sidebar-bulk-select.md); [] when the row drags alone.
+   * among them); [] when the row drags alone.
    */
   group: readonly string[];
   /** The sidebar header under the pointer whose drop would act (Archived archives, Snoozed saves for later); "" otherwise (`target` is then null). */

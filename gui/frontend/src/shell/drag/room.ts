@@ -1,6 +1,5 @@
 /**
- * Whether a drop's result fits (docs/notes/shell-model.md, "Room for panes";
- * docs/notes/shell-25f-sizes.md). A drop that would add an open pane (a pane's edge, the grid's
+ * Whether a drop's result fits. A drop that would add an open pane (a pane's edge, the grid's
  * outer edge) or raise a pane's minimum (a tab other than a terminal joining a pane of
  * terminals) is offered only when the tree after it fits the pane area with no pane folded
  * automatically (`treeFits`, the daemon's `layout.Fits`). The tree after the drop is the daemon's
@@ -78,7 +77,7 @@ function mapPane(root: GeoNode, id: string, f: (p: GeoPane) => GeoPane): GeoNode
 /**
  * Whether pane `paneId` can take a tab other than a terminal: its minimum does not rise (it is not
  * a pane of terminals, or it is collapsed), or the tree still fits `area` once it does. While it
- * cannot, its "+" lists only terminals (docs/notes/shell-model.md, "A pane's +").
+ * cannot, its "+" lists only terminals.
  */
 export function paneTakesAnyTab(root: GeoNode | null, paneId: string, area: Area): boolean {
   const pane = panesOf(root).find((p) => p.id === paneId);

@@ -1,8 +1,8 @@
 /**
- * The pull request diff tab (docs/notes/pr-diff-tab.md): one pull request's diff from GitHub,
- * in a tab of its own beside the pull request's. One tab per pull request, as the pull
- * request's tab is: the id comes from the slug in lower case and the number, so opening it
- * again finds it however the slug is spelled, and the file shown is a param. Pure.
+ * The pull request diff tab: one pull request's diff from GitHub, in a tab of its own beside
+ * the pull request's. One tab per pull request, as the pull request's tab is: the id comes
+ * from the slug in lower case and the number, so opening it again finds it however the slug
+ * is spelled, and the file shown is a param. Pure.
  */
 import { tabId, type Tab } from "@/shell/host";
 import type { PrRef } from "./pullrequestTarget";

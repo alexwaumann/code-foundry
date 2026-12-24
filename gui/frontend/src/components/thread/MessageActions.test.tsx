@@ -4,9 +4,9 @@ import type { DeliveryView } from "@/api/thread";
 import { useThreadStore } from "@/stores/thread";
 import { ThreadContext } from "./context";
 
-// A queued or not sent message's own controls (docs/notes/cancel-queued-messages.md): which
-// show in which state, and which action each runs. That they keep the row's height and the
-// caption's place: e2e thread-cancel-message.spec.ts.
+// A queued or not sent message's own controls: which show in which state, and which action
+// each runs. That they keep the row's height and the caption's place: e2e
+// thread-cancel-message.spec.ts.
 
 const actions = vi.hoisted(() => ({ cancelThreadMessage: vi.fn(() => Promise.resolve(true)), resendNotSentMessage: vi.fn(() => Promise.resolve(true)) }));
 vi.mock("@/stores/threadActions", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/stores/threadActions")>()), ...actions }));

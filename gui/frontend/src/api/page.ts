@@ -1,9 +1,9 @@
 /**
- * PageService (docs/notes/page-ownership-daemon.md): whether the user trusts an HTML page
- * file, which threads own it, and cf.storage and cf.fetch for a trusted one. The daemon is
- * the authority: the GUI never reads a thread's log to decide which thread a page acts for.
- * Trust changes only through page.trust.set; nothing here changes it. A page's own reads and
- * writes, not user actions: no command.
+ * PageService: whether the user trusts an HTML page file, which threads own it, and
+ * cf.storage and cf.fetch for a trusted one. The daemon is the authority: the GUI never
+ * reads a thread's log to decide which thread a page acts for. Trust changes only through
+ * page.trust.set; nothing here changes it. A page's own reads and writes, not user actions:
+ * no command.
  */
 import { PageAccessSchema, PageOwnerSource, PageService, type PageAccess, type PageEvent } from "@/gen/codefoundry/v1/page_pb";
 import { ConnectError } from "@connectrpc/connect";
@@ -58,7 +58,7 @@ export interface PageAccessView {
   /** The page's first owner: the thread it acts for where no owner of its own is given (a File tab of another thread); "" for none. */
   ownerThread: string;
   ownerSource: PageOwnerSourceView;
-  /** Every thread that owns the page, the first first (docs/notes/page-storage-per-file.md). */
+  /** Every thread that owns the page, the first first. */
   owners: readonly PageOwnerView[];
   /** Why this file can never be a page; "" for one that can. */
   unavailableReason: string;
@@ -98,15 +98,15 @@ export function toPageAccessView(p: PageAccess | undefined): PageAccessView | nu
 }
 
 /**
- * EventService's page source (docs/notes/page-access-live.md): which pages to read again,
- * never their access. `paths` changed owner or trust; `removedThread`'s pages lost their
- * owner; `all`: any page may have (on connect, after missed events).
+ * EventService's page source: which pages to read again, never their access. `paths`
+ * changed owner or trust; `removedThread`'s pages lost their owner; `all`: any page may
+ * have (on connect, after missed events).
  */
 export interface PageEventView {
   paths: readonly string[];
   removedThread: string;
   all: boolean;
-  /** Pages whose cf.storage a write changed, from any client (docs/notes/page-storage-change-event.md). */
+  /** Pages whose cf.storage a write changed, from any client. */
   storagePaths: readonly string[];
 }
 

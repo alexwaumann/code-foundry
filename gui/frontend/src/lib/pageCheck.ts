@@ -1,9 +1,9 @@
 /**
- * A page check (code-foundry page.check; docs/notes/page-self-check.md): what one render of
- * a page saw, collected as it runs, and when it is done. The shot window renders the page in
- * a card's frame (src/shot/PageCheckStage.tsx); the frame (HtmlFrame) taps every event it
- * hears into a PageCheck, which decides when the page has settled and builds the report the
- * host hands the daemon (PageCheckReport in page.proto).
+ * A page check (code-foundry page.check): what one render of a page saw, collected as it
+ * runs, and when it is done. The shot window renders the page in a card's frame
+ * (src/shot/PageCheckStage.tsx); the frame (HtmlFrame) taps every event it hears into a
+ * PageCheck, which decides when the page has settled and builds the report the host hands
+ * the daemon (PageCheckReport in page.proto).
  *
  * Settled: a document of the page answered, the TSX loader (/cf/v1/jsx.js) is not running, no
  * bridge call is in flight, and nothing happened for CHECK_QUIET_MS. Then the frame is

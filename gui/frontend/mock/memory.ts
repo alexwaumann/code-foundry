@@ -1,9 +1,8 @@
 /**
- * The app memory in the mock daemon (docs/notes/memory-dir.md, memory-page.md): the
- * entries with provenance, MemoryService's snapshot, the EventService memory source and the
- * memory.* commands. Seeded with four entries: two by threads the mock has (s-1, s-3), one
- * from the user's terminal (no thread) and one by s-gone, a thread no longer in the list
- * (its recorded name shows, "(removed)").
+ * The app memory in the mock daemon: the entries with provenance, MemoryService's snapshot,
+ * the EventService memory source and the memory.* commands. Seeded with four entries: two
+ * by threads the mock has (s-1, s-3), one from the user's terminal (no thread) and one by
+ * s-gone, a thread no longer in the list (its recorded name shows, "(removed)").
  *
  * Controls (mock/server.ts): POST /__mock/memory?set=empty|seed|long (the entries, as a hand
  * edit; long adds an entry past 500 characters), ?drop=<file>&quiet=1 (a file removed by

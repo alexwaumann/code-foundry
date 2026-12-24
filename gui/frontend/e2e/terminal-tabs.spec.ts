@@ -4,15 +4,14 @@ import { openShellApp, paneNode, paneOf, rowNode, seedLayout, threadTab } from "
 import { attachStreams, createShell, inPrompt, inXterm, keyboardIn, openQuick, openSurfaceUnfocused, quickGoneAsDaemon, quickHost, tabHost, terminalTab, terminalTabs } from "./shell-terminals";
 
 /**
- * Terminal tabs and the quick terminal from the keyboard (docs/notes/shell-model.md, "Terminals"
- * and "Keys"; docs/notes/shell-13-terminals.md): where cmd+j, cmd+t, cmd+w, the palette and a
- * shell started elsewhere leave the keyboard, and which terminal holds an Attach stream as tabs
- * and threads change. These were the classic bottom panel's (docs/notes/shell-21-remove-classic.md).
- * What each key runs and with which context, the quick terminal's states, the names and the "+"
- * menu's items are vitest's (shell/terminalActions.test.ts, shell/quickTerminal.test.ts,
- * lib/terminalName.test.ts, components/shell/linkedTabs.test.tsx); xterm in a tab, the streams of
- * hidden terminals and the quick terminal's push and overlay are e2e/shell-terminal.spec.ts's.
- * Mock seeds: t-s1-shell is thread s-1's shell, t-top a shell of the feat/sidebar worktree.
+ * Terminal tabs and the quick terminal from the keyboard: where cmd+j, cmd+t, cmd+w, the palette and
+ * a shell started elsewhere leave the keyboard, and which terminal holds an Attach stream as tabs
+ * and threads change. These were the classic bottom panel's. What each key runs and with which
+ * context, the quick terminal's states, the names and the "+" menu's items are vitest's
+ * (shell/terminalActions.test.ts, shell/quickTerminal.test.ts, lib/terminalName.test.ts,
+ * components/shell/linkedTabs.test.tsx); xterm in a tab, the streams of hidden terminals and the
+ * quick terminal's push and overlay are e2e/shell-terminal.spec.ts's. Mock seeds: t-s1-shell is
+ * thread s-1's shell, t-top a shell of the feat/sidebar worktree.
  */
 
 test.beforeEach(async () => {

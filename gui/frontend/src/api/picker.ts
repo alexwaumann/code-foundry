@@ -1,8 +1,8 @@
 /**
- * The picker of recent dictations as it reaches the host (gui/picker.go,
- * docs/notes/dictation-recent.md). The host has the words, and sends them by running
- * window.cfPicker in this page alone; nothing here asks for them, and the daemon has none. In a
- * browser there is no host and the calls do nothing: a test runs window.cfPicker itself.
+ * The picker of recent dictations as it reaches the host (gui/picker.go). The host has the
+ * words, and sends them by running window.cfPicker in this page alone; nothing here asks for
+ * them, and the daemon has none. In a browser there is no host and the calls do nothing: a test
+ * runs window.cfPicker itself.
  */
 import { Close, Copy, Drawn, Paste, Ready } from "../../bindings/github.com/alexwaumann/code-foundry/gui/pickerservice";
 import { inHost } from "./host";

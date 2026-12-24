@@ -1,10 +1,10 @@
 /**
  * Where the reader left a conversation's list (components/thread/Timeline.tsx), so the next
- * visit opens there instead of at the bottom (docs/notes/thread-switch-place.md). Only a list
- * scrolled up has a place: one following the bottom opens at the bottom, which by then may
- * hold newer rows. The place is a row and how far it starts from the viewport's top, not a
- * scroll offset: rows fold again on leaving and unmeasured rows are estimates, so an offset
- * would land somewhere else. In memory only; a reload opens every list at the bottom.
+ * visit opens there instead of at the bottom. Only a list scrolled up has a place: one
+ * following the bottom opens at the bottom, which by then may hold newer rows. The place is a
+ * row and how far it starts from the viewport's top, not a scroll offset: rows fold again on
+ * leaving and unmeasured rows are estimates, so an offset would land somewhere else. In
+ * memory only; a reload opens every list at the bottom.
  */
 
 /** The row at the top of the viewport (`rows[index]`) and how far it starts below the viewport's top (negative: above it). */

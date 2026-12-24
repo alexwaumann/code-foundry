@@ -26,9 +26,9 @@ const { useThreadsStore } = await import("@/stores/threads");
 const { useUiStore } = await import("@/stores/ui");
 
 /**
- * Go to Thread (thread.goto; docs/notes/palette-go-to-thread.md) over the mock's world: s-7
- * archived, s-8 and s-9 snoozed. The ranking itself is lib/gotoThread.test.ts's; this checks
- * the page lists, draws and opens what it ranks. The e2e test keeps focus and another space.
+ * Go to Thread (thread.goto) over the mock's world: s-7 archived, s-8 and s-9 snoozed. The
+ * ranking itself is lib/gotoThread.test.ts's; this checks the page lists, draws and opens
+ * what it ranks. The e2e test keeps focus and another space.
  */
 
 const rows = () => screen.queryAllByTestId("goto-row");

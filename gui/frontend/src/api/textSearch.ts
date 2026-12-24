@@ -7,10 +7,9 @@ import { errorMessage } from "./stream";
 import { codePointRanges, type TextRange } from "./threadSearch";
 
 /**
- * FilesystemService.SearchText as the finder's Text mode shows it
- * (docs/notes/file-search-4-text-rpc.md, file-search-5-text-mode.md): the lines of a
- * thread's files that contain a text, grouped by file, streamed. Ranges come as code points
- * and are mapped to UTF-16 here, once.
+ * FilesystemService.SearchText as the finder's Text mode shows it: the lines of a thread's
+ * files that contain a text, grouped by file, streamed. Ranges come as code points and are
+ * mapped to UTF-16 here, once.
  */
 
 /** What to search for and how. */

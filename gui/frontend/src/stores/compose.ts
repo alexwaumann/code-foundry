@@ -10,9 +10,9 @@
  * chips, skills, files); the attachments are the images and PDFs themselves (the tiles).
  * A chip refers to an attachment by id; removing a chip from the text keeps the
  * attachment. Skill and file tags of a project go when the project leaves the draft.
- * A citation tag (text quoted from one of Claude's answers, docs/notes/citations.md)
- * refers to its body in `citations` by id, the way a chip refers to its attachment: kept
- * when the tag is deleted (undo brings it back), gone with the draft.
+ * A citation tag (text quoted from one of Claude's answers) refers to its body in
+ * `citations` by id, the way a chip refers to its attachment: kept when the tag is
+ * deleted (undo brings it back), gone with the draft.
  *
  * A PDF's page count and first-page thumbnail come from pdf.js (lib/pdf.ts, loaded on
  * the first PDF) a moment after it is added; the inline cap and the "reads it page by
@@ -1148,10 +1148,9 @@ export async function switchDraftTarget(from: ComposeTarget, to: ComposeTarget):
  * The window shell's compose tab moved to another target (its heading's picker): the same draft,
  * its text rewritten for the new target's projects (after the same confirm as switchDraftTarget
  * when tags of projects that leave would go), and the tab's params written: the sidebar's draft
- * row, a reload and the send all read them (docs/notes/fuzz-2026-11-15-drafts.md). An empty
- * compose tab (no draft yet) only takes the new params. Not select(): that would open or focus
- * the space's empty composer instead. False when nothing changed (the same target, a send on its
- * way, cancelled, refused).
+ * row, a reload and the send all read them. An empty compose tab (no draft yet) only takes the
+ * new params. Not select(): that would open or focus the space's empty composer instead. False
+ * when nothing changed (the same target, a send on its way, cancelled, refused).
  */
 export async function retargetComposeTab(tabId: string, from: ComposeTarget, to: ComposeTarget): Promise<boolean> {
   const { draft, ...was } = from;
@@ -1332,13 +1331,13 @@ export function noGitCheckout(r: Pick<ProjectView, "git" | "path" | "worktrees">
 
 /**
  * Sends a draft: stages its attachments one by one, then invokes thread.new, which answers
- * as soon as the thread exists: its setup runs in the background and shows in the thread
- * (docs/notes/instant-threads-4-composer.md), with the draft kept for the setup's Edit. On
- * success the draft is cleared and the new thread selected (the daemon's FocusThread intent
- * usually got there first). What the daemon refuses at once makes no thread: the draft stays,
- * with the error. `shownHints` are the collision hints the composer showed under its chips;
- * the daemon's after-create hints that repeat one of them are not toasted again
- * (lib/collisionHints unshownHints). A background setup's reply has none.
+ * as soon as the thread exists: its setup runs in the background and shows in the thread,
+ * with the draft kept for the setup's Edit. On success the draft is cleared and the new
+ * thread selected (the daemon's FocusThread intent usually got there first). What the daemon
+ * refuses at once makes no thread: the draft stays, with the error. `shownHints` are the
+ * collision hints the composer showed under its chips; the daemon's after-create hints that
+ * repeat one of them are not toasted again (lib/collisionHints unshownHints). A background
+ * setup's reply has none.
  */
 export async function sendDraft(target: ComposeTarget, defaults: { model: string; effort: string }, shownHints: readonly string[] = [], opts: { composeTab?: string } = {}): Promise<boolean> {
   const key = draftKey(target);

@@ -1,9 +1,8 @@
 /**
- * Include patterns (docs/notes/file-search-1-includes.md, file-search-2-includes-gui.md):
- * git-ignored files that file search lists anyway. Two lists: the files.include_ignored
- * setting and each project's own (ProjectView.includeIgnored, set whole through
- * project.files.include). Validation is the daemon's; the GUI only refuses what
- * would silently turn one pattern into several (a comma).
+ * Include patterns: git-ignored files that file search lists anyway. Two lists: the
+ * files.include_ignored setting and each project's own (ProjectView.includeIgnored, set
+ * whole through project.files.include). Validation is the daemon's; the GUI only refuses
+ * what would silently turn one pattern into several (a comma).
  */
 
 import { settingList, typedList } from "./settingList";

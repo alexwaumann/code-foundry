@@ -1,8 +1,7 @@
 // @vitest-environment node
 /**
- * Which drops fit (docs/notes/shell-model.md, "Room for panes"; docs/notes/shell-25f-sizes.md).
- * internal/layout/testdata/drops.json holds `dropFits` to the daemon's refusals on random spaces
- * (drop.test.ts); these are the rules case by case.
+ * Which drops fit. internal/layout/testdata/drops.json holds `dropFits` to the daemon's refusals
+ * on random spaces (drop.test.ts); these are the rules case by case.
  */
 import { describe, expect, it } from "vitest";
 import { col, pane, row } from "@/test/shellTrees";

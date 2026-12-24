@@ -7,8 +7,7 @@
  * sharing the longest stretch of edge, then the one nearer the top (for left and right) or the
  * left (for up and down), then by id. The daemon's `Layout.Neighbour` (internal/layout
  * neighbour.go) is the same rule, for the CLI; `internal/layout/testdata/neighbour.json` holds
- * both to it. At the area's edge there is none. See docs/notes/shell-9-geometry.md and
- * docs/notes/shell-25b-audits.md.
+ * both to it. At the area's edge there is none.
  */
 import type { Frame, GeoNode } from "./types";
 import { panesOf } from "./types";

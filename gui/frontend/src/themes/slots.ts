@@ -1,5 +1,5 @@
 /**
- * The three-tier theme model (docs/notes/theme-slots-1-engine.md).
+ * The three-tier theme model.
  *
  * 1. Base: the few values a theme file must give (ThemeBase).
  * 2. Semantic slots: SLOTS below, derived from the base at load time, each overridable per
@@ -520,7 +520,7 @@ const FILE_KEYS = new Set(["id", "name", "scheme", "pair", "from", "createdBy", 
 const BASE_KEYS = new Set<string>([...BASE_COLOURS, "link", "terminal"]);
 const TERMINAL_KEYS = new Set(["foreground", "cursor", "cursorText", "selection", "ansi"]);
 
-/** Slots the app had and removed (theme-slots-3-hardening.md), with what to pin instead (internal/theme/file.go retiredSlots). */
+/** Slots the app had and removed, with what to pin instead (internal/theme/file.go retiredSlots). */
 export const RETIRED_SLOTS: Readonly<Record<string, string>> = {
   "--cf-icon": "icons take their label's color, or pin --cf-icon-muted",
   "--cf-sidebar-row-active": "pin --cf-sidebar-row-selected",

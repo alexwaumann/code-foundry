@@ -277,7 +277,7 @@ describe("handleKeyDown precedence", () => {
     expect(e.defaultPrevented).toBe(true);
     expect(useUiStore.getState().palette.open).toBe(true);
     expect(isGlobalChord("cmd+b")).toBe(true);
-    // cmd+shift+a is no view action since docs/notes/put-away-chords.md: thread.archive's chord, a command's.
+    // cmd+shift+a is no view action: it is thread.archive's chord, a command's.
     expect(isGlobalChord("cmd+shift+a")).toBe(false);
   });
 
@@ -484,7 +484,7 @@ describe("handleKeyDown precedence", () => {
       expect(useUiStore.getState().selection).toEqual(before);
     });
 
-    it("from a popup opened on a line's request, goes on to the next thread's oldest (docs/notes/needs-you-line-items.md)", () => {
+    it("from a popup opened on a line's request, goes on to the next thread's oldest", () => {
       useThreadsStore.setState({
         byId: {
           a: thread("a", { status: "attention", statusReason: "permission: Bash ls", statusChangedAtMs: 10 }),

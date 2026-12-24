@@ -20,7 +20,7 @@ const { SettingsPage } = await import("./SettingsPage");
 const { useSettingsStore } = await import("@/stores/settings");
 const { useViewsStore } = await import("@/stores/views");
 
-/** Settings › Ember (docs/notes/ember-3-gui.md): the flame in the nav, ember.worker_models as chips. */
+/** Settings › Ember: the flame in the nav, ember.worker_models as chips. */
 
 const KEY = "ember.worker_models";
 const field: SettingFieldView = {

@@ -54,14 +54,14 @@ function themeOf(id: string, scheme?: ThemeSlot): Theme {
 }
 
 /**
- * The Themes page (theme.pick; docs/notes/theme-engine-4-picker.md). A control bar (the
- * scheme and the two slots, one of which is being edited), the editing slot's themes on
- * the left, and on the right a gallery in the previewed theme. Selecting a theme previews
- * it in the gallery only; Apply writes the slot (theme.set-dark / theme.set-light) and the
- * window follows. Leaving the page drops the preview. The list has two sections: the
- * user's own themes (docs/notes/user-themes.md) above the curated ones; a row's hover
- * actions copy a theme into them (Customise) or delete one of them. Shown in the settings
- * sheet (SettingsSheet) in place of Settings; the sheet's Escape runs themesEscape.
+ * The Themes page (theme.pick). A control bar (the scheme and the two slots, one of which
+ * is being edited), the editing slot's themes on the left, and on the right a gallery in
+ * the previewed theme. Selecting a theme previews it in the gallery only; Apply writes the
+ * slot (theme.set-dark / theme.set-light) and the window follows. Leaving the page drops
+ * the preview. The list has two sections: the user's own themes above the curated ones; a
+ * row's hover actions copy a theme into them (Customise) or delete one of them. Shown in
+ * the settings sheet (SettingsSheet) in place of Settings; the sheet's Escape runs
+ * themesEscape.
  */
 export function ThemesPage() {
   const slot = useThemePickerStore((s) => s.slot);
@@ -368,8 +368,7 @@ function ListSection({ label, count, testId, children }: { label: string; count:
 /**
  * The files in the themes directory that did not load (those the search matches), under the
  * user's themes: each with its reason (cut to two lines; the tooltip has all of it, the fix
- * is often at its end) and Delete (theme.delete --file, which asks first;
- * docs/notes/theme-fuzz-daemon.md).
+ * is often at its end) and Delete (theme.delete --file, which asks first).
  */
 function ThemeIssues({ issues }: { issues: readonly { file: string; message: string }[] }) {
   if (issues.length === 0) return null;

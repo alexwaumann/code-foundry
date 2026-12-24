@@ -1,9 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 import { openApp, resetMock } from "./fixtures";
 
-// The window's home is the new-thread composer on No project, its project picker closed
-// (docs/notes/remove-dashboard.md): where the window opens, and where it goes when its
-// selection goes away.
+// The window's home is the new-thread composer on No project, its project picker
+// closed: where the window opens, and where it goes when its selection goes away.
 
 test.beforeEach(async () => {
   await resetMock();

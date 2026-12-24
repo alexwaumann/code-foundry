@@ -7,7 +7,7 @@ import { setRowExpanded, structOf, useThreadStore } from "@/stores/thread";
 import { ThreadContext } from "./context";
 import { TimelineRowView } from "./rows";
 
-/** Agent rows and the daemon's agent notes (docs/notes/agents-2-gui.md). */
+/** Agent rows and the daemon's agent notes. */
 
 afterEach(() => {
   cleanup();
@@ -77,8 +77,8 @@ const user: ThreadItemView = { ...base, id: "u", ordinal: 1, kind: "user", text:
 const q = (el: HTMLElement, id: string) => el.querySelector(`[data-testid="${id}"]`);
 
 /**
- * The Agent row's running look (docs/notes/running-rows.md): its own Bot icon in the info
- * tone, named "Running", the label shimmering, and no spinner anywhere on the row.
+ * The Agent row's running look: its own Bot icon in the info tone, named "Running", the
+ * label shimmering, and no spinner anywhere on the row.
  */
 function expectRunning(el: HTMLElement) {
   const row = q(el, "thread-tool") as HTMLElement;

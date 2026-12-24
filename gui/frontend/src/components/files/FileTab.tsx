@@ -108,10 +108,10 @@ export function FileTab({ target }: { target: FileTarget }) {
   useOnWindowVisible(later);
   useWorktreeChanges(project, project ? base : null, later);
   // The file's own stamp too, in a project as well: outside every project (a thread's pages,
-  // the welcome page) no worktree reports a write (docs/notes/welcome-page.md), and inside
-  // one a write that leaves the git summary as it was (a gitignored log growing, a video
-  // being written) reports none either. It also reads at once after a thread's own edit, and
-  // when the file goes away, so the tab says it is not there (docs/notes/page-frame-states.md).
+  // the welcome page) no worktree reports a write, and inside one a write that leaves the git
+  // summary as it was (a gitignored log growing, a video being written) reports none either. It
+  // also reads at once after a thread's own edit, and when the file goes away, so the tab says
+  // it is not there.
   useFileChanges(abs, later, GONE_TOO);
 
   const name = fileName(abs) || abs;
@@ -192,8 +192,8 @@ export function FileTab({ target }: { target: FileTarget }) {
     setPickedAt(line ?? null);
     setPreviewMode(kind.id, m);
   };
-  // The pencil puts the keyboard in the editor where the reader is, and the view stays put
-  // (docs/notes/file-edit-keep-place.md); a tab coming back to a draft leaves it where it is.
+  // The pencil puts the keyboard in the editor where the reader is, and the view stays put; a
+  // tab coming back to a draft leaves it where it is.
   const onPencil = () => {
     if (dirty) return;
     if (editing) leaveEdit();

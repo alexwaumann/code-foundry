@@ -123,8 +123,8 @@ export function toEventView(ev: Event): EventView | null {
 /**
  * What the GUI tells the daemon about its window: visible (document.visibilityState)
  * and focused (the window is key). The daemon paces GitHub polling by whether a GUI is
- * visible (docs/notes/gh-poll-tiers.md), and counts an open thread view as seen only
- * while one is visible and focused (docs/notes/alerts-foreground.md).
+ * visible, and counts an open thread view as seen only while one is visible and
+ * focused.
  */
 export interface ClientState {
   visible: boolean;
@@ -209,8 +209,8 @@ export interface WatchEventsOptions {
 /**
  * Opens EventService.Watch (all sources) as a GUI client with the page's visibility and
  * focus and yields mapped events and HEARTBEAT for heartbeats. An observer (the shot
- * window's page check: docs/notes/page-self-check.md) watches as a client the daemon does
- * not count as a window, and reports no visibility or focus.
+ * window's page check) watches as a client the daemon does not count as a window, and
+ * reports no visibility or focus.
  */
 export async function* watchEvents(
   signal: AbortSignal,

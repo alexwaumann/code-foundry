@@ -1,9 +1,9 @@
 import { expect, test } from "@playwright/test";
 import { emit, openApp, resetMock, row, threadPrompt } from "./fixtures";
 
-// The intents behind the page verbs (docs/notes/page-verbs.md): composer.stage
-// (UiIntent.StageComposer), view.settings --page (ShowView "settings.<page>") and
-// project.add without a folder (ShowView "project.add"), as the daemon sends them.
+// The intents behind the page verbs: composer.stage (UiIntent.StageComposer),
+// view.settings --page (ShowView "settings.<page>") and project.add without a
+// folder (ShowView "project.add"), as the daemon sends them.
 
 test.beforeEach(async () => {
   await resetMock();

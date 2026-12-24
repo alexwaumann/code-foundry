@@ -1,14 +1,13 @@
 /**
- * The layout slice (docs/notes/shell-10-layout-slice.md): the window shell's spaces, pane trees,
- * panes, tabs and thread records as the daemon's layout source publishes them. The daemon is
- * the only writer; this slice holds what it last confirmed, plus the two changes applied before
- * the daemon answers (focusing a tab or a pane, 2.6), which its next event confirms or corrects.
+ * The layout slice: the window shell's spaces, pane trees, panes, tabs and thread records as the
+ * daemon's layout source publishes them. The daemon is the only writer; this slice holds what it
+ * last confirmed, plus the two changes applied before the daemon answers (focusing a tab or a
+ * pane, 2.6), which its next event confirms or corrects.
  *
  * Shape: `spaceOrder`, `trees` (per space, structure only: ids, directions, sizes), `panes` (by
  * id: tab ids, active), `tabs` (by id) and `threads` (by thread id). Applying an event keeps the
  * object identity of everything that did not change, so `usePane(id)`, `useTab(id)` and
  * `useTree(spaceId)` re-render only what changed. No component subscribes to the whole slice.
- * docs/notes/shell-10-layout-slice.md.
  */
 import { create } from "zustand";
 import {
@@ -242,7 +241,7 @@ let tail: Promise<void> | null = null;
  * to show last) would end with another tab active, two direction keys in a row with the first
  * one's pane focused, and two resizes at the first one's sizes. With none on its way it is sent at
  * once. Each caller handles its own refusal; the next request is sent after it either way, so
- * `send` must not wait for another request of this queue. docs/notes/shell-25i-open-order.md.
+ * `send` must not wait for another request of this queue.
  */
 export function inOrder<T>(send: () => Promise<T>): Promise<T> {
   const sent = tail === null ? send() : tail.then(send);

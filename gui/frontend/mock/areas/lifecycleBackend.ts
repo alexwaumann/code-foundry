@@ -428,7 +428,7 @@ export function pin(w: World, id: string, pinned: boolean, by: string): MockThre
   return s;
 }
 
-/** A put-away a thread asked of itself mid-turn: done when the turn ends (self-put-away.md). */
+/** A put-away a thread asked of itself mid-turn: done when the turn ends. */
 function atTurnEnd(w: World, id: string, act: () => void): void {
   const gen = w.generation;
   const poll = () => {

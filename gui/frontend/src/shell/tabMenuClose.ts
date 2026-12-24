@@ -1,8 +1,8 @@
 /**
- * Close and Close others from a tab's context menu (docs/notes/tab-close-others.md): asked as
- * cmd+w asks (shell/closeTab.ts), then the keyboard follows into the focused pane as after the
- * key (shell/keyPresenters.ts). The menu's trigger may be gone by then, so the menu does not hand
- * the focus back to it (`takeClosedFromMenu`).
+ * Close and Close others from a tab's context menu: asked as cmd+w asks (shell/closeTab.ts), then
+ * the keyboard follows into the focused pane as after the key (shell/keyPresenters.ts). The
+ * menu's trigger may be gone by then, so the menu does not hand the focus back to it
+ * (`takeClosedFromMenu`).
  */
 import { afterRev, type LayoutCommandResult } from "./commands";
 import { closeOtherTabsAsked, closeTabAsked } from "./closeTab";

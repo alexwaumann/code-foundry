@@ -1,15 +1,15 @@
 /**
- * The actions of a theme a thread saved (docs/notes/theme-model-flow.md): the thread's
- * theme card and the "<name> applied to dark" toast both offer Undo and Edit (theme.edit,
- * the Themes page's editor on it); a card saved without applying offers Apply
- * (theme.set-<scheme>); and the Themes page's Ask the model starts the thread (theme.ask).
+ * The actions of a theme a thread saved: the thread's theme card and the "<name> applied
+ * to dark" toast both offer Undo and Edit (theme.edit, the Themes page's editor on it); a
+ * card saved without applying offers Apply (theme.set-<scheme>); and the Themes page's Ask
+ * the model starts the thread (theme.ask).
  *
- * Undo has one rule, the daemon's too (docs/notes/theme-fuzz-daemon.md): it puts back what
- * the slot showed immediately before that save, either another theme (theme.set-<scheme>)
- * or, when the save replaced the colours of the theme the slot already showed, that
- * version of the file (theme.restore). It is offered only while the slot still shows this
- * card's colours; it reads "Undone" once the slot is back on what it put back, and is
- * disabled when that is gone (the theme deleted, the version no longer kept).
+ * Undo has one rule, the daemon's too: it puts back what the slot showed immediately
+ * before that save, either another theme (theme.set-<scheme>) or, when the save replaced
+ * the colours of the theme the slot already showed, that version of the file
+ * (theme.restore). It is offered only while the slot still shows this card's colours; it
+ * reads "Undone" once the slot is back on what it put back, and is disabled when that is
+ * gone (the theme deleted, the version no longer kept).
  */
 import { notify } from "@/lib/notify";
 import { themeById, type ThemeFile, type ThemeScheme } from "@/themes";

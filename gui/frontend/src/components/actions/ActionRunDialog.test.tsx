@@ -22,11 +22,10 @@ const { useShellViewStore } = await import("@/stores/shellView");
 const { useUiStore } = await import("@/stores/ui");
 
 /**
- * A failed worktree-create run (docs/notes/actions-2-gui.md): its toast from the action
- * source's run_finished (stores/events.ts), Open selecting the thread and showing the run's
- * captured output (ActionRunDialog), and Run in terminal running it again (the keyboard into its tab).
- * e2e/actions.spec.ts keeps the dialog's meta line at a 360px window (one line, the path
- * giving way in the middle).
+ * A failed worktree-create run: its toast from the action source's run_finished (stores/events.ts),
+ * Open selecting the thread and showing the run's captured output (ActionRunDialog), and Run in
+ * terminal running it again (the keyboard into its tab). e2e/actions.spec.ts keeps the dialog's meta
+ * line at a 360px window (one line, the path giving way in the middle).
  */
 
 const toasts = () => [...document.querySelectorAll<HTMLElement>("[data-sonner-toast]")];

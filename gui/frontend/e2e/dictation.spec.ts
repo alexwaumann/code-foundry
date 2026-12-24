@@ -2,11 +2,10 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { leaveSidebar, mockPost, mockUrl, openApp, resetMock, row } from "./fixtures";
 
 /**
- * Dictation in the GUI (docs/notes/dictation-4-gui.md) against the mock's DictationService
- * (mock/dictation.ts), for what needs the browser: the settings search scrolling to the
- * section, the mic's place, phrases landing in the real editor, Escape in it, switching
- * composers across routes, and a chord bound to dictation.toggle. The rest is unit-tested (see the pointers below).
- * A mock session plays levels and two phrases 1 s apart.
+ * Dictation in the GUI against the mock's DictationService (mock/dictation.ts), for what needs the browser: the
+ * settings search scrolling to the section, the mic's place, phrases landing in the real editor, Escape in it,
+ * switching composers across routes, and a chord bound to dictation.toggle. The rest is unit-tested (see the
+ * pointers below). A mock session plays levels and two phrases 1 s apart.
  */
 
 test.beforeEach(async () => {

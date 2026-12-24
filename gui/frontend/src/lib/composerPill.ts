@@ -1,6 +1,6 @@
 /**
- * The pill in the row above a thread's composer (docs/notes/composer-row-pill.md): which
- * segments it has, what each says, and which shortening step makes it fit. Pure.
+ * The pill in the row above a thread's composer: which segments it has, what each says,
+ * and which shortening step makes it fit. Pure.
  */
 import { formatAge } from "./duration";
 import { snoozeTimeShort } from "./snooze";
@@ -87,8 +87,8 @@ export function pillStep(w: PillWidths, available: number): PillStep {
 
 /**
  * The snooze segment's state: until a time, saved for later (no alarm), until an event
- * (docs/notes/snooze-until-event.md; `waitingFor` ends "Snoozed until …"), or woken at a time
- * (null: unknown), with what ended it when an event did (`by`, "#812 was merged").
+ * (`waitingFor` ends "Snoozed until …"), or woken at a time (null: unknown), with what ended
+ * it when an event did (`by`, "#812 was merged").
  */
 export type PillSnooze =
   | { kind: "snoozed"; until: number }

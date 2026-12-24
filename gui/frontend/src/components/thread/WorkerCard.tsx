@@ -21,13 +21,12 @@ function took(ms: number): string {
 }
 
 /**
- * The card a run of this thread's own workers reads as (lib/workerRuns,
- * docs/notes/worker-card.md): a title line, "Working with 3 threads" and the run's elapsed
- * time while it is the current one, "Worked with 3 threads" and the time the user's next
- * message froze it once frozen; then one line per worker. A frozen card shows only its
- * title line until the user opens it (not kept across visits: the thread's fold choices
- * are forgotten on leaving it); the current one has no fold. The title line is a tinted
- * band, words only (docs/notes/worker-card-title-line.md).
+ * The card a run of this thread's own workers reads as (lib/workerRuns): a title line,
+ * "Working with 3 threads" and the run's elapsed time while it is the current one, "Worked
+ * with 3 threads" and the time the user's next message froze it once frozen; then one line
+ * per worker. A frozen card shows only its title line until the user opens it (not kept
+ * across visits: the thread's fold choices are forgotten on leaving it); the current one
+ * has no fold. The title line is a tinted band, words only.
  */
 export const WorkerCardRow = memo(function WorkerCardRow({ row }: { row: WorkersRow }) {
   const { threadId } = useThreadCtx();

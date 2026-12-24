@@ -21,14 +21,10 @@ type MenuItem = ComponentType<{ onSelect: () => void; children?: ReactNode; "dat
  * (components/thread/ThreadMenuItems.tsx) and the row's Snooze button. The row shows the
  * snooze (it leaves for Snoozed), so no success toast from the row's button and menu
  * (`inView`, the default); the thread header's menu passes false: the snooze closes the
- * thread's tab and the sidebar may be hidden, so it toasts (docs/notes/toast-success-rule.md).
- * `ids`: the sidebar's selection (its bulk menu): every item is one thread.snooze --ids for all
- * of them, and Save for later is left out once one of them is saved. Given `kit`, a single
- * thread's menu ends with Until event (UntilEventMenu, docs/notes/snooze-until-event.md); the
- * bulk menu stays with times, since each thread waits on its own pull requests.
- * The default snooze's item (Settings, threads.default_snooze) says "default" after its label,
- * with Snooze to Default's chord in a single thread's menu (the chord acts on the thread in view,
- * not on a selection; docs/notes/put-away-chords.md).
+ * thread's tab and the sidebar may be hidden, so it toasts. `ids`: the sidebar's selection (its bulk menu): every item is one thread.snooze --ids for
+ * all of them, and Save for later is left out once one of them is saved. Given `kit`, a single thread's menu ends with Until event (UntilEventMenu); the
+ * bulk menu stays with times, since each thread waits on its own pull requests. The default snooze's item (Settings, threads.default_snooze) says
+ * "default" after its label, with Snooze to Default's chord in a single thread's menu (the chord acts on the thread in view, not on a selection).
  */
 export function SnoozePresetItems({
   id,

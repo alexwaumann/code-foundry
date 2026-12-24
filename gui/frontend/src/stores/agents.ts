@@ -1,10 +1,9 @@
 /**
- * Narrow selectors over a thread's subagent runs (docs/notes/agents-2-gui.md). The runs
- * live on the thread store's log (`ThreadLog.agents`, fed by the thread's Watch, open
- * whenever the thread is selected); unchanged runs keep their identity (lib/agents
- * shareAgents), so a progress update re-renders only the row, strip or timeline row of the
- * run that moved. The list's order selector is shallow over ids: it changes only when a run
- * starts or the nesting changes.
+ * Narrow selectors over a thread's subagent runs. The runs live on the thread store's log
+ * (`ThreadLog.agents`, fed by the thread's Watch, open whenever the thread is selected);
+ * unchanged runs keep their identity (lib/agents shareAgents), so a progress update
+ * re-renders only the row, strip or timeline row of the run that moved. The list's order
+ * selector is shallow over ids: it changes only when a run starts or the nesting changes.
  */
 import { useMemo } from "react";
 import { useShallow } from "zustand/react/shallow";

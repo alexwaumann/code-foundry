@@ -3,10 +3,10 @@ import { invocations, mockPost, openApp, resetMock, row } from "./fixtures";
 import { openHeaderMenu } from "./shell-threads";
 
 /**
- * The sidebar rename where only a browser shows it (docs/notes/rename-flow.md): the list's real
- * scrolling to an off-screen row, and the keyboard staying in the field while the thread opens.
- * Which section opens, the palette's prompt for a thread with no row, the typed text across a
- * section move and the end of a rename whose field went away: src/stores/sidebarRename.test.ts,
+ * The sidebar rename where only a browser shows it: the list's real scrolling to an off-screen row,
+ * and the keyboard staying in the field while the thread opens. Which section opens, the palette's
+ * prompt for a thread with no row, the typed text across a section move and the end of a rename whose
+ * field went away: src/stores/sidebarRename.test.ts,
  * src/components/sidebar/shell/ShellSidebarList.test.tsx, src/components/sidebar/SidebarRow.test.tsx.
  */
 

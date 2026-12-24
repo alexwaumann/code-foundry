@@ -19,9 +19,9 @@ const { HOME, useUiStore } = await import("@/stores/ui");
 const { closeNeedsPopup, openNeedsPopup, requestOpen, resetNeeds, useNeedsStore } = await import("@/stores/needs");
 
 /**
- * The Needs-you hover card (docs/notes/shell-17-needs-you.md): what it shows per kind of ask,
- * that a question is never answered in it, which verb each button runs, and the popup shutting
- * it until its anchor is hovered again. The pointer path into it is e2e's (shell-needs.spec.ts).
+ * The Needs-you hover card: what it shows per kind of ask, that a question is never answered in
+ * it, which verb each button runs, and the popup shutting it until its anchor is hovered again.
+ * The pointer path into it is e2e's (shell-needs.spec.ts).
  */
 
 const LONG = [
@@ -427,7 +427,7 @@ describe("the card around its anchor", () => {
   });
 });
 
-describe("a Needs you line's card (docs/notes/needs-you-line-items.md)", () => {
+describe("a Needs you line's card", () => {
   const A: ThreadPendingView = { requestId: "req-a", itemId: "perm-a", question: false, toolName: "Bash", summary: "Bash make check" };
   const B: ThreadPendingView = { requestId: "req-b", itemId: "perm-b", question: false, toolName: "Bash", summary: "Bash git push --force" };
   const Q: ThreadPendingView = { ...ASK, itemId: "q-1" };

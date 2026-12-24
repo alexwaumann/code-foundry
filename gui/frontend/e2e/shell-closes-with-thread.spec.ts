@@ -2,12 +2,12 @@ import { expect, test, type Page } from "@playwright/test";
 import { appPath, mockPost, mockUrl, resetMock, threadsOpenAsTabs } from "./fixtures";
 
 /**
- * The row under a linked tab's strip with its "Closes with thread" switch
- * (docs/notes/tab-closes-with-thread.md), against the mock. What only a browser shows: the row's
- * real geometry as the pane narrows: at the pane's 480px minimum a long name is cut and the
- * switch keeps its words; in a 300px terminal-only pane the words drop, the switch and Reset stay,
- * and nothing spills past the row. The order things give way, the switch's state and the verb it
- * runs are vitest's (shell/linkedRowFit.test.ts, components/shell/closesWithThread.test.tsx).
+ * The row under a linked tab's strip with its "Closes with thread" switch, against the mock. What
+ * only a browser shows: the row's real geometry as the pane narrows: at the pane's 480px minimum a
+ * long name is cut and the switch keeps its words; in a 300px terminal-only pane the words drop,
+ * the switch and Reset stay, and nothing spills past the row. The order things give way, the
+ * switch's state and the verb it runs are vitest's (shell/linkedRowFit.test.ts,
+ * components/shell/closesWithThread.test.tsx).
  */
 
 type Node = { t: "pane"; id: string; tabs: Record<string, unknown>[]; active: string } | { t: "split"; id: string; dir: "row" | "col"; kids: Node[]; sizes: number[] };

@@ -1,5 +1,5 @@
 /**
- * The sidebar rename in progress, held outside its field (docs/notes/rename-flow.md): the field
+ * The sidebar rename in progress, held outside its field: the field
  * (components/sidebar/SidebarRow.tsx RenameField) is uncontrolled and lives in a virtualized row,
  * so a row that moves between the list's panels (Active to Working on a status change) is a new
  * field. The new one resumes from this record: the typed text, the caret, the name the rename

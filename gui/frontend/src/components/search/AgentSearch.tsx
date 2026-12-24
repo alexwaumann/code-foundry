@@ -142,14 +142,13 @@ function AskHint() {
 }
 
 /**
- * The Agent search mode (docs/notes/search-6-agent-gui.md): Enter asks the question
- * (SearchService.StartAgent; typing does not search). While it runs, its steps and the
- * verified hits as they arrive; when done, the Answer row, the summary line that opens
- * the steps, and the ranked hits. The preview shows the whole answer (rendered, [n] as
- * markers) for the Answer row and the selected hit's message with the quote marked for a
- * hit. Enter opens a hit in its thread with the quote revealed, and from the Answer row
- * moves to the first hit; ⌘⏎ continues the search as a thread, Esc closes and the search
- * keeps running.
+ * The Agent search mode: Enter asks the question (SearchService.StartAgent; typing does
+ * not search). While it runs, its steps and the verified hits as they arrive; when done,
+ * the Answer row, the summary line that opens the steps, and the ranked hits. The
+ * preview shows the whole answer (rendered, [n] as markers) for the Answer row and the
+ * selected hit's message with the quote marked for a hit. Enter opens a hit in its
+ * thread with the quote revealed, and from the Answer row moves to the first hit; ⌘⏎
+ * continues the search as a thread, Esc closes and the search keeps running.
  */
 export function AgentSearch({ query: raw, header, dialog, loaders }: SearchModeProps) {
   const query = raw.trim();

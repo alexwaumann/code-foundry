@@ -2,9 +2,9 @@ import { expect, test, type Page } from "@playwright/test";
 import { mockPost, openApp, resetMock } from "./fixtures";
 
 /**
- * The arrival tilt (docs/notes/arrival-tilt.md), what only a browser shows: the stylesheet's
- * animation running on the icon once, with Reduce motion on, and not again after a reload. When
- * something arrives and which element tilts in each place are vitest's (src/lib/arrivals.test.ts,
+ * The arrival tilt, what only a browser shows: the stylesheet's animation running on the icon
+ * once, with Reduce motion on, and not again after a reload. When something arrives and which
+ * element tilts in each place are vitest's (src/lib/arrivals.test.ts,
  * src/stores/arrivals.test.tsx, src/components/sidebar/arrivalTilt.test.tsx,
  * src/components/notifications/NotificationBellTilt.test.tsx).
  */

@@ -41,7 +41,7 @@ test("keystrokes are written to the attached terminal in order", async ({ page }
 });
 
 // A shell that exits: the exit overlay (components/terminal/TerminalHost's); a terminal tab whose
-// terminal is gone closes (the daemon's glue, docs/notes/shell-6-lifecycle.md).
+// terminal is gone closes (the daemon's glue).
 
 /** s-1's tab beside a pane holding its shell's terminal tab (t-s1-shell), with the keyboard in the shell. */
 async function s1ShellTab(page: Page): Promise<void> {

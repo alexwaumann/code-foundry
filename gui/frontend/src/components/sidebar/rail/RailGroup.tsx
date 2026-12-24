@@ -23,8 +23,8 @@ interface RailGroupProps {
 }
 
 /**
- * One group of the rail's icons in its own scroll container (docs/notes/sidebar-rail.md):
- * virtualized, never a scrollbar, and the edge that has more to scroll to fades out.
+ * One group of the rail's icons in its own scroll container: virtualized, never a
+ * scrollbar, and the edge that has more to scroll to fades out.
  */
 export function RailGroup({ rows, selectedKey, cursorKey, jumps, onActivate, scrollTo, maxIcons, testId }: RailGroupProps) {
   const ref = useRef<HTMLDivElement>(null);

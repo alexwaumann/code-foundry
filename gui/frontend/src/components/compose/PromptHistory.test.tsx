@@ -18,10 +18,10 @@ vi.mock("@/api/thread", async (orig) => ({ ...(await orig<typeof import("@/api/t
 vi.mock("@/api/dictation", async (orig) => ({ ...(await orig<typeof import("@/api/dictation")>()), ...(await import("@/test/dictation")).fakeDictationApi }));
 
 /**
- * The "Previous prompts" picker (docs/notes/prompt-history-2-picker.md) over the mock's
- * prompts (src/test/composerFakes.ts promptFakes): the thread is "Fix stale PR badge" (s-r1
- * in code-foundry, two prompts); Project adds s-1, s-3 and s-4; All adds s-6 (dotfiles).
- * The keys go to the real editor's keydown handler, which hands them to the picker.
+ * The "Previous prompts" picker over the mock's prompts (src/test/composerFakes.ts
+ * promptFakes): the thread is "Fix stale PR badge" (s-r1 in code-foundry, two prompts);
+ * Project adds s-1, s-3 and s-4; All adds s-6 (dotfiles). The keys go to the real editor's
+ * keydown handler, which hands them to the picker.
  */
 
 const FIRST = "The PR badge in the sidebar stays green after a force-push";

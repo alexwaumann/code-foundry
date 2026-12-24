@@ -156,7 +156,7 @@ describe("timeSensitiveArrivals", () => {
   });
 });
 
-// docs/notes/notifications-4-row-mark.md: a thread's row mark and its card's list.
+// A thread's row mark and its card's list.
 describe("threadNotifications", () => {
   const snap = noteEvent([
     note("n-1", { threadId: "s-1", timeSensitive: true }),

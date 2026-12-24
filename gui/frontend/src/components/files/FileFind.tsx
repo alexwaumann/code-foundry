@@ -6,10 +6,10 @@ import { fileFindFocused, finishFileFind, setFileFindQuery, stepFileFind, useFil
 const COMMANDS: FindBarCommands = { find: "file.search", next: "file.search.next", previous: "file.search.previous" };
 
 /**
- * The File tab's find bar (file.search, docs/notes/file-find-in-file.md): a band under the
- * tab's two header rows, the same in view and edit mode. What is in it is FindBarView's;
- * Escape closes, clears and puts the keyboard back on the code with the current match
- * selected (in the editor, its selection).
+ * The File tab's find bar (file.search): a band under the tab's two header rows, the same
+ * in view and edit mode. What is in it is FindBarView's; Escape closes, clears and puts
+ * the keyboard back on the code with the current match selected (in the editor, its
+ * selection).
  */
 export function FileFindBar({ findKey }: { findKey: string }) {
   const query = useFileFindQuery(findKey) ?? "";

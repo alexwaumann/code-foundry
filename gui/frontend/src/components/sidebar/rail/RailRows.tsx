@@ -16,13 +16,13 @@ import { ThreadTooltip } from "../SidebarRow";
 import { railDraftLook, railThreadLook, railTileClass, type RailLook } from "./railLook";
 
 /**
- * A row of the expanded sidebar drawn as one icon on the rail (docs/notes/sidebar-rail.md). It
- * behaves as the row does: the same click (the list's activate), the same hover card (a Needs you
- * row's NeedsHoverCard, a thread's ThreadTooltip), the same context menu (the listbox finds the
- * row by data-row-key), the same drag into the grid and onto a space tab (useThreadDrag), the
- * same keyboard cursor. Renaming (F2, the menu's Rename) opens the expanded list, where the
- * rename field is; a double click does not rename here: the click before it opens the thread and
- * hands the keyboard to its prompt, which would take it from the field the list just mounted.
+ * A row of the expanded sidebar drawn as one icon on the rail. It behaves as the row does: the
+ * same click (the list's activate), the same hover card (a Needs you row's NeedsHoverCard, a
+ * thread's ThreadTooltip), the same context menu (the listbox finds the row by data-row-key), the
+ * same drag into the grid and onto a space tab (useThreadDrag), the same keyboard cursor.
+ * Renaming (F2, the menu's Rename) opens the expanded list, where the rename field is; a double
+ * click does not rename here: the click before it opens the thread and hands the keyboard to its
+ * prompt, which would take it from the field the list just mounted.
  */
 
 interface RailRowProps<R> {

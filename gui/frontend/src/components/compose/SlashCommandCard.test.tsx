@@ -11,10 +11,9 @@ import type { EditorTrigger, PromptEditorHandle } from "./PromptEditor";
 import { useCompletion, useSlashSource } from "./useCompletion";
 
 /**
- * A thread composer's "/" card (useSlashSource over CompletionCard,
- * docs/notes/slash-commands-2-gui.md) with the mock's running s-r1 list (mock/slashCommands.ts)
- * and its disk scan (mock/filesystem.ts: the project's deploy and review, the user's commit).
- * The grouping rule itself: src/lib/completion.test.ts.
+ * A thread composer's "/" card (useSlashSource over CompletionCard) with the mock's running
+ * s-r1 list (mock/slashCommands.ts) and its disk scan (mock/filesystem.ts: the project's deploy
+ * and review, the user's commit). The grouping rule itself: src/lib/completion.test.ts.
  */
 
 const CF = "/Users/dev/src/code-foundry";

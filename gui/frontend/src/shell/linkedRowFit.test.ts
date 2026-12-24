@@ -2,8 +2,8 @@
 import { describe, expect, it } from "vitest";
 import { linkedRowFit, NAME_MIN_PX } from "./linkedRowFit";
 
-// The order things give way as the pane narrows (docs/notes/tab-closes-with-thread.md): the
-// name is cut first, down to NAME_MIN_PX; then the switch drops its words; then the name again.
+// The order things give way as the pane narrows: the name is cut first, down to NAME_MIN_PX;
+// then the switch drops its words; then the name again.
 describe("linkedRowFit", () => {
   const w = { fixed: 200, name: 300, words: 110 };
   it.each([

@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { contrast, flatten, lightness, mix, over, parseHex, shiftL } from "./color";
 import { COMPONENT_ALIASES, componentValues, parseThemeFile, resolveSlots, schemeProblem, SLOT_GROUPS, SLOT_NAMES, SLOTS, textOn, themeFileJson, type ThemeBase, type ThemeScheme } from "./slots";
 
-// The derivation rules (docs/notes/theme-slots-1-engine.md has the table), on synthetic
-// bases so each rule's branch is visible. contrast.test.ts checks the curated themes.
+// The derivation rules (slots.ts), on synthetic bases so each rule's branch is visible.
+// contrast.test.ts checks the curated themes.
 
 const ANSI = ["#222222", "#e06c75", "#98c379", "#e5c07b", "#61afef", "#c678dd", "#56b6c2", "#cccccc", "#5c6370", "#ef8189", "#a9d38a", "#f0d08f", "#7cc0f7", "#d68ff0", "#6fcbd6", "#f2f3f5"];
 

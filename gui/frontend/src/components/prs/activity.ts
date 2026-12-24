@@ -1,7 +1,7 @@
 /**
- * The Pull Requests page's activity charts (docs/notes/prs-activity-chart.md): six months
- * of commits and merged PRs from DashboardView.stats.months, one line chart per series.
- * Pure: the month list, the y scale, labels and the tooltip side.
+ * The Pull Requests page's activity charts: six months of commits and merged PRs from
+ * DashboardView.stats.months, one line chart per series. Pure: the month list, the y
+ * scale, labels and the tooltip side.
  */
 import type { MonthView } from "@/api/gh";
 import { niceStep } from "@/components/usage/usageData";

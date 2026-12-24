@@ -5,9 +5,8 @@ import type { SettingFieldView, SettingsSchemaView } from "@/api/settings";
 import { listSetting } from "@/lib/settingList";
 
 /**
- * Settings › General › Events in “Until event” (docs/notes/snooze-until-event.md):
- * threads.snooze_events as checkboxes. A save lands in the snapshot at once, as the events
- * stream brings it back.
+ * Settings › General › Events in “Until event”: threads.snooze_events as checkboxes. A
+ * save lands in the snapshot at once, as the events stream brings it back.
  */
 const KEY = "threads.snooze_events";
 const save = vi.hoisted(() => ({ fn: vi.fn() }));

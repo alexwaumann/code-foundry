@@ -1,7 +1,6 @@
 /**
- * A thread's wake subscriptions in the mock daemon (docs/notes/wait-list-daemon.md): the
- * list ListSubscriptions answers and WatchThread carries, thread.unsubscribe's rows and
- * thread.stop-waiting.
+ * A thread's wake subscriptions in the mock daemon: the list ListSubscriptions answers
+ * and WatchThread carries, thread.unsubscribe's rows and thread.stop-waiting.
  *
  *   POST /__mock/thread?state=waiting   idle at its prompt with two thread targets, a pull
  *        request, a timer, a background shell and a background subagent

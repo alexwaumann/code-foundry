@@ -1,12 +1,11 @@
 /**
- * ThreadService.Search (docs/notes/search-3-index.md) and ListItems' pages over the
- * world's threads, for the Find dialog (docs/notes/search-4-find-dialog.md). The daemon's
- * rules without an index: the threads the sidebar can show (no plugin's, archived and
- * snoozed included), their own user messages (wakes left out), Claude's texts and answered
- * questions. Every term must occur; smart case over the whole query; a query of terms
- * under three characters searches names only. Hits per thread: the newest per_thread, in
- * conversation order; groups by their newest hit. Ranges in code points. Snippets are cut
- * by the daemon's rule (snippetOf).
+ * ThreadService.Search and ListItems' pages over the world's threads, for the Find dialog.
+ * The daemon's rules without an index: the threads the sidebar can show (no plugin's,
+ * archived and snoozed included), their own user messages (wakes left out), Claude's texts
+ * and answered questions. Every term must occur; smart case over the whole query; a query
+ * of terms under three characters searches names only. Hits per thread: the newest
+ * per_thread, in conversation order; groups by their newest hit. Ranges in code points.
+ * Snippets are cut by the daemon's rule (snippetOf).
  *
  * Hits rank by tier (every term a whole word, then at a word's start, then inside one), then
  * the newer; a fork's copy of an item is one hit, under the oldest thread whose copy matches.

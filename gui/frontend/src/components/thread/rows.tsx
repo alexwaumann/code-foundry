@@ -195,7 +195,7 @@ function ToolLabel({ t, tense, cwd }: { t: ToolCallView; tense: Tense; cwd: stri
 /** File edits: while one waits for permission its diff shows, so the user sees what they allow. */
 const EDIT_TOOLS: ReadonlySet<string> = new Set(["Edit", "MultiEdit", "Write", "NotebookEdit"]);
 
-/** A running row's icon: the tool's own, in the info tone, named "Running" (docs/notes/running-rows.md). */
+/** A running row's icon: the tool's own, in the info tone, named "Running". */
 function runningLook(running: boolean): { iconClassName?: string; iconLabel?: string } {
   return running ? { iconClassName: "t-sky", iconLabel: "Running" } : {};
 }
@@ -266,8 +266,8 @@ const ToolRow = memo(function ToolRow({ node }: { node: Extract<WorkNode, { type
   const perm = useThreadItem(threadId, node.permissionId);
   const t = item?.kind === "tool" ? item : null;
   const agent = node.name === "Agent" || node.name === "Task";
-  // The run the daemon follows for this Agent call (docs/notes/agents-1-daemon.md); a
-  // background call's item stays running until the run ends.
+  // The run the daemon follows for this Agent call; a background call's item stays
+  // running until the run ends.
   const run = useAgentRunOfCall(threadId, agent ? node.id : "");
   const request = perm?.kind === "permission" ? perm.request : null;
   const waiting = request?.state === "pending";
@@ -607,12 +607,11 @@ const SystemNoteRow = memo(function SystemNoteRow({ id }: { id: string }) {
 });
 
 /**
- * The daemon's note at the top of a thread an agent created
- * (docs/notes/agents-3-lineage-gui.md, docs/notes/lineage-by-id.md): "↳ Created by
- * <creator> · brief: <brief>" on the lineage note's faint line, the age on the right. The
- * creator is the note's `createdBy` id (a fork's copied note carries it too): while it
- * exists, its current name is a link that opens it (as a sidebar click does); once
- * removed, the name the note recorded, muted.
+ * The daemon's note at the top of a thread an agent created: "↳ Created by <creator> ·
+ * brief: <brief>" on the lineage note's faint line, the age on the right. The creator is
+ * the note's `createdBy` id (a fork's copied note carries it too): while it exists, its
+ * current name is a link that opens it (as a sidebar click does); once removed, the name
+ * the note recorded, muted.
  */
 function CreatedByNoteRow({ createdBy, text, atMs }: { createdBy: string; text: string; atMs: number | null }) {
   const note = useMemo(() => parseCreatedByNote(text), [text]);
@@ -661,10 +660,10 @@ function NoteAge({ atMs }: { atMs: number }) {
 }
 
 /**
- * The daemon's note when a background subagent ends (docs/notes/agents-1-daemon.md):
- * one quiet line, a check (emerald) or a cross (red), "Agent finished · name", the report's
- * first line ellipsised, and its age on the right; when its run is known, "Open ›" after
- * the age (on hover) shows the run in the read-only subagent view.
+ * The daemon's note when a background subagent ends: one quiet line, a check (emerald) or a
+ * cross (red), "Agent finished · name", the report's first line ellipsised, and its age on
+ * the right; when its run is known, "Open ›" after the age (on hover) shows the run in the
+ * read-only subagent view.
  */
 function AgentNoteRow({ note, atMs, threadId, run }: { note: ReturnType<typeof parseAgentNote> & object; atMs: number | null; threadId: string; run?: AgentRunView }) {
   const Icon = note.failed ? CircleX : CircleCheck;
@@ -741,11 +740,11 @@ function StripLatest({ step, steps, onToggle }: { step: StripStep; steps: number
 }
 
 /**
- * A run of work in the live turn as one row (docs/notes/live-tool-strip.md): collapsed,
- * the latest step and the step count; a click expands it in place to an "N steps" head
- * (a list icon, chevron down) over the run's own rows, indented like a group's members.
- * Expanded or not is the reader's choice per run (keyed by its first item), so it holds
- * as the run grows, for the rest of the turn.
+ * A run of work in the live turn as one row: collapsed, the latest step and the step
+ * count; a click expands it in place to an "N steps" head (a list icon, chevron down)
+ * over the run's own rows, indented like a group's members. Expanded or not is the
+ * reader's choice per run (keyed by its first item), so it holds as the run grows, for
+ * the rest of the turn.
  */
 const StripRow = memo(function StripRow({ node }: { node: Extract<WorkNode, { type: "strip" }> }) {
   const [open, toggle] = useToggle(node.expandKey, false);
@@ -804,9 +803,8 @@ const WAKE_ICONS: Readonly<Record<WakeTone, { icon: LucideIcon; cls: string; lab
 };
 
 /**
- * A message the daemon sent for a wake subscription (docs/notes/agents-4-wake.md): one
- * note per wake, several when the daemon sent a batch of thread wakes as one message
- * (docs/notes/orch-wakes-content.md).
+ * A message the daemon sent for a wake subscription: one note per wake, several when
+ * the daemon sent a batch of thread wakes as one message.
  */
 function WakeNotes({ wake, atMs, delivery }: { wake: WakeView; atMs: number | null; delivery: DeliveryView | undefined }) {
   const lines = useMemo(() => wakeLines(wake), [wake]);
@@ -821,11 +819,11 @@ function WakeNotes({ wake, atMs, delivery }: { wake: WakeView; atMs: number | nu
 }
 
 /**
- * A wake drawn as a lineage note instead of a bubble (docs/notes/agents-3-lineage-gui.md):
- * the tone's icon, "Woken by <thread>: idle, finished", the report's summary, the age, and
- * the payload as a JSON block once expanded. The thread's name is a link while it exists
- * (its current name; the payload's otherwise); an action run's name is plain text. `waiting`:
- * Claude has not read the wake yet, or never did (QueuedTag), on a batch's first line only.
+ * A wake drawn as a lineage note instead of a bubble: the tone's icon, "Woken by <thread>:
+ * idle, finished", the report's summary, the age, and the payload as a JSON block once
+ * expanded. The thread's name is a link while it exists (its current name; the payload's
+ * otherwise); an action run's name is plain text. `waiting`: Claude has not read the wake
+ * yet, or never did (QueuedTag), on a batch's first line only.
  */
 function WakeNoteRow({ line, atMs, waiting }: { line: WakeLine; atMs: number | null; waiting: "queued" | "unsent" | null }) {
   const { threadId } = useThreadCtx();
@@ -881,8 +879,8 @@ function WakeNoteRow({ line, atMs, waiting }: { line: WakeLine; atMs: number | n
 }
 
 /**
- * The resume note a message carried (docs/notes/orch-child-context.md): what the daemon told Claude before the
- * message after something other than the user stopped its previous turn, one muted line above it.
+ * The resume note a message carried: what the daemon told Claude before the message after something other than
+ * the user stopped its previous turn, one muted line above it.
  */
 function ResumeNoteRow({ note }: { note: string }) {
   const text = note.replace(/^\[code-foundry\] /, "");
@@ -917,9 +915,9 @@ function spanText(ms: number | null): string {
 /**
  * A user message: a turn's opening bubble, or a steer's smaller one inside the turn; a wake
  * message is a note either way, and a message from another thread that is neither this
- * thread's lead nor its worker a From row (FromRow, docs/notes/other-thread-lines.md). A
- * steer Claude read says how far into the turn (`since`: the turn's start item, as the
- * header's) it read it: "steered · +3m 10s · 14:15" (docs/notes/steer-segments.md).
+ * thread's lead nor its worker a From row (FromRow). A steer Claude read says how far into
+ * the turn (`since`: the turn's start item, as the header's) it read it: "steered · +3m 10s
+ * · 14:15".
  */
 const UserRow = memo(function UserRow({ id, steer, since = "" }: { id: string; steer?: boolean; since?: string | undefined }) {
   const { threadId } = useThreadCtx();
@@ -1037,8 +1035,7 @@ function stepsLabel(steps: number): string {
 }
 
 /**
- * A turn's header, under its user message and above its work
- * (docs/notes/thread-fold-3-header.md, turn-gutter.md). Finished: "Worked for 4m 8s"
+ * A turn's header, under its user message and above its work. Finished: "Worked for 4m 8s"
  * ("Interrupted after 40s", "Failed after 3s" in red) behind a chevron (right when folded,
  * down when open); a click folds or unfolds the turn's work below it, and the header keeps
  * its place on screen (KeepRowContext). Its steps, cost and model are in the turn's gutter.
@@ -1047,11 +1044,11 @@ function stepsLabel(steps: number): string {
  * turn's message, always open. One component for both under one row key, so the live line
  * turns into the finished one in place.
  *
- * A turn split at steers (`row.seg`, docs/notes/steer-segments.md) has one per stretch:
- * "Worked for 3m 10s" over the first, "Continued for 2m 41s" over each after a steer, from
- * the times Claude read them (the daemon's clock, as the messages' times); the last one runs
- * to the turn_end's arrival, and an interrupted or failed turn says so there. Live, only the last
- * stretch's is: its steps and the time since the steer above it.
+ * A turn split at steers (`row.seg`) has one per stretch: "Worked for 3m 10s" over the first,
+ * "Continued for 2m 41s" over each after a steer, from the times Claude read them (the daemon's
+ * clock, as the messages' times); the last one runs to the turn_end's arrival, and an interrupted
+ * or failed turn says so there. Live, only the last stretch's is: its steps and the time since
+ * the steer above it.
  */
 const HeaderRow = memo(function HeaderRow({ row }: { row: Extract<TimelineRow, { type: "header" }> }) {
   const { threadId } = useThreadCtx();
@@ -1083,7 +1080,7 @@ const HeaderRow = memo(function HeaderRow({ row }: { row: Extract<TimelineRow, {
   // The last stretch of a split turn: from the read to the turn's end, both on the daemon's clock
   // (Claude's duration_ms starts a little after the message's time, so it is the gutter's total only).
   const took = seg ? spanText(seg.from === null || end.createdAtMs === null ? null : end.createdAtMs - seg.from) : tookText(end.durationMs);
-  // An API failure ends with is_error and subtype success (docs/notes/api-error-reply-flag.md): no "(success)".
+  // An API failure ends with is_error and subtype success: no "(success)".
   const failedAs = end.subtype && end.subtype !== "success" ? ` (${end.subtype.replace(/_/g, " ")})` : "";
   const what = end.interrupted ? "Interrupted" : end.isError ? `Failed${failedAs}` : seg ? "Continued" : "Worked";
   const parts = [took ? `${what}${end.interrupted || end.isError ? " after" : " for"} ${took}` : what];
@@ -1091,13 +1088,12 @@ const HeaderRow = memo(function HeaderRow({ row }: { row: Extract<TimelineRow, {
 });
 
 /**
- * A finished turn's gutter, under its last row (docs/notes/turn-gutter.md): Copy (the
- * turn's reply, as Ember's reply copies), Fork from here (ForkFromHere.tsx), then in the
- * caption style its steps, cost, model and the time it ended. The row is always laid out at a
- * fixed height; only its contents show and hide, so nothing moves. They show at rest on the
- * thread's latest turn, on an older one while the pointer is over the turn or one of its
- * controls has the keyboard (turnActivity.ts), while Copy shows its check, and while a fork
- * from it runs.
+ * A finished turn's gutter, under its last row: Copy (the turn's reply, as Ember's reply
+ * copies), Fork from here (ForkFromHere.tsx), then in the caption style its steps, cost,
+ * model and the time it ended. The row is always laid out at a fixed height; only its
+ * contents show and hide, so nothing moves. They show at rest on the thread's latest turn, on
+ * an older one while the pointer is over the turn or one of its controls has the keyboard
+ * (turnActivity.ts), while Copy shows its check, and while a fork from it runs.
  */
 const GutterRow = memo(function GutterRow({ row }: { row: Extract<TimelineRow, { type: "gutter" }> }) {
   const { threadId } = useThreadCtx();
@@ -1110,7 +1106,7 @@ const GutterRow = memo(function GutterRow({ row }: { row: Extract<TimelineRow, {
   const shown = row.latest || active || copied || fork.held;
   const end = it?.kind === "turnEnd" ? it : undefined;
   const info: string[] = [];
-  // A turn split at steers: its headers say each stretch, the gutter the whole (docs/notes/steer-segments.md).
+  // A turn split at steers: its headers say each stretch, the gutter the whole.
   const total = row.split && end ? tookText(end.durationMs) : "";
   if (total) info.push(`${total} total`);
   // A turn of a worker run has no header: its steps count is its fold toggle (lib/workerRuns).

@@ -199,16 +199,14 @@ function showTab(strip: HTMLElement | null, spaceId: string): void {
 /**
  * The space tabs of the top bar, in their order: a quiet row, the current one a solid accent pill. A switch is
  * instant: nothing here animates.
- * A tab's count says what the sidebar's Needs you does not list (docs/notes/space-tab-counts-scope.md):
- * with Needs you in every space (sidebar.needs_scope "all") no tab has one; with it in this space
- * only, every tab but the current one shows its own. In either scope every tab but the current one
- * whose space has unread threads (an unseen finished turn, a call that does not block) has a
- * brighter name and a dot, the count taking the dot's place, so a turn that finished in another
- * space is findable. The sidebar collapsed to its rail changes nothing.
- * Dragging one to another place moves it there (space.move); the new order shows until the
- * daemon's commit arrives, so the tab does not jump back. More tabs than room scroll sideways (no
- * scrollbar drawn; a plain mouse wheel scrolls them too), and the current one, or the one being
- * renamed, is kept in view.
+ * A tab's count says what the sidebar's Needs you does not list: with Needs you in every space
+ * (sidebar.needs_scope "all") no tab has one; with it in this space only, every tab but the current one shows
+ * its own. In either scope every tab but the current one whose space has unread threads (an unseen finished
+ * turn, a call that does not block) has a brighter name and a dot, the count taking the dot's place, so a turn
+ * that finished in another space is findable. The sidebar collapsed to its rail changes nothing. Dragging one
+ * to another place moves it there (space.move); the new order shows until the daemon's commit arrives, so the
+ * tab does not jump back. More tabs than room scroll sideways (no scrollbar drawn; a plain mouse wheel scrolls
+ * them too), and the current one, or the one being renamed, is kept in view.
  */
 export function SpaceTabs({ renaming, onRenaming }: { renaming: string; onRenaming: (id: string) => void }) {
   const stored = useLayoutStore((s) => s.spaceOrder);

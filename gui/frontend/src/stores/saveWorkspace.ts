@@ -1,6 +1,6 @@
 /**
- * "Save as workspace" (workspaces v2 handoff §6): a thread whose set has two or more
- * projects and matches no saved workspace can save the set as one. The dialog
+ * "Save as workspace": a thread whose set has two or more projects and matches no saved
+ * workspace can save the set as one. The dialog
  * (components/thread/SaveWorkspaceDialog.tsx) asks for a name; saving invokes
  * workspace.new with the thread's projects and its primary as the default primary, then
  * thread.workspace to make the new workspace the thread's reference. Two registry

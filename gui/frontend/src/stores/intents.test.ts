@@ -95,7 +95,7 @@ describe("a playAlertSound intent (notifications.test)", () => {
   });
 });
 
-describe("the focusThread intent (child threads, docs/notes/no-sidebar-override-1-gui.md)", () => {
+describe("the focusThread intent (child threads)", () => {
   const now = Date.now();
   const made = (id: string, over: Partial<ThreadView>): ThreadView => ({ ...thread(id), createdBy: "", createdAtMs: now, ...over });
   const selected = () => useUiStore.getState().selection;
@@ -107,8 +107,8 @@ describe("the focusThread intent (child threads, docs/notes/no-sidebar-override-
     ["the user's new thread", {}, true],
     ["a new child (its creator exists)", { createdBy: "s1" }, false],
     ["a new child whose creator was removed", { createdBy: "gone" }, true],
-    // No creation-time guess (docs/notes/child-never-takes-view.md): a hidden child made
-    // long ago is skipped too; only an explicit intent (thread.focus) selects it.
+    // No creation-time guess: a hidden child made long ago is skipped too; only an
+    // explicit intent (thread.focus) selects it.
     ["a child created long ago", { createdBy: "s1", createdAtMs: now - 60_000 }, false],
     ["a child with no creation time", { createdBy: "s1", createdAtMs: null }, false],
   ])("%s: switches the view %s", (_name, over, switches) => {
@@ -283,7 +283,7 @@ describe("showView from the daemon", () => {
 });
 
 describe("the classic panels' ShowViews (view.panel.toggle, .expand, .new-tab, .split, view.bottom.toggle)", () => {
-  it("are gone with their verbs (shell-22-retire-verbs.md): one from an older daemon changes nothing", () => {
+  it("are gone with their verbs: one from an older daemon changes nothing", () => {
     useUiStore.setState({ selection: { kind: "thread", id: "s1" }, focus: "content" });
     const before = useUiStore.getState();
     for (const name of ["panel.toggle", "panel.expand", "panel.new-tab", "panel.split", "bottom.toggle"]) applyIntent({ kind: "showView", name });

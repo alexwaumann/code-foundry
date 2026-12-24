@@ -1,10 +1,10 @@
 /**
- * A worker's question its lead passed up to the user (docs/notes/pass-up-question.md), for
- * the worker card's "passup" scenario (POST /__mock/workers?state=passup): s-wl-2 "Resize
- * across collapsed panes" asked its lead (`thread ask`), the lead ran `thread pass-up`, and
- * the question is the lead's ask in Needs you. The mock's thread.respond answers it as the
- * daemon does (MockThreadLogs.answerPassUp): the item on the lead resolves, the worker gets
- * the answer as the lead's message, and the lead gets a wake saying what the user answered.
+ * A worker's question its lead passed up to the user, for the worker card's "passup"
+ * scenario (POST /__mock/workers?state=passup): s-wl-2 "Resize across collapsed panes"
+ * asked its lead (`thread ask`), the lead ran `thread pass-up`, and the question is the
+ * lead's ask in Needs you. The mock's thread.respond answers it as the daemon does
+ * (MockThreadLogs.answerPassUp): the item on the lead resolves, the worker gets the answer
+ * as the lead's message, and the lead gets a wake saying what the user answered.
  */
 import { ThreadRequestState } from "../src/gen/codefoundry/v1/thread_pb";
 
@@ -27,12 +27,11 @@ export function passUpItem(): { case: "question"; value: { requestId: string; to
 }
 
 /**
- * A worker's permission prompt the app passed up to its lead (docs/notes/pass-up-permission.md),
- * for the worker card's "passup-permission" scenario: s-wl-3 "Code block header" asks to run
- * `rm -rf dist`, the lead's answer was refused and its turn ended, so the app passed the prompt
- * up. The mock's thread.respond answers it as the daemon does (passup.go answerPassUp): the
- * worker's own prompt is answered, the item resolves, and the lead gets a wake saying what the
- * user chose.
+ * A worker's permission prompt the app passed up to its lead, for the worker card's
+ * "passup-permission" scenario: s-wl-3 "Code block header" asks to run `rm -rf dist`, the lead's
+ * answer was refused and its turn ended, so the app passed the prompt up. The mock's
+ * thread.respond answers it as the daemon does (passup.go answerPassUp): the worker's own prompt
+ * is answered, the item resolves, and the lead gets a wake saying what the user chose.
  */
 export const PASSUP_PERMISSION = {
   worker: { id: "s-wl-3", name: "Code block header" },

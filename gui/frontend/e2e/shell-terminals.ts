@@ -3,9 +3,9 @@ import { MOCK_TOKEN } from "../playwright.config";
 import { mockUrl, openStreams } from "./fixtures";
 
 /**
- * Helpers for the specs that drive terminals in the window shell (docs/notes/shell-model.md,
- * "Terminals"): a terminal tab in a seeded layout, the thread's quick terminal, where the keyboard
- * is, the Attach streams, and a shell or a tab started by someone other than this window.
+ * Helpers for the specs that drive terminals in the window shell: a terminal tab in a seeded
+ * layout, the thread's quick terminal, where the keyboard is, the Attach streams, and a shell or a
+ * tab started by someone other than this window.
  */
 
 /** A terminal tab (linked to `thread` when given) showing terminal `terminalId`. */

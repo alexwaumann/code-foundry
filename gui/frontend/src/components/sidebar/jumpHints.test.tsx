@@ -36,10 +36,10 @@ const { resetNeeds } = await import("@/stores/needs");
 const { useThreadStore } = await import("@/stores/thread");
 
 /**
- * cmd+1..9's numbers on the sidebar while cmd is held (docs/notes/sidebar-jump-numbers.md): which
- * row or icon shows which number, that they are cmd+1..9's order in the expanded list and on the
- * rail, what they hide and what they leave alone. When cmd counts as held is keys/jumpHold.test.ts's;
- * the tile's place on the row and that nothing moves are e2e's (sidebar-jump-numbers.spec.ts).
+ * cmd+1..9's numbers on the sidebar while cmd is held: which row or icon shows which number, that
+ * they are cmd+1..9's order in the expanded list and on the rail, what they hide and what they leave
+ * alone. When cmd counts as held is keys/jumpHold.test.ts's; the tile's place on the row and that
+ * nothing moves are e2e's (sidebar-jump-numbers.spec.ts).
  */
 
 const thread = (o: Partial<ThreadView>) =>

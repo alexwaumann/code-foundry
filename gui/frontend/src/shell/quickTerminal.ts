@@ -1,13 +1,12 @@
 /**
- * The quick terminal (docs/notes/shell-model.md, "Terminals"): one per thread, drawn inside the
- * thread's pane under the conversation and composer (components/shell/QuickTerminal.tsx). Here:
- * where it sits (push or overlay), its height, which terminal it is, what cmd+j does, and the
- * handle the key uses to put the keyboard in it.
- * See docs/notes/shell-13-terminals.md.
+ * The quick terminal: one per thread, drawn inside the thread's pane under the conversation and
+ * composer (components/shell/QuickTerminal.tsx). Here: where it sits (push or overlay), its
+ * height, which terminal it is, what cmd+j does, and the handle the key uses to put the
+ * keyboard in it.
  */
 import type { TerminalView } from "@/api/terminal";
 
-/** How much conversation must stay visible above the composer for the quick terminal to push (plan: CHAT_MIN). */
+/** How much conversation must stay visible above the composer for the quick terminal to push. */
 export const CHAT_MIN = 120;
 /** Its height before the user has dragged one, and the least it may be dragged to (layout px). */
 export const QUICK_DEFAULT = 260;

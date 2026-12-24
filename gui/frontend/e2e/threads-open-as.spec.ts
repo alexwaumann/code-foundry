@@ -2,11 +2,11 @@ import { expect, test, type Page } from "@playwright/test";
 import { appPath, mockPost, mockUrl, resetMock, threadsOpenAsTabs } from "./fixtures";
 
 /**
- * Threads open as Panes and Single in the browser (docs/notes/threads-open-as-2-gui.md): a thread
- * pane's one header row and the height it gives back, dragging that row moves the pane, three
- * sidebar clicks leave one thread pane, and the switch dialog end to end. What the row holds per
- * mode and state, the dropdown's options, the Smart swap row, the dialog's words and the drop
- * targets are vitest's (ThreadPaneHeader, ThreadsOpenAsSettings, threadsOpenAsSwitch, modeDrop).
+ * Threads open as Panes and Single in the browser: a thread pane's one header row and the height
+ * it gives back, dragging that row moves the pane, three sidebar clicks leave one thread pane,
+ * and the switch dialog end to end. What the row holds per mode and state, the dropdown's
+ * options, the Smart swap row, the dialog's words and the drop targets are vitest's
+ * (ThreadPaneHeader, ThreadsOpenAsSettings, threadsOpenAsSwitch, modeDrop).
  */
 
 type Tab = Record<string, unknown> & { id: string };

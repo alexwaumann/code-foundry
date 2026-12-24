@@ -3,7 +3,6 @@
  * work that would be lost asks first (ShellSurface.beforeClose: a File tab with unsaved edits
  * offers Save, Discard and Keep editing), as the side panel did. A refusal closes nothing. A
  * thread closing its linked tabs (they are remembered and come back) asks nothing.
- * See docs/notes/shell-20-cutover.md.
  */
 import { useLayoutStore, type TabEntry } from "@/stores/layout";
 import { closeTabNow, runLayoutCommand, type LayoutCommandResult } from "./commands";
@@ -38,7 +37,7 @@ export async function closePaneAsked(paneId: string): Promise<LayoutCommandResul
 /**
  * tab.close-others, once every other tab's surface in the pane agreed (in strip order; the tab
  * kept is never asked); null when one did not, the pane has no other tab, or the close failed.
- * Terminals among them ask in the daemon's confirmation (docs/notes/tab-close-others.md).
+ * Terminals among them ask in the daemon's confirmation.
  */
 export async function closeOtherTabsAsked(tabId: string): Promise<LayoutCommandResult | null> {
   const s = useLayoutStore.getState();

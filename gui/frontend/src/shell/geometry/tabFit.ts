@@ -1,7 +1,6 @@
 /**
- * Fitting a pane's tabs into its strip (docs/notes/shell-model.md, "The tab is the title"). The
- * strip measures each tab's natural width (icon, whole label, padding) and the room it has; this
- * says how wide each tab is drawn:
+ * Fitting a pane's tabs into its strip. The strip measures each tab's natural width (icon, whole
+ * label, padding) and the room it has; this says how wide each tab is drawn:
  *
  * 1. While even shortened tabs do not fit, tabs go icon-only, the farthest from the active tab
  *    first (the later one of two as far), the active tab last.
@@ -10,7 +9,6 @@
  *    TAB_MIN_LABEL (a tab narrower than that by nature keeps its width).
  *
  * A tab whose label does not show whole (`short` or `icon`) is the one that gets a tooltip.
- * See docs/notes/shell-9-geometry.md.
  */
 
 /** An icon-only tab's width, in px. */

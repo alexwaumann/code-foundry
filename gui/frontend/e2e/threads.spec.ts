@@ -82,7 +82,7 @@ test("needs-attention: window title and cmd+shift+n", async ({ page }) => {
   await expect(row(page, "s:s-1")).toHaveAttribute("data-section", "needs");
 
   // Both sit under Needs you, newest status change first: s-1 (asked just now) before s-2.
-  // cmd+shift+n opens the next one's Needs-you popup (shell-model.md, Keys), wrapping around.
+  // cmd+shift+n opens the next one's Needs-you popup, wrapping around.
   const needs = () => page.locator('[data-section="needs"][data-row-kind="thread"]').evaluateAll((els) => els.map((e) => e.getAttribute("data-row-key")));
   await expect.poll(needs).toEqual(["s:s-1", "s:s-2"]);
   const popup = page.getByTestId("needs-popup");

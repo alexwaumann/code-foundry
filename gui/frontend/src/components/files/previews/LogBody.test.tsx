@@ -4,7 +4,7 @@ import { blankFile, type FileReadView } from "@/api/files";
 import { AnsiBody, LogBody } from "./LogBody";
 import type { PreviewBodyProps } from "./types";
 
-// jsdom lays nothing out (testing-gotchas.md): every row at its estimated size.
+// jsdom lays nothing out (docs/testing.md): every row at its estimated size.
 vi.mock("@tanstack/react-virtual", () => ({
   useVirtualizer: (o: { count: number; estimateSize: (i: number) => number; getItemKey: (i: number) => number; paddingStart?: number }) => {
     const items: { index: number; key: number; start: number; size: number; end: number }[] = [];

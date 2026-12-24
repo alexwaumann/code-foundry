@@ -3,11 +3,11 @@ import { invocations, resetMock, threadsOpenAsTabs } from "./fixtures";
 import { focusedPane, layoutState, openShellApp, paneNode, paneOf, rowNode, seedLayout, tabOfKind, threadTab } from "./shell";
 
 /**
- * The next thread after the last one closes (docs/notes/next-thread-after-close.md). Which thread
- * is picked, and which command carries it, are unit-tested (src/lib/nextThread.test.ts,
- * src/stores/nextThread.test.ts); the layout's rule in Go (internal/layout testdata/ops *-next*) and
- * the mock's copy in mock/layout.test.ts. This keeps what only the whole app shows: a key closing
- * the last thread in the space, and the next thread showing in the same pane with the focus.
+ * The next thread after the last one closes. Which thread is picked, and which command carries it,
+ * are unit-tested (src/lib/nextThread.test.ts, src/stores/nextThread.test.ts); the layout's rule in
+ * Go (internal/layout testdata/ops *-next*) and the mock's copy in mock/layout.test.ts. This keeps
+ * what only the whole app shows: a key closing the last thread in the space, and the next thread
+ * showing in the same pane with the focus.
  */
 
 test.beforeEach(async () => {

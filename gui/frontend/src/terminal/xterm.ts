@@ -35,7 +35,6 @@ export interface XtermRendererOptions {
  * no limit, and the count alone can reach 2^31 - 1. WebKit throws at 2^33 elements, which ends
  * xterm's parse loop for good, and below that the page hangs. Counting code units and not just
  * the count matters because a cell's combining marks have no limit either.
- * See docs/notes/terminal-rep-cap.md.
  */
 export const MAX_REPEAT_UNITS = 4096;
 

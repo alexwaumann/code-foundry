@@ -1,9 +1,9 @@
 /**
- * The Skills marketplace (docs/notes/skills-3-api.md): Claude Code plugins and standalone
- * skills from the marketplaces Claude Code has, mapped to view models. SkillService only
- * reads (Search, Installed, Registries; the EventService skill source carries the epoch
- * that says when to read again); the actions are the skill.* commands, which
- * stores/skill.ts runs. The only file that uses the generated skill types.
+ * The Skills marketplace: Claude Code plugins and standalone skills from the marketplaces
+ * Claude Code has, mapped to view models. SkillService only reads (Search, Installed,
+ * Registries; the EventService skill source carries the epoch that says when to read
+ * again); the actions are the skill.* commands, which stores/skill.ts runs. The only file
+ * that uses the generated skill types.
  *
  * Not to be confused with api/filesystem.ts's ListSkills (the "/" commands a composer
  * offers): that lists what Claude Code would load, this what a marketplace offers.

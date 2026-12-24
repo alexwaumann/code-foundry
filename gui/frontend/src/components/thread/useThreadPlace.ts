@@ -28,8 +28,7 @@ export function useThreadPlaceInput(id: string): ThreadPlaceInput {
 /**
  * Whether a thread's sidebar row has a branch line (its third): it has a project with git,
  * whether or not the branch is known yet (a thread being set up names it a moment later, and
- * its row must not grow then). A thread without a project or without git has a two-line row
- * (docs/notes/sidebar-title-first.md).
+ * its row must not grow then). A thread without a project or without git has a two-line row.
  */
 export function rowHasBranchLine(m: Pick<ThreadRowModel, "noProject" | "noGit">): boolean {
   return !m.noProject && !m.noGit;

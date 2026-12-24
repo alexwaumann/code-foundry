@@ -2,9 +2,9 @@ import { expect, test, type Page } from "@playwright/test";
 import { appPath, mockPost, mockUrl, resetMock } from "./fixtures";
 
 /**
- * A thread pane's "+" in the browser (docs/notes/thread-pane-plus-menu.md): under Panes, New
- * thread beside opens a composer in a new pane on the right that takes the focus, the thread
- * staying where it was. The menu's contents per mode, its name and the verb it runs are vitest's
+ * A thread pane's "+" in the browser: under Panes, New thread beside opens a composer in a new
+ * pane on the right that takes the focus, the thread staying where it was. The menu's contents
+ * per mode, its name and the verb it runs are vitest's
  * (components/shell/threadPanePlus.test.tsx); the daemon's rule is Go's (TestNewThreadBeside).
  */
 

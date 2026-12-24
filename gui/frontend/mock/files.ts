@@ -1,10 +1,9 @@
 /**
  * FilesystemService.ReadFile and ProjectService.GetWorktreeCompareFile for the mock daemon
- * (the File and Diff panel tabs, docs/notes/file-viewer-3-tabs.md). A small fixed disk in
- * the code-foundry main worktree (a README, a TypeScript file, HTML pages, images, PDFs and
- * a folder), and every changed file of a worktree detail (mock/github.ts)
- * on both sides: its old side derived from the new one by its status letter. Anything else is
- * not found.
+ * (the File and Diff panel tabs). A small fixed disk in the code-foundry main worktree (a
+ * README, a TypeScript file, HTML pages, images, PDFs and a folder), and every changed file
+ * of a worktree detail (mock/github.ts) on both sides: its old side derived from the new one
+ * by its status letter. Anything else is not found.
  *
  *   POST /__mock/fs/write?path=…&text=…   (a file's new contents on disk; reset restores the fixtures)
  *   POST /__mock/fs/link?path=…&real=…    (ReadFile says a link leads from the path to real; reset forgets it)
@@ -136,7 +135,7 @@ export const APP_TS = Array.from({ length: 80 }, (_, i) => {
   return n % 10 === 0 ? `// section ${String(n / 10)}` : `const value${String(n)} = ${String(n)} * 2;`;
 }).join("\n") + "\n";
 
-/** An SVG (the File tab's Image | Source switch, docs/notes/file-previews-1-registry.md): a flame on a glow. */
+/** An SVG (the File tab's Image | Source switch): a flame on a glow. */
 export const LOGO_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
   <defs>
     <radialGradient id="glow" cx="50%" cy="62%" r="45%">
@@ -170,9 +169,9 @@ document.getElementById("count").addEventListener("click", () => { n++; document
 `;
 
 /**
- * The page the scripted thread's "html" state shows inline (mock/thread.ts; docs/notes/
- * inline-html.md): it links /cf/v1/theme.css, paints with the --cf-* slots, and asks for its
- * height with cf:resize, as the skill tells the model to.
+ * The page the scripted thread's "html" state shows inline (mock/thread.ts): it links
+ * /cf/v1/theme.css, paints with the --cf-* slots, and asks for its height with cf:resize, as
+ * the skill tells the model to.
  */
 export const INLINE_PAGE_HTML = `<!doctype html>
 <html><head><title>Hello</title><link rel="stylesheet" href="/cf/v1/theme.css">
@@ -206,7 +205,7 @@ addEventListener("message", (e) => {
 
 /**
  * A page that only links /cf/v1/theme.css (no cf:theme listener): a theme switch reloads its
- * frame so it repaints, and its count starts again (docs/notes/inline-html-2-fixes.md).
+ * frame so it repaints, and its count starts again.
  */
 export const PLAIN_PAGE_HTML = `<!doctype html>
 <html><head><title>Plain</title><link rel="stylesheet" href="/cf/v1/theme.css">
@@ -223,7 +222,7 @@ addEventListener("load", () => parent.postMessage({ type: "cf:resize", height: M
 /**
  * A page that hard-codes its colours in a prefers-color-scheme block, as a page written for
  * a browser does: the frame's color-scheme makes it follow the app's scheme, not the
- * system's (docs/notes/inline-html-2-fixes.md). #scheme says which one the page sees.
+ * system's. #scheme says which one the page sees.
  */
 export const SCHEME_PAGE_HTML = `<!doctype html>
 <html><head><title>Scheme</title>
@@ -244,8 +243,8 @@ addEventListener("load", () => parent.postMessage({ type: "cf:resize", height: M
 
 /**
  * A page with no stylesheet, no background and no cf:resize, taller than its card, so the
- * card scrolls inside (docs/notes/inline-page-frame.md): a wheel up over it at its top must
- * scroll the thread, and it must not show white while it loads or after.
+ * card scrolls inside: a wheel up over it at its top must scroll the thread, and it must
+ * not show white while it loads or after.
  */
 export const TALL_PAGE_HTML = `<!doctype html>
 <html><head><title>Tall</title></head>
@@ -254,17 +253,17 @@ ${Array.from({ length: 40 }, (_, i) => `<p>Line ${String(i + 1)} of a page longe
 </body></html>
 `;
 
-/** A page no thread owns that uses the bridge: it asks first (mock/board-page.html; docs/notes/page-ownership-gui.md). */
+/** A page no thread owns that uses the bridge: it asks first (mock/board-page.html). */
 export const BOARD_PAGE_HTML = readFileSync(new URL("./board-page.html", import.meta.url), "utf8");
 /** Where it is: under home, in no project and no thread's pages directory. */
 export const BOARD_PAGE = `${HOME}/notes/board.html`;
 
-/** A page that calls Code Foundry through /cf/v1/bridge.js (mock/bridge-page.html; docs/notes/bridge-2-gui.md). */
+/** A page that calls Code Foundry through /cf/v1/bridge.js (mock/bridge-page.html). */
 export const BRIDGE_PAGE_HTML = readFileSync(new URL("./bridge-page.html", import.meta.url), "utf8");
 
 /**
- * A page with a misspelt verb and an undefined variable (e2e/page-check.spec.ts;
- * docs/notes/page-self-check.md): a page check reports both.
+ * A page with a misspelt verb and an undefined variable
+ * (e2e/page-check.spec.ts): a page check reports both.
  */
 export const CHECK_BROKEN_HTML = `<!doctype html>
 <html><head><title>Broken</title><link rel="stylesheet" href="/cf/v1/theme.css"><script src="/cf/v1/bridge.js"></script></head>
@@ -280,8 +279,8 @@ const total = totl + 1;
 const WELCOME_HTML = readFileSync(new URL("../../../internal/skills/files/code-foundry-pages/reference/welcome.html", import.meta.url), "utf8");
 
 /**
- * A page with no thread that tries every other frame on screen (docs/notes/bridge-fix-frames.md):
- * body[data-probe] lists "blocked" or "reached" per sibling, from an opaque origin always "blocked".
+ * A page with no thread that tries every other frame on screen: body[data-probe] lists "blocked" or
+ * "reached" per sibling, from an opaque origin always "blocked".
  */
 export const PROBE_PAGE_HTML = `<!doctype html>
 <html><head><title>Probe</title></head>
@@ -431,7 +430,7 @@ function fixtures(): Map<string, Entry> {
     [`${CF}/docs/shots/broken.png`, { data: enc.encode("not a picture"), mime: "image/png", binary: true }],
     [`${CF}/docs/spec.pdf`, { data: Uint8Array.from(testPdf(3, Math.round(1.2 * MiB))), mime: "application/pdf", binary: true }],
     [`${CF}/docs`, { data: new Uint8Array(), mime: "", dir: true }],
-    // Tiny real media WebKit decodes: 3 s of H.264 at 160×90, 2 s of AAC (docs/notes/file-previews-2-daemon.md).
+    // Tiny real media WebKit decodes: 3 s of H.264 at 160×90, 2 s of AAC.
     [`${CF}/docs/media/clip.mp4`, { data: CLIP_MP4, mime: "video/mp4", binary: true, media: true }],
     [`${CF}/docs/media/tone.m4a`, { data: TONE_M4A, mime: "audio/mp4", binary: true, media: true }],
     [`${CF}/docs/media/broken.webm`, { data: UNPLAYABLE_WEBM, mime: "video/webm", binary: true, media: true }],

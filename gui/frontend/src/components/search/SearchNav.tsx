@@ -8,13 +8,12 @@ import { useSearchActivityStore } from "@/stores/searchActivity";
 import { useUiStore } from "@/stores/ui";
 
 /**
- * The sidebar's search row, after Projects (docs/notes/search-sidebar-row.md): an agent
- * search goes on behind a closed dialog, and this says that it runs, then that it has
- * finished and is unseen. It is there only with something to say, and never while the
- * dialog is open. A click runs search.open on that search, which shows it and so marks it
- * seen; another unseen search then takes the row. It answers the pointer as New thread above it
- * does (menuLook: selected-strength hover, the glyph brightening, a stronger press); no key, the
- * row shows what is searched and has no room for one.
+ * The sidebar's search row, after Projects: an agent search goes on behind a closed dialog, and
+ * this says that it runs, then that it has finished and is unseen. It is there only with
+ * something to say, and never while the dialog is open. A click runs search.open on that search,
+ * which shows it and so marks it seen; another unseen search then takes the row. It answers the
+ * pointer as New thread above it does (menuLook: selected-strength hover, the glyph brightening,
+ * a stronger press); no key, the row shows what is searched and has no room for one.
  */
 export function SearchNav() {
   const dialogOpen = useUiStore((s) => s.palette.open && s.palette.page === "search");

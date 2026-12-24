@@ -17,10 +17,10 @@ const { useProjectsStore } = await import("@/stores/projects");
 const { useThreadsStore } = await import("@/stores/threads");
 
 /**
- * A thread row's hover card lists the notifications naming the thread
- * (docs/notes/notifications-4-row-mark.md): which ones, in which order, without the thread link,
- * what each button runs, that presses stay in the card, and that the card holds open while the
- * pointer is in it. The pointer's path from the row into the card is e2e's (sidebar-notifications).
+ * A thread row's hover card lists the notifications naming the thread: which ones, in which order,
+ * without the thread link, what each button runs, that presses stay in the card, and that the card
+ * holds open while the pointer is in it. The pointer's path from the row into the card is e2e's
+ * (sidebar-notifications).
  */
 
 const thread = (id: string, o: Partial<ThreadView> = {}) =>

@@ -166,7 +166,7 @@ const LAYERS_CHANGED = "dismissableLayer.update"
  * goes on as if the tooltip had not been there.
  *
  * It must not be sent again later instead: what has the focus hears the key itself, so a second
- * one undoes a second thing, after keys pressed since (docs/notes/escape-once.md).
+ * one undoes a second thing, after keys pressed since.
  */
 function GivesWayToEscape({ giveWay }: { giveWay: () => void }) {
   React.useEffect(() => {
@@ -217,7 +217,7 @@ function wanted(el: HTMLElement | null): boolean {
  * WebKit rounds scroll* and client* back to CSS px separately, so text that fits reads a
  * pixel wider and taller than its box (at 110% a Details value: scrollWidth 436 on a
  * clientWidth of 435, scrollHeight 19 on a clientHeight of 18) and the tooltip opened on
- * every value. A cut under a pixel goes without its tooltip. docs/notes/project-page-polish.md.
+ * every value. A cut under a pixel goes without its tooltip.
  */
 function truncated(el: HTMLElement | null): boolean {
   if (!el) return true

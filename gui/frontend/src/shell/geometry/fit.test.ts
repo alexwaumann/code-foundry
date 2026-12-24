@@ -1,7 +1,6 @@
 /**
- * The one fit function (docs/notes/shell-model.md, "Room for panes"; docs/notes/shell-25f-sizes.md):
- * the window's `minimumOf` and `treeFits` give the daemon's answers (internal/layout fit.go
- * MinimumOf, Fits) on Go's own random cases.
+ * The one fit function: the window's `minimumOf` and `treeFits` give the daemon's answers
+ * (internal/layout fit.go MinimumOf, Fits) on Go's own random cases.
  */
 import { describe, expect, it } from "vitest";
 import fixture from "../../../../../internal/layout/testdata/fits.json?raw";

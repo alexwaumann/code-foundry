@@ -1,10 +1,9 @@
 /**
- * The bridge from the app's themes to Mermaid (docs/notes/file-previews-4-mermaid.md), as
- * lib/codeTheme.ts is to the code view's highlighter. Mermaid's "base" theme derives the
- * colours it is not given from a few it is (khroma); every colour a diagram draws with most
- * is given here from the theme's resolved slots, so a node reads as the app's raised
- * controls, an edge as its muted text, in every theme (dark, light, a user's). Pure: the
- * catalog's values, no DOM.
+ * The bridge from the app's themes to Mermaid, as lib/codeTheme.ts is to the code view's
+ * highlighter. Mermaid's "base" theme derives the colours it is not given from a few it is
+ * (khroma); every colour a diagram draws with most is given here from the theme's resolved
+ * slots, so a node reads as the app's raised controls, an edge as its muted text, in every
+ * theme (dark, light, a user's). Pure: the catalog's values, no DOM.
  */
 import type { Theme } from "@/themes";
 

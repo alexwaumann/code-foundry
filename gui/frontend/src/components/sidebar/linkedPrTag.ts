@@ -1,7 +1,6 @@
 /**
- * The sidebar's linked-PRs tag (docs/notes/sidebar-pr-tag.md, docs/notes/sidebar-pr-tag-plus.md):
- * which of a thread's linked pull requests it counts, what it shows (one PR's state and
- * number; several as "+N" in the worst one's state) and in which tone. Pure: LinkedPrsBadge feeds it what the window already has.
+ * The sidebar's linked-PRs tag: which of a thread's linked pull requests it counts, what it shows (one PR's state and number;
+ * several as "+N" in the worst one's state) and in which tone. Pure: LinkedPrsBadge feeds it what the window already has.
  */
 import type { PullRequestView } from "@/api/gh";
 import { stateBadge, type Tone } from "@/components/pr/model";
@@ -73,9 +72,9 @@ export function linkedPrTagText(tag: LinkedPrTag): string {
 export const LINKED_PR_TIP_CAP = 5;
 
 /**
- * The thread card's linked pull requests (docs/notes/sidebar-thread-card.md): the ones the
- * tag counts (closed left out), in the given order, at most LINKED_PR_TIP_CAP, and how many
- * more there are. No rows: the card shows no section.
+ * The thread card's linked pull requests: the ones the tag counts (closed left out), in the
+ * given order, at most LINKED_PR_TIP_CAP, and how many more there are. No rows: the card
+ * shows no section.
  */
 export function linkedPrCardRows(prs: readonly LinkedPrFact[]): { rows: Counted[]; more: number } {
   const shown = counted(prs);

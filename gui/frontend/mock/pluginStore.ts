@@ -893,8 +893,8 @@ export class MockPlugins {
   }
 
   /**
-   * The wake sources of running plugins, as the daemon's thread.snooze.events lists them
-   * (docs/notes/snooze-until-event.md): target, title, the plugin's display name.
+   * The wake sources of running plugins, as the daemon's thread.snooze.events lists
+   * them: target, title, the plugin's display name.
    */
   wakeSources(): { target: string; title: string; pluginName: string }[] {
     return [...this.plugins.values()]

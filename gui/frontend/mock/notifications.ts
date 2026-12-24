@@ -1,14 +1,13 @@
 /**
- * The bell's notifications in the mock daemon (docs/notes/notifications-1-store.md,
- * notifications-3-bell.md): NotificationService.List, the EventService notification source (the
- * whole snapshot per change with arrived and updated ids) and the notification.* commands the GUI
- * runs (dismiss, snooze, act, seen, clear), plus post, list and withdraw for the CLI's shape. Simplified
- * from internal/store/notification: one per source and key, a changed post of a shown one is an
- * update in place, a dismissed or resolved one comes back only with changed content, snooze ends
- * on a one-second tick. Seen as the daemon keeps it (docs/notes/notification-seen.md): an arrival
- * is unseen, an update in place keeps it, act and notification.seen see it; a quiet post or seed
- * (no arrival: what was there before the GUI connected) is seen unless seen=0 says otherwise.
- * Empty after a reset, so the bell is quiet unless a test posts.
+ * The bell's notifications in the mock daemon: NotificationService.List, the EventService notification
+ * source (the whole snapshot per change with arrived and updated ids) and the notification.* commands
+ * the GUI runs (dismiss, snooze, act, seen, clear), plus post, list and withdraw for the CLI's shape.
+ * Simplified from internal/store/notification: one per source and key, a changed post of a shown one is
+ * an update in place, a dismissed or resolved one comes back only with changed content, snooze ends on a
+ * one-second tick. Seen as the daemon keeps it: an arrival is unseen, an update in place keeps it, act
+ * and notification.seen see it; a quiet post or seed (no arrival: what was there before the GUI
+ * connected) is seen unless seen=0 says otherwise. Empty after a reset, so the bell is quiet unless a
+ * test posts.
  *
  * Controls (mock/server.ts):
  *   POST /__mock/notifications/post?title=…[&body=…&level=info|warning|error&ts=1&thread=s-4&seen=1

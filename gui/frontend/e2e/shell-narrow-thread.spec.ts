@@ -2,11 +2,11 @@ import { expect, test, type Page } from "@playwright/test";
 import { appPath, mockPost, mockUrl, resetMock, threadsOpenAsTabs } from "./fixtures";
 
 /**
- * A thread's pane narrower than a thread's minimum (docs/notes/shell-24d-spec-differences.md, 2):
- * at 200% in a 1100x720 window the pane grid is under a thread's 360 layout px and the focused
- * thread's pane never folds, so the composer's footer stacks and its dock is taller than the
- * conversation's box. The box clips it: the pane's header (its place, thread info, the menu)
- * stays on top and usable. Geometry only a browser shows; what the header holds is vitest's.
+ * A thread's pane narrower than a thread's minimum: at 200% in a 1100x720 window the pane grid is
+ * under a thread's 360 layout px and the focused thread's pane never folds, so the composer's
+ * footer stacks and its dock is taller than the conversation's box. The box clips it: the pane's
+ * header (its place, thread info, the menu) stays on top and usable. Geometry only a browser
+ * shows; what the header holds is vitest's.
  */
 
 type Tab = Record<string, unknown> & { id: string };

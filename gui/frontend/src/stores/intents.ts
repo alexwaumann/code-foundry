@@ -111,8 +111,8 @@ export function applyIntent(intent: UiIntentView): void {
       break;
     }
     case "showView":
-      // The item verbs (view.open.*) send none: their tab in the layout is the whole effect
-      // (docs/notes/shell-22-retire-verbs.md).
+      // The item verbs (view.open.*) send none: their tab in the layout is the whole
+      // effect.
       clearPendingFocus();
       showView(intent.name, intent.params);
       break;

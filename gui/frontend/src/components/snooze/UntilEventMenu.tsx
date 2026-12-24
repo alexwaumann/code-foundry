@@ -7,14 +7,13 @@ import { openSnoozeEventsSettings } from "@/stores/snoozeEventsSettings";
 import { useSettingValue } from "@/stores/settings";
 
 /**
- * "Until event" in a thread's Snooze menu (docs/notes/snooze-until-event.md): a submenu of the
- * events the thread can wait on now (thread.snooze.events, read as the menu opens), as the
- * setting threads.snooze_events and the recent plugin events pick them (lib/snoozeEvents.ts
- * untilEventMenu): up to three pull requests, each a label line "#812 Title" over its events,
- * then up to three plugin events with the plugin's name on the right; then More events… (the
- * searchable list of all of them) and Choose what shows here… (Settings at its section).
- * Nothing while the read is out, or when the thread has nothing to wait on. A pick is
- * thread.snooze --until-pr/--until-plugin.
+ * "Until event" in a thread's Snooze menu: a submenu of the events the thread can wait on now
+ * (thread.snooze.events, read as the menu opens), as the setting threads.snooze_events and the
+ * recent plugin events pick them (lib/snoozeEvents.ts untilEventMenu): up to three pull
+ * requests, each a label line "#812 Title" over its events, then up to three plugin events
+ * with the plugin's name on the right; then More events… (the searchable list of all of them)
+ * and Choose what shows here… (Settings at its section). Nothing while the read is out, or
+ * when the thread has nothing to wait on. A pick is thread.snooze --until-pr/--until-plugin.
  */
 export function UntilEventMenu({ id, kit, inView, onPreset }: { id: string; kit: MenuKit; inView: boolean; onPreset?: () => void }) {
   const evs = useSnoozeEvents(id);

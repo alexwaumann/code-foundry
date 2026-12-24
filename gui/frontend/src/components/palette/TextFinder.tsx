@@ -98,12 +98,12 @@ function ListMessage({ children, error, testId }: { children: ReactNode; error?:
 }
 
 /**
- * The finder's Text mode (file.find.text, cmd+shift+P; docs/notes/file-search-5-text-mode.md):
- * the thread search dialog's shape. The query field with the match case, whole word and
- * regex toggles and the Files / Text switch; the matching lines grouped by file on the left
- * (SearchText, streamed); the file around the selected match on the right. Enter opens the
- * file at the match's line (its find bar on the query when it can search it), ⌘⏎ puts the
- * file and line in the prompt; either waits for the typed query's first answer.
+ * The finder's Text mode (file.find.text, cmd+shift+P): the thread search dialog's shape. The
+ * query field with the match case, whole word and regex toggles and the Files / Text switch;
+ * the matching lines grouped by file on the left (SearchText, streamed); the file around the
+ * selected match on the right. Enter opens the file at the match's line (its find bar on the
+ * query when it can search it), ⌘⏎ puts the file and line in the prompt; either waits for the
+ * typed query's first answer.
  */
 export function TextFinder({
   threadId,

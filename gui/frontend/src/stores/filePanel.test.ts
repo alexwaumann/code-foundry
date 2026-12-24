@@ -11,7 +11,7 @@ const { lastTabOf, openCheckoutDiff, openDiffInPanel, openFileInPanel, openLoose
 const { useProjectsStore } = await import("./projects");
 const { HOME, useUiStore } = await import("./ui");
 
-/** Diff tabs, one per checkout (docs/notes/diff-viewer-2.md), and File tabs beside them. */
+/** Diff tabs, one per checkout, and File tabs beside them. */
 
 const W = "/Users/dev/src/code-foundry";
 const KEY = "thread:s-1";

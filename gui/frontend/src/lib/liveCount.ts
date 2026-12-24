@@ -1,12 +1,12 @@
 /**
- * The sidebar row's live count (docs/notes/sidebar-live-count.md): the work a thread has
- * running beside its own turn, as one number, whatever started it. Background subagent
- * runs still running (Thread.background_agents_running: the thread's own, spawn depth 1;
- * a foreground run is the busy tool on line 3, not counted) plus its child threads that
- * are live (lineage state working or attention: a waiting child is working, lib/lineage
- * lineageStatus). Children are every thread it created (lib/lineage childIds), hidden ones
- * too, as the thread info card lists them; archived and snoozed ones are not live. The
- * row's Bot badge and the card's "Lineage · N running" read this one number. Pure.
+ * The sidebar row's live count: the work a thread has running beside its own turn, as one
+ * number, whatever started it. Background subagent runs still running
+ * (Thread.background_agents_running: the thread's own, spawn depth 1; a foreground run is
+ * the busy tool on line 3, not counted) plus its child threads that are live (lineage
+ * state working or attention: a waiting child is working, lib/lineage lineageStatus).
+ * Children are every thread it created (lib/lineage childIds), hidden ones too, as the
+ * thread info card lists them; archived and snoozed ones are not live. The row's Bot badge
+ * and the card's "Lineage · N running" read this one number. Pure.
  *
  * Not for restart or archive cut-offs: those read the daemon's own background counts
  * (lib/thread restartCutsOff), since children survive a restart and subagents do not.

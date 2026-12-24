@@ -1,8 +1,8 @@
 /**
- * The project set of a new thread (workspaces v2, docs/notes/workspaces-v2-3-composer.md):
- * which projects it works in, the workspace it references, and its primary (where it
- * runs: one of the projects, or the workspace's folder). Pure; the compose store keeps the
- * draft's choices and the composer reads them through these.
+ * The project set of a new thread (workspaces v2): which projects it works in, the
+ * workspace it references, and its primary (where it runs: one of the projects, or the
+ * workspace's folder). Pure; the compose store keeps the draft's choices and the composer
+ * reads them through these.
  */
 
 /** The primary that runs a thread in its workspace's folder (thread.new --project workspace). */
@@ -69,12 +69,12 @@ export function sameProjects(a: readonly string[], b: readonly string[]): boolea
 /**
  * The draft's set. Projects the registry no longer knows drop out. A set picked from a
  * named workspace that no longer matches its members (a project added or removed in the
- * picks) leaves the workspace, as a thread's does (docs/notes/thread-project-set.md): the
- * heading names the set, not the workspace, and the thread is created without the
- * reference; picks that match again bring it back, since nothing was sent. The primary is
- * the draft's pick while it is still in the set (WORKSPACE_PRIMARY only with a workspace),
- * else the workspace's default primary when that is the folder or in the set, else the
- * first picked project, else the workspace's folder (a workspace without projects).
+ * picks) leaves the workspace, as a thread's does: the heading names the set, not the
+ * workspace, and the thread is created without the reference; picks that match again bring
+ * it back, since nothing was sent. The primary is the draft's pick while it is still in
+ * the set (WORKSPACE_PRIMARY only with a workspace), else the workspace's default primary
+ * when that is the folder or in the set, else the first picked project, else the
+ * workspace's folder (a workspace without projects).
  */
 export function resolveSet(d: SetChoice, defaults: SetDefaults, env: { workspace: (id: string) => SetWorkspace | undefined; known: (id: string) => boolean }): ResolvedSet {
   const named = d.workspace ?? defaults.workspace;

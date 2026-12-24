@@ -1,7 +1,6 @@
 /**
- * A workspace's page on the Projects view (docs/notes/workspaces-v2-4-projects-page.md,
- * docs/notes/projects-redesign-3-workspace-page.md): its folder and instructions file,
- * the projects it can add, and what "Edit instructions" does. Pure; inputs are the
+ * A workspace's page on the Projects view: its folder and instructions file, the
+ * projects it can add, and what "Edit instructions" does. Pure; inputs are the
  * workspaces, projects and threads slices' shapes.
  */
 import type { ThreadView } from "@/api/threads";

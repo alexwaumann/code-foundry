@@ -2,13 +2,13 @@ import ts from "typescript";
 import { COMPONENT_ALIASES } from "@/themes/slots";
 
 /**
- * The design-system guard's scanner (docs/notes/design-system-1-tokens.md), used by
- * src/design/guards.test.ts, which allows no hit anywhere under src. It finds
- * Tailwind sizes, arbitrary line-heights and off-scale radii inside string and template
- * literals: text uses a type role (`text-body`, `text-caption`, ...) and radii the scale
- * (`rounded-sm/md/lg/pane`). Weights (`font-medium`, ...) are not scanned: with sizes
- * banned, a weight only ever modifies a role, which is allowed. Comments, JSX text and
- * regex literals are not class strings and are not read.
+ * The design-system guard's scanner, used by src/design/guards.test.ts, which allows no
+ * hit anywhere under src. It finds Tailwind sizes, arbitrary line-heights and off-scale
+ * radii inside string and template literals: text uses a type role (`text-body`,
+ * `text-caption`, ...) and radii the scale (`rounded-sm/md/lg/pane`). Weights
+ * (`font-medium`, ...) are not scanned: with sizes banned, a weight only ever modifies a
+ * role, which is allowed. Comments, JSX text and regex literals are not class strings
+ * and are not read.
  */
 
 export const CATEGORIES = ["size", "leading", "radius"] as const;
@@ -102,13 +102,13 @@ export function scanSource(fileName: string, source: string): Hit[] {
 // ---------------------------------------------------------------- colour names
 
 /**
- * The colour guard (docs/notes/theme-slots-2-components.md): outside components/ui
- * (vendored shadcn, which keeps its own names), code says what it means with the semantic
- * slots (`bg-cf-surface-raised`, `text-cf-text-muted`, `var(--cf-warning)`), never with a
- * shadcn component name (`bg-card`, `text-muted-foreground`, `bg-warning/10`,
- * `var(--border)`), so a theme override of a slot changes exactly what it names. Also
- * banned: Tailwind's `var(--color-*)`, which resolves on :root, so a preview scope would
- * paint in the window's colours. Raw colours are lib/palette.test.ts's job.
+ * The colour guard: outside components/ui (vendored shadcn, which keeps its own names),
+ * code says what it means with the semantic slots (`bg-cf-surface-raised`,
+ * `text-cf-text-muted`, `var(--cf-warning)`), never with a shadcn component name
+ * (`bg-card`, `text-muted-foreground`, `bg-warning/10`, `var(--border)`), so a theme
+ * override of a slot changes exactly what it names. Also banned: Tailwind's
+ * `var(--color-*)`, which resolves on :root, so a preview scope would paint in the
+ * window's colours. Raw colours are lib/palette.test.ts's job.
  */
 
 /** The component names without their `--`, longest first so `card-foreground` wins over `card`. */
@@ -259,11 +259,11 @@ export function stringLiterals(fileName: string, source: string): Literal[] {
 // ---------------------------------------------------------------- slot names
 
 /**
- * The slot-name guard (docs/notes/theme-slots-3-hardening.md): a `cf-*` colour utility
- * (`bg-cf-surface-raised`, `hover:text-cf-warning-text/80`) must name a slot, and a
- * `var(--cf-*)` a slot or a custom property a stylesheet under src declares
- * (Ember's `--cf-flame-*`). A misspelt or retired slot (`text-cf-sucess`,
- * `bg-cf-sidebar-row-active`) resolves to nothing and paints the inherited colour.
+ * The slot-name guard: a `cf-*` colour utility (`bg-cf-surface-raised`,
+ * `hover:text-cf-warning-text/80`) must name a slot, and a `var(--cf-*)` a slot or a
+ * custom property a stylesheet under src declares (Ember's `--cf-flame-*`). A misspelt
+ * or retired slot (`text-cf-sucess`, `bg-cf-sidebar-row-active`) resolves to nothing
+ * and paints the inherited colour.
  */
 export const SLOT_REF_PATTERNS = {
   utility: new RegExp(String.raw`(?<![\w-])${COLOUR_PROPS}-(cf-[a-z0-9]+(?:-[a-z0-9]+)*)(?![\w-])`, "g"),

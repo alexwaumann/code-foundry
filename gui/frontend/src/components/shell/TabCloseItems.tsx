@@ -4,10 +4,10 @@ import { closeFromMenu, closeOthersFromMenu } from "@/shell/tabMenuClose";
 import { useLayoutStore, type TabEntry } from "@/stores/layout";
 
 /**
- * The end of every tab's context menu (docs/notes/tab-close-others.md): Close, for a surface
- * whose own items have none (a thread's and a terminal's do), and Close others, which keeps this
- * tab and closes the rest of its pane, disabled when it is alone there. Both act on the tab the
- * menu is for, not the active one. The chord is the one the thread's Close shows.
+ * The end of every tab's context menu: Close, for a surface whose own items have none (a
+ * thread's and a terminal's do), and Close others, which keeps this tab and closes the rest of
+ * its pane, disabled when it is alone there. Both act on the tab the menu is for, not the active
+ * one. The chord is the one the thread's Close shows.
  */
 export function TabCloseItem({ tab }: { tab: TabEntry }) {
   return (

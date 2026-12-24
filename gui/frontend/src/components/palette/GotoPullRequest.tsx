@@ -46,11 +46,11 @@ const LEAD = (
 );
 
 /**
- * Go to Pull Request (pr.goto; docs/notes/palette-go-to-pull-request.md): every pull request
- * the GUI knows (stores/knownPrs, the one list the `#` card reads), in every repository, in
- * one flat list ranked by lib/gotoPullRequest. Enter opens the pull request in its tab.
- * Reached from the command list by typing a number (`palette.fromCommands`), it starts with
- * that query, names itself in a chip and goes back on Backspace in the empty field.
+ * Go to Pull Request (pr.goto): every pull request the GUI knows (stores/knownPrs, the one
+ * list the `#` card reads), in every repository, in one flat list ranked by
+ * lib/gotoPullRequest. Enter opens the pull request in its tab. Reached from the command
+ * list by typing a number (`palette.fromCommands`), it starts with that query, names itself
+ * in a chip and goes back on Backspace in the empty field.
  */
 export function GotoPullRequest() {
   // The query typed in the command list before it became this page; "" from pr.goto.

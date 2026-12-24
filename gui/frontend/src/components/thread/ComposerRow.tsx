@@ -238,14 +238,14 @@ function usePillStep(segs: readonly PillSegment[]): {
 }
 
 /**
- * The row above a thread's composer (docs/notes/composer-row-pill.md): always in the layout at
- * its fixed height (36px: the 28px pill at its top, 8px above the composer), so nothing moves
- * when what it shows changes. Centred in it, one pill of
- * segments, left to right: Working (the live turn's circle, word and time), the snooze (a menu
- * upward), Waiting on (a panel upward), Stop waiting while idle, and Jump to bottom while the
- * list is scrolled up. With none of them the row is empty. When the pill does not fit, its
- * segments shorten in a fixed order (lib/composerPill pillStep), each shortened one with its
- * whole text as a tooltip. `bridge` is the timeline's (Jump to bottom, the turn's start).
+ * The row above a thread's composer: always in the layout at its fixed height (36px: the 28px
+ * pill at its top, 8px above the composer), so nothing moves when what it shows changes.
+ * Centred in it, one pill of segments, left to right: Working (the live turn's circle, word
+ * and time), the snooze (a menu upward), Waiting on (a panel upward), Stop waiting while idle,
+ * and Jump to bottom while the list is scrolled up. With none of them the row is empty. When
+ * the pill does not fit, its segments shorten in a fixed order (lib/composerPill pillStep),
+ * each shortened one with its whole text as a tooltip. `bridge` is the timeline's (Jump to
+ * bottom, the turn's start).
  */
 export function ComposerRow({ threadId, working, bridge }: { threadId: string; working: boolean; bridge: TimelineBridge }) {
   const snooze = usePillSnooze(threadId);

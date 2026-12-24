@@ -1,11 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
 import { infoCardOff, mockPost, openApp, resetMock, row, threadPrompt } from "./fixtures";
 
-// The in-thread find (docs/notes/search-2-thread-find.md), only what needs a browser: the
-// cmd+f chord from the prompt, where the bar sits beside the thread info card, the
-// painted ranges, scrolling to a match and unfolding a folded question. Counting, smart
-// case and navigation are vitest (lib/threadFind, FindBar). Over the mock's idle s-r1
-// "Fix stale PR badge".
+// The in-thread find, only what needs a browser: the cmd+f chord from the prompt, where
+// the bar sits beside the thread info card, the painted ranges, scrolling to a match and
+// unfolding a folded question. Counting, smart case and navigation are vitest
+// (lib/threadFind, FindBar). Over the mock's idle s-r1 "Fix stale PR badge".
 
 test.beforeEach(async () => {
   await resetMock();

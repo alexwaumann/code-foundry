@@ -1,7 +1,7 @@
 /**
- * The search dialog's Agent search, the parts that are not components
- * (docs/notes/search-6-agent-gui.md): folding Watch's events into the entry, the restore
- * rules, the selection after an opened hit, and the texts of rows and summary lines.
+ * The search dialog's Agent search, the parts that are not components: folding Watch's
+ * events into the entry, the restore rules, the selection after an opened hit, and the
+ * texts of rows and summary lines.
  */
 import type { AgentHitView, AgentStepView, SearchEntryView, SearchWatchEventView } from "@/api/search";
 import { answerPieces, withoutRefs } from "./answerMarkdown";
@@ -167,12 +167,11 @@ export function startSelection(entryId: string | null, restore: SelectionRestore
 }
 
 /**
- * The selection for the rows on screen, worked out during render
- * (docs/notes/derived-list-selection.md); the same object when nothing changes. Another
- * search shown drops the pick (and the row, unless a restore comes with it). While there
- * are no rows nothing else moves. A restore not yet applied puts the selection where
- * restoreSelection says; after it, defaultSelection: the first hit as it arrives, then the
- * Answer row when the run ends unless the user picked a row.
+ * The selection for the rows on screen, worked out during render; the same object when
+ * nothing changes. Another search shown drops the pick (and the row, unless a restore
+ * comes with it). While there are no rows nothing else moves. A restore not yet applied
+ * puts the selection where restoreSelection says; after it, defaultSelection: the first
+ * hit as it arrives, then the Answer row when the run ends unless the user picked a row.
  */
 export function settleSelection(s: AgentSelection, entryId: string | null, restore: SelectionRestore | null, rows: readonly ResultRow[]): AgentSelection {
   let out = s;

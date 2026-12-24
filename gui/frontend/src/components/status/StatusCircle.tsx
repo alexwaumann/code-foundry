@@ -3,11 +3,11 @@ import { forwardRef, useState } from "react";
 import { cn } from "@/lib/utils";
 
 /**
- * The app's one mark for "a thread or check is working or waiting" (docs/notes/working-circle.md):
- * a dashed circle that turns slowly. Working turns once in 5 s in the info tone; waiting once in
- * 11 s, muted. Nothing else moves: the box is the icon's own and only `transform` rotates
- * (index.css --animate-status-*). It turns under prefers-reduced-motion too: the turn says
- * something is running, it is not a transition, so it is not gated (like the arrival tilt).
+ * The app's one mark for "a thread or check is working or waiting": a dashed circle that turns
+ * slowly. Working turns once in 5 s in the info tone; waiting once in 11 s, muted. Nothing else
+ * moves: the box is the icon's own and only `transform` rotates (index.css --animate-status-*). It
+ * turns under prefers-reduced-motion too: the turn says something is running, it is not a
+ * transition, so it is not gated (like the arrival tilt).
  *
  * Every circle keeps the page clock's phase (a negative animation-delay taken when it mounts), so
  * one that mounts again (a virtualized sidebar row scrolled back, the live turn header settling)

@@ -100,9 +100,8 @@ function useChildRows(threadId: string): readonly string[] {
  * once (delay 0) like the sidebar's, and names the model as the app does (canonicalModelName):
  * a run that asked for none used its thread's model, as the subagent view says. A child
  * thread's card also says where it works; a run's does not, as the daemon records no cwd per
- * run and its thread's place could be wrong (docs/notes/lineage-card-place.md). `inert`: a
- * row that opens nothing, only its hover card (a run's own runs: the stream never carries
- * their work).
+ * run and its thread's place could be wrong. `inert`: a row that opens nothing, only its hover
+ * card (a run's own runs: the stream never carries their work).
  */
 function LineageItem({ threadId, row, sub = false, inert = false }: { threadId: string; row: LineageRow; sub?: boolean; inert?: boolean }) {
   // A finished row's time is fixed: only a live one ticks.

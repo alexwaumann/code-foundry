@@ -5,8 +5,8 @@ vi.mock("@/api/plugin", async (orig) => ({ ...(await orig<typeof import("@/api/p
 
 const { runPageAction, usePluginSurfacesStore } = await import("./pluginSurfaces");
 
-// docs/notes/plugins-6-thread-terminal.md: an act carries the panel's context, so a shared
-// instance (scope pr, project, global) knows which thread the click came from.
+// An act carries the panel's context, so a shared instance (scope pr, project, global)
+// knows which thread the click came from.
 describe("runPageAction", () => {
   it("sends the watch's panel context with the act", async () => {
     const context = { activeThreadId: "s-viewer", activeProjectId: "p1", activeWorktreePath: "", activeTerminalId: "", activeView: "thread", activeWorkspaceId: "" };

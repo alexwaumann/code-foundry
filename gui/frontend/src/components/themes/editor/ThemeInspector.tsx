@@ -46,9 +46,9 @@ const GROUP_LABEL: Record<SlotGroup, string> = {
 const BY_GROUP: readonly (readonly [SlotGroup, readonly Slot[]])[] = SLOT_GROUPS.map((g) => [g, SLOTS.filter((s) => s.group === g)]);
 
 /**
- * The editor's inspector (sketch D), between the theme list and the gallery: the base
- * colours, then every slot by group with its rule, value, pin, stale and contrast marks.
- * A row opens its colour's view (sketch E) in place of the lists.
+ * The editor's inspector, between the theme list and the gallery: the base colours, then
+ * every slot by group with its rule, value, pin, stale and contrast marks. A row opens
+ * its colour's view in place of the lists.
  */
 export function ThemeInspector({ width }: { width: number }) {
   const view = useThemeEditorStore((s) => s.view);

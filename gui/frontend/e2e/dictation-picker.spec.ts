@@ -4,11 +4,11 @@ import type { PickerData, RecentDictation } from "../src/api/picker";
 import { mockPost, mockUrl, openApp, resetMock } from "./fixtures";
 
 /**
- * The page of the picker of recent dictations (docs/notes/dictation-recent.md) in a real
- * browser: that the second Vite input loads with the app's CSS, a clear page and a theme, and
- * that the list scrolls to the row the arrows reach. What it shows and which key does what is
- * unit-tested in src/picker; the panel itself only exists in the Wails host. SHOTS=<dir> saves
- * the list, a search with no match and the empty picker in both schemes (at 2x).
+ * The page of the picker of recent dictations in a real browser: that the second Vite input
+ * loads with the app's CSS, a clear page and a theme, and that the list scrolls to the row the
+ * arrows reach. What it shows and which key does what is unit-tested in src/picker; the panel
+ * itself only exists in the Wails host. SHOTS=<dir> saves the list, a search with no match and
+ * the empty picker in both schemes (at 2x).
  */
 
 const MIN = 60_000;

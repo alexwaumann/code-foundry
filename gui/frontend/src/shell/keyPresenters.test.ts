@@ -3,9 +3,9 @@ import type { LayoutNodeView } from "@/api/layout";
 import { layoutOf, pane, row, seedLayout, space, tab } from "@/test/shellLayout";
 
 /**
- * The direction keys' presenters (docs/notes/shell-25b-audits.md): which neighbour a key goes to
- * (the most recently focused of the panes touching that side), from which frame (the one the
- * layout draws now, not the one last drawn), and a move waiting for the one before it.
+ * The direction keys' presenters: which neighbour a key goes to (the most recently focused of
+ * the panes touching that side), from which frame (the one the layout draws now, not the one
+ * last drawn), and a move waiting for the one before it.
  */
 
 const ran: [string, Record<string, string>][] = [];

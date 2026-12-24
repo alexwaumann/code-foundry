@@ -1,7 +1,7 @@
 /**
  * GET /cf/v1/<file> for the page library (internal/pagelib/dist, built by `make pagelib`),
  * read from the repository like the bridge script (mock/bridge.ts), so a mock page runs the
- * daemon's own React, @cf/ui, loader and Tailwind runtime (docs/notes/page-library.md).
+ * daemon's own React, @cf/ui, loader and Tailwind runtime.
  */
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";

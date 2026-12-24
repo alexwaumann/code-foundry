@@ -11,13 +11,12 @@ import { useThreadCtx } from "./context";
 import { QueuedTag } from "./QueuedTag";
 
 /**
- * A message from another thread, neither this thread's lead nor its worker
- * (docs/notes/other-thread-lines.md): the cause of the turn that follows, drawn where the
- * user's bubble would be as one line: "From <thread>", "wants a reply" in the warning tone
- * when the sender waits for an answer, the message's first line, and its time. A click (or
- * Enter) opens the whole message in place under the line, kept as the row's expanded state
- * (the find bar opens it for a match inside: stores/threadFind openThreadFindItem). The
- * name opens that thread.
+ * A message from another thread, neither this thread's lead nor its worker: the cause of
+ * the turn that follows, drawn where the user's bubble would be as one line: "From
+ * <thread>", "wants a reply" in the warning tone when the sender waits for an answer, the
+ * message's first line, and its time. A click (or Enter) opens the whole message in place
+ * under the line, kept as the row's expanded state (the find bar opens it for a match
+ * inside: stores/threadFind openThreadFindItem). The name opens that thread.
  */
 export function FromRow({
   id,
@@ -40,7 +39,7 @@ export function FromRow({
   createdAtMs: number | null;
   steer?: boolean;
   queued?: boolean;
-  /** Claude never read it (its process ended first; docs/notes/steer-segments.md). */
+  /** Claude never read it (its process ended first). */
   unsent?: boolean;
 }) {
   const { threadId } = useThreadCtx();

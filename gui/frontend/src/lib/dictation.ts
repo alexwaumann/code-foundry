@@ -1,6 +1,6 @@
 /**
- * Dictation's pure helpers (docs/notes/dictation-4-gui.md): where a phrase lands, the
- * listening pill's level bars and clock, and the settings section's sizes.
+ * Dictation's pure helpers: where a phrase lands, the listening pill's level bars and
+ * clock, and the settings section's sizes.
  */
 import type { DictationMicrophoneView } from "@/api/dictation";
 

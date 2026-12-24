@@ -1,9 +1,8 @@
 /**
- * The setting layout.threads_open_as in the GUI (docs/notes/shell-model.md, "Threads open as";
- * docs/notes/threads-open-as-2-gui.md). The daemon owns the rules (internal/layout modes.go):
- * this reads the setting and mirrors the little the window draws from it: which panes are
- * thread panes (one header row instead of the strip), and the target thread pane "Open beside"
- * names.
+ * The setting layout.threads_open_as in the GUI. The daemon owns the rules (internal/layout
+ * modes.go): this reads the setting and mirrors the little the window draws from it: which
+ * panes are thread panes (one header row instead of the strip), and the target thread pane
+ * "Open beside" names.
  */
 import { spaceTabs } from "@/shell/linked";
 import { spaceOfThread, useLayoutStore, type LayoutState } from "@/stores/layout";

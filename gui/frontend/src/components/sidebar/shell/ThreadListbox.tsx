@@ -56,25 +56,25 @@ interface ThreadListboxProps {
   onMenuOpenChange?: (open: boolean) => void;
   /**
    * Thread rows select several with cmd- and shift-click, and a selected row's menu acts on
-   * all of them (docs/notes/sidebar-bulk-select.md): the expanded list only.
+   * all of them: the expanded list only.
    */
   multiSelect?: boolean;
   children: (list: ListboxRows) => ReactNode;
 }
 
 /**
- * The behaviour the sidebar's thread list has whatever it looks like (docs/notes/sidebar-rail.md):
- * the listbox the window's keys reach (sidebarFocusSeq), its keyboard cursor (arrows, Home and End
- * reaching Ember's row, Enter, F2, Escape), a row's click (activate), and the context menu of the
- * row under a right click (ShellRowMenu, DraftRowMenu), with the rows' hover cards shut while it is
- * open. The expanded list (ShellSidebarList) and the collapsed rail (sidebar/rail) draw the rows,
- * and so do the rail's Working, Snoozed and Archived cards (rail/RailSectionCard.tsx).
+ * The behaviour the sidebar's thread list has whatever it looks like: the listbox the window's keys
+ * reach (sidebarFocusSeq), its keyboard cursor (arrows, Home and End reaching Ember's row, Enter,
+ * F2, Escape), a row's click (activate), and the context menu of the row under a right click
+ * (ShellRowMenu, DraftRowMenu), with the rows' hover cards shut while it is open. The expanded list
+ * (ShellSidebarList) and the collapsed rail (sidebar/rail) draw the rows, and so do the rail's
+ * Working, Snoozed and Archived cards (rail/RailSectionCard.tsx).
  *
- * With `multiSelect` (the expanded list), Finder's rules (docs/notes/sidebar-bulk-select.md):
- * cmd-click toggles a thread row in the selection, shift-click selects the shown rows from the
- * anchor (else the open thread) to it, a plain click opens as always and drops the selection,
- * Escape drops it, and a right click on a selected row while two or more are selected opens
- * the bulk menu (BulkRowMenu); on any other row it drops the selection and opens that row's.
+ * With `multiSelect` (the expanded list), Finder's rules: cmd-click toggles a thread row in
+ * the selection, shift-click selects the shown rows from the anchor (else the open thread) to
+ * it, a plain click opens as always and drops the selection, Escape drops it, and a right
+ * click on a selected row while two or more are selected opens the bulk menu (BulkRowMenu); on
+ * any other row it drops the selection and opens that row's.
  */
 export function ThreadListbox({ rows, scrollToRow, testId, label = "Threads", className, claimsFocus = true, onMenuOpenChange, multiSelect = false, children }: ThreadListboxProps) {
   const listRef = useRef<HTMLDivElement>(null);
@@ -139,7 +139,7 @@ export function ThreadListbox({ rows, scrollToRow, testId, label = "Threads", cl
       void openDraft(row.draftId);
       return;
     }
-      // An Archived or Snoozed row opens the thread as the space's preview tab (shell-model.md, "Preview tabs").
+      // An Archived or Snoozed row opens the thread as the space's preview tab.
       openThread(row.threadId, { preview: row.section === "archived" || row.section === "snoozed" });
     },
     [multiSelect],

@@ -1,11 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
 import { openApp, resetMock } from "./fixtures";
 
-// The theme editor on the Themes page (docs/notes/theme-editor.md). The mock seeds Ocean
-// Dusk (dark, from Catppuccin Mocha, one pin: --cf-sidebar-row-selected #1e2e3c); the
-// slots start on GitHub Dark and Light, the browser is dark.
-// Wide enough for the full theme list beside the editor (narrower windows fold it to a
-// strip: theme-editor-fuzz.spec.ts).
+// The theme editor on the Themes page. The mock seeds Ocean Dusk (dark, from Catppuccin
+// Mocha, one pin: --cf-sidebar-row-selected #1e2e3c); the slots start on GitHub Dark and
+// Light, the browser is dark. Wide enough for the full theme list beside the editor
+// (narrower windows fold it to a strip: theme-editor-fuzz.spec.ts).
 test.use({ viewport: { width: 1600, height: 900 } });
 
 test.beforeEach(async () => {

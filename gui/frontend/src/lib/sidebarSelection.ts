@@ -1,10 +1,10 @@
 /**
- * The sidebar's multi-selection of thread rows, as pure functions (docs/notes/sidebar-bulk-select.md):
- * Finder's list-view rules. Cmd-click toggles a row and makes it the anchor; shift-click selects
- * every shown row between the anchor and the clicked one, replacing the range the last
- * shift-click from that anchor made (the rows selected before it stay); a thread that leaves
- * the list leaves the selection. `order` is every thread row shown, in display order.
- * stores/sidebarSelection.ts holds the state; the rows and ThreadListbox call these through it.
+ * The sidebar's multi-selection of thread rows, as pure functions: Finder's list-view rules. Cmd-click
+ * toggles a row and makes it the anchor; shift-click selects every shown row between the anchor and
+ * the clicked one, replacing the range the last shift-click from that anchor made (the rows selected
+ * before it stay); a thread that leaves the list leaves the selection. `order` is every thread row
+ * shown, in display order. stores/sidebarSelection.ts holds the state; the rows and ThreadListbox call
+ * these through it.
  */
 
 export interface Selection {

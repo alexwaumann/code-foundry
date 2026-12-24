@@ -247,7 +247,7 @@ describe("workSummary", () => {
   const wake = (id: string, sec: number): ThreadItemView =>
     ({ id, kind: "user", text: "", attachments: [], composerText: "", wake: { title: "", json: "" }, ordinal: 0, parentToolUseId: "", createdAtMs: at(sec), updatedAtMs: at(sec), streaming: false });
 
-  // Commands Ember ran in the round-2 battle test (/tmp/ember-r2, e1, e4, e11).
+  // Commands Ember ran in real chats.
   it.each([
     [
       "a request turn: reads chained, then the board",

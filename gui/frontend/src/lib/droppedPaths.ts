@@ -1,7 +1,7 @@
 /**
  * Paths the Wails host hands over for files dropped on a composer or picked in the native
- * open panel (docs/notes/attach-drop.md). The five kinds the daemon stages are attached;
- * anything else (other files, folders) goes into the prompt as its path.
+ * open panel. The five kinds the daemon stages are attached; anything else (other files,
+ * folders) goes into the prompt as its path.
  */
 
 /** png, jpg/jpeg, gif, webp, pdf after at least one character of name, any case. */

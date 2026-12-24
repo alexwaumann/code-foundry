@@ -1,8 +1,7 @@
 /**
- * The "Previous prompts" picker's actions (docs/notes/prompt-history-2-picker.md): putting
- * a picked prompt in a draft, showing a prompt in its thread, copying it, and the palette
- * page's source and Enter. The composers' registry and composer.history's presentation
- * are stores/historyComposers.ts.
+ * The "Previous prompts" picker's actions: putting a picked prompt in a draft, showing a
+ * prompt in its thread, copying it, and the palette page's source and Enter. The
+ * composers' registry and composer.history's presentation are stores/historyComposers.ts.
  */
 import { notify } from "@/lib/notify";
 import type { PromptScopeView, SentPromptView } from "@/api/thread";

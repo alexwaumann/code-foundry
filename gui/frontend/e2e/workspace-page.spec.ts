@@ -4,11 +4,10 @@ import { paneOf } from "./shell";
 import { openProjectsTab } from "./shell-pages";
 
 /**
- * A workspace's page on the Projects view (docs/notes/projects-redesign-3-workspace-page.md):
- * its Projects card, Threads table and Instructions and skills, under the header PR 2
- * built (docs/notes/projects-redesign-1-index.md). The mock's projects: code-foundry
- * (repo-cf) and ghostty-playground (repo-gp) on GitHub, dotfiles (repo-dot, origin not on
- * GitHub), sketches (repo-sk) and writing (repo-wr, no git).
+ * A workspace's page on the Projects view: its Projects card, Threads table and Instructions
+ * and skills, under the header PR 2 built. The mock's projects: code-foundry (repo-cf) and
+ * ghostty-playground (repo-gp) on GitHub, dotfiles (repo-dot, origin not on GitHub), sketches
+ * (repo-sk) and writing (repo-wr, no git).
  */
 
 test.beforeEach(async () => {
@@ -28,7 +27,7 @@ async function twoWorkspaces(): Promise<{ shop: string; mono: string }> {
 
 // A rooted workspace's folder row, its root marked missing, its instructions and skills, and View opening
 // the root's CLAUDE.md as a File tab in the page's own panel: src/components/projects/WorkspacePage.test.tsx.
-// Left: that tab drawn, in the page's pane (shell-model.md: a surface that belongs to no thread).
+// Left: that tab drawn, in the page's pane (a surface that belongs to no thread).
 test("a rooted workspace: View opens the root's instructions as a File tab in the page's own pane, shown", async ({ page }) => {
   const { mono } = await twoWorkspaces();
   await openProjectsTab(page);

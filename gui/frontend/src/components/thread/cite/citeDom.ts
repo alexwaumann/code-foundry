@@ -1,11 +1,11 @@
 import { findItemSelector } from "../find/findDom";
 
 /**
- * The DOM side of citations (docs/notes/citations.md): an assistant answer's rendered
- * plain text, offsets into it from DOM points and back, and the painted ranges. Nothing
- * here changes the markdown's DOM: ranges are read, and painted with the CSS Custom
- * Highlight API (`::highlight(cf-cite-…)`, cite.css), or, where it is missing, with
- * fixed boxes in an overlay outside React's tree.
+ * The DOM side of citations: an assistant answer's rendered plain text, offsets into it
+ * from DOM points and back, and the painted ranges. Nothing here changes the markdown's
+ * DOM: ranges are read, and painted with the CSS Custom Highlight API
+ * (`::highlight(cf-cite-…)`, cite.css), or, where it is missing, with fixed boxes in an
+ * overlay outside React's tree.
  */
 
 /** The attribute a citable answer's element carries: its item id (TextRow). */

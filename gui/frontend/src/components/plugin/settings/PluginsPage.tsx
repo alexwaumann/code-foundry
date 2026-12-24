@@ -99,13 +99,12 @@ function UpdateAllPlugins() {
 }
 
 /**
- * Settings → Plugins (docs/notes/plugins-page-redesign.md), on the catalog layout Settings →
- * Skills shares. By default the installed plugins, grouped (Needs you, Running, Disabled);
- * typing adds the registries' entries after the installed rows that match (both filtered
- * here: the daemon has no plugin search); Browse all includes the app catalog and the registries. Enable keeps
- * its consent dialog (plugin.enable's confirm). "Add a dev plugin" runs plugin.dev from the
- * palette (its folder picker). The registries and the page's settings (plugins.registries)
- * are in a dialog from the page's ⋯ menu.
+ * Settings → Plugins, on the catalog layout Settings → Skills shares. By default the installed plugins,
+ * grouped (Needs you, Running, Disabled); typing adds the registries' entries after the installed rows that
+ * match (both filtered here: the daemon has no plugin search); Browse all includes the app catalog and the
+ * registries. Enable keeps its consent dialog (plugin.enable's confirm). "Add a dev plugin" runs plugin.dev
+ * from the palette (its folder picker). The registries and the page's settings (plugins.registries) are in a
+ * dialog from the page's ⋯ menu.
  */
 export function PluginsPage({ schema, page }: { schema: SettingsSchemaView; page: SettingPageView }) {
   const background = pageSections(schema, page).find(sf => sf.section.id === "background");

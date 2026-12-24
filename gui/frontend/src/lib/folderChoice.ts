@@ -1,6 +1,5 @@
 /**
- * The Add Project dialog's folder-of-repos choice (docs/notes/workspaces-v2-6-scan.md): the
- * lines around its two buttons.
+ * The Add Project dialog's folder-of-repos choice: the lines around its two buttons.
  */
 
 /** The line beside "Add as workspace": what happens to the n repositories inside. */

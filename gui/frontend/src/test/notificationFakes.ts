@@ -1,6 +1,6 @@
 /**
- * Notifications as the bell's tests need them (docs/notes/notifications-3-bell.md): a shown info
- * notification by default, and an event of them. Store-free (docs/notes/testing-gotchas.md).
+ * Notifications as the bell's tests need them: a shown info notification by default, and an
+ * event of them. Store-free.
  */
 import type { NotificationEventView, NotificationView } from "@/api/notifications";
 

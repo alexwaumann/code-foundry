@@ -73,7 +73,7 @@ function HeaderStatus({ enabled }: { enabled: boolean }) {
   );
 }
 
-/** In the composer's place while Ember is off: the daemon refuses a message then (docs/notes/fuzz-daemon-rules.md). */
+/** In the composer's place while Ember is off: the daemon refuses a message then. */
 function EmberOff() {
   return (
     <div className="flex items-center justify-between gap-3 rounded-lg border bg-cf-surface-raised px-4 py-3" data-testid="ember-off">
@@ -174,17 +174,15 @@ export function EmberPathPlace({ children }: { children: ReactNode }) {
 }
 
 /**
- * Ember's chat in the content pane (docs/notes/ember-3-gui.md, ember-thread-parity.md): its
- * thread's Watch (ThreadPane's WatchedThread holds the stream) and turns, drawn as a
- * thread's (EmberTimeline: the thread's rows with Ember's layer), with its own header (the
- * flame, "Ember", the board's summary, the ⋯ menu and the Board button), empty state and path place,
- * then what ThreadBody has around its list (docs/notes/ember-thread-parity.md, PR 2): the
- * prompt rail, the row above the composer (ComposerRow: Working, Waiting on, Jump to bottom;
- * the snooze segment never shows, Ember is never snoozed), the short pane's ask strip, the
- * clipped body, the thread composer, the cite layer and the find bar. Not ThreadBody's
- * header, thread info card or setup row. Holds the board stream while shown. While Ember
- * is off the conversation stays readable, the header says Off and a note with a way to
- * its settings takes the composer's place.
+ * Ember's chat in the content pane: its thread's Watch (ThreadPane's WatchedThread holds the stream)
+ * and turns, drawn as a thread's (EmberTimeline: the thread's rows with Ember's layer), with its own
+ * header (the flame, "Ember", the board's summary, the ⋯ menu and the Board button), empty state and
+ * path place, then what ThreadBody has around its list: the prompt rail, the row above the composer
+ * (ComposerRow: Working, Waiting on, Jump to bottom; the snooze segment never shows, Ember is never
+ * snoozed), the short pane's ask strip, the clipped body, the thread composer, the cite layer and
+ * the find bar. Not ThreadBody's header, thread info card or setup row. Holds the board stream while
+ * shown. While Ember is off the conversation stays readable, the header says Off and a note with a
+ * way to its settings takes the composer's place.
  */
 export function EmberBody({ threadId }: { threadId: string }) {
   useEffect(() => holdEmberBoard(), []);
@@ -325,7 +323,7 @@ function EmberChat({ threadId, resetId }: { threadId: string; resetId: string })
                   />
                 </EmberPathPlace>
                 <div className="dock" ref={dockRef}>
-                  {/* The pill row (docs/notes/composer-row-pill.md): its Waiting segment covers Ember's background subagents, so no agents strip. */}
+                  {/* The pill row: its Waiting segment covers Ember's background subagents, so no agents strip. */}
                   <ComposerRow key={`row:${threadId}`} threadId={threadId} working={working} bridge={bridge} />
                   {/* A worker's question is answered here; Ember's own question takes the composer instead. */}
                   {enabled && !welcome && open.length === 0 && <EmberAsk threadId={threadId} />}
@@ -357,9 +355,9 @@ function EmberChat({ threadId, resetId }: { threadId: string; resetId: string })
                     <EmberOff />
                   )}
                 </div>
-                {/* Beside the list's scroller, not in it, as a thread's (docs/notes/thread-info-own-scroll.md). */}
+                {/* Beside the list's scroller, not in it, as a thread's. */}
                 <FindBar threadId={threadId} />
-                {/* Ember's reply can be quoted into the composer, as a thread's answer can (docs/notes/citations.md). */}
+                {/* Ember's reply can be quoted into the composer, as a thread's answer can. */}
                 <CiteLayer key={`cite:${focus.draftKey}`} emberFocus={focus.target} threadId={threadId} paneRef={bodyRef} />
                 {/* The find bar searches the chat as it does a thread, opening the turn a match is folded in. */}
                 <FindLayer key={`find:${threadId}`} threadId={threadId} paneRef={bodyRef} />

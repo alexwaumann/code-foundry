@@ -1,14 +1,13 @@
 /**
- * Full screen (docs/notes/shell-model.md, "Full screen"): one pane over the whole pane area, the
- * top bar and the sidebar staying. Window state (stores/shellView.ts `fullscreen`), never stored
- * in the layout. pane.fullscreen is the command; cmd+shift+enter (its keybinding), the strip's
- * button and a rail's run it here, Escape or the same key leave.
+ * Full screen: one pane over the whole pane area, the top bar and the sidebar staying. Window
+ * state (stores/shellView.ts `fullscreen`), never stored in the layout. pane.fullscreen is the
+ * command; cmd+shift+enter (its keybinding), the strip's button and a rail's run it here, Escape
+ * or the same key leave.
  *
  * The pane shown is always the space's focused pane: pane focus and move keys do nothing while it
  * is on, so the focus moves only when the user asks for something elsewhere (a sidebar click on a
  * thread in another pane, back and forward, a linked surface placed in another pane), and full
  * screen then shows that pane. It ends when the window leaves the space or the space has no pane.
- * See docs/notes/shell-19-rails-fullscreen.md.
  */
 import type { ThreadView } from "@/api/threads";
 import { creatorChain, type SidebarFields } from "@/lib/inSidebar";
@@ -58,7 +57,7 @@ export function leaveFullscreen(): void {
 /**
  * Full screen ends when the window leaves its space or the space has no pane to show: the stored
  * flag is cleared then, so coming back to the space does not resume it. A rule of the layout,
- * whether or not a pane grid is mounted (docs/notes/shell-reset-rules.md).
+ * whether or not a pane grid is mounted.
  */
 useLayoutStore.subscribe((s) => {
   const fullscreen = useShellViewStore.getState().fullscreen;
@@ -113,8 +112,7 @@ export function escapeLeaves(e: Pick<KeyboardEvent, "key" | "defaultPrevented" |
  * focus in a prompt, full screen would not end. The prompt keeps it while it has a use for it: a
  * completion or history card open (the editor names it: aria-controls), dictation running (Escape
  * stops it), or the floating composer's prompt (Escape collapses it). An empty composer's Escape
- * back to its project's page waits until full screen is off. See
- * docs/notes/shell-25b-audits.md.
+ * back to its project's page waits until full screen is off.
  */
 export function promptEscapeLeaves(e: Pick<KeyboardEvent, "key" | "defaultPrevented" | "metaKey" | "ctrlKey" | "altKey" | "shiftKey" | "isComposing" | "target">): boolean {
   if (e.key !== "Escape" || e.defaultPrevented || e.isComposing || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return false;

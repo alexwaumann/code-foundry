@@ -1,10 +1,8 @@
 /**
- * Threads' items (docs/notes/rendered-threads-2-gui.md). One ThreadService.WatchThread per
- * visible thread view (the content pane's thread, and the Needs you popup's): a view of another thread opens its own, the
- * same thread shown twice shares one (startThreadWatch counts its holders). It is what
- * marks the thread's turns seen. The Watch
- * sends a snapshot, then events with the thread's seq: an event whose seq is not above the
- * log's is dropped, and a later snapshot (a resync after drops, or a reconnect) replaces
+ * Threads' items. One ThreadService.WatchThread per visible thread view (the content pane's thread, and the Needs you
+ * popup's): a view of another thread opens its own, the same thread shown twice shares one (startThreadWatch counts its
+ * holders). It is what marks the thread's turns seen. The Watch sends a snapshot, then events with the thread's seq: an
+ * event whose seq is not above the log's is dropped, and a later snapshot (a resync after drops, or a reconnect) replaces
  * the log. Items keep their identity while unchanged (structural equality), so a row only
  * re-renders for its own item. Events are applied in batches, at most one store update per
  * frame, so a fast stream of text deltas costs one render per frame.
@@ -41,19 +39,19 @@ export interface ThreadLog {
   /** Item ids in the log's order (itemOrder). */
   order: readonly string[];
   pending: readonly ThreadPendingView[];
-  /** The thread's MCP servers as last checked (docs/notes/mcp-panel.md); null: none. */
+  /** The thread's MCP servers as last checked; null: none. */
   mcp: McpStatusView | null;
   /**
-   * The slash commands its running process offers (docs/notes/slash-commands-1-daemon.md),
-   * in Claude's order; empty when it is not running (or the daemon predates the list).
+   * The slash commands its running process offers, in Claude's order; empty when it is not
+   * running (or the daemon predates the list).
    */
   commands: readonly SlashCommandView[];
   /**
-   * Its subagent runs in spawn order (docs/notes/agents-1-daemon.md), unchanged runs kept
-   * by identity (lib/agents shareAgents); empty when it never ran one.
+   * Its subagent runs in spawn order, unchanged runs kept by identity (lib/agents
+   * shareAgents); empty when it never ran one.
    */
   agents: readonly AgentRunView[];
-  /** Its wake subscriptions (docs/notes/wait-list-daemon.md); an unchanged list keeps its identity. Absent: none. */
+  /** Its wake subscriptions; an unchanged list keeps its identity. Absent: none. */
   wakes?: readonly WakeSubscriptionView[];
 }
 
@@ -86,8 +84,7 @@ export interface ThreadState {
   expanded: Readonly<Record<string, Readonly<Record<string, boolean>>>>;
   /**
    * Finished turns left open because they ended while the timeline was scrolled up, by
-   * thread and turn_end id (docs/notes/thread-fold-4-pinned-fold.md): they fold when the
-   * list is pinned at the bottom again.
+   * thread and turn_end id: they fold when the list is pinned at the bottom again.
    */
   deferred: Readonly<Record<string, Readonly<Record<string, true>>>>;
   /**
@@ -156,7 +153,7 @@ function samePending(a: readonly ThreadPendingView[], b: readonly ThreadPendingV
 /**
  * The log's order: by ordinal, except a message Claude read later than it arrived
  * (placedAfter) sits right after the item it was read after, behind messages placed there
- * earlier (docs/notes/orch-queued-placement.md).
+ * earlier.
  */
 export function itemOrder(a: ThreadItemView, b: ThreadItemView): number {
   const pa = a.placedAfter ?? 0;
@@ -389,7 +386,7 @@ export const WATCH_BATCH_MS = 16;
  * Older ones are dropped, so memory stays bounded by what the logs hold, not by how many
  * there are (a thread can hold 50 KB or 50 MB; a Read's result holds a whole file). A kept
  * log only shows at once while the Watch fetches: its snapshot then replaces it, so nothing
- * here ever decides what is current (docs/notes/kept-logs-budget.md).
+ * here ever decides what is current.
  */
 export const KEPT_LOG_BUDGET = 64 * 1024 * 1024;
 let recentlyWatched: string[] = [];
@@ -850,9 +847,9 @@ export function useOpenRequests(threadId: string): readonly ThreadPendingView[] 
 }
 
 /**
- * The workers whose questions this lead passed up to the user and that are still open
- * (docs/notes/pass-up-question.md), as one sorted string of ids ("\n" between), from the
- * lead's own pending list: no stream on the worker. "" for none.
+ * The workers whose questions this lead passed up to the user and that are still open,
+ * as one sorted string of ids ("\n" between), from the lead's own pending list: no
+ * stream on the worker. "" for none.
  */
 export function usePassedUpFrom(threadId: string): string {
   return useThreadStore((s) => {

@@ -1,8 +1,8 @@
 /**
- * The shot page as it reaches the Wails host (gui/shot.go, docs/notes/plugin-surface-shot-host.md).
- * The host hands the page requests through window.cfShot; the page says when it takes them
- * and reports each one here. Outside the app (the mock, a browser) there is no host and
- * these do nothing: the page's <html> marks are the report there.
+ * The shot page as it reaches the Wails host (gui/shot.go). The host hands the page requests
+ * through window.cfShot; the page says when it takes them and reports each one here. Outside the
+ * app (the mock, a browser) there is no host and these do nothing: the page's <html> marks are the
+ * report there.
  */
 import { Checked, Failed, PageReady, Rendered } from "../../bindings/github.com/alexwaumann/code-foundry/gui/shotservice";
 import { inHost } from "./host";
@@ -35,7 +35,7 @@ export function reportShotToHost(r: HostShotReport): void {
   call.catch(warn("shot report"));
 }
 
-/** Hands the host a page check's report (docs/notes/page-self-check.md): it snapshots the card's frame when asked, then answers the daemon. */
+/** Hands the host a page check's report: it snapshots the card's frame when asked, then answers the daemon. */
 export function reportPageCheckToHost(id: string, r: PageCheckReport): void {
   if (!inHost()) return;
   Checked(id, r).catch(warn("page check report"));

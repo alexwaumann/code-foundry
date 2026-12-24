@@ -6,7 +6,7 @@
  * around it has finished its layout. The box then grows by the bar and lays itself out
  * again, but its parents kept the height they read before, so it covers what follows. Every
  * thread and panel sits inside flex containers, and CSS has no fix: moving the scroller to
- * a wrapper only moves the stale height up a level (docs/notes/code-box-scrollbar.md).
+ * a wrapper only moves the stale height up a level.
  *
  * So when a box's bar changes, this dirties the box: the layout that follows reads its
  * real height all the way up, in the same frame. Overlay scrollbars take no space, so

@@ -3,8 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ThreadView } from "@/api/threads";
 import { layoutOf, pane, row, seedLayout, space, tab } from "@/test/shellLayout";
 
-// The "Closes with thread" switch (docs/notes/tab-closes-with-thread.md): the row under a linked
-// tab's strip and the tab's context menu run tab.closes-with-thread with the value they show.
+// The "Closes with thread" switch: the row under a linked tab's strip and the tab's context menu
+// run tab.closes-with-thread with the value they show.
 const runs: { name: string; args: Record<string, string> }[] = [];
 const runCommandForResult = vi.hoisted(() => vi.fn());
 vi.mock("@/stores/commands", async (orig) => ({ ...(await orig<typeof import("@/stores/commands")>()), runCommandForResult }));

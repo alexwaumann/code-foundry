@@ -50,14 +50,14 @@ interface DropTargetProps {
 }
 
 /**
- * A composer's native file handling in the Wails host (docs/notes/attach-drop.md). The host
- * takes OS file drags (the page gets no DOM drop for them) and reports a drop on an
- * element with `data-file-drop-target` as `app:files-dropped` with the element's
- * `data-drop-id`: `dropTarget` goes on the composer's drop surface, with an id of its
- * own, and only drops on it are routed here. While `disabled` (a send in flight) the
- * surface is no drop target, so a drop on it does nothing. `pick` shows the native open
- * panel at startDir (else home) and routes the choice the same way; `hosted` says
- * whether it can (without a host the composer keeps its `<input type="file">`).
+ * A composer's native file handling in the Wails host. The host takes OS file drags (the
+ * page gets no DOM drop for them) and reports a drop on an element with
+ * `data-file-drop-target` as `app:files-dropped` with the element's `data-drop-id`:
+ * `dropTarget` goes on the composer's drop surface, with an id of its own, and only drops
+ * on it are routed here. While `disabled` (a send in flight) the surface is no drop target,
+ * so a drop on it does nothing. `pick` shows the native open panel at startDir (else home)
+ * and routes the choice the same way; `hosted` says whether it can (without a host the
+ * composer keeps its `<input type="file">`).
  */
 export function useHostFiles({
   draftKey,

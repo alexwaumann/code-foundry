@@ -12,10 +12,10 @@ import { SectionHeader } from "./bits";
 const NONE: readonly string[] = [];
 
 /**
- * A git project's Search section (docs/notes/file-search-2-includes-gui.md): the effective
- * include patterns, the setting's first with "all projects" (× there edits the setting, for
- * every project: the badge says so), then the project's own; and the add field with the
- * project's ignored entries as suggestions (Enter: this project, cmd+Enter: all projects).
+ * A git project's Search section: the effective include patterns, the setting's first with
+ * "all projects" (× there edits the setting, for every project: the badge says so), then
+ * the project's own; and the add field with the project's ignored entries as suggestions
+ * (Enter: this project, cmd+Enter: all projects).
  */
 export function ProjectSearch({ projectId, suggest }: { projectId: string; suggest?: SuggestFn }) {
   const own = useProjectsStore(useShallow((s) => s.byId[projectId]?.includeIgnored ?? NONE));

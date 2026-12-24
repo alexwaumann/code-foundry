@@ -10,9 +10,9 @@ import { canSearchPage, usePageFindStore } from "@/stores/pageFind";
 import { layoutOf, pane, row, seedLayout, space, tab } from "@/test/shellLayout";
 
 /*
- * The app's find bar over an HTML page (docs/notes/page-find.md): which document it speaks to, and
- * whose keys it takes. What the bar and the page say to each other is usePageFind.test.tsx's, and
- * what the page finds pageFind.test.ts's.
+ * The app's find bar over an HTML page: which document it speaks to, and whose keys it takes. What
+ * the bar and the page say to each other is usePageFind.test.tsx's, and what the page finds
+ * pageFind.test.ts's.
  */
 
 vi.mock("@/stores/bridgeHost", () => ({ createBridgeHost: () => ({ loaded: () => {}, receive: () => {}, dispose: () => {} }) }));

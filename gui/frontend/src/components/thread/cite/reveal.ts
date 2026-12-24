@@ -126,8 +126,8 @@ export async function showCitedRow(threadId: string, itemId: string, alive: () =
   if (!hasItem(threadId, itemId)) return null;
   const tl = getTimeline(threadId);
   if (!tl) return null;
-  // A thread's folded turn hides its texts before the reply (docs/notes/turn-gutter.md), and
-  // Ember's chat folds a turn's earlier texts into a work row: `unfold` opens either.
+  // A thread's folded turn hides its texts before the reply, and Ember's chat folds a turn's
+  // earlier texts into a work row: `unfold` opens either.
   if (!tl.showRow(itemId)) {
     if (!tl.unfold?.(itemId)) return null;
     await frame();

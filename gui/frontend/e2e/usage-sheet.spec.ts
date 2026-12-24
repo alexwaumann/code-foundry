@@ -3,9 +3,9 @@ import { emit, openApp, openTooltip, resetMock, row, threadPrompt, threadsOpenAs
 import { openShellApp, tabOfKind } from "./shell";
 import { diffTab, seedBeside } from "./shell-surfaces";
 
-// The Usage page in a modal sheet over the window (docs/notes/usage-sheet.md), the same
-// size as the settings sheet (settings-sheet.spec.ts): centred, at most 1280x1280, never
-// closer than 48px to a window edge.
+// The Usage page in a modal sheet over the window, the same size as the settings sheet
+// (settings-sheet.spec.ts): centred, at most 1280x1280, never closer than 48px to a
+// window edge.
 
 test.beforeEach(async () => {
   await resetMock();

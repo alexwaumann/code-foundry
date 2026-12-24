@@ -3,12 +3,12 @@ import { dragSelect, infoCardOff, mockPost, resetMock, threadsOpenAsTabs } from 
 import { openShellApp, paneNode, paneOf, rowNode, seedLayout, threadTab } from "./shell";
 import { openRowThread } from "./shell-threads";
 
-// The comment popover stays open until Save, Cancel or Escape (docs/notes/citations.md, "The
-// comment stays open"), and rests at the thread's top or above the composer while its quote is
-// scrolled away. Only what needs the real browser: a click into another pane, a tab switch
-// (the layer unmounts and mounts again), and the pinning against the real list, the pinned
-// running-threads line and the pill. The clamp, the store and the component's rules are
-// vitest (lib/citation.test.ts pinCite, stores/citeComment.test.ts, cite/CiteLayer.test.tsx).
+// The comment popover stays open until Save, Cancel or Escape, and rests at the thread's top
+// or above the composer while its quote is scrolled away. Only what needs the real browser: a
+// click into another pane, a tab switch (the layer unmounts and mounts again), and the pinning
+// against the real list, the pinned running-threads line and the pill. The clamp, the store
+// and the component's rules are vitest (lib/citation.test.ts pinCite,
+// stores/citeComment.test.ts, cite/CiteLayer.test.tsx).
 
 test.beforeEach(async () => {
   await resetMock();

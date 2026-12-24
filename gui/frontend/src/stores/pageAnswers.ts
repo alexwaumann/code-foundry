@@ -1,7 +1,7 @@
 /**
  * When the daemon's word about a page changed, so every File tab showing it reads its grant
- * again (usePreviewGrant), which carries who owns the page and whether it is trusted
- * (docs/notes/page-ownership-gui.md, page-access-live.md). Three things count:
+ * again (usePreviewGrant), which carries who owns the page and whether it is trusted. Three
+ * things count:
  *
  * - the daemon's page source (EventService, applyPageEvent): a page's new owner or trust,
  *   from any window, the CLI or a thread; a removed thread, which its pages lost as an owner;

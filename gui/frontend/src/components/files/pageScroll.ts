@@ -2,10 +2,9 @@
  * Where the reader left a page's own document, per place it was shown (a File tab, a thread's
  * card) and file, for its frame to hand back when that place loads the page again: a tab
  * shown again after another tab or space, a card scrolled back into the timeline, an edit or a
- * theme reload (docs/notes/pages-tab-polish.md). The page's document reports it (frame.js
- * `cf:scroll`) and puts it back itself (the frame's ping after a load). In memory only: an app
- * restart starts every page at its top. At most MAX_PLACES, the least recently scrolled
- * forgotten first.
+ * theme reload. The page's document reports it (frame.js `cf:scroll`) and puts it back itself
+ * (the frame's ping after a load). In memory only: an app restart starts every page at its
+ * top. At most MAX_PLACES, the least recently scrolled forgotten first.
  */
 
 export interface PageScroll {

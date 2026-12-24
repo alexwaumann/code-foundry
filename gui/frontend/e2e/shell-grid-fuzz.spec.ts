@@ -3,14 +3,13 @@ import { appPath, mockUrl, openStreams, resetMock } from "./fixtures";
 import { paneNode, rowNode, seedLayout, threadTab, type LayoutNode } from "./shell";
 
 /**
- * A seeded fuzz of the pane grid against the mock (docs/notes/shell-24c-last-pass.md): random tab
- * drags, pane drags, gutter drags, closes, splits, space switches, full screen, new threads' and
- * terminals' tabs and window sizes that fold panes to rails, with the pointer where a user would
- * use it. After every step the panes must tile the grid exactly, no tab id may appear twice and
- * the focused pane must exist; at the end (and every 40 steps) the streams must match what is
- * visible: one WatchThread per thread shown, one Attach per terminal shown, none for hidden tabs,
- * rails or panes behind full screen. FUZZ_SEED=<n>[,<n>…] runs those seeds; FUZZ_STEPS=<n> sets the length.
- * A failure names its seed and step and lists the steps before it.
+ * A seeded fuzz of the pane grid against the mock: random tab drags, pane drags, gutter drags, closes,
+ * splits, space switches, full screen, new threads' and terminals' tabs and window sizes that fold panes to
+ * rails, with the pointer where a user would use it. After every step the panes must tile the grid exactly,
+ * no tab id may appear twice and the focused pane must exist; at the end (and every 40 steps) the streams
+ * must match what is visible: one WatchThread per thread shown, one Attach per terminal shown, none for
+ * hidden tabs, rails or panes behind full screen. FUZZ_SEED=<n>[,<n>…] runs those seeds; FUZZ_STEPS=<n>
+ * sets the length. A failure names its seed and step and lists the steps before it.
  */
 
 const SEEDS = process.env.FUZZ_SEED ? process.env.FUZZ_SEED.split(",").map(Number) : [1, 2];

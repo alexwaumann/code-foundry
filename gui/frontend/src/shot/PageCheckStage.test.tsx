@@ -67,8 +67,8 @@ async function checked(page: Partial<PageAccessView>) {
   return { send, problem };
 }
 
-// Nobody is at a page check (docs/notes/page-self-check.md), so nothing that writes may run in it,
-// whatever the frame's focus says: these commands ask no question that would hold them back.
+// Nobody is at a page check, so nothing that writes may run in it, whatever the frame's focus
+// says: these commands ask no question that would hold them back.
 it("runs a page's reads and none of its writes", async () => {
   const { send, problem } = await checked({});
   send({ type: "cf:run", id: "read", verb: "space.list", args: {} });

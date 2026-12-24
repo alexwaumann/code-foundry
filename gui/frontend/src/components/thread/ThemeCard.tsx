@@ -18,17 +18,17 @@ import { useThreadCtx } from "./context";
 const BASE = ["canvas", "surface", "text", "accent", "success", "warning", "error", "info", "highlight"] as const;
 
 /**
- * A theme the thread saved (code-foundry theme save; docs/notes/theme-model-flow.md),
- * sketch C: the theme's "Aa", its name, "scheme · from <name>", an "applied" badge when
- * the save changed a slot, its nine base colours, and a footer with the pinned count, the
- * contrast check (computed here from the file as saved, as the editor does) and Undo /
- * Edit. The card shows the file as it was saved: a later save of the same id is another
- * card. Undo puts back what the slot showed just before this save, another theme or the
- * colours this save replaced, while the slot still shows this card's colours ("Undone"
- * once it is back; disabled, with why, when that is gone: stores/themeCards.ts);
- * Edit opens the Themes page's editor on the theme as it is now. A card saved without
- * applying has Apply instead (theme.set-<scheme>), while its scheme's slot is on another
- * theme; once the slot is on it, the badge shows (docs/notes/theme-followups.md).
+ * A theme the thread saved (code-foundry theme save), sketch C: the theme's "Aa", its
+ * name, "scheme · from <name>", an "applied" badge when the save changed a slot, its nine
+ * base colours, and a footer with the pinned count, the contrast check (computed here
+ * from the file as saved, as the editor does) and Undo / Edit. The card shows the file as
+ * it was saved: a later save of the same id is another card. Undo puts back what the slot
+ * showed just before this save, another theme or the colours this save replaced, while
+ * the slot still shows this card's colours ("Undone" once it is back; disabled, with why,
+ * when that is gone: stores/themeCards.ts); Edit opens the Themes page's editor on the
+ * theme as it is now. A card saved without applying has Apply instead
+ * (theme.set-<scheme>), while its scheme's slot is on another theme; once the slot is on
+ * it, the badge shows.
  */
 export const ThemeCardRow = memo(function ThemeCardRow({ id }: { id: string }) {
   const { threadId } = useThreadCtx();

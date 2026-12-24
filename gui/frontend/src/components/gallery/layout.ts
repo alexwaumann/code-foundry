@@ -1,6 +1,5 @@
 /**
  * The gallery's sizes and moves: what can be worked out without a browser. Pure.
- * docs/notes/gallery-surface.md.
  */
 import type { GalleryImage } from "@/surfaces/galleryTarget";
 

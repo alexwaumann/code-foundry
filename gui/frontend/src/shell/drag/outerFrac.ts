@@ -1,8 +1,8 @@
 /**
- * The share a pane takes on an outer edge of the grid (docs/notes/shell-14b-outer-edge-size.md):
- * a port of internal/layout's `outerFrac` and `Kind.sizeIn`, used by the drop preview and the
- * mock's `move_tab` and `move_pane`, so both give the rectangle the daemon lands. A drop beside a
- * pane splits it in half; only the outer edge takes a kind's size.
+ * The share a pane takes on an outer edge of the grid: a port of internal/layout's `outerFrac`
+ * and `Kind.sizeIn`, used by the drop preview and the mock's `move_tab` and `move_pane`, so both
+ * give the rectangle the daemon lands. A drop beside a pane splits it in half; only the outer
+ * edge takes a kind's size.
  */
 import { GUTTER, PANE_MINIMUM } from "../geometry/rects";
 

@@ -1,7 +1,7 @@
 /**
- * The arrival tilt (docs/notes/arrival-tilt.md): an icon tilts once, briefly, when something
- * that needs the user arrives: a notification on the top bar's bell, a thread entering Needs you
- * (a permission, a question, a plan) or waking from a snooze on its sidebar row and rail icon.
+ * The arrival tilt: an icon tilts once, briefly, when something that needs the user arrives: a
+ * notification on the top bar's bell, a thread entering Needs you (a permission, a question, a
+ * plan) or waking from a snooze on its sidebar row and rail icon.
  *
  * "Just arrived" is state over consecutive snapshots, never "plays on mount": what was already
  * there on the first snapshot, after a reconnect, when a row re-mounts or the sidebar changes
@@ -75,7 +75,7 @@ export function tilting(atMs: number | undefined | null, nowMs: number): boolean
 /**
  * The tilt's classes for an icon: a bell (the top bar's Bell, a woken snooze's BellRing) swings
  * from its top, every other icon rocks about its centre. Not gated on prefers-reduced-motion: the
- * tilt says something arrived, it is not decoration (docs/notes/arrival-tilt.md).
+ * tilt says something arrived, it is not decoration.
  */
 export function tiltClass(icon: unknown): string {
   return icon === Bell || icon === BellRing ? "animate-arrival-tilt origin-[50%_12%]" : "animate-arrival-tilt";

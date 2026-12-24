@@ -38,9 +38,9 @@ export function dropPlan(source: DragSource, target: DropTarget | null, space: s
 
 /**
  * The commands a drop of the sidebar's selection runs (`ids`, two or more threads in display
- * order; docs/notes/sidebar-bulk-select.md): on the space tab `space`, one thread.space.move with
- * them; in the grid, each placed after the one before (groupDrop.ts), under Threads open as Tabs
- * only (`mode`). Null when it does nothing.
+ * order): on the space tab `space`, one thread.space.move with them; in the grid, each placed
+ * after the one before (groupDrop.ts), under Threads open as Tabs only (`mode`). Null when it
+ * does nothing.
  */
 export function groupDropPlan(
   ids: readonly string[],

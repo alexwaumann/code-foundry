@@ -13,9 +13,9 @@ import { SectionCard } from "./SectionCard";
 export const INCLUDE_DESCRIPTION = "Git-ignored files that match are found by Go to File, @ in the prompt and text search, in every project. A project can add its own on its page.";
 
 /**
- * files.include_ignored as a list (docs/notes/file-search-2-includes-gui.md): its patterns,
- * the defaults among them, which defaults are missing, and saving a new list. One save at
- * a time (`busy`); a refused one leaves its message.
+ * files.include_ignored as a list: its patterns, the defaults among them, which defaults
+ * are missing, and saving a new list. One save at a time (`busy`); a refused one leaves its
+ * message.
  */
 function useIncludeEditor(field: SettingFieldView) {
   const { patterns, save } = useIncludeSetting();

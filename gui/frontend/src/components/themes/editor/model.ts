@@ -1,8 +1,7 @@
 /**
- * The theme editor's labels (docs/notes/theme-editor.md): each base colour's name, what it
- * paints and the slot it feeds first; a slot's short name; and the pure helpers the views
- * use (the page's columns by width, the hex field's input, the plane's gamut edge). View-only
- * data, no state.
+ * The theme editor's labels: each base colour's name, what it paints and the slot it feeds
+ * first; a slot's short name; and the pure helpers the views use (the page's columns by
+ * width, the hex field's input, the plane's gamut edge). View-only data, no state.
  */
 import type { BaseKey } from "@/stores/themeEditor";
 import { oklchRgb } from "@/themes/color";

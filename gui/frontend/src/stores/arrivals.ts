@@ -1,9 +1,9 @@
 /**
- * The arrivals the tilt plays for (docs/notes/arrival-tilt.md; the rules are lib/arrivals.ts):
- * when the bell's last notification arrived and when each thread last started calling on the
- * user, each kept for TILT_MS and then forgotten. An icon reads its arrival time, not "I just
- * mounted": a row that re-mounts mid-tilt (a virtualized list's scroll, the rail and the
- * expanded sidebar swapping) carries on from where the tilt is, and one after it shows nothing.
+ * The arrivals the tilt plays for (the rules are lib/arrivals.ts): when the bell's last
+ * notification arrived and when each thread last started calling on the user, each kept for
+ * TILT_MS and then forgotten. An icon reads its arrival time, not "I just mounted": a row that
+ * re-mounts mid-tilt (a virtualized list's scroll, the rail and the expanded sidebar swapping)
+ * carries on from where the tilt is, and one after it shows nothing.
  */
 import { useCallback } from "react";
 import { create } from "zustand";

@@ -1,7 +1,7 @@
 /**
- * Actions: per-project command lines run in a thread's (or a worktree's) terminal tab
- * (docs/notes/actions-1-daemon.md, actions-2-gui.md). View models for ActionService's
- * messages and the EventService action source; generated types stay inside src/api.
+ * Actions: per-project command lines run in a thread's (or a worktree's) terminal
+ * tab. View models for ActionService's messages and the EventService action source;
+ * generated types stay inside src/api.
  */
 import {
   ActionIcon,

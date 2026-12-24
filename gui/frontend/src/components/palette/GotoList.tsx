@@ -8,8 +8,8 @@ import { useListSelection } from "@/lib/useListSelection";
 import { cn } from "@/lib/utils";
 
 /**
- * The palette's go-to pages' shell (docs/notes/palette-go-to-thread.md): a query field, one
- * flat virtualized list of one-line rows, and a footer with the keys. A page (Go to Thread,
+ * The palette's go-to pages' shell: a query field, one flat virtualized list of one-line
+ * rows, and a footer with the keys. A page (Go to Thread,
  * components/palette/GotoThread.tsx) owns the query and supplies its rows, how each draws
  * (GotoRow) and what Enter does; the shell owns the highlight, the keys and the scrolling.
  *

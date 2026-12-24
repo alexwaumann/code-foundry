@@ -1,7 +1,6 @@
 /**
- * Dragging the sidebar's selection (docs/notes/sidebar-bulk-select.md), and the Archived and
- * Snoozed headers as drop targets for any row drag. Pure: ShellDnd reads the layout and the
- * threads and runs what these say.
+ * Dragging the sidebar's selection, and the Archived and Snoozed headers as drop targets for
+ * any row drag. Pure: ShellDnd reads the layout and the threads and runs what these say.
  *
  * A group is two or more threads in display order. Each moves as a single row would
  * (threadSource.ts): a thread whose tab is open in the current space as that tab (`tab.move`),

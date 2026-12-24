@@ -10,8 +10,8 @@ import { useUiStore } from "@/stores/ui";
 import { DEFAULT_BASE, DEFAULT_HEAD, diffOfTab, diffTab, EMPTY_TREE, sourceParam, type DiffTarget } from "@/surfaces/diffTarget";
 
 /**
- * The Diff tab over faked compare calls (docs/notes/diff-viewer-2.md): what the Changes tab
- * did (conflicts first, the states, live updates), file by file. The diff itself is
+ * The Diff tab over faked compare calls: what the Changes tab did (conflicts first, the
+ * states, live updates), file by file. The diff itself is
  * @pierre/diffs' and the rail's width a real layout's (a real browser: e2e/diff-viewer.spec.ts),
  * so CodeDiff is a stand-in and useWidth says what a test sets.
  */

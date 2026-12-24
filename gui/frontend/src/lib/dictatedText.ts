@@ -1,8 +1,7 @@
 /**
  * Which parts of a composer's text dictation wrote, followed through the edits made since, so a
- * send can say what the user corrected (docs/notes/dictation-corrections.md). Positions are the
- * composer's own: ProseMirror's in a prompt (compose/dictatedText.ts), offsets in a plain field
- * (compose/useDictatedField.ts).
+ * send can say what the user corrected. Positions are the composer's own: ProseMirror's in a
+ * prompt (compose/dictatedText.ts), offsets in a plain field (compose/useDictatedField.ts).
  *
  * What the user types or pastes in a dictated text, or right at one of its ends, belongs to it: a
  * word at its end is corrected by deleting it and typing there. What replaces it together with

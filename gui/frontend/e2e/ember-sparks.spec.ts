@@ -2,8 +2,8 @@ import { expect, test, type Page } from "@playwright/test";
 import { mockPost, openApp, resetMock } from "./fixtures";
 
 /**
- * Ember's sparks in the real header (docs/notes/ember-flame.md). Which threads have one,
- * the places, the names, the news, the timing and the way a spark flies: src/lib/emberSparks.test.ts,
+ * Ember's sparks in the real header. Which threads have one, the places, the names, the news, the
+ * timing and the way a spark flies: src/lib/emberSparks.test.ts,
  * src/components/ember/rig/crew.test.ts and src/components/ember/EmberSparks.test.tsx.
  */
 const POST = "s-ember-team-post";

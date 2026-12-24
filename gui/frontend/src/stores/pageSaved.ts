@@ -1,8 +1,8 @@
 /**
- * A page saved a file (file.export, docs/notes/page-save.md): the path goes back to the page,
- * and the app shows the user where it went, with a way to it. The bridge host calls this
- * after each run of a page's that succeeded (stores/bridgeHost.ts); only a verb that names a
- * written file in its result shows anything.
+ * A page saved a file (file.export): the path goes back to the page, and the app shows the
+ * user where it went, with a way to it. The bridge host calls this after each run of a page's
+ * that succeeded (stores/bridgeHost.ts); only a verb that names a written file in its result
+ * shows anything.
  */
 import { notify } from "@/lib/notify";
 import type { InvokeResultView } from "@/api/command";

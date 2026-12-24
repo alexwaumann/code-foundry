@@ -47,13 +47,12 @@ function ThreadMissing() {
 }
 
 /**
- * A thread in the content pane (docs/notes/rendered-threads-2-gui.md, design
- * docs/sketches/rendered-thread variant A): a header (where it runs › its title, whose menu
- * holds the thread's actions, then the window's toggles; docs/notes/thread-header-crumb.md),
- * the conversation as a dense work log, and the follow-up composer floating
- * over its bottom, the same whether Claude's process runs or not (the daemon starts it on
- * a message and stops it at cache expiry; docs/notes/hide-connection-state.md). While
- * shown it holds the thread's ThreadService.WatchThread (which also marks finished turns seen).
+ * A thread in the content pane (design: docs/sketches/rendered-thread variant A): a header
+ * (where it runs › its title, whose menu holds the thread's actions, then the window's
+ * toggles), the conversation as a dense work log, and the follow-up composer floating over its
+ * bottom, the same whether Claude's process runs or not (the daemon starts it on a message and
+ * stops it at cache expiry). While shown it holds the thread's ThreadService.WatchThread (which
+ * also marks finished turns seen).
  */
 export function ThreadPane({ threadId }: { threadId: string }) {
   const exists = useThreadsStore((s) => threadId in s.byId);
@@ -161,8 +160,8 @@ function ThreadBody({ threadId }: { threadId: string }) {
                 <ComposerRow key={`row:${threadId}`} threadId={threadId} working={working} bridge={bridge} />
                 <ThreadComposer key={threadId} threadId={threadId} pending={open} busy={busy} askStrip={askStrip && shellPane ? shellPane.paneId : null} />
               </div>
-              {/* The find bar and the thread info card (view.thread-info): the list's siblings, not in its scroller, so a wheel over them never scrolls the conversation (docs/notes/thread-info-own-scroll.md).
-                  After the composer in Tab order, as the card's column is beside the conversation's. */}
+              {/* The find bar and the thread info card (view.thread-info): the list's siblings, not in its scroller, so a wheel over them never scrolls the conversation. After the composer in Tab order, as
+                  the card's column is beside the conversation's. */}
               <FindBar threadId={threadId} narrow={!infoFits} />
               {infoOpen && infoFits && <ThreadInfoCard threadId={threadId} />}
               <CiteLayer key={`cite:${threadId}`} threadId={threadId} paneRef={bodyRef} />

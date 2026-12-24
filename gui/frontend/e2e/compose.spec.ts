@@ -143,8 +143,8 @@ test("pickers are keyboard operable; Tab goes prompt → attach → model pill �
   await page.keyboard.type("release");
   await page.keyboard.press("Enter");
   await expect(page.getByTestId("composer-base")).toHaveText("From release/v0.3");
-  // A pick in the Work in row hands the keyboard back to the prompt (composer-set-picks.md),
-  // again once the list's exit animation ends.
+  // A pick in the Work in row hands the keyboard back to the prompt, again once the list's
+  // exit animation ends.
   await expect(page.getByTestId("composer-base-list")).toHaveCount(0);
   await expect(page.getByTestId("composer-input")).toBeFocused();
 
@@ -187,10 +187,10 @@ test("attachments: a pasted image lands as a thumbnail; into an empty prompt, wi
 // A native drop (images and PDFs staged by path, other paths inserted, another target ignored, the send reusing
 // the staged paths): unit-tested in src/components/compose/hostFiles.test.tsx.
 
-// The shell's drafts (docs/notes/shell-model.md, "The composer"): a typed composer keeps its own tab
-// when a thread opens, and New thread opens another, empty composer. Listed, kept through its tab
-// closing and a reload, cleared when emptied: e2e/shell-sidebar.spec.ts; the draft's identity and
-// the empty composer's rules: src/shell/composerDrafts.test.ts.
+// The shell's drafts: a typed composer keeps its own tab when a thread opens, and New thread opens
+// another, empty composer. Listed, kept through its tab closing and a reload, cleared when emptied:
+// e2e/shell-sidebar.spec.ts; the draft's identity and the empty composer's rules:
+// src/shell/composerDrafts.test.ts.
 test("the draft survives switching away; Esc on an empty draft shows the project", async ({ page }) => {
   await openApp(page);
   await composeProject(page, 3);

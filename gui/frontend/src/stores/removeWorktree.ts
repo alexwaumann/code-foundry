@@ -9,7 +9,7 @@
  * The daemon asks again, a second stage with force, when git refuses the removal for
  * uncommitted work. A yes in this dialog while it showed the loss answers that too (the
  * user saw what goes); otherwise (the files appeared after it opened) the dialog opens
- * again, now with the warning. docs/notes/projects-redesign-2-leftovers.md.
+ * again, now with the warning.
  */
 import { create } from "zustand";
 import { uncommittedCount } from "@/lib/leftovers";

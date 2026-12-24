@@ -47,9 +47,9 @@ const ThreadItem = memo(function ThreadItem({ id, snoozed, query }: { id: string
 });
 
 /**
- * Go to Thread (thread.goto; docs/notes/palette-go-to-thread.md): every thread that is not
- * archived in one flat list, ranked by lib/gotoThread (snoozed last, best match, the current
- * space's first, most recent). Enter opens the thread as its sidebar row would.
+ * Go to Thread (thread.goto): every thread that is not archived in one flat list, ranked by
+ * lib/gotoThread (snoozed last, best match, the current space's first, most recent). Enter
+ * opens the thread as its sidebar row would.
  */
 export function GotoThread() {
   const [query, setQuery] = useState("");

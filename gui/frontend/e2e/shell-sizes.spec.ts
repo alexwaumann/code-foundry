@@ -2,11 +2,10 @@ import { expect, test, type Page } from "@playwright/test";
 import { appPath, CF, mockUrl, resetMock, threadsOpenAsTabs } from "./fixtures";
 
 /**
- * One pane minimum and room for panes (docs/notes/shell-model.md, "Small windows", "Room for
- * panes" and "Sidebar"; docs/notes/shell-25f-sizes.md), what only a browser shows: a real pointer
- * drag over a pane's body at the limit adds to the pane (no edge splits it), a pane of terminals
- * under a thread is no target for a thread's tab it has no room for, and the sidebar's right edge
- * lines up with the top bar's toggle. Which drops fit, the "+" menu and the fit rule are vitest's
+ * One pane minimum and room for panes, what only a browser shows: a real pointer drag over a
+ * pane's body at the limit adds to the pane (no edge splits it), a pane of terminals under a
+ * thread is no target for a thread's tab it has no room for, and the sidebar's right edge lines
+ * up with the top bar's toggle. Which drops fit, the "+" menu and the fit rule are vitest's
  * (shell/drag/room.test.ts, targets.test.ts, geometry/fit.test.ts; the daemon's in Go).
  */
 

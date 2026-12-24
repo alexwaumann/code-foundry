@@ -2,11 +2,11 @@ import { expect, test, type Page } from "@playwright/test";
 import { appPath, mockUrl, resetMock, threadPrompt } from "./fixtures";
 
 /**
- * Go to Pull Request (pr.goto; docs/notes/palette-go-to-pull-request.md), only what needs a
- * browser: keystrokes typed fast into cmd+k surviving the switch to the page (none lost, the
- * caret after them), Backspace back to a focused command list, and Enter handing the keyboard
- * to the pull request's tab. The rows, their order, statuses, the jump's rule and what Enter
- * opens are vitest (lib/gotoPullRequest.test.ts, components/palette/GotoPullRequest.test.tsx).
+ * Go to Pull Request (pr.goto), only what needs a browser: keystrokes typed fast into cmd+k
+ * surviving the switch to the page (none lost, the caret after them), Backspace back to a
+ * focused command list, and Enter handing the keyboard to the pull request's tab. The rows,
+ * their order, statuses, the jump's rule and what Enter opens are vitest
+ * (lib/gotoPullRequest.test.ts, components/palette/GotoPullRequest.test.tsx).
  */
 
 const field = (page: Page) => page.getByTestId("palette").getByRole("combobox");

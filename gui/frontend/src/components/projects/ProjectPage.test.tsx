@@ -36,8 +36,7 @@ const { card } = await import("@/test/cardFakes");
 const { hoverTooltipText, tooltipText } = await import("@/test/tooltip");
 
 /**
- * A project's page (docs/notes/projects-redesign-1-index.md) and its Worktrees without threads
- * with the remove confirm (docs/notes/projects-redesign-2-leftovers.md, project-page-3-leftovers.md), against the mock's world
+ * A project's page and its Worktrees without threads with the remove confirm, against the mock's world
  * (src/test/projectsWorld.ts). What the daemon changes after a command (git init, a removal) is a
  * fake handler changing the store, and a tab a row opens is read off the fake daemon's layout
  * (panelActive). e2e/projects.spec.ts keeps what needs the browser: the narrow layout (real width),

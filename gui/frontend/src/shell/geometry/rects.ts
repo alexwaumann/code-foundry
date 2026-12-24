@@ -5,7 +5,7 @@
  * with each pane kept at its minimum where the area allows and the panes `rails.ts` folded (the
  * collapsed ones among them) drawn as 36px rails. Both tile the area exactly: edges
  * round to whole px (JavaScript's Math.round, as the Go side) and the last kid of a split runs to
- * its far edge, so a fractional area (page zoom) leaves no gap. See docs/notes/shell-9-geometry.md.
+ * its far edge, so a fractional area (page zoom) leaves no gap.
  */
 import { collapsedOf, type Frame, type GeoNode, type GeoPane, type Rect, type Size } from "./types";
 
@@ -16,9 +16,8 @@ export const GUTTER = 12;
 export const RAIL = 36;
 
 /**
- * The minimum size of every pane, and of a pane all of whose tabs are terminals
- * (docs/notes/shell-model.md, "Small windows"; docs/notes/shell-25f-sizes.md). Go's
- * internal/layout fit.go holds the same numbers.
+ * The minimum size of every pane, and of a pane all of whose tabs are terminals.
+ * Go's internal/layout fit.go holds the same numbers.
  */
 export const PANE_MINIMUM: Size = { w: 480, h: 400 };
 export const TERMINAL_MINIMUM: Size = { w: 300, h: 220 };
@@ -57,10 +56,10 @@ function allRail(n: GeoNode, rails: ReadonlySet<string>): boolean {
 }
 
 /**
- * The two kids the gutter after kid `i` resizes (docs/notes/shell-model.md, "Dividers"): the
- * nearest open kid (not all rails) at or before `i` and the nearest at or after `i + 1`. A run of
- * rails between two open kids acts as one divider: every gutter in it pairs the same two kids, and
- * the rails ride along with the edge. Null when one side has no open kid: the gutter is fixed.
+ * The two kids the gutter after kid `i` resizes: the nearest open kid (not all rails) at or before
+ * `i` and the nearest at or after `i + 1`. A run of rails between two open kids acts as one
+ * divider: every gutter in it pairs the same two kids, and the rails ride along with the edge.
+ * Null when one side has no open kid: the gutter is fixed.
  */
 export function gutterPair(open: readonly boolean[], i: number): [number, number] | null {
   let a = i;
@@ -107,8 +106,7 @@ export function minimumOf(
  * rails). The proportions play no part. A tree of at most one pane always fits: a space's first
  * pane is never refused. The daemon's `layout.Fits` (internal/layout fit.go) is the same function;
  * internal/layout/testdata/fits.json holds the two to the same answer. An action that would add an
- * open pane, or raise a pane's minimum, is offered only when the result fits
- * (docs/notes/shell-model.md, "Room for panes").
+ * open pane, or raise a pane's minimum, is offered only when the result fits.
  */
 export function treeFits(root: GeoNode | null, w: number, h: number): boolean {
   if (!root || root.t === "pane") return true;

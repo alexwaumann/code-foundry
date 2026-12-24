@@ -395,7 +395,7 @@ describe("SidebarRow rename field", () => {
     expect(openRename({ name: "Login loop" }).maxLength).toBe(200);
   });
 
-  describe("a field that goes away mid-rename (docs/notes/rename-flow.md)", () => {
+  describe("a field that goes away mid-rename", () => {
     const flush = () => act(() => new Promise<void>((r) => {
           queueMicrotask(r);
         }));
@@ -720,7 +720,7 @@ describe("SidebarRow linked PR tag click", () => {
   });
 });
 
-describe("SidebarRow card (docs/notes/sidebar-thread-card.md)", () => {
+describe("SidebarRow card", () => {
   const SLUG = "o/r";
   const link = (number: number, at: number) => ({ slug: SLUG, number, url: `https://github.com/${SLUG}/pull/${String(number)}`, linkedAt: at, role: "none" as const, reviewHeadSha: "", reviewedAt: null });
   const pr = (number: number, state: PullRequestView["state"], o: Partial<PullRequestView> = {}) =>
@@ -928,7 +928,7 @@ describe("a thread's setup", () => {
   });
 });
 
-describe("SidebarRow card: a snooze until an event (docs/notes/snooze-until-event.md)", () => {
+describe("SidebarRow card: a snooze until an event", () => {
   function openCard(o: Partial<ThreadView>, section: "snoozed" | "idle" = "idle"): HTMLElement {
     vi.useFakeTimers();
     try {

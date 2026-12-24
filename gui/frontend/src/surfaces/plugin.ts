@@ -1,7 +1,7 @@
 /**
- * Plugin surfaces (docs/notes/plugins-5-gui.md): every manifest surface is a panel surface
- * of kind `plugin.<plugin>.<surface>`. The registry falls through to this file for any
- * kind it does not list (registry.ts surfaceOf), so a plugin adds no file here.
+ * Plugin surfaces: every manifest surface is a panel surface of kind
+ * `plugin.<plugin>.<surface>`. The registry falls through to this file for any kind it
+ * does not list (registry.ts surfaceOf), so a plugin adds no file here.
  *
  * Availability is the surface's show command's (`plugin.<plugin>.show.<surface>`) in the
  * commands store, listed for the panel's context: the daemon evaluates the when clause,

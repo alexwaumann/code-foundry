@@ -6,10 +6,10 @@ import { threadDraftKey } from "@/stores/threadActions";
 
 /**
  * The composer's muted "Cache expired" line above the prompt
- * (docs/notes/rendered-threads-cold-cache.md; the rule is coldCacheNote). It re-checks the
- * clock every COLD_CACHE_RECHECK_MS while mounted, so the line appears while the user is
- * looking; only this line re-renders. The clock may lag by one tick, which can only delay
- * the line (a new result's expiry is in the future), never show it early.
+ * (the rule is coldCacheNote). It re-checks the clock every COLD_CACHE_RECHECK_MS while
+ * mounted, so the line appears while the user is looking; only this line re-renders. The
+ * clock may lag by one tick, which can only delay the line (a new result's expiry is in
+ * the future), never show it early.
  */
 export function ColdCacheNote({ threadId, pending, draftKey = threadDraftKey(threadId) }: { threadId: string; pending: number; draftKey?: string }) {
   const phase = useDraft(draftKey, "phase");

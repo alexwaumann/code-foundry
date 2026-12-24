@@ -1,9 +1,9 @@
 /**
- * The errors a page's bridge answered (docs/notes/bridge-fix-c-gui.md): what the strip's
- * badge counts and its popover lists, and the message "Ask Claude" puts in the thread's
- * composer. A page's mistakes (a misspelt arg, a verb or resource not there) otherwise reach
- * no one but the user, and Claude, who wrote the page, never sees them. A trusted page that
- * stays up after an uncaught failure of its own lists that too. Pure.
+ * The errors a page's bridge answered: what the strip's badge counts and its popover lists,
+ * and the message "Ask Claude" puts in the thread's composer. A page's mistakes (a misspelt
+ * arg, a verb or resource not there) otherwise reach no one but the user, and Claude, who
+ * wrote the page, never sees them. A trusted page that stays up after an uncaught failure of
+ * its own lists that too. Pure.
  */
 import type { PageErrorCode } from "@/pagelib/operations";
 

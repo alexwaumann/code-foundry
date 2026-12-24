@@ -1,10 +1,9 @@
 /**
- * The selection bridge (docs/notes/shell-11-pane-grid.md): with the window shell on, the window has
- * no single selection of its own; the focused tab is what it shows. So that the many readers of
- * `useUiStore.selection` (the command context, the sidebar's selected row, the window title, the
- * composer's send) keep working, this writes the selection from the current space's focused tab,
- * and takes `ui.select(...)` to the layout: a thread opens (or focuses) its tab, a page or the
- * composer opens its tab. See docs/notes/shell-11-pane-grid.md.
+ * The selection bridge: with the window shell on, the window has no single selection of its own;
+ * the focused tab is what it shows. So that the many readers of `useUiStore.selection` (the command
+ * context, the sidebar's selected row, the window title, the composer's send) keep working, this
+ * writes the selection from the current space's focused tab, and takes `ui.select(...)` to the
+ * layout: a thread opens (or focuses) its tab, a page or the composer opens its tab.
  *
  * The selection of each tab kind:
  * - a thread's tab: the thread; a tab linked to a thread (a diff, a file, the board): that thread;

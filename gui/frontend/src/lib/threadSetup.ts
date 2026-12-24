@@ -1,7 +1,7 @@
 /**
- * A thread's setup as the GUI tells it (docs/notes/instant-threads-3-gui.md): what the
- * timeline shows under the first message, what the sidebar row says, and whether a thread
- * has a place to run yet. Pure, over Thread.setup; components/thread/SetupRow.tsx renders it.
+ * A thread's setup as the GUI tells it: what the timeline shows under the first message, what
+ * the sidebar row says, and whether a thread has a place to run yet. Pure, over Thread.setup;
+ * components/thread/SetupRow.tsx renders it.
  *
  * Always read from the latest setup: a step with nothing to do leaves the list, and a retry
  * puts steps back to pending, restarts the times and can change a generated branch.

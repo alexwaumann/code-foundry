@@ -109,15 +109,15 @@ export function App() {
 
   return (
     // The sheet: one background under the top bar, the sidebar and the window shell's panes
-    // (components/shell, docs/notes/shell-model.md). One TooltipProvider for the whole window
-    // (docs/notes/theme-3-tooltips.md): its 500 ms delay, and the skip delay when moving from one
-    // tooltip trigger to the next, apply across the sidebar, panes and dialogs.
+    // (components/shell). One TooltipProvider for the whole window: its 500 ms delay, and the
+    // skip delay when moving from one tooltip trigger to the next, apply across the sidebar,
+    // panes and dialogs.
     <TooltipProvider>
       <div className="relative flex h-full flex-col overflow-hidden bg-cf-canvas text-cf-text">
         {/* The sheet above the panes drags the window too, so it has a drag surface whatever
             shows under the top bar. It is the shell gap tall. */}
         <div className="absolute inset-x-0 top-0 h-shell [--wails-draggable:drag]" data-testid="window-drag-edge" aria-hidden />
-        {/* The top bar spans the window above the sidebar and the panes (shell-model.md, "Structure"). */}
+        {/* The top bar spans the window above the sidebar and the panes. */}
         <TopBar />
         {/* The drag layer spans the sidebar too: its thread rows drag into the grid and onto the
             bar's space tabs (found in the document, ShellDnd measureTopBar). */}
@@ -147,7 +147,7 @@ export function App() {
         <ActionDialog />
         <ActionRunDialog />
         <RemoveSpaceDialog />
-        {/* left: the put-away Undo toast's corner (bottom-left, docs/notes/put-away-undo.md); the rest show bottom right. */}
+        {/* left: the put-away Undo toast's corner (bottom-left); the rest show bottom right. */}
         <Toaster position="bottom-right" offset={{ bottom: 20, right: 20, left: 20 }} />
       </div>
     </TooltipProvider>

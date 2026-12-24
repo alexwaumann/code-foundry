@@ -154,7 +154,7 @@ export async function invokeConfirmed(
 /**
  * Commands whose success shows by itself wherever they are run from, so they never toast
  * it: another app or window comes forward (Finder, the editor, the browser), a terminal tab
- * opens, the thread stops. The CLI still prints the message. docs/notes/toast-success-rule.md.
+ * opens, the thread stops. The CLI still prints the message.
  */
 const SHOWS_ITSELF: ReadonlySet<string> = new Set([
   "terminal.new",
@@ -226,7 +226,7 @@ export function amendCommands(a: CommandAmender): () => void {
   };
 }
 
-/** Where a command was run from, for its success toast (docs/notes/toast-success-rule.md). */
+/** Where a command was run from, for its success toast. */
 export interface CommandSource {
   /**
    * Run from a control that stays on screen and shows the result itself (an inline rename,

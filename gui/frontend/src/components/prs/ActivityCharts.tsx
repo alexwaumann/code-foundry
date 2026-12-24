@@ -44,7 +44,7 @@ const polyline = (pts: readonly Pt[]) => pts.map((p, i) => `${i === 0 ? "M" : "L
 /**
  * Six months of merged PRs and commits, one line chart card each (merged left), sharing
  * the hovered month: both draw its band and crosshair, the card under the pointer shows
- * the one tooltip. docs/notes/prs-activity-chart.md.
+ * the one tooltip.
  */
 export function ActivityCharts({ months }: { months: readonly MonthView[] }) {
   const now = useNow(60_000);

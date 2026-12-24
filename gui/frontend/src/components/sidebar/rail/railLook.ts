@@ -6,9 +6,9 @@ import { SHELL_GAP } from "@/design/tokens";
 import { cn } from "@/lib/utils";
 
 /**
- * The collapsed sidebar's sizes (docs/notes/sidebar-rail.md), in layout px: the page zoom
- * scales them as it scales the expanded sidebar. The sidebar's left gutter (the shell gap),
- * then a column of icons; each icon a 26px tall target 2px from the next (a 28px pitch).
+ * The collapsed sidebar's sizes, in layout px: the page zoom scales them as it scales the
+ * expanded sidebar. The sidebar's left gutter (the shell gap), then a column of icons; each
+ * icon a 26px tall target 2px from the next (a 28px pitch).
  */
 export const RAIL_COLUMN = 28;
 export const RAIL_WIDTH = SHELL_GAP + RAIL_COLUMN;

@@ -1,6 +1,6 @@
 /**
- * The Go to Thread page's matching and order (thread.goto; docs/notes/palette-go-to-thread.md).
- * Pure: the page (components/palette/GotoThread.tsx) gathers the candidates from the stores.
+ * The Go to Thread page's matching and order (thread.goto). Pure: the page
+ * (components/palette/GotoThread.tsx) gathers the candidates from the stores.
  *
  * One flat list of every thread that is not archived. Snoozed threads always come after the
  * rest; then the best match; then the threads in the current space; then the most recently

@@ -1,9 +1,9 @@
 /**
  * When a shell pane draws its thread's ask as the one-line strip above the composer instead of
- * the full card (docs/notes/shell-17-needs-you.md; the rule is lib/needsAsk askAsStrip). Each ask
- * is drawn as the full card first and measured; a ResizeObserver on the thread's body and dock
- * (its callbacks run after layout, before paint) swaps in the strip in the same frame when the
- * conversation would keep less than ASK_MIN_ROOM of the body, and back when the pane grows.
+ * the full card (the rule is lib/needsAsk askAsStrip). Each ask is drawn as the full card first
+ * and measured; a ResizeObserver on the thread's body and dock (its callbacks run after layout,
+ * before paint) swaps in the strip in the same frame when the conversation would keep less than
+ * ASK_MIN_ROOM of the body, and back when the pane grows.
  */
 import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { askAsStrip, ASK_MIN_ROOM } from "@/lib/needsAsk";

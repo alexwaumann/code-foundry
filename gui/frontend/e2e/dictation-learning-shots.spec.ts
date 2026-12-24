@@ -2,9 +2,9 @@ import { expect, test } from "@playwright/test";
 import { leaveSidebar, mockPost, openApp, resetMock, row } from "./fixtures";
 
 /**
- * Learn from corrections (docs/notes/dictation-corrections.md): screenshots only. SHOTS=<dir> saves
- * the toast after a send that taught a word, and the Vocabulary and Learn from corrections rows, in
- * both schemes (WebKit, 1280x800 at 2x). What they do: dictation.spec.ts and the unit tests it names.
+ * Learn from corrections: screenshots only. SHOTS=<dir> saves the toast after a send that taught a
+ * word, and the Vocabulary and Learn from corrections rows, in both schemes (WebKit, 1280x800 at 2x).
+ * What they do: dictation.spec.ts and the unit tests it names.
  */
 
 test.beforeEach(async () => {

@@ -1,10 +1,10 @@
 /**
- * Which panes fold to rails when the window cannot keep every pane at its minimum
- * (docs/notes/shell-model.md, "Small windows"). Derived per frame from the area: nothing here
- * changes the stored layout, and computing again on a larger area unfolds what now fits.
+ * Which panes fold to rails when the window cannot keep every pane at its minimum. Derived
+ * per frame from the area: nothing here changes the stored layout, and computing again on a
+ * larger area unfolds what now fits.
  *
  * A pane the user collapsed (pane.collapse) is always a rail and never in the order: it neither
- * folds nor unfolds here (docs/notes/shell-25d-collapse.md).
+ * folds nor unfolds here.
  *
  * Order: panes without a thread tab first, then panes with one; within each, the least recently
  * focused first (a pane whose tabs were never focused before any that were), and among equals the
@@ -12,7 +12,6 @@
  * tab never fold. Panes fold in that order until the tree fits, then the folded ones are tried
  * again in reverse order and each one that can unfolds (`foldRails`). An open pane is drawn
  * smaller than its minimum only when it is one that never folds and every other pane is folded.
- * See docs/notes/shell-9-geometry.md and docs/notes/shell-25a-test-feedback.md.
  */
 import { frameRects, minimumOf, paneMinimum, type MinimumOf } from "./rects";
 import { activeTab, collapsedOf, panesOf, type Frame, type GeoNode, type GeoPane, type Size } from "./types";
@@ -74,11 +73,11 @@ function excess(m: Size, w: number, h: number): Size {
 /**
  * The panes to draw as rails in this area. Every pane that may fold folds in `foldOrder` until the
  * tree fits (a fold is not required to help on its own: a column only narrows once all of its
- * panes fold, docs/notes/shell-25a-test-feedback.md). Then the folded panes are tried again in
- * reverse order. While the tree fits, one unfolds when the tree still fits. When even the panes
- * that never fold cannot keep their minimums, one unfolds only when that runs no further past the
- * area and every open pane that may fold is still drawn at its minimum: the panes that never fold
- * are the only ones ever drawn smaller.
+ * panes fold). Then the folded panes are tried again in reverse order. While the tree fits, one
+ * unfolds when the tree still fits. When even the panes that never fold cannot keep their
+ * minimums, one unfolds only when that runs no further past the area and every open pane that may
+ * fold is still drawn at its minimum: the panes that never fold are the only ones ever drawn
+ * smaller.
  */
 export function foldRails({ root, w, h, focus, mru, minimum = paneMinimum }: RailsInput): Set<string> {
   // The collapsed panes first: always rails, never unfolded below (only `folded` is).

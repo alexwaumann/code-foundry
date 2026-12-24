@@ -1,10 +1,10 @@
 /**
- * ThreadService.ListPrompts (docs/notes/prompt-history-1-daemon.md): the prompts the user
- * sent, newest first. Like the daemon it reads the threads' user_message items (the seeded
- * histories and whatever was sent since), and the four default-world threads named in
- * PROMPT_FIXTURES add a few more with distinct times so PROJECT and ALL have something to
- * span: Refactor sidebar tree (s-1), Fix resize race (s-3) and Investigate flaky e2e (s-4)
- * share repo-cf; Tidy zshrc (s-6) is repo-dot.
+ * ThreadService.ListPrompts: the prompts the user sent, newest first. Like the daemon it
+ * reads the threads' user_message items (the seeded histories and whatever was sent
+ * since), and the four default-world threads named in PROMPT_FIXTURES add a few more with
+ * distinct times so PROJECT and ALL have something to span: Refactor sidebar tree (s-1),
+ * Fix resize race (s-3) and Investigate flaky e2e (s-4) share repo-cf; Tidy zshrc (s-6) is
+ * repo-dot.
  *
  * The daemon's rules, simplified: wakes and attachment-only messages are left out; plugin
  * threads are never read; hidden child threads only in THREAD scope or as the PROJECT

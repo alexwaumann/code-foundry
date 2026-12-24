@@ -7,9 +7,9 @@ import { useUiStore } from "@/stores/ui";
 import { LineageGroup } from "./LineageGroup";
 
 /**
- * The card's "Lineage · N running" (docs/notes/sidebar-live-count.md): N is the sidebar
- * badge's live count (lib/liveCount.test.ts), background subagents plus live child threads,
- * hidden ones included; a waiting child is a live (working) row, a finished one is not.
+ * The card's "Lineage · N running": N is the sidebar badge's live count
+ * (lib/liveCount.test.ts), background subagents plus live child threads, hidden ones
+ * included; a waiting child is a live (working) row, a finished one is not.
  */
 
 const thread = (id: string, o: Partial<ThreadView> = {}) =>

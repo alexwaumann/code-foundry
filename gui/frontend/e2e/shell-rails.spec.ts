@@ -2,11 +2,10 @@ import { expect, test, type Page } from "@playwright/test";
 import { appPath, CF, invocations, mockUrl, openStreams, resetMock, threadsOpenAsTabs } from "./fixtures";
 
 /**
- * Rails in a small window (docs/notes/shell-model.md, "Small windows"; docs/notes/shell-19-rails-
- * fullscreen.md), what only a browser shows: the window shrinking folds panes to rails in order and
- * growing unfolds them, the stored layout untouched; a folded pane holds no stream; a click on a
- * rail's icon unfolds it; a tab dropped on a rail. Which panes fold for a size, the selected mark,
- * the dots and the tooltips are vitest's (components/shell/PaneGrid.rails.test.tsx).
+ * Rails in a small window, what only a browser shows: the window shrinking folds panes to rails in
+ * order and growing unfolds them, the stored layout untouched; a folded pane holds no stream; a
+ * click on a rail's icon unfolds it; a tab dropped on a rail. Which panes fold for a size, the
+ * selected mark, the dots and the tooltips are vitest's (components/shell/PaneGrid.rails.test.tsx).
  */
 
 type Tab = Record<string, unknown> & { id: string };
@@ -143,8 +142,7 @@ test("a tab dropped on a rail joins that pane, and the highlight is where the op
   await expect(page.getByTestId("shell-drag-ghost")).toBeVisible();
   await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 8 });
   // The whole rail is the target (the preview glides for 75ms). The rail takes the focus with
-  // the tab, so it opens: the highlight is the open pane, not the 36px rail
-  // (docs/notes/shell-25b-audits.md).
+  // the tab, so it opens: the highlight is the open pane, not the 36px rail.
   await page.waitForFunction(() => document.querySelector('[data-testid="shell-drop-preview"]')?.getAnimations().length === 0);
   const preview = await page.getByTestId("shell-drop-preview").boundingBox();
   if (!preview) throw new Error("no preview");

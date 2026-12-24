@@ -96,7 +96,7 @@ afterEach(async () => {
   await layoutSettled();
 });
 
-describe("a request as the daemon writes it (view.open.file --edit, shell-22-retire-verbs.md)", () => {
+describe("a request as the daemon writes it (view.open.file --edit)", () => {
   // The daemon's open_surface: the tab linked to the thread, the request whole in its params
   // (internal/command fileAskParams), the asker another thread than the tab's.
   it("the tab reads the asker and id from its params, and Save and tell answers that asker", async () => {

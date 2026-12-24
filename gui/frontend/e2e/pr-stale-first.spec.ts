@@ -3,9 +3,9 @@ import { mockPost, resetMock } from "./fixtures";
 import { openPrBesidePage } from "./shell-pages";
 
 /**
- * A pull request answered from a stale copy (docs/notes/pr-detail-stale-first.md): what only a
- * browser shows, the surface's scroll staying put when the fetch lands (in a pull request's tab). The tab, the cue, the
- * banner and the readiness: src/components/pr/PullRequestSurface.test.tsx.
+ * A pull request answered from a stale copy: what only a browser shows, the surface's scroll staying put when the fetch
+ * lands (in a pull request's tab). The tab, the cue, the banner and the readiness:
+ * src/components/pr/PullRequestSurface.test.tsx.
  */
 
 const SLUG = "alexwaumann/code-foundry";

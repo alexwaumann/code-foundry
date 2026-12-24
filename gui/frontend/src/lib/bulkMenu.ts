@@ -1,11 +1,11 @@
 /**
- * What the sidebar's bulk menu offers for a selection (docs/notes/sidebar-bulk-select.md): only
- * the actions that apply to every selected thread, by the single row menu's rules
- * (components/thread/ThreadMenuItems.tsx): no Snooze ▸ while one of them is still being set up,
- * Unsnooze only when all are snoozed (or saved), Mark as unread only when every one can be marked
- * (lib/markUnread.ts), Unarchive instead of Archive when all are archived, neither when they are
- * mixed. Move to space ▸ for any thread that lives in a space: not while one of them is archived
- * with no tab open (lib/threadSpace.ts, the drag's rule). Remove applies to any thread.
+ * What the sidebar's bulk menu offers for a selection: only the actions that apply to every
+ * selected thread, by the single row menu's rules (components/thread/ThreadMenuItems.tsx): no
+ * Snooze ▸ while one of them is still being set up, Unsnooze only when all are snoozed (or
+ * saved), Mark as unread only when every one can be marked (lib/markUnread.ts), Unarchive instead
+ * of Archive when all are archived, neither when they are mixed. Move to space ▸ for any thread
+ * that lives in a space: not while one of them is archived with no tab open (lib/threadSpace.ts,
+ * the drag's rule). Remove applies to any thread.
  */
 import { canMarkUnread, type MarkUnreadFacts } from "./markUnread";
 import { isSnoozed } from "./snooze";

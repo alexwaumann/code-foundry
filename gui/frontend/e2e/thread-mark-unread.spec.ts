@@ -2,11 +2,11 @@ import { expect, test } from "@playwright/test";
 import { invocations, openApp, resetMock, row } from "./fixtures";
 
 /**
- * Mark as unread (docs/notes/thread-mark-unread.md). The menu items, which command runs and
- * when it is offered are unit-tested (src/components/thread/ThreadMenuItems.test.tsx,
- * src/lib/markUnread.test.ts, src/keys/bindings.test.ts); the daemon's rule and its hold
- * while the thread is showing are tested in Go (internal/store/thread/unread_test.go). This
- * keeps the chord through the window's keymap.
+ * Mark as unread. The menu items, which command runs and when it is offered are unit-tested
+ * (src/components/thread/ThreadMenuItems.test.tsx, src/lib/markUnread.test.ts,
+ * src/keys/bindings.test.ts); the daemon's rule and its hold while the thread is showing
+ * are tested in Go (internal/store/thread/unread_test.go). This keeps the chord through the
+ * window's keymap.
  */
 
 // s-3 "Fix resize race": stopped, idle at its prompt.

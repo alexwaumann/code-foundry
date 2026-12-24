@@ -56,7 +56,7 @@ function paneLength(page: Page, id: string, row: boolean): Promise<number> {
   );
 }
 
-/** A pane's minimum along an axis (docs/notes/shell-25f-sizes.md): 480 x 400, a pane of terminals only 300 x 220. */
+/** A pane's minimum along an axis: 480 x 400, a pane of terminals only 300 x 220. */
 export function paneMinimumOf(n: LayoutNode | null, id: string, row: boolean): number {
   const find = (x: LayoutNode | null): LayoutNode | null => (!x ? null : x.t === "pane" ? (x.id === id ? x : null) : x.kids.map(find).find(Boolean) ?? null);
   const p = find(n);
@@ -71,7 +71,7 @@ async function frames(page: Page): Promise<void> {
 
 /**
  * Focuses pane `id` as a press on it does: only the focused pane (and its thread's) is ever drawn
- * under its minimum, the others fold first (docs/notes/shell-model.md, "Small windows").
+ * under its minimum, the others fold first.
  */
 export async function focusForNarrow(page: Page, id: string): Promise<void> {
   await page.evaluate(`__cfModule("/src/stores/layout.ts").then((m) => m.focusPane(${JSON.stringify(id)}))`);
@@ -80,10 +80,10 @@ export async function focusForNarrow(page: Page, id: string): Promise<void> {
 
 /**
  * Resizes the window until `len` measures `px`: proportions cannot draw a pane under its minimum,
- * nor wider than the room the other panes' minimums leave it (docs/notes/shell-25f-sizes.md); a
- * smaller window (where the others fold, or share what is left with it) or a larger one can. A
- * binary search over the window's width (`row`) or height: with the proportions as they are, the
- * pane is never smaller in a larger window, over the range searched.
+ * nor wider than the room the other panes' minimums leave it; a smaller window (where the others
+ * fold, or share what is left with it) or a larger one can. A binary search over the window's
+ * width (`row`) or height: with the proportions as they are, the pane is never smaller in a
+ * larger window, over the range searched.
  */
 export async function windowFor(page: Page, len: () => Promise<number>, px: number, row: boolean): Promise<void> {
   const vp = page.viewportSize() ?? { width: 1280, height: 800 };
@@ -169,7 +169,7 @@ export async function fullScreenSurface(page: Page, testId: string): Promise<voi
 /**
  * Waits until the daemon's layout holds thread `id`'s own tab. A verb run in the thread right
  * after a sidebar click can otherwise reach the daemon first, and a thread whose tab is not open
- * has its surfaces opened in the focused pane (shell-model.md), not beside it.
+ * has its surfaces opened in the focused pane, not beside it.
  */
 export async function threadTabOpen(id: string): Promise<void> {
   const has = (n: LayoutNode | null): boolean => !!n && (n.t === "pane" ? n.tabs.some((t) => t.kind === "thread" && t.thread === id) : n.kids.some(has));

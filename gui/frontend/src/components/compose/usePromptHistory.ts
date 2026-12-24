@@ -123,13 +123,13 @@ interface PromptPicker {
 }
 
 /**
- * The "Previous prompts" picker of a composer (docs/notes/prompt-history-2-picker.md):
- * Up in the empty prompt (`canOpen`: no text, attachments, open menus or docked
- * prompts) or composer.history opens it, in `defaultScope`. While open the composer's
- * text is the filter; the card's keys are lib/promptHistory pickerAction's. Enter puts
- * the selected prompt in the draft, cmd+Enter shows it in its thread, cmd+C copies it,
- * cmd+S cycles the scope, Escape closes and leaves the typed text as the draft. The
- * composer registers here for composer.history (stores/promptHistory.ts).
+ * The "Previous prompts" picker of a composer: Up in the empty prompt (`canOpen`: no
+ * text, attachments, open menus or docked prompts) or composer.history opens it, in
+ * `defaultScope`. While open the composer's text is the filter; the card's keys are
+ * lib/promptHistory pickerAction's. Enter puts the selected prompt in the draft,
+ * cmd+Enter shows it in its thread, cmd+C copies it, cmd+S cycles the scope, Escape
+ * closes and leaves the typed text as the draft. The composer registers here for
+ * composer.history (stores/promptHistory.ts).
  */
 export function usePromptPicker(opts: {
   draftKey: string;

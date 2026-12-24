@@ -1,9 +1,8 @@
 /**
- * What the shell window's terminal keys and controls run (docs/notes/shell-model.md, "Terminals"
- * and the key table): each is a command (terminal.new, terminal.new-free, terminal.quick,
- * terminal.cycle, terminal.reset, terminal.rerun, tab.rename), invoked quietly with the window's
- * context; the window then moves the keyboard to where the command put the focus.
- * See docs/notes/shell-13-terminals.md.
+ * What the shell window's terminal keys and controls run: each is a command (terminal.new,
+ * terminal.new-free, terminal.quick, terminal.cycle, terminal.reset, terminal.rerun,
+ * tab.rename), invoked quietly with the window's context; the window then moves the keyboard to
+ * where the command put the focus.
  */
 import { create } from "zustand";
 import { notify } from "@/lib/notify";
@@ -166,8 +165,8 @@ function focusedCheckoutShell(): { project: string; worktree: string } | null {
 /**
  * cmd+t: a new terminal tab linked to the focused tab's thread, placed by the rules; from a shell
  * of a checkout and no thread (a Projects page's), another in that checkout; otherwise a free one
- * in the home directory (docs/notes/shell-model.md, "Keys"). A pane's "+" menu names the thread
- * (`thread`, "" for its general Terminal: a free one) and its pane (`pane`: the tab opens there).
+ * in the home directory. A pane's "+" menu names the thread (`thread`, "" for its general
+ * Terminal: a free one) and its pane (`pane`: the tab opens there).
  */
 export async function newTerminalTab(opts: { thread?: string; pane?: string } = {}): Promise<void> {
   const thread = opts.thread ?? currentThread();
@@ -204,7 +203,7 @@ export async function openTerminalIn(id: string, pane: string): Promise<void> {
  * does). When a command is still running there, or the daemon cannot tell, it never types into it:
  * a new terminal tab linked to the thread runs the command instead and the keyboard goes there.
  * The daemon decides, under the lock that serializes the quick terminal (internal/command,
- * TerminalDeps.AtPrompt), so two clicks cannot both see it idle. See docs/notes/code-block-header.md.
+ * TerminalDeps.AtPrompt), so two clicks cannot both see it idle.
  */
 export async function runInQuickTerminal(threadId: string, command: string): Promise<void> {
   const res = await runCommandForResult("terminal.new", { quick: "true", run: command }, { ctx: getUiContext({ kind: "thread", id: threadId }), quiet: true });

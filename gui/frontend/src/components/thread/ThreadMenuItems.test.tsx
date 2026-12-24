@@ -305,8 +305,8 @@ describe("ThreadMenuItems: one list for the sidebar row and the thread header's 
     check();
   });
 
-  // docs/notes/toast-success-rule.md: the row's menu has the row in view, which shows a pin,
-  // and an archive; the header's has not (the sidebar may be hidden).
+  // The row's menu has the row in view, which shows a pin, and an archive; the header's has
+  // not (the sidebar may be hidden).
   it.each([
     ["Pin", {}, "menu-pin", () => {
         expect(pinThread).toHaveBeenCalledWith("s-1", true, { inView: true });
@@ -368,7 +368,7 @@ describe("ThreadMenuItems: one list for the sidebar row and the thread header's 
     expect(snoozeThread).not.toHaveBeenCalled();
   });
 
-  // docs/notes/toast-success-rule.md: the row leaves for Snoozed, so the row's menu is silent.
+  // The row leaves for Snoozed, so the row's menu is silent.
   it.each([
     ["snooze-preset", () => {
         expect(snoozeThread).toHaveBeenCalledWith("s-1", expect.any(Number), { inView: true });

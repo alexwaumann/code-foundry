@@ -4,7 +4,7 @@ import { MOCK_PORT, MOCK_TOKEN } from "../playwright.config";
 export const mockUrl = `http://127.0.0.1:${String(MOCK_PORT)}`;
 export const CF = "/Users/dev/src/code-foundry";
 
-/** What every send from the composer adds to thread.new's args (docs/notes/instant-threads-4-composer.md). */
+/** What every send from the composer adds to thread.new's args. */
 export const BACKGROUND = { "background-setup": "true", "draft-json": expect.any(String) as unknown as string };
 
 /** App URL pointed at the e2e mock daemon via the dev-only query override. */
@@ -86,8 +86,7 @@ export async function mockPost(pathAndQuery: string): Promise<unknown> {
 
 /**
  * Threads open as Tabs, for specs about thread tabs: a strip per pane, several threads in one
- * pane, the thread's own header. A reset is a new home, which opens threads as Panes
- * (docs/notes/threads-open-as-3-default.md).
+ * pane, the thread's own header. A reset is a new home, which opens threads as Panes.
  */
 export async function threadsOpenAsTabs(): Promise<void> {
   await mockPost("settings/external?layout.threads_open_as=tabs");

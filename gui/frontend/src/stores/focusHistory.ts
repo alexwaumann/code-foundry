@@ -1,8 +1,8 @@
 /**
- * Back and forward through what was focused (docs/notes/shell-model.md, "Keys": cmd+[ and cmd+],
- * across panes and spaces; docs/notes/shell-15-spaces.md). One window's list of
- * (space, pane, tab) entries, oldest first, with browser semantics: a new focus drops the entries
- * after the current one. Per window and not persisted, as the classic window's selection history.
+ * Back and forward through what was focused (cmd+[ and cmd+], across panes and spaces). One
+ * window's list of (space, pane, tab) entries, oldest first, with browser semantics: a new focus
+ * drops the entries after the current one. Per window and not persisted, as the classic window's
+ * selection history.
  *
  * What is recorded is the layout's focus as it settles: the current space and its focused pane's
  * active tab. Every way the focus moves goes through the layout (a press on a pane or a tab, the
@@ -13,15 +13,14 @@
  *
  * Going back or forward focuses the entry's tab where it is now (it may have moved), switching
  * space when needed, and skips entries whose tab is gone or that show what is already focused.
- * See docs/notes/shell-15-spaces.md.
  *
  * Under layout.threads_open_as panes or single a thread opened replaces the one its pane showed,
  * so back and forward are the thread history of the pane: an entry of a thread whose tab is gone
  * opens the thread again (thread.open, which replaces in turn), and an entry is that thread's
- * whatever tab id it has now, in whatever space (docs/notes/threads-open-as-1-rules.md). An entry
- * of a removed thread is skipped (the threads store no longer lists it; nothing counts as gone
- * before that store has loaded), and a thread opened again opens as the preview tab when a click
- * would open it as one (stores/openThread.ts previewOnOpen: archived, snoozed, a child).
+ * whatever tab id it has now, in whatever space. An entry of a removed thread is skipped (the
+ * threads store no longer lists it; nothing counts as gone before that store has loaded), and a
+ * thread opened again opens as the preview tab when a click would open it as one
+ * (stores/openThread.ts previewOnOpen: archived, snoozed, a child).
  */
 import { create } from "zustand";
 import { runLayoutCommand, focusTabNow } from "@/shell/commands";

@@ -1,8 +1,7 @@
 /**
- * Collapsing a pane on demand (docs/notes/shell-model.md, "Collapsing a pane";
- * docs/notes/shell-25d-collapse.md). pane.collapse is the command: cmd+shift+m (its keybinding)
- * toggles the focused pane, the strip's button collapses its pane, a collapsed pane's rail opens
- * it again. The choice lives in the daemon's layout; the window draws a collapsed pane as a rail
+ * Collapsing a pane on demand. pane.collapse is the command: cmd+shift+m (its keybinding) toggles
+ * the focused pane, the strip's button collapses its pane, a collapsed pane's rail opens it again.
+ * The choice lives in the daemon's layout; the window draws a collapsed pane as a rail
  * (shell/geometry/rails.ts). After either, the keyboard follows the focus: into the pane that took
  * it when one is collapsed, into the pane opened.
  */

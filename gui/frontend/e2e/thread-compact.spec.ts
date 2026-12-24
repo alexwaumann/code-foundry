@@ -2,10 +2,10 @@ import { expect, test } from "@playwright/test";
 import { infoCardOff, mockPost, openApp, resetMock, row } from "./fixtures";
 
 /**
- * The Compact chip and row (docs/notes/compact-button.md) over the mock's "Fix stale PR badge"
- * with a 412K context. The rule is unit-tested in src/lib/compact.test.ts, the chip and the row
- * in ThreadComposer.test.tsx and ThreadInfoCard.test.tsx. Left here: a real double click through
- * the daemon's streams, and the chip's place among its siblings.
+ * The Compact chip and row over the mock's "Fix stale PR badge" with a 412K context. The rule is
+ * unit-tested in src/lib/compact.test.ts, the chip and the row in ThreadComposer.test.tsx and
+ * ThreadInfoCard.test.tsx. Left here: a real double click through the daemon's streams, and the
+ * chip's place among its siblings.
  */
 
 test.beforeEach(async () => {

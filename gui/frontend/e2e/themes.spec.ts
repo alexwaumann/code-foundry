@@ -3,9 +3,9 @@ import { expect, test, type Page } from "@playwright/test";
 import { componentValues, resolveSlots, type ThemeFile } from "../src/themes/slots";
 import { openApp, resetMock } from "./fixtures";
 
-// The Themes page (theme.pick, docs/notes/theme-engine-4-picker.md). The mock starts on the
-// defaults: scheme system (the browser is dark, playwright.config), GitHub Dark and Light.
-// The user's own themes (the Yours section) are e2e/user-themes.spec.ts.
+// The Themes page (theme.pick). The mock starts on the defaults: scheme system (the browser
+// is dark, playwright.config), GitHub Dark and Light. The user's own themes (the Yours
+// section) are e2e/user-themes.spec.ts.
 
 // The generated catalog, read as a file: Playwright's loader refuses a JSON import without
 // an import attribute, which src/themes (bundled by Vite) does not carry. Its entries are
@@ -85,7 +85,7 @@ test("opened from the palette the list has the keyboard: real arrows preview and
 
 // The palette's close asks the content for the keyboard. When that request lands after the
 // sheet took it (a race in the app; here it is sent once the list is focused), the keyboard
-// stays in the sheet, not in the prompt behind it (docs/notes/sheet-keeps-keyboard.md).
+// stays in the sheet, not in the prompt behind it.
 test("a content focus request under the open page leaves the keyboard in its list", async ({ page }) => {
   await openApp(page);
   await page.getByTestId("composer-input").first().click();

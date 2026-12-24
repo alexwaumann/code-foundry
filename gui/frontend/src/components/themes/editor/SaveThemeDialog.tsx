@@ -13,7 +13,7 @@ import { fixContrast, type ContrastFix } from "@/themes/contrast";
 import { MarkBadge } from "./ThemeInspector";
 import { ratioText, shortName } from "./model";
 
-/** The Save… modal (sketch F), while the editor asks for it. */
+/** The Save… modal, while the editor asks for it. */
 export function SaveThemeDialog() {
   const open = useThemeEditorStore((s) => s.saveOpen);
   if (!open) return null;

@@ -88,8 +88,8 @@ export const focusGrace = { ms: FOCUS_GRACE_MS };
 
 /**
  * Calls `show` unless thread `id` is, or within FOCUS_GRACE_MS becomes, the selected one
- * (docs/notes/toast-success-rule.md: the thread on screen is the result). A selection that
- * moves elsewhere first shows it at once. An empty id (the result named no thread) shows it.
+ * (the thread on screen is the result). A selection that moves elsewhere first shows it at
+ * once. An empty id (the result named no thread) shows it.
  */
 export function unlessSelected(id: string, show: () => void, graceMs = focusGrace.ms): void {
   const selected = () => {

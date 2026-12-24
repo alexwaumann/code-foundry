@@ -1,8 +1,7 @@
 /**
- * "Worktrees without threads" on a project's page (components/projects/LeftoverWorktrees,
- * docs/notes/projects-redesign-2-leftovers.md, project-page-3-leftovers.md): which worktrees are leftovers, whether one
- * still holds work, and the plain-words sentence saying why it stayed. Pure; git facts come
- * from the daemon (status counts, landed, managed, the cleanup reason), never re-derived.
+ * "Worktrees without threads" on a project's page (components/projects/LeftoverWorktrees): which worktrees are
+ * leftovers, whether one still holds work, and the plain-words sentence saying why it stayed. Pure; git facts come from
+ * the daemon (status counts, landed, managed, the cleanup reason), never re-derived.
  */
 import type { GitStatusView, WorktreeView } from "@/api/project";
 import type { ThreadView } from "@/api/threads";

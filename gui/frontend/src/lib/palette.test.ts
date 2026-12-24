@@ -4,8 +4,8 @@ import { scanCssNamedColours, scanLiteralColours } from "@/design/colourLiterals
 /**
  * Colours come from the theme's tokens (index.css: success, warning, info, destructive,
  * highlight, link and the shadcn set), never from Tailwind's palette or a literal, so an
- * imported theme recolours everything (docs/notes/theme-2-palette.md). Every source file
- * is read as text and searched for:
+ * imported theme recolours everything. Every source file is read as text and searched
+ * for:
  * - a palette class (`text-amber-600`, `dark:bg-sky-400/10`, `fill-emerald-400`, ...);
  * - an arbitrary colour in a class (`bg-[#fff]`, `text-[oklch(...)]`,
  *   `[--chip-accent:oklch(...)]`);
@@ -77,7 +77,7 @@ const CSS_ALLOW: { file: string; match: string; why: string }[] = [
   { file: "/src/components/thread/thread.css", match: "box-shadow: 0 1px 3px oklch(0 0 0 /", why: "a shadow is black in every theme" },
   { file: "/src/components/thread/thread.css", match: "box-shadow: 0 1px 2px oklch(0 0 0 /", why: "a shadow is black in every theme" },
   { file: "/src/components/thread/thread.css", match: "box-shadow: 0 6px 16px oklch(0 0 0 /", why: "a shadow is black in every theme (the pinned worker card's opened lines)" },
-  { file: "/src/components/ember/ember.css", match: "--cf-flame-", why: "Ember's flame is a mascot drawn in its own fixed colours, the same in every theme (docs/notes/ember-3-gui.md)" },
+  { file: "/src/components/ember/ember.css", match: "--cf-flame-", why: "Ember's flame is a mascot drawn in its own fixed colours, the same in every theme" },
   { file: "/src/components/backdrop/backdrop.css", match: "radial-gradient(55% 45% at 50% 50%, #000 0%, rgba(0, 0, 0, 0.6) 40%, transparent 100%)", why: "a mask: only its alpha is used" },
 ];
 

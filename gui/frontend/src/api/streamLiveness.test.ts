@@ -1,7 +1,7 @@
 /**
  * runStream's liveness watchdog: the daemon heartbeats quiet streams every HEARTBEAT_MS,
  * and a stream that has heartbeated and then goes silent for livenessMs is reconnected.
- * The page's visibility does not touch a stream (docs/notes/ws-stall-workarounds.md).
+ * The page's visibility does not touch a stream.
  */
 import { Code, ConnectError } from "@connectrpc/connect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

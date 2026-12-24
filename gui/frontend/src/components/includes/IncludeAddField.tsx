@@ -52,17 +52,15 @@ interface Pick {
 }
 
 /**
- * A project's add field (docs/notes/file-search-2-includes-gui.md): a monospace input with,
- * while it has the keyboard, a popover of the project's ignored entries
- * (SuggestIncludeIgnored: folders collapsed with their file counts, the typed letters bold,
- * ones the patterns already include marked and not pickable) and the typed text's own file
- * count at the input's right. ↑↓ pick a suggestion (or, with text, the text itself). With no
- * text the first suggestion is picked; with text, the first whose path the text begins (a
- * path being typed out), else nothing, and Enter adds what was typed. Enter adds to this project, cmd+Enter for all
- * projects (`onAdd` answers a refusal's message, shown under the field; the text clears
- * once added). Escape closes the popover, then clears the text. The field is the last thing
- * on a project's page, so while the popover is open it keeps room below itself (a spacer
- * scrolled into view): the popover opens under the field instead of flipping over the list.
+ * A project's add field: a monospace input with, while it has the keyboard, a popover of the project's ignored
+ * entries (SuggestIncludeIgnored: folders collapsed with their file counts, the typed letters bold, ones the
+ * patterns already include marked and not pickable) and the typed text's own file count at the input's right. ↑↓
+ * pick a suggestion (or, with text, the text itself). With no text the first suggestion is picked; with text, the
+ * first whose path the text begins (a path being typed out), else nothing, and Enter adds what was typed. Enter
+ * adds to this project, cmd+Enter for all projects (`onAdd` answers a refusal's message, shown under the field; the
+ * text clears once added). Escape closes the popover, then clears the text. The field is the last thing on a
+ * project's page, so while the popover is open it keeps room below itself (a spacer scrolled into view): the
+ * popover opens under the field instead of flipping over the list.
  */
 export function IncludeAddField({
   projectId,

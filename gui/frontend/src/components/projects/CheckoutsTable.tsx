@@ -239,7 +239,7 @@ function CheckoutRow({ projectId, path, columns, template }: { projectId: string
  * checkout) | Threads | Changes | Sync (with a remote; SyncCell) | Pull request (on GitHub). The
  * columns drop by the table's own width (lib/projects.ts checkoutColumns). A row has no click
  * (it tints on hover): its right-click menu (menus.ts checkoutMenu) holds what it does, the keyboard's
- * ContextMenu key or Shift+F10 opens it on the cursor's row. docs/notes/project-page-2-checkouts.md.
+ * ContextMenu key or Shift+F10 opens it on the cursor's row.
  */
 export function CheckoutsTable({ projectId, paths, remote, github }: { projectId: string; paths: readonly string[]; remote: boolean; github: boolean }) {
   const [ref, width] = useWidth(1100);

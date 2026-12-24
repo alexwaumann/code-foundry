@@ -1,8 +1,8 @@
 /**
- * The bell's seen state (docs/notes/notification-seen.md): opening the list marks every shown
- * notification seen, and one that arrives while it is open is seen at once (it is on screen).
- * Acting on a notification marks that one seen in the daemon, so nothing here runs for it; an
- * arrival toast and a thread row's hover card mark nothing.
+ * The bell's seen state: opening the list marks every shown notification seen, and one that
+ * arrives while it is open is seen at once (it is on screen). Acting on a notification marks
+ * that one seen in the daemon, so nothing here runs for it; an arrival toast and a thread
+ * row's hover card mark nothing.
  */
 import { useEffect } from "react";
 import { runCommandForResult } from "./commands";

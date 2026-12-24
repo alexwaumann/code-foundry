@@ -2,14 +2,13 @@ import { expect, test, type Page } from "@playwright/test";
 import { mockPost, openApp, resetMock, row, threadPrompt, threadsOpenAsTabs } from "./fixtures";
 import { openHeaderMenu } from "./shell-threads";
 
-// Moving a No project thread into a project (docs/notes/move-no-project-2-gui.md), against
-// the mock's thread.move. The steps, the request each choice builds, the menu items, the
-// moving crumb, the refusal and Enter: src/components/thread/MovePicker.test.tsx,
-// src/lib/move.test.ts and ThreadMenuItems.test.tsx. What is left: the popover under the
-// crumb, the keyboard surviving a closing menu or palette, and a whole move over the
-// mock's streams, and where the keyboard goes when the crumb's trigger unmounts. In the shell the
-// crumb's place is the thread header's No project chip (ThreadHeader PlaceChip) and the title menu is
-// the header's one menu.
+// Moving a No project thread into a project, against the mock's thread.move. The steps, the request
+// each choice builds, the menu items, the moving crumb, the refusal and Enter:
+// src/components/thread/MovePicker.test.tsx, src/lib/move.test.ts and ThreadMenuItems.test.tsx. What
+// is left: the popover under the crumb, the keyboard surviving a closing menu or palette, and a whole
+// move over the mock's streams, and where the keyboard goes when the crumb's trigger unmounts. In the
+// shell the crumb's place is the thread header's No project chip (ThreadHeader PlaceChip) and the
+// title menu is the header's one menu.
 
 test.beforeEach(async () => {
   await resetMock();

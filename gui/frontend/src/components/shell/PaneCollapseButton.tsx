@@ -15,9 +15,9 @@ function useNamed(name: string): string {
 }
 
 /**
- * The strip's collapse control (docs/notes/shell-model.md, "Collapsing a pane"), left of full
- * screen: it folds the pane to a rail (in a column, a strip) until the user opens it again. The
- * last open pane of a space cannot be collapsed: the control is disabled and its tooltip says why.
+ * The strip's collapse control, left of full screen: it folds the pane to a rail (in a column, a
+ * strip) until the user opens it again. The last open pane of a space cannot be collapsed: the
+ * control is disabled and its tooltip says why.
  */
 export function PaneCollapseButton({ paneId, className }: { paneId: string; className?: string }) {
   const why = useLayoutStore((s) => whyNoCollapse(s, paneId));

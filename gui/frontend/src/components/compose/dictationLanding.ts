@@ -23,11 +23,11 @@ type LandingMeta = { add: Landed } | { expire: number } | { marker: boolean };
 export const dictationLandingKey = new PluginKey<LandingState>("dictationLanding");
 
 /**
- * Dictated phrases in the prompt (docs/notes/dictation-4-gui.md): a decoration, not a
- * mark, so nothing reaches the draft's text. Each landed phrase is tinted and fades over
- * LANDED_MS (a negative animation-delay keeps the fade where it was when ProseMirror
- * redraws the span), then its range is dropped; typing inside or around it is plain text.
- * While dictating, a small accent dot sits after the caret where the next phrase lands.
+ * Dictated phrases in the prompt: a decoration, not a mark, so nothing reaches the
+ * draft's text. Each landed phrase is tinted and fades over LANDED_MS (a negative
+ * animation-delay keeps the fade where it was when ProseMirror redraws the span), then
+ * its range is dropped; typing inside or around it is plain text. While dictating, a
+ * small accent dot sits after the caret where the next phrase lands.
  */
 export const DictationLanding = Extension.create({
   name: "dictationLanding",

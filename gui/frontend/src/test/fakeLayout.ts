@@ -2,7 +2,7 @@
  * A fake layout daemon for component tests of surfaces and the code that opens them: the mock
  * daemon's own layout (mock/layout.ts MockLayout, the ops the e2e mock runs, with its placement)
  * behind LayoutService.Apply, its events fed to the layout slice as the event source would. The
- * classic side panel's store played this part until it went (docs/notes/shell-21-remove-classic.md).
+ * classic side panel's store played this part until it went.
  *
  * Use: mock `@/api/layout` with `fakeLayoutApi` (the real module, Apply replaced), then
  * `await resetFakeLayout(seed)` in beforeEach. Store-free at import (the slice and the API are

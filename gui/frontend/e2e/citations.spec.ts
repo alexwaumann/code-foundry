@@ -1,10 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
 import { dragSelect, infoCardOff, invocations, mockPost, openApp, openTooltip, resetMock, row, textPoints, threadsOpenAsTabs } from "./fixtures";
 
-// Citations (docs/notes/citations.md): select text in one of Claude's answers, Cite,
-// comment, and the citation lands in the composer as an amber chip; sent, the bubble
-// draws the chip from its link and opens the quote with Go to source. Over the mock's
-// idle s-r1 "Fix stale PR badge".
+// Citations: select text in one of Claude's answers, Cite, comment, and the citation
+// lands in the composer as an amber chip; sent, the bubble draws the chip from its
+// link and opens the quote with Go to source. Over the mock's idle s-r1 "Fix stale PR
+// badge".
 
 test.beforeEach(async () => {
   await resetMock();

@@ -202,7 +202,7 @@ describe("thread reducers", () => {
     expect(attentionIds(d)).toEqual(["a", "b", "g", "i", "j"]);
   });
 
-  it("attentionIds leaves out a child thread while its creator exists; orphaned, a waiting one counts (docs/notes/no-sidebar-override-1-gui.md)", () => {
+  it("attentionIds leaves out a child thread while its creator exists; orphaned, a waiting one counts", () => {
     const d = replaceThreads(emptyThreads, [
       thread("p", { status: "busy" }),
       thread("done", { status: "attention", statusReason: "finished", createdBy: "p" }),

@@ -11,13 +11,11 @@ const LABEL = "shrink-0 font-medium whitespace-nowrap text-cf-info-text";
 
 /**
  * The sky-tinted bar above the composer while the thread's background subagents keep
- * running after its turn (docs/notes/agents-2-gui.md): "2 agents running in the
- * background", then each run as "name · activity". Shown only while
- * Thread.background_agents_running is above 0 and the thread is not archived: foreground
- * runs are covered by their spinning timeline rows, and background shells by the thread
- * info card's Shells group (docs/notes/thread-header-crumb.md). Ember's chat only: a
- * thread's pane has the waiting strip, whose rows name the same runs
- * (docs/notes/waiting-strip.md).
+ * running after its turn: "2 agents running in the background", then each run as "name ·
+ * activity". Shown only while Thread.background_agents_running is above 0 and the thread
+ * is not archived: foreground runs are covered by their spinning timeline rows, and
+ * background shells by the thread info card's Shells group. Ember's chat only: a
+ * thread's pane has the waiting strip, whose rows name the same runs.
  */
 export function AgentsStrip({ threadId }: { threadId: string }) {
   const agents = useThreadsStore((s) => {

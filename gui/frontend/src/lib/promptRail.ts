@@ -1,6 +1,6 @@
 /**
- * The thread's prompt rail (components/thread/PromptRail.tsx, docs/notes/thread-prompt-rail.md):
- * one tick per user prompt in the timeline's left gutter. What it lays out and says, pure.
+ * The thread's prompt rail (components/thread/PromptRail.tsx): one tick per user prompt in the
+ * timeline's left gutter. What it lays out and says, pure.
  */
 import { CITE_LABEL } from "./citation";
 import { tagLabel } from "./prompt";

@@ -79,9 +79,8 @@ function CheckedText({ checkedAtMs, trigger, server, stale }: { checkedAtMs: num
 const REFRESH_LABEL = "Refresh MCP servers";
 
 /**
- * The header (docs/notes/mcp-panel.md). Stale (lib/mcp mcpStale, docs/notes/panel-polish.md):
- * the checked line turns amber and says the status may be out of date, and Refresh
- * becomes a labelled primary button, the one thing to do next.
+ * The header. Stale (lib/mcp mcpStale): the checked line turns amber and says the status may
+ * be out of date, and Refresh becomes a labelled primary button, the one thing to do next.
  */
 function Header({ threadId, stale }: { threadId: string; stale: boolean }) {
   const h = useMcpHeader(threadId);
@@ -278,8 +277,8 @@ function Message({ testId, children }: { testId: string; children: string }) {
 }
 
 /**
- * The tabs under the header (docs/notes/mcp-panel-tabs.md): Connected, Failed, Disabled,
- * always all three, each with its count; the Failed count turns red when any server failed.
+ * The tabs under the header: Connected, Failed, Disabled, always all three, each with its
+ * count; the Failed count turns red when any server failed.
  */
 function BucketTabs({ threadId, value, onChange }: { threadId: string; value: McpBucket; onChange: (b: McpBucket) => void }) {
   const counts = useMcpBucketCounts(threadId);
@@ -328,9 +327,8 @@ function EmptyTab({ threadId, bucket }: { threadId: string; bucket: McpBucket })
 }
 
 /**
- * The MCP surface (docs/sketches/mcp-panel variant B, docs/notes/mcp-panel.md):
- * the selected thread's MCP servers as Claude last reported them, one card each
- * (name, version, status pill; scope · transport · tools; the error or the login hint;
+ * The MCP surface (docs/sketches/mcp-panel variant B): the selected thread's MCP servers as Claude last reported
+ * them, one card each (name, version, status pill; scope · transport · tools; the error or the login hint;
  * Reconnect and the tools disclosure), split into Connected / Failed / Disabled tabs with
  * their counts (the choice kept per panel while the MCP tab stays open, stores/mcpTabs.ts),
  * under a header with when the servers were checked and a refresh button; stale (Claude not running, or the check

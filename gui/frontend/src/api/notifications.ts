@@ -1,10 +1,9 @@
 /**
- * The bell's notifications (docs/notes/notifications-1-store.md, notifications-3-bell.md): what
- * plugins and `notification.post` post, one per source and key. NotificationService only reads;
- * the EventService notification source carries the whole snapshot on connect and per change, with
- * the ids that arrived (a toast) apart from those only updated (none). Dismissing, snoozing, acting
- * and clearing are the notification.* commands. The only file that uses the generated
- * notification types.
+ * The bell's notifications: what plugins and `notification.post` post, one per source and key.
+ * NotificationService only reads; the EventService notification source carries the whole snapshot
+ * on connect and per change, with the ids that arrived (a toast) apart from those only updated
+ * (none). Dismissing, snoozing, acting and clearing are the notification.* commands. The only file
+ * that uses the generated notification types.
  */
 import {
   NotificationLevel,

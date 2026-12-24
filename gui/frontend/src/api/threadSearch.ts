@@ -1,8 +1,8 @@
 /**
- * Thread search (ThreadService.Search; docs/notes/search-3-index.md) mapped to view models
- * for the Find dialog (docs/notes/search-4-find-dialog.md). Generated types stay in this
- * file. The daemon's match ranges count code points; the views count UTF-16 units, as
- * JavaScript strings do, so `text.slice(start, end)` is the match.
+ * Thread search (ThreadService.Search) mapped to view models for the Find dialog.
+ * Generated types stay in this file. The daemon's match ranges count code points; the
+ * views count UTF-16 units, as JavaScript strings do, so `text.slice(start, end)` is the
+ * match.
  */
 import { ThreadItemRole, ThreadService } from "@/gen/codefoundry/v1/thread_pb";
 import { SearchSpeaker, type SearchHit, type SearchMatchRange, type SearchThreadGroup, type SearchThreadName, type SearchThreadsResponse } from "@/gen/codefoundry/v1/thread_search_pb";
@@ -218,9 +218,9 @@ export async function readLastReply(threadId: string, conn: DaemonConnection = d
 export const ASK_WINDOW = 12;
 
 /**
- * A pending ask's own item and the last text Claude wrote (docs/notes/shell-17-needs-you.md),
- * read without a Watch: the thread's last tool items (permissions and questions are tools) and
- * its last two replies. The ask is null when it is not among them (answered meanwhile).
+ * A pending ask's own item and the last text Claude wrote, read without a Watch: the thread's
+ * last tool items (permissions and questions are tools) and its last two replies. The ask is
+ * null when it is not among them (answered meanwhile).
  */
 export async function readAskItems(threadId: string, itemId: string, conn: DaemonConnection = daemon): Promise<{ ask: ThreadItemView | null; replies: ThreadItemView[] }> {
   const [tools, replies] = await Promise.all([readPage(threadId, { last: ASK_WINDOW, role: ThreadItemRole.TOOL }, conn), readPage(threadId, { last: 2, role: ThreadItemRole.ASSISTANT }, conn)]);

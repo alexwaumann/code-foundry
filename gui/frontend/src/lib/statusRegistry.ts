@@ -1,8 +1,8 @@
 /**
- * The sidebar inbox row's status (docs/notes/sidebar-inbox-2-libs.md): one entry per
- * StatusLineKind (lib/statusLine.ts) with the icon, word and tone line 1 shows on the
- * right, and which time follows it; statusDetail is line 3's text. Pure; the row
- * (components/sidebar/SidebarRow.tsx) renders it.
+ * The sidebar inbox row's status: one entry per StatusLineKind (lib/statusLine.ts)
+ * with the icon, word and tone line 1 shows on the right, and which time follows it;
+ * statusDetail is line 3's text. Pure; the row (components/sidebar/SidebarRow.tsx)
+ * renders it.
  *
  * Attention, error and done kinds show no time on the row (the hover card has it).
  * Working and waiting show the time since the status changed, in the word's tone. Idle

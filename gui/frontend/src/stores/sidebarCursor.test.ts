@@ -26,7 +26,7 @@ beforeEach(async () => {
   await focusDraft("");
 });
 
-/** No list is mounted in any case: the rule is the stores' (docs/notes/shell-reset-rules.md). */
+/** No list is mounted in any case: the rule is the stores'. */
 describe("the sidebar cursor and the highlighted row", () => {
   it("reads the highlighted row: a hidden child's anchor, else the focused draft", async () => {
     expect(selectedRowKey()).toBe("s:s-1");

@@ -21,7 +21,7 @@ export const useHealthStore = create<HealthState>()((set, get) => ({
       const back = get().status !== "ok";
       set({ status: "ok", health, error: null });
       // The daemon answers again: streams waiting out a backoff reconnect now, not when
-      // their own timers run out (docs/notes/streams-wake-on-health.md).
+      // their own timers run out.
       if (back) wakeAllStreams();
     } catch (err) {
       set({ status: "error", error: err instanceof Error ? err.message : String(err) });

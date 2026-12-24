@@ -1,6 +1,6 @@
 /**
- * Ember's chat in the mock (docs/notes/ember-3-gui.md, ember-fixes-2-gui.md): what the
- * resident thread s-resident-ember has said, matching the seeded board (mock/ember.ts).
+ * Ember's chat in the mock: what the resident thread s-resident-ember has said,
+ * matching the seeded board (mock/ember.ts).
  *
  * 0. The user asked for the flaky test; Ember started a worker (`ember task start`) and
  *    linked the task by an older title; the worker's wake, a branch check (`git -C $W …`)
@@ -11,7 +11,7 @@
  * 2. A wake from the blocked wails worker, a read, a short reply.
  * 3. A follow-up taken as a piece of the notes, the change sent to the notes worker.
  * 3b. A question the user steered mid-turn (read: the turn splits at it, "Worked for" /
- *    "Continued for", docs/notes/steer-segments.md).
+ *    "Continued for").
  * 4. A progress wake from the notes API lead that Ember only thought about, then replied to
  *    (its header says what woke it), with paths: an absolute one under the code-foundry
  *    checkout (a chip), a relative one and a git range (plain code).

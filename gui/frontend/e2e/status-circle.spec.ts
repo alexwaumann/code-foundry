@@ -2,9 +2,9 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { mockPost, openApp, resetMock, row } from "./fixtures";
 
 /**
- * The working and waiting circle (components/status/StatusCircle.tsx, docs/notes/working-circle.md):
- * what only a real browser shows, the compiled turn (index.css --animate-status-*) and that it
- * keeps turning under prefers-reduced-motion. Which mark goes where is vitest's.
+ * The working and waiting circle (components/status/StatusCircle.tsx): what only a real browser
+ * shows, the compiled turn (index.css --animate-status-*) and that it keeps turning under
+ * prefers-reduced-motion. Which mark goes where is vitest's.
  */
 
 test.beforeEach(async () => {

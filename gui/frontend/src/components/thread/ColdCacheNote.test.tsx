@@ -5,9 +5,8 @@ import { useThreadsStore } from "@/stores/threads";
 import { ColdCacheNote } from "./ColdCacheNote";
 
 /**
- * The composer's cold-cache line (docs/notes/rendered-threads-cold-cache.md) as the mock's
- * "Fix stale PR badge" has it: 25.7K tokens of context that cost about $0.26 to re-read.
- * The rule itself is lib/coldCache.test.ts's.
+ * The composer's cold-cache line as the mock's "Fix stale PR badge" has it: 25.7K tokens
+ * of context that cost about $0.26 to re-read. The rule itself is lib/coldCache.test.ts's.
  */
 
 const NOTE = "Cache expired · the next message re-reads 25.7K tokens (~$0.26)";

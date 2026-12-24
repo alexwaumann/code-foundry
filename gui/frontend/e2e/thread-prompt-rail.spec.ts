@@ -2,9 +2,9 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { mockPost, openApp, openTooltip, resetMock, row, threadPrompt } from "./fixtures";
 
 /**
- * The thread's prompt rail (components/thread/PromptRail.tsx, docs/notes/thread-prompt-rail.md):
- * one tick per prompt in the timeline's left gutter over the mock's scripted "Fix stale PR
- * badge" (mock/thread.ts; idle has two prompts, streaming one).
+ * The thread's prompt rail (components/thread/PromptRail.tsx): one tick per prompt in the
+ * timeline's left gutter over the mock's scripted "Fix stale PR badge" (mock/thread.ts; idle has
+ * two prompts, streaming one).
  */
 
 test.beforeEach(async () => {

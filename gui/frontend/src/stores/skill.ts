@@ -1,12 +1,12 @@
 /**
- * The Skills marketplace for Settings → Skills (docs/notes/skills-3-api.md): Browse's
- * search, what is installed, the marketplaces, and the actions on a row. Reads are
- * SkillService's; the daemon publishes a new epoch whenever it reads again (start-up, the
- * hourly refresh, each skill.* operation), and while a page has the marketplace open
- * (openSkillMarketplace) the store re-reads what it shows. Actions run the skill.*
- * commands (runCommandForResult), so their confirms (disable, uninstall, remove: the
- * daemon's words with the restart warning) and errors flow the normal way; a failure also
- * stays under its row until the next try or a dismiss.
+ * The Skills marketplace for Settings → Skills: Browse's search, what is installed, the
+ * marketplaces, and the actions on a row. Reads are SkillService's; the daemon publishes
+ * a new epoch whenever it reads again (start-up, the hourly refresh, each skill.*
+ * operation), and while a page has the marketplace open (openSkillMarketplace) the store
+ * re-reads what it shows. Actions run the skill.* commands (runCommandForResult), so
+ * their confirms (disable, uninstall, remove: the daemon's words with the restart
+ * warning) and errors flow the normal way; a failure also stays under its row until the
+ * next try or a dismiss.
  *
  * Not stores/skills.ts, which is the composer's "/" list (what Claude Code would load).
  */
@@ -343,7 +343,7 @@ function markEnabled(key: string, enabled: boolean): void {
  * (and toasted), a re-read after it. Null when it failed or the user declined a confirm.
  * A row already busy is left alone (null). No success toast: the row shows the new state
  * (its switch, Installed, its version; an uninstalled or removed row goes; setup's terminal
- * tab comes forward), as a saved setting does (docs/notes/toast-success-rule.md).
+ * tab comes forward), as a saved setting does.
  */
 async function act(item: SkillItemRef, action: SkillAction, args: Record<string, string>, opts: { ctx?: UiContextView } = {}): Promise<InvokeResultView | null> {
   const key = skillItemKey(item.kind, item.name, item.registry);

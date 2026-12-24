@@ -1,7 +1,7 @@
 /**
- * In-thread find over the data (docs/notes/search-2-thread-find.md): the timeline is
- * virtualized and turns fold, so most of a thread's text is not in the DOM; matches are
- * counted from the items and painted only where their rows render.
+ * In-thread find over the data: the timeline is virtualized and turns fold, so most of
+ * a thread's text is not in the DOM; matches are counted from the items and painted
+ * only where their rows render.
  *
  * What it searches is what stays on screen when a turn folds, plus answered questions:
  * the user's messages (steers included; the text the bubble shows, not its tags), every

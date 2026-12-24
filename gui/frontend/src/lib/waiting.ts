@@ -1,11 +1,10 @@
 /**
- * A thread waiting on its child threads (docs/notes/orch-waiting-status.md): it ended its
- * turn while threads it subscribed to still work, so the daemon will wake it and it needs
- * nothing from the user. The daemon says so with status "idle" and the reason "waiting on
- * 2 child threads" (with " and 1 subagent", " and 1 shell" when its own background work
- * keeps it too; "waiting" alone while only a wake to it is queued). It sorts under the
- * sidebar's Working footer (lib/thread threadGroup; docs/notes/sidebar-waiting-under-working.md),
- * never counts in the window title or the dock, and its row says "Waiting". Pure.
+ * A thread waiting on its child threads: it ended its turn while threads it subscribed to still
+ * work, so the daemon will wake it and it needs nothing from the user. The daemon says so with
+ * status "idle" and the reason "waiting on 2 child threads" (with " and 1 subagent", " and 1
+ * shell" when its own background work keeps it too; "waiting" alone while only a wake to it is
+ * queued). It sorts under the sidebar's Working footer (lib/thread threadGroup), never counts in
+ * the window title or the dock, and its row says "Waiting". Pure.
  */
 import type { ThreadView } from "@/api/threads";
 import { isWaiting, threadBadge } from "./thread";

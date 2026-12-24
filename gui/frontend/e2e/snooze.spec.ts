@@ -1,10 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mockPost, openApp, resetMock, row } from "./fixtures";
 
-// Snoozed threads in the GUI (docs/notes/snooze-threads-2-sidebar.md). The default world
-// has two snoozed threads: s-8 ("Refactor the gh poller", a finished turn, wakes in 2.5 h)
-// and s-9 ("Bump wails to v3.1", wakes in 4 days and 1 h). The Snoozed section is
-// collapsed by default.
+// Snoozed threads in the GUI. The default world has two snoozed threads: s-8 ("Refactor
+// the gh poller", a finished turn, wakes in 2.5 h) and s-9 ("Bump wails to v3.1", wakes in
+// 4 days and 1 h). The Snoozed section is collapsed by default.
 
 test.beforeEach(async () => {
   await resetMock();
@@ -43,11 +42,11 @@ test("Snoozed section: stacked between Working and Archived; quiet rows at the l
 
 // Snoozing a working thread from the title menu: the presets and their times
 // (src/components/thread/ThreadMenuItems.test.tsx, src/lib/snooze.test.ts), no question and Claude
-// working on, its pin kept, its tabs closed and back on an unsnooze (docs/notes/snooze-without-teardown.md:
-// internal/store/thread snooze_test.go, internal/daemon layout_test.go, mock/world.test.ts), and
-// the window landing home, whoever snoozed it (src/stores/archiveCleanup.test.ts), the pill's snooze
-// segment, "Snoozed until …" and Dismiss snooze (src/components/thread/ComposerRow.test.tsx), the title menu's Unsnooze
-// (ThreadMenuItems.test.tsx), back in the main list's waiting band (src/components/sidebar/Sidebar.test.tsx).
+// working on, its pin kept, its tabs closed and back on an unsnooze (internal/store/thread snooze_test.go,
+// internal/daemon layout_test.go, mock/world.test.ts), and the window landing home, whoever snoozed it
+// (src/stores/archiveCleanup.test.ts), the pill's snooze segment, "Snoozed until …" and Dismiss snooze
+// (src/components/thread/ComposerRow.test.tsx), the title menu's Unsnooze (ThreadMenuItems.test.tsx), back in
+// the main list's waiting band (src/components/sidebar/Sidebar.test.tsx).
 
 // Pick a date and time: the dialog for the row's thread and the local time it sends, unit-tested in
 // src/components/snooze/SnoozeDialog.test.tsx and src/components/thread/ThreadMenuItems.test.tsx.

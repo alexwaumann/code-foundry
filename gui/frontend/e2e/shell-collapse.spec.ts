@@ -2,12 +2,11 @@ import { expect, test, type Page } from "@playwright/test";
 import { appPath, CF, invocations, mockUrl, resetMock, threadsOpenAsTabs } from "./fixtures";
 
 /**
- * Collapsing a pane on demand and dividers that say they stopped (docs/notes/shell-model.md,
- * "Collapsing a pane" and "Dividers"; docs/notes/shell-25d-collapse.md), what only a browser shows:
- * the chord through the keymap, the rail's and the strip's geometry in a row and a column, the
- * direction keys passing over a collapsed pane, a drop on one, and the divider's computed cursor
- * under a real pointer. Which verb a control runs, the tooltips and the cursor rule's table are
- * vitest's (components/shell/PaneGrid.collapse.test.tsx, shell/collapse.test.ts, shell/resize.test.ts).
+ * Collapsing a pane on demand and dividers that say they stopped, what only a browser shows: the chord
+ * through the keymap, the rail's and the strip's geometry in a row and a column, the direction keys
+ * passing over a collapsed pane, a drop on one, and the divider's computed cursor under a real pointer.
+ * Which verb a control runs, the tooltips and the cursor rule's table are vitest's
+ * (components/shell/PaneGrid.collapse.test.tsx, shell/collapse.test.ts, shell/resize.test.ts).
  */
 
 type Tab = Record<string, unknown> & { id: string };
@@ -66,7 +65,7 @@ async function box(page: Page, sel: string): Promise<{ x: number; y: number; w: 
   return { x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.width), h: Math.round(b.height) };
 }
 
-// Wide enough for three panes in a row at their 480px minimum (docs/notes/shell-25f-sizes.md).
+// Wide enough for three panes in a row at their 480px minimum.
 async function openShell(page: Page, width = 2200, height = 900): Promise<void> {
   await page.setViewportSize({ width, height });
   await page.goto(`${appPath}&shell=1`);

@@ -2,10 +2,10 @@ import { expect, test, type Page } from "@playwright/test";
 import { CF, invocations, mockPost, openApp, resetMock, row } from "./fixtures";
 
 /**
- * A page's question (docs/notes/settings-user-only.md), where only a real frame shows it:
- * where the focus lands, when Change comes on, and whether the app sees the user in the
- * frame. The rules behind them are in src/stores/bridgeHost.test.ts,
- * src/stores/confirm.test.ts and src/components/confirm/ConfirmDialog.test.tsx.
+ * A page's question, where only a real frame shows it: where the focus lands, when Change
+ * comes on, and whether the app sees the user in the frame. The rules behind them are in
+ * src/stores/bridgeHost.test.ts, src/stores/confirm.test.ts and
+ * src/components/confirm/ConfirmDialog.test.tsx.
  */
 
 test.beforeEach(async () => {

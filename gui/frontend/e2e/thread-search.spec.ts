@@ -1,12 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
 import { openApp, resetMock, mockPost, row } from "./fixtures";
 
-// The Find dialog (search.open; docs/notes/search-4-find-dialog.md), only what needs a
-// browser: the cmd+shift+f chord through the keymap, the preview's paint, Enter landing in
-// the thread with its find bar on the match, and the virtualized list keeping the selected
-// row on screen. Rows, grouping, ranges, selection rules (moving, wrapping), preview
-// matching and the hand-off calls are vitest (lib/threadSearch, api/threadSearch,
-// components/search). Over the mock's idle
+// The Find dialog (search.open), only what needs a browser: the cmd+shift+f chord through
+// the keymap, the preview's paint, Enter landing in the thread with its find bar on the
+// match, and the virtualized list keeping the selected row on screen. Rows, grouping,
+// ranges, selection rules (moving, wrapping), preview matching and the hand-off calls are
+// vitest (lib/threadSearch, api/threadSearch, components/search). Over the mock's idle
 // s-r1 "Fix stale PR badge", whose messages say "fingerprint".
 
 test.beforeEach(async () => {
@@ -36,7 +35,7 @@ test("cmd+shift+f opens the dialog anywhere; arrows move through hits; Enter ope
   await page.keyboard.press("Meta+Shift+F");
   await expect(dialog(page)).toBeVisible();
   await expect(input(page)).toBeFocused();
-  // It opens in Agent search (docs/notes/search-6-agent-gui.md): Tab to Find.
+  // It opens in Agent search: Tab to Find.
   await page.keyboard.press("Tab");
   await expect(dialog(page)).toHaveAttribute("data-mode", "find");
 

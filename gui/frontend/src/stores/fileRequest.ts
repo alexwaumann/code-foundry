@@ -1,7 +1,7 @@
 /**
- * A thread's request that the user edit a file (view.open.file --edit,
- * docs/notes/file-edit-3-agent.md). The request lives in the File tab's params, so it waits
- * for a tab that is not on screen and survives a reload; dropping them finishes it for good.
+ * A thread's request that the user edit a file (view.open.file --edit). The request lives in
+ * the File tab's params, so it waits for a tab that is not on screen and survives a reload;
+ * dropping them finishes it for good.
  *
  * What the thread hears is one ordinary message through thread.send, the composer's path,
  * saying the file was saved: it carries the path as the user sees it and nothing from the

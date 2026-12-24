@@ -42,9 +42,8 @@ const { useEmberSince } = await import("@/stores/emberSince");
 const { checkpointKey, visit } = await import("@/lib/emberVisit");
 
 /**
- * Ember's chat header (docs/notes/ember-3-gui.md, ember-fixes-2-gui.md,
- * ember-fixes-3-board.md): the flame and "Ember", the board's summary with its dot, Board
- * and Activity, no thread buttons, and Ember's prompt.
+ * Ember's chat header: the flame and "Ember", the board's summary with its dot, Board and
+ * Activity, no thread buttons, and Ember's prompt.
  */
 
 let world: EmberWorld;
@@ -170,10 +169,9 @@ describe("EmberBody's header", () => {
 });
 
 /**
- * The dock (docs/notes/ember-thread-parity.md, PR 2): the thread's row above the composer
- * (ComposerRow) with the bridge the chat was handed, in place of the agents strip. The
- * segments' own rules are ComposerRow.test.tsx's; the Working time on a live turn and Jump to
- * bottom after a scroll are e2e (ember.spec.ts).
+ * The dock: the thread's row above the composer (ComposerRow) with the bridge the chat was
+ * handed, in place of the agents strip. The segments' own rules are ComposerRow.test.tsx's;
+ * the Working time on a live turn and Jump to bottom after a scroll are e2e (ember.spec.ts).
  */
 describe("EmberBody's dock", () => {
   const ember = (o: Partial<ThreadView>) => {

@@ -32,8 +32,7 @@ const NO_NAMES: string[] = [];
 
 /**
  * What a plugin adds to new threads: env, PATH, add-dirs, who gets it. New shells get the
- * env and PATH too; a running thread says so in its header until restarted
- * (docs/notes/plugins-env-restart.md).
+ * env and PATH too; a running thread says so in its header until restarted.
  */
 function EnvSummary({ env }: { env: PluginEnvironmentView }) {
   const names = useProjectsStore(useShallow((s) => env.scope?.projects.map((id) => s.byId[id]?.name ?? id) ?? NO_NAMES));

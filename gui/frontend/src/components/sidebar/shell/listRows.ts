@@ -14,8 +14,7 @@ import { useUiStore } from "@/stores/ui";
 
 /**
  * The shell sidebar's rows as both of its presentations draw them: the expanded list
- * (ShellSidebarList) and the collapsed icon rail (sidebar/rail). docs/notes/shell-16-sidebar.md,
- * docs/notes/sidebar-rail.md.
+ * (ShellSidebarList) and the collapsed icon rail (sidebar/rail).
  */
 export interface ListRows {
   rows: ShellRow[];

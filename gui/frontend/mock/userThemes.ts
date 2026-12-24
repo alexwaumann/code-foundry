@@ -1,19 +1,18 @@
 /**
- * The user's own themes in the mock daemon (docs/notes/user-themes.md): the themes
- * directory as the EventService theme source's snapshot and the theme.*
- * verbs that write it (show, save, duplicate, delete). Seeded with three: Ocean Dusk
- * (dark, from Catppuccin Mocha, written by thread s-1), Mocha, warmer (dark, from
- * Catppuccin Mocha, three slots pinned) and Latte, softer (light, from Catppuccin Latte,
- * by s-3), plus a file that does not load.
+ * The user's own themes in the mock daemon: the themes directory as the EventService
+ * theme source's snapshot and the theme.* verbs that write it (show, save, duplicate,
+ * delete). Seeded with three: Ocean Dusk (dark, from Catppuccin Mocha, written by thread
+ * s-1), Mocha, warmer (dark, from Catppuccin Mocha, three slots pinned) and Latte,
+ * softer (light, from Catppuccin Latte, by s-3), plus a file that does not load.
  *
  * Controls (mock/server.ts): POST /__mock/themes/card?thread=s-1&theme=ocean-dusk[&apply=true]
- * (theme save run from that thread: the card and, when applied, the toast;
- * docs/notes/theme-model-flow.md) and POST /__mock/themes/recolour.
+ * (theme save run from that thread: the card and, when applied, the toast) and POST
+ * /__mock/themes/recolour.
  *
- * The GUI's contrast reports (docs/notes/theme-followups.md): UiService.PublishThemeReport
- * keeps the last report per theme, keyed by the file's version (a hash of its JSON, as the
- * daemon's theme.File.Version); theme save waits up to 1.5 s for the report on the file it
- * wrote and prints it, and theme check prints the latest.
+ * The GUI's contrast reports: UiService.PublishThemeReport keeps the last report per
+ * theme, keyed by the file's version (a hash of its JSON, as the daemon's
+ * theme.File.Version); theme save waits up to 1.5 s for the report on the file it wrote
+ * and prints it, and theme check prints the latest.
  */
 import { createHash } from "node:crypto";
 import type { MessageInitShape } from "@bufbuild/protobuf";
@@ -437,10 +436,10 @@ export class MockThemes {
   /**
    * What theme save does after the write when it runs from a thread, like the daemon's
    * showThemeCard: the card (applied when --apply, or when the slot already had it; its
-   * Undo what the slot showed just before: another theme, or the version this save replaced,
-   * docs/notes/theme-fuzz-daemon.md) and, when the save changed what the slot shows
-   * (another theme, or new colours: `was` is the file before), the "<name> applied to
-   * <scheme>" toast with Undo and Edit, which a window on the Themes page skips.
+   * Undo what the slot showed just before: another theme, or the version this save replaced)
+   * and, when the save changed what the slot shows (another theme, or new colours: `was` is
+   * the file before), the "<name> applied to <scheme>" toast with Undo and Edit, which a
+   * window on the Themes page skips.
    */
   private fromThread(threadId: string, t: MockUserTheme, apply: boolean, before: string, was: MockUserTheme | undefined, previousVersion: string): void {
     const applied = apply || before === t.id;

@@ -10,7 +10,7 @@ import { useThreadStore } from "@/stores/thread";
 const THREAD_KEY = "thread:";
 
 /**
- * Whom a File tab's HTML page acts for, and what it may do (docs/notes/page-ownership-gui.md).
+ * Whom a File tab's HTML page acts for, and what it may do.
  *
  * The daemon decides (the grant's `page`, FilePreview.page). An untrusted page gets nothing,
  * whichever thread owns it. A trusted one gets the whole bridge, and acts for the tab's own

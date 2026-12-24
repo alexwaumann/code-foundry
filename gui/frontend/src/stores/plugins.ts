@@ -2,7 +2,7 @@
  * Plugins as the daemon reports them (the EventService plugin source: a snapshot on every
  * connect, then each changed plugin, removals and availability epochs). Any plugin event
  * re-lists commands, since plugin surfaces are available exactly when their show
- * commands are (docs/notes/plugins-2-surfaces.md, "Show commands").
+ * commands are.
  */
 import { create } from "zustand";
 import { pluginDirs, type PluginDirsView, type PluginEventView, type PluginSurfaceView, type PluginView } from "@/api/plugin";

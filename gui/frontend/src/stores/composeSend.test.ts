@@ -21,9 +21,9 @@ const { setShellMode } = await import("./shellView");
 const { useThreadsStore } = await import("./threads");
 
 /**
- * Sending from a compose tab in the window shell (docs/notes/shell-review-fixes-gui.md): the tab the
- * send names is the composer that sent, never what has the focus when an await returns; a like
- * draft's send names it too; a draft whose tab went is ended once its thread exists.
+ * Sending from a compose tab in the window shell: the tab the send names is the composer that sent,
+ * never what has the focus when an await returns; a like draft's send names it too; a draft whose
+ * tab went is ended once its thread exists.
  */
 
 const DEFAULTS = { model: "m", effort: "e" };

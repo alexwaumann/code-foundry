@@ -4,11 +4,10 @@ import { CF, mockPost, mockUrl, resetMock } from "./fixtures";
 import { nativePages } from "./page-port";
 
 /**
- * A page check (code-foundry page.check; docs/notes/page-self-check.md) in a real browser
- * against the mock: the shot page renders a page in a card's frame and its report, marked on
- * <html>, has the page's script error with where it was, and the call the app refused. How a
- * report is collected and when a page has settled are unit-tested (src/lib/pageCheck.test.ts),
- * the daemon and the host in Go.
+ * A page check (code-foundry page.check) in a real browser against the mock: the shot page
+ * renders a page in a card's frame and its report, marked on <html>, has the page's script
+ * error with where it was, and the call the app refused. How a report is collected and when a
+ * page has settled are unit-tested (src/lib/pageCheck.test.ts), the daemon and the host in Go.
  */
 
 const PAGE = `${CF}/docs/check-broken.html`;

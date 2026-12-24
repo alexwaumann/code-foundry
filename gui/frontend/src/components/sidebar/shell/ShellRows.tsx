@@ -38,15 +38,15 @@ import { JumpHint } from "../JumpHint";
 import { HIDDEN_UNDER_JUMP } from "../jumpHints";
 
 /**
- * The shell sidebar's rows (docs/notes/shell-model.md, "Sidebar"; docs/notes/shell-16-sidebar.md):
- * the thread row's three lines, a Needs you row, a composer draft, and the Needs you and Active
- * headers (the footers' look, SidebarRow's SectionHeaderBar) with the scope button; the
- * Snoozed and Archived rows keep the classic one line (SingleLineLabel) and drag as the others do.
+ * The shell sidebar's rows: the thread row's three lines, a Needs you row, a composer draft, and
+ * the Needs you and Active headers (the footers' look, SidebarRow's SectionHeaderBar) with the
+ * scope button; the Snoozed and Archived rows keep the classic one line (SingleLineLabel) and drag
+ * as the others do.
  */
 
 /**
- * A thread row's fill: in the multi-selection (docs/notes/sidebar-bulk-select.md) the theme's accent
- * tint, which the open thread's neutral step never is; the open thread's; else the hover's.
+ * A thread row's fill: in the multi-selection the theme's accent tint, which the open thread's
+ * neutral step never is; the open thread's; else the hover's.
  */
 function threadFill(selected: boolean, picked: boolean): string {
   if (picked) return "bg-cf-accent-surface text-cf-sidebar-foreground";
@@ -69,7 +69,7 @@ function RowJumpHint({ n, selected, picked }: { n: number | null; selected: bool
 function rowClass(selected: boolean, cursor: boolean, draft = false, picked = false): string {
   return cn(
     "group/row relative flex h-full cursor-default flex-col rounded-md px-2 py-1 text-body-sm select-none",
-    // A draft keeps a light amber tint at all times, stronger on hover and when selected (docs/notes/shell-model.md, "Drafts").
+    // A draft keeps a light amber tint at all times, stronger on hover and when selected.
     draft ? (selected ? "bg-cf-warning/20 text-cf-sidebar-foreground" : "bg-cf-warning-surface text-cf-sidebar-foreground/90 hover:bg-cf-warning/15") : threadFill(selected, picked),
     cursor && "group-focus:ring-1 group-focus:ring-cf-focus group-focus:ring-inset",
   );
@@ -217,10 +217,10 @@ function AskKind({ id }: { id: string }) {
 const WORKING = statusBadge({ kind: "working", detail: "", at: null });
 
 /**
- * A lead that works on under a worker's question it passed up to the user (busyUnderPassUp,
- * docs/notes/pass-up-question.md): the working circle before what it asks, as a snoozed thread
- * that works shows it before its countdown. Its word is for screen readers only, as on any row;
- * nothing while the question is not passed up or the lead is not working.
+ * A lead that works on under a worker's question it passed up to the user (busyUnderPassUp):
+ * the working circle before what it asks, as a snoozed thread that works shows it before its
+ * countdown. Its word is for screen readers only, as on any row; nothing while the question is
+ * not passed up or the lead is not working.
  */
 function AskWorking({ id }: { id: string }) {
   const on = useThreadsStore((s) => s.byId[id]?.busyUnderPassUp === true);
@@ -254,9 +254,8 @@ function LineBody({ icon: Icon, text }: { icon: LucideIcon | null; text: string 
 const lineClass = "flex h-4 min-w-0 cursor-pointer items-center gap-1.5 rounded-sm text-caption text-cf-sidebar-foreground/90 hover:text-cf-sidebar-foreground";
 
 /**
- * One open request under a Needs you row (docs/notes/needs-you-line-items.md): hovering shows the
- * card of that request, a click opens the popup on it. The text is cut to one line; the card
- * has it whole, so no tooltip.
+ * One open request under a Needs you row: hovering shows the card of that request, a click opens
+ * the popup on it. The text is cut to one line; the card has it whole, so no tooltip.
  */
 function RequestLineView({ id, anchor, line }: { id: string; anchor: string; line: RequestLine }) {
   const lineAnchor = `${anchor}#${line.requestId}`;
@@ -408,10 +407,10 @@ export const ShellThreadRowView = memo(function ShellThreadRowView({ row, select
 
 /**
  * A Snoozed or Archived row: the classic one line (the quiet name and the time on the right), and
- * a drag source like every thread row (docs/notes/preview-tabs-2-row-drag.md). A snoozed thread
- * drags as an active one does; an archived one, living in no space, drops in the grid and onto a
- * space tab only while its tab is open (shell/drag/threadSource.ts). A drop never unarchives or
- * unsnoozes. A click opens the thread as before.
+ * a drag source like every thread row. A snoozed thread drags as an active one does; an archived
+ * one, living in no space, drops in the grid and onto a space tab only while its tab is open
+ * (shell/drag/threadSource.ts). A drop never unarchives or unsnoozes. A click opens the thread as
+ * before.
  */
 export const ShellQuietRowView = memo(function ShellQuietRowView({ row, selected, cursor, jump = null, onActivate }: RowProps<ShellThreadRow>) {
   const id = row.threadId;
@@ -483,11 +482,11 @@ function DraftPlaceLabel({ draftId }: { draftId: string }) {
 }
 
 /**
- * A composer draft under Active, on a light amber tint, with a thread row's lines
- * (docs/notes/shell-model.md, "Drafts"): line 1 the place its thread will start in and Discard on
- * hover; then its label as the title, or "Untitled draft" muted while it has none; then, where a
- * thread row shows its branch, a pencil and "Draft". A click focuses its tab or opens it in the
- * focused pane (onActivate: composer.draft.open).
+ * A composer draft under Active, on a light amber tint, with a thread row's lines: line 1 the
+ * place its thread will start in and Discard on hover; then its label as the title, or "Untitled
+ * draft" muted while it has none; then, where a thread row shows its branch, a pencil and
+ * "Draft". A click focuses its tab or opens it in the focused pane (onActivate:
+ * composer.draft.open).
  */
 export const DraftRowView = memo(function DraftRowView({ row, selected, cursor, onActivate }: RowProps<DraftRow>) {
   return (

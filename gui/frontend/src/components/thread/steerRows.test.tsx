@@ -8,8 +8,8 @@ import { structOf, useThreadStore } from "@/stores/thread";
 import { ThreadContext } from "./context";
 import { TimelineRowView } from "./rows";
 
-// A steered turn's rows (docs/notes/steer-segments.md): a header per stretch with its
-// length, the gutter's total, and a message's caption by what became of it.
+// A steered turn's rows: a header per stretch with its length, the gutter's total,
+// and a message's caption by what became of it.
 
 afterEach(() => {
   cleanup();

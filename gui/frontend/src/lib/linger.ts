@@ -4,8 +4,7 @@ import { useEffect, useState } from "react";
  * `value`, held true for `ms` after it turns false; with `ms` 0 it follows `value` at once.
  * The thread pane's live turn header uses it: the thread's status (EventService) can say
  * idle a moment before the turn_end arrives on the Watch, and the header should turn into
- * the finished one in place rather than vanish and come back
- * (docs/notes/thread-fold-3-header.md).
+ * the finished one in place rather than vanish and come back.
  */
 export function useLinger(value: boolean, ms: number): boolean {
   const [held, setHeld] = useState(value);

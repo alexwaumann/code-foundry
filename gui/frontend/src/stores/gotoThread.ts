@@ -1,6 +1,6 @@
 /**
- * Go to Thread's presentation and its hand-off (thread.goto; docs/notes/palette-go-to-thread.md).
- * The page is a page of the command palette (components/palette/GotoThread.tsx).
+ * Go to Thread's presentation and its hand-off (thread.goto). The page is a page of the command
+ * palette (components/palette/GotoThread.tsx).
  */
 import type { GotoThreadCandidate } from "@/lib/gotoThread";
 import { inSidebar } from "@/lib/inSidebar";

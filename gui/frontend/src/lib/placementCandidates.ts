@@ -1,11 +1,11 @@
 /**
- * Which branches a new thread's Create might refuse for a set (api/placement.ts,
- * docs/notes/thread-project-set.md), from what the projects store already knows: a
- * project's main checkout on the branch, or a linked worktree whose folder is the branch's
- * (the daemon's default path ends in the branch with "/" as "-") with another HEAD (made
- * for the branch, then switched away). Only these are asked of the daemon, which has the
- * real rule and the refusal's words; the signature changes when what made a branch a
- * candidate does, so a switch back asks again. Pure.
+ * Which branches a new thread's Create might refuse for a set (api/placement.ts), from
+ * what the projects store already knows: a project's main checkout on the branch, or a
+ * linked worktree whose folder is the branch's (the daemon's default path ends in the
+ * branch with "/" as "-") with another HEAD (made for the branch, then switched away).
+ * Only these are asked of the daemon, which has the real rule and the refusal's words; the
+ * signature changes when what made a branch a candidate does, so a switch back asks again.
+ * Pure.
  */
 import { basename } from "./path";
 

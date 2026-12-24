@@ -1,8 +1,8 @@
 /*
- * The in-thread find (docs/notes/search-2-thread-find.md): every match tinted, the current
- * one solid, painted with the CSS Custom Highlight API like the cite layer's ranges
- * (cite/cite.css), whose overlay is the fallback where ::highlight is missing. The match
- * map's ticks sit along the list's scrollbar edge.
+ * The in-thread find: every match tinted, the current one solid, painted with the CSS
+ * Custom Highlight API like the cite layer's ranges (cite/cite.css), whose overlay is the
+ * fallback where ::highlight is missing. The match map's ticks sit along the list's
+ * scrollbar edge.
  */
 ::highlight(cf-find) {
   background-color: color-mix(in oklab, var(--cf-warning) 26%, transparent);

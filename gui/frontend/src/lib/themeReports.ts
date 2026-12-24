@@ -1,13 +1,13 @@
 /**
  * Keeps the daemon's copy of the contrast report on each user theme current
- * (UiService.PublishThemeReport; docs/notes/theme-followups.md). The daemon derives no
- * colour, so `theme save` waits for this report on the file it wrote and prints it, and
- * `theme check` prints the latest. Each user theme the daemon's list carries (with its
- * file version) is resolved and measured once per version; new reports go out after a
- * short debounce (a burst of saves sends once), and every report goes again on each
- * (re)connect, so a restarted daemon has them. The stale pins need what each pin was made
- * against: that basis is carried from version to version (carryPinBasis) and kept in
- * localStorage, so it survives a relaunch and every window computes the same.
+ * (UiService.PublishThemeReport). The daemon derives no colour, so `theme save` waits for
+ * this report on the file it wrote and prints it, and `theme check` prints the latest.
+ * Each user theme the daemon's list carries (with its file version) is resolved and
+ * measured once per version; new reports go out after a short debounce (a burst of saves
+ * sends once), and every report goes again on each (re)connect, so a restarted daemon has
+ * them. The stale pins need what each pin was made against: that basis is carried from
+ * version to version (carryPinBasis) and kept in localStorage, so it survives a relaunch
+ * and every window computes the same.
  */
 import { isOutdatedDaemon } from "@/api/errors";
 import { isUnreachable } from "@/api/stream";

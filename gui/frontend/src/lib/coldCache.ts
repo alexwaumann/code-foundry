@@ -4,8 +4,7 @@ import { threadBadge } from "./thread";
 import { fmtTok, fmtUsd } from "./usage";
 
 /**
- * The cold-cache note of a thread's composer
- * (docs/notes/rendered-threads-cold-cache.md): once the conversation's prompt cache has
+ * The cold-cache note of a thread's composer: once the conversation's prompt cache has
  * expired, the next message re-reads the whole context at the cache-write rate.
  */
 

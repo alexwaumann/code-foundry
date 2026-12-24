@@ -1,6 +1,6 @@
 /**
- * The shell's sidebar sections (docs/notes/shell-model.md, "Sidebar"; docs/notes/shell-16-sidebar.md):
- * Needs you, Active, then the Working, Snoozed and Archived footers as today (lib/tree.ts).
+ * The shell's sidebar sections: Needs you, Active, then the Working, Snoozed and Archived footers as
+ * today (lib/tree.ts).
  *
  * - **Needs you** lists only actionable asks: the user's own threads (never a thread another
  *   thread created: those are `hidden`) blocked until the user acts (lib/thread.ts
@@ -9,7 +9,7 @@
  *   listed there is not also listed under Active, whatever its pin. A thread that calls without
  *   blocking (ListThread.nudge: woken from a snooze, a notification or bell, an API error at the
  *   prompt, another attention reason) is never under Needs you and counts in
- *   none of its numbers (docs/notes/shell-25c-keys-drafts.md).
+ *   none of its numbers.
  * - **Active** lists the current space's live threads in today's order: pinned, then failed and
  *   interrupted ones, then finished turns, then idle ones. The space's composer drafts come right
  *   below the pinned threads, and the threads that call without blocking (unpinned) right below
@@ -115,8 +115,8 @@ function byRecent<T extends ListThread>(list: readonly T[], at: (t: T) => number
 
 /**
  * Whether a thread waits on the user with an actionable ask and would be listed under Needs you in some scope. A
- * snoozed one does too: a message from another thread started it and the snooze holds underneath
- * (docs/notes/snooze-holds-archive-refuses.md); it is listed here and not under Snoozed until the ask is answered.
+ * snoozed one does too: a message from another thread started it and the snooze holds underneath; it is listed
+ * here and not under Snoozed until the ask is answered.
  */
 function waitsOnUser(t: ListThread): boolean {
   return t.hidden !== true && t.archivedAtMs === null && t.group === "prompt" && t.nudge !== true;
@@ -133,9 +133,9 @@ function needsOf<T extends ShellListThread>(waiting: readonly T[], opts: Pick<Sh
 }
 
 /**
- * The Needs you list (docs/notes/shell-17-needs-you.md): its thread ids in order, collapsed or
- * not, in the scope in force (the top bar's control and cmd+shift+a); `any` is whether some
- * thread in any space waits on the user (the section and the control show while one does).
+ * The Needs you list: its thread ids in order, collapsed or not, in the scope in force (the
+ * top bar's control and cmd+shift+a); `any` is whether some thread in any space waits on the
+ * user (the section and the control show while one does).
  */
 export function needsList(threads: readonly ShellListThread[], opts: Pick<ShellListOptions, "needsScope" | "currentSpaceId">): { ids: string[]; any: boolean } {
   const waiting = threads.filter(waitsOnUser);
@@ -240,8 +240,7 @@ function inFooter(row: ShellRow): boolean {
  * thread row, drafts and headers skipped. On the collapsed rail (`rail`) only the Needs you and
  * Active icons are on screen, so the footers' rows (in cards behind their section icons) are not
  * walked; the rail is drawn with every section open (listRows.ts `expandAll`), and so are its rows
- * here. The one source for the jump and for the numbers the sidebar shows while cmd is held
- * (docs/notes/sidebar-jump-numbers.md).
+ * here. The one source for the jump and for the numbers the sidebar shows while cmd is held.
  */
 export function jumpOrder(rows: readonly ShellRow[], rail = false): string[] {
   return rows.flatMap((r) => (r.kind === "thread" && !(rail && inFooter(r)) ? [r.threadId] : []));

@@ -12,12 +12,11 @@ function promptKey(p: SentPromptView): string {
 }
 
 /**
- * The palette's previous prompts (composer.history without a focused composer;
- * docs/notes/prompt-history-2-picker.md): the input filters, the scope toggle sits in the
- * input row (This thread with a thread on screen, else Project or All), rows as in the
- * composer's card. Enter puts the prompt in the window's composer (stores/promptHistory
- * insertFromPalette), cmd+Enter shows it in its thread, cmd+C copies it, cmd+S cycles
- * the scope.
+ * The palette's previous prompts (composer.history without a focused composer): the input
+ * filters, the scope toggle sits in the input row (This thread with a thread on screen,
+ * else Project or All), rows as in the composer's card. Enter puts the prompt in the
+ * window's composer (stores/promptHistory insertFromPalette), cmd+Enter shows it in its
+ * thread, cmd+C copies it, cmd+S cycles the scope.
  */
 export function PromptsPicker({ close }: { close: () => void }) {
   // What the window showed when the palette opened.

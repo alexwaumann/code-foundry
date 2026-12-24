@@ -3,10 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ThreadView } from "@/api/threads";
 import { layoutOf, pane, row, seedLayout, space, tab } from "@/test/shellLayout";
 
-// The "+" of a thread pane's header row under Panes and Single (PanePlusMenu threadPane;
-// docs/notes/shell-model.md, "A thread pane's header"): named "Open", the thread's surfaces at
-// the top level, New thread beside under Panes, none under Single. A strip's "+" is
-// linkedTabs.test.tsx's and plusPlugins.test.tsx's.
+// The "+" of a thread pane's header row under Panes and Single (PanePlusMenu threadPane):
+// named "Open", the thread's surfaces at the top level, New thread beside under Panes, none
+// under Single. A strip's "+" is linkedTabs.test.tsx's and plusPlugins.test.tsx's.
 const runs: { name: string; args: Record<string, string> }[] = [];
 const runCommandForResult = vi.hoisted(() => vi.fn());
 vi.mock("@/stores/commands", async (orig) => ({ ...(await orig<typeof import("@/stores/commands")>()), runCommandForResult }));

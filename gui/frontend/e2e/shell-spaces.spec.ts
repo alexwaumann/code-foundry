@@ -2,13 +2,13 @@ import { expect, test, type Page } from "@playwright/test";
 import { appPath, CF, invocations, mockPost, mockUrl, resetMock, threadsOpenAsTabs } from "./fixtures";
 
 /**
- * The top bar and spaces in the window shell (docs/notes/shell-15-spaces.md), against the mock's
- * layout seeded per test. What only a browser shows: a tab and a pane dragged onto a space tab by
- * the pointer, the space tab marked under it and the drop landing in that space; back and forward
- * through the focus across spaces by the keymap's chords (cmd+[, cmd+], ctrl+cmd+n); and the top
- * bar as the window's drag band that still takes clicks on its controls. Which command each
- * control runs, the counts, the glyphs and the remove dialog's outcomes are vitest's
- * (components/shell/TopBar.test.tsx, shell/spaces.test.ts, stores/focusHistory.test.ts).
+ * The top bar and spaces in the window shell, against the mock's layout seeded per test. What
+ * only a browser shows: a tab and a pane dragged onto a space tab by the pointer, the space tab
+ * marked under it and the drop landing in that space; back and forward through the focus across
+ * spaces by the keymap's chords (cmd+[, cmd+], ctrl+cmd+n); and the top bar as the window's drag
+ * band that still takes clicks on its controls. Which command each control runs, the counts, the
+ * glyphs and the remove dialog's outcomes are vitest's (components/shell/TopBar.test.tsx,
+ * shell/spaces.test.ts, stores/focusHistory.test.ts).
  */
 
 type Tab = Record<string, unknown> & { id: string };

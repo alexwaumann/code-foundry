@@ -205,8 +205,8 @@ export function ThreadComposer({
     void loadBuiltinCommands();
   }, []);
 
-  // The thread's cite layer inserts citations at the prompt's caret (docs/notes/citations.md),
-  // the file finder an @ file (⌘⏎).
+  // The thread's cite layer inserts citations at the prompt's caret, the file finder an @ file
+  // (⌘⏎).
   useEffect(
     () =>
       registerCiteTarget(draftKey, {
@@ -301,7 +301,7 @@ export function ThreadComposer({
   // to something else meanwhile.
   const rootRef = useRef<HTMLDivElement>(null);
   const focusedAtSend = useRef(false);
-  // The mic (docs/notes/dictation-4-gui.md): phrases land at the prompt's caret.
+  // The mic: phrases land at the prompt's caret.
   const dictation = useComposerDictation({
     draftKey,
     rootRef,
@@ -352,7 +352,7 @@ export function ThreadComposer({
   const editorEmpty = text.trim() === "" && !hasAttachments;
   const docked = pending.length > 0;
   // Previous prompts: Up in the empty prompt (no tags, attachments or open card) opens it,
-  // in This thread (docs/notes/prompt-history-2-picker.md).
+  // in This thread.
   const historySource = useMemo(() => ({ threadId }), [threadId]);
   const picker = usePromptPicker({
     draftKey,

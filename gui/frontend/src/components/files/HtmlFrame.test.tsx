@@ -444,7 +444,7 @@ describe("HtmlFrame", () => {
   });
 });
 
-describe("HtmlFrame: where the reader left the page (docs/notes/pages-tab-polish.md)", () => {
+describe("HtmlFrame: where the reader left the page", () => {
   const KEY = pageScrollKey("tab", "thread:s-1", "/Users/me/page.html");
   afterEach(resetPageScroll);
 

@@ -1,11 +1,10 @@
 /**
- * The live worker card's title line, kept in sight at the top of the thread's scroll area
- * (docs/notes/worker-card-under-header.md). The thread pane draws it (WorkerPin.tsx) in a
- * track that runs from the card's title line to the list's end, as `position: sticky`: it
- * sits exactly over the card's own title while the card is in view, and the browser stops
- * it 8px below the top edge (--wpin-top) once the card's title would go above that, so the hand-off has no frame of lag in
- * either direction. What is decided here is only how it looks there: whether it is pinned
- * (the chevron, a button that opens the lines) and how round its bottom corners are.
+ * The live worker card's title line, kept in sight at the top of the thread's scroll area. The thread pane draws it
+ * (WorkerPin.tsx) in a track that runs from the card's title line to the list's end, as `position: sticky`: it sits
+ * exactly over the card's own title while the card is in view, and the browser stops it 8px below the top edge
+ * (--wpin-top) once the card's title would go above that, so the hand-off has no frame of lag in either direction. What is
+ * decided here is only how it looks there: whether it is pinned (the chevron, a button that opens the lines) and how round
+ * its bottom corners are.
  */
 import type { TimelineRow, WorkersRow } from "./threadTimeline";
 import { isLive } from "./workerRuns";

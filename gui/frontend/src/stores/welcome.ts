@@ -1,12 +1,11 @@
 /**
- * The first-run welcome on the home composer (docs/notes/welcome-composer.md). With zero
- * projects (the projects store loaded and empty) the No project composer says "Welcome to
- * Code Foundry" and its prompt is prefilled, never sent, with the tutorial prompt naming
- * the page the daemon places at every start (HealthService.Version's welcome_page,
- * docs/notes/welcome-page.md). The prefill happens once per window and only into an empty
- * draft, so a draft the user typed is never replaced and one they cleared stays clear.
- * When the first project arrives, a prefilled prompt the user left untouched is cleared
- * (they did not write it); an edited one stays.
+ * The first-run welcome on the home composer. With zero projects (the projects store
+ * loaded and empty) the No project composer says "Welcome to Code Foundry" and its prompt
+ * is prefilled, never sent, with the tutorial prompt naming the page the daemon places at
+ * every start (HealthService.Version's welcome_page). The prefill happens once per window
+ * and only into an empty draft, so a draft the user typed is never replaced and one they
+ * cleared stays clear. When the first project arrives, a prefilled prompt the user left
+ * untouched is cleared (they did not write it); an edited one stays.
  */
 import { create } from "zustand";
 import { welcomePage } from "@/api/health";
@@ -16,7 +15,7 @@ import { useProjectsStore } from "./projects";
 
 /**
  * The tutorial prompt for the placed page at `page`. The wording is measured: without
- * "and walk me through it" the thread shows an inline card instead (welcome-page.md).
+ * "and walk me through it" the thread shows an inline card instead.
  */
 export function welcomePrompt(page: string): string {
   return `I just installed Code Foundry and have no projects yet. This is the welcome tutorial: open the page ${page} in a tab beside this conversation and walk me through it.`;

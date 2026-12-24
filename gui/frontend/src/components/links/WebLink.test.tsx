@@ -18,7 +18,7 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-/** A picked item runs once the menu has closed (docs/notes/testing-gotchas.md). */
+/** A picked item runs once the menu has closed. */
 const settle = () => new Promise((r) => setTimeout(r, 0));
 
 function entries(menu: HTMLElement): string[] {

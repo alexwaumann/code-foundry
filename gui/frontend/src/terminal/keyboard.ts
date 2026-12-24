@@ -5,8 +5,7 @@
  * xterm.js implements neither the kitty keyboard protocol nor xterm's modifyOtherKeys, so
  * it sends "\r" for shift+enter and Claude Code submits the prompt. The daemon's
  * libghostty emulator tracks both modes and its snapshots replay them (`CSI = flags ; 1 u`,
- * `CSI > 4 ; 2 m`), so observing the same sequences here mirrors its state. See
- * docs/notes/terminal-shift-enter.md.
+ * `CSI > 4 ; 2 m`), so observing the same sequences here mirrors its state.
  */
 
 /** Kitty "disambiguate escape codes" flag (progressive enhancement bit 0). */

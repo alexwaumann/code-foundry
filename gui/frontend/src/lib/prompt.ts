@@ -14,19 +14,16 @@
  *   pr     [#123](cf-pr://owner/repo/123)  a GitHub pull request
  *   cite   [Assistant quote](cf-cite://c0123456789ab)
  *          text quoted from one of Claude's answers, by the id of its body in the draft
- *          (lib/citation.ts; docs/notes/citations.md)
+ *          (lib/citation.ts)
  *
  * The editor (components/compose/PromptEditor.tsx) parses the string into its document
  * and serializes it back on every edit; on send, projectPrompt turns each token into what
  * Claude gets: `[Image: <name>; ref=<staged path>]` (`[PDF: …]` for a PDF), `/<skill>`, `@cf-file://…` (the
- * daemon resolves that to the thread's worktree; docs/notes/composer-tags-1-daemon.md; a
- * line stays as `#L24`, which Claude Code's @ mention reads),
- * `[Thread "<name>" (id <id>)]` (the daemon adds where to read that thread, its
- * transcript; docs/notes/composer-thread-pr-tags.md), `owner/repo#123`, or a citation's
- * link or numbered reference (for regions and multiple citations). Skill, file and
- * pull request labels are derived from the URL, never read back from the token; a
- * thread's label is the one thing a token carries (the name when it was inserted). Pure
- * functions only.
+ * daemon resolves that to the thread's worktree; a line stays as `#L24`, which Claude Code's @ mention
+ * reads), `[Thread "<name>" (id <id>)]` (the daemon adds where to read that thread, its transcript),
+ * `owner/repo#123`, or a citation's link or numbered reference (for regions and multiple citations). Skill,
+ * file and pull request labels are derived from the URL, never read back from the token; a thread's label
+ * is the one thing a token carries (the name when it was inserted). Pure functions only.
  */
 
 import { CITE_LABEL, citeLink, citeToken, type CitationBody } from "./citation";

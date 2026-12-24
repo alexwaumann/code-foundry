@@ -1,6 +1,6 @@
 /**
- * The mock daemon's layout (docs/notes/shell-10-layout-slice.md): LayoutService, the layout event
- * source, and seeds that give the GUI and e2e any tree they need.
+ * The mock daemon's layout: LayoutService, the layout event source, and seeds that give the GUI
+ * and e2e any tree they need.
  *
  * The state and its ops are internal/layout, ported file by file in mock/layoutcore and pinned
  * to the same cases (internal/layout/testdata, mock/layout.test.ts): placement, a thread's

@@ -2,7 +2,7 @@
  * Action terminals the user pressed Stop on (GUI-only state; the daemon does not record
  * who killed a terminal). The status line reads "Stopping…" until the run exits, then
  * "Stopped" for a 129 (SIGHUP) or 137 (SIGKILL after the daemon's grace period) exit,
- * rather than a red "Exited with code N". See docs/notes/actions-2-gui.md.
+ * rather than a red "Exited with code N".
  */
 import { create } from "zustand";
 import { useTerminalsStore } from "./terminals";

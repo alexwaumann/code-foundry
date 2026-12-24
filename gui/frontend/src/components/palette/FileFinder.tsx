@@ -121,12 +121,11 @@ function Hints({ note }: { note?: string }) {
 }
 
 /**
- * The file finder (file.find, cmd+P, and file.find.text, cmd+shift+P;
- * docs/notes/file-finder-2-gui.md, file-search-5-text-mode.md): the palette's chrome over a
- * thread's checkouts, in two modes. Files finds a file by name; Text (TextFinder) finds
- * lines of the files' text, in the thread search dialog's wider shape. Tab or the switch in
- * the header changes the mode and keeps the typed query; the Text mode's toggles and the
- * files its preview read last as long as the finder is open.
+ * The file finder (file.find, cmd+P, and file.find.text, cmd+shift+P): the palette's chrome
+ * over a thread's checkouts, in two modes. Files finds a file by name; Text (TextFinder)
+ * finds lines of the files' text, in the thread search dialog's wider shape. Tab or the
+ * switch in the header changes the mode and keeps the typed query; the Text mode's toggles
+ * and the files its preview read last as long as the finder is open.
  */
 export function FileFinder({ threadId, search, searchText, readFile }: { threadId: string; search?: FindFilesFn; searchText?: SearchTextFn; readFile?: ReadFileFn }) {
   const mode = useUiStore((s) => s.palette.fileMode ?? "files");

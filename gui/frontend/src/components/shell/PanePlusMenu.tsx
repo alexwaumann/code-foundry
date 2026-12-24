@@ -40,12 +40,11 @@ const GENERAL: readonly GeneralItem[] = [
 ];
 
 /**
- * A thread pane's general items (docs/notes/shell-model.md, "A thread pane's header"): nothing
- * opens as a tab in that pane, so New thread is New thread beside under Panes (a composer in a
- * new pane on its right; cmd+n is not that, so no chord) and is left out under Single (one thread
- * pane per space: New thread would only replace this pane's thread, which cmd+n and the sidebar do).
- * Also left out in the pane of the space's empty composer: a space has one, so it would only be
- * focused where it is.
+ * A thread pane's general items: nothing opens as a tab in that pane, so New thread is New thread
+ * beside under Panes (a composer in a new pane on its right; cmd+n is not that, so no chord) and is
+ * left out under Single (one thread pane per space: New thread would only replace this pane's
+ * thread, which cmd+n and the sidebar do). Also left out in the pane of the space's empty composer:
+ * a space has one, so it would only be focused where it is.
  */
 function threadPaneGeneral(mode: ThreadsOpenAs, emptyComposer: boolean): readonly GeneralItem[] {
   return GENERAL.flatMap((g): GeneralItem[] => {
@@ -66,7 +65,7 @@ function useActiveThread(paneId: string): string {
 /**
  * Whether the pane can take a tab other than a terminal (shell/drag/room.ts paneTakesAnyTab): a
  * pane of terminals with no room to grow to a pane's minimum cannot, and its "+" lists only
- * terminals (docs/notes/shell-model.md, "A pane's +"). Before the grid has measured, it can.
+ * terminals. Before the grid has measured, it can.
  */
 function useTakesAnyTab(paneId: string, spaceId: string): boolean {
   const w = useShellViewStore((s) => s.frame?.w ?? 0);
@@ -146,16 +145,14 @@ function useGeneral(paneId: string, threadPane: boolean): readonly GeneralItem[]
 }
 
 /**
- * A pane's "+" (docs/notes/shell-model.md, "Structure"): a menu of surfaces after the strip's
- * last tab. With a thread's tab active, first a submenu of that thread's surfaces (the header's
- * Open ▸ items, its plugin surfaces among them); then New thread, Terminal (a free one), Pull
- * Requests and Projects; then, under a Plugins label, each plugin surface of no thread that can
- * show here (components/shell/PluginSurfaceItems.tsx). The choice
- * opens in this pane (`--pane`), except a linked surface already open, which is focused where it
- * is (shell/linked.ts). Under Terminal, the running terminals that have no tab (a classic bottom
- * panel's shells): a pick gives one a tab here. In a pane of terminals that has no room for
- * anything else, only Terminal (and the untabbed ones), no plugin surface. Keyboard: Enter or Space opens it,
- * arrows move, right opens the submenu.
+ * A pane's "+": a menu of surfaces after the strip's last tab. With a thread's tab active, first a submenu of
+ * that thread's surfaces (the header's Open ▸ items, its plugin surfaces among them); then New thread,
+ * Terminal (a free one), Pull Requests and Projects; then, under a Plugins label, each plugin surface of no
+ * thread that can show here (components/shell/PluginSurfaceItems.tsx). The choice opens in this pane
+ * (`--pane`), except a linked surface already open, which is focused where it is (shell/linked.ts). Under
+ * Terminal, the running terminals that have no tab (a classic bottom panel's shells): a pick gives one a tab
+ * here. In a pane of terminals that has no room for anything else, only Terminal (and the untabbed ones), no
+ * plugin surface. Keyboard: Enter or Space opens it, arrows move, right opens the submenu.
  *
  * `threadPane`: the "+" of a thread pane's header row under Panes and Single
  * (ThreadPaneHeader.tsx), where nothing it lists opens as a tab in that pane. It is named "Open",

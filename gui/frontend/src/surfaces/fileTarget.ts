@@ -1,8 +1,7 @@
 /**
- * The File surface's tabs (docs/notes/file-viewer-3-tabs.md). One tab per file: a tab's id
- * comes from the params that name the file, not from the rest (the line to show), so opening
- * the same file again finds its tab and openTab (shell/host.ts) hands it the new params.
- * Pure.
+ * The File surface's tabs. One tab per file: a tab's id comes from the params that name the
+ * file, not from the rest (the line to show), so opening the same file again finds its tab
+ * and openTab (shell/host.ts) hands it the new params. Pure.
  */
 import { tabId, type Tab } from "@/shell/host";
 import { fileName, resolvePath } from "@/lib/filePath";

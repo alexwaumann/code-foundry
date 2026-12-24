@@ -1,9 +1,9 @@
 /**
- * The Text mode's preview, the parts that are not components
- * (docs/notes/file-search-5-text-mode.md): whether the read file can show the selected
- * match or the row's own line stands in for it, and painting the query's matches on the
- * code @pierre/diffs renders (every match tinted, the selected one solid) with the Custom
- * Highlight API under the preview's own names, so they never fight a File tab's find.
+ * The Text mode's preview, the parts that are not components: whether the read file can
+ * show the selected match or the row's own line stands in for it, and painting the
+ * query's matches on the code @pierre/diffs renders (every match tinted, the selected one
+ * solid) with the Custom Highlight API under the preview's own names, so they never fight
+ * a File tab's find.
  */
 import { DIFFS_TAG_NAME } from "@pierre/diffs";
 import type { TextLineView } from "@/api/textSearch";

@@ -1,8 +1,8 @@
 /*
- * Citations (docs/notes/citations.md): the ranges the cite layer paints over an answer
- * without touching its DOM. cf-cite-held: the selection kept while the comment field
- * has the keyboard (a lighter selection tint). cf-cite-mark: a cited quote (the chip's
- * amber, underlined). The overlay is the fallback where ::highlight is missing.
+ * Citations: the ranges the cite layer paints over an answer without touching its DOM.
+ * cf-cite-held: the selection kept while the comment field has the keyboard (a lighter
+ * selection tint). cf-cite-mark: a cited quote (the chip's amber, underlined). The
+ * overlay is the fallback where ::highlight is missing.
  */
 ::highlight(cf-cite-held) {
   background-color: color-mix(in oklab, var(--cf-info) 18%, transparent);

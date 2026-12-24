@@ -110,8 +110,7 @@ function openingState(now: number) {
 }
 
 /**
- * The cross-thread search dialog (search.open, cmd+shift+f;
- * docs/notes/search-4-find-dialog.md, search-6-agent-gui.md): a page of the palette's
+ * The cross-thread search dialog (search.open, cmd+shift+f): a page of the palette's
  * chrome, wider, with a query field over the current mode's body. Two modes, Agent search
  * (the default) and Find; Tab in the field switches and keeps the query, and the last one
  * used is remembered. Remounted on every open: reopened within RESTORE_MS it shows what it

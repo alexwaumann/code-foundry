@@ -2,7 +2,6 @@
  * The pane grid's draggables (dnd-kit): any tab, active or not, a whole pane by the empty
  * part of its strip, and a sidebar row's thread. A press on a tab is the tab's (dnd-kit lets the innermost draggable take
  * a pointer down), so the strip's own drag starts only from its free space.
- * See docs/notes/shell-14-drag.md.
  */
 import { useMemo } from "react";
 import { useDraggable, type DraggableSyntheticListeners } from "@dnd-kit/core";
@@ -48,10 +47,10 @@ export function usePaneDrag(paneId: string): ShellDraggable {
 }
 
 /**
- * A sidebar row's thread, in any section (docs/notes/shell-16-sidebar.md): into the grid when it
- * lives in the current space (an archived one with no tab open lives in none, so it drops in any),
- * onto a space tab whatever its space (ShellDnd and shell/drag/threadSource.ts decide). No drag
- * while the row's name is being edited: a press in the field selects text.
+ * A sidebar row's thread, in any section: into the grid when it lives in the current space (an
+ * archived one with no tab open lives in none, so it drops in any), onto a space tab whatever its
+ * space (ShellDnd and shell/drag/threadSource.ts decide). No drag while the row's name is being
+ * edited: a press in the field selects text.
  */
 export function useThreadDrag(threadId: string): ShellDraggable {
   const archived = useThreadsStore((s) => (s.byId[threadId]?.archivedAtMs ?? null) !== null);

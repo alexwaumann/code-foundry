@@ -2,11 +2,11 @@ import { createContext, type FocusEvent, type PointerEvent, useContext, useSyncE
 
 /**
  * Which turn the pointer is over and which one holds the keyboard focus, in a thread's
- * timeline (docs/notes/turn-gutter.md): an older turn's gutter shows only then. A turn's
- * rows are separate rows of the virtualized list, so no CSS :hover spans them; the list
- * marks each row with its turn (`data-turn`, lib/threadTimeline rowTurns) and reports
- * pointer and focus moves here. One store per list; a gutter subscribes to whether its
- * own turn is active, so a move re-renders only the two gutters it changes.
+ * timeline: an older turn's gutter shows only then. A turn's rows are separate rows of
+ * the virtualized list, so no CSS :hover spans them; the list marks each row with its
+ * turn (`data-turn`, lib/threadTimeline rowTurns) and reports pointer and focus moves
+ * here. One store per list; a gutter subscribes to whether its own turn is active, so a
+ * move re-renders only the two gutters it changes.
  */
 export interface TurnActivity {
   /** The turn the pointer is over; "" for none. */

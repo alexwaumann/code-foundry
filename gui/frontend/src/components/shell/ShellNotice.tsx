@@ -78,8 +78,8 @@ export const NEWER_LAYOUT_TEXT = "This layout was saved by a newer version of Co
 /**
  * One quiet line under the pane grid when a newer build wrote the stored layout
  * (LayoutState.newerBuild): the daemon left it on disk as it was and works on what this build
- * understands of it in memory, so the user's changes to it last until the daemon stops
- * (docs/notes/shell-review-fixes-daemon.md, 7). Nothing is wrong with what is shown; no action.
+ * understands of it in memory, so the user's changes to it last until the daemon stops. Nothing
+ * is wrong with what is shown; no action.
  */
 export function NewerLayoutLine() {
   const newer = useLayoutStore((s) => s.newerBuild);

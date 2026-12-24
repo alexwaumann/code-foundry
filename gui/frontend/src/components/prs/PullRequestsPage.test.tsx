@@ -19,11 +19,10 @@ const { PREFETCH_DWELL_MS } = await import("@/stores/prefetch");
 const { PullRequestsPage } = await import("./PullRequestsPage");
 
 /**
- * The Pull Requests page (docs/notes/prs-inbox-2-gui.md, prs-page-2-gui.md), with the sidebar's
- * dashboard watch, against the mock's dashboard (src/test/prWorld.ts). A gh event is
- * applied the way the stream applies it (applyGhEvent). e2e/prs.spec.ts keeps the list
- * keeping focus while a row opens in a tab, the charts under a real pointer, and
- * the cmd+shift+d chord and ShowView intent.
+ * The Pull Requests page, with the sidebar's dashboard watch, against the mock's dashboard
+ * (src/test/prWorld.ts). A gh event is applied the way the stream applies it (applyGhEvent).
+ * e2e/prs.spec.ts keeps the list keeping focus while a row opens in a tab, the charts under a
+ * real pointer, and the cmd+shift+d chord and ShowView intent.
  */
 
 let world: ReturnType<typeof seedPrWorld>;

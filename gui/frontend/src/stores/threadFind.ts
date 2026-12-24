@@ -1,9 +1,9 @@
 /**
- * The in-thread find bar's state (docs/notes/search-2-thread-find.md), per thread: the
- * query, the current match and what the bar asks of the view. The matches come from the
- * thread's items (lib/threadFind findMatches), so a match in a part of the thread that is
- * not rendered still counts; the thread's find layer (components/thread/find/FindLayer)
- * picks the first current match, scrolls to it and paints what is on screen.
+ * The in-thread find bar's state, per thread: the query, the current match and what the
+ * bar asks of the view. The matches come from the thread's items (lib/threadFind
+ * findMatches), so a match in a part of the thread that is not rendered still counts; the
+ * thread's find layer (components/thread/find/FindLayer) picks the first current match,
+ * scrolls to it and paints what is on screen.
  *
  * A session lives while its thread is in the content pane: leaving the thread forgets it
  * (holdThreadPane, from ThreadPane's WatchedThread), a visit to one of its subagent runs

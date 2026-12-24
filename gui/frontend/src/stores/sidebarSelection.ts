@@ -1,8 +1,8 @@
 /**
- * The sidebar's multi-selection of thread rows (docs/notes/sidebar-bulk-select.md): window-local
- * UI state, never stored or sent. The rules are lib/sidebarSelection.ts; the expanded list's
- * ThreadListbox writes the shown order (pruning what left) and routes cmd- and shift-clicks here;
- * a row reads only whether it is selected; the bulk menu and a drag read the selection in order.
+ * The sidebar's multi-selection of thread rows: window-local UI state, never stored or sent. The
+ * rules are lib/sidebarSelection.ts; the expanded list's ThreadListbox writes the shown order
+ * (pruning what left) and routes cmd- and shift-clicks here; a row reads only whether it is
+ * selected; the bulk menu and a drag read the selection in order.
  */
 import { useEffect } from "react";
 import { create } from "zustand";

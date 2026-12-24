@@ -1,8 +1,7 @@
 /**
- * The Find dialog's pure parts (search.open; docs/notes/search-4-find-dialog.md): the
- * query's terms as the daemon reads them, the list's rows from a search's answer, moving
- * the selection, matching a whole message again for the preview, and the query the
- * thread's find bar takes over.
+ * The Find dialog's pure parts (search.open): the query's terms as the daemon reads
+ * them, the list's rows from a search's answer, moving the selection, matching a whole
+ * message again for the preview, and the query the thread's find bar takes over.
  */
 import type { SearchGroupView, SearchHitView, SearchNameView, SearchResultView, SearchSpeakerView, TextRange } from "@/api/threadSearch";
 import { caseSensitive, matchOffsets } from "./threadFind";

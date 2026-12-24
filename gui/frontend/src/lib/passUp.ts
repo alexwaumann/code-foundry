@@ -1,9 +1,9 @@
 /**
- * A worker's question or permission prompt its lead passed up to the user
- * (docs/notes/pass-up-question.md, docs/notes/pass-up-permission.md): to the user it is the
- * lead's, so it sits where the lead's own do (Needs you, the hover card, the popup, the docked
- * card), with the worker's name in the title (a question) or the line under it (a permission
- * prompt, whose title says what it wants to do), and one line saying it was passed up. Pure.
+ * A worker's question or permission prompt its lead passed up to the user: to the user it is
+ * the lead's, so it sits where the lead's own do (Needs you, the hover card, the popup, the
+ * docked card), with the worker's name in the title (a question) or the line under it (a
+ * permission prompt, whose title says what it wants to do), and one line saying it was passed
+ * up. Pure.
  */
 import type { PassedUpView } from "@/api/thread";
 import type { WorkerNow } from "@/lib/workerRuns";

@@ -28,9 +28,9 @@ vi.mock("@/lib/clipboard", () => ({ copyText: () => Promise.resolve() }));
 vi.mock("@/api/layout", async (orig) => (await import("@/test/fakeLayout")).fakeLayoutApi(await orig()));
 
 /**
- * The thread info card's groups (docs/notes/thread-info-card.md) over the mock's
- * thread-info scenarios (src/test/threadInfoWorld.ts). What only a browser shows (the card
- * stepping aside at 1280px, menus under their rows, hover colours, the wheel) stays in
+ * The thread info card's groups over the mock's thread-info scenarios
+ * (src/test/threadInfoWorld.ts). What only a browser shows (the card stepping aside at
+ * 1280px, menus under their rows, hover colours, the wheel) stays in
  * e2e/thread-info.spec.ts.
  */
 

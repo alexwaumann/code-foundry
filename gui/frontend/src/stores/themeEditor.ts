@@ -1,9 +1,9 @@
 /**
- * The Themes page's editor (theme.edit, docs/notes/theme-editor.md): one of the user's
- * themes as a draft, its base colours and pins (overrides), and what the inspector shows.
- * Page state only, like the picker's preview: the gallery paints the draft, the window
- * keeps its theme until Save writes the file (theme.save, with `apply` for "Use as my …
- * theme now"). Leaving with unsaved changes asks first (leaveEditor).
+ * The Themes page's editor (theme.edit): one of the user's themes as a draft, its base
+ * colours and pins (overrides), and what the inspector shows. Page state only, like the
+ * picker's preview: the gallery paints the draft, the window keeps its theme until Save
+ * writes the file (theme.save, with `apply` for "Use as my … theme now"). Leaving with
+ * unsaved changes asks first (leaveEditor).
  *
  * Pins and staleness: a pin is an absolute value. When a pin is made (or the editor opens
  * a file) the slot's derived value is recorded as its basis; a pin whose slot derives

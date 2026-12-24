@@ -21,8 +21,8 @@ const WAIT_MS = 10_000;
 
 /**
  * Reply on a Board card: the task as a quote chip in Ember's composer, the same chip a result
- * card's Reply makes (item 5), and the keyboard there. When Ember's chat is not on screen it
- * opens first, and the chip goes in once its composer is there (BoardReplyLanding).
+ * card's Reply makes, and the keyboard there. When Ember's chat is not on screen it opens
+ * first, and the chip goes in once its composer is there (BoardReplyLanding).
  */
 export function replyFromBoard(task: Pick<EmberTaskView, "id" | "parentId" | "title">): void {
   const threadId = emberThreadOf(useThreadsStore.getState());

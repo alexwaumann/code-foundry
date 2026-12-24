@@ -2,9 +2,9 @@ import { expect, test, type Page } from "@playwright/test";
 import { mockPost, openApp, resetMock } from "./fixtures";
 
 /**
- * Settings → Plugins (docs/notes/plugins-page-redesign.md) against the mock's plugins and
- * fixture registry. Only what needs a browser: groups, rows, the switch, menus, search and
- * Update all are unit-tested in src/components/plugin/settings/PluginsPage.test.tsx.
+ * Settings → Plugins against the mock's plugins and fixture registry. Only what needs a
+ * browser: groups, rows, the switch, menus, search and Update all are unit-tested in
+ * src/components/plugin/settings/PluginsPage.test.tsx.
  */
 
 test.beforeEach(async () => {

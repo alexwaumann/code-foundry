@@ -2,13 +2,12 @@ import { expect, test, type Page } from "@playwright/test";
 import { openApp, openProjectPage, resetMock } from "./fixtures";
 
 /**
- * Ignored files to include, in the GUI (docs/notes/file-search-2-includes-gui.md), for what
- * only the whole app shows: the project page's add field taking the keyboard inside the
- * page's listbox (its keys stay the field's), and the suggestions popover drawn over the
- * page below the field and inside the window. cmd+Enter in the finder through the real
- * keymap is e2e/file-finder.spec.ts's. The lists, restore, `none`, the
- * errors, the suggestions' contents and which call runs with which args are vitest's
- * (src/components/includes/, src/lib/includePatterns.test.ts).
+ * Ignored files to include, in the GUI, for what only the whole app shows: the project
+ * page's add field taking the keyboard inside the page's listbox (its keys stay the
+ * field's), and the suggestions popover drawn over the page below the field and inside the
+ * window. cmd+Enter in the finder through the real keymap is e2e/file-finder.spec.ts's. The
+ * lists, restore, `none`, the errors, the suggestions' contents and which call runs with
+ * which args are vitest's (src/components/includes/, src/lib/includePatterns.test.ts).
  */
 
 const search = (page: Page) => page.getByTestId("project-search");

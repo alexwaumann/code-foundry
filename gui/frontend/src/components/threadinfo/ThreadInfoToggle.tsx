@@ -7,8 +7,8 @@ import { roomFor, useCardRoom, useThreadInfoOpen } from "@/stores/threadInfoOver
 /**
  * Button for view.thread-info in the thread header's actions: pressed while the card shows,
  * inline beside the conversation or, without room for it, as the overlay. On a narrow pane
- * with the overlay hidden it is not pressed, the thread's own choice notwithstanding
- * (docs/notes/thread-info-overlay.md). Per thread: it shows this thread's state. Headers drag the window, so `no-drag`.
+ * with the overlay hidden it is not pressed, the thread's own choice notwithstanding. Per thread: it shows this
+ * thread's state. Headers drag the window, so `no-drag`.
  */
 export function ThreadInfoToggle() {
   const { threadId } = useThreadCtx();

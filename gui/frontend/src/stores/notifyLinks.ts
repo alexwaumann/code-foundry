@@ -1,7 +1,7 @@
 /**
- * Where a daemon notification's button leads (UiIntent.Notify.link, docs/notes/memory-page.md):
- * "<kind>:<target>". A registry, not a switch: a new kind is one entry. A link this window
- * does not know gets no button.
+ * Where a daemon notification's button leads (UiIntent.Notify.link): "<kind>:<target>". A
+ * registry, not a switch: a new kind is one entry. A link this window does not know gets no
+ * button.
  */
 import { undoFromLink } from "./themeCards";
 import { editTheme } from "./themePicker";

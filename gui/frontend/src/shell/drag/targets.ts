@@ -1,9 +1,9 @@
 /**
- * Where a dragged tab or pane would land (docs/notes/shell-model.md, "Structure"): a pure
- * function from the pointer and the drawn frame to one drop target. Everything is in layout px
- * from the pane grid's top left, as `Frame` is (shell/geometry). The drag layer
- * (components/shell/ShellDnd.tsx) measures the strips, calls this on every move and turns the
- * target into one `tab.move` or `pane.move` on release (drop.ts).
+ * Where a dragged tab or pane would land: a pure function from the pointer and the drawn frame
+ * to one drop target. Everything is in layout px from the pane grid's top left, as `Frame` is
+ * (shell/geometry). The drag layer (components/shell/ShellDnd.tsx) measures the strips, calls
+ * this on every move and turns the target into one `tab.move` or `pane.move` on release
+ * (drop.ts).
  *
  * Zones, in order of precedence where they overlap:
  *   1. The grid's outer edges: a band `OUTER_IN` px inside the grid and `OUTER_OUT` px outside
@@ -15,17 +15,15 @@
  *      and bottom edges.
  *   4. Anything else (a gutter, outside the bands): no target.
  *
- * Only drops whose result fits are offered (docs/notes/shell-model.md, "Room for panes";
- * `room.ts`): an outer edge whose result would not fit is no band (the pane under it answers); a
- * pane edge whose split would not fit is no zone, and its part of the body adds to the pane like
- * the middle; a pane that the dragged tabs would raise past the room (a pane of terminals) is no
- * target at all, its strip and middle included. The scene's `tree` is what this is computed on;
- * without one every drop fits.
+ * Only drops whose result fits are offered (`room.ts`): an outer edge whose result would not fit
+ * is no band (the pane under it answers); a pane edge whose split would not fit is no zone, and
+ * its part of the body adds to the pane like the middle; a pane that the dragged tabs would
+ * raise past the room (a pane of terminals) is no target at all, its strip and middle included.
+ * The scene's `tree` is what this is computed on; without one every drop fits.
  *
  * Under Threads open as Panes or Single (`scene.modes`) a thread pane's middle and row take only a
  * thread (which replaces its thread) or a thread pane, and under Single a thread is offered no
- * edge: it would replace the space's one thread pane's thread anyway (docs/notes/threads-open-as-2-gui.md).
- * See docs/notes/shell-14-drag.md and docs/notes/shell-25f-sizes.md.
+ * edge: it would replace the space's one thread pane's thread anyway.
  */
 import type { Frame, GeoNode, Rect } from "@/shell/geometry/types";
 import { dropFits } from "./room";
@@ -34,8 +32,8 @@ export type Edge = "left" | "right" | "top" | "bottom";
 
 /**
  * What is dragged: one tab (from its pane), a whole pane by its strip, or a sidebar row's thread
- * whose tab is not open in the space (docs/notes/shell-16-sidebar.md; an open one drags as its tab).
- * `archived`: the row's thread is archived, so it lives in no space (shell/drag/threadSource.ts).
+ * whose tab is not open in the space (an open one drags as its tab). `archived`: the row's thread is
+ * archived, so it lives in no space (shell/drag/threadSource.ts).
  */
 export type DragSource = { kind: "tab"; tab: string; pane: string } | { kind: "pane"; pane: string } | { kind: "thread"; thread: string; archived?: boolean };
 
@@ -72,8 +70,8 @@ export interface DragScene {
 }
 
 /**
- * The space under Threads open as Panes or Single (docs/notes/threads-open-as-2-gui.md): a thread
- * pane holds one thread (or composer) and nothing else, and under Single a space has one.
+ * The space under Threads open as Panes or Single: a thread pane holds one thread (or composer)
+ * and nothing else, and under Single a space has one.
  */
 export interface SceneModes {
   mode: "panes" | "single";
@@ -93,7 +91,7 @@ export function threadLikeSource(scene: Pick<DragScene, "modes">, source: DragSo
 /**
  * Whether a pane's middle or strip takes the source under the scene's mode: a thread pane takes no
  * other tab and no pane of them (the daemon would only move them out again); a thread takes any
- * pane (on a thread pane it replaces its thread, on another it opens beside it, docs/notes/shell-model.md).
+ * pane (on a thread pane it replaces its thread, on another it opens beside it).
  */
 function joinOffered(scene: DragScene, source: DragSource, pane: string): boolean {
   const m = scene.modes;
@@ -117,7 +115,7 @@ export const OUTER_IN = 10;
 export const OUTER_OUT = 24;
 /**
  * A pane's edge zone: this share of its body, at most this many px. A third each way leaves the
- * middle third (at least) for "add to this pane" (docs/notes/shell-25a-test-feedback.md).
+ * middle third (at least) for "add to this pane".
  */
 export const EDGE_SHARE = 1 / 3;
 export const EDGE_MAX = { w: 320, h: 260 };

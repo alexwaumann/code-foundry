@@ -1,10 +1,10 @@
 /**
- * The app's Tailwind theme for pages (docs/notes/page-library.md), read from index.css at
- * build time so a page's utility names are the app's without a second copy: the
- * `@theme inline` block (bg-cf-*, the shadcn names, the radius scale) and the type roles
- * (`@utility text-body`, …). vite.pagelib.config.ts puts them in /cf/v1/ui.css and in
- * /cf/v1/tailwind.js's runtime theme; the values are var()s of the slots /cf/v1/theme.css sets.
- * The dark variant stays Tailwind's (prefers-color-scheme): a frame's scheme is the app's.
+ * The app's Tailwind theme for pages, read from index.css at build time so a page's utility
+ * names are the app's without a second copy: the `@theme inline` block (bg-cf-*, the shadcn
+ * names, the radius scale) and the type roles (`@utility text-body`, …). vite.pagelib.config.ts
+ * puts them in /cf/v1/ui.css and in /cf/v1/tailwind.js's runtime theme; the values are var()s
+ * of the slots /cf/v1/theme.css sets. The dark variant stays Tailwind's (prefers-color-scheme):
+ * a frame's scheme is the app's.
  */
 
 /** The body of the `{` at open, and the index after its matching `}`. */

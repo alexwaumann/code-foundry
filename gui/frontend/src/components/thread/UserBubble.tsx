@@ -191,18 +191,15 @@ function Dot({ children }: { children: string }) {
  * refer to as tiles above it, and the time under it. `steer`: a message sent while the
  * turn ran (lib/threadTimeline): a smaller bubble inside the turn, "steered · +3m 10s · 14:12"
  * under it (`readAfter`: how far into the turn Claude read it, "" when unknown).
- * `delivery` (docs/notes/steer-segments.md): "queued" while Claude has not read it, "unsent"
- * when it never did: the smaller bubble with a dotted border, dimmed, captioned "queued ·
- * 14:12" or "not sent · 14:12" (DeliveryWord), wherever it sits. With `foldKey`,
- * long text folds (MessageFold), in a steer or queued message too: where it sits does not
- * make a long paste any shorter. Without, it shows whole (the search preview, the theme gallery).
- * With `foldKey` (a message in a timeline) and any text, a Copy sits just left of the time
- * or caption, shown while the bubble or that line is hovered (thread.css `.u-meta`,
- * docs/notes/copy-prompt.md); it copies the whole message as plain text (promptCopyText),
- * a folded one's too. With `messageId` (the user's own message in a timeline), a queued one
- * has Cancel and a not sent one Re-send and Cancel at the row's left (MessageActions,
- * docs/notes/cancel-queued-messages.md), and no Copy while it has them: Cancel hands the
- * text back to the composer, and a hidden Copy's slot would leave a gap before the caption.
+ * `delivery`: "queued" while Claude has not read it, "unsent" when it never did: the smaller bubble with a dotted
+ * border, dimmed, captioned "queued · 14:12" or "not sent · 14:12" (DeliveryWord), wherever it sits. With
+ * `foldKey`, long text folds (MessageFold), in a steer or queued message too: where it sits does not make a long
+ * paste any shorter. Without, it shows whole (the search preview, the theme gallery). With `foldKey` (a message in
+ * a timeline) and any text, a Copy sits just left of the time or caption, shown while the bubble or that line is
+ * hovered (thread.css `.u-meta`); it copies the whole message as plain text (promptCopyText), a folded one's too.
+ * With `messageId` (the user's own message in a timeline), a queued one has Cancel and a not sent one Re-send and
+ * Cancel at the row's left (MessageActions), and no Copy while it has them: Cancel hands the text back to the
+ * composer, and a hidden Copy's slot would leave a gap before the caption.
  */
 export const UserBubble = memo(function UserBubble({
   text,

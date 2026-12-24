@@ -1,13 +1,12 @@
 /**
- * The plugin registries in the mock daemon (docs/notes/plugins-7-registry.md): the
- * fixture registry listing gh-actions and test-watcher 0.1.0 (their entries in
- * github.com/alexwaumann/code-foundry-plugins pull requests #1 and #2), the releases of
- * their repositories, and PluginService.Browse. plugins.registries is empty by default,
- * as in the daemon; the mock's settings configure the fixture registry explicitly
- * (mock/settings.ts), and clearing the setting shows Browse with no registry. An install
- * reports its steps as install_progress events a few hundred milliseconds apart, like a
- * real download; what it installs, and the rules for it, are the store's
- * (mock/pluginStore.ts).
+ * The plugin registries in the mock daemon: the fixture registry listing gh-actions and
+ * test-watcher 0.1.0 (their entries in github.com/alexwaumann/code-foundry-plugins pull
+ * requests #1 and #2), the releases of their repositories, and PluginService.Browse.
+ * plugins.registries is empty by default, as in the daemon; the mock's settings
+ * configure the fixture registry explicitly (mock/settings.ts), and clearing the setting
+ * shows Browse with no registry. An install reports its steps as install_progress events
+ * a few hundred milliseconds apart, like a real download; what it installs, and the
+ * rules for it, are the store's (mock/pluginStore.ts).
  */
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
@@ -39,7 +38,7 @@ export const FIXTURE_REGISTRY = "https://github.com/alexwaumann/code-foundry-plu
  * A second registry, on loopback, that nothing configures by default: it lists acme-data
  * 1.3.0 (installed 1.2.0 from Acme's own registry, so Browse says where it came from and
  * offers nothing) and a test-watcher 0.2.0 that the fixture registry shadows when it comes
- * first (docs/notes/plugins-browse-offer.md).
+ * first.
  */
 export const LOOPBACK_REGISTRY = "http://127.0.0.1:8765/index.json";
 

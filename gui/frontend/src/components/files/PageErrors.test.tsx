@@ -10,10 +10,10 @@ import { PageErrors } from "./PageErrors";
 vi.mock("@/api/command", async (orig) => ({ ...(await orig<typeof import("@/api/command")>()), ...(await import("@/test/daemonFakes")).commandFakes }));
 
 /**
- * A page's errors on its strip (docs/notes/bridge-fix-c-gui.md): the count, the popover's
- * rows (latest first, a repeat counted), and Ask Claude filling the thread's composer
- * without sending. Which answers count is bridgeHost.test.ts's; the frame reload that
- * clears them stays in e2e/bridge.spec.ts.
+ * A page's errors on its strip: the count, the popover's rows (latest first, a repeat
+ * counted), and Ask Claude filling the thread's composer without sending. Which answers
+ * count is bridgeHost.test.ts's; the frame reload that clears them stays in
+ * e2e/bridge.spec.ts.
  */
 
 const PAGE = "Bridge check (~/.code-foundry/pages/bridge.html)";

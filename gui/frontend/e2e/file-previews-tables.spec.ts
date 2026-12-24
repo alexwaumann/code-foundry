@@ -3,10 +3,10 @@ import { CF, openApp, resetMock, threadsOpenAsTabs } from "./fixtures";
 import { openThread } from "./shell";
 
 /**
- * The CSV, JSON and JSON Lines previews (docs/notes/file-previews-3-tables.md). Parsing,
- * sorting, the tree's keys, the meta and Copy contents are vitest's (previews/data/*.test.ts,
- * previews/DataPreviews.test.tsx); this file keeps what only a browser shows: rows
- * virtualized over a 1 MiB file, and the sticky header and gutter while scrolling both ways.
+ * The CSV, JSON and JSON Lines previews. Parsing, sorting, the tree's keys, the meta and Copy
+ * contents are vitest's (previews/data/*.test.ts, previews/DataPreviews.test.tsx); this file
+ * keeps what only a browser shows: rows virtualized over a 1 MiB file, and the sticky header
+ * and gutter while scrolling both ways.
  */
 
 const file = (page: Page) => page.getByTestId("file-tab");

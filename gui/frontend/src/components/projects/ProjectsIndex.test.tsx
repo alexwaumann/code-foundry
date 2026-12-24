@@ -16,10 +16,9 @@ const { useNewWorkspaceDialogStore } = await import("@/stores/workspaceActions")
 const { useWorkspaceAddProjectStore } = await import("@/stores/workspaceAddProject");
 
 /**
- * The Projects index (docs/notes/projects-redesign-1-index.md, docs/notes/projects-table-1-index.md,
- * docs/notes/projects-table-2-context-menus.md) against the mock's world (src/test/projectsWorld.ts).
- * What only a browser shows stays in e2e/projects.spec.ts: the columns narrowing with the width, and
- * a CLI terminal holding a worktree. Initialize git's result is a fake handler (fakeGitInit).
+ * The Projects index against the mock's world (src/test/projectsWorld.ts). What only a browser shows
+ * stays in e2e/projects.spec.ts: the columns narrowing with the width, and a CLI terminal holding a
+ * worktree. Initialize git's result is a fake handler (fakeGitInit).
  */
 
 const row = (key: string) => document.querySelector<HTMLElement>(`[data-nav-key="${key}"]`);

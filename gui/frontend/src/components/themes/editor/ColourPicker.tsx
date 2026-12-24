@@ -56,8 +56,8 @@ function paint(canvas: HTMLCanvasElement | null, w: number, h: number, px: (x: n
 }
 
 /**
- * The theme editor's colour picker (sketch E): a lightness × chroma plane at the current
- * hue (OKLCH; pixels outside sRGB left empty), a hue strip, an alpha strip for tints
+ * The theme editor's colour picker: a lightness × chroma plane at the current hue
+ * (OKLCH; pixels outside sRGB left empty), a hue strip, an alpha strip for tints
  * (`#rrggbbaa`), and hex, L, C, H (and A) fields. Arrow keys nudge the focused field or
  * the plane (Shift: ten times); Escape calls onEscape. Every change calls onChange with
  * the new hex; the hue survives a grey (chroma 0) because it is kept here.

@@ -31,10 +31,10 @@ const READY_STATES = new Set(["clean", "has_hooks", "unstable"]);
 type Input = Pick<PullRequestView, "draft" | "mergeable" | "mergeState" | "checks" | "review" | "reviewRequests" | "latestReviews" | "reviewRequestsTotal" | "latestReviewsTotal">;
 
 /**
- * One status for a pull request the viewer authored, the worst that applies
- * (docs/notes/prs-inbox-2-gui.md): Conflicts, CI failing, Changes requested, Behind base,
- * Blocked, Draft, Awaiting review · N, No reviewers, CI running, Ready to merge; "Open"
- * when none does (GitHub has not computed the merge state yet).
+ * One status for a pull request the viewer authored, the worst that applies: Conflicts,
+ * CI failing, Changes requested, Behind base, Blocked, Draft, Awaiting review · N, No
+ * reviewers, CI running, Ready to merge; "Open" when none does (GitHub has not computed
+ * the merge state yet).
  *
  * Blocked is for a block nothing below explains: GitHub reports BLOCKED for a draft, a
  * missing required review and required checks still running too, and those read better

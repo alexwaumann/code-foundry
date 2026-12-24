@@ -7,8 +7,8 @@ function thread(id: string, over: Partial<ThreadView> = {}): ThreadView {
   return { id, createdAtMs: 10, status: "idle", state: "connected", archivedAtMs: null, snoozedUntilMs: null, usage: [], ...over } as ThreadView;
 }
 
-// docs/notes/plugins-6-thread-terminal.md: a plugin's own threads stay in byId (its thread
-// node shows them) but out of `order`, which every list of the user's threads reads.
+// A plugin's own threads stay in byId (its thread node shows them) but out of `order`,
+// which every list of the user's threads reads.
 describe("owned threads", () => {
   const mine = thread("s-mine", { createdAtMs: 1 });
   const plugin = thread("s-plugin", { createdAtMs: 2, owner: "plugin:hello", status: "attention" });
@@ -25,7 +25,7 @@ describe("owned threads", () => {
     expect(isOwned(mine)).toBe(false);
   });
 
-  // docs/notes/ember-1-primitives.md: a resident thread is kept out of every user list too.
+  // A resident thread is kept out of every user list too.
   it("keeps a resident thread out of order, attention and running counts", () => {
     const ember = thread("s-ember", { createdAtMs: 4, resident: "ember", epoch: 2, status: "attention" });
     const working = thread("s-ember-busy", { createdAtMs: 5, resident: "scout", status: "busy" });

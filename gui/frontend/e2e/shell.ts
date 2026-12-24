@@ -2,10 +2,10 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import { appPath, mockUrl } from "./fixtures";
 
 /**
- * Helpers for specs that reach a surface through the window shell (docs/notes/shell-model.md):
- * seeding the mock's layout, opening a thread's tab, a page's tab, a surface linked to a thread,
- * and finding panes and tabs. The classic side and bottom panels these specs once opened are gone
- * (docs/notes/shell-21-remove-classic.md). The shell-*.spec.ts files keep their own seeds.
+ * Helpers for specs that reach a surface through the window shell: seeding the mock's layout,
+ * opening a thread's tab, a page's tab, a surface linked to a thread, and finding panes and tabs.
+ * The classic side and bottom panels these specs once opened are gone. The shell-*.spec.ts files
+ * keep their own seeds.
  */
 
 /** A layout node in internal/layout's JSON (mock/layout.ts Node). */

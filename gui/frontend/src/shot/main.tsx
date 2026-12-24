@@ -1,15 +1,15 @@
 /**
- * The shot page (docs/notes/plugin-surface-shot-page.md): one plugin surface alone at the
- * window's width, drawn by a plugin tab's own body (PluginSurfaceBody) in the theme as
- * last published, with no app chrome. A request comes from the URL
- * (`?plugin=…&surface=…&scope=…&minVersion=…`) or from window.cfShot(request), which is
- * how the Wails host (gui/shot.go) sends them. Its report marks <html>: data-shot-ready (the
- * content height) or data-shot-error ("<failure>: <reason>"), and data-shot-id; and in the
- * app it goes to the host, which snapshots the window (src/api/shot.ts).
+ * The shot page: one plugin surface alone at the window's width, drawn by a plugin tab's own
+ * body (PluginSurfaceBody) in the theme as last published, with no app chrome. A request
+ * comes from the URL (`?plugin=…&surface=…&scope=…&minVersion=…`) or from
+ * window.cfShot(request), which is how the Wails host (gui/shot.go) sends them. Its report
+ * marks <html>: data-shot-ready (the content height) or data-shot-error ("<failure>:
+ * <reason>"), and data-shot-id; and in the app it goes to the host, which snapshots the
+ * window (src/api/shot.ts).
  *
  * A request with a `page` (or `?page=<path>&thread=<id>`) is a page check instead
- * (docs/notes/page-self-check.md, pageCheckRunner.ts): its report is also data-page-check,
- * the report as JSON, and data-shot-ready is the card frame's height.
+ * (pageCheckRunner.ts): its report is also data-page-check, the report as JSON, and
+ * data-shot-ready is the card frame's height.
  */
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";

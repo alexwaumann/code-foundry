@@ -1,9 +1,9 @@
 /**
- * The frame stylesheet, as the daemon serves it (internal/theme/frame.go,
- * docs/notes/theme-css-route.md): UiService.PublishTheme keeps the last theme, and
- * GET /cf/v1/theme.css and /cf/v1/theme.json write it out, the GitHub defaults before anything
- * is published. Reads the daemon's committed frame.css and frame-defaults.json, so a page
- * in the mock's HTML preview paints as it would against the daemon.
+ * The frame stylesheet, as the daemon serves it (internal/theme/frame.go):
+ * UiService.PublishTheme keeps the last theme, and GET /cf/v1/theme.css and /cf/v1/theme.json
+ * write it out, the GitHub defaults before anything is published. Reads the daemon's committed
+ * frame.css and frame-defaults.json, so a page in the mock's HTML preview paints as it would
+ * against the daemon.
  */
 import { readFileSync } from "node:fs";
 import { goQuote } from "./invoke";

@@ -4,10 +4,10 @@ import type { PullRequestDetailView, PullRequestView } from "@/api/gh";
 import { dropToasterTimers } from "@/test/toaster";
 
 /**
- * The Pull request surface while a detail with nothing cached is on its way
- * (docs/notes/pr-open-instant.md). Detail reads wait at a gate here, as a daemon's would at
- * GitHub; the rest of the world is src/test/prWorld.ts. seed.test.ts has which rows a dashboard
- * row can fill; this is what the surface does with them, and when the diff is read ahead of the Diff button.
+ * The Pull request surface while a detail with nothing cached is on its way. Detail reads wait at a gate
+ * here, as a daemon's would at GitHub; the rest of the world is src/test/prWorld.ts. seed.test.ts has which
+ * rows a dashboard row can fill; this is what the surface does with them, and when the diff is read ahead of
+ * the Diff button.
  */
 
 const gate = vi.hoisted(() => ({

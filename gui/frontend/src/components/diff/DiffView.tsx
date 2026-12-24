@@ -285,7 +285,7 @@ function ProvidedDiff({ children, ...props }: DiffViewProps & { children: ReactN
  * The Diff surface (surfaces/diff.ts): two sources of one checkout, compared
  * file by file. The list comes from ProjectService.CompareWorktree and only the file on
  * screen is read. It is a rail beside the diff when the panel is wide and a list above it
- * when narrow. It does not take focus when it mounts. docs/notes/diff-viewer-2.md.
+ * when narrow. It does not take focus when it mounts.
  */
 export function DiffView(props: DiffViewProps) {
   const { project, worktree } = props.target;

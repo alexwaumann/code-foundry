@@ -165,10 +165,10 @@ function trimSlash(path: string): string {
 }
 
 /**
- * The folder-of-repos scan (docs/notes/workspaces-v2-6-scan.md): the folder when it is not a
- * git repository but has git repositories directly inside it, so the dialog offers to add it
- * as a workspace; null otherwise. Null too when the daemon cannot say (a path it refuses):
- * the dialog then adds the folder as before, and Register reports the error.
+ * The folder-of-repos scan: the folder when it is not a git repository but has git
+ * repositories directly inside it, so the dialog offers to add it as a workspace; null
+ * otherwise. Null too when the daemon cannot say (a path it refuses): the dialog then adds
+ * the folder as before, and Register reports the error.
  */
 export async function folderOfRepos(path: string): Promise<FolderInfoView | null> {
   try {

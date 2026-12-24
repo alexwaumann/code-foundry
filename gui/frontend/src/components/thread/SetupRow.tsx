@@ -81,14 +81,13 @@ function StepLines({ lines, now }: { lines: readonly SetupLine[]; now: number })
 }
 
 /**
- * The thread's setup in its timeline, under the first message (docs/notes/instant-threads-3-gui.md;
- * the rules are lib/threadSetup). Running: a live line in the turn header's style and a row
- * per step, once a step has taken long enough to be worth one. Failed: the rows as they
- * ended, git's text under the one that failed. Cancelled: one quiet line. Done: a fold line
- * in the finished turn header's style. Its steps open inside this row, not as rows below it
- * like a turn's work, so it keeps its place with FoldInPlaceContext, not KeepRowContext, whose
- * pass runs before the row has its new height. Nothing when there is nothing to tell, so the
- * row takes no height.
+ * The thread's setup in its timeline, under the first message (the rules are lib/threadSetup).
+ * Running: a live line in the turn header's style and a row per step, once a step has taken long
+ * enough to be worth one. Failed: the rows as they ended, git's text under the one that failed.
+ * Cancelled: one quiet line. Done: a fold line in the finished turn header's style. Its steps open
+ * inside this row, not as rows below it like a turn's work, so it keeps its place with
+ * FoldInPlaceContext, not KeepRowContext, whose pass runs before the row has its new height.
+ * Nothing when there is nothing to tell, so the row takes no height.
  */
 export const SetupRow = memo(function SetupRow({ row }: { row: Extract<TimelineRow, { type: "setup" }> }) {
   const { threadId } = useThreadCtx();

@@ -49,8 +49,8 @@ export interface MenuKit {
   /**
    * The menu is the thread's sidebar row's own, so the row is on screen and shows what an
    * item did (the pin, the row leaving for Archived, the flag going): no success toast for
-   * those (docs/notes/toast-success-rule.md). The header's menu has no such row in view (the
-   * sidebar may be hidden), so they toast from there.
+   * those. The header's menu has no such row in view (the sidebar may be hidden), so they
+   * toast from there.
    */
   rowInView: boolean;
 }

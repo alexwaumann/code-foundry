@@ -48,7 +48,7 @@ describe("useThreadActivity: timelineStrips", () => {
     expect(result.current.timelineStrips).toBe(false);
   });
 
-  it("a worker's question passed up is no turn of the lead's own: not busy, no strips (docs/notes/pass-up-question.md)", () => {
+  it("a worker's question passed up is no turn of the lead's own: not busy, no strips", () => {
     act(() => {
       useThreadStore.setState({ pending: { s: { threadId: "s", seq: 1, pending: [{ requestId: "pu-1", itemId: "q", question: true, toolName: "AskUserQuestion", summary: "From W: ?", fromThreadId: "w" }] } } });
     });
@@ -61,7 +61,7 @@ describe("useThreadActivity: timelineStrips", () => {
 });
 
 // The three cases a lead's composer (Interrupt: busy), the pill's Working segment and the live
-// turn header (working, timelineWorking) read (docs/notes/pass-up-question.md).
+// turn header (working, timelineWorking) read.
 describe("useThreadActivity: a passed-up question", () => {
   const passedUp = { requestId: "pu-1", itemId: "q", question: true, toolName: "AskUserQuestion", summary: "From W: ?", fromThreadId: "w" };
   const own = { requestId: "r", itemId: "p", question: true, toolName: "AskUserQuestion", summary: "Which?" };

@@ -8,9 +8,9 @@ import { noteNotificationArrivals, resetArrivals, startArrivals, useArrivalsStor
 import { useThreadsStore } from "./threads";
 
 /**
- * The arrivals store (docs/notes/arrival-tilt.md): what it notes from the threads and the
- * notification events, that it forgets them after TILT_MS, and that an icon's tilt carries on
- * across a re-mount and a re-render instead of starting over.
+ * The arrivals store: what it notes from the threads and the notification events, that it
+ * forgets them after TILT_MS, and that an icon's tilt carries on across a re-mount and a
+ * re-render instead of starting over.
  */
 
 const ask = (id: string, reason = "permission: Bash") => thread(id, { status: "attention", statusReason: reason });

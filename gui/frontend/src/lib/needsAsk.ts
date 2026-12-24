@@ -1,7 +1,6 @@
 /**
- * The Needs-you inbox's pure parts (docs/notes/shell-model.md, "Sidebar"; docs/notes/shell-17-needs-you.md):
- * what a hover card shows of an ask, the line of context under it, the next thread for
- * cmd+shift+a, and when a short pane draws the ask as one line above the composer.
+ * The Needs-you inbox's pure parts: what a hover card shows of an ask, the line of context under it, the
+ * next thread for cmd+shift+a, and when a short pane draws the ask as one line above the composer.
  */
 import type { ThreadItemView, ThreadPendingView, ThreadRequestView } from "@/api/thread";
 import { nextAfter } from "@/lib/tree";
@@ -99,7 +98,7 @@ export function askAsStrip({ body, dock, card, strip, showingStrip }: AskRoom): 
   return room < ASK_MIN_ROOM + (showingStrip ? ASK_HYSTERESIS : 0);
 }
 
-/** What one open request asks for, as a Needs you line shows it (docs/notes/needs-you-line-items.md). */
+/** What one open request asks for, as a Needs you line shows it. */
 export type RequestKind = "permission" | "question" | "plan";
 
 /** One line under a Needs you row: an open request's kind and its one-line summary. */
@@ -126,7 +125,7 @@ export function requestKind(p: Pick<ThreadPendingView, "question" | "toolName">)
 export function requestLine(p: ThreadPendingView): RequestLine {
   const kind = requestKind(p);
   let what = p.summary.replace(/\s+/g, " ").trim();
-  // A worker's question passed up (docs/notes/pass-up-question.md): "From <worker>: <question>" says what it is.
+  // A worker's question passed up: "From <worker>: <question>" says what it is.
   if (p.fromThreadId && what) return { requestId: p.requestId, kind, text: what };
   if (kind === "plan") what = "ready for review";
   else if (kind === "permission" && p.toolName === "Bash" && what.startsWith("Bash ")) what = what.slice(5);

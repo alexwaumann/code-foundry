@@ -1,6 +1,6 @@
 /**
- * The dictation overlay's page (docs/notes/dictate-anywhere-overlay.md): a separate Vite
- * entry the host's panel loads, with no React and none of the app's stores or CSS.
+ * The dictation overlay's page: a separate Vite entry the host's panel loads, with no
+ * React and none of the app's stores or CSS.
  */
 import { followOverlaySession, onOverlayBegin, overlayPageDone, overlayPageReady, overlayThemeVars } from "@/api/overlay";
 import { scopeColours } from "./colours";

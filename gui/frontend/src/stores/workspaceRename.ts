@@ -1,7 +1,7 @@
 /**
  * Which workspace's name is being edited in place, so any surface can start the editor: the workspace page's ⋯
  * Rename, and an index row's (it edits in place while it is the row's workspace). The project twin is
- * stores/projectRename.ts. docs/notes/projects-table-2-context-menus.md.
+ * stores/projectRename.ts.
  */
 import { create } from "zustand";
 

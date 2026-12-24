@@ -54,10 +54,10 @@ describe("markdownText", () => {
 });
 
 /**
- * The rendered text fixture the daemon shares (docs/notes/search-5-agent-daemon.md): agent
- * search stores a quote as the reply reads, and the daemon's renderedText
- * (internal/store/thread/search_render.go) must read each case as markdownText does (its Go
- * test checks the same file). scripts/renderedTextFixture.ts writes the texts.
+ * The rendered text fixture the daemon shares: agent search stores a quote as the reply
+ * reads, and the daemon's renderedText (internal/store/thread/search_render.go) must read
+ * each case as markdownText does (its Go test checks the same file).
+ * scripts/renderedTextFixture.ts writes the texts.
  */
 const shared = (JSON.parse(renderedTextFixture) as { name: string; markdown: string; text: string }[]).map((c): [string, string, string] => [
   c.name,

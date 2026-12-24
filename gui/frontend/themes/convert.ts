@@ -1,10 +1,8 @@
 /**
- * Ghostty themes -> theme files (docs/notes/theme-slots-1-engine.md). `bun run themes`
- * regenerates src/themes/catalog.json (every curated theme as a theme file: base +
- * overrides) and the daemon's copy internal/theme/catalog.json (the defaults and every
- * theme file; goCatalogJson), plus the frame stylesheet's static part and defaults
- * (internal/theme/frame.css, frame-defaults.json; themes/frame.ts); all committed.
- * `bun run themes -- --refresh` first re-copies the vendored Ghostty files from
+ * Ghostty themes -> theme files. `bun run themes` regenerates src/themes/catalog.json (every curated theme as a theme
+ * file: base + overrides) and the daemon's copy internal/theme/catalog.json (the defaults and every theme file;
+ * goCatalogJson), plus the frame stylesheet's static part and defaults (internal/theme/frame.css, frame-defaults.json;
+ * themes/frame.ts); all committed. `bun run themes -- --refresh` first re-copies the vendored Ghostty files from
  * /Applications/Ghostty.app (all but a `local` one, which Ghostty does not bundle). themes/convert.test.ts regenerates
  * in memory and fails on drift.
  *

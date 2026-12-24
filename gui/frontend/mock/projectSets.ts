@@ -1,8 +1,8 @@
 /**
- * Workspaces v2 in the mock (docs/notes/workspaces-v2-3-composer.md): a thread's derived
- * checkouts and the collision hints thread.new / thread.new-like return as warnings
- * (CreateThreadResponse.hints), computed with the GUI's own rule (src/lib/collisionHints)
- * over the mock's threads and projects. The daemon labels the other thread "<name> (<id>)".
+ * Workspaces v2 in the mock: a thread's derived checkouts and the collision hints
+ * thread.new / thread.new-like return as warnings (CreateThreadResponse.hints), computed
+ * with the GUI's own rule (src/lib/collisionHints) over the mock's threads and projects.
+ * The daemon labels the other thread "<name> (<id>)".
  */
 import { collisionHints, threadCheckouts, type HintProjects, type HintThread } from "../src/lib/collisionHints";
 

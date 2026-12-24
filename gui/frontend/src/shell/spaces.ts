@@ -1,11 +1,10 @@
 /**
- * Spaces in the top bar (docs/notes/shell-model.md, "Structure"): pure functions the top bar, its
- * dialogs and the drag layer read. A space tab shows a small glyph drawn from the space's real pane
- * layout, its name, and the count of the user's own threads in it that need them (that count is
- * lib/shellSections.ts needsBySpace, the Needs you section's own membership; which tabs show it
- * follows the section's scope, components/shell/SpaceTabs.tsx). A tab or a pane
- * dropped on a space tab moves there as the daemon's verbs move it.
- * See docs/notes/shell-15-spaces.md.
+ * Spaces in the top bar: pure functions the top bar, its dialogs and the drag layer read. A space
+ * tab shows a small glyph drawn from the space's real pane layout, its name, and the count of the
+ * user's own threads in it that need them (that count is lib/shellSections.ts needsBySpace, the
+ * Needs you section's own membership; which tabs show it follows the section's scope,
+ * components/shell/SpaceTabs.tsx). A tab or a pane dropped on a space tab moves there as the
+ * daemon's verbs move it.
  */
 import { plainRects } from "@/shell/geometry/rects";
 import type { GeoNode, Rect } from "@/shell/geometry/types";
@@ -51,16 +50,14 @@ function spaceOfSource(source: DragSource, s: Pick<LayoutState, "panes" | "tabs"
 }
 
 /**
- * What dropping a tab or a pane on a space tab runs, in order (shell-model.md, "Linked surfaces"):
- * a thread's tab moves the thread, which takes its linked tabs in its space along
- * (`thread.space.move`); any other tab moves by itself (`tab.move --space`): a linked one waits
- * there, dormant. A pane moves whole (`pane.move --space`), in one step: each thread whose tab it
- * holds moves with it and takes its other linked tabs along, so a drop never ends half moved.
- * A sidebar row's thread moves as its tab would, open or not
- * (docs/notes/shell-16-sidebar.md), but an archived one only while its tab is open: it lives in
- * no space, so a space tab takes only its open tab (docs/notes/preview-tabs-2-row-drag.md). Null
- * when the drop does nothing: its own space, an archived thread with no tab open, or a source
- * that went.
+ * What dropping a tab or a pane on a space tab runs, in order: a thread's tab moves the thread,
+ * which takes its linked tabs in its space along (`thread.space.move`); any other tab moves by
+ * itself (`tab.move --space`): a linked one waits there, dormant. A pane moves whole (`pane.move
+ * --space`), in one step: each thread whose tab it holds moves with it and takes its other linked
+ * tabs along, so a drop never ends half moved. A sidebar row's thread moves as its tab would, open
+ * or not, but an archived one only while its tab is open: it lives in no space, so a space tab
+ * takes only its open tab. Null when the drop does nothing: its own space, an archived thread with
+ * no tab open, or a source that went.
  */
 export function spaceDropCommands(source: DragSource, space: string, s: Pick<LayoutState, "panes" | "tabs" | "threads" | "defaultSpaceId">): SpaceCommand[] | null {
   if (source.kind === "thread" && livesInNoSpace(source.archived === true, openThreadTab(s, source.thread) !== undefined)) return null;

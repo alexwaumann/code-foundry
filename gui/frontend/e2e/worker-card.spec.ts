@@ -4,13 +4,13 @@ import { openRowThread } from "./shell-threads";
 import { fullScreenSurface } from "./shell-surfaces";
 
 /**
- * The worker card (docs/notes/worker-card.md, worker-card-under-header.md) over the mock's
- * lead with three workers (mock/workerCard.ts). What a component test cannot show: the card
- * updating in place in the virtualized list moves no row above it and is not remounted, a
- * frozen card folds and opens in the list, and the live card's pinned title line hands off
- * to and from the card with no jump while the list scrolls. Grouping, lines, states, the pin
- * decision and what folds the pinned line's lines are unit tested (lib/workerRuns.test.ts,
- * lib/workerPin.test.ts, components/thread/WorkerCard.test.tsx).
+ * The worker card over the mock's lead with three workers (mock/workerCard.ts). What a
+ * component test cannot show: the card updating in place in the virtualized list moves no
+ * row above it and is not remounted, a frozen card folds and opens in the list, and the live
+ * card's pinned title line hands off to and from the card with no jump while the list
+ * scrolls. Grouping, lines, states, the pin decision and what folds the pinned line's lines
+ * are unit tested (lib/workerRuns.test.ts, lib/workerPin.test.ts,
+ * components/thread/WorkerCard.test.tsx).
  */
 
 test.beforeEach(async () => {

@@ -11,10 +11,10 @@ const { MergedRow, OtherPrRow, PrTable } = await import("./PrRows");
 const { groupByRepo, otherStatus, tableItems } = await import("./pageModel");
 
 /**
- * The Pull Requests page's tables (docs/notes/prs-shrink-2-gui.md): the columns a table
- * shows at its width, in header and rows alike, and the grouped tables' repository
- * labels. Which columns fit which width is columns.test.ts; the page's sections and
- * order are PullRequestsPage.test.tsx.
+ * The Pull Requests page's tables: the columns a table shows at its width, in header
+ * and rows alike, and the grouped tables' repository labels. Which columns fit which
+ * width is columns.test.ts; the page's sections and order are
+ * PullRequestsPage.test.tsx.
  */
 
 const T0 = Date.UTC(2026, 10, 2, 12);

@@ -35,7 +35,7 @@ function useThreadSurfaces(threadId: string, spaceId: string) {
   }, [threadId, projectIds, paths, names, prs, tabs, kin]);
 }
 
-/** The threads `threadId` created that have tabs among `tabs`: their tabs name it, so its menus list them (docs/notes/linked-names-lead.md). */
+/** The threads `threadId` created that have tabs among `tabs`: their tabs name it, so its menus list them. */
 function useKin(threadId: string, tabs: readonly TabEntry[]): ReadonlySet<string> {
   const linked = useMemo(() => [...new Set(tabs.flatMap((t) => (t.thread && t.thread !== threadId && t.kind !== "thread" ? [t.thread] : [])))], [tabs, threadId]);
   const ids = useThreadsStore(useShallow((s) => linked.filter((id) => createdUnder(s.byId, id, threadId))));
@@ -83,14 +83,12 @@ function SurfaceItem({ item, kit, onPick }: { item: ThreadSurfaceItem; kit: Menu
 
 /**
  * A thread's surfaces, the items of its header's Open ▸ and of the "+" menu's thread submenu (a
- * thread pane's "+": at its top level) (docs/notes/shell-model.md): its diff of each checkout and its pull requests, each marked
- * "open" when its tab is open in the space; its plugin surfaces (scope thread or pr) whose show
- * command is available for it; then its terminal tabs there and New terminal tab.
- * The tabs of threads it created (diffs, pull requests, terminals) are listed with its own.
- * Picking an open one focuses it where it is; another opens in `pane` (the "+" menu's) or, with
- * none, by the placement rules (shell/linked.ts surfaceAction), which open a closed thread's in the
- * focused pane. `onPick` runs the action. `kit` is the menu's parts: a dropdown's (the header, the
- * "+") or a context menu's (the sidebar row).
+ * thread pane's "+": at its top level): its diff of each checkout and its pull requests, each marked "open" when its tab is open
+ * in the space; its plugin surfaces (scope thread or pr) whose show command is available for it; then its terminal tabs there
+ * and New terminal tab. The tabs of threads it created (diffs, pull requests, terminals) are listed with its own. Picking an
+ * open one focuses it where it is; another opens in `pane` (the "+" menu's) or, with none, by the placement rules
+ * (shell/linked.ts surfaceAction), which open a closed thread's in the focused pane. `onPick` runs the action. `kit` is the
+ * menu's parts: a dropdown's (the header, the "+") or a context menu's (the sidebar row).
  */
 export function ThreadSurfaceItems({
   threadId,

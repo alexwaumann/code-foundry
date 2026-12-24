@@ -4,11 +4,11 @@ import { openShellApp, paneNode, paneOf, rowNode, seedLayout, threadTab } from "
 import { diffTab, keyboardPane, stripTabs } from "./shell-surfaces";
 
 /**
- * The owner's keys and sidebar changes (docs/notes/shell-25c-keys-drafts.md), what only a browser
- * shows: cmd+shift+t through the keymap brings back the tab cmd+w closed with the keyboard in it,
- * from the pane or a thread's prompt; cmd+t where no thread is focused opens a free terminal with
- * the keyboard in it. Where a reopened tab goes is Go's (internal/layout testdata/ops
- * reopen_closed-*), which sections a thread is in vitest's (lib/shellSections.test.ts).
+ * The owner's keys and sidebar changes, what only a browser shows: cmd+shift+t through the keymap
+ * brings back the tab cmd+w closed with the keyboard in it, from the pane or a thread's prompt;
+ * cmd+t where no thread is focused opens a free terminal with the keyboard in it. Where a
+ * reopened tab goes is Go's (internal/layout testdata/ops reopen_closed-*), which sections a
+ * thread is in vitest's (lib/shellSections.test.ts).
  */
 
 const prs = { id: "t-prs", kind: "prs", title: "Pull Requests" };

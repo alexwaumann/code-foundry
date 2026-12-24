@@ -46,12 +46,11 @@ function useBoxMetrics(box: React.RefObject<HTMLDivElement | null>, watch: boole
 }
 
 /**
- * A thread's tab with its quick terminal (docs/notes/shell-model.md, "Terminals"): the
- * conversation and composer, and under them, while it is open, the thread's quick terminal. It
- * pushes the content up while the composer and CHAT_MIN of conversation still fit above it, and
- * overlays the bottom of the pane when they do not. Its open state and height are the thread's,
- * in the layout (terminal.quick). It is attached only while open under its thread's active tab:
- * the pane mounts only the active tab.
+ * A thread's tab with its quick terminal: the conversation and composer, and under them, while
+ * it is open, the thread's quick terminal. It pushes the content up while the composer and
+ * CHAT_MIN of conversation still fit above it, and overlays the bottom of the pane when they do
+ * not. Its open state and height are the thread's, in the layout (terminal.quick). It is
+ * attached only while open under its thread's active tab: the pane mounts only the active tab.
  */
 export function ThreadWithQuick({ threadId, children }: { threadId: string; children: ReactNode }) {
   const quick = useThreadLayout(threadId)?.quick ?? null;

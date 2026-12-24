@@ -13,14 +13,13 @@ import { useLayoutStore, type TabEntry } from "@/stores/layout";
 import { ThreadDot } from "./ThreadDot";
 
 /**
- * The quiet row under a linked tab's strip (docs/notes/shell-model.md, "Linked surfaces"):
- * "Diff of ● thread", the whole row the link back to the thread (shell/linked.ts rowAction).
- * Live while the thread is open in this space; dormant otherwise, drawn quieter, and naming
- * the space when the thread lives in another. Then the surface's own slot (`linkedRowEnd`: a
- * linked terminal's Reset), and at the right end the tab's "Closes with thread" switch
- * (docs/notes/tab-closes-with-thread.md). Nothing for an unlinked tab or a thread's own. A child
- * thread's tab names its lead, the thread the user can find in the sidebar
- * (docs/notes/linked-names-lead.md): its name, status, place and link are the lead's.
+ * The quiet row under a linked tab's strip: "Diff of ● thread", the whole row the link back to
+ * the thread (shell/linked.ts rowAction). Live while the thread is open in this space; dormant
+ * otherwise, drawn quieter, and naming the space when the thread lives in another. Then the
+ * surface's own slot (`linkedRowEnd`: a linked terminal's Reset), and at the right end the tab's
+ * "Closes with thread" switch. Nothing for an unlinked tab or a thread's own. A child thread's
+ * tab names its lead, the thread the user can find in the sidebar: its name, status, place and
+ * link are the lead's.
  *
  * As the pane narrows the name is cut first, then the switch drops its words (shell/linkedRowFit.ts),
  * measured on an invisible copy of the row at its natural width.

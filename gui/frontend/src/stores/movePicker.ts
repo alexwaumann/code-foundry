@@ -1,10 +1,10 @@
 /**
  * The move picker (components/thread/MovePicker.tsx): a popover under a No project
- * thread's header crumb that moves the thread into a project or a workspace
- * (docs/notes/move-no-project-2-gui.md). This store says which thread's picker is open
- * and which moves this window has sent and not heard back from; Move invokes thread.move.
- * The palette reaches it through thread.move.open (keys/bindings.ts), the CLI's through
- * ShowView "thread.move" (stores/views.ts), the menus through openMovePicker.
+ * thread's header crumb that moves the thread into a project or a workspace. This store
+ * says which thread's picker is open and which moves this window has sent and not heard
+ * back from; Move invokes thread.move. The palette reaches it through thread.move.open
+ * (keys/bindings.ts), the CLI's through ShowView "thread.move" (stores/views.ts), the
+ * menus through openMovePicker.
  */
 import { create } from "zustand";
 import { notify } from "@/lib/notify";

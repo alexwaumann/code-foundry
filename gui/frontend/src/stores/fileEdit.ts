@@ -1,13 +1,13 @@
 /**
- * Editing a file in the File tab (docs/notes/file-edit-2-gui.md): one session per file per
- * thread (its key is the thread's panel key, "" for an unlinked tab, and the file's path), so
- * the session follows the file's identity, not its place: a tab that moves to another pane or
- * space, or is put away with its thread and comes back, finds its draft again.
+ * Editing a file in the File tab: one session per file per thread (its key is the thread's
+ * panel key, "" for an unlinked tab, and the file's path), so the session follows the file's
+ * identity, not its place: a tab that moves to another pane or space, or is put away with its
+ * thread and comes back, finds its draft again.
  *
- * Unsaved edits are never discarded unless the user says so (docs/notes/shell-review-fixes-gui.md):
- * a session whose tab is gone ends only when it is clean. A dirty one waits for its file to be
- * opened again for that thread; the user's own closes that would end it for good ask first
- * (stores/fileRequest.ts confirmCloseFile, confirmEndEdits).
+ * Unsaved edits are never discarded unless the user says so: a session whose tab is gone ends only
+ * when it is clean. A dirty one waits for its file to be opened again for that thread; the user's
+ * own closes that would end it for good ask first (stores/fileRequest.ts confirmCloseFile,
+ * confirmEndEdits).
  *
  * Memory only, by design: file contents are often secrets, so unsaved edits are lost on
  * quit (a restart from the window asks first: stores/fileEditGuards.ts). This store is never persisted, the panel state never holds a draft, and nothing

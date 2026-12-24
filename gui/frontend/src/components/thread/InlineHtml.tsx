@@ -160,8 +160,7 @@ function grantScope(grant: PreviewGrant): string | null {
  * Reload: asks the daemon for the page's grant again and, once it answered, loads the page
  * again as written (the frame up meanwhile stays). So a card whose file was deleted or moved,
  * or whose checkout went, says so ("Could not render this page") instead of showing the
- * preview's bare 404, and one that could not render recovers once the file is back
- * (docs/notes/page-frame-states.md).
+ * preview's bare 404, and one that could not render recovers once the file is back.
  */
 function useReload(grant: PreviewGrant, setVersion: (f: (v: number) => number) => void): () => void {
   const [asked, setAsked] = useState<{ preview: PreviewGrant["preview"]; error: string | null } | null>(null);
@@ -266,8 +265,8 @@ function PageModalBox({ scope, threadId, item, source }: { scope: string; thread
  * the frame: keys inside the frame never reach the app (it is another document), so ⌘[ works
  * only while focus is outside it; Close stays one click or Tab away. Esc inside the frame
  * closes it too when the page loads the bridge and nothing in the page consumed it: the
- * bridge forwards it as `cf:key` and the lightbox's frame (never the card's) hears it
- * (docs/notes/page-library-fixes-b.md). Closing returns focus to the original Page link.
+ * bridge forwards it as `cf:key` and the lightbox's frame (never the card's) hears it.
+ * Closing returns focus to the original Page link.
  */
 function Lightbox({ onClose, returnFocus, children }: { onClose: () => void; returnFocus: (pane: HTMLElement | null) => HTMLElement | null; children: ReactNode }) {
   const close = useRef(onClose);

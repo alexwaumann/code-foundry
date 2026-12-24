@@ -16,9 +16,8 @@ vi.mock("@/api/gitops", async (orig) => ({ ...(await orig<typeof import("@/api/g
 vi.mock("@/api/placement", async (orig) => ({ ...(await orig<typeof import("@/api/placement")>()), ...(await import("@/test/cardFakes")).cardPlacementFakes }));
 
 /**
- * A subagent's card (ThreadInfoContent with a runId; docs/notes/subagent-as-thread.md): the
- * thread's facts and ways to look, the run's own lineage, context and cost, and nothing
- * that acts on the thread.
+ * A subagent's card (ThreadInfoContent with a runId): the thread's facts and ways to look,
+ * the run's own lineage, context and cost, and nothing that acts on the thread.
  */
 
 const NOW = Date.now();

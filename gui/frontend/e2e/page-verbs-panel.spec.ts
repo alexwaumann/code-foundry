@@ -3,9 +3,9 @@ import { CF, invocations, invokeAs, mockPost, openApp, resetMock, row } from "./
 import { paneWith, stripTabs, threadTabOpen } from "./shell-surfaces";
 
 /**
- * view.open.page (docs/notes/page-verbs.md): thread s-1 opens an HTML page as a tab linked to
- * it, beside its own, as its page's bridge would (cf.run in the thread's context). The File tab is
- * titled, runs the page with s-1's bridge, and no card is added to the conversation.
+ * view.open.page: thread s-1 opens an HTML page as a tab linked to it, beside its own, as its
+ * page's bridge would (cf.run in the thread's context). The File tab is titled, runs the page with
+ * s-1's bridge, and no card is added to the conversation.
  */
 
 const PAGE = `${CF}/docs/bridge.html`;

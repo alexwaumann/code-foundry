@@ -4,8 +4,8 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/compon
 import { cn } from "@/lib/utils";
 
 /**
- * The thread info card's row (docs/sketches/thread-info v14, docs/notes/thread-info-row-menus.md):
- * an icon column, the text, the right-hand value, and the row's end.
+ * The thread info card's row (docs/sketches/thread-info v14): an icon column, the text, the
+ * right-hand value, and the row's end.
  *
  * Two marks, one meaning each:
  * - **Chevron: the whole row is a disclosure.** It opens a menu (the row is the Radix
@@ -135,11 +135,10 @@ export function Row({
 }
 
 /**
- * A row with a RowMore draws its hover as two blocks with a 2px seam (docs/notes/thread-info-split-hover.md):
- * the row's `before:` from its left edge to 26px short of its right, and the button's `after:`,
- * the last 24px at the row's full height. The row has no background of its own; it isolates
- * so both pseudos (z -1) paint under its text and the glyph, not over them. The block under
- * the pointer is bright, the other half strength (`/50`). While the menu is up only the
+ * A row with a RowMore draws its hover as two blocks with a 2px seam: the row's `before:` from its left edge
+ * to 26px short of its right, and the button's `after:`, the last 24px at the row's full height. The row has
+ * no background of its own; it isolates so both pseudos (z -1) paint under its text and the glyph, not over
+ * them. The block under the pointer is bright, the other half strength (`/50`). While the menu is up only the
  * ellipsis block is lit (`!`: it beats the row's hover rules wherever the pointer is).
  */
 const SPLIT_ROW =

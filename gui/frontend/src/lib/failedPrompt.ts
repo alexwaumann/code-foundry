@@ -1,7 +1,7 @@
 /**
- * The thread composer's "your message was not sent" notice
- * (docs/notes/composer-failed-notice.md): which prompt got no reply because its turn
- * failed, and the line that says why; and that prompt back as a draft for its Edit. Pure.
+ * The thread composer's "your message was not sent" notice: which prompt got no reply
+ * because its turn failed, and the line that says why; and that prompt back as a draft
+ * for its Edit. Pure.
  */
 import type { ThreadItemView } from "@/api/thread";
 import type { ThreadStateView, ThreadStatusView } from "@/api/threads";
@@ -149,7 +149,7 @@ export function failedPrompt(input: FailedPromptInput): FailedPrompt | null {
         break;
       case "user": {
         if (it.wake || it.delivery === "queued") return null;
-        // Never sent: its own bubble offers Re-send and Cancel (docs/notes/cancel-queued-messages.md); the notice is for the prompt before it.
+        // Never sent: its own bubble offers Re-send and Cancel; the notice is for the prompt before it.
         if (it.delivery === "unsent") {
           unsent = true;
           break;

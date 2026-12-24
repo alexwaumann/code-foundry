@@ -1,7 +1,6 @@
 /**
- * The Find dialog's preview, the parts that are not components
- * (docs/notes/search-4-find-dialog.md): the match count and caption, and painting the
- * query's matches in the rendered message.
+ * The Find dialog's preview, the parts that are not components: the match count and
+ * caption, and painting the query's matches in the rendered message.
  */
 import type { ThreadItemView } from "@/api/thread";
 import { highlightsSupported, lineRects, paintAll, rangeOf } from "@/components/thread/cite/citeDom";

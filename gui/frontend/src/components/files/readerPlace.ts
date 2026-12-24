@@ -1,8 +1,7 @@
 /**
- * Where the reader of a code view is, for a caret that must not move the view
- * (docs/notes/file-edit-keep-place.md): the find's current match when it shows, so typing starts
- * where they found it; otherwise the start of the first line whose top is on screen. Pure: rows
- * and rects in, a zero-based place out.
+ * Where the reader of a code view is, for a caret that must not move the view: the find's
+ * current match when it shows, so typing starts where they found it; otherwise the start of the
+ * first line whose top is on screen. Pure: rows and rects in, a zero-based place out.
  */
 import type { EditorPlace } from "@/lib/codeEditor";
 import type { LineRow } from "./topLine";

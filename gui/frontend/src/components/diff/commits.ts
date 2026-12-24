@@ -1,7 +1,7 @@
 /**
- * The Diff tab's Commits section (docs/notes/diff-commits.md): which commits it lists, what a
- * click sets and how it gets back. A commit is two real SHAs on the existing sides, not a mode:
- * the tab only remembers what it showed before, for All changes. Pure.
+ * The Diff tab's Commits section: which commits it lists, what a click sets and how it gets
+ * back. A commit is two real SHAs on the existing sides, not a mode: the tab only remembers
+ * what it showed before, for All changes. Pure.
  */
 import type { CompareCommitView, CompareSource } from "@/api/compare";
 import { EMPTY_TREE, type DiffTarget } from "@/surfaces/diffTarget";

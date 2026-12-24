@@ -1,13 +1,13 @@
 /**
- * The page↔host message contract of the bridge (docs/notes/bridge-2-gui.md): what a page
- * shown in a thread posts to its parent through `/cf/v1/bridge.js`, and what the host
- * (stores/bridgeHost.ts) posts back. Parsing, arg filling and the reply shapes; pure.
+ * The page↔host message contract of the bridge: what a page shown in a thread posts to
+ * its parent through `/cf/v1/bridge.js`, and what the host (stores/bridgeHost.ts) posts
+ * back. Parsing, arg filling and the reply shapes; pure.
  *
  * Every frame's src carries a nonce in its query (`?cf-nonce=<nonce>`, withNonce), and the
  * script sends it back on every message: the host hears only its own frame's window, at
- * its origin, with its nonce (docs/notes/bridge-fix-frames.md). A frame navigated to any
- * other URL (another page's grant included) loses it, so it gets no bridge. The query, not
- * the fragment: the fragment is the page's own (`#/route`, `:target`; docs/notes/page-frame-states.md).
+ * its origin, with its nonce. A frame navigated to any other URL (another page's grant included) loses
+ * it, so it gets no bridge. The query, not the fragment: the fragment is the page's own (`#/route`,
+ * `:target`).
  *
  * Page → host (every message carries `cf: 1` and `nonce`):
  * - `{ type: "cf:run", id, verb, args, yes }`, args an object of strings; yes: true is the
@@ -21,11 +21,10 @@
  * - `{ type: "cf:refused", call, code, message }`: the script refused a call itself
  * - `{ type: "cf:bye" }`: the document goes (pagehide); its calls and watches stop
  * - `{ type: "cf:store", id, key, value }`, value a JSON text or null to remove
- *   (docs/notes/bridge-fix-storage.md)
  * - `{ type: "cf:cancel", id }`: the page gave up on a run, an action or a fetch (its timeout)
  * - `{ type: "cf:fetch", id, url, method, headers, body, timeout }`: an HTTP request the
  *   daemon makes (PageService.ProxyFetch), headers an object of strings, body a string,
- *   timeout ms; counted with the runs (docs/notes/bridge-fetch.md)
+ *   timeout ms; counted with the runs
  * - `{ type: "cf:read", id, name, args, select }` and `{ type: "cf:watch", id, name, args, select }`:
  *   a resource of pluginsdk/pageapi, args an object of JSON, select a list of paths or left
  *   out; `cf:cancel` ends a read, `{ type: "cf:unwatch", id }` a watch
@@ -77,8 +76,8 @@ function callId(v: unknown): CallId | null {
 }
 
 /**
- * What one page may hold at the host at once, and the largest message it hears
- * (docs/notes/bridge-fix-frames.md). The page script queues runs past `runs` itself.
+ * What one page may hold at the host at once, and the largest message it hears. The
+ * page script queues runs past `runs` itself.
  */
 export const BRIDGE_LIMITS = {
   runs: 32,
@@ -262,7 +261,7 @@ const FOCUS_ARG = "focus";
  *   checkout, where its CLI runs;
  * - and one deviation: a verb whose `focus` defaults to true (one that starts a thread and
  *   moves every window to it) gets "false", so a page never takes the user's view, nor
- *   unmounts itself mid-handler, unless it passes `focus: true` (docs/notes/bridge-fix-c-gui.md).
+ *   unmounts itself mid-handler, unless it passes `focus: true`.
  * An explicit "" stays, as `--flag=` opts out on the CLI.
  */
 export function fillPageArgs(args: Readonly<Record<string, string>>, specs: readonly ArgSpecView[], place: PagePlace): Record<string, string> {

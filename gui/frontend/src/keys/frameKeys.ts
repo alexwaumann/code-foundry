@@ -1,13 +1,12 @@
 /**
- * The app's chords pressed in a page frame (docs/notes/page-frame-keys.md). Keys in a frame never
- * reach the app's document, so the script the daemon writes into every page (internal/preview/
- * frame.js) posts a chord with cmd or ctrl, and an Escape the page left alone, as
- * `{ type: "cf:chord", key, code, meta, ctrl, alt, shift }`. The page shares its realm with that
- * script and can post the same message itself, so every one is taken as forged: HtmlFrame hears
- * it only from its own frame while the user is in it, and replays only what frameChordAllowed
- * says, which is decided here by the command the chord runs, never by the chord: a rebinding
- * moves the allowance with its command, and a command the user bound to an allowed chord is
- * refused.
+ * The app's chords pressed in a page frame. Keys in a frame never reach the app's document, so
+ * the script the daemon writes into every page (internal/preview/ frame.js) posts a chord with
+ * cmd or ctrl, and an Escape the page left alone, as `{ type: "cf:chord", key, code, meta, ctrl,
+ * alt, shift }`. The page shares its realm with that script and can post the same message itself,
+ * so every one is taken as forged: HtmlFrame hears it only from its own frame while the user is
+ * in it, and replays only what frameChordAllowed says, which is decided here by the command the
+ * chord runs, never by the chord: a rebinding moves the allowance with its command, and a command
+ * the user bound to an allowed chord is refused.
  */
 import { useCommandsStore } from "@/stores/commands";
 import { useLayoutStore } from "@/stores/layout";

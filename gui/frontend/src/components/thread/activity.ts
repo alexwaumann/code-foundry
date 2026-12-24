@@ -32,7 +32,7 @@ export interface ThreadActivity {
 export function useThreadActivity(threadId: string): ThreadActivity {
   const state = useThreadsStore((s) => s.byId[threadId]?.state ?? "unknown");
   const status = useThreadsStore((s) => s.byId[threadId]?.status ?? "unknown");
-  // A worker's question it passed up shows as the status, over a turn it does not block (docs/notes/pass-up-question.md).
+  // A worker's question it passed up shows as the status, over a turn it does not block.
   const busyUnder = useThreadsStore((s) => s.byId[threadId]?.busyUnderPassUp === true);
   const pendingList = useThreadPending(threadId);
   const loaded = useThreadLoaded(threadId);
@@ -41,7 +41,7 @@ export function useThreadActivity(threadId: string): ThreadActivity {
   const catchingUp = watch.status === "retrying";
   const open = useOpenRequests(threadId);
   // A worker's question this thread passed up to the user is no turn of its own and does not
-  // block one: the lead may be idle, or working on under it (docs/notes/pass-up-question.md).
+  // block one: the lead may be idle, or working on under it.
   const waiting = pendingList.some((p) => !p.fromThreadId);
   const blocked = open.some((p) => !p.fromThreadId);
   const running = state !== "disconnected" && state !== "closing";
@@ -59,7 +59,7 @@ export function useThreadActivity(threadId: string): ThreadActivity {
  * inset and the jump chip's place). A callback ref, not a ref object read once: the dock
  * remounts when its keyed parent does (PaneOverlay, keyed by thread), and an observer left on
  * the detached dock reported 0 for every thread shown after the first switch (the answer's
- * end sat under the composer; docs/notes/thread-dock-height.md).
+ * end sat under the composer).
  */
 export function useElementHeight(): [attach: (el: HTMLElement | null) => void, height: number] {
   const [h, setH] = useState(0);

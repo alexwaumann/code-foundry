@@ -3,9 +3,9 @@ import { composeProject, mockPost, openApp, resetMock, row, threadPrompt } from 
 import { openHeaderMenu } from "./shell-threads";
 
 /**
- * Workspaces v2 in the GUI (docs/notes/workspaces-v2-3-composer.md): the composer's
- * project set (multi-select, chips by id, the primary picker), collision hints, Save as
- * workspace, sidebar line 1 of a multi-project thread, New thread on this branch.
+ * Workspaces v2 in the GUI: the composer's project set (multi-select, chips by id, the
+ * primary picker), collision hints, Save as workspace, sidebar line 1 of a
+ * multi-project thread, New thread on this branch.
  */
 
 interface ThreadSummary {

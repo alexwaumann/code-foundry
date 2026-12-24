@@ -2,11 +2,10 @@ import { expect, test, type Page } from "@playwright/test";
 import { mockPost, openApp, resetMock, row } from "./fixtures";
 
 /**
- * Asking the model for a theme (docs/notes/theme-model-flow.md). The mock's scripted thread
- * in its "theme" state (mock/thread.ts) made and applied the seeded Ocean Dusk (dark, from
- * Catppuccin Mocha, one pin) and shows its card, Undo back to Catppuccin Mocha; the dark
- * slot is on Ocean Dusk. POST /__mock/themes/card is theme save run from a thread (the card
- * and the toast).
+ * Asking the model for a theme. The mock's scripted thread in its "theme" state
+ * (mock/thread.ts) made and applied the seeded Ocean Dusk (dark, from Catppuccin Mocha, one
+ * pin) and shows its card, Undo back to Catppuccin Mocha; the dark slot is on Ocean Dusk.
+ * POST /__mock/themes/card is theme save run from a thread (the card and the toast).
  */
 
 test.beforeEach(async () => {

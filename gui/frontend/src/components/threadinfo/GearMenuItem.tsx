@@ -4,10 +4,9 @@ import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 
 /**
- * A menu item with a second target, a gear at its right end (docs/notes/thread-info-action-menu-gear.md):
- * the thread info card's Actions menu, where the item runs its action and the gear opens its
- * editor. It hovers as two blocks with a 2px seam, like the card's split rows (Row.tsx
- * SPLIT_ROW, docs/notes/thread-info-split-hover.md), with a 32px gear block:
+ * A menu item with a second target, a gear at its right end: the thread info card's Actions menu, where
+ * the item runs its action and the gear opens its editor. It hovers as two blocks with a 2px seam, like
+ * the card's split rows (Row.tsx SPLIT_ROW), with a 32px gear block:
  *
  * - The item's `before:` from its left edge to 34px short of its right, `rounded-l-md`; the
  *   gear's `after:` the item's last 32px at its full height, `rounded-r-md`. The gear's 16px

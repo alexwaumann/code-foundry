@@ -35,11 +35,11 @@ vi.mock("@/api/project", async (orig) => ({
 vi.mock("@/api/filesystem", async (orig) => ({ ...(await orig<typeof import("@/api/filesystem")>()), listSkills: () => new Promise(() => undefined) }));
 
 /**
- * The composer's project set (docs/notes/workspaces-v2-3-composer.md) over the mock's
- * projects (src/test/projectsWorld.ts): Add project's multi-select and the chips, the
- * primary picker, Work in and Branch from for a set, a workspace row and its chip, Clear,
- * the collision banner, and what thread.new gets. Where the pickers sit (one row) stays in
- * e2e/project-sets.spec.ts; what the daemon makes of thread.new (names, worktrees) is Go's.
+ * The composer's project set over the mock's projects (src/test/projectsWorld.ts): Add
+ * project's multi-select and the chips, the primary picker, Work in and Branch from for a
+ * set, a workspace row and its chip, Clear, the collision banner, and what thread.new gets.
+ * Where the pickers sit (one row) stays in e2e/project-sets.spec.ts; what the daemon makes
+ * of thread.new (names, worktrees) is Go's.
  */
 
 /** App's Content for the compose selections: the composer its selection names. */

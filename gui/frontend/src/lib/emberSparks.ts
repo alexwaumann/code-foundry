@@ -1,8 +1,7 @@
 /**
- * Ember's sparks (docs/notes/ember-flame.md): one for each thread its board counts as
- * working or as waiting on the user, by the board's own rules (lib/ember threadsWorking,
- * threadsWaiting), what changed from one snapshot to the next, and the places they take
- * beside Ember. Pure.
+ * Ember's sparks: one for each thread its board counts as working or as waiting on the
+ * user, by the board's own rules (lib/ember threadsWorking, threadsWaiting), what
+ * changed from one snapshot to the next, and the places they take beside Ember. Pure.
  */
 import type { EmberBoardView, EmberTaskView } from "@/api/ember";
 import { threadNames, threadsWaiting, threadsWorking, workerMeta, workerWords, type BoardThread } from "./ember";

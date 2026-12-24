@@ -1,11 +1,10 @@
 /**
- * The composer's draft as it travels with a thread through its setup
- * (docs/notes/instant-threads-4-composer.md): sending hands the daemon a snapshot it never
- * reads (CreateThreadRequest.draft_json), and the setup's Edit gets it back to fill the
- * composer again. Pure. Versioned, and read defensively: the daemon keeps it on a row across
- * restarts and updates, and a thread made by the CLI has none. The prompt never depends on
- * it: Discard also returns the first message as sent, which is what a snapshot without one
- * falls back to.
+ * The composer's draft as it travels with a thread through its setup: sending hands the
+ * daemon a snapshot it never reads (CreateThreadRequest.draft_json), and the setup's Edit
+ * gets it back to fill the composer again. Pure. Versioned, and read defensively: the daemon
+ * keeps it on a row across restarts and updates, and a thread made by the CLI has none. The
+ * prompt never depends on it: Discard also returns the first message as sent, which is what
+ * a snapshot without one falls back to.
  *
  * The rules of what a draft's picks keep when it is put back (keptPlace, keptModel,
  * keptBranches) are here too: Edit and the window's stored drafts (shell/composerDrafts.ts)

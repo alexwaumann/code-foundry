@@ -181,7 +181,7 @@ describe("PaneTabStrip", () => {
   });
 });
 
-describe("a preview tab (docs/notes/shell-model.md, \"Preview tabs\")", () => {
+describe("a preview tab", () => {
   const withPreview = (active: string) =>
     layoutOf([space(pane("p-1", [tab("t-a", "thread", "s-1"), tab("t-pv", "thread", "s-2", { preview: true })], active), "p-1")]);
   const tabOf = (id: string) => tabs().find((t) => t.getAttribute("data-tab-id") === id) as HTMLElement;
@@ -209,7 +209,7 @@ describe("a preview tab (docs/notes/shell-model.md, \"Preview tabs\")", () => {
   });
 });
 
-describe("every tab's context menu ends with Close and Close others (docs/notes/tab-close-others.md)", () => {
+describe("every tab's context menu ends with Close and Close others", () => {
   const settle = () =>
     act(async () => {
       await new Promise((r) => setTimeout(r, 0));

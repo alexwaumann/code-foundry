@@ -15,12 +15,12 @@ function sentMessage(threadId: string, itemId: string) {
 
 /**
  * The composer's one-line notice at the top of the card when the thread's last prompt got
- * no reply because its turn failed (docs/notes/composer-failed-notice.md; the rule is
- * lib/failedPrompt): "<reason>, so your message was not sent." with Edit (the prompt back
- * in the editor, tags and attachments included, after a blank line when there is a draft;
- * focused) and Send again (the same message through thread.send, so a stopped thread
- * starts). No close button: any message sent, or Claude's reply, clears it. Hidden while
- * a send from this composer is in flight.
+ * no reply because its turn failed (the rule is lib/failedPrompt): "<reason>, so your
+ * message was not sent." with Edit (the prompt back in the editor, tags and attachments
+ * included, after a blank line when there is a draft; focused) and Send again (the same
+ * message through thread.send, so a stopped thread starts). No close button: any message
+ * sent, or Claude's reply, clears it. Hidden while a send from this composer is in
+ * flight.
  */
 export function FailedPromptNote({ threadId, draftKey, pending, focusEditor }: { threadId: string; draftKey: string; pending: number; focusEditor: () => void }) {
   const { recoverMessage } = useThreadCtx();

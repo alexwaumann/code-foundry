@@ -155,7 +155,7 @@ describe("the pane's + menu", () => {
   });
 });
 
-describe("the + menu of a pane of terminals (docs/notes/shell-25f-sizes.md)", () => {
+describe("the + menu of a pane of terminals", () => {
   // A thread beside a pane holding only a terminal: 480 + 12 + 300 = 792 wide; anything else in
   // the terminal's pane raises its minimum to 480, so the row needs 972.
   const TERMS = layoutOf([space(row("s-r", [pane("p-1", [tab("t-th", "thread", "s-1", { key: "thread:s-1" })]), pane("p-t", [tab("t-term", "terminal", "s-1", { key: "term:t-x", params: { terminal: "t-x" } })])]), "p-1")], 2);
@@ -307,7 +307,7 @@ describe("the row under a linked tab's strip", () => {
   });
 });
 
-describe("a tab a child thread opened names the lead (docs/notes/linked-names-lead.md)", () => {
+describe("a tab a child thread opened names the lead", () => {
   // s-1 (the lead) created c-1, which created g-1; the child's diff and the grandchild's terminal sit beside the lead.
   const KIN = layoutOf([
     space(

@@ -1,12 +1,10 @@
 /**
- * The Dock badge and attention alerts (docs/notes/dock-alerts.md). macOS notification
- * banners are not available to the bare GUI executable, so the Dock is the channel: the
- * badge counts the threads that need the user, at most one for Ember and its team
- * (docs/notes/ember-autonomy.md), and the bell's shown time-sensitive
+ * The Dock badge and attention alerts. macOS notification banners are not available to the
+ * bare GUI executable, so the Dock is the channel: the badge counts the threads that need
+ * the user, at most one for Ember and its team, and the bell's shown time-sensitive
  * notifications, and an alert (a bounce, a sound or both) fires when a thread starts needing
  * them or a time-sensitive notification arrives while the user is not looking at the app
- * (another app is active, or its window is covered or minimized;
- * docs/notes/notifications-3-bell.md).
+ * (another app is active, or its window is covered or minimized).
  *
  * stepDockAlerts is the whole decision, pure: state + inputs -> state + effects.
  * startDockAlerts feeds it from the threads, notifications and settings stores and runs the
@@ -174,7 +172,7 @@ const hostDeps: DockAlertsDeps = {
   playSound: (volume) => void playAlertSound(volume),
   // Visible and key: the same rule as the daemon's attended presence, so the thread
   // open in the main pane, which the daemon no longer acknowledges while the user is
-  // away, enters the attention set and alerts (docs/notes/alerts-foreground.md).
+  // away, enters the attention set and alerts.
   attended: isPageAttended,
   now: () => Date.now(),
 };

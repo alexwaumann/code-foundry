@@ -1,11 +1,10 @@
 /**
- * Painting a File tab's find matches (docs/notes/file-find-in-file.md) with the CSS Custom
- * Highlight API: every match `cf-file-find`, the current one `cf-file-find-current`. Ranges
- * may sit in @pierre/diffs' shadow root (the code) or in the page (rendered markdown); the
- * registry is the document's either way, and each tree carries the `::highlight` rules
- * (components/code/codeCss.ts inside the shadow root, files.css in the page). Two File tabs
- * (a split panel) can search at once, so each tab's ranges are kept here and the two
- * highlights are the union.
+ * Painting a File tab's find matches with the CSS Custom Highlight API: every match
+ * `cf-file-find`, the current one `cf-file-find-current`. Ranges may sit in @pierre/diffs'
+ * shadow root (the code) or in the page (rendered markdown); the registry is the document's
+ * either way, and each tree carries the `::highlight` rules (components/code/codeCss.ts
+ * inside the shadow root, files.css in the page). Two File tabs (a split panel) can search
+ * at once, so each tab's ranges are kept here and the two highlights are the union.
  */
 
 export const FILE_FIND_HIGHLIGHT = "cf-file-find";

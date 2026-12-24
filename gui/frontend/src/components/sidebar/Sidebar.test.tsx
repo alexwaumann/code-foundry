@@ -301,7 +301,7 @@ describe("Sidebar: the Snoozed and Archived footers", () => {
     });
 
     it.each([
-      // Woken: the top of Active, not Needs you (docs/notes/shell-model.md, "Sidebar").
+      // Woken: the top of Active, not Needs you.
       ["woken", "s-8", { snoozedUntilMs: null, state: "disconnected", status: "attention", statusReason: "snooze ended", statusChangedAtMs: Date.now() }, "snoozed", "attention"],
       ["unarchived", "s-7", { archivedAtMs: null, statusReason: "finished" }, "archived", "done"],
     ])("%s while open, it just moves to the main list", (_name, id, change, from, to) => {

@@ -4,9 +4,9 @@ import { openRowThread } from "./shell-threads";
 
 /**
  * view.open.file, view.open.diff and view.open.pr from inside
- * a thread (docs/notes/control-5-fixes.md, shell-22-retire-verbs.md): the model in s-1 opens a
- * file, a changed file's diff and a pull request as tabs linked to it while the user looks at
- * s-2. Nothing in the window changes; the tabs are beside s-1 when the user goes to it.
+ * a thread: the model in s-1 opens a file, a changed file's diff and a pull request as tabs
+ * linked to it while the user looks at s-2. Nothing in the window changes; the tabs are beside
+ * s-1 when the user goes to it.
  */
 
 /** The tabs linked to a thread (files, diffs, pull requests), in strip order. */

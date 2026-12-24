@@ -1,6 +1,5 @@
 /**
- * The File tab's top line, and the Diff tab's top row, kept across a change of the box's width
- * (docs/notes/shell-20b-gaps.md, docs/notes/shell-gaps-b-surfaces.md).
+ * The File tab's top line, and the Diff tab's top row, kept across a change of the box's width.
  * A wrapped line above the view takes another number of rows once the box is wider or narrower,
  * so the same scrollTop shows other lines. In a shell pane that happens on every page zoom
  * change (a pane is a share of the grid, whose layout width is the window's over the zoom) and

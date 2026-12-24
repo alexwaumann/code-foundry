@@ -2,10 +2,10 @@ import { expect, test } from "@playwright/test";
 import { mockPost, openApp, resetMock } from "./fixtures";
 
 /**
- * The bell's GitHub review cards (docs/notes/notifications-github.md): screenshots only. Which
- * card offers which button, and the thread it names, is tested in Go
- * (internal/daemon/github_notifications_review_test.go). SHOTS=<dir> saves the open bell with the
- * four GitHub cards (POST /__mock/notifications/github), in both schemes (WebKit, 1280x800 at 2x).
+ * The bell's GitHub review cards: screenshots only. Which card offers which button, and the thread
+ * it names, is tested in Go (internal/daemon/github_notifications_review_test.go). SHOTS=<dir>
+ * saves the open bell with the four GitHub cards (POST /__mock/notifications/github), in both
+ * schemes (WebKit, 1280x800 at 2x).
  */
 
 test.beforeEach(async () => {

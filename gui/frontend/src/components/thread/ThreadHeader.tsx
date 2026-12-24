@@ -69,8 +69,8 @@ export function PlaceChip({ threadId }: { threadId: string }) {
 }
 
 /**
- * The thread's one menu (docs/notes/shell-model.md, "The thread's header") behind the header's
- * "…": ThreadMenuBody, which a right click on the thread's tab shows too.
+ * The thread's one menu behind the header's "…": ThreadMenuBody, which a right click on the
+ * thread's tab shows too.
  */
 export function ThreadHeaderMenu({ threadId, paneId }: { threadId: string; paneId: string }) {
   const spaceId = useLayoutStore((s) => s.panes[paneId]?.spaceId ?? "");
@@ -122,10 +122,9 @@ export function ThreadHeaderMenu({ threadId, paneId }: { threadId: string; paneI
 }
 
 /**
- * A thread's header in a shell pane (docs/notes/shell-model.md, "The thread's header"): the
- * branch chip, then the thread info toggle and one three-dot menu. The tab above is the title:
- * the header names the thread only while that tab's name is cut short or hidden (shell/tabCut.ts),
- * so the name is on screen once.
+ * A thread's header in a shell pane: the branch chip, then the thread info toggle and one
+ * three-dot menu. The tab above is the title: the header names the thread only while that tab's
+ * name is cut short or hidden (shell/tabCut.ts), so the name is on screen once.
  */
 export function ThreadHeader({ threadId, paneId }: { threadId: string; paneId: string }) {
   const cut = usePaneTabCut(paneId);

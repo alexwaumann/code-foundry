@@ -12,9 +12,8 @@ import { openUrl } from "@/stores/gh";
  * declines, and a cmd, ctrl or middle click always opens the browser.
  *
  * A right-click shows the app's menu, Open in browser and Copy link, instead of WebKit's,
- * whose Open Link loaded the page in place of the app (docs/notes/link-menu-nav-guard.md),
- * even with text selected across the link. Only links: a selection of plain text, inputs and
- * the composer keep the system menu.
+ * whose Open Link loaded the page in place of the app, even with text selected across the
+ * link. Only links: a selection of plain text, inputs and the composer keep the system menu.
  */
 export function WebLink({
   url,
@@ -85,7 +84,7 @@ function isPlainClick(e: Pick<MouseEvent, "button" | "metaKey" | "ctrlKey">): bo
   return e.button === 0 && !e.metaKey && !e.ctrlKey;
 }
 
-/** Copy link: the menu closed as it ran, so the copy is toasted (docs/notes/toast-success-rule.md). */
+/** Copy link: the menu closed as it ran, so the copy is toasted. */
 async function copyLink(url: string): Promise<void> {
   try {
     await copyText(url);

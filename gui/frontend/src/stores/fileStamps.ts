@@ -1,7 +1,6 @@
 /**
  * Watches files on disk for the views that show them live: an inline page's card and its
- * Expand modal reload when their file is written (docs/notes/page-card-reload.md). One
- * watch per file, shared by every view of it: its stamp (size and modification time,
+ * Expand modal reload when their file is written. One watch per file, shared by every view of it: its stamp (size and modification time,
  * api/files.ts statFile) is read when the first view mounts, then every STAMP_POLL_MS
  * while the window is visible and at once when it becomes visible again. A stamp unlike
  * the last one calls the file's listeners; a file that went away calls only the listeners

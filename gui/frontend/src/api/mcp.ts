@@ -1,8 +1,8 @@
 /**
- * A thread's MCP servers (docs/notes/mcp-panel.md) mapped to view models.
- * Generated types stay in src/api. The daemon checks the servers at the start of every
- * turn (and after a reconnect); ThreadService.WatchThread carries each check (the snapshot's
- * `mcp`, then `mcp` events), so the panel reads them from the thread store.
+ * A thread's MCP servers mapped to view models. Generated types stay in src/api. The daemon
+ * checks the servers at the start of every turn (and after a reconnect);
+ * ThreadService.WatchThread carries each check (the snapshot's `mcp`, then `mcp` events), so
+ * the panel reads them from the thread store.
  */
 import { McpCheckTrigger, McpServerStatus, ThreadService, type McpServer, type ThreadMcpStatus } from "@/gen/codefoundry/v1/thread_pb";
 import { daemon, type DaemonConnection } from "./endpoint";

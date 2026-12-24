@@ -5,9 +5,9 @@ import { thread } from "@/test/projectsWorld";
 import { bellArrived, callingIds, initialArrivals, stepArrivals, type ArrivalState } from "./arrivals";
 
 /**
- * The arrival tilt's rules (docs/notes/arrival-tilt.md): which threads call on the user, when one
- * has just arrived over consecutive snapshots, when a notification event tilts the bell, and how
- * an icon pivots. Which element tilts in each place is the components' tests'.
+ * The arrival tilt's rules: which threads call on the user, when one has just arrived over
+ * consecutive snapshots, when a notification event tilts the bell, and how an icon pivots. Which
+ * element tilts in each place is the components' tests'.
  */
 
 const data = (...ts: ThreadView[]) => ({ byId: Object.fromEntries(ts.map((t) => [t.id, t])), order: ts.map((t) => t.id) });

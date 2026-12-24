@@ -1,9 +1,9 @@
 /**
- * Two lead threads talking (docs/notes/other-thread-lines.md), both sides: the sender
- * s-pl-a "Ship the release" told s-pl-c "Sidebar rail" something and asked s-pl-b "PR page
- * redesign" something; B's side shows A's messages as From rows and its own answers as
- * lines. POST /__mock/peers?state=… (World.addPeerLines) and POST /__mock/peers/step
- * (World.stepPeerLines: B's answer lands in A now, the line changes in place).
+ * Two lead threads talking, both sides: the sender s-pl-a "Ship the release" told s-pl-c
+ * "Sidebar rail" something and asked s-pl-b "PR page redesign" something; B's side shows
+ * A's messages as From rows and its own answers as lines. POST /__mock/peers?state=…
+ * (World.addPeerLines) and POST /__mock/peers/step (World.stepPeerLines: B's answer lands
+ * in A now, the line changes in place).
  *
  * States (each includes the one before):
  * - waiting: A's user turn told C and asked B; A waits. B works on the question.

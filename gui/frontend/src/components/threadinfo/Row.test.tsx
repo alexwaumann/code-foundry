@@ -5,7 +5,7 @@ import { Row, RowMore } from "./Row";
 
 afterEach(cleanup);
 
-describe("Row: the chevron column (docs/notes/thread-info-row-menus.md)", () => {
+describe("Row: the chevron column", () => {
   it.each([
     ["none", 0],
     ["closed", 1],

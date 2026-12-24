@@ -3,11 +3,11 @@ import { CF, openApp, resetMock, threadsOpenAsTabs } from "./fixtures";
 import { openThread } from "./shell";
 
 /**
- * Mermaid in the File tab (docs/notes/file-previews-4-mermaid.md), only what jsdom cannot
- * show: Mermaid really drawing (it measures text) a file and a markdown fence at a real
- * size, a hostile diagram drawn inert, a wide one scrolling, and nothing left in the
- * document. Kinds, meta, the error state's contents, the fence's fallback and the theme
- * mapping are vitest's (src/components/mermaid/, files/previews/MermaidBody.test.tsx).
+ * Mermaid in the File tab, only what jsdom cannot show: Mermaid really drawing (it
+ * measures text) a file and a markdown fence at a real size, a hostile diagram drawn
+ * inert, a wide one scrolling, and nothing left in the document. Kinds, meta, the error
+ * state's contents, the fence's fallback and the theme mapping are vitest's
+ * (src/components/mermaid/, files/previews/MermaidBody.test.tsx).
  */
 
 const file = (page: Page) => page.getByTestId("file-tab");

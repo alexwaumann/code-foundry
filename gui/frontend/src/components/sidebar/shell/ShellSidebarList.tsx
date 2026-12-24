@@ -18,9 +18,8 @@ import { edgeMask } from "../rail/railLook";
 import { useJumpDigits } from "../jumpHints";
 
 /**
- * The shell's thread list (docs/notes/shell-model.md, "Sidebar"; docs/notes/shell-16-sidebar.md),
- * in place of the classic SidebarList while the shell draws the window: the main list (Needs you,
- * then Active with the space's drafts below its pinned threads) scrolls on its own; the Working,
+ * The shell's thread list, in place of the classic SidebarList while the shell draws the window: the main list
+ * (Needs you, then Active with the space's drafts below its pinned threads) scrolls on its own; the Working,
  * Snoozed and Archived footers sit under it as in the classic list (their caps, headers and
  * Snoozed and Archived rows are the classic ones). Rows are as tall as their content (a title
  * wraps to two lines; a row without a branch line or counts has no third line), so the panels
@@ -97,8 +96,8 @@ interface PanelRowsProps {
   paddingStart: number;
   paddingEnd: number;
   /**
-   * The rail's scrolling look (a section card's list, docs/notes/sidebar-rail.md): no scrollbar,
-   * and the edge with more to scroll to fades out.
+   * The rail's scrolling look (a section card's list): no scrollbar, and the edge with more to
+   * scroll to fades out.
    */
   fade?: boolean;
   testId: string;
@@ -109,7 +108,7 @@ interface PanelRowsProps {
 export function PanelRows({ rows, selectedKey, cursorKey, jumps = null, onActivate, scrollTo, maxHeight, minHeight, gap, paddingStart, paddingEnd, fade = false, testId, children }: PanelRowsProps) {
   const ref = useRef<HTMLDivElement>(null);
   // The row being renamed stays drawn when scrolled out of the window: its field keeps the
-  // rename, and its blur commits it as always (docs/notes/rename-flow.md).
+  // rename, and its blur commits it as always.
   const renaming = useUiStore((s) => s.renamingThreadId);
   const renamingRowAt = rows.indexOf(renamingRow(rows, renaming) as ShellRow);
   const rangeExtractor = useCallback(
@@ -185,8 +184,8 @@ export function PanelRows({ rows, selectedKey, cursorKey, jumps = null, onActiva
 
 /**
  * A footer's header box. Archived's and Snoozed's are drop targets for a thread row's drag, alone
- * or the dragged selection (ShellDnd hit-tests `data-drop-section`; docs/notes/sidebar-bulk-select.md):
- * Archived archives, Snoozed saves for later. Lit while a drop there would act.
+ * or the dragged selection (ShellDnd hit-tests `data-drop-section`): Archived archives, Snoozed saves
+ * for later. Lit while a drop there would act.
  */
 function FooterHeaderBox({ section, children }: { section: FooterSection; children: React.ReactNode }) {
   const target = section === "working" ? null : section;

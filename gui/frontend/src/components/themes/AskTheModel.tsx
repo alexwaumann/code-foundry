@@ -10,10 +10,10 @@ import { editorDirty, leaveEditor } from "@/stores/themeEditor";
 export const ASK_PLACEHOLDER = "Describe a theme… warm dark, teal accent, quieter sidebar";
 
 /**
- * "Ask the model" in the Themes page's control bar (docs/notes/theme-model-flow.md): a
- * popover with one field; Enter or Send starts a thread with no project that makes the
- * theme described (theme.ask), which the daemon then opens. The thread is where the user
- * refines it. A failure is toasted and the text stays.
+ * "Ask the model" in the Themes page's control bar: a popover with one field; Enter or
+ * Send starts a thread with no project that makes the theme described (theme.ask), which
+ * the daemon then opens. The thread is where the user refines it. A failure is toasted
+ * and the text stays.
  */
 export function AskTheModel() {
   const [open, setOpen] = useState(false);

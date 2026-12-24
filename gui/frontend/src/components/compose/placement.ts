@@ -71,7 +71,7 @@ const DEFAULT_BASE_VALUE = "⎇default";
 
 /**
  * Work in: where a project's thread runs. The option titles are the pill's words
- * (lib/compose FRESH_COPY…); the copy is docs/notes/onboarding-3-work-in.md's.
+ * (lib/compose FRESH_COPY…).
  */
 const FRESH_COPY_DETAIL = "Edits land in a new branch with its own worktree. Multiple threads at a time is safe.";
 /**
@@ -234,7 +234,8 @@ export function usePlacementPickers(p: Placement, o: { base: string; workInOpen:
   const loadLists = useCallback(() => {
     void loadBranches(gitIds);
   }, [gitIds]);
-  // Work in's existing branches (W2): every git project's, merged by name, newest first, minus the default branches.
+  // Work in's existing branches: every git project's, merged by name, newest first, minus the default
+  // branches.
   const branchNames = useMemo(() => mergedBranches(branchLists.lists, branchLists.defaults), [branchLists]);
   // A branch the Create would refuse (a main checkout on it, its worktree moved): greyed, the refusal as its tooltip.
   const refusals = usePlacementRefusals(gitIds, branchNames, o.workInOpen);
@@ -306,8 +307,8 @@ export function usePlacementPickers(p: Placement, o: { base: string; workInOpen:
     [],
   );
 
-  // Branch from (B3): the default branch(es) first, then the branches every git project
-  // has (names only: the daemon picks origin's copy or the local one), newest first.
+  // Branch from: the default branch(es) first, then the branches every git project has
+  // (names only: the daemon picks origin's copy or the local one), newest first.
   const baseGroups = useMemo<PickerGroup[]>(() => {
     const branches = commonBranches(branchLists.lists, branchLists.defaults);
     return [

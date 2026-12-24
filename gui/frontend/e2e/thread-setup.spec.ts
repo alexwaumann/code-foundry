@@ -2,11 +2,11 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { mockPost, openApp, resetMock, row } from "./fixtures";
 
 /**
- * A thread's setup in its timeline (docs/notes/instant-threads-3-gui.md), scripted through
- * POST /__mock/thread/setup: what only a browser shows, that the rows sit between the
- * message and the turn and nothing above them moves, and that the fold line keeps its place
- * as it opens. Labels, order, the 300ms rule and the fold's contents are vitest's
- * (lib/threadSetup.test.ts, components/thread/SetupRow.test.tsx).
+ * A thread's setup in its timeline, scripted through POST /__mock/thread/setup: what only a
+ * browser shows, that the rows sit between the message and the turn and nothing above them
+ * moves, and that the fold line keeps its place as it opens. Labels, order, the 300ms rule
+ * and the fold's contents are vitest's (lib/threadSetup.test.ts,
+ * components/thread/SetupRow.test.tsx).
  */
 
 const THREAD = "s-3";

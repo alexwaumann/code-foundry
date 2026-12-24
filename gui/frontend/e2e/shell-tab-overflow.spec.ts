@@ -3,10 +3,10 @@ import { CF, resetMock } from "./fixtures";
 import { openShellApp, paneNode, paneOf, rowNode, seedLayout, threadTab } from "./shell";
 
 /**
- * A pane with more tabs than its strip holds, even as icons (docs/notes/fuzz-2026-11-15-grid.md):
- * the tabs scroll inside their own area, the "+", Collapse and Full screen controls stay in the
- * pane, and the active tab is scrolled into view when it changes. Geometry, so a real browser's;
- * how tabs shorten to fit is vitest's (shell/geometry/tabFit.test.ts, PaneTabStrip.test.tsx).
+ * A pane with more tabs than its strip holds, even as icons: the tabs scroll inside their own
+ * area, the "+", Collapse and Full screen controls stay in the pane, and the active tab is
+ * scrolled into view when it changes. Geometry, so a real browser's; how tabs shorten to fit is
+ * vitest's (shell/geometry/tabFit.test.ts, PaneTabStrip.test.tsx).
  */
 
 const files = Array.from({ length: 18 }, (_, i) => {

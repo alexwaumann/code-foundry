@@ -69,10 +69,10 @@ function ActionsRow({ projectId }: { projectId: string }) {
 }
 
 /**
- * The project's facts (docs/notes/project-page-1-title-block.md): its path (Copy, and Open
- * in Finder with its Open in list), remote, its worktrees, and its project actions. A folder
- * without git has the path and actions only. The default branch and when git status was
- * last read are the title block's. `compact`: Open in Finder shows its icon only.
+ * The project's facts: its path (Copy, and Open in Finder with its Open in list), remote,
+ * its worktrees, and its project actions. A folder without git has the path and actions
+ * only. The default branch and when git status was last read are the title block's.
+ * `compact`: Open in Finder shows its icon only.
  */
 export function ProjectDetails({ projectId, compact }: { projectId: string; compact: boolean }) {
   const path = useProjectsStore((s) => s.byId[projectId]?.path ?? "");

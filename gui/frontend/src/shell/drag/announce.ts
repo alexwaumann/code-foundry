@@ -1,7 +1,6 @@
 /**
  * What a screen reader hears while a tab or pane is dragged (dnd-kit's live region): what was
  * picked up, each new target, and what the drop did. Panes are named by their active tab.
- * See docs/notes/shell-14-drag.md.
  */
 import type { DragSource, DropTarget } from "./targets";
 

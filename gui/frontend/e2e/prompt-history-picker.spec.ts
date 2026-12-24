@@ -2,11 +2,10 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { composeProject, mockPost, openApp, resetMock, row, threadPrompt } from "./fixtures";
 
 /**
- * The "Previous prompts" picker (docs/notes/prompt-history-2-picker.md): Up in an empty
- * composer opens a card above it over ThreadService.ListPrompts (mock/prompts.ts), and
- * composer.history opens the palette's prompts page. The thread is the mock's scripted
- * "Fix stale PR badge" (s-r1 in repo-cf, two prompts); Project adds the fixtures of
- * s-1, s-3 and s-4.
+ * The "Previous prompts" picker: Up in an empty composer opens a card above it over
+ * ThreadService.ListPrompts (mock/prompts.ts), and composer.history opens the palette's
+ * prompts page. The thread is the mock's scripted "Fix stale PR badge" (s-r1 in
+ * repo-cf, two prompts); Project adds the fixtures of s-1, s-3 and s-4.
  */
 
 test.beforeEach(async () => {

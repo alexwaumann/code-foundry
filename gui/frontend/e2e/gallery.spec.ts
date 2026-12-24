@@ -3,9 +3,9 @@ import { CF, invokeAs, openApp, resetMock, row } from "./fixtures";
 import { paneWith, setPaneSize, threadTabOpen } from "./shell-surfaces";
 
 /**
- * The Gallery tab (docs/notes/gallery-surface.md): what only a browser shows. Which tiles,
- * captions, failures and moves there are is in vitest (components/gallery); here are the real
- * grid's scroll and geometry, where the keyboard goes, and what the browser decodes.
+ * The Gallery tab: what only a browser shows. Which tiles, captions, failures and moves there
+ * are is in vitest (components/gallery); here are the real grid's scroll and geometry, where
+ * the keyboard goes, and what the browser decodes.
  */
 
 const grid = (page: Page) => page.getByTestId("gallery-grid");

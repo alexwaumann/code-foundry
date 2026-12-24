@@ -5,10 +5,10 @@ import { useProjectsStore } from "@/stores/projects";
 import { GithubProjectMark } from "./GithubProjectMark";
 
 /**
- * The one glyph per project kind (docs/notes/icon-system.md): a GitHub repository is the
- * GitHub mark in the info tint, a git repository without GitHub (another remote, or none)
- * FolderGit2, a plain folder without git Folder. Plain svg components sized by className,
- * for icon props that take a component (the composer's pickers); elsewhere ProjectKindIcon.
+ * The one glyph per project kind: a GitHub repository is the GitHub mark in the info tint,
+ * a git repository without GitHub (another remote, or none) FolderGit2, a plain folder
+ * without git Folder. Plain svg components sized by className, for icon props that take a
+ * component (the composer's pickers); elsewhere ProjectKindIcon.
  */
 export const PROJECT_KIND_ICONS: Readonly<Record<ProjectKind, ComponentType<SVGProps<SVGSVGElement>>>> = {
   github: GithubProjectMark,

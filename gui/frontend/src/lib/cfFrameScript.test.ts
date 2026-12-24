@@ -5,7 +5,7 @@ import { pageOpenUrl, pageUnsupported } from "@/components/files/previewGrant";
 /*
  * The script the daemon writes into every document a page frame loads (internal/preview/
  * frame.js), run against a document of jsdom's with a parent that records what the page
- * posts: the page side of docs/notes/page-frame-links.md.
+ * posts.
  */
 
 interface Msg {
@@ -583,7 +583,7 @@ describe("the frame script", () => {
     expect(got).toEqual([expect.objectContaining({ theme: true })]);
   });
 
-  // A page check reads these (docs/notes/page-self-check.md).
+  // A page check reads these.
   it("holds the page's errors until the app's ping, then tells each with where it was", () => {
     const f = load();
     const page = `http://${HOST}/preview/g/page.html`;
@@ -862,7 +862,7 @@ describe("what the app reads from the frame script", () => {
   });
 });
 
-describe("the page's scroll (docs/notes/pages-tab-polish.md)", () => {
+describe("the page's scroll", () => {
   const PATH = "/preview/g/page.html";
   const ping = (f: ReturnType<typeof load>, y: number, path = PATH) => {
     f.message({ type: "cf:ping", seq: 1, scroll: { x: 0, y, path } });
@@ -965,7 +965,7 @@ describe("the page's scroll (docs/notes/pages-tab-polish.md)", () => {
   });
 });
 
-describe("the app's find bar over the page (docs/notes/page-find.md)", () => {
+describe("the app's find bar over the page", () => {
   interface Page { send: (type: string, fields: object) => void; chord: (e: object) => void }
   const finder = () => {
     const receive = vi.fn();
@@ -1007,7 +1007,7 @@ describe("the app's find bar over the page (docs/notes/page-find.md)", () => {
   });
 });
 
-describe("the app's chords pressed in the page (docs/notes/page-frame-keys.md)", () => {
+describe("the app's chords pressed in the page", () => {
   const chord = (key: string, code: string, mods: { meta?: boolean; ctrl?: boolean; alt?: boolean; shift?: boolean } = {}) => ({
     type: "cf:chord",
     key,

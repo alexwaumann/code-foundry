@@ -4,8 +4,8 @@ import { useUiStore } from "@/stores/ui";
 import { digitsJumpToThreads, installJumpHold, JUMP_HOLD_MS, useJumpHintsOn, useJumpHoldStore } from "./jumpHold";
 
 /**
- * cmd held alone shows cmd+1..9's numbers (docs/notes/sidebar-jump-numbers.md): after
- * JUMP_HOLD_MS, never for a chord, gone at once on anything else.
+ * cmd held alone shows cmd+1..9's numbers: after JUMP_HOLD_MS, never for a chord,
+ * gone at once on anything else.
  */
 
 const CLOSED = { open: false, query: "", commandName: null, page: "commands" as const, returnTo: "content" as const };

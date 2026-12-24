@@ -32,14 +32,12 @@ import { RAIL_NEEDS_MAX, RAIL_WIDTH, railSeparatorsBefore, railTileClass, type R
 import { RailArchived, RailSnoozed, RailWorking } from "./RailSections";
 
 /**
- * The collapsed sidebar: a 40px rail of icons that keeps the sidebar's whole feature set
- * (docs/notes/sidebar-rail.md). Top to bottom: New thread, Pull Requests, Projects and search in a small pane, Ember's
- * flame, Needs you (at most four icons tall, then it scrolls), Active (the height left, scrolls),
- * then pinned to the bottom Working, Snoozed and Archived (each a card of its rows on hover), a
- * pending update's tile, and the footer's palette, usage and settings buttons and the daemon's dot.
- * A hairline separates two groups only when both show (railSeparatorsBefore). Each row's icon
- * behaves as its expanded row does; no section headers, no scope toggle (the rail lists by the
- * scope in force), no resize handle.
+ * The collapsed sidebar: a 40px rail of icons that keeps the sidebar's whole feature set. Top to bottom: New thread,
+ * Pull Requests, Projects and search in a small pane, Ember's flame, Needs you (at most four icons tall, then it
+ * scrolls), Active (the height left, scrolls), then pinned to the bottom Working, Snoozed and Archived (each a card of
+ * its rows on hover), a pending update's tile, and the footer's palette, usage and settings buttons and the daemon's
+ * dot. A hairline separates two groups only when both show (railSeparatorsBefore). Each row's icon behaves as its
+ * expanded row does; no section headers, no scope toggle (the rail lists by the scope in force), no resize handle.
  */
 export function SidebarRail() {
   useSidebarDashboard();
@@ -67,8 +65,8 @@ const RAIL_BUTTON = "h-[26px] w-7 rounded-md";
  * thread, Pull Requests, Projects, then search, the expanded rows' order. Each answers the pointer
  * as the expanded rows do (menuLook: selected-strength hover, the muted glyph brightening, a
  * stronger press), and its tooltip names it and, in plain text after the name, the key its
- * command is bound to (docs/notes/sidebar-new-thread-hover.md). The page buttons carry no count
- * (no icon on the rail does); Pull Requests' tooltip says it (docs/notes/sidebar-page-rows.md).
+ * command is bound to. The page buttons carry no count (no icon on the rail does); Pull Requests'
+ * tooltip says it.
  */
 function RailMenu() {
   const composing = useUiStore((s) => s.selection.kind === "compose");

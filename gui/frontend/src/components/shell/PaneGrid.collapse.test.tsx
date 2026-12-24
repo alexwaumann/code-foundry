@@ -1,6 +1,5 @@
 /**
- * Collapsed panes and dividers in the pane grid (docs/notes/shell-model.md, "Collapsing a pane" and
- * "Dividers"; docs/notes/shell-25d-collapse.md): a collapsed pane is a rail with an open control,
+ * Collapsed panes and dividers in the pane grid: a collapsed pane is a rail with an open control,
  * the strip's control collapses (not the last open pane), each divider's cursor says which ways
  * it can still move, and a divider beside a collapsed pane between open ones moves those.
  */

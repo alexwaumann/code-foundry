@@ -1,7 +1,7 @@
 /**
  * How a bordered table (the Pull Requests page's) narrows: it drops
- * columns, least important first, rather than squeezing them or scrolling sideways
- * (docs/notes/prs-shrink-2-gui.md). Pure.
+ * columns, least important first, rather than squeezing them or scrolling
+ * sideways. Pure.
  */
 
 /** The gap between columns (gap-3), in px. */

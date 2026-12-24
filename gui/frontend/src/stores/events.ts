@@ -38,8 +38,7 @@ interface EventsState {
   streamError: string | null;
   /**
    * No attempt has brought a message for SILENT_MS. `stream` cannot say so: onConnect's calls
-   * open it, and they work on a daemon whose sockets something is stopping
-   * (docs/notes/ws-transport.md).
+   * open it, and they work on a daemon whose sockets something is stopping.
    */
   silent: boolean;
 }
@@ -146,9 +145,9 @@ export function dispatchObserved(ev: EventView): void {
 }
 
 /**
- * How often a slice handler's throw may restart the stream from snapshots
- * (docs/notes/event-handler-throw-resync.md). A throw within it, or on a snapshot event, is
- * contained: logged, and the stream carries on past the event.
+ * How often a slice handler's throw may restart the stream from snapshots. A throw within
+ * it, or on a snapshot event, is contained: logged, and the stream carries on past the
+ * event.
  */
 export const HANDLER_RESYNC_COOLDOWN_MS = 60_000;
 
@@ -179,9 +178,9 @@ export async function reconcileThreads(signal: AbortSignal): Promise<void> {
  * snapshots (`seq === 0n`), terminal removals are reconciled from the snapshot burst and
  * watched gh details/branch lists are invalidated so nothing stays stale.
  *
- * An observer (the shot window's page check, docs/notes/page-self-check.md) keeps only the
- * slices a page's bridge needs (OBSERVED), as a client the daemon counts as no
- * window, and tells it no visibility or focus.
+ * An observer (the shot window's page check) keeps only the slices a page's bridge needs
+ * (OBSERVED), as a client the daemon counts as no window, and tells it no visibility or
+ * focus.
  */
 export function startEventSync({ observer = false }: { observer?: boolean } = {}): () => void {
   // Counted in ticks, not by the clock: a Mac waking from sleep is not a silent stream.

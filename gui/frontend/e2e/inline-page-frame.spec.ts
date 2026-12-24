@@ -2,9 +2,9 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { CF, mockPost, openApp, resetMock, row } from "./fixtures";
 
 /**
- * A thread's page frame (docs/notes/inline-page-frame.md) over the mock's scripted threads:
- * no white while a page loads or reloads in a dark theme, and a wheel up over a page that
- * cannot scroll further scrolls the thread instead of bouncing back to the bottom.
+ * A thread's page frame over the mock's scripted threads: no white while a page loads or
+ * reloads in a dark theme, and a wheel up over a page that cannot scroll further scrolls
+ * the thread instead of bouncing back to the bottom.
  */
 
 test.beforeEach(async () => {

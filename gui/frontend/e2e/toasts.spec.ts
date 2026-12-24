@@ -2,9 +2,8 @@ import { expect, test, type Page } from "@playwright/test";
 import { openApp, resetMock } from "./fixtures";
 
 /**
- * The toast card's colours per level, in both schemes (docs/notes/toast-levels.md): what only
- * the real theme CSS shows. What notify passes to sonner and what the card holds:
- * src/lib/notify.test.tsx.
+ * The toast card's colours per level, in both schemes: what only the real theme CSS shows.
+ * What notify passes to sonner and what the card holds: src/lib/notify.test.tsx.
  */
 
 test.beforeEach(async () => {

@@ -6,22 +6,21 @@ import { resetTerminal } from "@/shell/terminalActions";
 import { useTerminalCwdHint } from "@/shell/terminalTab";
 
 /**
- * The quiet hint a terminal shows once its shell has left its thread's directory
- * (docs/notes/shell-model.md, "Terminals"): "· thread is in <dir> · Reset". Reset starts a fresh
- * shell in the thread's directory under the same tab or quick slot (terminal.reset); nothing
- * resets by itself. It draws nothing while the shell is where its thread is, and for a terminal
- * of no thread.
+ * The quiet hint a terminal shows once its shell has left its thread's directory: "· thread is
+ * in <dir> · Reset". Reset starts a fresh shell in the thread's directory under the same tab or
+ * quick slot (terminal.reset); nothing resets by itself. It draws nothing while the shell is
+ * where its thread is, and for a terminal of no thread.
  *
  * The quick terminal's header draws it right-aligned; its directory shortens first, so Reset
  * always shows. A linked terminal tab's row under its strip draws it `compact`: Reset alone, the
- * folder in its tooltip (docs/notes/tab-closes-with-thread.md).
+ * folder in its tooltip.
  */
 export function TerminalCwdHint({ terminalId, className, compact = false }: { terminalId: string; className?: string; compact?: boolean }) {
   const hint = useTerminalCwdHint(terminalId);
   if (!hint) return null;
   if (compact) {
-    // The linked row's end: Reset alone, the thread's folder in its tooltip (hidden information;
-    // docs/notes/tab-closes-with-thread.md).
+    // The linked row's end: Reset alone, the thread's folder in its tooltip (hidden
+    // information).
     return (
       <Tip label={`Start a fresh shell in the thread's folder, ${tildify(hint.threadDir)}`} side="bottom">
         <button

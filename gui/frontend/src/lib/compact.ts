@@ -2,7 +2,7 @@ import type { ThreadView } from "@/api/threads";
 import { statusKind, threadBadge } from "./thread";
 import { setupUnfinished } from "./threadSetup";
 
-/** Past this many context tokens, on any model, a thread offers to compact (docs/notes/compact-button.md). */
+/** Past this many context tokens, on any model, a thread offers to compact. */
 export const COMPACT_OFFER_TOKENS = 400_000;
 
 type CompactInput = Pick<ThreadView, "state" | "status" | "statusReason" | "contextTokens" | "effortPending" | "setup"> & Partial<Pick<ThreadView, "resident" | "owner" | "transcriptMissing">>;

@@ -1,7 +1,7 @@
 /**
- * The search dialog's Agent search actions (docs/notes/search-6-agent-gui.md). Each is a
- * command (internal/command search.*), except the start: search.agent waits for the run's
- * end, and the dialog needs the entry at once to watch it (api/search startAgentSearch).
+ * The search dialog's Agent search actions. Each is a command (internal/command
+ * search.*), except the start: search.agent waits for the run's end, and the dialog needs
+ * the entry at once to watch it (api/search startAgentSearch).
  *
  * Enter on a hit opens its thread and reveals the quote with the citation layer's Go to
  * source (stores/cite requestFlash, held until the next click or key), once the thread's

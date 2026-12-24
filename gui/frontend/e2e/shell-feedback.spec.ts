@@ -2,10 +2,10 @@ import { expect, test, type Page } from "@playwright/test";
 import { appPath, CF, mockUrl, resetMock, threadsOpenAsTabs } from "./fixtures";
 
 /**
- * The owner's test feedback on the shell (docs/notes/shell-25a-test-feedback.md), what only a
- * browser shows: at the window's minimum width the panes of a column fold together rather than
- * being drawn at half their minimum; a short row folds to horizontal strips. Which panes fold is
- * vitest's (shell/geometry/rails.test.ts).
+ * The owner's test feedback on the shell, what only a browser shows: at the window's minimum
+ * width the panes of a column fold together rather than being drawn at half their minimum; a
+ * short row folds to horizontal strips. Which panes fold is vitest's
+ * (shell/geometry/rails.test.ts).
  */
 
 type Tab = Record<string, unknown> & { id: string };
@@ -82,7 +82,7 @@ test("at the minimum width, the middle column folds whole instead of being drawn
   // The diff's thread and the diff share what is left; nothing else is open in the row.
   const a = await paneBox(page, "p-a");
   const c = await paneBox(page, "p-c");
-  // In proportion to their minimums, both 480 now (docs/notes/shell-25f-sizes.md): half each.
+  // In proportion to their minimums, both 480 now: half each.
   expect(Math.round((a?.width ?? 0) / (c?.width ?? 1) * 100) / 100).toBeCloseTo(1, 1);
 });
 

@@ -1,8 +1,7 @@
 /**
- * What the user does that would end a File tab's unsaved edits for good asks first
- * (docs/notes/shell-review-fixes-gui.md, docs/notes/unsaved-edits-remove-restart.md): archiving
- * or removing a thread (thread.archive, thread.remove from a button, a menu, the palette or a
- * key), removing a space (space.remove: the dialog's removeSpace and the palette or a key), and
+ * What the user does that would end a File tab's unsaved edits for good asks first: archiving or
+ * removing a thread (thread.archive, thread.remove from a button, a menu, the palette or a key),
+ * removing a space (space.remove: the dialog's removeSpace and the palette or a key), and
  * restarting the app (app.restart, app.relaunch; the update dialog's Restart now). Each dirty file
  * that would end, open or put away, gets the Save, Discard, Keep editing question; Keep editing
  * stops the whole command. A space's removal ends its threads' files when it archives them, and

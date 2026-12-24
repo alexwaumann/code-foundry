@@ -1,14 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
 import { composeProject, invocations, invoked, mockPost, openApp, resetMock, row } from "./fixtures";
 
-// Pull request tags after "#" (docs/notes/composer-thread-pr-tags.md,
-// docs/notes/known-pull-requests.md): the card lists the pull requests the GUI knows in
-// every repository, the draft's own first (the mock's dashboards for
-// alexwaumann/code-foundry: #142 and #145 authored, #139 awaiting review, #133 reviewed,
-// #138 and #136 merged; its project-wide lists add #137 and #135 merged), by number or
-// title, at most five. Only a pick makes a tag: a
-// number nothing has stays text and Enter sends; Enter picks only the exact number or a
-// row the arrow keys moved to (Tab and a click always pick).
+// Pull request tags after "#": the card lists the pull requests the GUI knows in every
+// repository, the draft's own first (the mock's dashboards for alexwaumann/code-foundry:
+// #142 and #145 authored, #139 awaiting review, #133 reviewed, #138 and #136 merged; its
+// project-wide lists add #137 and #135 merged), by number or title, at most five. Only a
+// pick makes a tag: a number nothing has stays text and Enter sends; Enter picks only
+// the exact number or a row the arrow keys moved to (Tab and a click always pick).
 
 test.beforeEach(async () => {
   await resetMock();

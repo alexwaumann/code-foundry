@@ -1,8 +1,7 @@
 /**
- * Ember in the GUI (docs/notes/ember-3-gui.md): its board, from one shared
- * EmberService.WatchBoard stream while something on screen shows it (the pinned sidebar
- * row, the chat, the Board panel), the resident thread's id, ember.enabled, and the Board
- * panel's scroll target.
+ * Ember in the GUI: its board, from one shared EmberService.WatchBoard stream while
+ * something on screen shows it (the pinned sidebar row, the chat, the Board panel), the
+ * resident thread's id, ember.enabled, and the Board panel's scroll target.
  */
 import { useMemo } from "react";
 import { create } from "zustand";

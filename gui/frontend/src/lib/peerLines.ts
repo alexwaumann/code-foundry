@@ -1,10 +1,9 @@
 /**
- * Lines for the other threads a thread talks to (docs/notes/other-thread-lines.md): two
- * lead threads, neither a worker of the other, exchanging short one-off messages. Where a
- * run of a thread's own workers reads as a card (lib/workerRuns), each other thread this
- * thread messaged in a run reads as one line that changes in place: a dot, its name, what
- * happened in a few words and the time. lib/workerRuns places the lines; this file holds
- * what they say.
+ * Lines for the other threads a thread talks to: two lead threads, neither a worker of
+ * the other, exchanging short one-off messages. Where a run of a thread's own workers
+ * reads as a card (lib/workerRuns), each other thread this thread messaged in a run reads
+ * as one line that changes in place: a dot, its name, what happened in a few words and
+ * the time. lib/workerRuns places the lines; this file holds what they say.
  *
  * The words follow the exchange, with a small vocabulary that matches the daemon's sender
  * note (internal/store/thread/replies.go sentText). The head is this thread's first message

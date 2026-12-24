@@ -5,7 +5,7 @@ import { applyThreadEvent } from "@/stores/thread";
 import { toThreadEventView, type ThreadEventView } from "./thread";
 
 // A message the user cancelled or sent again leaves the thread: the daemon says so once, in
-// the update that drops it (delivery CANCELLED; docs/notes/cancel-queued-messages.md).
+// the update that drops it (delivery CANCELLED).
 
 const msg = (id: string, delivery: MessageDelivery) => ({ id, ordinal: 2n, payload: { case: "userMessage" as const, value: { text: "hi", delivery } } });
 const ev = (e: object) => toThreadEventView(create(ThreadEventSchema, { event: e } as never)) as ThreadEventView;

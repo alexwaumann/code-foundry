@@ -1,7 +1,7 @@
 /**
- * Pure helpers for actions in the GUI (docs/notes/actions-2-gui.md): an action tab's
- * status, its status line's durations, the dimmed command echo above its terminal, and
- * the editor's draft and what Save sends.
+ * Pure helpers for actions in the GUI: an action tab's status, its status line's
+ * durations, the dimmed command echo above its terminal, and the editor's draft and
+ * what Save sends.
  */
 import type { ActionIconName, ActionView } from "@/api/actions";
 import type { DurationUnits } from "./duration";

@@ -2,13 +2,13 @@ import { NotificationItem } from "@/components/notifications/NotificationCard";
 import { useThreadNotificationIds } from "@/stores/notifications";
 
 /**
- * The thread card's notifications (docs/notes/notifications-4-row-mark.md): under a "Notifications"
- * overline, one card per shown notification naming the thread, in the daemon's order
- * (time-sensitive first, then the newest), each the bell's own card with its Snooze, Dismiss and
- * the plugin's buttons, without the link to the thread (the card is that thread's). The cards run
- * to the card's edges and its foot, divided by hairlines; past about two and a half cards the
- * section scrolls on its own. Nothing, not even the overline, with none. Mounted only while the
- * card is open. `onMenuOpenChange` tells the card a snooze menu is up (ThreadTooltip holds it open).
+ * The thread card's notifications: under a "Notifications" overline, one card per shown notification
+ * naming the thread, in the daemon's order (time-sensitive first, then the newest), each the bell's
+ * own card with its Snooze, Dismiss and the plugin's buttons, without the link to the thread (the
+ * card is that thread's). The cards run to the card's edges and its foot, divided by hairlines; past
+ * about two and a half cards the section scrolls on its own. Nothing, not even the overline, with
+ * none. Mounted only while the card is open. `onMenuOpenChange` tells the card a snooze menu is up
+ * (ThreadTooltip holds it open).
  */
 export function TipNotifications({ id, onMenuOpenChange }: { id: string; onMenuOpenChange: (open: boolean) => void }) {
   const ids = useThreadNotificationIds(id);
