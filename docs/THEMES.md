@@ -5,8 +5,9 @@ app resolves every colour from a small base by rules (`gui/frontend/src/themes/s
 pages the model writes get the same colours from `/cf/v1/theme.css`. Your own themes are files
 in the themes directory, read by the same rules as the curated ones: the GUI and the daemon
 refuse the same files. Change them with the theme verbs (`code-foundry theme --help` lists
-them: `list`, `show`, `save`, `check`, `edit`, `duplicate`, `delete`, `restore`, `set-dark`,
-`set-light`, `set-scheme`, `reset`, `ask`) or the Themes page's editor, not by editing the files: each
+them: `list`, `open`, `save`, `delete`, `restore`, `set`, `ask`; `settings set appearance.theme`
+and `settings reset appearance.theme_dark` for the scheme and the slots) or the Themes page's
+editor, not by editing the files: each
 save keeps the version it replaces (the last 10 of each theme), which a card's Undo or
 `theme restore <id> --version <v>` puts back. A hand edit is read too, but adds no card.
 
@@ -18,10 +19,10 @@ only while the slot still shows the card's colours. From a thread, replacing a t
 thread did not make needs `--replace` (pass it once the user asked to change that theme), and
 a theme a slot shows keeps its scheme (a light version of your dark theme needs another id).
 A theme saved for the scheme the app does not show changes nothing on screen, and the save
-says so; `theme set-scheme light` (or `dark`, `system`) switches the app. While the app is
+says so; `settings set appearance.theme light` (or `dark`, `system`) switches the app. While the app is
 open, `theme save` prints the app's contrast check of the file it wrote: each failing pair
 with its ratio and the one it needs (`contrast: ok` when none), and the stale pins (pins whose
-rule the base has moved since they were made); `theme check <id>` prints it again.
+rule the base has moved since they were made); `theme list <id>` prints it again.
 `theme ask "<description>"` (the Themes page's Ask the model) starts a thread with no project
 that makes the theme described; `--pair <id>` asks for the other scheme's pair of one of your
 themes, under an id no theme has.
@@ -146,7 +147,7 @@ Pages only (the app itself has no place for them yet):
 
 ## Checking a theme
 
-`theme save` prints the running app's check of the file it wrote, and `theme check <id>`
+`theme save` prints the running app's check of the file it wrote, and `theme list <id>`
 prints it again: read it after every save and fix each failing pair before calling the
 theme done (in the base first; a pin only where the base cannot). The app resolves the
 slots and checks every contrast pair in `src/themes/contrastPairs.ts`: body text 7:1 on the

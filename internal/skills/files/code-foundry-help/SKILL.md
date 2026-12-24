@@ -29,8 +29,8 @@ description: "Answer how-to questions about Code Foundry, the app this thread ru
 ## Settings
 
 - `code-foundry settings set <key> <value>` validates and writes a value; `settings reset <key>`
-  restores the default; `settings get [--keys <key>]` reads values, and `code-foundry data read
-  settings.schema` says each one's title, description, type and default.
+  restores the default; `settings get [--keys <key>] --json` reads values with each one's title,
+  description, type and default.
 - Values: an enum takes one of those in `reference/settings.md` (quote model ids:
   `'claude-opus-5-5[1m]'`); a bool `true` or `false`; an int within its bounds; a list all its
   items (`'.env*, scratch/'`), `""` for none; a keybinding a chord such as `cmd+shift+n`, or
@@ -83,6 +83,6 @@ the code-foundry-pages skill's reference/welcome.md.
 - For charts and explanations, pipe HTML to `view.visual --html -`. For a page to keep, use the
   code-foundry-pages skill (`artifact.attach`, with `/cf/v1/theme.css` and `/cf/v1/bridge.js`).
 - Something worth seeing you did on your own (a page, a PR): open it beside you too unless a
-  preference says not to, and say so. Do not `ui.notify`: your turn's end alerts the user;
-  `ui.presence --json` only to mention a window in the background. Page verbs (`view.projects`…)
+  preference says not to, and say so. No `notification.post --toast`: your turn's end alerts them;
+  `app.status --json` only to mention a background window. Page verbs (`view.projects`…)
   move every window and are refused from a thread no window shows: only when asked, with `--focus`.

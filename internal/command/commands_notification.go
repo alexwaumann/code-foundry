@@ -14,17 +14,23 @@ import (
 
 	"connectrpc.com/connect"
 
+	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/listpage"
 	"github.com/alexwaumann/code-foundry/internal/publicrecord"
+	layoutstore "github.com/alexwaumann/code-foundry/internal/store/layout"
 	"github.com/alexwaumann/code-foundry/internal/store/notification"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // NotificationDeps are what the notification.* commands use. A nil Store registers them failing
 // with Unimplemented. Now is the clock --show-at and --until are read against (default time.Now).
+// Layout says whether a thread is on screen, for a post about one (nil: never), and Emitter shows
+// a toast (nil: notification.post --toast fails).
 type NotificationDeps struct {
-	Store notification.Store
-	Now   func() time.Time
+	Store   notification.Store
+	Now     func() time.Time
+	Layout  layoutstore.Store
+	Emitter Emitter
 }
 
 // PostOutcome is what a post did: posted, scheduled (it waits for its show-at), updated (its
@@ -36,8 +42,10 @@ func (PostOutcome) Values() []string { return []string{"posted", "scheduled", "u
 
 // NotificationPosted is notification.post's --json: the notification and what the post did.
 type NotificationPosted struct {
-	Outcome      PostOutcome          `json:"outcome"`
-	Notification pageapi.Notification `json:"notification"`
+	Outcome      PostOutcome           `json:"outcome,omitempty" doc:"What the post did. Left out when nothing was posted."`
+	Notification *pageapi.Notification `json:"notification,omitempty" doc:"Left out when nothing was posted."`
+	Reason       string                `json:"reason,omitempty" doc:"Why nothing was posted: on-screen, a post about a thread that is on screen where the user looks."`
+	Windows      *int                  `json:"windows,omitempty" doc:"With toast: the app windows that showed it. 0: nobody saw it."`
 }
 
 // NotificationActed is notification.act's --json: the notification after the action, the
@@ -53,9 +61,10 @@ type NotificationsSeen struct {
 	Seen int `json:"seen" doc:"How many were unseen before."`
 }
 
-// NotificationsCleared is notification.clear's --json.
-type NotificationsCleared struct {
-	Dismissed int `json:"dismissed"`
+// NotificationsDismissed is notification.dismiss's --json.
+type NotificationsDismissed struct {
+	Dismissed     int                    `json:"dismissed" doc:"How many were shown before."`
+	Notifications []pageapi.Notification `json:"notifications" doc:"Those named, as they are now. Empty with all."`
 }
 
 // notificationAction is a button as the notification reads give it.
@@ -91,14 +100,17 @@ func utc(t time.Time) time.Time {
 	return t.UTC()
 }
 
-var notificationLevelNames = []string{string(notification.LevelInfo), string(notification.LevelWarning), string(notification.LevelError)}
+// levelSuccess is a toast's alone: the bell has no notification that went well.
+const levelSuccess = "success"
 
-// notificationIDArg is the notification an id-taking verb acts on.
-var notificationIDArg = ArgSpec{Name: "id", Type: String, Required: true, Positional: true, ID: NotificationID,
+var notificationLevelNames = []string{string(notification.LevelInfo), string(notification.LevelWarning), string(notification.LevelError), levelSuccess}
+
+// notificationIDArg is the notification a verb acts on.
+var notificationIDArg = ArgSpec{Name: "notification", Type: String, Required: true, Positional: true, ID: NotificationID,
 	Description: "Notification id (notification list)" + IDHelp}
 
-// RegisterNotification registers notification.post, .list, .dismiss, .snooze, .act,
-// .seen, .clear and .withdraw: the bell's notifications. A notification posted here has the
+// RegisterNotification registers notification.post, .list, .dismiss, .snooze, .withdraw, and
+// the window's .act and .seen: the bell's notifications. A notification posted here has the
 // source "command"; a plugin's come through the plugin protocol.
 func RegisterNotification(r *Registry, d NotificationDeps) error {
 	s := d.Store
@@ -123,22 +135,31 @@ func RegisterNotification(r *Registry, d NotificationDeps) error {
 			NoIndex:   true,
 			NoPalette: true,
 			Title:     "Notifications: Post",
-			Description: "Post a notification to the bell. One per key: posting a key again with the same content changes nothing, " +
+			Description: "Tell the user something: in the bell, or with toast only for a moment. One per key: posting a key again with the same content changes nothing, " +
 				"with new content updates it in place; a key the user dismissed stays dismissed until its content changes. " +
-				"Without a key, the title, body and thread are the key.",
+				"Without a key, the title and body are the key; about a thread, the thread is: it asks the user to look at the thread " +
+				"(a warning and time-sensitive unless said otherwise), the next post about it replaces this one, nothing is posted while the thread " +
+				"is on screen where the user looks, and it goes once they open it.",
 			Category:     "Notifications",
 			NoKeybinding: true,
 			Args: []ArgSpec{
 				{Name: "title", Type: String, Required: true, Positional: true, Rest: true,
 					Description: fmt.Sprintf("The title, one line of at most %d characters (several words need no quotes)", notification.MaxTitle)},
 				{Name: "body", Type: String, Description: fmt.Sprintf("More detail, at most %d characters", notification.MaxBody)},
-				{Name: "level", Type: Enum, Enum: notificationLevelNames, Default: string(notification.LevelInfo), Description: "How serious it is"},
+				{Name: "level", Type: Enum, Enum: notificationLevelNames, Default: string(notification.LevelInfo), Description: "How serious it is (success: a toast's alone)"},
 				{Name: "key", Type: String, Description: "Identifies it: post the key again to update it, notification withdraw to take it back"},
-				{Name: "thread", Type: String, ID: ThreadID, Description: "The thread it is about" + IDHelp},
+				{Name: "thread", Type: String, ID: ThreadID, Description: "The thread it asks the user to look at" + IDHelp},
 				{Name: "time-sensitive", Type: Bool, Description: "Sort it first and count it in the Dock badge"},
 				{Name: "show-at", Type: String, Description: "Keep it out of the bell until then: " + SnoozeUntilHelp},
+				{Name: "toast", Type: Bool, Description: "Only show it for a moment in the app's windows, and not in the bell"},
 			},
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
+				if a.Bool("toast") {
+					return postToast(d.Emitter, a)
+				}
+				if a.String("level") == levelSuccess {
+					return Result{}, InvalidArg("level", "success is for a toast (--toast); the bell takes info, warning or error")
+				}
 				p := notification.Post{Source: notification.SourceCommand, Key: a.String("key"), Level: notification.Level(a.String("level")),
 					TimeSensitive: a.Bool("time-sensitive"), Title: a.String("title"), Body: a.String("body"), ThreadID: a.String("thread")}
 				if a.Has("show-at") {
@@ -148,11 +169,36 @@ func RegisterNotification(r *Registry, d NotificationDeps) error {
 					}
 					p.ShowAt = t
 				}
+				look := p.ThreadID != "" && p.Key == ""
+				if look {
+					// A thread's request for the user's eyes is a warning and time-sensitive,
+					// unless the caller says otherwise: its row then takes the attention tone.
+					p.Key = notification.LookKey(p.ThreadID)
+					if !a.Given("level") {
+						p.Level = notification.LevelWarning
+					}
+					if !a.Given("time-sensitive") {
+						p.TimeSensitive = true
+					}
+					var snap *layoutstore.Snapshot
+					if d.Layout != nil {
+						snap = d.Layout.Snapshot()
+					}
+					if ThreadOnScreen(snap, p.ThreadID) {
+						return Result{Message: "not needed: thread " + p.ThreadID + " is on screen in the space the user's window shows; nothing was posted",
+							JSON: NotificationPosted{Reason: "on-screen"}}, nil
+					}
+				}
 				res, err := s.Post(ctx, p)
 				if err != nil {
 					return Result{}, notificationErr(err, "title")
 				}
-				return Result{Message: postMessage(res, now()), JSON: NotificationPosted{Outcome: PostOutcome(res.Outcome), Notification: notificationRecord(res.Notification)}}, nil
+				msg := postMessage(res, now())
+				if look {
+					msg = lookMessage(res)
+				}
+				v := notificationRecord(res.Notification)
+				return Result{Message: msg, JSON: NotificationPosted{Outcome: PostOutcome(res.Outcome), Notification: &v}}, nil
 			},
 		},
 		Command{
@@ -167,6 +213,7 @@ func RegisterNotification(r *Registry, d NotificationDeps) error {
 			Category:     "Notifications",
 			NoKeybinding: true,
 			Args: []ArgSpec{
+				{Name: "notification", Type: String, Positional: true, ID: NotificationID, Description: "Only this one, whatever its state (a closed one is kept for 30 days)" + IDHelp},
 				{Name: "closed", Type: Int, Description: fmt.Sprintf("Also a page of this many of the dismissed, withdrawn and resolved ones, the latest change first (at most %d)", notification.MaxClosedPage)},
 				{Name: "after", Type: String, Description: "With closed: the page that follows this one's closed.next"},
 				{Name: "all", Type: Bool, CLIOnly: true, Description: "Every one the daemon keeps, dismissed, withdrawn and resolved ones too, all pages"},
@@ -174,6 +221,8 @@ func RegisterNotification(r *Registry, d NotificationDeps) error {
 			Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
 				closed, after := a.Int("closed"), a.String("after")
 				switch {
+				case a.String("notification") != "" && (a.Bool("all") || a.Has("closed") || after != ""):
+					return Result{}, InvalidArg("notification", "one notification takes no closed, after or all")
 				case a.Bool("all") && (a.Has("closed") || after != ""):
 					return Result{}, InvalidArg("all", "all is every page: give it without closed and after")
 				case closed < 0 || closed > notification.MaxClosedPage:
@@ -195,6 +244,13 @@ func RegisterNotification(r *Registry, d NotificationDeps) error {
 				}
 				if !read {
 					// Without the app's data (a test that registers only this domain): the store's.
+					if id := a.String("notification"); id != "" {
+						n, err := s.Get(id)
+						if err != nil {
+							return Result{}, notificationErr(err, "notification")
+						}
+						return Result{Message: formatNotifications([]pageapi.Notification{notificationRecord(n)}, now())}, nil
+					}
 					ns, err := storeNotifications(s, closed, after, a.Bool("all"))
 					if err != nil {
 						return Result{}, InvalidArg("after", "%v", err)
@@ -209,29 +265,65 @@ func RegisterNotification(r *Registry, d NotificationDeps) error {
 			},
 		},
 		Command{
-			Name:         "notification.dismiss",
-			JSON:         reflect.TypeFor[pageapi.Notification](),
-			NoPalette:    true,
-			NoIndex:      true,
-			Title:        "Notifications: Dismiss",
-			Description:  "Dismiss a notification. Its source posting it again with the same content leaves it dismissed.",
+			Name:      "notification.dismiss",
+			JSON:      reflect.TypeFor[NotificationsDismissed](),
+			NoPalette: true,
+			NoIndex:   true,
+			Title:     "Notifications: Dismiss",
+			Description: "Dismiss notifications, or with all every one in the bell (snoozed and scheduled ones stay). " +
+				"Its source posting one again with the same content leaves it dismissed.",
 			Category:     "Notifications",
 			NoKeybinding: true,
-			Args:         []ArgSpec{notificationIDArg},
+			Args: []ArgSpec{
+				{Name: "notification", Type: String, Positional: true, Repeatable: true, IDList: true, ID: NotificationID,
+					Description: "Notification ids (notification list); several separated by spaces or commas" + IDHelp},
+				{Name: "all", Type: Bool, Description: "Every one in the bell"},
+			},
+			Rows: []Row{{Args: map[string]string{"all": "true"}, Title: "Notifications: Clear All", NoKeybinding: true}},
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-				before, err := s.Get(a.String("id"))
-				if err != nil {
-					return Result{}, notificationErr(err, "id")
+				ids := splitList(a.String("notification"))
+				switch {
+				case a.Bool("all") && len(ids) > 0:
+					return Result{}, InvalidArg("all", "all is every one: give it without notifications")
+				case a.Bool("all"):
+					n, err := s.Clear(ctx)
+					if err != nil {
+						return Result{}, notificationErr(err, "")
+					}
+					out := NotificationsDismissed{Dismissed: n, Notifications: []pageapi.Notification{}}
+					if n == 0 {
+						return Result{Message: "no notifications to clear", JSON: out}, nil
+					}
+					return Result{Message: "dismissed " + plural(n, "notification"), JSON: out}, nil
+				case len(ids) == 0:
+					return Result{}, InvalidArg("notification", "name a notification (notification list), or give all")
 				}
-				n, err := s.Dismiss(ctx, before.ID)
-				if err != nil {
-					return Result{}, notificationErr(err, "id")
+				// Every one is checked before any is dismissed.
+				befores := make([]notification.Notification, len(ids))
+				for i, id := range ids {
+					n, err := s.Get(id)
+					if err != nil {
+						return Result{}, notificationErr(err, "notification")
+					}
+					befores[i] = n
 				}
-				msg := fmt.Sprintf("dismissed notification %s: %s", n.ID, n.Title)
-				if before.State != notification.StateActive {
-					msg = fmt.Sprintf("notification %s was %s already", n.ID, n.State)
+				out := NotificationsDismissed{Notifications: []pageapi.Notification{}}
+				var lines []string
+				for _, before := range befores {
+					n, err := s.Dismiss(ctx, before.ID)
+					if err != nil {
+						return Result{}, notificationErr(err, "notification")
+					}
+					line := fmt.Sprintf("dismissed notification %s: %s", n.ID, n.Title)
+					if before.State != notification.StateActive {
+						line = fmt.Sprintf("notification %s was %s already", n.ID, n.State)
+					} else {
+						out.Dismissed++
+					}
+					lines = append(lines, line)
+					out.Notifications = append(out.Notifications, notificationRecord(n))
 				}
-				return Result{Message: msg, JSON: notificationRecord(n)}, nil
+				return Result{Message: strings.Join(lines, "\n"), JSON: out}, nil
 			},
 		},
 		Command{
@@ -251,7 +343,7 @@ func RegisterNotification(r *Registry, d NotificationDeps) error {
 				if err != nil {
 					return Result{}, InvalidArg("until", "%v", err)
 				}
-				n, err := s.Snooze(ctx, a.String("id"), until)
+				n, err := s.Snooze(ctx, a.String("notification"), until)
 				if err != nil {
 					return Result{}, notificationErr(err, "until")
 				}
@@ -261,8 +353,9 @@ func RegisterNotification(r *Registry, d NotificationDeps) error {
 		},
 		notificationAct(r, s),
 		Command{
-			// Not in the palette: opening the bell runs it (every shown one), and acting on a
+			// The window's: opening the bell runs it (every shown one), and acting on a
 			// notification marks that one seen in the store.
+			Internal:     ForWindow,
 			Name:         "notification.seen",
 			JSON:         reflect.TypeFor[NotificationsSeen](),
 			NoIndex:      true,
@@ -271,20 +364,20 @@ func RegisterNotification(r *Registry, d NotificationDeps) error {
 			Description:  "Mark the bell's notifications seen, which takes the badge off the bell; with an id, only that one. A notification is unseen again when it next arrives.",
 			Category:     "Notifications",
 			NoKeybinding: true,
-			Args: []ArgSpec{{Name: "id", Type: String, Positional: true, ID: NotificationID,
+			Args: []ArgSpec{{Name: "notification", Type: String, Positional: true, ID: NotificationID,
 				Description: "Notification id (notification list); omit for every one in the bell" + IDHelp}},
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-				id := a.String("id")
+				id := a.String("notification")
 				if id != "" {
 					n, err := s.Get(id)
 					if err != nil {
-						return Result{}, notificationErr(err, "id")
+						return Result{}, notificationErr(err, "notification")
 					}
 					id = n.ID
 				}
 				k, err := s.See(ctx, id)
 				if err != nil {
-					return Result{}, notificationErr(err, "id")
+					return Result{}, notificationErr(err, "notification")
 				}
 				msg := "no unseen notifications"
 				switch {
@@ -296,25 +389,6 @@ func RegisterNotification(r *Registry, d NotificationDeps) error {
 					msg = "marked " + plural(k, "notification") + " seen"
 				}
 				return Result{Message: msg, JSON: NotificationsSeen{Seen: k}}, nil
-			},
-		},
-		Command{
-			Name:         "notification.clear",
-			JSON:         reflect.TypeFor[NotificationsCleared](),
-			NoIndex:      true,
-			Title:        "Notifications: Clear All",
-			Description:  "Dismiss every notification in the bell. Snoozed and scheduled ones stay.",
-			Category:     "Notifications",
-			NoKeybinding: true,
-			Run: func(ctx context.Context, _ Context, _ Args) (Result, error) {
-				n, err := s.Clear(ctx)
-				if err != nil {
-					return Result{}, notificationErr(err, "")
-				}
-				if n == 0 {
-					return Result{Message: "no notifications to clear", JSON: NotificationsCleared{}}, nil
-				}
-				return Result{Message: "dismissed " + plural(n, "notification"), JSON: NotificationsCleared{Dismissed: n}}, nil
 			},
 		},
 		Command{
@@ -336,6 +410,30 @@ func RegisterNotification(r *Registry, d NotificationDeps) error {
 			},
 		},
 	)
+}
+
+// postToast is notification.post --toast: the notification is shown in the app's windows for a
+// moment, and nowhere kept.
+func postToast(e Emitter, a Args) (Result, error) {
+	for _, arg := range []string{"key", "thread", "time-sensitive", "show-at"} {
+		if a.Has(arg) {
+			return Result{}, InvalidArg(arg, "a toast is only shown: give it no key, thread, time-sensitive or show-at")
+		}
+	}
+	if e == nil {
+		return Result{}, connect.NewError(connect.CodeUnimplemented, errors.New("this daemon shows no toasts"))
+	}
+	res := EmitTo(e, &v1.UiIntent{Intent: &v1.UiIntent_Notify_{Notify: &v1.UiIntent_Notify{
+		Level: toastLevels[a.String("level")], Title: a.String("title"), Body: a.String("body"),
+	}}})
+	return Result{Message: res.Message(), JSON: NotificationPosted{Windows: &res.Windows}}, nil
+}
+
+var toastLevels = map[string]v1.UiIntent_Notify_Level{
+	levelSuccess:                      v1.UiIntent_Notify_LEVEL_SUCCESS,
+	string(notification.LevelInfo):    v1.UiIntent_Notify_LEVEL_INFO,
+	string(notification.LevelWarning): v1.UiIntent_Notify_LEVEL_WARNING,
+	string(notification.LevelError):   v1.UiIntent_Notify_LEVEL_ERROR,
 }
 
 // postMessage is notification.post's text.

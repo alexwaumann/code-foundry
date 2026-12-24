@@ -1319,19 +1319,9 @@
       "section": "action"
     },
     {
-      "key": "keybindings.app.update.check",
-      "title": "Check for Updates",
-      "description": "Ask GitHub for the latest release now and download it if it is newer (the daemon also checks every hour).",
-      "group": "keybindings",
-      "type": "SETTING_TYPE_KEYBINDING",
-      "placeholder": "app.update.check",
-      "page": "keybindings",
-      "section": "app"
-    },
-    {
       "key": "keybindings.app.update",
-      "title": "Download Update",
-      "description": "Download the available update in the background. Nothing changes on disk until `app.restart` installs it and restarts; until then the app and daemon keep running the current version.",
+      "title": "Check for Updates",
+      "description": "Ask GitHub for the latest release now and download it in the background if it is newer (the daemon also checks every hour). Nothing changes on disk until `app.restart` installs it; until then the app and daemon keep running the current version.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
       "placeholder": "app.update",
@@ -1339,19 +1329,19 @@
       "section": "app"
     },
     {
-      "key": "keybindings.app.relaunch",
+      "key": "keybindings.app.restart --window",
       "title": "Relaunch App",
       "description": "Quit and reopen the app window, picking up an installed update. Threads keep running in the daemon.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
-      "placeholder": "app.relaunch",
+      "placeholder": "app.restart --window",
       "page": "keybindings",
       "section": "app"
     },
     {
       "key": "keybindings.app.restart",
       "title": "Restart Code Foundry",
-      "description": "Restart the daemon and relaunch the app so both run the installed version, installing a downloaded update first. Threads keep their history and a message starts each again; a turn or background work running is cut off.",
+      "description": "Restart the daemon and relaunch the app so both run the installed version, installing a downloaded update first. Threads keep their history and a message starts each again; a turn or background work running is cut off. With --window, only the window closes and opens again, and the threads go on.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
       "placeholder": "app.restart",
@@ -1359,19 +1349,19 @@
       "section": "app"
     },
     {
-      "key": "keybindings.daemon.restart",
-      "title": "Restart Daemon",
-      "description": "Restart the daemon, so it runs the installed version. Threads keep their history and a message starts each again; a turn or background work running is cut off.",
+      "key": "keybindings.daemon.stop",
+      "title": "Stop Daemon",
+      "description": "Stop the daemon and leave it off: no client starts it by itself, the app's window neither, until `code-foundry daemon start` or the window's Start. Threads keep their history; a turn or background work running is cut off.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
-      "placeholder": "daemon.restart",
+      "placeholder": "daemon.stop",
       "page": "keybindings",
       "section": "daemon"
     },
     {
       "key": "keybindings.dictation.vocabulary.add",
       "title": "Add to Dictation Vocabulary",
-      "description": "Add a name or term that dictation should spell your way, with the forms it is misheard as. A term it has already gets the new forms. Without a term it opens the form in Settings → Dictation. The list is only shown there.",
+      "description": "Add a name or term that dictation should spell your way, with the forms it is misheard as. A term it has already gets the new forms. With replaces, it takes the place of a term it has: that term's forms stay, unless misheard gives new ones (\"\" leaves none). Without a term it opens the form in Settings → Dictation.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
       "placeholder": "dictation.vocabulary.add",
@@ -1389,16 +1379,6 @@
       "section": "dictation"
     },
     {
-      "key": "keybindings.dictation.download.cancel",
-      "title": "Cancel Dictation Model Download",
-      "description": "Stop downloading the dictation model, keeping what arrived so the next download resumes.",
-      "group": "keybindings",
-      "type": "SETTING_TYPE_KEYBINDING",
-      "placeholder": "dictation.download.cancel",
-      "page": "keybindings",
-      "section": "dictation"
-    },
-    {
       "key": "keybindings.dictation.toggle",
       "title": "Dictate",
       "description": "Start or stop dictating into the focused composer. Speech is transcribed on this Mac; each phrase lands at the caret.",
@@ -1409,12 +1389,12 @@
       "section": "dictation"
     },
     {
-      "key": "keybindings.dictation.download",
+      "key": "keybindings.dictation.model.download",
       "title": "Download Dictation Model",
       "description": "Download the Whisper model dictation uses (about 0.9 GB, once) in the background; an interrupted download resumes. Dictation turns on when it finishes.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
-      "placeholder": "dictation.download",
+      "placeholder": "dictation.model.download",
       "page": "keybindings",
       "section": "dictation"
     },
@@ -1430,12 +1410,12 @@
       "section": "dictation"
     },
     {
-      "key": "keybindings.dictation.hold.pause",
+      "key": "keybindings.dictation.hold-key --paused",
       "title": "Pause Dictation Hold Key",
-      "description": "The hold key does nothing until it is resumed, or until the app quits. A hands-free dictation ends and its text lands; Dictate and the menu bar item still start one.",
+      "description": "The hold key: with phase, pressed or let go, for the composer dictation.toggle would pick (the GUI host runs it when the key goes down with Code Foundry in front; the window opens and ends the session). With paused, it does nothing until it is resumed, or until the app quits: a hands-free dictation ends and its text lands; Dictate and the menu bar item still start one.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
-      "placeholder": "dictation.hold.pause",
+      "placeholder": "dictation.hold-key --paused",
       "page": "keybindings",
       "section": "dictation"
     },
@@ -1450,22 +1430,22 @@
       "section": "dictation"
     },
     {
-      "key": "keybindings.dictation.remove",
+      "key": "keybindings.dictation.model.remove",
       "title": "Remove Dictation Model",
-      "description": "Delete the dictation model from this Mac, stopping dictation until it is downloaded again.",
+      "description": "Delete the dictation model from this Mac, stopping dictation until it is downloaded again. While it downloads, stop the download instead, keeping what arrived so the next download resumes.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
-      "placeholder": "dictation.remove",
+      "placeholder": "dictation.model.remove",
       "page": "keybindings",
       "section": "dictation"
     },
     {
-      "key": "keybindings.dictation.hold.resume",
+      "key": "keybindings.dictation.hold-key --paused=false",
       "title": "Resume Dictation Hold Key",
-      "description": "Let the hold key dictate again after dictation.hold.pause.",
+      "description": "The hold key: with phase, pressed or let go, for the composer dictation.toggle would pick (the GUI host runs it when the key goes down with Code Foundry in front; the window opens and ends the session). With paused, it does nothing until it is resumed, or until the app quits: a hands-free dictation ends and its text lands; Dictate and the menu bar item still start one.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
-      "placeholder": "dictation.hold.resume",
+      "placeholder": "dictation.hold-key --paused=false",
       "page": "keybindings",
       "section": "dictation"
     },
@@ -2096,12 +2076,12 @@
       "section": "settings"
     },
     {
-      "key": "keybindings.theme.pick",
+      "key": "keybindings.theme.open",
       "title": "Choose Theme…",
-      "description": "Open the Themes page: preview each theme in a gallery of the app's controls, then apply it to the dark or light slot.",
+      "description": "Open the Themes page: preview each theme in a gallery of the app's controls, then apply it to the dark or light slot. With a theme, open it in the page's editor: change its base colors or pin single slots, with the gallery previewing every change and the contrast checked as you go; Save writes the file. A curated theme is copied into your themes first, and the copy is edited.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
-      "placeholder": "theme.pick",
+      "placeholder": "theme.open",
       "page": "keybindings",
       "section": "settings"
     },
@@ -2116,32 +2096,12 @@
       "section": "settings"
     },
     {
-      "key": "keybindings.theme.duplicate",
+      "key": "keybindings.theme.open --copy",
       "title": "Duplicate Theme",
-      "description": "Copy a theme into your themes, to change it. The copy's id is <id>-copy (then -2, ...) and it records the theme it came from; print its file with theme get and save the changed file with theme save.",
+      "description": "Copy a theme into your themes and open the copy in the editor, to change it.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
-      "placeholder": "theme.duplicate",
-      "page": "keybindings",
-      "section": "settings"
-    },
-    {
-      "key": "keybindings.theme.edit",
-      "title": "Edit Theme…",
-      "description": "Open one of your themes in the Themes page's editor: change its base colors or pin single slots, with the gallery previewing every change and the contrast checked as you go; Save writes the file. A curated theme is copied first (theme duplicate <id>).",
-      "group": "keybindings",
-      "type": "SETTING_TYPE_KEYBINDING",
-      "placeholder": "theme.edit",
-      "page": "keybindings",
-      "section": "settings"
-    },
-    {
-      "key": "keybindings.notifications.test",
-      "title": "Notifications: Play Alert Sound",
-      "description": "Play the alert sound at the current volume.",
-      "group": "keybindings",
-      "type": "SETTING_TYPE_KEYBINDING",
-      "placeholder": "notifications.test",
+      "placeholder": "theme.open --copy",
       "page": "keybindings",
       "section": "settings"
     },
@@ -2156,42 +2116,42 @@
       "section": "settings"
     },
     {
-      "key": "keybindings.theme.reset",
-      "title": "Reset Theme to Default",
-      "description": "Make the dark or light slot use the built-in default theme again (the slot in use without --slot). Your own themes are kept.",
+      "key": "keybindings.settings.reset appearance.theme_dark",
+      "title": "Reset Dark Theme to Default",
+      "description": "Make the dark slot use the built-in default theme again. Your own themes are kept.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
-      "placeholder": "theme.reset",
+      "placeholder": "settings.reset appearance.theme_dark",
       "page": "keybindings",
       "section": "settings"
     },
     {
-      "key": "keybindings.theme.set-scheme",
+      "key": "keybindings.settings.reset appearance.theme_light",
+      "title": "Reset Light Theme to Default",
+      "description": "Make the light slot use the built-in default theme again. Your own themes are kept.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "settings.reset appearance.theme_light",
+      "page": "keybindings",
+      "section": "settings"
+    },
+    {
+      "key": "keybindings.settings.set appearance.theme",
       "title": "Set Color Scheme",
-      "description": "Choose whether the app is dark, light, or follows the Mac (system): the appearance.theme setting. Each scheme shows its own theme (theme set-dark, theme set-light).",
+      "description": "Choose whether the app is dark, light, or follows the Mac (system). Each scheme shows its own theme.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
-      "placeholder": "theme.set-scheme",
+      "placeholder": "settings.set appearance.theme",
       "page": "keybindings",
       "section": "settings"
     },
     {
-      "key": "keybindings.theme.set-dark",
-      "title": "Set Dark Theme",
-      "description": "Choose the theme used when the scheme is dark (the appearance.theme_dark setting): a curated one or one of yours. Run theme list for the ids.",
+      "key": "keybindings.theme.set",
+      "title": "Set Theme",
+      "description": "Use a theme, a curated one or one of yours, for its scheme: the dark slot for a dark theme, the light slot for a light one. Run theme list for the ids.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
-      "placeholder": "theme.set-dark",
-      "page": "keybindings",
-      "section": "settings"
-    },
-    {
-      "key": "keybindings.theme.set-light",
-      "title": "Set Light Theme",
-      "description": "Choose the theme used when the scheme is light (the appearance.theme_light setting): a curated one or one of yours. Run theme list for the ids.",
-      "group": "keybindings",
-      "type": "SETTING_TYPE_KEYBINDING",
-      "placeholder": "theme.set-light",
+      "placeholder": "theme.set",
       "page": "keybindings",
       "section": "settings"
     },
@@ -2945,13 +2905,13 @@
       "section": "view"
     },
     {
-      "key": "keybindings.view.settings",
+      "key": "keybindings.settings.open",
       "title": "Settings",
       "description": "Show the settings page in every app window; --page opens it on one page (memory, plugins, skills, appearance, …), --setting at one setting's row (layout.threads_open_as).",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
       "defaultValue": "cmd+,",
-      "placeholder": "view.settings",
+      "placeholder": "settings.open",
       "page": "keybindings",
       "section": "view"
     },

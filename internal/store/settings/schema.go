@@ -595,7 +595,7 @@ var staticFields = slices.Concat([]Field{
 	// Layout.
 	{
 		// The GUI's row shows this description, not the picked option's (gui/frontend keyEditors),
-		// and asks before a switch that closes tabs (layout.threads-open-as.preview).
+		// and asks before a switch that closes tabs (settings.set asks it).
 		Key: KeyThreadsOpenAs, Group: GroupLayout, Page: PageLayout, Section: "panes", Type: Enum, Title: "Threads open as",
 		Description: "With Panes or Single, linked panes always follow the focused thread (smart swap is on).",
 		Enum:        []string{ThreadsOpenAsTabs, ThreadsOpenAsPanes, ThreadsOpenAsSingle}, EnumLabels: []string{"Tabs", "Panes", "Single"},

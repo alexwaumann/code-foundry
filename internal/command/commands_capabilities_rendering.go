@@ -100,7 +100,7 @@ var renderingsAfter = []Rendering{
 	{"themes", "theme save run from your thread adds a theme card to your conversation: the theme's swatches, its contrast check, " +
 		"Undo (back to what the slot showed just before: another theme, or the colors the save replaced) and Edit (the Themes page's editor). When the save changes what a slot shows (--apply onto " +
 		"another theme, or new colors for the theme in use) the user also gets a toast with Undo and Edit. A later save of the same theme adds a new card. " +
-		"The save prints the app's contrast check of the file (failing pairs, stale pins) while the app is open; theme check <id> prints it again."},
+		"The save prints the app's contrast check of the file (failing pairs, stale pins) while the app is open; theme list <id> prints it again."},
 	{"edits", "Edit, MultiEdit, Write and NotebookEdit calls show as diffs in the timeline."},
 	{"file tab", "Opened by a path chip the user clicks, or by view.open.file (view.open.diff for a changed file's diff). " +
 		"It renders markdown, images, PDFs and HTML, and highlights other text files; the user can edit a text file there, and view.open.file --edit asks them to."},

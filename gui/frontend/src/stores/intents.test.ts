@@ -5,8 +5,6 @@ import type { TerminalView } from "@/api/terminal";
 
 const notify = vi.hoisted(() => vi.fn<(n: Notice) => void>());
 vi.mock("@/lib/notify", () => ({ notify, notifyProgress: vi.fn(), dismissNotice: vi.fn() }));
-const playAlertSound = vi.hoisted(() => vi.fn(() => Promise.resolve()));
-vi.mock("@/api/app", () => ({ playAlertSound }));
 // A thread's stream, which stays open and says nothing.
 vi.mock("@/api/thread", async (orig) => ({
   ...(await orig<typeof import("@/api/thread")>()),
@@ -84,14 +82,6 @@ describe("focusTerminal", () => {
     expect(focus).not.toHaveBeenCalled();
     registerQuickHost("s1", focus);
     expect(focus).toHaveBeenCalledOnce();
-  });
-});
-
-describe("a playAlertSound intent (notifications.test)", () => {
-  it("plays the sound at the intent's volume, without moving the window", () => {
-    applyIntent({ kind: "playAlertSound", volume: 15 });
-    expect(playAlertSound).toHaveBeenCalledExactlyOnceWith(15);
-    expect(useUiStore.getState().selection).toEqual(HOME);
   });
 });
 

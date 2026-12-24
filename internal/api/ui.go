@@ -106,7 +106,7 @@ func (h *UI) GetTheme(context.Context, *connect.Request[v1.GetThemeRequest]) (*c
 }
 
 // PublishThemeReport keeps the GUI's contrast report on each user theme it names, for
-// theme save and theme check. InvalidArgument (and nothing kept) when any is refused
+// theme save and theme list. InvalidArgument (and nothing kept) when any is refused
 // (theme.Report.Check).
 func (h *UI) PublishThemeReport(_ context.Context, req *connect.Request[v1.PublishThemeReportRequest]) (*connect.Response[v1.PublishThemeReportResponse], error) {
 	reps := make([]theme.Report, len(req.Msg.GetReports()))

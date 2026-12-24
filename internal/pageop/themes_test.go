@@ -40,7 +40,7 @@ func withThemes(t *testing.T) (pageop.Deps, *usertheme.Store) {
 	return d, store
 }
 
-// The list has the user's themes and the app's, and the read of one gives the same record.
+// The list has the user's themes and the app's, and the list of one gives the same record.
 func TestThemes(t *testing.T) {
 	d, store := withThemes(t)
 	m := manager(t, d)
@@ -59,7 +59,11 @@ func TestThemes(t *testing.T) {
 		t.Fatalf("%d themes, want the user's and the app's %d", len(list.Themes), len(theme.Themes()))
 	}
 	for _, x := range list.Themes {
-		equal(t, x.ID, read[pageapi.Theme](t, m, "theme.get", `{"id":"`+x.ID+`"}`), x)
+		one := read[pageapi.Themes](t, m, "theme.list", `{"theme":"`+x.ID+`"}`)
+		if len(one.Themes) != 1 {
+			t.Fatalf("%s: %d themes", x.ID, len(one.Themes))
+		}
+		equal(t, x.ID, one.Themes[0], x)
 		if want := x.ID == "ocean" || x.ID == "github-light"; x.Selected != want {
 			t.Errorf("%s: selected %t", x.ID, x.Selected)
 		}
@@ -69,20 +73,20 @@ func TestThemes(t *testing.T) {
 		mine.Base.Terminal.Cursor != f.Base.Terminal.Cursor || len(mine.Base.Terminal.Ansi) != 16 || len(mine.Overrides) != len(f.Overrides) {
 		t.Errorf("the user's = %+v", mine)
 	}
-	for args, want := range map[string]string{`{"id":"nope"}`: `not-found: no theme "nope"`, `{"id":"No pe"}`: `invalid: `} {
-		if got := told(m.ReadArtifactResource(t.Context(), "theme.get", args)); !strings.HasPrefix(got, want) {
+	for args, want := range map[string]string{`{"theme":"nope"}`: `not-found: no theme "nope"`, `{"theme":"No pe"}`: `invalid: `} {
+		if got := told(m.ReadArtifactResource(t.Context(), "theme.list", args)); !strings.HasPrefix(got, want) {
 			t.Errorf("%s: %s", args, got)
 		}
 	}
 }
 
-// A window checks a theme some time after it changed. Until it has, the check says so, and it
+// A window checks a theme some time after it changed. Until it has, its contrast says so, and it
 // never gives what was found about an older version.
-func TestThemeCheck(t *testing.T) {
+func TestThemeContrast(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		d, store := withThemes(t)
 		m := manager(t, d)
-		check := following(t, m, "theme.check", `{"id":"ocean"}`, "checked", "issues.slot")
+		check := following(t, m, "theme.list", `{"theme":"ocean"}`, "themes.contrast.checked", "themes.contrast.issues.slot")
 		equal(t, "no such theme", check(), `not-found: no theme "ocean"`)
 		f := ocean(t)
 		save := func() {
@@ -95,18 +99,18 @@ func TestThemeCheck(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		const found = `{"checked":true,"issues":[{"slot":"--cf-text"}]}`
+		const found = `{"themes":[{"contrast":{"checked":true,"issues":[{"slot":"--cf-text"}]}}]}`
 		save()
-		equal(t, "saved", check(), `{"checked":false,"issues":[]}`)
+		equal(t, "saved", check(), `{"themes":[{"contrast":{"checked":false,"issues":[]}}]}`)
 		report()
 		equal(t, "checked", check(), found)
 		f.Base.Text = "#ffffff"
 		save()
-		equal(t, "changed", check(), `{"checked":false,"issues":[]}`)
+		equal(t, "changed", check(), `{"themes":[{"contrast":{"checked":false,"issues":[]}}]}`)
 		report()
 		equal(t, "checked again", check(), found)
-		if got := told(m.ReadArtifactResource(t.Context(), "theme.check", `{"id":"nord"}`)); !strings.HasPrefix(got, "not-found: nord is the app's own theme") {
-			t.Errorf("the app's own: %s", got)
+		if got := read[pageapi.Themes](t, m, "theme.list", `{"theme":"nord"}`); len(got.Themes) != 1 || got.Themes[0].Contrast != nil {
+			t.Errorf("the app's own has no contrast: %+v", got)
 		}
 	})
 }

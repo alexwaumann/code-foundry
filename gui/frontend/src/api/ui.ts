@@ -102,7 +102,6 @@ export type UiIntentView =
    * phase).
    */
   | { kind: "showView"; name: string; params?: Record<string, string> }
-  | { kind: "playAlertSound"; volume: number }
   /** thread.agent.open: select the thread and show one of its own subagent runs read-only. */
   | { kind: "showAgentRun"; threadId: string; runId: string }
   /** composer.stage: text in the thread's composer, not sent, in a window that shows the thread. */
@@ -149,8 +148,6 @@ export function toUiIntentView(i: UiIntent): UiIntentView | null {
       const { name, params } = e.value;
       return { kind: "showView", name, ...(Object.keys(params).length > 0 ? { params: { ...params } } : {}) };
     }
-    case "playAlertSound":
-      return { kind: "playAlertSound", volume: e.value.volume };
     case "showAgentRun":
       return { kind: "showAgentRun", threadId: e.value.threadId, runId: e.value.runId };
     case "stageComposer":

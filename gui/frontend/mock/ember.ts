@@ -746,7 +746,7 @@ export class MockEmber {
    * consolidation always succeeds and the new session starts with no context.
    */
   reseed(): void {
-    if (!this.deps.enabled()) throw new EmberError("precondition", "Ember is off (code-foundry ember enable turns it on)");
+    if (!this.deps.enabled()) throw new EmberError("precondition", "Ember is off (code-foundry settings set ember.enabled true turns it on)");
     if (this.consolidating) throw new EmberError("precondition", "a new epoch is being prepared already");
     if (!this.deps.residentId()) throw new EmberError("precondition", "Ember has no thread yet");
     const now = new Date();

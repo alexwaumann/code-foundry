@@ -93,7 +93,7 @@ describe("invokeConfirmed before a restart", () => {
     invokeCommand.mockResolvedValue(ok);
   });
 
-  it.each(["app.restart", "app.relaunch", "daemon.restart"])("%s waits for what must be saved first", async (name) => {
+  it.each(["app.restart", "daemon.stop"])("%s waits for what must be saved first", async (name) => {
     let save: () => void = () => undefined;
     const off = onBeforeRestart(() => new Promise<void>((r) => (save = r)));
     try {

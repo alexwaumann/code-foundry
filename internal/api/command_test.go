@@ -374,7 +374,7 @@ func TestAppRestartInstallFailure(t *testing.T) {
 		InstallErr: updateError(errors.New("installer: exit status 1")),
 	}
 	r := command.NewRegistry()
-	if err := command.RegisterUpdate(r, command.UpdateDeps{Update: u, Thread: &commandtest.Thread{}, Restart: func() { t.Error("restarted after a failed install") }}); err != nil {
+	if err := command.RegisterApp(r, command.AppDeps{Update: u, Thread: &commandtest.Thread{}, Restart: func() { t.Error("restarted after a failed install") }}); err != nil {
 		t.Fatal(err)
 	}
 	_, err := r.Invoke(context.Background(), command.Context{}, "app.restart", nil, command.Confirmed(true))

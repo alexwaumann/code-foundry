@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { notify } from "@/lib/notify";
-import { errorMessage, isUnreachable } from "@/api/stream";
+import { daemonStopped, errorMessage, isUnreachable } from "@/api/stream";
 import { publishTheme, type PublishedTheme } from "@/api/ui";
 import { useHealthStore } from "@/stores/health";
 import { DEFAULT_DARK, DEFAULT_LIGHT, subscribeUserThemes, themeById, type Theme } from "@/themes";
@@ -283,7 +283,7 @@ export function onDaemonConnect(cb: () => void): () => void {
  * Themes page's arrow keys) sends once. With several windows the last writer wins: the
  * theme is one per user. Every failure is logged; the next connect publishes again. A
  * refusal (the daemon's InvalidArgument: a theme it cannot serve) is also a toast, once
- * per run (reportPublishFailure); an unreachable daemon is not,
+ * per run (reportPublishFailure); an unreachable daemon, or one stopped on purpose, is not,
  * since it serves its last theme or the defaults and the reconnect retries.
  */
 const publishedListeners = new Set<() => void>();
@@ -293,7 +293,7 @@ let publishFailureShown = false;
 /** Logs a failed publish and, the first time one is refused this run, says so in a toast. */
 export function reportPublishFailure(err: unknown): void {
   console.warn("theme publish", err);
-  if (publishFailureShown || isUnreachable(err)) return;
+  if (publishFailureShown || isUnreachable(err) || daemonStopped(errorMessage(err))) return;
   publishFailureShown = true;
   notify({ level: "error", title: "Theme could not be published to pages", description: `${errorMessage(err)}. Pages keep the last theme the daemon had.` });
 }

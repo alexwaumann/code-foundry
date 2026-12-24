@@ -3,6 +3,7 @@ package command_test
 import (
 	"context"
 	"errors"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -47,15 +48,15 @@ func TestDictationAvailability(t *testing.T) {
 		available []string
 	}{
 		{"unavailable", nil, nil},
-		{"off without model", dictationSnapshot(v1.DictationState_DICTATION_STATE_DISABLED, notDownloaded), []string{"dictation.download"}},
-		{"off with model", dictationSnapshot(v1.DictationState_DICTATION_STATE_DISABLED, nil), []string{"dictation.remove"}},
-		{"downloading", dictationSnapshot(v1.DictationState_DICTATION_STATE_DOWNLOADING, downloading), []string{"dictation.download.cancel", "dictation.remove"}},
-		{"ready", dictationSnapshot(v1.DictationState_DICTATION_STATE_READY, nil), []string{"dictation.toggle", "dictation.remove"}},
-		{"on without model", dictationSnapshot(v1.DictationState_DICTATION_STATE_NO_MODEL, notDownloaded), []string{"dictation.download"}},
+		{"off without model", dictationSnapshot(v1.DictationState_DICTATION_STATE_DISABLED, notDownloaded), []string{"dictation.model.download"}},
+		{"off with model", dictationSnapshot(v1.DictationState_DICTATION_STATE_DISABLED, nil), []string{"dictation.model.remove"}},
+		{"downloading", dictationSnapshot(v1.DictationState_DICTATION_STATE_DOWNLOADING, downloading), []string{"dictation.model.remove"}},
+		{"ready", dictationSnapshot(v1.DictationState_DICTATION_STATE_READY, nil), []string{"dictation.toggle", "dictation.model.remove"}},
+		{"on without model", dictationSnapshot(v1.DictationState_DICTATION_STATE_NO_MODEL, notDownloaded), []string{"dictation.model.download"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			reg := newDictationRegistry(t, &commandtest.Dictation{}, tc.snap, &commandtest.Emitter{})
-			for _, name := range []string{"dictation.toggle", "dictation.download", "dictation.download.cancel", "dictation.remove"} {
+			for _, name := range []string{"dictation.toggle", "dictation.model.download", "dictation.model.remove"} {
 				c, _ := reg.Get(name)
 				want := false
 				for _, a := range tc.available {
@@ -83,28 +84,31 @@ func TestDictationCommands(t *testing.T) {
 		want any
 		msg  string
 	}{
-		{"start from the cli", listening, "dictation.start", nil, nil, &v1.StartDictationRequest{ClientId: "cli"}, "listening (session dict-9)"},
-		{"stop the open session", listening, "dictation.stop", nil, nil, &v1.StopDictationRequest{SessionId: "dict-1", Flush: true}, "stopped dict-1"},
-		{"stop without flush", listening, "dictation.stop", map[string]string{"session": "dict-2", "flush": "false"}, nil, &v1.StopDictationRequest{SessionId: "dict-2"}, "stopped dict-2"},
-		{"stop with nobody dictating", dictationSnapshot(v1.DictationState_DICTATION_STATE_READY, nil), "dictation.stop", nil, nil, nil, "nobody is dictating"},
 		{"download", dictationSnapshot(v1.DictationState_DICTATION_STATE_DISABLED, func(s *v1.DictationSnapshot) { s.Model.Downloaded = false }),
-			"dictation.download", nil, nil, commandtest.DownloadDictationModel{}, "downloading ggml-large-v3-turbo-q8_0.bin (874 MB); dictation turns on"},
-		{"start refused", listening, "dictation.start", nil, errors.New("another composer is dictating"), &v1.StartDictationRequest{ClientId: "cli"}, ""},
+			"dictation.model.download", nil, nil, commandtest.DownloadDictationModel{}, "downloading ggml-large-v3-turbo-q8_0.bin (874 MB); dictation turns on"},
+		{"download refused", dictationSnapshot(v1.DictationState_DICTATION_STATE_DISABLED, func(s *v1.DictationSnapshot) { s.Model.Downloaded = false }),
+			"dictation.model.download", nil, errors.New("no network"), commandtest.DownloadDictationModel{}, ""},
+		{"remove the model", dictationSnapshot(v1.DictationState_DICTATION_STATE_READY, nil), "dictation.model.remove", nil, nil,
+			commandtest.RemoveDictationModel{}, "dictation model removed"},
+		{"remove while it downloads", dictationSnapshot(v1.DictationState_DICTATION_STATE_DOWNLOADING, func(s *v1.DictationSnapshot) {
+			s.Model.Downloaded = false
+			s.Model.Download = &v1.DictationDownload{ReceivedBytes: 1, TotalBytes: 2}
+		}), "dictation.model.remove", nil, nil, commandtest.CancelDictationDownload{}, "download canceled"},
 		{"add a term", listening, "dictation.vocabulary.add", map[string]string{"term": " Kim Nguyen ", "misheard": "kim win\nkim when"}, nil,
 			commandtest.AddDictationTerm{Term: &v1.DictationTerm{Spelling: "Kim Nguyen", Misheard: []string{"kim win", "kim when"}}}, "added to the dictation vocabulary"},
-		{"change a spelling", listening, "dictation.vocabulary.edit", map[string]string{"term": "wails", "spelling": "Wails 3"}, nil,
+		{"change a spelling", listening, "dictation.vocabulary.add", map[string]string{"term": "Wails 3", "replaces": "wails"}, nil,
 			commandtest.EditDictationTerm{Spelling: "wails", Term: &v1.DictationTerm{Spelling: "Wails 3"}, KeepMisheard: true}, "changed in"},
-		{"change what it is misheard as", listening, "dictation.vocabulary.edit", map[string]string{"term": "wails", "misheard": "wales"}, nil,
-			commandtest.EditDictationTerm{Spelling: "wails", Term: &v1.DictationTerm{Misheard: []string{"wales"}}}, "changed in"},
-		{"no misheard form any more", listening, "dictation.vocabulary.edit", map[string]string{"term": "wails", "misheard": ""}, nil,
-			commandtest.EditDictationTerm{Spelling: "wails", Term: &v1.DictationTerm{}}, "changed in"},
+		{"change what it is misheard as", listening, "dictation.vocabulary.add", map[string]string{"term": "Wails", "replaces": "wails", "misheard": "wales"}, nil,
+			commandtest.EditDictationTerm{Spelling: "wails", Term: &v1.DictationTerm{Spelling: "Wails", Misheard: []string{"wales"}}}, "changed in"},
+		{"no misheard form any more", listening, "dictation.vocabulary.add", map[string]string{"term": "Wails", "replaces": "wails", "misheard": ""}, nil,
+			commandtest.EditDictationTerm{Spelling: "wails", Term: &v1.DictationTerm{Spelling: "Wails"}}, "changed in"},
 		{"remove a term", listening, "dictation.vocabulary.remove", map[string]string{"term": "wails"}, nil,
 			commandtest.RemoveDictationTerm{Spelling: "wails"}, "removed from"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			b := &commandtest.Dictation{Err: tc.err, Snapshot: tc.snap, SessionID: "dict-9"}
+			b := &commandtest.Dictation{Err: tc.err, Snapshot: tc.snap}
 			reg := newDictationRegistry(t, b, tc.snap, &commandtest.Emitter{})
-			res, err := reg.Invoke(context.Background(), command.Context{}, tc.command, tc.args)
+			res, err := reg.Invoke(context.Background(), command.Context{}, tc.command, tc.args, command.Confirmed(true))
 			if tc.err != nil {
 				if err == nil {
 					t.Fatal("no error")
@@ -138,18 +142,18 @@ func TestDictationStatus(t *testing.T) {
 		}), "dictation: listening (session dict-1)"},
 		{"off without model", dictationSnapshot(v1.DictationState_DICTATION_STATE_DISABLED, func(s *v1.DictationSnapshot) {
 			s.Model.Downloaded = false
-		}), "dictation: off; the model is not downloaded (dictation.download)"},
+		}), "dictation: off; the model is not downloaded (dictation.model.download)"},
 		{"downloading", dictationSnapshot(v1.DictationState_DICTATION_STATE_DOWNLOADING, func(s *v1.DictationSnapshot) {
 			s.Model.Download = &v1.DictationDownload{ReceivedBytes: 557_000_000, TotalBytes: 874_188_075, BytesPerSecond: 11_000_000}
 		}), "dictation: downloading the model: 557 MB of 874 MB at 11 MB/s"},
 		{"download failed from every source", dictationSnapshot(v1.DictationState_DICTATION_STATE_DISABLED, func(s *v1.DictationSnapshot) {
 			s.Model.Downloaded = false
 			s.Error = "Download failed:\nGitHub: gh is not logged in (run gh auth login)\nhuggingface.co: the server answered 403 Forbidden"
-		}), "dictation: off; the model is not downloaded (dictation.download)\nDownload failed:\nGitHub: gh is not logged in (run gh auth login)\nhuggingface.co: the server answered 403 Forbidden"},
+		}), "dictation: off; the model is not downloaded (dictation.model.download)\nDownload failed:\nGitHub: gh is not logged in (run gh auth login)\nhuggingface.co: the server answered 403 Forbidden"},
 		{"download failed", dictationSnapshot(v1.DictationState_DICTATION_STATE_DISABLED, func(s *v1.DictationSnapshot) {
 			s.Model.Downloaded = false
 			s.Error = "Download failed: the downloaded model is damaged (sha256 mismatch)"
-		}), "dictation: off; the model is not downloaded (dictation.download); Download failed: the downloaded model is damaged (sha256 mismatch)"},
+		}), "dictation: off; the model is not downloaded (dictation.model.download); Download failed: the downloaded model is damaged (sha256 mismatch)"},
 		{"failed", dictationSnapshot(v1.DictationState_DICTATION_STATE_ERROR, func(s *v1.DictationSnapshot) {
 			s.Error = "the dictation engine is not installed"
 		}), "dictation: failed: the dictation engine is not installed"},
@@ -199,7 +203,9 @@ func TestDictationHoldEmits(t *testing.T) {
 		want    string
 		wantErr error
 	}{
-		{name: "press by default", want: command.DictationHoldPress},
+		{name: "press", args: map[string]string{"phase": "press"}, want: command.DictationHoldPress},
+		{name: "neither phase nor paused", args: map[string]string{}, wantErr: command.ErrInvalidArgs},
+		{name: "both", args: map[string]string{"phase": "press", "paused": "true"}, wantErr: command.ErrInvalidArgs},
 		{name: "release", args: map[string]string{"phase": "release"}, want: command.DictationHoldRelease},
 		{name: "discard", args: map[string]string{"phase": "discard"}, want: command.DictationHoldDiscard},
 		{name: "anything else", args: map[string]string{"phase": "later"}, wantErr: command.ErrInvalidArgs},
@@ -207,7 +213,7 @@ func TestDictationHoldEmits(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			e := &commandtest.Emitter{Delivered: 1, OpenWindows: 1}
 			reg := newDictationRegistry(t, &commandtest.Dictation{}, dictationSnapshot(v1.DictationState_DICTATION_STATE_READY, nil), e)
-			_, err := reg.Invoke(context.Background(), inWindow, "dictation.hold", tc.args)
+			_, err := reg.Invoke(context.Background(), inWindow, "dictation.hold-key", tc.args)
 			if tc.wantErr != nil {
 				if !errors.Is(err, tc.wantErr) {
 					t.Fatalf("err %v, want %v", err, tc.wantErr)
@@ -248,7 +254,7 @@ func TestDictationAllow(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			e := &commandtest.Emitter{Delivered: 1, OpenWindows: 1}
 			reg := newDictationRegistry(t, &commandtest.Dictation{}, tc.snap, e)
-			_, err := reg.Invoke(context.Background(), command.Context{}, "dictation.allow", nil)
+			_, err := reg.Invoke(context.Background(), inWindow, "dictation.allow", nil)
 			if !tc.emits {
 				if err == nil || !strings.Contains(err.Error(), tc.wantWhy) {
 					t.Errorf("err %v, want it to say %q", err, tc.wantWhy)
@@ -309,8 +315,8 @@ func TestDictationRecentCommands(t *testing.T) {
 	}
 }
 
-// The host has the hold key: the two only tell it, for the window alone, and each only when it would
-// change something.
+// The host has the hold key: pausing and resuming only tell it, for the window alone, and each only
+// when it would change something.
 func TestDictationHoldPause(t *testing.T) {
 	snap := func(a *v1.DictationAccessibility, enabled bool) *v1.DictationSnapshot {
 		return dictationSnapshot(v1.DictationState_DICTATION_STATE_READY, func(s *v1.DictationSnapshot) {
@@ -329,7 +335,7 @@ func TestDictationHoldPause(t *testing.T) {
 		{"resume", command.DictationHoldResume, snap(paused, true), inWindow, ""},
 		{"pause, paused", command.DictationHoldPause, snap(paused, true), inWindow, "paused already"},
 		{"resume, not paused", command.DictationHoldResume, snap(listens, true), inWindow, "is not paused"},
-		{"pause, not granted", command.DictationHoldPause, snap(&v1.DictationAccessibility{}, true), inWindow, "dictation.allow"},
+		{"pause, not granted", command.DictationHoldPause, snap(&v1.DictationAccessibility{}, true), inWindow, "Allow"},
 		{"pause, no host", command.DictationHoldPause, snap(nil, true), inWindow, "the app is not open"},
 		{"pause, dictation off", command.DictationHoldPause, snap(listens, false), inWindow, "dictation is off"},
 		{"pause, a page in the window", command.DictationHoldPause, snap(listens, true), command.Context{Window: true, ActiveView: "thread", Origin: command.OriginPage}, "the app's own"},
@@ -338,7 +344,8 @@ func TestDictationHoldPause(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			e := &commandtest.Emitter{Delivered: 1, OpenWindows: 1}
-			_, err := newDictationRegistry(t, &commandtest.Dictation{}, tc.snap, e).Invoke(t.Context(), tc.ctx, tc.cmd, nil)
+			paused := map[string]string{"paused": strconv.FormatBool(tc.cmd == command.DictationHoldPause)}
+			_, err := newDictationRegistry(t, &commandtest.Dictation{}, tc.snap, e).Invoke(t.Context(), tc.ctx, "dictation.hold-key", paused)
 			if tc.wantWhy != "" {
 				if err == nil || !strings.Contains(err.Error(), tc.wantWhy) || len(e.Intents()) != 0 {
 					t.Errorf("err %v, want it to say %q; intents %v", err, tc.wantWhy, e.Intents())
@@ -390,9 +397,9 @@ func TestDictationTermForm(t *testing.T) {
 		})
 	}
 	reg := newDictationRegistry(t, &commandtest.Dictation{}, ready, &commandtest.Emitter{})
-	for _, args := range []map[string]string{{"term": "wails"}, {"term": "wails", "spelling": " "}} {
-		if _, err := reg.Invoke(context.Background(), command.Context{}, "dictation.vocabulary.edit", args); !errors.Is(err, command.ErrInvalidArgs) {
-			t.Errorf("edit %v: %v", args, err)
+	for _, args := range []map[string]string{{"replaces": "wails"}, {"term": " ", "replaces": "wails"}} {
+		if _, err := reg.Invoke(context.Background(), command.Context{}, "dictation.vocabulary.add", args); !errors.Is(err, command.ErrInvalidArgs) {
+			t.Errorf("add %v: %v", args, err)
 		}
 	}
 }

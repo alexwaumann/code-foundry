@@ -40,7 +40,7 @@ afterEach(() => {
 
 describe("runUpdateAction('restart')", () => {
   it("invokes app.restart confirmed (no confirm dialog) and switches to Restarting", async () => {
-    useCommandsStore.setState({ commands: [cmd("app.restart"), cmd("daemon.restart")] });
+    useCommandsStore.setState({ commands: [cmd("app.restart"), cmd("daemon.stop")] });
     await expect(runUpdateAction("restart")).resolves.toBe(true);
     expect(calls()).toEqual([["app.restart", true]]);
     expect(useUpdateStore.getState()).toMatchObject({ restarting: { install: "" }, dialogOpen: true, pending: null, error: null });
@@ -92,7 +92,7 @@ describe("runUpdateAction('restart')", () => {
 
 describe("runUpdateAction with unsaved File-tab edits", () => {
   it.each(["restart", "relaunch"] as const)("%s: Keep editing runs nothing and closes the dialog, so the file is in front", async (action) => {
-    useCommandsStore.setState({ commands: [cmd("app.restart"), cmd("app.relaunch")] });
+    useCommandsStore.setState({ commands: [cmd("app.restart")] });
     guardRestart.mockReturnValueOnce(Promise.resolve(false));
     await expect(runUpdateAction(action)).resolves.toBe(false);
     expect(guardRestart).toHaveBeenCalledTimes(1);
@@ -129,22 +129,13 @@ describe("runUpdateAction('download')", () => {
   });
 });
 
-// The palette's two update entries (e2e update.spec.ts used to run them through cmd+k).
+// The palette's update entry (e2e update.spec.ts used to run it through cmd+k).
 describe("the update commands' presenters", () => {
   beforeEach(() => {
     useUpdateStore.setState({ dialogOpen: false });
   });
 
-  it("app.update.check opens the dialog and checks", async () => {
-    expect(presentCommand("app.update.check")).toBe(true);
-    expect(useUpdateStore.getState().dialogOpen).toBe(true);
-    await vi.waitFor(() => {
-      expect(useUpdateStore.getState().pending).toBeNull();
-    });
-    expect(calls().map((c) => c[0])).toEqual(["app.update.check"]);
-  });
-
-  it("app.update opens the dialog and downloads", async () => {
+  it("app.update opens the dialog, checks and downloads", async () => {
     expect(presentCommand("app.update")).toBe(true);
     expect(useUpdateStore.getState().dialogOpen).toBe(true);
     await vi.waitFor(() => {
@@ -158,7 +149,7 @@ describe("applyUpdateEvent", () => {
   const st = (state: UpdateStatusView["state"], targetVersion: string) => ({ state, targetVersion }) as UpdateStatusView;
 
   // The daemon titles app.update ("Download v0.2.0") and app.restart ("Install v0.2.0 and
-  // Restart") from the state (internal/command/commands_update_test.go); the palette re-lists.
+  // Restart") from the state (internal/command/commands_app_test.go); the palette re-lists.
   it("re-lists the commands when the state or the target changes, not on a repeat", () => {
     useUpdateStore.setState({ status: st("idle", "") });
     applyUpdateEvent({ kind: "status", status: st("available", "v0.2.0") });

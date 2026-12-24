@@ -75,7 +75,7 @@ describe("CommandButton", () => {
 
   it.each([
     ["its first keybinding", "terminal.new", ["cmd+shift+t", "cmd+t"], "New Terminal ⇧⌘T"],
-    ["the view action standing in for it", "ui.palette.open", [], "New Terminal ⌘K"],
+    ["the view action standing in for it", "palette.open", [], "New Terminal ⌘K"],
     ["no key when it has neither", "terminal.new", [], "New Terminal"],
   ])("withKey names %s after the name", (_case, name, keybindings, want) => {
     useCommandsStore.setState({ commands: [cmd({ name, keybindings })] });

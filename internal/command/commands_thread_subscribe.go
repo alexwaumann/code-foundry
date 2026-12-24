@@ -424,11 +424,11 @@ func threadSubscribe(b ThreadBackend) Command {
 }
 
 // lookHint is the line thread.subscribe adds when it adds a subscription: the subscriber
-// now waits, sorted under Working, where the user rarely looks, and thread.look is how it
-// asks them to look meanwhile.
+// now waits, sorted under Working, where the user rarely looks, and a notification about it is
+// how it asks them to look meanwhile.
 func lookHint(id string) string {
 	return id + " is now waiting and may be out of the user's sight; if they need to look at something meanwhile, run " +
-		"code-foundry thread look \"<what to look at>\" (it does nothing when the thread is on their screen)."
+		"code-foundry notification post \"<what to look at>\" --thread " + id + " (it does nothing when the thread is on their screen)."
 }
 
 func threadUnsubscribe(b ThreadBackend) Command {

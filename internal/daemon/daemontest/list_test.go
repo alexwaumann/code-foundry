@@ -32,31 +32,31 @@ var nothing = map[reason]string{
 		plugin.open pr.dashboard.open pr.goto search.open
 		space.focus space.move space.new space.rename tab.close tab.focus tab.move tab.reopen
 		terminal.cycle terminal.find terminal.find.next terminal.find.previous terminal.open
-		theme.edit theme.pick
 		thread.agent.open thread.agent.up thread.find thread.find.next thread.find.previous thread.finished.next
 		thread.focus thread.goto thread.info thread.move.open thread.needs.next thread.next thread.open thread.previous
 		thread.space.move
-		ui.focus.project ui.notify ui.palette.open
+		app.open palette.open ui.focus.project
 		view.back view.forward view.open.diff view.open.gallery view.open.mcp
-		view.projects view.settings view.thread-diff view.thread-info view.usage`,
+		view.projects settings.open view.thread-diff view.thread-info view.usage`,
 	outside: `
-		editor.open file.reveal notifications.test plugin.new pr.open settings.reveal url.open
+		editor.open file.reveal plugin.new pr.open settings.reveal url.open
 		workspace.open.editor workspace.reveal worktree.open.editor worktree.reveal`,
-	ends: `app.relaunch app.restart daemon.restart`,
+	ends: `app.restart daemon.start daemon.stop`,
 	private: `
-		dictation.vocabulary.add dictation.vocabulary.edit dictation.vocabulary.remove
 		page.trust page.update.dismiss plugin.act plugin.secrets.delete plugin.surface`,
 	plugins: `plugin.menu.run`,
 }
 
 // elsewhere are the actions that change public data and cannot be run here.
 var elsewhere = []covered{
-	{"app.update app.update.check", "a release on GitHub",
-		"update.get", "internal/store/update.TestCheckDownloadInstallRelaunch internal/pageop.TestAppWatches"},
+	{"app.update", "a release on GitHub",
+		"app.status", "internal/store/update.TestCheckDownloadInstallRelaunch internal/pageop.TestAppWatches"},
 	{"companion.open companion.detach terminal.detach-companion", "a tab of an installed plugin",
 		"terminal.get terminal.list", "internal/daemon.TestCompanionLifecycle internal/command.TestDetachCompanion"},
-	{"dictation.allow dictation.download dictation.download.cancel dictation.hold dictation.hold.pause dictation.hold.resume dictation.paste-last dictation.recent.open dictation.remove dictation.start dictation.stop dictation.toggle", "a microphone and a model of some hundred megabytes",
+	{"dictation.allow dictation.hold-key dictation.model.download dictation.model.remove dictation.paste-last dictation.recent.open dictation.toggle", "a microphone and a model of some hundred megabytes",
 		"dictation.status", "internal/pageop.TestDictationWatch"},
+	{"dictation.vocabulary.add dictation.vocabulary.remove", "dictation turned on, which starts its engine",
+		"dictation.vocabulary.list", "internal/pageop.TestDictationVocabularyWatch"},
 	{"file.save", "a File tab, whose window saves the file",
 		"file.stat git.changes thread.checkouts", "internal/store/project.TestWrittenFileIsShown"},
 	{"plugin.browse plugin.install plugin.update", "a plugin registry",

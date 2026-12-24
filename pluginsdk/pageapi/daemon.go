@@ -4,22 +4,43 @@ import "time"
 
 // The app itself.
 var (
-	// DaemonVersionRead is daemon.version.
-	DaemonVersionRead = read[None, DaemonVersion]("daemon.version", AnyPage, "The version of Code Foundry that runs, and its source.")
+	// AppStatusRead is app.status.
+	AppStatusRead = watch[None, AppStatus]("app.status", AnyPage, "Which version of Code Foundry runs and its source, whether there is a newer one and how far its download is, the daemon's process, and whether the user has the window in front. update.progress moves several times a second during a download, so leave it out of select if you do not show it.")
 	// DaemonCapabilities is daemon.capabilities.
-	DaemonCapabilities = watch[None, Capabilities]("daemon.capabilities", AnyPage, "What Code Foundry can do: its commands, the pages and panels they open, what it draws of a reply, and the skills every thread gets. It is long, so select a part. What plugins add is in plugin.list, installed skills in skill.installed, and settings in settings.schema.")
-	// UpdateGet is update.get.
-	UpdateGet = watch[None, UpdateStatus]("update.get", AnyPage, "Whether there is a newer Code Foundry, and how far its download is. progress moves several times a second during one, so leave it out of select if you do not show it.")
+	DaemonCapabilities = watch[None, Capabilities]("daemon.capabilities", AnyPage, "What Code Foundry can do: its commands, the pages and panels they open, what it draws of a reply, and the skills every thread gets. It is long, so select a part. What plugins add is in plugin.list, installed skills in skill.installed, and settings in settings.get.")
 )
 
-// DaemonVersion is daemon.version's result.
-type DaemonVersion struct {
-	Version     string `json:"version" doc:"dev for a build from source."`
-	Commit      string `json:"commit,omitempty" doc:"What it was built from."`
-	GoVersion   string `json:"goVersion"`
-	SourceURL   string `json:"sourceUrl" doc:"That commit's source on the web, or the repository."`
-	SourceRef   string `json:"sourceRef,omitempty" doc:"The tag or commit of that."`
-	WelcomePage string `json:"welcomePage" doc:"The path of the page the app shows first."`
+// AppStatus is app.status's result.
+type AppStatus struct {
+	Version     string       `json:"version" doc:"dev for a build from source."`
+	Commit      string       `json:"commit,omitempty" doc:"What it was built from."`
+	GoVersion   string       `json:"goVersion,omitempty" doc:"The Go it was built with, when the build says."`
+	SourceURL   string       `json:"sourceUrl" doc:"That commit's source on the web, or the repository."`
+	SourceRef   string       `json:"sourceRef,omitempty" doc:"The tag or commit of that."`
+	WelcomePage string       `json:"welcomePage" doc:"The path of the page the app shows first."`
+	Daemon      AppDaemon    `json:"daemon"`
+	Window      AppWindow    `json:"window"`
+	Update      UpdateStatus `json:"update"`
+}
+
+// AppDaemon is the daemon's process.
+type AppDaemon struct {
+	PID       int       `json:"pid"`
+	StartedAt time.Time `json:"startedAt,omitzero"`
+	Home      string    `json:"home" doc:"The folder of the app's settings and data."`
+	Socket    string    `json:"socket" doc:"The Unix socket the CLI and the window talk to it on."`
+}
+
+// AppWindowState is how much of the app's window can be seen.
+type AppWindowState string
+
+func (AppWindowState) Values() []string { return []string{"none", "background", "foreground"} }
+
+// AppWindow is whether the user has the app in front.
+type AppWindow struct {
+	State    AppWindowState `json:"state" doc:"none: no window is open. background: every window is hidden, minimized, on another desktop or covered. foreground: one can be seen, at least in part."`
+	Attended bool           `json:"attended" doc:"A window that can be seen has the focus: the user is looking at the app."`
+	Windows  int            `json:"windows" doc:"How many windows are open."`
 }
 
 // Capabilities is daemon.capabilities' result.
@@ -70,7 +91,7 @@ type UpdateChannel string
 
 func (UpdateChannel) Values() []string { return []string{"stable", "tip"} }
 
-// UpdateStatus is update.get's result.
+// UpdateStatus is whether there is a newer Code Foundry, and how far its download is.
 type UpdateStatus struct {
 	State          UpdateState   `json:"state" doc:"downloaded installs when the user restarts the app. installed and restart-required only wait for the restart."`
 	CurrentVersion string        `json:"currentVersion" doc:"The one that runs."`

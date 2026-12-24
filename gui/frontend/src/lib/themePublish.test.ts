@@ -119,6 +119,7 @@ describe("startThemePublish", () => {
   it.each([
     ["a refusal", new ConnectError("a theme publishes every slot the GUI resolves, exactly: missing 1 of the 103 slots: --cf-text", Code.InvalidArgument), 1],
     ["an unreachable daemon", new TypeError("Load failed"), 0],
+    ["a daemon stopped on purpose", new Error("connect to daemon: the daemon was stopped; `code-foundry daemon start` starts it"), 0],
   ] as const)("logs %s every time; a refusal is a toast, once per run", async (_, err, toasts) => {
     const publish = vi.fn(() => Promise.reject(err));
     let onConnect: () => void = () => {};

@@ -1,6 +1,8 @@
 package command_test
 
 import (
+	"context"
+	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -12,38 +14,61 @@ import (
 	core "github.com/alexwaumann/code-foundry/internal/layout"
 )
 
-// layout.threads-open-as.preview says what switching would close and move, and changes
-// nothing.
-func TestThreadsOpenAsPreview(t *testing.T) {
+// settings.set asks before it switches layout.threads_open_as when that closes or moves tabs,
+// with what it would close and move; without the yes it changes nothing.
+func TestThreadsOpenAsQuestion(t *testing.T) {
 	tests := []struct {
-		to   string
-		want command.ThreadsOpenAsPreview
-		msg  string
+		to    string
+		label string // "" when it asks nothing
+		msg   string
 	}{
-		{"panes", command.ThreadsOpenAsPreview{To: "panes", Moved: 1, Spaces: 1}, "would move 1 tab out of thread panes, in 1 space"},
-		{"single", command.ThreadsOpenAsPreview{To: "single", Moved: 1, Spaces: 1}, "would move 1 tab"},
-		{"tabs", command.ThreadsOpenAsPreview{To: "tabs"}, "changes nothing"},
+		{"panes", "Switch to Panes", "Each pane keeps the thread it is showing now. 1 other tab moves to a pane of its own."},
+		{"single", "Switch to Single", "Each space keeps the thread pane you used last. 1 other tab moves to a pane of its own."},
+		{"tabs", "", ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.to, func(t *testing.T) {
 			f := newLayoutFixture(t)
+			settings := &oneSetting{key: "layout.threads_open_as", value: "tabs"}
+			if err := command.RegisterSettings(f.reg, command.SettingsDeps{Settings: settings, Layout: f.store}); err != nil {
+				t.Fatal(err)
+			}
 			before := f.store.Snapshot().Rev
-			res := f.must(t, inWindow, "layout.threads-open-as.preview", map[string]string{"to": tt.to})
-			if got, ok := res.JSON.(command.ThreadsOpenAsPreview); !ok || got != tt.want {
-				t.Errorf("json %+v, want %+v", res.JSON, tt.want)
+			_, err := f.run(t, inWindow, "settings.set", map[string]string{"key": "layout.threads_open_as", "value": tt.to})
+			ce, asked := errors.AsType[*command.ConfirmError](err)
+			if (tt.label != "") != asked {
+				t.Fatalf("err %v, want a question: %v", err, tt.label != "")
 			}
-			if !strings.Contains(res.Message, tt.msg) {
-				t.Errorf("message %q, want %q in it", res.Message, tt.msg)
+			if !asked {
+				return
 			}
-			if f.store.Snapshot().Rev != before {
-				t.Error("the preview changed the layout")
+			if ce.Label != tt.label || ce.Tone != command.ConfirmToneNeutral || ce.Message != tt.msg {
+				t.Errorf("asked %+v", ce)
+			}
+			if f.store.Snapshot().Rev != before || settings.updated != nil {
+				t.Error("the question changed something")
 			}
 		})
 	}
-	f := newLayoutFixture(t)
-	if _, err := f.run(t, inWindow, "layout.threads-open-as.preview", map[string]string{"to": "grid"}); err == nil {
-		t.Error("--to grid was accepted")
-	}
+}
+
+// oneSetting is the settings of a single enum setting, which records what is written.
+type oneSetting struct {
+	key, value string
+	updated    map[string]string
+}
+
+func (s *oneSetting) GetSchema(context.Context, *connect.Request[v1.GetSettingsSchemaRequest]) (*connect.Response[v1.GetSettingsSchemaResponse], error) {
+	return connect.NewResponse(&v1.GetSettingsSchemaResponse{Fields: []*v1.SettingField{{Key: s.key, Type: v1.SettingType_SETTING_TYPE_ENUM}}}), nil
+}
+
+func (s *oneSetting) Get(context.Context) (*v1.SettingsSnapshot, error) {
+	return &v1.SettingsSnapshot{Values: map[string]string{s.key: s.value}}, nil
+}
+
+func (s *oneSetting) Update(_ context.Context, req *connect.Request[v1.UpdateSettingsRequest]) (*connect.Response[v1.UpdateSettingsResponse], error) {
+	s.updated = req.Msg.GetValues()
+	return connect.NewResponse(&v1.UpdateSettingsResponse{Settings: &v1.SettingsSnapshot{Values: s.updated}}), nil
 }
 
 // thread.open under the three settings: tabs adds a tab, panes replaces the thread shown or

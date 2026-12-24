@@ -41,6 +41,7 @@ import { NotificationLevel, NotificationSchema, NotificationStatus, type Notific
 import { CommandError } from "./errors";
 import type { InvokeOut } from "./gitops";
 import { verb, type CommandEntry } from "./command";
+import { NO_WINDOW_MESSAGE } from "./emit";
 import { goJSON } from "./goJson";
 import { publicJson } from "./publicValue";
 import { table } from "./tabwriter";
@@ -241,8 +242,10 @@ export class MockNotifications {
       hasThread: (id: string) => boolean;
       /** Runs a registry verb as notification.act does: with the caller's view and origin and nothing else of its context. */
       invoke?: (name: string, args: Record<string, string>, ctx: UiContext, answer: Answer) => string | Promise<InvokeOut>;
-      /** Whether a thread's own tab is open in the space the window shows (thread.look skips it); false when unknown. */
+      /** Whether a thread's own tab is open in the space the window shows (a post about it skips it); false when unknown. */
       onScreen?: (threadId: string) => boolean;
+      /** notification.post --toast: shows it in the app's windows for a moment; the windows that did. */
+      toast?: (level: string, title: string, body: string) => number;
       /** The plugin-health control's shortcut: sets a plugin's state, whose card the plugin store posts. */
       pluginState?: (name: string, state: string, reason: string) => void;
       /** The github control: turns the dashboard into one whose rules post the four cards (World.githubCardsFixture). */
@@ -307,13 +310,13 @@ export class MockNotifications {
     return out;
   }
 
-  /** Store.Get as notification.get reads it; undefined for none. */
+  /** Store.Get as notification.list with a notification reads it; undefined for none. */
   get(id: string): Record<string, unknown> | undefined {
     const n = this.notes.find((x) => x.id === id);
     return n && this.view(n);
   }
 
-  /** A notification in the notification.* commands' JSON: as notification.get reads it (pageapi.Notification). */
+  /** A notification in the notification.* commands' JSON: as notification.list reads it (pageapi.Notification). */
   view(n: Note): Record<string, unknown> {
     const m = publicJson(NotificationSchema, this.msg(n), { alwaysEmitImplicit: true });
     return { ...m, state: m.status, actions: (Array.isArray(m.actions) ? (m.actions as Record<string, unknown>[]) : []).map(button) };
@@ -569,7 +572,7 @@ export class MockNotifications {
     return this.notes.find((n) => n.source === source && n.key === key && n.state === "active");
   }
 
-  /** Whether a thread's own tab is open in the space the window shows (thread.look). */
+  /** Whether a thread's own tab is open in the space the window shows (notification.post --thread). */
   threadOnScreen(id: string): boolean {
     return this.deps.onScreen?.(id) ?? false;
   }
@@ -711,6 +714,15 @@ export class MockNotifications {
       verb("notification.post", {
         run: (_c, a) => {
           record("notification.post", a);
+          if (a.toast === "true") {
+            // postToast: only shown, nowhere kept.
+            for (const arg of ["key", "thread", "time-sensitive", "show-at"]) {
+              if (a[arg] !== undefined) throw new CommandError("invalid", `argument "${arg}": a toast is only shown: give it no key, thread, time-sensitive or show-at`);
+            }
+            const windows = this.deps.toast?.(a.level ?? "info", a.title ?? "", a.body ?? "") ?? 0;
+            return out(windows === 0 ? NO_WINDOW_MESSAGE : `windows=${String(windows)}`, { windows });
+          }
+          if (a.level === "success") throw new CommandError("invalid", `argument "level": success is for a toast (--toast); the bell takes info, warning or error`);
           const now = new Date();
           let showAt: Date | undefined;
           if (a["show-at"] !== undefined) {
@@ -720,11 +732,23 @@ export class MockNotifications {
               throw new CommandError("invalid", (err as Error).message);
             }
           }
-          const res = store("title", () => this.postResult({ source: COMMAND_SOURCE, title: a.title ?? "", body: a.body, level: (a.level ?? "info") as Level, key: a.key, threadId: a.thread, timeSensitive: a["time-sensitive"] === "true", showAt }));
+          // About a thread with no key: it asks the user to look at the thread (notification_look.go).
+          const look = !!a.thread && !a.key;
+          if (look && this.threadOnScreen(a.thread ?? "")) {
+            return out(`not needed: thread ${a.thread ?? ""} is on screen in the space the user's window shows; nothing was posted`, { reason: "on-screen" });
+          }
+          const res = store("title", () =>
+            this.postResult({
+              source: COMMAND_SOURCE, title: a.title ?? "", body: a.body, key: look ? `look:${a.thread ?? ""}` : a.key, threadId: a.thread, showAt,
+              level: (a.level ?? (look ? "warning" : "info")) as Level,
+              timeSensitive: a["time-sensitive"] === undefined ? look : a["time-sensitive"] === "true",
+            }),
+          );
           const n = res.note;
           const st = status(n);
-          const message =
-            res.outcome === "posted"
+          const message = look
+            ? lookMessage(res.outcome, n)
+            : res.outcome === "posted"
               ? `posted notification ${n.id}: ${n.title}`
               : res.outcome === "scheduled"
                 ? `scheduled notification ${n.id} for ${n.showAt ? formatSnoozeTime(n.showAt, now) : ""}: ${n.title}`
@@ -739,11 +763,14 @@ export class MockNotifications {
           record("notification.list", a);
           // The open ones, then a page of this many of the closed ones, the latest change first; all: every one kept.
           const all = a.all === "true", closed = Number(a.closed ?? "0"), after = a.after ?? "";
+          const one = a.notification ?? "";
+          if (one && (all || a.closed !== undefined || after !== "")) throw new CommandError("invalid", `argument "notification": one notification takes no closed, after or all`);
           if (all && (a.closed !== undefined || after !== "")) throw new CommandError("invalid", "all is every page: give it without closed and after");
           if (closed < 0 || closed > MAX_CLOSED_PAGE) throw new CommandError("invalid", `closed must be 0 to ${String(MAX_CLOSED_PAGE)}, not ${String(closed)}`);
           if (after !== "" && closed === 0) throw new CommandError("invalid", "after is a page of closed ones: give closed too");
           const shut = this.closed();
-          const ns = [...this.active(), ...(all ? shut : closed > 0 ? listPage(shut, after, closed).page : [])];
+          const found = one ? store("notification", () => this.find(one)) : undefined;
+          const ns = found ? [found] : [...this.active(), ...(all ? shut : closed > 0 ? listPage(shut, after, closed).page : [])];
           const now = new Date();
           const message =
             ns.length === 0
@@ -757,6 +784,7 @@ export class MockNotifications {
                     return [n.id, st, n.timeSensitive ? `${n.level} (time-sensitive)` : n.level, n.source, n.title, n.actions.map((x, i) => `${String(i + 1)} ${x.label}`).join(", ")];
                   }),
                 ]);
+          if (found) return out(message, { ...this.readList(0), items: [this.view(found)] });
           if (!all) return out(message, this.readList(closed, after));
           // notification list --all reads every page and prints them as one.
           return out(message, { ...this.readList(MAX_CLOSED_PAGE), closed: { items: shut.map((n) => this.view(n)), more: false, total: shut.length } });
@@ -765,10 +793,32 @@ export class MockNotifications {
       verb("notification.dismiss", {
         run: (_c, a) => {
           record("notification.dismiss", a);
-          const before = store("id", () => this.find(a.id ?? ""));
-          const wasActive = before.state === "active";
-          const n = this.closeAs(before, "dismissed");
-          return out(wasActive ? `dismissed notification ${n.id}: ${n.title}` : `notification ${n.id} was ${n.state} already`, this.view(n));
+          const ids = (a.notification ?? "").split(/[\s,]+/).filter(Boolean);
+          if (a.all === "true" && ids.length > 0) throw new CommandError("invalid", `argument "all": all is every one: give it without notifications`);
+          if (a.all === "true") {
+            const shown = this.notes.filter((n) => status(n) === "shown");
+            const now = new Date();
+            for (const n of shown) {
+              n.state = "dismissed";
+              n.updatedAt = now;
+            }
+            if (shown.length === 0) return out("no notifications to clear", { dismissed: 0, notifications: [] });
+            this.changed([], []);
+            return out(`dismissed ${String(shown.length)} notification${shown.length === 1 ? "" : "s"}`, { dismissed: shown.length, notifications: [] });
+          }
+          if (ids.length === 0) throw new CommandError("invalid", `argument "notification": name a notification (notification list), or give all`);
+          // Every one is checked before any is dismissed.
+          const befores = ids.map((id) => store("notification", () => this.find(id)));
+          const lines: string[] = [], views: unknown[] = [];
+          let dismissed = 0;
+          for (const before of befores) {
+            const wasActive = before.state === "active";
+            const n = this.closeAs(before, "dismissed");
+            if (wasActive) dismissed++;
+            lines.push(wasActive ? `dismissed notification ${n.id}: ${n.title}` : `notification ${n.id} was ${n.state} already`);
+            views.push(this.view(n));
+          }
+          return out(lines.join("\n"), { dismissed, notifications: views });
         },
       }),
       verb("notification.snooze", {
@@ -784,10 +834,10 @@ export class MockNotifications {
           const n = store("until", () => {
             const t = new Date(Math.floor(until.getTime()));
             if (t.getTime() <= Date.now()) throw invalid(`snooze until ${rfc3339(t)} is not in the future`);
-            const x = this.find(a.id ?? "");
+            const x = this.find(a.notification ?? "");
             const st = status(x);
-            if (st === "scheduled") throw new NoteError("precondition", `failed precondition: notification ${a.id ?? ""} is not shown before ${x.showAt ? rfc3339(x.showAt) : ""}`);
-            if (st !== "shown" && st !== "snoozed") throw new NoteError("precondition", `failed precondition: notification ${a.id ?? ""} was ${x.state}`);
+            if (st === "scheduled") throw new NoteError("precondition", `failed precondition: notification ${a.notification ?? ""} is not shown before ${x.showAt ? rfc3339(x.showAt) : ""}`);
+            if (st !== "shown" && st !== "snoozed") throw new NoteError("precondition", `failed precondition: notification ${a.notification ?? ""} was ${x.state}`);
             x.snoozedUntil = t;
             x.updatedAt = new Date();
             this.changed([], []);
@@ -803,11 +853,11 @@ export class MockNotifications {
           if (index < 0) throw new CommandError("invalid", `action ${String(index + 1)}: actions are numbered from 1`);
           // actOn: the active notification, marked seen before the run (the user acted on it, so they saw it).
           const n = store("action", () => {
-            const x = this.find(a.id ?? "");
-            if (x.state !== "active") throw new NoteError("precondition", `failed precondition: notification ${a.id ?? ""} was ${x.state}`);
+            const x = this.find(a.notification ?? "");
+            if (x.state !== "active") throw new NoteError("precondition", `failed precondition: notification ${a.notification ?? ""} was ${x.state}`);
             if (index >= x.actions.length) {
-              if (x.actions.length === 0) throw invalid(`notification ${a.id ?? ""} has no actions`);
-              throw invalid(`notification ${a.id ?? ""} has ${String(x.actions.length)} actions; no action ${String(index + 1)}`);
+              if (x.actions.length === 0) throw invalid(`notification ${a.notification ?? ""} has no actions`);
+              throw invalid(`notification ${a.notification ?? ""} has ${String(x.actions.length)} actions; no action ${String(index + 1)}`);
             }
             if (!x.seen) {
               x.seen = true;
@@ -838,7 +888,7 @@ export class MockNotifications {
       verb("notification.seen", {
         run: (_c, a) => {
           record("notification.seen", a);
-          const id = a.id ? store("id", () => this.find(a.id ?? "")).id : "";
+          const id = a.notification ? store("notification", () => this.find(a.notification ?? "")).id : "";
           const which = id ? this.notes.filter((n) => n.id === id && n.state === "active") : this.notes.filter((n) => status(n) === "shown");
           const unseen = which.filter((n) => !n.seen);
           for (const n of unseen) n.seen = true;
@@ -849,20 +899,6 @@ export class MockNotifications {
           else if (id) message = `marked notification ${id} seen`;
           else if (k > 0) message = `marked ${String(k)} notification${k === 1 ? "" : "s"} seen`;
           return out(message, { seen: k });
-        },
-      }),
-      verb("notification.clear", {
-        run: (_c, a) => {
-          record("notification.clear", a);
-          const shown = this.notes.filter((n) => status(n) === "shown");
-          const now = new Date();
-          for (const n of shown) {
-            n.state = "dismissed";
-            n.updatedAt = now;
-          }
-          if (shown.length === 0) return out("no notifications to clear", { dismissed: 0 });
-          this.changed([], []);
-          return out(`dismissed ${String(shown.length)} notification${shown.length === 1 ? "" : "s"}`, { dismissed: shown.length });
         },
       }),
       verb("notification.withdraw", {
@@ -888,4 +924,16 @@ export class MockNotifications {
         return VERB_SOURCES.includes(n.source) ? [a.arg, { ...a.args }] : [`plugin.${n.source}.${a.arg}`, { ...a.args }];
     }
   }
+}
+
+/** lookMessage (internal/command notification_look.go): what a post about a thread did. */
+function lookMessage(outcome: string, n: { id: string; state: string; showAt: Date | null }): string {
+  if (outcome === "updated") return `updated the request to look in place (${n.id})`;
+  if (outcome === "unchanged" && n.state === "active") return `already asking the user to look with these words (${n.id})`;
+  if (outcome === "unchanged") return `the user ${n.state} this request already (${n.id}); new words ask again`;
+  if (outcome === "scheduled" && n.showAt) {
+    const t = n.showAt;
+    return `will ask the user to look at ${String(t.getHours()).padStart(2, "0")}:${String(t.getMinutes()).padStart(2, "0")} (${n.id})`;
+  }
+  return `asked the user to look: the bell and this thread's row show it until they open the thread (${n.id})`;
 }

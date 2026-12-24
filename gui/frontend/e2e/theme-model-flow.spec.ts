@@ -21,8 +21,8 @@ async function openThemes(page: Page) {
   await expect(page.getByTestId("themes-page")).toBeVisible();
 }
 
-// The card's name, origin, applied badge, nine swatches, summary, Undo → Undone (theme.set-dark) and
-// Edit (theme.edit): src/components/thread/ThemeCard.test.tsx.
+// The card's name, origin, applied badge, nine swatches, summary, Undo → Undone (theme.set) and
+// Edit (theme.open): src/components/thread/ThemeCard.test.tsx.
 test("the theme card's canvas swatch paints the file's colour; the window follows the slot, and Undo", async ({ page }) => {
   await page.setViewportSize({ width: 1300, height: 900 });
   await mockPost("thread?state=theme");
@@ -58,5 +58,5 @@ test("Ask the model: the popover's field takes the keyboard; Enter opens the new
 
 // The save modal's Also make a light pair: unit-tested in src/components/themes/ThemesPage.test.tsx.
 // Apply (the slot set, the badge instead): src/components/thread/ThemeCard.test.tsx.
-// theme.save from a thread printing the contrast check, theme.check reading it again, and which saves toast: internal/command/commands_theme_check_test.go and commands_theme_card_test.go.
+// theme.save from a thread printing the contrast check, theme.list reading it again, and which saves toast: internal/command/commands_theme_check_test.go and commands_theme_card_test.go.
 // The Undo rules: src/components/thread/ThemeCard.test.tsx and src/stores/themeCards.test.ts.

@@ -102,14 +102,14 @@ describe("ThemeCard", () => {
     const undo = undoOf(card);
     expect(undo?.textContent).toBe("Undo");
     fireEvent.click(undo as HTMLButtonElement);
-    expect(ran()).toEqual([["theme.set-dark", { theme: "catppuccin-mocha" }]]);
+    expect(ran()).toEqual([["theme.set", { theme: "catppuccin-mocha" }]]);
     slots({ "appearance.theme_dark": "catppuccin-mocha" });
     await waitFor(() => {
       expect(undoOf(card)?.textContent).toBe("Undone");
     });
     expect(undoOf(card)?.disabled).toBe(true);
     fireEvent.click(within(card).getByTestId("thread-theme-edit"));
-    expect(ran().at(-1)).toEqual(["theme.edit", { theme: "ocean-dusk" }]);
+    expect(ran().at(-1)).toEqual(["theme.open", { theme: "ocean-dusk" }]);
   });
 
   it("a card saved without applying offers Apply, which sets the slot; then the badge shows instead", () => {
@@ -120,7 +120,7 @@ describe("ThemeCard", () => {
     const apply = within(card).getByTestId("thread-theme-apply");
     expect(apply.textContent).toBe("Apply");
     fireEvent.click(apply);
-    expect(ran()).toEqual([["theme.set-light", { theme: "latte-softer" }]]);
+    expect(ran()).toEqual([["theme.set", { theme: "latte-softer" }]]);
     slots({ "appearance.theme_light": "latte-softer" });
     expect(within(card).getByTestId("thread-theme-applied").textContent).toBe("applied");
     expect(within(card).queryByTestId("thread-theme-apply")).toBeNull();

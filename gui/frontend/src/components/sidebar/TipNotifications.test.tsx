@@ -109,10 +109,10 @@ describe("the row's hover card: Notifications", () => {
     const c = openCard();
     fireEvent.click(within(c).getAllByTestId("notification-action")[1] as HTMLElement);
     await settle();
-    expect(runCommandForResult).toHaveBeenCalledWith("notification.act", { id: "n-err", action: "2" }, expect.objectContaining({ quiet: true }));
+    expect(runCommandForResult).toHaveBeenCalledWith("notification.act", { notification: "n-err", action: "2" }, expect.objectContaining({ quiet: true }));
     fireEvent.click(within(c).getAllByTestId("notification-action")[0] as HTMLElement);
     await settle();
-    expect(runCommandForResult).toHaveBeenLastCalledWith("notification.act", { id: "n-err", action: "1" }, expect.objectContaining({ quiet: true }));
+    expect(runCommandForResult).toHaveBeenLastCalledWith("notification.act", { notification: "n-err", action: "1" }, expect.objectContaining({ quiet: true }));
   });
 
   it("Dismiss runs notification.dismiss; the card stays open and the row is not opened", async () => {
@@ -124,7 +124,7 @@ describe("the row's hover card: Notifications", () => {
     fireEvent.click(dismiss);
     fireEvent.doubleClick(dismiss);
     await settle();
-    expect(runCommandForResult).toHaveBeenCalledWith("notification.dismiss", { id: "n-1" }, { inView: true });
+    expect(runCommandForResult).toHaveBeenCalledWith("notification.dismiss", { notification: "n-1" }, { inView: true });
     // React brings a press in the portalled card to the row: it stays in the card.
     expect(onActivate).not.toHaveBeenCalled();
     expect(card()).not.toBeNull();

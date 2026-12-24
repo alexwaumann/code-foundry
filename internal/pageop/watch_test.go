@@ -145,10 +145,10 @@ func TestWatches(t *testing.T) {
 		"project.list": true, "project.get": true, "workspace.list": true, "workspace.get": true,
 		"ember.status": true, "ember.task.list": true, "ember.request.list": true, "ember.request.messages": true, "ember.followup.list": true,
 		"ember.memory.list": true, "ember.task.versions": true, "ember.archive.list": true, "memory.list": true, "search.list": true,
-		"dictation.status": true, "request.list": true,
+		"dictation.status": true, "dictation.vocabulary.list": true, "request.list": true,
 		"action.list": true, "action.get": true, "action.last": true, "action.runs": true, "action.run.get": true, "action.run.output": true,
 		"terminal.list": true, "terminal.get": true, "terminal.text": true,
-		"plugin.logs": true, "plugin.installs": true, "plugin.menu": true, "theme.check": true, "daemon.capabilities": true,
+		"plugin.logs": true, "plugin.installs": true, "plugin.menu": true, "daemon.capabilities": true,
 		"artifact.list":  true,
 		"git.operations": true, "git.operation.get": true, "git.operation.output": true,
 	}

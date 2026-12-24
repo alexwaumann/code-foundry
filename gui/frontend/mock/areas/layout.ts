@@ -20,9 +20,7 @@ import { create, toJsonString } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
 import type { UiContext } from "../../src/gen/codefoundry/v1/command_pb";
 import { ThreadSchema } from "../../src/gen/codefoundry/v1/thread_lifecycle_pb";
-import { UiIntent_Notify_Level } from "../../src/gen/codefoundry/v1/ui_pb";
 import { CompareWorktreeResponseSchema, DiffSourceKind, DiffSourceSchema, type CompareWorktreeResponse, type DiffSource } from "../../src/gen/codefoundry/v1/project_pb";
-import { formatPresence } from "../capabilities";
 import { verb, type CommandEntry } from "../command";
 import { CommandError, wrapError } from "../errors";
 import { SETTING_PAGES } from "../gen";
@@ -32,7 +30,7 @@ import { askingThread, blankArg, callerIsUser, callerThread, callerUnnamed, give
 import { cleanAbs } from "../fsRules";
 import { PAGES_ROOT } from "../pages";
 import { nextCheckLine, pageWarnings, WARN_NO_RESIZE } from "../pageChecks";
-import { conformPreview, goG, identify, layoutChange, layoutRpcError, panes, parseMode, type Node, type Op, type Result, type Space, type State, type Tab, type ThreadState } from "../layout";
+import { goG, identify, layoutChange, layoutRpcError, panes, type Node, type Op, type Result, type Space, type State, type Tab, type ThreadState } from "../layout";
 import { Layout, lastOpen, spaceOf, type Edge } from "../layoutcore/model";
 import { openedTab } from "../layoutcore/opened";
 import type { World } from "../world";
@@ -454,30 +452,6 @@ function readCommands(world: World): CommandEntry[] {
           }),
         };
         return out(lines.join("\n"), JSON.stringify(view));
-      },
-    }),
-    verb("layout.threads-open-as.preview", {
-      run: (_ctx, a) => {
-        let mode;
-        try {
-          mode = parseMode(a.to ?? "");
-        } catch (err) {
-          return invalid(err instanceof Error ? err.message : String(err));
-        }
-        const vp = L.viewport;
-        let c;
-        try {
-          c = conformPreview(L.state(), mode, vp.width, vp.height);
-        } catch (err) {
-          throw layoutRpcError(err) as Error;
-        }
-        const parts: string[] = [];
-        if (c.thread_tabs > 0) parts.push(`close ${plural(c.thread_tabs, "thread tab")}`);
-        if (c.composers > 0) parts.push(`close ${plural(c.composers, "composer tab")}`);
-        if (c.panes > 0) parts.push(`close ${plural(c.panes, "thread pane")}`);
-        if (c.moved > 0) parts.push(`move ${plural(c.moved, "tab")} out of thread panes`);
-        const msg = parts.length === 0 ? `switching threads open as to ${mode} changes nothing` : `switching threads open as to ${mode} would ${parts.join(", ")}, in ${plural(c.spaces, "space")}`;
-        return out(msg, JSON.stringify({ to: mode, threadTabs: c.thread_tabs, composers: c.composers, panes: c.panes, moved: c.moved, spaces: c.spaces }));
       },
     }),
   ];
@@ -1721,7 +1695,7 @@ function viewCommands(world: World): CommandEntry[] {
   return [
     verb("view.usage", { run: (ctx, a) => showPage(ctx, a, "usage") }),
     verb("help.open", { run: (ctx, a) => showPage(ctx, a, "help", a.page ? { page: a.page } : undefined) }),
-    verb("view.settings", {
+    verb("settings.open", {
       run: (ctx, a) => {
         const page = a.page ?? "";
         const key = (a.setting ?? "").trim();
@@ -1791,29 +1765,15 @@ function viewCommands(world: World): CommandEntry[] {
 
 // --- ui.* (commands_ui*.go) ---
 
-const NOTIFY_LEVELS: Record<string, UiIntent_Notify_Level> = { success: UiIntent_Notify_Level.SUCCESS, info: UiIntent_Notify_Level.INFO, warning: UiIntent_Notify_Level.WARNING, error: UiIntent_Notify_Level.ERROR };
 
 function uiCommands(world: World): CommandEntry[] {
   return [
-    verb("ui.palette.open", {
+    verb("palette.open", {
       // An unnamed caller's query is not put in front of the user.
       run: (ctx, a) => world.emitTo({ intent: { case: "openPalette", value: { query: callerUnnamed(ctx) ? "" : (a.query ?? "") } } }).result(),
     }),
-    verb("ui.notify", {
-      run: (_ctx, a) => world.emitTo({ intent: { case: "notify", value: { level: NOTIFY_LEVELS[a.level ?? "info"] ?? UiIntent_Notify_Level.INFO, title: a.title ?? "", body: a.body ?? "" } } }).result(),
-    }),
     verb("ui.focus.project", {
       run: (_ctx, a) => world.emitTo({ intent: { case: "focusProject", value: { projectId: a.project ?? "", worktreePath: a.worktree ?? "" } } }).result(),
-    }),
-    verb("ui.presence", {
-      run: (_ctx, a) => {
-        const thread = a.thread ?? "";
-        if (thread) world.thread(thread);
-        // presence.Tracker.Current: what the GUI clients' SetClientState reports make (mock/clients.ts).
-        const st = world.clients.presence();
-        const res = { state: st.kind, attended: st.attended, windows: windowsOf(world), ...(thread ? { threadId: thread } : {}), viewed: thread !== "" && viewed(world, thread) };
-        return out(formatPresence(st, res), JSON.stringify(res));
-      },
     }),
   ];
 }

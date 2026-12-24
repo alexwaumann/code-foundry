@@ -208,13 +208,13 @@ func TestGitHubNotificationOpensThePRTab(t *testing.T) {
 	for _, caller := range []struct {
 		name string
 		ctx  command.Context
-	}{{"the bell", appNoThread}, {"the CLI", fromCLI}, {"a thread's CLI", selfCLI}} {
+	}{{"the bell", appNoThread}} { // notification.act is the window's
 		t.Run(caller.name, func(t *testing.T) {
 			f := newPRFixture(t, readablePR())
 			id := post(t, f)
 			var tabs []string
 			for range 2 {
-				res := f.run(t, caller.ctx, "notification.act", map[string]string{"id": id})
+				res := f.run(t, caller.ctx, "notification.act", map[string]string{"notification": id})
 				v := res.JSON.(command.NotificationActed)
 				for _, tb := range f.tabsOf("pullrequest") {
 					tabs = append(tabs, tb.ID)
@@ -232,7 +232,7 @@ func TestGitHubNotificationOpensThePRTab(t *testing.T) {
 	}
 	t.Run("focused", func(t *testing.T) {
 		f := newPRFixture(t, readablePR())
-		f.run(t, appNoThread, "notification.act", map[string]string{"id": post(t, f)})
+		f.run(t, appNoThread, "notification.act", map[string]string{"notification": post(t, f)})
 		tab := f.tabsOf("pullrequest")[0].ID
 		if got := f.focus(); got != "sp-main/p-main/"+tab {
 			t.Errorf("focus = %s, want the pull request's tab", got)
@@ -241,7 +241,7 @@ func TestGitHubNotificationOpensThePRTab(t *testing.T) {
 	t.Run("unreadable", func(t *testing.T) {
 		f := newPRFixture(t, &commandtest.PullRequestChecks{Err: connect.NewError(connect.CodeNotFound, errors.New("not found"))})
 		id := post(t, f)
-		if _, err := f.reg.Invoke(ctx, appNoThread, "notification.act", map[string]string{"id": id}); err == nil || !strings.Contains(err.Error(), "no pull request #77") {
+		if _, err := f.reg.Invoke(ctx, appNoThread, "notification.act", map[string]string{"notification": id}); err == nil || !strings.Contains(err.Error(), "no pull request #77") {
 			t.Errorf("err = %v, want the pull request named", err)
 		}
 		if n, _ := f.notes.Get(id); n.Status() != notification.StatusShown || len(f.tabsOf("pullrequest")) != 0 {

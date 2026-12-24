@@ -14,6 +14,7 @@ import (
 
 	"github.com/alexwaumann/code-foundry/internal/api"
 	"github.com/alexwaumann/code-foundry/internal/command"
+	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
 	"github.com/alexwaumann/code-foundry/internal/pageop/pageoptest"
 	"github.com/alexwaumann/code-foundry/internal/store/settings/settingstest"
 	"github.com/alexwaumann/code-foundry/internal/store/usertheme"
@@ -48,6 +49,9 @@ func newThemeEnv(t *testing.T) themeEnv {
 	if err := command.RegisterTheme(reg, command.ThemeDeps{Settings: d.Settings, Themes: themes}); err != nil {
 		t.Fatal(err)
 	}
+	if err := command.RegisterThemeOpen(reg, &commandtest.Emitter{Delivered: 1, OpenWindows: 1}, themes); err != nil {
+		t.Fatal(err)
+	}
 	return themeEnv{reg: reg, settings: store, themes: themes, dir: dir}
 }
 
@@ -67,21 +71,21 @@ func TestThemeCommands(t *testing.T) {
 		wantErr  string   // substring of the error
 	}{
 		{name: "list marks the defaults", cmd: "theme.list",
-			wantMsg:  []string{"scheme: system (appearance.theme)", "dark themes (appearance.theme_dark):\n* github-dark ", "  dracula ", "light themes (appearance.theme_light):\n* github-light ", "change one of yours with theme edit <id>"},
+			wantMsg:  []string{"scheme: system (appearance.theme)", "dark themes (appearance.theme_dark):\n* github-dark ", "  dracula ", "light themes (appearance.theme_light):\n* github-light ", "change one of yours with theme open <id>"},
 			wantJSON: `"scheme":"system","dark":"github-dark","light":"github-light"`},
-		{name: "set dark", cmd: "theme.set-dark", args: map[string]string{"theme": "dracula"},
+		{name: "set dark", cmd: "theme.set", args: map[string]string{"theme": "dracula"},
 			wantMsg: []string{"dark theme = Dracula (dracula)"}, wantJSON: `{"id":"dracula","name":"Dracula","scheme":"dark","selected":true,`},
-		{name: "set light", cmd: "theme.set-light", args: map[string]string{"theme": "rose-pine-dawn"},
+		{name: "set light", cmd: "theme.set", args: map[string]string{"theme": "rose-pine-dawn"},
 			wantMsg: []string{"light theme = Rosé Pine Dawn (rose-pine-dawn)"}},
 		{name: "list follows", cmd: "theme.list", wantMsg: []string{"* dracula ", "* rose-pine-dawn ", "  github-dark "},
 			wantJSON: `{"id":"dracula","name":"Dracula","scheme":"dark","selected":true,`},
-		{name: "light id in the dark slot", cmd: "theme.set-dark", args: map[string]string{"theme": "catppuccin-latte"},
-			wantErr: `argument "theme": Catppuccin Latte ("catppuccin-latte") is a light theme; the dark theme must be one of "github-dark", "catppuccin-mocha"`},
-		{name: "unknown id", cmd: "theme.set-light", args: map[string]string{"theme": "sepia"}, wantErr: `unknown theme "sepia"; light themes are "github-light"`},
-		{name: "missing id", cmd: "theme.set-dark", wantErr: `missing required argument "theme"`},
-		{name: "show a curated theme", cmd: "theme.get", args: map[string]string{"id": "nord"},
-			wantMsg: []string{"{\n  \"id\": \"nord\",\n  \"name\": \"Nord\",", `"ansi": [`}, wantJSON: `"id":"nord"`},
-		{name: "show an unknown theme", cmd: "theme.get", args: map[string]string{"id": "sepia"}, wantErr: `no theme "sepia" (theme list prints the ids)`},
+		{name: "a light theme goes in the light slot", cmd: "theme.set", args: map[string]string{"theme": "catppuccin-latte"},
+			wantMsg: []string{"light theme = Catppuccin Latte (catppuccin-latte)"}},
+		{name: "unknown id", cmd: "theme.set", args: map[string]string{"theme": "sepia"}, wantErr: `no theme "sepia" (theme list prints the ids)`},
+		{name: "missing id", cmd: "theme.set", wantErr: `missing required argument "theme"`},
+		{name: "show a curated theme", cmd: "theme.list", args: map[string]string{"theme": "nord"},
+			wantMsg: []string{"{\n  \"id\": \"nord\",\n  \"name\": \"Nord\",", `"ansi": [`}, wantJSON: `"themes":[{"id":"nord"`},
+		{name: "show an unknown theme", cmd: "theme.list", args: map[string]string{"theme": "sepia"}, wantErr: `no theme "sepia" (theme list prints the ids)`},
 		{name: "delete a curated theme", cmd: "theme.delete", args: map[string]string{"theme": "nord"}, wantErr: `"nord" is a curated theme`},
 	}
 	for _, tt := range tests {
@@ -111,8 +115,8 @@ func TestThemeCommands(t *testing.T) {
 	if _, err := env.settings.Update(context.Background(), map[string]string{"appearance.theme": "light"}); err != nil {
 		t.Fatal(err)
 	}
-	res, err := env.invoke(t, command.Context{}, "theme.set-dark", map[string]string{"theme": "nord"})
-	if err != nil || !strings.Contains(res.Message, "the scheme is light, so nothing changes on screen until it is dark (theme set-scheme dark switches it)") {
+	res, err := env.invoke(t, command.Context{}, "theme.set", map[string]string{"theme": "nord"})
+	if err != nil || !strings.Contains(res.Message, "the scheme is light, so nothing changes on screen until it is dark (settings set appearance.theme dark switches it)") {
 		t.Fatalf("message = %q, %v", res.Message, err)
 	}
 }
@@ -151,21 +155,22 @@ func TestThemeSaveDuplicateDelete(t *testing.T) {
 		{name: "save the same id again, as JSON", cmd: "theme.save", args: map[string]string{"data": string(oceanDusk(t))},
 			wantMsg: []string{"replaced Ocean Dusk (ocean-dusk)"}},
 		{name: "a curated id", cmd: "theme.save", args: map[string]string{"data": strings.Replace(string(oceanDusk(t)), `"ocean-dusk"`, `"nord"`, 1)},
-			wantErr: `"nord" is a curated theme's id; save under another id (theme duplicate nord makes a copy)`},
+			wantErr: `"nord" is a curated theme's id; save under another id (theme open nord makes a copy to edit)`},
 		{name: "an invalid file", cmd: "theme.save", args: map[string]string{"data": `{"id":"x"}`}, wantErr: "the theme does not validate: no name"},
 		{name: "not JSON", cmd: "theme.save", args: map[string]string{"data": "nope"}, wantErr: "not JSON"},
 		{name: "neither", cmd: "theme.save", wantErr: "give the theme file: --file <path>, or --data - to read it from stdin"},
 		{name: "both", cmd: "theme.save", args: map[string]string{"file": path, "data": "{}"}, wantErr: "not both"},
 		{name: "a missing file", cmd: "theme.save", args: map[string]string{"file": path + ".nope"}, wantErr: "no such file"},
-		{name: "set the slot to the user theme", cmd: "theme.set-dark", args: map[string]string{"theme": "ocean-dusk"}, wantMsg: []string{"dark theme = Ocean Dusk (ocean-dusk)"}},
-		{name: "the light slot refuses it", cmd: "theme.set-light", args: map[string]string{"theme": "ocean-dusk"}, wantErr: `Ocean Dusk ("ocean-dusk") is a dark theme`},
-		{name: "duplicate a curated theme from the GUI", uctx: gui, cmd: "theme.duplicate", args: map[string]string{"theme": "gruvbox-dark"},
-			wantMsg: []string{"saved Gruvbox Dark copy (gruvbox-dark-copy), a dark theme", "from: Gruvbox Dark (gruvbox-dark)", "pinned: 0 slots"}},
-		{name: "duplicate it again, named", cmd: "theme.duplicate", args: map[string]string{"theme": "gruvbox-dark", "name": "Gruvbox, warmer"},
-			wantMsg: []string{"saved Gruvbox, warmer (gruvbox-dark-copy-2)"}},
-		{name: "duplicate a user theme", cmd: "theme.duplicate", args: map[string]string{"theme": "ocean-dusk"},
-			wantMsg: []string{"saved Ocean Dusk copy (ocean-dusk-copy)", "from: Ocean Dusk (ocean-dusk)", "pinned: 2 slots"}},
-		{name: "show a user theme", cmd: "theme.get", args: map[string]string{"id": "ocean-dusk"},
+		{name: "set the slot to the user theme", cmd: "theme.set", args: map[string]string{"theme": "ocean-dusk"}, wantMsg: []string{"dark theme = Ocean Dusk (ocean-dusk)"}},
+		{name: "open a curated theme from the GUI copies it", uctx: gui, cmd: "theme.open", args: map[string]string{"theme": "gruvbox-dark"}},
+		{name: "open it again, another copy", cmd: "theme.open", args: map[string]string{"theme": "gruvbox-dark"},
+			wantMsg: []string{"copied gruvbox-dark to Gruvbox Dark copy 2 (gruvbox-dark-copy-2)"}},
+		{name: "open a user theme edits it", cmd: "theme.open", args: map[string]string{"theme": "ocean-dusk"}},
+		{name: "a theme or a slot", cmd: "theme.open", args: map[string]string{"theme": "ocean-dusk", "slot": "dark"}, wantErr: "give a theme or a slot"},
+		{name: "copy a user theme", cmd: "theme.open", args: map[string]string{"theme": "ocean-dusk", "copy": "true"},
+			wantMsg: []string{"copied ocean-dusk to Ocean Dusk copy (ocean-dusk-copy)"}},
+		{name: "copy needs a theme", cmd: "theme.open", args: map[string]string{"copy": "true"}, wantErr: "give the theme to copy"},
+		{name: "show a user theme", cmd: "theme.list", args: map[string]string{"theme": "ocean-dusk"},
 			wantMsg: []string{`"from": "catppuccin-mocha",`, `"--cf-accent": "#5fb3b3"`}},
 		{name: "delete the theme in use", cmd: "theme.delete", args: map[string]string{"theme": "ocean-dusk"},
 			wantMsg: []string{"deleted Ocean Dusk (ocean-dusk)", "now dark theme = Catppuccin Mocha (catppuccin-mocha)"}},
@@ -190,13 +195,10 @@ func TestThemeSaveDuplicateDelete(t *testing.T) {
 		}
 	}
 
-	// The thread was recorded; the GUI's copy has none.
+	// The GUI's copy records no thread, and a copy has no pair.
 	snap := env.themes.Snapshot()
-	if f, ok := snap.Get("ocean-dusk-copy"); !ok || f.CreatedBy != "" || f.From != "ocean-dusk" {
+	if f, ok := snap.Get("gruvbox-dark-copy-2"); !ok || f.CreatedBy != "" || f.From != "gruvbox-dark" || f.Pair != "" {
 		t.Errorf("copy = %+v, %v", f.Theme(), ok)
-	}
-	if f, ok := snap.Get("gruvbox-dark-copy-2"); !ok || f.Pair != "" { // a copy has no pair
-		t.Errorf("named copy = %+v", f.Theme())
 	}
 	// The delete moved the slot off the theme before removing it: no issue.
 	if s := env.settings.Snapshot(); s.Values["appearance.theme_dark"] != "catppuccin-mocha" || len(s.Issues) != 0 {
@@ -241,10 +243,10 @@ func TestThemeCommandsWithoutThemes(t *testing.T) {
 	if err := command.RegisterTheme(reg, command.ThemeDeps{Settings: api.NewSettings(store)}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := reg.Invoke(context.Background(), command.Context{}, "theme.get", map[string]string{"id": "nord"}); connect.CodeOf(err) != connect.CodeUnimplemented {
+	if _, err := reg.Invoke(context.Background(), command.Context{}, "theme.list", map[string]string{"theme": "nord"}); connect.CodeOf(err) != connect.CodeUnimplemented {
 		t.Errorf("show = %v", err)
 	}
-	if res, err := reg.Invoke(context.Background(), command.Context{}, "theme.list", nil); err != nil || strings.Contains(res.Message, "theme edit <id>") {
+	if res, err := reg.Invoke(context.Background(), command.Context{}, "theme.list", nil); err != nil || strings.Contains(res.Message, "theme open <id>") {
 		t.Errorf("list = %q, %v", res.Message, err)
 	}
 }

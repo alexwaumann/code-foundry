@@ -359,7 +359,7 @@ func capPages(_ context.Context, env capEnv) (capDetail, error) {
 		fmt.Fprintf(&b, "  %-20s %s\n", p.Command, p.Description)
 	}
 	b.WriteString("Pages with no view verb, which the user reaches from the sidebar: Ember (the flame above New thread) " +
-		"and Themes (theme.pick opens it; also Settings, Appearance).\n")
+		"and Themes (theme.open opens it; also Settings, Appearance).\n")
 	b.WriteString("Back and forward through what a window showed: view.back, view.forward.")
 	return capDetail{Count: count(len(pages)), Text: b.String()}, nil
 }
@@ -397,11 +397,11 @@ func surfaceWhat(desc string) string {
 }
 
 // presenceRule is when a thread opens something in a tab beside it, and what
-// ui.presence is for (the help skill's "Showing things in the app"): on the user's
+// app.status's window is for (the help skill's "Showing things in the app"): on the user's
 // request, no presence check.
 const presenceRule = "From a thread: when the user asks to see something, open it beside you (a \"show me\" is asking); " +
 	"after something worth seeing on your own, open it too unless a remembered preference says not to, and say so in your reply " +
-	"(no ui.notify: the turn's end alerts). `code-foundry ui.presence --json` only tells you whether to mention that the window " +
+	"(no notification.post: the turn's end alerts). `code-foundry app.status --json` only tells you whether to mention that the window " +
 	"is in the background. Pass --focus only when the user asks to be taken there."
 
 // CapabilityPanel is what --group panel's text is written from.
@@ -675,8 +675,8 @@ func capSettings(ctx context.Context, env capEnv) (capDetail, error) {
 		js.Groups = append(js.Groups, CapabilitySettingSet{ID: g.GetId(), Title: g.GetTitle(), Description: g.GetDescription(), Count: n})
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "settings: %d in %d groups. `code-foundry settings get --json` gives their values and `code-foundry data read "+
-		"settings.schema` each one's title, description, type and default; `settings set <key> <value>` changes one (the code-foundry-help skill's reference/settings.md "+
+	fmt.Fprintf(&b, "settings: %d in %d groups. `code-foundry settings get --json` gives their values with each one's "+
+		"title, description, type and default; `settings set <key> <value>` changes one (the code-foundry-help skill's reference/settings.md "+
 		"describes them all).\n", js.Count, len(js.Groups))
 	for _, g := range js.Groups {
 		fmt.Fprintf(&b, "  %-14s %3d  %s\n", g.ID, g.Count, cmp.Or(g.Description, g.Title))
@@ -729,5 +729,5 @@ func capPresence(_ context.Context, env capEnv) (capDetail, error) {
 	}
 	text := formatPresence(st, res)
 	sum, _, _ := strings.Cut(strings.TrimPrefix(text, "presence: "), "\n")
-	return capDetail{Summary: sum, Text: text + "\nThe same as `code-foundry ui.presence`."}, nil
+	return capDetail{Summary: sum, Text: text + "\nThe window's part of `code-foundry app.status`."}, nil
 }

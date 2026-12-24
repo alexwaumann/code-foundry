@@ -1,13 +1,13 @@
 /**
  * What has to be done before the app restarts from inside it: Restart now in the update dialog
- * (stores/update.ts), and app.restart, app.relaunch or daemon.restart run from the palette, a key,
+ * (stores/update.ts), and app.restart (with or without --window) or daemon.stop run from the palette, a key,
  * a menu or a notice (stores/commands.ts invokeConfirmed). Each hook bounds its own wait; a
  * failing one does not hold the restart. What keeps state across a restart registers one: the
  * composer drafts save after the attachments still being staged (shell/composerDrafts.ts).
  */
 
-/** The commands that restart the window or the daemon. */
-const RESTARTS: ReadonlySet<string> = new Set(["app.restart", "app.relaunch", "daemon.restart"]);
+/** The commands that restart the window or the daemon, or stop the daemon. */
+const RESTARTS: ReadonlySet<string> = new Set(["app.restart", "daemon.stop"]);
 
 const hooks = new Set<() => Promise<void>>();
 
@@ -19,7 +19,7 @@ export function onBeforeRestart(hook: () => Promise<void>): () => void {
   };
 }
 
-/** Whether a command restarts the window or the daemon. */
+/** Whether a command restarts the window or the daemon, or stops the daemon. */
 export function isRestart(name: string): boolean {
   return RESTARTS.has(name);
 }

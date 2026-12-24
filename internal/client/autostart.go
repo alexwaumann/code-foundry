@@ -25,6 +25,9 @@ type ConnectOptions struct {
 	// The Wails host sets it when it cannot find the CLI: falling back to
 	// os.Executable() there would spawn the GUI itself, which spawns another, forever.
 	NoAutoStart bool
+	// Start starts a daemon that was stopped on purpose (daemon.start). Without it, Connect
+	// fails with ErrDaemonStopped instead of starting one while paths.Stopped is there.
+	Start bool
 	// StartTimeout bounds how long to wait for a spawned daemon to answer Ping.
 	// Defaults to 10s.
 	StartTimeout time.Duration
@@ -44,6 +47,22 @@ const probeTimeout = time.Second
 
 // ErrDaemonNotRunning is returned by Connect with NoAutoStart when no daemon answers.
 var ErrDaemonNotRunning = errors.New("daemon is not running")
+
+// ErrDaemonStopped is returned by Connect when no daemon answers because one was stopped on
+// purpose (daemon.stop), which leaves it off until somebody starts it (ConnectOptions.Start).
+var ErrDaemonStopped = errors.New("the daemon was stopped; `code-foundry daemon start` starts it")
+
+// MarkStopped leaves the daemon of p off, when none runs: Connect starts none until
+// ConnectOptions.Start. The daemon writes the same as it stops.
+func MarkStopped(p paths.Paths) error {
+	return os.WriteFile(p.Stopped(), []byte("stopped with daemon.stop\n"), 0o600)
+}
+
+// Stopped reports whether the daemon of p was stopped on purpose and stays off.
+func Stopped(p paths.Paths) bool {
+	_, err := os.Stat(p.Stopped())
+	return err == nil
+}
 
 // ErrDaemonExited matches Connect's error when the daemon it started exited before it
 // answered (the error itself says why).
@@ -88,6 +107,9 @@ func Connect(ctx context.Context, p paths.Paths, opts ConnectOptions) (*Client, 
 
 	if opts.NoAutoStart {
 		return nil, ErrDaemonNotRunning
+	}
+	if !opts.Start && Stopped(p) {
+		return nil, ErrDaemonStopped
 	}
 	bin := opts.DaemonBinary
 	if bin == "" {

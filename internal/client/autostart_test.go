@@ -123,3 +123,33 @@ func writeFile(t *testing.T, path, s string) {
 		t.Fatal(err)
 	}
 }
+
+// A daemon stopped with daemon.stop stays off: Connect starts it only for daemon.start.
+func TestConnectLeavesAStoppedDaemonOff(t *testing.T) {
+	p := shortHome(t)
+	if err := p.Ensure(); err != nil {
+		t.Fatal(err)
+	}
+	if err := MarkStopped(p); err != nil {
+		t.Fatal(err)
+	}
+	// The fake daemon says that it ran, and exits.
+	ran := filepath.Join(p.Home(), "ran")
+	bin := filepath.Join(p.Home(), "fake-daemon")
+	writeFile(t, bin, "#!/bin/sh\ntouch '"+ran+"'\nexit 1\n")
+	if err := os.Chmod(bin, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Connect(context.Background(), p, ConnectOptions{DaemonBinary: bin, StartTimeout: 5 * time.Second}); !errors.Is(err, ErrDaemonStopped) {
+		t.Fatalf("err = %v, want ErrDaemonStopped", err)
+	}
+	if _, err := os.Stat(ran); err == nil {
+		t.Fatal("started a daemon that was stopped")
+	}
+	if _, err := Connect(context.Background(), p, ConnectOptions{DaemonBinary: bin, StartTimeout: 5 * time.Second, Start: true}); !errors.Is(err, ErrDaemonExited) {
+		t.Fatalf("err = %v, want the start's failure", err)
+	}
+	if _, err := os.Stat(ran); err != nil {
+		t.Fatal("daemon.start did not start it")
+	}
+}

@@ -54,11 +54,11 @@ func TestPluginHealth(t *testing.T) {
 		{name: "gave up restarting", mut: func(p *plugin.Plugin) {
 			p.State, p.Restarts, p.LastError = plugin.StateFailed, 5, "crashed 5 times in 10m, last: exit status 2"
 		}, kind: healthPost, level: notification.LevelError, title: "Hello stopped", body: "Crashed 5 times in 10m, last: exit status 2",
-			wantVerbs: []string{"plugin.restart", "view.settings"}, wantLabels: []string{"Restart", "Open plugins"}},
+			wantVerbs: []string{"plugin.restart", "settings.open"}, wantLabels: []string{"Restart", "Open plugins"}},
 		{name: "a bad manifest", mut: func(p *plugin.Plugin) {
 			p.State, p.LastError = plugin.StateFailed, "manifest: unexpected end of JSON input"
 		}, kind: healthPost, level: notification.LevelError, title: "Hello stopped", body: "Manifest: unexpected end of JSON input",
-			wantVerbs: []string{"plugin.restart", "view.settings"}, wantLabels: []string{"Restart", "Open plugins"}},
+			wantVerbs: []string{"plugin.restart", "settings.open"}, wantLabels: []string{"Restart", "Open plugins"}},
 		{name: "turned off by the user", mut: func(p *plugin.Plugin) { p.Enabled, p.State = false, plugin.StateDisabled }, kind: healthClear},
 		{name: "never enabled", mut: func(p *plugin.Plugin) {
 			p.Enabled, p.State, p.NeedsConsent = false, plugin.StateDisabled, true
@@ -69,7 +69,7 @@ func TestPluginHealth(t *testing.T) {
 		{name: "no display name", mut: func(p *plugin.Plugin) {
 			p.Manifest.DisplayName, p.State, p.LastError = "", plugin.StateFailed, "boom"
 		}, kind: healthPost, level: notification.LevelError, title: "hello stopped", body: "Boom",
-			wantVerbs: []string{"plugin.restart", "view.settings"}, wantLabels: []string{"Restart", "Open plugins"}},
+			wantVerbs: []string{"plugin.restart", "settings.open"}, wantLabels: []string{"Restart", "Open plugins"}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			v := pluginHealth(helloPlugin(tt.mut))

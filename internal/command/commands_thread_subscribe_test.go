@@ -311,7 +311,7 @@ func TestThreadSendWaitDoesNotRenewNotify(t *testing.T) {
 // subscription.
 func waitHint(id string) string {
 	return "\n" + id + " is now waiting and may be out of the user's sight; if they need to look at something meanwhile, run " +
-		"code-foundry thread look \"<what to look at>\" (it does nothing when the thread is on their screen)."
+		"code-foundry notification post \"<what to look at>\" --thread " + id + " (it does nothing when the thread is on their screen)."
 }
 
 // thread.unsubscribe takes several ids, as one comma-separated word or as several words

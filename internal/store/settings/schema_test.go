@@ -159,7 +159,7 @@ var testCmds = []CommandInfo{
 	{Name: "project.refresh", Title: "Refresh", Category: "Project"},
 	{Name: "pr.open", Title: "Open Pull Request", Category: "Pull Request"},
 	{Name: "thread.list", Title: "List Threads", Category: "Thread", NoKeybinding: true},
-	{Name: "daemon.status", Title: "Daemon Status", Category: "Daemon", NoKeybinding: true},
+	{Name: "app.status", Title: "App Status", Category: "App", NoKeybinding: true},
 }
 
 // yieldCmds adds a command whose default yields (CommandInfo.KeybindingsYield): a default given

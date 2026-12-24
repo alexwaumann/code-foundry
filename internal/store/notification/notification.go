@@ -38,7 +38,7 @@ const SourceCommand = "command"
 
 // SourcePlugins is the source of the daemon's own notifications about plugins that stopped
 // (one per plugin, keyed by its name). Its command actions name a registry verb itself
-// (plugin.restart, view.settings), not a plugin's manifest command.
+// (plugin.restart, settings.open), not a plugin's manifest command.
 const SourcePlugins = "plugins"
 
 // SourceGitHub is the source of the daemon's own notifications from the GitHub poll (one
@@ -49,13 +49,13 @@ const SourceGitHub = "github"
 // SourceApp is the source of the daemon's own notices about the app itself (shown as
 // "Code Foundry"). None is posted now; a bell may still hold the one that v0.29.0 posted when
 // a default changed. Like SourcePlugins, its command actions name a registry verb itself
-// (Open settings is view.settings --setting).
+// (Open settings is settings.open --setting).
 const SourceApp = "app"
 
 // SourceThreads is the source of the daemon's own notifications about threads it put away
 // on its own (auto-tidy: "3 idle threads were saved for later"), one per kind under a
 // fixed key, replaced each time. Its command action names a registry verb itself
-// (view.settings).
+// (settings.open).
 const SourceThreads = "threads"
 
 // Level is how serious a notification is. There is no success level.

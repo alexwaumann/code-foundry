@@ -87,7 +87,7 @@ export function tidyNames(names: readonly string[]): string {
   return `${shown.slice(0, -1).join(", ")} and ${shown[shown.length - 1] ?? ""}`;
 }
 
-const openSettings: MockNotificationAction = { label: "Open settings", kind: "command", arg: "view.settings", args: { page: "general" }, resolves: true };
+const openSettings: MockNotificationAction = { label: "Open settings", kind: "command", arg: "settings.open", args: { page: "general" }, resolves: true };
 
 /** The card for one pass's saves ("auto-saved") or archives ("auto-archived"), as the daemon words it. */
 export function tidyCard(kind: "saved" | "archived", names: readonly string[]): PostInput & { source: string; key: string } {

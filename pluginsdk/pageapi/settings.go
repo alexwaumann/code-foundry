@@ -8,11 +8,7 @@ import (
 // The user's settings.
 var (
 	// SettingsGet is settings.get.
-	SettingsGet = watch[SettingsArgs, SettingValues]("settings.get", AnyPage, "The settings as they apply, defaults included: those named in keys, or all. A watch with keys hears only when one of those changed.")
-	// SettingsFile is settings.file.
-	SettingsFile = watch[None, SettingsFileState]("settings.file", AnyPage, "The settings file: where it is, what in it could not be used, and which settings wait for a restart. revision moves with every setting, so select the others in a watch that stays open.")
-	// SettingsSchema is settings.schema.
-	SettingsSchema = watch[SettingsArgs, SettingSchema]("settings.schema", AnyPage, "What each setting is: its title, type, default and allowed values, and where the settings page shows it. It changes when a plugin's commands or the user's themes come or go.")
+	SettingsGet = watch[SettingsArgs, Settings]("settings.get", AnyPage, "The settings as they apply, defaults included, each with what it is: its title, type, default and allowed values, and where the settings page shows it. Also the settings file: where it is, what in it could not be used, and which settings wait for a restart. Those named in keys, or all; with keys, the file's problems are only theirs, groups and pages are empty, and a watch hears only when one of those changed.")
 	// BackdropList is backdrop.list.
 	BackdropList = watch[None, Backdrops]("backdrop.list", AnyPage, "The pictures the user added as backdrops. The setting appearance.backdrop_file names the one in use.")
 	// BackdropRead is backdrop.read.
@@ -24,17 +20,22 @@ type SettingsArgs struct {
 	Keys []string `json:"keys,omitempty" doc:"Such as appearance.theme. Every setting if left out. One that does not exist is the error not-found."`
 }
 
-// SettingValues is settings.get's result.
-type SettingValues struct {
-	Items []SettingValue `json:"items" doc:"By key."`
+// Settings is settings.get's result.
+type Settings struct {
+	Items          []Setting      `json:"items" doc:"In the order of the settings page."`
+	Path           string         `json:"path" doc:"The settings file."`
+	LoadError      string         `json:"loadError,omitempty" doc:"Why the file could not be read. The last settings that could be stay in effect."`
+	Issues         []SettingIssue `json:"issues" doc:"What in the file is not used: values that are not allowed and keys that nothing knows."`
+	RestartPending []string       `json:"restartPending" doc:"The keys of settings that changed and apply only once the app's daemon restarts."`
+	Groups         []SettingGroup `json:"groups" doc:"The tables of the settings file. Empty with keys."`
+	Pages          []SettingPage  `json:"pages" doc:"The settings page's own pages. Empty with keys."`
 }
 
-// SettingValue is one setting as it applies.
-type SettingValue struct {
-	Key    string      `json:"key"`
-	Value  SettingData `json:"value,omitempty" doc:"As the setting's type says. A text can be \"\". Left out if hidden."`
-	Hidden bool        `json:"hidden,omitempty" doc:"It holds a password, a token or a key, which no read gives. set says whether there is one."`
-	Set    bool        `json:"set,omitempty" doc:"Only with hidden: it has a value."`
+// Setting is one setting as it applies, and what it is.
+type Setting struct {
+	SettingField
+	Value SettingData `json:"value,omitempty" doc:"As the setting's type says. A text can be \"\". Left out if hidden."`
+	Set   bool        `json:"set,omitempty" doc:"Only with hidden: it has a value."`
 }
 
 // SettingData is a value of a setting, and the setting's type says which: int a number, bool a
@@ -50,26 +51,10 @@ func (d *SettingData) UnmarshalJSON(data []byte) error {
 	return (*json.RawMessage)(d).UnmarshalJSON(data)
 }
 
-// SettingsFileState is settings.file's result.
-type SettingsFileState struct {
-	Path           string         `json:"path"`
-	Revision       int            `json:"revision" doc:"Grows with every change of a setting while the app runs."`
-	LoadError      string         `json:"loadError,omitempty" doc:"Why the file could not be read. The last settings that could be stay in effect."`
-	Issues         []SettingIssue `json:"issues" doc:"What in the file is not used: values that are not allowed and keys that nothing knows."`
-	RestartPending []string       `json:"restartPending" doc:"The keys of settings that changed and apply only once the app's daemon restarts."`
-}
-
 // SettingIssue is why one line of the settings file is not used.
 type SettingIssue struct {
 	Key     string `json:"key"`
 	Message string `json:"message"`
-}
-
-// SettingSchema is settings.schema's result.
-type SettingSchema struct {
-	Groups []SettingGroup `json:"groups" doc:"The tables of the settings file."`
-	Fields []SettingField `json:"fields" doc:"The settings, in the order of the settings page."`
-	Pages  []SettingPage  `json:"pages" doc:"The settings page's own pages."`
 }
 
 // SettingGroup is a table of the settings file.
@@ -116,7 +101,7 @@ type SettingField struct {
 	Placeholder     string          `json:"placeholder,omitempty"`
 	RestartRequired bool            `json:"restartRequired,omitempty" doc:"A change applies once the app's daemon restarts."`
 	UserOnly        bool            `json:"userOnly,omitempty" doc:"Only the user changes it, in the settings page."`
-	Hidden          bool            `json:"hidden,omitempty" doc:"It holds a password, a token or a key, so settings.get says only whether it is set."`
+	Hidden          bool            `json:"hidden,omitempty" doc:"It holds a password, a token or a key, which no read gives: set says whether there is one."`
 	Page            string          `json:"page" doc:"The id of the page that shows it."`
 	Section         string          `json:"section" doc:"The id of its section there."`
 	Row             string          `json:"row,omitempty" doc:"Settings of a section with the same row stand side by side."`

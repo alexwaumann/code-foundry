@@ -21,7 +21,7 @@ type ThemeCardShower interface {
 
 // Toast links (UiIntent.Notify.link, the GUI's stores/notifyLinks.ts).
 const (
-	// ThemeEditLinkPrefix + id opens the editor on the theme (theme.edit).
+	// ThemeEditLinkPrefix + id opens the editor on the theme (theme.open).
 	ThemeEditLinkPrefix = "theme-edit:"
 	// ThemeUndoLinkPrefix + "<scheme>:<id>:<previous>[:<version>]" is a card's Undo from
 	// its toast: while the slot still shows theme id, put it back on previous

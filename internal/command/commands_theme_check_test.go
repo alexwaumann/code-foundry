@@ -103,10 +103,10 @@ func TestThemeSaveContrast(t *testing.T) {
 			want: []string{"contrast: 1 issue — warning-text on warning-surface over surface 3.9:1 (needs 4.5)",
 				"stale pins: 1 — sidebar (pinned #0b141c when its rule gave #11111b; it gives #181825 now)"}},
 		{name: "many issues: the first few and theme check", windows: 1, gui: true, issues: many, checked: true,
-			want: []string{"contrast: 8 issues — warning-text", ", and 2 more (theme check ocean-dusk lists every one)"}},
+			want: []string{"contrast: 8 issues — warning-text", ", and 2 more (theme list ocean-dusk lists every one)"}},
 		{name: "a slow report arrives within the wait", windows: 1, gui: true, delay: 100 * time.Millisecond, checked: true, want: []string{"contrast: ok"}},
 		{name: "the app never reports", windows: 1,
-			want: []string{"contrast: not checked yet (the app has not reported on this version yet; theme check ocean-dusk in a moment)"}},
+			want: []string{"contrast: not checked yet (the app has not reported on this version yet; theme list ocean-dusk in a moment)"}},
 		{name: "from the app's editor: no wait", windows: 1, uctx: command.Context{Window: true, ActiveView: "themes"},
 			want: []string{"contrast: shown in the Themes page's editor"}},
 	}
@@ -130,13 +130,14 @@ func TestThemeSaveContrast(t *testing.T) {
 				t.Errorf("waited %v with no app open", took)
 			}
 			out := res.JSON.(command.ThemeSaved)
-			if out.Contrast.Checked != tt.checked || out.Contrast.ID != "ocean-dusk" || out.Contrast.Version == "" || len(out.Contrast.Issues) != len(tt.issues) {
-				t.Errorf("contrast = %+v", out.Contrast)
+			if c := out.Theme.Contrast; c == nil || c.Checked != tt.checked || out.Theme.ID != "ocean-dusk" || out.Theme.Version == "" || len(c.Issues) != len(tt.issues) {
+				t.Errorf("contrast = %+v", c)
 			}
 		})
 	}
 }
 
+// theme list with one of the user's themes prints its file, and the app's check of it on stderr.
 func TestThemeCheck(t *testing.T) {
 	env, reports := newCheckEnv(t, 1)
 	if _, err := env.invoke(t, command.Context{}, "theme.save", map[string]string{"data": string(oceanDusk(t))}); err != nil {
@@ -148,13 +149,13 @@ func TestThemeCheck(t *testing.T) {
 	if err := reports.Publish(theme.Report{ID: "ocean-dusk", Version: f.Version(), Issues: []theme.ContrastIssue{warningOnTint, second}}); err != nil {
 		t.Fatal(err)
 	}
-	res, err := env.invoke(t, command.Context{ActiveThreadID: "s-1"}, "theme.check", map[string]string{"id": "ocean-dusk"})
+	res, err := env.invoke(t, command.Context{ActiveThreadID: "s-1"}, "theme.list", map[string]string{"theme": "ocean-dusk"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := "Ocean Dusk (ocean-dusk), a dark theme\ncontrast: 2 issues\n  warning-text on warning-surface over surface 3.9:1 (needs 4.5)\n  text on surface 6.2:1 (needs 7)\nstale pins: 0"
-	if res.Message != want {
-		t.Errorf("message:\n%s\nwant:\n%s", res.Message, want)
+	want := "contrast: 2 issues\n  warning-text on warning-surface over surface 3.9:1 (needs 4.5)\n  text on surface 6.2:1 (needs 7)\nstale pins: 0"
+	if got := strings.Join(res.Warnings, "\n"); got != want || !strings.HasPrefix(res.Message, "{\n  \"id\": \"ocean-dusk\"") {
+		t.Errorf("warnings:\n%s\nwant:\n%s\nmessage %s", got, want, res.Message)
 	}
 	if js, _ := json.Marshal(res.JSON); !strings.Contains(string(js), `"checked":true`) || !strings.Contains(string(js), `"against":"--cf-warning-surface"`) {
 		t.Errorf("json = %s", js)
@@ -163,27 +164,28 @@ func TestThemeCheck(t *testing.T) {
 	if _, err := env.invoke(t, command.Context{}, "theme.save", map[string]string{"data": strings.Replace(string(oceanDusk(t)), `"#5fb3b3"`, `"#6fc3c3"`, 1)}); err != nil {
 		t.Fatal(err)
 	}
-	res, err = env.invoke(t, command.Context{}, "theme.check", map[string]string{"id": "ocean-dusk"})
-	if err != nil || !strings.Contains(res.Message, "contrast: not checked yet") {
-		t.Errorf("after an edit: %q, %v", res.Message, err)
+	res, err = env.invoke(t, command.Context{}, "theme.list", map[string]string{"theme": "ocean-dusk"})
+	if err != nil || !strings.Contains(strings.Join(res.Warnings, "\n"), "contrast: not checked yet") {
+		t.Errorf("after an edit: %q, %v", res.Warnings, err)
 	}
-	// Only the user's themes.
-	if _, err := env.invoke(t, command.Context{}, "theme.check", map[string]string{"id": "nord"}); err == nil {
-		t.Error("checked a curated theme")
+	// Only the user's themes are checked.
+	res, err = env.invoke(t, command.Context{}, "theme.list", map[string]string{"theme": "nord"})
+	if js, _ := json.Marshal(res.JSON); err != nil || len(res.Warnings) > 0 || strings.Contains(string(js), `"contrast"`) {
+		t.Errorf("a curated theme: %s, %q, %v", js, res.Warnings, err)
 	}
 }
 
 // TestThemeCheckRefusals: a value that is not one of the user's themes is refused in words
-// that read right with no themes of their own, never "want one of , got".
+// that read right with no themes of their own, never "want one of , got" (theme restore).
 func TestThemeCheckRefusals(t *testing.T) {
 	tests := []struct {
 		name, theme string
 		saved       bool
 		want        string
 	}{
-		{name: "no themes of your own", theme: "ocean-dusk", want: `argument "id": no theme "ocean-dusk" among yours (theme list marks them)`},
-		{name: "a curated theme, none of your own", theme: "nord", want: `argument "id": Nord ("nord") is a curated theme; copy it first (theme duplicate nord)`},
-		{name: "an unknown theme beside yours", theme: "dawn", saved: true, want: `argument "id": no theme "dawn" among yours (theme list marks them)`},
+		{name: "no themes of your own", theme: "ocean-dusk", want: `argument "theme": no theme "ocean-dusk" among yours (theme list marks them)`},
+		{name: "a curated theme, none of your own", theme: "nord", want: `argument "theme": Nord ("nord") is a curated theme; theme open nord copies it to edit`},
+		{name: "an unknown theme beside yours", theme: "dawn", saved: true, want: `argument "theme": no theme "dawn" among yours (theme list marks them)`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -193,7 +195,7 @@ func TestThemeCheckRefusals(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			_, err := env.invoke(t, command.Context{}, "theme.check", map[string]string{"id": tt.theme})
+			_, err := env.invoke(t, command.Context{}, "theme.restore", map[string]string{"theme": tt.theme, "version": "v1"})
 			if err == nil || !strings.HasSuffix(err.Error(), tt.want) {
 				t.Errorf("err = %v, want it to end %q", err, tt.want)
 			}

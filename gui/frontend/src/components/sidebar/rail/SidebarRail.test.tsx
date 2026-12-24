@@ -96,7 +96,7 @@ beforeEach(async () => {
   useShellSidebarStore.setState({ needsCollapsed: false, activeCollapsed: false });
   resetNeeds();
   useSettingsStore.setState({ snapshot: null });
-  useCommandsStore.setState({ commands: [cmd("thread.new", "New Thread"), cmd("search.open", "Search Threads"), cmd("ui.palette.open", "Command Palette"), cmd("view.usage", "Usage"), cmd("help.open", "Help"), cmd("view.settings", "Settings"), cmd("pr.dashboard.open", "Show Pull Requests"), cmd("view.projects", "Show Projects")] });
+  useCommandsStore.setState({ commands: [cmd("thread.new", "New Thread"), cmd("search.open", "Search Threads"), cmd("palette.open", "Command Palette"), cmd("view.usage", "Usage"), cmd("help.open", "Help"), cmd("settings.open", "Settings"), cmd("pr.dashboard.open", "Show Pull Requests"), cmd("view.projects", "Show Projects")] });
   useUiStore.setState({ selection: HOME, cursorKey: null, sidebarExpanded: false, workingCollapsed: false, snoozedCollapsed: true, archivedCollapsed: true });
   useProjectsStore.setState({ byId: { api: PROJECT } as never, order: ["api"] });
   setThreads(

@@ -41,8 +41,8 @@ test("up to date: no chip, and the update source rides the one events stream", a
 });
 
 // Check for Updates finding a release (the dialog, the chip, Later): src/components/update/UpdateDialog.test.tsx;
-// the palette's app.update.check opening the dialog and the re-list on a new state: src/stores/update.test.ts;
-// the "Download v0.2.0" title is the daemon's (internal/command/commands_update_test.go).
+// the palette's app.update opening the dialog and the re-list on a new state: src/stores/update.test.ts;
+// the "Download v0.2.0" title is the daemon's (internal/command/commands_app_test.go).
 
 // Downloading, the busy-thread list (live), Install and restart now: unit-tested in src/components/update/UpdateDialog.test.tsx.
 
@@ -53,13 +53,16 @@ test("a check downloads at once; a failed automatic download falls back to Downl
   await mockPost("update/latest?version=v0.2.0");
   // The automatic download fails: back to available, with the Download button.
   await mockPost("update/fail?reason=download%20failed");
-  await paletteRun(page, "app.update.check");
+  await paletteRun(page, "app.update");
   const d = dialog(page);
   await expect(d).toHaveAttribute("data-variant", "downloading");
-  expect((await invocations()).map((i) => i.name)).not.toContain("app.update");
+  const updates = async () => (await invocations()).filter((i) => i.name === "app.update").length;
+  // The check found the release and started its download: one app.update.
+  expect(await updates()).toBe(1);
   await expect(d).toHaveAttribute("data-variant", "available", { timeout: 8000 });
   await d.getByTestId("update-download").click();
   expect((await invocations()).at(-1)?.name).toBe("app.update");
+  expect(await updates()).toBe(2);
 
   // The download stages the release; the progress line follows the installer's output.
   await expect(d).toHaveAttribute("data-variant", "downloading");
@@ -93,7 +96,7 @@ test("a check downloads at once; a failed automatic download falls back to Downl
 // app.update from the palette opening the dialog and downloading: src/stores/update.test.ts; its chip:
 // src/components/update/UpdateDialog.test.tsx.
 
-// daemon.restart asking first: its message is the daemon's (internal/command/commands_update_test.go TestDaemonRestart); the confirm flow is src/stores/commands.test.ts and src/components/confirm/ConfirmDialog.test.tsx.
+// app.restart asking first: its message is the daemon's (internal/command/commands_app_test.go); the confirm flow is src/stores/commands.test.ts and src/components/confirm/ConfirmDialog.test.tsx.
 
 // A failed download and Try again: unit-tested in src/components/update/UpdateDialog.test.tsx.
 
@@ -106,7 +109,7 @@ test("many busy threads: the list scrolls and the buttons stay on screen", async
   await openApp(page);
   await settleThreads(40);
   await mockPost("update/latest?version=v0.2.0");
-  await paletteRun(page, "app.update.check");
+  await paletteRun(page, "app.update");
   const d = dialog(page);
   await expect(d).toHaveAttribute("data-variant", "readyBusy", { timeout: 8000 });
   for (const size of [

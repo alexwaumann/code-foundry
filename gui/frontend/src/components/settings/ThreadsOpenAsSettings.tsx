@@ -2,12 +2,12 @@ import { useState } from "react";
 import { Switch } from "@/components/ui/switch";
 import type { EditorProps } from "./editor";
 import { BoolEditor, EnumEditor } from "./editors";
-import { confirmThreadsOpenAs, useSmartSwapForced } from "./threadsOpenAsSwitch";
+import { switchThreadsOpenAs, useSmartSwapForced } from "./threadsOpenAsSwitch";
 
 /**
- * layout.threads_open_as's dropdown: a pick that would close thread tabs or panes asks first, with
- * the counts (threadsOpenAsSwitch.ts); Cancel saves nothing, so the dropdown stays on the daemon's
- * value. It is busy while it asks.
+ * layout.threads_open_as's dropdown: a pick goes through settings.set, which asks first, with the
+ * counts, when it would close thread tabs or panes (threadsOpenAsSwitch.ts); Cancel saves
+ * nothing, so the dropdown stays on the daemon's value. It is busy while it asks.
  */
 export function ThreadsOpenAsEditor(props: EditorProps) {
   const [asking, setAsking] = useState(false);
@@ -17,9 +17,8 @@ export function ThreadsOpenAsEditor(props: EditorProps) {
       pending={props.pending || asking}
       commit={(raw) => {
         setAsking(true);
-        void confirmThreadsOpenAs(raw).then((yes) => {
+        void switchThreadsOpenAs(raw).finally(() => {
           setAsking(false);
-          if (yes) props.commit(raw);
         });
       }}
     />

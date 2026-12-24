@@ -2,12 +2,12 @@
  * What the user does that would end a File tab's unsaved edits for good asks first: archiving or
  * removing a thread (thread.archive, thread.remove from a button, a menu, the palette or a key),
  * removing a space (space.remove: the dialog's removeSpace and the palette or a key), and
- * restarting the app (app.restart, app.relaunch; the update dialog's Restart now). Each dirty file
+ * restarting the app (app.restart, with or without --window; the update dialog's Restart now). Each dirty file
  * that would end, open or put away, gets the Save, Discard, Keep editing question; Keep editing
  * stops the whole command. A space's removal ends its threads' files when it archives them, and
  * always the File tabs it closes rather than puts away (unlinked ones, and linked ones with
  * "Closes with thread" off). Snoozing, closing a thread's tab or moving it put the files away
- * with their edits, so they ask nothing; so does daemon.restart, which leaves the window and its
+ * with their edits, so they ask nothing; so does daemon.stop, which leaves the window and its
  * edits up. With nothing dirty every guard answers true at once. A thread's model or the CLI asks
  * nobody: the edits are kept and come back when the file is opened again for that thread.
  */
@@ -23,7 +23,7 @@ import { useThreadsStore } from "./threads";
 const ARCHIVE = "thread.archive";
 const REMOVE = "thread.remove";
 const SPACE_REMOVE = "space.remove";
-const RESTARTS = ["app.restart", "app.relaunch"] as const;
+const RESTARTS = ["app.restart"] as const;
 
 /** The threads a thread.archive call archives (not those it unarchives); [] when it archives none. */
 export function threadsArchived(args: Readonly<Record<string, string>>, ctx: Pick<UiContextView, "activeThreadId">): string[] {

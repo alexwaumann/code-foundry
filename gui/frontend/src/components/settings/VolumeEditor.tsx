@@ -2,14 +2,15 @@ import { useState } from "react";
 import { Play } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
-import { runCommandForResult } from "@/stores/commands";
+import { playAlertSound } from "@/api/app";
 import type { EditorProps } from "./editor";
 
 /**
  * notifications.sound_volume: a 0–100 slider with its value and a Play button. Dragging
  * only moves the slider; the setting is saved on release (and on each keyboard step), so
- * a drag is one save. Play runs notifications.test with the slider's own value, so it
- * plays what the slider shows even before that value's save has landed.
+ * a drag is one save. Play plays the sound here at the slider's own value, so it plays what
+ * the slider shows even before that value's save has landed: a preview, whatever the focus,
+ * the alert cooldown and the sound toggle.
  */
 export function VolumeEditor({ field, value, commit }: EditorProps) {
   const saved = Number(value);
@@ -47,7 +48,7 @@ export function VolumeEditor({ field, value, commit }: EditorProps) {
         size="xs"
         aria-label="Play alert sound"
         disabled={current === 0}
-        onClick={() => void runCommandForResult("notifications.test", { volume: String(current) }, { quiet: true })}
+        onClick={() => void playAlertSound(current)}
       >
         <Play /> Play
       </Button>

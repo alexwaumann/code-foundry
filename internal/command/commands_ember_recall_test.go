@@ -15,7 +15,7 @@ import (
 
 func TestEmberRecall(t *testing.T) {
 	f := newEmberFixture(t)
-	f.invoke(t, "ember.enable", nil)
+	f.turn(t, true)
 	id := f.store.Snapshot().Status.ThreadID
 	at := time.Date(2026, 10, 20, 23, 59, 0, 0, time.Local)
 	later := at.Add(time.Minute)

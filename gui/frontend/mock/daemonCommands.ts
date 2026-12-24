@@ -1,6 +1,6 @@
 /**
- * The daemon.* commands (internal/command/commands_daemon.go, commands_capabilities.go):
- * this daemon instance's pid, build, uptime and home, and what the app can do.
+ * The daemon's own process (internal/command/commands_app.go, commands_capabilities.go): this
+ * daemon instance's pid, build, uptime and home, and daemon.start.
  */
 import { verb, type CommandEntry } from "./command";
 import { HOME } from "./filesystem";
@@ -13,8 +13,8 @@ export const MOCK_BUILD = { version: "mock", commit: "", goVersion: "go1.26.0" }
 const SOURCE_REPO = "https://github.com/alexwaumann/code-foundry";
 
 /** The config home and its socket (paths.Paths). */
-const CONFIG_HOME = `${HOME}/.code-foundry`;
-const SOCKET = `${CONFIG_HOME}/daemon.sock`;
+export const CONFIG_HOME = `${HOME}/.code-foundry`;
+export const SOCKET = `${CONFIG_HOME}/daemon.sock`;
 
 /** version.Info.Source: a release tag's tree, else the commit's, else the repository. */
 export function source(): { url: string; ref: string } {
@@ -39,31 +39,17 @@ export function goSeconds(total: number): string {
   return `${String(s)}s`;
 }
 
-/** The page read daemon.version (pageapi.DaemonVersion) but its welcome page: commit and sourceRef left out when empty. */
+/** The build in the page read app.status (pageapi.AppStatus): commit and sourceRef left out when empty. */
 export function daemonVersionJson(): Record<string, string> {
   const src = source();
   return { version: MOCK_BUILD.version, ...(MOCK_BUILD.commit ? { commit: MOCK_BUILD.commit } : {}), goVersion: MOCK_BUILD.goVersion, sourceUrl: src.url, ...(src.ref ? { sourceRef: src.ref } : {}) };
 }
 
+/** daemon.start and daemon.stop as the running daemon answers them (commands_app.go): the CLI starts one with none there. */
 export function daemonCommands(world: World): CommandEntry[] {
   return [
-    verb("daemon.status", {
-      run: () => {
-        const up = Math.round((Date.now() - world.startedAt) / 1000);
-        return Promise.resolve({
-          message: `daemon pid ${String(world.pid)}, version ${MOCK_BUILD.version}, up ${goSeconds(up)}, home ${CONFIG_HOME}`,
-          resultJson: JSON.stringify({
-            pid: world.pid, version: MOCK_BUILD.version, ...(MOCK_BUILD.commit ? { commit: MOCK_BUILD.commit } : {}),
-            startedAt: new Date(world.startedAt).toISOString(), uptimeSeconds: up, home: CONFIG_HOME, socket: SOCKET,
-          }),
-        });
-      },
-    }),
-    verb("daemon.version", {
-      run: async () => {
-        const msg = `code-foundry ${MOCK_BUILD.version}${MOCK_BUILD.commit ? ` (${MOCK_BUILD.commit})` : ""}`;
-        return { message: `${msg} ${MOCK_BUILD.goVersion}`, resultJson: JSON.stringify(await world.operationResult("daemon.version")) };
-      },
+    verb("daemon.start", {
+      run: () => Promise.resolve({ message: `the daemon runs already (pid ${String(world.pid)})`, resultJson: JSON.stringify({ pid: world.pid, started: false }) }),
     }),
   ];
 }

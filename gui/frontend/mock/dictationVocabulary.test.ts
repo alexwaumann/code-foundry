@@ -32,8 +32,8 @@ it("keeps the word list as the daemon does, and says no word of it", async () =>
   ]);
 
   expect(await run("add", { term: "Whales" })).toBe(REFUSED.taken);
-  expect(await run("edit", { term: "wails", misheard: "" })).toBe("changed in the dictation vocabulary");
-  expect(await run("edit", { term: "none", spelling: "x" })).toBe(REFUSED.unknown);
+  expect(await run("add", { term: "Wails", replaces: "wails", misheard: "" })).toBe("changed in the dictation vocabulary");
+  expect(await run("add", { term: "x", replaces: "none" })).toBe(REFUSED.unknown);
   expect(await run("add", { term: "?!" })).toBe("this cannot be in the vocabulary: a term needs a letter or a digit");
   expect(await run("remove", { term: "Kubectl" })).toBe("removed from the dictation vocabulary");
   expect(world.vocabulary.list().terms).toEqual([{ spelling: "Wails", misheard: [], learned: false }]);

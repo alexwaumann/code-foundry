@@ -258,8 +258,31 @@ func (cl *cli) assignPositionals(fs *flag.FlagSet, flags []*argFlag, words []str
 		f := flags[at]
 		took = append(took, f)
 		if f.spec.GetRepeatable() {
-			for _, w := range words {
-				if err := f.Set(w); err != nil {
+			// It and the repeatable positionals after it take the words in turn.
+			turn := []*argFlag{f}
+			for _, g := range flags[at+1:] {
+				if g.spec.GetPositional() && g.spec.GetRepeatable() {
+					turn = append(turn, g)
+				}
+			}
+			if len(words)%len(turn) != 0 {
+				names := make([]string, len(turn))
+				for i, g := range turn {
+					names[i] = g.spec.GetName()
+				}
+				err := fmt.Errorf("give the words in turns of %s", strings.Join(names, " "))
+				fmt.Fprintf(cl.stderr, "%s: %v\n", fs.Name(), err)
+				return saidUsage(err.Error())
+			}
+			if len(turn) > 1 && len(words) == len(turn) && !slices.ContainsFunc(turn, func(g *argFlag) bool { return g.set }) {
+				// One turn: each value whole, a line break and all (settings set key "a\nb").
+				for i, g := range turn {
+					g.value, g.set = words[i], true
+				}
+				return nil
+			}
+			for i, w := range words {
+				if err := turn[i%len(turn)].Set(w); err != nil {
 					fmt.Fprintf(cl.stderr, "%s: %v\n", fs.Name(), err)
 					return saidUsage(err.Error())
 				}

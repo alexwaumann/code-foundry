@@ -70,7 +70,7 @@ describe("undoFromLink (the toast's Undo)", () => {
   it("while the slot shows the theme: puts the slot back on the previous one", () => {
     slot("dracula");
     undoFromLink("dark:dracula:github-dark");
-    expect(runCommandForResult).toHaveBeenCalledWith("theme.set-dark", { theme: "github-dark" }, { quiet: true });
+    expect(runCommandForResult).toHaveBeenCalledWith("theme.set", { theme: "github-dark" }, { quiet: true });
     expect(notify).not.toHaveBeenCalled();
   });
 

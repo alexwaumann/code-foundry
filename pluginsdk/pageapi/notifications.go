@@ -5,20 +5,14 @@ import "time"
 // The bell.
 var (
 	// NotificationList is notification.list.
-	NotificationList = watch[NotificationListArgs, Notifications]("notification.list", AnyPage, "The bell's notifications: those it shows, and those that are snoozed or wait for their time.")
-	// NotificationGet is notification.get.
-	NotificationGet = watch[NotificationArgs, Notification]("notification.get", AnyPage, "One notification, as notification.list has it. A closed one is kept for 30 days.")
+	NotificationList = watch[NotificationListArgs, Notifications]("notification.list", AnyPage, "The bell's notifications: those it shows, and those that are snoozed or wait for their time. With notification, that one alone, whatever its state: a closed one is kept for 30 days.")
 )
 
 // NotificationListArgs are notification.list's.
 type NotificationListArgs struct {
-	Closed int32  `json:"closed,omitempty" min:"0" doc:"How many of the closed ones to give as well, at most 500. None if left out."`
-	After  string `json:"after,omitempty" doc:"next of the page of closed ones before, with closed. The first page if left out."`
-}
-
-// NotificationArgs name a notification.
-type NotificationArgs struct {
-	ID string `json:"id"`
+	Notification string `json:"notification,omitempty" doc:"A notification's id: items has that one alone. One that does not exist is the error not-found."`
+	Closed       int32  `json:"closed,omitempty" min:"0" doc:"How many of the closed ones to give as well, at most 500. None if left out."`
+	After        string `json:"after,omitempty" doc:"next of the page of closed ones before, with closed. The first page if left out."`
 }
 
 // Notifications is notification.list's result.

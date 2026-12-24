@@ -14,7 +14,7 @@ export function HostNeedMark({ words, testId }: { words: string; testId: string 
   );
 }
 
-/** The details' line saying why, with the app's own update check (app.update.check opens the update dialog and checks). */
+/** The details' line saying why, with the app's own update check (app.update opens the update dialog, checks and downloads). */
 export function HostNeedLine({ need }: { need: HostNeedView }) {
   return (
     <p className="text-caption-sm break-words" data-testid="plugin-host-need">
@@ -23,7 +23,7 @@ export function HostNeedLine({ need }: { need: HostNeedView }) {
         type="button"
         className="text-link"
         onClick={() => {
-          startCommandNamed("app.update.check");
+          startCommandNamed("app.update");
         }}
         data-testid="plugin-host-need-update"
       >

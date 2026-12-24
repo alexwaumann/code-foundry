@@ -39,6 +39,11 @@ func TestFind(t *testing.T) {
 		{"the end of a sentence", "a.md", "It is a pane.focus.", ""},
 		{"an old argument", "a.md", "`code-foundry thread send --id t-1 hi`", "`thread.send --id` is now"},
 		{"the argument of another command", "a.md", "`thread.send` and `thread.get --id`", ""},
+		{"a template literal of prose", "a.ts", "throw new Error(`view help is gone: ${x}`)", ""},
+		{"a raw string of prose", "a.go", "x := `view help is gone`", ""},
+		{"a command line in a template literal", "a.ts", "say(`run \\`view help\\` again`)", "`view.help` is now"},
+		{"a command line in a quoted string", "a.ts", "say(\"run `view help` again\")", "`view.help` is now"},
+		{"a command line in a comment of code", "a.ts", "x(); // `view help` shows it", "`view.help` is now"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			got := strings.Join(f.find(tc.file, tc.text), "\n")

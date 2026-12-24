@@ -70,7 +70,7 @@ func (d *dictationMenu) dictating() []menuItem {
 
 // missing stands in for Start dictation while none can start, and leads to where that is put right.
 func (d *dictationMenu) missing(snap *v1.DictationSnapshot) menuItem {
-	settings := func() { d.show("view.settings", map[string]string{"page": "dictation"}) }
+	settings := func() { d.show("settings.open", map[string]string{"page": "dictation"}) }
 	switch {
 	case snap.GetModel().GetDownload() != nil:
 		return menuItem{title: "Downloading the dictation model…", do: settings}
@@ -104,7 +104,7 @@ func (d *dictationMenu) setup() []menuItem {
 	}
 	if !status.Trusted {
 		// Nothing hears the key, so there is nothing to pause.
-		return append(out, menuItem{title: "Allow the hold key…", do: func() { d.show("view.settings", map[string]string{"page": "dictation"}) }})
+		return append(out, menuItem{title: "Allow the hold key…", do: func() { d.show("settings.open", map[string]string{"page": "dictation"}) }})
 	}
 	return append(out, menuItem{title: "Pause hold key", checked: status.Paused, do: func() { d.pause(!status.Paused) }})
 }

@@ -218,7 +218,7 @@ func (s *Store) saveLocked(f theme.File) (Saved, error) {
 		return Saved{}, err
 	}
 	if theme.IsCurated(f.ID) {
-		return Saved{}, fmt.Errorf("%w: %q is a curated theme's id; save under another id (theme duplicate %s makes a copy)", ErrCurated, f.ID, f.ID)
+		return Saved{}, fmt.Errorf("%w: %q is a curated theme's id; save under another id (theme open %s makes a copy to edit)", ErrCurated, f.ID, f.ID)
 	}
 	was, replaced := s.Snapshot().Get(f.ID)
 	// What a later release put in the file, this one does not lose: a restored version or a
@@ -548,7 +548,7 @@ func readFile(path string, names map[string]bool) (theme.File, theme.Header, []s
 		return theme.File{}, theme.Header{ID: f.ID, From: f.From}, nil, fmt.Errorf("its name differs from its id %q only in case: name the file %s%s (theme save %s does)", f.ID, f.ID, Ext, f.ID)
 	case f.ID != stem && names[f.ID+Ext]:
 		// A copy (Finder's "ocean-dusk copy.json"): the id is the original's.
-		return theme.File{}, theme.Header{}, nil, fmt.Errorf("its id %q is taken by %s%s: give this file a new \"id\" and name it after it (theme duplicate %s makes a copy that way)", f.ID, f.ID, Ext, f.ID)
+		return theme.File{}, theme.Header{}, nil, fmt.Errorf("its id %q is taken by %s%s: give this file a new \"id\" and name it after it (theme open %s makes a copy that way)", f.ID, f.ID, Ext, f.ID)
 	case f.ID != stem:
 		return theme.File{}, theme.Header{ID: stem, From: f.From}, nil, fmt.Errorf("its id %q does not match the file name; name the file %s%s", f.ID, f.ID, Ext)
 	case theme.IsCurated(f.ID):

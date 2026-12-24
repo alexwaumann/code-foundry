@@ -1,5 +1,4 @@
 import { notify } from "@/lib/notify";
-import { playAlertSound } from "@/api/app";
 import type { UiIntentView } from "@/api/ui";
 import { threadFocus } from "@/lib/inSidebar";
 import { stageInThreadComposer } from "./composerText";
@@ -115,10 +114,6 @@ export function applyIntent(intent: UiIntentView): void {
       // effect.
       clearPendingFocus();
       showView(intent.name, intent.params);
-      break;
-    case "playAlertSound":
-      // notifications.test: a preview, whatever the focus, cooldown and sound toggle.
-      void playAlertSound(intent.volume);
       break;
     case "invokeCommand":
       // A plugin asked (host/invoke, confirm "ask"): the normal flow, the daemon's confirm text included.

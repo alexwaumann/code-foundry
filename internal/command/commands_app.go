@@ -6,11 +6,14 @@ import (
 	"fmt"
 	"reflect"
 	"strings"
+	"time"
 
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/presence"
 	"github.com/alexwaumann/code-foundry/internal/store/update"
+	"github.com/alexwaumann/code-foundry/internal/version"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
@@ -24,51 +27,47 @@ type UpdateBackend interface {
 	RequestRestart(context.Context) (int, error)
 }
 
-// UpdateDeps are the dependencies of the app.* commands and daemon.restart.
-type UpdateDeps struct {
+// AppDeps are the dependencies of the app.* and daemon.* commands.
+type AppDeps struct {
 	Update UpdateBackend
 	Thread ThreadBackend
 	// Restart stops the daemon gracefully (Claude stops in every thread; a message
 	// starts it again) shortly after the command returns; the next client auto-starts
-	// the binary that is installed now. Nil makes daemon.restart and app.restart fail.
+	// the binary that is installed now. Nil makes app.restart fail.
 	Restart func()
-	Daemon  DaemonInfo
-}
-
-// AppVersion is app.version's JSON result.
-type AppVersion struct {
-	Version string `json:"version" doc:"dev for a build from source."`
-	Commit  string `json:"commit,omitempty"`
-	// Summary is the update's state in a line, as the text has it ("up to date", "v0.2.0
-	// available").
-	Summary string `json:"summary"`
-	// Update is the updater's status, as the read update.get has it; left out when the
-	// updater cannot be read.
-	Update *pageapi.UpdateStatus `json:"update,omitempty"`
-}
-
-// DaemonRestart is daemon.restart's JSON result.
-type DaemonRestart struct {
-	// ThreadsInterrupted counts the threads the restart cut off (ActiveThread).
-	ThreadsInterrupted int `json:"threadsInterrupted"`
+	// Stop is Restart that leaves the daemon off: no client starts it by itself until
+	// daemon.start. Nil makes daemon.stop fail.
+	Stop   func() error
+	Daemon DaemonInfo
+	// OpenWindow starts the app's window, which shows the one that runs when there is one: the
+	// GUI next to this binary. It returns the program it started. Nil makes app.open fail.
+	OpenWindow func() (string, error)
 }
 
 // AppRestart is app.restart's JSON result.
 type AppRestart struct {
 	ThreadsInterrupted int `json:"threadsInterrupted" doc:"The threads the restart cut off."`
 	// Windows is how many app windows heard the restart and relaunch; 0 when none is
-	// connected (nothing relaunches; `code-foundry gui` opens one).
+	// connected (nothing relaunches; `code-foundry app open` opens one).
 	Windows int `json:"windows"`
 	// Installed is the downloaded version the restart installed first; left out when
 	// nothing was downloaded.
 	Installed string `json:"installed,omitempty"`
 }
 
-// updateStatusJSON is the updater's status as the read update.get has it, read after the
-// command has changed it.
-func updateStatusJSON(ctx context.Context, r *Registry) (pageapi.UpdateStatus, error) {
-	return readOperation[pageapi.UpdateStatus](ctx, r, "update.get", nil)
+// DaemonStarted is daemon.start's JSON result.
+type DaemonStarted struct {
+	PID     int  `json:"pid"`
+	Started bool `json:"started" doc:"False when it ran already."`
 }
+
+// DaemonStopped is daemon.stop's JSON result.
+type DaemonStopped struct {
+	ThreadsInterrupted int `json:"threadsInterrupted" doc:"The threads the stop cut off."`
+}
+
+// updateOf is the update in app.status, read after the command has changed it.
+func updateOf(s pageapi.AppStatus) any { return s.Update }
 
 // updateStatus reads the updater's status; nil when the service is unavailable.
 func updateStatus(ctx context.Context, u UpdateBackend) *v1.UpdateStatus {
@@ -82,8 +81,8 @@ func updateStatus(ctx context.Context, u UpdateBackend) *v1.UpdateStatus {
 	return res.Msg.GetStatus()
 }
 
-// installable reports whether app.update can run: an update is available, or the last
-// download or install failed and can be retried.
+// installable reports whether app.update downloads at once: an update is available, or the
+// last download or install failed and can be retried.
 func installable(st *v1.UpdateStatus) bool {
 	switch st.GetState() {
 	case v1.UpdateState_UPDATE_STATE_AVAILABLE, v1.UpdateState_UPDATE_STATE_FAILED:
@@ -213,6 +212,9 @@ func (c RestartCost) String() string {
 // restartCost is RestartCostOf the daemon's threads; nothing when the thread service
 // is unavailable.
 func restartCost(ctx context.Context, s ThreadBackend) RestartCost {
+	if s == nil {
+		return RestartCost{}
+	}
 	res, err := s.List(ctx, connect.NewRequest(&v1.ListThreadsRequest{}))
 	if err != nil {
 		return RestartCost{}
@@ -220,8 +222,8 @@ func restartCost(ctx context.Context, s ThreadBackend) RestartCost {
 	return RestartCostOf(res.Msg.GetThreads())
 }
 
-// restartConfirm is app.restart's and daemon.restart's confirmation ("Restart
-// Code Foundry", "Restart the daemon"), naming what the restart cuts off.
+// restartConfirm is app.restart's confirmation ("Restart Code Foundry", "Install v0.2.0
+// and restart Code Foundry"), naming what the restart cuts off.
 func restartConfirm(what string, c RestartCost) string {
 	if c.Threads == 0 {
 		return what + "? Threads keep their history; a message starts each again."
@@ -263,104 +265,68 @@ func plural(n int, word string) string {
 	return fmt.Sprintf("%d %ss", n, word)
 }
 
-// RegisterUpdate registers app.version, app.update.check, app.update, app.relaunch,
-// app.restart and daemon.restart.
-func RegisterUpdate(r *Registry, d UpdateDeps) error {
-	return r.RegisterAll(needs(d.Update,
-		Command{
-			Name:         "app.version",
+// stopConfirm is daemon.stop's confirmation, naming what the stop cuts off.
+func stopConfirm(c RestartCost) string {
+	const after = " It stays off until `code-foundry daemon start`, or Start in the app, starts it."
+	if c.Threads == 0 {
+		return "Stop the daemon? Threads keep their history." + after
+	}
+	return c.String() + " will be cut off. Stop the daemon anyway?" + after
+}
+
+// RegisterApp registers app.status, app.open, app.restart, app.update, daemon.start and
+// daemon.stop.
+func RegisterApp(r *Registry, d AppDeps) error {
+	if d.Daemon.Now == nil {
+		d.Daemon.Now = time.Now
+	}
+	cmds := []Command{
+		{
+			Name:         "app.status",
 			NoPalette:    true,
 			ReadOnly:     true,
-			Title:        "Version",
-			Description:  "Show the running version and whether an update is available.",
+			Title:        "App Status",
+			Description:  "Show which version runs and whether there is a newer one, the daemon's process, and whether the user has the window in front.",
 			Category:     "App",
 			NoKeybinding: true,
-			JSON:         reflect.TypeFor[AppVersion](),
+			JSON:         reflect.TypeFor[pageapi.AppStatus](),
 			Run: func(ctx context.Context, _ Context, _ Args) (Result, error) {
-				v := d.Daemon.Version
-				st := updateStatus(ctx, d.Update)
-				msg := "Code Foundry " + v.Version
-				if v.Commit != "" {
-					msg += " (" + v.Commit + ")"
-				}
-				summary := UpdateSummary(st)
-				js := AppVersion{Version: v.Version, Commit: v.Commit, Summary: summary}
-				if st != nil {
-					if u, err := updateStatusJSON(ctx, r); err == nil {
-						js.Update = &u
-					}
-				}
-				return Result{Message: msg + "; " + summary + channelSuffix(st), JSON: js}, nil
-			},
-		},
-		Command{
-			Name:        "app.update.check",
-			Title:       "Check for Updates",
-			Description: "Ask GitHub for the latest release now and download it if it is newer (the daemon also checks every hour).",
-			Category:    "App",
-			JSON:        reflect.TypeFor[pageapi.UpdateStatus](),
-			Run: func(ctx context.Context, _ Context, _ Args) (Result, error) {
-				res, err := d.Update.Check(ctx, connect.NewRequest(&v1.CheckForUpdateRequest{}))
+				s, err := readOperation[pageapi.AppStatus](ctx, r, "app.status", nil)
 				if err != nil {
 					return Result{}, err
 				}
-				st := res.Msg.GetStatus()
-				msg := UpdateSummary(st)
-				if st.GetState() == v1.UpdateState_UPDATE_STATE_IDLE {
-					msg = "Code Foundry " + st.GetCurrentVersion() + " is up to date"
-					if note := olderStable(st); note != "" {
-						msg += "; " + note
-					}
-				}
-				msg += channelSuffix(st)
-				return changed[pageapi.UpdateStatus](ctx, r, Result{Message: msg}, "update.get", nil, nil), nil
+				return Result{Message: formatAppStatus(s, updateStatus(ctx, d.Update), d.Daemon.Now().Sub(s.Daemon.StartedAt)), JSON: s}, nil
 			},
 		},
-		Command{
-			Name:  "app.update",
-			Title: "Download Update",
-			Description: "Download the available update in the background. Nothing changes on disk until `app.restart` installs it and restarts; " +
-				"until then the app and daemon keep running the current version.",
-			Category: "App",
-			JSON:     reflect.TypeFor[pageapi.UpdateStatus](),
-			When:     func(Context) bool { return installable(updateStatus(context.Background(), d.Update)) },
-			DynamicTitle: func(Context) string {
-				if st := updateStatus(context.Background(), d.Update); installable(st) {
-					return "Download " + st.GetTargetVersion()
+		{
+			Name:         "app.open",
+			NoPalette:    true,
+			NoKeybinding: true,
+			Title:        "Open Code Foundry",
+			Description:  "Open the app's window, or bring it to the front.",
+			Category:     "App",
+			JSON:         NoJSON,
+			Run: func(context.Context, Context, Args) (Result, error) {
+				if d.OpenWindow == nil {
+					return Result{}, errors.New("this daemon cannot open the app")
 				}
-				return ""
-			},
-			Run: func(ctx context.Context, _ Context, _ Args) (Result, error) {
-				res, err := d.Update.Download(ctx, connect.NewRequest(&v1.DownloadUpdateRequest{}))
+				bin, err := d.OpenWindow()
 				if err != nil {
-					return Result{}, err
+					return Result{}, Failed(err)
 				}
-				return changed[pageapi.UpdateStatus](ctx, r, Result{Message: "downloading " + res.Msg.GetStatus().GetTargetVersion()}, "update.get", nil, nil), nil
+				return Result{Message: "opened " + bin}, nil
 			},
 		},
-		Command{
-			Name:        "app.relaunch",
-			Title:       "Relaunch App",
-			Description: "Quit and reopen the app window, picking up an installed update. Threads keep running in the daemon.",
-			Category:    "App",
-			JSON:        NoJSON,
-			Run: func(ctx context.Context, _ Context, _ Args) (Result, error) {
-				res, err := d.Update.Relaunch(ctx)
-				if err != nil {
-					return Result{}, err
-				}
-				if res == 0 {
-					return Result{Message: "no app window is connected; open it with `code-foundry gui`"}, nil
-				}
-				return Result{Message: "relaunching the app"}, nil
-			},
-		},
-		Command{
+		{
 			Name:     "app.restart",
 			Title:    "Restart Code Foundry",
 			Category: "App",
 			Description: "Restart the daemon and relaunch the app so both run the installed version, installing a downloaded update first. " +
-				"Threads keep their history and a message starts each again; a turn or background work running is cut off.",
+				"Threads keep their history and a message starts each again; a turn or background work running is cut off. " +
+				"With --window, only the window closes and opens again, and the threads go on.",
+			Args: []ArgSpec{{Name: "window", Type: Bool, Description: "Only the window: it closes and opens again, and threads go on. A downloaded update waits"}},
+			Rows: []Row{{Args: map[string]string{"window": "true"}, Title: "Relaunch App",
+				Description: "Quit and reopen the app window, picking up an installed update. Threads keep running in the daemon."}},
 			DynamicTitle: func(Context) string {
 				if t := downloadedTarget(updateStatus(context.Background(), d.Update)); t != "" {
 					return "Install " + t + " and Restart"
@@ -370,6 +336,8 @@ func RegisterUpdate(r *Registry, d UpdateDeps) error {
 			JSON:         reflect.TypeFor[AppRestart](),
 			Confirm:      restartConfirm("Restart Code Foundry", RestartCost{}),
 			ConfirmLabel: "Restart",
+			// The window alone cuts nothing off, so it asks nothing.
+			ConfirmIf: func(_ context.Context, _ Context, a Args) bool { return !a.Bool("window") },
 			DynamicConfirmLabel: func(ctx context.Context, _ Context, _ Args) string {
 				if downloadedTarget(updateStatus(ctx, d.Update)) != "" {
 					return "Install and restart"
@@ -379,7 +347,17 @@ func RegisterUpdate(r *Registry, d UpdateDeps) error {
 			DynamicConfirm: func(ctx context.Context, _ Context, _ Args) string {
 				return restartConfirm(restartWhat(updateStatus(ctx, d.Update)), restartCost(ctx, d.Thread))
 			},
-			Run: func(ctx context.Context, _ Context, _ Args) (Result, error) {
+			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
+				if a.Bool("window") {
+					n, err := d.Update.Relaunch(ctx)
+					if err != nil {
+						return Result{}, err
+					}
+					if n == 0 {
+						return Result{Message: "no app window is connected; open it with `code-foundry app open`", JSON: AppRestart{}}, nil
+					}
+					return Result{Message: "relaunching the app", JSON: AppRestart{Windows: n}}, nil
+				}
 				if d.Restart == nil {
 					return Result{}, errors.New("this daemon cannot restart itself")
 				}
@@ -406,7 +384,7 @@ func RegisterUpdate(r *Registry, d UpdateDeps) error {
 				d.Restart()
 				msg := "restarting Code Foundry" + cutOff(n) + "; the app relaunches once the daemon has stopped"
 				if notified == 0 {
-					msg = "restarting the daemon" + cutOff(n) + "; no app window is connected (open it with `code-foundry gui`)"
+					msg = "restarting the daemon" + cutOff(n) + "; no app window is connected (open it with `code-foundry app open`)"
 				}
 				if installed != "" {
 					msg = "installed " + installed + "; " + msg
@@ -414,32 +392,113 @@ func RegisterUpdate(r *Registry, d UpdateDeps) error {
 				return Result{Message: msg, JSON: AppRestart{ThreadsInterrupted: n.Threads, Windows: notified, Installed: installed}}, nil
 			},
 		},
-		Command{
-			Name:  "daemon.restart",
-			Title: "Restart Daemon",
-			Description: "Restart the daemon, so it runs the installed version. " +
-				"Threads keep their history and a message starts each again; a turn or background work running is cut off.",
-			Category:     "Daemon",
-			JSON:         reflect.TypeFor[DaemonRestart](),
-			Confirm:      restartConfirm("Restart the daemon", RestartCost{}),
-			ConfirmLabel: "Restart",
-			DynamicConfirm: func(ctx context.Context, _ Context, _ Args) string {
-				return restartConfirm("Restart the daemon", restartCost(ctx, d.Thread))
+		{
+			Name:  "app.update",
+			Title: "Check for Updates",
+			Description: "Ask GitHub for the latest release now and download it in the background if it is newer (the daemon also checks every hour). " +
+				"Nothing changes on disk until `app.restart` installs it; until then the app and daemon keep running the current version.",
+			Category: "App",
+			JSON:     reflect.TypeFor[pageapi.UpdateStatus](),
+			DynamicTitle: func(Context) string {
+				if st := updateStatus(context.Background(), d.Update); installable(st) {
+					return "Download " + st.GetTargetVersion()
+				}
+				return ""
 			},
 			Run: func(ctx context.Context, _ Context, _ Args) (Result, error) {
-				if d.Restart == nil {
-					return Result{}, errors.New("this daemon cannot restart itself")
+				st := updateStatus(ctx, d.Update)
+				// An update that was found and not downloaded, or whose download failed, is
+				// downloaded at once: what to download is known.
+				if !installable(st) {
+					res, err := d.Update.Check(ctx, connect.NewRequest(&v1.CheckForUpdateRequest{}))
+					if err != nil {
+						return Result{}, err
+					}
+					st = res.Msg.GetStatus()
 				}
-				// It does not install a download: the daemon alone would then run a version
-				// the open window does not (`app.restart` changes both). A download still
-				// running is cut off, as for app.restart.
+				var msg string
+				switch {
+				case installable(st):
+					res, err := d.Update.Download(ctx, connect.NewRequest(&v1.DownloadUpdateRequest{}))
+					if err != nil {
+						return Result{}, err
+					}
+					msg = "downloading " + res.Msg.GetStatus().GetTargetVersion()
+				case st.GetState() == v1.UpdateState_UPDATE_STATE_IDLE:
+					msg = "Code Foundry " + st.GetCurrentVersion() + " is up to date"
+					if note := olderStable(st); note != "" {
+						msg += "; " + note
+					}
+				default:
+					msg = UpdateSummary(st)
+				}
+				return changed(ctx, r, Result{Message: msg + channelSuffix(st)}, "app.status", nil, updateOf), nil
+			},
+		},
+		{
+			Name:         "daemon.start",
+			NoPalette:    true,
+			NoKeybinding: true,
+			Title:        "Start Daemon",
+			Description:  "Start the daemon, also one that daemon.stop left off. The CLI does it itself, and the app's window has a Start button: a daemon that answers runs already.",
+			Category:     "Daemon",
+			JSON:         reflect.TypeFor[DaemonStarted](),
+			Run: func(context.Context, Context, Args) (Result, error) {
+				return Result{Message: fmt.Sprintf("the daemon runs already (pid %d)", d.Daemon.PID), JSON: DaemonStarted{PID: d.Daemon.PID}}, nil
+			},
+		},
+		{
+			Name:  "daemon.stop",
+			Title: "Stop Daemon",
+			Description: "Stop the daemon and leave it off: no client starts it by itself, the app's window neither, until `code-foundry daemon start` or the window's Start. " +
+				"Threads keep their history; a turn or background work running is cut off.",
+			Category:     "Daemon",
+			JSON:         reflect.TypeFor[DaemonStopped](),
+			Confirm:      stopConfirm(RestartCost{}),
+			ConfirmLabel: "Stop",
+			DynamicConfirm: func(ctx context.Context, _ Context, _ Args) string {
+				return stopConfirm(restartCost(ctx, d.Thread))
+			},
+			Run: func(ctx context.Context, _ Context, _ Args) (Result, error) {
+				if d.Stop == nil {
+					return Result{}, errors.New("this daemon cannot stop itself")
+				}
 				n := restartCost(ctx, d.Thread)
-				d.Restart()
+				if err := d.Stop(); err != nil {
+					return Result{}, err
+				}
 				return Result{
-					Message: "restarting the daemon" + cutOff(n) + "; the next client starts the installed version",
-					JSON:    DaemonRestart{ThreadsInterrupted: n.Threads},
+					Message: "stopping the daemon" + cutOff(n) + "; it stays off until `code-foundry daemon start` starts it",
+					JSON:    DaemonStopped{ThreadsInterrupted: n.Threads},
 				}, nil
 			},
 		},
-	)...)
+	}
+	// The window and the daemon's own process are there without the updater.
+	for i, c := range cmds {
+		if c.Name != "app.open" && strings.HasPrefix(c.Name, "app.") {
+			cmds[i] = needs(d.Update, c)[0]
+		}
+	}
+	return r.RegisterAll(cmds...)
+}
+
+// formatAppStatus is app.status's text: the version and the update, the daemon, the window.
+//
+//	Code Foundry v0.31.0 (1a2b3c4d5e6f) go1.26.0; up to date (stable channel)
+//	daemon: pid 123, up 2h3m0s, home /Users/me/.code-foundry
+//	window: foreground+attended (the user is looking at the app), 1 open
+func formatAppStatus(s pageapi.AppStatus, st *v1.UpdateStatus, up time.Duration) string {
+	v := "Code Foundry " + s.Version
+	if s.Commit != "" {
+		v += " (" + version.Info{Commit: s.Commit}.ShortCommit() + ")"
+	}
+	kind := map[pageapi.AppWindowState]presence.Kind{"background": presence.Background, "foreground": presence.Foreground}[s.Window.State]
+	pres := presence.State{Kind: kind, Attended: s.Window.Attended}
+	what := presenceWords[kind]
+	if pres.Attended {
+		what = "the user is looking at the app"
+	}
+	return fmt.Sprintf("%s %s; %s%s\ndaemon: pid %d, up %s, home %s\nwindow: %s (%s), %d open",
+		v, s.GoVersion, UpdateSummary(st), channelSuffix(st), s.Daemon.PID, up.Round(time.Second), s.Daemon.Home, pres, what, s.Window.Windows)
 }

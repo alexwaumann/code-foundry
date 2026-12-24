@@ -49,7 +49,20 @@ func NewDaemonService(p paths.Paths, log *slog.Logger) *DaemonService {
 // its loopback base URL and bearer token. The frontend calls it at startup and again
 // whenever a request fails, which picks up a restarted daemon's new port and token.
 func (s *DaemonService) GetDaemonEndpoint(ctx context.Context) (DaemonEndpoint, error) {
-	if _, err := s.connect(ctx); err != nil {
+	return s.endpointAfter(ctx, false)
+}
+
+// StartDaemon starts a daemon that `daemon.stop` left off (client.ErrDaemonStopped, which
+// GetDaemonEndpoint returns instead of starting it) and returns its endpoint: the window's
+// Start button.
+func (s *DaemonService) StartDaemon(ctx context.Context) (DaemonEndpoint, error) {
+	return s.endpointAfter(ctx, true)
+}
+
+// endpointAfter connects (start: also when the daemon was stopped on purpose) and reads the
+// endpoint.
+func (s *DaemonService) endpointAfter(ctx context.Context, start bool) (DaemonEndpoint, error) {
+	if _, err := s.dial(ctx, start); err != nil {
 		return DaemonEndpoint{}, err
 	}
 	ep, err := s.endpoint()
@@ -65,9 +78,15 @@ func (s *DaemonService) endpoint() (client.Endpoint, error) { return client.Read
 
 // connect returns a client for the daemon, starting it from daemonBinary() if it is not
 // running. The frontend (through GetDaemonEndpoint) and the host's relaunch watcher both
-// use it, so a daemon that stops (daemon.restart) comes back even while the webview is
-// hidden and its timers are suspended.
+// use it, so a daemon that stops (app.restart) comes back even while the webview is
+// hidden and its timers are suspended. One stopped with daemon.stop stays off
+// (client.ErrDaemonStopped) until StartDaemon.
 func (s *DaemonService) connect(ctx context.Context) (*client.Client, error) {
+	return s.dial(ctx, false)
+}
+
+// dial is connect; start also starts a daemon that daemon.stop left off.
+func (s *DaemonService) dial(ctx context.Context, start bool) (*client.Client, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
@@ -78,10 +97,10 @@ func (s *DaemonService) connect(ctx context.Context) (*client.Client, error) {
 	}
 	// Within the backoff, only a daemon someone else started will do; the error is
 	// the one that says why ours could not start (the frontend shows it).
-	backoff := s.failed != nil && time.Since(s.failedAt) < startBackoff
+	backoff := s.failed != nil && time.Since(s.failedAt) < startBackoff && !start
 	// NoAutoStart when bin is empty: client.Connect would otherwise default to
 	// os.Executable(), which here is the GUI, and spawn windows recursively.
-	c, err := client.Connect(ctx, s.paths, client.ConnectOptions{DaemonBinary: bin, NoAutoStart: bin == "" || backoff, Logger: s.log})
+	c, err := client.Connect(ctx, s.paths, client.ConnectOptions{DaemonBinary: bin, NoAutoStart: bin == "" || backoff, Start: start, Logger: s.log})
 	switch {
 	case err == nil:
 		s.failed = nil

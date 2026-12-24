@@ -78,6 +78,14 @@ describe("the no-layout notice", () => {
   });
 });
 
+it("a daemon that daemon.stop left off: says so, with Start, and does not wait for it", () => {
+  useHealthStore.setState({ status: "error", error: "connect to daemon: the daemon was stopped; `code-foundry daemon start` starts it" });
+  render(<ShellNotice />);
+  expect(screen.getByRole("heading").textContent).toBe("The daemon is stopped");
+  expect(screen.getByTestId("start-daemon").textContent).toBe("Start the daemon");
+  expect(screen.queryByText("Waiting for the daemon to send this window's layout…")).toBeNull();
+});
+
 describe("the newer build's layout line", () => {
   it("reads Layout.newer from the daemon", () => {
     expect(toLayoutView(create(LayoutSchema, { newer: NEWER })).newer).toEqual(NEWER);

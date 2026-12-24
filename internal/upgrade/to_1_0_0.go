@@ -41,6 +41,11 @@ var to100 = []Step{
 		Does: "Keys you changed for the pull request commands follow them to their new names",
 		Run:  renameKeys(keysGitHub),
 	},
+	{
+		To: "1.0.0", Name: "keys-app",
+		Does: "Keys you changed for the app's commands (settings, theme, dictation, app, daemon) follow them to their new names",
+		Run:  renameKeys(keysApp),
+	},
 }
 
 // keysWindow are the commands of the area "Window" (space, pane, tab, layout, help, url) that
@@ -76,6 +81,30 @@ var keysWindow = map[string]string{
 var keysGitHub = map[string]string{
 	"pr.open":           "pr.open --browser",
 	"view.pullrequests": "pr.dashboard.open",
+}
+
+// keysApp are the commands of the area "App" (settings, theme, dictation, notification, app,
+// daemon) that 1.0.0 renamed and a key could run, and the call that a key runs now. Two old names
+// that became one call give it the key that comes first in the file; the other stays, and Settings
+// says what it is called now. Left out: theme.reset, which reset the slot in use and is now a row
+// for each slot, so a key on it stays for the user to move; and what no key could run (the
+// notification commands, ui.*, the reads, ember.enable and .disable, dictation.hold).
+var keysApp = map[string]string{
+	"app.relaunch":              "app.restart --window",
+	"app.update.check":          "app.update",
+	"daemon.restart":            "app.restart",
+	"dictation.download":        "dictation.model.download",
+	"dictation.download.cancel": "dictation.model.remove",
+	"dictation.hold.pause":      "dictation.hold-key --paused",
+	"dictation.hold.resume":     "dictation.hold-key --paused=false",
+	"dictation.remove":          "dictation.model.remove",
+	"theme.duplicate":           "theme.open --copy",
+	"theme.edit":                "theme.open",
+	"theme.pick":                "theme.open",
+	"theme.set-dark":            "theme.set",
+	"theme.set-light":           "theme.set",
+	"theme.set-scheme":          "settings.set appearance.theme",
+	"view.settings":             "settings.open",
 }
 
 // defaultModel takes the default model of new threads out of a settings file that still has an

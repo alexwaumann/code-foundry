@@ -28,8 +28,8 @@ function useSnapshot(): DictationView | null {
   return useDictationStore((s) => s.snapshot);
 }
 
-function run(name: string): void {
-  void runCommandForResult(name, {}, { quiet: true });
+function run(name: string, args: Record<string, string> = {}): void {
+  void runCommandForResult(name, args, { quiet: true });
 }
 
 /**
@@ -47,7 +47,7 @@ export function DictationToggleEditor({ field, value, pending, commit }: EditorP
       disabled={pending}
       onCheckedChange={(checked) => {
         if (checked && snap && !snap.model.downloaded) {
-          if (!snap.model.download) run("dictation.download");
+          if (!snap.model.download) run("dictation.model.download");
           return;
         }
         commit(checked ? "true" : "false");
@@ -191,7 +191,7 @@ function ModelActions({ snap }: { snap: DictationView | null }) {
             className="text-cf-text-muted"
             data-testid="dictation-cancel"
             onClick={() => {
-              run("dictation.download.cancel");
+              run("dictation.model.remove");
             }}
           >
             Cancel
@@ -212,7 +212,7 @@ function ModelActions({ snap }: { snap: DictationView | null }) {
           className="text-cf-text-muted"
           data-testid="dictation-remove"
           onClick={() => {
-            run("dictation.remove");
+            run("dictation.model.remove");
           }}
         >
           Remove
@@ -226,7 +226,7 @@ function ModelActions({ snap }: { snap: DictationView | null }) {
         size="sm"
         data-testid="dictation-download-button"
         onClick={() => {
-          run("dictation.download");
+          run("dictation.model.download");
         }}
       >
         Download · {gigabytes(snap.model.sizeBytes)}
@@ -320,7 +320,7 @@ export function DictationAccessRow({ className }: { className?: string | undefin
           size="sm"
           data-testid="dictation-resume"
           onClick={() => {
-            run("dictation.hold.resume");
+            run("dictation.hold-key", { paused: "false" });
           }}
         >
           Resume

@@ -3,15 +3,16 @@ package command
 import (
 	"context"
 	"fmt"
+	"reflect"
 	"strings"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// dictation.vocabulary.*: the names and terms dictation spells the user's way. No verb lists them
-// and no result, error or event has one: whatever can run a command (a page, a plugin, an agent)
-// would read the names of the people the user works with. The list is in Settings → Dictation,
-// which gets it from DictationService.
+// dictation.vocabulary.*: the names and terms dictation spells the user's way. Agents may read and
+// edit them, so that one can go through the user's messages and correct the list: every name in it
+// is in the threads that they can read (docs/PLUGIN-INTERNAL.md).
 
 // ViewDictationTerm is the ShowView name of dictation.vocabulary.add without a term: the add form
 // in Settings → Dictation.
@@ -29,59 +30,71 @@ func vocabularyCommands(r *Registry, d DictationDeps, status func() *v1.Dictatio
 	why := func(Context) string { return "dictation is off (Settings → Dictation)" }
 	return []Command{
 		{
+			Name:         "dictation.vocabulary.list",
+			JSON:         reflect.TypeFor[pageapi.DictationVocabulary](),
+			NoPalette:    true,
+			NoKeybinding: true,
+			ReadOnly:     true,
+			Title:        "Dictation Vocabulary",
+			Description:  "List the words dictation knows, and what each is misheard as.",
+			Category:     dictationCategory,
+			Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
+				v, err := readOperation[pageapi.DictationVocabulary](ctx, r, "dictation.vocabulary.list", nil)
+				if err != nil {
+					return Result{}, err
+				}
+				if len(v.Items) == 0 {
+					return Result{Message: "the dictation vocabulary is empty", JSON: v}, nil
+				}
+				var b strings.Builder
+				for _, t := range v.Items {
+					b.WriteString(t.Term)
+					if len(t.Misheard) > 0 {
+						b.WriteString(" (misheard as " + strings.Join(t.Misheard, ", ") + ")")
+					}
+					if t.Learned {
+						b.WriteString(" [learned]")
+					}
+					b.WriteString("\n")
+				}
+				return Result{Message: strings.TrimSuffix(b.String(), "\n"), JSON: v}, nil
+			},
+		},
+		{
 			Name:  "dictation.vocabulary.add",
 			JSON:  dictationJSON,
 			Title: "Add to Dictation Vocabulary",
 			Description: "Add a name or term that dictation should spell your way, with the forms it is misheard as. A term it has already gets the " +
-				"new forms. Without a term it opens the form in Settings → Dictation. The list is only shown there.",
+				"new forms. With replaces, it takes the place of a term it has: that term's forms stay, unless misheard gives new ones (\"\" leaves none). " +
+				"Without a term it opens the form in Settings → Dictation.",
 			Category:       dictationCategory,
 			When:           enabled,
 			WhyUnavailable: why,
 			Args: []ArgSpec{
 				{Name: "term", Type: String, Positional: true, Rest: true, Description: "How it is spelled, " + maxTermHelp + " (several words need no quotes)"},
 				{Name: "misheard", Type: String, Repeatable: true, Description: misheardHelp},
+				{Name: "replaces", Type: String, Description: "A term of the vocabulary as it is spelled now, in any case, that this one replaces"},
 			},
 			Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
 				term := strings.TrimSpace(a.String("term"))
 				if term == "" {
-					if a.Given("misheard") {
-						return Result{}, InvalidArg("term", "give the term that is misheard")
+					if a.Given("misheard") || a.Has("replaces") {
+						return Result{}, InvalidArg("term", "give the term")
 					}
 					return openTermForm(d.Emitter, uctx)
+				}
+				if old := strings.TrimSpace(a.String("replaces")); old != "" {
+					forms := a.Given("misheard") || a.Blank("misheard")
+					if err := d.Dictation.EditTerm(ctx, old, &v1.DictationTerm{Spelling: term, Misheard: misheardForms(a)}, !forms); err != nil {
+						return Result{}, err
+					}
+					return dictationResult(ctx, r, "changed in the dictation vocabulary")
 				}
 				err := d.Dictation.AddTerm(ctx, &v1.DictationTerm{Spelling: term, Misheard: misheardForms(a)})
 				if err != nil {
 					return Result{}, err
 				}
 				return dictationResult(ctx, r, vocabularyAdded)
-			},
-		},
-		{
-			Name:           "dictation.vocabulary.edit",
-			JSON:           dictationJSON,
-			NoPalette:      true,
-			NoKeybinding:   true,
-			Title:          "Edit Dictation Vocabulary",
-			Description:    "Change how a term of the dictation vocabulary is spelled, or replace the forms it is misheard as.",
-			Category:       dictationCategory,
-			When:           enabled,
-			WhyUnavailable: why,
-			Args: []ArgSpec{
-				{Name: "term", Type: String, Required: true, Positional: true, Rest: true, Description: "The term as it is spelled now, in any case (several words need no quotes)"},
-				{Name: "spelling", Type: String, Description: "Its new spelling, " + maxTermHelp + " (default: as it is)"},
-				{Name: "misheard", Type: String, Repeatable: true, Description: misheardHelp + "; these replace the ones it has, and \"\" leaves none (default: as they are)"},
-			},
-			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-				spelling := strings.TrimSpace(a.String("spelling"))
-				forms := a.Given("misheard") || a.Blank("misheard")
-				if spelling == "" && !forms {
-					return Result{}, InvalidArg("spelling", "give --spelling, --misheard or both")
-				}
-				err := d.Dictation.EditTerm(ctx, a.String("term"), &v1.DictationTerm{Spelling: spelling, Misheard: misheardForms(a)}, !forms)
-				if err != nil {
-					return Result{}, err
-				}
-				return dictationResult(ctx, r, "changed in the dictation vocabulary")
 			},
 		},
 		{

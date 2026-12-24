@@ -109,6 +109,45 @@ func TestKeysGitHub(t *testing.T) {
 	}
 }
 
+// The app's commands' keys: renamed ones, two old names of one call, and theme.reset, which stays.
+func TestKeysApp(t *testing.T) {
+	step := step100(t, "keys-app")
+	for _, tt := range []struct {
+		name, file, want string // want: "" when the file stays as it is
+	}{
+		{
+			name: "the names change and nothing else",
+			file: "[keybindings]\n\"app.relaunch\" = \"cmd+alt+r\" # mine\n\"view.settings\" = \"cmd+,\"\n\"theme.set-scheme\" = \"f6\"\n",
+			want: "[keybindings]\n\"app.restart --window\" = \"cmd+alt+r\" # mine\n\"settings.open\" = \"cmd+,\"\n\"settings.set appearance.theme\" = \"f6\"\n",
+		},
+		{
+			name: "two old names of one call: the first gets it",
+			file: "[keybindings]\n\"theme.pick\" = \"f7\"\n\"theme.edit\" = \"f8\"\n",
+			want: "[keybindings]\n\"theme.open\" = \"f7\"\n\"theme.edit\" = \"f8\"\n",
+		},
+		{name: "a slot of its own", file: "[keybindings]\n\"theme.reset\" = \"f9\"\n"},
+		{name: "a name of another area", file: "[keybindings]\n\"pane.focus.left\" = \"cmd+alt+u\"\n"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			h := oldHome(t)
+			h.write("settings.toml", tt.file)
+			want := tt.want
+			if want == "" {
+				want = tt.file
+			}
+			if err := h.start(step); err != nil {
+				t.Fatal(err)
+			}
+			if got := h.read("settings.toml"); got != want {
+				t.Errorf("settings.toml is %q, want %q", got, want)
+			}
+			if h.read("upgrades/done") != "1.0.0/keys-app\n" {
+				t.Errorf("record %q, log:\n%s", h.read("upgrades/done"), h.log.String())
+			}
+		})
+	}
+}
+
 // Each old name of a table of renameKeys is one of internal/command's, and its call is one that a
 // key can run today. The step itself does not look: it is to work as it was written.
 func TestKeyTablesAreCommandsNames(t *testing.T) {
@@ -124,7 +163,7 @@ func TestKeyTablesAreCommandsNames(t *testing.T) {
 	}
 	// pr.open kept its name, and a key gives it a flag that it did not need before (keysGitHub).
 	kept := map[string]bool{"pr.open": true}
-	for step, table := range map[string]map[string]string{"keys-window": keysWindow, "keys-github": keysGitHub} {
+	for step, table := range map[string]map[string]string{"keys-window": keysWindow, "keys-github": keysGitHub, "keys-app": keysApp} {
 		for from, to := range table {
 			if _, ok := command.Renamed(from); !ok && !kept[from] {
 				t.Errorf("%s: %s is no name that internal/command renamed", step, from)

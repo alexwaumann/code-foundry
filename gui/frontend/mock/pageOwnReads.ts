@@ -225,6 +225,10 @@ export const ownReads: Readonly<Record<string, Answer>> = {
       ...(session && { session: { id: session.id, startedAt: session.startedAt, stopping: session.stopping } }),
     };
   },
+  // The oldest first, as the store keeps it; the app's stream has the newest first.
+  "dictation.vocabulary.list": ({ world }) => ({
+    items: (world.vocabulary.list().terms ?? []).toReversed().map((t) => ({ term: t.spelling ?? "", misheard: t.misheard ?? [], ...(t.learned && { learned: true }) })),
+  }),
 };
 
 registerReads(ownReads);
@@ -243,7 +247,8 @@ export function ownSources(world: World, resource: string, signal: AbortSignal):
     case "memory": return { events: [EventSource.MEMORY], others: [] };
     // A thread that is gone takes its messages out of every search.
     case "search": return { events: [EventSource.THREAD_LIST], others: [world.searches.watchRecent(signal)] };
-    case "dictation": return { events: [], others: world.dictation.changes(signal) };
+    case "dictation":
+      return resource === "dictation.vocabulary.list" ? { events: [], others: [world.vocabulary.watch(signal)] } : { events: [], others: world.dictation.changes(signal) };
     default: return undefined;
   }
 }

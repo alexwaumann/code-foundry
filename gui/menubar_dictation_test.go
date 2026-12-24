@@ -147,7 +147,7 @@ func TestDictationMenuMicrophone(t *testing.T) {
 
 func TestDictationMenuDoes(t *testing.T) {
 	noModel := func(s *v1.DictationSnapshot) { s.Model.Downloaded = false }
-	settings := []string{"show view.settings map[page:dictation]"}
+	settings := []string{"show settings.open map[page:dictation]"}
 	for _, tt := range []struct {
 		path   string // the item, and under a "/" its submenu's
 		edit   func(*v1.DictationSnapshot)

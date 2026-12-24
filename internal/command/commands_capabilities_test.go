@@ -69,13 +69,11 @@ func newCapFixture(t *testing.T) capFixture {
 	}
 	v := version.Info{Version: "v0.21.3", Commit: "844a109c01234567890abcdef0123456789abcde", GoVersion: "go1.26.10"}
 	err = errors.Join(
-		command.RegisterDaemon(f.reg, command.DaemonInfo{Version: v}),
 		command.RegisterView(f.reg, command.ViewDeps{Emitter: emit, Thread: thread}),
 		command.RegisterMcp(f.reg, thread, emit),
 		command.RegisterAgents(f.reg, thread, emit),
-		command.RegisterSettings(f.reg, set, nil),
+		command.RegisterSettings(f.reg, command.SettingsDeps{Settings: set}),
 		command.RegisterMemory(f.reg, command.MemoryDeps{}),
-		command.RegisterPresence(f.reg, pres),
 		command.RegisterCapabilities(f.reg, command.CapabilitiesDeps{
 			Version: v, Settings: set, Memory: f.memory, Plugins: f.plugins, Skills: f.skills, Presence: pres,
 			Shipped: func() []command.ShippedSkill {

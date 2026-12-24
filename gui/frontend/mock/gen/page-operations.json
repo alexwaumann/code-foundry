@@ -18,6 +18,9 @@
     "action.runs": {
       "result": "ActionRunsResult"
     },
+    "app.status": {
+      "result": "AppStatus"
+    },
     "artifact.delete": {
       "result": "ArtifactDeleted"
     },
@@ -51,11 +54,11 @@
     "daemon.capabilities": {
       "result": "Capabilities"
     },
-    "daemon.version": {
-      "result": "DaemonVersion"
-    },
     "dictation.status": {
       "result": "DictationSummary"
+    },
+    "dictation.vocabulary.list": {
+      "result": "DictationVocabulary"
     },
     "diff.show": {
       "result": "NavigationResult"
@@ -162,9 +165,6 @@
     "memory.list": {
       "result": "AppMemory"
     },
-    "notification.get": {
-      "result": "Notification"
-    },
     "notification.list": {
       "result": "Notifications"
     },
@@ -249,14 +249,8 @@
     "search.list": {
       "result": "SearchHistory"
     },
-    "settings.file": {
-      "result": "SettingsFileState"
-    },
     "settings.get": {
-      "result": "SettingValues"
-    },
-    "settings.schema": {
-      "result": "SettingSchema"
+      "result": "Settings"
     },
     "skill.installed": {
       "result": "InstalledSkills"
@@ -284,12 +278,6 @@
     },
     "terminal.text": {
       "result": "TerminalRows"
-    },
-    "theme.check": {
-      "result": "ThemeContrast"
-    },
-    "theme.get": {
-      "result": "Theme"
     },
     "theme.list": {
       "result": "Themes"
@@ -356,9 +344,6 @@
     },
     "thread.usage": {
       "result": "UsageReport"
-    },
-    "update.get": {
-      "result": "UpdateStatus"
     },
     "workspace.get": {
       "result": "WorkspaceSummary"
@@ -584,6 +569,27 @@
         }
       ]
     },
+    "AppDaemon": {
+      "fields": [
+        {
+          "name": "pid",
+          "type": "number"
+        },
+        {
+          "name": "startedAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "home",
+          "type": "string"
+        },
+        {
+          "name": "socket",
+          "type": "string"
+        }
+      ]
+    },
     "AppIcon": {
       "fields": [
         {
@@ -666,6 +672,72 @@
           "type": "boolean",
           "optional": true
         }
+      ]
+    },
+    "AppStatus": {
+      "fields": [
+        {
+          "name": "version",
+          "type": "string"
+        },
+        {
+          "name": "commit",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "goVersion",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "sourceUrl",
+          "type": "string"
+        },
+        {
+          "name": "sourceRef",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "welcomePage",
+          "type": "string"
+        },
+        {
+          "name": "daemon",
+          "type": "AppDaemon"
+        },
+        {
+          "name": "window",
+          "type": "AppWindow"
+        },
+        {
+          "name": "update",
+          "type": "UpdateStatus"
+        }
+      ]
+    },
+    "AppWindow": {
+      "fields": [
+        {
+          "name": "state",
+          "type": "AppWindowState"
+        },
+        {
+          "name": "attended",
+          "type": "boolean"
+        },
+        {
+          "name": "windows",
+          "type": "number"
+        }
+      ]
+    },
+    "AppWindowState": {
+      "values": [
+        "none",
+        "background",
+        "foreground"
       ]
     },
     "Artifact": {
@@ -1592,36 +1664,6 @@
         }
       ]
     },
-    "DaemonVersion": {
-      "fields": [
-        {
-          "name": "version",
-          "type": "string"
-        },
-        {
-          "name": "commit",
-          "type": "string",
-          "optional": true
-        },
-        {
-          "name": "goVersion",
-          "type": "string"
-        },
-        {
-          "name": "sourceUrl",
-          "type": "string"
-        },
-        {
-          "name": "sourceRef",
-          "type": "string",
-          "optional": true
-        },
-        {
-          "name": "welcomePage",
-          "type": "string"
-        }
-      ]
-    },
     "DefaultBranchStatus": {
       "fields": [
         {
@@ -1752,6 +1794,31 @@
           "type": "DictationOpenSession",
           "optional": true,
           "empty": true
+        }
+      ]
+    },
+    "DictationTerm": {
+      "fields": [
+        {
+          "name": "term",
+          "type": "string"
+        },
+        {
+          "name": "misheard",
+          "type": "string[]"
+        },
+        {
+          "name": "learned",
+          "type": "boolean",
+          "optional": true
+        }
+      ]
+    },
+    "DictationVocabulary": {
+      "fields": [
+        {
+          "name": "items",
+          "type": "DictationTerm[]"
         }
       ]
     },
@@ -6753,7 +6820,7 @@
         }
       ]
     },
-    "SettingField": {
+    "Setting": {
       "fields": [
         {
           "name": "key",
@@ -6848,6 +6915,17 @@
         {
           "name": "replaced",
           "type": "SettingOption[]"
+        },
+        {
+          "name": "value",
+          "type": "setting",
+          "optional": true,
+          "empty": true
+        },
+        {
+          "name": "set",
+          "type": "boolean",
+          "optional": true
         }
       ]
     },
@@ -6930,22 +7008,6 @@
         }
       ]
     },
-    "SettingSchema": {
-      "fields": [
-        {
-          "name": "groups",
-          "type": "SettingGroup[]"
-        },
-        {
-          "name": "fields",
-          "type": "SettingField[]"
-        },
-        {
-          "name": "pages",
-          "type": "SettingPage[]"
-        }
-      ]
-    },
     "SettingSection": {
       "fields": [
         {
@@ -6975,47 +7037,15 @@
         "list"
       ]
     },
-    "SettingValue": {
-      "fields": [
-        {
-          "name": "key",
-          "type": "string"
-        },
-        {
-          "name": "value",
-          "type": "setting",
-          "optional": true,
-          "empty": true
-        },
-        {
-          "name": "hidden",
-          "type": "boolean",
-          "optional": true
-        },
-        {
-          "name": "set",
-          "type": "boolean",
-          "optional": true
-        }
-      ]
-    },
-    "SettingValues": {
+    "Settings": {
       "fields": [
         {
           "name": "items",
-          "type": "SettingValue[]"
-        }
-      ]
-    },
-    "SettingsFileState": {
-      "fields": [
+          "type": "Setting[]"
+        },
         {
           "name": "path",
           "type": "string"
-        },
-        {
-          "name": "revision",
-          "type": "number"
         },
         {
           "name": "loadError",
@@ -7029,6 +7059,14 @@
         {
           "name": "restartPending",
           "type": "string[]"
+        },
+        {
+          "name": "groups",
+          "type": "SettingGroup[]"
+        },
+        {
+          "name": "pages",
+          "type": "SettingPage[]"
         }
       ]
     },
@@ -7608,6 +7646,12 @@
         {
           "name": "history",
           "type": "string[]"
+        },
+        {
+          "name": "contrast",
+          "type": "ThemeContrast",
+          "optional": true,
+          "empty": true
         }
       ]
     },
@@ -7662,14 +7706,6 @@
     },
     "ThemeContrast": {
       "fields": [
-        {
-          "name": "id",
-          "type": "string"
-        },
-        {
-          "name": "version",
-          "type": "string"
-        },
         {
           "name": "checked",
           "type": "boolean"

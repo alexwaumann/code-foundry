@@ -8,23 +8,21 @@ with its meaning: `code-foundry data list <read> --paths`. What threads used and
 
 | Read | Arguments | Gives |
 | --- | --- | --- |
-| `settings.get` | `{ keys? }` | The values of those settings, or of all. |
-| `settings.file` | `{}` | Where the file is, what in it is wrong, what waits for a restart. |
-| `settings.schema` | `{ keys? }` | What settings there are: title, type, options, default. |
+| `settings.get` | `{ keys? }` | The values of those settings, or of all, with what each is (title, type, options, default), where the file is, what in it is wrong and what waits for a restart. |
 | `backdrop.list`, `backdrop.read` | `{}`, `{ name, offset? }` | The user's background pictures, and one, 1 MiB at a time. |
-| `theme.list`, `theme.get` | `{}`, `{ id }` | The color themes with their colors. `selected`: the user's choice for its scheme. |
-| `theme.check` | `{ id }` | Which colors of one of the user's themes are hard to read. |
+| `theme.list` | `{ theme? }` | The color themes with their colors, or that one. `selected`: the user's choice for its scheme. `contrast`: which colors of one of the user's themes are hard to read. |
 | `plugin.list`, `plugin.get` | `{}`, `{ name }` | The installed plugins: version, state, commands, surfaces, wakes. |
 | `plugin.logs` | `{ name, limit?, before?, after? }` | The end of a plugin's log. |
 | `plugin.environment` | `{ name? }` | What plugins add to new threads. |
 | `plugin.installs` | `{}` | How far each install and update of a plugin is. |
 | `plugin.browse` | `{}` | What the registries offer. |
-| `notification.list`, `notification.get` | `{ closed?, after? }`, `{ id }` | The bell. With `closed`, also a page of that many closed ones, the latest first: `closed` is `{ items, more, total, next? }`, and `next` given back as `after` reads the page that follows. |
+| `notification.list` | `{ notification?, closed?, after? }` | The bell, or that one notification. With `closed`, also a page of that many closed ones, the latest first: `closed` is `{ items, more, total, next? }`, and `next` given back as `after` reads the page that follows. |
+| `dictation.status`, `dictation.vocabulary.list` | `{}` | Whether dictation can be used and the user dictates now. The words it knows. |
 | `skill.installed`, `skill.registries`, `skill.search` | `{}`, `{}`, `{ query?, kind?, tier?, limit?, after? }` | Claude Code's skills, its marketplaces and what they offer. |
-| `update.get` | `{}` | Whether there is a newer version, and how far its download is. |
-| `daemon.version`, `daemon.capabilities` | `{}` | Which version runs. Its commands, pages, panels and skills. |
+| `app.status` | `{}` | Which version runs, whether there is a newer one and how far its download is, the daemon's process, whether the user has the window in front. |
+| `daemon.capabilities` | `{}` | Its commands, pages, panels and skills. |
 
-All can be watched but `backdrop.read` and `daemon.version`.
+All can be watched but `backdrop.read`.
 
 A list and the read of one have the same record, so a row can be a component that watches its own:
 
@@ -45,7 +43,7 @@ function PluginRow({ name }) {
 - **A log** has its newest `limit` lines as `items`, oldest first. `before` is there while there
   are older ones: pass it back as `before` for those, and `after` likewise for newer ones. A watch
   gives the newest again at most ten times a second. `seq` starts at 1 again with the daemon.
-- **What moves often:** `plugin.installs` and `update.get` during a download, at most ten times a
+- **What moves often:** `plugin.installs` and `app.status` during a download, at most ten times a
   second.
 - `skill.search` gives what the app read last, which it does about once an hour. `plugin.browse`
   reads a registry again if the last time was more than an hour ago.

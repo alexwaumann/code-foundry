@@ -26,7 +26,7 @@ func newSettingsFake(t *testing.T, b *bus.Bus) (*settingstest.Fake, string) {
 	f, err := settingstest.New(context.Background(), dir, b, []settings.CommandInfo{
 		{Name: "thread.new", Title: "New Thread", Category: "Thread", Keybindings: []string{"cmd+n"}},
 		{Name: "thread.list", Title: "List Threads", Category: "Thread", NoKeybinding: true},
-		{Name: "daemon.status", Title: "Daemon Status", Category: "Daemon", NoKeybinding: true},
+		{Name: "app.status", Title: "App Status", Category: "App", NoKeybinding: true},
 	})
 	if err != nil {
 		t.Fatal(err)

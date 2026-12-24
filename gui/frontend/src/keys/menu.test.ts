@@ -45,7 +45,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   useCommandsStore.setState({
     contextKey: null,
-    commands: [cmd({ name: "ui.palette.open", title: "Open Command Palette" }), cmd({ name: "thread.rename", title: "Rename Thread", available: false })],
+    commands: [cmd({ name: "palette.open", title: "Open Command Palette" }), cmd({ name: "thread.rename", title: "Rename Thread", available: false })],
   });
   useThreadsStore.setState({ byId: {}, order: [] });
   useUiStore.setState({ selection: HOME, zoom: 100 });
@@ -54,7 +54,7 @@ beforeEach(() => {
 
 describe("runMenuCommand", () => {
   it("starts an available command the way the palette does (its presenter)", async () => {
-    runMenuCommand("ui.palette.open");
+    runMenuCommand("palette.open");
     await vi.waitFor(() => {
       expect(useUiStore.getState().palette.open).toBe(true);
     });
@@ -92,7 +92,7 @@ describe("runMenuCommand", () => {
 describe("startMenuCommands", () => {
   it("runs the menu's event in this window until stopped", async () => {
     const stop = startMenuCommands();
-    menu.fn?.("ui.palette.open");
+    menu.fn?.("palette.open");
     await vi.waitFor(() => {
       expect(useUiStore.getState().palette.open).toBe(true);
     });
@@ -118,13 +118,13 @@ it("uses the cmd+t presenter even with no thread and no available terminal.new",
 
 it("keeps zoom and the palette toggle over the palette, blocking other window commands", () => {
   const { sidebarExpanded } = useUiStore.getState();
-  runMenuCommand("ui.palette.open");
+  runMenuCommand("palette.open");
   runMenuCommand("view.sidebar");
   runMenuCommand("view.zoom.in");
   expect(useUiStore.getState()).toMatchObject({ sidebarExpanded, zoom: 110 });
   runMenuCommand("view.zoom.out");
   expect(useUiStore.getState().zoom).toBe(100);
-  runMenuCommand("ui.palette.open");
+  runMenuCommand("palette.open");
   runMenuCommand("view.sidebar");
   expect(useUiStore.getState()).toMatchObject({ sidebarExpanded: !sidebarExpanded, palette: { open: false } });
 });

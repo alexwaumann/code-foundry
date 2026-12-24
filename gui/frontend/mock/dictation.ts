@@ -90,10 +90,10 @@ export function dictationSummary(s: SnapshotInit): string {
   switch (s.state) {
     case DictationState.DISABLED:
       out = "off";
-      if (!m?.downloaded) out += "; the model is not downloaded (dictation.download)";
+      if (!m?.downloaded) out += "; the model is not downloaded (dictation.model.download)";
       break;
     case DictationState.NO_MODEL:
-      out = "on, but the model is not downloaded (dictation.download)";
+      out = "on, but the model is not downloaded (dictation.model.download)";
       break;
     case DictationState.DOWNLOADING: {
       const d = m?.download;
@@ -532,11 +532,8 @@ export class MockDictation {
     return [
       verb("dictation.toggle", {
         when: usable,
-        whyUnavailable: () => (this.deps.enabled() ? "the dictation model is not downloaded (dictation.download)" : off),
+        whyUnavailable: () => (this.deps.enabled() ? "the dictation model is not downloaded (dictation.model.download)" : off),
         run: (c) => emitted(c, "dictation.toggle"),
-      }),
-      verb("dictation.hold", {
-        run: (c, a) => emitted(c, "dictation.hold", { phase: a.phase ?? "press" }),
       }),
       verb("dictation.allow", {
         when: () => this.deps.enabled() && this.access !== null && !this.access.granted,
@@ -547,42 +544,33 @@ export class MockDictation {
         },
       }),
       // The host has the key: it says so in its next report.
-      ...["dictation.hold.pause", "dictation.hold.resume"].map((name) => {
-        const paused = name === "dictation.hold.resume";
-        return verb(name, {
-          when: () => this.deps.enabled() && this.access?.granted === true && (this.access.paused ?? false) === paused,
-          whyUnavailable: () =>
-            !this.deps.enabled()
-              ? off
-              : this.access === null
-                ? "the app is not open"
-                : !this.access.granted
-                  ? "macOS does not let the app hear the hold key (dictation.allow)"
-                  : paused
-                    ? "the hold key is not paused"
-                    : "the hold key is paused already",
-          run: (c) => emitted(c, name),
-        });
+      verb("dictation.hold-key", {
+        run: (c, a) => {
+          if ((a.phase === undefined) === (a.paused === undefined)) throw new CommandError("invalid", "phase: give phase or paused");
+          if (a.phase !== undefined) return emitted(c, "dictation.hold-key", { phase: a.phase });
+          const paused = a.paused !== "false";
+          if (!(this.deps.enabled() && this.access?.granted === true && (this.access.paused ?? false) === !paused)) {
+            throw new CommandError(
+              "unavailable",
+              !this.deps.enabled()
+                ? off
+                : this.access === null
+                  ? "the app is not open"
+                  : !this.access.granted
+                    ? "macOS does not let the app hear the hold key (Settings → Dictation → Allow)"
+                    : paused
+                      ? "the hold key is paused already"
+                      : "the hold key is not paused",
+            );
+          }
+          return emitted(c, paused ? "dictation.hold-key.pause" : "dictation.hold-key.resume");
+        },
       }),
       // The host carries these two out, so here they only say so.
       ...["dictation.paste-last", "dictation.recent.open"].map((name) =>
         verb(name, { when: () => this.deps.enabled(), whyUnavailable: () => off, run: (c) => emitted(c, name) }),
       ),
-      verb("dictation.start", {
-        run: async () => {
-          const id = await this.start("cli");
-          return result(`listening (session ${id})`);
-        },
-      }),
-      verb("dictation.stop", {
-        run: (_c, a) => {
-          const id = a.session || (this.session && !this.loading ? this.session.id : "");
-          if (!id) return result("nobody is dictating");
-          this.stop(id, a.flush !== "false");
-          return result(`stopped ${id}`);
-        },
-      }),
-      verb("dictation.download", {
+      verb("dictation.model.download", {
         when: () => !this.downloaded && !this.download,
         whyUnavailable: () => (this.downloaded ? "the model is already downloaded" : "the model is downloading"),
         run: () => {
@@ -590,25 +578,38 @@ export class MockDictation {
           return result(`downloading ${s.model?.name ?? MODEL_NAME} (${megabytes(s.model?.sizeBytes ?? 0)}); dictation turns on when it finishes (dictation.status shows progress)`);
         },
       }),
-      verb("dictation.download.cancel", {
-        when: () => this.download !== null,
-        whyUnavailable: () => "the model is not downloading",
-        run: () => {
-          this.cancelDownload();
-          return result("download canceled");
-        },
-      }),
-      verb("dictation.remove", {
-        when: () => this.downloaded || this.download !== null,
-        whyUnavailable: () => "the model is not downloaded",
-        run: () => {
-          this.removeModel();
-          return result("dictation model removed");
-        },
-      }),
+      // While the model downloads, it is the download that stops, and that asks nothing.
+      withTitle(
+        verb("dictation.model.remove", {
+          when: () => this.downloaded || this.download !== null,
+          whyUnavailable: () => "the model is not downloaded",
+          confirmIf: () => this.download === null,
+          run: () => {
+            if (this.download !== null) {
+              this.cancelDownload();
+              return result("download canceled");
+            }
+            this.removeModel();
+            return result("dictation model removed");
+          },
+        }),
+        // DynamicTitle
+        () => (this.download !== null ? "Cancel Dictation Model Download" : undefined),
+      ),
       verb("dictation.status", {
         run: () => result(`dictation: ${dictationSummary(this.snapshot())}`),
       }),
     ];
   }
+}
+
+/** e with the title its daemon command computes when asked (Command.DynamicTitle), where it gives one. */
+function withTitle(e: CommandEntry, title: () => string | undefined): CommandEntry {
+  return {
+    ...e,
+    get cmd() {
+      const t = title();
+      return t ? { ...e.cmd, title: t } : e.cmd;
+    },
+  };
 }

@@ -326,12 +326,12 @@ describe("restarting with unsaved files", () => {
 });
 
 describe("startFileEditGuards", () => {
-  it("guards archive, remove, space.remove, app.restart and app.relaunch, and its removal lets them all through", async () => {
+  it("guards archive, remove, space.remove and app.restart (also with --window), and its removal lets them all through", async () => {
     await dirty();
     const ui = { activeThreadId: "s-1" } as never;
     const stop = startFileEditGuards();
     try {
-      for (const [name, args] of [["thread.archive", { archived: "true" }], ["thread.remove", {}], ["app.restart", {}], ["app.relaunch", {}]] as const) {
+      for (const [name, args] of [["thread.archive", { archived: "true" }], ["thread.remove", {}], ["app.restart", {}], ["app.restart", { window: "true" }]] as const) {
         const asked = guardCommand(name, args, ui);
         expect(asked, name).not.toBe(true);
         await vi.waitFor(() => {
@@ -351,6 +351,6 @@ describe("startFileEditGuards", () => {
     } finally {
       stop();
     }
-    for (const name of ["thread.archive", "thread.remove", "space.remove", "app.restart", "app.relaunch"]) expect(guardCommand(name, { archived: "true", space: "sp-main", archive: "true" }, ui), name).toBe(true);
+    for (const name of ["thread.archive", "thread.remove", "space.remove", "app.restart"]) expect(guardCommand(name, { archived: "true", space: "sp-main", archive: "true" }, ui), name).toBe(true);
   });
 });

@@ -9,7 +9,7 @@ import { BrowsePluginsResponseSchema, ListPluginsResponseSchema, PluginEnvironme
 import { GetSettingsSchemaResponseSchema, ListBackdropsResponseSchema, SettingsSnapshotSchema, SettingType } from "../src/gen/codefoundry/v1/settings_pb";
 import { ListInstalledSkillsResponseSchema, ListSkillRegistriesResponseSchema, SearchSkillsRequestSchema, SearchSkillsResponseSchema, SkillKindSchema, SkillTierSchema } from "../src/gen/codefoundry/v1/skill_pb";
 import { GetUpdateStatusResponseSchema } from "../src/gen/codefoundry/v1/update_pb";
-import { daemonVersionJson } from "./daemonCommands";
+import { CONFIG_HOME, daemonVersionJson, SOCKET } from "./daemonCommands";
 import { CommandError } from "./errors";
 import { CAPABILITIES } from "./gen";
 import { afterItem, cursor, moved } from "./gitCompare";
@@ -70,41 +70,38 @@ function publicSettings(world: World): (key: string, text: string) => unknown {
   return (key, text) => publicSetting(types.get(key) ?? SettingType.STRING, text);
 }
 
+/** A setting's field as settings.get gives it (pageop settingField). */
+function settingField(f: Json, of: (key: string, text: string) => unknown) {
+  const texts = (v: unknown) => (v ?? []) as string[];
+  const { min, max, defaultValue, dependsOnValue, ...rest } = f;
+  return {
+    ...rest, hidden: f.secret, defaultValue: of(f.key as string, defaultValue as string),
+    ...(f.type === "int" && { min: Number(min), max: Number(max) }),
+    ...(f.dependsOn !== "" && { dependsOnValue: of(f.dependsOn as string, (dependsOnValue as string) || "true") }),
+    options: texts(f.enumValues).map((value, i) => ({ value, label: texts(f.enumLabels)[i], description: texts(f.enumDescriptions)[i], example: texts(f.enumExamples)[i] })),
+    replaced: Object.entries(f.enumReplaced as Record<string, string>).sort().map(([value, replacement]) => ({ value, replacement })),
+  };
+}
+
+/** settings.get (pageop settings.go): the settings in the order of the settings page, what each is, and the file. */
 function settingsGet(world: World, args: Args) {
-  const { snapshot, hidden } = settings(world), of = publicSettings(world);
-  const values = snapshot.values as Record<string, string>;
-  const asked = keysOf(args);
-  return {
-    items: (asked.length ? asked : Object.keys(values).sort()).map((key) => {
-      const value = values[key];
-      if (value === undefined) throw missing("setting", key);
-      return hidden.has(key) ? { key, hidden: true, set: value !== "" } : { key, value: of(key, value) };
-    }),
-  };
-}
-
-function settingsFile(world: World) {
+  const schema = schemaOf(world), asked = keysOf(args), of = publicSettings(world);
   const { snapshot, hidden } = settings(world);
+  const values = snapshot.values as Record<string, string>;
+  const mine = (key: string) => !asked.length || asked.includes(key);
+  const items = list(schema.fields)
+    .filter((f) => mine(f.key as string) && values[f.key as string] !== undefined)
+    .map((f) => {
+      const key = f.key as string, value = values[key] ?? "";
+      return hidden.has(key) ? { ...settingField(f, of), ...(value !== "" && { set: true }) } : { ...settingField(f, of), value: of(key, value) };
+    });
+  for (const key of asked) if (!items.some((i) => (i as Json).key === key)) throw missing("setting", key);
   return {
-    ...snapshot, path: snapshot.path || SETTINGS_PATH, revision: Number(snapshot.revision),
-    issues: list(snapshot.issues).map((i) => ({ ...i, message: hidden.has(i.key as string) ? "this value is not allowed" : withoutLogin(i.message) })),
-  };
-}
-
-function settingsSchema(world: World, args: Args) {
-  const schema = schemaOf(world), asked = keysOf(args);
-  const fields = list(schema.fields);
-  for (const key of asked) if (!fields.some((f) => f.key === key)) throw missing("setting", key);
-  const texts = (v: unknown) => (v ?? []) as string[], of = publicSettings(world);
-  return {
-    ...schema,
-    fields: fields.filter((f) => !asked.length || asked.includes(f.key as string)).map(({ min, max, defaultValue, dependsOnValue, ...f }) => ({
-      ...f, hidden: f.secret, defaultValue: of(f.key as string, defaultValue as string),
-      ...(f.type === "int" && { min: Number(min), max: Number(max) }),
-      ...(f.dependsOn !== "" && { dependsOnValue: of(f.dependsOn as string, (dependsOnValue as string) || "true") }),
-      options: texts(f.enumValues).map((value, i) => ({ value, label: texts(f.enumLabels)[i], description: texts(f.enumDescriptions)[i], example: texts(f.enumExamples)[i] })),
-      replaced: Object.entries(f.enumReplaced as Record<string, string>).sort().map(([value, replacement]) => ({ value, replacement })),
-    })),
+    items, path: snapshot.path || SETTINGS_PATH, ...(snapshot.loadError ? { loadError: snapshot.loadError } : {}),
+    issues: list(snapshot.issues).filter((i) => mine(i.key as string)).map((i) => ({ key: i.key, message: hidden.has(i.key as string) ? "this value is not allowed" : withoutLogin(i.message) })),
+    restartPending: ((snapshot.restartPending ?? []) as string[]).filter(mine),
+    groups: asked.length ? [] : schema.groups,
+    pages: asked.length ? [] : schema.pages,
   };
 }
 
@@ -131,45 +128,44 @@ function themeRecord(world: World, { file, user, path, history }: Theme) {
   return {
     ...file, createdByThreadId: file.createdBy, user, selected: file.id === selected, version: versionOf(file),
     overrides: Object.entries(file.overrides ?? {}).sort(([a], [b]) => (a < b ? -1 : 1)).map(([slot, color]) => ({ slot, color })),
-    ...(user && { path, history }),
+    ...(user && { path, history, contrast: themeContrast(world, file) }),
   };
 }
 
-function themeId(args: Args): string {
-  const id = word(args.id);
-  if (id.length > 64 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id)) throw pageReadRefused("expected a theme's id");
-  return id;
-}
-
-function themeGet(world: World, args: Args) {
-  const id = themeId(args);
-  const theme = world.themes.files().find((t) => t.file.id === id);
-  if (!theme) throw missing("theme", id);
-  return theme;
-}
-
-function themeCheck(world: World, args: Args) {
-  const { file, user } = themeGet(world, args);
-  if (!user) throw pageReadFailed(`${file.id} is the app's own theme, and only the user's are checked`, "not-found");
+/** themeContrast: what the app's window found in one of the user's themes, in this version. */
+function themeContrast(world: World, file: Theme["file"]) {
   const version = versionOf(file), report = world.themes.report(file.id);
-  return { id: file.id, version, ...(report?.version === version ? { checked: true, issues: report.issues, stale: report.stale } : { checked: false }) };
+  return report?.version === version ? { checked: true, issues: report.issues, stale: report.stale } : { checked: false, issues: [], stale: [] };
+}
+
+/** theme.list (pageop themes.go): every theme, or the one named. */
+function themeList(world: World, args: Args) {
+  const id = word(args.theme);
+  if (id && (id.length > 64 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id))) throw pageReadRefused("expected a theme's id");
+  const { issues, dir } = world.themes.snapshot();
+  const [scheme, dark, light] = ["appearance.theme", "appearance.theme_dark", "appearance.theme_light"].map((k) => world.settings.value(k));
+  const themes = world.themes.files().filter((t) => !id || t.file.id === id);
+  if (id && themes.length === 0) throw missing("theme", id);
+  return { scheme, dark, light, dir, issues, themes: themes.map((t) => themeRecord(world, t)) };
 }
 
 // ---- Notifications ------------------------------------------------------------------
 
 function notifications(world: World, args: Args) {
   const closed = Number(args.closed ?? 0), after = typeof args.after === "string" ? args.after : "";
+  const one = word(args.notification);
+  if (one && (closed > 0 || after !== "")) throw pageReadRefused("one notification takes no closed or after");
+  if (one) {
+    const found = world.notifications.get(one);
+    if (!found) throw missing("notification", one);
+    return { ...world.notifications.readList(0, ""), items: [found] };
+  }
   if (closed > MAX_CLOSED_PAGE) throw pageReadRefused(`closed is at most ${String(MAX_CLOSED_PAGE)}`);
   if (after !== "" && closed === 0) throw pageReadRefused("after is a page of closed ones: give closed too");
   return world.notifications.readList(closed, after);
 }
 
-function notificationGet(world: World, args: Args) {
-  const id = named(args.id, "a notification's id");
-  const found = world.notifications.get(id);
-  if (!found) throw missing("notification", id);
-  return found;
-}
+
 
 // ---- Plugins ------------------------------------------------------------------------
 
@@ -233,33 +229,30 @@ function pluginEnvironment(world: World, args: Args) {
 
 export const appReads: Record<string, (read: { world: World; args: Args }) => unknown> = {
   "settings.get": ({ world, args }) => settingsGet(world, args),
-  "settings.file": ({ world }) => settingsFile(world),
-  "settings.schema": ({ world, args }) => settingsSchema(world, args),
   "backdrop.list": ({ world }) => ({
     items: list(message(ListBackdropsResponseSchema, { backdrops: world.backdrops.list() }).backdrops).map((b) => ({ ...b, size: Number(b.size) })),
   }),
   "backdrop.read": ({ world, args }) => backdropRead(world, args),
 
-  "theme.list": ({ world }) => {
-    const { issues, dir } = world.themes.snapshot();
-    const [scheme, dark, light] = ["appearance.theme", "appearance.theme_dark", "appearance.theme_light"].map((k) => world.settings.value(k));
-    return { scheme, dark, light, dir, issues, themes: world.themes.files().map((t) => themeRecord(world, t)) };
-  },
-  "theme.get": ({ world, args }) => themeRecord(world, themeGet(world, args)),
-  "theme.check": ({ world, args }) => themeCheck(world, args),
+  "theme.list": ({ world, args }) => themeList(world, args),
 
-  "daemon.version": () => ({ ...daemonVersionJson(), welcomePage: WELCOME_PAGE }),
+  "app.status": ({ world }) => {
+    const { checking, lastCheckedAt, lastCheckError, ...status } = message(GetUpdateStatusResponseSchema, { status: world.update.msg() }).status as Json;
+    // presence.Tracker.Current: what the GUI clients' SetClientState reports make (mock/clients.ts).
+    const st = world.clients.presence();
+    return {
+      ...daemonVersionJson(), welcomePage: WELCOME_PAGE,
+      daemon: { pid: world.pid, startedAt: new Date(world.startedAt).toISOString(), home: CONFIG_HOME, socket: SOCKET },
+      window: { state: st.kind, attended: st.attended, windows: world.clients.windows() },
+      update: { ...status, refreshing: checking, ...(lastCheckedAt ? { fetchedAt: lastCheckedAt } : {}), ...(lastCheckError ? { error: lastCheckError } : {}) },
+    };
+  },
   "daemon.capabilities": ({ world }) => {
     const commands = world.listCommands(undefined, true).map(({ name, title, category }) => ({ name, title, category }));
     return { ...CAPABILITIES.read, commands };
   },
-  "update.get": ({ world }) => {
-    const { checking, lastCheckedAt, lastCheckError, ...status } = message(GetUpdateStatusResponseSchema, { status: world.update.msg() }).status as Json;
-    return { ...status, refreshing: checking, ...(lastCheckedAt ? { fetchedAt: lastCheckedAt } : {}), ...(lastCheckError ? { error: lastCheckError } : {}) };
-  },
 
   "notification.list": ({ world, args }) => notifications(world, args),
-  "notification.get": ({ world, args }) => notificationGet(world, args),
 
   "skill.installed": ({ world }) => {
     const { installed, ...rest } = message(ListInstalledSkillsResponseSchema, world.skills.list());
@@ -304,18 +297,14 @@ export const appReads: Record<string, (read: { world: World; args: Args }) => un
 
 /** The events after which a watch of one of them reads again (the providers' Changes). */
 export const appSources: Readonly<Record<string, readonly EventSource[]>> = {
-  "settings.get": [EventSource.SETTINGS],
-  "settings.file": [EventSource.SETTINGS],
-  "settings.schema": [EventSource.SETTINGS, EventSource.PLUGIN, EventSource.THEME],
+  "settings.get": [EventSource.SETTINGS, EventSource.PLUGIN, EventSource.THEME],
+
   "backdrop.list": [EventSource.SETTINGS],
   "theme.list": [EventSource.THEME, EventSource.SETTINGS],
-  "theme.get": [EventSource.THEME, EventSource.SETTINGS],
-  "theme.check": [EventSource.THEME],
   "daemon.capabilities": [EventSource.PLUGIN],
-  "update.get": [EventSource.UPDATE],
+  "app.status": [EventSource.UPDATE],
   "artifact.list": [EventSource.PROJECT, EventSource.THREAD_LIST],
   "notification.list": [EventSource.NOTIFICATION],
-  "notification.get": [EventSource.NOTIFICATION],
   "skill.installed": [EventSource.SKILL],
   "skill.registries": [EventSource.SKILL],
   "skill.search": [EventSource.SKILL],
@@ -334,7 +323,8 @@ export function appChanges(world: World, resource: string, signal: AbortSignal):
   switch (resource) {
     case "artifact.list": return world.artifacts.changes.subscribe(signal);
     case "backdrop.list": return world.backdrops.changes.subscribe(signal);
-    case "theme.check": return world.themes.reported.subscribe(signal);
+    case "theme.list": return world.themes.reported.subscribe(signal);
+    case "app.status": return world.clients.changes.subscribe(signal);
     case "plugin.logs": return world.plugins.logHub.subscribe(signal);
     case "request.list": return world.requests.changes.subscribe(signal);
   }

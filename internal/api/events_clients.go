@@ -22,6 +22,8 @@ type Clients struct {
 	byID    map[string]*guiClient
 	anon    map[*guiClient]bool // GUI streams without a client_id
 	tracker *presence.Tracker
+	// watchers are told after every change (OnChange).
+	watchers []*func()
 }
 
 type guiClient struct{ state presence.Client }
@@ -46,7 +48,7 @@ func (c *Clients) Presence() presence.State {
 	return c.presenceLocked()
 }
 
-// Windows is the number of GUI streams joined now: one per open window (ui.presence).
+// Windows is the number of GUI streams joined now: one per open window (app.status).
 func (c *Clients) Windows() int {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -74,12 +76,36 @@ func (c *Clients) presenceLocked() presence.State {
 }
 
 // change runs fn with the registry locked and hands the resulting state to the tracker,
-// which tells its subscribers when it changed.
+// which tells its subscribers when it changed. The watchers hear of it after, unlocked.
 func (c *Clients) change(fn func()) {
 	c.mu.Lock()
-	defer c.mu.Unlock()
 	fn()
 	c.tracker.Set(c.presenceLocked())
+	watchers := c.watchers
+	c.mu.Unlock()
+	for _, w := range watchers {
+		(*w)()
+	}
+}
+
+// OnChange calls fn after each change of the windows, also one that leaves the presence as it
+// was (a second window), until stop is called. app.status follows them so.
+func (c *Clients) OnChange(fn func()) (stop func()) {
+	w := &fn
+	c.mu.Lock()
+	c.watchers = append(c.watchers, w)
+	c.mu.Unlock()
+	return func() {
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		for i, x := range c.watchers {
+			if x == w {
+				// A fresh slice: a change running now keeps the list it started with.
+				c.watchers = append(c.watchers[:i:i], c.watchers[i+1:]...)
+				return
+			}
+		}
+	}
 }
 
 // Join registers a GUI stream and returns the function that removes it. A second

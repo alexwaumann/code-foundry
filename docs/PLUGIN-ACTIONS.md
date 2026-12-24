@@ -408,14 +408,14 @@ The app itself.
 | `settings.get` ᴿ | keys | Settings with their value, type, default and allowed values, and problems in the file. | `settings.file`, `settings.schema` |
 | `settings.set` ⚿ | **key** and **value** (several) | Set one or more settings, as one change and at most one question. | `theme.set-scheme`, `ember.enable`, `ember.disable` |
 | `settings.reset` | **key** | Return one setting to its default. | `theme.reset` |
-| `settings.open` | page, setting, *place* | Open Settings. | `view.settings` |
+| `settings.open` | page, setting, focus | Open Settings, a sheet over the window: it takes no place. | `view.settings` |
 
 ### theme
 
 | | Arguments | What it does | Replaces today's |
 | --- | --- | --- | --- |
 | `theme.list` ᴿ | theme | Themes, with their colors and contrast problems. | `theme.get`, `theme.check` |
-| `theme.open` | theme, slot, *place* | The Themes page, or the editor on one theme. | `theme.pick`, `theme.edit`, `theme.duplicate` |
+| `theme.open` | theme, slot, copy | The Themes page, or the editor on one theme. A curated theme, or any with `copy`, is copied first, and the editor opens on the copy. | `theme.pick`, `theme.edit`, `theme.duplicate` |
 | `theme.set` | **theme** | Use a theme for the dark or the light slot. | `theme.set-dark`, `theme.set-light` |
 | `theme.save` | **file** or data, apply, replace | Save a theme file as one of your themes. |  |
 | `theme.restore` | **theme**, **version** | Put back an earlier version of one of your themes: each save keeps the version it replaces (the last 10). |  |
@@ -446,7 +446,7 @@ The app itself.
 
 | | Arguments | What it does | Replaces today's |
 | --- | --- | --- | --- |
-| `app.status` ᴿ | – | Whether the app runs, its version and update, whether the Mac is online, and whether the user is looking. | `ui.presence`, `daemon.status`, `daemon.version`, `app.version`, `update.get` |
+| `app.status` ᴿ | – | Whether the app runs, its version and update, and whether the user is looking. Whether the Mac is online comes once the daemon knows it. | `ui.presence`, `daemon.status`, `daemon.version`, `app.version`, `update.get` |
 | `app.open` | – | Open the window, or bring it to the front. | **new** |
 | `app.restart` ⚿ | window | Restart the app. With `window`, only the window: threads go on. | `app.relaunch`, `daemon.restart` |
 | `app.update` | – | Look for a newer version and download it. `app.restart` installs it. | `app.update.check`, `update.download` |

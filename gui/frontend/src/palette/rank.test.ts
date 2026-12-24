@@ -8,14 +8,14 @@ function cmd(name: string, title: string, category: string, keybindings: string[
 
 // Category order (App, Plugin, Pull Request, View) is the order the palette used to list.
 const commands = [
-  cmd("app.relaunch", "Relaunch App", "App"),
+  { ...cmd("app.restart", "Relaunch App", "App"), call: "app.restart --window", given: { window: "true" } },
   cmd("app.echo_path", "Echo Path", "App"),
   cmd("plugin.secret.delete", "Delete Plugin Secret", "Plugin"),
   cmd("pr.get", "Refresh Pull Request", "Pull Request"),
   cmd("pr.fix", "Fix Pull Request Findings", "Pull Request"),
-  cmd("settings.file", "Settings File Path", "Settings"),
+  cmd("settings.reveal", "Open Settings File in Finder", "Settings"),
   cmd("help.open", "Keyboard Shortcuts and Help", "View", ["cmd+/"]),
-  cmd("view.settings", "Settings", "View", ["cmd+,"]),
+  cmd("settings.open", "Settings", "View", ["cmd+,"]),
   cmd("view.panel.expand", "Expand Side Panel", "View"),
   cmd("view.panel.toggle", "Toggle Side Panel", "View", ["cmd+b"]),
   cmd("view.panel.split", "Split Side Panel", "View", ["cmd+\\"]),
@@ -25,8 +25,8 @@ describe("rankCommands", () => {
   it.each([
     ["help", "help.open"],
     ["split", "view.panel.split"],
-    ["settings", "view.settings"],
-    ["relaunch", "app.relaunch"],
+    ["settings", "settings.open"],
+    ["relaunch", "app.restart"],
     // Ties (every "… Panel" title) go to those with a keybinding, then by title.
     ["panel", "view.panel.split"],
     // The dotted name matches too.

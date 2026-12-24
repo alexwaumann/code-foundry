@@ -6,32 +6,11 @@
  * World.registry replaces it. A service's RPCs are an export named after the service, which
  * replace the server's own methods of that name.
  */
-import { verb } from "../command";
-import { CommandError } from "../errors";
 import type { AreaCommands } from "./area";
 import { settingsCommands } from "./settingsCommands";
 
 export const commands: AreaCommands = (world) => {
   // The notification id lister (RegisterNotification's SetIDLister): every one, closed too.
   world.ids.listers.notification ??= () => world.notifications.ids();
-  return [
-    ...settingsCommands(world),
-    verb("notifications.test", {
-      // soundVolume: the explicit volume (0–100), else the setting clamped, its default when it does not parse.
-      run: (_ctx, a) => {
-        let volume: number;
-        if (a.volume !== undefined) {
-          volume = Number(a.volume);
-          if (volume < 0 || volume > 100) throw new CommandError("invalid", `volume ${String(volume)} is outside 0–100`);
-        } else {
-          const v = Number.parseInt(world.settings.value("notifications.sound_volume"), 10);
-          volume = Number.isNaN(v) ? 50 : Math.min(Math.max(v, 0), 100);
-        }
-        const res = world.emitTo({ intent: { case: "playAlertSound", value: { volume } } });
-        // The sound plays in a window: none open, none played.
-        if (res.windows === 0) return Promise.resolve({ message: "no app window is open: no sound was played", resultJson: res.json() });
-        return Promise.resolve({ message: `alert sound at ${String(volume)}%: ${res.message()}`, resultJson: res.json() });
-      },
-    }),
-  ];
+  return [...settingsCommands(world)];
 };

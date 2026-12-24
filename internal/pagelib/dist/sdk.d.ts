@@ -1320,9 +1320,9 @@ declare module "@cf/view" {
   /** Why a call of a page failed, the same list for every call. Treat one you do not know as "failed": a later app may have more. */
   export type PageErrorCode = "invalid" | "not-found" | "changed" | "unavailable" | "timeout" | "too-large" | "too-many" | "cancelled" | "declined" | "confirmation-required" | "gesture" | "untrusted" | "failed";
   /** The reads a page can also watch. */
-  export type WatchName = "action.get" | "action.last" | "action.list" | "action.run.get" | "action.run.output" | "action.runs" | "artifact.list" | "backdrop.list" | "daemon.capabilities" | "dictation.status" | "ember.archive.list" | "ember.followup.list" | "ember.memory.list" | "ember.request.list" | "ember.request.messages" | "ember.status" | "ember.task.list" | "ember.task.versions" | "file.stat" | "git.changes" | "git.operation.get" | "git.operation.output" | "git.operations" | "git.refs" | "git.worktree" | "git.worktrees" | "memory.list" | "notification.get" | "notification.list" | "plugin.browse" | "plugin.environment" | "plugin.get" | "plugin.installs" | "plugin.list" | "plugin.logs" | "plugin.menu" | "pr.get" | "pr.list" | "pr.reviewers" | "project.get" | "project.list" | "repo.activity" | "request.list" | "search.list" | "settings.file" | "settings.get" | "settings.schema" | "skill.installed" | "skill.registries" | "skill.search" | "terminal.get" | "terminal.list" | "terminal.text" | "theme.check" | "theme.get" | "theme.list" | "thread.agents" | "thread.checkouts" | "thread.commands" | "thread.get" | "thread.list" | "thread.mcp" | "thread.pending" | "thread.removed" | "thread.subscriptions" | "thread.transcript" | "thread.usage" | "update.get" | "workspace.get" | "workspace.list";
+  export type WatchName = "action.get" | "action.last" | "action.list" | "action.run.get" | "action.run.output" | "action.runs" | "app.status" | "artifact.list" | "backdrop.list" | "daemon.capabilities" | "dictation.status" | "dictation.vocabulary.list" | "ember.archive.list" | "ember.followup.list" | "ember.memory.list" | "ember.request.list" | "ember.request.messages" | "ember.status" | "ember.task.list" | "ember.task.versions" | "file.stat" | "git.changes" | "git.operation.get" | "git.operation.output" | "git.operations" | "git.refs" | "git.worktree" | "git.worktrees" | "memory.list" | "notification.list" | "plugin.browse" | "plugin.environment" | "plugin.get" | "plugin.installs" | "plugin.list" | "plugin.logs" | "plugin.menu" | "pr.get" | "pr.list" | "pr.reviewers" | "project.get" | "project.list" | "repo.activity" | "request.list" | "search.list" | "settings.get" | "skill.installed" | "skill.registries" | "skill.search" | "terminal.get" | "terminal.list" | "terminal.text" | "theme.list" | "thread.agents" | "thread.checkouts" | "thread.commands" | "thread.get" | "thread.list" | "thread.mcp" | "thread.pending" | "thread.removed" | "thread.subscriptions" | "thread.transcript" | "thread.usage" | "workspace.get" | "workspace.list";
   /** What a page may ask for ahead of the read or watch that needs it. */
-  export type PrefetchName = "action.get" | "action.last" | "action.list" | "action.run.get" | "action.run.output" | "action.runs" | "artifact.list" | "backdrop.list" | "backdrop.read" | "daemon.capabilities" | "dictation.status" | "ember.archive.list" | "ember.followup.list" | "ember.memory.list" | "ember.request.list" | "ember.request.messages" | "ember.status" | "ember.task.list" | "ember.task.versions" | "file.stat" | "git.changes" | "git.commit" | "git.operation.get" | "git.operation.output" | "git.operations" | "git.refs" | "git.worktree" | "git.worktrees" | "memory.list" | "notification.get" | "notification.list" | "plugin.browse" | "plugin.environment" | "plugin.get" | "plugin.installs" | "plugin.list" | "plugin.logs" | "plugin.menu" | "pr.diff" | "pr.file" | "pr.get" | "pr.list" | "pr.reviewers" | "project.get" | "project.list" | "repo.activity" | "request.list" | "search.list" | "settings.file" | "settings.get" | "settings.schema" | "skill.installed" | "skill.registries" | "skill.search" | "terminal.get" | "terminal.list" | "terminal.text" | "theme.check" | "theme.get" | "theme.list" | "thread.agents" | "thread.checkouts" | "thread.commands" | "thread.get" | "thread.list" | "thread.mcp" | "thread.pending" | "thread.removed" | "thread.subscriptions" | "thread.transcript" | "thread.usage" | "update.get" | "workspace.get" | "workspace.list";
+  export type PrefetchName = "action.get" | "action.last" | "action.list" | "action.run.get" | "action.run.output" | "action.runs" | "app.status" | "artifact.list" | "backdrop.list" | "backdrop.read" | "daemon.capabilities" | "dictation.status" | "dictation.vocabulary.list" | "ember.archive.list" | "ember.followup.list" | "ember.memory.list" | "ember.request.list" | "ember.request.messages" | "ember.status" | "ember.task.list" | "ember.task.versions" | "file.stat" | "git.changes" | "git.commit" | "git.operation.get" | "git.operation.output" | "git.operations" | "git.refs" | "git.worktree" | "git.worktrees" | "memory.list" | "notification.list" | "plugin.browse" | "plugin.environment" | "plugin.get" | "plugin.installs" | "plugin.list" | "plugin.logs" | "plugin.menu" | "pr.diff" | "pr.file" | "pr.get" | "pr.list" | "pr.reviewers" | "project.get" | "project.list" | "repo.activity" | "request.list" | "search.list" | "settings.get" | "skill.installed" | "skill.registries" | "skill.search" | "terminal.get" | "terminal.list" | "terminal.text" | "theme.list" | "thread.agents" | "thread.checkouts" | "thread.commands" | "thread.get" | "thread.list" | "thread.mcp" | "thread.pending" | "thread.removed" | "thread.subscriptions" | "thread.transcript" | "thread.usage" | "workspace.get" | "workspace.list";
   /** Every read: what it takes, and its result. */
   export interface ReadTypes {
       /** One action. */
@@ -1367,6 +1367,8 @@ declare module "@cf/view" {
           },
           ActionRunsResult
       ];
+      /** Which version of Code Foundry runs and its source, whether there is a newer one and how far its download is, the daemon's process, and whether the user has the window in front. update.progress moves several times a second during a download, so leave it out of select if you do not show it. */
+      "app.status": [Record<string, never>, AppStatus];
       /** The artifacts that threads link: the pages, documents and images that agents made for the user, the latest change first. */
       "artifact.list": [
           {
@@ -1413,12 +1415,12 @@ declare module "@cf/view" {
           },
           CompanionState
       ];
-      /** What Code Foundry can do: its commands, the pages and panels they open, what it draws of a reply, and the skills every thread gets. It is long, so select a part. What plugins add is in plugin.list, installed skills in skill.installed, and settings in settings.schema. */
+      /** What Code Foundry can do: its commands, the pages and panels they open, what it draws of a reply, and the skills every thread gets. It is long, so select a part. What plugins add is in plugin.list, installed skills in skill.installed, and settings in settings.get. */
       "daemon.capabilities": [Record<string, never>, Capabilities];
-      /** The version of Code Foundry that runs, and its source. */
-      "daemon.version": [Record<string, never>, DaemonVersion];
       /** Whether dictation can be used, and whether the user dictates now. What they say is in no read. While the model is downloaded model.download moves often: select what you show. */
       "dictation.status": [Record<string, never>, DictationSummary];
+      /** The words dictation knows, and what each is misheard as: the names and terms the user, or a correction, taught it. */
+      "dictation.vocabulary.list": [Record<string, never>, DictationVocabulary];
       /** The icon of one of them, or of Finder. An editor whose icon cannot be read is not-found. */
       "editor.icon": [
           {
@@ -1763,16 +1765,11 @@ declare module "@cf/view" {
       ];
       /** The user's standing preferences, which every thread is given when it starts. The user changes them with code-foundry memory add and remove, in Settings, or by editing the files. */
       "memory.list": [Record<string, never>, AppMemory];
-      /** One notification, as notification.list has it. A closed one is kept for 30 days. */
-      "notification.get": [
-          {
-              id: string;
-          },
-          Notification
-      ];
-      /** The bell's notifications: those it shows, and those that are snoozed or wait for their time. */
+      /** The bell's notifications: those it shows, and those that are snoozed or wait for their time. With notification, that one alone, whatever its state: a closed one is kept for 30 days. */
       "notification.list": [
           {
+              /** A notification's id: items has that one alone. One that does not exist is the error not-found. */
+              notification?: string;
               /** How many of the closed ones to give as well, at most 500. None if left out. */
               closed?: number;
               /** next of the page of closed ones before, with closed. The first page if left out. */
@@ -1977,23 +1974,13 @@ declare module "@cf/view" {
           },
           SearchHistory
       ];
-      /** The settings file: where it is, what in it could not be used, and which settings wait for a restart. revision moves with every setting, so select the others in a watch that stays open. */
-      "settings.file": [Record<string, never>, SettingsFileState];
-      /** The settings as they apply, defaults included: those named in keys, or all. A watch with keys hears only when one of those changed. */
+      /** The settings as they apply, defaults included, each with what it is: its title, type, default and allowed values, and where the settings page shows it. Also the settings file: where it is, what in it could not be used, and which settings wait for a restart. Those named in keys, or all; with keys, the file's problems are only theirs, groups and pages are empty, and a watch hears only when one of those changed. */
       "settings.get": [
           {
               /** Such as appearance.theme. Every setting if left out. One that does not exist is the error not-found. */
               keys?: string[];
           },
-          SettingValues
-      ];
-      /** What each setting is: its title, type, default and allowed values, and where the settings page shows it. It changes when a plugin's commands or the user's themes come or go. */
-      "settings.schema": [
-          {
-              /** Such as appearance.theme. Every setting if left out. One that does not exist is the error not-found. */
-              keys?: string[];
-          },
-          SettingSchema
+          Settings
       ];
       /** The skills and Claude Code plugins on this Mac, with the update each has. */
       "skill.installed": [Record<string, never>, InstalledSkills];
@@ -2038,24 +2025,14 @@ declare module "@cf/view" {
           },
           TerminalRows
       ];
-      /** Which colors of one of the user's themes are hard to read. The app checks a theme when its file changes and a window is open. Until then checked is false, and a watch hears when it is. */
-      "theme.check": [
+      /** The color themes, the app's own and the user's, with their colors, which are in use, and which colors of the user's are hard to read. The app checks one of the user's when its file changes and a window is open; until then its contrast says checked false, and a watch hears when it is checked. */
+      "theme.list": [
           {
-              /** As theme.list gives it, such as github-dark. */
-              id: string;
+              /** A theme's id, such as github-dark: that one alone. One that does not exist is the error not-found. */
+              theme?: string;
           },
-          ThemeContrast
+          Themes
       ];
-      /** One color theme, as theme.list has it. */
-      "theme.get": [
-          {
-              /** As theme.list gives it, such as github-dark. */
-              id: string;
-          },
-          Theme
-      ];
-      /** The color themes, the app's own and the user's, with their colors, and which are in use. */
-      "theme.list": [Record<string, never>, Themes];
       /** The subagents a thread has started, those of its subagents among them, the oldest first. While one runs, its activity, contextTokens, toolUses and durationMs change up to once a second. */
       "thread.agents": [
           {
@@ -2222,8 +2199,6 @@ declare module "@cf/view" {
           },
           UsageReport
       ];
-      /** Whether there is a newer Code Foundry, and how far its download is. progress moves several times a second during one, so leave it out of select if you do not show it. */
-      "update.get": [Record<string, never>, UpdateStatus];
       /** One workspace. A watch of it is not woken by the others. */
       "workspace.get": [
           {
@@ -2711,6 +2686,78 @@ declare module "@cf/view" {
   export interface ActionRunsResult {
       items: ActionRun[];
   }
+  /** AppStatus is app.status's result. */
+  export interface AppStatus {
+      /** dev for a build from source. */
+      version: string;
+      /** What it was built from. */
+      commit?: string;
+      /** The Go it was built with, when the build says. */
+      goVersion?: string;
+      /** That commit's source on the web, or the repository. */
+      sourceUrl: string;
+      /** The tag or commit of that. */
+      sourceRef?: string;
+      /** The path of the page the app shows first. */
+      welcomePage: string;
+      daemon: AppDaemon;
+      window: AppWindow;
+      update: UpdateStatus;
+  }
+  /** AppDaemon is the daemon's process. */
+  export interface AppDaemon {
+      pid: number;
+      startedAt?: string;
+      /** The folder of the app's settings and data. */
+      home: string;
+      /** The Unix socket the CLI and the window talk to it on. */
+      socket: string;
+  }
+  /** AppWindow is whether the user has the app in front. */
+  export interface AppWindow {
+      /** none: no window is open. background: every window is hidden, minimized, on another desktop or covered. foreground: one can be seen, at least in part. */
+      state: AppWindowState;
+      /** A window that can be seen has the focus: the user is looking at the app. */
+      attended: boolean;
+      /** How many windows are open. */
+      windows: number;
+  }
+  /** AppWindowState is how much of the app's window can be seen. */
+  export type AppWindowState = "none" | "background" | "foreground";
+  /** UpdateStatus is whether there is a newer Code Foundry, and how far its download is. */
+  export interface UpdateStatus {
+      /** downloaded installs when the user restarts the app. installed and restart-required only wait for the restart. */
+      state: UpdateState;
+      /** The one that runs. */
+      currentVersion: string;
+      /** The newest of the channel, as of the last check. Left out before the first. */
+      latestVersion?: string;
+      /** The one that state is about. Left out when that is idle. */
+      targetVersion?: string;
+      channel: UpdateChannel;
+      /** This build looks for updates. */
+      enabled: boolean;
+      /** Why not, if it does not. */
+      disabledReason?: string;
+      /** The GitHub repository of the releases. Left out for a build that has none. */
+      releaseRepo?: string;
+      /** A check for a newer version runs now. */
+      refreshing: boolean;
+      /** When the last check asked for the newest version. Left out before the first. */
+      fetchedAt?: string;
+      /** Why the last check failed. */
+      error?: string;
+      /** What is new in targetVersion. */
+      notesUrl?: string;
+      /** The latest line of the download, while there is one. */
+      progress?: string;
+      /** Why the update failed, when state is failed. */
+      failureReason?: string;
+  }
+  /** UpdateState is how far an update is. */
+  export type UpdateState = "idle" | "available" | "downloading" | "downloaded" | "installed" | "restart-required" | "failed";
+  /** UpdateChannel is which releases the app follows. */
+  export type UpdateChannel = "stable" | "tip";
   /** ArtifactDeleted is artifact.delete's result. */
   export interface ArtifactDeleted {
       /** Its files that were deleted: those in the artifacts folder. */
@@ -2889,20 +2936,6 @@ declare module "@cf/view" {
       /** Its SKILL.md. */
       path: string;
   }
-  /** DaemonVersion is daemon.version's result. */
-  export interface DaemonVersion {
-      /** dev for a build from source. */
-      version: string;
-      /** What it was built from. */
-      commit?: string;
-      goVersion: string;
-      /** That commit's source on the web, or the repository. */
-      sourceUrl: string;
-      /** The tag or commit of that. */
-      sourceRef?: string;
-      /** The path of the page the app shows first. */
-      welcomePage: string;
-  }
   /** DictationSummary is dictation.status's result. */
   export interface DictationSummary {
       /** The setting dictation.enabled. */
@@ -2936,11 +2969,25 @@ declare module "@cf/view" {
   }
   /** DictationOpenSession is the session that is open. */
   export interface DictationOpenSession {
-      /** What dictation.stop takes as session. */
+      /** The session's id. */
       id: string;
       startedAt?: string;
       /** The user has stopped, and the last words are still being written. */
       stopping: boolean;
+  }
+  /** DictationVocabulary is dictation.vocabulary.list's result. */
+  export interface DictationVocabulary {
+      /** In the order they were added. */
+      items: DictationTerm[];
+  }
+  /** DictationTerm is a word dictation spells the user's way. */
+  export interface DictationTerm {
+      /** How the user writes it. */
+      term: string;
+      /** What dictation writes instead, found as whole words in any case. */
+      misheard: string[];
+      /** It came from a correction the user made to dictated text, not by hand. */
+      learned?: boolean;
   }
   /** DiffSource is one side of a comparison. */
   export interface DiffSource {
@@ -3975,6 +4022,17 @@ declare module "@cf/view" {
   }
   /** MemoryLeftOut is why an entry is not given to threads. */
   export type MemoryLeftOut = "too-long" | "entries" | "bytes";
+  /** Notifications is notification.list's result. */
+  export interface Notifications {
+      /** Those shown first: the time-sensitive ones, then the newest. Then those that come later, the next one first. */
+      items: Notification[];
+      /** How many are shown that the user has not seen. */
+      unseen: number;
+      /** How many of those shown are time-sensitive. */
+      timeSensitive: number;
+      /** The dismissed, withdrawn and resolved ones that the app keeps, a page of them. Left out unless closed is given. */
+      closed?: ClosedNotifications;
+  }
   /** Notification is one in the bell. */
   export interface Notification {
       id: string;
@@ -4033,17 +4091,6 @@ declare module "@cf/view" {
   }
   /** NotificationState is where a notification is. */
   export type NotificationState = "shown" | "snoozed" | "scheduled" | "dismissed" | "withdrawn" | "resolved";
-  /** Notifications is notification.list's result. */
-  export interface Notifications {
-      /** Those shown first: the time-sensitive ones, then the newest. Then those that come later, the next one first. */
-      items: Notification[];
-      /** How many are shown that the user has not seen. */
-      unseen: number;
-      /** How many of those shown are time-sensitive. */
-      timeSensitive: number;
-      /** The dismissed, withdrawn and resolved ones that the app keeps, a page of them. Left out unless closed is given. */
-      closed?: ClosedNotifications;
-  }
   /** ClosedNotifications are a page of the closed notifications, the latest change first. */
   export interface ClosedNotifications {
       items: Notification[];
@@ -5114,60 +5161,25 @@ declare module "@cf/view" {
   }
   /** SearchStepKind is what a step does. */
   export type SearchStepKind = "search" | "read" | "other";
-  /** SettingsFileState is settings.file's result. */
-  export interface SettingsFileState {
+  /** Settings is settings.get's result. */
+  export interface Settings {
+      /** In the order of the settings page. */
+      items: Setting[];
+      /** The settings file. */
       path: string;
-      /** Grows with every change of a setting while the app runs. */
-      revision: number;
       /** Why the file could not be read. The last settings that could be stay in effect. */
       loadError?: string;
       /** What in the file is not used: values that are not allowed and keys that nothing knows. */
       issues: SettingIssue[];
       /** The keys of settings that changed and apply only once the app's daemon restarts. */
       restartPending: string[];
-  }
-  /** SettingIssue is why one line of the settings file is not used. */
-  export interface SettingIssue {
-      key: string;
-      message: string;
-  }
-  /** SettingValues is settings.get's result. */
-  export interface SettingValues {
-      /** By key. */
-      items: SettingValue[];
-  }
-  /** SettingValue is one setting as it applies. */
-  export interface SettingValue {
-      key: string;
-      /** As the setting's type says. A text can be "". Left out if hidden. */
-      value?: SettingData;
-      /** It holds a password, a token or a key, which no read gives. set says whether there is one. */
-      hidden?: boolean;
-      /** Only with hidden: it has a value. */
-      set?: boolean;
-  }
-  /**
-   * SettingData is a value of a setting, and the setting's type says which: int a number, bool a
-   * boolean, list a list of strings, and every other type a string.
-   */
-  export type SettingData = string | number | boolean | string[];
-  /** SettingSchema is settings.schema's result. */
-  export interface SettingSchema {
-      /** The tables of the settings file. */
+      /** The tables of the settings file. Empty with keys. */
       groups: SettingGroup[];
-      /** The settings, in the order of the settings page. */
-      fields: SettingField[];
-      /** The settings page's own pages. */
+      /** The settings page's own pages. Empty with keys. */
       pages: SettingPage[];
   }
-  /** SettingGroup is a table of the settings file. */
-  export interface SettingGroup {
-      id: string;
-      title: string;
-      description?: string;
-  }
-  /** SettingField is one setting. */
-  export interface SettingField {
+  /** Setting is one setting as it applies, and what it is. */
+  export interface Setting {
       key: string;
       title: string;
       description?: string;
@@ -5188,7 +5200,7 @@ declare module "@cf/view" {
       restartRequired?: boolean;
       /** Only the user changes it, in the settings page. */
       userOnly?: boolean;
-      /** It holds a password, a token or a key, so settings.get says only whether it is set. */
+      /** It holds a password, a token or a key, which no read gives: set says whether there is one. */
       hidden?: boolean;
       /** The id of the page that shows it. */
       page: string;
@@ -5202,9 +5214,18 @@ declare module "@cf/view" {
       dependsOnValue?: SettingData;
       /** Values it no longer takes. replacement is what each reads as now. */
       replaced: SettingOption[];
+      /** As the setting's type says. A text can be "". Left out if hidden. */
+      value?: SettingData;
+      /** Only with hidden: it has a value. */
+      set?: boolean;
   }
   /** SettingType is what a setting's value is. */
   export type SettingType = "string" | "int" | "bool" | "enum" | "path" | "keybinding" | "list";
+  /**
+   * SettingData is a value of a setting, and the setting's type says which: int a number, bool a
+   * boolean, list a list of strings, and every other type a string.
+   */
+  export type SettingData = string | number | boolean | string[];
   /** SettingOption is a value that a setting can have, or could. */
   export interface SettingOption {
       /** Can be "". */
@@ -5214,6 +5235,17 @@ declare module "@cf/view" {
       description?: string;
       example?: string;
       replacement?: SettingData;
+  }
+  /** SettingIssue is why one line of the settings file is not used. */
+  export interface SettingIssue {
+      key: string;
+      message: string;
+  }
+  /** SettingGroup is a table of the settings file. */
+  export interface SettingGroup {
+      id: string;
+      title: string;
+      description?: string;
   }
   /** SettingPage is one page of the settings page. */
   export interface SettingPage {
@@ -5438,39 +5470,22 @@ declare module "@cf/view" {
       /** How many rows it keeps, its screen among them. Rows get other numbers when old ones are dropped, the terminal is cleared or it gets another width. */
       total: number;
   }
-  /** ThemeContrast is theme.check's result. */
-  export interface ThemeContrast {
-      id: string;
-      /** The version of the theme that this is about. */
-      version: string;
-      /** False until the app has checked this version. issues and stale are then empty and mean nothing. */
-      checked: boolean;
-      /** The pairs of colors that are too close. */
-      issues: ThemeContrastGap[];
-      /** The overrides whose color would no longer be the one they replaced. */
-      stale: ThemeStaleSlot[];
+  /** Themes is theme.list's result. */
+  export interface Themes {
+      /** What the user chose: system follows the Mac. The scheme on screen is in the page's own theme. */
+      scheme: ThemePreference;
+      /** The id of the theme in use when the app is dark. */
+      dark: string;
+      light: string;
+      /** The user's own first. */
+      themes: Theme[];
+      /** Where the user's themes are. */
+      dir: string;
+      /** The files there that are no theme, and why. */
+      issues: ThemeFileIssue[];
   }
-  /** ThemeContrastGap is two colors that are too close. */
-  export interface ThemeContrastGap {
-      slot: string;
-      /** The slot it is drawn on. */
-      against: string;
-      /** Both in words. */
-      label: string;
-      ratio: number;
-      /** The least that the ratio should be. */
-      required: number;
-  }
-  /** ThemeStaleSlot is an override that the base has moved away from. */
-  export interface ThemeStaleSlot {
-      slot: string;
-      /** The color it sets. */
-      pinned: string;
-      /** What the slot would have been when that was set. */
-      basis: string;
-      /** What it would be now. */
-      derived: string;
-  }
+  /** ThemePreference is when the app is dark. */
+  export type ThemePreference = "system" | "dark" | "light";
   /** Theme is a color theme. */
   export interface Theme {
       id: string;
@@ -5498,6 +5513,8 @@ declare module "@cf/view" {
       version: string;
       /** The earlier versions that the app keeps, newest first. */
       history: string[];
+      /** Only the user's: which of its colors in this version are hard to read. */
+      contrast?: ThemeContrast;
   }
   /** ThemeScheme is what a theme is for. */
   export type ThemeScheme = "dark" | "light";
@@ -5531,22 +5548,36 @@ declare module "@cf/view" {
       /** As #rrggbb or #rrggbbaa. */
       color: string;
   }
-  /** Themes is theme.list's result. */
-  export interface Themes {
-      /** What the user chose: system follows the Mac. The scheme on screen is in the page's own theme. */
-      scheme: ThemePreference;
-      /** The id of the theme in use when the app is dark. */
-      dark: string;
-      light: string;
-      /** The user's own first. */
-      themes: Theme[];
-      /** Where the user's themes are. */
-      dir: string;
-      /** The files there that are no theme, and why. */
-      issues: ThemeFileIssue[];
+  /** ThemeContrast is which colors of one of the user's themes are hard to read. */
+  export interface ThemeContrast {
+      /** False until the app has checked this version. issues and stale are then empty and mean nothing. */
+      checked: boolean;
+      /** The pairs of colors that are too close. */
+      issues: ThemeContrastGap[];
+      /** The overrides whose color would no longer be the one they replaced. */
+      stale: ThemeStaleSlot[];
   }
-  /** ThemePreference is when the app is dark. */
-  export type ThemePreference = "system" | "dark" | "light";
+  /** ThemeContrastGap is two colors that are too close. */
+  export interface ThemeContrastGap {
+      slot: string;
+      /** The slot it is drawn on. */
+      against: string;
+      /** Both in words. */
+      label: string;
+      ratio: number;
+      /** The least that the ratio should be. */
+      required: number;
+  }
+  /** ThemeStaleSlot is an override that the base has moved away from. */
+  export interface ThemeStaleSlot {
+      slot: string;
+      /** The color it sets. */
+      pinned: string;
+      /** What the slot would have been when that was set. */
+      basis: string;
+      /** What it would be now. */
+      derived: string;
+  }
   /** ThemeFileIssue is a file that is no theme. */
   export interface ThemeFileIssue {
       file: string;
@@ -6594,40 +6625,6 @@ declare module "@cf/view" {
       /** How much more it would have cost without the cache. */
       cacheSavingsUsd: number;
   }
-  /** UpdateStatus is update.get's result. */
-  export interface UpdateStatus {
-      /** downloaded installs when the user restarts the app. installed and restart-required only wait for the restart. */
-      state: UpdateState;
-      /** The one that runs. */
-      currentVersion: string;
-      /** The newest of the channel, as of the last check. Left out before the first. */
-      latestVersion?: string;
-      /** The one that state is about. Left out when that is idle. */
-      targetVersion?: string;
-      channel: UpdateChannel;
-      /** This build looks for updates. */
-      enabled: boolean;
-      /** Why not, if it does not. */
-      disabledReason?: string;
-      /** The GitHub repository of the releases. Left out for a build that has none. */
-      releaseRepo?: string;
-      /** A check for a newer version runs now. */
-      refreshing: boolean;
-      /** When the last check asked for the newest version. Left out before the first. */
-      fetchedAt?: string;
-      /** Why the last check failed. */
-      error?: string;
-      /** What is new in targetVersion. */
-      notesUrl?: string;
-      /** The latest line of the download, while there is one. */
-      progress?: string;
-      /** Why the update failed, when state is failed. */
-      failureReason?: string;
-  }
-  /** UpdateState is how far an update is. */
-  export type UpdateState = "idle" | "available" | "downloading" | "downloaded" | "installed" | "restart-required" | "failed";
-  /** UpdateChannel is which releases the app follows. */
-  export type UpdateChannel = "stable" | "tip";
   /**
    * WorkspaceSummary is a workspace, as workspace.list, workspace.get and the app's workspace
    * events have it.

@@ -47,11 +47,11 @@ var notificationActionCalls = map[notification.ActionKind]notificationActionCall
 
 // verbSources are the host sources whose command actions name a registry verb themselves
 // rather than a plugin's manifest command: the daemon's plugin health notifications
-// (Restart is plugin.restart, Open plugins is view.settings --page plugins), its GitHub
+// (Restart is plugin.restart, Open plugins is settings.open --page plugins), its GitHub
 // ones (Open PR is pr.open --repo --number --focus, the pull request's tab of no
 // thread; Review in new thread and Re-review in same thread are pr.task review,
-// --clone=false or --thread), its notices about the app (Open settings is view.settings --setting) and its
-// auto-tidy ones (Open settings is view.settings --page general). No plugin can post as one
+// --clone=false or --thread), its notices about the app (Open settings is settings.open --setting) and its
+// auto-tidy ones (Open settings is settings.open --page general). No plugin can post as one
 // (the daemon refuses a plugin by that name), and notification.post posts as SourceCommand,
 // which may not carry command actions at all.
 var verbSources = []string{notification.SourcePlugins, notification.SourceGitHub, notification.SourceApp, notification.SourceThreads}
@@ -62,6 +62,7 @@ var verbSources = []string{notification.SourcePlugins, notification.SourceGitHub
 // It has no active thread, project or worktree: the action says all it means.
 func notificationAct(r *Registry, s notification.Store) Command {
 	return Command{
+		Internal:     ForWindow,
 		Name:         "notification.act",
 		JSON:         reflect.TypeFor[NotificationActed](),
 		NoPalette:    true,
@@ -78,7 +79,7 @@ func notificationAct(r *Registry, s notification.Store) Command {
 				return Result{}, InvalidArg("action", "action %d: actions are numbered from 1", index+1)
 			}
 			var res Result
-			n, act, err := s.Act(ctx, a.String("id"), index, func(ctx context.Context, n notification.Notification, act notification.Action) error {
+			n, act, err := s.Act(ctx, a.String("notification"), index, func(ctx context.Context, n notification.Notification, act notification.Action) error {
 				act = act.Present(n.Source)
 				call := notificationActionCalls[act.Kind]
 				if call == nil {

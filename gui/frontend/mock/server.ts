@@ -225,7 +225,7 @@
  *   POST /__mock/update/old-daemon[?version=v0.28.0]   (that version runs until a restart: a window that is too new for
  *                                                 it opens the update dialog, src/lib/update.ts OLDEST_DAEMON)
  *        latest?channel=tip&version=… sets the tip channel's latest ("" follows stable)
- *        app.restart (Restart now) and daemon.restart come back as the installed version;
+ *        app.restart (Restart now) comes back as the installed version;
  *        GET /__mock/update counts app.restart runs (restarts)
  *   POST /__mock/gh/inbox-zero                (empties the review queue, leaving the reviews that wait on their authors)
  *   POST /__mock/gh/many-prs?count=150        (every list of the Pull Requests page that many long)
@@ -277,7 +277,7 @@
  *                                                 700-character entry threads do not get)
  *   POST /__mock/memory?drop=<file>&quiet=1      (a file removed by hand, no event: a stale page)
  *   GET  /__mock/memory                          ({ entries, calls })
- *   The theme event source and theme.get/save/duplicate/delete (mock/userThemes.ts):
+ *   The theme event source and theme.save/restore/delete and the copies theme.open makes (mock/userThemes.ts):
  *        three user themes (Ocean Dusk and Mocha, warmer dark, Latte, softer light) and a file that
  *        does not load; reset restores them.
  *   POST /__mock/themes/card?thread=s-1&theme=ocean-dusk[&apply=true]   (theme save from that thread:

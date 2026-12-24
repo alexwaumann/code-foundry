@@ -20,10 +20,13 @@ var (
 	stopPoll = 50 * time.Millisecond
 )
 
-// waitForStop returns once the daemon that answered a restart no longer does (it stops a
-// moment after its answer), or another one has its place: the next command would get the
-// old one.
-func waitForStop(ctx context.Context, cl *cli, c *client.Client, _ *v1.UiContext, _ map[string]string, _ *v1.InvokeCommandResponse, _ io.Writer) error {
+// waitForStop returns once the daemon that answered a restart or a stop no longer does (it
+// stops a moment after its answer), or another one has its place: the next command would get
+// the old one. app.restart --window stops no daemon.
+func waitForStop(ctx context.Context, cl *cli, c *client.Client, _ *v1.UiContext, vals map[string]string, _ *v1.InvokeCommandResponse, _ io.Writer) error {
+	if vals["window"] == "true" {
+		return nil
+	}
 	ctx, cancel := context.WithTimeoutCause(ctx, stopWait, errStillThere)
 	defer cancel()
 	var old int32

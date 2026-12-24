@@ -130,7 +130,7 @@ function FieldsPage({ schema, page }: { schema: SettingsSchemaView; page: Settin
 }
 
 /**
- * The settings page (view.settings, cmd+,): tabs from the daemon's schema. A left nav of
+ * The settings page (settings.open, cmd+,): tabs from the daemon's schema. A left nav of
  * pages, the current page's section cards, and a search across every page that replaces
  * the page with a flat list of matches while it has text. Shown in the settings sheet
  * (SettingsSheet), which also handles its Escape.

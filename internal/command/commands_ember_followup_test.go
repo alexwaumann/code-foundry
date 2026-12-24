@@ -21,7 +21,7 @@ import (
 
 func TestEmberFollowUpReview(t *testing.T) {
 	f := newEmberFixture(t)
-	f.invoke(t, "ember.enable", nil)
+	f.turn(t, true)
 	id := f.store.Snapshot().Status.ThreadID
 	resident := command.Context{}.ByAgent(id)
 	window := command.Context{Window: true, ActiveView: "thread", ActiveThreadID: id}
@@ -99,7 +99,7 @@ func TestEmberFollowUpReview(t *testing.T) {
 
 func TestEmberFollowUpAccess(t *testing.T) {
 	f := newEmberFixture(t)
-	f.invoke(t, "ember.enable", nil)
+	f.turn(t, true)
 	id := f.store.Snapshot().Status.ThreadID
 	for _, tc := range []struct {
 		name     string

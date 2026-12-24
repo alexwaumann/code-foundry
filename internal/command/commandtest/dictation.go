@@ -3,19 +3,16 @@ package commandtest
 import (
 	"context"
 
-	"connectrpc.com/connect"
-
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
 )
 
 // Dictation is a fake command.DictationBackend. Every call is recorded and returns
-// Snapshot (Start returns SessionID); Err, when set, is returned instead.
+// Snapshot; Err, when set, is returned instead.
 type Dictation struct {
 	Calls
-	Err       error
-	Snapshot  *v1.DictationSnapshot
-	SessionID string
+	Err      error
+	Snapshot *v1.DictationSnapshot
 }
 
 var _ command.DictationBackend = (*Dictation)(nil)
@@ -54,24 +51,6 @@ func (d *Dictation) RemoveModel(_ context.Context) (*v1.DictationSnapshot, error
 		return nil, d.Err
 	}
 	return d.Snapshot, nil
-}
-
-// Start records the call and returns SessionID.
-func (d *Dictation) Start(_ context.Context, r *connect.Request[v1.StartDictationRequest]) (*connect.Response[v1.StartDictationResponse], error) {
-	d.record(r.Msg)
-	if d.Err != nil {
-		return nil, d.Err
-	}
-	return connect.NewResponse(&v1.StartDictationResponse{SessionId: d.SessionID}), nil
-}
-
-// Stop records the call.
-func (d *Dictation) Stop(_ context.Context, r *connect.Request[v1.StopDictationRequest]) (*connect.Response[v1.StopDictationResponse], error) {
-	d.record(r.Msg)
-	if d.Err != nil {
-		return nil, d.Err
-	}
-	return connect.NewResponse(&v1.StopDictationResponse{}), nil
 }
 
 // AddDictationTerm is a call of Dictation.AddTerm.

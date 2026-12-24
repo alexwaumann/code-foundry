@@ -211,21 +211,23 @@ func TestYesToAFileExport(t *testing.T) {
 	})
 }
 
-// A notification's button is its plugin's: a yes its author wrote on it, or the caller's.
+// A notification's button is its plugin's: a yes its author wrote on it. Only the window presses
+// one (notification.act is the window's), so a page is refused before anything asks.
 func TestYesThroughANotificationsButton(t *testing.T) {
 	ctx := context.Background()
 	tests := []struct {
-		name string
-		yes  bool
-		opt  command.InvokeOption
-		uctx command.Context
-		ran  bool
+		name    string
+		yes     bool
+		opt     command.InvokeOption
+		uctx    command.Context
+		ran     bool
+		refused bool
 	}{
 		{name: "asks", uctx: fromGUI},
 		{name: "its own yes", yes: true, uctx: fromGUI, ran: true},
-		{name: "its own yes, pressed by a page", yes: true, uctx: fromPage, ran: true},
-		{name: "a page's yes", opt: command.Yes("page"), uctx: fromPage, ran: true},
-		{name: "an unnamed caller's", yes: true, opt: command.Yes("page"), uctx: fromUnknown},
+		{name: "its own yes, pressed by a page", yes: true, uctx: fromPage, refused: true},
+		{name: "a page's yes", opt: command.Yes("page"), uctx: fromPage, refused: true},
+		{name: "an unnamed caller's", yes: true, opt: command.Yes("page"), uctx: fromUnknown, refused: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -239,8 +241,8 @@ func TestYesThroughANotificationsButton(t *testing.T) {
 			if tt.opt != nil {
 				opts = append(opts, tt.opt)
 			}
-			_, err = r.Invoke(ctx, tt.uctx, "notification.act", map[string]string{"id": res.Notification.ID}, opts...)
-			if tt.ran != (len(*calls) == 1) || tt.ran != (err == nil) || tt.ran == (asked(err) != nil) {
+			_, err = r.Invoke(ctx, tt.uctx, "notification.act", map[string]string{"notification": res.Notification.ID}, opts...)
+			if tt.ran != (len(*calls) == 1) || tt.ran != (err == nil) || !tt.refused && tt.ran == (asked(err) != nil) || tt.refused && asked(err) != nil {
 				t.Errorf("ran %+v, err = %v, want it to run = %v", *calls, err, tt.ran)
 			}
 		})

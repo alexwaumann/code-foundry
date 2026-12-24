@@ -98,10 +98,10 @@ describe("the page state", () => {
     expect(await applyPreview()).toBe(false); // nothing previewed
     previewTheme("gruvbox-dark");
     expect(await applyPreview()).toBe(true);
-    expect(runCommandForResult).toHaveBeenCalledWith("theme.set-dark", { theme: "gruvbox-dark" }, { quiet: true });
+    expect(runCommandForResult).toHaveBeenCalledWith("theme.set", { theme: "gruvbox-dark" }, { quiet: true });
     expect(useThemePickerStore.getState()).toMatchObject({ preview: null, hint: { slot: "light", themeId: "gruvbox-light" } });
     expect(await acceptPairHint()).toBe(true);
-    expect(runCommandForResult).toHaveBeenLastCalledWith("theme.set-light", { theme: "gruvbox-light" }, { quiet: true });
+    expect(runCommandForResult).toHaveBeenLastCalledWith("theme.set", { theme: "gruvbox-light" }, { quiet: true });
     expect(useThemePickerStore.getState().hint).toBeNull();
   });
 
@@ -194,19 +194,12 @@ describe("the user's themes", () => {
     setUserThemes([]);
   });
 
-  it("Customise copies through theme.duplicate and previews the copy once it arrives", async () => {
+  it("Customise copies through theme.open --copy, whose ShowView opens the editor on the copy", async () => {
     useThemePickerStore.setState({ slot: "dark", preview: null, query: "gruv" });
-    runCommandForResult.mockImplementation(() => {
-      // The theme event lands after the command answers.
-      setTimeout(() => {
-        setUserThemes([copyOf("gruvbox-dark-copy", "gruvbox-dark")]);
-      }, 5);
-      return Promise.resolve({ message: "saved", resultJson: JSON.stringify({ theme: { id: "gruvbox-dark-copy", scheme: "dark" }, replaced: false }) });
-    });
+    runCommandForResult.mockResolvedValue({ message: "copied", resultJson: JSON.stringify({ windows: 1, theme: "gruvbox-dark-copy", copiedFrom: "gruvbox-dark" }) });
     await expect(customiseTheme("gruvbox-dark")).resolves.toBe("gruvbox-dark-copy");
-    expect(runCommandForResult).toHaveBeenCalledWith("theme.duplicate", { theme: "gruvbox-dark" }, { quiet: true });
-    expect(useThemePickerStore.getState()).toMatchObject({ preview: "gruvbox-dark-copy", query: "" });
-    setUserThemes([]);
+    expect(runCommandForResult).toHaveBeenCalledWith("theme.open", { theme: "gruvbox-dark", copy: "true" }, { quiet: true });
+    expect(useThemePickerStore.getState()).toMatchObject({ query: "" });
   });
 
   it("Customise that fails changes nothing", async () => {

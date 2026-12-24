@@ -22,7 +22,7 @@ const FRAMED = `<!doctype html><link rel="stylesheet" href="/cf/theme.css"><scri
   const out = document.getElementById("out");
   document.getElementById("read").onclick = async () => { const r = await cf.read("thread.list", {}); out.textContent = r.ok ? "read" : r.code; };
   // As a page from then runs a command: what went wrong is thrown.
-  document.getElementById("notify").onclick = () => cf.run("ui.notify", { title: "Board" }).then(() => { out.textContent = "notified"; }, (e) => { out.textContent = e.code; });
+  document.getElementById("notify").onclick = () => cf.run("notification.post", { title: "Board", toast: "true" }).then(() => { out.textContent = "notified"; }, (e) => { out.textContent = e.code; });
 </script>`;
 
 /** A self-contained page whose first line has no number. */
@@ -78,7 +78,7 @@ test("an old page in a tab runs its action once the user said it works, and is n
   await asks(page, shown);
   await shown.locator("#notify").click();
   await expect(shown.locator("#out")).toHaveText("unavailable");
-  expect((await invocations()).filter((i) => i.name === "ui.notify")).toEqual([]);
+  expect((await invocations()).filter((i) => i.name === "notification.post")).toEqual([]);
 
   await dismiss(notice(page)).click();
   await expect(notice(page)).toHaveCount(0);

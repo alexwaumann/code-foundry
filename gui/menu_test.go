@@ -14,9 +14,9 @@ func TestMenuCommands(t *testing.T) {
 		groups [][]menuCommand
 		names  []string
 	}{
-		{"App", [][]menuCommand{{settingsItem}}, []string{"view.settings"}},
+		{"App", [][]menuCommand{{settingsItem}}, []string{"settings.open"}},
 		{"File", fileMenu, []string{"thread.new", "project.add", "file.find", "file.save", "tab.reopen", "tab.close", "pane.close"}},
-		{"View", viewMenu, []string{"ui.palette.open", "view.sidebar", "view.zoom.in", "view.zoom.out", "view.zoom.reset", "pane.fullscreen"}},
+		{"View", viewMenu, []string{"palette.open", "view.sidebar", "view.zoom.in", "view.zoom.out", "view.zoom.reset", "pane.fullscreen"}},
 		{"Thread", threadMenu, []string{"thread.rename", "thread.fork", "thread.snooze", "thread.archive", "thread.needs.next", "thread.finished.next"}},
 		{"Terminal", terminalMenu, []string{"terminal.new", "terminal.new-free", "terminal.quick", "terminal.cycle"}},
 		{"Help", helpMenu, []string{"help.guide", "help.shortcuts"}},

@@ -15,7 +15,7 @@ import (
 
 func TestEmberVersionCommands(t *testing.T) {
 	f := newEmberFixture(t)
-	f.invoke(t, "ember.enable", nil)
+	f.turn(t, true)
 	resident := command.Context{}.ByAgent(f.store.Snapshot().Status.ThreadID)
 	f.threads.Put(thread.Thread{ID: "s-work", Name: "Notes"})
 	task := f.invoke(t, "ember.task.add", map[string]string{"title": "Release", "thread": "s-work"}).JSON.(pageapi.EmberTaskSummary)

@@ -2,6 +2,7 @@ package command_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -17,6 +18,23 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/settings"
 	"github.com/alexwaumann/code-foundry/internal/store/settings/settingstest"
 )
+
+// The settings are checked all before any is written: one refused leaves the others as they were.
+func TestSettingsSetOneRefusedChangesNothing(t *testing.T) {
+	reg, _, _, _ := newSettingsRegistry(t)
+	ctx := context.Background()
+	_, err := reg.Invoke(ctx, command.Context{}, "settings.set", map[string]string{"key": "appearance.font_size\nappearance.theme", "value": "15\npurple"})
+	if connect.CodeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), "purple") {
+		t.Fatalf("err = %v, want the refused value named", err)
+	}
+	res, err := reg.Invoke(ctx, command.Context{}, "settings.get", map[string]string{"keys": "appearance.font_size"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if js := slimSettings(t, res); !strings.Contains(js, `"value":13`) {
+		t.Errorf("font size was written: %s", js)
+	}
+}
 
 func newSettingsRegistry(t *testing.T) (*command.Registry, *commandtest.Emitter, *settingstest.Fake, *[]string) {
 	t.Helper()
@@ -36,10 +54,10 @@ func newSettingsRegistry(t *testing.T) (*command.Registry, *commandtest.Emitter,
 	d := pageoptest.Deps()
 	d.Settings = api.NewSettings(store)
 	reg.SetData(pageData(t, d))
-	if err := command.RegisterSettings(reg, d.Settings, func(_ context.Context, p string) error {
+	if err := command.RegisterSettings(reg, command.SettingsDeps{Settings: d.Settings, Reveal: func(_ context.Context, p string) error {
 		revealed = append(revealed, p)
 		return nil
-	}); err != nil {
+	}}); err != nil {
 		t.Fatal(err)
 	}
 	return reg, e, store, &revealed
@@ -56,7 +74,7 @@ func TestSettingsCommands(t *testing.T) {
 		wantCode connect.Code
 	}{
 		{name: "get one", cmd: "settings.get", args: map[string]string{"keys": "appearance.font_size"}, wantMsg: "13",
-			wantJSON: `{"items":[{"key":"appearance.font_size","value":13}]}`},
+			wantJSON: `"items":[{"key":"appearance.font_size","value":13}]}`},
 		{name: "get all", cmd: "settings.get", wantMsg: `appearance.theme = "system"`,
 			wantJSON: `{"key":"keybindings.thread.new","value":"cmd+n"}`},
 		{name: "get all: an enum", cmd: "settings.get",
@@ -88,7 +106,13 @@ func TestSettingsCommands(t *testing.T) {
 		{name: "reset a list", cmd: "settings.reset", args: map[string]string{"key": "plugins.registries"}, wantMsg: "plugins.registries = [] (default)"},
 		{name: "set needs a value", cmd: "settings.set", args: map[string]string{"key": "appearance.font_size"}, wantErr: command.ErrInvalidArgs},
 		{name: "reset", cmd: "settings.reset", args: map[string]string{"key": "appearance.theme"}, wantMsg: `appearance.theme = "system" (default)`},
-		{name: "path", cmd: "settings.file", wantMsg: "settings.toml"},
+		{name: "path", cmd: "settings.get", args: map[string]string{"keys": "appearance.font_size"}, wantJSON: `settings.toml"`},
+		{name: "set two", cmd: "settings.set", args: map[string]string{"key": "appearance.font_size\nappearance.theme", "value": "15\ndark"},
+			wantMsg: "appearance.font_size = 15\nappearance.theme = \"dark\"", wantJSON: `"items":[{"key":"appearance.theme","value":"dark"},{"key":"appearance.font_size","value":15}]}`},
+		{name: "a value for each key", cmd: "settings.set", args: map[string]string{"key": "appearance.font_size\nappearance.theme", "value": "15"},
+			wantErr: command.ErrInvalidArgs},
+		{name: "a key twice", cmd: "settings.set", args: map[string]string{"key": "appearance.font_size\nappearance.font_size", "value": "15\n16"},
+			wantErr: command.ErrInvalidArgs},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -109,12 +133,33 @@ func TestSettingsCommands(t *testing.T) {
 			if !strings.Contains(res.Message, tt.wantMsg) {
 				t.Errorf("message = %q, want containing %q", res.Message, tt.wantMsg)
 			}
-			js, _ := res.EncodeJSON()
+			js := slimSettings(t, res)
 			if !strings.Contains(js, tt.wantJSON) {
 				t.Errorf("json = %s, want containing %s", js, tt.wantJSON)
 			}
 		})
 	}
+}
+
+// slimSettings is res's JSON with each setting's key and value alone, after the file's path.
+func slimSettings(t *testing.T, res command.Result) string {
+	t.Helper()
+	js, err := res.EncodeJSON()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var full struct {
+		Path  string `json:"path,omitempty"`
+		Items []struct {
+			Key   string          `json:"key"`
+			Value json.RawMessage `json:"value,omitempty"`
+		} `json:"items"`
+	}
+	if err := json.Unmarshal([]byte(js), &full); err != nil {
+		return js
+	}
+	out, _ := json.Marshal(full)
+	return string(out)
 }
 
 func TestSettingsRevealAndViews(t *testing.T) {
@@ -127,7 +172,7 @@ func TestSettingsRevealAndViews(t *testing.T) {
 		t.Errorf("revealed = %v", *revealed)
 	}
 	for _, tt := range []struct{ cmd, view, chord string }{
-		{"view.settings", command.ViewSettings, "cmd+,"},
+		{"settings.open", command.ViewSettings, "cmd+,"},
 		{"help.open", command.ViewHelp, "cmd+/"},
 	} {
 		if _, err := reg.Invoke(ctx, command.Context{}, tt.cmd, nil); err != nil {
@@ -182,7 +227,7 @@ func TestSettingsWarnings(t *testing.T) {
 			d := pageoptest.Deps()
 			d.Settings = api.NewSettings(store)
 			reg.SetData(pageData(t, d))
-			if err := command.RegisterSettings(reg, d.Settings, nil); err != nil {
+			if err := command.RegisterSettings(reg, command.SettingsDeps{Settings: d.Settings}); err != nil {
 				t.Fatal(err)
 			}
 			res, err := reg.Invoke(context.Background(), command.Context{}, tt.cmd, tt.args)
@@ -317,16 +362,20 @@ func TestSettingChangeCallers(t *testing.T) {
 	}
 }
 
-// A thread reads a user-only setting without --yes (settings.schema says which are the
+// A thread reads a user-only setting without --yes (settings.get says which are the
 // user's), and changing one never asks: it is refused.
 func TestSettingUserOnlyListed(t *testing.T) {
 	reg, _, _, _ := newSettingsRegistry(t)
 	if _, err := reg.Invoke(context.Background(), command.Context{ActiveThreadID: "s-1"}, "settings.get", map[string]string{"keys": "advanced.claude_path"}); err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"settings.set", "settings.reset"} {
-		if c, ok := reg.Get(name); !ok || c.Confirm != "" {
-			t.Errorf("%s has a Confirm: its --yes would reach every agent's help", name)
-		}
+	// settings.set asks only before a switch of layout.threads_open_as closes tabs: its --yes says
+	// yes to that, and a user-only setting stays refused with it.
+	if c, ok := reg.Get("settings.reset"); !ok || c.Confirm != "" {
+		t.Error("settings.reset has a Confirm: its --yes would reach every agent's help")
+	}
+	_, err := reg.Invoke(context.Background(), command.Context{ActiveThreadID: "s-1"}, "settings.set", map[string]string{"key": "advanced.claude_path", "value": "/bin/x"}, command.Yes("cli"))
+	if err == nil || !strings.Contains(err.Error(), "can only be changed by hand") {
+		t.Errorf("a thread's --yes: %v", err)
 	}
 }

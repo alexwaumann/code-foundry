@@ -22,7 +22,7 @@ async function openThemes(page: Page, slot: "dark" | "light" = "dark") {
 
 // Yours above Curated, each theme's origin, the files that did not load and the search: unit-tested in src/components/themes/ThemesPage.test.tsx.
 
-// Previewing, Apply through theme.set-dark and the slot naming it: src/components/themes/ThemesPage.test.tsx.
+// Previewing, Apply through theme.set and the slot naming it: src/components/themes/ThemesPage.test.tsx.
 test("an applied user theme paints the window with the file's own colours", async ({ page }) => {
   await openThemes(page);
   await option(page, "Ocean Dusk").getByTestId("theme-name").click();

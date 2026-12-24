@@ -360,7 +360,7 @@ func RegisterLayout(r *Registry, d LayoutDeps) error {
 	}))
 	r.SetRefResolver(SpaceID, l.resolveSpace)
 	var errs []error
-	for _, c := range slices.Concat([]Command{l.getCommand()}, l.spaceCommands(), l.paneCommands(), l.tabCommands(), l.threadCommands(), l.composerCommands(), []Command{l.threadInfoCommand(), l.paneCollapseCommand(), l.threadsOpenAsCommand()}) {
+	for _, c := range slices.Concat([]Command{l.getCommand()}, l.spaceCommands(), l.paneCommands(), l.tabCommands(), l.threadCommands(), l.composerCommands(), []Command{l.threadInfoCommand(), l.paneCollapseCommand()}) {
 		errs = append(errs, r.Register(c))
 	}
 	return errors.Join(errs...)

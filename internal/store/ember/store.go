@@ -307,7 +307,7 @@ func (s *Store) gate() error {
 	if s.opts.Config().Enabled {
 		return nil
 	}
-	return fmt.Errorf("%w: Ember is off (code-foundry ember enable turns it on)", thread.ErrFailedPrecondition)
+	return fmt.Errorf("%w: Ember is off (code-foundry settings set ember.enabled true turns it on)", thread.ErrFailedPrecondition)
 }
 
 // Snapshot returns the current snapshot. Never nil.

@@ -15,7 +15,7 @@ import (
 )
 
 // errConnLost: the daemon went away during a call the CLI was still waiting on (it
-// stopped or restarted: `daemon restart`, an update's `app restart`, quitting the app).
+// stopped or restarted: `daemon stop`, an update's `app restart`, quitting the app).
 // Exit 1, like any failure, with words that say what happened.
 var errConnLost = errors.New("daemon connection lost (it stopped or restarted)")
 

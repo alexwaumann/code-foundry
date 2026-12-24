@@ -86,10 +86,11 @@ export function closeUpdateDialog(): void {
   useUpdateStore.setState({ dialogOpen: false, pending: null, restarting: null, error: null });
 }
 
-const actionCommands: Record<Exclude<UpdateAction, "restart">, string> = {
-  check: "app.update.check",
-  download: "app.update",
-  relaunch: "app.relaunch",
+/** Check and download are both app.update, which checks and then downloads what it found; relaunch is the window's restart alone. */
+const actionCommands: Record<Exclude<UpdateAction, "restart">, { name: string; args: Record<string, string> }> = {
+  check: { name: "app.update", args: {} },
+  download: { name: "app.update", args: {} },
+  relaunch: { name: "app.restart", args: { window: "true" } },
 };
 
 /**
@@ -128,7 +129,8 @@ export async function runUpdateAction(action: UpdateAction): Promise<boolean> {
       useUpdateStore.setState({ restarting: { install }, dialogOpen: true });
       return true;
     }
-    const res = await invokeConfirmed(actionCommands[action], {}, getUiContext());
+    const { name, args } = actionCommands[action];
+    const res = await invokeConfirmed(name, args, getUiContext());
     if (!res) return false;
     if (action === "relaunch" && res.message.startsWith("no app window")) notify({ level: "info", title: "Relaunch requested", description: res.message });
     return true;

@@ -296,37 +296,51 @@
       "noPalette": true
     },
     {
-      "name": "app.update.check",
-      "title": "Check for Updates",
-      "description": "Ask GitHub for the latest release now and download it if it is newer (the daemon also checks every hour).",
-      "category": "App"
+      "name": "app.status",
+      "title": "App Status",
+      "description": "Show which version runs and whether there is a newer one, the daemon's process, and whether the user has the window in front.",
+      "category": "App",
+      "readOnly": true,
+      "noPalette": true
     },
     {
       "name": "app.update",
-      "title": "Download Update",
-      "description": "Download the available update in the background. Nothing changes on disk until `app.restart` installs it and restarts; until then the app and daemon keep running the current version.",
+      "title": "Check for Updates",
+      "description": "Ask GitHub for the latest release now and download it in the background if it is newer (the daemon also checks every hour). Nothing changes on disk until `app.restart` installs it; until then the app and daemon keep running the current version.",
       "category": "App"
     },
     {
-      "name": "app.relaunch",
-      "title": "Relaunch App",
-      "description": "Quit and reopen the app window, picking up an installed update. Threads keep running in the daemon.",
-      "category": "App"
+      "name": "app.open",
+      "title": "Open Code Foundry",
+      "description": "Open the app's window, or bring it to the front.",
+      "category": "App",
+      "noPalette": true
     },
     {
       "name": "app.restart",
       "title": "Restart Code Foundry",
-      "description": "Restart the daemon and relaunch the app so both run the installed version, installing a downloaded update first. Threads keep their history and a message starts each again; a turn or background work running is cut off.",
+      "description": "Restart the daemon and relaunch the app so both run the installed version, installing a downloaded update first. Threads keep their history and a message starts each again; a turn or background work running is cut off. With --window, only the window closes and opens again, and the threads go on.",
       "category": "App",
-      "requiresConfirmation": true
-    },
-    {
-      "name": "app.version",
-      "title": "Version",
-      "description": "Show the running version and whether an update is available.",
-      "category": "App",
-      "readOnly": true,
-      "noPalette": true
+      "args": [
+        {
+          "name": "window",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Only the window: it closes and opens again, and threads go on. A downloaded update waits"
+        }
+      ],
+      "requiresConfirmation": true,
+      "rows": [
+        {
+          "call": "app.restart --window",
+          "args": {
+            "window": "true"
+          },
+          "title": "Relaunch App",
+          "description": "Quit and reopen the app window, picking up an installed update. Threads keep running in the daemon.",
+          "category": "App",
+          "available": true
+        }
+      ]
     },
     {
       "name": "artifact.attach",
@@ -540,29 +554,6 @@
       "noPalette": true
     },
     {
-      "name": "daemon.status",
-      "title": "Daemon Status",
-      "description": "Show the daemon's pid, version, uptime, and config home.",
-      "category": "Daemon",
-      "readOnly": true,
-      "noPalette": true
-    },
-    {
-      "name": "daemon.version",
-      "title": "Daemon Version",
-      "description": "Show the daemon's build version and commit; --json adds the URL of its source at that build.",
-      "category": "Daemon",
-      "readOnly": true,
-      "noPalette": true
-    },
-    {
-      "name": "daemon.restart",
-      "title": "Restart Daemon",
-      "description": "Restart the daemon, so it runs the installed version. Threads keep their history and a message starts each again; a turn or background work running is cut off.",
-      "category": "Daemon",
-      "requiresConfirmation": true
-    },
-    {
       "name": "daemon.capabilities",
       "title": "Show Capabilities",
       "description": "List what Code Foundry can do, one line per group (build, commands, pages, panel, rendering, skills, plugins, settings, memory, presence); --group <name> shows one group in detail.",
@@ -588,6 +579,20 @@
       ],
       "readOnly": true,
       "noPalette": true
+    },
+    {
+      "name": "daemon.start",
+      "title": "Start Daemon",
+      "description": "Start the daemon, also one that daemon.stop left off. The CLI does it itself, and the app's window has a Start button: a daemon that answers runs already.",
+      "category": "Daemon",
+      "noPalette": true
+    },
+    {
+      "name": "daemon.stop",
+      "title": "Stop Daemon",
+      "description": "Stop the daemon and leave it off: no client starts it by itself, the app's window neither, until `code-foundry daemon start` or the window's Start. Threads keep their history; a turn or background work running is cut off.",
+      "category": "Daemon",
+      "requiresConfirmation": true
     },
     {
       "name": "data.list",
@@ -674,7 +679,7 @@
     {
       "name": "dictation.vocabulary.add",
       "title": "Add to Dictation Vocabulary",
-      "description": "Add a name or term that dictation should spell your way, with the forms it is misheard as. A term it has already gets the new forms. Without a term it opens the form in Settings → Dictation. The list is only shown there.",
+      "description": "Add a name or term that dictation should spell your way, with the forms it is misheard as. A term it has already gets the new forms. With replaces, it takes the place of a term it has: that term's forms stay, unless misheard gives new ones (\"\" leaves none). Without a term it opens the form in Settings → Dictation.",
       "category": "Dictation",
       "args": [
         {
@@ -689,6 +694,11 @@
           "type": "ARG_TYPE_STRING",
           "description": "What dictation writes instead, found as whole words in any case; repeat it for more (at most 16)",
           "repeatable": true
+        },
+        {
+          "name": "replaces",
+          "type": "ARG_TYPE_STRING",
+          "description": "A term of the vocabulary as it is spelled now, in any case, that this one replaces"
         }
       ]
     },
@@ -696,66 +706,20 @@
       "name": "dictation.allow",
       "title": "Allow the Dictation Hold Key",
       "description": "Ask macOS to let Code Foundry hear the hold key and paste, and open the list in System Settings where that is turned on.",
-      "category": "Dictation"
-    },
-    {
-      "name": "dictation.download.cancel",
-      "title": "Cancel Dictation Model Download",
-      "description": "Stop downloading the dictation model, keeping what arrived so the next download resumes.",
-      "category": "Dictation"
+      "category": "Dictation",
+      "internal": true
     },
     {
       "name": "dictation.toggle",
       "title": "Dictate",
       "description": "Start or stop dictating into the focused composer. Speech is transcribed on this Mac; each phrase lands at the caret.",
-      "category": "Dictation"
-    },
-    {
-      "name": "dictation.status",
-      "title": "Dictation Status",
-      "description": "Show dictation's state: on or off, the model and its download, the open session.",
       "category": "Dictation",
-      "readOnly": true,
-      "noPalette": true
+      "internal": true
     },
     {
-      "name": "dictation.download",
-      "title": "Download Dictation Model",
-      "description": "Download the Whisper model dictation uses (about 0.9 GB, once) in the background; an interrupted download resumes. Dictation turns on when it finishes.",
-      "category": "Dictation"
-    },
-    {
-      "name": "dictation.vocabulary.edit",
-      "title": "Edit Dictation Vocabulary",
-      "description": "Change how a term of the dictation vocabulary is spelled, or replace the forms it is misheard as.",
-      "category": "Dictation",
-      "args": [
-        {
-          "name": "term",
-          "type": "ARG_TYPE_STRING",
-          "required": true,
-          "description": "The term as it is spelled now, in any case (several words need no quotes)",
-          "positional": true,
-          "rest": true
-        },
-        {
-          "name": "spelling",
-          "type": "ARG_TYPE_STRING",
-          "description": "Its new spelling, at most 64 characters (default: as it is)"
-        },
-        {
-          "name": "misheard",
-          "type": "ARG_TYPE_STRING",
-          "description": "What dictation writes instead, found as whole words in any case; repeat it for more (at most 16); these replace the ones it has, and \"\" leaves none (default: as they are)",
-          "repeatable": true
-        }
-      ],
-      "noPalette": true
-    },
-    {
-      "name": "dictation.hold",
-      "title": "Hold to Dictate",
-      "description": "The hold key pressed or let go, for the composer dictation.toggle would pick. The GUI host runs this when the key goes down with Code Foundry in front; the window opens and ends the session.",
+      "name": "dictation.hold-key",
+      "title": "Dictation Hold Key",
+      "description": "The hold key: with phase, pressed or let go, for the composer dictation.toggle would pick (the GUI host runs it when the key goes down with Code Foundry in front; the window opens and ends the session). With paused, it does nothing until it is resumed, or until the app quits: a hands-free dictation ends and its text lands; Dictate and the menu bar item still start one.",
       "category": "Dictation",
       "args": [
         {
@@ -766,12 +730,58 @@
             "press",
             "release",
             "discard"
-          ],
-          "defaultValue": "press"
+          ]
+        },
+        {
+          "name": "paused",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Pause the hold key (true) or let it dictate again (false)"
         }
       ],
       "noPalette": true,
-      "internal": true
+      "internal": true,
+      "rows": [
+        {
+          "call": "dictation.hold-key --paused",
+          "args": {
+            "paused": "true"
+          },
+          "title": "Pause Dictation Hold Key",
+          "description": "The hold key: with phase, pressed or let go, for the composer dictation.toggle would pick (the GUI host runs it when the key goes down with Code Foundry in front; the window opens and ends the session). With paused, it does nothing until it is resumed, or until the app quits: a hands-free dictation ends and its text lands; Dictate and the menu bar item still start one.",
+          "category": "Dictation"
+        },
+        {
+          "call": "dictation.hold-key --paused=false",
+          "args": {
+            "paused": "false"
+          },
+          "title": "Resume Dictation Hold Key",
+          "description": "The hold key: with phase, pressed or let go, for the composer dictation.toggle would pick (the GUI host runs it when the key goes down with Code Foundry in front; the window opens and ends the session). With paused, it does nothing until it is resumed, or until the app quits: a hands-free dictation ends and its text lands; Dictate and the menu bar item still start one.",
+          "category": "Dictation"
+        }
+      ]
+    },
+    {
+      "name": "dictation.status",
+      "title": "Dictation Status",
+      "description": "Show dictation's state: on or off, the model and its download, the open session.",
+      "category": "Dictation",
+      "readOnly": true,
+      "noPalette": true
+    },
+    {
+      "name": "dictation.vocabulary.list",
+      "title": "Dictation Vocabulary",
+      "description": "List the words dictation knows, and what each is misheard as.",
+      "category": "Dictation",
+      "readOnly": true,
+      "noPalette": true
+    },
+    {
+      "name": "dictation.model.download",
+      "title": "Download Dictation Model",
+      "description": "Download the Whisper model dictation uses (about 0.9 GB, once) in the background; an interrupted download resumes. Dictation turns on when it finishes.",
+      "category": "Dictation"
     },
     {
       "name": "dictation.paste-last",
@@ -784,13 +794,6 @@
       "internal": true
     },
     {
-      "name": "dictation.hold.pause",
-      "title": "Pause Dictation Hold Key",
-      "description": "The hold key does nothing until it is resumed, or until the app quits. A hands-free dictation ends and its text lands; Dictate and the menu bar item still start one.",
-      "category": "Dictation",
-      "internal": true
-    },
-    {
       "name": "dictation.recent.open",
       "title": "Recent Dictations",
       "description": "Choose one of the last 20 dictations to paste or copy. They are kept in the app's memory until it quits.",
@@ -798,9 +801,9 @@
       "internal": true
     },
     {
-      "name": "dictation.remove",
+      "name": "dictation.model.remove",
       "title": "Remove Dictation Model",
-      "description": "Delete the dictation model from this Mac, stopping dictation until it is downloaded again.",
+      "description": "Delete the dictation model from this Mac, stopping dictation until it is downloaded again. While it downloads, stop the download instead, keeping what arrived so the next download resumes.",
       "category": "Dictation",
       "requiresConfirmation": true
     },
@@ -819,40 +822,6 @@
           "rest": true
         }
       ]
-    },
-    {
-      "name": "dictation.hold.resume",
-      "title": "Resume Dictation Hold Key",
-      "description": "Let the hold key dictate again after dictation.hold.pause.",
-      "category": "Dictation",
-      "internal": true
-    },
-    {
-      "name": "dictation.start",
-      "title": "Start Dictation",
-      "description": "Open a dictation session: the app's microphone listens until dictation.stop, 30 s without speech, or 2 min without any audio. Prints the session id. Refused while another composer is dictating.",
-      "category": "Dictation",
-      "noPalette": true
-    },
-    {
-      "name": "dictation.stop",
-      "title": "Stop Dictation",
-      "description": "End a dictation session (default: the open one), transcribing the speech it holds first unless --flush=false.",
-      "category": "Dictation",
-      "args": [
-        {
-          "name": "session",
-          "type": "ARG_TYPE_STRING",
-          "description": "Session id (default: the open session)"
-        },
-        {
-          "name": "flush",
-          "type": "ARG_TYPE_BOOL",
-          "description": "Transcribe the last phrase before stopping",
-          "defaultValue": "true"
-        }
-      ],
-      "noPalette": true
     },
     {
       "name": "ember.request.add",
@@ -1656,20 +1625,6 @@
       ],
       "noPalette": true,
       "internal": true
-    },
-    {
-      "name": "ember.disable",
-      "title": "Ember: Turn Off",
-      "description": "Turn Ember off (the ember.enabled setting): its process stops and its timers go; its thread, memory and board stay.",
-      "category": "Ember",
-      "noPalette": true
-    },
-    {
-      "name": "ember.enable",
-      "title": "Ember: Turn On",
-      "description": "Turn Ember on (the ember.enabled setting): its thread is made on first use, in ~/.code-foundry/residents/ember.",
-      "category": "Ember",
-      "noPalette": true
     },
     {
       "name": "ember.followup.act",
@@ -2609,29 +2564,6 @@
       "noPalette": true
     },
     {
-      "name": "layout.threads-open-as.preview",
-      "title": "Preview Threads Open As",
-      "description": "Say what switching the setting layout.threads_open_as to --to would change, without changing anything: the thread tabs and composers it would close (closed threads stay in the sidebar; their linked tabs are remembered and their terminals keep running), the thread panes that would close with them, the other tabs it would move out of a thread's pane, and the spaces affected. Switching to tabs changes nothing. The switch itself is settings.set layout.threads_open_as <value>.",
-      "category": "Layout",
-      "args": [
-        {
-          "name": "to",
-          "type": "ARG_TYPE_ENUM",
-          "required": true,
-          "description": "The value to switch to",
-          "enumValues": [
-            "tabs",
-            "panes",
-            "single"
-          ],
-          "positional": true
-        }
-      ],
-      "readOnly": true,
-      "noPalette": true,
-      "internal": true
-    },
-    {
       "name": "space.remove",
       "title": "Remove Space",
       "description": "Remove a space (default: the current one): its tabs and panes close, and its threads move to another space (--to; default the space on its left) or, with --archive, are all archived. The last space cannot be removed.",
@@ -2894,29 +2826,39 @@
       ]
     },
     {
-      "name": "notification.clear",
-      "title": "Notifications: Clear All",
-      "description": "Dismiss every notification in the bell. Snoozed and scheduled ones stay.",
-      "category": "Notifications",
-      "noIndex": true
-    },
-    {
       "name": "notification.dismiss",
       "title": "Notifications: Dismiss",
-      "description": "Dismiss a notification. Its source posting it again with the same content leaves it dismissed.",
+      "description": "Dismiss notifications, or with all every one in the bell (snoozed and scheduled ones stay). Its source posting one again with the same content leaves it dismissed.",
       "category": "Notifications",
       "args": [
         {
-          "name": "id",
+          "name": "notification",
           "type": "ARG_TYPE_STRING",
-          "required": true,
-          "description": "Notification id (notification list) (or a unique suffix of 4+ characters)",
+          "description": "Notification ids (notification list); several separated by spaces or commas (or a unique suffix of 4+ characters)",
           "positional": true,
+          "repeatable": true,
           "id": true
+        },
+        {
+          "name": "all",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Every one in the bell"
         }
       ],
       "noPalette": true,
-      "noIndex": true
+      "noIndex": true,
+      "rows": [
+        {
+          "call": "notification.dismiss --all",
+          "args": {
+            "all": "true"
+          },
+          "title": "Notifications: Clear All",
+          "description": "Dismiss notifications, or with all every one in the bell (snoozed and scheduled ones stay). Its source posting one again with the same content leaves it dismissed.",
+          "category": "Notifications",
+          "available": true
+        }
+      ]
     },
     {
       "name": "notification.list",
@@ -2924,6 +2866,13 @@
       "description": "List the bell's notifications, then the snoozed and scheduled ones; with closed or all, also the dismissed, withdrawn and resolved ones the daemon keeps.",
       "category": "Notifications",
       "args": [
+        {
+          "name": "notification",
+          "type": "ARG_TYPE_STRING",
+          "description": "Only this one, whatever its state (a closed one is kept for 30 days) (or a unique suffix of 4+ characters)",
+          "positional": true,
+          "id": true
+        },
         {
           "name": "closed",
           "type": "ARG_TYPE_INT",
@@ -2951,7 +2900,7 @@
       "category": "Notifications",
       "args": [
         {
-          "name": "id",
+          "name": "notification",
           "type": "ARG_TYPE_STRING",
           "description": "Notification id (notification list); omit for every one in the bell (or a unique suffix of 4+ characters)",
           "positional": true,
@@ -2959,12 +2908,13 @@
         }
       ],
       "noPalette": true,
-      "noIndex": true
+      "noIndex": true,
+      "internal": true
     },
     {
       "name": "notification.post",
       "title": "Notifications: Post",
-      "description": "Post a notification to the bell. One per key: posting a key again with the same content changes nothing, with new content updates it in place; a key the user dismissed stays dismissed until its content changes. Without a key, the title, body and thread are the key.",
+      "description": "Tell the user something: in the bell, or with toast only for a moment. One per key: posting a key again with the same content changes nothing, with new content updates it in place; a key the user dismissed stays dismissed until its content changes. Without a key, the title and body are the key; about a thread, the thread is: it asks the user to look at the thread (a warning and time-sensitive unless said otherwise), the next post about it replaces this one, nothing is posted while the thread is on screen where the user looks, and it goes once they open it.",
       "category": "Notifications",
       "args": [
         {
@@ -2983,11 +2933,12 @@
         {
           "name": "level",
           "type": "ARG_TYPE_ENUM",
-          "description": "How serious it is",
+          "description": "How serious it is (success: a toast's alone)",
           "enumValues": [
             "info",
             "warning",
-            "error"
+            "error",
+            "success"
           ],
           "defaultValue": "info"
         },
@@ -2999,7 +2950,7 @@
         {
           "name": "thread",
           "type": "ARG_TYPE_STRING",
-          "description": "The thread it is about (or a unique suffix of 4+ characters)",
+          "description": "The thread it asks the user to look at (or a unique suffix of 4+ characters)",
           "id": true
         },
         {
@@ -3011,6 +2962,11 @@
           "name": "show-at",
           "type": "ARG_TYPE_STRING",
           "description": "Keep it out of the bell until then: a duration (1h, 3h, 90m, 1h30m), tomorrow, next-week, a weekday (mon..sun), a date (2026-10-20, 9:00 AM), a local date and time (2026-10-20 14:00) or RFC 3339"
+        },
+        {
+          "name": "toast",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Only show it for a moment in the app's windows, and not in the bell"
         }
       ],
       "noPalette": true,
@@ -3023,7 +2979,7 @@
       "category": "Notifications",
       "args": [
         {
-          "name": "id",
+          "name": "notification",
           "type": "ARG_TYPE_STRING",
           "required": true,
           "description": "Notification id (notification list) (or a unique suffix of 4+ characters)",
@@ -3038,7 +2994,8 @@
         }
       ],
       "noPalette": true,
-      "noIndex": true
+      "noIndex": true,
+      "internal": true
     },
     {
       "name": "notification.snooze",
@@ -3047,7 +3004,7 @@
       "category": "Notifications",
       "args": [
         {
-          "name": "id",
+          "name": "notification",
           "type": "ARG_TYPE_STRING",
           "required": true,
           "description": "Notification id (notification list) (or a unique suffix of 4+ characters)",
@@ -5370,92 +5327,54 @@
     {
       "name": "settings.set",
       "title": "Change Setting",
-      "description": "Set one setting. The value is validated against the setting's type and written to the settings file. A user-only setting is refused from a page, a plugin or a thread.",
+      "description": "Set one setting, or several as one change: `settings set appearance.theme dark appearance.font_size 14`. Each value is checked against its setting's type before any is written, and one that is refused changes nothing. A user-only setting is refused from a page, a plugin or a thread. Switching layout.threads_open_as asks first when it would close or move tabs.",
       "category": "Settings",
       "args": [
         {
           "name": "key",
           "type": "ARG_TYPE_STRING",
           "required": true,
-          "description": "Setting key, e.g. \"appearance.font_size\", or \"keybindings.tab.close\" and \"keybindings.pane.focus left\" for the chord of a command",
-          "positional": true
+          "description": "Setting key, e.g. \"appearance.font_size\", or \"keybindings.tab.close\" and \"keybindings.pane.focus left\" for the chord of a command; with value, repeat both for more",
+          "positional": true,
+          "repeatable": true
         },
         {
           "name": "value",
           "type": "ARG_TYPE_STRING",
           "required": true,
-          "description": "New value (bool: true/false; list: its items with commas between them, \"\" for an empty list; keybinding: a chord such as \"cmd+shift+n\", or \"none\")",
-          "positional": true
+          "description": "New value (bool: true/false; list: its items with commas between them, \"\" for an empty list; keybinding: a chord such as \"cmd+shift+n\", or \"none\"). A value with a line break is the only one",
+          "positional": true,
+          "repeatable": true
         }
       ],
-      "noPalette": true
-    },
-    {
-      "name": "theme.check",
-      "title": "Check Theme Contrast",
-      "description": "Print the app's contrast check of one of your themes: each pair of colors that falls short (the ratio it has and needs) and each pin whose rule the base has moved. The app checks a theme when its file changes; with the app closed nothing is checked.",
-      "category": "Settings",
-      "args": [
+      "requiresConfirmation": true,
+      "noPalette": true,
+      "rows": [
         {
-          "name": "id",
-          "type": "ARG_TYPE_ENUM",
-          "required": true,
-          "description": "One of your themes' ids (theme list marks them)",
-          "positional": true
-        }
-      ],
-      "readOnly": true,
-      "noPalette": true
-    },
-    {
-      "name": "theme.pick",
-      "title": "Choose Theme…",
-      "description": "Open the Themes page: preview each theme in a gallery of the app's controls, then apply it to the dark or light slot.",
-      "category": "Settings",
-      "args": [
-        {
-          "name": "slot",
-          "type": "ARG_TYPE_ENUM",
-          "description": "The slot to edit first (default: the one in use)",
-          "enumValues": [
-            "dark",
-            "light"
-          ],
-          "positional": true
+          "call": "settings.set appearance.theme",
+          "args": {
+            "key": "appearance.theme"
+          },
+          "title": "Set Color Scheme",
+          "description": "Choose whether the app is dark, light, or follows the Mac (system). Each scheme shows its own theme.",
+          "category": "Settings",
+          "available": true,
+          "ask": [
+            "value"
+          ]
         }
       ]
     },
     {
-      "name": "theme.delete",
-      "title": "Delete Theme",
-      "description": "Delete one of your themes. A slot that used it shows the theme it was copied from, else the default. --file removes a file of the themes directory that did not load (theme list names them).",
-      "category": "Settings",
-      "args": [
-        {
-          "name": "theme",
-          "type": "ARG_TYPE_STRING",
-          "description": "One of your themes' ids (theme list marks them)",
-          "positional": true
-        },
-        {
-          "name": "file",
-          "type": "ARG_TYPE_STRING",
-          "description": "A file in the themes directory that did not load, by its name (theme list's \"not loaded\")"
-        }
-      ],
-      "requiresConfirmation": true
-    },
-    {
-      "name": "theme.duplicate",
-      "title": "Duplicate Theme",
-      "description": "Copy a theme into your themes, to change it. The copy's id is <id>-copy (then -2, ...) and it records the theme it came from; print its file with theme get and save the changed file with theme save.",
+      "name": "theme.open",
+      "title": "Choose Theme…",
+      "description": "Open the Themes page: preview each theme in a gallery of the app's controls, then apply it to the dark or light slot. With a theme, open it in the page's editor: change its base colors or pin single slots, with the gallery previewing every change and the contrast checked as you go; Save writes the file. A curated theme is copied into your themes first, and the copy is edited.",
       "category": "Settings",
       "args": [
         {
           "name": "theme",
           "type": "ARG_TYPE_ENUM",
-          "required": true,
-          "description": "The theme to copy (theme list prints the ids)",
+          "description": "A theme's id: open it in the editor (theme list prints them)",
           "enumValues": [
             "github-dark",
             "catppuccin-mocha",
@@ -5483,32 +5402,93 @@
           "positional": true
         },
         {
-          "name": "name",
-          "type": "ARG_TYPE_STRING",
-          "description": "The copy's name (default: \"<name> copy\")"
+          "name": "slot",
+          "type": "ARG_TYPE_ENUM",
+          "description": "The slot to pick a theme for (default: the one in use); leave out the theme",
+          "enumValues": [
+            "dark",
+            "light"
+          ]
+        },
+        {
+          "name": "copy",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Copy the theme first and open the copy, also one of yours (a curated theme is always copied)"
+        }
+      ],
+      "rows": [
+        {
+          "call": "theme.open --copy",
+          "args": {
+            "copy": "true"
+          },
+          "title": "Duplicate Theme",
+          "description": "Copy a theme into your themes and open the copy in the editor, to change it.",
+          "category": "Settings",
+          "available": true,
+          "ask": [
+            "theme"
+          ]
         }
       ]
     },
     {
-      "name": "theme.edit",
-      "title": "Edit Theme…",
-      "description": "Open one of your themes in the Themes page's editor: change its base colors or pin single slots, with the gallery previewing every change and the contrast checked as you go; Save writes the file. A curated theme is copied first (theme duplicate <id>).",
+      "name": "theme.delete",
+      "title": "Delete Theme",
+      "description": "Delete one of your themes. A slot that used it shows the theme it was copied from, else the default. --file removes a file of the themes directory that did not load (theme list names them).",
+      "category": "Settings",
+      "args": [
+        {
+          "name": "theme",
+          "type": "ARG_TYPE_STRING",
+          "description": "One of your themes' ids (theme list marks them)",
+          "positional": true
+        },
+        {
+          "name": "file",
+          "type": "ARG_TYPE_STRING",
+          "description": "A file in the themes directory that did not load, by its name (theme list's \"not loaded\")"
+        }
+      ],
+      "requiresConfirmation": true
+    },
+    {
+      "name": "theme.list",
+      "title": "List Themes",
+      "description": "Print every color theme by scheme, yours first, marking the ones in use. Yours show the theme each was copied from. With a theme, print its file as JSON, the format theme save reads; for one of yours the app's contrast check of it follows, on stderr. The app checks a theme when its file changes; with the app closed nothing is checked.",
       "category": "Settings",
       "args": [
         {
           "name": "theme",
           "type": "ARG_TYPE_ENUM",
-          "required": true,
-          "description": "One of your themes' ids (theme list marks them)",
+          "description": "A theme id: print that one (default: all)",
+          "enumValues": [
+            "github-dark",
+            "catppuccin-mocha",
+            "graphite-dark",
+            "dracula",
+            "gruvbox-dark",
+            "nord",
+            "tokyo-night",
+            "rose-pine",
+            "atom-one-dark",
+            "solarized-dark",
+            "monokai-pro",
+            "kanagawa-wave",
+            "everforest-dark-hard",
+            "ayu-mirage",
+            "petros-dusk",
+            "github-light",
+            "catppuccin-latte",
+            "graphite-light",
+            "gruvbox-light",
+            "rose-pine-dawn",
+            "atom-one-light",
+            "solarized-light"
+          ],
           "positional": true
         }
-      ]
-    },
-    {
-      "name": "theme.list",
-      "title": "List Themes",
-      "description": "Print every color theme by scheme, yours first, marking the ones in use. Yours show the theme each was copied from.",
-      "category": "Settings",
+      ],
       "readOnly": true,
       "noPalette": true
     },
@@ -5578,19 +5558,6 @@
       "noPalette": true
     },
     {
-      "name": "notifications.test",
-      "title": "Notifications: Play Alert Sound",
-      "description": "Play the alert sound at the current volume.",
-      "category": "Settings",
-      "args": [
-        {
-          "name": "volume",
-          "type": "ARG_TYPE_INT",
-          "description": "Volume in percent of the Mac's output volume, 0–100 (default: the notifications.sound_volume setting)"
-        }
-      ]
-    },
-    {
       "name": "settings.reveal",
       "title": "Open Settings File in Finder",
       "description": "Show the settings file in Finder.",
@@ -5610,22 +5577,27 @@
           "positional": true
         }
       ],
-      "noPalette": true
-    },
-    {
-      "name": "theme.reset",
-      "title": "Reset Theme to Default",
-      "description": "Make the dark or light slot use the built-in default theme again (the slot in use without --slot). Your own themes are kept.",
-      "category": "Settings",
-      "args": [
+      "noPalette": true,
+      "rows": [
         {
-          "name": "slot",
-          "type": "ARG_TYPE_ENUM",
-          "description": "The slot to reset: dark or light (default: the one in use)",
-          "enumValues": [
-            "dark",
-            "light"
-          ]
+          "call": "settings.reset appearance.theme_dark",
+          "args": {
+            "key": "appearance.theme_dark"
+          },
+          "title": "Reset Dark Theme to Default",
+          "description": "Make the dark slot use the built-in default theme again. Your own themes are kept.",
+          "category": "Settings",
+          "available": true
+        },
+        {
+          "call": "settings.reset appearance.theme_light",
+          "args": {
+            "key": "appearance.theme_light"
+          },
+          "title": "Reset Light Theme to Default",
+          "description": "Make the light slot use the built-in default theme again. Your own themes are kept.",
+          "category": "Settings",
+          "available": true
         }
       ]
     },
@@ -5682,116 +5654,16 @@
       "noPalette": true
     },
     {
-      "name": "theme.set-scheme",
-      "title": "Set Color Scheme",
-      "description": "Choose whether the app is dark, light, or follows the Mac (system): the appearance.theme setting. Each scheme shows its own theme (theme set-dark, theme set-light).",
-      "category": "Settings",
-      "args": [
-        {
-          "name": "scheme",
-          "type": "ARG_TYPE_ENUM",
-          "required": true,
-          "description": "system (follow the Mac), dark or light",
-          "enumValues": [
-            "system",
-            "dark",
-            "light"
-          ],
-          "positional": true
-        }
-      ]
-    },
-    {
-      "name": "theme.set-dark",
-      "title": "Set Dark Theme",
-      "description": "Choose the theme used when the scheme is dark (the appearance.theme_dark setting): a curated one or one of yours. Run theme list for the ids.",
+      "name": "theme.set",
+      "title": "Set Theme",
+      "description": "Use a theme, a curated one or one of yours, for its scheme: the dark slot for a dark theme, the light slot for a light one. Run theme list for the ids.",
       "category": "Settings",
       "args": [
         {
           "name": "theme",
           "type": "ARG_TYPE_ENUM",
           "required": true,
-          "description": "A dark theme id, e.g. github-dark",
-          "enumValues": [
-            "github-dark",
-            "catppuccin-mocha",
-            "graphite-dark",
-            "dracula",
-            "gruvbox-dark",
-            "nord",
-            "tokyo-night",
-            "rose-pine",
-            "atom-one-dark",
-            "solarized-dark",
-            "monokai-pro",
-            "kanagawa-wave",
-            "everforest-dark-hard",
-            "ayu-mirage",
-            "petros-dusk"
-          ],
-          "positional": true
-        }
-      ]
-    },
-    {
-      "name": "theme.set-light",
-      "title": "Set Light Theme",
-      "description": "Choose the theme used when the scheme is light (the appearance.theme_light setting): a curated one or one of yours. Run theme list for the ids.",
-      "category": "Settings",
-      "args": [
-        {
-          "name": "theme",
-          "type": "ARG_TYPE_ENUM",
-          "required": true,
-          "description": "A light theme id, e.g. github-light",
-          "enumValues": [
-            "github-light",
-            "catppuccin-latte",
-            "graphite-light",
-            "gruvbox-light",
-            "rose-pine-dawn",
-            "atom-one-light",
-            "solarized-light"
-          ],
-          "positional": true
-        }
-      ]
-    },
-    {
-      "name": "settings.file",
-      "title": "Settings File Path",
-      "description": "Print the settings file's path. --json also has what in it could not be used, and which settings wait for a restart.",
-      "category": "Settings",
-      "readOnly": true,
-      "noPalette": true
-    },
-    {
-      "name": "settings.get",
-      "title": "Show Settings",
-      "description": "Print every setting as key = value, the value as JSON, or with one --keys that setting's value alone, as settings set takes it. A password, a token or a key is never printed. `code-foundry data read settings.schema` says what each setting is: its title, type, default and values.",
-      "category": "Settings",
-      "args": [
-        {
-          "name": "keys",
-          "type": "ARG_TYPE_STRING",
-          "description": "A setting's key, such as appearance.theme; repeat it for more (default: all)",
-          "repeatable": true
-        }
-      ],
-      "readOnly": true,
-      "noPalette": true
-    },
-    {
-      "name": "theme.get",
-      "title": "Show Theme File",
-      "description": "Print a theme's file (curated or yours) as JSON. It is the format theme save reads. --json is the theme with its colors, and whether it is yours.",
-      "category": "Settings",
-      "args": [
-        {
-          "name": "id",
-          "type": "ARG_TYPE_ENUM",
-          "required": true,
-          "description": "A theme id (theme list prints them)",
+          "description": "A theme id, e.g. github-dark",
           "enumValues": [
             "github-dark",
             "catppuccin-mocha",
@@ -5817,6 +5689,20 @@
             "solarized-light"
           ],
           "positional": true
+        }
+      ]
+    },
+    {
+      "name": "settings.get",
+      "title": "Show Settings",
+      "description": "Print every setting as key = value, the value as JSON, or with one --keys that setting's value alone, as settings set takes it. A password, a token or a key is never printed. --json also says what each setting is (its title, type, default and values) and where the settings file is, with what in it could not be used.",
+      "category": "Settings",
+      "args": [
+        {
+          "name": "keys",
+          "type": "ARG_TYPE_STRING",
+          "description": "A setting's key, such as appearance.theme; repeat it for more (default: all)",
+          "repeatable": true
         }
       ],
       "readOnly": true,
@@ -6494,40 +6380,6 @@
         }
       ],
       "noPalette": true
-    },
-    {
-      "name": "thread.look",
-      "title": "Ask the User to Look",
-      "description": "Ask the user to look at this thread while it waits, without changing its status: one bell notification naming it, replaced by the next. Skipped when the thread is on screen in the user's space.",
-      "category": "Thread",
-      "args": [
-        {
-          "name": "title",
-          "type": "ARG_TYPE_STRING",
-          "description": "What to look at, one line of at most 120 characters (several words need no quotes)",
-          "positional": true,
-          "rest": true
-        },
-        {
-          "name": "body",
-          "type": "ARG_TYPE_STRING",
-          "description": "More detail, at most 1000 characters"
-        },
-        {
-          "name": "id",
-          "type": "ARG_TYPE_STRING",
-          "description": "The thread asking (default: the thread this runs in) (or a unique suffix of 4+ characters)",
-          "id": true,
-          "contextBound": true
-        },
-        {
-          "name": "requested",
-          "type": "ARG_TYPE_BOOL",
-          "description": "Ask (default) or take the request back (false)"
-        }
-      ],
-      "noPalette": true,
-      "noIndex": true
     },
     {
       "name": "thread.agent.up",
@@ -8845,7 +8697,7 @@
       "noIndex": true
     },
     {
-      "name": "ui.palette.open",
+      "name": "palette.open",
       "title": "Open Command Palette",
       "description": "Open the command palette in every connected window.",
       "category": "View",
@@ -8856,7 +8708,8 @@
           "description": "Text to pre-fill"
         }
       ],
-      "noPalette": true
+      "noPalette": true,
+      "internal": true
     },
     {
       "name": "view.open.diff",
@@ -9106,7 +8959,7 @@
       ]
     },
     {
-      "name": "view.settings",
+      "name": "settings.open",
       "title": "Settings",
       "description": "Show the settings page in every app window; --page opens it on one page (memory, plugins, skills, appearance, …), --setting at one setting's row (layout.threads_open_as).",
       "category": "View",
@@ -9130,23 +8983,6 @@
       "keybindings": [
         "cmd+,"
       ]
-    },
-    {
-      "name": "ui.presence",
-      "title": "Show App Presence",
-      "description": "Report whether the user is looking at the app (attended: a visible window has focus), how many windows are open, and whether one shows a thread (viewed; default: the thread this runs in).",
-      "category": "View",
-      "args": [
-        {
-          "name": "thread",
-          "type": "ARG_TYPE_STRING",
-          "description": "Thread to report viewed for (default: the thread this runs in, $CODE_FOUNDRY_THREAD) (or a unique suffix of 4+ characters)",
-          "id": true,
-          "contextBound": true
-        }
-      ],
-      "readOnly": true,
-      "noPalette": true
     },
     {
       "name": "view.open.mcp",
@@ -9173,38 +9009,6 @@
           "id": true
         }
       ]
-    },
-    {
-      "name": "ui.notify",
-      "title": "Show Notification",
-      "description": "Show a notification in every connected window.",
-      "category": "View",
-      "args": [
-        {
-          "name": "title",
-          "type": "ARG_TYPE_STRING",
-          "required": true,
-          "description": "Notification title"
-        },
-        {
-          "name": "body",
-          "type": "ARG_TYPE_STRING",
-          "description": "Notification body"
-        },
-        {
-          "name": "level",
-          "type": "ARG_TYPE_ENUM",
-          "description": "Severity",
-          "enumValues": [
-            "success",
-            "info",
-            "warning",
-            "error"
-          ],
-          "defaultValue": "info"
-        }
-      ],
-      "noPalette": true
     },
     {
       "name": "view.projects",

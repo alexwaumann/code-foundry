@@ -151,7 +151,7 @@ after it needs the next major version.
   form depends on the kind.
 * **A type is named for what it is** (`PullRequest`), not for the call that gives it, because the next
   call gives it too.
-* **One read has one name.** What a page reads as `theme.get` the CLI reads as `theme get`, and no two
+* **One read has one name.** What a page reads as `settings.get` the CLI reads as `settings get`, and no two
   reads give the same record (`read-twin`): the threads of a plugin are `thread.list` with its name,
   not a verb of their own. A read of one thing is `<thing>.get` and one of many `<thing>.list`;
   `show` takes somebody somewhere (`diff.show`, `pr.diff.show`), so nothing that only reads is called that

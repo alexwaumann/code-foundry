@@ -65,7 +65,7 @@ func TestDispatchLocal(t *testing.T) {
 
 func TestResolveCommand(t *testing.T) {
 	cmds := []*v1.Command{{Name: "terminal.new"}, {Name: "project.worktree.new"}, {Name: "project.refresh"},
-		{Name: "theme.get"}, {Name: "theme.save"}}
+		{Name: "theme.list"}, {Name: "theme.save"}}
 	tests := []struct {
 		words    []string
 		wantName string
@@ -81,7 +81,7 @@ func TestResolveCommand(t *testing.T) {
 		{nil, "", 0},
 		// A bare domain word is a group, whatever is in it.
 		{[]string{"theme"}, "", 0},
-		{[]string{"theme", "get"}, "theme.get", 2},
+		{[]string{"theme", "list"}, "theme.list", 2},
 		{[]string{"theme", "extra"}, "", 0},
 		{[]string{"project"}, "", 0},
 	}

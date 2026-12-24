@@ -18,7 +18,7 @@ import (
 // The hold key: hold Option, speak, release, and the text lands. Or double-tap it, speak, and
 // tap it again, which is the same run with another end. One path, two destinations. With Code
 // Foundry in front and a composer to dictate into, the window runs the session through
-// dictation.hold, exactly as its mic does. Anywhere else (another text field of the window, or
+// dictation.hold-key, exactly as its mic does. Anywhere else (another text field of the window, or
 // with dictation.anywhere on another app) the host opens a "system" session itself, collects
 // the phrases and pastes once.
 //
@@ -49,7 +49,7 @@ const (
 	// tapSilentChecks is how many checks in a row must find keys the tap did not hear.
 	tapSilentChecks = 3
 
-	// The phases of dictation.hold (command.DictationHold*; the host does not link the
+	// The phases of dictation.hold-key (command.DictationHold*; the host does not link the
 	// command package, which brings every store with it).
 	holdPhasePress   = "press"
 	holdPhaseRelease = "release"
@@ -64,7 +64,7 @@ type holdRoute int
 
 const (
 	routeNowhere  holdRoute = iota
-	routeComposer           // the window's composer, through dictation.hold
+	routeComposer           // the window's composer, through dictation.hold-key
 	routeSystem             // a "system" session, pasted by the host
 )
 

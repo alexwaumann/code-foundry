@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"cmp"
 	"context"
-	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -21,18 +20,14 @@ import (
 
 func init() {
 	provide(func(d Deps) plugin.Provider { return plugin.Watched(pageapi.SettingsGet, settingsGet{d}) })
-	provide(func(d Deps) plugin.Provider { return plugin.Watched(pageapi.SettingsFile, settingsFile{d}) })
-	provide(func(d Deps) plugin.Provider { return plugin.Watched(pageapi.SettingsSchema, settingsSchema{d}) })
 }
 
-// settingsGet is the values of some settings, or of all.
+// settingsGet is the settings, some or all, with what each is, and the file they are in.
 type settingsGet struct{ Deps }
 
-func (settingsGet) Normalize(a *pageapi.SettingsArgs) error { return normalizeKeys(a) }
-
-// normalizeKeys sorts the keys, so that the same ones in another order are the same read. One
-// that does not exist is no error here: a keybinding's comes with its plugin's command.
-func normalizeKeys(a *pageapi.SettingsArgs) error {
+// Normalize sorts the keys, so that the same ones in another order are the same read. One that
+// does not exist is no error here: a keybinding's comes with its plugin's command.
+func (settingsGet) Normalize(a *pageapi.SettingsArgs) error {
 	for i, k := range a.Keys {
 		if a.Keys[i] = strings.TrimSpace(k); a.Keys[i] == "" {
 			return pageapi.Errorf(pageapi.Invalid, "expected the key of a setting")
@@ -46,109 +41,82 @@ func normalizeKeys(a *pageapi.SettingsArgs) error {
 	return nil
 }
 
-func (s settingsGet) Read(ctx context.Context, a pageapi.SettingsArgs) (out pageapi.SettingValues, err error) {
-	snap, types, hidden, err := s.settings(ctx)
+func (s settingsGet) Read(ctx context.Context, a pageapi.SettingsArgs) (out pageapi.Settings, err error) {
+	schema, err := answer(s.Settings.GetSchema(ctx, connect.NewRequest(&v1.GetSettingsSchemaRequest{})))
 	if err != nil {
 		return out, err
 	}
-	values, keys := snap.GetValues(), a.Keys
-	if len(keys) == 0 {
-		keys = slices.Sorted(maps.Keys(values))
+	snap, err := plain(s.Settings.Get(ctx))
+	if err != nil {
+		return out, err
 	}
-	for _, k := range keys {
+	types := map[string]v1.SettingType{}
+	for _, f := range schema.GetFields() {
+		types[f.GetKey()] = f.GetType()
+	}
+	values := snap.GetValues()
+	mine := func(key string) bool { return len(a.Keys) == 0 || slices.Contains(a.Keys, key) }
+	var found []string
+	for _, f := range schema.GetFields() {
+		k := f.GetKey()
 		v, ok := values[k]
-		switch {
-		case !ok:
-			return pageapi.SettingValues{}, notFound("setting", k)
-		case hidden[k]:
-			out.Items = append(out.Items, pageapi.SettingValue{Key: k, Hidden: true, Set: v != ""})
-		default:
-			out.Items = append(out.Items, pageapi.SettingValue{Key: k, Value: settingvalue.Public(types[k], v)})
+		if !mine(k) || !ok {
+			continue
+		}
+		found = append(found, k)
+		item := pageapi.Setting{SettingField: settingField(f, types[f.GetDependsOn()])}
+		if f.GetSecret() {
+			item.Set = v != ""
+		} else {
+			item.Value = settingvalue.Public(f.GetType(), v)
+		}
+		out.Items = append(out.Items, item)
+	}
+	for _, k := range a.Keys {
+		if !slices.Contains(found, k) {
+			return pageapi.Settings{}, notFound("setting", k)
 		}
 	}
-	return out, nil
-}
-
-func (s settingsGet) Changes(pageapi.SettingsArgs) []plugin.Change {
-	return []plugin.Change{plugin.On[settings.Changed](s.Bus, nil)}
-}
-
-// settings is the settings, the type of each by its key, and the keys of those that hold a secret.
-func (d Deps) settings(ctx context.Context) (snap *v1.SettingsSnapshot, types map[string]v1.SettingType, hidden map[string]bool, err error) {
-	schema, err := answer(d.Settings.GetSchema(ctx, connect.NewRequest(&v1.GetSettingsSchemaRequest{})))
-	if err != nil {
-		return nil, nil, nil, err
-	}
-	types, hidden = map[string]v1.SettingType{}, map[string]bool{}
-	for _, f := range schema.GetFields() {
-		types[f.GetKey()], hidden[f.GetKey()] = f.GetType(), f.GetSecret()
-	}
-	res, err := plain(d.Settings.Get(ctx))
-	if err != nil {
-		return nil, nil, nil, err
-	}
-	return res, types, hidden, nil
-}
-
-// settingsFile is all about the settings but their values.
-type settingsFile struct{ Deps }
-
-func (settingsFile) Normalize(*pageapi.None) error { return nil }
-
-func (s settingsFile) Read(ctx context.Context, _ pageapi.None) (out pageapi.SettingsFileState, err error) {
-	snap, _, hidden, err := s.settings(ctx)
-	if err != nil {
-		return out, err
-	}
-	out = pageapi.SettingsFileState{
-		Path: snap.GetPath(), Revision: int(snap.GetRevision()), LoadError: snap.GetLoadError(), RestartPending: snap.GetRestartPending(),
-	}
+	out.Path, out.LoadError = snap.GetPath(), snap.GetLoadError()
+	out.Issues, out.RestartPending = []pageapi.SettingIssue{}, []string{}
+	out.Groups, out.Pages = []pageapi.SettingGroup{}, []pageapi.SettingPage{}
 	for _, i := range snap.GetIssues() {
+		if !mine(i.GetKey()) {
+			continue
+		}
 		message := withoutLogin(i.GetMessage()) // it quotes a registry's address as it was typed
-		if hidden[i.GetKey()] {
+		if slices.ContainsFunc(schema.GetFields(), func(f *v1.SettingField) bool { return f.GetKey() == i.GetKey() && f.GetSecret() }) {
 			message = "this value is not allowed" // the message can quote it
 		}
 		out.Issues = append(out.Issues, pageapi.SettingIssue{Key: i.GetKey(), Message: message})
 	}
-	return out, nil
-}
-
-func (s settingsFile) Changes(pageapi.None) []plugin.Change {
-	return []plugin.Change{plugin.On[settings.Changed](s.Bus, nil)}
-}
-
-// settingsSchema is what settings there are.
-type settingsSchema struct{ Deps }
-
-func (settingsSchema) Normalize(a *pageapi.SettingsArgs) error { return normalizeKeys(a) }
-
-func (s settingsSchema) Read(ctx context.Context, a pageapi.SettingsArgs) (out pageapi.SettingSchema, err error) {
-	res, err := answer(s.Settings.GetSchema(ctx, connect.NewRequest(&v1.GetSettingsSchemaRequest{})))
-	if err != nil {
-		return out, err
-	}
-	if out.Groups, err = allSameFields[pageapi.SettingGroup](res.GetGroups()); err != nil {
-		return out, err
-	}
-	if out.Pages, err = allSameFields[pageapi.SettingPage](res.GetPages()); err != nil {
-		return out, err
-	}
-	types := map[string]v1.SettingType{}
-	for _, f := range res.GetFields() {
-		types[f.GetKey()] = f.GetType()
-	}
-	missing := slices.Clone(a.Keys)
-	for _, f := range res.GetFields() {
-		if len(a.Keys) > 0 && !slices.Contains(a.Keys, f.GetKey()) {
-			continue
+	for _, k := range snap.GetRestartPending() {
+		if mine(k) {
+			out.RestartPending = append(out.RestartPending, k)
 		}
-		missing = slices.DeleteFunc(missing, func(k string) bool { return k == f.GetKey() })
-		out.Fields = append(out.Fields, settingField(f, types[f.GetDependsOn()]))
 	}
-	if len(missing) > 0 {
-		return pageapi.SettingSchema{}, notFound("setting", missing[0])
+	if len(a.Keys) == 0 {
+		if out.Groups, err = allSameFields[pageapi.SettingGroup](schema.GetGroups()); err != nil {
+			return out, err
+		}
+		if out.Pages, err = allSameFields[pageapi.SettingPage](schema.GetPages()); err != nil {
+			return out, err
+		}
 	}
 	return out, nil
+}
+
+// schemaPace is how often the settings are read again while plugins start: what each setting
+// is, which is long, changes then.
+const schemaPace = time.Second
+
+// A setting's value changes with the file. A keybinding's setting comes with its command, and
+// can be named anew by the plugin; a theme is a value of two settings.
+func (s settingsGet) Changes(pageapi.SettingsArgs) []plugin.Change {
+	return []plugin.Change{
+		plugin.On[settings.Changed](s.Bus, nil),
+		plugin.Paced(schemaPace, plugin.On(s.Bus, installedChanged("")), plugin.On[usertheme.Changed](s.Bus, nil)),
+	}
 }
 
 // settingField is f, which is used with a setting of type switchType or with none.
@@ -185,15 +153,4 @@ func settingField(f *v1.SettingField, switchType v1.SettingType) pageapi.Setting
 	}
 	slices.SortFunc(out.Replaced, func(a, b pageapi.SettingOption) int { return bytes.Compare(a.Value, b.Value) })
 	return out
-}
-
-// schemaPace is how often the schema, which is long, is read again while plugins start.
-const schemaPace = time.Second
-
-// A keybinding's setting comes with its command, and can be named anew by the plugin. A theme
-// is a value of two settings.
-func (s settingsSchema) Changes(pageapi.SettingsArgs) []plugin.Change {
-	return []plugin.Change{plugin.Paced(schemaPace,
-		plugin.On[settings.Changed](s.Bus, nil), plugin.On(s.Bus, installedChanged("")), plugin.On[usertheme.Changed](s.Bus, nil),
-	)}
 }

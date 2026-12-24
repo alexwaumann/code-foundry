@@ -11,7 +11,7 @@ import (
 )
 
 // ViewSettingsPagePrefix starts the ShowView name of the settings page open on one of its
-// pages: "settings.memory" (view.settings --page memory). Plain ViewSettings opens it on
+// pages: "settings.memory" (settings.open --page memory). Plain ViewSettings opens it on
 // the page it shows, General the first time.
 const ViewSettingsPagePrefix = ViewSettings + "."
 
@@ -21,7 +21,7 @@ const ViewSettingsPagePrefix = ViewSettings + "."
 // Plugins and before the schema's later pages (Ember, Advanced).
 var SettingsGUIPages = []string{"plugins", "skills", "memory"}
 
-// settingsPageIDs are the ids view.settings --page takes, in the settings nav's order: the
+// settingsPageIDs are the ids settings.open --page takes, in the settings nav's order: the
 // schema's pages, with each of the GUI's own that the schema lacks right after the GUI page
 // before it (the GUI's settingsPages). Without a schema reader, the GUI's own only.
 func (d ViewDeps) settingsPageIDs(ctx context.Context) ([]string, error) {
@@ -50,7 +50,7 @@ func (d ViewDeps) settingsPageIDs(ctx context.Context) ([]string, error) {
 	return ids, nil
 }
 
-// ViewSettingParam is the ShowView param of view.settings --setting: the key of the row
+// ViewSettingParam is the ShowView param of settings.open --setting: the key of the row
 // the settings page brings into view, on that setting's page.
 const ViewSettingParam = "setting"
 
@@ -72,11 +72,11 @@ func (d ViewDeps) settingPage(ctx context.Context, key string) (string, error) {
 	return "", nil
 }
 
-// settingsCommand is view.settings: the settings page, on one of its pages with --page, or
+// settingsCommand is settings.open: the settings page, on one of its pages with --page, or
 // at one setting's row with --setting.
 func (d ViewDeps) settingsCommand() Command {
 	return Command{
-		Name:  "view.settings",
+		Name:  "settings.open",
 		JSON:  emitJSON,
 		Title: "Settings",
 		Description: "Show the settings page in every app window; --page opens it on one page (memory, plugins, skills, appearance, …), " +

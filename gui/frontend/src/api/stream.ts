@@ -66,6 +66,11 @@ export function isUnreachable(err: unknown): boolean {
 /** A store's sentinel repeats the error code in words; the CLI drops it too (cmd/code-foundry invokeFailed). */
 const SENTINEL_PREFIX = /^(?:failed precondition|invalid argument|not found): /;
 
+/** Whether an error from the host says the daemon was stopped on purpose (internal/client ErrDaemonStopped). */
+export function daemonStopped(error: string | null | undefined): boolean {
+  return !!error?.includes("the daemon was stopped");
+}
+
 export function errorMessage(err: unknown): string {
   if (isUnreachable(err)) return `${DAEMON_UNREACHABLE}.`;
   if (err instanceof ConnectError) return err.rawMessage.replace(SENTINEL_PREFIX, "") || Code[err.code];

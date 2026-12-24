@@ -211,7 +211,7 @@ function NeedsUpdateLine({ p }: { p: Pick<PluginView, "lastError" | "needsUpdate
             type="button"
             className="text-link"
             onClick={() => {
-              startCommandNamed("app.update.check");
+              startCommandNamed("app.update");
             }}
             data-testid="plugin-host-need-update"
           >

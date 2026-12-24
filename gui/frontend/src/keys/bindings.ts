@@ -35,7 +35,7 @@ import { toggleThreadInfo, useCardRoom } from "@/stores/threadInfoOverlay";
 import { useThreadsStore } from "@/stores/threads";
 import { zoomUi } from "@/stores/settings";
 import { renameInSidebar, useUiStore } from "@/stores/ui";
-import { openUpdateDialog, runUpdateAction } from "@/stores/update";
+import { openUpdateDialog } from "@/stores/update";
 import { historyCommand, openThemes, showView, toggleHelp, toggleView } from "@/stores/views";
 import { presentShellCommand, SHELL_PRESENTERS } from "@/shell/keyPresenters";
 import { presentFullscreen } from "@/shell/fullscreen";
@@ -61,7 +61,7 @@ import { digitsJumpToThreads } from "./jumpHold";
 export interface ViewAction {
   chord: string;
   title: string;
-  /** The registry command this chord stands in for, when that command has no keybinding of its own (ui.palette.open: cmd+k opens the palette here), so its button can name the key. */
+  /** The registry command this chord stands in for, when that command has no keybinding of its own (palette.open: cmd+k opens the palette here), so its button can name the key. */
   command?: string;
   run: () => void;
 }
@@ -117,7 +117,7 @@ function zoom(direction: 1 | -1 | null): void {
 }
 
 export const viewActions: readonly ViewAction[] = [
-  { chord: "cmd+k", title: "Command palette", command: "ui.palette.open", run: togglePalette },
+  { chord: "cmd+k", title: "Command palette", command: "palette.open", run: togglePalette },
   { chord: "cmd+b", title: "Toggle sidebar", run: toggleSidebar },
   ...Array.from({ length: 9 }, (_, i) => ({
     chord: `cmd+${String(i + 1)}`,
@@ -259,7 +259,7 @@ function activeThread() {
 }
 
 /** Presenters that also replace the palette's arg prompts when the command is picked there. */
-const paletteSupplied: ReadonlySet<string> = new Set(["thread.new", "thread.new-like", "thread.interrupt", "thread.run-in", "thread.move.open", "thread.snooze", "project.clone", "project.create", "project.github.publish", "workspace.new", "theme.pick"]);
+const paletteSupplied: ReadonlySet<string> = new Set(["thread.new", "thread.new-like", "thread.interrupt", "thread.run-in", "thread.move.open", "thread.snooze", "project.clone", "project.create", "project.github.publish", "workspace.new", "theme.open"]);
 
 /**
  * Commands that share their chords with another (internal/command SharedChords): they run
@@ -377,7 +377,7 @@ function terminalYields(chord: string, code = false): CommandView | undefined {
  * the one before's reason field, as the view action it was did. Only cmd chords that do not move or delete text
  * (a user may rebind these to cmd+arrow).
  */
-const fieldYielded: ReadonlySet<string> = new Set(["view.back", "view.forward", "view.settings", "dictation.toggle", "search.open", "thread.needs.next"]);
+const fieldYielded: ReadonlySet<string> = new Set(["view.back", "view.forward", "settings.open", "dictation.toggle", "search.open", "thread.needs.next"]);
 
 /** A chord that moves or deletes text in a field (cmd+arrows, cmd+backspace, …). */
 function editingChord(chord: string): boolean {
@@ -406,7 +406,7 @@ const modalAlways: ReadonlySet<string> = new Set(["dictation.toggle", "composer.
  * cmd+shift+n steps through the Needs you popups; and cmd+t, whose new terminal takes the
  * keyboard and closes the sheet over it.
  */
-const modalPage: ReadonlySet<string> = new Set(["view.settings", "view.usage", "help.open", "help.open shortcuts", "view.back", "search.open", "thread.needs.next", "terminal.new"]);
+const modalPage: ReadonlySet<string> = new Set(["settings.open", "view.usage", "help.open", "help.open shortcuts", "view.back", "search.open", "thread.needs.next", "terminal.new"]);
 
 /** A modal that is one of the window's pages (a sheet: Settings, Themes, Usage, a Needs you popup; or Help): cmd+k opens the palette over it. */
 export function pageModal(modal: Element): boolean {
@@ -549,14 +549,17 @@ const commandPresenters: Readonly<Record<string, (args?: Readonly<Record<string,
   "workspace.new": () => openNewWorkspaceDialog(),
   // Window-local: only this window opens, without a round trip (the CLI and palette
   // reach every window through UiIntent.ShowView instead).
-  "view.settings": () => toggleView("settings"),
-  // The Usage page: window-local like view.settings, and like it a toggle here (toggleView).
+  "settings.open": () => toggleView("settings"),
+  // The Usage page: window-local like settings.open, and like it a toggle here (toggleView).
   "view.usage": () => toggleView("usage"),
-  // The Themes page, window-local like view.settings, on the slot in use (its slot chips
-  // switch; the palette's slot prompt is skipped). The CLI's theme pick [slot] reaches
-  // every window through ShowView "themes[.slot]".
-  "theme.pick": () => {
-    openThemes();
+  // The Themes page, window-local like settings.open, on the slot given or the one in use (its
+  // slot chips switch; the palette's prompts are skipped). The CLI's theme open [--slot] reaches
+  // every window through ShowView "themes[.slot]". With a theme the daemon runs it: it may
+  // copy a curated theme before the editor opens.
+  "theme.open": (args) => {
+    if (args?.theme) return false;
+    const slot = args?.slot;
+    openThemes(slot === "dark" || slot === "light" ? slot : undefined);
     return true;
   },
   "help.open": () => {
@@ -658,21 +661,17 @@ const commandPresenters: Readonly<Record<string, (args?: Readonly<Record<string,
   "dictation.toggle": () => presentDictationToggle(),
   // Like cmd+k: opens this window's palette without a round trip. Deferred so that
   // picking it inside the palette (which closes after a presenter runs) reopens it.
-  "ui.palette.open": () => {
+  "palette.open": () => {
     queueMicrotask(() => {
       useUiStore.getState().openPalette();
     });
     return true;
   },
-  // Update commands show their progress in the update dialog. daemon.restart has no
-  // presenter: the registry's confirm flow asks (with the live-thread count).
-  "app.update.check": () => {
-    openUpdateDialog({ check: true });
-    return true;
-  },
+  // app.update shows its progress in the update dialog (it checks, then downloads what it
+  // found). app.restart has no presenter: the registry's confirm flow asks (with the
+  // live-thread count).
   "app.update": () => {
-    openUpdateDialog();
-    void runUpdateAction("download");
+    openUpdateDialog({ check: true });
     return true;
   },
 };

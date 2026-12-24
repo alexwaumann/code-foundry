@@ -44,8 +44,9 @@
 // Installed and RestartRequired mean the install on disk is newer than the running
 // daemon: after Install when the restart did not follow, or an install done outside the
 // app (`install.sh`, or `code-foundry update` with no daemon running, then an older
-// daemon started). `app.relaunch` (RequestRelaunch: Installed becomes RestartRequired)
-// and `daemon.restart` remain for doing the two halves of a restart separately. A
+// daemon started). `app.restart --window` (RequestRelaunch: Installed becomes
+// RestartRequired) relaunches the window alone, and `app.restart` with no window there
+// restarts the daemon alone. A
 // daemon that starts with a newer download staged (it crashed or was restarted after
 // downloading) starts in Downloaded.
 package update

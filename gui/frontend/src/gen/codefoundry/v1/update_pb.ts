@@ -340,7 +340,7 @@ export enum UpdateState {
 
   /**
    * As INSTALLED, and the GUI was asked to relaunch; the daemon still runs
-   * current_version until `daemon.restart` (or `app.restart`).
+   * current_version until `app.restart`.
    *
    * @generated from enum value: UPDATE_STATE_RESTART_REQUIRED = 5;
    */
@@ -380,7 +380,7 @@ export const UpdateStateSchema: GenEnum<UpdateState> = /*@__PURE__*/
  * Now") applies a download in one step: Install swaps it into the app directory, then
  * RequestRestart announces RestartRequested on Watch and the daemon exits; GUI hosts
  * relaunch once their Watch stream ends, and the relaunched window auto-starts the
- * installed daemon. `app.relaunch` (Relaunch) and `daemon.restart` restart the two
+ * installed daemon. `app.restart --window` (Relaunch) and `app.restart` restart the two
  * halves separately.
  *
  * Dev builds (version not strict semver) and builds without a release repository do

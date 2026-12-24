@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { componentValues, resolveSlots, type ThemeFile } from "../src/themes/slots";
 import { openApp, resetMock } from "./fixtures";
 
-// The Themes page (theme.pick). The mock starts on the defaults: scheme system (the browser
+// The Themes page (theme.open). The mock starts on the defaults: scheme system (the browser
 // is dark, playwright.config), GitHub Dark and Light. The user's own themes (the Yours
 // section) are e2e/user-themes.spec.ts.
 
@@ -42,7 +42,7 @@ async function openFromPalette(page: Page) {
   await page.keyboard.press("Meta+k");
   const palette = page.getByTestId("palette");
   await expect(palette).toBeVisible();
-  await palette.locator('[data-command="theme.pick"]').click();
+  await palette.locator('[data-command="theme.open"]').click();
   await expect(palette).toHaveCount(0);
   await expect(page$(page)).toBeVisible();
 }
@@ -91,7 +91,7 @@ test("a content focus request under the open page leaves the keyboard in its lis
   await page.getByTestId("composer-input").first().click();
   await page.keyboard.press("Meta+k");
   const palette = page.getByTestId("palette");
-  await palette.locator('[data-command="theme.pick"]').click();
+  await palette.locator('[data-command="theme.open"]').click();
   await expect(page.getByTestId("themes-list")).toBeFocused();
   await page.evaluate(() =>
     (window as unknown as { __cfModule: (p: string) => Promise<{ useUiStore: { setState: (f: (s: { contentFocusSeq: number }) => unknown) => void } }> })

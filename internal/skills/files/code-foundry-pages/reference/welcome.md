@@ -41,7 +41,7 @@ What the page does, so you can answer questions about it:
 - The to-do bubble asks for a page that keeps everything the user does on it between visits:
   when you build it, store every state it has (ticks, text, order) in `cf.storage`.
 - **Step 4**: the dictation switch downloads the model first when it is missing
-  (`dictation.download`), else sets `dictation.enabled`.
+  (`dictation.model.download`), else sets `dictation.enabled`.
 - Progress is kept in the page's storage, so the page remembers what was done.
 
 Change the page only when the user asks for something different, with your file tools, in

@@ -45,13 +45,13 @@ type Command struct {
 	// default wins over a colliding override.
 	KeybindingsYield bool
 	// NoKeybinding marks a command a GUI chord is no use for: a CLI query that prints
-	// (listings, settings.get, daemon.status), a wait, or a verb the CLI uses to drive
-	// the GUI (ui.notify, thread.focus). The settings page offers no keybinding for it,
+	// (listings, settings.get, app.status), a wait, or a verb the CLI uses to drive
+	// the GUI (notification.post --toast, thread.focus). The settings page offers no keybinding for it,
 	// and it may not have default Keybindings. The palette still lists it.
 	NoKeybinding bool
 	// NoPalette marks a command the GUI palette does not list: a query whose only output
 	// is a text toast (listings, thread.get, settings.get), a verb for the model or the
-	// CLI to drive the app (ui.notify, thread.respond, view.open.file), or one whose
+	// CLI to drive the app (notification.post --toast, thread.respond, view.open.file), or one whose
 	// required arg is an opaque id the palette can only take as typed text (a plugin
 	// name, a repo slug and PR number) where a page offers the action on the right row.
 	// The CLI, pages and chords still have it (palette_test.go keeps the list).
@@ -409,7 +409,8 @@ func (c *Command) validate() error {
 		if a.Rest && slices.ContainsFunc(c.Args[i+1:], func(b ArgSpec) bool { return b.Positional }) {
 			return invalid("arg %q takes the rest of the words but is not the last positional arg", a.Name)
 		}
-		if a.Positional && a.Repeatable && slices.ContainsFunc(c.Args[i+1:], func(b ArgSpec) bool { return b.Positional }) {
+		// Repeatable positionals at the end take the words in turn (ArgSpec.Repeatable).
+		if a.Positional && a.Repeatable && slices.ContainsFunc(c.Args[i+1:], func(b ArgSpec) bool { return b.Positional && (!b.Repeatable || b.Type != String || a.Type != String) }) {
 			return invalid("arg %q takes every word left but is not the last positional arg", a.Name)
 		}
 		if seen[a.Name] {

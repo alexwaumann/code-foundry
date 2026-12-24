@@ -58,7 +58,7 @@ describe("the bell", () => {
     expect(screen.getByTestId("notification-bell").getAttribute("aria-label")).toBe("2 notifications");
   });
 
-  it("opens the list in the daemon's order with the count, and Clear all runs notification.clear", async () => {
+  it("opens the list in the daemon's order with the count, and Clear all runs notification.dismiss --all", async () => {
     show(note("n-u", { timeSensitive: true }), note("n-b"), note("n-a"));
     render(<NotificationBell />);
     const pop = await openBell();
@@ -69,7 +69,7 @@ describe("the bell", () => {
     expect(cardOf("n-u").className).toContain("bg-cf-warning-surface");
     expect(cardOf("n-b").dataset.timeSensitive).toBeUndefined();
     fireEvent.click(within(pop).getByTestId("notification-clear"));
-    expect(runCommandForResult).toHaveBeenCalledWith("notification.clear", {}, { inView: true });
+    expect(runCommandForResult).toHaveBeenCalledWith("notification.dismiss", { all: "true" }, { inView: true });
   });
 });
 
@@ -82,7 +82,7 @@ describe("a card", () => {
     expect(tooltipText(within(c).getByTestId("notification-dismiss"))).toBe("Dismiss");
     expect(tooltipText(within(c).getByTestId("notification-snooze"))).toBe("Snooze");
     fireEvent.click(within(c).getByTestId("notification-dismiss"));
-    expect(runCommandForResult).toHaveBeenCalledWith("notification.dismiss", { id: "n-1" }, { inView: true });
+    expect(runCommandForResult).toHaveBeenCalledWith("notification.dismiss", { notification: "n-1" }, { inView: true });
   });
 
   it("Snooze offers the thread snooze's four presets and runs notification.snooze until the picked time", async () => {
@@ -95,8 +95,8 @@ describe("a card", () => {
     const before = Date.now();
     fireEvent.click(presets[0] as HTMLElement);
     await settle();
-    const [name, args, opts] = (runCommandForResult.mock.calls[0] ?? []) as [string?, { id: string; until: string }?, unknown?];
-    expect([name, args?.id, opts]).toEqual(["notification.snooze", "n-1", { inView: true }]);
+    const [name, args, opts] = (runCommandForResult.mock.calls[0] ?? []) as [string?, { notification: string; until: string }?, unknown?];
+    expect([name, args?.notification, opts]).toEqual(["notification.snooze", "n-1", { inView: true }]);
     const until = Date.parse(args?.until ?? "");
     expect(until - before).toBeGreaterThan(3_590_000);
     expect(until - before).toBeLessThan(3_610_000);
@@ -110,7 +110,7 @@ describe("a card", () => {
     expect(buttons.map((b) => b.textContent)).toEqual(["Continue", "Abort", "Open build"]);
     expect(buttons.map((b) => b.dataset.primary)).toEqual(["true", undefined, undefined]);
     fireEvent.click(buttons[2] as HTMLElement);
-    expect(runCommandForResult).toHaveBeenCalledWith("notification.act", { id: "n-1", action: "3" }, expect.objectContaining({ quiet: true }));
+    expect(runCommandForResult).toHaveBeenCalledWith("notification.act", { notification: "n-1", action: "3" }, expect.objectContaining({ quiet: true }));
   });
 
   it("a failed action toasts at level error with the button's name and the reason", async () => {
@@ -170,7 +170,7 @@ describe("when the list shuts", () => {
     render(<NotificationBell />);
     await openBell();
     fireEvent.click(within(cardOf("n-1")).getByTestId("notification-action"));
-    expect(runCommandForResult).toHaveBeenCalledWith("notification.act", { id: "n-1", action: "1" }, expect.objectContaining({ quiet: true }));
+    expect(runCommandForResult).toHaveBeenCalledWith("notification.act", { notification: "n-1", action: "1" }, expect.objectContaining({ quiet: true }));
     expect(isOpen()).toBe(false);
   });
 

@@ -5,7 +5,7 @@ import { EnumEditor } from "./editors";
 
 /**
  * appearance.theme_dark / appearance.theme_light: the enum select, and "Choose…", which
- * opens the Themes page (theme.pick) on this slot to preview the themes first. Closing that
+ * opens the Themes page (theme.open) on this slot to preview the themes first. Closing that
  * page comes back here. No " (default)" after a name: it would not fit beside the button.
  */
 function slotEditor(slot: "dark" | "light"): SettingEditor {

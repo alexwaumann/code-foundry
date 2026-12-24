@@ -1,10 +1,15 @@
 package command_test
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"testing"
 
+	"connectrpc.com/connect"
+
+	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
 	"github.com/alexwaumann/code-foundry/internal/store/layout/layouttest"
@@ -98,4 +103,24 @@ func TestThreadInfo(t *testing.T) {
 			t.Errorf("no thread focused: %v", err)
 		}
 	})
+}
+
+// noSettings is a settings store that is not there.
+type noSettings struct {
+	codefoundryv1connect.UnimplementedSettingsServiceHandler
+}
+
+func (noSettings) Get(context.Context) (*v1.SettingsSnapshot, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, nil)
+}
+
+// valuesSettings is a SettingsBackend whose Get returns fixed values (an older daemon's,
+// or a hand-edited file's).
+type valuesSettings struct {
+	noSettings
+	values map[string]string
+}
+
+func (s valuesSettings) Get(context.Context) (*v1.SettingsSnapshot, error) {
+	return &v1.SettingsSnapshot{Values: s.values}, nil
 }

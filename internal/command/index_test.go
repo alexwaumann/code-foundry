@@ -30,7 +30,7 @@ import (
 //     `help notification post`), with no text steering agents to it.
 //   - The user's own: thread.prompts (their prompt history), thread.regenerate-name (agents
 //     use thread rename), thread.restart, thread.stop-waiting (agents unsubscribe).
-//   - thread.look: a waiting thread is told of it by the line thread.subscribe prints when it
+//   - notification.post --thread: a waiting thread is told of it by the line thread.subscribe prints when it
 //     adds a subscription, the moment it matters; listing it put the guide over its budget.
 //   - The trust in a page (page.trust) and page.get, which shows it: the user's
 //     decision; listing them put the guide over its budget.
@@ -46,10 +46,10 @@ var noIndex = []string{
 	"ember.request.add", "ember.request.get", "ember.request.link", "ember.request.list", "ember.request.messages",
 	"ember.task.versions",
 	"file.export",
-	"notification.act", "notification.clear", "notification.dismiss", "notification.list", "notification.post",
-	"notification.seen", "notification.snooze", "notification.withdraw", "page.find", "page.find.next", "page.find.previous", "page.get", "page.trust",
+	"notification.dismiss", "notification.list", "notification.post",
+	"notification.snooze", "notification.withdraw", "page.find", "page.find.next", "page.find.previous", "page.get", "page.trust",
 	"pane.focus", "pane.fullscreen", "plugin.secrets.delete", "plugin.secrets.list", "pr.goto", "request.answer", "request.list", "space.move", "tab.rename", "tab.reopen",
-	"terminal.cycle", "terminal.quick", "thread.finished.next", "thread.look", "thread.message.cancel", "thread.message.resend",
+	"terminal.cycle", "terminal.quick", "thread.finished.next", "thread.message.cancel", "thread.message.resend",
 	"thread.move.open", "thread.needs.next", "thread.new-like", "thread.prompts",
 	"thread.regenerate-name", "thread.restart", "thread.shell.stop", "thread.snooze.default", "thread.snooze.events", "thread.stop-waiting", "thread.unread", "thread.workspace",
 	"view.thread-diff", "view.thread-info",

@@ -1,6 +1,6 @@
 /**
  * The actions of a theme a thread saved: the thread's theme card and the "<name> applied
- * to dark" toast both offer Undo and Edit (theme.edit, the Themes page's editor on it); a
+ * to dark" toast both offer Undo and Edit (theme.open, the Themes page's editor on it); a
  * card saved without applying offers Apply (theme.set-<scheme>); and the Themes page's Ask
  * the model starts the thread (theme.ask).
  *
@@ -85,7 +85,7 @@ export function themeUndoState(t: ThemeUndoTarget, saved: ThemeFile | null, slot
 /** Runs an Undo: the slot back on the previous theme, or the replaced version back. */
 export async function undoTheme(t: ThemeUndoTarget): Promise<boolean> {
   if (t.previous === t.id) return (await runCommandForResult("theme.restore", { theme: t.id, version: t.version }, { quiet: true })) !== null;
-  return setThemeSlot(t.scheme, t.previous);
+  return setThemeSlot(t.previous);
 }
 
 /**

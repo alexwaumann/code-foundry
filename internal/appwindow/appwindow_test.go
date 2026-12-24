@@ -1,11 +1,11 @@
-package main
+package appwindow
 
 import (
 	"slices"
 	"testing"
 )
 
-func TestGuiBinary(t *testing.T) {
+func TestBinary(t *testing.T) {
 	tests := []struct {
 		name    string
 		exe     string
@@ -44,7 +44,7 @@ func TestGuiBinary(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := guiBinary(tt.exe, func(p string) bool { return slices.Contains(tt.present, p) })
+			got, err := Binary(tt.exe, func(p string) bool { return slices.Contains(tt.present, p) })
 			if tt.want == "" {
 				if err == nil {
 					t.Fatalf("want error, got %s", got)

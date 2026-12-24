@@ -38,8 +38,8 @@ it("says what was learned, and Undo takes it back, the newest first", async () =
   notice?.action?.onClick();
   await settled();
   expect(vi.mocked(runCommandForResult).mock.calls.map(([name, args]) => [name, args])).toEqual([
-    ["dictation.vocabulary.edit", { term: "Wails", spelling: "Whales", misheard: "" }],
-    ["dictation.vocabulary.edit", { term: "kubectl", spelling: "kubectl", misheard: "cube cuttle\ncube control" }],
+    ["dictation.vocabulary.add", { term: "Whales", replaces: "Wails", misheard: "" }],
+    ["dictation.vocabulary.add", { term: "kubectl", replaces: "kubectl", misheard: "cube cuttle\ncube control" }],
     ["dictation.vocabulary.remove", { term: "Kowalczyk" }],
   ]);
 });

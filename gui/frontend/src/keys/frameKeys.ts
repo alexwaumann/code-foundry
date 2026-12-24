@@ -48,7 +48,7 @@ const FRAME_VIEW_CHORDS: ReadonlySet<string> = new Set(
 export const FRAME_COMMANDS: ReadonlySet<string> = new Set([
   "view.back",
   "view.forward",
-  "view.settings",
+  "settings.open",
   "help.open",
   "help.open shortcuts",
   "view.usage",

@@ -91,7 +91,7 @@ describe("arrival toasts", () => {
     deliver(noteEvent([n], ["n-1"]));
     notices()[0]?.buttons?.[1]?.onClick();
     await Promise.resolve();
-    expect(runCommandForResult).toHaveBeenCalledWith("notification.act", { id: "n-1", action: "2" }, expect.objectContaining({ quiet: true }));
+    expect(runCommandForResult).toHaveBeenCalledWith("notification.act", { notification: "n-1", action: "2" }, expect.objectContaining({ quiet: true }));
   });
 
   it("a failed action toasts at level error with the button's name and the reason", async () => {
