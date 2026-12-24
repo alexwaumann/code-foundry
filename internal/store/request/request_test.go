@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -82,7 +84,11 @@ type env struct {
 
 func newEnv(t *testing.T) *env {
 	t.Helper()
-	e := &env{t: t, db: dbtest.Open(t), terminals: terminaltest.New(bus.New()), cwd: t.TempDir()}
+	cwd, err := filepath.EvalSymlinks(t.TempDir()) // as the command resolves a folder before it asks
+	if err != nil {
+		t.Fatal(err)
+	}
+	e := &env{t: t, db: dbtest.Open(t), terminals: terminaltest.New(bus.New()), cwd: cwd}
 	for _, id := range []string{"s-1", "s-2"} {
 		if _, err := e.db.Exec(`INSERT INTO threads (id, worktree_path, created_at, state) VALUES (?, '/w', 0, 0)`, id); err != nil {
 			t.Fatal(err)
@@ -365,6 +371,27 @@ func TestCommandThatCannotStart(t *testing.T) {
 	has(t, "the wake", e.told(1).Title+e.told(1).Body, "failed", "its folder", "not there any more")
 	if len(e.terminals.List(t.Context())) != 0 {
 		t.Error("it ran somewhere else")
+	}
+}
+
+// A thread can put a link in the place of the folder that the user read, between the question
+// and the yes.
+func TestFolderSwappedForALink(t *testing.T) {
+	e := newEnv(t)
+	shown := filepath.Join(e.cwd, "sub")
+	if err := os.Mkdir(shown, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	a := e.run("make clean")
+	a.Run.Cwd = shown
+	r := e.ask(a)
+	if err := errors.Join(os.Remove(shown), os.Symlink(t.TempDir(), shown)); err != nil {
+		t.Fatal(err)
+	}
+	e.answer(r.ID, thread.Decision{Allow: true})
+	has(t, "the wake", e.told(1).Title+e.told(1).Body, "failed", "is a link to", "somewhere else than the user read")
+	if len(e.terminals.List(t.Context())) != 0 {
+		t.Error("it ran in the folder that the link leads to")
 	}
 }
 

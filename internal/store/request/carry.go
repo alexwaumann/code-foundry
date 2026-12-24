@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"time"
 
 	"github.com/alexwaumann/code-foundry/internal/store/terminal"
@@ -63,10 +64,15 @@ func (s *Store) run(x *rec, r Request) {
 	}
 	ctx, cancel := context.WithTimeout(s.ctx, startTimeout)
 	defer cancel()
-	// An empty or missing folder would start it in the home folder, which is not what the
-	// user read.
+	// An empty or missing folder would start it in the home folder, and one that a link took the
+	// place of somewhere else: neither is what the user read. The thread can make such a link in
+	// its own folders. What is left is a race with a swap between here and the start.
 	if fi, err := os.Stat(r.Run.Cwd); err != nil || !fi.IsDir() {
 		s.end(x, called(r, "", fmt.Errorf("its folder %s is not there any more", r.Run.Cwd)))
+		return
+	}
+	if real, err := filepath.EvalSymlinks(r.Run.Cwd); err != nil || real != r.Run.Cwd {
+		s.end(x, called(r, "", fmt.Errorf("its folder %s is a link to %s now, so it would run somewhere else than the user read", r.Run.Cwd, real)))
 		return
 	}
 	var env []string
