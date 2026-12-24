@@ -3,6 +3,7 @@ import { appInfo, onRunCommandMenu, setMenuState } from "@/api/app";
 import { topModal } from "@/lib/modalFocus";
 import { notify } from "@/lib/notify";
 import { isSnoozed } from "@/lib/snooze";
+import { callOf } from "@/api/command";
 import { useCommandsStore } from "@/stores/commands";
 import { contextKey, getUiContext } from "@/stores/context";
 import { canSaveFile, useFileEditStore } from "@/stores/fileEdit";
@@ -28,6 +29,7 @@ function menuContext() {
   const thread = useThreadsStore.getState().byId[ctx.activeThreadId];
   const list = useCommandsStore.getState();
   const current = list.contextKey === contextKey(ctx);
+  // name: a call ("thread.new", "tab.move --edge right"), or a view action of gui/menu.go.
   function action(name: string): (() => void) | null {
     // Zoom changes the whole window. Nothing behind a dialog should run.
     if (name === "view.zoom.in") return ui.zoom < ZOOM_MAX ? () => { zoomUi(1); } : null;
@@ -40,7 +42,7 @@ function menuContext() {
     if (help) return () => { openHelp(name === "help.guide" ? "guide" : "shortcuts"); };
     if (name === "view.sidebar") return toggleSidebar;
 
-    const command = list.commands.find((c) => c.name === name);
+    const command = list.commands.find((c) => callOf(c) === name);
     if (!command || !startableFromWindow(command)) return null;
     // The daemon's list trails a change of focus. Never reuse a previous
     // thread's availability or ask for an id when its tab has gone away.
@@ -62,7 +64,7 @@ export function runMenuCommand(name: string): void {
   const run = context.action(name);
   if (run) run();
   else if (!context.covered) {
-    const title = useCommandsStore.getState().commands.find((c) => c.name === name)?.title ?? name;
+    const title = useCommandsStore.getState().commands.find((c) => callOf(c) === name)?.title ?? name;
     notify({ level: "info", title: `${title} is not available here` });
   }
 }

@@ -15,7 +15,7 @@ import { useViewsStore } from "@/stores/views";
 import { openNeedsPopup, resetNeeds, useNeedsStore } from "@/stores/needs";
 import { setShellMode } from "@/stores/shellView";
 import { EMBER_THREAD, putEmberThread, setEmberEnabled } from "@/test/emberBoard";
-import { chordFires, commandBindings, handleKeyDown, inPalette, installKeybindings, isGlobalChord, nextAttention, openRunInPicker } from "./bindings";
+import { chordFires, commandBindings, handleKeyDown, inPalette, installKeybindings, isGlobalChord, nextAttention, openRunInPicker, startCommandNamed } from "./bindings";
 
 const runCommandForResult = vi.hoisted(() => vi.fn(() => Promise.resolve(null)));
 // The re-list a chord on a stale list waits for: a test sets what it lists.
@@ -207,6 +207,45 @@ describe("keys in the File tab's code editor", () => {
 describe("file.save in the palette", () => {
   it("is listed only over a tab that is editing", () => {
     expect(inPalette(cmd({ name: "file.save" }))).toBe(false);
+  });
+});
+
+describe("a command's rows", () => {
+  const rows = [
+    cmd({ name: "x.go", title: "Go", asks: [] }),
+    cmd({ name: "x.go", call: "x.go left", given: { direction: "left" }, title: "Go Left", asks: [], keybindings: ["cmd+alt+l"] }),
+    cmd({ name: "x.go", call: "x.go --edge right", given: { edge: "right" }, title: "Go to an Edge", asks: ["edge"], keybindings: ["cmd+alt+e"], args: [{ name: "edge", type: "enum", required: false, description: "", enumValues: ["left", "right"], defaultValue: "" }] }),
+  ];
+  const press = (key: string, code: string) => {
+    window.dispatchEvent(new KeyboardEvent("keydown", { key, code, metaKey: true, altKey: true, bubbles: true, cancelable: true }));
+  };
+  beforeEach(() => {
+    runCommandForResult.mockClear();
+    useCommandsStore.setState({ commands: rows, contextKey: contextKey(getUiContext()) });
+  });
+  afterEach(() => {
+    useUiStore.getState().closePalette();
+  });
+
+  it("each runs on its own chord with the args it gives", () => {
+    const off = installKeybindings();
+    press("l", "KeyL");
+    off();
+    expect(runCommandForResult.mock.calls.map((c: unknown[]) => c.slice(0, 2))).toEqual([["x.go", { direction: "left" }]]);
+  });
+
+  it("one that asks opens the palette on it", () => {
+    const off = installKeybindings();
+    press("e", "KeyE");
+    off();
+    expect(runCommandForResult).not.toHaveBeenCalled();
+    expect(useUiStore.getState().palette).toMatchObject({ open: true, commandName: "x.go --edge right" });
+  });
+
+  it("starts by its call", () => {
+    expect(startCommandNamed("x.go left")).toBe(true);
+    expect(startCommandNamed("x.go up")).toBe(false);
+    expect(runCommandForResult).toHaveBeenCalledTimes(1);
   });
 });
 

@@ -1,5 +1,5 @@
 import { defaultFilter } from "cmdk";
-import type { CommandView } from "@/api/command";
+import { callOf, type CommandView } from "@/api/command";
 
 // A title match counts most, the dotted name a little less, the category least: "help"
 // should find "Keyboard Shortcuts and Help" before a loose subsequence through
@@ -10,7 +10,7 @@ const CATEGORY = 0.5;
 
 /** How well a command matches the query: 0 (no match) to 1, weighting title > name > category. */
 export function commandRank(c: CommandView, query: string): number {
-  return Math.max(TITLE * defaultFilter(c.title, query), NAME * defaultFilter(c.name, query), CATEGORY * defaultFilter(c.category, query));
+  return Math.max(TITLE * defaultFilter(c.title, query), NAME * defaultFilter(callOf(c), query), CATEGORY * defaultFilter(c.category, query));
 }
 
 /**

@@ -27,6 +27,8 @@ export interface ManifestCommand {
   title: string;
   description: string;
   args?: ManifestArg[];
+  /** pluginsdk.CommandRow. */
+  rows?: { args: Record<string, string>; title: string; description?: string }[];
   confirm?: string;
   when?: string;
   /** The app's menus that offer it: "thread", "pr". */

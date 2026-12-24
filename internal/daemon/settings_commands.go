@@ -7,20 +7,10 @@ import (
 )
 
 // setSettingsCommands tells the settings store which commands reg holds now: their
-// keybinding fields, and which keybinding overrides name a command. Each command's
-// chords are its defaults, not the overridden ones the registry lists: the store applies
-// the overrides itself, and the registry has them from the last change by the time a
-// plugin's commands come or go.
+// keybinding fields, and which keybinding overrides name a command. The registry has the
+// overrides from the last change by the time a plugin's commands come or go.
 func setSettingsCommands(st *settings.Store, reg *command.Registry) {
-	listed := reg.Declared()
-	cmds := make([]settings.CommandInfo, len(listed))
-	for i, l := range listed {
-		cmds[i] = settings.CommandInfo{
-			Name: l.Name, Title: l.Title, Description: l.Description, Category: l.Category, Keybindings: l.DefaultKeybindings,
-			NoKeybinding: l.NoKeybinding, KeybindingsYield: l.KeybindingsYield,
-		}
-	}
-	st.SetCommands(cmds)
+	st.SetCommands(settings.CommandInfos(reg.Declared()))
 }
 
 // settingsCommandHost is the command registry as the plugin store sees it: whenever a

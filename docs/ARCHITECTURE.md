@@ -143,6 +143,14 @@ checks itself against them.
   registers commands; it does not add a case to a switch. A command calls Go methods of
   `internal/api` with ordinary parameters, so a new action needs no RPC: `proto/` has only what a
   client outside the daemon calls. *Some RPCs that the window calls still do what a command does.*
+- **What a key, a palette row or a menu runs is a call**: a command, with or without arguments.
+  A command declares the calls that the user is offered (`Rows`), each with a title, default keys
+  and a place in the palette, so a direction or an off switch needs no command of its own. A call
+  is named the way it is typed, and there is one spelling of it: `pane.focus left`. That is the
+  key of the user's binding in `settings.toml`, and what the frontend's tables go by.
+- **A name from before 1.0.0 is no command, but it is known** (`internal/command/renamed.go`):
+  calling it fails with the call to make instead. Threads, scripts and skills that have the old
+  name find the new one that way. `cmd/namelint` keeps it out of this repository.
 - **A page operation** (`pluginsdk/pageapi`) is a read, an action or a navigation for pages,
   plugins and scripts, with typed arguments and results. A read can also be watched. The frontend's
   types, the SDK, the mock daemon and `code-foundry data` come from the declaration.

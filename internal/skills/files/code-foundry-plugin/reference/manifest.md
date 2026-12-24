@@ -143,6 +143,29 @@ Each becomes `plugin.<name>.<command>`: a palette entry under the display name, 
 | `timeoutSeconds` | How long one run may take: default 30, at most 600. |
 | `menus` | Optional: also offer it in these menus, under Plugins ▸ and the display name: `thread` (a thread's ⋯, its tab's and its sidebar row's right-click menus) or `pr` (a pull request's ⋯). Each needs an arg with the matching context (`thread`, `pr`), which takes the thread or pull request clicked, and `when` is read for that item: a menu leaves the command out where the clause is false, and shows it where it is not known yet (it says why when picked). |
 | `args` | Below. |
+| `rows` | Optional: offer the command again with some of its arguments given, each time in a palette row of its own. Below. |
+
+Rows (`pluginsdk.CommandRow`). One command with an argument is better than two commands that
+differ in a word, and each row can still have its own key:
+
+```json
+{
+  "name": "runs", "title": "Show Runs",
+  "args": [{ "name": "state", "type": "enum", "enum": ["running", "failed"], "positional": true }],
+  "rows": [{ "args": { "state": "failed" }, "title": "Show Failed Runs" }]
+}
+```
+
+| Field | Rules |
+|---|---|
+| `args` | Required: what the row gives, by name, as strings (`"true"`, `"failed"`), each a value that the arg takes. |
+| `title` | Required, up to 80 characters. |
+| `description` | When the command's does not fit the row. |
+
+The manifest gives no keys. The user sets one in Settings → Keybindings, or with
+`code-foundry settings set "keybindings.plugin.ci.runs failed" cmd+alt+r`: the key's name is
+the call as the CLI takes it, first the words of the positional args, then the flags. A command
+that has rows is asked for its required args only, not for its optional enums.
 
 Args (`pluginsdk.ArgSpec`); values reach the handler as strings in `req.Args`
 (`req.Arg("name")`), defaults applied; an arg neither given nor defaulted is absent.

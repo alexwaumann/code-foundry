@@ -54,6 +54,10 @@ func (m *Manager) commandsFor(name string, mf pluginsdk.Manifest) []command.Comm
 				args[i].ID = argIDs[a.Context]
 			}
 		}
+		var rows []command.Row
+		for _, r := range spec.Rows {
+			rows = append(rows, command.Row{Args: r.Args, Title: r.Title, Description: r.Description})
+		}
 		when, why := m.commandWhen(spec.When)
 		out = append(out, command.Command{
 			When:           when,
@@ -63,6 +67,7 @@ func (m *Manager) commandsFor(name string, mf pluginsdk.Manifest) []command.Comm
 			Description:    spec.Description,
 			Category:       displayName(mf),
 			Args:           args,
+			Rows:           rows,
 			Confirm:        spec.Confirm,
 			Run: func(ctx context.Context, uctx command.Context, a command.Args) (command.Result, error) {
 				return m.runCommand(ctx, name, spec, uctx, a)

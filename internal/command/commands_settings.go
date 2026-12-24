@@ -2,6 +2,7 @@ package command
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os/exec"
 	"reflect"
@@ -101,6 +102,9 @@ func settingsWarnings(snap *v1.SettingsSnapshot, key string) []string {
 	return out
 }
 
+// keybindingSettings starts the key of a keybinding's setting; the call follows (FormatCall).
+const keybindingSettings = "keybindings."
+
 // Views the GUI knows how to show (UiIntent.ShowView.name): the settings page and the
 // help overlay (view.settings and view.help, RegisterView).
 const (
@@ -114,9 +118,10 @@ func RegisterSettings(r *Registry, b SettingsBackend, reveal RevealFunc) error {
 	if reveal == nil {
 		reveal = RevealInFinder
 	}
-	keyArg := ArgSpec{Name: "key", Type: String, Required: true, Positional: true, Description: `Setting key, e.g. "appearance.font_size"`}
+	keyArg := ArgSpec{Name: "key", Type: String, Required: true, Positional: true, Description: `Setting key, e.g. "appearance.font_size", or "keybindings.tab.close" for the chord of a command`}
 	// field looks a key up in the schema so typos are reported as such.
-	// field is key's field ("" for none) and the schema it is in.
+	// field is key's field ("" for none) and the schema it is in. A keybinding's key may spell
+	// its call in another way than the field does.
 	field := func(ctx context.Context, key string) (*v1.SettingField, *v1.GetSettingsSchemaResponse, error) {
 		res, err := b.GetSchema(ctx, connect.NewRequest(&v1.GetSettingsSchemaRequest{}))
 		if err != nil {
@@ -124,6 +129,13 @@ func RegisterSettings(r *Registry, b SettingsBackend, reveal RevealFunc) error {
 		}
 		fields := res.Msg.GetFields()
 		i := slices.IndexFunc(fields, func(f *v1.SettingField) bool { return f.GetKey() == key })
+		if call, ok := strings.CutPrefix(key, keybindingSettings); ok && i < 0 {
+			if why := WhyGone(call); why != "" {
+				return nil, res.Msg, InvalidArg("key", "%s", why)
+			}
+			same := keybindingSettings + r.sameCall(call)
+			i = slices.IndexFunc(fields, func(f *v1.SettingField) bool { return f.GetKey() == same })
+		}
 		if key != "" && i < 0 {
 			return nil, res.Msg, InvalidArg("key", "unknown setting %q (run `code-foundry settings get` to list them)", key)
 		}
@@ -153,11 +165,15 @@ func RegisterSettings(r *Registry, b SettingsBackend, reveal RevealFunc) error {
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 				keys := slices.DeleteFunc(strings.Split(a.String("keys"), "\n"), func(k string) bool { return strings.TrimSpace(k) == "" })
 				var f *v1.SettingField
-				for _, k := range keys {
+				for i, k := range keys {
 					var err error
 					if f, _, err = field(ctx, k); err != nil {
-						return Result{}, InvalidArg("keys", "unknown setting %q (run `code-foundry settings get` to list them)", k)
+						if bad, ok := errors.AsType[*ArgError](err); ok {
+							bad.Arg = "keys"
+						}
+						return Result{}, err
 					}
+					keys[i] = f.GetKey()
 				}
 				res, err := b.Get(ctx)
 				if err != nil {
@@ -201,11 +217,11 @@ func RegisterSettings(r *Registry, b SettingsBackend, reveal RevealFunc) error {
 			Args: []ArgSpec{keyArg, {Name: "value", Type: String, Required: true, Positional: true, AllowEmpty: true,
 				Description: `New value (bool: true/false; list: its items with commas between them, "" for an empty list; keybinding: a chord such as "cmd+shift+n", or "none")`}},
 			Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
-				key := a.String("key")
-				f, schema, err := field(ctx, key)
+				f, schema, err := field(ctx, a.String("key"))
 				if err != nil {
 					return Result{}, err
 				}
+				key := f.GetKey()
 				if err := settingChange(uctx, f, schema.GetPages()); err != nil {
 					return Result{}, err
 				}
@@ -231,11 +247,11 @@ func RegisterSettings(r *Registry, b SettingsBackend, reveal RevealFunc) error {
 			NoKeybinding: true,
 			Args:         []ArgSpec{keyArg},
 			Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
-				key := a.String("key")
-				f, schema, err := field(ctx, key)
+				f, schema, err := field(ctx, a.String("key"))
 				if err != nil {
 					return Result{}, err
 				}
+				key := f.GetKey()
 				if err := settingChange(uctx, f, schema.GetPages()); err != nil {
 					return Result{}, err
 				}

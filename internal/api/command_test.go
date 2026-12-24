@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
@@ -155,6 +156,29 @@ func TestCommandList(t *testing.T) {
 	// A description with its own default is not given the context's as well.
 	if p := cmds[0].GetArgs()[1]; p.GetDescription() != "Project (default: all)" {
 		t.Errorf("description = %q, want its own default only", p.GetDescription())
+	}
+}
+
+// A row goes over with its call and what it gives: the GUI's keys, palette and menus read it.
+func TestCommandListHasRows(t *testing.T) {
+	reg := command.NewRegistry()
+	if err := reg.Register(command.Command{
+		Name: "x.go", Title: "Go", Category: "X",
+		Args: []command.ArgSpec{{Name: "edge", Type: command.Enum, Enum: []string{"left", "right"}, Positional: true}},
+		Rows: []command.Row{{Args: map[string]string{"edge": "left"}, Title: "Go Left", Keybindings: []string{"cmd+l"}, NoPalette: true, Ask: []string{"edge"}}},
+		Run: func(context.Context, command.Context, command.Args) (command.Result, error) {
+			return command.Result{}, nil
+		},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	res, err := NewCommand(reg).List(context.Background(), connect.NewRequest(&v1.ListCommandsRequest{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := &v1.CommandRow{Call: "x.go left", Args: map[string]string{"edge": "left"}, Title: "Go Left", Category: "X", Keybindings: []string{"cmd+l"}, Available: true, NoPalette: true, Ask: []string{"edge"}}
+	if rows := res.Msg.GetCommands()[0].GetRows(); len(rows) != 1 || !proto.Equal(rows[0], want) {
+		t.Errorf("rows = %v, want %v", rows, want)
 	}
 }
 

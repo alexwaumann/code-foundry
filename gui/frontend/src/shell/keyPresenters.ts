@@ -137,7 +137,7 @@ function stepTab(step: 1 | -1): void {
 
 const DIRECTIONS: readonly Direction[] = ["left", "down", "up", "right"];
 
-/** command name -> what it does in the shell window. Each returns true: it was presented. */
+/** A call -> what it does in the shell window. Each returns true: it was presented. */
 export const SHELL_PRESENTERS: Readonly<Record<string, () => void>> = {
   "tab.close": () => {
     const tab = focusedTab(useLayoutStore.getState());
@@ -194,11 +194,11 @@ export const SHELL_PRESENTERS: Readonly<Record<string, () => void>> = {
 };
 
 /**
- * Presents a command of the key table in the shell window: true when it did. Undefined for a
- * command it has nothing for, or one started with args of the caller's own (it is invoked as it is).
+ * Presents a call of the key table in the shell window: true when it did. Undefined for a
+ * call it has nothing for, or one started with more args of the caller's own (it is invoked as it is).
  */
-export function presentShellCommand(name: string, args?: Readonly<Record<string, string>>): boolean | undefined {
-  const present = SHELL_PRESENTERS[name];
+export function presentShellCommand(call: string, args?: Readonly<Record<string, string>>): boolean | undefined {
+  const present = SHELL_PRESENTERS[call];
   if (!present || (args && Object.keys(args).length > 0)) return undefined;
   present();
   return true;

@@ -128,7 +128,7 @@ beforeEach(() => {
   listCommands.mockReset();
   listCommands.mockResolvedValue(commands);
   missingCommand.mockReset();
-  missingCommand.mockResolvedValue("");
+  missingCommand.mockResolvedValue({ why: "", renamed: false });
   fileStore.values.clear();
   fileStore.sets = [];
   fileStore.reads = [];
@@ -321,13 +321,22 @@ describe("bridge host", () => {
   });
 
   it("answers a command of a plugin that does not run with what the daemon says it needs", async () => {
-    missingCommand.mockImplementation((name: string) => Promise.resolve(name === "plugin.hello.open-run" ? "Hello is disabled: enable it in Settings → Plugins" : ""));
+    missingCommand.mockImplementation((name: string) => Promise.resolve({ why: name === "plugin.hello.open-run" ? "Hello is disabled: enable it in Settings → Plugins" : "", renamed: false }));
     const { h, posts } = host();
     h.receive(run("a", "plugin.hello.open-run"));
     await vi.waitFor(() => {
       expect(posts.at(-1)).toMatchObject({ type: "cf:result", id: "a", result: { ok: false, code: "unavailable", error: "Hello is disabled: enable it in Settings → Plugins" } });
     });
     expect(invokeCommand).not.toHaveBeenCalled();
+  });
+
+  it("answers a name from before 1.0.0 with the call to make instead", async () => {
+    missingCommand.mockResolvedValue({ why: "`old.left` is now `x.go left`", renamed: true });
+    const { h, posts } = host();
+    h.receive(run("a", "old.left"));
+    await vi.waitFor(() => {
+      expect(posts.at(-1)).toMatchObject({ type: "cf:result", id: "a", result: { ok: false, code: "invalid", error: "`old.left` is now `x.go left`" } });
+    });
   });
 
   it("leaves a name to the daemon when the commands could not be listed", async () => {

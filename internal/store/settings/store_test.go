@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/alexwaumann/code-foundry/internal/bus"
+	"github.com/alexwaumann/code-foundry/internal/command"
 )
 
 func openTest(t *testing.T, initial string) (*Store, *bus.Bus, string) {
@@ -150,7 +151,7 @@ func TestUpdateRejects(t *testing.T) {
 		// titles: change their wording there too.
 		{"reserved chord", map[string]string{KeybindingKey("thread.new"): "cmd+b"},
 			[]Issue{{"keybindings.thread.new", "cmd+b is reserved by the app"}}},
-		{"keybinding for an unknown command", map[string]string{KeybindingKey("x.y"): "cmd+j"}, []Issue{{"keybindings.x.y", "unknown setting"}}},
+		{"keybinding for an unknown command", map[string]string{KeybindingKey("x.y"): "cmd+j"}, []Issue{{"keybindings.x.y", `unknown command "x.y"`}}},
 		{"collision", map[string]string{KeybindingKey("project.refresh"): "cmd+n"},
 			[]Issue{{"keybindings.project.refresh", "cmd+n is already bound to thread.new"}}},
 	}
@@ -410,5 +411,39 @@ func TestUpdateBackdropChoice(t *testing.T) {
 				t.Fatalf("err = %v, want issues %v", err, tt.want)
 			}
 		})
+	}
+}
+
+// A row has a keybinding of its own, by its call. Any spelling of the call is read, and the one
+// spelling is written.
+func TestRowKeybindings(t *testing.T) {
+	s, _, path := openTest(t, "[keybindings]\n\"pane.go --side left\" = \"cmd+j\"\n\"pane.go right\" = \"none\"\n\"pane.go up\" = \"cmd+u\"\n")
+	args := []command.ArgSpec{{Name: "side", Type: command.Enum, Enum: []string{"left", "right"}, Positional: true}}
+	call := func(name, title string, chords ...string) CommandInfo {
+		return CommandInfo{Name: name, Title: title, Category: "Layout", Keybindings: chords, Args: args, NoKeybinding: name == "pane.go"}
+	}
+	s.SetCommands([]CommandInfo{call("pane.go", "Go"), call("pane.go left", "Go Left", "cmd+alt+l"), call("pane.go right", "Go Right", "cmd+alt+r")})
+	snap := s.Snapshot()
+	if got := snap.Settings.Keybindings; got["pane.go left"] != "cmd+j" || got["pane.go right"] != "none" {
+		t.Errorf("keybindings = %v", got)
+	}
+	want := []Issue{{"keybindings.pane.go up", `"pane.go up" cannot have a keybinding: want one of "pane.go left", "pane.go right"`}}
+	if !slices.Equal(snap.Issues, want) {
+		t.Errorf("issues = %v, want %v", snap.Issues, want)
+	}
+	if _, err := s.Update(context.Background(), map[string]string{KeybindingKey("pane.go --side=right"): "cmd+k"}); err == nil {
+		t.Error("a reserved chord was taken")
+	}
+	if _, err := s.Update(context.Background(), map[string]string{KeybindingKey("pane.go --side=right"): "cmd+y"}); err != nil {
+		t.Fatal(err)
+	}
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, line := range []string{`"pane.go left" = "cmd+j"`, `"pane.go right" = "cmd+y"`} {
+		if !strings.Contains(string(b), line) {
+			t.Errorf("the file has no line %s:\n%s", line, b)
+		}
 	}
 }

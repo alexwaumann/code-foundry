@@ -42,7 +42,7 @@ const liveArgs: Readonly<Record<string, LiveArg>> = {
   "theme.delete": { arg: "theme", choices: ownThemes },
 };
 
-/** The arg of this command the palette asks for from a live list, if any. */
+/** The arg of this command (its callOf) the palette asks for from a live list, if any. */
 export function liveArgOf(command: string): string | undefined {
   return liveArgs[command]?.arg;
 }

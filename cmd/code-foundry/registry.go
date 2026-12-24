@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -222,7 +223,8 @@ func (u *unknownCommand) Error() string {
 
 // unknown reports an unknownCommand, and passes any other error on. The daemon may know
 // why the command is not there (a plugin's that is disabled or needs an update: what to do,
-// exit 1), else the name is a mistake (exit 2).
+// exit 1), else the name is a mistake (exit 2), such as one from before 1.0.0, which has
+// another one now.
 func (cl *cli) unknown(ctx context.Context, c *client.Client, err error) error {
 	var u *unknownCommand
 	if !errors.As(err, &u) {
@@ -231,6 +233,9 @@ func (cl *cli) unknown(ctx context.Context, c *client.Client, err error) error {
 	// The words after a command's name are its arguments, so the longest name that is known
 	// says why.
 	for n := len(u.words); n > 0; n-- {
+		if why := command.WhyGone(strings.Join(u.words[:n], ".")); why != "" {
+			return cl.failedAt(pageapi.Invalid, why)
+		}
 		if why, werr := c.MissingCommand(ctx, strings.Join(u.words[:n], ".")); werr == nil && why != "" {
 			return cl.failedAt(pageapi.Unavailable, why)
 		}
@@ -332,7 +337,7 @@ func (cl *cli) runRegistry(ctx context.Context, args []string) error {
 	}
 	if err != nil {
 		cl.asJSON = typed
-		cl.badFlag(cmd.GetName())
+		cl.badFlag(cmd.GetName(), err)
 		return err
 	}
 	if name, ok := programExits[cmd.GetName()]; ok && name != "" {
@@ -493,10 +498,20 @@ func contextDefault(desc string) string {
 
 // badFlag follows the flag package's one-line error ("flag provided but not defined:
 // -x") with where to look, instead of the whole help: a text that starts with "-" (a
-// report's summary) is the usual cause, and "--" before it makes it a word.
-func (cl *cli) badFlag(name string) {
+// report's summary) is the usual cause, and "--" before it makes it a word. A flag that has
+// another name since 1.0.0 is answered with that.
+func (cl *cli) badFlag(name string, err error) {
+	if m := undefinedFlag.FindStringSubmatch(err.Error()); m != nil {
+		if why := command.WhyGone(name + " --" + m[1]); why != "" {
+			fmt.Fprintln(cl.stderr, why)
+			return
+		}
+	}
 	fmt.Fprintf(cl.stderr, "Run `code-foundry help %s` for usage; a value that starts with - goes after --.\n", name)
 }
+
+// undefinedFlag is the flag package's error for a flag that a command does not have.
+var undefinedFlag = regexp.MustCompile(`flag provided but not defined: --?(\S+)`)
 
 // invokeFailed reports a failed Invoke. A usage mistake (InvalidArgument: a bad or
 // missing arg, a context-bound arg with no default) exits 2 with a pointer to help. A

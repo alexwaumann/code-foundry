@@ -1,0 +1,115 @@
+// Command namelint finds the names that commands had before 1.0.0 wherever the repository still
+// has one: the frontend and its mock, the skills and guides, the docs, the plugins, the e2e tests,
+// the scripts. `make go-lint` runs it, from the repository's root. It prints a line for each, with
+// the call to write instead (command.WhyGone), and exits with 1. A place that has to name the old
+// one is listed in kept, with the reason.
+package main
+
+import (
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+
+	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/command"
+	"github.com/alexwaumann/code-foundry/internal/command/all"
+)
+
+// kept are the files, and the directories (with a "/" after them), that name old commands on
+// purpose.
+var kept = map[string]string{
+	"internal/command/renamed.go":            "the table itself",
+	"internal/command/all/testdata/":         "the names of 0.x",
+	"gui/frontend/mock/gen/renamed.json":     "generated from the table",
+	"docs/PLUGIN-ACTIONS.md":                 "the list says what each new name replaces",
+	"docs/PLUGIN-INTERNAL.md":                "the list says what each new name replaces",
+	"docs/PLUGIN-VIEWS.md":                   "the decisions that led to the new names",
+	"CHANGELOG.md":                           "what was released had the old names",
+	"internal/store/settings/rename.go":      "the keys of 0.x are translated there",
+	"internal/store/settings/rename_test.go": "the keys of 0.x are translated there",
+	"cmd/namelint/":                          "the lint's own examples",
+}
+
+func main() {
+	current, err := currentNames()
+	if err != nil {
+		fail(err)
+	}
+	old := map[string]string{}
+	for _, name := range command.OldNames() {
+		old[name] = command.WhyGone(name)
+	}
+	found, err := lint(".", newFinder(old, current))
+	if err != nil {
+		fail(err)
+	}
+	for _, line := range found {
+		fmt.Println(line)
+	}
+	if len(found) > 0 {
+		os.Exit(1)
+	}
+}
+
+func fail(err error) {
+	fmt.Fprintln(os.Stderr, "namelint:", err)
+	os.Exit(1)
+}
+
+// noWindows is an Emitter nothing listens to: the names are only read.
+type noWindows struct{}
+
+func (noWindows) Emit(*v1.UiIntent) int { return 0 }
+func (noWindows) Windows() int          { return 0 }
+
+func currentNames() ([]string, error) {
+	reg := command.NewRegistry()
+	if err := all.Register(reg, all.Deps{Emitter: noWindows{}}); err != nil {
+		return nil, err
+	}
+	var names []string
+	for _, c := range reg.Declared() {
+		names = append(names, c.Name)
+	}
+	return names, nil
+}
+
+// lint reads every file at root that git has or would add.
+func lint(root string, f *finder) ([]string, error) {
+	cmd := exec.Command("git", "ls-files", "-z", "--cached", "--others", "--exclude-standard")
+	cmd.Dir = root
+	list, err := cmd.Output()
+	if err != nil {
+		return nil, fmt.Errorf("git ls-files: %w", err)
+	}
+	var out []string
+	for name := range strings.SplitSeq(strings.TrimRight(string(list), "\x00"), "\x00") {
+		if isKept(name) {
+			continue
+		}
+		at := filepath.Join(root, filepath.FromSlash(name))
+		// A deleted file is still listed, and a link or a submodule has no text of its own.
+		if info, err := os.Lstat(at); errors.Is(err, fs.ErrNotExist) || err == nil && !info.Mode().IsRegular() {
+			continue
+		}
+		text, err := os.ReadFile(at)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, f.find(name, string(text))...)
+	}
+	return out, nil
+}
+
+func isKept(name string) bool {
+	for k := range kept {
+		if name == k || strings.HasSuffix(k, "/") && strings.HasPrefix(name, k) {
+			return true
+		}
+	}
+	return false
+}

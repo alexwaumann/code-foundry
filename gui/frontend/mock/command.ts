@@ -4,7 +4,7 @@
  * what the mock does with it.
  */
 import type { ArgType, UiContext } from "../src/gen/codefoundry/v1/command_pb";
-import { daemonCommand, enumFollowsState, titleFollowsState, type DeclaredCommand } from "./gen";
+import { daemonCommand, declaredCommand, enumFollowsState, titleFollowsState, type DeclaredCommand } from "./gen";
 import type { InvokeOut } from "./gitops";
 
 export interface ArgDef {
@@ -32,13 +32,35 @@ export interface ArgDef {
   contextBound?: boolean;
 }
 
+/** command.Row: one more call of a command, with a title, chords and a palette row of its own. */
+export interface RowDef {
+  /** The call as a person writes it (mock/call.ts). */
+  call: string;
+  args: Record<string, string>;
+  title: string;
+  description: string;
+  category: string;
+  keybindings: string[];
+  noPalette?: boolean;
+  noKeybinding?: boolean;
+  keybindingsYield?: boolean;
+  ask?: string[];
+  /** Row.When: unset, wherever the command is available. */
+  when?: (ctx: UiContext | undefined) => boolean;
+}
+
 export interface CmdDef {
   name: string;
   title: string;
   category: string;
   description: string;
   keybindings: string[];
+  /** Command.NoKeybinding and KeybindingsYield. */
+  noKeybinding?: boolean;
+  keybindingsYield?: boolean;
   args: ArgDef[];
+  /** Command.Rows. A daemon command's are the daemon's, but for what follows state. */
+  rows?: RowDef[];
   /**
    * Command.WhyUnavailable: why `when` is false, added to the refusal ("" adds nothing). It
    * sees the context `when` saw.
@@ -86,12 +108,29 @@ export function asDaemonDeclares(cmd: CmdDef): CmdDef {
   const d = daemonCommand(cmd.name);
   if (!d) return cmd;
   const own = new Map(cmd.args.map((a) => [a.name, a]));
+  const decl = declaredCommand(cmd.name);
+  const ownRow = new Map(cmd.rows?.map((r) => [r.call, r]));
   return {
     ...cmd,
     title: titleFollowsState(d.name) ? cmd.title : d.title,
     description: d.description,
     category: d.category,
     keybindings: [...d.keybindings],
+    noKeybinding: decl?.noKeybinding,
+    keybindingsYield: decl?.keybindingsYield,
+    rows: d.rows.map((r) => ({
+      call: r.call,
+      args: { ...r.args },
+      title: ownRow.get(r.call)?.title || r.title,
+      description: r.description,
+      category: r.category,
+      keybindings: [...r.keybindings],
+      noPalette: r.noPalette,
+      ask: [...r.ask],
+      noKeybinding: decl?.rows?.[r.call]?.noKeybinding,
+      keybindingsYield: decl?.rows?.[r.call]?.keybindingsYield,
+      when: ownRow.get(r.call)?.when,
+    })),
     readOnly: d.readOnly,
     noPalette: d.noPalette,
     noIndex: d.noIndex,
@@ -113,6 +152,11 @@ export function asDaemonDeclares(cmd: CmdDef): CmdDef {
       contextBound: a.contextBound,
     })),
   };
+}
+
+/** settings.CommandInfos: the command and its rows, each with its own keybinding. */
+export function callsOf(cmd: CmdDef): Omit<RowDef, "args" | "ask" | "when">[] {
+  return [{ ...cmd, call: cmd.name }, ...(cmd.rows ?? [])];
 }
 
 /** Registry.List's order: category, title, name, compared as Go compares strings. */
@@ -140,6 +184,8 @@ export interface VerbBehaviour extends Pick<CmdDef, "whyUnavailable" | "confirm"
   enums?: Record<string, { values?: () => string[]; miss?: (value: string) => string }>;
   /** Command.When: unset, always available. */
   when?: CommandEntry["when"];
+  /** What a row computes when asked (Row.When, Row.DynamicTitle), by its call. */
+  rows?: Record<string, { when?: CommandEntry["when"]; title?: string }>;
   run: CommandEntry["run"];
 }
 
@@ -150,8 +196,9 @@ export interface VerbBehaviour extends Pick<CmdDef, "whyUnavailable" | "confirm"
  */
 export function verb(name: string, behaviour: VerbBehaviour): CommandEntry {
   if (!daemonCommand(name)) throw new Error(`${name} is not a command the daemon registers (mock/gen/commands.json; make mockgen)`);
-  const { when, run, enums, ...rest } = behaviour;
+  const { when, run, enums, rows, ...rest } = behaviour;
   // asDaemonDeclares keeps an own arg only for what the daemon computes: its choices and its miss.
   const args = Object.entries(enums ?? {}).map(([arg, e]) => ({ name: arg, type: 0 as ArgType, required: false, description: "", enumValues: e.values?.(), enumMiss: e.miss }));
-  return { cmd: asDaemonDeclares({ name, title: "", category: "", description: "", keybindings: [], args, ...rest }), when: when ?? (() => true), run };
+  const ownRows = Object.entries(rows ?? {}).map(([call, r]) => ({ call, args: {}, description: "", category: "", keybindings: [], title: r.title ?? "", when: r.when }));
+  return { cmd: asDaemonDeclares({ name, title: "", category: "", description: "", keybindings: [], args, rows: ownRows, ...rest }), when: when ?? (() => true), run };
 }

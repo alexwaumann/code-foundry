@@ -18,6 +18,7 @@ import (
 	"golang.org/x/sys/unix"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
@@ -243,42 +244,51 @@ func takesValue(fs *flag.FlagSet, tok string) bool {
 	return !ok || !b.IsBoolFlag()
 }
 
-// assignPositionals gives each word to the next positional arg not already set by its
-// flag, in declaration order; a repeatable one takes every word left, after what its flag
-// set. Words left over are an error, which names the id flag they were probably meant for
-// (idFlagHint).
+// assignPositionals gives each word to the positional arg it is for (command.TakesWord: the next
+// one not already set by its flag, but a direction and not an id for `pane focus left`); a
+// repeatable one takes every word left, after what its flag set. Words left over are an error,
+// which names the id flag they were probably meant for (idFlagHint).
 func (cl *cli) assignPositionals(fs *flag.FlagSet, flags []*argFlag, words []string) error {
 	var took []*argFlag // the positionals given a word
-	for _, f := range flags {
-		if len(words) == 0 {
-			return nil
+	for len(words) > 0 {
+		at := command.TakesWord(positionalWords(flags), words[0])
+		if at < 0 {
+			break
 		}
-		if f.spec.GetPositional() && f.spec.GetRepeatable() {
+		f := flags[at]
+		took = append(took, f)
+		if f.spec.GetRepeatable() {
 			for _, w := range words {
 				if err := f.Set(w); err != nil {
 					fmt.Fprintf(cl.stderr, "%s: %v\n", fs.Name(), err)
 					return saidUsage(err.Error())
 				}
 			}
-			words = nil
-			took = append(took, f)
-			continue
+			return nil
 		}
-		if f.spec.GetPositional() && !f.set {
-			n := 1
-			if f.spec.GetRest() {
-				n = len(words) // the last positional: every word left, joined by spaces
-			}
-			_ = f.Set(strings.Join(words[:n], " "))
-			words = words[n:]
-			took = append(took, f)
+		n := 1
+		if f.spec.GetRest() {
+			n = len(words) // the last positional: every word left, joined by spaces
 		}
+		_ = f.Set(strings.Join(words[:n], " "))
+		words = words[n:]
 	}
 	if len(words) > 0 {
 		hint := cmp.Or(switchHint(flags, words), enumFlagHint(flags, words), idFlagHint(flags, took, words))
 		return cl.strayArgs(fs, words, hint)
 	}
 	return nil
+}
+
+func positionalWords(flags []*argFlag) []command.PositionalWord {
+	out := make([]command.PositionalWord, len(flags))
+	for i, f := range flags {
+		out[i] = command.PositionalWord{
+			Positional: f.spec.GetPositional(), Given: f.set && !f.spec.GetRepeatable(),
+			ID: f.spec.GetId(), Choices: f.spec.GetEnumValues(),
+		}
+	}
+	return out
 }
 
 // switchHint names the unset yes/no flag a stray word is the name of: `thread

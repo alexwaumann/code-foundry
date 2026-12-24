@@ -310,7 +310,7 @@
  *   POST /__mock/ember?enabled=true&live=true     (the same, Ember added on a turn with a message queued: mock/emberChat.ts scriptEmberLive)
  *   POST /__mock/ember/deliver?task=t-…[&text=…]  (its worker's wake and Ember's reply naming the task: its card arrives there)
  */
-import { declaredCommand } from "./gen";
+import { declaredCommand, RENAMED } from "./gen";
 import { internalRefusal } from "./invoke";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { Code, ConnectError, cors as connectCors, type ConnectRouter } from "@connectrpc/connect";
@@ -656,8 +656,12 @@ function routes(base: ConnectRouter): void {
 
   router.service(CommandService, areaService(CommandService, world, {
     list: (req) => ({ commands: world.listCommands(req.context, req.includeUnavailable) }),
-    // Registry.WhyAbsent: a name the list has (a registered command) is not absent.
-    missing: (req) => ({ reason: internalRefusal(req.name, declaredCommand(req.name)) ?? (world.listCommands(undefined, true).some((c) => c.name === req.name) ? "" : world.plugins.whyAbsent(req.name)) }),
+    // Registry.WhyAbsent: a name the list has (a registered command) is not absent. Then command.WhyGone.
+    missing: (req) => {
+      const reason = internalRefusal(req.name, declaredCommand(req.name)) ?? (world.listCommands(undefined, true).some((c) => c.name === req.name) ? "" : world.plugins.whyAbsent(req.name));
+      const renamed = reason ? "" : (RENAMED[req.name] ?? "");
+      return { reason: reason || renamed, renamed: renamed !== "" };
+    },
     // Git operations resolve when the fake op finishes (mock/gitops.ts), like the daemon.
     invoke: async (req, ctx) => {
       // An untrusted page runs nothing, as the daemon's Invoke: before any command.

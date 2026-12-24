@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { notify } from "@/lib/notify";
 import { threadBatch, type ThreadBatch } from "@/lib/threadBatch";
-import { confirmationOf, confirmButtonLabel, invokeCommand, listCommands, type CommandView, type InvokeResultView, type UiContextView } from "@/api/command";
+import { callOf, confirmationOf, confirmButtonLabel, invokeCommand, listCommands, type CommandView, type InvokeResultView, type UiContextView } from "@/api/command";
 import { invalidateOnTransportError } from "@/api/endpoint";
 import { isGitOpFailure, isGitOpResult } from "@/api/gitops";
 import { errorMessage, isAbort } from "@/api/stream";
@@ -18,7 +18,7 @@ import { useUiStore } from "./ui";
 
 interface CommandsState {
   /**
-   * Every command, with `available` for `contextKey`'s context, as returned by
+   * Every command, each followed by its rows, with `available` for `contextKey`'s context, as returned by
    * CommandService.List (include_unavailable). Consumers filter: see isStartable in
    * keys/bindings.ts.
    */
@@ -35,9 +35,24 @@ export const useCommandsStore = create<CommandsState>()(() => ({
   error: null,
 }));
 
-/** A command's first chord as the user bound it; "" when none. */
-export function useCommandChord(name: string): string {
-  return useCommandsStore((s) => s.commands.find((c) => c.name === name)?.keybindings[0] ?? "");
+/** The first chord of a command, or of a row by its call ("pane.focus left"), as the user bound it; "" when none. */
+export function useCommandChord(call: string): string {
+  return useCommandsStore((s) => s.commands.find((c) => callOf(c) === call)?.keybindings[0] ?? "");
+}
+
+/** The title of a call: of the row that says most about its args, else the command's (command.Command titleFor). */
+export function commandTitle(name: string, args: Readonly<Record<string, string>> = {}): string {
+  let title = name;
+  let most = -1;
+  for (const c of useCommandsStore.getState().commands) {
+    if (c.name !== name) continue;
+    const given = Object.entries(c.given ?? {});
+    if (given.length > most && given.every(([k, v]) => args[k] === v)) {
+      title = c.title;
+      most = given.length;
+    }
+  }
+  return title;
 }
 
 /** The chord the user bound to dictation.toggle; "" when none, which is the default. */
@@ -137,7 +152,7 @@ export async function invokeConfirmed(
       if (!confirm || stage >= MAX_CONFIRM_STAGES) throw err;
       // A second stage applies only to the command invoked (not one plugin.act ran for it).
       if (confirm.args && confirm.command !== name) throw err;
-      const title = confirm.title || (useCommandsStore.getState().commands.find((c) => c.name === name)?.title ?? name);
+      const title = confirm.title || commandTitle(name, args);
       const ask = opts.ask ?? (confirm.args ? secondStagePresenter(name) : confirmPresenter(name)) ?? requestConfirm;
       const confirmLabel = confirmButtonLabel(title, confirm.confirmLabel);
       const req = { title, message: confirm.message, confirmLabel, command: name, args: callArgs, ...(caller ? { caller } : {}), ...(confirm.tone ? { tone: confirm.tone } : {}) };
@@ -262,7 +277,7 @@ export async function runCommandForResult(
   args: Record<string, string> = {},
   opts: { ctx?: UiContextView; quiet?: boolean; onError?: (message: string) => void; expected?: (err: unknown) => boolean; caller?: string; asked?: boolean; yes?: boolean; undo?: boolean } & CommandSource = {},
 ): Promise<CommandResult | null> {
-  const title = useCommandsStore.getState().commands.find((c) => c.name === name)?.title ?? name;
+  const title = commandTitle(name, args);
   try {
     const ctx = opts.ctx ?? getUiContext();
     const direct = opts.caller === undefined && !opts.undo;

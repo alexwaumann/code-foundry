@@ -23,7 +23,7 @@ vi.mock("@/api/gitops", () => ({
 }));
 const notify = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/notify", () => ({ notify, notifyProgress: vi.fn(), dismissNotice: vi.fn() }));
-const { invokeConfirmed, runCommand } = await import("./commands");
+const { commandTitle, invokeConfirmed, runCommand, useCommandsStore } = await import("./commands");
 const { onBeforeRestart } = await import("./beforeRestart");
 
 const ctx = { activeTerminalId: "", activeThreadId: "", activeProjectId: "p1", activeWorktreePath: "/w/a", activeView: "projects", activeWorkspaceId: "" };
@@ -254,4 +254,14 @@ describe("command guards", () => {
     await expect(runCommand("thread.archive", { archived: "true" }, ctx)).resolves.toBe(true);
     stop();
   });
+});
+
+it("a call goes by the title of the row that says most about it", () => {
+  const cmd = (title: string, given?: Record<string, string>) => ({ name: "pane.focus", title, ...(given && { call: title, given }), description: "", category: "Layout", args: [], keybindings: [], available: true });
+  useCommandsStore.setState({ commands: [cmd("Focus Pane"), cmd("Focus Left", { direction: "left" }), cmd("Focus Left Here", { direction: "left", focus: "true" })] });
+  expect(commandTitle("pane.focus")).toBe("Focus Pane");
+  expect(commandTitle("pane.focus", { pane: "p-1" })).toBe("Focus Pane");
+  expect(commandTitle("pane.focus", { direction: "left" })).toBe("Focus Left");
+  expect(commandTitle("pane.focus", { direction: "left", focus: "true" })).toBe("Focus Left Here");
+  expect(commandTitle("pane.none")).toBe("pane.none");
 });

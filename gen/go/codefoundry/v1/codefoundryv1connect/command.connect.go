@@ -53,7 +53,8 @@ type CommandServiceClient interface {
 	// Missing says why a command that List does not have is not there, when the daemon knows:
 	// one of a plugin that is installed but does not run ("Hello is disabled: enable it in
 	// Settings → Plugins"). The CLI and a page's bridge, which resolve names against List, ask
-	// it before they call a name unknown. Invoke answers such a name with the same words.
+	// it before they call a name unknown. Invoke answers such a name with the same words. It
+	// also knows the names that commands had before 1.0.0, and what they are called now.
 	Missing(context.Context, *connect.Request[v1.MissingCommandRequest]) (*connect.Response[v1.MissingCommandResponse], error)
 }
 
@@ -123,7 +124,8 @@ type CommandServiceHandler interface {
 	// Missing says why a command that List does not have is not there, when the daemon knows:
 	// one of a plugin that is installed but does not run ("Hello is disabled: enable it in
 	// Settings → Plugins"). The CLI and a page's bridge, which resolve names against List, ask
-	// it before they call a name unknown. Invoke answers such a name with the same words.
+	// it before they call a name unknown. Invoke answers such a name with the same words. It
+	// also knows the names that commands had before 1.0.0, and what they are called now.
 	Missing(context.Context, *connect.Request[v1.MissingCommandRequest]) (*connect.Response[v1.MissingCommandResponse], error)
 }
 

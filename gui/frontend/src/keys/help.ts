@@ -1,11 +1,11 @@
-import type { CommandView } from "@/api/command";
+import { callOf, type CommandView } from "@/api/command";
 import { groupByCategory } from "@/palette/args";
 import { formatChord } from "./chord";
 
 export interface HelpItem {
   keys: string[];
   label: string;
-  /** Command name, for registry commands. */
+  /** The call (callOf), for registry commands. */
   command?: string;
   /** False when the command is not available in the current context. */
   available: boolean;
@@ -47,7 +47,7 @@ export function helpSections(commands: readonly CommandView[], local: readonly L
   for (const [category, list] of groupByCategory(bound)) {
     sections.push({
       title: category,
-      items: list.map((c) => ({ keys: c.keybindings.map(formatChord), label: c.title, command: c.name, available: c.available })),
+      items: list.map((c) => ({ keys: c.keybindings.map(formatChord), label: c.title, command: callOf(c), available: c.available })),
     });
   }
   return sections;

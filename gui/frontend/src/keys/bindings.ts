@@ -1,4 +1,4 @@
-import type { CommandView, UiContextView } from "@/api/command";
+import { callName, callOf, type CommandView, type UiContextView } from "@/api/command";
 import { promptedArgs } from "@/palette/args";
 import { lastInputWasKeyboard } from "@/lib/inputModality";
 import { keyTarget } from "@/lib/keyTarget";
@@ -126,7 +126,6 @@ export const viewActions: readonly ViewAction[] = [
       jumpTo(i + 1);
     },
   })),
-  // space.switch --index n: a chord cannot carry an argument (internal/command chord.go ReservedChords).
   ...Array.from({ length: 9 }, (_, i) => ({
     chord: `cmd+ctrl+${String(i + 1)}`,
     title: `Switch to space ${String(i + 1)}`,
@@ -157,6 +156,9 @@ export function isViewActionChord(chord: string): boolean {
   return viewActionMap.has(normalizeChord(chord) ?? chord);
 }
 
+/** Whether a set has this call: the call itself, or its command, which has all of its rows. */
+const has = (set: ReadonlySet<string>, call: string): boolean => set.has(call) || set.has(callName(call));
+
 /**
  * Commands whose GUI presenter supplies the context the daemon needs: thread.new's
  * project picker picks the project. They start (palette, chord, button) even where the
@@ -171,7 +173,7 @@ const contextSupplied: ReadonlySet<string> = new Set(["thread.new"]);
  * the daemon: there the free terminal has its own entry.
  */
 export function startableFromWindow(c: CommandView): boolean {
-  return isStartable(c) || c.name === "terminal.new";
+  return isStartable(c) || callOf(c) === "terminal.new";
 }
 
 /**
@@ -207,8 +209,9 @@ const notInSubagent: ReadonlySet<string> = new Set([
 
 /** Whether the GUI can start this command here (see contextSupplied, notInSubagent). */
 export function isStartable(c: CommandView): boolean {
-  if (notInSubagent.has(c.name) && getViewing() !== null) return false;
-  return c.available || contextSupplied.has(c.name);
+  const call = callOf(c);
+  if (has(notInSubagent, call) && getViewing() !== null) return false;
+  return c.available || contextSupplied.has(call);
 }
 
 /**
@@ -224,29 +227,30 @@ export function isStartable(c: CommandView): boolean {
  * where the layout lets them run (shell/paletteGates).
  */
 export function inPalette(c: CommandView): boolean {
-  if (c.name === "thread.run-in" && !canRunElsewhere(activeThread())) return false;
-  if (c.name === "thread.new-like" && !canNewLike(activeThread())) return false;
+  const call = callOf(c);
+  if (call === "thread.run-in" && !canRunElsewhere(activeThread())) return false;
+  if (call === "thread.new-like" && !canNewLike(activeThread())) return false;
   // thread.snooze and thread.unsnooze: a snoozed or saved thread lists the second, a woken one both, any other the first.
   const active = activeThread();
   const snoozed = active !== undefined && isSnoozed(active);
-  if (c.name === "thread.snooze" && snoozed) return false;
-  if (c.name === "thread.unsnooze" && !snoozed && statusLine(active).kind !== "snoozeEnded") return false;
+  if (call === "thread.snooze" && snoozed) return false;
+  if (call === "thread.unsnooze" && !snoozed && statusLine(active).kind !== "snoozeEnded") return false;
   // thread.stop-waiting: not in Ember's chat, which refuses it (the daemon's rule; the list may be of the thread shown before).
-  if (c.name === "thread.stop-waiting" && activeThread()?.resident !== undefined) return false;
+  if (call === "thread.stop-waiting" && activeThread()?.resident !== undefined) return false;
   // thread.unread: only for a thread idle at its prompt (lib/markUnread; the daemon's rule, for a list fetched before it changed).
-  if (c.name === "thread.unread" && !canMarkUnread(activeThread())) return false;
+  if (call === "thread.unread" && !canMarkUnread(activeThread())) return false;
   // thread.move.open: not for an archived, resident or moving thread either (lib/move canMove).
-  if (c.name === "thread.move.open" && !canMoveThread(getUiContext().activeThreadId)) return false;
+  if (call === "thread.move.open" && !canMoveThread(getUiContext().activeThreadId)) return false;
   // file.save: only with a File tab editing in front of it.
-  if (c.name === "file.save" && !canSaveFile()) return false;
+  if (call === "file.save" && !canSaveFile()) return false;
   // file.search and its steps: only with a File tab that can search on screen.
-  if (fileScoped.has(c.name) && !canSearchFile()) return false;
+  if (has(fileScoped, call) && !canSearchFile()) return false;
   // page.find and its steps: only with a page that can be searched on screen.
-  if (pageScoped.has(c.name) && !canSearchPage()) return false;
+  if (has(pageScoped, call) && !canSearchPage()) return false;
   // Switch Space with one space, Delete Theme with no theme of the user's: nothing to pick.
-  if (!hasLiveChoices(c.name)) return false;
+  if (!hasLiveChoices(call)) return false;
   // Remove Space on the last space, Split Pane on a pane with one tab: the daemon refuses them.
-  if (!layoutAllows(c.name, useLayoutStore.getState())) return false;
+  if (!layoutAllows(call, useLayoutStore.getState())) return false;
   return isStartable(c) && !c.noPalette;
 }
 
@@ -281,7 +285,7 @@ export function commandBindings(commands: readonly CommandView[]): Map<string, C
   if (bindingCache?.commands === commands && bindingCache.inSubagent === inSubagent) return bindingCache.map;
   const map = new Map<string, CommandView>();
   for (const c of commands) {
-    if (!startableFromWindow(c) || terminalScoped.has(c.name) || fileScoped.has(c.name) || pageScoped.has(c.name)) continue;
+    if (!startableFromWindow(c) || [terminalScoped, fileScoped, pageScoped].some((s) => has(s, callOf(c)))) continue;
     for (const k of c.keybindings) {
       const chord = normalizeChord(k);
       if (chord && !map.has(chord)) map.set(chord, c);
@@ -301,7 +305,7 @@ function scopedCommand(scope: ReadonlySet<string>, chord: string): CommandView |
   if (cache?.commands !== commands) {
     const map = new Map<string, CommandView>();
     for (const c of commands) {
-      if (!scope.has(c.name)) continue;
+      if (!has(scope, callOf(c))) continue;
       for (const k of c.keybindings) {
         const bound = normalizeChord(k);
         if (bound && !map.has(bound)) map.set(bound, c);
@@ -361,7 +365,7 @@ const editorOnly: ReadonlySet<string> = new Set(["file.save"]);
 function terminalYields(chord: string, code = false): CommandView | undefined {
   if (!terminalYieldable(chord)) return undefined;
   const c = commandBindings(useCommandsStore.getState().commands).get(chord);
-  return c && (code || !editorOnly.has(c.name)) ? c : undefined;
+  return c && (code || !has(editorOnly, callOf(c))) ? c : undefined;
 }
 
 /**
@@ -384,7 +388,7 @@ function editingChord(chord: string): boolean {
 function fieldYields(chord: string): CommandView | undefined {
   if (!terminalYieldable(chord) || editingChord(chord)) return undefined;
   const c = commandBindings(useCommandsStore.getState().commands).get(chord);
-  return c && fieldYielded.has(c.name) ? c : undefined;
+  return c && has(fieldYielded, callOf(c)) ? c : undefined;
 }
 
 /** The view actions that run over any modal dialog: the window's zoom, which changes nothing behind it. */
@@ -410,8 +414,8 @@ export function pageModal(modal: Element): boolean {
 }
 
 /** A native click must respect the same dialog boundary as its key. */
-export function modalAllowsCommand(name: string, modal: Element): boolean {
-  return modalAlways.has(name) || (pageModal(modal) && modalPage.has(name));
+export function modalAllowsCommand(call: string, modal: Element): boolean {
+  return has(modalAlways, call) || (pageModal(modal) && has(modalPage, call));
 }
 
 /**
@@ -432,7 +436,7 @@ function modalKey(e: KeyboardEvent, chord: string, modal: HTMLElement): void {
     return;
   }
   const c = commandBindings(useCommandsStore.getState().commands).get(chord);
-  if (!c || !modalAllowsCommand(c.name, modal)) return;
+  if (!c || !modalAllowsCommand(callOf(c), modal)) return;
   const target = e.target instanceof Element ? e.target : null;
   if (isEditable(target) ? !terminalYieldable(chord) || editingChord(chord) : !chordFires(chord, target)) return;
   e.preventDefault();
@@ -459,7 +463,7 @@ function inCodeEditor(e: KeyboardEvent, target: Element | null): boolean {
 /** The chord is bound to one of `names`. */
 function chordOf(chord: string, names: ReadonlySet<string>): boolean {
   const c = commandBindings(useCommandsStore.getState().commands).get(chord);
-  return c !== undefined && names.has(c.name);
+  return c !== undefined && has(names, callOf(c));
 }
 
 /** Some listed command declares the chord, whether or not it is available in this context. */
@@ -495,7 +499,8 @@ export function beginRename(threadId: string | null = getUiContext().activeThrea
 }
 
 /**
- * GUI presentations of specific registry commands. The command still runs through the
+ * GUI presentations of specific registry commands, by call: a row's own ("pane.focus left"), as
+ * its command's does not know its args. The command still runs through the
  * registry (thread.rename is invoked when the inline edit is committed); this only
  * replaces the generic palette prompt. Return false to fall back to the default.
  */
@@ -691,7 +696,7 @@ export function hasShellPresenter(name: string): boolean {
   return name in SHELL_PRESENTERS || name in commandPresenters;
 }
 
-/** Runs the command's presenter, if it has one; false means "invoke it normally". */
+/** Runs the presenter of a call (callOf), if it has one; false means "invoke it normally". `args`: beyond the call's own. */
 export function presentCommand(name: string, args?: Readonly<Record<string, string>>): boolean {
   // The window's key table (shell/keyPresenters.ts); before the first draw there is no pane to act on.
   if (shellDrawn()) {
@@ -732,14 +737,15 @@ export function invokeStarted(name: string, args: Record<string, string> = {}, c
 
 /** Starts a command from the keyboard or palette: prompts for args it needs, else invokes. */
 export function startCommand(c: CommandView, args?: Readonly<Record<string, string>>): void {
-  if (presentCommand(c.name, args)) return;
-  if (promptedArgs(c).length > 0) useUiStore.getState().openPalette("", c.name);
-  else invokeStarted(c.name);
+  const call = callOf(c);
+  if (presentCommand(call, args)) return;
+  if (promptedArgs(c).length > 0) useUiStore.getState().openPalette("", call);
+  else invokeStarted(c.name, { ...c.given });
 }
 
-/** startCommand for a command by name, when it is available in the current context. `args` reach its presenter. */
-export function startCommandNamed(name: string, args?: Readonly<Record<string, string>>): boolean {
-  const c = useCommandsStore.getState().commands.find((x) => x.name === name && isStartable(x));
+/** startCommand for a command by name, or a row by its call, when it is available in the current context. `args` reach its presenter. */
+export function startCommandNamed(call: string, args?: Readonly<Record<string, string>>): boolean {
+  const c = useCommandsStore.getState().commands.find((x) => callOf(x) === call && isStartable(x));
   if (c) startCommand(c, args);
   return c !== undefined;
 }

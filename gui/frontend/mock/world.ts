@@ -9,13 +9,14 @@ import { randomBytes } from "node:crypto";
 import { operationResult } from "./pageResources";
 import { detectContentType } from "./sniff";
 import { ArgType, UiContextSchema, type UiContext } from "../src/gen/codefoundry/v1/command_pb";
-import { daemonCommand, declaredCommand, type DeclaredCommand } from "./gen";
+import { titleFor } from "./call";
+import { daemonCommand, declaredCommand, RENAMED, type DeclaredCommand } from "./gen";
 import { checkRequired, confirmDigest, expandPath, fromUser, goQuote, missingContextArg, unnamedConfirm, unnamedQuestion, parseArgs, renderConfirm, resolveIds, shortIdHint, unnamed, fromWindow, internalRefusal, ownArgs, sealed, type Answer, type CallContext, type IdKind } from "./invoke";
 import { areaCommands } from "./areas";
 import { threadTotal } from "./threadReads";
 // The user's own reads, for the commands that print them.
 import "./pageOwnReads";
-import { asDaemonDeclares, listOrder, verb, type CmdDef, type CommandEntry } from "./command";
+import { asDaemonDeclares, listOrder, verb, type CmdDef, type CommandEntry, type RowDef } from "./command";
 import { ActionIcon, ActionRunMode } from "../src/gen/codefoundry/v1/action_pb";
 import { EventSource, type EventSchema } from "../src/gen/codefoundry/v1/events_pb";
 import type { ProjectEventSchema, ProjectSchema, WorktreeSchema } from "../src/gen/codefoundry/v1/project_pb";
@@ -6423,6 +6424,7 @@ export class World {
       cmd: {
         ...e.cmd,
         keybindings: kb[e.cmd.name] ?? e.cmd.keybindings,
+        rows: e.cmd.rows?.map((r) => ({ ...r, keybindings: kb[r.call] ?? r.keybindings })),
         args: e.cmd.args.map((a) => {
           let d = startsThread.has(e.cmd.name) && (a.name === "model" || a.name === "effort") ? defaults[a.name] : "";
           if (e.cmd.name === "thread.snooze.default" && a.name === "to") d = snooze;
@@ -6433,7 +6435,7 @@ export class World {
     }));
   }
 
-  listCommands(ctx: UiContext | undefined, includeUnavailable: boolean): (Omit<CmdDef, "confirm" | "confirmIf"> & { available: boolean; requiresConfirmation: boolean })[] {
+  listCommands(ctx: UiContext | undefined, includeUnavailable: boolean): (Omit<CmdDef, "confirm" | "confirmIf" | "rows"> & { available: boolean; requiresConfirmation: boolean; rows: (Omit<RowDef, "when"> & { available: boolean })[] })[] {
     // What is internal is the window's alone, and what a question carries back nobody's.
     const window = fromWindow(ctx);
     return this.effectiveRegistry()
@@ -6442,7 +6444,7 @@ export class World {
         const internal = declaredCommand(e.cmd.name)?.args?.[a.name]?.internal;
         return !internal || (window && internal === "window");
       }) } }))
-      .map(({ cmd: { confirm, confirmIf: _if, confirmLabel: _label, ...cmd }, when, declared }) => ({ ...cmd, available: when(ctx), requiresConfirmation: daemonCommand(cmd.name)?.requiresConfirmation ?? (confirm !== undefined || declared?.confirm !== undefined) }))
+      .map(({ cmd: { confirm, confirmIf: _if, confirmLabel: _label, rows, ...cmd }, when, declared }) => ({ ...cmd, available: when(ctx), rows: (rows ?? []).map(({ when: rowWhen, ...r }) => ({ ...r, available: when(ctx) && (rowWhen?.(ctx) ?? true) })), requiresConfirmation: daemonCommand(cmd.name)?.requiresConfirmation ?? (confirm !== undefined || declared?.confirm !== undefined) }))
       .filter((c) => includeUnavailable || c.available)
       .sort(listOrder);
   }
@@ -6527,7 +6529,7 @@ export class World {
     if (!entry) {
       // AbsentError: a command of a plugin that does not run says what it needs.
       const why = this.plugins.whyAbsent(name);
-      throw why ? new CommandError("unavailable", why) : new CommandError("notfound", `unknown command ${goQuote(name)}`);
+      throw why ? new CommandError("unavailable", why) : new CommandError("notfound", RENAMED[name] ?? `unknown command ${goQuote(name)}`);
     }
     const { cmd } = entry;
     const decl = declaredCommand(name) ?? entry.declared;
@@ -6558,7 +6560,7 @@ export class World {
     const values = args.values;
     const computed = new Set<string>(decl?.computed ?? []);
     // ConfirmError.Title is the command's own Title, not its DynamicTitle.
-    const title = daemonCommand(name)?.title ?? cmd.title;
+    const title = titleFor(daemonCommand(name)?.title ?? cmd.title, cmd.rows, args.given, values);
     if (decl?.confirm) {
       // Command.Confirm: the daemon's template, with what it computes when asked from the entry.
       if (!confirmed && (computed.has("confirmIf") && cmd.confirmIf ? cmd.confirmIf(call, values) : true)) {

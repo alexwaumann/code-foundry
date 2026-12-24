@@ -27,8 +27,18 @@ export interface ArgSpecView {
   defaultToCwd?: boolean;
 }
 
+/**
+ * A command, or one of its rows (Command.rows): one more call of it, with args, a title, chords and
+ * a place in the palette of its own. A row's `call` and `given` say which; the rest is its command's.
+ */
 export interface CommandView {
   name: string;
+  /** A row's call as a person writes it, "pane.focus left": what names it in the settings (callOf). Absent: the command itself. */
+  call?: string;
+  /** The args a row gives. */
+  given?: Record<string, string>;
+  /** Optional args the palette asks for; present on a command with rows, and on its rows: the rows say it, not the arg's type. */
+  asks?: string[];
   title: string;
   description: string;
   category: string;
@@ -131,6 +141,40 @@ export function toArgSpecView(a: ArgSpec): ArgSpecView {
   };
 }
 
+/** What names a command's view among all: its call, or the command's name. */
+export function callOf(c: Pick<CommandView, "name" | "call">): string {
+  return c.call ?? c.name;
+}
+
+/** The command's name in a call. */
+export function callName(call: string): string {
+  return call.split(" ", 1)[0] ?? "";
+}
+
+/** The command, then its rows. */
+export function toCommandViews(c: Command): CommandView[] {
+  const own = toCommandView(c);
+  if (c.rows.length === 0) return [own];
+  return [
+    { ...own, asks: [] },
+    ...c.rows.map((r): CommandView => ({
+      name: c.name,
+      call: r.call,
+      given: { ...r.args },
+      asks: [...r.ask],
+      title: r.title,
+      description: r.description,
+      category: r.category || own.category,
+      args: own.args,
+      keybindings: [...r.keybindings],
+      available: r.available,
+      requiresConfirmation: c.requiresConfirmation,
+      ...(c.readOnly ? { readOnly: true } : {}),
+      ...(r.noPalette ? { noPalette: true } : {}),
+    })),
+  ];
+}
+
 export function toCommandView(c: Command): CommandView {
   return {
     name: c.name,
@@ -185,16 +229,24 @@ export async function listCommands(
     { context: toUiContext(ctx), includeUnavailable: opts.includeUnavailable ?? false },
     { signal: opts.signal },
   );
-  return res.commands.map(toCommandView);
+  return res.commands.flatMap(toCommandViews);
+}
+
+/** Why a name is no command: `renamed`, the command has another name now, and `why` is the new call. */
+export interface MissingCommandView {
+  why: string;
+  renamed: boolean;
 }
 
 /**
  * Why the daemon has no command called name (CommandService.Missing): what a plugin that is
- * installed but does not run needs, with what to do. "" when the daemon knows nothing of it.
+ * installed but does not run needs, with what to do; or what the name is called now. `why` is
+ * "" when the daemon knows nothing of it.
  */
-export async function missingCommand(name: string, conn: DaemonConnection = daemon): Promise<string> {
+export async function missingCommand(name: string, conn: DaemonConnection = daemon): Promise<MissingCommandView> {
   const c = await conn.client(CommandService);
-  return (await c.missing({ name })).reason;
+  const res = await c.missing({ name });
+  return { why: res.reason, renamed: res.renamed };
 }
 
 export async function invokeCommand(

@@ -55,6 +55,19 @@ func TestManifestValidate(t *testing.T) {
 		{name: "command show reserved", mutate: func(m *Manifest) { m.Commands[0].Name = "show.main" }, want: "reserved for surfaces"},
 		{name: "command duplicate", mutate: func(m *Manifest) { m.Commands[1].Name = "greet" }, want: "declared twice"},
 		{name: "command title missing", mutate: func(m *Manifest) { m.Commands[0].Title = "" }, want: "commands[0].title"},
+		{name: "command rows", mutate: func(m *Manifest) {
+			m.Commands[0].Rows = []CommandRow{{Args: map[string]string{"name": "Ada"}, Title: "Greet Ada"}, {Args: map[string]string{"name": "Bo"}, Title: "Greet Bo", Description: "Hi."}}
+		}},
+		{name: "command row without title", mutate: func(m *Manifest) {
+			m.Commands[0].Rows = []CommandRow{{Args: map[string]string{"name": "Ada"}}}
+		}, want: "commands[0].rows[0].title"},
+		{name: "command row without args", mutate: func(m *Manifest) { m.Commands[0].Rows = []CommandRow{{Title: "Greet"}} }, want: "commands[0].rows[0].args"},
+		{name: "command row with an unknown arg", mutate: func(m *Manifest) {
+			m.Commands[0].Rows = []CommandRow{{Args: map[string]string{"who": "Ada"}, Title: "Greet Ada"}}
+		}, want: "who"},
+		{name: "command row twice", mutate: func(m *Manifest) {
+			m.Commands[0].Rows = []CommandRow{{Args: map[string]string{"name": "Ada"}, Title: "Greet Ada"}, {Args: map[string]string{"name": "Ada"}, Title: "Again"}}
+		}, want: "commands[0].rows[1]"},
 		{name: "command timeout too long", mutate: func(m *Manifest) { m.Commands[0].TimeoutSeconds = 601 }, want: "timeoutSeconds"},
 		{name: "arg reserved", mutate: func(m *Manifest) { m.Commands[0].Args[0].Name = "json" }, want: "reserved"},
 		{name: "arg type unknown", mutate: func(m *Manifest) { m.Commands[0].Args[0].Type = "float" }, want: "unknown type"},
@@ -140,7 +153,7 @@ func TestParseManifestWarnsUnknownFields(t *testing.T) {
 
 // TestJSONFieldNames keeps the hand-written field lists in step with the struct tags.
 func TestJSONFieldNames(t *testing.T) {
-	for _, schema := range []any{Manifest{}, CommandSpec{}, ArgSpec{}, SurfaceSpec{}, WakeSpec{}, WakeArgSpec{}} {
+	for _, schema := range []any{Manifest{}, CommandSpec{}, CommandRow{}, ArgSpec{}, SurfaceSpec{}, WakeSpec{}, WakeArgSpec{}} {
 		var tags []string
 		rt := reflect.TypeOf(schema)
 		for i := range rt.NumField() {

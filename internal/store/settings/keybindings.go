@@ -3,6 +3,7 @@ package settings
 import (
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/alexwaumann/code-foundry/internal/command"
@@ -22,7 +23,10 @@ func isKeybindingKey(k string) bool { return strings.HasPrefix(k, keybindingKeyP
 // yielded. No issue: an issue says a value in the file is ignored, and none is (the CLI's
 // settings warning, the file's "# Ignored:" lines).
 //
-// It returns the accepted overrides (command -> canonical chord or "none"), the commands
+// A command is named as a person writes the call: "tab.close", or "pane.focus left" for one of
+// its rows. Any spelling of a call is read, and the file gets the one of command.FormatCall.
+//
+// It returns the accepted overrides (call -> canonical chord or "none"), the commands
 // that yielded their only default, every command's effective value by settings key, and
 // the issues.
 func resolveKeybindings(raw map[string]string, cmds []CommandInfo) (over map[string]string, yielded []string, values map[string]string, issues []Issue) {
@@ -32,7 +36,7 @@ func resolveKeybindings(raw map[string]string, cmds []CommandInfo) (over map[str
 	}
 	over = map[string]string{}
 	field := Field{Type: Keybinding}
-	for k, v := range raw {
+	for k, v := range sameKeys(cmds, raw) {
 		if !isKeybindingKey(k) || v == "" {
 			continue
 		}
@@ -40,7 +44,7 @@ func resolveKeybindings(raw map[string]string, cmds []CommandInfo) (over map[str
 		if cmds != nil {
 			ci, ok := known[name]
 			if !ok {
-				issues = append(issues, Issue{k, fmt.Sprintf("unknown command %q", name)})
+				issues = append(issues, Issue{k, unknownCall(cmds, name)})
 				continue
 			}
 			if ci.NoKeybinding {
@@ -119,6 +123,58 @@ func resolveKeybindings(raw map[string]string, cmds []CommandInfo) (over map[str
 		values[KeybindingKey(name)] = c
 	}
 	return over, yielded, values, dedupeIssues(issues)
+}
+
+// sameCall is call spelled as cmds have it ("pane.focus --direction left" is "pane.focus left"),
+// or as it is when no command reads it.
+func sameCall(cmds []CommandInfo, call string) string {
+	name := command.CallName(call)
+	i := slices.IndexFunc(cmds, func(c CommandInfo) bool { return command.CallName(c.Name) == name })
+	if i < 0 || name == call {
+		return call
+	}
+	args, err := command.ParseCall(cmds[i].Args, call)
+	if err != nil {
+		return call
+	}
+	return command.FormatCall(name, cmds[i].Args, args)
+}
+
+// unknownCall is why a keybinding for call is ignored: the command has another name now, there
+// is none, or it has no such row.
+func unknownCall(cmds []CommandInfo, call string) string {
+	if why := command.WhyGone(call); why != "" {
+		return why
+	}
+	name := command.CallName(call)
+	var rows []string
+	for _, c := range cmds {
+		if command.CallName(c.Name) == name && !c.NoKeybinding {
+			rows = append(rows, strconv.Quote(c.Name))
+		}
+	}
+	if name == call || len(rows) == 0 {
+		return fmt.Sprintf("unknown command %q", call)
+	}
+	return fmt.Sprintf("%q cannot have a keybinding: want one of %s", call, strings.Join(rows, ", "))
+}
+
+// sameKeys is raw with every keybinding key in the one spelling. Of two keys for one call, the
+// one that has it already counts.
+func sameKeys(cmds []CommandInfo, raw map[string]string) map[string]string {
+	out := make(map[string]string, len(raw))
+	for k, v := range raw {
+		if isKeybindingKey(k) {
+			if same := KeybindingKey(sameCall(cmds, strings.TrimPrefix(k, keybindingKeyPrefix))); same != k {
+				if raw[same] != "" {
+					continue
+				}
+				k = same
+			}
+		}
+		out[k] = v
+	}
+	return out
 }
 
 // overriddenChords maps each chord an accepted override binds to its command.
