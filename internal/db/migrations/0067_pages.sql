@@ -1,7 +1,7 @@
 -- Who owns each HTML page, and the user's answer for pages no thread owns
--- (internal/store/page, docs/notes/page-ownership-daemon.md). Both keyed by the page file's
--- absolute path with its symlinks resolved. Additive: empty tables, nothing existing is read
--- or rewritten; a page with no row is no thread's and not asked about.
+-- (internal/store/page). Both keyed by the page file's absolute path with its symlinks
+-- resolved. Additive: empty tables, nothing existing is read or rewritten; a page with no
+-- row is no thread's and not asked about.
 --
 -- page_owners: the thread that last showed the page (view.inline, view.open.page) or wrote
 -- it (Claude's Write, Edit or MultiEdit); latest wins. A removed thread's rows go with its

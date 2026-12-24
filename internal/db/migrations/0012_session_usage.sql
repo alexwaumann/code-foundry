@@ -1,7 +1,7 @@
--- Session usage (internal/store/session/usage.go, docs/notes/session-usage.md): token
--- counters folded from each thread's transcript, one row per (model, tier, speed, UTC
--- day). A session's rows are always replaced whole (delete + insert in one
--- transaction) by a complete fold; nothing is ever added to them.
+-- Session usage (internal/store/session/usage.go): token counters folded from each
+-- thread's transcript, one row per (model, tier, speed, UTC day). A session's rows
+-- are always replaced whole (delete + insert in one transaction) by a complete fold;
+-- nothing is ever added to them.
 CREATE TABLE session_usage (
     session_id     TEXT NOT NULL REFERENCES sessions (id) ON DELETE CASCADE,
     model          TEXT NOT NULL,

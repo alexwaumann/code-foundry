@@ -1,8 +1,8 @@
--- The window shell's layout (internal/store/layout, docs/notes/shell-3-layout-store.md).
--- Empty tables only: at open the store makes a space named "Main" when there is none, and a
--- thread without a layout_threads row lives in the default space, so every existing thread
--- is in that one space with no data migration. Only the daemon reads these rows; each doc is
--- versioned JSON (internal/layout/decode.go) and is repaired, not refused, when it is wrong.
+-- The window shell's layout (internal/store/layout). Empty tables only: at open the store
+-- makes a space named "Main" when there is none, and a thread without a layout_threads row
+-- lives in the default space, so every existing thread is in that one space with no data
+-- migration. Only the daemon reads these rows; each doc is versioned JSON
+-- (internal/layout/decode.go) and is repaired, not refused, when it is wrong.
 CREATE TABLE layout_spaces (
     id         TEXT PRIMARY KEY,           -- "sp-" + 8 base32 characters
     name       TEXT NOT NULL,

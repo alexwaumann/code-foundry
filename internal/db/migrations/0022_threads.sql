@@ -1,8 +1,7 @@
--- Threads were renamed from sessions (internal/store/thread, docs/notes/rename-session-to-thread.md):
--- the tables and the session_id columns follow. Column claude_session_id stays: it names
--- Claude Code's own session, which is Claude's word. SQLite rewrites the REFERENCES in the
--- child tables on RENAME TO (legacy_alter_table is off); the index is recreated by hand
--- because index names do not follow their table.
+-- Threads were renamed from sessions (internal/store/thread): the tables and the session_id columns
+-- follow. Column claude_session_id stays: it names Claude Code's own session, which is Claude's word.
+-- SQLite rewrites the REFERENCES in the child tables on RENAME TO (legacy_alter_table is off); the
+-- index is recreated by hand because index names do not follow their table.
 ALTER TABLE sessions RENAME TO threads;
 
 ALTER TABLE session_pull_requests RENAME TO thread_pull_requests;

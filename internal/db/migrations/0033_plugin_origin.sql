@@ -1,4 +1,4 @@
--- Install identity (internal/store/plugin/origin.go, docs/notes/plugins-8-secrets-hardening.md).
+-- Install identity (internal/store/plugin/origin.go).
 --
 -- origin: the source a plugin's consent, secrets and data belong to: "registry:<url>",
 -- "github:<owner/repo>" (lower case), "path:<folder>" (a dev link) or

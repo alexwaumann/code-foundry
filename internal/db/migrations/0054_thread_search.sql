@@ -1,6 +1,6 @@
--- Thread search (internal/store/thread/search*.go, docs/notes/search-3-index.md): a
--- full-text index over the text of thread items that stays visible when a turn folds
--- (user messages, assistant text, questions and their answers), for thread.search.
+-- Thread search (internal/store/thread/search*.go): a full-text index over the text
+-- of thread items that stays visible when a turn folds (user messages, assistant
+-- text, questions and their answers), for thread.search.
 --
 -- One document per item id, not per row: a fork's log starts with a copy of its parent's
 -- items under the same ids, so a forked conversation is indexed once and a query picks
