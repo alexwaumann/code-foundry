@@ -238,7 +238,8 @@ Settled names:
 
 Settled:
 
-- The library lists only what the user saved. A thread lists all of its own.
+- The library lists only what the user saved, with the bookmark on an artifact's card or tab. It is a grid with previews, opened
+  from an Artifacts row in the sidebar, under Projects. A thread lists all of its own.
 - A saved artifact follows the thread's edits. A version is kept at the end of a turn that changed it, not at each write.
 - One version is **current**. Going back to an earlier one makes that one current, and changes no other. The thread's file is
   set to it as well: otherwise its next edit would build on the version that the user left. That edit becomes a new version,
@@ -254,7 +255,7 @@ artifact's record, found by its id:
 | `id`, `kind`, `title`, `description`, `icon` | `kind` is `page`, `document` or `images` |
 | `file` | the one file (for images, files) that every linked thread edits |
 | `threads` | the ones that link it. A project's artifacts are those of its threads |
-| `saved`, `current`, `versions` | a version has its number, time, size, and the thread and turn that made it |
+| `saved`, `current`, `versions` | a version has its number, time, size, and the thread that made it. The version menu shows the number and the time |
 | trust, stored data, keys | by id, so moving the file loses nothing |
 
 - **It links itself.** Nobody has to link first. An artifact is linked to a thread that attaches it, edits it, or opens it; to the
@@ -349,8 +350,8 @@ version straight to 1.0.0 keeps their threads, projects and settings, and loses 
 - The database's migrations. Everybody's database was made by an earlier version, and without them it does not open.
 - What 1.0.0 changes itself: the move of the pages, the keys a user has changed (their commands get new names), and threads whose
   default model is still the old one. Nobody on 0.29.0 has had these.
-  They are all in one place, `internal/upgrade`: one file for each version that they lead **to**, and each step says so. A release is
-  refused while a step is older than two minor releases (the steps to 1.0.0 have to be gone in 1.3.0), so they are not forgotten.
+  They are all in one place, `internal/upgrade`: one file for each version that they lead **to**, and each step says so. **They are
+  kept.** In a place of their own they cost little, and somebody who updates late, past several versions, gets every step in order.
   The database's migrations are not among them.
 - The small tables of retired models, settings and names. A saved value can be years old, and each costs a line.
 - The page library's addresses without a version number, which pages that agents wrote use.
