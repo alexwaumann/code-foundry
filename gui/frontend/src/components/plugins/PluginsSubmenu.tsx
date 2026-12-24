@@ -1,7 +1,7 @@
 import { Fragment, useEffect, type ReactNode } from "react";
 import type { PluginMenuTarget } from "@/api/pluginMenu";
 import type { MenuKit } from "@/components/thread/menuKit";
-import { loadPluginMenu, runPluginMenuCommand, usePluginMenu } from "@/stores/pluginMenus";
+import { openPluginMenu, runPluginMenuCommand, usePluginMenu } from "@/stores/pluginMenus";
 
 /**
  * Plugins ▸ in a thread's menus (after Move to space) and a pull request's ⋯ menu (after Link
@@ -17,16 +17,7 @@ import { loadPluginMenu, runPluginMenuCommand, usePluginMenu } from "@/stores/pl
 export function PluginsSubmenu({ menu, item, kit, trigger, testId = "menu-plugins" }: { menu: PluginMenuTarget["kind"]; item: string; kit: MenuKit; trigger?: ReactNode; testId?: string }) {
   const target: PluginMenuTarget = menu === "thread" ? { kind: "thread", id: item } : { kind: "pr", ref: item };
   const groups = usePluginMenu(target);
-  useEffect(() => {
-    let close = () => {};
-    const closed = new Promise<void>((resolve) => {
-      close = resolve;
-    });
-    void loadPluginMenu(menu === "thread" ? { kind: "thread", id: item } : { kind: "pr", ref: item }, closed);
-    return () => {
-      close();
-    };
-  }, [menu, item]);
+  useEffect(() => openPluginMenu(menu === "thread" ? { kind: "thread", id: item } : { kind: "pr", ref: item }), [menu, item]);
   if (groups.length === 0) return null;
   return (
     <kit.Sub>

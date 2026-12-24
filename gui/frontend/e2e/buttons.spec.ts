@@ -57,26 +57,33 @@ test("thread pane header: the title's menu renames in the sidebar; fork is palet
 test("plugins that arrive while the pointer is on an item of the menu do not move it: they are there the next time", async ({ page }) => {
   await openApp(page);
   await openRowThread(page, "s-1");
-  let answer = () => {};
-  const asked = new Promise<void>((resolve) => {
-    void page.route("**/*CommandService/Invoke*", async (route) => {
-      if (!(route.request().postData() ?? "").includes("plugin.menu")) return route.fallback();
-      resolve();
-      await new Promise<void>((go) => {
-        answer = go;
-      });
-      await route.continue();
-    });
+  // Every answer is held, and let go together: a development build asks twice (StrictMode opens
+  // the menu, closes it and opens it again), and the first answer must wait as well.
+  const isMenu = (r: { postData(): string | null }) => (r.postData() ?? "").includes("plugin.menu");
+  let sent = 0;
+  let finished = 0;
+  page.on("request", (r) => {
+    if (isMenu(r)) sent++;
+  });
+  page.on("requestfinished", (r) => {
+    if (isMenu(r)) finished++;
+  });
+  const held: (() => void)[] = [];
+  let released = false;
+  await page.route("**/*CommandService/Invoke*", async (route) => {
+    if (!isMenu(route.request())) return route.fallback();
+    if (!released) await new Promise<void>((go) => held.push(go));
+    await route.continue();
   });
   const menu = await openHeaderMenu(page);
-  await asked;
+  await expect.poll(() => held.length).toBeGreaterThan(0);
   const rename = menu.getByTestId("menu-rename");
   await rename.hover();
   const before = await rename.boundingBox();
   await page.mouse.down();
-  const answered = page.waitForResponse((r) => (r.request().postData() ?? "").includes("plugin.menu"));
-  answer();
-  await (await answered).finished();
+  released = true;
+  for (const go of held) go();
+  await expect.poll(() => finished).toBe(sent);
   // Two frames: an answer that was drawn would have moved the item by now.
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
   expect(await rename.boundingBox()).toEqual(before);
