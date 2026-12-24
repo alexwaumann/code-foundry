@@ -61,13 +61,13 @@ func TestPullRequestCommands(t *testing.T) {
 		{name: "revert needs confirmation", cmd: "pr.revert", args: map[string]string{"repo": "o/r", "number": "7"},
 			wantErr: command.ErrNeedsConfirmation},
 		{name: "revert", cmd: "pr.revert", args: map[string]string{"repo": "o/r", "number": "7"}, confirmed: true,
-			wantReq: &v1.RevertPullRequestRequest{RepoSlug: "o/r", Number: 7},
+			wantReq: commandtest.RevertPullRequest{RepoSlug: "o/r", Number: 7},
 			wantMsg: "Opened #99 to revert #7: https://github.com/o/r/pull/99"},
 		{name: "revert refused", cmd: "pr.revert", args: map[string]string{"repo": "o/r", "number": "7"}, confirmed: true,
 			backend: func(g *commandtest.Gh) {
 				g.Err = connect.NewError(connect.CodeFailedPrecondition, errors.New("pull request #7 is open, not merged"))
 			},
-			wantReq: &v1.RevertPullRequestRequest{RepoSlug: "o/r", Number: 7}, wantCode: connect.CodeFailedPrecondition},
+			wantReq: commandtest.RevertPullRequest{RepoSlug: "o/r", Number: 7}, wantCode: connect.CodeFailedPrecondition},
 		{name: "revert without number", cmd: "pr.revert", args: map[string]string{"repo": "o/r"}, confirmed: true,
 			wantErr: command.ErrInvalidArgs},
 		{name: "revert bad number", cmd: "pr.revert", args: map[string]string{"repo": "o/r", "number": "0"}, confirmed: true,
@@ -75,11 +75,11 @@ func TestPullRequestCommands(t *testing.T) {
 		{name: "revert number not an int", cmd: "pr.revert", args: map[string]string{"repo": "o/r", "number": "seven"}, confirmed: true,
 			wantErr: command.ErrInvalidArgs},
 		{name: "request a user (defaults)", cmd: "pr.review.request", args: map[string]string{"repo": "o/r", "number": "7", "login": "kim"},
-			wantReq: &v1.SetReviewRequestRequest{RepoSlug: "o/r", Number: 7, Login: "kim", Kind: v1.ReviewerKind_REVIEWER_KIND_USER, Requested: true},
+			wantReq: command.SetReviewRequestParams{RepoSlug: "o/r", Number: 7, Login: "kim", Kind: v1.ReviewerKind_REVIEWER_KIND_USER, Requested: true},
 			wantMsg: "Requested a review from kim on #7"},
 		{name: "withdraw a team", cmd: "pr.review.request",
 			args:    map[string]string{"repo": "o/r", "number": "7", "login": "acme/core", "kind": "team", "requested": "false"},
-			wantReq: &v1.SetReviewRequestRequest{RepoSlug: "o/r", Number: 7, Login: "acme/core", Kind: v1.ReviewerKind_REVIEWER_KIND_TEAM},
+			wantReq: command.SetReviewRequestParams{RepoSlug: "o/r", Number: 7, Login: "acme/core", Kind: v1.ReviewerKind_REVIEWER_KIND_TEAM},
 			wantMsg: "Withdrew the review request for acme/core on #7"},
 		{name: "request: bad kind", cmd: "pr.review.request", args: map[string]string{"repo": "o/r", "number": "7", "login": "kim", "kind": "robot"},
 			wantErr: command.ErrInvalidArgs},
@@ -89,7 +89,7 @@ func TestPullRequestCommands(t *testing.T) {
 			backend: func(g *commandtest.Gh) {
 				g.Err = connect.NewError(connect.CodePermissionDenied, errors.New("Must have push access"))
 			},
-			wantReq:  &v1.SetReviewRequestRequest{RepoSlug: "o/r", Number: 7, Login: "kim", Kind: v1.ReviewerKind_REVIEWER_KIND_USER, Requested: true},
+			wantReq:  command.SetReviewRequestParams{RepoSlug: "o/r", Number: 7, Login: "kim", Kind: v1.ReviewerKind_REVIEWER_KIND_USER, Requested: true},
 			wantCode: connect.CodePermissionDenied},
 		{name: "refresh", cmd: "pr.refresh", args: map[string]string{"repo": "O/R", "number": "7"},
 			wantReq: &v1.GetPullRequestDetailRequest{RepoSlug: "O/R", Number: 7, Refresh: true}, wantMsg: "Refreshed #7: t"},

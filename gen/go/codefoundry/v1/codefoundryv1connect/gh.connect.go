@@ -35,9 +35,6 @@ const (
 const (
 	// GhServiceGetViewerProcedure is the fully-qualified name of the GhService's GetViewer RPC.
 	GhServiceGetViewerProcedure = "/codefoundry.v1.GhService/GetViewer"
-	// GhServiceGetPullRequestProcedure is the fully-qualified name of the GhService's GetPullRequest
-	// RPC.
-	GhServiceGetPullRequestProcedure = "/codefoundry.v1.GhService/GetPullRequest"
 	// GhServiceGetDashboardProcedure is the fully-qualified name of the GhService's GetDashboard RPC.
 	GhServiceGetDashboardProcedure = "/codefoundry.v1.GhService/GetDashboard"
 	// GhServiceGetRepoActivityProcedure is the fully-qualified name of the GhService's GetRepoActivity
@@ -55,33 +52,6 @@ const (
 	// GhServiceListReviewerCandidatesProcedure is the fully-qualified name of the GhService's
 	// ListReviewerCandidates RPC.
 	GhServiceListReviewerCandidatesProcedure = "/codefoundry.v1.GhService/ListReviewerCandidates"
-	// GhServiceSetReviewRequestProcedure is the fully-qualified name of the GhService's
-	// SetReviewRequest RPC.
-	GhServiceSetReviewRequestProcedure = "/codefoundry.v1.GhService/SetReviewRequest"
-	// GhServiceRevertPullRequestProcedure is the fully-qualified name of the GhService's
-	// RevertPullRequest RPC.
-	GhServiceRevertPullRequestProcedure = "/codefoundry.v1.GhService/RevertPullRequest"
-	// GhServiceMergePullRequestProcedure is the fully-qualified name of the GhService's
-	// MergePullRequest RPC.
-	GhServiceMergePullRequestProcedure = "/codefoundry.v1.GhService/MergePullRequest"
-	// GhServiceSubmitPullRequestReviewProcedure is the fully-qualified name of the GhService's
-	// SubmitPullRequestReview RPC.
-	GhServiceSubmitPullRequestReviewProcedure = "/codefoundry.v1.GhService/SubmitPullRequestReview"
-	// GhServiceAddPullRequestCommentProcedure is the fully-qualified name of the GhService's
-	// AddPullRequestComment RPC.
-	GhServiceAddPullRequestCommentProcedure = "/codefoundry.v1.GhService/AddPullRequestComment"
-	// GhServiceSetPullRequestDraftProcedure is the fully-qualified name of the GhService's
-	// SetPullRequestDraft RPC.
-	GhServiceSetPullRequestDraftProcedure = "/codefoundry.v1.GhService/SetPullRequestDraft"
-	// GhServiceSetPullRequestAutoMergeProcedure is the fully-qualified name of the GhService's
-	// SetPullRequestAutoMerge RPC.
-	GhServiceSetPullRequestAutoMergeProcedure = "/codefoundry.v1.GhService/SetPullRequestAutoMerge"
-	// GhServiceSetPullRequestClosedProcedure is the fully-qualified name of the GhService's
-	// SetPullRequestClosed RPC.
-	GhServiceSetPullRequestClosedProcedure = "/codefoundry.v1.GhService/SetPullRequestClosed"
-	// GhServiceSetPullRequestCheckboxProcedure is the fully-qualified name of the GhService's
-	// SetPullRequestCheckbox RPC.
-	GhServiceSetPullRequestCheckboxProcedure = "/codefoundry.v1.GhService/SetPullRequestCheckbox"
 	// GhServiceGetPullRequestDiffProcedure is the fully-qualified name of the GhService's
 	// GetPullRequestDiff RPC.
 	GhServiceGetPullRequestDiffProcedure = "/codefoundry.v1.GhService/GetPullRequestDiff"
@@ -94,11 +64,6 @@ const (
 type GhServiceClient interface {
 	// GetViewer returns the authenticated GitHub user.
 	GetViewer(context.Context, *connect.Request[v1.GetViewerRequest]) (*connect.Response[v1.GetViewerResponse], error)
-	// GetPullRequest returns one pull request with its head commit's checks, all on
-	// pull_request.head_sha (checks_truncated: not all of them). On demand only (nothing
-	// polls it): served from cache when fresh (30s), otherwise fetched through the paced
-	// queue; on fetch failure the stale cached copy is returned with last_error set.
-	GetPullRequest(context.Context, *connect.Request[v1.GetPullRequestRequest]) (*connect.Response[v1.GetPullRequestResponse], error)
 	// GetDashboard returns the viewer's pull request dashboards (open PRs they authored,
 	// PRs awaiting their review, open PRs they reviewed, PRs merged in the last 7 days
 	// involving them) and their monthly stats across GitHub, from the last poll. The
@@ -136,75 +101,6 @@ type GhServiceClient interface {
 	// repository's assignable users GitHub matches against it. Requested first, then by
 	// login; the pull request's author is left out. Fetched on every call (not cached).
 	ListReviewerCandidates(context.Context, *connect.Request[v1.ListReviewerCandidatesRequest]) (*connect.Response[v1.ListReviewerCandidatesResponse], error)
-	// SetReviewRequest requests (or withdraws a request for) a review from a user or
-	// team. Every read has the change before this returns, and
-	// pull_request_detail_updated is sent.
-	SetReviewRequest(context.Context, *connect.Request[v1.SetReviewRequestRequest]) (*connect.Response[v1.SetReviewRequestResponse], error)
-	// RevertPullRequest opens a pull request that reverts a merged one (GitHub's revert
-	// button). FAILED_PRECONDITION when the pull request is not merged.
-	RevertPullRequest(context.Context, *connect.Request[v1.RevertPullRequestRequest]) (*connect.Response[v1.RevertPullRequestResponse], error)
-	// MergePullRequest merges an open pull request (GitHub's merge button) with the given
-	// method, guarded by expected_head_sha (the head the client showed) or else the head
-	// commit the daemon last fetched: FAILED_PRECONDITION when the pull request is not
-	// open, is a draft, its head is not that commit, or GitHub refuses (conflicts, branch
-	// protection). With delete_branch the head branch is deleted on GitHub after a
-	// successful merge, unless it lives in a fork or is the default or base branch; local
-	// branches and worktrees are never touched. GitHub would close the open pull requests
-	// based on it, so they are given the merged one's base first, and the branch stays when
-	// one of them cannot be. Every read has the change before this
-	// returns, and pull_request_detail_updated is sent.
-	MergePullRequest(context.Context, *connect.Request[v1.MergePullRequestRequest]) (*connect.Response[v1.MergePullRequestResponse], error)
-	// SubmitPullRequestReview submits a review (approve, request changes, or comment)
-	// as the viewer. The body is trimmed; it is required for REQUEST_CHANGES and COMMENT,
-	// optional for APPROVE, and at most 65536 bytes (INVALID_ARGUMENT otherwise, as is
-	// an UNSPECIFIED event). GitHub's refusals (approving one's own pull request, a closed
-	// or locked pull request) are FAILED_PRECONDITION with GitHub's message. Every read
-	// has the change before this returns, and pull_request_detail_updated is sent. With
-	// expected_head_sha the review is of that commit, and FAILED_PRECONDITION when the
-	// pull request has another head by now. The same review (event, body, commit, viewer)
-	// again within two minutes answers with the first.
-	SubmitPullRequestReview(context.Context, *connect.Request[v1.SubmitPullRequestReviewRequest]) (*connect.Response[v1.SubmitPullRequestReviewResponse], error)
-	// AddPullRequestComment posts a comment on a pull request's conversation as the
-	// viewer (an issue comment, not a review). The body is trimmed, required, and at most
-	// 65536 bytes. Errors and the event as for SubmitPullRequestReview.
-	AddPullRequestComment(context.Context, *connect.Request[v1.AddPullRequestCommentRequest]) (*connect.Response[v1.AddPullRequestCommentResponse], error)
-	// SetPullRequestDraft marks an open draft pull request ready for review (draft false,
-	// GitHub's markPullRequestReadyForReview) or converts an open one to a draft (draft
-	// true, convertPullRequestToDraft). FAILED_PRECONDITION when it is not open or already
-	// in that state (after a fresh look); GitHub's refusals keep their kind (no permission
-	// is PERMISSION_DENIED) or are FAILED_PRECONDITION with its message. Every read has
-	// the change before this returns, and pull_request_detail_updated is sent.
-	SetPullRequestDraft(context.Context, *connect.Request[v1.SetPullRequestDraftRequest]) (*connect.Response[v1.SetPullRequestDraftResponse], error)
-	// SetPullRequestAutoMerge enables GitHub's auto-merge on an open pull request with a
-	// merge method (enablePullRequestAutoMerge: GitHub merges once the branch protection
-	// requirements pass), guarded like MergePullRequest by expected_head_sha or else the
-	// head the daemon last fetched; or disables it (disablePullRequestAutoMerge).
-	// FAILED_PRECONDITION when the pull request is not open, auto-merge is already in the
-	// requested state, the repository does not allow auto-merge or the method, or GitHub
-	// refuses (a pull request it could merge now is in "clean status": merge it instead).
-	// Every read has the change before this returns, and pull_request_detail_updated is
-	// sent.
-	SetPullRequestAutoMerge(context.Context, *connect.Request[v1.SetPullRequestAutoMergeRequest]) (*connect.Response[v1.SetPullRequestAutoMergeResponse], error)
-	// SetPullRequestClosed closes an open pull request without merging it (closed true,
-	// GitHub's closePullRequest; a draft is open) or reopens a closed, unmerged one
-	// (closed false, reopenPullRequest). FAILED_PRECONDITION when it is not in the state
-	// that allows it (closing one that is closed or merged; reopening one that is open or
-	// merged, or whose base or head branch is gone), after a fresh look; PERMISSION_DENIED when GitHub says the viewer may not
-	// (viewer_can_close / viewer_can_reopen); GitHub's other refusals are
-	// FAILED_PRECONDITION with its message. Every read has the change before this
-	// returns, and pull_request_detail_updated is sent.
-	SetPullRequestClosed(context.Context, *connect.Request[v1.SetPullRequestClosedRequest]) (*connect.Response[v1.SetPullRequestClosedResponse], error)
-	// SetPullRequestCheckbox ticks or unticks one task-list item of a pull request's
-	// description, any state the viewer may edit it in, merged and closed included
-	// (updatePullRequest). The description is read fresh from GitHub first, and only that
-	// box changes, so an edit made since it was shown is kept: FAILED_PRECONDITION when
-	// the item is gone or reads differently (the detail is invalidated, so the client
-	// shows the new text). Calls for one pull request run one at a time. A box already in
-	// the requested state sends no mutation (changed false). GitHub's refusals keep their
-	// kind (no permission is PERMISSION_DENIED) or are FAILED_PRECONDITION with its
-	// message. Every read has the change before this returns, and
-	// pull_request_detail_updated is sent.
-	SetPullRequestCheckbox(context.Context, *connect.Request[v1.SetPullRequestCheckboxRequest]) (*connect.Response[v1.SetPullRequestCheckboxResponse], error)
 	// GetPullRequestDiff returns a pull request's unified diff as GitHub renders it
 	// (REST compare/{base}...{head} of the cached pull request's commits, GetPullRequestDetail's,
 	// with Accept: application/vnd.github.v3.diff; the base side is the merge base, and a
@@ -237,12 +133,6 @@ func NewGhServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...c
 			httpClient,
 			baseURL+GhServiceGetViewerProcedure,
 			connect.WithSchema(ghServiceMethods.ByName("GetViewer")),
-			connect.WithClientOptions(opts...),
-		),
-		getPullRequest: connect.NewClient[v1.GetPullRequestRequest, v1.GetPullRequestResponse](
-			httpClient,
-			baseURL+GhServiceGetPullRequestProcedure,
-			connect.WithSchema(ghServiceMethods.ByName("GetPullRequest")),
 			connect.WithClientOptions(opts...),
 		),
 		getDashboard: connect.NewClient[v1.GetDashboardRequest, v1.GetDashboardResponse](
@@ -281,60 +171,6 @@ func NewGhServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...c
 			connect.WithSchema(ghServiceMethods.ByName("ListReviewerCandidates")),
 			connect.WithClientOptions(opts...),
 		),
-		setReviewRequest: connect.NewClient[v1.SetReviewRequestRequest, v1.SetReviewRequestResponse](
-			httpClient,
-			baseURL+GhServiceSetReviewRequestProcedure,
-			connect.WithSchema(ghServiceMethods.ByName("SetReviewRequest")),
-			connect.WithClientOptions(opts...),
-		),
-		revertPullRequest: connect.NewClient[v1.RevertPullRequestRequest, v1.RevertPullRequestResponse](
-			httpClient,
-			baseURL+GhServiceRevertPullRequestProcedure,
-			connect.WithSchema(ghServiceMethods.ByName("RevertPullRequest")),
-			connect.WithClientOptions(opts...),
-		),
-		mergePullRequest: connect.NewClient[v1.MergePullRequestRequest, v1.MergePullRequestResponse](
-			httpClient,
-			baseURL+GhServiceMergePullRequestProcedure,
-			connect.WithSchema(ghServiceMethods.ByName("MergePullRequest")),
-			connect.WithClientOptions(opts...),
-		),
-		submitPullRequestReview: connect.NewClient[v1.SubmitPullRequestReviewRequest, v1.SubmitPullRequestReviewResponse](
-			httpClient,
-			baseURL+GhServiceSubmitPullRequestReviewProcedure,
-			connect.WithSchema(ghServiceMethods.ByName("SubmitPullRequestReview")),
-			connect.WithClientOptions(opts...),
-		),
-		addPullRequestComment: connect.NewClient[v1.AddPullRequestCommentRequest, v1.AddPullRequestCommentResponse](
-			httpClient,
-			baseURL+GhServiceAddPullRequestCommentProcedure,
-			connect.WithSchema(ghServiceMethods.ByName("AddPullRequestComment")),
-			connect.WithClientOptions(opts...),
-		),
-		setPullRequestDraft: connect.NewClient[v1.SetPullRequestDraftRequest, v1.SetPullRequestDraftResponse](
-			httpClient,
-			baseURL+GhServiceSetPullRequestDraftProcedure,
-			connect.WithSchema(ghServiceMethods.ByName("SetPullRequestDraft")),
-			connect.WithClientOptions(opts...),
-		),
-		setPullRequestAutoMerge: connect.NewClient[v1.SetPullRequestAutoMergeRequest, v1.SetPullRequestAutoMergeResponse](
-			httpClient,
-			baseURL+GhServiceSetPullRequestAutoMergeProcedure,
-			connect.WithSchema(ghServiceMethods.ByName("SetPullRequestAutoMerge")),
-			connect.WithClientOptions(opts...),
-		),
-		setPullRequestClosed: connect.NewClient[v1.SetPullRequestClosedRequest, v1.SetPullRequestClosedResponse](
-			httpClient,
-			baseURL+GhServiceSetPullRequestClosedProcedure,
-			connect.WithSchema(ghServiceMethods.ByName("SetPullRequestClosed")),
-			connect.WithClientOptions(opts...),
-		),
-		setPullRequestCheckbox: connect.NewClient[v1.SetPullRequestCheckboxRequest, v1.SetPullRequestCheckboxResponse](
-			httpClient,
-			baseURL+GhServiceSetPullRequestCheckboxProcedure,
-			connect.WithSchema(ghServiceMethods.ByName("SetPullRequestCheckbox")),
-			connect.WithClientOptions(opts...),
-		),
 		getPullRequestDiff: connect.NewClient[v1.GetPullRequestDiffRequest, v1.GetPullRequestDiffResponse](
 			httpClient,
 			baseURL+GhServiceGetPullRequestDiffProcedure,
@@ -353,22 +189,12 @@ func NewGhServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...c
 // ghServiceClient implements GhServiceClient.
 type ghServiceClient struct {
 	getViewer               *connect.Client[v1.GetViewerRequest, v1.GetViewerResponse]
-	getPullRequest          *connect.Client[v1.GetPullRequestRequest, v1.GetPullRequestResponse]
 	getDashboard            *connect.Client[v1.GetDashboardRequest, v1.GetDashboardResponse]
 	getRepoActivity         *connect.Client[v1.GetRepoActivityRequest, v1.GetRepoActivityResponse]
 	getBranchPullRequests   *connect.Client[v1.GetBranchPullRequestsRequest, v1.GetBranchPullRequestsResponse]
 	getBranchesPullRequests *connect.Client[v1.GetBranchesPullRequestsRequest, v1.GetBranchesPullRequestsResponse]
 	getPullRequestDetail    *connect.Client[v1.GetPullRequestDetailRequest, v1.GetPullRequestDetailResponse]
 	listReviewerCandidates  *connect.Client[v1.ListReviewerCandidatesRequest, v1.ListReviewerCandidatesResponse]
-	setReviewRequest        *connect.Client[v1.SetReviewRequestRequest, v1.SetReviewRequestResponse]
-	revertPullRequest       *connect.Client[v1.RevertPullRequestRequest, v1.RevertPullRequestResponse]
-	mergePullRequest        *connect.Client[v1.MergePullRequestRequest, v1.MergePullRequestResponse]
-	submitPullRequestReview *connect.Client[v1.SubmitPullRequestReviewRequest, v1.SubmitPullRequestReviewResponse]
-	addPullRequestComment   *connect.Client[v1.AddPullRequestCommentRequest, v1.AddPullRequestCommentResponse]
-	setPullRequestDraft     *connect.Client[v1.SetPullRequestDraftRequest, v1.SetPullRequestDraftResponse]
-	setPullRequestAutoMerge *connect.Client[v1.SetPullRequestAutoMergeRequest, v1.SetPullRequestAutoMergeResponse]
-	setPullRequestClosed    *connect.Client[v1.SetPullRequestClosedRequest, v1.SetPullRequestClosedResponse]
-	setPullRequestCheckbox  *connect.Client[v1.SetPullRequestCheckboxRequest, v1.SetPullRequestCheckboxResponse]
 	getPullRequestDiff      *connect.Client[v1.GetPullRequestDiffRequest, v1.GetPullRequestDiffResponse]
 	getPullRequestFile      *connect.Client[v1.GetPullRequestFileRequest, v1.GetPullRequestFileResponse]
 }
@@ -376,11 +202,6 @@ type ghServiceClient struct {
 // GetViewer calls codefoundry.v1.GhService.GetViewer.
 func (c *ghServiceClient) GetViewer(ctx context.Context, req *connect.Request[v1.GetViewerRequest]) (*connect.Response[v1.GetViewerResponse], error) {
 	return c.getViewer.CallUnary(ctx, req)
-}
-
-// GetPullRequest calls codefoundry.v1.GhService.GetPullRequest.
-func (c *ghServiceClient) GetPullRequest(ctx context.Context, req *connect.Request[v1.GetPullRequestRequest]) (*connect.Response[v1.GetPullRequestResponse], error) {
-	return c.getPullRequest.CallUnary(ctx, req)
 }
 
 // GetDashboard calls codefoundry.v1.GhService.GetDashboard.
@@ -413,51 +234,6 @@ func (c *ghServiceClient) ListReviewerCandidates(ctx context.Context, req *conne
 	return c.listReviewerCandidates.CallUnary(ctx, req)
 }
 
-// SetReviewRequest calls codefoundry.v1.GhService.SetReviewRequest.
-func (c *ghServiceClient) SetReviewRequest(ctx context.Context, req *connect.Request[v1.SetReviewRequestRequest]) (*connect.Response[v1.SetReviewRequestResponse], error) {
-	return c.setReviewRequest.CallUnary(ctx, req)
-}
-
-// RevertPullRequest calls codefoundry.v1.GhService.RevertPullRequest.
-func (c *ghServiceClient) RevertPullRequest(ctx context.Context, req *connect.Request[v1.RevertPullRequestRequest]) (*connect.Response[v1.RevertPullRequestResponse], error) {
-	return c.revertPullRequest.CallUnary(ctx, req)
-}
-
-// MergePullRequest calls codefoundry.v1.GhService.MergePullRequest.
-func (c *ghServiceClient) MergePullRequest(ctx context.Context, req *connect.Request[v1.MergePullRequestRequest]) (*connect.Response[v1.MergePullRequestResponse], error) {
-	return c.mergePullRequest.CallUnary(ctx, req)
-}
-
-// SubmitPullRequestReview calls codefoundry.v1.GhService.SubmitPullRequestReview.
-func (c *ghServiceClient) SubmitPullRequestReview(ctx context.Context, req *connect.Request[v1.SubmitPullRequestReviewRequest]) (*connect.Response[v1.SubmitPullRequestReviewResponse], error) {
-	return c.submitPullRequestReview.CallUnary(ctx, req)
-}
-
-// AddPullRequestComment calls codefoundry.v1.GhService.AddPullRequestComment.
-func (c *ghServiceClient) AddPullRequestComment(ctx context.Context, req *connect.Request[v1.AddPullRequestCommentRequest]) (*connect.Response[v1.AddPullRequestCommentResponse], error) {
-	return c.addPullRequestComment.CallUnary(ctx, req)
-}
-
-// SetPullRequestDraft calls codefoundry.v1.GhService.SetPullRequestDraft.
-func (c *ghServiceClient) SetPullRequestDraft(ctx context.Context, req *connect.Request[v1.SetPullRequestDraftRequest]) (*connect.Response[v1.SetPullRequestDraftResponse], error) {
-	return c.setPullRequestDraft.CallUnary(ctx, req)
-}
-
-// SetPullRequestAutoMerge calls codefoundry.v1.GhService.SetPullRequestAutoMerge.
-func (c *ghServiceClient) SetPullRequestAutoMerge(ctx context.Context, req *connect.Request[v1.SetPullRequestAutoMergeRequest]) (*connect.Response[v1.SetPullRequestAutoMergeResponse], error) {
-	return c.setPullRequestAutoMerge.CallUnary(ctx, req)
-}
-
-// SetPullRequestClosed calls codefoundry.v1.GhService.SetPullRequestClosed.
-func (c *ghServiceClient) SetPullRequestClosed(ctx context.Context, req *connect.Request[v1.SetPullRequestClosedRequest]) (*connect.Response[v1.SetPullRequestClosedResponse], error) {
-	return c.setPullRequestClosed.CallUnary(ctx, req)
-}
-
-// SetPullRequestCheckbox calls codefoundry.v1.GhService.SetPullRequestCheckbox.
-func (c *ghServiceClient) SetPullRequestCheckbox(ctx context.Context, req *connect.Request[v1.SetPullRequestCheckboxRequest]) (*connect.Response[v1.SetPullRequestCheckboxResponse], error) {
-	return c.setPullRequestCheckbox.CallUnary(ctx, req)
-}
-
 // GetPullRequestDiff calls codefoundry.v1.GhService.GetPullRequestDiff.
 func (c *ghServiceClient) GetPullRequestDiff(ctx context.Context, req *connect.Request[v1.GetPullRequestDiffRequest]) (*connect.Response[v1.GetPullRequestDiffResponse], error) {
 	return c.getPullRequestDiff.CallUnary(ctx, req)
@@ -472,11 +248,6 @@ func (c *ghServiceClient) GetPullRequestFile(ctx context.Context, req *connect.R
 type GhServiceHandler interface {
 	// GetViewer returns the authenticated GitHub user.
 	GetViewer(context.Context, *connect.Request[v1.GetViewerRequest]) (*connect.Response[v1.GetViewerResponse], error)
-	// GetPullRequest returns one pull request with its head commit's checks, all on
-	// pull_request.head_sha (checks_truncated: not all of them). On demand only (nothing
-	// polls it): served from cache when fresh (30s), otherwise fetched through the paced
-	// queue; on fetch failure the stale cached copy is returned with last_error set.
-	GetPullRequest(context.Context, *connect.Request[v1.GetPullRequestRequest]) (*connect.Response[v1.GetPullRequestResponse], error)
 	// GetDashboard returns the viewer's pull request dashboards (open PRs they authored,
 	// PRs awaiting their review, open PRs they reviewed, PRs merged in the last 7 days
 	// involving them) and their monthly stats across GitHub, from the last poll. The
@@ -514,75 +285,6 @@ type GhServiceHandler interface {
 	// repository's assignable users GitHub matches against it. Requested first, then by
 	// login; the pull request's author is left out. Fetched on every call (not cached).
 	ListReviewerCandidates(context.Context, *connect.Request[v1.ListReviewerCandidatesRequest]) (*connect.Response[v1.ListReviewerCandidatesResponse], error)
-	// SetReviewRequest requests (or withdraws a request for) a review from a user or
-	// team. Every read has the change before this returns, and
-	// pull_request_detail_updated is sent.
-	SetReviewRequest(context.Context, *connect.Request[v1.SetReviewRequestRequest]) (*connect.Response[v1.SetReviewRequestResponse], error)
-	// RevertPullRequest opens a pull request that reverts a merged one (GitHub's revert
-	// button). FAILED_PRECONDITION when the pull request is not merged.
-	RevertPullRequest(context.Context, *connect.Request[v1.RevertPullRequestRequest]) (*connect.Response[v1.RevertPullRequestResponse], error)
-	// MergePullRequest merges an open pull request (GitHub's merge button) with the given
-	// method, guarded by expected_head_sha (the head the client showed) or else the head
-	// commit the daemon last fetched: FAILED_PRECONDITION when the pull request is not
-	// open, is a draft, its head is not that commit, or GitHub refuses (conflicts, branch
-	// protection). With delete_branch the head branch is deleted on GitHub after a
-	// successful merge, unless it lives in a fork or is the default or base branch; local
-	// branches and worktrees are never touched. GitHub would close the open pull requests
-	// based on it, so they are given the merged one's base first, and the branch stays when
-	// one of them cannot be. Every read has the change before this
-	// returns, and pull_request_detail_updated is sent.
-	MergePullRequest(context.Context, *connect.Request[v1.MergePullRequestRequest]) (*connect.Response[v1.MergePullRequestResponse], error)
-	// SubmitPullRequestReview submits a review (approve, request changes, or comment)
-	// as the viewer. The body is trimmed; it is required for REQUEST_CHANGES and COMMENT,
-	// optional for APPROVE, and at most 65536 bytes (INVALID_ARGUMENT otherwise, as is
-	// an UNSPECIFIED event). GitHub's refusals (approving one's own pull request, a closed
-	// or locked pull request) are FAILED_PRECONDITION with GitHub's message. Every read
-	// has the change before this returns, and pull_request_detail_updated is sent. With
-	// expected_head_sha the review is of that commit, and FAILED_PRECONDITION when the
-	// pull request has another head by now. The same review (event, body, commit, viewer)
-	// again within two minutes answers with the first.
-	SubmitPullRequestReview(context.Context, *connect.Request[v1.SubmitPullRequestReviewRequest]) (*connect.Response[v1.SubmitPullRequestReviewResponse], error)
-	// AddPullRequestComment posts a comment on a pull request's conversation as the
-	// viewer (an issue comment, not a review). The body is trimmed, required, and at most
-	// 65536 bytes. Errors and the event as for SubmitPullRequestReview.
-	AddPullRequestComment(context.Context, *connect.Request[v1.AddPullRequestCommentRequest]) (*connect.Response[v1.AddPullRequestCommentResponse], error)
-	// SetPullRequestDraft marks an open draft pull request ready for review (draft false,
-	// GitHub's markPullRequestReadyForReview) or converts an open one to a draft (draft
-	// true, convertPullRequestToDraft). FAILED_PRECONDITION when it is not open or already
-	// in that state (after a fresh look); GitHub's refusals keep their kind (no permission
-	// is PERMISSION_DENIED) or are FAILED_PRECONDITION with its message. Every read has
-	// the change before this returns, and pull_request_detail_updated is sent.
-	SetPullRequestDraft(context.Context, *connect.Request[v1.SetPullRequestDraftRequest]) (*connect.Response[v1.SetPullRequestDraftResponse], error)
-	// SetPullRequestAutoMerge enables GitHub's auto-merge on an open pull request with a
-	// merge method (enablePullRequestAutoMerge: GitHub merges once the branch protection
-	// requirements pass), guarded like MergePullRequest by expected_head_sha or else the
-	// head the daemon last fetched; or disables it (disablePullRequestAutoMerge).
-	// FAILED_PRECONDITION when the pull request is not open, auto-merge is already in the
-	// requested state, the repository does not allow auto-merge or the method, or GitHub
-	// refuses (a pull request it could merge now is in "clean status": merge it instead).
-	// Every read has the change before this returns, and pull_request_detail_updated is
-	// sent.
-	SetPullRequestAutoMerge(context.Context, *connect.Request[v1.SetPullRequestAutoMergeRequest]) (*connect.Response[v1.SetPullRequestAutoMergeResponse], error)
-	// SetPullRequestClosed closes an open pull request without merging it (closed true,
-	// GitHub's closePullRequest; a draft is open) or reopens a closed, unmerged one
-	// (closed false, reopenPullRequest). FAILED_PRECONDITION when it is not in the state
-	// that allows it (closing one that is closed or merged; reopening one that is open or
-	// merged, or whose base or head branch is gone), after a fresh look; PERMISSION_DENIED when GitHub says the viewer may not
-	// (viewer_can_close / viewer_can_reopen); GitHub's other refusals are
-	// FAILED_PRECONDITION with its message. Every read has the change before this
-	// returns, and pull_request_detail_updated is sent.
-	SetPullRequestClosed(context.Context, *connect.Request[v1.SetPullRequestClosedRequest]) (*connect.Response[v1.SetPullRequestClosedResponse], error)
-	// SetPullRequestCheckbox ticks or unticks one task-list item of a pull request's
-	// description, any state the viewer may edit it in, merged and closed included
-	// (updatePullRequest). The description is read fresh from GitHub first, and only that
-	// box changes, so an edit made since it was shown is kept: FAILED_PRECONDITION when
-	// the item is gone or reads differently (the detail is invalidated, so the client
-	// shows the new text). Calls for one pull request run one at a time. A box already in
-	// the requested state sends no mutation (changed false). GitHub's refusals keep their
-	// kind (no permission is PERMISSION_DENIED) or are FAILED_PRECONDITION with its
-	// message. Every read has the change before this returns, and
-	// pull_request_detail_updated is sent.
-	SetPullRequestCheckbox(context.Context, *connect.Request[v1.SetPullRequestCheckboxRequest]) (*connect.Response[v1.SetPullRequestCheckboxResponse], error)
 	// GetPullRequestDiff returns a pull request's unified diff as GitHub renders it
 	// (REST compare/{base}...{head} of the cached pull request's commits, GetPullRequestDetail's,
 	// with Accept: application/vnd.github.v3.diff; the base side is the merge base, and a
@@ -611,12 +313,6 @@ func NewGhServiceHandler(svc GhServiceHandler, opts ...connect.HandlerOption) (s
 		GhServiceGetViewerProcedure,
 		svc.GetViewer,
 		connect.WithSchema(ghServiceMethods.ByName("GetViewer")),
-		connect.WithHandlerOptions(opts...),
-	)
-	ghServiceGetPullRequestHandler := connect.NewUnaryHandler(
-		GhServiceGetPullRequestProcedure,
-		svc.GetPullRequest,
-		connect.WithSchema(ghServiceMethods.ByName("GetPullRequest")),
 		connect.WithHandlerOptions(opts...),
 	)
 	ghServiceGetDashboardHandler := connect.NewUnaryHandler(
@@ -655,60 +351,6 @@ func NewGhServiceHandler(svc GhServiceHandler, opts ...connect.HandlerOption) (s
 		connect.WithSchema(ghServiceMethods.ByName("ListReviewerCandidates")),
 		connect.WithHandlerOptions(opts...),
 	)
-	ghServiceSetReviewRequestHandler := connect.NewUnaryHandler(
-		GhServiceSetReviewRequestProcedure,
-		svc.SetReviewRequest,
-		connect.WithSchema(ghServiceMethods.ByName("SetReviewRequest")),
-		connect.WithHandlerOptions(opts...),
-	)
-	ghServiceRevertPullRequestHandler := connect.NewUnaryHandler(
-		GhServiceRevertPullRequestProcedure,
-		svc.RevertPullRequest,
-		connect.WithSchema(ghServiceMethods.ByName("RevertPullRequest")),
-		connect.WithHandlerOptions(opts...),
-	)
-	ghServiceMergePullRequestHandler := connect.NewUnaryHandler(
-		GhServiceMergePullRequestProcedure,
-		svc.MergePullRequest,
-		connect.WithSchema(ghServiceMethods.ByName("MergePullRequest")),
-		connect.WithHandlerOptions(opts...),
-	)
-	ghServiceSubmitPullRequestReviewHandler := connect.NewUnaryHandler(
-		GhServiceSubmitPullRequestReviewProcedure,
-		svc.SubmitPullRequestReview,
-		connect.WithSchema(ghServiceMethods.ByName("SubmitPullRequestReview")),
-		connect.WithHandlerOptions(opts...),
-	)
-	ghServiceAddPullRequestCommentHandler := connect.NewUnaryHandler(
-		GhServiceAddPullRequestCommentProcedure,
-		svc.AddPullRequestComment,
-		connect.WithSchema(ghServiceMethods.ByName("AddPullRequestComment")),
-		connect.WithHandlerOptions(opts...),
-	)
-	ghServiceSetPullRequestDraftHandler := connect.NewUnaryHandler(
-		GhServiceSetPullRequestDraftProcedure,
-		svc.SetPullRequestDraft,
-		connect.WithSchema(ghServiceMethods.ByName("SetPullRequestDraft")),
-		connect.WithHandlerOptions(opts...),
-	)
-	ghServiceSetPullRequestAutoMergeHandler := connect.NewUnaryHandler(
-		GhServiceSetPullRequestAutoMergeProcedure,
-		svc.SetPullRequestAutoMerge,
-		connect.WithSchema(ghServiceMethods.ByName("SetPullRequestAutoMerge")),
-		connect.WithHandlerOptions(opts...),
-	)
-	ghServiceSetPullRequestClosedHandler := connect.NewUnaryHandler(
-		GhServiceSetPullRequestClosedProcedure,
-		svc.SetPullRequestClosed,
-		connect.WithSchema(ghServiceMethods.ByName("SetPullRequestClosed")),
-		connect.WithHandlerOptions(opts...),
-	)
-	ghServiceSetPullRequestCheckboxHandler := connect.NewUnaryHandler(
-		GhServiceSetPullRequestCheckboxProcedure,
-		svc.SetPullRequestCheckbox,
-		connect.WithSchema(ghServiceMethods.ByName("SetPullRequestCheckbox")),
-		connect.WithHandlerOptions(opts...),
-	)
 	ghServiceGetPullRequestDiffHandler := connect.NewUnaryHandler(
 		GhServiceGetPullRequestDiffProcedure,
 		svc.GetPullRequestDiff,
@@ -725,8 +367,6 @@ func NewGhServiceHandler(svc GhServiceHandler, opts ...connect.HandlerOption) (s
 		switch r.URL.Path {
 		case GhServiceGetViewerProcedure:
 			ghServiceGetViewerHandler.ServeHTTP(w, r)
-		case GhServiceGetPullRequestProcedure:
-			ghServiceGetPullRequestHandler.ServeHTTP(w, r)
 		case GhServiceGetDashboardProcedure:
 			ghServiceGetDashboardHandler.ServeHTTP(w, r)
 		case GhServiceGetRepoActivityProcedure:
@@ -739,24 +379,6 @@ func NewGhServiceHandler(svc GhServiceHandler, opts ...connect.HandlerOption) (s
 			ghServiceGetPullRequestDetailHandler.ServeHTTP(w, r)
 		case GhServiceListReviewerCandidatesProcedure:
 			ghServiceListReviewerCandidatesHandler.ServeHTTP(w, r)
-		case GhServiceSetReviewRequestProcedure:
-			ghServiceSetReviewRequestHandler.ServeHTTP(w, r)
-		case GhServiceRevertPullRequestProcedure:
-			ghServiceRevertPullRequestHandler.ServeHTTP(w, r)
-		case GhServiceMergePullRequestProcedure:
-			ghServiceMergePullRequestHandler.ServeHTTP(w, r)
-		case GhServiceSubmitPullRequestReviewProcedure:
-			ghServiceSubmitPullRequestReviewHandler.ServeHTTP(w, r)
-		case GhServiceAddPullRequestCommentProcedure:
-			ghServiceAddPullRequestCommentHandler.ServeHTTP(w, r)
-		case GhServiceSetPullRequestDraftProcedure:
-			ghServiceSetPullRequestDraftHandler.ServeHTTP(w, r)
-		case GhServiceSetPullRequestAutoMergeProcedure:
-			ghServiceSetPullRequestAutoMergeHandler.ServeHTTP(w, r)
-		case GhServiceSetPullRequestClosedProcedure:
-			ghServiceSetPullRequestClosedHandler.ServeHTTP(w, r)
-		case GhServiceSetPullRequestCheckboxProcedure:
-			ghServiceSetPullRequestCheckboxHandler.ServeHTTP(w, r)
 		case GhServiceGetPullRequestDiffProcedure:
 			ghServiceGetPullRequestDiffHandler.ServeHTTP(w, r)
 		case GhServiceGetPullRequestFileProcedure:
@@ -772,10 +394,6 @@ type UnimplementedGhServiceHandler struct{}
 
 func (UnimplementedGhServiceHandler) GetViewer(context.Context, *connect.Request[v1.GetViewerRequest]) (*connect.Response[v1.GetViewerResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.GhService.GetViewer is not implemented"))
-}
-
-func (UnimplementedGhServiceHandler) GetPullRequest(context.Context, *connect.Request[v1.GetPullRequestRequest]) (*connect.Response[v1.GetPullRequestResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.GhService.GetPullRequest is not implemented"))
 }
 
 func (UnimplementedGhServiceHandler) GetDashboard(context.Context, *connect.Request[v1.GetDashboardRequest]) (*connect.Response[v1.GetDashboardResponse], error) {
@@ -800,42 +418,6 @@ func (UnimplementedGhServiceHandler) GetPullRequestDetail(context.Context, *conn
 
 func (UnimplementedGhServiceHandler) ListReviewerCandidates(context.Context, *connect.Request[v1.ListReviewerCandidatesRequest]) (*connect.Response[v1.ListReviewerCandidatesResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.GhService.ListReviewerCandidates is not implemented"))
-}
-
-func (UnimplementedGhServiceHandler) SetReviewRequest(context.Context, *connect.Request[v1.SetReviewRequestRequest]) (*connect.Response[v1.SetReviewRequestResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.GhService.SetReviewRequest is not implemented"))
-}
-
-func (UnimplementedGhServiceHandler) RevertPullRequest(context.Context, *connect.Request[v1.RevertPullRequestRequest]) (*connect.Response[v1.RevertPullRequestResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.GhService.RevertPullRequest is not implemented"))
-}
-
-func (UnimplementedGhServiceHandler) MergePullRequest(context.Context, *connect.Request[v1.MergePullRequestRequest]) (*connect.Response[v1.MergePullRequestResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.GhService.MergePullRequest is not implemented"))
-}
-
-func (UnimplementedGhServiceHandler) SubmitPullRequestReview(context.Context, *connect.Request[v1.SubmitPullRequestReviewRequest]) (*connect.Response[v1.SubmitPullRequestReviewResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.GhService.SubmitPullRequestReview is not implemented"))
-}
-
-func (UnimplementedGhServiceHandler) AddPullRequestComment(context.Context, *connect.Request[v1.AddPullRequestCommentRequest]) (*connect.Response[v1.AddPullRequestCommentResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.GhService.AddPullRequestComment is not implemented"))
-}
-
-func (UnimplementedGhServiceHandler) SetPullRequestDraft(context.Context, *connect.Request[v1.SetPullRequestDraftRequest]) (*connect.Response[v1.SetPullRequestDraftResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.GhService.SetPullRequestDraft is not implemented"))
-}
-
-func (UnimplementedGhServiceHandler) SetPullRequestAutoMerge(context.Context, *connect.Request[v1.SetPullRequestAutoMergeRequest]) (*connect.Response[v1.SetPullRequestAutoMergeResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.GhService.SetPullRequestAutoMerge is not implemented"))
-}
-
-func (UnimplementedGhServiceHandler) SetPullRequestClosed(context.Context, *connect.Request[v1.SetPullRequestClosedRequest]) (*connect.Response[v1.SetPullRequestClosedResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.GhService.SetPullRequestClosed is not implemented"))
-}
-
-func (UnimplementedGhServiceHandler) SetPullRequestCheckbox(context.Context, *connect.Request[v1.SetPullRequestCheckboxRequest]) (*connect.Response[v1.SetPullRequestCheckboxResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.GhService.SetPullRequestCheckbox is not implemented"))
 }
 
 func (UnimplementedGhServiceHandler) GetPullRequestDiff(context.Context, *connect.Request[v1.GetPullRequestDiffRequest]) (*connect.Response[v1.GetPullRequestDiffResponse], error) {

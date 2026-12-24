@@ -11,7 +11,7 @@ import (
 )
 
 // closeCommand is pr.close (closed true: confirmed, naming the pull request) or
-// pr.reopen (GhService.SetPullRequestClosed). The daemon refuses closing what is not
+// pr.reopen. The daemon refuses closing what is not
 // open, reopening what is open or merged, and a viewer GitHub does not let do it; these
 // only shape the request.
 func closeCommand(b GhBackend, slug, number ArgSpec, closed bool) Command {
@@ -37,13 +37,11 @@ func closeCommand(b GhBackend, slug, number ArgSpec, closed bool) Command {
 		if err := checkPullRequestArgs(a); err != nil {
 			return Result{}, err
 		}
-		res, err := b.SetPullRequestClosed(ctx, connect.NewRequest(&v1.SetPullRequestClosedRequest{
-			RepoSlug: a.String("repo"), Number: int32(a.Int("number")), Closed: closed,
-		}))
+		res, err := b.SetPullRequestClosed(ctx, a.String("repo"), a.Int("number"), closed)
 		if err != nil {
 			return Result{}, err
 		}
-		return Result{Message: res.Msg.GetMessage()}, nil
+		return Result{Message: res.Message}, nil
 	}
 	return c
 }

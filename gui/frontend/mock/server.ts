@@ -19,7 +19,7 @@
  *   POST /__mock/reset                            (a new home: layout.threads_open_as unset, so Panes)
  *   ProjectService.SearchGitHub / LookupGitHub / Clone: mock/clone.ts (a project named "fail" fails
  *        to clone; octo-org/already-here's destination exists)
- *   ProjectService.Create / ListPublishOwners / Publish, project.create, project.github.publish:
+ *   ProjectService.ListPublishOwners, project.create, project.github.publish:
  *        mock/create.ts (publishing private to octo-org, or a repository named "taken", fails like gh)
  *   POST /__mock/thread/attention?id=s-1
  *   POST /__mock/thread/status?id=s-1&status=busy|idle|attention[&reason=question: Which color?][&busyTool=Bash make check]
@@ -183,7 +183,7 @@
  *   POST /__mock/text?project=repo-cf&path=src/a.ts&text=…   (files' contents for text search: path=
  *                                                 then its text=, repeated; reset forgets them)
  *   POST /__mock/text/delay?ms=300               (each SearchText message waits this long; reset: 0)
- *   Include patterns (files.include_ignored, ProjectService.SetIncludeIgnored, SuggestIncludeIgnored,
+ *   Include patterns (files.include_ignored, project.files.include, SuggestIncludeIgnored,
  *        FileMatch.ignored): mock/includeIgnored.ts (every git project has its IGNORED entries; one
  *        whose files POST /__mock/files set has none until this sets them)
  *   POST /__mock/ignored?project=repo-cf&path=.env&dir=dist&file=dist/a.js   (that project's ignored
@@ -366,9 +366,8 @@ import { completionCalls, folderExists, listDirectories, listSkills, resetComple
 import { TreeWindows, type TreeWindow } from "./treeWindow";
 import { listedAt, listedChildren, resetText, searchText, setMockText, setTextDelay } from "./textSearch";
 import { cloneRepo, lookupGitHub, resetClones, searchGitHub } from "./clone";
-import { renameProjectIn } from "./projectRename";
-import { ignoredPath, type MockIgnored, resetIgnored, setIncludeCap, setIncludeIgnoredIn, setMockIgnored } from "./includeIgnored";
-import { createProject, listPublishOwners } from "./create";
+import { ignoredPath, type MockIgnored, resetIgnored, setIncludeCap, setMockIgnored } from "./includeIgnored";
+import { listPublishOwners } from "./create";
 import { eventSnapshots } from "./eventSnapshots";
 import { retiredUsage } from "./usage";
 import { ageMcp, keepMcpServers } from "./mcp";
@@ -598,36 +597,11 @@ function routes(base: ConnectRouter): void {
     inspectFolder: (req) => guard(() => world.inspectFolder(req.path)),
     listRefs: (req) => guard(() => world.listRefs(req.projectId)),
     cleanupWorktrees: (req) => guard(() => world.cleanupWorktreesMsg(req.project, req.path, req.dryRun)),
-    initGit: (req) => guard(() => ({ project: world.projectMsg(world.initGit(req.id)) })),
-    rename: (req) =>
-      guard(() => {
-        const project = world.projects.get(renameProjectIn(world, req.id, req.name).id);
-        if (!project) throw new ConnectError("renamed project vanished", Code.Internal);
-        return { project: world.projectMsg(project) };
-      }),
-    setIncludeIgnored: (req) =>
-      guard(() => {
-        setIncludeIgnoredIn(world, req.id, req.patterns);
-        const project = world.projects.get(req.id);
-        if (!project) throw new ConnectError("project vanished", Code.Internal);
-        return { project: world.projectMsg(project) };
-      }),
     // The Add Project dialog's GitHub tab (mock/clone.ts).
     searchGitHub: (req) => searchGitHub(req.query),
     lookupGitHub: (req) => lookupGitHub(req.owner, req.name),
     clone: (req, ctx) => cloneRepo(world, req.owner, req.name, ctx.signal),
-    // The New tab (mock/create.ts); the GUI goes through the project.create command, this
-    // serves the RPC itself.
-    create: (req) => {
-      const r = createProject(world, req.name);
-      const project = world.projects.get(r.id);
-      if (!project) throw new ConnectError("created project vanished", Code.Internal);
-      return { project: world.projectMsg(project) };
-    },
     listPublishOwners: () => listPublishOwners(),
-    // Like the daemon: the snapshot first, then what changes.
-    watch: (_req, ctx) =>
-      tracked("ProjectService/Watch", world.projectEvents.subscribe(ctx.signal, [{ event: { case: "snapshot", value: { projects: world.projectsInOrder().map((r) => world.projectMsg(r)) } } }])),
   }));
 
   router.service(FilesystemService, areaService(FilesystemService, world, {
@@ -783,22 +757,10 @@ function routes(base: ConnectRouter): void {
     builtinSlashCommands: () => guard(() => ({ commands: builtinSlashCommandsFixture(), claudeCodeVersion: "2.1.339" })),
   }));
 
-  // Actions (mock/actions.ts). The GUI may also go through the action.* commands.
+  // The reads of actions (mock/actions.ts); the rest are the action.* commands.
   router.service(ActionService, areaService(ActionService, world, {
-    list: (req) => world.actions.list(req.projectId),
-    create: (req) => guard(() => ({ action: world.actions.create(req) })),
-    update: (req) => guard(() => ({ action: world.actions.update(req) })),
-    delete: (req) => guard(() => (world.actions.delete(req.id), {})),
-    run: (req) => guard(() => ({ run: world.actions.run(req) })),
     getRun: (req) => guard(() => ({ run: world.actions.getRun(req.runId) })),
     lastRun: (req) => world.actions.lastRun(req.projectId, req.threadId),
-    waitRun: async (req, ctx) => {
-      try {
-        return { run: await world.actions.waitRun(req.runId, ctx.signal) };
-      } catch (err) {
-        throw rpcError(err);
-      }
-    },
   }));
 
   // GitOpsService (but the app icons) is mock/areas/projects.ts.

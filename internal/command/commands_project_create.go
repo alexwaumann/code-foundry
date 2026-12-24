@@ -3,25 +3,27 @@ package command
 import (
 	"context"
 
-	"connectrpc.com/connect"
-
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
-	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 )
 
-// NewProjectBackend is the slice of ProjectService project.create, project.github.publish and
-// project.delete need, in generated Connect signatures. The ProjectService handler, a
-// ProjectServiceClient and codefoundryv1connect.UnimplementedProjectServiceHandler satisfy it.
-type NewProjectBackend interface {
-	Create(context.Context, *connect.Request[v1.CreateProjectRequest]) (*connect.Response[v1.CreateProjectResponse], error)
-	Publish(context.Context, *connect.Request[v1.PublishProjectRequest]) (*connect.Response[v1.PublishProjectResponse], error)
-	Delete(context.Context, *connect.Request[v1.DeleteProjectRequest]) (*connect.Response[v1.DeleteProjectResponse], error)
+// PublishProjectParams is what Project.Publish takes.
+type PublishProjectParams struct {
+	ProjectID string
+	// GitHub user or organization login.
+	Owner string
+	// Repository name on GitHub; the project's name when empty.
+	Name string
+	// PUBLIC, INTERNAL or PRIVATE.
+	Visibility v1.RepositoryVisibility
 }
 
-var (
-	_ NewProjectBackend = codefoundryv1connect.ProjectServiceHandler(nil)
-	_ NewProjectBackend = codefoundryv1connect.ProjectServiceClient(nil)
-)
+// NewProjectBackend is what project.create, project.github.publish and project.delete need of
+// internal/api's Project.
+type NewProjectBackend interface {
+	Create(ctx context.Context, name string) (*v1.Project, error)
+	Publish(context.Context, PublishProjectParams) (*v1.Project, error)
+	Delete(ctx context.Context, id string) error
+}
 
 // HasOriginFunc reports whether the context's project has an "origin" remote. Nil
 // means never.
@@ -33,7 +35,7 @@ type DeletableFunc func(Context) bool
 
 // NewProjectDeps are project.create's, project.github.publish's and project.delete's dependencies.
 type NewProjectDeps struct {
-	// Backend runs them; nil registers against UnimplementedProjectServiceHandler.
+	// Backend runs them; nil registers them failing with Unimplemented.
 	Backend NewProjectBackend
 	// NotGit and HasOrigin gate project.github.publish: a git project without origin.
 	NotGit    NotGitFunc
@@ -61,9 +63,6 @@ var publishVisibilities = map[string]v1.RepositoryVisibility{
 // (its owner and visibility pickers); the CLI runs all three directly.
 func RegisterNewProjects(r *Registry, d NewProjectDeps) error {
 	b := d.Backend
-	if b == nil {
-		b = codefoundryv1connect.UnimplementedProjectServiceHandler{}
-	}
 	notGit := d.NotGit.or()
 	hasOrigin := d.HasOrigin
 	if hasOrigin == nil {
@@ -73,7 +72,7 @@ func RegisterNewProjects(r *Registry, d NewProjectDeps) error {
 	if deletable == nil {
 		deletable = func(Context) bool { return false }
 	}
-	return r.RegisterAll(
+	return r.RegisterAll(needs(b,
 		Command{
 			Name:  "project.create",
 			JSON:  projectJSON,
@@ -86,11 +85,10 @@ func RegisterNewProjects(r *Registry, d NewProjectDeps) error {
 					Description: "Folder name: letters, digits, -, _ and . (not starting with .)"},
 			},
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-				res, err := b.Create(ctx, connect.NewRequest(&v1.CreateProjectRequest{Name: a.String("name")}))
+				project, err := b.Create(ctx, a.String("name"))
 				if err != nil {
 					return Result{}, err
 				}
-				project := res.Msg.GetProject()
 				return projectResult("created "+project.GetName()+" in "+project.GetPath()+" ("+project.GetId()+")", project)
 			},
 		},
@@ -125,13 +123,12 @@ func RegisterNewProjects(r *Registry, d NewProjectDeps) error {
 			},
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 				vis := a.String("visibility")
-				res, err := b.Publish(ctx, connect.NewRequest(&v1.PublishProjectRequest{
-					ProjectId: a.String("project"), Owner: a.String("owner"), Name: a.String("name"), Visibility: publishVisibilities[vis],
-				}))
+				project, err := b.Publish(ctx, PublishProjectParams{
+					ProjectID: a.String("project"), Owner: a.String("owner"), Name: a.String("name"), Visibility: publishVisibilities[vis],
+				})
 				if err != nil {
 					return Result{}, err
 				}
-				project := res.Msg.GetProject()
 				msg := "published " + project.GetName()
 				if slug := project.GetGithubSlug(); slug != "" {
 					msg += " to https://github.com/" + slug
@@ -163,11 +160,11 @@ func RegisterNewProjects(r *Registry, d NewProjectDeps) error {
 			},
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 				id := a.String("project")
-				if _, err := b.Delete(ctx, connect.NewRequest(&v1.DeleteProjectRequest{Id: id})); err != nil {
+				if err := b.Delete(ctx, id); err != nil {
 					return Result{}, err
 				}
 				return Result{Message: "deleted " + id}, nil
 			},
 		},
-	)
+	)...)
 }

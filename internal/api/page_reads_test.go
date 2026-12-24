@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"github.com/alexwaumann/code-foundry/internal/pageop"
 	"io"
 	"net/http"
 	"os"
@@ -17,7 +18,6 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
-	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/store/gh"
 	"github.com/alexwaumann/code-foundry/internal/store/project"
@@ -339,7 +339,7 @@ func TestPageCallFailures(t *testing.T) {
 		{"thread.get", `{"id":"` + tabThread + `"}`, nil, "not-found"},
 	} {
 		t.Run(tc.op+" "+tc.code, func(t *testing.T) {
-			p := operationPagesOf(t, func(h *Gh) codefoundryv1connect.GhServiceHandler { return diffRefusing{h} })
+			p := operationPagesOf(t, func(h *Gh) pageop.GitHub { return diffRefusing{h} })
 			if tc.set != nil {
 				tc.set(p)
 			}

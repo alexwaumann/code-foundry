@@ -7,6 +7,7 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/store/gh"
 )
 
@@ -15,31 +16,31 @@ import (
 // shows the change.
 
 // SetPullRequestDraft marks a pull request ready for review or converts it to a draft.
-func (h *Gh) SetPullRequestDraft(ctx context.Context, req *connect.Request[v1.SetPullRequestDraftRequest]) (*connect.Response[v1.SetPullRequestDraftResponse], error) {
-	r, err := h.store.SetPullRequestDraft(ctx, req.Msg.GetRepoSlug(), int(req.Msg.GetNumber()), req.Msg.GetDraft())
+func (h *Gh) SetPullRequestDraft(ctx context.Context, repoSlug string, number int, draft bool) (*command.SetPullRequestDraftResult, error) {
+	r, err := h.store.SetPullRequestDraft(ctx, repoSlug, number, draft)
 	if err != nil {
 		return nil, ghError(err)
 	}
-	return connect.NewResponse(&v1.SetPullRequestDraftResponse{Draft: r.Draft, Message: r.Message}), nil
+	return &command.SetPullRequestDraftResult{Draft: r.Draft, Message: r.Message}, nil
 }
 
 // SetPullRequestAutoMerge enables or disables GitHub's auto-merge.
-func (h *Gh) SetPullRequestAutoMerge(ctx context.Context, req *connect.Request[v1.SetPullRequestAutoMergeRequest]) (*connect.Response[v1.SetPullRequestAutoMergeResponse], error) {
-	c := gh.AutoMergeChange{Enabled: req.Msg.GetEnabled()}
+func (h *Gh) SetPullRequestAutoMerge(ctx context.Context, p command.SetPullRequestAutoMergeParams) (*command.SetPullRequestAutoMergeResult, error) {
+	c := gh.AutoMergeChange{Enabled: p.Enabled}
 	if c.Enabled {
-		method, ok := mergeMethods[req.Msg.GetMethod()]
+		method, ok := mergeMethods[p.Method]
 		if !ok {
 			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("method is required to enable auto-merge: merge, squash, or rebase"))
 		}
-		c.Method, c.ExpectedHeadSHA = method, req.Msg.GetExpectedHeadSha()
+		c.Method, c.ExpectedHeadSHA = method, p.ExpectedHeadSHA
 	}
-	r, err := h.store.SetPullRequestAutoMerge(ctx, req.Msg.GetRepoSlug(), int(req.Msg.GetNumber()), c)
+	r, err := h.store.SetPullRequestAutoMerge(ctx, p.RepoSlug, p.Number, c)
 	if err != nil {
 		return nil, ghError(err)
 	}
-	return connect.NewResponse(&v1.SetPullRequestAutoMergeResponse{
+	return &command.SetPullRequestAutoMergeResult{
 		Enabled: r.Enabled, Method: mergeMethodToProto(r.Method), Message: r.Message,
-	}), nil
+	}, nil
 }
 
 // mergeMethodToProto maps a merge method; "" is UNSPECIFIED.

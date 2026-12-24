@@ -15,7 +15,7 @@ import (
 )
 
 func TestGhDashboardListsEveryRepository(t *testing.T) {
-	store, client := newGhTest(t)
+	store, _, client := newGhTest(t)
 	ctx := context.Background()
 	at := time.Date(2026, 10, 8, 6, 0, 0, 0, time.UTC)
 	store.SetViewer(gh.ViewerState{Viewer: &gh.Viewer{Login: "octocat"}, Authenticated: true, FetchedAt: at})
@@ -143,7 +143,7 @@ func TestGhDashboardListsEveryRepository(t *testing.T) {
 }
 
 func TestGhRepoActivityAndBranch(t *testing.T) {
-	store, client := newGhTest(t)
+	store, _, client := newGhTest(t)
 	ctx := context.Background()
 	at := time.Date(2026, 10, 8, 6, 0, 0, 0, time.UTC)
 
@@ -232,7 +232,7 @@ func TestGhRepoActivityAndBranch(t *testing.T) {
 }
 
 func TestProjectGetWorktreeDetail(t *testing.T) {
-	fake, c := newProjectServer(t)
+	fake, _, c := newProjectServer(t)
 	ctx := context.Background()
 	reg, err := c.Register(ctx, connect.NewRequest(&v1.RegisterProjectRequest{Path: "/code/proj"}))
 	if err != nil {
@@ -303,7 +303,7 @@ func TestStatsToProto(t *testing.T) {
 }
 
 func TestGhDashboardProjectLists(t *testing.T) {
-	store, client := newGhTest(t)
+	store, _, client := newGhTest(t)
 	ctx := context.Background()
 	at := time.Date(2026, 11, 2, 6, 0, 0, 0, time.UTC)
 	_ = store.Track("o/tracked")

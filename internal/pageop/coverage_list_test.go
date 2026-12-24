@@ -31,7 +31,6 @@ var covered = map[string][]string{
 	"rpc Gh.GetBranchPullRequests":         {"pr.branch"},
 	"rpc Gh.GetBranchesPullRequests":       {"pr.branch"},
 	"rpc Gh.GetDashboard":                  {"pr.dashboard"},
-	"rpc Gh.GetPullRequest":                {"pr.checks", "pr.get"},
 	"rpc Gh.GetPullRequestDetail":          {"pr.detail"},
 	"rpc Gh.GetPullRequestDiff":            {"pr.diff"}, // the patch between two commits is always the same
 	"rpc Gh.GetPullRequestFile":            {"pr.file", "pr.image"},
@@ -43,13 +42,10 @@ var covered = map[string][]string{
 	"rpc Project.GetCompareCommit":         {"git.commit"},
 	"rpc Project.GetWorktreeCompareFile":   {"git.file"},
 	"rpc Project.ListCompareCommits":       {"git.log"},
-	"rpc Project.Get":                      {"project.get"},
 	"rpc Project.GetWorktreeDetail":        {"git.changes", "git.compare"}, // the branch's files with their lines are a comparison
 	"rpc Project.InspectFolder":            {"project.inspect"},
-	"rpc Project.List":                     {"project.list", "git.worktrees"},
 	"rpc Project.ListPublishOwners":        {"project.publish-owners"},
 	"rpc Project.ListRefs":                 {"git.refs"},
-	"rpc Project.Watch":                    {"project.list", "project.get", "git.worktrees", "git.worktree", "git.changes"},
 	"rpc Project.LookupGitHub":             {"repo.get"},
 	"rpc Project.SearchGitHub":             {"repo.search"},
 	"rpc Dictation.Watch":                  {"dictation.status"},
@@ -85,8 +81,6 @@ var covered = map[string][]string{
 	"rpc Thread.WatchThread":               {"thread.transcript", "thread.agents", "thread.mcp", "thread.commands", "thread.subscriptions"},
 	"rpc Action.GetRun":                    {"action.run.get", "action.run.output"},
 	"rpc Action.LastRun":                   {"action.last"},
-	"rpc Action.List":                      {"action.list", "action.runs"},
-	"rpc Action.WaitRun":                   {"action.run.get", "action.run.output"},
 	"rpc GitOps.ListAppIcons":              {"editor.icon"},
 	"rpc GitOps.ListEditorApps":            {"editor.list"},
 	"rpc Terminal.Attach":                  {"terminal.text", "terminal.get"}, // the escape codes are for an emulator: these say what they show
@@ -164,6 +158,11 @@ var covered = map[string][]string{
 	"verb settings.get":           {"settings.get", "settings.file"},
 	"verb terminal.list":          {"terminal.list"},
 	"verb workspace.list":         {"workspace.list", "workspace.get"},
+	"verb action.list":            {"action.list", "action.runs"},
+	"verb action.runs":            {"action.list", "action.runs"},
+	"verb action.wait":            {"action.run.get", "action.run.output"},
+	"verb pr.checks":              {"pr.checks", "pr.get"},
+	"verb project.list":           {"project.list", "git.worktrees"},
 }
 
 // records are the messages that a resource gives field by field, so that a field which the
@@ -490,9 +489,6 @@ var private = map[reason]map[string]string{
 // same is the verbs that print what an rpc answers, whose entry then stands for both.
 var same = map[string]string{
 	"verb action.last":          "rpc Action.LastRun",
-	"verb action.list":          "rpc Action.List",
-	"verb action.runs":          "rpc Action.List",
-	"verb action.wait":          "rpc Action.WaitRun",
 	"verb app.version":          "rpc Update.Get",
 	"verb daemon.version":       "rpc Health.Version",
 	"verb dictation.status":     "rpc Dictation.Watch",
@@ -507,8 +503,6 @@ var same = map[string]string{
 	"verb plugin.environment":   "rpc Plugin.Environment",
 	"verb plugin.list":          "rpc Plugin.List",
 	"verb plugin.logs":          "rpc Plugin.Logs",
-	"verb pr.checks":            "rpc Gh.GetPullRequest",
-	"verb project.list":         "rpc Project.List",
 	"verb search.get":           "rpc Search.Get",
 	"verb thread.agents":        "rpc Thread.Get",
 	"verb thread.checkouts":     "rpc Thread.Checkouts",
@@ -527,17 +521,14 @@ var same = map[string]string{
 
 // changes are the rpcs that do something rather than tell something.
 var changes = []string{
-	"rpc Action.Create", "rpc Action.Delete", "rpc Action.Run", "rpc Action.StopRun", "rpc Action.Update",
 	"rpc Command.Invoke",
 	"rpc Dictation.Accessibility", "rpc Dictation.Audio", "rpc Dictation.ComposerTarget", "rpc Dictation.Inputs", "rpc Dictation.MicDenied", "rpc Dictation.Start", "rpc Dictation.Stop",
 	"rpc Event.SetClientState",
 	"rpc Filesystem.WriteFile",
-	"rpc Gh.AddPullRequestComment", "rpc Gh.MergePullRequest", "rpc Gh.RevertPullRequest", "rpc Gh.SetPullRequestAutoMerge", "rpc Gh.SetPullRequestCheckbox", "rpc Gh.SetPullRequestClosed", "rpc Gh.SetPullRequestDraft", "rpc Gh.SetReviewRequest", "rpc Gh.SubmitPullRequestReview",
-	"rpc GitOps.CreatePullRequest", "rpc GitOps.Fetch", "rpc GitOps.OpenEditor", "rpc GitOps.OpenPullRequest", "rpc GitOps.OpenUrl", "rpc GitOps.Pull", "rpc GitOps.Push", "rpc GitOps.Reveal",
 	"rpc Layout.Apply", "rpc Layout.SetViewport",
 	"rpc Page.ApproveArtifactAction", "rpc Page.ArtifactCredential", "rpc Page.InvokeArtifactAction", "rpc Page.SetPageStorage",
 	"rpc Plugin.Act", "rpc Plugin.CallFrontend", "rpc Plugin.PageCredential", "rpc Plugin.ReportPageErrors", "rpc Plugin.RequestPageBackend",
-	"rpc Project.CleanupWorktrees", "rpc Project.Clone", "rpc Project.Create", "rpc Project.CreateWorktree", "rpc Project.Delete", "rpc Project.DeleteBranch", "rpc Project.InitGit", "rpc Project.Publish", "rpc Project.Refresh", "rpc Project.Register", "rpc Project.RemoveWorktree", "rpc Project.Rename", "rpc Project.SetIncludeIgnored", "rpc Project.Unregister",
+	"rpc Project.CleanupWorktrees", "rpc Project.Clone", "rpc Project.Register",
 	"rpc Search.StartAgent", "rpc Search.Stop",
 	"rpc Settings.ImportBackdrop", "rpc Settings.RemoveBackdrop", "rpc Settings.Update",
 	"rpc Terminal.Resize", "rpc Terminal.Write",

@@ -15,7 +15,6 @@ import { Code, ConnectError } from "@connectrpc/connect";
 import { durationFromMs } from "@bufbuild/protobuf/wkt";
 import type { EventService } from "../../src/gen/codefoundry/v1/events_pb";
 import type { HealthService } from "../../src/gen/codefoundry/v1/health_pb";
-import type { ActionService } from "../../src/gen/codefoundry/v1/action_pb";
 import type { TerminalService } from "../../src/gen/codefoundry/v1/terminal_pb";
 import type { UiService } from "../../src/gen/codefoundry/v1/ui_pb";
 import { CommandError } from "../errors";
@@ -75,9 +74,4 @@ export const terminalService: AreaService<typeof TerminalService> = (world) => (
       world.resize(req.id, req.cols, req.rows);
       return {};
     }),
-});
-
-/** ActionService.StopRun (internal/api/action.go); the rest is mock/server.ts's. */
-export const actionService: AreaService<typeof ActionService> = (world) => ({
-  stopRun: (req) => rpc(() => ({ run: world.actions.stopRun(req.runId) })),
 });

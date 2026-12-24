@@ -68,7 +68,7 @@ func newOpenFixture(t *testing.T, terms ...*v1.Terminal) openFixture {
 		files:    &commandtest.Files{Files: []string{"/wt/a.go", "/wt/b.go", "/wt/p.html", "/wt/shot.png"}, Mime: map[string]string{"/wt/shot.png": "image/png"}},
 		diffs:    diffs,
 		projects: &commandtest.Project{Projects: []*v1.Project{{Id: "r1", GithubSlug: "owner/repo"}}},
-		prs:      &commandtest.PullRequestChecks{Res: &v1.GetPullRequestResponse{PullRequest: &v1.PullRequest{}}},
+		prs:      &commandtest.PullRequestChecks{Res: &command.GetPullRequestResult{PullRequest: &v1.PullRequest{}}},
 		layout:   store,
 		terms:    &commandtest.Terminal{Terminals: terms},
 	})

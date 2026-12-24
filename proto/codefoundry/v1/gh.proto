@@ -17,11 +17,6 @@ import "google/protobuf/timestamp.proto";
 service GhService {
   // GetViewer returns the authenticated GitHub user.
   rpc GetViewer(GetViewerRequest) returns (GetViewerResponse) {}
-  // GetPullRequest returns one pull request with its head commit's checks, all on
-  // pull_request.head_sha (checks_truncated: not all of them). On demand only (nothing
-  // polls it): served from cache when fresh (30s), otherwise fetched through the paced
-  // queue; on fetch failure the stale cached copy is returned with last_error set.
-  rpc GetPullRequest(GetPullRequestRequest) returns (GetPullRequestResponse) {}
   // GetDashboard returns the viewer's pull request dashboards (open PRs they authored,
   // PRs awaiting their review, open PRs they reviewed, PRs merged in the last 7 days
   // involving them) and their monthly stats across GitHub, from the last poll. The
@@ -59,75 +54,6 @@ service GhService {
   // repository's assignable users GitHub matches against it. Requested first, then by
   // login; the pull request's author is left out. Fetched on every call (not cached).
   rpc ListReviewerCandidates(ListReviewerCandidatesRequest) returns (ListReviewerCandidatesResponse) {}
-  // SetReviewRequest requests (or withdraws a request for) a review from a user or
-  // team. Every read has the change before this returns, and
-  // pull_request_detail_updated is sent.
-  rpc SetReviewRequest(SetReviewRequestRequest) returns (SetReviewRequestResponse) {}
-  // RevertPullRequest opens a pull request that reverts a merged one (GitHub's revert
-  // button). FAILED_PRECONDITION when the pull request is not merged.
-  rpc RevertPullRequest(RevertPullRequestRequest) returns (RevertPullRequestResponse) {}
-  // MergePullRequest merges an open pull request (GitHub's merge button) with the given
-  // method, guarded by expected_head_sha (the head the client showed) or else the head
-  // commit the daemon last fetched: FAILED_PRECONDITION when the pull request is not
-  // open, is a draft, its head is not that commit, or GitHub refuses (conflicts, branch
-  // protection). With delete_branch the head branch is deleted on GitHub after a
-  // successful merge, unless it lives in a fork or is the default or base branch; local
-  // branches and worktrees are never touched. GitHub would close the open pull requests
-  // based on it, so they are given the merged one's base first, and the branch stays when
-  // one of them cannot be. Every read has the change before this
-  // returns, and pull_request_detail_updated is sent.
-  rpc MergePullRequest(MergePullRequestRequest) returns (MergePullRequestResponse) {}
-  // SubmitPullRequestReview submits a review (approve, request changes, or comment)
-  // as the viewer. The body is trimmed; it is required for REQUEST_CHANGES and COMMENT,
-  // optional for APPROVE, and at most 65536 bytes (INVALID_ARGUMENT otherwise, as is
-  // an UNSPECIFIED event). GitHub's refusals (approving one's own pull request, a closed
-  // or locked pull request) are FAILED_PRECONDITION with GitHub's message. Every read
-  // has the change before this returns, and pull_request_detail_updated is sent. With
-  // expected_head_sha the review is of that commit, and FAILED_PRECONDITION when the
-  // pull request has another head by now. The same review (event, body, commit, viewer)
-  // again within two minutes answers with the first.
-  rpc SubmitPullRequestReview(SubmitPullRequestReviewRequest) returns (SubmitPullRequestReviewResponse) {}
-  // AddPullRequestComment posts a comment on a pull request's conversation as the
-  // viewer (an issue comment, not a review). The body is trimmed, required, and at most
-  // 65536 bytes. Errors and the event as for SubmitPullRequestReview.
-  rpc AddPullRequestComment(AddPullRequestCommentRequest) returns (AddPullRequestCommentResponse) {}
-  // SetPullRequestDraft marks an open draft pull request ready for review (draft false,
-  // GitHub's markPullRequestReadyForReview) or converts an open one to a draft (draft
-  // true, convertPullRequestToDraft). FAILED_PRECONDITION when it is not open or already
-  // in that state (after a fresh look); GitHub's refusals keep their kind (no permission
-  // is PERMISSION_DENIED) or are FAILED_PRECONDITION with its message. Every read has
-  // the change before this returns, and pull_request_detail_updated is sent.
-  rpc SetPullRequestDraft(SetPullRequestDraftRequest) returns (SetPullRequestDraftResponse) {}
-  // SetPullRequestAutoMerge enables GitHub's auto-merge on an open pull request with a
-  // merge method (enablePullRequestAutoMerge: GitHub merges once the branch protection
-  // requirements pass), guarded like MergePullRequest by expected_head_sha or else the
-  // head the daemon last fetched; or disables it (disablePullRequestAutoMerge).
-  // FAILED_PRECONDITION when the pull request is not open, auto-merge is already in the
-  // requested state, the repository does not allow auto-merge or the method, or GitHub
-  // refuses (a pull request it could merge now is in "clean status": merge it instead).
-  // Every read has the change before this returns, and pull_request_detail_updated is
-  // sent.
-  rpc SetPullRequestAutoMerge(SetPullRequestAutoMergeRequest) returns (SetPullRequestAutoMergeResponse) {}
-  // SetPullRequestClosed closes an open pull request without merging it (closed true,
-  // GitHub's closePullRequest; a draft is open) or reopens a closed, unmerged one
-  // (closed false, reopenPullRequest). FAILED_PRECONDITION when it is not in the state
-  // that allows it (closing one that is closed or merged; reopening one that is open or
-  // merged, or whose base or head branch is gone), after a fresh look; PERMISSION_DENIED when GitHub says the viewer may not
-  // (viewer_can_close / viewer_can_reopen); GitHub's other refusals are
-  // FAILED_PRECONDITION with its message. Every read has the change before this
-  // returns, and pull_request_detail_updated is sent.
-  rpc SetPullRequestClosed(SetPullRequestClosedRequest) returns (SetPullRequestClosedResponse) {}
-  // SetPullRequestCheckbox ticks or unticks one task-list item of a pull request's
-  // description, any state the viewer may edit it in, merged and closed included
-  // (updatePullRequest). The description is read fresh from GitHub first, and only that
-  // box changes, so an edit made since it was shown is kept: FAILED_PRECONDITION when
-  // the item is gone or reads differently (the detail is invalidated, so the client
-  // shows the new text). Calls for one pull request run one at a time. A box already in
-  // the requested state sends no mutation (changed false). GitHub's refusals keep their
-  // kind (no permission is PERMISSION_DENIED) or are FAILED_PRECONDITION with its
-  // message. Every read has the change before this returns, and
-  // pull_request_detail_updated is sent.
-  rpc SetPullRequestCheckbox(SetPullRequestCheckboxRequest) returns (SetPullRequestCheckboxResponse) {}
   // GetPullRequestDiff returns a pull request's unified diff as GitHub renders it
   // (REST compare/{base}...{head} of the cached pull request's commits, GetPullRequestDetail's,
   // with Accept: application/vnd.github.v3.diff; the base side is the merge base, and a
@@ -356,22 +282,6 @@ message GetViewerResponse {
   google.protobuf.Timestamp fetched_at = 3;
   // The last fetch error, cleared on success.
   string last_error = 4;
-}
-
-message GetPullRequestRequest {
-  string repo_slug = 1;
-  int32 number = 2;
-}
-
-message GetPullRequestResponse {
-  PullRequest pull_request = 1;
-  // Checks on the head commit.
-  repeated CheckRun checks = 2;
-  google.protobuf.Timestamp fetched_at = 3;
-  string last_error = 4;
-  // The head commit has more checks than the daemon fetches: checks lacks some, while
-  // pull_request.checks counts them all.
-  bool checks_truncated = 5;
 }
 
 message GhEvent {
@@ -886,35 +796,7 @@ message ReviewerCandidate {
   bool is_requested = 6;
 }
 
-message SetReviewRequestRequest {
-  string repo_slug = 1;
-  int32 number = 2;
-  // User login, or the team as "org/team" (or its slug alone).
-  string login = 3;
-  // UNSPECIFIED means USER.
-  ReviewerKind kind = 4;
-  // True requests a review; false withdraws the request.
-  bool requested = 5;
-}
-
-message SetReviewRequestResponse {
-  // The pending requests afterwards, as GitHub reports them: user logins and
-  // "org/team".
-  repeated string requested = 1;
-}
-
 // ---- Revert (RevertPullRequest) ---------------------------------------------------
-
-message RevertPullRequestRequest {
-  string repo_slug = 1;
-  int32 number = 2;
-}
-
-message RevertPullRequestResponse {
-  // The new pull request that reverts the merged one.
-  int32 number = 1;
-  string url = 2;
-}
 
 // ---- Merge (MergePullRequest) -----------------------------------------------------
 
@@ -929,105 +811,9 @@ enum PullRequestMergeMethod {
   PULL_REQUEST_MERGE_METHOD_REBASE = 3;
 }
 
-message MergePullRequestRequest {
-  string repo_slug = 1;
-  int32 number = 2;
-  // Required (UNSPECIFIED is INVALID_ARGUMENT).
-  PullRequestMergeMethod method = 3;
-  // Delete the head branch on GitHub after the merge (ignored for a fork's branch, the
-  // default branch, and the base branch).
-  bool delete_branch = 4;
-  // The head commit the client showed (full SHA). When set, the merge is refused with
-  // FAILED_PRECONDITION unless GitHub's head is still this commit, so commits pushed
-  // since are never merged unseen. Clients that show the pull request should set it.
-  string expected_head_sha = 5;
-}
-
-message MergePullRequestResponse {
-  // GitHub reports the pull request merged.
-  bool merged = 1;
-  // The merge commit (for squash and rebase, the last commit on the base branch).
-  string sha = 2;
-  // What happened, for people: the merge and, when asked for, the branch deletion
-  // ("deleted origin/x", or why it was kept).
-  string message = 3;
-  // The head branch was deleted (or GitHub had already deleted it).
-  bool branch_deleted = 4;
-}
-
 // ---- Draft and auto-merge (SetPullRequestDraft, SetPullRequestAutoMerge) ----------
 
-message SetPullRequestDraftRequest {
-  string repo_slug = 1;
-  int32 number = 2;
-  // true converts the pull request to a draft; false marks it ready for review.
-  bool draft = 3;
-}
-
-message SetPullRequestDraftResponse {
-  // Whether GitHub reports the pull request a draft afterwards.
-  bool draft = 1;
-  // What happened, for people ("Marked #12 ready for review").
-  string message = 2;
-}
-
 // ---- Close and reopen (SetPullRequestClosed) -----------------------------------------
-
-message SetPullRequestClosedRequest {
-  string repo_slug = 1;
-  int32 number = 2;
-  // true closes the pull request; false reopens it.
-  bool closed = 3;
-}
-
-message SetPullRequestClosedResponse {
-  // The state GitHub reports afterwards.
-  PullRequestState state = 1;
-  // What happened, for people ("Closed #12").
-  string message = 2;
-}
-
-message SetPullRequestCheckboxRequest {
-  string repo_slug = 1;
-  int32 number = 2;
-  // Which task-list item, counted from 0 in source order: a list item that starts with
-  // a checkbox, at any depth, outside footnotes. "[ ]" in code or raw HTML is not one.
-  int32 index = 3;
-  // The item's text as shown: its first source line after the box, without the spaces
-  // around it. Refused unless GitHub's copy still reads the same.
-  string text = 4;
-  // true ticks the box; false unticks it.
-  bool checked = 5;
-}
-
-message SetPullRequestCheckboxResponse {
-  // Whether the description changed; false: the box was already so.
-  bool changed = 1;
-  // What happened, for people ("Checked task 2 on #12").
-  string message = 2;
-}
-
-message SetPullRequestAutoMergeRequest {
-  string repo_slug = 1;
-  int32 number = 2;
-  // true enables auto-merge (method required); false disables it.
-  bool enabled = 3;
-  // How GitHub merges once the requirements pass. Required to enable (UNSPECIFIED is
-  // INVALID_ARGUMENT); ignored to disable.
-  PullRequestMergeMethod method = 4;
-  // As MergePullRequest's: when set, enabling is refused with FAILED_PRECONDITION
-  // unless GitHub's head is still this commit.
-  string expected_head_sha = 5;
-}
-
-message SetPullRequestAutoMergeResponse {
-  // Whether auto-merge is enabled afterwards.
-  bool enabled = 1;
-  // The enabled request's method; UNSPECIFIED when disabled.
-  PullRequestMergeMethod method = 2;
-  // What happened, for people ("Auto-merge enabled on #12 with squash").
-  string message = 3;
-}
 
 // ---- Reviews and comments (SubmitPullRequestReview, AddPullRequestComment) --------
 
@@ -1037,44 +823,6 @@ enum PullRequestReviewEvent {
   PULL_REQUEST_REVIEW_EVENT_APPROVE = 1;
   PULL_REQUEST_REVIEW_EVENT_REQUEST_CHANGES = 2;
   PULL_REQUEST_REVIEW_EVENT_COMMENT = 3;
-}
-
-message SubmitPullRequestReviewRequest {
-  string repo_slug = 1;
-  int32 number = 2;
-  // Required (UNSPECIFIED is INVALID_ARGUMENT).
-  PullRequestReviewEvent event = 3;
-  // Markdown. Required for REQUEST_CHANGES and COMMENT, optional for APPROVE.
-  string body = 4;
-  // The head commit the client showed (a full SHA); empty reviews the head GitHub has.
-  string expected_head_sha = 5;
-}
-
-message SubmitPullRequestReviewResponse {
-  // GitHub's node id of the new review.
-  string id = 1;
-  string url = 2;
-  // APPROVED, CHANGES_REQUESTED, or COMMENTED.
-  PullRequestReviewState state = 3;
-  // The review's author: the viewer's login.
-  string author = 4;
-  google.protobuf.Timestamp submitted_at = 5;
-  // The commit that was reviewed; empty when GitHub did not say.
-  string commit_sha = 6;
-}
-
-message AddPullRequestCommentRequest {
-  string repo_slug = 1;
-  int32 number = 2;
-  // Markdown. Required.
-  string body = 3;
-}
-
-message AddPullRequestCommentResponse {
-  // GitHub's node id of the new comment.
-  string id = 1;
-  string url = 2;
-  google.protobuf.Timestamp created_at = 3;
 }
 
 // ---- Pull request diff and files (GetPullRequestDiff, GetPullRequestFile) ---------

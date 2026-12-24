@@ -625,7 +625,7 @@ export class MockActions {
   }
 
   /**
-   * ActionService.Run: an action by id, else by name in the owner's project (or projectId's).
+   * action.run: an action by id, else by name in the owner's project (or projectId's).
    * A thread runs an action of any project of its set in its checkout of that project
    * (the daemon's action/thread_run.go): a name in the cwd's project first, then in one other member.
    */

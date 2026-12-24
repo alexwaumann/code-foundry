@@ -157,9 +157,9 @@ func TestYesLeavesUncommittedWorkAsked(t *testing.T) {
 	var removed []bool // force of each
 	p := &commandtest.Project{
 		Projects: []*v1.Project{{Id: "r1", Name: "app", Path: "/src/app", Git: true, Worktrees: []*v1.Worktree{{Path: "/src/app"}, {Path: "/wt/app-fix", Branch: "cf/fix"}}}},
-		OnRemoveWorktree: func(r *v1.RemoveWorktreeRequest) error {
-			removed = append(removed, r.GetForce())
-			if r.GetForce() {
+		OnRemoveWorktree: func(r command.RemoveWorktreeParams) error {
+			removed = append(removed, r.Force)
+			if r.Force {
 				return nil
 			}
 			return uncommittedErr(&v1.Worktree{ProjectId: "r1", Path: "/wt/app-fix", Branch: "cf/fix", Status: &v1.GitStatus{Dirty: true, Modified: 2}})

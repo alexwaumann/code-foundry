@@ -23,15 +23,15 @@ func TestProjectRename(t *testing.T) {
 		c       command.Context
 		args    map[string]string
 		wantErr error
-		wantReq *v1.RenameProjectRequest
+		wantReq commandtest.RenameProject
 		wantMsg string
 	}{
 		{name: "by its name", args: map[string]string{"project": "repo", "name": "shop"},
-			wantReq: &v1.RenameProjectRequest{Id: "135656834808", Name: "shop"}, wantMsg: "renamed project 135656834808 to shop"},
+			wantReq: commandtest.RenameProject{ID: "135656834808", Name: "shop"}, wantMsg: "renamed project 135656834808 to shop"},
 		{name: "by a path inside it", args: map[string]string{"project": "/src/repo/sub", "name": "shop"},
-			wantReq: &v1.RenameProjectRequest{Id: "135656834808", Name: "shop"}},
+			wantReq: commandtest.RenameProject{ID: "135656834808", Name: "shop"}},
 		{name: "the active project", c: command.Context{ActiveProjectID: "p2"}, args: map[string]string{"name": "left"},
-			wantReq: &v1.RenameProjectRequest{Id: "p2", Name: "left"}},
+			wantReq: commandtest.RenameProject{ID: "p2", Name: "left"}},
 		{name: "an ambiguous name", args: map[string]string{"project": "twin", "name": "x"}, wantErr: command.ErrInvalidArgs},
 		{name: "no name", args: map[string]string{"project": "p2"}, wantErr: command.ErrInvalidArgs},
 		{name: "no project", args: map[string]string{"name": "x"}, wantErr: command.ErrInvalidArgs},
@@ -47,7 +47,7 @@ func TestProjectRename(t *testing.T) {
 			if !errors.Is(err, tt.wantErr) {
 				t.Fatalf("err = %v, want %v", err, tt.wantErr)
 			}
-			if tt.wantReq == nil {
+			if tt.wantErr != nil {
 				return
 			}
 			reqs := b.Requests()

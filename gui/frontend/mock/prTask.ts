@@ -90,7 +90,7 @@ type TaskDetail = PromptDetail & { pullRequest: PullRequest };
 export interface PrTaskDeps {
   /** The pull request's detail (GetPullRequestDetail; refreshed for the tasks that push). */
   pullRequest(slug: string, n: number, refresh: boolean): MessageInitShape<typeof PullRequestDetailSchema> | undefined;
-  /** GitOpsService.Fetch of origin/<branch> in a main worktree, waited for (a failed op throws gitOpResult's error). */
+  /** git.fetch of origin/<branch> in a main worktree, waited for (a failed op throws gitOpResult's error). */
   fetch(mainPath: string, branch: string): Promise<void>;
   /** A thread removed in the last day (its tombstone), for thread.send's removed answer. */
   removed(id: string): RemovedThread | undefined;

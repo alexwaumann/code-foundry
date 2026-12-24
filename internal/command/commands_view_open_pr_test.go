@@ -42,7 +42,7 @@ func newPRFixture(t *testing.T, prs *commandtest.PullRequestChecks) prFixture {
 }
 
 func readablePR() *commandtest.PullRequestChecks {
-	return &commandtest.PullRequestChecks{Res: &v1.GetPullRequestResponse{PullRequest: &v1.PullRequest{}}}
+	return &commandtest.PullRequestChecks{Res: &command.GetPullRequestResult{PullRequest: &v1.PullRequest{}}}
 }
 
 // The GUI's caller as notification.act passes it on: the window's view, no thread.

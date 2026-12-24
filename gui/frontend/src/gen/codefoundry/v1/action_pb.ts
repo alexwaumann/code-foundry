@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file codefoundry/v1/action.proto.
  */
 export const file_codefoundry_v1_action: GenFile = /*@__PURE__*/
-  fileDesc("Chtjb2RlZm91bmRyeS92MS9hY3Rpb24ucHJvdG8SDmNvZGVmb3VuZHJ5LnYxIpQCCgZBY3Rpb24SCgoCaWQYASABKAkSEgoKcHJvamVjdF9pZBgCIAEoCRIMCgRuYW1lGAMgASgJEg8KB2NvbW1hbmQYBCABKAkSKAoEaWNvbhgFIAEoDjIaLmNvZGVmb3VuZHJ5LnYxLkFjdGlvbkljb24SEwoLaW5fdGVybWluYWwYBiABKAgSGgoSb25fd29ya3RyZWVfY3JlYXRlGAcgASgIEhAKCHBvc2l0aW9uGAggASgFEi4KCmNyZWF0ZWRfYXQYCSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCnVwZGF0ZWRfYXQYCiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIt8DCglBY3Rpb25SdW4SCgoCaWQYASABKAkSEQoJYWN0aW9uX2lkGAIgASgJEhMKC2FjdGlvbl9uYW1lGAMgASgJEg8KB2NvbW1hbmQYBCABKAkSEgoKcHJvamVjdF9pZBgFIAEoCRIRCgl0aHJlYWRfaWQYBiABKAkSFQoNd29ya3RyZWVfcGF0aBgHIAEoCRIrCgRtb2RlGAggASgOMh0uY29kZWZvdW5kcnkudjEuQWN0aW9uUnVuTW9kZRITCgt0ZXJtaW5hbF9pZBgJIAEoCRItCgVzdGF0ZRgKIAEoDjIeLmNvZGVmb3VuZHJ5LnYxLkFjdGlvblJ1blN0YXRlEhEKCWV4aXRfY29kZRgLIAEoBRIuCgpzdGFydGVkX2F0GAwgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIvCgtmaW5pc2hlZF9hdBgNIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASMQoHdHJpZ2dlchgOIAEoDjIgLmNvZGVmb3VuZHJ5LnYxLkFjdGlvblJ1blRyaWdnZXISDgoGb3V0cHV0GA8gASgJEhgKEG91dHB1dF90cnVuY2F0ZWQYECABKAgSDQoFcG9ydHMYESADKA0iKAoSTGlzdEFjdGlvbnNSZXF1ZXN0EhIKCnByb2plY3RfaWQYASABKAkimwEKE0xpc3RBY3Rpb25zUmVzcG9uc2USJwoHYWN0aW9ucxgBIAMoCzIWLmNvZGVmb3VuZHJ5LnYxLkFjdGlvbhInCgRydW5zGAIgAygLMhkuY29kZWZvdW5kcnkudjEuQWN0aW9uUnVuEjIKCWxhc3RfcnVucxgDIAMoCzIfLmNvZGVmb3VuZHJ5LnYxLkFjdGlvblJ1blJlY29yZCLrAQoPQWN0aW9uUnVuUmVjb3JkEg4KBnJ1bl9pZBgBIAEoCRIRCglhY3Rpb25faWQYAiABKAkSEgoKcHJvamVjdF9pZBgDIAEoCRIRCgl0aHJlYWRfaWQYBCABKAkSKwoEbW9kZRgFIAEoDjIdLmNvZGVmb3VuZHJ5LnYxLkFjdGlvblJ1bk1vZGUSMQoHdHJpZ2dlchgGIAEoDjIgLmNvZGVmb3VuZHJ5LnYxLkFjdGlvblJ1blRyaWdnZXISLgoKc3RhcnRlZF9hdBgHIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiPQoUTGFzdEFjdGlvblJ1blJlcXVlc3QSEgoKcHJvamVjdF9pZBgBIAEoCRIRCgl0aHJlYWRfaWQYAiABKAkioAEKFUxhc3RBY3Rpb25SdW5SZXNwb25zZRIwCgZzb3VyY2UYASABKA4yIC5jb2RlZm91bmRyeS52MS5BY3Rpb25QaWNrU291cmNlEiYKBmFjdGlvbhgCIAEoCzIWLmNvZGVmb3VuZHJ5LnYxLkFjdGlvbhItCgRsYXN0GAMgASgLMh8uY29kZWZvdW5kcnkudjEuQWN0aW9uUnVuUmVjb3JkIqMBChNDcmVhdGVBY3Rpb25SZXF1ZXN0EhIKCnByb2plY3RfaWQYASABKAkSDAoEbmFtZRgCIAEoCRIPCgdjb21tYW5kGAMgASgJEigKBGljb24YBCABKA4yGi5jb2RlZm91bmRyeS52MS5BY3Rpb25JY29uEhMKC2luX3Rlcm1pbmFsGAUgASgIEhoKEm9uX3dvcmt0cmVlX2NyZWF0ZRgGIAEoCCI+ChRDcmVhdGVBY3Rpb25SZXNwb25zZRImCgZhY3Rpb24YASABKAsyFi5jb2RlZm91bmRyeS52MS5BY3Rpb24inQIKE1VwZGF0ZUFjdGlvblJlcXVlc3QSCgoCaWQYASABKAkSEQoEbmFtZRgCIAEoCUgAiAEBEhQKB2NvbW1hbmQYAyABKAlIAYgBARItCgRpY29uGAQgASgOMhouY29kZWZvdW5kcnkudjEuQWN0aW9uSWNvbkgCiAEBEhgKC2luX3Rlcm1pbmFsGAUgASgISAOIAQESHwoSb25fd29ya3RyZWVfY3JlYXRlGAYgASgISASIAQESFQoIcG9zaXRpb24YByABKAVIBYgBAUIHCgVfbmFtZUIKCghfY29tbWFuZEIHCgVfaWNvbkIOCgxfaW5fdGVybWluYWxCFQoTX29uX3dvcmt0cmVlX2NyZWF0ZUILCglfcG9zaXRpb24iPgoUVXBkYXRlQWN0aW9uUmVzcG9uc2USJgoGYWN0aW9uGAEgASgLMhYuY29kZWZvdW5kcnkudjEuQWN0aW9uIiEKE0RlbGV0ZUFjdGlvblJlcXVlc3QSCgoCaWQYASABKAkiFgoURGVsZXRlQWN0aW9uUmVzcG9uc2UijQEKEFJ1bkFjdGlvblJlcXVlc3QSDgoGYWN0aW9uGAEgASgJEhEKCXRocmVhZF9pZBgCIAEoCRIVCg13b3JrdHJlZV9wYXRoGAMgASgJEhIKCnByb2plY3RfaWQYBCABKAkSKwoEbW9kZRgFIAEoDjIdLmNvZGVmb3VuZHJ5LnYxLkFjdGlvblJ1bk1vZGUiOwoRUnVuQWN0aW9uUmVzcG9uc2USJgoDcnVuGAEgASgLMhkuY29kZWZvdW5kcnkudjEuQWN0aW9uUnVuIiUKE0dldEFjdGlvblJ1blJlcXVlc3QSDgoGcnVuX2lkGAEgASgJIj4KFEdldEFjdGlvblJ1blJlc3BvbnNlEiYKA3J1bhgBIAEoCzIZLmNvZGVmb3VuZHJ5LnYxLkFjdGlvblJ1biImChRXYWl0QWN0aW9uUnVuUmVxdWVzdBIOCgZydW5faWQYASABKAkiPwoVV2FpdEFjdGlvblJ1blJlc3BvbnNlEiYKA3J1bhgBIAEoCzIZLmNvZGVmb3VuZHJ5LnYxLkFjdGlvblJ1biImChRTdG9wQWN0aW9uUnVuUmVxdWVzdBIOCgZydW5faWQYASABKAkiPwoVU3RvcEFjdGlvblJ1blJlc3BvbnNlEiYKA3J1bhgBIAEoCzIZLmNvZGVmb3VuZHJ5LnYxLkFjdGlvblJ1biKSAgoLQWN0aW9uRXZlbnQSMgoIc25hcHNob3QYASABKAsyHi5jb2RlZm91bmRyeS52MS5BY3Rpb25TbmFwc2hvdEgAEikKB3VwZGF0ZWQYAiABKAsyFi5jb2RlZm91bmRyeS52MS5BY3Rpb25IABIUCgpyZW1vdmVkX2lkGAMgASgJSAASMAoLcnVuX3VwZGF0ZWQYBCABKAsyGS5jb2RlZm91bmRyeS52MS5BY3Rpb25SdW5IABIYCg5ydW5fcmVtb3ZlZF9pZBgFIAEoCUgAEjkKDHJ1bl9maW5pc2hlZBgGIAEoCzIhLmNvZGVmb3VuZHJ5LnYxLkFjdGlvblJ1bkZpbmlzaGVkSABCBwoFZXZlbnQiYgoOQWN0aW9uU25hcHNob3QSJwoHYWN0aW9ucxgBIAMoCzIWLmNvZGVmb3VuZHJ5LnYxLkFjdGlvbhInCgRydW5zGAIgAygLMhkuY29kZWZvdW5kcnkudjEuQWN0aW9uUnVuIvoBChFBY3Rpb25SdW5GaW5pc2hlZBIOCgZydW5faWQYASABKAkSEQoJYWN0aW9uX2lkGAIgASgJEhMKC2FjdGlvbl9uYW1lGAMgASgJEhIKCnByb2plY3RfaWQYBCABKAkSEQoJdGhyZWFkX2lkGAUgASgJEhEKCWV4aXRfY29kZRgGIAEoBRIrCgRtb2RlGAcgASgOMh0uY29kZWZvdW5kcnkudjEuQWN0aW9uUnVuTW9kZRIxCgd0cmlnZ2VyGAggASgOMiAuY29kZWZvdW5kcnkudjEuQWN0aW9uUnVuVHJpZ2dlchITCgt0ZXJtaW5hbF9pZBgJIAEoCSq0AQoKQWN0aW9uSWNvbhIbChdBQ1RJT05fSUNPTl9VTlNQRUNJRklFRBAAEhQKEEFDVElPTl9JQ09OX1BMQVkQARIUChBBQ1RJT05fSUNPTl9URVNUEAISFAoQQUNUSU9OX0lDT05fTElOVBADEhkKFUFDVElPTl9JQ09OX0NPTkZJR1VSRRAEEhUKEUFDVElPTl9JQ09OX0JVSUxEEAUSFQoRQUNUSU9OX0lDT05fREVCVUcQBipuCg1BY3Rpb25SdW5Nb2RlEh8KG0FDVElPTl9SVU5fTU9ERV9VTlNQRUNJRklFRBAAEhwKGEFDVElPTl9SVU5fTU9ERV9URVJNSU5BTBABEh4KGkFDVElPTl9SVU5fTU9ERV9CQUNLR1JPVU5EEAIqbQoOQWN0aW9uUnVuU3RhdGUSIAocQUNUSU9OX1JVTl9TVEFURV9VTlNQRUNJRklFRBAAEhwKGEFDVElPTl9SVU5fU1RBVEVfUlVOTklORxABEhsKF0FDVElPTl9SVU5fU1RBVEVfRVhJVEVEEAIqewoQQWN0aW9uUnVuVHJpZ2dlchIiCh5BQ1RJT05fUlVOX1RSSUdHRVJfVU5TUEVDSUZJRUQQABIbChdBQ1RJT05fUlVOX1RSSUdHRVJfVVNFUhABEiYKIkFDVElPTl9SVU5fVFJJR0dFUl9XT1JLVFJFRV9DUkVBVEUQAiqTAQoQQWN0aW9uUGlja1NvdXJjZRIiCh5BQ1RJT05fUElDS19TT1VSQ0VfVU5TUEVDSUZJRUQQABIdChlBQ1RJT05fUElDS19TT1VSQ0VfVEhSRUFEEAESHgoaQUNUSU9OX1BJQ0tfU09VUkNFX1BST0pFQ1QQAhIcChhBQ1RJT05fUElDS19TT1VSQ0VfRklSU1QQAzKaBgoNQWN0aW9uU2VydmljZRJRCgRMaXN0EiIuY29kZWZvdW5kcnkudjEuTGlzdEFjdGlvbnNSZXF1ZXN0GiMuY29kZWZvdW5kcnkudjEuTGlzdEFjdGlvbnNSZXNwb25zZSIAElUKBkNyZWF0ZRIjLmNvZGVmb3VuZHJ5LnYxLkNyZWF0ZUFjdGlvblJlcXVlc3QaJC5jb2RlZm91bmRyeS52MS5DcmVhdGVBY3Rpb25SZXNwb25zZSIAElUKBlVwZGF0ZRIjLmNvZGVmb3VuZHJ5LnYxLlVwZGF0ZUFjdGlvblJlcXVlc3QaJC5jb2RlZm91bmRyeS52MS5VcGRhdGVBY3Rpb25SZXNwb25zZSIAElUKBkRlbGV0ZRIjLmNvZGVmb3VuZHJ5LnYxLkRlbGV0ZUFjdGlvblJlcXVlc3QaJC5jb2RlZm91bmRyeS52MS5EZWxldGVBY3Rpb25SZXNwb25zZSIAEkwKA1J1bhIgLmNvZGVmb3VuZHJ5LnYxLlJ1bkFjdGlvblJlcXVlc3QaIS5jb2RlZm91bmRyeS52MS5SdW5BY3Rpb25SZXNwb25zZSIAElUKBkdldFJ1bhIjLmNvZGVmb3VuZHJ5LnYxLkdldEFjdGlvblJ1blJlcXVlc3QaJC5jb2RlZm91bmRyeS52MS5HZXRBY3Rpb25SdW5SZXNwb25zZSIAElgKB1dhaXRSdW4SJC5jb2RlZm91bmRyeS52MS5XYWl0QWN0aW9uUnVuUmVxdWVzdBolLmNvZGVmb3VuZHJ5LnYxLldhaXRBY3Rpb25SdW5SZXNwb25zZSIAElgKB1N0b3BSdW4SJC5jb2RlZm91bmRyeS52MS5TdG9wQWN0aW9uUnVuUmVxdWVzdBolLmNvZGVmb3VuZHJ5LnYxLlN0b3BBY3Rpb25SdW5SZXNwb25zZSIAElgKB0xhc3RSdW4SJC5jb2RlZm91bmRyeS52MS5MYXN0QWN0aW9uUnVuUmVxdWVzdBolLmNvZGVmb3VuZHJ5LnYxLkxhc3RBY3Rpb25SdW5SZXNwb25zZSIAQsMBChJjb20uY29kZWZvdW5kcnkudjFCC0FjdGlvblByb3RvUAFaR2dpdGh1Yi5jb20vYWxleHdhdW1hbm4vY29kZS1mb3VuZHJ5L2dlbi9nby9jb2RlZm91bmRyeS92MTtjb2RlZm91bmRyeXYxogIDQ1hYqgIOQ29kZWZvdW5kcnkuVjHKAg5Db2RlZm91bmRyeVxWMeICGkNvZGVmb3VuZHJ5XFYxXEdQQk1ldGFkYXRh6gIPQ29kZWZvdW5kcnk6OlYxYgZwcm90bzM", [file_google_protobuf_timestamp]);
+  fileDesc("Chtjb2RlZm91bmRyeS92MS9hY3Rpb24ucHJvdG8SDmNvZGVmb3VuZHJ5LnYxIpQCCgZBY3Rpb24SCgoCaWQYASABKAkSEgoKcHJvamVjdF9pZBgCIAEoCRIMCgRuYW1lGAMgASgJEg8KB2NvbW1hbmQYBCABKAkSKAoEaWNvbhgFIAEoDjIaLmNvZGVmb3VuZHJ5LnYxLkFjdGlvbkljb24SEwoLaW5fdGVybWluYWwYBiABKAgSGgoSb25fd29ya3RyZWVfY3JlYXRlGAcgASgIEhAKCHBvc2l0aW9uGAggASgFEi4KCmNyZWF0ZWRfYXQYCSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCnVwZGF0ZWRfYXQYCiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIt8DCglBY3Rpb25SdW4SCgoCaWQYASABKAkSEQoJYWN0aW9uX2lkGAIgASgJEhMKC2FjdGlvbl9uYW1lGAMgASgJEg8KB2NvbW1hbmQYBCABKAkSEgoKcHJvamVjdF9pZBgFIAEoCRIRCgl0aHJlYWRfaWQYBiABKAkSFQoNd29ya3RyZWVfcGF0aBgHIAEoCRIrCgRtb2RlGAggASgOMh0uY29kZWZvdW5kcnkudjEuQWN0aW9uUnVuTW9kZRITCgt0ZXJtaW5hbF9pZBgJIAEoCRItCgVzdGF0ZRgKIAEoDjIeLmNvZGVmb3VuZHJ5LnYxLkFjdGlvblJ1blN0YXRlEhEKCWV4aXRfY29kZRgLIAEoBRIuCgpzdGFydGVkX2F0GAwgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIvCgtmaW5pc2hlZF9hdBgNIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASMQoHdHJpZ2dlchgOIAEoDjIgLmNvZGVmb3VuZHJ5LnYxLkFjdGlvblJ1blRyaWdnZXISDgoGb3V0cHV0GA8gASgJEhgKEG91dHB1dF90cnVuY2F0ZWQYECABKAgSDQoFcG9ydHMYESADKA0i6wEKD0FjdGlvblJ1blJlY29yZBIOCgZydW5faWQYASABKAkSEQoJYWN0aW9uX2lkGAIgASgJEhIKCnByb2plY3RfaWQYAyABKAkSEQoJdGhyZWFkX2lkGAQgASgJEisKBG1vZGUYBSABKA4yHS5jb2RlZm91bmRyeS52MS5BY3Rpb25SdW5Nb2RlEjEKB3RyaWdnZXIYBiABKA4yIC5jb2RlZm91bmRyeS52MS5BY3Rpb25SdW5UcmlnZ2VyEi4KCnN0YXJ0ZWRfYXQYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIj0KFExhc3RBY3Rpb25SdW5SZXF1ZXN0EhIKCnByb2plY3RfaWQYASABKAkSEQoJdGhyZWFkX2lkGAIgASgJIqABChVMYXN0QWN0aW9uUnVuUmVzcG9uc2USMAoGc291cmNlGAEgASgOMiAuY29kZWZvdW5kcnkudjEuQWN0aW9uUGlja1NvdXJjZRImCgZhY3Rpb24YAiABKAsyFi5jb2RlZm91bmRyeS52MS5BY3Rpb24SLQoEbGFzdBgDIAEoCzIfLmNvZGVmb3VuZHJ5LnYxLkFjdGlvblJ1blJlY29yZCIlChNHZXRBY3Rpb25SdW5SZXF1ZXN0Eg4KBnJ1bl9pZBgBIAEoCSI+ChRHZXRBY3Rpb25SdW5SZXNwb25zZRImCgNydW4YASABKAsyGS5jb2RlZm91bmRyeS52MS5BY3Rpb25SdW4ikgIKC0FjdGlvbkV2ZW50EjIKCHNuYXBzaG90GAEgASgLMh4uY29kZWZvdW5kcnkudjEuQWN0aW9uU25hcHNob3RIABIpCgd1cGRhdGVkGAIgASgLMhYuY29kZWZvdW5kcnkudjEuQWN0aW9uSAASFAoKcmVtb3ZlZF9pZBgDIAEoCUgAEjAKC3J1bl91cGRhdGVkGAQgASgLMhkuY29kZWZvdW5kcnkudjEuQWN0aW9uUnVuSAASGAoOcnVuX3JlbW92ZWRfaWQYBSABKAlIABI5CgxydW5fZmluaXNoZWQYBiABKAsyIS5jb2RlZm91bmRyeS52MS5BY3Rpb25SdW5GaW5pc2hlZEgAQgcKBWV2ZW50ImIKDkFjdGlvblNuYXBzaG90EicKB2FjdGlvbnMYASADKAsyFi5jb2RlZm91bmRyeS52MS5BY3Rpb24SJwoEcnVucxgCIAMoCzIZLmNvZGVmb3VuZHJ5LnYxLkFjdGlvblJ1biL6AQoRQWN0aW9uUnVuRmluaXNoZWQSDgoGcnVuX2lkGAEgASgJEhEKCWFjdGlvbl9pZBgCIAEoCRITCgthY3Rpb25fbmFtZRgDIAEoCRISCgpwcm9qZWN0X2lkGAQgASgJEhEKCXRocmVhZF9pZBgFIAEoCRIRCglleGl0X2NvZGUYBiABKAUSKwoEbW9kZRgHIAEoDjIdLmNvZGVmb3VuZHJ5LnYxLkFjdGlvblJ1bk1vZGUSMQoHdHJpZ2dlchgIIAEoDjIgLmNvZGVmb3VuZHJ5LnYxLkFjdGlvblJ1blRyaWdnZXISEwoLdGVybWluYWxfaWQYCSABKAkqtAEKCkFjdGlvbkljb24SGwoXQUNUSU9OX0lDT05fVU5TUEVDSUZJRUQQABIUChBBQ1RJT05fSUNPTl9QTEFZEAESFAoQQUNUSU9OX0lDT05fVEVTVBACEhQKEEFDVElPTl9JQ09OX0xJTlQQAxIZChVBQ1RJT05fSUNPTl9DT05GSUdVUkUQBBIVChFBQ1RJT05fSUNPTl9CVUlMRBAFEhUKEUFDVElPTl9JQ09OX0RFQlVHEAYqbgoNQWN0aW9uUnVuTW9kZRIfChtBQ1RJT05fUlVOX01PREVfVU5TUEVDSUZJRUQQABIcChhBQ1RJT05fUlVOX01PREVfVEVSTUlOQUwQARIeChpBQ1RJT05fUlVOX01PREVfQkFDS0dST1VORBACKm0KDkFjdGlvblJ1blN0YXRlEiAKHEFDVElPTl9SVU5fU1RBVEVfVU5TUEVDSUZJRUQQABIcChhBQ1RJT05fUlVOX1NUQVRFX1JVTk5JTkcQARIbChdBQ1RJT05fUlVOX1NUQVRFX0VYSVRFRBACKnsKEEFjdGlvblJ1blRyaWdnZXISIgoeQUNUSU9OX1JVTl9UUklHR0VSX1VOU1BFQ0lGSUVEEAASGwoXQUNUSU9OX1JVTl9UUklHR0VSX1VTRVIQARImCiJBQ1RJT05fUlVOX1RSSUdHRVJfV09SS1RSRUVfQ1JFQVRFEAIqkwEKEEFjdGlvblBpY2tTb3VyY2USIgoeQUNUSU9OX1BJQ0tfU09VUkNFX1VOU1BFQ0lGSUVEEAASHQoZQUNUSU9OX1BJQ0tfU09VUkNFX1RIUkVBRBABEh4KGkFDVElPTl9QSUNLX1NPVVJDRV9QUk9KRUNUEAISHAoYQUNUSU9OX1BJQ0tfU09VUkNFX0ZJUlNUEAMywAEKDUFjdGlvblNlcnZpY2USVQoGR2V0UnVuEiMuY29kZWZvdW5kcnkudjEuR2V0QWN0aW9uUnVuUmVxdWVzdBokLmNvZGVmb3VuZHJ5LnYxLkdldEFjdGlvblJ1blJlc3BvbnNlIgASWAoHTGFzdFJ1bhIkLmNvZGVmb3VuZHJ5LnYxLkxhc3RBY3Rpb25SdW5SZXF1ZXN0GiUuY29kZWZvdW5kcnkudjEuTGFzdEFjdGlvblJ1blJlc3BvbnNlIgBCwwEKEmNvbS5jb2RlZm91bmRyeS52MUILQWN0aW9uUHJvdG9QAVpHZ2l0aHViLmNvbS9hbGV4d2F1bWFubi9jb2RlLWZvdW5kcnkvZ2VuL2dvL2NvZGVmb3VuZHJ5L3YxO2NvZGVmb3VuZHJ5djGiAgNDWFiqAg5Db2RlZm91bmRyeS5WMcoCDkNvZGVmb3VuZHJ5XFYx4gIaQ29kZWZvdW5kcnlcVjFcR1BCTWV0YWRhdGHqAg9Db2RlZm91bmRyeTo6VjFiBnByb3RvMw", [file_google_protobuf_timestamp]);
 
 /**
  * @generated from message codefoundry.v1.Action
@@ -210,57 +210,6 @@ export const ActionRunSchema: GenMessage<ActionRun> = /*@__PURE__*/
   messageDesc(file_codefoundry_v1_action, 1);
 
 /**
- * @generated from message codefoundry.v1.ListActionsRequest
- */
-export type ListActionsRequest = Message<"codefoundry.v1.ListActionsRequest"> & {
-  /**
-   * Empty: every project.
-   *
-   * @generated from field: string project_id = 1;
-   */
-  projectId: string;
-};
-
-/**
- * Describes the message codefoundry.v1.ListActionsRequest.
- * Use `create(ListActionsRequestSchema)` to create a new message.
- */
-export const ListActionsRequestSchema: GenMessage<ListActionsRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_action, 2);
-
-/**
- * @generated from message codefoundry.v1.ListActionsResponse
- */
-export type ListActionsResponse = Message<"codefoundry.v1.ListActionsResponse"> & {
-  /**
-   * @generated from field: repeated codefoundry.v1.Action actions = 1;
-   */
-  actions: Action[];
-
-  /**
-   * Newest first.
-   *
-   * @generated from field: repeated codefoundry.v1.ActionRun runs = 2;
-   */
-  runs: ActionRun[];
-
-  /**
-   * Each listed action's newest run record (any trigger), newest first; actions that
-   * never ran have none. Unlike runs, these outlive a daemon restart.
-   *
-   * @generated from field: repeated codefoundry.v1.ActionRunRecord last_runs = 3;
-   */
-  lastRuns: ActionRunRecord[];
-};
-
-/**
- * Describes the message codefoundry.v1.ListActionsResponse.
- * Use `create(ListActionsResponseSchema)` to create a new message.
- */
-export const ListActionsResponseSchema: GenMessage<ListActionsResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_action, 3);
-
-/**
  * ActionRunRecord is the persisted record of a run, written when it starts: the action,
  * the thread (empty for a worktree's run), the runner and the start. The daemon keeps the
  * newest 500 per project; forgetting an action forgets its records.
@@ -311,7 +260,7 @@ export type ActionRunRecord = Message<"codefoundry.v1.ActionRunRecord"> & {
  * Use `create(ActionRunRecordSchema)` to create a new message.
  */
 export const ActionRunRecordSchema: GenMessage<ActionRunRecord> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_action, 4);
+  messageDesc(file_codefoundry_v1_action, 2);
 
 /**
  * @generated from message codefoundry.v1.LastActionRunRequest
@@ -335,7 +284,7 @@ export type LastActionRunRequest = Message<"codefoundry.v1.LastActionRunRequest"
  * Use `create(LastActionRunRequestSchema)` to create a new message.
  */
 export const LastActionRunRequestSchema: GenMessage<LastActionRunRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_action, 5);
+  messageDesc(file_codefoundry_v1_action, 3);
 
 /**
  * @generated from message codefoundry.v1.LastActionRunResponse
@@ -366,237 +315,7 @@ export type LastActionRunResponse = Message<"codefoundry.v1.LastActionRunRespons
  * Use `create(LastActionRunResponseSchema)` to create a new message.
  */
 export const LastActionRunResponseSchema: GenMessage<LastActionRunResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_action, 6);
-
-/**
- * @generated from message codefoundry.v1.CreateActionRequest
- */
-export type CreateActionRequest = Message<"codefoundry.v1.CreateActionRequest"> & {
-  /**
-   * @generated from field: string project_id = 1;
-   */
-  projectId: string;
-
-  /**
-   * @generated from field: string name = 2;
-   */
-  name: string;
-
-  /**
-   * @generated from field: string command = 3;
-   */
-  command: string;
-
-  /**
-   * UNSPECIFIED: PLAY.
-   *
-   * @generated from field: codefoundry.v1.ActionIcon icon = 4;
-   */
-  icon: ActionIcon;
-
-  /**
-   * @generated from field: bool in_terminal = 5;
-   */
-  inTerminal: boolean;
-
-  /**
-   * @generated from field: bool on_worktree_create = 6;
-   */
-  onWorktreeCreate: boolean;
-};
-
-/**
- * Describes the message codefoundry.v1.CreateActionRequest.
- * Use `create(CreateActionRequestSchema)` to create a new message.
- */
-export const CreateActionRequestSchema: GenMessage<CreateActionRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_action, 7);
-
-/**
- * @generated from message codefoundry.v1.CreateActionResponse
- */
-export type CreateActionResponse = Message<"codefoundry.v1.CreateActionResponse"> & {
-  /**
-   * @generated from field: codefoundry.v1.Action action = 1;
-   */
-  action?: Action | undefined;
-};
-
-/**
- * Describes the message codefoundry.v1.CreateActionResponse.
- * Use `create(CreateActionResponseSchema)` to create a new message.
- */
-export const CreateActionResponseSchema: GenMessage<CreateActionResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_action, 8);
-
-/**
- * @generated from message codefoundry.v1.UpdateActionRequest
- */
-export type UpdateActionRequest = Message<"codefoundry.v1.UpdateActionRequest"> & {
-  /**
-   * Action id.
-   *
-   * @generated from field: string id = 1;
-   */
-  id: string;
-
-  /**
-   * @generated from field: optional string name = 2;
-   */
-  name?: string | undefined;
-
-  /**
-   * @generated from field: optional string command = 3;
-   */
-  command?: string | undefined;
-
-  /**
-   * @generated from field: optional codefoundry.v1.ActionIcon icon = 4;
-   */
-  icon?: ActionIcon | undefined;
-
-  /**
-   * @generated from field: optional bool in_terminal = 5;
-   */
-  inTerminal?: boolean | undefined;
-
-  /**
-   * @generated from field: optional bool on_worktree_create = 6;
-   */
-  onWorktreeCreate?: boolean | undefined;
-
-  /**
-   * Move to this 0-based index within the project (clamped).
-   *
-   * @generated from field: optional int32 position = 7;
-   */
-  position?: number | undefined;
-};
-
-/**
- * Describes the message codefoundry.v1.UpdateActionRequest.
- * Use `create(UpdateActionRequestSchema)` to create a new message.
- */
-export const UpdateActionRequestSchema: GenMessage<UpdateActionRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_action, 9);
-
-/**
- * @generated from message codefoundry.v1.UpdateActionResponse
- */
-export type UpdateActionResponse = Message<"codefoundry.v1.UpdateActionResponse"> & {
-  /**
-   * @generated from field: codefoundry.v1.Action action = 1;
-   */
-  action?: Action | undefined;
-};
-
-/**
- * Describes the message codefoundry.v1.UpdateActionResponse.
- * Use `create(UpdateActionResponseSchema)` to create a new message.
- */
-export const UpdateActionResponseSchema: GenMessage<UpdateActionResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_action, 10);
-
-/**
- * @generated from message codefoundry.v1.DeleteActionRequest
- */
-export type DeleteActionRequest = Message<"codefoundry.v1.DeleteActionRequest"> & {
-  /**
-   * Action id.
-   *
-   * @generated from field: string id = 1;
-   */
-  id: string;
-};
-
-/**
- * Describes the message codefoundry.v1.DeleteActionRequest.
- * Use `create(DeleteActionRequestSchema)` to create a new message.
- */
-export const DeleteActionRequestSchema: GenMessage<DeleteActionRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_action, 11);
-
-/**
- * @generated from message codefoundry.v1.DeleteActionResponse
- */
-export type DeleteActionResponse = Message<"codefoundry.v1.DeleteActionResponse"> & {
-};
-
-/**
- * Describes the message codefoundry.v1.DeleteActionResponse.
- * Use `create(DeleteActionResponseSchema)` to create a new message.
- */
-export const DeleteActionResponseSchema: GenMessage<DeleteActionResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_action, 12);
-
-/**
- * @generated from message codefoundry.v1.RunActionRequest
- */
-export type RunActionRequest = Message<"codefoundry.v1.RunActionRequest"> & {
-  /**
-   * Action id, or its name (ignoring case) within the owner's project or project_id. With
-   * a thread: an action of any project of its set; a name is looked up in the cwd's
-   * project first, then in the other members (one action, else INVALID_ARGUMENT).
-   *
-   * @generated from field: string action = 1;
-   */
-  action: string;
-
-  /**
-   * The owning thread: the run goes to the thread's checkout of the action's project
-   * (its terminal tabs, its run records). Wins over worktree_path.
-   *
-   * @generated from field: string thread_id = 2;
-   */
-  threadId: string;
-
-  /**
-   * The owning worktree when there is no thread: a registered worktree of the action's
-   * project.
-   *
-   * @generated from field: string worktree_path = 3;
-   */
-  worktreePath: string;
-
-  /**
-   * The project to find the action's name in; default: the owner's (with a thread, one of
-   * its projects).
-   *
-   * @generated from field: string project_id = 4;
-   */
-  projectId: string;
-
-  /**
-   * UNSPECIFIED: the action's in_terminal.
-   *
-   * @generated from field: codefoundry.v1.ActionRunMode mode = 5;
-   */
-  mode: ActionRunMode;
-};
-
-/**
- * Describes the message codefoundry.v1.RunActionRequest.
- * Use `create(RunActionRequestSchema)` to create a new message.
- */
-export const RunActionRequestSchema: GenMessage<RunActionRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_action, 13);
-
-/**
- * @generated from message codefoundry.v1.RunActionResponse
- */
-export type RunActionResponse = Message<"codefoundry.v1.RunActionResponse"> & {
-  /**
-   * @generated from field: codefoundry.v1.ActionRun run = 1;
-   */
-  run?: ActionRun | undefined;
-};
-
-/**
- * Describes the message codefoundry.v1.RunActionResponse.
- * Use `create(RunActionResponseSchema)` to create a new message.
- */
-export const RunActionResponseSchema: GenMessage<RunActionResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_action, 14);
+  messageDesc(file_codefoundry_v1_action, 4);
 
 /**
  * @generated from message codefoundry.v1.GetActionRunRequest
@@ -613,7 +332,7 @@ export type GetActionRunRequest = Message<"codefoundry.v1.GetActionRunRequest"> 
  * Use `create(GetActionRunRequestSchema)` to create a new message.
  */
 export const GetActionRunRequestSchema: GenMessage<GetActionRunRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_action, 15);
+  messageDesc(file_codefoundry_v1_action, 5);
 
 /**
  * @generated from message codefoundry.v1.GetActionRunResponse
@@ -630,75 +349,7 @@ export type GetActionRunResponse = Message<"codefoundry.v1.GetActionRunResponse"
  * Use `create(GetActionRunResponseSchema)` to create a new message.
  */
 export const GetActionRunResponseSchema: GenMessage<GetActionRunResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_action, 16);
-
-/**
- * @generated from message codefoundry.v1.WaitActionRunRequest
- */
-export type WaitActionRunRequest = Message<"codefoundry.v1.WaitActionRunRequest"> & {
-  /**
-   * @generated from field: string run_id = 1;
-   */
-  runId: string;
-};
-
-/**
- * Describes the message codefoundry.v1.WaitActionRunRequest.
- * Use `create(WaitActionRunRequestSchema)` to create a new message.
- */
-export const WaitActionRunRequestSchema: GenMessage<WaitActionRunRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_action, 17);
-
-/**
- * @generated from message codefoundry.v1.WaitActionRunResponse
- */
-export type WaitActionRunResponse = Message<"codefoundry.v1.WaitActionRunResponse"> & {
-  /**
-   * @generated from field: codefoundry.v1.ActionRun run = 1;
-   */
-  run?: ActionRun | undefined;
-};
-
-/**
- * Describes the message codefoundry.v1.WaitActionRunResponse.
- * Use `create(WaitActionRunResponseSchema)` to create a new message.
- */
-export const WaitActionRunResponseSchema: GenMessage<WaitActionRunResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_action, 18);
-
-/**
- * @generated from message codefoundry.v1.StopActionRunRequest
- */
-export type StopActionRunRequest = Message<"codefoundry.v1.StopActionRunRequest"> & {
-  /**
-   * @generated from field: string run_id = 1;
-   */
-  runId: string;
-};
-
-/**
- * Describes the message codefoundry.v1.StopActionRunRequest.
- * Use `create(StopActionRunRequestSchema)` to create a new message.
- */
-export const StopActionRunRequestSchema: GenMessage<StopActionRunRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_action, 19);
-
-/**
- * @generated from message codefoundry.v1.StopActionRunResponse
- */
-export type StopActionRunResponse = Message<"codefoundry.v1.StopActionRunResponse"> & {
-  /**
-   * @generated from field: codefoundry.v1.ActionRun run = 1;
-   */
-  run?: ActionRun | undefined;
-};
-
-/**
- * Describes the message codefoundry.v1.StopActionRunResponse.
- * Use `create(StopActionRunResponseSchema)` to create a new message.
- */
-export const StopActionRunResponseSchema: GenMessage<StopActionRunResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_action, 20);
+  messageDesc(file_codefoundry_v1_action, 6);
 
 /**
  * @generated from message codefoundry.v1.ActionEvent
@@ -763,7 +414,7 @@ export type ActionEvent = Message<"codefoundry.v1.ActionEvent"> & {
  * Use `create(ActionEventSchema)` to create a new message.
  */
 export const ActionEventSchema: GenMessage<ActionEvent> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_action, 21);
+  messageDesc(file_codefoundry_v1_action, 7);
 
 /**
  * @generated from message codefoundry.v1.ActionSnapshot
@@ -787,7 +438,7 @@ export type ActionSnapshot = Message<"codefoundry.v1.ActionSnapshot"> & {
  * Use `create(ActionSnapshotSchema)` to create a new message.
  */
 export const ActionSnapshotSchema: GenMessage<ActionSnapshot> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_action, 22);
+  messageDesc(file_codefoundry_v1_action, 8);
 
 /**
  * ActionRunFinished is sent once per run when it ends.
@@ -846,7 +497,7 @@ export type ActionRunFinished = Message<"codefoundry.v1.ActionRunFinished"> & {
  * Use `create(ActionRunFinishedSchema)` to create a new message.
  */
 export const ActionRunFinishedSchema: GenMessage<ActionRunFinished> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_action, 23);
+  messageDesc(file_codefoundry_v1_action, 9);
 
 /**
  * ActionIcon is the icon an action shows with.
@@ -901,7 +552,7 @@ export const ActionIconSchema: GenEnum<ActionIcon> = /*@__PURE__*/
  */
 export enum ActionRunMode {
   /**
-   * On RunActionRequest: the action's own choice (in_terminal).
+   * When asking for a run: the action's own choice (in_terminal).
    *
    * @generated from enum value: ACTION_RUN_MODE_UNSPECIFIED = 0;
    */
@@ -966,7 +617,7 @@ export enum ActionRunTrigger {
   UNSPECIFIED = 0,
 
   /**
-   * ActionService.Run or action.run (the GUI, the CLI, a thread's agent).
+   * The command action.run (the GUI, the CLI, a thread's agent).
    *
    * @generated from enum value: ACTION_RUN_TRIGGER_USER = 1;
    */
@@ -1041,60 +692,6 @@ export const ActionPickSourceSchema: GenEnum<ActionPickSource> = /*@__PURE__*/
  */
 export const ActionService: GenService<{
   /**
-   * List returns a project's actions in order (every project's when project_id is empty)
-   * and the runs the daemon remembers, without their output.
-   *
-   * @generated from rpc codefoundry.v1.ActionService.List
-   */
-  list: {
-    methodKind: "unary";
-    input: typeof ListActionsRequestSchema;
-    output: typeof ListActionsResponseSchema;
-  },
-  /**
-   * Create adds an action at the end of its project's list. Names are unique within a
-   * project, ignoring case.
-   *
-   * @generated from rpc codefoundry.v1.ActionService.Create
-   */
-  create: {
-    methodKind: "unary";
-    input: typeof CreateActionRequestSchema;
-    output: typeof CreateActionResponseSchema;
-  },
-  /**
-   * Update changes the fields that are set.
-   *
-   * @generated from rpc codefoundry.v1.ActionService.Update
-   */
-  update: {
-    methodKind: "unary";
-    input: typeof UpdateActionRequestSchema;
-    output: typeof UpdateActionResponseSchema;
-  },
-  /**
-   * Delete forgets an action. Its runs keep going.
-   *
-   * @generated from rpc codefoundry.v1.ActionService.Delete
-   */
-  delete: {
-    methodKind: "unary";
-    input: typeof DeleteActionRequestSchema;
-    output: typeof DeleteActionResponseSchema;
-  },
-  /**
-   * Run starts an action for an owner: a thread (thread_id; its terminal tab is linked
-   * to the thread) or a worktree (worktree_path). It returns the run as soon as it has
-   * started.
-   *
-   * @generated from rpc codefoundry.v1.ActionService.Run
-   */
-  run: {
-    methodKind: "unary";
-    input: typeof RunActionRequestSchema;
-    output: typeof RunActionResponseSchema;
-  },
-  /**
    * GetRun returns one run with its output so far.
    *
    * @generated from rpc codefoundry.v1.ActionService.GetRun
@@ -1103,30 +700,6 @@ export const ActionService: GenService<{
     methodKind: "unary";
     input: typeof GetActionRunRequestSchema;
     output: typeof GetActionRunResponseSchema;
-  },
-  /**
-   * WaitRun returns a run with its output once it has finished (a terminal run: once
-   * its terminal has exited, or is gone). Cancelling the call does not stop the run.
-   *
-   * @generated from rpc codefoundry.v1.ActionService.WaitRun
-   */
-  waitRun: {
-    methodKind: "unary";
-    input: typeof WaitActionRunRequestSchema;
-    output: typeof WaitActionRunResponseSchema;
-  },
-  /**
-   * StopRun ends a running run: a background run's process group gets SIGTERM, then
-   * SIGKILL after a grace period; a terminal run's terminal is killed (SIGHUP, then
-   * SIGKILL). It returns the run at once, usually still running: WaitRun waits for the
-   * end. Stopping a finished run does nothing.
-   *
-   * @generated from rpc codefoundry.v1.ActionService.StopRun
-   */
-  stopRun: {
-    methodKind: "unary";
-    input: typeof StopActionRunRequestSchema;
-    output: typeof StopActionRunResponseSchema;
   },
   /**
    * LastRun picks the action a thread's info card offers to run: the action the user

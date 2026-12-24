@@ -3,14 +3,10 @@ package command
 import (
 	"context"
 	"math"
-
-	"connectrpc.com/connect"
-
-	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 )
 
 // checkboxCommand is pr.checkbox: ticks or unticks one task-list item of a pull
-// request's description (GhService.SetPullRequestCheckbox). The panel's boxes run it. It
+// request's description. The panel's boxes run it. It
 // names the item by its place and its text as shown; the daemon checks both against
 // GitHub's copy before it changes anything, so no confirmation is asked.
 func checkboxCommand(b GhBackend, slug, number ArgSpec) Command {
@@ -34,14 +30,14 @@ func checkboxCommand(b GhBackend, slug, number ArgSpec) Command {
 			if index < 0 || index > math.MaxInt32 {
 				return Result{}, InvalidArg("index", "index must be 0 or more")
 			}
-			res, err := b.SetPullRequestCheckbox(ctx, connect.NewRequest(&v1.SetPullRequestCheckboxRequest{
-				RepoSlug: a.String("repo"), Number: int32(a.Int("number")),
-				Index: int32(index), Text: a.String("text"), Checked: a.Bool("checked"),
-			}))
+			res, err := b.SetPullRequestCheckbox(ctx, SetPullRequestCheckboxParams{
+				RepoSlug: a.String("repo"), Number: a.Int("number"),
+				Index: index, Text: a.String("text"), Checked: a.Bool("checked"),
+			})
 			if err != nil {
 				return Result{}, err
 			}
-			return Result{Message: res.Msg.GetMessage()}, nil
+			return Result{Message: res.Message}, nil
 		},
 	}
 }

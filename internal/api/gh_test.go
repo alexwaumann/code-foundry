@@ -18,23 +18,24 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/gh/ghtest"
 )
 
-func newGhTest(t *testing.T) (*ghtest.Store, codefoundryv1connect.GhServiceClient) {
+func newGhTest(t *testing.T) (*ghtest.Store, *Gh, codefoundryv1connect.GhServiceClient) {
 	t.Helper()
-	store, client, _ := newGhTestBus(t)
-	return store, client
+	store, h, client, _ := newGhTestBus(t)
+	return store, h, client
 }
 
 // newGhTestBus is newGhTest with the bus, for EventService's gh source (ghEvents).
-func newGhTestBus(t *testing.T) (*ghtest.Store, codefoundryv1connect.GhServiceClient, *bus.Bus) {
+func newGhTestBus(t *testing.T) (*ghtest.Store, *Gh, codefoundryv1connect.GhServiceClient, *bus.Bus) {
 	t.Helper()
 	b := bus.New()
 	store := ghtest.New(b)
-	route := NewGh(store).Route()
+	h := NewGh(store)
+	route := h.Route()
 	mux := http.NewServeMux()
 	mux.Handle(route.Path, route.Handler)
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	return store, codefoundryv1connect.NewGhServiceClient(srv.Client(), srv.URL), b
+	return store, h, codefoundryv1connect.NewGhServiceClient(srv.Client(), srv.URL), b
 }
 
 // ghEvents is EventService's gh source; it returns once the stream is joined (its first
@@ -49,7 +50,7 @@ func ghEvents(t *testing.T, ctx context.Context, store *ghtest.Store, b *bus.Bus
 }
 
 func TestGhReads(t *testing.T) {
-	store, client := newGhTest(t)
+	store, h, client := newGhTest(t)
 	ctx := context.Background()
 	at := time.Date(2026, 10, 8, 6, 0, 0, 0, time.UTC)
 
@@ -84,11 +85,11 @@ func TestGhReads(t *testing.T) {
 		},
 		FetchedAt: at,
 	})
-	full, err := client.GetPullRequest(ctx, connect.NewRequest(&v1.GetPullRequestRequest{RepoSlug: "ghostty-org/ghostty", Number: 14000}))
+	full, err := h.GetPullRequest(ctx, "ghostty-org/ghostty", 14000)
 	if err != nil {
 		t.Fatal(err)
 	}
-	pr := full.Msg.GetPullRequest()
+	pr := full.PullRequest
 	if pr.GetRepoSlug() != "ghostty-org/ghostty" || pr.GetNumber() != 14000 || !pr.GetDraft() ||
 		pr.GetReviewDecision() != v1.ReviewDecision_REVIEW_DECISION_REVIEW_REQUIRED ||
 		pr.GetMergeable() != v1.Mergeable_MERGEABLE_CONFLICTING ||
@@ -114,27 +115,27 @@ func TestGhReads(t *testing.T) {
 		ChecksTruncated: true,
 		FetchedAt:       at,
 	})
-	d, err := client.GetPullRequest(ctx, connect.NewRequest(&v1.GetPullRequestRequest{RepoSlug: "ghostty-org/ghostty", Number: 14586}))
+	d, err := h.GetPullRequest(ctx, "ghostty-org/ghostty", 14586)
 	if err != nil {
 		t.Fatal(err)
 	}
-	checks := d.Msg.GetChecks()
-	if full.Msg.GetChecksTruncated() || !d.Msg.GetChecksTruncated() {
-		t.Errorf("checks truncated %v and %v, want only the second", full.Msg.GetChecksTruncated(), d.Msg.GetChecksTruncated())
+	checks := d.Checks
+	if full.ChecksTruncated || !d.ChecksTruncated {
+		t.Errorf("checks truncated %v and %v, want only the second", full.ChecksTruncated, d.ChecksTruncated)
 	}
-	if d.Msg.GetPullRequest().GetMergeStateStatus() != v1.MergeStateStatus_MERGE_STATE_STATUS_BLOCKED ||
-		d.Msg.GetPullRequest().GetHeadRepoSlug() != "kgni/ghostty" || len(checks) != 3 ||
+	if d.PullRequest.GetMergeStateStatus() != v1.MergeStateStatus_MERGE_STATE_STATUS_BLOCKED ||
+		d.PullRequest.GetHeadRepoSlug() != "kgni/ghostty" || len(checks) != 3 ||
 		checks[0].GetConclusion() != v1.CheckConclusion_CHECK_CONCLUSION_TIMED_OUT ||
 		checks[0].GetStatus() != v1.CheckStatus_CHECK_STATUS_COMPLETED || checks[0].GetCompletedAt() != nil ||
 		checks[1].GetStatus() != v1.CheckStatus_CHECK_STATUS_WAITING ||
 		checks[1].GetConclusion() != v1.CheckConclusion_CHECK_CONCLUSION_UNSPECIFIED ||
 		checks[2].GetStatus() != v1.CheckStatus_CHECK_STATUS_UNSPECIFIED {
-		t.Errorf("detail = %v", d.Msg)
+		t.Errorf("detail = %v", d)
 	}
 }
 
 func TestGhErrorCodes(t *testing.T) {
-	store, client := newGhTest(t)
+	store, h, _ := newGhTest(t)
 	ctx := context.Background()
 	tests := []struct {
 		err  error
@@ -155,7 +156,7 @@ func TestGhErrorCodes(t *testing.T) {
 	}
 	for _, tt := range tests {
 		store.SetError(tt.err)
-		_, err := client.GetPullRequest(ctx, connect.NewRequest(&v1.GetPullRequestRequest{RepoSlug: "a/b", Number: 1}))
+		_, err := h.GetPullRequest(ctx, "a/b", 1)
 		if got := connect.CodeOf(err); got != tt.want {
 			t.Errorf("%v: code = %v, want %v", tt.err, got, tt.want)
 		}

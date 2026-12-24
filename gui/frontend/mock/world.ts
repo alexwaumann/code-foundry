@@ -538,7 +538,7 @@ export interface MockProject {
    * project.git.init. Absent means git.
    */
   git?: boolean;
-  /** The project's own include patterns (ProjectService.SetIncludeIgnored; mock/includeIgnored.ts). */
+  /** The project's own include patterns (project.files.include; mock/includeIgnored.ts). */
   includeIgnored?: string[];
   worktrees: MockWorktree[];
   /** Project.registered_at: when it was added (the seeded ones a month before the mock started). */
@@ -6162,7 +6162,7 @@ export class World {
   }
 
   /**
-   * ProjectService.InitGit and project.git.init: a project without git becomes a git repository
+   * project.git.init: a project without git becomes a git repository
    * on main (the empty "Initial commit"), its folder the main worktree on that branch.
    */
   initGit(id: string): MockProject {
@@ -6188,7 +6188,7 @@ export class World {
     return r && { name: r.name, path: r.path, git: r.git !== false, remotes: r.remotes };
   }
 
-  /** ProjectService.Delete (and project.unregister): the project is gone. */
+  /** project.delete and project.unregister: the project is gone. */
   removeProject(id: string): void {
     this.actions.removeProject(id);
     this.projects.delete(id);
@@ -6201,7 +6201,7 @@ export class World {
     }
   }
 
-  /** ProjectService.Create: a git project on main with its empty first commit, no remote. */
+  /** project.create: a git project on main with its empty first commit, no remote. */
   addCreated(name: string, path: string): { id: string; name: string; path: string } {
     let id = `repo-${name.toLowerCase()}`;
     for (let n = 2; this.projects.has(id); n++) id = `repo-${name.toLowerCase()}-${String(n)}`;
@@ -6233,7 +6233,7 @@ export class World {
     this.projectEvents.publish({ event: { case: "projectUpdated", value: this.projectMsg(project) } });
   }
 
-  /** ProjectService.SetIncludeIgnored and project.files.include (mock/includeIgnored.ts). */
+  /** project.files.include (mock/includeIgnored.ts). */
   setProjectIncludes(id: string, patterns: string[]): void {
     const project = this.projects.get(id);
     if (!project) return;
@@ -6246,7 +6246,7 @@ export class World {
     return this.projects.get(id)?.includeIgnored ?? [];
   }
 
-  /** ProjectService.Publish succeeded: origin on GitHub, main tracking origin/main. */
+  /** project.github.publish succeeded: origin on GitHub, main tracking origin/main. */
   setOrigin(id: string, slug: string): void {
     const project = this.projects.get(id);
     if (!project) return;

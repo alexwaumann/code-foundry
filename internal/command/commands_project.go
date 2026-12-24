@@ -9,34 +9,94 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
-	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// ProjectBackend is the slice of ProjectService the project.* commands need, in generated
-// Connect signatures (see TerminalBackend for why). Other commands take the few methods they
-// call (ProjectLister, WorktreeCreator, ...). The daemon's API handler, any ProjectServiceHandler, and a
-// ProjectServiceClient satisfy it. For a nil one, all.Register passes
-// codefoundryv1connect.UnimplementedProjectServiceHandler.
+// CreateWorktreeParams is what Project.CreateWorktree takes.
+type CreateWorktreeParams struct {
+	ProjectID string
+	// Branch to check out. Created from BaseRef when it does not exist.
+	Branch string
+	// Ref to branch from when creating. Defaults to the default branch. With
+	// projects.BaseFromOrigin (default on) the default branch, or a BaseRef that is
+	// a bare branch name, is origin's copy (fetched first) unless the local branch is
+	// ahead of it (a diverged one counts), then the local branch; the local branch when
+	// origin has no such branch. Off: the local default branch and BaseRef exactly as
+	// given. A remote-tracking ref, tag, sha or expression is used as given.
+	BaseRef string
+	// Fetch the remote branch the new branch may start from first (origin's copy of a
+	// bare name, before comparing it with the local branch, or a remote-tracking
+	// BaseRef), or the branch itself when only origin has it. Bounded; a failed fetch
+	// is logged and the stale ref is used. With projects.BaseFromOrigin off a new
+	// branch's start point is not fetched; a branch only origin has still is.
+	Fetch bool
+	// Overrides projects.BaseFromOrigin for this call: true is the rule (origin's
+	// copy of the default branch or a bare branch name, fetched with fetch, unless the
+	// local branch is ahead of it), false the local branch, BaseRef used as typed and
+	// the new branch's start point not fetched. Unset: the setting.
+	BaseFromOrigin *bool
+}
+
+// DeleteBranchParams is what Project.DeleteBranch takes.
+type DeleteBranchParams struct {
+	ProjectID string
+	Branch    string
+	// Delete it whatever it holds (unmerged work is lost). Without it the local branch,
+	// and with remote origin's copy (fetched first), must be merged into origin/<default>
+	// (else the local default branch): reachable from it, or its changes landed there as
+	// a rebased or squash-merged copy. Otherwise nothing is deleted (FailedPrecondition
+	// naming the unmerged commits).
+	Force bool
+	// Also `git push origin --delete <branch>`, leased on the tip that was checked. A
+	// branch origin does not have is not an error. Without force the open pull requests on
+	// GitHub that are based on it get the default branch as their base first, as deleting
+	// their base would close them for good; if they cannot, nothing is deleted
+	// (FailedPrecondition). With force GitHub closes them.
+	Remote bool
+}
+
+// DeleteBranchResult is what Project.DeleteBranch gives.
+type DeleteBranchResult struct {
+	// Whether the local branch existed and was deleted; whether origin's was.
+	LocalDeleted  bool
+	RemoteDeleted bool
+	// The open pull requests that were based on origin's branch: those given MovedTo as their
+	// base before it went, and those that GitHub closes with it (force, as far as GitHub told).
+	MovedPullRequests  []int32
+	MovedTo            string
+	ClosedPullRequests []int32
+}
+
+// RemoveWorktreeParams is what Project.RemoveWorktree takes.
+type RemoveWorktreeParams struct {
+	ProjectID string
+	Path      string
+	// Also delete the worktree's branch: only when it is merged into the default branch
+	// (as DeleteBranch decides) unless force. A branch kept is a FailedPrecondition
+	// returned after the worktree is removed.
+	DeleteBranch bool
+	// Remove it even with uncommitted changes (deleting them), while a thread, a running
+	// terminal or a workspace holds it, and delete its branch even when unmerged.
+	Force bool
+}
+
+// ProjectBackend is what the project.* commands need of internal/api's Project (see
+// TerminalBackend). Other commands take the few methods they call (ProjectLister,
+// WorktreeCreator, ...).
 type ProjectBackend interface {
 	Register(context.Context, *connect.Request[v1.RegisterProjectRequest]) (*connect.Response[v1.RegisterProjectResponse], error)
 	InspectFolder(context.Context, *connect.Request[v1.InspectFolderRequest]) (*connect.Response[v1.InspectFolderResponse], error)
-	Unregister(context.Context, *connect.Request[v1.UnregisterProjectRequest]) (*connect.Response[v1.UnregisterProjectResponse], error)
-	CreateWorktree(context.Context, *connect.Request[v1.CreateWorktreeRequest]) (*connect.Response[v1.CreateWorktreeResponse], error)
-	RemoveWorktree(context.Context, *connect.Request[v1.RemoveWorktreeRequest]) (*connect.Response[v1.RemoveWorktreeResponse], error)
-	DeleteBranch(context.Context, *connect.Request[v1.DeleteBranchRequest]) (*connect.Response[v1.DeleteBranchResponse], error)
+	Unregister(ctx context.Context, id string) error
+	CreateWorktree(context.Context, CreateWorktreeParams) (*v1.Worktree, error)
+	RemoveWorktree(context.Context, RemoveWorktreeParams) error
+	DeleteBranch(context.Context, DeleteBranchParams) (*DeleteBranchResult, error)
 	CleanupWorktrees(context.Context, *connect.Request[v1.CleanupWorktreesRequest]) (*connect.Response[v1.CleanupWorktreesResponse], error)
-	Refresh(context.Context, *connect.Request[v1.RefreshProjectRequest]) (*connect.Response[v1.RefreshProjectResponse], error)
-	List(context.Context, *connect.Request[v1.ListProjectsRequest]) (*connect.Response[v1.ListProjectsResponse], error)
-	InitGit(context.Context, *connect.Request[v1.InitGitRequest]) (*connect.Response[v1.InitGitResponse], error)
-	Rename(context.Context, *connect.Request[v1.RenameProjectRequest]) (*connect.Response[v1.RenameProjectResponse], error)
-	SetIncludeIgnored(context.Context, *connect.Request[v1.SetIncludeIgnoredRequest]) (*connect.Response[v1.SetIncludeIgnoredResponse], error)
+	Refresh(ctx context.Context, id string) error
+	List(context.Context) ([]*v1.Project, error)
+	InitGit(ctx context.Context, id string) (*v1.Project, error)
+	Rename(ctx context.Context, id, name string) (*v1.Project, error)
+	SetIncludeIgnored(ctx context.Context, id string, patterns []string) (*v1.Project, error)
 }
-
-var (
-	_ ProjectBackend = codefoundryv1connect.ProjectServiceHandler(nil)
-	_ ProjectBackend = codefoundryv1connect.ProjectServiceClient(nil)
-)
 
 func hasProject(c Context) bool { return c.ActiveProjectID != "" }
 
@@ -82,17 +142,17 @@ func RegisterProject(r *Registry, b ProjectBackend, notGit NotGitFunc) error {
 	projectArg := ArgSpec{Name: "project", Type: String, Required: true, Context: ContextProject, ID: ProjectID, Description: ProjectRefHelp}
 	r.SetRefResolver(ProjectID, func(ctx context.Context, _, ref string) (string, error) { return projectRef(ctx, b, ref, false) })
 	r.SetProjectNames(func(ctx context.Context) (map[string]string, error) {
-		res, err := b.List(ctx, connect.NewRequest(&v1.ListProjectsRequest{}))
+		res, err := b.List(ctx)
 		if err != nil {
 			return nil, err
 		}
-		names := make(map[string]string, len(res.Msg.GetProjects()))
-		for _, p := range res.Msg.GetProjects() {
+		names := make(map[string]string, len(res))
+		for _, p := range res {
 			names[p.GetId()] = p.GetName()
 		}
 		return names, nil
 	})
-	return r.RegisterAll(
+	return r.RegisterAll(needs(b,
 		Command{
 			Name:         "project.list",
 			JSON:         reflect.TypeFor[pageapi.ProjectListResult](),
@@ -137,7 +197,7 @@ func RegisterProject(r *Registry, b ProjectBackend, notGit NotGitFunc) error {
 			},
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 				id := a.String("project")
-				if _, err := b.Unregister(ctx, connect.NewRequest(&v1.UnregisterProjectRequest{Id: id})); err != nil {
+				if err := b.Unregister(ctx, id); err != nil {
 					return Result{}, err
 				}
 				return Result{Message: "unregistered " + id}, nil
@@ -163,17 +223,16 @@ func RegisterProject(r *Registry, b ProjectBackend, notGit NotGitFunc) error {
 				if err != nil {
 					return Result{}, err
 				}
-				res, err := b.CreateWorktree(ctx, connect.NewRequest(&v1.CreateWorktreeRequest{
-					ProjectId:      a.String("project"),
+				wt, err := b.CreateWorktree(ctx, CreateWorktreeParams{
+					ProjectID:      a.String("project"),
 					Branch:         a.String("branch"),
 					BaseRef:        a.String("base"),
 					Fetch:          a.Bool("fetch"),
 					BaseFromOrigin: fromOrigin,
-				}))
+				})
 				if err != nil {
 					return Result{}, err
 				}
-				wt := res.Msg.GetWorktree()
 				return worktreeResult(ctx, r, "created worktree "+wt.GetPath()+" on "+wt.GetBranch(), a.String("project"), wt.GetPath())
 			},
 		},
@@ -210,12 +269,12 @@ func RegisterProject(r *Registry, b ProjectBackend, notGit NotGitFunc) error {
 				if err != nil {
 					return Result{}, err
 				}
-				if _, err := b.RemoveWorktree(ctx, connect.NewRequest(&v1.RemoveWorktreeRequest{
-					ProjectId:    project,
+				if err := b.RemoveWorktree(ctx, RemoveWorktreeParams{
+					ProjectID:    project,
 					Path:         path,
 					DeleteBranch: a.Bool("delete-branch"),
 					Force:        a.Bool("force"),
-				})); err != nil {
+				}); err != nil {
 					if wts := uncommittedOf(err); wts != nil && !a.Bool("force") {
 						return Result{}, deleteWorkConfirm("project.worktree.remove", wts, withBranch(a, "the worktree"))
 					}
@@ -235,7 +294,7 @@ func RegisterProject(r *Registry, b ProjectBackend, notGit NotGitFunc) error {
 			},
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 				id := a.String("project")
-				if _, err := b.Refresh(ctx, connect.NewRequest(&v1.RefreshProjectRequest{Id: id})); err != nil {
+				if err := b.Refresh(ctx, id); err != nil {
 					return Result{}, err
 				}
 				if id == "" {
@@ -248,5 +307,5 @@ func RegisterProject(r *Registry, b ProjectBackend, notGit NotGitFunc) error {
 		branchDeleteCommand(r, b, notGit),
 		renameCommand(r, b, projectArg),
 		includeCommand(r, b, projectArg),
-	)
+	)...)
 }

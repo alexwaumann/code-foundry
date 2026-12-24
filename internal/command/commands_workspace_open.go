@@ -17,7 +17,7 @@ type WorkspaceOpenDeps struct {
 	// Workspace finds the workspace. Nil works like Terminal.
 	Workspace WorkspaceBackend
 	// Editors lists the installed editor apps (GitOpsService.ListEditorApps): only one of
-	// them opens the folder, which it does as a gitops op (GitOpsService.OpenEditor).
+	// them opens the folder, which it does as a gitops op.
 	// Nil works like Terminal.
 	Editors DesktopBackend
 }
@@ -64,11 +64,11 @@ func RegisterWorkspaceOpen(r *Registry, d WorkspaceOpenDeps) error {
 				return Result{}, err
 			}
 			dir := workspaceFolder(w)
-			res, err := d.Editors.OpenEditor(ctx, connect.NewRequest(&v1.OpenEditorRequest{WorktreePath: dir, App: app.GetBundleId()}))
+			res, err := d.Editors.OpenEditor(ctx, OpenEditorParams{WorktreePath: dir, App: app.GetBundleId()})
 			if err != nil {
 				return Result{}, err
 			}
-			if op := res.Msg.GetOp(); op.GetState() != v1.GitOpState_GIT_OP_STATE_SUCCEEDED {
+			if op := res; op.GetState() != v1.GitOpState_GIT_OP_STATE_SUCCEEDED {
 				return gitOpResult(op)
 			}
 			return Result{Message: "opened " + dir + " in " + app.GetName(), JSON: OpenedFolder{Path: dir, App: app.GetBundleId()}}, nil

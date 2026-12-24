@@ -83,9 +83,9 @@ func TestPullRequestThreadCommands(t *testing.T) {
 	detail := func(refresh bool) *v1.GetPullRequestDetailRequest {
 		return &v1.GetPullRequestDetailRequest{RepoSlug: "o/r", Number: 7, Refresh: refresh}
 	}
-	fetch := &v1.GitFetchRequest{WorktreePath: "/src/r", Remote: "origin", Branch: "fix/it"}
-	create := &v1.CreateWorktreeRequest{ProjectId: "r1", Branch: "fix/it", BaseRef: "origin/fix/it"}
-	list := &v1.ListProjectsRequest{}
+	fetch := commandtest.GitFetch{WorktreePath: "/src/r", Remote: "origin", Branch: "fix/it"}
+	create := command.CreateWorktreeParams{ProjectID: "r1", Branch: "fix/it", BaseRef: "origin/fix/it"}
+	list := commandtest.ListProjects{}
 	addWorktree := func(wt *v1.Worktree) func(*prThreadFixture) {
 		return func(f *prThreadFixture) {
 			f.project.Projects[0].Worktrees = append(f.project.Projects[0].Worktrees, wt)
@@ -213,7 +213,7 @@ func TestPullRequestThreadCommands(t *testing.T) {
 			args: map[string]string{"repo": "o/r", "number": "7"},
 			setup: func(f *prThreadFixture) {
 				f.project.CreateWorktreeErr = connect.NewError(connect.CodeFailedPrecondition, errors.New("already exists"))
-				f.project.OnCreateWorktree = func(*v1.CreateWorktreeRequest) {
+				f.project.OnCreateWorktree = func(command.CreateWorktreeParams) {
 					addWorktree(&v1.Worktree{Path: "/wt/other-run", Branch: "fix/it", Status: &v1.GitStatus{Behind: 1}})(f)
 				}
 			},

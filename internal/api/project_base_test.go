@@ -12,6 +12,7 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/bus"
+	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/store/project"
 	"github.com/alexwaumann/code-foundry/internal/store/project/projecttest"
 )
@@ -24,7 +25,8 @@ func TestProjectBaseFromOrigin(t *testing.T) {
 	fake := projecttest.New(b)
 	var on atomic.Bool
 	on.Store(true)
-	route := NewProject(fake, b).WithBaseFromOrigin(on.Load).Route()
+	h := NewProject(fake, b).WithBaseFromOrigin(on.Load)
+	route := h.Route()
 	mux := http.NewServeMux()
 	mux.Handle(route.Path, route.Handler)
 	srv := httptest.NewServer(mux)
@@ -46,9 +48,9 @@ func TestProjectBaseFromOrigin(t *testing.T) {
 		if got := res.Msg.GetDefaultRef(); got != "main" {
 			t.Errorf("on=%v: default ref = %q, want main", tt.on, got)
 		}
-		if _, err := c.CreateWorktree(ctx, connect.NewRequest(&v1.CreateWorktreeRequest{
-			ProjectId: r.ID, Branch: "b-" + tt.name, BaseRef: "main", Fetch: true,
-		})); err != nil {
+		if _, err := h.CreateWorktree(ctx, command.CreateWorktreeParams{
+			ProjectID: r.ID, Branch: "b-" + tt.name, BaseRef: "main", Fetch: true,
+		}); err != nil {
 			t.Fatal(err)
 		}
 		if got := fake.Creates[len(fake.Creates)-1]; got.BaseFromOrigin != tt.on {
@@ -64,9 +66,9 @@ func TestProjectBaseFromOrigin(t *testing.T) {
 	// the setting for that call.
 	for _, tt := range []struct{ on, override bool }{{true, false}, {false, true}} {
 		on.Store(tt.on)
-		if _, err := c.CreateWorktree(ctx, connect.NewRequest(&v1.CreateWorktreeRequest{
-			ProjectId: r.ID, Branch: "o-" + map[bool]string{true: "on", false: "off"}[tt.on], BaseRef: "main", Fetch: true, BaseFromOrigin: &tt.override,
-		})); err != nil {
+		if _, err := h.CreateWorktree(ctx, command.CreateWorktreeParams{
+			ProjectID: r.ID, Branch: "o-" + map[bool]string{true: "on", false: "off"}[tt.on], BaseRef: "main", Fetch: true, BaseFromOrigin: &tt.override,
+		}); err != nil {
 			t.Fatal(err)
 		}
 		if got := fake.Creates[len(fake.Creates)-1]; got.BaseFromOrigin != tt.override {
@@ -75,13 +77,8 @@ func TestProjectBaseFromOrigin(t *testing.T) {
 	}
 
 	// The default handler (no WithBaseFromOrigin) is on.
-	route = NewProject(fake, b).Route()
-	mux = http.NewServeMux()
-	mux.Handle(route.Path, route.Handler)
-	srv2 := httptest.NewServer(mux)
-	t.Cleanup(srv2.Close)
-	c = codefoundryv1connect.NewProjectServiceClient(srv2.Client(), srv2.URL)
-	if _, err := c.CreateWorktree(ctx, connect.NewRequest(&v1.CreateWorktreeRequest{ProjectId: r.ID, Branch: "b-default"})); err != nil {
+	h = NewProject(fake, b)
+	if _, err := h.CreateWorktree(ctx, command.CreateWorktreeParams{ProjectID: r.ID, Branch: "b-default"}); err != nil {
 		t.Fatal(err)
 	}
 	if got := fake.Creates[len(fake.Creates)-1]; !got.BaseFromOrigin {

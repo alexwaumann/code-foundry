@@ -85,7 +85,7 @@ export type Terminal = Message<"codefoundry.v1.Terminal"> & {
    * Labels set by the creator. TerminalService does not interpret them; the daemon's
    * creators follow this contract (internal/termlabel):
    *   kind      "shell" on a shell started by the terminal.new command; "action" on
-   *             an action run in a terminal (ActionService.Run, action.run); "setup"
+   *             an action run in a terminal (action.run); "setup"
    *             on a skill's setup script (skill.setup), which stays EXITED like an
    *             action run. A terminal without a kind is not a panel terminal. The daemon removes a
    *             "shell" terminal as soon as it exits; an "action" terminal stays EXITED until

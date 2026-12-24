@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -10,10 +11,8 @@ import (
 	"strings"
 	"testing"
 
-	"connectrpc.com/connect"
 	"google.golang.org/protobuf/encoding/protojson"
 
-	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/db"
 	"github.com/alexwaumann/code-foundry/internal/db/dbtest"
@@ -129,17 +128,17 @@ func TestGitStatusFieldsStayInternal(t *testing.T) {
 	}
 
 	h := NewProject(store, b)
-	list, err := h.List(ctx, connect.NewRequest(&v1.ListProjectsRequest{}))
+	list, err := h.List(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
-	payload, err := protojson.Marshal(list.Msg)
+	payload, err := protojson.Marshal(&v1.ProjectSnapshot{Projects: list})
 	if err != nil {
 		t.Fatal(err)
 	}
 	check("ListProjects", payload)
 	// The path is the one clients already have.
-	for i, w := range list.Msg.GetProjects()[0].GetWorktrees() {
+	for i, w := range list[0].GetWorktrees() {
 		if got := status.Checkouts[i].Path; got != w.GetPath() {
 			t.Errorf("checkout %d is at %s, ListProjects says %s", i, got, w.GetPath())
 		}

@@ -6,8 +6,6 @@ import (
 	"strings"
 	"testing"
 
-	"google.golang.org/protobuf/proto"
-
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
@@ -24,27 +22,27 @@ func TestProjectBranchDelete(t *testing.T) {
 		ctx         command.Context
 		args        map[string]string
 		confirmed   bool
-		wantReq     *v1.DeleteBranchRequest
+		wantReq     command.DeleteBranchParams
 		wantMsg     string
 		wantErr     error
 		wantConfirm string
-		answer      *v1.DeleteBranchResponse // nil: what was asked for is deleted
+		answer      *command.DeleteBranchResult // nil: what was asked for is deleted
 	}{
 		{name: "by id", args: map[string]string{"project": "r1", "branch": "cf/x"}, confirmed: true,
-			wantReq: &v1.DeleteBranchRequest{ProjectId: "r1", Branch: "cf/x"}, wantMsg: "deleted branch cf/x locally"},
+			wantReq: command.DeleteBranchParams{ProjectID: "r1", Branch: "cf/x"}, wantMsg: "deleted branch cf/x locally"},
 		{name: "by name, forced, with origin", args: map[string]string{"project": "app", "branch": "cf/x", "force": "true", "remote": "true"},
-			confirmed: true, wantReq: &v1.DeleteBranchRequest{ProjectId: "r1", Branch: "cf/x", Force: true, Remote: true},
+			confirmed: true, wantReq: command.DeleteBranchParams{ProjectID: "r1", Branch: "cf/x", Force: true, Remote: true},
 			wantMsg: "deleted branch cf/x locally and on origin"},
 		{name: "pull requests based on it moved", args: map[string]string{"project": "r1", "branch": "cf/x", "remote": "true"}, confirmed: true,
-			answer:  &v1.DeleteBranchResponse{LocalDeleted: true, RemoteDeleted: true, MovedPullRequests: []int32{7, 9}, MovedTo: "main"},
-			wantReq: &v1.DeleteBranchRequest{ProjectId: "r1", Branch: "cf/x", Remote: true},
+			answer:  &command.DeleteBranchResult{LocalDeleted: true, RemoteDeleted: true, MovedPullRequests: []int32{7, 9}, MovedTo: "main"},
+			wantReq: command.DeleteBranchParams{ProjectID: "r1", Branch: "cf/x", Remote: true},
 			wantMsg: "deleted branch cf/x locally and on origin; moved #7, #9 to main"},
 		{name: "pull requests based on it closed", args: map[string]string{"project": "r1", "branch": "cf/x", "remote": "true", "force": "true"}, confirmed: true,
-			answer:  &v1.DeleteBranchResponse{RemoteDeleted: true, ClosedPullRequests: []int32{7, 9}},
-			wantReq: &v1.DeleteBranchRequest{ProjectId: "r1", Branch: "cf/x", Remote: true, Force: true},
+			answer:  &command.DeleteBranchResult{RemoteDeleted: true, ClosedPullRequests: []int32{7, 9}},
+			wantReq: command.DeleteBranchParams{ProjectID: "r1", Branch: "cf/x", Remote: true, Force: true},
 			wantMsg: "deleted branch cf/x on origin; GitHub closes #7, #9, based on it"},
 		{name: "the context project", ctx: command.Context{ActiveProjectID: "r1"}, args: map[string]string{"branch": "cf/x"}, confirmed: true,
-			wantReq: &v1.DeleteBranchRequest{ProjectId: "r1", Branch: "cf/x"}},
+			wantReq: command.DeleteBranchParams{ProjectID: "r1", Branch: "cf/x"}},
 		{name: "asks first, naming the project", args: map[string]string{"project": "r1", "branch": "cf/x"}, wantConfirm: "Delete branch cf/x of project app?"},
 		{name: "asks first about origin", args: map[string]string{"project": "r1", "branch": "cf/x", "remote": "true"},
 			wantConfirm: "Delete branch cf/x of project app, and on origin?"},
@@ -76,13 +74,13 @@ func TestProjectBranchDelete(t *testing.T) {
 			if !strings.HasPrefix(res.Message, tt.wantMsg) {
 				t.Errorf("message = %q, want %q", res.Message, tt.wantMsg)
 			}
-			var got *v1.DeleteBranchRequest
+			var got command.DeleteBranchParams
 			for _, r := range p.Requests() {
-				if d, ok := r.(*v1.DeleteBranchRequest); ok {
+				if d, ok := r.(command.DeleteBranchParams); ok {
 					got = d
 				}
 			}
-			if !proto.Equal(got, tt.wantReq) {
+			if !commandtest.Equal(got, tt.wantReq) {
 				t.Errorf("request = %v, want %v", got, tt.wantReq)
 			}
 		})

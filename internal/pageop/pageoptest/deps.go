@@ -5,8 +5,6 @@ import (
 	"context"
 	"errors"
 
-	"connectrpc.com/connect"
-
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/bus"
@@ -38,9 +36,9 @@ func Deps() pageop.Deps {
 	return pageop.Deps{
 		Bus: b, Git: projecttest.NewGitStatuses(b),
 		Files: &fsx.Reader{Refused: none, Sweep: func() func(string) bool { return none }}, Links: &preview.PageLinks{},
-		Gh: codefoundryv1connect.UnimplementedGhServiceHandler{}, PullRequests: noPullRequests{}, Thread: codefoundryv1connect.UnimplementedThreadServiceHandler{},
+		Gh: noGitHub{}, PullRequests: noPullRequests{}, Thread: codefoundryv1connect.UnimplementedThreadServiceHandler{},
 		Threads: pageop.NewThreads(threadtest.New(b), pageop.ThreadMessages{}),
-		Project: codefoundryv1connect.UnimplementedProjectServiceHandler{}, Workspace: noWorkspaces{},
+		Project: noProjects{}, Workspace: noWorkspaces{},
 		ReadWorkspaceFolders: func(context.Context, string) error { return nil },
 		ThreadPullRequest:    func(context.Context, string) (string, int, bool) { return "", 0, false },
 		Checkout:             func(string) (string, string, string) { return "", "", "" },
@@ -54,6 +52,26 @@ func Deps() pageop.Deps {
 		Plugins:      func() pageop.Plugins { return pageop.Plugins{} },
 		Capabilities: func() command.Capabilities { return command.Capabilities{} },
 	}
+}
+
+type noGitHub struct {
+	codefoundryv1connect.UnimplementedGhServiceHandler
+}
+
+func (noGitHub) GetPullRequest(context.Context, string, int) (*command.GetPullRequestResult, error) {
+	return nil, errors.New("no pull request")
+}
+
+type noProjects struct {
+	codefoundryv1connect.UnimplementedProjectServiceHandler
+}
+
+func (noProjects) Get(context.Context, string) (*v1.Project, error) {
+	return nil, errors.New("no project")
+}
+
+func (noProjects) List(context.Context) ([]*v1.Project, error) {
+	return nil, errors.New("no projects")
 }
 
 type noWorkspaces struct{}
@@ -84,7 +102,7 @@ func (noPullRequests) PullRequestDetail(context.Context, string, int) (*v1.PullR
 	return nil, nil, errors.New("no pull request")
 }
 
-func (noPullRequests) PullRequestChecks(context.Context, *connect.Request[v1.GetPullRequestRequest]) (*connect.Response[v1.GetPullRequestResponse], error) {
+func (noPullRequests) PullRequestChecks(ctx context.Context, repoSlug string, number int) (*command.GetPullRequestResult, error) {
 	return nil, errors.New("no pull request")
 }
 

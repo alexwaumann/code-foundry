@@ -12,64 +12,66 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/bus"
+	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/store/action"
 	"github.com/alexwaumann/code-foundry/internal/store/action/actiontest"
 )
 
-func newActionServer(t *testing.T) (*actiontest.Fake, codefoundryv1connect.ActionServiceClient) {
+func newActionServer(t *testing.T) (*actiontest.Fake, *Action, codefoundryv1connect.ActionServiceClient) {
 	t.Helper()
 	b := bus.New()
 	fake := actiontest.New(b)
-	route := NewAction(fake).Route()
+	h := NewAction(fake)
+	route := h.Route()
 	mux := http.NewServeMux()
 	mux.Handle(route.Path, route.Handler)
 	srv := httptest.NewUnstartedServer(mux)
 	srv.EnableHTTP2 = true
 	srv.StartTLS()
 	t.Cleanup(srv.Close)
-	return fake, codefoundryv1connect.NewActionServiceClient(srv.Client(), srv.URL)
+	return fake, h, codefoundryv1connect.NewActionServiceClient(srv.Client(), srv.URL)
 }
 
 func TestActionUnary(t *testing.T) {
-	fake, c := newActionServer(t)
+	fake, h, c := newActionServer(t)
 	ctx := context.Background()
-	res, err := c.Create(ctx, connect.NewRequest(&v1.CreateActionRequest{
-		ProjectId: "web", Name: "Test", Command: "go test ./...", Icon: v1.ActionIcon_ACTION_ICON_TEST, InTerminal: true,
-	}))
+	res, err := h.Create(ctx, command.CreateActionParams{
+		ProjectID: "web", Name: "Test", Command: "go test ./...", Icon: v1.ActionIcon_ACTION_ICON_TEST, InTerminal: true,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	a := res.Msg.GetAction()
+	a := res
 	if a.GetId() == "" || a.GetIcon() != v1.ActionIcon_ACTION_ICON_TEST || !a.GetInTerminal() || a.GetCreatedAt() == nil {
 		t.Fatalf("Create = %v", a)
 	}
-	if _, err := c.Create(ctx, connect.NewRequest(&v1.CreateActionRequest{ProjectId: "web", Name: "test", Command: "x"})); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+	if _, err := h.Create(ctx, command.CreateActionParams{ProjectID: "web", Name: "test", Command: "x"}); connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Errorf("duplicate: %v", err)
 	}
 	// An unset icon is the default; only set fields change.
-	plain, err := c.Create(ctx, connect.NewRequest(&v1.CreateActionRequest{ProjectId: "web", Name: "Build", Command: "make"}))
-	if err != nil || plain.Msg.GetAction().GetIcon() != v1.ActionIcon_ACTION_ICON_PLAY {
+	plain, err := h.Create(ctx, command.CreateActionParams{ProjectID: "web", Name: "Build", Command: "make"})
+	if err != nil || plain.GetIcon() != v1.ActionIcon_ACTION_ICON_PLAY {
 		t.Fatalf("Create default icon = %v, %v", plain, err)
 	}
 	name, f := "Unit tests", false
-	up, err := c.Update(ctx, connect.NewRequest(&v1.UpdateActionRequest{Id: a.GetId(), Name: &name, InTerminal: &f}))
-	if err != nil || up.Msg.GetAction().GetName() != name || up.Msg.GetAction().GetInTerminal() || up.Msg.GetAction().GetCommand() != "go test ./..." {
+	up, err := h.Update(ctx, command.UpdateActionParams{ID: a.GetId(), Name: &name, InTerminal: &f})
+	if err != nil || up.GetName() != name || up.GetInTerminal() || up.GetCommand() != "go test ./..." {
 		t.Fatalf("Update = %v, %v", up, err)
 	}
-	if _, err := c.Update(ctx, connect.NewRequest(&v1.UpdateActionRequest{Id: "a-nope", Name: &name})); connect.CodeOf(err) != connect.CodeNotFound {
+	if _, err := h.Update(ctx, command.UpdateActionParams{ID: "a-nope", Name: &name}); connect.CodeOf(err) != connect.CodeNotFound {
 		t.Errorf("Update unknown: %v", err)
 	}
 	unspecified := v1.ActionIcon_ACTION_ICON_UNSPECIFIED
-	if _, err := c.Update(ctx, connect.NewRequest(&v1.UpdateActionRequest{Id: a.GetId(), Icon: &unspecified})); connect.CodeOf(err) != connect.CodeInvalidArgument {
+	if _, err := h.Update(ctx, command.UpdateActionParams{ID: a.GetId(), Icon: &unspecified}); connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Errorf("Update to no icon: %v", err)
 	}
 
-	run, err := c.Run(ctx, connect.NewRequest(&v1.RunActionRequest{Action: "unit TESTS", ThreadId: "s1", ProjectId: "web",
-		Mode: v1.ActionRunMode_ACTION_RUN_MODE_TERMINAL}))
+	run, err := h.Run(ctx, command.RunActionParams{Action: "unit TESTS", ThreadID: "s1", ProjectID: "web",
+		Mode: v1.ActionRunMode_ACTION_RUN_MODE_TERMINAL})
 	if err != nil {
 		t.Fatal(err)
 	}
-	r := run.Msg.GetRun()
+	r := run
 	if r.GetMode() != v1.ActionRunMode_ACTION_RUN_MODE_TERMINAL || r.GetState() != v1.ActionRunState_ACTION_RUN_STATE_RUNNING ||
 		r.GetTerminalId() == "" || r.GetTrigger() != v1.ActionRunTrigger_ACTION_RUN_TRIGGER_USER {
 		t.Fatalf("Run = %v", r)
@@ -77,19 +79,19 @@ func TestActionUnary(t *testing.T) {
 	if ran := fake.Ran(); len(ran) != 1 || ran[0] != (action.RunOptions{Action: "unit TESTS", ThreadID: "s1", ProjectID: "web", Mode: action.ModeTerminal}) {
 		t.Errorf("Ran = %+v", ran)
 	}
-	if _, err := c.Run(ctx, connect.NewRequest(&v1.RunActionRequest{Action: "deploy", ProjectId: "web"})); connect.CodeOf(err) != connect.CodeNotFound {
+	if _, err := h.Run(ctx, command.RunActionParams{Action: "deploy", ProjectID: "web"}); connect.CodeOf(err) != connect.CodeNotFound {
 		t.Errorf("Run unknown: %v", err)
 	}
 
 	waited := make(chan *v1.ActionRun, 1)
 	go func() {
-		res, err := c.WaitRun(ctx, connect.NewRequest(&v1.WaitActionRunRequest{RunId: r.GetId()}))
+		res, err := h.WaitRun(ctx, r.GetId())
 		if err != nil {
 			t.Error(err)
 			waited <- nil
 			return
 		}
-		waited <- res.Msg.GetRun()
+		waited <- res
 	}()
 	time.Sleep(20 * time.Millisecond)
 	if err := fake.Finish(r.GetId(), 2, "FAIL\n\xff"); err != nil {
@@ -103,14 +105,14 @@ func TestActionUnary(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("WaitRun did not return")
 	}
-	list, err := c.List(ctx, connect.NewRequest(&v1.ListActionsRequest{ProjectId: "web"}))
-	if err != nil || len(list.Msg.GetActions()) != 2 || len(list.Msg.GetRuns()) != 1 || list.Msg.GetRuns()[0].GetOutput() != "" {
+	list, err := h.List(ctx, "web")
+	if err != nil || len(list.Actions) != 2 || len(list.Runs) != 1 || list.Runs[0].GetOutput() != "" {
 		t.Fatalf("List = %v, %v", list, err)
 	}
-	if other, _ := c.List(ctx, connect.NewRequest(&v1.ListActionsRequest{ProjectId: "api"})); len(other.Msg.GetActions())+len(other.Msg.GetRuns()) != 0 {
-		t.Errorf("List api = %v", other.Msg)
+	if other, _ := h.List(ctx, "api"); len(other.Actions)+len(other.Runs) != 0 {
+		t.Errorf("List api = %v", other)
 	}
-	if lr := list.Msg.GetLastRuns(); len(lr) != 1 || lr[0].GetRunId() != r.GetId() || lr[0].GetThreadId() != "s1" ||
+	if lr := list.LastRuns; len(lr) != 1 || lr[0].GetRunId() != r.GetId() || lr[0].GetThreadId() != "s1" ||
 		lr[0].GetMode() != v1.ActionRunMode_ACTION_RUN_MODE_TERMINAL || lr[0].GetStartedAt() == nil {
 		t.Errorf("List last runs = %v", lr)
 	}
@@ -135,7 +137,7 @@ func TestActionUnary(t *testing.T) {
 	if _, err := c.LastRun(ctx, connect.NewRequest(&v1.LastActionRunRequest{ThreadId: "s1"})); connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Errorf("LastRun without a project: %v", err)
 	}
-	if _, err := c.Delete(ctx, connect.NewRequest(&v1.DeleteActionRequest{Id: a.GetId()})); err != nil {
+	if err := h.Delete(ctx, a.GetId()); err != nil {
 		t.Fatal(err)
 	}
 	if p := pick("web", "s1"); p.GetSource() != v1.ActionPickSource_ACTION_PICK_SOURCE_FIRST || p.GetAction().GetName() != "Build" || p.GetLast() != nil {

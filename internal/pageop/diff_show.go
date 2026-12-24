@@ -63,11 +63,11 @@ func (p diffShow) Find(ctx context.Context, a pageapi.DiffShowArgs) (*layout.Tab
 	if p.worksIn(ctx, a.Thread, a.Worktree) {
 		tb.Params["own"] = "1"
 	} else {
-		res, err := answer(p.Project.Get(ctx, connect.NewRequest(&v1.GetProjectRequest{Id: a.Project})))
+		res, err := plain(p.Project.Get(ctx, a.Project))
 		if err != nil {
 			return nil, err
 		}
-		tb.Title = fmt.Sprintf("Diff · %s", res.GetProject().GetName())
+		tb.Title = fmt.Sprintf("Diff · %s", res.GetName())
 	}
 	if a.Base != nil {
 		tb.Params["base"] = sideParam(*a.Base, pageapi.DiffMergeBase)

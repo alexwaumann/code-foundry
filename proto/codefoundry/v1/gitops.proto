@@ -16,24 +16,6 @@ import "google/protobuf/timestamp.proto";
 // command registry (git.*, pr.*, worktree.open_editor, worktree.reveal, view.open_url),
 // and progress arrives on EventService as GitOpsEvent.
 service GitOpsService {
-  // Fetch runs `git fetch --prune` in the worktree, optionally for one remote or one
-  // branch of it.
-  rpc Fetch(GitFetchRequest) returns (GitFetchResponse) {}
-  // Pull runs `git pull --ff-only` (or `--rebase`). A rebase that stops on conflicts is
-  // aborted, leaving the worktree as it was.
-  rpc Pull(GitPullRequest) returns (GitPullResponse) {}
-  // Push pushes the current branch, setting `origin/<branch>` as upstream when the
-  // branch has none.
-  rpc Push(GitPushRequest) returns (GitPushResponse) {}
-  // CreatePullRequest pushes the branch to origin under its own name, whatever it tracks,
-  // and runs `gh pr create`. GitOp.url is the pull request. On the default or the base
-  // branch it fails before anything is pushed.
-  rpc CreatePullRequest(CreatePullRequestRequest) returns (CreatePullRequestResponse) {}
-  // OpenPullRequest opens the current branch's pull request in the default browser.
-  rpc OpenPullRequest(OpenPullRequestRequest) returns (OpenPullRequestResponse) {}
-  // OpenEditor opens the worktree in the configured editor, or with file one file of
-  // it (at line, for editors that take one); with app, in that installed editor app.
-  rpc OpenEditor(OpenEditorRequest) returns (OpenEditorResponse) {}
   // ListEditorApps lists the known editors installed as app bundles (VS Code, Cursor,
   // Zed, JetBrains IDEs, Xcode, ...) under /Applications and ~/Applications: what an
   // "Open in" menu offers. Detected on first use and cached; a settings change or
@@ -45,10 +27,6 @@ service GitOpsService {
   // detected again. Nothing is shipped: an unknown id, or an app whose icon cannot be
   // read (an asset-catalog-only bundle), is simply absent from the response.
   rpc ListAppIcons(ListAppIconsRequest) returns (ListAppIconsResponse) {}
-  // Reveal shows the worktree (or file in it) in Finder (`open -R`).
-  rpc Reveal(RevealRequest) returns (RevealResponse) {}
-  // OpenUrl opens an http(s) URL in the default browser.
-  rpc OpenUrl(OpenUrlRequest) returns (OpenUrlResponse) {}
 }
 
 enum GitOpKind {
@@ -99,77 +77,6 @@ message GitOp {
   string url = 14;
 }
 
-message GitFetchRequest {
-  string worktree_path = 1;
-  // The remote to fetch (`git fetch --prune <remote>`). Empty: git's default (the
-  // branch's remote, else origin), with every configured refspec.
-  string remote = 2;
-  // With remote: fetch only this branch, into refs/remotes/<remote>/<branch>, even when
-  // the remote's configured refspec leaves it out (a single-branch clone). Fails when
-  // the remote has no such branch.
-  string branch = 3;
-}
-
-message GitFetchResponse {
-  GitOp op = 1;
-}
-
-message GitPullRequest {
-  string worktree_path = 1;
-  // Rebase local commits onto the upstream instead of requiring a fast-forward.
-  bool rebase = 2;
-}
-
-message GitPullResponse {
-  GitOp op = 1;
-}
-
-message GitPushRequest {
-  string worktree_path = 1;
-  // `--force-with-lease`: overwrite the remote branch only if it is where we last saw it.
-  bool force_with_lease = 2;
-}
-
-message GitPushResponse {
-  GitOp op = 1;
-}
-
-message CreatePullRequestRequest {
-  string worktree_path = 1;
-  // Default: the subject of the branch's last commit.
-  string title = 2;
-  string body = 3;
-  bool draft = 4;
-  // Base branch. Default: the repository's default branch on GitHub.
-  string base = 5;
-}
-
-message CreatePullRequestResponse {
-  GitOp op = 1;
-}
-
-message OpenPullRequestRequest {
-  string worktree_path = 1;
-}
-
-message OpenPullRequestResponse {
-  GitOp op = 1;
-}
-
-message OpenEditorRequest {
-  string worktree_path = 1;
-  // Optional file to open instead of the folder: absolute, or relative to
-  // worktree_path. Must be under the home directory.
-  string file = 2;
-  // 1-based line to open file at; 0 for none. VS Code, Cursor and Windsurf get
-  // `-g file:line`, Zed and Sublime Text `file:line`; other editors only the file.
-  uint32 line = 3;
-  // The bundle id of an installed editor app (EditorApp.bundle_id) to open with
-  // (`open -b`) instead of the configured editor; line is then ignored. An id
-  // ListEditorApps does not list is INVALID_ARGUMENT.
-  string app = 4;
-}
-
 message ListEditorAppsRequest {
   // Detect again instead of answering from the cache.
   bool refresh = 1;
@@ -184,7 +91,7 @@ message ListEditorAppsResponse {
 message EditorApp {
   // Display name: "VS Code", "Cursor", "GoLand", "Xcode".
   string name = 1;
-  // CFBundleIdentifier: OpenEditorRequest.app.
+  // CFBundleIdentifier: what `worktree open editor --app` takes.
   string bundle_id = 2;
   // The .app found.
   string path = 3;
@@ -205,30 +112,6 @@ message AppIcon {
   string bundle_id = 1;
   // A 64x64 PNG.
   bytes png = 2;
-}
-
-message OpenEditorResponse {
-  GitOp op = 1;
-}
-
-message RevealRequest {
-  string worktree_path = 1;
-  // Optional file to reveal instead of the folder: absolute, or relative to
-  // worktree_path. Must be under the home directory.
-  string file = 2;
-}
-
-message RevealResponse {
-  GitOp op = 1;
-}
-
-message OpenUrlRequest {
-  // http or https only.
-  string url = 1;
-}
-
-message OpenUrlResponse {
-  GitOp op = 1;
 }
 
 message GitOpsEvent {

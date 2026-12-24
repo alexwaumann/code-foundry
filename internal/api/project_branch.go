@@ -5,9 +5,7 @@ import (
 	"fmt"
 	"time"
 
-	"connectrpc.com/connect"
-
-	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/store/gh"
 	"github.com/alexwaumann/code-foundry/internal/store/project"
 )
@@ -23,10 +21,9 @@ func (h *Project) WithStacked(stacked gh.Stacked) *Project {
 // origin's copy goes, the open pull requests based on it get the default branch as their base,
 // which the branch was just found merged into; when they cannot, nothing is deleted. With force
 // they stay as they are, GitHub closes them, and the answer names them if GitHub tells.
-func (h *Project) DeleteBranch(ctx context.Context, req *connect.Request[v1.DeleteBranchRequest]) (*connect.Response[v1.DeleteBranchResponse], error) {
-	m := req.Msg
-	o := project.DeleteBranchOptions{ProjectID: m.GetProjectId(), Branch: m.GetBranch(), Force: m.GetForce(), Remote: m.GetRemote()}
-	out := &v1.DeleteBranchResponse{}
+func (h *Project) DeleteBranch(ctx context.Context, p command.DeleteBranchParams) (*command.DeleteBranchResult, error) {
+	o := project.DeleteBranchOptions{ProjectID: p.ProjectID, Branch: p.Branch, Force: p.Force, Remote: p.Remote}
+	out := &command.DeleteBranchResult{}
 	var moved, closed []int
 	into := ""
 	if h.stacked != nil {
@@ -68,7 +65,7 @@ func (h *Project) DeleteBranch(ctx context.Context, req *connect.Request[v1.Dele
 			out.ClosedPullRequests = append(out.ClosedPullRequests, int32(n))
 		}
 	}
-	return connect.NewResponse(out), nil
+	return out, nil
 }
 
 // stackedTimeout bounds how long a forced delete waits to be told which pull requests it closes.

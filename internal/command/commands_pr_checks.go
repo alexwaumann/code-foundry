@@ -11,24 +11,28 @@ import (
 	"text/tabwriter"
 	"time"
 
-	"connectrpc.com/connect"
-
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
-	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/publicvalue"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// PullRequestChecksBackend reads a pull request with its head commit's checks
-// (GhService.GetPullRequest, served from the gh store's cache).
-type PullRequestChecksBackend interface {
-	GetPullRequest(context.Context, *connect.Request[v1.GetPullRequestRequest]) (*connect.Response[v1.GetPullRequestResponse], error)
+// GetPullRequestResult is what Gh.GetPullRequest gives.
+type GetPullRequestResult struct {
+	PullRequest *v1.PullRequest
+	// Checks on the head commit.
+	Checks    []*v1.CheckRun
+	FetchedAt time.Time
+	LastError string
+	// The head commit has more checks than the daemon fetches: checks lacks some, while
+	// PullParams.checks counts them all.
+	ChecksTruncated bool
 }
 
-var (
-	_ PullRequestChecksBackend = codefoundryv1connect.GhServiceHandler(nil)
-	_ PullRequestChecksBackend = codefoundryv1connect.GhServiceClient(nil)
-)
+// PullRequestChecksBackend reads a pull request with its head commit's checks,
+// from the gh store's cache.
+type PullRequestChecksBackend interface {
+	GetPullRequest(ctx context.Context, repoSlug string, number int) (*GetPullRequestResult, error)
+}
 
 // RegisterPullRequestChecks registers pr.checks, which prints what the read of its name gives.
 func RegisterPullRequestChecks(r *Registry) error {
@@ -82,11 +86,11 @@ func RegisterPullRequestChecks(r *Registry) error {
 
 // ReadPullRequestChecks is what pr.checks prints of a pull request.
 func ReadPullRequestChecks(ctx context.Context, b PullRequestChecksBackend, repo string, number int) (pageapi.PullRequestChecks, error) {
-	res, err := b.GetPullRequest(ctx, connect.NewRequest(&v1.GetPullRequestRequest{RepoSlug: repo, Number: int32(number)}))
+	res, err := b.GetPullRequest(ctx, repo, number)
 	if err != nil {
 		return pageapi.PullRequestChecks{}, err
 	}
-	pr := res.Msg.GetPullRequest()
+	pr := res.PullRequest
 	rollup := pr.GetChecks()
 	out := pageapi.PullRequestChecks{Repo: repo, Number: int32(number), URL: pr.GetUrl(), HeadSHA: pr.GetHeadSha(),
 		Checks: pageapi.Checks{
@@ -94,13 +98,10 @@ func ReadPullRequestChecks(ctx context.Context, b PullRequestChecksBackend, repo
 				State: pageapi.CheckRollupState(knownWord(publicvalue.Of(rollup.GetState()), pageapi.CheckRollupState("").Values())),
 				Total: rollup.GetTotal(), Passed: rollup.GetPassed(), Failed: rollup.GetFailed(), Pending: rollup.GetPending(), Skipped: rollup.GetSkipped(),
 			},
-			Items: []pageapi.Check{}, More: res.Msg.GetChecksTruncated(),
+			Items: []pageapi.Check{}, More: res.ChecksTruncated,
 		},
-		Error: res.Msg.GetLastError()}
-	if t := res.Msg.GetFetchedAt(); t != nil {
-		out.FetchedAt = t.AsTime()
-	}
-	for _, c := range res.Msg.GetChecks() {
+		FetchedAt: res.FetchedAt.UTC(), Error: res.LastError}
+	for _, c := range res.Checks {
 		out.Checks.Items = append(out.Checks.Items, CheckOf(c))
 	}
 	out.Checks.MayAppearUntil = ChecksMayAppearUntil(out.Checks, pr, time.Now())

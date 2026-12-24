@@ -3089,7 +3089,7 @@ func (x *CreateThreadRequest) GetDraftJson() string {
 type NewWorktree struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Ref to branch from. Defaults to the default branch; projects.base_from_origin
-	// (CreateWorktreeRequest.base_ref) says whether that, or a bare branch name, is
+	// (see the base of project.worktree.new) says whether that, or a bare branch name, is
 	// origin's copy unless the local branch is ahead of it. Ignored when branch names an
 	// existing branch.
 	BaseRef string `protobuf:"bytes,1,opt,name=base_ref,json=baseRef,proto3" json:"base_ref,omitempty"`
@@ -3100,7 +3100,7 @@ type NewWorktree struct {
 	// cf/<thread id>.
 	Branch string `protobuf:"bytes,2,opt,name=branch,proto3" json:"branch,omitempty"`
 	// Overrides projects.base_from_origin for this worktree, as
-	// CreateWorktreeRequest.base_from_origin. Unset: the setting.
+	// base-from-origin of project.worktree.new. Unset: the setting.
 	BaseFromOrigin *bool `protobuf:"varint,3,opt,name=base_from_origin,json=baseFromOrigin,proto3,oneof" json:"base_from_origin,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache

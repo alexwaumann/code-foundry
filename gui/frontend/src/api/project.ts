@@ -179,12 +179,6 @@ export function toProjectEventView(ev: ProjectEvent): ProjectEventView | null {
   }
 }
 
-export async function listProjects(conn: DaemonConnection = daemon, signal?: AbortSignal): Promise<ProjectView[]> {
-  const c = await conn.client(ProjectService);
-  const res = await c.list({}, { signal });
-  return res.projects.map(toProjectView);
-}
-
 export interface RefsView {
   /** Local branches, then remote-tracking refs ("origin/main"), each sorted. */
   refs: string[];

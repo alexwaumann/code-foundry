@@ -15,7 +15,6 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
-	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/db/dbtest"
@@ -47,7 +46,7 @@ func manager(t *testing.T, d pageop.Deps, change ...func(*plugin.Options)) *plug
 
 // askedGitHub keeps what it is asked, in words, and answers with nothing.
 type askedGitHub struct {
-	codefoundryv1connect.UnimplementedGhServiceHandler
+	pageop.GitHub
 	mu    sync.Mutex
 	asked []string
 }
@@ -75,8 +74,9 @@ func (g *askedGitHub) ListReviewerCandidates(_ context.Context, q *connect.Reque
 	return ask[v1.ListReviewerCandidatesResponse](g, "reviewers %s#%d %q", q.Msg.GetRepoSlug(), q.Msg.GetNumber(), q.Msg.GetQuery())
 }
 
-func (g *askedGitHub) GetPullRequest(_ context.Context, q *connect.Request[v1.GetPullRequestRequest]) (*connect.Response[v1.GetPullRequestResponse], error) {
-	return ask[v1.GetPullRequestResponse](g, "checks now %s#%d", q.Msg.GetRepoSlug(), q.Msg.GetNumber())
+func (g *askedGitHub) GetPullRequest(_ context.Context, repoSlug string, number int) (*command.GetPullRequestResult, error) {
+	res, err := ask[command.GetPullRequestResult](g, "checks now %s#%d", repoSlug, number)
+	return res.Msg, err
 }
 
 func (g *askedGitHub) GetRepoActivity(_ context.Context, q *connect.Request[v1.GetRepoActivityRequest]) (*connect.Response[v1.GetRepoActivityResponse], error) {
@@ -94,8 +94,9 @@ func (g *askedGitHub) PullRequestDetail(_ context.Context, slug string, number i
 	return res.Msg, &v1.PullRequest{}, err
 }
 
-func (g *askedGitHub) PullRequestChecks(_ context.Context, q *connect.Request[v1.GetPullRequestRequest]) (*connect.Response[v1.GetPullRequestResponse], error) {
-	return ask[v1.GetPullRequestResponse](g, "checks %s#%d", q.Msg.GetRepoSlug(), q.Msg.GetNumber())
+func (g *askedGitHub) PullRequestChecks(_ context.Context, repoSlug string, number int) (*command.GetPullRequestResult, error) {
+	res, err := ask[command.GetPullRequestResult](g, "checks %s#%d", repoSlug, number)
+	return res.Msg, err
 }
 
 // takeAsked is what it was asked since the last time.

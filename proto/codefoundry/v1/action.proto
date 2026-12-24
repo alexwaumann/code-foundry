@@ -13,30 +13,8 @@ import "google/protobuf/timestamp.proto";
 // project); each is also recorded when it starts (ActionRunRecord: action, thread,
 // runner, start), which outlives a restart.
 service ActionService {
-  // List returns a project's actions in order (every project's when project_id is empty)
-  // and the runs the daemon remembers, without their output.
-  rpc List(ListActionsRequest) returns (ListActionsResponse) {}
-  // Create adds an action at the end of its project's list. Names are unique within a
-  // project, ignoring case.
-  rpc Create(CreateActionRequest) returns (CreateActionResponse) {}
-  // Update changes the fields that are set.
-  rpc Update(UpdateActionRequest) returns (UpdateActionResponse) {}
-  // Delete forgets an action. Its runs keep going.
-  rpc Delete(DeleteActionRequest) returns (DeleteActionResponse) {}
-  // Run starts an action for an owner: a thread (thread_id; its terminal tab is linked
-  // to the thread) or a worktree (worktree_path). It returns the run as soon as it has
-  // started.
-  rpc Run(RunActionRequest) returns (RunActionResponse) {}
   // GetRun returns one run with its output so far.
   rpc GetRun(GetActionRunRequest) returns (GetActionRunResponse) {}
-  // WaitRun returns a run with its output once it has finished (a terminal run: once
-  // its terminal has exited, or is gone). Cancelling the call does not stop the run.
-  rpc WaitRun(WaitActionRunRequest) returns (WaitActionRunResponse) {}
-  // StopRun ends a running run: a background run's process group gets SIGTERM, then
-  // SIGKILL after a grace period; a terminal run's terminal is killed (SIGHUP, then
-  // SIGKILL). It returns the run at once, usually still running: WaitRun waits for the
-  // end. Stopping a finished run does nothing.
-  rpc StopRun(StopActionRunRequest) returns (StopActionRunResponse) {}
   // LastRun picks the action a thread's info card offers to run: the action the user
   // last ran in the thread (thread_id), else the project's most recently run action (in
   // any thread or worktree), else the project's first action. Only runs the user started
@@ -77,7 +55,7 @@ message Action {
 }
 
 enum ActionRunMode {
-  // On RunActionRequest: the action's own choice (in_terminal).
+  // When asking for a run: the action's own choice (in_terminal).
   ACTION_RUN_MODE_UNSPECIFIED = 0;
   // In a terminal (labels kind=action), shown as a tab beside its owner.
   ACTION_RUN_MODE_TERMINAL = 1;
@@ -94,7 +72,7 @@ enum ActionRunState {
 // ActionRunTrigger says what started a run.
 enum ActionRunTrigger {
   ACTION_RUN_TRIGGER_UNSPECIFIED = 0;
-  // ActionService.Run or action.run (the GUI, the CLI, a thread's agent).
+  // The command action.run (the GUI, the CLI, a thread's agent).
   ACTION_RUN_TRIGGER_USER = 1;
   // A new thread created its worktree (Action.on_worktree_create).
   ACTION_RUN_TRIGGER_WORKTREE_CREATE = 2;
@@ -131,20 +109,6 @@ message ActionRun {
   // has ended. The daemon's probe is periodic, so a port shows up to 10 s late, and a
   // process that left the run's process tree entirely (a daemon) is not counted.
   repeated uint32 ports = 17;
-}
-
-message ListActionsRequest {
-  // Empty: every project.
-  string project_id = 1;
-}
-
-message ListActionsResponse {
-  repeated Action actions = 1;
-  // Newest first.
-  repeated ActionRun runs = 2;
-  // Each listed action's newest run record (any trigger), newest first; actions that
-  // never ran have none. Unlike runs, these outlive a daemon restart.
-  repeated ActionRunRecord last_runs = 3;
 }
 
 // ActionRunRecord is the persisted record of a run, written when it starts: the action,
@@ -187,86 +151,11 @@ message LastActionRunResponse {
   ActionRunRecord last = 3;
 }
 
-message CreateActionRequest {
-  string project_id = 1;
-  string name = 2;
-  string command = 3;
-  // UNSPECIFIED: PLAY.
-  ActionIcon icon = 4;
-  bool in_terminal = 5;
-  bool on_worktree_create = 6;
-}
-
-message CreateActionResponse {
-  Action action = 1;
-}
-
-message UpdateActionRequest {
-  // Action id.
-  string id = 1;
-  optional string name = 2;
-  optional string command = 3;
-  optional ActionIcon icon = 4;
-  optional bool in_terminal = 5;
-  optional bool on_worktree_create = 6;
-  // Move to this 0-based index within the project (clamped).
-  optional int32 position = 7;
-}
-
-message UpdateActionResponse {
-  Action action = 1;
-}
-
-message DeleteActionRequest {
-  // Action id.
-  string id = 1;
-}
-
-message DeleteActionResponse {}
-
-message RunActionRequest {
-  // Action id, or its name (ignoring case) within the owner's project or project_id. With
-  // a thread: an action of any project of its set; a name is looked up in the cwd's
-  // project first, then in the other members (one action, else INVALID_ARGUMENT).
-  string action = 1;
-  // The owning thread: the run goes to the thread's checkout of the action's project
-  // (its terminal tabs, its run records). Wins over worktree_path.
-  string thread_id = 2;
-  // The owning worktree when there is no thread: a registered worktree of the action's
-  // project.
-  string worktree_path = 3;
-  // The project to find the action's name in; default: the owner's (with a thread, one of
-  // its projects).
-  string project_id = 4;
-  // UNSPECIFIED: the action's in_terminal.
-  ActionRunMode mode = 5;
-}
-
-message RunActionResponse {
-  ActionRun run = 1;
-}
-
 message GetActionRunRequest {
   string run_id = 1;
 }
 
 message GetActionRunResponse {
-  ActionRun run = 1;
-}
-
-message WaitActionRunRequest {
-  string run_id = 1;
-}
-
-message WaitActionRunResponse {
-  ActionRun run = 1;
-}
-
-message StopActionRunRequest {
-  string run_id = 1;
-}
-
-message StopActionRunResponse {
   ActionRun run = 1;
 }
 

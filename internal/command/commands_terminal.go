@@ -448,11 +448,11 @@ func shellOwner(ctx context.Context, projects ProjectLister, threads ThreadBacke
 	if path == "" {
 		return owner{}, InvalidArg("cwd", "%s", missing)
 	}
-	res, err := projects.List(ctx, connect.NewRequest(&v1.ListProjectsRequest{}))
+	res, err := projects.List(ctx)
 	if err != nil {
 		return owner{}, err
 	}
-	projectID, wt, ok := ownerWorktree(res.Msg.GetProjects(), c.ActiveProjectID, c.ActiveWorktreePath, realPath(path))
+	projectID, wt, ok := ownerWorktree(res, c.ActiveProjectID, c.ActiveWorktreePath, realPath(path))
 	if !ok {
 		return owner{}, InvalidArg("cwd", "%s %s", path, notInProject)
 	}

@@ -93,7 +93,7 @@ func TestFilesystemListDirectories(t *testing.T) {
 }
 
 func TestProjectRegisterOutsideHome(t *testing.T) {
-	fake, c := newProjectServer(t)
+	fake, _, c := newProjectServer(t)
 	fake.AllowedRoot = "/Users/me"
 	_, err := c.Register(context.Background(), connect.NewRequest(&v1.RegisterProjectRequest{Path: "/opt/proj"}))
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {

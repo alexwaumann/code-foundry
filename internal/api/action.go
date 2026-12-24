@@ -9,6 +9,7 @@ import (
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
+	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/store/action"
 )
 
@@ -31,11 +32,10 @@ func (h *Action) Route(opts ...connect.HandlerOption) Route {
 
 // List returns a project's actions (every project's without project_id), the runs and
 // each action's newest run record.
-func (h *Action) List(ctx context.Context, req *connect.Request[v1.ListActionsRequest]) (*connect.Response[v1.ListActionsResponse], error) {
+func (h *Action) List(ctx context.Context, projectID string) (*command.ListActionsResult, error) {
 	snap := h.store.Snapshot()
-	projectID := req.Msg.GetProjectId()
 	acts := snap.ForProject(projectID)
-	out := &v1.ListActionsResponse{Actions: actionsToProto(acts)}
+	out := &command.ListActionsResult{Actions: actionsToProto(acts)}
 	for _, r := range snap.Runs {
 		if projectID == "" || r.ProjectID == projectID {
 			out.Runs = append(out.Runs, actionRunToProto(r))
@@ -55,7 +55,7 @@ func (h *Action) List(ctx context.Context, req *connect.Request[v1.ListActionsRe
 			out.LastRuns = append(out.LastRuns, actionRunRecordToProto(r))
 		}
 	}
-	return connect.NewResponse(out), nil
+	return out, nil
 }
 
 // LastRun picks the action a thread's card offers (action.PickAction).
@@ -72,65 +72,61 @@ func (h *Action) LastRun(ctx context.Context, req *connect.Request[v1.LastAction
 }
 
 // Create adds an action.
-func (h *Action) Create(ctx context.Context, req *connect.Request[v1.CreateActionRequest]) (*connect.Response[v1.CreateActionResponse], error) {
-	m := req.Msg
+func (h *Action) Create(ctx context.Context, p command.CreateActionParams) (*v1.Action, error) {
 	a, err := h.store.Create(ctx, action.CreateOptions{
-		ProjectID: m.GetProjectId(), Name: m.GetName(), Command: m.GetCommand(), Icon: actionIconFromProto(m.GetIcon()),
-		InTerminal: m.GetInTerminal(), OnWorktreeCreate: m.GetOnWorktreeCreate(),
+		ProjectID: p.ProjectID, Name: p.Name, Command: p.Command, Icon: actionIconFromProto(p.Icon),
+		InTerminal: p.InTerminal, OnWorktreeCreate: p.OnWorktreeCreate,
 	})
 	if err != nil {
 		return nil, actionError(err)
 	}
-	return connect.NewResponse(&v1.CreateActionResponse{Action: actionToProto(a)}), nil
+	return actionToProto(a), nil
 }
 
 // Update changes the fields that are set.
-func (h *Action) Update(ctx context.Context, req *connect.Request[v1.UpdateActionRequest]) (*connect.Response[v1.UpdateActionResponse], error) {
-	m := req.Msg
-	o := action.UpdateOptions{ID: m.GetId(), Name: m.Name, Command: m.Command, InTerminal: m.InTerminal, OnWorktreeCreate: m.OnWorktreeCreate}
-	if m.Icon != nil {
-		icon := actionIconFromProto(m.GetIcon())
+func (h *Action) Update(ctx context.Context, params command.UpdateActionParams) (*v1.Action, error) {
+	o := action.UpdateOptions{ID: params.ID, Name: params.Name, Command: params.Command, InTerminal: params.InTerminal, OnWorktreeCreate: params.OnWorktreeCreate}
+	if params.Icon != nil {
+		icon := actionIconFromProto(*params.Icon)
 		if icon == "" {
 			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("icon: unspecified"))
 		}
 		o.Icon = &icon
 	}
-	if m.Position != nil {
-		p := int(m.GetPosition())
-		o.Position = &p
+	if params.Position != nil {
+		o.Position = params.Position
 	}
 	a, err := h.store.Update(ctx, o)
 	if err != nil {
 		return nil, actionError(err)
 	}
-	return connect.NewResponse(&v1.UpdateActionResponse{Action: actionToProto(a)}), nil
+	return actionToProto(a), nil
 }
 
 // Delete forgets an action.
-func (h *Action) Delete(ctx context.Context, req *connect.Request[v1.DeleteActionRequest]) (*connect.Response[v1.DeleteActionResponse], error) {
-	if err := h.store.Delete(ctx, req.Msg.GetId()); err != nil {
-		return nil, actionError(err)
+func (h *Action) Delete(ctx context.Context, id string) error {
+	if err := h.store.Delete(ctx, id); err != nil {
+		return actionError(err)
 	}
-	return connect.NewResponse(&v1.DeleteActionResponse{}), nil
+	return nil
 }
 
 // Run starts an action for a thread or a worktree.
-func (h *Action) Run(ctx context.Context, req *connect.Request[v1.RunActionRequest]) (*connect.Response[v1.RunActionResponse], error) {
-	m := req.Msg
+func (h *Action) Run(ctx context.Context, p command.RunActionParams) (*v1.ActionRun, error) {
 	mode := action.ModeDefault
-	switch m.GetMode() {
+	switch p.Mode {
 	case v1.ActionRunMode_ACTION_RUN_MODE_TERMINAL:
 		mode = action.ModeTerminal
 	case v1.ActionRunMode_ACTION_RUN_MODE_BACKGROUND:
 		mode = action.ModeBackground
 	}
 	r, err := h.store.Run(ctx, action.RunOptions{
-		Action: m.GetAction(), ThreadID: m.GetThreadId(), Worktree: m.GetWorktreePath(), ProjectID: m.GetProjectId(), Mode: mode,
+		Action: p.Action, ThreadID: p.ThreadID, Worktree: p.WorktreePath, ProjectID: p.ProjectID, Mode: mode,
 	})
 	if err != nil {
 		return nil, actionError(err)
 	}
-	return connect.NewResponse(&v1.RunActionResponse{Run: actionRunToProto(r)}), nil
+	return actionRunToProto(r), nil
 }
 
 // GetRun returns a run with its output so far.
@@ -143,21 +139,21 @@ func (h *Action) GetRun(ctx context.Context, req *connect.Request[v1.GetActionRu
 }
 
 // WaitRun returns a run once it has finished.
-func (h *Action) WaitRun(ctx context.Context, req *connect.Request[v1.WaitActionRunRequest]) (*connect.Response[v1.WaitActionRunResponse], error) {
-	r, err := h.store.Wait(ctx, req.Msg.GetRunId())
+func (h *Action) WaitRun(ctx context.Context, runID string) (*v1.ActionRun, error) {
+	r, err := h.store.Wait(ctx, runID)
 	if err != nil {
 		return nil, actionError(err)
 	}
-	return connect.NewResponse(&v1.WaitActionRunResponse{Run: actionRunToProto(r)}), nil
+	return actionRunToProto(r), nil
 }
 
 // StopRun ends a running run and returns it (usually still running).
-func (h *Action) StopRun(ctx context.Context, req *connect.Request[v1.StopActionRunRequest]) (*connect.Response[v1.StopActionRunResponse], error) {
-	r, err := h.store.StopRun(ctx, req.Msg.GetRunId())
+func (h *Action) StopRun(ctx context.Context, runID string) (*v1.ActionRun, error) {
+	r, err := h.store.StopRun(ctx, runID)
 	if err != nil {
 		return nil, actionError(err)
 	}
-	return connect.NewResponse(&v1.StopActionRunResponse{Run: actionRunToProto(r)}), nil
+	return actionRunToProto(r), nil
 }
 
 // actionEventToProto converts a bus event (or a *action.Snapshot) to the wire event.

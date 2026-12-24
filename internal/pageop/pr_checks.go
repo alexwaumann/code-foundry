@@ -6,9 +6,6 @@ import (
 	"strings"
 	"sync"
 
-	"connectrpc.com/connect"
-
-	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/store/gh"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
@@ -69,8 +66,8 @@ func (p prChecks) Read(ctx context.Context, a pageapi.PRChecksArgs) (pageapi.Pul
 // than half a minute.
 type followedChecks struct{ PullRequests }
 
-func (f followedChecks) GetPullRequest(ctx context.Context, req *connect.Request[v1.GetPullRequestRequest]) (*connect.Response[v1.GetPullRequestResponse], error) {
-	return f.PullRequestChecks(ctx, req)
+func (f followedChecks) GetPullRequest(ctx context.Context, repoSlug string, number int) (*command.GetPullRequestResult, error) {
+	return f.PullRequestChecks(ctx, repoSlug, number)
 }
 
 func (p prChecks) Changes(a pageapi.PRChecksArgs) []plugin.Change {

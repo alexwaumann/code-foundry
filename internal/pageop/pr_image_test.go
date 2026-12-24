@@ -16,7 +16,6 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
-	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
@@ -47,7 +46,7 @@ func TestImagesOfABody(t *testing.T) {
 
 // imageGitHub has one pull request, with a reviewer, a comment and a review comment.
 type imageGitHub struct {
-	codefoundryv1connect.UnimplementedGhServiceHandler
+	GitHub
 }
 
 func (imageGitHub) GetPullRequestDetail(context.Context, *connect.Request[v1.GetPullRequestDetailRequest]) (*connect.Response[v1.GetPullRequestDetailResponse], error) {
@@ -105,7 +104,7 @@ func TestImagesOfAPullRequest(t *testing.T) {
 
 // bodyGitHub has one pull request with this description, and counts who looks at it.
 type bodyGitHub struct {
-	codefoundryv1connect.UnimplementedGhServiceHandler
+	GitHub
 	body  atomic.Pointer[string]
 	reads atomic.Int32
 }

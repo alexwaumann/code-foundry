@@ -22,12 +22,12 @@ import (
 // WorktreeCreator lists the projects and creates worktrees.
 type WorktreeCreator interface {
 	ProjectLister
-	CreateWorktree(context.Context, *connect.Request[v1.CreateWorktreeRequest]) (*connect.Response[v1.CreateWorktreeResponse], error)
+	CreateWorktree(context.Context, CreateWorktreeParams) (*v1.Worktree, error)
 }
 
 // PullRequestThreadDeps are the dependencies of pr.ask, pr.explain, pr.fix.findings
 // and pr.task: commands that start a thread about a pull request. Nil
-// backends register the commands against the Unimplemented handlers.
+// backends register the commands failing with Unimplemented.
 type PullRequestThreadDeps struct {
 	// Gh reads the pull request (GetPullRequestDetail).
 	Gh GhBackend
@@ -153,7 +153,7 @@ type prWorktreePick struct {
 }
 
 // pickPRWorktree chooses the worktree for a pull request thread. projects are the
-// registered projects in ProjectService.List order; the clones of slug are those
+// registered projects in project.list order; the clones of slug are those
 // whose github_slug matches it (case-insensitively). explicit is the worktree arg,
 // active the caller's active worktree. Errors are FailedPrecondition.
 func pickPRWorktree(kind prThreadKind, projects []*v1.Project, slug string, number int, head prHead, explicit, active string) (prWorktreePick, error) {
@@ -239,17 +239,8 @@ func RegisterPullRequestThreads(r *Registry, d PullRequestThreadDeps) error {
 	if d.Emitter == nil {
 		return errors.New("register pull request threads: Emitter is required")
 	}
-	if d.Gh == nil {
-		d.Gh = codefoundryv1connect.UnimplementedGhServiceHandler{}
-	}
-	if d.Project == nil {
-		d.Project = codefoundryv1connect.UnimplementedProjectServiceHandler{}
-	}
 	if d.Thread == nil {
 		d.Thread = codefoundryv1connect.UnimplementedThreadServiceHandler{}
-	}
-	if d.GitOps == nil {
-		d.GitOps = codefoundryv1connect.UnimplementedGitOpsServiceHandler{}
 	}
 	if d.Clone == nil {
 		d.Clone = func(context.Context, string, func(*v1.CloneProgress)) (*v1.Project, error) {
@@ -283,10 +274,10 @@ func RegisterPullRequestThreads(r *Registry, d PullRequestThreadDeps) error {
 		explicit := a.Path("worktree")
 		var projects []*v1.Project
 		if explicit == "" || kind == prThreadFix {
-			list, err := d.Project.List(ctx, connect.NewRequest(&v1.ListProjectsRequest{}))
+			list, err := d.Project.List(ctx)
 			switch {
 			case err == nil:
-				projects = list.Msg.GetProjects()
+				projects = list
 			case explicit == "":
 				return Result{}, wrapStep("list projects", err)
 			} // An explicit worktree only loses its status line in the prompt.
@@ -320,7 +311,7 @@ func RegisterPullRequestThreads(r *Registry, d PullRequestThreadDeps) error {
 		return Result{Message: fmt.Sprintf("Started thread %s for PR #%d", threadLabel(th), n), JSON: publicrecord.Thread(th)}, nil
 	}
 
-	return r.RegisterAll(
+	return r.RegisterAll(needs(d.Gh, needs(d.Project, needs(d.GitOps,
 		Command{
 			Name:        "pr.ask",
 			JSON:        reflect.TypeFor[pageapi.ThreadSummary](),
@@ -369,7 +360,7 @@ func RegisterPullRequestThreads(r *Registry, d PullRequestThreadDeps) error {
 			},
 		},
 		prTaskCommand(d, slug, number, worktree, model, effort),
-	)
+	)...)...)...)
 }
 
 // readPR reads pull request slug#n (refreshed when refresh). The detail's pull request
@@ -410,22 +401,22 @@ func checkPRPromptSize(n int, p string) error {
 // a worktree now on the head is used instead.
 func createPRWorktree(ctx context.Context, d PullRequestThreadDeps, pick prWorktreePick, slug string, head prHead) (*v1.Worktree, error) {
 	step := "fetch origin/" + head.Ref
-	fetched, err := d.GitOps.Fetch(ctx, connect.NewRequest(&v1.GitFetchRequest{WorktreePath: pick.MainPath, Remote: "origin", Branch: head.Ref}))
+	fetched, err := d.GitOps.Fetch(ctx, pick.MainPath, "origin", head.Ref)
 	if err != nil {
 		return nil, wrapStep(step, err)
 	}
-	if _, err := gitOpResult(fetched.Msg.GetOp()); err != nil {
+	if _, err := gitOpResult(fetched); err != nil {
 		return nil, wrapStep(step, err)
 	}
-	res, err := d.Project.CreateWorktree(ctx, connect.NewRequest(&v1.CreateWorktreeRequest{
-		ProjectId: pick.ProjectID, Branch: head.Ref, BaseRef: "origin/" + head.Ref,
-	}))
+	res, err := d.Project.CreateWorktree(ctx, CreateWorktreeParams{
+		ProjectID: pick.ProjectID, Branch: head.Ref, BaseRef: "origin/" + head.Ref,
+	})
 	if err == nil {
-		return res.Msg.GetWorktree(), nil
+		return res, nil
 	}
 	if connect.CodeOf(err) == connect.CodeFailedPrecondition {
-		if list, lerr := d.Project.List(ctx, connect.NewRequest(&v1.ListProjectsRequest{})); lerr == nil {
-			if wt := headWorktree(clonesOf(list.Msg.GetProjects(), slug), head); wt != nil {
+		if list, lerr := d.Project.List(ctx); lerr == nil {
+			if wt := headWorktree(clonesOf(list, slug), head); wt != nil {
 				return wt, nil
 			}
 		}

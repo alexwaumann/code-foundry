@@ -5,10 +5,6 @@ import (
 	"fmt"
 	"reflect"
 	"strings"
-
-	"connectrpc.com/connect"
-
-	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 )
 
 // project.branch.delete: once a worktree is removed, --delete-branch has nothing to
@@ -52,30 +48,30 @@ func branchDeleteCommand(r *Registry, b ProjectBackend, notGit NotGitFunc) Comma
 				return Result{}, err
 			}
 			branch := a.String("branch")
-			res, err := b.DeleteBranch(ctx, connect.NewRequest(&v1.DeleteBranchRequest{
-				ProjectId: id, Branch: branch, Force: a.Bool("force"), Remote: a.Bool("remote"),
-			}))
+			res, err := b.DeleteBranch(ctx, DeleteBranchParams{
+				ProjectID: id, Branch: branch, Force: a.Bool("force"), Remote: a.Bool("remote"),
+			})
 			if err != nil {
 				return Result{}, err
 			}
 			var where []string
-			if res.Msg.GetLocalDeleted() {
+			if res.LocalDeleted {
 				where = append(where, "locally")
 			}
-			if res.Msg.GetRemoteDeleted() {
+			if res.RemoteDeleted {
 				where = append(where, "on origin")
 			}
 			msg := "deleted branch " + branch + " " + strings.Join(where, " and ")
-			if a.Bool("remote") && !res.Msg.GetRemoteDeleted() {
+			if a.Bool("remote") && !res.RemoteDeleted {
 				msg += " (origin did not have it)"
 			}
-			if moved := res.Msg.GetMovedPullRequests(); len(moved) > 0 {
-				msg += "; moved " + pullRequestNumbers(moved) + " to " + res.Msg.GetMovedTo()
+			if moved := res.MovedPullRequests; len(moved) > 0 {
+				msg += "; moved " + pullRequestNumbers(moved) + " to " + res.MovedTo
 			}
-			if closed := res.Msg.GetClosedPullRequests(); len(closed) > 0 {
+			if closed := res.ClosedPullRequests; len(closed) > 0 {
 				msg += "; GitHub closes " + pullRequestNumbers(closed) + ", based on it"
 			}
-			return Result{Message: msg, JSON: DeletedBranch{Branch: branch, Local: res.Msg.GetLocalDeleted(), Remote: res.Msg.GetRemoteDeleted()}}, nil
+			return Result{Message: msg, JSON: DeletedBranch{Branch: branch, Local: res.LocalDeleted, Remote: res.RemoteDeleted}}, nil
 		},
 	}
 }

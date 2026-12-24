@@ -5,8 +5,6 @@ import (
 	"fmt"
 	"reflect"
 
-	"connectrpc.com/connect"
-
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
@@ -22,8 +20,7 @@ var reviewVerdicts = map[string]struct {
 	"comment":         {v1.PullRequestReviewEvent_PULL_REQUEST_REVIEW_EVENT_COMMENT, "Commented on #%d (review)"},
 }
 
-// reviewCommands are pr.review (GhService.SubmitPullRequestReview) and pr.comment
-// (GhService.AddPullRequestComment). Neither asks for confirmation. The daemon trims and
+// reviewCommands are pr.review and pr.comment. Neither asks for confirmation. The daemon trims and
 // checks the body (INVALID_ARGUMENT), and who may review is GitHub's call: the daemon
 // relays its refusal (FAILED_PRECONDITION with GitHub's message).
 func reviewCommands(b GhBackend, slug, number ArgSpec) []Command {
@@ -52,18 +49,18 @@ func reviewCommands(b GhBackend, slug, number ArgSpec) []Command {
 				if err := checkHeadSHA(uctx, a); err != nil {
 					return Result{}, err
 				}
-				res, err := b.SubmitPullRequestReview(ctx, connect.NewRequest(&v1.SubmitPullRequestReviewRequest{
-					RepoSlug: a.String("repo"), Number: int32(n), Event: v.event, Body: a.String("body"),
-					ExpectedHeadSha: a.String("head-sha"),
-				}))
+				res, err := b.SubmitPullRequestReview(ctx, SubmitPullRequestReviewParams{
+					RepoSlug: a.String("repo"), Number: n, Event: v.event, Body: a.String("body"),
+					ExpectedHeadSHA: a.String("head-sha"),
+				})
 				if err != nil {
 					return Result{}, err
 				}
 				msg := fmt.Sprintf(v.done, n)
-				if sha := res.Msg.GetCommitSha(); sha != "" {
+				if sha := res.CommitSHA; sha != "" {
 					msg += " at " + shortHead(sha)
 				}
-				return Result{Message: msg, JSON: &pageapi.ReviewOutcome{CommitSHA: res.Msg.GetCommitSha()}}, nil
+				return Result{Message: msg, JSON: &pageapi.ReviewOutcome{CommitSHA: res.CommitSHA}}, nil
 			},
 		},
 		{
@@ -81,9 +78,7 @@ func reviewCommands(b GhBackend, slug, number ArgSpec) []Command {
 					return Result{}, err
 				}
 				n := a.Int("number")
-				_, err := b.AddPullRequestComment(ctx, connect.NewRequest(&v1.AddPullRequestCommentRequest{
-					RepoSlug: a.String("repo"), Number: int32(n), Body: a.String("body"),
-				}))
+				_, err := b.AddPullRequestComment(ctx, a.String("repo"), n, a.String("body"))
 				if err != nil {
 					return Result{}, err
 				}

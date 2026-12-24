@@ -55,15 +55,14 @@ type FileEditChecker interface {
 	CheckEdit(ctx context.Context, base, path string) (resolved string, err error)
 }
 
-// ProjectLister lists the registered projects (ProjectService.List).
+// ProjectLister lists the registered projects (internal/api's Project).
 type ProjectLister interface {
-	List(context.Context, *connect.Request[v1.ListProjectsRequest]) (*connect.Response[v1.ListProjectsResponse], error)
+	List(context.Context) ([]*v1.Project, error)
 }
 
 var (
 	_ FileReader       = codefoundryv1connect.FilesystemServiceHandler(nil)
 	_ WorktreeComparer = codefoundryv1connect.ProjectServiceHandler(nil)
-	_ ProjectLister    = codefoundryv1connect.ProjectServiceHandler(nil)
 )
 
 // itemCommands are view.open.file, view.open.diff and view.open.pr.
@@ -421,7 +420,7 @@ func (d ViewDeps) prCheck(ctx context.Context, t *v1.Thread, a Args) (map[string
 // readPR is the tab's params for pull request slug#n once the gh store can read it (from
 // its cache, else GitHub): the slug as GitHub spells it when the store knows, and the number.
 func (d ViewDeps) readPR(ctx context.Context, slug string, n int) (map[string]string, error) {
-	res, err := d.PullRequests.GetPullRequest(ctx, connect.NewRequest(&v1.GetPullRequestRequest{RepoSlug: slug, Number: int32(n)}))
+	res, err := d.PullRequests.GetPullRequest(ctx, slug, n)
 	switch {
 	case connect.CodeOf(err) == connect.CodeNotFound:
 		return nil, connect.NewError(connect.CodeNotFound, fmt.Errorf("no pull request #%d in %s", n, slug))
@@ -433,7 +432,7 @@ func (d ViewDeps) readPR(ctx context.Context, slug string, n int) (map[string]st
 		}
 		return nil, fmt.Errorf("pull request %s#%d: %w", slug, n, err)
 	}
-	if s := res.Msg.GetPullRequest().GetRepoSlug(); s != "" {
+	if s := res.PullRequest.GetRepoSlug(); s != "" {
 		slug = s
 	}
 	return map[string]string{"slug": slug, "number": strconv.Itoa(n)}, nil
@@ -445,11 +444,11 @@ func (d ViewDeps) projectSlug(ctx context.Context, id string) (string, error) {
 	if id == "" {
 		return "", nil
 	}
-	res, err := d.Projects.List(ctx, connect.NewRequest(&v1.ListProjectsRequest{}))
+	res, err := d.Projects.List(ctx)
 	if err != nil {
 		return "", err
 	}
-	for _, p := range res.Msg.GetProjects() {
+	for _, p := range res {
 		if p.GetId() == id {
 			return strings.ToLower(p.GetGithubSlug()), nil
 		}

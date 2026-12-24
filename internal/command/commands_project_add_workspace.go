@@ -18,22 +18,15 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
-	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 )
 
-// FolderBackend is the slice of ProjectService project.add-workspace needs, in generated
-// Connect signatures (see TerminalBackend for why).
+// FolderBackend is what project.add-workspace needs of internal/api's Project.
 type FolderBackend interface {
 	InspectFolder(context.Context, *connect.Request[v1.InspectFolderRequest]) (*connect.Response[v1.InspectFolderResponse], error)
 	Register(context.Context, *connect.Request[v1.RegisterProjectRequest]) (*connect.Response[v1.RegisterProjectResponse], error)
-	List(context.Context, *connect.Request[v1.ListProjectsRequest]) (*connect.Response[v1.ListProjectsResponse], error)
+	List(context.Context) ([]*v1.Project, error)
 }
-
-var (
-	_ FolderBackend = codefoundryv1connect.ProjectServiceHandler(nil)
-	_ FolderBackend = codefoundryv1connect.ProjectServiceClient(nil)
-)
 
 // addWorkspaceParallel bounds the Registers project.add-workspace runs at once (each
 // reconciles its repository and waits for its status).
@@ -46,10 +39,7 @@ const workspaceNameMax = 100
 // "Add as workspace" for a folder of git repositories. Nil backends make it fail with
 // Unimplemented.
 func RegisterProjectAddWorkspace(r *Registry, projects FolderBackend, workspaces WorkspaceBackend) error {
-	if projects == nil {
-		projects = codefoundryv1connect.UnimplementedProjectServiceHandler{}
-	}
-	return r.RegisterAll(needs(workspaces, Command{
+	return r.RegisterAll(needs(projects, needs(workspaces, Command{
 		Name:  "project.add-workspace",
 		JSON:  workspaceJSON,
 		Title: "Add Folder as Workspace",
@@ -69,7 +59,7 @@ func RegisterProjectAddWorkspace(r *Registry, projects FolderBackend, workspaces
 			}
 			return res, err
 		},
-	})...)
+	})...)...)
 }
 
 func addFolderAsWorkspace(ctx context.Context, projects FolderBackend, workspaces WorkspaceBackend, folder string, name func(string) string) (Result, error) {
@@ -82,13 +72,13 @@ func addFolderAsWorkspace(ctx context.Context, projects FolderBackend, workspace
 		return Result{}, connect.NewError(connect.CodeFailedPrecondition,
 			fmt.Errorf("%s is a git repository: add it as a project (`code-foundry project add %s`)", dir, dir))
 	}
-	list, err := projects.List(ctx, connect.NewRequest(&v1.ListProjectsRequest{}))
+	list, err := projects.List(ctx)
 	if err != nil {
 		return Result{}, err
 	}
 	known := map[string]*v1.Project{} // by path
 	knownIDs := map[string]bool{}
-	for _, p := range list.Msg.GetProjects() {
+	for _, p := range list {
 		known[p.GetPath()] = p
 		knownIDs[p.GetId()] = true
 		// The inspection lists no children then (the workspace store refuses such a root).

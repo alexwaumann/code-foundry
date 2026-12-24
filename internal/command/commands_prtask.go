@@ -267,9 +267,9 @@ func (d PullRequestThreadDeps) startPRTask(ctx context.Context, a Args, s string
 	head := prHeadOf(detail.GetPullRequest())
 	explicit := a.Path("worktree")
 	var projects []*v1.Project
-	switch list, err := d.Project.List(ctx, connect.NewRequest(&v1.ListProjectsRequest{})); {
+	switch list, err := d.Project.List(ctx); {
 	case err == nil:
-		projects = list.Msg.GetProjects()
+		projects = list
 	case explicit == "":
 		return Result{}, wrapStep("list projects", err)
 	} // An explicit worktree only loses its status line in the prompt.

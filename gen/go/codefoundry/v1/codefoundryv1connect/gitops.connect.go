@@ -33,53 +33,16 @@ const (
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
-	// GitOpsServiceFetchProcedure is the fully-qualified name of the GitOpsService's Fetch RPC.
-	GitOpsServiceFetchProcedure = "/codefoundry.v1.GitOpsService/Fetch"
-	// GitOpsServicePullProcedure is the fully-qualified name of the GitOpsService's Pull RPC.
-	GitOpsServicePullProcedure = "/codefoundry.v1.GitOpsService/Pull"
-	// GitOpsServicePushProcedure is the fully-qualified name of the GitOpsService's Push RPC.
-	GitOpsServicePushProcedure = "/codefoundry.v1.GitOpsService/Push"
-	// GitOpsServiceCreatePullRequestProcedure is the fully-qualified name of the GitOpsService's
-	// CreatePullRequest RPC.
-	GitOpsServiceCreatePullRequestProcedure = "/codefoundry.v1.GitOpsService/CreatePullRequest"
-	// GitOpsServiceOpenPullRequestProcedure is the fully-qualified name of the GitOpsService's
-	// OpenPullRequest RPC.
-	GitOpsServiceOpenPullRequestProcedure = "/codefoundry.v1.GitOpsService/OpenPullRequest"
-	// GitOpsServiceOpenEditorProcedure is the fully-qualified name of the GitOpsService's OpenEditor
-	// RPC.
-	GitOpsServiceOpenEditorProcedure = "/codefoundry.v1.GitOpsService/OpenEditor"
 	// GitOpsServiceListEditorAppsProcedure is the fully-qualified name of the GitOpsService's
 	// ListEditorApps RPC.
 	GitOpsServiceListEditorAppsProcedure = "/codefoundry.v1.GitOpsService/ListEditorApps"
 	// GitOpsServiceListAppIconsProcedure is the fully-qualified name of the GitOpsService's
 	// ListAppIcons RPC.
 	GitOpsServiceListAppIconsProcedure = "/codefoundry.v1.GitOpsService/ListAppIcons"
-	// GitOpsServiceRevealProcedure is the fully-qualified name of the GitOpsService's Reveal RPC.
-	GitOpsServiceRevealProcedure = "/codefoundry.v1.GitOpsService/Reveal"
-	// GitOpsServiceOpenUrlProcedure is the fully-qualified name of the GitOpsService's OpenUrl RPC.
-	GitOpsServiceOpenUrlProcedure = "/codefoundry.v1.GitOpsService/OpenUrl"
 )
 
 // GitOpsServiceClient is a client for the codefoundry.v1.GitOpsService service.
 type GitOpsServiceClient interface {
-	// Fetch runs `git fetch --prune` in the worktree, optionally for one remote or one
-	// branch of it.
-	Fetch(context.Context, *connect.Request[v1.GitFetchRequest]) (*connect.Response[v1.GitFetchResponse], error)
-	// Pull runs `git pull --ff-only` (or `--rebase`). A rebase that stops on conflicts is
-	// aborted, leaving the worktree as it was.
-	Pull(context.Context, *connect.Request[v1.GitPullRequest]) (*connect.Response[v1.GitPullResponse], error)
-	// Push pushes the current branch, setting `origin/<branch>` as upstream when the
-	// branch has none.
-	Push(context.Context, *connect.Request[v1.GitPushRequest]) (*connect.Response[v1.GitPushResponse], error)
-	// CreatePullRequest pushes the branch to origin under its own name, whatever it tracks,
-	// and runs `gh pr create`. GitOp.url is the pull request. On the default or the base
-	// branch it fails before anything is pushed.
-	CreatePullRequest(context.Context, *connect.Request[v1.CreatePullRequestRequest]) (*connect.Response[v1.CreatePullRequestResponse], error)
-	// OpenPullRequest opens the current branch's pull request in the default browser.
-	OpenPullRequest(context.Context, *connect.Request[v1.OpenPullRequestRequest]) (*connect.Response[v1.OpenPullRequestResponse], error)
-	// OpenEditor opens the worktree in the configured editor, or with file one file of
-	// it (at line, for editors that take one); with app, in that installed editor app.
-	OpenEditor(context.Context, *connect.Request[v1.OpenEditorRequest]) (*connect.Response[v1.OpenEditorResponse], error)
 	// ListEditorApps lists the known editors installed as app bundles (VS Code, Cursor,
 	// Zed, JetBrains IDEs, Xcode, ...) under /Applications and ~/Applications: what an
 	// "Open in" menu offers. Detected on first use and cached; a settings change or
@@ -91,10 +54,6 @@ type GitOpsServiceClient interface {
 	// detected again. Nothing is shipped: an unknown id, or an app whose icon cannot be
 	// read (an asset-catalog-only bundle), is simply absent from the response.
 	ListAppIcons(context.Context, *connect.Request[v1.ListAppIconsRequest]) (*connect.Response[v1.ListAppIconsResponse], error)
-	// Reveal shows the worktree (or file in it) in Finder (`open -R`).
-	Reveal(context.Context, *connect.Request[v1.RevealRequest]) (*connect.Response[v1.RevealResponse], error)
-	// OpenUrl opens an http(s) URL in the default browser.
-	OpenUrl(context.Context, *connect.Request[v1.OpenUrlRequest]) (*connect.Response[v1.OpenUrlResponse], error)
 }
 
 // NewGitOpsServiceClient constructs a client for the codefoundry.v1.GitOpsService service. By
@@ -108,42 +67,6 @@ func NewGitOpsServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 	baseURL = strings.TrimRight(baseURL, "/")
 	gitOpsServiceMethods := v1.File_codefoundry_v1_gitops_proto.Services().ByName("GitOpsService").Methods()
 	return &gitOpsServiceClient{
-		fetch: connect.NewClient[v1.GitFetchRequest, v1.GitFetchResponse](
-			httpClient,
-			baseURL+GitOpsServiceFetchProcedure,
-			connect.WithSchema(gitOpsServiceMethods.ByName("Fetch")),
-			connect.WithClientOptions(opts...),
-		),
-		pull: connect.NewClient[v1.GitPullRequest, v1.GitPullResponse](
-			httpClient,
-			baseURL+GitOpsServicePullProcedure,
-			connect.WithSchema(gitOpsServiceMethods.ByName("Pull")),
-			connect.WithClientOptions(opts...),
-		),
-		push: connect.NewClient[v1.GitPushRequest, v1.GitPushResponse](
-			httpClient,
-			baseURL+GitOpsServicePushProcedure,
-			connect.WithSchema(gitOpsServiceMethods.ByName("Push")),
-			connect.WithClientOptions(opts...),
-		),
-		createPullRequest: connect.NewClient[v1.CreatePullRequestRequest, v1.CreatePullRequestResponse](
-			httpClient,
-			baseURL+GitOpsServiceCreatePullRequestProcedure,
-			connect.WithSchema(gitOpsServiceMethods.ByName("CreatePullRequest")),
-			connect.WithClientOptions(opts...),
-		),
-		openPullRequest: connect.NewClient[v1.OpenPullRequestRequest, v1.OpenPullRequestResponse](
-			httpClient,
-			baseURL+GitOpsServiceOpenPullRequestProcedure,
-			connect.WithSchema(gitOpsServiceMethods.ByName("OpenPullRequest")),
-			connect.WithClientOptions(opts...),
-		),
-		openEditor: connect.NewClient[v1.OpenEditorRequest, v1.OpenEditorResponse](
-			httpClient,
-			baseURL+GitOpsServiceOpenEditorProcedure,
-			connect.WithSchema(gitOpsServiceMethods.ByName("OpenEditor")),
-			connect.WithClientOptions(opts...),
-		),
 		listEditorApps: connect.NewClient[v1.ListEditorAppsRequest, v1.ListEditorAppsResponse](
 			httpClient,
 			baseURL+GitOpsServiceListEditorAppsProcedure,
@@ -156,63 +79,13 @@ func NewGitOpsServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(gitOpsServiceMethods.ByName("ListAppIcons")),
 			connect.WithClientOptions(opts...),
 		),
-		reveal: connect.NewClient[v1.RevealRequest, v1.RevealResponse](
-			httpClient,
-			baseURL+GitOpsServiceRevealProcedure,
-			connect.WithSchema(gitOpsServiceMethods.ByName("Reveal")),
-			connect.WithClientOptions(opts...),
-		),
-		openUrl: connect.NewClient[v1.OpenUrlRequest, v1.OpenUrlResponse](
-			httpClient,
-			baseURL+GitOpsServiceOpenUrlProcedure,
-			connect.WithSchema(gitOpsServiceMethods.ByName("OpenUrl")),
-			connect.WithClientOptions(opts...),
-		),
 	}
 }
 
 // gitOpsServiceClient implements GitOpsServiceClient.
 type gitOpsServiceClient struct {
-	fetch             *connect.Client[v1.GitFetchRequest, v1.GitFetchResponse]
-	pull              *connect.Client[v1.GitPullRequest, v1.GitPullResponse]
-	push              *connect.Client[v1.GitPushRequest, v1.GitPushResponse]
-	createPullRequest *connect.Client[v1.CreatePullRequestRequest, v1.CreatePullRequestResponse]
-	openPullRequest   *connect.Client[v1.OpenPullRequestRequest, v1.OpenPullRequestResponse]
-	openEditor        *connect.Client[v1.OpenEditorRequest, v1.OpenEditorResponse]
-	listEditorApps    *connect.Client[v1.ListEditorAppsRequest, v1.ListEditorAppsResponse]
-	listAppIcons      *connect.Client[v1.ListAppIconsRequest, v1.ListAppIconsResponse]
-	reveal            *connect.Client[v1.RevealRequest, v1.RevealResponse]
-	openUrl           *connect.Client[v1.OpenUrlRequest, v1.OpenUrlResponse]
-}
-
-// Fetch calls codefoundry.v1.GitOpsService.Fetch.
-func (c *gitOpsServiceClient) Fetch(ctx context.Context, req *connect.Request[v1.GitFetchRequest]) (*connect.Response[v1.GitFetchResponse], error) {
-	return c.fetch.CallUnary(ctx, req)
-}
-
-// Pull calls codefoundry.v1.GitOpsService.Pull.
-func (c *gitOpsServiceClient) Pull(ctx context.Context, req *connect.Request[v1.GitPullRequest]) (*connect.Response[v1.GitPullResponse], error) {
-	return c.pull.CallUnary(ctx, req)
-}
-
-// Push calls codefoundry.v1.GitOpsService.Push.
-func (c *gitOpsServiceClient) Push(ctx context.Context, req *connect.Request[v1.GitPushRequest]) (*connect.Response[v1.GitPushResponse], error) {
-	return c.push.CallUnary(ctx, req)
-}
-
-// CreatePullRequest calls codefoundry.v1.GitOpsService.CreatePullRequest.
-func (c *gitOpsServiceClient) CreatePullRequest(ctx context.Context, req *connect.Request[v1.CreatePullRequestRequest]) (*connect.Response[v1.CreatePullRequestResponse], error) {
-	return c.createPullRequest.CallUnary(ctx, req)
-}
-
-// OpenPullRequest calls codefoundry.v1.GitOpsService.OpenPullRequest.
-func (c *gitOpsServiceClient) OpenPullRequest(ctx context.Context, req *connect.Request[v1.OpenPullRequestRequest]) (*connect.Response[v1.OpenPullRequestResponse], error) {
-	return c.openPullRequest.CallUnary(ctx, req)
-}
-
-// OpenEditor calls codefoundry.v1.GitOpsService.OpenEditor.
-func (c *gitOpsServiceClient) OpenEditor(ctx context.Context, req *connect.Request[v1.OpenEditorRequest]) (*connect.Response[v1.OpenEditorResponse], error) {
-	return c.openEditor.CallUnary(ctx, req)
+	listEditorApps *connect.Client[v1.ListEditorAppsRequest, v1.ListEditorAppsResponse]
+	listAppIcons   *connect.Client[v1.ListAppIconsRequest, v1.ListAppIconsResponse]
 }
 
 // ListEditorApps calls codefoundry.v1.GitOpsService.ListEditorApps.
@@ -225,36 +98,8 @@ func (c *gitOpsServiceClient) ListAppIcons(ctx context.Context, req *connect.Req
 	return c.listAppIcons.CallUnary(ctx, req)
 }
 
-// Reveal calls codefoundry.v1.GitOpsService.Reveal.
-func (c *gitOpsServiceClient) Reveal(ctx context.Context, req *connect.Request[v1.RevealRequest]) (*connect.Response[v1.RevealResponse], error) {
-	return c.reveal.CallUnary(ctx, req)
-}
-
-// OpenUrl calls codefoundry.v1.GitOpsService.OpenUrl.
-func (c *gitOpsServiceClient) OpenUrl(ctx context.Context, req *connect.Request[v1.OpenUrlRequest]) (*connect.Response[v1.OpenUrlResponse], error) {
-	return c.openUrl.CallUnary(ctx, req)
-}
-
 // GitOpsServiceHandler is an implementation of the codefoundry.v1.GitOpsService service.
 type GitOpsServiceHandler interface {
-	// Fetch runs `git fetch --prune` in the worktree, optionally for one remote or one
-	// branch of it.
-	Fetch(context.Context, *connect.Request[v1.GitFetchRequest]) (*connect.Response[v1.GitFetchResponse], error)
-	// Pull runs `git pull --ff-only` (or `--rebase`). A rebase that stops on conflicts is
-	// aborted, leaving the worktree as it was.
-	Pull(context.Context, *connect.Request[v1.GitPullRequest]) (*connect.Response[v1.GitPullResponse], error)
-	// Push pushes the current branch, setting `origin/<branch>` as upstream when the
-	// branch has none.
-	Push(context.Context, *connect.Request[v1.GitPushRequest]) (*connect.Response[v1.GitPushResponse], error)
-	// CreatePullRequest pushes the branch to origin under its own name, whatever it tracks,
-	// and runs `gh pr create`. GitOp.url is the pull request. On the default or the base
-	// branch it fails before anything is pushed.
-	CreatePullRequest(context.Context, *connect.Request[v1.CreatePullRequestRequest]) (*connect.Response[v1.CreatePullRequestResponse], error)
-	// OpenPullRequest opens the current branch's pull request in the default browser.
-	OpenPullRequest(context.Context, *connect.Request[v1.OpenPullRequestRequest]) (*connect.Response[v1.OpenPullRequestResponse], error)
-	// OpenEditor opens the worktree in the configured editor, or with file one file of
-	// it (at line, for editors that take one); with app, in that installed editor app.
-	OpenEditor(context.Context, *connect.Request[v1.OpenEditorRequest]) (*connect.Response[v1.OpenEditorResponse], error)
 	// ListEditorApps lists the known editors installed as app bundles (VS Code, Cursor,
 	// Zed, JetBrains IDEs, Xcode, ...) under /Applications and ~/Applications: what an
 	// "Open in" menu offers. Detected on first use and cached; a settings change or
@@ -266,10 +111,6 @@ type GitOpsServiceHandler interface {
 	// detected again. Nothing is shipped: an unknown id, or an app whose icon cannot be
 	// read (an asset-catalog-only bundle), is simply absent from the response.
 	ListAppIcons(context.Context, *connect.Request[v1.ListAppIconsRequest]) (*connect.Response[v1.ListAppIconsResponse], error)
-	// Reveal shows the worktree (or file in it) in Finder (`open -R`).
-	Reveal(context.Context, *connect.Request[v1.RevealRequest]) (*connect.Response[v1.RevealResponse], error)
-	// OpenUrl opens an http(s) URL in the default browser.
-	OpenUrl(context.Context, *connect.Request[v1.OpenUrlRequest]) (*connect.Response[v1.OpenUrlResponse], error)
 }
 
 // NewGitOpsServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -279,42 +120,6 @@ type GitOpsServiceHandler interface {
 // and JSON codecs. They also support gzip compression.
 func NewGitOpsServiceHandler(svc GitOpsServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
 	gitOpsServiceMethods := v1.File_codefoundry_v1_gitops_proto.Services().ByName("GitOpsService").Methods()
-	gitOpsServiceFetchHandler := connect.NewUnaryHandler(
-		GitOpsServiceFetchProcedure,
-		svc.Fetch,
-		connect.WithSchema(gitOpsServiceMethods.ByName("Fetch")),
-		connect.WithHandlerOptions(opts...),
-	)
-	gitOpsServicePullHandler := connect.NewUnaryHandler(
-		GitOpsServicePullProcedure,
-		svc.Pull,
-		connect.WithSchema(gitOpsServiceMethods.ByName("Pull")),
-		connect.WithHandlerOptions(opts...),
-	)
-	gitOpsServicePushHandler := connect.NewUnaryHandler(
-		GitOpsServicePushProcedure,
-		svc.Push,
-		connect.WithSchema(gitOpsServiceMethods.ByName("Push")),
-		connect.WithHandlerOptions(opts...),
-	)
-	gitOpsServiceCreatePullRequestHandler := connect.NewUnaryHandler(
-		GitOpsServiceCreatePullRequestProcedure,
-		svc.CreatePullRequest,
-		connect.WithSchema(gitOpsServiceMethods.ByName("CreatePullRequest")),
-		connect.WithHandlerOptions(opts...),
-	)
-	gitOpsServiceOpenPullRequestHandler := connect.NewUnaryHandler(
-		GitOpsServiceOpenPullRequestProcedure,
-		svc.OpenPullRequest,
-		connect.WithSchema(gitOpsServiceMethods.ByName("OpenPullRequest")),
-		connect.WithHandlerOptions(opts...),
-	)
-	gitOpsServiceOpenEditorHandler := connect.NewUnaryHandler(
-		GitOpsServiceOpenEditorProcedure,
-		svc.OpenEditor,
-		connect.WithSchema(gitOpsServiceMethods.ByName("OpenEditor")),
-		connect.WithHandlerOptions(opts...),
-	)
 	gitOpsServiceListEditorAppsHandler := connect.NewUnaryHandler(
 		GitOpsServiceListEditorAppsProcedure,
 		svc.ListEditorApps,
@@ -327,40 +132,12 @@ func NewGitOpsServiceHandler(svc GitOpsServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(gitOpsServiceMethods.ByName("ListAppIcons")),
 		connect.WithHandlerOptions(opts...),
 	)
-	gitOpsServiceRevealHandler := connect.NewUnaryHandler(
-		GitOpsServiceRevealProcedure,
-		svc.Reveal,
-		connect.WithSchema(gitOpsServiceMethods.ByName("Reveal")),
-		connect.WithHandlerOptions(opts...),
-	)
-	gitOpsServiceOpenUrlHandler := connect.NewUnaryHandler(
-		GitOpsServiceOpenUrlProcedure,
-		svc.OpenUrl,
-		connect.WithSchema(gitOpsServiceMethods.ByName("OpenUrl")),
-		connect.WithHandlerOptions(opts...),
-	)
 	return "/codefoundry.v1.GitOpsService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
-		case GitOpsServiceFetchProcedure:
-			gitOpsServiceFetchHandler.ServeHTTP(w, r)
-		case GitOpsServicePullProcedure:
-			gitOpsServicePullHandler.ServeHTTP(w, r)
-		case GitOpsServicePushProcedure:
-			gitOpsServicePushHandler.ServeHTTP(w, r)
-		case GitOpsServiceCreatePullRequestProcedure:
-			gitOpsServiceCreatePullRequestHandler.ServeHTTP(w, r)
-		case GitOpsServiceOpenPullRequestProcedure:
-			gitOpsServiceOpenPullRequestHandler.ServeHTTP(w, r)
-		case GitOpsServiceOpenEditorProcedure:
-			gitOpsServiceOpenEditorHandler.ServeHTTP(w, r)
 		case GitOpsServiceListEditorAppsProcedure:
 			gitOpsServiceListEditorAppsHandler.ServeHTTP(w, r)
 		case GitOpsServiceListAppIconsProcedure:
 			gitOpsServiceListAppIconsHandler.ServeHTTP(w, r)
-		case GitOpsServiceRevealProcedure:
-			gitOpsServiceRevealHandler.ServeHTTP(w, r)
-		case GitOpsServiceOpenUrlProcedure:
-			gitOpsServiceOpenUrlHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -370,42 +147,10 @@ func NewGitOpsServiceHandler(svc GitOpsServiceHandler, opts ...connect.HandlerOp
 // UnimplementedGitOpsServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedGitOpsServiceHandler struct{}
 
-func (UnimplementedGitOpsServiceHandler) Fetch(context.Context, *connect.Request[v1.GitFetchRequest]) (*connect.Response[v1.GitFetchResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.GitOpsService.Fetch is not implemented"))
-}
-
-func (UnimplementedGitOpsServiceHandler) Pull(context.Context, *connect.Request[v1.GitPullRequest]) (*connect.Response[v1.GitPullResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.GitOpsService.Pull is not implemented"))
-}
-
-func (UnimplementedGitOpsServiceHandler) Push(context.Context, *connect.Request[v1.GitPushRequest]) (*connect.Response[v1.GitPushResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.GitOpsService.Push is not implemented"))
-}
-
-func (UnimplementedGitOpsServiceHandler) CreatePullRequest(context.Context, *connect.Request[v1.CreatePullRequestRequest]) (*connect.Response[v1.CreatePullRequestResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.GitOpsService.CreatePullRequest is not implemented"))
-}
-
-func (UnimplementedGitOpsServiceHandler) OpenPullRequest(context.Context, *connect.Request[v1.OpenPullRequestRequest]) (*connect.Response[v1.OpenPullRequestResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.GitOpsService.OpenPullRequest is not implemented"))
-}
-
-func (UnimplementedGitOpsServiceHandler) OpenEditor(context.Context, *connect.Request[v1.OpenEditorRequest]) (*connect.Response[v1.OpenEditorResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.GitOpsService.OpenEditor is not implemented"))
-}
-
 func (UnimplementedGitOpsServiceHandler) ListEditorApps(context.Context, *connect.Request[v1.ListEditorAppsRequest]) (*connect.Response[v1.ListEditorAppsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.GitOpsService.ListEditorApps is not implemented"))
 }
 
 func (UnimplementedGitOpsServiceHandler) ListAppIcons(context.Context, *connect.Request[v1.ListAppIconsRequest]) (*connect.Response[v1.ListAppIconsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.GitOpsService.ListAppIcons is not implemented"))
-}
-
-func (UnimplementedGitOpsServiceHandler) Reveal(context.Context, *connect.Request[v1.RevealRequest]) (*connect.Response[v1.RevealResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.GitOpsService.Reveal is not implemented"))
-}
-
-func (UnimplementedGitOpsServiceHandler) OpenUrl(context.Context, *connect.Request[v1.OpenUrlRequest]) (*connect.Response[v1.OpenUrlResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.GitOpsService.OpenUrl is not implemented"))
 }

@@ -5,15 +5,11 @@ import (
 	"fmt"
 	"strings"
 
-	"connectrpc.com/connect"
-
-	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/store/gh"
 )
 
-// stateCommands are the pull request panel's direct state changes: pr.ready and pr.draft
-// (GhService.SetPullRequestDraft), pr.auto-merge (GhService.SetPullRequestAutoMerge),
-// pr.checkbox (commands_pr_checkbox.go), and pr.close and pr.reopen (commands_pr_close.go).
+// stateCommands are the pull request panel's direct state changes: pr.ready and pr.draft,
+// pr.auto-merge, pr.checkbox (commands_pr_checkbox.go), and pr.close and pr.reopen (commands_pr_close.go).
 // The daemon refuses what the pull request's state rules out (not open, already so,
 // auto-merge or the method disallowed) and relays GitHub's refusals; these only shape
 // the request.
@@ -47,13 +43,11 @@ func draftCommand(b GhBackend, slug, number ArgSpec, draft bool) Command {
 		if err := checkPullRequestArgs(a); err != nil {
 			return Result{}, err
 		}
-		res, err := b.SetPullRequestDraft(ctx, connect.NewRequest(&v1.SetPullRequestDraftRequest{
-			RepoSlug: a.String("repo"), Number: int32(a.Int("number")), Draft: draft,
-		}))
+		res, err := b.SetPullRequestDraft(ctx, a.String("repo"), a.Int("number"), draft)
 		if err != nil {
 			return Result{}, err
 		}
-		return Result{Message: res.Msg.GetMessage()}, nil
+		return Result{Message: res.Message}, nil
 	}
 	return c
 }
@@ -94,7 +88,7 @@ func autoMergeCommand(b GhBackend, slug, number ArgSpec) Command {
 			if err := checkPullRequestArgs(a); err != nil {
 				return Result{}, err
 			}
-			req := &v1.SetPullRequestAutoMergeRequest{RepoSlug: a.String("repo"), Number: int32(a.Int("number"))}
+			req := SetPullRequestAutoMergeParams{RepoSlug: a.String("repo"), Number: a.Int("number")}
 			switch m := a.String("method"); {
 			case turnedOff(a, "on") && (m != "" || strings.TrimSpace(a.String("head-sha")) != ""):
 				return Result{}, InvalidArg("on", "--on=false takes no --method or --head-sha")
@@ -109,13 +103,13 @@ func autoMergeCommand(b GhBackend, slug, number ArgSpec) Command {
 				if err := checkHeadSHA(uctx, a); err != nil {
 					return Result{}, err
 				}
-				req.Enabled, req.Method, req.ExpectedHeadSha = true, method, a.String("head-sha")
+				req.Enabled, req.Method, req.ExpectedHeadSHA = true, method, a.String("head-sha")
 			}
-			res, err := b.SetPullRequestAutoMerge(ctx, connect.NewRequest(req))
+			res, err := b.SetPullRequestAutoMerge(ctx, req)
 			if err != nil {
 				return Result{}, err
 			}
-			return Result{Message: res.Msg.GetMessage()}, nil
+			return Result{Message: res.Message}, nil
 		},
 	}
 }

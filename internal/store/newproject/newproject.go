@@ -1,7 +1,6 @@
-// Package newproject starts new projects in the projects directory (ProjectService.Create,
-// the project.create command), publishes git projects to GitHub (ProjectService.Publish,
-// project.github.publish) and deletes projects it made (ProjectService.Delete, project.delete:
-// unregister, then remove the folder).
+// Package newproject starts new projects in the projects directory (the command
+// project.create), publishes git projects to GitHub (project.github.publish) and deletes
+// projects it made (project.delete: unregister, then remove the folder).
 //
 // Create makes <projects>/<name>, runs the project store's InitRepository there (git init
 // on init.defaultBranch, else main, and an empty "chore: initial commit") and registers the

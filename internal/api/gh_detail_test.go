@@ -10,6 +10,7 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/store/gh"
 )
 
@@ -51,7 +52,7 @@ func detailFixture(at time.Time) gh.FullPullRequest {
 }
 
 func TestGhGetPullRequestDetail(t *testing.T) {
-	store, client := newGhTest(t)
+	store, _, client := newGhTest(t)
 	ctx := context.Background()
 	at := time.Date(2026, 10, 9, 6, 0, 0, 0, time.UTC)
 	store.SetFullPullRequest("o/r", detailFixture(at))
@@ -153,7 +154,7 @@ func TestGhGetPullRequestDetail(t *testing.T) {
 }
 
 func TestGhReviewerCandidatesAndRequests(t *testing.T) {
-	store, client, b := newGhTestBus(t)
+	store, h, client, b := newGhTestBus(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	store.SetReviewerCandidates("o/r", 7, gh.ReviewerCandidates{Candidates: []gh.ReviewerCandidate{
@@ -201,22 +202,22 @@ func TestGhReviewerCandidatesAndRequests(t *testing.T) {
 	stream := ghEvents(t, ctx, store, b)
 	tests := []struct {
 		name string
-		req  *v1.SetReviewRequestRequest
+		req  command.SetReviewRequestParams
 		code connect.Code
 		want []string // requested afterwards
 		call string
 	}{
-		{name: "request a user (kind unspecified)", req: &v1.SetReviewRequestRequest{RepoSlug: "O/R", Number: 7, Login: "kim", Requested: true},
+		{name: "request a user (kind unspecified)", req: command.SetReviewRequestParams{RepoSlug: "O/R", Number: 7, Login: "kim", Requested: true},
 			want: []string{"acme/core", "kim"}, call: "review o/r#7 USER kim true"},
-		{name: "withdraw a team", req: &v1.SetReviewRequestRequest{RepoSlug: "o/r", Number: 7, Login: "acme/core", Kind: v1.ReviewerKind_REVIEWER_KIND_TEAM},
+		{name: "withdraw a team", req: command.SetReviewRequestParams{RepoSlug: "o/r", Number: 7, Login: "acme/core", Kind: v1.ReviewerKind_REVIEWER_KIND_TEAM},
 			want: []string{"kim"}, call: "review o/r#7 TEAM acme/core false"},
-		{name: "empty login", req: &v1.SetReviewRequestRequest{RepoSlug: "o/r", Number: 7, Requested: true}, code: connect.CodeInvalidArgument},
-		{name: "bad slug", req: &v1.SetReviewRequestRequest{RepoSlug: "x", Number: 7, Login: "kim"}, code: connect.CodeInvalidArgument},
+		{name: "empty login", req: command.SetReviewRequestParams{RepoSlug: "o/r", Number: 7, Requested: true}, code: connect.CodeInvalidArgument},
+		{name: "bad slug", req: command.SetReviewRequestParams{RepoSlug: "x", Number: 7, Login: "kim"}, code: connect.CodeInvalidArgument},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			before := len(store.Calls())
-			res, err := client.SetReviewRequest(ctx, connect.NewRequest(tt.req))
+			res, err := h.SetReviewRequest(ctx, tt.req)
 			if tt.code != 0 {
 				if connect.CodeOf(err) != tt.code {
 					t.Errorf("err = %v, want %v", err, tt.code)
@@ -226,7 +227,7 @@ func TestGhReviewerCandidatesAndRequests(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got := res.Msg.GetRequested(); !slices.Equal(got, tt.want) {
+			if got := res; !slices.Equal(got, tt.want) {
 				t.Errorf("requested = %v, want %v", got, tt.want)
 			}
 			if got := store.Calls()[before:]; !slices.Equal(got, []string{tt.call}) {
@@ -246,7 +247,7 @@ func TestGhReviewerCandidatesAndRequests(t *testing.T) {
 }
 
 func TestGhRevertPullRequest(t *testing.T) {
-	store, client := newGhTest(t)
+	store, h, _ := newGhTest(t)
 	ctx := context.Background()
 	at := time.Date(2026, 10, 9, 6, 0, 0, 0, time.UTC)
 	store.SetFullPullRequest("o/r", detailFixture(at)) // #7 open
@@ -266,7 +267,7 @@ func TestGhRevertPullRequest(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			res, err := client.RevertPullRequest(ctx, connect.NewRequest(&v1.RevertPullRequestRequest{RepoSlug: "o/r", Number: tt.number}))
+			res, err := h.RevertPullRequest(ctx, "o/r", int(tt.number))
 			if tt.code != 0 {
 				if connect.CodeOf(err) != tt.code {
 					t.Errorf("err = %v, want %v", err, tt.code)
@@ -276,7 +277,7 @@ func TestGhRevertPullRequest(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got := fmt.Sprintf("%d %s", res.Msg.GetNumber(), res.Msg.GetUrl()); got != tt.want {
+			if got := fmt.Sprintf("%d %s", res.Number, res.URL); got != tt.want {
 				t.Errorf("revert = %s, want %s", got, tt.want)
 			}
 		})

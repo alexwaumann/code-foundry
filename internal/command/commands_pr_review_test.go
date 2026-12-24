@@ -63,28 +63,28 @@ func TestReviewCommands(t *testing.T) {
 		wantCode connect.Code
 	}{
 		{name: "approve without a body", cmd: "pr.review", args: map[string]string{"repo": "o/r", "number": "7", "verdict": "approve", "head-sha": head},
-			wantReq: &v1.SubmitPullRequestReviewRequest{RepoSlug: "o/r", Number: 7, Event: approve, ExpectedHeadSha: head}, wantMsg: "Approved #7 at aaaaaaa"},
+			wantReq: command.SubmitPullRequestReviewParams{RepoSlug: "o/r", Number: 7, Event: approve, ExpectedHeadSHA: head}, wantMsg: "Approved #7 at aaaaaaa"},
 		{name: "approve with a body, sent as typed (the daemon trims)", cmd: "pr.review", args: map[string]string{"repo": "o/r", "number": "7", "verdict": "approve", "body": " lgtm \n", "head-sha": head},
-			wantReq: &v1.SubmitPullRequestReviewRequest{RepoSlug: "o/r", Number: 7, Event: approve, Body: " lgtm \n", ExpectedHeadSha: head}, wantMsg: "Approved #7 at aaaaaaa"},
+			wantReq: command.SubmitPullRequestReviewParams{RepoSlug: "o/r", Number: 7, Event: approve, Body: " lgtm \n", ExpectedHeadSHA: head}, wantMsg: "Approved #7 at aaaaaaa"},
 		{name: "the head is required", cmd: "pr.review", args: map[string]string{"repo": "o/r", "number": "7", "verdict": "approve"},
 			wantErr: command.ErrInvalidArgs, wantArg: "head-sha"},
 		{name: "a short head", cmd: "pr.review", args: map[string]string{"repo": "o/r", "number": "7", "verdict": "approve", "head-sha": "aaaaaaa"},
 			wantErr: command.ErrInvalidArgs, wantArg: "head-sha"},
 		{name: "request changes", cmd: "pr.review", args: map[string]string{"repo": "o/r", "number": "7", "verdict": "request-changes", "body": "fix x", "head-sha": head},
-			wantReq: &v1.SubmitPullRequestReviewRequest{RepoSlug: "o/r", Number: 7, Event: changes, Body: "fix x", ExpectedHeadSha: head}, wantMsg: "Requested changes on #7 at aaaaaaa"},
+			wantReq: command.SubmitPullRequestReviewParams{RepoSlug: "o/r", Number: 7, Event: changes, Body: "fix x", ExpectedHeadSHA: head}, wantMsg: "Requested changes on #7 at aaaaaaa"},
 		{name: "comment review", cmd: "pr.review", args: map[string]string{"repo": "o/r", "number": "7", "verdict": "comment", "body": "a note", "head-sha": head},
-			wantReq: &v1.SubmitPullRequestReviewRequest{RepoSlug: "o/r", Number: 7, Event: comment, Body: "a note", ExpectedHeadSha: head}, wantMsg: "Commented on #7 (review) at aaaaaaa"},
+			wantReq: command.SubmitPullRequestReviewParams{RepoSlug: "o/r", Number: 7, Event: comment, Body: "a note", ExpectedHeadSHA: head}, wantMsg: "Commented on #7 (review) at aaaaaaa"},
 		{name: "request changes without a body: the daemon's invalid argument", cmd: "pr.review", args: map[string]string{"repo": "o/r", "number": "7", "verdict": "request-changes", "body": " ", "head-sha": head},
 			backend: func(g *commandtest.Gh) {
 				g.Err = connect.NewError(connect.CodeInvalidArgument, errors.New("invalid argument: a body is required"))
 			},
-			wantReq:  &v1.SubmitPullRequestReviewRequest{RepoSlug: "o/r", Number: 7, Event: changes, Body: " ", ExpectedHeadSha: head},
+			wantReq:  command.SubmitPullRequestReviewParams{RepoSlug: "o/r", Number: 7, Event: changes, Body: " ", ExpectedHeadSHA: head},
 			wantCode: connect.CodeInvalidArgument},
 		{name: "comment review without a body: the daemon's invalid argument", cmd: "pr.review", args: map[string]string{"repo": "o/r", "number": "7", "verdict": "comment", "head-sha": head},
 			backend: func(g *commandtest.Gh) {
 				g.Err = connect.NewError(connect.CodeInvalidArgument, errors.New("invalid argument: a body is required"))
 			},
-			wantReq:  &v1.SubmitPullRequestReviewRequest{RepoSlug: "o/r", Number: 7, Event: comment, ExpectedHeadSha: head},
+			wantReq:  command.SubmitPullRequestReviewParams{RepoSlug: "o/r", Number: 7, Event: comment, ExpectedHeadSHA: head},
 			wantCode: connect.CodeInvalidArgument},
 		{name: "no verdict", cmd: "pr.review", args: map[string]string{"repo": "o/r", "number": "7", "body": "x", "head-sha": head},
 			wantErr: command.ErrInvalidArgs},
@@ -97,14 +97,14 @@ func TestReviewCommands(t *testing.T) {
 			backend: func(g *commandtest.Gh) {
 				g.Err = connect.NewError(connect.CodeFailedPrecondition, errors.New("Review Can not approve your own pull request"))
 			},
-			wantReq: &v1.SubmitPullRequestReviewRequest{RepoSlug: "o/r", Number: 7, Event: approve, ExpectedHeadSha: head}, wantCode: connect.CodeFailedPrecondition},
+			wantReq: command.SubmitPullRequestReviewParams{RepoSlug: "o/r", Number: 7, Event: approve, ExpectedHeadSHA: head}, wantCode: connect.CodeFailedPrecondition},
 		{name: "comment", cmd: "pr.comment", args: map[string]string{"repo": "O/R", "number": "7", "body": "\n thanks \n"},
-			wantReq: &v1.AddPullRequestCommentRequest{RepoSlug: "O/R", Number: 7, Body: "\n thanks \n"}, wantMsg: "Commented on #7"},
+			wantReq: commandtest.AddPullRequestComment{RepoSlug: "O/R", Number: 7, Body: "\n thanks \n"}, wantMsg: "Commented on #7"},
 		{name: "comment: blank body is the daemon's invalid argument", cmd: "pr.comment", args: map[string]string{"repo": "o/r", "number": "7", "body": "  "},
 			backend: func(g *commandtest.Gh) {
 				g.Err = connect.NewError(connect.CodeInvalidArgument, errors.New("invalid argument: a body is required"))
 			},
-			wantReq:  &v1.AddPullRequestCommentRequest{RepoSlug: "o/r", Number: 7, Body: "  "},
+			wantReq:  commandtest.AddPullRequestComment{RepoSlug: "o/r", Number: 7, Body: "  "},
 			wantCode: connect.CodeInvalidArgument},
 		{name: "comment: no body", cmd: "pr.comment", args: map[string]string{"repo": "o/r", "number": "7"},
 			wantErr: command.ErrInvalidArgs},
@@ -114,12 +114,12 @@ func TestReviewCommands(t *testing.T) {
 			backend: func(g *commandtest.Gh) {
 				g.Err = connect.NewError(connect.CodeFailedPrecondition, errors.New("Unable to create comment because issue is locked."))
 			},
-			wantReq: &v1.AddPullRequestCommentRequest{RepoSlug: "o/r", Number: 7, Body: "x"}, wantCode: connect.CodeFailedPrecondition},
+			wantReq: commandtest.AddPullRequestComment{RepoSlug: "o/r", Number: 7, Body: "x"}, wantCode: connect.CodeFailedPrecondition},
 		{name: "comment: daemon's invalid argument passes through", cmd: "pr.comment", args: map[string]string{"repo": "o/r", "number": "7", "body": "x"},
 			backend: func(g *commandtest.Gh) {
 				g.Err = connect.NewError(connect.CodeInvalidArgument, errors.New("the body is 70000 characters"))
 			},
-			wantReq: &v1.AddPullRequestCommentRequest{RepoSlug: "o/r", Number: 7, Body: "x"}, wantCode: connect.CodeInvalidArgument},
+			wantReq: commandtest.AddPullRequestComment{RepoSlug: "o/r", Number: 7, Body: "x"}, wantCode: connect.CodeInvalidArgument},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

@@ -13,7 +13,6 @@ type StreamFn = (req: Partial<WatchEventsRequest>, signal: AbortSignal) => Async
 const env = vi.hoisted(() => ({
   requests: [] as Partial<WatchEventsRequest>[],
   stream: null as unknown as StreamFn,
-  listProjects: 0,
   listThreads: 0,
   loadSchema: 0,
   getBranchPrs: 0,
@@ -36,13 +35,6 @@ const fakeClient = vi.hoisted(() => ({
 vi.mock("@/api/endpoint", async (orig) => ({
   ...(await orig<typeof import("@/api/endpoint")>()),
   daemon: { client: () => Promise.resolve(fakeClient) },
-}));
-vi.mock("@/api/project", async (orig) => ({
-  ...(await orig<typeof import("@/api/project")>()),
-  listProjects: () => {
-    env.listProjects++;
-    return Promise.resolve([]);
-  },
 }));
 vi.mock("@/api/threads", async (orig) => ({
   ...(await orig<typeof import("@/api/threads")>()),
@@ -148,7 +140,6 @@ let stop: () => void = () => undefined;
 beforeEach(() => {
   vi.useFakeTimers();
   env.requests.length = 0;
-  env.listProjects = 0;
   env.listThreads = 0;
   env.loadSchema = 0;
   env.getBranchPrs = 0;
@@ -178,7 +169,6 @@ describe("EventService.Watch connect and reconnect", () => {
     stop = startEventSync();
     await vi.advanceTimersByTimeAsync(0);
 
-    expect(env.listProjects).toBe(0);
     expect(env.listThreads).toBe(0);
     expect(env.loadSchema).toBe(1);
     expect(useProjectsStore.getState().loaded).toBe(true);
@@ -227,7 +217,7 @@ describe("EventService.Watch connect and reconnect", () => {
     expect(env.getBranchPrs).toBe(0);
     expect(env.getPrDetail).toBe(0);
     expect(env.loadSchema).toBe(1);
-    expect(env.listProjects + env.listThreads).toBe(0);
+    expect(env.listThreads).toBe(0);
   });
 
   it("resume-at-head heartbeat clears attemptFirstEvent so a later mid-stream seq-0 resync does not wipe terminals", async () => {

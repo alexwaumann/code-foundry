@@ -4,8 +4,6 @@ import (
 	"context"
 	"strings"
 
-	"connectrpc.com/connect"
-
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
 )
@@ -20,35 +18,44 @@ type NewProjects struct {
 
 var _ command.NewProjectBackend = (*NewProjects)(nil)
 
+// CreateProject is a call of Project.Create.
+type CreateProject struct {
+	Name string
+}
+
 // Create records the request.
-func (f *NewProjects) Create(_ context.Context, r *connect.Request[v1.CreateProjectRequest]) (*connect.Response[v1.CreateProjectResponse], error) {
-	f.record(r.Msg)
+func (f *NewProjects) Create(_ context.Context, name string) (*v1.Project, error) {
+	f.record(CreateProject{name})
 	if f.Err != nil {
 		return nil, f.Err
 	}
-	name := r.Msg.GetName()
-	return connect.NewResponse(&v1.CreateProjectResponse{Project: &v1.Project{Id: "repo-" + name, Name: name, Path: "/p/" + name, Git: true}}), nil
+	return &v1.Project{Id: "repo-" + name, Name: name, Path: "/p/" + name, Git: true}, nil
 }
 
 // Publish records the request.
-func (f *NewProjects) Publish(_ context.Context, r *connect.Request[v1.PublishProjectRequest]) (*connect.Response[v1.PublishProjectResponse], error) {
-	f.record(r.Msg)
+func (f *NewProjects) Publish(_ context.Context, p command.PublishProjectParams) (*v1.Project, error) {
+	f.record(p)
 	if f.Err != nil {
 		return nil, f.Err
 	}
-	name := r.Msg.GetName()
+	name := p.Name
 	if name == "" {
 		name = "demo"
 	}
-	return connect.NewResponse(&v1.PublishProjectResponse{Project: &v1.Project{Id: r.Msg.GetProjectId(), Name: "demo", Git: true,
-		Remotes: []string{"origin"}, GithubSlug: strings.ToLower(r.Msg.GetOwner() + "/" + name)}}), nil
+	return &v1.Project{Id: p.ProjectID, Name: "demo", Git: true,
+		Remotes: []string{"origin"}, GithubSlug: strings.ToLower(p.Owner + "/" + name)}, nil
+}
+
+// DeleteProject is a call of Project.Delete.
+type DeleteProject struct {
+	ID string
 }
 
 // Delete records the request.
-func (f *NewProjects) Delete(_ context.Context, r *connect.Request[v1.DeleteProjectRequest]) (*connect.Response[v1.DeleteProjectResponse], error) {
-	f.record(r.Msg)
+func (f *NewProjects) Delete(_ context.Context, id string) error {
+	f.record(DeleteProject{id})
 	if f.Err != nil {
-		return nil, f.Err
+		return f.Err
 	}
-	return connect.NewResponse(&v1.DeleteProjectResponse{}), nil
+	return nil
 }

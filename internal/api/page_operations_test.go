@@ -80,11 +80,11 @@ func (tabFacts) PullRequestChecks(context.Context, string, int) (plugin.CheckLis
 
 func newOperationPages(t *testing.T) *operationPages {
 	t.Helper()
-	return operationPagesOf(t, func(h *Gh) codefoundryv1connect.GhServiceHandler { return h })
+	return operationPagesOf(t, func(h *Gh) pageop.GitHub { return h })
 }
 
 // operationPagesOf is newOperationPages with another GitHub service in front of the app's.
-func operationPagesOf(t *testing.T, service func(*Gh) codefoundryv1connect.GhServiceHandler) *operationPages {
+func operationPagesOf(t *testing.T, service func(*Gh) pageop.GitHub) *operationPages {
 	t.Helper()
 	events := bus.New()
 	root, err := filepath.EvalSymlinks(t.TempDir())
@@ -410,7 +410,7 @@ func TestBranchOperationErrors(t *testing.T) {
 		gh.ErrNotAuthenticated: "unavailable", gh.ErrRateLimited: "unavailable", gh.ErrServerTimeout: "unavailable",
 		gh.ErrFailedPrecondition: "failed",
 	} {
-		p := operationPagesOf(t, func(h *Gh) codefoundryv1connect.GhServiceHandler { return readFailing{h, err} })
+		p := operationPagesOf(t, func(h *Gh) pageop.GitHub { return readFailing{h, err} })
 		_, errs := p.read(featureOne)
 		want := err.Error() // without the kinds of error that wrap it
 		for _, got := range errs {
