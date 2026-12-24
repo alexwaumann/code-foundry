@@ -1,6 +1,7 @@
 package command
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -31,6 +32,9 @@ type UserQueue interface {
 	Sandboxed(thread string) bool
 	// Ask puts a before the user (request.Store.Ask).
 	Ask(ctx context.Context, a request.Ask) (request.Request, error)
+	// ReadAsk is the question before thread reads terminal id, nil when it reads it without
+	// asking (request.Store.ReadAsk).
+	ReadAsk(ctx context.Context, thread, id string) (*request.Ask, error)
 }
 
 // SetUserQueue is where the calls of threads ask the user. Without it they are refused: call
@@ -85,7 +89,9 @@ func (r *Registry) ask(ctx context.Context, c Command, uctx Context, args Args, 
 		return Result{}, true, connect.NewError(connect.CodePermissionDenied,
 			fmt.Errorf("%s needs the user's yes, and only a thread can ask for it", c.Name))
 	}
-	a.Thread, a.Action, a.Reason = uctx.CallerThreadID, c.Name, reasonOf(args)
+	// A read keeps its own action: the same terminal's read is the same request whichever way
+	// the thread came to it.
+	a.Thread, a.Action, a.Reason = uctx.CallerThreadID, cmp.Or(a.Action, c.Name), reasonOf(args)
 	if a.Run != nil {
 		a.Note += " The thread gets its output when it ends."
 	}
@@ -99,8 +105,12 @@ func (r *Registry) ask(ctx context.Context, c Command, uctx Context, args Args, 
 // askedResult tells a thread that q waits, and what to do meanwhile.
 func askedResult(q request.Request) Result {
 	then := "go on with something else, or end your turn: you are woken with the result."
-	if q.Run != nil {
-		then = "go on with something else, or end your turn: you are woken with its exit code and output when it ends."
+	switch {
+	case q.Run != nil:
+		then = "go on with something else, or end your turn: you are woken with its exit code and output when it ends. " +
+			"While it runs, `code-foundry request list` names its terminal, which you can read with `code-foundry data read terminal.text`."
+	case q.Read != nil:
+		then = "go on with something else, or end your turn: you are woken with the text if the user allows it."
 	}
 	out := AskedResult{RequestID: q.ID, State: pageapi.RequestPending}
 	msg := "This waits for the user's yes (request " + q.ID + "); nothing has been done yet. Do not ask again, wait or poll: " + then

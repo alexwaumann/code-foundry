@@ -277,7 +277,7 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 		WithAppSkills(p.Claude())
 	commands := command.NewRegistry()
 	commands.SetLogger(log)
-	requests, err := openRequests(ctx, log, st, commands, caps.ThreadToken)
+	requests, err := openRequests(ctx, log, st, commands, caps.ThreadToken, p.Output())
 	if err != nil {
 		return err
 	}

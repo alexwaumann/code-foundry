@@ -36,7 +36,25 @@ func (h *Page) beginResource(ctx context.Context, q *v1.ArtifactResourceQuery, w
 	if err != nil {
 		return doc, nil, nil, pageError(err)
 	}
+	if active, err = h.withOwners(active, doc); err != nil {
+		release()
+		return doc, nil, nil, pageError(err)
+	}
 	return doc, active, release, nil
+}
+
+// withOwners is ctx for the reads of doc, which answer to the sandbox of the threads that own it:
+// a thread could have a page of its own read what it may not read itself.
+func (h *Page) withOwners(ctx context.Context, doc page.ArtifactDocument) (context.Context, error) {
+	access, err := h.store.Access(ctx, doc.Path)
+	if err != nil {
+		return nil, err
+	}
+	var owners []string
+	for _, o := range access.Owners {
+		owners = append(owners, o.Thread)
+	}
+	return plugin.WithPageOwners(ctx, owners), nil
 }
 
 func (h *Page) ReadArtifactResource(ctx context.Context, req *connect.Request[v1.ReadArtifactResourceRequest]) (*connect.Response[v1.ReadArtifactResourceResponse], error) {
@@ -106,6 +124,9 @@ func (h *Page) WatchArtifactResources(ctx context.Context, req *connect.Request[
 		return pageError(err)
 	}
 	defer release()
+	if active, err = h.withOwners(active, doc); err != nil {
+		return pageError(err)
+	}
 	w, err := h.resources.WatchArtifactResources(active, q.Session)
 	if err != nil {
 		return pageCallError(err)

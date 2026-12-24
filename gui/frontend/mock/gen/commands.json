@@ -633,6 +633,11 @@
           "type": "ARG_TYPE_STRING",
           "description": "Only these fields of the result, as dotted paths separated by commas: pullRequest.title,commit.commits.items.sha. A path goes through a list, and one to an object takes it whole",
           "repeatable": true
+        },
+        {
+          "name": "reason",
+          "type": "ARG_TYPE_STRING",
+          "description": "Why, in a sentence: the user reads it when a thread's call has to wait for their yes"
         }
       ],
       "readOnly": true,

@@ -113,6 +113,27 @@ func (p terminalText) Read(ctx context.Context, a pageapi.TerminalTextArgs) (pag
 	return pageapi.TerminalRows{Text: t.Text, Start: t.Start, End: t.End, Before: t.Start, Total: t.Total}, nil
 }
 
+// CheckReaders keeps a sandboxed thread, and a page of one, from a terminal that is not its own
+// command's, unless the user let it read that one (request/reads.go). The thread asks with
+// data.read; a watch and a page cannot ask.
+func (p terminalText) CheckReaders(threads []string, a pageapi.TerminalTextArgs) error {
+	if p.Requests == nil {
+		return pageapi.Errorf(pageapi.Unavailable, "a thread's read of a terminal cannot be checked now")
+	}
+	t, err := p.Terminals.Get(context.Background(), a.ID)
+	if err != nil {
+		return terminalError(err)
+	}
+	for _, thread := range threads {
+		if !p.Requests.ReadsFreely(thread, t) {
+			return pageapi.Errorf(pageapi.Invalid, "terminal %s is not one that thread %s may read by itself: the user's terminals hold what they typed and saw. "+
+				"Ask with `code-foundry data read terminal.text --args '{\"id\":\"%s\"}' --reason …`: the user can let the thread read it once, or for the rest of the thread, "+
+				"which lets a watch and the thread's pages read it too", a.ID, cmp.Or(thread, "(none)"), a.ID)
+		}
+	}
+	return nil
+}
+
 func (p terminalText) Changes(a pageapi.TerminalTextArgs) []plugin.Change {
 	return []plugin.Change{
 		plugin.On(p.Bus, func(e terminal.TextChanged) bool { return e.ID == a.ID }),

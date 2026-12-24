@@ -151,6 +151,16 @@ type CallerGuard[A, V any] interface {
 	Keep(by command.Asker, args A) (drop func(V) V, err error)
 }
 
+// ReaderGuard is for the Reader of something that a thread in a sandbox is kept from by what
+// the arguments name, such as the text of a terminal of the user's (pageop terminals.go).
+// CheckReaders is an error when one of threads may not have what args name. They are the thread
+// of an agent that reads, "" for an agent of none, or the threads that own an HTML page that
+// reads. Plugins and the user are never asked about. It is checked for each caller before reads
+// are shared, so that a caller never gets what was read for another one.
+type ReaderGuard[A any] interface {
+	CheckReaders(threads []string, args A) error
+}
+
 // OneShot provides a read that cannot be watched.
 func OneShot[A, R any](op pageapi.ReadOp[A, R], r Reader[A, R]) Provider {
 	return provide(op.Operation, r, nil, encodeResult[R](op.Operation))
@@ -210,6 +220,9 @@ type pageCall struct {
 	pageless bool
 	// by is who asks when pageless (DataCall.By); a page or a plugin is Outside (keep).
 	by command.Asker
+	// readers are the threads that the read answers to (ReaderGuard): an agent's, or the owners
+	// of an HTML page. None for the user, a plugin and a page that is nobody's.
+	readers []string
 }
 
 // pageRead is a read with its arguments, ready to run.
@@ -237,6 +250,11 @@ func provide[A, V any](op pageapi.Operation, r Reader[A, V], changes func(A) []C
 		}
 		if err := r.Normalize(&args); err != nil {
 			return pageRead{}, argumentError(err)
+		}
+		if g, ok := r.(ReaderGuard[A]); ok && len(call.readers) > 0 {
+			if err := g.CheckReaders(call.readers, args); err != nil {
+				return pageRead{}, err
+			}
 		}
 		drop, err := keep(r, call, args)
 		if err != nil {

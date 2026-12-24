@@ -371,6 +371,9 @@ func itemToProto(it thread.Item) *v1.ThreadItem {
 			}
 			if a := r.App; a != nil {
 				rp.App = &v1.AppRequest{Action: a.Action, Summary: a.Summary, Note: a.Note, AllowLabel: a.Allow, DenyLabel: a.Deny, Danger: a.Danger, InThread: a.InThread}
+				if t := a.Terminal; t != nil {
+					rp.App.Terminal = &v1.AppRequestTerminal{Name: t.Name, Folder: t.Folder, Command: t.Command, Tail: t.Tail}
+				}
 			}
 			if it.Kind == thread.KindQuestion {
 				p.Payload = &v1.ThreadItem_Question{Question: rp}

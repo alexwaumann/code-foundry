@@ -1,6 +1,7 @@
 package pageop_test
 
 import (
+	"context"
 	"fmt"
 	"strings"
 	"testing"
@@ -8,6 +9,8 @@ import (
 	"time"
 
 	"github.com/alexwaumann/code-foundry/internal/bus"
+	"github.com/alexwaumann/code-foundry/internal/command"
+	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/terminal"
 	"github.com/alexwaumann/code-foundry/internal/store/terminal/terminaltest"
 	"github.com/alexwaumann/code-foundry/internal/termlabel"
@@ -101,6 +104,66 @@ func TestTerminalTextWindow(t *testing.T) {
 	} {
 		if got := told(m.ReadArtifactResource(t.Context(), "terminal.text", `{"id":"`+term.ID+`",`+args+`}`)); !strings.Contains(got, want) {
 			t.Errorf("%s: %.200s, want %s", args, got, want)
+		}
+	}
+}
+
+// A sandboxed thread, and a page of one, read by themselves only the terminals that the queue
+// says they may: a watch and a page cannot ask the user. The user and a page of nobody's read
+// all of them.
+func TestTerminalTextReaders(t *testing.T) {
+	d := deps()
+	terms := terminaltest.New(d.Bus)
+	d.Terminals = terms
+	create := func(labels map[string]string) terminal.Terminal {
+		term, err := terms.Create(t.Context(), terminal.Spec{Argv: []string{"/bin/zsh", "-l"}, Cwd: "/w", Labels: labels})
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = terms.Emit(term.ID, []byte("password: hunter2"))
+		return term
+	}
+	users, own := create(termlabel.Shell("s-1", "p", "/w")), create(termlabel.CommandTerminal("s-1", "p", "/w", "rq-1", "make"))
+	d.Requests = &queue{free: map[string]bool{"s-1 " + own.ID: true}}
+	m := manager(t, d)
+	args := func(term terminal.Terminal) string { return `{"id":"` + term.ID + `"}` }
+	refused := func(err error) bool { return err != nil && strings.Contains(err.Error(), "may read by itself") }
+	agent := command.Asker{Agent: true, Thread: "s-1"}
+	for _, tt := range []struct {
+		name    string
+		term    terminal.Terminal
+		by      command.Asker
+		refused bool
+	}{
+		{"its own command's", own, agent, false},
+		{"the user's", users, agent, true},
+		{"an agent of no thread", own, command.Asker{Agent: true}, true},
+		{"the user at the command line", users, command.Asker{Thread: "s-1"}, false},
+	} {
+		if got := m.ReadData(t.Context(), plugin.DataCall{Resource: "terminal.text", Args: args(tt.term), By: tt.by}); refused(got.Err) != tt.refused {
+			t.Errorf("%s: read %s, %v", tt.name, got.Data, got.Err)
+		}
+		ctx, cancel := context.WithCancel(t.Context())
+		_, err := m.WatchData(ctx, plugin.DataCall{Resource: "terminal.text", Args: args(tt.term), By: tt.by})
+		cancel()
+		if refused(err) != tt.refused {
+			t.Errorf("%s: watch: %v", tt.name, err)
+		}
+	}
+	for _, tt := range []struct {
+		name    string
+		owners  []string
+		term    terminal.Terminal
+		refused bool
+	}{
+		{"a page of nobody's", nil, users, false},
+		{"its thread's own command", []string{"s-1"}, own, false},
+		{"the user's terminal", []string{"s-1"}, users, true},
+		{"another owner may not", []string{"s-1", "s-2"}, own, true},
+	} {
+		ctx := plugin.WithPageOwners(t.Context(), tt.owners)
+		if got := m.ReadArtifactResource(ctx, "terminal.text", args(tt.term)); refused(got.Err) != tt.refused {
+			t.Errorf("page, %s: %s, %v", tt.name, got.Data, got.Err)
 		}
 	}
 }

@@ -90,7 +90,11 @@ func (c DataCall) call() pageCall {
 	if args == "" {
 		args = "{}"
 	}
-	return pageCall{args: args, fields: c.Select, thread: c.Thread, pageless: true, by: c.By}
+	call := pageCall{args: args, fields: c.Select, thread: c.Thread, pageless: true, by: c.By}
+	if c.By.Agent {
+		call.readers = []string{c.By.Thread}
+	}
+	return call
 }
 
 // checkCaller refuses what only a page can read, what is no resource at all, and what a thread

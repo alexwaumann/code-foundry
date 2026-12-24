@@ -376,7 +376,10 @@ var records = map[string]record{
 		resource: "thread.item", at: "request",
 		as: map[string]string{"toolName": "tool", "inputJson": "input", "suggestionsJson": "allowForSession"},
 	},
-	"AppRequest":       {resource: "thread.item", at: "request.app"},
+	"AppRequest": {
+		resource: "thread.item", at: "request.app",
+		without: map[string]string{"terminal": "the last lines and command line of the user's terminal that a thread asks to read, before the user lets it"},
+	},
 	"PassedUpQuestion": {resource: "thread.item", at: "request.passedUp", as: map[string]string{"fromThreadId": "threadId", "fromName": "name"}},
 	"TurnEndItem": {
 		resource: "thread.item", at: "turn",

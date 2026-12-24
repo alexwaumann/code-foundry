@@ -41,8 +41,12 @@ func (s *Store) carryOut(x *rec) {
 	s.wg.Add(1)
 	go func() {
 		defer s.wg.Done()
-		if r.Run != nil {
+		switch {
+		case r.Run != nil:
 			s.run(x, r)
+			return
+		case r.Read != nil:
+			s.read(x, r)
 			return
 		}
 		msg, err := s.opts.Invoke(s.ctx, r.Thread, *r.Call)
@@ -132,7 +136,8 @@ func (s *Store) ended(x *rec, code int) {
 	if err != nil && !errors.Is(err, terminal.ErrNotFound) {
 		s.opts.Log.Warn("read what a request's command printed", "request", r.ID, "terminal", r.TerminalID, "err", err)
 	}
-	s.end(x, ran(r, code, s.opts.Now().Sub(at), textend.Of(text), err != nil))
+	out := textend.Of(text)
+	s.end(x, ran(r, code, s.opts.Now().Sub(at), out, err != nil, s.keep(r, text, out)))
 }
 
 // end records how x ended and tells its thread.

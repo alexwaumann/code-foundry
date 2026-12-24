@@ -120,6 +120,7 @@ func RegisterData(r *Registry, b DataBackend) error {
 			Description: "Read one of the app's resources (code-foundry data list) as JSON: what pages and plugins read, with the same arguments and fields. " +
 				"A failure says its code: invalid, not-found, changed, unavailable, too-large, too-many or failed.",
 			Args: dataArgs(),
+			Asks: r.terminalReadAsk,
 			Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
 				if b == nil {
 					return Result{}, Failed(errors.New("this host has no data to read"))

@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-// Persistence (migration 0076).
+// Persistence (migration 0077).
 
 func loadRequests(ctx context.Context, db *sql.DB) (map[string]*rec, error) {
 	rows, err := db.QueryContext(ctx, `SELECT id, ask, state, terminal_id, outcome, created_at FROM requests`)

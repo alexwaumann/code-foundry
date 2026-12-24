@@ -55,6 +55,19 @@ type AppRequest struct {
 	Danger bool `json:",omitempty"`
 	// InThread: the user can also allow it for the rest of the thread.
 	InThread bool `json:",omitempty"`
+	// Terminal is the user's terminal that a thread asks to read. It is the user's own, so it
+	// goes to the window only, never in a record that a thread or a page reads.
+	Terminal *AppTerminal `json:",omitempty"`
+}
+
+// AppTerminal is what the user is shown of a terminal that a thread asks to read.
+type AppTerminal struct {
+	// Name is what runs in it, Folder where it is.
+	Name, Folder string
+	// Command is the command line that runs in it, or the last one that did.
+	Command string `json:",omitempty"`
+	// Tail are its last lines.
+	Tail []string `json:",omitempty"`
 }
 
 // AppAsk is a request of the app's own, to put before the user.

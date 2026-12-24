@@ -8,6 +8,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/artifact"
 	"github.com/alexwaumann/code-foundry/internal/store/project"
 	"github.com/alexwaumann/code-foundry/internal/store/request"
+	"github.com/alexwaumann/code-foundry/internal/store/terminal"
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 	"github.com/alexwaumann/code-foundry/internal/theme"
 )
@@ -18,6 +19,8 @@ type userRequests []request.Request
 func (u *userRequests) List(id string) []request.Request {
 	return slices.DeleteFunc(slices.Clone(*u), func(r request.Request) bool { return id != "" && r.Thread != id })
 }
+
+func (u *userRequests) ReadsFreely(string, terminal.Terminal) bool { return false }
 
 // readItems has an item of every kind, with a value for everything that the app knows of one.
 func readItems() []thread.Item {
