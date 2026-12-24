@@ -34,12 +34,12 @@ func (s secretSettings) GetSchema(context.Context, *connect.Request[v1.GetSettin
 	}}), nil
 }
 
-func (s secretSettings) Get(context.Context, *connect.Request[v1.GetSettingsRequest]) (*connect.Response[v1.GetSettingsResponse], error) {
-	return connect.NewResponse(&v1.GetSettingsResponse{Settings: &v1.SettingsSnapshot{
+func (s secretSettings) Get(context.Context) (*v1.SettingsSnapshot, error) {
+	return &v1.SettingsSnapshot{
 		Values: map[string]string{"key": s.value, "theme": "dark"},
 		Issues: []*v1.SettingIssue{{Key: "key", Message: `"` + s.value + `" is too short`}, {Key: "theme", Message: "odd"},
 			{Key: "plugins.registries", Message: `registry "https://me:pass@example.com/i.json?token=tok": no credentials`}},
-	}}), nil
+	}, nil
 }
 
 // A setting that holds a secret says whether it is set, and no read gives what it is.
@@ -93,10 +93,10 @@ func (s *fewSettings) GetSchema(context.Context, *connect.Request[v1.GetSettings
 	return connect.NewResponse(out), nil
 }
 
-func (s *fewSettings) Get(context.Context, *connect.Request[v1.GetSettingsRequest]) (*connect.Response[v1.GetSettingsResponse], error) {
+func (s *fewSettings) Get(context.Context) (*v1.SettingsSnapshot, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return connect.NewResponse(&v1.GetSettingsResponse{Settings: &v1.SettingsSnapshot{Values: maps.Clone(s.values)}}), nil
+	return &v1.SettingsSnapshot{Values: maps.Clone(s.values)}, nil
 }
 
 // A page that watches one setting hears of no other, and one that asks for a key nobody has

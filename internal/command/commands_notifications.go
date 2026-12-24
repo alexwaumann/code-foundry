@@ -6,8 +6,6 @@ import (
 	"reflect"
 	"strconv"
 
-	"connectrpc.com/connect"
-
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 )
 
@@ -29,11 +27,11 @@ func soundVolume(ctx context.Context, b SettingsBackend, a Args) (int, error) {
 		}
 		return v, nil
 	}
-	res, err := b.Get(ctx, connect.NewRequest(&v1.GetSettingsRequest{}))
+	res, err := b.Get(ctx)
 	if err != nil {
 		return 0, fmt.Errorf("read %s: %w", keySoundVolume, err)
 	}
-	v, err := strconv.Atoi(res.Msg.GetSettings().GetValues()[keySoundVolume])
+	v, err := strconv.Atoi(res.GetValues()[keySoundVolume])
 	if err != nil {
 		return defaultSoundVolume, nil
 	}
@@ -45,7 +43,7 @@ func soundVolume(ctx context.Context, b SettingsBackend, a Args) (int, error) {
 // focus, the alert cooldown and the notifications.sound toggle. The settings page's Play
 // button runs it with the slider's value.
 func RegisterNotifications(r *Registry, b SettingsBackend, e Emitter) error {
-	return r.Register(Command{
+	return r.RegisterAll(needs(b, Command{
 		Name:        "notifications.test",
 		JSON:        reflect.TypeFor[EmitResult](),
 		Title:       "Notifications: Play Alert Sound",
@@ -65,5 +63,5 @@ func RegisterNotifications(r *Registry, b SettingsBackend, e Emitter) error {
 			}
 			return Result{Message: fmt.Sprintf("alert sound at %d%%: %s", v, res.Message()), JSON: res}, nil
 		},
-	})
+	})...)
 }

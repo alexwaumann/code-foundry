@@ -3,6 +3,7 @@ package command_test
 import (
 	"context"
 	"errors"
+	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
 	"slices"
 	"strings"
 	"testing"
@@ -55,8 +56,8 @@ func TestPullRequestTask(t *testing.T) {
 		setup func(*prThreadFixture)
 		// wantReq are the gh, project and gitops requests in call order; wantThread the
 		// thread requests (the prompt checked by prefix and contents, then cleared).
-		wantReq      []proto.Message
-		wantThread   []proto.Message
+		wantReq      []any
+		wantThread   []any
 		wantPrompt   string
 		wantInPrompt []string
 		// wantNotInPrompt must not be in the prompt.
@@ -73,8 +74,8 @@ func TestPullRequestTask(t *testing.T) {
 		{name: "checks: the head branch's worktree is reused, refreshed, with its state",
 			args:         args("o/r", "checks", "model", "claude-haiku-5-5[1m]", "effort", "low"),
 			setup:        addWorktree(&v1.Worktree{Path: "/wt/fix-it", Branch: "fix/it", Status: &v1.GitStatus{Behind: 2}}),
-			wantReq:      []proto.Message{detail("o/r", true), list},
-			wantThread:   []proto.Message{&v1.CreateThreadRequest{ProjectId: "r1", WorktreePath: "/wt/fix-it", Model: "claude-haiku-5-5[1m]", Effort: "low"}},
+			wantReq:      []any{detail("o/r", true), list},
+			wantThread:   []any{&v1.CreateThreadRequest{ProjectId: "r1", WorktreePath: "/wt/fix-it", Model: "claude-haiku-5-5[1m]", Effort: "low"}},
 			wantPrompt:   "Fix the failing checks on PR `o/r#7`, titled `Fix it`",
 			wantInPrompt: []string{"\nThe checkout is 2 commits behind its upstream.\n"},
 			wantMsg:      "Started thread s1 for PR #7",
@@ -82,8 +83,8 @@ func TestPullRequestTask(t *testing.T) {
 			wantFocus:    true},
 		{name: "conflicts: no worktree on the head, one is fetched and created",
 			args:       args("o/r", "conflicts"),
-			wantReq:    []proto.Message{detail("o/r", true), list, fetch("/src/r"), create("r1")},
-			wantThread: []proto.Message{&v1.CreateThreadRequest{ProjectId: "r1", WorktreePath: "/wt/fix/it"}},
+			wantReq:    []any{detail("o/r", true), list, fetch("/src/r"), create("r1")},
+			wantThread: []any{&v1.CreateThreadRequest{ProjectId: "r1", WorktreePath: "/wt/fix/it"}},
 			wantPrompt: "Resolve the merge conflicts on PR `o/r#7`",
 			wantMsg:    "Started thread s1 for PR #7",
 			wantJSON:   command.PRTaskResult{ThreadID: "s1", ProjectID: "r1", WorktreePath: "/wt/fix/it", CreatedWorktree: true},
@@ -91,9 +92,9 @@ func TestPullRequestTask(t *testing.T) {
 		{name: "not a project: cloned first, then the head's worktree is created in the clone",
 			args:       args("a/b", "behind", "focus", "false"),
 			setup:      func(f *prThreadFixture) { f.clone = &v1.Project{Id: "p-new", Path: "/cf/projects/a/b"} },
-			wantReq:    []proto.Message{detail("a/b", true), list, fetch("/cf/projects/a/b"), create("p-new")},
+			wantReq:    []any{detail("a/b", true), list, fetch("/cf/projects/a/b"), create("p-new")},
 			wantCloned: []string{"a/b"},
-			wantThread: []proto.Message{&v1.CreateThreadRequest{ProjectId: "p-new", WorktreePath: "/wt/fix/it"}},
+			wantThread: []any{&v1.CreateThreadRequest{ProjectId: "p-new", WorktreePath: "/wt/fix/it"}},
 			wantPrompt: "Bring the branch up to date with its base on PR `a/b#7`",
 			wantMsg:    "Cloned a/b and started thread s1 for PR #7",
 			wantJSON:   command.PRTaskResult{ThreadID: "s1", ProjectID: "p-new", WorktreePath: "/wt/fix/it", CreatedWorktree: true, Cloned: true}},
@@ -103,8 +104,8 @@ func TestPullRequestTask(t *testing.T) {
 				f.gh.Detail.PullRequest.RepoSlug = "o/r"
 				addWorktree(&v1.Worktree{Path: "/wt/fix-it", Branch: "fix/it"})(f)
 			},
-			wantReq:    []proto.Message{detail("old/r", true), list},
-			wantThread: []proto.Message{&v1.CreateThreadRequest{ProjectId: "r1", WorktreePath: "/wt/fix-it"}},
+			wantReq:    []any{detail("old/r", true), list},
+			wantThread: []any{&v1.CreateThreadRequest{ProjectId: "r1", WorktreePath: "/wt/fix-it"}},
 			wantPrompt: "Fix the failing checks on PR `o/r#7`",
 			wantMsg:    "Started thread s1 for PR #7",
 			wantJSON:   command.PRTaskResult{ThreadID: "s1", ProjectID: "r1", WorktreePath: "/wt/fix-it"},
@@ -115,9 +116,9 @@ func TestPullRequestTask(t *testing.T) {
 				f.gh.Detail.PullRequest.RepoSlug = "a/b"
 				f.clone = &v1.Project{Id: "p-new", Path: "/cf/projects/a/b", GithubSlug: "a/b"}
 			},
-			wantReq:    []proto.Message{detail("old/b", true), list, fetch("/cf/projects/a/b"), create("p-new")},
+			wantReq:    []any{detail("old/b", true), list, fetch("/cf/projects/a/b"), create("p-new")},
 			wantCloned: []string{"a/b"},
-			wantThread: []proto.Message{&v1.CreateThreadRequest{ProjectId: "p-new", WorktreePath: "/wt/fix/it"}},
+			wantThread: []any{&v1.CreateThreadRequest{ProjectId: "p-new", WorktreePath: "/wt/fix/it"}},
 			wantPrompt: "Bring the branch up to date with its base on PR `a/b#7`",
 			wantMsg:    "Cloned a/b and started thread s1 for PR #7",
 			wantJSON:   command.PRTaskResult{ThreadID: "s1", ProjectID: "p-new", WorktreePath: "/wt/fix/it", CreatedWorktree: true, Cloned: true}},
@@ -126,7 +127,7 @@ func TestPullRequestTask(t *testing.T) {
 			setup: func(f *prThreadFixture) {
 				f.project.Projects = append(f.project.Projects, &v1.Project{Id: "p-b", Name: "b", Path: "/src/b", OriginPath: "a/b.git"})
 			},
-			wantReq:  []proto.Message{detail("A/B", true), list},
+			wantReq:  []any{detail("A/B", true), list},
 			wantCode: connect.CodeFailedPrecondition, wantErrMsg: "project b looks like a clone of A/B (its origin is …/a/b.git) but its origin is not a github.com URL"},
 		{name: "not recognised: an origin naming GitHub's current name is refused too",
 			args: args("old/b", "review-request"),
@@ -134,25 +135,25 @@ func TestPullRequestTask(t *testing.T) {
 				f.gh.Detail.PullRequest.RepoSlug = "a/b"
 				f.project.Projects = append(f.project.Projects, &v1.Project{Id: "p-b", Path: "/src/b", OriginPath: "/git/a/b"})
 			},
-			wantReq:  []proto.Message{detail("old/b", false), list},
+			wantReq:  []any{detail("old/b", false), list},
 			wantCode: connect.CodeFailedPrecondition, wantErrMsg: "project /src/b looks like a clone of a/b"},
 		{name: "not a project: a failed clone keeps its code and starts nothing",
 			args: args("a/b", "checks"),
 			setup: func(f *prThreadFixture) {
 				f.cloneErr = connect.NewError(connect.CodeAlreadyExists, errors.New("destination exists"))
 			},
-			wantReq:    []proto.Message{detail("a/b", true), list},
+			wantReq:    []any{detail("a/b", true), list},
 			wantCloned: []string{"a/b"},
 			wantCode:   connect.CodeAlreadyExists, wantErrMsg: "clone a/b: destination exists"},
 		{name: "not a project: a fork's push task is refused before cloning",
 			args:     args("a/b", "conversations"),
 			setup:    fork,
-			wantReq:  []proto.Message{detail("a/b", true), list},
+			wantReq:  []any{detail("a/b", true), list},
 			wantCode: connect.CodeFailedPrecondition, wantErrMsg: "#7 comes from a fork and a/b is not a project yet: clone it (`code-foundry project clone a/b`)"},
 		{name: "not a project: a push task without a head branch is refused before cloning",
 			args:     args("a/b", "checks"),
 			setup:    func(f *prThreadFixture) { f.gh.Detail.PullRequest.HeadRef = "" },
-			wantReq:  []proto.Message{detail("a/b", true), list},
+			wantReq:  []any{detail("a/b", true), list},
 			wantCode: connect.CodeFailedPrecondition, wantErrMsg: "#7 has no head branch to check out: pass --worktree"},
 		{name: "not a project: a step failing after the clone says the clone stays",
 			args: args("a/b", "checks"),
@@ -160,7 +161,7 @@ func TestPullRequestTask(t *testing.T) {
 				f.clone = &v1.Project{Id: "p-new", Path: "/cf/projects/a/b"}
 				f.gitops.Err = connect.NewError(connect.CodeUnavailable, errors.New("network down"))
 			},
-			wantReq:    []proto.Message{detail("a/b", true), list, fetch("/cf/projects/a/b")},
+			wantReq:    []any{detail("a/b", true), list, fetch("/cf/projects/a/b")},
 			wantCloned: []string{"a/b"},
 			wantCode:   connect.CodeUnavailable,
 			wantErrMsg: "cloned a/b into /cf/projects/a/b, which stays a project: fetch origin/fix/it: network down"},
@@ -171,9 +172,9 @@ func TestPullRequestTask(t *testing.T) {
 				f.clone = &v1.Project{Id: "p-new", Path: "/cf/projects/a/b"}
 				f.thread.Err = connect.NewError(connect.CodeResourceExhausted, errors.New("too many threads"))
 			},
-			wantReq:    []proto.Message{detail("a/b", false), list},
+			wantReq:    []any{detail("a/b", false), list},
 			wantCloned: []string{"a/b"},
-			wantThread: []proto.Message{&v1.CreateThreadRequest{ProjectId: "p-new", WorktreePath: "/cf/projects/a/b"}},
+			wantThread: []any{&v1.CreateThreadRequest{ProjectId: "p-new", WorktreePath: "/cf/projects/a/b"}},
 			wantPrompt: "Review PR `a/b#7`",
 			wantCode:   connect.CodeResourceExhausted,
 			wantErrMsg: "cloned a/b into /cf/projects/a/b, which stays a project: start thread: too many threads"},
@@ -185,9 +186,9 @@ func TestPullRequestTask(t *testing.T) {
 					{Path: "/cf/projects/a/b", Branch: "main", IsMain: true},
 				}}
 			},
-			wantReq:      []proto.Message{detail("a/b", false), list},
+			wantReq:      []any{detail("a/b", false), list},
 			wantCloned:   []string{"a/b"},
-			wantThread:   []proto.Message{&v1.CreateThreadRequest{ProjectId: "p-new", WorktreePath: "/cf/projects/a/b"}, review("s1", "a/b", "c0ffee")},
+			wantThread:   []any{&v1.CreateThreadRequest{ProjectId: "p-new", WorktreePath: "/cf/projects/a/b"}, review("s1", "a/b", "c0ffee")},
 			wantPrompt:   "Review PR `a/b#7`",
 			wantInPrompt: []string{"This checkout is not on the PR's branch; do not switch it.", "`git fetch origin pull/7/head`"},
 			wantMsg:      "Cloned a/b and started thread s1 for PR #7",
@@ -196,8 +197,8 @@ func TestPullRequestTask(t *testing.T) {
 		{name: "clone=false: not a project, a review-request starts with no project, nothing cloned, still linked as a review",
 			args:         args("a/b", "review-request", "clone", "false"),
 			setup:        func(f *prThreadFixture) { f.gh.Detail.PullRequest.HeadSha = "beef01" },
-			wantReq:      []proto.Message{detail("a/b", false), list},
-			wantThread:   []proto.Message{&v1.CreateThreadRequest{NoProject: true}, review("s1", "a/b", "beef01")},
+			wantReq:      []any{detail("a/b", false), list},
+			wantThread:   []any{&v1.CreateThreadRequest{NoProject: true}, review("s1", "a/b", "beef01")},
 			wantPrompt:   "Review PR `a/b#7`",
 			wantInPrompt: []string{"There is no checkout of the repository here; do not clone it.", "ref=refs/pull/7/head"},
 			wantMsg:      "Started thread s1 for PR #7 with no project (no project is a clone of a/b)",
@@ -206,19 +207,19 @@ func TestPullRequestTask(t *testing.T) {
 		{name: "clone=false: with a clone it changes nothing, the head gets its worktree",
 			args:       args("o/r", "review-request", "clone", "false", "focus", "false"),
 			setup:      func(f *prThreadFixture) { f.gh.Detail.PullRequest.HeadSha = "beef01" },
-			wantReq:    []proto.Message{detail("o/r", false), list, fetch("/src/r"), create("r1")},
-			wantThread: []proto.Message{&v1.CreateThreadRequest{ProjectId: "r1", WorktreePath: "/wt/fix/it"}, review("s1", "o/r", "beef01")},
+			wantReq:    []any{detail("o/r", false), list, fetch("/src/r"), create("r1")},
+			wantThread: []any{&v1.CreateThreadRequest{ProjectId: "r1", WorktreePath: "/wt/fix/it"}, review("s1", "o/r", "beef01")},
 			wantPrompt: "Review PR `o/r#7`",
 			wantMsg:    "Started thread s1 for PR #7",
 			wantJSON:   command.PRTaskResult{ThreadID: "s1", ProjectID: "r1", WorktreePath: "/wt/fix/it", CreatedWorktree: true, ReviewHeadSHA: "beef01"}},
 		{name: "clone=false: refused for a push task, before the read", args: args("a/b", "checks", "clone", "false"),
-			wantReq: []proto.Message{}, wantErr: command.ErrInvalidArgs, wantErrMsg: "--clone=false is for review-request"},
+			wantReq: []any{}, wantErr: command.ErrInvalidArgs, wantErrMsg: "--clone=false is for review-request"},
 		{name: "clone=false and thread together", args: args("o/r", "review-request", "thread", "s-lead0000001", "clone", "false"),
-			wantReq: []proto.Message{}, wantErr: command.ErrInvalidArgs, wantErrMsg: "clone is for a new thread"},
+			wantReq: []any{}, wantErr: command.ErrInvalidArgs, wantErrMsg: "clone is for a new thread"},
 		{name: "fork: a push task without the head checked out is refused, as fix.findings",
 			args:     args("o/r", "review"),
 			setup:    fork,
-			wantReq:  []proto.Message{detail("o/r", true), list},
+			wantReq:  []any{detail("o/r", true), list},
 			wantCode: connect.CodeFailedPrecondition, wantErrMsg: "`gh pr checkout 7`"},
 		{name: "fork: a push task runs where the head is checked out",
 			args: args("o/r", "review"),
@@ -226,8 +227,8 @@ func TestPullRequestTask(t *testing.T) {
 				fork(f)
 				addWorktree(&v1.Worktree{Path: "/wt/pr-7", Branch: "pr-7", Head: "c0ffee"})(f)
 			},
-			wantReq:      []proto.Message{detail("o/r", true), list},
-			wantThread:   []proto.Message{&v1.CreateThreadRequest{ProjectId: "r1", WorktreePath: "/wt/pr-7"}},
+			wantReq:      []any{detail("o/r", true), list},
+			wantThread:   []any{&v1.CreateThreadRequest{ProjectId: "r1", WorktreePath: "/wt/pr-7"}},
 			wantPrompt:   "Address the requested changes on PR `o/r#7`",
 			wantInPrompt: []string{"on the contributor's fork (for example with `gh pr checkout 7 --repo o/r`)"},
 			wantMsg:      "Started thread s1 for PR #7",
@@ -236,8 +237,8 @@ func TestPullRequestTask(t *testing.T) {
 		{name: "review-request: a fork without a worktree runs off the head in the main worktree, not refreshed",
 			args:         args("o/r", "review-request"),
 			setup:        fork,
-			wantReq:      []proto.Message{detail("o/r", false), list},
-			wantThread:   []proto.Message{&v1.CreateThreadRequest{ProjectId: "r1", WorktreePath: "/src/r"}, review("s1", "o/r", "c0ffee")},
+			wantReq:      []any{detail("o/r", false), list},
+			wantThread:   []any{&v1.CreateThreadRequest{ProjectId: "r1", WorktreePath: "/src/r"}, review("s1", "o/r", "c0ffee")},
 			wantPrompt:   "Review PR `o/r#7`",
 			wantInPrompt: []string{"This checkout is not on the PR's branch; do not switch it.", "`git fetch origin pull/7/head`"},
 			wantMsg:      "Started thread s1 for PR #7",
@@ -246,8 +247,8 @@ func TestPullRequestTask(t *testing.T) {
 		{name: "review-request: a same-repository head gets its worktree, and the thread the pull request as a review of the head",
 			args:         args("o/r", "review-request"),
 			setup:        func(f *prThreadFixture) { f.gh.Detail.PullRequest.HeadSha = "beef01" },
-			wantReq:      []proto.Message{detail("o/r", false), list, fetch("/src/r"), create("r1")},
-			wantThread:   []proto.Message{&v1.CreateThreadRequest{ProjectId: "r1", WorktreePath: "/wt/fix/it"}, review("s1", "o/r", "beef01")},
+			wantReq:      []any{detail("o/r", false), list, fetch("/src/r"), create("r1")},
+			wantThread:   []any{&v1.CreateThreadRequest{ProjectId: "r1", WorktreePath: "/wt/fix/it"}, review("s1", "o/r", "beef01")},
 			wantPrompt:   "Review PR `o/r#7`",
 			wantInPrompt: []string{"This checkout is on the PR's branch"},
 			wantMsg:      "Started thread s1 for PR #7",
@@ -259,8 +260,8 @@ func TestPullRequestTask(t *testing.T) {
 				f.gh.Detail.PullRequest.HeadSha = "beef01"
 				f.thread.LinkErr = connect.NewError(connect.CodeUnavailable, errors.New("database is locked"))
 			},
-			wantReq:    []proto.Message{detail("o/r", false), list},
-			wantThread: []proto.Message{&v1.CreateThreadRequest{WorktreePath: "/wt/topic"}, review("s1", "o/r", "beef01")},
+			wantReq:    []any{detail("o/r", false), list},
+			wantThread: []any{&v1.CreateThreadRequest{WorktreePath: "/wt/topic"}, review("s1", "o/r", "beef01")},
 			wantPrompt: "Review PR `o/r#7`",
 			wantMsg:    "Started thread s1 for PR #7\ncould not link o/r#7 to thread s1 as a review: database is locked",
 			wantJSON:   command.PRTaskResult{ThreadID: "s1", WorktreePath: "/wt/topic", ReviewLinkError: "database is locked"},
@@ -271,8 +272,8 @@ func TestPullRequestTask(t *testing.T) {
 			setup: func(f *prThreadFixture) {
 				f.thread.Others, f.thread.SentOrdinal = []*v1.Thread{{Id: "s-lead0000001", Name: "Lead"}}, 12
 			},
-			wantReq: []proto.Message{detail("o/r", true)},
-			wantThread: []proto.Message{
+			wantReq: []any{detail("o/r", true)},
+			wantThread: []any{
 				&v1.GetThreadRequest{Id: "s-lead0000001"},
 				&v1.PullRequestOwnerRequest{Id: "s-lead0000001", RepoSlugs: []string{"o/r"}, Number: 7},
 				&v1.SendThreadMessageRequest{ThreadId: "s-lead0000001"},
@@ -292,8 +293,8 @@ func TestPullRequestTask(t *testing.T) {
 					Condition: v1.ThreadSubscriptionCondition_THREAD_SUBSCRIPTION_CONDITION_SETTLED,
 				}}
 			},
-			wantReq: []proto.Message{detail("o/r", false)},
-			wantThread: []proto.Message{
+			wantReq: []any{detail("o/r", false)},
+			wantThread: []any{
 				&v1.GetThreadRequest{Id: "s-other000001"},
 				&v1.PullRequestOwnerRequest{Id: "s-other000001", RepoSlugs: []string{"o/r"}, Number: 7},
 				&v1.SendThreadMessageRequest{ThreadId: "s-other000001", ByThreadId: "s-lead0000001", Reply: v1.ReplyMark_REPLY_MARK_NONE},
@@ -310,8 +311,8 @@ func TestPullRequestTask(t *testing.T) {
 				f.gh.Detail.PullRequest.HeadSha = "bbbbbbb2222222222"
 				f.thread.Others = []*v1.Thread{reviewer("s-rev00000001", "aaaaaaa1111111111")}
 			},
-			wantReq: []proto.Message{detail("o/r", false)},
-			wantThread: []proto.Message{
+			wantReq: []any{detail("o/r", false)},
+			wantThread: []any{
 				&v1.GetThreadRequest{Id: "s-rev00000001"},
 				&v1.PullRequestOwnerRequest{Id: "s-rev00000001", RepoSlugs: []string{"o/r"}, Number: 7},
 				&v1.SendThreadMessageRequest{ThreadId: "s-rev00000001"},
@@ -333,8 +334,8 @@ func TestPullRequestTask(t *testing.T) {
 				f.gh.Detail.PullRequest.HeadSha = "AAAAAAA1111111111"
 				f.thread.Others = []*v1.Thread{reviewer("s-rev00000001", "aaaaaaa1111111111")}
 			},
-			wantReq: []proto.Message{detail("o/r", false)},
-			wantThread: []proto.Message{
+			wantReq: []any{detail("o/r", false)},
+			wantThread: []any{
 				&v1.GetThreadRequest{Id: "s-rev00000001"},
 				&v1.PullRequestOwnerRequest{Id: "s-rev00000001", RepoSlugs: []string{"o/r"}, Number: 7},
 				&v1.SendThreadMessageRequest{ThreadId: "s-rev00000001"},
@@ -353,8 +354,8 @@ func TestPullRequestTask(t *testing.T) {
 					Role: v1.LinkedPullRequestRole_LINKED_PULL_REQUEST_ROLE_REVIEW, ReviewHeadSha: "ccc"})
 				f.thread.Others = []*v1.Thread{r}
 			},
-			wantReq: []proto.Message{detail("o/r", false)},
-			wantThread: []proto.Message{
+			wantReq: []any{detail("o/r", false)},
+			wantThread: []any{
 				&v1.GetThreadRequest{Id: "s-rev00000001"},
 				&v1.PullRequestOwnerRequest{Id: "s-rev00000001", RepoSlugs: []string{"o/r"}, Number: 7},
 				&v1.SendThreadMessageRequest{ThreadId: "s-rev00000001"},
@@ -371,8 +372,8 @@ func TestPullRequestTask(t *testing.T) {
 				f.thread.Others = []*v1.Thread{reviewer("s-rev00000001", "aaaaaaa1111111111")}
 				f.thread.SendErrs = map[string]error{"s-rev00000001": connect.NewError(connect.CodeFailedPrecondition, errors.New("thread is starting"))}
 			},
-			wantReq: []proto.Message{detail("o/r", false)},
-			wantThread: []proto.Message{
+			wantReq: []any{detail("o/r", false)},
+			wantThread: []any{
 				&v1.GetThreadRequest{Id: "s-rev00000001"},
 				&v1.PullRequestOwnerRequest{Id: "s-rev00000001", RepoSlugs: []string{"o/r"}, Number: 7},
 				&v1.SendThreadMessageRequest{ThreadId: "s-rev00000001"},
@@ -389,8 +390,8 @@ func TestPullRequestTask(t *testing.T) {
 				f.thread.Others = []*v1.Thread{lead, reviewer("s-kid00000001", "aaaaaaa1111111111")}
 				f.thread.Owners, f.thread.SentOrdinal = map[string]string{"s-lead0000001": "s-kid00000001"}, 5
 			},
-			wantReq: []proto.Message{detail("o/r", false)},
-			wantThread: []proto.Message{
+			wantReq: []any{detail("o/r", false)},
+			wantThread: []any{
 				&v1.GetThreadRequest{Id: "s-lead0000001"},
 				&v1.PullRequestOwnerRequest{Id: "s-lead0000001", RepoSlugs: []string{"o/r"}, Number: 7},
 				&v1.GetThreadRequest{Id: "s-kid00000001"},
@@ -410,8 +411,8 @@ func TestPullRequestTask(t *testing.T) {
 			wantJSON:     command.PRTaskResult{ThreadID: "s-kid00000001", ViaThreadID: "s-lead0000001", Sent: true, Ordinal: 5, ReviewHeadSHA: "bbbbbbb2222222222", ReviewedSince: "aaaaaaa1111111111"}},
 		{name: "thread: without an ordinal there is no wait hint",
 			args:       args("o/r", "checks", "thread", "s-lead0000001"),
-			wantReq:    []proto.Message{detail("o/r", true)},
-			wantThread: []proto.Message{&v1.GetThreadRequest{Id: "s-lead0000001"}, &v1.PullRequestOwnerRequest{Id: "s-lead0000001", RepoSlugs: []string{"o/r"}, Number: 7}, &v1.SendThreadMessageRequest{ThreadId: "s-lead0000001"}},
+			wantReq:    []any{detail("o/r", true)},
+			wantThread: []any{&v1.GetThreadRequest{Id: "s-lead0000001"}, &v1.PullRequestOwnerRequest{Id: "s-lead0000001", RepoSlugs: []string{"o/r"}, Number: 7}, &v1.SendThreadMessageRequest{ThreadId: "s-lead0000001"}},
 			wantPrompt: "Follow-up task: fix the failing checks on PR `o/r#7`",
 			wantMsg:    "Sent to s-lead0000001",
 			wantJSON:   command.PRTaskResult{ThreadID: "s-lead0000001", Sent: true}},
@@ -422,8 +423,8 @@ func TestPullRequestTask(t *testing.T) {
 				f.thread.Others = []*v1.Thread{{Id: "s-lead0000001", Name: "Lead"}, {Id: "s-kid00000001", Name: "Kid"}}
 				f.thread.Owners, f.thread.SentOrdinal = map[string]string{"s-lead0000001": "s-kid00000001"}, 4
 			},
-			wantReq: []proto.Message{detail("o/r", true)},
-			wantThread: []proto.Message{
+			wantReq: []any{detail("o/r", true)},
+			wantThread: []any{
 				&v1.GetThreadRequest{Id: "s-lead0000001"},
 				&v1.PullRequestOwnerRequest{Id: "s-lead0000001", RepoSlugs: []string{"o/r"}, Number: 7},
 				&v1.GetThreadRequest{Id: "s-kid00000001"},
@@ -447,8 +448,8 @@ func TestPullRequestTask(t *testing.T) {
 			setup: func(f *prThreadFixture) {
 				f.thread.Owners, f.thread.SentOrdinal = map[string]string{"s-lead0000001": "s-kid00000001"}, 6
 			},
-			wantReq: []proto.Message{detail("o/r", false)},
-			wantThread: []proto.Message{
+			wantReq: []any{detail("o/r", false)},
+			wantThread: []any{
 				&v1.GetThreadRequest{Id: "s-lead0000001"},
 				&v1.PullRequestOwnerRequest{Id: "s-lead0000001", RepoSlugs: []string{"o/r"}, Number: 7},
 				&v1.GetThreadRequest{Id: "s-kid00000001"},
@@ -472,8 +473,8 @@ func TestPullRequestTask(t *testing.T) {
 			setup: func(f *prThreadFixture) {
 				f.thread.Owners = map[string]string{"s-lead0000001": "s-kid00000001"}
 			},
-			wantReq: []proto.Message{detail("o/r", true)},
-			wantThread: []proto.Message{
+			wantReq: []any{detail("o/r", true)},
+			wantThread: []any{
 				&v1.GetThreadRequest{Id: "s-lead0000001"},
 				&v1.PullRequestOwnerRequest{Id: "s-lead0000001", RepoSlugs: []string{"o/r"}, Number: 7},
 				&v1.GetThreadRequest{Id: "s-kid00000001"},
@@ -493,8 +494,8 @@ func TestPullRequestTask(t *testing.T) {
 				f.thread.Owners = map[string]string{"s-lead0000001": "s-kid00000001"}
 				f.thread.GetErrs = map[string]error{"s-kid00000001": connect.NewError(connect.CodeNotFound, errors.New("no thread"))}
 			},
-			wantReq: []proto.Message{detail("o/r", true)},
-			wantThread: []proto.Message{
+			wantReq: []any{detail("o/r", true)},
+			wantThread: []any{
 				&v1.GetThreadRequest{Id: "s-lead0000001"},
 				&v1.PullRequestOwnerRequest{Id: "s-lead0000001", RepoSlugs: []string{"o/r"}, Number: 7},
 				&v1.GetThreadRequest{Id: "s-kid00000001"},
@@ -509,8 +510,8 @@ func TestPullRequestTask(t *testing.T) {
 				f.thread.Owners = map[string]string{"s-lead0000001": "s-kid00000001"}
 				f.thread.SendErrs = map[string]error{"s-kid00000001": removedErr(t, &v1.RemovedThread{Id: "s-kid00000001"})}
 			},
-			wantReq: []proto.Message{detail("o/r", true)},
-			wantThread: []proto.Message{
+			wantReq: []any{detail("o/r", true)},
+			wantThread: []any{
 				&v1.GetThreadRequest{Id: "s-lead0000001"},
 				&v1.PullRequestOwnerRequest{Id: "s-lead0000001", RepoSlugs: []string{"o/r"}, Number: 7},
 				&v1.GetThreadRequest{Id: "s-kid00000001"},
@@ -530,8 +531,8 @@ func TestPullRequestTask(t *testing.T) {
 				f.thread.Owners, f.thread.Existed = map[string]string{"s-lead0000001": "s-kid00000001"}, true
 				f.thread.SendErrs = map[string]error{"s-kid00000001": removedErr(t, &v1.RemovedThread{Id: "s-kid00000001"})}
 			},
-			wantReq: []proto.Message{detail("o/r", true)},
-			wantThread: []proto.Message{
+			wantReq: []any{detail("o/r", true)},
+			wantThread: []any{
 				&v1.GetThreadRequest{Id: "s-lead0000001"},
 				&v1.PullRequestOwnerRequest{Id: "s-lead0000001", RepoSlugs: []string{"o/r"}, Number: 7},
 				&v1.GetThreadRequest{Id: "s-kid00000001"},
@@ -552,8 +553,8 @@ func TestPullRequestTask(t *testing.T) {
 				f.thread.Owners, f.thread.SentOrdinal = map[string]string{"s-lead0000001": "s-kid00000001"}, 4
 				f.thread.SubscribeErr = connect.NewError(connect.CodeFailedPrecondition, errors.New("failed precondition: thread s-lead0000001 is archived; unarchive it to subscribe it"))
 			},
-			wantReq: []proto.Message{detail("o/r", true)},
-			wantThread: []proto.Message{
+			wantReq: []any{detail("o/r", true)},
+			wantThread: []any{
 				&v1.GetThreadRequest{Id: "s-lead0000001"},
 				&v1.PullRequestOwnerRequest{Id: "s-lead0000001", RepoSlugs: []string{"o/r"}, Number: 7},
 				&v1.GetThreadRequest{Id: "s-kid00000001"},
@@ -575,8 +576,8 @@ func TestPullRequestTask(t *testing.T) {
 				f.thread.Owners, f.thread.SentOrdinal = map[string]string{"s-lead0000001": "s-kid00000001"}, 4
 				f.thread.SubscribeErrAfter = connect.NewError(connect.CodeFailedPrecondition, errors.New("thread s-lead0000001 is archived"))
 			},
-			wantReq: []proto.Message{detail("o/r", true)},
-			wantThread: []proto.Message{
+			wantReq: []any{detail("o/r", true)},
+			wantThread: []any{
 				&v1.GetThreadRequest{Id: "s-lead0000001"},
 				&v1.PullRequestOwnerRequest{Id: "s-lead0000001", RepoSlugs: []string{"o/r"}, Number: 7},
 				&v1.GetThreadRequest{Id: "s-kid00000001"},
@@ -599,7 +600,7 @@ func TestPullRequestTask(t *testing.T) {
 			setup: func(f *prThreadFixture) {
 				f.gh.Detail.PullRequest.RepoSlug = "o/r"
 			},
-			wantThread: []proto.Message{
+			wantThread: []any{
 				&v1.GetThreadRequest{Id: "s-lead0000001"},
 				&v1.PullRequestOwnerRequest{Id: "s-lead0000001", RepoSlugs: []string{"o/old", "o/r"}, Number: 7},
 				&v1.SendThreadMessageRequest{ThreadId: "s-lead0000001"},
@@ -612,22 +613,22 @@ func TestPullRequestTask(t *testing.T) {
 			setup: func(f *prThreadFixture) {
 				f.thread.Err = connect.NewError(connect.CodeNotFound, errors.New("no thread s-gone"))
 			},
-			wantReq:    []proto.Message{detail("o/r", true)},
-			wantThread: []proto.Message{&v1.GetThreadRequest{Id: "s-gone"}},
+			wantReq:    []any{detail("o/r", true)},
+			wantThread: []any{&v1.GetThreadRequest{Id: "s-gone"}},
 			wantCode:   connect.CodeNotFound, wantErrMsg: "find thread s-gone: no thread s-gone"},
 		{name: "thread: a removed thread says so and exits 1, as thread.send",
 			args: args("o/r", "checks", "thread", "s-gone0000001"),
 			setup: func(f *prThreadFixture) {
 				f.thread.Err = removedErr(t, &v1.RemovedThread{Id: "s-gone0000001", Name: "Gone"})
 			},
-			wantReq:    []proto.Message{detail("o/r", true)},
-			wantThread: []proto.Message{&v1.GetThreadRequest{Id: "s-gone0000001"}},
+			wantReq:    []any{detail("o/r", true)},
+			wantThread: []any{&v1.GetThreadRequest{Id: "s-gone0000001"}},
 			wantMsg:    "thread Gone (s-gone0000001) was removed\nno report\ncost: $0.00",
 			wantExit:   1},
 		{name: "worktree: used as is, even for a repository that is no project, nothing cloned",
 			args:       args("a/b", "checks", "worktree", "/some/where/"),
-			wantReq:    []proto.Message{detail("a/b", true), list},
-			wantThread: []proto.Message{&v1.CreateThreadRequest{WorktreePath: "/some/where"}},
+			wantReq:    []any{detail("a/b", true), list},
+			wantThread: []any{&v1.CreateThreadRequest{WorktreePath: "/some/where"}},
 			wantPrompt: "Fix the failing checks on PR `a/b#7`",
 			wantMsg:    "Started thread s1 for PR #7",
 			wantJSON:   command.PRTaskResult{ThreadID: "s1", WorktreePath: "/some/where"},
@@ -637,8 +638,8 @@ func TestPullRequestTask(t *testing.T) {
 			setup: func(f *prThreadFixture) {
 				f.project.Err = connect.NewError(connect.CodeUnavailable, errors.New("busy"))
 			},
-			wantReq:      []proto.Message{detail("o/r", false), list},
-			wantThread:   []proto.Message{&v1.CreateThreadRequest{WorktreePath: "/wt/topic"}, review("s1", "o/r", "")},
+			wantReq:      []any{detail("o/r", false), list},
+			wantThread:   []any{&v1.CreateThreadRequest{WorktreePath: "/wt/topic"}, review("s1", "o/r", "")},
 			wantPrompt:   "Review PR `o/r#7`",
 			wantInPrompt: []string{"This checkout is not on the PR's branch; do not switch it."},
 			wantMsg:      "Started thread s1 for PR #7",
@@ -647,24 +648,24 @@ func TestPullRequestTask(t *testing.T) {
 		{name: "worktree: a review in a registered worktree on the head reads it there",
 			args:         args("o/r", "review-request", "worktree", "/wt/fix-it"),
 			setup:        addWorktree(&v1.Worktree{Path: "/wt/fix-it", Branch: "fix/it"}),
-			wantReq:      []proto.Message{detail("o/r", false), list},
-			wantThread:   []proto.Message{&v1.CreateThreadRequest{WorktreePath: "/wt/fix-it"}, review("s1", "o/r", "")},
+			wantReq:      []any{detail("o/r", false), list},
+			wantThread:   []any{&v1.CreateThreadRequest{WorktreePath: "/wt/fix-it"}, review("s1", "o/r", "")},
 			wantPrompt:   "Review PR `o/r#7`",
 			wantInPrompt: []string{"This checkout is on the PR's branch"},
 			wantMsg:      "Started thread s1 for PR #7",
 			wantJSON:     command.PRTaskResult{ThreadID: "s1", WorktreePath: "/wt/fix-it"},
 			wantFocus:    true},
 		{name: "worktree and thread together, refused before the read", args: args("o/r", "checks", "thread", "s-lead0000001", "worktree", "/wt/topic"),
-			wantReq: []proto.Message{}, wantErr: command.ErrInvalidArgs, wantErrMsg: "worktree is for a new thread"},
+			wantReq: []any{}, wantErr: command.ErrInvalidArgs, wantErrMsg: "worktree is for a new thread"},
 		{name: "model and thread together", args: args("o/r", "checks", "thread", "s-lead0000001", "model", "claude-haiku-5-5[1m]"),
-			wantReq: []proto.Message{}, wantErr: command.ErrInvalidArgs, wantErrMsg: "model is for a new thread"},
+			wantReq: []any{}, wantErr: command.ErrInvalidArgs, wantErrMsg: "model is for a new thread"},
 		{name: "effort and thread together", args: args("o/r", "checks", "thread", "s-lead0000001", "effort", "low"),
-			wantReq: []proto.Message{}, wantErr: command.ErrInvalidArgs, wantErrMsg: "effort is for a new thread"},
+			wantReq: []any{}, wantErr: command.ErrInvalidArgs, wantErrMsg: "effort is for a new thread"},
 		{name: "focus and thread together", args: args("o/r", "review-request", "thread", "s-lead0000001", "focus", "false"),
-			wantReq: []proto.Message{}, wantErr: command.ErrInvalidArgs, wantErrMsg: "focus is for a new thread"},
-		{name: "an unknown kind", args: args("o/r", "rebase"), wantReq: []proto.Message{}, wantErr: command.ErrInvalidArgs},
+			wantReq: []any{}, wantErr: command.ErrInvalidArgs, wantErrMsg: "focus is for a new thread"},
+		{name: "an unknown kind", args: args("o/r", "rebase"), wantReq: []any{}, wantErr: command.ErrInvalidArgs},
 		{name: "a bad number", args: map[string]string{"repo": "o/r", "number": "0", "kind": "checks"},
-			wantReq: []proto.Message{}, wantErr: command.ErrInvalidArgs},
+			wantReq: []any{}, wantErr: command.ErrInvalidArgs},
 		{name: "a failed read keeps its code",
 			args: args("o/r", "checks"),
 			setup: func(f *prThreadFixture) {
@@ -676,7 +677,7 @@ func TestPullRequestTask(t *testing.T) {
 			setup: func(f *prThreadFixture) {
 				f.project.Err = connect.NewError(connect.CodeUnavailable, errors.New("busy"))
 			},
-			wantReq:  []proto.Message{detail("o/r", true), list},
+			wantReq:  []any{detail("o/r", true), list},
 			wantCode: connect.CodeUnavailable, wantErrMsg: "list projects: busy"},
 	}
 	for _, tt := range tests {
@@ -692,7 +693,7 @@ func TestPullRequestTask(t *testing.T) {
 					t.Fatalf("requests = %v, want %v", got, tt.wantReq)
 				}
 				for i := range got {
-					if !proto.Equal(got[i], tt.wantReq[i]) {
+					if !commandtest.Equal(got[i], tt.wantReq[i]) {
 						t.Errorf("request %d = %v, want %v", i, got[i], tt.wantReq[i])
 					}
 				}
@@ -705,16 +706,17 @@ func TestPullRequestTask(t *testing.T) {
 				t.Fatalf("thread requests = %v, want %v", threadReqs, tt.wantThread)
 			}
 			for i, req := range threadReqs {
-				req = proto.Clone(req)
 				var (
 					prompt    string
 					hasPrompt = true
 				)
 				switch m := req.(type) {
 				case *v1.CreateThreadRequest:
-					prompt, m.InitialPrompt = m.GetInitialPrompt(), ""
+					m = proto.CloneOf(m)
+					prompt, m.InitialPrompt, req = m.GetInitialPrompt(), "", m
 				case *v1.SendThreadMessageRequest:
-					prompt, m.Text = m.GetText(), ""
+					m = proto.CloneOf(m)
+					prompt, m.Text, req = m.GetText(), "", m
 				default:
 					hasPrompt = false
 				}
@@ -733,7 +735,7 @@ func TestPullRequestTask(t *testing.T) {
 						}
 					}
 				}
-				if !proto.Equal(req, tt.wantThread[i]) {
+				if !commandtest.Equal(req, tt.wantThread[i]) {
 					t.Errorf("thread request %d = %v, want %v", i, req, tt.wantThread[i])
 				}
 			}

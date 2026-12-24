@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { CF, invocations, mockPost, openApp, resetMock, row, threadPrompt, threadsOpenAsTabs, writes } from "./fixtures";
 import { openShellApp, paneNode, paneOf, rowNode, seedLayout, threadTab } from "./shell";
-import { attachStreams, createShell, inPrompt, inXterm, keyboardIn, openQuick, openSurfaceUnfocused, quickGoneAsDaemon, quickHost, tabHost, terminalTab, terminalTabs } from "./shell-terminals";
+import { attachStreams, inPrompt, inXterm, keyboardIn, newShellAsThread, openQuick, quickGoneAsDaemon, quickHost, tabHost, terminalTab, terminalTabs } from "./shell-terminals";
 
 /**
  * Terminal tabs and the quick terminal from the keyboard: where cmd+j, cmd+t, cmd+w, the palette and
@@ -201,8 +201,7 @@ test("a shell this window did not start does not take the keyboard from the term
   await page.keyboard.type("ec");
   // A shell of s-1 its model started (`code-foundry terminal new` from the thread): its tab opens
   // without the focus, in the pane that holds s-1's terminals.
-  const other = await createShell({ kind: "shell", thread: "s-1", project: "repo-cf", worktree: CF }, CF);
-  await openSurfaceUnfocused({ kind: "terminal", thread: "s-1", params: { terminal: other } });
+  const other = await newShellAsThread("s-1");
   await expect(paneOf(page, "p-2").locator('[data-testid="shell-tab"][data-kind="terminal"]')).toHaveCount(2);
   // The tab being typed in stays shown and keeps the keys.
   await expect(tabHost(page)).toHaveAttribute("data-terminal-id", "t-s1-shell");

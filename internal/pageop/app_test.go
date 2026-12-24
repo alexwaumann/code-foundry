@@ -41,8 +41,16 @@ func fill[T any, M interface {
 	*T
 	proto.Message
 }](f *filled, name string) (*connect.Response[T], error) {
+	return connect.NewResponse(filledOne[T, M](f, name)), nil
+}
+
+// filledOne is fill for a method that is no RPC.
+func filledOne[T any, M interface {
+	*T
+	proto.Message
+}](f *filled, name string) *T {
 	f.count(name)
-	return connect.NewResponse((*T)(plugintest.Fill(M(new(T)), f.n))), nil
+	return plugintest.Fill(M(new(T)), f.n)
 }
 
 func (f *filled) count(name string) {
@@ -67,8 +75,8 @@ type filledSettings struct {
 	*filled
 }
 
-func (s filledSettings) Get(context.Context, *connect.Request[v1.GetSettingsRequest]) (*connect.Response[v1.GetSettingsResponse], error) {
-	return fill[v1.GetSettingsResponse](s.filled, "settings")
+func (s filledSettings) Get(context.Context) (*v1.SettingsSnapshot, error) {
+	return filledOne[v1.SettingsSnapshot](s.filled, "settings"), nil
 }
 
 func (s filledSettings) GetSchema(context.Context, *connect.Request[v1.GetSettingsSchemaRequest]) (*connect.Response[v1.GetSettingsSchemaResponse], error) {
@@ -88,13 +96,10 @@ func (u filledUpdate) Get(context.Context, *connect.Request[v1.GetUpdateStatusRe
 	return fill[v1.GetUpdateStatusResponse](u.filled, "update")
 }
 
-type filledNotification struct {
-	codefoundryv1connect.UnimplementedNotificationServiceHandler
-	*filled
-}
+type filledNotification struct{ *filled }
 
-func (n filledNotification) List(context.Context, *connect.Request[v1.ListNotificationsRequest]) (*connect.Response[v1.ListNotificationsResponse], error) {
-	return fill[v1.ListNotificationsResponse](n.filled, "notifications")
+func (n filledNotification) List(bool) (*v1.NotificationSnapshot, []*v1.Notification) {
+	return filledOne[v1.NotificationSnapshot](n.filled, "notifications"), []*v1.Notification{plugintest.Fill(&v1.Notification{}, n.n)}
 }
 
 type filledSkill struct {

@@ -71,11 +71,10 @@ func shellWindowTerminalCommands(r *Registry, d TerminalDeps, idArg ArgSpec, qui
 				if err != nil {
 					return Result{}, fmt.Errorf("terminal.new-free: home directory: %w", err)
 				}
-				res, err := d.Terminal.Create(ctx, connect.NewRequest(&v1.CreateTerminalRequest{Argv: argv, Cwd: home, Labels: termlabel.Free()}))
+				t, err := d.Terminal.Create(ctx, CreateTerminalParams{Argv: argv, Cwd: home, Labels: termlabel.Free()})
 				if err != nil {
 					return Result{}, err
 				}
-				t := res.Msg.GetTerminal()
 				msg := "created terminal " + t.GetId() + " in " + home
 				tab, err := openTerminalTab(ctx, d.Layout, c, "", t.GetId(), a.String("pane"), c.FromUser())
 				if err != nil {
@@ -119,14 +118,13 @@ func shellWindowTerminalCommands(r *Registry, d TerminalDeps, idArg ArgSpec, qui
 					return Result{}, err
 				}
 				labels[termlabel.Replaces] = old.GetId()
-				res, err := d.Terminal.Create(ctx, connect.NewRequest(&v1.CreateTerminalRequest{
+				t, err := d.Terminal.Create(ctx, CreateTerminalParams{
 					Argv: old.GetArgv(), Cwd: cwd, Labels: labels, Cols: old.GetCols(), Rows: old.GetRows(),
-				}))
+				})
 				if err != nil {
 					return Result{}, err
 				}
-				t := res.Msg.GetTerminal()
-				if _, err := d.Terminal.Close(ctx, connect.NewRequest(&v1.CloseTerminalRequest{Id: old.GetId()})); err != nil &&
+				if err := d.Terminal.Close(ctx, old.GetId()); err != nil &&
 					connect.CodeOf(err) != connect.CodeNotFound {
 					return Result{}, fmt.Errorf("started terminal %s in %s, but could not close %s: %w", t.GetId(), cwd, old.GetId(), err)
 				}
@@ -182,11 +180,11 @@ func shellWindowTerminalCommands(r *Registry, d TerminalDeps, idArg ArgSpec, qui
 // findShell returns terminal id (a whole id: the registry resolves a suffix first) when it
 // is a shell; verb names the refusal.
 func findShell(ctx context.Context, terms TerminalBackend, id, verb string) (*v1.Terminal, error) {
-	res, err := terms.List(ctx, connect.NewRequest(&v1.ListTerminalsRequest{}))
+	res, err := terms.List(ctx)
 	if err != nil {
 		return nil, err
 	}
-	for _, t := range res.Msg.GetTerminals() {
+	for _, t := range res {
 		if t.GetId() != id {
 			continue
 		}
@@ -232,11 +230,11 @@ func resetPlace(ctx context.Context, threads ThreadBackend, old *v1.Terminal) (s
 
 // quickTerminal returns thread's running quick terminal, or nil.
 func quickTerminal(ctx context.Context, terms TerminalBackend, thread string) (*v1.Terminal, error) {
-	res, err := terms.List(ctx, connect.NewRequest(&v1.ListTerminalsRequest{}))
+	res, err := terms.List(ctx)
 	if err != nil {
 		return nil, err
 	}
-	for _, t := range res.Msg.GetTerminals() {
+	for _, t := range res {
 		if termlabel.IsQuick(t.GetLabels()) && t.GetLabels()[termlabel.Thread] == thread && t.GetState() != v1.TerminalState_TERMINAL_STATE_EXITED {
 			return t, nil
 		}

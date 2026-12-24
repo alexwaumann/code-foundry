@@ -1,5 +1,5 @@
 /**
- * The bell's notifications in the mock daemon: NotificationService.List, the EventService notification
+ * The bell's notifications in the mock daemon: the EventService notification
  * source (the whole snapshot per change with arrived and updated ids) and the notification.* commands
  * the GUI runs (dismiss, snooze, act, seen, clear), plus post, list and withdraw for the CLI's shape.
  * Simplified from internal/store/notification: one per source and key, a changed post of a shown one is
@@ -37,7 +37,7 @@ import { createHash, randomBytes } from "node:crypto";
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { type UiContext } from "../src/gen/codefoundry/v1/command_pb";
-import { ListNotificationsResponseSchema, NotificationLevel, NotificationSchema, NotificationStatus, type NotificationActionSchema, type NotificationEventSchema, type NotificationSnapshotSchema } from "../src/gen/codefoundry/v1/notification_pb";
+import { NotificationLevel, NotificationSchema, NotificationStatus, type NotificationActionSchema, type NotificationEventSchema, NotificationSnapshotSchema } from "../src/gen/codefoundry/v1/notification_pb";
 import { CommandError } from "./errors";
 import type { InvokeOut } from "./gitops";
 import { verb, type CommandEntry } from "./command";
@@ -322,8 +322,7 @@ export class MockNotifications {
 
   /** The bell as notification.list reads it: the open ones, then with closed a page of the closed ones after after (pageapi.Notifications). */
   readList(closed: number, after = ""): Record<string, unknown> {
-    const res = publicJson(ListNotificationsResponseSchema, this.listResponse(false), { alwaysEmitImplicit: true });
-    const { notifications: _open, ...counts } = res.snapshot as Record<string, unknown>;
+    const { notifications: _open, ...counts } = publicJson(NotificationSnapshotSchema, this.snapshot(), { alwaysEmitImplicit: true });
     const out: Record<string, unknown> = { ...counts, items: this.active().map((n) => this.view(n)) };
     if (closed === 0) return out;
     const shut = this.closed();
@@ -378,11 +377,6 @@ export class MockNotifications {
       unseen: shown.filter((n) => !n.seen).length,
       version: BigInt(this.version),
     };
-  }
-
-  /** NotificationService.List: the snapshot, and the closed ones on request. */
-  listResponse(includeClosed: boolean) {
-    return { snapshot: this.snapshot(), closed: includeClosed ? this.list(true).filter((n) => n.state !== "active").map((n) => this.msg(n)) : [] };
   }
 
   /** A connect's event: the snapshot, no arrivals. */

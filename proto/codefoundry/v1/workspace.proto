@@ -4,39 +4,6 @@ package codefoundry.v1;
 
 import "google/protobuf/timestamp.proto";
 
-// WorkspaceService manages workspaces: saved sets of projects with a place for the
-// instructions and skills that span them (the managed dir). A workspace has no branch
-// and no worktrees: a thread's project set and branch decide those
-// (ThreadService.Checkouts).
-service WorkspaceService {
-  // List returns every workspace, sorted by name.
-  rpc List(ListWorkspacesRequest) returns (ListWorkspacesResponse) {}
-  // Create saves a workspace and makes its managed dir (for a rooted one, the symlinks
-  // to the root's CLAUDE.md, AGENTS.md and .claude).
-  rpc Create(CreateWorkspaceRequest) returns (CreateWorkspaceResponse) {}
-  // AddProject adds a member project.
-  rpc AddProject(AddWorkspaceProjectRequest) returns (AddWorkspaceProjectResponse) {}
-  // RemoveProject drops a member project (nothing on disk changes). The default primary,
-  // when it was the removed project, moves to the first member left of a synthetic
-  // workspace, else to "workspace". The daemon does the same for a project that is
-  // unregistered.
-  rpc RemoveProject(RemoveWorkspaceProjectRequest) returns (RemoveWorkspaceProjectResponse) {}
-  // Rename renames a workspace (names are unique, case-insensitively).
-  rpc Rename(RenameWorkspaceRequest) returns (RenameWorkspaceResponse) {}
-  // SetDefaultPrimary sets where new threads in the workspace start: a member project id,
-  // or "workspace" (the managed dir, or the root of a rooted workspace).
-  rpc SetDefaultPrimary(SetWorkspaceDefaultPrimaryRequest) returns (SetWorkspaceDefaultPrimaryResponse) {}
-  // SetRoot points a rooted workspace at another folder (moved or renamed), validated
-  // as Create's root_path; the managed dir's links are made again. A synthetic
-  // workspace is FailedPrecondition.
-  rpc SetRoot(SetWorkspaceRootRequest) returns (SetWorkspaceRootResponse) {}
-  // Remove forgets a workspace. A synthetic one's managed dir is deleted with its
-  // instructions and skills (FailedPrecondition, naming them, while a thread that is
-  // not archived runs in it); a rooted one loses only the symlinks (the root is the
-  // user's). Threads that reference it keep running without it.
-  rpc Remove(RemoveWorkspaceRequest) returns (RemoveWorkspaceResponse) {}
-}
-
 message Workspace {
   // "w-" + 12 hex digits.
   string id = 1;
@@ -71,98 +38,6 @@ message Workspace {
   // root_path is set and is not a folder now (moved or renamed): SetRoot repairs it.
   bool root_missing = 12;
 }
-
-message ListWorkspacesRequest {}
-
-message ListWorkspacesResponse {
-  repeated Workspace workspaces = 1;
-}
-
-message CreateWorkspaceRequest {
-  string name = 1;
-  // 2 was the v1 branch, 3 the v1 member specs, 4 and 5 their base and fetch.
-  reserved 2, 3, 4, 5;
-  reserved "branch", "base_ref", "fetch";
-  // Projects (id, name when unique, or an absolute path inside one). At least one unless
-  // root_path is set.
-  repeated string members = 6;
-  // An absolute folder under home; empty for a synthetic workspace.
-  string root_path = 7;
-  // A member (id or name) or "workspace". Empty: "workspace" for a rooted workspace,
-  // else the first member given.
-  string default_primary = 8;
-}
-
-message CreateWorkspaceResponse {
-  Workspace workspace = 1;
-}
-
-message AddWorkspaceProjectRequest {
-  // Workspace id or name.
-  string workspace = 1;
-  reserved 2, 4, 5;
-  reserved "cwd", "base_ref", "fetch";
-  // Project id, name (when unique), or a path inside it.
-  string project = 3;
-}
-
-message AddWorkspaceProjectResponse {
-  Workspace workspace = 1;
-}
-
-message RemoveWorkspaceProjectRequest {
-  // Workspace id or name.
-  string workspace = 1;
-  reserved 2, 4, 5;
-  reserved "cwd", "force", "delete_branch";
-  // Project id or name (a member).
-  string project = 3;
-}
-
-message RemoveWorkspaceProjectResponse {
-  Workspace workspace = 1;
-}
-
-message RenameWorkspaceRequest {
-  // Workspace id or name.
-  string workspace = 1;
-  string name = 2;
-}
-
-message RenameWorkspaceResponse {
-  Workspace workspace = 1;
-}
-
-message SetWorkspaceDefaultPrimaryRequest {
-  // Workspace id or name.
-  string workspace = 1;
-  // A member project (id or name), or "workspace".
-  string default_primary = 2;
-}
-
-message SetWorkspaceDefaultPrimaryResponse {
-  Workspace workspace = 1;
-}
-
-message SetWorkspaceRootRequest {
-  // Workspace id or name.
-  string workspace = 1;
-  // The folder it lives in now: absolute, under home.
-  string root_path = 2;
-}
-
-message SetWorkspaceRootResponse {
-  Workspace workspace = 1;
-}
-
-message RemoveWorkspaceRequest {
-  // Workspace id or name.
-  string workspace = 1;
-  reserved 2, 3;
-  reserved "force", "delete_branch";
-}
-
-message RemoveWorkspaceResponse {}
 
 message WorkspaceEvent {
   oneof event {

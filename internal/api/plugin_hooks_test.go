@@ -13,7 +13,7 @@ import (
 )
 
 func TestPluginEnvironmentAPI(t *testing.T) {
-	fake, c := newPluginServer(t)
+	fake, _, c := newPluginServer(t)
 	ctx := context.Background()
 	fake.Put(helloPlugin())
 	at := time.UnixMilli(1_700_000_000_000)

@@ -3,11 +3,10 @@ package command_test
 import (
 	"context"
 	"errors"
+	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
 	"slices"
 	"strings"
 	"testing"
-
-	"google.golang.org/protobuf/proto"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
@@ -32,16 +31,16 @@ func TestThreadRestart(t *testing.T) {
 		wantErr   error
 		wantAsk   string
 		wantMsg   string
-		wantReqs  []proto.Message
+		wantReqs  []any
 	}{
 		{name: "an idle thread restarts without asking", ctx: command.Context{ActiveThreadID: "s5"},
 			current: live(v1.ThreadStatus_THREAD_STATUS_IDLE, "at prompt"),
-			wantMsg: "restarting Claude for thread drv (s5); the conversation continues", wantReqs: []proto.Message{get, restart}},
+			wantMsg: "restarting Claude for thread drv (s5); the conversation continues", wantReqs: []any{get, restart}},
 		{name: "a finished turn restarts without asking", args: map[string]string{"id": "s5"},
 			current: live(v1.ThreadStatus_THREAD_STATUS_NEEDS_ATTENTION, "finished"),
 			wantMsg: "restarting Claude for thread drv (s5); the conversation continues"},
 		{name: "a working thread asks", args: map[string]string{"id": "s5"},
-			current: live(v1.ThreadStatus_THREAD_STATUS_BUSY, "working"), wantAsk: interrupted, wantReqs: []proto.Message{get, get}},
+			current: live(v1.ThreadStatus_THREAD_STATUS_BUSY, "working"), wantAsk: interrupted, wantReqs: []any{get, get}},
 		{name: "a pending question asks", args: map[string]string{"id": "s5"},
 			current: live(v1.ThreadStatus_THREAD_STATUS_NEEDS_ATTENTION, "question: Which one?"), wantAsk: interrupted},
 		{name: "a starting thread asks", args: map[string]string{"id": "s5"},
@@ -51,7 +50,7 @@ func TestThreadRestart(t *testing.T) {
 			wantAsk: "Restart Claude for drv? The conversation continues, but 1 background agent is running; restarting stops it."},
 		{name: "a working thread restarts once confirmed", args: map[string]string{"id": "s5"}, confirmed: true,
 			current: live(v1.ThreadStatus_THREAD_STATUS_BUSY, "working"),
-			wantMsg: "restarting Claude for thread drv (s5); the conversation continues", wantReqs: []proto.Message{restart}},
+			wantMsg: "restarting Claude for thread drv (s5); the conversation continues", wantReqs: []any{restart}},
 		{name: "a stopped thread is left as it is", args: map[string]string{"id": "s5"},
 			current: &v1.Thread{Name: "drv", State: v1.ThreadState_THREAD_STATE_DISCONNECTED},
 			wantMsg: "Claude is not running for thread drv (s5); its next message starts it with the current environment"},
@@ -79,10 +78,10 @@ func TestThreadRestart(t *testing.T) {
 				t.Errorf("message = %q, want %q", res.Message, tt.wantMsg)
 			}
 			got := b.Requests()
-			if tt.wantReqs != nil && !slices.EqualFunc(got, tt.wantReqs, proto.Equal) {
+			if tt.wantReqs != nil && !slices.EqualFunc(got, tt.wantReqs, commandtest.Equal) {
 				t.Errorf("requests = %v, want %v", got, tt.wantReqs)
 			}
-			if tt.wantAsk != "" && slices.ContainsFunc(got, func(m proto.Message) bool { _, ok := m.(*v1.RestartThreadRequest); return ok }) {
+			if tt.wantAsk != "" && slices.ContainsFunc(got, func(m any) bool { _, ok := m.(*v1.RestartThreadRequest); return ok }) {
 				t.Error("restarted without the confirmation")
 			}
 		})

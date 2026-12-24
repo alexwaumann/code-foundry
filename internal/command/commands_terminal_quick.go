@@ -240,11 +240,11 @@ func ensureQuick(ctx context.Context, d TerminalDeps, quick *sync.Mutex, uctx Co
 	if owner.thread == "" {
 		return nil, false, connect.NewError(connect.CodeFailedPrecondition, errors.New("no thread "+thread))
 	}
-	res, err := d.Terminal.Create(ctx, connect.NewRequest(&v1.CreateTerminalRequest{
+	res, err := d.Terminal.Create(ctx, CreateTerminalParams{
 		Argv: defaultShell(), Cwd: owner.cwd, Labels: termlabel.QuickShell(owner.thread, owner.project, owner.worktree),
-	}))
+	})
 	if err != nil {
 		return nil, false, err
 	}
-	return res.Msg.GetTerminal(), true, nil
+	return res, true, nil
 }

@@ -6,7 +6,7 @@ lint:
     - STANDARD
   except:
     # Several services share one package; request/response names carry the service noun
-    # (ListTerminalsRequest) instead of the service prefix (TerminalServiceListRequest).
+    # (ListPluginsRequest) instead of the service prefix (PluginServiceListRequest).
     - RPC_REQUEST_STANDARD_NAME
     - RPC_RESPONSE_STANDARD_NAME
 breaking:

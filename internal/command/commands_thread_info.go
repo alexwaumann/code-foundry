@@ -5,9 +5,6 @@ import (
 	"fmt"
 	"reflect"
 
-	"connectrpc.com/connect"
-
-	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	core "github.com/alexwaumann/code-foundry/internal/layout"
 )
 
@@ -84,10 +81,10 @@ func (l layout) infoShown(ctx context.Context, st *core.State, thread string) bo
 	if l.settings == nil {
 		return true
 	}
-	res, err := l.settings.Get(ctx, connect.NewRequest(&v1.GetSettingsRequest{}))
+	res, err := l.settings.Get(ctx)
 	if err != nil {
 		return true
 	}
-	v, ok := res.Msg.GetSettings().GetValues()[threadInfoSetting]
+	v, ok := res.GetValues()[threadInfoSetting]
 	return !ok || v != "false"
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -98,7 +99,7 @@ func TestThreadMove(t *testing.T) {
 			if res.Message != tt.wantMsg {
 				t.Errorf("message = %q, want %q", res.Message, tt.wantMsg)
 			}
-			if reqs := b.Requests(); len(reqs) == 0 || !proto.Equal(reqs[len(reqs)-1], tt.wantReq) {
+			if reqs := b.Requests(); len(reqs) == 0 || !commandtest.Equal(reqs[len(reqs)-1], tt.wantReq) {
 				t.Errorf("requests = %v, want %v", reqs, tt.wantReq)
 			}
 		})

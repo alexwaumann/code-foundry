@@ -3,6 +3,7 @@ package command_test
 import (
 	"context"
 	"errors"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -110,7 +111,7 @@ func TestProjectCleanupArgsAndFlow(t *testing.T) {
 			var seq []string
 			var last *v1.CleanupWorktreesRequest
 			for _, m := range shared.Requests() {
-				seq = append(seq, string(m.ProtoReflect().Descriptor().Name()))
+				seq = append(seq, reflect.Indirect(reflect.ValueOf(m)).Type().Name())
 				if c, ok := m.(*v1.CleanupWorktreesRequest); ok {
 					last = c
 				}

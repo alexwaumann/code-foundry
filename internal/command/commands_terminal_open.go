@@ -113,11 +113,11 @@ func (o uiOptions) openTerminalTab(ctx context.Context, id, pane string, focus b
 
 // findTerminal returns terminal id (a whole id: the registry resolves a suffix first).
 func findTerminal(ctx context.Context, terms TerminalBackend, id string) (*v1.Terminal, error) {
-	res, err := terms.List(ctx, connect.NewRequest(&v1.ListTerminalsRequest{}))
+	res, err := terms.List(ctx)
 	if err != nil {
 		return nil, err
 	}
-	for _, t := range res.Msg.GetTerminals() {
+	for _, t := range res {
 		if t.GetId() == id {
 			return t, nil
 		}

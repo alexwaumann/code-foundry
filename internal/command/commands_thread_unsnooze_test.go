@@ -3,6 +3,7 @@ package command_test
 import (
 	"context"
 	"errors"
+	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
 	"slices"
 	"testing"
 	"time"
@@ -31,20 +32,20 @@ func TestThreadUnsnooze(t *testing.T) {
 		wantErr    error
 		wantCode   connect.Code
 		wantMsg    string
-		wantReqs   []proto.Message
+		wantReqs   []any
 	}{
 		{name: "a snoozed thread", args: map[string]string{"id": "s5"}, current: &v1.Thread{Name: "drv", SnoozedUntil: at},
-			wantMsg: "unsnoozed thread drv (s5)", wantReqs: []proto.Message{clear, unsnooze}},
+			wantMsg: "unsnoozed thread drv (s5)", wantReqs: []any{clear, unsnooze}},
 		{name: "a saved thread", args: map[string]string{"id": "s5"}, current: &v1.Thread{Name: "drv", SavedAt: at},
-			wantMsg: "unsnoozed thread drv (s5)", wantReqs: []proto.Message{clear, unsnooze}},
+			wantMsg: "unsnoozed thread drv (s5)", wantReqs: []any{clear, unsnooze}},
 		{name: "a snoozed thread at work does not ask", args: map[string]string{"id": "s5"},
 			current: &v1.Thread{Name: "drv", SnoozedUntil: at, Status: v1.ThreadStatus_THREAD_STATUS_BUSY},
-			wantMsg: "unsnoozed thread drv (s5)", wantReqs: []proto.Message{clear, unsnooze}},
+			wantMsg: "unsnoozed thread drv (s5)", wantReqs: []any{clear, unsnooze}},
 		{name: "a woken thread is cleared, not unsnoozed", args: map[string]string{"id": "s5"}, current: woken,
-			wantMsg: "cleared snooze ended on thread drv (s5)", wantReqs: []proto.Message{clear}},
+			wantMsg: "cleared snooze ended on thread drv (s5)", wantReqs: []any{clear}},
 		{name: "a thread unsnoozing itself", ctx: command.Context{ActiveThreadID: "s5"}, current: &v1.Thread{Name: "drv", SnoozedUntil: at},
-			wantMsg: "unsnoozed thread drv (s5)", wantReqs: []proto.Message{clear, &v1.SnoozeThreadRequest{Id: "s5", ByThreadId: "s5"}}},
-		{name: "no thread", wantErr: command.ErrInvalidArgs, wantReqs: []proto.Message{}},
+			wantMsg: "unsnoozed thread drv (s5)", wantReqs: []any{clear, &v1.SnoozeThreadRequest{Id: "s5", ByThreadId: "s5"}}},
+		{name: "no thread", wantErr: command.ErrInvalidArgs, wantReqs: []any{}},
 		{name: "an unknown thread", args: map[string]string{"id": "s5"},
 			backendErr: connect.NewError(connect.CodeNotFound, errors.New("nope")), wantCode: connect.CodeNotFound},
 	}
@@ -68,7 +69,7 @@ func TestThreadUnsnooze(t *testing.T) {
 			if res.Message != tt.wantMsg {
 				t.Errorf("message = %q, want %q", res.Message, tt.wantMsg)
 			}
-			if got := b.Requests(); tt.wantReqs != nil && !slices.EqualFunc(got, tt.wantReqs, proto.Equal) {
+			if got := b.Requests(); tt.wantReqs != nil && !slices.EqualFunc(got, tt.wantReqs, commandtest.Equal) {
 				t.Errorf("requests = %v, want %v", got, tt.wantReqs)
 			}
 		})

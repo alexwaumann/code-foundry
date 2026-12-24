@@ -33,34 +33,16 @@ const (
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
-	// TerminalServiceCreateProcedure is the fully-qualified name of the TerminalService's Create RPC.
-	TerminalServiceCreateProcedure = "/codefoundry.v1.TerminalService/Create"
-	// TerminalServiceListProcedure is the fully-qualified name of the TerminalService's List RPC.
-	TerminalServiceListProcedure = "/codefoundry.v1.TerminalService/List"
-	// TerminalServiceGetProcedure is the fully-qualified name of the TerminalService's Get RPC.
-	TerminalServiceGetProcedure = "/codefoundry.v1.TerminalService/Get"
 	// TerminalServiceAttachProcedure is the fully-qualified name of the TerminalService's Attach RPC.
 	TerminalServiceAttachProcedure = "/codefoundry.v1.TerminalService/Attach"
 	// TerminalServiceWriteProcedure is the fully-qualified name of the TerminalService's Write RPC.
 	TerminalServiceWriteProcedure = "/codefoundry.v1.TerminalService/Write"
 	// TerminalServiceResizeProcedure is the fully-qualified name of the TerminalService's Resize RPC.
 	TerminalServiceResizeProcedure = "/codefoundry.v1.TerminalService/Resize"
-	// TerminalServiceKillProcedure is the fully-qualified name of the TerminalService's Kill RPC.
-	TerminalServiceKillProcedure = "/codefoundry.v1.TerminalService/Kill"
-	// TerminalServiceRemoveProcedure is the fully-qualified name of the TerminalService's Remove RPC.
-	TerminalServiceRemoveProcedure = "/codefoundry.v1.TerminalService/Remove"
-	// TerminalServiceCloseProcedure is the fully-qualified name of the TerminalService's Close RPC.
-	TerminalServiceCloseProcedure = "/codefoundry.v1.TerminalService/Close"
 )
 
 // TerminalServiceClient is a client for the codefoundry.v1.TerminalService service.
 type TerminalServiceClient interface {
-	// Create spawns argv in a new PTY and returns the terminal.
-	Create(context.Context, *connect.Request[v1.CreateTerminalRequest]) (*connect.Response[v1.CreateTerminalResponse], error)
-	// List returns all live and recently exited terminals.
-	List(context.Context, *connect.Request[v1.ListTerminalsRequest]) (*connect.Response[v1.ListTerminalsResponse], error)
-	// Get returns one terminal.
-	Get(context.Context, *connect.Request[v1.GetTerminalRequest]) (*connect.Response[v1.GetTerminalResponse], error)
 	// Attach streams the terminal to one viewer: first a Snapshot of the current screen,
 	// then Output chunks as they arrive, plus Resized and Exited events. Cancelling the
 	// stream detaches. Only the visible terminal should be attached.
@@ -69,18 +51,6 @@ type TerminalServiceClient interface {
 	Write(context.Context, *connect.Request[v1.WriteTerminalRequest]) (*connect.Response[v1.WriteTerminalResponse], error)
 	// Resize changes the PTY and emulator size.
 	Resize(context.Context, *connect.Request[v1.ResizeTerminalRequest]) (*connect.Response[v1.ResizeTerminalResponse], error)
-	// Kill terminates the process (SIGHUP then SIGKILL after a grace period).
-	Kill(context.Context, *connect.Request[v1.KillTerminalRequest]) (*connect.Response[v1.KillTerminalResponse], error)
-	// Remove forgets an exited terminal.
-	Remove(context.Context, *connect.Request[v1.RemoveTerminalRequest]) (*connect.Response[v1.RemoveTerminalResponse], error)
-	// Close kills a shell terminal (labels kind=shell), an action run (kind=action) or a
-	// skill's setup (kind=setup) like
-	// Kill, waits for it to exit, and removes it. It returns once the terminal is gone
-	// (the terminal events have carried `updated` with state EXITED, then `removed_id`). Closing an exited
-	// shell or action run just removes it. Any other
-	// terminal (one created through Create without those labels) is refused with
-	// FailedPrecondition; an unknown id is NotFound.
-	Close(context.Context, *connect.Request[v1.CloseTerminalRequest]) (*connect.Response[v1.CloseTerminalResponse], error)
 }
 
 // NewTerminalServiceClient constructs a client for the codefoundry.v1.TerminalService service. By
@@ -94,24 +64,6 @@ func NewTerminalServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 	baseURL = strings.TrimRight(baseURL, "/")
 	terminalServiceMethods := v1.File_codefoundry_v1_terminal_proto.Services().ByName("TerminalService").Methods()
 	return &terminalServiceClient{
-		create: connect.NewClient[v1.CreateTerminalRequest, v1.CreateTerminalResponse](
-			httpClient,
-			baseURL+TerminalServiceCreateProcedure,
-			connect.WithSchema(terminalServiceMethods.ByName("Create")),
-			connect.WithClientOptions(opts...),
-		),
-		list: connect.NewClient[v1.ListTerminalsRequest, v1.ListTerminalsResponse](
-			httpClient,
-			baseURL+TerminalServiceListProcedure,
-			connect.WithSchema(terminalServiceMethods.ByName("List")),
-			connect.WithClientOptions(opts...),
-		),
-		get: connect.NewClient[v1.GetTerminalRequest, v1.GetTerminalResponse](
-			httpClient,
-			baseURL+TerminalServiceGetProcedure,
-			connect.WithSchema(terminalServiceMethods.ByName("Get")),
-			connect.WithClientOptions(opts...),
-		),
 		attach: connect.NewClient[v1.AttachRequest, v1.AttachEvent](
 			httpClient,
 			baseURL+TerminalServiceAttachProcedure,
@@ -130,53 +82,14 @@ func NewTerminalServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(terminalServiceMethods.ByName("Resize")),
 			connect.WithClientOptions(opts...),
 		),
-		kill: connect.NewClient[v1.KillTerminalRequest, v1.KillTerminalResponse](
-			httpClient,
-			baseURL+TerminalServiceKillProcedure,
-			connect.WithSchema(terminalServiceMethods.ByName("Kill")),
-			connect.WithClientOptions(opts...),
-		),
-		remove: connect.NewClient[v1.RemoveTerminalRequest, v1.RemoveTerminalResponse](
-			httpClient,
-			baseURL+TerminalServiceRemoveProcedure,
-			connect.WithSchema(terminalServiceMethods.ByName("Remove")),
-			connect.WithClientOptions(opts...),
-		),
-		close: connect.NewClient[v1.CloseTerminalRequest, v1.CloseTerminalResponse](
-			httpClient,
-			baseURL+TerminalServiceCloseProcedure,
-			connect.WithSchema(terminalServiceMethods.ByName("Close")),
-			connect.WithClientOptions(opts...),
-		),
 	}
 }
 
 // terminalServiceClient implements TerminalServiceClient.
 type terminalServiceClient struct {
-	create *connect.Client[v1.CreateTerminalRequest, v1.CreateTerminalResponse]
-	list   *connect.Client[v1.ListTerminalsRequest, v1.ListTerminalsResponse]
-	get    *connect.Client[v1.GetTerminalRequest, v1.GetTerminalResponse]
 	attach *connect.Client[v1.AttachRequest, v1.AttachEvent]
 	write  *connect.Client[v1.WriteTerminalRequest, v1.WriteTerminalResponse]
 	resize *connect.Client[v1.ResizeTerminalRequest, v1.ResizeTerminalResponse]
-	kill   *connect.Client[v1.KillTerminalRequest, v1.KillTerminalResponse]
-	remove *connect.Client[v1.RemoveTerminalRequest, v1.RemoveTerminalResponse]
-	close  *connect.Client[v1.CloseTerminalRequest, v1.CloseTerminalResponse]
-}
-
-// Create calls codefoundry.v1.TerminalService.Create.
-func (c *terminalServiceClient) Create(ctx context.Context, req *connect.Request[v1.CreateTerminalRequest]) (*connect.Response[v1.CreateTerminalResponse], error) {
-	return c.create.CallUnary(ctx, req)
-}
-
-// List calls codefoundry.v1.TerminalService.List.
-func (c *terminalServiceClient) List(ctx context.Context, req *connect.Request[v1.ListTerminalsRequest]) (*connect.Response[v1.ListTerminalsResponse], error) {
-	return c.list.CallUnary(ctx, req)
-}
-
-// Get calls codefoundry.v1.TerminalService.Get.
-func (c *terminalServiceClient) Get(ctx context.Context, req *connect.Request[v1.GetTerminalRequest]) (*connect.Response[v1.GetTerminalResponse], error) {
-	return c.get.CallUnary(ctx, req)
 }
 
 // Attach calls codefoundry.v1.TerminalService.Attach.
@@ -194,29 +107,8 @@ func (c *terminalServiceClient) Resize(ctx context.Context, req *connect.Request
 	return c.resize.CallUnary(ctx, req)
 }
 
-// Kill calls codefoundry.v1.TerminalService.Kill.
-func (c *terminalServiceClient) Kill(ctx context.Context, req *connect.Request[v1.KillTerminalRequest]) (*connect.Response[v1.KillTerminalResponse], error) {
-	return c.kill.CallUnary(ctx, req)
-}
-
-// Remove calls codefoundry.v1.TerminalService.Remove.
-func (c *terminalServiceClient) Remove(ctx context.Context, req *connect.Request[v1.RemoveTerminalRequest]) (*connect.Response[v1.RemoveTerminalResponse], error) {
-	return c.remove.CallUnary(ctx, req)
-}
-
-// Close calls codefoundry.v1.TerminalService.Close.
-func (c *terminalServiceClient) Close(ctx context.Context, req *connect.Request[v1.CloseTerminalRequest]) (*connect.Response[v1.CloseTerminalResponse], error) {
-	return c.close.CallUnary(ctx, req)
-}
-
 // TerminalServiceHandler is an implementation of the codefoundry.v1.TerminalService service.
 type TerminalServiceHandler interface {
-	// Create spawns argv in a new PTY and returns the terminal.
-	Create(context.Context, *connect.Request[v1.CreateTerminalRequest]) (*connect.Response[v1.CreateTerminalResponse], error)
-	// List returns all live and recently exited terminals.
-	List(context.Context, *connect.Request[v1.ListTerminalsRequest]) (*connect.Response[v1.ListTerminalsResponse], error)
-	// Get returns one terminal.
-	Get(context.Context, *connect.Request[v1.GetTerminalRequest]) (*connect.Response[v1.GetTerminalResponse], error)
 	// Attach streams the terminal to one viewer: first a Snapshot of the current screen,
 	// then Output chunks as they arrive, plus Resized and Exited events. Cancelling the
 	// stream detaches. Only the visible terminal should be attached.
@@ -225,18 +117,6 @@ type TerminalServiceHandler interface {
 	Write(context.Context, *connect.Request[v1.WriteTerminalRequest]) (*connect.Response[v1.WriteTerminalResponse], error)
 	// Resize changes the PTY and emulator size.
 	Resize(context.Context, *connect.Request[v1.ResizeTerminalRequest]) (*connect.Response[v1.ResizeTerminalResponse], error)
-	// Kill terminates the process (SIGHUP then SIGKILL after a grace period).
-	Kill(context.Context, *connect.Request[v1.KillTerminalRequest]) (*connect.Response[v1.KillTerminalResponse], error)
-	// Remove forgets an exited terminal.
-	Remove(context.Context, *connect.Request[v1.RemoveTerminalRequest]) (*connect.Response[v1.RemoveTerminalResponse], error)
-	// Close kills a shell terminal (labels kind=shell), an action run (kind=action) or a
-	// skill's setup (kind=setup) like
-	// Kill, waits for it to exit, and removes it. It returns once the terminal is gone
-	// (the terminal events have carried `updated` with state EXITED, then `removed_id`). Closing an exited
-	// shell or action run just removes it. Any other
-	// terminal (one created through Create without those labels) is refused with
-	// FailedPrecondition; an unknown id is NotFound.
-	Close(context.Context, *connect.Request[v1.CloseTerminalRequest]) (*connect.Response[v1.CloseTerminalResponse], error)
 }
 
 // NewTerminalServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -246,24 +126,6 @@ type TerminalServiceHandler interface {
 // and JSON codecs. They also support gzip compression.
 func NewTerminalServiceHandler(svc TerminalServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
 	terminalServiceMethods := v1.File_codefoundry_v1_terminal_proto.Services().ByName("TerminalService").Methods()
-	terminalServiceCreateHandler := connect.NewUnaryHandler(
-		TerminalServiceCreateProcedure,
-		svc.Create,
-		connect.WithSchema(terminalServiceMethods.ByName("Create")),
-		connect.WithHandlerOptions(opts...),
-	)
-	terminalServiceListHandler := connect.NewUnaryHandler(
-		TerminalServiceListProcedure,
-		svc.List,
-		connect.WithSchema(terminalServiceMethods.ByName("List")),
-		connect.WithHandlerOptions(opts...),
-	)
-	terminalServiceGetHandler := connect.NewUnaryHandler(
-		TerminalServiceGetProcedure,
-		svc.Get,
-		connect.WithSchema(terminalServiceMethods.ByName("Get")),
-		connect.WithHandlerOptions(opts...),
-	)
 	terminalServiceAttachHandler := connect.NewServerStreamHandler(
 		TerminalServiceAttachProcedure,
 		svc.Attach,
@@ -282,44 +144,14 @@ func NewTerminalServiceHandler(svc TerminalServiceHandler, opts ...connect.Handl
 		connect.WithSchema(terminalServiceMethods.ByName("Resize")),
 		connect.WithHandlerOptions(opts...),
 	)
-	terminalServiceKillHandler := connect.NewUnaryHandler(
-		TerminalServiceKillProcedure,
-		svc.Kill,
-		connect.WithSchema(terminalServiceMethods.ByName("Kill")),
-		connect.WithHandlerOptions(opts...),
-	)
-	terminalServiceRemoveHandler := connect.NewUnaryHandler(
-		TerminalServiceRemoveProcedure,
-		svc.Remove,
-		connect.WithSchema(terminalServiceMethods.ByName("Remove")),
-		connect.WithHandlerOptions(opts...),
-	)
-	terminalServiceCloseHandler := connect.NewUnaryHandler(
-		TerminalServiceCloseProcedure,
-		svc.Close,
-		connect.WithSchema(terminalServiceMethods.ByName("Close")),
-		connect.WithHandlerOptions(opts...),
-	)
 	return "/codefoundry.v1.TerminalService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
-		case TerminalServiceCreateProcedure:
-			terminalServiceCreateHandler.ServeHTTP(w, r)
-		case TerminalServiceListProcedure:
-			terminalServiceListHandler.ServeHTTP(w, r)
-		case TerminalServiceGetProcedure:
-			terminalServiceGetHandler.ServeHTTP(w, r)
 		case TerminalServiceAttachProcedure:
 			terminalServiceAttachHandler.ServeHTTP(w, r)
 		case TerminalServiceWriteProcedure:
 			terminalServiceWriteHandler.ServeHTTP(w, r)
 		case TerminalServiceResizeProcedure:
 			terminalServiceResizeHandler.ServeHTTP(w, r)
-		case TerminalServiceKillProcedure:
-			terminalServiceKillHandler.ServeHTTP(w, r)
-		case TerminalServiceRemoveProcedure:
-			terminalServiceRemoveHandler.ServeHTTP(w, r)
-		case TerminalServiceCloseProcedure:
-			terminalServiceCloseHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -328,18 +160,6 @@ func NewTerminalServiceHandler(svc TerminalServiceHandler, opts ...connect.Handl
 
 // UnimplementedTerminalServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedTerminalServiceHandler struct{}
-
-func (UnimplementedTerminalServiceHandler) Create(context.Context, *connect.Request[v1.CreateTerminalRequest]) (*connect.Response[v1.CreateTerminalResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.TerminalService.Create is not implemented"))
-}
-
-func (UnimplementedTerminalServiceHandler) List(context.Context, *connect.Request[v1.ListTerminalsRequest]) (*connect.Response[v1.ListTerminalsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.TerminalService.List is not implemented"))
-}
-
-func (UnimplementedTerminalServiceHandler) Get(context.Context, *connect.Request[v1.GetTerminalRequest]) (*connect.Response[v1.GetTerminalResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.TerminalService.Get is not implemented"))
-}
 
 func (UnimplementedTerminalServiceHandler) Attach(context.Context, *connect.Request[v1.AttachRequest], *connect.ServerStream[v1.AttachEvent]) error {
 	return connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.TerminalService.Attach is not implemented"))
@@ -351,16 +171,4 @@ func (UnimplementedTerminalServiceHandler) Write(context.Context, *connect.Reque
 
 func (UnimplementedTerminalServiceHandler) Resize(context.Context, *connect.Request[v1.ResizeTerminalRequest]) (*connect.Response[v1.ResizeTerminalResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.TerminalService.Resize is not implemented"))
-}
-
-func (UnimplementedTerminalServiceHandler) Kill(context.Context, *connect.Request[v1.KillTerminalRequest]) (*connect.Response[v1.KillTerminalResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.TerminalService.Kill is not implemented"))
-}
-
-func (UnimplementedTerminalServiceHandler) Remove(context.Context, *connect.Request[v1.RemoveTerminalRequest]) (*connect.Response[v1.RemoveTerminalResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.TerminalService.Remove is not implemented"))
-}
-
-func (UnimplementedTerminalServiceHandler) Close(context.Context, *connect.Request[v1.CloseTerminalRequest]) (*connect.Response[v1.CloseTerminalResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.TerminalService.Close is not implemented"))
 }

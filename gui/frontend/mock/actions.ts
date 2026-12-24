@@ -3,8 +3,8 @@
  * (mock/server.ts), the `action` event source, and the action.* commands. A terminal run
  * is a mock terminal (labels kind=action, internal/termlabel) whose output plays from
  * a script on timers; a background run keeps its output. Runs finish with their script's
- * exit code, or when their terminal is killed (129), exits (TerminalService.Kill,
- * terminal.close, ^C: 130) or is removed while running (-1). Debug daemon ignores SIGHUP
+ * exit code, or when their terminal is killed (129), exits (terminal.close,
+ * ^C: 130) or is removed while running (-1). Debug daemon ignores SIGHUP
  * like a real `make dev` child: terminal.kill ends it with SIGKILL (137) after
  * KILL_GRACE_MS, like the daemon's grace period, as does a command that runs `trap '' HUP`
  * first.

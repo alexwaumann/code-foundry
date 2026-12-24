@@ -36,8 +36,6 @@ const (
 	// SettingsServiceGetSchemaProcedure is the fully-qualified name of the SettingsService's GetSchema
 	// RPC.
 	SettingsServiceGetSchemaProcedure = "/codefoundry.v1.SettingsService/GetSchema"
-	// SettingsServiceGetProcedure is the fully-qualified name of the SettingsService's Get RPC.
-	SettingsServiceGetProcedure = "/codefoundry.v1.SettingsService/Get"
 	// SettingsServiceUpdateProcedure is the fully-qualified name of the SettingsService's Update RPC.
 	SettingsServiceUpdateProcedure = "/codefoundry.v1.SettingsService/Update"
 	// SettingsServiceListBackdropsProcedure is the fully-qualified name of the SettingsService's
@@ -59,8 +57,6 @@ type SettingsServiceClient interface {
 	// GetSchema returns every field, the file groups they belong to, and the pages and
 	// sections the settings page shows them under.
 	GetSchema(context.Context, *connect.Request[v1.GetSettingsSchemaRequest]) (*connect.Response[v1.GetSettingsSchemaResponse], error)
-	// Get returns the current values.
-	Get(context.Context, *connect.Request[v1.GetSettingsRequest]) (*connect.Response[v1.GetSettingsResponse], error)
 	// Update applies a partial change: only the given keys change. An empty value resets
 	// that key to its default. The whole change is validated first and applied atomically;
 	// on failure nothing is written and the error (InvalidArgument) carries a
@@ -103,12 +99,6 @@ func NewSettingsServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(settingsServiceMethods.ByName("GetSchema")),
 			connect.WithClientOptions(opts...),
 		),
-		get: connect.NewClient[v1.GetSettingsRequest, v1.GetSettingsResponse](
-			httpClient,
-			baseURL+SettingsServiceGetProcedure,
-			connect.WithSchema(settingsServiceMethods.ByName("Get")),
-			connect.WithClientOptions(opts...),
-		),
 		update: connect.NewClient[v1.UpdateSettingsRequest, v1.UpdateSettingsResponse](
 			httpClient,
 			baseURL+SettingsServiceUpdateProcedure,
@@ -145,7 +135,6 @@ func NewSettingsServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 // settingsServiceClient implements SettingsServiceClient.
 type settingsServiceClient struct {
 	getSchema      *connect.Client[v1.GetSettingsSchemaRequest, v1.GetSettingsSchemaResponse]
-	get            *connect.Client[v1.GetSettingsRequest, v1.GetSettingsResponse]
 	update         *connect.Client[v1.UpdateSettingsRequest, v1.UpdateSettingsResponse]
 	listBackdrops  *connect.Client[v1.ListBackdropsRequest, v1.ListBackdropsResponse]
 	importBackdrop *connect.Client[v1.ImportBackdropRequest, v1.ImportBackdropResponse]
@@ -156,11 +145,6 @@ type settingsServiceClient struct {
 // GetSchema calls codefoundry.v1.SettingsService.GetSchema.
 func (c *settingsServiceClient) GetSchema(ctx context.Context, req *connect.Request[v1.GetSettingsSchemaRequest]) (*connect.Response[v1.GetSettingsSchemaResponse], error) {
 	return c.getSchema.CallUnary(ctx, req)
-}
-
-// Get calls codefoundry.v1.SettingsService.Get.
-func (c *settingsServiceClient) Get(ctx context.Context, req *connect.Request[v1.GetSettingsRequest]) (*connect.Response[v1.GetSettingsResponse], error) {
-	return c.get.CallUnary(ctx, req)
 }
 
 // Update calls codefoundry.v1.SettingsService.Update.
@@ -193,8 +177,6 @@ type SettingsServiceHandler interface {
 	// GetSchema returns every field, the file groups they belong to, and the pages and
 	// sections the settings page shows them under.
 	GetSchema(context.Context, *connect.Request[v1.GetSettingsSchemaRequest]) (*connect.Response[v1.GetSettingsSchemaResponse], error)
-	// Get returns the current values.
-	Get(context.Context, *connect.Request[v1.GetSettingsRequest]) (*connect.Response[v1.GetSettingsResponse], error)
 	// Update applies a partial change: only the given keys change. An empty value resets
 	// that key to its default. The whole change is validated first and applied atomically;
 	// on failure nothing is written and the error (InvalidArgument) carries a
@@ -233,12 +215,6 @@ func NewSettingsServiceHandler(svc SettingsServiceHandler, opts ...connect.Handl
 		connect.WithSchema(settingsServiceMethods.ByName("GetSchema")),
 		connect.WithHandlerOptions(opts...),
 	)
-	settingsServiceGetHandler := connect.NewUnaryHandler(
-		SettingsServiceGetProcedure,
-		svc.Get,
-		connect.WithSchema(settingsServiceMethods.ByName("Get")),
-		connect.WithHandlerOptions(opts...),
-	)
 	settingsServiceUpdateHandler := connect.NewUnaryHandler(
 		SettingsServiceUpdateProcedure,
 		svc.Update,
@@ -273,8 +249,6 @@ func NewSettingsServiceHandler(svc SettingsServiceHandler, opts ...connect.Handl
 		switch r.URL.Path {
 		case SettingsServiceGetSchemaProcedure:
 			settingsServiceGetSchemaHandler.ServeHTTP(w, r)
-		case SettingsServiceGetProcedure:
-			settingsServiceGetHandler.ServeHTTP(w, r)
 		case SettingsServiceUpdateProcedure:
 			settingsServiceUpdateHandler.ServeHTTP(w, r)
 		case SettingsServiceListBackdropsProcedure:
@@ -296,10 +270,6 @@ type UnimplementedSettingsServiceHandler struct{}
 
 func (UnimplementedSettingsServiceHandler) GetSchema(context.Context, *connect.Request[v1.GetSettingsSchemaRequest]) (*connect.Response[v1.GetSettingsSchemaResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.SettingsService.GetSchema is not implemented"))
-}
-
-func (UnimplementedSettingsServiceHandler) Get(context.Context, *connect.Request[v1.GetSettingsRequest]) (*connect.Response[v1.GetSettingsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.SettingsService.Get is not implemented"))
 }
 
 func (UnimplementedSettingsServiceHandler) Update(context.Context, *connect.Request[v1.UpdateSettingsRequest]) (*connect.Response[v1.UpdateSettingsResponse], error) {

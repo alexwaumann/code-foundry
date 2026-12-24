@@ -127,39 +127,39 @@ const defaultSurfaceWait = 10 * time.Second
 // it already has the cached one.
 const getSurfaceSettle = 200 * time.Millisecond
 
-// maxSurfaceSettle bounds GetSurfaceRequest.settle_ms, and the whole settle: a plugin
+// maxSurfaceSettle bounds GetSurfaceParams.SettleMS, and the whole settle: a plugin
 // sending views without pause does not hold the call longer.
 const maxSurfaceSettle = 30 * time.Second
 
 // GetSurface opens an instance, waits for a view, and returns it.
-// With settle_ms it then waits until no new view has come for that long.
-func (h *Plugin) GetSurface(ctx context.Context, req *connect.Request[v1.GetSurfaceRequest]) (*connect.Response[v1.GetSurfaceResponse], error) {
-	return h.getSurface(ctx, req, nil)
+// With SettleMS it then waits until no new view has come for that long.
+func (h *Plugin) GetSurface(ctx context.Context, p command.GetSurfaceParams) (*command.GetSurfaceResult, error) {
+	return h.getSurface(ctx, p, nil)
 }
 
 // The visitor runs while the exact document returned by this watch is still
 // live. GetSurface alone releases it before returning to the caller.
-func (h *Plugin) getSurface(ctx context.Context, req *connect.Request[v1.GetSurfaceRequest], visit func(*v1.SurfaceState, *plugin.SurfaceView) error) (*connect.Response[v1.GetSurfaceResponse], error) {
+func (h *Plugin) getSurface(ctx context.Context, p command.GetSurfaceParams, visit func(*v1.SurfaceState, *plugin.SurfaceView) error) (*command.GetSurfaceResult, error) {
 	if err := h.needSurfaces(); err != nil {
 		return nil, err
 	}
-	if err := h.surfaces.DevSettle(ctx, surfacePlugin(req.Msg.GetRef().GetPlugin(), req.Msg.GetRef().GetInstance())); err != nil {
+	if err := h.surfaces.DevSettle(ctx, surfacePlugin(p.Ref.GetPlugin(), p.Ref.GetInstance())); err != nil {
 		return nil, pluginError(err)
 	}
-	wait := time.Duration(req.Msg.GetWaitMs()) * time.Millisecond
+	wait := time.Duration(p.WaitMS) * time.Millisecond
 	if wait <= 0 {
 		wait = defaultSurfaceWait
 	}
-	quiet := min(max(time.Duration(req.Msg.GetSettleMs())*time.Millisecond, 0), maxSurfaceSettle)
+	quiet := min(max(time.Duration(p.SettleMS)*time.Millisecond, 0), maxSurfaceSettle)
 	wctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	ref := surfaceRefFromProto(req.Msg.GetRef())
+	ref := surfaceRefFromProto(p.Ref)
 	ref.Headless = true
 	_, ch, err := h.surfaces.WatchSurface(wctx, ref)
 	if err != nil {
 		return nil, pluginError(err)
 	}
-	out := &v1.GetSurfaceResponse{}
+	out := &command.GetSurfaceResult{}
 	var view *plugin.SurfaceView
 	first := time.NewTimer(wait)
 	defer first.Stop()
@@ -203,7 +203,7 @@ loop:
 			break loop
 		}
 	}
-	if open && quiet > 0 && view != nil && out.GetState().GetPhase() != v1.SurfacePhase_SURFACE_PHASE_FAILED {
+	if open && quiet > 0 && view != nil && out.State.GetPhase() != v1.SurfacePhase_SURFACE_PHASE_FAILED {
 		view = h.settleSurface(ch, out, view, quiet)
 	}
 	var visitErr error
@@ -217,7 +217,7 @@ loop:
 	if visitErr != nil {
 		return nil, visitErr
 	}
-	return connect.NewResponse(out), nil
+	return out, nil
 }
 
 // surfacePlugin is the plugin a request names, by name or by an instance key
@@ -241,7 +241,7 @@ func surfacePending(s *plugin.SurfaceState) bool {
 
 // settleSurface reads updates until no view has come for quiet (or maxSurfaceSettle has
 // passed, or the stream ends) and returns the last view.
-func (h *Plugin) settleSurface(ch <-chan plugin.SurfaceUpdate, out *v1.GetSurfaceResponse, view *plugin.SurfaceView, quiet time.Duration) *plugin.SurfaceView {
+func (h *Plugin) settleSurface(ch <-chan plugin.SurfaceUpdate, out *command.GetSurfaceResult, view *plugin.SurfaceView, quiet time.Duration) *plugin.SurfaceView {
 	still := time.NewTimer(quiet)
 	defer still.Stop()
 	limit := time.NewTimer(maxSurfaceSettle)

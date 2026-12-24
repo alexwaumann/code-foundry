@@ -16,7 +16,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file codefoundry/v1/search.proto.
  */
 export const file_codefoundry_v1_search: GenFile = /*@__PURE__*/
-  fileDesc("Chtjb2RlZm91bmRyeS92MS9zZWFyY2gucHJvdG8SDmNvZGVmb3VuZHJ5LnYxIrkCCg5BZ2VudFNlYXJjaEhpdBIJCgFuGAEgASgFEhEKCXRocmVhZF9pZBgCIAEoCRITCgt0aHJlYWRfbmFtZRgDIAEoCRIQCghhcmNoaXZlZBgEIAEoCBIPCgdpdGVtX2lkGAUgASgJEg8KB29yZGluYWwYBiABKAMSLgoHc3BlYWtlchgHIAEoDjIdLmNvZGVmb3VuZHJ5LnYxLlNlYXJjaFNwZWFrZXISMwoPaXRlbV9jcmVhdGVkX2F0GAggASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBINCgVxdW90ZRgJIAEoCRILCgN3aHkYCiABKAkSDgoGb3BlbmVkGAsgASgIEi8KC3JlcG9ydGVkX2F0GAwgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCLuAQoPQWdlbnRTZWFyY2hTdGVwEg0KBWluZGV4GAEgASgFEjEKBGtpbmQYAiABKA4yIy5jb2RlZm91bmRyeS52MS5BZ2VudFNlYXJjaFN0ZXBLaW5kEgwKBGRvbmUYAyABKAgSDAoEdGV4dBgEIAEoCRINCgVxdWVyeRgFIAEoCRIMCgRoaXRzGAYgASgFEhEKCXRocmVhZF9pZBgHIAEoCRITCgt0aHJlYWRfbmFtZRgIIAEoCRIUCgxmcm9tX29yZGluYWwYCSABKAMSEgoKdG9fb3JkaW5hbBgKIAEoAxIOCgZmYWlsZWQYCyABKAgipwQKC1NlYXJjaEVudHJ5EgoKAmlkGAEgASgJEigKBG1vZGUYAiABKA4yGi5jb2RlZm91bmRyeS52MS5TZWFyY2hNb2RlEg0KBXF1ZXJ5GAMgASgJEi4KCmNyZWF0ZWRfYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi8KC2ZpbmlzaGVkX2F0GAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIsCgZzdGF0dXMYBiABKA4yHC5jb2RlZm91bmRyeS52MS5TZWFyY2hTdGF0dXMSDQoFZXJyb3IYByABKAkSDgoGYW5zd2VyGAggASgJEiwKBGhpdHMYCSADKAsyHi5jb2RlZm91bmRyeS52MS5BZ2VudFNlYXJjaEhpdBIuCgVzdGVwcxgKIAMoCzIfLmNvZGVmb3VuZHJ5LnYxLkFnZW50U2VhcmNoU3RlcBIQCghzZWFyY2hlcxgLIAEoBRIUCgx0aHJlYWRzX3JlYWQYDCABKAUSGQoRY2xhdWRlX3Nlc3Npb25faWQYDSABKAkSDQoFbW9kZWwYDiABKAkSEAoIY29zdF91c2QYDyABKAESEwoLZHVyYXRpb25fbXMYECABKAMSDgoGdW5zZWVuGBEgASgIEg8KB3ZlcnNpb24YEiABKAQSGgoScHJvbW90ZWRfdGhyZWFkX2lkGBMgASgJEhEKCWZpbmRfaGl0cxgUIAEoBSKSAQoOU2VhcmNoQWN0aXZpdHkSDwoHcnVubmluZxgBIAEoBRISCgpydW5uaW5nX2lkGAIgASgJEhEKCXVuc2Vlbl9pZBgDIAEoCRIzCg11bnNlZW5fc3RhdHVzGAQgASgOMhwuY29kZWZvdW5kcnkudjEuU2VhcmNoU3RhdHVzEhMKC3Vuc2Vlbl9oaXRzGAUgASgFIisKF1N0YXJ0QWdlbnRTZWFyY2hSZXF1ZXN0EhAKCHF1ZXN0aW9uGAEgASgJIkYKGFN0YXJ0QWdlbnRTZWFyY2hSZXNwb25zZRIqCgVlbnRyeRgBIAEoCzIbLmNvZGVmb3VuZHJ5LnYxLlNlYXJjaEVudHJ5IiAKEldhdGNoU2VhcmNoUmVxdWVzdBIKCgJpZBgBIAEoCSIcCgxTZWFyY2hBbnN3ZXISDAoEdGV4dBgBIAEoCSK5AQoSU2VhcmNoU3RhdHVzQ2hhbmdlEiwKBnN0YXR1cxgBIAEoDjIcLmNvZGVmb3VuZHJ5LnYxLlNlYXJjaFN0YXR1cxINCgVlcnJvchgCIAEoCRIvCgtmaW5pc2hlZF9hdBgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEAoIY29zdF91c2QYBCABKAESEwoLZHVyYXRpb25fbXMYBSABKAMSDgoGdW5zZWVuGAYgASgIItkCChBTZWFyY2hXYXRjaEV2ZW50Eg8KB3ZlcnNpb24YASABKAQSLwoIc25hcHNob3QYAiABKAsyGy5jb2RlZm91bmRyeS52MS5TZWFyY2hFbnRyeUgAEi8KBHN0ZXAYAyABKAsyHy5jb2RlZm91bmRyeS52MS5BZ2VudFNlYXJjaFN0ZXBIABItCgNoaXQYBCABKAsyHi5jb2RlZm91bmRyeS52MS5BZ2VudFNlYXJjaEhpdEgAEi4KBmFuc3dlchgFIAEoCzIcLmNvZGVmb3VuZHJ5LnYxLlNlYXJjaEFuc3dlckgAEjQKBnN0YXR1cxgGIAEoCzIiLmNvZGVmb3VuZHJ5LnYxLlNlYXJjaFN0YXR1c0NoYW5nZUgAEjQKCWhlYXJ0YmVhdBgHIAEoCzIfLmNvZGVmb3VuZHJ5LnYxLlN0cmVhbUhlYXJ0YmVhdEgAQgcKBWV2ZW50IhwKGldhdGNoUmVjZW50U2VhcmNoZXNSZXF1ZXN0InwKGFdhdGNoUmVjZW50U2VhcmNoZXNFdmVudBIsCgdlbnRyaWVzGAEgAygLMhsuY29kZWZvdW5kcnkudjEuU2VhcmNoRW50cnkSMgoJaGVhcnRiZWF0GAIgASgLMh8uY29kZWZvdW5kcnkudjEuU3RyZWFtSGVhcnRiZWF0Ih8KEVN0b3BTZWFyY2hSZXF1ZXN0EgoKAmlkGAEgASgJIkAKElN0b3BTZWFyY2hSZXNwb25zZRIqCgVlbnRyeRgBIAEoCzIbLmNvZGVmb3VuZHJ5LnYxLlNlYXJjaEVudHJ5IhsKGUxpc3RSZWNlbnRTZWFyY2hlc1JlcXVlc3QiSgoaTGlzdFJlY2VudFNlYXJjaGVzUmVzcG9uc2USLAoHZW50cmllcxgBIAMoCzIbLmNvZGVmb3VuZHJ5LnYxLlNlYXJjaEVudHJ5Ih4KEEdldFNlYXJjaFJlcXVlc3QSCgoCaWQYASABKAkiPwoRR2V0U2VhcmNoUmVzcG9uc2USKgoFZW50cnkYASABKAsyGy5jb2RlZm91bmRyeS52MS5TZWFyY2hFbnRyeSItChRPcGVuU2VhcmNoSGl0UmVxdWVzdBIKCgJpZBgBIAEoCRIJCgFuGAIgASgFIkMKFU9wZW5TZWFyY2hIaXRSZXNwb25zZRIqCgVlbnRyeRgBIAEoCzIbLmNvZGVmb3VuZHJ5LnYxLlNlYXJjaEVudHJ5IiMKFU1hcmtTZWFyY2hTZWVuUmVxdWVzdBIKCgJpZBgBIAEoCSJEChZNYXJrU2VhcmNoU2VlblJlc3BvbnNlEioKBWVudHJ5GAEgASgLMhsuY29kZWZvdW5kcnkudjEuU2VhcmNoRW50cnkiNgoXUmVjb3JkRmluZFNlYXJjaFJlcXVlc3QSDQoFcXVlcnkYASABKAkSDAoEaGl0cxgCIAEoBSJGChhSZWNvcmRGaW5kU2VhcmNoUmVzcG9uc2USKgoFZW50cnkYASABKAsyGy5jb2RlZm91bmRyeS52MS5TZWFyY2hFbnRyeSIhChNGb3JnZXRTZWFyY2hSZXF1ZXN0EgoKAmlkGAEgASgJIhYKFEZvcmdldFNlYXJjaFJlc3BvbnNlIhYKFENsZWFyU2VhcmNoZXNSZXF1ZXN0IigKFUNsZWFyU2VhcmNoZXNSZXNwb25zZRIPCgdyZW1vdmVkGAEgASgFIiIKFFByb21vdGVTZWFyY2hSZXF1ZXN0EgoKAmlkGAEgASgJIioKFVByb21vdGVTZWFyY2hSZXNwb25zZRIRCgl0aHJlYWRfaWQYASABKAkiaAoWUmVwb3J0U2VhcmNoSGl0UmVxdWVzdBIRCglzZWFyY2hfaWQYASABKAkSEQoJdGhyZWFkX2lkGAIgASgJEgwKBGl0ZW0YAyABKAkSDQoFcXVvdGUYBCABKAkSCwoDd2h5GAUgASgJImsKF1JlcG9ydFNlYXJjaEhpdFJlc3BvbnNlEisKA2hpdBgBIAEoCzIeLmNvZGVmb3VuZHJ5LnYxLkFnZW50U2VhcmNoSGl0EgwKBGxlZnQYAiABKAUSFQoNcXVvdGVfdHJpbW1lZBgDIAEoCCpWCgpTZWFyY2hNb2RlEhsKF1NFQVJDSF9NT0RFX1VOU1BFQ0lGSUVEEAASFQoRU0VBUkNIX01PREVfQUdFTlQQARIUChBTRUFSQ0hfTU9ERV9GSU5EEAIqlQEKDFNlYXJjaFN0YXR1cxIdChlTRUFSQ0hfU1RBVFVTX1VOU1BFQ0lGSUVEEAASGQoVU0VBUkNIX1NUQVRVU19SVU5OSU5HEAESFgoSU0VBUkNIX1NUQVRVU19ET05FEAISGAoUU0VBUkNIX1NUQVRVU19GQUlMRUQQAxIZChVTRUFSQ0hfU1RBVFVTX1NUT1BQRUQQBCqjAQoTQWdlbnRTZWFyY2hTdGVwS2luZBImCiJBR0VOVF9TRUFSQ0hfU1RFUF9LSU5EX1VOU1BFQ0lGSUVEEAASIQodQUdFTlRfU0VBUkNIX1NURVBfS0lORF9TRUFSQ0gQARIfChtBR0VOVF9TRUFSQ0hfU1RFUF9LSU5EX1JFQUQQAhIgChxBR0VOVF9TRUFSQ0hfU1RFUF9LSU5EX09USEVSEAMytAkKDVNlYXJjaFNlcnZpY2USYQoKU3RhcnRBZ2VudBInLmNvZGVmb3VuZHJ5LnYxLlN0YXJ0QWdlbnRTZWFyY2hSZXF1ZXN0GiguY29kZWZvdW5kcnkudjEuU3RhcnRBZ2VudFNlYXJjaFJlc3BvbnNlIgASUQoFV2F0Y2gSIi5jb2RlZm91bmRyeS52MS5XYXRjaFNlYXJjaFJlcXVlc3QaIC5jb2RlZm91bmRyeS52MS5TZWFyY2hXYXRjaEV2ZW50IgAwARJnCgtXYXRjaFJlY2VudBIqLmNvZGVmb3VuZHJ5LnYxLldhdGNoUmVjZW50U2VhcmNoZXNSZXF1ZXN0GiguY29kZWZvdW5kcnkudjEuV2F0Y2hSZWNlbnRTZWFyY2hlc0V2ZW50IgAwARJPCgRTdG9wEiEuY29kZWZvdW5kcnkudjEuU3RvcFNlYXJjaFJlcXVlc3QaIi5jb2RlZm91bmRyeS52MS5TdG9wU2VhcmNoUmVzcG9uc2UiABJlCgpMaXN0UmVjZW50EikuY29kZWZvdW5kcnkudjEuTGlzdFJlY2VudFNlYXJjaGVzUmVxdWVzdBoqLmNvZGVmb3VuZHJ5LnYxLkxpc3RSZWNlbnRTZWFyY2hlc1Jlc3BvbnNlIgASTAoDR2V0EiAuY29kZWZvdW5kcnkudjEuR2V0U2VhcmNoUmVxdWVzdBohLmNvZGVmb3VuZHJ5LnYxLkdldFNlYXJjaFJlc3BvbnNlIgASWAoHT3BlbkhpdBIkLmNvZGVmb3VuZHJ5LnYxLk9wZW5TZWFyY2hIaXRSZXF1ZXN0GiUuY29kZWZvdW5kcnkudjEuT3BlblNlYXJjaEhpdFJlc3BvbnNlIgASWwoITWFya1NlZW4SJS5jb2RlZm91bmRyeS52MS5NYXJrU2VhcmNoU2VlblJlcXVlc3QaJi5jb2RlZm91bmRyeS52MS5NYXJrU2VhcmNoU2VlblJlc3BvbnNlIgASYQoKUmVjb3JkRmluZBInLmNvZGVmb3VuZHJ5LnYxLlJlY29yZEZpbmRTZWFyY2hSZXF1ZXN0GiguY29kZWZvdW5kcnkudjEuUmVjb3JkRmluZFNlYXJjaFJlc3BvbnNlIgASVQoGRm9yZ2V0EiMuY29kZWZvdW5kcnkudjEuRm9yZ2V0U2VhcmNoUmVxdWVzdBokLmNvZGVmb3VuZHJ5LnYxLkZvcmdldFNlYXJjaFJlc3BvbnNlIgASVgoFQ2xlYXISJC5jb2RlZm91bmRyeS52MS5DbGVhclNlYXJjaGVzUmVxdWVzdBolLmNvZGVmb3VuZHJ5LnYxLkNsZWFyU2VhcmNoZXNSZXNwb25zZSIAElgKB1Byb21vdGUSJC5jb2RlZm91bmRyeS52MS5Qcm9tb3RlU2VhcmNoUmVxdWVzdBolLmNvZGVmb3VuZHJ5LnYxLlByb21vdGVTZWFyY2hSZXNwb25zZSIAElsKBlJlcG9ydBImLmNvZGVmb3VuZHJ5LnYxLlJlcG9ydFNlYXJjaEhpdFJlcXVlc3QaJy5jb2RlZm91bmRyeS52MS5SZXBvcnRTZWFyY2hIaXRSZXNwb25zZSIAQsMBChJjb20uY29kZWZvdW5kcnkudjFCC1NlYXJjaFByb3RvUAFaR2dpdGh1Yi5jb20vYWxleHdhdW1hbm4vY29kZS1mb3VuZHJ5L2dlbi9nby9jb2RlZm91bmRyeS92MTtjb2RlZm91bmRyeXYxogIDQ1hYqgIOQ29kZWZvdW5kcnkuVjHKAg5Db2RlZm91bmRyeVxWMeICGkNvZGVmb3VuZHJ5XFYxXEdQQk1ldGFkYXRh6gIPQ29kZWZvdW5kcnk6OlYxYgZwcm90bzM", [file_codefoundry_v1_heartbeat, file_codefoundry_v1_thread_search, file_google_protobuf_timestamp]);
+  fileDesc("Chtjb2RlZm91bmRyeS92MS9zZWFyY2gucHJvdG8SDmNvZGVmb3VuZHJ5LnYxIrkCCg5BZ2VudFNlYXJjaEhpdBIJCgFuGAEgASgFEhEKCXRocmVhZF9pZBgCIAEoCRITCgt0aHJlYWRfbmFtZRgDIAEoCRIQCghhcmNoaXZlZBgEIAEoCBIPCgdpdGVtX2lkGAUgASgJEg8KB29yZGluYWwYBiABKAMSLgoHc3BlYWtlchgHIAEoDjIdLmNvZGVmb3VuZHJ5LnYxLlNlYXJjaFNwZWFrZXISMwoPaXRlbV9jcmVhdGVkX2F0GAggASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBINCgVxdW90ZRgJIAEoCRILCgN3aHkYCiABKAkSDgoGb3BlbmVkGAsgASgIEi8KC3JlcG9ydGVkX2F0GAwgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCLuAQoPQWdlbnRTZWFyY2hTdGVwEg0KBWluZGV4GAEgASgFEjEKBGtpbmQYAiABKA4yIy5jb2RlZm91bmRyeS52MS5BZ2VudFNlYXJjaFN0ZXBLaW5kEgwKBGRvbmUYAyABKAgSDAoEdGV4dBgEIAEoCRINCgVxdWVyeRgFIAEoCRIMCgRoaXRzGAYgASgFEhEKCXRocmVhZF9pZBgHIAEoCRITCgt0aHJlYWRfbmFtZRgIIAEoCRIUCgxmcm9tX29yZGluYWwYCSABKAMSEgoKdG9fb3JkaW5hbBgKIAEoAxIOCgZmYWlsZWQYCyABKAgipwQKC1NlYXJjaEVudHJ5EgoKAmlkGAEgASgJEigKBG1vZGUYAiABKA4yGi5jb2RlZm91bmRyeS52MS5TZWFyY2hNb2RlEg0KBXF1ZXJ5GAMgASgJEi4KCmNyZWF0ZWRfYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi8KC2ZpbmlzaGVkX2F0GAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIsCgZzdGF0dXMYBiABKA4yHC5jb2RlZm91bmRyeS52MS5TZWFyY2hTdGF0dXMSDQoFZXJyb3IYByABKAkSDgoGYW5zd2VyGAggASgJEiwKBGhpdHMYCSADKAsyHi5jb2RlZm91bmRyeS52MS5BZ2VudFNlYXJjaEhpdBIuCgVzdGVwcxgKIAMoCzIfLmNvZGVmb3VuZHJ5LnYxLkFnZW50U2VhcmNoU3RlcBIQCghzZWFyY2hlcxgLIAEoBRIUCgx0aHJlYWRzX3JlYWQYDCABKAUSGQoRY2xhdWRlX3Nlc3Npb25faWQYDSABKAkSDQoFbW9kZWwYDiABKAkSEAoIY29zdF91c2QYDyABKAESEwoLZHVyYXRpb25fbXMYECABKAMSDgoGdW5zZWVuGBEgASgIEg8KB3ZlcnNpb24YEiABKAQSGgoScHJvbW90ZWRfdGhyZWFkX2lkGBMgASgJEhEKCWZpbmRfaGl0cxgUIAEoBSKSAQoOU2VhcmNoQWN0aXZpdHkSDwoHcnVubmluZxgBIAEoBRISCgpydW5uaW5nX2lkGAIgASgJEhEKCXVuc2Vlbl9pZBgDIAEoCRIzCg11bnNlZW5fc3RhdHVzGAQgASgOMhwuY29kZWZvdW5kcnkudjEuU2VhcmNoU3RhdHVzEhMKC3Vuc2Vlbl9oaXRzGAUgASgFIisKF1N0YXJ0QWdlbnRTZWFyY2hSZXF1ZXN0EhAKCHF1ZXN0aW9uGAEgASgJIkYKGFN0YXJ0QWdlbnRTZWFyY2hSZXNwb25zZRIqCgVlbnRyeRgBIAEoCzIbLmNvZGVmb3VuZHJ5LnYxLlNlYXJjaEVudHJ5IiAKEldhdGNoU2VhcmNoUmVxdWVzdBIKCgJpZBgBIAEoCSIcCgxTZWFyY2hBbnN3ZXISDAoEdGV4dBgBIAEoCSK5AQoSU2VhcmNoU3RhdHVzQ2hhbmdlEiwKBnN0YXR1cxgBIAEoDjIcLmNvZGVmb3VuZHJ5LnYxLlNlYXJjaFN0YXR1cxINCgVlcnJvchgCIAEoCRIvCgtmaW5pc2hlZF9hdBgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEAoIY29zdF91c2QYBCABKAESEwoLZHVyYXRpb25fbXMYBSABKAMSDgoGdW5zZWVuGAYgASgIItkCChBTZWFyY2hXYXRjaEV2ZW50Eg8KB3ZlcnNpb24YASABKAQSLwoIc25hcHNob3QYAiABKAsyGy5jb2RlZm91bmRyeS52MS5TZWFyY2hFbnRyeUgAEi8KBHN0ZXAYAyABKAsyHy5jb2RlZm91bmRyeS52MS5BZ2VudFNlYXJjaFN0ZXBIABItCgNoaXQYBCABKAsyHi5jb2RlZm91bmRyeS52MS5BZ2VudFNlYXJjaEhpdEgAEi4KBmFuc3dlchgFIAEoCzIcLmNvZGVmb3VuZHJ5LnYxLlNlYXJjaEFuc3dlckgAEjQKBnN0YXR1cxgGIAEoCzIiLmNvZGVmb3VuZHJ5LnYxLlNlYXJjaFN0YXR1c0NoYW5nZUgAEjQKCWhlYXJ0YmVhdBgHIAEoCzIfLmNvZGVmb3VuZHJ5LnYxLlN0cmVhbUhlYXJ0YmVhdEgAQgcKBWV2ZW50IhwKGldhdGNoUmVjZW50U2VhcmNoZXNSZXF1ZXN0InwKGFdhdGNoUmVjZW50U2VhcmNoZXNFdmVudBIsCgdlbnRyaWVzGAEgAygLMhsuY29kZWZvdW5kcnkudjEuU2VhcmNoRW50cnkSMgoJaGVhcnRiZWF0GAIgASgLMh8uY29kZWZvdW5kcnkudjEuU3RyZWFtSGVhcnRiZWF0Ih8KEVN0b3BTZWFyY2hSZXF1ZXN0EgoKAmlkGAEgASgJIkAKElN0b3BTZWFyY2hSZXNwb25zZRIqCgVlbnRyeRgBIAEoCzIbLmNvZGVmb3VuZHJ5LnYxLlNlYXJjaEVudHJ5Ih4KEEdldFNlYXJjaFJlcXVlc3QSCgoCaWQYASABKAkiPwoRR2V0U2VhcmNoUmVzcG9uc2USKgoFZW50cnkYASABKAsyGy5jb2RlZm91bmRyeS52MS5TZWFyY2hFbnRyeSpWCgpTZWFyY2hNb2RlEhsKF1NFQVJDSF9NT0RFX1VOU1BFQ0lGSUVEEAASFQoRU0VBUkNIX01PREVfQUdFTlQQARIUChBTRUFSQ0hfTU9ERV9GSU5EEAIqlQEKDFNlYXJjaFN0YXR1cxIdChlTRUFSQ0hfU1RBVFVTX1VOU1BFQ0lGSUVEEAASGQoVU0VBUkNIX1NUQVRVU19SVU5OSU5HEAESFgoSU0VBUkNIX1NUQVRVU19ET05FEAISGAoUU0VBUkNIX1NUQVRVU19GQUlMRUQQAxIZChVTRUFSQ0hfU1RBVFVTX1NUT1BQRUQQBCqjAQoTQWdlbnRTZWFyY2hTdGVwS2luZBImCiJBR0VOVF9TRUFSQ0hfU1RFUF9LSU5EX1VOU1BFQ0lGSUVEEAASIQodQUdFTlRfU0VBUkNIX1NURVBfS0lORF9TRUFSQ0gQARIfChtBR0VOVF9TRUFSQ0hfU1RFUF9LSU5EX1JFQUQQAhIgChxBR0VOVF9TRUFSQ0hfU1RFUF9LSU5EX09USEVSEAMyzQMKDVNlYXJjaFNlcnZpY2USYQoKU3RhcnRBZ2VudBInLmNvZGVmb3VuZHJ5LnYxLlN0YXJ0QWdlbnRTZWFyY2hSZXF1ZXN0GiguY29kZWZvdW5kcnkudjEuU3RhcnRBZ2VudFNlYXJjaFJlc3BvbnNlIgASUQoFV2F0Y2gSIi5jb2RlZm91bmRyeS52MS5XYXRjaFNlYXJjaFJlcXVlc3QaIC5jb2RlZm91bmRyeS52MS5TZWFyY2hXYXRjaEV2ZW50IgAwARJnCgtXYXRjaFJlY2VudBIqLmNvZGVmb3VuZHJ5LnYxLldhdGNoUmVjZW50U2VhcmNoZXNSZXF1ZXN0GiguY29kZWZvdW5kcnkudjEuV2F0Y2hSZWNlbnRTZWFyY2hlc0V2ZW50IgAwARJPCgRTdG9wEiEuY29kZWZvdW5kcnkudjEuU3RvcFNlYXJjaFJlcXVlc3QaIi5jb2RlZm91bmRyeS52MS5TdG9wU2VhcmNoUmVzcG9uc2UiABJMCgNHZXQSIC5jb2RlZm91bmRyeS52MS5HZXRTZWFyY2hSZXF1ZXN0GiEuY29kZWZvdW5kcnkudjEuR2V0U2VhcmNoUmVzcG9uc2UiAELDAQoSY29tLmNvZGVmb3VuZHJ5LnYxQgtTZWFyY2hQcm90b1ABWkdnaXRodWIuY29tL2FsZXh3YXVtYW5uL2NvZGUtZm91bmRyeS9nZW4vZ28vY29kZWZvdW5kcnkvdjE7Y29kZWZvdW5kcnl2MaICA0NYWKoCDkNvZGVmb3VuZHJ5LlYxygIOQ29kZWZvdW5kcnlcVjHiAhpDb2RlZm91bmRyeVxWMVxHUEJNZXRhZGF0YeoCD0NvZGVmb3VuZHJ5OjpWMWIGcHJvdG8z", [file_codefoundry_v1_heartbeat, file_codefoundry_v1_thread_search, file_google_protobuf_timestamp]);
 
 /**
  * AgentSearchHit is one message the run reported, accepted by the daemon.
@@ -628,36 +628,6 @@ export const StopSearchResponseSchema: GenMessage<StopSearchResponse> = /*@__PUR
   messageDesc(file_codefoundry_v1_search, 13);
 
 /**
- * @generated from message codefoundry.v1.ListRecentSearchesRequest
- */
-export type ListRecentSearchesRequest = Message<"codefoundry.v1.ListRecentSearchesRequest"> & {
-};
-
-/**
- * Describes the message codefoundry.v1.ListRecentSearchesRequest.
- * Use `create(ListRecentSearchesRequestSchema)` to create a new message.
- */
-export const ListRecentSearchesRequestSchema: GenMessage<ListRecentSearchesRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_search, 14);
-
-/**
- * @generated from message codefoundry.v1.ListRecentSearchesResponse
- */
-export type ListRecentSearchesResponse = Message<"codefoundry.v1.ListRecentSearchesResponse"> & {
-  /**
-   * @generated from field: repeated codefoundry.v1.SearchEntry entries = 1;
-   */
-  entries: SearchEntry[];
-};
-
-/**
- * Describes the message codefoundry.v1.ListRecentSearchesResponse.
- * Use `create(ListRecentSearchesResponseSchema)` to create a new message.
- */
-export const ListRecentSearchesResponseSchema: GenMessage<ListRecentSearchesResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_search, 15);
-
-/**
  * @generated from message codefoundry.v1.GetSearchRequest
  */
 export type GetSearchRequest = Message<"codefoundry.v1.GetSearchRequest"> & {
@@ -672,7 +642,7 @@ export type GetSearchRequest = Message<"codefoundry.v1.GetSearchRequest"> & {
  * Use `create(GetSearchRequestSchema)` to create a new message.
  */
 export const GetSearchRequestSchema: GenMessage<GetSearchRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_search, 16);
+  messageDesc(file_codefoundry_v1_search, 14);
 
 /**
  * @generated from message codefoundry.v1.GetSearchResponse
@@ -689,289 +659,7 @@ export type GetSearchResponse = Message<"codefoundry.v1.GetSearchResponse"> & {
  * Use `create(GetSearchResponseSchema)` to create a new message.
  */
 export const GetSearchResponseSchema: GenMessage<GetSearchResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_search, 17);
-
-/**
- * @generated from message codefoundry.v1.OpenSearchHitRequest
- */
-export type OpenSearchHitRequest = Message<"codefoundry.v1.OpenSearchHitRequest"> & {
-  /**
-   * @generated from field: string id = 1;
-   */
-  id: string;
-
-  /**
-   * @generated from field: int32 n = 2;
-   */
-  n: number;
-};
-
-/**
- * Describes the message codefoundry.v1.OpenSearchHitRequest.
- * Use `create(OpenSearchHitRequestSchema)` to create a new message.
- */
-export const OpenSearchHitRequestSchema: GenMessage<OpenSearchHitRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_search, 18);
-
-/**
- * @generated from message codefoundry.v1.OpenSearchHitResponse
- */
-export type OpenSearchHitResponse = Message<"codefoundry.v1.OpenSearchHitResponse"> & {
-  /**
-   * @generated from field: codefoundry.v1.SearchEntry entry = 1;
-   */
-  entry?: SearchEntry | undefined;
-};
-
-/**
- * Describes the message codefoundry.v1.OpenSearchHitResponse.
- * Use `create(OpenSearchHitResponseSchema)` to create a new message.
- */
-export const OpenSearchHitResponseSchema: GenMessage<OpenSearchHitResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_search, 19);
-
-/**
- * @generated from message codefoundry.v1.MarkSearchSeenRequest
- */
-export type MarkSearchSeenRequest = Message<"codefoundry.v1.MarkSearchSeenRequest"> & {
-  /**
-   * @generated from field: string id = 1;
-   */
-  id: string;
-};
-
-/**
- * Describes the message codefoundry.v1.MarkSearchSeenRequest.
- * Use `create(MarkSearchSeenRequestSchema)` to create a new message.
- */
-export const MarkSearchSeenRequestSchema: GenMessage<MarkSearchSeenRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_search, 20);
-
-/**
- * @generated from message codefoundry.v1.MarkSearchSeenResponse
- */
-export type MarkSearchSeenResponse = Message<"codefoundry.v1.MarkSearchSeenResponse"> & {
-  /**
-   * @generated from field: codefoundry.v1.SearchEntry entry = 1;
-   */
-  entry?: SearchEntry | undefined;
-};
-
-/**
- * Describes the message codefoundry.v1.MarkSearchSeenResponse.
- * Use `create(MarkSearchSeenResponseSchema)` to create a new message.
- */
-export const MarkSearchSeenResponseSchema: GenMessage<MarkSearchSeenResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_search, 21);
-
-/**
- * @generated from message codefoundry.v1.RecordFindSearchRequest
- */
-export type RecordFindSearchRequest = Message<"codefoundry.v1.RecordFindSearchRequest"> & {
-  /**
-   * @generated from field: string query = 1;
-   */
-  query: string;
-
-  /**
-   * How many results the query found (thread names and message hits), shown in Recent
-   * searches as "N hits"; 0 when not known.
-   *
-   * @generated from field: int32 hits = 2;
-   */
-  hits: number;
-};
-
-/**
- * Describes the message codefoundry.v1.RecordFindSearchRequest.
- * Use `create(RecordFindSearchRequestSchema)` to create a new message.
- */
-export const RecordFindSearchRequestSchema: GenMessage<RecordFindSearchRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_search, 22);
-
-/**
- * @generated from message codefoundry.v1.RecordFindSearchResponse
- */
-export type RecordFindSearchResponse = Message<"codefoundry.v1.RecordFindSearchResponse"> & {
-  /**
-   * @generated from field: codefoundry.v1.SearchEntry entry = 1;
-   */
-  entry?: SearchEntry | undefined;
-};
-
-/**
- * Describes the message codefoundry.v1.RecordFindSearchResponse.
- * Use `create(RecordFindSearchResponseSchema)` to create a new message.
- */
-export const RecordFindSearchResponseSchema: GenMessage<RecordFindSearchResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_search, 23);
-
-/**
- * @generated from message codefoundry.v1.ForgetSearchRequest
- */
-export type ForgetSearchRequest = Message<"codefoundry.v1.ForgetSearchRequest"> & {
-  /**
-   * @generated from field: string id = 1;
-   */
-  id: string;
-};
-
-/**
- * Describes the message codefoundry.v1.ForgetSearchRequest.
- * Use `create(ForgetSearchRequestSchema)` to create a new message.
- */
-export const ForgetSearchRequestSchema: GenMessage<ForgetSearchRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_search, 24);
-
-/**
- * @generated from message codefoundry.v1.ForgetSearchResponse
- */
-export type ForgetSearchResponse = Message<"codefoundry.v1.ForgetSearchResponse"> & {
-};
-
-/**
- * Describes the message codefoundry.v1.ForgetSearchResponse.
- * Use `create(ForgetSearchResponseSchema)` to create a new message.
- */
-export const ForgetSearchResponseSchema: GenMessage<ForgetSearchResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_search, 25);
-
-/**
- * @generated from message codefoundry.v1.ClearSearchesRequest
- */
-export type ClearSearchesRequest = Message<"codefoundry.v1.ClearSearchesRequest"> & {
-};
-
-/**
- * Describes the message codefoundry.v1.ClearSearchesRequest.
- * Use `create(ClearSearchesRequestSchema)` to create a new message.
- */
-export const ClearSearchesRequestSchema: GenMessage<ClearSearchesRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_search, 26);
-
-/**
- * @generated from message codefoundry.v1.ClearSearchesResponse
- */
-export type ClearSearchesResponse = Message<"codefoundry.v1.ClearSearchesResponse"> & {
-  /**
-   * How many entries went.
-   *
-   * @generated from field: int32 removed = 1;
-   */
-  removed: number;
-};
-
-/**
- * Describes the message codefoundry.v1.ClearSearchesResponse.
- * Use `create(ClearSearchesResponseSchema)` to create a new message.
- */
-export const ClearSearchesResponseSchema: GenMessage<ClearSearchesResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_search, 27);
-
-/**
- * @generated from message codefoundry.v1.PromoteSearchRequest
- */
-export type PromoteSearchRequest = Message<"codefoundry.v1.PromoteSearchRequest"> & {
-  /**
-   * @generated from field: string id = 1;
-   */
-  id: string;
-};
-
-/**
- * Describes the message codefoundry.v1.PromoteSearchRequest.
- * Use `create(PromoteSearchRequestSchema)` to create a new message.
- */
-export const PromoteSearchRequestSchema: GenMessage<PromoteSearchRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_search, 28);
-
-/**
- * @generated from message codefoundry.v1.PromoteSearchResponse
- */
-export type PromoteSearchResponse = Message<"codefoundry.v1.PromoteSearchResponse"> & {
-  /**
-   * @generated from field: string thread_id = 1;
-   */
-  threadId: string;
-};
-
-/**
- * Describes the message codefoundry.v1.PromoteSearchResponse.
- * Use `create(PromoteSearchResponseSchema)` to create a new message.
- */
-export const PromoteSearchResponseSchema: GenMessage<PromoteSearchResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_search, 29);
-
-/**
- * @generated from message codefoundry.v1.ReportSearchHitRequest
- */
-export type ReportSearchHitRequest = Message<"codefoundry.v1.ReportSearchHitRequest"> & {
-  /**
-   * @generated from field: string search_id = 1;
-   */
-  searchId: string;
-
-  /**
-   * @generated from field: string thread_id = 2;
-   */
-  threadId: string;
-
-  /**
-   * The message: its item id, or its ordinal as thread search and thread read print it
-   * ("#12" or "12").
-   *
-   * @generated from field: string item = 3;
-   */
-  item: string;
-
-  /**
-   * @generated from field: string quote = 4;
-   */
-  quote: string;
-
-  /**
-   * @generated from field: string why = 5;
-   */
-  why: string;
-};
-
-/**
- * Describes the message codefoundry.v1.ReportSearchHitRequest.
- * Use `create(ReportSearchHitRequestSchema)` to create a new message.
- */
-export const ReportSearchHitRequestSchema: GenMessage<ReportSearchHitRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_search, 30);
-
-/**
- * @generated from message codefoundry.v1.ReportSearchHitResponse
- */
-export type ReportSearchHitResponse = Message<"codefoundry.v1.ReportSearchHitResponse"> & {
-  /**
-   * @generated from field: codefoundry.v1.AgentSearchHit hit = 1;
-   */
-  hit?: AgentSearchHit | undefined;
-
-  /**
-   * How many more hits the run may report.
-   *
-   * @generated from field: int32 left = 2;
-   */
-  left: number;
-
-  /**
-   * The quote read longer than the limit, so the hit keeps its start, cut at a word.
-   *
-   * @generated from field: bool quote_trimmed = 3;
-   */
-  quoteTrimmed: boolean;
-};
-
-/**
- * Describes the message codefoundry.v1.ReportSearchHitResponse.
- * Use `create(ReportSearchHitResponseSchema)` to create a new message.
- */
-export const ReportSearchHitResponseSchema: GenMessage<ReportSearchHitResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_search, 31);
+  messageDesc(file_codefoundry_v1_search, 15);
 
 /**
  * @generated from enum codefoundry.v1.SearchMode
@@ -1148,16 +836,6 @@ export const SearchService: GenService<{
     output: typeof StopSearchResponseSchema;
   },
   /**
-   * ListRecent is the history, newest first.
-   *
-   * @generated from rpc codefoundry.v1.SearchService.ListRecent
-   */
-  listRecent: {
-    methodKind: "unary";
-    input: typeof ListRecentSearchesRequestSchema;
-    output: typeof ListRecentSearchesResponseSchema;
-  },
-  /**
    * Get is one entry. NOT_FOUND for an unknown id.
    *
    * @generated from rpc codefoundry.v1.SearchService.Get
@@ -1166,85 +844,6 @@ export const SearchService: GenService<{
     methodKind: "unary";
     input: typeof GetSearchRequestSchema;
     output: typeof GetSearchResponseSchema;
-  },
-  /**
-   * OpenHit marks hit n of an agent search opened (the user followed its link).
-   *
-   * @generated from rpc codefoundry.v1.SearchService.OpenHit
-   */
-  openHit: {
-    methodKind: "unary";
-    input: typeof OpenSearchHitRequestSchema;
-    output: typeof OpenSearchHitResponseSchema;
-  },
-  /**
-   * MarkSeen clears an agent search's unseen flag: the GUI showed its finished result.
-   *
-   * @generated from rpc codefoundry.v1.SearchService.MarkSeen
-   */
-  markSeen: {
-    methodKind: "unary";
-    input: typeof MarkSearchSeenRequestSchema;
-    output: typeof MarkSearchSeenResponseSchema;
-  },
-  /**
-   * RecordFind records a Find entry (the GUI's keyword mode, when the user opens a
-   * result): the query only. The same query again moves its entry to the top.
-   *
-   * @generated from rpc codefoundry.v1.SearchService.RecordFind
-   */
-  recordFind: {
-    methodKind: "unary";
-    input: typeof RecordFindSearchRequestSchema;
-    output: typeof RecordFindSearchResponseSchema;
-  },
-  /**
-   * Forget removes one entry. An agent search's is stopped first, and its run's Claude
-   * transcript and scratch directory are deleted. Unknown is not an error.
-   *
-   * @generated from rpc codefoundry.v1.SearchService.Forget
-   */
-  forget: {
-    methodKind: "unary";
-    input: typeof ForgetSearchRequestSchema;
-    output: typeof ForgetSearchResponseSchema;
-  },
-  /**
-   * Clear forgets every entry.
-   *
-   * @generated from rpc codefoundry.v1.SearchService.Clear
-   */
-  clear: {
-    methodKind: "unary";
-    input: typeof ClearSearchesRequestSchema;
-    output: typeof ClearSearchesResponseSchema;
-  },
-  /**
-   * Promote turns a finished agent search into a normal thread without a project (in
-   * the sidebar, full tools, the user's default model and effort) that continues the
-   * run's Claude conversation, so it keeps everything the search read. Its first
-   * message carries the question and the hits as citation links. FAILED_PRECONDITION
-   * while it runs, or when it has no conversation to continue.
-   *
-   * @generated from rpc codefoundry.v1.SearchService.Promote
-   */
-  promote: {
-    methodKind: "unary";
-    input: typeof PromoteSearchRequestSchema;
-    output: typeof PromoteSearchResponseSchema;
-  },
-  /**
-   * Report is the run's own verb (`code-foundry search report`): one message that
-   * answers the question. INVALID_ARGUMENT with why when it is refused (the quote does
-   * not occur in the message, the thread is not one of the user's, a duplicate, the cap
-   * reached), so the model can fix it; FAILED_PRECONDITION once the run has ended.
-   *
-   * @generated from rpc codefoundry.v1.SearchService.Report
-   */
-  report: {
-    methodKind: "unary";
-    input: typeof ReportSearchHitRequestSchema;
-    output: typeof ReportSearchHitResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_codefoundry_v1_search, 0);

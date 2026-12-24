@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/alexwaumann/code-foundry/internal/command"
+
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
@@ -23,7 +25,7 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk/unstable/pack"
 )
 
-func newSurfaceServer(t *testing.T) (*plugintest.Fake, *plugintest.Surfaces, codefoundryv1connect.PluginServiceClient) {
+func newSurfaceServer(t *testing.T) (*Plugin, *plugintest.Surfaces, codefoundryv1connect.PluginServiceClient) {
 	t.Helper()
 	b := bus.New()
 	fake, surfaces := plugintest.New(b), plugintest.NewSurfaces()
@@ -36,16 +38,16 @@ func newSurfaceServer(t *testing.T) (*plugintest.Fake, *plugintest.Surfaces, cod
 	srv.EnableHTTP2 = true
 	srv.StartTLS()
 	t.Cleanup(srv.Close)
-	return fake, surfaces, codefoundryv1connect.NewPluginServiceClient(srv.Client(), srv.URL)
+	return h, surfaces, codefoundryv1connect.NewPluginServiceClient(srv.Client(), srv.URL)
 }
 
 var helloRef = &v1.SurfaceRef{Plugin: "hello", Surface: "main", Context: &v1.UiContext{ActiveThreadId: "s-1"}}
 
 func TestPluginListSurfaceAvailability(t *testing.T) {
-	fake, surfaces, c := newSurfaceServer(t)
+	h, surfaces, c := newSurfaceServer(t)
 	p := helloPlugin()
 	p.Enabled = true
-	fake.Put(p)
+	h.store.(*plugintest.Fake).Put(p)
 	surfaces.Why = "it shows a thread"
 	list, err := c.List(context.Background(), connect.NewRequest(&v1.ListPluginsRequest{}))
 	if err != nil {
@@ -112,7 +114,7 @@ func TestWatchSurface(t *testing.T) {
 }
 
 func TestGetSurfaceAndAct(t *testing.T) {
-	_, surfaces, c := newSurfaceServer(t)
+	h, surfaces, c := newSurfaceServer(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	surfaces.Available["hello/main"] = true
@@ -126,12 +128,12 @@ func TestGetSurfaceAndAct(t *testing.T) {
 		surfaces.Push(plugin.SurfaceUpdate{State: &plugin.SurfaceState{Instance: key, Phase: plugin.PhaseLive}})
 		surfaces.Push(plugin.SurfaceUpdate{View: &plugin.SurfaceView{Instance: key, Version: 2, JSON: []byte(`{"key":"runs"}`)}})
 	}()
-	res, err := c.GetSurface(ctx, connect.NewRequest(&v1.GetSurfaceRequest{Ref: helloRef}))
+	res, err := h.GetSurface(ctx, command.GetSurfaceParams{Ref: helloRef})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res.Msg.GetView().GetVersion() != 2 || res.Msg.GetState().GetPhase() != v1.SurfacePhase_SURFACE_PHASE_LIVE {
-		t.Errorf("get %v", res.Msg)
+	if res.View.GetVersion() != 2 || res.State.GetPhase() != v1.SurfacePhase_SURFACE_PHASE_LIVE {
+		t.Errorf("get %v", res)
 	}
 
 	act, err := c.Act(ctx, connect.NewRequest(&v1.SurfaceActRequest{Instance: key, Version: 2, Action: "go"}))
@@ -163,7 +165,7 @@ func TestGetSurfaceAndAct(t *testing.T) {
 
 // settle_ms waits for the views after the first until none has come for that long.
 func TestGetSurfaceSettles(t *testing.T) {
-	_, surfaces, c := newSurfaceServer(t)
+	h, surfaces, _ := newSurfaceServer(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	surfaces.Available["hello/main"] = true
@@ -179,11 +181,11 @@ func TestGetSurfaceSettles(t *testing.T) {
 		}
 	}()
 	start := time.Now()
-	res, err := c.GetSurface(ctx, connect.NewRequest(&v1.GetSurfaceRequest{Ref: helloRef, SettleMs: 400}))
+	res, err := h.GetSurface(ctx, command.GetSurfaceParams{Ref: helloRef, SettleMS: 400})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := res.Msg.GetView().GetVersion(); got != 3 {
+	if got := res.View.GetVersion(); got != 3 {
 		t.Errorf("settled on version %d, want 3", got)
 	}
 	if d := time.Since(start); d < 600*time.Millisecond {
@@ -192,7 +194,7 @@ func TestGetSurfaceSettles(t *testing.T) {
 }
 
 func TestSurfacesUnimplemented(t *testing.T) {
-	_, c := newPluginServer(t)
+	_, _, c := newPluginServer(t)
 	_, err := c.Act(context.Background(), connect.NewRequest(&v1.SurfaceActRequest{}))
 	var ce *connect.Error
 	if !errors.As(err, &ce) || ce.Code() != connect.CodeUnimplemented {
@@ -203,7 +205,7 @@ func TestSurfacesUnimplemented(t *testing.T) {
 // A plugin restarting (a dev rebuild) is down while it starts: GetSurface waits through
 // that for the new process's view instead of returning the old one's cached view.
 func TestGetSurfaceWaitsThroughStarting(t *testing.T) {
-	_, surfaces, c := newSurfaceServer(t)
+	h, surfaces, _ := newSurfaceServer(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	surfaces.Available["hello/main"] = true
@@ -219,12 +221,12 @@ func TestGetSurfaceWaitsThroughStarting(t *testing.T) {
 		surfaces.Push(plugin.SurfaceUpdate{State: &plugin.SurfaceState{Instance: key, Phase: plugin.PhaseLive, PluginState: plugin.StateRunning}})
 		surfaces.Push(plugin.SurfaceUpdate{View: &plugin.SurfaceView{Instance: key, Version: 2, JSON: []byte(`{"key":"new"}`)}})
 	}()
-	res, err := c.GetSurface(ctx, connect.NewRequest(&v1.GetSurfaceRequest{Ref: helloRef}))
+	res, err := h.GetSurface(ctx, command.GetSurfaceParams{Ref: helloRef})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res.Msg.GetView().GetVersion() != 2 || res.Msg.GetState().GetPhase() != v1.SurfacePhase_SURFACE_PHASE_LIVE {
-		t.Errorf("got %v, want the new process's view", res.Msg)
+	if res.View.GetVersion() != 2 || res.State.GetPhase() != v1.SurfacePhase_SURFACE_PHASE_LIVE {
+		t.Errorf("got %v, want the new process's view", res)
 	}
 }
 
@@ -236,7 +238,7 @@ func TestGetSurfaceDownReturnsCached(t *testing.T) {
 }
 
 func testSurfaceDown(t *testing.T, cached bool) {
-	_, surfaces, c := newSurfaceServer(t)
+	h, surfaces, _ := newSurfaceServer(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	surfaces.Available["hello/main"] = true
@@ -251,23 +253,23 @@ func testSurfaceDown(t *testing.T, cached bool) {
 		}
 	}()
 	start := time.Now()
-	res, err := c.GetSurface(ctx, connect.NewRequest(&v1.GetSurfaceRequest{Ref: helloRef}))
+	res, err := h.GetSurface(ctx, command.GetSurfaceParams{Ref: helloRef})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if (res.Msg.GetView().GetVersion() == 1) != cached || res.Msg.GetState().GetPhase() != v1.SurfacePhase_SURFACE_PHASE_PLUGIN_DOWN || time.Since(start) > 2*time.Second {
-		t.Errorf("got %v after %s", res.Msg, time.Since(start))
+	if (res.View.GetVersion() == 1) != cached || res.State.GetPhase() != v1.SurfacePhase_SURFACE_PHASE_PLUGIN_DOWN || time.Since(start) > 2*time.Second {
+		t.Errorf("got %v after %s", res, time.Since(start))
 	}
 }
 
 // GetSurface and Act settle a watched dev plugin first; a failed build is the answer.
 func TestSurfaceDevSettle(t *testing.T) {
-	_, surfaces, c := newSurfaceServer(t)
+	h, surfaces, c := newSurfaceServer(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	surfaces.Available["hello/main"] = true
 	surfaces.SettleErr = fmt.Errorf("plugin hello: %w: code-foundry plugin logs hello", plugin.ErrDevBuildFailed)
-	_, err := c.GetSurface(ctx, connect.NewRequest(&v1.GetSurfaceRequest{Ref: helloRef}))
+	_, err := h.GetSurface(ctx, command.GetSurfaceParams{Ref: helloRef})
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "build failed: code-foundry plugin logs hello") {
 		t.Errorf("get: %v", err)
 	}

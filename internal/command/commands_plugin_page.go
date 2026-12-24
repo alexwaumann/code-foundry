@@ -5,8 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"time"
-
-	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 )
 
 var (
@@ -17,7 +15,7 @@ var (
 // PluginPageRequest names one operation. No operation means describe the
 // page. The host obtains the document binding from its own live watch.
 type PluginPageRequest struct {
-	Surface                         *v1.GetSurfaceRequest
+	Surface                         GetSurfaceParams
 	Version                         uint64
 	Read, Invoke, Request, ArgsJSON string
 	// Select are the paths of the fields that Read returns, none for all of them.
@@ -83,7 +81,7 @@ func pluginPage(ctx context.Context, b PluginSurfaceBackend, c Context, a Args, 
 		return Result{}, err
 	}
 	return p.RunPluginPage(ctx, PluginPageRequest{
-		Surface: &v1.GetSurfaceRequest{Ref: ref, SettleMs: int32(settle.Milliseconds())},
+		Surface: GetSurfaceParams{Ref: ref, SettleMS: int(settle.Milliseconds())},
 		Version: uint64(a.Int("version")), Read: a.String("read"), Invoke: a.String("invoke"), Request: a.String("request"), ArgsJSON: raw,
 		Select: SelectPaths(a.String("select")),
 		Yes:    ConfirmedIn(ctx), // the CLI's --yes: the backend takes nobody else

@@ -374,12 +374,12 @@ func rowWorkspaceNames(ctx context.Context, b WorkspaceBackend, rows []pageapi.T
 	if b == nil || !slices.ContainsFunc(rows, func(s pageapi.ThreadSummary) bool { return s.ProjectID == "" && s.WorkspaceID != "" }) {
 		return nil
 	}
-	res, err := b.List(ctx, connect.NewRequest(&v1.ListWorkspacesRequest{}))
+	res, err := b.List(ctx)
 	if err != nil {
 		return nil
 	}
 	out := map[string]string{}
-	for _, w := range res.Msg.GetWorkspaces() {
+	for _, w := range res {
 		out[w.GetId()] = w.GetName()
 	}
 	return out

@@ -147,11 +147,11 @@ type ThemeDeps struct {
 func RegisterTheme(r *Registry, d ThemeDeps) error {
 	b, themes := d.Settings, d.Themes
 	values := func(ctx context.Context) (map[string]string, error) {
-		res, err := b.Get(ctx, connect.NewRequest(&v1.GetSettingsRequest{}))
+		res, err := b.Get(ctx)
 		if err != nil {
 			return nil, err
 		}
-		return res.Msg.GetSettings().GetValues(), nil
+		return res.GetValues(), nil
 	}
 	set := themeSet(themes)
 	needThemes := func() error {

@@ -27,7 +27,6 @@ import { describe, projectNamer, workspaceCommands, workspaceOut } from "./proje
 import { noProject, noWorktree, notGitRepository, validBranchName, within } from "./projectRules";
 
 export { gitOpsService } from "./projectGitOps";
-export { workspaceService } from "./projectWorkspaces";
 
 const base = (p: string) => p.replace(/\/+$/, "").split("/").pop() ?? p;
 const plural = (n: number, what: string) => `${String(n)} ${what}${n === 1 ? "" : "s"}`;

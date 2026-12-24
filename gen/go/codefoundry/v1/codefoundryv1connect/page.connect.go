@@ -57,8 +57,6 @@ const (
 	PageServiceSetPageStorageProcedure = "/codefoundry.v1.PageService/SetPageStorage"
 	// PageServiceProxyFetchProcedure is the fully-qualified name of the PageService's ProxyFetch RPC.
 	PageServiceProxyFetchProcedure = "/codefoundry.v1.PageService/ProxyFetch"
-	// PageServiceCheckPageProcedure is the fully-qualified name of the PageService's CheckPage RPC.
-	PageServiceCheckPageProcedure = "/codefoundry.v1.PageService/CheckPage"
 	// PageServiceArtifactCredentialProcedure is the fully-qualified name of the PageService's
 	// ArtifactCredential RPC.
 	PageServiceArtifactCredentialProcedure = "/codefoundry.v1.PageService/ArtifactCredential"
@@ -103,15 +101,6 @@ type PageServiceClient interface {
 	// the request. With document_id, for the page SDK's fetch from a self-contained page, the id
 	// must be of the bytes the file has now. FailedPrecondition otherwise: load the page again.
 	ProxyFetch(context.Context, *connect.Request[v1.PageProxyFetchRequest]) (*connect.Response[v1.PageProxyFetchResponse], error)
-	// CheckPage has the app render the page once, off screen, as a card of the thread it acts
-	// for would show it, and answers what that render saw (page.check): whether it loaded,
-	// its script, loader and resource errors, the bridge calls refused or failed, what the
-	// frame could not do, its height and how long it took to settle, and a PNG when asked.
-	// The render is the app host's (UiService.WatchShots): nothing that needs a click runs,
-	// no question is asked, and its cf.storage writes are not saved. FailedPrecondition when
-	// no app window is open (the message says so) or the page is not trusted; the path errors
-	// of GetPage; DeadlineExceeded when the app did not answer in time.
-	CheckPage(context.Context, *connect.Request[v1.CheckPageRequest]) (*connect.Response[v1.CheckPageResponse], error)
 	// The owner and document come from the verified mount. Only the secure
 	// field sends a value. Removal belongs to the host's Trust panel.
 	ArtifactCredential(context.Context, *connect.Request[v1.ArtifactCredentialRequest]) (*connect.Response[v1.ArtifactCredentialResponse], error)
@@ -182,12 +171,6 @@ func NewPageServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(pageServiceMethods.ByName("ProxyFetch")),
 			connect.WithClientOptions(opts...),
 		),
-		checkPage: connect.NewClient[v1.CheckPageRequest, v1.CheckPageResponse](
-			httpClient,
-			baseURL+PageServiceCheckPageProcedure,
-			connect.WithSchema(pageServiceMethods.ByName("CheckPage")),
-			connect.WithClientOptions(opts...),
-		),
 		artifactCredential: connect.NewClient[v1.ArtifactCredentialRequest, v1.ArtifactCredentialResponse](
 			httpClient,
 			baseURL+PageServiceArtifactCredentialProcedure,
@@ -208,7 +191,6 @@ type pageServiceClient struct {
 	pageStorage            *connect.Client[v1.PageFileStorageRequest, v1.PageFileStorageResponse]
 	setPageStorage         *connect.Client[v1.SetPageFileStorageRequest, v1.SetPageFileStorageResponse]
 	proxyFetch             *connect.Client[v1.PageProxyFetchRequest, v1.PageProxyFetchResponse]
-	checkPage              *connect.Client[v1.CheckPageRequest, v1.CheckPageResponse]
 	artifactCredential     *connect.Client[v1.ArtifactCredentialRequest, v1.ArtifactCredentialResponse]
 }
 
@@ -257,11 +239,6 @@ func (c *pageServiceClient) ProxyFetch(ctx context.Context, req *connect.Request
 	return c.proxyFetch.CallUnary(ctx, req)
 }
 
-// CheckPage calls codefoundry.v1.PageService.CheckPage.
-func (c *pageServiceClient) CheckPage(ctx context.Context, req *connect.Request[v1.CheckPageRequest]) (*connect.Response[v1.CheckPageResponse], error) {
-	return c.checkPage.CallUnary(ctx, req)
-}
-
 // ArtifactCredential calls codefoundry.v1.PageService.ArtifactCredential.
 func (c *pageServiceClient) ArtifactCredential(ctx context.Context, req *connect.Request[v1.ArtifactCredentialRequest]) (*connect.Response[v1.ArtifactCredentialResponse], error) {
 	return c.artifactCredential.CallUnary(ctx, req)
@@ -306,15 +283,6 @@ type PageServiceHandler interface {
 	// the request. With document_id, for the page SDK's fetch from a self-contained page, the id
 	// must be of the bytes the file has now. FailedPrecondition otherwise: load the page again.
 	ProxyFetch(context.Context, *connect.Request[v1.PageProxyFetchRequest]) (*connect.Response[v1.PageProxyFetchResponse], error)
-	// CheckPage has the app render the page once, off screen, as a card of the thread it acts
-	// for would show it, and answers what that render saw (page.check): whether it loaded,
-	// its script, loader and resource errors, the bridge calls refused or failed, what the
-	// frame could not do, its height and how long it took to settle, and a PNG when asked.
-	// The render is the app host's (UiService.WatchShots): nothing that needs a click runs,
-	// no question is asked, and its cf.storage writes are not saved. FailedPrecondition when
-	// no app window is open (the message says so) or the page is not trusted; the path errors
-	// of GetPage; DeadlineExceeded when the app did not answer in time.
-	CheckPage(context.Context, *connect.Request[v1.CheckPageRequest]) (*connect.Response[v1.CheckPageResponse], error)
 	// The owner and document come from the verified mount. Only the secure
 	// field sends a value. Removal belongs to the host's Trust panel.
 	ArtifactCredential(context.Context, *connect.Request[v1.ArtifactCredentialRequest]) (*connect.Response[v1.ArtifactCredentialResponse], error)
@@ -381,12 +349,6 @@ func NewPageServiceHandler(svc PageServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(pageServiceMethods.ByName("ProxyFetch")),
 		connect.WithHandlerOptions(opts...),
 	)
-	pageServiceCheckPageHandler := connect.NewUnaryHandler(
-		PageServiceCheckPageProcedure,
-		svc.CheckPage,
-		connect.WithSchema(pageServiceMethods.ByName("CheckPage")),
-		connect.WithHandlerOptions(opts...),
-	)
 	pageServiceArtifactCredentialHandler := connect.NewUnaryHandler(
 		PageServiceArtifactCredentialProcedure,
 		svc.ArtifactCredential,
@@ -413,8 +375,6 @@ func NewPageServiceHandler(svc PageServiceHandler, opts ...connect.HandlerOption
 			pageServiceSetPageStorageHandler.ServeHTTP(w, r)
 		case PageServiceProxyFetchProcedure:
 			pageServiceProxyFetchHandler.ServeHTTP(w, r)
-		case PageServiceCheckPageProcedure:
-			pageServiceCheckPageHandler.ServeHTTP(w, r)
 		case PageServiceArtifactCredentialProcedure:
 			pageServiceArtifactCredentialHandler.ServeHTTP(w, r)
 		default:
@@ -460,10 +420,6 @@ func (UnimplementedPageServiceHandler) SetPageStorage(context.Context, *connect.
 
 func (UnimplementedPageServiceHandler) ProxyFetch(context.Context, *connect.Request[v1.PageProxyFetchRequest]) (*connect.Response[v1.PageProxyFetchResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PageService.ProxyFetch is not implemented"))
-}
-
-func (UnimplementedPageServiceHandler) CheckPage(context.Context, *connect.Request[v1.CheckPageRequest]) (*connect.Response[v1.CheckPageResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PageService.CheckPage is not implemented"))
 }
 
 func (UnimplementedPageServiceHandler) ArtifactCredential(context.Context, *connect.Request[v1.ArtifactCredentialRequest]) (*connect.Response[v1.ArtifactCredentialResponse], error) {

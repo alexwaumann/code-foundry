@@ -893,86 +893,6 @@ func (x *GetSettingsSchemaResponse) GetPages() []*SettingPage {
 	return nil
 }
 
-type GetSettingsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *GetSettingsRequest) Reset() {
-	*x = GetSettingsRequest{}
-	mi := &file_codefoundry_v1_settings_proto_msgTypes[10]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *GetSettingsRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*GetSettingsRequest) ProtoMessage() {}
-
-func (x *GetSettingsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_settings_proto_msgTypes[10]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use GetSettingsRequest.ProtoReflect.Descriptor instead.
-func (*GetSettingsRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_settings_proto_rawDescGZIP(), []int{10}
-}
-
-type GetSettingsResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Settings      *SettingsSnapshot      `protobuf:"bytes,1,opt,name=settings,proto3" json:"settings,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *GetSettingsResponse) Reset() {
-	*x = GetSettingsResponse{}
-	mi := &file_codefoundry_v1_settings_proto_msgTypes[11]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *GetSettingsResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*GetSettingsResponse) ProtoMessage() {}
-
-func (x *GetSettingsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_settings_proto_msgTypes[11]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use GetSettingsResponse.ProtoReflect.Descriptor instead.
-func (*GetSettingsResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_settings_proto_rawDescGZIP(), []int{11}
-}
-
-func (x *GetSettingsResponse) GetSettings() *SettingsSnapshot {
-	if x != nil {
-		return x.Settings
-	}
-	return nil
-}
-
 type UpdateSettingsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Values        map[string]string      `protobuf:"bytes,1,rep,name=values,proto3" json:"values,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
@@ -982,7 +902,7 @@ type UpdateSettingsRequest struct {
 
 func (x *UpdateSettingsRequest) Reset() {
 	*x = UpdateSettingsRequest{}
-	mi := &file_codefoundry_v1_settings_proto_msgTypes[12]
+	mi := &file_codefoundry_v1_settings_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -994,7 +914,7 @@ func (x *UpdateSettingsRequest) String() string {
 func (*UpdateSettingsRequest) ProtoMessage() {}
 
 func (x *UpdateSettingsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_settings_proto_msgTypes[12]
+	mi := &file_codefoundry_v1_settings_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1007,7 +927,7 @@ func (x *UpdateSettingsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateSettingsRequest.ProtoReflect.Descriptor instead.
 func (*UpdateSettingsRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_settings_proto_rawDescGZIP(), []int{12}
+	return file_codefoundry_v1_settings_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *UpdateSettingsRequest) GetValues() map[string]string {
@@ -1026,7 +946,7 @@ type UpdateSettingsResponse struct {
 
 func (x *UpdateSettingsResponse) Reset() {
 	*x = UpdateSettingsResponse{}
-	mi := &file_codefoundry_v1_settings_proto_msgTypes[13]
+	mi := &file_codefoundry_v1_settings_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1038,7 +958,7 @@ func (x *UpdateSettingsResponse) String() string {
 func (*UpdateSettingsResponse) ProtoMessage() {}
 
 func (x *UpdateSettingsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_settings_proto_msgTypes[13]
+	mi := &file_codefoundry_v1_settings_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1051,7 +971,7 @@ func (x *UpdateSettingsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateSettingsResponse.ProtoReflect.Descriptor instead.
 func (*UpdateSettingsResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_settings_proto_rawDescGZIP(), []int{13}
+	return file_codefoundry_v1_settings_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *UpdateSettingsResponse) GetSettings() *SettingsSnapshot {
@@ -1078,7 +998,7 @@ type Backdrop struct {
 
 func (x *Backdrop) Reset() {
 	*x = Backdrop{}
-	mi := &file_codefoundry_v1_settings_proto_msgTypes[14]
+	mi := &file_codefoundry_v1_settings_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1090,7 +1010,7 @@ func (x *Backdrop) String() string {
 func (*Backdrop) ProtoMessage() {}
 
 func (x *Backdrop) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_settings_proto_msgTypes[14]
+	mi := &file_codefoundry_v1_settings_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1103,7 +1023,7 @@ func (x *Backdrop) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Backdrop.ProtoReflect.Descriptor instead.
 func (*Backdrop) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_settings_proto_rawDescGZIP(), []int{14}
+	return file_codefoundry_v1_settings_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *Backdrop) GetName() string {
@@ -1149,7 +1069,7 @@ type ListBackdropsRequest struct {
 
 func (x *ListBackdropsRequest) Reset() {
 	*x = ListBackdropsRequest{}
-	mi := &file_codefoundry_v1_settings_proto_msgTypes[15]
+	mi := &file_codefoundry_v1_settings_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1161,7 +1081,7 @@ func (x *ListBackdropsRequest) String() string {
 func (*ListBackdropsRequest) ProtoMessage() {}
 
 func (x *ListBackdropsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_settings_proto_msgTypes[15]
+	mi := &file_codefoundry_v1_settings_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1174,7 +1094,7 @@ func (x *ListBackdropsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListBackdropsRequest.ProtoReflect.Descriptor instead.
 func (*ListBackdropsRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_settings_proto_rawDescGZIP(), []int{15}
+	return file_codefoundry_v1_settings_proto_rawDescGZIP(), []int{13}
 }
 
 type ListBackdropsResponse struct {
@@ -1186,7 +1106,7 @@ type ListBackdropsResponse struct {
 
 func (x *ListBackdropsResponse) Reset() {
 	*x = ListBackdropsResponse{}
-	mi := &file_codefoundry_v1_settings_proto_msgTypes[16]
+	mi := &file_codefoundry_v1_settings_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1198,7 +1118,7 @@ func (x *ListBackdropsResponse) String() string {
 func (*ListBackdropsResponse) ProtoMessage() {}
 
 func (x *ListBackdropsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_settings_proto_msgTypes[16]
+	mi := &file_codefoundry_v1_settings_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1211,7 +1131,7 @@ func (x *ListBackdropsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListBackdropsResponse.ProtoReflect.Descriptor instead.
 func (*ListBackdropsResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_settings_proto_rawDescGZIP(), []int{16}
+	return file_codefoundry_v1_settings_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *ListBackdropsResponse) GetBackdrops() []*Backdrop {
@@ -1231,7 +1151,7 @@ type ImportBackdropRequest struct {
 
 func (x *ImportBackdropRequest) Reset() {
 	*x = ImportBackdropRequest{}
-	mi := &file_codefoundry_v1_settings_proto_msgTypes[17]
+	mi := &file_codefoundry_v1_settings_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1243,7 +1163,7 @@ func (x *ImportBackdropRequest) String() string {
 func (*ImportBackdropRequest) ProtoMessage() {}
 
 func (x *ImportBackdropRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_settings_proto_msgTypes[17]
+	mi := &file_codefoundry_v1_settings_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1256,7 +1176,7 @@ func (x *ImportBackdropRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ImportBackdropRequest.ProtoReflect.Descriptor instead.
 func (*ImportBackdropRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_settings_proto_rawDescGZIP(), []int{17}
+	return file_codefoundry_v1_settings_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *ImportBackdropRequest) GetPath() string {
@@ -1275,7 +1195,7 @@ type ImportBackdropResponse struct {
 
 func (x *ImportBackdropResponse) Reset() {
 	*x = ImportBackdropResponse{}
-	mi := &file_codefoundry_v1_settings_proto_msgTypes[18]
+	mi := &file_codefoundry_v1_settings_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1287,7 +1207,7 @@ func (x *ImportBackdropResponse) String() string {
 func (*ImportBackdropResponse) ProtoMessage() {}
 
 func (x *ImportBackdropResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_settings_proto_msgTypes[18]
+	mi := &file_codefoundry_v1_settings_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1300,7 +1220,7 @@ func (x *ImportBackdropResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ImportBackdropResponse.ProtoReflect.Descriptor instead.
 func (*ImportBackdropResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_settings_proto_rawDescGZIP(), []int{18}
+	return file_codefoundry_v1_settings_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *ImportBackdropResponse) GetBackdrop() *Backdrop {
@@ -1319,7 +1239,7 @@ type RemoveBackdropRequest struct {
 
 func (x *RemoveBackdropRequest) Reset() {
 	*x = RemoveBackdropRequest{}
-	mi := &file_codefoundry_v1_settings_proto_msgTypes[19]
+	mi := &file_codefoundry_v1_settings_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1331,7 +1251,7 @@ func (x *RemoveBackdropRequest) String() string {
 func (*RemoveBackdropRequest) ProtoMessage() {}
 
 func (x *RemoveBackdropRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_settings_proto_msgTypes[19]
+	mi := &file_codefoundry_v1_settings_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1344,7 +1264,7 @@ func (x *RemoveBackdropRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveBackdropRequest.ProtoReflect.Descriptor instead.
 func (*RemoveBackdropRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_settings_proto_rawDescGZIP(), []int{19}
+	return file_codefoundry_v1_settings_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *RemoveBackdropRequest) GetName() string {
@@ -1362,7 +1282,7 @@ type RemoveBackdropResponse struct {
 
 func (x *RemoveBackdropResponse) Reset() {
 	*x = RemoveBackdropResponse{}
-	mi := &file_codefoundry_v1_settings_proto_msgTypes[20]
+	mi := &file_codefoundry_v1_settings_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1374,7 +1294,7 @@ func (x *RemoveBackdropResponse) String() string {
 func (*RemoveBackdropResponse) ProtoMessage() {}
 
 func (x *RemoveBackdropResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_settings_proto_msgTypes[20]
+	mi := &file_codefoundry_v1_settings_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1387,7 +1307,7 @@ func (x *RemoveBackdropResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveBackdropResponse.ProtoReflect.Descriptor instead.
 func (*RemoveBackdropResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_settings_proto_rawDescGZIP(), []int{20}
+	return file_codefoundry_v1_settings_proto_rawDescGZIP(), []int{18}
 }
 
 type ReadBackdropRequest struct {
@@ -1399,7 +1319,7 @@ type ReadBackdropRequest struct {
 
 func (x *ReadBackdropRequest) Reset() {
 	*x = ReadBackdropRequest{}
-	mi := &file_codefoundry_v1_settings_proto_msgTypes[21]
+	mi := &file_codefoundry_v1_settings_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1411,7 +1331,7 @@ func (x *ReadBackdropRequest) String() string {
 func (*ReadBackdropRequest) ProtoMessage() {}
 
 func (x *ReadBackdropRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_settings_proto_msgTypes[21]
+	mi := &file_codefoundry_v1_settings_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1424,7 +1344,7 @@ func (x *ReadBackdropRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadBackdropRequest.ProtoReflect.Descriptor instead.
 func (*ReadBackdropRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_settings_proto_rawDescGZIP(), []int{21}
+	return file_codefoundry_v1_settings_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *ReadBackdropRequest) GetName() string {
@@ -1445,7 +1365,7 @@ type ReadBackdropResponse struct {
 
 func (x *ReadBackdropResponse) Reset() {
 	*x = ReadBackdropResponse{}
-	mi := &file_codefoundry_v1_settings_proto_msgTypes[22]
+	mi := &file_codefoundry_v1_settings_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1457,7 +1377,7 @@ func (x *ReadBackdropResponse) String() string {
 func (*ReadBackdropResponse) ProtoMessage() {}
 
 func (x *ReadBackdropResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_settings_proto_msgTypes[22]
+	mi := &file_codefoundry_v1_settings_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1470,7 +1390,7 @@ func (x *ReadBackdropResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadBackdropResponse.ProtoReflect.Descriptor instead.
 func (*ReadBackdropResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_settings_proto_rawDescGZIP(), []int{22}
+	return file_codefoundry_v1_settings_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *ReadBackdropResponse) GetData() []byte {
@@ -1559,10 +1479,7 @@ const file_codefoundry_v1_settings_proto_rawDesc = "" +
 	"\x19GetSettingsSchemaResponse\x124\n" +
 	"\x06groups\x18\x01 \x03(\v2\x1c.codefoundry.v1.SettingGroupR\x06groups\x124\n" +
 	"\x06fields\x18\x02 \x03(\v2\x1c.codefoundry.v1.SettingFieldR\x06fields\x121\n" +
-	"\x05pages\x18\x03 \x03(\v2\x1b.codefoundry.v1.SettingPageR\x05pages\"\x14\n" +
-	"\x12GetSettingsRequest\"S\n" +
-	"\x13GetSettingsResponse\x12<\n" +
-	"\bsettings\x18\x01 \x01(\v2 .codefoundry.v1.SettingsSnapshotR\bsettings\"\x9d\x01\n" +
+	"\x05pages\x18\x03 \x03(\v2\x1b.codefoundry.v1.SettingPageR\x05pages\"\x9d\x01\n" +
 	"\x15UpdateSettingsRequest\x12I\n" +
 	"\x06values\x18\x01 \x03(\v21.codefoundry.v1.UpdateSettingsRequest.ValuesEntryR\x06values\x1a9\n" +
 	"\vValuesEntry\x12\x10\n" +
@@ -1599,10 +1516,9 @@ const file_codefoundry_v1_settings_proto_rawDesc = "" +
 	"\x11SETTING_TYPE_ENUM\x10\x04\x12\x15\n" +
 	"\x11SETTING_TYPE_PATH\x10\x05\x12\x1b\n" +
 	"\x17SETTING_TYPE_KEYBINDING\x10\x06\x12\x15\n" +
-	"\x11SETTING_TYPE_LIST\x10\a2\xa5\x05\n" +
+	"\x11SETTING_TYPE_LIST\x10\a2\xd3\x04\n" +
 	"\x0fSettingsService\x12b\n" +
-	"\tGetSchema\x12(.codefoundry.v1.GetSettingsSchemaRequest\x1a).codefoundry.v1.GetSettingsSchemaResponse\"\x00\x12P\n" +
-	"\x03Get\x12\".codefoundry.v1.GetSettingsRequest\x1a#.codefoundry.v1.GetSettingsResponse\"\x00\x12Y\n" +
+	"\tGetSchema\x12(.codefoundry.v1.GetSettingsSchemaRequest\x1a).codefoundry.v1.GetSettingsSchemaResponse\"\x00\x12Y\n" +
 	"\x06Update\x12%.codefoundry.v1.UpdateSettingsRequest\x1a&.codefoundry.v1.UpdateSettingsResponse\"\x00\x12^\n" +
 	"\rListBackdrops\x12$.codefoundry.v1.ListBackdropsRequest\x1a%.codefoundry.v1.ListBackdropsResponse\"\x00\x12a\n" +
 	"\x0eImportBackdrop\x12%.codefoundry.v1.ImportBackdropRequest\x1a&.codefoundry.v1.ImportBackdropResponse\"\x00\x12a\n" +
@@ -1623,7 +1539,7 @@ func file_codefoundry_v1_settings_proto_rawDescGZIP() []byte {
 }
 
 var file_codefoundry_v1_settings_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_codefoundry_v1_settings_proto_msgTypes = make([]protoimpl.MessageInfo, 26)
+var file_codefoundry_v1_settings_proto_msgTypes = make([]protoimpl.MessageInfo, 24)
 var file_codefoundry_v1_settings_proto_goTypes = []any{
 	(SettingType)(0),                  // 0: codefoundry.v1.SettingType
 	(*SettingField)(nil),              // 1: codefoundry.v1.SettingField
@@ -1636,60 +1552,55 @@ var file_codefoundry_v1_settings_proto_goTypes = []any{
 	(*SettingsEvent)(nil),             // 8: codefoundry.v1.SettingsEvent
 	(*GetSettingsSchemaRequest)(nil),  // 9: codefoundry.v1.GetSettingsSchemaRequest
 	(*GetSettingsSchemaResponse)(nil), // 10: codefoundry.v1.GetSettingsSchemaResponse
-	(*GetSettingsRequest)(nil),        // 11: codefoundry.v1.GetSettingsRequest
-	(*GetSettingsResponse)(nil),       // 12: codefoundry.v1.GetSettingsResponse
-	(*UpdateSettingsRequest)(nil),     // 13: codefoundry.v1.UpdateSettingsRequest
-	(*UpdateSettingsResponse)(nil),    // 14: codefoundry.v1.UpdateSettingsResponse
-	(*Backdrop)(nil),                  // 15: codefoundry.v1.Backdrop
-	(*ListBackdropsRequest)(nil),      // 16: codefoundry.v1.ListBackdropsRequest
-	(*ListBackdropsResponse)(nil),     // 17: codefoundry.v1.ListBackdropsResponse
-	(*ImportBackdropRequest)(nil),     // 18: codefoundry.v1.ImportBackdropRequest
-	(*ImportBackdropResponse)(nil),    // 19: codefoundry.v1.ImportBackdropResponse
-	(*RemoveBackdropRequest)(nil),     // 20: codefoundry.v1.RemoveBackdropRequest
-	(*RemoveBackdropResponse)(nil),    // 21: codefoundry.v1.RemoveBackdropResponse
-	(*ReadBackdropRequest)(nil),       // 22: codefoundry.v1.ReadBackdropRequest
-	(*ReadBackdropResponse)(nil),      // 23: codefoundry.v1.ReadBackdropResponse
-	nil,                               // 24: codefoundry.v1.SettingField.EnumReplacedEntry
-	nil,                               // 25: codefoundry.v1.SettingsSnapshot.ValuesEntry
-	nil,                               // 26: codefoundry.v1.UpdateSettingsRequest.ValuesEntry
-	(*timestamppb.Timestamp)(nil),     // 27: google.protobuf.Timestamp
+	(*UpdateSettingsRequest)(nil),     // 11: codefoundry.v1.UpdateSettingsRequest
+	(*UpdateSettingsResponse)(nil),    // 12: codefoundry.v1.UpdateSettingsResponse
+	(*Backdrop)(nil),                  // 13: codefoundry.v1.Backdrop
+	(*ListBackdropsRequest)(nil),      // 14: codefoundry.v1.ListBackdropsRequest
+	(*ListBackdropsResponse)(nil),     // 15: codefoundry.v1.ListBackdropsResponse
+	(*ImportBackdropRequest)(nil),     // 16: codefoundry.v1.ImportBackdropRequest
+	(*ImportBackdropResponse)(nil),    // 17: codefoundry.v1.ImportBackdropResponse
+	(*RemoveBackdropRequest)(nil),     // 18: codefoundry.v1.RemoveBackdropRequest
+	(*RemoveBackdropResponse)(nil),    // 19: codefoundry.v1.RemoveBackdropResponse
+	(*ReadBackdropRequest)(nil),       // 20: codefoundry.v1.ReadBackdropRequest
+	(*ReadBackdropResponse)(nil),      // 21: codefoundry.v1.ReadBackdropResponse
+	nil,                               // 22: codefoundry.v1.SettingField.EnumReplacedEntry
+	nil,                               // 23: codefoundry.v1.SettingsSnapshot.ValuesEntry
+	nil,                               // 24: codefoundry.v1.UpdateSettingsRequest.ValuesEntry
+	(*timestamppb.Timestamp)(nil),     // 25: google.protobuf.Timestamp
 }
 var file_codefoundry_v1_settings_proto_depIdxs = []int32{
 	0,  // 0: codefoundry.v1.SettingField.type:type_name -> codefoundry.v1.SettingType
-	24, // 1: codefoundry.v1.SettingField.enum_replaced:type_name -> codefoundry.v1.SettingField.EnumReplacedEntry
+	22, // 1: codefoundry.v1.SettingField.enum_replaced:type_name -> codefoundry.v1.SettingField.EnumReplacedEntry
 	4,  // 2: codefoundry.v1.SettingPage.sections:type_name -> codefoundry.v1.SettingSection
-	25, // 3: codefoundry.v1.SettingsSnapshot.values:type_name -> codefoundry.v1.SettingsSnapshot.ValuesEntry
+	23, // 3: codefoundry.v1.SettingsSnapshot.values:type_name -> codefoundry.v1.SettingsSnapshot.ValuesEntry
 	5,  // 4: codefoundry.v1.SettingsSnapshot.issues:type_name -> codefoundry.v1.SettingIssue
 	5,  // 5: codefoundry.v1.SettingsValidationErrors.errors:type_name -> codefoundry.v1.SettingIssue
 	6,  // 6: codefoundry.v1.SettingsEvent.snapshot:type_name -> codefoundry.v1.SettingsSnapshot
 	2,  // 7: codefoundry.v1.GetSettingsSchemaResponse.groups:type_name -> codefoundry.v1.SettingGroup
 	1,  // 8: codefoundry.v1.GetSettingsSchemaResponse.fields:type_name -> codefoundry.v1.SettingField
 	3,  // 9: codefoundry.v1.GetSettingsSchemaResponse.pages:type_name -> codefoundry.v1.SettingPage
-	6,  // 10: codefoundry.v1.GetSettingsResponse.settings:type_name -> codefoundry.v1.SettingsSnapshot
-	26, // 11: codefoundry.v1.UpdateSettingsRequest.values:type_name -> codefoundry.v1.UpdateSettingsRequest.ValuesEntry
-	6,  // 12: codefoundry.v1.UpdateSettingsResponse.settings:type_name -> codefoundry.v1.SettingsSnapshot
-	27, // 13: codefoundry.v1.Backdrop.added_at:type_name -> google.protobuf.Timestamp
-	15, // 14: codefoundry.v1.ListBackdropsResponse.backdrops:type_name -> codefoundry.v1.Backdrop
-	15, // 15: codefoundry.v1.ImportBackdropResponse.backdrop:type_name -> codefoundry.v1.Backdrop
-	9,  // 16: codefoundry.v1.SettingsService.GetSchema:input_type -> codefoundry.v1.GetSettingsSchemaRequest
-	11, // 17: codefoundry.v1.SettingsService.Get:input_type -> codefoundry.v1.GetSettingsRequest
-	13, // 18: codefoundry.v1.SettingsService.Update:input_type -> codefoundry.v1.UpdateSettingsRequest
-	16, // 19: codefoundry.v1.SettingsService.ListBackdrops:input_type -> codefoundry.v1.ListBackdropsRequest
-	18, // 20: codefoundry.v1.SettingsService.ImportBackdrop:input_type -> codefoundry.v1.ImportBackdropRequest
-	20, // 21: codefoundry.v1.SettingsService.RemoveBackdrop:input_type -> codefoundry.v1.RemoveBackdropRequest
-	22, // 22: codefoundry.v1.SettingsService.ReadBackdrop:input_type -> codefoundry.v1.ReadBackdropRequest
-	10, // 23: codefoundry.v1.SettingsService.GetSchema:output_type -> codefoundry.v1.GetSettingsSchemaResponse
-	12, // 24: codefoundry.v1.SettingsService.Get:output_type -> codefoundry.v1.GetSettingsResponse
-	14, // 25: codefoundry.v1.SettingsService.Update:output_type -> codefoundry.v1.UpdateSettingsResponse
-	17, // 26: codefoundry.v1.SettingsService.ListBackdrops:output_type -> codefoundry.v1.ListBackdropsResponse
-	19, // 27: codefoundry.v1.SettingsService.ImportBackdrop:output_type -> codefoundry.v1.ImportBackdropResponse
-	21, // 28: codefoundry.v1.SettingsService.RemoveBackdrop:output_type -> codefoundry.v1.RemoveBackdropResponse
-	23, // 29: codefoundry.v1.SettingsService.ReadBackdrop:output_type -> codefoundry.v1.ReadBackdropResponse
-	23, // [23:30] is the sub-list for method output_type
-	16, // [16:23] is the sub-list for method input_type
-	16, // [16:16] is the sub-list for extension type_name
-	16, // [16:16] is the sub-list for extension extendee
-	0,  // [0:16] is the sub-list for field type_name
+	24, // 10: codefoundry.v1.UpdateSettingsRequest.values:type_name -> codefoundry.v1.UpdateSettingsRequest.ValuesEntry
+	6,  // 11: codefoundry.v1.UpdateSettingsResponse.settings:type_name -> codefoundry.v1.SettingsSnapshot
+	25, // 12: codefoundry.v1.Backdrop.added_at:type_name -> google.protobuf.Timestamp
+	13, // 13: codefoundry.v1.ListBackdropsResponse.backdrops:type_name -> codefoundry.v1.Backdrop
+	13, // 14: codefoundry.v1.ImportBackdropResponse.backdrop:type_name -> codefoundry.v1.Backdrop
+	9,  // 15: codefoundry.v1.SettingsService.GetSchema:input_type -> codefoundry.v1.GetSettingsSchemaRequest
+	11, // 16: codefoundry.v1.SettingsService.Update:input_type -> codefoundry.v1.UpdateSettingsRequest
+	14, // 17: codefoundry.v1.SettingsService.ListBackdrops:input_type -> codefoundry.v1.ListBackdropsRequest
+	16, // 18: codefoundry.v1.SettingsService.ImportBackdrop:input_type -> codefoundry.v1.ImportBackdropRequest
+	18, // 19: codefoundry.v1.SettingsService.RemoveBackdrop:input_type -> codefoundry.v1.RemoveBackdropRequest
+	20, // 20: codefoundry.v1.SettingsService.ReadBackdrop:input_type -> codefoundry.v1.ReadBackdropRequest
+	10, // 21: codefoundry.v1.SettingsService.GetSchema:output_type -> codefoundry.v1.GetSettingsSchemaResponse
+	12, // 22: codefoundry.v1.SettingsService.Update:output_type -> codefoundry.v1.UpdateSettingsResponse
+	15, // 23: codefoundry.v1.SettingsService.ListBackdrops:output_type -> codefoundry.v1.ListBackdropsResponse
+	17, // 24: codefoundry.v1.SettingsService.ImportBackdrop:output_type -> codefoundry.v1.ImportBackdropResponse
+	19, // 25: codefoundry.v1.SettingsService.RemoveBackdrop:output_type -> codefoundry.v1.RemoveBackdropResponse
+	21, // 26: codefoundry.v1.SettingsService.ReadBackdrop:output_type -> codefoundry.v1.ReadBackdropResponse
+	21, // [21:27] is the sub-list for method output_type
+	15, // [15:21] is the sub-list for method input_type
+	15, // [15:15] is the sub-list for extension type_name
+	15, // [15:15] is the sub-list for extension extendee
+	0,  // [0:15] is the sub-list for field type_name
 }
 
 func init() { file_codefoundry_v1_settings_proto_init() }
@@ -1706,7 +1617,7 @@ func file_codefoundry_v1_settings_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_codefoundry_v1_settings_proto_rawDesc), len(file_codefoundry_v1_settings_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   26,
+			NumMessages:   24,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

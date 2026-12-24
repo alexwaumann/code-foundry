@@ -12,7 +12,6 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
-	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
@@ -52,25 +51,25 @@ type PluginUninstalled struct {
 
 // pluginInstalled is out, plugin.install's result for res, with its JSON: the plugin read as
 // plugin.get has it (changed).
-func pluginInstalled(ctx context.Context, r *Registry, out Result, res *v1.InstallPluginResponse) Result {
-	return changed(ctx, r, out, "plugin.get", pageapi.PluginArgs{Name: res.GetPlugin().GetName()}, func(p pageapi.PluginDetails) any {
+func pluginInstalled(ctx context.Context, r *Registry, out Result, res *InstallPluginResult) Result {
+	return changed(ctx, r, out, "plugin.get", pageapi.PluginArgs{Name: res.Plugin.GetName()}, func(p pageapi.PluginDetails) any {
 		return PluginInstalled{
-			Plugin: p, PreviousVersion: res.GetPreviousVersion(), Changed: res.GetChanged(),
-			Warnings: res.GetWarnings(), RemovedThreadIDs: res.GetRemovedThreadIds(),
+			Plugin: p, PreviousVersion: res.PreviousVersion, Changed: res.Changed,
+			Warnings: res.Warnings, RemovedThreadIDs: res.RemovedThreadIDs,
 		}
 	})
 }
 
 // pluginUpdates is plugin.update's JSON.
-func pluginUpdates(ups []*v1.PluginUpdate) []PluginUpdateOutcome {
+func pluginUpdates(ups []PluginUpdate) []PluginUpdateOutcome {
 	out := make([]PluginUpdateOutcome, 0, len(ups))
 	for _, u := range ups {
 		o := PluginUpdateOutcome{
-			Name: u.GetName(), CurrentVersion: u.GetCurrentVersion(), Version: u.GetVersion(), Registry: u.GetRegistry(),
-			Updated: u.GetUpdated(), Error: u.GetError(), InstalledFrom: u.GetInstalledFrom(),
+			Name: u.Name, CurrentVersion: u.CurrentVersion, Version: u.Version, Registry: u.Registry,
+			Updated: u.Updated, Error: u.Error, InstalledFrom: u.InstalledFrom,
 		}
-		if u.GetHostVersion() != "" {
-			o.NeedsHost = &pageapi.PluginHostNeed{Version: u.GetVersion(), MinHostVersion: u.GetNeedsHost(), HostVersion: u.GetHostVersion()}
+		if u.HostVersion != "" {
+			o.NeedsHost = &pageapi.PluginHostNeed{Version: u.Version, MinHostVersion: u.NeedsHost, HostVersion: u.HostVersion}
 		}
 		out = append(out, o)
 	}
@@ -81,18 +80,77 @@ func pluginUpdates(ups []*v1.PluginUpdate) []PluginUpdateOutcome {
 // registries (the plugins.registries setting) and installing from them, from a
 // GitHub release, or from a folder.
 
-// PluginRegistryBackend is the slice of PluginService the registry verbs need.
-type PluginRegistryBackend interface {
-	Browse(context.Context, *connect.Request[v1.BrowsePluginsRequest]) (*connect.Response[v1.BrowsePluginsResponse], error)
-	Install(context.Context, *connect.Request[v1.InstallPluginRequest]) (*connect.Response[v1.InstallPluginResponse], error)
-	Update(context.Context, *connect.Request[v1.UpdatePluginsRequest]) (*connect.Response[v1.UpdatePluginsResponse], error)
-	Uninstall(context.Context, *connect.Request[v1.UninstallPluginRequest]) (*connect.Response[v1.UninstallPluginResponse], error)
+// UninstallPluginResult is what Plugin.Uninstall gives.
+type UninstallPluginResult struct {
+	// The package directory or dev link removed; empty when there was none.
+	Removed string
+	// What purge deleted, in words.
+	Purged []string
+	// The ids of the plugin's threads, removed (as thread.remove removes a thread).
+	RemovedThreadIDs []string
 }
 
-var (
-	_ PluginRegistryBackend = codefoundryv1connect.PluginServiceHandler(nil)
-	_ PluginRegistryBackend = codefoundryv1connect.PluginServiceClient(nil)
-)
+// InstallPluginParams is what Plugin.Install takes.
+type InstallPluginParams struct {
+	// A registry plugin name[@version]; owner/repo[@vX.Y.Z] for a GitHub release (its
+	// tarball found by the name <plugin>-<version>-darwin-<arch>.tar.gz, checked against
+	// the release's checksums.txt when it has one); or an absolute folder (or ~/...) with a
+	// plugin.json, linked like Dev.
+	Ref string
+	// Replace a dev link with the package (or a package with a link), or reinstall the
+	// version already installed.
+	Force bool
+	// Enable it afterwards; consent is the user's. Without consent a plugin
+	// that needs it stays disabled and the result says so.
+	Enable  bool
+	Consent bool
+	// Read the registries again instead of their cached indexes.
+	Refresh bool
+}
+
+// InstallPluginResult is what Plugin.Install gives.
+type InstallPluginResult struct {
+	Plugin *v1.Plugin
+	// registry, github, path or bundled; source as PluginInstall.source.
+	Kind    string
+	Source  string
+	Version string
+	// The version replaced; empty for a new install.
+	PreviousVersion string
+	// False when that version was installed already and nothing was done.
+	Changed bool
+	// An unverified download, manifest warnings.
+	Warnings []string
+	// Enable was asked, but the plugin needs consent first: show ConsentText.
+	NeedsConsent bool
+	ConsentText  string
+	// Force took the name from a plugin of another source: the ids of its threads, removed.
+	RemovedThreadIDs []string
+}
+
+// PluginUpdate is one plugin's update, offered or done.
+type PluginUpdate struct {
+	Name, CurrentVersion, Version, Registry string
+	Updated                                 bool
+	// Error is why it failed (the others still ran).
+	Error string
+	// InstalledFrom is set when this is no update: Registry lists Version, newer, but the plugin
+	// was installed from there, so it is not offered and not installed (`plugin install <name>
+	// --force` switches source).
+	InstalledFrom string
+	// HostVersion is set when this is no update either: Version needs a newer Code Foundry than
+	// this one, which is HostVersion (no leading v). Not offered, not installed. NeedsHost is the
+	// oldest one that runs it, when its author said which.
+	NeedsHost, HostVersion string
+}
+
+// PluginRegistryBackend is what the registry verbs need of internal/api's Plugin.
+type PluginRegistryBackend interface {
+	Browse(context.Context, *connect.Request[v1.BrowsePluginsRequest]) (*connect.Response[v1.BrowsePluginsResponse], error)
+	Install(context.Context, InstallPluginParams) (*InstallPluginResult, error)
+	Update(ctx context.Context, name string, check, refresh bool) ([]PluginUpdate, error)
+	Uninstall(ctx context.Context, name string, purge bool) (*UninstallPluginResult, error)
+}
 
 // PluginThreadLister is ThreadService.List: plugin.uninstall's confirm counts the
 // threads it removes.
@@ -112,7 +170,7 @@ type PluginCopyBackend interface {
 // confirm.
 func RegisterPluginRegistry(r *Registry, b PluginRegistryBackend, threads PluginThreadLister) error {
 	refreshArg := ArgSpec{Name: "refresh", Type: Bool, CLIOnly: true, Description: "Read the registries again instead of their cached indexes (kept 1 hour)"}
-	return r.RegisterAll(
+	return r.RegisterAll(needs(b,
 		Command{
 			Name: "plugin.copy", JSON: pluginJSON, Title: "Create Editable Copy", Category: "Plugin", NoPalette: true, NoKeybinding: true,
 			Description: "Copy a bundled plugin to a new folder and link it as a disabled dev plugin. The copy has its own preferences and data.",
@@ -189,16 +247,16 @@ func RegisterPluginRegistry(r *Registry, b PluginRegistryBackend, threads Plugin
 			},
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 				enable := a.Bool("enable")
-				res, err := b.Install(ctx, connect.NewRequest(&v1.InstallPluginRequest{
+				res, err := b.Install(ctx, InstallPluginParams{
 					Ref: a.String("ref"), Force: a.Bool("force"), Enable: enable, Consent: enable, Refresh: a.Bool("refresh"),
-				}))
+				})
 				if t := takeoverOf(err); t != nil {
 					return Result{}, takeoverConfirm("plugin.install", t, "")
 				}
 				if err != nil {
 					return Result{}, err
 				}
-				return pluginInstalled(ctx, r, Result{Message: installedMessage(res.Msg, enable)}, res.Msg), nil
+				return pluginInstalled(ctx, r, Result{Message: installedMessage(res, enable)}, res), nil
 			},
 		},
 		Command{
@@ -217,13 +275,10 @@ func RegisterPluginRegistry(r *Registry, b PluginRegistryBackend, threads Plugin
 				refreshArg,
 			},
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-				res, err := b.Update(ctx, connect.NewRequest(&v1.UpdatePluginsRequest{
-					Name: a.String("name"), Check: a.Bool("check"), Refresh: a.Bool("refresh"),
-				}))
+				ups, err := b.Update(ctx, a.String("name"), a.Bool("check"), a.Bool("refresh"))
 				if err != nil {
 					return Result{}, err
 				}
-				ups := res.Msg.GetUpdates()
 				return Result{Message: formatUpdates(ups, waitingForUpdate(ctx, r, a.String("name"), ups), a.Bool("check")), JSON: PluginUpdateList{Items: pluginUpdates(ups)}}, nil
 			},
 		},
@@ -246,27 +301,27 @@ func RegisterPluginRegistry(r *Registry, b PluginRegistryBackend, threads Plugin
 				return uninstallConfirm(a.String("name"), a.Bool("purge"), pluginThreadCount(ctx, threads, a.String("name")))
 			},
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-				res, err := b.Uninstall(ctx, connect.NewRequest(&v1.UninstallPluginRequest{Name: a.String("name"), Purge: a.Bool("purge")}))
+				res, err := b.Uninstall(ctx, a.String("name"), a.Bool("purge"))
 				if err != nil {
 					return Result{}, err
 				}
 				msg := "uninstalled " + a.String("name")
-				if res.Msg.GetRemoved() != "" {
-					msg += " (removed " + res.Msg.GetRemoved() + ")"
+				if res.Removed != "" {
+					msg += " (removed " + res.Removed + ")"
 				}
-				if ids := res.Msg.GetRemovedThreadIds(); len(ids) > 0 {
+				if ids := res.RemovedThreadIDs; len(ids) > 0 {
 					msg += "\nremoved " + ThreadsWords(len(ids)) + ": " + strings.Join(ids, ", ")
 				}
-				if p := res.Msg.GetPurged(); len(p) > 0 {
+				if p := res.Purged; len(p) > 0 {
 					msg += "\ndeleted " + strings.Join(p, ", ")
 				}
 				return Result{Message: msg, JSON: PluginUninstalled{
-					Name: a.String("name"), Removed: res.Msg.GetRemoved(),
-					RemovedThreadIDs: res.Msg.GetRemovedThreadIds(), Purged: res.Msg.GetPurged(),
+					Name: a.String("name"), Removed: res.Removed,
+					RemovedThreadIDs: res.RemovedThreadIDs, Purged: res.Purged,
 				}}, nil
 			},
 		},
-	)
+	)...)
 }
 
 // uninstallConfirm is plugin.uninstall's confirm text; n is how many threads the plugin
@@ -335,25 +390,25 @@ func installConsent(ctx context.Context, b PluginRegistryBackend, ref string, fo
 	return text
 }
 
-func installedMessage(r *v1.InstallPluginResponse, enable bool) string {
-	p := r.GetPlugin()
+func installedMessage(r *InstallPluginResult, enable bool) string {
+	p := r.Plugin
 	var lines []string
 	switch {
-	case !r.GetChanged():
-		lines = append(lines, fmt.Sprintf("%s %s is installed already (--force reinstalls it)", p.GetName(), r.GetVersion()))
-	case r.GetKind() == "path":
-		lines = append(lines, fmt.Sprintf("linked %s as dev plugin %s %s", r.GetSource(), p.GetName(), r.GetVersion()))
-	case r.GetPreviousVersion() != "":
-		lines = append(lines, fmt.Sprintf("updated %s %s → %s from %s", p.GetName(), r.GetPreviousVersion(), r.GetVersion(), r.GetSource()))
+	case !r.Changed:
+		lines = append(lines, fmt.Sprintf("%s %s is installed already (--force reinstalls it)", p.GetName(), r.Version))
+	case r.Kind == "path":
+		lines = append(lines, fmt.Sprintf("linked %s as dev plugin %s %s", r.Source, p.GetName(), r.Version))
+	case r.PreviousVersion != "":
+		lines = append(lines, fmt.Sprintf("updated %s %s → %s from %s", p.GetName(), r.PreviousVersion, r.Version, r.Source))
 	default:
-		lines = append(lines, fmt.Sprintf("installed %s %s from %s", p.GetName(), r.GetVersion(), r.GetSource()))
+		lines = append(lines, fmt.Sprintf("installed %s %s from %s", p.GetName(), r.Version, r.Source))
 	}
-	for _, w := range r.GetWarnings() {
+	for _, w := range r.Warnings {
 		lines = append(lines, "warning: "+w)
 	}
 	switch {
-	case enable && r.GetNeedsConsent():
-		lines = append(lines, "not enabled: it needs your consent\n"+r.GetConsentText())
+	case enable && r.NeedsConsent:
+		lines = append(lines, "not enabled: it needs your consent\n"+r.ConsentText)
 	case enable || p.GetEnabled():
 		lines = append(lines, enabledMessage(p))
 	default:
@@ -391,23 +446,23 @@ func hostWords(minHost string) string {
 }
 
 // heldOffer is the line for an update that needs a newer Code Foundry
-// (PluginUpdate.host_version): no offer, and how to get it.
-func heldOffer(u *v1.PluginUpdate) string {
-	return "not offered: " + needsHostWords(u.GetName(), u.GetVersion(), u.GetNeedsHost(), u.GetHostVersion()) +
+// (PluginUpdate.HostVersion): no offer, and how to get it.
+func heldOffer(u PluginUpdate) string {
+	return "not offered: " + needsHostWords(u.Name, u.Version, u.NeedsHost, u.HostVersion) +
 		" (update Code Foundry first: code-foundry update)"
 }
 
 // notOffered is the line for an update a registry lists of a plugin installed from
-// another source (PluginUpdate.installed_from): no offer, and how to switch.
-func notOffered(u *v1.PluginUpdate) string {
+// another source (PluginUpdate.InstalledFrom): no offer, and how to switch.
+func notOffered(u PluginUpdate) string {
 	return fmt.Sprintf("not offered: %s %s from %s (installed from %s; `code-foundry plugin install %s --force` switches to it, deleting its secrets, data and consent)",
-		u.GetName(), u.GetVersion(), u.GetRegistry(), u.GetInstalledFrom(), u.GetName())
+		u.Name, u.Version, u.Registry, u.InstalledFrom, u.Name)
 }
 
 // waitingForUpdate is a line for each installed plugin (only name's, when given) that this Code
 // Foundry cannot run and ups has nothing for. It adds to the update's own answer, so a list
 // that cannot be read adds nothing. Dev plugins are never updated.
-func waitingForUpdate(ctx context.Context, r *Registry, name string, ups []*v1.PluginUpdate) []string {
+func waitingForUpdate(ctx context.Context, r *Registry, name string, ups []PluginUpdate) []string {
 	list, err := readOperation[pageapi.Plugins](ctx, r, "plugin.list", nil)
 	if err != nil {
 		return nil
@@ -415,7 +470,7 @@ func waitingForUpdate(ctx context.Context, r *Registry, name string, ups []*v1.P
 	var lines []string
 	for _, p := range list.Items {
 		if p.State != "incompatible" || p.Dev || name != "" && p.Name != name ||
-			slices.ContainsFunc(ups, func(u *v1.PluginUpdate) bool { return u.GetName() == p.Name }) {
+			slices.ContainsFunc(ups, func(u PluginUpdate) bool { return u.Name == p.Name }) {
 			continue
 		}
 		line := p.Error
@@ -428,13 +483,13 @@ func waitingForUpdate(ctx context.Context, r *Registry, name string, ups []*v1.P
 }
 
 // formatUpdates is plugin.update's text: waiting are the lines of waitingForUpdate.
-func formatUpdates(ups []*v1.PluginUpdate, waiting []string, check bool) string {
-	var offers, held, others []*v1.PluginUpdate
+func formatUpdates(ups []PluginUpdate, waiting []string, check bool) string {
+	var offers, held, others []PluginUpdate
 	for _, u := range ups {
 		switch {
-		case u.GetHostVersion() != "":
+		case u.HostVersion != "":
 			held = append(held, u)
-		case u.GetInstalledFrom() != "":
+		case u.InstalledFrom != "":
 			others = append(others, u)
 		default:
 			offers = append(offers, u)
@@ -450,7 +505,7 @@ func formatUpdates(ups []*v1.PluginUpdate, waiting []string, check bool) string 
 		tw := tabwriter.NewWriter(&sb, 0, 4, 2, ' ', 0)
 		_, _ = fmt.Fprintln(tw, "NAME\tINSTALLED\tAVAILABLE\tREGISTRY")
 		for _, u := range offers {
-			_, _ = fmt.Fprintf(tw, "%s\t%s\t%s\t%s\n", u.GetName(), u.GetCurrentVersion(), u.GetVersion(), u.GetRegistry())
+			_, _ = fmt.Fprintf(tw, "%s\t%s\t%s\t%s\n", u.Name, u.CurrentVersion, u.Version, u.Registry)
 		}
 		_ = tw.Flush()
 		sb.WriteString("install with: code-foundry plugin update [<name>]")
@@ -468,16 +523,16 @@ func formatUpdates(ups []*v1.PluginUpdate, waiting []string, check bool) string 
 	return strings.Join(lines, "\n")
 }
 
-func updatedLines(ups []*v1.PluginUpdate) []string {
+func updatedLines(ups []PluginUpdate) []string {
 	var lines []string
 	for _, u := range ups {
 		switch {
-		case u.GetError() != "":
-			lines = append(lines, fmt.Sprintf("%s: update to %s failed: %s", u.GetName(), u.GetVersion(), u.GetError()))
-		case !u.GetUpdated():
-			lines = append(lines, fmt.Sprintf("%s %s is installed already", u.GetName(), u.GetVersion()))
+		case u.Error != "":
+			lines = append(lines, fmt.Sprintf("%s: update to %s failed: %s", u.Name, u.Version, u.Error))
+		case !u.Updated:
+			lines = append(lines, fmt.Sprintf("%s %s is installed already", u.Name, u.Version))
 		default:
-			lines = append(lines, fmt.Sprintf("updated %s %s → %s", u.GetName(), u.GetCurrentVersion(), u.GetVersion()))
+			lines = append(lines, fmt.Sprintf("updated %s %s → %s", u.Name, u.CurrentVersion, u.Version))
 		}
 	}
 	return lines

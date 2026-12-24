@@ -4,8 +4,6 @@ import (
 	"context"
 	"log/slog"
 
-	"connectrpc.com/connect"
-
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
@@ -38,8 +36,7 @@ func (d Deps) workspaces(ctx context.Context, id string) ([]*v1.Workspace, error
 	if err := d.ReadWorkspaceFolders(ctx, id); err != nil { // the rest is still worth having
 		slog.WarnContext(ctx, "reading workspace folders", "workspace", id, "err", err)
 	}
-	res, err := answer(d.Workspace.List(ctx, connect.NewRequest(&v1.ListWorkspacesRequest{})))
-	return res.GetWorkspaces(), err
+	return plain(d.Workspace.List(ctx))
 }
 
 // workspaceChange is a change of the workspace with this id, or of any for "".

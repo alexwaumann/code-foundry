@@ -1,16 +1,13 @@
 /**
- * Workspaces (part of the projects area, mock/areas/projects.ts): WorkspaceService and the
- * workspace.* commands, as internal/api/workspace.go and internal/command/commands_workspace*.go,
- * over World's workspace store (its rules: mock/areas/projectRules.ts).
+ * Workspaces (part of the projects area, mock/areas/projects.ts): the workspace.*
+ * commands, as internal/api/workspace.go and internal/command/commands_workspace*.go, over World's workspace store (its rules: mock/areas/projectRules.ts).
  */
 import { Code, ConnectError } from "@connectrpc/connect";
 import type { UiContext } from "../../src/gen/codefoundry/v1/command_pb";
-import type { WorkspaceService } from "../../src/gen/codefoundry/v1/workspace_pb";
 import { verb, type CommandEntry } from "../command";
 import { CommandError } from "../errors";
 import type { InvokeOut } from "../gitops";
 import type { MockWorkspace, World } from "../world";
-import type { AreaService } from "./area";
 import { gitOpResult, editorApp, openEditorOp } from "./projectGitOps";
 import { describeWorkspace } from "./projectRules";
 
@@ -146,28 +143,3 @@ export function workspaceCommands(world: World): CommandEntry[] {
     }),
   ];
 }
-
-/** A store error as the RPC answers it (workspaceError). */
-function rpc<T>(fn: () => T): T {
-  try {
-    return fn();
-  } catch (err) {
-    if (err instanceof CommandError) throw new ConnectError(err.message, { unavailable: Code.FailedPrecondition, invalid: Code.InvalidArgument, notfound: Code.NotFound }[err.kind]);
-    throw err;
-  }
-}
-
-export const workspaceService: AreaService<typeof WorkspaceService> = (world) => ({
-  list: () => ({ workspaces: world.workspaceList().map((w) => world.workspaceMsg(w)) }),
-  create: (req) => rpc(() => ({ workspace: world.workspaceMsg(world.addWorkspace(req.name, req.members, { root: req.rootPath, primary: req.defaultPrimary })) })),
-  addProject: (req) => rpc(() => ({ workspace: world.workspaceMsg(world.addWorkspaceProject(req.workspace, req.project)) })),
-  removeProject: (req) => rpc(() => ({ workspace: world.workspaceMsg(world.removeWorkspaceProject(req.workspace, req.project)) })),
-  rename: (req) => rpc(() => ({ workspace: world.workspaceMsg(world.renameWorkspace(req.workspace, req.name)) })),
-  setDefaultPrimary: (req) => rpc(() => ({ workspace: world.workspaceMsg(world.setWorkspacePrimary(req.workspace, req.defaultPrimary)) })),
-  setRoot: (req) => rpc(() => ({ workspace: world.workspaceMsg(world.setWorkspaceRoot(req.workspace, req.rootPath)) })),
-  remove: (req) =>
-    rpc(() => {
-      world.removeWorkspace(req.workspace);
-      return {};
-    }),
-});

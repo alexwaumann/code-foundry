@@ -398,12 +398,12 @@ func subscriptionIDs(b SubscriptionBackend) IDLister {
 // terminalIDs lists every terminal's id.
 func terminalIDs(b TerminalBackend) IDLister {
 	return func(ctx context.Context) ([]string, error) {
-		res, err := b.List(ctx, connect.NewRequest(&v1.ListTerminalsRequest{}))
+		res, err := b.List(ctx)
 		if err != nil {
 			return nil, err
 		}
-		ids := make([]string, len(res.Msg.GetTerminals()))
-		for i, t := range res.Msg.GetTerminals() {
+		ids := make([]string, len(res))
+		for i, t := range res {
 			ids[i] = t.GetId()
 		}
 		return ids, nil

@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
@@ -25,12 +24,12 @@ func TestListCommandsReadOnce(t *testing.T) {
 				return pageapi.ProjectListResult{Items: []pageapi.ProjectSummary{{ID: "p-1", Name: fmt.Sprintf("answer%d", n), Path: "/src/app", Git: true}}}
 			}, "answer1 (p-1) /src/app"},
 		{"workspace.list", "workspace.list", func(r *command.Registry) error {
-			return command.RegisterWorkspace(r, codefoundryv1connect.UnimplementedWorkspaceServiceHandler{})
+			return command.RegisterWorkspace(r, listWorkspaces{})
 		}, func(n int) any {
 			return pageapi.WorkspaceListResult{Items: []pageapi.WorkspaceSummary{{ID: "w-1", Name: fmt.Sprintf("answer%d", n), ProjectIDs: []string{}, Skills: []string{}, ManagedDir: "/m"}}}
 		}, "answer1 (w-1): 0 projects, folder /m"},
 		{"settings.file", "settings.file", func(r *command.Registry) error {
-			return command.RegisterSettings(r, codefoundryv1connect.UnimplementedSettingsServiceHandler{}, nil)
+			return command.RegisterSettings(r, noSettings{}, nil)
 		}, func(n int) any {
 			return pageapi.SettingsFileState{Path: fmt.Sprintf("/answer%d/settings.toml", n), Issues: []pageapi.SettingIssue{}, RestartPending: []string{}}
 		}, "/answer1/settings.toml"},

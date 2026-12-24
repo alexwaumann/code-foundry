@@ -42,30 +42,29 @@ func (h *Page) WithChecks(b *shot.Broker) *Page {
 	return h
 }
 
-// CheckPage implements PageService: the host renders the page once and reports.
-func (h *Page) CheckPage(ctx context.Context, req *connect.Request[v1.CheckPageRequest]) (*connect.Response[v1.CheckPageResponse], error) {
+// CheckPage is page.check: the host renders the page once and reports.
+func (h *Page) CheckPage(ctx context.Context, p command.CheckPageParams) (*command.CheckPageResult, error) {
 	if h.shots == nil {
 		return nil, connect.NewError(connect.CodeUnimplemented, errors.New("this daemon checks no pages"))
 	}
-	m := req.Msg
-	width, err := shotSize("width", m.GetWidth(), PageCheckWidth, shot.MinWidth, shot.MaxWidth)
+	width, err := shotSize("width", int32(p.Width), PageCheckWidth, shot.MinWidth, shot.MaxWidth)
 	if err != nil {
 		return nil, err
 	}
-	settle, err := checkSettle(m.GetSettleMs())
+	settle, err := checkSettle(p.SettleMS)
 	if err != nil {
 		return nil, err
 	}
-	a, err := h.store.Access(ctx, h.path(m.GetPath()))
+	a, err := h.store.Access(ctx, h.path(p.Path))
 	if err != nil {
 		return nil, pageError(err)
 	}
-	thread, err := checkThread(a, m.GetThreadId())
+	thread, err := checkThread(a, p.ThreadID)
 	if err != nil {
 		return nil, err
 	}
 	res, err := h.shots.Shoot(ctx, &v1.ShotRequest{Width: width, Height: PageCheckHeight, Page: &v1.PageShot{
-		Path: a.Path, ThreadId: thread, SettleMs: int32(settle.Milliseconds()), Png: m.GetPng(),
+		Path: a.Path, ThreadId: thread, SettleMs: int32(settle.Milliseconds()), Png: p.PNG,
 	}})
 	if err != nil {
 		return nil, checkError(err)
@@ -73,7 +72,7 @@ func (h *Page) CheckPage(ctx context.Context, req *connect.Request[v1.CheckPageR
 	if res.PageReport != nil {
 		res.PageReport.Problems = append(res.PageReport.Problems, h.otherContract(ctx, a.Path)...)
 	}
-	return connect.NewResponse(&v1.CheckPageResponse{Report: res.PageReport, Png: res.PNG, Width: width, ThreadId: thread, Path: a.Path}), nil
+	return &command.CheckPageResult{Report: res.PageReport, PNG: res.PNG, Width: int(width), ThreadID: thread, Path: a.Path}, nil
 }
 
 // otherContract is what the page's own file has of another contract than this Code Foundry's,
@@ -93,7 +92,7 @@ func (h *Page) otherContract(ctx context.Context, path string) []*v1.PageCheckPr
 }
 
 // checkSettle is a check's settle bound: PageCheckSettle for 0, else ms within (0, PageCheckSettleMax].
-func checkSettle(ms int32) (time.Duration, error) {
+func checkSettle(ms int) (time.Duration, error) {
 	d := time.Duration(ms) * time.Millisecond
 	switch {
 	case ms == 0:

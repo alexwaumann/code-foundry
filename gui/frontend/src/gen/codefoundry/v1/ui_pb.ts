@@ -187,7 +187,7 @@ export const WatchShotsRequestSchema: GenMessage<WatchShotsRequest> = /*@__PURE_
 /**
  * ShotRequest asks the app's host to draw a plugin surface in a hidden window of the
  * viewport's size and snapshot it (ShotSurfaceRequest, with an id); or, with page, to
- * render a page and check it (PageService.CheckPage).
+ * render a page and check it (page.check).
  *
  * @generated from message codefoundry.v1.ShotRequest
  */

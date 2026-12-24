@@ -990,246 +990,6 @@ func (x *DictationSession) GetStopping() bool {
 	return false
 }
 
-type DownloadDictationModelRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *DownloadDictationModelRequest) Reset() {
-	*x = DownloadDictationModelRequest{}
-	mi := &file_codefoundry_v1_dictation_proto_msgTypes[10]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *DownloadDictationModelRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*DownloadDictationModelRequest) ProtoMessage() {}
-
-func (x *DownloadDictationModelRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_dictation_proto_msgTypes[10]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use DownloadDictationModelRequest.ProtoReflect.Descriptor instead.
-func (*DownloadDictationModelRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_dictation_proto_rawDescGZIP(), []int{10}
-}
-
-type DownloadDictationModelResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Snapshot      *DictationSnapshot     `protobuf:"bytes,1,opt,name=snapshot,proto3" json:"snapshot,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *DownloadDictationModelResponse) Reset() {
-	*x = DownloadDictationModelResponse{}
-	mi := &file_codefoundry_v1_dictation_proto_msgTypes[11]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *DownloadDictationModelResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*DownloadDictationModelResponse) ProtoMessage() {}
-
-func (x *DownloadDictationModelResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_dictation_proto_msgTypes[11]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use DownloadDictationModelResponse.ProtoReflect.Descriptor instead.
-func (*DownloadDictationModelResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_dictation_proto_rawDescGZIP(), []int{11}
-}
-
-func (x *DownloadDictationModelResponse) GetSnapshot() *DictationSnapshot {
-	if x != nil {
-		return x.Snapshot
-	}
-	return nil
-}
-
-type CancelDictationDownloadRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *CancelDictationDownloadRequest) Reset() {
-	*x = CancelDictationDownloadRequest{}
-	mi := &file_codefoundry_v1_dictation_proto_msgTypes[12]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *CancelDictationDownloadRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*CancelDictationDownloadRequest) ProtoMessage() {}
-
-func (x *CancelDictationDownloadRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_dictation_proto_msgTypes[12]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use CancelDictationDownloadRequest.ProtoReflect.Descriptor instead.
-func (*CancelDictationDownloadRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_dictation_proto_rawDescGZIP(), []int{12}
-}
-
-type CancelDictationDownloadResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Snapshot      *DictationSnapshot     `protobuf:"bytes,1,opt,name=snapshot,proto3" json:"snapshot,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *CancelDictationDownloadResponse) Reset() {
-	*x = CancelDictationDownloadResponse{}
-	mi := &file_codefoundry_v1_dictation_proto_msgTypes[13]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *CancelDictationDownloadResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*CancelDictationDownloadResponse) ProtoMessage() {}
-
-func (x *CancelDictationDownloadResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_dictation_proto_msgTypes[13]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use CancelDictationDownloadResponse.ProtoReflect.Descriptor instead.
-func (*CancelDictationDownloadResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_dictation_proto_rawDescGZIP(), []int{13}
-}
-
-func (x *CancelDictationDownloadResponse) GetSnapshot() *DictationSnapshot {
-	if x != nil {
-		return x.Snapshot
-	}
-	return nil
-}
-
-type RemoveDictationModelRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *RemoveDictationModelRequest) Reset() {
-	*x = RemoveDictationModelRequest{}
-	mi := &file_codefoundry_v1_dictation_proto_msgTypes[14]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *RemoveDictationModelRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*RemoveDictationModelRequest) ProtoMessage() {}
-
-func (x *RemoveDictationModelRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_dictation_proto_msgTypes[14]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use RemoveDictationModelRequest.ProtoReflect.Descriptor instead.
-func (*RemoveDictationModelRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_dictation_proto_rawDescGZIP(), []int{14}
-}
-
-type RemoveDictationModelResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Snapshot      *DictationSnapshot     `protobuf:"bytes,1,opt,name=snapshot,proto3" json:"snapshot,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *RemoveDictationModelResponse) Reset() {
-	*x = RemoveDictationModelResponse{}
-	mi := &file_codefoundry_v1_dictation_proto_msgTypes[15]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *RemoveDictationModelResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*RemoveDictationModelResponse) ProtoMessage() {}
-
-func (x *RemoveDictationModelResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_dictation_proto_msgTypes[15]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use RemoveDictationModelResponse.ProtoReflect.Descriptor instead.
-func (*RemoveDictationModelResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_dictation_proto_rawDescGZIP(), []int{15}
-}
-
-func (x *RemoveDictationModelResponse) GetSnapshot() *DictationSnapshot {
-	if x != nil {
-		return x.Snapshot
-	}
-	return nil
-}
-
 type StartDictationRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Who is dictating: an id the GUI makes per composer, "cli", or "system" for dictation
@@ -1246,7 +1006,7 @@ type StartDictationRequest struct {
 
 func (x *StartDictationRequest) Reset() {
 	*x = StartDictationRequest{}
-	mi := &file_codefoundry_v1_dictation_proto_msgTypes[16]
+	mi := &file_codefoundry_v1_dictation_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1258,7 +1018,7 @@ func (x *StartDictationRequest) String() string {
 func (*StartDictationRequest) ProtoMessage() {}
 
 func (x *StartDictationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_dictation_proto_msgTypes[16]
+	mi := &file_codefoundry_v1_dictation_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1271,7 +1031,7 @@ func (x *StartDictationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartDictationRequest.ProtoReflect.Descriptor instead.
 func (*StartDictationRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_dictation_proto_rawDescGZIP(), []int{16}
+	return file_codefoundry_v1_dictation_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *StartDictationRequest) GetClientId() string {
@@ -1304,7 +1064,7 @@ type StartDictationResponse struct {
 
 func (x *StartDictationResponse) Reset() {
 	*x = StartDictationResponse{}
-	mi := &file_codefoundry_v1_dictation_proto_msgTypes[17]
+	mi := &file_codefoundry_v1_dictation_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1316,7 +1076,7 @@ func (x *StartDictationResponse) String() string {
 func (*StartDictationResponse) ProtoMessage() {}
 
 func (x *StartDictationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_dictation_proto_msgTypes[17]
+	mi := &file_codefoundry_v1_dictation_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1329,7 +1089,7 @@ func (x *StartDictationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartDictationResponse.ProtoReflect.Descriptor instead.
 func (*StartDictationResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_dictation_proto_rawDescGZIP(), []int{17}
+	return file_codefoundry_v1_dictation_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *StartDictationResponse) GetSessionId() string {
@@ -1354,7 +1114,7 @@ type StopDictationRequest struct {
 
 func (x *StopDictationRequest) Reset() {
 	*x = StopDictationRequest{}
-	mi := &file_codefoundry_v1_dictation_proto_msgTypes[18]
+	mi := &file_codefoundry_v1_dictation_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1366,7 +1126,7 @@ func (x *StopDictationRequest) String() string {
 func (*StopDictationRequest) ProtoMessage() {}
 
 func (x *StopDictationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_dictation_proto_msgTypes[18]
+	mi := &file_codefoundry_v1_dictation_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1379,7 +1139,7 @@ func (x *StopDictationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StopDictationRequest.ProtoReflect.Descriptor instead.
 func (*StopDictationRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_dictation_proto_rawDescGZIP(), []int{18}
+	return file_codefoundry_v1_dictation_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *StopDictationRequest) GetSessionId() string {
@@ -1411,7 +1171,7 @@ type StopDictationResponse struct {
 
 func (x *StopDictationResponse) Reset() {
 	*x = StopDictationResponse{}
-	mi := &file_codefoundry_v1_dictation_proto_msgTypes[19]
+	mi := &file_codefoundry_v1_dictation_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1423,7 +1183,7 @@ func (x *StopDictationResponse) String() string {
 func (*StopDictationResponse) ProtoMessage() {}
 
 func (x *StopDictationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_dictation_proto_msgTypes[19]
+	mi := &file_codefoundry_v1_dictation_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1436,7 +1196,7 @@ func (x *StopDictationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StopDictationResponse.ProtoReflect.Descriptor instead.
 func (*StopDictationResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_dictation_proto_rawDescGZIP(), []int{19}
+	return file_codefoundry_v1_dictation_proto_rawDescGZIP(), []int{13}
 }
 
 type DictationSessionRequest struct {
@@ -1448,7 +1208,7 @@ type DictationSessionRequest struct {
 
 func (x *DictationSessionRequest) Reset() {
 	*x = DictationSessionRequest{}
-	mi := &file_codefoundry_v1_dictation_proto_msgTypes[20]
+	mi := &file_codefoundry_v1_dictation_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1460,7 +1220,7 @@ func (x *DictationSessionRequest) String() string {
 func (*DictationSessionRequest) ProtoMessage() {}
 
 func (x *DictationSessionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_dictation_proto_msgTypes[20]
+	mi := &file_codefoundry_v1_dictation_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1473,7 +1233,7 @@ func (x *DictationSessionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DictationSessionRequest.ProtoReflect.Descriptor instead.
 func (*DictationSessionRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_dictation_proto_rawDescGZIP(), []int{20}
+	return file_codefoundry_v1_dictation_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *DictationSessionRequest) GetSessionId() string {
@@ -1499,7 +1259,7 @@ type DictationSessionEvent struct {
 
 func (x *DictationSessionEvent) Reset() {
 	*x = DictationSessionEvent{}
-	mi := &file_codefoundry_v1_dictation_proto_msgTypes[21]
+	mi := &file_codefoundry_v1_dictation_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1511,7 +1271,7 @@ func (x *DictationSessionEvent) String() string {
 func (*DictationSessionEvent) ProtoMessage() {}
 
 func (x *DictationSessionEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_dictation_proto_msgTypes[21]
+	mi := &file_codefoundry_v1_dictation_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1524,7 +1284,7 @@ func (x *DictationSessionEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DictationSessionEvent.ProtoReflect.Descriptor instead.
 func (*DictationSessionEvent) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_dictation_proto_rawDescGZIP(), []int{21}
+	return file_codefoundry_v1_dictation_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *DictationSessionEvent) GetEvent() isDictationSessionEvent_Event {
@@ -1609,7 +1369,7 @@ type DictationLevel struct {
 
 func (x *DictationLevel) Reset() {
 	*x = DictationLevel{}
-	mi := &file_codefoundry_v1_dictation_proto_msgTypes[22]
+	mi := &file_codefoundry_v1_dictation_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1621,7 +1381,7 @@ func (x *DictationLevel) String() string {
 func (*DictationLevel) ProtoMessage() {}
 
 func (x *DictationLevel) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_dictation_proto_msgTypes[22]
+	mi := &file_codefoundry_v1_dictation_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1634,7 +1394,7 @@ func (x *DictationLevel) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DictationLevel.ProtoReflect.Descriptor instead.
 func (*DictationLevel) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_dictation_proto_rawDescGZIP(), []int{22}
+	return file_codefoundry_v1_dictation_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *DictationLevel) GetRms() float32 {
@@ -1656,7 +1416,7 @@ type DictationPhrase struct {
 
 func (x *DictationPhrase) Reset() {
 	*x = DictationPhrase{}
-	mi := &file_codefoundry_v1_dictation_proto_msgTypes[23]
+	mi := &file_codefoundry_v1_dictation_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1668,7 +1428,7 @@ func (x *DictationPhrase) String() string {
 func (*DictationPhrase) ProtoMessage() {}
 
 func (x *DictationPhrase) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_dictation_proto_msgTypes[23]
+	mi := &file_codefoundry_v1_dictation_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1681,7 +1441,7 @@ func (x *DictationPhrase) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DictationPhrase.ProtoReflect.Descriptor instead.
 func (*DictationPhrase) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_dictation_proto_rawDescGZIP(), []int{23}
+	return file_codefoundry_v1_dictation_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *DictationPhrase) GetText() string {
@@ -1701,7 +1461,7 @@ type DictationEnded struct {
 
 func (x *DictationEnded) Reset() {
 	*x = DictationEnded{}
-	mi := &file_codefoundry_v1_dictation_proto_msgTypes[24]
+	mi := &file_codefoundry_v1_dictation_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1713,7 +1473,7 @@ func (x *DictationEnded) String() string {
 func (*DictationEnded) ProtoMessage() {}
 
 func (x *DictationEnded) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_dictation_proto_msgTypes[24]
+	mi := &file_codefoundry_v1_dictation_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1726,7 +1486,7 @@ func (x *DictationEnded) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DictationEnded.ProtoReflect.Descriptor instead.
 func (*DictationEnded) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_dictation_proto_rawDescGZIP(), []int{24}
+	return file_codefoundry_v1_dictation_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *DictationEnded) GetReason() DictationEndReason {
@@ -1750,7 +1510,7 @@ type DictationAudioFrame struct {
 
 func (x *DictationAudioFrame) Reset() {
 	*x = DictationAudioFrame{}
-	mi := &file_codefoundry_v1_dictation_proto_msgTypes[25]
+	mi := &file_codefoundry_v1_dictation_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1762,7 +1522,7 @@ func (x *DictationAudioFrame) String() string {
 func (*DictationAudioFrame) ProtoMessage() {}
 
 func (x *DictationAudioFrame) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_dictation_proto_msgTypes[25]
+	mi := &file_codefoundry_v1_dictation_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1775,7 +1535,7 @@ func (x *DictationAudioFrame) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DictationAudioFrame.ProtoReflect.Descriptor instead.
 func (*DictationAudioFrame) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_dictation_proto_rawDescGZIP(), []int{25}
+	return file_codefoundry_v1_dictation_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *DictationAudioFrame) GetSessionId() string {
@@ -1807,7 +1567,7 @@ type DictationAudioResponse struct {
 
 func (x *DictationAudioResponse) Reset() {
 	*x = DictationAudioResponse{}
-	mi := &file_codefoundry_v1_dictation_proto_msgTypes[26]
+	mi := &file_codefoundry_v1_dictation_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1819,7 +1579,7 @@ func (x *DictationAudioResponse) String() string {
 func (*DictationAudioResponse) ProtoMessage() {}
 
 func (x *DictationAudioResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_dictation_proto_msgTypes[26]
+	mi := &file_codefoundry_v1_dictation_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1832,7 +1592,7 @@ func (x *DictationAudioResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DictationAudioResponse.ProtoReflect.Descriptor instead.
 func (*DictationAudioResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_dictation_proto_rawDescGZIP(), []int{26}
+	return file_codefoundry_v1_dictation_proto_rawDescGZIP(), []int{20}
 }
 
 type DictationMicDeniedRequest struct {
@@ -1844,7 +1604,7 @@ type DictationMicDeniedRequest struct {
 
 func (x *DictationMicDeniedRequest) Reset() {
 	*x = DictationMicDeniedRequest{}
-	mi := &file_codefoundry_v1_dictation_proto_msgTypes[27]
+	mi := &file_codefoundry_v1_dictation_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1856,7 +1616,7 @@ func (x *DictationMicDeniedRequest) String() string {
 func (*DictationMicDeniedRequest) ProtoMessage() {}
 
 func (x *DictationMicDeniedRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_dictation_proto_msgTypes[27]
+	mi := &file_codefoundry_v1_dictation_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1869,7 +1629,7 @@ func (x *DictationMicDeniedRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DictationMicDeniedRequest.ProtoReflect.Descriptor instead.
 func (*DictationMicDeniedRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_dictation_proto_rawDescGZIP(), []int{27}
+	return file_codefoundry_v1_dictation_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *DictationMicDeniedRequest) GetDenied() bool {
@@ -1887,7 +1647,7 @@ type DictationMicDeniedResponse struct {
 
 func (x *DictationMicDeniedResponse) Reset() {
 	*x = DictationMicDeniedResponse{}
-	mi := &file_codefoundry_v1_dictation_proto_msgTypes[28]
+	mi := &file_codefoundry_v1_dictation_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1899,7 +1659,7 @@ func (x *DictationMicDeniedResponse) String() string {
 func (*DictationMicDeniedResponse) ProtoMessage() {}
 
 func (x *DictationMicDeniedResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_dictation_proto_msgTypes[28]
+	mi := &file_codefoundry_v1_dictation_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1912,7 +1672,7 @@ func (x *DictationMicDeniedResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DictationMicDeniedResponse.ProtoReflect.Descriptor instead.
 func (*DictationMicDeniedResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_dictation_proto_rawDescGZIP(), []int{28}
+	return file_codefoundry_v1_dictation_proto_rawDescGZIP(), []int{22}
 }
 
 type DictationAccessibilityRequest struct {
@@ -1924,7 +1684,7 @@ type DictationAccessibilityRequest struct {
 
 func (x *DictationAccessibilityRequest) Reset() {
 	*x = DictationAccessibilityRequest{}
-	mi := &file_codefoundry_v1_dictation_proto_msgTypes[29]
+	mi := &file_codefoundry_v1_dictation_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1936,7 +1696,7 @@ func (x *DictationAccessibilityRequest) String() string {
 func (*DictationAccessibilityRequest) ProtoMessage() {}
 
 func (x *DictationAccessibilityRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_dictation_proto_msgTypes[29]
+	mi := &file_codefoundry_v1_dictation_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1949,7 +1709,7 @@ func (x *DictationAccessibilityRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DictationAccessibilityRequest.ProtoReflect.Descriptor instead.
 func (*DictationAccessibilityRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_dictation_proto_rawDescGZIP(), []int{29}
+	return file_codefoundry_v1_dictation_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *DictationAccessibilityRequest) GetAccessibility() *DictationAccessibility {
@@ -1967,7 +1727,7 @@ type DictationAccessibilityResponse struct {
 
 func (x *DictationAccessibilityResponse) Reset() {
 	*x = DictationAccessibilityResponse{}
-	mi := &file_codefoundry_v1_dictation_proto_msgTypes[30]
+	mi := &file_codefoundry_v1_dictation_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1979,7 +1739,7 @@ func (x *DictationAccessibilityResponse) String() string {
 func (*DictationAccessibilityResponse) ProtoMessage() {}
 
 func (x *DictationAccessibilityResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_dictation_proto_msgTypes[30]
+	mi := &file_codefoundry_v1_dictation_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1992,7 +1752,7 @@ func (x *DictationAccessibilityResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DictationAccessibilityResponse.ProtoReflect.Descriptor instead.
 func (*DictationAccessibilityResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_dictation_proto_rawDescGZIP(), []int{30}
+	return file_codefoundry_v1_dictation_proto_rawDescGZIP(), []int{24}
 }
 
 type DictationInputsRequest struct {
@@ -2004,7 +1764,7 @@ type DictationInputsRequest struct {
 
 func (x *DictationInputsRequest) Reset() {
 	*x = DictationInputsRequest{}
-	mi := &file_codefoundry_v1_dictation_proto_msgTypes[31]
+	mi := &file_codefoundry_v1_dictation_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2016,7 +1776,7 @@ func (x *DictationInputsRequest) String() string {
 func (*DictationInputsRequest) ProtoMessage() {}
 
 func (x *DictationInputsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_dictation_proto_msgTypes[31]
+	mi := &file_codefoundry_v1_dictation_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2029,7 +1789,7 @@ func (x *DictationInputsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DictationInputsRequest.ProtoReflect.Descriptor instead.
 func (*DictationInputsRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_dictation_proto_rawDescGZIP(), []int{31}
+	return file_codefoundry_v1_dictation_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *DictationInputsRequest) GetInputs() *DictationInputs {
@@ -2047,7 +1807,7 @@ type DictationInputsResponse struct {
 
 func (x *DictationInputsResponse) Reset() {
 	*x = DictationInputsResponse{}
-	mi := &file_codefoundry_v1_dictation_proto_msgTypes[32]
+	mi := &file_codefoundry_v1_dictation_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2059,7 +1819,7 @@ func (x *DictationInputsResponse) String() string {
 func (*DictationInputsResponse) ProtoMessage() {}
 
 func (x *DictationInputsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_dictation_proto_msgTypes[32]
+	mi := &file_codefoundry_v1_dictation_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2072,7 +1832,7 @@ func (x *DictationInputsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DictationInputsResponse.ProtoReflect.Descriptor instead.
 func (*DictationInputsResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_dictation_proto_rawDescGZIP(), []int{32}
+	return file_codefoundry_v1_dictation_proto_rawDescGZIP(), []int{26}
 }
 
 type DictationComposerTargetRequest struct {
@@ -2087,7 +1847,7 @@ type DictationComposerTargetRequest struct {
 
 func (x *DictationComposerTargetRequest) Reset() {
 	*x = DictationComposerTargetRequest{}
-	mi := &file_codefoundry_v1_dictation_proto_msgTypes[33]
+	mi := &file_codefoundry_v1_dictation_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2099,7 +1859,7 @@ func (x *DictationComposerTargetRequest) String() string {
 func (*DictationComposerTargetRequest) ProtoMessage() {}
 
 func (x *DictationComposerTargetRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_dictation_proto_msgTypes[33]
+	mi := &file_codefoundry_v1_dictation_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2112,7 +1872,7 @@ func (x *DictationComposerTargetRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DictationComposerTargetRequest.ProtoReflect.Descriptor instead.
 func (*DictationComposerTargetRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_dictation_proto_rawDescGZIP(), []int{33}
+	return file_codefoundry_v1_dictation_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *DictationComposerTargetRequest) GetAvailable() bool {
@@ -2137,7 +1897,7 @@ type DictationComposerTargetResponse struct {
 
 func (x *DictationComposerTargetResponse) Reset() {
 	*x = DictationComposerTargetResponse{}
-	mi := &file_codefoundry_v1_dictation_proto_msgTypes[34]
+	mi := &file_codefoundry_v1_dictation_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2149,7 +1909,7 @@ func (x *DictationComposerTargetResponse) String() string {
 func (*DictationComposerTargetResponse) ProtoMessage() {}
 
 func (x *DictationComposerTargetResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_dictation_proto_msgTypes[34]
+	mi := &file_codefoundry_v1_dictation_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2162,7 +1922,7 @@ func (x *DictationComposerTargetResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DictationComposerTargetResponse.ProtoReflect.Descriptor instead.
 func (*DictationComposerTargetResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_dictation_proto_rawDescGZIP(), []int{34}
+	return file_codefoundry_v1_dictation_proto_rawDescGZIP(), []int{28}
 }
 
 // DictationTerm is an entry of the user's word list.
@@ -2182,7 +1942,7 @@ type DictationTerm struct {
 
 func (x *DictationTerm) Reset() {
 	*x = DictationTerm{}
-	mi := &file_codefoundry_v1_dictation_proto_msgTypes[35]
+	mi := &file_codefoundry_v1_dictation_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2194,7 +1954,7 @@ func (x *DictationTerm) String() string {
 func (*DictationTerm) ProtoMessage() {}
 
 func (x *DictationTerm) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_dictation_proto_msgTypes[35]
+	mi := &file_codefoundry_v1_dictation_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2207,7 +1967,7 @@ func (x *DictationTerm) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DictationTerm.ProtoReflect.Descriptor instead.
 func (*DictationTerm) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_dictation_proto_rawDescGZIP(), []int{35}
+	return file_codefoundry_v1_dictation_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *DictationTerm) GetSpelling() string {
@@ -2239,7 +1999,7 @@ type WatchDictationVocabularyRequest struct {
 
 func (x *WatchDictationVocabularyRequest) Reset() {
 	*x = WatchDictationVocabularyRequest{}
-	mi := &file_codefoundry_v1_dictation_proto_msgTypes[36]
+	mi := &file_codefoundry_v1_dictation_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2251,7 +2011,7 @@ func (x *WatchDictationVocabularyRequest) String() string {
 func (*WatchDictationVocabularyRequest) ProtoMessage() {}
 
 func (x *WatchDictationVocabularyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_dictation_proto_msgTypes[36]
+	mi := &file_codefoundry_v1_dictation_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2264,7 +2024,7 @@ func (x *WatchDictationVocabularyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchDictationVocabularyRequest.ProtoReflect.Descriptor instead.
 func (*WatchDictationVocabularyRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_dictation_proto_rawDescGZIP(), []int{36}
+	return file_codefoundry_v1_dictation_proto_rawDescGZIP(), []int{30}
 }
 
 // DictationVocabulary is the whole word list.
@@ -2280,7 +2040,7 @@ type DictationVocabulary struct {
 
 func (x *DictationVocabulary) Reset() {
 	*x = DictationVocabulary{}
-	mi := &file_codefoundry_v1_dictation_proto_msgTypes[37]
+	mi := &file_codefoundry_v1_dictation_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2292,7 +2052,7 @@ func (x *DictationVocabulary) String() string {
 func (*DictationVocabulary) ProtoMessage() {}
 
 func (x *DictationVocabulary) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_dictation_proto_msgTypes[37]
+	mi := &file_codefoundry_v1_dictation_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2305,7 +2065,7 @@ func (x *DictationVocabulary) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DictationVocabulary.ProtoReflect.Descriptor instead.
 func (*DictationVocabulary) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_dictation_proto_rawDescGZIP(), []int{37}
+	return file_codefoundry_v1_dictation_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *DictationVocabulary) GetTerms() []*DictationTerm {
@@ -2322,266 +2082,6 @@ func (x *DictationVocabulary) GetHeartbeat() *StreamHeartbeat {
 	return nil
 }
 
-type AddDictationTermRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Term          *DictationTerm         `protobuf:"bytes,1,opt,name=term,proto3" json:"term,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *AddDictationTermRequest) Reset() {
-	*x = AddDictationTermRequest{}
-	mi := &file_codefoundry_v1_dictation_proto_msgTypes[38]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *AddDictationTermRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*AddDictationTermRequest) ProtoMessage() {}
-
-func (x *AddDictationTermRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_dictation_proto_msgTypes[38]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use AddDictationTermRequest.ProtoReflect.Descriptor instead.
-func (*AddDictationTermRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_dictation_proto_rawDescGZIP(), []int{38}
-}
-
-func (x *AddDictationTermRequest) GetTerm() *DictationTerm {
-	if x != nil {
-		return x.Term
-	}
-	return nil
-}
-
-type AddDictationTermResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *AddDictationTermResponse) Reset() {
-	*x = AddDictationTermResponse{}
-	mi := &file_codefoundry_v1_dictation_proto_msgTypes[39]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *AddDictationTermResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*AddDictationTermResponse) ProtoMessage() {}
-
-func (x *AddDictationTermResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_dictation_proto_msgTypes[39]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use AddDictationTermResponse.ProtoReflect.Descriptor instead.
-func (*AddDictationTermResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_dictation_proto_rawDescGZIP(), []int{39}
-}
-
-type EditDictationTermRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// The term to change, as it is spelled now (its case does not count).
-	Spelling string `protobuf:"bytes,1,opt,name=spelling,proto3" json:"spelling,omitempty"`
-	// What it becomes. Without a spelling it keeps the one it has.
-	Term *DictationTerm `protobuf:"bytes,2,opt,name=term,proto3" json:"term,omitempty"`
-	// Its misheard forms stay; term has none.
-	KeepMisheard  bool `protobuf:"varint,3,opt,name=keep_misheard,json=keepMisheard,proto3" json:"keep_misheard,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *EditDictationTermRequest) Reset() {
-	*x = EditDictationTermRequest{}
-	mi := &file_codefoundry_v1_dictation_proto_msgTypes[40]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *EditDictationTermRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*EditDictationTermRequest) ProtoMessage() {}
-
-func (x *EditDictationTermRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_dictation_proto_msgTypes[40]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use EditDictationTermRequest.ProtoReflect.Descriptor instead.
-func (*EditDictationTermRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_dictation_proto_rawDescGZIP(), []int{40}
-}
-
-func (x *EditDictationTermRequest) GetSpelling() string {
-	if x != nil {
-		return x.Spelling
-	}
-	return ""
-}
-
-func (x *EditDictationTermRequest) GetTerm() *DictationTerm {
-	if x != nil {
-		return x.Term
-	}
-	return nil
-}
-
-func (x *EditDictationTermRequest) GetKeepMisheard() bool {
-	if x != nil {
-		return x.KeepMisheard
-	}
-	return false
-}
-
-type EditDictationTermResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *EditDictationTermResponse) Reset() {
-	*x = EditDictationTermResponse{}
-	mi := &file_codefoundry_v1_dictation_proto_msgTypes[41]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *EditDictationTermResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*EditDictationTermResponse) ProtoMessage() {}
-
-func (x *EditDictationTermResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_dictation_proto_msgTypes[41]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use EditDictationTermResponse.ProtoReflect.Descriptor instead.
-func (*EditDictationTermResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_dictation_proto_rawDescGZIP(), []int{41}
-}
-
-type RemoveDictationTermRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// Its case does not count.
-	Spelling      string `protobuf:"bytes,1,opt,name=spelling,proto3" json:"spelling,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *RemoveDictationTermRequest) Reset() {
-	*x = RemoveDictationTermRequest{}
-	mi := &file_codefoundry_v1_dictation_proto_msgTypes[42]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *RemoveDictationTermRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*RemoveDictationTermRequest) ProtoMessage() {}
-
-func (x *RemoveDictationTermRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_dictation_proto_msgTypes[42]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use RemoveDictationTermRequest.ProtoReflect.Descriptor instead.
-func (*RemoveDictationTermRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_dictation_proto_rawDescGZIP(), []int{42}
-}
-
-func (x *RemoveDictationTermRequest) GetSpelling() string {
-	if x != nil {
-		return x.Spelling
-	}
-	return ""
-}
-
-type RemoveDictationTermResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *RemoveDictationTermResponse) Reset() {
-	*x = RemoveDictationTermResponse{}
-	mi := &file_codefoundry_v1_dictation_proto_msgTypes[43]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *RemoveDictationTermResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*RemoveDictationTermResponse) ProtoMessage() {}
-
-func (x *RemoveDictationTermResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_dictation_proto_msgTypes[43]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use RemoveDictationTermResponse.ProtoReflect.Descriptor instead.
-func (*RemoveDictationTermResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_dictation_proto_rawDescGZIP(), []int{43}
-}
-
 // DictationCorrection is one dictated text as dictation wrote it and as the user left it.
 type DictationCorrection struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
@@ -2594,7 +2094,7 @@ type DictationCorrection struct {
 
 func (x *DictationCorrection) Reset() {
 	*x = DictationCorrection{}
-	mi := &file_codefoundry_v1_dictation_proto_msgTypes[44]
+	mi := &file_codefoundry_v1_dictation_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2606,7 +2106,7 @@ func (x *DictationCorrection) String() string {
 func (*DictationCorrection) ProtoMessage() {}
 
 func (x *DictationCorrection) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_dictation_proto_msgTypes[44]
+	mi := &file_codefoundry_v1_dictation_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2619,7 +2119,7 @@ func (x *DictationCorrection) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DictationCorrection.ProtoReflect.Descriptor instead.
 func (*DictationCorrection) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_dictation_proto_rawDescGZIP(), []int{44}
+	return file_codefoundry_v1_dictation_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *DictationCorrection) GetWritten() string {
@@ -2646,7 +2146,7 @@ type LearnDictationCorrectionsRequest struct {
 
 func (x *LearnDictationCorrectionsRequest) Reset() {
 	*x = LearnDictationCorrectionsRequest{}
-	mi := &file_codefoundry_v1_dictation_proto_msgTypes[45]
+	mi := &file_codefoundry_v1_dictation_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2658,7 +2158,7 @@ func (x *LearnDictationCorrectionsRequest) String() string {
 func (*LearnDictationCorrectionsRequest) ProtoMessage() {}
 
 func (x *LearnDictationCorrectionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_dictation_proto_msgTypes[45]
+	mi := &file_codefoundry_v1_dictation_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2671,7 +2171,7 @@ func (x *LearnDictationCorrectionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LearnDictationCorrectionsRequest.ProtoReflect.Descriptor instead.
 func (*LearnDictationCorrectionsRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_dictation_proto_rawDescGZIP(), []int{45}
+	return file_codefoundry_v1_dictation_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *LearnDictationCorrectionsRequest) GetCorrections() []*DictationCorrection {
@@ -2693,7 +2193,7 @@ type LearnedDictationTerm struct {
 
 func (x *LearnedDictationTerm) Reset() {
 	*x = LearnedDictationTerm{}
-	mi := &file_codefoundry_v1_dictation_proto_msgTypes[46]
+	mi := &file_codefoundry_v1_dictation_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2705,7 +2205,7 @@ func (x *LearnedDictationTerm) String() string {
 func (*LearnedDictationTerm) ProtoMessage() {}
 
 func (x *LearnedDictationTerm) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_dictation_proto_msgTypes[46]
+	mi := &file_codefoundry_v1_dictation_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2718,7 +2218,7 @@ func (x *LearnedDictationTerm) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LearnedDictationTerm.ProtoReflect.Descriptor instead.
 func (*LearnedDictationTerm) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_dictation_proto_rawDescGZIP(), []int{46}
+	return file_codefoundry_v1_dictation_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *LearnedDictationTerm) GetSpelling() string {
@@ -2744,7 +2244,7 @@ type LearnDictationCorrectionsResponse struct {
 
 func (x *LearnDictationCorrectionsResponse) Reset() {
 	*x = LearnDictationCorrectionsResponse{}
-	mi := &file_codefoundry_v1_dictation_proto_msgTypes[47]
+	mi := &file_codefoundry_v1_dictation_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2756,7 +2256,7 @@ func (x *LearnDictationCorrectionsResponse) String() string {
 func (*LearnDictationCorrectionsResponse) ProtoMessage() {}
 
 func (x *LearnDictationCorrectionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_dictation_proto_msgTypes[47]
+	mi := &file_codefoundry_v1_dictation_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2769,7 +2269,7 @@ func (x *LearnDictationCorrectionsResponse) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use LearnDictationCorrectionsResponse.ProtoReflect.Descriptor instead.
 func (*LearnDictationCorrectionsResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_dictation_proto_rawDescGZIP(), []int{47}
+	return file_codefoundry_v1_dictation_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *LearnDictationCorrectionsResponse) GetLearned() []*LearnedDictationTerm {
@@ -2860,16 +2360,7 @@ const file_codefoundry_v1_dictation_proto_rawDesc = "" +
 	"\tclient_id\x18\x02 \x01(\tR\bclientId\x129\n" +
 	"\n" +
 	"started_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\tstartedAt\x12\x1a\n" +
-	"\bstopping\x18\x04 \x01(\bR\bstopping\"\x1f\n" +
-	"\x1dDownloadDictationModelRequest\"_\n" +
-	"\x1eDownloadDictationModelResponse\x12=\n" +
-	"\bsnapshot\x18\x01 \x01(\v2!.codefoundry.v1.DictationSnapshotR\bsnapshot\" \n" +
-	"\x1eCancelDictationDownloadRequest\"`\n" +
-	"\x1fCancelDictationDownloadResponse\x12=\n" +
-	"\bsnapshot\x18\x01 \x01(\v2!.codefoundry.v1.DictationSnapshotR\bsnapshot\"\x1d\n" +
-	"\x1bRemoveDictationModelRequest\"]\n" +
-	"\x1cRemoveDictationModelResponse\x12=\n" +
-	"\bsnapshot\x18\x01 \x01(\v2!.codefoundry.v1.DictationSnapshotR\bsnapshot\"p\n" +
+	"\bstopping\x18\x04 \x01(\bR\bstopping\"p\n" +
 	"\x15StartDictationRequest\x12\x1b\n" +
 	"\tclient_id\x18\x01 \x01(\tR\bclientId\x12\x1b\n" +
 	"\tthread_id\x18\x02 \x01(\tR\bthreadId\x12\x1d\n" +
@@ -2925,18 +2416,7 @@ const file_codefoundry_v1_dictation_proto_rawDesc = "" +
 	"\x1fWatchDictationVocabularyRequest\"\x89\x01\n" +
 	"\x13DictationVocabulary\x123\n" +
 	"\x05terms\x18\x01 \x03(\v2\x1d.codefoundry.v1.DictationTermR\x05terms\x12=\n" +
-	"\theartbeat\x18\x02 \x01(\v2\x1f.codefoundry.v1.StreamHeartbeatR\theartbeat\"L\n" +
-	"\x17AddDictationTermRequest\x121\n" +
-	"\x04term\x18\x01 \x01(\v2\x1d.codefoundry.v1.DictationTermR\x04term\"\x1a\n" +
-	"\x18AddDictationTermResponse\"\x8e\x01\n" +
-	"\x18EditDictationTermRequest\x12\x1a\n" +
-	"\bspelling\x18\x01 \x01(\tR\bspelling\x121\n" +
-	"\x04term\x18\x02 \x01(\v2\x1d.codefoundry.v1.DictationTermR\x04term\x12#\n" +
-	"\rkeep_misheard\x18\x03 \x01(\bR\fkeepMisheard\"\x1b\n" +
-	"\x19EditDictationTermResponse\"8\n" +
-	"\x1aRemoveDictationTermRequest\x12\x1a\n" +
-	"\bspelling\x18\x01 \x01(\tR\bspelling\"\x1d\n" +
-	"\x1bRemoveDictationTermResponse\"G\n" +
+	"\theartbeat\x18\x02 \x01(\v2\x1f.codefoundry.v1.StreamHeartbeatR\theartbeat\"G\n" +
 	"\x13DictationCorrection\x12\x18\n" +
 	"\awritten\x18\x01 \x01(\tR\awritten\x12\x16\n" +
 	"\x06edited\x18\x02 \x01(\tR\x06edited\"i\n" +
@@ -2963,12 +2443,9 @@ const file_codefoundry_v1_dictation_proto_rawDesc = "" +
 	"\x1cDICTATION_END_REASON_SILENCE\x10\x02\x12!\n" +
 	"\x1dDICTATION_END_REASON_DISABLED\x10\x03\x12\x1e\n" +
 	"\x1aDICTATION_END_REASON_ERROR\x10\x04\x12\"\n" +
-	"\x1eDICTATION_END_REASON_DISCARDED\x10\x052\xdf\r\n" +
+	"\x1eDICTATION_END_REASON_DISCARDED\x10\x052\xe5\b\n" +
 	"\x10DictationService\x12U\n" +
-	"\x05Watch\x12%.codefoundry.v1.WatchDictationRequest\x1a!.codefoundry.v1.DictationSnapshot\"\x000\x01\x12k\n" +
-	"\bDownload\x12-.codefoundry.v1.DownloadDictationModelRequest\x1a..codefoundry.v1.DownloadDictationModelResponse\"\x00\x12s\n" +
-	"\x0eCancelDownload\x12..codefoundry.v1.CancelDictationDownloadRequest\x1a/.codefoundry.v1.CancelDictationDownloadResponse\"\x00\x12j\n" +
-	"\vRemoveModel\x12+.codefoundry.v1.RemoveDictationModelRequest\x1a,.codefoundry.v1.RemoveDictationModelResponse\"\x00\x12X\n" +
+	"\x05Watch\x12%.codefoundry.v1.WatchDictationRequest\x1a!.codefoundry.v1.DictationSnapshot\"\x000\x01\x12X\n" +
 	"\x05Start\x12%.codefoundry.v1.StartDictationRequest\x1a&.codefoundry.v1.StartDictationResponse\"\x00\x12U\n" +
 	"\x04Stop\x12$.codefoundry.v1.StopDictationRequest\x1a%.codefoundry.v1.StopDictationResponse\"\x00\x12]\n" +
 	"\aSession\x12'.codefoundry.v1.DictationSessionRequest\x1a%.codefoundry.v1.DictationSessionEvent\"\x000\x01\x12X\n" +
@@ -2977,11 +2454,7 @@ const file_codefoundry_v1_dictation_proto_rawDesc = "" +
 	"\rAccessibility\x12-.codefoundry.v1.DictationAccessibilityRequest\x1a..codefoundry.v1.DictationAccessibilityResponse\"\x00\x12[\n" +
 	"\x06Inputs\x12&.codefoundry.v1.DictationInputsRequest\x1a'.codefoundry.v1.DictationInputsResponse\"\x00\x12s\n" +
 	"\x0eComposerTarget\x12..codefoundry.v1.DictationComposerTargetRequest\x1a/.codefoundry.v1.DictationComposerTargetResponse\"\x00\x12k\n" +
-	"\x0fWatchVocabulary\x12/.codefoundry.v1.WatchDictationVocabularyRequest\x1a#.codefoundry.v1.DictationVocabulary\"\x000\x01\x12^\n" +
-	"\aAddTerm\x12'.codefoundry.v1.AddDictationTermRequest\x1a(.codefoundry.v1.AddDictationTermResponse\"\x00\x12a\n" +
-	"\bEditTerm\x12(.codefoundry.v1.EditDictationTermRequest\x1a).codefoundry.v1.EditDictationTermResponse\"\x00\x12g\n" +
-	"\n" +
-	"RemoveTerm\x12*.codefoundry.v1.RemoveDictationTermRequest\x1a+.codefoundry.v1.RemoveDictationTermResponse\"\x00\x12y\n" +
+	"\x0fWatchVocabulary\x12/.codefoundry.v1.WatchDictationVocabularyRequest\x1a#.codefoundry.v1.DictationVocabulary\"\x000\x01\x12y\n" +
 	"\x10LearnCorrections\x120.codefoundry.v1.LearnDictationCorrectionsRequest\x1a1.codefoundry.v1.LearnDictationCorrectionsResponse\"\x00B\xc6\x01\n" +
 	"\x12com.codefoundry.v1B\x0eDictationProtoP\x01ZGgithub.com/alexwaumann/code-foundry/gen/go/codefoundry/v1;codefoundryv1\xa2\x02\x03CXX\xaa\x02\x0eCodefoundry.V1\xca\x02\x0eCodefoundry\\V1\xe2\x02\x1aCodefoundry\\V1\\GPBMetadata\xea\x02\x0fCodefoundry::V1b\x06proto3"
 
@@ -2998,7 +2471,7 @@ func file_codefoundry_v1_dictation_proto_rawDescGZIP() []byte {
 }
 
 var file_codefoundry_v1_dictation_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_codefoundry_v1_dictation_proto_msgTypes = make([]protoimpl.MessageInfo, 48)
+var file_codefoundry_v1_dictation_proto_msgTypes = make([]protoimpl.MessageInfo, 36)
 var file_codefoundry_v1_dictation_proto_goTypes = []any{
 	(DictationState)(0),                       // 0: codefoundry.v1.DictationState
 	(DictationEndReason)(0),                   // 1: codefoundry.v1.DictationEndReason
@@ -3012,115 +2485,86 @@ var file_codefoundry_v1_dictation_proto_goTypes = []any{
 	(*DictationDownload)(nil),                 // 9: codefoundry.v1.DictationDownload
 	(*DictationHardware)(nil),                 // 10: codefoundry.v1.DictationHardware
 	(*DictationSession)(nil),                  // 11: codefoundry.v1.DictationSession
-	(*DownloadDictationModelRequest)(nil),     // 12: codefoundry.v1.DownloadDictationModelRequest
-	(*DownloadDictationModelResponse)(nil),    // 13: codefoundry.v1.DownloadDictationModelResponse
-	(*CancelDictationDownloadRequest)(nil),    // 14: codefoundry.v1.CancelDictationDownloadRequest
-	(*CancelDictationDownloadResponse)(nil),   // 15: codefoundry.v1.CancelDictationDownloadResponse
-	(*RemoveDictationModelRequest)(nil),       // 16: codefoundry.v1.RemoveDictationModelRequest
-	(*RemoveDictationModelResponse)(nil),      // 17: codefoundry.v1.RemoveDictationModelResponse
-	(*StartDictationRequest)(nil),             // 18: codefoundry.v1.StartDictationRequest
-	(*StartDictationResponse)(nil),            // 19: codefoundry.v1.StartDictationResponse
-	(*StopDictationRequest)(nil),              // 20: codefoundry.v1.StopDictationRequest
-	(*StopDictationResponse)(nil),             // 21: codefoundry.v1.StopDictationResponse
-	(*DictationSessionRequest)(nil),           // 22: codefoundry.v1.DictationSessionRequest
-	(*DictationSessionEvent)(nil),             // 23: codefoundry.v1.DictationSessionEvent
-	(*DictationLevel)(nil),                    // 24: codefoundry.v1.DictationLevel
-	(*DictationPhrase)(nil),                   // 25: codefoundry.v1.DictationPhrase
-	(*DictationEnded)(nil),                    // 26: codefoundry.v1.DictationEnded
-	(*DictationAudioFrame)(nil),               // 27: codefoundry.v1.DictationAudioFrame
-	(*DictationAudioResponse)(nil),            // 28: codefoundry.v1.DictationAudioResponse
-	(*DictationMicDeniedRequest)(nil),         // 29: codefoundry.v1.DictationMicDeniedRequest
-	(*DictationMicDeniedResponse)(nil),        // 30: codefoundry.v1.DictationMicDeniedResponse
-	(*DictationAccessibilityRequest)(nil),     // 31: codefoundry.v1.DictationAccessibilityRequest
-	(*DictationAccessibilityResponse)(nil),    // 32: codefoundry.v1.DictationAccessibilityResponse
-	(*DictationInputsRequest)(nil),            // 33: codefoundry.v1.DictationInputsRequest
-	(*DictationInputsResponse)(nil),           // 34: codefoundry.v1.DictationInputsResponse
-	(*DictationComposerTargetRequest)(nil),    // 35: codefoundry.v1.DictationComposerTargetRequest
-	(*DictationComposerTargetResponse)(nil),   // 36: codefoundry.v1.DictationComposerTargetResponse
-	(*DictationTerm)(nil),                     // 37: codefoundry.v1.DictationTerm
-	(*WatchDictationVocabularyRequest)(nil),   // 38: codefoundry.v1.WatchDictationVocabularyRequest
-	(*DictationVocabulary)(nil),               // 39: codefoundry.v1.DictationVocabulary
-	(*AddDictationTermRequest)(nil),           // 40: codefoundry.v1.AddDictationTermRequest
-	(*AddDictationTermResponse)(nil),          // 41: codefoundry.v1.AddDictationTermResponse
-	(*EditDictationTermRequest)(nil),          // 42: codefoundry.v1.EditDictationTermRequest
-	(*EditDictationTermResponse)(nil),         // 43: codefoundry.v1.EditDictationTermResponse
-	(*RemoveDictationTermRequest)(nil),        // 44: codefoundry.v1.RemoveDictationTermRequest
-	(*RemoveDictationTermResponse)(nil),       // 45: codefoundry.v1.RemoveDictationTermResponse
-	(*DictationCorrection)(nil),               // 46: codefoundry.v1.DictationCorrection
-	(*LearnDictationCorrectionsRequest)(nil),  // 47: codefoundry.v1.LearnDictationCorrectionsRequest
-	(*LearnedDictationTerm)(nil),              // 48: codefoundry.v1.LearnedDictationTerm
-	(*LearnDictationCorrectionsResponse)(nil), // 49: codefoundry.v1.LearnDictationCorrectionsResponse
-	(*StreamHeartbeat)(nil),                   // 50: codefoundry.v1.StreamHeartbeat
-	(*timestamppb.Timestamp)(nil),             // 51: google.protobuf.Timestamp
+	(*StartDictationRequest)(nil),             // 12: codefoundry.v1.StartDictationRequest
+	(*StartDictationResponse)(nil),            // 13: codefoundry.v1.StartDictationResponse
+	(*StopDictationRequest)(nil),              // 14: codefoundry.v1.StopDictationRequest
+	(*StopDictationResponse)(nil),             // 15: codefoundry.v1.StopDictationResponse
+	(*DictationSessionRequest)(nil),           // 16: codefoundry.v1.DictationSessionRequest
+	(*DictationSessionEvent)(nil),             // 17: codefoundry.v1.DictationSessionEvent
+	(*DictationLevel)(nil),                    // 18: codefoundry.v1.DictationLevel
+	(*DictationPhrase)(nil),                   // 19: codefoundry.v1.DictationPhrase
+	(*DictationEnded)(nil),                    // 20: codefoundry.v1.DictationEnded
+	(*DictationAudioFrame)(nil),               // 21: codefoundry.v1.DictationAudioFrame
+	(*DictationAudioResponse)(nil),            // 22: codefoundry.v1.DictationAudioResponse
+	(*DictationMicDeniedRequest)(nil),         // 23: codefoundry.v1.DictationMicDeniedRequest
+	(*DictationMicDeniedResponse)(nil),        // 24: codefoundry.v1.DictationMicDeniedResponse
+	(*DictationAccessibilityRequest)(nil),     // 25: codefoundry.v1.DictationAccessibilityRequest
+	(*DictationAccessibilityResponse)(nil),    // 26: codefoundry.v1.DictationAccessibilityResponse
+	(*DictationInputsRequest)(nil),            // 27: codefoundry.v1.DictationInputsRequest
+	(*DictationInputsResponse)(nil),           // 28: codefoundry.v1.DictationInputsResponse
+	(*DictationComposerTargetRequest)(nil),    // 29: codefoundry.v1.DictationComposerTargetRequest
+	(*DictationComposerTargetResponse)(nil),   // 30: codefoundry.v1.DictationComposerTargetResponse
+	(*DictationTerm)(nil),                     // 31: codefoundry.v1.DictationTerm
+	(*WatchDictationVocabularyRequest)(nil),   // 32: codefoundry.v1.WatchDictationVocabularyRequest
+	(*DictationVocabulary)(nil),               // 33: codefoundry.v1.DictationVocabulary
+	(*DictationCorrection)(nil),               // 34: codefoundry.v1.DictationCorrection
+	(*LearnDictationCorrectionsRequest)(nil),  // 35: codefoundry.v1.LearnDictationCorrectionsRequest
+	(*LearnedDictationTerm)(nil),              // 36: codefoundry.v1.LearnedDictationTerm
+	(*LearnDictationCorrectionsResponse)(nil), // 37: codefoundry.v1.LearnDictationCorrectionsResponse
+	(*StreamHeartbeat)(nil),                   // 38: codefoundry.v1.StreamHeartbeat
+	(*timestamppb.Timestamp)(nil),             // 39: google.protobuf.Timestamp
 }
 var file_codefoundry_v1_dictation_proto_depIdxs = []int32{
 	0,  // 0: codefoundry.v1.DictationSnapshot.state:type_name -> codefoundry.v1.DictationState
 	8,  // 1: codefoundry.v1.DictationSnapshot.model:type_name -> codefoundry.v1.DictationModel
 	10, // 2: codefoundry.v1.DictationSnapshot.hardware:type_name -> codefoundry.v1.DictationHardware
 	11, // 3: codefoundry.v1.DictationSnapshot.session:type_name -> codefoundry.v1.DictationSession
-	50, // 4: codefoundry.v1.DictationSnapshot.heartbeat:type_name -> codefoundry.v1.StreamHeartbeat
+	38, // 4: codefoundry.v1.DictationSnapshot.heartbeat:type_name -> codefoundry.v1.StreamHeartbeat
 	7,  // 5: codefoundry.v1.DictationSnapshot.accessibility:type_name -> codefoundry.v1.DictationAccessibility
 	5,  // 6: codefoundry.v1.DictationSnapshot.inputs:type_name -> codefoundry.v1.DictationInputs
 	6,  // 7: codefoundry.v1.DictationSnapshot.microphone_pick:type_name -> codefoundry.v1.DictationMicrophonePick
 	4,  // 8: codefoundry.v1.DictationInputs.devices:type_name -> codefoundry.v1.DictationInput
 	9,  // 9: codefoundry.v1.DictationModel.download:type_name -> codefoundry.v1.DictationDownload
-	51, // 10: codefoundry.v1.DictationSession.started_at:type_name -> google.protobuf.Timestamp
-	3,  // 11: codefoundry.v1.DownloadDictationModelResponse.snapshot:type_name -> codefoundry.v1.DictationSnapshot
-	3,  // 12: codefoundry.v1.CancelDictationDownloadResponse.snapshot:type_name -> codefoundry.v1.DictationSnapshot
-	3,  // 13: codefoundry.v1.RemoveDictationModelResponse.snapshot:type_name -> codefoundry.v1.DictationSnapshot
-	24, // 14: codefoundry.v1.DictationSessionEvent.level:type_name -> codefoundry.v1.DictationLevel
-	25, // 15: codefoundry.v1.DictationSessionEvent.phrase:type_name -> codefoundry.v1.DictationPhrase
-	26, // 16: codefoundry.v1.DictationSessionEvent.ended:type_name -> codefoundry.v1.DictationEnded
-	50, // 17: codefoundry.v1.DictationSessionEvent.heartbeat:type_name -> codefoundry.v1.StreamHeartbeat
-	1,  // 18: codefoundry.v1.DictationEnded.reason:type_name -> codefoundry.v1.DictationEndReason
-	7,  // 19: codefoundry.v1.DictationAccessibilityRequest.accessibility:type_name -> codefoundry.v1.DictationAccessibility
-	5,  // 20: codefoundry.v1.DictationInputsRequest.inputs:type_name -> codefoundry.v1.DictationInputs
-	37, // 21: codefoundry.v1.DictationVocabulary.terms:type_name -> codefoundry.v1.DictationTerm
-	50, // 22: codefoundry.v1.DictationVocabulary.heartbeat:type_name -> codefoundry.v1.StreamHeartbeat
-	37, // 23: codefoundry.v1.AddDictationTermRequest.term:type_name -> codefoundry.v1.DictationTerm
-	37, // 24: codefoundry.v1.EditDictationTermRequest.term:type_name -> codefoundry.v1.DictationTerm
-	46, // 25: codefoundry.v1.LearnDictationCorrectionsRequest.corrections:type_name -> codefoundry.v1.DictationCorrection
-	37, // 26: codefoundry.v1.LearnedDictationTerm.before:type_name -> codefoundry.v1.DictationTerm
-	48, // 27: codefoundry.v1.LearnDictationCorrectionsResponse.learned:type_name -> codefoundry.v1.LearnedDictationTerm
-	2,  // 28: codefoundry.v1.DictationService.Watch:input_type -> codefoundry.v1.WatchDictationRequest
-	12, // 29: codefoundry.v1.DictationService.Download:input_type -> codefoundry.v1.DownloadDictationModelRequest
-	14, // 30: codefoundry.v1.DictationService.CancelDownload:input_type -> codefoundry.v1.CancelDictationDownloadRequest
-	16, // 31: codefoundry.v1.DictationService.RemoveModel:input_type -> codefoundry.v1.RemoveDictationModelRequest
-	18, // 32: codefoundry.v1.DictationService.Start:input_type -> codefoundry.v1.StartDictationRequest
-	20, // 33: codefoundry.v1.DictationService.Stop:input_type -> codefoundry.v1.StopDictationRequest
-	22, // 34: codefoundry.v1.DictationService.Session:input_type -> codefoundry.v1.DictationSessionRequest
-	27, // 35: codefoundry.v1.DictationService.Audio:input_type -> codefoundry.v1.DictationAudioFrame
-	29, // 36: codefoundry.v1.DictationService.MicDenied:input_type -> codefoundry.v1.DictationMicDeniedRequest
-	31, // 37: codefoundry.v1.DictationService.Accessibility:input_type -> codefoundry.v1.DictationAccessibilityRequest
-	33, // 38: codefoundry.v1.DictationService.Inputs:input_type -> codefoundry.v1.DictationInputsRequest
-	35, // 39: codefoundry.v1.DictationService.ComposerTarget:input_type -> codefoundry.v1.DictationComposerTargetRequest
-	38, // 40: codefoundry.v1.DictationService.WatchVocabulary:input_type -> codefoundry.v1.WatchDictationVocabularyRequest
-	40, // 41: codefoundry.v1.DictationService.AddTerm:input_type -> codefoundry.v1.AddDictationTermRequest
-	42, // 42: codefoundry.v1.DictationService.EditTerm:input_type -> codefoundry.v1.EditDictationTermRequest
-	44, // 43: codefoundry.v1.DictationService.RemoveTerm:input_type -> codefoundry.v1.RemoveDictationTermRequest
-	47, // 44: codefoundry.v1.DictationService.LearnCorrections:input_type -> codefoundry.v1.LearnDictationCorrectionsRequest
-	3,  // 45: codefoundry.v1.DictationService.Watch:output_type -> codefoundry.v1.DictationSnapshot
-	13, // 46: codefoundry.v1.DictationService.Download:output_type -> codefoundry.v1.DownloadDictationModelResponse
-	15, // 47: codefoundry.v1.DictationService.CancelDownload:output_type -> codefoundry.v1.CancelDictationDownloadResponse
-	17, // 48: codefoundry.v1.DictationService.RemoveModel:output_type -> codefoundry.v1.RemoveDictationModelResponse
-	19, // 49: codefoundry.v1.DictationService.Start:output_type -> codefoundry.v1.StartDictationResponse
-	21, // 50: codefoundry.v1.DictationService.Stop:output_type -> codefoundry.v1.StopDictationResponse
-	23, // 51: codefoundry.v1.DictationService.Session:output_type -> codefoundry.v1.DictationSessionEvent
-	28, // 52: codefoundry.v1.DictationService.Audio:output_type -> codefoundry.v1.DictationAudioResponse
-	30, // 53: codefoundry.v1.DictationService.MicDenied:output_type -> codefoundry.v1.DictationMicDeniedResponse
-	32, // 54: codefoundry.v1.DictationService.Accessibility:output_type -> codefoundry.v1.DictationAccessibilityResponse
-	34, // 55: codefoundry.v1.DictationService.Inputs:output_type -> codefoundry.v1.DictationInputsResponse
-	36, // 56: codefoundry.v1.DictationService.ComposerTarget:output_type -> codefoundry.v1.DictationComposerTargetResponse
-	39, // 57: codefoundry.v1.DictationService.WatchVocabulary:output_type -> codefoundry.v1.DictationVocabulary
-	41, // 58: codefoundry.v1.DictationService.AddTerm:output_type -> codefoundry.v1.AddDictationTermResponse
-	43, // 59: codefoundry.v1.DictationService.EditTerm:output_type -> codefoundry.v1.EditDictationTermResponse
-	45, // 60: codefoundry.v1.DictationService.RemoveTerm:output_type -> codefoundry.v1.RemoveDictationTermResponse
-	49, // 61: codefoundry.v1.DictationService.LearnCorrections:output_type -> codefoundry.v1.LearnDictationCorrectionsResponse
-	45, // [45:62] is the sub-list for method output_type
-	28, // [28:45] is the sub-list for method input_type
-	28, // [28:28] is the sub-list for extension type_name
-	28, // [28:28] is the sub-list for extension extendee
-	0,  // [0:28] is the sub-list for field type_name
+	39, // 10: codefoundry.v1.DictationSession.started_at:type_name -> google.protobuf.Timestamp
+	18, // 11: codefoundry.v1.DictationSessionEvent.level:type_name -> codefoundry.v1.DictationLevel
+	19, // 12: codefoundry.v1.DictationSessionEvent.phrase:type_name -> codefoundry.v1.DictationPhrase
+	20, // 13: codefoundry.v1.DictationSessionEvent.ended:type_name -> codefoundry.v1.DictationEnded
+	38, // 14: codefoundry.v1.DictationSessionEvent.heartbeat:type_name -> codefoundry.v1.StreamHeartbeat
+	1,  // 15: codefoundry.v1.DictationEnded.reason:type_name -> codefoundry.v1.DictationEndReason
+	7,  // 16: codefoundry.v1.DictationAccessibilityRequest.accessibility:type_name -> codefoundry.v1.DictationAccessibility
+	5,  // 17: codefoundry.v1.DictationInputsRequest.inputs:type_name -> codefoundry.v1.DictationInputs
+	31, // 18: codefoundry.v1.DictationVocabulary.terms:type_name -> codefoundry.v1.DictationTerm
+	38, // 19: codefoundry.v1.DictationVocabulary.heartbeat:type_name -> codefoundry.v1.StreamHeartbeat
+	34, // 20: codefoundry.v1.LearnDictationCorrectionsRequest.corrections:type_name -> codefoundry.v1.DictationCorrection
+	31, // 21: codefoundry.v1.LearnedDictationTerm.before:type_name -> codefoundry.v1.DictationTerm
+	36, // 22: codefoundry.v1.LearnDictationCorrectionsResponse.learned:type_name -> codefoundry.v1.LearnedDictationTerm
+	2,  // 23: codefoundry.v1.DictationService.Watch:input_type -> codefoundry.v1.WatchDictationRequest
+	12, // 24: codefoundry.v1.DictationService.Start:input_type -> codefoundry.v1.StartDictationRequest
+	14, // 25: codefoundry.v1.DictationService.Stop:input_type -> codefoundry.v1.StopDictationRequest
+	16, // 26: codefoundry.v1.DictationService.Session:input_type -> codefoundry.v1.DictationSessionRequest
+	21, // 27: codefoundry.v1.DictationService.Audio:input_type -> codefoundry.v1.DictationAudioFrame
+	23, // 28: codefoundry.v1.DictationService.MicDenied:input_type -> codefoundry.v1.DictationMicDeniedRequest
+	25, // 29: codefoundry.v1.DictationService.Accessibility:input_type -> codefoundry.v1.DictationAccessibilityRequest
+	27, // 30: codefoundry.v1.DictationService.Inputs:input_type -> codefoundry.v1.DictationInputsRequest
+	29, // 31: codefoundry.v1.DictationService.ComposerTarget:input_type -> codefoundry.v1.DictationComposerTargetRequest
+	32, // 32: codefoundry.v1.DictationService.WatchVocabulary:input_type -> codefoundry.v1.WatchDictationVocabularyRequest
+	35, // 33: codefoundry.v1.DictationService.LearnCorrections:input_type -> codefoundry.v1.LearnDictationCorrectionsRequest
+	3,  // 34: codefoundry.v1.DictationService.Watch:output_type -> codefoundry.v1.DictationSnapshot
+	13, // 35: codefoundry.v1.DictationService.Start:output_type -> codefoundry.v1.StartDictationResponse
+	15, // 36: codefoundry.v1.DictationService.Stop:output_type -> codefoundry.v1.StopDictationResponse
+	17, // 37: codefoundry.v1.DictationService.Session:output_type -> codefoundry.v1.DictationSessionEvent
+	22, // 38: codefoundry.v1.DictationService.Audio:output_type -> codefoundry.v1.DictationAudioResponse
+	24, // 39: codefoundry.v1.DictationService.MicDenied:output_type -> codefoundry.v1.DictationMicDeniedResponse
+	26, // 40: codefoundry.v1.DictationService.Accessibility:output_type -> codefoundry.v1.DictationAccessibilityResponse
+	28, // 41: codefoundry.v1.DictationService.Inputs:output_type -> codefoundry.v1.DictationInputsResponse
+	30, // 42: codefoundry.v1.DictationService.ComposerTarget:output_type -> codefoundry.v1.DictationComposerTargetResponse
+	33, // 43: codefoundry.v1.DictationService.WatchVocabulary:output_type -> codefoundry.v1.DictationVocabulary
+	37, // 44: codefoundry.v1.DictationService.LearnCorrections:output_type -> codefoundry.v1.LearnDictationCorrectionsResponse
+	34, // [34:45] is the sub-list for method output_type
+	23, // [23:34] is the sub-list for method input_type
+	23, // [23:23] is the sub-list for extension type_name
+	23, // [23:23] is the sub-list for extension extendee
+	0,  // [0:23] is the sub-list for field type_name
 }
 
 func init() { file_codefoundry_v1_dictation_proto_init() }
@@ -3129,7 +2573,7 @@ func file_codefoundry_v1_dictation_proto_init() {
 		return
 	}
 	file_codefoundry_v1_heartbeat_proto_init()
-	file_codefoundry_v1_dictation_proto_msgTypes[21].OneofWrappers = []any{
+	file_codefoundry_v1_dictation_proto_msgTypes[15].OneofWrappers = []any{
 		(*DictationSessionEvent_Level)(nil),
 		(*DictationSessionEvent_Phrase)(nil),
 		(*DictationSessionEvent_Ended)(nil),
@@ -3141,7 +2585,7 @@ func file_codefoundry_v1_dictation_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_codefoundry_v1_dictation_proto_rawDesc), len(file_codefoundry_v1_dictation_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   48,
+			NumMessages:   36,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

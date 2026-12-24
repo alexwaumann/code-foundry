@@ -32,11 +32,11 @@ type shotPlugins struct {
 	got *v1.ShotSurfaceRequest
 }
 
-func (f *shotPlugins) GetSurface(context.Context, *connect.Request[v1.GetSurfaceRequest]) (*connect.Response[v1.GetSurfaceResponse], error) {
-	return connect.NewResponse(&v1.GetSurfaceResponse{
+func (f *shotPlugins) GetSurface(context.Context, command.GetSurfaceParams) (*command.GetSurfaceResult, error) {
+	return &command.GetSurfaceResult{
 		State: &v1.SurfaceState{Instance: "hello/main/global", Phase: v1.SurfacePhase_SURFACE_PHASE_LIVE},
 		View:  &v1.SurfaceView{Instance: "hello/main/global", Version: 4, PageJson: `{"key":"main","title":"Main"}`},
-	}), nil
+	}, nil
 }
 
 func (f *shotPlugins) ShotSurface(_ context.Context, req *connect.Request[v1.ShotSurfaceRequest]) (*connect.Response[v1.ShotSurfaceResponse], error) {

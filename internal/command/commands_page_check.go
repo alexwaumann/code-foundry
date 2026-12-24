@@ -12,7 +12,6 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
-	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/bridge"
 	"github.com/alexwaumann/code-foundry/internal/shot"
 )
@@ -20,18 +19,40 @@ import (
 // page.check: the author of a page learns what happened when it really ran. The daemon has
 // no browser, so the app's host renders the page once in its hidden shot window, as a card
 // of the thread it acts for would, and the GUI's frame reports what it saw
-// (PageService.CheckPage). The CLI writes --shot's PNG itself (cmd/code-foundry,
+// (Page.CheckPage in internal/api). The CLI writes --shot's PNG itself (cmd/code-foundry,
 // cliOutputs), as plugin surface --shot does.
 
-// PageChecker is PageService.CheckPage, in the generated Connect signature.
-type PageChecker interface {
-	CheckPage(context.Context, *connect.Request[v1.CheckPageRequest]) (*connect.Response[v1.CheckPageResponse], error)
+// CheckPageParams is what Page.CheckPage takes.
+type CheckPageParams struct {
+	// The page file: absolute or "~/".
+	Path string
+	// The thread asking: the page acts for it when it owns the page, else for its first
+	// owner (as a File tab does); "" for the first owner.
+	ThreadID string
+	// The card's width in CSS pixels; 0 for 720 (shot.MinWidth to shot.MaxWidth).
+	Width int
+	// The most to wait for the page to settle, in ms; 0 for 5000; at most 10000.
+	SettleMS int
+	// Also a PNG of the card's frame as drawn.
+	PNG bool
 }
 
-var (
-	_ PageChecker = codefoundryv1connect.PageServiceHandler(nil)
-	_ PageChecker = codefoundryv1connect.PageServiceClient(nil)
-)
+// CheckPageResult is what Page.CheckPage gives.
+type CheckPageResult struct {
+	Report *v1.PageCheckReport
+	// The PNG when asked and drawn (report.ShotError says why not).
+	PNG []byte
+	// The width it was rendered at, and the thread it acted for ("" for none).
+	Width    int
+	ThreadID string
+	// The resolved path (PageAccess.path).
+	Path string
+}
+
+// PageChecker is what page.check needs of internal/api's Page.
+type PageChecker interface {
+	CheckPage(context.Context, CheckPageParams) (*CheckPageResult, error)
+}
 
 // PageCheckVerb is the check's verb, which view.inline's and view.open.page's results name
 // as the next step.
@@ -104,14 +125,14 @@ func RegisterPageCheck(r *Registry, b PageChecker) error {
 				return Result{}, InvalidArg("settle", "%q is not a duration up to %v (2s, 500ms)", a.String("settle"), pageCheckSettleMax)
 			}
 			shotPath := a.Path("shot")
-			res, err := b.CheckPage(ctx, connect.NewRequest(&v1.CheckPageRequest{
-				Path: a.Path("path"), ThreadId: a.String("thread"), Width: int32(width), SettleMs: int32(settle.Milliseconds()), Png: shotPath != "",
-			}))
+			res, err := b.CheckPage(ctx, CheckPageParams{
+				Path: a.Path("path"), ThreadID: a.String("thread"), Width: width, SettleMS: int(settle.Milliseconds()), PNG: shotPath != "",
+			})
 			if err != nil {
 				return Result{}, err
 			}
-			out := Result{Message: FormatPageCheck(res.Msg, shotPath), JSON: pageCheckOf(res.Msg)}
-			if PageCheckFailed(res.Msg.GetReport()) {
+			out := Result{Message: FormatPageCheck(res, shotPath), JSON: pageCheckOf(res)}
+			if PageCheckFailed(res.Report) {
 				out.ExitCode = 1
 			}
 			return out, nil
@@ -134,15 +155,15 @@ const (
 
 // FormatPageCheck is page.check's text: a summary line, each problem, then what else the
 // author should know. shotPath is where the CLI writes the PNG ("" for none asked).
-func FormatPageCheck(res *v1.CheckPageResponse, shotPath string) string {
-	r := res.GetReport()
+func FormatPageCheck(res *CheckPageResult, shotPath string) string {
+	r := res.Report
 	var b strings.Builder
-	path := res.GetPath()
+	path := res.Path
 	if r == nil {
 		return "checked " + path + ": the app sent no report"
 	}
 	settle := fmt.Sprintf("%.1f s", float64(r.GetSettleMs())/1000)
-	shape := fmt.Sprintf("%d px wide, card %d px tall", res.GetWidth(), r.GetHeight())
+	shape := fmt.Sprintf("%d px wide, card %d px tall", res.Width, r.GetHeight())
 	n := 0
 	for _, p := range r.GetProblems() {
 		n += int(max(p.GetCount(), 1))
@@ -183,13 +204,13 @@ func FormatPageCheck(res *v1.CheckPageResponse, shotPath string) string {
 	if w := r.GetStorageWrites(); w > 0 {
 		fmt.Fprintf(&b, "\n%s on load (kept in the check, not saved)", plural(int(w), "cf.storage write"))
 	}
-	if t := res.GetThreadId(); t != "" {
+	if t := res.ThreadID; t != "" {
 		fmt.Fprintf(&b, "\nacted for thread %s", t)
 	}
 	switch {
 	case shotPath == "":
-	case len(res.GetPng()) > 0:
-		fmt.Fprintf(&b, "\nscreenshot: %s (%d by %d CSS px)", shotPath, res.GetWidth(), r.GetHeight())
+	case len(res.PNG) > 0:
+		fmt.Fprintf(&b, "\nscreenshot: %s (%d by %d CSS px)", shotPath, res.Width, r.GetHeight())
 	case r.GetShotError() != "":
 		fmt.Fprintf(&b, "\nno screenshot: %s", r.GetShotError())
 	default:

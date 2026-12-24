@@ -61,8 +61,8 @@ func (h *Settings) GetSchema(context.Context, *connect.Request[v1.GetSettingsSch
 }
 
 // Get returns the current values.
-func (h *Settings) Get(context.Context, *connect.Request[v1.GetSettingsRequest]) (*connect.Response[v1.GetSettingsResponse], error) {
-	return connect.NewResponse(&v1.GetSettingsResponse{Settings: settingsSnapshotToProto(h.store.Snapshot())}), nil
+func (h *Settings) Get(context.Context) (*v1.SettingsSnapshot, error) {
+	return settingsSnapshotToProto(h.store.Snapshot()), nil
 }
 
 // Update applies a partial change.

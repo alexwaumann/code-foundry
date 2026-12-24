@@ -365,7 +365,7 @@ export class MockUpdater {
     this.replacing = "";
   }
 
-  /** UpdateService.Install: the synchronous swap app.restart runs before restarting (the staged download becomes the install). */
+  /** api.Update.Install: the synchronous swap app.restart runs before restarting (the staged download becomes the install). */
   install(): MockStatus {
     const s = this.status;
     if (!s.enabled) throw this.disabled();
@@ -393,7 +393,7 @@ export class MockUpdater {
     return this.status.state === UpdateState.DOWNLOADED ? this.status.targetVersion : "";
   }
 
-  /** UpdateService.RequestRestart: RestartRequested to every GUI listening; how many heard it. The status stays. */
+  /** api.Update.RequestRestart: RestartRequested to every GUI listening; how many heard it. The status stays. */
   requestRestart(): number {
     return this.publish({ event: { case: "restartRequested", value: {} } });
   }

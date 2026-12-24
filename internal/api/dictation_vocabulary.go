@@ -63,27 +63,27 @@ func (h *Dictation) WatchVocabulary(ctx context.Context, _ *connect.Request[v1.W
 }
 
 // AddTerm adds a term, or misheard forms to one.
-func (h *Dictation) AddTerm(_ context.Context, req *connect.Request[v1.AddDictationTermRequest]) (*connect.Response[v1.AddDictationTermResponse], error) {
-	if err := h.store.AddTerm(termFromProto(req.Msg.GetTerm())); err != nil {
-		return nil, vocabularyError(err)
+func (h *Dictation) AddTerm(_ context.Context, term *v1.DictationTerm) error {
+	if err := h.store.AddTerm(termFromProto(term)); err != nil {
+		return vocabularyError(err)
 	}
-	return connect.NewResponse(&v1.AddDictationTermResponse{}), nil
+	return nil
 }
 
 // EditTerm puts a term in another's place.
-func (h *Dictation) EditTerm(_ context.Context, req *connect.Request[v1.EditDictationTermRequest]) (*connect.Response[v1.EditDictationTermResponse], error) {
-	if err := h.store.EditTerm(req.Msg.GetSpelling(), termFromProto(req.Msg.GetTerm()), req.Msg.GetKeepMisheard()); err != nil {
-		return nil, vocabularyError(err)
+func (h *Dictation) EditTerm(_ context.Context, spelling string, term *v1.DictationTerm, keepMisheard bool) error {
+	if err := h.store.EditTerm(spelling, termFromProto(term), keepMisheard); err != nil {
+		return vocabularyError(err)
 	}
-	return connect.NewResponse(&v1.EditDictationTermResponse{}), nil
+	return nil
 }
 
 // RemoveTerm takes a term off the list.
-func (h *Dictation) RemoveTerm(_ context.Context, req *connect.Request[v1.RemoveDictationTermRequest]) (*connect.Response[v1.RemoveDictationTermResponse], error) {
-	if err := h.store.RemoveTerm(req.Msg.GetSpelling()); err != nil {
-		return nil, vocabularyError(err)
+func (h *Dictation) RemoveTerm(_ context.Context, spelling string) error {
+	if err := h.store.RemoveTerm(spelling); err != nil {
+		return vocabularyError(err)
 	}
-	return connect.NewResponse(&v1.RemoveDictationTermResponse{}), nil
+	return nil
 }
 
 // maxCorrections bounds what one LearnCorrections call reads: a message has a few dictated texts.

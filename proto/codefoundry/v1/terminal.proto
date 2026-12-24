@@ -8,12 +8,6 @@ import "google/protobuf/timestamp.proto";
 // TerminalService owns PTY-backed terminals. It is program-agnostic: a terminal runs any
 // argv. Threads run Claude headlessly (ThreadService), never in a terminal.
 service TerminalService {
-  // Create spawns argv in a new PTY and returns the terminal.
-  rpc Create(CreateTerminalRequest) returns (CreateTerminalResponse) {}
-  // List returns all live and recently exited terminals.
-  rpc List(ListTerminalsRequest) returns (ListTerminalsResponse) {}
-  // Get returns one terminal.
-  rpc Get(GetTerminalRequest) returns (GetTerminalResponse) {}
   // Attach streams the terminal to one viewer: first a Snapshot of the current screen,
   // then Output chunks as they arrive, plus Resized and Exited events. Cancelling the
   // stream detaches. Only the visible terminal should be attached.
@@ -22,18 +16,6 @@ service TerminalService {
   rpc Write(WriteTerminalRequest) returns (WriteTerminalResponse) {}
   // Resize changes the PTY and emulator size.
   rpc Resize(ResizeTerminalRequest) returns (ResizeTerminalResponse) {}
-  // Kill terminates the process (SIGHUP then SIGKILL after a grace period).
-  rpc Kill(KillTerminalRequest) returns (KillTerminalResponse) {}
-  // Remove forgets an exited terminal.
-  rpc Remove(RemoveTerminalRequest) returns (RemoveTerminalResponse) {}
-  // Close kills a shell terminal (labels kind=shell), an action run (kind=action) or a
-  // skill's setup (kind=setup) like
-  // Kill, waits for it to exit, and removes it. It returns once the terminal is gone
-  // (the terminal events have carried `updated` with state EXITED, then `removed_id`). Closing an exited
-  // shell or action run just removes it. Any other
-  // terminal (one created through Create without those labels) is refused with
-  // FailedPrecondition; an unknown id is NotFound.
-  rpc Close(CloseTerminalRequest) returns (CloseTerminalResponse) {}
 }
 
 enum TerminalState {
@@ -103,34 +85,6 @@ message Terminal {
   string last_command = 15;
 }
 
-message CreateTerminalRequest {
-  repeated string argv = 1;
-  string cwd = 2;
-  // Extra environment entries "KEY=VALUE" merged over the daemon's environment.
-  repeated string env = 3;
-  uint32 cols = 4;
-  uint32 rows = 5;
-  map<string, string> labels = 6;
-}
-
-message CreateTerminalResponse {
-  Terminal terminal = 1;
-}
-
-message ListTerminalsRequest {}
-
-message ListTerminalsResponse {
-  repeated Terminal terminals = 1;
-}
-
-message GetTerminalRequest {
-  string id = 1;
-}
-
-message GetTerminalResponse {
-  Terminal terminal = 1;
-}
-
 message AttachRequest {
   string id = 1;
 }
@@ -182,24 +136,6 @@ message ResizeTerminalRequest {
 }
 
 message ResizeTerminalResponse {}
-
-message KillTerminalRequest {
-  string id = 1;
-}
-
-message KillTerminalResponse {}
-
-message RemoveTerminalRequest {
-  string id = 1;
-}
-
-message RemoveTerminalResponse {}
-
-message CloseTerminalRequest {
-  string id = 1;
-}
-
-message CloseTerminalResponse {}
 
 message TerminalEvent {
   oneof event {

@@ -94,9 +94,9 @@ type PluginTab struct {
 var pluginSurfaceJSON = reflect.TypeFor[PluginSurface]()
 
 // SurfaceOf is res as plugin.surface prints it. page says whether the view's page goes in.
-func SurfaceOf(res *v1.GetSurfaceResponse, page bool) PluginSurface {
-	out := SurfaceStateOf(res.GetState())
-	if v := res.GetView(); v != nil {
+func SurfaceOf(res *GetSurfaceResult, page bool) PluginSurface {
+	out := SurfaceStateOf(res.State)
+	if v := res.View; v != nil {
 		out.Version = v.GetVersion()
 		if page && v.GetPageJson() != "" && json.Valid([]byte(v.GetPageJson())) {
 			out.Page = json.RawMessage(v.GetPageJson())

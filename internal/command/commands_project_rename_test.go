@@ -6,8 +6,6 @@ import (
 	"strings"
 	"testing"
 
-	"google.golang.org/protobuf/proto"
-
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
@@ -53,7 +51,7 @@ func TestProjectRename(t *testing.T) {
 				return
 			}
 			reqs := b.Requests()
-			if len(reqs) == 0 || !proto.Equal(reqs[len(reqs)-1], tt.wantReq) {
+			if len(reqs) == 0 || !commandtest.Equal(reqs[len(reqs)-1], tt.wantReq) {
 				t.Errorf("requests = %v, want last %v", reqs, tt.wantReq)
 			}
 			if tt.wantMsg != "" && !strings.Contains(res.Message, tt.wantMsg) {

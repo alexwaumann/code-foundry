@@ -49,10 +49,7 @@ func RegisterProjectAddWorkspace(r *Registry, projects FolderBackend, workspaces
 	if projects == nil {
 		projects = codefoundryv1connect.UnimplementedProjectServiceHandler{}
 	}
-	if workspaces == nil {
-		workspaces = codefoundryv1connect.UnimplementedWorkspaceServiceHandler{}
-	}
-	return r.Register(Command{
+	return r.RegisterAll(needs(workspaces, Command{
 		Name:  "project.add-workspace",
 		JSON:  workspaceJSON,
 		Title: "Add Folder as Workspace",
@@ -72,7 +69,7 @@ func RegisterProjectAddWorkspace(r *Registry, projects FolderBackend, workspaces
 			}
 			return res, err
 		},
-	})
+	})...)
 }
 
 func addFolderAsWorkspace(ctx context.Context, projects FolderBackend, workspaces WorkspaceBackend, folder string, name func(string) string) (Result, error) {
@@ -172,12 +169,12 @@ func addFolderAsWorkspace(ctx context.Context, projects FolderBackend, workspace
 		return Result{}, connect.NewError(connect.CodeOf(firstErr), errors.New(msg))
 	}
 
-	wsList, err := workspaces.List(ctx, connect.NewRequest(&v1.ListWorkspacesRequest{}))
+	wsList, err := workspaces.List(ctx)
 	if err != nil {
 		return Result{}, err
 	}
 	taken := map[string]bool{}
-	for _, w := range wsList.Msg.GetWorkspaces() {
+	for _, w := range wsList {
 		taken[strings.ToLower(w.GetName())] = true
 		if w.GetRootPath() == dir {
 			return addToRootedWorkspace(ctx, workspaces, w, ids, added, named)
@@ -186,14 +183,13 @@ func addFolderAsWorkspace(ctx context.Context, projects FolderBackend, workspace
 	wsName := freeWorkspaceName(filepath.Base(dir), func(n string) bool { return taken[strings.ToLower(n)] })
 	// No default primary: the store's for a rooted workspace is its root (a member named
 	// "workspace" would win over the keyword).
-	res, err := workspaces.Create(ctx, connect.NewRequest(&v1.CreateWorkspaceRequest{
+	w, err := workspaces.Create(ctx, CreateWorkspaceParams{
 		Name: wsName, Members: ids, RootPath: dir,
-	}))
+	})
 	if err != nil {
 		slog.WarnContext(ctx, "project.add-workspace: the workspace was not made; the projects stay", "folder", dir, "added", added, "err", err)
 		return Result{}, err
 	}
-	w := res.Msg.GetWorkspace()
 	msg := "created workspace " + describeWorkspace(publicrecord.Workspace(w), named)
 	switch {
 	case len(reused) > 0 && len(added) == 0:
@@ -212,11 +208,11 @@ func addToRootedWorkspace(ctx context.Context, workspaces WorkspaceBackend, w *v
 		if slices.Contains(w.GetMembers(), id) {
 			continue
 		}
-		res, err := workspaces.AddProject(ctx, connect.NewRequest(&v1.AddWorkspaceProjectRequest{Workspace: w.GetId(), Project: id}))
+		res, err := workspaces.AddProject(ctx, w.GetId(), id)
 		if err != nil {
 			return Result{}, err
 		}
-		w = res.Msg.GetWorkspace()
+		w = res
 		joined = append(joined, name(id))
 	}
 	msg := "workspace " + describeWorkspace(publicrecord.Workspace(w), name) + " already has this folder as its root and every repository inside"

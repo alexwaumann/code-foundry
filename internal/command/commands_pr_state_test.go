@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"connectrpc.com/connect"
-	"google.golang.org/protobuf/proto"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
@@ -30,7 +29,7 @@ func TestPullRequestStateCommands(t *testing.T) {
 		args      map[string]string
 		confirmed bool
 		backend   func(*commandtest.Gh)
-		wantReq   proto.Message
+		wantReq   any
 		wantMsg   string
 		wantAsk   string
 		wantErr   error
@@ -87,7 +86,7 @@ func TestPullRequestStateCommands(t *testing.T) {
 				if len(reqs) != 0 {
 					t.Errorf("requests = %v, want none", reqs)
 				}
-			} else if len(reqs) != 1 || !proto.Equal(reqs[0], tt.wantReq) {
+			} else if len(reqs) != 1 || !commandtest.Equal(reqs[0], tt.wantReq) {
 				t.Errorf("requests = %v, want %v", reqs, tt.wantReq)
 			}
 			var ce *command.ConfirmError
@@ -128,7 +127,7 @@ func TestPullRequestCheckboxCommand(t *testing.T) {
 		name     string
 		args     map[string]string
 		backend  func(*commandtest.Gh)
-		wantReq  proto.Message
+		wantReq  any
 		wantMsg  string
 		wantErr  error
 		wantCode connect.Code
@@ -179,7 +178,7 @@ func TestPullRequestCheckboxCommand(t *testing.T) {
 				t.Errorf("result = %+v, %v; want %q", res, err, tt.wantMsg)
 			}
 			reqs := be.Requests()
-			if len(reqs) != 1 || !proto.Equal(reqs[0], tt.wantReq) {
+			if len(reqs) != 1 || !commandtest.Equal(reqs[0], tt.wantReq) {
 				t.Errorf("requests = %v, want %v", reqs, tt.wantReq)
 			}
 		})

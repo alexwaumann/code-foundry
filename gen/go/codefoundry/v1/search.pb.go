@@ -1352,86 +1352,6 @@ func (x *StopSearchResponse) GetEntry() *SearchEntry {
 	return nil
 }
 
-type ListRecentSearchesRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListRecentSearchesRequest) Reset() {
-	*x = ListRecentSearchesRequest{}
-	mi := &file_codefoundry_v1_search_proto_msgTypes[14]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListRecentSearchesRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListRecentSearchesRequest) ProtoMessage() {}
-
-func (x *ListRecentSearchesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_search_proto_msgTypes[14]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListRecentSearchesRequest.ProtoReflect.Descriptor instead.
-func (*ListRecentSearchesRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_search_proto_rawDescGZIP(), []int{14}
-}
-
-type ListRecentSearchesResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Entries       []*SearchEntry         `protobuf:"bytes,1,rep,name=entries,proto3" json:"entries,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListRecentSearchesResponse) Reset() {
-	*x = ListRecentSearchesResponse{}
-	mi := &file_codefoundry_v1_search_proto_msgTypes[15]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListRecentSearchesResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListRecentSearchesResponse) ProtoMessage() {}
-
-func (x *ListRecentSearchesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_search_proto_msgTypes[15]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListRecentSearchesResponse.ProtoReflect.Descriptor instead.
-func (*ListRecentSearchesResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_search_proto_rawDescGZIP(), []int{15}
-}
-
-func (x *ListRecentSearchesResponse) GetEntries() []*SearchEntry {
-	if x != nil {
-		return x.Entries
-	}
-	return nil
-}
-
 type GetSearchRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -1441,7 +1361,7 @@ type GetSearchRequest struct {
 
 func (x *GetSearchRequest) Reset() {
 	*x = GetSearchRequest{}
-	mi := &file_codefoundry_v1_search_proto_msgTypes[16]
+	mi := &file_codefoundry_v1_search_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1453,7 +1373,7 @@ func (x *GetSearchRequest) String() string {
 func (*GetSearchRequest) ProtoMessage() {}
 
 func (x *GetSearchRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_search_proto_msgTypes[16]
+	mi := &file_codefoundry_v1_search_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1466,7 +1386,7 @@ func (x *GetSearchRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSearchRequest.ProtoReflect.Descriptor instead.
 func (*GetSearchRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_search_proto_rawDescGZIP(), []int{16}
+	return file_codefoundry_v1_search_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *GetSearchRequest) GetId() string {
@@ -1485,7 +1405,7 @@ type GetSearchResponse struct {
 
 func (x *GetSearchResponse) Reset() {
 	*x = GetSearchResponse{}
-	mi := &file_codefoundry_v1_search_proto_msgTypes[17]
+	mi := &file_codefoundry_v1_search_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1497,7 +1417,7 @@ func (x *GetSearchResponse) String() string {
 func (*GetSearchResponse) ProtoMessage() {}
 
 func (x *GetSearchResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_search_proto_msgTypes[17]
+	mi := &file_codefoundry_v1_search_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1510,7 +1430,7 @@ func (x *GetSearchResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSearchResponse.ProtoReflect.Descriptor instead.
 func (*GetSearchResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_search_proto_rawDescGZIP(), []int{17}
+	return file_codefoundry_v1_search_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *GetSearchResponse) GetEntry() *SearchEntry {
@@ -1518,677 +1438,6 @@ func (x *GetSearchResponse) GetEntry() *SearchEntry {
 		return x.Entry
 	}
 	return nil
-}
-
-type OpenSearchHitRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	N             int32                  `protobuf:"varint,2,opt,name=n,proto3" json:"n,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *OpenSearchHitRequest) Reset() {
-	*x = OpenSearchHitRequest{}
-	mi := &file_codefoundry_v1_search_proto_msgTypes[18]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *OpenSearchHitRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*OpenSearchHitRequest) ProtoMessage() {}
-
-func (x *OpenSearchHitRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_search_proto_msgTypes[18]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use OpenSearchHitRequest.ProtoReflect.Descriptor instead.
-func (*OpenSearchHitRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_search_proto_rawDescGZIP(), []int{18}
-}
-
-func (x *OpenSearchHitRequest) GetId() string {
-	if x != nil {
-		return x.Id
-	}
-	return ""
-}
-
-func (x *OpenSearchHitRequest) GetN() int32 {
-	if x != nil {
-		return x.N
-	}
-	return 0
-}
-
-type OpenSearchHitResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Entry         *SearchEntry           `protobuf:"bytes,1,opt,name=entry,proto3" json:"entry,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *OpenSearchHitResponse) Reset() {
-	*x = OpenSearchHitResponse{}
-	mi := &file_codefoundry_v1_search_proto_msgTypes[19]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *OpenSearchHitResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*OpenSearchHitResponse) ProtoMessage() {}
-
-func (x *OpenSearchHitResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_search_proto_msgTypes[19]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use OpenSearchHitResponse.ProtoReflect.Descriptor instead.
-func (*OpenSearchHitResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_search_proto_rawDescGZIP(), []int{19}
-}
-
-func (x *OpenSearchHitResponse) GetEntry() *SearchEntry {
-	if x != nil {
-		return x.Entry
-	}
-	return nil
-}
-
-type MarkSearchSeenRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *MarkSearchSeenRequest) Reset() {
-	*x = MarkSearchSeenRequest{}
-	mi := &file_codefoundry_v1_search_proto_msgTypes[20]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *MarkSearchSeenRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*MarkSearchSeenRequest) ProtoMessage() {}
-
-func (x *MarkSearchSeenRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_search_proto_msgTypes[20]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use MarkSearchSeenRequest.ProtoReflect.Descriptor instead.
-func (*MarkSearchSeenRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_search_proto_rawDescGZIP(), []int{20}
-}
-
-func (x *MarkSearchSeenRequest) GetId() string {
-	if x != nil {
-		return x.Id
-	}
-	return ""
-}
-
-type MarkSearchSeenResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Entry         *SearchEntry           `protobuf:"bytes,1,opt,name=entry,proto3" json:"entry,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *MarkSearchSeenResponse) Reset() {
-	*x = MarkSearchSeenResponse{}
-	mi := &file_codefoundry_v1_search_proto_msgTypes[21]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *MarkSearchSeenResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*MarkSearchSeenResponse) ProtoMessage() {}
-
-func (x *MarkSearchSeenResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_search_proto_msgTypes[21]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use MarkSearchSeenResponse.ProtoReflect.Descriptor instead.
-func (*MarkSearchSeenResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_search_proto_rawDescGZIP(), []int{21}
-}
-
-func (x *MarkSearchSeenResponse) GetEntry() *SearchEntry {
-	if x != nil {
-		return x.Entry
-	}
-	return nil
-}
-
-type RecordFindSearchRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	Query string                 `protobuf:"bytes,1,opt,name=query,proto3" json:"query,omitempty"`
-	// How many results the query found (thread names and message hits), shown in Recent
-	// searches as "N hits"; 0 when not known.
-	Hits          int32 `protobuf:"varint,2,opt,name=hits,proto3" json:"hits,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *RecordFindSearchRequest) Reset() {
-	*x = RecordFindSearchRequest{}
-	mi := &file_codefoundry_v1_search_proto_msgTypes[22]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *RecordFindSearchRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*RecordFindSearchRequest) ProtoMessage() {}
-
-func (x *RecordFindSearchRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_search_proto_msgTypes[22]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use RecordFindSearchRequest.ProtoReflect.Descriptor instead.
-func (*RecordFindSearchRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_search_proto_rawDescGZIP(), []int{22}
-}
-
-func (x *RecordFindSearchRequest) GetQuery() string {
-	if x != nil {
-		return x.Query
-	}
-	return ""
-}
-
-func (x *RecordFindSearchRequest) GetHits() int32 {
-	if x != nil {
-		return x.Hits
-	}
-	return 0
-}
-
-type RecordFindSearchResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Entry         *SearchEntry           `protobuf:"bytes,1,opt,name=entry,proto3" json:"entry,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *RecordFindSearchResponse) Reset() {
-	*x = RecordFindSearchResponse{}
-	mi := &file_codefoundry_v1_search_proto_msgTypes[23]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *RecordFindSearchResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*RecordFindSearchResponse) ProtoMessage() {}
-
-func (x *RecordFindSearchResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_search_proto_msgTypes[23]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use RecordFindSearchResponse.ProtoReflect.Descriptor instead.
-func (*RecordFindSearchResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_search_proto_rawDescGZIP(), []int{23}
-}
-
-func (x *RecordFindSearchResponse) GetEntry() *SearchEntry {
-	if x != nil {
-		return x.Entry
-	}
-	return nil
-}
-
-type ForgetSearchRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ForgetSearchRequest) Reset() {
-	*x = ForgetSearchRequest{}
-	mi := &file_codefoundry_v1_search_proto_msgTypes[24]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ForgetSearchRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ForgetSearchRequest) ProtoMessage() {}
-
-func (x *ForgetSearchRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_search_proto_msgTypes[24]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ForgetSearchRequest.ProtoReflect.Descriptor instead.
-func (*ForgetSearchRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_search_proto_rawDescGZIP(), []int{24}
-}
-
-func (x *ForgetSearchRequest) GetId() string {
-	if x != nil {
-		return x.Id
-	}
-	return ""
-}
-
-type ForgetSearchResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ForgetSearchResponse) Reset() {
-	*x = ForgetSearchResponse{}
-	mi := &file_codefoundry_v1_search_proto_msgTypes[25]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ForgetSearchResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ForgetSearchResponse) ProtoMessage() {}
-
-func (x *ForgetSearchResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_search_proto_msgTypes[25]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ForgetSearchResponse.ProtoReflect.Descriptor instead.
-func (*ForgetSearchResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_search_proto_rawDescGZIP(), []int{25}
-}
-
-type ClearSearchesRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ClearSearchesRequest) Reset() {
-	*x = ClearSearchesRequest{}
-	mi := &file_codefoundry_v1_search_proto_msgTypes[26]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ClearSearchesRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ClearSearchesRequest) ProtoMessage() {}
-
-func (x *ClearSearchesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_search_proto_msgTypes[26]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ClearSearchesRequest.ProtoReflect.Descriptor instead.
-func (*ClearSearchesRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_search_proto_rawDescGZIP(), []int{26}
-}
-
-type ClearSearchesResponse struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// How many entries went.
-	Removed       int32 `protobuf:"varint,1,opt,name=removed,proto3" json:"removed,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ClearSearchesResponse) Reset() {
-	*x = ClearSearchesResponse{}
-	mi := &file_codefoundry_v1_search_proto_msgTypes[27]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ClearSearchesResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ClearSearchesResponse) ProtoMessage() {}
-
-func (x *ClearSearchesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_search_proto_msgTypes[27]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ClearSearchesResponse.ProtoReflect.Descriptor instead.
-func (*ClearSearchesResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_search_proto_rawDescGZIP(), []int{27}
-}
-
-func (x *ClearSearchesResponse) GetRemoved() int32 {
-	if x != nil {
-		return x.Removed
-	}
-	return 0
-}
-
-type PromoteSearchRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *PromoteSearchRequest) Reset() {
-	*x = PromoteSearchRequest{}
-	mi := &file_codefoundry_v1_search_proto_msgTypes[28]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *PromoteSearchRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*PromoteSearchRequest) ProtoMessage() {}
-
-func (x *PromoteSearchRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_search_proto_msgTypes[28]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use PromoteSearchRequest.ProtoReflect.Descriptor instead.
-func (*PromoteSearchRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_search_proto_rawDescGZIP(), []int{28}
-}
-
-func (x *PromoteSearchRequest) GetId() string {
-	if x != nil {
-		return x.Id
-	}
-	return ""
-}
-
-type PromoteSearchResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	ThreadId      string                 `protobuf:"bytes,1,opt,name=thread_id,json=threadId,proto3" json:"thread_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *PromoteSearchResponse) Reset() {
-	*x = PromoteSearchResponse{}
-	mi := &file_codefoundry_v1_search_proto_msgTypes[29]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *PromoteSearchResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*PromoteSearchResponse) ProtoMessage() {}
-
-func (x *PromoteSearchResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_search_proto_msgTypes[29]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use PromoteSearchResponse.ProtoReflect.Descriptor instead.
-func (*PromoteSearchResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_search_proto_rawDescGZIP(), []int{29}
-}
-
-func (x *PromoteSearchResponse) GetThreadId() string {
-	if x != nil {
-		return x.ThreadId
-	}
-	return ""
-}
-
-type ReportSearchHitRequest struct {
-	state    protoimpl.MessageState `protogen:"open.v1"`
-	SearchId string                 `protobuf:"bytes,1,opt,name=search_id,json=searchId,proto3" json:"search_id,omitempty"`
-	ThreadId string                 `protobuf:"bytes,2,opt,name=thread_id,json=threadId,proto3" json:"thread_id,omitempty"`
-	// The message: its item id, or its ordinal as thread search and thread read print it
-	// ("#12" or "12").
-	Item          string `protobuf:"bytes,3,opt,name=item,proto3" json:"item,omitempty"`
-	Quote         string `protobuf:"bytes,4,opt,name=quote,proto3" json:"quote,omitempty"`
-	Why           string `protobuf:"bytes,5,opt,name=why,proto3" json:"why,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ReportSearchHitRequest) Reset() {
-	*x = ReportSearchHitRequest{}
-	mi := &file_codefoundry_v1_search_proto_msgTypes[30]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ReportSearchHitRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ReportSearchHitRequest) ProtoMessage() {}
-
-func (x *ReportSearchHitRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_search_proto_msgTypes[30]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ReportSearchHitRequest.ProtoReflect.Descriptor instead.
-func (*ReportSearchHitRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_search_proto_rawDescGZIP(), []int{30}
-}
-
-func (x *ReportSearchHitRequest) GetSearchId() string {
-	if x != nil {
-		return x.SearchId
-	}
-	return ""
-}
-
-func (x *ReportSearchHitRequest) GetThreadId() string {
-	if x != nil {
-		return x.ThreadId
-	}
-	return ""
-}
-
-func (x *ReportSearchHitRequest) GetItem() string {
-	if x != nil {
-		return x.Item
-	}
-	return ""
-}
-
-func (x *ReportSearchHitRequest) GetQuote() string {
-	if x != nil {
-		return x.Quote
-	}
-	return ""
-}
-
-func (x *ReportSearchHitRequest) GetWhy() string {
-	if x != nil {
-		return x.Why
-	}
-	return ""
-}
-
-type ReportSearchHitResponse struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	Hit   *AgentSearchHit        `protobuf:"bytes,1,opt,name=hit,proto3" json:"hit,omitempty"`
-	// How many more hits the run may report.
-	Left int32 `protobuf:"varint,2,opt,name=left,proto3" json:"left,omitempty"`
-	// The quote read longer than the limit, so the hit keeps its start, cut at a word.
-	QuoteTrimmed  bool `protobuf:"varint,3,opt,name=quote_trimmed,json=quoteTrimmed,proto3" json:"quote_trimmed,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ReportSearchHitResponse) Reset() {
-	*x = ReportSearchHitResponse{}
-	mi := &file_codefoundry_v1_search_proto_msgTypes[31]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ReportSearchHitResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ReportSearchHitResponse) ProtoMessage() {}
-
-func (x *ReportSearchHitResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_search_proto_msgTypes[31]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ReportSearchHitResponse.ProtoReflect.Descriptor instead.
-func (*ReportSearchHitResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_search_proto_rawDescGZIP(), []int{31}
-}
-
-func (x *ReportSearchHitResponse) GetHit() *AgentSearchHit {
-	if x != nil {
-		return x.Hit
-	}
-	return nil
-}
-
-func (x *ReportSearchHitResponse) GetLeft() int32 {
-	if x != nil {
-		return x.Left
-	}
-	return 0
-}
-
-func (x *ReportSearchHitResponse) GetQuoteTrimmed() bool {
-	if x != nil {
-		return x.QuoteTrimmed
-	}
-	return false
 }
 
 var File_codefoundry_v1_search_proto protoreflect.FileDescriptor
@@ -2293,48 +1542,11 @@ const file_codefoundry_v1_search_proto_rawDesc = "" +
 	"\x11StopSearchRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"G\n" +
 	"\x12StopSearchResponse\x121\n" +
-	"\x05entry\x18\x01 \x01(\v2\x1b.codefoundry.v1.SearchEntryR\x05entry\"\x1b\n" +
-	"\x19ListRecentSearchesRequest\"S\n" +
-	"\x1aListRecentSearchesResponse\x125\n" +
-	"\aentries\x18\x01 \x03(\v2\x1b.codefoundry.v1.SearchEntryR\aentries\"\"\n" +
+	"\x05entry\x18\x01 \x01(\v2\x1b.codefoundry.v1.SearchEntryR\x05entry\"\"\n" +
 	"\x10GetSearchRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"F\n" +
 	"\x11GetSearchResponse\x121\n" +
-	"\x05entry\x18\x01 \x01(\v2\x1b.codefoundry.v1.SearchEntryR\x05entry\"4\n" +
-	"\x14OpenSearchHitRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\x12\f\n" +
-	"\x01n\x18\x02 \x01(\x05R\x01n\"J\n" +
-	"\x15OpenSearchHitResponse\x121\n" +
-	"\x05entry\x18\x01 \x01(\v2\x1b.codefoundry.v1.SearchEntryR\x05entry\"'\n" +
-	"\x15MarkSearchSeenRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\"K\n" +
-	"\x16MarkSearchSeenResponse\x121\n" +
-	"\x05entry\x18\x01 \x01(\v2\x1b.codefoundry.v1.SearchEntryR\x05entry\"C\n" +
-	"\x17RecordFindSearchRequest\x12\x14\n" +
-	"\x05query\x18\x01 \x01(\tR\x05query\x12\x12\n" +
-	"\x04hits\x18\x02 \x01(\x05R\x04hits\"M\n" +
-	"\x18RecordFindSearchResponse\x121\n" +
-	"\x05entry\x18\x01 \x01(\v2\x1b.codefoundry.v1.SearchEntryR\x05entry\"%\n" +
-	"\x13ForgetSearchRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\"\x16\n" +
-	"\x14ForgetSearchResponse\"\x16\n" +
-	"\x14ClearSearchesRequest\"1\n" +
-	"\x15ClearSearchesResponse\x12\x18\n" +
-	"\aremoved\x18\x01 \x01(\x05R\aremoved\"&\n" +
-	"\x14PromoteSearchRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\"4\n" +
-	"\x15PromoteSearchResponse\x12\x1b\n" +
-	"\tthread_id\x18\x01 \x01(\tR\bthreadId\"\x8e\x01\n" +
-	"\x16ReportSearchHitRequest\x12\x1b\n" +
-	"\tsearch_id\x18\x01 \x01(\tR\bsearchId\x12\x1b\n" +
-	"\tthread_id\x18\x02 \x01(\tR\bthreadId\x12\x12\n" +
-	"\x04item\x18\x03 \x01(\tR\x04item\x12\x14\n" +
-	"\x05quote\x18\x04 \x01(\tR\x05quote\x12\x10\n" +
-	"\x03why\x18\x05 \x01(\tR\x03why\"\x84\x01\n" +
-	"\x17ReportSearchHitResponse\x120\n" +
-	"\x03hit\x18\x01 \x01(\v2\x1e.codefoundry.v1.AgentSearchHitR\x03hit\x12\x12\n" +
-	"\x04left\x18\x02 \x01(\x05R\x04left\x12#\n" +
-	"\rquote_trimmed\x18\x03 \x01(\bR\fquoteTrimmed*V\n" +
+	"\x05entry\x18\x01 \x01(\v2\x1b.codefoundry.v1.SearchEntryR\x05entry*V\n" +
 	"\n" +
 	"SearchMode\x12\x1b\n" +
 	"\x17SEARCH_MODE_UNSPECIFIED\x10\x00\x12\x15\n" +
@@ -2350,24 +1562,14 @@ const file_codefoundry_v1_search_proto_rawDesc = "" +
 	"\"AGENT_SEARCH_STEP_KIND_UNSPECIFIED\x10\x00\x12!\n" +
 	"\x1dAGENT_SEARCH_STEP_KIND_SEARCH\x10\x01\x12\x1f\n" +
 	"\x1bAGENT_SEARCH_STEP_KIND_READ\x10\x02\x12 \n" +
-	"\x1cAGENT_SEARCH_STEP_KIND_OTHER\x10\x032\xb4\t\n" +
+	"\x1cAGENT_SEARCH_STEP_KIND_OTHER\x10\x032\xcd\x03\n" +
 	"\rSearchService\x12a\n" +
 	"\n" +
 	"StartAgent\x12'.codefoundry.v1.StartAgentSearchRequest\x1a(.codefoundry.v1.StartAgentSearchResponse\"\x00\x12Q\n" +
 	"\x05Watch\x12\".codefoundry.v1.WatchSearchRequest\x1a .codefoundry.v1.SearchWatchEvent\"\x000\x01\x12g\n" +
 	"\vWatchRecent\x12*.codefoundry.v1.WatchRecentSearchesRequest\x1a(.codefoundry.v1.WatchRecentSearchesEvent\"\x000\x01\x12O\n" +
-	"\x04Stop\x12!.codefoundry.v1.StopSearchRequest\x1a\".codefoundry.v1.StopSearchResponse\"\x00\x12e\n" +
-	"\n" +
-	"ListRecent\x12).codefoundry.v1.ListRecentSearchesRequest\x1a*.codefoundry.v1.ListRecentSearchesResponse\"\x00\x12L\n" +
-	"\x03Get\x12 .codefoundry.v1.GetSearchRequest\x1a!.codefoundry.v1.GetSearchResponse\"\x00\x12X\n" +
-	"\aOpenHit\x12$.codefoundry.v1.OpenSearchHitRequest\x1a%.codefoundry.v1.OpenSearchHitResponse\"\x00\x12[\n" +
-	"\bMarkSeen\x12%.codefoundry.v1.MarkSearchSeenRequest\x1a&.codefoundry.v1.MarkSearchSeenResponse\"\x00\x12a\n" +
-	"\n" +
-	"RecordFind\x12'.codefoundry.v1.RecordFindSearchRequest\x1a(.codefoundry.v1.RecordFindSearchResponse\"\x00\x12U\n" +
-	"\x06Forget\x12#.codefoundry.v1.ForgetSearchRequest\x1a$.codefoundry.v1.ForgetSearchResponse\"\x00\x12V\n" +
-	"\x05Clear\x12$.codefoundry.v1.ClearSearchesRequest\x1a%.codefoundry.v1.ClearSearchesResponse\"\x00\x12X\n" +
-	"\aPromote\x12$.codefoundry.v1.PromoteSearchRequest\x1a%.codefoundry.v1.PromoteSearchResponse\"\x00\x12[\n" +
-	"\x06Report\x12&.codefoundry.v1.ReportSearchHitRequest\x1a'.codefoundry.v1.ReportSearchHitResponse\"\x00B\xc3\x01\n" +
+	"\x04Stop\x12!.codefoundry.v1.StopSearchRequest\x1a\".codefoundry.v1.StopSearchResponse\"\x00\x12L\n" +
+	"\x03Get\x12 .codefoundry.v1.GetSearchRequest\x1a!.codefoundry.v1.GetSearchResponse\"\x00B\xc3\x01\n" +
 	"\x12com.codefoundry.v1B\vSearchProtoP\x01ZGgithub.com/alexwaumann/code-foundry/gen/go/codefoundry/v1;codefoundryv1\xa2\x02\x03CXX\xaa\x02\x0eCodefoundry.V1\xca\x02\x0eCodefoundry\\V1\xe2\x02\x1aCodefoundry\\V1\\GPBMetadata\xea\x02\x0fCodefoundry::V1b\x06proto3"
 
 var (
@@ -2383,7 +1585,7 @@ func file_codefoundry_v1_search_proto_rawDescGZIP() []byte {
 }
 
 var file_codefoundry_v1_search_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_codefoundry_v1_search_proto_msgTypes = make([]protoimpl.MessageInfo, 32)
+var file_codefoundry_v1_search_proto_msgTypes = make([]protoimpl.MessageInfo, 16)
 var file_codefoundry_v1_search_proto_goTypes = []any{
 	(SearchMode)(0),                    // 0: codefoundry.v1.SearchMode
 	(SearchStatus)(0),                  // 1: codefoundry.v1.SearchStatus
@@ -2402,89 +1604,52 @@ var file_codefoundry_v1_search_proto_goTypes = []any{
 	(*WatchRecentSearchesEvent)(nil),   // 14: codefoundry.v1.WatchRecentSearchesEvent
 	(*StopSearchRequest)(nil),          // 15: codefoundry.v1.StopSearchRequest
 	(*StopSearchResponse)(nil),         // 16: codefoundry.v1.StopSearchResponse
-	(*ListRecentSearchesRequest)(nil),  // 17: codefoundry.v1.ListRecentSearchesRequest
-	(*ListRecentSearchesResponse)(nil), // 18: codefoundry.v1.ListRecentSearchesResponse
-	(*GetSearchRequest)(nil),           // 19: codefoundry.v1.GetSearchRequest
-	(*GetSearchResponse)(nil),          // 20: codefoundry.v1.GetSearchResponse
-	(*OpenSearchHitRequest)(nil),       // 21: codefoundry.v1.OpenSearchHitRequest
-	(*OpenSearchHitResponse)(nil),      // 22: codefoundry.v1.OpenSearchHitResponse
-	(*MarkSearchSeenRequest)(nil),      // 23: codefoundry.v1.MarkSearchSeenRequest
-	(*MarkSearchSeenResponse)(nil),     // 24: codefoundry.v1.MarkSearchSeenResponse
-	(*RecordFindSearchRequest)(nil),    // 25: codefoundry.v1.RecordFindSearchRequest
-	(*RecordFindSearchResponse)(nil),   // 26: codefoundry.v1.RecordFindSearchResponse
-	(*ForgetSearchRequest)(nil),        // 27: codefoundry.v1.ForgetSearchRequest
-	(*ForgetSearchResponse)(nil),       // 28: codefoundry.v1.ForgetSearchResponse
-	(*ClearSearchesRequest)(nil),       // 29: codefoundry.v1.ClearSearchesRequest
-	(*ClearSearchesResponse)(nil),      // 30: codefoundry.v1.ClearSearchesResponse
-	(*PromoteSearchRequest)(nil),       // 31: codefoundry.v1.PromoteSearchRequest
-	(*PromoteSearchResponse)(nil),      // 32: codefoundry.v1.PromoteSearchResponse
-	(*ReportSearchHitRequest)(nil),     // 33: codefoundry.v1.ReportSearchHitRequest
-	(*ReportSearchHitResponse)(nil),    // 34: codefoundry.v1.ReportSearchHitResponse
-	(SearchSpeaker)(0),                 // 35: codefoundry.v1.SearchSpeaker
-	(*timestamppb.Timestamp)(nil),      // 36: google.protobuf.Timestamp
-	(*StreamHeartbeat)(nil),            // 37: codefoundry.v1.StreamHeartbeat
+	(*GetSearchRequest)(nil),           // 17: codefoundry.v1.GetSearchRequest
+	(*GetSearchResponse)(nil),          // 18: codefoundry.v1.GetSearchResponse
+	(SearchSpeaker)(0),                 // 19: codefoundry.v1.SearchSpeaker
+	(*timestamppb.Timestamp)(nil),      // 20: google.protobuf.Timestamp
+	(*StreamHeartbeat)(nil),            // 21: codefoundry.v1.StreamHeartbeat
 }
 var file_codefoundry_v1_search_proto_depIdxs = []int32{
-	35, // 0: codefoundry.v1.AgentSearchHit.speaker:type_name -> codefoundry.v1.SearchSpeaker
-	36, // 1: codefoundry.v1.AgentSearchHit.item_created_at:type_name -> google.protobuf.Timestamp
-	36, // 2: codefoundry.v1.AgentSearchHit.reported_at:type_name -> google.protobuf.Timestamp
+	19, // 0: codefoundry.v1.AgentSearchHit.speaker:type_name -> codefoundry.v1.SearchSpeaker
+	20, // 1: codefoundry.v1.AgentSearchHit.item_created_at:type_name -> google.protobuf.Timestamp
+	20, // 2: codefoundry.v1.AgentSearchHit.reported_at:type_name -> google.protobuf.Timestamp
 	2,  // 3: codefoundry.v1.AgentSearchStep.kind:type_name -> codefoundry.v1.AgentSearchStepKind
 	0,  // 4: codefoundry.v1.SearchEntry.mode:type_name -> codefoundry.v1.SearchMode
-	36, // 5: codefoundry.v1.SearchEntry.created_at:type_name -> google.protobuf.Timestamp
-	36, // 6: codefoundry.v1.SearchEntry.finished_at:type_name -> google.protobuf.Timestamp
+	20, // 5: codefoundry.v1.SearchEntry.created_at:type_name -> google.protobuf.Timestamp
+	20, // 6: codefoundry.v1.SearchEntry.finished_at:type_name -> google.protobuf.Timestamp
 	1,  // 7: codefoundry.v1.SearchEntry.status:type_name -> codefoundry.v1.SearchStatus
 	3,  // 8: codefoundry.v1.SearchEntry.hits:type_name -> codefoundry.v1.AgentSearchHit
 	4,  // 9: codefoundry.v1.SearchEntry.steps:type_name -> codefoundry.v1.AgentSearchStep
 	1,  // 10: codefoundry.v1.SearchActivity.unseen_status:type_name -> codefoundry.v1.SearchStatus
 	5,  // 11: codefoundry.v1.StartAgentSearchResponse.entry:type_name -> codefoundry.v1.SearchEntry
 	1,  // 12: codefoundry.v1.SearchStatusChange.status:type_name -> codefoundry.v1.SearchStatus
-	36, // 13: codefoundry.v1.SearchStatusChange.finished_at:type_name -> google.protobuf.Timestamp
+	20, // 13: codefoundry.v1.SearchStatusChange.finished_at:type_name -> google.protobuf.Timestamp
 	5,  // 14: codefoundry.v1.SearchWatchEvent.snapshot:type_name -> codefoundry.v1.SearchEntry
 	4,  // 15: codefoundry.v1.SearchWatchEvent.step:type_name -> codefoundry.v1.AgentSearchStep
 	3,  // 16: codefoundry.v1.SearchWatchEvent.hit:type_name -> codefoundry.v1.AgentSearchHit
 	10, // 17: codefoundry.v1.SearchWatchEvent.answer:type_name -> codefoundry.v1.SearchAnswer
 	11, // 18: codefoundry.v1.SearchWatchEvent.status:type_name -> codefoundry.v1.SearchStatusChange
-	37, // 19: codefoundry.v1.SearchWatchEvent.heartbeat:type_name -> codefoundry.v1.StreamHeartbeat
+	21, // 19: codefoundry.v1.SearchWatchEvent.heartbeat:type_name -> codefoundry.v1.StreamHeartbeat
 	5,  // 20: codefoundry.v1.WatchRecentSearchesEvent.entries:type_name -> codefoundry.v1.SearchEntry
-	37, // 21: codefoundry.v1.WatchRecentSearchesEvent.heartbeat:type_name -> codefoundry.v1.StreamHeartbeat
+	21, // 21: codefoundry.v1.WatchRecentSearchesEvent.heartbeat:type_name -> codefoundry.v1.StreamHeartbeat
 	5,  // 22: codefoundry.v1.StopSearchResponse.entry:type_name -> codefoundry.v1.SearchEntry
-	5,  // 23: codefoundry.v1.ListRecentSearchesResponse.entries:type_name -> codefoundry.v1.SearchEntry
-	5,  // 24: codefoundry.v1.GetSearchResponse.entry:type_name -> codefoundry.v1.SearchEntry
-	5,  // 25: codefoundry.v1.OpenSearchHitResponse.entry:type_name -> codefoundry.v1.SearchEntry
-	5,  // 26: codefoundry.v1.MarkSearchSeenResponse.entry:type_name -> codefoundry.v1.SearchEntry
-	5,  // 27: codefoundry.v1.RecordFindSearchResponse.entry:type_name -> codefoundry.v1.SearchEntry
-	3,  // 28: codefoundry.v1.ReportSearchHitResponse.hit:type_name -> codefoundry.v1.AgentSearchHit
-	7,  // 29: codefoundry.v1.SearchService.StartAgent:input_type -> codefoundry.v1.StartAgentSearchRequest
-	9,  // 30: codefoundry.v1.SearchService.Watch:input_type -> codefoundry.v1.WatchSearchRequest
-	13, // 31: codefoundry.v1.SearchService.WatchRecent:input_type -> codefoundry.v1.WatchRecentSearchesRequest
-	15, // 32: codefoundry.v1.SearchService.Stop:input_type -> codefoundry.v1.StopSearchRequest
-	17, // 33: codefoundry.v1.SearchService.ListRecent:input_type -> codefoundry.v1.ListRecentSearchesRequest
-	19, // 34: codefoundry.v1.SearchService.Get:input_type -> codefoundry.v1.GetSearchRequest
-	21, // 35: codefoundry.v1.SearchService.OpenHit:input_type -> codefoundry.v1.OpenSearchHitRequest
-	23, // 36: codefoundry.v1.SearchService.MarkSeen:input_type -> codefoundry.v1.MarkSearchSeenRequest
-	25, // 37: codefoundry.v1.SearchService.RecordFind:input_type -> codefoundry.v1.RecordFindSearchRequest
-	27, // 38: codefoundry.v1.SearchService.Forget:input_type -> codefoundry.v1.ForgetSearchRequest
-	29, // 39: codefoundry.v1.SearchService.Clear:input_type -> codefoundry.v1.ClearSearchesRequest
-	31, // 40: codefoundry.v1.SearchService.Promote:input_type -> codefoundry.v1.PromoteSearchRequest
-	33, // 41: codefoundry.v1.SearchService.Report:input_type -> codefoundry.v1.ReportSearchHitRequest
-	8,  // 42: codefoundry.v1.SearchService.StartAgent:output_type -> codefoundry.v1.StartAgentSearchResponse
-	12, // 43: codefoundry.v1.SearchService.Watch:output_type -> codefoundry.v1.SearchWatchEvent
-	14, // 44: codefoundry.v1.SearchService.WatchRecent:output_type -> codefoundry.v1.WatchRecentSearchesEvent
-	16, // 45: codefoundry.v1.SearchService.Stop:output_type -> codefoundry.v1.StopSearchResponse
-	18, // 46: codefoundry.v1.SearchService.ListRecent:output_type -> codefoundry.v1.ListRecentSearchesResponse
-	20, // 47: codefoundry.v1.SearchService.Get:output_type -> codefoundry.v1.GetSearchResponse
-	22, // 48: codefoundry.v1.SearchService.OpenHit:output_type -> codefoundry.v1.OpenSearchHitResponse
-	24, // 49: codefoundry.v1.SearchService.MarkSeen:output_type -> codefoundry.v1.MarkSearchSeenResponse
-	26, // 50: codefoundry.v1.SearchService.RecordFind:output_type -> codefoundry.v1.RecordFindSearchResponse
-	28, // 51: codefoundry.v1.SearchService.Forget:output_type -> codefoundry.v1.ForgetSearchResponse
-	30, // 52: codefoundry.v1.SearchService.Clear:output_type -> codefoundry.v1.ClearSearchesResponse
-	32, // 53: codefoundry.v1.SearchService.Promote:output_type -> codefoundry.v1.PromoteSearchResponse
-	34, // 54: codefoundry.v1.SearchService.Report:output_type -> codefoundry.v1.ReportSearchHitResponse
-	42, // [42:55] is the sub-list for method output_type
-	29, // [29:42] is the sub-list for method input_type
-	29, // [29:29] is the sub-list for extension type_name
-	29, // [29:29] is the sub-list for extension extendee
-	0,  // [0:29] is the sub-list for field type_name
+	5,  // 23: codefoundry.v1.GetSearchResponse.entry:type_name -> codefoundry.v1.SearchEntry
+	7,  // 24: codefoundry.v1.SearchService.StartAgent:input_type -> codefoundry.v1.StartAgentSearchRequest
+	9,  // 25: codefoundry.v1.SearchService.Watch:input_type -> codefoundry.v1.WatchSearchRequest
+	13, // 26: codefoundry.v1.SearchService.WatchRecent:input_type -> codefoundry.v1.WatchRecentSearchesRequest
+	15, // 27: codefoundry.v1.SearchService.Stop:input_type -> codefoundry.v1.StopSearchRequest
+	17, // 28: codefoundry.v1.SearchService.Get:input_type -> codefoundry.v1.GetSearchRequest
+	8,  // 29: codefoundry.v1.SearchService.StartAgent:output_type -> codefoundry.v1.StartAgentSearchResponse
+	12, // 30: codefoundry.v1.SearchService.Watch:output_type -> codefoundry.v1.SearchWatchEvent
+	14, // 31: codefoundry.v1.SearchService.WatchRecent:output_type -> codefoundry.v1.WatchRecentSearchesEvent
+	16, // 32: codefoundry.v1.SearchService.Stop:output_type -> codefoundry.v1.StopSearchResponse
+	18, // 33: codefoundry.v1.SearchService.Get:output_type -> codefoundry.v1.GetSearchResponse
+	29, // [29:34] is the sub-list for method output_type
+	24, // [24:29] is the sub-list for method input_type
+	24, // [24:24] is the sub-list for extension type_name
+	24, // [24:24] is the sub-list for extension extendee
+	0,  // [0:24] is the sub-list for field type_name
 }
 
 func init() { file_codefoundry_v1_search_proto_init() }
@@ -2508,7 +1673,7 @@ func file_codefoundry_v1_search_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_codefoundry_v1_search_proto_rawDesc), len(file_codefoundry_v1_search_proto_rawDesc)),
 			NumEnums:      3,
-			NumMessages:   32,
+			NumMessages:   16,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -5,8 +5,6 @@ import (
 	"errors"
 	"testing"
 
-	"google.golang.org/protobuf/proto"
-
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
@@ -23,7 +21,7 @@ func TestProjectArgsTakeNamesAndPaths(t *testing.T) {
 		cmd     string
 		args    map[string]string
 		wantErr error
-		wantReq proto.Message
+		wantReq any
 	}{
 		{name: "a name", cmd: "project.worktree.new", args: map[string]string{"project": "repo", "branch": "fz1"},
 			wantReq: &v1.CreateWorktreeRequest{ProjectId: "135656834808", Branch: "fz1", Fetch: true}},
@@ -50,7 +48,7 @@ func TestProjectArgsTakeNamesAndPaths(t *testing.T) {
 				return
 			}
 			reqs := b.Requests()
-			if len(reqs) == 0 || !proto.Equal(reqs[len(reqs)-1], tt.wantReq) {
+			if len(reqs) == 0 || !commandtest.Equal(reqs[len(reqs)-1], tt.wantReq) {
 				t.Errorf("requests = %v, want last %v", reqs, tt.wantReq)
 			}
 		})

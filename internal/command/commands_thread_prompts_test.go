@@ -2,12 +2,12 @@ package command_test
 
 import (
 	"context"
+	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
-	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
@@ -54,7 +54,7 @@ func TestThreadPrompts(t *testing.T) {
 			if res.Message != "no prompts" {
 				t.Errorf("message %q", res.Message)
 			}
-			if got := b.Requests(); !slices.EqualFunc(got, []proto.Message{tt.wantReq}, proto.Equal) {
+			if got := b.Requests(); !slices.EqualFunc(got, []any{tt.wantReq}, commandtest.Equal) {
 				t.Errorf("requests = %v, want %v", got, tt.wantReq)
 			}
 		})

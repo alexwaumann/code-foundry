@@ -30,13 +30,9 @@ import {
   PluginState,
   PluginUpdateNeed,
   SurfacePhase,
-  type GetSurfaceRequest,
-  type GetSurfaceResponseSchema,
-  type InstallPluginResponseSchema,
   type PluginEnvironmentSchema,
   type PluginLogLineSchema,
   type PluginSchema,
-  type PluginUpdateSchema,
   type ShotSurfaceResponseSchema,
   type SurfaceActRequest,
   type SurfaceRef,
@@ -73,7 +69,7 @@ import {
   type PluginMenuGroupJSON,
 } from "./pluginManifests";
 import { backendOf, HELLO_TERMINAL, HELLO_THREAD, SurfaceInstance, type PageHost, type SurfaceUpdateInit } from "./plugins";
-import { threadsWords } from "./pluginFormat";
+import { threadsWords, type InstallInit, type SurfaceInit, type UpdateInit } from "./pluginFormat";
 import { describeWake, HelloTicker, resolveWake, type WakePlugin } from "./pluginWakes";
 import type { MockNotificationAction } from "./notifications";
 import { surfaceShotError, type MockShots } from "./shots";
@@ -84,11 +80,8 @@ export { HELLO_TERMINAL, HELLO_THREAD };
 type PluginInit = MessageInitShape<typeof PluginSchema>;
 type EnvironmentInit = MessageInitShape<typeof PluginEnvironmentSchema>;
 type LogLineInit = MessageInitShape<typeof PluginLogLineSchema>;
-type SurfaceInit = MessageInitShape<typeof GetSurfaceResponseSchema>;
-type InstallInit = MessageInitShape<typeof InstallPluginResponseSchema>;
-type UpdateInit = MessageInitShape<typeof PluginUpdateSchema>;
 
-/** InstallPluginResponse's fields other than the plugin and its consent. */
+/** InstallInit's fields other than the plugin and its consent. */
 interface InstallFields {
   kind: string;
   source: string;
@@ -791,7 +784,7 @@ export class MockPlugins {
     return (this.secrets.get(name) ?? []).map((x) => ({ key: x.key, updatedAt: timestampFromDate(x.updatedAt) }));
   }
 
-  /** Deletes one secret (PluginService.DeleteSecret, plugin.secrets.delete). */
+  /** Deletes one secret (plugin.secrets.delete). */
   deleteSecret(name: string, key: string): void {
     if (!VALID_NAME.test(name)) throw invalid(`${q(name)} is not a plugin name`);
     if (!SECRET_KEY.test(key)) throw invalid(`${q(key)} is not a secret key`);
@@ -1459,7 +1452,7 @@ export class MockPlugins {
     this.start(p);
   }
 
-  /** PluginService.Dev: link the folder under its manifest's name and enable it (dry run: only what enabling would ask). */
+  /** plugin.dev: link the folder under its manifest's name and enable it (dry run: only what enabling would ask). */
   dev(
     dir: string,
     o: { consent: boolean; dryRun: boolean; force: boolean; shown?: string; watch?: boolean; build?: string },
@@ -1521,7 +1514,7 @@ export class MockPlugins {
     return { kind: "registry", target: name, version };
   }
 
-  /** PluginService.Install: a registry name, a GitHub release, or a folder (linked like plugin dev). */
+  /** plugin.install: a registry name, a GitHub release, or a folder (linked like plugin dev). */
   async install(req: { ref: string; force: boolean; enable: boolean; consent: boolean }): Promise<InstallInit> {
     const ref = this.parseRef(req.ref);
     if (ref.kind === "path") return this.installLink(ref.target, req);
@@ -1607,7 +1600,7 @@ export class MockPlugins {
       const er = this.enable(name, req.consent);
       consent = { needsConsent: er.needsConsent ?? false, consentText: er.consentText ?? "" };
     }
-    return { ...res, ...consent, plugin: this.pluginMsg(name) };
+    return { removedThreadIds: [], ...res, ...consent, plugin: this.pluginMsg(name) ?? {} };
   }
 
   /** CheckUpdates: own-source offers, held ones, and newer versions from other sources. */
@@ -1634,7 +1627,7 @@ export class MockPlugins {
     return out;
   }
 
-  /** PluginService.Update: install the offers (of one plugin, or all); check only lists them. */
+  /** plugin.update: install the offers (of one plugin, or all); check only lists them. */
   async update(name: string, check: boolean): Promise<UpdateInit[]> {
     if (name) {
       const p = this.plugins.get(name);
@@ -1647,9 +1640,9 @@ export class MockPlugins {
     for (const u of offers) {
       if (u.installedFrom || u.hostVersion) continue;
       try {
-        const res = await this.install({ ref: u.name ?? "", force: false, enable: false, consent: false });
-        u.updated = res.changed ?? false;
-        u.version = res.version ?? u.version;
+        const res = await this.install({ ref: u.name, force: false, enable: false, consent: false });
+        u.updated = res.changed;
+        u.version = res.version;
       } catch (err) {
         u.error = plainWords(err);
       }
@@ -1662,7 +1655,7 @@ export class MockPlugins {
     return this.deps.ownedThreads(`plugin:${name}`).length;
   }
 
-  /** PluginService.Uninstall: stop it, remove its threads and package; purge deletes its secrets, data, logs and consent. */
+  /** plugin.uninstall: stop it, remove its threads and package; purge deletes its secrets, data, logs and consent. */
   uninstall(name: string, purge: boolean): { removed: string; purged: string[]; removedThreadIds: string[] } {
     if (!VALID_NAME.test(name)) throw invalid(`${q(name)} is not a plugin name`);
     const p = this.plugins.get(name);
@@ -1960,8 +1953,8 @@ export class MockPlugins {
     }
   }
 
-  /** PluginService.GetSurface: open it as a tab would, wait for a current view and settle. */
-  async getSurface(req: Pick<GetSurfaceRequest, "ref" | "waitMs" | "settleMs">, outerSignal?: AbortSignal): Promise<SurfaceInit> {
+  /** plugin.surface (api.Plugin.GetSurface): open it as a tab would, wait for a current view and settle. */
+  async getSurface(req: { ref?: SurfaceRef; waitMs: number; settleMs: number }, outerSignal?: AbortSignal): Promise<SurfaceInit> {
     const ref = req.ref ?? ({ plugin: "", surface: "", instance: "" } as SurfaceRef);
     const ac = new AbortController();
     outerSignal?.addEventListener("abort", () => {

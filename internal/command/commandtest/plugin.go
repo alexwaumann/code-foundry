@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	"connectrpc.com/connect"
-	"google.golang.org/protobuf/proto"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
@@ -31,7 +30,7 @@ type Plugin struct {
 
 var _ command.PluginBackend = (*Plugin)(nil)
 
-func (f *Plugin) do(m proto.Message) error {
+func (f *Plugin) do(m any) error {
 	f.record(m)
 	return f.Err
 }
@@ -60,86 +59,109 @@ func (f *Plugin) enable(p *v1.Plugin, consent bool) (*v1.Plugin, bool) {
 	return p, false
 }
 
+// EnablePlugin is a call of Plugin.Enable.
+type EnablePlugin struct {
+	Name          string
+	Consent       bool
+	ConsentDigest string
+}
+
 // Enable enables the plugin (see Plugin).
-func (f *Plugin) Enable(_ context.Context, r *connect.Request[v1.EnablePluginRequest]) (*connect.Response[v1.EnablePluginResponse], error) {
-	if err := f.do(r.Msg); err != nil {
+func (f *Plugin) Enable(_ context.Context, name string, consent bool, consentDigest string) (*command.EnablePluginResult, error) {
+	if err := f.do(EnablePlugin{name, consent, consentDigest}); err != nil {
 		return nil, err
 	}
-	p, err := f.find(r.Msg.GetName())
+	p, err := f.find(name)
 	if err != nil {
 		return nil, err
 	}
-	p, needs := f.enable(p, r.Msg.GetConsent())
-	return connect.NewResponse(&v1.EnablePluginResponse{Plugin: p, NeedsConsent: needs, ConsentText: p.GetConsentText()}), nil
+	p, needs := f.enable(p, consent)
+	return &command.EnablePluginResult{Plugin: p, NeedsConsent: needs, ConsentText: p.GetConsentText()}, nil
+}
+
+// DisablePlugin is a call of Plugin.Disable.
+type DisablePlugin struct {
+	Name string
 }
 
 // Disable disables the plugin.
-func (f *Plugin) Disable(_ context.Context, r *connect.Request[v1.DisablePluginRequest]) (*connect.Response[v1.DisablePluginResponse], error) {
-	if err := f.do(r.Msg); err != nil {
+func (f *Plugin) Disable(_ context.Context, name string) (*v1.Plugin, error) {
+	if err := f.do(DisablePlugin{name}); err != nil {
 		return nil, err
 	}
-	p, err := f.find(r.Msg.GetName())
+	p, err := f.find(name)
 	if err != nil {
 		return nil, err
 	}
 	p.Enabled, p.State = false, v1.PluginState_PLUGIN_STATE_DISABLED
-	return connect.NewResponse(&v1.DisablePluginResponse{Plugin: p}), nil
+	return p, nil
+}
+
+// RestartPlugin is a call of Plugin.Restart.
+type RestartPlugin struct {
+	Name string
 }
 
 // Restart answers the plugin running.
-func (f *Plugin) Restart(_ context.Context, r *connect.Request[v1.RestartPluginRequest]) (*connect.Response[v1.RestartPluginResponse], error) {
-	if err := f.do(r.Msg); err != nil {
+func (f *Plugin) Restart(_ context.Context, name string) (*v1.Plugin, error) {
+	if err := f.do(RestartPlugin{name}); err != nil {
 		return nil, err
 	}
-	p, err := f.find(r.Msg.GetName())
+	p, err := f.find(name)
 	if err != nil {
 		return nil, err
 	}
 	p.State = v1.PluginState_PLUGIN_STATE_RUNNING
-	return connect.NewResponse(&v1.RestartPluginResponse{Plugin: p}), nil
+	return p, nil
+}
+
+// SetPluginSkill is a call of Plugin.SetSkill.
+type SetPluginSkill struct {
+	Name, Skill string
+	Enabled     bool
 }
 
 // SetSkill sets the switch of the plugin's skill of that name; one it lacks is not found.
-func (f *Plugin) SetSkill(_ context.Context, r *connect.Request[v1.SetPluginSkillRequest]) (*connect.Response[v1.SetPluginSkillResponse], error) {
-	if err := f.do(r.Msg); err != nil {
+func (f *Plugin) SetSkill(_ context.Context, name, skillName string, enabled bool) (*v1.Plugin, error) {
+	if err := f.do(SetPluginSkill{name, skillName, enabled}); err != nil {
 		return nil, err
 	}
-	p, err := f.find(r.Msg.GetName())
+	p, err := f.find(name)
 	if err != nil {
 		return nil, err
 	}
-	skill := strings.TrimPrefix(r.Msg.GetSkill(), "/")
+	skill := strings.TrimPrefix(skillName, "/")
 	i := slices.IndexFunc(p.GetSkills(), func(s *v1.PluginSkill) bool { return s.GetName() == skill })
 	if i < 0 {
 		return nil, connect.NewError(connect.CodeNotFound, nil)
 	}
-	p.Skills[i].Enabled = r.Msg.GetEnabled()
-	return connect.NewResponse(&v1.SetPluginSkillResponse{Plugin: p}), nil
+	p.Skills[i].Enabled = enabled
+	return p, nil
 }
 
 // Dev enables the first plugin whose dev_path is the request's path.
-func (f *Plugin) Dev(_ context.Context, r *connect.Request[v1.DevPluginRequest]) (*connect.Response[v1.DevPluginResponse], error) {
-	if err := f.do(r.Msg); err != nil {
+func (f *Plugin) Dev(_ context.Context, params command.DevPluginParams) (*command.DevPluginResult, error) {
+	if err := f.do(params); err != nil {
 		return nil, err
 	}
-	i := slices.IndexFunc(f.Plugins, func(p *v1.Plugin) bool { return p.GetDevPath() == r.Msg.GetPath() })
+	i := slices.IndexFunc(f.Plugins, func(p *v1.Plugin) bool { return p.GetDevPath() == params.Path })
 	if i < 0 {
 		return nil, connect.NewError(connect.CodeInvalidArgument, nil)
 	}
 	p := f.Plugins[i]
-	if r.Msg.GetDryRun() {
-		return connect.NewResponse(&v1.DevPluginResponse{Plugin: p, NeedsConsent: p.GetNeedsConsent(), ConsentText: p.GetConsentText()}), nil
+	if params.DryRun {
+		return &command.DevPluginResult{Plugin: p, NeedsConsent: p.GetNeedsConsent(), ConsentText: p.GetConsentText()}, nil
 	}
-	p, needs := f.enable(p, r.Msg.GetConsent())
-	return connect.NewResponse(&v1.DevPluginResponse{Plugin: p, NeedsConsent: needs, ConsentText: p.GetConsentText()}), nil
+	p, needs := f.enable(p, params.Consent)
+	return &command.DevPluginResult{Plugin: p, NeedsConsent: needs, ConsentText: p.GetConsentText()}, nil
 }
 
+// ReloadPlugins is a call of Plugin.Reload.
+type ReloadPlugins struct{}
+
 // Reload records the call.
-func (f *Plugin) Reload(_ context.Context, r *connect.Request[v1.ReloadPluginsRequest]) (*connect.Response[v1.ReloadPluginsResponse], error) {
-	if err := f.do(r.Msg); err != nil {
-		return nil, err
-	}
-	return connect.NewResponse(&v1.ReloadPluginsResponse{}), nil
+func (f *Plugin) Reload(_ context.Context) error {
+	return f.do(ReloadPlugins{})
 }
 
 // Logs returns Lines.
@@ -158,12 +180,14 @@ func (f *Plugin) ListSecrets(_ context.Context, r *connect.Request[v1.ListPlugin
 	return connect.NewResponse(&v1.ListPluginSecretsResponse{Secrets: f.Secrets}), nil
 }
 
+// DeletePluginSecret is a call of Plugin.DeleteSecret.
+type DeletePluginSecret struct {
+	Name, Key string
+}
+
 // DeleteSecret records the call.
-func (f *Plugin) DeleteSecret(_ context.Context, r *connect.Request[v1.DeletePluginSecretRequest]) (*connect.Response[v1.DeletePluginSecretResponse], error) {
-	if err := f.do(r.Msg); err != nil {
-		return nil, err
-	}
-	return connect.NewResponse(&v1.DeletePluginSecretResponse{}), nil
+func (f *Plugin) DeleteSecret(_ context.Context, name, key string) error {
+	return f.do(DeletePluginSecret{name, key})
 }
 
 // Environment returns Envs, or the one whose plugin is the request's name.

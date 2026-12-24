@@ -14,7 +14,6 @@ const env = vi.hoisted(() => ({
   requests: [] as Partial<WatchEventsRequest>[],
   stream: null as unknown as StreamFn,
   listProjects: 0,
-  listTerminals: 0,
   listThreads: 0,
   loadSchema: 0,
   getBranchPrs: 0,
@@ -42,13 +41,6 @@ vi.mock("@/api/project", async (orig) => ({
   ...(await orig<typeof import("@/api/project")>()),
   listProjects: () => {
     env.listProjects++;
-    return Promise.resolve([]);
-  },
-}));
-vi.mock("@/api/terminal", async (orig) => ({
-  ...(await orig<typeof import("@/api/terminal")>()),
-  listTerminals: () => {
-    env.listTerminals++;
     return Promise.resolve([]);
   },
 }));
@@ -157,7 +149,6 @@ beforeEach(() => {
   vi.useFakeTimers();
   env.requests.length = 0;
   env.listProjects = 0;
-  env.listTerminals = 0;
   env.listThreads = 0;
   env.loadSchema = 0;
   env.getBranchPrs = 0;
@@ -188,7 +179,6 @@ describe("EventService.Watch connect and reconnect", () => {
     await vi.advanceTimersByTimeAsync(0);
 
     expect(env.listProjects).toBe(0);
-    expect(env.listTerminals).toBe(0);
     expect(env.listThreads).toBe(0);
     expect(env.loadSchema).toBe(1);
     expect(useProjectsStore.getState().loaded).toBe(true);
@@ -237,7 +227,7 @@ describe("EventService.Watch connect and reconnect", () => {
     expect(env.getBranchPrs).toBe(0);
     expect(env.getPrDetail).toBe(0);
     expect(env.loadSchema).toBe(1);
-    expect(env.listProjects + env.listTerminals + env.listThreads).toBe(0);
+    expect(env.listProjects + env.listThreads).toBe(0);
   });
 
   it("resume-at-head heartbeat clears attemptFirstEvent so a later mid-stream seq-0 resync does not wipe terminals", async () => {
@@ -308,9 +298,8 @@ describe("EventService.Watch connect and reconnect", () => {
     releaseBranch();
     releaseDetail();
 
-    // Terminal that exited while disconnected was pruned from the snapshot burst without listTerminals.
+    // Terminal that exited while disconnected was pruned from the snapshot burst.
     expect(useTerminalsStore.getState().order).toEqual(["term-alive"]);
-    expect(env.listTerminals).toBe(0);
     // Schema reloaded once on initial connect and once on epoch change.
     expect(env.loadSchema).toBe(2);
     // Watched branch list & PR detail were invalidated on the reconnect gh snapshot.

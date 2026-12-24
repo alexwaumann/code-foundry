@@ -3,10 +3,9 @@ package command_test
 import (
 	"context"
 	"fmt"
+	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
 	"slices"
 	"testing"
-
-	"google.golang.org/protobuf/proto"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
@@ -41,10 +40,10 @@ func TestThreadCheckouts(t *testing.T) {
 		name    string
 		ctx     command.Context
 		args    map[string]string
-		wantReq []proto.Message // the call that finds the thread that holds cwd
+		wantReq []any // the call that finds the thread that holds cwd
 	}{
 		{name: "by id", args: map[string]string{"id": "s1"}},
-		{name: "by cwd", args: map[string]string{"cwd": "/wt/web/feat-login/src"}, wantReq: []proto.Message{&v1.ThreadCheckoutsRequest{Cwd: "/wt/web/feat-login/src"}}},
+		{name: "by cwd", args: map[string]string{"cwd": "/wt/web/feat-login/src"}, wantReq: []any{&v1.ThreadCheckoutsRequest{Cwd: "/wt/web/feat-login/src"}}},
 		{name: "the palette's thread", ctx: command.Context{ActiveThreadID: "s1", Window: true, ActiveView: "thread"}},
 	}
 	for _, tt := range tests {
@@ -63,7 +62,7 @@ func TestThreadCheckouts(t *testing.T) {
 			if got := data.Asked()[0].ArgsJSON; got != `{"id":"s1"}` {
 				t.Errorf("read with %s", got)
 			}
-			if got := b.Requests(); !slices.EqualFunc(got, tt.wantReq, proto.Equal) {
+			if got := b.Requests(); !slices.EqualFunc(got, tt.wantReq, commandtest.Equal) {
 				t.Errorf("requests = %v, want %v", got, tt.wantReq)
 			}
 		})

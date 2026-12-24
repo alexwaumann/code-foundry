@@ -40,7 +40,7 @@ func Deps() pageop.Deps {
 		Files: &fsx.Reader{Refused: none, Sweep: func() func(string) bool { return none }}, Links: &preview.PageLinks{},
 		Gh: codefoundryv1connect.UnimplementedGhServiceHandler{}, PullRequests: noPullRequests{}, Thread: codefoundryv1connect.UnimplementedThreadServiceHandler{},
 		Threads: pageop.NewThreads(threadtest.New(b), pageop.ThreadMessages{}),
-		Project: codefoundryv1connect.UnimplementedProjectServiceHandler{}, Workspace: codefoundryv1connect.UnimplementedWorkspaceServiceHandler{},
+		Project: codefoundryv1connect.UnimplementedProjectServiceHandler{}, Workspace: noWorkspaces{},
 		ReadWorkspaceFolders: func(context.Context, string) error { return nil },
 		ThreadPullRequest:    func(context.Context, string) (string, int, bool) { return "", 0, false },
 		Checkout:             func(string) (string, string, string) { return "", "", "" },
@@ -48,13 +48,31 @@ func Deps() pageop.Deps {
 		Finder:               noFinder{}, Ember: &ember.Store{}, Memory: &memory.Store{}, Searches: &search.Store{}, Dictation: &dictation.Store{},
 		Desktop: desktoptest.New(journal), Operations: journal,
 		Actions: actiontest.New(b), Terminals: terminaltest.New(b),
-		Settings: codefoundryv1connect.UnimplementedSettingsServiceHandler{}, Update: codefoundryv1connect.UnimplementedUpdateServiceHandler{},
-		Notification: codefoundryv1connect.UnimplementedNotificationServiceHandler{}, Skill: codefoundryv1connect.UnimplementedSkillServiceHandler{},
+		Settings: noSettings{}, Update: codefoundryv1connect.UnimplementedUpdateServiceHandler{},
+		Notification: noNotifications{}, Skill: codefoundryv1connect.UnimplementedSkillServiceHandler{},
 		Health: codefoundryv1connect.UnimplementedHealthServiceHandler{}, Themes: usertheme.New(usertheme.Options{Dir: "themes", Bus: b}), ThemeReports: theme.NewReports(),
 		Plugins:      func() pageop.Plugins { return pageop.Plugins{} },
 		Capabilities: func() command.Capabilities { return command.Capabilities{} },
 	}
 }
+
+type noWorkspaces struct{}
+
+func (noWorkspaces) List(context.Context) ([]*v1.Workspace, error) {
+	return nil, errors.New("no workspaces")
+}
+
+type noSettings struct {
+	codefoundryv1connect.UnimplementedSettingsServiceHandler
+}
+
+func (noSettings) Get(context.Context) (*v1.SettingsSnapshot, error) {
+	return nil, errors.New("no settings")
+}
+
+type noNotifications struct{}
+
+func (noNotifications) List(bool) (*v1.NotificationSnapshot, []*v1.Notification) { return nil, nil }
 
 type noPullRequests struct{}
 

@@ -35,18 +35,6 @@ const (
 const (
 	// PluginServiceListProcedure is the fully-qualified name of the PluginService's List RPC.
 	PluginServiceListProcedure = "/codefoundry.v1.PluginService/List"
-	// PluginServiceEnableProcedure is the fully-qualified name of the PluginService's Enable RPC.
-	PluginServiceEnableProcedure = "/codefoundry.v1.PluginService/Enable"
-	// PluginServiceDisableProcedure is the fully-qualified name of the PluginService's Disable RPC.
-	PluginServiceDisableProcedure = "/codefoundry.v1.PluginService/Disable"
-	// PluginServiceRestartProcedure is the fully-qualified name of the PluginService's Restart RPC.
-	PluginServiceRestartProcedure = "/codefoundry.v1.PluginService/Restart"
-	// PluginServiceSetSkillProcedure is the fully-qualified name of the PluginService's SetSkill RPC.
-	PluginServiceSetSkillProcedure = "/codefoundry.v1.PluginService/SetSkill"
-	// PluginServiceDevProcedure is the fully-qualified name of the PluginService's Dev RPC.
-	PluginServiceDevProcedure = "/codefoundry.v1.PluginService/Dev"
-	// PluginServiceReloadProcedure is the fully-qualified name of the PluginService's Reload RPC.
-	PluginServiceReloadProcedure = "/codefoundry.v1.PluginService/Reload"
 	// PluginServiceLogsProcedure is the fully-qualified name of the PluginService's Logs RPC.
 	PluginServiceLogsProcedure = "/codefoundry.v1.PluginService/Logs"
 	// PluginServiceFollowLogsProcedure is the fully-qualified name of the PluginService's FollowLogs
@@ -55,9 +43,6 @@ const (
 	// PluginServiceListSecretsProcedure is the fully-qualified name of the PluginService's ListSecrets
 	// RPC.
 	PluginServiceListSecretsProcedure = "/codefoundry.v1.PluginService/ListSecrets"
-	// PluginServiceDeleteSecretProcedure is the fully-qualified name of the PluginService's
-	// DeleteSecret RPC.
-	PluginServiceDeleteSecretProcedure = "/codefoundry.v1.PluginService/DeleteSecret"
 	// PluginServiceWatchSurfaceProcedure is the fully-qualified name of the PluginService's
 	// WatchSurface RPC.
 	PluginServiceWatchSurfaceProcedure = "/codefoundry.v1.PluginService/WatchSurface"
@@ -82,9 +67,6 @@ const (
 	// PluginServiceReportPageErrorsProcedure is the fully-qualified name of the PluginService's
 	// ReportPageErrors RPC.
 	PluginServiceReportPageErrorsProcedure = "/codefoundry.v1.PluginService/ReportPageErrors"
-	// PluginServiceGetSurfaceProcedure is the fully-qualified name of the PluginService's GetSurface
-	// RPC.
-	PluginServiceGetSurfaceProcedure = "/codefoundry.v1.PluginService/GetSurface"
 	// PluginServiceActProcedure is the fully-qualified name of the PluginService's Act RPC.
 	PluginServiceActProcedure = "/codefoundry.v1.PluginService/Act"
 	// PluginServiceShotSurfaceProcedure is the fully-qualified name of the PluginService's ShotSurface
@@ -95,12 +77,6 @@ const (
 	PluginServiceEnvironmentProcedure = "/codefoundry.v1.PluginService/Environment"
 	// PluginServiceBrowseProcedure is the fully-qualified name of the PluginService's Browse RPC.
 	PluginServiceBrowseProcedure = "/codefoundry.v1.PluginService/Browse"
-	// PluginServiceInstallProcedure is the fully-qualified name of the PluginService's Install RPC.
-	PluginServiceInstallProcedure = "/codefoundry.v1.PluginService/Install"
-	// PluginServiceUpdateProcedure is the fully-qualified name of the PluginService's Update RPC.
-	PluginServiceUpdateProcedure = "/codefoundry.v1.PluginService/Update"
-	// PluginServiceUninstallProcedure is the fully-qualified name of the PluginService's Uninstall RPC.
-	PluginServiceUninstallProcedure = "/codefoundry.v1.PluginService/Uninstall"
 	// PluginServicePageCredentialProcedure is the fully-qualified name of the PluginService's
 	// PageCredential RPC.
 	PluginServicePageCredentialProcedure = "/codefoundry.v1.PluginService/PageCredential"
@@ -113,23 +89,6 @@ const (
 type PluginServiceClient interface {
 	// List returns every plugin found, by name.
 	List(context.Context, *connect.Request[v1.ListPluginsRequest]) (*connect.Response[v1.ListPluginsResponse], error)
-	// Enable turns a plugin on. Without consent, when the user never agreed to add it, nothing
-	// changes and the response carries needs_consent and the text to consent to; call again
-	// with consent.
-	Enable(context.Context, *connect.Request[v1.EnablePluginRequest]) (*connect.Response[v1.EnablePluginResponse], error)
-	// Disable stops a plugin and removes its commands. Its secrets and consent are kept.
-	Disable(context.Context, *connect.Request[v1.DisablePluginRequest]) (*connect.Response[v1.DisablePluginResponse], error)
-	// Restart re-reads the manifest and starts the plugin afresh, also from failed.
-	Restart(context.Context, *connect.Request[v1.RestartPluginRequest]) (*connect.Response[v1.RestartPluginResponse], error)
-	// SetSkill turns one of a plugin's skills on or off for every thread, running ones too.
-	// The choice outlives updates; an uninstall forgets it.
-	SetSkill(context.Context, *connect.Request[v1.SetPluginSkillRequest]) (*connect.Response[v1.SetPluginSkillResponse], error)
-	// Dev links a plugin folder (under the home directory) into the plugins directory as
-	// <name> and enables it, with consent as Enable. Dev plugins back off at most 2 s and
-	// never fail for crashing. dry_run only reads the folder's manifest.
-	Dev(context.Context, *connect.Request[v1.DevPluginRequest]) (*connect.Response[v1.DevPluginResponse], error)
-	// Reload rescans the plugins directory.
-	Reload(context.Context, *connect.Request[v1.ReloadPluginsRequest]) (*connect.Response[v1.ReloadPluginsResponse], error)
 	// Logs returns the tail of a plugin's log (stderr, its log notifications and the
 	// daemon's own lines about it) and the log file's path.
 	Logs(context.Context, *connect.Request[v1.PluginLogsRequest]) (*connect.Response[v1.PluginLogsResponse], error)
@@ -137,8 +96,6 @@ type PluginServiceClient interface {
 	FollowLogs(context.Context, *connect.Request[v1.FollowPluginLogsRequest]) (*connect.ServerStreamForClient[v1.PluginLogLine], error)
 	// ListSecrets returns the names of a plugin's stored secrets (never their values).
 	ListSecrets(context.Context, *connect.Request[v1.ListPluginSecretsRequest]) (*connect.Response[v1.ListPluginSecretsResponse], error)
-	// DeleteSecret removes one of a plugin's secrets from the Keychain.
-	DeleteSecret(context.Context, *connect.Request[v1.DeletePluginSecretRequest]) (*connect.Response[v1.DeletePluginSecretResponse], error)
 	// WatchSurface holds one surface instance open: the first watcher opens it in the
 	// plugin (surface/open), the last one leaving hides it and, after a grace, closes it.
 	// It sends the instance's state first, then its current view (a cached one paints at
@@ -169,10 +126,6 @@ type PluginServiceClient interface {
 	// The app tells what went wrong in a page that it shows, for the plugin's log and
 	// SurfaceState.page_errors. Each call replaces the list, and a new document empties it.
 	ReportPageErrors(context.Context, *connect.Request[v1.ReportPageErrorsRequest]) (*connect.Response[v1.ReportPageErrorsResponse], error)
-	// GetSurface opens an instance like WatchSurface, waits up to wait_ms for a view, and
-	// returns it with the actions its page offers (the CLI's plugin surface; agents drive
-	// surfaces with it and Act). The instance stays open for the grace afterwards.
-	GetSurface(context.Context, *connect.Request[v1.GetSurfaceRequest]) (*connect.Response[v1.GetSurfaceResponse], error)
 	// Act forwards one of the page's actions to the plugin as surface/act and returns once
 	// the plugin has answered; its error is the plugin's message (the GUI toasts it).
 	Act(context.Context, *connect.Request[v1.SurfaceActRequest]) (*connect.Response[v1.SurfaceActResponse], error)
@@ -191,20 +144,6 @@ type PluginServiceClient interface {
 	// by name (the first registry listing a name wins), each with what is installed of it,
 	// and every registry's state. Indexes come from the cache (1 h) unless refresh.
 	Browse(context.Context, *connect.Request[v1.BrowsePluginsRequest]) (*connect.Response[v1.BrowsePluginsResponse], error)
-	// Install installs a plugin from a registry, a GitHub release or a folder (see
-	// InstallPluginRequest.ref): it downloads this platform's tarball, checks its SHA-256,
-	// validates the package and swaps it in for plugins/<name> (the data dir stays). A new
-	// plugin stays disabled until enabled with consent; an enabled one restarts on the new
-	// package and stays enabled. Each step goes out as
-	// PluginEvent.install_progress.
-	Install(context.Context, *connect.Request[v1.InstallPluginRequest]) (*connect.Response[v1.InstallPluginResponse], error)
-	// Update installs the newer versions the registries list, of one plugin or of every
-	// plugin with one; check only lists them. Nothing is ever updated unasked.
-	Update(context.Context, *connect.Request[v1.UpdatePluginsRequest]) (*connect.Response[v1.UpdatePluginsResponse], error)
-	// Uninstall disables a plugin, stops it and removes its package (a dev link only, never
-	// the folder it points at). purge also deletes its data dir, secrets, logs and the
-	// consent given.
-	Uninstall(context.Context, *connect.Request[v1.UninstallPluginRequest]) (*connect.Response[v1.UninstallPluginResponse], error)
 	// PageCredential checks one key or saves a value from the native editor.
 	PageCredential(context.Context, *connect.Request[v1.PageCredentialRequest]) (*connect.Response[v1.PageCredentialResponse], error)
 	// ProxyFetch is PageService.ProxyFetch for a mounted plugin page (the page SDK's
@@ -230,42 +169,6 @@ func NewPluginServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(pluginServiceMethods.ByName("List")),
 			connect.WithClientOptions(opts...),
 		),
-		enable: connect.NewClient[v1.EnablePluginRequest, v1.EnablePluginResponse](
-			httpClient,
-			baseURL+PluginServiceEnableProcedure,
-			connect.WithSchema(pluginServiceMethods.ByName("Enable")),
-			connect.WithClientOptions(opts...),
-		),
-		disable: connect.NewClient[v1.DisablePluginRequest, v1.DisablePluginResponse](
-			httpClient,
-			baseURL+PluginServiceDisableProcedure,
-			connect.WithSchema(pluginServiceMethods.ByName("Disable")),
-			connect.WithClientOptions(opts...),
-		),
-		restart: connect.NewClient[v1.RestartPluginRequest, v1.RestartPluginResponse](
-			httpClient,
-			baseURL+PluginServiceRestartProcedure,
-			connect.WithSchema(pluginServiceMethods.ByName("Restart")),
-			connect.WithClientOptions(opts...),
-		),
-		setSkill: connect.NewClient[v1.SetPluginSkillRequest, v1.SetPluginSkillResponse](
-			httpClient,
-			baseURL+PluginServiceSetSkillProcedure,
-			connect.WithSchema(pluginServiceMethods.ByName("SetSkill")),
-			connect.WithClientOptions(opts...),
-		),
-		dev: connect.NewClient[v1.DevPluginRequest, v1.DevPluginResponse](
-			httpClient,
-			baseURL+PluginServiceDevProcedure,
-			connect.WithSchema(pluginServiceMethods.ByName("Dev")),
-			connect.WithClientOptions(opts...),
-		),
-		reload: connect.NewClient[v1.ReloadPluginsRequest, v1.ReloadPluginsResponse](
-			httpClient,
-			baseURL+PluginServiceReloadProcedure,
-			connect.WithSchema(pluginServiceMethods.ByName("Reload")),
-			connect.WithClientOptions(opts...),
-		),
 		logs: connect.NewClient[v1.PluginLogsRequest, v1.PluginLogsResponse](
 			httpClient,
 			baseURL+PluginServiceLogsProcedure,
@@ -282,12 +185,6 @@ func NewPluginServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			httpClient,
 			baseURL+PluginServiceListSecretsProcedure,
 			connect.WithSchema(pluginServiceMethods.ByName("ListSecrets")),
-			connect.WithClientOptions(opts...),
-		),
-		deleteSecret: connect.NewClient[v1.DeletePluginSecretRequest, v1.DeletePluginSecretResponse](
-			httpClient,
-			baseURL+PluginServiceDeleteSecretProcedure,
-			connect.WithSchema(pluginServiceMethods.ByName("DeleteSecret")),
 			connect.WithClientOptions(opts...),
 		),
 		watchSurface: connect.NewClient[v1.WatchSurfaceRequest, v1.SurfaceUpdate](
@@ -338,12 +235,6 @@ func NewPluginServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(pluginServiceMethods.ByName("ReportPageErrors")),
 			connect.WithClientOptions(opts...),
 		),
-		getSurface: connect.NewClient[v1.GetSurfaceRequest, v1.GetSurfaceResponse](
-			httpClient,
-			baseURL+PluginServiceGetSurfaceProcedure,
-			connect.WithSchema(pluginServiceMethods.ByName("GetSurface")),
-			connect.WithClientOptions(opts...),
-		),
 		act: connect.NewClient[v1.SurfaceActRequest, v1.SurfaceActResponse](
 			httpClient,
 			baseURL+PluginServiceActProcedure,
@@ -368,24 +259,6 @@ func NewPluginServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(pluginServiceMethods.ByName("Browse")),
 			connect.WithClientOptions(opts...),
 		),
-		install: connect.NewClient[v1.InstallPluginRequest, v1.InstallPluginResponse](
-			httpClient,
-			baseURL+PluginServiceInstallProcedure,
-			connect.WithSchema(pluginServiceMethods.ByName("Install")),
-			connect.WithClientOptions(opts...),
-		),
-		update: connect.NewClient[v1.UpdatePluginsRequest, v1.UpdatePluginsResponse](
-			httpClient,
-			baseURL+PluginServiceUpdateProcedure,
-			connect.WithSchema(pluginServiceMethods.ByName("Update")),
-			connect.WithClientOptions(opts...),
-		),
-		uninstall: connect.NewClient[v1.UninstallPluginRequest, v1.UninstallPluginResponse](
-			httpClient,
-			baseURL+PluginServiceUninstallProcedure,
-			connect.WithSchema(pluginServiceMethods.ByName("Uninstall")),
-			connect.WithClientOptions(opts...),
-		),
 		pageCredential: connect.NewClient[v1.PageCredentialRequest, v1.PageCredentialResponse](
 			httpClient,
 			baseURL+PluginServicePageCredentialProcedure,
@@ -404,16 +277,9 @@ func NewPluginServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 // pluginServiceClient implements PluginServiceClient.
 type pluginServiceClient struct {
 	list                   *connect.Client[v1.ListPluginsRequest, v1.ListPluginsResponse]
-	enable                 *connect.Client[v1.EnablePluginRequest, v1.EnablePluginResponse]
-	disable                *connect.Client[v1.DisablePluginRequest, v1.DisablePluginResponse]
-	restart                *connect.Client[v1.RestartPluginRequest, v1.RestartPluginResponse]
-	setSkill               *connect.Client[v1.SetPluginSkillRequest, v1.SetPluginSkillResponse]
-	dev                    *connect.Client[v1.DevPluginRequest, v1.DevPluginResponse]
-	reload                 *connect.Client[v1.ReloadPluginsRequest, v1.ReloadPluginsResponse]
 	logs                   *connect.Client[v1.PluginLogsRequest, v1.PluginLogsResponse]
 	followLogs             *connect.Client[v1.FollowPluginLogsRequest, v1.PluginLogLine]
 	listSecrets            *connect.Client[v1.ListPluginSecretsRequest, v1.ListPluginSecretsResponse]
-	deleteSecret           *connect.Client[v1.DeletePluginSecretRequest, v1.DeletePluginSecretResponse]
 	watchSurface           *connect.Client[v1.WatchSurfaceRequest, v1.SurfaceUpdate]
 	requestPageBackend     *connect.Client[v1.RequestPageBackendRequest, v1.RequestPageBackendResponse]
 	callFrontend           *connect.Client[v1.CallFrontendRequest, v1.CallFrontendResponse]
@@ -422,14 +288,10 @@ type pluginServiceClient struct {
 	settlePageWatches      *connect.Client[v1.SettlePageWatchesRequest, v1.SettlePageWatchesResponse]
 	pagePreferences        *connect.Client[v1.PagePreferencesRequest, v1.PagePreferencesResponse]
 	reportPageErrors       *connect.Client[v1.ReportPageErrorsRequest, v1.ReportPageErrorsResponse]
-	getSurface             *connect.Client[v1.GetSurfaceRequest, v1.GetSurfaceResponse]
 	act                    *connect.Client[v1.SurfaceActRequest, v1.SurfaceActResponse]
 	shotSurface            *connect.Client[v1.ShotSurfaceRequest, v1.ShotSurfaceResponse]
 	environment            *connect.Client[v1.PluginEnvironmentRequest, v1.PluginEnvironmentResponse]
 	browse                 *connect.Client[v1.BrowsePluginsRequest, v1.BrowsePluginsResponse]
-	install                *connect.Client[v1.InstallPluginRequest, v1.InstallPluginResponse]
-	update                 *connect.Client[v1.UpdatePluginsRequest, v1.UpdatePluginsResponse]
-	uninstall              *connect.Client[v1.UninstallPluginRequest, v1.UninstallPluginResponse]
 	pageCredential         *connect.Client[v1.PageCredentialRequest, v1.PageCredentialResponse]
 	proxyFetch             *connect.Client[v1.PluginProxyFetchRequest, v1.PluginProxyFetchResponse]
 }
@@ -437,36 +299,6 @@ type pluginServiceClient struct {
 // List calls codefoundry.v1.PluginService.List.
 func (c *pluginServiceClient) List(ctx context.Context, req *connect.Request[v1.ListPluginsRequest]) (*connect.Response[v1.ListPluginsResponse], error) {
 	return c.list.CallUnary(ctx, req)
-}
-
-// Enable calls codefoundry.v1.PluginService.Enable.
-func (c *pluginServiceClient) Enable(ctx context.Context, req *connect.Request[v1.EnablePluginRequest]) (*connect.Response[v1.EnablePluginResponse], error) {
-	return c.enable.CallUnary(ctx, req)
-}
-
-// Disable calls codefoundry.v1.PluginService.Disable.
-func (c *pluginServiceClient) Disable(ctx context.Context, req *connect.Request[v1.DisablePluginRequest]) (*connect.Response[v1.DisablePluginResponse], error) {
-	return c.disable.CallUnary(ctx, req)
-}
-
-// Restart calls codefoundry.v1.PluginService.Restart.
-func (c *pluginServiceClient) Restart(ctx context.Context, req *connect.Request[v1.RestartPluginRequest]) (*connect.Response[v1.RestartPluginResponse], error) {
-	return c.restart.CallUnary(ctx, req)
-}
-
-// SetSkill calls codefoundry.v1.PluginService.SetSkill.
-func (c *pluginServiceClient) SetSkill(ctx context.Context, req *connect.Request[v1.SetPluginSkillRequest]) (*connect.Response[v1.SetPluginSkillResponse], error) {
-	return c.setSkill.CallUnary(ctx, req)
-}
-
-// Dev calls codefoundry.v1.PluginService.Dev.
-func (c *pluginServiceClient) Dev(ctx context.Context, req *connect.Request[v1.DevPluginRequest]) (*connect.Response[v1.DevPluginResponse], error) {
-	return c.dev.CallUnary(ctx, req)
-}
-
-// Reload calls codefoundry.v1.PluginService.Reload.
-func (c *pluginServiceClient) Reload(ctx context.Context, req *connect.Request[v1.ReloadPluginsRequest]) (*connect.Response[v1.ReloadPluginsResponse], error) {
-	return c.reload.CallUnary(ctx, req)
 }
 
 // Logs calls codefoundry.v1.PluginService.Logs.
@@ -482,11 +314,6 @@ func (c *pluginServiceClient) FollowLogs(ctx context.Context, req *connect.Reque
 // ListSecrets calls codefoundry.v1.PluginService.ListSecrets.
 func (c *pluginServiceClient) ListSecrets(ctx context.Context, req *connect.Request[v1.ListPluginSecretsRequest]) (*connect.Response[v1.ListPluginSecretsResponse], error) {
 	return c.listSecrets.CallUnary(ctx, req)
-}
-
-// DeleteSecret calls codefoundry.v1.PluginService.DeleteSecret.
-func (c *pluginServiceClient) DeleteSecret(ctx context.Context, req *connect.Request[v1.DeletePluginSecretRequest]) (*connect.Response[v1.DeletePluginSecretResponse], error) {
-	return c.deleteSecret.CallUnary(ctx, req)
 }
 
 // WatchSurface calls codefoundry.v1.PluginService.WatchSurface.
@@ -529,11 +356,6 @@ func (c *pluginServiceClient) ReportPageErrors(ctx context.Context, req *connect
 	return c.reportPageErrors.CallUnary(ctx, req)
 }
 
-// GetSurface calls codefoundry.v1.PluginService.GetSurface.
-func (c *pluginServiceClient) GetSurface(ctx context.Context, req *connect.Request[v1.GetSurfaceRequest]) (*connect.Response[v1.GetSurfaceResponse], error) {
-	return c.getSurface.CallUnary(ctx, req)
-}
-
 // Act calls codefoundry.v1.PluginService.Act.
 func (c *pluginServiceClient) Act(ctx context.Context, req *connect.Request[v1.SurfaceActRequest]) (*connect.Response[v1.SurfaceActResponse], error) {
 	return c.act.CallUnary(ctx, req)
@@ -554,21 +376,6 @@ func (c *pluginServiceClient) Browse(ctx context.Context, req *connect.Request[v
 	return c.browse.CallUnary(ctx, req)
 }
 
-// Install calls codefoundry.v1.PluginService.Install.
-func (c *pluginServiceClient) Install(ctx context.Context, req *connect.Request[v1.InstallPluginRequest]) (*connect.Response[v1.InstallPluginResponse], error) {
-	return c.install.CallUnary(ctx, req)
-}
-
-// Update calls codefoundry.v1.PluginService.Update.
-func (c *pluginServiceClient) Update(ctx context.Context, req *connect.Request[v1.UpdatePluginsRequest]) (*connect.Response[v1.UpdatePluginsResponse], error) {
-	return c.update.CallUnary(ctx, req)
-}
-
-// Uninstall calls codefoundry.v1.PluginService.Uninstall.
-func (c *pluginServiceClient) Uninstall(ctx context.Context, req *connect.Request[v1.UninstallPluginRequest]) (*connect.Response[v1.UninstallPluginResponse], error) {
-	return c.uninstall.CallUnary(ctx, req)
-}
-
 // PageCredential calls codefoundry.v1.PluginService.PageCredential.
 func (c *pluginServiceClient) PageCredential(ctx context.Context, req *connect.Request[v1.PageCredentialRequest]) (*connect.Response[v1.PageCredentialResponse], error) {
 	return c.pageCredential.CallUnary(ctx, req)
@@ -583,23 +390,6 @@ func (c *pluginServiceClient) ProxyFetch(ctx context.Context, req *connect.Reque
 type PluginServiceHandler interface {
 	// List returns every plugin found, by name.
 	List(context.Context, *connect.Request[v1.ListPluginsRequest]) (*connect.Response[v1.ListPluginsResponse], error)
-	// Enable turns a plugin on. Without consent, when the user never agreed to add it, nothing
-	// changes and the response carries needs_consent and the text to consent to; call again
-	// with consent.
-	Enable(context.Context, *connect.Request[v1.EnablePluginRequest]) (*connect.Response[v1.EnablePluginResponse], error)
-	// Disable stops a plugin and removes its commands. Its secrets and consent are kept.
-	Disable(context.Context, *connect.Request[v1.DisablePluginRequest]) (*connect.Response[v1.DisablePluginResponse], error)
-	// Restart re-reads the manifest and starts the plugin afresh, also from failed.
-	Restart(context.Context, *connect.Request[v1.RestartPluginRequest]) (*connect.Response[v1.RestartPluginResponse], error)
-	// SetSkill turns one of a plugin's skills on or off for every thread, running ones too.
-	// The choice outlives updates; an uninstall forgets it.
-	SetSkill(context.Context, *connect.Request[v1.SetPluginSkillRequest]) (*connect.Response[v1.SetPluginSkillResponse], error)
-	// Dev links a plugin folder (under the home directory) into the plugins directory as
-	// <name> and enables it, with consent as Enable. Dev plugins back off at most 2 s and
-	// never fail for crashing. dry_run only reads the folder's manifest.
-	Dev(context.Context, *connect.Request[v1.DevPluginRequest]) (*connect.Response[v1.DevPluginResponse], error)
-	// Reload rescans the plugins directory.
-	Reload(context.Context, *connect.Request[v1.ReloadPluginsRequest]) (*connect.Response[v1.ReloadPluginsResponse], error)
 	// Logs returns the tail of a plugin's log (stderr, its log notifications and the
 	// daemon's own lines about it) and the log file's path.
 	Logs(context.Context, *connect.Request[v1.PluginLogsRequest]) (*connect.Response[v1.PluginLogsResponse], error)
@@ -607,8 +397,6 @@ type PluginServiceHandler interface {
 	FollowLogs(context.Context, *connect.Request[v1.FollowPluginLogsRequest], *connect.ServerStream[v1.PluginLogLine]) error
 	// ListSecrets returns the names of a plugin's stored secrets (never their values).
 	ListSecrets(context.Context, *connect.Request[v1.ListPluginSecretsRequest]) (*connect.Response[v1.ListPluginSecretsResponse], error)
-	// DeleteSecret removes one of a plugin's secrets from the Keychain.
-	DeleteSecret(context.Context, *connect.Request[v1.DeletePluginSecretRequest]) (*connect.Response[v1.DeletePluginSecretResponse], error)
 	// WatchSurface holds one surface instance open: the first watcher opens it in the
 	// plugin (surface/open), the last one leaving hides it and, after a grace, closes it.
 	// It sends the instance's state first, then its current view (a cached one paints at
@@ -639,10 +427,6 @@ type PluginServiceHandler interface {
 	// The app tells what went wrong in a page that it shows, for the plugin's log and
 	// SurfaceState.page_errors. Each call replaces the list, and a new document empties it.
 	ReportPageErrors(context.Context, *connect.Request[v1.ReportPageErrorsRequest]) (*connect.Response[v1.ReportPageErrorsResponse], error)
-	// GetSurface opens an instance like WatchSurface, waits up to wait_ms for a view, and
-	// returns it with the actions its page offers (the CLI's plugin surface; agents drive
-	// surfaces with it and Act). The instance stays open for the grace afterwards.
-	GetSurface(context.Context, *connect.Request[v1.GetSurfaceRequest]) (*connect.Response[v1.GetSurfaceResponse], error)
 	// Act forwards one of the page's actions to the plugin as surface/act and returns once
 	// the plugin has answered; its error is the plugin's message (the GUI toasts it).
 	Act(context.Context, *connect.Request[v1.SurfaceActRequest]) (*connect.Response[v1.SurfaceActResponse], error)
@@ -661,20 +445,6 @@ type PluginServiceHandler interface {
 	// by name (the first registry listing a name wins), each with what is installed of it,
 	// and every registry's state. Indexes come from the cache (1 h) unless refresh.
 	Browse(context.Context, *connect.Request[v1.BrowsePluginsRequest]) (*connect.Response[v1.BrowsePluginsResponse], error)
-	// Install installs a plugin from a registry, a GitHub release or a folder (see
-	// InstallPluginRequest.ref): it downloads this platform's tarball, checks its SHA-256,
-	// validates the package and swaps it in for plugins/<name> (the data dir stays). A new
-	// plugin stays disabled until enabled with consent; an enabled one restarts on the new
-	// package and stays enabled. Each step goes out as
-	// PluginEvent.install_progress.
-	Install(context.Context, *connect.Request[v1.InstallPluginRequest]) (*connect.Response[v1.InstallPluginResponse], error)
-	// Update installs the newer versions the registries list, of one plugin or of every
-	// plugin with one; check only lists them. Nothing is ever updated unasked.
-	Update(context.Context, *connect.Request[v1.UpdatePluginsRequest]) (*connect.Response[v1.UpdatePluginsResponse], error)
-	// Uninstall disables a plugin, stops it and removes its package (a dev link only, never
-	// the folder it points at). purge also deletes its data dir, secrets, logs and the
-	// consent given.
-	Uninstall(context.Context, *connect.Request[v1.UninstallPluginRequest]) (*connect.Response[v1.UninstallPluginResponse], error)
 	// PageCredential checks one key or saves a value from the native editor.
 	PageCredential(context.Context, *connect.Request[v1.PageCredentialRequest]) (*connect.Response[v1.PageCredentialResponse], error)
 	// ProxyFetch is PageService.ProxyFetch for a mounted plugin page (the page SDK's
@@ -696,42 +466,6 @@ func NewPluginServiceHandler(svc PluginServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(pluginServiceMethods.ByName("List")),
 		connect.WithHandlerOptions(opts...),
 	)
-	pluginServiceEnableHandler := connect.NewUnaryHandler(
-		PluginServiceEnableProcedure,
-		svc.Enable,
-		connect.WithSchema(pluginServiceMethods.ByName("Enable")),
-		connect.WithHandlerOptions(opts...),
-	)
-	pluginServiceDisableHandler := connect.NewUnaryHandler(
-		PluginServiceDisableProcedure,
-		svc.Disable,
-		connect.WithSchema(pluginServiceMethods.ByName("Disable")),
-		connect.WithHandlerOptions(opts...),
-	)
-	pluginServiceRestartHandler := connect.NewUnaryHandler(
-		PluginServiceRestartProcedure,
-		svc.Restart,
-		connect.WithSchema(pluginServiceMethods.ByName("Restart")),
-		connect.WithHandlerOptions(opts...),
-	)
-	pluginServiceSetSkillHandler := connect.NewUnaryHandler(
-		PluginServiceSetSkillProcedure,
-		svc.SetSkill,
-		connect.WithSchema(pluginServiceMethods.ByName("SetSkill")),
-		connect.WithHandlerOptions(opts...),
-	)
-	pluginServiceDevHandler := connect.NewUnaryHandler(
-		PluginServiceDevProcedure,
-		svc.Dev,
-		connect.WithSchema(pluginServiceMethods.ByName("Dev")),
-		connect.WithHandlerOptions(opts...),
-	)
-	pluginServiceReloadHandler := connect.NewUnaryHandler(
-		PluginServiceReloadProcedure,
-		svc.Reload,
-		connect.WithSchema(pluginServiceMethods.ByName("Reload")),
-		connect.WithHandlerOptions(opts...),
-	)
 	pluginServiceLogsHandler := connect.NewUnaryHandler(
 		PluginServiceLogsProcedure,
 		svc.Logs,
@@ -748,12 +482,6 @@ func NewPluginServiceHandler(svc PluginServiceHandler, opts ...connect.HandlerOp
 		PluginServiceListSecretsProcedure,
 		svc.ListSecrets,
 		connect.WithSchema(pluginServiceMethods.ByName("ListSecrets")),
-		connect.WithHandlerOptions(opts...),
-	)
-	pluginServiceDeleteSecretHandler := connect.NewUnaryHandler(
-		PluginServiceDeleteSecretProcedure,
-		svc.DeleteSecret,
-		connect.WithSchema(pluginServiceMethods.ByName("DeleteSecret")),
 		connect.WithHandlerOptions(opts...),
 	)
 	pluginServiceWatchSurfaceHandler := connect.NewServerStreamHandler(
@@ -804,12 +532,6 @@ func NewPluginServiceHandler(svc PluginServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(pluginServiceMethods.ByName("ReportPageErrors")),
 		connect.WithHandlerOptions(opts...),
 	)
-	pluginServiceGetSurfaceHandler := connect.NewUnaryHandler(
-		PluginServiceGetSurfaceProcedure,
-		svc.GetSurface,
-		connect.WithSchema(pluginServiceMethods.ByName("GetSurface")),
-		connect.WithHandlerOptions(opts...),
-	)
 	pluginServiceActHandler := connect.NewUnaryHandler(
 		PluginServiceActProcedure,
 		svc.Act,
@@ -834,24 +556,6 @@ func NewPluginServiceHandler(svc PluginServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(pluginServiceMethods.ByName("Browse")),
 		connect.WithHandlerOptions(opts...),
 	)
-	pluginServiceInstallHandler := connect.NewUnaryHandler(
-		PluginServiceInstallProcedure,
-		svc.Install,
-		connect.WithSchema(pluginServiceMethods.ByName("Install")),
-		connect.WithHandlerOptions(opts...),
-	)
-	pluginServiceUpdateHandler := connect.NewUnaryHandler(
-		PluginServiceUpdateProcedure,
-		svc.Update,
-		connect.WithSchema(pluginServiceMethods.ByName("Update")),
-		connect.WithHandlerOptions(opts...),
-	)
-	pluginServiceUninstallHandler := connect.NewUnaryHandler(
-		PluginServiceUninstallProcedure,
-		svc.Uninstall,
-		connect.WithSchema(pluginServiceMethods.ByName("Uninstall")),
-		connect.WithHandlerOptions(opts...),
-	)
 	pluginServicePageCredentialHandler := connect.NewUnaryHandler(
 		PluginServicePageCredentialProcedure,
 		svc.PageCredential,
@@ -868,26 +572,12 @@ func NewPluginServiceHandler(svc PluginServiceHandler, opts ...connect.HandlerOp
 		switch r.URL.Path {
 		case PluginServiceListProcedure:
 			pluginServiceListHandler.ServeHTTP(w, r)
-		case PluginServiceEnableProcedure:
-			pluginServiceEnableHandler.ServeHTTP(w, r)
-		case PluginServiceDisableProcedure:
-			pluginServiceDisableHandler.ServeHTTP(w, r)
-		case PluginServiceRestartProcedure:
-			pluginServiceRestartHandler.ServeHTTP(w, r)
-		case PluginServiceSetSkillProcedure:
-			pluginServiceSetSkillHandler.ServeHTTP(w, r)
-		case PluginServiceDevProcedure:
-			pluginServiceDevHandler.ServeHTTP(w, r)
-		case PluginServiceReloadProcedure:
-			pluginServiceReloadHandler.ServeHTTP(w, r)
 		case PluginServiceLogsProcedure:
 			pluginServiceLogsHandler.ServeHTTP(w, r)
 		case PluginServiceFollowLogsProcedure:
 			pluginServiceFollowLogsHandler.ServeHTTP(w, r)
 		case PluginServiceListSecretsProcedure:
 			pluginServiceListSecretsHandler.ServeHTTP(w, r)
-		case PluginServiceDeleteSecretProcedure:
-			pluginServiceDeleteSecretHandler.ServeHTTP(w, r)
 		case PluginServiceWatchSurfaceProcedure:
 			pluginServiceWatchSurfaceHandler.ServeHTTP(w, r)
 		case PluginServiceRequestPageBackendProcedure:
@@ -904,8 +594,6 @@ func NewPluginServiceHandler(svc PluginServiceHandler, opts ...connect.HandlerOp
 			pluginServicePagePreferencesHandler.ServeHTTP(w, r)
 		case PluginServiceReportPageErrorsProcedure:
 			pluginServiceReportPageErrorsHandler.ServeHTTP(w, r)
-		case PluginServiceGetSurfaceProcedure:
-			pluginServiceGetSurfaceHandler.ServeHTTP(w, r)
 		case PluginServiceActProcedure:
 			pluginServiceActHandler.ServeHTTP(w, r)
 		case PluginServiceShotSurfaceProcedure:
@@ -914,12 +602,6 @@ func NewPluginServiceHandler(svc PluginServiceHandler, opts ...connect.HandlerOp
 			pluginServiceEnvironmentHandler.ServeHTTP(w, r)
 		case PluginServiceBrowseProcedure:
 			pluginServiceBrowseHandler.ServeHTTP(w, r)
-		case PluginServiceInstallProcedure:
-			pluginServiceInstallHandler.ServeHTTP(w, r)
-		case PluginServiceUpdateProcedure:
-			pluginServiceUpdateHandler.ServeHTTP(w, r)
-		case PluginServiceUninstallProcedure:
-			pluginServiceUninstallHandler.ServeHTTP(w, r)
 		case PluginServicePageCredentialProcedure:
 			pluginServicePageCredentialHandler.ServeHTTP(w, r)
 		case PluginServiceProxyFetchProcedure:
@@ -937,30 +619,6 @@ func (UnimplementedPluginServiceHandler) List(context.Context, *connect.Request[
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PluginService.List is not implemented"))
 }
 
-func (UnimplementedPluginServiceHandler) Enable(context.Context, *connect.Request[v1.EnablePluginRequest]) (*connect.Response[v1.EnablePluginResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PluginService.Enable is not implemented"))
-}
-
-func (UnimplementedPluginServiceHandler) Disable(context.Context, *connect.Request[v1.DisablePluginRequest]) (*connect.Response[v1.DisablePluginResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PluginService.Disable is not implemented"))
-}
-
-func (UnimplementedPluginServiceHandler) Restart(context.Context, *connect.Request[v1.RestartPluginRequest]) (*connect.Response[v1.RestartPluginResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PluginService.Restart is not implemented"))
-}
-
-func (UnimplementedPluginServiceHandler) SetSkill(context.Context, *connect.Request[v1.SetPluginSkillRequest]) (*connect.Response[v1.SetPluginSkillResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PluginService.SetSkill is not implemented"))
-}
-
-func (UnimplementedPluginServiceHandler) Dev(context.Context, *connect.Request[v1.DevPluginRequest]) (*connect.Response[v1.DevPluginResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PluginService.Dev is not implemented"))
-}
-
-func (UnimplementedPluginServiceHandler) Reload(context.Context, *connect.Request[v1.ReloadPluginsRequest]) (*connect.Response[v1.ReloadPluginsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PluginService.Reload is not implemented"))
-}
-
 func (UnimplementedPluginServiceHandler) Logs(context.Context, *connect.Request[v1.PluginLogsRequest]) (*connect.Response[v1.PluginLogsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PluginService.Logs is not implemented"))
 }
@@ -971,10 +629,6 @@ func (UnimplementedPluginServiceHandler) FollowLogs(context.Context, *connect.Re
 
 func (UnimplementedPluginServiceHandler) ListSecrets(context.Context, *connect.Request[v1.ListPluginSecretsRequest]) (*connect.Response[v1.ListPluginSecretsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PluginService.ListSecrets is not implemented"))
-}
-
-func (UnimplementedPluginServiceHandler) DeleteSecret(context.Context, *connect.Request[v1.DeletePluginSecretRequest]) (*connect.Response[v1.DeletePluginSecretResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PluginService.DeleteSecret is not implemented"))
 }
 
 func (UnimplementedPluginServiceHandler) WatchSurface(context.Context, *connect.Request[v1.WatchSurfaceRequest], *connect.ServerStream[v1.SurfaceUpdate]) error {
@@ -1009,10 +663,6 @@ func (UnimplementedPluginServiceHandler) ReportPageErrors(context.Context, *conn
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PluginService.ReportPageErrors is not implemented"))
 }
 
-func (UnimplementedPluginServiceHandler) GetSurface(context.Context, *connect.Request[v1.GetSurfaceRequest]) (*connect.Response[v1.GetSurfaceResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PluginService.GetSurface is not implemented"))
-}
-
 func (UnimplementedPluginServiceHandler) Act(context.Context, *connect.Request[v1.SurfaceActRequest]) (*connect.Response[v1.SurfaceActResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PluginService.Act is not implemented"))
 }
@@ -1027,18 +677,6 @@ func (UnimplementedPluginServiceHandler) Environment(context.Context, *connect.R
 
 func (UnimplementedPluginServiceHandler) Browse(context.Context, *connect.Request[v1.BrowsePluginsRequest]) (*connect.Response[v1.BrowsePluginsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PluginService.Browse is not implemented"))
-}
-
-func (UnimplementedPluginServiceHandler) Install(context.Context, *connect.Request[v1.InstallPluginRequest]) (*connect.Response[v1.InstallPluginResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PluginService.Install is not implemented"))
-}
-
-func (UnimplementedPluginServiceHandler) Update(context.Context, *connect.Request[v1.UpdatePluginsRequest]) (*connect.Response[v1.UpdatePluginsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PluginService.Update is not implemented"))
-}
-
-func (UnimplementedPluginServiceHandler) Uninstall(context.Context, *connect.Request[v1.UninstallPluginRequest]) (*connect.Response[v1.UninstallPluginResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PluginService.Uninstall is not implemented"))
 }
 
 func (UnimplementedPluginServiceHandler) PageCredential(context.Context, *connect.Request[v1.PageCredentialRequest]) (*connect.Response[v1.PageCredentialResponse], error) {

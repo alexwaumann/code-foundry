@@ -16,21 +16,31 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
-	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/shot"
 )
 
-// PluginSurfaceBackend is the slice of PluginService plugin.surface and plugin.act
-// need, in generated Connect signatures (see TerminalBackend).
-type PluginSurfaceBackend interface {
-	GetSurface(context.Context, *connect.Request[v1.GetSurfaceRequest]) (*connect.Response[v1.GetSurfaceResponse], error)
-	Act(context.Context, *connect.Request[v1.SurfaceActRequest]) (*connect.Response[v1.SurfaceActResponse], error)
+// GetSurfaceParams is what Plugin.GetSurface takes.
+type GetSurfaceParams struct {
+	Ref *v1.SurfaceRef
+	// How long to wait for the first view (0: 10 s).
+	WaitMS int
+	// After the first view, wait until no new view has arrived for this long and return
+	// the last one (0: return the first; at most 30 s, and the whole settle at most 30 s).
+	SettleMS int
 }
 
-var (
-	_ PluginSurfaceBackend = codefoundryv1connect.PluginServiceHandler(nil)
-	_ PluginSurfaceBackend = codefoundryv1connect.PluginServiceClient(nil)
-)
+// GetSurfaceResult is what Plugin.GetSurface gives.
+type GetSurfaceResult struct {
+	State *v1.SurfaceState
+	// Unset when no view arrived in time.
+	View *v1.SurfaceView
+}
+
+// PluginSurfaceBackend is what plugin.surface and plugin.act need of internal/api's Plugin.
+type PluginSurfaceBackend interface {
+	GetSurface(context.Context, GetSurfaceParams) (*GetSurfaceResult, error)
+	Act(context.Context, *connect.Request[v1.SurfaceActRequest]) (*connect.Response[v1.SurfaceActResponse], error)
+}
 
 // UiContextToProto is c as the wire's UiContext.
 func UiContextToProto(c Context) *v1.UiContext {
@@ -154,7 +164,7 @@ func settleOf(a Args) (time.Duration, error) {
 // RegisterPluginSurface registers plugin.surface and plugin.act: a plugin surface
 // without the GUI, for debugging and for agents.
 func RegisterPluginSurface(r *Registry, b PluginSurfaceBackend) error {
-	return r.RegisterAll(
+	return r.RegisterAll(needs(b,
 		pluginOpen(b),
 		Command{
 			Name:      "plugin.surface",
@@ -197,15 +207,15 @@ func RegisterPluginSurface(r *Registry, b PluginSurfaceBackend) error {
 				if err != nil {
 					return Result{}, err
 				}
-				res, err := b.GetSurface(ctx, connect.NewRequest(&v1.GetSurfaceRequest{Ref: ref, SettleMs: int32(settle.Milliseconds())}))
+				res, err := b.GetSurface(ctx, GetSurfaceParams{Ref: ref, SettleMS: int(settle.Milliseconds())})
 				if err != nil {
 					return Result{}, err
 				}
 				if a.Bool("watch") {
 					// The CLI streams PluginService.WatchSurface itself.
-					return Result{JSON: SurfaceOf(res.Msg, true)}, nil
+					return Result{JSON: SurfaceOf(res, true)}, nil
 				}
-				return Result{Message: FormatSurface(res.Msg), JSON: SurfaceOf(res.Msg, true)}, nil
+				return Result{Message: FormatSurface(res), JSON: SurfaceOf(res, true)}, nil
 			},
 		},
 		Command{
@@ -242,7 +252,7 @@ func RegisterPluginSurface(r *Registry, b PluginSurfaceBackend) error {
 				return pluginAct(ctx, b, uctx, a)
 			},
 		},
-	)
+	)...)
 }
 
 // shotSizeOK refuses a --width or --height out of bounds (both have defaults) before
@@ -301,13 +311,13 @@ func pluginAct(ctx context.Context, b PluginSurfaceBackend, uctx Context, a Args
 		return Result{}, err
 	}
 	// Open the instance (it stays open for the grace) and act on the view it has.
-	got, err := b.GetSurface(ctx, connect.NewRequest(&v1.GetSurfaceRequest{Ref: ref}))
+	got, err := b.GetSurface(ctx, GetSurfaceParams{Ref: ref})
 	if err != nil {
 		return Result{}, err
 	}
-	view := got.Msg.GetView()
+	view := got.View
 	if view == nil {
-		return Result{}, fmt.Errorf("%s %s sent no view yet (%s)", a.String("name"), a.String("surface"), surfaceStateWords(got.Msg.GetState()))
+		return Result{}, fmt.Errorf("%s %s sent no view yet (%s)", a.String("name"), a.String("surface"), surfaceStateWords(got.State))
 	}
 	req := &v1.SurfaceActRequest{Ref: ref, Instance: view.GetInstance(), Version: cmp.Or(uint64(max(a.Int("version"), 0)), view.GetVersion()),
 		Action: key, Context: ref.Context}
@@ -330,21 +340,21 @@ func pluginAct(ctx context.Context, b PluginSurfaceBackend, uctx Context, a Args
 		return Result{}, err
 	}
 	// The view acted on, until the one after it is read.
-	out := SurfaceOf(got.Msg, false)
+	out := SurfaceOf(got, false)
 	out.Version, out.Acted = res.Msg.GetVersion(), key
 	msg := fmt.Sprintf("acted on %s (view version %d)", key, res.Msg.GetVersion())
 	if a.Bool("quiet") {
 		return Result{Message: msg, JSON: out}, nil
 	}
-	after, err := b.GetSurface(ctx, connect.NewRequest(&v1.GetSurfaceRequest{
-		Ref: &v1.SurfaceRef{Instance: req.GetInstance()}, SettleMs: int32(settle.Milliseconds()),
-	}))
+	after, err := b.GetSurface(ctx, GetSurfaceParams{
+		Ref: &v1.SurfaceRef{Instance: req.GetInstance()}, SettleMS: int(settle.Milliseconds()),
+	})
 	if err != nil {
 		return Result{Message: msg + "\n(the view after it: " + err.Error() + ")", JSON: out}, nil
 	}
-	out = SurfaceOf(after.Msg, true)
+	out = SurfaceOf(after, true)
 	out.Acted = key
-	return Result{Message: msg + "\n" + FormatSurface(after.Msg), JSON: out}, nil
+	return Result{Message: msg + "\n" + FormatSurface(after), JSON: out}, nil
 }
 
 // surfaceStateWords is a surface's state in words.
@@ -374,14 +384,14 @@ func pageErrorLines(s *v1.SurfaceState) []string {
 
 // FormatSurface is plugin.surface's output: the instance, its state, what its page did not
 // catch, and what the page is given (indented JSON).
-func FormatSurface(res *v1.GetSurfaceResponse) string {
+func FormatSurface(res *GetSurfaceResult) string {
 	var sb strings.Builder
-	st := res.GetState()
+	st := res.State
 	fmt.Fprintf(&sb, "instance %s: %s\n", st.GetInstance(), surfaceStateWords(st))
 	for _, e := range pageErrorLines(st) {
 		sb.WriteString(e + "\n")
 	}
-	v := res.GetView()
+	v := res.View
 	if v == nil {
 		sb.WriteString("(no view yet)")
 		return sb.String()

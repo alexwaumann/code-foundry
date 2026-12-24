@@ -12,7 +12,6 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
-	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
@@ -22,26 +21,39 @@ import (
 // palette: the others take a question or an opaque id, and the dialog offers them on its
 // rows.
 
-// SearchServiceBackend is the slice of SearchService the search.* commands need, in
-// generated Connect signatures (see TerminalBackend for why).
+// ReportSearchHitParams is what Search.Report takes.
+type ReportSearchHitParams struct {
+	SearchID string
+	ThreadID string
+	// The message: its item id, or its ordinal as thread search and thread read print it
+	// ("#12" or "12").
+	Item  string
+	Quote string
+	Why   string
+}
+
+// ReportSearchHitResult is what Search.Report gives.
+type ReportSearchHitResult struct {
+	Hit *v1.AgentSearchHit
+	// How many more hits the run may report.
+	Left int
+	// The quote read longer than the limit, so the hit keeps its start, cut at a word.
+	QuoteTrimmed bool
+}
+
+// SearchServiceBackend is what the search.* commands need of internal/api's Search.
 type SearchServiceBackend interface {
 	StartAgent(context.Context, *connect.Request[v1.StartAgentSearchRequest]) (*connect.Response[v1.StartAgentSearchResponse], error)
 	Stop(context.Context, *connect.Request[v1.StopSearchRequest]) (*connect.Response[v1.StopSearchResponse], error)
-	ListRecent(context.Context, *connect.Request[v1.ListRecentSearchesRequest]) (*connect.Response[v1.ListRecentSearchesResponse], error)
 	Get(context.Context, *connect.Request[v1.GetSearchRequest]) (*connect.Response[v1.GetSearchResponse], error)
-	OpenHit(context.Context, *connect.Request[v1.OpenSearchHitRequest]) (*connect.Response[v1.OpenSearchHitResponse], error)
-	MarkSeen(context.Context, *connect.Request[v1.MarkSearchSeenRequest]) (*connect.Response[v1.MarkSearchSeenResponse], error)
-	RecordFind(context.Context, *connect.Request[v1.RecordFindSearchRequest]) (*connect.Response[v1.RecordFindSearchResponse], error)
-	Forget(context.Context, *connect.Request[v1.ForgetSearchRequest]) (*connect.Response[v1.ForgetSearchResponse], error)
-	Clear(context.Context, *connect.Request[v1.ClearSearchesRequest]) (*connect.Response[v1.ClearSearchesResponse], error)
-	Promote(context.Context, *connect.Request[v1.PromoteSearchRequest]) (*connect.Response[v1.PromoteSearchResponse], error)
-	Report(context.Context, *connect.Request[v1.ReportSearchHitRequest]) (*connect.Response[v1.ReportSearchHitResponse], error)
+	OpenHit(ctx context.Context, id string, n int) (*v1.SearchEntry, error)
+	MarkSeen(ctx context.Context, id string) (*v1.SearchEntry, error)
+	RecordFind(ctx context.Context, query string, hits int) (*v1.SearchEntry, error)
+	Forget(ctx context.Context, id string) error
+	Clear(context.Context) (int, error)
+	Promote(ctx context.Context, id string) (string, error)
+	Report(context.Context, ReportSearchHitParams) (*ReportSearchHitResult, error)
 }
-
-var (
-	_ SearchServiceBackend = codefoundryv1connect.SearchServiceHandler(nil)
-	_ SearchServiceBackend = codefoundryv1connect.SearchServiceClient(nil)
-)
 
 // SearchDeps are the search.* commands' dependencies. Nil Search makes them fail with
 // Unimplemented.
@@ -61,9 +73,6 @@ const searchQuoteRange = "12 to 300"
 // RegisterSearch registers the search.* commands.
 func RegisterSearch(r *Registry, d SearchDeps) error {
 	b := d.Search
-	if b == nil {
-		b = codefoundryv1connect.UnimplementedSearchServiceHandler{}
-	}
 	idArg := ArgSpec{Name: "id", Type: String, Required: true, Positional: true, Description: "The search's id (q-…; search.recent lists them)"}
 	// entry is res, of a change to a search, with the search as search.get gives it.
 	entry := func(ctx context.Context, c Context, res Result, id string) (Result, error) {
@@ -72,7 +81,7 @@ func RegisterSearch(r *Registry, d SearchDeps) error {
 	entryResult := func(ctx context.Context, c Context, e *v1.SearchEntry) (Result, error) {
 		return entry(ctx, c, Result{Message: FormatSearchEntry(publicrecord.SearchEntry(e), time.Now())}, e.GetId())
 	}
-	return r.RegisterAll(
+	return r.RegisterAll(needs(b,
 		Command{
 			Name:      "search.agent",
 			JSON:      searchEntryJSON,
@@ -163,11 +172,11 @@ func RegisterSearch(r *Registry, d SearchDeps) error {
 			NoKeybinding: true,
 			Args:         []ArgSpec{idArg, {Name: "hit", Type: Int, Required: true, Description: "The hit's number ([n])"}},
 			Run: func(ctx context.Context, c Context, a Args) (Result, error) {
-				res, err := b.OpenHit(ctx, connect.NewRequest(&v1.OpenSearchHitRequest{Id: a.String("id"), N: int32(a.Int("hit"))}))
+				res, err := b.OpenHit(ctx, a.String("id"), a.Int("hit"))
 				if err != nil {
 					return Result{}, err
 				}
-				return entry(ctx, c, Result{Message: fmt.Sprintf("hit [%d] of %s opened", a.Int("hit"), a.String("id"))}, res.Msg.GetEntry().GetId())
+				return entry(ctx, c, Result{Message: fmt.Sprintf("hit [%d] of %s opened", a.Int("hit"), a.String("id"))}, res.GetId())
 			},
 		},
 		Command{
@@ -181,11 +190,11 @@ func RegisterSearch(r *Registry, d SearchDeps) error {
 			NoKeybinding: true,
 			Args:         []ArgSpec{idArg},
 			Run: func(ctx context.Context, c Context, a Args) (Result, error) {
-				res, err := b.MarkSeen(ctx, connect.NewRequest(&v1.MarkSearchSeenRequest{Id: a.String("id")}))
+				res, err := b.MarkSeen(ctx, a.String("id"))
 				if err != nil {
 					return Result{}, err
 				}
-				return entry(ctx, c, Result{Message: a.String("id") + " seen"}, res.Msg.GetEntry().GetId())
+				return entry(ctx, c, Result{Message: a.String("id") + " seen"}, res.GetId())
 			},
 		},
 		Command{
@@ -202,11 +211,11 @@ func RegisterSearch(r *Registry, d SearchDeps) error {
 				{Name: "hits", Type: Int, Description: "How many results it found (thread names and message hits), shown in Recent searches"},
 			},
 			Run: func(ctx context.Context, c Context, a Args) (Result, error) {
-				res, err := b.RecordFind(ctx, connect.NewRequest(&v1.RecordFindSearchRequest{Query: a.String("query"), Hits: int32(a.Int("hits"))}))
+				res, err := b.RecordFind(ctx, a.String("query"), a.Int("hits"))
 				if err != nil {
 					return Result{}, err
 				}
-				return entry(ctx, c, Result{Message: "recorded " + res.Msg.GetEntry().GetId()}, res.Msg.GetEntry().GetId())
+				return entry(ctx, c, Result{Message: "recorded " + res.GetId()}, res.GetId())
 			},
 		},
 		Command{
@@ -219,7 +228,7 @@ func RegisterSearch(r *Registry, d SearchDeps) error {
 			NoKeybinding: true,
 			Args:         []ArgSpec{idArg},
 			Run: func(ctx context.Context, c Context, a Args) (Result, error) {
-				if _, err := b.Forget(ctx, connect.NewRequest(&v1.ForgetSearchRequest{Id: a.String("id")})); err != nil {
+				if err := b.Forget(ctx, a.String("id")); err != nil {
 					return Result{}, err
 				}
 				return Result{Message: "forgot " + a.String("id")}, nil
@@ -235,11 +244,11 @@ func RegisterSearch(r *Registry, d SearchDeps) error {
 			Confirm:      "Clear the search history? Every agent search's transcript is deleted too.",
 			ConfirmLabel: "Clear history",
 			Run: func(ctx context.Context, c Context, _ Args) (Result, error) {
-				res, err := b.Clear(ctx, connect.NewRequest(&v1.ClearSearchesRequest{}))
+				res, err := b.Clear(ctx)
 				if err != nil {
 					return Result{}, err
 				}
-				return Result{Message: "forgot " + searchesWord(int(res.Msg.GetRemoved())), JSON: SearchCleared{Removed: int(res.Msg.GetRemoved())}}, nil
+				return Result{Message: "forgot " + searchesWord(res), JSON: SearchCleared{Removed: res}}, nil
 			},
 		},
 		Command{
@@ -253,11 +262,11 @@ func RegisterSearch(r *Registry, d SearchDeps) error {
 			NoKeybinding: true,
 			Args:         []ArgSpec{idArg},
 			Run: func(ctx context.Context, c Context, a Args) (Result, error) {
-				res, err := b.Promote(ctx, connect.NewRequest(&v1.PromoteSearchRequest{Id: a.String("id")}))
+				res, err := b.Promote(ctx, a.String("id"))
 				if err != nil {
 					return Result{}, err
 				}
-				return Result{Message: "continued as thread " + res.Msg.GetThreadId(), JSON: SearchPromoted{ThreadID: res.Msg.GetThreadId()}}, nil
+				return Result{Message: "continued as thread " + res, JSON: SearchPromoted{ThreadID: res}}, nil
 			},
 		},
 		Command{
@@ -278,23 +287,23 @@ func RegisterSearch(r *Registry, d SearchDeps) error {
 				{Name: "why", Type: String, Required: true, Description: "One short line: why it answers the question"},
 			},
 			Run: func(ctx context.Context, c Context, a Args) (Result, error) {
-				res, err := b.Report(ctx, connect.NewRequest(&v1.ReportSearchHitRequest{SearchId: a.String("search"), ThreadId: a.String("thread"),
-					Item: a.String("item"), Quote: a.String("quote"), Why: a.String("why")}))
+				res, err := b.Report(ctx, ReportSearchHitParams{SearchID: a.String("search"), ThreadID: a.String("thread"),
+					Item: a.String("item"), Quote: a.String("quote"), Why: a.String("why")})
 				if err != nil {
 					return Result{}, err
 				}
-				h := res.Msg.GetHit()
+				h := res.Hit
 				msg := fmt.Sprintf("hit [%d] accepted: #%d of %s", h.GetN(), h.GetOrdinal(), cmpName(h.GetThreadName(), h.GetThreadId()))
-				if res.Msg.GetQuoteTrimmed() {
+				if res.QuoteTrimmed {
 					// Not refused: the hit keeps the quote's start (thread.MaxQuoteRunes, as it reads).
 					msg += fmt.Sprintf("; the quote was too long, so it was trimmed at a word to its first %d characters: %q", utf8.RuneCountInString(h.GetQuote()), h.GetQuote())
 				}
-				if res.Msg.GetLeft() == 0 {
+				if res.Left == 0 {
 					msg += "; that was the last one a search keeps: write your answer now"
 				} else {
-					msg += fmt.Sprintf("; %d more allowed", res.Msg.GetLeft())
+					msg += fmt.Sprintf("; %d more allowed", res.Left)
 				}
-				out := SearchReported{QuoteTrimmed: res.Msg.GetQuoteTrimmed(), Left: int(res.Msg.GetLeft())}
+				out := SearchReported{QuoteTrimmed: res.QuoteTrimmed, Left: res.Left}
 				// The hit as search.get has it.
 				e, ok, err := readAs[pageapi.SearchEntry](ctx, r, c, "search.get", map[string]any{"id": a.String("search")})
 				if err != nil {
@@ -309,7 +318,7 @@ func RegisterSearch(r *Registry, d SearchDeps) error {
 				return Result{Message: msg, JSON: out}, nil
 			},
 		},
-	)
+	)...)
 }
 
 // searchEntryJSON is the JSON of a command that prints a search: the search as search.get gives it.

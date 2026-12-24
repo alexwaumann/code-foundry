@@ -174,7 +174,7 @@ func TestTerminalResetShowsItsCommandLine(t *testing.T) {
 			if _, err := reg.Invoke(context.Background(), tt.uctx, "terminal.reset", map[string]string{"id": "t-old"}, command.Confirmed(true)); err != nil {
 				t.Fatal(err)
 			}
-			if c := creates(term.Requests()); len(c) != 1 || !slices.Equal(c[0].GetArgv(), tt.argv) {
+			if c := creates(term.Requests()); len(c) != 1 || !slices.Equal(c[0].Argv, tt.argv) {
 				t.Errorf("created %v; want the old argv once allowed", c)
 			}
 		})

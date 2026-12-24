@@ -3,6 +3,7 @@ package command_test
 import (
 	"context"
 	"errors"
+	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
 	"slices"
 	"testing"
 
@@ -32,7 +33,7 @@ func TestThreadProjectSet(t *testing.T) {
 		current   *v1.Thread
 		checkouts *v1.ThreadCheckoutsResponse
 		wantMsg   string
-		wantReq   proto.Message
+		wantReq   any
 		wantErr   error
 		wantAsk   string
 		yes       bool
@@ -84,7 +85,7 @@ func TestThreadProjectSet(t *testing.T) {
 			if res.Message != tt.wantMsg {
 				t.Errorf("message = %q, want %q", res.Message, tt.wantMsg)
 			}
-			if i := slices.IndexFunc(b.Requests(), func(m proto.Message) bool { return proto.Equal(m, tt.wantReq) }); i < 0 {
+			if i := slices.IndexFunc(b.Requests(), func(m any) bool { return commandtest.Equal(m, tt.wantReq) }); i < 0 {
 				t.Errorf("requests = %v, want %v among them", b.Requests(), tt.wantReq)
 			}
 		})

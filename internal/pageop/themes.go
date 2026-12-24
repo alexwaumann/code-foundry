@@ -6,9 +6,6 @@ import (
 	"slices"
 	"strings"
 
-	"connectrpc.com/connect"
-
-	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/settings"
 	"github.com/alexwaumann/code-foundry/internal/store/usertheme"
@@ -93,8 +90,8 @@ func (d Deps) themesChanged() []plugin.Change {
 
 // themeSettings are the settings' values.
 func (d Deps) themeSettings(ctx context.Context) (map[string]string, error) {
-	res, err := answer(d.Settings.Get(ctx, connect.NewRequest(&v1.GetSettingsRequest{})))
-	return res.GetSettings().GetValues(), err
+	res, err := plain(d.Settings.Get(ctx))
+	return res.GetValues(), err
 }
 
 // themeRecord is a theme as every read gives it.

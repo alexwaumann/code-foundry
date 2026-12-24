@@ -3,11 +3,10 @@ package command_test
 import (
 	"context"
 	"errors"
+	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
 	"slices"
 	"strings"
 	"testing"
-
-	"google.golang.org/protobuf/proto"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
@@ -22,15 +21,15 @@ func TestThreadReseedCommand(t *testing.T) {
 		current  *v1.Thread
 		wantErr  error
 		wantMsg  string
-		wantReqs []proto.Message
+		wantReqs []any
 	}{
 		{name: "a stopped thread", args: map[string]string{"id": "s-1", "system-prompt": "You are Ember.", "add-dir": "/m\n\n /n ", "prefix": "MEMORY"},
 			current:  &v1.Thread{Name: "Ember", State: disconnected, Epoch: 2},
 			wantMsg:  "reseeded thread Ember (s-1) (epoch 3); the next message starts the new session",
-			wantReqs: []proto.Message{&v1.ReseedThreadRequest{Id: "s-1", SystemPromptAppend: "You are Ember.", AddDirs: []string{"/m", "/n"}, Prefix: "MEMORY"}}},
+			wantReqs: []any{&v1.ReseedThreadRequest{Id: "s-1", SystemPromptAppend: "You are Ember.", AddDirs: []string{"/m", "/n"}, Prefix: "MEMORY"}}},
 		{name: "an idle thread stops", ctx: command.Context{ActiveThreadID: "s-c"}, current: &v1.Thread{State: connected, Status: v1.ThreadStatus_THREAD_STATUS_IDLE},
 			wantMsg:  "reseeded thread s-c (epoch 2); stopped Claude; the next message starts the new session",
-			wantReqs: []proto.Message{&v1.ReseedThreadRequest{Id: "s-c"}}},
+			wantReqs: []any{&v1.ReseedThreadRequest{Id: "s-c"}}},
 		{name: "a busy thread waits", args: map[string]string{"id": "s-1"}, current: &v1.Thread{State: connected, Status: v1.ThreadStatus_THREAD_STATUS_BUSY},
 			wantMsg: "reseeded thread s-1 (epoch 2); Claude stops when its turn ends; the next message starts the new session"},
 		{name: "a relative add-dir", args: map[string]string{"id": "s-1", "add-dir": "rel/dir"}, wantErr: command.ErrInvalidArgs},
@@ -53,7 +52,7 @@ func TestThreadReseedCommand(t *testing.T) {
 			if res.Message != tt.wantMsg {
 				t.Errorf("message = %q, want %q", res.Message, tt.wantMsg)
 			}
-			if tt.wantReqs != nil && !slices.EqualFunc(b.Requests(), tt.wantReqs, proto.Equal) {
+			if tt.wantReqs != nil && !slices.EqualFunc(b.Requests(), tt.wantReqs, commandtest.Equal) {
 				t.Errorf("requests = %v, want %v", b.Requests(), tt.wantReqs)
 			}
 		})

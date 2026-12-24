@@ -1,18 +1,14 @@
 package pageop_test
 
 import (
-	"context"
 	"fmt"
 	"strings"
 	"testing"
 	"time"
 
-	"connectrpc.com/connect"
-
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
-	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/api"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/store/notification"
@@ -21,12 +17,10 @@ import (
 )
 
 // bell is a notification service with one that is open and three that closed.
-type bell struct {
-	codefoundryv1connect.UnimplementedNotificationServiceHandler
-}
+type bell struct{}
 
-func (bell) List(_ context.Context, r *connect.Request[v1.ListNotificationsRequest]) (*connect.Response[v1.ListNotificationsResponse], error) {
-	out := &v1.ListNotificationsResponse{Snapshot: &v1.NotificationSnapshot{Unseen: 1, Notifications: []*v1.Notification{{
+func (bell) List(includeClosed bool) (open *v1.NotificationSnapshot, closed []*v1.Notification) {
+	open = &v1.NotificationSnapshot{Unseen: 1, Notifications: []*v1.Notification{{
 		Id: "n1", Source: "demo", Key: "k", Title: "Done", Level: v1.NotificationLevel_NOTIFICATION_LEVEL_INFO, Status: v1.NotificationStatus_NOTIFICATION_STATUS_SHOWN,
 		Actions: []*v1.NotificationAction{
 			{Label: "Run", Resolves: true, Kind: &v1.NotificationAction_Command{Command: &v1.NotificationCommandAction{Command: "demo.run", Args: map[string]string{"b": "2", "a": "1"}}}},
@@ -35,16 +29,16 @@ func (bell) List(_ context.Context, r *connect.Request[v1.ListNotificationsReque
 			{Label: "Look", Kind: &v1.NotificationAction_Open{Open: &v1.NotificationOpenAction{Url: "https://example.com"}}},
 			{Label: "Later"},
 		},
-	}}}}
-	if r.Msg.GetIncludeClosed() {
+	}}}
+	if includeClosed {
 		// The latest change first; c2 and c3 changed at the same time.
 		at := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
 		for i, id := range []string{"c1", "c2", "c3"} {
-			out.Closed = append(out.Closed, &v1.Notification{Id: id, Level: v1.NotificationLevel_NOTIFICATION_LEVEL_INFO,
+			closed = append(closed, &v1.Notification{Id: id, Level: v1.NotificationLevel_NOTIFICATION_LEVEL_INFO,
 				Status: v1.NotificationStatus_NOTIFICATION_STATUS_DISMISSED, UpdatedAt: timestamppb.New(at.Add(-time.Duration(min(i, 1)) * time.Minute))})
 		}
 	}
-	return connect.NewResponse(out), nil
+	return open, closed
 }
 
 func TestNotifications(t *testing.T) {

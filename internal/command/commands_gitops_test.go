@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	"connectrpc.com/connect"
-	"google.golang.org/protobuf/proto"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
@@ -202,7 +201,7 @@ func TestGitOpsCommands(t *testing.T) {
 		cmd     string
 		ctx     command.Context
 		args    map[string]string
-		wantReq proto.Message
+		wantReq any
 		wantErr error
 	}{
 		{name: "fetch from context", cmd: "git.fetch", ctx: wt, wantReq: &v1.GitFetchRequest{WorktreePath: "/wt"}},
@@ -250,7 +249,7 @@ func TestGitOpsCommands(t *testing.T) {
 				t.Errorf("message = %q", res.Message)
 			}
 			reqs := be.Requests()
-			if len(reqs) != 1 || !proto.Equal(reqs[0], tt.wantReq) {
+			if len(reqs) != 1 || !commandtest.Equal(reqs[0], tt.wantReq) {
 				t.Errorf("requests = %v, want %v", reqs, tt.wantReq)
 			}
 		})

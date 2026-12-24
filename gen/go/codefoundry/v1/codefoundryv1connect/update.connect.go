@@ -39,13 +39,6 @@ const (
 	UpdateServiceCheckProcedure = "/codefoundry.v1.UpdateService/Check"
 	// UpdateServiceDownloadProcedure is the fully-qualified name of the UpdateService's Download RPC.
 	UpdateServiceDownloadProcedure = "/codefoundry.v1.UpdateService/Download"
-	// UpdateServiceInstallProcedure is the fully-qualified name of the UpdateService's Install RPC.
-	UpdateServiceInstallProcedure = "/codefoundry.v1.UpdateService/Install"
-	// UpdateServiceRelaunchProcedure is the fully-qualified name of the UpdateService's Relaunch RPC.
-	UpdateServiceRelaunchProcedure = "/codefoundry.v1.UpdateService/Relaunch"
-	// UpdateServiceRequestRestartProcedure is the fully-qualified name of the UpdateService's
-	// RequestRestart RPC.
-	UpdateServiceRequestRestartProcedure = "/codefoundry.v1.UpdateService/RequestRestart"
 	// UpdateServiceWatchProcedure is the fully-qualified name of the UpdateService's Watch RPC.
 	UpdateServiceWatchProcedure = "/codefoundry.v1.UpdateService/Watch"
 )
@@ -66,20 +59,6 @@ type UpdateServiceClient interface {
 	// staging directory. FailedPrecondition unless the state after the check is AVAILABLE
 	// or FAILED. (Checks download by themselves; this is the retry after a failure.)
 	Download(context.Context, *connect.Request[v1.DownloadUpdateRequest]) (*connect.Response[v1.DownloadUpdateResponse], error)
-	// Install installs the downloaded version into the app directory and returns when done
-	// (fast: no network) with state INSTALLED, or an error and state FAILED.
-	// FailedPrecondition unless the state is DOWNLOADED. `app.restart` calls it right
-	// before restarting so the daemon and the window change version together; clients
-	// should invoke `app.restart`, not this.
-	Install(context.Context, *connect.Request[v1.InstallUpdateRequest]) (*connect.Response[v1.InstallUpdateResponse], error)
-	// Relaunch asks every connected GUI to relaunch itself (to pick up an installed
-	// update). Moves INSTALLED to RESTART_REQUIRED.
-	Relaunch(context.Context, *connect.Request[v1.RelaunchAppRequest]) (*connect.Response[v1.RelaunchAppResponse], error)
-	// RequestRestart tells every connected GUI that the daemon is about to restart: each
-	// relaunches once its Watch stream ends. It does not restart anything itself and does
-	// not change the status; the `app.restart` command calls it right before stopping the
-	// daemon. Clients wanting a restart invoke `app.restart`, not this.
-	RequestRestart(context.Context, *connect.Request[v1.RequestRestartRequest]) (*connect.Response[v1.RequestRestartResponse], error)
 	// Watch streams the status on connect and on every change, plus relaunch and restart
 	// requests.
 	Watch(context.Context, *connect.Request[v1.WatchUpdateRequest]) (*connect.ServerStreamForClient[v1.UpdateEvent], error)
@@ -114,24 +93,6 @@ func NewUpdateServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(updateServiceMethods.ByName("Download")),
 			connect.WithClientOptions(opts...),
 		),
-		install: connect.NewClient[v1.InstallUpdateRequest, v1.InstallUpdateResponse](
-			httpClient,
-			baseURL+UpdateServiceInstallProcedure,
-			connect.WithSchema(updateServiceMethods.ByName("Install")),
-			connect.WithClientOptions(opts...),
-		),
-		relaunch: connect.NewClient[v1.RelaunchAppRequest, v1.RelaunchAppResponse](
-			httpClient,
-			baseURL+UpdateServiceRelaunchProcedure,
-			connect.WithSchema(updateServiceMethods.ByName("Relaunch")),
-			connect.WithClientOptions(opts...),
-		),
-		requestRestart: connect.NewClient[v1.RequestRestartRequest, v1.RequestRestartResponse](
-			httpClient,
-			baseURL+UpdateServiceRequestRestartProcedure,
-			connect.WithSchema(updateServiceMethods.ByName("RequestRestart")),
-			connect.WithClientOptions(opts...),
-		),
 		watch: connect.NewClient[v1.WatchUpdateRequest, v1.UpdateEvent](
 			httpClient,
 			baseURL+UpdateServiceWatchProcedure,
@@ -143,13 +104,10 @@ func NewUpdateServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 
 // updateServiceClient implements UpdateServiceClient.
 type updateServiceClient struct {
-	get            *connect.Client[v1.GetUpdateStatusRequest, v1.GetUpdateStatusResponse]
-	check          *connect.Client[v1.CheckForUpdateRequest, v1.CheckForUpdateResponse]
-	download       *connect.Client[v1.DownloadUpdateRequest, v1.DownloadUpdateResponse]
-	install        *connect.Client[v1.InstallUpdateRequest, v1.InstallUpdateResponse]
-	relaunch       *connect.Client[v1.RelaunchAppRequest, v1.RelaunchAppResponse]
-	requestRestart *connect.Client[v1.RequestRestartRequest, v1.RequestRestartResponse]
-	watch          *connect.Client[v1.WatchUpdateRequest, v1.UpdateEvent]
+	get      *connect.Client[v1.GetUpdateStatusRequest, v1.GetUpdateStatusResponse]
+	check    *connect.Client[v1.CheckForUpdateRequest, v1.CheckForUpdateResponse]
+	download *connect.Client[v1.DownloadUpdateRequest, v1.DownloadUpdateResponse]
+	watch    *connect.Client[v1.WatchUpdateRequest, v1.UpdateEvent]
 }
 
 // Get calls codefoundry.v1.UpdateService.Get.
@@ -165,21 +123,6 @@ func (c *updateServiceClient) Check(ctx context.Context, req *connect.Request[v1
 // Download calls codefoundry.v1.UpdateService.Download.
 func (c *updateServiceClient) Download(ctx context.Context, req *connect.Request[v1.DownloadUpdateRequest]) (*connect.Response[v1.DownloadUpdateResponse], error) {
 	return c.download.CallUnary(ctx, req)
-}
-
-// Install calls codefoundry.v1.UpdateService.Install.
-func (c *updateServiceClient) Install(ctx context.Context, req *connect.Request[v1.InstallUpdateRequest]) (*connect.Response[v1.InstallUpdateResponse], error) {
-	return c.install.CallUnary(ctx, req)
-}
-
-// Relaunch calls codefoundry.v1.UpdateService.Relaunch.
-func (c *updateServiceClient) Relaunch(ctx context.Context, req *connect.Request[v1.RelaunchAppRequest]) (*connect.Response[v1.RelaunchAppResponse], error) {
-	return c.relaunch.CallUnary(ctx, req)
-}
-
-// RequestRestart calls codefoundry.v1.UpdateService.RequestRestart.
-func (c *updateServiceClient) RequestRestart(ctx context.Context, req *connect.Request[v1.RequestRestartRequest]) (*connect.Response[v1.RequestRestartResponse], error) {
-	return c.requestRestart.CallUnary(ctx, req)
 }
 
 // Watch calls codefoundry.v1.UpdateService.Watch.
@@ -203,20 +146,6 @@ type UpdateServiceHandler interface {
 	// staging directory. FailedPrecondition unless the state after the check is AVAILABLE
 	// or FAILED. (Checks download by themselves; this is the retry after a failure.)
 	Download(context.Context, *connect.Request[v1.DownloadUpdateRequest]) (*connect.Response[v1.DownloadUpdateResponse], error)
-	// Install installs the downloaded version into the app directory and returns when done
-	// (fast: no network) with state INSTALLED, or an error and state FAILED.
-	// FailedPrecondition unless the state is DOWNLOADED. `app.restart` calls it right
-	// before restarting so the daemon and the window change version together; clients
-	// should invoke `app.restart`, not this.
-	Install(context.Context, *connect.Request[v1.InstallUpdateRequest]) (*connect.Response[v1.InstallUpdateResponse], error)
-	// Relaunch asks every connected GUI to relaunch itself (to pick up an installed
-	// update). Moves INSTALLED to RESTART_REQUIRED.
-	Relaunch(context.Context, *connect.Request[v1.RelaunchAppRequest]) (*connect.Response[v1.RelaunchAppResponse], error)
-	// RequestRestart tells every connected GUI that the daemon is about to restart: each
-	// relaunches once its Watch stream ends. It does not restart anything itself and does
-	// not change the status; the `app.restart` command calls it right before stopping the
-	// daemon. Clients wanting a restart invoke `app.restart`, not this.
-	RequestRestart(context.Context, *connect.Request[v1.RequestRestartRequest]) (*connect.Response[v1.RequestRestartResponse], error)
 	// Watch streams the status on connect and on every change, plus relaunch and restart
 	// requests.
 	Watch(context.Context, *connect.Request[v1.WatchUpdateRequest], *connect.ServerStream[v1.UpdateEvent]) error
@@ -247,24 +176,6 @@ func NewUpdateServiceHandler(svc UpdateServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(updateServiceMethods.ByName("Download")),
 		connect.WithHandlerOptions(opts...),
 	)
-	updateServiceInstallHandler := connect.NewUnaryHandler(
-		UpdateServiceInstallProcedure,
-		svc.Install,
-		connect.WithSchema(updateServiceMethods.ByName("Install")),
-		connect.WithHandlerOptions(opts...),
-	)
-	updateServiceRelaunchHandler := connect.NewUnaryHandler(
-		UpdateServiceRelaunchProcedure,
-		svc.Relaunch,
-		connect.WithSchema(updateServiceMethods.ByName("Relaunch")),
-		connect.WithHandlerOptions(opts...),
-	)
-	updateServiceRequestRestartHandler := connect.NewUnaryHandler(
-		UpdateServiceRequestRestartProcedure,
-		svc.RequestRestart,
-		connect.WithSchema(updateServiceMethods.ByName("RequestRestart")),
-		connect.WithHandlerOptions(opts...),
-	)
 	updateServiceWatchHandler := connect.NewServerStreamHandler(
 		UpdateServiceWatchProcedure,
 		svc.Watch,
@@ -279,12 +190,6 @@ func NewUpdateServiceHandler(svc UpdateServiceHandler, opts ...connect.HandlerOp
 			updateServiceCheckHandler.ServeHTTP(w, r)
 		case UpdateServiceDownloadProcedure:
 			updateServiceDownloadHandler.ServeHTTP(w, r)
-		case UpdateServiceInstallProcedure:
-			updateServiceInstallHandler.ServeHTTP(w, r)
-		case UpdateServiceRelaunchProcedure:
-			updateServiceRelaunchHandler.ServeHTTP(w, r)
-		case UpdateServiceRequestRestartProcedure:
-			updateServiceRequestRestartHandler.ServeHTTP(w, r)
 		case UpdateServiceWatchProcedure:
 			updateServiceWatchHandler.ServeHTTP(w, r)
 		default:
@@ -306,18 +211,6 @@ func (UnimplementedUpdateServiceHandler) Check(context.Context, *connect.Request
 
 func (UnimplementedUpdateServiceHandler) Download(context.Context, *connect.Request[v1.DownloadUpdateRequest]) (*connect.Response[v1.DownloadUpdateResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.UpdateService.Download is not implemented"))
-}
-
-func (UnimplementedUpdateServiceHandler) Install(context.Context, *connect.Request[v1.InstallUpdateRequest]) (*connect.Response[v1.InstallUpdateResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.UpdateService.Install is not implemented"))
-}
-
-func (UnimplementedUpdateServiceHandler) Relaunch(context.Context, *connect.Request[v1.RelaunchAppRequest]) (*connect.Response[v1.RelaunchAppResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.UpdateService.Relaunch is not implemented"))
-}
-
-func (UnimplementedUpdateServiceHandler) RequestRestart(context.Context, *connect.Request[v1.RequestRestartRequest]) (*connect.Response[v1.RequestRestartResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.UpdateService.RequestRestart is not implemented"))
 }
 
 func (UnimplementedUpdateServiceHandler) Watch(context.Context, *connect.Request[v1.WatchUpdateRequest], *connect.ServerStream[v1.UpdateEvent]) error {

@@ -55,11 +55,11 @@ func RegisterWorkspaceReveal(r *Registry, b WorkspaceBackend, reveal RevealFunc)
 
 // findWorkspace is the workspace ref names: its id, or its name in any case.
 func findWorkspace(ctx context.Context, b WorkspaceLister, ref string) (*v1.Workspace, error) {
-	res, err := b.List(ctx, connect.NewRequest(&v1.ListWorkspacesRequest{}))
+	res, err := b.List(ctx)
 	if err != nil {
 		return nil, err
 	}
-	for _, w := range res.Msg.GetWorkspaces() {
+	for _, w := range res {
 		if w.GetId() == ref || strings.EqualFold(w.GetName(), ref) {
 			return w, nil
 		}

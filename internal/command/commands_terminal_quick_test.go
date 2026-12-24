@@ -139,7 +139,7 @@ func TestTerminalQuick(t *testing.T) {
 	if !open() || !q.Open || q.TerminalID == "" || len(creates(f.term.Requests())) != 1 {
 		t.Fatalf("open %v, %+v, creates %d", open(), q, len(creates(f.term.Requests())))
 	}
-	if c := creates(f.term.Requests())[0]; !termlabel.IsQuick(c.GetLabels()) || c.GetCwd() != "/w" {
+	if c := creates(f.term.Requests())[0]; !termlabel.IsQuick(c.Labels) || c.Cwd != "/w" {
 		t.Errorf("created %v", c)
 	}
 	if st := f.state(); st.Space(st.CurrentSpace).Focus != "p-left" {

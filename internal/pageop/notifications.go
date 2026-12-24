@@ -8,8 +8,6 @@ import (
 	"strings"
 	"time"
 
-	"connectrpc.com/connect"
-
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/store/notification"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
@@ -34,12 +32,8 @@ func (notificationList) Normalize(a *pageapi.NotificationListArgs) error {
 	return nil
 }
 
-func (n notificationList) Read(ctx context.Context, a pageapi.NotificationListArgs) (out pageapi.Notifications, err error) {
-	res, err := answer(n.Notification.List(ctx, connect.NewRequest(&v1.ListNotificationsRequest{IncludeClosed: a.Closed > 0})))
-	if err != nil {
-		return out, err
-	}
-	snap := res.GetSnapshot()
+func (n notificationList) Read(_ context.Context, a pageapi.NotificationListArgs) (out pageapi.Notifications, err error) {
+	snap, closed := n.Notification.List(a.Closed > 0)
 	out.Unseen, out.TimeSensitive = snap.GetUnseen(), snap.GetTimeSensitive()
 	if out.Items, err = notificationRecords(snap.GetNotifications()); err != nil {
 		return out, err
@@ -47,7 +41,6 @@ func (n notificationList) Read(ctx context.Context, a pageapi.NotificationListAr
 	if a.Closed == 0 {
 		return out, nil
 	}
-	closed := res.GetClosed()
 	page, next, err := notification.ClosedPage(closed, func(n *v1.Notification) (time.Time, string) {
 		return n.GetUpdatedAt().AsTime(), n.GetId()
 	}, a.After, int(a.Closed))
@@ -71,12 +64,9 @@ func (notificationGet) Normalize(a *pageapi.NotificationArgs) error {
 	return wantID(a.ID, "a notification's")
 }
 
-func (n notificationGet) Read(ctx context.Context, a pageapi.NotificationArgs) (pageapi.Notification, error) {
-	res, err := answer(n.Notification.List(ctx, connect.NewRequest(&v1.ListNotificationsRequest{IncludeClosed: true})))
-	if err != nil {
-		return pageapi.Notification{}, err
-	}
-	for _, x := range slices.Concat(res.GetSnapshot().GetNotifications(), res.GetClosed()) {
+func (n notificationGet) Read(_ context.Context, a pageapi.NotificationArgs) (pageapi.Notification, error) {
+	snap, closed := n.Notification.List(true)
+	for _, x := range slices.Concat(snap.GetNotifications(), closed) {
 		if x.GetId() == a.ID {
 			return notificationRecord(x)
 		}

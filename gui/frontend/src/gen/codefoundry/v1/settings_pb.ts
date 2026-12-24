@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file codefoundry/v1/settings.proto.
  */
 export const file_codefoundry_v1_settings: GenFile = /*@__PURE__*/
-  fileDesc("Ch1jb2RlZm91bmRyeS92MS9zZXR0aW5ncy5wcm90bxIOY29kZWZvdW5kcnkudjEivAQKDFNldHRpbmdGaWVsZBILCgNrZXkYASABKAkSDQoFdGl0bGUYAiABKAkSEwoLZGVzY3JpcHRpb24YAyABKAkSDQoFZ3JvdXAYBCABKAkSKQoEdHlwZRgFIAEoDjIbLmNvZGVmb3VuZHJ5LnYxLlNldHRpbmdUeXBlEhMKC2VudW1fdmFsdWVzGAYgAygJEhUKDWRlZmF1bHRfdmFsdWUYByABKAkSGAoQcmVzdGFydF9yZXF1aXJlZBgIIAEoCBILCgNtaW4YCSABKAMSCwoDbWF4GAogASgDEhMKC3BsYWNlaG9sZGVyGAsgASgJEhMKC2VudW1fbGFiZWxzGAwgAygJEgwKBHBhZ2UYDSABKAkSDwoHc2VjdGlvbhgOIAEoCRIMCgR1bml0GA8gASgJEhIKCmRlcGVuZHNfb24YECABKAkSCwoDcm93GBEgASgJEhkKEWVudW1fZGVzY3JpcHRpb25zGBIgAygJEhUKDWVudW1fZXhhbXBsZXMYEyADKAkSGAoQZGVwZW5kc19vbl92YWx1ZRgUIAEoCRIRCgl1c2VyX29ubHkYFSABKAgSRQoNZW51bV9yZXBsYWNlZBgWIAMoCzIuLmNvZGVmb3VuZHJ5LnYxLlNldHRpbmdGaWVsZC5FbnVtUmVwbGFjZWRFbnRyeRIOCgZzZWNyZXQYFyABKAgaMwoRRW51bVJlcGxhY2VkRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASI+CgxTZXR0aW5nR3JvdXASCgoCaWQYASABKAkSDQoFdGl0bGUYAiABKAkSEwoLZGVzY3JpcHRpb24YAyABKAkibwoLU2V0dGluZ1BhZ2USCgoCaWQYASABKAkSDQoFdGl0bGUYAiABKAkSEwoLZGVzY3JpcHRpb24YAyABKAkSMAoIc2VjdGlvbnMYBCADKAsyHi5jb2RlZm91bmRyeS52MS5TZXR0aW5nU2VjdGlvbiJACg5TZXR0aW5nU2VjdGlvbhIKCgJpZBgBIAEoCRINCgV0aXRsZRgCIAEoCRITCgtkZXNjcmlwdGlvbhgDIAEoCSIsCgxTZXR0aW5nSXNzdWUSCwoDa2V5GAEgASgJEg8KB21lc3NhZ2UYAiABKAki+gEKEFNldHRpbmdzU25hcHNob3QSPAoGdmFsdWVzGAEgAygLMiwuY29kZWZvdW5kcnkudjEuU2V0dGluZ3NTbmFwc2hvdC5WYWx1ZXNFbnRyeRIMCgRwYXRoGAIgASgJEhAKCHJldmlzaW9uGAMgASgEEhIKCmxvYWRfZXJyb3IYBCABKAkSLAoGaXNzdWVzGAUgAygLMhwuY29kZWZvdW5kcnkudjEuU2V0dGluZ0lzc3VlEhcKD3Jlc3RhcnRfcGVuZGluZxgGIAMoCRotCgtWYWx1ZXNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBIkgKGFNldHRpbmdzVmFsaWRhdGlvbkVycm9ycxIsCgZlcnJvcnMYASADKAsyHC5jb2RlZm91bmRyeS52MS5TZXR0aW5nSXNzdWUiTgoNU2V0dGluZ3NFdmVudBI0CghzbmFwc2hvdBgBIAEoCzIgLmNvZGVmb3VuZHJ5LnYxLlNldHRpbmdzU25hcHNob3RIAEIHCgVldmVudCIaChhHZXRTZXR0aW5nc1NjaGVtYVJlcXVlc3QiowEKGUdldFNldHRpbmdzU2NoZW1hUmVzcG9uc2USLAoGZ3JvdXBzGAEgAygLMhwuY29kZWZvdW5kcnkudjEuU2V0dGluZ0dyb3VwEiwKBmZpZWxkcxgCIAMoCzIcLmNvZGVmb3VuZHJ5LnYxLlNldHRpbmdGaWVsZBIqCgVwYWdlcxgDIAMoCzIbLmNvZGVmb3VuZHJ5LnYxLlNldHRpbmdQYWdlIhQKEkdldFNldHRpbmdzUmVxdWVzdCJJChNHZXRTZXR0aW5nc1Jlc3BvbnNlEjIKCHNldHRpbmdzGAEgASgLMiAuY29kZWZvdW5kcnkudjEuU2V0dGluZ3NTbmFwc2hvdCKJAQoVVXBkYXRlU2V0dGluZ3NSZXF1ZXN0EkEKBnZhbHVlcxgBIAMoCzIxLmNvZGVmb3VuZHJ5LnYxLlVwZGF0ZVNldHRpbmdzUmVxdWVzdC5WYWx1ZXNFbnRyeRotCgtWYWx1ZXNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBIkwKFlVwZGF0ZVNldHRpbmdzUmVzcG9uc2USMgoIc2V0dGluZ3MYASABKAsyIC5jb2RlZm91bmRyeS52MS5TZXR0aW5nc1NuYXBzaG90InMKCEJhY2tkcm9wEgwKBG5hbWUYASABKAkSDAoEc2l6ZRgCIAEoAxINCgV3aWR0aBgDIAEoBRIOCgZoZWlnaHQYBCABKAUSLAoIYWRkZWRfYXQYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIhYKFExpc3RCYWNrZHJvcHNSZXF1ZXN0IkQKFUxpc3RCYWNrZHJvcHNSZXNwb25zZRIrCgliYWNrZHJvcHMYASADKAsyGC5jb2RlZm91bmRyeS52MS5CYWNrZHJvcCIlChVJbXBvcnRCYWNrZHJvcFJlcXVlc3QSDAoEcGF0aBgBIAEoCSJEChZJbXBvcnRCYWNrZHJvcFJlc3BvbnNlEioKCGJhY2tkcm9wGAEgASgLMhguY29kZWZvdW5kcnkudjEuQmFja2Ryb3AiJQoVUmVtb3ZlQmFja2Ryb3BSZXF1ZXN0EgwKBG5hbWUYASABKAkiGAoWUmVtb3ZlQmFja2Ryb3BSZXNwb25zZSIjChNSZWFkQmFja2Ryb3BSZXF1ZXN0EgwKBG5hbWUYASABKAkiNwoUUmVhZEJhY2tkcm9wUmVzcG9uc2USDAoEZGF0YRgBIAEoDBIRCgltaW1lX3R5cGUYAiABKAkq0wEKC1NldHRpbmdUeXBlEhwKGFNFVFRJTkdfVFlQRV9VTlNQRUNJRklFRBAAEhcKE1NFVFRJTkdfVFlQRV9TVFJJTkcQARIUChBTRVRUSU5HX1RZUEVfSU5UEAISFQoRU0VUVElOR19UWVBFX0JPT0wQAxIVChFTRVRUSU5HX1RZUEVfRU5VTRAEEhUKEVNFVFRJTkdfVFlQRV9QQVRIEAUSGwoXU0VUVElOR19UWVBFX0tFWUJJTkRJTkcQBhIVChFTRVRUSU5HX1RZUEVfTElTVBAHMqUFCg9TZXR0aW5nc1NlcnZpY2USYgoJR2V0U2NoZW1hEiguY29kZWZvdW5kcnkudjEuR2V0U2V0dGluZ3NTY2hlbWFSZXF1ZXN0GikuY29kZWZvdW5kcnkudjEuR2V0U2V0dGluZ3NTY2hlbWFSZXNwb25zZSIAElAKA0dldBIiLmNvZGVmb3VuZHJ5LnYxLkdldFNldHRpbmdzUmVxdWVzdBojLmNvZGVmb3VuZHJ5LnYxLkdldFNldHRpbmdzUmVzcG9uc2UiABJZCgZVcGRhdGUSJS5jb2RlZm91bmRyeS52MS5VcGRhdGVTZXR0aW5nc1JlcXVlc3QaJi5jb2RlZm91bmRyeS52MS5VcGRhdGVTZXR0aW5nc1Jlc3BvbnNlIgASXgoNTGlzdEJhY2tkcm9wcxIkLmNvZGVmb3VuZHJ5LnYxLkxpc3RCYWNrZHJvcHNSZXF1ZXN0GiUuY29kZWZvdW5kcnkudjEuTGlzdEJhY2tkcm9wc1Jlc3BvbnNlIgASYQoOSW1wb3J0QmFja2Ryb3ASJS5jb2RlZm91bmRyeS52MS5JbXBvcnRCYWNrZHJvcFJlcXVlc3QaJi5jb2RlZm91bmRyeS52MS5JbXBvcnRCYWNrZHJvcFJlc3BvbnNlIgASYQoOUmVtb3ZlQmFja2Ryb3ASJS5jb2RlZm91bmRyeS52MS5SZW1vdmVCYWNrZHJvcFJlcXVlc3QaJi5jb2RlZm91bmRyeS52MS5SZW1vdmVCYWNrZHJvcFJlc3BvbnNlIgASWwoMUmVhZEJhY2tkcm9wEiMuY29kZWZvdW5kcnkudjEuUmVhZEJhY2tkcm9wUmVxdWVzdBokLmNvZGVmb3VuZHJ5LnYxLlJlYWRCYWNrZHJvcFJlc3BvbnNlIgBCxQEKEmNvbS5jb2RlZm91bmRyeS52MUINU2V0dGluZ3NQcm90b1ABWkdnaXRodWIuY29tL2FsZXh3YXVtYW5uL2NvZGUtZm91bmRyeS9nZW4vZ28vY29kZWZvdW5kcnkvdjE7Y29kZWZvdW5kcnl2MaICA0NYWKoCDkNvZGVmb3VuZHJ5LlYxygIOQ29kZWZvdW5kcnlcVjHiAhpDb2RlZm91bmRyeVxWMVxHUEJNZXRhZGF0YeoCD0NvZGVmb3VuZHJ5OjpWMWIGcHJvdG8z", [file_google_protobuf_timestamp]);
+  fileDesc("Ch1jb2RlZm91bmRyeS92MS9zZXR0aW5ncy5wcm90bxIOY29kZWZvdW5kcnkudjEivAQKDFNldHRpbmdGaWVsZBILCgNrZXkYASABKAkSDQoFdGl0bGUYAiABKAkSEwoLZGVzY3JpcHRpb24YAyABKAkSDQoFZ3JvdXAYBCABKAkSKQoEdHlwZRgFIAEoDjIbLmNvZGVmb3VuZHJ5LnYxLlNldHRpbmdUeXBlEhMKC2VudW1fdmFsdWVzGAYgAygJEhUKDWRlZmF1bHRfdmFsdWUYByABKAkSGAoQcmVzdGFydF9yZXF1aXJlZBgIIAEoCBILCgNtaW4YCSABKAMSCwoDbWF4GAogASgDEhMKC3BsYWNlaG9sZGVyGAsgASgJEhMKC2VudW1fbGFiZWxzGAwgAygJEgwKBHBhZ2UYDSABKAkSDwoHc2VjdGlvbhgOIAEoCRIMCgR1bml0GA8gASgJEhIKCmRlcGVuZHNfb24YECABKAkSCwoDcm93GBEgASgJEhkKEWVudW1fZGVzY3JpcHRpb25zGBIgAygJEhUKDWVudW1fZXhhbXBsZXMYEyADKAkSGAoQZGVwZW5kc19vbl92YWx1ZRgUIAEoCRIRCgl1c2VyX29ubHkYFSABKAgSRQoNZW51bV9yZXBsYWNlZBgWIAMoCzIuLmNvZGVmb3VuZHJ5LnYxLlNldHRpbmdGaWVsZC5FbnVtUmVwbGFjZWRFbnRyeRIOCgZzZWNyZXQYFyABKAgaMwoRRW51bVJlcGxhY2VkRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASI+CgxTZXR0aW5nR3JvdXASCgoCaWQYASABKAkSDQoFdGl0bGUYAiABKAkSEwoLZGVzY3JpcHRpb24YAyABKAkibwoLU2V0dGluZ1BhZ2USCgoCaWQYASABKAkSDQoFdGl0bGUYAiABKAkSEwoLZGVzY3JpcHRpb24YAyABKAkSMAoIc2VjdGlvbnMYBCADKAsyHi5jb2RlZm91bmRyeS52MS5TZXR0aW5nU2VjdGlvbiJACg5TZXR0aW5nU2VjdGlvbhIKCgJpZBgBIAEoCRINCgV0aXRsZRgCIAEoCRITCgtkZXNjcmlwdGlvbhgDIAEoCSIsCgxTZXR0aW5nSXNzdWUSCwoDa2V5GAEgASgJEg8KB21lc3NhZ2UYAiABKAki+gEKEFNldHRpbmdzU25hcHNob3QSPAoGdmFsdWVzGAEgAygLMiwuY29kZWZvdW5kcnkudjEuU2V0dGluZ3NTbmFwc2hvdC5WYWx1ZXNFbnRyeRIMCgRwYXRoGAIgASgJEhAKCHJldmlzaW9uGAMgASgEEhIKCmxvYWRfZXJyb3IYBCABKAkSLAoGaXNzdWVzGAUgAygLMhwuY29kZWZvdW5kcnkudjEuU2V0dGluZ0lzc3VlEhcKD3Jlc3RhcnRfcGVuZGluZxgGIAMoCRotCgtWYWx1ZXNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBIkgKGFNldHRpbmdzVmFsaWRhdGlvbkVycm9ycxIsCgZlcnJvcnMYASADKAsyHC5jb2RlZm91bmRyeS52MS5TZXR0aW5nSXNzdWUiTgoNU2V0dGluZ3NFdmVudBI0CghzbmFwc2hvdBgBIAEoCzIgLmNvZGVmb3VuZHJ5LnYxLlNldHRpbmdzU25hcHNob3RIAEIHCgVldmVudCIaChhHZXRTZXR0aW5nc1NjaGVtYVJlcXVlc3QiowEKGUdldFNldHRpbmdzU2NoZW1hUmVzcG9uc2USLAoGZ3JvdXBzGAEgAygLMhwuY29kZWZvdW5kcnkudjEuU2V0dGluZ0dyb3VwEiwKBmZpZWxkcxgCIAMoCzIcLmNvZGVmb3VuZHJ5LnYxLlNldHRpbmdGaWVsZBIqCgVwYWdlcxgDIAMoCzIbLmNvZGVmb3VuZHJ5LnYxLlNldHRpbmdQYWdlIokBChVVcGRhdGVTZXR0aW5nc1JlcXVlc3QSQQoGdmFsdWVzGAEgAygLMjEuY29kZWZvdW5kcnkudjEuVXBkYXRlU2V0dGluZ3NSZXF1ZXN0LlZhbHVlc0VudHJ5Gi0KC1ZhbHVlc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEiTAoWVXBkYXRlU2V0dGluZ3NSZXNwb25zZRIyCghzZXR0aW5ncxgBIAEoCzIgLmNvZGVmb3VuZHJ5LnYxLlNldHRpbmdzU25hcHNob3QicwoIQmFja2Ryb3ASDAoEbmFtZRgBIAEoCRIMCgRzaXplGAIgASgDEg0KBXdpZHRoGAMgASgFEg4KBmhlaWdodBgEIAEoBRIsCghhZGRlZF9hdBgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiFgoUTGlzdEJhY2tkcm9wc1JlcXVlc3QiRAoVTGlzdEJhY2tkcm9wc1Jlc3BvbnNlEisKCWJhY2tkcm9wcxgBIAMoCzIYLmNvZGVmb3VuZHJ5LnYxLkJhY2tkcm9wIiUKFUltcG9ydEJhY2tkcm9wUmVxdWVzdBIMCgRwYXRoGAEgASgJIkQKFkltcG9ydEJhY2tkcm9wUmVzcG9uc2USKgoIYmFja2Ryb3AYASABKAsyGC5jb2RlZm91bmRyeS52MS5CYWNrZHJvcCIlChVSZW1vdmVCYWNrZHJvcFJlcXVlc3QSDAoEbmFtZRgBIAEoCSIYChZSZW1vdmVCYWNrZHJvcFJlc3BvbnNlIiMKE1JlYWRCYWNrZHJvcFJlcXVlc3QSDAoEbmFtZRgBIAEoCSI3ChRSZWFkQmFja2Ryb3BSZXNwb25zZRIMCgRkYXRhGAEgASgMEhEKCW1pbWVfdHlwZRgCIAEoCSrTAQoLU2V0dGluZ1R5cGUSHAoYU0VUVElOR19UWVBFX1VOU1BFQ0lGSUVEEAASFwoTU0VUVElOR19UWVBFX1NUUklORxABEhQKEFNFVFRJTkdfVFlQRV9JTlQQAhIVChFTRVRUSU5HX1RZUEVfQk9PTBADEhUKEVNFVFRJTkdfVFlQRV9FTlVNEAQSFQoRU0VUVElOR19UWVBFX1BBVEgQBRIbChdTRVRUSU5HX1RZUEVfS0VZQklORElORxAGEhUKEVNFVFRJTkdfVFlQRV9MSVNUEAcy0wQKD1NldHRpbmdzU2VydmljZRJiCglHZXRTY2hlbWESKC5jb2RlZm91bmRyeS52MS5HZXRTZXR0aW5nc1NjaGVtYVJlcXVlc3QaKS5jb2RlZm91bmRyeS52MS5HZXRTZXR0aW5nc1NjaGVtYVJlc3BvbnNlIgASWQoGVXBkYXRlEiUuY29kZWZvdW5kcnkudjEuVXBkYXRlU2V0dGluZ3NSZXF1ZXN0GiYuY29kZWZvdW5kcnkudjEuVXBkYXRlU2V0dGluZ3NSZXNwb25zZSIAEl4KDUxpc3RCYWNrZHJvcHMSJC5jb2RlZm91bmRyeS52MS5MaXN0QmFja2Ryb3BzUmVxdWVzdBolLmNvZGVmb3VuZHJ5LnYxLkxpc3RCYWNrZHJvcHNSZXNwb25zZSIAEmEKDkltcG9ydEJhY2tkcm9wEiUuY29kZWZvdW5kcnkudjEuSW1wb3J0QmFja2Ryb3BSZXF1ZXN0GiYuY29kZWZvdW5kcnkudjEuSW1wb3J0QmFja2Ryb3BSZXNwb25zZSIAEmEKDlJlbW92ZUJhY2tkcm9wEiUuY29kZWZvdW5kcnkudjEuUmVtb3ZlQmFja2Ryb3BSZXF1ZXN0GiYuY29kZWZvdW5kcnkudjEuUmVtb3ZlQmFja2Ryb3BSZXNwb25zZSIAElsKDFJlYWRCYWNrZHJvcBIjLmNvZGVmb3VuZHJ5LnYxLlJlYWRCYWNrZHJvcFJlcXVlc3QaJC5jb2RlZm91bmRyeS52MS5SZWFkQmFja2Ryb3BSZXNwb25zZSIAQsUBChJjb20uY29kZWZvdW5kcnkudjFCDVNldHRpbmdzUHJvdG9QAVpHZ2l0aHViLmNvbS9hbGV4d2F1bWFubi9jb2RlLWZvdW5kcnkvZ2VuL2dvL2NvZGVmb3VuZHJ5L3YxO2NvZGVmb3VuZHJ5djGiAgNDWFiqAg5Db2RlZm91bmRyeS5WMcoCDkNvZGVmb3VuZHJ5XFYx4gIaQ29kZWZvdW5kcnlcVjFcR1BCTWV0YWRhdGHqAg9Db2RlZm91bmRyeTo6VjFiBnByb3RvMw", [file_google_protobuf_timestamp]);
 
 /**
  * @generated from message codefoundry.v1.SettingField
@@ -458,36 +458,6 @@ export const GetSettingsSchemaResponseSchema: GenMessage<GetSettingsSchemaRespon
   messageDesc(file_codefoundry_v1_settings, 9);
 
 /**
- * @generated from message codefoundry.v1.GetSettingsRequest
- */
-export type GetSettingsRequest = Message<"codefoundry.v1.GetSettingsRequest"> & {
-};
-
-/**
- * Describes the message codefoundry.v1.GetSettingsRequest.
- * Use `create(GetSettingsRequestSchema)` to create a new message.
- */
-export const GetSettingsRequestSchema: GenMessage<GetSettingsRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_settings, 10);
-
-/**
- * @generated from message codefoundry.v1.GetSettingsResponse
- */
-export type GetSettingsResponse = Message<"codefoundry.v1.GetSettingsResponse"> & {
-  /**
-   * @generated from field: codefoundry.v1.SettingsSnapshot settings = 1;
-   */
-  settings?: SettingsSnapshot | undefined;
-};
-
-/**
- * Describes the message codefoundry.v1.GetSettingsResponse.
- * Use `create(GetSettingsResponseSchema)` to create a new message.
- */
-export const GetSettingsResponseSchema: GenMessage<GetSettingsResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_settings, 11);
-
-/**
  * @generated from message codefoundry.v1.UpdateSettingsRequest
  */
 export type UpdateSettingsRequest = Message<"codefoundry.v1.UpdateSettingsRequest"> & {
@@ -502,7 +472,7 @@ export type UpdateSettingsRequest = Message<"codefoundry.v1.UpdateSettingsReques
  * Use `create(UpdateSettingsRequestSchema)` to create a new message.
  */
 export const UpdateSettingsRequestSchema: GenMessage<UpdateSettingsRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_settings, 12);
+  messageDesc(file_codefoundry_v1_settings, 10);
 
 /**
  * @generated from message codefoundry.v1.UpdateSettingsResponse
@@ -519,7 +489,7 @@ export type UpdateSettingsResponse = Message<"codefoundry.v1.UpdateSettingsRespo
  * Use `create(UpdateSettingsResponseSchema)` to create a new message.
  */
 export const UpdateSettingsResponseSchema: GenMessage<UpdateSettingsResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_settings, 13);
+  messageDesc(file_codefoundry_v1_settings, 11);
 
 /**
  * Backdrop is one image in the backdrops directory.
@@ -563,7 +533,7 @@ export type Backdrop = Message<"codefoundry.v1.Backdrop"> & {
  * Use `create(BackdropSchema)` to create a new message.
  */
 export const BackdropSchema: GenMessage<Backdrop> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_settings, 14);
+  messageDesc(file_codefoundry_v1_settings, 12);
 
 /**
  * @generated from message codefoundry.v1.ListBackdropsRequest
@@ -576,7 +546,7 @@ export type ListBackdropsRequest = Message<"codefoundry.v1.ListBackdropsRequest"
  * Use `create(ListBackdropsRequestSchema)` to create a new message.
  */
 export const ListBackdropsRequestSchema: GenMessage<ListBackdropsRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_settings, 15);
+  messageDesc(file_codefoundry_v1_settings, 13);
 
 /**
  * @generated from message codefoundry.v1.ListBackdropsResponse
@@ -593,7 +563,7 @@ export type ListBackdropsResponse = Message<"codefoundry.v1.ListBackdropsRespons
  * Use `create(ListBackdropsResponseSchema)` to create a new message.
  */
 export const ListBackdropsResponseSchema: GenMessage<ListBackdropsResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_settings, 16);
+  messageDesc(file_codefoundry_v1_settings, 14);
 
 /**
  * @generated from message codefoundry.v1.ImportBackdropRequest
@@ -612,7 +582,7 @@ export type ImportBackdropRequest = Message<"codefoundry.v1.ImportBackdropReques
  * Use `create(ImportBackdropRequestSchema)` to create a new message.
  */
 export const ImportBackdropRequestSchema: GenMessage<ImportBackdropRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_settings, 17);
+  messageDesc(file_codefoundry_v1_settings, 15);
 
 /**
  * @generated from message codefoundry.v1.ImportBackdropResponse
@@ -629,7 +599,7 @@ export type ImportBackdropResponse = Message<"codefoundry.v1.ImportBackdropRespo
  * Use `create(ImportBackdropResponseSchema)` to create a new message.
  */
 export const ImportBackdropResponseSchema: GenMessage<ImportBackdropResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_settings, 18);
+  messageDesc(file_codefoundry_v1_settings, 16);
 
 /**
  * @generated from message codefoundry.v1.RemoveBackdropRequest
@@ -646,7 +616,7 @@ export type RemoveBackdropRequest = Message<"codefoundry.v1.RemoveBackdropReques
  * Use `create(RemoveBackdropRequestSchema)` to create a new message.
  */
 export const RemoveBackdropRequestSchema: GenMessage<RemoveBackdropRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_settings, 19);
+  messageDesc(file_codefoundry_v1_settings, 17);
 
 /**
  * @generated from message codefoundry.v1.RemoveBackdropResponse
@@ -659,7 +629,7 @@ export type RemoveBackdropResponse = Message<"codefoundry.v1.RemoveBackdropRespo
  * Use `create(RemoveBackdropResponseSchema)` to create a new message.
  */
 export const RemoveBackdropResponseSchema: GenMessage<RemoveBackdropResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_settings, 20);
+  messageDesc(file_codefoundry_v1_settings, 18);
 
 /**
  * @generated from message codefoundry.v1.ReadBackdropRequest
@@ -676,7 +646,7 @@ export type ReadBackdropRequest = Message<"codefoundry.v1.ReadBackdropRequest"> 
  * Use `create(ReadBackdropRequestSchema)` to create a new message.
  */
 export const ReadBackdropRequestSchema: GenMessage<ReadBackdropRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_settings, 21);
+  messageDesc(file_codefoundry_v1_settings, 19);
 
 /**
  * @generated from message codefoundry.v1.ReadBackdropResponse
@@ -700,7 +670,7 @@ export type ReadBackdropResponse = Message<"codefoundry.v1.ReadBackdropResponse"
  * Use `create(ReadBackdropResponseSchema)` to create a new message.
  */
 export const ReadBackdropResponseSchema: GenMessage<ReadBackdropResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_settings, 22);
+  messageDesc(file_codefoundry_v1_settings, 20);
 
 /**
  * @generated from enum codefoundry.v1.SettingType
@@ -783,16 +753,6 @@ export const SettingsService: GenService<{
     methodKind: "unary";
     input: typeof GetSettingsSchemaRequestSchema;
     output: typeof GetSettingsSchemaResponseSchema;
-  },
-  /**
-   * Get returns the current values.
-   *
-   * @generated from rpc codefoundry.v1.SettingsService.Get
-   */
-  get: {
-    methodKind: "unary";
-    input: typeof GetSettingsRequestSchema;
-    output: typeof GetSettingsResponseSchema;
   },
   /**
    * Update applies a partial change: only the given keys change. An empty value resets

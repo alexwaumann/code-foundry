@@ -274,13 +274,12 @@ func RegisterSkill(r *Registry, d SkillDeps) error {
 				if err != nil {
 					return Result{}, skillErr(err)
 				}
-				res, err := d.Terminal.Create(ctx, connect.NewRequest(&v1.CreateTerminalRequest{
+				t, err := d.Terminal.Create(ctx, CreateTerminalParams{
 					Argv: plan.Argv, Cwd: plan.Dir, Labels: termlabel.SetupTerminal(o.thread, o.project, o.worktree, plan.Name),
-				}))
+				})
 				if err != nil {
 					return Result{}, err
 				}
-				t := res.Msg.GetTerminal()
 				return terminalResult(ctx, r, fmt.Sprintf("running %s's setup (%s) in terminal %s", plan.Name, plan.Script, t.GetId()), t.GetId())
 			},
 		},

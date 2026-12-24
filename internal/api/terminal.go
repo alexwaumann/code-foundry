@@ -7,6 +7,8 @@ import (
 	"math"
 	"time"
 
+	"github.com/alexwaumann/code-foundry/internal/command"
+
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
@@ -33,43 +35,33 @@ func (h *Terminal) Route(opts ...connect.HandlerOption) Route {
 }
 
 // Create spawns a terminal.
-func (h *Terminal) Create(ctx context.Context, req *connect.Request[v1.CreateTerminalRequest]) (*connect.Response[v1.CreateTerminalResponse], error) {
-	m := req.Msg
-	cols, rows, err := size(m.GetCols(), m.GetRows())
+func (h *Terminal) Create(ctx context.Context, p command.CreateTerminalParams) (*v1.Terminal, error) {
+	cols, rows, err := size(p.Cols, p.Rows)
 	if err != nil {
 		return nil, err
 	}
 	t, err := h.store.Create(ctx, terminal.Spec{
-		Argv:   m.GetArgv(),
-		Cwd:    m.GetCwd(),
-		Env:    m.GetEnv(),
+		Argv:   p.Argv,
+		Cwd:    p.Cwd,
+		Env:    p.Env,
 		Cols:   cols,
 		Rows:   rows,
-		Labels: m.GetLabels(),
+		Labels: p.Labels,
 	})
 	if err != nil {
 		return nil, terminalError(err)
 	}
-	return connect.NewResponse(&v1.CreateTerminalResponse{Terminal: terminalToProto(t)}), nil
+	return terminalToProto(t), nil
 }
 
 // List returns all terminals.
-func (h *Terminal) List(ctx context.Context, _ *connect.Request[v1.ListTerminalsRequest]) (*connect.Response[v1.ListTerminalsResponse], error) {
+func (h *Terminal) List(ctx context.Context) ([]*v1.Terminal, error) {
 	ts := h.store.List(ctx)
 	out := make([]*v1.Terminal, len(ts))
 	for i, t := range ts {
 		out[i] = terminalToProto(t)
 	}
-	return connect.NewResponse(&v1.ListTerminalsResponse{Terminals: out}), nil
-}
-
-// Get returns one terminal.
-func (h *Terminal) Get(ctx context.Context, req *connect.Request[v1.GetTerminalRequest]) (*connect.Response[v1.GetTerminalResponse], error) {
-	t, err := h.store.Get(ctx, req.Msg.GetId())
-	if err != nil {
-		return nil, terminalError(err)
-	}
-	return connect.NewResponse(&v1.GetTerminalResponse{Terminal: terminalToProto(t)}), nil
+	return out, nil
 }
 
 // Attach streams a snapshot then live events. The stream ends cleanly when the client
@@ -130,28 +122,28 @@ func (h *Terminal) Resize(ctx context.Context, req *connect.Request[v1.ResizeTer
 }
 
 // Kill terminates the process.
-func (h *Terminal) Kill(ctx context.Context, req *connect.Request[v1.KillTerminalRequest]) (*connect.Response[v1.KillTerminalResponse], error) {
-	if err := h.store.Kill(ctx, req.Msg.GetId()); err != nil {
-		return nil, terminalError(err)
+func (h *Terminal) Kill(ctx context.Context, id string) error {
+	if err := h.store.Kill(ctx, id); err != nil {
+		return terminalError(err)
 	}
-	return connect.NewResponse(&v1.KillTerminalResponse{}), nil
+	return nil
 }
 
 // Remove forgets an exited terminal.
-func (h *Terminal) Remove(ctx context.Context, req *connect.Request[v1.RemoveTerminalRequest]) (*connect.Response[v1.RemoveTerminalResponse], error) {
-	if err := h.store.Remove(ctx, req.Msg.GetId()); err != nil {
-		return nil, terminalError(err)
+func (h *Terminal) Remove(ctx context.Context, id string) error {
+	if err := h.store.Remove(ctx, id); err != nil {
+		return terminalError(err)
 	}
-	return connect.NewResponse(&v1.RemoveTerminalResponse{}), nil
+	return nil
 }
 
 // Close kills a shell terminal, waits for it to exit, and removes it. Other terminals
 // (unlabelled ones Create made) are refused with FailedPrecondition.
-func (h *Terminal) Close(ctx context.Context, req *connect.Request[v1.CloseTerminalRequest]) (*connect.Response[v1.CloseTerminalResponse], error) {
-	if err := terminal.CloseShell(ctx, h.store, req.Msg.GetId()); err != nil {
-		return nil, terminalError(err)
+func (h *Terminal) Close(ctx context.Context, id string) error {
+	if err := terminal.CloseShell(ctx, h.store, id); err != nil {
+		return terminalError(err)
 	}
-	return connect.NewResponse(&v1.CloseTerminalResponse{}), nil
+	return nil
 }
 
 // terminalEventToProto maps one terminal event for EventService.

@@ -1,9 +1,5 @@
 package command
 
-import (
-	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
-)
-
 // PageCheck is page.check's JSON: what one render of the page saw.
 type PageCheck struct {
 	// Path is the page's resolved path, Width the card's width it was rendered at, and
@@ -97,12 +93,12 @@ type PageShot struct {
 }
 
 // pageCheckOf is res as page.check's JSON.
-func pageCheckOf(res *v1.CheckPageResponse) PageCheck {
-	out := PageCheck{Path: res.GetPath(), Width: int(res.GetWidth()), ThreadID: res.GetThreadId()}
-	if len(res.GetPng()) > 0 {
-		out.Shot = &PageShot{Contents: res.GetPng(), Mime: "image/png"}
+func pageCheckOf(res *CheckPageResult) PageCheck {
+	out := PageCheck{Path: res.Path, Width: res.Width, ThreadID: res.ThreadID}
+	if len(res.PNG) > 0 {
+		out.Shot = &PageShot{Contents: res.PNG, Mime: "image/png"}
 	}
-	r := res.GetReport()
+	r := res.Report
 	if r == nil {
 		return out
 	}

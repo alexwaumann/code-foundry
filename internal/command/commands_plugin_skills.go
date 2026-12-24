@@ -2,10 +2,6 @@ package command
 
 import (
 	"context"
-
-	"connectrpc.com/connect"
-
-	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 )
 
 // plugin.skills.enable and plugin.skills.disable: the switch of one of a plugin's skills,
@@ -31,7 +27,7 @@ func pluginSkillCmd(r *Registry, b PluginBackend, on bool) Command {
 	}
 	c.Run = func(ctx context.Context, _ Context, a Args) (Result, error) {
 		name, skill := a.String("name"), a.String("skill")
-		if _, err := b.SetSkill(ctx, connect.NewRequest(&v1.SetPluginSkillRequest{Name: name, Skill: skill, Enabled: on})); err != nil {
+		if _, err := b.SetSkill(ctx, name, skill, on); err != nil {
 			return Result{}, err
 		}
 		word := "off"

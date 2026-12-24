@@ -5,15 +5,13 @@ import (
 	"reflect"
 	"strings"
 
-	"connectrpc.com/connect"
-
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 )
 
-// WorkspaceLister lists the workspaces (WorkspaceService.List): view.projects --workspace
+// WorkspaceLister lists the workspaces (internal/api's Workspace): view.projects --workspace
 // resolves its ref through it.
 type WorkspaceLister interface {
-	List(context.Context, *connect.Request[v1.ListWorkspacesRequest]) (*connect.Response[v1.ListWorkspacesResponse], error)
+	List(context.Context) ([]*v1.Workspace, error)
 }
 
 // The Projects tab's params on one page: the project's or the workspace's id.

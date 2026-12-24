@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
-	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/durationpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
@@ -89,33 +88,33 @@ func TestThreadSubscriptionCommands(t *testing.T) {
 		wantErr        error
 		wantCode       connect.Code
 		wantMsg        string
-		wantReqs       []proto.Message
+		wantReqs       []any
 		wantJSON       string // the --json answer, spaces removed
 	}{
 		{name: "subscribe the context thread", cmd: "thread.subscribe", ctx: inThread, args: map[string]string{"thread": "s-c", "repeat": "true"},
 			wantMsg:  "subscribed sub-1: s-me wakes when thread s-c is settled (repeat)" + waitHint("s-me"),
-			wantReqs: []proto.Message{&v1.SubscribeThreadRequest{SubscriberThreadId: "s-me", TargetThreadId: "s-c", Repeat: true}}},
+			wantReqs: []any{&v1.SubscribeThreadRequest{SubscriberThreadId: "s-me", TargetThreadId: "s-c", Repeat: true}}},
 		{name: "subscribe until attention", cmd: "thread.subscribe", args: map[string]string{"id": "s-p", "thread": "s-c", "until": "attention"},
 			wantMsg:  "subscribed sub-1: s-p wakes when thread s-c needs attention (once)" + waitHint("s-p"),
-			wantReqs: []proto.Message{&v1.SubscribeThreadRequest{SubscriberThreadId: "s-p", TargetThreadId: "s-c", Condition: attention}}},
+			wantReqs: []any{&v1.SubscribeThreadRequest{SubscriberThreadId: "s-p", TargetThreadId: "s-c", Condition: attention}}},
 		{name: "a one-shot that fired at once", cmd: "thread.subscribe", ctx: inThread, args: map[string]string{"thread": "s-c", "until": "idle"}, fired: true,
 			wantMsg:  "woke s-me at once: thread s-c already met the condition (idle); the one-shot subscription sub-1 is done",
-			wantReqs: []proto.Message{&v1.SubscribeThreadRequest{SubscriberThreadId: "s-me", TargetThreadId: "s-c", Condition: idle}}},
+			wantReqs: []any{&v1.SubscribeThreadRequest{SubscriberThreadId: "s-me", TargetThreadId: "s-c", Condition: idle}}},
 		{name: "a repeat that fired at once", cmd: "thread.subscribe", ctx: inThread, args: map[string]string{"thread": "s-c", "repeat": "true"}, fired: true,
 			wantMsg: "subscribed sub-1: s-me wakes when thread s-c is settled (repeat); woke it at once: the target already met the condition" + waitHint("s-me")},
 		{name: "already subscribed", cmd: "thread.subscribe", ctx: inThread, args: map[string]string{"thread": "s-c"}, existed: true,
 			wantMsg: "already subscribed sub-1: s-me wakes when thread s-c is settled (once)"},
 		{name: "subscribe to a run", cmd: "thread.subscribe", ctx: inThread, args: map[string]string{"run": "r-1"},
 			wantMsg:  "subscribed sub-1: s-me wakes when run r-1 finishes (once)" + waitHint("s-me"),
-			wantReqs: []proto.Message{&v1.SubscribeThreadRequest{SubscriberThreadId: "s-me", TargetRunId: "r-1"}}},
+			wantReqs: []any{&v1.SubscribeThreadRequest{SubscriberThreadId: "s-me", TargetRunId: "r-1"}}},
 		{name: "subscribe to a pull request", cmd: "thread.subscribe", ctx: inThread, args: map[string]string{"pr": "acme/web#7"},
 			wantMsg:  "subscribed sub-1: s-me wakes when pr acme/web#7 finishes its checks (once)" + waitHint("s-me"),
-			wantReqs: []proto.Message{&v1.SubscribeThreadRequest{SubscriberThreadId: "s-me", TargetPullRequest: "acme/web#7"}},
+			wantReqs: []any{&v1.SubscribeThreadRequest{SubscriberThreadId: "s-me", TargetPullRequest: "acme/web#7"}},
 			wantJSON: `{"subscription":{"id":"sub-1","subscriberThreadId":"s-me","target":{"kind":"pr","repo":"acme/web","number":7},` +
 				`"condition":"checks-done","args":[],"firedCount":0},"fired":false,"existed":false,"warnings":[]}`},
 		{name: "a pull request's reviews", cmd: "thread.subscribe", ctx: inThread, args: map[string]string{"pr": "https://github.com/acme/web/pull/7", "until": "review", "repeat": "true"},
 			wantMsg:  "subscribed sub-1: s-me wakes when pr https://github.com/acme/web/pull/7 gets a review (repeat)" + waitHint("s-me"),
-			wantReqs: []proto.Message{&v1.SubscribeThreadRequest{SubscriberThreadId: "s-me", TargetPullRequest: "https://github.com/acme/web/pull/7", Condition: review, Repeat: true}}},
+			wantReqs: []any{&v1.SubscribeThreadRequest{SubscriberThreadId: "s-me", TargetPullRequest: "https://github.com/acme/web/pull/7", Condition: review, Repeat: true}}},
 		{name: "a pull request merged at once", cmd: "thread.subscribe", ctx: inThread, args: map[string]string{"pr": "acme/web#7", "until": "merged"}, fired: true,
 			wantMsg: "woke s-me at once: pr acme/web#7 already met the condition (merged); the one-shot subscription sub-1 is done"},
 		{name: "a pull request until settled", cmd: "thread.subscribe", ctx: inThread, args: map[string]string{"pr": "acme/web#7", "until": "settled"}, wantErr: command.ErrInvalidArgs},
@@ -123,7 +122,7 @@ func TestThreadSubscriptionCommands(t *testing.T) {
 		{name: "a run until merged", cmd: "thread.subscribe", ctx: inThread, args: map[string]string{"run": "r-1", "until": "merged"}, wantErr: command.ErrInvalidArgs},
 		{name: "a run and a pull request", cmd: "thread.subscribe", ctx: inThread, args: map[string]string{"run": "r-1", "pr": "acme/web#7"}, wantErr: command.ErrInvalidArgs},
 		{name: "a run until finished", cmd: "thread.subscribe", ctx: inThread, args: map[string]string{"run": "r-1", "until": "finished"},
-			wantReqs: []proto.Message{&v1.SubscribeThreadRequest{SubscriberThreadId: "s-me", TargetRunId: "r-1", Condition: finished}}},
+			wantReqs: []any{&v1.SubscribeThreadRequest{SubscriberThreadId: "s-me", TargetRunId: "r-1", Condition: finished}}},
 		{name: "a run until idle", cmd: "thread.subscribe", ctx: inThread, args: map[string]string{"run": "r-1", "until": "idle"}, wantErr: command.ErrInvalidArgs},
 		{name: "a thread until finished", cmd: "thread.subscribe", ctx: inThread, args: map[string]string{"thread": "s-c", "until": "finished"}, wantErr: command.ErrInvalidArgs},
 		{name: "no target", cmd: "thread.subscribe", ctx: inThread, wantErr: command.ErrInvalidArgs},
@@ -132,12 +131,12 @@ func TestThreadSubscriptionCommands(t *testing.T) {
 		{name: "subscribe to a plugin's wake source", cmd: "thread.subscribe", ctx: inThread,
 			args:     map[string]string{"plugin": "hello/tick", "arg": "every=2s\n\n pr = a/b#1 ", "repeat": "true"},
 			wantMsg:  "subscribed sub-1: s-me wakes when plugin hello/tick fires (every=2s pr=a/b#1) (repeat)" + waitHint("s-me"),
-			wantReqs: []proto.Message{&v1.SubscribeThreadRequest{SubscriberThreadId: "s-me", TargetPlugin: "hello/tick", Args: map[string]string{"every": "2s", "pr": "a/b#1"}, Condition: unset, Repeat: true}}},
+			wantReqs: []any{&v1.SubscribeThreadRequest{SubscriberThreadId: "s-me", TargetPlugin: "hello/tick", Args: map[string]string{"every": "2s", "pr": "a/b#1"}, Condition: unset, Repeat: true}}},
 		{name: "a plugin without args", cmd: "thread.subscribe", ctx: inThread, args: map[string]string{"plugin": "hello/tick"},
 			wantMsg:  "subscribed sub-1: s-me wakes when plugin hello/tick fires (once)" + waitHint("s-me"),
-			wantReqs: []proto.Message{&v1.SubscribeThreadRequest{SubscriberThreadId: "s-me", TargetPlugin: "hello/tick", Condition: unset}}},
+			wantReqs: []any{&v1.SubscribeThreadRequest{SubscriberThreadId: "s-me", TargetPlugin: "hello/tick", Condition: unset}}},
 		{name: "an arg value with =", cmd: "thread.subscribe", ctx: inThread, args: map[string]string{"plugin": "x/y", "arg": "q=a=b"},
-			wantReqs: []proto.Message{&v1.SubscribeThreadRequest{SubscriberThreadId: "s-me", TargetPlugin: "x/y", Args: map[string]string{"q": "a=b"}, Condition: unset}}},
+			wantReqs: []any{&v1.SubscribeThreadRequest{SubscriberThreadId: "s-me", TargetPlugin: "x/y", Args: map[string]string{"q": "a=b"}, Condition: unset}}},
 		{name: "an arg without =", cmd: "thread.subscribe", ctx: inThread, args: map[string]string{"plugin": "hello/tick", "arg": "every"}, wantErr: command.ErrInvalidArgs},
 		{name: "an arg twice", cmd: "thread.subscribe", ctx: inThread, args: map[string]string{"plugin": "hello/tick", "arg": "every=1s\nevery=2s"}, wantErr: command.ErrInvalidArgs},
 		{name: "args without a plugin", cmd: "thread.subscribe", ctx: inThread, args: map[string]string{"thread": "s-c", "arg": "every=1s"}, wantErr: command.ErrInvalidArgs},
@@ -145,18 +144,18 @@ func TestThreadSubscriptionCommands(t *testing.T) {
 		{name: "a plugin and a thread", cmd: "thread.subscribe", ctx: inThread, args: map[string]string{"plugin": "hello/tick", "thread": "s-c"}, wantErr: command.ErrInvalidArgs},
 		{name: "a timer every 30m", cmd: "thread.subscribe", ctx: inThread, args: map[string]string{"every": "30m"},
 			wantMsg:  "subscribed sub-1: s-me wakes every 30m (repeat)" + waitHint("s-me"),
-			wantReqs: []proto.Message{&v1.SubscribeThreadRequest{SubscriberThreadId: "s-me", TargetEvery: durationpb.New(30 * time.Minute), Condition: unset}}},
+			wantReqs: []any{&v1.SubscribeThreadRequest{SubscriberThreadId: "s-me", TargetEvery: durationpb.New(30 * time.Minute), Condition: unset}}},
 		{name: "a timer at a time", cmd: "thread.subscribe", ctx: inThread, args: map[string]string{"at": "2099-10-20T14:00:00-05:00"},
 			wantMsg: "subscribed sub-1: s-me wakes at " + at2099 + " (once)" + waitHint("s-me"),
-			wantReqs: []proto.Message{&v1.SubscribeThreadRequest{SubscriberThreadId: "s-me",
+			wantReqs: []any{&v1.SubscribeThreadRequest{SubscriberThreadId: "s-me",
 				TargetAt: timestamppb.New(time.Date(2099, 10, 20, 19, 0, 0, 0, time.UTC)), Condition: unset}}},
 		{name: "a timer in two hours", cmd: "thread.subscribe", ctx: inThread, args: map[string]string{"at": "2h"}},
 		{name: "a timer with a note", cmd: "thread.subscribe", ctx: inThread, args: map[string]string{"every": "2m", "note": "ping the user (t-aa39dec3)"},
 			wantMsg:  "subscribed sub-1: s-me wakes every 2m (repeat) · ping the user (t-aa39dec3)" + waitHint("s-me"),
-			wantReqs: []proto.Message{&v1.SubscribeThreadRequest{SubscriberThreadId: "s-me", TargetEvery: durationpb.New(2 * time.Minute), Condition: unset, Note: "ping the user (t-aa39dec3)"}}},
+			wantReqs: []any{&v1.SubscribeThreadRequest{SubscriberThreadId: "s-me", TargetEvery: durationpb.New(2 * time.Minute), Condition: unset, Note: "ping the user (t-aa39dec3)"}}},
 		{name: "a note too long", cmd: "thread.subscribe", ctx: inThread, args: map[string]string{"every": "2m", "note": strings.Repeat("x", 201)}, wantErr: command.ErrInvalidArgs},
 		{name: "a timer until settled", cmd: "thread.subscribe", ctx: inThread, args: map[string]string{"every": "1h", "until": "settled"},
-			wantReqs: []proto.Message{&v1.SubscribeThreadRequest{SubscriberThreadId: "s-me", TargetEvery: durationpb.New(time.Hour), Condition: unset}}},
+			wantReqs: []any{&v1.SubscribeThreadRequest{SubscriberThreadId: "s-me", TargetEvery: durationpb.New(time.Hour), Condition: unset}}},
 		{name: "a timer under a minute", cmd: "thread.subscribe", ctx: inThread, args: map[string]string{"every": "30s"}, wantErr: command.ErrInvalidArgs},
 		{name: "a timer at nonsense", cmd: "thread.subscribe", ctx: inThread, args: map[string]string{"at": "tomorrow"}, wantErr: command.ErrInvalidArgs},
 		{name: "a timer at a past duration", cmd: "thread.subscribe", ctx: inThread, args: map[string]string{"at": "-5m"}, wantErr: command.ErrInvalidArgs},
@@ -166,22 +165,22 @@ func TestThreadSubscriptionCommands(t *testing.T) {
 
 		{name: "unsubscribe by id", cmd: "thread.unsubscribe", args: map[string]string{"subscription": "sub-2"},
 			wantMsg:  "removed sub-2: s-me wakes when run r-1 finishes (once)",
-			wantReqs: []proto.Message{&v1.UnsubscribeThreadRequest{SubscriptionId: "sub-2"}}},
+			wantReqs: []any{&v1.UnsubscribeThreadRequest{SubscriptionId: "sub-2"}}},
 		{name: "unsubscribe from a thread", cmd: "thread.unsubscribe", ctx: inThread, args: map[string]string{"thread": "s-c"},
 			wantMsg:  "removed sub-1: s-me wakes when thread s-c is settled (repeat)",
-			wantReqs: []proto.Message{&v1.UnsubscribeThreadRequest{SubscriberThreadId: "s-me", TargetThreadId: "s-c"}}},
+			wantReqs: []any{&v1.UnsubscribeThreadRequest{SubscriberThreadId: "s-me", TargetThreadId: "s-c"}}},
 		{name: "unsubscribe from a pull request", cmd: "thread.unsubscribe", ctx: inThread, args: map[string]string{"pr": "acme/web#7"},
 			wantMsg:  "removed sub-4: s-me wakes when pr acme/web#7 gets a review (repeat)",
-			wantReqs: []proto.Message{&v1.UnsubscribeThreadRequest{SubscriberThreadId: "s-me", TargetPullRequest: "acme/web#7"}},
+			wantReqs: []any{&v1.UnsubscribeThreadRequest{SubscriberThreadId: "s-me", TargetPullRequest: "acme/web#7"}},
 			wantJSON: `{"removed":[{"id":"sub-4","subscriberThreadId":"s-me","target":{"kind":"pr","repo":"acme/web","number":7},` +
 				`"targetName":"acme/web#7Retry","targetStatus":"open·checkspending(2/4)","condition":"review","repeat":true,"args":[],"firedCount":0}],"failed":[]}`},
 		{name: "unsubscribe from a plugin's wake source", cmd: "thread.unsubscribe", args: map[string]string{"id": "s-other", "plugin": "hello/tick"},
 			wantMsg:  "removed sub-5: s-other wakes when plugin hello/tick fires (a=b every=2s) (once)",
-			wantReqs: []proto.Message{&v1.UnsubscribeThreadRequest{SubscriberThreadId: "s-other", TargetPlugin: "hello/tick"}}},
+			wantReqs: []any{&v1.UnsubscribeThreadRequest{SubscriberThreadId: "s-other", TargetPlugin: "hello/tick"}}},
 		{name: "unsubscribe the timers", cmd: "thread.unsubscribe", args: map[string]string{"id": "s-timed", "timers": "true"},
 			wantMsg: "removed sub-6: s-timed wakes every 30m (repeat)\nremoved sub-7: s-timed wakes at " + sevenPM +
 				" (once) · remind the user to review the PWA branch (t-aa39dec3)",
-			wantReqs: []proto.Message{&v1.UnsubscribeThreadRequest{SubscriberThreadId: "s-timed", TargetTimer: true}}},
+			wantReqs: []any{&v1.UnsubscribeThreadRequest{SubscriberThreadId: "s-timed", TargetTimer: true}}},
 		{name: "unsubscribe timers and a thread", cmd: "thread.unsubscribe", ctx: inThread, args: map[string]string{"timers": "true", "thread": "s-c"}, wantErr: command.ErrInvalidArgs},
 		{name: "unsubscribe nothing", cmd: "thread.unsubscribe", ctx: inThread, wantErr: command.ErrInvalidArgs},
 		{name: "unsubscribe an id and a pull request", cmd: "thread.unsubscribe", ctx: inThread, args: map[string]string{"subscription": "sub-4", "pr": "acme/web#7"}, wantErr: command.ErrInvalidArgs},
@@ -194,9 +193,9 @@ func TestThreadSubscriptionCommands(t *testing.T) {
 				"sub-1  s-me (Foreman)  thread s-c (Child)   settled   yes     2      2026-10-17 09:30:05  needs attention (finished)\n" +
 				"sub-2  s-me            run r-1 (Test)       finished  no      0      -                    running\n" +
 				"sub-4  s-me            pr acme/web#7 Retry  review    yes     0      -                    open · checks pending (2/4)",
-			wantReqs: []proto.Message{&v1.ListThreadSubscriptionsRequest{SubscriberThreadId: "s-me"}}},
+			wantReqs: []any{&v1.ListThreadSubscriptionsRequest{SubscriberThreadId: "s-me"}}},
 		{name: "list all", cmd: "thread.subscriptions", ctx: inThread, args: map[string]string{"all": "true"},
-			wantReqs: []proto.Message{&v1.ListThreadSubscriptionsRequest{}}},
+			wantReqs: []any{&v1.ListThreadSubscriptionsRequest{}}},
 		{name: "list a plugin target", cmd: "thread.subscriptions", args: map[string]string{"id": "s-other"},
 			wantMsg: "ID     SUBSCRIBER  TARGET                                        UNTIL      REPEAT  FIRED  LAST FIRED  TARGET STATUS\n" +
 				"sub-3  s-other     thread s-me                                   attention  no      0      -           busy (working)\n" +
@@ -213,27 +212,27 @@ func TestThreadSubscriptionCommands(t *testing.T) {
 
 		{name: "new with notify", cmd: "thread.new", args: map[string]string{"project": "r1", "created-by": "s-me", "notify": "true"},
 			wantMsg:  "created thread s1 in ; s-me is woken when it settles, until the wake that says it finished; s-me's next thread send --reply wanted to it subscribes again",
-			wantReqs: []proto.Message{&v1.CreateThreadRequest{ProjectId: "r1", PermissionMode: auto, CreatedBy: "s-me", Notify: true}}},
+			wantReqs: []any{&v1.CreateThreadRequest{ProjectId: "r1", PermissionMode: auto, CreatedBy: "s-me", Notify: true}}},
 		{name: "new with notify-repeat", cmd: "thread.new", args: map[string]string{"project": "r1", "created-by": "s-me", "notify": "true", "notify-repeat": "true"},
 			wantMsg:  "created thread s1 in ; s-me is woken each time it settles",
-			wantReqs: []proto.Message{&v1.CreateThreadRequest{ProjectId: "r1", PermissionMode: auto, CreatedBy: "s-me", Notify: true, NotifyRepeat: true}}},
+			wantReqs: []any{&v1.CreateThreadRequest{ProjectId: "r1", PermissionMode: auto, CreatedBy: "s-me", Notify: true, NotifyRepeat: true}}},
 		{name: "notify-repeat needs notify", cmd: "thread.new", args: map[string]string{"project": "r1", "created-by": "s-me", "notify-repeat": "true"},
 			wantErr: command.ErrInvalidArgs},
 		{name: "send renews a notify by default", cmd: "thread.send", ctx: command.Context{Thread: "s-lead"}, args: map[string]string{"id": "s-k", "text": "more"},
-			wantReqs: []proto.Message{&v1.SendThreadMessageRequest{ThreadId: "s-k", Text: "more", ByThreadId: "s-lead"}}},
+			wantReqs: []any{&v1.SendThreadMessageRequest{ThreadId: "s-k", Text: "more", ByThreadId: "s-lead"}}},
 		{name: "send with notify=false", cmd: "thread.send", ctx: command.Context{Thread: "s-lead"}, args: map[string]string{"id": "s-k", "text": "more", "notify": "false"},
-			wantReqs: []proto.Message{&v1.SendThreadMessageRequest{ThreadId: "s-k", Text: "more", ByThreadId: "s-lead", NoNotify: true}}},
+			wantReqs: []any{&v1.SendThreadMessageRequest{ThreadId: "s-k", Text: "more", ByThreadId: "s-lead", NoNotify: true}}},
 		// The sender is the thread whose credential the call has: --context-thread names what
 		// is active, and no sender.
 		{name: "send that names another active thread is still its own thread's", cmd: "thread.send", ctx: command.Context{Thread: "s-lead", ActiveThreadID: "s-other"},
 			args:     map[string]string{"id": "s-k", "text": "more"},
-			wantReqs: []proto.Message{&v1.SendThreadMessageRequest{ThreadId: "s-k", Text: "more", ByThreadId: "s-lead"}}},
+			wantReqs: []any{&v1.SendThreadMessageRequest{ThreadId: "s-k", Text: "more", ByThreadId: "s-lead"}}},
 		{name: "send that says it is a thread, without its credential, is the user's", cmd: "thread.send", ctx: inThread, args: map[string]string{"id": "s-k", "text": "more"},
-			wantReqs: []proto.Message{&v1.SendThreadMessageRequest{ThreadId: "s-k", Text: "more"}}},
+			wantReqs: []any{&v1.SendThreadMessageRequest{ThreadId: "s-k", Text: "more"}}},
 		{name: "send from a page in the window is its thread's", cmd: "thread.send", ctx: command.Context{Window: true, Origin: command.OriginPage, ActiveThreadID: "s-page"}, args: map[string]string{"id": "s-k", "text": "more"},
-			wantReqs: []proto.Message{&v1.SendThreadMessageRequest{ThreadId: "s-k", Text: "more", ByThreadId: "s-page"}}},
+			wantReqs: []any{&v1.SendThreadMessageRequest{ThreadId: "s-k", Text: "more", ByThreadId: "s-page"}}},
 		{name: "send from the app is the user's", cmd: "thread.send", ctx: command.Context{ActiveThreadID: "s-k", Window: true, ActiveView: "thread"}, args: map[string]string{"id": "s-k", "text": "more"},
-			wantReqs: []proto.Message{&v1.SendThreadMessageRequest{ThreadId: "s-k", Text: "more"}}},
+			wantReqs: []any{&v1.SendThreadMessageRequest{ThreadId: "s-k", Text: "more"}}},
 		{name: "notify needs created-by", cmd: "thread.new", ctx: inThread, args: map[string]string{"project": "r1", "notify": "true"}, wantErr: command.ErrInvalidArgs},
 	}
 	for _, tt := range tests {
@@ -266,7 +265,7 @@ func TestThreadSubscriptionCommands(t *testing.T) {
 				t.Errorf("message =\n%s\nwant\n%s", res.Message, tt.wantMsg)
 			}
 			if tt.wantReqs != nil {
-				if got := b.Requests(); !slices.EqualFunc(got, tt.wantReqs, proto.Equal) {
+				if got := b.Requests(); !slices.EqualFunc(got, tt.wantReqs, commandtest.Equal) {
 					t.Errorf("requests = %v, want %v", got, tt.wantReqs)
 				}
 			}

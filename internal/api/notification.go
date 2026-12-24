@@ -3,17 +3,13 @@ package api
 import (
 	"context"
 
-	"connectrpc.com/connect"
-
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
-	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/store/notification"
 )
 
-// NotificationStore is the notification store as NotificationService and the
-// EventService notification source read it. Writes are the notification.* commands', not
-// this service's.
+// NotificationStore is the notification store as Notification and the EventService
+// notification source read it. Writes are the notification.* commands'.
 type NotificationStore interface {
 	Snapshot() *notification.Snapshot
 	Closed() (*notification.Snapshot, []notification.Notification)
@@ -21,35 +17,25 @@ type NotificationStore interface {
 
 var _ NotificationStore = (*notification.Manager)(nil)
 
-// Notification implements codefoundryv1connect.NotificationServiceHandler over the
-// notification store.
+// Notification reads the notification store for the page operations.
 type Notification struct {
 	store NotificationStore
 }
 
-var _ codefoundryv1connect.NotificationServiceHandler = (*Notification)(nil)
-
-// NewNotification returns a NotificationService handler.
+// NewNotification returns the reader of store.
 func NewNotification(store NotificationStore) *Notification { return &Notification{store: store} }
-
-// Route mounts the service.
-func (h *Notification) Route(opts ...connect.HandlerOption) Route {
-	path, handler := codefoundryv1connect.NewNotificationServiceHandler(h, opts...)
-	return Route{Path: path, Handler: handler}
-}
 
 // List returns the active notifications, and the closed ones on request: both as they were
 // at one moment, so that a notification closing meanwhile is in one of them.
-func (h *Notification) List(_ context.Context, req *connect.Request[v1.ListNotificationsRequest]) (*connect.Response[v1.ListNotificationsResponse], error) {
-	if !req.Msg.GetIncludeClosed() {
-		return connect.NewResponse(&v1.ListNotificationsResponse{Snapshot: NotificationSnapshotToProto(h.store.Snapshot())}), nil
+func (h *Notification) List(includeClosed bool) (snap *v1.NotificationSnapshot, closed []*v1.Notification) {
+	if !includeClosed {
+		return NotificationSnapshotToProto(h.store.Snapshot()), nil
 	}
-	snap, closed := h.store.Closed()
-	out := &v1.ListNotificationsResponse{Snapshot: NotificationSnapshotToProto(snap)}
-	for _, n := range closed {
-		out.Closed = append(out.Closed, NotificationToProto(n))
+	now, old := h.store.Closed()
+	for _, n := range old {
+		closed = append(closed, NotificationToProto(n))
 	}
-	return connect.NewResponse(out), nil
+	return NotificationSnapshotToProto(now), closed
 }
 
 // notificationSource is EventService's notification source: the whole snapshot, on

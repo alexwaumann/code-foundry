@@ -5,8 +5,6 @@ import (
 	"fmt"
 	"strings"
 
-	"connectrpc.com/connect"
-
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 )
 
@@ -51,9 +49,7 @@ func vocabularyCommands(r *Registry, d DictationDeps, status func() *v1.Dictatio
 					}
 					return openTermForm(d.Emitter, uctx)
 				}
-				_, err := d.Dictation.AddTerm(ctx, connect.NewRequest(&v1.AddDictationTermRequest{
-					Term: &v1.DictationTerm{Spelling: term, Misheard: misheardForms(a)},
-				}))
+				err := d.Dictation.AddTerm(ctx, &v1.DictationTerm{Spelling: term, Misheard: misheardForms(a)})
 				if err != nil {
 					return Result{}, err
 				}
@@ -81,9 +77,7 @@ func vocabularyCommands(r *Registry, d DictationDeps, status func() *v1.Dictatio
 				if spelling == "" && !forms {
 					return Result{}, InvalidArg("spelling", "give --spelling, --misheard or both")
 				}
-				_, err := d.Dictation.EditTerm(ctx, connect.NewRequest(&v1.EditDictationTermRequest{
-					Spelling: a.String("term"), Term: &v1.DictationTerm{Spelling: spelling, Misheard: misheardForms(a)}, KeepMisheard: !forms,
-				}))
+				err := d.Dictation.EditTerm(ctx, a.String("term"), &v1.DictationTerm{Spelling: spelling, Misheard: misheardForms(a)}, !forms)
 				if err != nil {
 					return Result{}, err
 				}
@@ -103,7 +97,7 @@ func vocabularyCommands(r *Registry, d DictationDeps, status func() *v1.Dictatio
 				{Name: "term", Type: String, Required: true, Positional: true, Rest: true, Description: "The term, in any case (several words need no quotes)"},
 			},
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-				if _, err := d.Dictation.RemoveTerm(ctx, connect.NewRequest(&v1.RemoveDictationTermRequest{Spelling: a.String("term")})); err != nil {
+				if err := d.Dictation.RemoveTerm(ctx, a.String("term")); err != nil {
 					return Result{}, err
 				}
 				return dictationResult(ctx, r, "removed from the dictation vocabulary")

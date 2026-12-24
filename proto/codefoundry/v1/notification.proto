@@ -4,17 +4,6 @@ package codefoundry.v1;
 
 import "google/protobuf/timestamp.proto";
 
-// NotificationService reads the bell's notifications: what plugins and the
-// notification.post command post, one per source and key. It only reads; posting,
-// dismissing, snoozing, acting and clearing are the notification.* commands
-// (CommandService.Invoke), so the bell, the palette and the CLI run the same thing.
-// EventService's notification source carries the same snapshot live.
-service NotificationService {
-  // List returns the active notifications, and with include_closed the dismissed,
-  // withdrawn and resolved ones the daemon keeps (30 days after their last change).
-  rpc List(ListNotificationsRequest) returns (ListNotificationsResponse) {}
-}
-
 enum NotificationLevel {
   NOTIFICATION_LEVEL_UNSPECIFIED = 0;
   NOTIFICATION_LEVEL_INFO = 1;
@@ -116,16 +105,6 @@ message NotificationSnapshot {
   // The shown notifications the user has not seen: the bell's corner badge shows while
   // there are any.
   int32 unseen = 4;
-}
-
-message ListNotificationsRequest {
-  bool include_closed = 1;
-}
-
-message ListNotificationsResponse {
-  NotificationSnapshot snapshot = 1;
-  // With include_closed: the closed ones, the newest change first.
-  repeated Notification closed = 2;
 }
 
 // NotificationEvent carries the whole snapshot, on connect and per change, and which

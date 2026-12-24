@@ -58,58 +58,56 @@ func (h *Plugin) Browse(ctx context.Context, req *connect.Request[v1.BrowsePlugi
 }
 
 // Install installs a plugin.
-func (h *Plugin) Install(ctx context.Context, req *connect.Request[v1.InstallPluginRequest]) (*connect.Response[v1.InstallPluginResponse], error) {
+func (h *Plugin) Install(ctx context.Context, p command.InstallPluginParams) (*command.InstallPluginResult, error) {
 	inst, err := h.installer()
 	if err != nil {
 		return nil, err
 	}
-	m := req.Msg
 	res, err := inst.Install(ctx, plugin.InstallRequest{
-		Ref: m.GetRef(), Force: m.GetForce(), Enable: m.GetEnable(), Consent: m.GetConsent(), Refresh: m.GetRefresh(),
+		Ref: p.Ref, Force: p.Force, Enable: p.Enable, Consent: p.Consent, Refresh: p.Refresh,
 	})
 	if err != nil {
 		return nil, pluginError(err)
 	}
-	return connect.NewResponse(&v1.InstallPluginResponse{
+	return &command.InstallPluginResult{
 		Plugin: pluginToProto(res.Plugin), Kind: string(res.Kind), Source: res.Source, Version: res.Version,
 		PreviousVersion: res.Previous, Changed: res.Changed, Warnings: res.Warnings,
-		NeedsConsent: res.NeedsConsent, ConsentText: res.Consent, RemovedThreadIds: res.RemovedThreads,
-	}), nil
+		NeedsConsent: res.NeedsConsent, ConsentText: res.Consent, RemovedThreadIDs: res.RemovedThreads,
+	}, nil
 }
 
 // Update installs (or with check lists) the registries' newer versions.
-func (h *Plugin) Update(ctx context.Context, req *connect.Request[v1.UpdatePluginsRequest]) (*connect.Response[v1.UpdatePluginsResponse], error) {
+func (h *Plugin) Update(ctx context.Context, name string, check, refresh bool) ([]command.PluginUpdate, error) {
 	inst, err := h.installer()
 	if err != nil {
 		return nil, err
 	}
-	m := req.Msg
-	ups, err := inst.Update(ctx, m.GetName(), m.GetCheck(), m.GetRefresh())
+	ups, err := inst.Update(ctx, name, check, refresh)
 	if err != nil {
 		return nil, pluginError(err)
 	}
-	out := &v1.UpdatePluginsResponse{}
+	var out []command.PluginUpdate
 	for _, u := range ups {
-		out.Updates = append(out.Updates, &v1.PluginUpdate{
+		out = append(out, command.PluginUpdate{
 			Name: u.Name, CurrentVersion: u.Current, Version: u.Version, Registry: u.Registry,
 			Updated: u.Updated, Error: u.Error, InstalledFrom: u.InstalledFrom,
 			NeedsHost: u.NeedsHost, HostVersion: u.Host,
 		})
 	}
-	return connect.NewResponse(out), nil
+	return out, nil
 }
 
 // Uninstall removes a plugin.
-func (h *Plugin) Uninstall(ctx context.Context, req *connect.Request[v1.UninstallPluginRequest]) (*connect.Response[v1.UninstallPluginResponse], error) {
+func (h *Plugin) Uninstall(ctx context.Context, name string, purge bool) (*command.UninstallPluginResult, error) {
 	inst, err := h.installer()
 	if err != nil {
 		return nil, err
 	}
-	res, err := inst.Uninstall(ctx, req.Msg.GetName(), req.Msg.GetPurge())
+	res, err := inst.Uninstall(ctx, name, purge)
 	if err != nil {
 		return nil, pluginError(err)
 	}
-	return connect.NewResponse(&v1.UninstallPluginResponse{Removed: res.Removed, Purged: res.Purged, RemovedThreadIds: res.RemovedThreads}), nil
+	return &command.UninstallPluginResult{Removed: res.Removed, Purged: res.Purged, RemovedThreadIDs: res.RemovedThreads}, nil
 }
 
 func registriesToProto(rs []registry.Status) []*v1.PluginRegistry {

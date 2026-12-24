@@ -22,7 +22,6 @@ import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import {
   AgentSearchStepKind,
   SearchMode,
-  type ReportSearchHitResponseSchema,
   SearchEntrySchema,
   SearchStatus,
   type AgentSearchHitSchema,
@@ -51,7 +50,12 @@ type HitInit = MessageInitShape<typeof AgentSearchHitSchema>;
 type StepInit = MessageInitShape<typeof AgentSearchStepSchema>;
 type WatchEventInit = MessageInitShape<typeof SearchWatchEventSchema>;
 type ItemInit = MessageInitShape<typeof ThreadItemSchema>;
-type ReportInit = MessageInitShape<typeof ReportSearchHitResponseSchema>;
+/** command.ReportSearchHitResult. */
+interface ReportInit {
+  hit: HitInit;
+  left: number;
+  quoteTrimmed: boolean;
+}
 
 const MAX_ENTRIES = 50;
 /** search.MaxHits: how many hits a run may report. */
@@ -938,13 +942,13 @@ export class MockSearches {
       verb("search.report", {
         run: (_c, a) => {
           const res = this.report(a.search ?? "", a.thread ?? "", a.item ?? "", a.quote ?? "", a.why ?? "");
-          const h = res.hit ?? {};
+          const h = res.hit;
           const name = h.threadName ? `${goQuote(h.threadName)} (${h.threadId ?? ""})` : (h.threadId ?? "");
           let message = `hit [${String(h.n ?? 0)}] accepted: #${String(h.ordinal ?? 0)} of ${name}`;
           if (res.quoteTrimmed) message += `; the quote was too long, so it was trimmed at a word to its first ${String(runes(h.quote ?? ""))} characters: ${goQuote(h.quote ?? "")}`;
-          message += res.left === 0 ? "; that was the last one a search keeps: write your answer now" : `; ${String(res.left ?? 0)} more allowed`;
+          message += res.left === 0 ? "; that was the last one a search keeps: write your answer now" : `; ${String(res.left)} more allowed`;
           const found = record(a.search).hits.find((x) => x.n === h.n);
-          return Promise.resolve({ message, resultJson: goJSON({ hit: found, quoteTrimmed: res.quoteTrimmed ?? false, left: res.left ?? 0 }) });
+          return Promise.resolve({ message, resultJson: goJSON({ hit: found, quoteTrimmed: res.quoteTrimmed, left: res.left }) });
         },
       }),
     ];

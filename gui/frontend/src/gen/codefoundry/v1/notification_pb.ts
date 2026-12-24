@@ -2,8 +2,8 @@
 // @generated from file codefoundry/v1/notification.proto (package codefoundry.v1, syntax proto3)
 /* eslint-disable */
 
-import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
-import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { GenEnum, GenFile, GenMessage } from "@bufbuild/protobuf/codegenv2";
+import { enumDesc, fileDesc, messageDesc } from "@bufbuild/protobuf/codegenv2";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
 import type { Message } from "@bufbuild/protobuf";
@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file codefoundry/v1/notification.proto.
  */
 export const file_codefoundry_v1_notification: GenFile = /*@__PURE__*/
-  fileDesc("CiFjb2RlZm91bmRyeS92MS9ub3RpZmljYXRpb24ucHJvdG8SDmNvZGVmb3VuZHJ5LnYxIqUCChJOb3RpZmljYXRpb25BY3Rpb24SDQoFbGFiZWwYASABKAkSEAoIcmVzb2x2ZXMYAiABKAgSPAoHY29tbWFuZBgDIAEoCzIpLmNvZGVmb3VuZHJ5LnYxLk5vdGlmaWNhdGlvbkNvbW1hbmRBY3Rpb25IABI2CgRzZW5kGAQgASgLMiYuY29kZWZvdW5kcnkudjEuTm90aWZpY2F0aW9uU2VuZEFjdGlvbkgAEjgKBXN0YXJ0GAUgASgLMicuY29kZWZvdW5kcnkudjEuTm90aWZpY2F0aW9uU3RhcnRBY3Rpb25IABI2CgRvcGVuGAYgASgLMiYuY29kZWZvdW5kcnkudjEuTm90aWZpY2F0aW9uT3BlbkFjdGlvbkgAQgYKBGtpbmQinAEKGU5vdGlmaWNhdGlvbkNvbW1hbmRBY3Rpb24SDwoHY29tbWFuZBgBIAEoCRJBCgRhcmdzGAIgAygLMjMuY29kZWZvdW5kcnkudjEuTm90aWZpY2F0aW9uQ29tbWFuZEFjdGlvbi5BcmdzRW50cnkaKwoJQXJnc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEiOQoWTm90aWZpY2F0aW9uU2VuZEFjdGlvbhIRCgl0aHJlYWRfaWQYASABKAkSDAoEdGV4dBgCIAEoCSI9ChdOb3RpZmljYXRpb25TdGFydEFjdGlvbhIOCgZwcm9tcHQYASABKAkSEgoKcHJvamVjdF9pZBgCIAEoCSIlChZOb3RpZmljYXRpb25PcGVuQWN0aW9uEgsKA3VybBgBIAEoCSKYBAoMTm90aWZpY2F0aW9uEgoKAmlkGAEgASgJEg4KBnNvdXJjZRgCIAEoCRILCgNrZXkYAyABKAkSMAoFbGV2ZWwYBCABKA4yIS5jb2RlZm91bmRyeS52MS5Ob3RpZmljYXRpb25MZXZlbBIWCg50aW1lX3NlbnNpdGl2ZRgFIAEoCBINCgV0aXRsZRgGIAEoCRIMCgRib2R5GAcgASgJEhEKCXRocmVhZF9pZBgIIAEoCRIzCgdhY3Rpb25zGAkgAygLMiIuY29kZWZvdW5kcnkudjEuTm90aWZpY2F0aW9uQWN0aW9uEjIKBnN0YXR1cxgKIAEoDjIiLmNvZGVmb3VuZHJ5LnYxLk5vdGlmaWNhdGlvblN0YXR1cxIrCgdzaG93X2F0GAsgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgpjcmVhdGVkX2F0GAwgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgp1cGRhdGVkX2F0GA0gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgphcnJpdmVkX2F0GA4gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIxCg1zbm9vemVkX3VudGlsGA8gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIMCgRzZWVuGBAgASgIIoQBChROb3RpZmljYXRpb25TbmFwc2hvdBIzCg1ub3RpZmljYXRpb25zGAEgAygLMhwuY29kZWZvdW5kcnkudjEuTm90aWZpY2F0aW9uEhYKDnRpbWVfc2Vuc2l0aXZlGAIgASgFEg8KB3ZlcnNpb24YAyABKAQSDgoGdW5zZWVuGAQgASgFIjIKGExpc3ROb3RpZmljYXRpb25zUmVxdWVzdBIWCg5pbmNsdWRlX2Nsb3NlZBgBIAEoCCKBAQoZTGlzdE5vdGlmaWNhdGlvbnNSZXNwb25zZRI2CghzbmFwc2hvdBgBIAEoCzIkLmNvZGVmb3VuZHJ5LnYxLk5vdGlmaWNhdGlvblNuYXBzaG90EiwKBmNsb3NlZBgCIAMoCzIcLmNvZGVmb3VuZHJ5LnYxLk5vdGlmaWNhdGlvbiJ1ChFOb3RpZmljYXRpb25FdmVudBI2CghzbmFwc2hvdBgBIAEoCzIkLmNvZGVmb3VuZHJ5LnYxLk5vdGlmaWNhdGlvblNuYXBzaG90EhMKC2Fycml2ZWRfaWRzGAIgAygJEhMKC3VwZGF0ZWRfaWRzGAMgAygJKpIBChFOb3RpZmljYXRpb25MZXZlbBIiCh5OT1RJRklDQVRJT05fTEVWRUxfVU5TUEVDSUZJRUQQABIbChdOT1RJRklDQVRJT05fTEVWRUxfSU5GTxABEh4KGk5PVElGSUNBVElPTl9MRVZFTF9XQVJOSU5HEAISHAoYTk9USUZJQ0FUSU9OX0xFVkVMX0VSUk9SEAMqhAIKEk5vdGlmaWNhdGlvblN0YXR1cxIjCh9OT1RJRklDQVRJT05fU1RBVFVTX1VOU1BFQ0lGSUVEEAASHQoZTk9USUZJQ0FUSU9OX1NUQVRVU19TSE9XThABEh8KG05PVElGSUNBVElPTl9TVEFUVVNfU05PT1pFRBACEiEKHU5PVElGSUNBVElPTl9TVEFUVVNfU0NIRURVTEVEEAMSIQodTk9USUZJQ0FUSU9OX1NUQVRVU19ESVNNSVNTRUQQBBIhCh1OT1RJRklDQVRJT05fU1RBVFVTX1dJVEhEUkFXThAFEiAKHE5PVElGSUNBVElPTl9TVEFUVVNfUkVTT0xWRUQQBjJ0ChNOb3RpZmljYXRpb25TZXJ2aWNlEl0KBExpc3QSKC5jb2RlZm91bmRyeS52MS5MaXN0Tm90aWZpY2F0aW9uc1JlcXVlc3QaKS5jb2RlZm91bmRyeS52MS5MaXN0Tm90aWZpY2F0aW9uc1Jlc3BvbnNlIgBCyQEKEmNvbS5jb2RlZm91bmRyeS52MUIRTm90aWZpY2F0aW9uUHJvdG9QAVpHZ2l0aHViLmNvbS9hbGV4d2F1bWFubi9jb2RlLWZvdW5kcnkvZ2VuL2dvL2NvZGVmb3VuZHJ5L3YxO2NvZGVmb3VuZHJ5djGiAgNDWFiqAg5Db2RlZm91bmRyeS5WMcoCDkNvZGVmb3VuZHJ5XFYx4gIaQ29kZWZvdW5kcnlcVjFcR1BCTWV0YWRhdGHqAg9Db2RlZm91bmRyeTo6VjFiBnByb3RvMw", [file_google_protobuf_timestamp]);
+  fileDesc("CiFjb2RlZm91bmRyeS92MS9ub3RpZmljYXRpb24ucHJvdG8SDmNvZGVmb3VuZHJ5LnYxIqUCChJOb3RpZmljYXRpb25BY3Rpb24SDQoFbGFiZWwYASABKAkSEAoIcmVzb2x2ZXMYAiABKAgSPAoHY29tbWFuZBgDIAEoCzIpLmNvZGVmb3VuZHJ5LnYxLk5vdGlmaWNhdGlvbkNvbW1hbmRBY3Rpb25IABI2CgRzZW5kGAQgASgLMiYuY29kZWZvdW5kcnkudjEuTm90aWZpY2F0aW9uU2VuZEFjdGlvbkgAEjgKBXN0YXJ0GAUgASgLMicuY29kZWZvdW5kcnkudjEuTm90aWZpY2F0aW9uU3RhcnRBY3Rpb25IABI2CgRvcGVuGAYgASgLMiYuY29kZWZvdW5kcnkudjEuTm90aWZpY2F0aW9uT3BlbkFjdGlvbkgAQgYKBGtpbmQinAEKGU5vdGlmaWNhdGlvbkNvbW1hbmRBY3Rpb24SDwoHY29tbWFuZBgBIAEoCRJBCgRhcmdzGAIgAygLMjMuY29kZWZvdW5kcnkudjEuTm90aWZpY2F0aW9uQ29tbWFuZEFjdGlvbi5BcmdzRW50cnkaKwoJQXJnc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEiOQoWTm90aWZpY2F0aW9uU2VuZEFjdGlvbhIRCgl0aHJlYWRfaWQYASABKAkSDAoEdGV4dBgCIAEoCSI9ChdOb3RpZmljYXRpb25TdGFydEFjdGlvbhIOCgZwcm9tcHQYASABKAkSEgoKcHJvamVjdF9pZBgCIAEoCSIlChZOb3RpZmljYXRpb25PcGVuQWN0aW9uEgsKA3VybBgBIAEoCSKYBAoMTm90aWZpY2F0aW9uEgoKAmlkGAEgASgJEg4KBnNvdXJjZRgCIAEoCRILCgNrZXkYAyABKAkSMAoFbGV2ZWwYBCABKA4yIS5jb2RlZm91bmRyeS52MS5Ob3RpZmljYXRpb25MZXZlbBIWCg50aW1lX3NlbnNpdGl2ZRgFIAEoCBINCgV0aXRsZRgGIAEoCRIMCgRib2R5GAcgASgJEhEKCXRocmVhZF9pZBgIIAEoCRIzCgdhY3Rpb25zGAkgAygLMiIuY29kZWZvdW5kcnkudjEuTm90aWZpY2F0aW9uQWN0aW9uEjIKBnN0YXR1cxgKIAEoDjIiLmNvZGVmb3VuZHJ5LnYxLk5vdGlmaWNhdGlvblN0YXR1cxIrCgdzaG93X2F0GAsgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgpjcmVhdGVkX2F0GAwgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgp1cGRhdGVkX2F0GA0gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgphcnJpdmVkX2F0GA4gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIxCg1zbm9vemVkX3VudGlsGA8gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIMCgRzZWVuGBAgASgIIoQBChROb3RpZmljYXRpb25TbmFwc2hvdBIzCg1ub3RpZmljYXRpb25zGAEgAygLMhwuY29kZWZvdW5kcnkudjEuTm90aWZpY2F0aW9uEhYKDnRpbWVfc2Vuc2l0aXZlGAIgASgFEg8KB3ZlcnNpb24YAyABKAQSDgoGdW5zZWVuGAQgASgFInUKEU5vdGlmaWNhdGlvbkV2ZW50EjYKCHNuYXBzaG90GAEgASgLMiQuY29kZWZvdW5kcnkudjEuTm90aWZpY2F0aW9uU25hcHNob3QSEwoLYXJyaXZlZF9pZHMYAiADKAkSEwoLdXBkYXRlZF9pZHMYAyADKAkqkgEKEU5vdGlmaWNhdGlvbkxldmVsEiIKHk5PVElGSUNBVElPTl9MRVZFTF9VTlNQRUNJRklFRBAAEhsKF05PVElGSUNBVElPTl9MRVZFTF9JTkZPEAESHgoaTk9USUZJQ0FUSU9OX0xFVkVMX1dBUk5JTkcQAhIcChhOT1RJRklDQVRJT05fTEVWRUxfRVJST1IQAyqEAgoSTm90aWZpY2F0aW9uU3RhdHVzEiMKH05PVElGSUNBVElPTl9TVEFUVVNfVU5TUEVDSUZJRUQQABIdChlOT1RJRklDQVRJT05fU1RBVFVTX1NIT1dOEAESHwobTk9USUZJQ0FUSU9OX1NUQVRVU19TTk9PWkVEEAISIQodTk9USUZJQ0FUSU9OX1NUQVRVU19TQ0hFRFVMRUQQAxIhCh1OT1RJRklDQVRJT05fU1RBVFVTX0RJU01JU1NFRBAEEiEKHU5PVElGSUNBVElPTl9TVEFUVVNfV0lUSERSQVdOEAUSIAocTk9USUZJQ0FUSU9OX1NUQVRVU19SRVNPTFZFRBAGQskBChJjb20uY29kZWZvdW5kcnkudjFCEU5vdGlmaWNhdGlvblByb3RvUAFaR2dpdGh1Yi5jb20vYWxleHdhdW1hbm4vY29kZS1mb3VuZHJ5L2dlbi9nby9jb2RlZm91bmRyeS92MTtjb2RlZm91bmRyeXYxogIDQ1hYqgIOQ29kZWZvdW5kcnkuVjHKAg5Db2RlZm91bmRyeVxWMeICGkNvZGVmb3VuZHJ5XFYxXEdQQk1ldGFkYXRh6gIPQ29kZWZvdW5kcnk6OlYxYgZwcm90bzM", [file_google_protobuf_timestamp]);
 
 /**
  * NotificationAction is a button on a notification; the first is the primary. Dismiss and
@@ -319,47 +319,6 @@ export const NotificationSnapshotSchema: GenMessage<NotificationSnapshot> = /*@_
   messageDesc(file_codefoundry_v1_notification, 6);
 
 /**
- * @generated from message codefoundry.v1.ListNotificationsRequest
- */
-export type ListNotificationsRequest = Message<"codefoundry.v1.ListNotificationsRequest"> & {
-  /**
-   * @generated from field: bool include_closed = 1;
-   */
-  includeClosed: boolean;
-};
-
-/**
- * Describes the message codefoundry.v1.ListNotificationsRequest.
- * Use `create(ListNotificationsRequestSchema)` to create a new message.
- */
-export const ListNotificationsRequestSchema: GenMessage<ListNotificationsRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_notification, 7);
-
-/**
- * @generated from message codefoundry.v1.ListNotificationsResponse
- */
-export type ListNotificationsResponse = Message<"codefoundry.v1.ListNotificationsResponse"> & {
-  /**
-   * @generated from field: codefoundry.v1.NotificationSnapshot snapshot = 1;
-   */
-  snapshot?: NotificationSnapshot | undefined;
-
-  /**
-   * With include_closed: the closed ones, the newest change first.
-   *
-   * @generated from field: repeated codefoundry.v1.Notification closed = 2;
-   */
-  closed: Notification[];
-};
-
-/**
- * Describes the message codefoundry.v1.ListNotificationsResponse.
- * Use `create(ListNotificationsResponseSchema)` to create a new message.
- */
-export const ListNotificationsResponseSchema: GenMessage<ListNotificationsResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_notification, 8);
-
-/**
  * NotificationEvent carries the whole snapshot, on connect and per change, and which
  * notifications the change made arrive (shown for the first time, at their show_at, at
  * the end of a snooze, or a dismissed key whose content changed: what a toast is for) and
@@ -389,7 +348,7 @@ export type NotificationEvent = Message<"codefoundry.v1.NotificationEvent"> & {
  * Use `create(NotificationEventSchema)` to create a new message.
  */
 export const NotificationEventSchema: GenMessage<NotificationEvent> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_notification, 9);
+  messageDesc(file_codefoundry_v1_notification, 7);
 
 /**
  * @generated from enum codefoundry.v1.NotificationLevel
@@ -471,28 +430,4 @@ export enum NotificationStatus {
  */
 export const NotificationStatusSchema: GenEnum<NotificationStatus> = /*@__PURE__*/
   enumDesc(file_codefoundry_v1_notification, 1);
-
-/**
- * NotificationService reads the bell's notifications: what plugins and the
- * notification.post command post, one per source and key. It only reads; posting,
- * dismissing, snoozing, acting and clearing are the notification.* commands
- * (CommandService.Invoke), so the bell, the palette and the CLI run the same thing.
- * EventService's notification source carries the same snapshot live.
- *
- * @generated from service codefoundry.v1.NotificationService
- */
-export const NotificationService: GenService<{
-  /**
-   * List returns the active notifications, and with include_closed the dismissed,
-   * withdrawn and resolved ones the daemon keeps (30 days after their last change).
-   *
-   * @generated from rpc codefoundry.v1.NotificationService.List
-   */
-  list: {
-    methodKind: "unary";
-    input: typeof ListNotificationsRequestSchema;
-    output: typeof ListNotificationsResponseSchema;
-  },
-}> = /*@__PURE__*/
-  serviceDesc(file_codefoundry_v1_notification, 0);
 

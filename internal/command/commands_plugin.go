@@ -14,29 +14,57 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
-	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// PluginBackend is the slice of PluginService the plugin.* commands need, in generated
-// Connect signatures (see TerminalBackend for why).
-type PluginBackend interface {
-	List(context.Context, *connect.Request[v1.ListPluginsRequest]) (*connect.Response[v1.ListPluginsResponse], error)
-	Enable(context.Context, *connect.Request[v1.EnablePluginRequest]) (*connect.Response[v1.EnablePluginResponse], error)
-	Disable(context.Context, *connect.Request[v1.DisablePluginRequest]) (*connect.Response[v1.DisablePluginResponse], error)
-	Restart(context.Context, *connect.Request[v1.RestartPluginRequest]) (*connect.Response[v1.RestartPluginResponse], error)
-	SetSkill(context.Context, *connect.Request[v1.SetPluginSkillRequest]) (*connect.Response[v1.SetPluginSkillResponse], error)
-	Dev(context.Context, *connect.Request[v1.DevPluginRequest]) (*connect.Response[v1.DevPluginResponse], error)
-	Reload(context.Context, *connect.Request[v1.ReloadPluginsRequest]) (*connect.Response[v1.ReloadPluginsResponse], error)
-	Logs(context.Context, *connect.Request[v1.PluginLogsRequest]) (*connect.Response[v1.PluginLogsResponse], error)
-	ListSecrets(context.Context, *connect.Request[v1.ListPluginSecretsRequest]) (*connect.Response[v1.ListPluginSecretsResponse], error)
-	DeleteSecret(context.Context, *connect.Request[v1.DeletePluginSecretRequest]) (*connect.Response[v1.DeletePluginSecretResponse], error)
+// DevPluginParams is what Plugin.Dev takes.
+type DevPluginParams struct {
+	// An absolute folder with a plugin.json, under the home directory.
+	Path    string
+	Consent bool
+	DryRun  bool
+	// Take the name from a plugin of another source (a link to another folder, an
+	// installed package's leftovers): its secrets, data and consent are deleted first.
+	Force bool
+	// With consent: as EnablePluginParams.ConsentDigest, over the dry run's ConsentText.
+	ConsentDigest string
+	// Set: turn the watch on (build and restart on every change; a failed first build is
+	// an error with its last lines) or off. Unset leaves it as it is.
+	Watch *bool
+	// The build command the watch runs ("" keeps the one it has, else "make build").
+	Build string
 }
 
-var (
-	_ PluginBackend = codefoundryv1connect.PluginServiceHandler(nil)
-	_ PluginBackend = codefoundryv1connect.PluginServiceClient(nil)
-)
+// DevPluginResult is what Plugin.Dev gives.
+type DevPluginResult struct {
+	Plugin       *v1.Plugin
+	NeedsConsent bool
+	ConsentText  string
+	// Force took the name from a plugin of another source: the ids of its threads, removed.
+	RemovedThreadIDs []string
+}
+
+// EnablePluginResult is what Plugin.Enable gives.
+type EnablePluginResult struct {
+	Plugin *v1.Plugin
+	// Nothing was enabled: show ConsentText and call again with consent.
+	NeedsConsent bool
+	ConsentText  string
+}
+
+// PluginBackend is what the plugin.* commands need of internal/api's Plugin.
+type PluginBackend interface {
+	List(context.Context, *connect.Request[v1.ListPluginsRequest]) (*connect.Response[v1.ListPluginsResponse], error)
+	Enable(ctx context.Context, name string, consent bool, consentDigest string) (*EnablePluginResult, error)
+	Disable(ctx context.Context, name string) (*v1.Plugin, error)
+	Restart(ctx context.Context, name string) (*v1.Plugin, error)
+	SetSkill(ctx context.Context, name, skillName string, enabled bool) (*v1.Plugin, error)
+	Dev(context.Context, DevPluginParams) (*DevPluginResult, error)
+	Reload(context.Context) error
+	Logs(context.Context, *connect.Request[v1.PluginLogsRequest]) (*connect.Response[v1.PluginLogsResponse], error)
+	ListSecrets(context.Context, *connect.Request[v1.ListPluginSecretsRequest]) (*connect.Response[v1.ListPluginSecretsResponse], error)
+	DeleteSecret(ctx context.Context, name, key string) error
+}
 
 // pluginByName finds a plugin in the backend's list.
 func pluginByName(ctx context.Context, b PluginBackend, name string) (*v1.Plugin, bool) {
@@ -63,7 +91,7 @@ func RegisterPlugin(r *Registry, b PluginBackend) error {
 	// consentArg binds the consent to the text the prompt showed (Command.BindConfirm).
 	consentArg := ArgSpec{Name: "consent-digest", Type: String, Internal: ForQuestion, Description: "The digest of the text the user was " +
 		"shown: enabling refuses if the plugin is another one by then. --yes alone consents to it as it is"}
-	return r.RegisterAll(
+	return r.RegisterAll(needs(b,
 		Command{
 			Name:      "plugin.list",
 			NoPalette: true,
@@ -111,11 +139,11 @@ func RegisterPlugin(r *Registry, b PluginBackend) error {
 				return ""
 			},
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-				res, err := b.Enable(ctx, connect.NewRequest(&v1.EnablePluginRequest{Name: a.String("name"), Consent: true, ConsentDigest: a.String(consentArg.Name)}))
+				res, err := b.Enable(ctx, a.String("name"), true, a.String(consentArg.Name))
 				if err != nil {
 					return Result{}, err
 				}
-				return pluginResult(ctx, r, enabledMessage(res.Msg.GetPlugin()), a.String("name"))
+				return pluginResult(ctx, r, enabledMessage(res.Plugin), a.String("name"))
 			},
 		},
 		Command{
@@ -127,7 +155,7 @@ func RegisterPlugin(r *Registry, b PluginBackend) error {
 			Category:    "Plugin",
 			Args:        []ArgSpec{nameArg},
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-				if _, err := b.Disable(ctx, connect.NewRequest(&v1.DisablePluginRequest{Name: a.String("name")})); err != nil {
+				if _, err := b.Disable(ctx, a.String("name")); err != nil {
 					return Result{}, err
 				}
 				return pluginResult(ctx, r, "disabled "+a.String("name"), a.String("name"))
@@ -142,11 +170,11 @@ func RegisterPlugin(r *Registry, b PluginBackend) error {
 			Category:    "Plugin",
 			Args:        []ArgSpec{nameArg},
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-				res, err := b.Restart(ctx, connect.NewRequest(&v1.RestartPluginRequest{Name: a.String("name")}))
+				res, err := b.Restart(ctx, a.String("name"))
 				if err != nil {
 					return Result{}, err
 				}
-				return pluginResult(ctx, r, "restarted "+a.String("name")+" ("+pluginState(res.Msg.GetPlugin().GetState())+")", a.String("name"))
+				return pluginResult(ctx, r, "restarted "+a.String("name")+" ("+pluginState(res.GetState())+")", a.String("name"))
 			},
 		},
 		Command{
@@ -157,7 +185,7 @@ func RegisterPlugin(r *Registry, b PluginBackend) error {
 			Category:     "Plugin",
 			NoKeybinding: true,
 			Run: func(ctx context.Context, _ Context, _ Args) (Result, error) {
-				if _, err := b.Reload(ctx, connect.NewRequest(&v1.ReloadPluginsRequest{})); err != nil {
+				if err := b.Reload(ctx); err != nil {
 					return Result{}, err
 				}
 				return Result{Message: "rescanned the plugins directory"}, nil
@@ -228,37 +256,37 @@ func RegisterPlugin(r *Registry, b PluginBackend) error {
 			ConfirmLabel: "Enable",
 			BindConfirm:  consentArg.Name,
 			ConfirmIf: func(ctx context.Context, _ Context, a Args) bool {
-				res, err := b.Dev(ctx, connect.NewRequest(&v1.DevPluginRequest{Path: a.Path("path"), DryRun: true, Force: a.Bool("force")}))
-				return err == nil && res.Msg.GetNeedsConsent()
+				res, err := b.Dev(ctx, DevPluginParams{Path: a.Path("path"), DryRun: true, Force: a.Bool("force")})
+				return err == nil && res.NeedsConsent
 			},
 			DynamicConfirm: func(ctx context.Context, _ Context, a Args) string {
-				res, err := b.Dev(ctx, connect.NewRequest(&v1.DevPluginRequest{Path: a.Path("path"), DryRun: true, Force: a.Bool("force")}))
+				res, err := b.Dev(ctx, DevPluginParams{Path: a.Path("path"), DryRun: true, Force: a.Bool("force")})
 				if err != nil {
 					return ""
 				}
-				return res.Msg.GetConsentText()
+				return res.ConsentText
 			},
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-				req := &v1.DevPluginRequest{Path: a.Path("path"), Consent: true, Force: a.Bool("force"), ConsentDigest: a.String(consentArg.Name), Build: a.String("build")}
+				req := DevPluginParams{Path: a.Path("path"), Consent: true, Force: a.Bool("force"), ConsentDigest: a.String(consentArg.Name), Build: a.String("build")}
 				if a.Given("watch") {
 					w := a.Bool("watch")
 					req.Watch = &w
 				}
-				res, err := b.Dev(ctx, connect.NewRequest(req))
+				res, err := b.Dev(ctx, req)
 				if t := takeoverOf(err); t != nil {
 					// The yes also enables it, so the question is the consent, which says what is deleted.
-					asked, derr := b.Dev(ctx, connect.NewRequest(&v1.DevPluginRequest{Path: req.GetPath(), DryRun: true, Force: true}))
+					asked, derr := b.Dev(ctx, DevPluginParams{Path: req.Path, DryRun: true, Force: true})
 					if derr != nil {
 						return Result{}, derr
 					}
-					ask := takeoverConfirm("plugin.dev", t, asked.Msg.GetConsentText())
+					ask := takeoverConfirm("plugin.dev", t, asked.ConsentText)
 					ask.Bind = map[string]string{consentArg.Name: ConfirmDigest(ask.Message)}
 					return Result{}, ask
 				}
 				if err != nil {
 					return Result{}, err
 				}
-				p := res.Msg.GetPlugin()
+				p := res.Plugin
 				msg := fmt.Sprintf("linked %s as dev plugin %s; %s", a.Path("path"), p.GetName(), enabledMessage(p))
 				if p.GetDevWatch() {
 					msg += "\nwatching " + p.GetDevPath()
@@ -269,11 +297,11 @@ func RegisterPlugin(r *Registry, b PluginBackend) error {
 					}
 					msg += " (plugin logs " + p.GetName() + ")"
 				}
-				if ids := res.Msg.GetRemovedThreadIds(); len(ids) > 0 {
+				if ids := res.RemovedThreadIDs; len(ids) > 0 {
 					msg += "\nremoved the replaced plugin's threads: " + strings.Join(ids, ", ")
 				}
 				return changed(ctx, r, Result{Message: msg}, "plugin.get", pageapi.PluginArgs{Name: p.GetName()}, func(details pageapi.PluginDetails) any {
-					return DevPlugin{Plugin: details, RemovedThreadIDs: append([]string{}, res.Msg.GetRemovedThreadIds()...)}
+					return DevPlugin{Plugin: details, RemovedThreadIDs: append([]string{}, res.RemovedThreadIDs...)}
 				}), nil
 			},
 		},
@@ -330,7 +358,7 @@ func RegisterPlugin(r *Registry, b PluginBackend) error {
 				if err := secretsAccess(uctx); err != nil {
 					return Result{}, err
 				}
-				if _, err := b.DeleteSecret(ctx, connect.NewRequest(&v1.DeletePluginSecretRequest{Name: a.String("name"), Key: a.String("key")})); err != nil {
+				if err := b.DeleteSecret(ctx, a.String("name"), a.String("key")); err != nil {
 					return Result{}, err
 				}
 				return Result{Message: "deleted secret " + a.String("key") + " of plugin " + a.String("name")}, nil
@@ -340,7 +368,7 @@ func RegisterPlugin(r *Registry, b PluginBackend) error {
 		pluginWakesCmd(r),
 		pluginSkillCmd(r, b, true),
 		pluginSkillCmd(r, b, false),
-	)
+	)...)
 }
 
 // secretsAccess refuses everybody but the user a plugin's secrets, by name too: they are what the

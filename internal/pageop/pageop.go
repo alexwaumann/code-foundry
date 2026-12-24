@@ -61,7 +61,7 @@ type Deps struct {
 	PullRequests PullRequests
 	Thread       codefoundryv1connect.ThreadServiceHandler
 	Project      codefoundryv1connect.ProjectServiceHandler
-	Workspace    codefoundryv1connect.WorkspaceServiceHandler
+	Workspace    Workspaces
 	// Threads are the threads for what is read often: lists and watches.
 	Threads *Threads
 	// ReadWorkspaceFolders looks at the instructions and skills in a workspace's folder again,
@@ -90,9 +90,9 @@ type Deps struct {
 	Terminals  terminal.Store
 	Operations *operation.Journal
 
-	Settings     codefoundryv1connect.SettingsServiceHandler
+	Settings     Settings
 	Update       codefoundryv1connect.UpdateServiceHandler
-	Notification codefoundryv1connect.NotificationServiceHandler
+	Notification Notifications
 	Skill        codefoundryv1connect.SkillServiceHandler
 	Health       codefoundryv1connect.HealthServiceHandler
 	Themes       UserThemes
@@ -103,6 +103,23 @@ type Deps struct {
 	Plugins func() Plugins
 	// Capabilities is what the command registry and the shipped skills say the app can do.
 	Capabilities func() command.Capabilities
+}
+
+// Workspaces lists the workspaces (api.Workspace).
+type Workspaces interface {
+	List(context.Context) ([]*v1.Workspace, error)
+}
+
+// Settings reads the settings (api.Settings).
+type Settings interface {
+	codefoundryv1connect.SettingsServiceHandler
+	Get(context.Context) (*v1.SettingsSnapshot, error)
+}
+
+// Notifications reads the bell (api.Notification): what is open, and with includeClosed also what
+// closed, the newest change first, both as they were at one moment.
+type Notifications interface {
+	List(includeClosed bool) (open *v1.NotificationSnapshot, closed []*v1.Notification)
 }
 
 // PullRequests reads what the GitHub store knows of one pull request and keeps it polled for a

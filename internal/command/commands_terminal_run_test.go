@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
-	"google.golang.org/protobuf/proto"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
@@ -97,7 +96,7 @@ func TestTerminalNewRun(t *testing.T) {
 			}
 			creates := 0
 			for _, r := range term.Requests() {
-				if _, ok := r.(*v1.CreateTerminalRequest); ok {
+				if _, ok := r.(command.CreateTerminalParams); ok {
 					creates++
 				}
 			}
@@ -134,7 +133,7 @@ func TestTerminalNewRun(t *testing.T) {
 	}
 }
 
-func writesOf(reqs []proto.Message) []*v1.WriteTerminalRequest {
+func writesOf(reqs []any) []*v1.WriteTerminalRequest {
 	var out []*v1.WriteTerminalRequest
 	for _, r := range reqs {
 		if w, ok := r.(*v1.WriteTerminalRequest); ok {

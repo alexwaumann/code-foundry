@@ -198,17 +198,17 @@ func TestSkillSetupCommand(t *testing.T) {
 				t.Fatalf("setup = %q, %v", res.Message, err)
 			}
 			reqs := f.term.Requests()
-			req, ok := reqs[len(reqs)-1].(*v1.CreateTerminalRequest)
-			if !ok || req.GetCwd() != dir || strings.Join(req.GetArgv(), " ") != "/bin/sh install.sh" {
+			req, ok := reqs[len(reqs)-1].(command.CreateTerminalParams)
+			if !ok || req.Cwd != dir || strings.Join(req.Argv, " ") != "/bin/sh install.sh" {
 				t.Fatalf("create = %v", reqs[len(reqs)-1])
 			}
 			for k, v := range tt.wantLabels {
-				if req.GetLabels()[k] != v {
-					t.Errorf("label %s = %q, want %q (all %v)", k, req.GetLabels()[k], v, req.GetLabels())
+				if req.Labels[k] != v {
+					t.Errorf("label %s = %q, want %q (all %v)", k, req.Labels[k], v, req.Labels)
 				}
 			}
-			if len(req.GetLabels()) != len(tt.wantLabels) {
-				t.Errorf("labels = %v, want %v", req.GetLabels(), tt.wantLabels)
+			if len(req.Labels) != len(tt.wantLabels) {
+				t.Errorf("labels = %v, want %v", req.Labels, tt.wantLabels)
 			}
 		})
 	}

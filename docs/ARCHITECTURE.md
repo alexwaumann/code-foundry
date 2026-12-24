@@ -93,10 +93,10 @@ origin and streams would use them up. The pages listener serves files and no API
 listens to the bus, and asks the store for changes.** (`internal/store/*`)
 
 ```
-intent ─► handler (internal/api) ─► store ─► process, disk, database
-                                      │
-                                      ├─► snapshot, never changed once published
-                                      └─► event on the bus ─► frontend, pages, plugins, CLI, glue
+intent ─► internal/api ─► store ─► process, disk, database
+                            │
+                            ├─► snapshot, never changed once published
+                            └─► event on the bus ─► frontend, pages, plugins, CLI, glue
 ```
 
 - A handler reads a snapshot, follows the bus or forwards an intent. It decides nothing, so what
@@ -140,7 +140,9 @@ checks itself against them.
 
 - **A command** (`internal/command`) is a user action with a name, arguments and a rule for when it
   is there. The palette, keys, menus, the CLI, pages and plugins all run the same one. A feature
-  registers commands; it does not add a case to a switch.
+  registers commands; it does not add a case to a switch. A command calls Go methods of
+  `internal/api` with ordinary parameters, so a new action needs no RPC: `proto/` has only what a
+  client outside the daemon calls. *Some RPCs that the window calls still do what a command does.*
 - **A page operation** (`pluginsdk/pageapi`) is a read, an action or a navigation for pages,
   plugins and scripts, with typed arguments and results. A read can also be watched. The frontend's
   types, the SDK, the mock daemon and `code-foundry data` come from the declaration.

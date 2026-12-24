@@ -3,11 +3,10 @@ package command_test
 import (
 	"context"
 	"errors"
+	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
 	"slices"
 	"strings"
 	"testing"
-
-	"google.golang.org/protobuf/proto"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
@@ -21,12 +20,12 @@ func TestThreadShellStop(t *testing.T) {
 		args     map[string]string
 		wantErr  error
 		wantMsg  string
-		wantReqs []proto.Message
+		wantReqs []any
 	}{
 		{name: "the active thread's shell", ctx: command.Context{ActiveThreadID: "s5"}, args: map[string]string{"task": "b1x2"},
-			wantMsg: "stopping background shell b1x2 of thread drv (s5)", wantReqs: []proto.Message{&v1.StopThreadShellRequest{ThreadId: "s5", TaskId: "b1x2"}}},
+			wantMsg: "stopping background shell b1x2 of thread drv (s5)", wantReqs: []any{&v1.StopThreadShellRequest{ThreadId: "s5", TaskId: "b1x2"}}},
 		{name: "a named thread", args: map[string]string{"task": "b1x2", "id": "s7"},
-			wantReqs: []proto.Message{&v1.StopThreadShellRequest{ThreadId: "s7", TaskId: "b1x2"}}},
+			wantReqs: []any{&v1.StopThreadShellRequest{ThreadId: "s7", TaskId: "b1x2"}}},
 		{name: "the task is required", ctx: command.Context{ActiveThreadID: "s5"}, wantErr: command.ErrInvalidArgs},
 	}
 	for _, tt := range tests {
@@ -46,7 +45,7 @@ func TestThreadShellStop(t *testing.T) {
 			if tt.wantMsg != "" && res.Message != tt.wantMsg {
 				t.Errorf("message = %q, want %q", res.Message, tt.wantMsg)
 			}
-			if got := b.Requests(); !slices.EqualFunc(got, tt.wantReqs, proto.Equal) {
+			if got := b.Requests(); !slices.EqualFunc(got, tt.wantReqs, commandtest.Equal) {
 				t.Errorf("requests = %v, want %v", got, tt.wantReqs)
 			}
 		})

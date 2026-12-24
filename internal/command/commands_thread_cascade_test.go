@@ -9,8 +9,6 @@ import (
 	"strings"
 	"testing"
 
-	"google.golang.org/protobuf/proto"
-
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
@@ -91,7 +89,7 @@ func TestThreadArchiveHiddenChildren(t *testing.T) {
 			case tt.wantAsk != "" && (!errors.As(err, &ce) || ce.Message != tt.wantAsk):
 				t.Fatalf("err = %v,\nwant the confirmation %q", err, tt.wantAsk)
 			}
-			archived := slices.ContainsFunc(b.Requests(), func(m proto.Message) bool { _, ok := m.(*v1.ArchiveThreadRequest); return ok })
+			archived := slices.ContainsFunc(b.Requests(), func(m any) bool { _, ok := m.(*v1.ArchiveThreadRequest); return ok })
 			if archived != (tt.wantAsk == "") {
 				t.Errorf("archive requested = %v, want %v", archived, tt.wantAsk == "")
 			}

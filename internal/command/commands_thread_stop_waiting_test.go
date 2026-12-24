@@ -3,12 +3,12 @@ package command_test
 import (
 	"context"
 	"errors"
+	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
 	"maps"
 	"slices"
 	"testing"
 
 	"connectrpc.com/connect"
-	"google.golang.org/protobuf/proto"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
@@ -30,19 +30,19 @@ func TestThreadStopWaiting(t *testing.T) {
 		wantAsk   string
 		wantErr   error
 		wantMsg   string
-		wantReqs  []proto.Message
+		wantReqs  []any
 	}{
 		{name: "no shells: no question", ctx: command.Context{ActiveThreadID: "s5"},
-			wantMsg: "thread drv (s5) had nothing to stop", wantReqs: []proto.Message{get, stop}},
+			wantMsg: "thread drv (s5) had nothing to stop", wantReqs: []any{get, stop}},
 		{name: "a shell: it asks, naming it", ctx: command.Context{ActiveThreadID: "s5"}, shells: []*v1.BackgroundShell{shell("npm run dev", "")},
 			wantAsk:  "This stops 1 background shell: npm run dev. Its other waits end too; child threads keep working.",
-			wantReqs: []proto.Message{get, get, get}},
+			wantReqs: []any{get, get, get}},
 		{name: "two shells, one known by its description, one by the first line", ctx: command.Context{ActiveThreadID: "s5"},
 			shells:   []*v1.BackgroundShell{shell("", "Serve the docs"), shell("make\nmake check", "")},
 			wantAsk:  "This stops 2 background shells: Serve the docs, make …. Its other waits end too; child threads keep working.",
-			wantReqs: []proto.Message{get, get, get}},
+			wantReqs: []any{get, get, get}},
 		{name: "confirmed: it runs", ctx: command.Context{ActiveThreadID: "s5"}, shells: []*v1.BackgroundShell{shell("npm run dev", "")}, confirmed: true,
-			wantReqs: []proto.Message{stop}},
+			wantReqs: []any{stop}},
 		{name: "unavailable without a thread", ctx: command.Context{Window: true, ActiveView: "pullrequests"}, wantErr: command.ErrUnavailable},
 	}
 	for _, tt := range tests {
@@ -67,7 +67,7 @@ func TestThreadStopWaiting(t *testing.T) {
 			if tt.wantMsg != "" && res.Message != tt.wantMsg {
 				t.Errorf("message = %q, want %q", res.Message, tt.wantMsg)
 			}
-			if got := b.Requests(); tt.wantReqs != nil && !slices.EqualFunc(got, tt.wantReqs, proto.Equal) {
+			if got := b.Requests(); tt.wantReqs != nil && !slices.EqualFunc(got, tt.wantReqs, commandtest.Equal) {
 				t.Errorf("requests = %v, want %v", got, tt.wantReqs)
 			}
 		})
@@ -123,7 +123,7 @@ func TestThreadStopWaitingBindsTheYes(t *testing.T) {
 			if connect.CodeOf(err) != tt.wantCode && (tt.wantCode != 0 || err != nil) {
 				t.Fatalf("err = %v, want code %v", err, tt.wantCode)
 			}
-			stopped := slices.ContainsFunc(b.Requests(), func(m proto.Message) bool { return proto.Equal(m, stop) })
+			stopped := slices.ContainsFunc(b.Requests(), func(m any) bool { return commandtest.Equal(m, stop) })
 			if stopped != tt.wantStop {
 				t.Errorf("stopped = %v, want %v", stopped, tt.wantStop)
 			}

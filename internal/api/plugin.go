@@ -5,6 +5,8 @@ import (
 	"errors"
 	"time"
 
+	"github.com/alexwaumann/code-foundry/internal/command"
+
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
@@ -54,85 +56,82 @@ func (h *Plugin) List(_ context.Context, req *connect.Request[v1.ListPluginsRequ
 }
 
 // Enable turns a plugin on, or reports the consent it needs.
-func (h *Plugin) Enable(ctx context.Context, req *connect.Request[v1.EnablePluginRequest]) (*connect.Response[v1.EnablePluginResponse], error) {
+func (h *Plugin) Enable(ctx context.Context, name string, consent bool, consentDigest string) (*command.EnablePluginResult, error) {
 	var res plugin.EnableResult
 	var err error
-	if d := req.Msg.GetConsentDigest(); d != "" && req.Msg.GetConsent() {
-		res, err = h.store.EnableShown(ctx, req.Msg.GetName(), d)
+	if d := consentDigest; d != "" && consent {
+		res, err = h.store.EnableShown(ctx, name, d)
 	} else {
-		res, err = h.store.Enable(ctx, req.Msg.GetName(), req.Msg.GetConsent())
+		res, err = h.store.Enable(ctx, name, consent)
 	}
 	if err != nil {
 		return nil, pluginError(err)
 	}
-	return connect.NewResponse(&v1.EnablePluginResponse{
+	return &command.EnablePluginResult{
 		Plugin: pluginToProto(res.Plugin), NeedsConsent: res.NeedsConsent, ConsentText: res.Consent,
-	}), nil
+	}, nil
 }
 
 // Disable stops a plugin.
-func (h *Plugin) Disable(ctx context.Context, req *connect.Request[v1.DisablePluginRequest]) (*connect.Response[v1.DisablePluginResponse], error) {
-	p, err := h.store.Disable(ctx, req.Msg.GetName())
+func (h *Plugin) Disable(ctx context.Context, name string) (*v1.Plugin, error) {
+	p, err := h.store.Disable(ctx, name)
 	if err != nil {
 		return nil, pluginError(err)
 	}
-	return connect.NewResponse(&v1.DisablePluginResponse{Plugin: pluginToProto(p)}), nil
+	return pluginToProto(p), nil
 }
 
 // SetSkill turns one of a plugin's skills on or off.
-func (h *Plugin) SetSkill(ctx context.Context, req *connect.Request[v1.SetPluginSkillRequest]) (*connect.Response[v1.SetPluginSkillResponse], error) {
-	p, err := h.store.SetSkill(ctx, req.Msg.GetName(), req.Msg.GetSkill(), req.Msg.GetEnabled())
+func (h *Plugin) SetSkill(ctx context.Context, name, skillName string, enabled bool) (*v1.Plugin, error) {
+	p, err := h.store.SetSkill(ctx, name, skillName, enabled)
 	if err != nil {
 		return nil, pluginError(err)
 	}
-	return connect.NewResponse(&v1.SetPluginSkillResponse{Plugin: pluginToProto(p)}), nil
+	return pluginToProto(p), nil
 }
 
 // Restart starts a plugin afresh.
-func (h *Plugin) Restart(ctx context.Context, req *connect.Request[v1.RestartPluginRequest]) (*connect.Response[v1.RestartPluginResponse], error) {
-	p, err := h.store.Restart(ctx, req.Msg.GetName())
+func (h *Plugin) Restart(ctx context.Context, name string) (*v1.Plugin, error) {
+	p, err := h.store.Restart(ctx, name)
 	if err != nil {
 		return nil, pluginError(err)
 	}
-	return connect.NewResponse(&v1.RestartPluginResponse{Plugin: pluginToProto(p)}), nil
+	return pluginToProto(p), nil
 }
 
 // Dev links a plugin folder and enables it.
-func (h *Plugin) Dev(ctx context.Context, req *connect.Request[v1.DevPluginRequest]) (*connect.Response[v1.DevPluginResponse], error) {
-	m := req.Msg
+func (h *Plugin) Dev(ctx context.Context, p command.DevPluginParams) (*command.DevPluginResult, error) {
 	var res plugin.EnableResult
 	var err error
-	if d := m.GetConsentDigest(); d != "" && m.GetConsent() && !m.GetDryRun() {
-		res, err = h.store.DevShown(ctx, m.GetPath(), d, m.GetForce())
+	if d := p.ConsentDigest; d != "" && p.Consent && !p.DryRun {
+		res, err = h.store.DevShown(ctx, p.Path, d, p.Force)
 	} else {
-		res, err = h.store.Dev(ctx, m.GetPath(), m.GetConsent(), m.GetDryRun(), m.GetForce())
+		res, err = h.store.Dev(ctx, p.Path, p.Consent, p.DryRun, p.Force)
 	}
 	if err != nil {
 		return nil, pluginError(err)
 	}
-	if !m.GetDryRun() && !res.NeedsConsent && (m.Watch != nil || m.GetBuild() != "") {
+	if !p.DryRun && !res.NeedsConsent && (p.Watch != nil || p.Build != "") {
 		on := res.Plugin.DevWatch
-		if m.Watch != nil {
-			on = m.GetWatch()
+		if p.Watch != nil {
+			on = *p.Watch
 		}
-		p, err := h.store.SetDevWatch(ctx, res.Plugin.Name, on, m.GetBuild())
-		if err != nil {
+		if res.Plugin, err = h.store.SetDevWatch(ctx, res.Plugin.Name, on, p.Build); err != nil {
 			return nil, pluginError(err)
 		}
-		res.Plugin = p
 	}
-	return connect.NewResponse(&v1.DevPluginResponse{
+	return &command.DevPluginResult{
 		Plugin: pluginToProto(res.Plugin), NeedsConsent: res.NeedsConsent, ConsentText: res.Consent,
-		RemovedThreadIds: res.RemovedThreads,
-	}), nil
+		RemovedThreadIDs: res.RemovedThreads,
+	}, nil
 }
 
 // Reload rescans the plugins directory.
-func (h *Plugin) Reload(ctx context.Context, _ *connect.Request[v1.ReloadPluginsRequest]) (*connect.Response[v1.ReloadPluginsResponse], error) {
+func (h *Plugin) Reload(ctx context.Context) error {
 	if err := h.store.Reload(ctx); err != nil {
-		return nil, pluginError(err)
+		return pluginError(err)
 	}
-	return connect.NewResponse(&v1.ReloadPluginsResponse{}), nil
+	return nil
 }
 
 // Logs returns a plugin's log tail.
@@ -184,11 +183,11 @@ func (h *Plugin) ListSecrets(ctx context.Context, req *connect.Request[v1.ListPl
 }
 
 // DeleteSecret removes one secret.
-func (h *Plugin) DeleteSecret(ctx context.Context, req *connect.Request[v1.DeletePluginSecretRequest]) (*connect.Response[v1.DeletePluginSecretResponse], error) {
-	if err := h.store.DeleteSecret(ctx, req.Msg.GetName(), req.Msg.GetKey()); err != nil {
-		return nil, pluginError(err)
+func (h *Plugin) DeleteSecret(ctx context.Context, name, key string) error {
+	if err := h.store.DeleteSecret(ctx, name, key); err != nil {
+		return pluginError(err)
 	}
-	return connect.NewResponse(&v1.DeletePluginSecretResponse{}), nil
+	return nil
 }
 
 // pluginEventToProto converts a bus event (or a *plugin.Snapshot) to the wire event.

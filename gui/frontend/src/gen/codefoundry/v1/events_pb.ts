@@ -522,7 +522,7 @@ export enum EventSource {
   /**
    * The bell's notifications: a NotificationEvent with every active one (after layout),
    * then the whole of them again per change, with the ids that arrived or were updated
-   * (NotificationService, notification.proto).
+   * (notification.proto).
    *
    * @generated from enum value: EVENT_SOURCE_NOTIFICATION = 20;
    */

@@ -16,23 +16,6 @@ import "google/protobuf/timestamp.proto";
 service PluginService {
   // List returns every plugin found, by name.
   rpc List(ListPluginsRequest) returns (ListPluginsResponse) {}
-  // Enable turns a plugin on. Without consent, when the user never agreed to add it, nothing
-  // changes and the response carries needs_consent and the text to consent to; call again
-  // with consent.
-  rpc Enable(EnablePluginRequest) returns (EnablePluginResponse) {}
-  // Disable stops a plugin and removes its commands. Its secrets and consent are kept.
-  rpc Disable(DisablePluginRequest) returns (DisablePluginResponse) {}
-  // Restart re-reads the manifest and starts the plugin afresh, also from failed.
-  rpc Restart(RestartPluginRequest) returns (RestartPluginResponse) {}
-  // SetSkill turns one of a plugin's skills on or off for every thread, running ones too.
-  // The choice outlives updates; an uninstall forgets it.
-  rpc SetSkill(SetPluginSkillRequest) returns (SetPluginSkillResponse) {}
-  // Dev links a plugin folder (under the home directory) into the plugins directory as
-  // <name> and enables it, with consent as Enable. Dev plugins back off at most 2 s and
-  // never fail for crashing. dry_run only reads the folder's manifest.
-  rpc Dev(DevPluginRequest) returns (DevPluginResponse) {}
-  // Reload rescans the plugins directory.
-  rpc Reload(ReloadPluginsRequest) returns (ReloadPluginsResponse) {}
   // Logs returns the tail of a plugin's log (stderr, its log notifications and the
   // daemon's own lines about it) and the log file's path.
   rpc Logs(PluginLogsRequest) returns (PluginLogsResponse) {}
@@ -40,8 +23,6 @@ service PluginService {
   rpc FollowLogs(FollowPluginLogsRequest) returns (stream PluginLogLine) {}
   // ListSecrets returns the names of a plugin's stored secrets (never their values).
   rpc ListSecrets(ListPluginSecretsRequest) returns (ListPluginSecretsResponse) {}
-  // DeleteSecret removes one of a plugin's secrets from the Keychain.
-  rpc DeleteSecret(DeletePluginSecretRequest) returns (DeletePluginSecretResponse) {}
   // WatchSurface holds one surface instance open: the first watcher opens it in the
   // plugin (surface/open), the last one leaving hides it and, after a grace, closes it.
   // It sends the instance's state first, then its current view (a cached one paints at
@@ -72,10 +53,6 @@ service PluginService {
   // The app tells what went wrong in a page that it shows, for the plugin's log and
   // SurfaceState.page_errors. Each call replaces the list, and a new document empties it.
   rpc ReportPageErrors(ReportPageErrorsRequest) returns (ReportPageErrorsResponse) {}
-  // GetSurface opens an instance like WatchSurface, waits up to wait_ms for a view, and
-  // returns it with the actions its page offers (the CLI's plugin surface; agents drive
-  // surfaces with it and Act). The instance stays open for the grace afterwards.
-  rpc GetSurface(GetSurfaceRequest) returns (GetSurfaceResponse) {}
   // Act forwards one of the page's actions to the plugin as surface/act and returns once
   // the plugin has answered; its error is the plugin's message (the GUI toasts it).
   rpc Act(SurfaceActRequest) returns (SurfaceActResponse) {}
@@ -94,20 +71,6 @@ service PluginService {
   // by name (the first registry listing a name wins), each with what is installed of it,
   // and every registry's state. Indexes come from the cache (1 h) unless refresh.
   rpc Browse(BrowsePluginsRequest) returns (BrowsePluginsResponse) {}
-  // Install installs a plugin from a registry, a GitHub release or a folder (see
-  // InstallPluginRequest.ref): it downloads this platform's tarball, checks its SHA-256,
-  // validates the package and swaps it in for plugins/<name> (the data dir stays). A new
-  // plugin stays disabled until enabled with consent; an enabled one restarts on the new
-  // package and stays enabled. Each step goes out as
-  // PluginEvent.install_progress.
-  rpc Install(InstallPluginRequest) returns (InstallPluginResponse) {}
-  // Update installs the newer versions the registries list, of one plugin or of every
-  // plugin with one; check only lists them. Nothing is ever updated unasked.
-  rpc Update(UpdatePluginsRequest) returns (UpdatePluginsResponse) {}
-  // Uninstall disables a plugin, stops it and removes its package (a dev link only, never
-  // the folder it points at). purge also deletes its data dir, secrets, logs and the
-  // consent given.
-  rpc Uninstall(UninstallPluginRequest) returns (UninstallPluginResponse) {}
   // PageCredential checks one key or saves a value from the native editor.
   rpc PageCredential(PageCredentialRequest) returns (PageCredentialResponse) {}
   // ProxyFetch is PageService.ProxyFetch for a mounted plugin page (the page SDK's
@@ -328,80 +291,6 @@ message ListPluginsResponse {
   string data_dir = 3;
 }
 
-message EnablePluginRequest {
-  string name = 1;
-  // The user agreed to the plugin's consent_text.
-  bool consent = 2;
-  // With consent: the digest of the consent text the user was shown
-  // (ConfirmationRequired.bind). Enabling fails with FailedPrecondition when the
-  // plugin's consent text has changed since. Empty: consent to it as it is now.
-  string consent_digest = 3;
-}
-
-message EnablePluginResponse {
-  Plugin plugin = 1;
-  // Nothing was enabled: show consent_text and call again with consent.
-  bool needs_consent = 2;
-  string consent_text = 3;
-}
-
-message DisablePluginRequest {
-  string name = 1;
-}
-
-message DisablePluginResponse {
-  Plugin plugin = 1;
-}
-
-message SetPluginSkillRequest {
-  // The plugin.
-  string name = 1;
-  // The skill, as PluginSkill.name (a leading slash is fine).
-  string skill = 2;
-  bool enabled = 3;
-}
-
-message SetPluginSkillResponse {
-  Plugin plugin = 1;
-}
-
-message RestartPluginRequest {
-  string name = 1;
-}
-
-message RestartPluginResponse {
-  Plugin plugin = 1;
-}
-
-message DevPluginRequest {
-  // An absolute folder with a plugin.json, under the home directory.
-  string path = 1;
-  bool consent = 2;
-  bool dry_run = 3;
-  // Take the name from a plugin of another source (a link to another folder, an
-  // installed package's leftovers): its secrets, data and consent are deleted first.
-  bool force = 4;
-  // With consent: as EnablePluginRequest.consent_digest, over the dry run's consent_text.
-  string consent_digest = 5;
-  // Set: turn the watch on (build and restart on every change; a failed first build is
-  // an error with its last lines) or off. Unset leaves it as it is.
-  optional bool watch = 6;
-  // The build command the watch runs ("" keeps the one it has, else "make build").
-  string build = 7;
-}
-
-message DevPluginResponse {
-  Plugin plugin = 1;
-  bool needs_consent = 2;
-  string consent_text = 3;
-  // force took the name from a plugin of another source: the ids of its threads, removed.
-  repeated string removed_thread_ids = 4;
-}
-
-message ReloadPluginsRequest {}
-
-message ReloadPluginsResponse {}
-
 message PluginLogsRequest {
   string name = 1;
   // How many lines (0: all kept in memory, the last 1000).
@@ -447,13 +336,6 @@ message ListPluginSecretsResponse {
   repeated PluginSecret secrets = 1;
 }
 
-message DeletePluginSecretRequest {
-  string name = 1;
-  string key = 2;
-}
-
-message DeletePluginSecretResponse {}
-
 message PluginEvent {
   oneof event {
     // Every plugin.
@@ -490,7 +372,7 @@ message SurfaceRef {
   string surface = 2;
   UiContext context = 3;
   // Instead of a surface and target: the key of an instance the daemon already has (one
-  // opened before, e.g. by GetSurface), as GetSurfaceResponse.state.instance names it.
+  // opened before, e.g. by plugin.surface), as SurfaceState.instance names it.
   string instance = 4;
   // A plugin tab's saved scope, e.g. pr:owner/name#42 or item:build-7, or the file a File
   // tab shows, file:/absolute/path, with its thread in context.
@@ -785,23 +667,6 @@ message WatchSurfaceRequest {
   SurfaceRef ref = 1;
 }
 
-message GetSurfaceRequest {
-  SurfaceRef ref = 1;
-  // How long to wait for the first view (0: 10 s).
-  int32 wait_ms = 2;
-  // After the first view, wait until no new view has arrived for this long and return
-  // the last one (0: return the first; at most 30 s, and the whole settle at most 30 s).
-  int32 settle_ms = 3;
-}
-
-message GetSurfaceResponse {
-  SurfaceState state = 1;
-  // Unset when no view arrived in time.
-  SurfaceView view = 2;
-  reserved 3;
-  reserved "elements";
-}
-
 message SurfaceActRequest {
   // The instance key; or ref.
   string instance = 1;
@@ -826,7 +691,7 @@ message SurfaceActResponse {
 message ShotSurfaceRequest {
   // The surface, with the context the panel would show it in.
   SurfaceRef ref = 1;
-  // The instance GetSurface opened (GetSurfaceResponse.state.instance).
+  // The instance that plugin.surface opened (SurfaceState.instance).
   string instance = 2;
   // Draw a view of at least this version (the one plugin surface printed).
   uint64 min_version = 3;
@@ -920,7 +785,7 @@ enum PluginInstallPhase {
 
 // PluginInstallProgress is one step of an install.
 message PluginInstallProgress {
-  // What was asked for (InstallPluginRequest.ref, or the name for an update).
+  // What was asked for (plugin.install's argument, or the name for an update).
   string ref = 1;
   // The plugin and version, once resolved.
   string name = 2;
@@ -1021,92 +886,6 @@ message BrowsePluginsResponse {
   repeated PluginRegistry registries = 2;
   // This machine's platform ("darwin/arm64").
   string platform = 3;
-}
-
-message InstallPluginRequest {
-  // A registry plugin name[@version]; owner/repo[@vX.Y.Z] for a GitHub release (its
-  // tarball found by the name <plugin>-<version>-darwin-<arch>.tar.gz, checked against
-  // the release's checksums.txt when it has one); or an absolute folder (or ~/...) with a
-  // plugin.json, linked like Dev.
-  string ref = 1;
-  // Replace a dev link with the package (or a package with a link), or reinstall the
-  // version already installed.
-  bool force = 2;
-  // Enable it afterwards; consent is the user's. Without consent a plugin
-  // that needs it stays disabled and the response says so.
-  bool enable = 3;
-  bool consent = 4;
-  // Read the registries again instead of their cached indexes.
-  bool refresh = 5;
-}
-
-message InstallPluginResponse {
-  Plugin plugin = 1;
-  // registry, github, path or bundled; source as PluginInstall.source.
-  string kind = 2;
-  string source = 3;
-  string version = 4;
-  // The version replaced; empty for a new install.
-  string previous_version = 5;
-  // False when that version was installed already and nothing was done.
-  bool changed = 6;
-  // An unverified download, manifest warnings.
-  repeated string warnings = 7;
-  // enable was asked, but the plugin needs consent first: show consent_text.
-  bool needs_consent = 8;
-  string consent_text = 9;
-  // force took the name from a plugin of another source: the ids of its threads, removed.
-  repeated string removed_thread_ids = 10;
-}
-
-message UpdatePluginsRequest {
-  // One plugin; empty for every plugin with an update.
-  string name = 1;
-  // Only list the updates.
-  bool check = 2;
-  // Read the registries again instead of their cached indexes.
-  bool refresh = 3;
-}
-
-// PluginUpdate is one plugin's update, offered or done.
-message PluginUpdate {
-  string name = 1;
-  string current_version = 2;
-  string version = 3;
-  string registry = 4;
-  bool updated = 5;
-  // Why it failed (the others still ran).
-  string error = 6;
-  reserved 7;
-  reserved "disabled_reason";
-  // Set when this is no update: registry lists version, newer, but the plugin was
-  // installed from installed_from (short, as PluginIndexEntry.installed_from), so it is
-  // not offered and not installed (`plugin install <name> --force` switches source).
-  string installed_from = 8;
-  // host_version is set when this is no update either: version needs a newer Code Foundry
-  // than this one, which is host_version (no leading v). Not offered, not installed.
-  // needs_host is the oldest one that runs it, when its author said which.
-  string needs_host = 9;
-  string host_version = 10;
-}
-
-message UpdatePluginsResponse {
-  repeated PluginUpdate updates = 1;
-}
-
-message UninstallPluginRequest {
-  string name = 1;
-  // Also delete its data dir, secrets, logs and the consent given.
-  bool purge = 2;
-}
-
-message UninstallPluginResponse {
-  // The package directory or dev link removed; empty when there was none.
-  string removed = 1;
-  // What purge deleted, in words.
-  repeated string purged = 2;
-  // The ids of the plugin's threads, removed (as thread.remove removes a thread).
-  repeated string removed_thread_ids = 3;
 }
 
 // Public files of an executable-backed WebKit page on WatchSurface.

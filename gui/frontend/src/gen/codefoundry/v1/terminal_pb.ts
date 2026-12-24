@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file codefoundry/v1/terminal.proto.
  */
 export const file_codefoundry_v1_terminal: GenFile = /*@__PURE__*/
-  fileDesc("Ch1jb2RlZm91bmRyeS92MS90ZXJtaW5hbC5wcm90bxIOY29kZWZvdW5kcnkudjEisQMKCFRlcm1pbmFsEgoKAmlkGAEgASgJEgwKBGFyZ3YYAiADKAkSCwoDY3dkGAMgASgJEgwKBGNvbHMYBCABKA0SDAoEcm93cxgFIAEoDRINCgV0aXRsZRgGIAEoCRIsCgVzdGF0ZRgHIAEoDjIdLmNvZGVmb3VuZHJ5LnYxLlRlcm1pbmFsU3RhdGUSEQoJZXhpdF9jb2RlGAggASgFEi4KCnN0YXJ0ZWRfYXQYCSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi0KCWV4aXRlZF9hdBgKIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEgoKYWx0X3NjcmVlbhgLIAEoCBI0CgZsYWJlbHMYDCADKAsyJC5jb2RlZm91bmRyeS52MS5UZXJtaW5hbC5MYWJlbHNFbnRyeRIQCghsaXZlX2N3ZBgNIAEoCRISCgpmb3JlZ3JvdW5kGA4gASgJEhQKDGxhc3RfY29tbWFuZBgPIAEoCRotCgtMYWJlbHNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBIs0BChVDcmVhdGVUZXJtaW5hbFJlcXVlc3QSDAoEYXJndhgBIAMoCRILCgNjd2QYAiABKAkSCwoDZW52GAMgAygJEgwKBGNvbHMYBCABKA0SDAoEcm93cxgFIAEoDRJBCgZsYWJlbHMYBiADKAsyMS5jb2RlZm91bmRyeS52MS5DcmVhdGVUZXJtaW5hbFJlcXVlc3QuTGFiZWxzRW50cnkaLQoLTGFiZWxzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASJEChZDcmVhdGVUZXJtaW5hbFJlc3BvbnNlEioKCHRlcm1pbmFsGAEgASgLMhguY29kZWZvdW5kcnkudjEuVGVybWluYWwiFgoUTGlzdFRlcm1pbmFsc1JlcXVlc3QiRAoVTGlzdFRlcm1pbmFsc1Jlc3BvbnNlEisKCXRlcm1pbmFscxgBIAMoCzIYLmNvZGVmb3VuZHJ5LnYxLlRlcm1pbmFsIiAKEkdldFRlcm1pbmFsUmVxdWVzdBIKCgJpZBgBIAEoCSJBChNHZXRUZXJtaW5hbFJlc3BvbnNlEioKCHRlcm1pbmFsGAEgASgLMhguY29kZWZvdW5kcnkudjEuVGVybWluYWwiGwoNQXR0YWNoUmVxdWVzdBIKCgJpZBgBIAEoCSLQAwoLQXR0YWNoRXZlbnQSOAoIc25hcHNob3QYASABKAsyJC5jb2RlZm91bmRyeS52MS5BdHRhY2hFdmVudC5TbmFwc2hvdEgAEjQKBm91dHB1dBgCIAEoCzIiLmNvZGVmb3VuZHJ5LnYxLkF0dGFjaEV2ZW50Lk91dHB1dEgAEjYKB3Jlc2l6ZWQYAyABKAsyIy5jb2RlZm91bmRyeS52MS5BdHRhY2hFdmVudC5SZXNpemVkSAASNAoGZXhpdGVkGAQgASgLMiIuY29kZWZvdW5kcnkudjEuQXR0YWNoRXZlbnQuRXhpdGVkSAASNAoJaGVhcnRiZWF0GAUgASgLMh8uY29kZWZvdW5kcnkudjEuU3RyZWFtSGVhcnRiZWF0SAAaSAoIU25hcHNob3QSDAoEZGF0YRgBIAEoDBIMCgRjb2xzGAIgASgNEgwKBHJvd3MYAyABKA0SEgoKYWx0X3NjcmVlbhgEIAEoCBoWCgZPdXRwdXQSDAoEZGF0YRgBIAEoDBolCgdSZXNpemVkEgwKBGNvbHMYASABKA0SDAoEcm93cxgCIAEoDRobCgZFeGl0ZWQSEQoJZXhpdF9jb2RlGAEgASgFQgcKBWV2ZW50IjAKFFdyaXRlVGVybWluYWxSZXF1ZXN0EgoKAmlkGAEgASgJEgwKBGRhdGEYAiABKAwiFwoVV3JpdGVUZXJtaW5hbFJlc3BvbnNlIj8KFVJlc2l6ZVRlcm1pbmFsUmVxdWVzdBIKCgJpZBgBIAEoCRIMCgRjb2xzGAIgASgNEgwKBHJvd3MYAyABKA0iGAoWUmVzaXplVGVybWluYWxSZXNwb25zZSIhChNLaWxsVGVybWluYWxSZXF1ZXN0EgoKAmlkGAEgASgJIhYKFEtpbGxUZXJtaW5hbFJlc3BvbnNlIiMKFVJlbW92ZVRlcm1pbmFsUmVxdWVzdBIKCgJpZBgBIAEoCSIYChZSZW1vdmVUZXJtaW5hbFJlc3BvbnNlIiIKFENsb3NlVGVybWluYWxSZXF1ZXN0EgoKAmlkGAEgASgJIhcKFUNsb3NlVGVybWluYWxSZXNwb25zZSJbCg1UZXJtaW5hbEV2ZW50EisKB3VwZGF0ZWQYASABKAsyGC5jb2RlZm91bmRyeS52MS5UZXJtaW5hbEgAEhQKCnJlbW92ZWRfaWQYAiABKAlIAEIHCgVldmVudCpmCg1UZXJtaW5hbFN0YXRlEh4KGlRFUk1JTkFMX1NUQVRFX1VOU1BFQ0lGSUVEEAASGgoWVEVSTUlOQUxfU1RBVEVfUlVOTklORxABEhkKFVRFUk1JTkFMX1NUQVRFX0VYSVRFRBACMpoGCg9UZXJtaW5hbFNlcnZpY2USWQoGQ3JlYXRlEiUuY29kZWZvdW5kcnkudjEuQ3JlYXRlVGVybWluYWxSZXF1ZXN0GiYuY29kZWZvdW5kcnkudjEuQ3JlYXRlVGVybWluYWxSZXNwb25zZSIAElUKBExpc3QSJC5jb2RlZm91bmRyeS52MS5MaXN0VGVybWluYWxzUmVxdWVzdBolLmNvZGVmb3VuZHJ5LnYxLkxpc3RUZXJtaW5hbHNSZXNwb25zZSIAElAKA0dldBIiLmNvZGVmb3VuZHJ5LnYxLkdldFRlcm1pbmFsUmVxdWVzdBojLmNvZGVmb3VuZHJ5LnYxLkdldFRlcm1pbmFsUmVzcG9uc2UiABJICgZBdHRhY2gSHS5jb2RlZm91bmRyeS52MS5BdHRhY2hSZXF1ZXN0GhsuY29kZWZvdW5kcnkudjEuQXR0YWNoRXZlbnQiADABElYKBVdyaXRlEiQuY29kZWZvdW5kcnkudjEuV3JpdGVUZXJtaW5hbFJlcXVlc3QaJS5jb2RlZm91bmRyeS52MS5Xcml0ZVRlcm1pbmFsUmVzcG9uc2UiABJZCgZSZXNpemUSJS5jb2RlZm91bmRyeS52MS5SZXNpemVUZXJtaW5hbFJlcXVlc3QaJi5jb2RlZm91bmRyeS52MS5SZXNpemVUZXJtaW5hbFJlc3BvbnNlIgASUwoES2lsbBIjLmNvZGVmb3VuZHJ5LnYxLktpbGxUZXJtaW5hbFJlcXVlc3QaJC5jb2RlZm91bmRyeS52MS5LaWxsVGVybWluYWxSZXNwb25zZSIAElkKBlJlbW92ZRIlLmNvZGVmb3VuZHJ5LnYxLlJlbW92ZVRlcm1pbmFsUmVxdWVzdBomLmNvZGVmb3VuZHJ5LnYxLlJlbW92ZVRlcm1pbmFsUmVzcG9uc2UiABJWCgVDbG9zZRIkLmNvZGVmb3VuZHJ5LnYxLkNsb3NlVGVybWluYWxSZXF1ZXN0GiUuY29kZWZvdW5kcnkudjEuQ2xvc2VUZXJtaW5hbFJlc3BvbnNlIgBCxQEKEmNvbS5jb2RlZm91bmRyeS52MUINVGVybWluYWxQcm90b1ABWkdnaXRodWIuY29tL2FsZXh3YXVtYW5uL2NvZGUtZm91bmRyeS9nZW4vZ28vY29kZWZvdW5kcnkvdjE7Y29kZWZvdW5kcnl2MaICA0NYWKoCDkNvZGVmb3VuZHJ5LlYxygIOQ29kZWZvdW5kcnlcVjHiAhpDb2RlZm91bmRyeVxWMVxHUEJNZXRhZGF0YeoCD0NvZGVmb3VuZHJ5OjpWMWIGcHJvdG8z", [file_codefoundry_v1_heartbeat, file_google_protobuf_timestamp]);
+  fileDesc("Ch1jb2RlZm91bmRyeS92MS90ZXJtaW5hbC5wcm90bxIOY29kZWZvdW5kcnkudjEisQMKCFRlcm1pbmFsEgoKAmlkGAEgASgJEgwKBGFyZ3YYAiADKAkSCwoDY3dkGAMgASgJEgwKBGNvbHMYBCABKA0SDAoEcm93cxgFIAEoDRINCgV0aXRsZRgGIAEoCRIsCgVzdGF0ZRgHIAEoDjIdLmNvZGVmb3VuZHJ5LnYxLlRlcm1pbmFsU3RhdGUSEQoJZXhpdF9jb2RlGAggASgFEi4KCnN0YXJ0ZWRfYXQYCSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi0KCWV4aXRlZF9hdBgKIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEgoKYWx0X3NjcmVlbhgLIAEoCBI0CgZsYWJlbHMYDCADKAsyJC5jb2RlZm91bmRyeS52MS5UZXJtaW5hbC5MYWJlbHNFbnRyeRIQCghsaXZlX2N3ZBgNIAEoCRISCgpmb3JlZ3JvdW5kGA4gASgJEhQKDGxhc3RfY29tbWFuZBgPIAEoCRotCgtMYWJlbHNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBIhsKDUF0dGFjaFJlcXVlc3QSCgoCaWQYASABKAki0AMKC0F0dGFjaEV2ZW50EjgKCHNuYXBzaG90GAEgASgLMiQuY29kZWZvdW5kcnkudjEuQXR0YWNoRXZlbnQuU25hcHNob3RIABI0CgZvdXRwdXQYAiABKAsyIi5jb2RlZm91bmRyeS52MS5BdHRhY2hFdmVudC5PdXRwdXRIABI2CgdyZXNpemVkGAMgASgLMiMuY29kZWZvdW5kcnkudjEuQXR0YWNoRXZlbnQuUmVzaXplZEgAEjQKBmV4aXRlZBgEIAEoCzIiLmNvZGVmb3VuZHJ5LnYxLkF0dGFjaEV2ZW50LkV4aXRlZEgAEjQKCWhlYXJ0YmVhdBgFIAEoCzIfLmNvZGVmb3VuZHJ5LnYxLlN0cmVhbUhlYXJ0YmVhdEgAGkgKCFNuYXBzaG90EgwKBGRhdGEYASABKAwSDAoEY29scxgCIAEoDRIMCgRyb3dzGAMgASgNEhIKCmFsdF9zY3JlZW4YBCABKAgaFgoGT3V0cHV0EgwKBGRhdGEYASABKAwaJQoHUmVzaXplZBIMCgRjb2xzGAEgASgNEgwKBHJvd3MYAiABKA0aGwoGRXhpdGVkEhEKCWV4aXRfY29kZRgBIAEoBUIHCgVldmVudCIwChRXcml0ZVRlcm1pbmFsUmVxdWVzdBIKCgJpZBgBIAEoCRIMCgRkYXRhGAIgASgMIhcKFVdyaXRlVGVybWluYWxSZXNwb25zZSI/ChVSZXNpemVUZXJtaW5hbFJlcXVlc3QSCgoCaWQYASABKAkSDAoEY29scxgCIAEoDRIMCgRyb3dzGAMgASgNIhgKFlJlc2l6ZVRlcm1pbmFsUmVzcG9uc2UiWwoNVGVybWluYWxFdmVudBIrCgd1cGRhdGVkGAEgASgLMhguY29kZWZvdW5kcnkudjEuVGVybWluYWxIABIUCgpyZW1vdmVkX2lkGAIgASgJSABCBwoFZXZlbnQqZgoNVGVybWluYWxTdGF0ZRIeChpURVJNSU5BTF9TVEFURV9VTlNQRUNJRklFRBAAEhoKFlRFUk1JTkFMX1NUQVRFX1JVTk5JTkcQARIZChVURVJNSU5BTF9TVEFURV9FWElURUQQAjKOAgoPVGVybWluYWxTZXJ2aWNlEkgKBkF0dGFjaBIdLmNvZGVmb3VuZHJ5LnYxLkF0dGFjaFJlcXVlc3QaGy5jb2RlZm91bmRyeS52MS5BdHRhY2hFdmVudCIAMAESVgoFV3JpdGUSJC5jb2RlZm91bmRyeS52MS5Xcml0ZVRlcm1pbmFsUmVxdWVzdBolLmNvZGVmb3VuZHJ5LnYxLldyaXRlVGVybWluYWxSZXNwb25zZSIAElkKBlJlc2l6ZRIlLmNvZGVmb3VuZHJ5LnYxLlJlc2l6ZVRlcm1pbmFsUmVxdWVzdBomLmNvZGVmb3VuZHJ5LnYxLlJlc2l6ZVRlcm1pbmFsUmVzcG9uc2UiAELFAQoSY29tLmNvZGVmb3VuZHJ5LnYxQg1UZXJtaW5hbFByb3RvUAFaR2dpdGh1Yi5jb20vYWxleHdhdW1hbm4vY29kZS1mb3VuZHJ5L2dlbi9nby9jb2RlZm91bmRyeS92MTtjb2RlZm91bmRyeXYxogIDQ1hYqgIOQ29kZWZvdW5kcnkuVjHKAg5Db2RlZm91bmRyeVxWMeICGkNvZGVmb3VuZHJ5XFYxXEdQQk1ldGFkYXRh6gIPQ29kZWZvdW5kcnk6OlYxYgZwcm90bzM", [file_codefoundry_v1_heartbeat, file_google_protobuf_timestamp]);
 
 /**
  * @generated from message codefoundry.v1.Terminal
@@ -154,131 +154,6 @@ export const TerminalSchema: GenMessage<Terminal> = /*@__PURE__*/
   messageDesc(file_codefoundry_v1_terminal, 0);
 
 /**
- * @generated from message codefoundry.v1.CreateTerminalRequest
- */
-export type CreateTerminalRequest = Message<"codefoundry.v1.CreateTerminalRequest"> & {
-  /**
-   * @generated from field: repeated string argv = 1;
-   */
-  argv: string[];
-
-  /**
-   * @generated from field: string cwd = 2;
-   */
-  cwd: string;
-
-  /**
-   * Extra environment entries "KEY=VALUE" merged over the daemon's environment.
-   *
-   * @generated from field: repeated string env = 3;
-   */
-  env: string[];
-
-  /**
-   * @generated from field: uint32 cols = 4;
-   */
-  cols: number;
-
-  /**
-   * @generated from field: uint32 rows = 5;
-   */
-  rows: number;
-
-  /**
-   * @generated from field: map<string, string> labels = 6;
-   */
-  labels: { [key: string]: string };
-};
-
-/**
- * Describes the message codefoundry.v1.CreateTerminalRequest.
- * Use `create(CreateTerminalRequestSchema)` to create a new message.
- */
-export const CreateTerminalRequestSchema: GenMessage<CreateTerminalRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_terminal, 1);
-
-/**
- * @generated from message codefoundry.v1.CreateTerminalResponse
- */
-export type CreateTerminalResponse = Message<"codefoundry.v1.CreateTerminalResponse"> & {
-  /**
-   * @generated from field: codefoundry.v1.Terminal terminal = 1;
-   */
-  terminal?: Terminal | undefined;
-};
-
-/**
- * Describes the message codefoundry.v1.CreateTerminalResponse.
- * Use `create(CreateTerminalResponseSchema)` to create a new message.
- */
-export const CreateTerminalResponseSchema: GenMessage<CreateTerminalResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_terminal, 2);
-
-/**
- * @generated from message codefoundry.v1.ListTerminalsRequest
- */
-export type ListTerminalsRequest = Message<"codefoundry.v1.ListTerminalsRequest"> & {
-};
-
-/**
- * Describes the message codefoundry.v1.ListTerminalsRequest.
- * Use `create(ListTerminalsRequestSchema)` to create a new message.
- */
-export const ListTerminalsRequestSchema: GenMessage<ListTerminalsRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_terminal, 3);
-
-/**
- * @generated from message codefoundry.v1.ListTerminalsResponse
- */
-export type ListTerminalsResponse = Message<"codefoundry.v1.ListTerminalsResponse"> & {
-  /**
-   * @generated from field: repeated codefoundry.v1.Terminal terminals = 1;
-   */
-  terminals: Terminal[];
-};
-
-/**
- * Describes the message codefoundry.v1.ListTerminalsResponse.
- * Use `create(ListTerminalsResponseSchema)` to create a new message.
- */
-export const ListTerminalsResponseSchema: GenMessage<ListTerminalsResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_terminal, 4);
-
-/**
- * @generated from message codefoundry.v1.GetTerminalRequest
- */
-export type GetTerminalRequest = Message<"codefoundry.v1.GetTerminalRequest"> & {
-  /**
-   * @generated from field: string id = 1;
-   */
-  id: string;
-};
-
-/**
- * Describes the message codefoundry.v1.GetTerminalRequest.
- * Use `create(GetTerminalRequestSchema)` to create a new message.
- */
-export const GetTerminalRequestSchema: GenMessage<GetTerminalRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_terminal, 5);
-
-/**
- * @generated from message codefoundry.v1.GetTerminalResponse
- */
-export type GetTerminalResponse = Message<"codefoundry.v1.GetTerminalResponse"> & {
-  /**
-   * @generated from field: codefoundry.v1.Terminal terminal = 1;
-   */
-  terminal?: Terminal | undefined;
-};
-
-/**
- * Describes the message codefoundry.v1.GetTerminalResponse.
- * Use `create(GetTerminalResponseSchema)` to create a new message.
- */
-export const GetTerminalResponseSchema: GenMessage<GetTerminalResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_terminal, 6);
-
-/**
  * @generated from message codefoundry.v1.AttachRequest
  */
 export type AttachRequest = Message<"codefoundry.v1.AttachRequest"> & {
@@ -293,7 +168,7 @@ export type AttachRequest = Message<"codefoundry.v1.AttachRequest"> & {
  * Use `create(AttachRequestSchema)` to create a new message.
  */
 export const AttachRequestSchema: GenMessage<AttachRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_terminal, 7);
+  messageDesc(file_codefoundry_v1_terminal, 1);
 
 /**
  * @generated from message codefoundry.v1.AttachEvent
@@ -342,7 +217,7 @@ export type AttachEvent = Message<"codefoundry.v1.AttachEvent"> & {
  * Use `create(AttachEventSchema)` to create a new message.
  */
 export const AttachEventSchema: GenMessage<AttachEvent> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_terminal, 8);
+  messageDesc(file_codefoundry_v1_terminal, 2);
 
 /**
  * Snapshot is a byte sequence that reproduces the current screen (and scrollback when
@@ -377,7 +252,7 @@ export type AttachEvent_Snapshot = Message<"codefoundry.v1.AttachEvent.Snapshot"
  * Use `create(AttachEvent_SnapshotSchema)` to create a new message.
  */
 export const AttachEvent_SnapshotSchema: GenMessage<AttachEvent_Snapshot> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_terminal, 8, 0);
+  messageDesc(file_codefoundry_v1_terminal, 2, 0);
 
 /**
  * @generated from message codefoundry.v1.AttachEvent.Output
@@ -394,7 +269,7 @@ export type AttachEvent_Output = Message<"codefoundry.v1.AttachEvent.Output"> & 
  * Use `create(AttachEvent_OutputSchema)` to create a new message.
  */
 export const AttachEvent_OutputSchema: GenMessage<AttachEvent_Output> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_terminal, 8, 1);
+  messageDesc(file_codefoundry_v1_terminal, 2, 1);
 
 /**
  * @generated from message codefoundry.v1.AttachEvent.Resized
@@ -416,7 +291,7 @@ export type AttachEvent_Resized = Message<"codefoundry.v1.AttachEvent.Resized"> 
  * Use `create(AttachEvent_ResizedSchema)` to create a new message.
  */
 export const AttachEvent_ResizedSchema: GenMessage<AttachEvent_Resized> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_terminal, 8, 2);
+  messageDesc(file_codefoundry_v1_terminal, 2, 2);
 
 /**
  * @generated from message codefoundry.v1.AttachEvent.Exited
@@ -433,7 +308,7 @@ export type AttachEvent_Exited = Message<"codefoundry.v1.AttachEvent.Exited"> & 
  * Use `create(AttachEvent_ExitedSchema)` to create a new message.
  */
 export const AttachEvent_ExitedSchema: GenMessage<AttachEvent_Exited> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_terminal, 8, 3);
+  messageDesc(file_codefoundry_v1_terminal, 2, 3);
 
 /**
  * @generated from message codefoundry.v1.WriteTerminalRequest
@@ -455,7 +330,7 @@ export type WriteTerminalRequest = Message<"codefoundry.v1.WriteTerminalRequest"
  * Use `create(WriteTerminalRequestSchema)` to create a new message.
  */
 export const WriteTerminalRequestSchema: GenMessage<WriteTerminalRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_terminal, 9);
+  messageDesc(file_codefoundry_v1_terminal, 3);
 
 /**
  * @generated from message codefoundry.v1.WriteTerminalResponse
@@ -468,7 +343,7 @@ export type WriteTerminalResponse = Message<"codefoundry.v1.WriteTerminalRespons
  * Use `create(WriteTerminalResponseSchema)` to create a new message.
  */
 export const WriteTerminalResponseSchema: GenMessage<WriteTerminalResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_terminal, 10);
+  messageDesc(file_codefoundry_v1_terminal, 4);
 
 /**
  * @generated from message codefoundry.v1.ResizeTerminalRequest
@@ -495,7 +370,7 @@ export type ResizeTerminalRequest = Message<"codefoundry.v1.ResizeTerminalReques
  * Use `create(ResizeTerminalRequestSchema)` to create a new message.
  */
 export const ResizeTerminalRequestSchema: GenMessage<ResizeTerminalRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_terminal, 11);
+  messageDesc(file_codefoundry_v1_terminal, 5);
 
 /**
  * @generated from message codefoundry.v1.ResizeTerminalResponse
@@ -508,97 +383,7 @@ export type ResizeTerminalResponse = Message<"codefoundry.v1.ResizeTerminalRespo
  * Use `create(ResizeTerminalResponseSchema)` to create a new message.
  */
 export const ResizeTerminalResponseSchema: GenMessage<ResizeTerminalResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_terminal, 12);
-
-/**
- * @generated from message codefoundry.v1.KillTerminalRequest
- */
-export type KillTerminalRequest = Message<"codefoundry.v1.KillTerminalRequest"> & {
-  /**
-   * @generated from field: string id = 1;
-   */
-  id: string;
-};
-
-/**
- * Describes the message codefoundry.v1.KillTerminalRequest.
- * Use `create(KillTerminalRequestSchema)` to create a new message.
- */
-export const KillTerminalRequestSchema: GenMessage<KillTerminalRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_terminal, 13);
-
-/**
- * @generated from message codefoundry.v1.KillTerminalResponse
- */
-export type KillTerminalResponse = Message<"codefoundry.v1.KillTerminalResponse"> & {
-};
-
-/**
- * Describes the message codefoundry.v1.KillTerminalResponse.
- * Use `create(KillTerminalResponseSchema)` to create a new message.
- */
-export const KillTerminalResponseSchema: GenMessage<KillTerminalResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_terminal, 14);
-
-/**
- * @generated from message codefoundry.v1.RemoveTerminalRequest
- */
-export type RemoveTerminalRequest = Message<"codefoundry.v1.RemoveTerminalRequest"> & {
-  /**
-   * @generated from field: string id = 1;
-   */
-  id: string;
-};
-
-/**
- * Describes the message codefoundry.v1.RemoveTerminalRequest.
- * Use `create(RemoveTerminalRequestSchema)` to create a new message.
- */
-export const RemoveTerminalRequestSchema: GenMessage<RemoveTerminalRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_terminal, 15);
-
-/**
- * @generated from message codefoundry.v1.RemoveTerminalResponse
- */
-export type RemoveTerminalResponse = Message<"codefoundry.v1.RemoveTerminalResponse"> & {
-};
-
-/**
- * Describes the message codefoundry.v1.RemoveTerminalResponse.
- * Use `create(RemoveTerminalResponseSchema)` to create a new message.
- */
-export const RemoveTerminalResponseSchema: GenMessage<RemoveTerminalResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_terminal, 16);
-
-/**
- * @generated from message codefoundry.v1.CloseTerminalRequest
- */
-export type CloseTerminalRequest = Message<"codefoundry.v1.CloseTerminalRequest"> & {
-  /**
-   * @generated from field: string id = 1;
-   */
-  id: string;
-};
-
-/**
- * Describes the message codefoundry.v1.CloseTerminalRequest.
- * Use `create(CloseTerminalRequestSchema)` to create a new message.
- */
-export const CloseTerminalRequestSchema: GenMessage<CloseTerminalRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_terminal, 17);
-
-/**
- * @generated from message codefoundry.v1.CloseTerminalResponse
- */
-export type CloseTerminalResponse = Message<"codefoundry.v1.CloseTerminalResponse"> & {
-};
-
-/**
- * Describes the message codefoundry.v1.CloseTerminalResponse.
- * Use `create(CloseTerminalResponseSchema)` to create a new message.
- */
-export const CloseTerminalResponseSchema: GenMessage<CloseTerminalResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_terminal, 18);
+  messageDesc(file_codefoundry_v1_terminal, 6);
 
 /**
  * @generated from message codefoundry.v1.TerminalEvent
@@ -632,7 +417,7 @@ export type TerminalEvent = Message<"codefoundry.v1.TerminalEvent"> & {
  * Use `create(TerminalEventSchema)` to create a new message.
  */
 export const TerminalEventSchema: GenMessage<TerminalEvent> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_terminal, 19);
+  messageDesc(file_codefoundry_v1_terminal, 7);
 
 /**
  * @generated from enum codefoundry.v1.TerminalState
@@ -668,36 +453,6 @@ export const TerminalStateSchema: GenEnum<TerminalState> = /*@__PURE__*/
  */
 export const TerminalService: GenService<{
   /**
-   * Create spawns argv in a new PTY and returns the terminal.
-   *
-   * @generated from rpc codefoundry.v1.TerminalService.Create
-   */
-  create: {
-    methodKind: "unary";
-    input: typeof CreateTerminalRequestSchema;
-    output: typeof CreateTerminalResponseSchema;
-  },
-  /**
-   * List returns all live and recently exited terminals.
-   *
-   * @generated from rpc codefoundry.v1.TerminalService.List
-   */
-  list: {
-    methodKind: "unary";
-    input: typeof ListTerminalsRequestSchema;
-    output: typeof ListTerminalsResponseSchema;
-  },
-  /**
-   * Get returns one terminal.
-   *
-   * @generated from rpc codefoundry.v1.TerminalService.Get
-   */
-  get: {
-    methodKind: "unary";
-    input: typeof GetTerminalRequestSchema;
-    output: typeof GetTerminalResponseSchema;
-  },
-  /**
    * Attach streams the terminal to one viewer: first a Snapshot of the current screen,
    * then Output chunks as they arrive, plus Resized and Exited events. Cancelling the
    * stream detaches. Only the visible terminal should be attached.
@@ -728,42 +483,6 @@ export const TerminalService: GenService<{
     methodKind: "unary";
     input: typeof ResizeTerminalRequestSchema;
     output: typeof ResizeTerminalResponseSchema;
-  },
-  /**
-   * Kill terminates the process (SIGHUP then SIGKILL after a grace period).
-   *
-   * @generated from rpc codefoundry.v1.TerminalService.Kill
-   */
-  kill: {
-    methodKind: "unary";
-    input: typeof KillTerminalRequestSchema;
-    output: typeof KillTerminalResponseSchema;
-  },
-  /**
-   * Remove forgets an exited terminal.
-   *
-   * @generated from rpc codefoundry.v1.TerminalService.Remove
-   */
-  remove: {
-    methodKind: "unary";
-    input: typeof RemoveTerminalRequestSchema;
-    output: typeof RemoveTerminalResponseSchema;
-  },
-  /**
-   * Close kills a shell terminal (labels kind=shell), an action run (kind=action) or a
-   * skill's setup (kind=setup) like
-   * Kill, waits for it to exit, and removes it. It returns once the terminal is gone
-   * (the terminal events have carried `updated` with state EXITED, then `removed_id`). Closing an exited
-   * shell or action run just removes it. Any other
-   * terminal (one created through Create without those labels) is refused with
-   * FailedPrecondition; an unknown id is NotFound.
-   *
-   * @generated from rpc codefoundry.v1.TerminalService.Close
-   */
-  close: {
-    methodKind: "unary";
-    input: typeof CloseTerminalRequestSchema;
-    output: typeof CloseTerminalResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_codefoundry_v1_terminal, 0);

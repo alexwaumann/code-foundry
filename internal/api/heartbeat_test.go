@@ -10,6 +10,8 @@ import (
 	"testing/synctest"
 	"time"
 
+	"github.com/alexwaumann/code-foundry/internal/command"
+
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
@@ -214,12 +216,13 @@ func openThreadBeats(t *testing.T, ctx context.Context, every time.Duration) bea
 func openAttachBeats(t *testing.T, ctx context.Context, every time.Duration) beatStream {
 	fake := terminaltest.New(nil)
 	done := make(chan struct{})
-	c := codefoundryv1connect.NewTerminalServiceClient(inProcess{streamDone((&Terminal{store: fake, beat: every}).Route(), done)}, inProcessURL)
-	created, err := c.Create(ctx, connect.NewRequest(&v1.CreateTerminalRequest{Argv: []string{"/bin/sh"}, Cols: 80, Rows: 24}))
+	h := &Terminal{store: fake, beat: every}
+	c := codefoundryv1connect.NewTerminalServiceClient(inProcess{streamDone(h.Route(), done)}, inProcessURL)
+	created, err := h.Create(ctx, command.CreateTerminalParams{Argv: []string{"/bin/sh"}, Cols: 80, Rows: 24})
 	if err != nil {
 		t.Fatal(err)
 	}
-	id := created.Msg.GetTerminal().GetId()
+	id := created.GetId()
 	s, err := c.Attach(ctx, connect.NewRequest(&v1.AttachRequest{Id: id}))
 	if err != nil {
 		t.Fatal(err)

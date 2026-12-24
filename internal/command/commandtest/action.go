@@ -37,7 +37,7 @@ type Action struct {
 
 var _ command.ActionBackend = (*Action)(nil)
 
-func (f *Action) do(m proto.Message) error {
+func (f *Action) do(m any) error {
 	f.record(m)
 	return f.Err
 }
