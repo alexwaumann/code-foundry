@@ -154,7 +154,8 @@ func (s *AppService) SetZoom(percent int) error {
 }
 
 // restoreZoom applies the last launch's zoom. main calls it once the page has loaded and
-// before the window shows, so the window never opens at 100% and then jumps.
+// before the window shows, so the window never opens at 100% and then jumps. (Wails 3.1.0
+// ignores WebviewWindowOptions.Zoom, so the window cannot be created with it.)
 func (s *AppService) restoreZoom() {
 	s.zoomMu.Lock()
 	percent := s.zoomSaved
@@ -212,6 +213,8 @@ func appMenu(app *application.App, items commandItems) *application.Menu {
 	run := runInWindow(app)
 	menu := application.NewMenu()
 	m := menu.AddSubmenu("Code Foundry")
+	// Its panel shows a folder for an icon: AppKit takes the one Finder shows for the
+	// executable's place, and there is no .app bundle.
 	m.AddRole(application.About)
 	m.Add("Check for Updates…").OnClick(func(*application.Context) {
 		app.Event.Emit(EventCheckForUpdates)

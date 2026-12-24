@@ -30,7 +30,11 @@ import (
 //	--add-dir <dir>           also allow tool access to dir; without it, Read of a staged
 //	                          attachment outside the worktree asks for permission even
 //	                          in auto mode ("Allow this read outside the working
-//	                          directories?")
+//	                          directories?"). Claude resolves symlinks first, so one
+//	                          inside dir that leads out of it is not covered. dir's
+//	                          .claude/skills load; its CLAUDE.md does not, unless
+//	                          CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD=1 is set
+//	                          (then the one in its root, for every added dir)
 //	--append-system-prompt <prompt>
 //	                          appended to the default system prompt; recorded on the
 //	                          conversation's first request and reused verbatim on every

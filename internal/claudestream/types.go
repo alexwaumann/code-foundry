@@ -3,11 +3,26 @@
 // It is pure: it knows the wire format and the control protocol, nothing about
 // threads, stores or the GUI. The thread store's runner builds on it.
 //
-// Wire facts are recorded in docs/notes/rendered-threads-handoff.md §2; the Agent SDK's
-// TypeScript types (sdk.d.ts: SDKMessage, SDKControlRequest, PermissionResult, ...) are
-// the reference for field names. Every inbound line is parsed into an Event; types and
-// subtypes this package does not model come through as *Unknown with the raw JSON, so a
-// newer CLI never breaks the reader.
+// The Agent SDK's TypeScript types (sdk.d.ts: SDKMessage, SDKControlRequest,
+// PermissionResult, ...) are the reference for field names. Every inbound line is parsed
+// into an Event; types and subtypes this package does not model come through as *Unknown
+// with the raw JSON, so a newer CLI never breaks the reader.
+//
+// What the types do not say, seen on real runs:
+//
+//   - Without the initialize handshake Claude denies every permission prompt by itself.
+//     Its reply is the sign of a working process: system/init only comes with a turn.
+//   - --permission-mode manual reports itself as "default".
+//   - There is no request to set the effort: that takes a restart with --resume, which
+//     replays no history on stdout.
+//   - A streamed block's complete assistant frame comes before its content_block_stop.
+//     A subagent's output is not streamed: whole frames with parent_tool_use_id.
+//   - An interrupt withdraws a pending can_use_tool (control_cancel_request) and ends the
+//     turn with error_during_execution. Closing stdin after that exits with code 1.
+//   - Closing stdin does not end Claude while a background agent or shell runs: that takes
+//     a SIGTERM. When background work ends in an idle thread, Claude starts a turn itself.
+//   - After a SIGKILL and --resume, Claude reports the agents that did not finish, but says
+//     nothing of the shells that died.
 package claudestream
 
 import (

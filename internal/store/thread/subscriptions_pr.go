@@ -160,7 +160,9 @@ func ParsePullRequestTarget(s string) (string, error) {
 	return strings.ToLower(slug) + "#" + strconv.Itoa(n), nil
 }
 
-// checksMeet reports whether a rollup meets a checks condition.
+// checksMeet reports whether a rollup meets a checks condition. A rollup can look done
+// before every job has registered: when one job is posted and passes seconds before the
+// others, a poll in between sees 1 of 1 passed, which nothing tells from a finished run.
 func checksMeet(c Condition, r PRChecks) bool {
 	switch c {
 	case CondChecksDone:

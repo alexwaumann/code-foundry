@@ -11,7 +11,8 @@
  * A file dragged in from the OS: its position arrives in points (api/app.ts).
  *
  * Without a host (the browser dev frontend, the e2e suite) there is no app zoom: the
- * browser's own zoom does the same. docs/notes/native-zoom.md.
+ * browser's own zoom does the same. The page cannot read the zoom back from the window:
+ * in WKWebView window.outerWidth is 0.
  */
 import { setHostZoom } from "@/api/app";
 import { useUiStore } from "@/stores/ui";

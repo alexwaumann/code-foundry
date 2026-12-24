@@ -57,7 +57,8 @@ func (g *Git) autoPullHooks() AutoPull {
 // commits it lacks and has none the upstream lacks, nothing is staged, modified or
 // conflicted, no git operation is in progress, and its last refresh succeeded.
 // Untracked files are allowed (unlike HasUncommitted): a fast-forward leaves them
-// alone, and git refuses the pull itself when an incoming file would overwrite one.
+// alone, and git refuses the pull itself when an incoming file would overwrite one. An
+// ignored file has no such protection: a commit that adds a file at its path replaces it.
 func (st Status) CanFastForward() bool {
 	return st.Upstream != "" && st.Behind > 0 && st.Ahead == 0 &&
 		st.Staged == 0 && st.Modified == 0 && st.Conflicted == 0 &&

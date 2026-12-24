@@ -9,8 +9,9 @@ import (
 )
 
 // rule is a rule of a skill that a real run broke before it was written down. The comment above
-// it in rules says how. Everything else in a skill is free to change: wording belongs to the guide eval, which measures whether models
-// still find their way, not to a test that freezes sentences.
+// it in rules says how. Everything else in a skill is free to change: wording belongs to the
+// guide eval, which measures whether models still find their way, not to a test that freezes
+// sentences.
 //
 // says and never are case-insensitive regexps over the text with line wraps folded and
 // Markdown's backticks and stars removed. Assert the marker that carries the rule (a verb,
