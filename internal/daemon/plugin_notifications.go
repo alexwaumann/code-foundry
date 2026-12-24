@@ -35,7 +35,7 @@ var _ plugin.NotificationSink = pluginNotifications{}
 // release. SourcePlugins' cards are the daemon's about a plugin (plugin_health.go): they
 // stay exactly as long as their condition holds, whatever release does to the plugin's own.
 // githubSource's are the daemon's from the GitHub poll (github_notifications.go), and
-// SourceApp's its notices about the app itself (default_change.go), and SourceThreads' its
+// SourceApp's its notices about the app itself, and SourceThreads' its
 // auto-tidy reports (auto_tidy.go).
 var hostSources = []string{notification.SourceCommand, notification.SourcePlugins, githubSource, notification.SourceApp, notification.SourceThreads}
 

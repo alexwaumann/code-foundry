@@ -53,8 +53,8 @@ const PLUGINS_SOURCE = "plugins";
 /** The daemon's own source for the GitHub poll's cards (internal/daemon/github_notifications_rules.go). */
 const GITHUB_SOURCE = "github";
 
-/** The daemon's own notices about the app itself (internal/daemon/default_change.go). */
-export const APP_SOURCE = "app";
+/** The daemon's own notices about the app itself (notification.SourceApp). */
+const APP_SOURCE = "app";
 
 /** notification.SourceCommand: what notification.post posts as. */
 export const COMMAND_SOURCE = "command";

@@ -10,8 +10,7 @@
 //   - whether each page is trusted (artifact.go, trust.go). A trusted page may use the whole
 //     page API. An untrusted one gets nothing, whichever thread owns it;
 //   - every page's storage (cf.storage), one file per page whichever thread the page acts
-//     for and whether or not a thread owns it (internal/pagestorage), carried over once
-//     from the threads' own storage of before (carry.go).
+//     for and whether or not a thread owns it (internal/pagestorage).
 //
 // Everything is keyed by the file's absolute path with its symlinks resolved, spelled as
 // its volume stores it (fsx.OnDiskPath): APFS ignores case and Unicode normalisation, so
@@ -164,10 +163,6 @@ type Options struct {
 	// Credentials uses its own Keychain service for this config home.
 	Credentials        CredentialStore
 	CredentialMaxBytes int
-	// ThreadStorageRoot holds each thread's own page storage of before storage was per
-	// file (paths.Paths.PageStorage, <root>/<thread id>/storage.json): New carries it into
-	// the pages' storage once (carry.go) and never writes it. Empty: nothing carried.
-	ThreadStorageRoot string
 	// Guarded reports a path the preview never serves (preview.Grants.Guarded); asked of
 	// both the path as given and its resolved one. Nil: none.
 	Guarded func(path string) bool
@@ -192,9 +187,8 @@ type Store struct {
 	held    map[string]*heldArtifact  // by view, protected by storeMu
 }
 
-// New returns a Store. Before it returns it carries what is left to carry of the threads'
-// own page storage into the pages' storage (carry), and removes the storage of pages
-// whose file is gone (Sweep).
+// New returns a Store. Before it returns it removes the storage of pages whose file is gone
+// (Sweep).
 func New(ctx context.Context, o Options) (*Store, error) {
 	if o.DB == nil {
 		return nil, errors.New("page: a database is required")
@@ -206,7 +200,6 @@ func New(ctx context.Context, o Options) (*Store, error) {
 		o.Now = time.Now
 	}
 	s := &Store{o: o, homes: spellings(o.Home)}
-	s.carry(ctx)
 	s.Sweep(ctx)
 	return s, nil
 }

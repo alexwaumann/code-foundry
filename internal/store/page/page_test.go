@@ -25,8 +25,6 @@ type env struct {
 	gone    map[string]bool // threads ThreadExists says are removed
 	now     time.Time
 	s       *Store
-	// reopen makes the store anew with other options (carryEnv).
-	reopen func()
 }
 
 func newEnv(t *testing.T) *env {

@@ -34,24 +34,12 @@ type onceClear struct {
 
 // onceClears are the one-time clears, in the order they were added.
 //
-// terminal.new-none: until 2026-11-12 the shell window ran cmd+t itself, ahead of the
-// registry's bindings, so a [keybindings] "terminal.new" = "none" from the classic window
-// did nothing there. Since the commands' keybindings are the shell's keymap (90669a9c7,
-// 57035987a) it unbinds cmd+t, and New Terminal has no key.
-//
-// models.utility-sonnet-5-5: when Sonnet 5.5 became the utility model's default
-// (2026-12), every user's models.utility went back to it once, whatever it held (one
-// read from the moved key threads.naming_model too: decode renames it first), so everyone
-// runs the app's small jobs on the new default; a model picked after that stays.
-//
 // threads.default_model-opus-5-5: Opus 5.5 took over from Sonnet 5.5 as the default model
 // of new threads (2026-12). A file that held the old default (Sonnet 5.5, or a retired
 // Sonnet, each the default in its time) follows the new one; any other model is the
 // user's choice and stays, and so does Sonnet 5.5 picked after that. Haiku 4.5 stays too,
 // though it reads as Sonnet 5.5 now: it was picked, never a default.
 var onceClears = []onceClear{
-	{id: "terminal.new-none-2026-11", key: KeybindingKey("terminal.new"), stale: isKeybindingNone},
-	{id: utilityModelReset, key: KeyUtilityModel, stale: func(string) bool { return true }},
 	{id: defaultModelOpus, key: KeyDefaultModel, stale: func(written string) bool { return slices.Contains(defaultModelsBeforeOpus, written) }},
 }
 
@@ -62,15 +50,6 @@ const defaultModelOpus = "threads.default_model-opus-5-5-2026-12"
 // defaultModelsBeforeOpus are the old defaults that clear moves: Sonnet 5.5 and the
 // retired Sonnets it replaced.
 var defaultModelsBeforeOpus = []string{"claude-sonnet-5-5[1m]", "claude-sonnet-5[1m]", "claude-sonnet-4-6[1m]"}
-
-// utilityModelReset is the id of the once clear that put models.utility back to its
-// default when Sonnet 5.5 became it.
-const utilityModelReset = "models.utility-sonnet-5-5-2026-12"
-
-func isKeybindingNone(raw string) bool {
-	v, err := Field{Type: Keybinding}.parse(raw)
-	return err == nil && v == KeybindingNone
-}
 
 // ClearedSuffix names the marker file of the once clears that are done, beside the
 // settings file (settings.toml.cleared): one id per line.

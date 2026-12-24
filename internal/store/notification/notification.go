@@ -44,8 +44,9 @@ const SourcePlugins = "plugins"
 const SourceGitHub = "github"
 
 // SourceApp is the source of the daemon's own notices about the app itself (shown as
-// "Code Foundry"): the one-time notice that a default changed. Like SourcePlugins, its
-// command actions name a registry verb itself (Open settings is view.settings --setting).
+// "Code Foundry"). None is posted now; a bell may still hold the one that v0.29.0 posted when
+// a default changed. Like SourcePlugins, its command actions name a registry verb itself
+// (Open settings is view.settings --setting).
 const SourceApp = "app"
 
 // SourceThreads is the source of the daemon's own notifications about threads it put away
