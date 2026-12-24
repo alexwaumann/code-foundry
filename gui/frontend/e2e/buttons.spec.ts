@@ -53,3 +53,15 @@ test("thread pane header: the title's menu renames in the sidebar; fork is palet
   await expect.poll(async () => (await fork())?.context?.activeThreadId).toBe("s-1");
   await expect(page.locator('[data-row-kind="thread"][aria-selected="true"]')).toHaveAttribute("data-row-key", /^s:s-[0-9a-f]{12}$/);
 });
+
+test("the pointer leaving the header menu's Rename while the menu fades out leaves the rename its keyboard", async ({ page }) => {
+  await openApp(page);
+  // The fade (70 ms) lasts long enough for the pointer to leave within it, every time.
+  await page.addStyleTag({ content: '.cf-menu-fade[data-state="closed"] { animation-duration: 500ms !important; }' });
+  await openRowThread(page, "s-1");
+  const menu = await openHeaderMenu(page);
+  await menu.getByTestId("menu-rename").click();
+  await page.mouse.move(700, 600);
+  await expect(menu).toHaveCount(0);
+  await expect(page.getByTestId("rename-input")).toBeFocused();
+});
