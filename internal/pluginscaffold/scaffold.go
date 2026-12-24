@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -54,6 +55,9 @@ type Request struct {
 	Pin string
 	// Home is the folder Parent must be inside ("" checks nothing).
 	Home string
+	// Refused reports a folder that the repository may not be made in, however it is
+	// spelled: Code Foundry's own (preview.Floor.KeptFromThreads). nil refuses none.
+	Refused func(dir string) bool
 	// Go runs the go step; nil skips it.
 	Go GoFunc
 }
@@ -146,14 +150,22 @@ func Scaffold(ctx context.Context, req Request) (Result, error) {
 	if req.Home != "" && !fsx.Within(req.Home, real) {
 		return Result{}, fmt.Errorf("%w: %s is outside your home directory", ErrInvalid, real)
 	}
+	if refused(req.Refused, dir, real) {
+		return Result{}, fmt.Errorf("%w: %s is in Code Foundry's own folder: choose a folder of your own", ErrInvalid, dir)
+	}
 	created, err := prepare(dir)
 	if err != nil {
 		return Result{}, err
 	}
+	root, err := openMade(dir, created, req.Refused)
+	if err != nil {
+		return Result{}, err
+	}
+	defer func() { _ = root.Close() }()
 	res := Result{Dir: dir, Module: Module(req.Name, req.Owner), Files: []string{}, Finish: []string{}}
 	for _, f := range files {
-		if err := write(dir, f); err != nil {
-			undo(dir, created)
+		if err := write(root, f); err != nil {
+			undo(root, dir, created)
 			return Result{}, err
 		}
 		res.Files = append(res.Files, f.path)
@@ -178,12 +190,18 @@ func Scaffold(ctx context.Context, req Request) (Result, error) {
 	return res, nil
 }
 
+// refused reports whether is refuses one of dirs.
+func refused(is func(string) bool, dirs ...string) bool {
+	return is != nil && slices.ContainsFunc(dirs, is)
+}
+
 // Scaffolder is the daemon's Scaffold: the embedded template, the user's home and this
 // build's SDK pin.
 type Scaffolder struct {
 	// Template is the template's files (nil: the minimal example, plugins.Minimal).
 	Template fs.FS
 	Home     string
+	Refused  func(dir string) bool
 	Pin      string
 	Go       GoFunc
 }
@@ -196,7 +214,7 @@ func (s Scaffolder) New(ctx context.Context, name, parent, owner, starter string
 		if err != nil {
 			return Result{}, fmt.Errorf("pluginscaffold: %w", err)
 		}
-		return Scaffold(ctx, Request{Template: tmpl, Name: name, Parent: parent, Home: s.Home, Owner: owner, Starter: starter})
+		return Scaffold(ctx, Request{Template: tmpl, Name: name, Parent: parent, Home: s.Home, Refused: s.Refused, Owner: owner, Starter: starter})
 	case "", "minimal":
 	default:
 		return Result{}, fmt.Errorf("%w: unknown plugin template %q", ErrInvalid, starter)
@@ -209,7 +227,7 @@ func (s Scaffolder) New(ctx context.Context, name, parent, owner, starter string
 		}
 		tmpl = sub
 	}
-	return Scaffold(ctx, Request{Template: tmpl, Name: name, Parent: parent, Owner: owner, Pin: s.Pin, Home: s.Home, Go: s.Go})
+	return Scaffold(ctx, Request{Template: tmpl, Name: name, Parent: parent, Owner: owner, Pin: s.Pin, Home: s.Home, Refused: s.Refused, Go: s.Go})
 }
 
 // ShellGo is the daemon's go step: $SHELL -lc script in dir, so go is found on the
@@ -322,27 +340,49 @@ func prepare(dir string) (created bool, err error) {
 	return false, nil
 }
 
-func write(dir string, f file) error {
-	p := filepath.Join(dir, filepath.FromSlash(f.path))
-	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+// openMade opens the folder prepare made or found at dir, which the files are written
+// through: a link put in it leads nowhere out of it. A sandboxed thread can write where
+// the folder is, so what is opened is asked about again, and has to be what dir names
+// now; the thread cannot move a folder into Code Foundry's own after that.
+func openMade(dir string, created bool, refusedDir func(string) bool) (*os.Root, error) {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return nil, fmt.Errorf("pluginscaffold: %w", err)
+	}
+	held, err := root.Stat(".")
+	named, nerr := os.Stat(dir)
+	if err != nil || nerr != nil || !os.SameFile(held, named) || refused(refusedDir, dir) {
+		_ = root.Close()
+		if created {
+			_ = os.Remove(dir) // an empty folder, or a link put there, and not what it leads to
+		}
+		return nil, fmt.Errorf("%w: %s changed while it was made, or is in Code Foundry's own folder: choose a folder of your own", ErrInvalid, dir)
+	}
+	return root, nil
+}
+
+func write(root *os.Root, f file) error {
+	p := filepath.FromSlash(f.path)
+	if err := root.MkdirAll(filepath.Dir(p), 0o755); err != nil {
 		return fmt.Errorf("pluginscaffold: %w", err)
 	}
-	if err := os.WriteFile(p, f.data, 0o644); err != nil {
+	if err := root.WriteFile(p, f.data, 0o644); err != nil {
 		return fmt.Errorf("pluginscaffold: %w", err)
 	}
 	return nil
 }
 
-// undo removes a partial write: the folder it made, or everything in the empty
-// folder it was given.
-func undo(dir string, created bool) {
-	if created {
-		_ = os.RemoveAll(dir)
-		return
+// undo removes a partial write through root, and the folder when it made it.
+func undo(root *os.Root, dir string, created bool) {
+	if d, err := root.Open("."); err == nil {
+		entries, _ := d.ReadDir(-1)
+		_ = d.Close()
+		for _, e := range entries {
+			_ = root.RemoveAll(e.Name())
+		}
 	}
-	entries, _ := os.ReadDir(dir)
-	for _, e := range entries {
-		_ = os.RemoveAll(filepath.Join(dir, e.Name()))
+	if created {
+		_ = os.Remove(dir)
 	}
 }
 

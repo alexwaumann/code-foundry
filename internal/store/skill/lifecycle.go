@@ -100,7 +100,7 @@ func (s *Store) Install(ctx context.Context, name string, kind marketplace.Kind)
 	s.opMu.Lock()
 	defer s.opMu.Unlock()
 	s.ensureLoaded(ctx)
-	e, err := s.entryRef(name, kind)
+	e, err := s.EntryRef(name, kind)
 	if err != nil {
 		return Change{}, err
 	}
@@ -431,8 +431,8 @@ func (s *Store) reload(ctx context.Context, op Op) {
 	}
 }
 
-// entryRef is Entry, also taking <name>@<marketplace> for a plugin.
-func (s *Store) entryRef(name string, kind marketplace.Kind) (marketplace.Entry, error) {
+// EntryRef is Entry, also taking <name>@<marketplace> for a plugin: what Install installs.
+func (s *Store) EntryRef(name string, kind marketplace.Kind) (marketplace.Entry, error) {
 	if n, m, ok := cutPluginRef(name); ok && kind != marketplace.KindSkill {
 		if e, ok := catalogEntry(s.Snapshot().catalogs[m], marketplace.KindPlugin, func(e marketplace.Entry) bool { return e.Name == n }); ok {
 			return e, nil

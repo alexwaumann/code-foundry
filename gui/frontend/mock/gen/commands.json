@@ -3472,6 +3472,11 @@
           "type": "ARG_TYPE_STRING",
           "description": "The digest of the text the user was shown: enabling refuses if the plugin is another one by then. --yes alone consents to it as it is",
           "internal": true
+        },
+        {
+          "name": "reason",
+          "type": "ARG_TYPE_STRING",
+          "description": "Why, in a sentence: the user reads it when a thread's call has to wait for their yes"
         }
       ],
       "requiresConfirmation": true,
@@ -3511,6 +3516,11 @@
           "type": "ARG_TYPE_STRING",
           "description": "The digest of the text the user was shown: enabling refuses if the plugin is another one by then. --yes alone consents to it as it is",
           "internal": true
+        },
+        {
+          "name": "reason",
+          "type": "ARG_TYPE_STRING",
+          "description": "Why, in a sentence: the user reads it when a thread's call has to wait for their yes"
         }
       ],
       "requiresConfirmation": true,
@@ -3543,6 +3553,11 @@
           "name": "refresh",
           "type": "ARG_TYPE_BOOL",
           "description": "Read the registries again instead of their cached indexes (kept 1 hour)"
+        },
+        {
+          "name": "reason",
+          "type": "ARG_TYPE_STRING",
+          "description": "Why, in a sentence: the user reads it when a thread's call has to wait for their yes"
         }
       ],
       "requiresConfirmation": true,
@@ -5879,6 +5894,11 @@
             "plugin",
             "skill"
           ]
+        },
+        {
+          "name": "reason",
+          "type": "ARG_TYPE_STRING",
+          "description": "Why, in a sentence: the user reads it when a thread's call has to wait for their yes"
         }
       ],
       "noPalette": true

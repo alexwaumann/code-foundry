@@ -242,6 +242,9 @@ func (m *Manager) CopyBundled(ctx context.Context, name, as, parent string) (Plu
 	if err := m.refuseInsidePlugins(dir); err != nil {
 		return Plugin{}, err
 	}
+	if m.opts.WriteRefused != nil && m.opts.WriteRefused(dir) {
+		return Plugin{}, fmt.Errorf("%w: %s is in Code Foundry's own folder: choose a folder of your own", ErrInvalidArgument, dir)
+	}
 	manifest, err := e.bundle.copyManifest(as)
 	if err != nil {
 		return Plugin{}, err
@@ -252,25 +255,7 @@ func (m *Manager) CopyBundled(ctx context.Context, name, as, parent string) (Plu
 		}
 		return Plugin{}, fmt.Errorf("%w: could not create %s. Check the parent folder and its write permissions", ErrFailedPrecondition, dir)
 	}
-	if err := os.CopyFS(dir, e.bundle.source); err != nil {
-		return Plugin{}, fmt.Errorf("copy to %s: %w", dir, err)
-	}
-	// Give TypeScript authors the same declarations and dependencies as
-	// plugin new. Keep any package-specific build instructions intact.
-	if _, err := fs.Stat(e.bundle.source, "tsconfig.json"); err == nil {
-		types, deps, err := pagelib.PluginTypes()
-		if err != nil {
-			return Plugin{}, err
-		}
-		for file, data := range map[string][]byte{"sdk.d.ts": types, "package.json": deps} {
-			if _, err := fs.Stat(e.bundle.source, file); errors.Is(err, fs.ErrNotExist) {
-				if err := os.WriteFile(filepath.Join(dir, file), data, 0600); err != nil {
-					return Plugin{}, err
-				}
-			}
-		}
-	}
-	if err := os.WriteFile(filepath.Join(dir, pluginsdk.ManifestFile), manifest, 0600); err != nil {
+	if err := m.writeCopy(dir, e.bundle.source, manifest); err != nil {
 		return Plugin{}, err
 	}
 	result, err := m.installLinkLocked(ctx, dir, InstallRequest{Ref: dir})
@@ -278,6 +263,65 @@ func (m *Manager) CopyBundled(ctx context.Context, name, as, parent string) (Plu
 		return Plugin{}, fmt.Errorf("created %s but could not link it: %w", dir, err)
 	}
 	return result.Plugin, nil
+}
+
+// writeCopy writes the copy of source into dir, which CopyBundled made, with manifest as
+// its plugin.json. A thread may have chosen the parent and can write there, so the folder
+// is written through as it was opened: a link put in it leads nowhere out of it, and what
+// is opened is asked about again (WriteRefused) and has to be what dir names now.
+func (m *Manager) writeCopy(dir string, source fs.FS, manifest []byte) error {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return fmt.Errorf("copy to %s: %w", dir, err)
+	}
+	defer func() { _ = root.Close() }()
+	held, err := root.Stat(".")
+	named, nerr := os.Stat(dir)
+	if err != nil || nerr != nil || !os.SameFile(held, named) || m.opts.WriteRefused != nil && m.opts.WriteRefused(dir) {
+		return fmt.Errorf("%w: %s changed while it was made, or is in Code Foundry's own folder: choose a folder of your own", ErrInvalidArgument, dir)
+	}
+	files := map[string][]byte{pluginsdk.ManifestFile: manifest}
+	// Give TypeScript authors the same declarations and dependencies as
+	// plugin new. Keep any package-specific build instructions intact.
+	if _, err := fs.Stat(source, "tsconfig.json"); err == nil {
+		types, deps, err := pagelib.PluginTypes()
+		if err != nil {
+			return err
+		}
+		for file, data := range map[string][]byte{"sdk.d.ts": types, "package.json": deps} {
+			if _, err := fs.Stat(source, file); errors.Is(err, fs.ErrNotExist) {
+				files[file] = data
+			}
+		}
+	}
+	err = fs.WalkDir(source, ".", func(p string, d fs.DirEntry, err error) error {
+		switch {
+		case err != nil:
+			return err
+		case d.IsDir():
+			return root.MkdirAll(p, 0o700)
+		case p == pluginsdk.ManifestFile:
+			return nil
+		}
+		data, err := fs.ReadFile(source, p)
+		if err != nil {
+			return err
+		}
+		info, err := d.Info()
+		if err != nil {
+			return err
+		}
+		return root.WriteFile(p, data, 0o600|info.Mode()&0o100) // as os.CopyFS keeps the owner's execute bit
+	})
+	if err != nil {
+		return fmt.Errorf("copy to %s: %w", dir, err)
+	}
+	for file, data := range files {
+		if err := root.WriteFile(file, data, 0o600); err != nil {
+			return fmt.Errorf("copy to %s: %w", dir, err)
+		}
+	}
+	return nil
 }
 
 // Preserve author-supplied metadata when rewriting the package identity.

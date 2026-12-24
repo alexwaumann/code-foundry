@@ -94,6 +94,10 @@ func (g *Grants) Guarded(p string) bool { return g.floor.Guarded(p) }
 // ConfigHome is Floor.InConfigHome: whether a write may not reach p.
 func (g *Grants) ConfigHome(p string) bool { return g.floor.InConfigHome(p) }
 
+// KeptFromThreads is Floor.KeptFromThreads: whether a write at a path a thread chose may not
+// reach p.
+func (g *Grants) KeptFromThreads(p string) bool { return g.floor.KeptFromThreads(p) }
+
 // Grant returns the id that serves the tree dir (absolute, cleaned), minting one on first
 // use; ErrGuarded when the Floor does not allow dir as a tree.
 func (g *Grants) Grant(dir string) (string, error) {

@@ -182,13 +182,39 @@ func (f Floor) Guarded(p string) bool {
 // clones that later want that folder there. A name in a config home's own directory is
 // always the config home's.
 func (f Floor) InConfigHome(p string) bool {
-	return f.inHomeOutsideCheckouts(p) || f.inHomeOutsideCheckouts(filepath.Dir(p))
+	return f.inHomeOutside(p, checkouts) || f.inHomeOutside(filepath.Dir(p), checkouts)
 }
 
-// inHomeOutsideCheckouts reports whether p lies in a config home outside the trees of
-// checkouts.
-func (f Floor) inHomeOutsideCheckouts(p string) bool {
-	return f.inHomeByName(p, checkouts) || below(f.homeGuards(checkouts), realPath(p))
+// KeptFromThreads reports whether p (absolute, cleaned) lies in a config home outside its
+// checkouts and its artifacts folder: what the daemon writes at a path that a thread chose may
+// not reach it (plugin new, plugin copy). A sandboxed thread writes in the artifacts folder
+// itself, so it stays open, also by its old name where that leads to it; the token, the database
+// and its neighbours, the settings, the plugins and the versions of artifacts do not. It decides
+// as InConfigHome does, by file identity too.
+func (f Floor) KeptFromThreads(p string) bool {
+	return f.inHomeOutside(p, writable) || f.inHomeOutside(filepath.Dir(p), writable)
+}
+
+// writable are a config home's trees that the daemon may write in for a thread: its checkouts,
+// and the artifacts folder by its name, and by its old one (paths.PagesLink) only while that
+// leads to it: a link of that name to anywhere else in the home, such as its plugins, opens
+// nothing. Not the versions of artifacts, which no thread is given (paths.ArtifactVersions):
+// going back to a version restores what is there.
+func writable(h paths.Paths) []string {
+	open := append(checkouts(h), h.Artifacts())
+	old, errOld := os.Stat(h.PagesLink())
+	artifacts, err := os.Stat(h.Artifacts())
+	if errOld == nil && err == nil && os.SameFile(old, artifacts) {
+		open = append(open, h.PagesLink())
+	}
+	return open
+}
+
+// inHomeOutside reports whether p lies in a config home outside the trees of open, by the name
+// of p, by the name of where it leads, and by file identity.
+func (f Floor) inHomeOutside(p string, open func(paths.Paths) []string) bool {
+	real := realPath(p)
+	return f.inHomeByName(p, open) || below(f.homeGuards(open), real) || real != p && f.inHomeByName(real, open)
 }
 
 // guardedByName is Guarded on the spelling of p.

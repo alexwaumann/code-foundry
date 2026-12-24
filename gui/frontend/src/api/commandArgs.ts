@@ -125,11 +125,11 @@ export interface CommandArgNames {
   "plugin.act": "action" | "args" | "asked" | "file" | "invoke" | "item" | "name" | "number" | "project" | "quiet" | "repo" | "request" | "settle" | "surface" | "thread" | "version" | "worktree";
   "plugin.browse": "refresh";
   "plugin.copy": "as" | "dir" | "name";
-  "plugin.dev": "build" | "consent-digest" | "follow" | "force" | "path" | "watch";
+  "plugin.dev": "build" | "consent-digest" | "follow" | "force" | "path" | "reason" | "watch";
   "plugin.disable": "name";
-  "plugin.enable": "consent-digest" | "name";
+  "plugin.enable": "consent-digest" | "name" | "reason";
   "plugin.environment": "name";
-  "plugin.install": "enable" | "force" | "ref" | "refresh";
+  "plugin.install": "enable" | "force" | "reason" | "ref" | "refresh";
   "plugin.list": never;
   "plugin.logs": "after" | "before" | "follow" | "limit" | "name";
   "plugin.menu": "number" | "repo" | "thread";
@@ -195,7 +195,7 @@ export interface CommandArgNames {
   "settings.set": "key" | "value";
   "skill.disable": "kind" | "name";
   "skill.enable": "kind" | "name";
-  "skill.install": "kind" | "name";
+  "skill.install": "kind" | "name" | "reason";
   "skill.refresh": never;
   "skill.remove": "name";
   "skill.search": "after" | "kind" | "limit" | "query" | "refresh" | "tier";

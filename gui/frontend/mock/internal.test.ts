@@ -39,7 +39,7 @@ it("takes what a question was about only from the answer to it", async () => {
   // One that another source took over has no consent yet.
   await world.invoke("plugin.uninstall", window, { name: PLUGIN }, true, true);
   await world.invoke("plugin.install", window, { ref: "someone/code-foundry-plugin-test-watcher", force: "true" }, true, true);
-  expect(world.listCommands(window, true).find((c) => c.name === "plugin.enable")?.args.map((a) => a.name)).toEqual(["name"]);
+  expect(world.listCommands(window, true).find((c) => c.name === "plugin.enable")?.args.map((a) => a.name)).toEqual(["name", "reason"]);
   const question = await outcome(world, "plugin.enable", window, { name: PLUGIN });
   if (!(question instanceof ConfirmNeeded)) throw new Error(`not asked: ${String(question)}`);
   const digest = question.bind["consent-digest"] ?? "";

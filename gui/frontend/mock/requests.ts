@@ -20,7 +20,8 @@ import { ThreadRequestState } from "../src/gen/codefoundry/v1/thread_pb";
 import { CommandError } from "./errors";
 import { HOME } from "./filesystem";
 import { Hub } from "./hub";
-import { askingThread, callerThread, confirmedIn, type CallContext } from "./invoke";
+import { declaredCommand } from "./gen";
+import { askingThread, callerThread, confirmedIn, sealed, type CallContext } from "./invoke";
 import { openTerminalTab } from "./terminalCommands";
 import { deliverAnswer, quoted, wakeTextMessage } from "./wakeText";
 import type { World } from "./world";
@@ -375,7 +376,7 @@ export class MockRequests {
     void (async () => {
       try {
         const ctx: UiContext = create(UiContextSchema, { activeThreadId: r.thread });
-        const out = await this.world.invoke(c?.command ?? "", ctx, c?.args ?? {}, true);
+        const out = await this.world.invoke(c?.command ?? "", ctx, c ? sealCall(c) : {}, true);
         const msg = (typeof out === "string" ? out : out.message).trim();
         this.end(r, "done", `Done: ${short(r.summary)}`, `The user allowed it (request ${r.id}), and it is done.${msg ? `\n${quoted(msg)}` : ""}`);
       } catch (err) {
@@ -451,6 +452,13 @@ export class MockRequests {
       ...(r.inThread ? { inThread: true } : {}), ...(r.terminalId ? { terminalId: r.terminalId } : {}), createdAt: r.createdAt.toISOString(),
     };
   }
+}
+
+/** sealCall: the args of a request's call, with what its question bound sealed as a question's answer is. As the daemon's
+ * CarryOut, it seals when the yes carries the call out, so the request keeps the plain values. */
+function sealCall(call: { command: string; args: Record<string, string> }): Record<string, string> {
+  const declared = declaredCommand(call.command);
+  return Object.fromEntries(Object.entries(call.args).map(([k, v]) => [k, declared?.args?.[k]?.internal === "question" ? sealed(call.command, k, v) : v]));
 }
 
 /** askedResult: the thread learns that its call waits, and what to do meanwhile. */

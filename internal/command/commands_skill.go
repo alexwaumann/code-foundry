@@ -28,6 +28,7 @@ import (
 type SkillBackend interface {
 	Snapshot() *skill.Snapshot
 	Refresh(ctx context.Context) error
+	EntryRef(name string, kind marketplace.Kind) (marketplace.Entry, error)
 	Install(ctx context.Context, name string, kind marketplace.Kind) (skill.Change, error)
 	Enable(ctx context.Context, name string, kind marketplace.Kind) (skill.Change, error)
 	Disable(ctx context.Context, name string, kind marketplace.Kind) (skill.Change, error)
@@ -112,6 +113,7 @@ func RegisterSkill(r *Registry, d SkillDeps) error {
 				"New threads pick it up at once.",
 			Category: "Skill",
 			Args:     []ArgSpec{nameArg, kindArg},
+			Asks:     installSkillAsk(d.Skills),
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 				ch, err := d.Skills.Install(ctx, a.String("name"), kindOf(a))
 				if err != nil {
@@ -578,6 +580,10 @@ func (noSkills) Remove(context.Context, string) (skill.Change, error) {
 func (noSkills) Setup(context.Context, string) (skill.SetupPlan, error) {
 	return skill.SetupPlan{}, errNoSkills
 }
+func (noSkills) EntryRef(string, marketplace.Kind) (marketplace.Entry, error) {
+	return marketplace.Entry{}, errNoSkills
+}
+
 func (noSkills) Install(context.Context, string, marketplace.Kind) (skill.Change, error) {
 	return skill.Change{}, errNoSkills
 }

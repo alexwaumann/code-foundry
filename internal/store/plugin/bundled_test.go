@@ -154,6 +154,28 @@ func TestBundleRemoveAndRestore(t *testing.T) {
 	}
 }
 
+// A copy goes nowhere in Code Foundry's own folder (Options.WriteRefused), and leaves
+// nothing there.
+func TestBundleCopyRefusesOwnFolder(t *testing.T) {
+	ctx := t.Context()
+	e := bundledEnv(t)
+	own := filepath.Join(e.opts.Home, "own")
+	if err := os.Mkdir(own, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	e.opts.WriteRefused = func(dir string) bool { return filepath.Dir(dir) == own }
+	m := e.start()
+	if _, err := m.CopyBundled(ctx, "sample", "", own); !errors.Is(err, plugin.ErrInvalidArgument) || !strings.Contains(err.Error(), "Code Foundry's own folder") {
+		t.Fatalf("copy into its own folder: %v", err)
+	}
+	if files, err := os.ReadDir(own); err != nil || len(files) != 0 {
+		t.Fatalf("it wrote there: %v %v", files, err)
+	}
+	if _, err := m.CopyBundled(ctx, "sample", "", ""); err != nil {
+		t.Fatalf("copy into home: %v", err)
+	}
+}
+
 func TestBundleEditableCopy(t *testing.T) {
 	ctx := t.Context()
 	e := bundledEnv(t)

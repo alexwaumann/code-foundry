@@ -9,6 +9,8 @@ import (
 	"maps"
 	"slices"
 	"strings"
+
+	"github.com/alexwaumann/code-foundry/internal/store/request"
 )
 
 // Internal is what a command or an argument is for when it is the app's own part of
@@ -168,6 +170,20 @@ func (r *Registry) sealQuestion(c Command, ce *ConfirmError) *ConfirmError {
 		}
 	}
 	return &out
+}
+
+// sealCall seals what a thread's request carries back to c the same way, as the queue carries
+// it out (CarryOut): only the call that the user allowed opens its values again.
+func (r *Registry) sealCall(c Command, call *request.Call) {
+	if call == nil || call.Command != c.Name {
+		return
+	}
+	for _, a := range c.Args {
+		if v, ok := call.Args[a.Name]; ok && a.Internal == ForQuestion {
+			call.Args = maps.Clone(call.Args)
+			call.Args[a.Name] = r.seal(c.Name, a.Name, v)
+		}
+	}
 }
 
 // newSealKey is what a registry signs its questions with. It is new with every daemon: a

@@ -28,7 +28,7 @@ func openRequests(ctx context.Context, log *slog.Logger, st *stores, commands *c
 			}
 		},
 		Invoke: func(ctx context.Context, id string, c request.Call) (string, error) {
-			res, err := commands.Invoke(ctx, command.Context{ActiveThreadID: id}.ByAgent(id), c.Command, c.Args, command.Allowed())
+			res, err := commands.CarryOut(ctx, id, c)
 			if err == nil && res.ExitCode != 0 {
 				err = errors.New(res.Message)
 			}

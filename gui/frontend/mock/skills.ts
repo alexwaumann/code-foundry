@@ -36,6 +36,7 @@ import {
 } from "../src/gen/codefoundry/v1/skill_pb";
 import { type CommandEntry, verb } from "./command";
 import { CommandError } from "./errors";
+import { DENY_LABEL, shown, type MockAsk } from "./requests";
 import type { InvokeOut } from "./gitops";
 import { table } from "./tabwriter";
 import type { World } from "./world";
@@ -540,6 +541,34 @@ export class MockSkills {
     return found[0] as Entry;
   }
 
+  /**
+   * asks_plugin.go installSkillAsk: what a sandboxed thread's skill.install asks. Claude Code loads what it
+   * installs in every new session, in Code Foundry and outside it; a Claude Code plugin's hooks and MCP
+   * servers run programs as the user there.
+   */
+  private installAsk(a: Record<string, string>): MockAsk | null {
+    let e: Entry;
+    try {
+      e = this.entry(a.name ?? "", a.kind ?? "");
+    } catch {
+      return null; // the call says it
+    }
+    const from = `It comes from the marketplace ${SKILL_MARKETPLACE} (${e.tier})${e.by ? `, by ${e.by}` : ""}`;
+    let what = "skill", name = e.name;
+    let note = `${from}. Claude Code loads it in every new session, in Code Foundry and outside it.`;
+    if (e.setupScript) note += " It has a setup script, which runs outside the sandbox when it is set up.";
+    if (e.kind === "plugin") {
+      what = "Claude Code plugin";
+      name = `${e.name}@${SKILL_MARKETPLACE}`;
+      note = `${from}. Claude Code loads it in every new session, in Code Foundry and outside it, and its hooks and MCP servers run programs as you there.`;
+    }
+    shown("name", e.name + e.by);
+    return {
+      title: `Install the ${what} ${e.name}?`, summary: `Install the ${what} ${e.name}`, command: "", note, allow: "Install", deny: DENY_LABEL, inThread: false,
+      call: { command: "skill.install", args: { name, kind: e.kind } },
+    };
+  }
+
   /** What is installed under a command's name (installed things are found on disk, the catalogue aside). */
   private inst(nameArg: string, kind: string): Inst {
     const [name = ""] = nameArg.split("@");
@@ -652,8 +681,9 @@ export class MockSkills {
         },
       }),
       verb("skill.install", {
+        asks: (_c, a) => this.installAsk(a),
         run: async (_c, a) => {
-          this.record("skill.install", a, ["name", "kind"]);
+          this.record("skill.install", a, ["name", "kind", "reason"]);
           const e = this.entry(a.name ?? "", a.kind ?? "");
           const had = this.instOf(e);
           if (had) return { message: `${this.what(had)} ${had.version} is installed already`, resultJson: this.change("install", had, { unchanged: true }) };

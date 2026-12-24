@@ -423,6 +423,15 @@ func TestDevWatchOff(t *testing.T) {
 	if r.m.devWatcher("w") != nil {
 		t.Error("watched while disabled")
 	}
+	// A dry run says what plugin.dev would start again, the watch and its build, while
+	// nothing is watched now: a sandboxed thread's question shows the build (devPluginAsk).
+	res, err := r.m.Dev(context.Background(), r.dir, false, true, false)
+	if err != nil || !res.Plugin.DevWatch || res.Plugin.DevBuild.Command != "true" || res.Plugin.Enabled {
+		t.Errorf("dry run: watch %v, build %q, enabled %v, %v", res.Plugin.DevWatch, res.Plugin.DevBuild.Command, res.Plugin.Enabled, err)
+	}
+	if p, _ := r.m.Snapshot().Plugin("w"); p.DevWatch {
+		t.Error("the snapshot says it watches")
+	}
 }
 
 // The watch is kept in the database: a new daemon watches again (without building
