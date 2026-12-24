@@ -182,7 +182,7 @@ export function recordFocus(): void {
 /**
  * Back (-1) or forward (1): focuses the entry's tab, which switches space when it is in another
  * (tab.focus), and moves the keyboard into its pane; a space without a tab is switched to
- * (space.switch). Resolves whether it went anywhere.
+ * (space.focus). Resolves whether it went anywhere.
  */
 export async function stepFocus(by: 1 | -1): Promise<boolean> {
   const s = useLayoutStore.getState();
@@ -205,7 +205,7 @@ export async function stepFocus(by: 1 | -1): Promise<boolean> {
     const preview: Record<string, string> = previewOnOpen(useThreadsStore.getState().byId, live.thread) ? { preview: "true" } : {};
     return (await runLayoutCommand("thread.open", { id: live.thread, focus: "true", ...preview })) !== null;
   }
-  return (await runLayoutCommand("space.switch", { space: live.space, focus: "true" })) !== null;
+  return (await runLayoutCommand("space.focus", { space: live.space, focus: "true" })) !== null;
 }
 
 /**

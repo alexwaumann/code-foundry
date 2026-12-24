@@ -36,15 +36,17 @@ func TestNoKeybindingCommands(t *testing.T) {
 		"thread.agent.open", "thread.agents", "thread.ask", "thread.pass-up", "thread.checkouts", "thread.commands", "thread.focus", "thread.get", "thread.info", "thread.list", "thread.look", "thread.mcp", "thread.message.cancel", "thread.message.resend", "thread.move.open", "thread.new-like", "thread.prompts", "thread.search", "thread.read", "thread.report", "thread.reports", "thread.reseed", "thread.respond", "thread.setup.cancel", "thread.setup.discard", "thread.setup.retry", "thread.shell.stop", "thread.snooze.events", "thread.stop-waiting", "thread.unsnooze",
 		"thread.subscribe", "thread.subscriptions", "thread.unsubscribe", "thread.wait",
 		"ui.focus.project", "ui.notify", "ui.palette.open", "ui.presence",
-		"thread.usage", "view.visual", "view.open.diff", "view.open.file", "view.open.gallery", "view.open.pr", "view.open.url",
+		"thread.usage", "view.visual", "view.open.diff", "view.open.file", "view.open.gallery", "view.open.pr", "url.open",
 		"workspace.list", "editor.list",
-		"layout.get", "layout.threads-open-as.preview", "pane.focus", "pane.move", "pane.resize", "space.list", "space.move", "space.rename", "space.switch", "tab.closes-with-thread", "tab.focus", "tab.keep", "tab.list", "tab.move", "thread.open", "thread.space.move",
+		"layout.get", "layout.threads-open-as.preview", "pane.focus", "pane.move", "pane.resize", "space.move", "space.rename", "space.focus", "tab.focus", "tab.move", "thread.open", "thread.space.move",
 		"composer.draft.clear", "composer.draft.discard", "composer.draft.label", "composer.draft.open", "composer.draft.start",
 	}
 	var got []string
 	for _, l := range f.reg.Declared() {
-		if l.NoKeybinding {
-			got = append(got, l.Name)
+		for _, c := range l.Calls {
+			if c.NoKeybinding {
+				got = append(got, c.Call)
+			}
 		}
 	}
 	slices.Sort(got)
@@ -63,22 +65,31 @@ func sharedRoot(name string) string {
 	return name
 }
 
+// calls are everything that a key can run: each command and each of its rows.
+func calls(f fixture) []command.Call {
+	var out []command.Call
+	for _, l := range f.reg.Declared() {
+		out = append(out, l.Calls...)
+	}
+	return out
+}
+
 func TestKeybindingsAreUniqueAndNotReserved(t *testing.T) {
 	f := newFixture(t)
-	owner := map[string]string{} // normalized chord -> command
-	for _, l := range f.reg.Declared() {
-		for _, k := range l.Command.Keybindings {
+	owner := map[string]string{} // normalized chord -> call
+	for _, l := range calls(f) {
+		for _, k := range l.Keybindings {
 			chord, err := command.NormalizeChord(k)
 			if err != nil {
-				t.Errorf("%s binds unparsable chord %q: %v", l.Command.Name, k, err)
+				t.Errorf("%s binds unparsable chord %q: %v", l.Call, k, err)
 			}
 			if slices.Contains(command.ReservedChords, chord) {
-				t.Errorf("%s binds reserved chord %q", l.Command.Name, k)
+				t.Errorf("%s binds reserved chord %q", l.Call, k)
 			}
-			if prev, ok := owner[chord]; ok && sharedRoot(prev) != sharedRoot(l.Command.Name) {
-				t.Errorf("%s and %s both bind %q", prev, l.Command.Name, chord)
+			if prev, ok := owner[chord]; ok && sharedRoot(prev) != sharedRoot(l.Call) {
+				t.Errorf("%s and %s both bind %q", prev, l.Call, chord)
 			}
-			owner[chord] = l.Command.Name
+			owner[chord] = l.Call
 		}
 	}
 }
@@ -164,23 +175,23 @@ func TestShellKeyTable(t *testing.T) {
 		"cmd+w":                             {"tab.close"},
 		"cmd+shift+w":                       {"pane.close"},
 		"cmd+[ / cmd+]":                     {"view.back", "view.forward"},
-		"cmd+shift+[ / cmd+shift+]":         {"tab.previous", "tab.next"},
-		"ctrl+cmd+h j k l, ctrl+cmd+arrows": {"pane.focus.left", "pane.focus.down", "pane.focus.up", "pane.focus.right"},
+		"cmd+shift+[ / cmd+shift+]":         {"tab.focus previous", "tab.focus next"},
+		"ctrl+cmd+h j k l, ctrl+cmd+arrows": {"pane.focus left", "pane.focus down", "pane.focus up", "pane.focus right"},
 		"ctrl+cmd+1…9":                      {view},
 		"cmd+1…9":                           {view},
 		"cmd+shift+enter":                   {"pane.fullscreen"},
 		"cmd+shift+m":                       {"pane.collapse"},
 		"cmd+shift+n":                       {"thread.needs.next"},
 		"cmd+r":                             {"tab.rename"},
-		"cmd+shift+r":                       {"tab.auto-name"},
+		"cmd+shift+r":                       {"tab.rename --auto"},
 		"cmd+b":                             {view},
 	}
 	f := newFixture(t)
 	owner := map[string]string{}
-	for _, l := range f.reg.Declared() {
-		for _, k := range l.Command.Keybindings {
+	for _, l := range calls(f) {
+		for _, k := range l.Keybindings {
 			c, _ := command.NormalizeChord(k)
-			owner[c] = l.Command.Name
+			owner[c] = l.Call
 		}
 	}
 	rows := specKeyRows(t)
@@ -218,7 +229,7 @@ func TestShellKeyTable(t *testing.T) {
 		if strings.Contains(row[1], "with shift, move the pane") {
 			for i, ch := range chords {
 				c, _ := command.NormalizeChord(strings.Replace(ch, "cmd+", "cmd+shift+", 1))
-				if w := strings.Replace(verbs[i%len(verbs)], "pane.focus.", "pane.move.", 1); owner[c] != w {
+				if w := strings.Replace(verbs[i%len(verbs)], "pane.focus ", "pane.move ", 1); owner[c] != w {
 					t.Errorf("row %q: %s runs %q, want %q", row[0], c, owner[c], w)
 				}
 			}
@@ -235,11 +246,11 @@ func TestRetiredChords(t *testing.T) {
 		`cmd+\`:       "the panel split",
 		`cmd+alt+\`:   "the split panel's other group",
 	}
-	for _, l := range f.reg.Declared() {
-		for _, k := range l.Command.Keybindings {
+	for _, l := range calls(f) {
+		for _, k := range l.Keybindings {
 			c, _ := command.NormalizeChord(k)
 			if what, ok := retired[c]; ok {
-				t.Errorf("%s binds %s, retired with %s", l.Command.Name, c, what)
+				t.Errorf("%s binds %s, retired with %s", l.Call, c, what)
 			}
 		}
 	}
@@ -273,15 +284,16 @@ func TestHistoryKeybindings(t *testing.T) {
 	tests := []struct{ name, title, category, chord string }{
 		{name: "view.back", title: "Back", category: "View", chord: "cmd+["},
 		{name: "view.forward", title: "Forward", category: "View", chord: "cmd+]"},
-		{name: "tab.previous", title: "Previous Tab", category: "Layout", chord: "cmd+shift+["},
-		{name: "tab.next", title: "Next Tab", category: "Layout", chord: "cmd+shift+]"},
+		{name: "tab.focus previous", title: "Previous Tab", category: "Layout", chord: "cmd+shift+["},
+		{name: "tab.focus next", title: "Next Tab", category: "Layout", chord: "cmd+shift+]"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			c, ok := f.reg.Get(tt.name)
-			if !ok {
+			i := slices.IndexFunc(calls(f), func(c command.Call) bool { return c.Call == tt.name })
+			if i < 0 {
 				t.Fatalf("%s not registered", tt.name)
 			}
+			c := calls(f)[i]
 			if c.Title != tt.title || c.Category != tt.category {
 				t.Errorf("%s title, category = %q, %q; want %q, %s", tt.name, c.Title, c.Category, tt.title, tt.category)
 			}

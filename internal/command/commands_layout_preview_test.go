@@ -15,7 +15,7 @@ import (
 
 // thread.open --preview: the user's open of an archived or snoozed thread, or of a child whose
 // creator exists, is a preview, any other thread's a kept tab; a thread or a page cannot ask for
-// one, nor can an open with a place. tab.keep keeps one, and the read verbs mark it.
+// one, nor can an open with a place.
 func TestThreadOpenPreview(t *testing.T) {
 	archived := &v1.Thread{Id: "s-arch00000001", ArchivedAt: timestamppb.Now()}
 	snoozed := &v1.Thread{Id: "s-snoz00000001", SnoozedUntil: timestamppb.Now()}
@@ -68,28 +68,20 @@ func TestThreadOpenPreview(t *testing.T) {
 	}
 }
 
-func TestTabKeepAndTheReadVerbs(t *testing.T) {
+func TestLayoutGetMarksAPreview(t *testing.T) {
 	f := newLayoutFixture(t)
 	arch := &v1.Thread{Id: "s-arch00000001", ArchivedAt: timestamppb.Now()}
 	f.thread.Others = []*v1.Thread{arch}
 	f.must(t, fromApp, "thread.open", map[string]string{"id": arch.Id, "preview": "true"})
 	tab := openThreadTab(f.state(), arch.Id)
-	for _, verb := range []string{"tab.list", "layout.get"} {
-		if res := f.must(t, fromCLI, verb, nil); !strings.Contains(res.Message, arch.Id+" (preview)") {
-			t.Errorf("%s does not mark the preview:\n%s", verb, res.Message)
-		}
+	if res := f.must(t, fromCLI, "layout.get", nil); !strings.Contains(res.Message, arch.Id+" (preview)") {
+		t.Errorf("layout.get does not mark the preview:\n%s", res.Message)
 	}
-	if res := f.must(t, fromCLI, "tab.keep", map[string]string{"tab": "t-prs"}); !strings.Contains(res.Message, "no preview") {
-		t.Errorf("tab.keep on a kept tab: %q", res.Message)
+	if _, err := f.store.Apply(t.Context(), &core.KeepTab{Tab: tab}, layoutApply()); err != nil {
+		t.Fatal(err)
 	}
-	if res := f.must(t, fromCLI, "tab.keep", map[string]string{"tab": tab}); res.Message != "kept tab "+tab {
-		t.Errorf("tab.keep: %q", res.Message)
-	}
-	if _, _, tb := f.state().FindTab(tab); tb.Preview {
-		t.Error("still a preview after tab.keep")
-	}
-	if res := f.must(t, fromCLI, "tab.list", nil); strings.Contains(res.Message, "(preview)") {
-		t.Errorf("tab.list still marks a preview:\n%s", res.Message)
+	if res := f.must(t, fromCLI, "layout.get", nil); strings.Contains(res.Message, "(preview)") {
+		t.Errorf("layout.get still marks a preview:\n%s", res.Message)
 	}
 }
 

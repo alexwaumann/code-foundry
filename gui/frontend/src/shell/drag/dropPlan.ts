@@ -10,7 +10,7 @@ import type { LayoutState } from "@/stores/layout";
 import { dropCommand } from "./drop";
 import { groupGridSteps, groupSpaceCommands, type DropStep } from "./groupDrop";
 import type { DragSource, DropTarget } from "./targets";
-import { threadDropArgs } from "./threadDrop";
+import { threadDropCommand } from "./threadDrop";
 
 export interface DropPlan {
   /** The space whose tab took the drop; "" for a drop in the grid. */
@@ -30,7 +30,7 @@ export function dropPlan(source: DragSource, target: DropTarget | null, space: s
     return commands ? { space, commands } : null;
   }
   if (!target) return null;
-  if (source.kind === "thread") return { space: "", commands: [{ name: "thread.open", args: threadDropArgs(source.thread, target) }] };
+  if (source.kind === "thread") return { space: "", commands: [threadDropCommand(source.thread, target)] };
   if (source.kind === "tab" ? !s.tabs[source.tab] : !s.panes[source.pane]) return null;
   const cmd = dropCommand(source, target, s.panes[source.pane]?.tabIds ?? []);
   return cmd ? { space: "", commands: [cmd] } : null;

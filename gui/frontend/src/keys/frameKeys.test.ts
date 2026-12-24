@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import type { CommandView } from "@/api/command";
+import { callName, type CommandView } from "@/api/command";
 import { useCommandsStore } from "@/stores/commands";
 import { resetLayout } from "@/stores/layout";
 import { layoutOf, pane, row, seedLayout, space, tab } from "@/test/shellLayout";
 import { frameChordAllowed, frameChordOf } from "./frameKeys";
 
-function cmd(name: string, ...keybindings: string[]): CommandView {
-  return { name, title: name, description: "", category: "X", args: [], keybindings, available: true };
+function cmd(call: string, ...keybindings: string[]): CommandView {
+  return { name: callName(call), call, title: call, description: "", category: "X", args: [], keybindings, available: true };
 }
 
 /** The defaults (internal/command), and a few the user could add. */
@@ -14,8 +14,8 @@ const DEFAULTS: CommandView[] = [
   cmd("tab.close", "cmd+w"),
   cmd("view.back", "cmd+["),
   cmd("view.forward", "cmd+]"),
-  cmd("pane.focus.left", "cmd+ctrl+h", "cmd+ctrl+arrowleft"),
-  cmd("pane.move.left", "cmd+ctrl+shift+h"),
+  cmd("pane.focus left", "cmd+ctrl+h", "cmd+ctrl+arrowleft"),
+  cmd("pane.move left", "cmd+ctrl+shift+h"),
   cmd("pane.fullscreen", "cmd+shift+enter"),
   cmd("pane.close", "cmd+shift+w"),
   cmd("thread.archive", "cmd+shift+a"),
@@ -70,12 +70,12 @@ describe("frameChordAllowed", () => {
     ["Escape (back out of a subagent's view)", "escape", true],
     ["tab.close on the page's file tab", "cmd+w", true],
     ["view.back", "cmd+[", true],
-    ["pane.focus.left", "cmd+ctrl+h", true],
-    ["pane.focus.left by its arrow", "cmd+ctrl+arrowleft", true],
+    ["pane.focus left", "cmd+ctrl+h", true],
+    ["pane.focus left by its arrow", "cmd+ctrl+arrowleft", true],
     ["pane.fullscreen", "cmd+shift+enter", true],
     ["thread.archive", "cmd+shift+a", false],
     ["pane.close", "cmd+shift+w", false],
-    ["pane.move.left", "cmd+ctrl+shift+h", false],
+    ["pane.move left", "cmd+ctrl+shift+h", false],
     ["terminal.new", "cmd+t", false],
     ["file.save", "cmd+s", false],
     ["a snooze", "cmd+shift+s", false],

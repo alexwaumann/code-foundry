@@ -39,7 +39,7 @@ export interface LayoutTabView {
   name: string;
   /**
    * A preview: a thread tab opened to look at an archived or snoozed thread, which the next
-   * preview in its space replaces until something keeps it (tab.keep, a move, a send, opening
+   * preview in its space replaces until something keeps it (keep_tab, a move, a send, opening
    * one of its surfaces). At most one per space.
    */
   preview: boolean;
@@ -315,8 +315,10 @@ export type LayoutOpView =
   | { op: "move_thread"; thread: string; space: string }
   | { op: "archive_thread"; thread: string }
   | { op: "snooze_thread"; thread: string; ran?: Record<string, string> }
-  /** Keeps a preview tab: tab, or thread's tab (tab.keep). */
+  /** Keeps a preview tab: tab, or thread's tab. */
   | { op: "keep_tab"; tab?: string; thread?: string }
+  /** A linked tab's "Closes with thread". */
+  | { op: "set_closes_with_thread"; tab: string; on: boolean }
   | { op: "new_thread"; space?: string; pane?: string; params?: Record<string, string>; focus?: boolean }
   | { op: "start_draft"; tab: string; draft?: string; label?: string }
   | { op: "label_draft"; draft: string; label: string }
@@ -392,6 +394,8 @@ export function toLayoutOpMessage(o: LayoutOpView): LayoutOp {
         return { case: "snoozeThread", value: { threadId: o.thread, ran: o.ran ?? {} } };
       case "keep_tab":
         return { case: "keepTab", value: { tabId: o.tab ?? "", threadId: o.thread ?? "" } };
+      case "set_closes_with_thread":
+        return { case: "setClosesWithThread", value: { tabId: o.tab, on: o.on } };
       case "new_thread":
         return { case: "newThread", value: { spaceId: o.space ?? "", paneId: o.pane ?? "", params: o.params ?? {}, focus: o.focus ?? false } };
       case "start_draft":

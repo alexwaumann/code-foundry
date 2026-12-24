@@ -12,7 +12,7 @@ import (
 	core "github.com/alexwaumann/code-foundry/internal/layout"
 )
 
-// spaceCommands are space.new, space.rename, space.remove, space.switch and space.move.
+// spaceCommands are space.new, space.rename, space.remove, space.focus and space.move.
 func (l layout) spaceCommands() []Command {
 	return []Command{
 		{
@@ -55,7 +55,7 @@ func (l layout) spaceCommands() []Command {
 		},
 		l.spaceRemove(),
 		{
-			Name: "space.switch", Title: "Switch Space", Category: layoutCategory,
+			Name: "space.focus", Title: "Switch Space", Category: layoutCategory,
 			JSON:        layoutJSON,
 			Description: "Show another space: by its id or name, or by its place in the top bar (--index, from 1).",
 			Args: []ArgSpec{
@@ -65,7 +65,7 @@ func (l layout) spaceCommands() []Command {
 			},
 			NoKeybinding: true,
 			Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
-				if err := onlyFocus(uctx, a, "space.switch"); err != nil {
+				if err := onlyFocus(uctx, a, "space.focus"); err != nil {
 					return Result{}, err
 				}
 				snap, err := l.state()

@@ -25,7 +25,7 @@ type CreatePullRequestParams struct {
 	Base string
 }
 
-// GitOpsBackend is what the git.*, pr.*, worktree.open.* and view.open.url commands need of
+// GitOpsBackend is what the git.*, pr.*, worktree.open.* and url.open commands need of
 // internal/api's GitOps.
 type GitOpsBackend interface {
 	Fetch(ctx context.Context, worktreePath, remote, branch string) (*v1.GitOp, error)
@@ -52,7 +52,7 @@ type OpenEditorParams struct {
 }
 
 // DesktopBackend is what the commands that open something in another app (worktree.open.editor,
-// worktree.reveal, workspace.open.editor, view.open.url) need of internal/api's GitOps.
+// worktree.reveal, workspace.open.editor, url.open) need of internal/api's GitOps.
 type DesktopBackend interface {
 	OpenEditor(context.Context, OpenEditorParams) (*v1.GitOp, error)
 	Reveal(ctx context.Context, worktreePath, file string) (*v1.GitOp, error)
@@ -136,7 +136,7 @@ func tailLines(s string, n int) string {
 }
 
 // RegisterGitOps registers git.fetch, git.pull, git.push, pr.create, pr.open,
-// worktree.open.editor, editor.list, worktree.reveal, and view.open.url.
+// worktree.open.editor, editor.list, worktree.reveal, and url.open.
 func RegisterGitOps(r *Registry, d GitOpsDeps) error {
 	b := d.Backend
 	slug := d.GitHubSlug
@@ -326,17 +326,18 @@ func RegisterGitOps(r *Registry, d GitOpsDeps) error {
 			},
 		},
 		Command{
-			Name:         "view.open.url",
-			JSON:         gitOperationJSON,
+			Name:         "url.open",
+			JSON:         NoJSON,
 			NoPalette:    true,
 			Title:        "Open URL in Browser",
 			Description:  "Open an http(s) URL in the default browser.",
 			Category:     "View",
 			NoKeybinding: true,
-			Args:         []ArgSpec{{Name: "url", Type: String, Required: true, Description: "http or https URL"}},
+			Args:         []ArgSpec{{Name: "url", Type: String, Required: true, Positional: true, Description: "http or https URL"}},
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 				res, err := b.OpenUrl(ctx, a.String("url"))
-				return gitOperation(opResult(res, err))
+				done, err := opResult(res, err)
+				return Result{Message: done.Message}, err
 			},
 		},
 	), editorListCommand(r))...)

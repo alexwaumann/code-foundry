@@ -19,9 +19,9 @@ const PAGE = `<!doctype html><html><head><title>links</title></head><body>
 
 const frame = (page: Page) => page.frameLocator('[data-testid="file-html-frame"]');
 
-/** The URLs view.open.url was asked to open, in order. */
+/** The URLs url.open was asked to open, in order. */
 async function opened(): Promise<string[]> {
-  return (await invocations()).filter((i) => i.name === "view.open.url").map((i) => i.args.url ?? "");
+  return (await invocations()).filter((i) => i.name === "url.open").map((i) => i.args.url ?? "");
 }
 
 test.beforeEach(async () => {

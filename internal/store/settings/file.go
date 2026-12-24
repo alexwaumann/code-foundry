@@ -27,6 +27,7 @@ import (
 //
 //	[keybindings]
 //	"thread.new" = "cmd+shift+n"
+//	"pane.focus left" = "cmd+alt+arrowleft"
 //
 // TOML over JSON: the file is meant to be edited by hand, and TOML has comments (the
 // rendered file documents every field and shows its default) and no trailing-comma or
@@ -426,7 +427,7 @@ func render(values map[string]string, issues []Issue) []byte {
 		fmt.Fprintf(&b, "\n[%s]\n", g.ID)
 		if g.ID == GroupKeybindings {
 			writeComment(&b, g.Description)
-			b.WriteString(`# "thread.new" = "cmd+shift+n"` + "\n")
+			b.WriteString(`# "thread.new" = "cmd+shift+n"` + "\n" + `# "pane.focus left" = "cmd+alt+arrowleft"` + "\n")
 			for _, k := range slices.Sorted(maps.Keys(values)) {
 				if isKeybindingKey(k) {
 					ignored(&b, k)

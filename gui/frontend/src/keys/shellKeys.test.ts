@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import spec from "../../../../internal/command/testdata/shell-keys.md?raw";
-import type { CommandView } from "@/api/command";
+import { callName, type CommandView } from "@/api/command";
 
 // The shell's presenters, recorded: which verb a chord reached (the presenters themselves are
 // shell/*'s tests'). Everything else in bindings.ts is real.
@@ -68,15 +68,15 @@ const WANT: Readonly<Record<string, readonly string[]>> = {
   "cmd+w": ["tab.close"],
   "cmd+shift+w": ["pane.close"],
   "cmd+[ / cmd+]": ["view.back", "view.forward"],
-  "cmd+shift+[ / cmd+shift+]": ["tab.previous", "tab.next"],
-  "ctrl+cmd+h j k l, ctrl+cmd+arrows": ["pane.focus.left", "pane.focus.down", "pane.focus.up", "pane.focus.right"],
+  "cmd+shift+[ / cmd+shift+]": ["tab.focus previous", "tab.focus next"],
+  "ctrl+cmd+h j k l, ctrl+cmd+arrows": ["pane.focus left", "pane.focus down", "pane.focus up", "pane.focus right"],
   "ctrl+cmd+1…9": [VIEW],
   "cmd+1…9": [VIEW],
   "cmd+shift+enter": ["pane.fullscreen"],
   "cmd+shift+m": ["pane.collapse"],
   "cmd+shift+n": ["thread.needs.next"],
   "cmd+r": ["tab.rename"],
-  "cmd+shift+r": ["tab.auto-name"],
+  "cmd+shift+r": ["tab.rename --auto"],
   "cmd+b": [VIEW],
 };
 
@@ -86,7 +86,7 @@ function table(): [string, string][] {
     const verbs = WANT[cell] ?? [];
     const rows = chordsOf(cell).map((c, i): [string, string] => [normalizeChord(c) ?? c, verbs[i % verbs.length] ?? "?"]);
     // "with shift, move the pane"
-    if (cell.startsWith("ctrl+cmd+h")) return [...rows, ...rows.map(([c, v]): [string, string] => [c.replace("cmd+ctrl+", "cmd+ctrl+shift+"), v.replace("pane.focus.", "pane.move.")])];
+    if (cell.startsWith("ctrl+cmd+h")) return [...rows, ...rows.map(([c, v]): [string, string] => [c.replace("cmd+ctrl+", "cmd+ctrl+shift+"), v.replace("pane.focus ", "pane.move ")])];
     return rows;
   });
 }
@@ -96,7 +96,7 @@ function table(): [string, string][] {
 const commands: CommandView[] = (() => {
   const chords = new Map<string, string[]>();
   for (const [chord, verb] of table()) if (verb !== VIEW) chords.set(verb, [...(chords.get(verb) ?? []), chord]);
-  return [...chords].map(([name, keybindings]): CommandView => ({ name, title: name, description: "", category: "Layout", args: [], keybindings, available: true }));
+  return [...chords].map(([call, keybindings]): CommandView => ({ name: callName(call), call, title: call, description: "", category: "Layout", args: [], keybindings, available: true }));
 })();
 
 beforeEach(() => {
@@ -123,7 +123,7 @@ describe("the spec's key table in the window's keymap", () => {
         expect(bound.get(chord), chord).toBeUndefined();
         continue;
       }
-      expect(bound.get(chord)?.name, chord).toBe(verb);
+      expect(bound.get(chord)?.call, chord).toBe(verb);
       expect(hasShellPresenter(verb), verb).toBe(true);
     }
   });

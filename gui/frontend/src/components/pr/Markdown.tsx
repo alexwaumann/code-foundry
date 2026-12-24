@@ -165,7 +165,7 @@ function rehypeFor(extras: MarkdownExtras | undefined) {
  * GitHub-flavoured markdown (tables, task lists, strikethrough, autolinks) with the raw
  * HTML GitHub bodies use, sanitized by markdownSchema; react-markdown's URL transform also
  * strips unsafe schemes, so a body cannot inject markup or script. Links open through
- * openUrl (view.open.url), unless extras.openLink takes a plain click. `extras` adds renderers and can turn raw HTML off (pass a
+ * openUrl (url.open), unless extras.openLink takes a plain click. `extras` adds renderers and can turn raw HTML off (pass a
  * stable object).
  */
 export const Markdown = memo(function Markdown({ children, className, extras }: { children: string; className?: string; extras?: MarkdownExtras }) {

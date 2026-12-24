@@ -128,7 +128,7 @@ func TestSettingsRevealAndViews(t *testing.T) {
 	}
 	for _, tt := range []struct{ cmd, view, chord string }{
 		{"view.settings", command.ViewSettings, "cmd+,"},
-		{"view.help", command.ViewHelp, "cmd+/"},
+		{"help.open", command.ViewHelp, "cmd+/"},
 	} {
 		if _, err := reg.Invoke(ctx, command.Context{}, tt.cmd, nil); err != nil {
 			t.Fatal(err)

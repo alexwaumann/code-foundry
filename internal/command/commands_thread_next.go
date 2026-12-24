@@ -8,7 +8,7 @@ import (
 	layoutstore "github.com/alexwaumann/code-foundry/internal/store/layout"
 )
 
-// The next thread after a close: the verbs that close a thread's tab (tab.close, thread.close,
+// The next thread after a close: the verbs that close a thread's tab (tab.close,
 // pane.close) or put a thread away (thread.archive, thread.snooze, thread.remove) take --next,
 // the thread the window shows in its place when it was the last thread open in its space. The
 // app picks it from the sidebar's order and sends it for its user's own closes only; without it

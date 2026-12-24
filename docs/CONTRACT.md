@@ -133,6 +133,12 @@ after it needs the next major version.
   empty list is `""` where one is set, and no word stands for it (`empty-word`).
 * **The thing acted on comes first**, then what is done to it: `space rename <space> <name>`
   (`thing-first`). A thread's verbs take theirs as `--id`, since it is mostly the caller's own.
+* **What differs only in a direction, a default or an off switch is one verb with an argument**:
+  `pane focus left`, `tab close --others`, `tab rename --auto`. A key and a palette row are a call with
+  its arguments (`Command.Rows`), so they need no verb of their own.
+* **Where a tab or a pane goes is said one way** (`placeArgs`): `pane` with `index`, a place in its
+  strip; or `beside` a tab or a pane with `edge`, a new pane there; or `outer`, a new pane on an edge of
+  the whole pane area; with `size` for a new pane, and `focus`.
 * **What a verb starts, another verb ends** (`thread.snooze`, `thread.unsnooze`), and one alone: no
   flag of the first does it too.
 * **A thing has one shape, wherever it comes from.** A commit is a `Commit` from git and from GitHub

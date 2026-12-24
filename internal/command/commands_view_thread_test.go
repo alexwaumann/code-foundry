@@ -282,9 +282,9 @@ func TestPageVerbs(t *testing.T) {
 		{name: "no window open", ctx: inThread, deps: panelDeps{windows: 0, viewed: map[string]bool{}}, wantMsg: command.NoWindowMessage},
 		{name: "no presence", ctx: inThread, deps: panelDeps{windows: 1}, wantMsg: "windows=1"},
 	}
-	sheets := map[string]string{"view.usage": command.ViewUsage, "view.settings": command.ViewSettings, "view.help": command.ViewHelp}
+	sheets := map[string]string{"view.usage": command.ViewUsage, "view.settings": command.ViewSettings, "help.open": command.ViewHelp}
 	tabs := map[string]string{"view.pullrequests": "prs", "view.projects": "projects"}
-	for _, verb := range []string{"view.usage", "view.settings", "view.help", "view.pullrequests", "view.projects"} {
+	for _, verb := range []string{"view.usage", "view.settings", "help.open", "view.pullrequests", "view.projects"} {
 		for _, tt := range tests {
 			t.Run(verb+"/"+tt.name, func(t *testing.T) {
 				reg, emit := panelRegistryWith(t, &commandtest.Thread{}, tt.deps)

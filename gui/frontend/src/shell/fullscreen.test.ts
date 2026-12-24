@@ -27,13 +27,13 @@ const { normalizeChord } = await import("@/keys/chord");
 
 /** The command a chord of the key table runs (internal/command keybindings; the mock's list in vitest is not loaded here). */
 const CHORDS: Record<string, string> = {
-  "cmd+ctrl+h": "pane.focus.left",
-  "cmd+ctrl+l": "pane.focus.right",
-  "cmd+ctrl+arrowleft": "pane.focus.left",
-  "cmd+ctrl+shift+h": "pane.move.left",
-  "cmd+ctrl+shift+l": "pane.move.right",
-  "cmd+ctrl+shift+arrowright": "pane.move.right",
-  "cmd+shift+]": "tab.next",
+  "cmd+ctrl+h": "pane.focus left",
+  "cmd+ctrl+l": "pane.focus right",
+  "cmd+ctrl+arrowleft": "pane.focus left",
+  "cmd+ctrl+shift+h": "pane.move left",
+  "cmd+ctrl+shift+l": "pane.move right",
+  "cmd+ctrl+shift+arrowright": "pane.move right",
+  "cmd+shift+]": "tab.focus next",
 };
 const press = (chord: string) => presentShellCommand(CHORDS[normalizeChord(chord) ?? chord] ?? "");
 const { resetLayout, useLayoutStore } = await import("@/stores/layout");
@@ -168,7 +168,7 @@ describe("keys in full screen", () => {
     // Off: the left key focuses p-1 (at once), then moving it right swaps it with p-2.
     press("cmd+ctrl+h");
     press("cmd+ctrl+shift+l");
-    expect(ran.map(([n]) => n)).toEqual(["pane.focus.left", "pane.move.right"]);
+    expect(ran.map(([n, a]) => [n, a.direction])).toEqual([["pane.focus", "left"], ["pane.move", "right"]]);
     ran.length = 0;
     await seed("p-2");
     enterFullscreen();

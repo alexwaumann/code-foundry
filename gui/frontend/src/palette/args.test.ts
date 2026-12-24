@@ -92,7 +92,7 @@ describe("live pick-list prompts (palette/liveArgs)", () => {
   const optional = (name: string) => arg({ name, required: false });
 
   it.each([
-    ["space.switch asks for its space, not --index or --focus", cmd({ name: "space.switch", args: [optional("space"), arg({ name: "index", type: "int", required: false }), arg({ name: "focus", type: "bool", required: false })] }), ["space"]],
+    ["space.focus asks for its space, not --index or --focus", cmd({ name: "space.focus", args: [optional("space"), arg({ name: "index", type: "int", required: false }), arg({ name: "focus", type: "bool", required: false })] }), ["space"]],
     ["theme.delete asks for its theme, not --file", cmd({ name: "theme.delete", args: [optional("theme"), optional("file")] }), ["theme"]],
     ["another command's optional args of the same name are not asked", cmd({ name: "space.rename", args: [optional("space"), arg({ name: "name" })] }), ["name"]],
   ])("%s", (_name, c, want) => {

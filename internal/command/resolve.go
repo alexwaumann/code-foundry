@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -42,8 +43,10 @@ const (
 	TabID
 	// PaneID: a layout pane, "p-" + 8 base32 characters.
 	PaneID
-	// SplitID: a layout split, "s-" + 8 base32 characters.
-	SplitID
+	// PaneOrSplitID: a layout pane, or a split, "s-" + 8 base32 characters.
+	PaneOrSplitID
+	// TabOrPaneID: a layout tab or pane.
+	TabOrPaneID
 	// SpaceID: a layout space, given by its id, a unique suffix of it, or its name
 	// (RegisterLayout's RefResolver).
 	SpaceID
@@ -58,28 +61,37 @@ const (
 // MinIDSuffix is the shortest suffix an id arg resolves.
 const MinIDSuffix = 4
 
-// idKinds are each kind's prefix (a value with it is taken as a full id) and noun.
-var idKinds = map[IDKind]struct{ prefix, noun string }{
-	ThreadID:       {"s-", "thread"},
-	RunID:          {"r-", "action run"},
-	SubscriptionID: {"sub-", "subscription"},
-	TerminalID:     {"t-", "terminal"},
-	EmberTaskID:    {"t-", "task"},
-	ProjectID:      {"", "project"},
-	TabID:          {"t-", "tab"},
-	PaneID:         {"p-", "pane"},
-	SplitID:        {"s-", "split"},
-	SpaceID:        {"", "space"},
-	DraftID:        {"d-", "draft"},
-	NotificationID: {"n-", "notification"},
-	ArtifactID:     {"a-", "artifact"},
+// idKinds are each kind's prefixes (a value with one is taken as a full id) and noun.
+var idKinds = map[IDKind]struct {
+	prefixes []string
+	noun     string
+}{
+	ThreadID:       {[]string{"s-"}, "thread"},
+	RunID:          {[]string{"r-"}, "action run"},
+	SubscriptionID: {[]string{"sub-"}, "subscription"},
+	TerminalID:     {[]string{"t-"}, "terminal"},
+	EmberTaskID:    {[]string{"t-"}, "task"},
+	ProjectID:      {nil, "project"},
+	TabID:          {[]string{"t-"}, "tab"},
+	PaneID:         {[]string{"p-"}, "pane"},
+	PaneOrSplitID:  {[]string{"p-", "s-"}, "pane or split"},
+	TabOrPaneID:    {[]string{"t-", "p-"}, "tab or pane"},
+	SpaceID:        {nil, "space"},
+	DraftID:        {[]string{"d-"}, "draft"},
+	NotificationID: {[]string{"n-"}, "notification"},
+	ArtifactID:     {[]string{"a-"}, "artifact"},
 }
 
-// IDKindInfo returns kind's prefix (a value with it is taken as a full id; "" for a kind
+// IDKindInfo returns kind's prefixes (a value with one is taken as a full id; none for a kind
 // that resolves by reference) and its noun in errors. cmd/mockgen writes them for the mock.
-func IDKindInfo(kind IDKind) (prefix, noun string) {
+func IDKindInfo(kind IDKind) (prefixes []string, noun string) {
 	k := idKinds[kind]
-	return k.prefix, k.noun
+	return k.prefixes, k.noun
+}
+
+// whole reports whether v has one of kind's prefixes, and so is a full id.
+func whole(kind IDKind, v string) bool {
+	return slices.ContainsFunc(idKinds[kind].prefixes, func(p string) bool { return strings.HasPrefix(v, p) })
 }
 
 // IDLister returns every id of a kind the daemon knows now.
@@ -176,6 +188,26 @@ func (r *Registry) resolveRef(ctx context.Context, kind IDKind, arg, ref string,
 	return "", err
 }
 
+// activeWord is the word for the thread on screen, or the one that asks, as the value of an
+// arg that holds a thread's id: for a row or a key, which cannot know the id, of a command that
+// means something else when the arg is left out (`tab.close --thread active`).
+const activeWord = "active"
+
+// activeThread is raw with each activeWord replaced by the id it stands for in uctx.
+func activeThread(specs []ArgSpec, uctx Context, raw map[string]string) (map[string]string, error) {
+	raw = maps.Clone(raw)
+	for _, s := range specs {
+		if s.ID != ThreadID || raw[s.Name] != activeWord {
+			continue
+		}
+		if uctx.ActiveThreadID == "" {
+			return nil, InvalidArg(s.Name, "no thread is active: name one")
+		}
+		raw[s.Name] = uctx.ActiveThreadID
+	}
+	return raw, nil
+}
+
 // resolveIDs replaces every id arg given as a suffix with its full id, in args and in
 // eff for a context-bound one.
 func (r *Registry) resolveIDs(ctx context.Context, specs []ArgSpec, args Args, eff Context) (Context, error) {
@@ -269,8 +301,7 @@ func (r *Registry) resolveIDList(ctx context.Context, s ArgSpec, v string) (stri
 // needsResolve: v may be a suffix (not a full id with the kind's prefix, and long
 // enough). Shorter values and prefixed ones pass through for the daemon to judge.
 func needsResolve(kind IDKind, v string) bool {
-	k, ok := idKinds[kind]
-	return ok && k.prefix != "" && len(v) >= MinIDSuffix && !strings.HasPrefix(v, k.prefix)
+	return len(idKinds[kind].prefixes) > 0 && len(v) >= MinIDSuffix && !whole(kind, v)
 }
 
 // ResolveID resolves ref, an id or a suffix of one, against ids: the id itself when
@@ -310,9 +341,8 @@ func shortIDHint(specs []ArgSpec, a Args, err error) error {
 		return err
 	}
 	for _, s := range specs {
-		k, ok := idKinds[s.ID]
 		v := a.String(s.Name)
-		if !ok || k.prefix == "" || !a.Given(s.Name) || v == "" || len(v) >= MinIDSuffix || strings.HasPrefix(v, k.prefix) {
+		if len(idKinds[s.ID].prefixes) == 0 || !a.Given(s.Name) || v == "" || len(v) >= MinIDSuffix || whole(s.ID, v) {
 			continue
 		}
 		return connect.NewError(connect.CodeNotFound, hinted{err, fmt.Sprintf(" (an id suffix needs at least %d characters)", MinIDSuffix)})

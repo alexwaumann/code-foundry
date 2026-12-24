@@ -38,7 +38,7 @@ function ownThemes(): ArgChoice[] {
  * --file), so neither is required, and without a prompt the command ran bare and failed.
  */
 const liveArgs: Readonly<Record<string, LiveArg>> = {
-  "space.switch": { arg: "space", choices: otherSpaces, known: () => useLayoutStore.getState().loaded },
+  "space.focus": { arg: "space", choices: otherSpaces, known: () => useLayoutStore.getState().loaded },
   "theme.delete": { arg: "theme", choices: ownThemes },
 };
 

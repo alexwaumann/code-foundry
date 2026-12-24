@@ -581,7 +581,7 @@ describe("ThreadInfoCard: other scenarios", () => {
 
     // A click opens the port in the browser.
     fireEvent.click(docs);
-    const opened = () => invocationsOf("view.open.url").map((i) => i.args.url);
+    const opened = () => invocationsOf("url.open").map((i) => i.args.url);
     await waitFor(() => {
       expect(opened()).toEqual(["http://localhost:9399"]);
     });

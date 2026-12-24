@@ -214,7 +214,7 @@ describe("the command list's jump to Go to Pull Request", () => {
 
   it.each([
     ["a digit no command matches", [] as CommandView[], "pullrequests"],
-    ["a digit some command matches", [cmd("pane.focus.9", "Focus Pane 9")], "commands"],
+    ["a digit some command matches", [cmd("app.nine", "Open Line 9")], "commands"],
   ])("%s", async (_name, extra, mode) => {
     daemon.commands = [...daemon.commands, ...extra];
     await openCommands();

@@ -2,7 +2,7 @@
  * Window-level views that are not selections: the settings and themes sheet (one modal
  * over the window showing Settings or Themes), the usage sheet (at most one of the three is
  * open) and the help overlay. None replaces the content area: the window stays laid out under
- * them. Opened by view.settings / view.help (their chords are presented locally, see
+ * them. Opened by view.settings / help.open (their chords are presented locally, see
  * keys/bindings.ts) or by a UiIntent.ShowView from the daemon. The window's own settings and
  * usage keys and buttons toggle (toggleView); a ShowView only shows.
  */
@@ -105,7 +105,7 @@ export function toggleView(name: "settings" | "usage"): boolean {
 /**
  * Shows a named view (UiIntent.ShowView.name). Returns false for an unknown name. Pages
  * only show: one already open stays (toggleView is the window's own toggle). `params`
- * pick the page: view.projects --project or --workspace (that one's page on Projects).
+ * pick the page: help.open shortcuts, view.projects --project or --workspace (that one's page on Projects).
  */
 export function showView(name: string, params?: Readonly<Record<string, string>>): boolean {
   // theme.edit: the Themes page in edit mode on one of the user's themes.
@@ -140,7 +140,7 @@ export function showView(name: string, params?: Readonly<Record<string, string>>
       openThemes(name === "themes" ? undefined : name === "themes.dark" ? "dark" : "light");
       return true;
     case "help":
-      openHelp();
+      openHelp(params?.page === "shortcuts" ? "shortcuts" : "guide");
       return true;
     case "agent.up":
       // thread.agent.up from the CLI: out of the subagent view, back to its thread.
@@ -472,10 +472,10 @@ export function closeUsage(): void {
   requestPromptFocus();
 }
 
-/** view.help (cmd+/): closes the help overlay, or opens it on the guide. */
-export function toggleHelp(): void {
+/** help.open (cmd+/): closes the help overlay, or opens it on a tab (the guide by default). */
+export function toggleHelp(tab?: HelpTab): void {
   if (useViewsStore.getState().helpOpen) setHelpOpen(false);
-  else openHelp();
+  else openHelp(tab);
 }
 
 /**

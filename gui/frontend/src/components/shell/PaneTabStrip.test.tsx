@@ -1,9 +1,10 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { LayoutOpView } from "@/api/layout";
 import { layoutOf, pane, seedLayout, space, tab } from "@/test/shellLayout";
 import type { StatusLineKind } from "@/lib/statusLine";
 
-const calls: [string, string][] = [];
+const calls: string[][] = [];
 vi.mock("@/shell/commands", () => ({
   closeTabNow: (id: string) => {
     calls.push(["tab.close", id]);
@@ -17,8 +18,12 @@ vi.mock("@/shell/commands", () => ({
   // The menu's Close and Close others wait for their commit before the keyboard follows (shell/tabMenuClose.ts).
   afterRev: () => Promise.resolve(),
   runLayoutCommand: (name: string, args: Record<string, string>) => {
-    calls.push([name, args.tab ?? ""]);
+    calls.push([name, args.tab ?? "", ...(args.others ? ["others"] : [])]);
     return Promise.resolve({ rev: 2, changed: true });
+  },
+  runLayoutOp: (_title: string, op: LayoutOpView) => {
+    if (op.op === "keep_tab") calls.push([op.op, op.tab ?? ""]);
+    return Promise.resolve();
   },
 }));
 
@@ -191,12 +196,12 @@ describe("a preview tab", () => {
     await seedLayout(withPreview("t-pv"));
   });
 
-  it("a double click keeps a preview (tab.keep, once); a kept tab's double click does nothing", () => {
+  it("a double click keeps a preview (once); a kept tab's double click does nothing", () => {
     render(<PaneTabStrip paneId="p-1" focused />);
     fireEvent.doubleClick(tabOf("t-a"));
     expect(calls).toEqual([]);
     fireEvent.doubleClick(tabOf("t-pv").querySelector('[data-testid="shell-tab-label"]') as HTMLElement);
-    expect(calls).toEqual([["tab.keep", "t-pv"]]);
+    expect(calls).toEqual([["keep_tab", "t-pv"]]);
   });
 
   it("reading keeps nothing: a click on it, its keyboard focus", () => {
@@ -235,7 +240,7 @@ describe("every tab's context menu ends with Close and Close others", () => {
   it("acts on the tab right-clicked, not the pane's active one", async () => {
     fireEvent.click(within(openMenu("t-prs")).getByTestId("shell-tab-menu-close-others"));
     await settle();
-    expect(calls).toEqual([["tab.close-others", "t-prs"]]);
+    expect(calls).toEqual([["tab.close", "t-prs", "others"]]);
     cleanup();
     calls.length = 0;
     fireEvent.click(within(openMenu("t-c")).getByTestId("shell-tab-menu-close"));

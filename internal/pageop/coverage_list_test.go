@@ -452,8 +452,6 @@ var private = map[reason]map[string]string{
 		"topic update.RestartRequested":       "tells the windows that the daemon restarts",
 		"verb layout.get":                     "as Layout.Get",
 		"verb layout.threads-open-as.preview": "which tabs a setting would close",
-		"verb space.list":                     "as Layout.Get",
-		"verb tab.list":                       "as Layout.Get",
 		"verb ui.presence":                    "whether a window has the focus",
 	},
 	noView: {

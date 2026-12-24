@@ -1762,26 +1762,9 @@
       "internal": true
     },
     {
-      "name": "tab.close-others",
-      "title": "Close Other Tabs",
-      "description": "Close every other tab of a tab's pane (default: the focused tab's), keeping that tab. A thread's tab among them closes the thread as thread.close does (its linked tabs are remembered, except the tab kept). A terminal's tab among them ends its shell, so that asks first. Closed by the user (the app, or the CLI outside a thread), they go in the reopen history as one entry: one tab.reopen brings them all back.",
-      "category": "Layout",
-      "args": [
-        {
-          "name": "tab",
-          "type": "ARG_TYPE_STRING",
-          "description": "The tab to keep (default: the focused one; from inside a thread, required) (or a unique suffix of 4+ characters)",
-          "positional": true,
-          "id": true
-        }
-      ],
-      "requiresConfirmation": true,
-      "noIndex": true
-    },
-    {
       "name": "pane.close",
       "title": "Close Pane",
-      "description": "Close a pane and its tabs (default: the focused pane). Each thread in it closes as thread.close closes it: its linked tabs are remembered and come back when it opens again. Closed by the user, the pane goes in its space's reopen history (tab.reopen).",
+      "description": "Close a pane and its tabs (default: the focused pane). Each thread in it closes as tab.close closes it: its linked tabs are remembered and come back when it opens again. Closed by the user, the pane goes in its space's reopen history (tab.reopen).",
       "category": "Layout",
       "args": [
         {
@@ -1806,15 +1789,27 @@
     {
       "name": "tab.close",
       "title": "Close Tab",
-      "description": "Close a tab (default: the focused tab); the focus returns to what had it before. A thread's tab closes the thread from its space as thread.close does (it is never archived). Closed by the user (the app, or the CLI outside a thread), it goes in its space's reopen history (tab.reopen).",
+      "description": "Close tabs (default: the focused one), a thread's tab (--thread), or every other tab of a tab's pane (--others). The focus returns to what had it before. Closing a thread's tab puts its linked tabs away with it: they are remembered and come back when it opens again, and the thread itself is not archived. Several tabs with a terminal among them end its shell, so that asks first. Closed by the user (the app, or the CLI outside a thread), tabs go in their space's reopen history (tab.reopen), those of --others as one entry.",
       "category": "Layout",
       "args": [
         {
           "name": "tab",
           "type": "ARG_TYPE_STRING",
-          "description": "The tab (default: the focused one; from inside a thread, required) (or a unique suffix of 4+ characters)",
+          "description": "The tabs (default: the focused one; from inside a thread, required) (or a unique suffix of 4+ characters)",
           "positional": true,
+          "repeatable": true,
           "id": true
+        },
+        {
+          "name": "thread",
+          "type": "ARG_TYPE_STRING",
+          "description": "Close this thread's tab (`active`: the active thread's, or your own) (or a unique suffix of 4+ characters)",
+          "id": true
+        },
+        {
+          "name": "others",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Close the other tabs of the tab's pane, and keep the tab"
         },
         {
           "name": "next",
@@ -1826,52 +1821,29 @@
       ],
       "keybindings": [
         "cmd+w"
-      ]
-    },
-    {
-      "name": "thread.close",
-      "title": "Close Thread Tab",
-      "description": "Close a thread's tab from its space, with its linked tabs there; they are remembered and come back when the thread opens again. The thread itself goes on (it is not archived); its terminals keep running.",
-      "category": "Layout",
-      "args": [
-        {
-          "name": "id",
-          "type": "ARG_TYPE_STRING",
-          "description": "The thread (default: the active one; from inside a thread, required) (or a unique suffix of 4+ characters)",
-          "positional": true,
-          "id": true,
-          "contextBound": true
-        },
-        {
-          "name": "next",
-          "type": "ARG_TYPE_STRING",
-          "description": "When this closes the last thread open in its space: the thread that opens in its place (or a unique suffix of 4+ characters)",
-          "id": true,
-          "internal": true
-        }
-      ]
-    },
-    {
-      "name": "tab.closes-with-thread",
-      "title": "Closes with Thread",
-      "description": "Set whether a tab linked to a thread closes and comes back with that thread (on, the default for a tab opened while its thread is open) or stays where it is when the thread closes (off: still linked). Without --on it toggles. A thread's own tab and an unlinked tab have no such switch.",
-      "category": "Layout",
-      "args": [
-        {
-          "name": "tab",
-          "type": "ARG_TYPE_STRING",
-          "description": "The linked tab (default: the focused one; from inside a thread, required) (or a unique suffix of 4+ characters)",
-          "positional": true,
-          "id": true
-        },
-        {
-          "name": "on",
-          "type": "ARG_TYPE_BOOL",
-          "description": "On (true) or off (false); default: the opposite of now"
-        }
       ],
-      "noPalette": true,
-      "noIndex": true
+      "requiresConfirmation": true,
+      "rows": [
+        {
+          "call": "tab.close --others",
+          "args": {
+            "others": "true"
+          },
+          "title": "Close Other Tabs",
+          "description": "Close every other tab of the focused tab's pane. One Reopen Closed Tab brings them all back.",
+          "category": "Layout",
+          "available": true
+        },
+        {
+          "call": "tab.close --thread active",
+          "args": {
+            "thread": "active"
+          },
+          "title": "Close Thread Tab",
+          "description": "Close the active thread's tab. Its linked tabs are remembered and come back when it opens again.",
+          "category": "Layout"
+        }
+      ]
     },
     {
       "name": "composer.draft.discard",
@@ -1894,14 +1866,129 @@
     {
       "name": "pane.focus",
       "title": "Focus Pane",
-      "description": "Give a pane the focus (its active tab takes the keyboard).",
+      "description": "Give a pane the focus (its active tab takes the keyboard): the pane, or with a direction its neighbour there (of several, the one focused last).",
       "category": "Layout",
       "args": [
         {
           "name": "pane",
           "type": "ARG_TYPE_STRING",
-          "required": true,
-          "description": "The pane (or a unique suffix of 4+ characters)",
+          "description": "The pane; with a direction, the one to look from (default: the focused one; from inside a thread, required) (or a unique suffix of 4+ characters)",
+          "positional": true,
+          "id": true
+        },
+        {
+          "name": "direction",
+          "type": "ARG_TYPE_ENUM",
+          "description": "Its neighbour on this side",
+          "enumValues": [
+            "left",
+            "down",
+            "up",
+            "right"
+          ],
+          "positional": true
+        },
+        {
+          "name": "to",
+          "type": "ARG_TYPE_STRING",
+          "description": "With a direction: the neighbour in the frame that the window draws (default: the one in the stored layout) (or a unique suffix of 4+ characters)",
+          "id": true,
+          "internal": true
+        },
+        {
+          "name": "focus",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there"
+        }
+      ],
+      "noPalette": true,
+      "noIndex": true,
+      "rows": [
+        {
+          "call": "pane.focus left",
+          "args": {
+            "direction": "left"
+          },
+          "title": "Focus Pane Left",
+          "description": "Give the focus to the pane left of the focused pane (of several, the one focused last).",
+          "category": "Layout",
+          "keybindings": [
+            "cmd+ctrl+h",
+            "cmd+ctrl+arrowleft"
+          ],
+          "available": true
+        },
+        {
+          "call": "pane.focus down",
+          "args": {
+            "direction": "down"
+          },
+          "title": "Focus Pane Down",
+          "description": "Give the focus to the pane below the focused pane (of several, the one focused last).",
+          "category": "Layout",
+          "keybindings": [
+            "cmd+ctrl+j",
+            "cmd+ctrl+arrowdown"
+          ],
+          "available": true
+        },
+        {
+          "call": "pane.focus up",
+          "args": {
+            "direction": "up"
+          },
+          "title": "Focus Pane Up",
+          "description": "Give the focus to the pane above the focused pane (of several, the one focused last).",
+          "category": "Layout",
+          "keybindings": [
+            "cmd+ctrl+k",
+            "cmd+ctrl+arrowup"
+          ],
+          "available": true
+        },
+        {
+          "call": "pane.focus right",
+          "args": {
+            "direction": "right"
+          },
+          "title": "Focus Pane Right",
+          "description": "Give the focus to the pane right of the focused pane (of several, the one focused last).",
+          "category": "Layout",
+          "keybindings": [
+            "cmd+ctrl+l",
+            "cmd+ctrl+arrowright"
+          ],
+          "available": true
+        }
+      ]
+    },
+    {
+      "name": "tab.focus",
+      "title": "Focus Tab",
+      "description": "Make a tab active in its pane and give it the focus (switching to its space): the tab, or the next or the previous one of a pane, going round its strip. From inside a thread without --focus it only becomes active in its pane, unless that pane has the user's focus.",
+      "category": "Layout",
+      "args": [
+        {
+          "name": "tab",
+          "type": "ARG_TYPE_STRING",
+          "description": "The tab (or a unique suffix of 4+ characters)",
+          "positional": true,
+          "id": true
+        },
+        {
+          "name": "step",
+          "type": "ARG_TYPE_ENUM",
+          "description": "The tab after the active one of a pane, or the one before it",
+          "enumValues": [
+            "next",
+            "previous"
+          ],
+          "positional": true
+        },
+        {
+          "name": "pane",
+          "type": "ARG_TYPE_STRING",
+          "description": "With next or previous: the pane (default: the focused one; from inside a thread, required) (or a unique suffix of 4+ characters)",
           "id": true
         },
         {
@@ -1911,169 +1998,34 @@
         }
       ],
       "noPalette": true,
-      "noIndex": true
-    },
-    {
-      "name": "pane.focus.down",
-      "title": "Focus Pane Down",
-      "description": "Give the focus to the pane below the focused pane (of several, the one focused last).",
-      "category": "Layout",
-      "args": [
+      "rows": [
         {
-          "name": "pane",
-          "type": "ARG_TYPE_STRING",
-          "description": "The pane to look from (default: the focused one; from inside a thread, required) (or a unique suffix of 4+ characters)",
-          "id": true
+          "call": "tab.focus next",
+          "args": {
+            "step": "next"
+          },
+          "title": "Next Tab",
+          "description": "Focus the next tab in the focused pane, going round the strip.",
+          "category": "Layout",
+          "keybindings": [
+            "cmd+shift+]"
+          ],
+          "available": true
         },
         {
-          "name": "to",
-          "type": "ARG_TYPE_STRING",
-          "description": "The neighbour in the frame that the window draws (default: the one in the stored layout) (or a unique suffix of 4+ characters)",
-          "id": true,
-          "internal": true
-        },
-        {
-          "name": "focus",
-          "type": "ARG_TYPE_BOOL",
-          "description": "Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there"
+          "call": "tab.focus previous",
+          "args": {
+            "step": "previous"
+          },
+          "title": "Previous Tab",
+          "description": "Focus the previous tab in the focused pane, going round the strip.",
+          "category": "Layout",
+          "keybindings": [
+            "cmd+shift+["
+          ],
+          "available": true
         }
-      ],
-      "keybindings": [
-        "cmd+ctrl+j",
-        "cmd+ctrl+arrowdown"
-      ],
-      "noIndex": true
-    },
-    {
-      "name": "pane.focus.left",
-      "title": "Focus Pane Left",
-      "description": "Give the focus to the pane left of the focused pane (of several, the one focused last).",
-      "category": "Layout",
-      "args": [
-        {
-          "name": "pane",
-          "type": "ARG_TYPE_STRING",
-          "description": "The pane to look from (default: the focused one; from inside a thread, required) (or a unique suffix of 4+ characters)",
-          "id": true
-        },
-        {
-          "name": "to",
-          "type": "ARG_TYPE_STRING",
-          "description": "The neighbour in the frame that the window draws (default: the one in the stored layout) (or a unique suffix of 4+ characters)",
-          "id": true,
-          "internal": true
-        },
-        {
-          "name": "focus",
-          "type": "ARG_TYPE_BOOL",
-          "description": "Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there"
-        }
-      ],
-      "keybindings": [
-        "cmd+ctrl+h",
-        "cmd+ctrl+arrowleft"
-      ],
-      "noIndex": true
-    },
-    {
-      "name": "pane.focus.right",
-      "title": "Focus Pane Right",
-      "description": "Give the focus to the pane right of the focused pane (of several, the one focused last).",
-      "category": "Layout",
-      "args": [
-        {
-          "name": "pane",
-          "type": "ARG_TYPE_STRING",
-          "description": "The pane to look from (default: the focused one; from inside a thread, required) (or a unique suffix of 4+ characters)",
-          "id": true
-        },
-        {
-          "name": "to",
-          "type": "ARG_TYPE_STRING",
-          "description": "The neighbour in the frame that the window draws (default: the one in the stored layout) (or a unique suffix of 4+ characters)",
-          "id": true,
-          "internal": true
-        },
-        {
-          "name": "focus",
-          "type": "ARG_TYPE_BOOL",
-          "description": "Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there"
-        }
-      ],
-      "keybindings": [
-        "cmd+ctrl+l",
-        "cmd+ctrl+arrowright"
-      ],
-      "noIndex": true
-    },
-    {
-      "name": "pane.focus.up",
-      "title": "Focus Pane Up",
-      "description": "Give the focus to the pane above the focused pane (of several, the one focused last).",
-      "category": "Layout",
-      "args": [
-        {
-          "name": "pane",
-          "type": "ARG_TYPE_STRING",
-          "description": "The pane to look from (default: the focused one; from inside a thread, required) (or a unique suffix of 4+ characters)",
-          "id": true
-        },
-        {
-          "name": "to",
-          "type": "ARG_TYPE_STRING",
-          "description": "The neighbour in the frame that the window draws (default: the one in the stored layout) (or a unique suffix of 4+ characters)",
-          "id": true,
-          "internal": true
-        },
-        {
-          "name": "focus",
-          "type": "ARG_TYPE_BOOL",
-          "description": "Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there"
-        }
-      ],
-      "keybindings": [
-        "cmd+ctrl+k",
-        "cmd+ctrl+arrowup"
-      ],
-      "noIndex": true
-    },
-    {
-      "name": "tab.focus",
-      "title": "Focus Tab",
-      "description": "Make a tab active in its pane and give it the focus (switching to its space). From inside a thread without --focus it only becomes active in its pane, unless that pane has the user's focus.",
-      "category": "Layout",
-      "args": [
-        {
-          "name": "tab",
-          "type": "ARG_TYPE_STRING",
-          "required": true,
-          "description": "The tab (or a unique suffix of 4+ characters)",
-          "positional": true,
-          "id": true
-        },
-        {
-          "name": "focus",
-          "type": "ARG_TYPE_BOOL",
-          "description": "Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there"
-        }
-      ],
-      "noPalette": true
-    },
-    {
-      "name": "tab.keep",
-      "title": "Keep Tab Open",
-      "description": "Keep a preview tab (default: the focused tab): it stays open as a normal tab, and the next preview no longer replaces it. A tab that is no preview is left as it is.",
-      "category": "Layout",
-      "args": [
-        {
-          "name": "tab",
-          "type": "ARG_TYPE_STRING",
-          "description": "The tab (default: the focused one; from inside a thread, required) (or a unique suffix of 4+ characters)",
-          "positional": true,
-          "id": true
-        }
-      ],
-      "noPalette": true
+      ]
     },
     {
       "name": "composer.draft.label",
@@ -2101,59 +2053,47 @@
       "internal": true
     },
     {
-      "name": "space.list",
-      "title": "List Spaces",
-      "description": "List the spaces in order, with their ids, the current one marked, and how many panes and tabs each has.",
-      "category": "Layout",
-      "readOnly": true,
-      "noPalette": true
-    },
-    {
-      "name": "tab.list",
-      "title": "List Tabs",
-      "description": "List the open tabs in layout order with their space, pane, kind and thread.",
-      "category": "Layout",
-      "args": [
-        {
-          "name": "space",
-          "type": "ARG_TYPE_STRING",
-          "description": "Only this space (an id, a unique id suffix, or its name)",
-          "id": true
-        },
-        {
-          "name": "thread",
-          "type": "ARG_TYPE_STRING",
-          "description": "Only this thread's tab and its linked tabs (or a unique suffix of 4+ characters)",
-          "id": true
-        }
-      ],
-      "readOnly": true,
-      "noPalette": true
-    },
-    {
       "name": "pane.move",
       "title": "Move Pane",
-      "description": "Move a whole pane: beside another pane (--beside with --edge), into another pane's strip (--into, its tabs join at --index), onto an edge of the whole pane area (--outer), or to another space (--space). A pane moved to another space goes whole: each thread whose tab it holds moves there too, with its linked tabs (as thread.space.move).",
+      "description": "Move a whole pane: trade places with its neighbour in a direction, beside another pane (--beside with --edge), into another pane's strip (--into, its tabs join at --index), onto an edge of the whole pane area (--outer), or to another space (--space). A pane moved to another space goes whole: each thread whose tab it holds moves there too, with its linked tabs (as thread.space.move).",
       "category": "Layout",
       "args": [
         {
           "name": "pane",
           "type": "ARG_TYPE_STRING",
-          "required": true,
-          "description": "The pane to move (or a unique suffix of 4+ characters)",
+          "description": "The pane to move (default: the focused one; from inside a thread, required) (or a unique suffix of 4+ characters)",
           "positional": true,
           "id": true
         },
         {
+          "name": "direction",
+          "type": "ARG_TYPE_ENUM",
+          "description": "Trade places with its neighbour on this side: each takes the other's place and size",
+          "enumValues": [
+            "left",
+            "down",
+            "up",
+            "right"
+          ],
+          "positional": true
+        },
+        {
+          "name": "to",
+          "type": "ARG_TYPE_STRING",
+          "description": "With a direction: the neighbour in the frame that the window draws (default: the one in the stored layout) (or a unique suffix of 4+ characters)",
+          "id": true,
+          "internal": true
+        },
+        {
           "name": "beside",
           "type": "ARG_TYPE_STRING",
-          "description": "Put it beside this pane, on --edge (or a unique suffix of 4+ characters)",
+          "description": "Put it beside this pane, or beside the pane of this tab (or a unique suffix of 4+ characters)",
           "id": true
         },
         {
           "name": "edge",
           "type": "ARG_TYPE_ENUM",
-          "description": "The edge of --beside it goes on",
+          "description": "With --beside: the side it goes on (default: right)",
           "enumValues": [
             "left",
             "right",
@@ -2190,7 +2130,7 @@
           "id": true
         },
         {
-          "name": "frac",
+          "name": "size",
           "type": "ARG_TYPE_STRING",
           "description": "The share of the room the new pane takes, between 0 and 1 (default: half)"
         },
@@ -2200,111 +2140,65 @@
           "description": "Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there"
         }
       ],
-      "noPalette": true
-    },
-    {
-      "name": "pane.move.down",
-      "title": "Move Pane Down",
-      "description": "Swap the focused pane with the pane below it: each takes the other's place and size.",
-      "category": "Layout",
-      "args": [
+      "noPalette": true,
+      "rows": [
         {
-          "name": "pane",
-          "type": "ARG_TYPE_STRING",
-          "description": "The pane to move from (default: the focused one; from inside a thread, required) (or a unique suffix of 4+ characters)",
-          "id": true
+          "call": "pane.move left",
+          "args": {
+            "direction": "left"
+          },
+          "title": "Move Pane Left",
+          "description": "Swap the focused pane with the pane left of it: each takes the other's place and size.",
+          "category": "Layout",
+          "keybindings": [
+            "cmd+ctrl+shift+h",
+            "cmd+ctrl+shift+arrowleft"
+          ],
+          "available": true
         },
         {
-          "name": "to",
-          "type": "ARG_TYPE_STRING",
-          "description": "The neighbour in the frame that the window draws (default: the one in the stored layout) (or a unique suffix of 4+ characters)",
-          "id": true,
-          "internal": true
-        }
-      ],
-      "keybindings": [
-        "cmd+ctrl+shift+j",
-        "cmd+ctrl+shift+arrowdown"
-      ],
-      "noIndex": true
-    },
-    {
-      "name": "pane.move.left",
-      "title": "Move Pane Left",
-      "description": "Swap the focused pane with the pane left of it: each takes the other's place and size.",
-      "category": "Layout",
-      "args": [
-        {
-          "name": "pane",
-          "type": "ARG_TYPE_STRING",
-          "description": "The pane to move from (default: the focused one; from inside a thread, required) (or a unique suffix of 4+ characters)",
-          "id": true
+          "call": "pane.move down",
+          "args": {
+            "direction": "down"
+          },
+          "title": "Move Pane Down",
+          "description": "Swap the focused pane with the pane below it: each takes the other's place and size.",
+          "category": "Layout",
+          "keybindings": [
+            "cmd+ctrl+shift+j",
+            "cmd+ctrl+shift+arrowdown"
+          ],
+          "available": true
         },
         {
-          "name": "to",
-          "type": "ARG_TYPE_STRING",
-          "description": "The neighbour in the frame that the window draws (default: the one in the stored layout) (or a unique suffix of 4+ characters)",
-          "id": true,
-          "internal": true
-        }
-      ],
-      "keybindings": [
-        "cmd+ctrl+shift+h",
-        "cmd+ctrl+shift+arrowleft"
-      ],
-      "noIndex": true
-    },
-    {
-      "name": "pane.move.right",
-      "title": "Move Pane Right",
-      "description": "Swap the focused pane with the pane right of it: each takes the other's place and size.",
-      "category": "Layout",
-      "args": [
-        {
-          "name": "pane",
-          "type": "ARG_TYPE_STRING",
-          "description": "The pane to move from (default: the focused one; from inside a thread, required) (or a unique suffix of 4+ characters)",
-          "id": true
+          "call": "pane.move up",
+          "args": {
+            "direction": "up"
+          },
+          "title": "Move Pane Up",
+          "description": "Swap the focused pane with the pane above it: each takes the other's place and size.",
+          "category": "Layout",
+          "keybindings": [
+            "cmd+ctrl+shift+k",
+            "cmd+ctrl+shift+arrowup"
+          ],
+          "available": true
         },
         {
-          "name": "to",
-          "type": "ARG_TYPE_STRING",
-          "description": "The neighbour in the frame that the window draws (default: the one in the stored layout) (or a unique suffix of 4+ characters)",
-          "id": true,
-          "internal": true
+          "call": "pane.move right",
+          "args": {
+            "direction": "right"
+          },
+          "title": "Move Pane Right",
+          "description": "Swap the focused pane with the pane right of it: each takes the other's place and size.",
+          "category": "Layout",
+          "keybindings": [
+            "cmd+ctrl+shift+l",
+            "cmd+ctrl+shift+arrowright"
+          ],
+          "available": true
         }
-      ],
-      "keybindings": [
-        "cmd+ctrl+shift+l",
-        "cmd+ctrl+shift+arrowright"
-      ],
-      "noIndex": true
-    },
-    {
-      "name": "pane.move.up",
-      "title": "Move Pane Up",
-      "description": "Swap the focused pane with the pane above it: each takes the other's place and size.",
-      "category": "Layout",
-      "args": [
-        {
-          "name": "pane",
-          "type": "ARG_TYPE_STRING",
-          "description": "The pane to move from (default: the focused one; from inside a thread, required) (or a unique suffix of 4+ characters)",
-          "id": true
-        },
-        {
-          "name": "to",
-          "type": "ARG_TYPE_STRING",
-          "description": "The neighbour in the frame that the window draws (default: the one in the stored layout) (or a unique suffix of 4+ characters)",
-          "id": true,
-          "internal": true
-        }
-      ],
-      "keybindings": [
-        "cmd+ctrl+shift+k",
-        "cmd+ctrl+shift+arrowup"
-      ],
-      "noIndex": true
+      ]
     },
     {
       "name": "space.move",
@@ -2333,15 +2227,20 @@
     {
       "name": "tab.move",
       "title": "Move Tab",
-      "description": "Move a tab: into another pane's strip (--pane, at --index from 0), into a new pane on an edge of a pane (--split with --edge), onto an edge of the whole pane area (--outer), or to another space's focused pane (--space). A thread's own tab does not change space: move the thread (thread.space.move).",
+      "description": "Move a tab (default: the focused one): into a pane's strip (--pane, at --index from 0), into a new pane beside a pane or a tab (--beside with --edge; --edge alone splits it off its own pane), onto an edge of the whole pane area (--outer), or to another space's focused pane (--space). A thread's own tab does not change space: move the thread (thread.space.move).",
       "category": "Layout",
       "args": [
         {
           "name": "tab",
           "type": "ARG_TYPE_STRING",
-          "required": true,
-          "description": "The tab to move (or a unique suffix of 4+ characters)",
+          "description": "The tab to move (default: the focused one; from inside a thread, required) (or a unique suffix of 4+ characters)",
           "positional": true,
+          "id": true
+        },
+        {
+          "name": "space",
+          "type": "ARG_TYPE_STRING",
+          "description": "To this space: its focused pane, or with --outer its pane area (an id, a unique id suffix, or its name)",
           "id": true
         },
         {
@@ -2356,15 +2255,15 @@
           "description": "With --pane: its place in the strip, from 0 (default: the end)"
         },
         {
-          "name": "split",
+          "name": "beside",
           "type": "ARG_TYPE_STRING",
-          "description": "Into a new pane on --edge of this pane (or a unique suffix of 4+ characters)",
+          "description": "Into a new pane beside this pane, or beside the pane of this tab (or a unique suffix of 4+ characters)",
           "id": true
         },
         {
           "name": "edge",
           "type": "ARG_TYPE_ENUM",
-          "description": "With --split: the edge of that pane",
+          "description": "With --beside: the side it goes on (default: right)",
           "enumValues": [
             "left",
             "right",
@@ -2375,7 +2274,7 @@
         {
           "name": "outer",
           "type": "ARG_TYPE_ENUM",
-          "description": "Into a new pane on this edge of the whole pane area (of --space, default the tab's own)",
+          "description": "Into a new pane on this edge of the whole pane area",
           "enumValues": [
             "left",
             "right",
@@ -2384,13 +2283,7 @@
           ]
         },
         {
-          "name": "space",
-          "type": "ARG_TYPE_STRING",
-          "description": "To this space: its focused pane, or with --outer its pane area (an id, a unique id suffix, or its name)",
-          "id": true
-        },
-        {
-          "name": "frac",
+          "name": "size",
           "type": "ARG_TYPE_STRING",
           "description": "The share of the room the new pane takes, between 0 and 1 (default: half)"
         },
@@ -2400,7 +2293,22 @@
           "description": "Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there"
         }
       ],
-      "noPalette": true
+      "noPalette": true,
+      "rows": [
+        {
+          "call": "tab.move --edge right",
+          "args": {
+            "edge": "right"
+          },
+          "title": "Split Pane",
+          "description": "Split the focused tab off its pane, into a new pane on an edge of it.",
+          "category": "Layout",
+          "available": true,
+          "ask": [
+            "edge"
+          ]
+        }
+      ]
     },
     {
       "name": "thread.space.move",
@@ -2431,25 +2339,6 @@
           "id": true
         }
       ]
-    },
-    {
-      "name": "tab.auto-name",
-      "title": "Name Tab Automatically",
-      "description": "Give a tab its automatic name again (default: the focused tab): a thread's name is generated again from its overall task (thread.regenerate-name), a terminal's tab drops its own name for what runs in it.",
-      "category": "Layout",
-      "args": [
-        {
-          "name": "tab",
-          "type": "ARG_TYPE_STRING",
-          "description": "The tab (default: the focused one; from inside a thread, required) (or a unique suffix of 4+ characters)",
-          "positional": true,
-          "id": true
-        }
-      ],
-      "keybindings": [
-        "cmd+shift+r"
-      ],
-      "noIndex": true
     },
     {
       "name": "space.new",
@@ -2518,29 +2407,6 @@
       "noIndex": true
     },
     {
-      "name": "tab.next",
-      "title": "Next Tab",
-      "description": "Focus the next tab in the pane (default: the focused pane), going round the strip.",
-      "category": "Layout",
-      "args": [
-        {
-          "name": "pane",
-          "type": "ARG_TYPE_STRING",
-          "description": "The pane (default: the focused one; from inside a thread, required) (or a unique suffix of 4+ characters)",
-          "id": true
-        },
-        {
-          "name": "focus",
-          "type": "ARG_TYPE_BOOL",
-          "description": "Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there"
-        }
-      ],
-      "keybindings": [
-        "cmd+shift+]"
-      ],
-      "noIndex": true
-    },
-    {
       "name": "composer.draft.open",
       "title": "Open Draft",
       "description": "Focus a draft's tab, or open it in its space where a thread's tab opens (thread.open).",
@@ -2566,7 +2432,7 @@
     {
       "name": "thread.open",
       "title": "Open Thread",
-      "description": "Open a thread's tab, or focus it when it is open: in the thread's space, in the focused pane when it has a thread open, else in the nearest pane that has one, else in the focused pane (setting layout.smart_placement) (--pane: that pane, at --index from 0; --split with --edge: a new pane on that edge of a pane; --outer: a new pane on that edge of the whole pane area), in place of the space's composer when that is all the space shows. An archived thread lives in no space: it opens in the current space (or --pane's). The linked tabs it had open when it closed come back (a snoozed thread's when it wakes). From inside a thread it opens without taking the user's focus unless --focus. --preview (the user only, without a place) opens an archived or snoozed thread, or a child (a thread another thread created, while that creator exists), as the space's preview tab, replacing the last one, until tab.keep or a move, a send or its surfaces keep it. The setting layout.threads_open_as changes where it opens: under panes a pane shows one thread, and the thread replaces the one in the focused thread pane (else the pane focused last that shows a thread; else it opens in a new pane on the left), which closes as thread.close closes it, its linked tabs switching with it; it opens in a pane of its own only with --split, --outer, --beside, or --pane naming a pane without a thread (a new pane on that pane's left). Under single every open replaces the space's one thread pane, and --beside is refused. Under tabs (the default) it opens as a tab as above.",
+      "description": "Open a thread's tab, or focus it when it is open: in the thread's space, in the focused pane when it has a thread open, else in the nearest pane that has one, else in the focused pane (setting layout.smart_placement) (--pane: that pane, at --index from 0; --split with --edge: a new pane on that edge of a pane; --outer: a new pane on that edge of the whole pane area), in place of the space's composer when that is all the space shows. An archived thread lives in no space: it opens in the current space (or --pane's). The linked tabs it had open when it closed come back (a snoozed thread's when it wakes). From inside a thread it opens without taking the user's focus unless --focus. --preview (the user only, without a place) opens an archived or snoozed thread, or a child (a thread another thread created, while that creator exists), as the space's preview tab, replacing the last one, until the user keeps it, or a move, a send or its surfaces keep it. The setting layout.threads_open_as changes where it opens: under panes a pane shows one thread, and the thread replaces the one in the focused thread pane (else the pane focused last that shows a thread; else it opens in a new pane on the left), which closes as tab.close closes it, its linked tabs switching with it; it opens in a pane of its own only with --split, --outer, --beside, or --pane naming a pane without a thread (a new pane on that pane's left). Under single every open replaces the space's one thread pane, and --beside is refused. Under tabs (the default) it opens as a tab as above.",
       "category": "Layout",
       "args": [
         {
@@ -2665,29 +2531,6 @@
       "internal": true
     },
     {
-      "name": "tab.previous",
-      "title": "Previous Tab",
-      "description": "Focus the previous tab in the pane (default: the focused pane), going round the strip.",
-      "category": "Layout",
-      "args": [
-        {
-          "name": "pane",
-          "type": "ARG_TYPE_STRING",
-          "description": "The pane (default: the focused one; from inside a thread, required) (or a unique suffix of 4+ characters)",
-          "id": true
-        },
-        {
-          "name": "focus",
-          "type": "ARG_TYPE_BOOL",
-          "description": "Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there"
-        }
-      ],
-      "keybindings": [
-        "cmd+shift+["
-      ],
-      "noIndex": true
-    },
-    {
       "name": "space.remove",
       "title": "Remove Space",
       "description": "Remove a space (default: the current one): its tabs and panes close, and its threads move to another space (--to; default the space on its left) or, with --archive, are all archived. The last space cannot be removed.",
@@ -2740,7 +2583,7 @@
     {
       "name": "tab.rename",
       "title": "Rename Tab",
-      "description": "Rename a tab (default: the focused tab). A thread's tab renames the thread (as thread.rename; in the app, inline in the sidebar); a terminal's tab takes a name of its own, kept until --auto (or tab.auto-name) gives it back its automatic name. Other tabs are named by what they show.",
+      "description": "Rename a tab (default: the focused tab). A thread's tab renames the thread (as thread.rename; in the app, inline in the sidebar); a terminal's tab takes a name of its own, kept until --auto gives it back its automatic name. Other tabs are named by what they show.",
       "category": "Layout",
       "args": [
         {
@@ -2766,7 +2609,22 @@
       "keybindings": [
         "cmd+r"
       ],
-      "noIndex": true
+      "noIndex": true,
+      "rows": [
+        {
+          "call": "tab.rename --auto",
+          "args": {
+            "auto": "true"
+          },
+          "title": "Name Tab Automatically",
+          "description": "Give the focused tab its automatic name again: a thread's name is generated again from its overall task (thread.regenerate-name), a terminal's tab drops its own name for what runs in it.",
+          "category": "Layout",
+          "keybindings": [
+            "cmd+shift+r"
+          ],
+          "available": true
+        }
+      ]
     },
     {
       "name": "tab.reopen",
@@ -2793,22 +2651,24 @@
     },
     {
       "name": "pane.resize",
-      "title": "Resize Panes",
-      "description": "Set the shares of a split's children (layout get prints split ids and their sizes), e.g. --split s-3k2j --sizes 0.6,0.4. Each is positive; they are scaled to sum to 1.",
+      "title": "Resize Pane",
+      "description": "Give a pane a share of the split it is in, e.g. `pane resize p-3k2j7a9d 0.6`; the panes beside it share the rest as they did. Or set the share of each child of a split, e.g. `pane resize s-9f4m2c7x 0.5,0.3,0.2` (layout.get has the ids and the shares).",
       "category": "Layout",
       "args": [
         {
-          "name": "split",
+          "name": "pane",
           "type": "ARG_TYPE_STRING",
           "required": true,
-          "description": "The split (or a unique suffix of 4+ characters)",
+          "description": "The pane, or a split (or a unique suffix of 4+ characters)",
+          "positional": true,
           "id": true
         },
         {
-          "name": "sizes",
+          "name": "size",
           "type": "ARG_TYPE_STRING",
           "required": true,
-          "description": "One share per child, comma separated"
+          "description": "A pane's share of its split, between 0 and 1; a split's: one share per child, comma separated, which are scaled to sum to 1",
+          "positional": true
         }
       ],
       "noPalette": true
@@ -2816,13 +2676,19 @@
     {
       "name": "layout.get",
       "title": "Show Layout",
-      "description": "Print the layout: each space, its pane tree as an indented outline with split, pane and tab ids, each tab's kind and thread, the active tab of each pane (*) and the focused pane. --json prints the whole layout.",
+      "description": "Print the layout: each space, its pane tree as an indented outline with split, pane and tab ids, each tab's kind and thread, the active tab of each pane (*) and the focused pane. With --thread, only that thread's tab and its linked tabs, and where they are. --json prints the whole layout.",
       "category": "Layout",
       "args": [
         {
           "name": "space",
           "type": "ARG_TYPE_STRING",
           "description": "Only this space (an id, a unique id suffix, or its name)",
+          "id": true
+        },
+        {
+          "name": "thread",
+          "type": "ARG_TYPE_STRING",
+          "description": "Only this thread's tab and its linked tabs (or a unique suffix of 4+ characters)",
           "id": true
         }
       ],
@@ -2852,49 +2718,6 @@
       "noPalette": true
     },
     {
-      "name": "pane.split",
-      "title": "Split Pane",
-      "description": "Split a tab off a pane (default: the focused pane's active tab) into a new pane on an edge of it.",
-      "category": "Layout",
-      "args": [
-        {
-          "name": "pane",
-          "type": "ARG_TYPE_STRING",
-          "description": "The pane (default: the focused one; from inside a thread, required) (or a unique suffix of 4+ characters)",
-          "id": true
-        },
-        {
-          "name": "tab",
-          "type": "ARG_TYPE_STRING",
-          "description": "The tab to split off (default: the pane's active tab) (or a unique suffix of 4+ characters)",
-          "id": true
-        },
-        {
-          "name": "edge",
-          "type": "ARG_TYPE_ENUM",
-          "description": "The edge the new pane goes on",
-          "enumValues": [
-            "left",
-            "right",
-            "top",
-            "bottom"
-          ],
-          "defaultValue": "right"
-        },
-        {
-          "name": "frac",
-          "type": "ARG_TYPE_STRING",
-          "description": "The share of the room the new pane takes, between 0 and 1 (default: half)"
-        },
-        {
-          "name": "focus",
-          "type": "ARG_TYPE_BOOL",
-          "description": "Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there"
-        }
-      ],
-      "noIndex": true
-    },
-    {
       "name": "composer.draft.start",
       "title": "Start Draft",
       "description": "Turn an empty composer tab into a draft (its first text was typed). Prints the draft's id.",
@@ -2922,7 +2745,7 @@
       "internal": true
     },
     {
-      "name": "space.switch",
+      "name": "space.focus",
       "title": "Switch Space",
       "description": "Show another space: by its id or name, or by its place in the top bar (--index, from 1).",
       "category": "Layout",
@@ -5382,7 +5205,7 @@
           "name": "key",
           "type": "ARG_TYPE_STRING",
           "required": true,
-          "description": "Setting key, e.g. \"appearance.font_size\", or \"keybindings.tab.close\" for the chord of a command",
+          "description": "Setting key, e.g. \"appearance.font_size\", or \"keybindings.tab.close\" and \"keybindings.pane.focus left\" for the chord of a command",
           "positional": true
         },
         {
@@ -5600,7 +5423,7 @@
           "name": "key",
           "type": "ARG_TYPE_STRING",
           "required": true,
-          "description": "Setting key, e.g. \"appearance.font_size\", or \"keybindings.tab.close\" for the chord of a command",
+          "description": "Setting key, e.g. \"appearance.font_size\", or \"keybindings.tab.close\" and \"keybindings.pane.focus left\" for the chord of a command",
           "positional": true
         }
       ],
@@ -8736,11 +8559,21 @@
       "category": "View"
     },
     {
-      "name": "view.help",
+      "name": "help.open",
       "title": "Keyboard Shortcuts and Help",
-      "description": "Show keybindings and how the app works in every app window.",
+      "description": "Show how the app works, or its keyboard shortcuts, in every app window.",
       "category": "View",
       "args": [
+        {
+          "name": "page",
+          "type": "ARG_TYPE_ENUM",
+          "description": "The page to open it on (default: the guide)",
+          "enumValues": [
+            "guide",
+            "shortcuts"
+          ],
+          "positional": true
+        },
         {
           "name": "focus",
           "type": "ARG_TYPE_BOOL",
@@ -8749,6 +8582,19 @@
       ],
       "keybindings": [
         "cmd+/"
+      ],
+      "rows": [
+        {
+          "call": "help.open shortcuts",
+          "args": {
+            "page": "shortcuts"
+          },
+          "title": "Keyboard Shortcuts",
+          "description": "Show the keyboard shortcuts in every app window.",
+          "category": "View",
+          "available": true,
+          "noPalette": true
+        }
       ]
     },
     {
@@ -8990,7 +8836,7 @@
       "noPalette": true
     },
     {
-      "name": "view.open.url",
+      "name": "url.open",
       "title": "Open URL in Browser",
       "description": "Open an http(s) URL in the default browser.",
       "category": "View",
@@ -8999,7 +8845,8 @@
           "name": "url",
           "type": "ARG_TYPE_STRING",
           "required": true,
-          "description": "http or https URL"
+          "description": "http or https URL",
+          "positional": true
         }
       ],
       "noPalette": true

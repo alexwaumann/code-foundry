@@ -444,7 +444,7 @@ func TestViewOpenRefusedOpensNothing(t *testing.T) {
 // keyboard in the thread's prompt, which the layout does not carry.
 func TestThreadFocusOpensItsTab(t *testing.T) {
 	f := newOpenFixture(t)
-	f.run(t, selfCLI, "space.switch", map[string]string{"space": "sp-two", "focus": "true"})
+	f.run(t, selfCLI, "space.focus", map[string]string{"space": "sp-two", "focus": "true"})
 	res := f.run(t, selfCLI, "thread.focus", map[string]string{"id": self})
 	if got := f.focus(); got != "sp-main/p-main/t-a" {
 		t.Errorf("focus = %s, want the thread's tab in its space", got)
@@ -458,7 +458,7 @@ func TestThreadFocusOpensItsTab(t *testing.T) {
 	}
 
 	// Closed: it opens (in the focused pane of its space).
-	f.run(t, fromCLI, "thread.close", map[string]string{"id": self})
+	f.run(t, fromCLI, "tab.close", map[string]string{"thread": self})
 	f.run(t, selfCLI, "thread.focus", map[string]string{"id": self})
 	if tabs := f.tabsOf("thread"); len(tabs) != 1 || !strings.HasSuffix(f.focus(), "/"+tabs[0].ID) {
 		t.Errorf("thread tabs %+v, focus %s: want its tab open and focused", tabs, f.focus())

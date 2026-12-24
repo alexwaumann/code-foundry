@@ -17,9 +17,7 @@ import (
 //     (thread.move), thread.new-like (thread new --like), thread.workspace (workspace new),
 //     pr.goto (the palette's Go to Pull Request; agents read pull requests with pr.* and gh;
 //     listing it put the guide over its budget).
-//   - The user's own moves around the window: the keys (pane.focus.<direction>,
-//     pane.move.<direction>, pane.split, tab.next, tab.previous; a model names panes and tabs
-//     by id with pane.move and tab.move), full screen (pane.fullscreen: window state),
+//   - The user's own moves around the window: full screen (pane.fullscreen: window state),
 //     focusing a pane (pane.focus: a model never takes the focus unasked) and reordering the
 //     top bar (space.move).
 //   - The shell window's terminal keys (terminal.quick, terminal.cycle): the user's view; a
@@ -36,8 +34,6 @@ import (
 //     adds a subscription, the moment it matters; listing it put the guide over its budget.
 //   - The trust in a page (page.trust) and page.get, which shows it: the user's
 //     decision; listing them put the guide over its budget.
-//   - tab.close-others: the user's tidying from a tab's menu (a model closes tabs by id with
-//     tab.close); listing it put the guide over its budget.
 //   - Only Ember and the user may use Ember’s private memory, request and review commands. Ember learns
 //     them from its own rules.
 var noIndex = []string{
@@ -50,8 +46,7 @@ var noIndex = []string{
 	"file.export",
 	"notification.act", "notification.clear", "notification.dismiss", "notification.list", "notification.post",
 	"notification.seen", "notification.snooze", "notification.withdraw", "page.find", "page.find.next", "page.find.previous", "page.get", "page.trust",
-	"pane.focus", "pane.focus.down", "pane.focus.left", "pane.focus.right", "pane.focus.up", "pane.fullscreen", "pane.move.down",
-	"pane.move.left", "pane.move.right", "pane.move.up", "pane.split", "plugin.secrets.delete", "plugin.secrets.list", "pr.goto", "space.move", "tab.auto-name", "tab.close-others", "tab.closes-with-thread", "tab.next", "tab.previous", "tab.rename", "tab.reopen",
+	"pane.focus", "pane.fullscreen", "plugin.secrets.delete", "plugin.secrets.list", "pr.goto", "space.move", "tab.rename", "tab.reopen",
 	"terminal.cycle", "terminal.quick", "thread.finished.next", "thread.look", "thread.message.cancel", "thread.message.resend",
 	"thread.move.open", "thread.needs.next", "thread.new-like", "thread.prompts",
 	"thread.regenerate-name", "thread.restart", "thread.shell.stop", "thread.snooze.default", "thread.snooze.events", "thread.stop-waiting", "thread.unread", "thread.workspace",

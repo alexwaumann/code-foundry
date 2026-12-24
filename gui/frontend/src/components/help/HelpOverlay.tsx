@@ -173,7 +173,7 @@ function HelpBody() {
 }
 
 /**
- * cmd+/ (view.help) and the Help menu: the getting started guide (the default tab) and
+ * cmd+/ (help.open) and the Help menu: the getting started guide (the default tab) and
  * the keyboard shortcuts.
  */
 export function HelpOverlay() {

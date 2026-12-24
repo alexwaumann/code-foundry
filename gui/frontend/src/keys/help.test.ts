@@ -18,7 +18,7 @@ describe("helpSections", () => {
       cmd({ name: "thread.new", title: "New Thread", category: "Thread", keybindings: ["cmd+n"] }),
       cmd({ name: "thread.list", title: "List Threads", category: "Thread" }),
       cmd({ name: "terminal.new", title: "New Terminal", category: "Terminal", keybindings: ["cmd+t"], available: false }),
-      cmd({ name: "view.help", title: "Help", category: "View", keybindings: ["cmd+/"] }),
+      cmd({ name: "help.open", title: "Help", category: "View", keybindings: ["cmd+/"] }),
     ];
     expect(helpSections(commands, local)).toEqual([
       {
@@ -30,7 +30,7 @@ describe("helpSections", () => {
       },
       { title: "Terminal", items: [{ keys: ["⌘T"], label: "New Terminal", command: "terminal.new", available: false }] },
       { title: "Thread", items: [{ keys: ["⌘N"], label: "New Thread", command: "thread.new", available: true }] },
-      { title: "View", items: [{ keys: ["⌘/"], label: "Help", command: "view.help", available: true }] },
+      { title: "View", items: [{ keys: ["⌘/"], label: "Help", command: "help.open", available: true }] },
     ]);
   });
 });

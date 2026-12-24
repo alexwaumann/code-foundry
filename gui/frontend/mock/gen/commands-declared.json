@@ -747,11 +747,15 @@
         }
       }
     },
+    "help.open": {},
     "layout.get": {
       "noKeybinding": true,
       "args": {
         "space": {
           "id": "space"
+        },
+        "thread": {
+          "id": "thread"
         }
       }
     },
@@ -933,47 +937,6 @@
       "noKeybinding": true,
       "args": {
         "pane": {
-          "required": true,
-          "id": "pane"
-        }
-      }
-    },
-    "pane.focus.down": {
-      "args": {
-        "pane": {
-          "id": "pane"
-        },
-        "to": {
-          "id": "pane",
-          "internal": "window"
-        }
-      }
-    },
-    "pane.focus.left": {
-      "args": {
-        "pane": {
-          "id": "pane"
-        },
-        "to": {
-          "id": "pane",
-          "internal": "window"
-        }
-      }
-    },
-    "pane.focus.right": {
-      "args": {
-        "pane": {
-          "id": "pane"
-        },
-        "to": {
-          "id": "pane",
-          "internal": "window"
-        }
-      }
-    },
-    "pane.focus.up": {
-      "args": {
-        "pane": {
           "id": "pane"
         },
         "to": {
@@ -993,57 +956,16 @@
       "noKeybinding": true,
       "args": {
         "beside": {
-          "id": "pane"
+          "id": "tabOrPane"
         },
         "into": {
           "id": "pane"
         },
         "pane": {
-          "required": true,
           "id": "pane"
         },
         "space": {
           "id": "space"
-        }
-      }
-    },
-    "pane.move.down": {
-      "args": {
-        "pane": {
-          "id": "pane"
-        },
-        "to": {
-          "id": "pane",
-          "internal": "window"
-        }
-      }
-    },
-    "pane.move.left": {
-      "args": {
-        "pane": {
-          "id": "pane"
-        },
-        "to": {
-          "id": "pane",
-          "internal": "window"
-        }
-      }
-    },
-    "pane.move.right": {
-      "args": {
-        "pane": {
-          "id": "pane"
-        },
-        "to": {
-          "id": "pane",
-          "internal": "window"
-        }
-      }
-    },
-    "pane.move.up": {
-      "args": {
-        "pane": {
-          "id": "pane"
         },
         "to": {
           "id": "pane",
@@ -1054,22 +976,12 @@
     "pane.resize": {
       "noKeybinding": true,
       "args": {
-        "sizes": {
-          "required": true
-        },
-        "split": {
-          "required": true,
-          "id": "split"
-        }
-      }
-    },
-    "pane.split": {
-      "args": {
         "pane": {
-          "id": "pane"
+          "required": true,
+          "id": "paneOrSplit"
         },
-        "tab": {
-          "id": "tab"
+        "size": {
+          "required": true
         }
       }
     },
@@ -1939,8 +1851,13 @@
       }
     },
     "skill.update": {},
-    "space.list": {
-      "noKeybinding": true
+    "space.focus": {
+      "noKeybinding": true,
+      "args": {
+        "space": {
+          "id": "space"
+        }
+      }
     },
     "space.move": {
       "noKeybinding": true,
@@ -1982,110 +1899,59 @@
         }
       }
     },
-    "space.switch": {
-      "noKeybinding": true,
-      "args": {
-        "space": {
-          "id": "space"
-        }
-      }
-    },
-    "tab.auto-name": {
-      "args": {
-        "tab": {
-          "id": "tab"
-        }
-      }
-    },
     "tab.close": {
-      "args": {
-        "next": {
-          "id": "thread",
-          "internal": "window"
-        },
-        "tab": {
-          "id": "tab"
-        }
-      }
-    },
-    "tab.close-others": {
-      "confirm": "Close the other tabs of this pane? Their terminals end.",
+      "confirm": "Close these tabs? Their terminals end.",
       "confirmLabel": "Close",
       "computed": [
         "confirm",
         "confirmIf"
       ],
       "args": {
+        "next": {
+          "id": "thread",
+          "internal": "window"
+        },
         "tab": {
-          "id": "tab"
+          "id": "tab",
+          "idList": true
+        },
+        "thread": {
+          "id": "thread"
         }
-      }
-    },
-    "tab.closes-with-thread": {
-      "noKeybinding": true,
-      "args": {
-        "tab": {
-          "id": "tab"
+      },
+      "rows": {
+        "tab.close --thread active": {
+          "computed": [
+            "when"
+          ]
         }
       }
     },
     "tab.focus": {
       "noKeybinding": true,
       "args": {
-        "tab": {
-          "required": true,
-          "id": "tab"
-        }
-      }
-    },
-    "tab.keep": {
-      "noKeybinding": true,
-      "args": {
-        "tab": {
-          "id": "tab"
-        }
-      }
-    },
-    "tab.list": {
-      "noKeybinding": true,
-      "args": {
-        "space": {
-          "id": "space"
+        "pane": {
+          "id": "pane"
         },
-        "thread": {
-          "id": "thread"
+        "tab": {
+          "id": "tab"
         }
       }
     },
     "tab.move": {
       "noKeybinding": true,
       "args": {
+        "beside": {
+          "id": "tabOrPane"
+        },
         "pane": {
           "id": "pane"
         },
         "space": {
           "id": "space"
         },
-        "split": {
-          "id": "pane"
-        },
         "tab": {
-          "required": true,
           "id": "tab"
-        }
-      }
-    },
-    "tab.next": {
-      "args": {
-        "pane": {
-          "id": "pane"
-        }
-      }
-    },
-    "tab.previous": {
-      "args": {
-        "pane": {
-          "id": "pane"
         }
       }
     },
@@ -2468,18 +2334,6 @@
       "args": {
         "id": {
           "id": "thread"
-        }
-      }
-    },
-    "thread.close": {
-      "args": {
-        "id": {
-          "context": "thread",
-          "id": "thread"
-        },
-        "next": {
-          "id": "thread",
-          "internal": "window"
         }
       }
     },
@@ -3372,9 +3226,16 @@
         }
       }
     },
+    "url.open": {
+      "noKeybinding": true,
+      "args": {
+        "url": {
+          "required": true
+        }
+      }
+    },
     "view.back": {},
     "view.forward": {},
-    "view.help": {},
     "view.open.diff": {
       "noKeybinding": true,
       "computed": [
@@ -3455,14 +3316,6 @@
         "thread": {
           "context": "thread",
           "id": "thread"
-        }
-      }
-    },
-    "view.open.url": {
-      "noKeybinding": true,
-      "args": {
-        "url": {
-          "required": true
         }
       }
     },
@@ -3611,55 +3464,85 @@
   },
   "idKinds": {
     "artifact": {
-      "prefix": "a-",
+      "prefixes": [
+        "a-"
+      ],
       "noun": "artifact"
     },
     "draft": {
-      "prefix": "d-",
+      "prefixes": [
+        "d-"
+      ],
       "noun": "draft"
     },
     "emberTask": {
-      "prefix": "t-",
+      "prefixes": [
+        "t-"
+      ],
       "noun": "task"
     },
     "notification": {
-      "prefix": "n-",
+      "prefixes": [
+        "n-"
+      ],
       "noun": "notification"
     },
     "pane": {
-      "prefix": "p-",
+      "prefixes": [
+        "p-"
+      ],
       "noun": "pane"
     },
+    "paneOrSplit": {
+      "prefixes": [
+        "p-",
+        "s-"
+      ],
+      "noun": "pane or split"
+    },
     "project": {
-      "prefix": "",
+      "prefixes": [],
       "noun": "project"
     },
     "run": {
-      "prefix": "r-",
+      "prefixes": [
+        "r-"
+      ],
       "noun": "action run"
     },
     "space": {
-      "prefix": "",
+      "prefixes": [],
       "noun": "space"
     },
-    "split": {
-      "prefix": "s-",
-      "noun": "split"
-    },
     "subscription": {
-      "prefix": "sub-",
+      "prefixes": [
+        "sub-"
+      ],
       "noun": "subscription"
     },
     "tab": {
-      "prefix": "t-",
+      "prefixes": [
+        "t-"
+      ],
       "noun": "tab"
     },
+    "tabOrPane": {
+      "prefixes": [
+        "t-",
+        "p-"
+      ],
+      "noun": "tab or pane"
+    },
     "terminal": {
-      "prefix": "t-",
+      "prefixes": [
+        "t-"
+      ],
       "noun": "terminal"
     },
     "thread": {
-      "prefix": "s-",
+      "prefixes": [
+        "s-"
+      ],
       "noun": "thread"
     }
   },

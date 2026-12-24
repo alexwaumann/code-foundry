@@ -68,7 +68,7 @@ function show(a: GitOpToastAction): void {
     return;
   }
   // A created PR offers to open it; pr-open and open-url have already opened theirs.
-  const openPr = op.kind === "pr-create" && op.url ? { label: "Open", onClick: () => void runCommand("view.open.url", { url: op.url }) } : undefined;
+  const openPr = op.kind === "pr-create" && op.url ? { label: "Open", onClick: () => void runCommand("url.open", { url: op.url }) } : undefined;
   notify({ level: "success", id: op.id, title: op.title, description: <GitOpResult op={op} />, duration: SUCCESS_MS, ...(openPr ? { action: openPr } : {}) });
 }
 

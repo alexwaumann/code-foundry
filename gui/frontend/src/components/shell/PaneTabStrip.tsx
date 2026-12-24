@@ -128,7 +128,7 @@ function useTabTitle(tab: TabEntry): string {
 /**
  * One tab of the strip: a click focuses it (its pane too), the × or a middle click closes it
  * (tab.close: a thread's tab closes the thread from the space); a preview has dashes around it
- * and a double click keeps it (tab.keep). The active tab shows its whole
+ * and a double click keeps it (shell/preview.ts). The active tab shows its whole
  * name while it fits; the others shorten first; tight, tabs go icon-only (tabFit). The tooltip
  * shows the name only while it is cut off or hidden.
  */

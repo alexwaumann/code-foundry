@@ -59,7 +59,7 @@ export const OP_KIND_OF: Readonly<Record<string, GitOpKind>> = {
   "pr.open": GitOpKind.PR_OPEN,
   "worktree.open.editor": GitOpKind.OPEN_EDITOR,
   "worktree.reveal": GitOpKind.REVEAL,
-  "view.open.url": GitOpKind.OPEN_URL,
+  "url.open": GitOpKind.OPEN_URL,
 };
 
 /** The kinds that only open another app (the desktop store's). */

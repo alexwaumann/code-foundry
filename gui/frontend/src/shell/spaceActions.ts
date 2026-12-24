@@ -24,10 +24,10 @@ async function keyboardInto(res: LayoutCommandResult | null): Promise<void> {
   keyboardIntoFocusedPane();
 }
 
-/** Shows a space (space.switch), the keyboard following into its focused pane. */
+/** Shows a space (space.focus), the keyboard following into its focused pane. */
 export async function switchSpace(id: string): Promise<void> {
   if (useLayoutStore.getState().currentSpaceId === id) return;
-  await keyboardInto(await runLayoutCommand("space.switch", { space: id, focus: "true" }));
+  await keyboardInto(await runLayoutCommand("space.focus", { space: id, focus: "true" }));
 }
 
 /** ctrl+cmd+n: the nth space in the top bar, when there is one. */

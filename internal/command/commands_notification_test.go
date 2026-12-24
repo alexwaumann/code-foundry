@@ -29,7 +29,7 @@ type call struct {
 }
 
 // newNotificationRegistry registers notification.* over a real store with the test's
-// clock, and stand-ins for the verbs actions run (thread.send, thread.new, view.open.url)
+// clock, and stand-ins for the verbs actions run (thread.send, thread.new, url.open)
 // that record their calls; fail makes them fail.
 func newNotificationRegistry(t *testing.T, fail error) (*command.Registry, *notificationtest.Store, *[]call) {
 	t.Helper()
@@ -62,7 +62,7 @@ func newNotificationRegistry(t *testing.T, fail error) (*command.Registry, *noti
 	forget := stand("plugin.ci.forget", "build")
 	forget.Confirm = "Forget build {build}?"
 	if err := r.RegisterAll(stand("thread.send", "id", "text"), stand("thread.new", "prompt", "project", "no-project"),
-		stand("view.open.url", "url"), stand("plugin.ci.retry", "build"), forget, stand("plugin.restart", "name"),
+		stand("url.open", "url"), stand("plugin.ci.retry", "build"), forget, stand("plugin.restart", "name"),
 		stand("view.open.pr", "repo", "number", "focus"), stand("pr.task", "repo", "number", "kind", "thread", "clone")); err != nil {
 		t.Fatal(err)
 	}
@@ -199,7 +199,7 @@ func TestNotificationAct(t *testing.T) {
 		{name: "start without a project", action: notification.ActionSpec{Action: notification.Action{Label: "Ask", Kind: notification.KindStart, Prompt: "why"}},
 			wantCall: call{name: "thread.new", args: map[string]string{"prompt": "why", "no-project": "true"}}, wantState: "resolved"},
 		{name: "open does not resolve", action: notification.ActionSpec{Action: notification.Action{Label: "Logs", Kind: notification.KindOpen, URL: "https://ci.example.com/1"}},
-			wantCall: call{name: "view.open.url", args: map[string]string{"url": "https://ci.example.com/1"}}, wantState: "shown"},
+			wantCall: call{name: "url.open", args: map[string]string{"url": "https://ci.example.com/1"}}, wantState: "shown"},
 		{name: "a failed action leaves it", fail: errors.New("thread is gone"),
 			action:   notification.ActionSpec{Action: notification.Action{Label: "Tell", Kind: notification.KindSend, ThreadID: "s-7754a478e649", Text: "go on"}},
 			wantCall: call{name: "thread.send", args: map[string]string{"id": "s-7754a478e649", "text": "go on"}}, wantState: "shown",

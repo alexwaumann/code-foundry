@@ -120,7 +120,7 @@ func (s *source) field(t reflect.Type, name string) decl {
 }
 
 // literal is where the name of an operation or a command is written. Some are put together
-// ("pane.focus."+direction, "theme.set-"+slot): then it is the longest beginning of it.
+// ("theme.set-"+slot): then it is the longest beginning of it.
 func (s *source) literal(dir, name string) decl {
 	at := s.index(dir)
 	for beginning := name; beginning != ""; {

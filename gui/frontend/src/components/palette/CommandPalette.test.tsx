@@ -23,11 +23,11 @@ const COMMANDS = [
   cmd("app.echo_path", "Echo Path", "App"),
   cmd("pr.refresh", "Refresh Pull Request", "Pull Request"),
   cmd("thread.new", "New Thread", "Thread", ["cmd+n"]),
-  cmd("view.help", "Keyboard Shortcuts and Help", "View", ["cmd+/"]),
+  cmd("help.open", "Keyboard Shortcuts and Help", "View", ["cmd+/"]),
   cmd("view.settings", "Settings", "View", ["cmd+,"]),
   cmd("pane.fullscreen", "Full Screen Pane", "View"),
   cmd("pane.close", "Close Pane", "View"),
-  cmd("pane.split", "Split Pane", "View", ["cmd+\\"]),
+  { ...cmd("tab.move", "Split Pane", "View", ["cmd+\\"]), call: "tab.move --edge right", given: { edge: "right" } },
 ];
 
 beforeEach(() => {
@@ -65,8 +65,8 @@ const mode = () => screen.getByTestId("palette").getAttribute("data-mode");
 
 describe("the command palette's ranking (palette-rank.spec.ts)", () => {
   it.each([
-    ["help", "view.help"],
-    ["split", "pane.split"],
+    ["help", "help.open"],
+    ["split", "tab.move --edge right"],
     ["settings", "view.settings"],
   ])("%s: %s first and highlighted, in one Results group", async (query, want) => {
     await openPalette();

@@ -186,13 +186,13 @@ describe("back and forward", () => {
     expect(runs).toEqual([]);
   });
 
-  it("switches to a space recorded without a tab with space.switch", async () => {
+  it("switches to a space recorded without a tab with space.focus", async () => {
     LAYOUT.spaces = [...LAYOUT.spaces, space(null, "", { id: "sp-c", name: "Empty" })];
     await seedLayout({ ...LAYOUT, rev: 2, currentSpaceId: "sp-c" });
     await flush();
     await focus("t-x", 3);
     await stepFocus(-1);
-    expect(runs.at(-1)).toEqual({ name: "space.switch", args: { space: "sp-c", focus: "true" } });
+    expect(runs.at(-1)).toEqual({ name: "space.focus", args: { space: "sp-c", focus: "true" } });
   });
 
   it("goes nowhere to the empty space that is now the one on screen, and back leaves a new space in one press", async () => {

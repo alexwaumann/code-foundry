@@ -36,7 +36,7 @@ it), discovery (installed plugins), and registration into the UI and command reg
    or files to every new session (optionally scoped to a project). This is what makes the
    auth plugin useful; without it, it can only write a file somewhere.
 6. **Bridge to the thread.** Plugins invoke existing commands (e.g. `thread.send` with a
-   log excerpt, `view.open.url`). Not a new type; listed because it is the killer use.
+   log excerpt, `url.open`). Not a new type; listed because it is the killer use.
 
 ## UI model (decided: declarative first, iframe tier later)
 

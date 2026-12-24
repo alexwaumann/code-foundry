@@ -34,7 +34,7 @@ func TestStaleKeybindingOverrides(t *testing.T) {
 "view.panel.expand" = "cmd+shift+x"
 "view.panel.new-tab" = "cmd+shift+n"
 "view.panel.split" = "cmd+\\"
-"view.help" = "cmd+alt+\\"
+"help.open" = "cmd+alt+\\"
 "thread.rename" = "f2+cmd"
 "view.projects" = "cmd+ctrl+1"
 "view.usage" = "cmd+shift+k"
@@ -59,7 +59,7 @@ func TestStaleKeybindingOverrides(t *testing.T) {
 		"view.panel.expand":  `unknown command "view.panel.expand"`,
 		"view.panel.new-tab": `unknown command "view.panel.new-tab"`,
 		"view.panel.split":   `unknown command "view.panel.split"`,
-		"thread.previous":    "cmd+shift+[ is already bound to tab.previous",
+		"thread.previous":    "cmd+shift+[ is already bound to tab.focus previous",
 		"view.pullrequests":  "cmd+shift+w is already bound to pane.close",
 		"view.panel.gone":    `unknown command "view.panel.gone"`,
 		"thread.rename":      "unknown key",
@@ -70,30 +70,36 @@ func TestStaleKeybindingOverrides(t *testing.T) {
 			t.Errorf("%s: issue %q, want one containing %q (issues: %v)", name, got, want, issues)
 		}
 	}
-	for _, name := range []string{"view.help", "view.usage"} {
+	for _, name := range []string{"help.open", "view.usage"} {
 		if msg, ok := issues[name]; ok {
 			t.Errorf("%s: unexpected issue %q", name, msg)
 		}
 	}
 
-	chords := func(name string) []string {
-		c, ok := reg.Get(name)
-		if !ok {
-			t.Fatalf("%s not registered", name)
+	bound := map[string][]string{}
+	for _, c := range reg.Declared() {
+		for _, call := range c.Calls {
+			bound[call.Call] = call.Keybindings
 		}
-		return c.Keybindings
+	}
+	chords := func(call string) []string {
+		keys, ok := bound[call]
+		if !ok {
+			t.Fatalf("%s not registered", call)
+		}
+		return keys
 	}
 	for name, want := range map[string][]string{
 		// The new defaults win over a stale override.
-		"terminal.quick": {"cmd+j"},
-		"tab.previous":   {"cmd+shift+["},
-		"pane.close":     {"cmd+shift+w"},
+		"terminal.quick":     {"cmd+j"},
+		"tab.focus previous": {"cmd+shift+["},
+		"pane.close":         {"cmd+shift+w"},
 		// Rejected overrides leave the command on its own default (none, since the shell).
 		"thread.previous":   nil,
 		"view.pullrequests": nil,
 		"view.projects":     nil,
 		// A free retired chord may be bound again; an unrelated override applies.
-		"view.help":  {"cmd+alt+\\"},
+		"help.open":  {"cmd+alt+\\"},
 		"view.usage": {"cmd+shift+k"},
 	} {
 		if got := chords(name); !slices.Equal(got, want) && (len(got) != 0 || len(want) != 0) {

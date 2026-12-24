@@ -42,7 +42,7 @@ func strip(st *core.State, pane string) string {
 	return strings.Join(out, " ")
 }
 
-// tab.close, thread.close and pane.close given --next: the next thread's tab takes the closed
+// tab.close and pane.close given --next: the next thread's tab takes the closed
 // thread's place, with the focus; without it, the close is as before.
 func TestCloseVerbsOpenTheNextThread(t *testing.T) {
 	tests := []struct {
@@ -51,7 +51,7 @@ func TestCloseVerbsOpenTheNextThread(t *testing.T) {
 		want string // p-left's strip after
 	}{
 		{"tab.close", map[string]string{"tab": "t-a", "next": nextB}, "thread:" + nextB + "* prs"},
-		{"thread.close", map[string]string{"id": closedA, "next": nextB}, "thread:" + nextB + "* prs"},
+		{"tab.close", map[string]string{"thread": closedA, "next": nextB}, "thread:" + nextB + "* prs"},
 		{"pane.close", map[string]string{"pane": "p-left", "next": nextB}, "thread:" + nextB + "*"},
 		{"tab.close", map[string]string{"tab": "t-a"}, "prs*"},
 		{"pane.close", map[string]string{"pane": "p-left"}, "(gone)"},

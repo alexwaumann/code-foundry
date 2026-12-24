@@ -9,8 +9,8 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/operation"
 )
 
-// GitOperation is the --json of git.fetch, git.pull, git.push, worktree.open.editor,
-// worktree.reveal and view.open.url: what ran, once it is done. One that failed is the
+// GitOperation is the --json of git.fetch, git.pull, git.push, worktree.open.editor and
+// worktree.reveal: what ran, once it is done. One that failed is the
 // command's error, with its output.
 type GitOperation struct {
 	ID        string           `json:"id"`

@@ -8,7 +8,7 @@ import { openUrl } from "@/stores/gh";
 /**
  * A link to a web page (thread and pull request markdown, a plugin's span): a real `<a href>`
  * that never navigates the app's own webview. A click opens the browser through openUrl
- * (view.open.url); with `open`, a plain click asks it first and the browser opens only when it
+ * (url.open); with `open`, a plain click asks it first and the browser opens only when it
  * declines, and a cmd, ctrl or middle click always opens the browser.
  *
  * A right-click shows the app's menu, Open in browser and Copy link, instead of WebKit's,

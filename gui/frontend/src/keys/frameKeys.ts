@@ -40,7 +40,7 @@ const FRAME_VIEW_CHORDS: ReadonlySet<string> = new Set(
 );
 
 /**
- * The commands a frame's chord may run, besides pane.focus.<direction>: each only changes what
+ * The commands a frame's chord may run, besides pane.focus <direction>: each only changes what
  * the window shows (which page, sheet, thread, tab or pane is in front), takes no argument the
  * page could choose, and moves nothing the daemon keeps but the layout. tab.close only under
  * tabCloseAllowed.
@@ -49,7 +49,8 @@ export const FRAME_COMMANDS: ReadonlySet<string> = new Set([
   "view.back",
   "view.forward",
   "view.settings",
-  "view.help",
+  "help.open",
+  "help.open shortcuts",
   "view.usage",
   "view.thread-info",
   "search.open",
@@ -61,8 +62,8 @@ export const FRAME_COMMANDS: ReadonlySet<string> = new Set([
   "thread.previous",
   "thread.needs.next",
   "thread.finished.next",
-  "tab.next",
-  "tab.previous",
+  "tab.focus next",
+  "tab.focus previous",
   "pane.fullscreen",
   "tab.close",
 ]);
@@ -84,7 +85,7 @@ function tabCloseAllowed(paneId: string): boolean {
 
 function commandAllowed(name: string, paneId: string): boolean {
   if (name === "tab.close") return tabCloseAllowed(paneId);
-  return FRAME_COMMANDS.has(name) || name.startsWith("pane.focus.");
+  return FRAME_COMMANDS.has(name) || name.startsWith("pane.focus ");
 }
 
 /**

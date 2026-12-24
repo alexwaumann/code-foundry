@@ -51,7 +51,7 @@ var readOnly = []string{
 	"ui.presence",
 	"thread.usage",
 	"workspace.list", "editor.list",
-	"layout.get", "layout.threads-open-as.preview", "space.list", "tab.list",
+	"layout.get", "layout.threads-open-as.preview",
 }
 
 // Every registered command is classified on purpose: the read-only ones are exactly the
@@ -117,7 +117,7 @@ func TestReadOnlyMarker(t *testing.T) {
 		{"ui.notify", false},
 		{"ui.palette.open", false},
 		{"worktree.reveal", false},
-		{"view.open.url", false},
+		{"url.open", false},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

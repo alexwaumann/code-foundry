@@ -156,7 +156,7 @@ export const LEFT_WAIT_MS = 400;
  *
  * What a frame cannot do: the daemon writes a script into every document the frame loads
  * (internal/preview/frame.js), bridge or not. A link to another site, and `window.open`,
- * arrive as `{ type: "cf:open", url }` and open in the browser (view.open.url) while the
+ * arrive as `{ type: "cf:open", url }` and open in the browser (url.open) while the
  * user is in the frame, at most one per OPEN_GAP_MS; an `alert`, `confirm`, `prompt`,
  * download or storage use (in an opaque frame, whose storage frame.js keeps in memory)
  * arrives as `cf:unsupported` and joins the page's errors. Neither needs the nonce: a page

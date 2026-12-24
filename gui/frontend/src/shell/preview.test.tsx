@@ -1,10 +1,16 @@
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { LayoutOpView } from "@/api/layout";
 import { layoutOf, pane, seedLayout, space, tab } from "@/test/shellLayout";
 
-const runs: { name: string; args: Record<string, string> }[] = [];
-const runCommandForResult = vi.hoisted(() => vi.fn());
-vi.mock("@/stores/commands", async (orig) => ({ ...(await orig<typeof import("@/stores/commands")>()), runCommandForResult }));
+const ops: LayoutOpView[] = [];
+vi.mock("@/api/layout", async (orig) => ({
+  ...(await orig<typeof import("@/api/layout")>()),
+  applyLayoutOp: (op: LayoutOpView) => {
+    ops.push(op);
+    return Promise.resolve({ rev: 1 });
+  },
+}));
 
 const { keepPreviewTab, previewTabOf, useKeepPreviewOnDraft } = await import("./preview");
 const { resetLayout, useLayoutStore } = await import("@/stores/layout");
@@ -21,11 +27,7 @@ const type = (text: string) => {
 const flush = () => act(() => new Promise((r) => setTimeout(r, 0)));
 
 beforeEach(async () => {
-  runs.length = 0;
-  runCommandForResult.mockImplementation((name: string, args: Record<string, string>) => {
-    runs.push({ name, args });
-    return Promise.resolve({ message: "", resultJson: "" });
-  });
+  ops.length = 0;
   resetLayout();
   useComposeStore.setState({ drafts: {} });
   await seedLayout(layout(true));
@@ -47,12 +49,12 @@ describe("previewTabOf", () => {
 });
 
 describe("keepPreviewTab", () => {
-  it("runs tab.keep on a preview only", async () => {
+  it("keeps a preview only", async () => {
     await keepPreviewTab("t-2");
     await keepPreviewTab("t-gone");
-    expect(runs).toEqual([]);
+    expect(ops).toEqual([]);
     await keepPreviewTab("t-1");
-    expect(runs).toEqual([{ name: "tab.keep", args: { tab: "t-1" } }]);
+    expect(ops).toEqual([{ op: "keep_tab", tab: "t-1" }]);
   });
 });
 
@@ -65,7 +67,7 @@ describe("typing in a preview's composer (useKeepPreviewOnDraft)", () => {
     type("he");
     type("hello");
     await flush();
-    expect(runs).toEqual([{ name: "tab.keep", args: { tab: "t-1" } }]);
+    expect(ops).toEqual([{ op: "keep_tab", tab: "t-1" }]);
   });
 
   it("an attachment added (a paste of a file) keeps it too", async () => {
@@ -76,7 +78,7 @@ describe("typing in a preview's composer (useKeepPreviewOnDraft)", () => {
       updateDraft(threadDraftKey("s-1"), { attachments: [{ id: "a-1" }] as never });
     });
     await flush();
-    expect(runs).toEqual([{ name: "tab.keep", args: { tab: "t-1" } }]);
+    expect(ops).toEqual([{ op: "keep_tab", tab: "t-1" }]);
   });
 
   it("a draft already there when it opens keeps nothing until it changes; blank text keeps nothing", async () => {
@@ -85,14 +87,14 @@ describe("typing in a preview's composer (useKeepPreviewOnDraft)", () => {
       useKeepPreviewOnDraft("s-1");
     });
     await flush();
-    expect(runs).toEqual([]);
+    expect(ops).toEqual([]);
     type("");
     type("   ");
     await flush();
-    expect(runs).toEqual([]);
+    expect(ops).toEqual([]);
     type("now");
     await flush();
-    expect(runs).toEqual([{ name: "tab.keep", args: { tab: "t-1" } }]);
+    expect(ops).toEqual([{ op: "keep_tab", tab: "t-1" }]);
   });
 
   it("reading keeps nothing: the layout changing (focus, a scroll's rerender) with the draft unchanged", async () => {
@@ -102,7 +104,7 @@ describe("typing in a preview's composer (useKeepPreviewOnDraft)", () => {
     rerender();
     await seedLayout({ ...layout(true, 2), spaces: [space(pane("p-1", [tab("t-1", "thread", "s-1", { preview: true }), tab("t-2", "thread", "s-2")], "t-2"), "p-1")] });
     await flush();
-    expect(runs).toEqual([]);
+    expect(ops).toEqual([]);
   });
 
   it("a kept tab's composer asks nothing", async () => {
@@ -112,7 +114,7 @@ describe("typing in a preview's composer (useKeepPreviewOnDraft)", () => {
     });
     type("hello");
     await flush();
-    expect(runs).toEqual([]);
+    expect(ops).toEqual([]);
   });
 
   it("a new preview of the same thread (closed and opened again) is kept anew", async () => {
@@ -124,6 +126,6 @@ describe("typing in a preview's composer (useKeepPreviewOnDraft)", () => {
     await seedLayout(layoutOf([space(pane("p-1", [tab("t-9", "thread", "s-1", { preview: true })]), "p-1")], 2));
     type("ab");
     await flush();
-    expect(runs.map((r) => r.args.tab)).toEqual(["t-1", "t-9"]);
+    expect(ops).toEqual([{ op: "keep_tab", tab: "t-1" }, { op: "keep_tab", tab: "t-9" }]);
   });
 });

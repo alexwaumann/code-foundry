@@ -16,8 +16,8 @@ describe("dropCommand", () => {
   it.each<[string, DragSource, DropTarget, ReturnType<typeof dropCommand>]>([
     ["a tab into another strip", tab("t-a", "p-1"), { kind: "strip", pane: "p-2", index: 1 }, { name: "tab.move", args: { tab: "t-a", pane: "p-2", index: "1" } }],
     ["a tab onto another pane", tab("t-a", "p-1"), { kind: "pane", pane: "p-2" }, { name: "tab.move", args: { tab: "t-a", pane: "p-2" } }],
-    ["a tab onto a pane's edge", tab("t-a", "p-1"), { kind: "edge", pane: "p-2", edge: "bottom" }, { name: "tab.move", args: { tab: "t-a", split: "p-2", edge: "bottom" } }],
-    ["a tab onto its own pane's edge", tab("t-a", "p-1"), { kind: "edge", pane: "p-1", edge: "right" }, { name: "tab.move", args: { tab: "t-a", split: "p-1", edge: "right" } }],
+    ["a tab onto a pane's edge", tab("t-a", "p-1"), { kind: "edge", pane: "p-2", edge: "bottom" }, { name: "tab.move", args: { tab: "t-a", beside: "p-2", edge: "bottom" } }],
+    ["a tab onto its own pane's edge", tab("t-a", "p-1"), { kind: "edge", pane: "p-1", edge: "right" }, { name: "tab.move", args: { tab: "t-a", beside: "p-1", edge: "right" } }],
     ["a tab onto the outer edge", tab("t-a", "p-1"), { kind: "outer", edge: "left" }, { name: "tab.move", args: { tab: "t-a", outer: "left" } }],
     ["a reorder later in its strip", tab("t-a", "p-1"), { kind: "strip", pane: "p-1", index: 3 }, { name: "tab.move", args: { tab: "t-a", pane: "p-1", index: "3" } }],
     ["a reorder earlier in its strip", tab("t-c", "p-1"), { kind: "strip", pane: "p-1", index: 0 }, { name: "tab.move", args: { tab: "t-c", pane: "p-1", index: "0" } }],

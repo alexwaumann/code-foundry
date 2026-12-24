@@ -41,7 +41,7 @@ describe("a link in a thread or pull request's markdown", () => {
     expect(entries(await screen.findByTestId("link-menu"))).toEqual(["Open in browser", "Copy link"]);
   });
 
-  it("Open in browser opens the link through openUrl (view.open.url)", async () => {
+  it("Open in browser opens the link through openUrl (url.open)", async () => {
     show();
     rightClick(screen.getByRole("link", { name: "the pull request" }));
     fireEvent.click(await screen.findByTestId("link-menu-open"));

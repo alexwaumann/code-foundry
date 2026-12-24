@@ -234,7 +234,7 @@ test("a gutter between two collapsed panes drags the open panes on either side, 
   const resized = (await invocations()).filter((i) => i.name === "pane.resize");
   expect(resized).toHaveLength(1);
   // The collapsed panes' stored sizes are untouched.
-  expect((resized[0]?.args.sizes ?? "").split(",").slice(1, 3).map(Number)).toEqual([0.2, 0.2]);
+  expect((resized[0]?.args.size ?? "").split(",").slice(1, 3).map(Number)).toEqual([0.2, 0.2]);
 });
 
 /** 26 file tabs of s-1's worktree: more than a rail at 1280x800 has room for. */

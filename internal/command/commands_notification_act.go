@@ -31,7 +31,7 @@ var notificationActionCalls = map[notification.ActionKind]notificationActionCall
 		return "thread.new", map[string]string{"prompt": a.Prompt, "project": a.ProjectID}
 	},
 	notification.KindOpen: func(_ notification.Notification, a notification.Action) (string, map[string]string) {
-		return "view.open.url", map[string]string{"url": a.URL}
+		return "url.open", map[string]string{"url": a.URL}
 	},
 	// A plugin's own manifest command (the source is the plugin's name), as the palette
 	// runs it: its confirm asks first, and its when clause is checked without a thread or

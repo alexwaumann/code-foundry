@@ -22,10 +22,9 @@ var (
 	}
 	internalArgs = []string{
 		"file.export --replaces", "pane.close --next",
-		"pane.focus.down --to", "pane.focus.left --to", "pane.focus.right --to", "pane.focus.up --to",
-		"pane.move.down --to", "pane.move.left --to", "pane.move.right --to", "pane.move.up --to",
+		"pane.focus --to", "pane.move --to",
 		"plugin.act --asked", "plugin.dev --consent-digest", "plugin.enable --consent-digest",
-		"tab.close --next", "thread.archive --next", "thread.close --next",
+		"tab.close --next", "thread.archive --next",
 		"thread.new --background-setup", "thread.new --compose", "thread.new --composer-prompt", "thread.new --draft-json",
 		"thread.new-like --background-setup", "thread.new-like --compose", "thread.new-like --composer-prompt", "thread.new-like --draft-json",
 		"thread.open --from", "thread.remove --next", "thread.send --composer-text",

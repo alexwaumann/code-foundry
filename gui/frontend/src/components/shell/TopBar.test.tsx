@@ -310,7 +310,7 @@ describe("the top bar", () => {
     fireEvent.click(tabOf("sp-b"));
     fireEvent.click(tabOf("sp-a"));
     await settle();
-    expect(runs).toEqual([{ name: "space.switch", args: { space: "sp-b", focus: "true" } }]);
+    expect(runs).toEqual([{ name: "space.focus", args: { space: "sp-b", focus: "true" } }]);
   });
 
   it("+ makes a space, shown at once, its name ready to type", async () => {

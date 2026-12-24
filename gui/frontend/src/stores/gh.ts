@@ -579,11 +579,11 @@ export function applyGhEvent(ev: GhEventView): void {
   }
 }
 
-/** Opens a link in the default browser through the registry (view.open.url). */
+/** Opens a link in the default browser through the registry (url.open). */
 export async function openUrl(url: string): Promise<void> {
   if (!url) return;
   try {
-    await invokeCommand("view.open.url", getUiContext(), { url });
+    await invokeCommand("url.open", getUiContext(), { url });
   } catch (err) {
     notify({ level: "error", title: "Open in browser failed", description: errorMessage(err) });
   }

@@ -69,7 +69,7 @@ func TestGitOpsAvailability(t *testing.T) {
 		{"pr.create", gh, true},
 		{"pr.open", wt, false},
 		{"pr.open", gh, true},
-		{"view.open.url", command.Context{}, true},
+		{"url.open", command.Context{}, true},
 		// A local-only repository: nothing that talks to a remote.
 		{"git.fetch", local, false},
 		{"git.pull", local, false},
@@ -78,7 +78,7 @@ func TestGitOpsAvailability(t *testing.T) {
 		{"pr.open", local, false},
 		{"worktree.open.editor", local, true},
 		{"worktree.reveal", local, true},
-		{"view.open.url", local, true},
+		{"url.open", local, true},
 		// A project without git: only the folder actions.
 		{"git.fetch", plain, false},
 		{"git.pull", plain, false},
@@ -232,8 +232,8 @@ func TestGitOpsCommands(t *testing.T) {
 		{name: "open editor negative line", cmd: "worktree.open.editor", ctx: wt, args: map[string]string{"file": "/wt/a.go", "line": "-1"}, wantErr: command.ErrInvalidArgs},
 		{name: "reveal file", cmd: "worktree.reveal", ctx: wt, args: map[string]string{"file": "~/notes.md"},
 			wantReq: commandtest.Reveal{WorktreePath: "/wt", File: "/Users/me/notes.md"}},
-		{name: "open url", cmd: "view.open.url", args: map[string]string{"url": "https://x.test/a"}, wantReq: commandtest.OpenUrl{URL: "https://x.test/a"}},
-		{name: "open url missing", cmd: "view.open.url", wantErr: command.ErrInvalidArgs},
+		{name: "open url", cmd: "url.open", args: map[string]string{"url": "https://x.test/a"}, wantReq: commandtest.OpenUrl{URL: "https://x.test/a"}},
+		{name: "open url missing", cmd: "url.open", wantErr: command.ErrInvalidArgs},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

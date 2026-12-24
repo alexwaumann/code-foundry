@@ -37,8 +37,8 @@ func TestCloseRecordsForTheUserOnly(t *testing.T) {
 		{"the CLI's tab.close", fromCLI, "tab.close", map[string]string{"tab": "t-prs"}, []string{"t-prs"}},
 		{"a thread's tab.close", fromThread, "tab.close", map[string]string{"tab": "t-prs"}, nil},
 		{"a thread's tab by its tab", fromApp, "tab.close", map[string]string{"tab": "t-a"}, []string{"t-a"}},
-		{"thread.close", fromCLI, "thread.close", map[string]string{"id": "s-aaaa00000001"}, []string{"t-a"}},
-		{"a thread's thread.close", fromThread, "thread.close", map[string]string{"id": "s-aaaa00000001"}, nil},
+		{"tab.close --thread", fromCLI, "tab.close", map[string]string{"thread": "s-aaaa00000001"}, []string{"t-a"}},
+		{"a thread's tab.close --thread", fromThread, "tab.close", map[string]string{"thread": "s-aaaa00000001"}, nil},
 		{"the app's cmd+shift+w", fromApp, "pane.close", map[string]string{"pane": "p-left"}, []string{"t-a"}},
 		{"a thread's pane.close", fromThread, "pane.close", map[string]string{"pane": "p-left"}, nil},
 	}

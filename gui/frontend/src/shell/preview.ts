@@ -1,6 +1,6 @@
 /**
  * Preview tabs in the window: the daemon decides what a preview is, replaces it and keeps it on
- * a move, a send or a surface opened; the window only sends `tab.keep` for what the user does
+ * a move, a send or a surface opened; the window only sends `keep_tab` for what the user does
  * to it here: typing in its thread's composer, a double click on its tab, "Keep open" in the
  * thread's menu. Reading (focus, scroll, find, selecting text, the info toggle) keeps nothing.
  */
@@ -8,7 +8,7 @@ import { useEffect, useRef } from "react";
 import { threadDraftKey } from "@/lib/threadDraft";
 import { useDraft } from "@/stores/compose";
 import { useLayoutStore, type LayoutState } from "@/stores/layout";
-import { runLayoutCommand } from "./commands";
+import { runLayoutOp } from "./commands";
 
 /** The id of thread's tab when that tab is a preview, else "" (a thread has one tab in the layout). */
 export function previewTabOf(s: Pick<LayoutState, "tabs">, threadId: string): string {
@@ -22,10 +22,10 @@ export function usePreviewTabOf(threadId: string): string {
   return useLayoutStore((s) => previewTabOf(s, threadId));
 }
 
-/** Keeps a tab through tab.keep when it is a preview now; anything else is left alone (no call). */
+/** Keeps a tab when it is a preview now; anything else is left alone (no call). */
 export async function keepPreviewTab(tabId: string): Promise<void> {
   if (!useLayoutStore.getState().tabs[tabId]?.preview) return;
-  await runLayoutCommand("tab.keep", { tab: tabId });
+  await runLayoutOp("Keep open", { op: "keep_tab", tab: tabId });
 }
 
 /**

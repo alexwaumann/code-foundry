@@ -24,7 +24,7 @@ const cmd = (name: string, title: string, keybindings: string[] = []): CommandVi
 
 beforeEach(() => {
   resetDaemon();
-  useCommandsStore.setState({ commands: [cmd("ui.palette.open", "Command Palette"), cmd("view.usage", "Usage"), cmd("view.help", "Help", ["cmd+/"]), cmd("view.settings", "Settings", ["cmd+,"])] });
+  useCommandsStore.setState({ commands: [cmd("ui.palette.open", "Command Palette"), cmd("view.usage", "Usage"), cmd("help.open", "Help", ["cmd+/"]), cmd("view.settings", "Settings", ["cmd+,"])] });
   useViewsStore.setState({ settingsOpen: false, usageOpen: false, themesOpen: false, helpOpen: false });
   useUiStore.setState({ selection: { kind: "thread", id: "a" } });
   act(() => {

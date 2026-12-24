@@ -58,7 +58,7 @@ var terminalMenu = [][]menuCommand{
 
 // helpMenu is the Help menu's command items, one slice per separated group. Report an
 // Issue… (a URL, not a command) follows them below a separator. The first two open the
-// help overlay on its Guide and Keyboard shortcuts tabs: GUI view actions, not view.help
+// help overlay on its Guide and Keyboard shortcuts tabs: GUI view actions, not help.open
 // (a toggle), so picking one while the overlay shows switches its tab.
 var helpMenu = [][]menuCommand{
 	{{"Getting Started", "help.guide"}, {"Keyboard Shortcuts and Help", "help.shortcuts"}},

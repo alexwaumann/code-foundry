@@ -23,7 +23,7 @@ afterEach(() => {
 
 describe("liveArgOf", () => {
   it.each([
-    ["space.switch", "space"],
+    ["space.focus", "space"],
     ["theme.delete", "theme"],
     ["space.remove", undefined],
   ])("%s", (name, want) => {
@@ -41,7 +41,7 @@ describe("Switch Space's choices", () => {
       ],
       "sp-b",
     );
-    expect(liveChoices("space.switch", "space")).toEqual([
+    expect(liveChoices("space.focus", "space")).toEqual([
       { value: "sp-a", label: "Main", hint: "1" },
       { value: "sp-c", label: "Quiet", hint: "3" },
     ]);
@@ -53,7 +53,7 @@ describe("Switch Space's choices", () => {
       ["sp-b", "Work"],
       ["sp-c", "Work"],
     ]);
-    expect(liveChoices("space.switch", "space")?.map((c) => c.value)).toEqual(["sp-b", "sp-c"]);
+    expect(liveChoices("space.focus", "space")?.map((c) => c.value)).toEqual(["sp-b", "sp-c"]);
   });
 
   it("only for its own arg", async () => {
@@ -61,7 +61,7 @@ describe("Switch Space's choices", () => {
       ["sp-a", "Main"],
       ["sp-b", "Two"],
     ]);
-    expect(liveChoices("space.switch", "index")).toBeNull();
+    expect(liveChoices("space.focus", "index")).toBeNull();
     expect(liveChoices("space.remove", "space")).toBeNull();
   });
 });
@@ -78,14 +78,14 @@ describe("Delete Theme's choices", () => {
 
 describe("hasLiveChoices", () => {
   it("false with one space, true with two; true before the layout has loaded", async () => {
-    expect(hasLiveChoices("space.switch")).toBe(true);
+    expect(hasLiveChoices("space.focus")).toBe(true);
     await seedSpaces([["sp-a", "Main"]]);
-    expect(hasLiveChoices("space.switch")).toBe(false);
+    expect(hasLiveChoices("space.focus")).toBe(false);
     await seedSpaces([
       ["sp-a", "Main"],
       ["sp-b", "Two"],
     ]);
-    expect(hasLiveChoices("space.switch")).toBe(true);
+    expect(hasLiveChoices("space.focus")).toBe(true);
   });
 
   it("false with no theme of the user's, true with one", () => {

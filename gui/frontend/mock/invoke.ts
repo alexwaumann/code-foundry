@@ -279,6 +279,14 @@ function parseValue(spec: ArgDef, v: string): string {
   }
 }
 
+/** resolve.go activeWord: the active thread's id, as the value of an arg that holds a thread's id. */
+const ACTIVE_WORD = "active";
+
+function activeThread(command: string, ctx: UiContext | undefined): string {
+  if (!ctx?.activeThreadId) throw new CommandError("invalid", `${command}: no thread is active: name one`);
+  return ctx.activeThreadId;
+}
+
 /**
  * parseArgs: raw checked against specs, with defaults applied, and ctx with the explicit
  * context-bound args laid over. An empty string counts as absent. Required args are
@@ -294,7 +302,7 @@ export function parseArgs(command: string, specs: ArgDef[], declared: DeclaredCo
   let eff = ctx;
   for (const s of specs) if (raw[s.name] === "") blank.add(s.name);
   for (const s of specs) {
-    const v = raw[s.name];
+    const v = declared?.args?.[s.name]?.id === "thread" && raw[s.name] === ACTIVE_WORD ? activeThread(command, ctx) : raw[s.name];
     if (v === undefined || v === "") continue;
     try {
       values[s.name] = declared?.args?.[s.name]?.context === "pr" ? normalizePullRequestRef(v) : parseValue(s, v);
@@ -355,10 +363,12 @@ export interface IdSources {
   ref(kind: IdKind): ((ref: string) => string) | undefined;
 }
 
-/** needsResolve: v may be a suffix (long enough, and not a full id with the kind's prefix). */
+/** whole: v has one of the kind's prefixes, and so is a full id. */
+const whole = (kind: IdKind, v: string): boolean => ID_KINDS[kind].prefixes.some((p) => v.startsWith(p));
+
+/** needsResolve: v may be a suffix (long enough, and not a full id with one of the kind's prefixes). */
 function needsResolve(kind: IdKind, v: string): boolean {
-  const k = ID_KINDS[kind];
-  return k.prefix !== "" && Buffer.byteLength(v) >= MIN_ID_SUFFIX && !v.startsWith(k.prefix);
+  return ID_KINDS[kind].prefixes.length > 0 && Buffer.byteLength(v) >= MIN_ID_SUFFIX && !whole(kind, v);
 }
 
 /** ResolveID: the id itself when listed, else the one id ending in ref. */
@@ -446,8 +456,7 @@ export function shortIdHint(specs: ArgDef[], declared: DeclaredCommand | undefin
     const kind = declared?.args?.[s.name]?.id as IdKind | undefined;
     const v = args.values[s.name] ?? "";
     if (!kind) continue;
-    const prefix = ID_KINDS[kind].prefix;
-    if (prefix === "" || !args.given.has(s.name) || v === "" || Buffer.byteLength(v) >= MIN_ID_SUFFIX || v.startsWith(prefix)) continue;
+    if (ID_KINDS[kind].prefixes.length === 0 || !args.given.has(s.name) || v === "" || Buffer.byteLength(v) >= MIN_ID_SUFFIX || whole(kind, v)) continue;
     return ` (an id suffix needs at least ${String(MIN_ID_SUFFIX)} characters)`;
   }
   return "";

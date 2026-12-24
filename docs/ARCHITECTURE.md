@@ -175,6 +175,9 @@ What both have in common:
 
 - `src/api` maps the generated types to view models. Nothing else imports the generated types, so a
   change in `proto/` stops there.
+- The arguments that the frontend gives a built-in command are checked as it compiles, against the
+  names the command declares (`src/api/commandCall.ts`, over the generated `commandArgs.ts`): a
+  renamed argument would otherwise be sent under its old name, which the daemon refuses.
 - One event stream feeds the frontend's stores. Beside it, only what is on screen holds a stream:
   one for each visible thread, one for each visible terminal, one for a page that watches. Each
   costs the daemon work, and threads in the background must cost the window nothing.

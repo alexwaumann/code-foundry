@@ -61,7 +61,7 @@ Workspace and Linked PRs surfaces, `components/pr/tones.ts`, the settings editor
 | **tone** | `neutral` (default) · `muted` · `attention` · `error` · `ok` | amber = needs you, red = error. `ok` (emerald) is honoured only in pills and status glyphs, as MCP "Connected" and PR checks already do; on text, borders and buttons it renders neutral. Colours: `pr/tones.ts` `toneText`/`toneBadge`, MCP `PILL`/`DOT`; tokens `--amber`, `--red`, `--emerald`, `--muted-fg` in both schemes. |
 | **status** | `ok` · `failed` · `attention` · `running` · `pending` · `skipped` · `off` | Host maps to look. Dot style (rows, default): emerald / red / amber dot, `LoaderCircle` spin, muted/60 dot, hollow ring, hollow ring. Icon style (chips, step lists): `CircleCheck` emerald, `CircleX` red, `TriangleAlert` amber, `LoaderCircle` spin muted, `CircleDashed` muted, `CircleSlash` muted, `Ban` muted. |
 | **glyph** | `{status}` or `{icon, tone}` | `icon` is a kebab lucide name from a host allowlist (~60: workflow, key-round, git-pull-request, external-link, refresh-cw, square, rotate-ccw, send, copy, log-in, log-out, server, database, clock, timer, hourglass, shield-check, …); unknown names render `Circle`. No custom SVG (iframe tier). |
-| **inline** | `{text}` or `{spans: [{text \| time, tone, mono, strong, url}]}` | Used where content may mix tones, links or ticking times: header trailing/subline, row line2/trailing/title_meta, pair values, chip meta, text, notice body. Plain `string` everywhere else (labels, titles). A span with `url` is a link (http/https only), opened by the host (`view.open.url`). |
+| **inline** | `{text}` or `{spans: [{text \| time, tone, mono, strong, url}]}` | Used where content may mix tones, links or ticking times: header trailing/subline, row line2/trailing/title_meta, pair values, chip meta, text, notice body. Plain `string` everywhere else (labels, titles). A span with `url` is a link (http/https only), opened by the host (`url.open`). |
 | **time** | `{at: timestamp, style: relative \| elapsed \| countdown}` | Host formats on a shared 1 s clock in its own tiny component (as `CheckedText` in MCP), so only the span re-renders. `relative`: "12s ago" / "in 3 days"; `elapsed`: "4m 12s" counting up from `at`; `countdown`: "9:41" then "expired". Static durations ("took 1m 40s") are plain text from the plugin. |
 | **pill** | `{label, tone}` | MCP pill: `rounded-full px-1.5 text-[10.5px] leading-4 font-medium`, tinted bg 15% + tone text; neutral = `bg-muted text-muted-foreground`. Never shrinks; neighbours truncate first. |
 | **action** | one of `event` (id + opaque `data` ≤ 1 KB) · `command {name, args}` · `open_url` · `copy` | `command`: the plugin's own `plugin.<name>.*` commands plus host commands its manifest is granted; invoked through `CommandService.Invoke` with the panel's context, so `Confirm` dialogs and command result toasts come free. `open_url` and `copy` never reach the plugin (no pending state). |
@@ -109,7 +109,7 @@ Need column: **all** = every tool-panel UI needs it; **J** = Jenkins only; **A**
 |---|---|---|---|---|
 | 0 | header | all | v1 | MCP/Workspace `Header` pattern (extract a shared `SurfaceHeader`) |
 | 1 | text | all | v1 | `<p>`/`<span>` + `thread/CodeActions` `CopyButton` |
-| 2 | markdown | all | v1 | `pr/Markdown` (raw HTML as text; links via `view.open.url`) |
+| 2 | markdown | all | v1 | `pr/Markdown` (raw HTML as text; links via `url.open`) |
 | 3 | pairs | all | v1 | `<dl>` grid like `thread/rows.tsx` question detail |
 | 4 | list | all | v1 | MCP card header row + `workspace` member rows; `pr/VirtualStack` over 40 rows |
 | 5 | chips | J | v1 | new; tones from `pr/tones.ts`, icons lucide |
@@ -453,7 +453,7 @@ message ViewAction {
   oneof kind {
     string event = 1;              // sent to the plugin as a surface event
     ViewCommand command = 2;       // CommandService.Invoke with the panel's context
-    string open_url = 3;           // host: view.open.url
+    string open_url = 3;           // host: url.open
     string copy = 4;               // host: clipboard, ≤ 64 KB
   }
   string data = 5;                 // event only: echoed back verbatim, ≤ 1 KB

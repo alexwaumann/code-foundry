@@ -104,7 +104,7 @@ export function PaneGrid() {
   const commit = (d: GutterDrag, sizes: number[]) => {
     const next = { split: d.split, sizes };
     setSent(next);
-    void inOrder(() => runLayoutCommand("pane.resize", { split: next.split, sizes: sizesArg(next.sizes) }))
+    void inOrder(() => runLayoutCommand("pane.resize", { pane: next.split, size: sizesArg(next.sizes) }))
       .then((res) => (res ? afterRev(res.revision) : undefined))
       .finally(() => {
         setSent((cur) => (cur === next ? null : cur));

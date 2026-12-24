@@ -1,12 +1,16 @@
 /**
- * How the shell runs the layout verbs (internal/command commands_tab.go, commands_pane.go,
- * commands_thread_open.go): every user action in the pane grid is one of them, invoked with the
+ * How the shell runs the layout verbs (internal/command commands_tab.go,
+ * commands_tab_close.go, commands_pane.go, commands_thread_open.go): every user action in the pane grid is one of them, invoked with the
  * window's context, as a key or the palette would. They answer Go's LayoutChange JSON (thread.open
  * what a navigation does); the response has the layout's `revision`, which the optimistic focus of
  * stores/layout.ts waits for.
  */
+import type { KnownArgs } from "@/api/commandCall";
+import type { LayoutOpView } from "@/api/layout";
+import { errorMessage } from "@/api/stream";
+import { notify } from "@/lib/notify";
 import { runCommandForResult } from "@/stores/commands";
-import { focusPane, focusTab, useLayoutStore } from "@/stores/layout";
+import { applyLayout, focusPane, focusTab, useLayoutStore } from "@/stores/layout";
 
 /** A layout verb's result: the commit's revision and what the op said. */
 export interface LayoutCommandResult {
@@ -37,9 +41,19 @@ export function layoutResultOf(json: string): LayoutCommandResult | null {
  * Runs a layout verb quietly (the window shows the change; a failure is toasted). Resolves its
  * result, or null when it failed or was declined.
  */
+export async function runLayoutCommand<N extends string, A extends Record<string, string>>(name: N, args?: A & KnownArgs<N, A>): Promise<LayoutCommandResult | null>;
 export async function runLayoutCommand(name: string, args: Record<string, string> = {}): Promise<LayoutCommandResult | null> {
   const res = await runCommandForResult(name, args, { quiet: true });
   return res ? (layoutResultOf(res.resultJson) ?? { revision: res.layoutRevision ?? 0, changed: res.layoutRevision !== undefined }) : null;
+}
+
+/** Runs an op that is no command, for what only this window's user does. A failure is toasted under title. */
+export async function runLayoutOp(title: string, op: LayoutOpView): Promise<void> {
+  try {
+    await applyLayout(op);
+  } catch (err) {
+    notify({ level: "error", title: `${title} failed`, description: errorMessage(err) });
+  }
 }
 
 /** Focuses a pane now (optimistic) through pane.focus. */

@@ -3,6 +3,7 @@ package command_test
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -28,11 +29,16 @@ func tabIDs(st *core.State, pane string) []string {
 	return out
 }
 
-// tab.close-others keeps one tab of its pane and closes the rest: the focused tab by default,
+// tab.close --others keeps one tab of its pane and closes the rest: the focused tab by default,
 // or the one named; a thread's tab among them closes the thread with its linked tabs
 // remembered; a terminal among them asks first (unless it is put away with its thread); only
 // the user's close is recorded.
 func TestCloseOtherTabs(t *testing.T) {
+	others := func(args map[string]string) map[string]string {
+		out := map[string]string{"others": "true"}
+		maps.Copy(out, args)
+		return out
+	}
 	keyed := func(tb *core.Tab) *core.Tab {
 		_, tb.Key, _ = core.Identify(tb)
 		return tb
@@ -86,7 +92,7 @@ func TestCloseOtherTabs(t *testing.T) {
 			p.Tabs = append(p.Tabs, tt.extra...)
 			f.store.Put(st)
 			before := f.store.Snapshot().Rev
-			res, err := f.run(t, tt.uctx, "tab.close-others", tt.args)
+			res, err := f.run(t, tt.uctx, "tab.close", others(tt.args))
 			if tt.code != 0 || tt.refused {
 				if (tt.refused && !errors.Is(err, command.ErrInvalidArgs)) || (!tt.refused && connect.CodeOf(err) != tt.code) {
 					t.Fatalf("err %v, want %v", err, tt.code)
@@ -104,7 +110,7 @@ func TestCloseOtherTabs(t *testing.T) {
 				if f.store.Snapshot().Rev != before {
 					t.Fatal("a call waiting on its confirmation changed the layout")
 				}
-				if _, err := f.run(t, tt.uctx, "tab.close-others", tt.args, command.Confirmed(true)); err != nil {
+				if _, err := f.run(t, tt.uctx, "tab.close", others(tt.args), command.Confirmed(true)); err != nil {
 					t.Fatal(err)
 				}
 				if got := tabIDs(f.state(), "p-left"); !slices.Equal(got, []string{tt.args["tab"]}) {
@@ -136,7 +142,7 @@ func TestCloseOtherTabs(t *testing.T) {
 // the user's focus does not move.
 func TestCloseOtherTabsFocus(t *testing.T) {
 	f := newLayoutFixture(t)
-	f.must(t, fromApp, "tab.close-others", map[string]string{"tab": "t-prs"})
+	f.must(t, fromApp, "tab.close", map[string]string{"others": "true", "tab": "t-prs"})
 	if got := f.focus(); got != "sp-main/p-left/t-prs" {
 		t.Errorf("app: focus %s", got)
 	}
@@ -145,13 +151,13 @@ func TestCloseOtherTabsFocus(t *testing.T) {
 	st := seeded()
 	st.Space("sp-main").Focus = "p-right"
 	f.store.Put(st)
-	f.must(t, fromThread, "tab.close-others", map[string]string{"tab": "t-a"})
+	f.must(t, fromThread, "tab.close", map[string]string{"others": "true", "tab": "t-a"})
 	if got := f.focus(); got != "sp-main/p-right/t-diff" || !slices.Equal(tabIDs(f.state(), "p-left"), []string{"t-a"}) {
 		t.Errorf("thread: focus %s", got)
 	}
 }
 
-// One tab.reopen brings back every tab close-others closed, in its old place, though there
+// One tab.reopen brings back every tab --others closed, in its old place, though there
 // are more of them than the reopen history keeps entries.
 func TestCloseOtherTabsReopen(t *testing.T) {
 	dir := t.TempDir()
@@ -168,9 +174,9 @@ func TestCloseOtherTabsReopen(t *testing.T) {
 	}
 	f.store.Put(st)
 	want := tabIDs(f.state(), "p-left")
-	f.must(t, fromCLI, "tab.close-others", map[string]string{"tab": "t-prs"})
+	f.must(t, fromCLI, "tab.close", map[string]string{"others": "true", "tab": "t-prs"})
 	if got := tabIDs(f.state(), "p-left"); !slices.Equal(got, []string{"t-prs"}) {
-		t.Fatalf("p-left %v after close-others", got)
+		t.Fatalf("p-left %v after --others", got)
 	}
 	f.must(t, fromCLI, "tab.reopen", nil)
 	got := tabIDs(f.state(), "p-left")
@@ -183,5 +189,62 @@ func TestCloseOtherTabsReopen(t *testing.T) {
 	}
 	if f.focus() != "sp-main/p-left/"+got[0] {
 		t.Errorf("focus %s, want the old active tab, the thread's", f.focus())
+	}
+}
+
+// Several tabs close one after the other, each with an entry of its own in the history. A linked
+// tab that went with its thread is not closed again, and a terminal among them asks first.
+func TestCloseSeveralTabs(t *testing.T) {
+	f := newLayoutFixture(t)
+	res := f.must(t, fromCLI, "tab.close", map[string]string{"tab": "t-a,t-diff,t-prs"})
+	if want := "closed tab t-a; 1 linked tab of its thread remembered\nclosed tab t-prs"; res.Message != want {
+		t.Errorf("message %q, want %q", res.Message, want)
+	}
+	if st := f.state(); len(st.Space("sp-main").Closed) != 2 || paneOfTab(st, "t-diff") != "" {
+		t.Errorf("history %d, want 2", len(st.Space("sp-main").Closed))
+	}
+
+	f = newLayoutFixture(t)
+	st := seeded()
+	_, p := st.FindPane("p-left")
+	p.Tabs = append(p.Tabs, &core.Tab{ID: "t-t1", Kind: "terminal", Key: "terminal:x", Params: map[string]string{"terminal": "x"}})
+	f.store.Put(st)
+	_, err := f.run(t, fromCLI, "tab.close", map[string]string{"tab": "t-prs,t-t1"})
+	if ce, ok := errors.AsType[*command.ConfirmError](err); !ok || ce.Message != "Close 2 tabs? 1 terminal ends." {
+		t.Errorf("err %v, want the question", err)
+	}
+	// One terminal that is named closes at once, as before.
+	f.must(t, fromCLI, "tab.close", map[string]string{"tab": "t-t1"})
+}
+
+func TestCloseRefusals(t *testing.T) {
+	for _, tt := range []struct {
+		name string
+		args map[string]string
+		code connect.Code // 0: invalid arguments
+	}{
+		{"one of them unknown: none closes", map[string]string{"tab": "t-prs,t-nope"}, connect.CodeNotFound},
+		{"tabs and a thread", map[string]string{"tab": "t-prs", "thread": "s-aaaa00000001"}, 0},
+		{"a thread and --others", map[string]string{"others": "true", "thread": "s-aaaa00000001"}, 0},
+		{"--others of two", map[string]string{"others": "true", "tab": "t-prs,t-a"}, 0},
+		{"no thread is active", map[string]string{"thread": "active"}, 0},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			f := newLayoutFixture(t)
+			before := f.store.Snapshot().Rev
+			_, err := f.run(t, fromCLI, "tab.close", tt.args)
+			if tt.code == 0 && !errors.Is(err, command.ErrInvalidArgs) || tt.code != 0 && connect.CodeOf(err) != tt.code {
+				t.Errorf("err %v, want %v", err, tt.code)
+			}
+			if f.store.Snapshot().Rev != before {
+				t.Error("a refused call changed the layout")
+			}
+		})
+	}
+	// In a thread, `active` is the thread itself, which it may close.
+	f := newLayoutFixture(t)
+	f.must(t, command.Context{Origin: command.OriginCLI, ActiveThreadID: "s-aaaa00000001"}, "tab.close", map[string]string{"thread": "active"})
+	if paneOfTab(f.state(), "t-a") != "" {
+		t.Error("the thread's tab is still open")
 	}
 }
