@@ -1,7 +1,6 @@
 import { Code, ConnectError } from "@connectrpc/connect";
 import { ProjectService, RepositoryVisibility, type GitHubRepository } from "@/gen/codefoundry/v1/project_pb";
 import { daemon, type DaemonConnection } from "./endpoint";
-import { orOutdatedDaemon } from "./errors";
 import { toProjectView, type ProjectView } from "./project";
 
 /**
@@ -91,12 +90,8 @@ export function toGitHubRepoView(r: GitHubRepository): GitHubRepoView {
 /** Searches github.com (first 20, best match first). */
 export async function searchGitHub(query: string, conn: DaemonConnection = daemon, signal?: AbortSignal): Promise<GitHubRepoView[]> {
   const c = await conn.client(ProjectService);
-  try {
-    const res = await c.searchGitHub({ query }, { signal });
-    return res.repositories.map(toGitHubRepoView);
-  } catch (err) {
-    throw orOutdatedDaemon(err);
-  }
+  const res = await c.searchGitHub({ query }, { signal });
+  return res.repositories.map(toGitHubRepoView);
 }
 
 /** One github.com repository; null when it does not exist or the viewer cannot see it. */
@@ -107,7 +102,7 @@ export async function lookupGitHub(owner: string, name: string, conn: DaemonConn
     return res.repository ? toGitHubRepoView(res.repository) : null;
   } catch (err) {
     if (err instanceof ConnectError && err.code === Code.NotFound) return null;
-    throw orOutdatedDaemon(err);
+    throw err;
   }
 }
 
@@ -130,17 +125,13 @@ export async function cloneRepo(
   signal?: AbortSignal,
 ): Promise<ProjectView> {
   const c = await conn.client(ProjectService);
-  try {
-    let project: ProjectView | null = null;
-    for await (const ev of c.clone({ owner, name }, { signal })) {
-      if (ev.event.case === "progress") onProgress({ line: ev.event.value.line, transient: ev.event.value.transient });
-      else if (ev.event.case === "project") project = toProjectView(ev.event.value);
-    }
-    if (!project) throw new Error("the clone ended without a project");
-    return project;
-  } catch (err) {
-    throw orOutdatedDaemon(err);
+  let project: ProjectView | null = null;
+  for await (const ev of c.clone({ owner, name }, { signal })) {
+    if (ev.event.case === "progress") onProgress({ line: ev.event.value.line, transient: ev.event.value.transient });
+    else if (ev.event.case === "project") project = toProjectView(ev.event.value);
   }
+  if (!project) throw new Error("the clone ended without a project");
+  return project;
 }
 
 /** Appends a progress line to a transcript: a transient last line is replaced. */

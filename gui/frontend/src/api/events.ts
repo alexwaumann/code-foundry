@@ -167,7 +167,7 @@ function newClientId(): string {
  * the open stream reported something else. Calls run one at a time and each reads the
  * state when it runs, so the last word is always the current state, and a call that
  * finds nothing changed sends nothing. Failures are dropped: before the stream has
- * joined (watchEvents calls this again on its first message), with an older daemon, or
+ * joined (watchEvents calls this again on its first message), or
  * once the stream is gone (the next connect sends the state in its request).
  */
 export function reportClientState(): Promise<void> {

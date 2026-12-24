@@ -6,7 +6,6 @@
  */
 import { create } from "zustand";
 import { useShallow } from "zustand/react/shallow";
-import { isOutdatedDaemon } from "@/api/errors";
 import { getMemory, type MemoryEntryView, type MemoryEventView, type MemorySnapshotView } from "@/api/memory";
 import { errorMessage } from "@/api/stream";
 import { memoryBy, type MemoryBy } from "@/lib/memory";
@@ -17,11 +16,9 @@ interface MemoryState {
   snapshot: MemorySnapshotView | null;
   /** Why the page's Get failed, while no snapshot came; "" otherwise. */
   loadError: string;
-  /** The daemon predates MemoryService. */
-  outdated: boolean;
 }
 
-export const useMemoryStore = create<MemoryState>()(() => ({ snapshot: null, loadError: "", outdated: false }));
+export const useMemoryStore = create<MemoryState>()(() => ({ snapshot: null, loadError: "" }));
 
 /** Events applied so far: a Get that started before one does not overwrite it. */
 let eventSeq = 0;
@@ -29,7 +26,7 @@ let eventSeq = 0;
 /** The memory event source's handler (stores/events.ts). */
 export function applyMemoryEvent(ev: MemoryEventView): void {
   eventSeq++;
-  useMemoryStore.setState({ snapshot: ev.snapshot, loadError: "", outdated: false });
+  useMemoryStore.setState({ snapshot: ev.snapshot, loadError: "" });
 }
 
 /** Get, replaceable in tests. */
@@ -40,11 +37,10 @@ export async function loadMemory(get: GetMemoryFn = getMemory): Promise<void> {
   const seq = eventSeq;
   try {
     const snapshot = await get();
-    if (seq === eventSeq) useMemoryStore.setState({ snapshot, loadError: "", outdated: false });
+    if (seq === eventSeq) useMemoryStore.setState({ snapshot, loadError: "" });
   } catch (err) {
     if (seq !== eventSeq) return;
-    if (isOutdatedDaemon(err)) useMemoryStore.setState({ outdated: true, loadError: "" });
-    else if (useMemoryStore.getState().snapshot === null) useMemoryStore.setState({ loadError: errorMessage(err) });
+    if (useMemoryStore.getState().snapshot === null) useMemoryStore.setState({ loadError: errorMessage(err) });
   }
 }
 
@@ -70,9 +66,9 @@ export function useMemoryCaps(): { maxEntries: number; maxBytes: number; maxEntr
   return useMemoryStore(useShallow((s) => ({ maxEntries: s.snapshot?.maxEntries ?? 0, maxBytes: s.snapshot?.maxBytes ?? 0, maxEntryChars: s.snapshot?.maxEntryChars ?? 0 })));
 }
 
-/** loading (nothing yet), ready, error (the Get failed, no snapshot) or outdated (no MemoryService). */
-export function useMemoryStatus(): "loading" | "ready" | "error" | "outdated" {
-  return useMemoryStore((s) => (s.snapshot ? "ready" : s.outdated ? "outdated" : s.loadError ? "error" : "loading"));
+/** loading (nothing yet), ready or error (the Get failed, no snapshot). */
+export function useMemoryStatus(): "loading" | "ready" | "error" {
+  return useMemoryStore((s) => (s.snapshot ? "ready" : s.loadError ? "error" : "loading"));
 }
 
 /** Who remembered an entry, by the thread's id: its current name, or the recorded one once removed. */
@@ -89,5 +85,5 @@ export function useMemoryBy(file: string): MemoryBy | null {
 /** Test helper: forgets everything. */
 export function resetMemory(): void {
   eventSeq = 0;
-  useMemoryStore.setState({ snapshot: null, loadError: "", outdated: false });
+  useMemoryStore.setState({ snapshot: null, loadError: "" });
 }

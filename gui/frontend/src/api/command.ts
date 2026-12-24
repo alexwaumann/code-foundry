@@ -11,7 +11,6 @@ import {
   type UiContext,
 } from "@/gen/codefoundry/v1/command_pb";
 import { daemon, type DaemonConnection } from "./endpoint";
-import { isNotFound } from "./errors";
 
 export type ArgTypeView = "string" | "bool" | "int" | "enum" | "path";
 
@@ -159,11 +158,6 @@ export function confirmationOf(err: unknown): ConfirmationView | null {
   if (d.confirmLabel) view.confirmLabel = d.confirmLabel;
   if (d.tone === "success") view.tone = "success";
   return view;
-}
-
-/** Invoke failed because the daemon has no such command (an older daemon): NotFound. */
-export function isUnknownCommand(err: unknown): boolean {
-  return isNotFound(err);
 }
 
 export function toUiContext(ctx: UiContextView): UiContext {

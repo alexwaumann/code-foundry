@@ -9,7 +9,6 @@
  * version to version (carryPinBasis) and kept in localStorage, so it survives a relaunch
  * and every window computes the same.
  */
-import { isOutdatedDaemon } from "@/api/errors";
 import { isUnreachable } from "@/api/stream";
 import { publishThemeReports, type ThemeReportView } from "@/api/ui";
 import { subscribeUserThemes, userThemes, type Theme } from "@/themes";
@@ -64,7 +63,7 @@ export function startThemeReports(
     if (batch.length === 0) return;
     publish(batch).catch((err: unknown) => {
       // The next connect sends every report again.
-      if (!isUnreachable(err) && !isOutdatedDaemon(err)) console.warn("theme report publish", err);
+      if (!isUnreachable(err)) console.warn("theme report publish", err);
     });
   };
   const schedule = () => {

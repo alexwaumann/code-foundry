@@ -30,7 +30,7 @@ export function loadBuiltinCommands(list: BuiltinCommandsFn = builtinSlashComman
       // An empty answer is a daemon that could not read them: keep what loaded before.
       if (next.length > 0) useBuiltinCommandsStore.setState((s) => ({ commands: shareCommands(s.commands, next) }));
     } catch {
-      // An older daemon, or one that is away: the composer offers the skills alone.
+      // A daemon without the call (v0.29.0), or one that is away: the composer offers the skills alone.
     } finally {
       inFlight = null;
     }

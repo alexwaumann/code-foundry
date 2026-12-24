@@ -184,10 +184,6 @@ export function RememberedSection() {
       )}
       {status === "loading" ? (
         <p className="px-4 py-3 text-caption">Loading…</p>
-      ) : status === "outdated" ? (
-        <p className="px-4 py-3 text-caption" data-testid="memory-outdated">
-          The daemon is older than this window and cannot show the memory. Restart it to see this page.
-        </p>
       ) : status === "error" ? (
         <p className="px-4 py-3 text-caption break-words text-cf-error-text" role="alert" data-testid="memory-load-error">
           Cannot read the memory: {loadError}

@@ -51,8 +51,7 @@ function binaryWire(): boolean {
 
 /**
  * Unary calls over fetch and every stream over the tunnel: a fetch stream would hold one of
- * WebKit's six connections per origin. There is no fallback to fetch, so a daemon from before the
- * tunnel has to be restarted: stores/update.ts says so.
+ * WebKit's six connections per origin. There is no fallback to fetch.
  */
 function daemonTransport(ep: DaemonEndpoint): Transport {
   const auth: Interceptor = (next) => (req) => {

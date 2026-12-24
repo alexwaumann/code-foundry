@@ -163,7 +163,7 @@ type PageAccess struct {
 	// This trusted page opts in to the self-contained view SDK.
 	ArtifactSdk bool `protobuf:"varint,11,opt,name=artifact_sdk,json=artifactSdk,proto3" json:"artifact_sdk,omitempty"`
 	// The preview server can deliver this ordinary trusted page directly
-	// after rechecking document_id. Absent on older daemons.
+	// after rechecking document_id. v0.29.0 does not send it.
 	DirectPreview bool `protobuf:"varint,12,opt,name=direct_preview,json=directPreview,proto3" json:"direct_preview,omitempty"`
 	// What page.trust.set needs to change the trust: it names the decision the
 	// user saw, not the file's content. Empty when the page cannot be trusted.
@@ -369,7 +369,7 @@ type GetPageResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Page  *PageAccess            `protobuf:"bytes,1,opt,name=page,proto3" json:"page,omitempty"`
 	// Exact entry bytes, present only for a matching document_id. A host
-	// requesting them must fail closed if an older daemon omits the field.
+	// requesting them must fail closed without the field: v0.29.0 does not send it.
 	ArtifactHtml  []byte `protobuf:"bytes,2,opt,name=artifact_html,json=artifactHtml,proto3,oneof" json:"artifact_html,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

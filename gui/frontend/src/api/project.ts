@@ -7,7 +7,6 @@ import {
   type Worktree,
 } from "@/gen/codefoundry/v1/project_pb";
 import { daemon, type DaemonConnection } from "./endpoint";
-import { orOutdatedDaemon } from "./errors";
 import { ms } from "./timestamp";
 
 export interface GitStatusView {
@@ -198,17 +197,12 @@ export interface RefsView {
 }
 
 /**
- * Refs a new worktree can be based on (ProjectService.ListRefs). A daemon older than the
- * RPC fails with OutdatedDaemonError.
+ * Refs a new worktree can be based on (ProjectService.ListRefs).
  */
 export async function listRefs(projectId: string, conn: DaemonConnection = daemon, signal?: AbortSignal): Promise<RefsView> {
   const c = await conn.client(ProjectService);
-  try {
-    const res = await c.listRefs({ projectId }, { signal });
-    return { refs: [...res.refs], defaultRef: res.defaultRef, branches: [...res.branches], defaultBranch: res.defaultBranch };
-  } catch (err) {
-    throw orOutdatedDaemon(err);
-  }
+  const res = await c.listRefs({ projectId }, { signal });
+  return { refs: [...res.refs], defaultRef: res.defaultRef, branches: [...res.branches], defaultBranch: res.defaultBranch };
 }
 
 /** Why a cleanup removes a worktree, in a few words (the dialog's right column). */

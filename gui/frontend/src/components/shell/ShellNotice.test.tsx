@@ -5,11 +5,11 @@ import { LayoutSchema } from "@/gen/codefoundry/v1/layout_pb";
 import { toLayoutView, type LayoutView } from "@/api/layout";
 import { applyLayoutEvent, resetLayout, useLayoutStore } from "@/stores/layout";
 import { layoutOf, pane, space, tab } from "@/test/shellLayout";
-import { resetLayoutService, useLayoutServiceStore } from "@/shell/layoutService";
-import { NEWER_LAYOUT_TEXT, NewerLayoutLine, ShellNotice } from "./ShellNotice";
+import { useHealthStore } from "@/stores/health";
+import { LAYOUT_OVERDUE_MS, NEWER_LAYOUT_TEXT, NewerLayoutLine, ShellNotice } from "./ShellNotice";
 
-const restarts = vi.fn(() => Promise.resolve());
-vi.mock("@/shell/layoutService", async (orig) => ({ ...(await orig<typeof import("@/shell/layoutService")>()), restartOldDaemon: () => restarts() }));
+const runCommand = vi.hoisted(() => vi.fn<(name: string) => Promise<boolean>>());
+vi.mock("@/stores/commands", async (orig) => ({ ...(await orig<typeof import("@/stores/commands")>()), runCommand }));
 
 const NEWER = ['space sp-a: tab t-9 of kind "notebook"'];
 
@@ -22,35 +22,59 @@ function snapshot(l: LayoutView): void {
 afterEach(() => {
   cleanup();
   resetLayout();
-  resetLayoutService();
-  restarts.mockClear();
+  useHealthStore.setState({ status: "connecting" });
+  runCommand.mockReset();
+  vi.useRealTimers();
 });
 
 describe("the no-layout notice", () => {
-  it("waits, until the daemon says it has no layout service: then what is wrong, and Restart now", () => {
+  const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+  const health = (status: "connecting" | "ok" | "error") => {
+    act(() => {
+      useHealthStore.setState({ status });
+    });
+  };
+  const waiting = "Waiting for the daemon to send this window's layout…";
+
+  it("waits for a daemon that is starting or away, however long that takes", async () => {
+    vi.useFakeTimers();
     render(<ShellNotice />);
-    expect(screen.getByTestId("shell-notice").textContent).toBe("Waiting for the daemon to send this window's layout…");
+    await wait(10 * LAYOUT_OVERDUE_MS);
+    expect(screen.getByTestId("shell-notice").textContent).toBe(waiting);
+    // It answered for a moment: the time starts again with the next answer.
+    health("ok");
+    await wait(LAYOUT_OVERDUE_MS - 1);
+    health("error");
+    await wait(LAYOUT_OVERDUE_MS);
+    health("ok");
+    await wait(LAYOUT_OVERDUE_MS - 1);
+    expect(screen.getByTestId("shell-notice").textContent).toBe(waiting);
     expect(screen.queryByRole("button")).toBeNull();
+  });
 
-    act(() => {
-      useLayoutServiceStore.setState({ missing: true });
-    });
-    expect(screen.getByRole("heading").textContent).toBe("The running daemon is older than this window");
-    expect(screen.queryByText(/Waiting for the daemon/)).toBeNull();
+  it("says so and offers the restart once the daemon has answered for a while without sending one", async () => {
+    vi.useFakeTimers();
+    render(<ShellNotice />);
+    health("ok");
+    await wait(LAYOUT_OVERDUE_MS);
+    expect(screen.getByRole("heading").textContent).toBe("The daemon has not sent this window's layout");
+    expect(screen.queryByText(waiting)).toBeNull();
+
+    // Declined or failed (which is toasted): the button is back.
+    runCommand.mockResolvedValueOnce(false);
     fireEvent.click(screen.getByRole("button", { name: "Restart now" }));
-    expect(restarts).toHaveBeenCalledTimes(1);
-
-    // Sent: the button says so and does nothing more; a failure shows why and the button again.
-    act(() => {
-      useLayoutServiceStore.setState({ restarting: true });
-    });
-    const busy = screen.getByRole("button", { name: "Restarting…" });
-    expect(busy.hasAttribute("disabled")).toBe(true);
-    act(() => {
-      useLayoutServiceStore.setState({ restarting: false, error: "this daemon cannot restart itself" });
-    });
-    expect(screen.getByTestId("shell-old-daemon-error").textContent).toBe("this daemon cannot restart itself");
+    expect(runCommand).toHaveBeenCalledWith("app.restart");
+    expect(screen.getByRole("button", { name: "Restarting…" }).hasAttribute("disabled")).toBe(true);
+    await wait(0);
     expect(screen.getByRole("button", { name: "Restart now" }).hasAttribute("disabled")).toBe(false);
+
+    runCommand.mockResolvedValueOnce(true);
+    fireEvent.click(screen.getByRole("button", { name: "Restart now" }));
+    await wait(0);
+    expect(screen.getByRole("button", { name: "Restarting…" }).hasAttribute("disabled")).toBe(true);
+    // The daemon went away for it: waiting again.
+    health("error");
+    expect(screen.getByTestId("shell-notice").textContent).toBe(waiting);
   });
 });
 

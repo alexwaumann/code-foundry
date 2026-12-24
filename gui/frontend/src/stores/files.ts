@@ -10,15 +10,12 @@
  * - `searching` turns on when the latest request has been out longer than
  *   SEARCHING_AFTER_MS;
  * - the last answer stays cached, so asking again for the answered query within FRESH_MS
- *   (the daemon's own cache) sends nothing, and after that shows it while it refreshes;
- * - a daemon older than the RPC marks the entry outdated; nothing is asked again and the
- *   composer offers no card.
+ *   (the daemon's own cache) sends nothing, and after that shows it while it refreshes.
  *
- * A member whose search fails otherwise answers with no matches.
+ * A member whose search fails answers with no matches.
  */
 import { create } from "zustand";
 import { searchFiles, type FileSearchRequest, type FileSearchView, type SkillSourceView } from "@/api/filesystem";
-import { isOutdatedDaemon } from "@/api/errors";
 import { skillSourcesKey, type FileResults } from "@/lib/completion";
 
 export const DEBOUNCE_MS = 80;
@@ -33,8 +30,6 @@ export interface FilesEntry {
   results: readonly FileResults[];
   /** The latest request has been out longer than SEARCHING_AFTER_MS. */
   searching: boolean;
-  /** The daemon predates SearchFiles. */
-  outdated: boolean;
 }
 
 interface FilesState {
@@ -72,7 +67,7 @@ function control(key: string): Control {
   return c;
 }
 
-const EMPTY: FilesEntry = { answered: null, results: [], searching: false, outdated: false };
+const EMPTY: FilesEntry = { answered: null, results: [], searching: false };
 
 function patch(key: string, change: Partial<FilesEntry>): void {
   useFilesStore.setState((s) => ({ byKey: { ...s.byKey, [key]: { ...(s.byKey[key] ?? EMPTY), ...change } } }));
@@ -94,12 +89,6 @@ function send(key: string, sources: readonly SkillSourceView[], query: string, s
     c.appliedAt = Date.now();
     const done = seq === c.seq;
     if (done) clearTimeout(c.slow);
-    if (settled.some((r) => r.status === "rejected" && isOutdatedDaemon(r.reason))) {
-      clearTimeout(c.debounce);
-      clearTimeout(c.slow);
-      patch(key, { answered: null, results: [], searching: false, outdated: true });
-      return;
-    }
     const results = settled.map((r, i) => ({ projectId: sources[i]?.projectId ?? "", matches: r.status === "fulfilled" ? r.value.matches : [] }));
     patch(key, { answered: query, results, ...(done ? { searching: false } : {}) });
   });
@@ -112,7 +101,6 @@ function send(key: string, sources: readonly SkillSourceView[], query: string, s
  */
 export function requestFiles(sources: readonly SkillSourceView[], query: string, search: SearchFilesFn = searchFiles): void {
   const key = skillSourcesKey(sources);
-  if (useFilesStore.getState().byKey[key]?.outdated) return;
   const c = control(key);
   clearTimeout(c.debounce);
   c.debounce = undefined;

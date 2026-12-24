@@ -33,7 +33,7 @@ describe("coldCacheNote", () => {
     ["stopped at its prompt", { state: "disconnected" }, NOTE],
     ["stopped with a finished turn", { state: "disconnected", status: "attention" }, NOTE],
     ["stopped, status unknown", { state: "disconnected", status: "unknown" }, NOTE],
-    ["stopped with a busy left by an older daemon", { state: "disconnected", status: "busy" }, NOTE],
+    ["stopped with a stored busy that an older build left behind", { state: "disconnected", status: "busy" }, NOTE],
     ["stopping", { state: "closing" }, NOTE],
     ["stopped, before the expiry", { state: "disconnected", nowMs: EXPIRES - 1 }, null],
     // Starting for a message just sent is working.

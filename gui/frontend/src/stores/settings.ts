@@ -46,7 +46,7 @@ export function threadWidthOf(v: string | undefined): ThreadWidth {
 }
 
 interface SettingsState {
-  /** Null until the first snapshot (or forever against a daemon without settings). */
+  /** Null until the first snapshot. */
   snapshot: SettingsSnapshotView | null;
   schema: SettingsSchemaView | null;
   schemaError: string | null;

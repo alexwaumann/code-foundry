@@ -15,7 +15,7 @@ export interface UpdateStatusView {
   enabled: boolean;
   disabledReason: string;
   releaseRepo: string;
-  /** The channel checks follow; "stable" from a daemon that predates channels. */
+  /** The channel checks follow. */
   channel: UpdateChannel;
   checking: boolean;
   lastCheckedAt: Date | null;

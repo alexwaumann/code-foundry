@@ -1,4 +1,3 @@
-import { ConnectError, Code } from "@connectrpc/connect";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { MemorySnapshotView } from "@/api/memory";
 import { applyMemoryEvent, loadMemory, resetMemory, useMemoryStore } from "./memory";
@@ -50,10 +49,5 @@ describe("memory store", () => {
     await loadMemory(() => Promise.reject(new Error("again")));
     expect(useMemoryStore.getState()).toMatchObject({ loadError: "" });
     expect(texts()).toEqual(["a"]);
-  });
-
-  it("a daemon without MemoryService is outdated", async () => {
-    await loadMemory(() => Promise.reject(new ConnectError("no", Code.Unimplemented)));
-    expect(useMemoryStore.getState()).toMatchObject({ outdated: true, loadError: "" });
   });
 });

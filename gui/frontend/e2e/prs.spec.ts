@@ -162,9 +162,8 @@ test.describe("Pull Requests page", () => {
       return root?.t === "pane" ? root.tabs.map((t) => String(t.kind)) : [];
     };
     await expect.poll(kinds).toEqual(["thread", "prs"]);
-    // A ShowView of the page (an older daemon's) is no view any more: ignored.
+    // A ShowView of a view that this window does not have is ignored.
     await page.locator('[data-testid="shell-tab"][data-kind="thread"] [role="tab"]').click();
-    await emit({ showView: { name: "pullrequests" } });
     await emit({ showView: { name: "nope" } });
     await expect(page.locator('[data-testid="thread-pane"][data-thread-id="s-1"]')).toBeVisible();
   });

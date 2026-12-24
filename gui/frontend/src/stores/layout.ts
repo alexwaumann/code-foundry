@@ -179,7 +179,7 @@ async function resync(): Promise<void> {
   const later = held.sort((a, b) => a.rev - b.rev);
   held = [];
   if (!layout) return;
-  // Never back to an older revision: a snapshot or a fetched layout may have moved past it.
+  // Never back to an older revision: a daemon that restarted meanwhile sends a snapshot anyway.
   if (!confirmed || layout.rev > confirmed.rev) {
     confirmed = layout;
     publish();
@@ -205,15 +205,6 @@ export function applyDelta(l: LayoutView, d: LayoutDeltaView, rev: number): Layo
     // Decided when the daemon loaded the layout; only a snapshot says it.
     newer: l.newer,
   };
-}
-
-/**
- * A layout this window asked for itself while it waited for the stream's (shell/layoutService.ts):
- * applied as the snapshot it is, unless the stream has brought one as new meanwhile.
- */
-export function applyFetchedLayout(layout: LayoutView): void {
-  if (confirmed && layout.rev <= confirmed.rev) return;
-  applyLayoutEvent({ kind: "snapshot", rev: layout.rev, layout, clientId: "" });
 }
 
 /**

@@ -66,7 +66,7 @@ export interface TimelineItem {
    * Absent for one taken in at once and for other kinds.
    */
   delivery?: Delivery;
-  /** A read message's time of reading (epoch ms); absent when unknown (an older daemon's). */
+  /** A read message's time of reading (epoch ms); absent when unknown (an item stored before it was recorded). */
   readAt?: number;
   /** A text that is only the "nothing for the user" marker (lib/workerRuns isNothingNew). */
   quiet?: boolean;

@@ -532,11 +532,8 @@ export class MockLayout {
    * The mock keeps applying ops either way (the daemon's are in memory only; tested in Go).
    */
   newer: string[] = [];
-  /**
-   * Off: the mock answers like a daemon from before the shell, which has no LayoutService: every
-   * call to it is the mux's plain 404 and the event stream has no layout source (a test's).
-   */
-  serviceOff = false;
+  /** The layout is late: a stream that opens gets none until hold(false) (a test's). */
+  held = false;
 
   constructor(
     private readonly deps: {
@@ -590,6 +587,12 @@ export class MockLayout {
   setNewer(newer: string[]): void {
     this.newer = newer;
     this.deps.publish(this.snapshotEvent());
+  }
+
+  /** Holds the layout back from the streams that open, or lets it go to every open one. */
+  hold(on: boolean): void {
+    this.held = on;
+    if (!on) this.deps.publish(this.snapshotEvent());
   }
 
   /** The settings an op runs with, read now (Manager.coreOptions). */
@@ -697,7 +700,7 @@ export class MockLayout {
     this.applied = [];
     this.reports.clear();
     this.newer = [];
-    this.serviceOff = false;
+    this.held = false;
     this.commit(emptyState(), "");
   }
 

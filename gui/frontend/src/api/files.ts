@@ -1,7 +1,6 @@
 import { FilesystemService, type ReadFileResponse } from "@/gen/codefoundry/v1/filesystem_pb";
 import type { FinderSourceView } from "./filesystem";
 import { daemon, type DaemonConnection } from "./endpoint";
-import { orOutdatedDaemon } from "./errors";
 import { toPageAccessView, type PageAccessView } from "./page";
 import { PDF_MIME_TYPE } from "./threads";
 
@@ -56,9 +55,7 @@ export interface FileReadView {
 
 /**
  * How much readFile asks for: 32 MiB, so an image or a PDF up to that size comes back
- * whole. Text is capped at 1 MiB by the daemon whatever we ask, and a daemon older than the
- * larger cap clamps every read to 1 MiB, so there the File tab behaves as it did (a larger
- * image or PDF is truncated and shown as too large).
+ * whole. Text is capped at 1 MiB by the daemon whatever we ask.
  */
 export const READ_MAX_BYTES = 32 * 1024 * 1024;
 
@@ -135,32 +132,21 @@ export function toFileReadView(r: ReadFileResponse): FileReadView {
 /**
  * Reads a file under home: `path` absolute, "~/…", or relative to `baseDir` (absolute).
  * A path outside home is an InvalidArgument error; a missing path comes back `notFound`.
- * A daemon older than the RPC fails with OutdatedDaemonError.
  */
 export async function readFile(baseDir: string, path: string, conn: DaemonConnection = daemon, signal?: AbortSignal): Promise<FileReadView> {
   const c = await conn.client(FilesystemService);
-  try {
-    return toFileReadView(await c.readFile({ baseDir, path, maxBytes: BigInt(READ_MAX_BYTES) }, { signal }));
-  } catch (err) {
-    throw orOutdatedDaemon(err);
-  }
+  return toFileReadView(await c.readFile({ baseDir, path, maxBytes: BigInt(READ_MAX_BYTES) }, { signal }));
 }
 
 /**
  * Reads the end of a file, as readFile reads its start: a text file over 1 MiB comes back
  * from the first line that starts in its last MiB, with `truncatedStart` and `offset` set (the
  * log view opens on the newest lines). A smaller file, and anything that is not text, reads
- * as with readFile. A daemon older than the option reads the start: `truncated` set and
- * `truncatedStart` not, which the caller can tell apart. A daemon older than the RPC fails
- * with OutdatedDaemonError.
+ * as with readFile.
  */
 export async function readFileTail(baseDir: string, path: string, conn: DaemonConnection = daemon, signal?: AbortSignal): Promise<FileReadView> {
   const c = await conn.client(FilesystemService);
-  try {
-    return toFileReadView(await c.readFile({ baseDir, path, maxBytes: BigInt(READ_MAX_BYTES), tail: true }, { signal }));
-  } catch (err) {
-    throw orOutdatedDaemon(err);
-  }
+  return toFileReadView(await c.readFile({ baseDir, path, maxBytes: BigInt(READ_MAX_BYTES), tail: true }, { signal }));
 }
 
 /** Which version of a file a write replaces: what its read reported. */
@@ -191,19 +177,15 @@ export interface FileWriteView extends FileVersion {
  * is an answer, not an error. A refusal is an error with a message fit to show:
  * FailedPrecondition (read-only, locked, an unwritable folder), ResourceExhausted (disk
  * full), PermissionDenied (macOS privacy), InvalidArgument (over 1 MiB, a config home
- * file). A daemon older than the RPC fails with OutdatedDaemonError.
+ * file).
  */
 export async function writeFile(baseDir: string, path: string, text: string, version: FileVersion, opts: { force?: boolean; create?: boolean } = {}, conn: DaemonConnection = daemon, signal?: AbortSignal): Promise<FileWriteView> {
   const c = await conn.client(FilesystemService);
-  try {
-    const r = await c.writeFile(
-      { baseDir, path, contents: encoder.encode(text), modifiedAt: BigInt(version.modifiedAtMs ?? 0), size: BigInt(version.size), force: opts.force ?? false, create: opts.create ?? false },
-      { signal },
-    );
-    return { path: r.resolvedPath, size: Number(r.size), modifiedAtMs: r.modifiedAt > 0n ? Number(r.modifiedAt) : null, conflict: r.conflict, notFound: r.notFound };
-  } catch (err) {
-    throw orOutdatedDaemon(err);
-  }
+  const r = await c.writeFile(
+    { baseDir, path, contents: encoder.encode(text), modifiedAt: BigInt(version.modifiedAtMs ?? 0), size: BigInt(version.size), force: opts.force ?? false, create: opts.create ?? false },
+    { signal },
+  );
+  return { path: r.resolvedPath, size: Number(r.size), modifiedAtMs: r.modifiedAt > 0n ? Number(r.modifiedAt) : null, conflict: r.conflict, notFound: r.notFound };
 }
 
 /**
@@ -216,32 +198,22 @@ export type FileStamp = string;
 /** The file's stamp (FileStamp): ReadFile for one byte, so only its head is read. */
 export async function statFile(baseDir: string, path: string, conn: DaemonConnection = daemon, signal?: AbortSignal): Promise<FileStamp> {
   const c = await conn.client(FilesystemService);
-  try {
-    const r = await c.readFile({ baseDir, path, maxBytes: 1n }, { signal });
-    return r.notFound ? "" : `${String(r.size)}:${String(r.modifiedAt)}`;
-  } catch (err) {
-    throw orOutdatedDaemon(err);
-  }
+  const r = await c.readFile({ baseDir, path, maxBytes: 1n }, { signal });
+  return r.notFound ? "" : `${String(r.size)}:${String(r.modifiedAt)}`;
 }
 
 /** What is at a path, which comes back absolute: ReadFile for one byte, as statFile. */
 export async function lookAtPath(baseDir: string, path: string, signal: AbortSignal, conn: DaemonConnection = daemon): Promise<Pick<FileReadView, "path" | "isDir" | "notFound">> {
   const c = await conn.client(FilesystemService);
-  try {
-    const { resolvedPath, isDir, notFound } = await c.readFile({ baseDir, path, maxBytes: 1n }, { signal });
-    return { path: resolvedPath, isDir, notFound };
-  } catch (err) {
-    throw orOutdatedDaemon(err);
-  }
+  const { resolvedPath, isDir, notFound } = await c.readFile({ baseDir, path, maxBytes: 1n }, { signal });
+  return { path: resolvedPath, isDir, notFound };
 }
 
 /** Where the HTML preview loads a file from (FilesystemService.PreviewFile). */
 export interface FilePreview {
   /**
    * Absolute URL on the daemon's pages listener; no bearer token needed (the grant is in it):
-   * on the grant's own origin (`http://<grant>.localhost:<port>/…`), or under
-   * `http://127.0.0.1:<port>/preview/<grant>/` from a daemon from before grant hosts. The frame
-   * goes by the URL's own origin either way.
+   * on the grant's own origin (`http://<grant>.localhost:<port>/…`).
    */
   url: string;
   /** Absolute directory the page may load files from: its checkout, else its directory; the file itself when singleFile. */
@@ -249,9 +221,7 @@ export interface FilePreview {
   /** The page may load only itself: its directory is home or otherwise too broad to hand it. */
   singleFile: boolean;
   /**
-   * Who owns the page and whether it may use the bridge (PreviewFileResponse.page);
-   * null from a daemon older than page ownership, whose frame keeps `pageThread` and
-   * the thread's log.
+   * Who owns the page and whether it may use the bridge (PreviewFileResponse.page).
    */
   page: PageAccessView | null;
 }
@@ -259,21 +229,15 @@ export interface FilePreview {
 /**
  * Grants the HTML preview a URL for `path` (as for readFile) and joins it to the daemon's
  * base URL. It asks for the URL on the grant's own origin (`grantHost`): this app's App
- * Transport Security allows `*.localhost` (gui/build/darwin/Info.*.plist), and a daemon from
- * before grant hosts ignores the field and answers on the preview route, which loads as well.
+ * Transport Security allows `*.localhost` (gui/build/darwin/Info.*.plist).
  * A missing file is NotFound; a directory, a path outside home or a file in a protected
- * folder (Code Foundry's own data, ~/.ssh, ~/Library) is InvalidArgument. A daemon older than
- * the RPC fails with OutdatedDaemonError.
+ * folder (Code Foundry's own data, ~/.ssh, ~/Library) is InvalidArgument.
  */
 export async function previewFile(baseDir: string, path: string, conn: DaemonConnection = daemon, signal?: AbortSignal): Promise<FilePreview> {
   const c = await conn.client(FilesystemService);
-  try {
-    const r = await c.previewFile({ baseDir, path, grantHost: true }, { signal });
-    const { baseUrl } = await conn.resolveEndpoint();
-    return { url: new URL(r.url, baseUrl).toString(), scope: r.scope, singleFile: r.singleFile, page: toPageAccessView(r.page) };
-  } catch (err) {
-    throw orOutdatedDaemon(err);
-  }
+  const r = await c.previewFile({ baseDir, path, grantHost: true }, { signal });
+  const { baseUrl } = await conn.resolveEndpoint();
+  return { url: new URL(r.url, baseUrl).toString(), scope: r.scope, singleFile: r.singleFile, page: toPageAccessView(r.page) };
 }
 
 /** Where the player streams a video or audio file from (FilesystemService.StreamFile). */
@@ -293,18 +257,13 @@ export interface FileStream {
  * daemon checks the file again on every request: after a restart (or when the file is gone)
  * the URL is 404, so ask again when the daemon's pid changes or the element reports an error.
  * A missing file is NotFound; a directory, a path outside home, or a file that is not video
- * or audio is InvalidArgument; macOS privacy is PermissionDenied. A daemon older than the
- * RPC fails with OutdatedDaemonError.
+ * or audio is InvalidArgument; macOS privacy is PermissionDenied.
  */
 export async function streamFile(baseDir: string, path: string, conn: DaemonConnection = daemon, signal?: AbortSignal): Promise<FileStream> {
   const c = await conn.client(FilesystemService);
-  try {
-    const r = await c.streamFile({ baseDir, path }, { signal });
-    const { baseUrl } = await conn.resolveEndpoint();
-    return { url: new URL(r.url, baseUrl).toString(), mime: r.mimeType, size: Number(r.size), modifiedAtMs: r.modifiedAt > 0n ? Number(r.modifiedAt) : null };
-  } catch (err) {
-    throw orOutdatedDaemon(err);
-  }
+  const r = await c.streamFile({ baseDir, path }, { signal });
+  const { baseUrl } = await conn.resolveEndpoint();
+  return { url: new URL(r.url, baseUrl).toString(), mime: r.mimeType, size: Number(r.size), modifiedAtMs: r.modifiedAt > 0n ? Number(r.modifiedAt) : null };
 }
 
 /** Resolved candidate paths that the daemon can open in the File tab. */

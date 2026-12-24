@@ -18,7 +18,7 @@ describe("parsePluginMenu", () => {
   it.each([
     ["not JSON", "{", []],
     ["not a list", "{}", []],
-    ["a bare list (an older daemon)", "[]", []],
+    ["a bare list", "[]", []],
     ["null (no plugin)", "null", []],
     [
       "a group with its title and display name missing falls back to the names",

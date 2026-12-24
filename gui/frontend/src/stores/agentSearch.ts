@@ -21,7 +21,7 @@ import { openThread } from "./openThread";
 /** How long Enter waits for a hit's thread to load (its log) or a promoted thread to be listed. */
 export const ARRIVAL_MS = 10_000;
 
-/** Bookkeeping the dialog does on its own: no toast for its success or its failure (an older daemon). */
+/** Bookkeeping the dialog does on its own: no toast for its success or its failure. */
 const BOOKKEEPING = { quiet: true, expected: () => true } as const;
 
 /** Starts an agent search: the RUNNING entry. */

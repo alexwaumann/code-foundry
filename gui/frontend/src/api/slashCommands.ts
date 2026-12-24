@@ -4,7 +4,7 @@
  * drops the ones the app replaces or that mean nothing over stream-json, and
  * ThreadService.WatchThread carries the list (the snapshot's `commands`, then `commands`
  * events), so the composer reads it from the thread store. Empty: the thread is not
- * running (or the daemon predates the list).
+ * running.
  */
 import { ThreadService, type SlashCommand } from "@/gen/codefoundry/v1/thread_pb";
 import { daemon, type DaemonConnection } from "./endpoint";
@@ -47,7 +47,7 @@ export function shareCommands(prev: readonly SlashCommandView[], next: readonly 
  * Claude Code's own slash commands (ThreadService.BuiltinSlashCommands), for a composer
  * whose thread has no list of its own: a thread Claude never ran in, and the new-thread
  * composer. The daemon reads them from Claude the first time they are asked for; empty
- * when it could not. A daemon older than the RPC fails with OutdatedDaemonError.
+ * when it could not. v0.29.0 does not have the call: OutdatedDaemonError.
  */
 export async function builtinSlashCommands(conn: DaemonConnection = daemon, signal?: AbortSignal): Promise<SlashCommandView[]> {
   const c = await conn.client(ThreadService);

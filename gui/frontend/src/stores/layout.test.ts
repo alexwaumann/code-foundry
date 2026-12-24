@@ -177,22 +177,6 @@ describe("applying the layout source", () => {
     expect(state().spaces["sp-a"]?.name).toBe("Eleven");
   });
 
-  it("a Get never takes the slice back to an older revision", async () => {
-    applyLayoutEvent(snapshot(layout(4)));
-    let answer: (l: LayoutView) => void = () => undefined;
-    getLayout.mockReturnValue(new Promise((r) => (answer = r)));
-    applyLayoutEvent(delta(7, { spaces: [mainSpace({ name: "Seven" })] }));
-    // The layout that the waiting window asked for itself moved the slice on meanwhile.
-    const { applyFetchedLayout } = await import("./layout");
-    applyFetchedLayout(layout(9, [mainSpace({ name: "Nine" }), review]));
-    await act(async () => {
-      answer(layout(6, [mainSpace({ name: "Six" }), review]));
-      await Promise.resolve();
-    });
-    expect(state().rev).toBeGreaterThanOrEqual(9);
-    expect(state().spaces["sp-a"]?.name).not.toBe("Six");
-  });
-
   it("replaces everything on a snapshot, even at a lower rev (a daemon that restarted)", () => {
     applyLayoutEvent(snapshot(layout(9)));
     applyLayoutEvent(snapshot(layout(2, [review])));

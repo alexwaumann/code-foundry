@@ -31,7 +31,6 @@ import { create } from "zustand";
 import { applyLayoutOp } from "@/api/layout";
 import { listRefs, type ProjectView } from "@/api/project";
 import { ATTACHMENT_MIME_TYPES, attachmentMaxBytes, MAX_INLINE_PDF_PAGES, MESSAGE_INLINE_MAX_BYTES, PDF_MIME_TYPE, stageAttachment, stageAttachmentPath } from "@/api/threads";
-import { isOutdatedDaemon } from "@/api/errors";
 import { errorMessage, sendErrorMessage } from "@/api/stream";
 import {
   checkAttachments,
@@ -179,8 +178,6 @@ export interface RefsState {
   branches: readonly string[];
   defaultBranch: string;
   error: string | null;
-  /** The daemon predates ListRefs (error is the restart hint). */
-  outdated: boolean;
 }
 
 /** The attachment shown in the preview lightbox. */
@@ -1256,14 +1253,14 @@ export function loadRefs(projectId: string): Promise<void> {
   const set = (r: RefsState) => {
     useComposeStore.setState((s) => ({ refs: { ...s.refs, [projectId]: r } }));
   };
-  if (!prev || prev.status === "error") set({ status: "loading", branches: [], defaultBranch: "", error: null, outdated: false });
+  if (!prev || prev.status === "error") set({ status: "loading", branches: [], defaultBranch: "", error: null });
   const p = (async () => {
     try {
       const res = await listRefs(projectId);
-      set({ status: "ready", branches: res.branches, defaultBranch: res.defaultBranch, error: null, outdated: false });
+      set({ status: "ready", branches: res.branches, defaultBranch: res.defaultBranch, error: null });
     } catch (err) {
       if (prev?.status === "ready") return;
-      set({ status: "error", branches: [], defaultBranch: "", error: errorMessage(err), outdated: isOutdatedDaemon(err) });
+      set({ status: "error", branches: [], defaultBranch: "", error: errorMessage(err) });
     } finally {
       refsInFlight.delete(projectId);
     }

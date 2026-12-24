@@ -141,7 +141,7 @@ export class PageWatches {
       // The next stream begins with what is true then, so only a page that shows something
       // already has to wait for it.
       if (!live && !this.shown.size) return;
-      // A daemon from before this call has no number to wait for.
+      // v0.29.0 does not have this call, so it has no number to wait for.
       const number = live && !this.changing
         ? await settlePageWatches(live.session, live.signal, began, action).catch((err: unknown) => isOutdatedDaemon(err) ? 0 : undefined)
         : undefined;

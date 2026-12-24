@@ -29,7 +29,7 @@ export interface CompletionSource {
   char: TriggerChar;
   /** The listbox's accessible name: "Skills", "Files". */
   label: string;
-  /** False while nothing is loaded, on an outdated daemon, or with nothing to offer: no card. */
+  /** False while nothing is loaded, or with nothing to offer: no card. */
   available: boolean;
   groups: CompletionGroup[];
   /**
@@ -131,7 +131,7 @@ export function useSlashSource(trigger: EditorTrigger | null, commands: readonly
  * Files after "@" (stores/files.ts): asks for the trigger's query whenever it changes
  * (debounced there; nothing while the card is only navigated), and offers the latest
  * answer grouped by project, the primary first, with headings when the draft has more than
- * one project. On an outdated daemon nothing is offered.
+ * one project.
  */
 export function useFileSource(trigger: EditorTrigger | null, sources: readonly SkillSourceView[], members: readonly string[], primary: string): CompletionSource {
   const entry = useFilesEntry(skillSourcesKey(sources));
@@ -152,7 +152,7 @@ export function useFileSource(trigger: EditorTrigger | null, sources: readonly S
   return {
     char: "@",
     label: "Files",
-    available: entry?.outdated !== true,
+    available: true,
     groups,
     query: query === null ? null : answered,
     searching: query !== null && answered !== query && entry?.searching === true,

@@ -1145,7 +1145,7 @@ describe("the Commits section", () => {
     expect(screen.getAllByTestId("commit-sha").map((e) => e.textContent)).toEqual(["ccccccc", "bbbbbbb", "aaaaaaa"]);
   });
 
-  it("shows nothing with no commits, or from a daemon without the call", async () => {
+  it("shows nothing with no commits, or when they cannot be read", async () => {
     list([file("a.ts")]);
     await show();
     expect(screen.queryByTestId("diff-commits")).toBeNull();

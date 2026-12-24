@@ -1,6 +1,5 @@
 import { useEffect, useState, type KeyboardEvent, type RefObject } from "react";
 import { pickDirectory } from "@/api/app";
-import { OUTDATED_DAEMON_MESSAGE, isOutdatedDaemon } from "@/api/errors";
 import { PathRejectedError, listDirectories, type DirectoryListingView } from "@/api/filesystem";
 import { useHosted } from "@/components/compose/useHostFiles";
 import { descendInto, tabCompletion, typedDir } from "@/palette/paths";
@@ -12,15 +11,13 @@ export interface PathListingState {
   /** The input this answers. */
   prefix: string;
   listing: DirectoryListingView | null;
-  /** Shown instead of entries: a refused prefix or an outdated daemon. */
+  /** Shown instead of entries: why the prefix was refused. */
   message: string | null;
 }
 
 /** What to tell the user about a failed listing; null to stay quiet (no suggestions). */
 export function listingMessage(err: unknown): string | null {
-  if (err instanceof PathRejectedError) return err.message;
-  if (isOutdatedDaemon(err)) return OUTDATED_DAEMON_MESSAGE;
-  return null;
+  return err instanceof PathRejectedError ? err.message : null;
 }
 
 /**

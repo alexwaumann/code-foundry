@@ -1113,7 +1113,7 @@ const GutterRow = memo(function GutterRow({ row }: { row: Extract<TimelineRow, {
   const toggle = row.fold === "folded" || row.fold === "open";
   if (row.steps > 0 && !toggle) info.push(stepsLabel(row.steps));
   // The daemon's measure of the turn and the model that replied. Without them (the daemon
-  // could not tell the cost, the turn had no reply, an older daemon recorded it) the gutter
+  // could not tell the cost, the turn had no reply, the turn was stored before both were recorded) the gutter
   // says nothing rather than guess: cost_usd is a running total whose base a restart
   // changes, and the thread's model may have changed since.
   const cost = end ? turnCostLabel(end.turnCostUsd) : "";

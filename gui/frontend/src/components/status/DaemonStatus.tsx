@@ -15,8 +15,8 @@ const dot = {
 /** Why the row says "no live updates": calls reach the daemon and its streams do not. */
 const SILENT_DETAIL = "the daemon answers but its streams do not open; something on this Mac may be blocking ws://127.0.0.1";
 
-/** The same on a daemon from before the tunnel, where the update chip beside it has the answer. */
-const OLD_DAEMON_DETAIL = "this daemon is older than the app's streams; restart to finish the update";
+/** The same on a daemon that is too old for this window, where the update chip beside it has the answer. */
+const OLD_DAEMON_DETAIL = "this daemon is too old for the app; restart to finish the update";
 
 /** "events" while the shared events stream is not open (connecting or reconnecting). */
 function useDegradedStreams(): string {

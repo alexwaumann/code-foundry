@@ -194,7 +194,7 @@ describe("the bridge", () => {
     });
   });
 
-  it("without a layout (an older daemon) select() is the store's", () => {
+  it("before the layout has arrived select() is the store's", () => {
     stop = startSelectionBridge();
     useUiStore.getState().select({ kind: "thread", id: "s-4" });
     expect(useUiStore.getState().selection).toEqual({ kind: "thread", id: "s-4" });

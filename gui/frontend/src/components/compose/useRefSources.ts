@@ -58,7 +58,7 @@ function useThreadRows(query: string | null, currentId: string): ThreadRow[] {
  * three) in a "Threads" group above the files, or below them when the best thread only
  * contains the query (lib/tagCandidates mentionGroups). The rows answer the query the files
  * answer, so both groups move together while the file search catches up; without files
- * (a composer without a project, or a daemon without SearchFiles) the trigger's own.
+ * (a composer without a project) the trigger's own.
  * Once threads are listed the files get a "Files" heading (a draft with several projects
  * keeps its project headings).
  */

@@ -14,7 +14,7 @@ export const SUBAGENT_COMMANDS = {
   up: "thread.agent.up",
 } as const;
 
-/** Whether thread.agent.open can start here (a daemon that predates it does not list it): the entry points show only then. */
+/** Whether thread.agent.open can start here: the entry points show only then. */
 export function useCanOpenAgents(): boolean {
   return useCommandsStore((s) => s.commands.some((c) => c.name === SUBAGENT_COMMANDS.open && isStartable(c)));
 }

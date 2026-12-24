@@ -45,11 +45,6 @@ describe("bellCount", () => {
     expect(bellCount(noteEvent(notes).snapshot)).toEqual(want);
   });
 
-  it("a daemon without the unseen count lights nothing, whatever the flags say", () => {
-    const s = noteEvent([note("a", { seen: false, timeSensitive: true })]).snapshot;
-    expect(bellCount({ ...s, unseen: 0 })).toMatchObject({ unseen: false, unseenUrgent: false });
-    expect(unseenIds({ ...s, unseen: 0 })).toEqual([]);
-  });
 });
 
 describe("unseenIds", () => {

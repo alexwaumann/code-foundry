@@ -195,7 +195,7 @@ function useBranchLists(gitIds: readonly string[], many: boolean): { lists: (rea
     const failed = states.find((r) => r?.status === "error");
     let status = "";
     if (states.some((r) => !r || r.status === "loading")) status = "Loading branches…";
-    else if (failed) status = failed.outdated ? (failed.error ?? "") : `Cannot list branches: ${failed.error ?? "unknown error"}. ${many ? "The default branches are" : "The default branch is"} used.`;
+    else if (failed) status = `Cannot list branches: ${failed.error ?? "unknown error"}. ${many ? "The default branches are" : "The default branch is"} used.`;
     return { lists, defaults, status };
   }, [states, many]);
 }

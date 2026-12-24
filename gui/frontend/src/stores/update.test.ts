@@ -7,9 +7,6 @@ const invokeCommand = vi.hoisted(() => vi.fn(() => Promise.resolve({ message: "o
 const listCommands = vi.hoisted(() => vi.fn(() => Promise.resolve([])));
 vi.mock("@/api/command", async (orig) => ({ ...(await orig<typeof import("@/api/command")>()), invokeCommand, listCommands }));
 
-const relaunchApp = vi.hoisted(() => vi.fn(() => Promise.resolve(true)));
-vi.mock("@/api/app", async (orig) => ({ ...(await orig<typeof import("@/api/app")>()), relaunchApp }));
-
 // Whether unsaved File-tab edits let a restart go (fileEditGuards.ts guardRestart): true at once
 // when nothing is dirty; a promise after the question.
 const guardRestart = vi.hoisted(() => vi.fn<() => true | Promise<boolean>>(() => true));
@@ -20,7 +17,7 @@ vi.mock("@/api/update", async (orig) => ({ ...(await orig<typeof import("@/api/u
 
 const { useCommandsStore } = await import("./commands");
 const { useHealthStore } = await import("./health");
-const { applyUpdateEvent, isOldDaemon, runUpdateAction, startUpdateSync, useUpdateStore } = await import("./update");
+const { applyUpdateEvent, runUpdateAction, startUpdateSync, useUpdateStore } = await import("./update");
 const { presentCommand } = await import("@/keys/bindings");
 const { onBeforeRestart } = await import("./beforeRestart");
 
@@ -46,7 +43,6 @@ describe("runUpdateAction('restart')", () => {
     useCommandsStore.setState({ commands: [cmd("app.restart"), cmd("daemon.restart")] });
     await expect(runUpdateAction("restart")).resolves.toBe(true);
     expect(calls()).toEqual([["app.restart", true]]);
-    expect(relaunchApp).not.toHaveBeenCalled();
     expect(useUpdateStore.getState()).toMatchObject({ restarting: { install: "" }, dialogOpen: true, pending: null, error: null });
   });
 
@@ -85,30 +81,11 @@ describe("runUpdateAction('restart')", () => {
     expect(useUpdateStore.getState().restarting).toEqual({ install: "" });
   });
 
-  it("an older daemon without app.restart: daemon.restart confirmed, then the host relaunches", async () => {
-    useCommandsStore.setState({ commands: [cmd("daemon.restart")] });
-    await expect(runUpdateAction("restart")).resolves.toBe(true);
-    expect(calls()).toEqual([["daemon.restart", true]]);
-    expect(relaunchApp).toHaveBeenCalledTimes(1);
-    expect(useUpdateStore.getState().restarting).toEqual({ install: "" });
-  });
-
-  it("with no command list yet, tries app.restart and falls back on NotFound", async () => {
-    invokeCommand.mockRejectedValueOnce(new ConnectError('unknown command "app.restart"', Code.NotFound));
-    await expect(runUpdateAction("restart")).resolves.toBe(true);
-    expect(calls()).toEqual([
-      ["app.restart", true],
-      ["daemon.restart", true],
-    ]);
-    expect(relaunchApp).toHaveBeenCalledTimes(1);
-  });
-
   it("other failures land in the dialog and do not restart", async () => {
     useCommandsStore.setState({ commands: [cmd("app.restart")] });
     invokeCommand.mockRejectedValueOnce(new ConnectError("install v0.2.0: installer: exit status 1", Code.FailedPrecondition));
     await expect(runUpdateAction("restart")).resolves.toBe(false);
     expect(calls()).toEqual([["app.restart", true]]);
-    expect(relaunchApp).not.toHaveBeenCalled();
     expect(useUpdateStore.getState()).toMatchObject({ restarting: null, error: "install v0.2.0: installer: exit status 1" });
   });
 });
@@ -196,11 +173,11 @@ describe("applyUpdateEvent", () => {
   });
 });
 
-describe("a daemon from before the tunnel", () => {
+describe("a daemon that is too old for the window", () => {
   const seen = (version: string) => {
     useHealthStore.setState({ status: "ok", health: { pid: 1, version, uptimeSeconds: 1 }, error: null });
   };
-  const old = { state: "available", currentVersion: "v0.21.5" } as UpdateStatusView;
+  const old = { state: "available", currentVersion: "v0.28.0" } as UpdateStatusView;
   let stop: () => void;
 
   beforeEach(() => {
@@ -214,7 +191,7 @@ describe("a daemon from before the tunnel", () => {
   });
 
   it("asks for the status by a call, since no event will bring it, and opens the dialog", async () => {
-    seen("v0.21.5");
+    seen("v0.28.0");
     await vi.waitFor(() => {
       expect(useUpdateStore.getState().dialogOpen).toBe(true);
     });
@@ -222,12 +199,12 @@ describe("a daemon from before the tunnel", () => {
   });
 
   it("opens the dialog once, so Later stays closed through the next pings", async () => {
-    seen("v0.21.5");
+    seen("v0.28.0");
     await vi.waitFor(() => {
       expect(useUpdateStore.getState().dialogOpen).toBe(true);
     });
     useUpdateStore.setState({ dialogOpen: false });
-    seen("v0.21.5");
+    seen("v0.28.0");
     await Promise.resolve();
     expect(useUpdateStore.getState().dialogOpen).toBe(false);
     expect(getUpdateStatus).toHaveBeenCalledTimes(1);
@@ -235,68 +212,31 @@ describe("a daemon from before the tunnel", () => {
 
   it("asks again on the next ping after a failed call", async () => {
     getUpdateStatus.mockRejectedValueOnce(new Error("no"));
-    seen("v0.21.5");
+    seen("v0.28.0");
     await vi.waitFor(() => {
       expect(getUpdateStatus).toHaveBeenCalledTimes(1);
     });
     await Promise.resolve();
     await Promise.resolve();
-    seen("v0.21.5");
+    seen("v0.28.0");
     await vi.waitFor(() => {
       expect(useUpdateStore.getState().dialogOpen).toBe(true);
     });
   });
 
-  it.each(["v0.22.0-tip.3", "v0.22.0", "dev", "mock"])("leaves %s alone", async (version) => {
+  it.each(["v0.29.0", "v0.30.0-tip.3", "dev", "mock"])("leaves %s alone", async (version) => {
     seen(version);
     await Promise.resolve();
     expect(useUpdateStore.getState()).toMatchObject({ oldDaemon: false, dialogOpen: false });
     expect(getUpdateStatus).not.toHaveBeenCalled();
   });
 
-  it("clears, and closes its dialog, once a restart brings a daemon this window can follow", async () => {
-    seen("v0.21.5");
+  it("clears, and closes its dialog, once a restart brings one that is not", async () => {
+    seen("v0.28.0");
     await vi.waitFor(() => {
       expect(useUpdateStore.getState().dialogOpen).toBe(true);
     });
-    seen("v0.22.0");
+    seen("v0.30.0");
     expect(useUpdateStore.getState()).toMatchObject({ oldDaemon: false, dialogOpen: false });
-  });
-});
-
-// The window shell has no fallback: a daemon with the tunnel but without the layout gets the same
-// dialog, with Restart now. The classic window (?shell=0) can still follow it.
-describe("a daemon from before the window layout", () => {
-  const old = { state: "available", currentVersion: "v0.21.5" } as UpdateStatusView;
-  const seen = (version: string) => {
-    useHealthStore.setState({ status: "ok", health: { pid: 1, version, uptimeSeconds: 1 }, error: null });
-  };
-  let stop: () => void;
-
-  beforeEach(() => {
-    useUpdateStore.setState({ status: null, dialogOpen: false, oldDaemon: false });
-    useHealthStore.setState({ status: "connecting", health: null, error: null });
-    getUpdateStatus.mockResolvedValue({ ...old, state: "idle", currentVersion: "v0.21.8-tip.2" });
-  });
-  afterEach(() => {
-    stop();
-  });
-
-  it("opens the update dialog in the shell window", async () => {
-    stop = startUpdateSync();
-    seen("v0.21.8-tip.2");
-    await vi.waitFor(() => {
-      expect(useUpdateStore.getState().dialogOpen).toBe(true);
-    });
-    expect(useUpdateStore.getState().oldDaemon).toBe(true);
-  });
-
-  it.each([
-    ["v0.21.5", true],
-    ["v0.21.8-tip.2", true],
-    ["v0.22.0-tip.3", false],
-    ["dev", false],
-  ])("isOldDaemon(%s): %s", (version, want) => {
-    expect(isOldDaemon(version)).toBe(want);
   });
 });

@@ -105,7 +105,7 @@ describe("useCompletion with an asynchronous source: keys before and after the a
       [{ answer: { searching: true } }, { key: "enter", handled: true }, { key: "enter", handled: false }],
       "none",
     ],
-    ["an outdated daemon: no card, Enter passes through at once", [{ answer: { available: false } }, { key: "enter", handled: false }], "none"],
+    ["a source that offers nothing: no card, Enter passes through at once", [{ answer: { available: false } }, { key: "enter", handled: false }], "none"],
     ["Tab and the arrows before the first answer pass through", [{ key: "tab", handled: false }, { key: "down", handled: false }], "none"],
   ])("%s", (_name, steps, show) => {
     const t = setup(AT, files({}));

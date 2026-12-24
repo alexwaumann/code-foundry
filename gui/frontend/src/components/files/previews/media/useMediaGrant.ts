@@ -7,7 +7,7 @@ import { useHealthStore } from "@/stores/health";
 export interface MediaGrant {
   /** The URL for `<video src>` / `<audio src>`; null until the first answer, and after a refusal. */
   url: string | null;
-  /** Why the daemon gave no URL (the file went, macOS privacy, an older daemon). */
+  /** Why the daemon gave no URL (the file went, macOS privacy). */
   error: string | null;
   /** Counts answers: a new one (even the same URL again) is a reason to load the element again. */
   generation: number;
