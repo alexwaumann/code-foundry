@@ -1315,7 +1315,7 @@ export interface ArtifactVersion {
   createdAt: string;
   /** In bytes, all of its files. */
   size: number;
-  /** The thread whose turn made it. Left out for a change outside any turn, and for the file as it was saved. */
+  /** The thread whose turn made it; for a save, the last that attached or edited it. Left out when none can be told, such as for a change made outside any turn. */
   threadId?: string;
 }
 

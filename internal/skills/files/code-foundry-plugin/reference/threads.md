@@ -76,6 +76,13 @@ that attaches, edits or opens it.
 "artifact.open" opens one in a tab, "artifact.edit" changes its title, description or icon, and
 "thread.artifact.link" links it to a thread, or with `linked: false` takes it off.
 
+`{ saved: true }` lists the user's library. "artifact.save" puts one there (`saved: false` takes it
+out): it then outlives its threads, and keeps a version at the end of each turn that changed it, the
+last 10 and the current one. With `{ artifact }` the list gives them as `versions` (`number`,
+`createdAt`, `size`, `threadId`) and `current`. "artifact.edit" with `version` writes an earlier one
+back to its files, keeping what they held; "artifact.open" with `version` shows one read-only.
+"artifact.delete" deletes it once the user agrees, and leaves a file in a checkout.
+
 ## What waits for an answer
 
 "thread.pending" has them in `items`, the oldest first. `kind` is `permission`, `question` or `plan`.
