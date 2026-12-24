@@ -28,7 +28,7 @@ import { verb, type CommandEntry } from "../command";
 import { panes as layoutPanes } from "../layout";
 import { CommandError, wrapError } from "../errors";
 import type { InvokeOut } from "../gitops";
-import { blankArg, givenArg, callerThread, goQuote, resolveId } from "../invoke";
+import { askingThread as agentAsking, blankArg, givenArg, callerThread, goQuote, resolveId } from "../invoke";
 import { EFFORTS } from "../thread";
 import { retiredUsage } from "../usage";
 import { TRANSCRIPT_MISSING_MESSAGE, type MockThread, type World } from "../world";
@@ -1090,12 +1090,20 @@ export const commands: AreaCommands = (w) => {
     }),
     verb("thread.reseed", {
       when: hasThread,
-      run: (_c, a) => {
-        for (const line of (a["add-dir"] ?? "").split("\n")) {
-          const d = trimSpace(line);
-          if (d && !d.startsWith("/") && !d.startsWith("~")) throw B.argError(`path "${d}" must be absolute`);
+      run: (c, a) => {
+        const dirs = (a["add-dir"] ?? "").split("\n").map(trimSpace).filter(Boolean);
+        for (const d of dirs) {
+          if (!d.startsWith("/") && !d.startsWith("~")) throw B.argError(`path "${d}" must be absolute`);
         }
         B.cleanSeed(a["system-prompt"] ?? "", [], a.prefix ?? "");
+        // reseed.go: a sandboxed thread gives no --add-dir.
+        const by = agentAsking(c);
+        if (by && dirs.length > 0 && w.requests.sandboxed(by)) {
+          throw new ConnectError(
+            "permission denied: a sandboxed thread gives no --add-dir in a reseed: Claude would read and write there outside its sandbox. Reseed without it, or ask the user to",
+            Code.PermissionDenied,
+          );
+        }
         const { stopped, t } = B.reseed(w, a.id ?? "", a.prefix ?? "");
         let m = `reseeded thread ${threadLabel(t)} (epoch ${String(t.epoch)}); `;
         if (stopped) m += "stopped Claude; the next message starts the new session";

@@ -3,12 +3,16 @@ package client
 import (
 	"context"
 	"errors"
+	"net"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
 	"syscall"
 	"testing"
 	"time"
+
+	"connectrpc.com/connect"
 )
 
 // A spawned daemon that exits before it answers fails Connect at once, with the reason
@@ -151,5 +155,36 @@ func TestConnectLeavesAStoppedDaemonOff(t *testing.T) {
 	}
 	if _, err := os.Stat(ran); err != nil {
 		t.Fatal("daemon.start did not start it")
+	}
+}
+
+// A daemon that answers and refuses the caller (a thread's process that is not on the
+// thread's own line, internal/daemon peer.go) is the answer: Connect says why, and starts
+// no other daemon, which would only say that the lock is held.
+func TestConnectReportsARefusal(t *testing.T) {
+	p := shortHome(t)
+	if err := p.Ensure(); err != nil {
+		t.Fatal(err)
+	}
+	ln, err := net.Listen("unix", p.Socket())
+	if err != nil {
+		t.Fatal(err)
+	}
+	refuse := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		werr := connect.NewError(connect.CodePermissionDenied, errors.New("this call came from a process of thread s-1"))
+		_ = connect.NewErrorWriter().Write(w, r, werr)
+	})
+	var protocols http.Protocols
+	protocols.SetUnencryptedHTTP2(true) // what the daemon speaks (h2cTransport)
+	srv := &http.Server{Handler: refuse, Protocols: &protocols, ReadHeaderTimeout: time.Second}
+	go func() { _ = srv.Serve(ln) }()
+	t.Cleanup(func() { _ = srv.Close() })
+
+	_, err = Connect(context.Background(), p, ConnectOptions{DaemonBinary: "/nonexistent/code-foundry-bin", StartTimeout: 5 * time.Second})
+	if connect.CodeOf(err) != connect.CodePermissionDenied || !strings.Contains(err.Error(), "process of thread s-1") {
+		t.Fatalf("err = %v, want the daemon's refusal", err)
+	}
+	if _, err := os.Stat(p.DaemonLog()); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("daemon log exists (a daemon was started?): %v", err)
 	}
 }

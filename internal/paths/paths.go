@@ -49,6 +49,11 @@ const EnvThread = "CODE_FOUNDRY_THREAD"
 // the artifacts folder, and stays: pages and skills that threads wrote name it.
 const EnvPages = "CODE_FOUNDRY_PAGES"
 
+// ThreadVars are what the daemon gives a thread's processes to say whose they are and where
+// the daemon is. What runs as the user's (a daemon started by hand, the app's window) leaves
+// them out of what it inherits, so that it is not taken for the thread.
+var ThreadVars = []string{EnvEndpoint, EnvToken, EnvThread, EnvPages}
+
 // Every action run (internal/store/action) gets these: the project's main checkout and
 // the worktree the run belongs to (its cwd).
 const (
@@ -284,9 +289,37 @@ func (p Paths) InputNames() string { return filepath.Join(p.home, "input-names.j
 // (internal/store/plugin/skills.go): a small file, so no table holds it.
 func (p Paths) PluginSkills() string { return filepath.Join(p.home, "plugin-skills.json") }
 
+// SandboxSaid is what Claude last said of its sandbox, by project (internal/store/thread
+// private.go): a small file, so no table holds it.
+func (p Paths) SandboxSaid() string { return filepath.Join(p.home, "sandbox-said.json") }
+
 // Upgrades is what the steps of updates keep (internal/upgrade): done, which steps this home has
 // had, and backups/, copies of what they changed.
 func (p Paths) Upgrades() string { return filepath.Join(p.home, "upgrades") }
+
+// ThreadWrites are the entries of the home that a sandboxed thread writes in: worktrees,
+// projects, and artifacts by both names. ThreadKept are all the others, as paths and patterns:
+// a sandboxed thread's file tools write in none of them but in the folders that it is given in
+// them, such as its own TMPDIR (internal/store/thread private.go). A new entry of the home goes
+// in one of the two (TestEveryEntryIsWrittenOrKept).
+func (p Paths) ThreadWrites() []string {
+	return []string{p.Worktrees(), p.Projects(), p.Artifacts(), p.PagesLink()}
+}
+
+// ThreadKept: see ThreadWrites.
+func (p Paths) ThreadKept() []string {
+	return []string{
+		p.App(), p.Socket(), p.Token(), p.Port(), p.PagesPort(), p.PagesKey(), p.Lock(), p.Stopped(),
+		p.Children(), p.DB() + "*", p.Logs(), p.Attachments(), p.Backdrops(), p.Claude(), p.Tmp(),
+		p.Output(), p.Search(), p.ArtifactVersions(), p.PageStorage(), p.PageFileStorage(),
+		p.Residents(), p.Plugins(), p.PluginData(), filepath.Dir(p.DisabledSkills()), p.Memory(),
+		p.Themes(), p.Workspaces(), filepath.Dir(p.DictationModels()), p.WindowBackground(),
+		p.WindowZoom(), p.WindowFrame(), p.LoweredAudio(), p.InputNames(), p.PluginSkills(),
+		p.SandboxSaid(), p.Upgrades(),
+		// The settings and their last good copy (internal/store/settings FileName).
+		filepath.Join(p.home, "settings.toml*"),
+	}
+}
 
 // Ensure creates the home and logs directories with 0700 permissions and checks that
 // the socket path fits in sun_path.

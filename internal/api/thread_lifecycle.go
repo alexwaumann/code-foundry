@@ -367,6 +367,8 @@ func threadError(err error) error {
 		code = connect.CodeInvalidArgument
 	case errors.Is(err, thread.ErrFailedPrecondition):
 		code = connect.CodeFailedPrecondition
+	case errors.Is(err, thread.ErrPermissionDenied):
+		code = connect.CodePermissionDenied
 	case errors.Is(err, thread.ErrClosed):
 		code = connect.CodeUnavailable
 	case errors.Is(err, context.Canceled):

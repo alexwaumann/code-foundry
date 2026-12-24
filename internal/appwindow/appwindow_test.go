@@ -60,3 +60,17 @@ func TestBinary(t *testing.T) {
 		})
 	}
 }
+
+// The window is the user's: started from a thread's command, it takes none of the thread's
+// environment, which would make its calls the thread's.
+func TestEnv(t *testing.T) {
+	got := Env([]string{
+		"HOME=/Users/a", "CODE_FOUNDRY_HOME=/h", "CODE_FOUNDRY_THREAD=s-1", "CODE_FOUNDRY_TOKEN=tok",
+		"CODE_FOUNDRY_ENDPOINT=http://127.0.0.1:1", "CODE_FOUNDRY_PAGES=/h/artifacts/s-1", "CODE_FOUNDRY_BIN=/old",
+		"CODE_FOUNDRY_THREADS=kept",
+	}, "/h/app/code-foundry")
+	want := []string{"HOME=/Users/a", "CODE_FOUNDRY_HOME=/h", "CODE_FOUNDRY_THREADS=kept", "CODE_FOUNDRY_BIN=/h/app/code-foundry"}
+	if !slices.Equal(got, want) {
+		t.Errorf("Env =\n%q\nwant\n%q", got, want)
+	}
+}

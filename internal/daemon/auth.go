@@ -73,12 +73,7 @@ func requireBearer(token string, caps *capability.Registry, next http.Handler) h
 			return
 		}
 		if s, live := caps.Lookup(got); ok && live {
-			if !s.AllowProcedure(r.URL.Path) {
-				refuse(w, r, capability.ErrDenied)
-				return
-			}
-			ctx := capability.WithCaller(r.Context(), capability.Caller{Agent: true})
-			next.ServeHTTP(w, r.WithContext(capability.WithScope(ctx, s)))
+			serveScoped(w, r, s, next)
 			return
 		}
 		w.Header().Set("WWW-Authenticate", `Bearer realm="code-foundry"`)
@@ -96,19 +91,34 @@ func serveThread(w http.ResponseWriter, r *http.Request, id string, next http.Ha
 	next.ServeHTTP(w, r.WithContext(capability.WithCaller(r.Context(), capability.Caller{Agent: true, Thread: id})))
 }
 
+// serveScoped serves a request with a scoped token of scope s: with next, for the procedures it
+// allows, with s in the context for the command handler's check.
+func serveScoped(w http.ResponseWriter, r *http.Request, s capability.Scope, next http.Handler) {
+	if !s.AllowProcedure(r.URL.Path) {
+		refuse(w, r, capability.ErrDenied)
+		return
+	}
+	ctx := capability.WithCaller(r.Context(), capability.Caller{Agent: true})
+	next.ServeHTTP(w, r.WithContext(capability.WithScope(ctx, s)))
+}
+
 // refuse answers a request whose token does not open its path with PermissionDenied and err's
 // words, in the protocol of the request: a Connect client reads no words from a plain 403.
 func refuse(w http.ResponseWriter, r *http.Request, err error) {
 	_ = connect.NewErrorWriter().Write(w, r, connect.NewError(connect.CodePermissionDenied, err)) // the client is gone
 }
 
-// nameThread is the Unix socket's handler. Who can open the socket needs no token; a thread's
-// token in the environment of an action run says which thread asks (capability.Caller), and
-// opens there what it does on the loopback listener. Any other token is ignored: it may be of a
-// daemon that is gone, or of another home. The daemon's own is not looked for here, so nothing on
-// the socket is the window.
+// nameThread is the Unix socket's handler. Who can open the socket needs no token: the process
+// at the other end says who it is first (servePeer), and a process of a thread's is that thread,
+// whatever it sends. Else a thread's token in the environment of an action run says which thread
+// asks (capability.Caller), and opens there what it does on the loopback listener. Any other
+// token is ignored: it may be of a daemon that is gone, or of another home. The daemon's own is
+// not looked for here, so nothing on the socket is the window.
 func nameThread(caps *capability.Registry, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if servePeer(w, r, caps, next) {
+			return
+		}
 		if got, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer "); ok {
 			if id, thread := caps.Thread(got); thread {
 				serveThread(w, r, id, next)

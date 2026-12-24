@@ -84,6 +84,10 @@ func (h *Home) BackupDB(ctx context.Context) error {
 	if _, err := h.DB.ExecContext(ctx, `VACUUM INTO ?`, to); err != nil {
 		return fmt.Errorf("back up the database: %w", err)
 	}
+	// SQLite makes the copy with the umask's mode; it is the user's alone, as the database is.
+	if err := os.Chmod(to, 0o600); err != nil {
+		return fmt.Errorf("back up the database: %w", err)
+	}
 	h.Log.Info("upgrade: kept a copy", "path", h.Paths.DB(), "copy", to)
 	return nil
 }

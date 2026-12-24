@@ -4,6 +4,7 @@ import (
 	"context"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/capability"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 )
@@ -21,8 +22,13 @@ func residentToProto(s thread.Thread, p *v1.Thread) {
 
 // Reseed gives a thread a fresh Claude session with a seed.
 func (h *Thread) Reseed(ctx context.Context, p command.ReseedThreadParams) (*command.ReseedThreadResult, error) {
+	by, ok := command.AskerFrom(ctx)
+	if !ok {
+		c := capability.CallerFromContext(ctx)
+		by = command.Asker{Agent: c.Agent, Thread: c.Thread}
+	}
 	s, stopped, err := h.store.Reseed(ctx, p.ID, thread.ReseedOptions{
-		SystemPromptAppend: p.SystemPromptAppend, AddDirs: p.AddDirs, Prefix: p.Prefix,
+		SystemPromptAppend: p.SystemPromptAppend, AddDirs: p.AddDirs, Prefix: p.Prefix, ByAgent: by.Agent, By: by.Thread,
 	})
 	if err != nil {
 		return nil, threadError(err)

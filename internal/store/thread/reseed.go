@@ -2,6 +2,7 @@ package thread
 
 import (
 	"context"
+	"fmt"
 	"time"
 )
 
@@ -37,6 +38,11 @@ type ReseedOptions struct {
 	AddDirs []string
 	// Prefix starts the first message of the new session; at most 256 KiB.
 	Prefix string
+	// ByAgent: a Claude that the daemon started asks for it, of the thread By ("": of none).
+	// A sandboxed one gives no AddDirs: they would be outside the sandbox of the thread that
+	// gets them, its own included, and the resident's epochs, which give them, are the daemon's.
+	ByAgent bool
+	By      string
 }
 
 // Reseed implements Store: stopped reports that a running Claude was stopped at once.
@@ -44,6 +50,10 @@ func (m *Manager) Reseed(ctx context.Context, id string, o ReseedOptions) (t Thr
 	sd, err := cleanSeed(o.SystemPromptAppend, o.AddDirs, o.Prefix)
 	if err != nil {
 		return Thread{}, false, err
+	}
+	if o.ByAgent && len(o.AddDirs) > 0 && m.Sandboxed(o.By) {
+		return Thread{}, false, fmt.Errorf("%w: a sandboxed thread gives no --add-dir in a reseed: Claude would read and "+
+			"write there outside its sandbox. Reseed without it, or ask the user to", ErrPermissionDenied)
 	}
 	if err := m.refuseSetup(id, "reseeded"); err != nil {
 		return Thread{}, false, err

@@ -8,6 +8,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
+	"strings"
 	"syscall"
 
 	"github.com/alexwaumann/code-foundry/internal/paths"
@@ -32,7 +34,7 @@ func Start() (bin string, pid int, err error) {
 	// the terminal, or the daemon stopping, does not take it down.
 	cmd := exec.Command(bin)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
-	cmd.Env = append(os.Environ(), paths.EnvBin+"="+exe)
+	cmd.Env = Env(os.Environ(), exe)
 	if err := cmd.Start(); err != nil {
 		return "", 0, fmt.Errorf("start %s: %w", bin, err)
 	}
@@ -41,6 +43,20 @@ func Start() (bin string, pid int, err error) {
 	// which shows the first) would stay a zombie until it stops. A CLI exits without waiting.
 	go func() { _ = cmd.Wait() }()
 	return bin, pid, nil
+}
+
+// Env is the window's environment, started by the code-foundry binary exe from environ: all of
+// it but a thread's (paths.ThreadVars). The window is the user's: started from a thread's
+// command, it would otherwise call the daemon as that thread (internal/daemon peer.go).
+func Env(environ []string, exe string) []string {
+	env := make([]string, 0, len(environ)+1)
+	for _, kv := range environ {
+		k, _, _ := strings.Cut(kv, "=")
+		if !slices.Contains(paths.ThreadVars, k) && k != paths.EnvBin {
+			env = append(env, kv)
+		}
+	}
+	return append(env, paths.EnvBin+"="+exe)
 }
 
 // isExecutable reports whether p is an executable regular file.

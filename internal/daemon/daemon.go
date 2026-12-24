@@ -584,6 +584,10 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 	reqCtx, cancelRequests := context.WithCancel(ctx)
 	defer cancelRequests()
 	unixSrv := newServer(reqCtx, log, "unix", logRequests(log, "unix", nameThread(caps, mux)))
+	unixSrv.ConnContext = peerContext(kernel{}, func(id string) bool {
+		_, err := st.thread.Get(ctx, id)
+		return err == nil
+	})
 	pageRoutes := newPageRoutes(grants, liveTheme, log)
 	tunnel := newTunnel(log.With("component", "wstunnel"), token, caps, pagesPort, opts.DevOrigins, mux)
 	tcpSrv := newServer(reqCtx, log, "loopback", logRequests(log, "loopback",

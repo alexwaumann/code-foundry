@@ -74,8 +74,12 @@ func (cl *cli) failedAt(code pageapi.ErrorCode, msg string) *failure {
 // saidUsage is a mistake in the call that stderr has already.
 func saidUsage(msg string) *failure { return &failure{code: pageapi.Invalid, msg: msg, said: true} }
 
-// unreachable is a daemon that could not be started or does not answer.
+// unreachable is a daemon that could not be started or does not answer. One that answered and
+// refused who calls (client.Connect) is that answer, which trying again does not change.
 func unreachable(err error) error {
+	if connect.CodeOf(err) == connect.CodePermissionDenied {
+		return failureOf(err)
+	}
 	return &failure{code: pageapi.Unavailable, msg: err.Error(), cause: err}
 }
 

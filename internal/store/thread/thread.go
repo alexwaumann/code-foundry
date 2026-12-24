@@ -24,6 +24,7 @@ var (
 	ErrNotFound           = errors.New("thread not found")
 	ErrInvalidArgument    = errors.New("invalid argument")
 	ErrFailedPrecondition = errors.New("failed precondition")
+	ErrPermissionDenied   = errors.New("permission denied")
 	ErrClosed             = errors.New("thread store closed")
 )
 

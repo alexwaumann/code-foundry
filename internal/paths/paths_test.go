@@ -3,6 +3,8 @@ package paths
 import (
 	"os"
 	"path/filepath"
+	"reflect"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -83,5 +85,31 @@ func TestEnsure(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// Every entry of the home that Paths names is one that a sandboxed thread writes in or one that
+// it does not (ThreadWrites, ThreadKept): a new one that is in neither would be open to its file
+// tools without anybody having said so.
+func TestEveryEntryIsWrittenOrKept(t *testing.T) {
+	p := New("/h")
+	var listed []string
+	for _, e := range append(p.ThreadWrites(), p.ThreadKept()...) {
+		listed = append(listed, strings.TrimPrefix(e, "/h/"))
+	}
+	v := reflect.ValueOf(p)
+	for i := range v.NumMethod() {
+		m, name := v.Method(i), v.Type().Method(i).Name
+		if m.Type().NumIn() != 0 || m.Type().NumOut() != 1 || m.Type().Out(0).Kind() != reflect.String {
+			continue
+		}
+		path := m.Call(nil)[0].String()
+		if path == p.Home() {
+			continue
+		}
+		top, _, _ := strings.Cut(strings.TrimPrefix(path, "/h/"), "/")
+		if !slices.ContainsFunc(listed, func(e string) bool { ok, _ := filepath.Match(e, top); return ok }) {
+			t.Errorf("Paths.%s (%s) is in neither ThreadWrites nor ThreadKept: say whether a sandboxed thread writes there", name, path)
+		}
 	}
 }

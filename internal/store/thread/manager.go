@@ -134,6 +134,17 @@ type Options struct {
 	// spelling is in a folder it was given, so while the link is there it is an --add-dir too, and
 	// a page by its path is attached as one in the folder (checkPage).
 	PagesLink string
+	// Private are the app's files that a sandboxed thread does not read: the window's token, the
+	// database (as Claude's permission rules name paths: "*" for any name). Output is the folder
+	// of every thread's files of output (paths.Output): it reads only its own (private.go).
+	Private []string
+	Output  string
+	// Kept are the app's files that a sandboxed thread reads but does not write: what keeps the
+	// daemon off (paths.Stopped). SandboxSaid is one too.
+	Kept []string
+	// SandboxSaid is the file that keeps what Claude last said of its sandbox across restarts,
+	// for the first spawn after one (private.go). "": not kept.
+	SandboxSaid string
 	// PageStorageRoot holds a directory per thread id with what the thread's pages kept
 	// before v0.26.0 (paths.PageStorage). Removed with the thread; New leaves it alone.
 	PageStorageRoot string
@@ -371,6 +382,11 @@ type Manager struct {
 	cancel context.CancelFunc
 	wg     sync.WaitGroup // runners and naming calls
 
+	// sandbox is what Claude last said of its sandbox, for a spawn of a thread whose Claude has
+	// not said (private.go). Under mu; sandboxKeep orders its writes to Options.SandboxSaid.
+	sandbox     sandboxSaid
+	sandboxKeep sync.Mutex
+
 	// builtins is Claude Code's own slash commands (builtincommands.go).
 	builtins builtinCatalogue
 
@@ -500,6 +516,9 @@ type record struct {
 	// unsandboxed: the Claude that runs said, as its last turn began, that its commands run
 	// without a sandbox (sandbox.go). In memory only.
 	unsandboxed bool
+	// sandboxSaid: a Claude of the thread has said whether it is sandboxed, sandboxedSaid, and
+	// its next spawn takes that (private.go). In memory only.
+	sandboxSaid, sandboxedSaid bool
 }
 
 var _ Store = (*Manager)(nil)
@@ -530,7 +549,7 @@ func New(ctx context.Context, opts Options) (*Manager, error) {
 	if err != nil {
 		return nil, err
 	}
-	m := &Manager{opts: opts, log: opts.Log, recs: map[string]*record{}, retired: retired,
+	m := &Manager{opts: opts, log: opts.Log, recs: map[string]*record{}, retired: retired, sandbox: loadSandboxSaid(opts.SandboxSaid, opts.Log),
 		viewers: map[string]int{}, threads: map[string]*threadLog{}, cacheTTL: opts.CacheTTL}
 	m.ctx, m.cancel = context.WithCancel(context.WithoutCancel(ctx))
 	m.servers = newServerWatch(m, opts.ServerProbe)
@@ -1254,7 +1273,8 @@ func (m *Manager) claudeCommand(ctx context.Context, s Thread, l launch, g grant
 	env = append(m.daemonEnv(s.ID), paths.EnvThread+"="+s.ID)
 	// Its own TMPDIR, before the workspace's and the thread's own env, which may set
 	// another (childcontext.go); plugins cannot (a reserved name).
-	env = append(env, m.tmpEnv(s.ID)...)
+	tmp := m.tmpEnv(s.ID)
+	env = append(env, tmp...)
 	// Where it makes new artifacts (childcontext.go); an --add-dir below has them all.
 	pages := m.pagesDir(s.ID)
 	if pages != "" {
@@ -1295,6 +1315,18 @@ func (m *Manager) claudeCommand(ctx context.Context, s Thread, l launch, g grant
 	}
 	sa.addDirs = append(sa.addDirs, dirs...)
 	sa.addDirs = append(sa.addDirs, g.dirs...)
+	// What it may write in the home is what it was given (private.go): not the folders that
+	// every thread reads.
+	own := []string{s.WorktreePath}
+	for _, e := range tmp {
+		own = append(own, strings.TrimPrefix(e, "TMPDIR="))
+	}
+	for _, d := range sa.addDirs {
+		if d != m.opts.SkillsDir && d != m.opts.AttachmentsDir {
+			own = append(own, d)
+		}
+	}
+	sa.settings = m.privateSettings(s, own)
 	env = append(slices.Clip(env), x.Env...)
 	env = append(env, s.SpawnEnv...)
 	if p := prependPath(env, x.PathPrepend, os.Getenv("PATH")); p != "" {
