@@ -5,8 +5,8 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// SearchEntry is a search as search.get gives it, of the search service's answer: what a
-// command that changed a search prints, in the words that search.get's own text has.
+// SearchEntry is a search as search.list gives it, of the search service's answer: what a
+// command that changed a search prints, in the words that search.list's own text has.
 func SearchEntry(e *v1.SearchEntry) pageapi.SearchEntry {
 	out := pageapi.SearchEntry{
 		ID: e.GetId(), Mode: Named[pageapi.SearchMode](e.GetMode()), Query: e.GetQuery(), CreatedAt: Time(e.GetCreatedAt()),

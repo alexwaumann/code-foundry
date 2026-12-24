@@ -11,14 +11,16 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
-	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 	"github.com/alexwaumann/code-foundry/internal/store/ember"
+	layoutstore "github.com/alexwaumann/code-foundry/internal/store/layout"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// ember.*: Ember, the resident agent. Its task board, its memory and its epochs, for
-// Ember itself (it runs the CLI from its thread) and for the user's CLI; the GUI reads
-// the board through EmberService. Palette-hidden (keys/bindings.ts): CLI first.
+// ember.*: Ember, the resident agent. Its status and its tasks are everybody's to read, and
+// ember.open shows it. How it keeps its tasks, requests and memory is Ember's own (ForEmber):
+// Ember runs those from its thread, the user from the window or a terminal of theirs, and
+// everybody else sends Ember a message. What decides or forgets for the user is the user's
+// alone (ForUser). The GUI reads the board through EmberService. Palette-hidden: CLI first.
 
 // EmberBackend is the Ember store (*ember.Store) as the ember.* commands use it.
 type EmberBackend interface {
@@ -37,24 +39,25 @@ type EmberBackend interface {
 	CheckTask(n ember.NewTask) error
 	AddTask(ctx context.Context, n ember.NewTask) (ember.Task, error)
 	UpdateTask(ctx context.Context, id string, u ember.TaskUpdate) (ember.Task, error)
-	Remember(fact string) (string, error)
 	MemoryEntries() ([]ember.MemoryEntry, error)
 	AddMemory(ember.MemoryEntry) (ember.MemoryEntry, error)
 	EditMemory(ember.MemoryEntry) (ember.MemoryEntry, error)
 	ForgetMemory(id string) (ember.MemoryEntry, error)
-	Reseed(ctx context.Context) (ember.Status, error)
 	Await(ctx context.Context, done func(*ember.Snapshot) bool) (*ember.Snapshot, error)
 }
 
 var _ EmberBackend = (*ember.Store)(nil)
 
 // EmberDeps are the ember.* commands' dependencies: the store, the settings for
-// ember.enable and ember.disable, and the thread store for ember.task.done's branch
-// check (ember.task.start creates its worker through thread.new in the registry).
+// ember.enable and ember.disable, the thread store for ember.task.done's branch check
+// (ember.task.start creates its worker through thread.new in the registry) and the layout
+// for ember.open.
 type EmberDeps struct {
 	Ember    EmberBackend
 	Settings SettingsBackend
 	Thread   ThreadBackend
+	// Layout is where ember.open shows Ember.
+	Layout layoutstore.Store
 	// RemoteBranch reports whether origin/<branch> exists in a worktree. Default: git
 	// rev-parse there.
 	RemoteBranch func(ctx context.Context, worktree, branch string) (bool, error)
@@ -75,9 +78,8 @@ const emberEnabledKey = "ember.enabled"
 // emberEnableWait bounds how long ember.enable waits for the resident thread.
 const emberEnableWait = 10 * time.Second
 
-// RegisterEmber registers ember.status, ember.board, ember.remember, ember.reseed,
-// ember.enable, ember.disable, private memory, requests, follow-ups and tasks.
-// ember.task.start invokes thread.new through r.
+// RegisterEmber registers ember.status, ember.open, ember.enable, ember.disable, private
+// memory, requests, follow-ups and tasks. ember.task.start invokes thread.new through r.
 func RegisterEmber(r *Registry, d EmberDeps) error {
 	if d.Ember == nil {
 		d.Ember = noEmber{}
@@ -92,6 +94,7 @@ func RegisterEmber(r *Registry, d EmberDeps) error {
 		d.NewTaskID = ember.NewTaskID
 	}
 	r.SetIDLister(EmberTaskID, func(context.Context) ([]string, error) { return d.Ember.TaskIDs(), nil })
+	r.SetEmberThread(func() string { return d.Ember.Snapshot().Status.ThreadID })
 	// status is res, of a change to Ember, with Ember's state as ember.status gives it.
 	status := func(ctx context.Context, c Context, res Result) (Result, error) {
 		return changedRecord[pageapi.EmberState](ctx, r, c, res, "ember.status", nil), nil
@@ -121,6 +124,7 @@ func RegisterEmber(r *Registry, d EmberDeps) error {
 		return status(ctx, c, res)
 	}
 	return errors.Join(r.RegisterAll(
+		emberOpen(d),
 		Command{
 			Name:         "ember.status",
 			JSON:         reflect.TypeFor[pageapi.EmberState](),
@@ -137,73 +141,6 @@ func RegisterEmber(r *Registry, d EmberDeps) error {
 					return Result{}, err
 				}
 				return Result{Message: formatEmberStatus(st, d.Now()), JSON: st}, nil
-			},
-		},
-		Command{
-			Name:         "ember.board",
-			JSON:         reflect.TypeFor[pageapi.EmberBoardResult](),
-			NoPalette:    true,
-			ReadOnly:     true,
-			Title:        "Ember: Board",
-			Description:  "Print Ember's task board as markdown: in progress, up next, blocked and done today (or on the days of --from and --to), with ids and each worker's progress.",
-			Category:     emberCategory,
-			NoKeybinding: true,
-			Args: []ArgSpec{
-				{Name: "from", Type: String, Description: "The first day of the closed tasks, as a local date (YYYY-MM-DD); today without --to"},
-				{Name: "to", Type: String, Description: "The last day, in the same way"},
-				{Name: "limit", Type: Int, Default: "50", Description: "At most this many closed tasks, those closed last, up to 200"},
-			},
-			Run: func(ctx context.Context, c Context, a Args) (Result, error) {
-				f, err := requestFilter(a)
-				if err != nil {
-					return Result{}, err
-				}
-				// The markdown and --json of one selection, which the read ember.board makes too.
-				snap, now := d.Ember.Snapshot(), d.Now().In(time.Local)
-				board := ember.SelectBoard(snap.Tasks, f, now)
-				return Result{Message: strings.TrimRight(board.Text(snap.Timers, now, time.Local), "\n"), JSON: publicrecord.EmberBoard(board, snap.Timers)}, nil
-			},
-		},
-		Command{
-			Name:         "ember.remember",
-			JSON:         reflect.TypeFor[EmberRemembered](),
-			NoPalette:    true,
-			Title:        "Ember: Remember",
-			NoIndex:      true,
-			Description:  "Append a dated note to Ember's private MEMORY.md. Use ember.memory.add for a fact with a kind and source.",
-			Category:     emberCategory,
-			NoKeybinding: true,
-			Args:         []ArgSpec{{Name: "fact", Type: String, Required: true, Positional: true, Description: "The fact, one line (at most 1000 characters)"}},
-			Run: func(_ context.Context, c Context, a Args) (Result, error) {
-				if err := emberMemoryAccess(c, d.Ember); err != nil {
-					return Result{}, err
-				}
-				line, err := d.Ember.Remember(a.String("fact"))
-				if err != nil {
-					return Result{}, emberErr("fact", err)
-				}
-				return Result{Message: "remembered: " + line, JSON: EmberRemembered{Line: line}}, nil
-			},
-		},
-		Command{
-			Name:      "ember.reseed",
-			JSON:      reflect.TypeFor[pageapi.EmberState](),
-			NoPalette: true,
-			Title:     "Ember: New Epoch",
-			Description: "Start a new epoch now: consolidate Ember's memory (a one-shot claude -p), rebuild its seed and give it a " +
-				"fresh session. Its next message starts the new session; a running turn ends first.",
-			Category:     emberCategory,
-			NoKeybinding: true,
-			Run: func(ctx context.Context, c Context, _ Args) (Result, error) {
-				st, err := d.Ember.Reseed(ctx)
-				if err != nil {
-					return Result{}, emberErr("", err)
-				}
-				msg := fmt.Sprintf("Ember is in epoch %d; its next message starts a fresh session", st.Epoch)
-				if st.LastConsolidationError != "" {
-					msg += " (its memory was kept as it was: " + st.LastConsolidationError + ")"
-				}
-				return status(ctx, c, Result{Message: msg})
 			},
 		},
 		Command{
@@ -243,11 +180,6 @@ func emberErr(arg string, err error) error {
 		return connect.NewError(connect.CodeFailedPrecondition, err)
 	}
 	return Failed(err)
-}
-
-// EmberRemembered is ember.remember's JSON.
-type EmberRemembered struct {
-	Line string `json:"line" doc:"The line that MEMORY.md got, with its date."`
 }
 
 // formatEmberStatus is ember.status's text, of its read.
@@ -321,8 +253,6 @@ func (noEmber) EditMemory(ember.MemoryEntry) (ember.MemoryEntry, error) {
 func (noEmber) ForgetMemory(string) (ember.MemoryEntry, error) {
 	return ember.MemoryEntry{}, errNoEmber
 }
-func (noEmber) Remember(string) (string, error)              { return "", errNoEmber }
-func (noEmber) Reseed(context.Context) (ember.Status, error) { return ember.Status{}, errNoEmber }
 func (noEmber) Await(ctx context.Context, _ func(*ember.Snapshot) bool) (*ember.Snapshot, error) {
 	return &ember.Snapshot{}, errNoEmber
 }

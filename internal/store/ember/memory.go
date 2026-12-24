@@ -10,8 +10,9 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/bus"
 )
 
-// MEMORY.md's Notes: `code-foundry ember remember "<fact>"` appends a dated line under
-// its "## Notes" heading at once; consolidation keeps those lines unless superseded.
+// MEMORY.md's Notes: dated lines under its "## Notes" heading, which consolidation keeps unless
+// superseded. Before 1.0.0 a command of their own wrote them; `ember memory add`
+// took its place, and a home keeps the Notes it has.
 
 // notesHeading is the heading remember appends under.
 const notesHeading = "## Notes"
@@ -37,7 +38,8 @@ func (s *Store) writeMemory(body string, sync bool) error {
 }
 
 // Remember appends "- <date>: <fact>" under MEMORY.md's Notes (made when missing) and
-// returns the line. A date already in front of the fact is dropped.
+// returns the line. A date already in front of the fact is dropped. No command calls it since
+// 1.0.0: the tests write the Notes of an earlier version with it.
 func (s *Store) Remember(fact string) (string, error) {
 	fact = datedFact.ReplaceAllString(strings.Join(strings.Fields(fact), " "), "")
 	switch {

@@ -40,7 +40,8 @@ var to100 = []Step{
 // internal/command's renamed has a <placeholder> for a person to fill in. Those that no key could
 // run (space.list, space.switch, tab.list, view.open.url) are left out. The next area writes its
 // own table like it, from its lines of renamed and its rows, adds a step "keys-<area>" above, and
-// names the table in TestKeyTablesAreCommandsNames.
+// names the table in TestKeyTablesAreCommandsNames. Commands that no key could run need no step:
+// those that 1.0.0 renamed of ember, search and memory were all NoKeybinding.
 var keysWindow = map[string]string{
 	"pane.focus.down":  "pane.focus down",
 	"pane.focus.left":  "pane.focus left",

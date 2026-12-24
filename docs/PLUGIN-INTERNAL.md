@@ -40,9 +40,10 @@ What goes: about 132 that only the daemon itself calls, which become plain Go me
 | `file.save` | `file.write` without text |
 | `view.forward`, `view.find.next`, `view.find.previous`, `dictation.hold.pause`, `dictation.hold.resume` | an argument of `view.back`, `view.find`, `dictation.hold-key` |
 | `ember.task.update`, `.cancel`, `.revise` | `ember.task.edit`. `ember.task.done` stays, as it checks the branch |
-| `ember.followup.decide` | `request.answer` |
+| `ember.followup.decide` | `ember.followup.answer`, the user's alone, until a follow-up proposal is a question of the request queue that `request.answer` answers |
 | `layout.threads-open-as.preview` | the question that `settings.set` asks, with the area "App": until then it stays |
 | `search.find`, `search.open-hit` | `search.record`, and `search.seen` with a hit |
+| `ember.remember` | `ember.memory.add` with a kind |
 | `thread.snooze.events` | `thread.snooze-options` |
 | `thread.commands`, `thread.reseed`, `ember.reseed`, `plugin.installs`, `notification.test`, `dictation.hold` | nothing: the window has it already, or nobody calls it |
 

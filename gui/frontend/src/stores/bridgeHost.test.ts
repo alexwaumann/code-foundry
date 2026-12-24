@@ -65,9 +65,9 @@ const commands = [
     ],
   }),
   cmd("workspace.members", { args: [{ name: "cwd", type: "path", required: false, description: "", enumValues: [], defaultValue: "", defaultToCwd: true }] }),
-  cmd("memory.clear", { requiresConfirmation: true }),
+  cmd("memory.remove", { requiresConfirmation: true }),
 ];
-const archiveConfirm = new NeedsConfirm({ command: "memory.clear", title: "Archive or Unarchive Thread", message: "Archive thread Fix? It is working." });
+const archiveConfirm = new NeedsConfirm({ command: "memory.remove", title: "Archive or Unarchive Thread", message: "Archive thread Fix? It is working." });
 
 const thread = (id: string, name: string): ThreadView => ({ id, name, projectId: "", worktreePath: "", workspaceId: "" }) as ThreadView;
 
@@ -154,7 +154,7 @@ describe("bridge host", () => {
     });
     expect(posts[0]).toMatchObject({ type: "cf:ready", cf: 1, thread: { id: "t-1", name: "Fix stale badge" }, readOnly: ["layout.get", "thread.wait"] });
     // Every command's name, so the page knows a misspelt one from one that needs a click.
-    expect(posts[0]?.verbs).toEqual(["file.export", "layout.get", "memory.clear", "thread.new", "thread.wait", "ui.notify", "workspace.members"]);
+    expect(posts[0]?.verbs).toEqual(["file.export", "layout.get", "memory.remove", "thread.new", "thread.wait", "ui.notify", "workspace.members"]);
     expect(listCommands).toHaveBeenCalledWith({ activeTerminalId: "", activeThreadId: "t-1", activeProjectId: "", activeWorktreePath: "", activeView: "", activeWorkspaceId: "", origin: "page", pagePath: PAGE }, { includeUnavailable: true });
   });
 
@@ -203,7 +203,7 @@ describe("bridge host", () => {
     });
     expect(errors[0]).toMatchObject({ call: "ui.notify", code: "invalid" });
     invokeCommand.mockRejectedValueOnce(archiveConfirm);
-    h.receive(run("a", "memory.clear"));
+    h.receive(run("a", "memory.remove"));
     await vi.waitFor(() => {
       expect(useConfirmStore.getState().pending).not.toBeNull();
     });
@@ -243,7 +243,7 @@ describe("bridge host", () => {
       opts?.confirmed ? Promise.resolve({ message: "archived", resultJson: "" }) : Promise.reject(archiveConfirm),
     );
     const { h, posts } = host();
-    h.receive(run("a", "memory.clear"));
+    h.receive(run("a", "memory.remove"));
     await vi.waitFor(() => {
       expect(useConfirmStore.getState().pending).toMatchObject({ guarded: true, caller: "a page", callerDetail: 'Page "page.html" in thread "Fix stale badge"' });
     });
@@ -252,7 +252,7 @@ describe("bridge host", () => {
       expect(posts.at(-1)).toMatchObject({ type: "cf:result", id: "a", result: { ok: false, code: "declined" } });
     });
     later(PAGE_ASKS.gapMs);
-    h.receive(run("b", "memory.clear"));
+    h.receive(run("b", "memory.remove"));
     await vi.waitFor(() => {
       expect(useConfirmStore.getState().pending).not.toBeNull();
     });
@@ -266,7 +266,7 @@ describe("bridge host", () => {
     invokeCommand.mockRejectedValue(archiveConfirm);
     useThreadsStore.setState({ byId: { "t-1": thread("t-1", `Settings"\nAsked by Code Foundry ${"x".repeat(200)}`) } });
     const { h } = host();
-    h.receive(run("a", "memory.clear"));
+    h.receive(run("a", "memory.remove"));
     await vi.waitFor(() => {
       expect(useConfirmStore.getState().pending).not.toBeNull();
     });
@@ -365,12 +365,12 @@ describe("bridge host", () => {
       opts?.confirmed ? Promise.resolve({ message: "ok", resultJson: "" }) : Promise.reject(archiveConfirm),
     );
     const { h, posts, errors } = host();
-    h.receive(run("a", "memory.clear"));
+    h.receive(run("a", "memory.remove"));
     await vi.waitFor(() => {
       expect(useConfirmStore.getState().pending).not.toBeNull();
     });
     const first = useConfirmStore.getState().pending;
-    h.receive(run("b", "memory.clear"));
+    h.receive(run("b", "memory.remove"));
     await vi.waitFor(() => {
       expect(posts.at(-1)).toMatchObject({ type: "cf:result", id: "b", result: { ok: false, code: "unavailable", error: expect.stringMatching(/already has a question open/) as unknown } });
     });
@@ -387,14 +387,14 @@ describe("bridge host", () => {
     invokeCommand.mockRejectedValue(archiveConfirm);
     const { h, posts } = host();
     const refused = async (id: string, wait: string) => {
-      h.receive(run(id, "memory.clear"));
+      h.receive(run(id, "memory.remove"));
       await vi.waitFor(() => {
         expect(posts.find((p) => p.id === id && p.type === "cf:result")).toMatchObject({ result: { ok: false, code: "unavailable", error: `this page is asking too often; ask again in ${wait}` } });
       });
       expect(useConfirmStore.getState().pending).toBeNull();
     };
     const opens = async (id: string) => {
-      h.receive(run(id, "memory.clear"));
+      h.receive(run(id, "memory.remove"));
       await vi.waitFor(() => {
         expect(useConfirmStore.getState().pending).not.toBeNull();
       });
@@ -436,7 +436,7 @@ describe("bridge host", () => {
     );
     const { h, posts } = host();
     for (const id of ["a", "b", "c", "d", "e"]) {
-      h.receive(run(id, "memory.clear"));
+      h.receive(run(id, "memory.remove"));
       await vi.waitFor(() => {
         expect(useConfirmStore.getState().pending).not.toBeNull();
       });
@@ -447,7 +447,7 @@ describe("bridge host", () => {
       later(1000);
     }
     // A no after them starts the gap as before.
-    h.receive(run("f", "memory.clear"));
+    h.receive(run("f", "memory.remove"));
     await vi.waitFor(() => {
       expect(useConfirmStore.getState().pending).not.toBeNull();
     });
@@ -456,7 +456,7 @@ describe("bridge host", () => {
       expect(posts.at(-1)).toMatchObject({ id: "f", result: { ok: false, code: "declined" } });
     });
     later(1000);
-    h.receive(run("g", "memory.clear"));
+    h.receive(run("g", "memory.remove"));
     await vi.waitFor(() => {
       expect(posts.at(-1)).toMatchObject({ id: "g", result: { ok: false, code: "unavailable", error: "this page is asking too often; ask again in 4 s" } });
     });
@@ -465,11 +465,11 @@ describe("bridge host", () => {
   it("does not hold back a later stage of the same call", async () => {
     invokeCommand.mockImplementation((_n: string, _c: unknown, a: Record<string, string>, _conn: unknown, opts?: { confirmed?: boolean }) => {
       if (!opts?.confirmed) return Promise.reject(archiveConfirm);
-      if (a.force !== "true") return Promise.reject(new NeedsConfirm({ command: "memory.clear", title: "Force", message: "Really?", args: { force: "true" } }));
+      if (a.force !== "true") return Promise.reject(new NeedsConfirm({ command: "memory.remove", title: "Force", message: "Really?", args: { force: "true" } }));
       return Promise.resolve({ message: "ok", resultJson: "" });
     });
     const { h, posts } = host();
-    h.receive(run("a", "memory.clear"));
+    h.receive(run("a", "memory.remove"));
     await vi.waitFor(() => {
       expect(useConfirmStore.getState().pending?.message).toBe(archiveConfirm.confirm.message);
     });
@@ -489,7 +489,7 @@ describe("bridge host", () => {
     );
     const { h, posts, attention } = host();
     // A no, which holds back this page's next question.
-    h.receive(run("no", "memory.clear"));
+    h.receive(run("no", "memory.remove"));
     await vi.waitFor(() => {
       expect(useConfirmStore.getState().pending).not.toBeNull();
     });
@@ -499,17 +499,17 @@ describe("bridge host", () => {
     });
     invokeCommand.mockClear();
     const ids = ["1", "2", "3", "4", "5"];
-    for (const id of ids) h.receive(runYes(id, "memory.clear"));
+    for (const id of ids) h.receive(runYes(id, "memory.remove"));
     await vi.waitFor(() => {
       expect(posts.filter(okOf).map((p) => p.id)).toEqual(ids);
     });
     expect(invokeCommand).toHaveBeenCalledTimes(5);
-    expect(invokeCommand).toHaveBeenLastCalledWith("memory.clear", expect.objectContaining({ origin: "page", pagePath: PAGE }), {}, undefined, { confirmed: false, yes: true, signal: expect.any(AbortSignal) as unknown });
+    expect(invokeCommand).toHaveBeenLastCalledWith("memory.remove", expect.objectContaining({ origin: "page", pagePath: PAGE }), {}, undefined, { confirmed: false, yes: true, signal: expect.any(AbortSignal) as unknown });
     expect(posts.filter((p) => p.type === "cf:pending").map((p) => p.id)).toEqual(["no"]);
     expect(useConfirmStore.getState().pending).toBeNull();
 
     attention.present = false;
-    h.receive(runYes("late", "memory.clear"));
+    h.receive(runYes("late", "memory.remove"));
     await vi.waitFor(() => {
       expect(posts.at(-1)).toMatchObject({ id: "late", result: { ok: false, code: "gesture" } });
     });
@@ -520,10 +520,10 @@ describe("bridge host", () => {
     invokeCommand.mockImplementation((_n: string, _c: unknown, a: Record<string, string>) =>
       a.force === "true"
         ? Promise.resolve({ message: "removed", resultJson: "" })
-        : Promise.reject(new NeedsConfirm({ command: "memory.clear", title: "Force", message: "Delete uncommitted work?", args: { force: "true" } })),
+        : Promise.reject(new NeedsConfirm({ command: "memory.remove", title: "Force", message: "Delete uncommitted work?", args: { force: "true" } })),
     );
     const { h, posts } = host();
-    h.receive(runYes("a", "memory.clear"));
+    h.receive(runYes("a", "memory.remove"));
     await vi.waitFor(() => {
       expect(useConfirmStore.getState().pending).toMatchObject({ message: "Delete uncommitted work?", guarded: true, caller: "a page" });
     });
@@ -537,9 +537,9 @@ describe("bridge host", () => {
     invokeCommand.mockResolvedValue({ message: "ok", resultJson: "" });
     listCommands.mockResolvedValue([...commands, cmd("plugin.poll.vote", { args: [{ name: "yes", type: "bool", required: false, description: "", enumValues: [], defaultValue: "" }] })]);
     const { h, posts } = host();
-    h.receive(run("a", "memory.clear", { yes: "true" }));
+    h.receive(run("a", "memory.remove", { yes: "true" }));
     await vi.waitFor(() => {
-      expect(posts.at(-1)).toMatchObject({ id: "a", result: { ok: false, code: "invalid", error: 'memory.clear has no arg yes: say it beside them, cf.run("memory.clear", args, { yes: true })' } });
+      expect(posts.at(-1)).toMatchObject({ id: "a", result: { ok: false, code: "invalid", error: 'memory.remove has no arg yes: say it beside them, cf.run("memory.remove", args, { yes: true })' } });
     });
     expect(invokeCommand).not.toHaveBeenCalled();
     h.receive(run("b", "plugin.poll.vote", { yes: "true" }));
@@ -552,9 +552,9 @@ describe("bridge host", () => {
   it("uses the guarded dialog, not a command's own presenter", async () => {
     invokeCommand.mockRejectedValue(archiveConfirm);
     const own = vi.fn(() => Promise.resolve(true));
-    const stop = registerConfirmPresenter("memory.clear", own);
+    const stop = registerConfirmPresenter("memory.remove", own);
     const { h } = host();
-    h.receive(run("a", "memory.clear"));
+    h.receive(run("a", "memory.remove"));
     await vi.waitFor(() => {
       expect(useConfirmStore.getState().pending?.guarded).toBe(true);
     });
@@ -568,7 +568,7 @@ describe("bridge host", () => {
     void requestConfirm({ title: "Remove Worktree", message: "Remove it?", confirmLabel: "Remove" }).then(heard);
     const shown = useConfirmStore.getState().pending;
     const one = host();
-    one.h.receive(run("a", "memory.clear"));
+    one.h.receive(run("a", "memory.remove"));
     await vi.waitFor(() => {
       expect(one.posts).toEqual([{ type: "cf:pending", id: "a", reason: "confirm" }]);
     });
@@ -579,7 +579,7 @@ describe("bridge host", () => {
       expect(one.posts.at(-1)).toMatchObject({ type: "cf:result", id: "a", result: { ok: false } });
     });
     const two = host();
-    two.h.receive(run("b", "memory.clear"));
+    two.h.receive(run("b", "memory.remove"));
     await vi.waitFor(() => {
       expect(two.posts).toEqual([{ type: "cf:pending", id: "b", reason: "confirm" }]);
     });
@@ -589,7 +589,7 @@ describe("bridge host", () => {
     expect(heard).not.toHaveBeenCalled();
     // A third, still waiting when the app's dialog is answered, opens then.
     const three = host();
-    three.h.receive(run("c", "memory.clear"));
+    three.h.receive(run("c", "memory.remove"));
     await vi.waitFor(() => {
       expect(three.posts).toEqual([{ type: "cf:pending", id: "c", reason: "confirm" }]);
     });
@@ -603,7 +603,7 @@ describe("bridge host", () => {
   it("cancels its open question and drops every answer once disposed", async () => {
     invokeCommand.mockRejectedValue(archiveConfirm);
     const { h, posts } = host();
-    h.receive(run("a", "memory.clear"));
+    h.receive(run("a", "memory.remove"));
     await vi.waitFor(() => {
       expect(useConfirmStore.getState().pending).not.toBeNull();
     });
@@ -618,7 +618,7 @@ describe("bridge host", () => {
       opts?.confirmed ? Promise.resolve({ message: "ok", resultJson: "" }) : Promise.reject(archiveConfirm),
     );
     const { h, posts } = host();
-    h.receive(run("a", "memory.clear"));
+    h.receive(run("a", "memory.remove"));
     await vi.waitFor(() => {
       expect(posts).toEqual([{ type: "cf:pending", id: "a", reason: "confirm" }]);
     });
@@ -636,7 +636,7 @@ describe("bridge host", () => {
       opts?.confirmed ? Promise.resolve({ message: "ok", resultJson: "" }) : Promise.reject(archiveConfirm),
     );
     const { h, posts } = host();
-    h.receive(run("a", "memory.clear", { id: "x" }));
+    h.receive(run("a", "memory.remove", { id: "x" }));
     await vi.waitFor(() => {
       expect(useConfirmStore.getState().pending?.args).toMatchObject({ id: "x" });
     });
@@ -804,9 +804,9 @@ describe("bridge host", () => {
     });
 
     it("is asked nothing about, and says only what was done before the question", async () => {
-      expect(await left("memory.clear", {}, () => { throw archiveConfirm; })).toEqual([]);
+      expect(await left("memory.remove", {}, () => { throw archiveConfirm; })).toEqual([]);
       const more = new NeedsConfirm({ ...archiveConfirm.confirm, args: { force: "true" }, declined: { message: "Archived 1 of 2", resultJson: "" } });
-      expect(await left("memory.clear", {}, () => { throw more; })).toEqual([{ level: "success", title: "Archived 1 of 2" }]);
+      expect(await left("memory.remove", {}, () => { throw more; })).toEqual([{ level: "success", title: "Archived 1 of 2" }]);
       expect(useConfirmStore.getState().pending).toBeNull();
       expect(invokeCommand).toHaveBeenCalledOnce();
     });
@@ -1003,7 +1003,7 @@ describe("bridge host: cf.invoke", () => {
       expect(posts.at(-1)).toMatchObject({ id: "a", result: { ok: false, code: "declined" } });
     });
     h.receive(invoke("b", "pr.close"));
-    h.receive(run("c", "memory.clear"));
+    h.receive(run("c", "memory.remove"));
     await vi.waitFor(() => {
       expect(posts).toHaveLength(3);
     });
@@ -1161,7 +1161,7 @@ describe("bridge host: a page no thread owns", () => {
     // No thread's panel to open a saved file in.
     expect(noticePageResult).not.toHaveBeenCalled();
     invokeCommand.mockRejectedValueOnce(archiveConfirm);
-    h.receive(run("a", "memory.clear", { id: "t-1" }));
+    h.receive(run("a", "memory.remove", { id: "t-1" }));
     await vi.waitFor(() => {
       expect(useConfirmStore.getState().pending).toMatchObject({ guarded: true, caller: "a page", callerDetail: 'Page "page.html" at ~/p/page.html' });
     });

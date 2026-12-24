@@ -221,20 +221,23 @@ func (p *page) waits() bool {
 // fresh reads everything that the page watches once more, but for what skip says.
 func (p *page) fresh(t *testing.T, skip func(call string) bool) map[string]string {
 	t.Helper()
-	out := make(map[string]string, len(p.watches))
+	return p.d.readAll(t, slices.DeleteFunc(slices.Clone(p.watches), func(call string) bool { return call == "" || skip(call) }))
+}
+
+// readAll reads each call as the user does, its value or the code of its error.
+func (d *Daemon) readAll(t *testing.T, calls []string) map[string]string {
+	t.Helper()
+	out := make(map[string]string, len(calls))
 	var mu sync.Mutex
 	var wg sync.WaitGroup
-	for _, call := range p.watches {
-		if call == "" || skip(call) {
-			continue
-		}
+	for _, call := range calls {
 		wg.Go(func() {
 			name, args, fields := parseCall(call)
 			read := map[string]any{"resource": name, "args": args}
 			if len(fields) > 0 {
 				read["select"] = strings.Join(fields, "\n")
 			}
-			value, err := p.d.run(t, true, "data.read", read)
+			value, err := d.run(t, true, "data.read", read)
 			if err != nil {
 				value = readCode(err)
 				if strings.Contains(err.Error(), "omitempty") { // publicrecord.RefuseUnset

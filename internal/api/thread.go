@@ -49,6 +49,9 @@ func (h *Thread) ListItems(ctx context.Context, req *connect.Request[v1.ListThre
 	}
 	if q := req.Msg.GetQuery(); q != nil {
 		// A page for an agent (thread_read.go).
+		if err := h.keepChat(ctx, snap.ThreadID); err != nil {
+			return nil, err
+		}
 		p, err := pageItems(snap.Items, q)
 		if err != nil {
 			return nil, threadError(err)

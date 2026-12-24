@@ -59,8 +59,11 @@ export interface DeclaredCommand {
   bindConfirm?: string;
   /** Command.Consent: a yes up front leaves it asked. */
   consent?: boolean;
-  /** Command.Internal: only the app's window runs it, or only the agent search it belongs to. */
-  internal?: "window" | "search";
+  /**
+   * Command.Internal: only the app's window runs it (window, and question for the answer to one),
+   * only the agent search it belongs to, only the user, or only Ember and the user.
+   */
+  internal?: "window" | "question" | "search" | "user" | "ember";
   noKeybinding?: boolean;
   keybindingsYield?: boolean;
   /** The funcs the Go Command sets, which follow state and so are the mock entry's to supply. */

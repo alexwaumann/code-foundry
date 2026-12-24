@@ -1,6 +1,6 @@
 /**
  * The search dialog's Agent search actions. Each is a command (internal/command
- * search.*), except the start: search.agent waits for the run's end, and the dialog needs
+ * search.*), except the start: search.start waits for the run's end, and the dialog needs
  * the entry at once to watch it (api/search startAgentSearch).
  *
  * Enter on a hit opens its thread and reveals the quote with the citation layer's Go to
@@ -31,28 +31,28 @@ export function startAgent(question: string): Promise<SearchEntryView> {
 
 /** search.stop: the run ends STOPPED with the hits it has. A failure is toasted. */
 export async function stopAgent(id: string): Promise<void> {
-  await runCommandForResult("search.stop", { id }, { quiet: true });
+  await runCommandForResult("search.stop", { search: id }, { quiet: true });
 }
 
-/** search.forget (a Recent row's ×). */
+/** search.remove (a Recent row's ×). */
 export async function forgetSearch(id: string): Promise<boolean> {
-  return (await runCommandForResult("search.forget", { id }, { quiet: true })) !== null;
+  return (await runCommandForResult("search.remove", { search: id }, { quiet: true })) !== null;
 }
 
-/** search.clear, through its confirm (Recent searches' Clear). True when it ran. */
+/** search.remove --all, through its confirm (Recent searches' Clear). True when it ran. */
 export async function clearSearches(): Promise<boolean> {
-  return (await runCommandForResult("search.clear", {}, { quiet: true })) !== null;
+  return (await runCommandForResult("search.remove", { all: "true" }, { quiet: true })) !== null;
 }
 
 /** search.seen: a finished result was shown. */
 export function markSearchSeen(id: string): void {
-  void runCommandForResult("search.seen", { id }, BOOKKEEPING);
+  void runCommandForResult("search.seen", { search: id }, BOOKKEEPING);
 }
 
-/** search.find: a Find result was opened, with the query's result count. */
+/** search.record: a Find result was opened, with the query's result count. */
 export function recordFind(query: string, hits: number): void {
   if (query.trim() === "") return;
-  void runCommandForResult("search.find", { query, hits: String(hits) }, BOOKKEEPING);
+  void runCommandForResult("search.record", { query, hits: String(hits) }, BOOKKEEPING);
 }
 
 /** Resolves true once `ready()` holds (checked on every change of `subscribe`'s store), false after `ms`. */
@@ -97,11 +97,11 @@ export async function revealHit(hit: AgentHitView, ms = ARRIVAL_MS): Promise<boo
 }
 
 /**
- * Enter on a hit: marks it opened (search.open-hit), closes the dialog, selects its thread
+ * Enter on a hit: marks it opened (search.seen with its hit), closes the dialog, selects its thread
  * and reveals the quote there.
  */
 export function openAgentHit(entryId: string, hit: AgentHitView): void {
-  void runCommandForResult("search.open-hit", { id: entryId, hit: String(hit.n) }, BOOKKEEPING);
+  void runCommandForResult("search.seen", { search: entryId, hit: String(hit.n) }, BOOKKEEPING);
   closeQuietly();
   openThread(hit.threadId, { focusPrompt: false });
   void revealHit(hit);
@@ -137,7 +137,7 @@ export async function promoteAgent(entry: Pick<SearchEntryView, "id" | "promoted
     await showThread(existing);
     return true;
   }
-  const res = await runCommandForResult("search.promote", { id: entry.id }, { quiet: true });
+  const res = await runCommandForResult("search.promote", { search: entry.id }, { quiet: true });
   const id = res ? promotedThreadId(res.resultJson) : "";
   if (!id) return false;
   closeQuietly();

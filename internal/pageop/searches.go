@@ -20,36 +20,61 @@ type Searches interface {
 var _ Searches = (*search.Store)(nil)
 
 func init() {
-	provide(func(d Deps) plugin.Provider { return plugin.Watched(pageapi.SearchGet, searchGet{d}) })
-	provide(func(d Deps) plugin.Provider { return plugin.Watched(pageapi.SearchRecent, searchRecent{d}) })
+	provide(func(d Deps) plugin.Provider { return plugin.Watched(pageapi.SearchList, searchList{d}) })
 }
 
-// searchGet is one search.
-type searchGet struct{ Deps }
+// searchList is the history, or one search of it.
+type searchList struct{ Deps }
 
-func (searchGet) Normalize(a *pageapi.SearchArgs) error {
-	if a.ID == "" {
-		return errors.New("expected a search's id")
+// searchesMost is how many searches the history keeps (search.Store), and a page of it has.
+const searchesMost = 50
+
+func (searchList) Normalize(a *pageapi.SearchListArgs) error {
+	if a.Search != "" && (a.After != "" || a.Limit != 0) {
+		return errors.New("search: one search is no page; leave out after and limit")
 	}
-	return nil
+	return checkLimit(&a.Limit, searchesMost, searchesMost)
 }
 
-func (p searchGet) Read(_ context.Context, a pageapi.SearchArgs) (pageapi.SearchEntry, error) {
-	e, err := p.Searches.Get(a.ID)
-	if errors.Is(err, search.ErrNotFound) {
-		return pageapi.SearchEntry{}, pageapi.Errorf(pageapi.NotFound, "there is no search with the id %q", a.ID)
+func (p searchList) Read(_ context.Context, a pageapi.SearchListArgs) (pageapi.SearchHistory, error) {
+	if a.Search != "" {
+		e, err := p.Searches.Get(a.Search)
+		if errors.Is(err, search.ErrNotFound) {
+			return pageapi.SearchHistory{}, pageapi.Errorf(pageapi.NotFound, "there is no search with the id %q", a.Search)
+		}
+		if err != nil {
+			return pageapi.SearchHistory{}, err
+		}
+		return pageapi.SearchHistory{Items: []pageapi.SearchEntry{searchEntry(e)}}, nil
 	}
-	if err != nil {
-		return pageapi.SearchEntry{}, err
+	list := p.Searches.List()
+	if a.After != "" {
+		i := slices.IndexFunc(list, func(e search.Entry) bool { return e.ID == a.After })
+		if i < 0 {
+			return pageapi.SearchHistory{}, pageapi.Errorf(pageapi.Changed, "the search %q that the page ended with is gone: start again", a.After)
+		}
+		list = list[i+1:]
 	}
-	return searchEntry(e), nil
+	out := pageapi.SearchHistory{}
+	if len(list) > a.Limit {
+		list = list[:a.Limit]
+		out.More, out.Next = true, list[len(list)-1].ID
+	}
+	out.Items = make([]pageapi.SearchEntry, len(list))
+	for i, e := range list {
+		out.Items[i] = searchEntry(e)
+	}
+	return out, nil
 }
 
-func (p searchGet) Changes(a pageapi.SearchArgs) []plugin.Change {
+func (p searchList) Changes(a pageapi.SearchListArgs) []plugin.Change {
+	if a.Search == "" {
+		return []plugin.Change{calm(plugin.On[search.Changed](p.Bus, nil), p.hitChanged(p.Searches.List))}
+	}
 	return []plugin.Change{calm(
-		plugin.On(p.Bus, func(e search.Changed) bool { return e.ID == a.ID }),
+		plugin.On(p.Bus, func(e search.Changed) bool { return e.ID == a.Search }),
 		p.hitChanged(func() []search.Entry {
-			e, _ := p.Searches.Get(a.ID)
+			e, _ := p.Searches.Get(a.Search)
 			return []search.Entry{e}
 		}),
 	)}
@@ -71,24 +96,6 @@ func (d Deps) hitChanged(entries func() []search.Entry) plugin.Change {
 			return slices.ContainsFunc(e.Hits, func(h search.Hit) bool { return h.ThreadID == id })
 		})
 	})
-}
-
-// searchRecent is the history.
-type searchRecent struct{ Deps }
-
-func (searchRecent) Normalize(*pageapi.None) error { return nil }
-
-func (p searchRecent) Read(context.Context, pageapi.None) (pageapi.SearchHistory, error) {
-	list := p.Searches.List()
-	out := pageapi.SearchHistory{Items: make([]pageapi.SearchEntry, len(list))}
-	for i, e := range list {
-		out.Items[i] = searchEntry(e)
-	}
-	return out, nil
-}
-
-func (p searchRecent) Changes(pageapi.None) []plugin.Change {
-	return []plugin.Change{calm(plugin.On[search.Changed](p.Bus, nil), p.hitChanged(p.Searches.List))}
 }
 
 // searchEntry is what a page gets of a search.

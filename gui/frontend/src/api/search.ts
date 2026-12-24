@@ -206,7 +206,7 @@ export function isSearchGone(err: unknown): boolean {
   return isNotFound(err);
 }
 
-/** SearchService.StartAgent: the RUNNING entry (search.agent waits for the end; the dialog watches instead). */
+/** SearchService.StartAgent: the RUNNING entry (search.start waits for the end; the dialog watches instead). */
 export async function startAgentSearch(question: string, conn: DaemonConnection = daemon): Promise<SearchEntryView> {
   const c = await conn.client(SearchService);
   const res = await c.startAgent({ question });

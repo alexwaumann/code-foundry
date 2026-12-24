@@ -268,7 +268,7 @@ function MemoryLibrary({ threadId, initial }: { threadId: string; initial: Ember
             <MemoryRow
               key={entry.id} entry={entry} sources={sources} busy={busy}
               edit={() => { setDraft(entry); }}
-              forget={() => { void write("ember.memory.forget", { id: entry.id }, { text: "Memory forgotten", undo: entry }, entry); }}
+              forget={() => { void write("ember.memory.remove", { id: entry.id }, { text: "Memory forgotten", undo: entry }, entry); }}
               share={() => { void write("memory.add", { text: entry.text }, { text: "Copied to all threads" }); }}
             />
           ))}

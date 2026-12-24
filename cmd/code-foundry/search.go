@@ -20,7 +20,7 @@ import (
 // to stderr (the current one redrawn in place on a terminal), each verified hit to stdout
 // as it is accepted, then the answer. An interrupt (^C) stops the search.
 func presentAgentSearch(ctx context.Context, cl *cli, c *client.Client, _ *v1.UiContext, vals map[string]string, asJSON bool) error {
-	const name = "search.agent"
+	const name = "search.start"
 	res, err := c.Search.StartAgent(ctx, connect.NewRequest(&v1.StartAgentSearchRequest{Question: vals["question"]}))
 	if err != nil {
 		return cl.invokeFailed(name, err)
@@ -88,7 +88,7 @@ func presentAgentSearch(ctx context.Context, cl *cli, c *client.Client, _ *v1.Ui
 	e := got.Msg.GetEntry()
 	failed := cmp.Or(e.GetError(), "the search failed")
 	if asJSON {
-		// The search as search.get has it, the record that search.agent declares.
+		// The search as search.list has it, the record that search.start declares.
 		js, err := command.Result{JSON: publicrecord.SearchEntry(e)}.EncodeJSON()
 		if err != nil {
 			return fmt.Errorf("encode result: %w", err)

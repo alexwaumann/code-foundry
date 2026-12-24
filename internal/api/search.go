@@ -54,7 +54,7 @@ func (h *Search) Route(opts ...connect.HandlerOption) Route {
 	return Route{Path: path, Handler: handler}
 }
 
-// Wait blocks until search id has ended and returns it (search.agent's Run).
+// Wait blocks until search id has ended and returns it (search.start's Run).
 func (h *Search) Wait(ctx context.Context, id string) (*v1.SearchEntry, error) {
 	e, err := h.store.Wait(ctx, id)
 	if err != nil {

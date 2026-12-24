@@ -8,8 +8,6 @@ import (
 	"testing"
 	"time"
 
-	"connectrpc.com/connect"
-
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
@@ -45,13 +43,13 @@ func TestEmberRecall(t *testing.T) {
 	f.threads.Put(thread.Thread{ID: "s-worker", Name: "Pilot", Report: thread.Report{Status: thread.ReportDone, Summary: "Worker claim", At: later}})
 	child := f.invoke(t, "ember.task.add", map[string]string{"title": "Notes", "parent": root.ID, "thread": "s-worker"}).JSON.(pageapi.EmberTaskSummary)
 	f.invoke(t, "ember.task.done", map[string]string{"id": child.ID, "outcome": "Original release"})
-	f.invoke(t, "ember.task.update", map[string]string{"id": child.ID, "state": "doing", "outcome": ""})
+	f.invoke(t, "ember.task.edit", map[string]string{"id": child.ID, "state": "doing", "outcome": ""})
 	f.invoke(t, "ember.task.done", map[string]string{"id": child.ID, "outcome": "Patched release"})
 	f.invoke(t, "ember.memory.add", map[string]string{"kind": "working", "text": "hidden memory"})
 	// recall is the records found, a line each: "<day> <time> <kind> [<item>] · request …".
 	recall := func(a map[string]string, more bool) []string {
 		t.Helper()
-		res, err := f.reg.Invoke(t.Context(), command.Context{Origin: command.OriginCLI, ActiveThreadID: id}, "ember.recall", a)
+		res, err := f.reg.Invoke(t.Context(), command.Context{}.ByAgent(id), "ember.recall", a)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -113,16 +111,16 @@ func TestEmberRecall(t *testing.T) {
 		t.Fatalf("private: %+v", got)
 	}
 	// The read's refusal, as data.read gives it.
-	if _, err := f.reg.Invoke(t.Context(), command.Context{}, "ember.recall", map[string]string{"around": "draft"}); err == nil || !strings.Contains(err.Error(), "no visible Ember chat item draft") {
+	if _, err := f.reg.Invoke(t.Context(), userCLI, "ember.recall", map[string]string{"around": "draft"}); err == nil || !strings.Contains(err.Error(), "no visible Ember chat item draft") {
 		t.Errorf("draft: %v", err)
 	}
 	for _, args := range []map[string]string{{"around": "a", "query": "other"}, {"around": "a", "limit": "1"}, {"to": "yesterday"}, {"limit": "-1"}, {"limit": "0"}, {"limit": "201"}} {
-		if _, err := f.reg.Invoke(t.Context(), command.Context{}, "ember.recall", args); !errors.Is(err, command.ErrInvalidArgs) {
+		if _, err := f.reg.Invoke(t.Context(), userCLI, "ember.recall", args); !errors.Is(err, command.ErrInvalidArgs) {
 			t.Errorf("bad args %v: %v", args, err)
 		}
 	}
 	for _, c := range []command.Context{{Origin: command.OriginCLI, ActiveThreadID: "s-worker"}, {Origin: command.OriginPage, ActiveThreadID: id}, {Origin: command.OriginPlugin}} {
-		if _, err := f.reg.Invoke(t.Context(), c, "ember.recall", nil); connect.CodeOf(err) != connect.CodePermissionDenied {
+		if _, err := f.reg.Invoke(t.Context(), c, "ember.recall", nil); !errors.As(err, new(*command.AbsentError)) {
 			t.Errorf("private: %v", err)
 		}
 	}

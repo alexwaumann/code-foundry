@@ -86,7 +86,7 @@ async function command(name: string, args: Record<string, string>): Promise<void
 }
 
 export function decideFollowUps(id: string, approve: boolean) {
-  return command("decide", { id, approve: String(approve) });
+  return command("answer", { id, decision: approve ? "allow" : "deny" });
 }
 
 export function actOnFollowUp(f: EmberFollowUpView, action: "move" | "run" | "cancel" | "answer", options: { atMs?: number; text?: string } = {}) {

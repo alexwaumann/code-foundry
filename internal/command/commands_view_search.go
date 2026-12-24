@@ -24,7 +24,7 @@ func (d ViewDeps) searchOpenCommand() Command {
 		Description: "Find threads by name and messages across every thread (archived ones too), with a preview; Enter opens the message in its thread with the find bar on the match.",
 		Category:    "View",
 		Keybindings: []string{"cmd+shift+f"},
-		Args:        []ArgSpec{{Name: "id", Type: String, Positional: true, Description: "An agent search to open on (q-…; search.recent lists them)"}},
+		Args:        []ArgSpec{{Name: "id", Type: String, Positional: true, Description: "An agent search to open on (q-…; search.list lists them)"}},
 		Run: func(_ context.Context, uctx Context, a Args) (Result, error) {
 			var params map[string]string
 			if id := a.String("id"); id != "" {

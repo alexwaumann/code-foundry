@@ -57,7 +57,7 @@ const threadCommands = "cost: code-foundry thread usage; " +
 	"say what you'll do, not command or skill names. " +
 	"Work split up, run in parallel or landed on several branches goes through code-foundry-orchestrate, never hand-made worktrees or branches, nor the Agent tool (read-only research)."
 
-const threadMemoryAdvice = "what you learn about the user, a project or its code goes in your memory files; asked what you remember, give them and memory get; "
+const threadMemoryAdvice = "what you learn about the user, a project or its code goes in your memory files; asked what you remember, give them and memory list; "
 
 // CreatedThreadPrompt is what a thread another thread created gets after ThreadPrompt: what
 // happens to its last message (turnreport.go). Here, not in its creator's brief, so it

@@ -77,7 +77,7 @@ type memoryDoc struct {
 }
 
 // parseMemory indexes the short bullets consolidation produces, including dated
-// 'ember remember' lines. Prose (including the stock introduction) stays verbatim.
+// Notes lines (Remember). Prose (including the stock introduction) stays verbatim.
 // Untagged bullets get a content id so a stale edit cannot hit a new line at that
 // position after consolidation. Duplicate bullets are separately addressable.
 func parseMemory(raw string) (memoryDoc, error) {

@@ -8,12 +8,15 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
+	"github.com/alexwaumann/code-foundry/internal/pageop"
+	"github.com/alexwaumann/code-foundry/internal/pageop/pageoptest"
 	"github.com/alexwaumann/code-foundry/internal/store/ember"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
@@ -37,6 +40,16 @@ func (f *fakeEmber) Snapshot() *ember.Snapshot {
 	defer f.mu.Unlock()
 	return &ember.Snapshot{Status: ember.Status{Enabled: true, ThreadID: f.threadID}, Tasks: slices.Clone(f.tasks)}
 }
+
+// pageEmber gives the ember reads fakeEmber's tasks; the reads these tests make need nothing more.
+type pageEmber struct {
+	pageop.Ember
+	fe *fakeEmber
+}
+
+func (p pageEmber) Snapshot() *ember.Snapshot { return p.fe.Snapshot() }
+func (p pageEmber) Now() time.Time            { return time.Now() }
+
 func (f *fakeEmber) Dir() string       { return "/ember" }
 func (f *fakeEmber) TaskIDs() []string { return nil }
 func (f *fakeEmber) CheckTask(n ember.NewTask) error {
@@ -92,8 +105,6 @@ func (f *fakeEmber) UpdateTask(ctx context.Context, id string, u ember.TaskUpdat
 	}
 	return *t, nil
 }
-func (f *fakeEmber) Remember(string) (string, error)              { return "", nil }
-func (f *fakeEmber) Reseed(context.Context) (ember.Status, error) { return ember.Status{}, nil }
 func (f *fakeEmber) Await(context.Context, func(*ember.Snapshot) bool) (*ember.Snapshot, error) {
 	return f.Snapshot(), nil
 }
@@ -244,7 +255,7 @@ func TestEmberTaskStart(t *testing.T) {
 			if tt.cancel {
 				fe.afterCheck = cancel
 			}
-			res, err := reg.Invoke(ctx, command.Context{}, "ember.task.start", tt.args)
+			res, err := reg.Invoke(ctx, userCLI, "ember.task.start", tt.args)
 			switch {
 			case tt.wantErr == nil && err != nil:
 				t.Fatalf("err = %v", err)
@@ -321,7 +332,10 @@ func TestEmberTaskDoneBranch(t *testing.T) {
 			if err := command.RegisterEmber(reg, command.EmberDeps{Ember: fe, Thread: threads, RemoteBranch: remote}); err != nil {
 				t.Fatal(err)
 			}
-			res, err := reg.Invoke(context.Background(), command.Context{}, "ember.task.done", map[string]string{"id": "t-00000001", "outcome": "pushed", "branch": tt.branch})
+			d := pageoptest.Deps()
+			d.Ember = pageEmber{fe: fe}
+			reg.SetData(pageData(t, d))
+			res, err := reg.Invoke(context.Background(), userCLI, "ember.task.done", map[string]string{"id": "t-00000001", "outcome": "pushed", "branch": tt.branch})
 			var ae *command.ArgError
 			switch {
 			case tt.wantArg:
@@ -359,11 +373,11 @@ func TestEmberTaskDoneBranch(t *testing.T) {
 			if err != nil {
 				return
 			}
-			show, err := reg.Invoke(context.Background(), command.Context{}, "ember.task.get", map[string]string{"id": "t-00000001"})
-			if err != nil || !strings.Contains(show.Message, "\nbranch: cf/readme") || show.JSON.(pageapi.EmberTaskSummary).Branch != "cf/readme" {
+			show, err := reg.Invoke(context.Background(), userCLI, "ember.task.list", map[string]string{"task": "t-00000001"})
+			if err != nil || !strings.Contains(show.Message, "\nbranch: cf/readme") || show.JSON.(pageapi.EmberTaskListResult).Items[0].Branch != "cf/readme" {
 				t.Errorf("show = %q, %v", show.Message, err)
 			}
-			list, err := reg.Invoke(context.Background(), command.Context{}, "ember.task.list", map[string]string{"all": "true"})
+			list, err := reg.Invoke(context.Background(), userCLI, "ember.task.list", map[string]string{"state": "done", "all": "true"})
 			if err != nil || !strings.Contains(list.Message, "· branch cf/readme") {
 				t.Errorf("list = %q, %v", list.Message, err)
 			}

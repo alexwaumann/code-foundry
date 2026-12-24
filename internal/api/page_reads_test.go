@@ -91,7 +91,7 @@ func readThread() thread.Thread {
 			{ID: "a3", SpawnDepth: 1}, // known only from its transcript
 		},
 		CacheExpiresAt: readAt.Add(time.Hour), Epoch: 2, ReseedPending: true, TranscriptMissing: true, ExitCode: 1, DisconnectReason: "idle",
-		PluginEnvStale: true, PluginEnvChange: "CI_REGION", Owner: "plugin:demo", Kind: thread.KindResident, ResidentName: "ember",
+		PluginEnvStale: true, PluginEnvChange: "CI_REGION", Owner: "plugin:demo", Kind: thread.KindResident, ResidentName: "scribe", // not Ember, whose chat no page reads
 	}
 }
 

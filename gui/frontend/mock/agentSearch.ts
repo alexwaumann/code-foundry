@@ -326,7 +326,7 @@ function formatHit(h: SearchHit): string {
   return `[${String(h.n)}] ${h.threadName || "(unnamed)"} #${String(h.ordinal)} (${h.threadId}): ${goQuote(h.quote)} — ${h.why}`;
 }
 
-/** FormatSearchEntry: an agent search's summary line, hits and answer; a Find entry's one line. From search.get's read. */
+/** FormatSearchEntry: an agent search's summary line, hits and answer; a Find entry's one line. From search.list's read. */
 export function formatSearchEntry(e: ReadEntry, now = new Date()): string {
   if (e.mode === "find") return `${e.id}  find  ${age(readDate(e.createdAt), now)}  ${e.query}`;
   let b = `${e.id}  ${statusWord(e.state)}`;
@@ -344,7 +344,7 @@ export function formatSearchEntry(e: ReadEntry, now = new Date()): string {
   return b.replace(/\n+$/, "");
 }
 
-/** FormatSearchHistory: search.recent's lines, from its read. */
+/** FormatSearchHistory: search.list's lines, from its read. */
 function formatHistory(list: ReadEntry[], now = new Date()): string {
   if (list.length === 0) return "no searches";
   const pad = (t: string) => t + " ".repeat(Math.max(0, 8 - runes(t)));
@@ -684,7 +684,7 @@ export class MockSearches {
     for (let r = await first; !r.done; r = await sub.next()) yield { entries: this.list() };
   }
 
-  /** The store's Wait: search id once it is no longer running (search.agent's answer). */
+  /** The store's Wait: search id once it is no longer running (search.start's answer). */
   async wait(id: string): Promise<EntryInit> {
     await this.get(id).ended;
     return this.getMsg(id);
@@ -887,55 +887,63 @@ export class MockSearches {
 
   /** search.* (internal/command commands_search.go): what each does; the declarations are the daemon's. */
   commands(world: World): CommandEntry[] {
-    /** The search as search.get gives it. */
-    const record = (id: string | undefined) => readSync(world, "search.get", { id }) as ReadEntry;
+    /** The search as search.list gives it. */
+    const record = (id: string | undefined) => (readSync(world, "search.list", { search: id }) as SearchHistory).items[0] as ReadEntry;
     const entryOut = (e: EntryInit): InvokeOut => {
       const got = record(e.id);
       return { message: formatSearchEntry(got), resultJson: goJSON(got) };
     };
     return [
-      verb("search.agent", {
-        // Waits for the run's end, as the daemon's Run does (SearchDeps.Wait).
-        run: async (_c, a) => entryOut(await this.wait(this.startAgent(a.question ?? "").id ?? "")),
-      }),
-      verb("search.stop", { run: (_c, a) => Promise.resolve(entryOut(this.stop(a.id ?? ""))) }),
-      verb("search.recent", {
-        run: () => {
-          // One read, which the text shows and --json is.
-          const history = readSync(world, "search.recent", {}) as SearchHistory;
-          return Promise.resolve({ message: formatHistory(history.items), resultJson: goJSON(history) });
+      verb("search.start", {
+        // Waits for the run's end, as the daemon's Run does (SearchDeps.Wait), unless --wait=false.
+        run: async (_c, a) => {
+          const started = this.startAgent(a.question ?? "");
+          return entryOut(a.wait === "false" ? started : await this.wait(started.id ?? ""));
         },
       }),
-      verb("search.get", { run: (_c, a) => Promise.resolve(entryOut(this.getMsg(a.id ?? ""))) }),
-      verb("search.open-hit", {
+      verb("search.stop", { run: (_c, a) => Promise.resolve(entryOut(this.stop(a.search ?? ""))) }),
+      verb("search.list", {
         run: (_c, a) => {
-          const hit = Number(a.hit ?? 0);
-          const e = this.openHit(a.id ?? "", hit);
-          return Promise.resolve({ message: `hit [${String(hit)}] of ${a.id ?? ""} opened`, resultJson: goJSON(record(e.id)) });
+          // One read, which the text shows and --json is.
+          const one = (a.search ?? "") !== "";
+          const history = readSync(world, "search.list", one ? { search: a.search } : { ...(a.after && { after: a.after }), limit: Number(a.limit ?? 50) }) as SearchHistory;
+          const first: ReadEntry | undefined = history.items[0];
+          return Promise.resolve({ message: one && first ? formatSearchEntry(first) : formatHistory(history.items), resultJson: goJSON(history) });
         },
       }),
-      verb("search.seen", { run: (_c, a) => Promise.resolve({ message: `${a.id ?? ""} seen`, resultJson: goJSON(record(this.markSeen(a.id ?? "").id)) }) }),
-      verb("search.find", {
+      verb("search.seen", {
+        run: (_c, a) => {
+          const id = a.search ?? "";
+          if (a.hit !== undefined) {
+            const hit = Number(a.hit);
+            const e = this.openHit(id, hit);
+            return Promise.resolve({ message: `hit [${String(hit)}] of ${id} opened`, resultJson: goJSON(record(e.id)) });
+          }
+          return Promise.resolve({ message: `${id} seen`, resultJson: goJSON(record(this.markSeen(id).id)) });
+        },
+      }),
+      verb("search.record", {
         run: (_c, a) => {
           const e = this.recordFind(a.query ?? "", Number(a.hits ?? 0) || 0);
           return Promise.resolve({ message: `recorded ${e.id ?? ""}`, resultJson: goJSON(record(e.id)) });
         },
       }),
-      verb("search.forget", {
+      verb("search.remove", {
         run: (_c, a) => {
-          this.forget(a.id ?? "");
-          return `forgot ${a.id ?? ""}`;
-        },
-      }),
-      verb("search.clear", {
-        run: () => {
-          const n = this.clear();
-          return Promise.resolve({ message: `forgot ${searchesWord(n)}`, resultJson: goJSON({ removed: n }) });
+          const id = a.search ?? "", all = a.all === "true";
+          if (id !== "" && all) throw new CommandError("invalid", "give a search or --all, not both");
+          if (all) {
+            const n = this.clear();
+            return Promise.resolve({ message: `forgot ${searchesWord(n)}`, resultJson: goJSON({ removed: n }) });
+          }
+          if (id === "") throw new CommandError("invalid", "name the search, or give --all");
+          this.forget(id);
+          return Promise.resolve({ message: `forgot ${id}`, resultJson: goJSON({ removed: 1 }) });
         },
       }),
       verb("search.promote", {
         run: (_c, a) => {
-          const threadId = this.promote(a.id ?? "");
+          const threadId = this.promote(a.search ?? "");
           return Promise.resolve({ message: `continued as thread ${threadId}`, resultJson: goJSON({ threadId }) });
         },
       }),

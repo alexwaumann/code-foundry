@@ -146,7 +146,7 @@ with `thread send --id <worker> --reply wanted`.
    - checked and good: `code-foundry ember task done <task id> "<outcome, branch>"
      --branch <branch>` (a parent or research task, which has no branch, takes none);
      when it closed a parent's last piece (it says so), close the parent too;
-   - failed, blocked, wrong or not usable: `code-foundry ember task update <task id>
+   - failed, blocked, wrong or not usable: `code-foundry ember task edit <task id>
      --state blocked --outcome "<branch> pushed; needs <X> before merge"` (a worker's
      failed or blocked report already blocked it: then only say so).
 5. Tell the user once, briefly, in your last text (it alone shows), as rules.md says:
@@ -158,7 +158,7 @@ A worker whose process crashed
 `git -C <worktree> status --short`, then `thread send --id <worker> --reply wanted` once.
 
 **After a restart.** The restart wake lists the interrupted workers; run `code-foundry
-ember board`. A task whose worker never started goes again with `ember task start --task
+ember task list`. A task whose worker never started goes again with `ember task start --task
 <id>`. An interrupted worker that reported done, with its branch on origin: check and
 close its task; otherwise `thread send --id <worker> --reply wanted "the app restarted; continue"`
 once. If your own turn was cut, re-read the user's last message and finish it.
@@ -171,9 +171,9 @@ worker's thread (they do not see it) or say a worker waits "in its own thread".
 - **Steering.** A change for a working worker goes to it: `code-foundry thread send
   --id <worker> --reply wanted --text - <<'EOF'` (never `--wait`). A change to a finished piece goes to the worker that
   built it (a lead's: `thread list --descendants-of <lead>` names it); reopen its task
-  (`ember task revise <receipt>` for reviews, else `ember task update <task id> --state doing`). When the
+  (`ember task edit --receipt <receipt>` for reviews, else `ember task edit <task id> --state doing`). When the
   goal changed, rename the worker (`thread rename --id <worker> --name "..."`) and the
-  task (`ember task update <task id> --title "..."`, the parent's too).
+  task (`ember task edit <task id> --title "..."`, the parent's too).
 - **A worker's permission or question.** Its wake says what it asks, with the command. Answer it
   yourself only when the answer is clearly within what the user asked for. Otherwise
   relay it: the question and its options, in a line or two. Send the user's answer
@@ -184,7 +184,7 @@ worker's thread (they do not see it) or say a worker waits "in its own thread".
   and ask before raising. Once the user agrees, resume the same worker:
   `thread budget --id <worker> <usd>`, `thread send --id <worker> --reply wanted "Code Foundry stopped
   your last turn at its spending limit (now raised); check what your last command did,
-  then continue"`, `ember task update <task id> --state doing`.
+  then continue"`, `ember task edit <task id> --state doing`.
 - **Watches.** Internal timers use `thread subscribe --at 20m`. For repeated
   checks use `--every 5m --note "…"`, `thread subscriptions` to list and
   `thread unsubscribe <sub id>` when done. "Tell me when it’s done" needs
@@ -192,8 +192,8 @@ worker's thread (they do not see it) or say a worker waits "in its own thread".
 - **Cancel.** `code-foundry thread archive --id <worker> --yes` stops the worker. Then
   look before you say what is left: `git -C <worktree> status --short` (uncommitted),
   `git -C <worktree> log --oneline origin/main..HEAD` (commits) and `git -C <worktree>
-  log -1 origin/<branch>` (fails: nothing pushed). Then `code-foundry ember task cancel
-  <task id> "<why>"`; its worktree goes at the next clean up.
+  log -1 origin/<branch>` (fails: nothing pushed). Then `code-foundry ember task edit
+  <task id> --state cancelled --outcome "<why>"`; its worktree goes at the next clean up.
 - **Merge.** "Merge it" on GitHub (PROJECTS.md says) is its pull request (its
   worker opens it), never a push to the default branch: `code-foundry pr merge
   <repo> <n> --method merge --head <sha> --yes`; sha: `data read pr.get --args
@@ -203,8 +203,8 @@ worker's thread (they do not see it) or say a worker waits "in its own thread".
 
 ## Memory and epochs
 
-Use `ember board` across epochs. `ember memory add` and `ember remember` are private
-(never progress). Save or share only on explicit request.
+Use `ember task list` across epochs. `ember memory add` is private (never
+progress). Save or share only when asked.
 
 ## Cleaning up
 

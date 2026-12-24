@@ -84,9 +84,12 @@ func newEmberFixture(t *testing.T) *emberFixture {
 	return f
 }
 
+// userCLI is the user in a terminal of theirs, who runs what is Ember's own.
+var userCLI = command.Context{Origin: command.OriginCLI}
+
 func (f *emberFixture) invoke(t *testing.T, name string, args map[string]string) command.Result {
 	t.Helper()
-	res, err := f.reg.Invoke(context.Background(), command.Context{}, name, args)
+	res, err := f.reg.Invoke(context.Background(), userCLI, name, args)
 	if err != nil {
 		t.Fatalf("%s %v: %v", name, args, err)
 	}
@@ -127,16 +130,16 @@ func TestEmberCommands(t *testing.T) {
 	if child.ParentID != parent.ID || child.ThreadID != worker.ID || child.State != "doing" || child.Thread == nil || child.Thread.Name != "README worker" {
 		t.Errorf("subtask = %+v", child)
 	}
-	res = f.invoke(t, "ember.task.list", nil)
+	res = f.invoke(t, "ember.task.list", map[string]string{"state": "doing"})
 	if lines := strings.Split(res.Message, "\n"); len(lines) != 2 || !strings.Contains(lines[1], "↳ README line") || !strings.Contains(lines[1], "worker "+worker.ID) {
-		t.Errorf("list = %q", res.Message)
+		t.Errorf("list of doing = %q", res.Message)
 	}
-	if res := f.invoke(t, "ember.task.get", map[string]string{"id": parent.ID}); !strings.Contains(res.Message, "subtask: "+child.ID+" [doing] README line") ||
+	if res := f.invoke(t, "ember.task.list", map[string]string{"task": parent.ID}); !strings.Contains(res.Message, "subtask: "+child.ID+" [doing] README line") ||
 		!strings.Contains(res.Message, "README and changelog") {
-		t.Errorf("show = %q", res.Message)
+		t.Errorf("one task = %q", res.Message)
 	}
-	if res := f.invoke(t, "ember.task.update", map[string]string{"id": parent.ID, "title": "Ship all docs", "state": "doing"}); !strings.Contains(res.Message, "[doing] Ship all docs") {
-		t.Errorf("update = %q", res.Message)
+	if res := f.invoke(t, "ember.task.edit", map[string]string{"id": parent.ID, "title": "Ship all docs", "state": "doing"}); !strings.Contains(res.Message, "[doing] Ship all docs") {
+		t.Errorf("edit = %q", res.Message)
 	}
 	if res := f.invoke(t, "ember.task.done", map[string]string{"id": child.ID, "outcome": "pushed cf/readme"}); !strings.HasPrefix(res.Message, "done: "+child.ID+" [done] README line") ||
 		res.JSON.(pageapi.EmberTaskSummary).EndedAt.IsZero() {
@@ -146,25 +149,25 @@ func TestEmberCommands(t *testing.T) {
 		t.Errorf("done of the last piece = %q, want it to end %q", res.Message, want)
 	}
 	const unclosed = "unclosed: all its pieces are closed, waiting for Ember to close it"
-	if res := f.invoke(t, "ember.task.list", nil); !strings.Contains(res.Message, parent.ID+"  doing  Ship all docs  "+unclosed) {
+	if res := f.invoke(t, "ember.task.list", map[string]string{"state": "doing"}); !strings.Contains(res.Message, parent.ID+"  doing  Ship all docs  "+unclosed) {
 		t.Errorf("list with an unclosed parent = %q", res.Message)
 	}
-	if res := f.invoke(t, "ember.task.get", map[string]string{"id": parent.ID}); !strings.Contains(res.Message, "\n"+unclosed+"\n") || res.JSON.(pageapi.EmberTaskSummary).Unclosed != pageapi.EmberUnclosedPieces {
-		t.Errorf("show of an unclosed parent = %q, %+v", res.Message, res.JSON)
+	if res := f.invoke(t, "ember.task.list", map[string]string{"task": parent.ID}); !strings.Contains(res.Message, "\n"+unclosed+"\n") || res.JSON.(pageapi.EmberTaskListResult).Items[0].Unclosed != pageapi.EmberUnclosedPieces {
+		t.Errorf("one unclosed parent = %q, %+v", res.Message, res.JSON)
 	}
-	if res := f.invoke(t, "ember.board", nil); !strings.Contains(res.Message, parent.ID+" Ship all docs · "+unclosed) {
+	if res := f.invoke(t, "ember.task.list", nil); !strings.Contains(res.Message, parent.ID+" Ship all docs · "+unclosed) {
 		t.Errorf("board with an unclosed parent = %q", res.Message)
 	}
-	if res := f.invoke(t, "ember.task.cancel", map[string]string{"id": parent.ID, "why": "not needed"}); !strings.Contains(res.Message, "— not needed") {
+	if res := f.invoke(t, "ember.task.edit", map[string]string{"id": parent.ID, "state": "cancelled", "outcome": "not needed"}); !strings.Contains(res.Message, "— not needed") {
 		t.Errorf("cancel = %q", res.Message)
 	}
-	if res := f.invoke(t, "ember.task.list", nil); res.Message != "no open tasks (--all includes done and cancelled ones)" {
-		t.Errorf("open list = %q", res.Message)
+	if res := f.invoke(t, "ember.task.list", map[string]string{"state": "doing"}); res.Message != "no doing tasks" {
+		t.Errorf("doing list = %q", res.Message)
 	}
-	if res := f.invoke(t, "ember.task.list", map[string]string{"all": "true"}); len(res.JSON.(command.EmberTaskList).Items) != 2 {
+	if res := f.invoke(t, "ember.task.list", map[string]string{"all": "true"}); len(res.JSON.(pageapi.EmberTaskListResult).Items) != 2 {
 		t.Errorf("all = %+v", res.JSON)
 	}
-	if res := f.invoke(t, "ember.board", nil); !strings.Contains(res.Message, "# Task board") || !strings.Contains(res.Message, "## Done today") {
+	if res := f.invoke(t, "ember.task.list", nil); !strings.Contains(res.Message, "# Task board") || !strings.Contains(res.Message, "## Done today") {
 		t.Errorf("board = %q", res.Message)
 	}
 
@@ -175,12 +178,13 @@ func TestEmberCommands(t *testing.T) {
 		code connect.Code
 	}{
 		{"ember.task.add", map[string]string{"title": "x", "parent": child.ID}, connect.CodeInvalidArgument},
-		{"ember.task.update", map[string]string{"id": parent.ID}, connect.CodeInvalidArgument},
-		{"ember.task.get", map[string]string{"id": "t-00000000"}, connect.CodeNotFound},
+		{"ember.task.edit", map[string]string{"id": parent.ID}, connect.CodeInvalidArgument},
+		{"ember.task.edit", map[string]string{"title": "x"}, connect.CodeInvalidArgument},
+		{"ember.task.edit", map[string]string{"receipt": parent.ID + "@1", "title": "x"}, connect.CodeInvalidArgument},
+		{"ember.task.list", map[string]string{"task": "t-00000000"}, connect.CodeNotFound},
 		{"ember.task.done", map[string]string{"id": "t-00000000"}, connect.CodeNotFound},
-		{"ember.remember", map[string]string{"fact": strings.Repeat("x", 1001)}, connect.CodeInvalidArgument},
 	} {
-		_, err := f.reg.Invoke(context.Background(), command.Context{}, c.name, c.args)
+		_, err := f.reg.Invoke(context.Background(), userCLI, c.name, c.args)
 		var ae *command.ArgError
 		switch {
 		case c.code == connect.CodeInvalidArgument && errors.As(err, &ae):
@@ -190,20 +194,10 @@ func TestEmberCommands(t *testing.T) {
 		}
 	}
 
-	if res := f.invoke(t, "ember.remember", map[string]string{"fact": "Alex reviews on Fridays"}); !strings.HasPrefix(res.Message, "remembered: - ") {
-		t.Errorf("remember = %q", res.Message)
-	}
-	if res := f.invoke(t, "ember.reseed", nil); !strings.Contains(res.Message, "epoch 2") {
-		t.Errorf("reseed = %q", res.Message)
-	}
-
 	// disable: off, the thread stays.
 	res = f.invoke(t, "ember.disable", nil)
 	if !strings.HasPrefix(res.Message, "Ember is off; its thread stays (s-") {
 		t.Errorf("disable = %q", res.Message)
-	}
-	if _, err := f.reg.Invoke(context.Background(), command.Context{}, "ember.reseed", nil); connect.CodeOf(err) != connect.CodeFailedPrecondition {
-		t.Errorf("reseed while off: err = %v", err)
 	}
 }
 
@@ -216,7 +210,7 @@ func TestEmberCommandsWithoutStore(t *testing.T) {
 	if _, ok := reg.Get("ember.task.add"); !ok {
 		t.Fatal("ember.task.add not registered")
 	}
-	_, err := reg.Invoke(context.Background(), command.Context{}, "ember.task.add", map[string]string{"title": "x"})
+	_, err := reg.Invoke(context.Background(), userCLI, "ember.task.add", map[string]string{"title": "x"})
 	if connect.CodeOf(err) != connect.CodeUnimplemented {
 		t.Errorf("err = %v", err)
 	}
@@ -257,14 +251,14 @@ func TestEmberCommandsReadOnce(t *testing.T) {
 	}
 }
 
-// ember.board's markdown and --json are of one snapshot, the one its read makes its own of.
+// ember.task.list's board and --json are of one snapshot, the one its read makes its own of.
 func TestEmberBoardIsTheRead(t *testing.T) {
 	f := newEmberFixture(t)
 	f.invoke(t, "ember.task.add", map[string]string{"title": "Ship the docs"})
-	res := f.invoke(t, "ember.board", nil)
+	res := f.invoke(t, "ember.task.list", nil)
 	d := pageoptest.Deps()
 	d.Ember = f.store
-	raw, err := pageData(t, d).ReadData(t.Context(), command.DataRequest{Resource: "ember.board", ArgsJSON: "{}"})
+	raw, err := pageData(t, d).ReadData(t.Context(), command.DataRequest{Resource: "ember.task.list", ArgsJSON: "{}"})
 	if err != nil {
 		t.Fatal(err)
 	}

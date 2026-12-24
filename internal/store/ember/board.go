@@ -16,6 +16,10 @@ type Board struct {
 	Total int
 	// Today: the closed ones are today's, since no days were asked for.
 	Today bool
+	// More: closed tasks past the limit are left out, Next the last one that is in, which a
+	// TaskQuery's After goes on from.
+	More bool
+	Next string
 	// done are the closed ones by id that the days asked for brought, not an open task they
 	// are a piece of.
 	done map[string]bool
@@ -25,8 +29,31 @@ type Board struct {
 // are the days that a closed task was closed on, today without either. At most f.Limit closed
 // tasks are in it (0 for all), those closed last; the pieces of one do not count.
 func SelectBoard(tasks []Task, f Search, now time.Time) Board {
-	out := Board{Total: len(tasks), Today: f.From == "" && f.To == "", done: map[string]bool{}}
-	if out.Today {
+	return SelectTasks(tasks, TaskQuery{From: f.From, To: f.To, Limit: f.Limit}, now)
+}
+
+// TaskQuery chooses among the closed tasks of the board (ember.task.list): the open ones are
+// always there.
+type TaskQuery struct {
+	// All: those closed on any day. Otherwise From and To are the first and the last day, as
+	// YYYY-MM-DD in now's zone, and today without either.
+	All      bool
+	From, To string
+	// After is a closed task that a page ended with (Board.Next): those closed before it follow.
+	After string
+	// Limit is at most how many closed tasks, those closed last; 0 for all. The pieces of one do
+	// not count.
+	Limit int
+}
+
+// SelectTasks is SelectBoard for q.
+func SelectTasks(tasks []Task, q TaskQuery, now time.Time) Board {
+	f := Search{From: q.From, To: q.To, Limit: q.Limit}
+	out := Board{Total: len(tasks), Today: !q.All && f.From == "" && f.To == "", done: map[string]bool{}}
+	switch {
+	case q.All:
+		f.From, f.To = "", ""
+	case out.Today:
 		f.From = now.Format(time.DateOnly)
 	}
 	root := func(t Task) string { return cmp.Or(t.ParentID, t.ID) }
@@ -49,8 +76,14 @@ func SelectBoard(tasks []Task, f Search, now time.Time) Board {
 	last := slices.Sorted(maps.Keys(closed))
 	last = slices.DeleteFunc(last, func(id string) bool { return open[id] })
 	slices.SortStableFunc(last, func(a, b string) int { return closed[b].Compare(closed[a]) })
+	if q.After != "" {
+		if i := slices.Index(last, q.After); i >= 0 {
+			last = last[i+1:]
+		}
+	}
 	if f.Limit > 0 && len(last) > f.Limit {
 		last = last[:f.Limit]
+		out.More, out.Next = true, last[len(last)-1]
 	}
 	whole := map[string]bool{}
 	for _, id := range last {

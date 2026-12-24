@@ -9,7 +9,7 @@ import { DictationSnapshotSchema } from "../src/gen/codefoundry/v1/dictation_pb"
 import { EmberBoardSchema, EmberStatusSchema } from "../src/gen/codefoundry/v1/ember_pb";
 import { EventSource } from "../src/gen/codefoundry/v1/events_pb";
 import { SearchEntrySchema } from "../src/gen/codefoundry/v1/search_pb";
-import { BadAfter, evidenceNext, GoneAfter, publicMessage, publicRequest, recordSearchError, searchMessages, searchRecords, searchRequests, selectBoard } from "./areas/ember";
+import { BadAfter, evidenceNext, GoneAfter, publicMessage, publicRequest, recordSearchError, searchMessages, searchRecords, searchRequests, selectBoard, stateName } from "./areas/ember";
 import { EMBER_DIR, unclosed } from "./ember";
 import { CommandError } from "./errors";
 import { pageRefused, cleanAbs } from "./fsRules";
@@ -33,11 +33,30 @@ const dated = (v: unknown) => JSON.parse(JSON.stringify(v)) as JsonValue;
 
 type Task = Record<string, unknown> & { id: string };
 
-function board(world: World, args: Record<string, unknown>) {
+/** pageop.emberTaskList: the tasks of task alone, or those the days choose; with state, only those in it. */
+function taskList(world: World, args: Record<string, unknown>) {
+  const limit = limited(args.limit, 50, 200);
+  const ids = Array.isArray(args.task) ? args.task.map(text) : [];
+  for (const id of ids) taskId(id);
+  const all = args.all === true;
+  if (all && (text(args.from) || text(args.to))) throw pageReadRefused("all: every day already; leave out from and to");
+  const { from, to } = recordSearch({ from: args.from, to: args.to });
   const { items, timers } = everyTask(world);
-  const shown = new Set(selectBoard(world.ember.derived(), recordSearch(args, 50), new Date()).tasks.map((t) => t.id));
-  const some = items.filter((t) => shown.has(t.id));
-  return { items: some, more: some.length < items.length, total: items.length, timers };
+  const tasks = world.ember.derived();
+  let shown: string[];
+  let more = false;
+  let next = "";
+  if (ids.length > 0) {
+    for (const id of ids) if (!items.some((t) => t.id === id)) throw pageReadFailed(`Ember has no task with the id ${goQuote(id)}`, "not-found");
+    shown = ids;
+  } else {
+    const b = selectBoard(tasks, { from, to, limit, all, after: text(args.after) }, new Date());
+    shown = b.tasks.map((t) => t.id);
+    ({ more, next } = b);
+  }
+  const state = text(args.state);
+  const some = items.filter((t) => shown.includes(t.id) && (!state || stateName(tasks.find((x) => x.id === t.id)?.state ?? 0) === state));
+  return { items: some, more, ...(next && { next }), total: items.length, timers };
 }
 
 function everyTask(world: World) {
@@ -115,13 +134,7 @@ function savedVersion(world: World, id: string, version: number) {
 
 export const ownReads: Readonly<Record<string, Answer>> = {
   "ember.status": ({ world }) => ({ ...wire(EmberStatusSchema, world.ember.status()), dir: EMBER_DIR, resetId: world.ember.resetId }),
-  "ember.board": ({ world, args }) => board(world, args),
-  "ember.task.get": ({ world, args }) => {
-    const id = taskId(args.id);
-    const task = everyTask(world).items.find((t) => t.id === id);
-    if (!task) throw pageReadFailed(`Ember has no task with the id ${goQuote(id)}`, "not-found");
-    return task;
-  },
+  "ember.task.list": ({ world, args }) => taskList(world, args),
   "ember.request.list": ({ world, args }) => {
     const { rows, more } = searchRequests(world, recordSearch(args));
     const { messages } = world.ember.requestHistory();
@@ -177,18 +190,29 @@ export const ownReads: Readonly<Record<string, Answer>> = {
 
   // ---- the rest ----
 
-  "memory.get": ({ world }) => world.memory.appMemory(),
-  "search.get": ({ world, args }) => {
-    const id = text(args.id);
-    if (!id) throw pageReadRefused("expected a search's id");
-    try {
-      return searchEntry(world.searches.getMsg(id));
-    } catch (err) {
-      if (err instanceof CommandError && err.kind === "notfound") throw pageReadFailed(`there is no search with the id ${goQuote(id)}`, "not-found");
-      throw err;
+  "memory.list": ({ world }) => world.memory.appMemory(),
+  "search.list": ({ world, args }) => {
+    const id = text(args.search), after = text(args.after);
+    if (id && (after || Number(args.limit ?? 0) !== 0)) throw pageReadRefused("search: one search is no page; leave out after and limit");
+    if (id) {
+      try {
+        return { items: [searchEntry(world.searches.getMsg(id))], more: false };
+      } catch (err) {
+        if (err instanceof CommandError && err.kind === "notfound") throw pageReadFailed(`there is no search with the id ${goQuote(id)}`, "not-found");
+        throw err;
+      }
     }
+    const limit = limited(args.limit, 50, 50);
+    let list = world.searches.list();
+    if (after) {
+      const i = list.findIndex((e) => e.id === after);
+      if (i < 0) throw pageReadFailed(`the search ${goQuote(after)} that the page ended with is gone: start again`, "changed");
+      list = list.slice(i + 1);
+    }
+    const more = list.length > limit;
+    if (more) list = list.slice(0, limit);
+    return { items: list.map(searchEntry), more, ...(more && { next: list.at(-1)?.id }) };
   },
-  "search.recent": ({ world }) => ({ items: world.searches.list().map(searchEntry) }),
   "dictation.status": ({ world }) => {
     // Who dictates, the microphones and the Mac are the app's own.
     const { enabled, state, error, micDenied, model, session } = wire(DictationSnapshotSchema, world.dictation.snapshot()) as Record<string, unknown> & {
@@ -207,7 +231,7 @@ registerReads(ownReads);
 
 /** pageop's emberPrivate and emberForUser: why the agent of a thread may not have this at the command line. */
 export function threadRefusal(world: World, resource: string, thread: string): string | undefined {
-  if (!thread || !resource.startsWith("ember.") || ["ember.status", "ember.board", "ember.task.get"].includes(resource)) return undefined;
+  if (!thread || !resource.startsWith("ember.") || ["ember.status", "ember.task.list"].includes(resource)) return undefined;
   if (/^ember\.(archive|reset)\./.test(resource)) return "only the user can read this at the command line, not a thread";
   return thread === world.ember.status().threadId ? undefined : "only the user and Ember can read this at the command line, not another thread";
 }

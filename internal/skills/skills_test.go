@@ -34,7 +34,7 @@ func realSources(t *testing.T) skills.Sources {
 	if err := all.Register(reg, all.Deps{Emitter: &commandtest.Emitter{}}); err != nil {
 		t.Fatal(err)
 	}
-	listed, err := api.NewCommand(reg).List(ctx, connect.NewRequest(&v1.ListCommandsRequest{IncludeUnavailable: true}))
+	listed, err := api.NewCommand(reg).List(ctx, connect.NewRequest(&v1.ListCommandsRequest{IncludeUnavailable: true, Context: &v1.UiContext{Origin: v1.CallOrigin_CALL_ORIGIN_CLI}}))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -384,6 +384,7 @@ type DeclaredArg struct {
 
 var internalNames = map[command.Internal]string{
 	command.ForWindow: "window", command.ForQuestion: "question", command.ForSearch: "search",
+	command.ForUser: "user", command.ForEmber: "ember",
 }
 
 var contextNames = map[command.ContextField]string{

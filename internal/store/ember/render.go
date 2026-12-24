@@ -94,7 +94,7 @@ func Prefix(memory, board, projects, recent string) string {
 	if saved != "" {
 		part("Private saved facts (take precedence over the summary)", truncate(saved, maxSaved, "\n[see code-foundry ember memory list]"))
 	}
-	part("BOARD.md", truncate(board, maxBoard, "\n[BOARD.md cut here: `code-foundry ember board` prints it whole]"))
+	part("BOARD.md", truncate(board, maxBoard, "\n[BOARD.md cut here: `code-foundry ember task list` prints it whole]"))
 	part("PROJECTS.md", truncate(projects, maxProjects, "\n[PROJECTS.md cut here: `code-foundry project list` prints every project]"))
 	part("RECENT.md", recent)
 	b.WriteString("\n=== end of the seed; the message follows ===")
@@ -155,7 +155,7 @@ func (board Board) Text(timers []Timer, now time.Time, loc *time.Location) strin
 	tasks := board.Tasks
 	var b strings.Builder
 	b.WriteString("# Task board\n\n")
-	fmt.Fprintf(&b, "As of %s. `code-foundry ember board` prints it live; `ember task get <id>` one task.\n", now.In(loc).Format("2006-01-02 15:04 MST"))
+	fmt.Fprintf(&b, "As of %s. `code-foundry ember task list` prints it live; `ember task list <id>` one task in full.\n", now.In(loc).Format("2006-01-02 15:04 MST"))
 	b.WriteString(zoneLine(now, loc))
 	done := "Done"
 	if board.Today {
@@ -208,7 +208,7 @@ func (board Board) Text(timers []Timer, now time.Time, loc *time.Location) strin
 	}
 	// The open ones are all shown, so the others are closed.
 	if earlier := board.Total - shown; earlier > 0 {
-		fmt.Fprintf(&b, "\nNot shown: %d closed (`code-foundry ember board --from <YYYY-MM-DD>`, or `ember task list --all`).\n", earlier)
+		fmt.Fprintf(&b, "\nNot shown: %d closed (`code-foundry ember task list --from <YYYY-MM-DD>`, or `--all`).\n", earlier)
 	}
 	return b.String()
 }

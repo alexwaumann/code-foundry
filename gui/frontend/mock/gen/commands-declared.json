@@ -429,9 +429,6 @@
         }
       }
     },
-    "ember.board": {
-      "noKeybinding": true
-    },
     "ember.disable": {
       "noKeybinding": true
     },
@@ -440,6 +437,7 @@
     },
     "ember.followup.act": {
       "noKeybinding": true,
+      "internal": "ember",
       "args": {
         "action": {
           "required": true
@@ -452,10 +450,11 @@
         }
       }
     },
-    "ember.followup.decide": {
+    "ember.followup.answer": {
       "noKeybinding": true,
+      "internal": "user",
       "args": {
-        "approve": {
+        "decision": {
           "required": true
         },
         "id": {
@@ -464,10 +463,12 @@
       }
     },
     "ember.followup.list": {
-      "noKeybinding": true
+      "noKeybinding": true,
+      "internal": "ember"
     },
     "ember.followup.propose": {
       "noKeybinding": true,
+      "internal": "ember",
       "args": {
         "changes": {
           "required": true
@@ -479,6 +480,7 @@
     },
     "ember.memory.add": {
       "noKeybinding": true,
+      "internal": "ember",
       "args": {
         "kind": {
           "required": true
@@ -490,6 +492,7 @@
     },
     "ember.memory.edit": {
       "noKeybinding": true,
+      "internal": "ember",
       "args": {
         "id": {
           "required": true
@@ -502,30 +505,40 @@
         }
       }
     },
-    "ember.memory.forget": {
+    "ember.memory.list": {
       "noKeybinding": true,
+      "internal": "ember"
+    },
+    "ember.memory.remove": {
+      "noKeybinding": true,
+      "internal": "ember",
       "args": {
         "id": {
           "required": true
         }
       }
     },
-    "ember.memory.list": {
-      "noKeybinding": true
-    },
-    "ember.recall": {
-      "noKeybinding": true
-    },
-    "ember.remember": {
+    "ember.open": {
       "noKeybinding": true,
       "args": {
-        "fact": {
-          "required": true
+        "beside": {
+          "id": "tabOrPane"
+        },
+        "pane": {
+          "id": "pane"
+        },
+        "task": {
+          "id": "emberTask"
         }
       }
     },
+    "ember.recall": {
+      "noKeybinding": true,
+      "internal": "ember"
+    },
     "ember.request.add": {
       "noKeybinding": true,
+      "internal": "ember",
       "args": {
         "id": {
           "required": true
@@ -537,6 +550,7 @@
     },
     "ember.request.get": {
       "noKeybinding": true,
+      "internal": "ember",
       "args": {
         "id": {
           "required": true
@@ -545,6 +559,7 @@
     },
     "ember.request.link": {
       "noKeybinding": true,
+      "internal": "ember",
       "args": {
         "id": {
           "required": true
@@ -555,13 +570,12 @@
       }
     },
     "ember.request.list": {
-      "noKeybinding": true
+      "noKeybinding": true,
+      "internal": "ember"
     },
     "ember.request.messages": {
-      "noKeybinding": true
-    },
-    "ember.reseed": {
-      "noKeybinding": true
+      "noKeybinding": true,
+      "internal": "ember"
     },
     "ember.reset.apply": {
       "noKeybinding": true,
@@ -584,6 +598,7 @@
     },
     "ember.task.add": {
       "noKeybinding": true,
+      "internal": "ember",
       "args": {
         "parent": {
           "id": "emberTask"
@@ -596,17 +611,9 @@
         }
       }
     },
-    "ember.task.cancel": {
-      "noKeybinding": true,
-      "args": {
-        "id": {
-          "required": true,
-          "id": "emberTask"
-        }
-      }
-    },
     "ember.task.done": {
       "noKeybinding": true,
+      "internal": "ember",
       "args": {
         "id": {
           "required": true,
@@ -614,28 +621,30 @@
         }
       }
     },
-    "ember.task.get": {
+    "ember.task.edit": {
       "noKeybinding": true,
+      "internal": "ember",
       "args": {
         "id": {
-          "required": true,
           "id": "emberTask"
+        },
+        "thread": {
+          "id": "thread"
         }
       }
     },
     "ember.task.list": {
-      "noKeybinding": true
-    },
-    "ember.task.revise": {
       "noKeybinding": true,
       "args": {
-        "receipt": {
-          "required": true
+        "task": {
+          "id": "emberTask",
+          "idList": true
         }
       }
     },
     "ember.task.start": {
       "noKeybinding": true,
+      "internal": "ember",
       "args": {
         "created-by": {
           "id": "thread"
@@ -654,20 +663,9 @@
         }
       }
     },
-    "ember.task.update": {
-      "noKeybinding": true,
-      "args": {
-        "id": {
-          "required": true,
-          "id": "emberTask"
-        },
-        "thread": {
-          "id": "thread"
-        }
-      }
-    },
     "ember.task.versions": {
       "noKeybinding": true,
+      "internal": "ember",
       "args": {
         "id": {
           "required": true,
@@ -804,16 +802,21 @@
         }
       }
     },
-    "memory.clear": {
-      "confirm": "Forget every remembered preference? New threads get none.",
-      "confirmLabel": "Forget all",
-      "noKeybinding": true
-    },
-    "memory.get": {
+    "memory.list": {
       "noKeybinding": true
     },
     "memory.remove": {
-      "noKeybinding": true
+      "confirm": "Forget every remembered preference? New threads get none.",
+      "confirmLabel": "Forget all",
+      "noKeybinding": true,
+      "computed": [
+        "confirmIf"
+      ],
+      "rows": {
+        "memory.remove --all": {
+          "noKeybinding": true
+        }
+      }
     },
     "notification.act": {
       "noKeybinding": true,
@@ -1718,20 +1721,19 @@
         }
       }
     },
-    "search.agent": {
+    "search.list": {
+      "noKeybinding": true
+    },
+    "search.open": {},
+    "search.promote": {
       "noKeybinding": true,
       "args": {
-        "question": {
+        "search": {
           "required": true
         }
       }
     },
-    "search.clear": {
-      "confirm": "Clear the search history? Every agent search's transcript is deleted too.",
-      "confirmLabel": "Clear history",
-      "noKeybinding": true
-    },
-    "search.find": {
+    "search.record": {
       "noKeybinding": true,
       "internal": "window",
       "args": {
@@ -1740,45 +1742,18 @@
         }
       }
     },
-    "search.forget": {
+    "search.remove": {
+      "confirm": "Clear the search history? Every agent search's transcript is deleted too.",
+      "confirmLabel": "Clear history",
       "noKeybinding": true,
-      "args": {
-        "id": {
-          "required": true
+      "computed": [
+        "confirmIf"
+      ],
+      "rows": {
+        "search.remove --all": {
+          "noKeybinding": true
         }
       }
-    },
-    "search.get": {
-      "noKeybinding": true,
-      "args": {
-        "id": {
-          "required": true
-        }
-      }
-    },
-    "search.open": {},
-    "search.open-hit": {
-      "noKeybinding": true,
-      "internal": "window",
-      "args": {
-        "hit": {
-          "required": true
-        },
-        "id": {
-          "required": true
-        }
-      }
-    },
-    "search.promote": {
-      "noKeybinding": true,
-      "args": {
-        "id": {
-          "required": true
-        }
-      }
-    },
-    "search.recent": {
-      "noKeybinding": true
     },
     "search.report": {
       "noKeybinding": true,
@@ -1805,7 +1780,15 @@
       "noKeybinding": true,
       "internal": "window",
       "args": {
-        "id": {
+        "search": {
+          "required": true
+        }
+      }
+    },
+    "search.start": {
+      "noKeybinding": true,
+      "args": {
+        "question": {
           "required": true
         }
       }
@@ -1813,7 +1796,7 @@
     "search.stop": {
       "noKeybinding": true,
       "args": {
-        "id": {
+        "search": {
           "required": true
         }
       }

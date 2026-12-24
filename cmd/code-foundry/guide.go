@@ -32,7 +32,7 @@ func runGuide(ctx context.Context, cl *cli, args []string) error {
 	if err != nil {
 		return err
 	}
-	cmds, err := c.ListCommands(ctx, nil, true)
+	cmds, err := c.ListCommands(ctx, cl.listContext(), true)
 	if err != nil {
 		return err
 	}

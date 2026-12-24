@@ -85,6 +85,12 @@ func (cl *cli) threadEnv() string { return cl.env(paths.EnvThread) }
 // and may be a person's terminal; plugins and search runs have the endpoint alone.
 func (cl *cli) inThread() bool { return cl.threadEnv() != "" && cl.env(paths.EnvEndpoint) != "" }
 
+// listContext is who lists the commands before a command's own flags are read: this CLI, in the
+// thread it runs in. The list then has what is the user's alone, or Ember's, when they may run it.
+func (cl *cli) listContext() *v1.UiContext {
+	return &v1.UiContext{Origin: v1.CallOrigin_CALL_ORIGIN_CLI, ActiveThreadId: cl.threadEnv()}
+}
+
 // helpStyle is the help a model pays for inside a thread, the whole text anywhere else.
 func (cl *cli) helpStyle() guide.HelpStyle {
 	if cl.inThread() {
@@ -206,7 +212,7 @@ func (cl *cli) lookup(ctx context.Context, args []string) (*v1.Command, []string
 	if err != nil {
 		return nil, nil, err
 	}
-	cmds, err := c.ListCommands(ctx, nil, true)
+	cmds, err := c.ListCommands(ctx, cl.listContext(), true)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -404,7 +410,7 @@ func (cl *cli) runRegistry(ctx context.Context, args []string) error {
 		vals[f.spec.GetName()] = v
 	}
 
-	if present, ok := cliPresenters[cmd.GetName()]; ok {
+	if present, ok := cliPresenters[cmd.GetName()]; ok && presents(cmd.GetName(), vals) {
 		c, err := cl.daemon(ctx)
 		if err != nil {
 			return err
@@ -602,7 +608,7 @@ func (cl *cli) commandHelp(ctx context.Context, words []string) error {
 	if err != nil {
 		return err
 	}
-	cmds, err := c.ListCommands(ctx, nil, true)
+	cmds, err := c.ListCommands(ctx, cl.listContext(), true)
 	if err != nil {
 		return err
 	}

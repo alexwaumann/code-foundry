@@ -102,7 +102,7 @@ describe("RememberedSection", () => {
     });
     expect(notify).not.toHaveBeenCalled();
     fireEvent.click(screen.getByTestId("memory-forget-all"));
-    expect(run).toHaveBeenCalledWith("memory.clear", {}, undefined, { inView: true });
+    expect(run).toHaveBeenCalledWith("memory.remove", { all: "true" }, undefined, { inView: true });
   });
 
   it("an entry gone since the list was shown: says so and reads the memory again", async () => {

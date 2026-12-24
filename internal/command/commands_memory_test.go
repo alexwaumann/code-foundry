@@ -39,7 +39,7 @@ func newMemoryRegistry(t *testing.T) (*command.Registry, *memory.Store) {
 	if err := command.RegisterMemory(r, command.MemoryDeps{Memory: s}); err != nil {
 		t.Fatal(err)
 	}
-	// memory.get prints the read of that name, over the same store as the daemon reads it.
+	// memory.list prints the read of that name, over the same store as the daemon reads it.
 	d := pageoptest.Deps()
 	d.Memory = s
 	r.SetData(pageData(t, d))
@@ -60,7 +60,7 @@ func TestMemoryCommands(t *testing.T) {
 		errHas   string
 		wantJSON string
 	}{
-		{name: "show empty", cmd: "memory.get", wantMsg: "No preferences remembered"},
+		{name: "show empty", cmd: "memory.list", wantMsg: "No preferences remembered"},
 		{name: "add", cmd: "memory.add", args: map[string]string{"text": "  Always open PRs as drafts "},
 			wantMsg:  `Remembered: "Always open PRs as drafts". New threads will follow it; threads already open get it on their next message after a restart.`,
 			wantJSON: `{"entry":{"id":"always-open-prs-as-drafts","index":1,"text":"Always open PRs as drafts","file":"always-open-prs-as-drafts.md","createdAt":"2026-10-22T14:03:11Z","injected":true},"added":true}`},
@@ -77,10 +77,12 @@ func TestMemoryCommands(t *testing.T) {
 			wantErr: func(err error) bool { return errors.Is(err, command.ErrInvalidArgs) }, errHas: "one line"},
 		{name: "missing text", cmd: "memory.add",
 			wantErr: func(err error) bool { return errors.Is(err, command.ErrInvalidArgs) }},
-		{name: "show", cmd: "memory.get",
+		{name: "show", cmd: "memory.list",
 			wantMsg: "1. Always open PRs as drafts\n2. Draft commit messages before committing\n3. Never open the side panel on your own"},
 		{name: "remove needs entry or id", cmd: "memory.remove",
-			wantErr: func(err error) bool { return errors.Is(err, command.ErrInvalidArgs) }, errHas: "give an entry's number, its text, or --id"},
+			wantErr: func(err error) bool { return errors.Is(err, command.ErrInvalidArgs) }, errHas: "give an entry's number, its text, --id, or --all"},
+		{name: "remove takes an entry or all", cmd: "memory.remove", args: map[string]string{"entry": "1", "all": "true"},
+			wantErr: func(err error) bool { return errors.Is(err, command.ErrInvalidArgs) }, errHas: "one of them"},
 		{name: "remove takes not both", cmd: "memory.remove", args: map[string]string{"entry": "1", "id": "x"},
 			wantErr: func(err error) bool { return errors.Is(err, command.ErrInvalidArgs) }, errHas: "not both"},
 		{name: "remove by an id that is gone", cmd: "memory.remove", args: map[string]string{"id": "use-tabs"},
@@ -104,14 +106,14 @@ func TestMemoryCommands(t *testing.T) {
 			wantMsg: `Remembered: "Always open PRs as drafts"`},
 		{name: "remove by unique substring", cmd: "memory.remove", args: map[string]string{"entry": "side panel"},
 			wantMsg:  `Forgot: "Never open the side panel on your own".`,
-			wantJSON: `{"removed":{"id":"never-open-the-side-panel-on-your-own","index":1,"text":"Never open the side panel on your own","file":"never-open-the-side-panel-on-your-own.md","createdAt":"2026-10-22T14:03:11.002Z","injected":true}}`},
+			wantJSON: `{"items":[{"id":"never-open-the-side-panel-on-your-own","index":1,"text":"Never open the side panel on your own","file":"never-open-the-side-panel-on-your-own.md","createdAt":"2026-10-22T14:03:11.002Z","injected":true}]}`},
 		{name: "remove by index", cmd: "memory.remove", args: map[string]string{"entry": "1"},
 			wantMsg: `Forgot: "Draft commit messages before committing".`},
-		{name: "clear needs confirmation", cmd: "memory.clear",
-			wantErr: func(err error) bool { return errors.Is(err, command.ErrNeedsConfirmation) }, errHas: "Forget every remembered preference?"},
-		{name: "clear", cmd: "memory.clear", yes: true,
-			wantMsg: "Forgot 1 preference.", wantJSON: `{"removed":1}`},
-		{name: "clear empty", cmd: "memory.clear", yes: true, wantMsg: "No preferences to forget."},
+		{name: "all needs confirmation", cmd: "memory.remove", args: map[string]string{"all": "true"},
+			wantErr: func(err error) bool { return errors.As(err, new(*command.ConfirmError)) }, errHas: "Forget every remembered preference?"},
+		{name: "all", cmd: "memory.remove", args: map[string]string{"all": "true"}, yes: true,
+			wantMsg: "Forgot 1 preference.", wantJSON: `{"items":[{"id":"always-open-prs-as-drafts","index":1,"text":"Always open PRs as drafts","file":"always-open-prs-as-drafts.md","createdAt":"2026-10-22T14:03:11.004Z","injected":true}]}`},
+		{name: "all of none", cmd: "memory.remove", args: map[string]string{"all": "true"}, yes: true, wantMsg: "No preferences to forget.", wantJSON: `{"items":[]}`},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			res, err := r.Invoke(ctx, command.Context{}, tt.cmd, tt.args, command.Confirmed(tt.yes))
@@ -155,7 +157,7 @@ func TestMemoryAddCap(t *testing.T) {
 	}
 }
 
-// memory get marks an entry threads do not get.
+// memory list marks an entry threads do not get.
 func TestMemoryShowMarksLeftOut(t *testing.T) {
 	r, s := newMemoryRegistry(t)
 	if _, err := s.Add("Use tabs", memory.Origin{}); err != nil {
@@ -165,7 +167,7 @@ func TestMemoryShowMarksLeftOut(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(s.Dir(), "long.md"), []byte(long+"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	res, err := r.Invoke(context.Background(), command.Context{}, "memory.get", nil)
+	res, err := r.Invoke(context.Background(), command.Context{}, "memory.list", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -184,23 +186,23 @@ func TestMemoryCommandsWithoutStore(t *testing.T) {
 	}
 }
 
-// memory.get reads once, and its text and --json are that answer; a folder that
+// memory.list reads once, and its text and --json are that answer; a folder that
 // could not be read is the command's failure.
 func TestMemoryShowReadsOnce(t *testing.T) {
 	r := command.NewRegistry()
 	if err := command.RegisterMemory(r, command.MemoryDeps{}); err != nil {
 		t.Fatal(err)
 	}
-	data := changingData(r, "memory.get", func(n int) any {
-		return pageapi.AppMemory{Entries: []pageapi.MemoryEntry{{ID: "a", Index: 1, Text: fmt.Sprintf("answer %d", n), LeftOut: "too-long"}}}
+	data := changingData(r, "memory.list", func(n int) any {
+		return pageapi.AppMemory{Items: []pageapi.MemoryEntry{{ID: "a", Index: 1, Text: fmt.Sprintf("answer %d", n), LeftOut: "too-long"}}}
 	})
-	res, err := r.Invoke(context.Background(), command.Context{}, "memory.get", nil)
+	res, err := r.Invoke(context.Background(), command.Context{}, "memory.list", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	readOnce(t, data, res, "1. answer 1 [not given to threads: longer than 500 characters")
-	commandtest.WithData(r).Answer("memory.get", pageapi.AppMemory{Error: "permission denied", Entries: []pageapi.MemoryEntry{}})
-	if _, err := r.Invoke(context.Background(), command.Context{}, "memory.get", nil); !command.IsFailed(err) || !strings.Contains(err.Error(), "permission denied") {
+	commandtest.WithData(r).Answer("memory.list", pageapi.AppMemory{Error: "permission denied", Items: []pageapi.MemoryEntry{}})
+	if _, err := r.Invoke(context.Background(), command.Context{}, "memory.list", nil); !command.IsFailed(err) || !strings.Contains(err.Error(), "permission denied") {
 		t.Errorf("show of a folder that cannot be read = %v", err)
 	}
 }
@@ -261,9 +263,9 @@ func TestMemoryCaller(t *testing.T) {
 			wantLeft: []string{"Keep it short"}},
 		{name: "a child thread cannot remove", uctx: cli("s-child"), cmd: "memory.remove", args: map[string]string{"entry": "1"},
 			wantCode: connect.CodePermissionDenied, errHas: "the user's own threads only", wantLeft: []string{"Keep it short"}},
-		{name: "a child thread cannot clear", uctx: cli("s-child"), cmd: "memory.clear",
+		{name: "a child thread cannot clear", uctx: cli("s-child"), cmd: "memory.remove", args: map[string]string{"all": "true"},
 			wantCode: connect.CodePermissionDenied, errHas: "the user's own threads only", wantLeft: []string{"Keep it short"}},
-		{name: "a child thread can read", uctx: cli("s-child"), cmd: "memory.get", wantLeft: []string{"Keep it short"}},
+		{name: "a child thread can read", uctx: cli("s-child"), cmd: "memory.list", wantLeft: []string{"Keep it short"}},
 		{name: "a thread gone from the store counts as the user's", uctx: cli("s-gone"), cmd: "memory.add", args: map[string]string{"text": "Use tabs"},
 			wantLog: "by=s-gone", wantTitle: "Remembered: Use tabs", wantBody: `By thread "s-gone".`, wantLeft: []string{"Keep it short", "Use tabs"},
 			wantOrigin: memory.Origin{ThreadID: "s-gone"}},
@@ -271,7 +273,7 @@ func TestMemoryCaller(t *testing.T) {
 			args: map[string]string{"text": "Use tabs"}, wantCode: connect.CodeUnknown, errHas: "look up the calling thread s-other", wantLeft: []string{"Keep it short"}},
 		{name: "the user's terminal", cmd: "memory.add", args: map[string]string{"text": "Use tabs"},
 			wantLog: "by=\"\"", wantLeft: []string{"Keep it short", "Use tabs"}},
-		{name: "the GUI viewing a child thread", uctx: command.Context{ActiveThreadID: "s-child", Window: true, ActiveView: "thread"}, cmd: "memory.clear",
+		{name: "the GUI viewing a child thread", uctx: command.Context{ActiveThreadID: "s-child", Window: true, ActiveView: "thread"}, cmd: "memory.remove", args: map[string]string{"all": "true"},
 			wantLog: "by=\"\"", wantLeft: nil},
 	} {
 		t.Run(tt.name, func(t *testing.T) {

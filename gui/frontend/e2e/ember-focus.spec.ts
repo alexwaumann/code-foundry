@@ -11,7 +11,7 @@ async function preview(page: Page) {
   const chat = page.getByTestId("ember-pane");
   const card = chat.getByRole("region", { name: "Add release notes for 0.20" });
   // A working task is a live line; stuck, Ember's reply brings its card to the chat's end.
-  await page.evaluate(`__cfModule("/src/stores/commands.ts").then(m => m.runCommandForResult("ember.task.update", {id:"t-1a2b3c4d",state:"blocked"}, {quiet:true}))`);
+  await page.evaluate(`__cfModule("/src/stores/commands.ts").then(m => m.runCommandForResult("ember.task.edit", {id:"t-1a2b3c4d",state:"blocked"}, {quiet:true}))`);
   await mockPost("ember/deliver?task=t-1a2b3c4d");
   await card.scrollIntoViewIfNeeded();
   const editor = chat.getByTestId("thread-composer").locator('[contenteditable="true"]');

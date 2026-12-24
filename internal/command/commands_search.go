@@ -17,9 +17,9 @@ import (
 )
 
 // search.*: the search dialog's history and its Agent mode. search.report is the hidden
-// run's own verb; the rest are the GUI's and the CLI's. Only search.clear is in the
-// palette: the others take a question or an opaque id, and the dialog offers them on its
-// rows.
+// run's own verb, search.record and search.seen the dialog's; the rest are everybody's. Only
+// search.remove --all is in the palette: the others take a question or an opaque id, and the
+// dialog offers them on its rows.
 
 // ReportSearchHitParams is what Search.Report takes.
 type ReportSearchHitParams struct {
@@ -59,8 +59,8 @@ type SearchServiceBackend interface {
 // Unimplemented.
 type SearchDeps struct {
 	Search SearchServiceBackend
-	// Wait blocks until a search has ended (search.agent waits for its answer); nil:
-	// search.agent returns the running search.
+	// Wait blocks until a search has ended (search.start waits for its answer); nil:
+	// search.start returns the running search.
 	Wait func(ctx context.Context, id string) (*v1.SearchEntry, error)
 }
 
@@ -73,17 +73,24 @@ const searchQuoteRange = "12 to 300"
 // RegisterSearch registers the search.* commands.
 func RegisterSearch(r *Registry, d SearchDeps) error {
 	b := d.Search
-	idArg := ArgSpec{Name: "id", Type: String, Required: true, Positional: true, Description: "The search's id (q-…; search.recent lists them)"}
-	// entry is res, of a change to a search, with the search as search.get gives it.
+	searchArg := ArgSpec{Name: "search", Type: String, Required: true, Positional: true, Description: "The search's id (q-…; search.list lists them)"}
+	// entry is res, of a change to a search, with the search as search.list gives it.
 	entry := func(ctx context.Context, c Context, res Result, id string) (Result, error) {
-		return changedRecord[pageapi.SearchEntry](ctx, r, c, res, "search.get", map[string]any{"id": id}), nil
+		h, ok, err := readAs[pageapi.SearchHistory](ctx, r, c, "search.list", map[string]any{"search": id})
+		switch {
+		case err != nil:
+			return readFailed(res, "search.list", err), nil
+		case ok && len(h.Items) == 1:
+			res.JSON = h.Items[0]
+		}
+		return res, nil
 	}
 	entryResult := func(ctx context.Context, c Context, e *v1.SearchEntry) (Result, error) {
 		return entry(ctx, c, Result{Message: FormatSearchEntry(publicrecord.SearchEntry(e), time.Now())}, e.GetId())
 	}
 	return r.RegisterAll(needs(b,
 		Command{
-			Name:      "search.agent",
+			Name:      "search.start",
 			JSON:      searchEntryJSON,
 			NoPalette: true,
 			Title:     "Agent Search",
@@ -92,14 +99,17 @@ func RegisterSearch(r *Registry, d SearchDeps) error {
 				"`search promote` continues it as a thread.",
 			Category:     searchCategory,
 			NoKeybinding: true,
-			Args:         []ArgSpec{{Name: "question", Type: String, Required: true, Positional: true, Rest: true, Description: "The question"}},
+			Args: []ArgSpec{
+				{Name: "question", Type: String, Required: true, Positional: true, Rest: true, Description: "The question"},
+				{Name: "wait", Type: Bool, Default: "true", Description: "Wait for the answer; false gives the running search at once, which search.list follows"},
+			},
 			Run: func(ctx context.Context, c Context, a Args) (Result, error) {
 				res, err := b.StartAgent(ctx, connect.NewRequest(&v1.StartAgentSearchRequest{Question: a.String("question")}))
 				if err != nil {
 					return Result{}, err
 				}
 				e := res.Msg.GetEntry()
-				if d.Wait == nil {
+				if d.Wait == nil || !a.Bool("wait") {
 					return entryResult(ctx, c, e)
 				}
 				done, err := d.Wait(ctx, e.GetId())
@@ -117,9 +127,9 @@ func RegisterSearch(r *Registry, d SearchDeps) error {
 			Description:  "Stop a running agent search; it keeps the hits it reported.",
 			Category:     searchCategory,
 			NoKeybinding: true,
-			Args:         []ArgSpec{idArg},
+			Args:         []ArgSpec{searchArg},
 			Run: func(ctx context.Context, c Context, a Args) (Result, error) {
-				res, err := b.Stop(ctx, connect.NewRequest(&v1.StopSearchRequest{Id: a.String("id")}))
+				res, err := b.Stop(ctx, connect.NewRequest(&v1.StopSearchRequest{Id: a.String("search")}))
 				if err != nil {
 					return Result{}, err
 				}
@@ -127,56 +137,32 @@ func RegisterSearch(r *Registry, d SearchDeps) error {
 			},
 		},
 		Command{
-			Name:         "search.recent",
+			Name:         "search.list",
 			JSON:         reflect.TypeFor[pageapi.SearchHistory](),
 			NoPalette:    true,
 			ReadOnly:     true,
 			Title:        "Recent Searches",
-			Description:  "List the search history, newest first: agent searches and the Find searches whose results you opened (the last 50).",
+			Description:  "List the search history, newest first: agent searches and the Find searches whose results you opened (the last 50). With a search, that one: an agent search's steps, verified hits and answer.",
 			Category:     searchCategory,
 			NoKeybinding: true,
+			Args: []ArgSpec{
+				{Name: "search", Type: String, Positional: true, Description: "That search alone, in full (q-…)"},
+				afterArg("its next (the --json has it)"),
+				{Name: "limit", Type: Int, Default: "50", Description: "At most this many, up to 50"},
+			},
 			Run: func(ctx context.Context, c Context, a Args) (Result, error) {
-				list, err := readOnce[pageapi.SearchHistory](ctx, r, c, "search.recent", a, nil)
+				var more map[string]any
+				if a.String("search") != "" {
+					more = map[string]any{"limit": nil} // one search is no page, not even of the flag's default
+				}
+				list, err := readOnce[pageapi.SearchHistory](ctx, r, c, "search.list", a, more)
 				if err != nil {
 					return Result{}, err
+				}
+				if a.String("search") != "" && len(list.Items) == 1 {
+					return Result{Message: FormatSearchEntry(list.Items[0], time.Now()), JSON: list}, nil
 				}
 				return Result{Message: FormatSearchHistory(list.Items, time.Now()), JSON: list}, nil
-			},
-		},
-		Command{
-			Name:         "search.get",
-			JSON:         searchEntryJSON,
-			NoPalette:    true,
-			ReadOnly:     true,
-			Title:        "Show Search",
-			Description:  "Show one search of the history: an agent search's steps, verified hits and answer.",
-			Category:     searchCategory,
-			NoKeybinding: true,
-			Args:         []ArgSpec{idArg},
-			Run: func(ctx context.Context, c Context, a Args) (Result, error) {
-				e, err := readOnce[pageapi.SearchEntry](ctx, r, c, "search.get", a, nil)
-				if err != nil {
-					return Result{}, err
-				}
-				return Result{Message: FormatSearchEntry(e, time.Now()), JSON: e}, nil
-			},
-		},
-		Command{
-			Internal:     ForWindow,
-			Name:         "search.open-hit",
-			JSON:         searchEntryJSON,
-			NoPalette:    true,
-			Title:        "Mark Search Hit Opened",
-			Description:  "Mark an agent search's hit opened (the search dialog does when you follow its link).",
-			Category:     searchCategory,
-			NoKeybinding: true,
-			Args:         []ArgSpec{idArg, {Name: "hit", Type: Int, Required: true, Description: "The hit's number ([n])"}},
-			Run: func(ctx context.Context, c Context, a Args) (Result, error) {
-				res, err := b.OpenHit(ctx, a.String("id"), a.Int("hit"))
-				if err != nil {
-					return Result{}, err
-				}
-				return entry(ctx, c, Result{Message: fmt.Sprintf("hit [%d] of %s opened", a.Int("hit"), a.String("id"))}, res.GetId())
 			},
 		},
 		Command{
@@ -185,21 +171,29 @@ func RegisterSearch(r *Registry, d SearchDeps) error {
 			JSON:         searchEntryJSON,
 			NoPalette:    true,
 			Title:        "Mark Search Seen",
-			Description:  "Mark a finished agent search's result seen (the search dialog does when it shows it).",
+			Description:  "Mark a finished agent search's result seen (the search dialog does when it shows it), or with --hit one of its hits opened (when you follow its link).",
 			Category:     searchCategory,
 			NoKeybinding: true,
-			Args:         []ArgSpec{idArg},
+			Args:         []ArgSpec{searchArg, {Name: "hit", Type: Int, Description: "The hit's number ([n]) that was opened"}},
 			Run: func(ctx context.Context, c Context, a Args) (Result, error) {
-				res, err := b.MarkSeen(ctx, a.String("id"))
+				id := a.String("search")
+				if a.Has("hit") {
+					res, err := b.OpenHit(ctx, id, a.Int("hit"))
+					if err != nil {
+						return Result{}, err
+					}
+					return entry(ctx, c, Result{Message: fmt.Sprintf("hit [%d] of %s opened", a.Int("hit"), id)}, res.GetId())
+				}
+				res, err := b.MarkSeen(ctx, id)
 				if err != nil {
 					return Result{}, err
 				}
-				return entry(ctx, c, Result{Message: a.String("id") + " seen"}, res.GetId())
+				return entry(ctx, c, Result{Message: id + " seen"}, res.GetId())
 			},
 		},
 		Command{
 			Internal:     ForWindow,
-			Name:         "search.find",
+			Name:         "search.record",
 			JSON:         searchEntryJSON,
 			NoPalette:    true,
 			Title:        "Record Find Search",
@@ -219,36 +213,41 @@ func RegisterSearch(r *Registry, d SearchDeps) error {
 			},
 		},
 		Command{
-			Name:         "search.forget",
-			JSON:         NoJSON,
+			Name:         "search.remove",
+			JSON:         reflect.TypeFor[SearchCleared](),
 			NoPalette:    true,
 			Title:        "Forget Search",
-			Description:  "Remove a search from the history; an agent search is stopped first and its run's transcript deleted.",
+			Description:  "Remove a search from the history, or with --all every one; an agent search is stopped first and its run's transcript deleted. --all asks first.",
 			Category:     searchCategory,
 			NoKeybinding: true,
-			Args:         []ArgSpec{idArg},
-			Run: func(ctx context.Context, c Context, a Args) (Result, error) {
-				if err := b.Forget(ctx, a.String("id")); err != nil {
-					return Result{}, err
-				}
-				return Result{Message: "forgot " + a.String("id")}, nil
+			Args: []ArgSpec{
+				{Name: "search", Type: String, Positional: true, Description: "The search's id (q-…; search.list lists them)"},
+				{Name: "all", Type: Bool, Description: "Every search of the history"},
 			},
-		},
-		Command{
-			Name:         "search.clear",
-			JSON:         reflect.TypeFor[SearchCleared](),
-			Title:        "Clear Search History",
-			Description:  "Forget every search of the history; running agent searches are stopped and their transcripts deleted.",
-			Category:     searchCategory,
-			NoKeybinding: true,
+			Rows: []Row{{Args: map[string]string{"all": "true"}, Title: "Clear Search History", NoKeybinding: true,
+				Description: "Forget every search of the history; running agent searches are stopped and their transcripts deleted."}},
 			Confirm:      "Clear the search history? Every agent search's transcript is deleted too.",
 			ConfirmLabel: "Clear history",
-			Run: func(ctx context.Context, c Context, _ Args) (Result, error) {
-				res, err := b.Clear(ctx)
-				if err != nil {
+			// Only --all alone asks: with a search too, the arguments are refused before anything is asked.
+			ConfirmIf: func(_ context.Context, _ Context, a Args) bool { return a.Bool("all") && a.String("search") == "" },
+			Run: func(ctx context.Context, c Context, a Args) (Result, error) {
+				id := a.String("search")
+				switch {
+				case id != "" && a.Bool("all"):
+					return Result{}, InvalidArg("all", "give a search or --all, not both")
+				case a.Bool("all"):
+					res, err := b.Clear(ctx)
+					if err != nil {
+						return Result{}, err
+					}
+					return Result{Message: "forgot " + searchesWord(res), JSON: SearchCleared{Removed: res}}, nil
+				case id == "":
+					return Result{}, InvalidArg("search", "name the search, or give --all")
+				}
+				if err := b.Forget(ctx, id); err != nil {
 					return Result{}, err
 				}
-				return Result{Message: "forgot " + searchesWord(res), JSON: SearchCleared{Removed: res}}, nil
+				return Result{Message: "forgot " + id, JSON: SearchCleared{Removed: 1}}, nil
 			},
 		},
 		Command{
@@ -260,9 +259,9 @@ func RegisterSearch(r *Registry, d SearchDeps) error {
 				"runs on your default model with full tools, and starts with the question and the hits.",
 			Category:     searchCategory,
 			NoKeybinding: true,
-			Args:         []ArgSpec{idArg},
+			Args:         []ArgSpec{searchArg},
 			Run: func(ctx context.Context, c Context, a Args) (Result, error) {
-				res, err := b.Promote(ctx, a.String("id"))
+				res, err := b.Promote(ctx, a.String("search"))
 				if err != nil {
 					return Result{}, err
 				}
@@ -304,14 +303,15 @@ func RegisterSearch(r *Registry, d SearchDeps) error {
 					msg += fmt.Sprintf("; %d more allowed", res.Left)
 				}
 				out := SearchReported{QuoteTrimmed: res.QuoteTrimmed, Left: res.Left}
-				// The hit as search.get has it.
-				e, ok, err := readAs[pageapi.SearchEntry](ctx, r, c, "search.get", map[string]any{"id": a.String("search")})
+				// The hit as search.list has it.
+				h0, ok, err := readAs[pageapi.SearchHistory](ctx, r, c, "search.list", map[string]any{"search": a.String("search")})
 				if err != nil {
-					return readFailed(Result{Message: msg}, "search.get", err), nil
+					return readFailed(Result{Message: msg}, "search.list", err), nil
 				}
-				if !ok {
+				if !ok || len(h0.Items) != 1 {
 					return Result{Message: msg}, nil
 				}
+				e := h0.Items[0]
 				if i := slices.IndexFunc(e.Hits, func(x pageapi.SearchHit) bool { return x.N == int(h.GetN()) }); i >= 0 {
 					out.Hit = e.Hits[i]
 				}
@@ -321,10 +321,10 @@ func RegisterSearch(r *Registry, d SearchDeps) error {
 	)...)
 }
 
-// searchEntryJSON is the JSON of a command that prints a search: the search as search.get gives it.
+// searchEntryJSON is the JSON of a command that prints a search: the search as search.list gives it.
 var searchEntryJSON = reflect.TypeFor[pageapi.SearchEntry]()
 
-// SearchCleared is search.clear's JSON.
+// SearchCleared is search.remove's JSON.
 type SearchCleared struct {
 	Removed int `json:"removed" doc:"How many searches were forgotten."`
 }
@@ -336,7 +336,7 @@ type SearchPromoted struct {
 
 // SearchReported is search.report's JSON.
 type SearchReported struct {
-	Hit          pageapi.SearchHit `json:"hit" doc:"As search.get has it."`
+	Hit          pageapi.SearchHit `json:"hit" doc:"As search.list has it."`
 	QuoteTrimmed bool              `json:"quoteTrimmed" doc:"The quote was too long, and the hit has its first words."`
 	Left         int               `json:"left" doc:"How many more hits the search keeps."`
 }
@@ -365,7 +365,7 @@ func searchStatusWord(s pageapi.SearchState) string {
 	return string(s)
 }
 
-// FormatSearchHistory renders search.recent: one line per entry.
+// FormatSearchHistory renders search.list: one line per entry.
 func FormatSearchHistory(list []pageapi.SearchEntry, now time.Time) string {
 	if len(list) == 0 {
 		return "no searches"

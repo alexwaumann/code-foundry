@@ -19,7 +19,7 @@ func emberFollowUpList(r *Registry, d EmberDeps) Command {
 	return Command{
 		Name: "ember.followup.list", Title: "Ember: List Follow-ups", Category: emberCategory, JSON: reflect.TypeFor[pageapi.EmberFollowUpListResult](),
 		Description: "Find private follow-ups in due order, with exact ids and revisions. Pending proposals are separate and always shown in full. Use --json for instructions, events and move previews.",
-		NoPalette:   true, NoKeybinding: true, NoIndex: true, ReadOnly: true,
+		NoPalette:   true, NoKeybinding: true, NoIndex: true, ReadOnly: true, Internal: ForEmber,
 		Args: []ArgSpec{
 			{Name: "id", Type: String, Description: "Exact follow-up id"},
 			{Name: "request", Type: String, Description: "Exact original request id"},
@@ -34,9 +34,6 @@ func emberFollowUpList(r *Registry, d EmberDeps) Command {
 			{Name: "move-to", Type: String, Description: "Preview moving matching scheduled follow-ups to YYYY-MM-DD at their original wall times. Pass the reviewed JSON changes to propose"},
 		},
 		Run: func(ctx context.Context, c Context, a Args) (Result, error) {
-			if err := followUpAccess(c, d.Ember, false); err != nil {
-				return Result{}, err
-			}
 			// Follow-ups that could not be read are no failure: the list says why, as the read's does.
 			snap := d.Ember.Snapshot()
 			// An unset shell variable should never widen a batch preview.

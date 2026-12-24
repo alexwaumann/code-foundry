@@ -68,7 +68,7 @@ func TestEmberRequestRecall(t *testing.T) {
 		}
 	}
 	for _, args := range []map[string]string{{"from": "2026-02-29"}, {"to": "Thursday"}, {"from": "2026-10-21", "to": "2026-10-20"}, {"limit": "-1"}} {
-		if _, err := f.reg.Invoke(t.Context(), command.Context{}, "ember.request.list", args); !errors.Is(err, command.ErrInvalidArgs) {
+		if _, err := f.reg.Invoke(t.Context(), userCLI, "ember.request.list", args); !errors.Is(err, command.ErrInvalidArgs) {
 			t.Errorf("bad filter %+v: %v", args, err)
 		}
 	}
@@ -79,17 +79,17 @@ func TestEmberRequestAccessAndStart(t *testing.T) {
 	f.invoke(t, "ember.enable", nil)
 	id := f.store.Snapshot().Status.ThreadID
 	f.threads.PutItems(id, thread.Item{ID: "m", Kind: thread.KindUserMessage, Text: "Fix search"})
-	resident := command.Context{Origin: command.OriginCLI, ActiveThreadID: id}
+	resident := command.Context{}.ByAgent(id)
 	if _, err := f.reg.Invoke(t.Context(), resident, "ember.request.add", map[string]string{"id": "m", "title": "Fix search"}); err != nil {
 		t.Fatal(err)
 	}
-	for _, c := range []command.Context{{Origin: command.OriginPage, ActiveThreadID: id}, {Origin: command.OriginCLI, ActiveThreadID: "s-worker"}, {Origin: command.OriginPlugin}} {
+	for _, c := range []command.Context{{Origin: command.OriginPage, ActiveThreadID: id}, command.Context{}.ByAgent("s-worker"), {Origin: command.OriginPlugin}} {
 		for name, args := range map[string]map[string]string{
 			"ember.request.messages": nil, "ember.request.list": nil, "ember.request.get": {"id": "m"},
 			"ember.request.add": {"id": "m", "title": "Fix search"}, "ember.request.link": {"id": "m", "item": "foo"},
 			"ember.task.add": {"title": "Foo", "request": "m"}, "ember.task.start": {"title": "Foo", "project": "p", "prompt": "Fix", "request": "m"},
 		} {
-			if _, err := f.reg.Invoke(t.Context(), c, name, args); connect.CodeOf(err) != connect.CodePermissionDenied {
+			if _, err := f.reg.Invoke(t.Context(), c, name, args); !errors.As(err, new(*command.AbsentError)) {
 				t.Errorf("%+v %s = %v", c, name, err)
 			}
 		}

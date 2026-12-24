@@ -37,7 +37,9 @@ type Registry struct {
 	queue UserQueue
 	// sealKey signs what a question carries back (internal.go).
 	sealKey []byte
-	log     *slog.Logger
+	// emberThread is Ember's thread, whose agent runs what is ForEmber (internal.go).
+	emberThread func() string
+	log         *slog.Logger
 }
 
 // SetLogger is where Invoke says that a question was skipped (Yes), and by whom. Call it
@@ -163,10 +165,11 @@ func (r *Registry) List(uctx Context, includeUnavailable bool) []Listed {
 func (r *Registry) Declared() []Listed { return r.list(Context{}, true, true) }
 
 func (r *Registry) list(uctx Context, includeUnavailable, internal bool) []Listed {
+	ember := r.ember()
 	r.mu.RLock()
 	out := make([]Listed, 0, len(r.cmds))
 	for _, c := range r.cmds {
-		if !internal && !c.Internal.mayRun(uctx) {
+		if !internal && !r.mayRunWith(c.Internal, uctx, ember) {
 			continue
 		}
 		avail := c.Available(uctx)
@@ -227,7 +230,7 @@ func (r *Registry) Invoke(ctx context.Context, uctx Context, name string, raw ma
 		}
 		return Result{}, fmt.Errorf("%w %q", ErrUnknownCommand, name)
 	}
-	if !c.Internal.mayRun(uctx) {
+	if !r.mayRun(c.Internal, uctx) {
 		return Result{}, &AbsentError{Name: name, Why: c.Internal.refusal(name)}
 	}
 	res, err := r.invoke(ctx, c, uctx, raw, o)
@@ -319,6 +322,7 @@ func (r *Registry) invoke(ctx context.Context, c Command, uctx Context, raw map[
 	if o.answered() {
 		ctx = context.WithValue(ctx, answerKey{}, o)
 	}
+	ctx = context.WithValue(ctx, askerKey{}, eff.dataAsker())
 	res, err := c.Run(ctx, eff, args)
 	if err == nil {
 		err = r.checkJSON(c, res)

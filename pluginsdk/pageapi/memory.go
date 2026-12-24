@@ -2,12 +2,12 @@ package pageapi
 
 import "time"
 
-// MemoryGet is memory.get.
-var MemoryGet = watch[None, AppMemory]("memory.get", AnyPage, "The user's standing preferences, which every thread is given when it starts. The user changes them with code-foundry memory add and remove, in Settings, or by editing the files.")
+// MemoryList is memory.list.
+var MemoryList = watch[None, AppMemory]("memory.list", AnyPage, "The user's standing preferences, which every thread is given when it starts. The user changes them with code-foundry memory add and remove, in Settings, or by editing the files.")
 
-// AppMemory is memory.get's result.
+// AppMemory is memory.list's result.
 type AppMemory struct {
-	Entries       []MemoryEntry `json:"entries" doc:"All of them in order, also those that threads are not given."`
+	Items         []MemoryEntry `json:"items" doc:"All of them in order, also those that threads are not given."`
 	Injected      int           `json:"injected" doc:"How many of them threads are given."`
 	InjectedBytes int           `json:"injectedBytes"`
 	MaxEntries    int           `json:"maxEntries" doc:"At most how many threads are given."`

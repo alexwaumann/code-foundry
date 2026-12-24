@@ -35,8 +35,8 @@ func TestEmberMemoryCommands(t *testing.T) {
 	if edited != want {
 		t.Fatalf("edit = %+v, want %+v", edited, want)
 	}
-	if got := f.invoke(t, "ember.memory.forget", map[string]string{"id": edited.ID}).JSON; got != want {
-		t.Fatalf("forget = %+v, want %+v", got, want)
+	if got := f.invoke(t, "ember.memory.remove", map[string]string{"id": edited.ID}).JSON; got != want {
+		t.Fatalf("remove = %+v, want %+v", got, want)
 	}
 	for _, tc := range []struct {
 		name    string
@@ -47,9 +47,9 @@ func TestEmberMemoryCommands(t *testing.T) {
 		{"add", map[string]string{"kind": "other", "text": "x"}, false},
 		{"edit", map[string]string{"id": added[1].ID, "kind": "project", "text": "x", "source": "changed"}, false},
 		{"edit", map[string]string{"id": edited.ID, "kind": "project", "text": "x"}, true},
-		{"forget", map[string]string{"id": edited.ID}, true},
+		{"remove", map[string]string{"id": edited.ID}, true},
 	} {
-		_, err := f.reg.Invoke(t.Context(), command.Context{}, "ember.memory."+tc.name, tc.args)
+		_, err := f.reg.Invoke(t.Context(), userCLI, "ember.memory."+tc.name, tc.args)
 		if tc.missing && connect.CodeOf(err) != connect.CodeNotFound || !tc.missing && !errors.Is(err, command.ErrInvalidArgs) {
 			t.Errorf("%s %+v error = %v", tc.name, tc.args, err)
 		}
@@ -67,8 +67,9 @@ func TestEmberMemoryCaller(t *testing.T) {
 	}{
 		{"window", command.Context{Window: true, ActiveView: "thread", ActiveThreadID: "s-other"}, "Added by you"},
 		{"terminal", command.Context{Origin: command.OriginCLI}, "Added by you"},
-		{"resident", command.Context{Origin: command.OriginCLI, ActiveThreadID: id}, "Saved by Ember"},
-		{"other thread", command.Context{Origin: command.OriginCLI, ActiveThreadID: "s-worker"}, ""},
+		{"resident", command.Context{}.ByAgent(id), "Saved by Ember"},
+		{"other thread", command.Context{}.ByAgent("s-worker"), ""},
+		{"a terminal in Ember's thread, with no token", command.Context{Origin: command.OriginCLI, ActiveThreadID: id}, ""},
 		{"page", command.Context{Origin: command.OriginPage, ActiveThreadID: id}, ""},
 		{"plugin", command.Context{Origin: command.OriginPlugin, ActiveView: "thread"}, ""},
 		{"unknown", command.Context{Origin: command.OriginUnknown}, ""},
@@ -80,13 +81,12 @@ func TestEmberMemoryCaller(t *testing.T) {
 			}{
 				{"ember.memory.add", map[string]string{"kind": "working", "text": "a note"}},
 				{"ember.memory.list", nil},
-				{"ember.remember", map[string]string{"fact": "a note"}},
 				{"ember.memory.edit", map[string]string{"id": "missing", "text": "changed", "kind": "personal"}},
-				{"ember.memory.forget", map[string]string{"id": "missing"}},
+				{"ember.memory.remove", map[string]string{"id": "missing"}},
 			} {
 				res, err := f.reg.Invoke(t.Context(), tc.c, action.name, action.args, command.Confirmed(tc.c.Unnamed()))
 				if tc.source == "" {
-					if connect.CodeOf(err) != connect.CodePermissionDenied {
+					if _, absent := errors.AsType[*command.AbsentError](err); !absent {
 						t.Errorf("%s: want refusal, got %v", action.name, err)
 					}
 					continue

@@ -27,8 +27,8 @@ func TestScopeAllows(t *testing.T) {
 		{"thread.send", map[string]string{"id": "s-1", "text": "x"}, false},
 		{"thread.list", nil, false},
 		{"settings.set", map[string]string{"key": "k"}, false},
-		{"search.agent", map[string]string{"question": "x"}, false},
-		{"search.promote", map[string]string{"id": "q-0123456789ab"}, false},
+		{"search.start", map[string]string{"question": "x"}, false},
+		{"search.promote", map[string]string{"search": "q-0123456789ab"}, false},
 		{"", nil, false},
 	} {
 		err := s.AllowCommand(tt.name, tt.args)

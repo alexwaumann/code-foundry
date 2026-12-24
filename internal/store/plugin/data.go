@@ -90,7 +90,7 @@ func (c DataCall) call() pageCall {
 	if args == "" {
 		args = "{}"
 	}
-	return pageCall{args: args, fields: c.Select, thread: c.Thread, pageless: true}
+	return pageCall{args: args, fields: c.Select, thread: c.Thread, pageless: true, by: c.By}
 }
 
 // checkCaller refuses what only a page can read, what is no resource at all, and what a thread
@@ -103,10 +103,22 @@ func (m *Manager) checkCaller(name string, by command.Asker, watch bool) error {
 	if err := op.CheckCaller(watch); err != nil {
 		return fmt.Errorf("%w: %w", ErrInvalidArgument, err)
 	}
-	if g := m.providers[name].guard; g != nil && by != (command.Asker{}) {
+	g := m.providers[name].guard
+	switch {
+	case g == nil:
+		return nil
+	case by.Outside:
+		return keptFromPages(name)
+	case by != (command.Asker{}):
 		return g.CheckThread(by.Thread)
 	}
 	return nil
+}
+
+// keptFromPages refuses a page or a plugin what threads are kept from (ThreadGuard): what the
+// user and Ember say to each other is for them, the window and the user's own terminal.
+func keptFromPages(name string) error {
+	return pageapi.Errorf(pageapi.Invalid, "%s is for the user and Ember alone: a page or a plugin cannot read it", name)
 }
 
 // limit is how many watches the owner may have at a time.
@@ -218,10 +230,11 @@ func (a *actor) dataCall(method string, params json.RawMessage) (string, pageCal
 	if err != nil {
 		return "", pageCall{}, err
 	}
-	if err := a.m.checkCaller(p.Resource, command.Asker{}, method == hostkit.MethodDataWatch); err != nil {
+	by := command.Asker{Outside: true} // a plugin
+	if err := a.m.checkCaller(p.Resource, by, method == hostkit.MethodDataWatch); err != nil {
 		return "", pageCall{}, dataError(err)
 	}
-	return p.Resource, DataCall{Args: string(p.Args), Select: p.Select}.call(), nil
+	return p.Resource, DataCall{Args: string(p.Args), Select: p.Select, By: by}.call(), nil
 }
 
 func dataError(err error) error {

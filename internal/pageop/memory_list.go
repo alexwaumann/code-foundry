@@ -18,27 +18,27 @@ type Memory interface {
 var _ Memory = (*memory.Store)(nil)
 
 func init() {
-	provide(func(d Deps) plugin.Provider { return plugin.Watched(pageapi.MemoryGet, memoryGet{d}) })
+	provide(func(d Deps) plugin.Provider { return plugin.Watched(pageapi.MemoryList, memoryList{d}) })
 }
 
-// memoryGet is the app's memory.
-type memoryGet struct{ Deps }
+// memoryList is the app's memory.
+type memoryList struct{ Deps }
 
-func (memoryGet) Normalize(*pageapi.None) error { return nil }
+func (memoryList) Normalize(*pageapi.None) error { return nil }
 
-func (p memoryGet) Read(context.Context, pageapi.None) (pageapi.AppMemory, error) {
+func (p memoryList) Read(context.Context, pageapi.None) (pageapi.AppMemory, error) {
 	snap := p.Memory.Load()
 	out := pageapi.AppMemory{
-		Entries: make([]pageapi.MemoryEntry, len(snap.Entries)), Injected: snap.Injected, InjectedBytes: snap.InjectedBytes,
+		Items: make([]pageapi.MemoryEntry, len(snap.Entries)), Injected: snap.Injected, InjectedBytes: snap.InjectedBytes,
 		MaxEntries: memory.MaxEntries, MaxBytes: memory.MaxBytes, MaxEntryChars: memory.MaxEntryChars, Dir: p.Memory.Dir(), Error: snap.Err,
 	}
 	for i, e := range snap.Entries {
-		out.Entries[i] = publicrecord.MemoryEntry(e)
+		out.Items[i] = publicrecord.MemoryEntry(e)
 	}
 	return out, nil
 }
 
 // Changes are the store's, which also follows the folder itself.
-func (p memoryGet) Changes(pageapi.None) []plugin.Change {
+func (p memoryList) Changes(pageapi.None) []plugin.Change {
 	return []plugin.Change{plugin.On[memory.Event](p.Bus, nil)}
 }

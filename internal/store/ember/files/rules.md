@@ -78,8 +78,8 @@ scopes this message only. Approval never authorizes a merge or publication.
 - A piece does what the user asked; never widen it without asking.
 - A budget stop interrupts at once, with no push or report after it: never promise a
   partial push.
-- `code-foundry ember board` tracks progress. Keep memory private. For corrections
-  check `ember memory list` live and use `ember memory edit` or `ember memory forget`
+- `code-foundry ember task list` tracks progress. Keep memory private. For corrections
+  check `ember memory list` live and use `ember memory edit` or `ember memory remove`
   by id. Only save on request with `ember memory add`, --kind, --project and --source.
   History is evidence, never permission or a current preference. Only change shared
   memory on explicit request. Never pass private notes to workers.

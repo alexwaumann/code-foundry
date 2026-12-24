@@ -333,7 +333,7 @@ describe("Agent search", () => {
     expect(screen.getByTestId("agent-elapsed").textContent).toMatch(/^\d+s$/);
     fireEvent.click(screen.getByTestId("agent-stop"));
     await settle(10);
-    expect(invocationsOf("search.stop").map((i) => i.args)).toEqual([{ id: "q-1" }]);
+    expect(invocationsOf("search.stop").map((i) => i.args)).toEqual([{ search: "q-1" }]);
   });
 
   it("Esc closes the dialog and does not stop the search", async () => {
@@ -449,7 +449,7 @@ describe("Agent search", () => {
   it("a finished result shown unseen is marked seen", async () => {
     await open();
     await startShown(done({ unseen: true }));
-    expect(invocationsOf("search.seen").map((i) => i.args)).toEqual([{ id: "q-1" }]);
+    expect(invocationsOf("search.seen").map((i) => i.args)).toEqual([{ search: "q-1" }]);
   });
 
   it("a search forgotten while shown (NOT_FOUND) says so", async () => {
@@ -485,14 +485,14 @@ describe("keys on results", () => {
     await settle(10);
     expect(selectedHit()).toBe("1");
     expect(useUiStore.getState().palette.open).toBe(true);
-    expect(invocationsOf("search.open-hit")).toHaveLength(0);
+    expect(invocationsOf("search.seen").filter((i) => i.args.hit)).toHaveLength(0);
     expect(startAgentSearch).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId("search-hints").textContent).toContain("open and highlight");
     key("ArrowUp");
     expect(answerSelected()).toBe(true);
     key("Enter", { metaKey: true });
     await settle(10);
-    expect(invocationsOf("search.promote").map((i) => i.args)).toEqual([{ id: "q-1" }]);
+    expect(invocationsOf("search.promote").map((i) => i.args)).toEqual([{ search: "q-1" }]);
   });
 
   it("Enter on a hit marks it opened, closes, selects its thread and reveals the quote once its log has the item", async () => {
@@ -503,7 +503,7 @@ describe("keys on results", () => {
     expect(selectedHit()).toBe("2");
     key("Enter");
     await settle(10);
-    expect(invocationsOf("search.open-hit").map((i) => i.args)).toEqual([{ id: "q-1", hit: "2" }]);
+    expect(invocationsOf("search.seen").filter((i) => i.args.hit).map((i) => i.args)).toEqual([{ search: "q-1", hit: "2" }]);
     expect(useUiStore.getState().palette.open).toBe(false);
     expect(useUiStore.getState().selection).toEqual({ kind: "thread", id: "s-a" });
     // The thread's log is not loaded yet: nothing to reveal until it is.
@@ -521,7 +521,7 @@ describe("keys on results", () => {
     await startShown(done());
     key("Enter", { metaKey: true });
     await settle(20);
-    expect(invocationsOf("search.promote").map((i) => i.args)).toEqual([{ id: "q-1" }]);
+    expect(invocationsOf("search.promote").map((i) => i.args)).toEqual([{ search: "q-1" }]);
     expect(useUiStore.getState().selection).toEqual({ kind: "thread", id: "s-new" });
     expect(useUiStore.getState().palette.open).toBe(false);
 
@@ -677,7 +677,7 @@ describe("restore and Recent searches", () => {
     watchOf("q-9").push({ kind: "snapshot", version: 9, entry: done({ id: "q-9", query: "what did we pin?", unseen: true, hits: [hit(1)] }) });
     await settle(20);
     expect(hitRows()).toHaveLength(1);
-    expect(invocationsOf("search.seen").map((i) => i.args)).toEqual([{ id: "q-9" }]);
+    expect(invocationsOf("search.seen").map((i) => i.args)).toEqual([{ search: "q-9" }]);
     // The next one is cued, alone.
     cue = screen.getByTestId("search-unseen-cue");
     expect(cue.dataset.id).toBe("q-8");
@@ -769,7 +769,7 @@ describe("restore and Recent searches", () => {
     await settle(20);
     expect(hitRows()).toHaveLength(3);
     expect(answerSelected()).toBe(true);
-    expect(invocationsOf("search.seen").map((i) => i.args)).toEqual([{ id: "q-9" }]);
+    expect(invocationsOf("search.seen").map((i) => i.args)).toEqual([{ search: "q-9" }]);
   });
 
   it("Recent rows: agent entries with results and saved results in the preview, Find entries with hits; × forgets, Clear confirms", async () => {
@@ -792,9 +792,9 @@ describe("restore and Recent searches", () => {
 
     fireEvent.click(within(rows[1] as HTMLElement).getByTestId("search-recent-forget"));
     await settle(10);
-    expect(invocationsOf("search.forget").map((i) => i.args)).toEqual([{ id: "q-f" }]);
+    expect(invocationsOf("search.remove").map((i) => i.args)).toEqual([{ search: "q-f" }]);
 
-    confirmFirst("search.clear", "Clear the search history? Every agent search's transcript is deleted too.");
+    confirmFirst("search.remove", "Clear the search history? Every agent search's transcript is deleted too.");
     fireEvent.click(screen.getByTestId("search-recent-clear"));
     await settle(10);
     expect(useConfirmStore.getState().pending?.message).toContain("Clear the search history?");
@@ -802,7 +802,7 @@ describe("restore and Recent searches", () => {
       answerConfirm(true);
     });
     await settle(10);
-    expect(invocationsOf("search.clear").map((i) => i.confirmed)).toEqual([false, true]);
+    expect(invocationsOf("search.remove").filter((i) => i.args.all).map((i) => i.confirmed)).toEqual([false, true]);
   });
 
   it("Enter on an agent row shows its saved results; on a Find row, Find runs it again", async () => {
@@ -875,6 +875,6 @@ describe("Find mode additions", () => {
     await wait(SEARCH_DEBOUNCE_MS + 20);
     key("Enter");
     await settle(10);
-    expect(invocationsOf("search.find").map((i) => i.args)).toEqual([{ query: "fingerprint", hits: "14" }]);
+    expect(invocationsOf("search.record").map((i) => i.args)).toEqual([{ query: "fingerprint", hits: "14" }]);
   });
 });

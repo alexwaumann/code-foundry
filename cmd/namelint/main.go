@@ -39,6 +39,12 @@ var kept = map[string]string{
 	"cmd/namelint/": "the lint's own examples",
 }
 
+// otherThings are old names of commands that are also the name of something else, which keeps
+// it: a word of theirs is no command where it is written with dots.
+var otherThings = map[string]string{
+	"ember.board": "the kind of Ember's tab (internal/layout identity.go), which saved layouts name",
+}
+
 func main() {
 	current, err := currentNames()
 	if err != nil {

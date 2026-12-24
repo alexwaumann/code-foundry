@@ -2,33 +2,18 @@ package command
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"reflect"
 	"strings"
-
-	"connectrpc.com/connect"
 
 	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 	"github.com/alexwaumann/code-foundry/internal/store/ember"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// Only the resident itself can use these verbs from within a thread.
-func emberMemoryAccess(c Context, store EmberBackend) error {
-	return emberPrivateAccess(c, store, "memory")
-}
-
-func emberRequestAccess(c Context, store EmberBackend) error {
-	return emberPrivateAccess(c, store, "requests")
-}
-
-func emberPrivateAccess(c Context, store EmberBackend, what string) error {
-	if c.FromUser() || (c.Origin == OriginCLI && c.CallerThreadID != "" && c.CallerThreadID == store.Snapshot().Status.ThreadID) {
-		return nil
-	}
-	return connect.NewError(connect.CodePermissionDenied, errors.New("only you and Ember can access Ember's private "+what))
-}
+// Ember's private memory is Ember's own (ForEmber): the registry refuses everybody but Ember's
+// thread and the user before a command runs, and the reads behind it refuse them too
+// (internal/pageop emberPrivate).
 
 func registerEmberMemory(r *Registry, store EmberBackend) error {
 	id := ArgSpec{Name: "id", Type: String, Required: true, Positional: true, Description: "The exact id from ember memory list"}
@@ -41,9 +26,6 @@ func registerEmberMemory(r *Registry, store EmberBackend) error {
 	}
 	write := func(action string, change func(Context, Args) (ember.MemoryEntry, error)) func(context.Context, Context, Args) (Result, error) {
 		return func(_ context.Context, c Context, a Args) (Result, error) {
-			if err := emberMemoryAccess(c, store); err != nil {
-				return Result{}, err
-			}
 			e, err := change(c, a)
 			if err != nil {
 				return Result{}, emberErr("", err)
@@ -55,11 +37,8 @@ func registerEmberMemory(r *Registry, store EmberBackend) error {
 		Command{
 			Name: "ember.memory.list", Title: "Ember: List Private Memory", Category: emberCategory, JSON: reflect.TypeFor[pageapi.EmberMemoryListResult](),
 			Description: "Show Ember's private facts and their sources, including bullet points in MEMORY.md.",
-			NoPalette:   true, NoKeybinding: true, NoIndex: true, ReadOnly: true,
+			NoPalette:   true, NoKeybinding: true, NoIndex: true, ReadOnly: true, Internal: ForEmber,
 			Run: func(ctx context.Context, c Context, a Args) (Result, error) {
-				if err := emberMemoryAccess(c, store); err != nil {
-					return Result{}, err
-				}
 				// One read, which the text shows and --json is.
 				list, err := readOnce[pageapi.EmberMemoryListResult](ctx, r, c, "ember.memory.list", a, nil)
 				if err != nil {
@@ -84,7 +63,7 @@ func registerEmberMemory(r *Registry, store EmberBackend) error {
 		Command{
 			Name: "ember.memory.add", Title: "Ember: Remember Privately", Category: emberCategory, JSON: reflect.TypeFor[pageapi.EmberMemory](),
 			Description: "Save a fact for Ember alone. Each fresh session starts with these facts.",
-			NoPalette:   true, NoKeybinding: true, NoIndex: true,
+			NoPalette:   true, NoKeybinding: true, NoIndex: true, Internal: ForEmber,
 			Args: []ArgSpec{text, kind, project, source},
 			Run: write("Added", func(c Context, a Args) (ember.MemoryEntry, error) {
 				e := entry(a)
@@ -101,16 +80,16 @@ func registerEmberMemory(r *Registry, store EmberBackend) error {
 		Command{
 			Name: "ember.memory.edit", Title: "Ember: Edit Private Memory", Category: emberCategory, JSON: reflect.TypeFor[pageapi.EmberMemory](),
 			Description: "Replace one private fact. Keep the date and source unless the source repeats the old fact. Omit project to clear it.",
-			NoPalette:   true, NoKeybinding: true, NoIndex: true,
+			NoPalette:   true, NoKeybinding: true, NoIndex: true, Internal: ForEmber,
 			Args: []ArgSpec{id, text, kind, project},
 			Run: write("Updated", func(_ Context, a Args) (ember.MemoryEntry, error) {
 				return store.EditMemory(entry(a))
 			}),
 		},
 		Command{
-			Name: "ember.memory.forget", Title: "Ember: Forget Private Memory", Category: emberCategory, JSON: reflect.TypeFor[pageapi.EmberMemory](),
+			Name: "ember.memory.remove", Title: "Ember: Forget Private Memory", Category: emberCategory, JSON: reflect.TypeFor[pageapi.EmberMemory](),
 			Description: "Remove one fact from Ember's memory. Screen its source and matching words from future summaries. History stays and paraphrases may recur.",
-			NoPalette:   true, NoKeybinding: true, NoIndex: true,
+			NoPalette:   true, NoKeybinding: true, NoIndex: true, Internal: ForEmber,
 			Args: []ArgSpec{id},
 			Run: write("Forgot", func(_ Context, a Args) (ember.MemoryEntry, error) {
 				return store.ForgetMemory(a.String("id"))

@@ -66,12 +66,12 @@ it("keeps late fixtures live only, then saves explicit completions and refuses s
   const [v] = (await client.listVersions({ taskId: id })).versions;
   expect(v).toMatchObject({ version: 1, outcome: "One" });
   const receipt = id + "@" + String(v?.updatedAtMs);
-  await invoke("revise", { receipt });
+  await invoke("edit", { receipt });
   disk.seedComparison(root + "/notes.md", Buffer.from("draft"), Buffer.from("revised"));
   await invoke("done", { id, outcome: "Two" });
-  await expect(invoke("revise", { receipt })).rejects.toMatchObject({ code: Code.FailedPrecondition });
+  await expect(invoke("edit", { receipt })).rejects.toMatchObject({ code: Code.FailedPrecondition });
   for (const ctx of [{ origin: CallOrigin.PAGE }, { origin: CallOrigin.PLUGIN }, { origin: CallOrigin.CLI, activeThreadId: "s-worker" }]) {
-    await expect(invoke("versions", { id }, create(UiContextSchema, ctx))).rejects.toMatchObject({ code: Code.PermissionDenied });
+    await expect(invoke("versions", { id }, create(UiContextSchema, ctx))).rejects.toThrow("is Ember's own");
   }
   expect((await client.listVersions({ taskId: id })).versions.map((item) => item.outcome)).toEqual(["Two", "One"]);
 });

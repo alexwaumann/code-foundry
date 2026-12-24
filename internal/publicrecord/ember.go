@@ -1,6 +1,7 @@
 package publicrecord
 
 import (
+	"slices"
 	"time"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
@@ -61,13 +62,38 @@ func emberReport(r thread.Report, stale bool) *pageapi.ThreadReport {
 	return &pageapi.ThreadReport{Status: reportStatus(r.Status), Summary: r.Summary, Data: ReportData(r.Data), CreatedAt: In(r.At, time.UTC), Stale: stale}
 }
 
-// EmberBoard is ember.board: the tasks that b shows and Ember's timers.
-func EmberBoard(b ember.Board, timers []ember.Timer) pageapi.EmberBoardResult {
-	out := pageapi.EmberBoardResult{
-		Items: make([]pageapi.EmberTaskSummary, len(b.Tasks)), More: len(b.Tasks) < b.Total, Total: b.Total, Timers: make([]pageapi.EmberTimer, len(timers)),
+// EmberTaskList is ember.task.list of snap at now: the tasks of ids alone, in the board's order,
+// and otherwise those that q chooses; with state, only those in that state. An id that snap does
+// not have is an error.
+func EmberTaskList(snap *ember.Snapshot, q ember.TaskQuery, ids []string, state ember.State, now time.Time) (pageapi.EmberTaskListResult, error) {
+	b := ember.SelectTasks(snap.Tasks, q, now)
+	if len(ids) > 0 {
+		b = ember.Board{Total: len(snap.Tasks)}
+		for _, id := range ids {
+			if _, ok := snap.Task(id); !ok {
+				return pageapi.EmberTaskListResult{}, pageapi.Errorf(pageapi.NotFound, "Ember has no task with the id %q", id)
+			}
+		}
+		for _, t := range snap.Tasks {
+			if slices.Contains(ids, t.ID) {
+				b.Tasks = append(b.Tasks, t)
+			}
+		}
+	}
+	if state != ember.StateUnspecified {
+		b.Tasks = slices.DeleteFunc(slices.Clone(b.Tasks), func(t ember.Task) bool { return t.State != state })
+	}
+	return EmberBoard(b, snap.Tasks, snap.Timers), nil
+}
+
+// EmberBoard is the tasks that b shows and Ember's timers. all are the tasks of the board, for
+// what a task's pieces say of it.
+func EmberBoard(b ember.Board, all []ember.Task, timers []ember.Timer) pageapi.EmberTaskListResult {
+	out := pageapi.EmberTaskListResult{
+		Items: make([]pageapi.EmberTaskSummary, len(b.Tasks)), More: b.More, Next: b.Next, Total: b.Total, Timers: make([]pageapi.EmberTimer, len(timers)),
 	}
 	for i, t := range b.Tasks {
-		out.Items[i] = EmberTask(t, b.Tasks) // its pieces are there with it
+		out.Items[i] = EmberTask(t, all)
 	}
 	for i, t := range timers {
 		out.Timers[i] = pageapi.EmberTimer{ID: t.ID, NextAt: In(t.NextAt, time.UTC), Note: t.Note, CreatedAt: In(t.CreatedAt, time.UTC)}

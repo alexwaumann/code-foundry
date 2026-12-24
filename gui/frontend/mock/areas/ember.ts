@@ -16,7 +16,7 @@ import { recalledChat, type Evidence } from "../emberRecall";
 import { CommandError, wrapError } from "../errors";
 import { goJSON } from "../goJson";
 import { readFor, readSync } from "../readRegistry";
-import { callerIsUser, answerIn, callerThread, givenArg, goQuote } from "../invoke";
+import { askingThread, callerIsUser, answerIn, callerThread, givenArg, goQuote } from "../invoke";
 import { table } from "../tabwriter";
 import type { World } from "../world";
 import type { EmberMemoryListResult, EmberMessage, EmberMessagePage, EmberRecallResult, EmberRecord, EmberRequest, EmberRequestListResult, EmberState, EmberVersionListResult } from "../../src/pagelib/operations";
@@ -31,7 +31,7 @@ const STATE_NAMES: Record<number, string> = {
   [EmberTaskState.DONE]: "done",
   [EmberTaskState.CANCELLED]: "cancelled",
 };
-const stateName = (s: EmberTaskState) => STATE_NAMES[s] ?? "unspecified";
+export const stateName = (s: EmberTaskState) => STATE_NAMES[s] ?? "unspecified";
 const stateOf = (name: string) => Number(Object.keys(STATE_NAMES).find((k) => STATE_NAMES[Number(k)] === name) ?? 0) as EmberTaskState;
 
 const REPORT_NAMES: Record<number, string> = {
@@ -134,8 +134,8 @@ function unclosedWords(t: BoardTask, all: BoardTask[]): string {
   return "";
 }
 
-/** publicrecord.EmberTask: a task as the read ember.task.get gives it. */
-const taskRecord = (world: World, id: string) => readSync(world, "ember.task.get", { id });
+/** publicrecord.EmberTask: a task as the read ember.task.list gives it. */
+const taskRecord = (world: World, id: string) => (readSync(world, "ember.task.list", { task: [id] }) as { items: unknown[] }).items[0];
 
 /** emberTaskLine: one task in a sentence. */
 function taskLine(t: BoardTask, all: BoardTask[], now: Date): string {
@@ -161,7 +161,7 @@ function formatTasks(ts: BoardTask[], all: BoardTask[], now: Date): string {
   );
 }
 
-/** formatEmberTask: ember.task.get's text. */
+/** formatEmberTask: one task in full, as ember.task.list prints those asked for. */
 function formatTask(t: BoardTask, all: BoardTask[], now: Date): string {
   let b = `${t.id} [${stateName(t.state)}] ${t.title}\n`;
   if (t.parentId) {
@@ -185,13 +185,19 @@ function formatTask(t: BoardTask, all: BoardTask[], now: Date): string {
   return b.trimEnd();
 }
 
-/** The part of the board that ember.board shows (internal/store/ember board.go). */
-export interface ShownBoard { tasks: BoardTask[]; total: number; today: boolean; done: Set<string> }
+/** The part of the board that ember.task.list shows (internal/store/ember board.go). */
+export interface ShownBoard { tasks: BoardTask[]; total: number; today: boolean; done: Set<string>; more: boolean; next: string }
 
-/** ember.SelectBoard: the tasks with something open, and the closed ones of the days from and to, today without either. */
-export function selectBoard(tasks: BoardTask[], { from, to, limit }: Omit<RecordSearch, "query">, now: Date): ShownBoard {
-  const today = !from && !to;
-  const shown = onDays({ from: today ? goTime(now).slice(0, 10) : from, to });
+/** ember.TaskQuery: which closed tasks, besides the open ones. */
+export type TaskQuery = Omit<RecordSearch, "query"> & { all?: boolean; after?: string };
+
+/**
+ * ember.SelectTasks: the tasks with something open, and the closed ones of the days from and to,
+ * today without either, every day with all; after the one that after names.
+ */
+export function selectBoard(tasks: BoardTask[], { from, to, limit, all = false, after = "" }: TaskQuery, now: Date): ShownBoard {
+  const today = !all && !from && !to;
+  const shown = all ? () => true : onDays({ from: today ? goTime(now).slice(0, 10) : from, to });
   const root = (t: BoardTask) => t.parentId || t.id;
   const opened = new Set(tasks.filter((t) => open(t.state)).map(root));
   const done = new Set<string>();
@@ -202,10 +208,19 @@ export function selectBoard(tasks: BoardTask[], { from, to, limit }: Omit<Record
     done.add(t.id);
     closed.set(root(t), Math.max(closed.get(root(t)) ?? 0, at.getTime()));
   }
-  const last = [...closed].filter(([id]) => !opened.has(id)).sort(([a, x], [b, y]) => y - x || (a < b ? -1 : 1));
-  const whole = new Set((limit > 0 ? last.slice(0, limit) : last).map(([id]) => id));
+  let last = [...closed].filter(([id]) => !opened.has(id)).sort(([a, x], [b, y]) => y - x || (a < b ? -1 : 1));
+  const from_ = after ? last.findIndex(([id]) => id === after) : -1;
+  if (from_ >= 0) last = last.slice(from_ + 1);
+  let more = false;
+  let next = "";
+  if (limit > 0 && last.length > limit) {
+    last = last.slice(0, limit);
+    more = true;
+    next = last[last.length - 1]?.[0] ?? "";
+  }
+  const whole = new Set(last.map(([id]) => id));
   for (const t of tasks) if (whole.has(root(t))) done.add(t.id);
-  return { tasks: tasks.filter((t) => opened.has(root(t)) || whole.has(root(t))), total: tasks.length, today, done };
+  return { tasks: tasks.filter((t) => opened.has(root(t)) || whole.has(root(t))), total: tasks.length, today, done, more, next };
 }
 
 /** ember.Board.Text: BOARD.md. */
@@ -216,7 +231,7 @@ function renderBoard({ tasks, total, today, done }: ShownBoard, timers: { id: st
   const name = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const zone = name && name !== abbr ? `${name} (${abbr})` : abbr;
   let b = "# Task board\n\n";
-  b += `As of ${String(now.getFullYear())}-${p2(now.getMonth() + 1)}-${p2(now.getDate())} ${p2(now.getHours())}:${p2(now.getMinutes())} ${abbr}. \`code-foundry ember board\` prints it live; \`ember task get <id>\` one task.\n`;
+  b += `As of ${String(now.getFullYear())}-${p2(now.getMonth() + 1)}-${p2(now.getDate())} ${p2(now.getHours())}:${p2(now.getMinutes())} ${abbr}. \`code-foundry ember task list\` prints it live; \`ember task list <id>\` one task in full.\n`;
   b += `Time zone: ${zone}, local times. Every time in this seed is local; give the user local times, never UTC.\n`;
   const line = (t: BoardTask) => {
     let l = `${t.id} ${t.title}`;
@@ -258,7 +273,7 @@ function renderBoard({ tasks, total, today, done }: ShownBoard, timers: { id: st
   });
   if (total === 0) b += "\nNo tasks yet.\n";
   // The open ones are all shown, so the others are closed.
-  if (total > shown) b += `\nNot shown: ${String(total - shown)} closed (\`code-foundry ember board --from <YYYY-MM-DD>\`, or \`ember task list --all\`).\n`;
+  if (total > shown) b += `\nNot shown: ${String(total - shown)} closed (\`code-foundry ember task list --from <YYYY-MM-DD>\`, or \`--all\`).\n`;
   return b;
 }
 
@@ -571,7 +586,7 @@ export const commands: AreaCommands = (world) => {
   return [
     ...requestCommands(world),
     ...resetCommands(world),
-    ...(["list", "act", "propose", "decide"] as const).map((name) => verb("ember.followup." + name, {
+    ...(["list", "act", "propose", "answer"] as const).map((name) => verb("ember.followup." + name, {
       run: (ctx, args) => {
         const thread = ctx?.origin === CallOrigin.CLI ? callerThread(ctx) : "";
         const user = !thread && callerIsUser(ctx);
@@ -587,10 +602,10 @@ export const commands: AreaCommands = (world) => {
           const history = ember.requestHistory();
           if (!history.messages.some((m) => m.itemId === args.item)) throw new ConnectError("Missing scheduling instruction", Code.NotFound);
           result = agenda.propose(args.item ?? "", JSON.parse(args.changes ?? "[]") as Parameters<typeof agenda.propose>[1], history.requests.map((r) => r.id));
-        } else if (name === "decide") {
-          if (!user) throw new ConnectError("Only you can approve a schedule", Code.PermissionDenied);
-          agenda.decide(args.id ?? "", args.approve ?? "");
-          result = { id: args.id, approved: args.approve === "true" };
+        } else if (name === "answer") {
+          const approve = args.decision === "allow";
+          agenda.decide(args.id ?? "", String(approve));
+          result = { id: args.id, approved: approve };
         } else {
           if (user === (args.action === "deliver" || args.action === "ask")) throw new ConnectError("Not allowed to change this follow-up", Code.PermissionDenied);
           result = publicFollowUp(agenda.act(args));
@@ -606,13 +621,6 @@ export const commands: AreaCommands = (world) => {
         return Promise.resolve({ message: formatStatus(st), resultJson: goJSON(st) });
       },
     }),
-    verb("ember.board", {
-      run: (c, a) => {
-        const search = recordSearchArgs(c, a, 50);
-        const board = selectBoard(ember.derived(), search, new Date());
-        return Promise.resolve({ message: renderBoard(board, ember.timerList(), new Date()).trimEnd(), resultJson: goJSON(readSync(world, "ember.board", { from: a.from, to: a.to, limit: search.limit })) });
-      },
-    }),
     verb("ember.memory.list", {
       run: (c) => {
         memoryAccess(c);
@@ -623,27 +631,29 @@ export const commands: AreaCommands = (world) => {
     }),
     verb("ember.memory.add", { run: saveMemory }),
     verb("ember.memory.edit", { run: saveMemory }),
-    verb("ember.memory.forget", {
+    verb("ember.memory.remove", {
       run: (c, a) => {
         memoryAccess(c);
         const entry = call(() => ember.forgetMemory(a.id ?? ""));
         return Promise.resolve({ message: `Forgot Ember memory ${entry.id}`, resultJson: goJSON(entry) });
       },
     }),
-    verb("ember.remember", {
+    verb("ember.open", {
+      // commands_ember_open.go: Ember's chat in a tab of its own; with --task its Board too.
       run: (c, a) => {
-        memoryAccess(c);
-        const line = call(() => ember.remember(a.fact ?? ""));
-        return Promise.resolve({ message: `remembered: ${line}`, resultJson: goJSON({ line }) });
-      },
-    }),
-    verb("ember.reseed", {
-      run: () => {
-        call(() => {
-          ember.reseed();
-        });
-        const msg = `Ember is in epoch ${String(ember.epoch)}; its next message starts a fresh session`;
-        return Promise.resolve({ message: ember.lastConsolidationError ? `${msg} (its memory was kept as it was: ${ember.lastConsolidationError})` : msg, resultJson: stateJSON() });
+        const thread = ember.status().threadId;
+        if (!ember.status().enabled || !thread) throw new CommandError("unavailable", "it is off: turn Ember on in Settings › Ember first");
+        const task = a.task ?? "";
+        if (task && !ember.task(task)) throw new CommandError("notfound", `Ember has no task with the id ${goQuote(task)}`);
+        if (has(a, "size")) throw new CommandError("invalid", "Ember's chat opens at the size a thread's tab has");
+        const focus = givenArg(c, "focus") ? a.focus === "true" : callerIsUser(c);
+        const place = { ...(a.pane ? { pane: a.pane } : {}), ...(a.index ? { index: Number(a.index) } : {}), ...(a.beside ? { beside: a.beside } : {}), ...(a.outer || a.edge ? { edge: a.outer || a.edge } : {}) };
+        let { result } = world.layout.apply({ op: "open_thread", thread, focus: focus && !task, ...place }, "", focus ? {} : { keep_focus: true });
+        if (task) {
+          ({ result } = world.layout.apply({ op: "open_surface", tab: { id: "", kind: "ember.board", thread, params: { task } }, focus, user: callerIsUser(c), by: askingThread(c) }, "", focus ? {} : { keep_focus: true }));
+        }
+        const message = task ? `Ember's Board is open at task ${task}` : "Ember's chat is open";
+        return Promise.resolve({ message, resultJson: JSON.stringify({ existing: result.existing ?? false, focused: focus }) });
       },
     }),
     verb("ember.enable", { run: () => Promise.resolve(setEnabled(true)) }),
@@ -655,12 +665,27 @@ export const commands: AreaCommands = (world) => {
         return Promise.resolve(one(id, "added"));
       },
     }),
-    verb("ember.task.update", {
+    verb("ember.task.edit", {
       run: (_c, a) => {
+        if (has(a, "receipt")) {
+          const receipt = a.receipt ?? "";
+          const id = /^([^@]+)@\d+$/.exec(receipt)?.[1];
+          if (!id) throw new CommandError("invalid", "use taskId@updatedAtMs from the review");
+          for (const other of ["title", "detail", "state", "thread", "outcome"]) {
+            if (has(a, other)) throw new CommandError("invalid", "--receipt reopens the result as it is: change the task after");
+          }
+          if (a.id && a.id !== id) throw new CommandError("invalid", `the receipt is of task ${id}`);
+          return Promise.resolve(update(id, "reopened", { state: EmberTaskState.DOING, outcome: "", receipt }));
+        }
+        if (!a.id) throw new CommandError("invalid", "name the task, or give --receipt");
         const u: TaskUpdate = { title: opt(a, "title"), detail: opt(a, "detail"), threadId: opt(a, "thread"), outcome: opt(a, "outcome") };
-        if (has(a, "state")) u.state = stateOf(a.state ?? "");
-        if (Object.values(u).every((v) => v === undefined)) throw new CommandError("invalid", "nothing to change: give title, detail, state, thread or outcome");
-        return Promise.resolve(update(a.id ?? "", "updated", u));
+        let verbWord = "updated";
+        if (has(a, "state")) {
+          u.state = stateOf(a.state ?? "");
+          if (u.state === EmberTaskState.CANCELLED) verbWord = "canceled:";
+        }
+        if (Object.values(u).every((v) => v === undefined)) throw new CommandError("invalid", "nothing to change: give title, detail, state, thread, outcome or receipt");
+        return Promise.resolve(update(a.id, verbWord, u));
       },
     }),
     verb("ember.task.done", {
@@ -682,35 +707,24 @@ export const commands: AreaCommands = (world) => {
         return Promise.resolve({ message: lines.join("\n") || "No saved versions.", resultJson: goJSON(list) });
       },
     }),
-    verb("ember.task.revise", {
-      run: (c, a) => {
-        requestAccess(world, c, "versions");
-        const receipt = a.receipt ?? "";
-        const id = /^([^@]+)@\d+$/.exec(receipt)?.[1];
-        if (!id) throw new CommandError("invalid", "use taskId@updatedAtMs from the review");
-        return Promise.resolve(update(id, "reopened", { state: EmberTaskState.DOING, outcome: "", receipt }));
-      },
-    }),
     taskStart(world),
-    verb("ember.task.cancel", {
-      run: (_c, a) => Promise.resolve(update(a.id ?? "", "canceled:", { state: EmberTaskState.CANCELLED, outcome: opt(a, "why") })),
-    }),
     verb("ember.task.list", {
-      run: (_c, a) => {
-        const allFlag = a.all === "true";
+      run: (c, a) => {
+        const ids = (a.task ?? "").split("\n").filter(Boolean);
         const all = ember.derived();
-        const list = all.filter((t) => allFlag || open(t.state));
-        const resultJson = goJSON({ tasks: list.map((t) => taskRecord(world, t.id)) });
-        if (list.length === 0) return Promise.resolve({ message: allFlag ? "no tasks" : "no open tasks (--all includes done and cancelled ones)", resultJson });
-        return Promise.resolve({ message: formatTasks(list, all, new Date()), resultJson });
-      },
-    }),
-    verb("ember.task.get", {
-      run: (_c, a) => {
-        const all = ember.derived();
-        const t = all.find((x) => x.id === a.id);
-        if (!t) throw new ConnectError(`not found: no task ${a.id ?? ""}`, Code.NotFound);
-        return Promise.resolve({ message: formatTask(t, all, new Date()), resultJson: goJSON(taskRecord(world, t.id)) });
+        for (const id of ids) if (!all.some((t) => t.id === id)) throw new ConnectError(`Ember has no task with the id ${goQuote(id)}`, Code.NotFound);
+        const search = recordSearchArgs(c, { ...a, limit: a.limit ?? "50" }, 50);
+        // One read, which the text shows and --json is.
+        const list = readSync(world, "ember.task.list", {
+          ...(ids.length > 0 && { task: ids }), ...(a.state && { state: a.state }), ...(a.all === "true" && { all: true }),
+          ...(a.from && { from: a.from }), ...(a.to && { to: a.to }), ...(a.after && { after: a.after }), limit: search.limit,
+        }) as { items: { id: string }[] };
+        const shown = list.items.map((item) => all.find((t) => t.id === item.id)).filter((t): t is BoardTask => !!t);
+        const now = new Date();
+        if (ids.length > 0) return Promise.resolve({ message: shown.map((t) => formatTask(t, all, now)).join("\n\n"), resultJson: goJSON(list) });
+        if (a.state) return Promise.resolve({ message: shown.length === 0 ? `no ${a.state} tasks` : formatTasks(shown, all, now), resultJson: goJSON(list) });
+        const board = selectBoard(all, { from: search.from, to: search.to, limit: search.limit, all: a.all === "true", after: a.after ?? "" }, now);
+        return Promise.resolve({ message: renderBoard(board, ember.timerList(), now).trimEnd(), resultJson: goJSON(list) });
       },
     }),
   ];
@@ -813,7 +827,7 @@ function startPiece(world: World, a: Record<string, string>): { id: string; titl
     return { id: newTaskId(), title: title.trim(), existing: false, state: "" };
   }
   for (const name of ["title", "detail", "parent"]) {
-    if (has(a, name)) throw new CommandError("invalid", `--task starts the task as it is on the board; change its ${name} with ember task update first`);
+    if (has(a, name)) throw new CommandError("invalid", `--task starts the task as it is on the board; change its ${name} with ember task edit first`);
   }
   const t = world.ember.task(id);
   if (!t) throw new ConnectError(`not found: no task ${id}`, Code.NotFound);

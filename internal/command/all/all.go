@@ -94,7 +94,7 @@ type Deps struct {
 	// registers them failing with Unimplemented.
 	Skills command.SkillBackend
 	// Ember backs ember.* (ember.enable and ember.disable also use Settings). Nil:
-	// ember.status and ember.board read empty, ember.enable and ember.disable change only
+	// ember.status and ember.task.list read empty, ember.enable and ember.disable change only
 	// the setting, and the rest fail with Unimplemented.
 	Ember command.EmberBackend
 	// Dictation backs dictation.*, DictationStatus their snapshot reads (nil: dictation
@@ -102,7 +102,7 @@ type Deps struct {
 	Dictation       command.DictationBackend
 	DictationStatus func() *v1.DictationSnapshot
 	// Search backs search.* (the search dialog's history and agent search); SearchWait
-	// lets search.agent wait for its answer.
+	// lets search.start wait for its answer.
 	Search     command.SearchServiceBackend
 	SearchWait func(ctx context.Context, id string) (*v1.SearchEntry, error)
 	// Memory backs memory.* (the app memory; add, remove and clear also use Thread and
@@ -238,7 +238,7 @@ func Register(r *command.Registry, d Deps) error {
 		command.RegisterPullRequestGet(r),
 		command.RegisterPullRequestList(r),
 		command.RegisterSkill(r, command.SkillDeps{Skills: d.Skills, Terminal: d.Terminal, Project: d.Project, Thread: d.Thread}),
-		command.RegisterEmber(r, command.EmberDeps{Ember: d.Ember, Settings: d.Settings, Thread: d.Thread}),
+		command.RegisterEmber(r, command.EmberDeps{Ember: d.Ember, Settings: d.Settings, Thread: d.Thread, Layout: d.Layout}),
 		command.RegisterDictation(r, command.DictationDeps{Dictation: d.Dictation, Status: d.DictationStatus, Emitter: d.Emitter}),
 		command.RegisterSearch(r, command.SearchDeps{Search: d.Search, Wait: d.SearchWait}),
 		command.RegisterMemory(r, command.MemoryDeps{Memory: d.Memory, Threads: d.Thread, Emitter: d.Emitter}),

@@ -78,7 +78,7 @@ What a `cf.on` source gave has other names too:
 | `workspace` | `workspace.list`: `items` | `members` is `projectIds`. |
 | `settings` | `settings.get`, with the `keys` you need: `items`. `settings.file`: `revision`, `loadError`, `issues`, `restartPending` | `items` is a list of `key` and `value`, the value a text, a number, a boolean or a list. |
 | `update` | `update.get` | |
-| `ember` | `ember.board`: `items`, `timers`, and `ember.status` | They answer also while Ember is not on screen. `items` lacks the tasks closed before today: ask for them with `from`. |
+| `ember` | `ember.task.list`: `items`, `timers`, and `ember.status` | They answer also while Ember is not on screen. `items` lacks the tasks closed before today: ask for them with `from`. |
 | `ui` | Nothing. It was removed without a replacement. | |
 
 `cfView.on` and `useEvent` had a plugin's event sources: `threads` is `thread.list`, `gitops` is
@@ -108,13 +108,13 @@ these changes. It gets no message above it: `code-foundry page.check <path>` nam
 | `useThreads()`, `useThread(id)` | `useResource("thread.list", args, {select})`, `useResource("thread.get", {id}, {select})` |
 | `readPullRequestDiff`, `readPullRequestFile`, `parsePatch` | `usePullRequestDiff` and `Diff`; `cfView.read("pr.diff", …)`, `cfView.read("pr.file", …)` |
 | `phraseAtCaret(text, before, after)` | A line of your own: a space where the text around the caret has none |
-| `ember.task`, `thread.snooze-events` | `ember.task.get`, `thread.snooze.events` |
-| `cf.run` of `theme.show`, `memory.show`, `layout.show`, `ember.task.show`, `ember.request.show` | `cf.read` of `theme.get` (its `id`), `memory.get` and `ember.task.get`; `cf.run` of `layout.get` and `ember.request.get` |
+| `ember.task`, `thread.snooze-events` | `ember.task.list` with its `task`, `thread.snooze.events` |
+| `cf.run` of `theme.show`, `memory.show`, `layout.show`, `ember.task.show`, `ember.request.show` | `cf.read` of `theme.get` (its `id`), `memory.list` and `ember.task.list` (its `task`); `cf.run` of `layout.get`. Ember's requests are for the user and Ember alone |
 | `cf.run` of `usage.show`, `thread.placement.check`, `plugin.env`, `worktree.editors`, `skill.browse`, `settings.path` | `cf.read` of `thread.usage`, `thread.placement`, `plugin.environment`, `editor.list`, `skill.search`, `settings.file` |
 | `cf.run` of `thread.items`, `plugin.threads`, `plugin.terminals` | `cf.read` of `thread.transcript`, of `thread.list` and `terminal.list` with a `plugin` |
 | `pr.github.open`, `pr.link.open`, `pr.search.open` | `cf.invoke("url.open", {url})`: a pull request's `url`, the link, the `searchUrl` of a project list of `pr.list` |
 | `pr.link.copy`, `pr.branch.copy` | `cf.copyText(text)`: the pull request's `url`, its `head.branch` |
-| `search.activity` | `search.recent`: the `state` and `unseen` of its `items` |
+| `search.activity` | `search.list`: the `state` and `unseen` of its `items` |
 | `ember.reset.review`, `thread.pull-request-owner` | Nothing: only the app has a use for them |
 | `bundle` of `editor.icon` | `app` |
 | `status` of a search, a subagent (`thread.agents`), a tool call, an MCP server, a step of a thread's `setup` and a notification; `unseenStatus` | `state`, `unseenState`. A thread, its report, a changed file and a check keep `status` |

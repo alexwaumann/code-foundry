@@ -34,8 +34,7 @@ var _ Ember = (*ember.Store)(nil)
 
 func init() {
 	provide(func(d Deps) plugin.Provider { return plugin.Watched(pageapi.EmberStatus, emberStatus{d}) })
-	provide(func(d Deps) plugin.Provider { return plugin.Watched(pageapi.EmberBoard, emberBoard{d}) })
-	provide(func(d Deps) plugin.Provider { return plugin.Watched(pageapi.EmberTask, emberTask{d}) })
+	provide(func(d Deps) plugin.Provider { return plugin.Watched(pageapi.EmberTaskList, emberTaskList{d}) })
 }
 
 // emberStatus is whether Ember is on and how it is.
@@ -82,33 +81,26 @@ func (d Deps) emberChangesOf(of func(*ember.Snapshot) string) plugin.Change {
 	}))
 }
 
-// emberBoard is the tasks and the timers. The requests and the follow-ups are apart: they say
+// emberTaskList is the tasks and the timers. The requests and the follow-ups are apart: they say
 // what the user told Ember, and not everyone gets them (emberPrivate).
-type emberBoard struct{ Deps }
+type emberTaskList struct{ Deps }
 
 const boardUnasked = 50 // how many closed tasks the board has if a page does not say
 
-func (emberBoard) Normalize(a *pageapi.EmberBoardArgs) error {
+func (emberTaskList) Normalize(a *pageapi.EmberTaskListArgs) error {
 	if err := checkLimit(&a.Limit, boardUnasked, recordsMost); err != nil {
 		return err
 	}
+	for _, id := range a.Task {
+		if err := checkTask(id); err != nil {
+			return err
+		}
+	}
+	if a.All && (a.From != "" || a.To != "") {
+		return errors.New("all: every day already; leave out from and to")
+	}
 	return checkDays(a.From, a.To)
 }
-
-func (p emberBoard) Read(_ context.Context, a pageapi.EmberBoardArgs) (pageapi.EmberBoardResult, error) {
-	snap := p.Ember.Snapshot()
-	return publicrecord.EmberBoard(ember.SelectBoard(snap.Tasks, ember.Search{From: a.From, To: a.To, Limit: a.Limit}, p.Ember.Now()), snap.Timers), nil
-}
-
-// Changes are those of the board, and a look now and then for the day that has ended.
-func (p emberBoard) Changes(pageapi.EmberBoardArgs) []plugin.Change {
-	return append(p.emberChanges(), plugin.Every(10*time.Minute))
-}
-
-// emberTask is one task of the board.
-type emberTask struct{ Deps }
-
-func (emberTask) Normalize(a *pageapi.EmberTaskArgs) error { return checkTask(a.ID) }
 
 func checkTask(id string) error {
 	if id == "" {
@@ -117,20 +109,27 @@ func checkTask(id string) error {
 	return nil
 }
 
-func (p emberTask) Read(_ context.Context, a pageapi.EmberTaskArgs) (pageapi.EmberTaskSummary, error) {
+func (p emberTaskList) Read(_ context.Context, a pageapi.EmberTaskListArgs) (pageapi.EmberTaskListResult, error) {
 	snap := p.Ember.Snapshot()
-	t, ok := snap.Task(a.ID)
-	if !ok {
-		return pageapi.EmberTaskSummary{}, pageapi.Errorf(pageapi.NotFound, "Ember has no task with the id %q", a.ID)
+	tasks, err := publicrecord.EmberTaskList(snap, ember.TaskQuery{All: a.All, From: a.From, To: a.To, After: a.After, Limit: a.Limit}, a.Task, emberStateOf(a.State), p.Ember.Now())
+	if err != nil {
+		return pageapi.EmberTaskListResult{}, err
 	}
-	return emberTaskSummary(t, snap.Tasks), nil
+	return tasks, nil
 }
 
-func (p emberTask) Changes(pageapi.EmberTaskArgs) []plugin.Change { return p.emberChanges() }
+// emberStateOf is a page's task state as the store has it, StateUnspecified for any.
+func emberStateOf(s pageapi.EmberTaskState) ember.State {
+	if s == "" {
+		return ember.StateUnspecified
+	}
+	st, _ := ember.ParseState(string(s)) // the declaration's values are the store's
+	return st
+}
 
-// emberTaskSummary is what a page gets of a task. all are the tasks of its board.
-func emberTaskSummary(t ember.Task, all []ember.Task) pageapi.EmberTaskSummary {
-	return publicrecord.EmberTask(t, all)
+// Changes are those of the board, and a look now and then for the day that has ended.
+func (p emberTaskList) Changes(pageapi.EmberTaskListArgs) []plugin.Change {
+	return append(p.emberChanges(), plugin.Every(10*time.Minute))
 }
 
 // emberTaskState is a task's state as a page gets it, "" for none.

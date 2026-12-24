@@ -127,7 +127,7 @@ func emberDeps(t *testing.T) (pageop.Deps, *fakeEmber) {
 	return d, f
 }
 
-// Each resource of Ember's, as a page gets it.
+// Each resource of Ember's, as the user gets it.
 func TestEmberReads(t *testing.T) {
 	d, _ := emberDeps(t)
 	m := manager(t, d)
@@ -136,13 +136,15 @@ func TestEmberReads(t *testing.T) {
 		want     []string // in the result, or all of it
 	}{
 		{"ember.status", `{}`, []string{`"threadId":"s-ember"`, `"dir":"/ember"`, `"resetId":"r-1"`, `"epoch":2`, `"contextTokens":10`, `"doing":1`, `"last":{"lastUsedAt":"1970-01-01T00:00:05Z","calls":1,"inputTokens":7`, `"total":{"calls":3`}},
-		{"ember.board", `{}`, []string{`{"items":[{"id":"t-1"`, `"state":"doing"`, `"status":"busy"`, `"report":{"status":"done"`, `"descendants":{"items":[{"id":"s-c"`, `"more":false,"total":1`, `"every":"1h30m"`}},
-		{"ember.board", `{"from":"soon"}`, []string{`invalid: invalid argument: from: use a local date (YYYY-MM-DD)`}},
-		{"ember.board", `{"from":"2026-10-02","to":"2026-10-01"}`, []string{`to: end date precedes start date`}},
-		{"ember.board", `{"limit":201}`, []string{`limit is at most 200`}},
-		{"ember.task.get", `{"id":"t-1"}`, []string{`{"id":"t-1"`, `"report":{"status":"done","summary":"Half","createdAt":"1970-01-01T00:00:25Z"}`, `"lastActivityAt":"1970-01-01T00:00:30Z"`}},
-		{"ember.task.get", `{"id":"t-2"}`, []string{`not-found: Ember has no task with the id "t-2"`}},
-		{"ember.task.get", `{"id":""}`, []string{`invalid: invalid argument: expected a task's id`}},
+		{"ember.task.list", `{}`, []string{`{"items":[{"id":"t-1"`, `"state":"doing"`, `"status":"busy"`, `"report":{"status":"done"`, `"descendants":{"items":[{"id":"s-c"`, `"more":false,"total":1`, `"every":"1h30m"`}},
+		{"ember.task.list", `{"from":"soon"}`, []string{`invalid: invalid argument: from: use a local date (YYYY-MM-DD)`}},
+		{"ember.task.list", `{"from":"2026-10-02","to":"2026-10-01"}`, []string{`to: end date precedes start date`}},
+		{"ember.task.list", `{"limit":201}`, []string{`limit is at most 200`}},
+		{"ember.task.list", `{"task":["t-1"]}`, []string{`{"items":[{"id":"t-1"`, `"report":{"status":"done","summary":"Half","createdAt":"1970-01-01T00:00:25Z"}`, `"lastActivityAt":"1970-01-01T00:00:30Z"`}},
+		{"ember.task.list", `{"task":["t-2"]}`, []string{`not-found: Ember has no task with the id "t-2"`}},
+		{"ember.task.list", `{"task":[""]}`, []string{`invalid: invalid argument: expected a task's id`}},
+		{"ember.task.list", `{"state":"done"}`, []string{`{"items":[],`}},
+		{"ember.task.list", `{"state":"doing"}`, []string{`{"items":[{"id":"t-1"`}},
 		{"ember.request.list", `{}`, []string{`{"items":[{"id":"q-1","title":"Ask","itemId":"i-1","taskIds":["t-1"],"followupIds":[],"decisionIds":[]}],"more":false}`}},
 		{"ember.request.list", `{"query":"second"}`, []string{`{"items":[{"id":"q-1"`}},
 		{"ember.request.list", `{"query":"nothing"}`, []string{`{"items":[],"more":false}`}},
@@ -169,11 +171,40 @@ func TestEmberReads(t *testing.T) {
 		{"ember.archive.list", `{}`, []string{`{"items":[{"id":"A","archivedAt":"1970-01-01T00:00:02Z","messages":1}]}`}},
 		{"ember.archive.read", `{"id":"A"}`, []string{`{"items":[{"createdAt":"1970-01-01T00:00:01Z","user":true,"text":"before"}],"more":true,"next":"1.A"}`}},
 	} {
-		got := told(m.ReadArtifactResource(t.Context(), tc.op, tc.args))
+		got := told(m.ReadData(t.Context(), plugin.DataCall{Resource: tc.op, Args: tc.args, Thread: emberThread}))
 		for _, want := range tc.want {
 			if !strings.Contains(got, want) {
 				t.Errorf("%s %s: %s\nwant %s", tc.op, tc.args, got, want)
 			}
+		}
+	}
+}
+
+// A page or a plugin gets Ember's status and tasks, and none of what the user and Ember say to
+// each other, by its own read or by data.read.
+func TestEmberKeepsPagesOut(t *testing.T) {
+	d, _ := emberDeps(t)
+	m := manager(t, d)
+	for op, args := range map[string]string{
+		"ember.status": "", "ember.task.list": "",
+		"ember.request.list": "", "ember.request.messages": "", "ember.followup.list": "", "ember.recall": "", "ember.memory.list": "",
+		"ember.task.versions": `{"id":"t-1"}`, "ember.task.version": `{"id":"t-1","version":2}`, "ember.task.version.file": `{"id":"t-1","version":2,"path":"a"}`,
+		"ember.archive.list": "", "ember.archive.read": `{"id":"A"}`,
+	} {
+		want := op == "ember.status" || op == "ember.task.list"
+		if args == "" {
+			args = "{}"
+		}
+		for how, got := range map[string]string{
+			"its own read": told(m.ReadArtifactResource(t.Context(), op, args)),
+			"data.read":    told(m.ReadData(t.Context(), plugin.DataCall{Resource: op, Args: args, By: command.Asker{Outside: true}})),
+		} {
+			if (got[0] == '{') != want {
+				t.Errorf("%s by %s: %s", op, how, got)
+			}
+		}
+		if _, err := m.WatchData(t.Context(), plugin.DataCall{Resource: op, Args: args, By: command.Asker{Outside: true}}); (err == nil) != want && op != "ember.task.version.file" && op != "ember.archive.read" {
+			t.Errorf("%s watched by a page: %v", op, err)
 		}
 	}
 }
@@ -185,13 +216,13 @@ func TestEmberKeepsThreadsOut(t *testing.T) {
 	m := manager(t, d)
 	everyone, hers, users := []string{"", "s-other", emberThread}, []string{"", emberThread}, []string{""}
 	for op, want := range map[string][]string{
-		"ember.status": everyone, "ember.board": everyone, "ember.task.get": everyone,
+		"ember.status": everyone, "ember.task.list": everyone,
 		"ember.request.list": hers, "ember.request.messages": hers, "ember.followup.list": hers, "ember.recall": hers, "ember.memory.list": hers,
 		"ember.task.versions": hers, "ember.task.version": hers, "ember.task.version.file": hers,
 		"ember.archive.list": users, "ember.archive.read": users,
 	} {
 		args := map[string]string{
-			"ember.task.get": `{"id":"t-1"}`, "ember.task.versions": `{"id":"t-1"}`, "ember.task.version": `{"id":"t-1","version":2}`,
+			"ember.task.versions": `{"id":"t-1"}`, "ember.task.version": `{"id":"t-1","version":2}`,
 			"ember.task.version.file": `{"id":"t-1","version":2,"path":"a"}`, "ember.archive.read": `{"id":"A"}`,
 		}[op]
 		var got []string
@@ -243,12 +274,15 @@ func TestEmberVersionFilesRefused(t *testing.T) {
 	for worker, dir := range map[string]string{"there": p.home, "gone": ""} {
 		d.Thread = threadService{worktree: dir}
 		m := manager(t, d)
-		list := told(m.ReadArtifactResource(t.Context(), "ember.task.version", `{"id":"t-1","version":2}`))
+		read := func(op, args string) string {
+			return told(m.ReadData(t.Context(), plugin.DataCall{Resource: op, Args: args, Thread: emberThread}))
+		}
+		list := read("ember.task.version", `{"id":"t-1","version":2}`)
 		if strings.Contains(list, ".ssh") || !strings.Contains(list, `"path":"a.txt"`) || !strings.Contains(list, `"refusedFiles":2`) {
 			t.Errorf("worker %s: %s", worker, list)
 		}
 		for path, want := range map[string]string{".ssh/id": "invalid: ", "b.txt": "invalid: ", "a.txt": `"text":"new"`} {
-			got := told(m.ReadArtifactResource(t.Context(), "ember.task.version.file", `{"id":"t-1","version":2,"path":"`+path+`"}`))
+			got := read("ember.task.version.file", `{"id":"t-1","version":2,"path":"`+path+`"}`)
 			if !strings.Contains(got, want) {
 				t.Errorf("worker %s: %s: %s, want %s", worker, path, got, want)
 			}
@@ -297,7 +331,7 @@ func TestEmberWatches(t *testing.T) {
 		d.Bus = bus.New()
 		f.bus = d.Bus
 		m := manager(t, d)
-		board, task, list := watches(t, m, "ember.board", `{}`), watches(t, m, "ember.task.get", `{"id":"t-1"}`), watches(t, m, "ember.request.list", `{}`)
+		board, task, list := watches(t, m, "ember.task.list", `{}`), watches(t, m, "ember.task.list", `{"task":["t-1"]}`), watches(t, m, "ember.request.list", `{}`)
 		messages, versions, memories := watches(t, m, "ember.request.messages", `{}`), watches(t, m, "ember.task.versions", `{"id":"t-1"}`), watches(t, m, "ember.memory.list", `{}`)
 		for _, w := range []watchOf{board, task, list, messages, versions, memories} {
 			w.want("at first", "{")

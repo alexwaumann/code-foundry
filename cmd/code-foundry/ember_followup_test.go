@@ -10,14 +10,20 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/paths"
 )
 
-type followUpCLI struct{ fakeCommands }
+// followUpCLI keeps the context of every list: what is the user's alone, or Ember's, is listed
+// only for a CLI that says it is one, and in which thread.
+type followUpCLI struct {
+	fakeCommands
+	listed []*v1.UiContext
+}
 
-func (*followUpCLI) List(context.Context, *connect.Request[v1.ListCommandsRequest]) (*connect.Response[v1.ListCommandsResponse], error) {
+func (f *followUpCLI) List(_ context.Context, req *connect.Request[v1.ListCommandsRequest]) (*connect.Response[v1.ListCommandsResponse], error) {
+	f.listed = append(f.listed, req.Msg.GetContext())
 	return connect.NewResponse(&v1.ListCommandsResponse{Commands: []*v1.Command{
 		{Name: "ember.followup.list", Available: true},
-		{Name: "ember.followup.decide", Available: true, Args: []*v1.ArgSpec{
+		{Name: "ember.followup.answer", Available: true, Args: []*v1.ArgSpec{
 			{Name: "id", Type: v1.ArgType_ARG_TYPE_STRING, Positional: true},
-			{Name: "approve", Type: v1.ArgType_ARG_TYPE_BOOL},
+			{Name: "decision", Type: v1.ArgType_ARG_TYPE_ENUM, Positional: true, EnumValues: []string{"allow", "deny"}},
 		}},
 	}}), nil
 }
@@ -28,7 +34,7 @@ func TestFollowUpCLICaller(t *testing.T) {
 		args         []string
 	}{
 		{"resident", "ember", []string{"ember", "followup", "list"}},
-		{"user can reject", "", []string{"ember", "followup", "decide", "p", "--approve=false"}},
+		{"user can reject", "", []string{"ember", "followup", "answer", "p", "deny"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := &followUpCLI{fakeCommands: fakeCommands{res: &v1.InvokeCommandResponse{Message: "ok"}}}
@@ -43,7 +49,12 @@ func TestFollowUpCLICaller(t *testing.T) {
 			if err != nil || len(f.invoked) != 1 || f.invoked[0].GetContext().GetActiveThreadId() != tc.thread {
 				t.Fatalf("dispatch %v, invoked %v", err, f.invoked)
 			}
-			if tc.thread == "" && f.invoked[0].GetArgs()["approve"] != "false" {
+			for _, l := range f.listed {
+				if l.GetOrigin() != v1.CallOrigin_CALL_ORIGIN_CLI || l.GetActiveThreadId() != tc.thread {
+					t.Errorf("listed as %v, want the CLI in thread %q", l, tc.thread)
+				}
+			}
+			if tc.thread == "" && f.invoked[0].GetArgs()["decision"] != "deny" {
 				t.Errorf("lost rejection: %v", f.invoked)
 			}
 		})
