@@ -284,7 +284,7 @@ func parseExportStamp(s string) (size, modified int64, ok bool) {
 	return size, modified, found && err1 == nil && err2 == nil
 }
 
-// exportSize is a byte count for people: "812 bytes", "12.4 KiB".
+// byteSize is a byte count for people: "812 bytes", "12.4 KiB", "11.4 MiB".
 func byteSize(n int) string {
 	if n < 1024 {
 		if n == 1 {
@@ -292,5 +292,12 @@ func byteSize(n int) string {
 		}
 		return strconv.Itoa(n) + " bytes"
 	}
-	return strconv.FormatFloat(float64(n)/1024, 'f', 1, 64) + " KiB"
+	f, unit := float64(n)/1024, "KiB"
+	for _, u := range []string{"MiB", "GiB"} {
+		if f < 1024 {
+			break
+		}
+		f, unit = f/1024, u
+	}
+	return strconv.FormatFloat(f, 'f', 1, 64) + " " + unit
 }

@@ -479,7 +479,12 @@ export function confirmDigest(message: string): string {
 /** The daemon's byteSize (commands_file_export.go), as unnamed_ask.go words a value's size. */
 export function byteSize(n: number): string {
   if (n < 1024) return n === 1 ? "1 byte" : `${String(n)} bytes`;
-  return `${(n / 1024).toFixed(1)} KiB`;
+  let f = n / 1024, unit = "KiB";
+  for (const u of ["MiB", "GiB"]) {
+    if (f < 1024) break;
+    f /= 1024; unit = u;
+  }
+  return `${f.toFixed(1)} ${unit}`;
 }
 
 /** callLine: the call in the CLI's words, every arg with a value, defaults and context included. */
