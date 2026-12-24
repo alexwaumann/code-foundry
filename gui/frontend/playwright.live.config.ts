@@ -5,7 +5,7 @@ import { defineConfig, devices } from "@playwright/test";
  * Opt-in e2e against a REAL daemon and real Claude Code (e2e/live*.spec.ts, helpers in
  * e2e/live.ts). Not part of `make check` or `make gui-e2e`, and it starts nothing: bring up
  * a scratch daemon and the Vite dev server with `make drive DAEMON=dev` first. How to run
- * it, what each spec needs and what it costs: docs/notes/live-e2e.md.
+ * it, what it needs and what it costs: docs/testing.md, "Live e2e".
  *
  *   . .playwright/drive.env && LIVE_DAEMON=1 bun run e2e:live e2e/live.spec.ts
  */

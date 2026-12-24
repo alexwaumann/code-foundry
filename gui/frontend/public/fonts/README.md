@@ -22,4 +22,5 @@ Plugin pages get a smaller copy of both weights, without the icons
 these change).
 
 Declared in `src/index.css` (@font-face) and loaded before the first terminal opens by
-`src/terminal/fonts.ts`. See `docs/notes/bundled-nerd-font.md`.
+`src/terminal/fonts.ts`. It is the Mono variant because its icons are
+one cell wide, and TTF because the files come out of the binary, where a transfer costs nothing.

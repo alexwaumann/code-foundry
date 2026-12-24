@@ -117,7 +117,7 @@ trap 'rm -f "$body"' EXIT
   fi
 
   echo
-  echo "This run gates nothing: tips follow main's local sweep. Look for what passes on the sweep's Mac only because of its state (a cache, an installed tool, a file outside the repository), and check for a timing flake (\`docs/notes/flaky-ci-tests.md\`): \`gh run rerun $run_id --failed\` re-runs the failed jobs, and a green re-run closes this issue."
+  echo "This run gates nothing: tips follow main's local sweep. Look for what passes on the sweep's Mac only because of its state (a cache, an installed tool, a file outside the repository), and check for a timing flake (\`docs/testing.md\`): \`gh run rerun $run_id --failed\` re-runs the failed jobs, and a green re-run closes this issue."
 } >"$body"
 
 if [ -n "$issue" ]; then

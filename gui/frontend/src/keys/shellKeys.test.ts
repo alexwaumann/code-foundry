@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import spec from "../../../../docs/notes/shell-model.md?raw";
+import spec from "../../../../internal/command/testdata/shell-keys.md?raw";
 import type { CommandView } from "@/api/command";
 
 // The shell's presenters, recorded: which verb a chord reached (the presenters themselves are
@@ -33,11 +33,9 @@ const { resetShellView, setShellMode } = await import("@/stores/shellView");
 const { helpSections } = await import("./help");
 const { viewActions } = await import("./bindings");
 
-/** The spec's key table (docs/notes/shell-model.md, "Keys"): each row's Key cell. */
+/** The key table (internal/command/testdata/shell-keys.md): each row's Key cell. */
 function specKeys(): string[] {
-  const at = spec.indexOf("## Keys");
-  const section = spec.slice(at, spec.indexOf("\n## ", at + 1));
-  return section
+  return spec
     .split("\n")
     .filter((l) => l.startsWith("| ") && !l.startsWith("| Key") && !l.startsWith("| ---"))
     .map((l) => l.split("|")[1]?.trim() ?? "");

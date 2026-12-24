@@ -6,7 +6,8 @@ call, and you'll keep building on it.
 
 `docs/ARCHITECTURE.md` is the source of truth for structure, and says where it is going: read it
 before you change how parts fit together.
-Why something was changed is in its pull request; `docs/notes/` has older reasons and takes no new ones.
+Why something was changed is in its pull request. What a reader of the code needs to know is in a
+short comment beside it.
 
 What code can check is a check, not a rule here: its message says what to write instead and why. A
 check that is wrong for a case is changed, with the reason beside it, rather than worked around.
@@ -75,7 +76,7 @@ What `gen`, `mockgen` and `sdk-api` write is committed. The comments in the Make
   not run e2e. Playwright is for what needs a browser or the whole app: geometry, scrolling, drags,
   focus between regions, global chords, iframes, xterm, real editing, theme CSS, a flow across
   routes. A test that mixes the two is split, and e2e repeats nothing that a unit test asserts.
-- What trips up a component test: `docs/notes/testing-gotchas.md`.
+- What trips up a component test, a scratch daemon or a live run: `docs/testing.md`.
 - The daemon's own rules (refusals, git detection) are tested in Go: against the mock, a test would
   only test the mock.
 - The mock daemon (`gui/frontend/mock`) behaves like the real one: the same messages, codes and
@@ -83,7 +84,7 @@ What `gen`, `mockgen` and `sdk-api` write is committed. The comments in the Make
   its title, arguments and chords come from `mock/gen/`, so that there is no second copy to go stale.
 - The Playwright browsers are for localhost, because their builds lag behind security fixes. WebKit is
   the only engine because the app runs in it (`bunx --cwd gui/frontend playwright install webkit`).
-- Fix what a flaky test races with (`docs/notes/flaky-ci-tests.md`). A longer timeout, a sleep or a
+- Fix what a flaky test races with (`docs/testing.md`). A longer timeout, a sleep or a
   retry hides the race and slows every run.
 
 ## Commits
@@ -120,4 +121,4 @@ departs from what was agreed without a good reason, is the user's to decide.
 it, so that the history has one merge for each pull request.
 
 After the merge, a sweep on a Mac of ours runs all of `make check` on main, and a thread of its own
-fixes what is red: `docs/notes/local-sweep.md`.
+fixes what is red: `docs/sweep.md`.

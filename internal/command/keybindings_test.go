@@ -99,25 +99,15 @@ func TestSharedChordsMatch(t *testing.T) {
 	}
 }
 
-// specKeyRows reads the key table of docs/notes/shell-model.md ("Keys"): each row's Key cell
-// and Does cell.
+// specKeyRows reads the key table, testdata/shell-keys.md: each row's Key cell and Does cell.
 func specKeyRows(t *testing.T) [][2]string {
 	t.Helper()
-	b, err := os.ReadFile("../../docs/notes/shell-model.md")
+	b, err := os.ReadFile("testdata/shell-keys.md")
 	if err != nil {
 		t.Fatal(err)
 	}
-	md := string(b)
-	i := strings.Index(md, "\n## Keys\n")
-	if i < 0 {
-		t.Fatal("shell-model.md has no Keys section")
-	}
-	section := md[i+1:]
-	if j := strings.Index(section[1:], "\n## "); j >= 0 {
-		section = section[:j+1]
-	}
 	var rows [][2]string
-	for _, line := range strings.Split(section, "\n") {
+	for _, line := range strings.Split(string(b), "\n") {
 		if !strings.HasPrefix(line, "| ") || strings.HasPrefix(line, "| Key") || strings.HasPrefix(line, "| ---") {
 			continue
 		}
@@ -156,7 +146,7 @@ func specChords(cell string) []string {
 // view is a row's chords that are GUI view actions (ReservedChords), not registry commands.
 const view = "(view action)"
 
-// The spec's key table (docs/notes/shell-model.md, "Keys") is the keymap: each row's chords,
+// The key table (testdata/shell-keys.md) is the keymap: each row's chords,
 // in its order, are the default chords of these commands (a row of several verbs spreads its
 // chords over them in turn), or GUI view actions, which are reserved. The GUI's half
 // (gui/frontend/src/keys/shellKeys.test.ts) checks the same table reaches the same verbs.

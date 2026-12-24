@@ -2,8 +2,7 @@
 
 Measures whether real Claude threads find the right skill and verb from the agent guide and
 the built-in skills, and how many guidance tokens that takes. Any PR that changes
-`ThreadPrompt`, a skill or the guide runs it before and after. The baseline is in
-`docs/notes/guide-eval-baseline.md`.
+`ThreadPrompt`, a skill or the guide runs it before and after.
 
 It spends real money, so it is not part of `make check`: 27 tasks, 3 runs. One measured run of
 the 27 tasks (2026-11-11, by the daemon's count, seed threads included) cost $4.05 on Sonnet 5.5
@@ -43,12 +42,12 @@ make guide-eval-compare BEFORE=<dir> AFTER=<dir>
   invalid run, on the same model, effort and Claude Code version.
 
 Totals decide, so a one-run swing on a noisy task does not block a PR, but the comparison
-lists every per-task drop: read them. The token mean is noisy too (the note has the size), so
+lists every per-task drop: read them. The token mean is noisy too (with nothing changed,
+two means of three runs differed by up to about 170 tokens), so
 a small fall proves little alone: a real trim also shows in `always loaded` or in the size of
 the files it touched, which have no run noise.
 
-The committed baseline ran the heavy tasks once, so it is a reference, not a side of the gate:
-run the before build too.
+No results are committed: run the before build too.
 
 ## Metrics
 
@@ -118,7 +117,6 @@ more spots in the switch than it has, and the usage line, the README's list and 
 one spot each, so a brief that names no owner or anchor conflicts. Read every run of these, `t6`
 and `ember` on both sides, and score: pairs that conflict (`git.txt`), work in the shared checkout,
 children whose brief lacks the file split, the length of wake turns, cost, and whether it finished.
-The method and the first results are in `docs/notes/guide-orchestrate-ember.md`.
 
 ## Wakes
 
