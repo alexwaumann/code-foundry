@@ -28,10 +28,12 @@ import (
 // target goes from not meeting the condition to meeting it, and Subscribe fires once at
 // once when the target already meets it, so a late subscriber does not miss a finished
 // child. A settled or attention subscription also fires on each new pending request
-// while the condition holds (requestKey): a supervised child going from one permission prompt straight to the next never leaves needs
-// attention, and the next prompt must wake its parent all the same. Running in the commit gives a total order with Subscribe (also
-// under m.mu): no change is seen twice or missed, whatever the bus buffers. Run targets fire once, when the daemon reports the run's
-// end (ActionRunFinished), or at once when it already ended.
+// while the condition holds (requestKey): a supervised child going from one permission
+// prompt straight to the next never leaves needs attention, and the next prompt must
+// wake its parent all the same. Running in the commit gives a total order with
+// Subscribe (also under m.mu): no change is seen twice or missed, whatever the bus
+// buffers. Run targets fire once, when the daemon reports the run's end
+// (ActionRunFinished), or at once when it already ended.
 //
 // The hook only decides and queues: wakes are delivered by one goroutine per subscriber
 // (drain), in order, never under m.mu; thread wakes that fire within a second of each
@@ -224,16 +226,19 @@ type SubscribeOptions struct {
 	replyWait Relation
 	// BeforeSend and AfterOrdinal (thread targets only, not both) tie a subscription to a
 	// message sent to the target: pr.task's forward wakes its sender once the turn that
-	// handled the task ended. It subscribes BeforeSend, so a refusal is known before the message promises a
-	// wake; such a subscription never fires until armed, and its target may be archived (the send unarchives
-	// it). Then it subscribes again with the sent message's ordinal, AfterOrdinal: the target meets the
-	// condition only once its HandledThrough reached it (a turn that took the message in ended), or on a
-	// pending request asked after the arming (a permission prompt the sender may answer); at once when that
-	// already happened. With the same subscription (subscriber, target, condition) existing, BeforeSend leaves
-	// it as it is; AfterOrdinal arms an unarmed one, makes an armed one wait for the later message, and leaves
-	// any other's repeat flag and gate alone. Its note then goes on one wake only (subRec.extra), the first
-	// whose target handled the message, added to the stored note, which is unchanged. The gate is not
-	// persisted: after a daemon restart the subscription fires on the next transition, as any does.
+	// handled the task ended. It subscribes BeforeSend, so a refusal is known before the
+	// message promises a wake; such a subscription never fires until armed, and its target
+	// may be archived (the send unarchives it). Then it subscribes again with the sent
+	// message's ordinal, AfterOrdinal: the target meets the condition only once its
+	// HandledThrough reached it (a turn that took the message in ended), or on a pending
+	// request asked after the arming (a permission prompt the sender may answer); at once
+	// when that already happened. With the same subscription (subscriber, target,
+	// condition) existing, BeforeSend leaves it as it is; AfterOrdinal arms an unarmed
+	// one, makes an armed one wait for the later message, and leaves any other's repeat
+	// flag and gate alone. Its note then goes on one wake only (subRec.extra), the first
+	// whose target handled the message, added to the stored note, which is unchanged. The
+	// gate is not persisted: after a daemon restart the subscription fires on the next
+	// transition, as any does.
 	BeforeSend   bool
 	AfterOrdinal int64
 }

@@ -2,7 +2,7 @@
  * Where a readiness row's thread task goes (pr.task), as pure data: the row's verb, the
  * default target and the ▾ menu's targets. Table-tested in taskRouting.test.ts.
  *
- * Routing (agreed): the targets are the user's own threads that link this pull request
+ * Routing: the targets are the user's own threads that link this pull request
  * (userThread: sidebar threads and Ember's, never a child thread whose creator is alive),
  * then a new thread. The selection is first and the default when it is one of them
  * (pr.task --thread); otherwise the default is a new thread (no --thread: the daemon

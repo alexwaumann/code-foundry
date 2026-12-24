@@ -25,11 +25,12 @@ type itemPage struct {
 	before    string
 }
 
-// pageItems selects q's page of items: those of q's role; after q.since (an item id, else
-// an ordinal) the first q.last of them by ordinal, else the last q.last, with q.before of
-// those before it; q.last 0 is every one. The page is in the log's order: by ordinal, except a message Claude read later than
-// it arrived sits where it read it; counting by ordinal keeps since from skipping it. A since that names no item of the
-// thread and is no number is NotFound.
+// pageItems selects q's page of items: those of q's role; after q.since (an item id, else an
+// ordinal) the first q.last of them by ordinal, else the last q.last, with q.before of those
+// before it; q.last 0 is every one. The page is in the log's order: by ordinal, except a
+// message Claude read later than it arrived sits where it read it; counting by ordinal keeps
+// since from skipping it. A since that names no item of the thread and is no number is
+// NotFound.
 func pageItems(items []thread.Item, q *v1.ThreadItemsQuery) (itemPage, error) {
 	if q.GetSince() != "" && q.GetBefore() != "" {
 		return itemPage{}, connect.NewError(connect.CodeInvalidArgument, errors.New("give before or after, not both"))

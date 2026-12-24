@@ -3,9 +3,9 @@ import { emit, openApp, resetMock } from "./fixtures";
 import { openShellApp } from "./shell";
 import { diffTab, seedBeside } from "./shell-surfaces";
 
-// The theme editor's fuzz fixes, by finding. The mock seeds Ocean Dusk (dark, from Catppuccin
-// Mocha, one pin) and Mocha, warmer; the slots start on GitHub Dark and Light, the browser is
-// dark.
+// The theme editor's fuzz fixes, numbered by finding. The mock seeds Ocean Dusk (dark,
+// from Catppuccin Mocha, one pin) and Mocha, warmer; the slots start on GitHub Dark and
+// Light, the browser is dark.
 
 test.beforeEach(async () => {
   await resetMock();

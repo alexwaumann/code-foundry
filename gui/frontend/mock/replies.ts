@@ -1,8 +1,8 @@
 /**
- * Reply marks in the mock daemon: the fields a later GUI change draws. The "replies"
- * scripted state (POST /__mock/thread?state=replies) is a thread that told one thread
- * something (no reply wanted), asked another (waiting for a reply), and got a message from
- * a third that wants its answer, which it gave.
+ * Reply marks in the mock daemon, which the thread draws on its messages to and from other
+ * threads. The "replies" scripted state (POST /__mock/thread?state=replies) is a thread
+ * that told one thread something (no reply wanted), asked another (waiting for a reply),
+ * and got a message from a third that wants its answer, which it gave.
  *
  *   POST /__mock/thread/reply?id=s-r1                       the open question is answered: the
  *        answer arrives as that thread's message, and the note says replied (in place)

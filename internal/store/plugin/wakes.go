@@ -17,13 +17,16 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk/unstable/hostkit"
 )
 
-// Wake sources: the manifest's wakes are events an agent's thread subscribes to (`thread subscribe --plugin <plugin>/<source>`). The thread store
-// keeps the subscriptions and delivers the wakes; this side resolves a new subscription's args against the manifest and the subscriber's context
-// (ResolveWake), tells the running plugin about subscriptions (wake/subscribed and
-// wake/unsubscribed; every live one again after each initialized with rearm set, then
-// wake/armed, so a restarted plugin re-arms and drops the ones that ended), serves wake/fire, and ends a plugin's subscriptions with a last "source
-// gone" wake when it is disabled, removed, uninstalled or replaced, or an update drops
-// a source (endWakes). A wake only reaches threads that asked for it.
+// Wake sources: the manifest's wakes are events an agent's thread subscribes to
+// (`thread subscribe --plugin <plugin>/<source>`). The thread store keeps the
+// subscriptions and delivers the wakes; this side resolves a new subscription's args
+// against the manifest and the subscriber's context (ResolveWake), tells the running
+// plugin about subscriptions (wake/subscribed and wake/unsubscribed; every live one
+// again after each initialized with rearm set, then wake/armed, so a restarted plugin
+// re-arms and drops the ones that ended), serves wake/fire, and ends a plugin's
+// subscriptions with a last "source gone" wake when it is disabled, removed,
+// uninstalled or replaced, or an update drops a source (endWakes). A wake only reaches
+// threads that asked for it.
 
 // WakeSink is the thread store as wake sources need it. The daemon adapts it.
 type WakeSink interface {

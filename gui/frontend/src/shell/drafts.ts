@@ -1,8 +1,8 @@
 /**
  * The sidebar's draft rows: a click focuses the draft's tab, or opens it in its space's focused
- * pane when its tab is closed (composer.draft.open); the row's Discard ends it and closes its
- * tab (composer.draft.discard). Both are the PR 4 verbs (internal/command
- * commands_composer_drafts.go), run quietly.
+ * pane when its tab is closed (composer.draft.open); the row's Discard ends it and closes its tab
+ * (composer.draft.discard). Both are verbs of internal/command (commands_composer_drafts.go), run
+ * quietly.
  */
 import { requestPaneFocus } from "@/stores/shellView";
 import { afterRev, runLayoutCommand } from "./commands";

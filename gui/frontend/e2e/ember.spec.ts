@@ -3,10 +3,10 @@ import { dragSelect, mockPost, openApp, openStreams, resetMock } from "./fixture
 import { openFromMore } from "./emberMore";
 
 /**
- * Ember in the GUI over the mock's Ember (mock/ember.ts, its chat mock/emberChat.ts): the pinned row above New thread while
- * ember.enabled is on, the chat with its turns (a thread's) and task links, the Board panel, and the worker-model chips.
- * Ember is off after a reset; POST /__mock/ember?enabled=true turns it on. The board's "Validate notes API input" task is a
- * lead (s-ember-lead, waiting on its team) with three workers below it.
+ * Ember in the GUI over the mock's Ember (mock/ember.ts, its chat mock/emberChat.ts): the pinned row above New thread
+ * while ember.enabled is on, the chat with its turns (drawn as a thread's) and task links, the Board panel, and the
+ * worker-model chips. Ember is off after a reset; POST /__mock/ember?enabled=true turns it on. The board's "Validate
+ * notes API input" task is a lead (s-ember-lead, waiting on its team) with three workers below it.
  */
 
 const emberRow = (page: Page) => page.getByTestId("sidebar-ember");

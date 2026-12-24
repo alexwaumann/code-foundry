@@ -12,12 +12,13 @@
 // A grant in a temp folder reads only its own tree, and what is in a temp folder only such a
 // grant reads: anyone can plant a link there, or swap a file for one mid-read (open.go).
 //
-// The route is served on the daemon's pages listener, not the API's, and the GUI loads a grant on its own
-// origin there, http://<grant>.localhost:<pages port>, where / is the grant's directory (host.go). Its
-// CSP sandbox keeps scripts and forms on and allows same-origin, so a page in a frame (whose sandbox
-// allows it too) has that origin and its storage, across reloads and daemon restarts. That origin is
-// never the API's: the API listens on another port and its CORS refuses every origin on the pages port,
-// so a page cannot call it even holding a token.
+// The route is served on the daemon's pages listener, not the API's, and the GUI loads a
+// grant on its own origin there, http://<grant>.localhost:<pages port>, where / is the
+// grant's directory (host.go). Its CSP sandbox keeps scripts and forms on and allows
+// same-origin, so a page in a frame (whose sandbox allows it too) has that origin and its
+// storage, across reloads and daemon restarts. That origin is never the API's: the API
+// listens on another port and its CORS refuses every origin on the pages port, so a page
+// cannot call it even holding a token.
 package preview
 
 import (

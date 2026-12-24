@@ -34,7 +34,7 @@ const MaxWorkspaceInstructions = 32 << 10
 // entry skill first, which says what the app can do and routes to the others: driving
 // other threads, answering questions about the app, building plugins. Then the routing a
 // thread needs when no skill fires, as on ordinary task-shaped prompts: where preferences
-// (a workspace's folder, Claude's own memory files: the app memory is in UserThreadPrompt,
+// (a workspace's folder, Claude's own memory files; the app memory is in UserThreadPrompt,
 // since a created thread may not write it), cost, showing things, pull requests and slash
 // commands go in this app, how to write a path so its chip opens the file (absolute or
 // against the cwd, which the chip resolves against), and where thread new puts a thread,

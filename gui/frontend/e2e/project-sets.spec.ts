@@ -3,8 +3,8 @@ import { composeProject, mockPost, openApp, resetMock, row, threadPrompt } from 
 import { openHeaderMenu } from "./shell-threads";
 
 /**
- * Workspaces v2 in the GUI: the composer's project set (multi-select, chips by id, the
- * primary picker), collision hints, Save as workspace, sidebar line 1 of a
+ * Project sets in the GUI: the composer's (multi-select, chips by id, the primary
+ * picker), collision hints, Save as workspace, sidebar line 1 of a
  * multi-project thread, New thread on this branch.
  */
 

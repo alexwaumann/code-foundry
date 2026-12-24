@@ -2,7 +2,7 @@
  * Threads in the mock daemon: one scripted conversation, the sketch's "Fix stale PR badge"
  * (docs/sketches/rendered-thread), in the states the sketch shows, a short history for each
  * default-world thread (seed), plus ThreadService.WatchThread / Send / Interrupt and the
- * EventService `thread` source (pending requests only, like the daemon since PR 1's review).
+ * EventService `thread` source (pending requests only, like the daemon's).
  *
  *   POST /__mock/thread?state=permission|question|streaming|idle|parallel|multi[&id=s-r1]
  *        (re)creates the scripted thread in that state; returns { id }. parallel: an Edit
@@ -1559,8 +1559,8 @@ export class MockThreadLogs {
     }
     if (state === "pagelib") {
       // Pages built on the page library (mock/pagelib/): a React board with @cf/ui, the
-      // Tailwind runtime, a TSX syntax error and a free-styled mockup; then what the fixes
-      // cover.
+      // Tailwind runtime, a TSX syntax error and a free-styled mockup; the others show one
+      // case each, which the title names.
       it({ case: "userMessage", value: { text: "Show me what pages can be made of.", attachments: [] } }, { at: ago(1) });
       for (const [name, title] of [
         ["tailwind", "Tailwind runtime"], ["broken", "Broken TSX"], ["mockup", "Streaks mockup"], ["roles", "Roles and utilities"], ["margin", "Margins"],

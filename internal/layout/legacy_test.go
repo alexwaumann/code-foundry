@@ -10,9 +10,8 @@ import (
 	"time"
 )
 
-// The first-load import (legacy.go), adapted from the build plan's import table to the specification's empty space:
-// captured stores of several versions, threads with zero, one and three terminals, archived and snoozed threads, and a
-// layout that is not empty.
+// The first-load import (legacy.go): captured stores of several versions, threads with zero,
+// one and three terminals, archived and snoozed threads, and a layout that is not empty.
 
 var t0 = time.Date(2026, 11, 12, 9, 0, 0, 0, time.UTC)
 

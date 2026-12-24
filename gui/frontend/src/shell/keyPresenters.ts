@@ -1,9 +1,10 @@
 /**
- * The window shell's presenters of the spec's key table. The chords are the commands' default
- * keybindings (internal/command; the settings page rebinds them); a chord, the palette or a
- * menu starts the command, and its presenter here does it in this window: from the frame it
- * draws (the neighbour of a pane), with the focus applied before the daemon answers, and the
- * keyboard following into the pane that has the focus after. The CLI's run on the daemon.
+ * The window shell's presenters of the key table (internal/command/testdata/shell-keys.md). The
+ * chords are the commands' default keybindings (internal/command; the settings page rebinds
+ * them); a chord, the palette or a menu starts the command, and its presenter here does it in
+ * this window: from the frame it draws (the neighbour of a pane), with the focus applied before
+ * the daemon answers, and the keyboard following into the pane that has the focus after. The
+ * CLI's run on the daemon.
  *
  * Called only while the shell draws the window and with no args of the caller's own (a caller
  * that names its tab or pane invokes the verb as it is). keys/bindings.ts presentCommand.

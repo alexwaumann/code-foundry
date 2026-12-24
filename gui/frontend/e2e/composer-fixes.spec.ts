@@ -2,11 +2,11 @@ import { expect, test } from "@playwright/test";
 import { composeProject, openApp, resetMock } from "./fixtures";
 
 /**
- * Workspaces v2, fuzz round D fixes for the composer and sidebar: an emptied workspace set,
- * a like with the workspace folder, folder-only sets in place, cmd+N on a project resets an
- * empty draft, Save as workspace in a workspace folder, the like headings and labels, a
- * like draft whose thread is removed, the menus' and palette's rules, deduped hints, the
- * header chip.
+ * Project sets and workspaces at their edges, in the composer and the sidebar: an emptied
+ * workspace set, a like with the workspace folder, folder-only sets in place, cmd+N on a
+ * project resets an empty draft, Save as workspace in a workspace folder, the like headings
+ * and labels, a like draft whose thread is removed, the menus' and palette's rules, deduped
+ * hints, the header chip.
  */
 
 test.beforeEach(async () => {

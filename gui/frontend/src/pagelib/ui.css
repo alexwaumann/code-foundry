@@ -1,7 +1,9 @@
-/* /cf/v1/ui.css: the stylesheet of @cf/ui, built by vite.pagelib.config.ts. Tailwind with the app's @theme and type roles (filled
- * in at the cf:app-theme marker from index.css), its look of a Markdown file (cf:document), the classes the components use, and a
- * safelist of everyday utilities (src/pagelib/theme.ts) so a page's own layout works without the runtime. Every colour is a var()
- * of a slot: a page links /cf/v1/theme.css first, which sets them and follows theme switches. */
+/* /cf/v1/ui.css: the stylesheet of @cf/ui, built by vite.pagelib.config.ts. Tailwind with the
+ * app's @theme and type roles (filled in at the cf:app-theme marker from index.css), its look of
+ * a Markdown file (cf:document), the classes the components use, and a safelist of everyday
+ * utilities (src/pagelib/theme.ts) so a page's own layout works without the runtime. Every colour
+ * is a var() of a slot: a page links /cf/v1/theme.css first, which sets them and follows theme
+ * switches. */
 @import "tailwindcss" source(none);
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";

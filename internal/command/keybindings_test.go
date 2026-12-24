@@ -226,8 +226,8 @@ func TestShellKeyTable(t *testing.T) {
 	}
 }
 
-// The chords the spec retires are bound to nothing and not reserved: free for a user's own
-// binding. The pages they opened keep no chord.
+// The retired chords are bound to nothing and not reserved: free for a user's own binding. The
+// pages they opened keep no chord.
 func TestRetiredChords(t *testing.T) {
 	f := newFixture(t)
 	retired := map[string]string{

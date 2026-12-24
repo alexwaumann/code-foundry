@@ -7,9 +7,10 @@ import { dirPart, fileName } from "@/lib/filePath";
 import { usePageCheckStage, type PageCheckJob } from "./pageCheckRunner";
 
 /**
- * A page check's card frame: the page in the frame a thread's card uses (HtmlFrame, or ArtifactView for a self-contained page, as DedicatedHtml has it), acting
- * for the check's thread with its file's storage, at the top of the window, as tall as the page asks for (else the card's default). The frame's events go to the
- * check; nothing here is ever on a display.
+ * A page check's card frame: the page in the frame a thread's card uses (HtmlFrame, or
+ * ArtifactView for a self-contained page, as DedicatedHtml has it), acting for the check's
+ * thread with its file's storage, at the top of the window, as tall as the page asks for (else
+ * the card's default). The frame's events go to the check; nothing here is ever on a display.
  */
 export function PageCheckStage() {
   const job = usePageCheckStage((s) => s.job);

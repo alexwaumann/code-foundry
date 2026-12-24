@@ -110,11 +110,15 @@ function FloatingCard({ threadId }: { threadId: string }) {
 }
 
 /**
- * The thread's composer floating over a full-screened linked surface: a pill naming the thread at the bottom centre; a click or ⌘L expands it into the
- * thread's real composer with the thread's chip centred above it. The pill and the chip are one button (FloatingChip): a click toggles, a press that moves
- * drags, in either state. The draft is the thread's own (`thread:<id>` in the compose store), so it is the same text in the thread's pane. A send that goes
- * through collapses it back to the pill; Escape collapses it too. It always opens at the same spot: a drag lasts until full screen ends (stores/shellView
- * `floating`). `threadId` is the target (shell/fullscreen.ts floatingTargetOf): a child's surface writes to its lead unless the child is open in the space.
+ * The thread's composer floating over a full-screened linked surface: a pill naming the thread at
+ * the bottom centre; a click or ⌘L expands it into the thread's real composer with the thread's
+ * chip centred above it. The pill and the chip are one button (FloatingChip): a click toggles, a
+ * press that moves drags, in either state. The draft is the thread's own (`thread:<id>` in the
+ * compose store), so it is the same text in the thread's pane. A send that goes through collapses
+ * it back to the pill; Escape collapses it too. It always opens at the same spot: a drag lasts
+ * until full screen ends (stores/shellView `floating`). `threadId` is the target
+ * (shell/fullscreen.ts floatingTargetOf): a child's surface writes to its lead unless the child
+ * is open in the space.
  */
 export function FloatingComposer({ threadId, paneId }: { threadId: string; paneId: string }) {
   const { expanded, x, y } = useShellViewStore((s) => s.floating);

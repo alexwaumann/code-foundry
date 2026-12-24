@@ -16,8 +16,7 @@ import (
 )
 
 // Terminals in the shell window's layout: the tab a new shell gets, the thread's quick
-// terminal (cmd+j) and the ring of its terminal tabs (cmd+shift+j). No default chords until
-// the shell is the window.
+// terminal (cmd+j) and the ring of its terminal tabs (cmd+shift+j).
 
 // openTerminalTab gives new terminal id a tab: linked to thread and placed by the rules, or,
 // for a shell of no thread, unlinked in the focused pane of the current space. focus takes the

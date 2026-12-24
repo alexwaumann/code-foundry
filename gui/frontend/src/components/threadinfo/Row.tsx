@@ -4,7 +4,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/compon
 import { cn } from "@/lib/utils";
 
 /**
- * The thread info card's row (docs/sketches/thread-info v14): an icon column, the text, the
+ * The thread info card's row: an icon column, the text, the
  * right-hand value, and the row's end.
  *
  * Two marks, one meaning each:

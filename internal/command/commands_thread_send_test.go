@@ -13,7 +13,7 @@ import (
 
 // thread.send tells the caller what comes next: from a thread to another thread, what its
 // reply mark means for it; from the user, the wait hint, or that a subscription wakes it
-// (E3 item 5, W2: the hint contradicted --notify).
+// (the hint once contradicted --notify).
 func TestThreadSendNextStep(t *testing.T) {
 	wait := "sent to thread s1 (#1); wait with: code-foundry thread wait s1 --after 1"
 	woken := "sent to thread s1 (#1). Delivered. You will be woken when it answers; do not poll it."

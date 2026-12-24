@@ -260,9 +260,10 @@ export interface FilePreview {
  * Grants the HTML preview a URL for `path` (as for readFile) and joins it to the daemon's
  * base URL. It asks for the URL on the grant's own origin (`grantHost`): this app's App
  * Transport Security allows `*.localhost` (gui/build/darwin/Info.*.plist), and a daemon from
- * before grant hosts ignores the field and answers on the preview route, which loads as well. A missing file is NotFound; a directory, a path
- * outside home or a file in a protected folder (Code Foundry's own data, ~/.ssh, ~/Library) is InvalidArgument. A daemon older than the RPC
- * fails with OutdatedDaemonError.
+ * before grant hosts ignores the field and answers on the preview route, which loads as well.
+ * A missing file is NotFound; a directory, a path outside home or a file in a protected
+ * folder (Code Foundry's own data, ~/.ssh, ~/Library) is InvalidArgument. A daemon older than
+ * the RPC fails with OutdatedDaemonError.
  */
 export async function previewFile(baseDir: string, path: string, conn: DaemonConnection = daemon, signal?: AbortSignal): Promise<FilePreview> {
   const c = await conn.client(FilesystemService);

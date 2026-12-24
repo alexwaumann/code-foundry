@@ -94,8 +94,8 @@ function RailTabOf({ tab, paneId, selected, vertical }: { tab: TabEntry; paneId:
 }
 
 /**
- * A pane folded to a rail: too little room to keep every pane at its minimum, or the user collapsed it
- * ("Collapsing a pane"), so this one shows only its tabs' icons, the selected one marked, with their
+ * A pane folded to a rail: too little room to keep every pane at its minimum, or the user collapsed it,
+ * so this one shows only its tabs' icons, the selected one marked, with their
  * status dots. It mounts no tab body and holds no stream. A click on an icon focuses that tab, which
  * unfolds the pane (another may fold) and opens a collapsed one; a click anywhere else on the rail that
  * is not one of its buttons opens it on its selected tab (openRail), and the whole rail tints under the

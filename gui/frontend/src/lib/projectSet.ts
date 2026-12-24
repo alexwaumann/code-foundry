@@ -1,5 +1,5 @@
 /**
- * The project set of a new thread (workspaces v2): which projects it works in, the
+ * The project set of a new thread: which projects it works in, the
  * workspace it references, and its primary (where it runs: one of the projects, or the
  * workspace's folder). Pure; the compose store keeps the draft's choices and the composer
  * reads them through these.

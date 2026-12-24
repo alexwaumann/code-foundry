@@ -1,9 +1,10 @@
 /**
- * What the sidebar's selection runs: its bulk menu, its snooze dialog and the Archived and Snoozed headers as
- * drop targets. Each is one registry command given `ids` (thread.snooze, thread.unread, thread.archive,
- * thread.remove, thread.space.move), never a loop of single commands, so the daemon asks one question for all
- * of them (its DynamicConfirm names the count and the busy ones). The rows show the result (they move or go),
- * so no success toast. Only successful rows leave the selection. A declined question keeps it.
+ * What the sidebar's selection runs: its bulk menu, its snooze dialog and the Archived and
+ * Snoozed headers as drop targets. Each is one registry command given `ids` (thread.snooze,
+ * thread.unread, thread.archive, thread.remove, thread.space.move), never a loop of single
+ * commands, so the daemon asks one question for all of them (its DynamicConfirm names the
+ * count and the busy ones). The rows show the result (they move or go), so no success toast.
+ * Only successful rows leave the selection. A declined question keeps it.
  */
 import { afterRev, layoutResultOf, runLayoutCommand, type LayoutCommandResult } from "@/shell/commands";
 import { deselectSidebarRows } from "./sidebarSelection";

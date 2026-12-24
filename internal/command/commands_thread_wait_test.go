@@ -359,7 +359,7 @@ func TestThreadWaitCancelled(t *testing.T) {
 }
 
 // thread.wait without --after counts only Claude's reaction to the thread's latest
-// message (the e5 race: send, then a plain wait answered with the turn before it).
+// message (the race: send, then a plain wait answered with the turn before it).
 func TestThreadWaitDefaultAfter(t *testing.T) {
 	finished := thread.Thread{ID: "s1", Name: "fix", State: thread.StateConnected, Status: thread.StatusNeedsAttention, StatusReason: "finished"}
 	idle := finished

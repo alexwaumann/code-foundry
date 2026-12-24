@@ -1,10 +1,12 @@
 /**
- * Ghostty themes -> theme files. `bun run themes` regenerates src/themes/catalog.json (every curated theme as a theme
- * file: base + overrides) and the daemon's copy internal/theme/catalog.json (the defaults and every theme file;
- * goCatalogJson), plus the frame stylesheet's static part and defaults (internal/theme/frame.css, frame-defaults.json;
- * themes/frame.ts); all committed. `bun run themes -- --refresh` first re-copies the vendored Ghostty files from
- * /Applications/Ghostty.app (all but a `local` one, which Ghostty does not bundle). themes/convert.test.ts regenerates
- * in memory and fails on drift.
+ * Ghostty themes -> theme files. `bun run themes` regenerates src/themes/catalog.json
+ * (every curated theme as a theme file: base + overrides) and the daemon's copy
+ * internal/theme/catalog.json (the defaults and every theme file; goCatalogJson), plus
+ * the frame stylesheet's static part and defaults (internal/theme/frame.css,
+ * frame-defaults.json; themes/frame.ts); all committed. `bun run themes -- --refresh`
+ * first re-copies the vendored Ghostty files from /Applications/Ghostty.app (all but a
+ * `local` one, which Ghostty does not bundle). themes/convert.test.ts regenerates in
+ * memory and fails on drift.
  *
  * The converter only fills the base tier. Every other colour is derived at load time by
  * the rules in src/themes/slots.ts, so a theme here and a theme the model writes are the

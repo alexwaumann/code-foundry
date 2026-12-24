@@ -1,6 +1,7 @@
 /**
- * The sidebar's linked-PRs tag: which of a thread's linked pull requests it counts, what it shows (one PR's state and number;
- * several as "+N" in the worst one's state) and in which tone. Pure: LinkedPrsBadge feeds it what the window already has.
+ * The sidebar's linked-PRs tag: which of a thread's linked pull requests it counts, what it shows
+ * (one PR's state and number; several as "+N" in the worst one's state) and in which tone. Pure:
+ * LinkedPrsBadge feeds it what the window already has.
  */
 import type { PullRequestView } from "@/api/gh";
 import { stateBadge, type Tone } from "@/components/pr/model";

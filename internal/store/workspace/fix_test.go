@@ -12,7 +12,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/project"
 )
 
-// Fuzz round fixes.
+// Cases that fuzzing the workspace store found broken.
 
 // Names never look like ids, and NFC and NFD spellings are one name.
 func TestWorkspaceNameRules(t *testing.T) {

@@ -82,9 +82,9 @@ func (m *Manager) SaveForLater(ctx context.Context, id string) (Thread, error) {
 // putAway is the part of a snooze both forms share: under m.mu it drops an archive the
 // thread asked of itself for its turn's end (the later put-away wins), applies set,
 // unarchives the thread, clears a "snooze ended" left by an earlier wake and commits; on a
-// running thread that attention is its process's, cleared there after the commit. Nothing is closed, removed or
-// unpinned. An event an earlier snooze waited on is dropped before set runs (snooze_event.go): set may make the thread
-// wait on a new one.
+// running thread that attention is its process's, cleared there after the commit. Nothing
+// is closed, removed or unpinned. An event an earlier snooze waited on is dropped before
+// set runs (snooze_event.go): set may make the thread wait on a new one.
 func (m *Manager) putAway(ctx context.Context, id string, set func(*record)) (Thread, error) {
 	if err := m.refuseResident(id, "snoozed"); err != nil {
 		return Thread{}, err

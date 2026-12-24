@@ -1,8 +1,9 @@
 /**
- * What a terminal tab is called and the icon it shows: a manual name sticks; an action run is named after its action; otherwise what
- * runs in it (the foreground job's command line, from the process list: Terminal.foreground), with an icon by the kind of command;
- * idle, its shell and folder ("zsh · code-foundry"). Pure: the tab reads the terminal and passes the facts in. The quick terminal's and
- * linked tabs' directory hint is here too (`cwdHint`).
+ * What a terminal tab is called and the icon it shows: a manual name sticks; an action run is
+ * named after its action; otherwise what runs in it (the foreground job's command line, from the
+ * process list: Terminal.foreground), with an icon by the kind of command; idle, its shell and
+ * folder ("zsh · code-foundry"). Pure: the tab reads the terminal and passes the facts in. The
+ * quick terminal's and linked tabs' directory hint is here too (`cwdHint`).
  */
 import { basename, tildify } from "./path";
 import { ACTION_NAME_LABEL, isActionLabels } from "./termlabel";

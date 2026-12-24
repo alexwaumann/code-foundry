@@ -289,12 +289,14 @@ function GhostTitle({ tab }: { tab: TabEntry }) {
 }
 
 /**
- * The pane grid's drag layer: any tab drags (active or not) to a place in a strip, onto a pane, onto a pane's edge, or onto the
- * grid's outer edge; a whole pane drags by its strip's free space to the same places. Hit-testing is shell/drag/targets.ts on the
- * drawn frame; the drop is one `tab.move` or `pane.move` (shell/drag/drop.ts); a thread row from the sidebar, of any section,
- * opens where it lands (shell/drag/threadDrop.ts, shell/drag/threadSource.ts), so the context wraps the sidebar too
- * (ShellDndRoot); shell/drag/dropPlan.ts says what a drop runs. While a drag is on, a transparent shield over the window takes the
- * pointer, so a terminal or an iframe under it never swallows the moves. Escape cancels (dnd-kit's pointer sensor). It wraps the
+ * The pane grid's drag layer: any tab drags (active or not) to a place in a strip, onto a pane,
+ * onto a pane's edge, or onto the grid's outer edge; a whole pane drags by its strip's free space
+ * to the same places. Hit-testing is shell/drag/targets.ts on the drawn frame; the drop is one
+ * `tab.move` or `pane.move` (shell/drag/drop.ts); a thread row from the sidebar, of any section,
+ * opens where it lands (shell/drag/threadDrop.ts, shell/drag/threadSource.ts), so the context
+ * wraps the sidebar too (ShellDndRoot); shell/drag/dropPlan.ts says what a drop runs. While a
+ * drag is on, a transparent shield over the window takes the pointer, so a terminal or an iframe
+ * under it never swallows the moves. Escape cancels (dnd-kit's pointer sensor). It wraps the
  * sidebar and the shell (App.tsx) and finds the grid inside itself.
  */
 export function ShellDnd({ children }: { children: ReactNode }) {

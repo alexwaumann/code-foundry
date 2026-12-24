@@ -5,7 +5,7 @@ import { openProjectsTab } from "./shell-pages";
 
 /**
  * A workspace's page on the Projects view: its Projects card, Threads table and Instructions
- * and skills, under the header PR 2 built. The mock's projects: code-foundry (repo-cf) and
+ * and skills, under its header. The mock's projects: code-foundry (repo-cf) and
  * ghostty-playground (repo-gp) on GitHub, dotfiles (repo-dot, origin not on GitHub), sketches
  * (repo-sk) and writing (repo-wr, no git).
  */

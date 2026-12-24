@@ -183,13 +183,15 @@
     --gap-shell: 12px;
 }
 
-/* The component tier: every shadcn and shell colour name is an alias of a semantic slot, kept for components/ui (vendored
- * shadcn); the app's own components use the slots. The slots themselves (--cf-*, --terminal-*, --syn-*, --sh-*) are set
- * inline by lib/theme.ts on <html> from the active theme, and by components/themes/ThemeScope.tsx on a preview. A var() alias
- * resolves where it is declared and inherits as a value, so the block is declared on every scope too, or a preview would
- * inherit the window's --card. src/themes/slots.ts COMPONENT_ALIASES lists the same pairs (src/design/slots.test.ts checks
- * both ways); no theme sets these names. The sheet is the one window background (title strip and sidebar sit on it); panes
- * are the lighter rounded areas floating on it, and the terminal's background. */
+/* The component tier: every shadcn and shell colour name is an alias of a semantic slot, kept for
+ * components/ui (vendored shadcn); the app's own components use the slots. The slots themselves
+ * (--cf-*, --terminal-*, --syn-*, --sh-*) are set inline by lib/theme.ts on <html> from the
+ * active theme, and by components/themes/ThemeScope.tsx on a preview. A var() alias resolves
+ * where it is declared and inherits as a value, so the block is declared on every scope too, or a
+ * preview would inherit the window's --card. src/themes/slots.ts COMPONENT_ALIASES lists the same
+ * pairs (src/design/slots.test.ts checks both ways); no theme sets these names. The sheet is the
+ * one window background (title strip and sidebar sit on it); panes are the lighter rounded areas
+ * floating on it, and the terminal's background. */
 :root,
 [data-theme-scope] {
     --sheet: var(--cf-canvas);

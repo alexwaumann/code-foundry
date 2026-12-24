@@ -18,7 +18,7 @@ import { useThreadCtx } from "./context";
 const BASE = ["canvas", "surface", "text", "accent", "success", "warning", "error", "info", "highlight"] as const;
 
 /**
- * A theme the thread saved (code-foundry theme save), sketch C: the theme's "Aa", its
+ * A theme the thread saved (code-foundry theme save): the theme's "Aa", its
  * name, "scheme · from <name>", an "applied" badge when the save changed a slot, its nine
  * base colours, and a footer with the pinned count, the contrast check (computed here
  * from the file as saved, as the editor does) and Undo / Edit. The card shows the file as
