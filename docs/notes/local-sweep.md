@@ -108,8 +108,8 @@ a short-lived reviewer under it for each review:
   The sweep sends it a message about every red sweep, and about the green sweep that ends
   a red stretch. A message to a busy coordinator is queued as its next turn. The
   coordinator fixes main itself, in its own worktree, on branches named
-  `fix/main-red-<sha>`. It opens the pull request with the order CLAUDE.md gives
-  (`make check`, push, `make attest`, `gh pr create`).
+  `fix/main-red-<sha>`. It opens the pull request in the order that AGENTS.md
+  gives (`make check`, commit, push, `make attest`, `gh pr create`).
 - **"Sweep reviewer: main #<pr>"** is new for each review: the coordinator starts it with
   `delegate_task` (role review, a worktree of its own), so it is nested under the
   coordinator and fresh by construction. It gets the reviewer's brief, the sweep's report
@@ -128,7 +128,7 @@ last green sweep. At two, the message says the limit is reached, and the coordin
 stops and tells the user. It also stops for:
 
 - a fix that needs a decision: an on-disk migration, a change to the public contract, or
-  anything CLAUDE.md says to ask about;
+  a change to what the app does that nobody agreed to;
 - three send-backs of one fix;
 - a fix's pull request closed by someone else.
 

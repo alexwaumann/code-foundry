@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Checks that every commit a branch adds to main has a conventional subject
-# (CLAUDE.md, Commits): scripts/next-version.sh reads these subjects to pick the next
+# (AGENTS.md, Commits): scripts/next-version.sh reads these subjects to pick the next
 # release's version, and one it cannot read counts as a patch whatever it shipped.
 #
 #   scripts/check-commits.sh                # non-merge commits on HEAD that origin/main lacks
@@ -74,7 +74,7 @@ A subject is `type(scope): summary`, e.g. `feat(pages): a page can save a file` 
 `fix(gh): a retried merge shares the first one's outcome`. Types: feat (something a user,
 plugin author or agent can now do that they could not: a new verb, setting, panel, page
 ability or SDK API), fix, perf, refactor, test, docs, build, ci, chore, revert. See
-CLAUDE.md, Commits.
+AGENTS.md, Commits.
 EOF_HELP
 	exit 1
 fi
