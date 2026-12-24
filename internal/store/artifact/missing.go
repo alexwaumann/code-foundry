@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strconv"
+	"strings"
 
 	"github.com/alexwaumann/code-foundry/internal/fsx"
 )
@@ -173,7 +174,9 @@ func (s *Store) CheckoutRemoving(dir string) {
 var versionName = regexp.MustCompile(`^[1-9][0-9]*$`)
 
 // sweepVersions removes from the versions folder what no record has: the versions of artifacts
-// that are gone, copies that a stop left half made, and versions dropped before a stop.
+// that are gone, copies that a stop left half made, and versions dropped before a stop. Only what
+// has a name that the store gives is looked at: an artifact's id, a version's number, a copy's
+// ".new-" (copyFiles).
 func (s *Store) sweepVersions() {
 	if s.o.Versions == "" {
 		return
@@ -187,6 +190,9 @@ func (s *Store) sweepVersions() {
 	}
 	snap := s.Snapshot()
 	for _, e := range entries {
+		if !idName.MatchString(e.Name()) {
+			continue
+		}
 		a := snap.Get(e.Name())
 		dir := filepath.Join(s.o.Versions, e.Name())
 		if a == nil {
@@ -201,7 +207,8 @@ func (s *Store) sweepVersions() {
 		}
 		for _, k := range kept {
 			n, _ := strconv.Atoi(k.Name())
-			if versionName.MatchString(k.Name()) && a.Version(n) != nil {
+			ours := versionName.MatchString(k.Name()) || strings.HasPrefix(k.Name(), newPrefix)
+			if !ours || a.Version(n) != nil {
 				continue
 			}
 			if err := removeTree(filepath.Join(dir, k.Name())); err != nil {

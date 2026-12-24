@@ -11,6 +11,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -77,6 +78,9 @@ type Store struct {
 	edits map[string]map[string]bool
 	// stopAt, set by tests, is asked at the steps of Restore whether to stop there (restore.go).
 	stopAt func(step string) bool
+	// failAt, set by tests, gives the error that a step of Restore for one file fails with, as a
+	// disk would: "swap 0", "swap back 1".
+	failAt func(step string) error
 }
 
 // New loads the records. Those that went with their last thread while nobody looked are
@@ -207,15 +211,22 @@ func (s *Store) change(ctx context.Context, f func(d *draft) error) error {
 	if err := write(context.WithoutCancel(ctx), s.o.DB, d.recs, ids); err != nil {
 		return err
 	}
+	before := s.recs
 	s.recs = d.recs
 	snap := newSnapshot(d.recs)
 	bus.Commit(s.o.Bus, func() { s.snap.Store(snap) }, bus.Of(Changed{IDs: ids}))
 	for _, id := range ids {
-		if d.recs[id] == nil && s.o.Versions != "" {
-			// Its versions go with it. Nothing else knows the folder.
+		if d.recs[id] != nil {
+			continue
+		}
+		// Its versions and its folder go with it. Nothing else knows them.
+		if s.o.Versions != "" {
 			if err := removeTree(s.keepDir(id)); err != nil {
 				s.o.Log.Warn("remove the versions of an artifact that is gone", "artifact", id, "err", err)
 			}
+		}
+		if a := before[id]; a != nil {
+			s.removeOwnFolder(a, d.recs)
 		}
 	}
 	return nil
@@ -435,6 +446,9 @@ func (s *Store) Edited(threadID, path string) {
 		s.o.Log.Warn("note a thread's edit of an artifact", "thread", threadID, "path", path, "err", err)
 	}
 }
+
+// idName is an artifact's id, as newID makes it.
+var idName = regexp.MustCompile(`^a-[0-9a-f]{12}$`)
 
 // newID is a new artifact's id: "a-" and 12 hex digits.
 func newID() string {

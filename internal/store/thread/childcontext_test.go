@@ -52,7 +52,7 @@ func TestSpawnChildContext(t *testing.T) {
 
 	var strays []string
 	for _, r := range []string{root, pagesRoot} {
-		stray := filepath.Join(r, "s-gone")
+		stray := filepath.Join(r, "s-00000000dead") // named as a thread's: the folder of artifacts keeps any other
 		if err := os.MkdirAll(filepath.Join(stray, "prof"), 0o700); err != nil {
 			t.Fatal(err)
 		}

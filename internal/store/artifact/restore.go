@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -33,8 +34,13 @@ import (
 //  6. What was swapped out is read: a write that landed after step 1 is kept as a version too.
 //     Then the files beside are removed, and the row.
 //
-// A full disk at 1 or 3 changes nothing. At 6 the text that came between stays in the file
-// beside, and the row with it, so that the next start keeps it.
+// A file beside is removed only while it holds the version as it was written, or once what it
+// holds is known to be in a version. Any other stays, and the row with it, so that the next start
+// keeps what it holds: a full disk at 6, a file that cannot be read, a swap back that failed, a
+// write that came in between a swap and its swap back. A full disk at 1 or 3 changes nothing.
+//
+// The version that goes in is kept through each version made on the way, however old it is, and
+// the one that was current stays until the next version is made (prune).
 
 // Restored is what Restore did.
 type Restored struct {
@@ -55,6 +61,14 @@ var errStopped = errors.New("stopped")
 // stop reports whether a test stops Restore after step, as a crash would: nothing is cleaned up.
 func (s *Store) stop(step string) bool { return s.stopAt != nil && s.stopAt(step) }
 
+// failed is the error that a test makes Restore's step for file i give, as a disk would.
+func (s *Store) failed(step string, i int) error {
+	if s.failAt == nil {
+		return nil
+	}
+	return s.failAt(step + " " + strconv.Itoa(i))
+}
+
 // tempPrefix starts the name of a file written beside an artifact's file.
 const tempPrefix = ".cf-version-"
 
@@ -74,7 +88,11 @@ type place struct {
 	mode fs.FileMode
 	gid  int
 	tmp  string
-	// staged, done: the file beside is written; it was swapped in (or put where nothing was).
+	// sum is the digest of what is written beside: the version's file.
+	sum string
+	// staged: the file beside may be removed, since it holds nothing that would be lost: the
+	// version as written, or what came out of the file once that is in a version. done: it was
+	// swapped in (swapped), or put where nothing was.
 	staged, done, swapped bool
 }
 
@@ -111,7 +129,7 @@ func (s *Store) Restore(ctx context.Context, id string, n int) (Restored, error)
 		c.discard()
 	} else {
 		by, _ := s.otherEditor(id, "")
-		k, err := s.addVersion(ctx, id, c, by, false, nil)
+		k, err := s.addVersion(ctx, id, c, by, n, nil)
 		if err != nil {
 			c.discard()
 			return out, err
@@ -144,22 +162,28 @@ func (s *Store) Restore(ctx context.Context, id string, n int) (Restored, error)
 		return out, errStopped
 	}
 	// 5. In.
-	if err := swapAll(places); err != nil {
+	delete(s.seen, a.ID)
+	if held, err := s.swapAll(places); err != nil {
 		s.unstage(places)
+		if len(held) > 0 {
+			return out, fmt.Errorf("%w; what the files held stays in %v until the next start keeps it", err, held)
+		}
 		s.unjournal(row)
 		return out, err
 	}
-	delete(s.seen, a.ID)
 	if s.stop("swapped") {
 		return out, errStopped
 	}
 	// 6. What came out.
-	kept, keepErr := s.keepSwappedOut(ctx, a, places, present)
+	kept, keepErr := s.keepSwappedOut(ctx, a, n, places, present)
 	out.Kept = append(out.Kept, kept...)
 	err = s.change(ctx, func(d *draft) error {
 		rec := d.edit(a.ID)
 		if rec == nil {
 			return unknown(a.ID)
+		}
+		if rec.Version(n) == nil { // prune keeps it: never a current version that is none
+			return fmt.Errorf("artifact: version %d of %s went while it was put back", n, a.ID)
 		}
 		rec.Current, rec.UpdatedAt = n, d.now
 		rec.FileTitle = titleOf(rec.Kind, rec.Files)
@@ -256,6 +280,7 @@ func (s *Store) stage(p *place, id string, v *Version) error {
 	var b [8]byte
 	_, _ = rand.Read(b[:])
 	p.tmp = tempPrefix + hex.EncodeToString(b[:])
+	p.sum = v.Files[p.i].SHA256
 	kept, err := openNoLink(filepath.Join(s.versionDir(id, v.Number), strconv.Itoa(p.i), v.Files[p.i].Name))
 	if err != nil {
 		return fmt.Errorf("%w: version %d of artifact %s cannot be read: %w", ErrTampered, v.Number, id, err)
@@ -295,8 +320,7 @@ func (s *Store) stage(p *place, id string, v *Version) error {
 	return nil
 }
 
-// unstage removes the files beside that hold nothing that would otherwise be lost: those that were
-// never swapped in, and those that hold what a version has.
+// unstage removes the files beside that hold nothing that would otherwise be lost (place.staged).
 func (s *Store) unstage(places []*place) {
 	for _, p := range places {
 		if p != nil && p.dir != nil && p.staged {
@@ -309,87 +333,120 @@ func (s *Store) unstage(places []*place) {
 }
 
 // swapAll swaps each file beside in, or puts it where nothing is. One that fails swaps the others
-// back; what fails then stays for the row to finish.
-func swapAll(places []*place) error {
-	var err error
+// back. held are the files beside that may hold what one of the artifact's files held, which stay
+// for the row to finish: what a swap back that failed left, a write that came in between a swap
+// and its swap back, and what a swap by renames that was cut short moved aside.
+func (s *Store) swapAll(places []*place) (held []string, err error) {
 	for _, p := range places {
 		if p.dir == nil {
 			continue
 		}
-		if p.was != nil {
+		err = s.failed("swap", p.i)
+		switch {
+		case err != nil:
+		case p.was != nil:
 			err = swapIn(p.dir, p.tmp, p.name)
 			p.swapped = err == nil
-		} else if err = placeIn(p.dir, p.tmp, p.name); errors.Is(err, fs.ErrExist) {
-			err = swapIn(p.dir, p.tmp, p.name) // a file came meanwhile: it is kept below
-			p.swapped = err == nil
+		default:
+			if err = placeIn(p.dir, p.tmp, p.name); errors.Is(err, fs.ErrExist) {
+				err = swapIn(p.dir, p.tmp, p.name) // a file came meanwhile: it is kept below
+				p.swapped = err == nil
+			}
 		}
 		if err != nil {
 			break
 		}
-		p.done = true
+		p.done, p.staged = true, false // beside is what the file held, or nothing
 	}
 	if err == nil {
-		return nil
+		return nil, nil
 	}
 	for _, p := range slices.Backward(places) {
 		if !p.done {
 			continue
 		}
-		if p.swapped {
-			_ = swapIn(p.dir, p.tmp, p.name)
-		} else {
-			_ = placeIn(p.dir, p.name, p.tmp)
+		back := s.failed("swap back", p.i)
+		if back == nil && p.swapped {
+			back = swapIn(p.dir, p.tmp, p.name)
+		} else if back == nil {
+			back = placeIn(p.dir, p.name, p.tmp)
+		}
+		if back == nil {
+			sum, rerr := sumIn(p.dir, p.tmp)
+			p.staged = rerr == nil && sum == p.sum
 		}
 	}
-	return fmt.Errorf("artifact: put the version in place: %w", diskErr(err))
+	for _, p := range places {
+		if p.dir == nil {
+			continue
+		}
+		if !p.staged && existsIn(p.dir, p.tmp) {
+			held = append(held, p.tmpPath())
+		}
+		if existsIn(p.dir, p.tmp+asideSuffix) {
+			held = append(held, p.tmpPath()+asideSuffix)
+		}
+	}
+	return held, fmt.Errorf("artifact: put the version in place: %w", diskErr(err))
 }
 
 // keepSwappedOut keeps as a version what came out of a's files, where that is not what present
-// held or a version has: a write that landed between the copy and the swap. The files beside that
-// hold it stay until it is kept.
-func (s *Store) keepSwappedOut(ctx context.Context, a *Artifact, places []*place, present []VersionFile) ([]int, error) {
+// held or a version has: a write that landed between the copy and the swap. A file beside may be
+// removed once what it holds is known to be in a version; one that cannot be read stays.
+func (s *Store) keepSwappedOut(ctx context.Context, a *Artifact, n int, places []*place, present []VersionFile) ([]int, error) {
 	from := map[int]string{}
+	var errs []error
 	for _, p := range places {
 		if !p.swapped {
 			continue
 		}
-		f, err := openIn(p.dir, p.tmp)
-		if err != nil {
-			return nil, fmt.Errorf("artifact: read what was in %s: %w", p.path, err)
-		}
-		sum, _, err := digestOf(f)
-		_ = f.Close()
-		if err != nil {
-			return nil, fmt.Errorf("artifact: read what was in %s: %w", p.path, err)
-		}
-		if sum != present[p.i].SHA256 && !a.knownFile(p.i, sum) {
+		switch sum, err := sumIn(p.dir, p.tmp); {
+		case err != nil:
+			errs = append(errs, fmt.Errorf("artifact: read what was in %s, which stays in %s until the next start keeps it: %w",
+				p.path, p.tmpPath(), err))
+		case sum == present[p.i].SHA256 || a.knownFile(p.i, sum):
+			p.staged = true
+		default:
 			from[p.i] = p.tmpPath()
 		}
 	}
 	if len(from) == 0 {
-		return nil, nil
+		return nil, errors.Join(errs...)
 	}
-	n, err := s.keepMixed(ctx, a, from)
+	k, err := s.keepMixed(ctx, a, from, n)
 	if err != nil {
-		var paths []string
-		for _, p := range from {
-			paths = append(paths, p)
-		}
-		slices.Sort(paths)
-		// Not removed: it is what holds the text.
-		for _, p := range places {
-			if _, ok := from[p.i]; ok {
-				p.staged = false
-			}
-		}
-		return nil, fmt.Errorf("the version is in place, but what was written meanwhile could not be kept as a version, and stays in %v until the next start keeps it: %w",
-			paths, err)
+		errs = append(errs, fmt.Errorf("the version is in place, but what was written meanwhile could not be kept as a version, and stays in %v until the next start keeps it: %w",
+			slices.Sorted(maps.Values(from)), err))
+		return nil, errors.Join(errs...)
 	}
-	return []int{n}, nil
+	for _, p := range places {
+		if _, ok := from[p.i]; ok {
+			p.staged = true
+		}
+	}
+	return []int{k}, errors.Join(errs...)
 }
 
-// keepMixed keeps a's files as a version, with file i taken from from[i] in place of a's own.
-func (s *Store) keepMixed(ctx context.Context, a *Artifact, from map[int]string) (int, error) {
+// sumIn is the digest of the file called name in dir.
+func sumIn(dir *os.File, name string) (string, error) {
+	f, err := openIn(dir, name)
+	if err != nil {
+		return "", err
+	}
+	defer func() { _ = f.Close() }()
+	sum, _, err := digestOf(f)
+	return sum, err
+}
+
+// existsIn reports whether something may be called name in dir: what cannot be looked at may be.
+func existsIn(dir *os.File, name string) bool {
+	st, err := lstatIn(dir, name)
+	return st != nil || err != nil
+}
+
+// keepMixed keeps a's files as a version, with file i taken from from[i] in place of a's own, while
+// Restore puts version going in.
+func (s *Store) keepMixed(ctx context.Context, a *Artifact, from map[int]string, going int) (int, error) {
 	paths := slices.Clone(a.Files)
 	for i, p := range from {
 		if i < len(paths) {
@@ -408,7 +465,7 @@ func (s *Store) keepMixed(ctx context.Context, a *Artifact, from map[int]string)
 		return 0, err
 	}
 	by, _ := s.otherEditor(a.ID, "")
-	n, err := s.addVersion(ctx, a.ID, c, by, false, nil)
+	n, err := s.addVersion(ctx, a.ID, c, by, going, nil)
 	if err != nil {
 		c.discard()
 	}
@@ -546,7 +603,7 @@ func (s *Store) recoverSwap(ctx context.Context, id string, n int, temps []strin
 		}
 	}
 	if len(from) > 0 {
-		if _, err := s.keepMixed(ctx, a, from); err != nil {
+		if _, err := s.keepMixed(ctx, a, from, n); err != nil {
 			return err
 		}
 	}

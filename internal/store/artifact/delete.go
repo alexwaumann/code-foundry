@@ -5,7 +5,6 @@ import (
 	"errors"
 	"io/fs"
 	"os"
-	"path/filepath"
 	"slices"
 )
 
@@ -71,11 +70,6 @@ func (s *Store) Delete(ctx context.Context, id string) (Deleting, error) {
 			s.o.Log.Warn("delete an artifact's file", "artifact", id, "path", f, "err", err)
 		}
 	}
-	if s.o.Root != "" {
-		if err := os.RemoveAll(filepath.Join(s.o.Root, id)); err != nil { // its own folder, if it was given one
-			s.o.Log.Warn("delete an artifact's folder", "artifact", id, "err", err)
-		}
-	}
-	s.removeFolders()
+	s.removeFolders() // its own folder went with the record (change)
 	return out, nil
 }

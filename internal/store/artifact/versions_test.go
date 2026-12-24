@@ -7,8 +7,10 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -42,6 +44,45 @@ func (e *env) history(id string) string {
 		out = append(out, s)
 	}
 	return strings.Join(out, " ")
+}
+
+// numbers is the numbers of the versions and the current one: "[1 2 3] current 2".
+func (e *env) numbers(id string) string {
+	e.t.Helper()
+	a, err := e.Get(id)
+	if err != nil {
+		return "gone"
+	}
+	var n []int
+	for _, v := range a.Versions {
+		n = append(n, v.Number)
+	}
+	return fmt.Sprintf("%v current %d", n, a.Current)
+}
+
+// savedTen is a page saved ten times, as "1" to "10": as many versions as are kept.
+func savedTen(t *testing.T) (*env, *Artifact, string) {
+	e := setup(t)
+	page := e.file("s-lead/p.html", "1")
+	a := e.attach("s-lead", Attachment{Files: []string{page}})
+	e.save(a.ID)
+	for i := 2; i <= MaxVersions; i++ {
+		writeFile(t, page, strconv.Itoa(i))
+		e.save(a.ID)
+	}
+	return e, a, page
+}
+
+// besideWith is the file beside another in dir that holds text.
+func besideWith(t *testing.T, dir, text string) string {
+	t.Helper()
+	for _, b := range besides(t, dir) {
+		if p := filepath.Join(dir, b); read(t, p) == text {
+			return p
+		}
+	}
+	t.Fatalf("nothing beside holds %q", text)
+	return ""
 }
 
 func read(t *testing.T, path string) string {
@@ -240,24 +281,14 @@ func TestTenVersionsAndTheCurrent(t *testing.T) {
 	for i := 6; i <= 16; i++ {
 		next(strconv.Itoa(i))
 	}
-	a, _ = e.Get(a.ID)
-	var numbers []int
-	for _, v := range a.Versions {
-		numbers = append(numbers, v.Number)
-	}
-	if fmt.Sprint(numbers) != "[7 8 9 10 11 12 13 14 15 16]" || a.Current != 16 {
-		t.Errorf("versions %v, current %d", numbers, a.Current)
+	if got := e.numbers(a.ID); got != "[7 8 9 10 11 12 13 14 15 16] current 16" {
+		t.Errorf("versions %s", got)
 	}
 	e.restore(a.ID, 8)
 	next("17")
 	next("18")
-	a, _ = e.Get(a.ID)
-	numbers = nil
-	for _, v := range a.Versions {
-		numbers = append(numbers, v.Number)
-	}
-	if fmt.Sprint(numbers) != "[9 10 11 12 13 14 15 16 17 18]" {
-		t.Errorf("versions %v: a number was given twice, or the current one went", numbers)
+	if got := e.numbers(a.ID); got != "[9 10 11 12 13 14 15 16 17 18] current 18" {
+		t.Errorf("versions %s: a number was given twice, or the current one went", got)
 	}
 	if _, err := os.Stat(e.versionDir(a.ID, 7)); !errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("a dropped version is still on disk: %v", err)
@@ -377,7 +408,6 @@ func TestRestoreStoppedHalfWay(t *testing.T) {
 	}
 }
 
-// What Restore refuses changes nothing: no file, no version, nothing left beside.
 // Going back on a volume that cannot swap two files (HFS+, many network volumes) does all of it
 // with renames.
 func TestRestoreByRenames(t *testing.T) {
@@ -387,6 +417,7 @@ func TestRestoreByRenames(t *testing.T) {
 		"Restore": TestRestore, "KeepsAWriteThatCameBetween": TestRestoreKeepsAWriteThatCameBetween,
 		"StoppedHalfWay": TestRestoreStoppedHalfWay, "Refuses": TestRestoreRefuses,
 		"ImagesWithOneGone": TestImagesWithOneGone, "LargeFile": TestLargeFile, "SavedFileGone": TestSavedFileGone,
+		"TheOldest": TestRestoreTheOldest, "FailsKeepingWhatIsBeside": TestRestoreFailsKeepingWhatIsBeside,
 	} {
 		t.Run(name, test)
 	}
@@ -447,6 +478,218 @@ func TestStoppedBetweenRenames(t *testing.T) {
 	}
 }
 
+// Going back to the oldest of the versions kept: the versions that are made on the way do not push
+// it out, nor the one that is current.
+func TestRestoreTheOldest(t *testing.T) {
+	for _, tt := range []struct {
+		name string
+		// unkept is written before, between in between the look and the swap.
+		unkept, between string
+		// stop stops it after the swap, for the next start to finish.
+		stop     bool
+		versions string
+		kept     map[int]string
+	}{
+		{name: "with what no version has", unkept: "x",
+			versions: "[1 2 3 4 5 6 7 8 9 10 11] current 1", kept: map[int]string{11: "x"}},
+		{name: "with a write that came between", between: "late",
+			versions: "[1 2 3 4 5 6 7 8 9 10 11] current 1", kept: map[int]string{11: "late"}},
+		{name: "with both", unkept: "x", between: "late",
+			versions: "[1 3 4 5 6 7 8 9 10 11 12] current 1", kept: map[int]string{11: "x", 12: "late"}},
+		{name: "stopped, with a write that came between", between: "late", stop: true,
+			versions: "[1 2 3 4 5 6 7 8 9 10 11] current 1", kept: map[int]string{11: "late"}},
+		{name: "stopped, with both", unkept: "x", between: "late", stop: true,
+			versions: "[1 3 4 5 6 7 8 9 10 11 12] current 1", kept: map[int]string{11: "x", 12: "late"}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			e, a, page := savedTen(t)
+			if tt.unkept != "" {
+				writeFile(t, page, tt.unkept)
+			}
+			e.Store.stopAt = func(step string) bool {
+				if step == "staged" && tt.between != "" {
+					writeFile(t, page, tt.between)
+				}
+				return tt.stop && step == "swapped"
+			}
+			_, err := e.Restore(context.Background(), a.ID, 1)
+			if tt.stop && errors.Is(err, errStopped) {
+				e.open(bus.New())
+			} else if err != nil {
+				t.Fatal(err)
+			}
+			if got := e.numbers(a.ID); read(t, page) != "1" || got != tt.versions {
+				t.Errorf("the file is %q, versions %s", read(t, page), got)
+			}
+			for n, text := range tt.kept {
+				if got := e.kept(a.ID, n, 0); got != text {
+					t.Errorf("version %d is %q, want %q", n, got, text)
+				}
+			}
+			if b := besides(t, filepath.Dir(page)); len(b) != 0 || e.swapRows() != 0 {
+				t.Errorf("left %v and %d rows", b, e.swapRows())
+			}
+		})
+	}
+}
+
+// The version that was current stays when another is put back, so that one can go back to it,
+// until the next version is made.
+func TestTheVersionThatWasCurrent(t *testing.T) {
+	e, a, page := savedTen(t)
+	writeFile(t, page, "x")
+	e.restore(a.ID, 1) // x is 11: 1 is current, and older than the ten newest
+	e.restore(a.ID, 5)
+	if got := e.numbers(a.ID); got != "[1 2 3 4 5 6 7 8 9 10 11] current 5" {
+		t.Errorf("after going on to 5: %s", got)
+	}
+	e.restore(a.ID, 1)
+	e.restore(a.ID, 5)
+	e.turn("s-lead")
+	writeFile(t, page, "12")
+	e.Edited("s-lead", page)
+	e.endTurn("s-lead")
+	if got := e.numbers(a.ID); got != "[3 4 5 6 7 8 9 10 11 12] current 12" {
+		t.Errorf("after the next version: %s", got)
+	}
+}
+
+// A Restore that fails half way leaves each file beside that may hold what a file held, and the
+// row, and the next start keeps what they hold. A file beside that holds the version goes at once.
+func TestRestoreFailsKeepingWhatIsBeside(t *testing.T) {
+	eio := &os.PathError{Op: "rename", Path: "beside", Err: syscall.EIO}
+	for _, tt := range []struct {
+		name string
+		// fail makes Restore fail, in the folder of 1.png and 2.png, which hold a2 and b2, and
+		// were a1 and b1 in version 1.
+		fail func(t *testing.T, e *env, dir string)
+		// fix is done before the next start.
+		fix func(t *testing.T, dir string)
+		// stays is whether something stays beside until then.
+		stays bool
+		// files and history are after that start, kept is version 3.
+		files, history, kept string
+	}{
+		{name: "a swap that fails, and nothing else", fail: func(t *testing.T, e *env, dir string) {
+			e.Store.failAt = func(step string) error {
+				if step == "swap 1" {
+					return eio
+				}
+				return nil
+			}
+		}, files: "a2 b2", history: "1:s-lead *2:s-lead"},
+		{name: "what came out cannot be read", fail: func(t *testing.T, e *env, dir string) {
+			e.Store.stopAt = func(step string) bool {
+				switch step {
+				case "staged":
+					writeFile(t, filepath.Join(dir, "2.png"), "late")
+				case "swapped":
+					if err := os.Chmod(besideWith(t, dir, "a2"), 0); err != nil {
+						t.Fatal(err)
+					}
+				}
+				return false
+			}
+		}, fix: func(t *testing.T, dir string) {
+			for _, b := range besides(t, dir) {
+				_ = os.Chmod(filepath.Join(dir, b), 0o600)
+			}
+		}, stays: true, files: "a1 b1", history: "*1:s-lead 2:s-lead 3:", kept: "a1 late"},
+		{name: "a swap back that fails", fail: func(t *testing.T, e *env, dir string) {
+			e.Store.stopAt = func(step string) bool {
+				if step == "staged" {
+					writeFile(t, filepath.Join(dir, "1.png"), "late")
+				}
+				return false
+			}
+			e.Store.failAt = func(step string) error {
+				if step == "swap 1" || step == "swap back 0" {
+					return eio
+				}
+				return nil
+			}
+		}, stays: true, files: "a1 b2", history: "1:s-lead *2:s-lead 3:", kept: "late b2"},
+		{name: "a write between a swap and its swap back", fail: func(t *testing.T, e *env, dir string) {
+			e.Store.failAt = func(step string) error {
+				switch step {
+				case "swap 1":
+					return eio
+				case "swap back 0":
+					writeFile(t, filepath.Join(dir, "1.png"), "between")
+				}
+				return nil
+			}
+		}, stays: true, files: "a2 b2", history: "1:s-lead *2:s-lead 3:", kept: "between b2"},
+		{name: "a swap by renames cut short", fail: func(t *testing.T, e *env, dir string) {
+			e.Store.stopAt = func(step string) bool {
+				if step == "staged" {
+					writeFile(t, filepath.Join(dir, "1.png"), "late")
+				}
+				return false
+			}
+			e.Store.failAt = func(step string) error {
+				if step != "swap 0" {
+					return nil
+				}
+				// As swapByRenames leaves it when its last rename fails.
+				staged, page := besideWith(t, dir, "a1"), filepath.Join(dir, "1.png")
+				if err := os.Rename(page, staged+asideSuffix); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.Rename(staged, page); err != nil {
+					t.Fatal(err)
+				}
+				return eio
+			}
+		}, stays: true, files: "a1 b2", history: "1:s-lead *2:s-lead 3:", kept: "late b2"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			e := setup(t)
+			one, two := e.file("s-lead/1.png", "a1"), e.file("s-lead/2.png", "b1")
+			dir := filepath.Dir(one)
+			a := e.attach("s-lead", Attachment{Files: []string{one, two}})
+			e.save(a.ID)
+			writeFile(t, one, "a2")
+			writeFile(t, two, "b2")
+			e.save(a.ID)
+			tt.fail(t, e, dir)
+			_, err := e.Restore(context.Background(), a.ID, 1)
+			if err == nil {
+				t.Fatal("it did not fail")
+			}
+			rows := 0
+			if tt.stays {
+				rows = 1
+			}
+			if b := besides(t, dir); len(b) > 0 != tt.stays || e.swapRows() != rows {
+				t.Fatalf("beside %v, %d rows, after %v", b, e.swapRows(), err)
+			}
+			if tt.stays && !strings.Contains(err.Error(), "until the next start keeps it") {
+				t.Errorf("the error does not say where it is: %v", err)
+			}
+			if tt.fix != nil {
+				tt.fix(t, dir)
+			}
+			e.open(bus.New())
+			if got := read(t, one) + " " + read(t, two); got != tt.files {
+				t.Errorf("the files hold %q, want %q", got, tt.files)
+			}
+			if got := e.history(a.ID); got != tt.history {
+				t.Errorf("versions %q, want %q", got, tt.history)
+			}
+			if tt.kept != "" {
+				if got := e.kept(a.ID, 3, 0) + " " + e.kept(a.ID, 3, 1); got != tt.kept {
+					t.Errorf("version 3 is %q, want %q", got, tt.kept)
+				}
+			}
+			if b := besides(t, dir); len(b) != 0 || e.swapRows() != 0 {
+				t.Errorf("the start left %v and %d rows", b, e.swapRows())
+			}
+		})
+	}
+}
+
+// What Restore refuses changes nothing: no file, no version, nothing left beside.
 func TestRestoreRefuses(t *testing.T) {
 	for _, tt := range []struct {
 		name string
@@ -612,15 +855,16 @@ func TestLargeFile(t *testing.T) {
 
 func TestSavedOutlivesItsThreads(t *testing.T) {
 	e := setup(t)
-	page := e.file("s-lead/p.html", "one")
-	a := e.attach("s-lead", Attachment{Files: []string{page}})
+	lead := e.newThread("")
+	worker := e.newThread(lead)
+	page := e.file(worker+"/p.html", "one")
+	a := e.attach(worker, Attachment{Files: []string{page}})
 	e.save(a.ID)
-	if got := e.DeletedWith([]string{"s-lead", "s-worker", "s-sub"}); len(got) != 0 {
+	if got := e.DeletedWith([]string{lead, worker}); len(got) != 0 {
 		t.Errorf("removing the thread would delete %v", got)
 	}
-	e.remove("s-sub")
-	e.remove("s-worker")
-	e.remove("s-lead")
+	e.remove(worker)
+	e.remove(lead)
 	a, err := e.Get(a.ID)
 	if err != nil || !a.Listed() || len(a.Threads()) != 0 || read(t, page) != "one" {
 		t.Fatalf("a saved artifact went with its threads: %+v, %v", a, err)
@@ -708,7 +952,6 @@ func TestSavedFileGone(t *testing.T) {
 	}
 }
 
-// What a stop left in the versions folder goes at the next start.
 // The folder of its own that a saved artifact got when its checkout went goes with it, however it
 // goes.
 func TestOwnFolderGoesWithIt(t *testing.T) {
@@ -749,23 +992,50 @@ func TestOwnFolderGoesWithIt(t *testing.T) {
 			}
 		})
 	}
+	// Unless another artifact is in it: a page can load what is beside it.
+	e := setup(t)
+	doc := e.file("checkout/plan.md", "# Plan")
+	a := e.attach("s-other", Attachment{Files: []string{doc}})
+	e.save(a.ID)
+	if err := os.RemoveAll(filepath.Dir(doc)); err != nil {
+		t.Fatal(err)
+	}
+	e.CheckFiles(context.Background())
+	more := e.attach("s-lead", Attachment{Files: []string{e.file(a.ID+"/more.html", "more")}})
+	if _, err := e.Delete(context.Background(), a.ID); err != nil {
+		t.Fatal(err)
+	}
+	if read(t, more.File()) != "more" {
+		t.Error("another artifact's file in it went")
+	}
 }
 
+// What a stop left in the versions folder goes at the next start. What has no name that the store
+// gives stays.
 func TestSweepVersions(t *testing.T) {
 	e := setup(t)
 	page := e.file("s-lead/p.html", "one")
 	a := e.attach("s-lead", Attachment{Files: []string{page}})
 	e.save(a.ID)
-	for _, p := range []string{filepath.Join(e.keepDir(a.ID), ".new-123", "0"), filepath.Join(e.keepDir(a.ID), "7", "0"), filepath.Join(e.versions, "a-000000000000", "1")} {
+	for _, p := range []string{filepath.Join(e.keepDir(a.ID), ".new-123", "0"), filepath.Join(e.keepDir(a.ID), "7", "0"), filepath.Join(e.versions, "a-000000000000", "1"),
+		filepath.Join(e.versions, "a-b-testing", "1"), filepath.Join(e.keepDir(a.ID), "notes")} {
 		if err := os.MkdirAll(p, 0o700); err != nil {
 			t.Fatal(err)
 		}
 		_ = os.Chmod(p, 0o500)
 	}
 	e.reopen()
-	entries, _ := os.ReadDir(e.versions)
-	kept, _ := os.ReadDir(e.keepDir(a.ID))
-	if len(entries) != 1 || len(kept) != 1 || kept[0].Name() != "1" {
-		t.Errorf("left %v and %v", entries, kept)
+	var left []string
+	for _, dir := range []string{e.versions, e.keepDir(a.ID)} {
+		entries, _ := os.ReadDir(dir)
+		for _, d := range entries {
+			left = append(left, d.Name())
+		}
+	}
+	want := []string{a.ID, "a-b-testing", "1", "notes"}
+	slices.Sort(left)
+	slices.Sort(want)
+	if !slices.Equal(left, want) {
+		t.Errorf("left %v, want %v", left, want)
 	}
 }

@@ -164,6 +164,9 @@ type copied struct {
 	newest time.Time
 }
 
+// newPrefix starts the name of a copy's folder until it is a version.
+const newPrefix = ".new-"
+
 func (c *copied) discard() {
 	if c != nil {
 		_ = removeTree(c.dir)
@@ -181,7 +184,7 @@ func (s *Store) copyFiles(id string, paths []string) (_ *copied, err error) {
 	if err := os.MkdirAll(root, 0o700); err != nil {
 		return nil, fmt.Errorf("artifact: versions folder: %w", diskErr(err))
 	}
-	dir, err := os.MkdirTemp(root, ".new-")
+	dir, err := os.MkdirTemp(root, newPrefix)
 	if err != nil {
 		return nil, fmt.Errorf("artifact: versions folder: %w", diskErr(err))
 	}
@@ -341,7 +344,9 @@ func (s *Store) commit(c *copied, id string, n int) error {
 		if err != nil || !d.IsDir() {
 			return err
 		}
-		defer func() { _ = os.Chmod(p, 0o555) }() // after what is in it
+		// Before what is in it is visited, which reads the folder and needs no write. Its files
+		// are read-only already (copyOne).
+		_ = os.Chmod(p, 0o555)
 		return nil
 	})
 }
@@ -422,10 +427,11 @@ func (s *Store) see(id string, c *copied) {
 	s.seen[id] = seen{sigs: c.sigs, files: c.files}
 }
 
-// addVersion makes the copy c version of the artifact id, made by the thread by, the current one if
-// current, and drops the oldest past MaxVersions. also, if set, changes the record in the same
-// step. It returns the number given.
-func (s *Store) addVersion(ctx context.Context, id string, c *copied, by string, current bool, also func(*Artifact)) (int, error) {
+// addVersion makes the copy c a version of the artifact id, made by the thread by, and drops the
+// oldest past MaxVersions. It is the current one, unless going is the version that Restore is
+// putting in: then it is kept beside the current one, and going stays too (prune). also, if set,
+// changes the record in the same step. It returns the number given.
+func (s *Store) addVersion(ctx context.Context, id string, c *copied, by string, going int, also func(*Artifact)) (int, error) {
 	var n int
 	var gone []int
 	committed := false
@@ -441,14 +447,14 @@ func (s *Store) addVersion(ctx context.Context, id string, c *copied, by string,
 		committed = true
 		a.lastVersion = n
 		a.Versions = append(a.Versions, Version{Number: n, CreatedAt: d.now, Size: c.size, ThreadID: by, Files: c.files})
-		if current || a.Current == 0 {
+		if going == 0 || a.Current == 0 {
 			a.Current = n
 		}
 		a.UpdatedAt = d.now
 		if also != nil {
 			also(a)
 		}
-		gone = prune(a)
+		gone = prune(a, going)
 		return nil
 	})
 	if err != nil {
@@ -465,16 +471,18 @@ func (s *Store) addVersion(ctx context.Context, id string, c *copied, by string,
 	return n, nil
 }
 
-// prune drops the versions of a past the latest MaxVersions, but not the current one, and gives
-// their numbers.
-func prune(a *Artifact) []int {
+// prune drops the versions of a past the latest MaxVersions, and gives their numbers. The current
+// one stays, and so does going, the one that Restore is putting in: it becomes current once it is
+// in the files. One that stops being current that way is dropped only by the next version made,
+// so that one can go back to it until then.
+func prune(a *Artifact, going int) []int {
 	if len(a.Versions) <= MaxVersions {
 		return nil
 	}
 	var gone []int
 	keep := a.Versions[len(a.Versions)-MaxVersions:]
 	a.Versions = slices.DeleteFunc(slices.Clone(a.Versions), func(v Version) bool {
-		if v.Number == a.Current || slices.ContainsFunc(keep, func(k Version) bool { return k.Number == v.Number }) {
+		if v.Number == a.Current || v.Number == going || slices.ContainsFunc(keep, func(k Version) bool { return k.Number == v.Number }) {
 			return false
 		}
 		gone = append(gone, v.Number)
@@ -506,7 +514,7 @@ func (s *Store) keepNow(ctx context.Context, a *Artifact, by string, also func(*
 			return nil
 		})
 	}
-	n, err := s.addVersion(ctx, a.ID, c, by, true, also)
+	n, err := s.addVersion(ctx, a.ID, c, by, 0, also)
 	if err == nil {
 		s.see(a.ID, c)
 	}
@@ -646,7 +654,7 @@ func (s *Store) TurnEnded(threadID string) {
 		case known && !c.newest.Before(t.TurnStartedAt):
 			by = threadID
 		}
-		if _, err := s.addVersion(context.Background(), a.ID, c, by, true, nil); err != nil {
+		if _, err := s.addVersion(context.Background(), a.ID, c, by, 0, nil); err != nil {
 			c.discard()
 			s.o.Log.Warn("keep a version of an artifact", "artifact", a.ID, "thread", threadID, "err", err)
 			continue

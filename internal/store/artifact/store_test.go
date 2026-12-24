@@ -59,6 +59,16 @@ func (e *env) thread(id, by string) {
 	e.threads[id] = by
 }
 
+// newThread makes a thread by the thread by, with an id as the thread store makes them, for a test
+// of what is in its folder: only a folder named so is a thread's. The default threads have short
+// ids, to read.
+func (e *env) newThread(by string) string {
+	e.t.Helper()
+	id := "s-" + strings.TrimPrefix(newID(), "a-")
+	e.thread(id, by)
+	return id
+}
+
 // remove is what the thread store does with a thread that is removed.
 func (e *env) remove(id string) {
 	e.t.Helper()
@@ -298,14 +308,16 @@ func TestLinks(t *testing.T) {
 // one. Opening any other file only links what already is one.
 func TestOpened(t *testing.T) {
 	e := setup(t)
+	other := e.newThread("")
 	for name, want := range map[string]string{
-		"s-other/new.html":        "s-lead:user",
-		"s-other/notes.md":        "s-lead:user",
-		"s-other/data.json":       "",
-		"s-other/a.png":           "",
+		other + "/new.html":       "s-lead:user",
+		other + "/notes.md":       "s-lead:user",
+		other + "/data.json":      "",
+		other + "/a.png":          "",
 		"beside.html":             "",
 		"welcome/index.html":      "",
 		"checkout/s-1/index.html": "",
+		"s-curve/index.html":      "", // somebody's folder
 	} {
 		path := e.file(name, "")
 		e.Opened(t.Context(), "s-lead", path, ByUser)
@@ -317,8 +329,8 @@ func TestOpened(t *testing.T) {
 			t.Errorf("%s: %q, want %q", name, got, want)
 		}
 	}
-	e.Opened(t.Context(), "", e.file("s-other/late.html", ""), ByUser)
-	e.Opened(t.Context(), "s-gone", e.file("s-other/later.html", ""), ByUser)
+	e.Opened(t.Context(), "", e.file(other+"/late.html", ""), ByUser)
+	e.Opened(t.Context(), "s-gone", e.file(other+"/later.html", ""), ByUser)
 	if n := len(e.Snapshot().Artifacts); n != 2 {
 		t.Errorf("%d artifacts, want the 2 that a thread links", n)
 	}
@@ -329,17 +341,19 @@ func TestOpened(t *testing.T) {
 func TestRemovedThreads(t *testing.T) {
 	ctx := context.Background()
 	e := setup(t)
-	page := e.file("s-worker/p.html", "")
-	beside := e.file("s-worker/p.css", "")
-	a := e.attach("s-worker", Attachment{Files: []string{page}})
-	mine := e.attach("s-worker", Attachment{Files: []string{e.file("s-worker/q.md", "")}})
-	if _, _, err := e.Link(ctx, mine.ID, "s-lead", Manual, false); err != nil {
+	lead := e.newThread("")
+	worker := e.newThread(lead)
+	page := e.file(worker+"/p.html", "")
+	beside := e.file(worker+"/p.css", "")
+	a := e.attach(worker, Attachment{Files: []string{page}})
+	mine := e.attach(worker, Attachment{Files: []string{e.file(worker+"/q.md", "")}})
+	if _, _, err := e.Link(ctx, mine.ID, lead, Manual, false); err != nil {
 		t.Fatal(err)
 	}
 	elsewhere := e.file("checkout/r.html", "")
-	c := e.attach("s-worker", Attachment{Files: []string{elsewhere}})
-	e.file("s-worker/part.png", "") // of the page, and no artifact
-	shot := e.attach("s-worker", Attachment{Files: []string{e.file("s-worker/shot.png", "")}})
+	c := e.attach(worker, Attachment{Files: []string{elsewhere}})
+	e.file(worker+"/part.png", "") // of the page, and no artifact
+	shot := e.attach(worker, Attachment{Files: []string{e.file(worker+"/shot.png", "")}})
 	exists := func(p string) bool { _, err := os.Stat(p); return err == nil }
 	deleted := func(threads ...string) string {
 		var names []string
@@ -349,33 +363,33 @@ func TestRemovedThreads(t *testing.T) {
 		return strings.Join(names, " ")
 	}
 
-	if got := deleted("s-worker"); got != "" {
+	if got := deleted(worker); got != "" {
 		t.Errorf("without the worker, the lead still has them, and yet these go: %s", got)
 	}
-	if got := deleted("s-worker", "s-lead"); got != "p.html q.md shot.png" {
+	if got := deleted(worker, lead); got != "p.html q.md shot.png" {
 		t.Errorf("without both go %q", got)
 	}
-	e.remove("s-worker")
-	if got := e.links(a.ID); got != "s-lead:child(s-worker)" {
+	e.remove(worker)
+	if got := e.links(a.ID); got != lead+":child("+worker+")" {
 		t.Errorf("after the worker is gone: %s", got)
 	}
-	if got := e.links(mine.ID); got != "s-lead:child(s-worker),off" {
+	if got := e.links(mine.ID); got != lead+":child("+worker+"),off" {
 		t.Errorf("one that the lead took off: %s", got)
 	}
 	if !exists(page) || !exists(beside) || len(e.gone) > 0 {
 		t.Errorf("the folder of a removed thread went with an artifact in it: %v", e.gone)
 	}
 	e.reopen()
-	if got := deleted("s-lead"); got != "p.html q.md shot.png" {
+	if got := deleted(lead); got != "p.html q.md shot.png" {
 		t.Errorf("with the lead go %q", got)
 	}
-	e.remove("s-lead")
+	e.remove(lead)
 	for _, id := range []string{a.ID, mine.ID, c.ID, shot.ID} {
 		if got := e.links(id); got != "gone" {
 			t.Errorf("no thread links %s and it is still there: %s", id, got)
 		}
 	}
-	if exists(filepath.Dir(page)) || !slices.Equal(e.gone, []string{"s-worker"}) {
+	if exists(filepath.Dir(page)) || !slices.Equal(e.gone, []string{worker}) {
 		t.Errorf("the folder is still there, or nobody was told: %v", e.gone)
 	}
 	if !exists(elsewhere) {
@@ -416,13 +430,19 @@ func TestProjects(t *testing.T) {
 	check("the last one took it off", "p4")
 }
 
-// What was left by a daemon that stopped half way goes at the next start, and nothing else does.
+// What was left by a daemon that stopped half way goes at the next start, and nothing else does:
+// a folder that a person or an agent made stays, whatever it is called.
 func TestStartCleansUp(t *testing.T) {
 	e := setup(t)
-	welcome, own, live := e.file("welcome.html", ""), e.file("mine/x.html", ""), e.file("s-other/x.html", "")
-	left := e.file("s-gone/x.html", "")
-	a := e.attach("s-sub", Attachment{Files: []string{e.file("s-sub/x.html", "")}})
-	for _, id := range []string{"s-sub", "s-worker", "s-lead"} {
+	live := e.file(e.newThread("")+"/x.html", "")
+	stays := []string{e.file("welcome.html", ""), e.file("mine/x.html", ""), live, e.file("s-curve/x.html", ""),
+		e.file("a-b-testing/results.html", ""), e.file("s-lead/x.html", ""),
+		// Named as an artifact's own folder: one goes with its record, never by its name.
+		e.file("a-0123456789ab/x.html", "")}
+	left := e.file("s-"+strings.TrimPrefix(newID(), "a-")+"/x.html", "")
+	sub := e.newThread("s-worker")
+	a := e.attach(sub, Attachment{Files: []string{e.file(sub+"/x.html", "")}})
+	for _, id := range []string{sub, "s-worker", "s-lead"} {
 		if _, err := e.db.Exec(`DELETE FROM threads WHERE id = ?`, id); err != nil {
 			t.Fatal(err)
 		}
@@ -432,12 +452,12 @@ func TestStartCleansUp(t *testing.T) {
 	if got := e.links(a.ID); got != "gone" {
 		t.Errorf("it is linked by nobody: %s", got)
 	}
-	for _, p := range []string{welcome, own, live} {
+	for _, p := range stays {
 		if _, err := os.Stat(p); err != nil {
 			t.Errorf("%s is gone", p)
 		}
 	}
-	for _, p := range []string{filepath.Dir(left), filepath.Join(e.root, "s-sub")} {
+	for _, p := range []string{filepath.Dir(left), filepath.Join(e.root, sub)} {
 		if _, err := os.Stat(p); err == nil {
 			t.Errorf("%s is still there", p)
 		}
