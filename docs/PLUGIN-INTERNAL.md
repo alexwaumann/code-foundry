@@ -1,0 +1,69 @@
+# The internal API
+
+Four reviews combined (two of the internal names, two of the daemon's RPCs). Nobody outside the app depends on any of this,
+so it can change at any time, also after 1.0.0. The names that stay are listed in
+[PLUGIN-ACTIONS.md](PLUGIN-ACTIONS.md#internal).
+
+| | Today | Target |
+| --- | --- | --- |
+| Internal names | 86 planned (22 commands are marked internal today) | 67 |
+| Internal arguments | 29 | about 13 |
+| RPCs | 264 | about 33 |
+
+## The rule: one way in
+
+The window, the CLI, pages and plugins all call names, over one RPC (`Command.Invoke`, and `Data.Watch` to follow a read). An
+RPC of its own is only for what a name cannot carry: a stream of small changes, raw bytes, or something that belongs to this
+one window or mounted page. An internal name is a normal name that others are refused.
+
+## RPCs that stay
+
+| For | RPCs |
+| --- | --- |
+| Names | `Command.List`, `Command.Invoke`, `Data.Watch`, `Data.Change`, `Data.Settle` |
+| Connection and window | `Health.Ping`, `Event.Watch`, `Event.SetClientState` (with the viewport), `Layout.Apply` |
+| Threads | `Thread.WatchThread`, `Thread.StageAttachment`, `Ember.WatchBoard` |
+| Terminals | `Terminal.Attach`, `Terminal.Write`, `Terminal.Resize` |
+| Files and projects | `Filesystem.SearchText`, `Project.Clone` |
+| Pages and views | `Page.Open`, `Page.Backend`, `Page.Store`, `Page.Fetch`, `Page.Credential`, `Page.Report` |
+| Dictation | `Watch`, `Session`, `Audio`, `Start`, `Stop`, `Report` |
+| Mac host | `Ui.PublishTheme`, `Ui.GetTheme`; `Ui.WatchShots` and `Ui.PublishShot` until pages are drawn without a window |
+
+What goes: about 132 that only the daemon itself calls, which become plain Go methods; 3 that nobody calls
+(`Project.Watch`, `Terminal.Get`, `Search.ListRecent`); and about 95 that do what a name does.
+
+## What became of the internal names
+
+| Names | Become |
+| --- | --- |
+| `composer.draft.*`, `tab.keep`, `tab.closes-with-thread` | operations of `Layout.Apply`, which has them already |
+| `file.save` | `file.write` without text |
+| `view.forward`, `view.find.next`, `view.find.previous`, `dictation.hold.pause`, `dictation.hold.resume` | an argument of `view.back`, `view.find`, `dictation.hold-key` |
+| `ember.task.update`, `.cancel`, `.revise` | `ember.task.edit`. `ember.task.done` stays, as it checks the branch |
+| `ember.followup.decide` | `request.answer` |
+| `layout.threads-open-as.preview` | the question that `settings.set` asks |
+| `search.find`, `search.open-hit` | `search.record`, and `search.seen` with a hit |
+| `thread.snooze.events` | `thread.snooze-options` |
+| `thread.commands`, `thread.reseed`, `ember.reseed`, `plugin.installs`, `notification.test`, `dictation.hold` | nothing: the window has it already, or nobody calls it |
+
+## Where the reviews disagreed
+
+- **A name or an RPC for a dialog's own read** (`file.infer`, `project.inspect`): a name, by the rule above.
+- **Cloning a project** keeps its RPC, for its progress and for cancelling.
+- **Ember's board** keeps its stream, so that its parts always fit together.
+- **`Layout.ImportLegacy`** is gone (#1430). Who updates from a version before 2026-11-12 loses the arrangement of old panel tabs,
+  and no work.
+
+## Order
+
+1. **Done (#1429):** who may call what is decided by the credential. A thread's opens 15 RPCs, the ones its CLI needs.
+2. **Being built, by itself:** remove the RPCs that only the daemon calls, and the dead ones. It is mechanical, depends on no open
+   decision, and after it a new action needs no RPC.
+3. **With the list of names:** the window's reads move to names, one area at a time.
+4. **With the requests to the user:** the three ways in which a page acts become one.
+5. **With each built-in view:** its own RPCs go when the original does.
+
+To measure on the way: large pull requests and diffs as JSON through `Command.Invoke`.
+
+Settled: agents may read and edit the dictation vocabulary, so that one can go through the user's messages and correct it.
+Today's code keeps the list from them, but every name in it is in the threads that they can read.

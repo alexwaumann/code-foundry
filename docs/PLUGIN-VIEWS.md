@@ -1,0 +1,378 @@
+# Target architecture
+
+Draft for 1.0.0, the next release. Every breaking change is made before it. Nothing here is built until its
+decision is Settled.
+
+- **Settled**: decided.
+- **Proposed**: a recommendation waiting for an answer.
+- **Open**: needs a conversation first.
+
+| Part | Status |
+| --- | --- |
+| Clean up the written rules | Done (#1424) |
+| Shorten the architecture, remove the old notes | Done (#1425, #1426) |
+| 1. What is core, and [the list of actions](PLUGIN-ACTIONS.md) | Core settled. The list is settled: 203 names instead of 394 |
+| 1b. [The internal API](PLUGIN-INTERNAL.md) | Settled: 67 internal names, and about 33 RPCs instead of 264 |
+| 2. Views | Settled |
+| 3. File editing | Settled |
+| 4. Asking the user | Settled, except for how it looks |
+| 5, 6. Built-in plugins, deleting the originals | Settled |
+| 7. Menus and dialogs of plugins | Settled |
+| 8. Artifacts and names | Settled, except for the UI, which is drawn next |
+| 11. One-time code to remove | Settled |
+| 12. Build order | Settled. Stage 1 is being built |
+| 9. Gaps, and when to close them | Settled as the work of stage 2 |
+| 10. Ember's side chats | Part of 1.0.0, designed after stage 3 |
+
+## Principles
+
+1. **The daemon does the work.** It has the data, keeps it fresh and carries out every action. A UI draws, and asks for
+   things. Everything works without a UI. A UI can ask for a fresh read, and does not decide when one is needed.
+2. **One list of names.** Keys, palette, menus, the CLI, pages, plugins and agents use the same actions and reads, with
+   the same arguments. A read that can be followed is followed with `watch`.
+3. **The agent does the work, the user points and decides.** Before a feature is added: would the user be better off
+   asking the model? Then the feature is a better way to show the model what they mean (quote a text, circle a part of a
+   page, name a line), not a tool for doing it by hand. Small things by hand stay, such as a secret in a `.env`.
+4. **Core is small.** What is not core is a built-in plugin made with the public API, which a user can replace.
+5. **Trust is whole.** An installed and enabled plugin is trusted. An HTML page is trusted or it is not. A trusted page
+   and a plugin's view can call the same actions: every public one. What decides trust or guards secrets is not public
+   (settled): trusting a page, a plugin's secrets, and settings such as which plugin shows a file. Otherwise a page
+   could trust the next one, and a plugin could choose itself.
+
+## 1. What is core (settled)
+
+Something is core when plugins need it to exist or be shown, when it guards trust or confirmations, when it must work with
+every plugin broken, or when it protects work the user has not saved. Threads and Ember are core because they are the
+product.
+
+| Core | Built-in plugin |
+| --- | --- |
+| Threads, conversation, composer, thread info | Pull requests dashboard |
+| Ember and its side chats | Pull request |
+| Tabs, panes, spaces, sidebar | Diff |
+| Commands, palette, menus, keys | File viewer, with editing and sets of images |
+| Settings, notifications, terminal | Projects pages |
+| Artifacts and plugin views | |
+| Trust and confirmations | |
+| Git, GitHub and file data and actions | |
+| MCP panel, usage | |
+| Skills, memory and themes pages, and the shops for skills and plugins | |
+| Dictation, updates | |
+
+## 2. Views
+
+**Kinds (settled).** A kind is a view that the app itself opens and that a user may want to replace. Anything else a
+plugin draws is a view of its own, with no kind.
+
+| Kind | Opened by | Shows |
+| --- | --- | --- |
+| `prs` | `pr.dashboard.open` | the user's pull requests |
+| `pr` | `pr.open` | one pull request |
+| `diff` | `diff.open` | a comparison: of a checkout, or of a pull request |
+| `file` | `file.open` | one file, or several images |
+| `projects` | `project.open` | projects, worktrees and workspaces |
+
+- A kind can be added at any time without breaking a plugin, so five is enough to start. Artifacts are core: they hold what
+  the user keeps, and decide what is trusted.
+- `pr-diff` goes into `diff`. Both draw changed files, and only where they come from differs.
+- A `file` view can say which files it is for, such as `*.md`. The built-in opens the others.
+
+**No contract (settled).** The action defines what can be asked. A view uses what it wants of it. The built-ins support
+everything, held by a test.
+
+What is left is small: the app tells a view what to show (the action's arguments), and the user can always switch to
+the built-in from the tab's menu. If a view is off, broken or not made for that file, the built-in opens.
+
+## 3. File editing
+
+**Settled:** the view draws the editor, cursor, find and Save. The daemon writes the file and refuses a save over one
+that changed.
+
+**Settled:** the daemon also holds the unsaved text, since a view can be unloaded or crash, and then only the daemon can
+still have it. In memory only, since an edited file is often a secret. A tab's dot, the question before a close or a
+restart, and a thread's request to edit all come from that. So a view needs to say only: here is the text, save it, drop it.
+
+**Settled:** a view may read a protected file (`~/.npmrc`, `~/.ssh/config`) that the user opened in it, and no other. "The
+user opened it" means that the call came from the window's own controls, with the window's own credential: a click on a
+file, or a choice in the picker. The daemon then lets that one tab read that one file until it closes. If a thread or a
+page opens such a file, the tab shows its name and a Show button, and the click on that is the user's.
+
+**Settled:** the editor stays what it is today, with no new features. It is for a quick fix or a secret. Work on code goes to the agent.
+
+## 4. Asking the user (settled)
+
+A sandboxed thread cannot reach the network or write outside its folders, but the daemon can, and does what the thread
+asks. Today `terminal.new --run` runs any command outside the sandbox, and a question is answered with the caller's own
+`--yes`. The user has to be the one who says yes, and be asked as seldom as possible.
+
+**When it asks.** Claude's permission mode has already judged the call, so Code Foundry asks only where the call would get
+past that: a command that the daemon runs outside the sandbox, a plugin or skill that is installed, a terminal that the user
+works in, and a few actions that speak for the user. They are the 20 marked in [the list](PLUGIN-ACTIONS.md#what-asks-first).
+
+- **These ask nothing.** `pr.merge`, `pr.auto-merge`, `pr.review`, `worktree.delete`, `git.branch.delete`,
+  `action.run`, `file.write`, and settings. A thread changes several settings with one call.
+- Settings that only the user may change today become free, except four that name a program or where plugins come from
+  (`advanced.claude_path`, `advanced.gh_path`, `gitops.editor_command`, `plugins.registries`): those ask, once for the call.
+- An action of the project was saved by the user, or allowed when a thread added it. So adding one or changing its command
+  asks, and running it does not.
+- `file.write` writes anywhere the user can, for a thread, a page and a view alike. Where the sandbox matters, Claude is given
+  the home folder anyway, and auto mode judges what is unsafe. Only Code Foundry's own folder is refused: what is trusted is
+  recorded there. `save-as` is there for a page that wants the user to pick the place, not as a limit.
+- Only a sandboxed thread asks before it runs a command or reads a terminal. Another one could do it itself. What speaks for the
+  user asks in every thread.
+- **Claude Code says whether it is sandboxed**: `sandbox_enabled` in the `system/init` message that starts each turn (tested on
+  2.1.354, on and off). It has read every settings file by then, the managed ones too, so the daemon reads none, and there is
+  no setting of our own. The field is not documented. When it is missing or unknown, the thread counts as sandboxed, so an
+  update of Claude Code can only make it ask more.
+
+**Who owns what.** A thread knows which thread created it. A linked tab belongs to a thread, and through it to the threads
+above. A terminal says which thread or checkout it belongs to, but not who started it, and the user types in a thread's
+terminals too. So "its own terminal" is not a safe rule for reading.
+
+**Commands and what they print (settled).** A command that the user allowed runs by itself in a terminal made for it, without a
+shell around it. Everything in that terminal is that command's output, so the thread can read all of it and nothing else. To
+read another terminal it asks, and gets the text once.
+
+**Without filling its context.** The answer has the exit code, the end of the output, how long all of it is, and the path of a file with
+all of it, which the thread searches with its own tools, as Claude does with its background commands. **The end is at most 4,000
+characters** (about 1,000 tokens), and at most 40 lines. A limit in lines alone would not hold: one line of JSON can be a
+megabyte. It starts at the beginning of a line where it can, and a line longer than 500 characters is cut in its middle, with the
+number of characters left out. The text is what the terminal shows, so a progress bar is its last state and not a thousand lines.
+The files are deleted when the thread is archived, or removed. Until then a thread keeps 100 MB of them at most: the oldest go
+first, and of one endless output the end is kept. It has the same shape in
+two cases:
+
+| | A command the thread asked to run | Another terminal |
+| --- | --- | --- |
+| The user is asked | once, before it runs | for each read, unless allowed for the thread |
+| When the text comes | by itself, when the command ends. The thread can look before that | at once |
+| What it is | everything the command printed | what is on the screen, and the scrollback in the file |
+| Exit code | yes | of the last command, if the shell reports it |
+
+A user who quotes from a terminal in the composer has handed it over, and nothing is asked.
+
+**How a request works**
+
+1. The thread calls the action and gets an answer at once: it waits for the user, with the request's id. It goes on, or ends
+   its turn.
+2. The user sees the exact command, where it runs, and what the thread says it is for, in the card that Claude's own
+   permission questions use, under Needs you and in the bell. A worker's request goes to the user, not to its lead.
+3. On yes, the daemon carries out exactly what was shown, and the thread is woken with the result. On no, the thread gets
+   the user's words.
+4. "Allow in this thread" remembers this action with these arguments until the thread is archived.
+5. In the user's own terminal, `code-foundry request list` and `code-foundry request answer` do the same. A thread's
+   credential is refused there.
+
+**What it protects, and what not**
+
+- The window's token stays in its file (settled): in auto mode Claude's classifier reviews a command that reads it. Threads
+  can be started with a rule that denies reading that file, for the other modes.
+- `npm test` as an action runs files that the thread can edit. So does a plugin that a thread is working on.
+- Claude's own questions about its tools stay Claude's. The daemon guards only what it does itself.
+
+**Ember's own.** Its memory, requests and follow-ups are for Ember, the window and the user's own terminal, as today. Its chat
+is not yet: any thread can read it with `thread.read` and finds it with `thread.search`. That closes too.
+
+## 5. Built-in plugins (settled)
+
+- Always on, cannot be removed, need no consent, and run no programs.
+- Always the fallback. If the built-in itself fails, the app draws a plain card with Retry and a way to open the thing
+  elsewhere.
+- One that is not on screen has no page loaded.
+- To change one, copy it and choose the copy in Settings. "Switch to Built-in" is in the tab menu of a replacement.
+
+## 6. Deleting the originals (settled)
+
+One view at a time. The built-in gets a list of what the original does, passes it, becomes the default, and the original
+is deleted in the same step. Code that core still uses moves out first. Ember gets a package of its own.
+
+## 7. What else a plugin can add (settled)
+
+**Menus.** A command names the menus it belongs in, as today for `thread` and `pull-request`. Added: `file`, `worktree`,
+`project` and `artifact`, in the same Plugins submenu. A plugin without a backend can have an item too: it opens one of the
+plugin's views with the clicked thing. That is one more field on the item, and no new idea.
+
+**Dialogs (settled).** Two forms of one action, `dialog.show`, for a plugin's view and its backend:
+
+- **Title, text and buttons.** Any number of buttons, each with an id, a label and one of the app's own looks (`primary`,
+  `secondary`, `outline`, `ghost`, `destructive`). The text is Markdown. The answer is the id, or nothing if the user closed it.
+- **A view of the plugin.** The app draws the frame: backdrop, title, close button, Escape, keyboard focus. In it is the same
+  page that a tab would load, told that it is in a dialog. It closes itself with a value, and that value is the answer. A
+  form is always this, so the first form never needs fields. A menu item, a key or `plugin.open` can open a view this way too,
+  with nobody waiting for a value.
+
+**Size.** The plugin gives a width and a height, or leaves one out: then the width is that of the app's own dialogs, and the
+height follows the content. It never gets larger than the window.
+
+**A button** only says which one was pressed, and the plugin's code goes on from there. Or it names an action with its
+arguments: then the app runs it, the dialog stays open and busy meanwhile, shows an error in place, and closes when it worked.
+The dialog was the question, so the action asks nothing more, unless the button says `ask`. What an action refuses, such
+as deleting a worktree with uncommitted work, is an error and not a question, and is shown in the dialog.
+A view that has asked in its own way passes `yes` with its call. (The preview of the pull request view does not, so a merge is
+confirmed twice.)
+
+**When it opens.** At once, whoever asks, a backend too. A plugin that gets in the way is disabled, or fixed by its author. Two
+things are the app's own, and not limits on plugins: one dialog at a time, the next one waits; and a button takes no click or
+Enter in the first moment after the dialog appeared, since that was meant for what was under it. With no window open, it
+appears when one opens.
+
+The answer goes back through the daemon. A plugin can take its question back, and it goes when the plugin stops.
+
+**Used by the app first (settled).** The built-in views have no other dialogs than these, and the app's own confirmations and
+sheets use the same frame and buttons. It becomes public after that, with what we learned. Adding an optional field later
+breaks nothing. Changing what one means does, so there are few. Today's `confirm` and `compose` dialogs of `cfView` become these two.
+
+## 8. Artifacts and names
+
+Settled names:
+
+| Name | Is |
+| --- | --- |
+| **Artifact** | something an agent made for the user to look at and keep: a page, a document (Markdown) or images |
+| **Page** | an HTML artifact. Decks, dashboards and small tools are pages |
+| **Visual** | a drawing inside a reply. It is part of the message, not an artifact |
+| **Plugin** | an installed package: views, a backend, skills, or any of these except skills alone |
+| **View** | what a plugin draws in a tab. Called "surface" today |
+
+**Artifacts are part of 1.0.0. The record and the actions come first, then the UI.**
+
+Settled:
+
+- The library lists only what the user saved. A thread lists all of its own.
+- A saved artifact follows the thread's edits. A version is kept at the end of a turn that changed it, not at each write.
+- One version is **current**. Going back to an earlier one makes that one current, and changes no other. The thread's file is
+  set to it as well: otherwise its next edit would build on the version that the user left. That edit becomes a new version,
+  and current.
+- Artifacts have a folder of their own, and today's pages move into it (below).
+
+**Threads link an artifact, and nobody owns it**, as with a pull request. The first thread made it, others link it later, and each
+of them may edit it. The daemon has a record of each page already, for its trust, found by the path of its file. It becomes the
+artifact's record, found by its id:
+
+| Field | |
+| --- | --- |
+| `id`, `kind`, `title`, `description`, `icon` | `kind` is `page`, `document` or `images` |
+| `file` | the one file (for images, files) that every linked thread edits |
+| `threads` | the ones that link it. A project's artifacts are those of its threads |
+| `saved`, `current`, `versions` | a version has its number, time, size, and the thread and turn that made it |
+| trust, stored data, keys | by id, so moving the file loses nothing |
+
+- **It links itself.** Nobody has to link first. An artifact is linked to a thread that attaches it, edits it, or opens it; to the
+  thread from which the user opens it; and to one that the user tags it for in the composer (a group Artifacts under `@`, beside Threads
+  and Files). Reading one does not link it. A link goes up to the threads above, as with pull requests. `thread.artifact.link` does it
+  by hand, and with `linked=false` takes it off. Then only an edit, or the user, links it again.
+- **How an edit is noticed:** Claude's edit and write calls name the file. A change made in another way, such as by a script, is found
+  at the end of the turn, when versions are made, and counts for a linked thread whose turn it was.
+- **What a tag tells the thread:** the title, the path of the file, the current version, and which other threads link it.
+- **Every thread may write in the artifacts folder,** so that a linked one can edit a file that another thread made.
+- **Two threads at once:** nothing is locked. Claude refuses to edit a file that changed since it read it, so the second one reads
+  again and goes on from there. Each version says who made it.
+- **What makes two attachments one artifact:** the same file, or for images the id that the first `artifact.attach` returned.
+- **Versions are kept from the first save on.** Before that there is only the file. The last 10 are kept, and always the
+  current one. What a page stored is not part of a version.
+- **How long it lives:** one that is saved stays until the user deletes it. One that is not goes with the last thread that links it.
+  An archived thread still links it. A saved file in a checkout is copied by the daemon, so it outlives the checkout.
+
+| Action | |
+| --- | --- |
+| `artifact.attach` | adds a card for it to a thread, and links it |
+| `artifact.list` | of a thread, a project, or the saved ones. With `artifact`, that one with its versions |
+| `artifact.open` | opens one, or an earlier version of it. `page.open` stays for an HTML file by its path |
+| `artifact.save`, with `off` | puts it in the library, or takes it out |
+| `artifact.edit` | title, description, icon, or which version is current |
+| `thread.artifact.link` | links one to a thread, or takes it off, as `thread.pr.link` does |
+
+**The move (settled).** Once, when the first 1.0.0 daemon starts:
+
+1. `~/.code-foundry/pages` is renamed to `~/.code-foundry/artifacts`. Its folders per thread stay as they are. From
+   then on, a folder's name says only where a file was made. A link with the old name stays, since old replies, and what Claude remembers of a conversation, name the old paths. The daemon
+   follows links already, so there is still one place and one record.
+2. Trust, owners, stored data and Keychain items, which are found by a page's path today, are written to its record.
+3. The database and the records are copied first, and a failure leaves everything as it was, for the next start.
+
+A page in a checkout stays there, because it is part of the user's repository. It gets a record all the same.
+
+A page opened outside Code Foundry should look the same. Today its styles come from the daemon, so as a plain file it has
+none. It opens in the browser through the daemon, and is exported as one file with the styles in it.
+
+## 9. Gaps, and when to close them (settled)
+
+The daemon has the data that a replacement view needs. What it lacks is the decisions, which the window makes today.
+Each gap is closed before the view that needs it, or its rules are copied into every replacement.
+
+| Gap | Today | Target | Before |
+| --- | --- | --- | --- |
+| What a pull request needs from the user | Worked out in the window, in the preview plugin and for the bell, and they differ | `pr.list` and `pr.get` say it | the pull request views |
+| Whether it can merge, and why not | The window. The daemon checks open, draft and method | `pr.get` says it, and `pr.merge` holds to the same rule | the pull request views |
+| Which thread gets a task | The window. Without a thread, the CLI always starts a new one | The daemon chooses, for every caller | the pull request views |
+| A diff is read in two ways | `git.compare` for a checkout, `pr.diff` for a pull request | `diff.get` and `diff.file` for both | the diff view |
+| Unsaved text | Only the window has it. A restart that an agent asks for warns nobody | The daemon holds it in memory, and asks before it is lost | the file view |
+| A thread's request to edit a file | The window tells the thread that it was saved | The daemon does | the file view |
+| Projects, worktrees and Git from a plugin's view | Not possible | Every public action is | the projects view |
+| Pointing at something | `composer.stage` takes text, and only for a thread on screen | Quotes with their file and lines, and images, for any thread | 1.0.0 |
+| A plugin's question to the user | Needs a window, may be asked twice, and the plugin never hears the answer | `dialog.show`: one question, one answer | 1.0.0 |
+| A thread's way out of its sandbox | `terminal.new --run`, or `action.add` and then `action.run`, runs any command, and `--yes` answers the question | The user says yes, in the app or in their own terminal | 1.0.0, or sooner |
+| Which threads need the user | The window decides, and the CLI has another set | `thread.list` says it, and the badge, the bell and `thread.next` use it | 1.0.0 |
+| Online or not | Nobody knows. After a dropped connection GitHub can stay paused for 15 minutes | `app.status` says it. What needs the network pauses, and goes on by itself. What the user asks for is always tried | 1.0.0 |
+| Theme contrast | Checked only while a window is open | The daemon checks it | any time |
+| Drawing a page or a view for a check | Needs a window | Works without one | can wait |
+
+A built-in plugin may use public names only. A test holds that, so a replacement can always do as much.
+
+## 10. Ember's side chats (part of 1.0.0, not designed yet)
+
+Like a project in Claude Code: one conversation for one area of work, which starts threads, knows their state, and has
+instructions and a memory of its own. Code Foundry has the parts: Ember has the conversation, the tasks and the memory, and a
+workspace has the repositories, instructions and skills. So a side chat is probably Ember in a workspace. It is core. It is
+designed after the views, and may change `ember.open`, `ember.status` and `ember.task.list`.
+
+Publish and Initialize Git do the job themselves (settled): there is nothing for an agent to judge, only an owner, a name and
+a visibility for the user to choose.
+
+## 11. One-time code to remove (settled)
+
+**The rule:** what 0.29.0, the last stable release, has already done at its first start is not done again. Who updates from an older
+version straight to 1.0.0 keeps their threads, projects and settings, and loses some old arrangements.
+
+| Code | Lines, with tests | |
+| --- | --- | --- |
+| Import of the panels from before 0.22 | about 7,200, with its test data | Done (#1430) |
+| About 135 RPCs that only the daemon calls, or nobody | | Being removed |
+| Copying what pages stored per thread to each page (`carry.go`) | about 700 | Being removed |
+| Settings steps that 0.29.0 has done: keeping Tabs on an old home, two resets | about 500 | Being removed |
+| The window's ways around an older daemon, in about 35 places | | Being removed: one check. If the versions differ, the window says so with Restart now |
+| The way back to a build from before 0.22 (`LayoutWayBack`) | about 100, and its SQL | Being removed |
+| Trust worked out from the answers of older versions (`olderTrust`) | | With the move of the pages, which needs it a last time |
+
+**What has to stay, since removing it would cost a user something of theirs:**
+
+- The database's migrations. Everybody's database was made by an earlier version, and without them it does not open.
+- What 1.0.0 changes itself: the move of the pages, the keys a user has changed (their commands get new names), and threads whose
+  default model is still the old one. Nobody on 0.29.0 has had these.
+  They are all in one place, `internal/upgrade`: one file for each version that they lead **to**, and each step says so. A release is
+  refused while a step is older than two minor releases (the steps to 1.0.0 have to be gone in 1.3.0), so they are not forgotten.
+  The database's migrations are not among them.
+- The small tables of retired models, settings and names. A saved value can be years old, and each costs a line.
+- The page library's addresses without a version number, which pages that agents wrote use.
+
+## 12. Build order (settled)
+
+Each step is a few pull requests by workers. Steps in one stage run side by side, since they touch different code.
+
+| Stage | Step | Needs from the user |
+| --- | --- | --- |
+| **0. Clearing** | The security fix (done), unused RPCs, one-time code | |
+| **1. Foundations** | **Names:** keys and palette rows carry arguments, then the 200 names, one area at a time, with the user's own keys translated | |
+| | **Requests:** the queue, the sandbox check, a command in a terminal of its own, and the answer that wakes the thread | a look at sketches |
+| | **Dialogs:** one frame, used by the app's own dialogs first. It ends the double question on a merge | a look at sketches |
+| | **Artifacts:** record, links, versions, actions, and the move of the pages | the UI, drawn meanwhile |
+| **2. The daemon decides** | The gaps of section 9 that the built-in views need, and the rest of the window's reads by name | |
+| | Every public action can be called from a plugin's view | |
+| **3. Views** | Pull requests (`prs` and `pr`), then `diff`, `file`, `projects`. Each becomes the default and its original is deleted | a trial of each |
+| | Ember gets its own package. The UI of artifacts | a trial |
+| **4. Ember** | Its side chats, and the changes to its API that they need. After it, Ember is on for everybody, with no switch | the design first |
+| **5. Release** | The contract is closed: a test that built-ins use public names only, the skills and guides, agents trying every action | |
+| | A full pass over the app, then tip for a while, then 1.0.0 | says when |
+
+Names come first because every later step adds or uses some. Ember's side chats come before 1.0.0, since they change Ember's API and
+Ember is then on for everybody.

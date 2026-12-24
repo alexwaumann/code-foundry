@@ -1,0 +1,535 @@
+# Actions and reads
+
+For decision 1 of [PLUGIN-VIEWS.md](PLUGIN-VIEWS.md). This is everything Code Foundry can be asked to do or tell in
+1.0.0: **203 public names** (50 reads, 153 actions), and 67 internal ones. The last draft had 394 public names.
+Eight reviews are combined in it, two for each part of the list, and every name of that draft is accounted for. The app
+does not have these names yet: this is what the workers build.
+
+**How to read it.** ᴿ is a read: it changes nothing. ⚿ waits for the user's yes when a thread or a page asks for it. A **bold** argument is required. The last column has today's names
+when they differ, or **new** when nothing does it today.
+
+## Rules
+
+1. **One name for one action, everywhere**: keys, palette, menus, the CLI, pages, plugins and agents.
+2. **A direction, a default or an off switch is an argument.** Keys and palette rows can carry arguments, so
+   `pane.focus left` and `pane.focus right` keep their own keys.
+3. **A list takes the thing.** `worktree.list` with a worktree gives that one, and an unknown one is an error. A `get`
+   beside a `list` exists only where it has more to tell, such as `pr.get`.
+4. **`rename` changes a name, `edit` changes the rest**, one or more fields at once.
+5. **The thing comes first, then the verb.** `open` is a tab in the app (`url.open` and `app.open` aside). `open-in` is
+   another app. `goto` lets the user pick. `remove` takes something out of the app, `delete` deletes the user's files.
+6. **No name is the beginning of another one.** The CLI takes the longest name that matches, so `action run stop` could
+   never run an action called "stop".
+7. **Every read can be followed** with `--watch` where that makes sense. `fresh` asks the source again now.
+8. **Everybody can call every public action.** Some wait for the user's yes when a thread or a page asks (⚿). What
+   decides trust or guards secrets is the user's alone, and nobody can ask for it.
+9. **Left out if in doubt.** A name can be added after 1.0.0, and not taken away.
+
+## Shared arguments
+
+| Written | Means |
+| --- | --- |
+| *place* | `pane` with `index`; or `beside` a tab or pane with `edge`; or `outer`, an edge of the window; `size` for a new pane; and `focus` |
+| *worker* | `model`, `effort`, `permission`, `name`, `labels`, `budget`, `brief`, `notify`, `focus` |
+| *checkout* | `worktree`, or `new-worktree` with `branch`, `base`, `base-from-origin` |
+| *pr* | `repo` (`owner/name`) and `number` |
+| *list* | `after` and `limit`. The answer has `items`, `more` and `next` |
+| *history* | `before`, `after` and `limit`. The answer has `items`, `before` and `after` |
+
+- A thing is named by its own word: `thread`, `terminal`, `plugin`, `worktree`. Left out, it is the active one, or the
+  thread that asks. "Several" is the same argument given again.
+- `path` is relative to `base` (left out, the thread's checkout). `worktree` is a checkout's path.
+- A side of a diff is `working`, `staged`, `merge-base`, `empty`, or anything Git understands.
+- Every command also has `json`, and `yes` to answer the question it asks first.
+
+## Contents
+
+- **Work** (52): [thread](#thread) 37, [composer](#composer) 2, [ember](#ember) 3, [search](#search) 5, [memory](#memory) 3, [usage](#usage) 2
+- **Code** (54): [project](#project) 9, [workspace](#workspace) 5, [worktree](#worktree) 4, [git](#git) 7, [file](#file) 11, [diff](#diff) 3, [action](#action) 8, [terminal](#terminal) 7
+- **GitHub** (18): [pr](#pr) 18
+- **Artifacts and plugins** (30): [artifact](#artifact) 5, [page](#page) 3, [plugin](#plugin) 12, [skill](#skill) 7, [mcp](#mcp) 3
+- **Window** (21): [space](#space) 5, [pane](#pane) 6, [tab](#tab) 5, [layout](#layout) 1, [dialog](#dialog) 1, [request](#request) 1, [help](#help) 1, [url](#url) 1
+- **App** (28): [settings](#settings) 4, [theme](#theme) 6, [dictation](#dictation) 6, [notification](#notification) 5, [app](#app) 4, [daemon](#daemon) 2, [command](#command) 1
+- [Internal](#internal), [Gone](#gone)
+
+## Work
+
+What the app is for.
+
+### thread
+
+| | Arguments | What it does | Replaces today's |
+| --- | --- | --- | --- |
+| `thread.list` ᴿ | thread (several), all, archived, removed, snoozed, pinned, status, state, report, project, workspace, labels, sidebar, created-by, descendants-of, plugin, resident, *list* | Threads with their report, what they wait for from the user, and whether they need the user. | `thread.get`, `thread.pending`, `thread.removed`, `thread.reports` |
+| `thread.read` ᴿ | thread, item, agent, kinds, full, *history* | A conversation: text in the CLI, items elsewhere. With `item`, that one with nothing cut. | `thread.transcript`, `thread.item` |
+| `thread.search` ᴿ | query, role, projects, children, subagents, plugin, all, limit, per-thread | Names and what was said. With `role=user` and no query, the prompts the user sent. | `thread.prompts` |
+| `thread.agents` ᴿ | thread | The subagents a thread has started, those of its subagents among them, the oldest first. |  |
+| `thread.subscriptions` ᴿ | thread, all | What wakes a thread, or all of them: other threads, action runs, pull requests, events of plugins and timers. |  |
+| `thread.wait` ᴿ | thread, until, for, after | Wait for Thread. |  |
+| `thread.open` | thread, item, agent, preview, *place* | Open a thread's tab, at a message or at one of its subagents if asked. | `thread.focus`, `thread.agent.open` |
+| `thread.goto` | query, text, search | Let the user pick a thread by name, or with `text` by what was said. | `search.open` |
+| `thread.next` | among (list / waiting / finished), back | Go to the next thread: in the sidebar, waiting for the user, or finished and not seen. The daemon chooses. | `thread.previous`, `thread.needs.next`, `thread.finished.next` |
+| `thread.new` ⚿ | prompt, attachments, key, project, projects, workspace, like, no-project, created-by, notify-repeat, notify-group, *worker*, *checkout* | Start a thread. With `like`, where another one works. | `thread.new-like` |
+| `thread.fork` | thread, name, at, focus | Start a new thread that continues this thread's conversation, all of it or, with at, up to and including one finished turn. |  |
+| `thread.send` | **text**, thread, attachments, request, wait, for, notify, reply | Send a message to a thread, also while it works: Claude picks it up mid-turn. |  |
+| `thread.respond` | thread, decision, request, answer, message, interrupt | Answer a thread's pending permission request (decision) or question (answer). |  |
+| `thread.interrupt` | thread | Stop a thread's turn, or its setup. | `thread.setup.cancel` |
+| `thread.restart` | thread | Restart Claude in a thread, or a setup that failed. | `thread.setup.retry` |
+| `thread.compact` | thread | Send /compact to a thread; a stopped one starts with it. |  |
+| `thread.message.cancel` | **message**, thread | Take back a message that Claude has not picked up yet. |  |
+| `thread.shell.stop` | **task**, thread | Stop one of a thread's background shells. |  |
+| `thread.rename` | name or auto, thread | Name a thread. With `auto`, by what it is about. | `thread.regenerate-name` |
+| `thread.edit` ⚿ | thread, model, effort, permission, budget, add-label, remove-label, workspace | Change one or more of a thread's settings. | `thread.set-model`, `thread.set-effort`, `thread.set-mode`, `thread.budget`, `thread.label`, `thread.workspace` |
+| `thread.pin` | thread, pinned | Pin a thread to the top of the thread list, or unpin it. |  |
+| `thread.move` | thread, pick, project, workspace, *checkout* | Change where a thread works. | `thread.move.open`, `thread.run-in` |
+| `thread.project.add` | **project**, thread | Add a project to a thread (in worktree mode a worktree on its branch). |  |
+| `thread.project.remove` | **project**, thread | Remove a project (not the cwd's) from a thread; its checkout stays. |  |
+| `thread.space.move` | **space**, thread (several) | Move a thread to another space with its linked tabs in its space. |  |
+| `thread.pr.link` | thread, pick, *pr*, linked | Link a pull request to a thread. `linked=false` takes it off, and it stays off. | `pr.thread.link` |
+| `thread.artifact.link` | thread, **artifact**, linked | Link an artifact to a thread by hand, the same way. It links itself when the thread attaches, edits or opens it, or the user tags it. | **new** |
+| `thread.visual.add` | **html**, title, thread | Add a visual to a reply. | `view.visual` |
+| `thread.archive` | thread (several), archived, descendants-of, include-root | Archive a thread: Claude is closed, its terminals removed, and it is unpinned and listed apart. |  |
+| `thread.snooze` | thread (several), snoozed, at, save, *pr*, plugin, until, arg | Put a thread away until a time or an event. With no time, the default in Settings. `snoozed=false` brings it back. | `thread.snooze.default`, `thread.unsnooze` |
+| `thread.unread` | thread (several) | Mark an idle thread unread: it shows Done again, as after a turn you have not seen, until you open or focus it, or a message or a new turn clears it. |  |
+| `thread.remove` ⚿ | thread (several) | Forget a thread, stopping Claude first if it runs. |  |
+| `thread.ask` | **question**, **assuming**, thread | Ask the thread that created this one something and keep working: it gets a wake at once and answers with thread send. |  |
+| `thread.pass-up` | thread, request | Pass a worker's question or permission up to the user. |  |
+| `thread.report` | **status**, thread, summary, data | Record how a thread's task went: done, blocked, failed or progress, a summary and optional JSON data. |  |
+| `thread.subscribe` | thread, one of target / run / *pr* / plugin / at / every, arg, until, repeat, note | Wake a thread when something happens: another thread settles, a run or checks finish, a time comes. |  |
+| `thread.unsubscribe` | thread, subscription, or target / run / *pr* / plugin / timers / all, shells | Stop a wake, or all of them. With `shells`, the background shells too. | `thread.stop-waiting` |
+
+### composer
+
+| | Arguments | What it does | Replaces today's |
+| --- | --- | --- | --- |
+| `composer.open` | project, workspace, like, text, attachments, space, *place* | Open a new thread's composer, filled in if asked. | `composer.new`, `theme.ask` |
+| `composer.stage` | text, quote (text, file, lines), attachments, thread | Put something in a thread's composer for the user to send, also when the thread is not on screen. |  |
+
+### ember
+
+| | Arguments | What it does | Replaces today's |
+| --- | --- | --- | --- |
+| `ember.status` ᴿ | – | Whether Ember is on, how full its chat is, how many tasks it has in each state and what keeping its memory has cost. |  |
+| `ember.open` | task, request, *place* | Show Ember, one of its tasks, or a side chat. |  |
+| `ember.task.list` ᴿ | task (several), state, all, from, to, *list* | Ember's tasks and who works on them. | `ember.board`, `ember.task.get` |
+
+### search
+
+| | Arguments | What it does | Replaces today's |
+| --- | --- | --- | --- |
+| `search.list` ᴿ | search, *list* | The user's agent searches, or one. | `search.get`, `search.recent` |
+| `search.start` | **question**, wait | Have an agent search the threads. | `search.agent` |
+| `search.stop` | **search** | Stop a running agent search; it keeps the hits it reported. |  |
+| `search.promote` | **search** | Go on with a search as a thread. |  |
+| `search.remove` | search or all | Remove a search from the history; an agent search is stopped first and its run's transcript deleted. | `search.forget`, `search.clear` |
+
+### memory
+
+| | Arguments | What it does | Replaces today's |
+| --- | --- | --- | --- |
+| `memory.list` ᴿ | – | The user's standing preferences, which every thread is given when it starts. | `memory.get` |
+| `memory.add` | **text** | Remember a standing preference ("always open PRs as drafts") for every thread in every project, in the user's words. |  |
+| `memory.remove` | entry or all | Forget one preference. | `memory.clear` |
+
+### usage
+
+| | Arguments | What it does | Replaces today's |
+| --- | --- | --- | --- |
+| `usage.get` ᴿ | thread, agent, all, from, to | Tokens and cost, by day and model, of one thread or all. | `thread.usage` |
+| `usage.open` | *place* | Open the Usage page. | `view.usage` |
+
+## Code
+
+Projects, their checkouts, and what is in them.
+
+### project
+
+| | Arguments | What it does | Replaces today's |
+| --- | --- | --- | --- |
+| `project.list` ᴿ | project | Projects, with their default branch. | `project.get`, `repo.activity` |
+| `project.open` | project, worktree, workspace, *place* | Open the Projects page, at a project or workspace. | `ui.focus.project`, `view.projects` |
+| `project.new` | **name** | Start an empty project. | `project.create` |
+| `project.add` | path or repo | Add a folder, or clone a repository first. With neither, ask the user. | `project.clone` |
+| `project.edit` | project, include-ignored, review-in (project / worktree / workspace) | Change a project's own settings, such as where its review threads start. | `project.files.include` |
+| `project.publish` | project, owner, name, visibility | Put a project on GitHub. Without an owner and a visibility, the app's own dialog asks the user. | `project.github.publish` |
+| `project.rename` | **name**, project | Rename a project. |  |
+| `project.remove` ⚿ | project | Stop tracking a project. Clean worktrees that the app made and nobody uses go too. | `project.unregister` |
+| `project.delete` ⚿ | project | Stop tracking a project made by New Project and delete its folder in ~/.code-foundry/projects. |  |
+
+### workspace
+
+| | Arguments | What it does | Replaces today's |
+| --- | --- | --- | --- |
+| `workspace.list` ᴿ | workspace | The user's workspaces: projects that threads work in together. | `workspace.get` |
+| `workspace.new` | name, projects, root, primary | Make a workspace. With only `root`, every repository in it becomes a project. | `project.add-workspace` |
+| `workspace.edit` ⚿ | **workspace**, add-project, remove-project, primary, root | Change what is in a workspace. | `workspace.add-project`, `workspace.remove-project`, `workspace.set-primary`, `workspace.set-root` |
+| `workspace.rename` | **name**, workspace | Rename a workspace (names are unique, whatever their case). |  |
+| `workspace.remove` ⚿ | **workspace** | Forget a workspace. |  |
+
+### worktree
+
+| | Arguments | What it does | Replaces today's |
+| --- | --- | --- | --- |
+| `worktree.list` ᴿ | project, worktree, thread | Checkouts with their Git status, base, last fetch, and the pull or push that runs. | `git.worktrees`, `git.worktree`, `thread.checkouts`, `git.operations`, `git.operation.get`, `git.operation.output` |
+| `worktree.new` | project, **branch**, base, base-from-origin | Create a worktree for a branch, creating the branch from base when it does not exist. | `project.worktree.new` |
+| `worktree.delete` | worktree, delete-branch, force | Delete a worktree's folder, and its branch if asked. | `project.worktree.remove` |
+| `worktree.cleanup` | project | Remove the worktrees whose work is merged and that nobody uses. Branches stay. | `project.worktree.cleanup` |
+
+### git
+
+| | Arguments | What it does | Replaces today's |
+| --- | --- | --- | --- |
+| `git.branch.list` ᴿ | **project**, query, *list* | The branches, local and remote. With `branch`, whether that one is there. | `git.refs` |
+| `git.log` ᴿ | worktree, base, head, commit, *list* | Commits. With `commit`, that one with its whole message. | `git.commit` |
+| `git.branch.delete` | **branch**, project, force, remote | Delete a branch that was left without a worktree. | `project.branch.delete` |
+| `git.init` | project | Make a folder a Git repository, with a first empty commit. | `project.git.init` |
+| `git.fetch` | project or worktree | Fetch from the remote, and read the status again. | `project.refresh` |
+| `git.pull` | worktree, rebase | Pull the upstream branch, fast-forward only unless --rebase. |  |
+| `git.push` | worktree, force-with-lease | Push the current branch; a branch without upstream is pushed to origin and tracks it. |  |
+
+### file
+
+| | Arguments | What it does | Replaces today's |
+| --- | --- | --- | --- |
+| `file.read` ᴿ | **path**, base, offset, length, tail, etag, after | The contents of a file, or a part of it. | `thread.attachment` |
+| `file.stat` ᴿ | **path**, base | What is at a path, whether it has unsaved text, and an address to load it by. | `file.url` |
+| `file.match` ᴿ | **checkouts**, query, files-only, limit | The files and folders of some checkouts whose names match a query, best first, as the app's file finder ranks them. |  |
+| `file.search` ᴿ | **checkouts**, **query**, match-case, whole-word, regex, limit | The lines of some checkouts' files that contain a text, file by file. | `file.match.text` |
+| `file.apps` ᴿ | refresh | The editors on this Mac and Finder, with their icons. | `editor.list`, `editor.icon` |
+| `file.open` | **path** or images, base, line, end-line, edit, note, title, thread, *place* | Open a file in a tab, in the viewer the user chose. Several images open as one set. | `view.open.file`, `view.open.gallery` |
+| `file.open-in` | path, base, line, app | Open a file or folder in an editor or in Finder. | `workspace.open.editor`, `worktree.open.editor`, `editor.open`, `workspace.reveal`, `worktree.reveal`, `file.reveal`, `settings.reveal` |
+| `file.goto` | query, text | Let the user pick a file by name, or with `text` by what is in it. | `file.find`, `file.find.text` |
+| `file.edit` | **path**, base, **text**, etag | Hand the daemon unsaved text. It keeps it in memory only. | **new** |
+| `file.discard` | **path**, base | Drop the unsaved text of a file. | **new** |
+| `file.write` | **path**, base, text or contents, etag, create, save-as | Write a file. Without text, save what is held. Refused if the file changed since. With `save-as`, the user picks the place in the Mac's save dialog. Asks nothing, wherever it is. | `file.export` |
+
+### diff
+
+| | Arguments | What it does | Replaces today's |
+| --- | --- | --- | --- |
+| `diff.get` ᴿ | worktree or *pr*, base, head, paths, *list* | The files that differ between two sides, with their patches. The same for a checkout and a pull request. | `git.compare`, `git.changes`, `pr.diff` |
+| `diff.file` ᴿ | worktree or *pr*, side, **path**, etag | One side of one file. | `git.file`, `pr.file` |
+| `diff.open` | worktree or *pr*, base, head, commit, path, line, end-line, side, title, note, thread, *place* | Open a checkout's changes in a tab. | `view.open.diff`, `diff.show`, `pr.diff.show` |
+
+### action
+
+| | Arguments | What it does | Replaces today's |
+| --- | --- | --- | --- |
+| `action.list` ᴿ | project, action | The actions of one project or of all, each with the last time it ran. | `action.get` |
+| `action.runs` ᴿ | project, thread, worktree, run | The runs of one project's actions or of all, newest first, those that ended too. | `action.run.list`, `action.run.get` |
+| `action.output` ᴿ | **run**, before, limit | What a run printed. Followed, it ends with the run and has its exit code. | `action.run.output`, `action.wait` |
+| `action.add` ⚿ | **name**, **command**, project, icon, mode, on-worktree-create | Add an action to a project: a command line run as `$SHELL -lc <command>` in a worktree, with CODE_FOUNDRY_PROJECT_ROOT and CODE_FOUNDRY_WORKTREE set. |  |
+| `action.edit` ⚿ | **action**, project, name, command, icon, mode, on-worktree-create, position | Change an action's name, command, icon, where it runs, whether it runs for new worktrees, or its position. |  |
+| `action.remove` | **action**, project | Remove an action from its project. |  |
+| `action.run` | **action**, thread, worktree, mode (terminal / background), wait, *place* | Run an action. |  |
+| `action.stop` | **run** | Stop a running action run: a background run gets SIGTERM, then SIGKILL after a few seconds; a terminal run's terminal is killed. | `action.run.stop` |
+
+### terminal
+
+| | Arguments | What it does | Replaces today's |
+| --- | --- | --- | --- |
+| `terminal.list` ᴿ | terminal, key, thread, plugin | The app's terminals, oldest first: shells, actions, plugins' and skills' own, also those that have exited and are still shown. | `terminal.get`, `companion.status` |
+| `terminal.text` ᴿ ⚿ | **terminal**, rows, before, unwrap, to-file | What a terminal shows, as plain text: its screen, or more rows, 4,000 characters at most. With `to-file`, all of it in a file of the thread, to search there. |  |
+| `terminal.new` ⚿ | key, thread or no-thread, cwd, argv, run, replace, *place* | Start a shell in a tab. With `replace`, in place of another one. | `companion.open`, `companion.focus`, `terminal.new-free`, `terminal.reset` |
+| `terminal.open` | **terminal**, *place* | Open a terminal's tab, or focus it when it is open: by the placement rules (--pane: in that pane). |  |
+| `terminal.quick` ⚿ | thread, open, run, focus | Open or close a thread's quick terminal, the shell drawn under its conversation in its pane. |  |
+| `terminal.send` ⚿ | **terminal**, text, keys or run | Type into a terminal. `run` waits for the prompt, and is refused while something runs. | `terminal.rerun` |
+| `terminal.remove` | **terminal** | Remove a terminal, ending its process first if it runs. | `terminal.close` |
+
+## GitHub
+
+Pull requests.
+
+### pr
+
+| | Arguments | What it does | Replaces today's |
+| --- | --- | --- | --- |
+| `pr.list` ᴿ | query, repo, branch, state, relation (authored / review-requested / reviewed / merged / project), fresh, *list* | The pull requests the app knows, what each needs, and what of it the user should do. | `pr.dashboard`, `pr.branch`, `pr.viewer` |
+| `pr.get` ᴿ | *pr* or thread, fresh | All about one: checks, conversation, whether it can merge or why not, and the thread its work would go to. | `pr.detail`, `pr.checks`, `pr.refresh` |
+| `pr.reviewers` ᴿ | *pr*, query | Who can be asked to review a pull request, narrowed by a search. |  |
+| `pr.image` ᴿ | *pr*, **url** | A GitHub-hosted raster image from the current pull request. |  |
+| `pr.open` | *pr* or worktree, browser, thread, *place* | Open a pull request in a tab, or on GitHub with `browser`. | `view.open.pr`, `pr.show` |
+| `pr.dashboard.open` | *place* | Open the pull requests dashboard. | `view.pullrequests` |
+| `pr.goto` | query | Jump to a pull request by number or title: every pull request the app knows, in every repository, open ones first. |  |
+| `pr.task` | *pr*, **kind** (ask / explain / review / findings / checks / changes / conversations / conflicts / behind), text, pick, thread, worktree, clone, *worker* | Give an agent something to do about a pull request. | `pr.thread.task`, `pr.ask`, `pr.thread.ask`, `pr.explain`, `pr.thread.explain`, `pr.fix.findings`, `pr.thread.fix` |
+| `pr.create` | worktree, title, body, draft, base | Push the branch and open a pull request for it. |  |
+| `pr.merge` | *pr*, **method**, **head**, delete-branch | Merge a pull request if its head is still that commit. |  |
+| `pr.auto-merge` | *pr*, method, head, on | Merge once the checks and reviews allow it, or call that off. |  |
+| `pr.close` | *pr*, closed | Close it, or open it again. | `pr.reopen` |
+| `pr.draft` | *pr*, draft | Make it a draft, or ready for review. | `pr.ready` |
+| `pr.review` | *pr*, **verdict**, **head**, body | Submit a review on a pull request: approve, request changes, or comment (a body is required for the last two). |  |
+| `pr.request-review` | *pr*, **login**, kind, requested | Ask somebody for a review, or take that back. | `pr.review.request` |
+| `pr.comment` | *pr*, **body** | Post a comment on a pull request's conversation (not a review). |  |
+| `pr.checkbox` | *pr*, **index**, **checked**, text | Tick or untick one task-list item of a pull request's description, as on GitHub. |  |
+| `pr.revert` | *pr* | Open a pull request that reverses a merged one (GitHub's Revert button). |  |
+
+## Artifacts and plugins
+
+What agents make, and what people add to the app.
+
+### artifact
+
+| | Arguments | What it does | Replaces today's |
+| --- | --- | --- | --- |
+| `artifact.attach` | **path** (several for images), title, description, icon, again, thread | Add a card for a page, a document or images to a thread, and link it. | `view.inline` |
+| `artifact.list` ᴿ | artifact, thread, project, saved, *list* | What agents have made. With `artifact`, that one with its versions. | **new** |
+| `artifact.open` | **artifact**, version, *place* | Open an artifact, or an earlier version of it. | **new** |
+| `artifact.save` | **artifact** or path, off | Put an artifact in the library, or take it out. It then keeps its last 10 versions. | **new** |
+| `artifact.edit` | **artifact**, title, description, icon, version | Change what an artifact says of itself, or which version is current. | **new** |
+
+### page
+
+| | Arguments | What it does | Replaces today's |
+| --- | --- | --- | --- |
+| `page.open` | **path**, title, thread, browser, *place* | Open an HTML page in a tab. | `view.open.page` |
+| `page.check` ᴿ | **path**, thread, width, settle, shot | Draw a page off screen and say what went wrong, with a picture if asked. |  |
+| `page.export` | **path**, **to** | Write a page as one file that looks the same anywhere. | **new** |
+
+### plugin
+
+| | Arguments | What it does | Replaces today's |
+| --- | --- | --- | --- |
+| `plugin.list` ᴿ | plugin | Plugins with their views, versions, wakes and environment. | `plugin.get`, `plugin.wakes`, `plugin.environment` |
+| `plugin.search` ᴿ | query, fresh | Find plugins in the shop. | `plugin.browse` |
+| `plugin.logs` ᴿ | **plugin**, *history* | The newest lines of a plugin's log. |  |
+| `plugin.check` ᴿ | **plugin**, **view**, what it shows, width, height, settle, shot, design | Draw a plugin's view off screen and say what went wrong. | `plugin.surface` |
+| `plugin.act` | **plugin**, **view**, what it shows, action or request, args, settle, quiet | Do what a click in a plugin's page would, for tests. |  |
+| `plugin.open` | **plugin**, **view**, what it shows, thread, dialog, *place* | Open a plugin's page in a tab, or in a dialog over the window. | `surface.open` |
+| `plugin.new` | **name**, dir, from, owner | Start a plugin, from a template or as a copy of another plugin. | `plugin.copy` |
+| `plugin.install` ⚿ | **ref**, enable, watch, build, force | Install a plugin, or link a folder. With `watch`, build it again on each change. | `plugin.dev` |
+| `plugin.enable` ⚿ | **plugin**, enabled | Turn a plugin on or off. | `plugin.disable` |
+| `plugin.restart` | **plugin** | Re-read a plugin's manifest and start it afresh, also after it failed. |  |
+| `plugin.update` | plugin | Install the newer versions the registries list, of one plugin or of every installed plugin; --check only lists them. |  |
+| `plugin.uninstall` ⚿ | **plugin**, purge | Disable a plugin, stop it, remove its threads (as thread remove does) and its package (for a dev plugin only the link, never your folder). |  |
+
+### skill
+
+| | Arguments | What it does | Replaces today's |
+| --- | --- | --- | --- |
+| `skill.list` ᴿ | skill, worktree, user | The skills that are installed, or those of one checkout. | `skill.installed`, `checkout.skills` |
+| `skill.search` ᴿ | query, tier, kind, fresh, *list* | A search of what the marketplaces offer, best match first. | `skill.registries`, `skill.refresh` |
+| `skill.install` ⚿ | **skill** | Install a skill. |  |
+| `skill.enable` | **skill**, plugin, enabled | Turn a skill on or off, also one of a plugin. | `skill.disable`, `plugin.skills.enable`, `plugin.skills.disable` |
+| `skill.setup` | **skill** | Run a skill's setup in a terminal. |  |
+| `skill.update` | skill | Update skills. |  |
+| `skill.uninstall` | **skill** | Uninstall a skill from a marketplace. |  |
+
+### mcp
+
+| | Arguments | What it does | Replaces today's |
+| --- | --- | --- | --- |
+| `mcp.list` ᴿ | thread | The MCP servers of a thread and their tools. | `thread.mcp` |
+| `mcp.open` | thread, *place* | Open the MCP servers of a thread. | `view.open.mcp` |
+| `mcp.reconnect` | server, thread | Connect again to one server, or check all of them. | `thread.mcp-reconnect` |
+
+## Window
+
+Where things are and what is focused.
+
+### space
+
+| | Arguments | What it does | Replaces today's |
+| --- | --- | --- | --- |
+| `space.new` | name, focus | Make a new, empty space after the others. |  |
+| `space.focus` | space or index | Show another space: by its id or name, or by its place in the top bar (--index, from 1). | `space.switch` |
+| `space.rename` | **name**, space | Rename a space (default: the current one). |  |
+| `space.move` | **space**, **index** | Move a space to another place in the top bar (--index, from 1). |  |
+| `space.remove` | space, to, archive | Remove a space. Its threads move to another one, or are archived. |  |
+
+### pane
+
+| | Arguments | What it does | Replaces today's |
+| --- | --- | --- | --- |
+| `pane.focus` | pane or direction | Give a pane the focus (its active tab takes the keyboard). | `pane.focus.left`, `pane.focus.right`, `pane.focus.up`, `pane.focus.down` |
+| `pane.move` | pane, direction or space or *place* | Move a pane. With `direction`, trade places with that neighbour. | `pane.move.left`, `pane.move.right`, `pane.move.up`, `pane.move.down` |
+| `pane.resize` | **pane**, **size** | Set the shares of a split's children (layout get prints split ids and their sizes), e.g. |  |
+| `pane.collapse` | pane, on | Collapse a pane to a rail, giving its room to the panes beside it, or open it again (default: the focused pane, toggled). |  |
+| `pane.fullscreen` | pane, on | Show one pane over the whole pane area of the window, the top bar and the sidebar staying, or every pane again. |  |
+| `pane.close` | pane | Close a pane and its tabs (default: the focused pane). |  |
+
+### tab
+
+| | Arguments | What it does | Replaces today's |
+| --- | --- | --- | --- |
+| `tab.focus` | tab or step (next / previous), pane | Make a tab active in its pane and give it the focus (switching to its space). | `tab.next`, `tab.previous` |
+| `tab.move` | tab, space, *place* | Move a tab. | `pane.split` |
+| `tab.rename` | name or auto, tab | Rename a tab (default: the focused tab). | `tab.auto-name` |
+| `tab.close` | tab (several) or thread, others | Close tabs, a thread's with its linked ones, or all the others. | `tab.close-others`, `thread.close` |
+| `tab.reopen` | space | Open the tab that was closed last again. |  |
+
+### layout
+
+| | Arguments | What it does | Replaces today's |
+| --- | --- | --- | --- |
+| `layout.get` ᴿ | space, thread | Spaces, panes, tabs and what is focused. | `space.list`, `tab.list` |
+
+### dialog
+
+| | Arguments | What it does | Replaces today's |
+| --- | --- | --- | --- |
+| `dialog.show` | title, text, buttons (several), or **view** with what it shows, width, height | Ask the user something in a dialog of the app, and get the button, or what the view answers. For plugins. | **new** |
+
+### request
+
+| | Arguments | What it does | Replaces today's |
+| --- | --- | --- | --- |
+| `request.list` ᴿ | thread | What waits for the user's yes, from threads, pages and plugins. | **new** |
+
+### help
+
+| | Arguments | What it does | Replaces today's |
+| --- | --- | --- | --- |
+| `help.open` | page, *place* | Open the shortcuts and help. | `view.help` |
+
+### url
+
+| | Arguments | What it does | Replaces today's |
+| --- | --- | --- | --- |
+| `url.open` | **url** | Open a web address in the browser. | `view.open.url` |
+
+## App
+
+The app itself.
+
+### settings
+
+| | Arguments | What it does | Replaces today's |
+| --- | --- | --- | --- |
+| `settings.get` ᴿ | keys | Settings with their value, type, default and allowed values, and problems in the file. | `settings.file`, `settings.schema` |
+| `settings.set` ⚿ | **key** and **value** (several) | Set one or more settings, as one change and at most one question. | `theme.set-scheme`, `ember.enable`, `ember.disable` |
+| `settings.reset` | **key** | Return one setting to its default. | `theme.reset` |
+| `settings.open` | page, setting, *place* | Open Settings. | `view.settings` |
+
+### theme
+
+| | Arguments | What it does | Replaces today's |
+| --- | --- | --- | --- |
+| `theme.list` ᴿ | theme | Themes, with their colors and contrast problems. | `theme.get`, `theme.check` |
+| `theme.open` | theme, slot, *place* | The Themes page, or the editor on one theme. | `theme.pick`, `theme.edit`, `theme.duplicate` |
+| `theme.set` | **theme** | Use a theme for the dark or the light slot. | `theme.set-dark`, `theme.set-light` |
+| `theme.save` | **file** or data, apply, replace | Save a theme file as one of your themes. |  |
+| `theme.restore` | **theme**, **version** | Put back an earlier version of one of your themes: each save keeps the version it replaces (the last 10). |  |
+| `theme.delete` | theme or file | Delete one of your themes. |  |
+
+### dictation
+
+| | Arguments | What it does | Replaces today's |
+| --- | --- | --- | --- |
+| `dictation.status` ᴿ | – | Whether dictation can be used, and whether the user dictates now. |  |
+| `dictation.model.download` | – | Download the Whisper model dictation uses (about 0.9 GB, once) in the background; an interrupted download resumes. | `dictation.download` |
+| `dictation.model.remove` | – | Delete the model, or stop its download. | `dictation.remove`, `dictation.download.cancel` |
+| `dictation.vocabulary.list` ᴿ | – | The words dictation knows, and what each is misheard as. | **new** |
+| `dictation.vocabulary.add` | **term**, misheard, replaces | Add a name or term that dictation should spell your way, with the forms it is misheard as. | `dictation.vocabulary.edit` |
+| `dictation.vocabulary.remove` | **term** | Take a term and the forms it is misheard as off the dictation vocabulary. |  |
+
+### notification
+
+| | Arguments | What it does | Replaces today's |
+| --- | --- | --- | --- |
+| `notification.list` ᴿ | notification, closed, after, all | The bell's notifications: those it shows, and those that are snoozed or wait for their time. | `notification.get` |
+| `notification.post` | **title**, body, level, key, thread, time-sensitive, show-at, toast | Tell the user something: in the bell, or with `toast` only for a moment. | `ui.notify`, `thread.look` |
+| `notification.dismiss` | notification (several) or all | Dismiss a notification. | `notification.clear` |
+| `notification.snooze` | **notification**, **until** | Hide a notification until a time, when it comes back to the bell as if it had just arrived. |  |
+| `notification.withdraw` | **key** | Take back a notification notification post put up with a key, once what it says no longer holds. |  |
+
+### app
+
+| | Arguments | What it does | Replaces today's |
+| --- | --- | --- | --- |
+| `app.status` ᴿ | – | Whether the app runs, its version and update, whether the Mac is online, and whether the user is looking. | `ui.presence`, `daemon.status`, `daemon.version`, `app.version`, `update.get` |
+| `app.open` | – | Open the window, or bring it to the front. | **new** |
+| `app.restart` ⚿ | window | Restart the app. With `window`, only the window: threads go on. | `app.relaunch`, `daemon.restart` |
+| `app.update` | – | Look for a newer version and download it. `app.restart` installs it. | `app.update.check`, `update.download` |
+
+### daemon
+
+| | Arguments | What it does | Replaces today's |
+| --- | --- | --- | --- |
+| `daemon.start` | – | Start the daemon. Only the CLI and the window have it, since no daemon is there to ask. |  |
+| `daemon.stop` ⚿ | – | Stop the daemon. It says what is cut off and asks the user first, also when a thread calls it. It stays off until somebody starts it. |  |
+
+### command
+
+| | Arguments | What it does | Replaces today's |
+| --- | --- | --- | --- |
+| `command.list` ᴿ | command, thread, kind, menu, all | Every action and read, or those a menu offers for one thing. | `plugin.menu`, `data.list`, `daemon.capabilities` |
+
+## What asks first
+
+Settled. 20 actions wait for the user when a thread, or an HTML page, calls them. The user's own clicks and terminal
+do not ask, beyond the usual question before something is deleted. An installed plugin does not ask either: installing it
+was the question, and its backend can run programs anyway. What a thread can do anyway with `gh`, `git` or its own tools
+asks nothing here: Claude's permission mode has judged it. What runs a command or reads a
+terminal asks only in a sandboxed thread. How it works is in [PLUGIN-VIEWS.md](PLUGIN-VIEWS.md#4-asking-the-user-settled).
+
+| Why | Actions |
+| --- | --- |
+| Runs or installs something outside the sandbox | `terminal.new` (with `run` or `argv`), `terminal.quick` (with `run`), `terminal.send`, `action.add`, `action.edit` (its command), `plugin.install`, `plugin.enable`, `skill.install`, `thread.new` (with a looser permission mode than its own), `thread.edit` (to a looser permission mode than its own), `settings.set` (a program to run or a plugin registry) |
+| Reads what the user typed or saw | `terminal.text` (a terminal that was not started for its own command) |
+| Speaks for the user | `project.delete`, `project.remove`, `workspace.remove`, `workspace.edit` (taking a project out), `thread.remove` (unless it started it), `plugin.uninstall`, `app.restart`, `daemon.stop` |
+
+## Internal
+
+67 names that pages, plugins and threads cannot use. An internal action can have a key and a palette row. What became of the others, and the daemon's own calls, is in [PLUGIN-INTERNAL.md](PLUGIN-INTERNAL.md).
+
+**Yours alone.** They decide who is trusted, or hold secrets. Only the user can do them, in the window or in their own terminal. Nobody can ask for them, and the setting that turns asking off is the same.
+
+`page.trust`, `page.get`, `plugin.secrets.list`, `plugin.secrets.delete`, `request.answer`, `ember.reset.prepare`, `ember.reset.apply`, `ember.archive.list`, `ember.archive.read`.
+
+**Ember's own.** How Ember keeps its tasks, requests and memory, and what it knows of the user. Only Ember, the window and the user's own terminal can use them. Everybody else sends Ember a message. Its chat becomes as private: today `thread.read` and `thread.search` give it to any thread.
+
+`ember.recall`, `ember.request.list`, `ember.request.get`, `ember.request.messages`, `ember.request.add`, `ember.request.link`, `ember.memory.list`, `ember.memory.add`, `ember.memory.edit`, `ember.memory.remove`, `ember.followup.list`, `ember.followup.propose`, `ember.followup.act`, `ember.task.add`, `ember.task.start`, `ember.task.edit`, `ember.task.done`, `ember.task.versions`.
+
+**Keys and palette rows.** They mean something only on screen. The window does most of them itself, and the daemon only knows the title and the key.
+
+`thread.info`, `thread.diff`, `thread.agent.up`, `thread.jump`, `composer.history`, `terminal.cycle`, `palette.open`, `view.back`, `view.find`, `view.sidebar`, `view.zoom`, `view.built-in`, `dictation.toggle`, `dictation.allow`, `dictation.hold-key`, `dictation.paste-last`, `dictation.recent.open`.
+
+**The window's reads and notes.** Each serves one field, menu or dialog of core. They are names and not RPCs, so that the window has one way in.
+
+`thread.placement`, `thread.commands.builtin`, `thread.snooze-options`, `thread.message.resend`, `thread.setup.discard`, `project.inspect`, `project.publish-owners`, `repo.search`, `file.infer`, `file.directories`, `file.ignored`, `search.record`, `search.seen`, `ember.task.version`, `backdrop.list`, `backdrop.read`, `backdrop.import`, `backdrop.remove`, `dictation.learn`, `notification.act`, `notification.seen`, `page.update.dismiss`.
+
+**A process of the app.**
+
+`search.report`.
+
+`view.sidebar`, `view.zoom`, `view.built-in` and `thread.jump` are new here: ⌘B, ⌘+ and ⌘1 to ⌘9 are in no list today, so nobody can change those keys, and "Switch to Built-in" needs one.
+
+## Gone
+
+| Name in the last draft | Why |
+| --- | --- |
+| `repo.get`, `repo.search` | Only the dialog that adds a project needs them: internal. |
+| `file.ignored` | Suggestions for one text field: internal. |
+| `action.last` | Only an offer in the window, which works it out itself. |
+| `terminal.stop` | Its one button stops an action's run: `action.stop`. |
+| `terminal.detach` | No plugin uses it. Another key gives another shell. |
+| `plugin.menu.run` | The menu runs the plugin's command by its own name. |
+| `plugin.reload` | The app watches the folder. |
+| `skill.delete` | Turn it off, or ask an agent to delete the folder. |
+| `dictation.start`, `dictation.stop` | A script that calls them never gets the words. |
+| `data.read`, `data.watch` | Every read has its own name, and `--watch`. |
+
+## What has to change for this list
+
+| Change | Size | Needed for |
+| --- | --- | --- |
+| Keys and palette rows carry arguments. Keys the user has changed are translated once | medium | most of the merges |
+| The daemon holds unsaved text: `file.edit`, `file.discard`, `file.write` | large | the file view |
+| `diff.get` and `diff.file` read a checkout and a pull request alike, and can be followed | large | the diff view |
+| `pr.get` and `pr.list` say what a pull request needs, whether it can merge, and where its work would go | medium | the pull request views |
+| `composer.stage` takes quotes and images, and works for a thread that is not on screen | large | pointing at things |
+| `thread.read` replaces three reads. `thread.list` has reports, removed threads and what is waited for | large | |
+| Every public action can be called from a plugin's view | medium | the projects view |
+| One queue of requests to the user, for ⚿ and `dialog.show`, answered in the app or in the user's own terminal | large | plugins, sandboxed threads |
+| Ember's chat is kept from other threads, in `thread.read` and `thread.search` too | small | |
+| The daemon knows whether the Mac is online | medium | |
+| `artifact.*`, `page.export`, a page in the browser | medium | |
+| Drawing pages and plugin views without a window, for `page.check` and `plugin.check` | large | can come after 1.0.0 |
+| Theme contrast is checked by the daemon | small | |
+
+## Still to try
+
+- **`thread.ask`** could be `thread.send` with `assuming`. Agents are used to it, so it stays until a test with real workers
+  says otherwise.
+- **`thread.compact`** stays: it is refused in the middle of a turn, and nothing is put in front of it. A sent "/compact"
+  has neither.
