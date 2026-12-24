@@ -9,7 +9,7 @@ import (
 )
 
 // A yes/no flag that is given is a value: said twice it is the same twice, true or false. Only
-// leaving it out toggles (docs/ARCHITECTURE.md §15).
+// leaving it out toggles (docs/CONTRACT.md).
 func TestAStatedFlagNeverToggles(t *testing.T) {
 	const thread = "s-aaaa00000001"
 	layout := newLayoutFixture(t)

@@ -107,7 +107,8 @@ func big(call string) bool { return call == "settings.schema" || call == "daemon
 
 // quiet takes what comes until nothing does any more, and everything that the page shows is
 // what a new read gives. It fails for those where the two differ though nothing is on its way,
-// and returns them.
+// and returns them. Then either the store does not publish the change, or only after its reply, or
+// the resource's provider does not listen for it (plugin.On): that is what to mend.
 func (w *world) quiet(t *testing.T, skip func(call string) bool) (old []string) {
 	t.Helper()
 	for {

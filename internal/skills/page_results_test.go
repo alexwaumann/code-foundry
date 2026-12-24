@@ -17,7 +17,7 @@ import (
 func TestNoOldPageCalls(t *testing.T) {
 	read := 0
 	for _, root := range []string{
-		"files", "../../plugins", "../../docs/ARCHITECTURE.md", "../../docs/THEMES.md", "../../.claude/skills", "../../gui/frontend/e2e",
+		"files", "../../plugins", "../../docs/ARCHITECTURE.md", "../../docs/CONTRACT.md", "../../docs/THEMES.md", "../../.claude/skills", "../../gui/frontend/e2e",
 		"../../gui/frontend/mock", "../../gui/frontend/src/components/plugin", "../../gui/frontend/src/pagelib",
 	} {
 		err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {

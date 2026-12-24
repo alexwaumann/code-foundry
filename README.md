@@ -104,7 +104,8 @@ It builds whisper.cpp, which `code-foundry-dictate` links, from a pinned release
 into `~/Library/Caches/code-foundry/whisper-cpp/`, and downloads ripgrep's official release
 binary (sha256-pinned) into `~/Library/Caches/code-foundry/ripgrep/` for `code-foundry-rg`.
 
-[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) has the structure and the decisions behind it.
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) has the structure, the decisions behind it and where
+it is going, [docs/CONTRACT.md](docs/CONTRACT.md) the rules for public names.
 [AGENTS.md](AGENTS.md) has the other commands, and how a change is checked and lands.
 
 ## License

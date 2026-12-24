@@ -1,4 +1,4 @@
-// Command contractlint holds the public contract to its rules (docs/ARCHITECTURE.md §15): the
+// Command contractlint holds the public contract to its rules (docs/CONTRACT.md): the
 // names and values of what pluginsdk/pageapi, internal/command and pluginsdk declare. `make
 // go-lint` runs it, from the repository's root. It prints a line for each declaration that
 // breaks a rule, with what to write instead, and then exits with 1. There are no exceptions:

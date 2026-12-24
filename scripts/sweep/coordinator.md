@@ -83,7 +83,7 @@ Stop when:
 
 - the fix limit is reached;
 - the fix needs a decision: an on-disk migration, a change to the public contract
-  (docs/ARCHITECTURE.md §15), or a change to what the app does that nobody agreed to;
+  (docs/CONTRACT.md), or a change to what the app does that nobody agreed to;
 - one fix has been sent back three times;
 - a fix's pull request was closed without merging, and not by you.
 
