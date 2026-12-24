@@ -5,6 +5,8 @@
 // concurrent writers wait on busy_timeout instead of failing with SQLITE_BUSY when a
 // read lock is upgraded to a write lock.
 //
+// The database and the files SQLite keeps beside it are the user's alone (0600, private).
+//
 // Migrations are embedded SQL files in migrations/, named NNNN_description.sql. They
 // are applied in version order, each in its own transaction together with its
 // schema_migrations row. A store adds its tables by adding the next numbered file;
@@ -19,6 +21,7 @@ import (
 	"fmt"
 	"io/fs"
 	"net/url"
+	"os"
 	"path"
 	"sort"
 	"strconv"
@@ -52,6 +55,9 @@ func Open(ctx context.Context, path string) (*sql.DB, error) {
 
 // OpenWith is Open with an explicit migrations filesystem.
 func OpenWith(ctx context.Context, path string, migrations fs.FS) (*sql.DB, error) {
+	if err := private(path); err != nil {
+		return nil, err
+	}
 	db, err := sql.Open("sqlite", dsn(path))
 	if err != nil {
 		return nil, fmt.Errorf("db: open %s: %w", path, err)
@@ -60,11 +66,36 @@ func OpenWith(ctx context.Context, path string, migrations fs.FS) (*sql.DB, erro
 		_ = db.Close()
 		return nil, fmt.Errorf("db: open %s: %w", path, err)
 	}
+	// Its log and shared memory are there now: one that an older version left keeps its mode.
+	if err := private(path); err != nil {
+		_ = db.Close()
+		return nil, err
+	}
 	if err := Migrate(ctx, db, migrations); err != nil {
 		_ = db.Close()
 		return nil, err
 	}
 	return db, nil
+}
+
+// sidecars are the files SQLite keeps beside a database, by suffix.
+var sidecars = []string{"", "-wal", "-shm", "-journal"}
+
+// private makes the database at path, and what SQLite keeps beside it, readable by the user
+// alone: it holds every thread's words and the app's state. SQLite gives a new log the mode of
+// its database, so a database made here first, empty, at 0600 (an empty file is a new
+// database to SQLite) has private files from the start; one that an older version made at
+// 0644 is changed.
+func private(path string) error {
+	if f, err := os.OpenFile(path, os.O_RDONLY|os.O_CREATE, 0o600); err == nil {
+		_ = f.Close()
+	}
+	for _, s := range sidecars {
+		if err := os.Chmod(path+s, 0o600); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return fmt.Errorf("db: keep %s to the user: %w", path+s, err)
+		}
+	}
+	return nil
 }
 
 // dsn builds a modernc.org/sqlite DSN. _pragma values are applied to every new
