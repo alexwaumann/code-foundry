@@ -547,7 +547,6 @@ export function resetDictationForTests(): void {
   stopSession = null;
   startAbort = null;
   abandonedStart = null;
-  endedWaiters = [];
   targets.clear();
   levelListeners.clear();
   sentTarget = null;
@@ -556,4 +555,9 @@ export function resetDictationForTests(): void {
   if (focusTimer !== null) clearTimeout(focusTimer);
   focusTimer = null;
   useDictationStore.setState({ snapshot: null, active: null, lastClientId: "", failure: null, allowedAtMs: 0 });
+  // A stop still waiting for its session's end is let go now, with none active. Its timer would come
+  // up to 2.5 s later, in another test, and end that one's session: the fake's ids start over.
+  const w = endedWaiters;
+  endedWaiters = [];
+  for (const r of w) r();
 }
