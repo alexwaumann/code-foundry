@@ -97,6 +97,11 @@ func (f *pageFeed) later() {
 //
 // After pageWait the group is over, and who is not ready follows when it is. A feed in no group
 // waits for nobody. The pool's lock guards all of it.
+//
+// What a store shows before its event can still run ahead of the rest, if a page reads just then:
+// settings and the user's themes by some microseconds, as their hooks run in between; a pull
+// request's record, whose events go out when the lists have it too; files and Git's own files,
+// which change on the disk before anybody hears of it.
 type pageGroup struct {
 	page    *PageWatches
 	feeds   map[*pageFeed]struct{}

@@ -242,7 +242,7 @@ go-lint: gui-dist-stub ghostty-vt whisper-cpp
 
 ## sdk-api: write what the packages of pluginsdk/ export to pluginsdk/api/*.txt, after a change that
 ## adds to them. The tests hold the packages to the files. BREAKING=1 also takes lines out, which
-## breaks plugins (docs/ARCHITECTURE.md §15).
+## breaks plugins (docs/CONTRACT.md).
 sdk-api:
 	cd pluginsdk && go test . -run '^TestAPI$$' -count 1 -update $(if $(BREAKING),-breaking)
 

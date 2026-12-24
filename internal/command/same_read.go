@@ -9,7 +9,7 @@ import (
 )
 
 // A command with the name of a page operation's read takes its arguments and prints, with
-// --json, what that read gives (docs/ARCHITECTURE.md §15): the command asks the read itself,
+// --json, what that read gives (docs/CONTRACT.md): the command asks the read itself,
 // through the data that data.read reads, so the two cannot differ. Its text is its own.
 
 // SetData is where the commands read what pages read: data.read, and the --json of every

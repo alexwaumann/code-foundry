@@ -4,7 +4,8 @@ macOS desktop app (Go daemon + Wails v3/React GUI + CLI) for running fleets of C
 threads across git worktrees. This codebase is yours: what it's for and how it's built are your
 call, and you'll keep building on it.
 
-`docs/ARCHITECTURE.md` is the source of truth for structure: read the part you are about to change.
+`docs/ARCHITECTURE.md` is the source of truth for structure, and says where it is going: read it
+before you change how parts fit together.
 Why something was changed is in its pull request; `docs/notes/` has older reasons and takes no new ones.
 
 What code can check is a check, not a rule here: its message says what to write instead and why. A
@@ -42,7 +43,7 @@ What `gen`, `mockgen` and `sdk-api` write is committed. The comments in the Make
 - `pluginsdk`, `pluginsdk/plugintest` and `pluginsdk/pageapi` are what plugin authors import, and
   taking an exported name out breaks their plugins. What only the app uses goes in `internal/`,
   what both sides use in `pluginsdk/unstable`. The names of the public contract follow
-  `docs/ARCHITECTURE.md` §15.
+  `docs/CONTRACT.md`.
 - A feature adds files and registers itself, rather than adding a case to a switch: branches that
   are worked on side by side then do not meet in the same lines.
 

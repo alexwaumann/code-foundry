@@ -39,7 +39,7 @@ fixer's account: read it last, as claims to check. Do not read the coordinator's
      (`gh pr comment <n> --repo <repo>`), and end with them: the coordinator reads your
      reply. Do not merge.
    - **It needs a decision:** an on-disk migration, a change to the public contract
-     (docs/ARCHITECTURE.md §15), or a change to what the app does that nobody agreed to.
+     (docs/CONTRACT.md), or a change to what the app does that nobody agreed to.
      Say so on the pull request and in your reply, and do not merge.
 
 ## Rules

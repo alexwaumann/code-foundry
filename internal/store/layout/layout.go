@@ -5,7 +5,7 @@
 // the next rev. It never looks at threads or terminals: the daemon's glue turns their
 // events into operations.
 //
-// See docs/ARCHITECTURE.md §14 and docs/notes/shell-3-layout-store.md.
+// See docs/ARCHITECTURE.md and docs/notes/shell-3-layout-store.md.
 package layout
 
 import (

@@ -15,7 +15,7 @@ import (
 // report takes a problem: the declaration and what to write instead.
 type report func(at decl, format string, args ...any)
 
-// rule is one rule of the contract. docs/ARCHITECTURE.md §15 says why there is one.
+// rule is one rule of the contract. docs/CONTRACT.md says why there is one.
 type rule struct {
 	name  string
 	check func(contract, report)

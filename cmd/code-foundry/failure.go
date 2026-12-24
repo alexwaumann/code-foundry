@@ -18,7 +18,7 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// The CLI's exit codes (docs/ARCHITECTURE.md §15). A script branches on these; with --json it
+// The CLI's exit codes (docs/CONTRACT.md). A script branches on these; with --json it
 // has the code of the failure as well.
 const (
 	exitDone    = 0
