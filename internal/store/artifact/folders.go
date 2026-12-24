@@ -18,6 +18,9 @@ import (
 // thread's folder goes with the thread only if no artifact is left in it. If one is, the folder
 // stays whole, since a page can load what lies beside it, and goes when that artifact does.
 //
+// A saved artifact whose checkout was removed has a folder of its own, named by its id (missing.go),
+// which goes with it.
+//
 // Files directly in the artifacts folder are the app's own (the welcome page) and stay.
 
 // ThreadRemoved takes off the links of a thread that is gone. What no thread links any more goes,
@@ -43,7 +46,7 @@ func (s *Store) ThreadRemoved(threadID string) {
 	s.removeFolders()
 }
 
-// removeFolders removes the folders of threads that are gone and that hold no artifact.
+// removeFolders removes the folders of threads and artifacts that are gone and that hold no artifact.
 func (s *Store) removeFolders() {
 	if s.o.Root == "" {
 		return
@@ -57,21 +60,26 @@ func (s *Store) removeFolders() {
 	}
 	for _, e := range entries {
 		id := e.Name()
-		if !e.IsDir() || !threadFolder(id) {
-			continue
-		}
-		if _, ok := s.o.Thread(id); ok {
-			continue
-		}
-		if s.removeFolder(id) && s.o.FolderRemoved != nil {
-			s.o.FolderRemoved(id)
+		switch {
+		case !e.IsDir():
+		case threadFolder(id):
+			if _, ok := s.o.Thread(id); !ok && s.removeFolder(id) && s.o.FolderRemoved != nil {
+				s.o.FolderRemoved(id)
+			}
+		case ownFolder(id):
+			if s.Snapshot().Get(id) == nil {
+				s.removeFolder(id)
+			}
 		}
 	}
 }
 
 // threadFolder reports whether a folder with this name can be a thread's. Anything else in the
-// artifacts folder was put there by somebody and is left alone.
+// artifacts folder but an artifact's own folder was put there by somebody and is left alone.
 func threadFolder(name string) bool { return strings.HasPrefix(name, "s-") }
+
+// ownFolder reports whether a folder with this name can be an artifact's own.
+func ownFolder(name string) bool { return strings.HasPrefix(name, "a-") }
 
 // inThreadFolder reports whether the file at path is in a thread's folder.
 func (s *Store) inThreadFolder(path string) bool {
@@ -86,8 +94,8 @@ func (s *Store) inThreadFolder(path string) bool {
 	return err == nil && filepath.IsLocal(rel) && threadFolder(rel) && strings.ContainsRune(rel, filepath.Separator)
 }
 
-// removeFolder removes the folder of the thread id unless an artifact is in it. The lock keeps an
-// attach of a file in it from coming between the look and the removal.
+// removeFolder removes the folder of the thread or artifact id unless an artifact is in it. The
+// lock keeps an attach of a file in it from coming between the look and the removal.
 func (s *Store) removeFolder(id string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -139,10 +147,18 @@ func (s *Store) DeletedWith(threads []string) []string {
 	var out []string
 	for _, e := range entries {
 		id := e.Name()
-		if !e.IsDir() || !threadFolder(id) {
+		switch {
+		case !e.IsDir():
 			continue
-		}
-		if _, ok := s.o.Thread(id); ok && !slices.Contains(threads, id) {
+		case threadFolder(id):
+			if _, ok := s.o.Thread(id); ok && !slices.Contains(threads, id) {
+				continue
+			}
+		case ownFolder(id):
+			if !slices.ContainsFunc(goes, func(a *Artifact) bool { return a.ID == id }) {
+				continue
+			}
+		default:
 			continue
 		}
 		dir := filepath.Join(s.o.Root, id)

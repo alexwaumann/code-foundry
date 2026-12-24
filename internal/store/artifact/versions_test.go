@@ -640,6 +640,48 @@ func TestSavedFileGone(t *testing.T) {
 }
 
 // What a stop left in the versions folder goes at the next start.
+// The folder of its own that a saved artifact got when its checkout went goes with it, however it
+// goes.
+func TestOwnFolderGoesWithIt(t *testing.T) {
+	for _, how := range []string{"taken out of the library", "with its last thread"} {
+		t.Run(how, func(t *testing.T) {
+			e := setup(t)
+			checkout, err := filepath.EvalSymlinks(t.TempDir())
+			if err != nil {
+				t.Fatal(err)
+			}
+			doc := filepath.Join(checkout, "docs", "plan.md")
+			_ = os.MkdirAll(filepath.Dir(doc), 0o700)
+			writeFile(t, doc, "# Plan")
+			a := e.attach("s-other", Attachment{Files: []string{doc}})
+			e.save(a.ID)
+			if err := os.RemoveAll(filepath.Join(checkout, "docs")); err != nil {
+				t.Fatal(err)
+			}
+			e.CheckFiles(context.Background())
+			own := filepath.Join(e.root, a.ID)
+			if moved, _ := e.Get(a.ID); filepath.Dir(moved.File()) != own {
+				t.Fatalf("written back to %s", moved.File())
+			}
+			if how == "taken out of the library" {
+				e.remove("s-other") // saved, it stays
+			}
+			if _, err := e.Save(context.Background(), a.ID, false); err != nil {
+				t.Fatal(err)
+			}
+			if how == "with its last thread" {
+				if got := e.DeletedWith([]string{"s-other"}); fmt.Sprint(got) != fmt.Sprint([]string{filepath.Join(own, "plan.md")}) {
+					t.Errorf("removing its thread deletes %v", got)
+				}
+				e.remove("s-other")
+			}
+			if _, err := os.Stat(own); !errors.Is(err, fs.ErrNotExist) || e.Snapshot().Get(a.ID) != nil {
+				t.Errorf("its folder stays: %v", err)
+			}
+		})
+	}
+}
+
 func TestSweepVersions(t *testing.T) {
 	e := setup(t)
 	page := e.file("s-lead/p.html", "one")
