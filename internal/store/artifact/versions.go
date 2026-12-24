@@ -500,6 +500,15 @@ func (s *Store) keepNow(ctx context.Context, a *Artifact, by string, also func(*
 	return n, err
 }
 
+// madeBy is the thread that made what a's files hold now: one whose turn edited them and has not
+// ended, as in a save in the middle of a turn, else the maker.
+func (s *Store) madeBy(a *Artifact) string {
+	if by, _ := s.otherEditor(a.ID, ""); by != "" {
+		return by
+	}
+	return maker(a)
+}
+
 // maker is the thread that made what a's files hold, as far as the links say: the last that
 // attached or edited it, "" for none.
 func maker(a *Artifact) string {
@@ -544,7 +553,7 @@ func (s *Store) Save(ctx context.Context, id string, saved bool) (*Artifact, err
 		}
 		return s.Get(id)
 	}
-	if _, err := s.keepNow(ctx, a, maker(a), func(rec *Artifact) {
+	if _, err := s.keepNow(ctx, a, s.madeBy(a), func(rec *Artifact) {
 		if !rec.Saved {
 			rec.Saved, rec.UpdatedAt = true, s.o.Now().Round(0).Truncate(time.Millisecond)
 		}

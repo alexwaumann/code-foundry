@@ -163,7 +163,8 @@ func (s *Store) CheckoutRemoving(dir string) {
 		if !a.Saved || !in(a) {
 			continue
 		}
-		if _, err := s.keepNow(context.Background(), a, "", nil); err != nil {
+		by, _ := s.otherEditor(a.ID, "") // its turn has not ended; else by nobody that is known
+		if _, err := s.keepNow(context.Background(), a, by, nil); err != nil {
 			s.o.Log.Warn("keep a saved artifact before its checkout is removed", "artifact", a.ID, "dir", dir, "err", err)
 		}
 	}

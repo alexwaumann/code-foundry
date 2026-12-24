@@ -210,6 +210,16 @@ func TestTurnEndOfAnotherThread(t *testing.T) {
 	if got := e.history(a.ID); got != "1:s-other *2:s-other" {
 		t.Errorf("the other's turn end: %q", got)
 	}
+
+	// A save in the middle of a turn: by the thread whose edit it is, not the last that linked it.
+	e.turn("s-lead")
+	writeFile(t, page, "the lead's")
+	e.Edited("s-lead", page)
+	e.save(a.ID)
+	e.endTurn("s-lead")
+	if got := e.history(a.ID); got != "1:s-other 2:s-other *3:s-lead" {
+		t.Errorf("a save in the lead's turn: %q", got)
+	}
 }
 
 func TestTenVersionsAndTheCurrent(t *testing.T) {
