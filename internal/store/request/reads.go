@@ -121,8 +121,11 @@ func (s *Store) read(x *rec, r Request) {
 		s.end(x, called(r, "", fmt.Errorf("it could not be read: %w", err)))
 		return
 	}
+	s.mu.Lock()
+	forThread := s.allowed[r.Thread][r.digest()]
+	s.mu.Unlock()
 	out := textend.Of(text)
-	s.end(x, readOnce(r, out, s.keep(r, text, out)))
+	s.end(x, readText(r, out, s.keep(r, text, out), forThread))
 }
 
 // terminalName is what the user knows t by: its tab's title, or the program in it.

@@ -60,8 +60,13 @@ func (s *Store) carryOut(x *rec) {
 // run starts r's command in a terminal of its own.
 func (s *Store) run(x *rec, r Request) {
 	defer close(x.started)
-	// The end is heard on the terminal's own goroutine, which must not wait.
-	ended := func(_ string, ev terminal.ObserveEvent) {
+	// What it prints goes to its file as it prints, and the end is heard, on the terminal's own
+	// goroutine, which must not wait.
+	var out *sink
+	observe := func(_ string, ev terminal.ObserveEvent) {
+		if ev.Output != nil && out != nil {
+			out.Write(ev.Output)
+		}
 		if ev.Exited != nil {
 			go s.ended(x, ev.Exited.Code)
 		}
@@ -83,12 +88,14 @@ func (s *Store) run(x *rec, r Request) {
 	if s.opts.Env != nil {
 		env = s.opts.Env(r.Thread)
 	}
+	out = s.startSink(r)
 	t, err := s.opts.Terminals.Create(ctx, terminal.Spec{
 		Argv: r.Run.Argv, Cwd: r.Run.Cwd, Env: env, Cols: runCols, Rows: runRows,
 		Labels:   termlabel.CommandTerminal(r.Thread, r.Run.Project, r.Run.Worktree, r.ID, r.Command),
-		Observer: ended,
+		Observer: observe,
 	})
 	if err != nil {
+		s.endSink(r, out)
 		if s.ctx.Err() == nil {
 			s.end(x, called(r, "", fmt.Errorf("it could not be started: %w", err)))
 		}
@@ -97,11 +104,12 @@ func (s *Store) run(x *rec, r Request) {
 	s.mu.Lock()
 	gone := s.recs[r.ID] != x
 	if !gone {
-		x.r.TerminalID = t.ID
+		x.r.TerminalID, x.out = t.ID, out
 		_ = s.saveLocked(x) // logged; only the listing misses it
 	}
 	s.mu.Unlock()
 	if gone {
+		s.endSink(r, out)
 		// Its thread was archived while it started, after the thread's terminals went.
 		if _, err := terminal.KillAndRemoveWhere(ctx, s.opts.Terminals, func(o terminal.Terminal) bool { return o.ID == t.ID }); err != nil {
 			s.opts.Log.Warn("end the command of a thread that is gone", "request", r.ID, "terminal", t.ID, "err", err)
@@ -128,7 +136,7 @@ func (s *Store) ended(x *rec, code int) {
 	defer s.wg.Done()
 	<-x.started
 	s.mu.Lock()
-	r, at := x.r, x.at
+	r, at, file := x.r, x.at, x.out
 	s.mu.Unlock()
 	ctx, cancel := context.WithTimeout(s.ctx, readTimeout)
 	defer cancel()
@@ -136,8 +144,11 @@ func (s *Store) ended(x *rec, code int) {
 	if err != nil && !errors.Is(err, terminal.ErrNotFound) {
 		s.opts.Log.Warn("read what a request's command printed", "request", r.ID, "terminal", r.TerminalID, "err", err)
 	}
-	out := textend.Of(text)
-	s.end(x, ran(r, code, s.opts.Now().Sub(at), out, err != nil, s.keep(r, text, out)))
+	p := printed{end: textend.Of(text), unread: err != nil}
+	if lines, chars, ok := s.endSink(r, file); ok {
+		p.file, p.lines, p.chars = file.path, lines, chars
+	}
+	s.end(x, ran(r, code, s.opts.Now().Sub(at), p))
 }
 
 // end records how x ended and tells its thread.

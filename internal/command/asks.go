@@ -107,8 +107,10 @@ func askedResult(q request.Request) Result {
 	then := "go on with something else, or end your turn: you are woken with the result."
 	switch {
 	case q.Run != nil:
-		then = "go on with something else, or end your turn: you are woken with its exit code and output when it ends. " +
-			"While it runs, `code-foundry request list` names its terminal, which you can read with `code-foundry data read terminal.text`."
+		then = "go on with something else, or end your turn: you are woken with its exit code and output when it ends."
+		if q.File != "" {
+			then += " Once it runs, all that it prints goes to " + q.File + " as it prints, for your own tools to search."
+		}
 	case q.Read != nil:
 		then = "go on with something else, or end your turn: you are woken with the text if the user allows it."
 	}

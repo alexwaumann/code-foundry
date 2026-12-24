@@ -133,7 +133,9 @@ type Request struct {
 	State State
 	// TerminalID is the terminal that its command runs in, once it does.
 	TerminalID string
-	CreatedAt  time.Time
+	// File is where its command's output goes as it prints, "" for none (output.go).
+	File      string
+	CreatedAt time.Time
 }
 
 // Changed is published when a request came, went or changed.
@@ -196,6 +198,8 @@ type rec struct {
 	started chan struct{}
 	at      time.Time // when it was carried out
 	outcome *outcome
+	// out is the file that its command prints to, nil for none (sink.go).
+	out *sink
 }
 
 // New loads the queue. Nothing of it is shown or told before Restore and Deliver.
@@ -294,6 +298,9 @@ func (s *Store) Ask(ctx context.Context, a Ask) (Request, error) {
 		return Request{}, fmt.Errorf("%w: %d requests of this thread wait already; end your turn, their answers come by themselves", ErrTooMany, waiting)
 	}
 	x := &rec{r: Request{ID: id, Ask: a, State: Pending, CreatedAt: s.opts.Now().Round(0).Truncate(time.Millisecond)}, started: make(chan struct{})}
+	if a.Run != nil {
+		x.r.File = s.outputPath(a.Thread, id)
+	}
 	allowed := a.InThread && s.allowed[a.Thread][digest]
 	if allowed {
 		x.r.State = Running

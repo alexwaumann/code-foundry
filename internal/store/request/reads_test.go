@@ -107,7 +107,7 @@ func TestReadAllowedInThread(t *testing.T) {
 	other := e.shell("two\n")
 	r := e.ask(*e.readAsk("s-1", term.ID))
 	e.answer(r.ID, thread.Decision{Allow: true, ForSession: true})
-	e.told(1)
+	has(t, "the wake", e.told(1).Body, "for the rest of this thread", "data watch")
 	if !e.ReadsFreely("s-1", term) || e.readAsk("s-1", term.ID) != nil {
 		t.Error("allowed in the thread, the read still asks")
 	}
