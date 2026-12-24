@@ -19,6 +19,7 @@
  *     header, `thread.snooze --ids --save` with those not snoozed or saved (and not being set
  *     up, which the daemon refuses). A drop that would act on none is no target.
  */
+import { commandCall } from "@/api/commandCall";
 import { isSnoozed } from "@/lib/snooze";
 import { spaceDropCommands, type SpaceCommand } from "@/shell/spaces";
 import { spaceOfThread, type LayoutState } from "@/stores/layout";
@@ -85,30 +86,40 @@ export function groupGridSteps(ids: readonly string[], target: DropTarget, s: La
   for (const id of ids) {
     const tab = openThreadTab(s, id);
     const here = tab && s.panes[tab.paneId]?.spaceId === spaceId ? tab : undefined;
-    const base: Record<string, string> = here ? { tab: here.id } : { id, focus: "true" };
-    const name = here ? "tab.move" : "thread.open";
-    if (prev) {
-      steps.push({ name, args: base, after: prev });
-    } else {
-      steps.push({ name, args: { ...base, ...firstPlace(target, s) } });
-    }
+    // The first lands where the drop says; each next one after the one before (resolveStep).
+    const place = prev ? {} : firstPlace(target, s);
+    const step = here ? commandCall("tab.move", { tab: here.id, ...place }) : commandCall("thread.open", { id, focus: "true", ...threadPlace(place) });
+    steps.push(prev ? { ...step, after: prev } : step);
     prev = id;
   }
   return steps;
 }
 
-/** Where the group's first thread lands: the drop's place, a pane's middle meaning the end of its strip. */
-function firstPlace(target: DropTarget, s: Layout): Record<string, string> {
+interface Place {
+  pane?: string;
+  index?: string;
+  beside?: string;
+  edge?: string;
+  outer?: string;
+}
+
+/** Where the group's first thread lands, as tab.move takes it: the drop's place, a pane's middle meaning the end of its strip. */
+function firstPlace(target: DropTarget, s: Layout): Place {
   switch (target.kind) {
     case "pane":
       return { pane: target.pane, index: String(s.panes[target.pane]?.tabIds.length ?? 0) };
     case "strip":
       return { pane: target.pane, index: String(target.index) };
     case "edge":
-      return { split: target.pane, edge: target.edge };
+      return { beside: target.pane, edge: target.edge };
     case "outer":
       return { outer: target.edge };
   }
+}
+
+/** A place as thread.open takes it: a pane's edge is its `--split` until the area "Work" renames it `--beside`. */
+function threadPlace({ beside, ...place }: Place): Omit<Place, "beside"> & { split?: string } {
+  return beside === undefined ? place : { ...place, split: beside };
 }
 
 /** A step ready to run: `after`'s tab's pane and the place right after it; null when that tab is not open in the space (the step before failed). */

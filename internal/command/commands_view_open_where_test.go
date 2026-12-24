@@ -133,7 +133,9 @@ func TestViewOpenWhileTheThreadIsNotOnScreen(t *testing.T) {
 		}
 	}
 	run("view.open.mcp", nil)
-	run("tab.keep", map[string]string{"tab": "t-n2"})
+	if _, err := store.Apply(ctx, &core.KeepTab{Tab: "t-n2"}, layoutstore.ApplyOptions{}); err != nil {
+		t.Fatal(err)
+	}
 	run("tab.close", map[string]string{"tab": "t-n2"})
 	if !reflect.DeepEqual(window(), before) {
 		t.Fatalf("the window changed: %+v", window()[0].Root)

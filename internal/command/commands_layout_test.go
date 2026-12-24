@@ -124,12 +124,12 @@ func TestLayoutRefusesImplicitIDsFromAThread(t *testing.T) {
 	}{
 		{"tab.close", nil},
 		{"pane.close", nil},
-		{"pane.split", nil},
-		{"tab.next", nil},
-		{"pane.move.right", nil},
+		{"tab.move", map[string]string{"edge": "right"}},
+		{"tab.focus", map[string]string{"step": "next"}},
+		{"pane.move", map[string]string{"direction": "right"}},
 		{"space.rename", map[string]string{"name": "Mine"}},
 		{"space.remove", nil},
-		{"thread.close", nil},
+		{"tab.close", map[string]string{"others": "true"}},
 		{"thread.space.move", map[string]string{"space": "Two"}},
 	}
 	for _, tt := range tests {
@@ -154,9 +154,9 @@ func TestLayoutFocusOnlyVerbsFromAThread(t *testing.T) {
 		args map[string]string
 		want string
 	}{
-		{"space.switch", map[string]string{"space": "Two"}, "sp-two/p-two/t-proj"},
+		{"space.focus", map[string]string{"space": "Two"}, "sp-two/p-two/t-proj"},
 		{"pane.focus", map[string]string{"pane": "p-right"}, "sp-main/p-right/t-diff"},
-		{"pane.focus.right", map[string]string{"pane": "p-left"}, "sp-main/p-right/t-diff"},
+		{"pane.focus", map[string]string{"direction": "right", "pane": "p-left"}, "sp-main/p-right/t-diff"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			f := newLayoutFixture(t)
@@ -207,40 +207,41 @@ func TestLayoutVerbsFromAThreadKeepTheFocus(t *testing.T) {
 // The user's verbs act on the focus and take it.
 func TestLayoutUserVerbs(t *testing.T) {
 	f := newLayoutFixture(t)
-	// The app's tab.next goes round the focused pane's strip.
-	f.must(t, fromApp, "tab.next", nil)
+	// Next Tab goes round the focused pane's strip.
+	f.must(t, fromApp, "tab.focus", map[string]string{"step": "next"})
 	if f.focus() != "sp-main/p-left/t-prs" {
-		t.Fatalf("after tab.next: %s", f.focus())
+		t.Fatalf("after the next: %s", f.focus())
 	}
-	f.must(t, fromApp, "tab.next", nil)
-	f.must(t, fromApp, "tab.previous", nil)
+	f.must(t, fromApp, "tab.focus", map[string]string{"step": "next"})
+	f.must(t, fromApp, "tab.focus", map[string]string{"step": "previous"})
 	if f.focus() != "sp-main/p-left/t-prs" {
 		t.Fatalf("after next, previous: %s", f.focus())
 	}
 	// Direction keys use the stored layout: right of p-left is p-right, nothing left of it.
-	f.must(t, fromApp, "pane.focus.right", nil)
+	f.must(t, fromApp, "pane.focus", map[string]string{"direction": "right"})
 	if f.focus() != "sp-main/p-right/t-diff" {
-		t.Fatalf("after pane.focus.right: %s", f.focus())
+		t.Fatalf("after pane.focus right: %s", f.focus())
 	}
-	res := f.must(t, fromCLI, "pane.focus.right", nil)
+	res := f.must(t, fromCLI, "pane.focus", map[string]string{"direction": "right"})
 	if !strings.Contains(res.Message, "no pane right of pane p-right") {
 		t.Errorf("nothing to the right: %q", res.Message)
 	}
-	if res := f.must(t, fromApp, "pane.focus.right", nil); res.Message != "" {
+	if res := f.must(t, fromApp, "pane.focus", map[string]string{"direction": "right"}); res.Message != "" {
 		t.Errorf("the app says nothing for a key with nothing to do: %q", res.Message)
 	}
-	// pane.move.left swaps the focused pane with its neighbour; the focus stays on it.
-	f.must(t, fromApp, "pane.move.left", nil)
+	// pane.move left swaps the focused pane with its neighbour; the focus stays on it.
+	f.must(t, fromApp, "pane.move", map[string]string{"direction": "left"})
 	if root := f.state().Space("sp-main").Root; root.Kids[0].ID != "p-right" || f.focus() != "sp-main/p-right/t-diff" {
-		t.Fatalf("after pane.move.left: %v %s", core.PaneIDs(root), f.focus())
+		t.Fatalf("after pane.move left: %v %s", core.PaneIDs(root), f.focus())
 	}
-	// pane.split takes the active tab off into a new pane.
-	f.must(t, fromApp, "pane.split", map[string]string{"pane": "p-left", "edge": "bottom"})
+	// An edge alone takes the focused tab off into a new pane.
+	f.must(t, fromApp, "pane.focus", map[string]string{"pane": "p-left"})
+	f.must(t, fromApp, "tab.move", map[string]string{"edge": "bottom"})
 	st := f.state()
 	if paneOfTab(st, "t-prs") == "p-left" || len(core.Panes(st.Space("sp-main").Root)) != 3 {
-		t.Fatalf("after pane.split: %v", core.PaneIDs(st.Space("sp-main").Root))
+		t.Fatalf("after tab.move --edge: %v", core.PaneIDs(st.Space("sp-main").Root))
 	}
-	if _, err := f.run(t, fromApp, "pane.split", map[string]string{"pane": "p-left"}); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+	if _, err := f.run(t, fromApp, "tab.move", map[string]string{"edge": "right"}); connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Errorf("split a pane of one tab: %v", err)
 	}
 }
@@ -265,14 +266,14 @@ func TestLayoutCloseThreads(t *testing.T) {
 	if ts := f.state().Threads["s-aaaa00000001"]; ts == nil || ts.Remembered == nil || len(ts.Remembered.Tabs) != 1 {
 		t.Fatalf("pane.close did not remember the diff: %+v (%q)", ts, res.Message)
 	}
-	// thread.close from the app defaults to the active thread; with no tab open it is not found.
-	if _, err := f.run(t, fromApp, "thread.close", nil); connect.CodeOf(err) != connect.CodeNotFound {
+	// --thread active is the active thread; with no tab open it is not found.
+	if _, err := f.run(t, fromApp, "tab.close", map[string]string{"thread": "active"}); connect.CodeOf(err) != connect.CodeNotFound {
 		t.Errorf("close a closed thread: %v", err)
 	}
 }
 
 // The argument shapes a model uses: tab.move and pane.move take exactly one
-// destination, pane.resize a split and its sizes.
+// destination, pane.resize a pane and its share, or a split and its shares.
 func TestLayoutArgumentShapes(t *testing.T) {
 	tests := []struct {
 		name string
@@ -283,7 +284,7 @@ func TestLayoutArgumentShapes(t *testing.T) {
 	}{
 		{"tab into a strip at an index", "tab.move", map[string]string{"tab": "t-diff", "pane": "p-left", "index": "0"}, 0,
 			func(st *core.State) bool { _, p := st.FindPane("p-left"); return p.Tabs[0].ID == "t-diff" }},
-		{"tab split off beside a pane", "tab.move", map[string]string{"tab": "t-prs", "split": "p-right", "edge": "bottom", "frac": "0.3"}, 0,
+		{"tab split off beside a pane", "tab.move", map[string]string{"tab": "t-prs", "beside": "p-right", "edge": "bottom", "size": "0.3"}, 0,
 			func(st *core.State) bool {
 				p := paneOfTab(st, "t-prs")
 				return p != "p-left" && p != "p-right" && len(core.Panes(st.Space("sp-main").Root)) == 3
@@ -295,9 +296,16 @@ func TestLayoutArgumentShapes(t *testing.T) {
 		{"a thread's tab to another space", "tab.move", map[string]string{"tab": "t-a", "space": "Two"}, connect.CodeFailedPrecondition, nil},
 		{"tab with no destination", "tab.move", map[string]string{"tab": "t-prs"}, connect.CodeInvalidArgument, nil},
 		{"tab with two destinations", "tab.move", map[string]string{"tab": "t-prs", "pane": "p-right", "outer": "left"}, connect.CodeInvalidArgument, nil},
-		{"--split without --edge", "tab.move", map[string]string{"tab": "t-prs", "split": "p-right"}, connect.CodeInvalidArgument, nil},
-		{"--edge without --split", "tab.move", map[string]string{"tab": "t-prs", "pane": "p-right", "edge": "top"}, connect.CodeInvalidArgument, nil},
-		{"a bad frac", "tab.move", map[string]string{"tab": "t-prs", "outer": "left", "frac": "2"}, connect.CodeInvalidArgument, nil},
+		{"tab beside a tab, on the right", "tab.move", map[string]string{"tab": "t-prs", "beside": "t-diff"}, 0,
+			func(st *core.State) bool {
+				panes := core.Panes(st.Space("sp-main").Root)
+				return len(panes) == 3 && panes[2].Tabs[0].ID == "t-prs"
+			}},
+		{"tab beside nothing there is", "tab.move", map[string]string{"tab": "t-prs", "beside": "t-nope"}, connect.CodeNotFound, nil},
+		{"--edge with --pane", "tab.move", map[string]string{"tab": "t-prs", "pane": "p-right", "edge": "top"}, connect.CodeInvalidArgument, nil},
+		{"--index without --pane", "tab.move", map[string]string{"tab": "t-prs", "outer": "left", "index": "0"}, connect.CodeInvalidArgument, nil},
+		{"--size without a new pane", "tab.move", map[string]string{"tab": "t-prs", "pane": "p-right", "size": "0.3"}, connect.CodeInvalidArgument, nil},
+		{"a bad size", "tab.move", map[string]string{"tab": "t-prs", "outer": "left", "size": "2"}, connect.CodeInvalidArgument, nil},
 		{"an unknown tab", "tab.move", map[string]string{"tab": "t-nope", "pane": "p-left"}, connect.CodeNotFound, nil},
 		{"pane beside a pane", "pane.move", map[string]string{"pane": "p-right", "beside": "p-left", "edge": "left"}, 0,
 			func(st *core.State) bool { return core.PaneIDs(st.Space("sp-main").Root)[0] == "p-right" }},
@@ -308,12 +316,24 @@ func TestLayoutArgumentShapes(t *testing.T) {
 		{"a pane without a thread to another space", "pane.move", map[string]string{"pane": "p-two", "space": "Main"}, 0,
 			func(st *core.State) bool { return paneOfTab(st, "t-proj") == "p-two" && st.Space("sp-two").Root == nil }},
 		{"pane with no destination", "pane.move", map[string]string{"pane": "p-right"}, connect.CodeInvalidArgument, nil},
-		{"--beside without --edge", "pane.move", map[string]string{"pane": "p-right", "beside": "p-left"}, connect.CodeInvalidArgument, nil},
-		{"resize a split", "pane.resize", map[string]string{"split": "s-root", "sizes": "0.25, 0.75"}, 0,
+		{"pane beside a tab's pane, on the right", "pane.move", map[string]string{"pane": "p-left", "beside": "t-diff"}, 0,
+			func(st *core.State) bool { return core.PaneIDs(st.Space("sp-main").Root)[1] == "p-left" }},
+		{"pane with a direction and a place", "pane.move", map[string]string{"pane": "p-right", "direction": "left", "outer": "top"}, connect.CodeInvalidArgument, nil},
+		{"pane.focus with nothing", "pane.focus", map[string]string{"focus": "true"}, connect.CodeInvalidArgument, nil},
+		{"tab.focus with nothing", "tab.focus", nil, connect.CodeInvalidArgument, nil},
+		{"tab.focus with a tab and a step", "tab.focus", map[string]string{"tab": "t-prs", "step": "next"}, connect.CodeInvalidArgument, nil},
+		{"tab.focus next in a pane", "tab.focus", map[string]string{"pane": "p-left", "step": "next", "focus": "true"}, 0,
+			func(st *core.State) bool { _, p := st.FindPane("p-left"); return p.Active == "t-prs" }},
+		{"resize a split", "pane.resize", map[string]string{"pane": "s-root", "size": "0.25, 0.75"}, 0,
 			func(st *core.State) bool { return st.Space("sp-main").Root.Sizes[0] == 0.25 }},
-		{"resize with the wrong count", "pane.resize", map[string]string{"split": "s-root", "sizes": "1,1,1"}, connect.CodeInvalidArgument, nil},
-		{"resize with words", "pane.resize", map[string]string{"split": "s-root", "sizes": "half,half"}, connect.CodeInvalidArgument, nil},
-		{"resize by a suffix of the split id", "pane.resize", map[string]string{"split": "root", "sizes": "1,3"}, 0,
+		{"resize a pane", "pane.resize", map[string]string{"pane": "p-right", "size": "0.75"}, 0,
+			func(st *core.State) bool { return st.Space("sp-main").Root.Sizes[0] == 0.25 }},
+		{"resize a pane that has its space to itself", "pane.resize", map[string]string{"pane": "p-two", "size": "0.5"}, connect.CodeFailedPrecondition, nil},
+		{"resize a pane to all of it", "pane.resize", map[string]string{"pane": "p-right", "size": "1"}, connect.CodeInvalidArgument, nil},
+		{"resize a pane with two shares", "pane.resize", map[string]string{"pane": "p-right", "size": "0.5,0.5"}, connect.CodeInvalidArgument, nil},
+		{"resize with the wrong count", "pane.resize", map[string]string{"pane": "s-root", "size": "1,1,1"}, connect.CodeInvalidArgument, nil},
+		{"resize with words", "pane.resize", map[string]string{"pane": "s-root", "size": "half,half"}, connect.CodeInvalidArgument, nil},
+		{"resize by a suffix of the split id", "pane.resize", map[string]string{"pane": "root", "size": "1,3"}, 0,
 			func(st *core.State) bool { return st.Space("sp-main").Root.Sizes[0] == 0.25 }},
 	}
 	for _, tt := range tests {
@@ -354,16 +374,16 @@ func TestLayoutSpaces(t *testing.T) {
 	if f.state().Space(review).Name != "Code review" {
 		t.Fatal("space.rename did not rename the current space")
 	}
-	f.must(t, fromApp, "space.switch", map[string]string{"index": "1"})
+	f.must(t, fromApp, "space.focus", map[string]string{"index": "1"})
 	if f.state().CurrentSpace != "sp-main" {
-		t.Fatal("space.switch --index 1")
+		t.Fatal("space.focus --index 1")
 	}
-	f.must(t, fromApp, "space.switch", map[string]string{"space": "code REVIEW"})
+	f.must(t, fromApp, "space.focus", map[string]string{"space": "code REVIEW"})
 	if f.state().CurrentSpace != review {
-		t.Fatal("space.switch by name")
+		t.Fatal("space.focus by name")
 	}
-	if _, err := f.run(t, fromApp, "space.switch", map[string]string{"index": "9"}); !errors.Is(err, command.ErrInvalidArgs) {
-		t.Errorf("space.switch --index 9: %v", err)
+	if _, err := f.run(t, fromApp, "space.focus", map[string]string{"index": "9"}); !errors.Is(err, command.ErrInvalidArgs) {
+		t.Errorf("space.focus --index 9: %v", err)
 	}
 	f.must(t, fromThread, "space.move", map[string]string{"space": "Quiet", "index": "1"})
 	if f.state().Spaces[0].Name != "Quiet" {
@@ -491,16 +511,16 @@ func TestLayoutShowAndIDs(t *testing.T) {
 	if _, err := f.run(t, fromThread, "tab.close", map[string]string{"tab": "zzzz"}); connect.CodeOf(err) != connect.CodeNotFound {
 		t.Errorf("unknown suffix: %v", err)
 	}
-	if _, err := f.run(t, fromThread, "space.switch", map[string]string{"space": "Nowhere", "focus": "true"}); connect.CodeOf(err) != connect.CodeNotFound {
+	if _, err := f.run(t, fromThread, "space.focus", map[string]string{"space": "Nowhere", "focus": "true"}); connect.CodeOf(err) != connect.CodeNotFound {
 		t.Errorf("unknown space: %v", err)
 	}
-	res = f.must(t, fromCLI, "tab.list", map[string]string{"thread": "s-aaaa00000001"})
-	if lines := strings.Split(res.Message, "\n"); len(lines) != 2 {
-		t.Errorf("tab.list --thread:\n%s", res.Message)
+	// Only a thread's tabs, and the panes and spaces that have one.
+	res = f.must(t, fromCLI, "layout.get", map[string]string{"thread": "s-aaaa00000001"})
+	if m := res.Message; !strings.Contains(m, "t-a thread") || !strings.Contains(m, "t-diff diff") || strings.Contains(m, "t-prs") || strings.Contains(m, "t-proj") {
+		t.Errorf("layout.get --thread:\n%s", m)
 	}
-	res = f.must(t, fromCLI, "space.list", nil)
-	if !strings.Contains(res.Message, "* 1. sp-main  Main  1 pane, 2 tabs") {
-		t.Errorf("space.list:\n%s", res.Message)
+	if res = f.must(t, fromCLI, "layout.get", map[string]string{"thread": "s-bbbb00000002"}); !strings.Contains(res.Message, "has no tab open") {
+		t.Errorf("layout.get of a thread without a tab:\n%s", res.Message)
 	}
 }
 
@@ -604,9 +624,9 @@ func TestTabRename(t *testing.T) {
 	}
 }
 
-// A thread's tab is the thread: tab.rename renames it and tab.auto-name (cmd+shift+r) has its
-// name generated again; on a terminal's tab tab.auto-name drops the manual name. The layout
-// does not change for a thread.
+// A thread's tab is the thread: tab.rename renames it and with --auto (cmd+shift+r) has its
+// name generated again; on a terminal's tab --auto drops the manual name. The layout does not
+// change for a thread.
 func TestTabRenameThreadAndAutoName(t *testing.T) {
 	f := newLayoutFixture(t)
 	if _, err := f.store.Apply(context.Background(), &core.AddTab{Pane: "p-right", Tab: &core.Tab{ID: "t-term", Kind: "terminal", Thread: "s-aaaa00000001",
@@ -617,7 +637,7 @@ func TestTabRenameThreadAndAutoName(t *testing.T) {
 	if res := f.must(t, fromCLI, "tab.rename", map[string]string{"tab": "t-a", "name": "Fix login"}); res.Message != `renamed thread "Fix login"` && !strings.Contains(res.Message, "Fix login") {
 		t.Errorf("message %q", res.Message)
 	}
-	if res := f.must(t, fromApp, "tab.auto-name", map[string]string{"tab": "t-a"}); !strings.Contains(res.Message, commandtest.RegeneratedName) {
+	if res := f.must(t, fromApp, "tab.rename", map[string]string{"auto": "true", "tab": "t-a"}); !strings.Contains(res.Message, commandtest.RegeneratedName) {
 		t.Errorf("message %q", res.Message)
 	}
 	if got := f.store.Snapshot().Rev; got != rev {
@@ -630,11 +650,11 @@ func TestTabRenameThreadAndAutoName(t *testing.T) {
 	if want := []string{"commandtest.RenameThread", "commandtest.RegenerateName"}; !slices.Equal(kinds, want) {
 		t.Errorf("thread calls %v, want %v", kinds, want)
 	}
-	f.must(t, fromCLI, "tab.auto-name", map[string]string{"tab": "t-term"})
+	f.must(t, fromCLI, "tab.rename", map[string]string{"auto": "true", "tab": "t-term"})
 	if _, _, tb := f.state().FindTab("t-term"); tb.Name != "" {
-		t.Errorf("terminal tab name after tab.auto-name: %q", tb.Name)
+		t.Errorf("terminal tab name after --auto: %q", tb.Name)
 	}
-	if _, err := f.run(t, fromThread, "tab.auto-name", nil); !errors.Is(err, command.ErrInvalidArgs) {
+	if _, err := f.run(t, fromThread, "tab.rename", map[string]string{"auto": "true"}); !errors.Is(err, command.ErrInvalidArgs) {
 		t.Errorf("from a thread with no tab: %v", err)
 	}
 }

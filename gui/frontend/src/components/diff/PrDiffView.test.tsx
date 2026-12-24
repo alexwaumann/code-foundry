@@ -317,7 +317,7 @@ describe("before there is a diff to show", () => {
     expect(screen.getByTestId("pr-diff-too-large").textContent).toContain("exceeded the maximum number of files");
     fireEvent.click(screen.getByTestId("pr-diff-too-large-open"));
     await settle();
-    expect(invocationsOf("view.open.url").at(-1)?.args.url).toBe(`https://github.com/${SLUG}/pull/140/files`);
+    expect(invocationsOf("url.open").at(-1)?.args.url).toBe(`https://github.com/${SLUG}/pull/140/files`);
   });
 
   it("a failed read says why, and Retry reads again", async () => {
@@ -343,6 +343,6 @@ describe("before there is a diff to show", () => {
     expect(screen.getByTestId("pr-diff-truncated").textContent).toContain("showing its first 3 files");
     fireEvent.click(screen.getByTestId("pr-diff-truncated-open"));
     await settle();
-    expect(invocationsOf("view.open.url").at(-1)?.args.url).toBe(`https://github.com/${SLUG}/pull/145/files`);
+    expect(invocationsOf("url.open").at(-1)?.args.url).toBe(`https://github.com/${SLUG}/pull/145/files`);
   });
 });

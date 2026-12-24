@@ -33,7 +33,7 @@ export function closeFromMenu(tabId: string): Promise<void> {
   return follow(closeTabAsked(tabId));
 }
 
-/** The menu's Close others: tab.close-others keeping this tab, each other tab asked first. */
+/** The menu's Close others: tab.close --others keeping this tab, each other tab asked first. */
 export function closeOthersFromMenu(tabId: string): Promise<void> {
   closedFromMenu = tabId;
   return follow(closeOtherTabsAsked(tabId));

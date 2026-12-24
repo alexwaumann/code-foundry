@@ -23,26 +23,24 @@ const (
 // nothing are the actions that change no public data.
 var nothing = map[reason]string{
 	windows: `
-		companion.focus
+		companion.focus help.open
 		composer.draft.clear composer.draft.discard composer.draft.label composer.draft.open composer.draft.start
 		composer.history composer.new composer.stage
 		file.find file.find.text file.search file.search.next file.search.previous
 		page.find page.find.next page.find.previous
-		pane.close pane.collapse pane.focus pane.focus.down pane.focus.left pane.focus.right pane.focus.up pane.fullscreen
-		pane.move pane.move.down pane.move.left pane.move.right pane.move.up pane.resize pane.split
+		pane.close pane.collapse pane.focus pane.fullscreen pane.move pane.resize
 		plugin.open pr.goto search.open
-		space.move space.new space.rename space.switch
-		tab.close tab.close-others tab.closes-with-thread tab.focus tab.keep tab.move tab.next tab.previous tab.reopen
+		space.focus space.move space.new space.rename tab.close tab.focus tab.move tab.reopen
 		terminal.cycle terminal.find terminal.find.next terminal.find.previous terminal.open
 		theme.edit theme.pick
-		thread.agent.open thread.agent.up thread.close thread.find thread.find.next thread.find.previous thread.finished.next
+		thread.agent.open thread.agent.up thread.find thread.find.next thread.find.previous thread.finished.next
 		thread.focus thread.goto thread.info thread.move.open thread.needs.next thread.next thread.open thread.previous
 		thread.space.move
 		ui.focus.project ui.notify ui.palette.open
-		view.back view.forward view.help view.open.diff view.open.gallery view.open.mcp
+		view.back view.forward view.open.diff view.open.gallery view.open.mcp
 		view.open.pr view.projects view.pullrequests view.settings view.thread-diff view.thread-info view.usage`,
 	outside: `
-		editor.open file.reveal notifications.test plugin.new pr.open settings.reveal url.open view.open.url
+		editor.open file.reveal notifications.test plugin.new pr.open settings.reveal url.open
 		workspace.open.editor workspace.reveal worktree.open.editor worktree.reveal`,
 	ends: `app.relaunch app.restart daemon.restart`,
 	private: `

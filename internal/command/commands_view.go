@@ -123,11 +123,11 @@ var pageFocusArg = ArgSpec{Name: "focus", Type: Bool,
 // the user asked: a model must not take the user's windows from what they are doing. The
 // app's own palette and keys, and the CLI outside a thread, are unchanged. With no window
 // open there is nothing to take over: it says so.
-func (d ViewDeps) showPage(uctx Context, a Args, name string) (Result, error) {
+func (d ViewDeps) showPage(uctx Context, a Args, name string, params map[string]string) (Result, error) {
 	if err := d.refusePage(uctx, a); err != nil {
 		return Result{}, err
 	}
-	return EmitTo(d.Emitter, showViewIntent(name, nil)).CLIResult(uctx), nil
+	return EmitTo(d.Emitter, showViewIntent(name, params)).CLIResult(uctx), nil
 }
 
 // refusePage is a page verb's refusal from a thread's CLI while no window shows that thread.
@@ -141,7 +141,7 @@ func (d ViewDeps) refusePage(uctx Context, a Args) error {
 
 // RegisterView registers the View category's verbs:
 //
-//   - the pages: view.usage, view.settings and view.help, which move every window
+//   - the pages: view.usage, view.settings and help.open, which move every window
 //     (UiIntent.ShowView, showPage), and view.pullrequests and view.projects, a tab of the
 //     layout (showPageTab);
 //   - actions on each window's state (ShowView): view.back, view.forward, thread.previous
@@ -161,7 +161,7 @@ func (d ViewDeps) refusePage(uctx Context, a Args) error {
 //     file.find.text (commands_view_file_find_text.go), the same finder in its Text mode,
 //     and file.save (commands_view_file_save.go), the window's own save of a File tab.
 //
-// Links open through view.open.url (RegisterGitOps).
+// Links open through url.open (RegisterGitOps).
 func RegisterView(r *Registry, d ViewDeps) error {
 	if d.Files == nil {
 		d.Files = codefoundryv1connect.UnimplementedFilesystemServiceHandler{}
@@ -185,7 +185,7 @@ func RegisterView(r *Registry, d ViewDeps) error {
 		d.Artifacts = noArtifacts{}
 	}
 	page := func(name string) func(context.Context, Context, Args) (Result, error) {
-		return func(_ context.Context, uctx Context, a Args) (Result, error) { return d.showPage(uctx, a, name) }
+		return func(_ context.Context, uctx Context, a Args) (Result, error) { return d.showPage(uctx, a, name, nil) }
 	}
 	show := func(name string) func(context.Context, Context, Args) (Result, error) {
 		return func(_ context.Context, uctx Context, _ Args) (Result, error) {
@@ -223,14 +223,28 @@ func RegisterView(r *Registry, d ViewDeps) error {
 		d.projectsCommand(),
 		d.settingsCommand(),
 		{
-			Name:        "view.help",
+			Name:        "help.open",
 			JSON:        emitJSON,
 			Title:       "Keyboard Shortcuts and Help",
-			Description: "Show keybindings and how the app works in every app window.",
+			Description: "Show how the app works, or its keyboard shortcuts, in every app window.",
 			Category:    "View",
 			Keybindings: []string{"cmd+/"},
-			Args:        pageArgs,
-			Run:         page(ViewHelp),
+			Args: []ArgSpec{
+				{Name: "page", Type: Enum, Enum: []string{"guide", "shortcuts"}, Positional: true, Description: "The page to open it on (default: the guide)"},
+				pageFocusArg,
+			},
+			Rows: []Row{{
+				// The command itself is the palette's row.
+				Args: map[string]string{"page": "shortcuts"}, Title: "Keyboard Shortcuts", NoPalette: true,
+				Description: "Show the keyboard shortcuts in every app window.",
+			}},
+			Run: func(_ context.Context, uctx Context, a Args) (Result, error) {
+				var params map[string]string
+				if p := a.String("page"); p != "" {
+					params = map[string]string{"page": p}
+				}
+				return d.showPage(uctx, a, ViewHelp, params)
+			},
 		},
 		{
 			Name:        "view.back",
@@ -256,7 +270,7 @@ func RegisterView(r *Registry, d ViewDeps) error {
 			Title:       "Previous Thread",
 			Description: "Select the thread above the current one in the sidebar.",
 			Category:    "View",
-			// cmd+shift+[ is tab.previous since the shell.
+			// cmd+shift+[ is `tab.focus previous`.
 			Run: show(ViewThreadPrevious),
 		},
 		{
@@ -265,7 +279,7 @@ func RegisterView(r *Registry, d ViewDeps) error {
 			Title:       "Next Thread",
 			Description: "Select the thread below the current one in the sidebar.",
 			Category:    "View",
-			// cmd+shift+] is tab.next since the shell.
+			// cmd+shift+] is `tab.focus next`.
 			Run: show(ViewThreadNext),
 		},
 	}

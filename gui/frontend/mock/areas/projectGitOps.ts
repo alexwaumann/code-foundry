@@ -1,7 +1,7 @@
 /**
  * Git operations (part of the projects area, mock/areas/projects.ts): GitOpsService and
  * git.fetch, git.pull, git.push, pr.create, pr.open, worktree.open.editor, editor.list,
- * worktree.reveal and view.open.url, as internal/api/gitops.go, internal/store/gitops and
+ * worktree.reveal and url.open, as internal/api/gitops.go, internal/store/gitops and
  * internal/command/commands_gitops.go. Ops run on the mock's op engine (mock/gitops.ts).
  */
 import { statSync } from "node:fs";
@@ -537,7 +537,7 @@ export function gitOpsCommands(world: World): CommandEntry[] {
       run: async () => ({ message: editorTable(EDITOR_APPS), resultJson: JSON.stringify(await world.operationResult("editor.list")) }),
     }),
     verb("worktree.reveal", { when: hasWorktree, run: async (_ctx, a) => gitOpResult(await revealOp(world, a.worktree ?? "", a.file ?? "")) }),
-    verb("view.open.url", { run: async (_ctx, a) => gitOpResult(await openUrlOp(world, a.url ?? "")) }),
+    verb("url.open", { run: async (_ctx, a) => ({ message: gitOpResult(await openUrlOp(world, a.url ?? "")).message, resultJson: "" }) }),
   ];
 }
 

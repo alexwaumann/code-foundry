@@ -79,7 +79,7 @@ describe("closing as the user does", () => {
     asked.length = 0;
     await closeOtherTabsAsked("t-th");
     expect(asked).toEqual(["t-f1", "t-f2"]);
-    expect(ran).toEqual([["tab.close-others", { tab: "t-th" }]]);
+    expect(ran).toEqual([["tab.close", { tab: "t-th", others: "true" }]]);
   });
 
   it("sends nothing for a tab alone in its pane", async () => {

@@ -106,8 +106,9 @@ func settingsWarnings(snap *v1.SettingsSnapshot, key string) []string {
 const keybindingSettings = "keybindings."
 
 // Views the GUI knows how to show (UiIntent.ShowView.name): the settings page and the
-// help overlay (view.settings and view.help, RegisterView).
+// help overlay (view.settings and help.open, RegisterView).
 const (
+	// ViewHelp is the help overlay. Params: "page" is "guide" (also without one) or "shortcuts".
 	ViewHelp     = "help"
 	ViewSettings = "settings"
 )
@@ -118,7 +119,7 @@ func RegisterSettings(r *Registry, b SettingsBackend, reveal RevealFunc) error {
 	if reveal == nil {
 		reveal = RevealInFinder
 	}
-	keyArg := ArgSpec{Name: "key", Type: String, Required: true, Positional: true, Description: `Setting key, e.g. "appearance.font_size", or "keybindings.tab.close" for the chord of a command`}
+	keyArg := ArgSpec{Name: "key", Type: String, Required: true, Positional: true, Description: `Setting key, e.g. "appearance.font_size", or "keybindings.tab.close" and "keybindings.pane.focus left" for the chord of a command`}
 	// field looks a key up in the schema so typos are reported as such.
 	// field is key's field ("" for none) and the schema it is in. A keybinding's key may spell
 	// its call in another way than the field does.

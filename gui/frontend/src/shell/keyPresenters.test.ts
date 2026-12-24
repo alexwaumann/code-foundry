@@ -17,7 +17,7 @@ vi.mock("@/shell/commands", () => ({
   runLayoutCommand: (name: string, args: Record<string, string>) => {
     ran.push([name, args]);
     // A focus the daemon has not confirmed yet: later than any layout a test seeds.
-    if (!name.startsWith("pane.move.")) return Promise.resolve({ revision: 100 });
+    if (name !== "pane.move") return Promise.resolve({ revision: 100 });
     return new Promise((resolve) => {
       replies.push((rev) => {
         resolve({ revision: rev });
@@ -47,6 +47,7 @@ async function seed(root: LayoutNodeView, focus: string, mru: string[], w = 1200
 }
 
 const focus = () => useLayoutStore.getState().spaces["sp-a"]?.focus;
+const calls = () => ran.map(([n, a]) => `${n} ${a.direction ?? ""}`);
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
 beforeEach(async () => {
@@ -72,41 +73,41 @@ describe("direction keys", () => {
 
   it("go to the pane touching that side that was focused last, so a key and its opposite come back", async () => {
     await seed(SPLIT, "p-b", ["t-b", "t-d"]);
-    presentShellCommand("pane.focus.left");
+    presentShellCommand("pane.focus left");
     expect(focus()).toBe("p-a");
     // Back right: b, where the key came from, though d shares more of a's edge.
-    presentShellCommand("pane.focus.right");
+    presentShellCommand("pane.focus right");
     expect(focus()).toBe("p-b");
     // The second key's command is sent once the first one's is answered.
     await vi.waitFor(() => {
       expect(ran).toHaveLength(2);
     });
-    expect(ran.map(([n, a]) => `${n} ${a.to ?? ""}`)).toEqual(["pane.focus.left p-a", "pane.focus.right p-b"]);
+    expect(ran.map(([n, a]) => [n, a.direction, a.to])).toEqual([["pane.focus", "left", "p-a"], ["pane.focus", "right", "p-b"]]);
   });
 
   it("back to the pane the key left even when the MRU does not hold it (a focus no one touched)", async () => {
     // b took the focus without a touch (its neighbour closed, or the layout as stored): MRU empty.
     await seed(SPLIT, "p-b", []);
-    presentShellCommand("pane.focus.left");
-    presentShellCommand("pane.focus.right");
+    presentShellCommand("pane.focus left");
+    presentShellCommand("pane.focus right");
     expect(focus()).toBe("p-b");
   });
 
   it("the pane a key left counts no longer once something else took the focus", async () => {
     await seed(SPLIT, "p-b", []);
-    presentShellCommand("pane.focus.left");
+    presentShellCommand("pane.focus left");
     expect(focus()).toBe("p-a");
     // A click on d, then on a: right from a is d now, the last focused of b and d.
     const { focusPane } = await import("@/stores/layout");
     void focusPane("p-d", () => Promise.resolve(100));
     void focusPane("p-a", () => Promise.resolve(100));
-    presentShellCommand("pane.focus.right");
+    presentShellCommand("pane.focus right");
     expect(focus()).toBe("p-d");
   });
 
   it("with no history, the one sharing the longest stretch of edge", async () => {
     await seed(SPLIT, "p-a", []);
-    presentShellCommand("pane.focus.right");
+    presentShellCommand("pane.focus right");
     expect(focus()).toBe("p-d");
   });
 
@@ -121,7 +122,7 @@ describe("direction keys", () => {
       [0.32, 0.68],
     );
     await seed(root, "p-d", ["t-d"], 900, 800);
-    presentShellCommand("pane.focus.up");
+    presentShellCommand("pane.focus up");
     expect(focus()).toBe("p-c");
     // The frame last drawn (d focused) and the one c's focus draws send left to different panes.
     const s = useLayoutStore.getState();
@@ -131,7 +132,7 @@ describe("direction keys", () => {
     const fresh = neighbour(shellFrame({ root: geo, w: 900, h: 800, focus: "p-c", mru }), "p-c", "left", { root: geo, mru });
     expect(stale).not.toBe(fresh);
     // Pressed before the grid drew c's frame: the key goes where the screen will show.
-    presentShellCommand("pane.focus.left");
+    presentShellCommand("pane.focus left");
     expect(focus()).toBe(fresh);
   });
 
@@ -139,33 +140,33 @@ describe("direction keys", () => {
     // a | b | c, b focused: move right twice.
     const three = (order: string[]) => row("s-r", order.map((id) => pane(id, [tab(`t-${id.slice(2)}`, "prs")])));
     await seed(three(["p-a", "p-b", "p-c"]), "p-b", ["t-b"]);
-    presentShellCommand("pane.move.right");
-    presentShellCommand("pane.move.right");
+    presentShellCommand("pane.move right");
+    presentShellCommand("pane.move right");
     await flush();
     // Only the first is sent: the second would swap b back from the old tree.
-    expect(ran).toEqual([["pane.move.right", { pane: "p-b", to: "p-c" }]]);
+    expect(ran).toEqual([["pane.move", { direction: "right", pane: "p-b", to: "p-c" }]]);
     // The daemon swapped b and c.
     await seed(three(["p-a", "p-c", "p-b"]), "p-b", ["t-b"], 1200, 800, 2);
     replies[0]?.(2);
     await flush();
     await flush();
     // b is at the right edge now: nothing more to its right, nothing sent.
-    expect(ran).toEqual([["pane.move.right", { pane: "p-b", to: "p-c" }]]);
-    presentShellCommand("pane.move.left");
+    expect(ran).toEqual([["pane.move", { direction: "right", pane: "p-b", to: "p-c" }]]);
+    presentShellCommand("pane.move left");
     await flush();
-    expect(ran.at(-1)).toEqual(["pane.move.left", { pane: "p-b", to: "p-c" }]);
+    expect(ran.at(-1)).toEqual(["pane.move", { direction: "left", pane: "p-b", to: "p-c" }]);
   });
 
   it("a move the daemon never answers holds the keys back no longer than MOVE_HOLD_MS", async () => {
     vi.useFakeTimers();
     try {
       await seed(SPLIT, "p-a", []);
-      presentShellCommand("pane.move.right");
-      presentShellCommand("pane.focus.right");
+      presentShellCommand("pane.move right");
+      presentShellCommand("pane.focus right");
       await vi.advanceTimersByTimeAsync(MOVE_HOLD_MS - 1);
-      expect(ran.map(([n]) => n)).toEqual(["pane.move.right"]);
+      expect(calls()).toEqual(["pane.move right"]);
       await vi.advanceTimersByTimeAsync(1);
-      expect(ran.map(([n]) => n)).toEqual(["pane.move.right", "pane.focus.right"]);
+      expect(calls()).toEqual(["pane.move right", "pane.focus right"]);
     } finally {
       vi.useRealTimers();
     }
@@ -174,10 +175,10 @@ describe("direction keys", () => {
   it("a focus key waits for a move on its way, and takes the moved layout", async () => {
     const three = (order: string[]) => row("s-r", order.map((id) => pane(id, [tab(`t-${id.slice(2)}`, "prs")])));
     await seed(three(["p-a", "p-b", "p-c"]), "p-b", ["t-b"]);
-    presentShellCommand("pane.move.left");
-    presentShellCommand("pane.focus.right");
+    presentShellCommand("pane.move left");
+    presentShellCommand("pane.focus right");
     await flush();
-    expect(ran.map(([n]) => n)).toEqual(["pane.move.left"]);
+    expect(calls()).toEqual(["pane.move left"]);
     await seed(three(["p-b", "p-a", "p-c"]), "p-b", ["t-b"], 1200, 800, 2);
     replies[0]?.(2);
     await flush();
@@ -187,12 +188,12 @@ describe("direction keys", () => {
   });
 });
 
-describe("tab.close-others", () => {
+describe("tab.close --others", () => {
   it("keeps the focused tab, asking the pane's other tabs first", async () => {
     await seed(pane("p-a", [tab("t-a", "prs"), tab("t-b", "projects")], "t-b"), "p-a", ["t-b", "t-a"]);
-    presentShellCommand("tab.close-others");
+    presentShellCommand("tab.close --others");
     await vi.waitFor(() => {
-      expect(ran).toEqual([["tab.close-others", { tab: "t-b" }]]);
+      expect(ran).toEqual([["tab.close", { tab: "t-b", others: "true" }]]);
     });
   });
 });

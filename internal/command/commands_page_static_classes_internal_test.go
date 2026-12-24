@@ -73,11 +73,11 @@ func TestPollsCfRun(t *testing.T) {
 		name, text string
 		want       bool
 	}{
-		{"a named callback that calls cf.run", `async function load() { await cf.run("space.list") } setInterval(load, 5000)`, true},
-		{"an inline callback", `setInterval(async () => { draw(await cf.run("tab.list", {number: 4})) }, 3000)`, true},
-		{"a callback calling a function that does", `const load = async () => { s = await cf.run("tab.list") }; setInterval(() => { load() }, 60000)`, true},
-		{"useCallback", `const refresh = useCallback(async () => { set(await cf.run("space.list")) }, []); useEffect(() => { const i = setInterval(refresh, 9000); return () => clearInterval(i) }, [])`, true},
-		{"a setTimeout loop", `function poll() { cf.run("tab.list", {number: 4}).then(draw); setTimeout(poll, 5000) }`, true},
+		{"a named callback that calls cf.run", `async function load() { await cf.run("layout.get") } setInterval(load, 5000)`, true},
+		{"an inline callback", `setInterval(async () => { draw(await cf.run("layout.get")) }, 3000)`, true},
+		{"a callback calling a function that does", `const load = async () => { s = await cf.run("layout.get") }; setInterval(() => { load() }, 60000)`, true},
+		{"useCallback", `const refresh = useCallback(async () => { set(await cf.run("layout.get")) }, []); useEffect(() => { const i = setInterval(refresh, 9000); return () => clearInterval(i) }, [])`, true},
+		{"a setTimeout loop", `function poll() { cf.run("layout.get").then(draw); setTimeout(poll, 5000) }`, true},
 		// Thread 2 of the pages trial: a ticker for "5m ago" labels in a page that archives from a click.
 		{"a label ticker", `async function archive(id) { await cf.run("project.remove", {id}) }
 useEffect(() => { const i = setInterval(() => tick((n) => n + 1), 30000); return () => clearInterval(i); }, []); // only "5m ago"`, false},

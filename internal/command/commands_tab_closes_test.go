@@ -2,45 +2,14 @@ package command_test
 
 import (
 	"context"
-	"errors"
 	"testing"
-
-	"connectrpc.com/connect"
 
 	"github.com/alexwaumann/code-foundry/internal/command"
 	core "github.com/alexwaumann/code-foundry/internal/layout"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// tab.closes-with-thread sets or toggles a linked tab's switch; a thread's own tab has none, and from
-// inside a thread the tab must be named.
-func TestTabClosesWithThread(t *testing.T) {
-	f := newLayoutFixture(t)
-	stays := func() bool { _, _, tb := f.state().FindTab("t-diff"); return tb.Stays }
-	for _, step := range []struct {
-		args map[string]string
-		want bool
-	}{
-		{map[string]string{"tab": "t-diff"}, true},                // toggles off
-		{map[string]string{"tab": "t-diff"}, false},               // and on again
-		{map[string]string{"tab": "t-diff", "on": "false"}, true}, // set off
-		{map[string]string{"tab": "t-diff", "on": "false"}, true}, // set off again: unchanged
-		{map[string]string{"tab": "t-diff", "on": "true"}, false}, // set on
-	} {
-		f.must(t, fromCLI, "tab.closes-with-thread", step.args)
-		if got := stays(); got != step.want {
-			t.Fatalf("after %v: stays %v, want %v", step.args, got, step.want)
-		}
-	}
-	if _, err := f.run(t, fromCLI, "tab.closes-with-thread", map[string]string{"tab": "t-a"}); connect.CodeOf(err) != connect.CodeInvalidArgument {
-		t.Errorf("a thread's own tab: %v, want invalid argument", err)
-	}
-	if _, err := f.run(t, fromThread, "tab.closes-with-thread", nil); !errors.Is(err, command.ErrInvalidArgs) {
-		t.Errorf("from a thread with no tab: %v", err)
-	}
-}
-
-// The starting value: the user's new linked tab while its thread's tab is not open starts off;
+// Whether a new linked tab closes with its thread: the user's new linked tab while its thread's tab is not open starts off;
 // the thread's own call, or the user's while the thread is open, starts on.
 func TestClosesWithThreadStartingValue(t *testing.T) {
 	for _, tc := range []struct {

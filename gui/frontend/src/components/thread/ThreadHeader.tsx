@@ -74,7 +74,7 @@ export function PlaceChip({ threadId }: { threadId: string }) {
  */
 export function ThreadHeaderMenu({ threadId, paneId }: { threadId: string; paneId: string }) {
   const spaceId = useLayoutStore((s) => s.panes[paneId]?.spaceId ?? "");
-  // The pane's tab of this thread when it is a preview: "Keep open" keeps it (tab.keep).
+  // The pane's tab of this thread when it is a preview: "Keep open" keeps it.
   const preview = useLayoutStore((s) => {
     const tab = s.tabs[s.panes[paneId]?.active ?? ""];
     return tab?.preview && tab.kind === "thread" && tab.thread === threadId ? tab.id : "";

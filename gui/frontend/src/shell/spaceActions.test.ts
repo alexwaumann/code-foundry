@@ -48,14 +48,14 @@ afterEach(() => {
 
 describe("runGridDrop", () => {
   it("after the drop lands, asks the pane it focused for the keyboard (the dragged tab's node went with it)", async () => {
-    await runGridDrop([{ name: "tab.move", args: { tab: "t-b", split: "right" } }]);
+    await runGridDrop([{ name: "tab.move", args: { tab: "t-b", outer: "right" } }]);
     expect(ran).toEqual(["tab.move"]);
     expect(request()).toEqual({ paneId: "p-b", seq: 1 });
   });
 
   it("a refused drop asks nothing", async () => {
     refused = new Set(["tab.move"]);
-    await runGridDrop([{ name: "tab.move", args: { tab: "t-b", split: "right" } }]);
+    await runGridDrop([{ name: "tab.move", args: { tab: "t-b", outer: "right" } }]);
     expect(request().seq).toBe(0);
   });
 });

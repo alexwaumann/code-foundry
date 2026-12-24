@@ -351,7 +351,7 @@ describe("the Pull Requests page", () => {
     expect(screen.getByTestId("prs-merged").querySelector("h2")?.textContent).toBe("Merged in the last 7 days(65)4 involving you · 61 more in your projects");
     fireEvent.click(within(cap("merged")).getByTestId("prs-cap-link"));
     await settle();
-    expect(invocationsOf("view.open.url").map((i) => i.args.url)).toEqual([d.projectMerged.searchUrl]);
+    expect(invocationsOf("url.open").map((i) => i.args.url)).toEqual([d.projectMerged.searchUrl]);
     // The footers are options of the list, after their section's rows: the keyboard reaches them; Enter opens the search.
     const list = screen.getByTestId("prs-list");
     const options = within(list).getAllByRole("option");
@@ -361,7 +361,7 @@ describe("the Pull Requests page", () => {
     expect(options.at(-1)?.getAttribute("aria-selected")).toBe("true");
     fireEvent.keyDown(list, { key: "Enter" });
     await settle();
-    expect(invocationsOf("view.open.url").map((i) => i.args.url)).toEqual([d.projectMerged.searchUrl, d.projectMerged.searchUrl]);
+    expect(invocationsOf("url.open").map((i) => i.args.url)).toEqual([d.projectMerged.searchUrl, d.projectMerged.searchUrl]);
     // Nothing but options is interactive inside the list: the cards are outside it.
     expect(within(list).queryAllByRole("button")).toHaveLength(0);
     expect(list.contains(screen.getByTestId("prs-cards"))).toBe(false);
@@ -386,7 +386,7 @@ describe("the Pull Requests page", () => {
     expect(screen.getByTestId("pr-title").textContent).toBe("fix(terminal): resize race between attach and first output");
     fireEvent.keyDown(list, { key: "Enter", metaKey: true });
     await settle();
-    expect(invocationsOf("view.open.url").map((i) => i.args.url)).toEqual([`https://github.com/${SLUG}/pull/145`]);
+    expect(invocationsOf("url.open").map((i) => i.args.url)).toEqual([`https://github.com/${SLUG}/pull/145`]);
     // End jumps to the last row (merged section); a click opens any row as a tab.
     fireEvent.keyDown(list, { key: "End" });
     expect(selected("merged", -1)).toBe("true");
@@ -403,7 +403,7 @@ describe("the Pull Requests page", () => {
       await layoutSettled();
     });
     await settle();
-    expect(invocationsOf("view.open.url").map((i) => i.args.url)).toEqual([`https://github.com/${SLUG}/pull/145`, `https://github.com/${SLUG}/pull/139`]);
+    expect(invocationsOf("url.open").map((i) => i.args.url)).toEqual([`https://github.com/${SLUG}/pull/145`, `https://github.com/${SLUG}/pull/139`]);
     expect(prTabs()).toHaveLength(2);
   });
 

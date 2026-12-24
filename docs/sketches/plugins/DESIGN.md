@@ -30,7 +30,7 @@ scrolls under it, so a following log never pushes the build status out of view.
 | markdown | small subset (bold, code, links, paragraphs) for explanations |
 | pill | status, from the shared status enum |
 | time | **new.** Host-formatted and host-ticked `elapsed` / `relative` / `countdown` / `duration` |
-| link | opens a URL (host: `view.open.url`); optional trailing icon |
+| link | opens a URL (host: `url.open`); optional trailing icon |
 | fields | key-value grid; per row: `mono`, `keyMono`, `secret`, `copy`, value may be an inline node |
 | chips | text-only status chips (dot + label + meta), wrapping |
 | list | rows: status lead or icon, title, meta, trailing buttons, optional row action |

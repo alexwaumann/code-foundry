@@ -41,8 +41,9 @@ import (
 
 func main() {
 	out := flag.String("out", "gui/frontend/mock/gen", "directory to write commands.json, commands-declared.json and settings-schema.json into")
+	args := flag.String("args", "gui/frontend/src/api/commandArgs.ts", "the file to write each command's argument names into, for the frontend")
 	flag.Parse()
-	if err := run(context.Background(), *out); err != nil {
+	if err := run(context.Background(), *out, *args); err != nil {
 		fmt.Fprintln(os.Stderr, "mockgen:", err)
 		os.Exit(1)
 	}
@@ -54,7 +55,7 @@ type noWindows struct{}
 func (noWindows) Emit(*v1.UiIntent) int { return 0 }
 func (noWindows) Windows() int          { return 0 }
 
-func run(ctx context.Context, out string) error {
+func run(ctx context.Context, out, argsFile string) error {
 	reg := command.NewRegistry()
 	shipped, err := shippedSkills()
 	if err != nil {
@@ -107,6 +108,7 @@ func run(ctx context.Context, out string) error {
 		return err
 	}
 	return errors.Join(
+		os.WriteFile(argsFile, []byte(commandArgs(listed)), 0o644),
 		write(filepath.Join(out, "commands.json"), cmds),
 		write(filepath.Join(out, "settings-schema.json"), schema.Msg),
 		writeJSON(filepath.Join(out, "commands-declared.json"), decl),
@@ -313,7 +315,7 @@ func dataResources(ctx context.Context, reg *command.Registry) (DataResources, e
 // supplies it.
 type Declared struct {
 	Commands map[string]DeclaredCommand `json:"commands"`
-	// IDKinds are each id kind's prefix and noun (resolve.go idKinds), for suffix resolution.
+	// IDKinds are each id kind's prefixes and noun (resolve.go idKinds), for suffix resolution.
 	IDKinds map[string]DeclaredIDKind `json:"idKinds"`
 	// MinIDSuffix is the shortest suffix an id arg resolves.
 	MinIDSuffix int `json:"minIdSuffix"`
@@ -321,8 +323,8 @@ type Declared struct {
 
 // DeclaredIDKind is one kind of id.
 type DeclaredIDKind struct {
-	Prefix string `json:"prefix"`
-	Noun   string `json:"noun"`
+	Prefixes []string `json:"prefixes"`
+	Noun     string   `json:"noun"`
 }
 
 // DeclaredCommand is one command's part of Declared. Empty fields are left out.
@@ -393,15 +395,15 @@ var contextNames = map[command.ContextField]string{
 var idNames = map[command.IDKind]string{
 	command.ThreadID: "thread", command.RunID: "run", command.SubscriptionID: "subscription",
 	command.TerminalID: "terminal", command.EmberTaskID: "emberTask", command.ProjectID: "project",
-	command.TabID: "tab", command.PaneID: "pane", command.SplitID: "split", command.SpaceID: "space",
+	command.TabID: "tab", command.PaneID: "pane", command.PaneOrSplitID: "paneOrSplit", command.TabOrPaneID: "tabOrPane", command.SpaceID: "space",
 	command.DraftID: "draft", command.NotificationID: "notification", command.ArtifactID: "artifact",
 }
 
 func declared(reg *command.Registry, listed []command.Listed) (Declared, error) {
 	out := Declared{Commands: map[string]DeclaredCommand{}, IDKinds: map[string]DeclaredIDKind{}, MinIDSuffix: command.MinIDSuffix}
 	for kind, name := range idNames {
-		prefix, noun := command.IDKindInfo(kind)
-		out.IDKinds[name] = DeclaredIDKind{Prefix: prefix, Noun: noun}
+		prefixes, noun := command.IDKindInfo(kind)
+		out.IDKinds[name] = DeclaredIDKind{Prefixes: append([]string{}, prefixes...), Noun: noun}
 	}
 	for _, l := range listed {
 		c, _ := reg.Get(l.Name)

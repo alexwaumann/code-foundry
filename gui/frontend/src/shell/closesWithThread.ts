@@ -1,9 +1,9 @@
 /**
  * A linked tab's "Closes with thread" switch: the row under the strip and the tab's context menu
- * run tab.closes-with-thread with the value they show.
+ * set the value they show.
  */
 import type { TabEntry } from "@/stores/layout";
-import { runLayoutCommand } from "./commands";
+import { runLayoutOp } from "./commands";
 
 /** Its label: the row's words, the menu item, and the switch's name and tooltip when the words drop. */
 export const CLOSES_WITH_THREAD = "Closes with thread";
@@ -19,6 +19,6 @@ export function closesWithThread(tab: Pick<TabEntry, "stays">): boolean {
 }
 
 /** Sets it for tab. */
-export function setClosesWithThread(tabId: string, on: boolean): Promise<unknown> {
-  return runLayoutCommand("tab.closes-with-thread", { tab: tabId, on: String(on) });
+export function setClosesWithThread(tabId: string, on: boolean): Promise<void> {
+  return runLayoutOp(CLOSES_WITH_THREAD, { op: "set_closes_with_thread", tab: tabId, on });
 }

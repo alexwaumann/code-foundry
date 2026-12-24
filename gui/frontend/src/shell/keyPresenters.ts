@@ -102,7 +102,7 @@ function track(p: Promise<void>): void {
 function focusSide(dir: Direction): void {
   const n = neighbourOn(dir);
   if (!n) return;
-  void focusPane(n.to, async () => (await runLayoutCommand(`pane.focus.${dir}`, { pane: n.from, to: n.to, focus: "true" }))?.revision ?? null);
+  void focusPane(n.to, async () => (await runLayoutCommand("pane.focus", { direction: dir, pane: n.from, to: n.to, focus: "true" }))?.revision ?? null);
   // The focus is applied at once: the MRU's head now is the key's.
   left = { ...n, head: headOf(useLayoutStore.getState().spaces[n.space]?.mru ?? []) };
   requestPaneFocus(n.to);
@@ -112,7 +112,7 @@ function focusSide(dir: Direction): void {
 async function moveSide(dir: Direction): Promise<void> {
   const n = neighbourOn(dir);
   if (!n) return;
-  const res = await runLayoutCommand(`pane.move.${dir}`, { pane: n.from, to: n.to });
+  const res = await runLayoutCommand("pane.move", { direction: dir, pane: n.from, to: n.to });
   if (res) await afterRev(res.revision);
 }
 
@@ -145,7 +145,7 @@ export const SHELL_PRESENTERS: Readonly<Record<string, () => void>> = {
     if (tab) void closeTabAsked(tab.id).then((r) => thenFocus(r?.revision));
   },
   // The palette's or a user's key: the focused tab stays; the others' unsaved work asks first.
-  "tab.close-others": () => {
+  "tab.close --others": () => {
     const tab = focusedTab(useLayoutStore.getState());
     if (tab) void closeOtherTabsAsked(tab.id).then((r) => thenFocus(r?.revision));
   },
@@ -162,10 +162,10 @@ export const SHELL_PRESENTERS: Readonly<Record<string, () => void>> = {
     // Like the focus and move keys, nothing in full screen.
     if (!fullscreenOn()) void toggleCollapseFocused();
   },
-  "tab.previous": () => {
+  "tab.focus previous": () => {
     stepTab(-1);
   },
-  "tab.next": () => {
+  "tab.focus next": () => {
     stepTab(1);
   },
   "terminal.new": () => void newTerminalTab(),
@@ -173,7 +173,7 @@ export const SHELL_PRESENTERS: Readonly<Record<string, () => void>> = {
   "terminal.quick": () => void quickKey(),
   "terminal.cycle": () => void cycleTerminals(),
   "tab.rename": renameFocusedTab,
-  "tab.auto-name": autoNameFocusedTab,
+  "tab.rename --auto": autoNameFocusedTab,
   // From a thread or a surface linked to it: the thread's diff; from that diff, back. The keyboard follows.
   "view.thread-diff": () => {
     const tab = focusedTab(useLayoutStore.getState());
@@ -181,12 +181,12 @@ export const SHELL_PRESENTERS: Readonly<Record<string, () => void>> = {
   },
   ...Object.fromEntries(
     DIRECTIONS.flatMap((dir) => [
-      [`pane.focus.${dir}`, () => {
+      [`pane.focus ${dir}`, () => {
         afterMoves(() => {
           focusSide(dir);
         });
       }],
-      [`pane.move.${dir}`, () => {
+      [`pane.move ${dir}`, () => {
         afterMoves(() => moveSide(dir));
       }],
     ]),

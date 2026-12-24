@@ -406,7 +406,7 @@ const modalAlways: ReadonlySet<string> = new Set(["dictation.toggle", "composer.
  * cmd+shift+n steps through the Needs you popups; and cmd+t, whose new terminal takes the
  * keyboard and closes the sheet over it.
  */
-const modalPage: ReadonlySet<string> = new Set(["view.settings", "view.usage", "view.help", "view.back", "search.open", "thread.needs.next", "terminal.new"]);
+const modalPage: ReadonlySet<string> = new Set(["view.settings", "view.usage", "help.open", "help.open shortcuts", "view.back", "search.open", "thread.needs.next", "terminal.new"]);
 
 /** A modal that is one of the window's pages (a sheet: Settings, Themes, Usage, a Needs you popup; or Help): cmd+k opens the palette over it. */
 export function pageModal(modal: Element): boolean {
@@ -559,8 +559,12 @@ const commandPresenters: Readonly<Record<string, (args?: Readonly<Record<string,
     openThemes();
     return true;
   },
-  "view.help": () => {
+  "help.open": () => {
     toggleHelp();
+    return true;
+  },
+  "help.open shortcuts": () => {
+    toggleHelp("shortcuts");
     return true;
   },
   // Window-local: this window's own focus history (shell/focusHistory.ts; the CLI's view.back

@@ -84,7 +84,7 @@ describe("groupGridSteps", () => {
 
   it("a first thread open here moves as its tab", () => {
     expect(groupGridSteps(["s-two", "s-act"], { kind: "edge", pane: "p-1", edge: "left" }, s, "sp-a")).toEqual([
-      { name: "tab.move", args: { tab: "t-two", split: "p-1", edge: "left" } },
+      { name: "tab.move", args: { tab: "t-two", beside: "p-1", edge: "left" } },
       { name: "thread.open", args: { id: "s-act", focus: "true" }, after: "s-two" },
     ]);
   });

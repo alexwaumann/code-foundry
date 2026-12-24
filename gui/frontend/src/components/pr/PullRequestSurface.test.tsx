@@ -67,7 +67,7 @@ afterEach(async () => {
 
 const byTestId = (id: string) => screen.getByTestId(id);
 const queryTestId = (id: string) => screen.queryByTestId(id);
-const urlsOpened = () => invocationsOf("view.open.url").map((i) => i.args.url);
+const urlsOpened = () => invocationsOf("url.open").map((i) => i.args.url);
 const children = (id: string) => [...byTestId(id).children] as HTMLElement[];
 const input = (id: string) => byTestId(id) as HTMLTextAreaElement;
 const menuItems = (menu: HTMLElement) => within(menu).getAllByRole("menuitem").map((i) => i.textContent);
@@ -100,7 +100,7 @@ function openMenu(): HTMLElement {
 }
 
 describe("Overview", () => {
-  it("#145: header, details, requirement cards, description, checks unfold on their card, comments newest first with threads; links open through view.open.url", async () => {
+  it("#145: header, details, requirement cards, description, checks unfold on their card, comments newest first with threads; links open through url.open", async () => {
     renderPrPanel();
     await openPr(145);
     expect(prTabs()).toEqual(["#145"]);

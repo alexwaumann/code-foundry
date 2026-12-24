@@ -109,7 +109,7 @@ func (d ViewDeps) settingsCommand() Command {
 				return EmitTo(d.Emitter, showViewIntent(ViewSettingsPagePrefix+on, map[string]string{ViewSettingParam: key})).CLIResult(uctx), nil
 			}
 			if page == "" {
-				return d.showPage(uctx, a, ViewSettings)
+				return d.showPage(uctx, a, ViewSettings, nil)
 			}
 			ids, err := d.settingsPageIDs(ctx)
 			if err != nil {
@@ -118,7 +118,7 @@ func (d ViewDeps) settingsCommand() Command {
 			if !slices.Contains(ids, page) {
 				return Result{}, InvalidArg("page", "no settings page %q; the pages are %s", page, strings.Join(ids, ", "))
 			}
-			return d.showPage(uctx, a, ViewSettingsPagePrefix+page)
+			return d.showPage(uctx, a, ViewSettingsPagePrefix+page, nil)
 		},
 	}
 }

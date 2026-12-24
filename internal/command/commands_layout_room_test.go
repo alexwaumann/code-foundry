@@ -19,8 +19,8 @@ func TestLayoutVerbsRefuseWithoutRoom(t *testing.T) {
 		cmd  string
 		args map[string]string
 	}{
-		{"a split to the right", "pane.split", map[string]string{"pane": "p-left", "tab": "t-prs", "edge": "right"}},
-		{"a tab onto a pane's right edge", "tab.move", map[string]string{"tab": "t-prs", "split": "p-right", "edge": "right"}},
+		{"a split to the right", "tab.move", map[string]string{"tab": "t-prs", "edge": "right"}},
+		{"a tab onto a pane's right edge", "tab.move", map[string]string{"tab": "t-prs", "beside": "p-right", "edge": "right"}},
 		{"a tab onto the outer left edge", "tab.move", map[string]string{"tab": "t-prs", "outer": "left"}},
 		{"a pane moved into the space", "pane.move", map[string]string{"pane": "p-two", "space": "Main"}},
 		{"a thread opened on the outer edge", "thread.open", map[string]string{"id": "s-new000000003", "outer": "right"}},
@@ -45,14 +45,14 @@ func TestLayoutVerbsRefuseWithoutRoom(t *testing.T) {
 
 	t.Run("a split below fits", func(t *testing.T) {
 		f := newLayoutFixture(t)
-		if _, err := f.run(t, fromCLI, "pane.split", map[string]string{"pane": "p-left", "tab": "t-prs", "edge": "bottom"}); err != nil {
+		if _, err := f.run(t, fromCLI, "tab.move", map[string]string{"tab": "t-prs", "edge": "bottom"}); err != nil {
 			t.Fatal(err)
 		}
 	})
 	t.Run("collapsing a pane makes room", func(t *testing.T) {
 		f := newLayoutFixture(t)
 		f.must(t, fromCLI, "pane.collapse", map[string]string{"pane": "p-right", "on": "true"})
-		if _, err := f.run(t, fromCLI, "pane.split", map[string]string{"pane": "p-left", "tab": "t-prs", "edge": "right"}); err != nil {
+		if _, err := f.run(t, fromCLI, "tab.move", map[string]string{"tab": "t-prs", "edge": "right"}); err != nil {
 			t.Fatal(err)
 		}
 	})
@@ -61,7 +61,7 @@ func TestLayoutVerbsRefuseWithoutRoom(t *testing.T) {
 // tab.reopen brings a closed pane back collapsed when it would not fit open, and says so.
 func TestTabReopenCollapsedWithoutRoom(t *testing.T) {
 	f := newLayoutFixture(t).wide(t)
-	f.must(t, fromCLI, "pane.split", map[string]string{"pane": "p-left", "tab": "t-prs", "edge": "right"})
+	f.must(t, fromCLI, "tab.move", map[string]string{"tab": "t-prs", "edge": "right"})
 	st := f.state()
 	_, p, _ := st.FindTab("t-prs")
 	f.must(t, fromCLI, "pane.close", map[string]string{"pane": p.ID})

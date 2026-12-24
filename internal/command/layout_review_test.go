@@ -29,7 +29,7 @@ func TestThreadOpenArchivedOpensInTheCurrentSpace(t *testing.T) {
 		{Id: "s-arch00000001", ArchivedAt: timestamppb.Now()},
 		{Id: "s-live00000002"},
 	}
-	f.must(t, fromApp, "space.switch", map[string]string{"space": "Two"})
+	f.must(t, fromApp, "space.focus", map[string]string{"space": "Two"})
 	res := f.must(t, fromApp, "thread.open", map[string]string{"id": "s-arch00000001"})
 	if res.JSON != (pageapi.NavigationResult{Focused: true}) || res.LayoutRevision != int64(f.store.Snapshot().Rev) {
 		t.Errorf("thread.open answered %+v at revision %d; want a new tab, focused, at %d", res.JSON, res.LayoutRevision, f.store.Snapshot().Rev)
@@ -95,7 +95,7 @@ func TestThreadOpenAtADropPlace(t *testing.T) {
 			if got := f.store.Snapshot().Rev; got != rev+1 {
 				t.Errorf("%d commits; want one", got-rev)
 			}
-			tab := f.must(t, fromApp, "tab.list", map[string]string{"thread": "s-new000000003"}).JSON.(command.TabList).Items[0].ID
+			tab := openThreadTab(f.state(), "s-new000000003")
 			if f.focus() != "sp-main/"+paneOfTab(f.state(), tab)+"/"+tab {
 				t.Errorf("focus %s; want the new tab %s", f.focus(), tab)
 			}

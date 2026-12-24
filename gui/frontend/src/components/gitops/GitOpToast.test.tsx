@@ -135,7 +135,7 @@ describe("git-op toasts", () => {
       expect(within(toastOf("Create PR for feat/sidebar")).getByTestId("gitop-summary").textContent).toBe("created pull request #128");
     });
     fireEvent.click(within(toastOf("Create PR for feat/sidebar")).getByRole("button", { name: "Open" }));
-    expect(runCommand).toHaveBeenCalledWith("view.open.url", { url });
+    expect(runCommand).toHaveBeenCalledWith("url.open", { url });
   });
 
   it("other ops' results offer no Open", async () => {

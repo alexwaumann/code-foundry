@@ -33,7 +33,7 @@ To copy text call `cf.copyText(text)` in the click handler: it resolves to wheth
 
 ## Commands: cf.run
 
-Every verb of the CLI that is no operation works the same way (`memory.add`, `view.open.url`…), as
+Every verb of the CLI that is no operation works the same way (`memory.add`, `thread.read`…), as
 `cf.run(verb, {flag: value})`: flags by name without the dashes; a value is a text, a number,
 a boolean, or a list of these for a flag that takes several;
 `code-foundry help <verb>` has the rest. A result's `data` is what the verb prints with `--json`,

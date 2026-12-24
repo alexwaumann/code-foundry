@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { LayoutOpView } from "@/api/layout";
 import type { ThreadView } from "@/api/threads";
 import { layoutOf, pane, row, seedLayout, space, tab } from "@/test/shellLayout";
 
@@ -8,6 +9,14 @@ const runs: { name: string; args: Record<string, string>; thread: string }[] = [
 const focused: string[] = [];
 const runCommandForResult = vi.hoisted(() => vi.fn());
 vi.mock("@/stores/commands", async (orig) => ({ ...(await orig<typeof import("@/stores/commands")>()), runCommandForResult }));
+const ops: LayoutOpView[] = [];
+vi.mock("@/api/layout", async (orig) => ({
+  ...(await orig<typeof import("@/api/layout")>()),
+  applyLayoutOp: (op: LayoutOpView) => {
+    ops.push(op);
+    return Promise.resolve({ rev: 1 });
+  },
+}));
 const notify = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/notify", async (orig) => ({ ...(await orig<typeof import("@/lib/notify")>()), notify }));
 const focusTabNow = vi.hoisted(() => vi.fn());
@@ -70,6 +79,7 @@ const LAYOUT = layoutOf([
 
 beforeEach(async () => {
   runs.length = 0;
+  ops.length = 0;
   focused.length = 0;
   runCommandForResult.mockImplementation((name: string, args: Record<string, string>, opts: { ctx?: { activeThreadId?: string } } = {}) => {
     runs.push({ name, args, thread: opts.ctx?.activeThreadId ?? "" });
@@ -413,10 +423,10 @@ describe("the thread's header in a shell pane", () => {
     expect(within(spaces).getByTestId("move-to-space-item").getAttribute("aria-disabled")).toBe("true");
     fireEvent.click(within(menu).getByTestId("menu-close"));
     await settle();
-    expect(runs).toEqual([{ name: "thread.close", args: { id: "s-1" }, thread: "" }]);
+    expect(runs).toEqual([{ name: "tab.close", args: { thread: "s-1" }, thread: "" }]);
   });
 
-  it("for a preview tab the menu starts with Keep open, which keeps it (tab.keep); a kept tab's menu has no such item", async () => {
+  it("for a preview tab the menu starts with Keep open, which keeps it; a kept tab's menu has no such item", async () => {
     const previewed = structuredClone(LAYOUT);
     const root = previewed.spaces[0]?.root;
     const first = root?.t === "split" ? root.kids[0] : undefined;
@@ -429,7 +439,7 @@ describe("the thread's header in a shell pane", () => {
     expect(entries(menu).slice(0, 4)).toEqual(["Keep open", "—", "Open", "Move to space"]);
     fireEvent.click(within(menu).getByTestId("menu-keep-open"));
     await settle();
-    expect(runs).toEqual([{ name: "tab.keep", args: { tab: "t-th" }, thread: "" }]);
+    expect(ops).toEqual([{ op: "keep_tab", tab: "t-th" }]);
     cleanup();
     // The other thread of the pane is kept: its header has no Keep open.
     render(<ThreadHeader threadId="s-2" paneId="p-1" />);
@@ -458,7 +468,7 @@ describe("the thread's header in a shell pane", () => {
     expect(n).toMatchObject({ level: "success", title: "Moved to Review", action: { label: "Go to space" } });
     n.action.onClick();
     await settle();
-    expect(runs.at(-1)).toEqual({ name: "space.switch", args: { space: "sp-b", focus: "true" }, thread: "" });
+    expect(runs.at(-1)).toEqual({ name: "space.focus", args: { space: "sp-b", focus: "true" }, thread: "" });
   });
 
   it("Move to space ▸ that fails toasts no move", async () => {

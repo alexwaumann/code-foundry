@@ -11,11 +11,12 @@ import (
 // name now is "name --old-argument" -> "name --argument".
 //
 // It is looked up whenever a name is not there, for as long as somebody can still have the old
-// one: threads that were open during the update, skills, scripts, saved project actions. The
-// keys that a user has changed go through it as well (settings.RenameKeybindings), and `make
+// one: threads that were open during the update, skills, scripts, saved project actions. `make
 // check` finds the names of it that are left in the frontend, the skills and the docs
 // (cmd/namelint). Whoever renames a command adds its line under its area, which keeps the lines
-// of areas that are worked on side by side apart. A command that is there under its old name but
+// of areas that are worked on side by side apart, and a step of internal/upgrade with a copy of
+// those that a key could run, which renames the keys that a user has changed ("keys-window" in
+// to_1_0_0.go). A command that is there under its old name but
 // lost an argument has a line for that; internal/command/all's test knows the names of 0.x and
 // says which has none.
 var renamed = map[string]string{
@@ -31,6 +32,30 @@ var renamed = map[string]string{
 	"page.trust.set": "page.trust",
 
 	// Window: space, pane, tab, layout, help, url.
+	"pane.focus.down":     "pane.focus down",
+	"pane.focus.left":     "pane.focus left",
+	"pane.focus.right":    "pane.focus right",
+	"pane.focus.up":       "pane.focus up",
+	"pane.move --frac":    "pane.move --size",
+	"pane.move.down":      "pane.move down",
+	"pane.move.left":      "pane.move left",
+	"pane.move.right":     "pane.move right",
+	"pane.move.up":        "pane.move up",
+	"pane.resize --sizes": "pane.resize <pane or split> <size>",
+	"pane.resize --split": "pane.resize <pane or split> <size>",
+	"pane.split":          "tab.move <tab> --edge right",
+	"space.list":          "layout.get",
+	"space.switch":        "space.focus",
+	"tab.auto-name":       "tab.rename --auto",
+	"tab.close-others":    "tab.close --others",
+	"tab.list":            "layout.get",
+	"tab.move --frac":     "tab.move --size",
+	"tab.move --split":    "tab.move --beside",
+	"tab.next":            "tab.focus next",
+	"tab.previous":        "tab.focus previous",
+	"thread.close":        "tab.close --thread <thread>",
+	"view.help":           "help.open",
+	"view.open.url":       "url.open",
 
 	// App: settings, theme, dictation, notification, app, daemon.
 }
@@ -47,6 +72,8 @@ var gone = map[string]string{
 	// Artifacts and plugins: artifact, page, plugin, skill, mcp.
 
 	// Window: space, pane, tab, layout, help, url.
+	"tab.closes-with-thread": "it is a switch in the app, in the menu of a linked tab",
+	"tab.keep":               "it is only for the app; a tab that a thread opens or moves is kept",
 
 	// App: settings, theme, dictation, notification, app, daemon.
 }

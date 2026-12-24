@@ -291,22 +291,35 @@ func undeclared(a Action, changed []string) (problems []string) {
 	return problems
 }
 
-// at is what is at the path in a result, through the first of every list.
+// at is what is at the path in a result, through the first of every list that has it.
 func at(t *testing.T, result, path string) string {
 	t.Helper()
 	var v any
 	if err := json.Unmarshal([]byte(result), &v); err != nil {
 		t.Fatalf("result %s: %v", result, err)
 	}
-	for part := range strings.SplitSeq(path, ".") {
-		in, _ := v.(map[string]any)
-		v = in[part]
-		if list, ok := v.([]any); ok && len(list) > 0 {
-			v = list[0]
-		}
-	}
-	if v == nil {
+	if v = inResult(v, strings.Split(path, ".")); v == nil {
 		t.Fatalf("there is no %s in the result %s", path, result)
 	}
 	return fmt.Sprint(v)
+}
+
+func inResult(v any, path []string) any {
+	switch v := v.(type) {
+	case []any:
+		for _, item := range v {
+			if found := inResult(item, path); found != nil {
+				return found
+			}
+		}
+		return nil
+	case map[string]any:
+		if len(path) > 0 {
+			return inResult(v[path[0]], path[1:])
+		}
+	}
+	if len(path) > 0 {
+		return nil
+	}
+	return v
 }

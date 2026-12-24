@@ -49,7 +49,7 @@ type Deps struct {
 	// Thread backs thread.*, and tells other commands of the thread they run in. Nil works like
 	// Terminal, for what only lists the commands.
 	Thread command.ThreadBackend
-	// GitOps backs git.*, pr.*, worktree.open.editor, worktree.reveal and view.open.url.
+	// GitOps backs git.*, pr.*, worktree.open.editor, worktree.reveal and url.open.
 	// A nil Backend works like Terminal; a nil Link is Thread (pr.create links its pull
 	// request to the calling thread, as pr.revert does with Thread).
 	GitOps command.GitOpsDeps
@@ -132,7 +132,7 @@ type Deps struct {
 	// (ProjectService.CompareWorktree), for view.open.diff. Nil makes it fail with
 	// Unimplemented.
 	FileDiffs command.WorktreeComparer
-	// Layout backs layout.get, space.*, pane.*, tab.*, thread.open, thread.close and
+	// Layout backs layout.get, space.*, pane.*, tab.*, thread.open and
 	// thread.space.move (which also use Thread). Nil registers them failing with
 	// Unimplemented. The view.open.* verbs, view.pullrequests, view.projects, thread.focus and
 	// terminal.open also open their tabs in it; nil: the classic window's intent alone.

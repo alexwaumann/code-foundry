@@ -1,6 +1,6 @@
 /**
  * The thread the window shows next when its user closes the last thread open in the current space.
- * Closing a thread's tab (tab.close, thread.close), its pane (pane.close), archiving, snoozing or
+ * Closing a thread's tab (tab.close), its pane (pane.close), archiving, snoozing or
  * saving it for later, or removing it, from any of this window's paths (keys, menus, buttons, the
  * palette, bulk actions, drops): each reaches the command runner, which asks this before the command
  * runs (stores/commands.ts amendCommands) and sends `next` with it. The daemon puts that thread's tab
@@ -22,12 +22,11 @@ import { getShellListOptions, getShellListThreads } from "./shellList";
 export function closingOf(name: string, args: Readonly<Record<string, string>>, ctx: UiContextView, s: LayoutState): string[] {
   switch (name) {
     case "tab.close": {
-      const tab = args.tab ? s.tabs[args.tab] : focusedTab(s);
-      return tab?.kind === "thread" && tab.thread ? [tab.thread] : [];
-    }
-    case "thread.close": {
-      const id = args.id || ctx.activeThreadId;
-      return id ? [id] : [];
+      // The tab that --others keeps may be a thread's, and then has the focus after.
+      if (args.others) return [];
+      if (args.thread) return [args.thread === "active" ? ctx.activeThreadId : args.thread].filter(Boolean);
+      const tabs = args.tab ? args.tab.split(",").map((id) => s.tabs[id]) : [focusedTab(s)];
+      return tabs.flatMap((tab) => (tab?.kind === "thread" && tab.thread ? [tab.thread] : []));
     }
     case "pane.close": {
       const pane = s.panes[args.pane || (s.spaces[s.currentSpaceId]?.focus ?? "")];

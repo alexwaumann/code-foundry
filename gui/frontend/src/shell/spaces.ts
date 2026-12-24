@@ -6,6 +6,7 @@
  * components/shell/SpaceTabs.tsx). A tab or a pane dropped on a space tab moves there as the
  * daemon's verbs move it.
  */
+import { commandCall, type CommandCall } from "@/api/commandCall";
 import { plainRects } from "@/shell/geometry/rects";
 import type { GeoNode, Rect } from "@/shell/geometry/types";
 import type { DragSource } from "@/shell/drag/targets";
@@ -37,10 +38,7 @@ export function spaceGlyph(root: GeoNode | null): Rect[] {
 }
 
 /** A layout verb and its arguments. */
-export interface SpaceCommand {
-  name: string;
-  args: Record<string, string>;
-}
+export type SpaceCommand = CommandCall;
 
 /** The space a tab, a pane or a sidebar thread is in; "" when the tab or pane is gone. */
 function spaceOfSource(source: DragSource, s: Pick<LayoutState, "panes" | "tabs" | "threads" | "defaultSpaceId">): string {
@@ -63,16 +61,16 @@ export function spaceDropCommands(source: DragSource, space: string, s: Pick<Lay
   if (source.kind === "thread" && livesInNoSpace(source.archived === true, openThreadTab(s, source.thread) !== undefined)) return null;
   const from = spaceOfSource(source, s);
   if (!from || from === space) return null;
-  if (source.kind === "thread") return [{ name: "thread.space.move", args: { id: source.thread, space } }];
+  if (source.kind === "thread") return [commandCall("thread.space.move", { id: source.thread, space })];
   if (source.kind === "tab") {
     const tab = s.tabs[source.tab];
     if (!tab) return null;
-    if (tab.kind === "thread") return [{ name: "thread.space.move", args: { id: tab.thread, space } }];
-    return [{ name: "tab.move", args: { tab: tab.id, space } }];
+    if (tab.kind === "thread") return [commandCall("thread.space.move", { id: tab.thread, space })];
+    return [commandCall("tab.move", { tab: tab.id, space })];
   }
   const pane = s.panes[source.pane];
   if (!pane) return null;
-  return [{ name: "pane.move", args: { pane: pane.id, space } }];
+  return [commandCall("pane.move", { pane: pane.id, space })];
 }
 
 /** The two ways a space's threads go when it is removed. */

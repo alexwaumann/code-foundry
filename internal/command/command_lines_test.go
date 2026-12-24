@@ -14,7 +14,7 @@ import (
 )
 
 // Who reads a terminal's command lines: the app, the CLI, a thread's model through its CLI, a
-// plugin and a trusted page see them in the text of terminal.list, layout.get and tab.list; a
+// plugin and a trusted page see them in the text of terminal.list and layout.get; a
 // caller that does not say who it is does not. --json is the public records, which carry none
 // for anybody.
 func TestCommandLinesByCaller(t *testing.T) {
@@ -61,7 +61,6 @@ func TestCommandLinesByCaller(t *testing.T) {
 	}{
 		{"terminal.list", nil},
 		{"layout.get", nil},
-		{"tab.list", nil},
 	}
 	for _, c := range callers {
 		for _, v := range verbs {

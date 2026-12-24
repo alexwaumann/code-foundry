@@ -72,7 +72,7 @@ export interface DeclaredCommand {
 
 const declared = read("commands-declared.json") as unknown as {
   commands: Record<string, DeclaredCommand>;
-  idKinds: Record<string, { prefix: string; noun: string }>;
+  idKinds: Record<string, { prefixes: string[]; noun: string }>;
   minIdSuffix: number;
 };
 
@@ -81,8 +81,8 @@ export function declaredCommand(name: string): DeclaredCommand | undefined {
   return declared.commands[name];
 }
 
-/** resolve.go idKinds: each id kind's prefix ("" for one given by reference) and its noun in errors. */
-export const ID_KINDS = declared.idKinds as Record<"thread" | "run" | "subscription" | "terminal" | "emberTask" | "project" | "tab" | "pane" | "split" | "space" | "draft" | "notification" | "artifact", { prefix: string; noun: string }>;
+/** resolve.go idKinds: each id kind's prefixes (none for one given by reference) and its noun in errors. */
+export const ID_KINDS = declared.idKinds as Record<"thread" | "run" | "subscription" | "terminal" | "emberTask" | "project" | "tab" | "pane" | "paneOrSplit" | "tabOrPane" | "space" | "draft" | "notification" | "artifact", { prefixes: string[]; noun: string }>;
 
 /** command.MinIDSuffix. */
 export const MIN_ID_SUFFIX = declared.minIdSuffix;

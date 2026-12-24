@@ -420,12 +420,11 @@ type CapabilityPanel struct {
 func panelCommands(r *Registry) []CapabilityView {
 	out := []CapabilityView{}
 	for _, c := range r.List(Context{}, true) {
-		// view.open.url opens a link in the browser (RegisterGitOps).
 		name, isOpen := strings.CutPrefix(c.Name, "view.open.")
 		if of, ok := strings.CutSuffix(c.Name, ".open"); ok && (of == "page" || of == "artifact") {
 			name, isOpen = of, true
 		}
-		if isOpen && name != "url" {
+		if isOpen {
 			out = append(out, CapabilityView{Name: name, Command: c.Name, Description: surfaceWhat(c.Description)})
 		}
 	}

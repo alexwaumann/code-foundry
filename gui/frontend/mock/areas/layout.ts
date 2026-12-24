@@ -11,7 +11,7 @@
  * op runs with keep_focus; a verb that only moves the focus is refused). A message goes to the
  * CLI only: the app shows the change.
  *
- * thread.open, thread.close, thread.info, thread.space.move and composer.* stay in
+ * thread.open, thread.info, thread.space.move and composer.* stay in
  * mock/layoutVerbs.ts with the thread verbs. The item verbs (view.open.file, diff, pr, page,
  * gallery; commands_view_items.go, commands_view_diff*.go, commands_view_panel_*.go) check
  * their item over the mock's disk (mock/files.ts) as the daemon checks it over its own.
@@ -75,34 +75,23 @@ function notFound(msg: string): never {
 
 // --- ids (RegisterLayout's listers and resolveSpace) ---
 
-function eachNode(st: State, f: (n: Node) => void): void {
-  const walk = (n: Node | null | undefined): void => {
-    if (!n) return;
-    f(n);
-    for (const k of n.kids ?? []) walk(k);
-  };
-  for (const sp of st.spaces) walk(sp.root);
+/** Every split and pane of the layout. */
+function nodesOf(st: State): Node[] {
+  const under = (n: Node | null | undefined): Node[] => (n ? [n, ...(n.kids ?? []).flatMap(under)] : []);
+  return st.spaces.flatMap((sp) => under(sp.root));
 }
 
-/** The tab, pane, split and draft ids in the layout now (World.ids listers). */
-export function layoutIdListers(state: () => State): Record<"tab" | "pane" | "split" | "draft", () => string[]> {
-  const nodes = (pick: (n: Node, add: (id: string) => void) => void) => () => {
-    const ids: string[] = [];
-    eachNode(state(), (n) => {
-      pick(n, (id) => ids.push(id));
-    });
-    return ids;
-  };
+/** The tab, pane and draft ids in the layout now, and those of a pane or split and of a tab or pane (World.ids listers). */
+export function layoutIdListers(state: () => State): Record<"tab" | "pane" | "paneOrSplit" | "tabOrPane" | "draft", () => string[]> {
+  const nodes = () => nodesOf(state());
+  const panesNow = () => nodes().filter((n) => n.t === "pane");
+  const tabs = () => nodes().flatMap((n) => (n.tabs ?? []).map((tb) => tb.id));
+  const ids = (ns: Node[]) => ns.map((n) => n.id);
   return {
-    tab: nodes((n, add) => {
-      for (const tb of n.tabs ?? []) add(tb.id);
-    }),
-    pane: nodes((n, add) => {
-      if (n.t === "pane") add(n.id);
-    }),
-    split: nodes((n, add) => {
-      if (n.t !== "pane") add(n.id);
-    }),
+    tab: tabs,
+    pane: () => ids(panesNow()),
+    paneOrSplit: () => ids(nodes()),
+    tabOrPane: () => [...ids(panesNow()), ...tabs()],
     draft: () => state().spaces.flatMap((sp) => (sp.drafts ?? []).map((d) => d.id)),
   };
 }
@@ -120,7 +109,7 @@ export function resolveSpaceRef(st: State, ref: string): string {
     if (ids.length === 1) return ids[0] ?? "";
     if (ids.length > 1) invalid(`${goQuote(ref)} names ${String(ids.length)} spaces (${ids.join(", ")}); pass an id`);
   }
-  return notFound(`no space ${goQuote(ref)} (code-foundry space list)`);
+  return notFound(`no space ${goQuote(ref)} (\`code-foundry layout get\` lists them)`);
 }
 
 // --- the caller (commands_layout.go) ---
@@ -196,6 +185,11 @@ function tabArg(st: State, ctx: Ctx, a: Args, arg: string): { sp: Space; pane: N
     const tab = (pane.tabs ?? []).find((t) => t.id === pane.active) ?? precondition("no tab has the focus");
     return { sp, pane, tab };
   }
+  return tabById(st, id);
+}
+
+/** tabByID. */
+function tabById(st: State, id: string): { sp: Space; pane: Node; tab: Tab } {
   const hit = findTab(st, id);
   if (hit) return hit;
   // Opened by a thread that is not on screen: its tab as any other, in no pane yet.
@@ -226,13 +220,36 @@ function goParseFloat(s: string): number | null {
   return null;
 }
 
-/** frac: --frac between 0 and 1, 0 when not given. */
-function frac(a: Args): number {
-  const v = a.frac ?? "";
+// --- where a verb puts a tab (place.go) ---
+
+/** size: --size between 0 and 1, 0 when not given. */
+function sizeOf(a: Args): number {
+  const v = a.size ?? "";
   if (!v) return 0;
   const f = goParseFloat(v);
-  if (f === null || !(f > 0 && f < 1)) invalid(`--frac ${goQuote(v)}: a number between 0 and 1`);
+  if (f === null || !(f > 0 && f < 1)) invalid(`--size ${goQuote(v)}: a number between 0 and 1`);
   return f;
+}
+
+/** layout.paneOf: the pane that a tab's or a pane's id names. */
+function paneOf(st: State, id: string): string {
+  return (findPane(st, id) ?? findTab(st, id))?.pane.id ?? notFound(`no tab or pane ${id}`);
+}
+
+/** layout.place: the place that --pane, --beside and --outer say, as an op takes it; own is the pane that --edge alone is of. */
+function place(st: State, a: Args, own: string): { pane?: string; index?: number; edge?: string; frac?: number } {
+  const size = sizeOf(a);
+  const { pane, beside, outer, edge } = a;
+  if ([pane, beside, outer].filter(Boolean).length > 1) invalid("give one of --pane, --beside (with --edge) or --outer");
+  let at: { pane?: string; edge?: string } = {};
+  if (pane) at = { pane };
+  else if (beside) at = { pane: paneOf(st, beside), edge: edge ?? "right" };
+  else if (outer) at = { edge: outer };
+  else if (edge && own) at = { pane: own, edge };
+  if (edge && (pane || outer || !at.pane)) invalid("--edge goes with --beside; an edge of the whole pane area is --outer");
+  if (a.index !== undefined && !pane) invalid("--index goes with --pane");
+  if (size && !at.edge) invalid("--size is that of a new pane: it goes with --beside or --outer");
+  return { ...at, ...(a.index !== undefined ? { index: Number(a.index) } : {}), ...(size ? { frac: size } : {}) };
 }
 
 interface Commit {
@@ -263,11 +280,6 @@ function cliOnly(ctx: Ctx, msg: string): Promise<InvokeOut> {
   return out(ctx?.activeView ? "" : msg);
 }
 
-/** nextMessage: what --next opened in a closed thread's place. */
-function nextMessage(r: Result): string {
-  return r.next ? `; thread ${r.next} opened in its place` : "";
-}
-
 // --- intents (commands_ui.go EmitResult) ---
 
 function showView(name: string, params?: Record<string, string>): UiIntentInit {
@@ -292,7 +304,7 @@ function viewed(world: World, id: string): boolean {
   return world.logs.viewed(id);
 }
 
-// --- layout.get, space.list, tab.list ---
+// --- layout.get ---
 
 /** layoutFor: a page's or an unnamed caller's copy leaves out the command lines a terminal ran. */
 function layoutFor(ctx: Ctx, st: State): State {
@@ -382,7 +394,7 @@ function threadNames(world: World): Map<string, string> {
   return new Map([...world.threads.values()].map((t) => [t.id, t.name]));
 }
 
-/** tabSummary (commands_layout.go): a tab as tab.list and layout.get have it. */
+/** tabSummary (commands_layout.go): a tab as layout.get has it. */
 function tabSummary(space: string, p: Node, tb: Tab) {
   const terminal = tb.kind === "terminal" ? tb.params?.terminal : undefined, draft = tb.kind === "compose" ? tb.params?.draft : undefined;
   return {
@@ -399,6 +411,12 @@ function layoutNode(space: string, n: Node): Record<string, unknown> {
   return { id: n.id, kind: n.t, sizes: [], children: [], tabs: (n.tabs ?? []).map((tb) => tabSummary(space, n, tb)), ...(n.collapsed ? { collapsed: true } : {}) };
 }
 
+/** withTabsOf: the space with only the tabs of thread in its panes. */
+function withTabsOf(sp: Space, thread: string): Space {
+  const only = (n: Node): Node => ({ ...n, ...(n.kids ? { kids: n.kids.map(only) } : {}), ...(n.tabs ? { tabs: n.tabs.filter((tb) => tb.thread === thread) } : {}) });
+  return { ...sp, root: sp.root ? only(sp.root) : sp.root };
+}
+
 function readCommands(world: World): CommandEntry[] {
   const L = world.layout;
   return [
@@ -407,8 +425,12 @@ function readCommands(world: World): CommandEntry[] {
         const st = layoutFor(ctx, L.state());
         const vp = L.viewport;
         const only = a.space ?? "";
-        const spaces = st.spaces.filter((sp) => !only || sp.id === only);
-        const threads = only ? Object.fromEntries(Object.entries(st.threads ?? {}).filter(([, ts]) => ts.space === only)) : (st.threads ?? {});
+        const thread = a.thread ?? "";
+        const spaces = st.spaces
+          .filter((sp) => !only || sp.id === only)
+          .map((sp) => (thread ? withTabsOf(sp, thread) : sp))
+          .filter((sp) => !thread || panes(sp.root).some((p) => (p.tabs ?? []).length > 0));
+        const threads = Object.fromEntries(Object.entries(st.threads ?? {}).filter(([id, ts]) => (!only || ts.space === only) && (!thread || id === thread)));
         const names = threadNames(world);
         const lines = [`rev ${String(L.rev)}, laid out in ${goG(vp.width)}x${goG(vp.height)}`];
         if (L.newer.length > 0) lines.push(`a newer build wrote the stored layout (${L.newer.join("; ")}): this is what this build understands of it, and no change is saved`);
@@ -417,6 +439,7 @@ function readCommands(world: World): CommandEntry[] {
           if (!sp.root) lines.push("  (no panes)");
           writeNode(lines, sp, sp.root, 1, names);
         }
+        if (thread && spaces.length === 0) lines.push(`thread ${thread} has no tab open`);
         writeThreads(lines, threads, st.default_space, names);
         const view = {
           revision: L.rev, width: vp.width, height: vp.height, currentSpaceId: st.current_space, defaultSpaceId: st.default_space,
@@ -430,36 +453,6 @@ function readCommands(world: World): CommandEntry[] {
           }),
         };
         return out(lines.join("\n"), JSON.stringify(view));
-      },
-    }),
-    verb("space.list", {
-      run: () => {
-        const st = L.state();
-        const rows = st.spaces.map((sp) => {
-          const ps = panes(sp.root);
-          return { id: sp.id, name: sp.name, current: sp.id === st.current_space, default: sp.id === st.default_space, panes: ps.length, tabs: ps.reduce((n, p) => n + (p.tabs?.length ?? 0), 0) };
-        });
-        const lines = rows.map((r, i) => `${r.current ? "*" : " "} ${String(i + 1)}. ${r.id}  ${r.name}  ${plural(r.panes, "pane")}, ${plural(r.tabs, "tab")}`);
-        return out(lines.join("\n"), JSON.stringify({ items: rows }));
-      },
-    }),
-    verb("tab.list", {
-      run: (ctx, a) => {
-        const st = layoutFor(ctx, L.state());
-        const rows: Record<string, unknown>[] = [];
-        const lines: string[] = [];
-        for (const sp of st.spaces) {
-          if (a.space && a.space !== sp.id) continue;
-          for (const p of panes(sp.root)) {
-            for (const tb of p.tabs ?? []) {
-              if (a.thread && tb.thread !== a.thread) continue;
-              rows.push(tabSummary(sp.id, p, tb));
-              lines.push(`${tb.id}  ${sp.id}  ${p.id}  ${tabWords(tb, null)}`);
-            }
-          }
-        }
-        if (rows.length === 0) return out("no tabs", JSON.stringify({ items: [] }));
-        return out(lines.join("\n"), JSON.stringify({ items: rows }));
       },
     }),
     verb("layout.threads-open-as.preview", {
@@ -591,9 +584,9 @@ function spaceCommands(world: World): CommandEntry[] {
         return layoutResult(ctx, c, msg);
       },
     }),
-    verb("space.switch", {
+    verb("space.focus", {
       run: (ctx, a) => {
-        onlyFocus(ctx, a, "space.switch");
+        onlyFocus(ctx, a, "space.focus");
         const st = L.state();
         let id = a.space ?? "";
         if (a.index !== undefined && id) invalid("give a space or --index, not both");
@@ -626,60 +619,73 @@ function spaceCommands(world: World): CommandEntry[] {
 
 // --- pane.* (commands_pane*.go) ---
 
-const DIRS: { name: string; side: Edge; words: string }[] = [
-  { name: "left", side: "left", words: "left of" },
-  { name: "down", side: "bottom", words: "below" },
-  { name: "up", side: "top", words: "above" },
-  { name: "right", side: "right", words: "right of" },
-];
+const DIRS: Record<string, { side: Edge; words: string }> = {
+  left: { side: "left", words: "left of" },
+  down: { side: "bottom", words: "below" },
+  up: { side: "top", words: "above" },
+  right: { side: "right", words: "right of" },
+};
+
+/** paneShare: set_sizes that gives a pane one share of its split, the others keeping their proportions in the rest. */
+function paneShare(st: State, id: string, share: number[]): Op {
+  const at = findPane(st, id) ?? notFound(`no pane or split ${id}`);
+  const [own = 0] = share;
+  if (share.length !== 1 || !(own > 0 && own < 1)) invalid("a pane takes one share, between 0 and 1; its split takes one for each child");
+  const split = nodesOf(st).find((n) => n.kids?.some((k) => k.id === id));
+  if (!split) precondition(`pane ${at.pane.id} has its space to itself: there is nothing to share`);
+  const kids = split.kids ?? [];
+  const sizes = split.sizes ?? [];
+  const rest = sizes.reduce((sum, s, i) => (kids[i]?.id === id ? sum : sum + s), 0);
+  return { op: "set_sizes", split: split.id, sizes: sizes.map((s, i) => (kids[i]?.id === id ? own : (s * (1 - own)) / rest)) };
+}
 
 function paneCommands(world: World): CommandEntry[] {
   const L = world.layout;
   // layout.neighbour: --to when the caller resolved it, else the neighbour in the stored layout.
-  const neighbour = (ctx: Ctx, a: Args, side: Edge) => {
+  const neighbour = (ctx: Ctx, a: Args): { pane: Node; to: string; why: string } => {
     const { sp, pane } = paneArg(L.state(), ctx, a, "pane");
-    if (a.to) return { pane, to: a.to };
+    if (a.to) return { pane, to: a.to, why: "" };
+    const { side, words } = DIRS[a.direction ?? ""] ?? invalid("no direction");
     const vp = L.viewport;
-    return { pane, to: new Layout(sp.root, vp.width, vp.height).neighbour(sp.root, pane.id, side, sp.mru ?? []) };
+    return { pane, to: new Layout(sp.root, vp.width, vp.height).neighbour(sp.root, pane.id, side, sp.mru ?? []), why: `no pane ${words} pane ${pane.id}` };
   };
   return [
     verb("pane.focus", {
       run: (ctx, a) => {
         onlyFocus(ctx, a, "pane.focus");
-        const c = apply(world, { op: "focus_pane", pane: a.pane ?? "" }, false);
-        return layoutResult(ctx, c, `focused pane ${a.pane ?? ""}`);
+        let to = a.pane ?? "";
+        if (a.direction) {
+          const n = neighbour(ctx, a);
+          if (!n.to) return cliOnly(ctx, n.why);
+          to = n.to;
+        }
+        if (!to) invalid("name a pane, or a direction to go from the focused one");
+        const c = apply(world, { op: "focus_pane", pane: to }, false);
+        return layoutResult(ctx, c, `focused pane ${to}`);
       },
     }),
     verb("pane.move", {
       run: (ctx, a) => {
-        const f = frac(a);
-        const pane = a.pane ?? "";
-        if (["beside", "into", "outer", "space"].filter((k) => a[k]).length !== 1) invalid("give one of --beside (with --edge), --into, --outer or --space");
-        let op: Op;
-        if (a.beside) {
-          if (!a.edge) invalid("--beside needs --edge");
-          op = { op: "move_pane", pane, target: a.beside, edge: a.edge, ...(f ? { frac: f } : {}) };
-        } else if (a.into) {
-          op = { op: "merge_pane", pane, target: a.into, ...(a.index !== undefined ? { index: Number(a.index) } : {}) };
-        } else if (a.outer) {
-          op = { op: "move_pane", pane, edge: a.outer, ...(f ? { frac: f } : {}) };
-        } else {
-          op = { op: "move_pane", pane, space: a.space };
+        const f = sizeOf(a);
+        if (["direction", "beside", "into", "outer", "space"].filter((k) => a[k]).length !== 1) invalid("give one of a direction, --beside (with --edge), --into, --outer or --space");
+        if (a.edge && !a.beside) invalid("--edge goes with --beside; an edge of the whole pane area is --outer");
+        if (a.index !== undefined && !a.into) invalid("--index goes with --into");
+        if (a.size && !a.beside && !a.outer) invalid("--size goes with --beside or --outer");
+        const st = L.state();
+        if (a.direction) {
+          const { pane, to, why } = neighbour(ctx, a);
+          if (!to) return cliOnly(ctx, why);
+          const c = apply(world, { op: "swap_pane", pane: pane.id, target: to }, !callerIsUser(ctx));
+          return layoutResult(ctx, c, `swapped pane ${pane.id} with ${to}`);
         }
+        const pane = paneArg(st, ctx, a, "pane").pane.id;
+        let op: Op;
+        if (a.beside) op = { op: "move_pane", pane, target: paneOf(st, a.beside), edge: a.edge ?? "right", ...(f ? { frac: f } : {}) };
+        else if (a.into) op = { op: "merge_pane", pane, target: a.into, ...(a.index !== undefined ? { index: Number(a.index) } : {}) };
+        else if (a.outer) op = { op: "move_pane", pane, edge: a.outer, ...(f ? { frac: f } : {}) };
+        else op = { op: "move_pane", pane, space: a.space };
         const c = apply(world, op, !wantsFocus(ctx, a));
         return layoutResult(ctx, c, `moved pane ${pane} (now pane ${c.result.pane ?? ""} in space ${c.result.space ?? ""})`);
-      },
-    }),
-    verb("pane.split", {
-      run: (ctx, a) => {
-        const { pane } = paneArg(L.state(), ctx, a, "pane");
-        let tab = a.tab ?? "";
-        if (!tab) tab = pane.active ?? "";
-        else if (!(pane.tabs ?? []).some((t) => t.id === tab)) invalid(`tab ${tab} is not in pane ${pane.id}`);
-        if ((pane.tabs ?? []).length < 2) precondition(`pane ${pane.id} has one tab: nothing to split off`);
-        const f = frac(a);
-        const c = apply(world, { op: "move_tab", tab, pane: pane.id, edge: a.edge ?? "right", ...(f ? { frac: f } : {}) }, !wantsFocus(ctx, a));
-        return layoutResult(ctx, c, `split tab ${tab} off pane ${pane.id} into pane ${c.result.pane ?? ""}`);
       },
     }),
     verb("pane.close", {
@@ -687,40 +693,24 @@ function paneCommands(world: World): CommandEntry[] {
         const { pane } = paneArg(L.state(), ctx, a, "pane");
         const user = callerIsUser(ctx);
         const c = apply(world, { op: "close_pane", pane: pane.id, record: user, ...(a.next ? { next: a.next } : {}) }, !user);
-        return layoutResult(ctx, c, `closed pane ${pane.id} (${plural(c.result.closed?.length ?? 0, "tab")})${nextMessage(c.result)}`);
+        return layoutResult(ctx, c, `closed pane ${pane.id} (${plural(c.result.closed?.length ?? 0, "tab")})`);
       },
     }),
     verb("pane.resize", {
       run: (ctx, a) => {
-        const sizes = (a.sizes ?? "").split(",").map((s) => {
+        const sizes = (a.size ?? "").split(",").map((s) => {
           // strings.TrimSpace, then strconv.ParseFloat: inf and nan parse, and set_sizes refuses them.
           const n = goParseFloat(s.trim());
-          if (n === null) invalid(`--sizes ${goQuote(a.sizes ?? "")}: comma-separated numbers`);
+          if (n === null) invalid(`size ${goQuote(a.size ?? "")}: a number, or comma-separated numbers`);
           return n;
         });
-        const c = apply(world, { op: "set_sizes", split: a.split ?? "", sizes }, !callerIsUser(ctx));
-        return layoutResult(ctx, c, `resized split ${a.split ?? ""}`);
+        const id = a.pane ?? "";
+        const st = L.state();
+        const isSplit = nodesOf(st).some((n) => n.t !== "pane" && n.id === id);
+        const c = apply(world, isSplit ? { op: "set_sizes", split: id, sizes } : paneShare(st, id, sizes), !callerIsUser(ctx));
+        return layoutResult(ctx, c, `resized ${id}`);
       },
     }),
-    ...DIRS.flatMap(({ name, side, words }) => [
-      verb(`pane.focus.${name}`, {
-        run: (ctx, a) => {
-          onlyFocus(ctx, a, `pane.focus.${name}`);
-          const { pane, to } = neighbour(ctx, a, side);
-          if (!to) return cliOnly(ctx, `no pane ${words} pane ${pane.id}`);
-          const c = apply(world, { op: "focus_pane", pane: to }, false);
-          return layoutResult(ctx, c, `focused pane ${to}`);
-        },
-      }),
-      verb(`pane.move.${name}`, {
-        run: (ctx, a) => {
-          const { pane, to } = neighbour(ctx, a, side);
-          if (!to) return cliOnly(ctx, `no pane ${words} pane ${pane.id}`);
-          const c = apply(world, { op: "swap_pane", pane: pane.id, target: to }, !callerIsUser(ctx));
-          return layoutResult(ctx, c, `swapped pane ${pane.id} with ${to}`);
-        },
-      }),
-    ]),
     verb("pane.collapse", {
       run: (ctx, a) => {
         const { sp, pane } = paneArg(L.state(), ctx, a, "pane");
@@ -747,13 +737,39 @@ function paneCommands(world: World): CommandEntry[] {
 
 // --- tab.* (commands_tab*.go) ---
 
-/** layout.closingOthers: the tabs tab.close-others would close, and the terminals among them that end. */
-function closingOthers(world: World, ctx: Ctx, a: Args): { others: Tab[]; ending: number } {
-  const { pane, tab } = tabArg(world.layout.state(), ctx, a, "tab");
-  const others = (pane.tabs ?? []).filter((t) => t.id !== tab.id);
-  const threads = others.filter((t) => t.kind === "thread").map((t) => t.thread ?? "");
-  const ending = others.filter((t) => t.kind === "terminal" && !(t.thread && !t.stays && threads.includes(t.thread))).length;
-  return { others, ending };
+/** layout.namedTabs: the tabs --tab names (several, comma separated), or the focused one for the user. */
+function namedTabs(st: State, ctx: Ctx, a: Args): { pane: Node; tab: Tab }[] {
+  const ids = (a.tab ?? "").split(",").filter(Boolean);
+  return ids.length === 0 ? [tabArg(st, ctx, {}, "tab")] : ids.map((id) => tabById(st, id));
+}
+
+/** layout.kept: the tab that --others keeps, and its pane. */
+function keptTab(st: State, ctx: Ctx, a: Args): { pane: Node; tab: Tab } {
+  const [tab, ...more] = namedTabs(st, ctx, a);
+  if (!tab || more.length > 0) invalid(`--others keeps one tab, and ${String(more.length + 1)} are given`);
+  return tab;
+}
+
+/** layout.closing: the tabs that tab.close closes when they are more than one the caller named, and the terminals among them that end. */
+function closing(world: World, ctx: Ctx, a: Args): { tabs: Tab[]; ending: number } {
+  const st = world.layout.state();
+  let tabs: Tab[] = [];
+  if (a.others === "true") {
+    const { pane, tab } = keptTab(st, ctx, a);
+    tabs = (pane.tabs ?? []).filter((t) => t.id !== tab.id);
+  } else if (!a.thread) {
+    tabs = namedTabs(st, ctx, a).map((t) => t.tab);
+    if (tabs.length < 2) tabs = [];
+  }
+  const threads = tabs.filter((t) => t.kind === "thread").map((t) => t.thread ?? "");
+  const ending = tabs.filter((t) => t.kind === "terminal" && !(t.thread && !t.stays && threads.includes(t.thread))).length;
+  return { tabs, ending };
+}
+
+/** remembered: how many linked tabs a close put away, "" for none. */
+function remembered(r: Result, whose: string): string {
+  const n = r.kept?.length ?? 0;
+  return n === 0 ? "" : `; ${plural(n, "linked tab")}${whose} remembered`;
 }
 
 /** layout.goneTabs: the closed tabs that cannot come back (a thread archived or gone, a file gone). */
@@ -790,7 +806,7 @@ async function renameThread(world: World, thread: string, name: string, auto: bo
   let t;
   if (auto) t = await B.regenerateName(world, thread);
   else {
-    if (!name) invalid("a thread's tab is the thread: give --name, or --auto to generate one");
+    if (!name) invalid("a thread's tab is the thread: give a name, or --auto to generate one");
     t = B.rename(world, thread, name);
   }
   const label = t.name ? `${t.name} (${t.id})` : t.id;
@@ -805,58 +821,76 @@ function tabCommands(world: World): CommandEntry[] {
     const c = apply(world, { op: "rename_tab", tab: tab.id, name }, !callerIsUser(ctx));
     return layoutResult(ctx, c, name ? `renamed tab ${tab.id} to ${goQuote(name)}` : `tab ${tab.id} goes by its automatic name`);
   };
-  const step = (name: string, by: number) =>
-    verb(name, {
-      run: (ctx, a) => {
-        const { pane } = paneArg(L.state(), ctx, a, "pane");
-        const tabs = pane.tabs ?? [];
-        const n = tabs.length;
-        const i = tabs.findIndex((t) => t.id === pane.active);
-        const next = tabs[(((i + by) % n) + n) % n]?.id ?? "";
-        const c = apply(world, { op: "focus_tab", tab: next }, !wantsFocus(ctx, a));
-        return layoutResult(ctx, c, `focused tab ${next}`);
-      },
-    });
   return [
     verb("tab.focus", {
       run: (ctx, a) => {
-        const c = apply(world, { op: "focus_tab", tab: a.tab ?? "" }, !wantsFocus(ctx, a));
-        return layoutResult(ctx, c, `focused tab ${a.tab ?? ""}`);
+        let tab = a.tab ?? "";
+        if (Boolean(tab) === Boolean(a.step)) invalid("give one of a tab, next or previous");
+        if (tab && a.pane) invalid("--pane goes with next and previous: a tab is in one pane");
+        if (!tab) {
+          const { pane } = paneArg(L.state(), ctx, a, "pane");
+          const tabs = pane.tabs ?? [];
+          const n = tabs.length;
+          const i = tabs.findIndex((t) => t.id === pane.active);
+          tab = tabs[(i + (a.step === "previous" ? -1 : 1) + n) % n]?.id ?? "";
+        }
+        const c = apply(world, { op: "focus_tab", tab }, !wantsFocus(ctx, a));
+        return layoutResult(ctx, c, `focused tab ${tab}`);
       },
     }),
     verb("tab.move", {
       run: (ctx, a) => {
-        const f = frac(a);
-        const op: Op = { op: "move_tab", tab: a.tab ?? "", ...(a.space ? { space: a.space } : {}), ...(f ? { frac: f } : {}) };
-        const one = "give one of --pane, --split (with --edge), --outer or --space";
-        if ((a.pane && (a.split || a.outer)) || (a.split && a.outer)) invalid(one);
-        if (a.pane) {
-          op.pane = a.pane;
-          if (a.index !== undefined) op.index = Number(a.index);
-        } else if (a.split) {
-          if (!a.edge) invalid("--split needs --edge");
-          op.pane = a.split;
-          op.edge = a.edge;
-        } else if (a.outer) {
-          op.edge = a.outer;
-        } else if (!a.space) {
-          invalid(one);
-        }
-        if (a.edge && !a.split) invalid("--edge goes with --split; an edge of the whole area is --outer");
-        const c = apply(world, op, !wantsFocus(ctx, a));
-        return layoutResult(ctx, c, `moved tab ${a.tab ?? ""} to pane ${c.result.pane ?? ""} in space ${c.result.space ?? ""}`);
+        const st = L.state();
+        const { pane, tab } = tabArg(st, ctx, a, "tab");
+        const to = place(st, a, pane.id);
+        if (!to.pane && !to.edge && !a.space) invalid("give one of --pane, --beside (with --edge), --outer or --space");
+        if (to.pane === pane.id && to.edge && (pane.tabs ?? []).length < 2) precondition(`pane ${pane.id} has one tab: nothing to split off`);
+        const c = apply(world, { op: "move_tab", tab: tab.id, ...(a.space ? { space: a.space } : {}), ...to }, !wantsFocus(ctx, a));
+        return layoutResult(ctx, c, `moved tab ${tab.id} to pane ${c.result.pane ?? ""} in space ${c.result.space ?? ""}`);
       },
     }),
     verb("tab.close", {
-      run: (ctx, a) => {
-        const { tab } = tabArg(L.state(), ctx, a, "tab");
+      rows: { "tab.close --thread active": { when: (ctx) => Boolean(ctx?.activeThreadId) } },
+      confirmIf: (ctx, a) => {
+        try {
+          return closing(world, ctx, a).ending > 0;
+        } catch {
+          return false;
+        }
+      },
+      confirm: (ctx, a) => {
+        try {
+          const { tabs, ending } = closing(world, ctx, a);
+          if (ending === 0) return "";
+          return `Close ${plural(tabs.length, a.others === "true" ? "other tab" : "tab")}? ${plural(ending, "terminal")} ${ending === 1 ? "ends" : "end"}.`;
+        } catch {
+          return "";
+        }
+      },
+      run: async (ctx, a) => {
         const user = callerIsUser(ctx);
-        const op: Op = tab.kind === "thread" ? { op: "close_thread", thread: tab.thread ?? "", record: user, ...(a.next ? { next: a.next } : {}) } : { op: "close_tab", tab: tab.id, record: user };
-        const c = apply(world, op, !user);
-        let msg = `closed tab ${tab.id}`;
-        const kept = c.result.kept?.length ?? 0;
-        if (kept > 0) msg += `; ${plural(kept, "linked tab")} of its thread remembered`;
-        return layoutResult(ctx, c, msg + nextMessage(c.result));
+        const next = a.next ? { next: a.next } : {};
+        if (a.thread && (a.tab || a.others === "true")) invalid("give tabs or --thread, not both: --thread closes the thread's tab");
+        if (a.thread) {
+          if (!world.threads.has(a.thread)) notFound(`thread ${a.thread}`);
+          const c = apply(world, { op: "close_thread", thread: a.thread, record: user, ...next }, !user);
+          return layoutResult(ctx, c, `closed thread ${a.thread}'s tab${remembered(c.result, "")}`);
+        }
+        if (a.others === "true") {
+          const { pane, tab } = keptTab(L.state(), ctx, a);
+          const c = apply(world, { op: "close_other_tabs", tab: tab.id, record: user }, !user);
+          const n = c.result.closed?.length ?? 0;
+          return layoutResult(ctx, c, n === 0 ? `pane ${pane.id} has no other tabs` : `closed ${plural(n, "other tab")} in pane ${pane.id}${remembered(c.result, "")}`);
+        }
+        const said: InvokeOut[] = [];
+        for (const { tab } of namedTabs(L.state(), ctx, a)) {
+          // One that went with the thread before it is not closed twice.
+          if (said.length > 0 && !findTab(L.state(), tab.id)) continue;
+          const op: Op = tab.kind === "thread" ? { op: "close_thread", thread: tab.thread ?? "", record: user, ...next } : { op: "close_tab", tab: tab.id, record: user };
+          const c = apply(world, op, !user);
+          said.push(await layoutResult(ctx, c, `closed tab ${tab.id}${remembered(c.result, " of its thread")}`));
+        }
+        return { message: said.map((r) => r.message).join("\n"), resultJson: said.at(-1)?.resultJson ?? "" };
       },
     }),
     verb("tab.reopen", {
@@ -870,60 +904,12 @@ function tabCommands(world: World): CommandEntry[] {
         return layoutResult(ctx, c, `reopened tab ${r.tab} in pane ${r.pane ?? ""}`);
       },
     }),
-    verb("tab.close-others", {
-      confirmIf: (ctx, a) => {
-        try {
-          return closingOthers(world, ctx, a).ending > 0;
-        } catch {
-          return false;
-        }
-      },
-      confirm: (ctx, a) => {
-        try {
-          const { others, ending } = closingOthers(world, ctx, a);
-          if (ending === 0) return "";
-          return `Close ${plural(others.length, "other tab")}? ${plural(ending, "terminal")} ${ending === 1 ? "ends" : "end"}.`;
-        } catch {
-          return "";
-        }
-      },
-      run: (ctx, a) => {
-        const { pane, tab } = tabArg(L.state(), ctx, a, "tab");
-        const user = callerIsUser(ctx);
-        const c = apply(world, { op: "close_other_tabs", tab: tab.id, record: user }, !user);
-        const n = c.result.closed?.length ?? 0;
-        if (n === 0) return layoutResult(ctx, c, `pane ${pane.id} has no other tabs`);
-        let msg = `closed ${plural(n, "other tab")} in pane ${pane.id}`;
-        const kept = c.result.kept?.length ?? 0;
-        if (kept > 0) msg += `; ${plural(kept, "linked tab")} remembered`;
-        return layoutResult(ctx, c, msg);
-      },
-    }),
-    verb("tab.keep", {
-      run: (ctx, a) => {
-        const { tab } = tabArg(L.state(), ctx, a, "tab");
-        const c = apply(world, { op: "keep_tab", tab: tab.id }, !callerIsUser(ctx));
-        return layoutResult(ctx, c, tab.preview ? `kept tab ${tab.id}` : `tab ${tab.id} is no preview: nothing to keep`);
-      },
-    }),
     verb("tab.rename", {
       run: (ctx, a) => {
         if (a.auto === "true" && a.name) invalid("give a name or --auto, not both");
         return renameTab(ctx, a, a.name ?? "", a.auto === "true");
       },
     }),
-    verb("tab.auto-name", { run: (ctx, a) => renameTab(ctx, a, "", true) }),
-    verb("tab.closes-with-thread", {
-      run: (ctx, a) => {
-        const { tab } = tabArg(L.state(), ctx, a, "tab");
-        // Toggle: off now means on next.
-        const on = a.on !== undefined ? a.on === "true" : Boolean(tab.stays);
-        const c = apply(world, { op: "set_closes_with_thread", tab: tab.id, on }, !callerIsUser(ctx));
-        return layoutResult(ctx, c, on ? `tab ${tab.id} now closes with its thread` : `tab ${tab.id} now stays open when its thread closes`);
-      },
-    }),
-    step("tab.next", 1),
-    step("tab.previous", -1),
   ];
 }
 
@@ -1687,7 +1673,7 @@ function viewCommands(world: World): CommandEntry[] {
   const findInThread = (ctx: Ctx) => !ctx?.activeView || (ctx.activeView === "thread" && Boolean(ctx.activeThreadId));
   return [
     verb("view.usage", { run: (ctx, a) => showPage(ctx, a, "usage") }),
-    verb("view.help", { run: (ctx, a) => showPage(ctx, a, "help") }),
+    verb("help.open", { run: (ctx, a) => showPage(ctx, a, "help", a.page ? { page: a.page } : undefined) }),
     verb("view.settings", {
       run: (ctx, a) => {
         const page = a.page ?? "";

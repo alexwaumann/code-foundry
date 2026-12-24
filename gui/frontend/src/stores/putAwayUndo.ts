@@ -210,7 +210,7 @@ export function dismissUndo(): boolean {
 /** A thread command on ids (`id` for one, `ids` for several), quiet: what it undoes shows. */
 async function onIds(name: string, args: Record<string, string>, ids: readonly string[]): Promise<readonly string[]> {
   const first = ids[0] ?? "";
-  const all = ids.length > 1 ? { ...args, ids: ids.join(",") } : { ...args, id: first };
+  const all: Record<string, string> = ids.length > 1 ? { ...args, ids: ids.join(",") } : { ...args, id: first };
   const res = await runCommandForResult(name, all, { ctx: threadContext(first), quiet: true, undo: true });
   return res ? res.batch?.done ?? ids : [];
 }

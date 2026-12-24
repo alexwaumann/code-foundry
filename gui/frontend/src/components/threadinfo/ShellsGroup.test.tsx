@@ -40,7 +40,7 @@ const buttonOf = (el: HTMLElement, id: string) => {
   if (!b) throw new Error(id);
   return b;
 };
-const opened = () => invocationsOf("view.open.url").map((i) => i.args.url);
+const opened = () => invocationsOf("url.open").map((i) => i.args.url);
 /** The terminals a click asked the daemon to show (terminal.open). */
 const shown = () => invocationsOf("terminal.open").map((i) => i.args.id);
 const setRun = (id: string, o: { running?: boolean; ports?: number[] }) => {

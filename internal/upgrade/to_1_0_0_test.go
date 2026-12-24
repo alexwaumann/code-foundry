@@ -1,9 +1,20 @@
 package upgrade
 
 import (
+	"slices"
 	"strings"
 	"testing"
 )
+
+// step100 is the step of to100 with this name.
+func step100(t *testing.T, name string) Step {
+	t.Helper()
+	i := slices.IndexFunc(to100, func(s Step) bool { return s.Name == name })
+	if i < 0 {
+		t.Fatalf("to100 has no step %s", name)
+	}
+	return to100[i]
+}
 
 func TestDefaultModel(t *testing.T) {
 	const sonnet = `default_model = "claude-sonnet-5-5[1m]"`
@@ -44,7 +55,7 @@ func TestDefaultModel(t *testing.T) {
 			}
 			// The second start is that of a daemon killed before it recorded the step.
 			for range 2 {
-				if err := h.start(to100...); err != nil {
+				if err := h.start(step100(t, "default-model")); err != nil {
 					t.Fatal(err)
 				}
 				if got := h.read("settings.toml"); got != want {
@@ -65,7 +76,7 @@ func TestDefaultModel(t *testing.T) {
 		h := oldHome(t)
 		for range 2 {
 			h.write("settings.toml", before+sonnet)
-			if err := h.start(to100...); err != nil {
+			if err := h.start(step100(t, "default-model")); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -78,7 +89,7 @@ func TestDefaultModel(t *testing.T) {
 	t.Run("a file that does not parse", func(t *testing.T) {
 		h := oldHome(t)
 		h.write("settings.toml", "[threads\n")
-		if err := h.start(to100...); err != nil {
+		if err := h.start(step100(t, "default-model")); err != nil {
 			t.Fatal(err)
 		}
 		if h.read("settings.toml") != "[threads\n" || h.read("upgrades/done") != "" || !strings.Contains(h.log.String(), "level=ERROR") {

@@ -28,7 +28,7 @@ import (
 //   - From inside a thread a verb never moves the user's focus unless --focus is given: the
 //     op runs with KeepFocus, so a tab it opens or moves becomes active in its own pane and
 //     waits behind the focused tab in the focused pane. A verb whose only effect is to move
-//     the focus (space.switch, pane.focus) is refused without --focus.
+//     the focus (space.focus, pane.focus) is refused without --focus.
 
 // layoutCategory is the palette group and the guide topic (`code-foundry guide layout`).
 const layoutCategory = "Layout"
@@ -199,6 +199,10 @@ func (l layout) tab(st *core.State, uctx Context, a Args, arg string) (*core.Spa
 		}
 		return nil, nil, nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("no tab has the focus"))
 	}
+	return tabByID(st, id)
+}
+
+func tabByID(st *core.State, id string) (*core.Space, *core.Node, *core.Tab, error) {
 	sp, p, tb := st.FindTab(id)
 	if tb == nil {
 		// Opened by a thread that is not on screen: its tab as any other, in no pane yet.
@@ -305,12 +309,12 @@ func (l layout) resolveSpace(_ context.Context, arg, ref string) (string, error)
 			return "", InvalidArg(arg, "%q names %d spaces (%s); pass an id", ref, len(ids), strings.Join(ids, ", "))
 		}
 	}
-	return "", connect.NewError(connect.CodeNotFound, fmt.Errorf("no space %q (code-foundry space list)", ref))
+	return "", connect.NewError(connect.CodeNotFound, fmt.Errorf("no space %q (`code-foundry layout get` lists them)", ref))
 }
 
 // RegisterLayout registers the layout commands: layout.get, space.*, pane.*, tab.*,
-// thread.open, thread.close, thread.space.move, composer.new and composer.draft.*, and the
-// tab, pane, split, space and draft id kinds they take.
+// thread.open, thread.space.move, composer.new and composer.draft.*, and the tab, pane, split,
+// space and draft id kinds they take.
 func RegisterLayout(r *Registry, d LayoutDeps) error {
 	l := layout{store: d.Layout, thread: d.Thread, settings: d.Settings}
 	r.SetIDLister(TabID, l.ids(func(st *core.State, add func(string)) {
@@ -334,10 +338,16 @@ func RegisterLayout(r *Registry, d LayoutDeps) error {
 			}
 		})
 	}))
-	r.SetIDLister(SplitID, l.ids(func(st *core.State, add func(string)) {
+	r.SetIDLister(PaneOrSplitID, l.ids(func(st *core.State, add func(string)) {
+		eachNode(st, func(n *core.Node) { add(n.ID) })
+	}))
+	r.SetIDLister(TabOrPaneID, l.ids(func(st *core.State, add func(string)) {
 		eachNode(st, func(n *core.Node) {
-			if !n.IsPane() {
+			if n.IsPane() {
 				add(n.ID)
+			}
+			for _, tb := range n.Tabs {
+				add(tb.ID)
 			}
 		})
 	}))
@@ -350,90 +360,26 @@ func RegisterLayout(r *Registry, d LayoutDeps) error {
 	}))
 	r.SetRefResolver(SpaceID, l.resolveSpace)
 	var errs []error
-	for _, c := range slices.Concat(l.readCommands(), l.spaceCommands(), l.paneCommands(), l.tabCommands(), l.threadCommands(), l.composerCommands(), []Command{l.threadInfoCommand(), l.paneCollapseCommand(), l.threadsOpenAsCommand()}) {
+	for _, c := range slices.Concat([]Command{l.getCommand()}, l.spaceCommands(), l.paneCommands(), l.tabCommands(), l.threadCommands(), l.composerCommands(), []Command{l.threadInfoCommand(), l.paneCollapseCommand(), l.threadsOpenAsCommand()}) {
 		errs = append(errs, r.Register(c))
 	}
 	return errors.Join(errs...)
 }
 
-// readCommands are layout.get, space.list and tab.list.
-func (l layout) readCommands() []Command {
-	return []Command{
-		{
-			Name: "layout.get", Title: "Show Layout", Category: layoutCategory,
-			JSON: reflect.TypeFor[LayoutView](),
-			Description: "Print the layout: each space, its pane tree as an indented outline with split, pane and tab ids, " +
-				"each tab's kind and thread, the active tab of each pane (*) and the focused pane. --json prints the whole layout.",
-			Args:     []ArgSpec{spaceArg("Only this space")},
-			ReadOnly: true, NoPalette: true, NoKeybinding: true,
-			Run: l.show,
+// getCommand is layout.get.
+func (l layout) getCommand() Command {
+	return Command{
+		Name: "layout.get", Title: "Show Layout", Category: layoutCategory,
+		JSON: reflect.TypeFor[LayoutView](),
+		Description: "Print the layout: each space, its pane tree as an indented outline with split, pane and tab ids, " +
+			"each tab's kind and thread, the active tab of each pane (*) and the focused pane. With --thread, only that " +
+			"thread's tab and its linked tabs, and where they are. --json prints the whole layout.",
+		Args: []ArgSpec{
+			spaceArg("Only this space"),
+			{Name: "thread", Type: String, ID: ThreadID, Description: "Only this thread's tab and its linked tabs" + IDHelp},
 		},
-		{
-			Name: "space.list", Title: "List Spaces", Category: layoutCategory,
-			JSON:        reflect.TypeFor[SpaceList](),
-			Description: "List the spaces in order, with their ids, the current one marked, and how many panes and tabs each has.",
-			ReadOnly:    true, NoPalette: true, NoKeybinding: true,
-			Run: func(_ context.Context, _ Context, _ Args) (Result, error) {
-				snap, err := l.state()
-				if err != nil {
-					return Result{}, err
-				}
-				st := snap.State
-				rows := []SpaceSummary{}
-				var b strings.Builder
-				for i, sp := range st.Spaces {
-					r := SpaceSummary{ID: sp.ID, Name: sp.Name, Current: sp.ID == st.CurrentSpace, Default: sp.ID == st.DefaultSpace}
-					for _, p := range core.Panes(sp.Root) {
-						r.Panes++
-						r.Tabs += len(p.Tabs)
-					}
-					rows = append(rows, r)
-					mark := " "
-					if r.Current {
-						mark = "*"
-					}
-					fmt.Fprintf(&b, "%s %d. %s  %s  %s, %s\n", mark, i+1, sp.ID, sp.Name, plural(r.Panes, "pane"), plural(r.Tabs, "tab"))
-				}
-				return Result{Message: strings.TrimRight(b.String(), "\n"), JSON: SpaceList{Items: rows}}, nil
-			},
-		},
-		{
-			Name: "tab.list", Title: "List Tabs", Category: layoutCategory,
-			JSON:        reflect.TypeFor[TabList](),
-			Description: "List the open tabs in layout order with their space, pane, kind and thread.",
-			Args: []ArgSpec{
-				spaceArg("Only this space"),
-				{Name: "thread", Type: String, ID: ThreadID, Description: "Only this thread's tab and its linked tabs" + IDHelp},
-			},
-			ReadOnly: true, NoPalette: true, NoKeybinding: true,
-			Run: func(_ context.Context, uctx Context, a Args) (Result, error) {
-				snap, err := l.state()
-				if err != nil {
-					return Result{}, err
-				}
-				st := layoutFor(uctx, snap.State) // command_lines.go
-				rows := []TabSummary{}
-				var b strings.Builder
-				for _, sp := range st.Spaces {
-					if s := a.String("space"); s != "" && s != sp.ID {
-						continue
-					}
-					for _, p := range core.Panes(sp.Root) {
-						for _, tb := range p.Tabs {
-							if th := a.String("thread"); th != "" && tb.Thread != th {
-								continue
-							}
-							rows = append(rows, tabSummary(sp.ID, p, tb))
-							fmt.Fprintf(&b, "%s  %s  %s  %s\n", tb.ID, sp.ID, p.ID, tabWords(tb, nil))
-						}
-					}
-				}
-				if len(rows) == 0 {
-					return Result{Message: "no tabs", JSON: TabList{Items: rows}}, nil
-				}
-				return Result{Message: strings.TrimRight(b.String(), "\n"), JSON: TabList{Items: rows}}, nil
-			},
-		},
+		ReadOnly: true, NoPalette: true, NoKeybinding: true,
+		Run: l.show,
 	}
 }
 
@@ -507,26 +453,6 @@ type LayoutThread struct {
 	Snoozed   bool `json:"snoozed,omitempty"`
 }
 
-// SpaceList is space.list's --json.
-type SpaceList struct {
-	Items []SpaceSummary `json:"items" doc:"Every space, in the order of the top bar."`
-}
-
-// TabList is tab.list's --json.
-type TabList struct {
-	Items []TabSummary `json:"items" doc:"In layout order: by space, pane and place in the strip."`
-}
-
-// SpaceSummary is a space as space.list has it.
-type SpaceSummary struct {
-	ID      string `json:"id"`
-	Name    string `json:"name"`
-	Current bool   `json:"current" doc:"The window shows it."`
-	Default bool   `json:"default" doc:"Threads with no space of their own live in it."`
-	Panes   int    `json:"panes"`
-	Tabs    int    `json:"tabs"`
-}
-
 // TabSummary is a tab.
 type TabSummary struct {
 	ID      string `json:"id"`
@@ -591,10 +517,16 @@ func (l layout) show(ctx context.Context, uctx Context, a Args) (Result, error) 
 	vp := l.store.Viewport()
 	view := LayoutView{Revision: int64(snap.Rev), Width: vp.Width, Height: vp.Height, CurrentSpaceID: st.CurrentSpace, DefaultSpaceID: st.DefaultSpace,
 		Spaces: []LayoutSpace{}, Threads: []LayoutThread{}}
-	only := a.String("space")
+	only, thread := a.String("space"), a.String("thread")
 	var spaces []*core.Space
 	for _, sp := range st.Spaces {
-		if only == "" || sp.ID == only {
+		if only != "" && sp.ID != only {
+			continue
+		}
+		if thread != "" {
+			sp = withTabsOf(sp, thread)
+		}
+		if thread == "" || slices.ContainsFunc(core.Panes(sp.Root), func(p *core.Node) bool { return len(p.Tabs) > 0 }) {
 			spaces = append(spaces, sp)
 			space := LayoutSpace{ID: sp.ID, Name: sp.Name, Root: layoutNode(sp.ID, sp.Root), FocusedPaneID: sp.Focus, Drafts: []LayoutDraft{}}
 			for _, d := range sp.Drafts {
@@ -605,7 +537,7 @@ func (l layout) show(ctx context.Context, uctx Context, a Args) (Result, error) 
 	}
 	threads := maps.Collect(func(yield func(string, *core.ThreadState) bool) {
 		for id, ts := range st.Threads {
-			if (only == "" || ts.Space == only) && !yield(id, ts) {
+			if (only == "" || ts.Space == only) && (thread == "" || id == thread) && !yield(id, ts) {
 				return
 			}
 		}
@@ -634,8 +566,31 @@ func (l layout) show(ctx context.Context, uctx Context, a Args) (Result, error) 
 		}
 		writeNode(&b, sp, sp.Root, 1, names)
 	}
+	if thread != "" && len(spaces) == 0 {
+		fmt.Fprintf(&b, "thread %s has no tab open\n", thread)
+	}
 	writeThreads(&b, threads, st.DefaultSpace, names)
 	return Result{Message: strings.TrimRight(b.String(), "\n"), JSON: view}, nil
+}
+
+// withTabsOf is sp with only the tabs of thread in its panes: its own and its linked ones.
+func withTabsOf(sp *core.Space, thread string) *core.Space {
+	var only func(n *core.Node) *core.Node
+	only = func(n *core.Node) *core.Node {
+		if n == nil {
+			return nil
+		}
+		out := *n
+		out.Kids = make([]*core.Node, len(n.Kids))
+		for i, k := range n.Kids {
+			out.Kids[i] = only(k)
+		}
+		out.Tabs = slices.DeleteFunc(slices.Clone(n.Tabs), func(tb *core.Tab) bool { return tb.Thread != thread })
+		return &out
+	}
+	out := *sp
+	out.Root = only(sp.Root)
+	return &out
 }
 
 // writeNode writes n and what is under it, indented by depth.

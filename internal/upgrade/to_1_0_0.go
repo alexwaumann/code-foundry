@@ -21,6 +21,37 @@ var to100 = []Step{
 		Does: "Threads start on Opus 5.5 where the settings still name an older default",
 		Run:  defaultModel,
 	},
+	// One step for each area of the 1.0.0 names, with that area's table, so that a home that ran
+	// an earlier area's step on a tip build still gets the next area's.
+	{
+		To: "1.0.0", Name: "keys-window",
+		Does: "Keys you changed for the window's commands (pane, tab, help) follow them to their new names",
+		Run:  renameKeys(keysWindow),
+	},
+}
+
+// keysWindow are the commands of the area "Window" (space, pane, tab, layout, help, url) that
+// 1.0.0 renamed and a key could run, and the call that a key runs now: the call of a row where
+// internal/command's renamed has a <placeholder> for a person to fill in. Those that no key could
+// run (space.list, space.switch, tab.list, view.open.url) are left out. The next area writes its
+// own table like it, from its lines of renamed and its rows, adds a step "keys-<area>" above, and
+// names the table in TestKeyTablesAreCommandsNames.
+var keysWindow = map[string]string{
+	"pane.focus.down":  "pane.focus down",
+	"pane.focus.left":  "pane.focus left",
+	"pane.focus.right": "pane.focus right",
+	"pane.focus.up":    "pane.focus up",
+	"pane.move.down":   "pane.move down",
+	"pane.move.left":   "pane.move left",
+	"pane.move.right":  "pane.move right",
+	"pane.move.up":     "pane.move up",
+	"pane.split":       "tab.move --edge right",
+	"tab.auto-name":    "tab.rename --auto",
+	"tab.close-others": "tab.close --others",
+	"tab.next":         "tab.focus next",
+	"tab.previous":     "tab.focus previous",
+	"thread.close":     "tab.close --thread active",
+	"view.help":        "help.open",
 }
 
 // defaultModel takes the default model of new threads out of a settings file that still has an

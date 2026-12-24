@@ -42,8 +42,11 @@ func newFinder(old map[string]string, current []string) *finder {
 var (
 	// dotted is a name as the registry has it, or the beginning of one that code goes on with.
 	dotted = regexp.MustCompile(`[a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)+\.?`)
-	// typed is a command line: what follows the program's name.
-	typed = regexp.MustCompile(`code-foundry"?((?: +[a-z][a-z0-9-]*)+)`)
+	// typed is a command line: what follows the program's name, or a backtick where a text leaves
+	// the program's name out.
+	typed = regexp.MustCompile("(?:`?code-foundry\"? +|`)([a-z][a-z0-9-]*(?: +[a-z][a-z0-9-]*)+)")
+	// now is the new call in what the daemon says of an old one.
+	now = regexp.MustCompile("is now `([^` ]+)([^`]*)`")
 	// flag is an argument of a command line.
 	flag = regexp.MustCompile(`--[a-z][a-z0-9-]*`)
 )
@@ -63,7 +66,7 @@ func (f *finder) find(name, text string) []string {
 		say := func(why string) {
 			if !told[why] {
 				told[why] = true
-				out = append(out, fmt.Sprintf("%s:%d: %s; write the new one, because the old name is no command any more", name, n, why))
+				out = append(out, fmt.Sprintf("%s:%d: %s; write the call of now, or take this out: the old name is no command any more", name, n, why))
 			}
 		}
 		comment := commentAt(line)
@@ -80,7 +83,11 @@ func (f *finder) find(name, text string) []string {
 		for _, at := range typed.FindAllStringSubmatchIndex(line, -1) {
 			words := strings.Fields(line[at[2]:at[3]])
 			for i := len(words); i > 0; i-- {
-				if cmd := strings.Join(words[:i], "."); f.name(cmd, line[at[3]:], say) {
+				// `pane focus left` is typed as it was, whichever part of it is the name.
+				if new := now.FindStringSubmatch(f.old[strings.Join(words[:i], ".")]); new != nil && strings.HasPrefix(strings.ReplaceAll(new[1], ".", " ")+new[2], strings.Join(words[:i], " ")) {
+					break
+				}
+				if f.name(strings.Join(words[:i], "."), line[at[3]:], say) {
 					break
 				}
 			}

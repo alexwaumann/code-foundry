@@ -47,10 +47,10 @@ var noPalette = []string{
 	"thread.reseed", "thread.respond", "thread.send", "thread.setup.cancel", "thread.setup.discard", "thread.setup.retry", "thread.shell.stop", "thread.snooze.events", "thread.subscribe", "thread.subscriptions",
 	"thread.unsubscribe", "thread.wait", "thread.workspace", "ui.focus.project",
 	"ui.notify", "ui.palette.open", "ui.presence", "thread.usage",
-	"view.visual", "view.open.diff", "view.open.file", "view.open.gallery", "view.open.pr", "view.open.url",
+	"view.visual", "view.open.diff", "view.open.file", "view.open.gallery", "view.open.pr", "url.open",
 	"workspace.add-project", "workspace.list", "workspace.remove", "workspace.remove-project",
 	"workspace.open.editor", "workspace.set-primary", "editor.list",
-	"layout.get", "layout.threads-open-as.preview", "pane.focus", "pane.move", "pane.resize", "space.list", "space.move", "tab.closes-with-thread", "tab.focus", "tab.keep", "tab.list", "tab.move", "thread.open",
+	"layout.get", "layout.threads-open-as.preview", "pane.focus", "pane.move", "pane.resize", "space.move", "tab.focus", "tab.move", "help.open shortcuts", "thread.open",
 	"composer.draft.clear", "composer.draft.discard", "composer.draft.label", "composer.draft.open", "composer.draft.start", "composer.new",
 }
 
@@ -60,8 +60,10 @@ func TestNoPaletteCommandsAreTheList(t *testing.T) {
 	f := newFixture(t)
 	var got []string
 	for _, l := range f.reg.Declared() {
-		if l.NoPalette {
-			got = append(got, l.Name)
+		for _, c := range l.Calls {
+			if c.NoPalette {
+				got = append(got, c.Call)
+			}
 		}
 	}
 	slices.Sort(got)

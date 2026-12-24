@@ -180,7 +180,6 @@ func TestThreadLifecycleCommands(t *testing.T) {
 			wantReqs: []any{command.CreateThreadParams{WorktreePath: "/wt", Model: "claude-opus-5-5[1m]", PermissionMode: auto}}, wantIntent: focusIntent("s1")},
 		{name: "new model outside the registry", cmd: "thread.new", args: map[string]string{"worktree": "/wt", "model": "claude-opus-5-5"}, wantErr: command.ErrInvalidArgs},
 		// Gone: a message starts a thread, the daemon stops idle ones.
-		{name: "no close", cmd: "thread.close", args: map[string]string{"id": "s5"}, wantErr: command.ErrUnknownCommand},
 		{name: "no reconnect", cmd: "thread.reconnect", args: map[string]string{"id": "s5"}, current: disconnected, wantErr: command.ErrUnknownCommand},
 		{name: "rename", cmd: "thread.rename", ctx: command.Context{ActiveThreadID: "s5"}, args: map[string]string{"name": "new"},
 			wantMsg: "renamed thread new (s5)", wantReqs: []any{commandtest.RenameThread{ID: "s5", Name: "new"}}},

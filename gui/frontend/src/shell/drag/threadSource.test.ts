@@ -95,8 +95,8 @@ describe("what an Archived or Snoozed row's drop runs", () => {
   });
 
   it("an archived thread whose tab is open here moves that tab, as an active row's does", () => {
-    expect(rowDrop(row("s-here", true), { kind: "edge", pane: "p-1", edge: "left" })).toEqual({ space: "", commands: [{ name: "tab.move", args: { tab: "t-here", split: "p-1", edge: "left" } }] });
-    expect(rowDrop(row("s-live"), { kind: "edge", pane: "p-1", edge: "left" })).toEqual({ space: "", commands: [{ name: "tab.move", args: { tab: "t-live", split: "p-1", edge: "left" } }] });
+    expect(rowDrop(row("s-here", true), { kind: "edge", pane: "p-1", edge: "left" })).toEqual({ space: "", commands: [{ name: "tab.move", args: { tab: "t-here", beside: "p-1", edge: "left" } }] });
+    expect(rowDrop(row("s-live"), { kind: "edge", pane: "p-1", edge: "left" })).toEqual({ space: "", commands: [{ name: "tab.move", args: { tab: "t-live", beside: "p-1", edge: "left" } }] });
   });
 
   it("an archived thread open in another space does not drop in this grid", () => {

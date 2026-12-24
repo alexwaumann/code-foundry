@@ -14,7 +14,7 @@ const commands = [
   cmd("pr.refresh", "Refresh Pull Request", "Pull Request"),
   cmd("pr.fix", "Fix Pull Request Findings", "Pull Request"),
   cmd("settings.file", "Settings File Path", "Settings"),
-  cmd("view.help", "Keyboard Shortcuts and Help", "View", ["cmd+/"]),
+  cmd("help.open", "Keyboard Shortcuts and Help", "View", ["cmd+/"]),
   cmd("view.settings", "Settings", "View", ["cmd+,"]),
   cmd("view.panel.expand", "Expand Side Panel", "View"),
   cmd("view.panel.toggle", "Toggle Side Panel", "View", ["cmd+b"]),
@@ -23,7 +23,7 @@ const commands = [
 
 describe("rankCommands", () => {
   it.each([
-    ["help", "view.help"],
+    ["help", "help.open"],
     ["split", "view.panel.split"],
     ["settings", "view.settings"],
     ["relaunch", "app.relaunch"],

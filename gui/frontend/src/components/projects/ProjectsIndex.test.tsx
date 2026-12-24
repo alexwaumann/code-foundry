@@ -168,12 +168,12 @@ describe("the index's project rows", () => {
     // Failing checks open the first failed check's page, and the row stays put.
     fireEvent.click(inRow(cell("repo-cf"), "index-checks") as HTMLElement);
     await settle();
-    expect(lastInvocation("view.open.url")?.args).toEqual({ url: "https://ci.example.com/job/code-foundry/main/812/" });
+    expect(lastInvocation("url.open")?.args).toEqual({ url: "https://ci.example.com/job/code-foundry/main/812/" });
     expect(page().getAttribute("data-page")).toBe("index");
     // Passing checks open nothing: a click there opens the project's page like the rest of the row.
     fireEvent.click(inRow(cell("repo-gp"), "index-checks") as HTMLElement);
     expect(page().getAttribute("data-project")).toBe("repo-gp");
-    expect(invocationsOf("view.open.url")).toHaveLength(1);
+    expect(invocationsOf("url.open")).toHaveLength(1);
   });
 
   it("worktrees to tidy: the pill counts the cleanable ones", async () => {

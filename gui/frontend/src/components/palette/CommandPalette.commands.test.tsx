@@ -205,9 +205,14 @@ describe("arg prompts", () => {
 describe("commands that need something to act on", () => {
   const optional = (name: string, o: Partial<ArgSpecView> = {}) => arg(name, { required: false, ...o });
   const LAYOUT = [
-    cmd("space.switch", "Switch Space", { category: "Layout", args: [optional("space"), optional("index", { type: "int" }), optional("focus", { type: "bool" })] }),
+    cmd("space.focus", "Switch Space", { category: "Layout", args: [optional("space"), optional("index", { type: "int" }), optional("focus", { type: "bool" })] }),
     cmd("space.remove", "Remove Space", { category: "Layout", args: [optional("space"), optional("to"), optional("archive", { type: "bool" })] }),
-    cmd("pane.split", "Split Pane", { category: "Layout", args: [optional("pane"), optional("edge", { type: "enum", enumValues: ["left", "right", "top", "bottom"], defaultValue: "right" })] }),
+    {
+      ...cmd("tab.move", "Split Pane", { category: "Layout", args: [optional("tab"), optional("edge", { type: "enum", enumValues: ["left", "right", "top", "bottom"] })] }),
+      call: "tab.move --edge right",
+      given: { edge: "right" },
+      asks: ["edge"],
+    },
     cmd("theme.delete", "Delete Theme", { category: "Appearance", args: [optional("theme"), optional("file")] }),
   ];
   const ocean = () => {
@@ -234,7 +239,7 @@ describe("commands that need something to act on", () => {
   it("Switch Space asks which space: the others by name with their bar place; typing filters; Enter sends the space's id", async () => {
     await seedLayout(threeSpaces());
     await openPalette();
-    expect(row("space.switch")?.querySelector('[aria-label="asks for input"]')).not.toBeNull();
+    expect(row("space.focus")?.querySelector('[aria-label="asks for input"]')).not.toBeNull();
     await type("switch space");
     await enter();
     expect(palette()?.dataset.mode).toBe("args");
@@ -245,36 +250,36 @@ describe("commands that need something to act on", () => {
     fireEvent.keyDown(input(), { key: "ArrowDown" });
     await enter();
     expect(palette()).toBeNull();
-    expect(invocationsOf("space.switch").map((i) => i.args)).toEqual([{ space: "sp-c" }]);
+    expect(invocationsOf("space.focus").map((i) => i.args)).toEqual([{ space: "sp-c" }]);
   });
 
   it("with one space, neither Switch Space nor Remove Space is listed; with more, Remove Space is", async () => {
     await seedLayout(layoutOf([space(pane("p-1", [tab("t-0", "projects"), tab("t-1", "prs")]), "p-1")]));
     await openPalette();
-    expect(row("space.switch")).toBeNull();
+    expect(row("space.focus")).toBeNull();
     expect(row("space.remove")).toBeNull();
-    expect(row("pane.split")).not.toBeNull();
+    expect(row("tab.move --edge right")).not.toBeNull();
     act(() => {
       useUiStore.getState().closePalette();
     });
     await settle();
     await seedLayout(threeSpaces(2));
     await openPalette();
-    expect(row("space.switch")).not.toBeNull();
+    expect(row("space.focus")).not.toBeNull();
     expect(row("space.remove")).not.toBeNull();
   });
 
   it("Split Pane only when the focused pane has a tab to split off", async () => {
     await seedLayout(threeSpaces(1));
     await openPalette();
-    expect(row("pane.split")).toBeNull();
+    expect(row("tab.move --edge right")).toBeNull();
     act(() => {
       useUiStore.getState().closePalette();
     });
     await settle();
     await seedLayout(threeSpaces(2));
     await openPalette();
-    expect(row("pane.split")).not.toBeNull();
+    expect(row("tab.move --edge right")).not.toBeNull();
   });
 
   it("Delete Theme asks which of the user's themes and sends its id; not listed with none", async () => {

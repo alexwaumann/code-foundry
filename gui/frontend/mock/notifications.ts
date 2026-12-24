@@ -883,7 +883,7 @@ export class MockNotifications {
       case "start":
         return a.projectId ? ["thread.new", { prompt: a.arg, project: a.projectId }] : ["thread.new", { prompt: a.arg, "no-project": "true" }];
       case "open":
-        return ["view.open.url", { url: a.arg }];
+        return ["url.open", { url: a.arg }];
       case "command":
         return VERB_SOURCES.includes(n.source) ? [a.arg, { ...a.args }] : [`plugin.${n.source}.${a.arg}`, { ...a.args }];
     }

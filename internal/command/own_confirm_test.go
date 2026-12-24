@@ -23,7 +23,7 @@ var asksAlways = []string{
 // call by the user of what everybody else is refused).
 var asksWhen = []string{
 	"file.export", "plugin.act", "plugin.dev", "plugin.enable", "plugin.install", "plugin.secrets.delete",
-	"pr.auto-merge", "pr.close", "pr.merge", "space.remove", "tab.close-others", "theme.delete", "thread.archive",
+	"pr.auto-merge", "pr.close", "pr.merge", "space.remove", "tab.close", "theme.delete", "thread.archive",
 	"thread.project.remove", "thread.remove", "thread.restart", "thread.stop-waiting",
 }
 

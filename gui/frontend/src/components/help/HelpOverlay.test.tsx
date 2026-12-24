@@ -25,7 +25,7 @@ const tab = () => useViewsStore.getState().helpTab;
 
 describe("help tab", () => {
   it.each([
-    ["view.help (cmd+/) opens on the guide", () => { toggleHelp(); }, "guide"],
+    ["help.open (cmd+/) opens on the guide", () => { toggleHelp(); }, "guide"],
     ["a ShowView intent opens on the guide", () => showView("help"), "guide"],
     ["openHelp defaults to the guide", () => { openHelp(); }, "guide"],
     ["openHelp on a tab opens on it (the shortcuts)", () => { openHelp("shortcuts"); }, "shortcuts"],
@@ -37,7 +37,7 @@ describe("help tab", () => {
     expect(tab()).toBe(want);
   });
 
-  it("view.help closes the overlay when it shows, and reopens on the guide", () => {
+  it("help.open closes the overlay when it shows, and reopens on the guide", () => {
     openHelp("shortcuts");
     toggleHelp();
     expect(useViewsStore.getState().helpOpen).toBe(false);

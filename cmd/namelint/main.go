@@ -22,17 +22,17 @@ import (
 // kept are the files, and the directories (with a "/" after them), that name old commands on
 // purpose.
 var kept = map[string]string{
-	"internal/command/renamed.go":            "the table itself",
-	"internal/command/all/testdata/":         "the names of 0.x",
-	"gui/frontend/mock/gen/renamed.json":     "generated from the table",
-	"docs/PLUGIN-ACTIONS.md":                 "the list says what each new name replaces",
-	"docs/PLUGIN-INTERNAL.md":                "the list says what each new name replaces",
-	"docs/PLUGIN-VIEWS.md":                   "the decisions that led to the new names",
-	"internal/db/migrations/":                "a merged migration is not edited",
-	"CHANGELOG.md":                           "what was released had the old names",
-	"internal/store/settings/rename.go":      "the keys of 0.x are translated there",
-	"internal/store/settings/rename_test.go": "the keys of 0.x are translated there",
-	"cmd/namelint/":                          "the lint's own examples",
+	"internal/command/renamed.go":        "the table itself",
+	"internal/command/all/testdata/":     "the names of 0.x",
+	"gui/frontend/mock/gen/renamed.json": "generated from the table",
+	"docs/PLUGIN-ACTIONS.md":             "the list says what each new name replaces",
+	"docs/PLUGIN-INTERNAL.md":            "the list says what each new name replaces",
+	"docs/PLUGIN-VIEWS.md":               "the decisions that led to the new names",
+	"internal/db/migrations/":            "a merged migration is not edited",
+	"CHANGELOG.md":                       "what was released had the old names",
+	"internal/upgrade/":                  "a step turns what an earlier version left into what this one reads",
+	"internal/skills/files/code-foundry-pages/reference/earlier-pages.md": "what an earlier page called, beside the call of now",
+	"cmd/namelint/": "the lint's own examples",
 }
 
 func main() {

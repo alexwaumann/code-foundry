@@ -121,10 +121,10 @@ func (l layout) threadCommands() []Command {
 				"archived thread lives in no space: it opens in the current space (or --pane's). The linked tabs it had open " +
 				"when it closed come back (a snoozed thread's when it wakes). From inside a thread it opens without taking the " +
 				"user's focus unless --focus. --preview (the user only, without a place) opens an archived or snoozed thread, " +
-				"or a child (a thread another thread created, while that creator exists), as the space's preview tab, replacing the last one, until tab.keep or a move, a send or its surfaces keep it. " +
+				"or a child (a thread another thread created, while that creator exists), as the space's preview tab, replacing the last one, until the user keeps it, or a move, a send or its surfaces keep it. " +
 				"The setting layout.threads_open_as changes where it opens: under panes a pane shows one thread, and the thread " +
 				"replaces the one in the focused thread pane (else the pane focused last that shows a thread; else it opens in a new " +
-				"pane on the left), which closes as thread.close closes it, its linked tabs switching with it; it opens in a pane of its " +
+				"pane on the left), which closes as tab.close closes it, its linked tabs switching with it; it opens in a pane of its " +
 				"own only with --split, --outer, --beside, or --pane naming a pane without a thread (a new pane on that pane's left). " +
 				"Under single every open replaces the space's one thread pane, and --beside is refused. Under tabs (the default) it opens as a tab as above.",
 			Args: []ArgSpec{
@@ -218,29 +218,6 @@ func (l layout) threadCommands() []Command {
 				res := layoutResult(uctx, c, msg)
 				res.JSON = pageapi.NavigationResult{Existing: c.Result.Existing, Focused: focus}
 				return res, nil
-			},
-		},
-		{
-			Name: "thread.close", Title: "Close Thread Tab", Category: layoutCategory,
-			JSON: reflect.TypeFor[LayoutResult](),
-			Description: "Close a thread's tab from its space, with its linked tabs there; they are remembered and come back " +
-				"when the thread opens again. The thread itself goes on (it is not archived); its terminals keep running.",
-			Args: []ArgSpec{layoutThreadArg(false), nextThreadArg},
-			Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
-				id, err := l.threadID(ctx, uctx, a)
-				if err != nil {
-					return Result{}, err
-				}
-				// A close by the user is recorded for tab.reopen; a model's is not.
-				c, err := l.apply(ctx, &core.CloseThread{Thread: id, Record: uctx.FromUser(), Next: a.String("next")}, !uctx.FromUser())
-				if err != nil {
-					return Result{}, err
-				}
-				msg := fmt.Sprintf("closed thread %s's tab", id)
-				if n := len(c.Result.Kept); n > 0 {
-					msg += fmt.Sprintf("; %s remembered", plural(n, "linked tab"))
-				}
-				return layoutResult(uctx, c, msg), nil
 			},
 		},
 		{

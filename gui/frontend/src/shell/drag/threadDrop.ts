@@ -5,20 +5,22 @@
  * (`--outer`). A thread whose tab is open in the space drags as that tab (ShellDnd), so this only
  * ever opens one.
  */
+import { commandCall, type CommandCall } from "@/api/commandCall";
 import type { DropTarget } from "./targets";
 
-/** thread.open's arguments for a drop of thread on target. */
-export function threadDropArgs(thread: string, target: DropTarget): Record<string, string> {
-  const open = { id: thread, focus: "true" };
+/** The thread.open of a drop of thread on target. */
+export function threadDropCommand(thread: string, target: DropTarget): CommandCall<"thread.open"> {
+  const id = thread;
+  const focus = "true";
   switch (target.kind) {
     case "pane":
-      return { ...open, pane: target.pane };
+      return commandCall("thread.open", { id, focus, pane: target.pane });
     case "strip":
       // The target's index counts the strip without the new tab, as thread.open's does.
-      return { ...open, pane: target.pane, index: String(target.index) };
+      return commandCall("thread.open", { id, focus, pane: target.pane, index: String(target.index) });
     case "edge":
-      return { ...open, split: target.pane, edge: target.edge };
+      return commandCall("thread.open", { id, focus, split: target.pane, edge: target.edge });
     case "outer":
-      return { ...open, outer: target.edge };
+      return commandCall("thread.open", { id, focus, outer: target.edge });
   }
 }

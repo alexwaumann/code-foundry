@@ -7,7 +7,7 @@ const gates: Readonly<Record<string, (s: GateState) => boolean>> = {
   // "The last space stays" (space.remove's refusal).
   "space.remove": (s) => s.spaceOrder.length >= 2,
   // The focused pane needs a tab to split off and one to keep ("has one tab: nothing to split off").
-  "pane.split": (s) => (s.panes[s.spaces[s.currentSpaceId]?.focus ?? ""]?.tabIds.length ?? 0) >= 2,
+  "tab.move --edge right": (s) => (s.panes[s.spaces[s.currentSpaceId]?.focus ?? ""]?.tabIds.length ?? 0) >= 2,
 };
 
 /**

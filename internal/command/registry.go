@@ -239,6 +239,9 @@ func (r *Registry) invoke(ctx context.Context, c Command, uctx Context, raw map[
 	if err := renamedArg(name, c.Args, raw); err != nil {
 		return Result{}, err
 	}
+	if raw, err = activeThread(c.Args, uctx, raw); err != nil {
+		return Result{}, fmt.Errorf("%s: %w", name, err)
+	}
 	args, eff, err := parseArgs(c.Args, raw, uctx)
 	if err != nil {
 		return Result{}, fmt.Errorf("%s: %w", name, err)

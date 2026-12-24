@@ -12,7 +12,8 @@ when they differ, or **new** when nothing does it today.
 
 1. **One name for one action, everywhere**: keys, palette, menus, the CLI, pages, plugins and agents.
 2. **A direction, a default or an off switch is an argument.** Keys and palette rows can carry arguments, so
-   `pane.focus left` and `pane.focus right` keep their own keys.
+   `pane.focus left` and `pane.focus right` keep their own keys. A plugin's manifest declares rows for its commands
+   too, but no default keys: the user binds them.
 3. **A list takes the thing.** `worktree.list` with a worktree gives that one, and an unknown one is an error. A `get`
    beside a `list` exists only where it has more to tell, such as `pr.get`.
 4. **`rename` changes a name, `edit` changes the rest**, one or more fields at once.
@@ -342,7 +343,7 @@ Where things are and what is focused.
 | --- | --- | --- | --- |
 | `pane.focus` | pane or direction | Give a pane the focus (its active tab takes the keyboard). | `pane.focus.left`, `pane.focus.right`, `pane.focus.up`, `pane.focus.down` |
 | `pane.move` | pane, direction or space or into or *place* | Move a pane. With `direction`, trade places with that neighbour. `into` is the pane that gets its tabs. | `pane.move.left`, `pane.move.right`, `pane.move.up`, `pane.move.down` |
-| `pane.resize` | **pane**, **size** | Set the shares of a split's children (layout get prints split ids and their sizes), e.g. |  |
+| `pane.resize` | **pane** or split, **size** | Give a pane its share of the split it is in, the panes beside it sharing the rest as they did; or a split the shares of its children. |  |
 | `pane.collapse` | pane, on | Collapse a pane to a rail, giving its room to the panes beside it, or open it again (default: the focused pane, toggled). |  |
 | `pane.fullscreen` | pane, on | Show one pane over the whole pane area of the window, the top bar and the sidebar staying, or every pane again. |  |
 | `pane.close` | pane | Close a pane and its tabs (default: the focused pane). |  |
@@ -352,16 +353,16 @@ Where things are and what is focused.
 | | Arguments | What it does | Replaces today's |
 | --- | --- | --- | --- |
 | `tab.focus` | tab or step (next / previous), pane | Make a tab active in its pane and give it the focus (switching to its space). | `tab.next`, `tab.previous` |
-| `tab.move` | tab, space, *place* | Move a tab. | `pane.split` |
+| `tab.move` | tab, space, *place* | Move a tab. `pane.split --pane` split off that pane's active tab: here it is the tab's id. The key and the palette row of `pane.split` are `tab.move --edge right`, on the focused tab. | `pane.split` |
 | `tab.rename` | name or auto, tab | Rename a tab (default: the focused tab). | `tab.auto-name` |
 | `tab.close` | tab (several) or thread, others | Close tabs, a thread's with its linked ones, or all the others. | `tab.close-others`, `thread.close` |
-| `tab.reopen` | space | Open the tab that was closed last again. |  |
+| `tab.reopen` | space | Open the tab that was closed last again. The tabs of one `tab.close --others` come back in one step, several closed by one `tab.close` one at a time. |  |
 
 ### layout
 
 | | Arguments | What it does | Replaces today's |
 | --- | --- | --- | --- |
-| `layout.get` ᴿ | space, thread | Spaces, their panes with the tabs in them, and what is focused. | `space.list`, `tab.list` |
+| `layout.get` ᴿ | space, thread | Spaces, their panes with the tabs in them, and what is focused. There is no flat list of tabs, as `tab.list` had. | `space.list`, `tab.list` |
 
 ### dialog
 
@@ -492,7 +493,7 @@ terminal asks only in a sandboxed thread. How it works is in [PLUGIN-VIEWS.md](P
 
 `search.report`.
 
-`view.sidebar`, `view.zoom`, `view.built-in` and `thread.jump` are new here: ⌘B, ⌘+ and ⌘1 to ⌘9 are in no list today, so nobody can change those keys, and "Switch to Built-in" needs one.
+`view.sidebar`, `view.zoom`, `view.built-in` and `thread.jump` are new here: ⌘B, ⌘+ and ⌘1 to ⌘9 are in no list today, so nobody can change those keys, and "Switch to Built-in" needs one. ⌃⌘1 to ⌃⌘9, a space by its place in the top bar, stay the window's own: they are no command, and so have no row.
 
 ## Gone
 

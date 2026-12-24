@@ -48,9 +48,6 @@ export interface LayoutVerbsWorld {
   threadInfoDefault?(): boolean;
 }
 
-/** The op's next, when the call gave one. */
-export const nextOf = (a: Record<string, string>): { next?: string } => (a.next ? { next: a.next } : {});
-
 function refuse(message: string, kind: "invalid" | "unavailable" | "notfound" = "invalid"): never {
   throw new CommandError(kind, message);
 }
@@ -192,24 +189,6 @@ function verbs(world: LayoutVerbsWorld): Entry[] {
         // pageapi.NavigationResult, which the page operation of the name gives too.
         const { existing = false } = JSON.parse(out.resultJson) as { existing?: boolean };
         return { ...said(c, out), resultJson: JSON.stringify({ existing, focused: focus }) };
-      },
-    },
-    {
-      name: "thread.close",
-      run: (ctx, a) => {
-        implicitThread(ctx, a);
-        const id = a.id ?? "";
-        if (!id) refuse("name a thread");
-        world.lookupThread(id);
-        // A close by the user is recorded for tab.reopen; a model's is not.
-        const op: Op = { op: "close_thread", thread: id, ...(fromUser(ctx) ? { record: true } : {}), ...nextOf(a) };
-        return said(
-          ctx,
-          run(op, !fromUser(ctx), (r) => {
-            const kept = (r.result.kept ?? []).length;
-            return `closed thread ${id}'s tab${kept > 0 ? `; ${plural(kept, "linked tab")} remembered` : ""}${r.result.next ? `; thread ${r.result.next} opened in its place` : ""}`;
-          }),
-        );
       },
     },
     {

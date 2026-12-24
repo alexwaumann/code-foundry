@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { notify } from "@/lib/notify";
 import { threadBatch, type ThreadBatch } from "@/lib/threadBatch";
 import { callOf, confirmationOf, confirmButtonLabel, invokeCommand, listCommands, type CommandView, type InvokeResultView, type UiContextView } from "@/api/command";
+import type { KnownArgs } from "@/api/commandCall";
 import { invalidateOnTransportError } from "@/api/endpoint";
 import { isGitOpFailure, isGitOpResult } from "@/api/gitops";
 import { errorMessage, isAbort } from "@/api/stream";
@@ -179,7 +180,7 @@ const SHOWS_ITSELF: ReadonlySet<string> = new Set([
   "settings.reveal",
   "worktree.open.editor",
   "workspace.open.editor",
-  "view.open.url",
+  "url.open",
 ]);
 export const showsItself = (command: string): boolean => SHOWS_ITSELF.has(command);
 
@@ -241,6 +242,9 @@ export function amendCommands(a: CommandAmender): () => void {
   };
 }
 
+/** What runCommandForResult takes besides the call (see there). */
+export type RunOptions = { ctx?: UiContextView; quiet?: boolean; onError?: (message: string) => void; expected?: (err: unknown) => boolean; caller?: string; asked?: boolean; yes?: boolean; undo?: boolean } & CommandSource;
+
 /** Where a command was run from, for its success toast. */
 export interface CommandSource {
   /**
@@ -257,6 +261,8 @@ export interface CommandSource {
  * (ConfirmationRequired) opens the confirm dialog and runs again with confirmed set if the
  * user agrees; declining returns false quietly.
  */
+// The arguments of a built-in command are checked against its names (KnownArgs).
+export async function runCommand<N extends string, A extends Record<string, string>>(name: N, args?: A & KnownArgs<N, A>, ctx?: UiContextView, source?: CommandSource): Promise<boolean>;
 export async function runCommand(name: string, args: Record<string, string> = {}, ctx: UiContextView = getUiContext(), source: CommandSource = {}): Promise<boolean> {
   const res = await runCommandForResult(name, args, { ctx, ...source });
   return res !== null && !res.batch?.failed.length;
@@ -272,11 +278,8 @@ export async function runCommand(name: string, args: Record<string, string> = {}
  * command's question (the same). Undo replays commands with guards but without adding a next
  * thread or offering another Undo.
  */
-export async function runCommandForResult(
-  name: string,
-  args: Record<string, string> = {},
-  opts: { ctx?: UiContextView; quiet?: boolean; onError?: (message: string) => void; expected?: (err: unknown) => boolean; caller?: string; asked?: boolean; yes?: boolean; undo?: boolean } & CommandSource = {},
-): Promise<CommandResult | null> {
+export async function runCommandForResult<N extends string, A extends Record<string, string>>(name: N, args?: A & KnownArgs<N, A>, opts?: RunOptions): Promise<CommandResult | null>;
+export async function runCommandForResult(name: string, args: Record<string, string> = {}, opts: RunOptions = {}): Promise<CommandResult | null> {
   const title = commandTitle(name, args);
   try {
     const ctx = opts.ctx ?? getUiContext();

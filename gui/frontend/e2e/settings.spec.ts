@@ -158,7 +158,7 @@ test("cmd+= steps the window zoom and saves it; cmd+0 resets", async ({ page }) 
 
 // Open settings file in Finder: unit-tested in src/components/settings/SettingsPage.test.tsx.
 
-// cmd+/, the guide tab and Escape: help.spec.ts. The guide's wording, the App section's chords and a command's chord: src/components/help/HelpOverlay.test.tsx; no thread.close or thread.reconnect: internal/command/commands_thread_lifecycle_test.go.
+// cmd+/, the guide tab and Escape: help.spec.ts. The guide's wording, the App section's chords and a command's chord: src/components/help/HelpOverlay.test.tsx; no thread.reconnect: internal/command/commands_thread_lifecycle_test.go.
 
 // ShowView settings, thread.next and help: unit-tested in src/stores/intents.test.ts.
 

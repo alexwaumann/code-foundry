@@ -179,7 +179,7 @@ describe("the strip's collapse control", () => {
 });
 
 /** The sizes of each pane.resize sent. */
-const resizes = () => ran.filter(([name]) => name === "pane.resize").map(([, a]) => a.sizes?.split(",").map(Number) ?? []);
+const resizes = () => ran.filter(([name]) => name === "pane.resize").map(([, a]) => a.size?.split(",").map(Number) ?? []);
 
 describe("a divider moved again while its resize is on its way", () => {
   const TWO = row("s-r", [pane("p-a", [tab("t-th", "thread", "s-1")]), pane("p-c", [tab("t-d", "diff", "s-1")])], [0.6, 0.4]);

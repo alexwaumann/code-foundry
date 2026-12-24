@@ -68,7 +68,7 @@ package dir) never wipes credentials or caches. `plugin uninstall --purge` remov
   "protocol": 1,
   "exec": ["bin/jenkins"],
   "permissions": {
-    "commands": ["thread.send", "view.open.url", "pr.checks"],
+    "commands": ["thread.send", "url.open", "pr.checks"],
     "events": ["session", "gh"],
     "threadStatus": true,
     "sessionEnv": false,
@@ -673,7 +673,7 @@ export function allSurfaces() { return [...surfaces, ...pluginSpecs()]; } // the
   markdown onto `components/pr/Markdown.tsx`, pills and tags onto the existing small
   pills and tinted text, the log block onto the code-block Copy, and buttons onto
   shadcn `Button`. To add with shadcn: `input`, `select`, `checkbox`, `switch`,
-  `progress`, `collapsible`. Links go through `view.open.url` (http/https only).
+  `progress`, `collapsible`. Links go through `url.open` (http/https only).
   `time` nodes tick on the client, so a plugin never pushes once a second for an elapsed
   clock.
 * **Form state.** Inputs are keyed. The host keeps a draft per (instance, key) in

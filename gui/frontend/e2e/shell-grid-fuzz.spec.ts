@@ -304,11 +304,11 @@ async function step(page: Page, r: Rng): Promise<string> {
     return "new free terminal";
   }
   if (roll < 80) {
-    const pane = r.pick(await page.locator('[data-testid="shell-pane"]').evaluateAll((els) => els.map((el) => (el as HTMLElement).dataset.paneId ?? "")));
-    if (!pane) return "";
+    const tab = r.pick(await page.locator('[data-testid="shell-pane"] [data-tab-id][aria-selected="true"]').evaluateAll((els) => els.map((el) => (el as HTMLElement).dataset.tabId ?? "")));
+    if (!tab) return "";
     const edge = r.pick(["left", "right", "top", "bottom"]) ?? "right";
-    await run(page, "pane.split", { pane, edge });
-    return `split ${pane} ${edge}`;
+    await run(page, "tab.move", { tab, edge });
+    return `split ${tab} ${edge}`;
   }
   if (roll < 88) {
     const sp = r.pick(await boxes(page, '[data-testid="space-tab"]'));

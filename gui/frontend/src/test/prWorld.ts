@@ -793,7 +793,7 @@ class PrWorld {
       });
     }
     h.set("thread.pr.link", () => OK);
-    h.set("view.open.url", () => OK);
+    h.set("url.open", () => OK);
   }
 }
 

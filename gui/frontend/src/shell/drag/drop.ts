@@ -5,6 +5,7 @@
  * tree.go removeNode, insertBeside, norm) to the drawn tree and laying it out as the grid
  * will.
  */
+import { commandCall, type CommandCall } from "@/api/commandCall";
 import { shellFrame } from "@/shell/geometry/rails";
 import { frameRects } from "@/shell/geometry/rects";
 import type { Frame, GeoNode, GeoPane, GeoTab, Rect } from "@/shell/geometry/types";
@@ -12,10 +13,7 @@ import { outerFrac } from "./outerFrac";
 import type { DragSource, DropTarget, Edge } from "./targets";
 
 /** A layout verb and its arguments. */
-export interface DropCommand {
-  name: "tab.move" | "pane.move";
-  args: Record<string, string>;
-}
+export type DropCommand = CommandCall<"tab.move" | "pane.move">;
 
 /**
  * The command a drop runs, or null when it would change nothing: a tab put back in its own
@@ -28,19 +26,13 @@ export function dropCommand(source: DragSource, target: DropTarget, ownTabs: rea
     const pane = source.pane;
     switch (target.kind) {
       case "strip":
-        return {
-          name: "pane.move",
-          args: { pane, into: target.pane, index: String(target.index) },
-        };
+        return commandCall("pane.move", { pane, into: target.pane, index: String(target.index) });
       case "pane":
-        return { name: "pane.move", args: { pane, into: target.pane } };
+        return commandCall("pane.move", { pane, into: target.pane });
       case "edge":
-        return {
-          name: "pane.move",
-          args: { pane, beside: target.pane, edge: target.edge },
-        };
+        return commandCall("pane.move", { pane, beside: target.pane, edge: target.edge });
       case "outer":
-        return { name: "pane.move", args: { pane, outer: target.edge } };
+        return commandCall("pane.move", { pane, outer: target.edge });
     }
   }
   const tab = source.tab;
@@ -50,20 +42,14 @@ export function dropCommand(source: DragSource, target: DropTarget, ownTabs: rea
         const i = ownTabs.indexOf(tab);
         if (i >= 0 && (target.index === i || target.index === i + 1)) return null;
       }
-      return {
-        name: "tab.move",
-        args: { tab, pane: target.pane, index: String(target.index) },
-      };
+      return commandCall("tab.move", { tab, pane: target.pane, index: String(target.index) });
     }
     case "pane":
-      return { name: "tab.move", args: { tab, pane: target.pane } };
+      return commandCall("tab.move", { tab, pane: target.pane });
     case "edge":
-      return {
-        name: "tab.move",
-        args: { tab, split: target.pane, edge: target.edge },
-      };
+      return commandCall("tab.move", { tab, beside: target.pane, edge: target.edge });
     case "outer":
-      return { name: "tab.move", args: { tab, outer: target.edge } };
+      return commandCall("tab.move", { tab, outer: target.edge });
   }
 }
 

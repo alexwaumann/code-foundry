@@ -1,13 +1,19 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { LayoutOpView } from "@/api/layout";
 import type { ThreadView } from "@/api/threads";
 import { layoutOf, pane, row, seedLayout, space, tab } from "@/test/shellLayout";
 
 // The "Closes with thread" switch: the row under a linked tab's strip and the tab's context menu
-// run tab.closes-with-thread with the value they show.
-const runs: { name: string; args: Record<string, string> }[] = [];
-const runCommandForResult = vi.hoisted(() => vi.fn());
-vi.mock("@/stores/commands", async (orig) => ({ ...(await orig<typeof import("@/stores/commands")>()), runCommandForResult }));
+// set the value they show.
+const ops: LayoutOpView[] = [];
+vi.mock("@/api/layout", async (orig) => ({
+  ...(await orig<typeof import("@/api/layout")>()),
+  applyLayoutOp: (op: LayoutOpView) => {
+    ops.push(op);
+    return Promise.resolve({ rev: 1 });
+  },
+}));
 
 const { LinkedRow } = await import("./LinkedRow");
 const { TabContextMenu } = await import("./PaneTabStrip");
@@ -17,11 +23,7 @@ const { useThreadsStore } = await import("@/stores/threads");
 const thread = { id: "s-1", name: "Treat a gateway error that comes back at once as the network", status: "idle", createdBy: "", archivedAtMs: null, snoozedUntilMs: null, linkedPullRequests: [] } as unknown as ThreadView;
 
 beforeEach(async () => {
-  runs.length = 0;
-  runCommandForResult.mockImplementation((name: string, args: Record<string, string>) => {
-    runs.push({ name, args });
-    return Promise.resolve({ message: "", resultJson: "" });
-  });
+  ops.length = 0;
   resetLayout();
   useThreadsStore.setState({ byId: { "s-1": thread }, order: ["s-1"], loaded: true });
   await seedLayout(
@@ -51,7 +53,7 @@ const tabOf = (id: string) => {
 };
 
 describe("the switch at the right of the linked row", () => {
-  it("shows on for a tab that closes with its thread and off for one that stays, and runs the verb with the new value", async () => {
+  it("shows on for a tab that closes with its thread and off for one that stays, and sets the new value", async () => {
     render(<LinkedRow tab={tabOf("t-pr")} />);
     const sw = screen.getByTestId("shell-linked-row-closes-switch");
     expect(sw.getAttribute("aria-checked")).toBe("true");
@@ -59,15 +61,15 @@ describe("the switch at the right of the linked row", () => {
     expect(screen.getByTestId("shell-linked-row-closes-words").textContent).toBe("Closes with thread");
     fireEvent.click(sw);
     await settle();
-    expect(runs).toEqual([{ name: "tab.closes-with-thread", args: { tab: "t-pr", on: "false" } }]);
+    expect(ops).toEqual([{ op: "set_closes_with_thread", tab: "t-pr", on: false }]);
     cleanup();
-    runs.length = 0;
+    ops.length = 0;
     render(<LinkedRow tab={tabOf("t-off")} />);
     expect(screen.getByTestId("shell-linked-row-closes-switch").getAttribute("aria-checked")).toBe("false");
     // The words are its label: a press on them flips it too.
     fireEvent.click(screen.getByTestId("shell-linked-row-closes-words"));
     await settle();
-    expect(runs).toEqual([{ name: "tab.closes-with-thread", args: { tab: "t-off", on: "true" } }]);
+    expect(ops).toEqual([{ op: "set_closes_with_thread", tab: "t-off", on: true }]);
   });
 
   it("follows the daemon: a change to the tab's flag redraws the switch", () => {
@@ -119,13 +121,13 @@ describe("the tab's context menu", () => {
   }
   const items = (menu: HTMLElement) => [...menu.querySelectorAll('[role^="menuitem"], [role="separator"]')].map((e) => (e.getAttribute("role") === "separator" ? "—" : `${e.textContent}${e.getAttribute("aria-checked") === "true" ? " ✓" : ""}`));
 
-  it("of a linked pull request has the switch, checked while on; a pick runs the verb", async () => {
+  it("of a linked pull request has the switch, checked while on; a pick sets it", async () => {
     const menu = openMenu("t-pr");
     if (!menu) throw new Error("no menu");
     expect(items(menu)).toEqual(["Closes with thread ✓", "—", "Close⌘W", "Close others"]);
     fireEvent.click(within(menu).getByTestId("shell-tab-menu-closes"));
     await settle();
-    expect(runs).toEqual([{ name: "tab.closes-with-thread", args: { tab: "t-pr", on: "false" } }]);
+    expect(ops).toEqual([{ op: "set_closes_with_thread", tab: "t-pr", on: false }]);
   });
 
   it("of a tab that stays shows it unchecked", () => {

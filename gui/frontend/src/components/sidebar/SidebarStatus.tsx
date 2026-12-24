@@ -27,7 +27,7 @@ export function SidebarStatus() {
         <span className="ml-auto flex shrink-0 items-center">
           <PaletteButton />
           <UsageButton />
-          <CommandButton command="view.help" icon={CircleHelp} tooltip="Keyboard Shortcuts and Help" data-testid="status-help" />
+          <CommandButton command="help.open" icon={CircleHelp} tooltip="Keyboard Shortcuts and Help" data-testid="status-help" />
           <SettingsButton className="-mr-1.25" />
         </span>
       </div>

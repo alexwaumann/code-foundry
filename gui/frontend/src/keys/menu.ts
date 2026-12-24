@@ -38,7 +38,7 @@ function menuContext() {
     if (name === "ui.palette.open") return !modal || palette || pageModal(modal) ? togglePalette : null;
     if (palette) return null;
     const help = name === "help.guide" || name === "help.shortcuts";
-    if (modal && !modalAllowsCommand(help ? "view.help" : name, modal)) return null;
+    if (modal && !modalAllowsCommand(help ? "help.open" : name, modal)) return null;
     if (help) return () => { openHelp(name === "help.guide" ? "guide" : "shortcuts"); };
     if (name === "view.sidebar") return toggleSidebar;
 
