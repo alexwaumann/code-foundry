@@ -441,6 +441,10 @@ func TestRestoreRefuses(t *testing.T) {
 			if got := e.history(a.ID); got != "1:s-lead *2:s-lead" {
 				t.Errorf("versions %q", got)
 			}
+			// Nor is a changed version shown as one.
+			if _, err := e.KeptFile(a.ID, 1, 0); strings.HasPrefix(tt.name, "a version ") && !errors.Is(err, ErrTampered) {
+				t.Errorf("KeptFile gave %v, want ErrTampered", err)
+			}
 			if b := besides(t, filepath.Dir(page)); len(b) != 0 || e.swapRows() != 0 {
 				t.Errorf("left %v and %d rows", b, e.swapRows())
 			}

@@ -102,6 +102,10 @@ func (s *Store) KeptFile(id string, n, i int) (string, error) {
 	if i < 0 || i >= len(v.Files) || v.Files[i].Missing() {
 		return "", fmt.Errorf("%w: version %d of artifact %s has no file %d", ErrNotFound, n, id, i)
 	}
+	// A copy that something changed is no version to show.
+	if err := s.checkKeptFile(id, v, i); err != nil {
+		return "", err
+	}
 	return filepath.Join(s.versionDir(id, n), strconv.Itoa(i), v.Files[i].Name), nil
 }
 
@@ -363,24 +367,33 @@ func (s *Store) checkKept(id string, v *Version) error {
 		if f.Missing() {
 			continue
 		}
-		p := filepath.Join(s.versionDir(id, v.Number), strconv.Itoa(i), f.Name)
-		k, err := openNoLink(p)
-		if err != nil {
-			return fmt.Errorf("%w: version %d of artifact %s: %s cannot be read: %w", ErrTampered, v.Number, id, f.Name, err)
+		if err := s.checkKeptFile(id, v, i); err != nil {
+			return err
 		}
-		fi, err := k.Stat()
-		if err == nil && !fi.Mode().IsRegular() {
-			err = errors.New("not a file")
-		}
-		var sum string
-		var size int64
-		if err == nil {
-			sum, size, err = digestOf(k)
-		}
-		_ = k.Close()
-		if err != nil || sum != f.SHA256 || size != f.Size {
-			return fmt.Errorf("%w: version %d of artifact %s: %s is not what was kept", ErrTampered, v.Number, id, f.Name)
-		}
+	}
+	return nil
+}
+
+// checkKeptFile is checkKept for file i of v alone.
+func (s *Store) checkKeptFile(id string, v *Version, i int) error {
+	f := v.Files[i]
+	p := filepath.Join(s.versionDir(id, v.Number), strconv.Itoa(i), f.Name)
+	k, err := openNoLink(p)
+	if err != nil {
+		return fmt.Errorf("%w: version %d of artifact %s: %s cannot be read: %w", ErrTampered, v.Number, id, f.Name, err)
+	}
+	fi, err := k.Stat()
+	if err == nil && !fi.Mode().IsRegular() {
+		err = errors.New("not a file")
+	}
+	var sum string
+	var size int64
+	if err == nil {
+		sum, size, err = digestOf(k)
+	}
+	_ = k.Close()
+	if err != nil || sum != f.SHA256 || size != f.Size {
+		return fmt.Errorf("%w: version %d of artifact %s: %s is not what was kept", ErrTampered, v.Number, id, f.Name)
 	}
 	return nil
 }
