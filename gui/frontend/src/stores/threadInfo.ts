@@ -147,7 +147,7 @@ export async function sendThreadPrompt(threadId: string, text: string): Promise<
 export async function deliverThreadPrompt(threadId: string, text: string): Promise<boolean> {
   const release = holdFailedNotice(threadId);
   try {
-    const res = await invokeConfirmed(THREAD_COMMANDS.send, { id: threadId, text }, threadContext(threadId));
+    const res = await invokeConfirmed(THREAD_COMMANDS.send, { thread: threadId, text }, threadContext(threadId));
     // A removed thread answers with its report and a failing exit code, not an error.
     if (res?.exitCode) throw new Error(res.message.split("\n")[0]);
     if (!res) release();

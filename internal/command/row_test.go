@@ -67,22 +67,28 @@ func TestRowValidation(t *testing.T) {
 	tests := []struct {
 		name    string
 		rows    []Row
-		wantErr string // "" for none
+		ask     []string // the command's own Ask
+		wantErr string   // "" for none
 	}{
-		{"two directions", []Row{{Args: map[string]string{"direction": "left"}, Title: "Left"}, {Args: map[string]string{"direction": "right"}, Title: "Right"}}, ""},
-		{"the same twice", []Row{{Args: map[string]string{"direction": "left"}, Title: "Left"}, {Args: map[string]string{"direction": "left"}, Title: "Again"}}, `row "test.thing left" declared twice`},
-		{"no argument", []Row{{Title: "Thing"}}, "a row gives an argument"},
-		{"no title", []Row{{Args: map[string]string{"direction": "left"}}}, "title is required"},
-		{"an argument it has not", []Row{{Args: map[string]string{"side": "left"}, Title: "Left"}}, `unknown argument "side"`},
-		{"an internal argument", []Row{{Args: map[string]string{"to": "x"}, Title: "To"}}, `argument "to" is internal`},
-		{"no choice of it", []Row{{Args: map[string]string{"direction": "up"}, Title: "Up"}}, "want one of"},
-		{"a yes in other words", []Row{{Args: map[string]string{"auto": "yes"}, Title: "Auto"}}, "want true or false"},
-		{"asks for what it has not", []Row{{Args: map[string]string{"auto": "true"}, Title: "Auto", Ask: []string{"side"}}}, `ask: unknown argument "side"`},
-		{"an empty chord", []Row{{Args: map[string]string{"auto": "true"}, Title: "Auto", Keybindings: []string{""}}}, "empty keybinding"},
+		{"two directions", []Row{{Args: map[string]string{"direction": "left"}, Title: "Left"}, {Args: map[string]string{"direction": "right"}, Title: "Right"}}, nil, ""},
+		{"the same twice", []Row{{Args: map[string]string{"direction": "left"}, Title: "Left"}, {Args: map[string]string{"direction": "left"}, Title: "Again"}}, nil, `row "test.thing left" declared twice`},
+		{"no argument", []Row{{Title: "Thing"}}, nil, "a row gives an argument"},
+		{"no title", []Row{{Args: map[string]string{"direction": "left"}}}, nil, "title is required"},
+		{"an argument it has not", []Row{{Args: map[string]string{"side": "left"}, Title: "Left"}}, nil, `unknown argument "side"`},
+		{"an internal argument", []Row{{Args: map[string]string{"to": "x"}, Title: "To"}}, nil, `argument "to" is internal`},
+		{"no choice of it", []Row{{Args: map[string]string{"direction": "up"}, Title: "Up"}}, nil, "want one of"},
+		{"a yes in other words", []Row{{Args: map[string]string{"auto": "yes"}, Title: "Auto"}}, nil, "want true or false"},
+		{"asks for what it has not", []Row{{Args: map[string]string{"auto": "true"}, Title: "Auto", Ask: []string{"side"}}}, nil, `ask: unknown argument "side"`},
+		{"an empty chord", []Row{{Args: map[string]string{"auto": "true"}, Title: "Auto", Keybindings: []string{""}}}, nil, "empty keybinding"},
+		{"the command asks", []Row{{Args: map[string]string{"auto": "true"}, Title: "Auto"}}, []string{"direction"}, ""},
+		{"the command asks for what it has not", []Row{{Args: map[string]string{"auto": "true"}, Title: "Auto"}}, []string{"side"}, `ask: unknown argument "side"`},
+		{"the command asks without rows", nil, []string{"direction"}, "asks (Ask) only when it has rows"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			err := NewRegistry().Register(rowCommand(tt.rows))
+			c := rowCommand(tt.rows)
+			c.Ask = tt.ask
+			err := NewRegistry().Register(c)
 			if tt.wantErr == "" && err != nil || tt.wantErr != "" && (err == nil || !strings.Contains(err.Error(), tt.wantErr)) {
 				t.Errorf("err = %v, want %q", err, tt.wantErr)
 			}
@@ -111,14 +117,14 @@ func TestRowsAreListed(t *testing.T) {
 			When: func(c Context) bool { return c.ActiveThreadID != "" }},
 		{Args: map[string]string{"auto": "true"}, Title: "Auto", DynamicTitle: func(Context) string { return "Auto now" }, Ask: []string{"direction"}},
 	})
-	c.Keybindings, c.Description = []string{"cmd+t"}, "Does it."
+	c.Keybindings, c.Description, c.Ask = []string{"cmd+t"}, "Does it.", []string{"auto"}
 	if err := r.Register(c); err != nil {
 		t.Fatal(err)
 	}
 	r.SetOverrides(Overrides{Keybindings: map[string][]string{"test.thing left": {"cmd+j"}, "test.thing right": {}}})
 	calls := r.List(Context{}, true)[0].Calls
 	want := []Call{
-		{Call: "test.thing", Title: "Thing", Category: "Test", Keybindings: []string{"cmd+t"}, DefaultKeybindings: []string{"cmd+t"}, Available: true},
+		{Call: "test.thing", Title: "Thing", Category: "Test", Keybindings: []string{"cmd+t"}, DefaultKeybindings: []string{"cmd+t"}, Ask: []string{"auto"}, Available: true},
 		{Call: "test.thing left", Title: "Left", Category: "Test", Keybindings: []string{"cmd+j"}, DefaultKeybindings: []string{"cmd+l"}, Available: true},
 		{Call: "test.thing right", Title: "Right", Category: "Other", DefaultKeybindings: []string{"cmd+r"}, NoPalette: true},
 		{Call: "test.thing --auto", Title: "Auto now", Category: "Test", Ask: []string{"direction"}, Available: true},

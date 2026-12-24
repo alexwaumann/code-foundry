@@ -98,7 +98,7 @@ describe("the focusThread intent (child threads)", () => {
     ["a new child (its creator exists)", { createdBy: "s1" }, false],
     ["a new child whose creator was removed", { createdBy: "gone" }, true],
     // No creation-time guess: a hidden child made long ago is skipped too; only an
-    // explicit intent (thread.focus) selects it.
+    // explicit intent (thread.open --focus) selects it.
     ["a child created long ago", { createdBy: "s1", createdAtMs: now - 60_000 }, false],
     ["a child with no creation time", { createdBy: "s1", createdAtMs: null }, false],
   ])("%s: switches the view %s", (_name, over, switches) => {
@@ -108,7 +108,7 @@ describe("the focusThread intent (child threads)", () => {
     expect(useUiStore.getState().promptFocusSeq).toBe(switches ? 1 : 0);
   });
 
-  it("an explicit one (thread.focus) selects a hidden child created long ago", () => {
+  it("an explicit one (thread.open --focus) selects a hidden child created long ago", () => {
     useThreadsStore.setState({ byId: { s1: thread("s1"), n: made("n", { createdBy: "s1", createdAtMs: now - 60_000 }) }, order: ["s1", "n"] });
     applyIntent({ kind: "focusThread", threadId: "n", explicit: true });
     expect(selected()).toEqual({ kind: "thread", id: "n" });

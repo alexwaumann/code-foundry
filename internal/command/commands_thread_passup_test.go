@@ -28,16 +28,16 @@ func TestThreadPassUp(t *testing.T) {
 		wantMsg    []string
 		wantReqs   []any
 	}{
-		{name: "a thread ask", args: map[string]string{"id": "s-w"}, ask: true,
+		{name: "a thread ask", args: map[string]string{"thread": "s-w"}, ask: true,
 			wantMsg:  []string{"passed thread Resize (s-w)'s question up to the user; keep working", "goes on with its assumption", "as your message"},
 			wantReqs: []any{commandtest.PassUpQuestion{LeadThreadID: "s-lead", WorkerID: "s-w"}}},
-		{name: "a question tool's prompt, by request", args: map[string]string{"id": "s-w", "request": "r1"},
+		{name: "a question tool's prompt, by request", args: map[string]string{"thread": "s-w", "request": "r1"},
 			wantMsg:  []string{"It waits on the answer", "as if the user had answered it there"},
 			wantReqs: []any{commandtest.PassUpQuestion{LeadThreadID: "s-lead", WorkerID: "s-w", RequestID: "r1"}}},
-		{name: "a permission prompt, by request", args: map[string]string{"id": "s-w", "request": "r1"}, permission: true,
+		{name: "a permission prompt, by request", args: map[string]string{"thread": "s-w", "request": "r1"}, permission: true,
 			wantMsg:  []string{"passed thread Resize (s-w)'s permission prompt up to the user; keep working", "It waits on the answer"},
 			wantReqs: []any{commandtest.PassUpQuestion{LeadThreadID: "s-lead", WorkerID: "s-w", RequestID: "r1"}}},
-		{name: "the daemon's refusal is the error", args: map[string]string{"id": "s-w"},
+		{name: "the daemon's refusal is the error", args: map[string]string{"thread": "s-w"},
 			err:      connect.NewError(connect.CodeFailedPrecondition, errors.New("thread s-w's request is already passed up to the user")),
 			wantCode: connect.CodeFailedPrecondition,
 			wantReqs: []any{commandtest.PassUpQuestion{LeadThreadID: "s-lead", WorkerID: "s-w"}}},

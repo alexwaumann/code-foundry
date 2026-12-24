@@ -293,7 +293,7 @@ describe("the permission's states: Allow and Deny only with the whole request on
     expect(state()).toBe("known");
     fireEvent.click(allow);
     await waitFor(() => {
-      expect(runs).toEqual([{ name: "thread.respond", args: { id: "s-1", request: "req-1", decision: "allow" } }]);
+      expect(runs).toEqual([{ name: "thread.respond", args: { thread: "s-1", request: "req-1", decision: "allow" } }]);
     });
     expect(useNeedsStore.getState().dismissed).toBe("sidebar:s-1");
     unmount();
@@ -342,7 +342,7 @@ describe("the oldest request changing while the card is open", () => {
     expect(screen.getByTestId("needs-card-body").getAttribute("data-request-id")).toBe("req-b");
     fireEvent.click(screen.getByTestId("needs-card-allow"));
     await waitFor(() => {
-      expect(runs).toEqual([{ name: "thread.respond", args: { id: "s-1", request: "req-b", decision: "allow" } }]);
+      expect(runs).toEqual([{ name: "thread.respond", args: { thread: "s-1", request: "req-b", decision: "allow" } }]);
     });
   });
 
@@ -469,7 +469,7 @@ describe("a Needs you line's card", () => {
     expect(screen.queryByTestId("needs-card-more")).toBeNull();
     fireEvent.click(screen.getByTestId("needs-card-allow"));
     await waitFor(() => {
-      expect(runs).toEqual([{ name: "thread.respond", args: { id: "s-1", request: "req-b", decision: "allow" } }]);
+      expect(runs).toEqual([{ name: "thread.respond", args: { thread: "s-1", request: "req-b", decision: "allow" } }]);
     });
   });
 

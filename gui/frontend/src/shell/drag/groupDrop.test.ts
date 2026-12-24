@@ -70,29 +70,29 @@ describe("groupGridSteps", () => {
   const cases: { name: string; target: DropTarget; first: Record<string, string> }[] = [
     { name: "a pane's middle: the end of its strip", target: { kind: "pane", pane: "p-1" }, first: { pane: "p-1", index: "2" } },
     { name: "a place in a strip", target: { kind: "strip", pane: "p-1", index: 1 }, first: { pane: "p-1", index: "1" } },
-    { name: "a pane's edge: one split, by the first", target: { kind: "edge", pane: "p-1", edge: "right" }, first: { split: "p-1", edge: "right" } },
+    { name: "a pane's edge: one split, by the first", target: { kind: "edge", pane: "p-1", edge: "right" }, first: { beside: "p-1", edge: "right" } },
     { name: "the outer edge: one new pane, by the first", target: { kind: "outer", edge: "bottom" }, first: { outer: "bottom" } },
   ];
   it.each(cases)("$name; each next one after the one before, in list order", ({ target, first }) => {
     expect(groupGridSteps(["s-act", "s-two", "s-snz"], target, s, "sp-a")).toEqual([
-      { name: "thread.open", args: { id: "s-act", focus: "true", ...first } },
+      { name: "thread.open", args: { thread: "s-act", focus: "true", ...first } },
       // Open here: it moves as its tab.
       { name: "tab.move", args: { tab: "t-two" }, after: "s-act" },
-      { name: "thread.open", args: { id: "s-snz", focus: "true" }, after: "s-two" },
+      { name: "thread.open", args: { thread: "s-snz", focus: "true" }, after: "s-two" },
     ]);
   });
 
   it("a first thread open here moves as its tab", () => {
     expect(groupGridSteps(["s-two", "s-act"], { kind: "edge", pane: "p-1", edge: "left" }, s, "sp-a")).toEqual([
       { name: "tab.move", args: { tab: "t-two", beside: "p-1", edge: "left" } },
-      { name: "thread.open", args: { id: "s-act", focus: "true" }, after: "s-two" },
+      { name: "thread.open", args: { thread: "s-act", focus: "true" }, after: "s-two" },
     ]);
   });
 
   it("the plan: the steps in the grid; one thread.space.move on a space tab", () => {
     expect(groupDropPlan(["s-act", "s-snz"], { kind: "pane", pane: "p-2" }, "", s, "sp-a", archived)?.commands).toHaveLength(2);
     expect(groupDropPlan(["s-act", "s-snz"], null, "", s, "sp-a", archived)).toBeNull();
-    expect(groupDropPlan(["s-act", "s-snz"], null, "sp-b", s, "sp-a", archived)).toEqual({ space: "sp-b", commands: [{ name: "thread.space.move", args: { ids: "s-act,s-snz", space: "sp-b" } }] });
+    expect(groupDropPlan(["s-act", "s-snz"], null, "sp-b", s, "sp-a", archived)).toEqual({ space: "sp-b", commands: [{ name: "thread.space.move", args: { thread: "s-act,s-snz", space: "sp-b" } }] });
   });
 });
 
@@ -116,32 +116,32 @@ describe("under Threads open as Panes and Single, the grid takes no group", () =
       if (grid) expect(plan?.commands).toHaveLength(2);
       else expect(plan).toBeNull();
     }
-    expect(groupDropPlan(["s-act", "s-snz"], targets[0] ?? null, "sp-b", s, "sp-a", archived, mode)).toEqual({ space: "sp-b", commands: [{ name: "thread.space.move", args: { ids: "s-act,s-snz", space: "sp-b" } }] });
+    expect(groupDropPlan(["s-act", "s-snz"], targets[0] ?? null, "sp-b", s, "sp-a", archived, mode)).toEqual({ space: "sp-b", commands: [{ name: "thread.space.move", args: { thread: "s-act,s-snz", space: "sp-b" } }] });
   });
 });
 
 describe("resolveStep", () => {
   it("places a step right after the tab of the thread before, in that tab's pane", () => {
-    expect(resolveStep({ name: "thread.open", args: { id: "s-act", focus: "true" }, after: "s-live" }, s, "sp-a")).toEqual({
+    expect(resolveStep({ name: "thread.open", args: { thread: "s-act", focus: "true" }, after: "s-live" }, s, "sp-a")).toEqual({
       name: "thread.open",
-      args: { id: "s-act", focus: "true", pane: "p-1", index: "1" },
+      args: { thread: "s-act", focus: "true", pane: "p-1", index: "1" },
     });
     expect(resolveStep({ name: "tab.move", args: { tab: "t-live" }, after: "s-two" }, s, "sp-a")).toEqual({ name: "tab.move", args: { tab: "t-live", pane: "p-2", index: "1" } });
   });
 
   it("a first step runs as it is", () => {
-    expect(resolveStep({ name: "thread.open", args: { id: "s-act", outer: "left" } }, s, "sp-a")).toEqual({ name: "thread.open", args: { id: "s-act", outer: "left" } });
+    expect(resolveStep({ name: "thread.open", args: { thread: "s-act", outer: "left" } }, s, "sp-a")).toEqual({ name: "thread.open", args: { thread: "s-act", outer: "left" } });
   });
 
   it("stops when the thread before did not land in this space", () => {
-    expect(resolveStep({ name: "thread.open", args: { id: "s-act" }, after: "s-snz" }, s, "sp-a")).toBeNull();
-    expect(resolveStep({ name: "thread.open", args: { id: "s-act" }, after: "s-far" }, s, "sp-a")).toBeNull();
+    expect(resolveStep({ name: "thread.open", args: { thread: "s-act" }, after: "s-snz" }, s, "sp-a")).toBeNull();
+    expect(resolveStep({ name: "thread.open", args: { thread: "s-act" }, after: "s-far" }, s, "sp-a")).toBeNull();
   });
 });
 
 describe("groupSpaceCommands", () => {
   it.each([
-    { name: "every one not there yet, in one move", ids: ["s-act", "s-live", "s-other"], space: "sp-b", want: [{ name: "thread.space.move", args: { ids: "s-act,s-live", space: "sp-b" } }] },
+    { name: "every one not there yet, in one move", ids: ["s-act", "s-live", "s-other"], space: "sp-b", want: [{ name: "thread.space.move", args: { thread: "s-act,s-live", space: "sp-b" } }] },
     { name: "none to move: no target", ids: ["s-other", "s-far"], space: "sp-b", want: null },
     { name: "an archived thread with no tab open goes to no space: no target", ids: ["s-act", "s-arch"], space: "sp-b", want: null },
   ])("$name", ({ ids, space, want }) => {

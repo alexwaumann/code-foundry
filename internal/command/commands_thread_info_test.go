@@ -81,7 +81,7 @@ func TestThreadInfo(t *testing.T) {
 	t.Run("a second toggle undoes the first, and other threads keep theirs", func(t *testing.T) {
 		f := fixture(t, nil)
 		f.must(t, fromApp, "thread.info", nil)
-		f.must(t, fromCLI, "thread.info", map[string]string{"id": "s-bbbb00000002", "open": "true"})
+		f.must(t, fromApp, "thread.info", map[string]string{"thread": "s-bbbb00000002", "open": "true"})
 		f.must(t, fromApp, "thread.info", nil)
 		if v := info(f, a); v == nil || !*v {
 			t.Errorf("A: %v; want shown again", v)
@@ -93,13 +93,17 @@ func TestThreadInfo(t *testing.T) {
 
 	t.Run("refusals", func(t *testing.T) {
 		f := fixture(t, nil)
-		// From a thread, the user's focus is not its to act on.
-		if _, err := f.run(t, fromThread, "thread.info", nil); !errors.Is(err, command.ErrInvalidArgs) {
-			t.Errorf("from a thread without --id: %v", err)
+		// A key of the window's (Internal): a thread or the CLI is told it is the app's own.
+		var absent *command.AbsentError
+		for _, uctx := range []command.Context{fromThread, fromCLI} {
+			if _, err := f.run(t, uctx, "thread.info", map[string]string{"thread": a}); !errors.As(err, &absent) {
+				t.Errorf("from %+v: %v", uctx, err)
+			}
 		}
-		// From the user's CLI, the focused tab belongs to no thread: the Pull Requests page.
+		// The focused tab belongs to no thread: the Pull Requests page.
 		f.must(t, fromApp, "tab.focus", map[string]string{"tab": "t-prs"})
-		if _, err := f.run(t, fromCLI, "thread.info", nil); !errors.Is(err, command.ErrInvalidArgs) {
+		onPRs := command.Context{Window: true, ActiveView: "pullrequests"}
+		if _, err := f.run(t, onPRs, "thread.info", nil); !errors.Is(err, command.ErrInvalidArgs) {
 			t.Errorf("no thread focused: %v", err)
 		}
 	})

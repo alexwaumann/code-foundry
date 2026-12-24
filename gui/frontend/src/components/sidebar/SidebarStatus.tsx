@@ -54,7 +54,7 @@ export function UsageButton({ className, tooltipSide }: FooterButtonProps) {
   const usageOpen = useViewsStore((s) => s.usageOpen);
   return (
     <CommandButton
-      command="view.usage"
+      command="usage.open"
       icon={ChartColumn}
       tooltip="Usage"
       tooltipSide={tooltipSide}

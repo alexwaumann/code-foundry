@@ -85,7 +85,7 @@ describe("Ember Focus sends", () => {
     expect(await sendThreadDraft("s-2", focus)).toBe(true);
     expect(stageAttachment).toHaveBeenCalledOnce();
     expect(commands.invokeConfirmed).toHaveBeenLastCalledWith("thread.send", {
-      id: "s-2", text: `Continue request [user-1]\n[Focus]\nCompare [Image: one.png; ref=${staged}] with ${citeLink(quote)}`,
+      thread: "s-2", text: `Continue request [user-1]\n[Focus]\nCompare [Image: one.png; ref=${staged}] with ${citeLink(quote)}`,
       "composer-text": `Compare ${chipToken("0", "one.png")} with ${citeLink(quote)}`, attachments: staged,
     }, { activeThreadId: "s-2" });
     expect(useComposeStore.getState().drafts[focused]).toBeUndefined();
@@ -98,12 +98,12 @@ describe("Ember Focus sends", () => {
     commands.invokeConfirmed.mockResolvedValueOnce({}).mockResolvedValueOnce({});
     expect(await sendThreadDraft("s-2", focus)).toBe(true);
     expect(commands.invokeConfirmed).toHaveBeenLastCalledWith("thread.send", {
-      id: "s-2", text: "Continue request [user-1]\n[Focus]\n", "composer-text": "Re · Release notes", attachments: staged,
+      thread: "s-2", text: "Continue request [user-1]\n[Focus]\n", "composer-text": "Re · Release notes", attachments: staged,
     }, { activeThreadId: "s-2" });
     updateDraft(focused, { text: "Try again" });
     expect(await sendThreadDraft("s-2", focus)).toBe(true);
     expect(commands.invokeConfirmed).toHaveBeenLastCalledWith("thread.send", {
-      id: "s-2", text: "Continue request [user-1]\n[Focus]\nTry again", "composer-text": "Try again",
+      thread: "s-2", text: "Continue request [user-1]\n[Focus]\nTry again", "composer-text": "Try again",
     }, { activeThreadId: "s-2" });
   });
 

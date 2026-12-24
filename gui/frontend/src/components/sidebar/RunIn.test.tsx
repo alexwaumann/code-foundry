@@ -17,7 +17,7 @@ const { daemon, lastInvocation, resetDaemon } = await import("@/test/daemonFakes
 const { addThreads, addWorkspace, addWorktrees, CF, GP, seedWorld, thread, worktree } = await import("@/test/projectsWorld");
 
 /**
- * Run in (thread.run-in) for a workspace thread, over the mock's world: a workspace "login"
+ * Run in (thread.move) for a workspace thread, over the mock's world: a workspace "login"
  * over code-foundry and ghostty-playground with a thread "driver" running in
  * ghostty-playground. The row menu's members, the palette's picker, the args and context
  * they send, and the row's queued move. Queuing until the thread is idle, and the worktree
@@ -41,7 +41,7 @@ beforeEach(() => {
       thread("s-one", { name: "solo", linkedPullRequests: [] }),
     );
   });
-  useCommandsStore.setState({ commands: [cmd("thread.pin"), cmd("thread.archive"), cmd("thread.snooze"), cmd("thread.run-in")] });
+  useCommandsStore.setState({ commands: [cmd("thread.pin"), cmd("thread.archive"), cmd("thread.snooze"), { ...cmd("thread.move"), call: "thread.move --pick", given: { pick: "true" } }] });
   daemon.commands = [...useCommandsStore.getState().commands];
   useUiStore.setState({ selection: { kind: "thread", id: "s-drv" } });
 });
@@ -59,7 +59,7 @@ function openRowMenu(id: string): HTMLElement {
 }
 
 describe("Run in", () => {
-  it("the row menu's Run in ▸ lists the workspace folder and the projects, the current one disabled; a pick runs thread.run-in", async () => {
+  it("the row menu's Run in ▸ lists the workspace folder and the projects, the current one disabled; a pick runs thread.move", async () => {
     const menu = openRowMenu("s-drv");
     fireEvent.pointerMove(within(menu).getByTestId("menu-run-in"), { pointerType: "mouse" });
     fireEvent.keyDown(within(menu).getByTestId("menu-run-in"), { key: "ArrowRight" });
@@ -71,9 +71,9 @@ describe("Run in", () => {
     expect(here?.hasAttribute("data-disabled")).toBe(true);
     fireEvent.click(members.querySelector('[data-member="repo-cf"]') as HTMLElement);
     await vi.waitFor(() => {
-      expect(lastInvocation("thread.run-in")).toBeDefined();
+      expect(lastInvocation("thread.move")).toBeDefined();
     });
-    expect(lastInvocation("thread.run-in")).toMatchObject({ args: { project: "repo-cf" }, context: { activeThreadId: "s-drv", activeWorkspaceId: ws, activeView: "thread" } });
+    expect(lastInvocation("thread.move")).toMatchObject({ args: { project: "repo-cf" }, context: { activeThreadId: "s-drv", activeWorkspaceId: ws, activeView: "thread" } });
   });
 
   it("a one-project thread's row menu has no Run in", () => {
@@ -81,7 +81,7 @@ describe("Run in", () => {
     expect(within(menu).queryByTestId("menu-run-in")).toBeNull();
   });
 
-  it("the palette's picker lists the members, the current one running here; a pick closes it and runs thread.run-in", async () => {
+  it("the palette's picker lists the members, the current one running here; a pick closes it and runs thread.move", async () => {
     const close = vi.fn();
     render(<RunInPicker threadId="s-drv" close={close} />);
     const picker = screen.getByTestId("runin-picker");
@@ -89,7 +89,7 @@ describe("Run in", () => {
     fireEvent.click(picker.querySelector('[data-member="repo-cf"]') as HTMLElement);
     expect(close).toHaveBeenCalledOnce();
     await vi.waitFor(() => {
-      expect(lastInvocation("thread.run-in")).toMatchObject({ args: { project: "repo-cf" }, context: { activeThreadId: "s-drv", activeWorkspaceId: ws } });
+      expect(lastInvocation("thread.move")).toMatchObject({ args: { project: "repo-cf" }, context: { activeThreadId: "s-drv", activeWorkspaceId: ws } });
     });
   });
 

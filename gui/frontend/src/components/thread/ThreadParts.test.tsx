@@ -115,7 +115,7 @@ describe("the crumb", () => {
 describe("a subagent run's header's right side", () => {
   it("is the thread info toggle only", () => {
     const cmd = (name: string) => ({ name, title: name, description: "", category: "", args: [], keybindings: [], available: true });
-    useCommandsStore.setState({ commands: ["view.thread-info", "view.bottom.toggle", "view.panel.toggle", "thread.snooze", "thread.archive"].map(cmd) });
+    useCommandsStore.setState({ commands: ["thread.info", "view.bottom.toggle", "view.panel.toggle", "thread.snooze", "thread.archive"].map(cmd) });
     useThreadsStore.setState({ byId: { "s-1": thread("s-1") }, order: ["s-1"] });
     render(<HeaderActions />);
     expect([...screen.getByTestId("pane-actions").querySelectorAll("button")].map((b) => b.dataset.testid)).toEqual(["thread-info-toggle"]);

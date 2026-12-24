@@ -39,7 +39,7 @@ func TestStopWaitingRemovesTheWakes(t *testing.T) {
 	// top did not create the lead: a thread, not a child.
 	l.waitFor(l.top.ID, "waiting on the lead", func(s Thread) bool { return s.StatusReason == "waiting on 1 thread" })
 
-	res, err := l.m.StopWaiting(l.ctx(), l.top.ID)
+	res, err := l.m.StopWaiting(l.ctx(), l.top.ID, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -93,7 +93,7 @@ func TestStopWaitingRefuses(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			_, err := e.m.StopWaiting(e.ctx(), tt.id)
+			_, err := e.m.StopWaiting(e.ctx(), tt.id, true)
 			if !errors.Is(err, tt.want) || (tt.wantMsg != "" && !strings.Contains(err.Error(), tt.wantMsg)) {
 				t.Fatalf("err = %v, want %v naming %q", err, tt.want, tt.wantMsg)
 			}
@@ -158,7 +158,7 @@ var takeBacks = []struct {
 	take func(t *testing.T, e *env, top, target, sub string) []string
 }{
 	{"stop waiting", func(t *testing.T, e *env, top, _, _ string) []string {
-		res, err := e.m.StopWaiting(e.ctx(), top)
+		res, err := e.m.StopWaiting(e.ctx(), top, true)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -303,7 +303,7 @@ func TestTakeBackIsPerWake(t *testing.T) {
 			sub(a)
 			e.setStep(a.ID, finished)
 			inWindow(t, e, top)
-			if _, err := e.m.StopWaiting(e.ctx(), top); err != nil {
+			if _, err := e.m.StopWaiting(e.ctx(), top, true); err != nil {
 				t.Fatal(err)
 			}
 			sub(b)
@@ -402,14 +402,14 @@ func TestHeldOneShot(t *testing.T) {
 			return stopSubIDs(gone)
 		}, 0},
 		{"stop waiting", func(t *testing.T, l *leadEnv, _ string) []string {
-			res, err := l.m.StopWaiting(l.ctx(), l.top.ID)
+			res, err := l.m.StopWaiting(l.ctx(), l.top.ID, true)
 			if err != nil {
 				t.Fatal(err)
 			}
 			return stopSubIDs(res.Removed)
 		}, 0},
 		{"the lead stops waiting: what is held for top stays", func(t *testing.T, l *leadEnv, _ string) []string {
-			if _, err := l.m.StopWaiting(l.ctx(), l.lead.ID); err != nil {
+			if _, err := l.m.StopWaiting(l.ctx(), l.lead.ID, true); err != nil {
 				t.Fatal(err)
 			}
 			return nil
@@ -479,7 +479,7 @@ func TestStopWaitingStopsShells(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			res, err := e.m.StopWaiting(e.ctx(), s.ID)
+			res, err := e.m.StopWaiting(e.ctx(), s.ID, true)
 			if len(res.Removed) != 1 {
 				t.Errorf("removed %d wakes, want 1", len(res.Removed))
 			}

@@ -15,7 +15,8 @@ const EventRunCommand = "app:run-command"
 // reportIssueURL is opened in the browser by Help > Report an Issue….
 const reportIssueURL = "https://github.com/alexwaumann/code-foundry/issues/new"
 
-// menuCommand is a menu item that runs command in the window.
+// menuCommand is a menu item that runs command in the window: a call, as the palette lists it
+// ("thread.next waiting").
 type menuCommand struct {
 	label   string
 	command string
@@ -48,7 +49,7 @@ var snoozeItem = menuCommand{"Snooze…", "thread.snooze"}
 
 var threadMenu = [][]menuCommand{
 	{{"Rename Thread", "thread.rename"}, {"Fork Thread", "thread.fork"}, snoozeItem, archiveItem},
-	{{"Next Thread Needing You", "thread.needs.next"}, {"Next Finished Thread", "thread.finished.next"}},
+	{{"Next Thread Needing You", "thread.next waiting"}, {"Next Finished Thread", "thread.next done"}},
 }
 
 var terminalMenu = [][]menuCommand{

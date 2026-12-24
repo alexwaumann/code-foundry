@@ -13,7 +13,7 @@ import (
 
 // The read-only subagent view: a thread's own subagent run (spawn depth 1) shown in the
 // content pane like a thread page, its prompt, work log and report, while the thread
-// stays selected. thread.agent.open shows one, thread.agent.up goes back to the thread.
+// stays selected. thread.open --agent shows one, thread.agent.up goes back to the thread.
 
 // ViewSubagent is the UiContext.active_view the GUI sends while it shows a subagent run
 // of the selected thread. thread.agent.up is available there (and from the CLI) only.
@@ -57,42 +57,12 @@ func findAgentRun(runs []*v1.ThreadAgentRun, threadID, ref string) (*v1.ThreadAg
 	return r, nil
 }
 
-// agentViewCommands are thread.agent.open and thread.agent.up (registered by RegisterAgents).
+// agentViewCommands are thread.agent.up (registered by RegisterAgents); thread.open --agent shows a run.
 func agentViewCommands(b AgentsBackend, e Emitter) []Command {
 	return []Command{
 		{
-			Name:      "thread.agent.open",
-			JSON:      reflect.TypeFor[EmitResult](),
-			NoPalette: true,
-			Title:     "Open Subagent",
-			Description: "Show one of a thread's subagent runs read-only in the GUI, under the thread (prompt, work log, report). " +
-				"The run: its id from thread agents --json, or its start.",
-			Category: "Thread",
-			// A verb that drives the GUI with a run id the palette cannot pick: the GUI opens
-			// runs from their Agent rows, the strip above the composer and the thread info card.
-			NoKeybinding: true,
-			Args: []ArgSpec{
-				{Name: "run", Type: String, Required: true, Positional: true, Description: "Agent run id (or its start)"},
-				{Name: "id", Type: String, Required: true, Context: ContextThread, ID: ThreadID, Description: "Thread id" + IDHelp},
-			},
-			When: hasThread,
-			Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
-				id := a.String("id")
-				res, err := b.ListItems(ctx, connect.NewRequest(&v1.ListThreadItemsRequest{ThreadId: id}))
-				if err != nil {
-					return Result{}, err
-				}
-				run, err := findAgentRun(res.Msg.GetSnapshot().GetAgents(), id, a.String("run"))
-				if err != nil {
-					return Result{}, err
-				}
-				// A Message only from the CLI: the GUI toasts non-empty ones, and the view is
-				// feedback enough there.
-				return EmitTo(e, &v1.UiIntent{Intent: &v1.UiIntent_ShowAgentRun_{ShowAgentRun: &v1.UiIntent_ShowAgentRun{ThreadId: id, RunId: run.GetId()}}}).CLIResult(uctx), nil
-			},
-		},
-		{
 			Name:        "thread.agent.up",
+			Internal:    ForWindow,
 			JSON:        reflect.TypeFor[EmitResult](),
 			Title:       "Back to Parent Thread",
 			Description: "Leave the subagent view for the thread that ran the subagent.",

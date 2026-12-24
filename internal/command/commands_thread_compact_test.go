@@ -42,7 +42,7 @@ func TestThreadCompactCommand(t *testing.T) {
 			if tt.fail != nil {
 				fake.Err = tt.fail
 			}
-			res, err := reg.Invoke(context.Background(), command.Context{}, "thread.compact", map[string]string{"id": tt.id})
+			res, err := reg.Invoke(context.Background(), command.Context{}, "thread.compact", map[string]string{"thread": tt.id})
 			if tt.wantErr != 0 {
 				if connect.CodeOf(err) != tt.wantErr || !strings.Contains(err.Error(), tt.errText) {
 					t.Fatalf("err = %v, want %v with %q", err, tt.wantErr, tt.errText)

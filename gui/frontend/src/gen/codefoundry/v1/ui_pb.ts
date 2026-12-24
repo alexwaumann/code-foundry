@@ -603,7 +603,7 @@ export const UiIntent_InvokeCommandSchema: GenMessage<UiIntent_InvokeCommand> = 
 
 /**
  * ShowAgentRun selects a thread and shows one of its own subagent runs (spawn depth 1)
- * read-only in the content pane, its prompt, work and report (thread.agent.open). The
+ * read-only in the content pane, its prompt, work and report (thread.open --agent). The
  * thread stays the selection. A run the window does not know (or a deeper one) leaves
  * the thread showing.
  *
@@ -645,7 +645,7 @@ export type UiIntent_ShowView = Message<"codefoundry.v1.UiIntent.ShowView"> & {
 
   /**
    * What the view shows, for the names that take more than the name: an agent search
-   * (search.open), a full screen pane, the dictation hold's phase, the move picker's
+   * (thread.goto --text), a full screen pane, the dictation hold's phase, the move picker's
    * thread. Each name's keys are documented with its name's constant in
    * internal/command. Empty for every other name.
    *
@@ -671,7 +671,7 @@ export type UiIntent_FocusThread = Message<"codefoundry.v1.UiIntent.FocusThread"
   threadId: string;
 
   /**
-   * Someone asked for this thread (thread.focus): the
+   * Someone asked for this thread (thread.open --focus): the
    * window selects it even when it is a hidden child, which a non-explicit FocusThread
    * (a thread-starting verb's) leaves alone so an agent's threads never take the view.
    *

@@ -1,6 +1,6 @@
 /**
  * The read-only subagent view's commands (internal/command/commands_agents_view.go), as
- * this window starts them: thread.agent.open from the entry points (the Agent rows' Open,
+ * this window starts them: thread.open --agent from the entry points (the Agent rows' Open,
  * the strip's run names, the thread info card's agent rows), thread.agent.up from the view's way
  * back. Escape reaches thread.agent.up through the registry's keybinding.
  */
@@ -10,18 +10,18 @@ import { leaveSubagent } from "./subagentView";
 import { threadContext } from "./threadActions";
 
 export const SUBAGENT_COMMANDS = {
-  open: "thread.agent.open",
+  open: "thread.open",
   up: "thread.agent.up",
 } as const;
 
-/** Whether thread.agent.open can start here: the entry points show only then. */
+/** Whether thread.open can start here: the entry points show only then. */
 export function useCanOpenAgents(): boolean {
   return useCommandsStore((s) => s.commands.some((c) => c.name === SUBAGENT_COMMANDS.open && isStartable(c)));
 }
 
-/** Opens a thread's run: thread.agent.open, which the daemon answers with UiIntent.ShowAgentRun. */
+/** Opens a thread's run: thread.open --agent, which the daemon answers with UiIntent.ShowAgentRun after the thread's tab. */
 export function openAgentRun(threadId: string, runId: string): Promise<boolean> {
-  return runCommand(SUBAGENT_COMMANDS.open, { id: threadId, run: runId }, threadContext(threadId));
+  return runCommand(SUBAGENT_COMMANDS.open, { thread: threadId, agent: runId }, threadContext(threadId));
 }
 
 /**

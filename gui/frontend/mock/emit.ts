@@ -1,7 +1,7 @@
 /**
  * command.EmitResult (internal/command/commands_ui.go): what a command that sends the app
  * windows an intent answers. World.emitTo sends the intent and returns one; a command's
- * run returns `.result()` (the ui.* commands, thread.focus: the message always) or
+ * run returns `.result()` (the ui.* commands, thread.open --focus: the message always) or
  * `.cliResult(ctx)` (the view.* commands: the message only to the CLI, since the GUI
  * toasts a non-empty one and there the change on screen is the feedback). Both carry the
  * JSON `{"windows":N,"receivers":M}`, as the resolved InvokeOut a command's run returns.

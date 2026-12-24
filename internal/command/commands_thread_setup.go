@@ -7,13 +7,59 @@ import (
 	"strings"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
-	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 )
 
-// The ways out of a thread's setup. The GUI offers them in the composer: Cancel while
-// a setup runs; Try again and Edit after it failed or was cancelled, with
-// thread.remove beside them. No chord and no palette entry: they fit one moment of
-// one thread, and When cannot see its state.
+// The ways out of a thread's setup. The GUI offers them in the composer: Cancel while a
+// setup runs (thread.interrupt); Try again (thread.restart) and Edit after it failed or was
+// cancelled, with thread.remove beside them. thread.setup.discard is the window's: no chord and
+// no palette entry, as it fits one moment of one thread, and When cannot see its state.
+
+// setupRunning: s's setup runs in the background, which thread.interrupt cancels instead of
+// a turn. setupEnded: it failed or was canceled, and thread.restart tries it again instead of
+// restarting Claude, which has not started.
+func setupRunning(s *v1.Thread) bool {
+	return s.GetSetup().GetBackground() && s.GetSetup().GetPhase() == v1.ThreadSetupPhase_THREAD_SETUP_PHASE_RUNNING
+}
+
+func setupEnded(s *v1.Thread) bool {
+	p := s.GetSetup().GetPhase()
+	return p == v1.ThreadSetupPhase_THREAD_SETUP_PHASE_FAILED || p == v1.ThreadSetupPhase_THREAD_SETUP_PHASE_CANCELLED
+}
+
+// threadInterruptCmd is thread.interrupt: it stops what the thread does, its turn, or a setup
+// running in the background, which it cancels with what that made.
+// Worktrees that hold work stay, and the message names them.
+func threadInterruptCmd(b ThreadBackend) Command {
+	return Command{
+		Name:  "thread.interrupt",
+		JSON:  reflect.TypeFor[ThreadInterrupted](),
+		Title: "Interrupt Thread",
+		Description: "Stop a thread's running turn; pending requests are withdrawn. During its setup, cancel the setup and remove what it made " +
+			"(worktrees with work in them stay). Once Claude is starting, that is its turn.",
+		Category: "Thread",
+		// No keybinding: Escape (Claude Code's key) stopped turns by accident. The GUI
+		// interrupts from the composer's Interrupt button only.
+		Args: []ArgSpec{positional(threadArg())},
+		When: hasThread,
+		Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
+			id := a.String("thread")
+			if s, err := b.Get(ctx, id, false); err == nil && setupRunning(s) {
+				res, err := b.CancelSetup(ctx, id)
+				if err != nil {
+					return Result{}, err
+				}
+				msg := "canceled the setup of thread " + threadLabel(res.Thread) + keptClause(res.KeptWorktrees)
+				return Result{Message: msg, JSON: ThreadInterrupted{Stopped: "setup", KeptWorktrees: orEmpty(res.KeptWorktrees)}}, nil
+			}
+			// Inside a thread the stopped thread's next message names the thread that
+			// stopped it, not the user.
+			if err := b.Interrupt(ctx, id, uctx.SenderThread()); err != nil {
+				return Result{}, err
+			}
+			return Result{Message: "interrupted thread " + id, JSON: ThreadInterrupted{Stopped: "turn", KeptWorktrees: []string{}}}, nil
+		},
+	}
+}
 
 // keptClause says which worktrees a cleanup left, "" when none.
 func keptClause(kept []string) string {
@@ -23,69 +69,24 @@ func keptClause(kept []string) string {
 	return "; kept for the work in them: " + strings.Join(kept, ", ")
 }
 
-func threadSetupRetry(b ThreadBackend, idArg ArgSpec) Command {
-	return Command{
-		Name:         "thread.setup.retry",
-		JSON:         threadRecord,
-		Title:        "Try Setup Again",
-		Description:  "Run a failed or canceled setup again, in the background: from the step that failed, or from the start after a cancel.",
-		Category:     "Thread",
-		NoPalette:    true,
-		NoKeybinding: true,
-		Args:         []ArgSpec{positional(idArg)},
-		When:         hasThread,
-		CallDetail: func(context.Context, Context, Args) (string, error) {
-			return "It runs the actions set to run when a thread's worktree is made.", nil
-		},
-		Run: func(ctx context.Context, c Context, a Args) (Result, error) {
-			s, err := b.RetrySetup(ctx, a.String("id"), askingThread(c))
-			if err != nil {
-				return Result{}, err
-			}
-			return Result{Message: "trying the setup of thread " + threadLabel(s) + " again; thread wait follows it", JSON: publicrecord.Thread(s)}, nil
-		},
-	}
-}
-
-func threadSetupCancel(b ThreadBackend, idArg ArgSpec) Command {
-	return Command{
-		Name:         "thread.setup.cancel",
-		JSON:         reflect.TypeFor[SetupCanceled](),
-		Title:        "Cancel Setup",
-		Description:  "Stop a thread's running setup and remove what it made. Once Claude is starting it is too late: use thread.interrupt.",
-		Category:     "Thread",
-		NoPalette:    true,
-		NoKeybinding: true,
-		Args:         []ArgSpec{positional(idArg)},
-		When:         hasThread,
-		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-			res, err := b.CancelSetup(ctx, a.String("id"))
-			if err != nil {
-				return Result{}, err
-			}
-			msg := "canceled the setup of thread " + threadLabel(res.Thread) + keptClause(res.KeptWorktrees)
-			return Result{Message: msg, JSON: SetupCanceled{Thread: publicrecord.Thread(res.Thread), KeptWorktrees: orEmpty(res.KeptWorktrees)}}, nil
-		},
-	}
-}
-
-func threadSetupDiscard(b ThreadBackend, idArg ArgSpec) Command {
+func threadSetupDiscard(b ThreadBackend) Command {
 	return Command{
 		Name:         "thread.setup.discard",
+		Internal:     ForWindow,
 		JSON:         reflect.TypeFor[SetupDiscarded](),
 		Title:        "Discard Thread",
 		Description:  "Forget a thread whose setup failed or was canceled, and what it made, as if it had never been sent. Gives back its draft and messages.",
 		Category:     "Thread",
 		NoPalette:    true,
 		NoKeybinding: true,
-		Args:         []ArgSpec{positional(idArg)},
+		Args:         []ArgSpec{positional(threadArg())},
 		When:         hasThread,
 		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-			res, err := b.DiscardSetup(ctx, a.String("id"))
+			res, err := b.DiscardSetup(ctx, a.String("thread"))
 			if err != nil {
 				return Result{}, err
 			}
-			msg := "discarded thread " + a.String("id")
+			msg := "discarded thread " + a.String("thread")
 			if n := len(res.Queued); n > 0 {
 				msg += fmt.Sprintf(", with %s behind its first", plural(n, "queued message"))
 			}

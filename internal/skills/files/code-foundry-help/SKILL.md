@@ -80,7 +80,7 @@ the code-foundry-pages skill's reference/welcome.md.
   `diff.open [<path>…]`, `pr.open <number> [--repo o/r]`, `mcp.open`; every surface, a
   plugin's too: `code-foundry daemon.capabilities --group panel`); `--focus` only when they ask
   to be taken there. A secret goes in by `file.open --edit`.
-- For charts and explanations, pipe HTML to `view.visual --html -`. For a page to keep, use the
+- For charts and explanations, pipe HTML to `thread.visual.add --html -`. For a page to keep, use the
   code-foundry-pages skill (`artifact.attach`, with `/cf/v1/theme.css` and `/cf/v1/bridge.js`).
 - Something worth seeing you did on your own (a page, a PR): open it beside you too unless a
   preference says not to, and say so. No `notification.post --toast`: your turn's end alerts them;

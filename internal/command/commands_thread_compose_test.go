@@ -10,7 +10,6 @@ import (
 	core "github.com/alexwaumann/code-foundry/internal/layout"
 	layoutstore "github.com/alexwaumann/code-foundry/internal/store/layout"
 	"github.com/alexwaumann/code-foundry/internal/store/layout/layouttest"
-	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // thread.new --compose: the new thread's tab takes the place of the composer tab it was
@@ -79,8 +78,8 @@ func draftIn(t *testing.T, store *layouttest.Fake, draft string) string {
 	return c.Result.Tab
 }
 
-// thread.new-like --compose ("New thread on this branch" sent from its composer tab): as
-// thread.new's, the thread's tab takes the composer's place and the draft sent ends.
+// thread.new --like --compose ("New thread on this branch" sent from its composer tab): the
+// thread's tab takes the composer's place and the draft sent ends.
 func TestThreadNewLikeFromAComposer(t *testing.T) {
 	t.Setenv("HOME", "/Users/me")
 	store := layouttest.New(nil)
@@ -93,17 +92,17 @@ func TestThreadNewLikeFromAComposer(t *testing.T) {
 		t.Fatal(err)
 	}
 	fromComposer := command.Context{Window: true, ActiveView: "compose", ActiveThreadID: "s-aaaa00000001", ActiveProjectID: "pj-1"}
-	if _, err := reg.Invoke(ctx, fromComposer, "thread.new-like", map[string]string{"compose": "t-prs"}); !errors.Is(err, command.ErrInvalidArgs) {
+	if _, err := reg.Invoke(ctx, fromComposer, "thread.new", map[string]string{"like": "active", "compose": "t-prs"}); !errors.Is(err, command.ErrInvalidArgs) {
 		t.Fatalf("a tab that is no composer: %v", err)
 	}
 	if n := len(b.Requests()); n != 0 {
 		t.Fatalf("a thread was made anyway: %d calls", n)
 	}
-	res, err := reg.Invoke(ctx, fromComposer, "thread.new-like", map[string]string{"compose": compose})
+	res, err := reg.Invoke(ctx, fromComposer, "thread.new", map[string]string{"like": "active", "compose": compose})
 	if err != nil {
 		t.Fatal(err)
 	}
-	id := res.JSON.(pageapi.ThreadSummary).ID
+	id := res.JSON.(command.ThreadCreated).Thread.ID
 	st := store.Snapshot().State
 	if _, p, tb := st.FindTab(compose); tb != nil {
 		t.Errorf("the composer tab is still open in %s", p.ID)

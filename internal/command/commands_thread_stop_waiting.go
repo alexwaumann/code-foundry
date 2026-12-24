@@ -3,7 +3,6 @@ package command
 import (
 	"context"
 	"errors"
-	"reflect"
 	"slices"
 	"strings"
 
@@ -13,8 +12,8 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 )
 
-// thread.stop-waiting: the waiting strip's Stop waiting. It removes the thread's wakes
-// and stops its background shells. It asks first only when there are shells, naming them,
+// thread.unsubscribe --all --shells: the waiting strip's Stop waiting. It removes the thread's wakes and stops its background shells. It asks first only when
+// there are shells, naming them,
 // since a shell is the one thing it ends. Child threads are not stopped, only no longer
 // listened to, so the words never say they are. Ember's thread refuses it (the store):
 // its wakes run its board.
@@ -29,9 +28,9 @@ type StopThreadWaitingResult struct {
 	StoppedShells []*v1.BackgroundShell
 }
 
-// StopWaitingBackend is what thread.stop-waiting needs of internal/api's Thread.
+// StopWaitingBackend is what thread.unsubscribe --all needs of internal/api's Thread.
 type StopWaitingBackend interface {
-	StopWaiting(ctx context.Context, threadID string) (*StopThreadWaitingResult, error)
+	StopWaiting(ctx context.Context, threadID string, shells bool) (*StopThreadWaitingResult, error)
 }
 
 // stopWaitingConfirm asks about shells, naming them.
@@ -84,8 +83,9 @@ func shellIDs(shells []*v1.BackgroundShell) string {
 // errShellsChanged refuses a yes given to another list of shells. Nothing was stopped.
 var errShellsChanged = errors.New("the thread's background shells changed since you were asked; nothing was stopped, so ask again")
 
-// canStopWaiting is thread.stop-waiting's When: in a window, not for a resident thread, which
-// always refuses it. From the CLI whenever a thread is named, so that the refusal says why.
+// canStopWaiting is when the Stop Waiting row is offered: in a window, not for a resident
+// thread, which always refuses it. From the CLI whenever a thread is named, so that the refusal
+// says why.
 func canStopWaiting(b ThreadBackend) func(Context) bool {
 	return func(c Context) bool {
 		if !hasThread(c) {
@@ -99,56 +99,42 @@ func canStopWaiting(b ThreadBackend) func(Context) bool {
 	}
 }
 
-func threadStopWaitingCmd(b ThreadBackend, idArg ArgSpec) Command {
-	// A resident thread refuses in Run (the store's rule), so it is not asked first.
-	shells := func(ctx context.Context, a Args) []*v1.BackgroundShell {
-		res, err := b.Get(ctx, a.String("id"), false)
+// stopWaitingShells are the shells that thread.unsubscribe --all --shells stops, which it asks
+// about; none for any other call. A resident thread refuses in Run (the store's rule), so it is
+// not asked first.
+func stopWaitingShells(b ThreadBackend) func(context.Context, Args) []*v1.BackgroundShell {
+	return func(ctx context.Context, a Args) []*v1.BackgroundShell {
+		if !a.Bool("all") || !a.Bool("shells") {
+			return nil
+		}
+		res, err := b.Get(ctx, a.String("thread"), false)
 		if err != nil || res.GetKind() == v1.ThreadKind_THREAD_KIND_RESIDENT {
 			return nil // Run reports it
 		}
 		return res.GetBackgroundShells()
 	}
-	return Command{
-		Name:    "thread.stop-waiting",
-		JSON:    reflect.TypeFor[StoppedWaiting](),
-		NoIndex: true,
-		Title:   "Stop Waiting",
-		Description: "Remove everything that would wake a thread and stop its background shells. Child threads keep working " +
-			"and subagents run to their end.",
-		Category:     "Thread",
-		NoKeybinding: true,
-		Args:         []ArgSpec{idArg, shownArg},
-		When:         canStopWaiting(b),
-		Confirm:      "Stop this thread's background shells?",
-		ConfirmLabel: "Stop waiting",
-		BindConfirm:  shownArg.Name,
-		ConfirmIf:    func(ctx context.Context, _ Context, a Args) bool { return len(shells(ctx, a)) > 0 },
-		DynamicConfirm: func(ctx context.Context, _ Context, a Args) string {
-			return stopWaitingConfirm(shells(ctx, a))
-		},
-		ConfirmBind: func(ctx context.Context, _ Context, a Args, asked string) string {
-			now := shells(ctx, a)
-			if stopWaitingConfirm(now) != asked {
-				return noShellsShown
-			}
-			return shellIDs(now)
-		},
-		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-			// A yes covers the shells it named. One that ended is fine; none is killed unnamed.
-			if shown := a.String(shownArg.Name); shown != "" {
-				ids := strings.Split(shown, ",")
-				for _, sh := range shells(ctx, a) {
-					if !slices.Contains(ids, sh.GetTaskId()) {
-						return Result{}, connect.NewError(connect.CodeFailedPrecondition, errShellsChanged)
-					}
-				}
-			}
-			res, err := b.StopWaiting(ctx, a.String("id"))
-			if err != nil {
-				return Result{}, err
-			}
-			return Result{Message: StopWaitingMessage(res), JSON: StoppedWaiting{Thread: publicrecord.Thread(res.Thread),
-				Removed: publicrecord.Subscriptions(res.Removed), StoppedShells: publicrecord.Shells(res.StoppedShells)}}, nil
-		},
+}
+
+// stopWaiting is thread.unsubscribe --all: everything that would wake the thread goes, and with
+// shells its background shells stop too.
+func stopWaiting(ctx context.Context, b ThreadBackend, a Args, stopping func(context.Context, Args) []*v1.BackgroundShell) (Result, error) {
+	id := a.String("thread")
+	if id == "" {
+		return Result{}, InvalidArg("thread", "give the thread whose wakes to remove")
 	}
+	// A yes covers the shells it named. One that ended is fine; none is killed unnamed.
+	if shown := a.String(shownArg.Name); shown != "" {
+		ids := strings.Split(shown, ",")
+		for _, sh := range stopping(ctx, a) {
+			if !slices.Contains(ids, sh.GetTaskId()) {
+				return Result{}, connect.NewError(connect.CodeFailedPrecondition, errShellsChanged)
+			}
+		}
+	}
+	res, err := b.StopWaiting(ctx, id, a.Bool("shells"))
+	if err != nil {
+		return Result{}, err
+	}
+	return Result{Message: StopWaitingMessage(res), JSON: UnsubscribeResult{Removed: publicrecord.Subscriptions(res.Removed),
+		Failed: []SubscriptionFailure{}, StoppedShells: publicrecord.Shells(res.StoppedShells)}}, nil
 }

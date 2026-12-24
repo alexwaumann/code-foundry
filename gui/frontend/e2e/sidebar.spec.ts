@@ -35,7 +35,7 @@ test("the focused list takes real keys: Home, ↓ and Enter select; cmd+2 is the
 // Pin and Unpin from the row menu (thread.pin's args and context, the row moving to the top with its
 // glyph and back): src/components/sidebar/Sidebar.test.tsx ("the row menu").
 
-// Run in from the row menu (the members, the current one disabled, thread.run-in's args and context,
+// Run in from the row menu (the members, the current one disabled, thread.move's args and context,
 // the row's queued move) and in the palette's picker; absent for a one-project thread:
 // src/components/sidebar/RunIn.test.tsx. The palette offering it only for a workspace thread is the
 // daemon's When (internal/command); queuing until idle and the new worktree are the daemon's

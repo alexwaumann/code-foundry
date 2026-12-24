@@ -44,6 +44,9 @@ type LayoutDeps struct {
 	// Settings reads layout.thread_info, the info card of a thread never toggled, for
 	// thread.info's toggle. Nil: shown.
 	Settings SettingsBackend
+	// Emitter shows a subagent run (thread.open --agent) and a thread that a thread or the CLI
+	// brings to the user (thread.open --focus). Nil: neither is sent.
+	Emitter Emitter
 }
 
 // layout is what every layout command runs against.
@@ -51,6 +54,7 @@ type layout struct {
 	store    layoutstore.Store
 	thread   ThreadBackend
 	settings SettingsBackend
+	emitter  Emitter
 }
 
 var errNoLayout = connect.NewError(connect.CodeUnimplemented, errors.New("this daemon keeps no layout"))
@@ -316,7 +320,7 @@ func (l layout) resolveSpace(_ context.Context, arg, ref string) (string, error)
 // thread.open, thread.space.move, composer.new and composer.draft.*, and the tab, pane, split,
 // space and draft id kinds they take.
 func RegisterLayout(r *Registry, d LayoutDeps) error {
-	l := layout{store: d.Layout, thread: d.Thread, settings: d.Settings}
+	l := layout{store: d.Layout, thread: d.Thread, settings: d.Settings, emitter: d.Emitter}
 	r.SetIDLister(TabID, l.ids(func(st *core.State, add func(string)) {
 		eachNode(st, func(n *core.Node) {
 			for _, tb := range n.Tabs {

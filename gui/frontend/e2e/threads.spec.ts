@@ -158,7 +158,7 @@ test("rename inline: double-click commits via thread.rename, cmd+r from the prom
   expect((await invocations()).length).toBe(before);
 });
 
-// Regenerate name from the row menu (thread.regenerate-name's args and context, the old name muted
+// Regenerate name from the row menu (thread.rename --auto's args and context, the old name muted
 // while it runs, then the new one): src/components/sidebar/Sidebar.test.tsx; the muted styles:
 // src/components/sidebar/SidebarRow.test.tsx ("SidebarRow provisional name").
 

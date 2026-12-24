@@ -15,7 +15,7 @@ import (
 //   - viewActions in gui/frontend/src/keys/bindings.ts: GUI-local actions that win over
 //     any command, even in a focused terminal (a command bound there never fires). The
 //     nine ctrl+cmd+<digit> chords switch to that space. cmd+shift+a was the Needs you jump's until that became a
-//     command, thread.needs.next on cmd+shift+n, and the chord thread.archive's;
+//     command, `thread.next waiting` on cmd+shift+n, and the chord thread.archive's;
 //   - editingChords in gui/frontend/src/keys/chord.ts: clipboard/undo, always left to
 //     the focused terminal or text field;
 //   - the Wails app menu (gui/app.go appMenu): quit, hide, hide others, minimize, full

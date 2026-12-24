@@ -23,7 +23,8 @@ import { hideThread, useThreadsStore } from "./threads";
 import { useUiStore } from "./ui";
 import { useWorkspacesStore } from "./workspaces";
 
-export const SETUP_COMMANDS = { retry: "thread.setup.retry", cancel: "thread.setup.cancel", discard: "thread.setup.discard" } as const;
+/** A setup's Try again and Cancel are the thread's restart and interrupt: the daemon runs the setup again, or cancels it, while its setup failed or runs. */
+export const SETUP_COMMANDS = { retry: "thread.restart", cancel: "thread.interrupt", discard: "thread.setup.discard" } as const;
 
 /** What a draft sends as draft_json: everything that puts it back, as lib/setupDraft says. */
 export function setupDraftJson(target: ComposeTarget, d: Draft): string {
@@ -63,11 +64,11 @@ export function noteSentFrom(threadId: string, target: ComposeTarget): void {
   sentFrom.set(threadId, target);
 }
 
-/** thread.setup.retry (the note's Try again). The daemon's refusal is the composer's error line. */
+/** thread.restart after a failed setup (the note's Try again). The daemon's refusal is the composer's error line. */
 export async function retrySetup(threadId: string): Promise<boolean> {
   const key = threadDraftKey(threadId);
   updateDraft(key, { error: null });
-  const res = await runCommandForResult(SETUP_COMMANDS.retry, { id: threadId }, {
+  const res = await runCommandForResult(SETUP_COMMANDS.retry, { thread: threadId }, {
     ctx: threadContext(threadId),
     quiet: true,
     expected: () => true,
@@ -85,13 +86,13 @@ export const CANCEL_TOO_LATE = "This setup has just ended.";
 export const EDIT_TOO_LATE = "This setup is running again, so there is no send to undo.";
 
 /**
- * thread.setup.cancel (Interrupt's place while a setup runs). What it left for the work in
+ * thread.interrupt while a setup runs (Interrupt's place then). What it left for the work in
  * it goes on the notice line. Too late, because Claude is starting or the setup failed just
  * then, is no failure: the daemon's word on it, without alarm, and the composer shows what
  * is true now. The daemon's refusal names the thread by id, which is no use here.
  */
 export async function cancelSetup(threadId: string): Promise<boolean> {
-  const res = await runCommandForResult(SETUP_COMMANDS.cancel, { id: threadId }, {
+  const res = await runCommandForResult(SETUP_COMMANDS.cancel, { thread: threadId }, {
     ctx: threadContext(threadId),
     quiet: true,
     expected: (err) => {
@@ -250,7 +251,7 @@ export async function editSetup(threadId: string): Promise<boolean> {
   showComposer(waitIn);
   const restore = hideThread(threadId);
   const failure = { message: "", tooLate: false };
-  const res = await runCommandForResult(SETUP_COMMANDS.discard, { id: threadId }, {
+  const res = await runCommandForResult(SETUP_COMMANDS.discard, { thread: threadId }, {
     ctx,
     quiet: true,
     expected: (err) => {

@@ -28,9 +28,9 @@ const RESTARTS = ["app.restart"] as const;
 /** The threads a thread.archive call archives (not those it unarchives); [] when it archives none. */
 export function threadsArchived(args: Readonly<Record<string, string>>, ctx: Pick<UiContextView, "activeThreadId">): string[] {
   if (args.archived === "false") return [];
-  const ids = (args.ids ?? "").split(",").map((x) => x.trim()).filter(Boolean);
-  if (ids.length > 0) return ids;
-  const id = args.id || ctx.activeThreadId;
+  const ids = (args.thread ?? "").split(",").map((x) => x.trim()).filter(Boolean);
+  if (ids.length > 1) return ids;
+  const id = ids[0] || ctx.activeThreadId;
   if (!id) return [];
   // Without `archived` it toggles: an archived thread is unarchived.
   if (args.archived === undefined && (useThreadsStore.getState().byId[id]?.archivedAtMs ?? null) !== null) return [];

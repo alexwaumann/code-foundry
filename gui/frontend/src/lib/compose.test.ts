@@ -221,8 +221,8 @@ describe("project sets", () => {
       { kind: "set", projectIds: ["api", "web"], primary: "workspace", workspaceId: "w-1", newWorktree: true, branch: "", base: "", baseFor: [] },
       { project: "workspace", projects: "api,web", workspace: "w-1", "new-worktree": "true", model: "haiku", effort: "medium", permission: "auto", prompt: "Fix login" },
     ],
-    ["like, the thread's own primary", { kind: "like", threadId: "s-1", primary: "" }, { id: "s-1", model: "haiku", effort: "medium", permission: "auto", prompt: "Fix login" }],
-    ["like, another primary", { kind: "like", threadId: "s-1", primary: "api" }, { id: "s-1", project: "api", model: "haiku", effort: "medium", permission: "auto", prompt: "Fix login" }],
+    ["like, the thread's own primary", { kind: "like", threadId: "s-1", primary: "" }, { like: "s-1", model: "haiku", effort: "medium", permission: "auto", prompt: "Fix login" }],
+    ["like, another primary", { kind: "like", threadId: "s-1", primary: "api" }, { like: "s-1", project: "api", model: "haiku", effort: "medium", permission: "auto", prompt: "Fix login" }],
   ])("threadArgs: %s", (_name, place, want) => {
     expect(threadArgs(place, prompt, [])).toEqual(want);
   });

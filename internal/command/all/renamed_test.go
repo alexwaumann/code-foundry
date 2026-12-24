@@ -57,7 +57,11 @@ var placeholder = regexp.MustCompile(`<[^>]+>`)
 // What the table says to call is there, and an old name is not.
 func TestRenamedCallsExist(t *testing.T) {
 	reg := registry(t)
-	for _, old := range command.OldNames() {
+	olds := command.OldNames()
+	for i, old := range olds {
+		if i > 0 && olds[i-1] == old {
+			t.Errorf("%s is in both renamed and gone in internal/command/renamed.go, and only renamed's line is shown: keep the one that says what to do now", old)
+		}
 		name, arg, _ := strings.Cut(old, " --")
 		if c, ok := reg.Get(name); ok && (arg == "" || hasArg(c, arg)) {
 			t.Errorf("%s is in internal/command/renamed.go, and it is still there", old)

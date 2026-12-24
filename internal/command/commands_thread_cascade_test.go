@@ -56,17 +56,17 @@ func TestThreadArchiveHiddenChildren(t *testing.T) {
 				"2 hidden child threads are still working; archiving ends their turns and archives them too. " + keepN},
 		{name: "the root mid-turn alone: as before", current: busyRoot, cascade: map[string][]*v1.Thread{"s5": {idleKid}},
 			wantAsk: "Archive thread lead? Claude is still working; archiving ends the turn."},
-		{name: "unarchiving never asks", args: map[string]string{"id": "s5", "archived": "false"}, current: idleRoot,
+		{name: "unarchiving never asks", args: map[string]string{"thread": "s5", "archived": "false"}, current: idleRoot,
 			cascade: map[string][]*v1.Thread{"s5": {busyKid}}},
-		{name: "ids: a working child of one asks", args: map[string]string{"ids": "s5,s6"},
+		{name: "ids: a working child of one asks", args: map[string]string{"thread": "s5,s6"},
 			others:  []*v1.Thread{{Id: "s5", Name: "lead", State: connected}, {Id: "s6", State: connected}},
 			cascade: map[string][]*v1.Thread{"s6": {busyKid}},
 			wantAsk: "Archive 2 threads? 1 hidden child thread is still working; archiving ends its turn and archives it too. " + keep1},
-		{name: "ids: a child listed itself is counted as a listed thread", args: map[string]string{"ids": "s5,k1"},
+		{name: "ids: a child listed itself is counted as a listed thread", args: map[string]string{"thread": "s5,k1"},
 			others:  []*v1.Thread{{Id: "s5", State: connected}, busyKid},
 			cascade: map[string][]*v1.Thread{"s5": {busyKid}},
 			wantAsk: "Archive 2 threads? 1 of them is busy: k1 (Claude is still working). Archiving ends its turn or stops its background work."},
-		{name: "ids: one id is the single-thread question", args: map[string]string{"ids": "s5"},
+		{name: "ids: one id is the single-thread question", args: map[string]string{"thread": "s5"},
 			others:  []*v1.Thread{{Id: "s5", Name: "lead", State: connected}},
 			cascade: map[string][]*v1.Thread{"s5": {busyKid}},
 			wantAsk: "Archive thread lead? 1 hidden child thread is still working; archiving ends its turn and archives it too. " + keep1},
@@ -77,7 +77,7 @@ func TestThreadArchiveHiddenChildren(t *testing.T) {
 			b.Current, b.Others, b.Cascade = tt.current, tt.others, tt.cascade
 			args := tt.args
 			if args == nil {
-				args = map[string]string{"id": "s5", "archived": "true"}
+				args = map[string]string{"thread": "s5", "archived": "true"}
 			}
 			_, err := reg.Invoke(context.Background(), command.Context{}, "thread.archive", args)
 			var ce *command.ConfirmError
@@ -93,7 +93,7 @@ func TestThreadArchiveHiddenChildren(t *testing.T) {
 			}
 			// The command archives the root (or the ids) only: the daemon cascades.
 			for _, m := range b.Requests() {
-				if r, ok := m.(commandtest.ArchiveThread); ok && strings.HasPrefix(r.ID, "k") && !strings.Contains(args["ids"], r.ID) {
+				if r, ok := m.(commandtest.ArchiveThread); ok && strings.HasPrefix(r.ID, "k") && !strings.Contains(args["thread"], r.ID) {
 					t.Errorf("the command archived the hidden child %s itself", r.ID)
 				}
 			}
@@ -129,7 +129,7 @@ func TestThreadRemoveHiddenChildren(t *testing.T) {
 			wantAsk: plain + " 1 hidden child thread below it is still working, and is removed too. " + keep1},
 		{name: "two working children", cascade: map[string][]*v1.Thread{"s5": {busyKid, askingKid}},
 			wantAsk: plain + " 2 hidden child threads below it are still working, and are removed too. " + keepN},
-		{name: "ids: a listed child is not counted", args: map[string]string{"ids": "s5,k1"},
+		{name: "ids: a listed child is not counted", args: map[string]string{"thread": "s5,k1"},
 			cascade: map[string][]*v1.Thread{"s5": {busyKid, askingKid}},
 			wantAsk: "Remove 2 threads? Claude stops in each that runs; they are deleted with their conversations and terminals: s5, k1. " +
 				"1 hidden child thread below it is still working, and is removed too. " + keep1},
@@ -140,7 +140,7 @@ func TestThreadRemoveHiddenChildren(t *testing.T) {
 			b.Cascade = tt.cascade
 			args := tt.args
 			if args == nil {
-				args = map[string]string{"id": "s5"}
+				args = map[string]string{"thread": "s5"}
 			}
 			_, err := reg.Invoke(context.Background(), command.Context{}, "thread.remove", args)
 			var ce *command.ConfirmError
@@ -166,21 +166,21 @@ func TestThreadRemoveDeletesFiles(t *testing.T) {
 		wantAsk  string
 		wantGone string
 	}{
-		{name: "none", args: map[string]string{"id": "s7"}, wantAsk: plain("s7"), wantGone: "s7"},
-		{name: "one page", args: map[string]string{"id": "s5"}, files: []string{"/p/notes.html"},
+		{name: "none", args: map[string]string{"thread": "s7"}, wantAsk: plain("s7"), wantGone: "s7"},
+		{name: "one page", args: map[string]string{"thread": "s5"}, files: []string{"/p/notes.html"},
 			wantAsk: plain("s5") + " The page notes.html is deleted too, with anything saved in it.", wantGone: "s5"},
-		{name: "one document", args: map[string]string{"id": "s5"}, files: []string{"/p/plan.md"},
+		{name: "one document", args: map[string]string{"thread": "s5"}, files: []string{"/p/plan.md"},
 			wantAsk: plain("s5") + " The document plan.md is deleted too.", wantGone: "s5"},
-		{name: "several pages", args: map[string]string{"id": "s5"}, files: []string{"/p/board.html", "/p/sub/todo.HTM"},
+		{name: "several pages", args: map[string]string{"thread": "s5"}, files: []string{"/p/board.html", "/p/sub/todo.HTM"},
 			wantAsk: plain("s5") + " 2 pages are deleted too, with anything saved in them: board.html, todo.HTM.", wantGone: "s5"},
-		{name: "several images", args: map[string]string{"id": "s5"}, files: []string{"/p/a.png", "/p/b.png"},
+		{name: "several images", args: map[string]string{"thread": "s5"}, files: []string{"/p/a.png", "/p/b.png"},
 			wantAsk: plain("s5") + " 2 images are deleted too: a.png, b.png.", wantGone: "s5"},
-		{name: "of several kinds", args: map[string]string{"id": "s5"}, files: []string{"/p/a.md", "/p/b.md", "/p/c.html", "/p/d.md"},
+		{name: "of several kinds", args: map[string]string{"thread": "s5"}, files: []string{"/p/a.md", "/p/b.md", "/p/c.html", "/p/d.md"},
 			wantAsk: plain("s5") + " 4 files are deleted too, with anything saved in them: a.md, b.md, c.html, d.md.", wantGone: "s5"},
-		{name: "a hidden child's", args: map[string]string{"id": "s7"}, cascade: kid, files: []string{"/p/report.html"},
+		{name: "a hidden child's", args: map[string]string{"thread": "s7"}, cascade: kid, files: []string{"/p/report.html"},
 			wantAsk: plain("s7") + " The page report.html is deleted too, with anything saved in it." +
 				" 1 hidden child thread below it is removed too. To keep its work, fork it first (Fork Thread).", wantGone: "s7 k1"},
-		{name: "several threads", args: map[string]string{"ids": "s5,s6"}, files: []string{"/p/a.html"},
+		{name: "several threads", args: map[string]string{"thread": "s5,s6"}, files: []string{"/p/a.html"},
 			wantAsk: "Remove 2 threads? Claude stops in each that runs; they are deleted with their conversations and terminals: s5, s6." +
 				" The page a.html is deleted too, with anything saved in it.", wantGone: "s5 s6"},
 	}

@@ -7,7 +7,7 @@ import { useThreadsStore } from "./threads";
  * The custom snooze dialog ("Pick a date and time…" in the snooze menus,
  * components/snooze/SnoozeDialog.tsx): which thread it snoozes. The dialog invokes
  * thread.snooze itself (snoozeThread; given several threads from the sidebar's selection, one
- * thread.snooze --ids: stores/bulkThreadActions.ts); it adds no user action of its own.
+ * thread.snooze a,b,c: stores/bulkThreadActions.ts); it adds no user action of its own.
  */
 interface SnoozeDialogState {
   open: boolean;

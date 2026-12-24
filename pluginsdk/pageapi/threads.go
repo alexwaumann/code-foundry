@@ -17,11 +17,11 @@ var (
 	WorkspaceList = watch[WorkspaceListArgs, WorkspaceListResult]("workspace.list", AnyPage, "The user's workspaces: projects that threads work in together.")
 
 	// ThreadRename is thread.rename.
-	ThreadRename = action[ThreadRenameArgs, None]("thread.rename", LinkedThread, changes("thread.get", "thread.list"), "Renames the thread.")
+	ThreadRename = action[ThreadRenameArgs, *ThreadSummary]("thread.rename", LinkedThread, changes("thread.get", "thread.list"), "Renames the thread, or with auto names it again by its overall task.")
 	// ThreadPin is thread.pin.
 	ThreadPin = action[ThreadPinArgs, None]("thread.pin", LinkedThread, changes("thread.get", "thread.list"), "Pins the thread in the sidebar, or unpins it.")
 	// ThreadArchive is thread.archive.
-	ThreadArchive = action[ThreadArchiveArgs, *ThreadBatch]("thread.archive", LinkedThread, changes("terminal.list", "thread.get", "thread.list"), "Archives the thread, or unarchives it. Archiving a thread that works ends its turn, but for one that archives itself, which is archived when its turn ends and is among deferred.")
+	ThreadArchive = action[ThreadArchiveArgs, *ThreadBatch]("thread.archive", LinkedThread, changes("terminal.list", "thread.get", "thread.list", "thread.transcript"), "Archives the thread, or unarchives it. Archiving a thread that works ends its turn, but for one that archives itself, which is archived when its turn ends and is among deferred.")
 
 	// ThreadOpen is thread.open.
 	ThreadOpen = navigation[ThreadOpenArgs, NavigationResult]("thread.open", AnyPage, changes(), "Opens a thread's tab, or shows the one it has.")
@@ -91,14 +91,15 @@ type WorkspaceListResult struct {
 
 // ThreadRenameArgs are thread.rename's.
 type ThreadRenameArgs struct {
-	Name string `json:"name"`
+	Name string `json:"name,omitempty" doc:"The new name, which turns off automatic naming. Required without auto."`
+	Auto bool   `json:"auto,omitempty" doc:"Name it again by its overall task, from its first message and latest turns, instead."`
 	OnThread
 }
 
 // ThreadOpenArgs are thread.open's.
 type ThreadOpenArgs struct {
-	ID    string `json:"id" doc:"The thread's id. A plugin's page in a thread's tab has it from its view."`
-	Focus *bool  `json:"focus,omitempty" doc:"false: open its tab and leave the user where they are. If left out, they are taken there if they clicked."`
+	Thread string `json:"thread" doc:"The thread's id. A plugin's page in a thread's tab has it from its view."`
+	Focus  *bool  `json:"focus,omitempty" doc:"false: open its tab and leave the user where they are. If left out, they are taken there if they clicked."`
 }
 
 // ThreadPinArgs are thread.pin's.
@@ -233,7 +234,7 @@ type ThreadSummary struct {
 	CacheExpiresAt     time.Time           `json:"cacheExpiresAt,omitzero" doc:"When Claude's cache of the conversation ends. The next message then costs contextRereadUsd more."`
 	ContextRereadUSD   float64             `json:"contextRereadUsd,omitempty" doc:"What it costs to read the conversation again without the cache."`
 	ClaudeSessionID    string              `json:"claudeSessionId,omitempty" doc:"Claude Code's own id of the conversation."`
-	Epoch              int32               `json:"epoch,omitempty" doc:"1, and one more each time thread.reseed started it over with an empty conversation."`
+	Epoch              int32               `json:"epoch,omitempty" doc:"1, and one more each time it started over with an empty conversation (Ember's thread does)."`
 	ReseedPending      bool                `json:"reseedPending,omitempty" doc:"It is started over once the running turn ends."`
 	TranscriptMissing  bool                `json:"transcriptMissing,omitempty" doc:"Claude Code deleted the conversation, so it cannot go on with it."`
 	ExitCode           int32               `json:"exitCode,omitempty" doc:"What its last process exited with, if that is not 0."`

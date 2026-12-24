@@ -57,12 +57,12 @@ func threadPassUpCmd(b ThreadBackend) Command {
 		Category:     "Thread",
 		NoKeybinding: true,
 		Args: []ArgSpec{
-			{Name: "id", Type: String, Required: true, Positional: true, ID: ThreadID, Description: "The worker whose request goes up" + IDHelp},
+			{Name: "thread", Type: String, Required: true, Positional: true, ID: ThreadID, Description: "The worker whose request goes up" + IDHelp},
 			{Name: "request", Type: String, Description: "Its pending request's id (default: its oldest pending question or permission prompt, else its thread ask)"},
 		},
 		When: hasThreadOrCLI,
 		Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
-			res, err := b.PassUp(ctx, uctx.SenderThread(), a.String("id"), a.String("request"))
+			res, err := b.PassUp(ctx, uctx.SenderThread(), a.String("thread"), a.String("request"))
 			if err != nil {
 				return Result{}, err
 			}

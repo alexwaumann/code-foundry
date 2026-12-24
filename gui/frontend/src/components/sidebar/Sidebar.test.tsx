@@ -319,12 +319,12 @@ describe("Sidebar: the Snoozed and Archived footers", () => {
 });
 
 describe("Sidebar: Regenerate name", () => {
-  it("runs thread.regenerate-name for the row; the old name shows muted and italic while it runs, then the new one", async () => {
-    daemon.handlers.set("thread.regenerate-name", (inv) => {
-      setThread(inv.args.id ?? "", { naming: true });
+  it("runs thread.rename --auto for the row; the old name shows muted and italic while it runs, then the new one", async () => {
+    daemon.handlers.set("thread.rename", (inv) => {
+      setThread(inv.args.thread ?? "", { naming: true });
       return { message: "", resultJson: "" };
     });
-    useCommandsStore.setState((s) => ({ commands: [...s.commands, cmd("thread.regenerate-name", "Regenerate Thread Name")] }));
+    useCommandsStore.setState((s) => ({ commands: [...s.commands, { ...cmd("thread.rename", "Regenerate Thread Name"), call: "thread.rename --auto", given: { auto: "true" } }] }));
     render(<Sidebar />);
     fireEvent.contextMenu(rowOf("s:s-3") as HTMLElement);
     fireEvent.click(within(await screen.findByTestId("row-menu")).getByTestId("menu-regenerate-name"));
@@ -333,7 +333,7 @@ describe("Sidebar: Regenerate name", () => {
       expect(name().getAttribute("data-provisional")).toBe("true");
     });
     expect(name().textContent).toBe("Fix resize race");
-    expect(lastInvocation("thread.regenerate-name")).toMatchObject({ args: { id: "s-3" }, context: { activeThreadId: "s-3" } });
+    expect(lastInvocation("thread.rename")).toMatchObject({ args: { thread: "s-3", auto: "true" }, context: { activeThreadId: "s-3" } });
     setThread("s-3", { naming: false, name: "Regenerated thread name" });
     expect(name().textContent).toBe("Regenerated thread name");
     expect(name().getAttribute("data-provisional")).toBeNull();

@@ -14,7 +14,8 @@ import (
 // thread's title menu then offers Restart Claude, running this command). Any thread,
 // stale or not. It asks for confirmation when the restart cuts something off: a running
 // turn or a pending question (interrupted), background agents or shells (stopped), a
-// report Claude is about to make.
+// report Claude is about to make. After a setup failed or was canceled it runs the setup
+// again instead, which asks nothing: what the setup kept stays.
 
 // RestartThreadResult is what Thread.Restart gives.
 type RestartThreadResult struct {
@@ -31,8 +32,8 @@ type RestartBackend interface {
 // threadRestartConfirm is thread.restart's confirmation for this call, "" when it cuts
 // nothing off (or the thread is unknown: Run reports it).
 func threadRestartConfirm(ctx context.Context, b ThreadBackend, a Args) string {
-	s, err := b.Get(ctx, a.String("id"), false)
-	if err != nil {
+	s, err := b.Get(ctx, a.String("thread"), false)
+	if err != nil || setupEnded(s) {
 		return ""
 	}
 	q := "Restart Claude for " + threadNameOrID(s) + "? The conversation continues"
@@ -46,20 +47,26 @@ func threadRestartConfirm(ctx context.Context, b ThreadBackend, a Args) string {
 	return q + ", but " + why + "; restarting " + ends + "."
 }
 
-func threadRestartCmd(b ThreadBackend, idArg ArgSpec) Command {
-	idArg.Positional = true
+func threadRestartCmd(b ThreadBackend) Command {
 	return Command{
-		Name:    "thread.restart",
-		JSON:    reflect.TypeFor[ThreadRestarted](),
-		NoIndex: true,
-		Title:   "Restart Claude",
+		Name:  "thread.restart",
+		JSON:  reflect.TypeFor[ThreadRestarted](),
+		Title: "Restart Claude",
 		Description: "Restart a thread's Claude process with the same conversation, so it picks up what changed outside it, " +
 			"such as a plugin's environment. A running turn is interrupted; background agents and shells stop. " +
-			"A thread whose Claude is not running is left as it is: its next message starts Claude afresh.",
-		Category:     "Thread",
-		Args:         []ArgSpec{idArg},
-		When:         hasThread,
-		Confirm:      "Restart Claude for {id}? The conversation continues; the current turn is interrupted.",
+			"A thread whose Claude is not running is left as it is: its next message starts Claude afresh. " +
+			"After a setup failed or was canceled, run the setup again, in the background: from the step that failed, or from the start after a cancel.",
+		Category: "Thread",
+		Args:     []ArgSpec{positional(threadArg())},
+		When:     hasThread,
+		// The setup's actions run again on a retry: an agent's call says so.
+		CallDetail: func(ctx context.Context, _ Context, a Args) (string, error) {
+			if s, err := b.Get(ctx, a.String("thread"), false); err == nil && setupEnded(s) {
+				return "It runs the actions set to run when a thread's worktree is made.", nil
+			}
+			return "", nil
+		},
+		Confirm:      "Restart Claude for {thread}? The conversation continues; the current turn is interrupted.",
 		ConfirmLabel: "Restart",
 		ConfirmIf: func(ctx context.Context, _ Context, a Args) bool {
 			return threadRestartConfirm(ctx, b, a) != ""
@@ -67,8 +74,17 @@ func threadRestartCmd(b ThreadBackend, idArg ArgSpec) Command {
 		DynamicConfirm: func(ctx context.Context, _ Context, a Args) string {
 			return threadRestartConfirm(ctx, b, a)
 		},
-		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-			res, err := b.Restart(ctx, a.String("id"))
+		Run: func(ctx context.Context, c Context, a Args) (Result, error) {
+			id := a.String("thread")
+			if s, err := b.Get(ctx, id, false); err == nil && setupEnded(s) {
+				s, err := b.RetrySetup(ctx, id, askingThread(c))
+				if err != nil {
+					return Result{}, err
+				}
+				return Result{Message: "trying the setup of thread " + threadLabel(s) + " again; thread wait follows it",
+					JSON: ThreadRestarted{Thread: publicrecord.Thread(s), Setup: true}}, nil
+			}
+			res, err := b.Restart(ctx, id)
 			if err != nil {
 				return Result{}, err
 			}

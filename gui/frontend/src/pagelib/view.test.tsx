@@ -46,7 +46,7 @@ describe("the plugin SDK and injected client", () => {
       view.watch("pr.list", {}, ({ data }) => { task(() => { log.push("drawn " + String(data?.account?.login)); task(() => { log.push("effects"); }); }); });
       const id = sent("watchResource")[0]?.id;
       for (const [type, act] of Object.entries({
-        invoke: () => view.invoke("thread.pin", { id: "s-1", pinned: true }), request: () => view.request("save", {}), act: () => view.act("click"),
+        invoke: () => view.invoke("thread.pin", { thread: "s-1", pinned: true }), request: () => view.request("save", {}), act: () => view.act("click"),
       })) {
         log.length = 0;
         const done = act().then(() => { log.push("done"); });
@@ -63,7 +63,7 @@ describe("the plugin SDK and injected client", () => {
       const { view, deliver, sent } = await loadSDK();
       deliver("snapshot", snap);
       view.watch("pr.list", {}, () => {});
-      const done = view.invoke("thread.pin", { id: "s-1", pinned: true });
+      const done = view.invoke("thread.pin", { thread: "s-1", pinned: true });
       deliver("response", { id: sent("invoke")[0]?.id, result: { ok: true, data: "done" } });
       deliver("snapshot", { ...snap, instance: "another" });
       await expect(done).resolves.toMatchObject({ ok: true, data: "done" });
@@ -76,7 +76,7 @@ describe("the plugin SDK and injected client", () => {
       const id = sent("watchResource")[0]?.id;
       deliver("resource", { values: [{ id, result: value("old") }] });
       let seen;
-      const done = view.invoke("thread.pin", { id: "s-1", pinned: true }).then(() => { seen = live.result.current.data?.account?.login; });
+      const done = view.invoke("thread.pin", { thread: "s-1", pinned: true }).then(() => { seen = live.result.current.data?.account?.login; });
       deliver("resource", { values: [{ id, result: value("new") }] });
       deliver("response", { id: sent("invoke")[0]?.id, result: { ok: true, data: null } });
       await done;

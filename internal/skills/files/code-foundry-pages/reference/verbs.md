@@ -22,10 +22,10 @@ result's `data` is the action's own, often null.
 | `cf.invoke("pr.review")` | `repo`, `number`, `verdict` approve, comment or request-changes, `body`, `head` as for a merge |
 | `cf.invoke("pr.comment")` | `repo`, `number`, `body` |
 | `cf.invoke("pr.draft")`, `cf.invoke("pr.close")` (asks first) | `repo`, `number`; `draft` false marks it ready, `closed` false opens it again |
-| `cf.invoke("thread.archive")` (asks when busy) | `id`; any thread; `archived` false unarchives it |
-| `cf.invoke("thread.open")`, `cf.invoke("terminal.open")` | `id` of the thread, `terminal` of the terminal; takes the user there; with `focus` false its tab opens and they stay put |
+| `cf.invoke("thread.archive")` (asks when busy) | `thread`; any thread; `archived` false unarchives it |
+| `cf.invoke("thread.open")`, `cf.invoke("terminal.open")` | `thread` of the thread, `terminal` of the terminal; takes the user there; with `focus` false its tab opens and they stay put |
 | `cf.invoke("terminal.new")` | `thread` an id, or `cwd` a folder in a checkout of a project, or `noThread` true for the home folder; `run` a command line typed into the new shell; `focus` false as above |
-| `cf.invoke("thread.pin")`, `cf.invoke("thread.rename")` | `id`; `pinned` true or false; `name` |
+| `cf.invoke("thread.pin")`, `cf.invoke("thread.rename")` | `thread`; `pinned` true or false; `name` |
 | `cf.invoke("composer.stage")` | `text` goes in the composer for the user to send (never sent); `thread` an id, needed, also for this one (cf.thread.id); its data says staged false when the thread is not on screen |
 | `cf.invoke("url.open")`, `cf.invoke("file.open")`, `cf.invoke("file.open-in")` | `url`; `path` (`line`); `path` with `line` or `app`, an editor's bundle id from file.apps, or com.apple.finder for Finder |
 
@@ -41,8 +41,8 @@ and `message` what it prints without.
 
 | Verb | Args |
 |---|---|
-| `cf.run("thread.snooze")` | `id`, `until` 1h, 3h, tomorrow, next-week, mon…sun or a date; or `save` true (no wake); `cf.run("thread.unsnooze")` ends it |
-| `cf.run("thread.send")` | `id`; `text` the message; `reply` wanted or none, required when `id` is another thread than the page's |
+| `cf.run("thread.snooze")` | `thread`, `at` 1h, 3h, tomorrow, next-week, mon…sun or a date; or `save` true (no wake); `snoozed` false ends it |
+| `cf.run("thread.send")` | `thread`; `text` the message; `reply` wanted or none, required when `thread` is another thread than the page's |
 | `cf.run("thread.new")` | `prompt`, `name`, `project` id, `new-worktree` true, `created-by` "" for a thread of the user's own; the new thread is the result's thread |
 | `cf.run("settings.set")` (shows the user a dialog; user-only settings refused) | `key`; `value` as it reads in the settings: a number, a boolean, a text, or a list of texts (`[]` empties it); several: one per line in `key` and in `value`, as one change, and one refused key changes nothing |
 | `cf.run("project.add")` | no args opens the Add Project dialog; `path` adds a folder without it (shows the user a dialog) |

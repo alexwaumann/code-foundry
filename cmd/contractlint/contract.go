@@ -112,6 +112,8 @@ type flagged struct {
 	filled bool
 	// positional: it is given by its place, without the flag.
 	positional bool
+	// ids: a list of ids (command.ArgSpec.IDList), of which a page names one.
+	ids bool
 }
 
 // noWindows is an Emitter nothing listens to: listing never emits.
@@ -226,7 +228,7 @@ func (l *loader) command(c command.Command) {
 		v.args = append(v.args, flagged{
 			member: m, standard: a.Default, cliOnly: a.CLIOnly,
 			filled:     a.Context != command.NoContext || a.DefaultToThreadEnv || a.DefaultToCwd,
-			positional: a.Positional,
+			positional: a.Positional, ids: a.IDList,
 		})
 		// The values of an EnumFunc are the user's, such as the themes.
 		if a.Type == command.Enum && a.EnumFunc == nil {

@@ -10,7 +10,22 @@ const CATEGORY = 0.5;
 
 /** How well a command matches the query: 0 (no match) to 1, weighting title > name > category. */
 export function commandRank(c: CommandView, query: string): number {
-  return Math.max(TITLE * defaultFilter(c.title, query), NAME * defaultFilter(callOf(c), query), CATEGORY * defaultFilter(c.category, query));
+  return Math.max(TITLE * defaultFilter(c.title, query), NAME * defaultFilter(matchedCall(c), query), CATEGORY * defaultFilter(c.category, query));
+}
+
+/**
+ * The call a query matches. A value that a row gives for an argument it asks for is only the
+ * choice highlighted when asked (Row.Ask), not what the row is, so it is left out: "Set Thread
+ * Model" (`thread.edit --model claude-opus-5-5[1m]`) is no match for a pull request's number.
+ */
+function matchedCall(c: CommandView): string {
+  const given = c.given ?? {};
+  const highlighted = (c.asks ?? []).flatMap((k) => (k in given ? [given[k]] : []));
+  if (highlighted.length === 0) return callOf(c);
+  return callOf(c)
+    .split(" ")
+    .filter((w) => !highlighted.includes(w))
+    .join(" ");
 }
 
 /**

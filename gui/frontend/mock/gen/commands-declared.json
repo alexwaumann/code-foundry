@@ -1658,7 +1658,6 @@
     "search.list": {
       "noKeybinding": true
     },
-    "search.open": {},
     "search.promote": {
       "noKeybinding": true,
       "args": {
@@ -2095,23 +2094,8 @@
         }
       }
     },
-    "thread.agent.open": {
-      "noKeybinding": true,
-      "computed": [
-        "when"
-      ],
-      "args": {
-        "id": {
-          "context": "thread",
-          "required": true,
-          "id": "thread"
-        },
-        "run": {
-          "required": true
-        }
-      }
-    },
     "thread.agent.up": {
+      "internal": "window",
       "computed": [
         "when"
       ]
@@ -2130,7 +2114,7 @@
       }
     },
     "thread.archive": {
-      "confirm": "Archive thread {id}? Claude is still working; archiving ends the turn.",
+      "confirm": "Archive thread {thread}? Claude is still working; archiving ends the turn.",
       "confirmLabel": "Archive",
       "keybindingsYield": true,
       "computed": [
@@ -2142,17 +2126,14 @@
         "descendants-of": {
           "id": "thread"
         },
-        "id": {
-          "context": "thread",
-          "id": "thread"
-        },
-        "ids": {
-          "id": "thread",
-          "idList": true
-        },
         "next": {
           "id": "thread",
           "internal": "window"
+        },
+        "thread": {
+          "context": "thread",
+          "id": "thread",
+          "idList": true
         }
       }
     },
@@ -2180,28 +2161,13 @@
         "assuming": {
           "required": true
         },
-        "id": {
-          "context": "thread",
-          "required": true,
-          "id": "thread"
-        },
         "question": {
           "required": true
-        }
-      }
-    },
-    "thread.budget": {
-      "computed": [
-        "when"
-      ],
-      "args": {
-        "id": {
+        },
+        "thread": {
           "context": "thread",
           "required": true,
           "id": "thread"
-        },
-        "usd": {
-          "required": true
         }
       }
     },
@@ -2223,7 +2189,28 @@
         "when"
       ],
       "args": {
-        "id": {
+        "thread": {
+          "context": "thread",
+          "required": true,
+          "id": "thread"
+        }
+      }
+    },
+    "thread.diff": {
+      "internal": "window",
+      "args": {
+        "tab": {
+          "id": "tab"
+        }
+      }
+    },
+    "thread.edit": {
+      "noKeybinding": true,
+      "computed": [
+        "when"
+      ],
+      "args": {
+        "thread": {
           "context": "thread",
           "required": true,
           "id": "thread"
@@ -2248,28 +2235,12 @@
         "whyUnavailable"
       ]
     },
-    "thread.finished.next": {
-      "keybindingsYield": true
-    },
-    "thread.focus": {
-      "noKeybinding": true,
-      "computed": [
-        "when"
-      ],
-      "args": {
-        "id": {
-          "context": "thread",
-          "required": true,
-          "id": "thread"
-        }
-      }
-    },
     "thread.fork": {
       "computed": [
         "when"
       ],
       "args": {
-        "id": {
+        "thread": {
           "context": "thread",
           "required": true,
           "id": "thread"
@@ -2291,9 +2262,9 @@
     },
     "thread.goto": {},
     "thread.info": {
-      "noKeybinding": true,
+      "internal": "window",
       "args": {
-        "id": {
+        "thread": {
           "context": "thread",
           "id": "thread"
         }
@@ -2304,19 +2275,7 @@
         "when"
       ],
       "args": {
-        "id": {
-          "context": "thread",
-          "required": true,
-          "id": "thread"
-        }
-      }
-    },
-    "thread.label": {
-      "computed": [
-        "when"
-      ],
-      "args": {
-        "id": {
+        "thread": {
           "context": "thread",
           "required": true,
           "id": "thread"
@@ -2341,60 +2300,53 @@
         "when"
       ],
       "args": {
-        "id": {
+        "message": {
+          "required": true
+        },
+        "thread": {
           "context": "thread",
           "required": true,
           "id": "thread"
-        },
-        "message": {
-          "required": true
         }
       }
     },
     "thread.message.resend": {
       "noKeybinding": true,
+      "internal": "window",
       "computed": [
         "when"
       ],
       "args": {
-        "id": {
+        "message": {
+          "required": true
+        },
+        "thread": {
           "context": "thread",
           "required": true,
           "id": "thread"
-        },
-        "message": {
-          "required": true
         }
       }
     },
     "thread.move": {
+      "noKeybinding": true,
       "computed": [
         "when"
       ],
       "args": {
-        "id": {
+        "thread": {
           "context": "thread",
           "required": true,
           "id": "thread"
         }
-      }
-    },
-    "thread.move.open": {
-      "noKeybinding": true,
-      "computed": [
-        "when",
-        "whyUnavailable"
-      ],
-      "args": {
-        "id": {
-          "context": "thread",
-          "required": true,
-          "id": "thread"
+      },
+      "rows": {
+        "thread.move --pick": {
+          "computed": [
+            "title",
+            "when"
+          ]
         }
       }
-    },
-    "thread.needs.next": {
-      "keybindingsYield": true
     },
     "thread.new": {
       "computed": [
@@ -2426,35 +2378,26 @@
         "worktree": {
           "context": "worktree"
         }
-      }
-    },
-    "thread.new-like": {
-      "noKeybinding": true,
-      "computed": [
-        "when"
-      ],
-      "args": {
-        "background-setup": {
-          "internal": "window"
-        },
-        "compose": {
-          "id": "tab",
-          "internal": "window"
-        },
-        "composer-prompt": {
-          "internal": "window"
-        },
-        "draft-json": {
-          "internal": "window"
-        },
-        "id": {
-          "context": "thread",
-          "required": true,
-          "id": "thread"
+      },
+      "rows": {
+        "thread.new --like active": {
+          "noKeybinding": true,
+          "computed": [
+            "when"
+          ]
         }
       }
     },
-    "thread.next": {},
+    "thread.next": {
+      "rows": {
+        "thread.next done": {
+          "keybindingsYield": true
+        },
+        "thread.next waiting": {
+          "keybindingsYield": true
+        }
+      }
+    },
     "thread.open": {
       "noKeybinding": true,
       "args": {
@@ -2462,15 +2405,12 @@
           "id": "thread",
           "internal": "window"
         },
-        "id": {
-          "required": true,
-          "id": "thread"
-        },
         "pane": {
           "id": "pane"
         },
-        "split": {
-          "id": "pane"
+        "thread": {
+          "required": true,
+          "id": "thread"
         }
       }
     },
@@ -2480,7 +2420,7 @@
         "when"
       ],
       "args": {
-        "id": {
+        "thread": {
           "required": true,
           "id": "thread"
         }
@@ -2491,7 +2431,7 @@
         "when"
       ],
       "args": {
-        "id": {
+        "thread": {
           "context": "thread",
           "required": true,
           "id": "thread"
@@ -2516,19 +2456,18 @@
         }
       }
     },
-    "thread.previous": {},
     "thread.project.add": {
       "computed": [
         "when"
       ],
       "args": {
-        "id": {
+        "project": {
+          "required": true
+        },
+        "thread": {
           "context": "thread",
           "required": true,
           "id": "thread"
-        },
-        "project": {
-          "required": true
         }
       }
     },
@@ -2541,13 +2480,13 @@
         "when"
       ],
       "args": {
-        "id": {
+        "project": {
+          "required": true
+        },
+        "thread": {
           "context": "thread",
           "required": true,
           "id": "thread"
-        },
-        "project": {
-          "required": true
         }
       }
     },
@@ -2572,20 +2511,8 @@
         }
       }
     },
-    "thread.regenerate-name": {
-      "computed": [
-        "when"
-      ],
-      "args": {
-        "id": {
-          "context": "thread",
-          "required": true,
-          "id": "thread"
-        }
-      }
-    },
     "thread.remove": {
-      "confirm": "Remove thread {id}? Claude stops if it runs; the thread is deleted with its conversation and terminals.",
+      "confirm": "Remove thread {thread}? Claude stops if it runs; the thread is deleted with its conversation and terminals.",
       "confirmLabel": "Remove",
       "computed": [
         "confirm",
@@ -2593,17 +2520,15 @@
         "when"
       ],
       "args": {
-        "id": {
-          "context": "thread",
-          "id": "thread"
-        },
-        "ids": {
-          "id": "thread",
-          "idList": true
-        },
         "next": {
           "id": "thread",
           "internal": "window"
+        },
+        "thread": {
+          "context": "thread",
+          "required": true,
+          "id": "thread",
+          "idList": true
         }
       }
     },
@@ -2612,13 +2537,10 @@
         "when"
       ],
       "args": {
-        "id": {
+        "thread": {
           "context": "thread",
           "required": true,
           "id": "thread"
-        },
-        "name": {
-          "required": true
         }
       }
     },
@@ -2628,13 +2550,13 @@
         "when"
       ],
       "args": {
-        "id": {
+        "status": {
+          "required": true
+        },
+        "thread": {
           "context": "thread",
           "required": true,
           "id": "thread"
-        },
-        "status": {
-          "required": true
         }
       }
     },
@@ -2646,26 +2568,13 @@
         }
       }
     },
-    "thread.reseed": {
-      "noKeybinding": true,
-      "computed": [
-        "when"
-      ],
-      "args": {
-        "id": {
-          "context": "thread",
-          "required": true,
-          "id": "thread"
-        }
-      }
-    },
     "thread.respond": {
       "noKeybinding": true,
       "computed": [
         "when"
       ],
       "args": {
-        "id": {
+        "thread": {
           "context": "thread",
           "required": true,
           "id": "thread"
@@ -2673,27 +2582,16 @@
       }
     },
     "thread.restart": {
-      "confirm": "Restart Claude for {id}? The conversation continues; the current turn is interrupted.",
+      "confirm": "Restart Claude for {thread}? The conversation continues; the current turn is interrupted.",
       "confirmLabel": "Restart",
       "computed": [
+        "callDetail",
         "confirm",
         "confirmIf",
         "when"
       ],
       "args": {
-        "id": {
-          "context": "thread",
-          "required": true,
-          "id": "thread"
-        }
-      }
-    },
-    "thread.run-in": {
-      "computed": [
-        "when"
-      ],
-      "args": {
-        "id": {
+        "thread": {
           "context": "thread",
           "required": true,
           "id": "thread"
@@ -2716,68 +2614,10 @@
         "composer-text": {
           "internal": "window"
         },
-        "id": {
-          "context": "thread",
-          "required": true,
-          "id": "thread"
-        },
         "text": {
           "required": true
-        }
-      }
-    },
-    "thread.set-effort": {
-      "computed": [
-        "when"
-      ],
-      "args": {
-        "effort": {
-          "required": true
         },
-        "id": {
-          "context": "thread",
-          "required": true,
-          "id": "thread"
-        }
-      }
-    },
-    "thread.set-mode": {
-      "computed": [
-        "when"
-      ],
-      "args": {
-        "id": {
-          "context": "thread",
-          "required": true,
-          "id": "thread"
-        },
-        "permission": {
-          "required": true
-        }
-      }
-    },
-    "thread.set-model": {
-      "computed": [
-        "when"
-      ],
-      "args": {
-        "id": {
-          "context": "thread",
-          "required": true,
-          "id": "thread"
-        },
-        "model": {
-          "required": true
-        }
-      }
-    },
-    "thread.setup.cancel": {
-      "noKeybinding": true,
-      "computed": [
-        "when"
-      ],
-      "args": {
-        "id": {
+        "thread": {
           "context": "thread",
           "required": true,
           "id": "thread"
@@ -2786,25 +2626,12 @@
     },
     "thread.setup.discard": {
       "noKeybinding": true,
+      "internal": "window",
       "computed": [
         "when"
       ],
       "args": {
-        "id": {
-          "context": "thread",
-          "required": true,
-          "id": "thread"
-        }
-      }
-    },
-    "thread.setup.retry": {
-      "noKeybinding": true,
-      "computed": [
-        "callDetail",
-        "when"
-      ],
-      "args": {
-        "id": {
+        "thread": {
           "context": "thread",
           "required": true,
           "id": "thread"
@@ -2817,13 +2644,13 @@
         "when"
       ],
       "args": {
-        "id": {
+        "task": {
+          "required": true
+        },
+        "thread": {
           "context": "thread",
           "required": true,
           "id": "thread"
-        },
-        "task": {
-          "required": true
         }
       }
     },
@@ -2832,30 +2659,26 @@
         "when"
       ],
       "args": {
-        "id": {
-          "context": "thread",
-          "id": "thread"
-        },
-        "ids": {
-          "id": "thread",
-          "idList": true
-        },
         "next": {
           "id": "thread",
           "internal": "window"
-        }
-      }
-    },
-    "thread.snooze.default": {
-      "keybindingsYield": true,
-      "computed": [
-        "when"
-      ],
-      "args": {
-        "id": {
+        },
+        "thread": {
           "context": "thread",
           "required": true,
-          "id": "thread"
+          "id": "thread",
+          "idList": true
+        },
+        "until": {
+          "enumMiss": true
+        }
+      },
+      "rows": {
+        "thread.snooze --snoozed": {
+          "keybindingsYield": true
+        },
+        "thread.snooze --snoozed=false": {
+          "noKeybinding": true
         }
       }
     },
@@ -2872,39 +2695,15 @@
     "thread.space.move": {
       "noKeybinding": true,
       "args": {
-        "id": {
-          "context": "thread",
-          "id": "thread"
-        },
-        "ids": {
-          "id": "thread",
-          "idList": true
-        },
         "space": {
           "required": true,
           "id": "space"
-        }
-      }
-    },
-    "thread.stop-waiting": {
-      "confirm": "Stop this thread's background shells?",
-      "confirmLabel": "Stop waiting",
-      "bindConfirm": "shown-digest",
-      "noKeybinding": true,
-      "computed": [
-        "confirm",
-        "confirmBind",
-        "confirmIf",
-        "when"
-      ],
-      "args": {
-        "id": {
+        },
+        "thread": {
           "context": "thread",
           "required": true,
-          "id": "thread"
-        },
-        "shown-digest": {
-          "internal": "question"
+          "id": "thread",
+          "idList": true
         }
       }
     },
@@ -2914,15 +2713,15 @@
         "when"
       ],
       "args": {
-        "id": {
-          "context": "thread",
-          "required": true,
-          "id": "thread"
-        },
         "run": {
           "id": "run"
         },
+        "target": {
+          "id": "thread"
+        },
         "thread": {
+          "context": "thread",
+          "required": true,
           "id": "thread"
         }
       }
@@ -2941,48 +2740,49 @@
         "when"
       ],
       "args": {
-        "id": {
+        "thread": {
           "context": "thread",
-          "id": "thread"
-        },
-        "ids": {
-          "id": "thread",
-          "idList": true
-        }
-      }
-    },
-    "thread.unsnooze": {
-      "noKeybinding": true,
-      "computed": [
-        "when"
-      ],
-      "args": {
-        "id": {
-          "context": "thread",
-          "id": "thread"
-        },
-        "ids": {
+          "required": true,
           "id": "thread",
           "idList": true
         }
       }
     },
     "thread.unsubscribe": {
+      "confirm": "Stop this thread's background shells?",
+      "confirmLabel": "Stop waiting",
+      "bindConfirm": "shown-digest",
       "noKeybinding": true,
+      "computed": [
+        "confirm",
+        "confirmBind",
+        "confirmIf"
+      ],
       "args": {
-        "id": {
-          "context": "thread",
-          "id": "thread"
-        },
         "run": {
           "id": "run"
+        },
+        "shown-digest": {
+          "internal": "question"
         },
         "subscription": {
           "id": "subscription",
           "idList": true
         },
-        "thread": {
+        "target": {
           "id": "thread"
+        },
+        "thread": {
+          "context": "thread",
+          "id": "thread"
+        }
+      },
+      "rows": {
+        "thread.unsubscribe --all --shells": {
+          "noKeybinding": true,
+          "computed": [
+            "when"
+          ]
         }
       }
     },
@@ -2998,20 +2798,23 @@
         }
       }
     },
-    "thread.wait": {
+    "thread.visual.add": {
       "noKeybinding": true,
       "computed": [
         "when"
       ],
       "args": {
-        "id": {
+        "html": {
+          "required": true
+        },
+        "thread": {
           "context": "thread",
-          "required": true,
           "id": "thread"
         }
       }
     },
-    "thread.workspace": {
+    "thread.wait": {
+      "noKeybinding": true,
       "computed": [
         "when"
       ],
@@ -3031,6 +2834,7 @@
         }
       }
     },
+    "usage.open": {},
     "view.back": {},
     "view.find": {
       "noKeybinding": true,
@@ -3074,30 +2878,6 @@
       }
     },
     "view.forward": {},
-    "view.thread-diff": {
-      "args": {
-        "tab": {
-          "id": "tab"
-        }
-      }
-    },
-    "view.thread-info": {},
-    "view.usage": {},
-    "view.visual": {
-      "noKeybinding": true,
-      "computed": [
-        "when"
-      ],
-      "args": {
-        "html": {
-          "required": true
-        },
-        "thread": {
-          "context": "thread",
-          "id": "thread"
-        }
-      }
-    },
     "workspace.edit": {
       "confirm": "Remove {remove-project} from the workspace? Nothing on disk is deleted, and its threads keep their checkouts; new threads in the workspace no longer check it out.",
       "confirmLabel": "Remove",

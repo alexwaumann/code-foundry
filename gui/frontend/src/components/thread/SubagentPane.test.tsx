@@ -107,7 +107,7 @@ beforeEach(() => {
   runCommand.mockClear();
   useThreadsStore.setState({ byId: { s1: { id: "s1", name: "Agents panel", projectId: "", worktreePath: "/w", workspaceId: "", projectIds: [], branch: "", model: "claude-opus-4-8", state: "connected", status: "idle", linkedPullRequests: [] } as unknown as ThreadView }, order: ["s1"] });
   useUiStore.setState({ selection: { kind: "thread", id: "s1" }, promptFocusSeq: 0, palette: { ...useUiStore.getState().palette, open: false } });
-  useCommandsStore.setState({ commands: [cmd("thread.agent.up", { keybindings: ["escape"] }), cmd("thread.agent.open"), cmd("view.panel.toggle"), cmd("view.bottom.toggle"), cmd("view.thread-info"), cmd("thread.archive"), cmd("thread.rename")] });
+  useCommandsStore.setState({ commands: [cmd("thread.agent.up", { keybindings: ["escape"] }), cmd("thread.open"), cmd("view.panel.toggle"), cmd("view.bottom.toggle"), cmd("thread.info"), cmd("thread.archive"), cmd("thread.rename")] });
   useSubagentViewStore.setState({ viewing: null, focusSeq: 0 });
   useThreadStore.setState({ folds: {} });
   setLog([run("a1"), NESTED], ITEMS);
@@ -365,7 +365,7 @@ describe("SubagentPane", () => {
     const named = (n: string) => commands.find((c) => c.name === n) as CommandView;
     expect(isStartable(named("thread.rename"))).toBe(false);
     expect(inPalette(named("thread.archive"))).toBe(false);
-    expect(isStartable(named("view.thread-info"))).toBe(true);
+    expect(isStartable(named("thread.info"))).toBe(true);
     act(() => {
       useSubagentViewStore.setState({ viewing: null });
     });

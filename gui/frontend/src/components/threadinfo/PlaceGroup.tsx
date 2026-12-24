@@ -250,7 +250,7 @@ function NotesMark({ envChange }: ReturnType<typeof useProjectNotes>) {
  * daemon adds a project. It opens a menu: Add project (the composer's list of the projects
  * not in the set, anchored under the row: one pick, thread.project.add, and the list
  * closes), for an unnamed set of two or more either Save as workspace or, when a saved
- * workspace already has exactly this set, "Use workspace <name>" (thread.workspace), then
+ * workspace already has exactly this set, "Use workspace <name>" (thread.edit --workspace), then
  * Run in with every member (a × takes one out: thread.project.remove). Adding or removing a
  * member takes the thread out of its workspace (the daemon's rule): the crumb then reads
  * "<cwd> +N". A changed plugin environment marks the row, and shows on hover.

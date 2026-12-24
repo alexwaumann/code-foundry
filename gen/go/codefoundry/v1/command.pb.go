@@ -596,8 +596,13 @@ type Command struct {
 	// pages it shows, and Invoke refuses it from anybody else.
 	Internal bool `protobuf:"varint,12,opt,name=internal,proto3" json:"internal,omitempty"`
 	// Further calls of the command with a title and a chord of their own. A command that has
-	// some is asked for no optional argument but those that a row's ask names.
-	Rows          []*CommandRow `protobuf:"bytes,13,rep,name=rows,proto3" json:"rows,omitempty"`
+	// some is asked for no optional argument but those that a row's ask, or the command's own
+	// ask, names.
+	Rows []*CommandRow `protobuf:"bytes,13,rep,name=rows,proto3" json:"rows,omitempty"`
+	// The optional arguments that the user is asked for when a key or the palette runs the
+	// command itself, of a command with rows, as a row's ask is for the row: thread.rename asks
+	// for the name, which its row Regenerate Thread Name does without.
+	Ask           []string `protobuf:"bytes,14,rep,name=ask,proto3" json:"ask,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -719,6 +724,13 @@ func (x *Command) GetInternal() bool {
 func (x *Command) GetRows() []*CommandRow {
 	if x != nil {
 		return x.Rows
+	}
+	return nil
+}
+
+func (x *Command) GetAsk() []string {
+	if x != nil {
+		return x.Ask
 	}
 	return nil
 }
@@ -1321,7 +1333,7 @@ const file_codefoundry_v1_command_proto_rawDesc = "" +
 	"\x03ask\x18\t \x03(\tR\x03ask\x1a7\n" +
 	"\tArgsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xb6\x03\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xc8\x03\n" +
 	"\aCommand\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12 \n" +
@@ -1337,7 +1349,8 @@ const file_codefoundry_v1_command_proto_rawDesc = "" +
 	" \x01(\bR\tnoPalette\x12\x19\n" +
 	"\bno_index\x18\v \x01(\bR\anoIndex\x12\x1a\n" +
 	"\binternal\x18\f \x01(\bR\binternal\x12.\n" +
-	"\x04rows\x18\r \x03(\v2\x1a.codefoundry.v1.CommandRowR\x04rows\"{\n" +
+	"\x04rows\x18\r \x03(\v2\x1a.codefoundry.v1.CommandRowR\x04rows\x12\x10\n" +
+	"\x03ask\x18\x0e \x03(\tR\x03ask\"{\n" +
 	"\x13ListCommandsRequest\x123\n" +
 	"\acontext\x18\x01 \x01(\v2\x19.codefoundry.v1.UiContextR\acontext\x12/\n" +
 	"\x13include_unavailable\x18\x02 \x01(\bR\x12includeUnavailable\"K\n" +

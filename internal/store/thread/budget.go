@@ -27,7 +27,7 @@ const ReasonBudgetReached = "budget reached"
 // note its next message starts with (resumenote.go).
 func budgetNoteText(budget float64) string {
 	return "Code Foundry stopped this turn: the spending limit of " + FormatUSD(budget) +
-		" was reached; nothing was rejected by the user. Raise it with `code-foundry thread budget`, then send a message to continue."
+		" was reached; nothing was rejected by the user. Raise it with `code-foundry thread edit --budget`, then send a message to continue."
 }
 
 // crossBudget marks the budget stop as fired for thread id when its cost reached its

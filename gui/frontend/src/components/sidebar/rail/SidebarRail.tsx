@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { SEARCH_TEXT } from "@/api/rowCalls";
 import { Folders, GitPullRequest, Plus, Search, type LucideIcon } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 import { CommandButton } from "@/components/command/CommandButton";
@@ -102,7 +103,7 @@ function RailCommand({ command, icon, tooltip, current, testId }: { command: str
 }
 
 /**
- * Search: the normal thread find (search.open). While an agent search has something to say (the
+ * Search: the normal thread find (thread.goto --text). While an agent search has something to say (the
  * expanded menu's search row, SearchNav), a dot marks it, the tooltip says what the row says (no
  * key: it names that search, not the command), and a click opens that search.
  */
@@ -111,7 +112,7 @@ function RailSearch() {
   const row = useSearchActivityStore(useShallow((s) => searchRow(s.activity)));
   const active = dialogOpen ? null : row;
   const label = active ? active.label : "Search Threads";
-  const chord = useCommandChord("search.open");
+  const chord = useCommandChord(SEARCH_TEXT);
   return (
     <Tip label={!active && chord ? `${label} ${formatChord(chord)}` : label} side="right">
       <button
@@ -125,7 +126,7 @@ function RailSearch() {
           e.preventDefault();
         }}
         onClick={() => {
-          startCommandNamed("search.open", active ? { id: active.id } : undefined);
+          startCommandNamed(SEARCH_TEXT, active ? { search: active.id } : undefined);
         }}
       >
         <Search className="size-4 shrink-0" aria-hidden />

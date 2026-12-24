@@ -1,5 +1,5 @@
 /**
- * thread.agents and thread.agent.open (internal/command/commands_agents.go,
+ * thread.agents and thread.open --agent (internal/command/commands_agents.go,
  * commands_agents_view.go): the FormatAgents table of the read thread.agents with its JSON, and the
  * subagent view's intent with EmitResult JSON (its message only from the CLI).
  */
@@ -85,8 +85,8 @@ export function formatAgents(runs: readonly ThreadAgent[], now = Date.now()): st
   return `${head}\n${goTable(rows)}${lines.length > 0 ? `\n\n${lines.join("\n")}` : ""}`.trimEnd();
 }
 
-/** findAgentRun: by id, else the one run whose id starts with ref; only a thread's own runs open. */
-function findAgentRun(runs: readonly AgentRunInit[], threadId: string, ref: string): AgentRunInit {
+/** findAgentRun: by id, else the one run whose id starts with ref; only a thread's own runs open (thread.open --agent). */
+export function findAgentRun(runs: readonly AgentRunInit[], threadId: string, ref: string): AgentRunInit {
   const exact = runs.find((r) => r.id === ref);
   const match = exact ? [exact] : runs.filter((r) => (r.id ?? "").startsWith(ref));
   if (match.length === 0) throw new ConnectError(`thread ${threadId} has no agent run ${JSON.stringify(ref)} (see thread agents --json)`, Code.NotFound);
@@ -109,16 +109,6 @@ export function agentCommands(world: World): CommandEntry[] {
         // One read, which the text shows and the JSON is.
         const list = (await readFor(world, "thread.agents", { id })) as ThreadAgentList;
         return { message: formatAgents(list.items), resultJson: JSON.stringify(list) };
-      },
-    }),
-    verb("thread.agent.open", {
-      when: hasThread,
-      run: (ctx, a) => {
-        const id = a.id ?? "";
-        world.logs.calls.push(`agent open ${id} ${a.run ?? ""}`);
-        world.thread(id);
-        const run = findAgentRun(world.logs.agentsOf(id), id, a.run ?? "");
-        return world.emitTo({ intent: { case: "showAgentRun", value: { threadId: id, runId: run.id ?? "" } } }).cliResult(ctx);
       },
     }),
     verb("thread.agent.up", {

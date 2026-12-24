@@ -258,6 +258,9 @@
     "thread.removed": {
       "result": "RemovedThreads"
     },
+    "thread.rename": {
+      "result": "ThreadSummary"
+    },
     "thread.search": {
       "result": "ThreadSearchResult"
     },

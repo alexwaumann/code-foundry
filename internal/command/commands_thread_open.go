@@ -21,7 +21,7 @@ import (
 // its default there. From inside a thread it must be given (thread verbs default to the
 // caller's own thread through $CODE_FOUNDRY_THREAD, which is not a layout default).
 func layoutThreadArg(required bool) ArgSpec {
-	s := ArgSpec{Name: "id", Type: String, ID: ThreadID, Positional: true, Description: "The thread" + IDHelp}
+	s := ArgSpec{Name: "thread", Type: String, ID: ThreadID, Positional: true, Description: "The thread" + IDHelp}
 	if required {
 		s.Required = true
 	} else {
@@ -40,7 +40,7 @@ func (l layout) threadID(ctx context.Context, uctx Context, a Args) (string, err
 // namedThread is the thread a verb names, checked to exist, and the thread itself (nil when
 // there is no thread service to ask).
 func (l layout) namedThread(ctx context.Context, uctx Context, a Args) (string, *v1.Thread, error) {
-	return l.threadIn(ctx, uctx, a, "id")
+	return l.threadIn(ctx, uctx, a, "thread")
 }
 
 // threadIn is namedThread for a verb whose arg for the thread is called arg.
@@ -116,7 +116,7 @@ func (l layout) threadCommands() []Command {
 			JSON: reflect.TypeFor[pageapi.NavigationResult](),
 			Description: "Open a thread's tab, or focus it when it is open: in the thread's space, in the focused pane when it has a thread " +
 				"open, else in the nearest pane that has one, else in the focused pane (setting layout.smart_placement) (--pane: " +
-				"that pane, at --index from 0; --split with --edge: a new pane on that edge of a pane; --outer: a new pane on " +
+				"that pane, at --index from 0; --beside: a new pane beside a pane, a tab's or a thread's, on --edge (default: right), --size of the room; --outer: a new pane on " +
 				"that edge of the whole pane area), in place of the space's composer when that is all the space shows. An " +
 				"archived thread lives in no space: it opens in the current space (or --pane's). The linked tabs it had open " +
 				"when it closed come back (a snoozed thread's when it wakes). From inside a thread it opens without taking the " +
@@ -125,19 +125,21 @@ func (l layout) threadCommands() []Command {
 				"The setting layout.threads_open_as changes where it opens: under panes a pane shows one thread, and the thread " +
 				"replaces the one in the focused thread pane (else the pane focused last that shows a thread; else it opens in a new " +
 				"pane on the left), which closes as tab.close closes it, its linked tabs switching with it; it opens in a pane of its " +
-				"own only with --split, --outer, --beside, or --pane naming a pane without a thread (a new pane on that pane's left). " +
+				"own only with --beside, --outer, or --pane naming a pane without a thread (a new pane on that pane's left). " +
 				"Under single every open replaces the space's one thread pane, and --beside is refused. Under tabs (the default) it opens as a tab as above.",
 			Args: []ArgSpec{
 				layoutThreadArg(true),
 				notForPages(paneIDArg("pane", "The pane its tab opens in (a pane of the thread's space)")),
 				{Name: "index", Type: Int, CLIOnly: true, Description: "With --pane: its place in the strip, from 0 (default: after the active tab)"},
-				notForPages(paneIDArg("split", "In a new pane on --edge of this pane (a pane of the thread's space)")),
-				notForPages(edgeArg("edge", "With --split: the edge of that pane")),
+				notForPages(ArgSpec{Name: "beside", Type: String, Description: "In a new pane beside this pane, or beside the pane of this tab or thread, " +
+					"in the thread's space (default edge: right; refused when layout.threads_open_as is single)"}),
+				notForPages(edgeArg("edge", "With --beside: the side it goes on, of that pane or tab's pane (default: right)")),
 				notForPages(edgeArg("outer", "In a new pane on this edge of the whole pane area of the thread's space")),
+				notForPages(sizeArg),
 				focusArg,
 				{Name: "preview", Type: Bool, CLIOnly: true, Description: "As the space's preview tab when the thread is archived, snoozed or a child (otherwise a kept tab)"},
-				{Name: "beside", Type: String, CLIOnly: true, Description: "In a new pane on the right of this pane, or of this thread's pane (a pane id or a thread id, " +
-					"in the thread's space); refused when layout.threads_open_as is single"},
+				notForPages(ArgSpec{Name: "agent", Type: String, Description: "Then show one of the thread's subagent runs read-only, under the thread (prompt, work log, report): " +
+					"its id from thread agents --json, or its start"}),
 				{Name: "from", Type: String, ID: ThreadID, Internal: ForWindow, Description: "The thread the user opened it from: when that thread created it, under " +
 					"layout.threads_open_as panes it opens beside that thread's pane instead of replacing a thread" + IDHelp},
 			},
@@ -146,6 +148,12 @@ func (l layout) threadCommands() []Command {
 				id, th, err := l.namedThread(ctx, uctx, a)
 				if err != nil {
 					return Result{}, err
+				}
+				var run *v1.ThreadAgentRun
+				if a.String("agent") != "" {
+					if run, err = l.agentRun(ctx, id, a.String("agent")); err != nil {
+						return Result{}, err
+					}
 				}
 				op := &core.OpenThread{
 					Thread: id, Pane: a.String("pane"), Archived: th.GetArchivedAt() != nil,
@@ -156,33 +164,43 @@ func (l layout) threadCommands() []Command {
 						return Result{}, err
 					}
 				}
+				beside, edge, outer := a.String("beside"), a.String("edge"), a.String("outer")
 				switch {
 				case op.Preview && !uctx.FromUser():
 					return Result{}, InvalidArg("preview", "only the user opens a preview; a thread or a page opens a kept tab")
-				case op.Preview && (a.String("pane") != "" || a.String("split") != "" || a.String("outer") != "" || a.String("beside") != ""):
-					return Result{}, InvalidArg("preview", "a preview opens where a thread's tab opens: no --pane, --split, --outer or --beside")
-				case a.String("beside") != "" && (a.String("pane") != "" || a.String("split") != "" || a.String("outer") != "" || a.Has("index")):
-					return Result{}, InvalidArg("beside", "--beside is a place of its own: no --pane, --split, --outer or --index")
-				case a.String("pane") != "" && (a.String("split") != "" || a.String("outer") != ""),
-					a.String("split") != "" && a.String("outer") != "":
-					return Result{}, InvalidArg("pane", "give one of --pane, --split (with --edge) or --outer")
-				case a.String("edge") != "" && a.String("split") == "":
-					return Result{}, InvalidArg("edge", "--edge goes with --split; an edge of the whole area is --outer")
+				case op.Preview && (a.String("pane") != "" || beside != "" || outer != ""):
+					return Result{}, InvalidArg("preview", "a preview opens where a thread's tab opens: no --pane, --beside or --outer")
+				case a.String("pane") != "" && (beside != "" || outer != ""), beside != "" && outer != "":
+					return Result{}, InvalidArg("pane", "give one of --pane, --beside (with --edge) or --outer")
+				case edge != "" && beside == "":
+					return Result{}, InvalidArg("edge", "--edge goes with --beside; an edge of the whole area is --outer")
 				case a.Has("index") && a.String("pane") == "":
-					return Result{}, InvalidArg("index", "--index is a place in --pane's strip")
-				case a.String("split") != "":
-					if a.String("edge") == "" {
-						return Result{}, InvalidArg("edge", "--split needs --edge")
+					return Result{}, InvalidArg("index", "--index goes with --pane")
+				case a.Has("size") && beside == "" && outer == "":
+					return Result{}, InvalidArg("size", "--size is that of a new pane: it goes with --beside or --outer")
+				case beside != "" && edge == "" && !a.Has("size"):
+					// Beside a pane, a tab or a thread, on its right: under panes beside that
+					// thread's pane rather than in its place (internal/layout's OpenThread.Beside).
+					op.Beside = beside
+				case beside != "":
+					snap, err := l.state()
+					if err != nil {
+						return Result{}, err
 					}
-					op.Pane, op.Edge = a.String("split"), core.Edge(a.String("edge"))
-				case a.String("outer") != "":
-					op.Edge = core.Edge(a.String("outer"))
+					if op.Pane, err = l.paneOf(snap.State, beside); err != nil {
+						return Result{}, InvalidArg("beside", "with --edge or --size, --beside names a pane or a tab: %v", err)
+					}
+					op.Edge = edgeOf(a)
+				case outer != "":
+					op.Edge = core.Edge(outer)
+				}
+				if op.Size, err = size(a); err != nil {
+					return Result{}, err
 				}
 				if a.Has("index") {
 					i := a.Int("index")
 					op.Index = &i
 				}
-				op.Beside = a.String("beside")
 				if from := a.String("from"); from != "" && from != id {
 					if op.Parent, err = l.parentOf(ctx, th, from); err != nil {
 						return Result{}, err
@@ -215,6 +233,16 @@ func (l layout) threadCommands() []Command {
 				if n := len(c.Result.Back) + len(c.Result.Placed); n > 0 {
 					msg += fmt.Sprintf("; %s came back", plural(n, "linked tab"))
 				}
+				// For a thread or the CLI that gives --focus: every window
+				// shows the thread, selecting even a child hidden from the sidebar (Explicit). The
+				// window's own open has it already.
+				if a.Given("focus") && focus && !uctx.FromWindow() && l.emitter != nil {
+					l.emitter.Emit(&v1.UiIntent{Intent: &v1.UiIntent_FocusThread_{FocusThread: &v1.UiIntent_FocusThread{ThreadId: id, Explicit: true}}})
+				}
+				if run != nil && l.emitter != nil {
+					l.emitter.Emit(&v1.UiIntent{Intent: &v1.UiIntent_ShowAgentRun_{ShowAgentRun: &v1.UiIntent_ShowAgentRun{ThreadId: id, RunId: run.GetId()}}})
+					msg += "; showing subagent run " + run.GetId()
+				}
 				res := layoutResult(uctx, c, msg)
 				res.JSON = pageapi.NavigationResult{Existing: c.Result.Existing, Focused: focus}
 				return res, nil
@@ -226,14 +254,17 @@ func (l layout) threadCommands() []Command {
 			Description: "Move a thread to another space with its linked tabs in its space. An open thread's tab opens in that " +
 				"space's focused pane; nothing switches spaces.",
 			Args: []ArgSpec{
-				layoutThreadArg(false),
-				threadIDsArg,
+				threadsArg(),
 				{Name: "space", Type: String, ID: SpaceID, Required: true, Description: "The space (an id, a unique id suffix, or its name)"},
 			},
 			NoKeybinding: true,
 			Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
-				if a.Has("ids") {
-					return l.moveThreadsToSpace(ctx, uctx, splitList(a.String("ids")), a.String("space"))
+				ids, err := targetThreads(uctx, a)
+				if err != nil {
+					return Result{}, err
+				}
+				if len(ids) > 1 {
+					return l.moveThreadsToSpace(ctx, uctx, ids, a.String("space"))
 				}
 				id, err := l.threadID(ctx, uctx, a)
 				if err != nil {
@@ -260,14 +291,11 @@ type SpaceMoveResult struct {
 	Changed  bool  `json:"changed" doc:"A move changed the layout."`
 }
 
-// moveThreadsToSpace is thread.space.move given ids (the sidebar's bulk Move to space ▸ and
+// moveThreadsToSpace is thread.space.move given several threads (the sidebar's bulk Move to space ▸ and
 // a selection dropped on a space tab): one MoveThreadToSpace per thread, in order, past one
 // that fails (eachThread); a thread that already lives there fails as it does alone. The ids
 // are resolved by Invoke (an IDList arg), so a typo moves none.
 func (l layout) moveThreadsToSpace(ctx context.Context, uctx Context, ids []string, space string) (Result, error) {
-	if len(ids) == 0 {
-		return Result{}, InvalidArg("ids", "name at least one thread")
-	}
 	var last layoutstore.Commit
 	res := eachThread(ctx, ids, "moved", func(ctx context.Context, id string) error {
 		c, err := l.apply(ctx, &core.MoveThreadToSpace{Thread: id, Space: space}, !uctx.FromUser())
@@ -280,4 +308,16 @@ func (l layout) moveThreadsToSpace(ctx context.Context, uctx Context, ids []stri
 	out, _ := res.JSON.(pageapi.ThreadBatch)
 	res.JSON = SpaceMoveResult{ThreadBatch: out, Revision: int64(last.Rev), Changed: last.Changed}
 	return res, nil
+}
+
+// agentRun is the subagent run of thread id that thread.open --agent names: its id, or its start.
+func (l layout) agentRun(ctx context.Context, id, ref string) (*v1.ThreadAgentRun, error) {
+	if l.thread == nil {
+		return nil, connect.NewError(connect.CodeUnimplemented, fmt.Errorf("this daemon shows no subagent runs"))
+	}
+	res, err := l.thread.ListItems(ctx, connect.NewRequest(&v1.ListThreadItemsRequest{ThreadId: id}))
+	if err != nil {
+		return nil, err
+	}
+	return findAgentRun(res.Msg.GetSnapshot().GetAgents(), id, ref)
 }

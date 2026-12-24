@@ -294,7 +294,7 @@ describe("the band", () => {
     await waitFor(() => {
       expect(band()).toBeNull();
     });
-    expect(api.send).toHaveBeenCalledWith({ id: "s-1", text: "I saved .env. Continue without reading its values." });
+    expect(api.send).toHaveBeenCalledWith({ thread: "s-1", text: "I saved .env. Continue without reading its values." });
     expect(screen.getByTestId("file-edit-status").textContent).toBe("Editing");
   });
 
@@ -423,7 +423,7 @@ describe("a new file", () => {
       expect(screen.getByTestId("file-edit-status").textContent).toBe("Editing");
     });
     expect(api.write).toHaveBeenCalledWith("/Users/me/w", ENV, "A=1\n", expect.anything(), { create: true });
-    expect(api.send).toHaveBeenCalledWith({ id: "s-1", text: "I saved .env. Continue without reading its values." });
+    expect(api.send).toHaveBeenCalledWith({ thread: "s-1", text: "I saved .env. Continue without reading its values." });
     expect(screen.getByTestId("file-edit")).not.toBeNull();
   });
 });

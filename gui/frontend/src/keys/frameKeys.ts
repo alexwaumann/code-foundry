@@ -8,6 +8,7 @@
  * chord runs, never by the chord: a rebinding moves the allowance with its command, and a command
  * the user bound to an allowed chord is refused.
  */
+import { NEXT_BACK, NEXT_DONE, NEXT_WAITING, SEARCH_TEXT } from "@/api/rowCalls";
 import { callOf } from "@/api/command";
 import { useCommandsStore } from "@/stores/commands";
 import { useLayoutStore } from "@/stores/layout";
@@ -51,17 +52,17 @@ export const FRAME_COMMANDS: ReadonlySet<string> = new Set([
   "settings.open",
   "help.open",
   "help.open shortcuts",
-  "view.usage",
-  "view.thread-info",
-  "search.open",
+  "usage.open",
+  "thread.info",
+  SEARCH_TEXT,
   "thread.goto",
   "pr.goto",
   "file.goto",
   "file.goto --text",
   "thread.next",
-  "thread.previous",
-  "thread.needs.next",
-  "thread.finished.next",
+  NEXT_BACK,
+  NEXT_WAITING,
+  NEXT_DONE,
   "tab.focus next",
   "tab.focus previous",
   "pane.fullscreen",

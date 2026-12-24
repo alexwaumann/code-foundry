@@ -55,7 +55,7 @@ describe("the follow-up prompt", () => {
     expect(editor().getAttribute("aria-placeholder")).toBe("Steer the agent mid-turn. @ files and threads, / skills and commands");
     expect(screen.getAllByRole("button", { name: /Interrupt/ })).toHaveLength(1);
     fireEvent.click(screen.getByTestId("thread-interrupt"));
-    expect(invocationsOf("thread.interrupt").map((i) => i.args)).toEqual([{ id: "s-r1" }]);
+    expect(invocationsOf("thread.interrupt").map((i) => i.args)).toEqual([{ thread: "s-r1" }]);
     rerender(<ThreadComposer threadId="s-r1" pending={[]} busy={false} />);
     expect(editor().getAttribute("aria-placeholder")).toBe("Reply or ask anything. @ files and threads, / skills and commands");
     expect(screen.queryAllByRole("button", { name: /Interrupt/ })).toHaveLength(0);
@@ -87,7 +87,7 @@ describe("the Compact chip", () => {
     fireEvent.click(c, { detail: 1 });
     fireEvent.click(c, { detail: 2 });
     await waitFor(() => {
-      expect(invocationsOf("thread.compact").map((i) => i.args)).toEqual([{ id: "s-r1" }]);
+      expect(invocationsOf("thread.compact").map((i) => i.args)).toEqual([{ thread: "s-r1" }]);
     });
     expect(invocationsOf("thread.send")).toEqual([]);
     act(() => {
@@ -162,7 +162,7 @@ describe("the model pill", () => {
     expect([face("model"), face("effort"), face("permission")]).toEqual(["Opus 5.5", choiceLabel(EFFORT_CHOICES, "high"), choiceLabel(PERMISSION_CHOICES, "accept-edits")]);
   });
 
-  it("a pick sends thread.set-model / thread.set-mode; the value it has already sends nothing; it stays open and Escape hands the prompt the keyboard", async () => {
+  it("a pick sends thread.edit with the model or the permission; the value it has already sends nothing; it stays open and Escape hands the prompt the keyboard", async () => {
     put({ model: "claude-opus-5-5[1m]", effort: "high", permissionMode: "accept-edits" });
     render(<ThreadComposer threadId="s-r1" pending={[]} busy={false} />);
     fireEvent.click(screen.getByTestId("thread-controls"));
@@ -173,9 +173,11 @@ describe("the model pill", () => {
     fireEvent.click(stop("permission", "accept-edits"));
     fireEvent.click(stop("permission", "supervised"));
     await waitFor(() => {
-      expect(invocationsOf("thread.set-model").map((i) => i.args)).toEqual([{ id: "s-r1", model: "claude-sonnet-5-5[1m]" }]);
+      expect(invocationsOf("thread.edit").map((i) => i.args)).toEqual([
+        { thread: "s-r1", model: "claude-sonnet-5-5[1m]" },
+        { thread: "s-r1", permission: "supervised" },
+      ]);
     });
-    expect(invocationsOf("thread.set-mode").map((i) => i.args)).toEqual([{ id: "s-r1", permission: "supervised" }]);
     expect(screen.queryByTestId("thread-controls-popover")).not.toBeNull();
     fireEvent.keyDown(stop("permission", "supervised"), { key: "Escape" });
     await waitFor(() => {
@@ -193,16 +195,16 @@ describe("the reasoning track", () => {
   }
   const effortFace = () => screen.getByTestId("thread-controls").querySelector('[data-slot="face-effort"]')?.textContent;
 
-  it("while busy: thread.set-effort at once, the picker shows the new effort and says it waits for the turn; the turn's end clears it", async () => {
+  it("while busy: thread.edit --effort at once, the picker shows the new effort and says it waits for the turn; the turn's end clears it", async () => {
     // The daemon takes the effort and holds it for after the turn.
-    daemon.handlers.set("thread.set-effort", (inv) => {
+    daemon.handlers.set("thread.edit", (inv) => {
       put({ effort: inv.args.effort ?? "", effortPending: true });
       return { message: "", resultJson: "" };
     });
     const { rerender } = render(<ThreadComposer threadId="s-r1" pending={[]} busy />);
     await pick("low");
     await waitFor(() => {
-      expect(invocationsOf("thread.set-effort").map((i) => i.args)).toEqual([{ id: "s-r1", effort: "low" }]);
+      expect(invocationsOf("thread.edit").map((i) => i.args)).toEqual([{ thread: "s-r1", effort: "low" }]);
     });
     expect(effortFace()).toBe(choiceLabel(EFFORT_CHOICES, "low"));
     expect(screen.getByTestId("thread-effort-pending").textContent).toBe(`Effort changes to ${choiceLabel(EFFORT_CHOICES, "low")} after this turn`);
@@ -215,14 +217,14 @@ describe("the reasoning track", () => {
   });
 
   it("when idle it applies at once: no line about the turn", async () => {
-    daemon.handlers.set("thread.set-effort", (inv) => {
+    daemon.handlers.set("thread.edit", (inv) => {
       put({ effort: inv.args.effort ?? "" });
       return { message: "", resultJson: "" };
     });
     render(<ThreadComposer threadId="s-r1" pending={[]} busy={false} />);
     await pick("low");
     await waitFor(() => {
-      expect(invocationsOf("thread.set-effort").map((i) => i.args)).toEqual([{ id: "s-r1", effort: "low" }]);
+      expect(invocationsOf("thread.edit").map((i) => i.args)).toEqual([{ thread: "s-r1", effort: "low" }]);
     });
     expect(effortFace()).toBe(choiceLabel(EFFORT_CHOICES, "low"));
     expect(screen.queryByTestId("thread-effort-pending")).toBeNull();
@@ -373,7 +375,7 @@ describe("sending", () => {
     });
     fireEvent.click(screen.getByTestId("thread-send"));
     await waitFor(() => {
-      expect(invocationsOf("thread.send").map((i) => i.args)).toEqual([{ id: "s-r1", text: "Also say hi when you are done" }]);
+      expect(invocationsOf("thread.send").map((i) => i.args)).toEqual([{ thread: "s-r1", text: "Also say hi when you are done" }]);
     });
     expect(draftText()).toBe("");
   });
@@ -576,7 +578,7 @@ describe("a docked permission prompt", () => {
     expect(document.activeElement).toBe(p);
     fireEvent.keyDown(p, { key: "1" });
     await waitFor(() => {
-      expect(invocationsOf("thread.respond").map((i) => i.args)).toEqual([{ id: "s-r1", request: "req-push", decision: "allow" }]);
+      expect(invocationsOf("thread.respond").map((i) => i.args)).toEqual([{ thread: "s-r1", request: "req-push", decision: "allow" }]);
     });
   });
 });

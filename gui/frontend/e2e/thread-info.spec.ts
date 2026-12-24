@@ -33,7 +33,7 @@ test("one project: the toggle, the usage card's lines, an open fold's background
   const { id } = (await mockPost("thread-info?scenario=single")) as { id: string };
   await openApp(page);
   await row(page, `s:${id}`).click();
-  // Off by the setting (infoCardOff); the toggle (view.thread-info) shows it beside the conversation and composer.
+  // Off by the setting (infoCardOff); the toggle (thread.info) shows it beside the conversation and composer.
   await expect(page.getByTestId("thread-info")).toHaveCount(0);
   await expect(toggle(page)).toHaveAttribute("aria-pressed", "false");
   await toggle(page).click();

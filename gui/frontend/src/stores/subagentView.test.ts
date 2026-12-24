@@ -200,9 +200,9 @@ describe("commands and intents", () => {
     expect(getViewing()).toBeNull();
   });
 
-  it("the palette does not list thread.agent.open (the daemon marks it NoPalette)", () => {
+  it("the palette does not list what the daemon marks NoPalette (thread.open, which opens a run)", () => {
     const cmd = (name: string) => ({ name, title: name, available: true, args: [], keybindings: [] }) as unknown as CommandView;
-    expect(inPalette({ ...cmd("thread.agent.open"), noPalette: true })).toBe(false);
+    expect(inPalette({ ...cmd("thread.open"), noPalette: true })).toBe(false);
     expect(inPalette(cmd("thread.agent.up"))).toBe(true);
     expect(inPalette({ ...cmd("thread.agent.up"), available: false })).toBe(false);
   });

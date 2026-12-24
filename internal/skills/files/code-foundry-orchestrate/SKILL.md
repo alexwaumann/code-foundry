@@ -62,7 +62,7 @@ ones you create stay out of it: they are yours to answer.
 2. **Wait; do not poll** (no loops of `thread get` or `sleep`). One of:
    - `code-foundry thread wait <id> --for 30m` returns when the child finishes, fails, or
      asks you something: answer with the `thread respond` line it prints, then wait again.
-   - `code-foundry thread send --id <id> @/abs/msg.md --wait --for 30m` sends a follow-up
+   - `code-foundry thread send --thread <id> @/abs/msg.md --wait --for 30m` sends a follow-up
      and waits the same way (the user cannot reach you meanwhile: for work longer than a
      minute, prefer `--notify`, or run the wait as a background Bash task).
    - End your turn. `--notify` sends you a `[code-foundry wake]` message when the child
@@ -70,7 +70,7 @@ ones you create stay out of it: they are yours to answer.
      `thread send --reply wanted` to it subscribes you again. For several children whose pieces do not feed each
      other, `--notify-group <name>` in place of it on each: one wake when all of them
      settled, and at once for a failure, a prompt or a question.
-   - For a pull request's CI or review: `code-foundry thread subscribe --pr <owner/name#N>
+   - For a pull request's CI or review: `code-foundry thread subscribe --repo <o/name> --number <N>
      --until checks-done --repeat` (or `--until review --repeat`), then end your turn (§4).
 
    Pick ONE. With `--notify`, end your turn: no `thread wait` too, or every child wakes you twice.
@@ -92,7 +92,7 @@ ones you create stay out of it: they are yours to answer.
    other open threads' branches included); tell the user what overlaps or conflicts.
 5. **Archive** a child once the user has accepted or merged its work, not after its first
    report (the user may steer it; archiving deletes your wakes on it): `code-foundry thread
-   archive --ids <id1>,<id2>`; a lead and its team: `--descendants-of <lead>
+   archive <id1> <id2>`; a lead and its team: `--descendants-of <lead>
    --include-root`. Exit 3 means a thread is still working and would be stopped: ask the
    user before adding `--yes`. It takes every thread below along
    (`reference/sidebar.md`) and removes clean worktrees no other thread uses, never a branch.
@@ -119,9 +119,9 @@ To discard a child's work: `reference/patterns.md` §7.
 
 ## Conventions
 
-- `$CODE_FOUNDRY_THREAD` (you) is the default for `--id`, `--context-thread` and
+- `$CODE_FOUNDRY_THREAD` (you) is the default for `--thread`, `--context-thread` and
   `thread new --created-by` (so a thread you create is your child). **Never send input
-  to your own thread**: always pass `--id <child>` to `thread send`/`respond`/`interrupt`.
+  to your own thread**: always pass `--thread <child>` to `thread send`/`respond`/`interrupt`.
 - `thread send` to another thread takes `--reply wanted` (you need its answer: it wakes
   you) or `--reply none` (it neither confirms nor reports back): `reference/messages.md`.
 - Long or multi-line text: write a file (Write tool), pass `@<path>`.

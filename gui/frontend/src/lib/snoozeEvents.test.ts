@@ -101,9 +101,9 @@ describe("the setting", () => {
 });
 
 describe("snoozeEventArgs", () => {
-  it("is until-pr with on for a pull request, until-plugin with each arg on its line for a plugin", () => {
-    expect(snoozeEventArgs({ kind: "pr", target: "acme/web#812", condition: "merged" })).toEqual({ "until-pr": "acme/web#812", on: "merged" });
-    expect(snoozeEventArgs({ kind: "plugin", target: "hello/tick", args: { thread: "s-1", every: "10s" } })).toEqual({ "until-plugin": "hello/tick", arg: "every=10s\nthread=s-1" });
-    expect(snoozeEventArgs({ kind: "plugin", target: "hello/tick", args: {} })).toEqual({ "until-plugin": "hello/tick" });
+  it("is repo, number and until for a pull request, plugin with each arg on its line for a plugin", () => {
+    expect(snoozeEventArgs({ kind: "pr", target: "acme/web#812", condition: "merged" })).toEqual({ repo: "acme/web", number: "812", until: "merged" });
+    expect(snoozeEventArgs({ kind: "plugin", target: "hello/tick", args: { thread: "s-1", every: "10s" } })).toEqual({ plugin: "hello/tick", arg: "every=10s\nthread=s-1" });
+    expect(snoozeEventArgs({ kind: "plugin", target: "hello/tick", args: {} })).toEqual({ plugin: "hello/tick" });
   });
 });

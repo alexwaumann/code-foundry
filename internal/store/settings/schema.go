@@ -468,7 +468,7 @@ var staticFields = slices.Concat([]Field{
 	},
 	// General › Snooze.
 	{
-		// thread.snooze.default's preset (cmd+shift+s), passed as its to arg's default
+		// thread.snooze's preset (cmd+shift+s, or no time), passed as its at arg's default
 		// (daemon registryOverrides); the GUI's snooze menus mark it.
 		Key: KeyDefaultSnooze, Group: GroupThreads, Page: PageGeneral, Section: "snooze", Type: Enum, Title: "Default snooze",
 		Description: "Where Snooze to Default (⇧⌘S) puts the thread you're looking at. The snooze menus mark it.",

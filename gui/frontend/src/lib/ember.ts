@@ -1072,8 +1072,8 @@ interface CommandCounts {
   commands: number;
 }
 
-/** The thread a `thread send` goes to: `--id s-…` or the first positional id. */
-const SEND_TARGET = /\bthread send\b.*?(?:--id[=\s]+|\s)(s-[A-Za-z0-9-]+)/;
+/** The thread a `thread send` goes to: `--thread s-…` (`--id` before 1.0.0) or the first positional id. */
+const SEND_TARGET = /\bthread send\b.*?(?:--(?:thread|id)[=\s]+|\s)(s-[A-Za-z0-9-]+)/;
 
 function countCommand(c: CommandCounts, segment: string, vars: Map<string, string>): void {
   const assign = ASSIGN.exec(segment);

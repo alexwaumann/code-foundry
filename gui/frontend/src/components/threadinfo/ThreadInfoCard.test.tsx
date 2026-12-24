@@ -267,7 +267,7 @@ describe("ThreadInfoCard: one project", () => {
     fireEvent.keyDown(stop("s-ti-k2"), { key: "Enter" });
     fireEvent.click(stop("s-ti-k2"));
     await waitFor(() => {
-      expect(invocationsOf("thread.interrupt").map((i) => i.args.id)).toEqual(["s-ti-k1", "s-ti-k2"]);
+      expect(invocationsOf("thread.interrupt").map((i) => i.args.thread)).toEqual(["s-ti-k1", "s-ti-k2"]);
     });
     expect(useUiStore.getState().selection).toEqual({ kind: "thread", id });
     fireEvent.click(screen.getByTestId("ti-previous"));
@@ -294,7 +294,7 @@ describe("ThreadInfoCard: one project", () => {
     fireEvent.click(row, { detail: 1 });
     fireEvent.click(row, { detail: 2 });
     await waitFor(() => {
-      expect(invocationsOf("thread.compact").map((i) => i.args)).toEqual([{ id }]);
+      expect(invocationsOf("thread.compact").map((i) => i.args)).toEqual([{ thread: id }]);
     });
 
     updateThread(id, { status: "busy", statusReason: "compacting" });
@@ -438,7 +438,7 @@ describe("ThreadInfoCard: other scenarios", () => {
     fireEvent.click(fix, { detail: 1 });
     fireEvent.click(fix, { detail: 2 });
     await waitFor(() => {
-      expect(invocationsOf("thread.send").map((i) => [i.args.id, i.args.text])).toEqual([[id, expect.stringContaining("diverged from its upstream (3 ahead, 1 behind)")]]);
+      expect(invocationsOf("thread.send").map((i) => [i.args.thread, i.args.text])).toEqual([[id, expect.stringContaining("diverged from its upstream (3 ahead, 1 behind)")]]);
     });
   });
 
@@ -587,7 +587,7 @@ describe("ThreadInfoCard: other scenarios", () => {
     });
 
     // The stop square stops the shell without opening the port; a double click stops once.
-    const stops = () => invocationsOf("thread.shell.stop").map((i) => `${i.args.id ?? ""} ${i.args.task ?? ""}`);
+    const stops = () => invocationsOf("thread.shell.stop").map((i) => `${i.args.thread ?? ""} ${i.args.task ?? ""}`);
     const stop = (task: string) => byTest(cardEl(), "ti-server-stop", `[data-task="${task}"]`) as HTMLElement;
     fireEvent.click(stop("bd9r3t6w1"));
     fireEvent.click(stop("bd9r3t6w1"));

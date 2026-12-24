@@ -186,7 +186,7 @@ func renderUsage(heading string, rep pageapi.UsageReport) string {
 }
 
 // RegisterUsage registers thread.usage, the CLI's token usage report. The GUI's entry point
-// is view.usage.
+// is usage.open.
 func RegisterUsage(r *Registry) error {
 	return r.Register(Command{
 		Name:      "thread.usage",
@@ -205,7 +205,7 @@ func RegisterUsage(r *Registry) error {
 			{Name: "since", Type: String, Description: "Only what was used on this day and later (YYYY-MM-DD, UTC)"},
 			{Name: "all", Type: Bool, CLIOnly: true, Description: "Every thread, removed ones too, also inside a thread"},
 		},
-		// CLI only: the palette has view.usage, which opens the Usage page.
+		// CLI only: the palette has usage.open, which opens the Usage page.
 		When: func(c Context) bool { return c.ActiveView == "" },
 		Run: func(ctx context.Context, uctx Context, args Args) (Result, error) {
 			id, more := args.String("id"), map[string]any{}

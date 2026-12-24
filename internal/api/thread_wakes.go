@@ -92,9 +92,9 @@ func (f *wakeFeed) read() *v1.ThreadEvent {
 	return &v1.ThreadEvent{Event: &v1.ThreadEvent_Subscriptions{Subscriptions: &v1.ThreadSubscriptionsChange{ThreadId: f.id, Subscriptions: subs}}}
 }
 
-// StopWaiting removes everything that would wake a thread.
-func (h *Thread) StopWaiting(ctx context.Context, threadID string) (*command.StopThreadWaitingResult, error) {
-	res, err := h.store.StopWaiting(ctx, threadID)
+// StopWaiting removes everything that would wake a thread, and with shells stops its shells.
+func (h *Thread) StopWaiting(ctx context.Context, threadID string, shells bool) (*command.StopThreadWaitingResult, error) {
+	res, err := h.store.StopWaiting(ctx, threadID, shells)
 	if err != nil {
 		return nil, threadError(err)
 	}

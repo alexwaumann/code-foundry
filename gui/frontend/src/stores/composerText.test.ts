@@ -35,7 +35,7 @@ describe("putting text in a thread's composer", () => {
     expect(useUiStore.getState().selection).toEqual({ kind: "thread", id: "s-1" });
     putInThreadComposer("s-1", "Please update the page");
     expect(getDraft(threadDraftKey("s-1")).text).toBe("Please update the page");
-    expect(runLayoutCommand).toHaveBeenCalledWith("thread.open", { id: "s-1", focus: "true" });
+    expect(runLayoutCommand).toHaveBeenCalledWith("thread.open", { thread: "s-1", focus: "true" });
   });
 
   it("only asks for the prompt when the thread's own tab has the focus", async () => {

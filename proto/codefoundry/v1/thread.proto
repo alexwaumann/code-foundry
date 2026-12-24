@@ -111,7 +111,7 @@ message ThreadItem {
     CommandOutputItem command_output = 19;
     // A line the daemon adds, not Claude (a fork's "Forked from <parent>").
     NoteItem note = 20;
-    // An artifact's card (artifact.attach) or a visual (view.visual).
+    // An artifact's card (artifact.attach) or a visual (thread.visual.add).
     HtmlItem html = 21;
     // A theme the thread saved (theme.save).
     ThemeItem theme = 22;
@@ -209,7 +209,7 @@ message UserMessageItem {
   // the item moves there (ThreadItem.placed_after). delivery says the same and more.
   bool queued = 8;
   // The seed prefix Claude got before the text (and the resume note): the first message
-  // of a fresh session a thread.reseed asked for starts with it. Empty for most
+  // of a fresh session a reseed asked for (Ember's) starts with it. Empty for most
   // messages.
   string seed_prefix = 9;
   // The thread that sent it: another thread's thread send, or a created thread's first

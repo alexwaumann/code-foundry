@@ -11,6 +11,7 @@ import { openingSelection, unseenCue, unseenToRestore, type SearchModeId, type S
 import { imeKeyDown } from "@/lib/ime";
 import { clearSearches, forgetSearch, startAgent } from "@/stores/agentSearch";
 import { useDictateChord } from "@/stores/commands";
+import { useUiStore } from "@/stores/ui";
 import { toggleDictation } from "@/stores/dictation";
 import { learnCorrections } from "@/stores/dictationLearning";
 import { clearSearchTarget, dropSearchSession, lastSearchMode, pendingSearchStart, saveSearchSession, searchSessionAt, searchTarget, setSearchMode, trackSearchStart } from "@/stores/searchDialog";
@@ -98,6 +99,9 @@ function SearchHeader({
 function openingState(now: number) {
   const s = searchSessionAt(now);
   const target = searchTarget();
+  // thread.goto --text with a query: the last mode, on that text.
+  const asked = useUiStore.getState().palette.query;
+  if (asked !== "" && !target) return { restored: false, mode: lastSearchMode(), query: asked, entryId: null, seed: null, restore: null, pending: null };
   if (target) {
     const restore = s?.entryId === target.id ? { selectedN: s.selectedN, openedN: s.openedN, scrollTop: s.scrollTop } : { selectedN: openingSelection(target), openedN: null, scrollTop: 0 };
     return { restored: true, mode: "agent" as const, query: target.query, entryId: target.id, seed: target, restore, pending: null };
@@ -110,13 +114,13 @@ function openingState(now: number) {
 }
 
 /**
- * The cross-thread search dialog (search.open, cmd+shift+f): a page of the palette's
+ * The cross-thread search dialog (thread.goto --text, cmd+shift+f): a page of the palette's
  * chrome, wider, with a query field over the current mode's body. Two modes, Agent search
  * (the default) and Find; Tab in the field switches and keeps the query, and the last one
  * used is remembered. Remounted on every open: reopened within RESTORE_MS it shows what it
  * showed (mode, query selected, results, scroll, the next unopened hit); later it opens
  * empty on Recent searches. A finished agent search not shown yet (unseen) is shown
- * whatever the timer; search.open with an id (the sidebar's search row) shows that one.
+ * whatever the timer; thread.goto --text --search (the sidebar's search row) shows that one.
  * dictation.toggle's chord, if the user bound one, dictates into the field.
  */
 export function SearchDialog({

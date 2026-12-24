@@ -16,7 +16,7 @@ export function useLeadThread(threadId: string): string {
 
 /**
  * Whether a thread's name is not final yet: provisional (before the model's title lands) or being
- * regenerated (thread.regenerate-name). Every place that prints the name (the sidebar's rows, its
+ * regenerated (thread.rename --auto). Every place that prints the name (the sidebar's rows, its
  * tab, the header and the linked row) draws it muted and italic while this holds, so they never
  * disagree. Selects the one boolean.
  */

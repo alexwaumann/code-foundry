@@ -37,7 +37,7 @@ func TestWaitEndedByAQuestion(t *testing.T) {
 	}
 	for name, args := range map[string]map[string]string{
 		"thread.wait": {"id": "s1"},
-		"thread.send": {"id": "s1", "text": "go on", "wait": "true"},
+		"thread.send": {"thread": "s1", "text": "go on", "wait": "true"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			res, err := reg.Invoke(context.Background(), command.Context{}, name, args)

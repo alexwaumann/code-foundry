@@ -33,7 +33,7 @@ export function threadInfoOpen(threadId: string): boolean {
 
 /** Shows or hides one thread's card, kept with the thread (thread.info). */
 function setThreadInfo(threadId: string, open: boolean): void {
-  void runCommandForResult("thread.info", { id: threadId, open: String(open) }, { quiet: true });
+  void runCommandForResult("thread.info", { thread: threadId, open: String(open) }, { quiet: true });
 }
 
 /**
@@ -95,7 +95,7 @@ export function hideThreadInfoOverlay(): void {
 
 /**
  * Shows the thread's card: turns its inline card on and, while the pane has no room for it,
- * floats it over the conversation (the sidebar's linked PRs tag; view.thread-info when off).
+ * floats it over the conversation (the sidebar's linked PRs tag; thread.info when off).
  */
 export function showThreadInfo(threadId: string, focus = false): void {
   if (!threadInfoOpen(threadId)) setThreadInfo(threadId, true);
@@ -103,7 +103,7 @@ export function showThreadInfo(threadId: string, focus = false): void {
 }
 
 /**
- * view.thread-info, for the focused thread only: with room, toggles its inline card (thread.info,
+ * thread.info, for the focused thread only: with room, toggles its inline card (thread.info,
  * kept with the thread); without, shows or hides its overlay, turning its inline card on when it
  * shows so the card is there when the pane widens. `focus` moves focus into a shown overlay.
  * Nothing without a focused thread.

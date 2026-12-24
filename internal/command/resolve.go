@@ -151,7 +151,7 @@ func (r *Registry) SetIDFallback(kind IDKind, list IDLister) {
 }
 
 // known returns a NotFound error unless id is one of kind's listed ids: for a command
-// that only emits an intent (thread.focus), so a short or mistyped id, which resolution
+// that only emits an intent (thread.open --focus did), so a short or mistyped id, which resolution
 // passes through, is not reported as delivered. A kind without a lister knows any id.
 func (r *Registry) known(ctx context.Context, kind IDKind, id string) error {
 	list := r.idLister(kind)
@@ -238,6 +238,9 @@ func (r *Registry) resolveIDs(ctx context.Context, specs []ArgSpec, args Args, e
 				return eff, err
 			}
 			args.vals[s.Name] = full
+			if s.Context != NoContext && args.Given(s.Name) {
+				eff = eff.With(s.Context, firstOf(s, full))
+			}
 			continue
 		}
 		if res := r.refResolver(s.ID); res != nil {

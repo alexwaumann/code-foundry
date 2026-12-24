@@ -5,7 +5,7 @@
  * extra UI state, `{ threadId, runId }`, dropped when the selection leaves the thread and
  * when the run leaves the thread's list (or turns out to be a nested one).
  *
- * Opened through thread.agent.open (stores/subagentActions.ts: the Agent rows' Open, the
+ * Opened through thread.open --agent (stores/subagentActions.ts: the Agent rows' Open, the
  * strip's names, the thread info card's agent rows; the daemon answers with UiIntent.ShowAgentRun,
  * which reaches every window like the CLI's), left through thread.agent.up (Escape, the
  * crumb, the composer's Back; this window's own, presented locally

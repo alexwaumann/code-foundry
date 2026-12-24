@@ -26,7 +26,8 @@ func TestAStatedFlagNeverToggles(t *testing.T) {
 		args map[string]string
 		is   func() bool
 	}{
-		{"thread.info", layout.reg, "open", map[string]string{"id": thread}, func() bool {
+		// The window's own: only it runs thread.info.
+		{"thread.info", layout.reg, "open", map[string]string{"thread": thread}, func() bool {
 			return *layout.state().Threads[thread].Info
 		}},
 		{"pane.collapse", layout.reg, "on", map[string]string{"pane": "p-right"}, func() bool {
@@ -52,7 +53,11 @@ func TestAStatedFlagNeverToggles(t *testing.T) {
 				for k, a := range tt.args {
 					args[k] = a
 				}
-				if _, err := tt.reg.Invoke(context.Background(), fromCLI, tt.cmd, args); err != nil {
+				by := fromCLI
+				if tt.cmd == "thread.info" {
+					by = command.Context{Window: true, ActiveView: "thread"}
+				}
+				if _, err := tt.reg.Invoke(context.Background(), by, tt.cmd, args); err != nil {
 					t.Fatalf("--%s=%s: %v", tt.flag, v, err)
 				}
 				if got := tt.is(); got != (v == "true") {

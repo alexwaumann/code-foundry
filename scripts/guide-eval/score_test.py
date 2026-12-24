@@ -121,7 +121,7 @@ class Run(unittest.TestCase):
 
     def test_index_reads_past_a_long_path(self):
         long = "cd /Users/x/.cf-guide-eval-1234abcd/r1/home/claude/.claude/skills/code-foundry && grep -n model reference/commands.md"
-        self.assertEqual(score.score_thread([bash(long, "45:- `thread.set-model` Set Thread Model")], {}, FILES)["index"], 1)
+        self.assertEqual(score.score_thread([bash(long, "45:- `thread.edit` Edit Thread")], {}, FILES)["index"], 1)
         read = tool("Read", {"file_path": "/h/.claude/skills/code-foundry/reference/commands.md"}, "x")
         self.assertEqual(score.score_thread([read], {}, FILES)["index"], 1)
 
@@ -173,7 +173,7 @@ class Wakes(unittest.TestCase):
             message("go"), bash("code-foundry thread read s-1"), turn(1.0),  # the user's turn counts for nothing
             wake("abcd"), {"assistantText": {"text": "ok"}}, turn(0.5),  # no tool
             wake(), bash("code-foundry thread read s-1"), bash("git -C /w log --oneline"), turn(0.25),
-            wake(), bash("code-foundry thread send --id s-1 more"), turn(0.25),
+            wake(), bash("code-foundry thread send --thread s-1 more"), turn(0.25),
             wake(), bash("code-foundry thread reports --created-by x; git fetch origin"), turn(0.25),
             message("thanks"), bash("git log"), turn(9.0),
         ]

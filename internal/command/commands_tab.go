@@ -81,7 +81,7 @@ func (l layout) tabCommands() []Command {
 			Rows: []Row{{
 				Args: map[string]string{"auto": "true"}, Title: "Name Tab Automatically", Keybindings: []string{"cmd+shift+r"},
 				Description: "Give the focused tab its automatic name again: a thread's name is generated again from its overall task " +
-					"(thread.regenerate-name), a terminal's tab drops its own name for what runs in it.",
+					"(thread.rename --auto), a terminal's tab drops its own name for what runs in it.",
 			}},
 			NoIndex: true,
 			Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
@@ -152,7 +152,7 @@ func (l layout) tabMove(ctx context.Context, uctx Context, a Args) (Result, erro
 }
 
 // renameTab is tab.rename. A thread's tab is the thread: its name is the
-// thread's (thread.rename, thread.regenerate-name). A terminal's tab takes a manual name, and
+// thread's (thread.rename, with auto or not). A terminal's tab takes a manual name, and
 // "" goes back to the automatic one. Any other kind is refused by the op.
 func (l layout) renameTab(ctx context.Context, uctx Context, a Args, name string, auto bool) (Result, error) {
 	snap, err := l.state()

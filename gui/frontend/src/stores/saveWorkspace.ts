@@ -3,7 +3,7 @@
  * workspace can save the set as one. The dialog
  * (components/thread/SaveWorkspaceDialog.tsx) asks for a name; saving invokes
  * workspace.new with the thread's projects and its primary as the default primary, then
- * thread.workspace to make the new workspace the thread's reference. Two registry
+ * thread.edit --workspace to make the new workspace the thread's reference. Two registry
  * commands; the dialog adds no user action of its own.
  */
 import { create } from "zustand";
@@ -32,7 +32,7 @@ export function useCanSaveAsWorkspace(threadId: string): boolean {
     const t = s.byId[threadId];
     return t !== undefined && t.projectId === "" && t.workspaceId !== "";
   });
-  // The daemon refuses thread.workspace there, and the workspace would be made first.
+  // The daemon refuses thread.edit --workspace there, and the workspace would be made first.
   const unfinished = useThreadsStore((s) => setupUnfinished(s.byId[threadId]?.setup));
   return useWorkspacesStore((s) => {
     const projectIds = ids ? ids.split("\u0000") : [];
@@ -47,7 +47,7 @@ export function useCanSaveAsWorkspace(threadId: string): boolean {
 /**
  * The saved workspace whose members are exactly the thread's set, when one exists and the
  * thread does not reference it (its id and name): the card offers "Use workspace <name>"
- * (thread.workspace) in place of saving the same set twice. null otherwise.
+ * (thread.edit --workspace) in place of saving the same set twice. null otherwise.
  */
 export function useMatchingWorkspace(threadId: string): { id: string; name: string } | null {
   const ids = useThreadsStore((s) => (s.byId[threadId]?.projectIds ?? []).join("\u0000"));
@@ -66,9 +66,9 @@ export function useMatchingWorkspace(threadId: string): { id: string; name: stri
   return { id, name: name || id };
 }
 
-/** Makes workspace `workspaceId` the thread's reference (thread.workspace): its set already matches. */
+/** Makes workspace `workspaceId` the thread's reference (thread.edit --workspace): its set already matches. */
 export function followWorkspace(threadId: string, workspaceId: string): Promise<boolean> {
-  return runCommand(THREAD_COMMANDS.setWorkspace, { workspace: workspaceId }, threadContext(threadId));
+  return runCommand(THREAD_COMMANDS.edit, { workspace: workspaceId }, threadContext(threadId));
 }
 
 /** Opens the dialog for a thread. Deferred, so the menu that picked it finishes closing first. */
@@ -115,7 +115,7 @@ export async function saveThreadAsWorkspace(threadId: string, name: string): Pro
   const workspaceId = createdWorkspaceId(created.resultJson);
   if (!workspaceId) return null;
   // A failure here is toasted by runCommandForResult: the workspace exists, the thread just does not reference it.
-  const set = await runCommandForResult(THREAD_COMMANDS.setWorkspace, { workspace: workspaceId }, { quiet: true, ctx: threadContext(threadId) });
+  const set = await runCommandForResult(THREAD_COMMANDS.edit, { workspace: workspaceId }, { quiet: true, ctx: threadContext(threadId) });
   if (set) notify({ level: "success", title: `Saved workspace ${name.trim()}` });
   return null;
 }

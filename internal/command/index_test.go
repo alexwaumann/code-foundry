@@ -11,9 +11,8 @@ import (
 // a control of the GUI, or the user's own, that a model has no use for or has a better verb
 // for. Adding a verb here is a decision: the default is to be listed.
 //
-//   - The thread info card and its menus: thread.shell.stop, view.thread-info, file.apps.
-//   - GUI pickers, where agents call the verb behind them: composer.history, thread.move.open
-//     (thread.move), thread.new-like (thread new --like), thread.workspace (workspace new),
+//   - The thread info card and its menus: thread.shell.stop, file.apps.
+//   - GUI pickers, where agents call the verb behind them: composer.history,
 //     pr.goto (the palette's Go to Pull Request; agents read pull requests with pr.* and gh;
 //     listing it put the guide over its budget).
 //   - The user's own moves around the window: full screen (pane.fullscreen: window state),
@@ -23,12 +22,9 @@ import (
 //     model starts shells with terminal.new.
 //   - The shell's composer and its drafts (composer.new, composer.draft.*): a model starts
 //     threads with thread.new.
-//   - The shell window's key between a thread and its diff (view.thread-diff): the user's
-//     view; a model opens a diff with diff.open.
 //   - The bell (notification.*): the user's. Posting is a verb any caller has (`commands`,
 //     `help notification post`), with no text steering agents to it.
-//   - The user's own: thread.prompts (their prompt history), thread.regenerate-name (agents
-//     use thread rename), thread.restart, thread.stop-waiting (agents unsubscribe).
+//   - The user's own: thread.prompts (their prompt history).
 //   - notification.post --thread: a waiting thread is told of it by the line thread.subscribe prints when it
 //     adds a subscription, the moment it matters; listing it put the guide over its budget.
 //   - The trust in a page (page.trust) and page.get, which shows it: the user's
@@ -47,11 +43,8 @@ var noIndex = []string{
 	"notification.dismiss", "notification.list", "notification.post",
 	"notification.snooze", "notification.withdraw", "page.find", "page.find.next", "page.find.previous", "page.get", "page.trust",
 	"pane.focus", "pane.fullscreen", "plugin.secrets.delete", "plugin.secrets.list", "pr.goto", "request.answer", "request.list", "space.move", "tab.rename", "tab.reopen",
-	"terminal.cycle", "terminal.quick", "thread.finished.next", "thread.message.cancel", "thread.message.resend",
-	"thread.move.open", "thread.needs.next", "thread.new-like", "thread.prompts",
-	"thread.regenerate-name", "thread.restart", "thread.shell.stop", "thread.snooze.default", "thread.snooze.events", "thread.stop-waiting", "thread.unread", "thread.workspace",
-	"view.thread-diff", "view.thread-info",
-}
+	"terminal.cycle", "terminal.quick", "thread.message.cancel", "thread.prompts",
+	"thread.shell.stop", "thread.snooze.events", "thread.unread"}
 
 func TestNoIndexCommandsAreTheList(t *testing.T) {
 	f := newFixture(t)

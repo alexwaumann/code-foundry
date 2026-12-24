@@ -2,6 +2,7 @@ package command_test
 
 import (
 	"context"
+	"errors"
 	"maps"
 	"slices"
 	"strings"
@@ -446,17 +447,17 @@ func TestViewOpenRefusedOpensNothing(t *testing.T) {
 	sameIntents(t, f.emit.Intents(), nil)
 }
 
-// thread.focus is thread.open --focus in the layout: the thread's space becomes current and its
+// thread.open --focus: the thread's space becomes current and its
 // tab takes the focus, opened when it is closed. Its FocusThread stays: it is what puts the
 // keyboard in the thread's prompt, which the layout does not carry.
 func TestThreadFocusOpensItsTab(t *testing.T) {
 	f := newOpenFixture(t)
 	f.run(t, selfCLI, "space.focus", map[string]string{"space": "sp-two", "focus": "true"})
-	res := f.run(t, selfCLI, "thread.focus", map[string]string{"id": self})
+	res := f.run(t, selfCLI, "thread.open", map[string]string{"thread": self, "focus": "true"})
 	if got := f.focus(); got != "sp-main/p-main/t-a" {
 		t.Errorf("focus = %s, want the thread's tab in its space", got)
 	}
-	if !strings.HasPrefix(res.Message, "thread "+self+" has the focus as tab t-a in pane p-main of space sp-main; windows=1") {
+	if !strings.HasPrefix(res.Message, "thread "+self+" is open as tab t-a in pane p-main of space sp-main") {
 		t.Errorf("message = %q", res.Message)
 	}
 	intents := f.emit.Intents()
@@ -466,7 +467,7 @@ func TestThreadFocusOpensItsTab(t *testing.T) {
 
 	// Closed: it opens (in the focused pane of its space).
 	f.run(t, fromCLI, "tab.close", map[string]string{"thread": self})
-	f.run(t, selfCLI, "thread.focus", map[string]string{"id": self})
+	f.run(t, selfCLI, "thread.open", map[string]string{"thread": self, "focus": "true"})
 	if tabs := f.tabsOf("thread"); len(tabs) != 1 || !strings.HasSuffix(f.focus(), "/"+tabs[0].ID) {
 		t.Errorf("thread tabs %+v, focus %s: want its tab open and focused", tabs, f.focus())
 	}
@@ -546,19 +547,18 @@ func TestPageVerbsOpenTheirTab(t *testing.T) {
 	sameIntents(t, f.emit.Intents(), nil)
 }
 
-// view.thread-diff: from the thread's tab, its diff (opened beside it, focused); from that
-// diff, back to the thread; again, the same diff tab as it is. A thread's CLI needs --focus.
+// thread.diff, the window's key: from the thread's tab, its diff
+// (opened beside it, focused); from that diff, back to the thread; again, the same diff tab as
+// it is. A thread or the CLI is told it is the app's own.
 func TestThreadDiffToggle(t *testing.T) {
 	f := newOpenFixture(t)
-	res := f.run(t, fromCLI, "view.thread-diff", nil)
+	app := command.Context{Window: true, ActiveView: "thread"}
+	f.run(t, app, "thread.diff", nil) // the window's own: no message
 	diffs := f.tabsOf("diff")
 	if len(diffs) != 1 || diffs[0].Thread != self || diffs[0].Params["worktree"] != "/wt" || !strings.HasSuffix(f.focus(), "/"+diffs[0].ID) {
 		t.Fatalf("diff tabs %+v, focus %s: want the thread's own, focused", diffs, f.focus())
 	}
-	if res.Message != "thread "+self+"'s diff is tab "+diffs[0].ID {
-		t.Errorf("message = %q", res.Message)
-	}
-	f.run(t, fromCLI, "view.thread-diff", nil)
+	f.run(t, app, "thread.diff", nil)
 	if got := f.focus(); got != "sp-main/p-main/t-a" {
 		t.Errorf("from the diff: focus = %s, want the thread", got)
 	}
@@ -566,16 +566,19 @@ func TestThreadDiffToggle(t *testing.T) {
 	f.run(t, fromCLI, "tab.focus", map[string]string{"tab": diffs[0].ID})
 	f.store.Put(withParam(f.state(), diffs[0].ID, "path", "a.go"))
 	f.run(t, fromCLI, "tab.focus", map[string]string{"tab": "t-a"})
-	f.run(t, fromCLI, "view.thread-diff", nil)
+	f.run(t, app, "thread.diff", nil)
 	if d := f.tabsOf("diff"); len(d) != 1 || d[0].Params["path"] != "a.go" || !strings.HasSuffix(f.focus(), "/"+d[0].ID) {
 		t.Errorf("diff tabs %+v, focus %s: want the same tab, its file kept, focused", d, f.focus())
 	}
 
-	if _, err := f.reg.Invoke(context.Background(), selfCLI, "view.thread-diff", map[string]string{"tab": "t-a"}); connect.CodeOf(err) != connect.CodeFailedPrecondition {
-		t.Errorf("from a thread without --focus: err = %v, want a refusal", err)
+	var absent *command.AbsentError
+	for _, uctx := range []command.Context{selfCLI, fromCLI} {
+		if _, err := f.reg.Invoke(context.Background(), uctx, "thread.diff", map[string]string{"tab": "t-a"}); !errors.As(err, &absent) {
+			t.Errorf("from %+v: err = %v, want the app's own", uctx, err)
+		}
 	}
 	f.run(t, fromCLI, "tab.focus", map[string]string{"tab": "t-prs"})
-	if _, err := f.reg.Invoke(context.Background(), fromCLI, "view.thread-diff", nil); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+	if _, err := f.reg.Invoke(context.Background(), app, "thread.diff", nil); connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Errorf("from a page: err = %v, want a refusal", err)
 	}
 }

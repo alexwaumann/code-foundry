@@ -117,7 +117,7 @@ export interface ThreadView {
   autoNamed: boolean;
   /** name is provisional: the daemon took it from the first prompt; the utility model's title replaces it. Shown muted and italic. */
   nameProvisional: boolean;
-  /** A naming call the user asked for (thread.regenerate-name) is in flight: the name shows muted and italic, as a provisional one, until it lands. Not persisted. */
+  /** A naming call the user asked for (thread.rename --auto) is in flight: the name shows muted and italic, as a provisional one, until it lands. Not persisted. */
   naming: boolean;
   model: string;
   effort: string;
@@ -209,7 +209,7 @@ export interface ThreadView {
    */
   autoSavedAfterMs?: number | null;
   /**
-   * An effort change (thread.set-effort) not applied yet: `effort` is the
+   * An effort change (thread.edit --effort) not applied yet: `effort` is the
    * new level; Claude restarts with it once the running turn ends.
    */
   effortPending: boolean;

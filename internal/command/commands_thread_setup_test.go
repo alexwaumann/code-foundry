@@ -15,18 +15,29 @@ import (
 )
 
 func TestThreadSetupCommands(t *testing.T) {
+	failed := &thread.Setup{Phase: thread.SetupFailed, Background: true}
+	running := &thread.Setup{Phase: thread.SetupRunning, Background: true}
+	inWindow := command.Context{ActiveThreadID: "s1", Window: true, ActiveView: "thread"}
 	tests := []struct {
 		name, verb, wantCall string
+		ctx                  command.Context
+		setup                *thread.Setup
 		prep                 func(*threadtest.Fake)
 		wantMsg              []string
 	}{
-		{name: "retry", verb: "thread.setup.retry", wantCall: "RetrySetup s1", wantMsg: []string{"trying the setup of thread"}},
-		{name: "cancel", verb: "thread.setup.cancel", wantCall: "CancelSetup s1", wantMsg: []string{"canceled the setup of thread"}},
-		{name: "cancel keeping work", verb: "thread.setup.cancel", wantCall: "CancelSetup s1",
+		// thread.restart and thread.interrupt after or during a setup: the thread's setup
+		// decides, and the message says which it did.
+		{name: "restart after a failed setup tries it again", verb: "thread.restart", setup: failed, wantCall: "RetrySetup s1",
+			wantMsg: []string{"trying the setup of thread"}},
+		{name: "interrupt of a running setup cancels it", verb: "thread.interrupt", setup: running, wantCall: "CancelSetup s1",
+			wantMsg: []string{"canceled the setup of thread"}},
+		{name: "cancel keeping work", verb: "thread.interrupt", setup: running, wantCall: "CancelSetup s1",
 			prep:    func(f *threadtest.Fake) { f.KeptWorktrees = []string{"/w/a"} },
 			wantMsg: []string{"kept for the work in them: /w/a"}},
-		{name: "discard", verb: "thread.setup.discard", wantCall: "DiscardSetup s1", wantMsg: []string{"discarded thread s1"}},
-		{name: "discard with messages", verb: "thread.setup.discard", wantCall: "DiscardSetup s1",
+		{name: "interrupt without a setup stops the turn", verb: "thread.interrupt", wantCall: "Interrupt s1",
+			wantMsg: []string{"interrupted"}},
+		{name: "discard", verb: "thread.setup.discard", ctx: inWindow, setup: failed, wantCall: "DiscardSetup s1", wantMsg: []string{"discarded thread s1"}},
+		{name: "discard with messages", verb: "thread.setup.discard", ctx: inWindow, setup: failed, wantCall: "DiscardSetup s1",
 			prep: func(f *threadtest.Fake) {
 				f.SetupDraft = thread.SetupDraft{Queued: []thread.SetupMessage{{Text: "a"}, {Text: "b"}}}
 			},
@@ -37,14 +48,22 @@ func TestThreadSetupCommands(t *testing.T) {
 			b := bus.New()
 			fake := threadtest.New(b)
 			reg := command.NewRegistry()
-			if err := command.RegisterThreadLifecycle(reg, api.NewThread(fake, b), &commandtest.Emitter{}); err != nil {
+			th := api.NewThread(fake, b)
+			if err := command.RegisterThreadLifecycle(reg, th, &commandtest.Emitter{}); err != nil {
 				t.Fatal(err)
 			}
-			fake.Put(thread.Thread{ID: "s1", Name: "fix"})
+			if err := command.RegisterThread(reg, th); err != nil {
+				t.Fatal(err)
+			}
+			fake.Put(thread.Thread{ID: "s1", Name: "fix", State: thread.StateConnected, Setup: tt.setup})
 			if tt.prep != nil {
 				tt.prep(fake)
 			}
-			res, err := reg.Invoke(context.Background(), command.Context{ActiveThreadID: "s1"}, tt.verb, nil)
+			ctx := tt.ctx
+			if ctx.ActiveThreadID == "" {
+				ctx.ActiveThreadID = "s1"
+			}
+			res, err := reg.Invoke(context.Background(), ctx, tt.verb, nil, command.Confirmed(true))
 			if err != nil {
 				t.Fatal(err)
 			}

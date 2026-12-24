@@ -3,7 +3,7 @@ import { hideThreadInfoOverlay, useCardRoom } from "@/stores/threadInfoOverlay";
 import { ThreadInfoContent } from "./ThreadInfoCard";
 
 /** The header's toggle (ThreadInfoToggle), which focus returns to and whose press is not "outside". */
-const TOGGLE = '[data-command-button="view.thread-info"]';
+const TOGGLE = '[data-command-button="thread.info"]';
 /** Where Escape belongs to something else: a text field, or a menu, list or dialog that has focus. */
 const OWNS_ESCAPE = 'input, textarea, select, [contenteditable=""], [contenteditable="true"], [contenteditable="plaintext-only"], [role="menu"], [role="listbox"], [role="dialog"]';
 

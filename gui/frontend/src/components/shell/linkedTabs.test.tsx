@@ -278,7 +278,7 @@ describe("the row under a linked tab's strip", () => {
     expect(rowOf().hasAttribute("data-live")).toBe(false);
     fireEvent.click(screen.getByTestId("shell-linked-row-link"));
     await settle();
-    expect(runs).toEqual([{ name: "thread.open", args: { id: "s-1", pane: "p-2", focus: "true" }, thread: "" }]);
+    expect(runs).toEqual([{ name: "thread.open", args: { thread: "s-1", pane: "p-2", focus: "true" }, thread: "" }]);
   });
 
   it("of a linked terminal reads Terminal of the thread, with Reset at its right once the shell left (the folder in its tooltip, not on the row)", () => {
@@ -370,7 +370,7 @@ describe("a tab a child thread opened names the lead", () => {
     expect(within(r).getByTestId("thread-dot").getAttribute("data-badge")).toBe("busy");
     fireEvent.click(screen.getByTestId("shell-linked-row-link"));
     await settle();
-    expect(runs).toEqual([{ name: "thread.open", args: { id: "c-1", pane: "p-2", focus: "true" }, thread: "" }]);
+    expect(runs).toEqual([{ name: "thread.open", args: { thread: "c-1", pane: "p-2", focus: "true" }, thread: "" }]);
   });
 
   it("the lead's Open ▸ items list the tabs its children opened, which focus where they are", async () => {
@@ -461,7 +461,7 @@ describe("the thread's header in a shell pane", () => {
     if (!review) throw new Error("no Review item");
     fireEvent.click(review);
     await settle();
-    expect(runs).toEqual([{ name: "thread.space.move", args: { id: "s-1", space: "sp-b" }, thread: "s-1" }]);
+    expect(runs).toEqual([{ name: "thread.space.move", args: { thread: "s-1", space: "sp-b" }, thread: "s-1" }]);
     // The thread's tab leaves this space and nothing here shows where it went: a toast that goes there.
     expect(notify).toHaveBeenCalledTimes(1);
     const n = notify.mock.calls[0]?.[0] as { level: string; title: string; action: { label: string; onClick: () => void } };

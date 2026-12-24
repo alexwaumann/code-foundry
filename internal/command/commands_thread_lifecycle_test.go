@@ -12,6 +12,7 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
+	"github.com/alexwaumann/code-foundry/internal/store/layout/layouttest"
 )
 
 func newLifecycleRegistry(t *testing.T) (*command.Registry, *commandtest.Thread, *commandtest.Emitter) {
@@ -20,6 +21,10 @@ func newLifecycleRegistry(t *testing.T) (*command.Registry, *commandtest.Thread,
 	b := &commandtest.Thread{}
 	e := &commandtest.Emitter{Delivered: 1, OpenWindows: 1}
 	if err := command.RegisterThreadLifecycle(reg, b, e); err != nil {
+		t.Fatal(err)
+	}
+	// The thread's own commands too: thread.edit and thread.unsubscribe took over lifecycle ones.
+	if err := command.RegisterThread(reg, b); err != nil {
 		t.Fatal(err)
 	}
 	return reg, b, e
@@ -184,37 +189,35 @@ func TestThreadLifecycleCommands(t *testing.T) {
 		{name: "rename", cmd: "thread.rename", ctx: command.Context{ActiveThreadID: "s5"}, args: map[string]string{"name": "new"},
 			wantMsg: "renamed thread new (s5)", wantReqs: []any{commandtest.RenameThread{ID: "s5", Name: "new"}}},
 		{name: "rename needs a name", cmd: "thread.rename", ctx: command.Context{ActiveThreadID: "s5"}, wantErr: command.ErrInvalidArgs},
-		{name: "regenerate name", cmd: "thread.regenerate-name", ctx: command.Context{ActiveThreadID: "s5"},
+		{name: "regenerate name", cmd: "thread.rename", ctx: command.Context{ActiveThreadID: "s5"}, args: map[string]string{"auto": "true"},
 			wantMsg: "renamed thread Regenerated name (s5)", wantReqs: []any{commandtest.RegenerateName{ID: "s5"}}},
-		{name: "regenerate name by id", cmd: "thread.regenerate-name", args: map[string]string{"id": "s7"},
+		{name: "regenerate name of another thread", cmd: "thread.rename", args: map[string]string{"thread": "s7", "auto": "true"},
 			wantMsg: "renamed thread Regenerated name (s7)", wantReqs: []any{commandtest.RegenerateName{ID: "s7"}}},
-		{name: "regenerate name unavailable without a thread", cmd: "thread.regenerate-name", ctx: command.Context{Window: true, ActiveView: "pullrequests"}, wantErr: command.ErrUnavailable},
+		{name: "a name and auto", cmd: "thread.rename", ctx: command.Context{ActiveThreadID: "s5"}, args: map[string]string{"name": "x", "auto": "true"}, wantErr: command.ErrInvalidArgs},
+		{name: "regenerate name unavailable without a thread", cmd: "thread.rename", ctx: command.Context{Window: true, ActiveView: "pullrequests"}, args: map[string]string{"auto": "true"}, wantErr: command.ErrUnavailable},
 		{name: "fork", cmd: "thread.fork", ctx: command.Context{ActiveThreadID: "s5"},
 			wantMsg: "forked s5 into s2", wantReqs: []any{commandtest.ForkThread{ID: "s5"}}, wantIntent: focusIntent("s2")},
 		{name: "fork from a turn", cmd: "thread.fork", ctx: command.Context{ActiveThreadID: "s5"}, args: map[string]string{"at": "turn-abc", "name": "retry"},
 			wantMsg: "forked s5 into retry (s2)", wantReqs: []any{commandtest.ForkThread{ID: "s5", Name: "retry", At: "turn-abc"}}, wantIntent: focusIntent("s2")},
-		{name: "remove", cmd: "thread.remove", args: map[string]string{"id": "s5"},
+		{name: "remove", cmd: "thread.remove", args: map[string]string{"thread": "s5"},
 			wantMsg: "removed thread s5", wantReqs: []any{commandtest.RemoveThread{ID: "s5"}}},
-		{name: "run in queues a move", cmd: "thread.run-in", ctx: command.Context{ActiveThreadID: "s5"}, args: map[string]string{"project": "api"},
+		// thread.move of a thread with a project: to another of its checkouts.
+		{name: "run in queues a move", cmd: "thread.move", ctx: command.Context{ActiveThreadID: "s5"}, args: map[string]string{"project": "api"},
+			current:  &v1.Thread{ProjectId: "web", ProjectIds: []string{"api", "web"}},
 			wantMsg:  "thread s5 moves to /worktrees/api once it is idle",
-			wantReqs: []any{commandtest.RunInThread{ID: "s5", ProjectID: "api"}}},
-		{name: "run in a disconnected thread moves it", cmd: "thread.run-in", args: map[string]string{"id": "s5", "worktree": "/wt/api"},
+			wantReqs: []any{commandtest.GetThread{ID: "s5"}, commandtest.RunInThread{ID: "s5", ProjectID: "api"}}},
+		{name: "run in a disconnected thread moves it", cmd: "thread.move", args: map[string]string{"thread": "s5", "worktree": "/wt/api"},
 			current: &v1.Thread{State: v1.ThreadState_THREAD_STATE_DISCONNECTED, WorkspaceId: "w-1", Name: "drv"},
-			wantMsg: "thread drv (s5) runs in /wt/api", wantReqs: []any{commandtest.RunInThread{ID: "s5", WorktreePath: "/wt/api"}}},
-		{name: "run in needs a member", cmd: "thread.run-in", args: map[string]string{"id": "s5"}, wantErr: command.ErrInvalidArgs},
-		{name: "run in unavailable without a thread", cmd: "thread.run-in", ctx: command.Context{Window: true, ActiveView: "pullrequests"}, args: map[string]string{"project": "api"}, wantErr: command.ErrUnavailable},
-		{name: "run in from the GUI for a workspace thread", cmd: "thread.run-in",
+			wantMsg: "thread drv (s5) runs in /wt/api", wantReqs: []any{commandtest.GetThread{ID: "s5"}, commandtest.RunInThread{ID: "s5", WorktreePath: "/wt/api"}}},
+		{name: "run in needs a member", cmd: "thread.move", args: map[string]string{"thread": "s5"}, current: &v1.Thread{ProjectId: "web"}, wantErr: command.ErrInvalidArgs},
+		{name: "run in takes no new worktree", cmd: "thread.move", args: map[string]string{"thread": "s5", "project": "api", "new-worktree": "true"},
+			current: &v1.Thread{ProjectId: "web"}, wantErr: command.ErrInvalidArgs},
+		{name: "run in unavailable without a thread", cmd: "thread.move", ctx: command.Context{Window: true, ActiveView: "pullrequests"}, args: map[string]string{"project": "api"}, wantErr: command.ErrUnavailable},
+		{name: "run in from the GUI for a workspace thread", cmd: "thread.move",
 			ctx: command.Context{ActiveThreadID: "s5", Window: true, ActiveView: "thread", ActiveWorkspaceID: "w-1"}, args: map[string]string{"project": "api"},
 			current:  &v1.Thread{ProjectId: "web", ProjectIds: []string{"web"}, WorkspaceId: "w-1"},
 			wantReqs: []any{commandtest.GetThread{ID: "s5"}, commandtest.RunInThread{ID: "s5", ProjectID: "api"}}},
-		// Nowhere else to run: the GUI is not offered it; the CLI is, and the daemon says why.
-		{name: "run in from the GUI: one project, no workspace", cmd: "thread.run-in",
-			ctx: command.Context{ActiveThreadID: "s5", Window: true, ActiveView: "thread"}, args: map[string]string{"project": "api"},
-			current: &v1.Thread{ProjectId: "web", ProjectIds: []string{"web"}}, wantErr: command.ErrUnavailable},
-		{name: "run in from the GUI: a workspace without projects, in its folder", cmd: "thread.run-in",
-			ctx: command.Context{ActiveThreadID: "s5", Window: true, ActiveView: "thread", ActiveWorkspaceID: "w-1"}, args: map[string]string{"project": "workspace"},
-			current: &v1.Thread{WorkspaceId: "w-1"}, wantErr: command.ErrUnavailable},
-		{name: "run in from the GUI: two projects", cmd: "thread.run-in",
+		{name: "run in from the GUI: two projects", cmd: "thread.move",
 			ctx: command.Context{ActiveThreadID: "s5", Window: true, ActiveView: "thread"}, args: map[string]string{"project": "api"},
 			current:  &v1.Thread{ProjectId: "web", ProjectIds: []string{"api", "web"}},
 			wantReqs: []any{commandtest.GetThread{ID: "s5"}, commandtest.RunInThread{ID: "s5", ProjectID: "api"}}},
@@ -228,7 +231,7 @@ func TestThreadLifecycleCommands(t *testing.T) {
 			current:  &v1.Thread{Pinned: true},
 			wantMsg:  "pinned thread s5",
 			wantReqs: []any{commandtest.PinThread{ID: "s5", Pinned: true}}},
-		{name: "pin without pinned pins", cmd: "thread.pin", args: map[string]string{"id": "s5"},
+		{name: "pin without pinned pins", cmd: "thread.pin", args: map[string]string{"thread": "s5"},
 			current:  &v1.Thread{Pinned: true},
 			wantMsg:  "pinned thread s5",
 			wantReqs: []any{commandtest.PinThread{ID: "s5", Pinned: true}}},
@@ -254,14 +257,13 @@ func TestThreadLifecycleCommands(t *testing.T) {
 		{name: "created-by empty with a project", cmd: "thread.new", ctx: command.Context{ActiveThreadID: "s5"},
 			args:     map[string]string{"created-by": "", "project": "r1"},
 			wantReqs: []any{command.CreateThreadParams{ProjectID: "r1", PermissionMode: auto}}},
-		{name: "pin explicit", cmd: "thread.pin", args: map[string]string{"id": "s5", "pinned": "true"}, current: &v1.Thread{Pinned: true},
+		{name: "pin explicit", cmd: "thread.pin", args: map[string]string{"thread": "s5", "pinned": "true"}, current: &v1.Thread{Pinned: true},
 			wantMsg: "pinned thread s5", wantReqs: []any{commandtest.PinThread{ID: "s5", Pinned: true}}},
-		{name: "unpin explicit", cmd: "thread.pin", args: map[string]string{"id": "s5", "pinned": "false"},
+		{name: "unpin explicit", cmd: "thread.pin", args: map[string]string{"thread": "s5", "pinned": "false"},
 			wantMsg: "unpinned thread s5", wantReqs: []any{commandtest.PinThread{ID: "s5"}}},
 		{name: "pin unavailable without a thread", cmd: "thread.pin", ctx: command.Context{Window: true, ActiveView: "pullrequests"}, wantErr: command.ErrUnavailable},
 		{name: "pin from the CLI without a thread", cmd: "thread.pin", wantErr: command.ErrInvalidArgs},
-		{name: "focus", cmd: "thread.focus", ctx: command.Context{ActiveThreadID: "s7"}, wantMsg: "windows=1", wantIntent: explicitFocusIntent("s7")},
-		{name: "backend error passes through", cmd: "thread.remove", args: map[string]string{"id": "s5"},
+		{name: "backend error passes through", cmd: "thread.remove", args: map[string]string{"thread": "s5"},
 			backendErr: connect.NewError(connect.CodeNotFound, errors.New("nope")), wantCode: connect.CodeNotFound},
 	}
 	for _, tt := range tests {
@@ -299,8 +301,8 @@ func TestThreadLifecycleCommands(t *testing.T) {
 
 // Which thread-starting calls move the windows: the user's own creation does; a thread
 // another thread created (created-by) never does, --focus or not; focus=false (what a
-// page's bridge sends unless the page asks) does not; thread.focus does, explicitly, so
-// the window selects even a hidden child.
+// page's bridge sends unless the page asks) does not. thread.open --focus does, explicitly
+// (TestThreadOpenFocusUnknown).
 func TestThreadCreatedFocus(t *testing.T) {
 	for _, tt := range []struct {
 		name string
@@ -313,11 +315,10 @@ func TestThreadCreatedFocus(t *testing.T) {
 		{"the user's new thread from the CLI", "thread.new", command.Context{}, map[string]string{"project": "r1"}, focusIntent("s1")},
 		{"a child (created-by)", "thread.new", command.Context{ActiveThreadID: "s5"}, map[string]string{"project": "r1", "created-by": "s5"}, nil},
 		{"a child placed like its creator", "thread.new", command.Context{ActiveThreadID: "s5"}, map[string]string{"created-by": "s5"}, nil},
-		{"a child with --focus: still none (thread focus asks)", "thread.new", command.Context{}, map[string]string{"project": "r1", "created-by": "s5", "focus": "true"}, nil},
+		{"a child with --focus: still none (thread open --focus asks)", "thread.new", command.Context{}, map[string]string{"project": "r1", "created-by": "s5", "focus": "true"}, nil},
 		{"focus=false", "thread.new", command.Context{ActiveThreadID: "s5"}, map[string]string{"project": "r1", "focus": "false"}, nil},
 		{"a fork", "thread.fork", command.Context{ActiveThreadID: "s5"}, nil, focusIntent("s2")},
 		{"a fork with focus=false", "thread.fork", command.Context{ActiveThreadID: "s5"}, map[string]string{"focus": "false"}, nil},
-		{"thread.focus is explicit", "thread.focus", command.Context{}, map[string]string{"id": "s7"}, explicitFocusIntent("s7")},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			reg, b, e := newLifecycleRegistry(t)
@@ -336,20 +337,69 @@ func TestThreadCreatedFocus(t *testing.T) {
 	}
 }
 
-// thread.focus only emits an intent, so it looks the id up first: a short or mistyped
-// one (which resolution passes through) is not found, not "delivered".
-func TestThreadFocusUnknown(t *testing.T) {
-	reg, _ := newBulkRegistry(t, idle("s-aaaa11112222", "one"))
+// thread.open --focus looks the thread up first: a short or
+// mistyped id (which resolution passes through) is not found, and no window is moved. A
+// known one is shown explicitly, so the window selects even a hidden child.
+func TestThreadOpenFocusUnknown(t *testing.T) {
+	reg, b := newBulkRegistry(t, idle("s-aaaa11112222", "one"))
+	// The store's answer for an id it does not have (the fake makes up any other).
+	gone := connect.NewError(connect.CodeNotFound, errors.New("no such thread"))
+	b.GetErrs = map[string]error{"x": gone, "s-ffff00000000": gone, "1111": gone}
+	emit := &commandtest.Emitter{Delivered: 1, OpenWindows: 1}
+	store := layouttest.New(nil)
+	store.Put(seeded())
+	if err := command.RegisterLayout(reg, command.LayoutDeps{Layout: store, Thread: b, Emitter: emit}); err != nil {
+		t.Fatal(err)
+	}
 	for _, tt := range []struct {
 		id       string
 		wantCode connect.Code
 	}{{"x", connect.CodeNotFound}, {"s-ffff00000000", connect.CodeNotFound}, {"1111", connect.CodeNotFound}, {"2222", 0}} {
-		res, err := reg.Invoke(context.Background(), command.Context{}, "thread.focus", map[string]string{"id": tt.id})
+		before := len(emit.Intents())
+		_, err := reg.Invoke(context.Background(), command.Context{}, "thread.open", map[string]string{"thread": tt.id, "focus": "true"})
 		if connect.CodeOf(err) != tt.wantCode && !(tt.wantCode == 0 && err == nil) {
 			t.Errorf("focus %s: err %v, want code %v", tt.id, err, tt.wantCode)
 		}
-		if tt.wantCode == 0 && res.Message != "windows=1" {
-			t.Errorf("focus %s: %q", tt.id, res.Message)
+		got := emit.Intents()[before:]
+		switch {
+		case tt.wantCode != 0 && len(got) > 0:
+			t.Errorf("focus %s: intents %v, want none", tt.id, got)
+		case tt.wantCode == 0 && (len(got) != 1 || !proto.Equal(got[0], explicitFocusIntent("s-aaaa11112222"))):
+			t.Errorf("focus %s: intents %v, want the explicit focus", tt.id, got)
+		}
+	}
+}
+
+// The palette's Run Thread In… (thread.move --pick) is offered in the window only for a thread
+// with somewhere else to run, the rule of the GUI's menus (threadRow.ts canRunElsewhere); one
+// without a project is offered its Move. The CLI is offered it for any thread, and the daemon
+// says why one cannot move.
+func TestMoveRowAvailability(t *testing.T) {
+	inView := command.Context{ActiveThreadID: "s5", Window: true, ActiveView: "thread"}
+	withProject := inView
+	withProject.ActiveProjectID = "web"
+	inFolder := inView
+	inFolder.ActiveWorkspaceID = "w-1"
+	tests := []struct {
+		name    string
+		ctx     command.Context
+		current *v1.Thread
+		want    bool
+	}{
+		{"two projects", withProject, &v1.Thread{ProjectId: "web", ProjectIds: []string{"api", "web"}}, true},
+		{"a project and a workspace", withProject, &v1.Thread{ProjectId: "web", ProjectIds: []string{"web"}, WorkspaceId: "w-1"}, true},
+		{"one project, no workspace", withProject, &v1.Thread{ProjectId: "web", ProjectIds: []string{"web"}}, false},
+		{"a workspace without projects, in its folder", inFolder, &v1.Thread{WorkspaceId: "w-1"}, false},
+		{"no project: its Move", inView, &v1.Thread{}, true},
+		{"the CLI", command.Context{ActiveThreadID: "s5"}, &v1.Thread{ProjectId: "web", ProjectIds: []string{"web"}}, true},
+		{"no thread", command.Context{Window: true, ActiveView: "pullrequests"}, nil, false},
+	}
+	for _, tt := range tests {
+		reg, b, _ := newLifecycleRegistry(t)
+		b.Current = tt.current
+		c, _ := reg.Get("thread.move")
+		if got := c.Rows[0].When(tt.ctx); got != tt.want {
+			t.Errorf("%s: offered = %v, want %v", tt.name, got, tt.want)
 		}
 	}
 }

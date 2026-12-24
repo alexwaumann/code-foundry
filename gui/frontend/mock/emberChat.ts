@@ -182,7 +182,7 @@ export function scriptEmberChat(s: EmberChatScript, now = Date.now()): void {
   // 3. A follow-up, taken as a piece of the notes and sent to the notes worker.
   s.it({ case: "userMessage", value: { text: "Leave wails for now. And link each release note to its PR.", attachments: [] } }, { id: RELEASE_DECISION, at: ago(30) });
   bash('code-foundry ember task add "Link each note to its PR" --parent t-1a2b3c4d', "t-5e6f7a8b", ago(30, 8));
-  bash("code-foundry thread send --id s-ember-notes - <<'EOF'\nOnce the draft is done, link each note to its PR (#N); keep one line per PR.\nEOF", "sent", ago(30, 10));
+  bash("code-foundry thread send --thread s-ember-notes - <<'EOF'\nOnce the draft is done, link each note to its PR (#N); keep one line per PR.\nEOF", "sent", ago(30, 10));
   text(
     "Added as a piece of the release notes. The notes thread picks it up once its draft is done, so the two don't fight over the same file.\n\n[Add release notes for 0.20](cf-task://t-1a2b3c4d)",
     ago(30, 14),

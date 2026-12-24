@@ -14,7 +14,7 @@ your thread's info card (its lineage group lists every thread you created). A th
 user creates is always shown. Nothing shows a child of yours: no setting, flag or
 command. Only when you are removed (not archived) do your children appear in the sidebar.
 Creating one never moves the user's window, whatever `--focus` says; when the user asks
-to see a child, `thread focus --id <id>` opens it in their window.
+to see a child, `thread open <id> --focus` opens it in their window.
 
 So you are the one who answers your children: watch their wakes, answer their prompts
 (`reference/wakes.md`), and tell the user what they did.
@@ -24,7 +24,7 @@ So you are the one who answers your children: watch their wakes, answer their pr
 There is no handing a child over. When the user will review, steer or merge a child's
 work themselves, or it is blocked on a decision only they can make, tell them: name it
 (`<name> (<id>)`), say it is in your thread info card, and that forking it (`thread fork
---id <child>`, or Fork in the app) gives them a thread of their own that continues its
+--thread <child>`, or Fork in the app) gives them a thread of their own that continues its
 conversation. The child stays yours: keep answering it, or archive it once the user
 has forked it.
 
@@ -36,7 +36,7 @@ brings back only the thread named; a `thread send` (with its `--reply`) to a chi
 archived unarchives it too. When a thread below is still working or waiting on an
 answer, the archive asks first (exit 3 without `--yes`); to keep its work, the user forks
 it before you archive. `thread remove` takes them along the same way. `--descendants-of`
-and `--ids` archive exactly the threads they name.
+and a list of ids archive exactly the threads they name.
 
 ## Archived and snoozed threads are the user's decision
 
@@ -46,5 +46,5 @@ the user's: `thread send`, unarchive, pin and snooze on it are refused (exit 1).
 
 The user's snooze holds the same way: your message to a snoozed thread is delivered, it
 works and stays snoozed with its time (it shows under Needs you while it asks the user
-something). Only the user ends a snooze; `thread unsnooze` and `thread pin` on a
+something). Only the user ends a snooze; `thread snooze --snoozed=false` and `thread pin` on a
 snoozed thread you did not create are refused.

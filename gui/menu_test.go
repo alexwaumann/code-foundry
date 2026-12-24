@@ -17,7 +17,7 @@ func TestMenuCommands(t *testing.T) {
 		{"App", [][]menuCommand{{settingsItem}}, []string{"settings.open"}},
 		{"File", fileMenu, []string{"thread.new", "project.add", "file.goto", "file.save", "tab.reopen", "tab.close", "pane.close"}},
 		{"View", viewMenu, []string{"palette.open", "view.sidebar", "view.zoom.in", "view.zoom.out", "view.zoom.reset", "pane.fullscreen"}},
-		{"Thread", threadMenu, []string{"thread.rename", "thread.fork", "thread.snooze", "thread.archive", "thread.needs.next", "thread.finished.next"}},
+		{"Thread", threadMenu, []string{"thread.rename", "thread.fork", "thread.snooze", "thread.archive", "thread.next waiting", "thread.next done"}},
 		{"Terminal", terminalMenu, []string{"terminal.new", "terminal.new --no-thread", "terminal.quick", "terminal.cycle"}},
 		{"Help", helpMenu, []string{"help.guide", "help.shortcuts"}},
 	} {

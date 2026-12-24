@@ -11,17 +11,17 @@ import (
 
 // threadCompact is thread.compact: /compact for a thread at its prompt, from the
 // composer's chip and the thread info card's row.
-func threadCompact(b ThreadBackend, idArg ArgSpec) Command {
+func threadCompact(b ThreadBackend) Command {
 	return Command{
 		Name:        "thread.compact",
 		JSON:        reflect.TypeFor[pageapi.TranscriptItem](),
 		Title:       "Compact Thread",
 		Description: "Send /compact to a thread; a stopped one starts with it. Refused mid-turn.",
 		Category:    "Thread",
-		Args:        []ArgSpec{positional(idArg)},
+		Args:        []ArgSpec{positional(threadArg())},
 		When:        hasThread,
 		Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
-			id := a.String("id")
+			id := a.String("thread")
 			item, err := b.Compact(ctx, id)
 			if err != nil {
 				return Result{}, err

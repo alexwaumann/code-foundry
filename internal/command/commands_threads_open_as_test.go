@@ -85,14 +85,14 @@ func TestThreadOpenThreadsOpenAs(t *testing.T) {
 		msg    string
 		refuse string
 	}{
-		{"tabs: a tab beside the other", core.ModeTabs, map[string]string{"id": other}, 1, 2, "opened thread", ""},
-		{"panes: replaces the thread shown", core.ModePanes, map[string]string{"id": other}, 1, 1, "thread " + lead + "'s tab closed", ""},
-		{"panes: --beside the lead", core.ModePanes, map[string]string{"id": other, "beside": lead}, 2, 2, "opened thread", ""},
-		{"panes: --from the child's lead opens beside it", core.ModePanes, map[string]string{"id": child, "from": lead}, 2, 2, "", ""},
-		{"panes: --from a thread that did not create it replaces", core.ModePanes, map[string]string{"id": other, "from": child}, 1, 1, "", ""},
-		{"single: replaces", core.ModeSingle, map[string]string{"id": child, "from": lead}, 1, 1, "", ""},
-		{"single: --beside refused", core.ModeSingle, map[string]string{"id": other, "beside": lead}, 0, 0, "", "threads open as single"},
-		{"--beside with --pane refused", core.ModePanes, map[string]string{"id": other, "beside": lead, "pane": "p-left"}, 0, 0, "", "--beside is a place of its own"},
+		{"tabs: a tab beside the other", core.ModeTabs, map[string]string{"thread": other}, 1, 2, "opened thread", ""},
+		{"panes: replaces the thread shown", core.ModePanes, map[string]string{"thread": other}, 1, 1, "thread " + lead + "'s tab closed", ""},
+		{"panes: --beside the lead", core.ModePanes, map[string]string{"thread": other, "beside": lead}, 2, 2, "opened thread", ""},
+		{"panes: --from the child's lead opens beside it", core.ModePanes, map[string]string{"thread": child, "from": lead}, 2, 2, "", ""},
+		{"panes: --from a thread that did not create it replaces", core.ModePanes, map[string]string{"thread": other, "from": child}, 1, 1, "", ""},
+		{"single: replaces", core.ModeSingle, map[string]string{"thread": child, "from": lead}, 1, 1, "", ""},
+		{"single: --beside refused", core.ModeSingle, map[string]string{"thread": other, "beside": lead}, 0, 0, "", "threads open as single"},
+		{"--beside with --pane refused", core.ModePanes, map[string]string{"thread": other, "beside": lead, "pane": "p-left"}, 0, 0, "", "give one of --pane, --beside"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

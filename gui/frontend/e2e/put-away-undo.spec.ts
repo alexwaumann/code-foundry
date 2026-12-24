@@ -72,7 +72,7 @@ test("a pane whose only tab is put away shows New thread; cmd+z from that focuse
   await expect(prompt).toBeFocused();
   await page.keyboard.press("Meta+z");
   await expect(undoToast(page)).toHaveCount(0);
-  await expect.poll(async () => (await invocations()).filter((i) => i.name === "thread.unsnooze").map((i) => i.args.id)).toEqual(["s-3"]);
+  await expect.poll(async () => (await invocations()).filter((i) => i.name === "thread.snooze" && i.args.snoozed === "false").map((i) => i.args.thread)).toEqual(["s-3"]);
   // Back in place of the untouched composer, and focused again.
   await expect(paneOf(page, "p-1").locator('[data-testid="shell-tab"]')).toHaveCount(1);
   await expect(focusedPane(page).locator('[data-testid="thread-pane"][data-thread-id="s-3"]')).toBeVisible();

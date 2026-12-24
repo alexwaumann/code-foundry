@@ -150,7 +150,7 @@ test("a row dropped on a rail opens its thread in that folded pane", async ({ pa
   await expect(page.getByTestId("shell-drop-preview")).toHaveAttribute("data-kind", "pane");
   await page.mouse.up();
   await expect.poll(async () => outline(await storedRoot())).toBe("row([prs,s-sb-trip] [s-1])");
-  expect((await invocations()).find((i) => i.name === "thread.open")?.args).toMatchObject({ id: "s-sb-trip", pane: "p-l" });
+  expect((await invocations()).find((i) => i.name === "thread.open")?.args).toMatchObject({ thread: "s-sb-trip", pane: "p-l" });
 });
 
 test("typing in a composer tab makes a draft: listed, kept through closing its tab and a reload, cleared when emptied", async ({ page }) => {

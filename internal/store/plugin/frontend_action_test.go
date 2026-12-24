@@ -269,7 +269,7 @@ func TestFrontendConcurrentApproval(t *testing.T) {
 	e, _, _ := actionEnv(t)
 	var ran atomic.Int32
 	if err := e.reg.Register(command.Command{Name: "thread.rename", Title: "Rename", Category: "Thread",
-		Args:    []command.ArgSpec{{Name: "id", Type: command.String}, {Name: "name", Type: command.String}},
+		Args:    []command.ArgSpec{{Name: "thread", Type: command.String}, {Name: "name", Type: command.String}},
 		Confirm: "Rename to {name}?", Run: func(ctx context.Context, _ command.Context, _ command.Args) (command.Result, error) {
 			if !command.ConfirmedIn(ctx) {
 				t.Error("registry did not see approval")
@@ -310,7 +310,7 @@ func testActionOutlivesItsPage(t *testing.T, backend bool) {
 			running, release := make(chan struct{}), make(chan struct{})
 			var ran atomic.Int32
 			if err := e.reg.Register(command.Command{Name: "thread.rename", Title: "Rename", Category: "Thread",
-				Args:    []command.ArgSpec{{Name: "id", Type: command.String}, {Name: "name", Type: command.String}},
+				Args:    []command.ArgSpec{{Name: "thread", Type: command.String}, {Name: "name", Type: command.String}},
 				Confirm: "Rename to {name}?", Run: func(ctx context.Context, _ command.Context, _ command.Args) (command.Result, error) {
 					ran.Add(1)
 					close(running)

@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
-	"reflect"
 
 	"connectrpc.com/connect"
 
@@ -30,7 +29,7 @@ const ViewForward = "forward"
 // ViewThreadPrevious is the ShowView name that selects the thread above the current one in
 // the window's sidebar order, wrapping at the top. An action on per-window GUI state like
 // ViewBack; from a page it selects the last row.
-const ViewThreadPrevious = "thread.previous"
+const ViewThreadPrevious = "thread.next.back"
 
 // ViewThreadNext is the ShowView name that selects the thread below the current one in the
 // window's sidebar order, wrapping at the bottom; from a page it selects the first row.
@@ -73,7 +72,7 @@ type ViewDeps struct {
 	// may: pr.open --browser without a number, and whether its row is offered
 	// (GitOpsDeps.GitHubCheck). Nil: never.
 	GitHub func(Context) error
-	// Attach backs artifact.attach and view.visual, Artifacts these, artifact.open and page.open
+	// Attach backs artifact.attach and thread.visual.add, Artifacts these, artifact.open and page.open
 	// (artifacts.go). Nil: they fail with Unimplemented.
 	Attach    ArtifactAttacher
 	Artifacts ArtifactBackend
@@ -84,7 +83,7 @@ type ViewDeps struct {
 	// value goes to the GUI as given.
 	Workspaces WorkspaceLister
 	// Layout is the shell window's layout: the item verbs, pr.dashboard.open and
-	// project.open open their tabs in it, and view.thread-diff moves between a thread and
+	// project.open open their tabs in it, and thread.diff moves between a thread and
 	// its diff (commands_view_open.go). Nil: those verbs refuse (there is nowhere to open a tab).
 	Layout layoutstore.Store
 	// PageShown records a thread as the owner of a page that page.open or artifact.open showed;
@@ -153,11 +152,11 @@ func (d ViewDeps) refusePage(uctx Context, a Args) error {
 
 // RegisterView registers the View category's verbs:
 //
-//   - the pages: view.usage, settings.open and help.open, which move every window
+//   - the pages: usage.open, settings.open and help.open, which move every window
 //     (UiIntent.ShowView, showPage), and pr.dashboard.open and project.open, a tab of the
 //     layout (showPageTab);
-//   - actions on each window's state (ShowView): view.back, view.forward, thread.previous
-//     and thread.next, and thread.needs.next (commands_view_needs.go);
+//   - actions on each window's state (ShowView): view.back, view.forward and thread.next
+//     (commands_view_thread_next.go);
 //   - the item verbs (commands_view_items.go): file.open, diff.open and
 //     pr.open (commands_pr_open.go), each a tab of the layout (commands_view_open.go) (mcp.open lives
 //     with its domain);
@@ -165,12 +164,13 @@ func (d ViewDeps) refusePage(uctx Context, a Args) error {
 //     thread's conversation, artifact.open (commands_artifact_open.go) and page.open
 //     (commands_page_open.go), which show one in a tab, and file.open --images
 //     (commands_view_panel_gallery.go), which shows a set of images there;
-//   - view.thread-diff (commands_view_open.go), the key between a thread and its diff;
+//   - thread.diff (commands_view_open.go), the key between a thread and its diff;
 //   - composer.history (commands_view_composer.go), the Previous prompts picker, and
 //     composer.stage (commands_composer_stage.go), text in a thread's composer;
-//   - view.thread-info (commands_view_thread_info.go), the thread info card's toggle.
-//   - file.goto (commands_view_file_find.go), the file finder over the thread on screen,
-//     file.goto --text (commands_view_file_find_text.go), the same finder in its Text mode,
+//   - thread.info (commands_thread_info.go), the thread info card's toggle;
+//   - thread.next (commands_view_thread_next.go) and thread.goto (commands_view_thread_goto.go);
+//   - file.goto (commands_view_file_find.go), the file finder over the thread on screen, also
+//     in its Text mode (--text),
 //     and file.save (commands_view_file_save.go), the window's own save of a File tab.
 //
 // Links open through url.open (RegisterGitOps).
@@ -207,12 +207,13 @@ func RegisterView(r *Registry, d ViewDeps) error {
 	pageArgs := []ArgSpec{pageFocusArg}
 	cmds := []Command{
 		{
-			Name:        "view.usage",
+			Name:        "usage.open",
 			JSON:        emitJSON,
 			Title:       "Usage",
 			Description: "Show the Usage page in every app window: token usage and its cost per day and per model over every thread.",
 			Category:    "View",
-			// No default chord; bindable in settings. The CLI's report is thread.usage.
+			// No default chord; bindable in settings. The CLI's report is thread.usage. A page in
+			// every window, not a tab: the place that 1.0.0 gives it waits for its tab.
 			Args: pageArgs,
 			Run:  page(ViewUsage),
 		},
@@ -262,26 +263,8 @@ func RegisterView(r *Registry, d ViewDeps) error {
 			Keybindings: []string{"cmd+]"},
 			Run:         show(ViewForward),
 		},
-		{
-			Name:        "thread.previous",
-			JSON:        reflect.TypeFor[EmitResult](),
-			Title:       "Previous Thread",
-			Description: "Select the thread above the current one in the sidebar.",
-			Category:    "View",
-			// cmd+shift+[ is `tab.focus previous`.
-			Run: show(ViewThreadPrevious),
-		},
-		{
-			Name:        "thread.next",
-			JSON:        reflect.TypeFor[EmitResult](),
-			Title:       "Next Thread",
-			Description: "Select the thread below the current one in the sidebar.",
-			Category:    "View",
-			// cmd+shift+] is `tab.focus next`.
-			Run: show(ViewThreadNext),
-		},
 	}
 	cmds = append(append(cmds, d.itemCommands()...), d.pageOpenCommand(), d.artifactOpenCommand())
-	cmds = append(cmds, d.threadDiffCommand(), d.attachCommand(), d.visualCommand(), d.composerHistoryCommand(), d.composerStageCommand(), d.threadInfoCommand(), d.needsNextCommand(), d.finishedNextCommand(), d.paneFullscreenCommand(), d.fileGotoCommand(), d.fileSaveCommand(), d.searchOpenCommand(), d.threadGotoCommand(), d.prGotoCommand())
+	cmds = append(cmds, d.threadDiffCommand(), d.attachCommand(), d.visualCommand(), d.composerHistoryCommand(), d.composerStageCommand(), d.threadNextCommand(), d.paneFullscreenCommand(), d.fileGotoCommand(), d.fileSaveCommand(), d.threadGotoCommand(), d.prGotoCommand())
 	return r.RegisterAll(append(append(append(cmds, d.threadFindCommands()...), d.findCommand()), d.pageFindCommands()...)...)
 }

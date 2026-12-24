@@ -18,7 +18,7 @@ import (
 // Kept listed on purpose: anything with a presenter, a chord, an enum pick list or no
 // prompt at all, and a required id that defaults from the context (thread.fork,
 // terminal.remove run in one Enter on the active one). thread.interrupt stays for the
-// keyboard; thread.budget is an Ember and agent knob, so it is out.
+// keyboard.
 var noPalette = []string{
 	"action.edit", "action.list", "action.output", "action.remove", "action.run", "action.runs", "action.stop",
 	"app.open", "app.status", "daemon.start", "dictation.hold-key", "dictation.vocabulary.list", "palette.open",
@@ -40,13 +40,14 @@ var noPalette = []string{
 	"search.promote", "search.list", "search.record", "search.remove", "search.start", "search.report",
 	"search.seen", "search.stop", "settings.reset", "settings.set", "skill.list", "skill.search", "skill.enable", "skill.enable --enabled=false",
 	"skill.install", "skill.setup", "skill.uninstall", "terminal.detach-companion", "terminal.list", "terminal.open",
-	"theme.list", "theme.restore", "theme.save", "thread.agent.open", "thread.artifact.link",
-	"thread.agents", "thread.ask", "thread.pass-up", "thread.budget", "thread.commands",
-	"thread.focus", "thread.get", "thread.info", "thread.label", "thread.list", "thread.message.cancel", "thread.message.resend", "thread.move", "thread.pr.link", "thread.project.add", "thread.project.remove", "thread.prompts", "thread.search", "thread.read", "thread.report", "thread.reports",
-	"thread.reseed", "thread.respond", "thread.send", "thread.setup.cancel", "thread.setup.discard", "thread.setup.retry", "thread.shell.stop", "thread.snooze.events", "thread.subscribe", "thread.subscriptions",
-	"thread.unsubscribe", "thread.wait", "thread.workspace",
+	"theme.list", "theme.restore", "theme.save", "thread.artifact.link",
+	"thread.agents", "thread.ask", "thread.pass-up", "thread.commands",
+	"thread.get", "thread.list",
+	"thread.message.cancel", "thread.message.resend", "thread.move", "thread.pr.link", "thread.project.add", "thread.project.remove", "thread.prompts", "thread.search", "thread.read", "thread.report", "thread.reports",
+	"thread.respond", "thread.send", "thread.setup.discard", "thread.shell.stop", "thread.snooze.events", "thread.subscribe", "thread.subscriptions",
+	"thread.unsubscribe", "thread.wait", "thread.edit", "thread.visual.add",
 	"thread.usage",
-	"view.visual", "diff.open", "file.open", "url.open", "view.find",
+	"diff.open", "file.open", "url.open", "view.find",
 	"workspace.edit", "workspace.list", "workspace.remove", "worktree.list",
 	"file.apps",
 	"layout.get", "pane.focus", "pane.move", "pane.resize", "space.move", "tab.focus", "tab.move", "help.open shortcuts", "thread.open",

@@ -8,7 +8,9 @@
 import { CallOrigin, type UiContext } from "../src/gen/codefoundry/v1/command_pb";
 import { verb, type CommandEntry } from "./command";
 import { CommandError } from "./errors";
-import { callerIsUser, callerUnnamed, givenArg } from "./invoke";
+import { callerIsUser, callerUnnamed, fromWindow, givenArg } from "./invoke";
+import { findPane, findTab } from "./layoutcore/model";
+import type { UiIntentInit } from "./world";
 import { afterCount, eachThread, oneThread } from "./areas/lifecycleWords";
 import { layoutChange, layoutRpcError, panes, type MockLayout, type Node, type Op, type Space, type State } from "./layout";
 
@@ -42,10 +44,14 @@ export interface LayoutVerbsWorld {
   hasThread(id: string): boolean;
   /** The thread service's Get of a thread (namedThread): throws its error (not found, or removed with its tombstone) when there is none. */
   lookupThread(id: string): void;
-  /** A thread's project and worktree ("" without one): its own diff's checkout (view.thread-diff). */
+  /** A thread's project and worktree ("" without one): its own diff's checkout (thread.diff). */
   threadCheckout?(id: string): { projectId: string; worktreePath: string };
   /** The setting layout.thread_info: the info card of a thread never toggled (thread.info's toggle). Absent: shown. */
   threadInfoDefault?(): boolean;
+  /** The id of thread id's subagent run that ref names (thread.open --agent): throws as the daemon refuses one. */
+  agentRun?(id: string, ref: string): string;
+  /** Emits a UiIntent to every window: FocusThread (thread.open --focus from a thread or the CLI) and ShowAgentRun. */
+  emit?(intent: UiIntentInit): void;
 }
 
 function refuse(message: string, kind: "invalid" | "unavailable" | "notfound" = "invalid"): never {
@@ -125,9 +131,9 @@ function verbs(world: LayoutVerbsWorld): Entry[] {
   // message (the CLI's only, "(nothing changed)" when the op changed nothing).
   const fromUser = callerIsUser;
   const wantsFocus = (c: UiContext | undefined, a: Record<string, string>) => (givenArg(c, "focus") ? a.focus === "true" : fromUser(c));
-  const IMPLICIT = "from inside a thread, name the thread (--id): the user's focused thread is not yours to act on; `code-foundry layout get` lists the ids";
+  const IMPLICIT = "from inside a thread, name the thread (--thread): the user's focused thread is not yours to act on; `code-foundry layout get` lists the ids";
   const implicitThread = (c: UiContext | undefined, a: Record<string, string>) => {
-    if ((!a.id || !givenArg(c, "id")) && !fromUser(c)) refuse(IMPLICIT);
+    if ((!a.thread || !givenArg(c, "thread")) && !fromUser(c)) refuse(IMPLICIT);
   };
   const said = (c: UiContext | undefined, out: Out): Out => {
     if ((c?.activeView ?? "") !== "") return { ...out, message: "" };
@@ -144,28 +150,40 @@ function verbs(world: LayoutVerbsWorld): Entry[] {
     {
       name: "thread.open",
       run: (c, a) => {
-        const id = a.id ?? "";
+        implicitThread(c, a);
+        const id = a.thread ?? "";
         if (!id) refuse("name a thread");
         world.lookupThread(id);
+        const agentRun = a.agent ? (world.agentRun?.(id, a.agent) ?? "") : "";
         const st = L.state();
         const preview = a.preview === "true";
         const hasIndex = a.index !== undefined && a.index !== "";
-        // The daemon's order of refusals (commands_thread_open.go).
+        const { beside = "", edge = "", outer = "" } = a;
+        // The daemon's order of refusals (commands_thread_open.go): the place is place.go's.
         if (preview && !fromUser(c)) refuse("only the user opens a preview; a thread or a page opens a kept tab");
-        if (preview && (a.pane || a.split || a.outer || a.beside)) refuse("a preview opens where a thread's tab opens: no --pane, --split, --outer or --beside");
-        if (a.beside && (a.pane || a.split || a.outer || hasIndex)) refuse("--beside is a place of its own: no --pane, --split, --outer or --index");
-        if ((a.pane && (a.split || a.outer)) || (a.split && a.outer)) refuse("give one of --pane, --split (with --edge) or --outer");
-        if (a.edge && !a.split) refuse("--edge goes with --split; an edge of the whole area is --outer");
-        if (hasIndex && !a.pane) refuse("--index is a place in --pane's strip");
-        if (a.split && !a.edge) refuse("--split needs --edge");
-        const pane = a.pane || a.split ? resolvePane(st, a.pane || a.split || "").pane.id : "";
+        if (preview && (a.pane || beside || outer)) refuse("a preview opens where a thread's tab opens: no --pane, --beside or --outer");
+        if ((a.pane && (beside || outer)) || (beside && outer)) refuse("give one of --pane, --beside (with --edge) or --outer");
+        if (edge && !beside) refuse("--edge goes with --beside; an edge of the whole area is --outer");
+        if (hasIndex && !a.pane) refuse("--index goes with --pane");
+        if (a.size && !beside && !outer) refuse("--size is that of a new pane: it goes with --beside or --outer");
         const focus = wantsFocus(c, a);
         const op: Op = { op: "open_thread", thread: id, focus };
-        if (pane) op.pane = pane;
+        if (a.pane) op.pane = resolvePane(st, a.pane).pane.id;
         if (hasIndex) op.index = Number(a.index);
-        if (a.split) op.edge = a.edge;
-        if (a.outer) op.edge = a.outer;
-        if (a.beside) op.beside = a.beside;
+        if (beside && !edge && !a.size) {
+          // Beside a pane, a tab or a thread, on its right (internal/layout's OpenThread.Beside).
+          op.beside = beside;
+        } else if (beside) {
+          const hit = findPane(st, beside)?.pane.id ?? findTab(st, beside)?.pane.id;
+          if (!hit) refuse(`with --edge or --size, --beside names a pane or a tab: no tab or pane ${beside}`, "notfound");
+          op.pane = hit;
+          op.edge = edge || "right";
+        } else if (outer) op.edge = outer;
+        if (a.size) {
+          const f = Number(a.size);
+          if (!(f > 0 && f < 1)) refuse(`--size ${JSON.stringify(a.size)}: a number between 0 and 1`);
+          op.size = f;
+        }
         if (a.from && a.from !== id && world.createdUnder?.(id, a.from)) op.parent = a.from;
         if (world.isArchived?.(id)) op.archived = true;
         if (world.isSnoozed?.(id)) op.snoozed = true;
@@ -186,9 +204,16 @@ function verbs(world: LayoutVerbsWorld): Entry[] {
           if (n > 0) msg += `; ${plural(n, "linked tab")} came back`;
           return msg;
         });
+        // For a thread or the CLI that gives --focus: every window shows the thread (FocusThread, explicit).
+        if (givenArg(c, "focus") && focus && !fromWindow(c)) world.emit?.({ intent: { case: "focusThread", value: { threadId: id, explicit: true } } });
+        let message = out.message;
+        if (agentRun) {
+          world.emit?.({ intent: { case: "showAgentRun", value: { threadId: id, runId: agentRun } } });
+          message += `; showing subagent run ${agentRun}`;
+        }
         // pageapi.NavigationResult, which the page operation of the name gives too.
         const { existing = false } = JSON.parse(out.resultJson) as { existing?: boolean };
-        return { ...said(c, out), resultJson: JSON.stringify({ existing, focused: focus }) };
+        return { ...said(c, { ...out, message }), resultJson: JSON.stringify({ existing, focused: focus }) };
       },
     },
     {
@@ -196,7 +221,7 @@ function verbs(world: LayoutVerbsWorld): Entry[] {
       name: "thread.info",
       run: (ctx, a) => {
         const st = L.state();
-        let id = a.id ?? "";
+        let id = a.thread ?? "";
         if (!id) {
           // focused: the current space's focused pane, its active tab's thread.
           if (!fromUser(ctx)) refuse(IMPLICIT);
@@ -219,9 +244,8 @@ function verbs(world: LayoutVerbsWorld): Entry[] {
     {
       name: "thread.space.move",
       run: (c, a) => {
-        if (a.ids !== undefined) {
-          const ids = [...new Set(a.ids.split(",").map((x) => x.trim()).filter(Boolean))];
-          if (ids.length === 0) refuse("name at least one thread");
+        const ids = [...new Set((a.thread ?? "").split(",").map((x) => x.trim()).filter(Boolean))];
+        if (ids.length > 1) {
           // Like the daemon given ids (moveThreadsToSpace): one move per thread, in order, past one
           // that fails (eachThread); a ThreadsResult with the last move's revision.
           const sp = resolveSpace(L.state(), a.space ?? "");
@@ -237,7 +261,7 @@ function verbs(world: LayoutVerbsWorld): Entry[] {
           return { ...afterCount(out, res, "moved", ` to space ${sp.id} "${sp.name}"`), resultJson: JSON.stringify({ ...res, ...last }) };
         }
         implicitThread(c, a);
-        const thread = a.id ?? "";
+        const thread = a.thread ?? "";
         if (!thread) refuse("name a thread");
         world.lookupThread(thread);
         const sp = resolveSpace(L.state(), a.space ?? "");

@@ -24,7 +24,7 @@ describe("threadFocus (a focusThread intent)", () => {
     ["not in the list yet, explicit: wait for it too", undefined, true, "wait"],
     ["the user's thread", t(""), false, "select"],
     ["a hidden child (its creator exists)", t("p"), false, "skip"],
-    ["a hidden child, explicit (thread.focus)", t("p"), true, "select"],
+    ["a hidden child, explicit (thread.open --focus)", t("p"), true, "select"],
     ["a child whose creator is gone (shown)", t("gone"), false, "select"],
   ];
   it.each(cases)("%s", (_name, thread, explicit, want) => {

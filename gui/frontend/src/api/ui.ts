@@ -73,7 +73,7 @@ export type NotifyLevel = "success" | "info" | "warning" | "error";
 export type UiIntentView =
   | { kind: "focusTerminal"; terminalId: string }
   /**
-   * Select a thread. `explicit` (thread.focus, an open verb's --focus) selects even
+   * Select a thread. `explicit` (thread.open --focus, an open verb's --focus) selects even
    * a thread hidden from the sidebar, which a non-explicit focusThread leaves alone.
    */
   | { kind: "focusThread"; threadId: string; explicit?: boolean }
@@ -98,11 +98,11 @@ export type UiIntentView =
     }
   /**
    * A named view or window action ("settings", "help", "back"). `params` say more for the
-   * names that take it (search.open's search, pane.fullscreen's pane, the dictation hold's
+   * names that take it (thread.goto --text's search, pane.fullscreen's pane, the dictation hold's
    * phase).
    */
   | { kind: "showView"; name: string; params?: Record<string, string> }
-  /** thread.agent.open: select the thread and show one of its own subagent runs read-only. */
+  /** thread.open --agent: select the thread and show one of its own subagent runs read-only. */
   | { kind: "showAgentRun"; threadId: string; runId: string }
   /** composer.stage: text in the thread's composer, not sent, in a window that shows the thread. */
   | { kind: "stageComposer"; threadId: string; text: string }

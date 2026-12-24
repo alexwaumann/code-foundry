@@ -51,7 +51,7 @@ export async function newSpace(): Promise<string> {
  * drop on a space tab (runSpaceDrop) stays silent: the tab it was dropped on is the place.
  */
 export async function moveThreadToSpace(thread: string, space: string, source: CommandSource = {}): Promise<void> {
-  const res = await runCommandForResult("thread.space.move", { id: thread, space }, { quiet: true, ctx: getUiContext({ kind: "thread", id: thread }) });
+  const res = await runCommandForResult("thread.space.move", { thread, space }, { quiet: true, ctx: getUiContext({ kind: "thread", id: thread }) });
   if (res && !source.inView) noticeMoved(space);
 }
 
@@ -107,7 +107,7 @@ export async function removeSpace(id: string, choice: RemoveChoice): Promise<boo
   }
 }
 
-/** A space drop is one command, including a group (thread.space.move --ids).
+/** A space drop is one command, including a group (thread.space.move a,b,c).
  * The drag ghost is already gone. Keep the destination marked through its commit. */
 export async function runSpaceDrop({ space, commands }: DropPlan): Promise<boolean> {
   const command = commands[0];
@@ -115,7 +115,8 @@ export async function runSpaceDrop({ space, commands }: DropPlan): Promise<boole
   const finish = beginSpaceDrop(space);
   let received = false;
   try {
-    const ids = command.name === "thread.space.move" && command.args.ids;
+    // A group's: the threads it names (every space drop of a thread names it, one or several).
+    const ids = command.name === "thread.space.move" && command.args.thread?.includes(",") && command.args.thread;
     const result = ids ? await moveThreadGroup(ids.split(","), space) : await runLayoutCommand(command.name, command.args);
     if (!result) return false;
     if (!ids) await afterRev(result.revision);

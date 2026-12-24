@@ -108,7 +108,7 @@ Imports (`/cf/v1/jsx.js` maps them; no other bare name resolves):
       setState({ busy: true });
       // In the click, before any await: archiving changes something; the app asks when busy.
       // Once it is archived, the watch below leaves it out, and this row goes.
-      cf.invoke("thread.archive", { id: t.id }).then((r) => {
+      cf.invoke("thread.archive", { thread: t.id }).then((r) => {
         if (!r.ok) setState({ note: r.code === "declined" ? "kept" : r.error, tone: r.code === "declined" ? "" : "text-cf-error-text" });
       });
     };

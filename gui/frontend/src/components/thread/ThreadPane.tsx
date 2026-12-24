@@ -160,7 +160,7 @@ function ThreadBody({ threadId }: { threadId: string }) {
                 <ComposerRow key={`row:${threadId}`} threadId={threadId} working={working} bridge={bridge} />
                 <ThreadComposer key={threadId} threadId={threadId} pending={open} busy={busy} askStrip={askStrip && shellPane ? shellPane.paneId : null} />
               </div>
-              {/* The find bar and the thread info card (view.thread-info): the list's siblings, not in its scroller, so a wheel over them never scrolls the conversation. After the composer in Tab order, as
+              {/* The find bar and the thread info card (thread.info): the list's siblings, not in its scroller, so a wheel over them never scrolls the conversation. After the composer in Tab order, as
                   the card's column is beside the conversation's. */}
               <FindBar threadId={threadId} narrow={!infoFits} />
               {infoOpen && infoFits && <ThreadInfoCard threadId={threadId} />}

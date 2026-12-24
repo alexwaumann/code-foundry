@@ -331,16 +331,22 @@ type CapabilityView struct {
 	Description string `json:"description"`
 }
 
-// notPages are the view.<name> verbs that act on a window rather than show a page
-// (back, forward, the thread info card's toggle, the key between a thread and its diff).
-var notPages = []string{ViewBack, ViewForward, ViewThreadInfo, "thread-diff"}
+// notPages are the view.<name> verbs that act on a window rather than show a page (back,
+// forward).
+var notPages = []string{ViewBack, ViewForward}
+
+// openPages are the pages whose verb has its 1.0.0 name, <page>.open.
+var openPages = []string{"usage.open"}
 
 // pageCommands are the main-pane pages: the view.<name> verbs (one segment after view.)
-// but those in notPages.
+// but those in notPages, and openPages.
 func pageCommands(r *Registry) []CapabilityView {
 	var out []CapabilityView
 	for _, c := range r.List(Context{}, true) {
 		name, ok := strings.CutPrefix(c.Name, "view.")
+		if slices.Contains(openPages, c.Name) {
+			name, ok = strings.TrimSuffix(c.Name, ".open"), true
+		}
 		if !ok || strings.Contains(name, ".") || slices.Contains(notPages, name) {
 			continue
 		}
@@ -372,9 +378,9 @@ const panelItems = "file.open (--path, --line), diff.open (--path, --base, --hea
 	"A file path written in a reply (prose or inline code) also renders as " +
 	"a chip the user clicks to open it in the File tab; .html files render there interactively (scripts on)."
 
-// inlinePage is how a thread shows something in its own conversation (view.visual,
+// inlinePage is how a thread shows something in its own conversation (thread.visual.add,
 // artifact.attach).
-const inlinePage = "view.visual --html - appends a fileless reply visual from stdin (see rendering). artifact.attach <path> (--title, --description, --icon) adds a card for a page (.html), a document (.md) or images to the conversation, and links the artifact to you. Write durable pages in $CODE_FOUNDRY_PAGES with /cf/v1/theme.css and " + bridge.Path + "."
+const inlinePage = "thread.visual.add --html - appends a fileless reply visual from stdin (see rendering). artifact.attach <path> (--title, --description, --icon) adds a card for a page (.html), a document (.md) or images to the conversation, and links the artifact to you. Write durable pages in $CODE_FOUNDRY_PAGES with /cf/v1/theme.css and " + bridge.Path + "."
 
 // surfaceWhat is what a surface verb's description says the surface shows: what follows
 // its lead ("Open the X surface beside a thread (from a thread: …): "), the

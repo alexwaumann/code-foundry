@@ -174,7 +174,7 @@ func (m *Manager) sender(to Thread, msg Message) (rel Relation, who string, ok b
 // send it, and a line saying it carried no approval read as "the user did not sanction
 // this", so the receiver's answer was refused.
 func fromNote(rel Relation, who, by string, reply Reply) string {
-	answer := "code-foundry thread send --id " + by + " --reply none \"<answer>\"."
+	answer := "code-foundry thread send --thread " + by + " --reply none \"<answer>\"."
 	var head string
 	switch rel {
 	case RelationLead:

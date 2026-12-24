@@ -284,7 +284,8 @@ func TestRules(t *testing.T) {
 			read[commandArgs, result]("thing.get"),
 			verbOf("thing.get", reflect.TypeFor[person](),
 				command.ArgSpec{Name: "repo-slug", Type: command.String}, // one problem, not also a missing --repo
-				command.ArgSpec{Name: "thread", Type: command.String, Context: command.ContextThread},
+				// Several on the command line, the one a page names.
+				command.ArgSpec{Name: "thread", Type: command.String, Context: command.ContextThread, IDList: true},
 				command.ArgSpec{Name: "head-sha", Type: command.Bool, Required: true},
 				command.ArgSpec{Name: "method", Type: command.Enum, Enum: []string{"merge"}},
 				command.ArgSpec{Name: "limit", Type: command.Int, Default: "20"},
@@ -378,7 +379,7 @@ func TestRules(t *testing.T) {
 		"a rename that begins with the name": {declare: []func(*loader){
 			verbOf("thing.rename", command.NoJSON, command.ArgSpec{Name: "name", Required: true, Positional: true}, command.ArgSpec{Name: "thing"}),
 			verbOf("place.rename", command.NoJSON, command.ArgSpec{Name: "place", Required: true, Positional: true}, command.ArgSpec{Name: "name", Required: true, Positional: true}),
-			verbOf("thread.rename", command.NoJSON, command.ArgSpec{Name: "name", Required: true, Positional: true}, command.ArgSpec{Name: "id"}),
+			verbOf("thread.rename", command.NoJSON, command.ArgSpec{Name: "name", Required: true, Positional: true}, command.ArgSpec{Name: "thread"}),
 		}, want: []string{
 			`thing.rename does not begin with the thing; write thing rename <thing> <name> (thing-first)`,
 		}},

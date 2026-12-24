@@ -1,4 +1,5 @@
 import { useState, type ComponentType, type ReactNode } from "react";
+import { SNOOZE_DEFAULT } from "@/api/rowCalls";
 import { snoozePresets } from "@/lib/snooze";
 import { saveThreadForLater, snoozeThread } from "@/stores/threadActions";
 import { useThreadsStore } from "@/stores/threads";
@@ -22,7 +23,7 @@ type MenuItem = ComponentType<{ onSelect: () => void; children?: ReactNode; "dat
  * snooze (it leaves for Snoozed), so no success toast from the row's button and menu
  * (`inView`, the default); the thread header's menu passes false: the snooze closes the
  * thread's tab and the sidebar may be hidden, so it toasts. `ids`: the sidebar's selection (its
- * bulk menu): every item is one thread.snooze --ids for all of them, and Save for later is left
+ * bulk menu): every item is one thread.snooze for all of them, and Save for later is left
  * out once one of them is saved. Given `kit`, a single thread's menu ends with Until event
  * (UntilEventMenu); the bulk menu stays with times, since each thread waits on its own pull
  * requests. The default snooze's item (Settings, threads.default_snooze) says "default" after its
@@ -54,7 +55,7 @@ export function SnoozePresetItems({
   // A thread snoozed until an event is saved too (no wake time), but not "saved for later".
   const saved = useThreadsStore((s) => list.some((t) => (s.byId[t]?.savedAtMs ?? null) !== null && !s.byId[t]?.snoozeEvent));
   const byDefault = useDefaultSnooze();
-  const chord = useCommandChord("thread.snooze.default");
+  const chord = useCommandChord(SNOOZE_DEFAULT);
   const mark = <DefaultMark chord={many ? "" : chord} />;
   return (
     <>

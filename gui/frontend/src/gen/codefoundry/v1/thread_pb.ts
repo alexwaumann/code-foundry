@@ -159,7 +159,7 @@ export type ThreadItem = Message<"codefoundry.v1.ThreadItem"> & {
     case: "note";
   } | {
     /**
-     * An artifact's card (artifact.attach) or a visual (view.visual).
+     * An artifact's card (artifact.attach) or a visual (thread.visual.add).
      *
      * @generated from field: codefoundry.v1.HtmlItem html = 21;
      */
@@ -401,7 +401,7 @@ export type UserMessageItem = Message<"codefoundry.v1.UserMessageItem"> & {
 
   /**
    * The seed prefix Claude got before the text (and the resume note): the first message
-   * of a fresh session a thread.reseed asked for starts with it. Empty for most
+   * of a fresh session a reseed asked for (Ember's) starts with it. Empty for most
    * messages.
    *
    * @generated from field: string seed_prefix = 9;

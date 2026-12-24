@@ -157,7 +157,7 @@ func requestText(id string, p *wakePending) string {
 	if IsAppRequest(p.RequestID) {
 		return "It waits for the user, and only they can answer: it asked the app for something they have to allow first. You need to do nothing about it."
 	}
-	respond := "code-foundry thread respond --id " + id + " --request " + p.RequestID
+	respond := "code-foundry thread respond --thread " + id + " --request " + p.RequestID
 	if p.Kind != "question" {
 		return fmt.Sprintf("It waits on your permission for %s: %s\nAnswer with: %s allow (or deny --message \"why\")",
 			p.Tool, inputText(p.Input), respond)

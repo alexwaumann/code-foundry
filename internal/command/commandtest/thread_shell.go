@@ -26,11 +26,12 @@ func (s *Thread) StopShell(_ context.Context, threadID, taskID string) (*v1.Thre
 // StopThreadWaiting is a call of Thread.StopWaiting.
 type StopThreadWaiting struct {
 	ThreadID string
+	Shells   bool
 }
 
 // StopWaiting returns Current.
-func (s *Thread) StopWaiting(_ context.Context, threadID string) (*command.StopThreadWaitingResult, error) {
-	if err := s.do(StopThreadWaiting{threadID}); err != nil {
+func (s *Thread) StopWaiting(_ context.Context, threadID string, shells bool) (*command.StopThreadWaitingResult, error) {
+	if err := s.do(StopThreadWaiting{threadID, shells}); err != nil {
 		return nil, err
 	}
 	if s.StopWaitingErr != nil {

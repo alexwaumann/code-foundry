@@ -119,7 +119,7 @@ func TestPageWarnings(t *testing.T) {
 		{name: "calls that went before 1.0",
 			contents: "<!-- cf:artifact v1 -->" + good + `<script>cfView.open("thread"); cfView.credentials?.connect("key", origin)</script>`,
 			wantWarn: []string{fmt.Sprintf(command.WarnRemovedCalls,
-				`cfView.open (cfView.invoke("thread.open", { id }) opens a thread, and cfView.invoke("terminal.new", { thread }) a terminal), credentials.connect (credentials.configure(key, { origin }) sets up both)`)}},
+				`cfView.open (cfView.invoke("thread.open", { thread }) opens a thread, and cfView.invoke("terminal.new", { thread }) a terminal), credentials.connect (credentials.configure(key, { origin }) sets up both)`)}},
 		{name: "cf.onTheme is another call",
 			contents: `<link rel="stylesheet" href="/cf/v1/theme.css"><script src="/cf/v1/bridge.js"></script>` + `<script>cf.onTheme(draw)</script>`},
 		{name: "a method called confirm is not window.confirm",
@@ -285,12 +285,12 @@ func TestNewSelfContainedPageRefused(t *testing.T) {
 	}
 }
 
-func TestViewVisual(t *testing.T) {
+func TestThreadVisualAdd(t *testing.T) {
 	th := &commandtest.Thread{}
 	reg, emit := panelRegistry(t, th)
 	const html = "<details><summary>Steps</summary>1</details>"
 	ctx := command.Context{ActiveThreadID: "s-aaaaaaaaaaa1"}
-	res, err := reg.Invoke(context.Background(), ctx, "view.visual", map[string]string{"html": html, "title": "Plan"})
+	res, err := reg.Invoke(context.Background(), ctx, "thread.visual.add", map[string]string{"html": html, "title": "Plan"})
 	if err != nil {
 		t.Fatal(err)
 	}

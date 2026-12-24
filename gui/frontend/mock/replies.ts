@@ -29,7 +29,7 @@ export function scriptReplies(s: AgentsScript, now = Date.now()): void {
   s.it({ case: "userMessage", value: { text: "Tell the renderer thread the theme API moved to lib/themes, and ask the sidebar thread which tree API it ended up on.", attachments: [] } }, { at: ago(300) });
   s.tool(
     "Bash",
-    { command: `code-foundry thread send --id ${TOLD.id} --reply none "FYI: the theme API moved to lib/themes; update your imports when you next touch them."` },
+    { command: `code-foundry thread send --thread ${TOLD.id} --reply none "FYI: the theme API moved to lib/themes; update your imports when you next touch them."` },
     { output: `sent to thread ${TOLD.id} (#14). Delivered, no reply expected. You will not hear back, not even a confirmation, unless that thread needs something from you.` },
     { at: ago(290) },
   );
@@ -39,7 +39,7 @@ export function scriptReplies(s: AgentsScript, now = Date.now()): void {
   );
   s.tool(
     "Bash",
-    { command: `code-foundry thread send --id ${ASKED.id} --reply wanted "Which tree API does the sidebar use now: the old TreeView or the new useTree hook?"` },
+    { command: `code-foundry thread send --thread ${ASKED.id} --reply wanted "Which tree API does the sidebar use now: the old TreeView or the new useTree hook?"` },
     { output: `sent to thread ${ASKED.id} (#22). Delivered. You will be woken when it answers; do not poll it.` },
     { at: ago(285) },
   );
@@ -65,7 +65,7 @@ export function scriptReplies(s: AgentsScript, now = Date.now()): void {
   );
   s.tool(
     "Bash",
-    { command: `code-foundry thread send --id ${ASKING.id} --reply none "Not yet: PR 812 is waiting on review. Rebase on main once it merges."` },
+    { command: `code-foundry thread send --thread ${ASKING.id} --reply none "Not yet: PR 812 is waiting on review. Rebase on main once it merges."` },
     { output: `sent to thread ${ASKING.id} (#9). Delivered, no reply expected. You will not hear back, not even a confirmation, unless that thread needs something from you.` },
     { at: ago(110) },
   );

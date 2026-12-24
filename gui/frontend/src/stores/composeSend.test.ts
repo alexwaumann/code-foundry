@@ -51,7 +51,6 @@ beforeEach(async () => {
   setShellMode("shell");
   useComposeStore.setState({ drafts: {} });
   daemon.handlers.set("thread.new", () => ({ message: "", resultJson: JSON.stringify({ thread: { id: "s-new" }, reused: false }) }));
-  daemon.handlers.set("thread.new-like", () => ({ message: "", resultJson: JSON.stringify({ id: "s-new" }) }));
   await seedLayout(twoDrafts("p-a"));
 });
 
@@ -80,7 +79,7 @@ describe("a draft's send", () => {
     useThreadsStore.setState({ order: ["s-1"], byId: { "s-1": { id: "s-1", projectId: "", projectIds: [], workspaceId: "", worktreePath: "/home", name: "Src" } as unknown as ThreadView } });
     updateDraft("draft:d-a", { text: "Next step" });
     await expect(sendDraft({ kind: "like", threadId: "s-1", draft: "d-a" }, DEFAULTS, [], { composeTab: "t-a" })).resolves.toBe(true);
-    expect(lastInvocation("thread.new-like")?.args).toMatchObject({ id: "s-1", compose: "t-a" });
+    expect(lastInvocation("thread.new")?.args).toMatchObject({ like: "s-1", compose: "t-a" });
   });
 
   it("a draft whose tab closed during the send is not named, and is discarded once its thread exists", async () => {

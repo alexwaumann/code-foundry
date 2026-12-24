@@ -22,7 +22,7 @@ type notificationActionCall func(n notification.Notification, a notification.Act
 // entry fails notification.act with Unimplemented.
 var notificationActionCalls = map[notification.ActionKind]notificationActionCall{
 	notification.KindSend: func(_ notification.Notification, a notification.Action) (string, map[string]string) {
-		return "thread.send", map[string]string{"id": a.ThreadID, "text": a.Text}
+		return "thread.send", map[string]string{"thread": a.ThreadID, "text": a.Text}
 	},
 	notification.KindStart: func(_ notification.Notification, a notification.Action) (string, map[string]string) {
 		if a.ProjectID == "" {

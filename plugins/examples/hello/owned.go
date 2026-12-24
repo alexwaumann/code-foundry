@@ -128,7 +128,7 @@ func (o *owned) openAssistant(ctx context.Context, h *pluginsdk.Host, uctx plugi
 	if err != nil {
 		return err
 	}
-	_, err = h.Invoke(ctx, pluginsdk.InvokeParams{Command: "thread.open", Args: map[string]string{"id": id, "focus": "true"}, Context: uctx})
+	_, err = h.Invoke(ctx, pluginsdk.InvokeParams{Command: "thread.open", Args: map[string]string{"thread": id, "focus": "true"}, Context: uctx})
 	return err
 }
 

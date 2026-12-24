@@ -2,13 +2,15 @@
  * The move picker (components/thread/MovePicker.tsx): a popover under a No project
  * thread's header crumb that moves the thread into a project or a workspace. This store
  * says which thread's picker is open and which moves this window has sent and not heard
- * back from; Move invokes thread.move. The palette reaches it through thread.move.open
+ * back from; Move invokes thread.move. The palette reaches it through thread.move --pick
  * (keys/bindings.ts), the CLI's through ShowView "thread.move" (stores/views.ts), the
- * menus through openMovePicker.
+ * menus through openMovePicker. For a thread with a project the same row opens the palette's
+ * Run In page (openThreadPicker).
  */
 import { create } from "zustand";
 import { notify } from "@/lib/notify";
 import { canMove } from "@/lib/move";
+import { canRunElsewhere } from "@/lib/threadRow";
 import { runCommandForResult } from "./commands";
 import { useProjectsStore } from "./projects";
 import { getUiContext } from "./context";
@@ -52,6 +54,30 @@ export function openMovePicker(threadId: string): boolean {
     });
   });
   return true;
+}
+
+/**
+ * Opens the "Run in…" picker (a page of the palette) for a thread with somewhere else to run
+ * (lib/threadRow canRunElsewhere). False otherwise, so the command falls back to its default
+ * presentation.
+ */
+export function openRunInPicker(threadId: string): boolean {
+  if (!canRunElsewhere(useThreadsStore.getState().byId[threadId])) return false;
+  const ui = useUiStore.getState();
+  const returnTo = ui.palette.open ? ui.palette.returnTo : ui.focus;
+  // Deferred: picked inside the palette, the palette closes after the presenter runs.
+  queueMicrotask(() => {
+    useUiStore.getState().openRunInPicker(threadId, returnTo);
+  });
+  return true;
+}
+
+/**
+ * thread.move --pick: the picker that fits the thread, the move picker for one without a
+ * project, else Run In. False when neither takes it.
+ */
+export function openThreadPicker(threadId: string): boolean {
+  return openMovePicker(threadId) || openRunInPicker(threadId);
 }
 
 /**

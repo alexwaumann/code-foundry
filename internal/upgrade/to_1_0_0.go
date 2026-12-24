@@ -61,6 +61,11 @@ var to100 = []Step{
 		Does: "Keys you changed for the commands of files, diffs, actions and terminals follow them to their new names",
 		Run:  renameKeys(keysFiles),
 	},
+	{
+		To: "1.0.0", Name: "keys-work",
+		Does: "Keys you changed for the thread commands (snooze, next thread, search, thread info) follow them to their new names",
+		Run:  renameKeys(keysWork),
+	},
 }
 
 // keysWindow are the commands of the area "Window" (space, pane, tab, layout, help, url) that
@@ -183,6 +188,27 @@ var keysFiles = map[string]string{
 	"workspace.reveal":       "file.open-in --app com.apple.finder",
 	"worktree.open.editor":   "file.open-in",
 	"worktree.reveal":        "file.open-in --app com.apple.finder",
+}
+
+// keysWork are the commands of the area "Work" (thread, composer, usage) that 1.0.0 renamed and a
+// key could run, as keysWindow. Those that no key could run are left out: thread.budget,
+// thread.label, thread.workspace, thread.setup.*, thread.stop-waiting, thread.unsnooze,
+// thread.move.open, thread.focus, thread.agent.open, thread.new-like and view.visual had no
+// keybinding, and their calls are none that a key runs.
+var keysWork = map[string]string{
+	"search.open":            "thread.goto --text",
+	"thread.finished.next":   "thread.next done",
+	"thread.needs.next":      "thread.next waiting",
+	"thread.previous":        "thread.next --back",
+	"thread.regenerate-name": "thread.rename --auto",
+	"thread.run-in":          "thread.move --pick",
+	"thread.set-effort":      "thread.edit --effort medium",
+	"thread.set-mode":        "thread.edit --permission auto",
+	"thread.set-model":       "thread.edit --model claude-opus-5-5[1m]",
+	"thread.snooze.default":  "thread.snooze --snoozed",
+	"view.thread-diff":       "thread.diff",
+	"view.thread-info":       "thread.info",
+	"view.usage":             "usage.open",
 }
 
 // defaultModel takes the default model of new threads out of a settings file that still has an

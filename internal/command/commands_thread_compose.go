@@ -8,7 +8,7 @@ import (
 	layoutstore "github.com/alexwaumann/code-foundry/internal/store/layout"
 )
 
-// Sending from the shell window's composer: thread.new --compose <tab> (and thread.new-like's)
+// Sending from the shell window's composer: thread.new --compose <tab> (also with --like)
 // creates the thread, then its tab takes the place of the composer tab it was sent from
 // (open_thread with compose): the thread lives in that composer's space, and a draft sent ends.
 
@@ -27,12 +27,12 @@ func WithDeletedFiles(of func(threads []string) []string) ThreadLifecycleOption 
 }
 
 // WithLayout gives thread.new the layout store, for --compose (without it --compose is
-// refused), and thread.focus, which also focuses the thread's tab there.
+// refused), and thread.open --focus, which also focuses the thread's tab there.
 func WithLayout(l layoutstore.Store) ThreadLifecycleOption {
 	return func(o *threadLifecycleOptions) { o.layout = l }
 }
 
-// composeArg is thread.new's and thread.new-like's --compose.
+// composeArg is thread.new's --compose, also with --like.
 var composeArg = ArgSpec{
 	Name: "compose", Type: String, ID: TabID, Internal: ForWindow,
 	Description: "The composer tab it is sent from: the thread's tab takes its place, in its space" + IDHelp,
@@ -73,20 +73,4 @@ func (o threadLifecycleOptions) sentFrom(ctx context.Context, uctx Context, comp
 		return ""
 	}
 	return fmt.Sprintf("its tab could not take the composer's place: %v", err)
-}
-
-// focusThreadTab is thread.focus's half in the shell window's layout: thread.open --focus, which
-// switches to the thread's space and focuses its tab, opening it (and its remembered tabs) when
-// it is closed. It works with no window open: the layout shows it when one opens. An archived
-// thread lives in no space, so it opens in the current one. It returns a phrase for the
-// message; without a layout it does nothing.
-func (o threadLifecycleOptions) focusThreadTab(ctx context.Context, id string, archived bool) (string, error) {
-	if o.layout == nil {
-		return "", nil
-	}
-	c, err := layout{store: o.layout}.apply(ctx, &core.OpenThread{Thread: id, Focus: true, Archived: archived}, false)
-	if err != nil {
-		return "", err
-	}
-	return fmt.Sprintf("thread %s has the focus as tab %s in pane %s of space %s; ", id, c.Result.Tab, c.Result.Pane, c.Result.Space), nil
 }

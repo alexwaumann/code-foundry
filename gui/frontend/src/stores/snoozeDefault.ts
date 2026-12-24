@@ -1,7 +1,7 @@
 /**
  * The default snooze: the setting threads.default_snooze, one of the snooze menu's presets or
  * save for later, tomorrow at 9:00 AM unless the user picks another. Snooze to Default
- * (thread.snooze.default, cmd+shift+s) puts the thread in view there, and the snooze menus mark
+ * (thread.snooze --snoozed, cmd+shift+s) puts the thread in view there, and the snooze menus mark
  * the preset (SnoozeMenu.tsx).
  */
 import { isSnoozePresetId, snoozePresets, type SnoozePresetId } from "@/lib/snooze";
@@ -24,7 +24,7 @@ export function useDefaultSnooze(): DefaultSnooze {
 }
 
 /**
- * thread.snooze.default's presenter (the chord, the palette): the thread snoozes to the default
+ * Snooze to Default's presenter (the chord, the palette): the thread snoozes to the default
  * preset's time as the menu computes it now, through thread.snooze like a menu pick (no
  * confirmation, its toast), or is saved for later. Toasted (`inView` false): the key
  * leaves nothing on screen that says where the thread went. False without such a thread, so the

@@ -70,7 +70,7 @@ export async function removeWake(threadId: string, subscription: string): Promis
   return res !== null || failure.gone;
 }
 
-/** thread.stop-waiting: the daemon asks first when shells would stop. Quiet: the strip shows the result. */
+/** thread.unsubscribe --all --shells (Stop Waiting): the daemon asks first when shells would stop. Quiet: the strip shows the result. */
 export async function stopWaiting(threadId: string): Promise<boolean> {
-  return (await runCommandForResult("thread.stop-waiting", { id: threadId }, { ctx: threadContext(threadId), quiet: true })) !== null;
+  return (await runCommandForResult("thread.unsubscribe", { thread: threadId, all: "true", shells: "true" }, { ctx: threadContext(threadId), quiet: true })) !== null;
 }

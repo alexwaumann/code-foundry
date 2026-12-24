@@ -13,14 +13,14 @@ import (
 // page that starts a thread keeps the user's view and its own handler runs.
 var createdFocusArg = ArgSpec{Name: "focus", Type: Bool, Default: "true",
 	Description: "Select the new thread in every window (--focus=false: no window moves). " +
-		"Never for a thread another thread created (created-by): thread focus shows one on request"}
+		"Never for a thread another thread created (created-by): thread open --focus shows one on request"}
 
 // focusCreated emits the FocusThread a thread-starting verb sends for its new thread,
 // unless focus is false or another thread created it. A child never takes the user's
 // view, --focus or not: an agent creating threads, perhaps woken while the user works
 // elsewhere, would otherwise move every window. It is decided here on the created
 // thread's CreatedBy, which the daemon stamps, so every thread-starting verb is covered;
-// thread.focus (explicit) is the way to show one.
+// thread.open --focus (explicit) is the way to show one.
 func focusCreated(e Emitter, a Args, th *v1.Thread) {
 	if !a.Bool("focus") || th.GetCreatedBy() != "" {
 		return

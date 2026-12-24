@@ -22,7 +22,7 @@ var asksWhen = []string{
 	"app.restart", "artifact.save", "dictation.model.remove", "file.export", "memory.remove", "page.export", "plugin.act",
 	"plugin.enable", "plugin.install", "plugin.secrets.delete",
 	"pr.auto-merge", "pr.close", "pr.merge", "search.remove", "settings.set", "skill.enable", "space.remove", "tab.close", "terminal.remove", "theme.delete", "thread.archive",
-	"thread.project.remove", "thread.remove", "thread.restart", "thread.stop-waiting",
+	"thread.project.remove", "thread.remove", "thread.restart", "thread.unsubscribe",
 	"workspace.edit", // taking a project out
 }
 

@@ -24,11 +24,11 @@ it("names the pages that go with a removed thread, only when there are some", as
   const world = new World();
   const files = (world.files = new MockFiles(() => undefined));
   const [a = "", b = ""] = [...world.threads.values()].filter((t) => world.archiveCascade(t.id).length === 0).map((t) => t.id);
-  expect(await asked(world, { id: a })).not.toContain("page");
+  expect(await asked(world, { thread: a })).not.toContain("page");
   files.write(`${PAGES_ROOT}/${a}/data.json`, "{}");
-  expect(await asked(world, { id: a })).not.toContain("page");
+  expect(await asked(world, { thread: a })).not.toContain("page");
   files.write(`${PAGES_ROOT}/${a}/notes.html`, "x");
-  expect(await asked(world, { id: a })).toContain(" The page notes.html is deleted too, with anything saved in it.");
+  expect(await asked(world, { thread: a })).toContain(" The page notes.html is deleted too, with anything saved in it.");
   files.write(`${PAGES_ROOT}/${b}/sub/todo.HTM`, "x");
-  expect(await asked(world, { ids: `${a},${b}` })).toContain(" 2 pages are deleted too, with anything saved in them: notes.html, todo.HTM.");
+  expect(await asked(world, { thread: `${a},${b}` })).toContain(" 2 pages are deleted too, with anything saved in them: notes.html, todo.HTM.");
 });

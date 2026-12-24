@@ -1294,7 +1294,7 @@ Notifications.Items []Notification `json:"items"`
 Notifications.TimeSensitive int32 `json:"timeSensitive"`
 Notifications.Unseen int32 `json:"unseen"`
 type OnThread struct
-OnThread.ID Thread `json:"id"`
+OnThread.Thread Thread `json:"thread"`
 type PRAutoMergeArgs struct
 PRAutoMergeArgs embeds PullRequestTarget
 PRAutoMergeArgs.HeadSHA string `json:"head,omitempty"`
@@ -2528,7 +2528,7 @@ ThreadNameMatches.More bool `json:"more"`
 ThreadNameMatches.Total int32 `json:"total"`
 type ThreadOpenArgs struct
 ThreadOpenArgs.Focus *bool `json:"focus,omitempty"`
-ThreadOpenArgs.ID string `json:"id"`
+ThreadOpenArgs.Thread string `json:"thread"`
 type ThreadPRLinkArgs struct
 ThreadPRLinkArgs embeds PullRequestTarget
 ThreadPRLinkArgs.Pick *bool `json:"pick,omitempty"`
@@ -2558,7 +2558,8 @@ ThreadRelation has "other"
 func (ThreadRelation) Values() []string
 type ThreadRenameArgs struct
 ThreadRenameArgs embeds OnThread
-ThreadRenameArgs.Name string `json:"name"`
+ThreadRenameArgs.Auto bool `json:"auto,omitempty"`
+ThreadRenameArgs.Name string `json:"name,omitempty"`
 type ThreadReport struct
 ThreadReport.CreatedAt time.Time `json:"createdAt,omitzero"`
 ThreadReport.Data json.RawMessage `json:"data,omitempty"`
@@ -3185,7 +3186,7 @@ var ThreadPin = action[ThreadPinArgs, None]("thread.pin", LinkedThread)
 var ThreadPlacement = read[ThreadPlacementArgs, PlacementReport]("thread.placement", AnyPage)
 var ThreadPrompts = read[ThreadPromptsArgs, PromptList]("thread.prompts", AnyPage)
 var ThreadRemoved = watch[None, RemovedThreads]("thread.removed", AnyPage)
-var ThreadRename = action[ThreadRenameArgs, None]("thread.rename", LinkedThread)
+var ThreadRename = action[ThreadRenameArgs, *ThreadSummary]("thread.rename", LinkedThread)
 var ThreadSearch = read[ThreadSearchArgs, ThreadSearchResult]("thread.search", AnyPage)
 var ThreadSnoozeEvents = read[ThreadIDArgs, SnoozeChoices]("thread.snooze.events", AnyPage)
 var ThreadSubscriptions = watch[ThreadSubscriptionsArgs, ThreadSubscriptionList]("thread.subscriptions", AnyPage)

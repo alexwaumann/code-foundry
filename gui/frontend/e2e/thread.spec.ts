@@ -507,7 +507,7 @@ test("a follow-up goes through thread.send with the composer's tags projected; t
   await page.keyboard.press("Enter");
   await expect.poll(threadCalls).toContain("send s-r1 Ship it with /review");
   const send = (await invocations()).find((i) => i.name === "thread.send");
-  expect(send?.args).toMatchObject({ id: "s-r1", text: "Ship it with /review" });
+  expect(send?.args).toMatchObject({ thread: "s-r1", text: "Ship it with /review" });
   expect(send?.args["composer-text"]).toMatch(/^Ship it with \[\/review\]\(cf-skill:\/\/[\w.~-]+\/review\)$/);
   expect(send?.context).toMatchObject({ activeThreadId: "s-r1", activeView: "thread" });
   await expect(page.getByTestId("thread-user").last()).toContainText("Ship it with");

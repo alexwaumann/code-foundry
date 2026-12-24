@@ -29,18 +29,18 @@ func TestThreadOpenPreview(t *testing.T) {
 		preview bool
 		err     bool
 	}{
-		{"an archived thread", fromApp, map[string]string{"id": archived.Id, "preview": "true"}, true, false},
-		{"a snoozed thread", fromCLI, map[string]string{"id": snoozed.Id, "preview": "true"}, true, false},
-		{"a thread saved for later", fromApp, map[string]string{"id": saved.Id, "preview": "true"}, true, false},
-		{"a child of a thread that exists", fromApp, map[string]string{"id": child.Id, "preview": "true"}, true, false},
-		{"a child whose creator was removed is kept", fromApp, map[string]string{"id": orphan.Id, "preview": "true"}, false, false},
-		{"a child without --preview, kept", fromCLI, map[string]string{"id": child.Id}, false, false},
-		{"a child from a thread, refused", fromThread, map[string]string{"id": child.Id, "preview": "true"}, false, true},
-		{"an active thread is kept", fromApp, map[string]string{"id": "s-live00000001", "preview": "true"}, false, false},
-		{"without --preview, kept", fromApp, map[string]string{"id": archived.Id}, false, false},
-		{"from a thread, refused", fromThread, map[string]string{"id": archived.Id, "preview": "true"}, false, true},
-		{"with a place, refused", fromApp, map[string]string{"id": archived.Id, "preview": "true", "pane": "p-left"}, false, true},
-		{"with --outer, refused", fromApp, map[string]string{"id": archived.Id, "preview": "true", "outer": "right"}, false, true},
+		{"an archived thread", fromApp, map[string]string{"thread": archived.Id, "preview": "true"}, true, false},
+		{"a snoozed thread", fromCLI, map[string]string{"thread": snoozed.Id, "preview": "true"}, true, false},
+		{"a thread saved for later", fromApp, map[string]string{"thread": saved.Id, "preview": "true"}, true, false},
+		{"a child of a thread that exists", fromApp, map[string]string{"thread": child.Id, "preview": "true"}, true, false},
+		{"a child whose creator was removed is kept", fromApp, map[string]string{"thread": orphan.Id, "preview": "true"}, false, false},
+		{"a child without --preview, kept", fromCLI, map[string]string{"thread": child.Id}, false, false},
+		{"a child from a thread, refused", fromThread, map[string]string{"thread": child.Id, "preview": "true"}, false, true},
+		{"an active thread is kept", fromApp, map[string]string{"thread": "s-live00000001", "preview": "true"}, false, false},
+		{"without --preview, kept", fromApp, map[string]string{"thread": archived.Id}, false, false},
+		{"from a thread, refused", fromThread, map[string]string{"thread": archived.Id, "preview": "true"}, false, true},
+		{"with a place, refused", fromApp, map[string]string{"thread": archived.Id, "preview": "true", "pane": "p-left"}, false, true},
+		{"with --outer, refused", fromApp, map[string]string{"thread": archived.Id, "preview": "true", "outer": "right"}, false, true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -57,7 +57,7 @@ func TestThreadOpenPreview(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			_, _, tb := f.state().FindTab(openThreadTab(f.state(), tt.args["id"]))
+			_, _, tb := f.state().FindTab(openThreadTab(f.state(), tt.args["thread"]))
 			if tb == nil || tb.Preview != tt.preview {
 				t.Fatalf("tab %+v, want preview %v", tb, tt.preview)
 			}
@@ -72,7 +72,7 @@ func TestLayoutGetMarksAPreview(t *testing.T) {
 	f := newLayoutFixture(t)
 	arch := &v1.Thread{Id: "s-arch00000001", ArchivedAt: timestamppb.Now()}
 	f.thread.Others = []*v1.Thread{arch}
-	f.must(t, fromApp, "thread.open", map[string]string{"id": arch.Id, "preview": "true"})
+	f.must(t, fromApp, "thread.open", map[string]string{"thread": arch.Id, "preview": "true"})
 	tab := openThreadTab(f.state(), arch.Id)
 	if res := f.must(t, fromCLI, "layout.get", nil); !strings.Contains(res.Message, arch.Id+" (preview)") {
 		t.Errorf("layout.get does not mark the preview:\n%s", res.Message)

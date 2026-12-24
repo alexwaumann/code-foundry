@@ -13,7 +13,7 @@ import { setupUnfinished } from "./threadSetup";
  * isNoProject) that thread.move would take: not archived, not resident (Ember), not
  * moving already, its transcript not deleted (the daemon refuses: nothing to resume), its
  * setup finished (the daemon refuses: it has not started).
- * The crumb, the menus and the palette's thread.move.open share it.
+ * The crumb, the menus and the palette's thread.move --pick share it.
  */
 export function canMove(
   t: (Pick<ThreadView, "projectId" | "workspaceId" | "worktreePath" | "archivedAtMs" | "resident" | "pendingMove" | "transcriptMissing"> & Partial<Pick<ThreadView, "setup">>) | undefined,
@@ -35,7 +35,7 @@ export type MoveTarget = { kind: "project"; projectId: string } | { kind: "works
  * explicitly: the picker showed the default it resolved from the settings.
  */
 export function moveArgs(threadId: string, target: MoveTarget, p: { worktree: WorktreeChoice; base: string; primary: string; mainPath?: string | undefined }): Record<string, string> {
-  const args: Record<string, string> = { id: threadId };
+  const args: Record<string, string> = { thread: threadId };
   if (target.kind === "workspace") {
     args.workspace = target.workspaceId;
     if (p.primary) args.project = p.primary;

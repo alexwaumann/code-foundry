@@ -30,7 +30,7 @@ func TestThreadUnread(t *testing.T) {
 		wantMsg  string
 		wantReqs []any
 	}{
-		{name: "from the CLI an idle thread is marked", args: map[string]string{"id": "s5"}, current: idle,
+		{name: "from the CLI an idle thread is marked", args: map[string]string{"thread": "s5"}, current: idle,
 			wantMsg: "marked thread drv (s5) unread", wantReqs: []any{mark}},
 		{name: "the active thread in a window", ctx: inView, current: idle,
 			wantMsg: "marked thread drv (s5) unread", wantReqs: []any{mark}},
@@ -94,16 +94,16 @@ func TestThreadUnreadIDs(t *testing.T) {
 		wantExit int
 		wantIDs  []string
 	}{
-		{name: "every one is marked", args: map[string]string{"ids": "11112222,33334444"},
+		{name: "every one is marked", args: map[string]string{"thread": "11112222,33334444"},
 			wantMsg: "marked 2 threads unread: s-aaaa11112222, s-bbbb33334444", wantIDs: []string{"s-aaaa11112222", "s-bbbb33334444"}},
 		// In a window id is the thread in view; ids replaces it.
-		{name: "ids ignore the thread in view", ctx: command.Context{Window: true, ActiveView: "thread", ActiveThreadID: "s-aaaa11112222"},
-			args: map[string]string{"ids": "33334444"}, wantMsg: "marked 1 thread unread: s-bbbb33334444", wantIDs: []string{"s-bbbb33334444"}},
-		{name: "one refused, the rest are marked and it exits 1", args: map[string]string{"ids": "11112222,33334444"},
+		{name: "a named thread replaces the thread in view", ctx: command.Context{Window: true, ActiveView: "thread", ActiveThreadID: "s-aaaa11112222"},
+			args: map[string]string{"thread": "33334444"}, wantMsg: "marked thread one (s-bbbb33334444) unread", wantIDs: []string{"s-bbbb33334444"}},
+		{name: "one refused, the rest are marked and it exits 1", args: map[string]string{"thread": "11112222,33334444"},
 			fail:     map[string]error{"s-aaaa11112222": refused},
 			wantMsg:  "marked 1 thread unread: s-bbbb33334444\nfailed on 1 thread:\n  s-aaaa11112222: failed_precondition: thread is not idle at its prompt",
 			wantExit: 1, wantIDs: []string{"s-aaaa11112222", "s-bbbb33334444"}},
-		{name: "one id as before", args: map[string]string{"id": "s-aaaa11112222"},
+		{name: "one id as before", args: map[string]string{"thread": "s-aaaa11112222"},
 			wantMsg: "marked thread one (s-aaaa11112222) unread", wantIDs: []string{"s-aaaa11112222"}},
 		{name: "neither id nor ids from the CLI", wantErr: command.ErrInvalidArgs},
 	}

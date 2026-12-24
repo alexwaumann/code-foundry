@@ -16,7 +16,6 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
-	"github.com/alexwaumann/code-foundry/internal/model"
 	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 	"github.com/alexwaumann/code-foundry/internal/publicvalue"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
@@ -221,9 +220,9 @@ type CreateThreadParams struct {
 	ModelDefaulted  bool
 	EffortDefaulted bool
 	// Appended to Claude's system prompt on every spawn of the thread (Thread's own append,
-	// as ReseedThreadParams.SystemPromptAppend sets it): context the model needs that is
-	// not the user's words, so it stays out of the first message (theme.ask's "the user
-	// asked on the Themes page"). At most 64 KiB, no NUL. Empty: none.
+	// as a reseed sets it): context the model needs that is not the user's words, so it
+	// stays out of the first message (theme.ask's "the user asked on the Themes page"). At
+	// most 64 KiB, no NUL. Empty: none.
 	SystemPromptAppend string
 	// The project set (id, name when unique, or an absolute path inside one; with
 	// NewWorktree "<project>:<base ref>" gives that member its own base). ProjectID,
@@ -330,7 +329,7 @@ type SnoozeThreadResult struct {
 // ThreadBackend is what the thread.* commands need of internal/api's Thread.
 type ThreadBackend interface {
 	// The lifecycle (commands_thread_lifecycle.go and the thread.pin, thread.archive,
-	// thread.snooze and thread.run-in files).
+	// thread.snooze and thread.move files).
 	Create(context.Context, CreateThreadParams) (*CreateThreadResult, error)
 	Fork(ctx context.Context, id, name, at string) (*v1.Thread, error)
 	List(context.Context, *connect.Request[v1.ListThreadsRequest]) (*connect.Response[v1.ListThreadsResponse], error)
@@ -362,7 +361,7 @@ type ThreadBackend interface {
 	McpBackend
 	// SlashBackend backs thread.commands (commands_slash.go).
 	SlashBackend
-	// MetadataBackend backs thread.label, thread.report and thread.budget
+	// MetadataBackend backs thread.report and thread.edit's labels and budget
 	// (commands_thread_metadata.go).
 	MetadataBackend
 	// SubscriptionBackend backs thread.subscribe, thread.unsubscribe and
@@ -372,15 +371,15 @@ type ThreadBackend interface {
 	RestartBackend
 	// ShellBackend backs thread.shell.stop (commands_thread_shell.go).
 	ShellBackend
-	// UnsnoozeBackend backs thread.unsnooze (commands_thread_unsnooze.go).
+	// UnsnoozeBackend backs thread.snooze --snoozed=false (commands_thread_unsnooze.go).
 	UnsnoozeBackend
 	// UnreadBackend backs thread.unread (commands_thread_unread.go).
 	UnreadBackend
 	// PassUpBackend backs thread.pass-up (commands_thread_passup.go).
 	PassUpBackend
-	// StopWaitingBackend backs thread.stop-waiting (commands_thread_stop_waiting.go).
+	// StopWaitingBackend backs thread.unsubscribe --all (commands_thread_stop_waiting.go).
 	StopWaitingBackend
-	// WorkspaceRefBackend backs thread.workspace (commands_thread_workspace.go).
+	// WorkspaceRefBackend backs thread.edit --workspace (commands_thread_workspace.go).
 	WorkspaceRefBackend
 	// ProjectSetBackend backs thread.project.add and thread.project.remove
 	// (commands_thread_project.go).
@@ -389,8 +388,6 @@ type ThreadBackend interface {
 	PullRequestLinkBackend
 	// PullRequestTaskBackend backs pr.task's forward (commands_prtask_forward.go).
 	PullRequestTaskBackend
-	// ReseedBackend backs thread.reseed (commands_thread_reseed.go).
-	ReseedBackend
 	// ThemeCardShower backs theme.save's card (commands_theme_card.go).
 	ThemeCardShower
 	// CheckoutsBackend has a thread's checkouts (commands_worktree_list.go).
@@ -424,7 +421,7 @@ var threadDecisions = map[string]v1.ThreadDecision{
 }
 
 // RegisterThread registers thread.send, thread.compact, thread.respond, thread.interrupt,
-// thread.message.cancel, thread.message.resend, thread.read, thread.set-model, thread.set-mode, thread.set-effort, thread.wait,
+// thread.message.cancel, thread.message.resend, thread.read, thread.edit, thread.wait,
 // thread.subscribe, thread.unsubscribe and thread.subscriptions.
 func RegisterThread(r *Registry, b ThreadBackend) error {
 	idArg := ArgSpec{Name: "id", Type: String, Required: true, Context: ContextThread, ID: ThreadID, Description: "Thread id" + IDHelp}
@@ -447,7 +444,7 @@ func RegisterThread(r *Registry, b ThreadBackend) error {
 				"none for an instruction, a hand-off or information (it does not confirm or report back, and you do not hear back).",
 			Category: "Thread",
 			Args: []ArgSpec{
-				idArg,
+				threadArg(),
 				{Name: "text", Type: String, Required: true, Positional: true, FileOrStdin: true, Description: "The message" + FileInput},
 				attachmentsArg,
 				{Name: "composer-text", Type: String, Internal: ForWindow, Description: "The GUI composer's text with its tag tokens, kept on the message for display"},
@@ -487,7 +484,7 @@ func RegisterThread(r *Registry, b ThreadBackend) error {
 					return Result{}, err
 				}
 				res, err := b.Send(ctx, SendThreadMessageParams{
-					ThreadID: a.String("id"), Text: a.String("text"), Attachments: attachments,
+					ThreadID: a.String("thread"), Text: a.String("text"), Attachments: attachments,
 					ComposerText: a.String("composer-text"), ByThreadID: by,
 					NoNotify: !a.Bool("notify") || a.Bool("wait"), Reply: replyMarks[reply],
 				})
@@ -497,7 +494,7 @@ func RegisterThread(r *Registry, b ThreadBackend) error {
 				if err != nil {
 					return Result{}, err
 				}
-				id, item := a.String("id"), res
+				id, item := a.String("thread"), res
 				sent := "sent to thread " + id
 				n := item.GetOrdinal()
 				if n > 0 {
@@ -525,7 +522,7 @@ func RegisterThread(r *Registry, b ThreadBackend) error {
 				return res2, err
 			},
 		},
-		threadCompact(b, idArg),
+		threadCompact(b),
 		Command{
 			Name:      "thread.respond",
 			JSON:      reflect.TypeFor[ThreadResponded](),
@@ -536,7 +533,7 @@ func RegisterThread(r *Registry, b ThreadBackend) error {
 			Category:     "Thread",
 			NoKeybinding: true,
 			Args: []ArgSpec{
-				idArg,
+				threadArg(),
 				{Name: "decision", Type: Enum, Enum: ThreadDecisions, Positional: true,
 					Description: "allow, allow-session (allow and keep Claude's suggested rule for the session), or deny (required without answer)"},
 				{Name: "request", Type: String, Description: "Request id (required while several are pending)"},
@@ -546,7 +543,7 @@ func RegisterThread(r *Registry, b ThreadBackend) error {
 			},
 			When: hasThread,
 			Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
-				id := a.String("id")
+				id := a.String("thread")
 				items, err := b.ListItems(ctx, connect.NewRequest(&v1.ListThreadItemsRequest{ThreadId: id}))
 				if err != nil {
 					return Result{}, err
@@ -637,92 +634,10 @@ func RegisterThread(r *Registry, b ThreadBackend) error {
 				return Result{Message: line, JSON: out}, nil
 			},
 		},
-		Command{
-			Name:        "thread.interrupt",
-			JSON:        NoJSON,
-			Title:       "Interrupt Thread",
-			Description: "Stop a thread's running turn. Pending requests are withdrawn.",
-			Category:    "Thread",
-			// No keybinding: Escape (Claude Code's key) stopped turns by accident. The GUI
-			// interrupts from the composer's Interrupt button only.
-			Args: []ArgSpec{positional(idArg)},
-			When: hasThread,
-			Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
-				// Inside a thread the stopped thread's next message names the thread that
-				// stopped it, not the user.
-				if err := b.Interrupt(ctx, a.String("id"), uctx.SenderThread()); err != nil {
-					return Result{}, err
-				}
-				return Result{Message: "interrupted thread " + a.String("id")}, nil
-			},
-		},
-		threadMessageCancel(b, idArg),
-		threadMessageResend(b, idArg),
-		Command{
-			Name:        "thread.set-model",
-			JSON:        threadRecord,
-			Title:       "Set Thread Model",
-			Description: "Switch a thread's model from its next request.",
-			Category:    "Thread",
-			Args: []ArgSpec{
-				idArg,
-				{Name: "model", Type: Enum, Enum: ThreadModels, Required: true, Positional: true, Description: threadModelHelp},
-			},
-			When: hasThread,
-			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-				s, err := b.SetModel(ctx, a.String("id"), a.String("model"))
-				if err != nil {
-					return Result{}, err
-				}
-				return Result{Message: "thread " + threadLabel(s) + " uses " + model.Label(s.GetModel()), JSON: publicrecord.Thread(s)}, nil
-			},
-		},
-		Command{
-			Name:        "thread.set-mode",
-			JSON:        threadRecord,
-			Title:       "Set Thread Permissions",
-			Description: "Switch a thread's permission mode (thread.new's permission): supervised, accept-edits, or auto.",
-			Category:    "Thread",
-			Args: []ArgSpec{
-				idArg,
-				{Name: "permission", Type: Enum, Enum: ThreadPermissions, Required: true, Positional: true, Description: "supervised, accept-edits, or auto"},
-			},
-			When: hasThread,
-			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-				s, err := b.SetPermissionMode(ctx, a.String("id"), threadPermissionModes[a.String("permission")])
-				if err != nil {
-					return Result{}, err
-				}
-				return Result{Message: "thread " + threadLabel(s) + " runs " + a.String("permission"), JSON: publicrecord.Thread(s)}, nil
-			},
-		},
-		Command{
-			Name:  "thread.set-effort",
-			JSON:  threadRecord,
-			Title: "Set Thread Reasoning",
-			Description: "Change a thread's reasoning level. A running Claude restarts with it (resuming the " +
-				"conversation) once idle; a stopped one gets it at its next start.",
-			Category: "Thread",
-			Args: []ArgSpec{
-				idArg,
-				{Name: "effort", Type: Enum, Enum: ThreadEfforts, Required: true, Positional: true, Description: "low, medium, high, or xhigh"},
-			},
-			When: hasThread,
-			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-				s, err := b.SetEffort(ctx, a.String("id"), a.String("effort"))
-				if err != nil {
-					return Result{}, err
-				}
-				msg := "thread " + threadLabel(s) + " restarts with reasoning " + s.GetEffort()
-				switch {
-				case s.GetEffortPending() && onTurn(s):
-					msg = "thread " + threadLabel(s) + " switches to reasoning " + s.GetEffort() + " after this turn"
-				case notRunning(s):
-					msg = "thread " + threadLabel(s) + " uses reasoning " + s.GetEffort() + " from its next message"
-				}
-				return Result{Message: msg, JSON: publicrecord.Thread(s)}, nil
-			},
-		},
+		threadInterruptCmd(b),
+		threadMessageCancel(b),
+		threadMessageResend(b),
+		threadEditCmd(b),
 		threadWait(b, idArg),
 		threadRead(b, idArg),
 		threadSubscribe(b),

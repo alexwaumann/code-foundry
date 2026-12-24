@@ -72,9 +72,9 @@ describe("runMenuCommand", () => {
   });
 
   it("runs the Needs you jump, a registry command, by its name", () => {
-    useCommandsStore.setState((s) => ({ commands: [...s.commands, cmd({ name: "thread.needs.next", title: "Next Thread Needing You", keybindings: ["cmd+shift+n"] })] }));
+    useCommandsStore.setState((s) => ({ commands: [...s.commands, cmd({ name: "thread.next", call: "thread.next waiting", given: { among: "waiting" }, title: "Next Thread Needing You", keybindings: ["cmd+shift+n"] })] }));
     // Before the window's first draw, with none waiting, it says so.
-    runMenuCommand("thread.needs.next");
+    runMenuCommand("thread.next waiting");
     expect(notify).toHaveBeenCalledWith({ level: "info", title: "No threads need attention" });
   });
 

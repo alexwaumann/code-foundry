@@ -9,7 +9,7 @@ import (
 )
 
 // EmitResult is the JSON result of every command that sends the app windows an intent
-// (the view.* commands, thread.focus, theme.open, ...).
+// (the view.* commands, thread.open, theme.open, ...).
 type EmitResult struct {
 	// Windows is the number of app windows connected when the intent went out: the ones
 	// it can show something in. 0: nobody saw anything.

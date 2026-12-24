@@ -9,7 +9,7 @@ import (
 )
 
 // SetWorkspace sets or clears a thread's workspace reference (the GUI's "Save as
-// workspace", thread.workspace). Only the reference changes: the project set,
+// workspace", thread.edit --workspace). Only the reference changes: the project set,
 // primary and checkouts stay. Any state; persisted; a live process keeps the
 // instructions and add-dirs it started with.
 func (m *Manager) SetWorkspace(_ context.Context, id, ref string) (Thread, error) {
@@ -51,7 +51,7 @@ func (m *Manager) SetWorkspace(_ context.Context, id, ref string) (Thread, error
 // (threadtest) applies it too.
 func CheckWorkspaceChange(s Thread, wsID string) error {
 	if s.ProjectID == "" && s.WorkspaceID != "" && wsID != s.WorkspaceID {
-		return fmt.Errorf("%w: it runs in workspace %s's folder; move it to one of its projects first (thread run-in)", ErrFailedPrecondition, s.WorkspaceID)
+		return fmt.Errorf("%w: it runs in workspace %s's folder; move it to one of its projects first (thread move)", ErrFailedPrecondition, s.WorkspaceID)
 	}
 	return nil
 }

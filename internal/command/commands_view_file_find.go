@@ -4,8 +4,8 @@ import "context"
 
 // ViewFileGoto is the ShowView name of file.goto: the file finder (Go to File…) over the thread
 // on screen, with the params query, its text, and text=true for its Text mode (Search in
-// Files…). An action on per-window GUI state like ViewThreadInfo: a window that shows a thread
-// with a project opens the finder over it, any other ignores it.
+// Files…). An action on per-window GUI state like the thread info card's toggle: a window that
+// shows a thread with a project opens the finder over it, any other ignores it.
 const ViewFileGoto = "file.goto"
 
 // canFindFiles is file.goto's availability: a thread view whose thread has a project or a

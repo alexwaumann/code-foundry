@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { openApp, resetMock, mockPost, row } from "./fixtures";
 
-// The Find dialog (search.open), only what needs a browser: the cmd+shift+f chord through
+// The Find dialog (thread.goto --text), only what needs a browser: the cmd+shift+f chord through
 // the keymap, the preview's paint, Enter landing in the thread with its find bar on the
 // match, and the virtualized list keeping the selected row on screen. Rows, grouping,
 // ranges, selection rules (moving, wrapping), preview matching and the hand-off calls are

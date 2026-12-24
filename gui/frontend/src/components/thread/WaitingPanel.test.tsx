@@ -66,7 +66,7 @@ beforeEach(() => {
   run.mockReset();
   run.mockResolvedValue({ message: "" });
   openAgentRun.mockReset();
-  useCommandsStore.setState({ commands: [{ name: "thread.agent.open", title: "", available: true, args: [], keybindings: [] } as never] });
+  useCommandsStore.setState({ commands: [{ name: "thread.open", title: "", available: true, args: [], keybindings: [] } as never] });
 });
 
 afterEach(() => {
@@ -90,7 +90,7 @@ describe("the waiting segment and its panel", () => {
     expect(screen.getByTestId("waiting-stop-all").textContent).toBe("Stop waiting on all");
   });
 
-  // thread.stop-waiting refuses a resident thread (internal/store/thread/stop_waiting.go): its wakes are its board's.
+  // thread.unsubscribe --all --shells refuses a resident thread (internal/store/thread/stop_waiting.go): its wakes are its board's.
   it.each([false, true])("in Ember's chat nothing offers to stop every wait, only each one (working: %s)", (working) => {
     setup({ wakes: [wake("sub-1", "thread")], shells: [shell("b1", "npm run dev")], self: { resident: "ember" }, working });
     expect(screen.getByTestId("pill-waiting")).not.toBeNull();
@@ -100,14 +100,14 @@ describe("the waiting segment and its panel", () => {
     expect(within(rowOf("sub-1")).getAllByRole("button").length).toBeGreaterThan(0);
   });
 
-  it("the panel's Stop waiting on all runs thread.stop-waiting, once", async () => {
+  it("the panel's Stop waiting on all runs thread.unsubscribe --all --shells, once", async () => {
     setup({ wakes: [wake("sub-1", "timer"), wake("sub-2", "thread")], working: true });
     expand();
     const all = screen.getByTestId<HTMLButtonElement>("waiting-stop-all");
     fireEvent.click(all);
     fireEvent.click(all);
     expect(run).toHaveBeenCalledTimes(1);
-    expect(run).toHaveBeenCalledWith("thread.stop-waiting", { id: "s" }, expect.objectContaining({ quiet: true }));
+    expect(run).toHaveBeenCalledWith("thread.unsubscribe", { thread: "s", all: "true", shells: "true" }, expect.objectContaining({ quiet: true }));
     await waitFor(() => {
       expect(all.disabled).toBe(false);
     });
@@ -259,7 +259,7 @@ describe("the waiting segment and its panel", () => {
     expect(row.getByTestId("waiting-row-name").textContent).toBe("npm run dev …");
     expect(row.queryByTestId("waiting-remove")).toBeNull();
     fireEvent.click(row.getByTestId("waiting-stop-shell"));
-    expect(run).toHaveBeenCalledWith("thread.shell.stop", { id: "s", task: "b1" }, expect.objectContaining({ quiet: true }));
+    expect(run).toHaveBeenCalledWith("thread.shell.stop", { thread: "s", task: "b1" }, expect.objectContaining({ quiet: true }));
     await waitFor(() => {
       expect(row.getByTestId("waiting-row-status").textContent).toBe("stopping");
     });
@@ -278,7 +278,7 @@ describe("the waiting segment and its panel", () => {
     expect(openAgentRun).toHaveBeenCalledWith("s", "a1");
   });
 
-  it("a subagent's name is plain text where thread.agent.open is not listed; no activity reads running", () => {
+  it("a subagent's name is plain text where thread.open is not listed; no activity reads running", () => {
     useCommandsStore.setState({ commands: [] });
     setup({ agents: [agent("a1", { description: "Review usage" })] });
     expand();
@@ -294,7 +294,7 @@ describe("the waiting segment and its panel", () => {
     fireEvent.click(stop);
     fireEvent.click(stop);
     expect(run).toHaveBeenCalledTimes(1);
-    expect(run).toHaveBeenCalledWith("thread.stop-waiting", { id: "s" }, expect.objectContaining({ quiet: true }));
+    expect(run).toHaveBeenCalledWith("thread.unsubscribe", { thread: "s", all: "true", shells: "true" }, expect.objectContaining({ quiet: true }));
     await waitFor(() => {
       expect(stop.disabled).toBe(false);
     });

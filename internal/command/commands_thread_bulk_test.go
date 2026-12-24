@@ -50,35 +50,36 @@ func TestThreadRemoveIDs(t *testing.T) {
 		wantJSON  *pageapi.ThreadBatch
 		wantAsked bool
 	}{
-		{name: "one id as before", args: map[string]string{"id": "s-aaaa11112222"},
+		{name: "one id as before", args: map[string]string{"thread": "s-aaaa11112222"},
 			wantMsg: "removed thread s-aaaa11112222", wantIDs: []string{"s-aaaa11112222"}},
-		{name: "ids resolve suffixes, drop blanks and repeats", args: map[string]string{"ids": "11112222, ,s-bbbb33334444,33334444"},
+		{name: "ids resolve suffixes, drop blanks and repeats", args: map[string]string{"thread": "11112222, ,s-bbbb33334444,33334444"},
 			wantMsg: "removed 2 threads: s-aaaa11112222, s-bbbb33334444", wantIDs: []string{"s-aaaa11112222", "s-bbbb33334444"},
 			wantJSON: &pageapi.ThreadBatch{Done: []string{"s-aaaa11112222", "s-bbbb33334444"}, Failed: []pageapi.ThreadFailure{}, Deferred: []string{}}},
-		// In a thread id defaults to the caller's own thread; ids replaces it.
-		{name: "ids ignore the context thread", ctx: command.Context{ActiveThreadID: "s-cccc55556666"}, args: map[string]string{"ids": "11112222"},
-			wantMsg: "removed 1 thread: s-aaaa11112222", wantIDs: []string{"s-aaaa11112222"}},
-		{name: "a failure does not stop the rest", args: map[string]string{"ids": "11112222,33334444,55556666"},
+		// In a thread the thread defaults to the caller's own; one named replaces it.
+		{name: "a named thread replaces the context thread", ctx: command.Context{ActiveThreadID: "s-cccc55556666"}, args: map[string]string{"thread": "11112222"},
+			wantMsg: "removed thread s-aaaa11112222", wantIDs: []string{"s-aaaa11112222"}},
+		{name: "a failure does not stop the rest", args: map[string]string{"thread": "11112222,33334444,55556666"},
 			fail:     map[string]error{"s-bbbb33334444": notFound},
 			wantMsg:  "removed 2 threads: s-aaaa11112222, s-cccc55556666\nfailed on 1 thread:\n  s-bbbb33334444: not_found: thread s-bbbb33334444 not found",
 			wantExit: 1, wantIDs: []string{"s-aaaa11112222", "s-bbbb33334444", "s-cccc55556666"},
 			wantJSON: &pageapi.ThreadBatch{Done: []string{"s-aaaa11112222", "s-cccc55556666"},
 				Failed: []pageapi.ThreadFailure{{ID: "s-bbbb33334444", Error: "not_found: thread s-bbbb33334444 not found"}}, Deferred: []string{}}},
-		{name: "every one failing", args: map[string]string{"ids": "s-aaaa11112222"}, fail: map[string]error{"s-aaaa11112222": errors.New("boom")},
-			wantMsg: "failed on 1 thread:\n  s-aaaa11112222: boom", wantExit: 1, wantIDs: []string{"s-aaaa11112222"}},
+		{name: "every one failing", args: map[string]string{"thread": "s-aaaa11112222,s-bbbb33334444"},
+			fail:    map[string]error{"s-aaaa11112222": errors.New("boom"), "s-bbbb33334444": errors.New("bang")},
+			wantMsg: "failed on 2 threads:\n  s-aaaa11112222: boom\n  s-bbbb33334444: bang", wantExit: 1, wantIDs: []string{"s-aaaa11112222", "s-bbbb33334444"}},
 		// One entry that does not resolve acts on none.
-		{name: "an unknown suffix removes nothing", args: map[string]string{"ids": "11112222,ffff"}, wantCode: connect.CodeNotFound},
-		{name: "an ambiguous suffix removes nothing", args: map[string]string{"ids": "11112222,2222,4444"}, wantErr: command.ErrInvalidArgs},
-		{name: "neither id nor ids", wantErr: command.ErrInvalidArgs},
+		{name: "an unknown suffix removes nothing", args: map[string]string{"thread": "11112222,ffff"}, wantCode: connect.CodeNotFound},
+		{name: "an ambiguous suffix removes nothing", args: map[string]string{"thread": "11112222,2222,4444"}, wantErr: command.ErrInvalidArgs},
+		{name: "no thread", wantErr: command.ErrInvalidArgs},
 		// A list built from nothing ("$(... | join(","))" with no children) is an error,
 		// not the context thread, the caller's own.
-		{name: "ids of only blanks", ctx: command.Context{ActiveThreadID: "s-cccc55556666"}, args: map[string]string{"ids": " , "},
+		{name: "ids of only blanks", ctx: command.Context{ActiveThreadID: "s-cccc55556666"}, args: map[string]string{"thread": " , "},
 			wantErr: command.ErrInvalidArgs},
-		// The CLI in a thread removes its own thread only when --id names it.
+		// The CLI in a thread removes its own thread only when --thread names it.
 		{name: "the CLI does not remove the thread it runs in by default", ctx: command.Context{ActiveThreadID: "s-cccc55556666"},
 			wantErr: command.ErrInvalidArgs},
-		{name: "the CLI removes the thread it runs in given --id", ctx: command.Context{ActiveThreadID: "s-cccc55556666"},
-			args: map[string]string{"id": "55556666"}, wantMsg: "removed thread s-cccc55556666", wantIDs: []string{"s-cccc55556666"}},
+		{name: "the CLI removes the thread it runs in given --thread", ctx: command.Context{ActiveThreadID: "s-cccc55556666"},
+			args: map[string]string{"thread": "55556666"}, wantMsg: "removed thread s-cccc55556666", wantIDs: []string{"s-cccc55556666"}},
 		{name: "the GUI removes the thread in view", ctx: command.Context{ActiveThreadID: "s-cccc55556666", Window: true, ActiveView: "thread"},
 			wantMsg: "removed thread s-cccc55556666", wantIDs: []string{"s-cccc55556666"}},
 		{name: "the GUI still needs a thread", ctx: command.Context{Window: true, ActiveView: "pullrequests"}, wantErr: command.ErrUnavailable},
@@ -149,26 +150,26 @@ func TestThreadRemoveIDsConfirm(t *testing.T) {
 		args    map[string]string
 		wantAsk string
 	}{
-		{name: "one named", args: map[string]string{"id": named.Id},
+		{name: "one named", args: map[string]string{"thread": named.Id},
 			wantAsk: "Remove thread Fix login? Claude stops if it runs; the thread is deleted with its conversation and terminals."},
-		{name: "several named, one not", args: map[string]string{"ids": named.Id + "," + ids[0] + "," + alsoNamed.Id},
+		{name: "several named, one not", args: map[string]string{"thread": named.Id + "," + ids[0] + "," + alsoNamed.Id},
 			wantAsk: "Remove 3 threads? Claude stops in each that runs; they are deleted with their conversations and terminals: Fix login, s-000000000001, Docs pass."},
-		{name: "an id the daemon does not list", args: map[string]string{"id": "s-ffffffffffff"},
+		{name: "an id the daemon does not list", args: map[string]string{"thread": "s-ffffffffffff"},
 			wantAsk: "Remove thread s-ffffffffffff? Claude stops if it runs; the thread is deleted with its conversation and terminals."},
-		{name: "one id", args: map[string]string{"id": ids[0]},
+		{name: "one id", args: map[string]string{"thread": ids[0]},
 			wantAsk: "Remove thread s-000000000001? Claude stops if it runs; the thread is deleted with its conversation and terminals."},
-		{name: "one entry in ids, not the context thread", ctx: command.Context{ActiveThreadID: ids[5]}, args: map[string]string{"ids": ids[0]},
+		{name: "one entry in ids, not the context thread", ctx: command.Context{ActiveThreadID: ids[5]}, args: map[string]string{"thread": ids[0]},
 			wantAsk: "Remove thread s-000000000001? Claude stops if it runs; the thread is deleted with its conversation and terminals."},
-		{name: "three", args: map[string]string{"ids": strings.Join(ids[:3], ",")},
+		{name: "three", args: map[string]string{"thread": strings.Join(ids[:3], ",")},
 			wantAsk: "Remove 3 threads? Claude stops in each that runs; they are deleted with their conversations and terminals: s-000000000001, s-000000000002, s-000000000003."},
-		{name: "twelve list ten and the count of the rest", args: map[string]string{"ids": strings.Join(ids, ",")},
+		{name: "twelve list ten and the count of the rest", args: map[string]string{"thread": strings.Join(ids, ",")},
 			wantAsk: "Remove 12 threads? Claude stops in each that runs; they are deleted with their conversations and terminals: " +
 				strings.Join(ids[:10], ", ") + " and 2 more."},
-		{name: "one in a made worktree", args: map[string]string{"id": made.Id},
+		{name: "one in a made worktree", args: map[string]string{"thread": made.Id},
 			wantAsk: "Remove thread s-000000000013? Claude stops if it runs; the thread is deleted with its conversation and terminals. Its clean worktrees are removed; branches stay."},
-		{name: "created_worktree without a branch says nothing extra", args: map[string]string{"id": noBranch.Id},
+		{name: "created_worktree without a branch says nothing extra", args: map[string]string{"thread": noBranch.Id},
 			wantAsk: "Remove thread s-000000000014? Claude stops if it runs; the thread is deleted with its conversation and terminals."},
-		{name: "several, one in a made worktree", args: map[string]string{"ids": ids[0] + "," + made.Id},
+		{name: "several, one in a made worktree", args: map[string]string{"thread": ids[0] + "," + made.Id},
 			wantAsk: "Remove 2 threads? Claude stops in each that runs; they are deleted with their conversations and terminals: s-000000000001, s-000000000013. " +
 				"Their clean worktrees are removed; branches stay."},
 	}
@@ -211,21 +212,21 @@ func TestThreadArchiveIDs(t *testing.T) {
 		wantExit  int
 		wantReqs  []any // the Archive requests
 	}{
-		{name: "idle threads archive without asking", threads: quiet, args: map[string]string{"ids": "11112222,99990000"},
+		{name: "idle threads archive without asking", threads: quiet, args: map[string]string{"thread": "11112222,99990000"},
 			wantMsg:  "archived 2 threads: s-aaaa11112222, s-eeee99990000",
 			wantReqs: []any{commandtest.ArchiveThread{ID: "s-aaaa11112222", Archived: true}, commandtest.ArchiveThread{ID: "s-eeee99990000", Archived: true}}},
 		{name: "archived=false unarchives each without asking", threads: append([]*v1.Thread{busy}, quiet...),
-			args: map[string]string{"ids": "11112222,33334444", "archived": "false"}, wantMsg: "unarchived 2 threads: s-aaaa11112222, s-bbbb33334444",
+			args: map[string]string{"thread": "11112222,33334444", "archived": "false"}, wantMsg: "unarchived 2 threads: s-aaaa11112222, s-bbbb33334444",
 			wantReqs: []any{commandtest.ArchiveThread{ID: "s-aaaa11112222"}, commandtest.ArchiveThread{ID: "s-bbbb33334444"}}},
-		{name: "one busy among several asks, naming it", threads: append([]*v1.Thread{busy}, quiet...), args: map[string]string{"ids": "11112222,33334444,99990000"},
+		{name: "one busy among several asks, naming it", threads: append([]*v1.Thread{busy}, quiet...), args: map[string]string{"thread": "11112222,33334444,99990000"},
 			wantAsk: "Archive 3 threads? 1 of them is busy: two (Claude is still working). Archiving ends its turn or stops its background work."},
-		{name: "two busy", threads: append([]*v1.Thread{busy, shells}, quiet...), args: map[string]string{"ids": "11112222,33334444,55556666"},
+		{name: "two busy", threads: append([]*v1.Thread{busy, shells}, quiet...), args: map[string]string{"thread": "11112222,33334444,55556666"},
 			wantAsk: "Archive 3 threads? 2 of them are busy: two (Claude is still working), s-cccc55556666 (2 background shells are running). " +
 				"Archiving ends their turns and stops their background work."},
-		{name: "one busy entry asks as for one thread", threads: []*v1.Thread{busy}, args: map[string]string{"ids": "33334444"},
+		{name: "one busy entry asks as for one thread", threads: []*v1.Thread{busy}, args: map[string]string{"thread": "33334444"},
 			wantAsk: "Archive thread two? Claude is still working; archiving ends the turn."},
 		{name: "confirmed, a failure does not stop the rest", threads: append([]*v1.Thread{busy}, quiet...), confirmed: true,
-			args: map[string]string{"ids": "11112222,33334444,99990000"}, fail: map[string]error{"s-aaaa11112222": errors.New("boom")},
+			args: map[string]string{"thread": "11112222,33334444,99990000"}, fail: map[string]error{"s-aaaa11112222": errors.New("boom")},
 			wantMsg: "archived 2 threads: s-bbbb33334444, s-eeee99990000\nfailed on 1 thread:\n  s-aaaa11112222: boom", wantExit: 1,
 			wantReqs: []any{commandtest.ArchiveThread{ID: "s-aaaa11112222", Archived: true},
 				commandtest.ArchiveThread{ID: "s-bbbb33334444", Archived: true}, commandtest.ArchiveThread{ID: "s-eeee99990000", Archived: true}}},
@@ -269,11 +270,11 @@ func TestThreadArchiveIDs(t *testing.T) {
 	}
 }
 
-// An id list must be of a known id kind and not context-bound.
+// An id list must be of a known id kind, and context-bound only to the thread.
 func TestIDListSpec(t *testing.T) {
 	for _, spec := range []command.ArgSpec{
 		{Name: "ids", Type: command.String, IDList: true},
-		{Name: "ids", Type: command.String, IDList: true, ID: command.ThreadID, Context: command.ContextThread},
+		{Name: "ids", Type: command.String, IDList: true, ID: command.ThreadID, Context: command.ContextProject},
 	} {
 		reg := command.NewRegistry()
 		err := reg.Register(command.Command{Name: "x.y", Title: "X", Category: "X", Args: []command.ArgSpec{spec},

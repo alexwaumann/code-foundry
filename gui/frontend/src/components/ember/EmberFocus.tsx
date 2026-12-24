@@ -101,7 +101,7 @@ function SummaryOffer({ item }: { item: FocusSummary }) {
     sending.current = true;
     setBusy(true);
     setError("");
-    const sent = await runCommandForResult(THREAD_COMMANDS.send, { id: threadId, text: text.trim() }, { ctx: threadContext(threadId), quiet: true });
+    const sent = await runCommandForResult(THREAD_COMMANDS.send, { thread: threadId, text: text.trim() }, { ctx: threadContext(threadId), quiet: true });
     if (sent) {
       saveSummary(item, null);
       // A slow send may finish after the reader resumed a request.

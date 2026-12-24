@@ -19,10 +19,10 @@ import (
 // waiting (commands_thread_cascade.go); idle, finished, errored and stopped threads
 // archive at once, and unarchiving never asks (nor cascades). A thread archiving itself
 // mid-turn is not asked about its own turn either: nothing is cut off, it is archived
-// when the turn ends (Deferred). With ids it acts on several threads
+// when the turn ends (Deferred). Given several threads it acts on each
 // (commands_thread_bulk.go), with descendants-of on a thread's subtree
 // (commands_thread_descendants.go).
-func threadArchive(b ThreadBackend, idArg ArgSpec, l layoutstore.Store) Command {
+func threadArchive(b ThreadBackend, l layoutstore.Store) Command {
 	return Command{
 		Name:  "thread.archive",
 		JSON:  reflect.TypeFor[pageapi.ThreadBatch](),
@@ -32,20 +32,19 @@ func threadArchive(b ThreadBackend, idArg ArgSpec, l layoutstore.Store) Command 
 			"A thread (or its page) may archive any thread, but unarchive only one it created (or below): another archived thread cannot be unarchived, messaged, pinned or snoozed by it: read it, or ask the user. " +
 			"On itself mid-turn: at turn's end.",
 		Category: "Thread",
-		// cmd+shift+a was a reserved view action (the Needs you jump, now thread.needs.next)
+		// cmd+shift+a was a reserved view action (the Needs you jump, now `thread.next waiting`)
 		// before it was this command's; a user's override already on it keeps it.
 		Keybindings:      []string{"cmd+shift+a"},
 		KeybindingsYield: true,
 		Args: []ArgSpec{
-			positional(optionalID(idArg)),
-			notForPages(threadIDsArg),
+			orDescendants(threadsArg()),
 			{Name: "archived", Type: Bool, Default: "true", Description: "Archive (true, the default) or unarchive (false)"},
 			notForPages(descendantsArg("archive the threads below it (not it, unless include-root)")),
 			notForPages(includeRootArg),
 			notForPages(nextThreadArg),
 		},
 		When:         hasThreadOrCLI,
-		Confirm:      "Archive thread {id}? Claude is still working; archiving ends the turn.",
+		Confirm:      "Archive thread {thread}? Claude is still working; archiving ends the turn.",
 		ConfirmLabel: "Archive",
 		ConfirmIf: func(ctx context.Context, c Context, a Args) bool {
 			return notSelf(c, a, "archiving") == nil && archiveConfirm(ctx, b, c, a) != ""
@@ -58,22 +57,22 @@ func threadArchive(b ThreadBackend, idArg ArgSpec, l layoutstore.Store) Command 
 				return Result{}, err
 			}
 			if a.String("descendants-of") != "" {
-				if a.Has("ids") {
-					return Result{}, InvalidArg("ids", "give ids or descendants-of, not both")
+				if a.Given("thread") {
+					return Result{}, InvalidArg("thread", "give threads or descendants-of, not both")
 				}
 				return archiveSubtree(ctx, b, c, a)
 			}
 			if a.Bool("include-root") {
 				return Result{}, InvalidArg("include-root", "include-root goes with descendants-of")
 			}
-			ids, err := targetThreads(a)
+			ids, err := targetThreads(c, a)
 			if err != nil {
 				return Result{}, err
 			}
 			// The thread the window shows next (commands_thread_next.go).
 			next := a.String("next")
 			b := withNext(b, l, c, next)
-			if a.Has("ids") {
+			if len(ids) > 1 {
 				if next != "" {
 					ids = focusedLast(l, ids)
 				}
@@ -97,22 +96,29 @@ func threadArchive(b ThreadBackend, idArg ArgSpec, l layoutstore.Store) Command 
 	}
 }
 
+// orDescendants is the thread arg of thread.archive, which descendants-of may replace.
+func orDescendants(s ArgSpec) ArgSpec {
+	s.Required = false
+	s.Description += "; or descendants-of instead"
+	return s
+}
+
 // archiveConfirm is thread.archive's confirmation for this call, or "" when it needs
 // none: unarchiving, or archiving a thread that is not mid-turn (archiveInterrupts).
-// An unknown thread needs none either: Run reports it. Given ids, archiveManyConfirm;
+// An unknown thread needs none either: Run reports it. Given several, archiveManyConfirm;
 // given descendants-of, archiveSubtreeConfirm.
 func archiveConfirm(ctx context.Context, b ThreadBackend, c Context, a Args) string {
 	if a.String("descendants-of") != "" {
-		if a.Has("ids") {
+		if a.Given("thread") {
 			return "" // Run refuses
 		}
 		return archiveSubtreeConfirm(ctx, b, a)
 	}
-	ids, err := targetThreads(a)
+	ids, err := targetThreads(c, a)
 	if err != nil {
 		return ""
 	}
-	if a.Has("ids") {
+	if len(ids) > 1 {
 		return archiveManyConfirm(ctx, b, c, ids, a)
 	}
 	if !a.Bool("archived") {

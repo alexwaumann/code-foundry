@@ -3,16 +3,33 @@ package command_test
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 
 	"connectrpc.com/connect"
 
+	"github.com/alexwaumann/code-foundry/internal/api"
+	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/command"
+	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
+	"github.com/alexwaumann/code-foundry/internal/store/layout/layouttest"
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
+	"github.com/alexwaumann/code-foundry/internal/store/thread/threadtest"
 )
 
+// thread.open --agent opens the thread and shows one of its
+// subagent runs, named by its id or its start.
 func TestThreadAgentOpen(t *testing.T) {
-	reg, fake, emit := newAgentsRegistry(t)
+	b := bus.New()
+	fake := threadtest.New(b)
+	reg := newRegistry()
+	emit := &commandtest.Emitter{Delivered: 1, OpenWindows: 1}
+	store := layouttest.New(nil)
+	store.Put(seeded())
+	if err := command.RegisterLayout(reg, command.LayoutDeps{Layout: store, Thread: api.NewThread(fake, b), Emitter: emit}); err != nil {
+		t.Fatal(err)
+	}
+	fake.Put(thread.Thread{ID: "s1", Name: "fix", State: thread.StateConnected})
 	fake.PutAgents("s1",
 		thread.AgentRun{ID: "a7f30c1d", ToolUseID: "toolu_1", Description: "PR 1", SpawnDepth: 1, Status: thread.AgentRunning},
 		thread.AgentRun{ID: "a7f39e02", ToolUseID: "toolu_2", Description: "PR 2", SpawnDepth: 1, Status: thread.AgentDone},
@@ -33,7 +50,7 @@ func TestThreadAgentOpen(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			before := len(emit.Intents())
-			res, err := reg.Invoke(context.Background(), command.Context{}, "thread.agent.open", map[string]string{"id": "s1", "run": tt.run})
+			res, err := reg.Invoke(context.Background(), command.Context{}, "thread.open", map[string]string{"thread": "s1", "agent": tt.run})
 			if tt.errCode != 0 {
 				var ce *connect.Error
 				if !errors.As(err, &ce) || ce.Code() != tt.errCode {
@@ -47,8 +64,8 @@ func TestThreadAgentOpen(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if res.Message != "windows=1" || res.JSON != (command.EmitResult{Windows: 1, Receivers: 1}) {
-				t.Errorf("result = %+v", res)
+			if !strings.Contains(res.Message, "; showing subagent run "+tt.want) {
+				t.Errorf("message = %q", res.Message)
 			}
 			got := emit.Intents()
 			if len(got) != before+1 {
@@ -60,7 +77,7 @@ func TestThreadAgentOpen(t *testing.T) {
 			}
 		})
 	}
-	_, err := reg.Invoke(context.Background(), command.Context{}, "thread.agent.open", map[string]string{"id": "nope", "run": "a7f30c1d"})
+	_, err := reg.Invoke(context.Background(), command.Context{}, "thread.open", map[string]string{"thread": "nope", "agent": "a7f30c1d"})
 	var ce *connect.Error
 	if !errors.As(err, &ce) || ce.Code() != connect.CodeNotFound {
 		t.Errorf("unknown thread: %v", err)

@@ -267,7 +267,7 @@ describe("deriveContext for a thread", () => {
       activeWorkspaceId: "",
     });
   });
-  it("a workspace thread carries its workspace (thread.run-in's availability)", () => {
+  it("a workspace thread carries its workspace (thread.move --pick's availability)", () => {
     const threads = replaceThreads(emptyThreads, [thread("s1", { workspaceId: "w-1" })]);
     expect(deriveContext({ kind: "thread", id: "s1" }, projects, threads).activeWorkspaceId).toBe("w-1");
     expect(deriveContext({ kind: "compose", projectId: "r1", workspaceId: "w-2" }, projects, threads).activeWorkspaceId).toBe("w-2");

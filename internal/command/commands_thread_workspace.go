@@ -4,42 +4,9 @@ import (
 	"context"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
-	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 )
 
-// WorkspaceRefBackend backs thread.workspace.
+// WorkspaceRefBackend backs thread.edit --workspace.
 type WorkspaceRefBackend interface {
 	SetWorkspace(ctx context.Context, id, workspace string) (*v1.Thread, error)
-}
-
-// threadWorkspaceCmd is thread.workspace: set or clear a thread's workspace reference
-// (Thread.workspace_id; the GUI's "Save as workspace" sets it after workspace.new). The
-// project set stays; the workspace's instructions and skills reach the thread from its
-// next start.
-func threadWorkspaceCmd(b ThreadBackend, idArg ArgSpec) Command {
-	return Command{
-		Name:        "thread.workspace",
-		JSON:        threadRecord,
-		NoIndex:     true,
-		NoPalette:   true,
-		Title:       "Set Thread Workspace",
-		Description: "Make a thread reference a workspace (its instructions and skills), or none; its projects stay. Applies from its next start.",
-		Category:    "Thread",
-		Args: []ArgSpec{
-			positional(idArg),
-			{Name: "workspace", Type: String, Description: "Workspace id or name; empty clears it"},
-		},
-		When: hasThread,
-		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-			s, err := b.SetWorkspace(ctx, a.String("id"), a.String("workspace"))
-			if err != nil {
-				return Result{}, err
-			}
-			msg := "thread " + threadLabel(s) + " references no workspace"
-			if s.GetWorkspaceId() != "" {
-				msg = "thread " + threadLabel(s) + " now references workspace " + s.GetWorkspaceId()
-			}
-			return Result{Message: msg + "; it applies from the thread's next start", JSON: publicrecord.Thread(s)}, nil
-		},
-	}
 }

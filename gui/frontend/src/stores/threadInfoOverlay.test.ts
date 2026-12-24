@@ -25,7 +25,7 @@ beforeEach(() => {
   runs.length = 0;
   runCommandForResult.mockImplementation((name: string, args: Record<string, string>) => {
     runs.push({ name, args });
-    if (name === "thread.info") setInfo(args.id ?? "", args.open === "true");
+    if (name === "thread.info") setInfo(args.thread ?? "", args.open === "true");
     return Promise.resolve({ message: "", resultJson: "{}" });
   });
   resetLayout();
@@ -51,7 +51,7 @@ describe("a thread's info card is its own", () => {
   it("with room, the toggle sets the focused thread's own choice and no other's", () => {
     setInfo("s-2", true);
     toggleThreadInfo(true);
-    expect(runs).toEqual([{ name: "thread.info", args: { id: "s-1", open: "false" } }]);
+    expect(runs).toEqual([{ name: "thread.info", args: { thread: "s-1", open: "false" } }]);
     expect([info("s-1"), info("s-2")]).toEqual([false, true]);
     expect(useCardRoom.getState().overlayFor).toBeNull();
     toggleThreadInfo();

@@ -193,12 +193,12 @@ func TestLayoutVerbsFromAThreadKeepTheFocus(t *testing.T) {
 		t.Fatalf("focus %s; prs pane active %s", f.focus(), p.Active)
 	}
 	// A thread living in Two opens there without switching spaces.
-	f.must(t, fromCLI, "thread.space.move", map[string]string{"id": "s-bbbb00000002", "space": "Two"})
-	f.must(t, fromThread, "thread.open", map[string]string{"id": "s-bbbb00000002"})
+	f.must(t, fromCLI, "thread.space.move", map[string]string{"thread": "s-bbbb00000002", "space": "Two"})
+	f.must(t, fromThread, "thread.open", map[string]string{"thread": "s-bbbb00000002"})
 	if f.focus() != "sp-main/p-left/t-a" {
 		t.Fatalf("focus %s after thread.open from a thread", f.focus())
 	}
-	f.must(t, fromThread, "thread.open", map[string]string{"id": "s-bbbb00000002", "focus": "true"})
+	f.must(t, fromThread, "thread.open", map[string]string{"thread": "s-bbbb00000002", "focus": "true"})
 	if got := f.focus(); !strings.HasPrefix(got, "sp-two/p-two/") || got == "sp-two/p-two/t-proj" {
 		t.Fatalf("focus %s after thread.open --focus", got)
 	}
@@ -257,7 +257,7 @@ func TestLayoutCloseThreads(t *testing.T) {
 	if paneOfTab(f.state(), "t-diff") != "" {
 		t.Error("the diff stayed open")
 	}
-	res = f.must(t, fromCLI, "thread.open", map[string]string{"id": "s-aaaa00000001"})
+	res = f.must(t, fromCLI, "thread.open", map[string]string{"thread": "s-aaaa00000001"})
 	if paneOfTab(f.state(), "t-diff") == "" || !strings.Contains(res.Message, "1 linked tab came back") {
 		t.Fatalf("reopen: %q", res.Message)
 	}
@@ -392,7 +392,7 @@ func TestLayoutSpaces(t *testing.T) {
 
 	// Remove Two with its thread moved to Main; then Main with its threads archived.
 	f.thread.Others = []*v1.Thread{{Id: "s-aaaa00000001"}, {Id: "s-bbbb00000002"}}
-	f.must(t, fromCLI, "thread.space.move", map[string]string{"id": "s-bbbb00000002", "space": "Two"})
+	f.must(t, fromCLI, "thread.space.move", map[string]string{"thread": "s-bbbb00000002", "space": "Two"})
 	_, err := f.run(t, fromCLI, "space.remove", map[string]string{"space": "Two", "to": "Main"})
 	var ce *command.ConfirmError
 	if !errors.As(err, &ce) || ce.Message != `Remove space "Two"? Its tab closes, and its thread moves to "Main".` {

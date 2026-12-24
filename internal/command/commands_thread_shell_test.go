@@ -24,7 +24,7 @@ func TestThreadShellStop(t *testing.T) {
 	}{
 		{name: "the active thread's shell", ctx: command.Context{ActiveThreadID: "s5"}, args: map[string]string{"task": "b1x2"},
 			wantMsg: "stopping background shell b1x2 of thread drv (s5)", wantReqs: []any{commandtest.StopThreadShell{ThreadID: "s5", TaskID: "b1x2"}}},
-		{name: "a named thread", args: map[string]string{"task": "b1x2", "id": "s7"},
+		{name: "a named thread", args: map[string]string{"task": "b1x2", "thread": "s7"},
 			wantReqs: []any{commandtest.StopThreadShell{ThreadID: "s7", TaskID: "b1x2"}}},
 		{name: "the task is required", ctx: command.Context{ActiveThreadID: "s5"}, wantErr: command.ErrInvalidArgs},
 	}

@@ -89,7 +89,7 @@ cf.watch("thread.list", { limit: 500 }, (r) => {
 }, { select: ["items.id"] });
 $("list").addEventListener("click", () => show($("list-out"), cf.read("thread.list").then((r) => (r.ok ? { ok: true, data: { threads: r.data.items.length } } : r))));
 $("notify").addEventListener("click", () => show($("notify-out"), cf.run("notification.post", { level: "info", title: "Hello from a page", body: "Sent through the bridge", toast: "true" })));
-$("archive").addEventListener("click", () => show($("archive-out"), cf.invoke("thread.archive", { id: "s-1" })));
+$("archive").addEventListener("click", () => show($("archive-out"), cf.invoke("thread.archive", { thread: "s-1" })));
 // A page cannot download: its Export saves into the thread's checkout and shows where.
 $("export").addEventListener("click", () =>
   show($("export-out"), as(cf.run("file.export", { path: "rows.csv", text: "id,name\ns-r1,Fix stale PR badge\n" }), (r) => "Saved to " + r.data.path)),
@@ -110,12 +110,12 @@ $("start").addEventListener("click", () =>
   ),
 );
 // Actions: the same ones that a self-contained page and a plugin's have.
-$("rename").addEventListener("click", () => show($("action-out"), cf.invoke("thread.rename", { id: "s-1", name: "Renamed by a page" })));
-$("archive-action").addEventListener("click", () => show($("action-out"), cf.invoke("thread.archive", { id: "s-1" })));
+$("rename").addEventListener("click", () => show($("action-out"), cf.invoke("thread.rename", { thread: "s-1", name: "Renamed by a page" })));
+$("archive-action").addEventListener("click", () => show($("action-out"), cf.invoke("thread.archive", { thread: "s-1" })));
 // Two questions from one click (the mock's busy s-1, restarted twice), each with a 1 s
 // timeout: neither times out while the user reads.
 $("twice").addEventListener("click", () => {
-  const one = (n) => cf.run("thread.restart", { id: "s-1" }, { timeout: 1000 }).then((r) => n + " " + (r.ok ? "ok" : r.code));
+  const one = (n) => cf.run("thread.restart", { thread: "s-1" }, { timeout: 1000 }).then((r) => n + " " + (r.ok ? "ok" : r.code));
   show($("twice-out"), Promise.all([one(1), one(2)]).then((r) => ({ ok: true, message: r.join(", ") })));
 });
 // cf.fetch: the daemon makes the request (the mock's fake upstream, mock/proxyFetch.ts).

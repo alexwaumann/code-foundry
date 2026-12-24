@@ -190,7 +190,7 @@ describe("the other terminal keys", () => {
     expect(runs[0]).toMatchObject({ thread: "" });
   });
 
-  it("the palette's New Terminal in Home Folder (and the + menu's, in its pane): terminal.new-free", async () => {
+  it("the palette's New Terminal in Home Folder (and the + menu's, in its pane): terminal.new --no-thread", async () => {
     await seed("p-1");
     await actions.newFreeTerminalTab();
     await actions.newTerminalTab({ thread: "", pane: "p-2" });
@@ -254,7 +254,7 @@ describe("cmd+r and cmd+shift+r", () => {
     expect(useUiStore.getState().renamingThreadId).toBe("s-1");
     expect(actions.useTabRenameStore.getState().tabId).toBe("");
     actions.autoNameFocusedTab();
-    expect(names()).toEqual([["thread.regenerate-name", { id: "s-1" }]]);
+    expect(names()).toEqual([["thread.rename", { thread: "s-1", auto: "true" }]]);
   });
 
   it("on another tab: nothing", async () => {
@@ -267,7 +267,7 @@ describe("cmd+r and cmd+shift+r", () => {
 });
 
 describe("Reset and Run again", () => {
-  it("Reset runs terminal.reset on that terminal", async () => {
+  it("Reset runs terminal.new --replace on that terminal", async () => {
     await actions.resetTerminal("term-1");
     expect(runs).toEqual([{ name: "terminal.new", args: { replace: "term-1" }, thread: "", terminal: "term-1" }]);
   });

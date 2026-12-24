@@ -5,7 +5,7 @@
  * World.scriptSetup applies it.
  *
  * The composer's side: POST /__mock/thread-setup?state=… makes the next thread.new with
- * background-setup stop in that state, and thread.setup.retry, .cancel and .discard (World's
+ * background-setup stop in that state, and thread.restart, thread.interrupt and thread.setup.discard (World's
  * next to scriptSetup) move a thread on as the daemon would. thread.send holds a message
  * while a setup has not finished. A setup with no state scripted ends before the thread is
  * seen, as a fast one does.

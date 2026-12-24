@@ -68,7 +68,7 @@ function daemonChangesSets(): void {
     updateThread(ID, { projectIds: t().projectIds.filter((x) => x !== p), checkoutPaths: t().checkoutPaths.filter((c) => c.projectId !== p), workspaceId: "" });
     return { message: "", resultJson: "" };
   });
-  daemon.handlers.set("thread.workspace", (inv) => {
+  daemon.handlers.set("thread.edit", (inv) => {
     updateThread(ID, { workspaceId: inv.args.workspace ?? "" });
     return { message: "", resultJson: "" };
   });
@@ -188,7 +188,7 @@ describe("the card's project set", () => {
       expect(screen.queryByTestId("save-workspace-dialog")).toBeNull();
     });
     expect(invocationsOf("workspace.new").map((i) => i.args)).toEqual([{ name: "quad", projects: "repo-cf,repo-dot,repo-gp,repo-sk,repo-wr", primary: "repo-gp" }]);
-    expect(invocationsOf("thread.workspace").map((i) => i.args)).toEqual([{ workspace: "w-quad" }]);
+    expect(invocationsOf("thread.edit").map((i) => i.args)).toEqual([{ workspace: "w-quad" }]);
     expect(crumb().dataset.icon).toBe("layers");
     expect(screen.getByTestId("thread-crumb-place").textContent).toBe("quad");
     expect(screen.getByTestId("ti-workspace").textContent).toContain("quad");
@@ -212,7 +212,7 @@ describe("the card's project set", () => {
     const use = within(again).getByTestId("ti-use-workspace");
     expect(use.textContent).toBe("Use workspace login");
     await pick(use);
-    expect(invocationsOf("thread.workspace").map((i) => [i.args.workspace, i.context.activeThreadId])).toEqual([["w-login", ID]]);
+    expect(invocationsOf("thread.edit").map((i) => [i.args.workspace, i.context.activeThreadId])).toEqual([["w-login", ID]]);
     expect(crumb().dataset.icon).toBe("layers");
     expect(screen.getByTestId("ti-workspace").textContent).toContain("login");
   });
@@ -231,7 +231,7 @@ describe("the card's project set", () => {
     await tick();
     expect(invocationsOf("thread.project.remove").map((i) => [i.args, i.context.activeThreadId])).toEqual([[{ project: "repo-sk" }, ID]]);
     // The × is only a removal: the thread did not run in sketches (the item's own select).
-    expect(invocationsOf("thread.run-in")).toEqual([]);
+    expect(invocationsOf("thread.move")).toEqual([]);
 
     // The daemon asks first (uncommitted work, its words); confirmed, it goes.
     const remove = daemon.handlers.get("thread.project.remove");
@@ -270,6 +270,6 @@ describe("the card's project set", () => {
     // The thread's own checkout: the move in plain words, not the daemon's refusal naming this thread.
     expect(tooltipText(item)).toBe("This checkout moved from feat/x to other; a new thread on feat/x would be refused here.");
     await pick(item);
-    expect(invocationsOf("thread.run-in").map((i) => [i.args.project, i.context.activeThreadId])).toEqual([["repo-gp", ID]]);
+    expect(invocationsOf("thread.move").map((i) => [i.args.project, i.context.activeThreadId])).toEqual([["repo-gp", ID]]);
   });
 });

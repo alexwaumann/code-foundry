@@ -448,8 +448,8 @@ export function openThread(t: Tx, o: Op): Result {
     }
   } else if (pane && edge) {
     const np: Node = { t: "pane", id: t.newID("p-"), tabs: [tb], active: tb.id };
-    if (paneArg) insertBeside(sp, pane.id, edge, np, 0, t.newID("s-"));
-    else toOuter(t, sp, np, edge, 0, w, h);
+    if (paneArg) insertBeside(sp, pane.id, edge, np, num(o, "size"), t.newID("s-"));
+    else toOuter(t, sp, np, edge, num(o, "size"), w, h);
     needRoom(sp, w, h);
     res.rule = "edge";
   } else if (pane) {

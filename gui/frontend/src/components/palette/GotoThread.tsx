@@ -6,6 +6,7 @@ import { isSnoozed } from "@/lib/snooze";
 import { gotoMatch, gotoThreads, type GotoThreadHit } from "@/lib/gotoThread";
 import { gotoCandidatesNow, openGotoThread } from "@/stores/gotoThread";
 import { useThreadsStore, type ThreadsData } from "@/stores/threads";
+import { useUiStore } from "@/stores/ui";
 import { GotoList, GotoRow, MatchedText } from "./GotoList";
 
 /** What re-ranks the page, as one string: each thread's id, name, archived and snoozed. */
@@ -52,7 +53,8 @@ const ThreadItem = memo(function ThreadItem({ id, snoozed, query }: { id: string
  * opens the thread as its sidebar row would.
  */
 export function GotoThread() {
-  const [query, setQuery] = useState("");
+  // thread.goto's query, if it gave one.
+  const [query, setQuery] = useState(() => useUiStore.getState().palette.query);
   // Ranked from the stores as they are when the page opens, and again when a thread comes or
   // goes, is renamed, archived or snoozed: never on activity alone, which would reorder the rows
   // under the keys while threads work.

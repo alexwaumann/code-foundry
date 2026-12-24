@@ -23,7 +23,7 @@ func TestLayoutVerbsRefuseWithoutRoom(t *testing.T) {
 		{"a tab onto a pane's right edge", "tab.move", map[string]string{"tab": "t-prs", "beside": "p-right", "edge": "right"}},
 		{"a tab onto the outer left edge", "tab.move", map[string]string{"tab": "t-prs", "outer": "left"}},
 		{"a pane moved into the space", "pane.move", map[string]string{"pane": "p-two", "space": "Main"}},
-		{"a thread opened on the outer edge", "thread.open", map[string]string{"id": "s-new000000003", "outer": "right"}},
+		{"a thread opened on the outer edge", "thread.open", map[string]string{"thread": "s-new000000003", "outer": "right"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

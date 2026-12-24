@@ -117,7 +117,7 @@ test("dropped on a pane's edge, the split is made once and holds every one of th
   await page.mouse.up();
   await expect.poll(() => outline("sp-main")).toBe(`row([s-1] [${order.join(",")}])`);
   await expect(page.getByTestId("shell-pane")).toHaveCount(2);
-  const splits = (await invocations()).filter((i) => i.args.split !== undefined);
+  const splits = (await invocations()).filter((i) => i.args.edge !== undefined);
   expect(splits).toHaveLength(1);
 });
 
@@ -187,9 +187,9 @@ test("a partial group move keeps the refused row selected without a success cue"
     const body = route.request().postDataBuffer();
     if (!body) return route.continue();
     const call = fromBinary(InvokeCommandRequestSchema, body);
-    if (call.name !== "thread.space.move" || !call.args.ids) return route.continue();
+    if (call.name !== "thread.space.move" || !call.args.thread) return route.continue();
     // Commit two moves on the mock and return their revision with one refusal.
-    call.args.ids = done.join(",");
+    call.args.thread = done.join(",");
     const response = await route.fetch({ postData: Buffer.from(toBinary(InvokeCommandRequestSchema, call)) });
     const reply = fromBinary(InvokeCommandResponseSchema, await response.body());
     const result = JSON.parse(reply.resultJson) as { revision: number; changed: boolean };
@@ -227,7 +227,7 @@ test("the Archived header, collapsed, archives a dragged selection; the Snoozed 
   // Nothing in the grid takes it while it is over the header.
   await expect(page.getByTestId("shell-drop-preview")).toHaveCount(0);
   await page.mouse.up();
-  await expect.poll(async () => (await invocations()).filter((i) => i.name === "thread.archive").map((i) => i.args.ids)).toEqual([order.join(",")]);
+  await expect.poll(async () => (await invocations()).filter((i) => i.name === "thread.archive").map((i) => i.args.thread)).toEqual([order.join(",")]);
   for (const id of IDS) await expect(row(page, id)).toHaveCount(0);
 
   // A single row (s-3, idle) onto Snoozed: saved for later.
@@ -235,7 +235,7 @@ test("the Archived header, collapsed, archives a dragged selection; the Snoozed 
   await lift(page, "s-3", { x: snoozed.x + snoozed.width / 2, y: snoozed.y + snoozed.height / 2 });
   await expect(page.locator('[data-drop-section="snoozed"]')).toHaveAttribute("data-drop-target", "true");
   await page.mouse.up();
-  await expect.poll(async () => (await invocations()).filter((i) => i.name === "thread.snooze").map((i) => i.args)).toEqual([expect.objectContaining({ ids: "s-3", save: "true" })]);
+  await expect.poll(async () => (await invocations()).filter((i) => i.name === "thread.snooze").map((i) => i.args)).toEqual([expect.objectContaining({ thread: "s-3", save: "true" })]);
 });
 
 test("an archived row over the Archived header is no target", async ({ page }) => {

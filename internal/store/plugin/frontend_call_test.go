@@ -25,7 +25,7 @@ func testFrontendCalls(t *testing.T, backend bool) {
 		o.Emitter = emit
 		o.Providers = appActions(t)
 	})
-	id := command.ArgSpec{Name: "id", Type: command.String, Context: command.ContextThread, Required: true}
+	id := command.ArgSpec{Name: "thread", Type: command.String, Context: command.ContextThread, Required: true}
 	pins := 0
 	if err := e.reg.RegisterAll(
 		command.Command{Name: "thread.list", Title: "Threads", Category: "Thread", ReadOnly: true,
@@ -35,7 +35,7 @@ func testFrontendCalls(t *testing.T, backend bool) {
 			}},
 		command.Command{Name: "thread.pin", Title: "Pin", Category: "Thread",
 			Args: []command.ArgSpec{id, {Name: "pinned", Type: command.Bool}}, Run: func(_ context.Context, c command.Context, a command.Args) (command.Result, error) {
-				if c.Origin != command.OriginPlugin || a.String("id") != "s-1" || c.ActiveThreadID != "s-1" || a.Bool("pinned") || !a.Has("pinned") {
+				if c.Origin != command.OriginPlugin || a.String("thread") != "s-1" || c.ActiveThreadID != "s-1" || a.Bool("pinned") || !a.Has("pinned") {
 					t.Errorf("target %+v args %+v", c, a)
 				}
 				pins++
@@ -58,7 +58,7 @@ func testFrontendCalls(t *testing.T, backend bool) {
 	call(detail, true, "thread.pin", `{"pinned":false}`, denied)
 	call(detail, false, "plugin.enable", "{}", denied)
 	call(detail, false, "thread.list", "{}", denied)
-	for _, raw := range []string{`{"id":"s-2","pinned":true}`, `{"pinned":1}`, "null", "[]", "{", strings.Repeat(" ", 8192) + `{"pinned":true}`} {
+	for _, raw := range []string{`{"thread":"s-2","pinned":true}`, `{"pinned":1}`, "null", "[]", "{", strings.Repeat(" ", 8192) + `{"pinned":true}`} {
 		call(detail, false, "thread.pin", raw, plugin.ErrInvalidArgument)
 	}
 	stale := detail

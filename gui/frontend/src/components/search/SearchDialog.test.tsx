@@ -54,7 +54,7 @@ const { addThreads, seedWorld, thread } = await import("@/test/projectsWorld");
 const { CommandPalette } = await import("@/components/palette/CommandPalette");
 const { SEARCH_DEBOUNCE_MS, PREVIEW_DEBOUNCE_MS } = await import("./useSearch");
 
-const SEARCH_OPEN: CommandView = { name: "search.open", title: "Search Threads", description: "", category: "View", args: [], keybindings: ["cmd+shift+f"], available: true };
+const SEARCH_OPEN: CommandView = { name: "thread.goto", call: "thread.goto --text", given: { text: "true" }, title: "Search Threads", description: "", category: "View", args: [], keybindings: ["cmd+shift+f"], available: true };
 
 const base = { parentToolUseId: "", createdAtMs: 0, updatedAtMs: 0, streaming: false } as const;
 const userItem = (id: string, ordinal: number, text: string): ThreadItemView => ({ ...base, id, ordinal, kind: "user", text, attachments: [], composerText: "" });

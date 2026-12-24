@@ -29,16 +29,16 @@ var nothing = map[reason]string{
 		file.goto
 		mcp.open page.find page.find.next page.find.previous
 		pane.close pane.collapse pane.focus pane.fullscreen pane.move pane.resize
-		plugin.open pr.dashboard.open pr.goto search.open
+		plugin.open pr.dashboard.open pr.goto
 		space.focus space.move space.new space.rename tab.close tab.focus tab.move tab.reopen
 		terminal.cycle terminal.open
-		thread.agent.open thread.agent.up thread.find thread.find.next thread.find.previous thread.finished.next
-		thread.focus thread.goto thread.info thread.move.open thread.needs.next thread.next thread.open thread.previous
+		thread.agent.up thread.diff thread.find thread.find.next thread.find.previous
+		thread.goto thread.info thread.next thread.open
 		project.open
 		thread.space.move
-		app.open palette.open
+		app.open palette.open usage.open
 		view.back view.find view.forward
-		settings.open view.thread-diff view.thread-info view.usage`,
+		settings.open`,
 	outside: `
 		file.open-in pr.open url.open`,
 	ends: `app.restart daemon.start daemon.stop`,

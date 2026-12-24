@@ -38,7 +38,7 @@ type MessageBackend interface {
 var messageArg = ArgSpec{Name: "message", Type: String, Required: true, Positional: true,
 	Description: "The message: #N as thread read prints it, or its item id"}
 
-func threadMessageCancel(b ThreadBackend, idArg ArgSpec) Command {
+func threadMessageCancel(b ThreadBackend) Command {
 	return Command{
 		Name:      "thread.message.cancel",
 		JSON:      reflect.TypeFor[pageapi.TranscriptItem](),
@@ -53,10 +53,10 @@ func threadMessageCancel(b ThreadBackend, idArg ArgSpec) Command {
 			"or for a message another thread sent or a wake.",
 		Category:     "Thread",
 		NoKeybinding: true,
-		Args:         []ArgSpec{messageArg, idArg},
+		Args:         []ArgSpec{messageArg, threadArg()},
 		When:         hasThread,
 		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-			id := a.String("id")
+			id := a.String("thread")
 			item, err := messageItemID(ctx, b, id, a.String("message"))
 			if err != nil {
 				return Result{}, err
@@ -76,9 +76,10 @@ type MessageResent struct {
 	GoneAttachments []string               `json:"goneAttachments" doc:"The attachments that were no longer staged, which it went without."`
 }
 
-func threadMessageResend(b ThreadBackend, idArg ArgSpec) Command {
+func threadMessageResend(b ThreadBackend) Command {
 	return Command{
 		Name:      "thread.message.resend",
+		Internal:  ForWindow,
 		JSON:      reflect.TypeFor[MessageResent](),
 		NoPalette: true, // a message's own control: its bubble's Re-send
 		NoIndex:   true,
@@ -88,10 +89,10 @@ func threadMessageResend(b ThreadBackend, idArg ArgSpec) Command {
 			"An attachment no longer staged is left out, and said so.",
 		Category:     "Thread",
 		NoKeybinding: true,
-		Args:         []ArgSpec{messageArg, idArg},
+		Args:         []ArgSpec{messageArg, threadArg()},
 		When:         hasThread,
 		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-			id := a.String("id")
+			id := a.String("thread")
 			item, err := messageItemID(ctx, b, id, a.String("message"))
 			if err != nil {
 				return Result{}, err

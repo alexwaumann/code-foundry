@@ -27,14 +27,14 @@ func newThreadRegistry(t *testing.T) (*command.Registry, *threadtest.Fake) {
 }
 
 // A setting on a stopped thread only goes to its row; the message says when it applies.
-func TestThreadSetEffortStopped(t *testing.T) {
+func TestThreadEditEffortStopped(t *testing.T) {
 	reg, fake := newThreadRegistry(t)
 	fake.Put(thread.Thread{ID: "s2", Name: "idle", State: thread.StateDisconnected, DisconnectReason: thread.ReasonIdle})
-	res, err := reg.Invoke(context.Background(), command.Context{}, "thread.set-effort", map[string]string{"id": "s2", "effort": "high"})
+	res, err := reg.Invoke(context.Background(), command.Context{}, "thread.edit", map[string]string{"thread": "s2", "effort": "high"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := "thread idle (s2) uses reasoning high from its next message"; res.Message != want {
+	if want := "thread idle (s2): reasoning high from its next message"; res.Message != want {
 		t.Errorf("message %q, want %q", res.Message, want)
 	}
 }
@@ -51,7 +51,7 @@ func TestThreadCommandsAvailability(t *testing.T) {
 		{"no thread", command.Context{Window: true, ActiveView: "projects"}, false},
 	}
 	for _, tt := range tests {
-		for _, name := range []string{"thread.send", "thread.respond", "thread.interrupt", "thread.read", "thread.set-model", "thread.set-mode", "thread.set-effort"} {
+		for _, name := range []string{"thread.send", "thread.respond", "thread.interrupt", "thread.read", "thread.edit"} {
 			c, _ := reg.Get(name)
 			if got := c.Available(tt.ctx); got != tt.want {
 				t.Errorf("%s %s: available = %v", tt.name, name, got)
@@ -84,15 +84,15 @@ func TestThreadCommands(t *testing.T) {
 		{
 			name: "send with the composer's text", cmd: "thread.send",
 			ctx:     inWindow,
-			args:    map[string]string{"id": "s1", "text": "/tdd go", "composer-text": "[/tdd](cf-skill://~/tdd) go"},
+			args:    map[string]string{"thread": "s1", "text": "/tdd go", "composer-text": "[/tdd](cf-skill://~/tdd) go"},
 			wantMsg: "sent to thread s1 (#1); wait with: code-foundry thread wait s1 --after 1", wantCalls: []string{"Send s1 /tdd go composer=[/tdd](cf-skill://~/tdd) go"},
 		},
 		{
-			name: "send", cmd: "thread.send", args: map[string]string{"id": "s1", "text": "go on", "attachments": "/a, b.png"},
+			name: "send", cmd: "thread.send", args: map[string]string{"thread": "s1", "text": "go on", "attachments": "/a, b.png"},
 			wantMsg: "sent to thread s1 (#1); wait with: code-foundry thread wait s1 --after 1", wantCalls: []string{"StageAttachmentFile /a, b.png ", "Send s1 go on attachments=/attachments/1-a, b.png"},
 		},
 		{
-			name: "respond names the other pending requests", cmd: "thread.respond", args: map[string]string{"id": "s1", "decision": "allow", "request": "r1"},
+			name: "respond names the other pending requests", cmd: "thread.respond", args: map[string]string{"thread": "s1", "decision": "allow", "request": "r1"},
 			items: []thread.Item{
 				{ID: "perm-r1", Kind: thread.KindPermission, Request: &thread.Request{RequestID: "r1", ToolName: "Write", State: thread.RequestPending}},
 				{ID: "perm-r2", Kind: thread.KindPermission, Request: &thread.Request{RequestID: "r2", ToolName: "Bash", State: thread.RequestPending}},
@@ -100,7 +100,7 @@ func TestThreadCommands(t *testing.T) {
 			wantMsg: "Write: allowed (allow); 1 more pending: permission: Bash (request r2)", wantCalls: []string{"Respond s1 r1 allow"},
 		},
 		{
-			name: "respond to a named request with deny", cmd: "thread.respond", args: map[string]string{"id": "s1", "decision": "deny", "request": "r2", "message": "no"},
+			name: "respond to a named request with deny", cmd: "thread.respond", args: map[string]string{"thread": "s1", "decision": "deny", "request": "r2", "message": "no"},
 			items: []thread.Item{
 				{ID: "perm-r1", Kind: thread.KindPermission, Request: &thread.Request{RequestID: "r1", State: thread.RequestPending}},
 				{ID: "perm-r2", Kind: thread.KindPermission, Request: &thread.Request{RequestID: "r2", State: thread.RequestPending}},
@@ -108,17 +108,17 @@ func TestThreadCommands(t *testing.T) {
 			wantMsg: "denied (deny): no; 1 more pending: permission (request r1)", wantCalls: []string{"Respond s1 r2 deny"},
 		},
 		{
-			name: "question with a bare label", cmd: "thread.respond", args: map[string]string{"id": "s1", "answer": "Blue"},
+			name: "question with a bare label", cmd: "thread.respond", args: map[string]string{"thread": "s1", "answer": "Blue"},
 			items:   []thread.Item{{ID: "q-r1", Kind: thread.KindQuestion, Request: &thread.Request{RequestID: "r1", ToolName: "AskUserQuestion", InputJSON: question, State: thread.RequestPending}}},
 			wantMsg: "answered \"Which color?\": Blue; nothing pending", wantCalls: []string{"Respond s1 r1 allow"},
 		},
 		{
-			name: "question needs an answer", cmd: "thread.respond", args: map[string]string{"id": "s1", "decision": "allow"},
+			name: "question needs an answer", cmd: "thread.respond", args: map[string]string{"thread": "s1", "decision": "allow"},
 			items:   []thread.Item{{ID: "q-r1", Kind: thread.KindQuestion, Request: &thread.Request{RequestID: "r1", InputJSON: question, State: thread.RequestPending}}},
 			wantErr: command.ErrInvalidArgs,
 		},
 		{
-			name: "nothing pending", cmd: "thread.respond", args: map[string]string{"id": "s1"},
+			name: "nothing pending", cmd: "thread.respond", args: map[string]string{"thread": "s1"},
 			wantMsg: "",
 		},
 		{
@@ -158,24 +158,24 @@ func TestThreadCommands(t *testing.T) {
 			wantMsg: "#1 wake: Thread s2 is idle.\n{\n  \"kind\": \"thread\"\n}",
 		},
 		{
-			name: "set mode", cmd: "thread.set-mode", args: map[string]string{"id": "s1", "permission": "accept-edits"},
-			wantMsg: "thread fix (s1) runs accept-edits", wantCalls: []string{"SetPermissionMode s1 2"},
+			name: "set mode", cmd: "thread.edit", args: map[string]string{"thread": "s1", "permission": "accept-edits"},
+			wantMsg: "thread fix (s1): runs accept-edits", wantCalls: []string{"SetPermissionMode s1 2"},
 		},
 		{
-			name: "set model", cmd: "thread.set-model", args: map[string]string{"id": "s1", "model": "claude-sonnet-5-5[1m]"},
-			wantMsg: "thread fix (s1) uses Sonnet 5.5", wantCalls: []string{"SetModel s1 claude-sonnet-5-5[1m]"},
+			name: "set model", cmd: "thread.edit", args: map[string]string{"thread": "s1", "model": "claude-sonnet-5-5[1m]"},
+			wantMsg: "thread fix (s1): uses Sonnet 5.5", wantCalls: []string{"SetModel s1 claude-sonnet-5-5[1m]"},
 		},
 		{
-			name: "set effort", cmd: "thread.set-effort", args: map[string]string{"id": "s1", "effort": "high"},
-			wantMsg: "thread fix (s1) restarts with reasoning high", wantCalls: []string{"SetEffort s1 high"},
+			name: "set effort", cmd: "thread.edit", args: map[string]string{"thread": "s1", "effort": "high"},
+			wantMsg: "thread fix (s1): restarts with reasoning high", wantCalls: []string{"SetEffort s1 high"},
 		},
 		{
-			name: "bad effort", cmd: "thread.set-effort", args: map[string]string{"id": "s1", "effort": "huge"},
+			name: "bad effort", cmd: "thread.edit", args: map[string]string{"thread": "s1", "effort": "huge"},
 			wantErr: command.ErrInvalidArgs,
 		},
 		{
 			// Retired: a saved max reads as xhigh, but the arg refuses it like any unknown level.
-			name: "retired effort", cmd: "thread.set-effort", args: map[string]string{"id": "s1", "effort": "max"},
+			name: "retired effort", cmd: "thread.edit", args: map[string]string{"thread": "s1", "effort": "max"},
 			wantErr: command.ErrInvalidArgs,
 		},
 	}
@@ -215,8 +215,8 @@ func TestThreadRespondAssumesNothing(t *testing.T) {
 	question := thread.Item{ID: "q-r2", Kind: thread.KindQuestion, Request: &thread.Request{RequestID: "r2", ToolName: "AskUserQuestion",
 		InputJSON: `{"questions":[{"question":"Which color?","options":[{"label":"Red"},{"label":"Blue"}]}]}`, State: thread.RequestPending}}
 	const (
-		permissionLine = "\npending permission r1: Bash {\"command\":\"rm x\"}; answer with: code-foundry thread respond --id s1 --request r1 allow (or deny --message \"why\")"
-		questionLine   = "\npending question r2: Which color? (options: Red | Blue); answer with: code-foundry thread respond --id s1 --request r2 --answer \"<label>\""
+		permissionLine = "\npending permission r1: Bash {\"command\":\"rm x\"}; answer with: code-foundry thread respond --thread s1 --request r1 allow (or deny --message \"why\")"
+		questionLine   = "\npending question r2: Which color? (options: Red | Blue); answer with: code-foundry thread respond --thread s1 --request r2 --answer \"<label>\""
 	)
 	tests := []struct {
 		name  string
@@ -240,7 +240,7 @@ func TestThreadRespondAssumesNothing(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			reg, fake := newThreadRegistry(t)
 			fake.PutItems("s1", tt.items...)
-			tt.args["id"] = "s1"
+			tt.args["thread"] = "s1"
 			_, err := reg.Invoke(context.Background(), command.Context{}, "thread.respond", tt.args)
 			if !errors.Is(err, command.ErrInvalidArgs) || !strings.HasSuffix(err.Error(), tt.want) {
 				t.Errorf("err %v, want a usage error %q", err, tt.want)
@@ -256,7 +256,7 @@ func TestThreadRespondAssumesNothing(t *testing.T) {
 func TestThreadRespondJSON(t *testing.T) {
 	reg, fake := newThreadRegistry(t)
 	fake.PutItems("s1", permItem("r1", thread.RequestPending, "", ""), permItem("r2", thread.RequestPending, "", ""))
-	args := map[string]string{"id": "s1", "decision": "allow", "request": "r1"}
+	args := map[string]string{"thread": "s1", "decision": "allow", "request": "r1"}
 	for _, again := range []bool{false, true} { // answered now, and before
 		res, err := reg.Invoke(context.Background(), command.Context{}, "thread.respond", args)
 		if err != nil {
@@ -301,7 +301,7 @@ func TestThreadRespondNamesTheNextRequest(t *testing.T) {
 				fake.PutItems("s1", answered,
 					thread.Item{ID: "perm-r2", Kind: thread.KindPermission, Request: &thread.Request{RequestID: "r2", ToolName: "Bash", Description: "rm -r docs", State: thread.RequestPending}})
 			}()
-			res, err := reg.Invoke(context.Background(), tt.uctx, "thread.respond", map[string]string{"id": "s1", "decision": "allow"})
+			res, err := reg.Invoke(context.Background(), tt.uctx, "thread.respond", map[string]string{"thread": "s1", "decision": "allow"})
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -15,12 +15,12 @@ import (
 )
 
 // Every command that starts a thread with a model and effort takes the settings' as its
-// defaults; thread.new-like was missing once.
+// defaults (thread.new also with like, which was missing once).
 func TestRegistryOverridesThreadStarters(t *testing.T) {
 	var s settings.Settings
 	s.Threads.DefaultModel, s.Threads.DefaultEffort = "claude-haiku-5-5[1m]", "low"
 	defs := registryOverrides(s).ArgDefaults
-	for _, name := range []string{"thread.new", "thread.new-like", "pr.task", "theme.ask"} {
+	for _, name := range []string{"thread.new", "pr.task", "theme.ask"} {
 		if got := defs[name]; got["model"] != "claude-haiku-5-5[1m]" || got["effort"] != "low" {
 			t.Errorf("%s defaults = %v", name, got)
 		}

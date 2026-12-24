@@ -11,7 +11,7 @@ import (
 
 // Stop waiting: the user takes back a thread that would otherwise be woken. Everything
 // that would wake it goes, in one step: its subscriptions of every kind (a repeat one
-// too), the wakes already queued or held for it, and its background shells. It only
+// too), the wakes already queued or held for it, and with shells its background shells. It only
 // stops listening: its child threads keep working, and its subagents run to their end
 // (nothing can stop one run), so a thread with subagents stays waiting on them.
 
@@ -30,7 +30,7 @@ type StopWaitingResult struct {
 // error naming it, for every such shell) leaves them gone. A shell that ended meanwhile
 // is not an error. Stopping a shell at the prompt can still wake Claude to report it
 // (bgshells_runner.go), as thread.shell.stop does.
-func (m *Manager) StopWaiting(ctx context.Context, id string) (StopWaitingResult, error) {
+func (m *Manager) StopWaiting(ctx context.Context, id string, shells bool) (StopWaitingResult, error) {
 	t, ok := m.Snapshot().Thread(id)
 	if !ok {
 		return StopWaitingResult{}, m.notFound(id)
@@ -42,7 +42,11 @@ func (m *Manager) StopWaiting(ctx context.Context, id string) (StopWaitingResult
 	out := StopWaitingResult{Removed: m.subs.dropWakes(id)}
 	m.forgetAppRuns(id)
 	m.rewait(id)
-	m.log.Info("stopped waiting", "thread", id, "subscriptions", len(out.Removed), "shells", len(t.BackgroundShells))
+	m.log.Info("stopped waiting", "thread", id, "subscriptions", len(out.Removed), "shells", len(t.BackgroundShells), "stop_shells", shells)
+	if !shells {
+		out.Thread, _ = m.Snapshot().Thread(id)
+		return out, nil
+	}
 	var errs []error
 	for _, sh := range t.BackgroundShells {
 		switch _, err := m.StopShell(ctx, id, sh.TaskID); {

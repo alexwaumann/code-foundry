@@ -128,7 +128,7 @@ func TestThreadRespondResolvedRequest(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			reg, fake := newThreadRegistry(t)
 			fake.PutItems("s1", tt.items...)
-			tt.args["id"] = "s1"
+			tt.args["thread"] = "s1"
 			res, err := reg.Invoke(context.Background(), command.Context{}, "thread.respond", tt.args)
 			if calls := fake.Calls(); len(calls) > 0 {
 				t.Errorf("answered a resolved request: %q", calls)
@@ -183,7 +183,7 @@ func TestThreadRespondResolvedBetweenReadAndAnswer(t *testing.T) {
 			reg, fake := newThreadRegistry(t)
 			fake.PutItems("s1", permItem("r1", thread.RequestPending, "", ""))
 			fake.BeforeRespond = func() { fake.PutItems("s1", tt.resolved) }
-			tt.args["id"] = "s1"
+			tt.args["thread"] = "s1"
 			res, err := reg.Invoke(context.Background(), command.Context{}, "thread.respond", tt.args)
 			if calls := fake.Calls(); strings.Join(calls, "|") != "Respond s1 r1 allow" {
 				t.Errorf("calls %q", calls)

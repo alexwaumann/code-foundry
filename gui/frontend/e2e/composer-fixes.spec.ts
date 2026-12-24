@@ -15,7 +15,7 @@ test.beforeEach(async () => {
 
 // 1, 1b, 4: a picked workspace's set (a project out or in leaves it, the empty state, cmd+N on an empty draft):
 // unit-tested in src/components/compose/ComposerSets.test.tsx (the store rules in src/stores/compose.test.ts).
-// 2, 7, 8, 14, 15, 9: New thread on this branch (headings, the read-only pill, Workspace folder, thread.new-like's
+// 2, 7, 8, 14, 15, 9: New thread on this branch (headings, the read-only pill, Workspace folder, thread.new --like's
 // args, a removed thread's draft): ComposerSets.test.tsx; the new row's workspace name and its tooltip:
 // src/components/sidebar/SidebarRow.test.tsx. The created thread's places are the daemon's
 // (internal/command/commands_thread_workspace_test.go).

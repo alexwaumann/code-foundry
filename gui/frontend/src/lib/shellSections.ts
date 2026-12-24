@@ -178,7 +178,7 @@ export function unreadBySpace(threads: readonly ShellListThread[]): Record<strin
 }
 
 /**
- * The thread thread.finished.next goes to: the first of `unread` (unread thread ids, most recent
+ * The thread thread.next done goes to: the first of `unread` (unread thread ids, most recent
  * status change first), in any space; the next one when that is the `focused` thread (still unread
  * while the window is not attended, say), so the chord never seems dead. The focused one when it is
  * the only one; null when there is none.

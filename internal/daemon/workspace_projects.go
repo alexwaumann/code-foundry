@@ -112,8 +112,8 @@ func workspaceInUse(snap *thread.Snapshot, w workspace.Workspace) error {
 	case 0:
 		return nil
 	case 1:
-		return errors.New("thread " + names[0] + " runs in its folder; archive it or move it with thread run-in")
+		return errors.New("thread " + names[0] + " runs in its folder; archive it or move it with thread move")
 	default:
-		return errors.New("threads " + strings.Join(names, ", ") + " run in its folder; archive them or move them with thread run-in")
+		return errors.New("threads " + strings.Join(names, ", ") + " run in its folder; archive them or move them with thread move")
 	}
 }

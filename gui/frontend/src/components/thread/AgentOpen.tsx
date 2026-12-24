@@ -3,7 +3,7 @@ import { openAgentRun, useCanOpenAgents } from "@/stores/subagentActions";
 
 /**
  * "Open ›": opens one of a thread's own subagent runs in the read-only subagent view
- * (thread.agent.open). A small outlined button on an Agent row of the timeline and on the
+ * (thread.open --agent). A small outlined button on an Agent row of the timeline and on the
  * daemon's "Agent finished / failed" note, shown while its row is hovered or the button
  * has the keyboard (thread.css `.agent-open`). Nothing where the command is not listed.
  */

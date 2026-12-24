@@ -13,8 +13,8 @@ import (
 )
 
 // Thread metadata for agents that create and supervise other threads: thread.get
-// prints one thread, thread.label edits its labels, thread.report records how its task
-// went and thread.budget sets its spending limit. thread.new's created-by, brief,
+// prints one thread, thread.report records how its task went, and
+// thread.edit's labels and budget (commands_thread_edit.go) use the same backend. thread.new's created-by, brief,
 // labels and budget args set them at creation (commands_thread_lifecycle.go). Every id
 // defaults to the context thread, so an agent acts on its own thread unless it names
 // another.
@@ -188,7 +188,7 @@ func threadDetail(s *v1.Thread, names map[string]string) string {
 	if l := pluginEnvLine(s); l != "" { // commands_thread_restart.go
 		lines = append(lines, l)
 	}
-	if l := sessionLine(s); l != "" { // commands_thread_reseed.go
+	if l := sessionLine(s); l != "" { // commands_thread_resident.go
 		lines = append(lines, l)
 	}
 	lines = append(lines, shellLines(s)...) // commands_thread_shell.go
@@ -253,34 +253,6 @@ func threadGet(r *Registry, b ThreadBackend, idArg ArgSpec) Command {
 	}
 }
 
-func threadLabelCmd(b ThreadBackend, idArg ArgSpec) Command {
-	return Command{
-		Name:      "thread.label",
-		JSON:      threadRecord,
-		NoPalette: true,
-		Title:     "Label Thread",
-		Description: "Add or remove a thread's labels (a-z, 0-9, -, _, . and /; up to 40 characters each). " +
-			"clear removes every label first, then remove's go, then add's are added. Prints the labels.",
-		Category: "Thread",
-		Args: []ArgSpec{
-			idArg,
-			{Name: "add", Type: String, Positional: true, Description: "Comma-separated labels to add"},
-			{Name: "remove", Type: String, Repeatable: true, Description: "Labels to remove"},
-			{Name: "clear", Type: Bool, Description: "Remove every label first"},
-		},
-		When: hasThread,
-		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-			s, err := b.Label(ctx, LabelThreadParams{
-				ID: a.String("id"), Add: splitList(a.String("add")), Remove: splitList(a.String("remove")), Clear: a.Bool("clear"),
-			})
-			if err != nil {
-				return Result{}, err
-			}
-			return Result{Message: "labels of thread " + threadLabel(s) + ": " + labelList(s), JSON: publicrecord.Thread(s)}, nil
-		},
-	}
-}
-
 // AskAnswerRule is how a thread ask's answer reaches the thread that asked, in the help and
 // in the command's reply. The older text said only "at your next tool call", and a thread with
 // nothing left to do made tool calls to get it: sleeps and timers in the background, which
@@ -289,7 +261,7 @@ func threadLabelCmd(b ThreadBackend, idArg ArgSpec) Command {
 const AskAnswerRule = "The answer arrives as a message: at your next tool call, or as a new turn once yours has ended. " +
 	"Never wait for it with sleep, a timer or polling: with nothing left to do, end your turn"
 
-func threadReportCmd(b ThreadBackend, idArg ArgSpec) Command {
+func threadReportCmd(b ThreadBackend) Command {
 	return Command{
 		Name:      "thread.report",
 		JSON:      threadRecord,
@@ -300,7 +272,7 @@ func threadReportCmd(b ThreadBackend, idArg ArgSpec) Command {
 		Category:     "Thread",
 		NoKeybinding: true,
 		Args: []ArgSpec{
-			idArg,
+			threadArg(),
 			{Name: "status", Type: Enum, Enum: ThreadReportStatuses, Required: true, Positional: true, Description: "done, blocked, failed or progress"},
 			{Name: "summary", Type: String, Positional: true, FileOrStdin: true, Description: "What happened, in at most 1000 characters (a longer one is cut)" + FileInput},
 			{Name: "data", Type: String, FileOrStdin: true, Description: "A JSON object of results, at most 16 KiB" + FileInput},
@@ -308,7 +280,7 @@ func threadReportCmd(b ThreadBackend, idArg ArgSpec) Command {
 		When: hasThread,
 		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 			res, err := b.Report(ctx, ReportThreadParams{
-				ID: a.String("id"), Status: threadReportStatuses[a.String("status")], Summary: a.String("summary"), Data: a.String("data"),
+				ID: a.String("thread"), Status: threadReportStatuses[a.String("status")], Summary: a.String("summary"), Data: a.String("data"),
 			})
 			if err != nil {
 				return Result{}, err
@@ -326,7 +298,7 @@ func threadReportCmd(b ThreadBackend, idArg ArgSpec) Command {
 	}
 }
 
-func threadAskCmd(b ThreadBackend, idArg ArgSpec) Command {
+func threadAskCmd(b ThreadBackend) Command {
 	return Command{
 		Name:      "thread.ask",
 		JSON:      threadRecord,
@@ -338,13 +310,13 @@ func threadAskCmd(b ThreadBackend, idArg ArgSpec) Command {
 		Category:     "Thread",
 		NoKeybinding: true,
 		Args: []ArgSpec{
-			idArg,
+			threadArg(),
 			{Name: "question", Type: String, Required: true, Positional: true, FileOrStdin: true, Description: "What you need to know, in at most 4000 characters" + FileInput},
 			{Name: "assuming", Type: String, Required: true, FileOrStdin: true, Description: "What you do until an answer comes, in at most 4000 characters" + FileInput},
 		},
 		When: hasThread,
 		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-			res, err := b.Ask(ctx, a.String("id"), a.String("question"), a.String("assuming"))
+			res, err := b.Ask(ctx, a.String("thread"), a.String("question"), a.String("assuming"))
 			if err != nil {
 				return Result{}, err
 			}
@@ -354,38 +326,6 @@ func threadAskCmd(b ThreadBackend, idArg ArgSpec) Command {
 				msg = "you just asked thread " + threadLabel(res.Creator) + " that; nothing was sent"
 			}
 			return Result{Message: msg, JSON: publicrecord.Thread(res.Creator)}, nil
-		},
-	}
-}
-
-func threadBudgetCmd(b ThreadBackend, idArg ArgSpec) Command {
-	return Command{
-		Name:      "thread.budget",
-		JSON:      threadRecord,
-		NoPalette: true,
-		Title:     "Set Thread Budget",
-		Description: "Set a thread's spending limit in USD at Claude API rates (0 removes it). Reaching it while Claude works " +
-			"interrupts Claude and the thread needs attention (\"budget reached\"); messages still go. A budget above the cost re-arms it.",
-		Category: "Thread",
-		Args: []ArgSpec{
-			idArg,
-			{Name: "usd", Type: String, Required: true, Positional: true, Description: "Budget in USD, e.g. 5 or 0.25; 0 removes it"},
-		},
-		When: hasThread,
-		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-			usd, err := parseUSD("usd", a.String("usd"))
-			if err != nil {
-				return Result{}, err
-			}
-			s, err := b.SetBudget(ctx, a.String("id"), usd)
-			if err != nil {
-				return Result{}, err
-			}
-			spent := "spent " + formatUSD(s.GetCostUsd())
-			if s.GetBudgetUsd() == 0 {
-				return Result{Message: fmt.Sprintf("removed the budget of thread %s (%s)", threadLabel(s), spent), JSON: publicrecord.Thread(s)}, nil
-			}
-			return Result{Message: fmt.Sprintf("budget of thread %s: %s (%s)", threadLabel(s), formatBudget(s.GetBudgetUsd()), spent), JSON: publicrecord.Thread(s)}, nil
 		},
 	}
 }

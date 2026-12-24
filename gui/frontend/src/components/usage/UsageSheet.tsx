@@ -4,14 +4,14 @@ import { closeUsage, useViewsStore } from "@/stores/views";
 import { UsagePage } from "./UsagePage";
 
 /**
- * The Usage sheet: the Usage page (view.usage, the sidebar's chart button) in a modal
+ * The Usage sheet: the Usage page (usage.open, the sidebar's chart button) in a modal
  * over the window, at DialogContent's "sheet" size like the settings sheet
  * (components/settings/SettingsSheet.tsx). stores/views.ts stays the source of truth:
  * the sheet is open while usageOpen is, and at most one of the two sheets is (setPages
  * keeps the flags exclusive).
  *
  * Escape, the ×, a click on the backdrop (the chart button sits under it, so it stays a
- * toggle) and view.usage again all close it (closeUsage). The page has no field, so
+ * toggle) and usage.open again all close it (closeUsage). The page has no field, so
  * Radix's own Escape is enough: it only reaches the top layer, and a tooltip, the palette
  * or help over the sheet takes its own.
  *

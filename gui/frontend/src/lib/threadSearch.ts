@@ -1,5 +1,5 @@
 /**
- * The Find dialog's pure parts (search.open): the query's terms as the daemon reads
+ * The Find dialog's pure parts (thread.goto --text): the query's terms as the daemon reads
  * them, the list's rows from a search's answer, moving the selection, matching a whole
  * message again for the preview, and the query the thread's find bar takes over.
  */

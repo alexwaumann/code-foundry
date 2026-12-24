@@ -10,7 +10,7 @@ thread or terminal view. The page does it with the page operations "thread.open"
 "terminal.open", from a click, with the id its backend put in the model:
 
 ```js
-helper.onclick = () => cfView.invoke("thread.open", { id: model.helperThread })
+helper.onclick = () => cfView.invoke("thread.open", { thread: model.helperThread })
 shell.onclick = () => cfView.invoke("terminal.open", { terminal: model.shellTerminal })
 ```
 

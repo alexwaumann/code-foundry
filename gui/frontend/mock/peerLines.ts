@@ -64,7 +64,7 @@ export function sentNote(to: { id: string; name: string }, wanted: boolean, repl
 
 /** A thread send from a thread's Bash, and its note. */
 function send(s: PeerScript, to: { id: string; name: string }, wanted: boolean, text: string, at: Date, note: { id?: string; replyItemId?: string; repliedAt?: Date } = {}): void {
-  s.tool("Bash", { command: `code-foundry thread send --id ${to.id} --reply ${wanted ? "wanted" : "none"} "${text}"` }, { output: `sent to thread ${to.id}` }, { at, until: new Date(at.getTime() + 800) });
+  s.tool("Bash", { command: `code-foundry thread send --thread ${to.id} --reply ${wanted ? "wanted" : "none"} "${text}"` }, { output: `sent to thread ${to.id}` }, { at, until: new Date(at.getTime() + 800) });
   s.it(sentNote(to, wanted, note.replyItemId ?? "", note.repliedAt), { at: new Date(at.getTime() + 1000), ...(note.id ? { id: note.id } : {}) });
 }
 

@@ -11,38 +11,63 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 )
 
-// threadMove is thread.move: take a thread without a project into a project or a
-// workspace. The placement flags are thread.new's: new-worktree (a new branch, or
-// branch for an existing one, from base), new-worktree=false (the project's folder),
-// worktree (an existing checkout); none of them leaves it to threads.default_worktree.
-// No base-from-origin (the setting applies; the guide has no room). NoPalette: it needs
-// a place; the GUI opens a picker.
-func threadMove(r *Registry, b ThreadBackend, idArg ArgSpec) Command {
+// threadMove is thread.move: take a thread without a project into a project or a workspace,
+// or move a thread with one to another of its checkouts; which of
+// the two is the thread's own state. The placement flags of the first are thread.new's:
+// new-worktree (a new branch, or branch for an existing one, from base), new-worktree=false
+// (the project's folder), worktree (an existing checkout); none of them leaves it to
+// threads.default_worktree. No base-from-origin (the setting applies; the guide has no room).
+// With pick the window opens the picker that fits the thread (the palette's
+// Move Thread… and Run Thread In…).
+func threadMove(r *Registry, b ThreadBackend, e Emitter) Command {
 	return Command{
-		Name:        "thread.move",
-		JSON:        threadRecord,
-		NoPalette:   true,
-		Title:       "Move Thread to Project…",
-		Description: "Move a thread without a project into a project or workspace, placed as thread new places one; it is renamed from its conversation.",
-		Category:    "Thread",
+		Name:  "thread.move",
+		JSON:  threadRecord,
+		Title: "Move Thread to Project…",
+		Description: "Move a thread without a project into a project or workspace, placed as thread new places one; it is renamed from its conversation. " +
+			"A thread with a project moves to another of its checkouts (worktree list) once it is idle at its prompt (at once when Claude is not running).",
+		Category:     "Thread",
+		NoPalette:    true,
+		NoKeybinding: true,
+		Rows: []Row{{Args: map[string]string{"pick": "true"}, Title: "Move Thread to a Project or Workspace…",
+			DynamicTitle: func(c Context) string {
+				if c.ActiveProjectID != "" || c.ActiveWorkspaceID != "" {
+					return "Run Thread In…"
+				}
+				return ""
+			},
+			When: func(c Context) bool { return canOpenMove(c) || runElsewhere(b)(c) }}},
 		Args: []ArgSpec{
-			idArg,
-			{Name: "to", Type: String, Positional: true, Description: "Project or workspace"},
-			{Name: "project", Type: String, Description: "With workspace: where it runs (workspace: its folder)"},
-			{Name: "workspace", Type: String, Description: "Workspace id or name"},
-			{Name: "worktree", Type: Path, Description: "An existing checkout to run in"},
+			{Name: "project", Type: String, Positional: true, Description: "Project or workspace; for a thread with a project, one of its projects (id or name)"},
+			threadArg(),
+			{Name: "pick", Type: Bool, Description: "Open the window's picker for the thread instead: where it works, then Move"},
+			{Name: "workspace", Type: String, Description: "Workspace id or name (a thread without a project); project is then where it runs (workspace: its folder)"},
+			{Name: "worktree", Type: Path, Description: "An existing checkout to run in; for a thread with a project, one of its checkout paths"},
 			{Name: "new-worktree", Type: Bool, Description: "New worktree, branch named from the conversation; =false: the project's folder (default: threads.default_worktree)"},
 			{Name: "base", Type: String, Description: "As thread new's"},
 			{Name: "branch", Type: String, Description: "As thread new's"},
 		},
 		When: hasThread,
-		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
+		Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
+			id := a.String("thread")
+			s, err := b.Get(ctx, id, false)
+			if err != nil {
+				return Result{}, err
+			}
+			if a.Bool("pick") {
+				res := EmitTo(e, showViewIntent(ViewThreadMove, map[string]string{"thread": id})).CLIResult(uctx)
+				res.JSON = publicrecord.Thread(s)
+				return res, nil
+			}
+			if s.GetProjectId() != "" || s.GetWorkspaceId() != "" {
+				return runIn(ctx, b, a)
+			}
 			req, err := r.moveRequest(ctx, a)
 			if err != nil {
 				return Result{}, err
 			}
 			res, err := b.Move(ctx, req)
-			if to := strings.TrimSpace(a.String("to")); err != nil && connect.CodeOf(err) == connect.CodeNotFound &&
+			if to := strings.TrimSpace(a.String("project")); err != nil && connect.CodeOf(err) == connect.CodeNotFound &&
 				req.WorkspaceID == "" && to != "" && !strings.Contains(err.Error(), "thread") {
 				// No project answers to it: a workspace (the daemon resolves workspace names).
 				req.ProjectID, req.WorkspaceID = "", to
@@ -58,14 +83,13 @@ func threadMove(r *Registry, b ThreadBackend, idArg ArgSpec) Command {
 	}
 }
 
-// moveRequest is thread.move's request: to is the project (Run tries it as a workspace
-// when no project answers to it), or with workspace the primary.
+// moveRequest is thread.move's request for a thread without a project: project is the
+// project (Run tries it as a workspace when no project answers to it), or with workspace the
+// primary.
 func (r *Registry) moveRequest(ctx context.Context, a Args) (MoveThreadParams, error) {
-	req := MoveThreadParams{ID: a.String("id"), ProjectID: a.String("project"), WorkspaceID: a.String("workspace"), WorktreePath: a.Path("worktree")}
-	if to := strings.TrimSpace(a.String("to")); to != "" {
+	req := MoveThreadParams{ID: a.String("thread"), WorkspaceID: a.String("workspace"), WorktreePath: a.Path("worktree")}
+	if to := strings.TrimSpace(a.String("project")); to != "" {
 		switch {
-		case req.ProjectID != "":
-			return MoveThreadParams{}, InvalidArg("project", "give the project once: as the positional place or as project")
 		case req.WorkspaceID != "":
 			req.ProjectID = to // the workspace's primary
 		default:
@@ -73,7 +97,7 @@ func (r *Registry) moveRequest(ctx context.Context, a Args) (MoveThreadParams, e
 			// project the daemon does not know is tried as a workspace (Run).
 			req.ProjectID = to
 			if res := r.refResolver(ProjectID); res != nil {
-				id, err := res(ctx, "to", to)
+				id, err := res(ctx, "project", to)
 				if err != nil {
 					return MoveThreadParams{}, err
 				}
@@ -82,7 +106,7 @@ func (r *Registry) moveRequest(ctx context.Context, a Args) (MoveThreadParams, e
 		}
 	}
 	if req.ProjectID == "" && req.WorkspaceID == "" && req.WorktreePath == "" {
-		return MoveThreadParams{}, InvalidArg("to", "name the project or workspace to move the thread to")
+		return MoveThreadParams{}, InvalidArg("project", "name the project or workspace to move the thread to")
 	}
 	switch {
 	case a.Bool("new-worktree"):

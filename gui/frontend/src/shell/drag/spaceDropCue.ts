@@ -18,12 +18,12 @@ export function clearSpaceDropCue(): void {
 /** afterRev also returns on timeout. Confirm the actual destination, including
  * every member of a group, before acknowledging a background move. */
 export function landed(s: LayoutState, command: SpaceCommand, rev: number): boolean {
-  const { space, tab, pane, id, ids } = command.args;
+  const { space, tab, pane, thread } = command.args;
   if (!space || !s.spaces[space] || !rev || s.rev < rev) return false;
   if (command.name === "tab.move" && tab) return s.panes[s.tabs[tab]?.paneId ?? ""]?.spaceId === space;
   if (command.name === "pane.move" && pane) return s.panes[pane]?.spaceId === space;
   if (command.name !== "thread.space.move") return false;
-  return (ids ?? id ?? "").split(",").every((t) => !!t && spaceOfThread(s, t) === space);
+  return (thread ?? "").split(",").every((t) => !!t && spaceOfThread(s, t) === space);
 }
 
 /** Drag state ends on release. This cue outlives it until the command

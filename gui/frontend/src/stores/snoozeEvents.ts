@@ -1,6 +1,6 @@
 /**
  * Snoozing a thread until an event: reading what the thread can wait on
- * (thread.snooze.events), snoozing until one (thread.snooze --until-pr / --until-plugin),
+ * (thread.snooze.events), snoozing until one (thread.snooze --repo --number / --plugin),
  * and which thread's More events picker is open. No user action of its own: every pick is
  * thread.snooze.
  */

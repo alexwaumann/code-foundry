@@ -93,7 +93,7 @@ func noProjectAlone(a Args) error {
 	return nil
 }
 
-// createdMessage is the first part of what thread.new and thread.new-like say about the
+// createdMessage is the first part of what thread.new says, also with like, about the
 // thread req made (res): where it runs, its projects, workspace and mode, and what the
 // placement did with the primary. Project ids are named through name.
 func createdMessage(req CreateThreadParams, res *CreateThreadResult, name func(string) string) string {
@@ -137,9 +137,9 @@ func threadLabel(s *v1.Thread) string {
 	return s.GetId()
 }
 
-// RegisterThreadLifecycle registers thread.new, thread.focus, thread.rename, thread.regenerate-name,
-// thread.fork, thread.remove, thread.run-in, thread.pin, thread.archive,
-// thread.snooze, thread.unsnooze, and the metadata, flags and restart commands. There is no close or reconnect: a message starts a stopped thread and
+// RegisterThreadLifecycle registers thread.new, thread.rename, thread.fork, thread.remove,
+// thread.move, thread.pin, thread.archive, thread.snooze, and the metadata, flags and restart
+// commands. There is no close or reconnect: a message starts a stopped thread and
 // the daemon stops idle ones.
 func RegisterThreadLifecycle(r *Registry, b ThreadBackend, e Emitter, opts ...ThreadLifecycleOption) error {
 	var o threadLifecycleOptions
@@ -157,6 +157,9 @@ func RegisterThreadLifecycle(r *Registry, b ThreadBackend, e Emitter, opts ...Th
 				"With no-project it belongs to no project and runs in your home directory.",
 			Category:    "Thread",
 			Keybindings: []string{"cmd+n"},
+			// The thread menu's New thread on this branch: the window
+			// shows the composer filled in from the thread.
+			Rows: []Row{{Args: map[string]string{"like": activeWord}, Title: "New thread on this branch", NoKeybinding: true, When: canNewLike}},
 			Args: []ArgSpec{
 				{Name: "project", Type: String, Context: ContextProject, Description: "Project id or name it runs in (with projects or like: one of them)"},
 				{Name: "worktree", Type: Path, Context: ContextWorktree, Description: "Worktree path (with workspace: a member worktree)"},
@@ -192,19 +195,31 @@ func RegisterThreadLifecycle(r *Registry, b ThreadBackend, e Emitter, opts ...Th
 					"in the last 24 hours prints the thread made then and starts nothing (--json: reused is true)"},
 				composeArg,
 			},
-			When: canStartThread,
+			// Also where New thread on this branch is offered: a thread in its workspace's folder.
+			When: func(c Context) bool { return canStartThread(c) || canNewLike(c) },
 			Run: func(ctx context.Context, c Context, a Args) (Result, error) {
 				ws, projects := a.String("workspace"), projectRefs(a.String("projects"))
+				project, worktree := a.String("project"), a.Path("worktree")
+				if a.String("like") != "" {
+					// like copies the thread's placement: the window's project or worktree, which
+					// the context gives, is not a choice of another primary.
+					if !a.Given("project") {
+						project = ""
+					}
+					if !a.Given("worktree") {
+						worktree = ""
+					}
+				}
 				unplaced := false
 				if a.Bool("no-project") {
 					if err := noProjectAlone(a); err != nil {
 						return Result{}, err
 					}
-				} else if a.String("project") == "" && a.Path("worktree") == "" && ws == "" && len(projects) == 0 && a.String("like") == "" {
+				} else if project == "" && worktree == "" && ws == "" && len(projects) == 0 && a.String("like") == "" {
 					unplaced = true
 				}
 				req := CreateThreadParams{
-					ProjectID: a.String("project"), WorktreePath: a.Path("worktree"), Model: a.String("model"),
+					ProjectID: project, WorktreePath: worktree, Model: a.String("model"),
 					Effort: a.String("effort"), Name: a.String("name"), InitialPrompt: a.String("prompt"),
 					ComposerPrompt: a.String("composer-prompt"), PermissionMode: threadPermissionModes[a.String("permission")],
 					WorkspaceID: ws, NoProject: a.Bool("no-project"),
@@ -302,67 +317,35 @@ func RegisterThreadLifecycle(r *Registry, b ThreadBackend, e Emitter, opts ...Th
 				return Result{Message: msg, JSON: ThreadCreated{Thread: publicrecord.Thread(s)}, Warnings: warnings}, nil
 			},
 		},
-		threadNewLike(r, b, e, o),
-		Command{
-			Name:         "thread.focus",
-			JSON:         reflect.TypeFor[EmitResult](),
-			NoPalette:    true,
-			Title:        "Focus Thread",
-			Description:  "Show a thread in every connected window: the shell window switches to the thread's space and focuses its tab, opening it when it is closed (thread.open --focus).",
-			Category:     "Thread",
-			NoKeybinding: true,
-			Args:         []ArgSpec{idArg},
-			When:         hasThread,
-			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-				if err := r.known(ctx, ThreadID, a.String("id")); err != nil {
-					return Result{}, err
-				}
-				archived := false
-				if res, err := b.Get(ctx, a.String("id"), false); err == nil {
-					archived = res.GetArchivedAt() != nil
-				}
-				tab, err := o.focusThreadTab(ctx, a.String("id"), archived)
-				if err != nil {
-					return Result{}, err
-				}
-				// Explicit: asked for, so the window selects even a child hidden from the
-				// sidebar.
-				sent := EmitTo(e, &v1.UiIntent{Intent: &v1.UiIntent_FocusThread_{FocusThread: &v1.UiIntent_FocusThread{ThreadId: a.String("id"), Explicit: true}}})
-				res := sent.Result()
-				if tab != "" {
-					res.Message = tab + sent.windows()
-				}
-				return res, nil
-			},
-		},
 		Command{
 			Name:        "thread.rename",
-			JSON:        NoJSON,
+			JSON:        threadRecord,
 			Title:       "Rename Thread",
-			Description: "Set the thread's name. Turns off automatic naming.",
+			Description: "Set the thread's name, which turns off automatic naming; or with auto name it again by its overall task, from its first message and latest turns.",
 			Category:    "Thread",
 			// cmd+r is tab.rename since the shell: on a thread's tab it renames the thread here.
-			Args: []ArgSpec{idArg, {Name: "name", Type: String, Required: true, Positional: true, Description: "New name"}},
+			// Regenerate Thread Name.
+			Rows: []Row{{Args: map[string]string{"auto": "true"}, Title: "Regenerate Thread Name"}},
+			Ask:  []string{"name"},
+			Args: []ArgSpec{
+				{Name: "name", Type: String, Positional: true, Description: "New name"},
+				threadArg(),
+				{Name: "auto", Type: Bool, Description: "Name it again by its overall task instead"},
+			},
 			When: hasThread,
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-				res, err := b.Rename(ctx, a.String("id"), a.String("name"))
-				if err != nil {
-					return Result{}, err
+				var res *v1.Thread
+				var err error
+				switch name := a.String("name"); {
+				case a.Bool("auto") && name != "":
+					return Result{}, InvalidArg("auto", "give a name or auto, not both")
+				case a.Bool("auto"):
+					res, err = b.RegenerateName(ctx, a.String("thread"))
+				case name == "":
+					return Result{}, InvalidArg("name", "give the thread's new name, or auto to name it again by its task")
+				default:
+					res, err = b.Rename(ctx, a.String("thread"), name)
 				}
-				return Result{Message: "renamed thread " + threadLabel(res)}, nil
-			},
-		},
-		Command{
-			Name:        "thread.regenerate-name",
-			JSON:        threadRecord,
-			NoIndex:     true,
-			Title:       "Regenerate Thread Name",
-			Description: "Name the thread again by its overall task, from its first message and latest turns.",
-			Category:    "Thread",
-			Args:        []ArgSpec{idArg},
-			When:        hasThread,
-			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-				res, err := b.RegenerateName(ctx, a.String("id"))
 				if err != nil {
 					return Result{}, err
 				}
@@ -375,19 +358,19 @@ func RegisterThreadLifecycle(r *Registry, b ThreadBackend, e Emitter, opts ...Th
 			Title:       "Fork Thread",
 			Description: "Start a new thread that continues this thread's conversation, all of it or, with at, up to and including one finished turn. The fork works in this thread's checkouts as they are now: files are never rewound to that turn.",
 			Category:    "Thread",
-			Args: []ArgSpec{idArg, {Name: "name", Type: String, Description: "Name for the fork"}, {
+			Args: []ArgSpec{threadArg(), {Name: "name", Type: String, Description: "Name for the fork"}, {
 				Name: "at", Type: String,
 				Description: "A finished turn to fork from: its turn end's item id, or its #ordinal (a \"turn end\" line of thread read). " +
 					"The fork's conversation and timeline end with that turn; later turns, and items placed after it, are left out (default: the whole conversation)",
 			}, createdFocusArg},
 			When: hasThread,
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-				s, err := b.Fork(ctx, a.String("id"), a.String("name"), a.String("at"))
+				s, err := b.Fork(ctx, a.String("thread"), a.String("name"), a.String("at"))
 				if err != nil {
 					return Result{}, err
 				}
 				focusCreated(e, a, s)
-				return Result{Message: "forked " + a.String("id") + " into " + threadLabel(s), JSON: publicrecord.Thread(s)}, nil
+				return Result{Message: "forked " + a.String("thread") + " into " + threadLabel(s), JSON: publicrecord.Thread(s)}, nil
 			},
 		},
 		Command{
@@ -396,13 +379,13 @@ func RegisterThreadLifecycle(r *Registry, b ThreadBackend, e Emitter, opts ...Th
 			Title:        "Remove Thread",
 			Description:  "Forget a thread, stopping Claude first if it runs.",
 			Category:     "Thread",
-			Args:         []ArgSpec{positional(optionalID(idArg)), threadIDsArg, nextThreadArg},
+			Args:         []ArgSpec{threadsArg(), nextThreadArg},
 			When:         hasThreadOrCLI,
-			Confirm:      "Remove thread {id}? " + removeOneWhat,
+			Confirm:      "Remove thread {thread}? " + removeOneWhat,
 			ConfirmLabel: "Remove",
-			// Without a thread Run says what is missing; with ids the message counts them.
+			// Without a thread Run says what is missing; given several the message counts them.
 			ConfirmIf: func(_ context.Context, c Context, a Args) bool {
-				_, err := targetThreads(a)
+				_, err := targetThreads(c, a)
 				return err == nil && notSelf(c, a, "removing") == nil
 			},
 			DynamicConfirm: func(ctx context.Context, _ Context, a Args) string { return removeConfirm(ctx, b, o.deletedWith, a) },
@@ -410,13 +393,13 @@ func RegisterThreadLifecycle(r *Registry, b ThreadBackend, e Emitter, opts ...Th
 				if err := notSelf(c, a, "removing"); err != nil {
 					return Result{}, err
 				}
-				ids, err := targetThreads(a)
+				ids, err := targetThreads(c, a)
 				if err != nil {
 					return Result{}, err
 				}
 				// The thread the window shows next (commands_thread_next.go).
 				b := withNext(b, o.layout, c, a.String("next"))
-				if a.Has("ids") {
+				if len(ids) > 1 {
 					if a.String("next") != "" {
 						ids = focusedLast(o.layout, ids)
 					}
@@ -429,35 +412,33 @@ func RegisterThreadLifecycle(r *Registry, b ThreadBackend, e Emitter, opts ...Th
 				return Result{Message: "removed thread " + id, JSON: oneThread(id)}, nil
 			},
 		},
-		threadRunIn(b, idArg),
-		threadMove(r, b, idArg),
-		threadMoveOpen(e, idArg),
+		threadMove(r, b, e),
 		worktreeList(r),
 		threadPrompts(r, b),
 		threadSearch(r, b),
-		threadPin(b, idArg),
-		threadArchive(b, idArg, o.layout),
-		threadSnooze(b, idArg, o.layout),
-		threadSnoozeDefault(b, idArg),
-		threadUnsnooze(b, idArg),
+		threadPin(b),
+		threadArchive(b, o.layout),
+		threadSnooze(b, o.layout),
 		threadSnoozeEvents(r, b, idArg),
-		threadUnread(b, idArg),
+		threadUnread(b),
 		threadGet(r, b, idArg),
-		threadLabelCmd(b, idArg),
-		threadReportCmd(b, idArg),
-		threadAskCmd(b, idArg),
+		threadReportCmd(b),
+		threadAskCmd(b),
 		threadPassUpCmd(b),
-		threadBudgetCmd(b, idArg),
-		threadRestartCmd(b, idArg),
-		threadSetupRetry(b, idArg),
-		threadSetupCancel(b, idArg),
-		threadSetupDiscard(b, idArg),
-		threadShellStopCmd(b, idArg),
-		threadStopWaitingCmd(b, idArg),
-		threadWorkspaceCmd(b, idArg),
-		threadProjectAdd(b, idArg),
-		threadProjectRemove(b, idArg),
+		threadRestartCmd(b),
+		threadSetupDiscard(b),
+		threadShellStopCmd(b),
+		threadProjectAdd(b),
+		threadProjectRemove(b),
 		threadPRLink(b),
-		threadReseedCmd(b, idArg),
 	)...)
+}
+
+// canNewLike is when the window offers New thread on this branch (thread.new --like active):
+// a thread with a project or a workspace, the rule the GUI's menus
+// apply too (gui/frontend/src/lib/threadRow.ts canNewLike): a thread without a project has no
+// branch to start on. thread.new --like still copies one from the CLI (a thread in the same home
+// directory).
+func canNewLike(c Context) bool {
+	return hasThread(c) && (c.ActiveView == "" || c.ActiveProjectID != "" || c.ActiveWorkspaceID != "")
 }

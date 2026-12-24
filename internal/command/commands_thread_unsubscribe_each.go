@@ -21,6 +21,8 @@ import (
 type UnsubscribeResult struct {
 	Removed []pageapi.ThreadSubscription `json:"removed"`
 	Failed  []SubscriptionFailure        `json:"failed" doc:"Only when several ids were given: those that could not be removed."`
+	// With all, the thread is in removed's subscriptions.
+	StoppedShells []pageapi.BackgroundShell `json:"stoppedShells" doc:"With shells: the background shells it is stopping."`
 }
 
 // SubscriptionFailure is one id thread.unsubscribe could not remove.
@@ -56,7 +58,7 @@ func unsubscribeEach(ctx context.Context, b SubscriptionBackend, ids []string) (
 		}
 		return Result{}, connect.NewError(connect.CodeNotFound, fmt.Errorf("no %s %s; removed none", noun, strings.Join(missing, ", ")))
 	}
-	out := UnsubscribeResult{Removed: []pageapi.ThreadSubscription{}, Failed: []SubscriptionFailure{}}
+	out := UnsubscribeResult{Removed: []pageapi.ThreadSubscription{}, Failed: []SubscriptionFailure{}, StoppedShells: []pageapi.BackgroundShell{}}
 	var lines []string
 	for _, id := range ids {
 		res, err := b.Unsubscribe(ctx, UnsubscribeThreadParams{SubscriptionID: id})

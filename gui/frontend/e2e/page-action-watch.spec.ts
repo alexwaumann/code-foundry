@@ -49,7 +49,7 @@ const FILE = `<!doctype html><script src="/cf/v1/bridge.js"></script><script src
   import { createRoot } from "react-dom/client";
   await cf.ready;
   const watch = cf.watch, rows = () => [];
-  ${component(`cf.invoke("thread.rename", { id: "s-1", name })`)}
+  ${component(`cf.invoke("thread.rename", { thread: "s-1", name })`)}
 </script>`;
 
 /** Thread s-1's tab, and the page's shown beside it in one pane. */

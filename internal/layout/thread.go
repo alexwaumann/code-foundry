@@ -74,20 +74,22 @@ func init() {
 // (Result.Collapsed). Under Tabs, Beside opens in a new pane on the right of that pane and
 // Parent is not read.
 type OpenThread struct {
-	Thread   string  `json:"thread"`
-	Pane     string  `json:"pane,omitempty"`
-	Index    *int    `json:"index,omitempty"`
-	Edge     Edge    `json:"edge,omitempty"`
-	Compose  string  `json:"compose,omitempty"`
-	Archived bool    `json:"archived,omitempty"`
-	Snoozed  bool    `json:"snoozed,omitempty"`
-	Child    bool    `json:"child,omitempty"`
-	Preview  bool    `json:"preview,omitempty"`
-	Beside   string  `json:"beside,omitempty"`
-	Parent   string  `json:"parent,omitempty"`
-	Focus    bool    `json:"focus,omitempty"`
-	W        float64 `json:"w,omitempty"`
-	H        float64 `json:"h,omitempty"`
+	Thread   string `json:"thread"`
+	Pane     string `json:"pane,omitempty"`
+	Index    *int   `json:"index,omitempty"`
+	Edge     Edge   `json:"edge,omitempty"`
+	Compose  string `json:"compose,omitempty"`
+	Archived bool   `json:"archived,omitempty"`
+	Snoozed  bool   `json:"snoozed,omitempty"`
+	Child    bool   `json:"child,omitempty"`
+	Preview  bool   `json:"preview,omitempty"`
+	Beside   string `json:"beside,omitempty"`
+	Parent   string `json:"parent,omitempty"`
+	Focus    bool   `json:"focus,omitempty"`
+	// Size is the share of the room a new pane takes (0: the default).
+	Size float64 `json:"size,omitempty"`
+	W    float64 `json:"w,omitempty"`
+	H    float64 `json:"h,omitempty"`
 }
 
 // OpName implements Op.
@@ -250,9 +252,9 @@ func (o *OpenThread) apply(t *tx) (Result, error) {
 		np := &Node{T: NodePane, ID: t.newID("p-"), Tabs: []*Tab{tb}, Active: tb.ID}
 		var err error
 		if o.Pane != "" {
-			err = insertBeside(sp, pane.ID, o.Edge, np, 0, t.newID("s-"))
+			err = insertBeside(sp, pane.ID, o.Edge, np, o.Size, t.newID("s-"))
 		} else {
-			err = toOuter(t, sp, np, o.Edge, 0, w, h)
+			err = toOuter(t, sp, np, o.Edge, o.Size, w, h)
 		}
 		if err != nil {
 			return Result{}, err

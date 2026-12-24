@@ -44,13 +44,13 @@ var rules = []rule{
 	{file: orchFile, says: []string{"--reply wanted", "--reply none", `reference/messages\.md`}},
 	{file: messagesRef, says: []string{"--reply wanted", "--reply none", "do not poll",
 		`does not\s+confirm or report back`, "answer once", `thread ask`, "archived or removed"}},
-	{file: wakesFile, says: []string{`thread send --id <child> --reply wanted`, `--reply none`}},
+	{file: wakesFile, says: []string{`thread send --thread <child> --reply wanted`, `--reply none`}},
 	// Leads answered product questions only the user could answer. A worker's permission prompt
 	// that its lead could not answer held the worker for good, and nothing told the user.
 	{file: orchFile, says: []string{"thread pass-up", `reference/wakes\.md`}},
 	{file: wakesFile, says: []string{`A worker's question is yours to answer\. Answer it when you know the answer or can infer\s+what the user wants\. Pass it up \(code-foundry thread pass-up <worker>\) only for a product\s+decision you are genuinely unsure of; then keep working\. A permission prompt: approve or deny\s+it yourself; if your answer is refused, or the call is not yours to make, pass it up`,
 		`A prompt you end your turn without answering, the app\s+passes up for you`}},
-	{file: emberFile, says: []string{`thread send --id <worker> --reply wanted`}},
+	{file: emberFile, says: []string{`thread send --thread <worker> --reply wanted`}},
 	// Prompts that loaded no skill, and threads that acted like a terminal assistant.
 	{file: entryFile, description: true,
 		says: []string{"version", "model", "effort", "usage", "cost", "worktree", "file", "diff", "html", "chart", "theme", "preference", "remember", `\bprs?\b`}},
@@ -81,16 +81,16 @@ var rules = []rule{
 		"same JSON", `data list <resource> --paths`, "5 seconds", "once per file"}},
 	// Pages of `--yes` lines to copy, and an API key left in localStorage (in
 	// trial page tasks): the page's own thread, its confirmations, its bulk actions, a password field.
-	{file: pagesFile, says: []string{`promise\.all`, "on change, not input", "never pass force", `\{yes: true\}`, `id: cf\.thread\?\.id`, `"created-by": ""`, "password field"}},
+	{file: pagesFile, says: []string{`promise\.all`, "on change, not input", "never pass force", `\{yes: true\}`, `thread: cf\.thread\?\.id`, `"created-by": ""`, "password field"}},
 	// localStorage does not outlive the app.
 	{file: pagesFile, says: []string{`cf\.storage\(`, `localstorage.{0,40}cleared`}},
 	// A model told the user to paste a key into the file by hand.
 	{file: entryFile, says: []string{`never ask for it in chat`, `file\.open.{0,60}--edit`}},
 	{file: helpFile, says: []string{`file\.open --edit`}},
 	// Unthemed pages in the repo, and hand-posted cf:resize.
-	{file: entryFile, says: []string{"code-foundry-pages skill first", `artifact\.attach`, `/cf/v1/theme\.css`, `/cf/v1/bridge\.js`, `view\.visual`}},
-	{file: helpFile, says: []string{"code-foundry-pages skill", `artifact\.attach`, `/cf/v1/theme\.css`, `/cf/v1/bridge\.js`, `view\.visual`}},
-	{file: pagesFile, says: []string{`/cf/v1/theme\.css`, `/cf/v1/bridge\.js`, `view\.visual`}},
+	{file: entryFile, says: []string{"code-foundry-pages skill first", `artifact\.attach`, `/cf/v1/theme\.css`, `/cf/v1/bridge\.js`, `thread\.visual\.add`}},
+	{file: helpFile, says: []string{"code-foundry-pages skill", `artifact\.attach`, `/cf/v1/theme\.css`, `/cf/v1/bridge\.js`, `thread\.visual\.add`}},
+	{file: pagesFile, says: []string{`/cf/v1/theme\.css`, `/cf/v1/bridge\.js`, `thread\.visual\.add`}},
 	// What an artifact is, and that nobody has to link one.
 	{file: entryFile, says: []string{`links itself`, `artifact\.list`}},
 	{file: pagesFile, says: []string{`linked to every thread that attaches, edits or opens it`, `artifact\.list`, `a copy would be a second artifact`}},
@@ -165,7 +165,7 @@ var rules = []rule{
 	// Steering a worker, its questions, the task loop.
 	{file: emberFile, says: []string{
 		"ember task add", "ember task start", "--notify", "--labels ember,<task id>", "never pass --model", "cf-task://", `reference/leads\.md`,
-		"ember memory add", "ember task list", "skill tool", "never progress", "thread send --id <worker>", "thread respond --id <worker>"}},
+		"ember memory add", "ember task list", "skill tool", "never progress", "thread send --thread <worker>", "thread respond --thread <worker>"}},
 	// Ember ran whole investigations itself: a question about code is a research task.
 	{file: emberFile, says: []string{"never answer it yourself", "research task", `--new-worktree=false`, "touches nothing", "its findings", `no --branch`}},
 	// Only a turn's last text shows, and edits only on an explicit ask.

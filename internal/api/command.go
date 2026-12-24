@@ -320,9 +320,11 @@ func commandToProto(c command.Listed) *v1.Command {
 		}
 	}
 	var rows []*v1.CommandRow
+	var ask []string
 	for i, r := range c.Calls {
 		if i == 0 {
-			continue // the command itself
+			ask = r.Ask // the command itself
+			continue
 		}
 		rows = append(rows, &v1.CommandRow{
 			Call: r.Call, Args: r.Args, Title: r.Title, Description: r.Description, Category: r.Category,
@@ -343,5 +345,6 @@ func commandToProto(c command.Listed) *v1.Command {
 		NoIndex:              c.NoIndex,
 		Internal:             c.Internal != command.Public,
 		Rows:                 rows,
+		Ask:                  ask,
 	}
 }

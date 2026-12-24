@@ -61,7 +61,7 @@ res, err := h.Invoke(ctx, pluginsdk.InvokeParams{
   available here. `pluginsdk.ErrorCode(err)` reads it.
 
 Useful commands: `thread.send` (a message into a thread: `"Send failure to Claude"`; with a
-context thread and an `id` of another thread it is that thread's message and needs `reply`:
+context thread and another `thread` it is that thread's message and needs `reply`:
 `wanted` or `none`),
 `pr.get` (a pull request with the checks of one commit, `--json` the shape of the read "pr.get":
 `pullRequest`, and `commit` with `sha`, `current` and `checks: {state, total, passed, failed,

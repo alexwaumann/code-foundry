@@ -7,7 +7,7 @@ import { unsnoozeThread } from "@/stores/threadActions";
 /**
  * The snooze segment's menu (ComposerRow), opened upward: its first line says the whole state
  * ("Snoozed until Mon 9:00 AM"), then Dismiss snooze (a snoozed or saved thread: the title menu's
- * Unsnooze) or Clear (a woken one), thread.unsnooze both, then the
+ * Unsnooze) or Clear (a woken one), thread.snooze --snoozed=false both, then the
  * snooze menu every other surface has (components/snooze/SnoozeMenu.tsx). A snoozed thread
  * stays open when its time changes, so no toast; a woken one snoozed again closes its tab
  * (stores/archiveCleanup.ts), so that toasts as the title menu's does.

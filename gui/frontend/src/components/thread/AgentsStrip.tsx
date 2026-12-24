@@ -27,7 +27,7 @@ export function AgentsStrip({ threadId }: { threadId: string }) {
 
 /**
  * One running background run in the strip: its name, a link (dotted underline on hover)
- * that opens it in the read-only subagent view (thread.agent.open), then " · activity".
+ * that opens it in the read-only subagent view (thread.open --agent), then " · activity".
  * The name is plain text where the command is not listed.
  */
 function StripRun({ threadId, id, first }: { threadId: string; id: string; first: boolean }) {

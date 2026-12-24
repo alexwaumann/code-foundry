@@ -693,7 +693,7 @@ export function movedMessage(s: Thread, res: CreateFacts, name: (id: string) => 
 /** setChangeNote. */
 export function setChangeNote(before: string, s: Thread): string {
   let msg = "";
-  if (before && !s.workspaceId) msg = `; it no longer follows workspace ${before} (thread workspace saves the set as one)`;
+  if (before && !s.workspaceId) msg = `; it no longer follows workspace ${before} (thread edit --workspace has it follow one again)`;
   if (s.state === ThreadState.CONNECTED) msg += "; Claude restarts for it once idle, resuming the conversation";
   return msg;
 }

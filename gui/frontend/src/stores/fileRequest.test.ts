@@ -96,7 +96,7 @@ afterEach(async () => {
   await layoutSettled();
 });
 
-describe("a request as the daemon writes it (view.open.file --edit)", () => {
+describe("a request as the daemon writes it (file.open --edit)", () => {
   // The daemon's open_surface: the tab linked to the thread, the request whole in its params
   // (internal/command fileAskParams), the asker another thread than the tab's.
   it("the tab reads the asker and id from its params, and Save and tell answers that asker", async () => {
@@ -114,7 +114,7 @@ describe("a request as the daemon writes it (view.open.file --edit)", () => {
     noteDraft(KEY, SECRET);
     api.write.mockResolvedValue(written());
     await expect(saveAndTell(KEY)).resolves.toBe("saved");
-    expect(sentArgs()).toEqual([{ id: "s-2", text: "I saved .env. Continue without reading its values." }]);
+    expect(sentArgs()).toEqual([{ thread: "s-2", text: "I saved .env. Continue without reading its values." }]);
     // The request is over: every param the daemon wrote for it goes, focus with them.
     const after = (await tab()).params;
     for (const k of ["edit", "asker", "askId", "note", "focus"]) expect(after[k]).toBeUndefined();
@@ -128,7 +128,7 @@ describe("Save and tell", () => {
     api.write.mockResolvedValue(written());
     await expect(saveAndTell(KEY)).resolves.toBe("saved");
     expect(calls).toEqual(["write", "send thread.send"]);
-    expect(sentArgs()).toEqual([{ id: "s-1", text: "I saved .env. Continue without reading its values." }]);
+    expect(sentArgs()).toEqual([{ thread: "s-1", text: "I saved .env. Continue without reading its values." }]);
     expect((await tab()).params.asker).toBeUndefined();
     expect((await tab()).params.note).toBeUndefined();
     expect((await tab()).params.edit).toBeUndefined();

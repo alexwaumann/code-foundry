@@ -1290,7 +1290,7 @@ func (x *UiIntent_InvokeCommand) GetCaller() string {
 }
 
 // ShowAgentRun selects a thread and shows one of its own subagent runs (spawn depth 1)
-// read-only in the content pane, its prompt, work and report (thread.agent.open). The
+// read-only in the content pane, its prompt, work and report (thread.open --agent). The
 // thread stays the selection. A run the window does not know (or a deeper one) leaves
 // the thread showing.
 type UiIntent_ShowAgentRun struct {
@@ -1353,7 +1353,7 @@ type UiIntent_ShowView struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Name  string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
 	// What the view shows, for the names that take more than the name: an agent search
-	// (search.open), a full screen pane, the dictation hold's phase, the move picker's
+	// (thread.goto --text), a full screen pane, the dictation hold's phase, the move picker's
 	// thread. Each name's keys are documented with its name's constant in
 	// internal/command. Empty for every other name.
 	Params        map[string]string `protobuf:"bytes,3,rep,name=params,proto3" json:"params,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
@@ -1408,7 +1408,7 @@ func (x *UiIntent_ShowView) GetParams() map[string]string {
 type UiIntent_FocusThread struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	ThreadId string                 `protobuf:"bytes,1,opt,name=thread_id,json=threadId,proto3" json:"thread_id,omitempty"`
-	// Someone asked for this thread (thread.focus): the
+	// Someone asked for this thread (thread.open --focus): the
 	// window selects it even when it is a hidden child, which a non-explicit FocusThread
 	// (a thread-starting verb's) leaves alone so an agent's threads never take the view.
 	Explicit      bool `protobuf:"varint,2,opt,name=explicit,proto3" json:"explicit,omitempty"`

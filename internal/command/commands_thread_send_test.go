@@ -57,7 +57,7 @@ func TestThreadSendNextStep(t *testing.T) {
 			for _, s := range tt.subs {
 				fake.PutSubscription(s)
 			}
-			args := map[string]string{"id": "s1", "text": "go on"}
+			args := map[string]string{"thread": "s1", "text": "go on"}
 			if tt.reply != "" {
 				args["reply"] = tt.reply
 			}
@@ -83,25 +83,25 @@ func TestThreadSendReplyMark(t *testing.T) {
 		wantErr  string
 		wantCall string
 	}{
-		{name: "a thread without a mark", ctx: command.Context{Thread: "s-parent", ActiveThreadID: "s-parent"}, args: map[string]string{"id": "s1", "text": "hi"},
+		{name: "a thread without a mark", ctx: command.Context{Thread: "s-parent", ActiveThreadID: "s-parent"}, args: map[string]string{"thread": "s1", "text": "hi"},
 			wantErr: "--reply wanted when you need its answer"},
-		{name: "a thread, wanted", ctx: command.Context{Thread: "s-parent", ActiveThreadID: "s-parent"}, args: map[string]string{"id": "s1", "text": "hi", "reply": "wanted"},
+		{name: "a thread, wanted", ctx: command.Context{Thread: "s-parent", ActiveThreadID: "s-parent"}, args: map[string]string{"thread": "s1", "text": "hi", "reply": "wanted"},
 			wantCall: "Send s1 hi reply=wanted"},
-		{name: "a thread, none", ctx: command.Context{Thread: "s-parent", ActiveThreadID: "s-parent"}, args: map[string]string{"id": "s1", "text": "hi", "reply": "none"},
+		{name: "a thread, none", ctx: command.Context{Thread: "s-parent", ActiveThreadID: "s-parent"}, args: map[string]string{"thread": "s1", "text": "hi", "reply": "none"},
 			wantCall: "Send s1 hi reply=none"},
 		{name: "a thread, --wait is wanted", ctx: command.Context{Thread: "s-parent", ActiveThreadID: "s-parent"},
-			args: map[string]string{"id": "s1", "text": "hi", "wait": "true", "for": "1ms"}, wantCall: "Send s1 hi no-notify reply=wanted"},
+			args: map[string]string{"thread": "s1", "text": "hi", "wait": "true", "for": "1ms"}, wantCall: "Send s1 hi no-notify reply=wanted"},
 		{name: "--wait with none", ctx: command.Context{Thread: "s-parent", ActiveThreadID: "s-parent"},
-			args: map[string]string{"id": "s1", "text": "hi", "wait": "true", "reply": "none"}, wantErr: "--wait waits for its answer"},
-		{name: "an unknown mark", ctx: command.Context{Thread: "s-parent", ActiveThreadID: "s-parent"}, args: map[string]string{"id": "s1", "text": "hi", "reply": "maybe"},
+			args: map[string]string{"thread": "s1", "text": "hi", "wait": "true", "reply": "none"}, wantErr: "--wait waits for its answer"},
+		{name: "an unknown mark", ctx: command.Context{Thread: "s-parent", ActiveThreadID: "s-parent"}, args: map[string]string{"thread": "s1", "text": "hi", "reply": "maybe"},
 			wantErr: "maybe"},
-		{name: "the user's message needs none", args: map[string]string{"id": "s1", "text": "hi"}, wantCall: "Send s1 hi"},
+		{name: "the user's message needs none", args: map[string]string{"thread": "s1", "text": "hi"}, wantCall: "Send s1 hi"},
 		{name: "the app's message needs none", ctx: command.Context{ActiveThreadID: "s1", Window: true, ActiveView: "thread"}, args: map[string]string{"text": "hi"},
 			wantCall: "Send s1 hi"},
-		{name: "a thread to itself needs none", ctx: command.Context{Thread: "s1", ActiveThreadID: "s1"}, args: map[string]string{"id": "s1", "text": "hi"}, wantCall: "Send s1 hi"},
-		// With no --id the context default is the sender itself: refused, it meant another thread.
-		{name: "a thread with no --id", ctx: command.Context{Thread: "s1", ActiveThreadID: "s1"}, args: map[string]string{"text": "hi", "reply": "none"},
-			wantErr: "not sending to the thread this runs in (s1) without --id"},
+		{name: "a thread to itself needs none", ctx: command.Context{Thread: "s1", ActiveThreadID: "s1"}, args: map[string]string{"thread": "s1", "text": "hi"}, wantCall: "Send s1 hi"},
+		// With no --thread the context default is the sender itself: refused, it meant another thread.
+		{name: "a thread with no --thread", ctx: command.Context{Thread: "s1", ActiveThreadID: "s1"}, args: map[string]string{"text": "hi", "reply": "none"},
+			wantErr: "not sending to the thread this runs in (s1) without --thread"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -144,7 +144,7 @@ func TestThreadSendWaitSettlesAtPrompt(t *testing.T) {
 	}
 	done := make(chan answer, 1)
 	go func() {
-		res, err := reg.Invoke(ctx, command.Context{}, "thread.send", map[string]string{"id": "s1", "text": "remove x", "wait": "true", "for": "5s"})
+		res, err := reg.Invoke(ctx, command.Context{}, "thread.send", map[string]string{"thread": "s1", "text": "remove x", "wait": "true", "for": "5s"})
 		done <- answer{res, err}
 	}()
 	for _, step := range []func(){
@@ -164,7 +164,7 @@ func TestThreadSendWaitSettlesAtPrompt(t *testing.T) {
 	}
 	a := <-done
 	want := "thread s1 fix: needs attention (permission: Bash rm x)\n" +
-		`pending permission r1: Bash {"command":"rm x"}; answer with: code-foundry thread respond --id s1 --request r1 allow (or deny --message "why")`
+		`pending permission r1: Bash {"command":"rm x"}; answer with: code-foundry thread respond --thread s1 --request r1 allow (or deny --message "why")`
 	if a.err != nil || a.res.Message != want {
 		t.Fatalf("answer %q, %v; want %q", a.res.Message, a.err, want)
 	}

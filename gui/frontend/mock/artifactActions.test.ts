@@ -82,13 +82,13 @@ it("requires a trusted page and accepts just the public arguments", async () => 
   decide(false);
   await expect(run().next()).rejects.toMatchObject({ code: Code.PermissionDenied });
   decide(true);
-  for (const args of [{}, { id: "short" }, { id: "s-1", pinned: "false" }, { id: "s-1", ids: "s-2" }]) {
+  for (const args of [{}, { thread: "short" }, { thread: "s-1", pinned: "false" }, { thread: "s-1", id: "s-2" }, { thread: "s-1,s-2" }]) {
     await expect(run("thread.pin", args).next()).rejects.toMatchObject({ code: Code.InvalidArgument });
   }
   expect(invoke).not.toHaveBeenCalled();
-  const pin = run("thread.pin", { id: "s-1", pinned: false });
+  const pin = run("thread.pin", { thread: "s-1", pinned: false });
   expect((await pin.next()).value).toEqual({ result: { message: "private" } });
-  expect(invoke).toHaveBeenCalledWith("thread.pin", expect.objectContaining({ origin: CallOrigin.PAGE }), { id: "s-1", pinned: "false" }, false, true, expect.anything());
+  expect(invoke).toHaveBeenCalledWith("thread.pin", expect.objectContaining({ origin: CallOrigin.PAGE }), { thread: "s-1", pinned: "false" }, false, true, expect.anything());
   await pin.return?.();
 });
 
@@ -182,8 +182,8 @@ it("says why an action failed, as the daemon does", async () => {
   invoke.mockImplementation(() => { throw new CommandError("unavailable", "the thread is archived"); });
   const at = { repo: "org/repo", number: 7 };
   for (const [command, args, rawMessage, code] of [
-    ["thread.pin", { id: "s-1", pinned: true }, "the thread is archived", Code.FailedPrecondition],
-    ["thread.pin", { id: "short", pinned: true }, "supply an explicit thread id", Code.InvalidArgument],
+    ["thread.pin", { thread: "s-1", pinned: true }, "the thread is archived", Code.FailedPrecondition],
+    ["thread.pin", { thread: "short", pinned: true }, "supply an explicit thread id", Code.InvalidArgument],
     ["pr.close", { repo: "org", number: 7 }, "repo must be owner/name", Code.InvalidArgument],
     ["pr.merge", { ...at, method: "squash", head: "a" }, "pr.merge needs the full head shown in the review", Code.InvalidArgument],
     ["pr.merge", { ...at, method: "squash" }, 'pr.merge needs "head"', Code.InvalidArgument],
@@ -214,16 +214,16 @@ it("holds an action to its declared limits and to what its provider checks", asy
     await action.return?.();
   }
   // thread.archive gives the threads it was done to, in the declared shape.
-  const archive = run("thread.archive", { id: "s-1" });
+  const archive = run("thread.archive", { thread: "s-1" });
   expect((await archive.next()).value).toEqual({ result: { message: "private", dataJson: JSON.stringify({ done: [], failed: [], deferred: [] }) } });
-  expect(invoke).toHaveBeenLastCalledWith("thread.archive", expect.anything(), { id: "s-1" }, false, true, expect.anything());
+  expect(invoke).toHaveBeenLastCalledWith("thread.archive", expect.anything(), { thread: "s-1" }, false, true, expect.anything());
   await archive.return?.();
   // What opens a tab takes the user there, unless the page says not to.
   for (const [command, args, given] of [
     ["terminal.new", { cwd: "/w", run: "make" }, { cwd: "/w", run: "make", focus: "true" }],
     ["terminal.new", { cwd: "/w", focus: false }, { cwd: "/w", focus: "false" }],
-    ["thread.open", { id: "s-1" }, { id: "s-1", focus: "true" }],
-    ["thread.open", { id: "s-1", focus: false }, { id: "s-1", focus: "false" }],
+    ["thread.open", { thread: "s-1" }, { thread: "s-1", focus: "true" }],
+    ["thread.open", { thread: "s-1", focus: false }, { thread: "s-1", focus: "false" }],
   ] as const) {
     invoke.mockReturnValueOnce({ message: "", resultJson: command === "thread.open" ? '{"existing":true,"focused":true}' : "null" });
     const action = run(command, args);

@@ -19,35 +19,35 @@ type ThreadInfoResult struct {
 }
 
 // threadInfoCommand is thread.info: shows or hides one thread's info card, kept with the thread
-// in the layout. view.thread-info (the key and the header's button) reaches the window, which
-// knows whether the pane has room for the card, and runs this with --open or --open=false when
-// it does.
+// in the layout. The window's own: its key and the header's button (bare, the toggle) are presented in the window, which knows whether the pane has room for the
+// card, and runs this with --open or --open=false when it does; without room it shows the card
+// as a temporary overlay.
 func (l layout) threadInfoCommand() Command {
 	return Command{
-		Name: "thread.info", Title: "Show or Hide Thread Info", Category: layoutCategory,
-		JSON: reflect.TypeFor[ThreadInfoResult](),
+		Name: "thread.info", Title: "Toggle Thread Info", Category: "View",
+		Internal: ForWindow,
+		JSON:     reflect.TypeFor[ThreadInfoResult](),
 		Description: "Show or hide a thread's info card (its checkout, branch and pull requests, git state, shells, related threads, " +
 			"MCP servers, context and usage) beside its conversation. The choice is kept with the thread across panes, spaces and " +
-			"restarts; a thread never toggled follows the setting layout.thread_info. Default: toggle. In the app, cmd+shift+i " +
-			"(view.thread-info) toggles the focused thread's.",
+			"restarts; a thread never toggled follows the setting layout.thread_info. Default: toggle.",
 		Args: []ArgSpec{
 			layoutThreadArg(false),
 			{Name: "open", Type: Bool, Description: "Show it (true) or hide it (false); default: the opposite of now"},
 		},
-		NoPalette: true, NoKeybinding: true,
+		Keybindings: []string{"cmd+shift+i"},
 		Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
 			snap, err := l.state()
 			if err != nil {
 				return Result{}, err
 			}
-			thread := a.String("id")
+			thread := a.String("thread")
 			if thread == "" {
-				_, p, err := focused(snap.State, uctx, "id", "thread")
+				_, p, err := focused(snap.State, uctx, "thread", "thread")
 				if err != nil {
 					return Result{}, err
 				}
 				if p.ActiveTab() == nil || p.ActiveTab().Thread == "" {
-					return Result{}, InvalidArg("id", "the focused tab belongs to no thread: name one")
+					return Result{}, InvalidArg("thread", "the focused tab belongs to no thread: name one")
 				}
 				thread = p.ActiveTab().Thread
 			} else if thread, err = l.threadID(ctx, uctx, a); err != nil {

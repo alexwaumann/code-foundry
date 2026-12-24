@@ -11,7 +11,7 @@ test("fileless visuals grow with content, inherit live theme and scroll with the
   const html = '<svg viewBox="0 0 360 24"><rect width="200" height="20" fill="var(--cf-accent)"/></svg><details><summary>Rows</summary>' +
     Array.from({ length: 60 }, (_, i) => `<p>Entry ${String(i)}</p>`).join("") + "</details>";
   for (const fragment of ["<p>First result</p>", html]) {
-    const r = await invokeAs("s-r1", "view.visual", { html: fragment, title: "Results" });
+    const r = await invokeAs("s-r1", "thread.visual.add", { html: fragment, title: "Results" });
     expect(r.ok, r.message).toBe(true);
   }
   const visuals = page.locator("[data-reply-visual]");

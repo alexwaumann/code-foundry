@@ -139,8 +139,8 @@ describe("Until event", () => {
     fireEvent.click(items.find((b) => b.dataset.event === "acme/web#812 merged") as HTMLElement);
     fireEvent.click(items.find((b) => b.dataset.event === "hello/tick") as HTMLElement);
     expect(runs.slice(1)).toEqual([
-      { name: "thread.snooze", args: { "until-pr": "acme/web#812", on: "merged" }, thread: "s-1" },
-      { name: "thread.snooze", args: { "until-plugin": "hello/tick", arg: "every=10s" }, thread: "s-1" },
+      { name: "thread.snooze", args: { repo: "acme/web", number: "812", until: "merged" }, thread: "s-1" },
+      { name: "thread.snooze", args: { plugin: "hello/tick", arg: "every=10s" }, thread: "s-1" },
     ]);
   });
 
@@ -177,7 +177,7 @@ describe("More events", () => {
       expect(screen.getAllByTestId("snooze-event-row").map((r) => r.dataset.event)).toEqual(["plugin:doc-preview/deploy"]);
     });
     fireEvent.keyDown(filter, { key: "Enter" });
-    expect(runs.at(-1)).toEqual({ name: "thread.snooze", args: { "until-plugin": "doc-preview/deploy" }, thread: "s-1" });
+    expect(runs.at(-1)).toEqual({ name: "thread.snooze", args: { plugin: "doc-preview/deploy" }, thread: "s-1" });
     expect(useSnoozeEventPickerStore.getState().open).toBe(false);
   });
 });

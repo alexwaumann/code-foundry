@@ -17,7 +17,7 @@ export function OpenBesideItem({ threadId, onPick }: { threadId: string; onPick:
       <ContextMenuItem
         data-testid="row-menu-open-beside"
         onSelect={() => {
-          onPick({ run: "thread.open", args: { id: threadId, beside: pane, focus: "true" } });
+          onPick({ run: "thread.open", args: { thread: threadId, beside: pane, focus: "true" } });
         }}
       >
         Open beside

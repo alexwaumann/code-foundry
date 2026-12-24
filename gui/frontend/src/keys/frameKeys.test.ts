@@ -19,7 +19,7 @@ const DEFAULTS: CommandView[] = [
   cmd("pane.fullscreen", "cmd+shift+enter"),
   cmd("pane.close", "cmd+shift+w"),
   cmd("thread.archive", "cmd+shift+a"),
-  cmd("thread.snooze.default", "cmd+shift+s"),
+  cmd("thread.snooze --snoozed", "cmd+shift+s"),
   cmd("terminal.new", "cmd+t"),
   cmd("file.save", "cmd+s"),
   cmd("tab.reopen", "cmd+shift+t"),

@@ -186,13 +186,13 @@ describe("ComposerRow: the snooze segment and its menu", () => {
     expect(items.map((el) => el.firstChild?.textContent)).toEqual(["Dismiss snooze", "1 hour", "3 hours", "Tomorrow", "Next week", "Pick a date and time", "Save for later"]);
   });
 
-  it("Dismiss snooze runs thread.unsnooze for its thread, with no toast", async () => {
+  it("Dismiss snooze runs thread.snooze --snoozed=false for its thread, with no toast", async () => {
     set("s-1", { snoozedUntilMs: tomorrow9() });
     show("s-1");
     openSnooze();
     fireEvent.click(screen.getByTestId("snooze-dismiss"));
     await vi.waitFor(() => {
-      expect(lastInvocation("thread.unsnooze")).toMatchObject({ args: {}, context: { activeThreadId: "s-1" } });
+      expect(lastInvocation("thread.snooze")).toMatchObject({ args: { snoozed: "false" }, context: { activeThreadId: "s-1" } });
     });
     expect(notify).not.toHaveBeenCalled();
     set("s-1", { snoozedUntilMs: null });
@@ -206,7 +206,7 @@ describe("ComposerRow: the snooze segment and its menu", () => {
     const preset = screen.getAllByTestId("snooze-preset").find((el) => el.dataset.preset === "1h");
     fireEvent.click(preset as HTMLElement);
     await vi.waitFor(() => {
-      expect(lastInvocation("thread.snooze")?.args.until).toBeTruthy();
+      expect(lastInvocation("thread.snooze")?.args.at).toBeTruthy();
     });
     expect(lastInvocation("thread.snooze")?.context).toMatchObject({ activeThreadId: "s-1" });
     expect(notify).not.toHaveBeenCalled();
@@ -222,7 +222,7 @@ describe("ComposerRow: the snooze segment and its menu", () => {
     expect(screen.queryByTestId("snooze-save")).toBeNull();
     fireEvent.click(screen.getByTestId("snooze-dismiss"));
     await vi.waitFor(() => {
-      expect(lastInvocation("thread.unsnooze")).toMatchObject({ args: {} });
+      expect(lastInvocation("thread.snooze")).toMatchObject({ args: { snoozed: "false" } });
     });
   });
 
@@ -239,13 +239,13 @@ describe("ComposerRow: the snooze segment and its menu", () => {
     expect(screen.getByTestId("snooze-save")).toBeTruthy();
   });
 
-  it("Clear runs thread.unsnooze for its thread, with no toast; cleared, the segment goes", async () => {
+  it("Clear runs thread.snooze --snoozed=false for its thread, with no toast; cleared, the segment goes", async () => {
     woken("s-8");
     show("s-8");
     openSnooze();
     fireEvent.click(screen.getByTestId("woken-clear"));
     await vi.waitFor(() => {
-      expect(lastInvocation("thread.unsnooze")).toMatchObject({ args: {}, context: { activeThreadId: "s-8" } });
+      expect(lastInvocation("thread.snooze")).toMatchObject({ args: { snoozed: "false" }, context: { activeThreadId: "s-8" } });
     });
     expect(notify).not.toHaveBeenCalled();
     set("s-8", { status: "idle", statusReason: "at prompt" });
@@ -260,7 +260,7 @@ describe("ComposerRow: the snooze segment and its menu", () => {
     await vi.waitFor(() => {
       expect(lastInvocation("thread.snooze")).toMatchObject({ context: { activeThreadId: "s-8" } });
     });
-    expect(lastInvocation("thread.snooze")?.args.until).toBeTruthy();
+    expect(lastInvocation("thread.snooze")?.args.at).toBeTruthy();
   });
 
   it("Save for later from a woken thread runs thread.snooze --save", async () => {

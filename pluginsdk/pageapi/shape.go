@@ -83,7 +83,7 @@ type Thread string
 
 // OnThread is the argument of an operation on one thread.
 type OnThread struct {
-	ID Thread `json:"id" doc:"The thread. A plugin's page has one from its tab and leaves this out; any other page names it."`
+	Thread Thread `json:"thread" doc:"The thread. A plugin's page has one from its tab and leaves this out; any other page names it."`
 }
 
 // ThreadOf is the Thread in args, a pointer to an operation's arguments, to read or to set.

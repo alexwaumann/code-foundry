@@ -37,7 +37,7 @@ func (h *Thread) AttachArtifact(ctx context.Context, p command.AttachArtifactPar
 	return &command.AttachArtifactResult{ItemID: res.Item.ID, Artifact: res.Artifact, Linked: res.Linked, Reused: res.Reused, EarlierItemID: res.Earlier}, nil
 }
 
-// ShowVisual implements command.ArtifactAttacher (view.visual).
+// ShowVisual implements command.ArtifactAttacher (thread.visual.add).
 func (h *Thread) ShowVisual(ctx context.Context, threadID, html, title string) (string, error) {
 	it, err := h.store.ShowVisual(ctx, threadID, html, title)
 	if err != nil {

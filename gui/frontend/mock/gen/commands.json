@@ -2468,19 +2468,13 @@
       "category": "Layout",
       "args": [
         {
-          "name": "id",
+          "name": "thread",
           "type": "ARG_TYPE_STRING",
-          "description": "The thread (default: the active one; from inside a thread, required) (or a unique suffix of 4+ characters)",
+          "description": "The threads, one or several (default: the active one; in a thread, your own); exit 1 if one fails (or a unique suffix of 4+ characters)",
           "positional": true,
+          "repeatable": true,
           "id": true,
           "contextBound": true
-        },
-        {
-          "name": "ids",
-          "type": "ARG_TYPE_STRING",
-          "description": "Comma-separated thread ids (or suffixes), to act on several instead of id; exit 1 if one fails",
-          "repeatable": true,
-          "id": true
         },
         {
           "name": "space",
@@ -2583,11 +2577,11 @@
     {
       "name": "thread.open",
       "title": "Open Thread",
-      "description": "Open a thread's tab, or focus it when it is open: in the thread's space, in the focused pane when it has a thread open, else in the nearest pane that has one, else in the focused pane (setting layout.smart_placement) (--pane: that pane, at --index from 0; --split with --edge: a new pane on that edge of a pane; --outer: a new pane on that edge of the whole pane area), in place of the space's composer when that is all the space shows. An archived thread lives in no space: it opens in the current space (or --pane's). The linked tabs it had open when it closed come back (a snoozed thread's when it wakes). From inside a thread it opens without taking the user's focus unless --focus. --preview (the user only, without a place) opens an archived or snoozed thread, or a child (a thread another thread created, while that creator exists), as the space's preview tab, replacing the last one, until the user keeps it, or a move, a send or its surfaces keep it. The setting layout.threads_open_as changes where it opens: under panes a pane shows one thread, and the thread replaces the one in the focused thread pane (else the pane focused last that shows a thread; else it opens in a new pane on the left), which closes as tab.close closes it, its linked tabs switching with it; it opens in a pane of its own only with --split, --outer, --beside, or --pane naming a pane without a thread (a new pane on that pane's left). Under single every open replaces the space's one thread pane, and --beside is refused. Under tabs (the default) it opens as a tab as above.",
+      "description": "Open a thread's tab, or focus it when it is open: in the thread's space, in the focused pane when it has a thread open, else in the nearest pane that has one, else in the focused pane (setting layout.smart_placement) (--pane: that pane, at --index from 0; --beside: a new pane beside a pane, a tab's or a thread's, on --edge (default: right), --size of the room; --outer: a new pane on that edge of the whole pane area), in place of the space's composer when that is all the space shows. An archived thread lives in no space: it opens in the current space (or --pane's). The linked tabs it had open when it closed come back (a snoozed thread's when it wakes). From inside a thread it opens without taking the user's focus unless --focus. --preview (the user only, without a place) opens an archived or snoozed thread, or a child (a thread another thread created, while that creator exists), as the space's preview tab, replacing the last one, until the user keeps it, or a move, a send or its surfaces keep it. The setting layout.threads_open_as changes where it opens: under panes a pane shows one thread, and the thread replaces the one in the focused thread pane (else the pane focused last that shows a thread; else it opens in a new pane on the left), which closes as tab.close closes it, its linked tabs switching with it; it opens in a pane of its own only with --beside, --outer, or --pane naming a pane without a thread (a new pane on that pane's left). Under single every open replaces the space's one thread pane, and --beside is refused. Under tabs (the default) it opens as a tab as above.",
       "category": "Layout",
       "args": [
         {
-          "name": "id",
+          "name": "thread",
           "type": "ARG_TYPE_STRING",
           "required": true,
           "description": "The thread (or a unique suffix of 4+ characters)",
@@ -2606,15 +2600,14 @@
           "description": "With --pane: its place in the strip, from 0 (default: after the active tab)"
         },
         {
-          "name": "split",
+          "name": "beside",
           "type": "ARG_TYPE_STRING",
-          "description": "In a new pane on --edge of this pane (a pane of the thread's space) (or a unique suffix of 4+ characters)",
-          "id": true
+          "description": "In a new pane beside this pane, or beside the pane of this tab or thread, in the thread's space (default edge: right; refused when layout.threads_open_as is single)"
         },
         {
           "name": "edge",
           "type": "ARG_TYPE_ENUM",
-          "description": "With --split: the edge of that pane",
+          "description": "With --beside: the side it goes on, of that pane or tab's pane (default: right)",
           "enumValues": [
             "left",
             "right",
@@ -2634,6 +2627,11 @@
           ]
         },
         {
+          "name": "size",
+          "type": "ARG_TYPE_STRING",
+          "description": "The share of the room the new pane takes, between 0 and 1 (default: half)"
+        },
+        {
           "name": "focus",
           "type": "ARG_TYPE_BOOL",
           "description": "Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there"
@@ -2644,9 +2642,9 @@
           "description": "As the space's preview tab when the thread is archived, snoozed or a child (otherwise a kept tab)"
         },
         {
-          "name": "beside",
+          "name": "agent",
           "type": "ARG_TYPE_STRING",
-          "description": "In a new pane on the right of this pane, or of this thread's pane (a pane id or a thread id, in the thread's space); refused when layout.threads_open_as is single"
+          "description": "Then show one of the thread's subagent runs read-only, under the thread (prompt, work log, report): its id from thread agents --json, or its start"
         },
         {
           "name": "from",
@@ -2745,7 +2743,7 @@
             "auto": "true"
           },
           "title": "Name Tab Automatically",
-          "description": "Give the focused tab its automatic name again: a thread's name is generated again from its overall task (thread.regenerate-name), a terminal's tab drops its own name for what runs in it.",
+          "description": "Give the focused tab its automatic name again: a thread's name is generated again from its overall task (thread.rename --auto), a terminal's tab drops its own name for what runs in it.",
           "category": "Layout",
           "keybindings": [
             "cmd+shift+r"
@@ -2821,28 +2819,6 @@
         }
       ],
       "readOnly": true,
-      "noPalette": true
-    },
-    {
-      "name": "thread.info",
-      "title": "Show or Hide Thread Info",
-      "description": "Show or hide a thread's info card (its checkout, branch and pull requests, git state, shells, related threads, MCP servers, context and usage) beside its conversation. The choice is kept with the thread across panes, spaces and restarts; a thread never toggled follows the setting layout.thread_info. Default: toggle. In the app, cmd+shift+i (view.thread-info) toggles the focused thread's.",
-      "category": "Layout",
-      "args": [
-        {
-          "name": "id",
-          "type": "ARG_TYPE_STRING",
-          "description": "The thread (default: the active one; from inside a thread, required) (or a unique suffix of 4+ characters)",
-          "positional": true,
-          "id": true,
-          "contextBound": true
-        },
-        {
-          "name": "open",
-          "type": "ARG_TYPE_BOOL",
-          "description": "Show it (true) or hide it (false); default: the opposite of now"
-        }
-      ],
       "noPalette": true
     },
     {
@@ -4666,7 +4642,7 @@
         {
           "name": "focus",
           "type": "ARG_TYPE_BOOL",
-          "description": "Select the new thread in every window (--focus=false: no window moves). Never for a thread another thread created (created-by): thread focus shows one on request",
+          "description": "Select the new thread in every window (--focus=false: no window moves). Never for a thread another thread created (created-by): thread open --focus shows one on request",
           "defaultValue": "true"
         },
         {
@@ -5387,7 +5363,7 @@
         {
           "name": "focus",
           "type": "ARG_TYPE_BOOL",
-          "description": "Select the new thread in every window (--focus=false: no window moves). Never for a thread another thread created (created-by): thread focus shows one on request",
+          "description": "Select the new thread in every window (--focus=false: no window moves). Never for a thread another thread created (created-by): thread open --focus shows one on request",
           "defaultValue": "true"
         }
       ]
@@ -6297,9 +6273,9 @@
       "category": "Thread",
       "args": [
         {
-          "name": "id",
+          "name": "thread",
           "type": "ARG_TYPE_STRING",
-          "description": "Thread id (or a unique suffix of 4+ characters) (default: the active thread)",
+          "description": "The thread (default: the active one; in a thread, your own) (or a unique suffix of 4+ characters)",
           "id": true,
           "contextBound": true
         },
@@ -6314,15 +6290,43 @@
       "noPalette": true
     },
     {
+      "name": "thread.visual.add",
+      "title": "Add Reply Visual",
+      "description": "Append an immutable HTML visual to a reply. See daemon.capabilities --group rendering.",
+      "category": "Thread",
+      "args": [
+        {
+          "name": "html",
+          "type": "ARG_TYPE_STRING",
+          "required": true,
+          "description": "HTML fragment, up to 256 KiB (@<path>: read from that file, -: stdin)",
+          "fileOrStdin": true
+        },
+        {
+          "name": "title",
+          "type": "ARG_TYPE_STRING",
+          "description": "Accessible label"
+        },
+        {
+          "name": "thread",
+          "type": "ARG_TYPE_STRING",
+          "description": "Default: yours (default: the active thread)",
+          "id": true,
+          "contextBound": true
+        }
+      ],
+      "noPalette": true
+    },
+    {
       "name": "thread.respond",
       "title": "Answer Thread Request",
       "description": "Answer a thread's pending permission request (decision) or question (answer). Told too little, it answers nothing and lists what is pending. Prints what is still pending.",
       "category": "Thread",
       "args": [
         {
-          "name": "id",
+          "name": "thread",
           "type": "ARG_TYPE_STRING",
-          "description": "Thread id (or a unique suffix of 4+ characters) (default: the active thread)",
+          "description": "The thread (default: the active one; in a thread, your own) (or a unique suffix of 4+ characters)",
           "id": true,
           "contextBound": true
         },
@@ -6368,19 +6372,13 @@
       "category": "Thread",
       "args": [
         {
-          "name": "id",
+          "name": "thread",
           "type": "ARG_TYPE_STRING",
-          "description": "Thread id (or a unique suffix of 4+ characters) (default: the active thread)",
+          "description": "The threads, one or several (default: the active one; in a thread, your own); exit 1 if one fails (or a unique suffix of 4+ characters); or descendants-of instead",
           "positional": true,
+          "repeatable": true,
           "id": true,
           "contextBound": true
-        },
-        {
-          "name": "ids",
-          "type": "ARG_TYPE_STRING",
-          "description": "Comma-separated thread ids (or suffixes), to act on several instead of id; exit 1 if one fails",
-          "repeatable": true,
-          "id": true
         },
         {
           "name": "archived",
@@ -6419,9 +6417,9 @@
       "category": "Thread",
       "args": [
         {
-          "name": "id",
+          "name": "thread",
           "type": "ARG_TYPE_STRING",
-          "description": "Thread id (or a unique suffix of 4+ characters) (default: the active thread)",
+          "description": "The thread (default: the active one; in a thread, your own) (or a unique suffix of 4+ characters)",
           "id": true,
           "contextBound": true
         },
@@ -6450,7 +6448,8 @@
       "category": "Thread",
       "keybindings": [
         "escape"
-      ]
+      ],
+      "internal": true
     },
     {
       "name": "thread.message.cancel",
@@ -6466,9 +6465,9 @@
           "positional": true
         },
         {
-          "name": "id",
+          "name": "thread",
           "type": "ARG_TYPE_STRING",
-          "description": "Thread id (or a unique suffix of 4+ characters) (default: the active thread)",
+          "description": "The thread (default: the active one; in a thread, your own) (or a unique suffix of 4+ characters)",
           "id": true,
           "contextBound": true
         }
@@ -6477,32 +6476,15 @@
       "noIndex": true
     },
     {
-      "name": "thread.setup.cancel",
-      "title": "Cancel Setup",
-      "description": "Stop a thread's running setup and remove what it made. Once Claude is starting it is too late: use thread.interrupt.",
-      "category": "Thread",
-      "args": [
-        {
-          "name": "id",
-          "type": "ARG_TYPE_STRING",
-          "description": "Thread id (or a unique suffix of 4+ characters) (default: the active thread)",
-          "positional": true,
-          "id": true,
-          "contextBound": true
-        }
-      ],
-      "noPalette": true
-    },
-    {
       "name": "thread.compact",
       "title": "Compact Thread",
       "description": "Send /compact to a thread; a stopped one starts with it. Refused mid-turn.",
       "category": "Thread",
       "args": [
         {
-          "name": "id",
+          "name": "thread",
           "type": "ARG_TYPE_STRING",
-          "description": "Thread id (or a unique suffix of 4+ characters) (default: the active thread)",
+          "description": "The thread (default: the active one; in a thread, your own) (or a unique suffix of 4+ characters)",
           "positional": true,
           "id": true,
           "contextBound": true
@@ -6516,31 +6498,123 @@
       "category": "Thread",
       "args": [
         {
-          "name": "id",
+          "name": "thread",
           "type": "ARG_TYPE_STRING",
-          "description": "Thread id (or a unique suffix of 4+ characters) (default: the active thread)",
+          "description": "The thread (default: the active one; in a thread, your own) (or a unique suffix of 4+ characters)",
           "positional": true,
           "id": true,
           "contextBound": true
         }
       ],
-      "noPalette": true
+      "noPalette": true,
+      "internal": true
     },
     {
-      "name": "thread.focus",
-      "title": "Focus Thread",
-      "description": "Show a thread in every connected window: the shell window switches to the thread's space and focuses its tab, opening it when it is closed (thread.open --focus).",
+      "name": "thread.edit",
+      "title": "Edit Thread",
+      "description": "Change what a thread runs with. Model and permissions apply at once; reasoning once the turn ends (Claude restarts, the conversation continues); the workspace from the thread's next start; labels and the budget at once. Several in one call apply all or none.",
       "category": "Thread",
       "args": [
         {
-          "name": "id",
+          "name": "thread",
           "type": "ARG_TYPE_STRING",
-          "description": "Thread id (or a unique suffix of 4+ characters) (default: the active thread)",
+          "description": "The thread (default: the active one; in a thread, your own) (or a unique suffix of 4+ characters)",
           "id": true,
           "contextBound": true
+        },
+        {
+          "name": "model",
+          "type": "ARG_TYPE_ENUM",
+          "description": "Model: a claude-* id with the 1M context suffix; quote it in the shell ('claude-opus-5-5[1m]')",
+          "enumValues": [
+            "claude-opus-5-5[1m]",
+            "claude-sonnet-5-5[1m]",
+            "claude-haiku-5-5[1m]"
+          ]
+        },
+        {
+          "name": "effort",
+          "type": "ARG_TYPE_ENUM",
+          "description": "Reasoning: low, medium, high, xhigh",
+          "enumValues": [
+            "low",
+            "medium",
+            "high",
+            "xhigh"
+          ]
+        },
+        {
+          "name": "permission",
+          "type": "ARG_TYPE_ENUM",
+          "description": "supervised, accept-edits, or auto",
+          "enumValues": [
+            "supervised",
+            "accept-edits",
+            "auto"
+          ]
+        },
+        {
+          "name": "budget",
+          "type": "ARG_TYPE_STRING",
+          "description": "Spending limit in USD at Claude API rates, e.g. 5 or 0.25; 0 removes it. Reaching it while Claude works interrupts Claude and the thread needs attention (\"budget reached\"); a budget above the cost re-arms it"
+        },
+        {
+          "name": "add-label",
+          "type": "ARG_TYPE_STRING",
+          "description": "Labels to add (a-z, 0-9, -, _, . and /; up to 40 characters each), comma-separated or repeated",
+          "repeatable": true
+        },
+        {
+          "name": "remove-label",
+          "type": "ARG_TYPE_STRING",
+          "description": "Labels to remove, before those added",
+          "repeatable": true
+        },
+        {
+          "name": "workspace",
+          "type": "ARG_TYPE_STRING",
+          "description": "Workspace id or name for the thread to reference (its instructions and skills), or none. Its projects stay"
         }
       ],
-      "noPalette": true
+      "noPalette": true,
+      "rows": [
+        {
+          "call": "thread.edit --model claude-opus-5-5[1m]",
+          "args": {
+            "model": "claude-opus-5-5[1m]"
+          },
+          "title": "Set Thread Model",
+          "description": "Change what a thread runs with. Model and permissions apply at once; reasoning once the turn ends (Claude restarts, the conversation continues); the workspace from the thread's next start; labels and the budget at once. Several in one call apply all or none.",
+          "category": "Thread",
+          "ask": [
+            "model"
+          ]
+        },
+        {
+          "call": "thread.edit --permission auto",
+          "args": {
+            "permission": "auto"
+          },
+          "title": "Set Thread Permissions",
+          "description": "Change what a thread runs with. Model and permissions apply at once; reasoning once the turn ends (Claude restarts, the conversation continues); the workspace from the thread's next start; labels and the budget at once. Several in one call apply all or none.",
+          "category": "Thread",
+          "ask": [
+            "permission"
+          ]
+        },
+        {
+          "call": "thread.edit --effort medium",
+          "args": {
+            "effort": "medium"
+          },
+          "title": "Set Thread Reasoning",
+          "description": "Change what a thread runs with. Model and permissions apply at once; reasoning once the turn ends (Claude restarts, the conversation continues); the workspace from the thread's next start; labels and the budget at once. Several in one call apply all or none.",
+          "category": "Thread",
+          "ask": [
+            "effort"
+          ]
+        }
+      ]
     },
     {
       "name": "thread.fork",
@@ -6549,9 +6623,9 @@
       "category": "Thread",
       "args": [
         {
-          "name": "id",
+          "name": "thread",
           "type": "ARG_TYPE_STRING",
-          "description": "Thread id (or a unique suffix of 4+ characters) (default: the active thread)",
+          "description": "The thread (default: the active one; in a thread, your own) (or a unique suffix of 4+ characters)",
           "id": true,
           "contextBound": true
         },
@@ -6568,7 +6642,7 @@
         {
           "name": "focus",
           "type": "ARG_TYPE_BOOL",
-          "description": "Select the new thread in every window (--focus=false: no window moves). Never for a thread another thread created (created-by): thread focus shows one on request",
+          "description": "Select the new thread in every window (--focus=false: no window moves). Never for a thread another thread created (created-by): thread open --focus shows one on request",
           "defaultValue": "true"
         }
       ]
@@ -6576,51 +6650,18 @@
     {
       "name": "thread.interrupt",
       "title": "Interrupt Thread",
-      "description": "Stop a thread's running turn. Pending requests are withdrawn.",
+      "description": "Stop a thread's running turn; pending requests are withdrawn. During its setup, cancel the setup and remove what it made (worktrees with work in them stay). Once Claude is starting, that is its turn.",
       "category": "Thread",
       "args": [
         {
-          "name": "id",
+          "name": "thread",
           "type": "ARG_TYPE_STRING",
-          "description": "Thread id (or a unique suffix of 4+ characters) (default: the active thread)",
+          "description": "The thread (default: the active one; in a thread, your own) (or a unique suffix of 4+ characters)",
           "positional": true,
           "id": true,
           "contextBound": true
         }
       ]
-    },
-    {
-      "name": "thread.label",
-      "title": "Label Thread",
-      "description": "Add or remove a thread's labels (a-z, 0-9, -, _, . and /; up to 40 characters each). clear removes every label first, then remove's go, then add's are added. Prints the labels.",
-      "category": "Thread",
-      "args": [
-        {
-          "name": "id",
-          "type": "ARG_TYPE_STRING",
-          "description": "Thread id (or a unique suffix of 4+ characters) (default: the active thread)",
-          "id": true,
-          "contextBound": true
-        },
-        {
-          "name": "add",
-          "type": "ARG_TYPE_STRING",
-          "description": "Comma-separated labels to add",
-          "positional": true
-        },
-        {
-          "name": "remove",
-          "type": "ARG_TYPE_STRING",
-          "description": "Labels to remove",
-          "repeatable": true
-        },
-        {
-          "name": "clear",
-          "type": "ARG_TYPE_BOOL",
-          "description": "Remove every label first"
-        }
-      ],
-      "noPalette": true
     },
     {
       "name": "thread.artifact.link",
@@ -6890,19 +6931,13 @@
       "category": "Thread",
       "args": [
         {
-          "name": "id",
+          "name": "thread",
           "type": "ARG_TYPE_STRING",
-          "description": "Thread id (or a unique suffix of 4+ characters) (default: the active thread)",
+          "description": "The threads, one or several (default: the active one; in a thread, your own); exit 1 if one fails (or a unique suffix of 4+ characters)",
           "positional": true,
+          "repeatable": true,
           "id": true,
           "contextBound": true
-        },
-        {
-          "name": "ids",
-          "type": "ARG_TYPE_STRING",
-          "description": "Comma-separated thread ids (or suffixes), to act on several instead of id; exit 1 if one fails",
-          "repeatable": true,
-          "id": true
         }
       ],
       "keybindings": [
@@ -6913,36 +6948,36 @@
     {
       "name": "thread.move",
       "title": "Move Thread to Project…",
-      "description": "Move a thread without a project into a project or workspace, placed as thread new places one; it is renamed from its conversation.",
+      "description": "Move a thread without a project into a project or workspace, placed as thread new places one; it is renamed from its conversation. A thread with a project moves to another of its checkouts (worktree list) once it is idle at its prompt (at once when Claude is not running).",
       "category": "Thread",
       "args": [
         {
-          "name": "id",
+          "name": "project",
           "type": "ARG_TYPE_STRING",
-          "description": "Thread id (or a unique suffix of 4+ characters) (default: the active thread)",
+          "description": "Project or workspace; for a thread with a project, one of its projects (id or name)",
+          "positional": true
+        },
+        {
+          "name": "thread",
+          "type": "ARG_TYPE_STRING",
+          "description": "The thread (default: the active one; in a thread, your own) (or a unique suffix of 4+ characters)",
           "id": true,
           "contextBound": true
         },
         {
-          "name": "to",
-          "type": "ARG_TYPE_STRING",
-          "description": "Project or workspace",
-          "positional": true
-        },
-        {
-          "name": "project",
-          "type": "ARG_TYPE_STRING",
-          "description": "With workspace: where it runs (workspace: its folder)"
+          "name": "pick",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Open the window's picker for the thread instead: where it works, then Move"
         },
         {
           "name": "workspace",
           "type": "ARG_TYPE_STRING",
-          "description": "Workspace id or name"
+          "description": "Workspace id or name (a thread without a project); project is then where it runs (workspace: its folder)"
         },
         {
           "name": "worktree",
           "type": "ARG_TYPE_PATH",
-          "description": "An existing checkout to run in"
+          "description": "An existing checkout to run in; for a thread with a project, one of its checkout paths"
         },
         {
           "name": "new-worktree",
@@ -6960,23 +6995,18 @@
           "description": "As thread new's"
         }
       ],
-      "noPalette": true
-    },
-    {
-      "name": "thread.move.open",
-      "title": "Move Thread to a Project or Workspace…",
-      "description": "Open the move picker for a thread without a project: pick a project or workspace, where it works there, then Move (thread.move).",
-      "category": "Thread",
-      "args": [
+      "noPalette": true,
+      "rows": [
         {
-          "name": "id",
-          "type": "ARG_TYPE_STRING",
-          "description": "Thread id (or a unique suffix of 4+ characters) (default: the active thread)",
-          "id": true,
-          "contextBound": true
+          "call": "thread.move --pick",
+          "args": {
+            "pick": "true"
+          },
+          "title": "Move Thread to a Project or Workspace…",
+          "description": "Move a thread without a project into a project or workspace, placed as thread new places one; it is renamed from its conversation. A thread with a project moves to another of its checkouts (worktree list) once it is idle at its prompt (at once when Claude is not running).",
+          "category": "Thread"
         }
-      ],
-      "noIndex": true
+      ]
     },
     {
       "name": "thread.new",
@@ -7155,7 +7185,7 @@
         {
           "name": "focus",
           "type": "ARG_TYPE_BOOL",
-          "description": "Select the new thread in every window (--focus=false: no window moves). Never for a thread another thread created (created-by): thread focus shows one on request",
+          "description": "Select the new thread in every window (--focus=false: no window moves). Never for a thread another thread created (created-by): thread open --focus shows one on request",
           "defaultValue": "true"
         },
         {
@@ -7173,132 +7203,18 @@
       ],
       "keybindings": [
         "cmd+n"
+      ],
+      "rows": [
+        {
+          "call": "thread.new --like active",
+          "args": {
+            "like": "active"
+          },
+          "title": "New thread on this branch",
+          "description": "Start Claude Code in a worktree (default: the active worktree, else the active project's main worktree, else where the thread this runs in runs), or in a new worktree. Inside a thread it copies that thread's projects, branch and mode. With no-project it belongs to no project and runs in your home directory.",
+          "category": "Thread"
+        }
       ]
-    },
-    {
-      "name": "thread.new-like",
-      "title": "New thread on this branch",
-      "description": "Start a new thread with this thread's projects, branch, primary, workspace and mode (thread new --like).",
-      "category": "Thread",
-      "args": [
-        {
-          "name": "id",
-          "type": "ARG_TYPE_STRING",
-          "description": "Thread id of the thread to copy (or a unique suffix of 4+ characters) (default: the active thread)",
-          "positional": true,
-          "id": true,
-          "contextBound": true
-        },
-        {
-          "name": "project",
-          "type": "ARG_TYPE_STRING",
-          "description": "Where it runs: one of its projects, or workspace (default: the thread's own)"
-        },
-        {
-          "name": "model",
-          "type": "ARG_TYPE_ENUM",
-          "description": "As thread new's",
-          "enumValues": [
-            "claude-opus-5-5[1m]",
-            "claude-sonnet-5-5[1m]",
-            "claude-haiku-5-5[1m]"
-          ]
-        },
-        {
-          "name": "effort",
-          "type": "ARG_TYPE_ENUM",
-          "description": "As thread new's",
-          "enumValues": [
-            "low",
-            "medium",
-            "high",
-            "xhigh"
-          ]
-        },
-        {
-          "name": "permission",
-          "type": "ARG_TYPE_ENUM",
-          "description": "As thread new's",
-          "enumValues": [
-            "supervised",
-            "accept-edits",
-            "auto"
-          ],
-          "defaultValue": "auto"
-        },
-        {
-          "name": "prompt",
-          "type": "ARG_TYPE_STRING",
-          "description": "The first message (@<path>: read from that file, -: stdin)",
-          "fileOrStdin": true
-        },
-        {
-          "name": "composer-prompt",
-          "type": "ARG_TYPE_STRING",
-          "description": "The GUI composer's text of prompt with its tag tokens, kept on the first message for display",
-          "internal": true
-        },
-        {
-          "name": "background-setup",
-          "type": "ARG_TYPE_BOOL",
-          "description": "Return as soon as the thread exists and set it up in the background; a failure shows in the thread",
-          "internal": true
-        },
-        {
-          "name": "draft-json",
-          "type": "ARG_TYPE_STRING",
-          "description": "The composer's draft, kept until setup ends",
-          "internal": true
-        },
-        {
-          "name": "attachments",
-          "type": "ARG_TYPE_PATH",
-          "description": "An image or PDF to send",
-          "repeatable": true
-        },
-        {
-          "name": "name",
-          "type": "ARG_TYPE_STRING",
-          "description": "Thread name"
-        },
-        {
-          "name": "focus",
-          "type": "ARG_TYPE_BOOL",
-          "description": "Select the new thread in every window (--focus=false: no window moves). Never for a thread another thread created (created-by): thread focus shows one on request",
-          "defaultValue": "true"
-        },
-        {
-          "name": "compose",
-          "type": "ARG_TYPE_STRING",
-          "description": "The composer tab it is sent from: the thread's tab takes its place, in its space (or a unique suffix of 4+ characters)",
-          "id": true,
-          "internal": true
-        }
-      ],
-      "noIndex": true
-    },
-    {
-      "name": "thread.agent.open",
-      "title": "Open Subagent",
-      "description": "Show one of a thread's subagent runs read-only in the GUI, under the thread (prompt, work log, report). The run: its id from thread agents --json, or its start.",
-      "category": "Thread",
-      "args": [
-        {
-          "name": "run",
-          "type": "ARG_TYPE_STRING",
-          "required": true,
-          "description": "Agent run id (or its start)",
-          "positional": true
-        },
-        {
-          "name": "id",
-          "type": "ARG_TYPE_STRING",
-          "description": "Thread id (or a unique suffix of 4+ characters) (default: the active thread)",
-          "id": true,
-          "contextBound": true
-        }
-      ],
-      "noPalette": true
     },
     {
       "name": "thread.pass-up",
@@ -7307,7 +7223,7 @@
       "category": "Thread",
       "args": [
         {
-          "name": "id",
+          "name": "thread",
           "type": "ARG_TYPE_STRING",
           "required": true,
           "description": "The worker whose request goes up (or a unique suffix of 4+ characters)",
@@ -7329,9 +7245,9 @@
       "category": "Thread",
       "args": [
         {
-          "name": "id",
+          "name": "thread",
           "type": "ARG_TYPE_STRING",
-          "description": "Thread id (or a unique suffix of 4+ characters) (default: the active thread)",
+          "description": "The thread (default: the active one; in a thread, your own) (or a unique suffix of 4+ characters)",
           "positional": true,
           "id": true,
           "contextBound": true
@@ -7358,15 +7274,16 @@
           "positional": true
         },
         {
-          "name": "id",
+          "name": "thread",
           "type": "ARG_TYPE_STRING",
-          "description": "Thread id (or a unique suffix of 4+ characters) (default: the active thread)",
+          "description": "The thread (default: the active one; in a thread, your own) (or a unique suffix of 4+ characters)",
           "id": true,
           "contextBound": true
         }
       ],
       "noPalette": true,
-      "noIndex": true
+      "noIndex": true,
+      "internal": true
     },
     {
       "name": "thread.read",
@@ -7420,31 +7337,15 @@
       "noPalette": true
     },
     {
-      "name": "thread.regenerate-name",
-      "title": "Regenerate Thread Name",
-      "description": "Name the thread again by its overall task, from its first message and latest turns.",
-      "category": "Thread",
-      "args": [
-        {
-          "name": "id",
-          "type": "ARG_TYPE_STRING",
-          "description": "Thread id (or a unique suffix of 4+ characters) (default: the active thread)",
-          "id": true,
-          "contextBound": true
-        }
-      ],
-      "noIndex": true
-    },
-    {
       "name": "thread.project.remove",
       "title": "Remove Project from Thread",
       "description": "Remove a project (not the cwd's) from a thread; its checkout stays. As add, it leaves its workspace.",
       "category": "Thread",
       "args": [
         {
-          "name": "id",
+          "name": "thread",
           "type": "ARG_TYPE_STRING",
-          "description": "Thread id (or a unique suffix of 4+ characters) (default: the active thread)",
+          "description": "The thread (default: the active one; in a thread, your own) (or a unique suffix of 4+ characters)",
           "id": true,
           "contextBound": true
         },
@@ -7466,19 +7367,13 @@
       "category": "Thread",
       "args": [
         {
-          "name": "id",
+          "name": "thread",
           "type": "ARG_TYPE_STRING",
-          "description": "Thread id (or a unique suffix of 4+ characters) (default: the active thread)",
+          "description": "The threads, one or several (default: the active one; in a thread, your own); exit 1 if one fails (or a unique suffix of 4+ characters)",
           "positional": true,
+          "repeatable": true,
           "id": true,
           "contextBound": true
-        },
-        {
-          "name": "ids",
-          "type": "ARG_TYPE_STRING",
-          "description": "Comma-separated thread ids (or suffixes), to act on several instead of id; exit 1 if one fails",
-          "repeatable": true,
-          "id": true
         },
         {
           "name": "next",
@@ -7493,23 +7388,41 @@
     {
       "name": "thread.rename",
       "title": "Rename Thread",
-      "description": "Set the thread's name. Turns off automatic naming.",
+      "description": "Set the thread's name, which turns off automatic naming; or with auto name it again by its overall task, from its first message and latest turns.",
       "category": "Thread",
       "args": [
         {
-          "name": "id",
+          "name": "name",
           "type": "ARG_TYPE_STRING",
-          "description": "Thread id (or a unique suffix of 4+ characters) (default: the active thread)",
+          "description": "New name",
+          "positional": true
+        },
+        {
+          "name": "thread",
+          "type": "ARG_TYPE_STRING",
+          "description": "The thread (default: the active one; in a thread, your own) (or a unique suffix of 4+ characters)",
           "id": true,
           "contextBound": true
         },
         {
-          "name": "name",
-          "type": "ARG_TYPE_STRING",
-          "required": true,
-          "description": "New name",
-          "positional": true
+          "name": "auto",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Name it again by its overall task instead"
         }
+      ],
+      "rows": [
+        {
+          "call": "thread.rename --auto",
+          "args": {
+            "auto": "true"
+          },
+          "title": "Regenerate Thread Name",
+          "description": "Set the thread's name, which turns off automatic naming; or with auto name it again by its overall task, from its first message and latest turns.",
+          "category": "Thread"
+        }
+      ],
+      "ask": [
+        "name"
       ]
     },
     {
@@ -7519,9 +7432,9 @@
       "category": "Thread",
       "args": [
         {
-          "name": "id",
+          "name": "thread",
           "type": "ARG_TYPE_STRING",
-          "description": "Thread id (or a unique suffix of 4+ characters) (default: the active thread)",
+          "description": "The thread (default: the active one; in a thread, your own) (or a unique suffix of 4+ characters)",
           "id": true,
           "contextBound": true
         },
@@ -7555,82 +7468,21 @@
       "noPalette": true
     },
     {
-      "name": "thread.reseed",
-      "title": "Reseed Thread",
-      "description": "Start a thread's next Claude session afresh (no resume) with a seed: a system prompt append and add-dirs for every spawn from now on (what is not given is cleared) and a prefix for the new session's first message. The items stay; the epoch goes up. A working thread stops when its turn ends; an idle one at once.",
-      "category": "Thread",
-      "args": [
-        {
-          "name": "id",
-          "type": "ARG_TYPE_STRING",
-          "description": "Thread id (or a unique suffix of 4+ characters) (default: the active thread)",
-          "id": true,
-          "contextBound": true
-        },
-        {
-          "name": "system-prompt",
-          "type": "ARG_TYPE_STRING",
-          "description": "Appended to Claude's system prompt, at most 64 KiB (@<path>: read from that file, -: stdin)",
-          "fileOrStdin": true
-        },
-        {
-          "name": "add-dir",
-          "type": "ARG_TYPE_STRING",
-          "description": "A directory Claude may read (--add-dir), absolute or ~/…",
-          "repeatable": true
-        },
-        {
-          "name": "prefix",
-          "type": "ARG_TYPE_STRING",
-          "description": "Put before the first message of the new session, at most 256 KiB (@<path>: read from that file, -: stdin)",
-          "fileOrStdin": true
-        }
-      ],
-      "noPalette": true
-    },
-    {
       "name": "thread.restart",
       "title": "Restart Claude",
-      "description": "Restart a thread's Claude process with the same conversation, so it picks up what changed outside it, such as a plugin's environment. A running turn is interrupted; background agents and shells stop. A thread whose Claude is not running is left as it is: its next message starts Claude afresh.",
+      "description": "Restart a thread's Claude process with the same conversation, so it picks up what changed outside it, such as a plugin's environment. A running turn is interrupted; background agents and shells stop. A thread whose Claude is not running is left as it is: its next message starts Claude afresh. After a setup failed or was canceled, run the setup again, in the background: from the step that failed, or from the start after a cancel.",
       "category": "Thread",
       "args": [
         {
-          "name": "id",
+          "name": "thread",
           "type": "ARG_TYPE_STRING",
-          "description": "Thread id (or a unique suffix of 4+ characters) (default: the active thread)",
+          "description": "The thread (default: the active one; in a thread, your own) (or a unique suffix of 4+ characters)",
           "positional": true,
           "id": true,
           "contextBound": true
         }
       ],
-      "requiresConfirmation": true,
-      "noIndex": true
-    },
-    {
-      "name": "thread.run-in",
-      "title": "Run Thread In…",
-      "description": "Move a thread to another of its checkouts (worktree list) once it is idle at its prompt (at once when Claude is not running).",
-      "category": "Thread",
-      "args": [
-        {
-          "name": "id",
-          "type": "ARG_TYPE_STRING",
-          "description": "Thread id (or a unique suffix of 4+ characters) (default: the active thread)",
-          "id": true,
-          "contextBound": true
-        },
-        {
-          "name": "project",
-          "type": "ARG_TYPE_STRING",
-          "description": "One of the thread's projects (id or name)",
-          "positional": true
-        },
-        {
-          "name": "worktree",
-          "type": "ARG_TYPE_PATH",
-          "description": "One of the thread's checkout paths"
-        }
-      ]
+      "requiresConfirmation": true
     },
     {
       "name": "thread.search",
@@ -7703,9 +7555,9 @@
       "category": "Thread",
       "args": [
         {
-          "name": "id",
+          "name": "thread",
           "type": "ARG_TYPE_STRING",
-          "description": "Thread id (or a unique suffix of 4+ characters) (default: the active thread)",
+          "description": "The thread (default: the active one; in a thread, your own) (or a unique suffix of 4+ characters)",
           "id": true,
           "contextBound": true
         },
@@ -7754,162 +7606,6 @@
             "wanted",
             "none"
           ]
-        }
-      ],
-      "noPalette": true
-    },
-    {
-      "name": "thread.budget",
-      "title": "Set Thread Budget",
-      "description": "Set a thread's spending limit in USD at Claude API rates (0 removes it). Reaching it while Claude works interrupts Claude and the thread needs attention (\"budget reached\"); messages still go. A budget above the cost re-arms it.",
-      "category": "Thread",
-      "args": [
-        {
-          "name": "id",
-          "type": "ARG_TYPE_STRING",
-          "description": "Thread id (or a unique suffix of 4+ characters) (default: the active thread)",
-          "id": true,
-          "contextBound": true
-        },
-        {
-          "name": "usd",
-          "type": "ARG_TYPE_STRING",
-          "required": true,
-          "description": "Budget in USD, e.g. 5 or 0.25; 0 removes it",
-          "positional": true
-        }
-      ],
-      "noPalette": true
-    },
-    {
-      "name": "thread.set-model",
-      "title": "Set Thread Model",
-      "description": "Switch a thread's model from its next request.",
-      "category": "Thread",
-      "args": [
-        {
-          "name": "id",
-          "type": "ARG_TYPE_STRING",
-          "description": "Thread id (or a unique suffix of 4+ characters) (default: the active thread)",
-          "id": true,
-          "contextBound": true
-        },
-        {
-          "name": "model",
-          "type": "ARG_TYPE_ENUM",
-          "required": true,
-          "description": "Model: a claude-* id with the 1M context suffix; quote it in the shell ('claude-opus-5-5[1m]')",
-          "enumValues": [
-            "claude-opus-5-5[1m]",
-            "claude-sonnet-5-5[1m]",
-            "claude-haiku-5-5[1m]"
-          ],
-          "positional": true
-        }
-      ]
-    },
-    {
-      "name": "thread.set-mode",
-      "title": "Set Thread Permissions",
-      "description": "Switch a thread's permission mode (thread.new's permission): supervised, accept-edits, or auto.",
-      "category": "Thread",
-      "args": [
-        {
-          "name": "id",
-          "type": "ARG_TYPE_STRING",
-          "description": "Thread id (or a unique suffix of 4+ characters) (default: the active thread)",
-          "id": true,
-          "contextBound": true
-        },
-        {
-          "name": "permission",
-          "type": "ARG_TYPE_ENUM",
-          "required": true,
-          "description": "supervised, accept-edits, or auto",
-          "enumValues": [
-            "supervised",
-            "accept-edits",
-            "auto"
-          ],
-          "positional": true
-        }
-      ]
-    },
-    {
-      "name": "thread.set-effort",
-      "title": "Set Thread Reasoning",
-      "description": "Change a thread's reasoning level. A running Claude restarts with it (resuming the conversation) once idle; a stopped one gets it at its next start.",
-      "category": "Thread",
-      "args": [
-        {
-          "name": "id",
-          "type": "ARG_TYPE_STRING",
-          "description": "Thread id (or a unique suffix of 4+ characters) (default: the active thread)",
-          "id": true,
-          "contextBound": true
-        },
-        {
-          "name": "effort",
-          "type": "ARG_TYPE_ENUM",
-          "required": true,
-          "description": "low, medium, high, or xhigh",
-          "enumValues": [
-            "low",
-            "medium",
-            "high",
-            "xhigh"
-          ],
-          "positional": true
-        }
-      ]
-    },
-    {
-      "name": "thread.workspace",
-      "title": "Set Thread Workspace",
-      "description": "Make a thread reference a workspace (its instructions and skills), or none; its projects stay. Applies from its next start.",
-      "category": "Thread",
-      "args": [
-        {
-          "name": "id",
-          "type": "ARG_TYPE_STRING",
-          "description": "Thread id (or a unique suffix of 4+ characters) (default: the active thread)",
-          "positional": true,
-          "id": true,
-          "contextBound": true
-        },
-        {
-          "name": "workspace",
-          "type": "ARG_TYPE_STRING",
-          "description": "Workspace id or name; empty clears it"
-        }
-      ],
-      "noPalette": true,
-      "noIndex": true
-    },
-    {
-      "name": "view.visual",
-      "title": "Show Reply Visual",
-      "description": "Append an immutable HTML visual to a reply. See daemon.capabilities --group rendering.",
-      "category": "Thread",
-      "args": [
-        {
-          "name": "html",
-          "type": "ARG_TYPE_STRING",
-          "required": true,
-          "description": "HTML fragment, up to 256 KiB (@<path>: read from that file, -: stdin)",
-          "fileOrStdin": true
-        },
-        {
-          "name": "title",
-          "type": "ARG_TYPE_STRING",
-          "description": "Accessible label"
-        },
-        {
-          "name": "thread",
-          "type": "ARG_TYPE_STRING",
-          "description": "Default: yours (default: the active thread)",
-          "id": true,
-          "contextBound": true
         }
       ],
       "noPalette": true
@@ -8035,28 +7731,29 @@
     {
       "name": "thread.snooze",
       "title": "Snooze Thread",
-      "description": "Snooze a thread until a time: it is listed apart and its tabs close, while Claude, its terminals and its pin are left as they are; then it returns needing attention (\"snooze ended\"). Or until an event: until-pr with on ends it when the pull request's checks finish, it is reviewed, merged, …; until-plugin with arg ends it when a plugin's wake source fires (thread snooze events lists both for a thread). An event that already happened is refused; one that can no longer happen (the pull request closed) ends the snooze too. A thread may snooze itself. thread unsnooze ends it, as do pinning, archiving and the user's message; another thread's message is delivered and leaves it snoozed. From a thread, unsnooze and pin work only on a thread it created.",
+      "description": "Snooze a thread until a time: it is listed apart and its tabs close, while Claude, its terminals and its pin are left as they are; then it returns needing attention (\"snooze ended\"). With no time, until your default snooze (Settings). Or until an event: repo and number with until end it when the pull request's checks finish, it is reviewed, merged, …; plugin with arg ends it when a plugin's wake source fires (thread snooze events lists both for a thread). An event that already happened is refused; one that can no longer happen (the pull request closed) ends the snooze too. A thread may snooze itself. snoozed=false ends it, as do pinning, archiving and the user's message; another thread's message is delivered and leaves it snoozed. From a thread, unsnoozing and pinning work only on a thread it created.",
       "category": "Thread",
       "args": [
         {
-          "name": "id",
+          "name": "thread",
           "type": "ARG_TYPE_STRING",
-          "description": "Thread id (or a unique suffix of 4+ characters) (default: the active thread)",
+          "description": "The threads, one or several (default: the active one; in a thread, your own); exit 1 if one fails (or a unique suffix of 4+ characters)",
           "positional": true,
+          "repeatable": true,
           "id": true,
           "contextBound": true
         },
         {
-          "name": "ids",
-          "type": "ARG_TYPE_STRING",
-          "description": "Comma-separated thread ids (or suffixes), to act on several instead of id; exit 1 if one fails",
-          "repeatable": true,
-          "id": true
+          "name": "snoozed",
+          "type": "ARG_TYPE_BOOL",
+          "description": "false: end its snooze or save; it is back in the list with its tabs, and \"snooze ended\" clears from one that already woke",
+          "defaultValue": "true"
         },
         {
-          "name": "until",
+          "name": "at",
           "type": "ARG_TYPE_STRING",
-          "description": "When the thread wakes: a duration (1h, 3h, 90m, 1h30m), tomorrow, next-week, a weekday (mon..sun), a date (2026-10-20, 9:00 AM), a local date and time (2026-10-20 14:00) or RFC 3339"
+          "description": "When the thread wakes: a duration (1h, 3h, 90m, 1h30m), tomorrow, next-week, a weekday (mon..sun), a date (2026-10-20, 9:00 AM), a local date and time (2026-10-20 14:00) or RFC 3339; default: your default snooze (the setting threads.default_snooze, save among its values)",
+          "defaultValue": "tomorrow"
         },
         {
           "name": "save",
@@ -8064,14 +7761,19 @@
           "description": "Save it for later: it never wakes"
         },
         {
-          "name": "until-pr",
+          "name": "repo",
           "type": "ARG_TYPE_STRING",
-          "description": "Snooze until an event on this pull request: owner/name#123, its URL, or #123 (one of the thread's)"
+          "description": "The pull request's repository, owner/name, with number: snooze until an event on that pull request; number alone is one of the thread's"
         },
         {
-          "name": "on",
+          "name": "number",
+          "type": "ARG_TYPE_INT",
+          "description": "The pull request's number, with repo"
+        },
+        {
+          "name": "until",
           "type": "ARG_TYPE_ENUM",
-          "description": "With until-pr, the event: checks-done (default; whatever the result), checks-passed, checks-failed, review, comment, review-requested, head-pushed, merged or closed",
+          "description": "With repo and number, the event: checks-done (default; whatever the result), checks-passed, checks-failed, review, comment, review-requested, head-pushed, merged or closed",
           "enumValues": [
             "checks-done",
             "checks-passed",
@@ -8085,14 +7787,14 @@
           ]
         },
         {
-          "name": "until-plugin",
+          "name": "plugin",
           "type": "ARG_TYPE_STRING",
           "description": "Snooze until a plugin's wake source fires: <plugin>/<source>"
         },
         {
           "name": "arg",
           "type": "ARG_TYPE_STRING",
-          "description": "With until-plugin, a source arg as name=value; the rest default from the source and this thread (its id, pull request, project)",
+          "description": "With plugin, a source arg as name=value; the rest default from the source and this thread (its id, pull request, project)",
           "repeatable": true
         },
         {
@@ -8102,40 +7804,32 @@
           "id": true,
           "internal": true
         }
-      ]
-    },
-    {
-      "name": "thread.snooze.default",
-      "title": "Snooze to Default",
-      "description": "Snooze a thread to your default snooze (Settings: Default snooze; tomorrow at 9:00 AM unless you change it), or save it for later when that is the default. As thread snooze with that time.",
-      "category": "Thread",
-      "args": [
+      ],
+      "rows": [
         {
-          "name": "id",
-          "type": "ARG_TYPE_STRING",
-          "description": "Thread id (or a unique suffix of 4+ characters) (default: the active thread)",
-          "positional": true,
-          "id": true,
-          "contextBound": true
+          "call": "thread.snooze --snoozed",
+          "args": {
+            "snoozed": "true"
+          },
+          "title": "Snooze to Default",
+          "description": "Snooze a thread until a time: it is listed apart and its tabs close, while Claude, its terminals and its pin are left as they are; then it returns needing attention (\"snooze ended\"). With no time, until your default snooze (Settings). Or until an event: repo and number with until end it when the pull request's checks finish, it is reviewed, merged, …; plugin with arg ends it when a plugin's wake source fires (thread snooze events lists both for a thread). An event that already happened is refused; one that can no longer happen (the pull request closed) ends the snooze too. A thread may snooze itself. snoozed=false ends it, as do pinning, archiving and the user's message; another thread's message is delivered and leaves it snoozed. From a thread, unsnoozing and pinning work only on a thread it created.",
+          "category": "Thread",
+          "keybindings": [
+            "cmd+shift+s"
+          ],
+          "available": true
         },
         {
-          "name": "to",
-          "type": "ARG_TYPE_ENUM",
-          "description": "The preset: 1h, 3h, tomorrow (9:00 AM), next-week (Monday 9:00 AM) or save (for later); default: the setting threads.default_snooze",
-          "enumValues": [
-            "1h",
-            "3h",
-            "tomorrow",
-            "next-week",
-            "save"
-          ],
-          "defaultValue": "tomorrow"
+          "call": "thread.snooze --snoozed=false",
+          "args": {
+            "snoozed": "false"
+          },
+          "title": "Unsnooze Thread",
+          "description": "Snooze a thread until a time: it is listed apart and its tabs close, while Claude, its terminals and its pin are left as they are; then it returns needing attention (\"snooze ended\"). With no time, until your default snooze (Settings). Or until an event: repo and number with until end it when the pull request's checks finish, it is reviewed, merged, …; plugin with arg ends it when a plugin's wake source fires (thread snooze events lists both for a thread). An event that already happened is refused; one that can no longer happen (the pull request closed) ends the snooze too. A thread may snooze itself. snoozed=false ends it, as do pinning, archiving and the user's message; another thread's message is delivered and leaves it snoozed. From a thread, unsnoozing and pinning work only on a thread it created.",
+          "category": "Thread",
+          "available": true
         }
-      ],
-      "keybindings": [
-        "cmd+shift+s"
-      ],
-      "noIndex": true
+      ]
     },
     {
       "name": "thread.shell.stop",
@@ -8151,37 +7845,14 @@
           "positional": true
         },
         {
-          "name": "id",
+          "name": "thread",
           "type": "ARG_TYPE_STRING",
-          "description": "Thread id (or a unique suffix of 4+ characters) (default: the active thread)",
+          "description": "The thread (default: the active one; in a thread, your own) (or a unique suffix of 4+ characters)",
           "id": true,
           "contextBound": true
         }
       ],
       "noPalette": true,
-      "noIndex": true
-    },
-    {
-      "name": "thread.stop-waiting",
-      "title": "Stop Waiting",
-      "description": "Remove everything that would wake a thread and stop its background shells. Child threads keep working and subagents run to their end.",
-      "category": "Thread",
-      "args": [
-        {
-          "name": "id",
-          "type": "ARG_TYPE_STRING",
-          "description": "Thread id (or a unique suffix of 4+ characters) (default: the active thread)",
-          "id": true,
-          "contextBound": true
-        },
-        {
-          "name": "shown-digest",
-          "type": "ARG_TYPE_STRING",
-          "description": "The task ids of the shells the user was shown: it refuses if another one runs by then. --yes alone stops what runs",
-          "internal": true
-        }
-      ],
-      "requiresConfirmation": true,
       "noIndex": true
     },
     {
@@ -8191,14 +7862,14 @@
       "category": "Thread",
       "args": [
         {
-          "name": "id",
+          "name": "thread",
           "type": "ARG_TYPE_STRING",
-          "description": "The thread to wake (default: the thread this runs in) (or a unique suffix of 4+ characters)",
+          "description": "The thread to wake (default: the active one; in a thread, your own) (or a unique suffix of 4+ characters)",
           "id": true,
           "contextBound": true
         },
         {
-          "name": "thread",
+          "name": "target",
           "type": "ARG_TYPE_STRING",
           "description": "Target thread id (or a unique suffix of 4+ characters)",
           "id": true
@@ -8210,9 +7881,14 @@
           "id": true
         },
         {
-          "name": "pr",
+          "name": "repo",
           "type": "ARG_TYPE_STRING",
-          "description": "Target pull request: owner/name#123 or its URL"
+          "description": "The pull request's repository, owner/name, with number: wake on that pull request"
+        },
+        {
+          "name": "number",
+          "type": "ARG_TYPE_INT",
+          "description": "The pull request's number, with repo"
         },
         {
           "name": "plugin",
@@ -8272,49 +7948,9 @@
       "noPalette": true
     },
     {
-      "name": "thread.setup.retry",
-      "title": "Try Setup Again",
-      "description": "Run a failed or canceled setup again, in the background: from the step that failed, or from the start after a cancel.",
-      "category": "Thread",
-      "args": [
-        {
-          "name": "id",
-          "type": "ARG_TYPE_STRING",
-          "description": "Thread id (or a unique suffix of 4+ characters) (default: the active thread)",
-          "positional": true,
-          "id": true,
-          "contextBound": true
-        }
-      ],
-      "noPalette": true
-    },
-    {
-      "name": "thread.unsnooze",
-      "title": "Unsnooze Thread",
-      "description": "End a thread's snooze or save: it is back in the list with its tabs. Clears \"snooze ended\" from one that already woke.",
-      "category": "Thread",
-      "args": [
-        {
-          "name": "id",
-          "type": "ARG_TYPE_STRING",
-          "description": "Thread id (or a unique suffix of 4+ characters) (default: the active thread)",
-          "positional": true,
-          "id": true,
-          "contextBound": true
-        },
-        {
-          "name": "ids",
-          "type": "ARG_TYPE_STRING",
-          "description": "Comma-separated thread ids (or suffixes), to act on several instead of id; exit 1 if one fails",
-          "repeatable": true,
-          "id": true
-        }
-      ]
-    },
-    {
       "name": "thread.unsubscribe",
       "title": "Unsubscribe Thread from Wakes",
-      "description": "Remove wake subscriptions by id (several separated by spaces or commas: every one must exist, or none is removed; exit 1 if a removal fails), or every subscription of a thread (default: the thread this runs in) to a target.",
+      "description": "Remove wake subscriptions by id (several separated by spaces or commas: every one must exist, or none is removed; exit 1 if a removal fails), or every subscription of a thread (default: the thread this runs in) to a target, or with all everything that would wake it; all with shells also stops its background shells. Child threads keep working, subagents run to their end.",
       "category": "Thread",
       "args": [
         {
@@ -8326,14 +7962,14 @@
           "id": true
         },
         {
-          "name": "id",
+          "name": "thread",
           "type": "ARG_TYPE_STRING",
-          "description": "With a target: the subscribed thread (default: the thread this runs in) (or a unique suffix of 4+ characters)",
+          "description": "With a target or all: the subscribed thread (default: the active one; in a thread, your own) (or a unique suffix of 4+ characters)",
           "id": true,
           "contextBound": true
         },
         {
-          "name": "thread",
+          "name": "target",
           "type": "ARG_TYPE_STRING",
           "description": "Remove the subscriptions to this thread (or a unique suffix of 4+ characters)",
           "id": true
@@ -8345,9 +7981,14 @@
           "id": true
         },
         {
-          "name": "pr",
+          "name": "repo",
           "type": "ARG_TYPE_STRING",
-          "description": "Remove the subscriptions to this pull request"
+          "description": "The pull request's repository, owner/name, with number: remove the subscriptions to that pull request"
+        },
+        {
+          "name": "number",
+          "type": "ARG_TYPE_INT",
+          "description": "The pull request's number, with repo"
         },
         {
           "name": "plugin",
@@ -8358,9 +7999,38 @@
           "name": "timers",
           "type": "ARG_TYPE_BOOL",
           "description": "Remove every timer (at, every) of the thread"
+        },
+        {
+          "name": "all",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Remove everything that would wake the thread: its subscriptions of every kind, and the wakes on their way or held for it"
+        },
+        {
+          "name": "shells",
+          "type": "ARG_TYPE_BOOL",
+          "description": "With all: also stop the thread's background shells (it asks first, naming them)"
+        },
+        {
+          "name": "shown-digest",
+          "type": "ARG_TYPE_STRING",
+          "description": "The task ids of the shells the user was shown: it refuses if another one runs by then. --yes alone stops what runs",
+          "internal": true
         }
       ],
-      "noPalette": true
+      "requiresConfirmation": true,
+      "noPalette": true,
+      "rows": [
+        {
+          "call": "thread.unsubscribe --all --shells",
+          "args": {
+            "all": "true",
+            "shells": "true"
+          },
+          "title": "Stop Waiting",
+          "description": "Remove wake subscriptions by id (several separated by spaces or commas: every one must exist, or none is removed; exit 1 if a removal fails), or every subscription of a thread (default: the thread this runs in) to a target, or with all everything that would wake it; all with shells also stops its background shells. Child threads keep working, subagents run to their end.",
+          "category": "Thread"
+        }
+      ]
     },
     {
       "name": "thread.wait",
@@ -8678,8 +8348,41 @@
     {
       "name": "thread.goto",
       "title": "Go to Thread",
-      "description": "Jump to a thread by name, project or linked pull request number: every thread that is not archived, the current space's first, snoozed ones last.",
-      "category": "View"
+      "description": "Let the user pick a thread: by name, project or linked pull request number (every thread that is not archived, the current space's first, snoozed ones last), or with text by what was said, across every thread (archived ones too), with a preview; Enter opens the message in its thread with the find bar on the match.",
+      "category": "View",
+      "args": [
+        {
+          "name": "query",
+          "type": "ARG_TYPE_STRING",
+          "description": "What to start with in the search field",
+          "positional": true
+        },
+        {
+          "name": "text",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Search what was said in the threads, not their names"
+        },
+        {
+          "name": "search",
+          "type": "ARG_TYPE_STRING",
+          "description": "With text: an agent search to open on (q-…; search.list lists them)"
+        }
+      ],
+      "rows": [
+        {
+          "call": "thread.goto --text",
+          "args": {
+            "text": "true"
+          },
+          "title": "Search Threads",
+          "description": "Find threads by name and messages across every thread (archived ones too), with a preview; Enter opens the message in its thread with the find bar on the match.",
+          "category": "View",
+          "keybindings": [
+            "cmd+shift+f"
+          ],
+          "available": true
+        }
+      ]
     },
     {
       "name": "help.open",
@@ -8721,30 +8424,66 @@
       ]
     },
     {
-      "name": "thread.finished.next",
-      "title": "Next Finished Thread",
-      "description": "Open the thread that finished most recently and you have not seen, in any space: its space is shown and its tab focused.",
-      "category": "View",
-      "keybindings": [
-        "cmd+shift+b"
-      ],
-      "noIndex": true
-    },
-    {
       "name": "thread.next",
       "title": "Next Thread",
-      "description": "Select the thread below the current one in the sidebar.",
-      "category": "View"
-    },
-    {
-      "name": "thread.needs.next",
-      "title": "Next Thread Needing You",
-      "description": "Open the Needs you popup of the next thread waiting on you: a question, a permission or a plan to approve.",
+      "description": "Go to the next thread: the one below in the sidebar (back: above), or with among waiting the next waiting on you (its Needs you popup), with among done the one whose turn ended most recently and you have not seen.",
       "category": "View",
-      "keybindings": [
-        "cmd+shift+n"
+      "args": [
+        {
+          "name": "among",
+          "type": "ARG_TYPE_ENUM",
+          "description": "list: the sidebar (default); waiting: threads waiting on you; done: threads whose turn ended and you have not seen",
+          "enumValues": [
+            "list",
+            "waiting",
+            "done"
+          ],
+          "positional": true
+        },
+        {
+          "name": "back",
+          "type": "ARG_TYPE_BOOL",
+          "description": "With list: the thread above instead"
+        }
       ],
-      "noIndex": true
+      "rows": [
+        {
+          "call": "thread.next --back",
+          "args": {
+            "back": "true"
+          },
+          "title": "Previous Thread",
+          "description": "Select the thread above the current one in the sidebar.",
+          "category": "View",
+          "available": true
+        },
+        {
+          "call": "thread.next waiting",
+          "args": {
+            "among": "waiting"
+          },
+          "title": "Next Thread Needing You",
+          "description": "Open the Needs you popup of the next thread waiting on you: a question, a permission or a plan to approve.",
+          "category": "View",
+          "keybindings": [
+            "cmd+shift+n"
+          ],
+          "available": true
+        },
+        {
+          "call": "thread.next done",
+          "args": {
+            "among": "done"
+          },
+          "title": "Next Finished Thread",
+          "description": "Open the thread that finished most recently and you have not seen, in any space: its space is shown and its tab focused.",
+          "category": "View",
+          "keybindings": [
+            "cmd+shift+b"
+          ],
+          "available": true
+        }
+      ]
     },
     {
       "name": "palette.open",
@@ -8944,12 +8683,6 @@
       "noIndex": true
     },
     {
-      "name": "thread.previous",
-      "title": "Previous Thread",
-      "description": "Select the thread above the current one in the sidebar.",
-      "category": "View"
-    },
-    {
       "name": "composer.stage",
       "title": "Put Text in Composer",
       "description": "Put text in a thread's composer without sending it, in every app window that shows the thread, and focus its prompt: it replaces an empty draft, else goes on a new line after it. The user reads, edits and sends it.",
@@ -8981,23 +8714,6 @@
         "cmd+s"
       ],
       "internal": true
-    },
-    {
-      "name": "search.open",
-      "title": "Search Threads",
-      "description": "Find threads by name and messages across every thread (archived ones too), with a preview; Enter opens the message in its thread with the find bar on the match.",
-      "category": "View",
-      "args": [
-        {
-          "name": "id",
-          "type": "ARG_TYPE_STRING",
-          "description": "An agent search to open on (q-…; search.list lists them)",
-          "positional": true
-        }
-      ],
-      "keybindings": [
-        "cmd+shift+f"
-      ]
     },
     {
       "name": "settings.open",
@@ -9205,7 +8921,7 @@
       "noIndex": true
     },
     {
-      "name": "view.thread-diff",
+      "name": "thread.diff",
       "title": "Toggle Thread Diff",
       "description": "Go to the focused thread's diff, opening it beside the thread when it is not open; from that diff, go back to the thread. Acts on the focused tab (--tab: that one); it only moves the user's focus.",
       "category": "View",
@@ -9225,20 +8941,36 @@
       "keybindings": [
         "cmd+shift+d"
       ],
-      "noIndex": true
+      "noIndex": true,
+      "internal": true
     },
     {
-      "name": "view.thread-info",
+      "name": "thread.info",
       "title": "Toggle Thread Info",
-      "description": "Show or hide the focused thread's info card beside its conversation: its checkout, branch and pull requests, git state, shells, related threads and agents, MCP servers, context and usage. Each thread keeps its own choice (thread.info).",
+      "description": "Show or hide a thread's info card (its checkout, branch and pull requests, git state, shells, related threads, MCP servers, context and usage) beside its conversation. The choice is kept with the thread across panes, spaces and restarts; a thread never toggled follows the setting layout.thread_info. Default: toggle.",
       "category": "View",
+      "args": [
+        {
+          "name": "thread",
+          "type": "ARG_TYPE_STRING",
+          "description": "The thread (default: the active one; from inside a thread, required) (or a unique suffix of 4+ characters)",
+          "positional": true,
+          "id": true,
+          "contextBound": true
+        },
+        {
+          "name": "open",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Show it (true) or hide it (false); default: the opposite of now"
+        }
+      ],
       "keybindings": [
         "cmd+shift+i"
       ],
-      "noIndex": true
+      "internal": true
     },
     {
-      "name": "view.usage",
+      "name": "usage.open",
       "title": "Usage",
       "description": "Show the Usage page in every app window: token usage and its cost per day and per model over every thread.",
       "category": "View",

@@ -82,7 +82,7 @@ function ReviewEditor({ threadId, task, onSent, preview }: ReviewProps) {
     setError("");
     const request = board.requests?.find((r) => r.taskIds.includes(latest.parentId || latest.id));
     const args = reviewMessage(latest, request?.id, choice, choice === "approve" ? "" : note);
-    const result = await runCommandForResult(THREAD_COMMANDS.send, { id: threadId, ...args }, { ctx: threadContext(threadId), quiet: true });
+    const result = await runCommandForResult(THREAD_COMMANDS.send, { thread: threadId, ...args }, { ctx: threadContext(threadId), quiet: true });
     if (result) {
       if (choice !== "approve") keepReviewDraft(task.id);
       // The modal closes. In Preview keep the button locked until the

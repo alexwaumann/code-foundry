@@ -88,7 +88,7 @@ test("a toast's snooze menu opens over the Toaster's layer, where a preset can b
 test("a card's thread link moves the window to the thread in its own space", async ({ page }) => {
   await openApp(page);
   await run(page, "space.new", { name: "Other", focus: "false" });
-  await run(page, "thread.space.move", { id: "s-4", space: "Other" });
+  await run(page, "thread.space.move", { thread: "s-4", space: "Other" });
   await post(`title=${enc("Stage integration failed")}&level=error&thread=s-4&source=test-watcher`);
   await expect(page.getByTestId("space-tab").filter({ hasText: "Main" })).toHaveAttribute("data-current", "true");
   await page.getByTestId("notification-bell").click();
@@ -125,7 +125,7 @@ test("a GitHub card's Open PR opens the pull request's tab in the app, focused; 
   };
   await expect.poll(focusedOne).toMatch(/^t-/);
   const first = await focusedOne();
-  await run(page, "thread.open", { id: "s-1", focus: "true" });
+  await run(page, "thread.open", { thread: "s-1", focus: "true" });
   await expect.poll(async () => (await prTabs()).focused).not.toBe(first);
   await press();
   await expect.poll(focusedOne).toBe(first);

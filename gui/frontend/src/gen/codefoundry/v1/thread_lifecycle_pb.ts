@@ -440,7 +440,7 @@ export type Thread = Message<"codefoundry.v1.Thread"> & {
   agentRuns: AgentRun[];
 
   /**
-   * An effort change (thread.set-effort) not applied yet: effort is
+   * An effort change (thread.edit --effort) not applied yet: effort is
    * the new level, and Claude restarts with it (--resume) once the running turn ends.
    * Never set on a thread that is not running (its next start passes the row's
    * effort). Not persisted.
@@ -724,7 +724,7 @@ export type Thread = Message<"codefoundry.v1.Thread"> & {
   residentName: string;
 
   /**
-   * The thread's session epoch: 1 until its first thread.reseed, then one more per
+   * The thread's session epoch: 1 until its first reseed (Ember's), then one more per
    * reseed. Persisted.
    *
    * @generated from field: int32 epoch = 65;
@@ -732,7 +732,7 @@ export type Thread = Message<"codefoundry.v1.Thread"> & {
   epoch: number;
 
   /**
-   * A reseed (thread.reseed) waits for the running turn to end: Claude still runs
+   * A reseed waits for the running turn to end: Claude still runs
    * the old session and stops once it is back at its prompt with nothing running; the
    * next message starts the fresh one. Set until the old process is gone, also while
    * it closes for the reseed. Never set on a stopped thread (its next start is fresh).

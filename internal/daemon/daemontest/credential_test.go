@@ -22,7 +22,7 @@ func TestAThreadsCredential(t *testing.T) {
 	claude("text-table.jsonl")(t, w)
 	d.command(t, true, "settings.set", map[string]any{"key": "ember.enabled", "value": true})
 	ember := at(t, d.command(t, true, "data.read", map[string]any{"resource": "ember.status"}), "threadId")
-	d.command(t, true, "thread.send", map[string]any{"id": ember, "text": "Hello"}) // its Claude starts with a message
+	d.command(t, true, "thread.send", map[string]any{"thread": ember, "text": "Hello"}) // its Claude starts with a message
 	d.command(t, true, "ember.memory.add", map[string]any{"text": "Likes tables", "kind": "personal"})
 	start := func(name string) string {
 		return at(t, d.command(t, true, "thread.new", map[string]any{"project": project, "prompt": "Hello", "name": name}), "thread.id")
@@ -59,7 +59,7 @@ func TestAThreadsCredential(t *testing.T) {
 				{"data.read", "only the user and Ember can", map[string]any{"resource": "ember.request.list"}},
 				{"data.read", "is Ember's chat", map[string]any{"resource": "thread.transcript", "args": `{"id":"` + ember + `"}`}},
 				{"thread.read", "is Ember's chat", map[string]any{"id": ember}},
-				{"thread.fork", "is Ember's chat", map[string]any{"id": ember}},
+				{"thread.fork", "is Ember's chat", map[string]any{"thread": ember}},
 				{"thread.agents", "is Ember's chat", map[string]any{"id": ember}},
 				{"data.read", "is Ember's chat", map[string]any{"resource": "thread.pending", "args": `{"id":"` + ember + `"}`}},
 				{"data.read", "is Ember's chat", map[string]any{"resource": "request.list", "args": `{"thread":"` + ember + `"}`}},
@@ -68,7 +68,7 @@ func TestAThreadsCredential(t *testing.T) {
 					t.Errorf("%s: %q, %v, want it refused: %s", refused.name, res, err, refused.why)
 				}
 			}
-			if _, err := run(t, as, claim, "thread.send", map[string]any{"id": other, "text": "From " + name, "reply": "none"}); err != nil {
+			if _, err := run(t, as, claim, "thread.send", map[string]any{"thread": other, "text": "From " + name, "reply": "none"}); err != nil {
 				t.Errorf("thread.send: %v", err)
 			}
 			if _, err := run(t, as, claim, "data.read", map[string]any{"resource": "thread.list"}); err != nil {

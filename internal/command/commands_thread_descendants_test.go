@@ -220,10 +220,10 @@ func TestThreadArchiveDescendants(t *testing.T) {
 			args:     map[string]string{"descendants-of": "s-0rch00000000", "archived": "false"},
 			wantMsg:  "unarchived 2 threads: s-a10000000000, s-a20000000000",
 			wantReqs: []any{commandtest.ArchiveThread{ID: "s-a10000000000"}, commandtest.ArchiveThread{ID: "s-a20000000000"}}},
-		{name: "not with ids", threads: quiet, confirmed: true,
-			args: map[string]string{"descendants-of": "s-0rch00000000", "ids": "s-a10000000000"}, wantErr: true},
+		{name: "not with threads", threads: quiet, confirmed: true,
+			args: map[string]string{"descendants-of": "s-0rch00000000", "thread": "s-a10000000000"}, wantErr: true},
 		{name: "include-root alone", threads: quiet, confirmed: true,
-			args: map[string]string{"id": "s-a10000000000", "include-root": "true"}, wantErr: true},
+			args: map[string]string{"thread": "s-a10000000000", "include-root": "true"}, wantErr: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
