@@ -107,7 +107,7 @@ func (w *world) open(t *testing.T) {
 var keptFromPages = []string{"ember.archive.list", "ember.followup.list", "ember.memory.list", "ember.request.list", "ember.request.messages", "ember.task.versions"}
 
 // emberChat are the reads of a thread that keep Ember's chat from a page (internal/pageop).
-var emberChat = []string{"thread.transcript", "thread.item", "thread.prompts"}
+var emberChat = []string{"thread.transcript", "thread.item", "thread.prompts", "thread.pending", "thread.agents"}
 
 // kept reports that a page may not watch the call.
 func (w *world) kept(t *testing.T, call string) bool {

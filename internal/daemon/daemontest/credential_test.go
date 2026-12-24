@@ -59,6 +59,10 @@ func TestAThreadsCredential(t *testing.T) {
 				{"data.read", "only the user and Ember can", map[string]any{"resource": "ember.request.list"}},
 				{"data.read", "is Ember's chat", map[string]any{"resource": "thread.transcript", "args": `{"id":"` + ember + `"}`}},
 				{"thread.read", "is Ember's chat", map[string]any{"id": ember}},
+				{"thread.fork", "is Ember's chat", map[string]any{"id": ember}},
+				{"thread.agents", "is Ember's chat", map[string]any{"id": ember}},
+				{"data.read", "is Ember's chat", map[string]any{"resource": "thread.pending", "args": `{"id":"` + ember + `"}`}},
+				{"data.read", "is Ember's chat", map[string]any{"resource": "request.list", "args": `{"thread":"` + ember + `"}`}},
 			} {
 				if res, err := run(t, as, claim, refused.name, refused.args); err == nil || !strings.Contains(err.Error(), refused.why) {
 					t.Errorf("%s: %q, %v, want it refused: %s", refused.name, res, err, refused.why)
@@ -139,6 +143,28 @@ func TestAThreadsCredential(t *testing.T) {
 			if res, err := run(t, d.as(t, ember), claim, "thread.read", map[string]any{"id": ember}); err != nil || !strings.Contains(res, "Hello") {
 				t.Errorf("thread.read of its chat: %q, %v", res, err)
 			}
+		}
+	})
+
+	t.Run("Ember's words stay with it", func(t *testing.T) {
+		d.command(t, true, "thread.wait", map[string]any{"id": ember, "until": "idle"})
+		for _, c := range []struct {
+			who    string
+			said   bool
+			result func() (string, error)
+		}{
+			{"the user", true, func() (string, error) { return d.run(t, true, "thread.wait", map[string]any{"id": ember}) }},
+			{"Ember", true, func() (string, error) { return d.runAs(t, ember, "thread.wait", map[string]any{"id": ember}) }},
+			{"a worker", false, func() (string, error) { return d.runAs(t, worker, "thread.wait", map[string]any{"id": ember}) }},
+			{"a page", false, func() (string, error) { return d.run(t, false, "thread.wait", map[string]any{"id": ember}) }},
+		} {
+			// What its Claude told the user (text-table.jsonl).
+			if res, err := c.result(); err != nil || strings.Contains(res, "Mercury") != c.said || !strings.Contains(res, ember) {
+				t.Errorf("%s: thread.wait %q, %v", c.who, res, err)
+			}
+		}
+		if res, err := d.runAs(t, worker, "thread.get", map[string]any{"id": ember}); err != nil || !strings.Contains(res, `"residentName":"ember"`) {
+			t.Errorf("thread.get by a worker: %q, %v", res, err)
 		}
 	})
 

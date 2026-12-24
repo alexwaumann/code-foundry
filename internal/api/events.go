@@ -240,6 +240,7 @@ func (h *Events) Watch(ctx context.Context, req *connect.Request[v1.WatchEventsR
 	beat := newHeartbeat(h.beat)
 	defer beat.Stop()
 	agent := capability.CallerFromContext(ctx).Agent
+	kept := h.chatKept(ctx) // events_ember_chat.go
 	return h.stream(ctx, selectSources(h.sources(), req.Msg.GetSources()), since, streamOut{
 		// Before the first send: a GUI that sees an event knows SetClientState will find it.
 		joined: func() func() { return h.joinClient(ctx, req.Msg) },
@@ -248,7 +249,7 @@ func (h *Events) Watch(ctx context.Context, req *connect.Request[v1.WatchEventsR
 			if agent {
 				ev = forAgent(ev)
 			}
-			return stream.Send(ev)
+			return stream.Send(kept(ev))
 		},
 		beat:            beat.C(),
 		flush:           true,

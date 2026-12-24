@@ -38,6 +38,8 @@ type ThreadMessages struct {
 	Item    func(thread.Item) *v1.ThreadItem
 	Agents  func([]thread.AgentRun) []*v1.ThreadAgentRun
 	Removed func(thread.RemovedThread) *v1.RemovedThread
+	// Withheld is Ember's record without the words of its chat (ember_chat_kept.go).
+	Withheld func(*v1.Thread) *v1.Thread
 }
 
 // Threads are the threads as pages get them.

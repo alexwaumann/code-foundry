@@ -13,6 +13,7 @@ import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
 import type { UiContext } from "../../src/gen/codefoundry/v1/command_pb";
+import { keepChat, recordFor } from "../emberChatKept";
 import {
   ListThreadsResponseSchema,
   RemovedThreadSchema,
@@ -772,10 +773,10 @@ function removedOf(err: unknown) {
 }
 
 /** thread.get. */
-function runGet(w: World, a: Args): InvokeResult {
+function runGet(w: World, a: Args, c: UiContext | undefined): InvokeResult {
   let t: Thread;
   try {
-    t = create(ThreadSchema, B.getThread(w, a.id ?? "", true));
+    t = create(ThreadSchema, recordFor(w, c, B.getThread(w, a.id ?? "", true)));
   } catch (err) {
     const r = removedOf(err);
     if (r) throw removedError(r, "");
@@ -860,7 +861,8 @@ export const commands: AreaCommands = (w) => {
     }),
     verb("thread.fork", {
       when: hasThread,
-      run: (_c, a) => {
+      run: (c, a) => {
+        keepChat(w, c, a.id ?? ""); // a copy of the conversation
         const f = B.fork(w, a.id ?? "", a.name ?? "", a.at ?? "");
         focusCreated(w, a, f);
         const t = msg(w, f);
@@ -1068,7 +1070,7 @@ export const commands: AreaCommands = (w) => {
         return out(result(m, JSON.stringify({ thread: threadRecord(t), restarted })));
       },
     }),
-    verb("thread.get", { when: hasThread, run: (_c, a) => out(runGet(w, a)) }),
+    verb("thread.get", { when: hasThread, run: (c, a) => out(runGet(w, a, c)) }),
     verb("thread.label", {
       when: hasThread,
       run: (_c, a) => {

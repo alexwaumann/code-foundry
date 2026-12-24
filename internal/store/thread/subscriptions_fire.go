@@ -190,6 +190,7 @@ func (m *Manager) threadPart(ctx context.Context, sub Subscription, t Thread, at
 	if Meets(CondIdle, t) {
 		d.checkouts = m.wakeCheckouts(ctx, t)
 	}
+	t, d = residentWithheld(t, d)
 	return threadWakePart{sub: sub, t: t, at: at, d: d}
 }
 
