@@ -12,7 +12,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/workspace"
 )
 
-// Fuzz round fixes.
+// Cases that fuzzing workspaces found broken.
 
 // What a workspace adds to a spawn: inside the root only the managed dir (Claude loads
 // the root's file as the cwd's parent's); a member outside it gets the root's own file;

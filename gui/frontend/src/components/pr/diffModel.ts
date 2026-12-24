@@ -1,5 +1,5 @@
 /**
- * A pull request diff's model (the diff tab's, first the Code tab's): GitHub's unified diff
+ * A pull request diff's model (the diff tab's): GitHub's unified diff
  * parsed into the library's per-file metadata, the file list's rows, and the old side of a
  * file rebuilt from its head copy for hunk expansion.
  */

@@ -2,7 +2,7 @@
  * The layout slice: the window shell's spaces, pane trees, panes, tabs and thread records as the
  * daemon's layout source publishes them. The daemon is the only writer; this slice holds what it
  * last confirmed, plus the two changes applied before the daemon answers (focusing a tab or a
- * pane, 2.6), which its next event confirms or corrects.
+ * pane), which its next event confirms or corrects.
  *
  * Shape: `spaceOrder`, `trees` (per space, structure only: ids, directions, sizes), `panes` (by
  * id: tab ids, active), `tabs` (by id) and `threads` (by thread id). Applying an event keeps the

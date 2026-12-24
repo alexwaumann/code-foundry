@@ -3,11 +3,12 @@
  * is a registry command invoked with an explicit thread context, so the palette,
  * keybindings, CLI, and these buttons all reach the same code in the daemon.
  *
- * The follow-up composer and controls. Every action is a thread.* registry command invoked with the thread's context, like
- * the new-thread composer's thread.new: thread.send (ThreadService.Send),
- * thread.interrupt, thread.respond, thread.set-model, thread.set-mode and thread.set-effort. The draft lives in the compose
- * store under `thread:<id>` (its text with the composer's tags as tokens, its images), so
- * switching threads keeps what was typed.
+ * The follow-up composer and controls. Every action is a thread.* registry command
+ * invoked with the thread's context, like the new-thread composer's thread.new:
+ * thread.send (ThreadService.Send), thread.interrupt, thread.respond, thread.set-model,
+ * thread.set-mode and thread.set-effort. The draft lives in the compose store under
+ * `thread:<id>` (its text with the composer's tags as tokens, its images), so switching
+ * threads keeps what was typed.
  */
 import { notify } from "@/lib/notify";
 import { isFailedPrecondition, isNotFound } from "@/api/errors";

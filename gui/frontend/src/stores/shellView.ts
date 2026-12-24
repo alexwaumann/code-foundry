@@ -1,11 +1,12 @@
 /**
- * The window shell's view state: what one window draws and is never stored in the daemon or in localStorage. The layout
- * itself (spaces, panes, tabs, the focused pane) is the daemon's (stores/layout.ts).
+ * The window shell's view state: what one window draws and is never stored in the daemon or in
+ * localStorage. The layout itself (spaces, panes, tabs, the focused pane) is the daemon's
+ * (stores/layout.ts).
  *
  * - `mode`: this window waits for the daemon's layout (and the first-load import), or draws it.
  *   Latched to "shell" by shell/legacyImport.ts when the layout and import stores settle.
  * - `frame`: the pane grid as last drawn (rectangles in layout px): the direction keys find
- *   neighbours on it (shell/keyPresenters.ts), as the spec says they do on the rendered frame.
+ *   neighbours on it (shell/keyPresenters.ts).
  * - `focusRequest`: asks a pane to take the keyboard into its active tab (a key or a command
  *   moved the focus; a click puts the keyboard where it clicked by itself). Each request is served
  *   once (takeFocusRequest): a pane that remounts later (full screen ends, a space shown again, a

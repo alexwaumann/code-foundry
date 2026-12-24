@@ -1,7 +1,7 @@
 import { ReplyMark, ThreadRelation, type ThreadMessageSent, type UserMessageItem } from "@/gen/codefoundry/v1/thread_pb";
 import { ms } from "./timestamp";
 
-// Reply marks on thread-to-thread messages: the view models a later change draws
+// Reply marks on thread-to-thread messages: the view models of what the thread draws
 // ("wants a reply" on an incoming message, "asked · waiting for a reply" / "replied" /
 // "told · no reply needed" on the sender's side).
 

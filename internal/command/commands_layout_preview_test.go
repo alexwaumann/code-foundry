@@ -13,9 +13,9 @@ import (
 	core "github.com/alexwaumann/code-foundry/internal/layout"
 )
 
-// thread.open --preview: the user's open of an archived or snoozed thread, or of a child whose creator exists, is a preview, any
-// other thread's a kept tab; a thread or a page cannot ask for one, nor can an open with a place. tab.keep keeps one, and the read
-// verbs mark it.
+// thread.open --preview: the user's open of an archived or snoozed thread, or of a child whose
+// creator exists, is a preview, any other thread's a kept tab; a thread or a page cannot ask for
+// one, nor can an open with a place. tab.keep keeps one, and the read verbs mark it.
 func TestThreadOpenPreview(t *testing.T) {
 	archived := &v1.Thread{Id: "s-arch00000001", ArchivedAt: timestamppb.Now()}
 	snoozed := &v1.Thread{Id: "s-snoz00000001", SnoozedUntil: timestamppb.Now()}

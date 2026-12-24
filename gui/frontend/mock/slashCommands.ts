@@ -1,8 +1,8 @@
 /**
  * A running thread's slash commands in the mock daemon: Claude's list as the daemon passes it
  * on (the replaced and terminal-only built-ins already dropped), in Claude's order: the
- * project's skills (`deploy`, `review`, as mock/filesystem.ts scans them; Claude appends "
- * (project)"), the user's `commit`, built-ins and bundled skills, then a plugin's skills.
+ * project's skills (`deploy`, `review`, as mock/filesystem.ts scans them; Claude appends
+ * " (project)"), the user's `commit`, built-ins and bundled skills, then a plugin's skills.
  * Seeded with the MCP status on running threads (mock/thread.ts load and seed).
  *
  * Send refuses a message whose first word is a command the app replaces, with the

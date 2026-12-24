@@ -5,9 +5,9 @@ name: release
 # assets from `make package`, tag + `gh release create` by scripts/release.sh
 # (idempotent, so a failed run can simply be re-run).
 #
-#   green sweep tip: the local sweep runs the whole
-#                      suite on a Mac after every merge, and when it is green dispatches
-#                      this workflow with channel=tip and commit=<the swept commit>. That
+#   green sweep        tip: the local sweep runs the whole suite on a Mac after every
+#                      merge, and when it is green dispatches this workflow with
+#                      channel=tip and commit=<the swept commit>. That
 #                      commit becomes a prerelease vX.Y.Z-tip.N (X.Y.Z the stable this
 #                      commit would become, N the first-parent commits since the last
 #                      stable), then the tip releases beyond the newest five are deleted

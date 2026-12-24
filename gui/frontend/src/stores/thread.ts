@@ -1,11 +1,13 @@
 /**
- * Threads' items. One ThreadService.WatchThread per visible thread view (the content pane's thread, and the Needs you
- * popup's): a view of another thread opens its own, the same thread shown twice shares one (startThreadWatch counts its
- * holders). It is what marks the thread's turns seen. The Watch sends a snapshot, then events with the thread's seq: an
- * event whose seq is not above the log's is dropped, and a later snapshot (a resync after drops, or a reconnect) replaces
- * the log. Items keep their identity while unchanged (structural equality), so a row only
- * re-renders for its own item. Events are applied in batches, at most one store update per
- * frame, so a fast stream of text deltas costs one render per frame.
+ * Threads' items. One ThreadService.WatchThread per visible thread view (the content
+ * pane's thread, and the Needs you popup's): a view of another thread opens its own, the
+ * same thread shown twice shares one (startThreadWatch counts its holders). It is what
+ * marks the thread's turns seen. The Watch sends a snapshot, then events with the
+ * thread's seq: an event whose seq is not above the log's is dropped, and a later
+ * snapshot (a resync after drops, or a reconnect) replaces the log. Items keep their
+ * identity while unchanged (structural equality), so a row only re-renders for its own
+ * item. Events are applied in batches, at most one store update per frame, so a fast
+ * stream of text deltas costs one render per frame.
  *
  * The EventService `thread` source feeds `pending` for every thread (its snapshot
  * is the pending requests of live threads); its item events are left to the Watch.

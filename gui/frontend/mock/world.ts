@@ -104,10 +104,9 @@ type WorkspaceInit = MessageInitShape<typeof WorkspaceSchema>;
 type WorkspaceEventInit = MessageInitShape<typeof WorkspaceEventSchema>;
 
 /**
- * A workspace (the daemon's workspace store since workspaces v2): a saved set of projects,
- * an optional root and where new threads start. What its managed dir holds (the
- * instructions file's name and the skills) is set by the test controls, as a thread
- * writing them would.
+ * A workspace (the daemon's workspace store): a saved set of projects, an optional root and
+ * where new threads start. What its managed dir holds (the instructions file's name and the
+ * skills) is set by the test controls, as a thread writing them would.
  */
 export interface MockWorkspace {
   id: string;
@@ -2638,12 +2637,12 @@ export class World {
   }
 
   /**
-   * Scenario: thread lineage. "Fix login redirect" (working) created "Add retry to login redirect" (finished; its log starts with the
-   * daemon's "Created by" note) and six siblings of it, one archived; "Add retry…" created "Write retry backoff tests". All held (the
+   * Scenario: thread lineage. "Fix login redirect" (working) created "Add retry to login
+   * redirect" (finished; its log starts with the daemon's "Created by" note) and six siblings
+   * of it, one archived; "Add retry…" created "Write retry backoff tests". All held (the
    * clock leaves them alone). Every created thread is out of the sidebar while its creator
-   * exists (lib/inSidebar.ts). POST /__mock/lineage. Idempotent.
-   * Returns the ids, creator first, then the child, its siblings and its child in spawn
-   * order.
+   * exists (lib/inSidebar.ts). POST /__mock/lineage. Idempotent. Returns the ids, creator
+   * first, then the child, its siblings and its child in spawn order.
    */
   addLineage(): string[] {
     const ago = (min: number) => new Date(Date.now() - min * 60_000);

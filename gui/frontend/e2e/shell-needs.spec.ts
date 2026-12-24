@@ -2,9 +2,11 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { appPath, invocations, mockPost, mockUrl, openStreams, resetMock, threadsOpenAsTabs } from "./fixtures";
 
 /**
- * The Needs-you inbox, what only a browser shows: the pointer moving from a row into its hover card, the command preview and dialog geometry, the one-line
- * strip in a short pane, and the popup holding one WatchThread (shared with a pane) only while open. What the card shows and which verb each control runs
- * are vitest's (components/needs/*.test.tsx, lib/needsAsk.test.ts).
+ * The Needs-you inbox, what only a browser shows: the pointer moving from a row into its hover
+ * card, the command preview and dialog geometry, the one-line strip in a short pane, and the
+ * popup holding one WatchThread (shared with a pane) only while open. What the card shows and
+ * which verb each control runs are vitest's (components/needs/*.test.tsx,
+ * lib/needsAsk.test.ts).
  */
 
 type Tab = Record<string, unknown> & { id: string };

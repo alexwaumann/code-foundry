@@ -8,10 +8,11 @@ const TOGGLE = '[data-command-button="view.thread-info"]';
 const OWNS_ESCAPE = 'input, textarea, select, [contenteditable=""], [contenteditable="true"], [contenteditable="plaintext-only"], [role="menu"], [role="listbox"], [role="dialog"]';
 
 /**
- * The thread info card while the pane has no room for its column: the same content in a floating box at the top right of the
- * thread body (under the find bar while it is open), over the conversation (which does not reflow), as wide as the inline card
- * and inset by the same gap, scrolling inside. A non-modal region: Escape (outside a field or menu), a press outside it, another
- * thread or room again hide it.
+ * The thread info card while the pane has no room for its column: the same content in a floating
+ * box at the top right of the thread body (under the find bar while it is open), over the
+ * conversation (which does not reflow), as wide as the inline card and inset by the same gap,
+ * scrolling inside. A non-modal region: Escape (outside a field or menu), a press outside it,
+ * another thread or room again hide it.
  */
 export function ThreadInfoOverlay({ threadId, runId }: { threadId: string; runId?: string }) {
   const shown = useCardRoom((s) => s.overlayFor === threadId);

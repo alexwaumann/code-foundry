@@ -7,11 +7,11 @@ import (
 	core "github.com/alexwaumann/code-foundry/internal/layout"
 )
 
-// The composer as a tab and its drafts. composer.new is the shell's New thread: it focuses the space's
-// empty composer or opens one. The draft verbs are the composer's and the sidebar row's: the composer
-// starts, relabels and clears its draft as the user types; the row opens or discards it. So the draft verbs
-// are the window's alone (ForWindow): a draft is the user's, and a model starts threads with thread.new.
-// thread.new itself is unchanged until the shell is the window.
+// The composer as a tab and its drafts. composer.new is the shell's New thread: it focuses the
+// space's empty composer or opens one. The draft verbs are the composer's and the sidebar row's:
+// the composer starts, relabels and clears its draft as the user types; the row opens or discards
+// it. So the draft verbs are the window's alone (ForWindow): a draft is the user's, and a model
+// starts threads with thread.new.
 
 func draftArg() ArgSpec {
 	return positional(ArgSpec{Name: "draft", Type: String, ID: DraftID, Required: true, Description: "The draft" + IDHelp})

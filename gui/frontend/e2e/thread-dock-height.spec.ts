@@ -5,8 +5,8 @@ import { openRowThread } from "./shell-threads";
 /**
  * The timeline's bottom inset is the composer dock's height (components/thread/activity.ts
  * useElementHeight): the last row scrolls clear of the composer and of the row above it
- * (ComposerRow), which is part of the dock. The dock remounts with the thread (PaneOverlay is keyed by thread), so the height must follow the
- * current dock, not the first one.
+ * (ComposerRow), which is part of the dock. The dock remounts with the thread (PaneOverlay
+ * is keyed by thread), so the height must follow the current dock, not the first one.
  */
 
 test.beforeEach(async () => {

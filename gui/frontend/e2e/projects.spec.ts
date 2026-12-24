@@ -4,11 +4,13 @@ import { layoutState, openShellApp, paneNode, paneOf, rowNode } from "./shell";
 import { openLayout, openProjectsTab, PROJECTS_TAB, sizePane } from "./shell-pages";
 
 /**
- * The Projects view: the index (rows by last activity, status sentences, pills, setup links, filter, keyboard), a project's page
- * (header, picker, checkouts table, kind variants, details, narrow layout), the workspace page's header, navigation (the space's one
- * Projects tab keeping its page), and a project's Worktrees without threads with the remove confirm. The mock's projects: code-foundry
- * (repo-cf) and ghostty-playground (repo-gp) on GitHub, dotfiles (repo-dot, a remote that is not GitHub), sketches (repo-sk, git
- * without a remote) and writing (repo-wr, no git).
+ * The Projects view: the index (rows by last activity, status sentences, pills, setup links,
+ * filter, keyboard), a project's page (header, picker, checkouts table, kind variants, details,
+ * narrow layout), the workspace page's header, navigation (the space's one Projects tab keeping
+ * its page), and a project's Worktrees without threads with the remove confirm. The mock's
+ * projects: code-foundry (repo-cf) and ghostty-playground (repo-gp) on GitHub, dotfiles
+ * (repo-dot, a remote that is not GitHub), sketches (repo-sk, git without a remote) and writing
+ * (repo-wr, no git).
  */
 
 test.beforeEach(async () => {

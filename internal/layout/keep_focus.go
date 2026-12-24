@@ -2,11 +2,11 @@ package layout
 
 import "slices"
 
-// A call from inside a thread never moves the user's focus: Options.KeepFocus runs any op so. The op does what
-// it does to the tree, and then the focus is put back as it was: the current space, and in each space the tab
-// that had the focus (or, when that tab went, the pane that had it) and the order of the recently focused
-// tabs. A tab the op moved or opened stays active in its own pane, except in the focused pane,
-// where it waits behind the focused tab.
+// A call from inside a thread never moves the user's focus: Options.KeepFocus runs any op so.
+// The op does what it does to the tree, and then the focus is put back as it was: the current
+// space, and in each space the tab that had the focus (or, when that tab went, the pane that
+// had it) and the order of the recently focused tabs. A tab the op moved or opened stays
+// active in its own pane, except in the focused pane, where it waits behind the focused tab.
 
 // keepFocus puts before's focus back into after, which is in normal form and stays so.
 func keepFocus(before, after *State) {

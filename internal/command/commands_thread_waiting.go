@@ -7,9 +7,10 @@ import (
 	threadstore "github.com/alexwaumann/code-foundry/internal/store/thread"
 )
 
-// waitingWord is thread.list's status for a waiting thread (status idle, reason "waiting
-// on 2 child threads and 1 shell"): "waiting (on 2 children)", "waiting (on 1 child)", "waiting (on 1 thread)" (a thread it did not create),
-// "waiting (on 1 subagent)", "waiting (on 2 children and 1 shell)", or "waiting" while only a wake to it is queued. The reason is read by
+// waitingWord is thread.list's status for a waiting thread (status idle, reason "waiting on 2
+// child threads and 1 shell"): "waiting (on 2 children)", "waiting (on 1 child)", "waiting (on
+// 1 thread)" (a thread it did not create), "waiting (on 1 subagent)", "waiting (on 2 children
+// and 1 shell)", or "waiting" while only a wake to it is queued. The reason is read by
 // threadstore.ParseWaiting; child threads read "children" here. False for any other reason.
 func waitingWord(reason string) (string, bool) {
 	w, ok := threadstore.ParseWaiting(reason)

@@ -1267,7 +1267,8 @@ describe("bridge host: the page's access changed elsewhere", () => {
   });
 });
 
-// A page keeps cf.storage for its file, so a card and the tab opened from it, or two threads' views of the page, are one storage.
+// A page keeps cf.storage for its file, so a card and the tab opened from it, or two threads'
+// views of the page, are one storage.
 describe("bridge host: storage per page file", () => {
   const FILE = "/Users/me/notes/board.html";
 

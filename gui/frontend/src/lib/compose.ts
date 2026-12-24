@@ -181,7 +181,7 @@ export function baseText(base: string, many: boolean): string {
   return base ? `From ${base}` : many ? "From defaults" : "From default";
 }
 
-/** Branch from's footer while projects.base_from_origin is on (the rule). */
+/** Branch from's footer while projects.base_from_origin is on: the rule in words. */
 export function baseRuleText(many: boolean): string {
   return many ? "Each project takes origin's copy of the branch, or its own when that is ahead." : "The project takes origin's copy of the branch, or its own when that is ahead.";
 }

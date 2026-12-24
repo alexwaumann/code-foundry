@@ -1,6 +1,7 @@
 /**
- * The Needs-you inbox's window state: which thread's popup is open, which hover card it dismissed until its
- * anchor is hovered again, and each pending ask's detail for a card, read once without a Watch.
+ * The Needs-you inbox's window state: which thread's popup is open, which hover card it
+ * dismissed until its anchor is hovered again, and each pending ask's detail for a card, read
+ * once without a Watch.
  */
 import { useEffect, useMemo } from "react";
 import { create } from "zustand";

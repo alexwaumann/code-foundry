@@ -1,6 +1,6 @@
 /**
  * The app's chords pressed in a page frame. Keys in a frame never reach the app's document, so
- * the script the daemon writes into every page (internal/preview/ frame.js) posts a chord with
+ * the script the daemon writes into every page (internal/preview/frame.js) posts a chord with
  * cmd or ctrl, and an Escape the page left alone, as `{ type: "cf:chord", key, code, meta, ctrl,
  * alt, shift }`. The page shares its realm with that script and can post the same message itself,
  * so every one is taken as forged: HtmlFrame hears it only from its own frame while the user is

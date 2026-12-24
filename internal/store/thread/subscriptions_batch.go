@@ -9,8 +9,7 @@ import (
 	"time"
 )
 
-// Batched thread wakes, sibling counts and held lead
-// wakes.
+// Batched thread wakes, sibling counts and held lead wakes.
 //
 // Children of one orchestrator often settle together, milliseconds to a second apart.
 // Delivered one by one, the first wake starts a turn that tells the user "the others

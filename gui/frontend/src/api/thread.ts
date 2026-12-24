@@ -147,13 +147,13 @@ export type ThreadItemView = ItemBase &
   (
     /**
      * composerText: the composer's text with its tag tokens ("" when sent without the composer); see lib/userMessage.
-     * wake: set when the daemon sent it for a wake subscription, not the user. resumeNote: the line Claude got before
-     * the text after something other than the user stopped its previous turn (the budget stop, another thread's
-     * interrupt, an app restart). delivery: what became of a message that waited in Claude Code's queue: "queued"
-     * while Claude has not read it yet (sent while it worked), "read" (readAtMs says when, absent from an older
-     * daemon's item), "unsent" (Claude's process ended or dropped it before it read it); absent for a message Claude
-     * took in at once. from: set when another thread sent it with thread send: who, what it is to this thread, and
-     * its reply mark.
+     * wake: set when the daemon sent it for a wake subscription, not the user.
+     * resumeNote: the line Claude got before the text after something other than the user stopped its previous turn
+     * (the budget stop, another thread's interrupt, an app restart).
+     * delivery: what became of a message that waited in Claude Code's queue: "queued" while Claude has not read it
+     * yet (sent while it worked), "read" (readAtMs says when, absent from an older daemon's item), "unsent" (Claude's
+     * process ended or dropped it before it read it); absent for a message Claude took in at once.
+     * from: set when another thread sent it with thread send: who, what it is to this thread, and its reply mark.
      */
     | {
         kind: "user";

@@ -26,7 +26,7 @@ function Age({ atMs }: { atMs: number }) {
  * divider.
  *
  * With a `body` the line is a toggle: a chevron after the age, and once open the body as a
- * code block under it (PR 4 feeds a wake payload through it). Without one it is static.
+ * code block under it (a wake's payload). Without one it is static.
  */
 export function LineageNote({ icon, children, atMs, body, defaultOpen = false, testId }: { icon: ReactNode; children: ReactNode; atMs: number | null; body?: LineageNoteBody | null; defaultOpen?: boolean; testId?: string }) {
   const [open, setOpen] = useState(defaultOpen);

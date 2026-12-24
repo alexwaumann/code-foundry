@@ -364,9 +364,9 @@ promote:
 ## sweep-install: build the local sweep (cmd/sweep) and install it as a launchd agent that
 ## sweeps origin/main after every merge on this Mac, and make its coordinator thread in T3 Code
 ## if there is none. Run it from a checkout of main; run it again after cmd/sweep changes.
-## SWEEP_FLAGS passes flags to `sweep install` (-h lists them). sweep-uninstall: unload and
-## remove the agent; the logs, the state and the clone stay. sweep-status: the last sweep, where
-## its log is, its tip release, and the coordinator.
+## SWEEP_FLAGS passes flags to `sweep install` (-h lists them).
+## sweep-uninstall: unload and remove the agent; the logs, the state and the clone stay.
+## sweep-status: the last sweep, where its log is, its tip release, and the coordinator.
 SWEEP_BIN ?= $(HOME)/Library/Application Support/code-foundry/sweep/bin/code-foundry-sweep
 sweep-install:
 	go build -o "$(SWEEP_BIN)" ./cmd/sweep

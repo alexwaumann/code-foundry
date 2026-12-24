@@ -14,7 +14,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/project"
 )
 
-// The fixes from the workspaces v2 fuzz round, area A.
+// Cases that fuzzing threads, their checkouts and inheritance found broken.
 
 // branchRefs is a RefExists over the fake project store: a local branch exists while one
 // of the project's worktrees has it checked out, so a branch another Create made shows.

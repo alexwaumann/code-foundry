@@ -120,17 +120,21 @@ function useRows(threadId: string, working: boolean, strips: boolean): TimelineR
  * (new rows, growing text), and stays put once they scroll up. Only the user unpins it: a
  * scroll away from the bottom right after their wheel, touch, scroll key or a drag of the
  * scrollbar, or an upward one with the pointer over a page's frame, whose wheel goes to the
- * page (lib/scrollIntent.ts). Scrolls nobody asked for (the virtualizer keeping rows in place while it measures the ones above, the
- * browser clamping a shrinking list) never do, or the list would stop short of the last rows (a finished turn's answer under the
- * composer). A turn's header keeps its place on screen when the user folds or unfolds the turn with it. A turn that ends folds only
- * while the list is pinned; scrolled up, it stays open under the reader (its header turns from "Working" into "Worked for" in place)
- * and folds once the list is pinned again. Leaving the thread forgets its fold and expand choices (ThreadPane's WatchedThread): every
- * finished turn is folded on the next visit. A visit to one of its subagent runs is not leaving it. Leaving keeps the reader's place,
- * though (`place`, lib/timelinePlace.ts): a list left scrolled up opens there again, one left following the bottom opens at the bottom.
- * While the thread is on a turn (`strips`: working, or waiting on the user), that turn's runs of work show as strip rows. `bottomInset`
- * is the floating composer's height: the last row scrolls clear of it. Away from the bottom, a "Jump to bottom" chip floats above the
- * composer; it scrolls down and pins the list again. With a `bridge` the row above the composer has it instead (ComposerRow), and the
- * live turn's message is told to it for the elapsed time.
+ * page (lib/scrollIntent.ts). Scrolls nobody asked for (the virtualizer keeping rows in place
+ * while it measures the ones above, the browser clamping a shrinking list) never do, or the list
+ * would stop short of the last rows (a finished turn's answer under the composer). A turn's
+ * header keeps its place on screen when the user folds or unfolds the turn with it. A turn that
+ * ends folds only while the list is pinned; scrolled up, it stays open under the reader (its
+ * header turns from "Working" into "Worked for" in place) and folds once the list is pinned
+ * again. Leaving the thread forgets its fold and expand choices (ThreadPane's WatchedThread):
+ * every finished turn is folded on the next visit. A visit to one of its subagent runs is not
+ * leaving it. Leaving keeps the reader's place, though (`place`, lib/timelinePlace.ts): a list
+ * left scrolled up opens there again, one left following the bottom opens at the bottom. While
+ * the thread is on a turn (`strips`: working, or waiting on the user), that turn's runs of work
+ * show as strip rows. `bottomInset` is the floating composer's height: the last row scrolls clear
+ * of it. Away from the bottom, a "Jump to bottom" chip floats above the composer; it scrolls down
+ * and pins the list again. With a `bridge` the row above the composer has it instead
+ * (ComposerRow), and the live turn's message is told to it for the elapsed time.
  */
 export function Timeline({
   threadId,

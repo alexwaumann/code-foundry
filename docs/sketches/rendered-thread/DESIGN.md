@@ -3,9 +3,9 @@
 > Copied from `/tmp/cf-thread-sketch` by rendered threads PR 2.
 
 This is a static sketch of the opt-in "rendered" thread mode. The main pane shows one
-thread, "Fix stale PR
-badge", inside mocked app chrome: the sidebar, the thread header, and a follow-up composer
-at the bottom. It has three variants, and Alex picks one before PR 2 starts.
+thread, "Fix stale PR badge", inside mocked app chrome: the sidebar, the thread header,
+and a follow-up composer at the bottom. It has three variants, and Alex picks one before
+PR 2 starts.
 
 ```
 index.html?variant=a|b|c&theme=dark|light&state=permission|question|streaming

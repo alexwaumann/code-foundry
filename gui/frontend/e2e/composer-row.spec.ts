@@ -4,11 +4,13 @@ import { mockPost, mockUrl, openApp, resetMock, row } from "./fixtures";
 import { openRowThread } from "./shell-threads";
 
 /**
- * The row above a thread's composer and its pill over the mock's scripted thread s-r1. Which segments show, what they say and what each menu item runs
- * are src/components/thread/ComposerRow.test.tsx's and WaitingPanel.test.tsx's, the shortening
- * rule src/lib/composerPill.test.ts's; this keeps what needs a browser: nothing moves when the
- * pill comes and goes (the row 36px either way, the pill 8px above the composer card), the panel opens over the conversation, the list arrives over the
- * thread's stream, and all four segments fit a 480px pane.
+ * The row above a thread's composer and its pill over the mock's scripted thread s-r1. Which
+ * segments show, what they say and what each menu item runs are
+ * src/components/thread/ComposerRow.test.tsx's and WaitingPanel.test.tsx's, the shortening rule
+ * src/lib/composerPill.test.ts's; this keeps what needs a browser: nothing moves when the pill
+ * comes and goes (the row 36px either way, the pill 8px above the composer card), the panel
+ * opens over the conversation, the list arrives over the thread's stream, and all four segments
+ * fit a 480px pane.
  */
 
 const pill = (page: Page) => page.getByTestId("composer-pill");

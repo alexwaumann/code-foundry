@@ -12,15 +12,17 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/command"
 )
 
-// Install identity. A plugin's consent, its secrets and its data dir are kept by name, so a second package with the same
-// name would take them over: a release of another repository, another registry's entry, a dev link to another folder. The
-// plugins row records the origin they belong to (migration 0033): "registry:<url>", "github:<owner/repo>" (lower case),
-// "path:<folder>", or "manual:<package dir>" for a package put in plugins/ by hand and
-// enabled. A package of another origin may take the name only when nothing would be
-// inherited, or with force, which first deletes what there is (secrets, data, consent,
-// the session environment and flags) and removes the old package's threads, so the new
-// package starts empty and asks for consent again. An empty origin (a row from before the column that the migration could
-// not attribute) binds to the first origin that claims it.
+// Install identity. A plugin's consent, its secrets and its data dir are kept by name,
+// so a second package with the same name would take them over: a release of another
+// repository, another registry's entry, a dev link to another folder. The plugins row
+// records the origin they belong to (migration 0033): "registry:<url>",
+// "github:<owner/repo>" (lower case), "path:<folder>", or "manual:<package dir>" for a
+// package put in plugins/ by hand and enabled. A package of another origin may take the
+// name only when nothing would be inherited, or with force, which first deletes what
+// there is (secrets, data, consent, the session environment and flags) and removes the
+// old package's threads, so the new package starts empty and asks for consent again. An
+// empty origin (a row from before the column that the migration could not attribute)
+// binds to the first origin that claims it.
 
 // KindManual is an origin kind only: a package put in plugins/ by hand.
 const KindManual InstallKind = "manual"

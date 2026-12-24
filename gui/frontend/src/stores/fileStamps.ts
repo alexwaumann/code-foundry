@@ -1,12 +1,14 @@
 /**
  * Watches files on disk for the views that show them live: an inline page's card and its
- * Expand modal reload when their file is written. One watch per file, shared by every view of it: its stamp (size and modification time,
- * api/files.ts statFile) is read when the first view mounts, then every STAMP_POLL_MS
- * while the window is visible and at once when it becomes visible again. A stamp unlike
- * the last one calls the file's listeners; a file that went away calls only the listeners
- * that asked to hear it (`gone`: the File tab, which then says the file is not there), the
- * rest nothing until it is back (a card keeps the page it shows). Any writer counts: the thread's Edit or Write, its Bash (`cp` over the file,
- * `touch`, `sed -i`), another thread, the user's editor. The last view to go stops it.
+ * Expand modal reload when their file is written. One watch per file, shared by every
+ * view of it: its stamp (size and modification time, api/files.ts statFile) is read when
+ * the first view mounts, then every STAMP_POLL_MS while the window is visible and at once
+ * when it becomes visible again. A stamp unlike the last one calls the file's listeners;
+ * a file that went away calls only the listeners that asked to hear it (`gone`: the File
+ * tab, which then says the file is not there), the rest nothing until it is back (a card
+ * keeps the page it shows). Any writer counts: the thread's Edit or Write, its Bash (`cp`
+ * over the file, `touch`, `sed -i`), another thread, the user's editor. The last view to
+ * go stops it.
  *
  * A poll, not a stream: a stat a second of the few files on screen costs nothing.
  */

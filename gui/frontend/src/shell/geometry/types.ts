@@ -1,6 +1,6 @@
 /**
  * The plain shapes the shell's geometry works on. They follow the daemon's layout JSON
- * (internal/layout, plan 2.3: `t`, `id`, `tabs`, `active`, `dir`, `kids`, `sizes`), keeping only
+ * (internal/layout: `t`, `id`, `tabs`, `active`, `dir`, `kids`, `sizes`), keeping only
  * what geometry reads, so a pane tree from the layout slice or a Go test fixture passes as is.
  */
 

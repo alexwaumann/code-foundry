@@ -2,9 +2,9 @@ import { expect, test, type Page } from "@playwright/test";
 import { mockPost, openApp, resetMock, row } from "./fixtures";
 
 /**
- * The cold-cache note of a rendered thread's composer
- * over the mock's "Fix stale PR badge" (25.7K tokens of context, answered by
- * claude-opus-4-8, last result 2 minutes ago, TTL 1 h).
+ * The cold-cache note of a rendered thread's composer over the mock's "Fix stale PR badge"
+ * (25.7K tokens of context, answered by claude-opus-4-8, last result 2 minutes ago, TTL
+ * 1 h).
  */
 
 test.beforeEach(async () => {

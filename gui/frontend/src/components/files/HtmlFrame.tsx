@@ -25,11 +25,11 @@ import { isThemeAck, pageFrameNote, pageKey, pageOpenUrl, pageUnsupported, resiz
 const ThreadDialog = lazy(() => import("@/components/plugin/ThreadDialog"));
 
 /**
- * The sandbox of an untrusted page (a File tab on an arbitrary HTML file):
- * scripts, forms, and the dialogs, downloads and popups the frame's script answers for
- * (a link to another site opens in the browser), and an opaque origin, so it cannot reach another page's frame (a thread's,
- * whose bridge it would otherwise drive through `parent.frames`) nor keep any storage. Never `allow-top-navigation`, so a
- * link cannot replace the app.
+ * The sandbox of an untrusted page (a File tab on an arbitrary HTML file): scripts, forms,
+ * and the dialogs, downloads and popups the frame's script answers for (a link to another
+ * site opens in the browser), and an opaque origin, so it cannot reach another page's frame
+ * (a thread's, whose bridge it would otherwise drive through `parent.frames`) nor keep any
+ * storage. Never `allow-top-navigation`, so a link cannot replace the app.
  */
 export const HTML_PREVIEW_SANDBOX = "allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads";
 
@@ -77,11 +77,10 @@ export { CHORD_GAP_MS };
 export const LEFT_WAIT_MS = 400;
 
 /**
- * An HTML page in a sandboxed frame at a granted URL (usePreviewGrant). The File tab's
- * preview and a thread's inline page are this one frame. A page that links `/cf/v1/theme.css`
- * paints in the user's theme; the frame is also posted `{ type: "cf:theme", id, scheme, vars
- * }` on load and on every theme change, to "*" as before the bridge (a page holds nothing
- * secret in it).
+ * An HTML page in a sandboxed frame at a granted URL (usePreviewGrant). The File tab's preview
+ * and a thread's inline page are this one frame. A page that links `/cf/v1/theme.css` paints in
+ * the user's theme; the frame is also posted `{ type: "cf:theme", id, scheme, vars }` on load
+ * and on every theme change, to "*" as before the bridge (a page holds nothing secret in it).
  *
  * Theme changes:
  * - The iframe element's own `color-scheme` is the app's scheme, which WebKit hands the page
@@ -115,15 +114,19 @@ export const LEFT_WAIT_MS = 400;
  * and asks the document to reload itself (`{ type: "cf:reload" }`) FILES_RELOAD_MS after one
  * is written, so it stays on the file it is at. The page's own file is its host's to watch.
  *
- * The bridge (stores/bridgeHost.ts): a page loading `/cf/v1/bridge.js` runs verbs and
- * follows the app's state as `bridge` says: a trusted page as the thread it acts for, or without one; an untrusted page is in an opaque origin
- * (HTML_PREVIEW_SANDBOX) and has every call refused. A change of `bridge` loads the frame again (its sandbox changes with it), so the page
- * starts over under it. The frame's src carries a nonce of its own in its query (lib/bridge.ts withNonce; the fragment is the page's), which
- * the script sends back on every message. Only this frame's own window, at the origin its URL names ("null" in the sandbox), with that nonce is
- * heard; `cf:resize` and `cf:theme:ack` may come without one (a page without the script), never with another. A frame navigated to another URL,
- * another page's grant included, loses the nonce and with it the bridge; the page's own way to another file under its grant keeps it (bridge.js
- * carries the nonce on). Replies go to that window and origin. `onKey` hears this frame's own `{ type: "cf:key", key: "Escape" }`, with its
- * nonce only: Escape the page left alone (the lightbox closes on it).
+ * The bridge (stores/bridgeHost.ts): a page loading `/cf/v1/bridge.js` runs verbs and follows
+ * the app's state as `bridge` says: a trusted page as the thread it acts for, or without one;
+ * an untrusted page is in an opaque origin (HTML_PREVIEW_SANDBOX) and has every call refused. A
+ * change of `bridge` loads the frame again (its sandbox changes with it), so the page starts
+ * over under it. The frame's src carries a nonce of its own in its query (lib/bridge.ts
+ * withNonce; the fragment is the page's), which the script sends back on every message. Only
+ * this frame's own window, at the origin its URL names ("null" in the sandbox), with that nonce
+ * is heard; `cf:resize` and `cf:theme:ack` may come without one (a page without the script),
+ * never with another. A frame navigated to another URL, another page's grant included, loses
+ * the nonce and with it the bridge; the page's own way to another file under its grant keeps it
+ * (bridge.js carries the nonce on). Replies go to that window and origin. `onKey` hears this
+ * frame's own `{ type: "cf:key", key: "Escape" }`, with its nonce only: Escape the page left
+ * alone (the lightbox closes on it).
  *
  * The app's chords in the page: keys in the frame never reach the app's document. The user
  * entering the frame (a click, Tab: the host's own focus change, lib/frameAttention.ts) focuses

@@ -5,7 +5,7 @@ import (
 	"slices"
 )
 
-// Threads open as. The setting layout.threads_open_as says how a thread's own tab
+// "Threads open as": the setting layout.threads_open_as says how a thread's own tab
 // opens:
 //
 //   - Tabs: as a tab beside the others, by the placement rules (place.go threadHost).

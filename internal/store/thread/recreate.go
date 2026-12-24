@@ -12,20 +12,24 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/project"
 )
 
-// Recreating a removed worktree. A cleanup (project.worktree.cleanup) removes merged worktrees the app made and keeps their branches, and
-// project.worktree.remove removes the one it is given. A thread whose worktree went that way is made whole again when something starts its
-// Claude (a message, running): the worktree is made again at the same path, so Claude's transcript (keyed by the path) is found and --resume
-// keeps its memory. Viewing a thread never recreates anything.
+// Recreating a removed worktree. A cleanup (project.worktree.cleanup) removes merged
+// worktrees the app made and keeps their branches, and project.worktree.remove removes
+// the one it is given. A thread whose worktree went that way is made whole again when
+// something starts its Claude (a message, running): the worktree is made again at the
+// same path, so Claude's transcript (keyed by the path) is found and --resume keeps its
+// memory. Viewing a thread never recreates anything.
 //
 // It applies when the cwd is missing, lies under the app's worktrees directory
 // (Options.WorktreeRoot) and its branch is known: the row has one, or, for a thread
 // started in a worktree made for something else (checkout mode: no branch of its own),
 // the removal recorded it, or git still lists it (withListedHead: a folder deleted by hand).
-// Anything else keeps the refusal ensureCwd gives a missing worktree. The branch is the one the worktree had checked
-// out when the cleanup removed it (Thread.LastHeads, recorded by RememberHead; it may
-// have moved off the created-for branch: the path is the thread's checkout) while that branch exists locally or on
-// origin, else the branch the thread was created for (Thread.Branch), as before. The thread's other members'
-// worktrees are made again the same way (ensureMembers, placement.go), which records where they land.
+// Anything else keeps the refusal ensureCwd gives a missing worktree. The branch is the
+// one the worktree had checked out when the cleanup removed it (Thread.LastHeads,
+// recorded by RememberHead; it may have moved off the created-for branch: the path is
+// the thread's checkout) while that branch exists locally or on origin, else the branch
+// the thread was created for (Thread.Branch), as before. The thread's other members'
+// worktrees are made again the same way (ensureMembers, placement.go), which records
+// where they land.
 
 // fetchBranchTimeout bounds the fetch that looks for a branch on origin.
 const fetchBranchTimeout = 30 * time.Second

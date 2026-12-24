@@ -1,7 +1,7 @@
 /**
  * Actions in the mock daemon: per-project commands and their runs. ActionService
  * (mock/server.ts), the `action` event source, and the action.* commands. A terminal run
- * is a mock terminal (labels kind=action, see the label contract) whose output plays from
+ * is a mock terminal (labels kind=action, internal/termlabel) whose output plays from
  * a script on timers; a background run keeps its output. Runs finish with their script's
  * exit code, or when their terminal is killed (129), exits (TerminalService.Kill,
  * terminal.close, ^C: 130) or is removed while running (-1). Debug daemon ignores SIGHUP
@@ -16,10 +16,14 @@
  *   a-build0000000  Build         build      make build        terminal, exits 0 after ~1.5 s
  *   a-install00000  Install deps  configure  pnpm install      terminal, on worktree create, exits 0 after ~1.2 s
  *   a-debug0000000  Debug daemon  debug      make dev          terminal, runs until stopped
- * pnpm dev listens on 5173 once Vite says so, and a run's end clears its ports, as the daemon's probe does. echo, true, false, exit N, sleep
- * N and trap '' HUP (joined by ;, && or ||) print and end as sh runs them. Any other command prints two lines and exits after ~1.2 s with
- * the code in "exit N" (else 0); one containing "sleep infinity" or the word "dev" runs until stopped. Store refusals read like
- * internal/store/action's: the sentinel first ("failed precondition: this project already has…"), which Connect's rawMessage keeps.
+ * pnpm dev listens on 5173 once Vite says so, and a run's end clears its ports, as the
+ * daemon's probe does.
+ * echo, true, false, exit N, sleep N and trap '' HUP (joined by ;, && or ||) print and end as sh
+ * runs them.
+ * Any other command prints two lines and exits after ~1.2 s with the code in "exit N"
+ * (else 0); one containing "sleep infinity" or the word "dev" runs until stopped.
+ * Store refusals read like internal/store/action's: the sentinel first ("failed
+ * precondition: this project already has…"), which Connect's rawMessage keeps.
  */
 import { randomBytes } from "node:crypto";
 import type { MessageInitShape } from "@bufbuild/protobuf";
