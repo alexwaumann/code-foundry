@@ -7,7 +7,7 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// MemoryEntry is one of the user's standing preferences, as memory.get and the memory commands
+// MemoryEntry is one of the user's standing preferences, as memory.list and the memory commands
 // give it.
 func MemoryEntry(e memory.Entry) pageapi.MemoryEntry {
 	return pageapi.MemoryEntry{

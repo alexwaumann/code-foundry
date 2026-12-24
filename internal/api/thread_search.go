@@ -41,7 +41,9 @@ func (h *Thread) Search(ctx context.Context, req *connect.Request[v1.SearchThrea
 	if err != nil {
 		return nil, threadError(err)
 	}
-	return connect.NewResponse(searchResponse(res)), nil
+	out := searchResponse(res)
+	h.withoutChat(ctx, out)
+	return connect.NewResponse(out), nil
 }
 
 // searchResponse is res on the API.

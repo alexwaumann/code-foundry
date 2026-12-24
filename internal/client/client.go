@@ -46,7 +46,7 @@ type Client struct {
 	// Dictation is for the Wails host, which streams the microphone with
 	// DictationService.Audio while Watch says LISTENING.
 	Dictation codefoundryv1connect.DictationServiceClient
-	// Search is for the CLI's `search agent`, which streams a search's progress.
+	// Search is for the CLI's `search start`, which streams a search's progress.
 	Search codefoundryv1connect.SearchServiceClient
 	// Layout reads and changes the window shell's layout (LayoutService).
 	Layout codefoundryv1connect.LayoutServiceClient

@@ -28,18 +28,59 @@ const (
 	ForQuestion
 	// ForSearch: a command that only agent search's own run has (Context.Search).
 	ForSearch
+	// ForUser: what decides trust or holds secrets, the user's alone: the window's own controls
+	// and a terminal of theirs (Context.ByUser). Nobody can ask for it.
+	ForUser
+	// ForEmber: how Ember keeps its tasks, requests and memory. Ember's own thread runs it, and
+	// what ForUser lets in; everybody else sends Ember a message.
+	ForEmber
 )
 
-// mayRun reports whether uctx may run a command that is marked i.
-func (i Internal) mayRun(uctx Context) bool {
+// SetEmberThread is how the registry knows Ember's thread, whose agent runs what is ForEmber:
+// thread gives its id now, "" while it has none.
+func (r *Registry) SetEmberThread(thread func() string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.emberThread = thread
+}
+
+// mayRun reports whether uctx may run a command that is marked i. Who asks is its credential
+// (Context.Agent, Thread, Window), never what it says. The caller does not hold r.mu.
+func (r *Registry) mayRun(i Internal, uctx Context) bool {
+	return r.mayRunWith(i, uctx, r.ember())
+}
+
+// mayRunWith is mayRun with ember, Ember's thread, looked up already.
+func (r *Registry) mayRunWith(i Internal, uctx Context, ember string) bool {
 	switch i {
 	case Public:
 		return true
 	case ForSearch:
 		return uctx.Search != ""
+	case ForUser:
+		return uctx.byUser()
+	case ForEmber:
+		return uctx.byUser() || uctx.Agent && uctx.Thread != "" && uctx.Thread == ember
 	default:
 		return uctx.FromWindow()
 	}
+}
+
+// ember is Ember's thread, "" for none.
+func (r *Registry) ember() string {
+	r.mu.RLock()
+	f := r.emberThread
+	r.mu.RUnlock()
+	if f == nil {
+		return ""
+	}
+	return f()
+}
+
+// byUser is ByUser for a call as it came in, before Invoke has set CallerThreadID.
+func (c Context) byUser() bool {
+	c.CallerThreadID = c.callerThread()
+	return c.ByUser()
 }
 
 // refusal is why name does not run for who asks; "" for a public command.
@@ -49,6 +90,10 @@ func (i Internal) refusal(name string) string {
 		return ""
 	case ForSearch:
 		return name + " is agent search's own: only the search it belongs to runs it"
+	case ForUser:
+		return name + " is the user's alone: only they run it, in the app or in a terminal of theirs"
+	case ForEmber:
+		return name + " is Ember's own: only Ember and the user run it; send Ember a message instead"
 	default:
 		return name + " is the app's own: only its window runs it"
 	}
@@ -56,7 +101,7 @@ func (i Internal) refusal(name string) string {
 
 // validateInternal checks the marks of c and its arguments.
 func (c *Command) validateInternal() error {
-	if c.Internal < Public || c.Internal > ForSearch || c.Internal == ForQuestion {
+	if c.Internal < Public || c.Internal > ForEmber || c.Internal == ForQuestion {
 		return fmt.Errorf("a command cannot be internal %d", c.Internal)
 	}
 	for _, a := range c.Args {

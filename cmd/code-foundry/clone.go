@@ -28,11 +28,17 @@ var cliPresenters = map[string]cliPresenter{
 	// project.clone streams ProjectService.Clone so the clone's progress shows as it runs;
 	// Invoke would only answer once it is done.
 	"project.clone": presentClone,
-	// search.agent streams SearchService.Watch so the run's steps and hits show as they
+	// search.start streams SearchService.Watch so the run's steps and hits show as they
 	// come (search.go).
-	"search.agent": presentAgentSearch,
+	"search.start": presentAgentSearch,
 	// data.watch streams DataService.Watch (data.go).
 	"data.watch": presentDataWatch,
+}
+
+// presents says whether the presenter of name shows this call: search.start --wait=false
+// answers with the running search at once, as Invoke does.
+func presents(name string, vals map[string]string) bool {
+	return name != "search.start" || vals["wait"] != "false"
 }
 
 // presentClone clones vals["repo"] (owner/repo or an https://github.com URL), printing

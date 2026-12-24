@@ -1,6 +1,8 @@
 package daemontest
 
 import (
+	"cmp"
+	"context"
 	"encoding/json"
 	"fmt"
 	"maps"
@@ -8,7 +10,11 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
+	"connectrpc.com/connect"
+
+	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/store/gh"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
@@ -20,8 +26,13 @@ type world struct {
 	page *page
 	// ids are what "$thread" in the table stands for.
 	ids map[string]string
-	// opened is what the page watches for each of watched.
+	// opened is what the page watches for each of watched, or what the story reads in its place.
 	opened map[string]string
+	// own is what of opened a page may not watch (kept), which the story reads as the user
+	// (shows).
+	own []string
+	// ember is Ember's thread, once it has one.
+	ember string
 	// read is the number of the message up to which the page has been compared with new reads.
 	read uint64
 	// broken: an action did not run, so those after it have nothing to go by.
@@ -70,17 +81,68 @@ func (w *world) open(t *testing.T) {
 	for _, watch := range watched {
 		call, missing := w.fill(watch)
 		if was := w.opened[watch]; len(missing) == 0 && was != call {
-			if was != "" {
+			if i := slices.Index(w.own, was); i >= 0 {
+				w.own = slices.Delete(w.own, i, i+1)
+			} else if was != "" {
 				over = append(over, was) // of another thread, say, than the one it now is about
 			}
 			w.opened[watch] = call
-			more = append(more, call)
+			if w.kept(t, call) {
+				w.own = append(w.own, call)
+			} else {
+				more = append(more, call)
+			}
 		}
 	}
-	if len(more) > 0 {
+	if len(more) > 0 || len(over) > 0 {
 		w.page.watch(t, more, over)
 		w.read = 0
 	}
+}
+
+// keptFromPages are the reads of what the user and Ember say to each other, which a page may not
+// have (internal/store/plugin keptFromPages). The story reads them as the user instead: what
+// it holds to Changes and Later is then what a new read gives before an action, when it has
+// resolved and at the end. That their watches are told of each change, pageop's tests show.
+var keptFromPages = []string{"ember.archive.list", "ember.followup.list", "ember.memory.list", "ember.request.list", "ember.request.messages", "ember.task.versions"}
+
+// emberChat are the reads of a thread that keep Ember's chat from a page (internal/pageop).
+var emberChat = []string{"thread.transcript", "thread.item", "thread.prompts"}
+
+// kept reports that a page may not watch the call.
+func (w *world) kept(t *testing.T, call string) bool {
+	t.Helper()
+	name, args, _ := strings.Cut(call, " ")
+	if slices.Contains(keptFromPages, name) {
+		return true
+	}
+	if !slices.Contains(emberChat, name) {
+		return false
+	}
+	var of struct {
+		ID string `json:"id"`
+	}
+	if err := json.Unmarshal([]byte(args), &of); err != nil {
+		t.Fatal(err)
+	}
+	if w.ember == "" {
+		var status struct {
+			ThreadID string `json:"threadId"`
+		}
+		if err := json.Unmarshal([]byte(w.command(t, true, "data.read", map[string]any{"resource": "ember.status"})), &status); err != nil {
+			t.Fatal(err)
+		}
+		w.ember = status.ThreadID // a reset keeps it
+	}
+	return of.ID != "" && of.ID == w.ember
+}
+
+// shows is what the page shows, with what the user reads now of what the page may not watch.
+func (w *world) shows(t *testing.T) map[string]string {
+	t.Helper()
+	out := maps.Clone(w.page.shows)
+	maps.Copy(out, w.readAll(t, w.own))
+	return out
 }
 
 // late reports that a change of the resource may still be on its way when everything that a
@@ -165,11 +227,41 @@ func (w *world) comes(t *testing.T, until string, before map[string]string) {
 	} else {
 		call, text, _ = strings.Cut(call, " has ")
 	}
+	if slices.Contains(w.own, call) {
+		w.ownComes(t, call, text, least)
+		return
+	}
 	for strings.Count(w.page.shows[call], text) < least {
 		if !w.page.take(t) {
 			t.Fatalf("it never came to %s: %s", until, w.page.shows[call])
 		}
 	}
+}
+
+// ownComes follows a read that a page may not watch, as the user, until it has text least
+// times.
+func (w *world) ownComes(t *testing.T, call, text string, least int) {
+	t.Helper()
+	ctx, cancel := context.WithCancel(t.Context())
+	if end, ok := t.Deadline(); ok { // as take
+		ctx, cancel = context.WithDeadline(t.Context(), end.Add(-10*time.Second))
+	}
+	defer cancel()
+	name, args, _ := strings.Cut(call, " ")
+	stream, err := w.Data.Watch(ctx, connect.NewRequest(&v1.WatchDataRequest{Resource: name, ArgsJson: cmp.Or(args, "{}")}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = stream.Close() }()
+	shows := ""
+	for stream.Receive() {
+		if m := stream.Msg(); m.GetHeartbeat() == nil {
+			if shows = cmp.Or(m.GetCode(), m.GetDataJson()); strings.Count(shows, text) >= least {
+				return
+			}
+		}
+	}
+	t.Fatalf("it never came to %s has %s: %s", call, text, shows)
 }
 
 // waitsForNothing reports that what an Until says was there before the action, in a resource that
@@ -205,7 +297,7 @@ func (w *world) do(t *testing.T, a Action) {
 	if w.page.settle(t); w.page.taken > w.read {
 		w.quiet(t, big)
 	}
-	before := maps.Clone(w.page.shows)
+	before := w.shows(t)
 	for _, step := range a.Meanwhile {
 		step(t, w)
 	}
@@ -225,7 +317,7 @@ func (w *world) do(t *testing.T, a Action) {
 		t.Fatalf("%v: %v", filled, err)
 	}
 	w.page.settleFor(t, acted)
-	reply := maps.Clone(w.page.shows)
+	reply := w.shows(t)
 	for id, path := range a.Makes {
 		w.ids[id] = at(t, result, path)
 	}
@@ -242,7 +334,7 @@ func (w *world) do(t *testing.T, a Action) {
 		delete(reply, call) // that it is old has been said
 	}
 	w.broken = false
-	for _, problem := range listed(a, before, reply, w.page.shows) {
+	for _, problem := range listed(a, before, reply, w.shows(t)) {
 		t.Error(problem)
 	}
 }

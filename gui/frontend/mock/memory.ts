@@ -254,13 +254,13 @@ export class MockMemory {
     this.deps.publish(this.event());
   }
 
-  /** AppMemory: what memory.get gives. */
+  /** AppMemory: what memory.list gives. */
   appMemory() {
     const { entries: _, version: __, error, ...rest } = wire(MemorySnapshotSchema, this.snapshot());
-    return { entries: this.publicEntries(), ...rest, ...(error ? { error } : {}) };
+    return { items: this.publicEntries(), ...rest, ...(error ? { error } : {}) };
   }
 
-  /** publicrecord.MemoryEntry: each entry as memory.get has it. */
+  /** publicrecord.MemoryEntry: each entry as memory.list has it. */
   publicEntries() {
     return this.annotated().views.map((v, i) => {
       const e = this.entries[i];
@@ -368,13 +368,13 @@ export class MockMemory {
       this.calls.push(`${name} ${JSON.stringify(a)}`);
     };
     return [
-      verb("memory.get", {
+      verb("memory.list", {
         run: (_c, a) => {
-          record("memory.get", a);
+          record("memory.list", a);
           // One read, which the text shows and --json is; a folder it could not read is the command's failure.
           const m = this.appMemory();
           if (typeof m.error === "string" && m.error) throw new CommandError("unavailable", m.error, true);
-          return Promise.resolve({ message: formatMemory(m.entries), resultJson: goJSON(m) });
+          return Promise.resolve({ message: formatMemory(m.items), resultJson: goJSON(m) });
         },
       }),
       verb("memory.add", {
@@ -394,9 +394,19 @@ export class MockMemory {
           record("memory.remove", a);
           const ref = (a.entry ?? "").trim();
           const id = (a.id ?? "").trim();
+          const all = a.all === "true";
+          if (all && (ref !== "" || id !== "")) throw new CommandError("invalid", "give an entry, --id or --all, one of them");
           if (ref !== "" && id !== "") throw new CommandError("invalid", "give the entry or --id, not both");
-          if (ref === "" && id === "") throw new CommandError("invalid", "give an entry's number, its text, or --id");
+          if (ref === "" && id === "" && !all) throw new CommandError("invalid", "give an entry's number, its text, --id, or --all");
           const by = this.caller(c);
+          if (all) {
+            const removed = this.publicEntries();
+            const n = this.entries.length;
+            if (n === 0) return Promise.resolve({ message: "No preferences to forget.", resultJson: goJSON({ items: removed }) });
+            this.entries = [];
+            this.changed();
+            return Promise.resolve({ message: `Forgot ${String(n)} preference${n === 1 ? "" : "s"}.`, resultJson: goJSON({ items: removed }) });
+          }
           const at = storeCall(() => {
             if (!id) return this.find(ref);
             const i = this.findId(id);
@@ -408,18 +418,7 @@ export class MockMemory {
           this.changed();
           const text = removed?.text ?? "";
           this.notify(by, `Forgot: ${text}`);
-          return Promise.resolve({ message: `Forgot: ${q(text)}.`, resultJson: goJSON({ removed }) });
-        },
-      }),
-      verb("memory.clear", {
-        run: (c, a) => {
-          record("memory.clear", a);
-          this.caller(c);
-          const n = this.entries.length;
-          if (n === 0) return Promise.resolve({ message: "No preferences to forget.", resultJson: goJSON({ removed: 0 }) });
-          this.entries = [];
-          this.changed();
-          return Promise.resolve({ message: `Forgot ${String(n)} preference${n === 1 ? "" : "s"}.`, resultJson: goJSON({ removed: n }) });
+          return Promise.resolve({ message: `Forgot: ${q(text)}.`, resultJson: goJSON({ items: removed ? [removed] : [] }) });
         },
       }),
     ];
@@ -441,7 +440,7 @@ function storeCall<T>(f: () => T): T {
   }
 }
 
-/** leftOutWords: why threads do not get an entry (memory.get's leftOut). */
+/** leftOutWords: why threads do not get an entry (memory.list's leftOut). */
 function leftOutWords(reason: string): string {
   if (reason === "too-long") return `longer than ${String(MAX_ENTRY_CHARS)} characters; remove it and say it shorter`;
   if (reason === "entries") return `past the ${String(MAX_ENTRIES)}-entry limit`;
@@ -449,7 +448,7 @@ function leftOutWords(reason: string): string {
   return reason;
 }
 
-/** formatMemory: memory.get's text, an entry threads do not get marked with why. */
+/** formatMemory: memory.list's text, an entry threads do not get marked with why. */
 function formatMemory(entries: { index: number; text: string; leftOut?: string }[]): string {
   if (entries.length === 0) return 'No preferences remembered. Add one with: code-foundry memory add "<preference>"';
   return entries.map((e) => `${String(e.index)}. ${e.text}${e.leftOut ? ` [not given to threads: ${leftOutWords(e.leftOut)}]` : ""}`).join("\n");

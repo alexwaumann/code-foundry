@@ -10,6 +10,7 @@ import { ListPromptsRequestSchema, PromptScope } from "../../../src/gen/codefoun
 import { ListThreadItemsRequestSchema, ThreadItemRole } from "../../../src/gen/codefoundry/v1/thread_pb";
 import { SearchInclude, SearchSpeaker, SearchThreadsRequestSchema } from "../../../src/gen/codefoundry/v1/thread_search_pb";
 import { verb, type CommandEntry } from "../../command";
+import { askerOf, dropChat, keepChat, keptFromChat } from "../../emberChatKept";
 import { CommandError } from "../../errors";
 import { listPrompts } from "../../prompts";
 import { listItems, searchThreads } from "../../search";
@@ -64,7 +65,7 @@ export function readCommands(world: World): CommandEntry[] {
   return [
     verb("thread.read", {
       when: hasThread,
-      run: (_ctx, a) =>
+      run: (ctx, a) =>
         orRemoved(() => {
           const last = intArg(a, "limit", 20);
           if (last < 0) throw new CommandError("invalid", `limit must be 0 (all) or more, not ${String(last)}`);
@@ -72,6 +73,7 @@ export function readCommands(world: World): CommandEntry[] {
           const since = a.after ?? "", before = a.before ?? "";
           if (since && before) throw new CommandError("invalid", "give before or after, not both");
           world.thread(id);
+          keepChat(world, ctx, id);
           const res = listItems(world, create(ListThreadItemsRequestSchema, { threadId: id, query: { last, since, before, role: ROLES[a.role ?? ""] ?? ThreadItemRole.UNSPECIFIED } }));
           const page = (res as { page?: { items: ItemInit[]; nextSince: string; more: boolean; before: string } }).page ?? { items: [], nextSince: since, more: false, before: "" };
           const mark = page.nextSince, after = !page.more || !page.items.length ? "" : mark === since ? page.items.at(-1)?.id ?? "" : mark;
@@ -85,26 +87,28 @@ export function readCommands(world: World): CommandEntry[] {
         }),
     }),
     verb("thread.prompts", {
-      run: async (_ctx, a) => {
+      run: async (ctx, a) => {
         const limit = intArg(a, "limit", 50);
         if (limit < 1 || limit > 200) throw new CommandError("invalid", `limit must be 1 to 200, not ${String(limit)}`);
         const id = trimSpace(a.id ?? "");
         const projects = splitList(a.projects);
         if (projects.length > 0 && id !== "") throw new CommandError("invalid", "give id or projects, not both");
         const scope = id ? "thread" : projects.length > 0 ? "project" : "all";
+        keepChat(world, ctx, id);
         const req = create(ListPromptsRequestSchema, { scope: SCOPES[scope], threadId: id, projectIds: projects, query: a.query ?? "", limit });
         const res = listPrompts(world, req);
-        const prompts = res.prompts ?? [];
+        const chat = keptFromChat(world, askerOf(ctx));
+        const prompts = (res.prompts ?? []).filter((p) => !chat || p.threadId !== chat);
         const now = Date.now();
         const msg =
           prompts.length === 0
             ? "no prompts"
             : goTable(prompts.map((p) => [age(p.sentAt, now), p.threadId ?? "", p.threadName || "(unnamed)", truncateRunes(oneLineText(p.text ?? ""), 100)]));
-        return plainResult(msg, await readFor(world, "thread.prompts", { query: a.query ?? "", limit, ...(id ? { id } : {}), ...(projects.length > 0 ? { projects } : {}) }));
+        return plainResult(msg, dropChat(world, askerOf(ctx), "thread.prompts", await readFor(world, "thread.prompts", { query: a.query ?? "", limit, ...(id ? { id } : {}), ...(projects.length > 0 ? { projects } : {}) })));
       },
     }),
     verb("thread.search", {
-      run: async (_ctx, a) => {
+      run: async (ctx, a) => {
         const limit = intArg(a, "limit", 50);
         const per = intArg(a, "per-thread", 5);
         if (limit < 1 || limit > 500) throw new CommandError("invalid", `limit must be 1 to 500, not ${String(limit)}`);
@@ -121,8 +125,8 @@ export function readCommands(world: World): CommandEntry[] {
           if (name !== "owned") more[name] = how;
         }
         if (a.plugin) more.plugin = a.plugin;
-        const res = searchThreads(world, create(SearchThreadsRequestSchema, { query, projectIds: projects, limit, perThread: per, include, only, owner: pluginOwner(a.plugin ?? "") }));
-        return plainResult(formatSearch(res), await readFor(world, "thread.search", { query, limit, perThread: per, ...more }));
+        const res = withoutChat(keptFromChat(world, askerOf(ctx)), searchThreads(world, create(SearchThreadsRequestSchema, { query, projectIds: projects, limit, perThread: per, include, only, owner: pluginOwner(a.plugin ?? "") })));
+        return plainResult(formatSearch(res), dropChat(world, askerOf(ctx), "thread.search", await readFor(world, "thread.search", { query, limit, perThread: per, ...more })));
       },
     }),
     verb("thread.commands", {
@@ -142,6 +146,19 @@ export function readCommands(world: World): CommandEntry[] {
 }
 
 /** FormatSearch. */
+/** api withoutChat: a search without Ember's chat, for who may not have it. */
+function withoutChat(chat: string, res: ReturnType<typeof searchThreads>): ReturnType<typeof searchThreads> {
+  if (!chat) return res;
+  const threads = (res.threads ?? []).filter((t) => t.threadId !== chat);
+  const gone = (res.groups ?? []).filter((g) => g.threadId === chat);
+  return {
+    ...res, threads, groups: (res.groups ?? []).filter((g) => g.threadId !== chat),
+    totalNames: (res.totalNames ?? 0) - ((res.threads ?? []).length - threads.length),
+    totalThreads: (res.totalThreads ?? 0) - gone.length,
+    totalHits: (res.totalHits ?? 0) - gone.reduce((n, g) => n + (g.totalHits ?? 0), 0),
+  } as ReturnType<typeof searchThreads>;
+}
+
 function formatSearch(res: ReturnType<typeof searchThreads>): string {
   const name = (id: string, n: string | undefined, archived: boolean | undefined) => `${id}  ${n || "(unnamed)"}${archived ? " (archived)" : ""}`;
   const threads = res.threads ?? [];

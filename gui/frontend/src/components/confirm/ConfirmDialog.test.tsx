@@ -23,7 +23,7 @@ const { runCommand, runCommandForResult } = await import("@/stores/commands");
 const { answerConfirm, requestChoice, requestConfirm, useConfirmStore } = await import("@/stores/confirm");
 
 const ctx = { activeTerminalId: "", activeThreadId: "", activeProjectId: "", activeWorktreePath: "", activeView: "settings", activeWorkspaceId: "" };
-const clear = new NeedsConfirm({ command: "memory.clear", title: "Memory: Forget All Preferences", message: "Forget every remembered preference? New threads get none.", confirmLabel: "Forget all" });
+const clear = new NeedsConfirm({ command: "memory.remove", title: "Memory: Forget All Preferences", message: "Forget every remembered preference? New threads get none.", confirmLabel: "Forget all" });
 const remove = new NeedsConfirm({ command: "thread.remove", title: "Thread: Remove", message: "Remove thread s-3?" });
 const confirmedFlags = () => invokeCommand.mock.calls.map((c) => (c[4] as { confirmed?: boolean } | undefined)?.confirmed ?? false);
 
@@ -261,7 +261,7 @@ describe("ConfirmDialog", () => {
     render(<ConfirmDialog />);
     let done!: Promise<boolean>;
     act(() => {
-      done = runCommand("memory.clear", {}, ctx);
+      done = runCommand("memory.remove", { all: "true" }, ctx);
     });
     const dialog = await screen.findByTestId("confirm-dialog");
     expect(dialog.textContent).toContain("Forget every remembered preference? New threads get none.");

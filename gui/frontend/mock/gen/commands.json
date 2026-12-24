@@ -871,7 +871,8 @@
         }
       ],
       "noPalette": true,
-      "noIndex": true
+      "noIndex": true,
+      "internal": true
     },
     {
       "name": "ember.task.add",
@@ -922,61 +923,13 @@
           "description": "Group a new task under this exact Ember request id (subtasks inherit it). For an existing task use ember request link first."
         }
       ],
-      "noPalette": true
+      "noPalette": true,
+      "internal": true
     },
     {
-      "name": "ember.board",
-      "title": "Ember: Board",
-      "description": "Print Ember's task board as markdown: in progress, up next, blocked and done today (or on the days of --from and --to), with ids and each worker's progress.",
-      "category": "Ember",
-      "args": [
-        {
-          "name": "from",
-          "type": "ARG_TYPE_STRING",
-          "description": "The first day of the closed tasks, as a local date (YYYY-MM-DD); today without --to"
-        },
-        {
-          "name": "to",
-          "type": "ARG_TYPE_STRING",
-          "description": "The last day, in the same way"
-        },
-        {
-          "name": "limit",
-          "type": "ARG_TYPE_INT",
-          "description": "At most this many closed tasks, those closed last, up to 200",
-          "defaultValue": "50"
-        }
-      ],
-      "readOnly": true,
-      "noPalette": true
-    },
-    {
-      "name": "ember.task.cancel",
-      "title": "Ember: Cancel Task",
-      "description": "Cancel a task, saying why. Its worker thread, if any, is left as it is.",
-      "category": "Ember",
-      "args": [
-        {
-          "name": "id",
-          "type": "ARG_TYPE_STRING",
-          "required": true,
-          "description": "Task id (t-…; a unique suffix of 4+ characters)",
-          "positional": true,
-          "id": true
-        },
-        {
-          "name": "why",
-          "type": "ARG_TYPE_STRING",
-          "description": "Why it is dropped",
-          "positional": true
-        }
-      ],
-      "noPalette": true
-    },
-    {
-      "name": "ember.followup.decide",
-      "title": "Ember: Decide Follow-up Proposal",
-      "description": "Approve or reject the entire pending proposal you reviewed. Only the user can decide.",
+      "name": "ember.followup.answer",
+      "title": "Ember: Answer Follow-up Proposal",
+      "description": "Approve (allow) or reject (deny) the entire pending proposal you reviewed. Only the user can decide.",
       "category": "Ember",
       "args": [
         {
@@ -987,14 +940,20 @@
           "positional": true
         },
         {
-          "name": "approve",
-          "type": "ARG_TYPE_BOOL",
+          "name": "decision",
+          "type": "ARG_TYPE_ENUM",
           "required": true,
-          "description": "Use --approve to apply or --approve=false to reject"
+          "description": "allow applies the whole proposal, deny rejects it",
+          "enumValues": [
+            "allow",
+            "deny"
+          ],
+          "positional": true
         }
       ],
       "noPalette": true,
-      "noIndex": true
+      "noIndex": true,
+      "internal": true
     },
     {
       "name": "ember.memory.edit",
@@ -1035,7 +994,64 @@
         }
       ],
       "noPalette": true,
-      "noIndex": true
+      "noIndex": true,
+      "internal": true
+    },
+    {
+      "name": "ember.task.edit",
+      "title": "Ember: Edit Task",
+      "description": "Change a task: its title, detail, state, worker thread or outcome. Done stamps its done time; leaving done clears it. Cancel one with --state cancelled and why as --outcome; its worker thread, if any, is left as it is. --receipt reopens a reviewed done result with its worker: the task is doing again and its outcome cleared, and an outdated receipt is refused. Send the worker the requested changes, then use ember task done again.",
+      "category": "Ember",
+      "args": [
+        {
+          "name": "id",
+          "type": "ARG_TYPE_STRING",
+          "description": "Task id (t-…; a unique suffix of 4+ characters); with --receipt, the receipt's",
+          "positional": true,
+          "id": true
+        },
+        {
+          "name": "title",
+          "type": "ARG_TYPE_STRING",
+          "description": "New title"
+        },
+        {
+          "name": "detail",
+          "type": "ARG_TYPE_STRING",
+          "description": "New detail (@<path>: read from that file, -: stdin)",
+          "fileOrStdin": true
+        },
+        {
+          "name": "state",
+          "type": "ARG_TYPE_ENUM",
+          "description": "todo, doing, blocked, done or cancelled",
+          "enumValues": [
+            "todo",
+            "doing",
+            "blocked",
+            "done",
+            "cancelled"
+          ]
+        },
+        {
+          "name": "thread",
+          "type": "ARG_TYPE_STRING",
+          "description": "The worker thread that owns the task",
+          "id": true
+        },
+        {
+          "name": "outcome",
+          "type": "ARG_TYPE_STRING",
+          "description": "What came of it, or why it stopped (at most 2000 characters)"
+        },
+        {
+          "name": "receipt",
+          "type": "ARG_TYPE_STRING",
+          "description": "Exact taskId@updatedAtMs from a review: reopen that done result"
+        }
+      ],
+      "noPalette": true,
+      "internal": true
     },
     {
       "name": "ember.request.list",
@@ -1068,7 +1084,8 @@
       ],
       "readOnly": true,
       "noPalette": true,
-      "noIndex": true
+      "noIndex": true,
+      "internal": true
     },
     {
       "name": "ember.request.messages",
@@ -1106,10 +1123,11 @@
       ],
       "readOnly": true,
       "noPalette": true,
-      "noIndex": true
+      "noIndex": true,
+      "internal": true
     },
     {
-      "name": "ember.memory.forget",
+      "name": "ember.memory.remove",
       "title": "Ember: Forget Private Memory",
       "description": "Remove one fact from Ember's memory. Screen its source and matching words from future summaries. History stays and paraphrases may recur.",
       "category": "Ember",
@@ -1123,7 +1141,8 @@
         }
       ],
       "noPalette": true,
-      "noIndex": true
+      "noIndex": true,
+      "internal": true
     },
     {
       "name": "ember.request.link",
@@ -1156,7 +1175,8 @@
         }
       ],
       "noPalette": true,
-      "noIndex": true
+      "noIndex": true,
+      "internal": true
     },
     {
       "name": "ember.followup.list",
@@ -1231,7 +1251,8 @@
       ],
       "readOnly": true,
       "noPalette": true,
-      "noIndex": true
+      "noIndex": true,
+      "internal": true
     },
     {
       "name": "ember.archive.list",
@@ -1249,7 +1270,8 @@
       "category": "Ember",
       "readOnly": true,
       "noPalette": true,
-      "noIndex": true
+      "noIndex": true,
+      "internal": true
     },
     {
       "name": "ember.task.versions",
@@ -1268,34 +1290,69 @@
       ],
       "readOnly": true,
       "noPalette": true,
-      "noIndex": true
+      "noIndex": true,
+      "internal": true
     },
     {
       "name": "ember.task.list",
       "title": "Ember: List Tasks",
-      "description": "List Ember's open tasks (todo, doing, blocked), one line each with its worker's progress; --all adds done and cancelled ones.",
+      "description": "Ember's tasks and who works on them: its board as markdown, in progress, up next, blocked and done today (or on the days of --from and --to, or every day with --all), with ids and each worker's progress. With tasks, those in full: detail, outcome, parent and pieces, and the worker thread's status and report.",
       "category": "Ember",
       "args": [
         {
+          "name": "task",
+          "type": "ARG_TYPE_STRING",
+          "description": "These tasks alone, in full: their detail, parent, pieces and worker (t-…; a unique suffix of 4+ characters)",
+          "positional": true,
+          "repeatable": true,
+          "id": true
+        },
+        {
+          "name": "state",
+          "type": "ARG_TYPE_ENUM",
+          "description": "Only the tasks in this state",
+          "enumValues": [
+            "todo",
+            "doing",
+            "blocked",
+            "done",
+            "cancelled"
+          ]
+        },
+        {
           "name": "all",
           "type": "ARG_TYPE_BOOL",
-          "description": "Every task, done and cancelled ones too"
+          "description": "Those closed on any day, not only today's"
+        },
+        {
+          "name": "from",
+          "type": "ARG_TYPE_STRING",
+          "description": "The first day of the closed tasks, as a local date (YYYY-MM-DD); today without --to"
+        },
+        {
+          "name": "to",
+          "type": "ARG_TYPE_STRING",
+          "description": "The last day, in the same way"
+        },
+        {
+          "name": "after",
+          "type": "ARG_TYPE_STRING",
+          "description": "Go on after a page of the same search: its next (the --json has it)"
+        },
+        {
+          "name": "limit",
+          "type": "ARG_TYPE_INT",
+          "description": "At most this many closed tasks, those closed last, up to 200",
+          "defaultValue": "50"
         }
       ],
       "readOnly": true,
       "noPalette": true
     },
     {
-      "name": "ember.reseed",
-      "title": "Ember: New Epoch",
-      "description": "Start a new epoch now: consolidate Ember's memory (a one-shot claude -p), rebuild its seed and give it a fresh session. Its next message starts the new session; a running turn ends first.",
-      "category": "Ember",
-      "noPalette": true
-    },
-    {
       "name": "ember.followup.propose",
       "title": "Ember: Propose Follow-ups",
-      "description": "Stage one private batch for review. Nothing changes until you approve this exact proposal in Ember or with ember followup decide.",
+      "description": "Stage one private batch for review. Nothing changes until the user approves this exact proposal in Ember or with ember followup answer.",
       "category": "Ember",
       "args": [
         {
@@ -1313,7 +1370,8 @@
         }
       ],
       "noPalette": true,
-      "noIndex": true
+      "noIndex": true,
+      "internal": true
     },
     {
       "name": "ember.archive.read",
@@ -1378,24 +1436,8 @@
       ],
       "readOnly": true,
       "noPalette": true,
-      "noIndex": true
-    },
-    {
-      "name": "ember.remember",
-      "title": "Ember: Remember",
-      "description": "Append a dated note to Ember's private MEMORY.md. Use ember.memory.add for a fact with a kind and source.",
-      "category": "Ember",
-      "args": [
-        {
-          "name": "fact",
-          "type": "ARG_TYPE_STRING",
-          "required": true,
-          "description": "The fact, one line (at most 1000 characters)",
-          "positional": true
-        }
-      ],
-      "noPalette": true,
-      "noIndex": true
+      "noIndex": true,
+      "internal": true
     },
     {
       "name": "ember.memory.add",
@@ -1434,24 +1476,8 @@
         }
       ],
       "noPalette": true,
-      "noIndex": true
-    },
-    {
-      "name": "ember.task.revise",
-      "title": "Ember: Reopen Reviewed Task",
-      "description": "Reopen the current done result with its worker, clearing the outcome. Refuses an outdated receipt. Send the worker the requested changes, then use ember task done again.",
-      "category": "Ember",
-      "args": [
-        {
-          "name": "receipt",
-          "type": "ARG_TYPE_STRING",
-          "required": true,
-          "description": "Exact taskId@updatedAtMs from the review",
-          "positional": true
-        }
-      ],
-      "noPalette": true,
-      "noIndex": true
+      "noIndex": true,
+      "internal": true
     },
     {
       "name": "ember.reset.apply",
@@ -1500,25 +1526,8 @@
       ],
       "readOnly": true,
       "noPalette": true,
-      "noIndex": true
-    },
-    {
-      "name": "ember.task.get",
-      "title": "Ember: Show Task",
-      "description": "Show one task: its state, detail, outcome, parent and subtasks, and its worker thread's status and report.",
-      "category": "Ember",
-      "args": [
-        {
-          "name": "id",
-          "type": "ARG_TYPE_STRING",
-          "required": true,
-          "description": "Task id (t-…; a unique suffix of 4+ characters)",
-          "positional": true,
-          "id": true
-        }
-      ],
-      "readOnly": true,
-      "noPalette": true
+      "noIndex": true,
+      "internal": true
     },
     {
       "name": "ember.task.start",
@@ -1603,7 +1612,8 @@
           "id": true
         }
       ],
-      "noPalette": true
+      "noPalette": true,
+      "internal": true
     },
     {
       "name": "ember.status",
@@ -1639,7 +1649,8 @@
           "description": "The branch the worker pushed, recorded on the task: refused unless origin/<branch> exists in its worktree"
         }
       ],
-      "noPalette": true
+      "noPalette": true,
+      "internal": true
     },
     {
       "name": "ember.disable",
@@ -1706,55 +1717,69 @@
         }
       ],
       "noPalette": true,
-      "noIndex": true
+      "noIndex": true,
+      "internal": true
     },
     {
-      "name": "ember.task.update",
-      "title": "Ember: Update Task",
-      "description": "Change a task: its title, detail, state, worker thread or outcome. Done stamps its done time; leaving done clears it.",
+      "name": "ember.open",
+      "title": "Show Ember",
+      "description": "Show Ember's chat, in a tab of its own (--pane with --index, --beside a tab or a pane with --edge, or --outer); with --task, its Board beside the chat too, scrolled to that task. From inside a thread it opens without taking the user's focus unless --focus.",
       "category": "Ember",
       "args": [
         {
-          "name": "id",
+          "name": "task",
           "type": "ARG_TYPE_STRING",
-          "required": true,
-          "description": "Task id (t-…; a unique suffix of 4+ characters)",
-          "positional": true,
+          "description": "Show this task on the Board (t-…; a unique suffix of 4+ characters)",
           "id": true
         },
         {
-          "name": "title",
+          "name": "pane",
           "type": "ARG_TYPE_STRING",
-          "description": "New title"
+          "description": "Into this pane's strip (or a unique suffix of 4+ characters)",
+          "id": true
         },
         {
-          "name": "detail",
-          "type": "ARG_TYPE_STRING",
-          "description": "New detail (@<path>: read from that file, -: stdin)",
-          "fileOrStdin": true
+          "name": "index",
+          "type": "ARG_TYPE_INT",
+          "description": "With --pane: its place in the strip, from 0 (default: the end)"
         },
         {
-          "name": "state",
+          "name": "beside",
+          "type": "ARG_TYPE_STRING",
+          "description": "Into a new pane beside this pane, or beside the pane of this tab (or a unique suffix of 4+ characters)",
+          "id": true
+        },
+        {
+          "name": "edge",
           "type": "ARG_TYPE_ENUM",
-          "description": "todo, doing, blocked, done or cancelled",
+          "description": "With --beside: the side it goes on (default: right)",
           "enumValues": [
-            "todo",
-            "doing",
-            "blocked",
-            "done",
-            "cancelled"
+            "left",
+            "right",
+            "top",
+            "bottom"
           ]
         },
         {
-          "name": "thread",
-          "type": "ARG_TYPE_STRING",
-          "description": "The worker thread that owns the task",
-          "id": true
+          "name": "outer",
+          "type": "ARG_TYPE_ENUM",
+          "description": "Into a new pane on this edge of the whole pane area",
+          "enumValues": [
+            "left",
+            "right",
+            "top",
+            "bottom"
+          ]
         },
         {
-          "name": "outcome",
+          "name": "size",
           "type": "ARG_TYPE_STRING",
-          "description": "What came of it, or why it stopped (at most 2000 characters)"
+          "description": "The share of the room the new pane takes, between 0 and 1 (default: half)"
+        },
+        {
+          "name": "focus",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there"
         }
       ],
       "noPalette": true
@@ -5066,7 +5091,7 @@
       "noIndex": true
     },
     {
-      "name": "search.agent",
+      "name": "search.start",
       "title": "Agent Search",
       "description": "Ask a question about your earlier threads in your own words: a hidden run on the utility model searches them and reports the messages that answer it, each verified by a quote, with a short answer. Runs up to 2 minutes; `search promote` continues it as a thread.",
       "category": "Search",
@@ -5078,16 +5103,15 @@
           "description": "The question",
           "positional": true,
           "rest": true
+        },
+        {
+          "name": "wait",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Wait for the answer; false gives the running search at once, which search.list follows",
+          "defaultValue": "true"
         }
       ],
       "noPalette": true
-    },
-    {
-      "name": "search.clear",
-      "title": "Clear Search History",
-      "description": "Forget every search of the history; running agent searches are stopped and their transcripts deleted.",
-      "category": "Search",
-      "requiresConfirmation": true
     },
     {
       "name": "search.promote",
@@ -5096,81 +5120,99 @@
       "category": "Search",
       "args": [
         {
-          "name": "id",
+          "name": "search",
           "type": "ARG_TYPE_STRING",
           "required": true,
-          "description": "The search's id (q-…; search.recent lists them)",
+          "description": "The search's id (q-…; search.list lists them)",
           "positional": true
         }
       ],
       "noPalette": true
     },
     {
-      "name": "search.forget",
+      "name": "search.remove",
       "title": "Forget Search",
-      "description": "Remove a search from the history; an agent search is stopped first and its run's transcript deleted.",
+      "description": "Remove a search from the history, or with --all every one; an agent search is stopped first and its run's transcript deleted. --all asks first.",
       "category": "Search",
       "args": [
         {
-          "name": "id",
+          "name": "search",
           "type": "ARG_TYPE_STRING",
-          "required": true,
-          "description": "The search's id (q-…; search.recent lists them)",
+          "description": "The search's id (q-…; search.list lists them)",
           "positional": true
+        },
+        {
+          "name": "all",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Every search of the history"
         }
       ],
-      "noPalette": true
+      "requiresConfirmation": true,
+      "noPalette": true,
+      "rows": [
+        {
+          "call": "search.remove --all",
+          "args": {
+            "all": "true"
+          },
+          "title": "Clear Search History",
+          "description": "Forget every search of the history; running agent searches are stopped and their transcripts deleted.",
+          "category": "Search",
+          "available": true
+        }
+      ]
     },
     {
-      "name": "search.open-hit",
-      "title": "Mark Search Hit Opened",
-      "description": "Mark an agent search's hit opened (the search dialog does when you follow its link).",
+      "name": "search.seen",
+      "title": "Mark Search Seen",
+      "description": "Mark a finished agent search's result seen (the search dialog does when it shows it), or with --hit one of its hits opened (when you follow its link).",
       "category": "Search",
       "args": [
         {
-          "name": "id",
+          "name": "search",
           "type": "ARG_TYPE_STRING",
           "required": true,
-          "description": "The search's id (q-…; search.recent lists them)",
+          "description": "The search's id (q-…; search.list lists them)",
           "positional": true
         },
         {
           "name": "hit",
           "type": "ARG_TYPE_INT",
-          "required": true,
-          "description": "The hit's number ([n])"
+          "description": "The hit's number ([n]) that was opened"
         }
       ],
       "noPalette": true,
       "internal": true
     },
     {
-      "name": "search.seen",
-      "title": "Mark Search Seen",
-      "description": "Mark a finished agent search's result seen (the search dialog does when it shows it).",
+      "name": "search.list",
+      "title": "Recent Searches",
+      "description": "List the search history, newest first: agent searches and the Find searches whose results you opened (the last 50). With a search, that one: an agent search's steps, verified hits and answer.",
       "category": "Search",
       "args": [
         {
-          "name": "id",
+          "name": "search",
           "type": "ARG_TYPE_STRING",
-          "required": true,
-          "description": "The search's id (q-…; search.recent lists them)",
+          "description": "That search alone, in full (q-…)",
           "positional": true
+        },
+        {
+          "name": "after",
+          "type": "ARG_TYPE_STRING",
+          "description": "Go on after a page of the same search: its next (the --json has it)"
+        },
+        {
+          "name": "limit",
+          "type": "ARG_TYPE_INT",
+          "description": "At most this many, up to 50",
+          "defaultValue": "50"
         }
       ],
-      "noPalette": true,
-      "internal": true
-    },
-    {
-      "name": "search.recent",
-      "title": "Recent Searches",
-      "description": "List the search history, newest first: agent searches and the Find searches whose results you opened (the last 50).",
-      "category": "Search",
       "readOnly": true,
       "noPalette": true
     },
     {
-      "name": "search.find",
+      "name": "search.record",
       "title": "Record Find Search",
       "description": "Record a Find search in the history (the search dialog does when you open one of its results); the same query again moves it to the top.",
       "category": "Search",
@@ -5233,33 +5275,16 @@
       "internal": true
     },
     {
-      "name": "search.get",
-      "title": "Show Search",
-      "description": "Show one search of the history: an agent search's steps, verified hits and answer.",
-      "category": "Search",
-      "args": [
-        {
-          "name": "id",
-          "type": "ARG_TYPE_STRING",
-          "required": true,
-          "description": "The search's id (q-…; search.recent lists them)",
-          "positional": true
-        }
-      ],
-      "readOnly": true,
-      "noPalette": true
-    },
-    {
       "name": "search.stop",
       "title": "Stop Agent Search",
       "description": "Stop a running agent search; it keeps the hits it reported.",
       "category": "Search",
       "args": [
         {
-          "name": "id",
+          "name": "search",
           "type": "ARG_TYPE_STRING",
           "required": true,
-          "description": "The search's id (q-…; search.recent lists them)",
+          "description": "The search's id (q-…; search.list lists them)",
           "positional": true
         }
       ],
@@ -5468,32 +5493,43 @@
       "noPalette": true
     },
     {
-      "name": "memory.clear",
-      "title": "Memory: Forget All Preferences",
-      "description": "Forget every remembered preference. New threads get none. Refused in a thread another thread started.",
-      "category": "Settings",
-      "requiresConfirmation": true
-    },
-    {
       "name": "memory.remove",
       "title": "Memory: Forget a Preference",
-      "description": "Forget one remembered preference: by its number in `memory get`, its text, its id, or text found in it alone; --id names it by id only and fails once it is gone, whatever the list looks like then. New threads no longer get it. Refused in a thread another thread started.",
+      "description": "Forget one remembered preference: by its number in `memory list`, its text, its id, or text found in it alone; --id names it by id only and fails once it is gone, whatever the list looks like then. --all forgets every one, and asks first. New threads no longer get it. Refused in a thread another thread started.",
       "category": "Settings",
       "args": [
         {
           "name": "entry",
           "type": "ARG_TYPE_STRING",
-          "description": "The entry's number in memory get, its text, its id, or text that only that entry contains",
+          "description": "The entry's number in memory list, its text, its id, or text that only that entry contains",
           "positional": true,
           "rest": true
         },
         {
           "name": "id",
           "type": "ARG_TYPE_STRING",
-          "description": "The entry's id (memory get --json): its file name without .md. Instead of entry"
+          "description": "The entry's id (memory list --json): its file name without .md. Instead of entry"
+        },
+        {
+          "name": "all",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Every remembered preference: new threads get none"
         }
       ],
-      "noPalette": true
+      "requiresConfirmation": true,
+      "noPalette": true,
+      "rows": [
+        {
+          "call": "memory.remove --all",
+          "args": {
+            "all": "true"
+          },
+          "title": "Memory: Forget All Preferences",
+          "description": "Forget every remembered preference. New threads get none. Refused in a thread another thread started.",
+          "category": "Settings",
+          "available": true
+        }
+      ]
     },
     {
       "name": "memory.add",
@@ -5514,7 +5550,7 @@
       "noPalette": true
     },
     {
-      "name": "memory.get",
+      "name": "memory.list",
       "title": "Memory: Show Preferences",
       "description": "List the user's standing preferences about Code Foundry and how the model behaves in it, numbered. Every thread's system prompt carries them from its start.",
       "category": "Settings",
@@ -9027,7 +9063,7 @@
         {
           "name": "id",
           "type": "ARG_TYPE_STRING",
-          "description": "An agent search to open on (q-…; search.recent lists them)",
+          "description": "An agent search to open on (q-…; search.list lists them)",
           "positional": true
         }
       ],

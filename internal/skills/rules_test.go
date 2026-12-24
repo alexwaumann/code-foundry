@@ -112,7 +112,7 @@ var rules = []rule{
 	{file: orchFile, says: []string{"thread checkouts", "--new-worktree", "--new-branch", "one worker per checkout", "--projects", "never a branch"}},
 	// The store goes by what is remembered, not by the verb.
 	{file: helpFile, description: true, says: []string{"standing preference"}},
-	{file: helpFile, says: []string{"memory add", "memory get", "your own memory files", "each labelled"}},
+	{file: helpFile, says: []string{"memory add", "memory list", "your own memory files", "each labelled"}},
 	// A changed memory reaches open threads only after a restart.
 	{file: helpFile, says: []string{"after a restart", "remove the old entry"}},
 	// The source at the build's own revision, and the dev build's caveat.
@@ -146,10 +146,10 @@ var rules = []rule{
 	{file: emberFile, says: []string{"distinct anchor", "only as many spots", `git add -a`, `git diff origin/<default> --stat`, "one line", "take it from its wake"}},
 	// Prompts in double quotes ran their backticks in Ember's shell; the worker checklist.
 	{file: emberFile, says: []string{
-		"--prompt - <<'eof'", "never in double quotes", "--budget", `merge-tree --write-tree`, `"no text`, "ember task cancel", "thread unsubscribe",
+		"--prompt - <<'eof'", "never in double quotes", "--budget", `merge-tree --write-tree`, `"no text`, "--state cancelled", "thread unsubscribe",
 		"project branch delete", "pr merge", "thread subscribe --at", `git -c <worktree> log origin/<branch>`, "--branch <branch>",
 		"no new errors", "blocked, not done"},
-		never: []string{`--prompt "`, "every caveat", `ember task update <task id> --thread`}},
+		never: []string{`--prompt "`, "every caveat", `ember task edit <task id> --thread`}},
 	// One-shot promises become follow-ups the user approves, not timers Ember sets by itself.
 	{file: emberFile, says: []string{"reference/followups.md", "ember followup list", "ember followup propose", "only the user can approve"},
 		never: []string{"remind me at 3.{0,20}timer"}},
@@ -161,11 +161,11 @@ var rules = []rule{
 	{file: skills.Ember + "/reference/requests.md", says: []string{"ember request list", "ember request get", "ember request link", "--decision", "review task", "continue request", "review request", "separate instructions"}},
 	// Questions about its own chat and memory need no worker.
 	{file: emberFile, says: []string{"answer history and memory questions yourself", "ember recall"}},
-	{file: skills.Ember + "/reference/requests.md", says: []string{"ember recall --around", "never silently link", "cf-task://", "ember memory edit", "ember memory forget", "ember chat ·", "paraphrases"}},
+	{file: skills.Ember + "/reference/requests.md", says: []string{"ember recall --around", "never silently link", "cf-task://", "ember memory edit", "ember memory remove", "ember chat ·", "paraphrases"}},
 	// Steering a worker, its questions, the task loop.
 	{file: emberFile, says: []string{
 		"ember task add", "ember task start", "--notify", "--labels ember,<task id>", "never pass --model", "cf-task://", `reference/leads\.md`,
-		"ember remember", "ember board", "skill tool", "never progress", "thread send --id <worker>", "thread respond --id <worker>"}},
+		"ember memory add", "ember task list", "skill tool", "never progress", "thread send --id <worker>", "thread respond --id <worker>"}},
 	// Ember ran whole investigations itself: a question about code is a research task.
 	{file: emberFile, says: []string{"never answer it yourself", "research task", `--new-worktree=false`, "touches nothing", "its findings", `no --branch`}},
 	// Only a turn's last text shows, and edits only on an explicit ask.

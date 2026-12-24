@@ -154,7 +154,7 @@ function RememberedAside() {
           variant="outline"
           size="xs"
           onClick={() => {
-            void runCommand("memory.clear", {}, undefined, { inView: true });
+            void runCommand("memory.remove", { all: "true" }, undefined, { inView: true });
           }}
           data-testid="memory-forget-all"
         >
@@ -167,7 +167,7 @@ function RememberedAside() {
 
 /**
  * Settings › Memory › Remembered: every entry of the app memory with when and by which
- * thread it was remembered, each with Forget; Forget all asks first (memory.clear's
+ * thread it was remembered, each with Forget; Forget all asks first (memory.remove --all's
  * confirmation). Nothing adds here: a thread is told to remember.
  */
 export function RememberedSection() {

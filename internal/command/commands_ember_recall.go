@@ -11,17 +11,14 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-func emberRecall(r *Registry, store EmberBackend, search []ArgSpec) Command {
+func emberRecall(r *Registry, search []ArgSpec) Command {
 	return Command{
 		Name: "ember.recall", Title: "Ember: Recall History", Category: emberCategory, JSON: reflect.TypeFor[pageapi.EmberRecallResult](),
 		Description: "Search the private resident chat, answers, tasks, reports and saved outcomes across epochs. All words must match one record. Dates apply to that record, newest first. Use --json for full text.",
-		NoPalette:   true, NoKeybinding: true, NoIndex: true, ReadOnly: true,
+		NoPalette:   true, NoKeybinding: true, NoIndex: true, ReadOnly: true, Internal: ForEmber,
 		Args: append(slices.Clone(search), ArgSpec{Name: "around", Type: String, Description: "Instead of a search, show this exact chat item with up to two neighbors on either side, in chat order. Proximity implies no link."},
 			afterArg("its next (the --json has it)")),
 		Run: func(ctx context.Context, c Context, a Args) (Result, error) {
-			if err := emberRequestAccess(c, store); err != nil {
-				return Result{}, err
-			}
 			f, err := requestFilter(a)
 			if err != nil {
 				return Result{}, err

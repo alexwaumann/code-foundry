@@ -143,8 +143,8 @@ func TestWatches(t *testing.T) {
 	tested := map[string]bool{ // in their own files
 		"git.worktrees": true, "git.worktree": true, "git.changes": true, "git.refs": true, "file.stat": true,
 		"project.list": true, "project.get": true, "workspace.list": true, "workspace.get": true,
-		"ember.status": true, "ember.board": true, "ember.task.get": true, "ember.request.list": true, "ember.request.messages": true, "ember.followup.list": true,
-		"ember.memory.list": true, "ember.task.versions": true, "ember.archive.list": true, "memory.get": true, "search.get": true, "search.recent": true,
+		"ember.status": true, "ember.task.list": true, "ember.request.list": true, "ember.request.messages": true, "ember.followup.list": true,
+		"ember.memory.list": true, "ember.task.versions": true, "ember.archive.list": true, "memory.list": true, "search.list": true,
 		"dictation.status": true, "request.list": true,
 		"action.list": true, "action.get": true, "action.last": true, "action.runs": true, "action.run.get": true, "action.run.output": true,
 		"terminal.list": true, "terminal.get": true, "terminal.text": true,

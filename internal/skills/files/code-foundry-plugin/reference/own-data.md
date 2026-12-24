@@ -15,8 +15,7 @@ Ember is the user's resident agent, with a board of tasks and a thread to work o
 | Name | Arguments | Watch | Data |
 | --- | --- | --- | --- |
 | "ember.status" | `{}` | yes | `enabled`, `threadId` of its chat, `contextTokens`, `consolidating`, `counts` of tasks by state. |
-| "ember.board" | `{ from?, to?, limit? }` | yes | `items`: the open tasks and those closed today, or on the days `from` to `to` (YYYY-MM-DD), each with its `state`, `outcome` and the `thread` that works on it. `more`: closed ones are left out; `total` counts all. And `timers`. |
-| "ember.task.get" | `{ id }` | yes | One task, with the same fields. |
+| "ember.task.list" | `{ task?, state?, all?, from?, to?, after?, limit? }` | yes | `items`: the open tasks and those closed today, on the days `from` to `to` (YYYY-MM-DD) or, with `all`, on any day, each with its `state`, `outcome` and the `thread` that works on it. `task` (a list of ids) or `state` choose some. `more` and `next`: closed ones are left out; `total` counts all. And `timers`. |
 | "ember.request.list" | `{ query?, from?, to?, limit? }` | yes | `items`: what the user asked for, with `taskIds`, newest first; `more`. |
 | "ember.request.messages" | `{ query?, from?, to?, limit?, after? }` | yes | `items`: the messages of the user to Ember, newest first; `more`, and `next` to give as `after` for the older ones. |
 | "ember.followup.list" | `{ state?, project?, title?, day?, from?, to?, zone?, … }` | yes | `followUps` that Ember does at a set time, in `zone`, and `proposals` that wait for the user. |
@@ -34,24 +33,24 @@ Ember is the user's resident agent, with a board of tasks and a thread to work o
 - `unclosed` on an open task means that only Ember has to act: its thread has reported
   ("report"), or all its pieces are closed ("pieces").
 - After a reset `resetId` of "ember.status" is another one: drop what you kept from before.
-- In a terminal a thread's agent gets the status and the tasks alone, unless the thread is
-  Ember's own. The archives are for the user.
+- A page, a plugin and another thread's agent get the status and the tasks alone: the rest is
+  what the user and Ember say to each other, and so is Ember's chat in "thread.transcript",
+  "thread.item", "thread.prompts" and "thread.search". The archives are for the user.
 
 ## The user's searches of their threads
 
 | Name | Arguments | Watch | Data |
 | --- | --- | --- | --- |
-| "search.recent" | `{}` | yes | `items`: the last 50, newest first. |
-| "search.get" | `{ id }` | yes | One: `query`, `state`, the agent's `steps`, `hits` and `answer`. |
+| "search.list" | `{ search?, after?, limit? }` | yes | `items`: the last 50, newest first, or the one that `search` names: `query`, `state`, the agent's `steps`, `hits` and `answer`. `more`, and `next` to give as `after`. |
 
-Watch "search.get" to follow an agent as it searches. It tells of every step, at most ten times
-a second. `[2]` in `answer` stands for the hit with `n: 2`. For a mark such as the sidebar's, watch
-"search.recent" with `select: ["items.id", "items.state", "items.unseen"]`: a result that the user
-has not looked at is `unseen`.
+Watch "search.list" with `search` to follow an agent as it searches. It tells of every step, at
+most ten times a second. `[2]` in `answer` stands for the hit with `n: 2`. For a mark such as the
+sidebar's, watch it with `select: ["items.id", "items.state", "items.unseen"]`: a result that the
+user has not looked at is `unseen`.
 
 ## Standing preferences
 
-"memory.get" `{}`, also a watch: `entries` that every thread is given when it starts, each with
+"memory.list" `{}`, also a watch: `items` that every thread is given when it starts, each with
 its `text` and `injected`, which is false for one that is left out (`leftOut` says why). Ember's
 own memory is "ember.memory.list".
 

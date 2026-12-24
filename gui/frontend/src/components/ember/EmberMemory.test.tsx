@@ -105,7 +105,7 @@ describe("Ember memory", () => {
     await screen.findByText(fact.text);
     click("Forget");
     await screen.findByText("What should carry over?");
-    expect(command).toHaveBeenCalledWith("ember.memory.forget", { id: fact.id }, options);
+    expect(command).toHaveBeenCalledWith("ember.memory.remove", { id: fact.id }, options);
     click("Undo");
     const row = await screen.findByTestId("ember-memory-entry");
     expect(within(row).getByText(latest.text)).toBeTruthy();

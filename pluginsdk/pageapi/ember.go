@@ -13,10 +13,8 @@ import "time"
 var (
 	// EmberStatus is ember.status.
 	EmberStatus = watch[None, EmberState]("ember.status", AnyPage, "Whether Ember is on, how full its chat is, how many tasks it has in each state and what keeping its memory has cost. contextTokens moves at the end of every turn.")
-	// EmberBoard is ember.board.
-	EmberBoard = watch[EmberBoardArgs, EmberBoardResult]("ember.board", AnyPage, "Ember's open tasks and those closed today, or on the days asked for, each with the thread that works on it, and Ember's timers. While a task's thread works its lastActivityAt moves often: select what you show.")
-	// EmberTask is ember.task.
-	EmberTask = watch[EmberTaskArgs, EmberTaskSummary]("ember.task.get", AnyPage, "One of Ember's tasks, as ember.board has it.")
+	// EmberTaskList is ember.task.list.
+	EmberTaskList = watch[EmberTaskListArgs, EmberTaskListResult]("ember.task.list", AnyPage, "Ember's tasks, each with the thread that works on it, and Ember's timers: the open ones and those closed today, or on the days asked for, or the tasks asked for. While a task's thread works its lastActivityAt moves often: select what you show.")
 	// EmberRequestList is ember.request.list.
 	EmberRequestList = watch[EmberRequestListArgs, EmberRequestListResult]("ember.request.list", AnyPage, "What the user asked Ember for, with the tasks and the messages that belong to each request, the most recently touched first.")
 	// EmberRequestMessages is ember.request.messages.
@@ -80,24 +78,30 @@ type EmberTaskCounts struct {
 	Cancelled int `json:"cancelled"`
 }
 
-// EmberBoardArgs are ember.board's. They choose among the closed tasks: the open ones are always there.
-type EmberBoardArgs struct {
-	From  string `json:"from,omitempty" doc:"The first day of those closed, as YYYY-MM-DD in the user's time zone. Today if to is left out too."`
-	To    string `json:"to,omitempty" doc:"The last day, in the same way."`
-	Limit int    `json:"limit,omitempty" min:"1" doc:"At most this many closed tasks, those closed last, up to 200. The pieces of a task do not count. 50 if left out."`
+// EmberTaskListArgs are ember.task.list's. Without task they choose among the closed tasks: the
+// open ones are always there.
+type EmberTaskListArgs struct {
+	Task  []string       `json:"task,omitempty" doc:"These tasks alone, by id, in the board's order. One that Ember does not have is not-found."`
+	State EmberTaskState `json:"state,omitempty" doc:"Only the tasks in this state."`
+	All   bool           `json:"all,omitempty" doc:"Those closed on any day."`
+	From  string         `json:"from,omitempty" doc:"The first day of those closed, as YYYY-MM-DD in the user's time zone. Today if to is left out too."`
+	To    string         `json:"to,omitempty" doc:"The last day, in the same way."`
+	After string         `json:"after,omitempty" doc:"Go on after a page: its next."`
+	Limit int            `json:"limit,omitempty" min:"1" doc:"At most this many closed tasks, those closed last, up to 200. The pieces of a task do not count. 50 if left out."`
 }
 
-// EmberBoardResult is ember.board's result.
-type EmberBoardResult struct {
-	Items  []EmberTaskSummary `json:"items" doc:"The tasks in the board's order. A task and its pieces are always there together."`
-	More   bool               `json:"more" doc:"Closed tasks are left out: ask for them with from, to and limit."`
+// EmberTaskListResult is ember.task.list's result.
+type EmberTaskListResult struct {
+	Items  []EmberTaskSummary `json:"items" doc:"The tasks in the board's order. A task and its pieces are always there together, unless task or state chose them."`
+	More   bool               `json:"more" doc:"Closed tasks past limit are left out: next goes on with them."`
+	Next   string             `json:"next,omitempty" doc:"What after takes for the next page. Left out without more."`
 	Total  int                `json:"total" doc:"All of Ember's tasks."`
 	Timers []EmberTimer       `json:"timers" doc:"What wakes Ember at a certain time, the next one first."`
 }
 
 // EmberTaskArgs name one task.
 type EmberTaskArgs struct {
-	ID string `json:"id" doc:"The task's id, as ember.board gives it: t- and 8 hex digits."`
+	ID string `json:"id" doc:"The task's id, as ember.task.list gives it: t- and 8 hex digits."`
 }
 
 // EmberTaskState is how a task stands.
@@ -120,7 +124,7 @@ func (EmberUnclosed) Values() []string {
 	return []string{string(EmberUnclosedReport), string(EmberUnclosedPieces)}
 }
 
-// EmberTaskSummary is a task of ember.board, and ember.task.get's result.
+// EmberTaskSummary is a task of ember.task.list.
 type EmberTaskSummary struct {
 	ID        string         `json:"id"`
 	Title     string         `json:"title"`

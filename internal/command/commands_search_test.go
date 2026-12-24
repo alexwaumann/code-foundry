@@ -44,7 +44,7 @@ func TestSearchCommands(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx := context.Background()
-	res, err := r.Invoke(ctx, command.Context{}, "search.agent", map[string]string{"question": "where?"})
+	res, err := r.Invoke(ctx, command.Context{}, "search.start", map[string]string{"question": "where?"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,7 +53,11 @@ func TestSearchCommands(t *testing.T) {
 		"It skips reruns [1].\n\n" +
 		"Continue it as a thread: code-foundry search promote q-1"
 	if res.Message != want {
-		t.Errorf("search.agent:\n%s\nwant\n%s", res.Message, want)
+		t.Errorf("search.start:\n%s\nwant\n%s", res.Message, want)
+	}
+	// --wait=false gives the running search at once.
+	if res, err := r.Invoke(ctx, command.Context{}, "search.start", map[string]string{"question": "where?", "wait": "false"}); err != nil || !strings.HasPrefix(res.Message, "q-1  running") {
+		t.Errorf("search.start --wait=false = %q, %v", res.Message, err)
 	}
 	for _, tt := range []struct {
 		left    int
@@ -111,7 +115,7 @@ func (b *recordBackend) RecordFind(_ context.Context, query string, hits int) (*
 	return &v1.SearchEntry{Id: "q-2", Mode: v1.SearchMode_SEARCH_MODE_FIND, Query: query, FindHits: int32(hits)}, nil
 }
 
-// search.find passes --hits; search.recent shows a Find entry's count when it has one.
+// search.record passes --hits; search.list shows a Find entry's count when it has one.
 func TestSearchFindHits(t *testing.T) {
 	for _, tt := range []struct {
 		name string
@@ -127,7 +131,7 @@ func TestSearchFindHits(t *testing.T) {
 			if err := command.RegisterSearch(r, command.SearchDeps{Search: b}); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := r.Invoke(context.Background(), inWindow, "search.find", tt.args); err != nil {
+			if _, err := r.Invoke(context.Background(), inWindow, "search.record", tt.args); err != nil {
 				t.Fatal(err)
 			}
 			if b.query != "fingerprint" || b.hits != tt.hits {
@@ -151,7 +155,7 @@ func TestSearchFindHits(t *testing.T) {
 	}
 }
 
-// search.recent and search.get read once, and their text and --json are that answer. A search
+// search.list, of all and of one, reads once, and their text and --json are that answer. A search
 // that somebody stopped (cancelled in the read) is said to be stopped.
 func TestSearchReadsOnce(t *testing.T) {
 	for _, tt := range []struct {
@@ -160,16 +164,16 @@ func TestSearchReadsOnce(t *testing.T) {
 		next func(n int) any
 		want string
 	}{
-		{"search.recent", nil, func(n int) any {
+		{"search.list", nil, func(n int) any {
 			return pageapi.SearchHistory{Items: []pageapi.SearchEntry{{ID: "q-1", Mode: "agent", Query: fmt.Sprintf("answer %d", n),
 				State: "cancelled", Unseen: true, Hits: []pageapi.SearchHit{}, Steps: []pageapi.SearchStep{}}}}
 		}, "answer 1 (stopped*, 0 hits)"},
-		{"search.get", map[string]string{"id": "q-1"}, func(n int) any {
-			return pageapi.SearchEntry{ID: "q-1", Mode: "agent", Query: "where?", State: "done", Answer: fmt.Sprintf("answer %d", n), ClaudeSessionID: "sid",
-				Hits: []pageapi.SearchHit{{N: 1, ThreadID: "s-a", Ordinal: 12, Quote: "do not refetch", Why: "the decision"}}, Steps: []pageapi.SearchStep{}}
+		{"search.list", map[string]string{"search": "q-1"}, func(n int) any {
+			return pageapi.SearchHistory{Items: []pageapi.SearchEntry{{ID: "q-1", Mode: "agent", Query: "where?", State: "done", Answer: fmt.Sprintf("answer %d", n), ClaudeSessionID: "sid",
+				Hits: []pageapi.SearchHit{{N: 1, ThreadID: "s-a", Ordinal: 12, Quote: "do not refetch", Why: "the decision"}}, Steps: []pageapi.SearchStep{}}}}
 		}, "q-1  done · 0 searches, read 0 threads\n[1] (unnamed) #12 (s-a): \"do not refetch\" — the decision\n\nanswer 1\n\nContinue it as a thread"},
 	} {
-		t.Run(tt.cmd, func(t *testing.T) {
+		t.Run(tt.cmd+fmt.Sprint(tt.args), func(t *testing.T) {
 			r := command.NewRegistry()
 			if err := command.RegisterSearch(r, command.SearchDeps{Search: &searchBackend{}}); err != nil {
 				t.Fatal(err)

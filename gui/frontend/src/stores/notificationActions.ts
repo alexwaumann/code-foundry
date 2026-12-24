@@ -48,8 +48,8 @@ export async function snoozeNotification(id: string, untilMs: number): Promise<b
 
 /**
  * Clear all: dismisses every shown one (snoozed and scheduled ones stay). No confirm: it is a
- * dismissal of alerts, not a loss of the user's own work (memory.clear and
- * search.clear ask), and a source posting changed content brings a notification back.
+ * dismissal of alerts, not a loss of the user's own work (memory.remove --all and
+ * search.remove --all ask), and a source posting changed content brings a notification back.
  */
 export async function clearNotifications(): Promise<boolean> {
   return removing("all", () => runCommandForResult(NOTIFICATION_COMMANDS.clear, {}, { inView: true }));

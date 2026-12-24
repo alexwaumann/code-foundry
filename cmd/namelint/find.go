@@ -78,6 +78,9 @@ func (f *finder) find(name, text string) []string {
 			if at[1] < len(line) && (line[at[1]] == '_' || line[at[1]] == '(' && isCode) {
 				continue
 			}
+			if _, other := otherThings[strings.TrimSuffix(word, ".")]; other {
+				continue
+			}
 			f.name(strings.TrimPrefix(word, "keybindings."), line[at[1]:], say)
 		}
 		for _, at := range typed.FindAllStringSubmatchIndex(line, -1) {

@@ -19,32 +19,30 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-func followUpAccess(c Context, store EmberBackend, userOnly bool) error {
-	if !userOnly {
-		return emberPrivateAccess(c, store, "follow-ups")
-	}
-	if !c.FromUser() {
-		return connect.NewError(connect.CodePermissionDenied, errors.New("only you can decide or manage follow-ups directly in Ember or from a terminal outside a thread"))
-	}
-	return nil
-}
+// What only the user may do to a follow-up: decide on a proposal, move, cancel, run one or
+// answer it. The rest of ember.followup.* is Ember's own (ForEmber), and ember.followup.act's
+// deliver and ask are Ember's alone, since they speak for a running follow-up.
+var errFollowUpUsers = connect.NewError(connect.CodePermissionDenied, errors.New("only the user decides on follow-ups, in Ember or in a terminal of theirs"))
+
+// The decisions of ember.followup.answer, as request.answer has them.
+const (
+	followUpApprove = "allow"
+	followUpReject  = "deny"
+)
 
 func registerEmberFollowUps(r *Registry, d EmberDeps) error {
 	return r.RegisterAll(
 		emberFollowUpList(r, d),
 		Command{
 			Name: "ember.followup.propose", Title: "Ember: Propose Follow-ups", Category: emberCategory, JSON: reflect.TypeFor[pageapi.EmberFollowUpProposal](),
-			Description: "Stage one private batch for review. Nothing changes until you approve this exact proposal in Ember or with ember followup decide.",
-			NoPalette:   true, NoKeybinding: true, NoIndex: true,
+			Description: "Stage one private batch for review. Nothing changes until the user approves this exact proposal in Ember or with ember followup answer.",
+			NoPalette:   true, NoKeybinding: true, NoIndex: true, Internal: ForEmber,
 			Args: []ArgSpec{
 				{Name: "item", Type: String, Required: true, Description: "Exact delivered scheduling message id from ember request messages"},
 				{Name: "changes", Type: String, Required: true, FileOrStdin: true,
 					Description: "JSON array of changes. Each needs action and its fields. create needs requestId, title, instruction, at and optionally project. move needs id, revision, at. cancel needs id, revision. Use exact ids, integer revisions and RFC 3339 times with offsets" + FileInput},
 			},
 			Run: func(ctx context.Context, c Context, a Args) (Result, error) {
-				if err := followUpAccess(c, d.Ember, false); err != nil {
-					return Result{}, err
-				}
 				if !exactFollowUpID(a.String("item")) {
 					return Result{}, InvalidArg("item", "give the exact delivered item id from ember request messages")
 				}
@@ -61,18 +59,18 @@ func registerEmberFollowUps(r *Registry, d EmberDeps) error {
 			},
 		},
 		Command{
-			Name: "ember.followup.decide", Title: "Ember: Decide Follow-up Proposal", Category: emberCategory, JSON: reflect.TypeFor[EmberFollowUpDecision](),
-			Description: "Approve or reject the entire pending proposal you reviewed. Only the user can decide.",
-			NoPalette:   true, NoKeybinding: true, NoIndex: true,
+			// The queue of requests (internal/store/request) is to answer these too, as request.answer;
+			// until it does, the decision is the user's alone here.
+			Name: "ember.followup.answer", Title: "Ember: Answer Follow-up Proposal", Category: emberCategory, JSON: reflect.TypeFor[EmberFollowUpDecision](),
+			Description: "Approve (allow) or reject (deny) the entire pending proposal you reviewed. Only the user can decide.",
+			NoPalette:   true, NoKeybinding: true, NoIndex: true, Internal: ForUser,
 			Args: []ArgSpec{
 				{Name: "id", Type: String, Positional: true, Required: true, Description: "Exact proposal id from ember followup list"},
-				{Name: "approve", Type: Bool, Required: true, Description: "Use --approve to apply or --approve=false to reject"},
+				{Name: "decision", Type: Enum, Enum: []string{followUpApprove, followUpReject}, Required: true, Positional: true,
+					Description: "allow applies the whole proposal, deny rejects it"},
 			},
 			Run: func(ctx context.Context, c Context, a Args) (Result, error) {
-				if err := followUpAccess(c, d.Ember, true); err != nil {
-					return Result{}, err
-				}
-				id, approve := a.String("id"), a.Bool("approve")
+				id, approve := a.String("id"), a.String("decision") == followUpApprove
 				if !exactFollowUpID(id) {
 					return Result{}, InvalidArg("id", "give the exact proposal id from ember followup list")
 				}
@@ -89,7 +87,7 @@ func registerEmberFollowUps(r *Registry, d EmberDeps) error {
 		Command{
 			Name: "ember.followup.act", Title: "Ember: Update Follow-up", Category: emberCategory, JSON: reflect.TypeFor[pageapi.EmberFollowUp](),
 			Description: "Use the current revision from ember followup list. Only you may move, cancel, run a missed follow-up or answer a question. Ember may deliver a running follow-up or ask for a decision.",
-			NoPalette:   true, NoKeybinding: true, NoIndex: true,
+			NoPalette:   true, NoKeybinding: true, NoIndex: true, Internal: ForEmber,
 			Args: []ArgSpec{
 				{Name: "id", Type: String, Required: true, Positional: true, Description: "Exact follow-up id"},
 				{Name: "revision", Type: Int, Required: true, Description: "Current revision for this id"},
@@ -101,11 +99,11 @@ func registerEmberFollowUps(r *Registry, d EmberDeps) error {
 			Run: func(ctx context.Context, c Context, a Args) (Result, error) {
 				action := a.String("action")
 				if action == "ask" || action == "deliver" {
-					if c.Origin != OriginCLI || c.CallerThreadID == "" || c.CallerThreadID != d.Ember.Snapshot().Status.ThreadID {
+					if !c.Agent || c.Thread == "" || c.Thread != d.Ember.Snapshot().Status.ThreadID {
 						return Result{}, connect.NewError(connect.CodePermissionDenied, errors.New("only Ember can report the result of a running follow-up"))
 					}
-				} else if err := followUpAccess(c, d.Ember, true); err != nil {
-					return Result{}, err
+				} else if !c.ByUser() {
+					return Result{}, errFollowUpUsers
 				}
 				change, err := followUpAction(a)
 				if err != nil {
@@ -122,7 +120,7 @@ func registerEmberFollowUps(r *Registry, d EmberDeps) error {
 	)
 }
 
-// EmberFollowUpDecision is ember.followup.decide's JSON.
+// EmberFollowUpDecision is ember.followup.answer's JSON.
 type EmberFollowUpDecision struct {
 	ID       string `json:"id" doc:"The proposal's."`
 	Approved bool   `json:"approved" doc:"Its changes took effect. false: it was rejected."`

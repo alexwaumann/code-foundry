@@ -20,15 +20,15 @@ import (
 )
 
 // The app's memory, and an entry that is added.
-func TestMemoryGet(t *testing.T) {
+func TestMemoryList(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "memory")
 	synctest.Test(t, func(t *testing.T) {
 		d := deps()
 		d.Bus = bus.New()
 		store := memory.New(memory.Options{Dir: dir, Bus: d.Bus})
 		d.Memory = store
-		w := watches(t, manager(t, d), "memory.get", `{}`)
-		w.want("at first", `"entries":[]`)
+		w := watches(t, manager(t, d), "memory.list", `{}`)
+		w.want("at first", `"items":[]`)
 		added, err := store.Add("Prefers tabs.", memory.Origin{ThreadID: "s-1", ThreadName: "One"})
 		if err != nil {
 			t.Fatal(err)
@@ -89,8 +89,8 @@ func TestSearchWatches(t *testing.T) {
 		}}
 		d.Searches = f
 		m := manager(t, d.Deps)
-		running, find := watches(t, m, "search.get", `{"id":"a-1"}`), watches(t, m, "search.get", `{"id":"f-1"}`)
-		recent := watches(t, m, "search.recent", `{}`)
+		running, find := watches(t, m, "search.list", `{"search":"a-1"}`), watches(t, m, "search.list", `{"search":"f-1"}`)
+		recent := watches(t, m, "search.list", `{}`)
 		running.want("at first", `"mode":"agent","query":"where","createdAt":"1970-01-01T00:00:01Z","state":"running"`)
 		find.want("at first", `"mode":"find"`)
 		recent.want("at first", `{"items":[{"id":"a-1"`)
@@ -149,7 +149,7 @@ func TestSearchWatches(t *testing.T) {
 		}
 		time.Sleep(time.Second)
 		running.want("a thread was removed", `"hits":[]`)
-		if got := told(m.ReadArtifactResource(t.Context(), "search.get", `{"id":"none"}`)); got != `not-found: there is no search with the id "none"` {
+		if got := told(m.ReadArtifactResource(t.Context(), "search.list", `{"search":"none"}`)); got != `not-found: there is no search with the id "none"` {
 			t.Error(got)
 		}
 	})

@@ -54,9 +54,11 @@ func TestAThreadsCredential(t *testing.T) {
 				{"page.trust", "only the user can", map[string]any{"path": d.Root + "/page.html", "etag": "e", "action": "trust"}},
 				{"plugin.secrets.list", "only the user can", map[string]any{"name": "any"}},
 				{"plugin.secrets.delete", "only the user can", map[string]any{"name": "any", "key": "k"}},
-				{"ember.memory.list", "only you and Ember can", nil},
-				{"ember.followup.decide", "only you can", map[string]any{"id": "p", "approve": true}},
+				{"ember.memory.list", "is Ember's own", nil},
+				{"ember.followup.answer", "is the user's alone", map[string]any{"id": "p", "decision": "allow"}},
 				{"data.read", "only the user and Ember can", map[string]any{"resource": "ember.request.list"}},
+				{"data.read", "is Ember's chat", map[string]any{"resource": "thread.transcript", "args": `{"id":"` + ember + `"}`}},
+				{"thread.read", "is Ember's chat", map[string]any{"id": ember}},
 			} {
 				if res, err := run(t, as, claim, refused.name, refused.args); err == nil || !strings.Contains(err.Error(), refused.why) {
 					t.Errorf("%s: %q, %v, want it refused: %s", refused.name, res, err, refused.why)
@@ -131,8 +133,11 @@ func TestAThreadsCredential(t *testing.T) {
 			if res, err := run(t, d.as(t, ember), claim, "ember.memory.list", nil); err != nil || !strings.Contains(res, "Likes tables") {
 				t.Errorf("ember.memory.list: %q, %v", res, err)
 			}
-			if _, err := run(t, d.as(t, ember), claim, "ember.followup.decide", map[string]any{"id": "p", "approve": true}); connect.CodeOf(err) != connect.CodePermissionDenied {
-				t.Errorf("ember.followup.decide: %v, want it refused", err)
+			if _, err := run(t, d.as(t, ember), claim, "ember.followup.answer", map[string]any{"id": "p", "decision": "allow"}); err == nil || !strings.Contains(err.Error(), "is the user's alone") {
+				t.Errorf("ember.followup.answer: %v, want it refused", err)
+			}
+			if res, err := run(t, d.as(t, ember), claim, "thread.read", map[string]any{"id": ember}); err != nil || !strings.Contains(res, "Hello") {
+				t.Errorf("thread.read of its chat: %q, %v", res, err)
 			}
 		}
 	})

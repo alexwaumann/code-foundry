@@ -2,9 +2,11 @@
  * The resources that pages read, for a caller without a page: data.list, data.read, data.watch
  * and DataService (internal/command commands_data.go, internal/store/plugin data.go).
  */
+import type { UiContext } from "../../src/gen/codefoundry/v1/command_pb";
 import type { DataService } from "../../src/gen/codefoundry/v1/data_pb";
 import { pageOperations } from "../../src/api/pageOperations";
 import { verb } from "../command";
+import { askerOf } from "../emberChatKept";
 import { CommandError } from "../errors";
 import { DATA, type DataResource } from "../gen";
 import { goQuote } from "../invoke";
@@ -20,15 +22,15 @@ function refusal(resource: string, watch: boolean): string | undefined {
   return DATA.refused[resource] ?? (watch ? DATA.unwatched[resource] : undefined);
 }
 
-interface Asked { resource: string; argsJson: string; select: string[]; threadId: string }
+interface Asked { resource: string; argsJson: string; select: string[]; threadId: string; ctx: UiContext | undefined }
 
 /** A query as a page could ask it, and who asks: a thread that a resource takes is the caller's when the arguments name none. */
-function asked(world: World, { resource, argsJson, select, threadId }: Asked, watch: boolean) {
+function asked(world: World, { resource, argsJson, select, threadId, ctx }: Asked, watch: boolean) {
   const why = refusal(resource, watch);
   if (why) throw pageReadRefused(why);
   const kept = threadRefusal(world, resource, threadId);
   if (kept) throw pageReadFailed(kept, "invalid");
-  const caller: PageCaller = { path: "", view: "", check: () => {}, thread: threadId };
+  const caller: PageCaller = { path: "", view: "", check: () => {}, thread: threadId, by: askerOf(ctx) };
   let args: unknown;
   try { args = JSON.parse(argsJson || "{}"); } catch { /* refused as it is */ }
   if (!args || typeof args !== "object" || Array.isArray(args)) return { caller, query: { resource, argsJson, select } };
@@ -70,7 +72,7 @@ export const commands: AreaCommands = (world) => [
   }),
   verb("data.read", {
     run: async (ctx, a) => {
-      const { caller, query } = asked(world, { resource: a.resource ?? "", argsJson: a.args ?? "", select: selectPaths(a.select), threadId: ctx?.activeThreadId ?? "" }, false);
+      const { caller, query } = asked(world, { resource: a.resource ?? "", argsJson: a.args ?? "", select: selectPaths(a.select), threadId: ctx?.activeThreadId ?? "", ctx }, false);
       const resultJson = await pageResource(world, caller, query, new AbortController().signal);
       return { message: JSON.stringify(JSON.parse(resultJson), null, 2), resultJson };
     },
@@ -82,7 +84,7 @@ export const commands: AreaCommands = (world) => [
 
 export const dataService: AreaService<typeof DataService> = (world) => ({
   watch: async function* (req, ctx) {
-    const { caller, query } = asked(world, req, true);
+    const { caller, query } = asked(world, { ...req, ctx: undefined }, true); // the user's own CLI
     yield { heartbeat: {} };
     yield* watchPageResource(world, caller, query, ctx.signal);
   },

@@ -36,7 +36,7 @@ it("joins the fixture to the real user row, both roots and their pieces, with a 
     tasks: [{ threadId: "s-ember-notes" }, { outcome: "42 PRs in docs/release-notes/prs.txt" }, { id: "t-5e6f7a8b" }, { threadId: "s-ember-wails" }],
   });
   for (const ctx of [{ origin: CallOrigin.PAGE, activeThreadId: EMBER_THREAD }, { origin: CallOrigin.PLUGIN }, { origin: CallOrigin.CLI, activeThreadId: "s-worker" }]) {
-    await expect(run("ember.request.messages", {}, create(UiContextSchema, ctx))).rejects.toMatchObject({ code: Code.PermissionDenied });
+    await expect(run("ember.request.messages", {}, create(UiContextSchema, ctx))).rejects.toThrow("is Ember's own");
   }
 });
 
@@ -69,7 +69,6 @@ it("groups by explicit links and valid delivered user markers and republishes th
   stop.abort();
   if (update.done) throw new Error("missing board change");
   expect(create(EmberBoardSchema, update.value).requests[0]?.updatedAt).toEqual(timestampFromDate(at));
-  await run("ember.reseed");
   expect(await run("ember.request.get", { id: orig })).toMatchObject({
     messages: [{ itemId: orig }, { itemId: "later", kind: "follow-up" }, { itemId: "review", kind: "decision" }],
   });
@@ -95,9 +94,8 @@ it("recalls the folded conversation without grouping neighbors, and separates ol
   }, true);
   const task = await run("ember.task.add", { title: "Deploy", request: first }) as { id: string };
   await run("ember.task.done", { id: task.id, outcome: "Initial release" });
-  await run("ember.task.update", { id: task.id, state: "doing" });
+  await run("ember.task.edit", { id: task.id, state: "doing" });
   await run("ember.task.done", { id: task.id, outcome: "Revised release" });
-  await run("ember.reseed");
   const before = board().requests;
   expect(await run("ember.recall", { query: "hidden" })).toEqual({ items: [], more: false });
   expect(await run("ember.recall", { query: "violet Friday" })).toMatchObject({ items: [{ kind: "decision", itemId: "decide", requestId: first }] });
@@ -112,5 +110,5 @@ it("recalls the folded conversation without grouping neighbors, and separates ol
   expect(board().requests).toEqual(before);
   await expect(run("ember.recall", { around: "draft" })).rejects.toMatchObject({ code: Code.NotFound });
   await expect(run("ember.recall", { around: "reply", limit: "1" })).rejects.toThrow("alone");
-  await expect(run("ember.recall", {}, create(UiContextSchema, { origin: CallOrigin.CLI, activeThreadId: "s-worker" }))).rejects.toMatchObject({ code: Code.PermissionDenied });
+  await expect(run("ember.recall", {}, create(UiContextSchema, { origin: CallOrigin.CLI, activeThreadId: "s-worker" }))).rejects.toThrow("is Ember's own");
 });

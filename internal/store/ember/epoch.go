@@ -175,7 +175,7 @@ func (s *Store) projectSeeds() []ProjectSeed {
 	return out
 }
 
-// Reseed starts a new epoch now (code-foundry ember reseed): consolidation, the seed,
+// Reseed starts a new epoch now, as one starts by itself (maybeBoundary): consolidation, the seed,
 // the reseed. It returns once the reseed is recorded (the resident stops at once when
 // idle, else after its turn); a ctx that ends first leaves the boundary running.
 func (s *Store) Reseed(ctx context.Context) (Status, error) {

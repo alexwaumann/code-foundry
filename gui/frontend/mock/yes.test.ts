@@ -23,9 +23,9 @@ async function question(name: string, args: Record<string, string>, ctx: typeof 
 
 // internal/command/yes_test.go's rules, which the mock's Registry.Invoke has too.
 it("takes a page's yes as the daemon does: not from nobody, and never for consent", async () => {
-  expect(await question("search.clear", {}, page, false)).not.toBe("");
-  expect(await question("search.clear", {}, unnamed, "yes")).not.toBe("");
-  expect(await question("search.clear", {}, page, "yes")).toBe("");
-  expect(world.invocations.at(-1)).toMatchObject({ name: "search.clear", confirmed: false, yes: true });
+  expect(await question("search.remove", { all: "true" }, page, false)).not.toBe("");
+  expect(await question("search.remove", { all: "true" }, unnamed, "yes")).not.toBe("");
+  expect(await question("search.remove", { all: "true" }, page, "yes")).toBe("");
+  expect(world.invocations.at(-1)).toMatchObject({ name: "search.remove", confirmed: false, yes: true });
   expect(await question("plugin.install", { ref: "o/hello", enable: "true" }, page, "yes")).not.toBe("");
 });

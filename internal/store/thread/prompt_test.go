@@ -60,7 +60,7 @@ func TestResidentMemoryPrompt(t *testing.T) {
 	t.Parallel()
 	s := Thread{Kind: KindResident, ResidentName: "ember", SystemPromptAppend: "Private resident rules"}
 	got := systemPrompt(s, "", []string{"Prefer small changes"})
-	for _, fragment := range []string{UserThreadPrompt, CreatedThreadPrompt, ReplyPrompt, "memory add", "your memory files", "memory get"} {
+	for _, fragment := range []string{UserThreadPrompt, CreatedThreadPrompt, ReplyPrompt, "memory add", "your memory files", "memory list"} {
 		if strings.Contains(got, fragment) {
 			t.Errorf("resident got %q", fragment)
 		}

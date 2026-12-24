@@ -70,12 +70,13 @@ func placeWelcome(ctx context.Context, log *slog.Logger, pagesRoot string, pages
 	}
 }
 
-// renderSkills lists the commands (unavailable ones too, as `code-foundry guide` does)
-// and the settings schema, and renders the skills from them, the build's commit and the
-// plugins' host facts; skillsDir is where they will be installed, pagesDir the pages
-// root the welcome page is placed in (placeWelcome).
+// renderSkills lists the commands as the user's own CLI has them (unavailable ones too, as
+// `code-foundry guide` does), so that Ember's own are there for Ember, and the settings
+// schema, and renders the skills from them, the build's commit and the plugins' host facts;
+// skillsDir is where they will be installed, pagesDir the pages root the welcome page is
+// placed in (placeWelcome).
 func renderSkills(ctx context.Context, v version.Info, skillsDir, pagesDir string, cmds *api.Command, set *api.Settings, st *settings.Store) (skills.Files, error) {
-	listed, err := cmds.List(ctx, connect.NewRequest(&v1.ListCommandsRequest{IncludeUnavailable: true}))
+	listed, err := cmds.List(ctx, connect.NewRequest(&v1.ListCommandsRequest{IncludeUnavailable: true, Context: &v1.UiContext{Origin: v1.CallOrigin_CALL_ORIGIN_CLI}}))
 	if err != nil {
 		return nil, fmt.Errorf("list commands: %w", err)
 	}

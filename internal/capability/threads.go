@@ -40,7 +40,7 @@ var threadProcedures = map[string]bool{
 	// same and is open to threads.
 	v1connect.ProjectServiceCloneProcedure: true,
 
-	// search agent, with its progress: search.agent, search.get and search.stop, which are open to
+	// search start, with its progress: search.start, search.list and search.stop, which are open to
 	// threads. StartAgent starts a search and Stop ends one.
 	v1connect.SearchServiceStartAgentProcedure: true,
 	v1connect.SearchServiceWatchProcedure:      true,

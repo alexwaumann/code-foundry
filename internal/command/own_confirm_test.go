@@ -11,10 +11,8 @@ import (
 
 // asksAlways asks before every call.
 var asksAlways = []string{
-	"app.restart", "artifact.delete", "daemon.restart", "dictation.remove", "memory.clear",
-	"plugin.uninstall", "pr.revert", "project.branch.delete", "project.delete",
-	"project.unregister", "project.worktree.cleanup", "project.worktree.remove", "search.clear",
-	"skill.disable", "skill.remove", "skill.uninstall", "terminal.kill", "workspace.remove",
+	"app.restart", "artifact.delete", "daemon.restart", "dictation.remove", "plugin.uninstall", "pr.revert", "project.branch.delete", "project.delete",
+	"project.unregister", "project.worktree.cleanup", "project.worktree.remove", "skill.disable", "skill.remove", "skill.uninstall", "terminal.kill", "workspace.remove",
 	"workspace.remove-project",
 }
 
@@ -22,8 +20,8 @@ var asksAlways = []string{
 // runs, a draft with text), or that it would be carried out (a merge of a commit it names, a
 // call by the user of what everybody else is refused).
 var asksWhen = []string{
-	"artifact.save", "file.export", "page.export", "plugin.act", "plugin.dev", "plugin.enable", "plugin.install", "plugin.secrets.delete",
-	"pr.auto-merge", "pr.close", "pr.merge", "space.remove", "tab.close", "theme.delete", "thread.archive",
+	"artifact.save", "file.export", "memory.remove", "page.export", "plugin.act", "plugin.dev", "plugin.enable", "plugin.install", "plugin.secrets.delete",
+	"pr.auto-merge", "pr.close", "pr.merge", "search.remove", "space.remove", "tab.close", "theme.delete", "thread.archive",
 	"thread.project.remove", "thread.remove", "thread.restart", "thread.stop-waiting",
 }
 

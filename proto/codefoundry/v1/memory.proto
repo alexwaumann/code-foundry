@@ -16,7 +16,7 @@ service MemoryService {
 
 // MemoryEntry is one remembered preference.
 message MemoryEntry {
-  // Its 1-based position, the number `memory get` prints and `memory remove` takes.
+  // Its 1-based position, the number `memory list` prints and `memory remove` takes.
   int32 index = 1;
   // The preference, one line: what threads get.
   string text = 2;

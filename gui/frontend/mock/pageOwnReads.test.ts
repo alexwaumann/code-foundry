@@ -44,15 +44,15 @@ function watch<N extends keyof ReadTypes>(world: World, resource: N, args: objec
 it("reads Ember's board with why a task is open", async () => {
   const { world, read, failure } = fixture();
   // Every task there is, and by itself only what is open or closed today.
-  const all = await read("ember.board", { from: "2000-01-01", limit: 200 });
-  expect(all.items.map((t) => t.id)).toEqual(world.ember.list().map((t) => t.id));
+  const all = await read("ember.task.list", { all: true, limit: 200 });
+  expect(all.items.map((t) => t.id).sort()).toEqual(world.ember.list().map((t) => t.id).sort());
   expect(all).toMatchObject({ more: false, total: all.items.length });
-  const none = await read("ember.board", { from: "2000-01-01", to: "2000-01-01" });
-  expect(none).toMatchObject({ more: true, total: all.total });
+  const none = await read("ember.task.list", { from: "2000-01-01", to: "2000-01-01" });
   expect(none.items.filter((t) => !t.parentId).every((t) => t.state !== "done" && t.state !== "cancelled")).toBe(true);
-  expect(await failure("ember.board", { to: "soon" })).toEqual(["invalid", "to: use a local date (YYYY-MM-DD)"]);
-  for (const t of all.items) expect(await read("ember.task.get", { id: t.id })).toEqual(t);
-  expect(await failure("ember.task.get", { id: "t-none" })).toEqual(["not-found", 'Ember has no task with the id "t-none"']);
+  expect(await failure("ember.task.list", { to: "soon" })).toEqual(["invalid", "to: use a local date (YYYY-MM-DD)"]);
+  expect(await failure("ember.task.list", { all: true, from: "2000-01-01" })).toEqual(["invalid", "all: every day already; leave out from and to"]);
+  for (const t of all.items) expect((await read("ember.task.list", { task: [t.id] })).items).toEqual([t]);
+  expect(await failure("ember.task.list", { task: ["t-none"] })).toEqual(["not-found", 'Ember has no task with the id "t-none"']);
   expect((await read("ember.memory.list")).items).toHaveLength(world.ember.memory.length);
   expect(await failure("ember.request.messages", { from: "soon" })).toEqual(["invalid", "from: use a local date (YYYY-MM-DD)"]);
   expect(await failure("ember.recall", { around: "i", query: "x" })).toEqual(["invalid", "around is in place of a search: give nothing else with it"]);
@@ -73,7 +73,7 @@ it("gives Ember's thread and the user what another thread does not get", async (
   const other = [...world.threads.keys()].find((id) => id !== EMBER_THREAD) ?? "";
   const read = (resource: string, thread: string) => Promise.resolve(world.invoke("data.read", create(UiContextSchema, { origin: CallOrigin.CLI, activeThreadId: thread }), { resource }))
     .then(() => "read", (err: unknown) => ConnectError.from(err).rawMessage);
-  const asked = ["ember.board", "ember.memory.list", "ember.archive.list"];
+  const asked = ["ember.task.list", "ember.memory.list", "ember.archive.list"];
   const who = async (thread: string) => Promise.all(asked.map((r) => read(r, thread)));
   expect(await who("")).toEqual(["read", "read", "read"]);
   expect(await who(EMBER_THREAD)).toEqual(["read", "read", "only the user can read this at the command line, not a thread"]);
@@ -82,10 +82,10 @@ it("gives Ember's thread and the user what another thread does not get", async (
 
 it("watches the board, the searches and dictation", async () => {
   const { world } = fixture();
-  const board = watch(world, "ember.board");
+  const board = watch(world, "ember.task.list");
   expect(await board.next()).toHaveProperty("items");
   const id = world.ember.addTask({ title: "Try the board", detail: "", state: 1, parentId: "", threadId: "" });
-  expect((await board.next() as ReadTypes["ember.board"][1]).items.map((t) => t.id)).toContain(id);
+  expect((await board.next() as ReadTypes["ember.task.list"][1]).items.map((t) => t.id)).toContain(id);
   board.stop();
 
   const memory = watch(world, "ember.memory.list");
@@ -95,8 +95,8 @@ it("watches the board, the searches and dictation", async () => {
   memory.stop();
 
   const entry = world.searches.recordFind("resize", 3);
-  const search = watch(world, "search.get", { id: entry.id });
-  expect(await search.next()).toMatchObject({ mode: "find", findHits: 3, hits: [] });
+  const search = watch(world, "search.list", { search: entry.id });
+  expect(await search.next()).toMatchObject({ items: [{ mode: "find", findHits: 3, hits: [] }] });
   world.searches.forget(entry.id ?? "");
   expect(await search.next()).toMatchObject({ code: "not-found" });
   search.stop();
@@ -143,6 +143,6 @@ it("finds files but those that a page may not read", async () => {
 
 it("reads the user's preferences", async () => {
   const { read } = fixture();
-  const { entries, injected } = await read("memory.get");
-  expect(entries.filter((e) => e.injected)).toHaveLength(injected);
+  const { items, injected } = await read("memory.list");
+  expect(items.filter((e) => e.injected)).toHaveLength(injected);
 });

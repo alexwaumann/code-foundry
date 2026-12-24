@@ -21,7 +21,7 @@ export const file_codefoundry_v1_memory: GenFile = /*@__PURE__*/
  */
 export type MemoryEntry = Message<"codefoundry.v1.MemoryEntry"> & {
   /**
-   * Its 1-based position, the number `memory get` prints and `memory remove` takes.
+   * Its 1-based position, the number `memory list` prints and `memory remove` takes.
    *
    * @generated from field: int32 index = 1;
    */

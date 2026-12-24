@@ -27,11 +27,8 @@ func registerEmberRequests(r *Registry, d EmberDeps) error {
 	read := func(name, title, desc string, out reflect.Type, args []ArgSpec) Command {
 		return Command{
 			Name: "ember.request." + name, Title: "Ember: " + title, Category: emberCategory, Description: desc, Args: args, JSON: out,
-			NoPalette: true, NoKeybinding: true, NoIndex: true, ReadOnly: true,
+			NoPalette: true, NoKeybinding: true, NoIndex: true, ReadOnly: true, Internal: ForEmber,
 			Run: func(ctx context.Context, c Context, a Args) (Result, error) {
-				if err := emberRequestAccess(c, d.Ember); err != nil {
-					return Result{}, err
-				}
 				if _, err := requestFilter(a); err != nil {
 					return Result{}, err
 				}
@@ -59,9 +56,6 @@ func registerEmberRequests(r *Registry, d EmberDeps) error {
 		}
 	}
 	write := func(ctx context.Context, c Context, a Args) (Result, error) {
-		if err := emberRequestAccess(c, d.Ember); err != nil {
-			return Result{}, err
-		}
 		change := ember.RequestChange{ID: a.String("id"), Title: a.String("title"), TaskID: a.String("task"), ItemID: a.String("item"), Decision: a.Bool("decision")}
 		req, err := d.Ember.RecordRequest(ctx, change)
 		if err != nil {
@@ -71,7 +65,7 @@ func registerEmberRequests(r *Registry, d EmberDeps) error {
 		return Result{Message: requestLine(rec), JSON: rec}, nil
 	}
 	return r.RegisterAll(
-		emberRecall(r, d.Ember, search),
+		emberRecall(r, search),
 		read("messages", "Find User Messages", "Find delivered user messages in the resident chat by text and sent date, newest first. Includes item ids and any existing request.",
 			reflect.TypeFor[pageapi.EmberMessagePage](), append(slices.Clone(search), afterArg("the item id of its last message"))),
 		read("list", "Find Requests", "Find requests by original date and text in titles, messages, decisions, tasks, workers, branches or outcomes. Most recently touched first.",
@@ -81,7 +75,7 @@ func registerEmberRequests(r *Registry, d EmberDeps) error {
 		Command{
 			Name: "ember.request.add", Title: "Ember: Add Request", Category: emberCategory, JSON: reflect.TypeFor[pageapi.EmberRequest](),
 			Description: "Start a private request at one delivered user message. Its item id becomes the request id.",
-			NoPalette:   true, NoKeybinding: true, NoIndex: true,
+			NoPalette:   true, NoKeybinding: true, NoIndex: true, Internal: ForEmber,
 			Args: []ArgSpec{
 				{Name: "id", Type: String, Required: true, Positional: true, Description: "Exact user item id from ember request messages"},
 				{Name: "title", Type: String, Required: true, Positional: true, Description: "A short title, one line up to 200 bytes"},
@@ -90,7 +84,7 @@ func registerEmberRequests(r *Registry, d EmberDeps) error {
 		Command{
 			Name: "ember.request.link", Title: "Ember: Link to Request", Category: emberCategory, JSON: reflect.TypeFor[pageapi.EmberRequest](),
 			Description: "Attach an existing task group or a later delivered user message. A task group belongs to one request.",
-			NoPalette:   true, NoKeybinding: true, NoIndex: true,
+			NoPalette:   true, NoKeybinding: true, NoIndex: true, Internal: ForEmber,
 			Args: []ArgSpec{id,
 				{Name: "task", Type: String, ID: EmberTaskID, Description: "Task id. A subtask links the whole parent group"},
 				{Name: "item", Type: String, Description: "Exact follow-up item id from ember request messages"},

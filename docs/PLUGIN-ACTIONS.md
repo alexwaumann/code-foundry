@@ -1,7 +1,7 @@
 # Actions and reads
 
 For decision 1 of [PLUGIN-VIEWS.md](PLUGIN-VIEWS.md). This is everything Code Foundry can be asked to do or tell in
-1.0.0: **204 public names** (50 reads, 154 actions), and 67 internal ones. The last draft had 394 public names.
+1.0.0: **204 public names** (50 reads, 154 actions), and 68 internal ones. The last draft had 394 public names.
 Eight reviews are combined in it, two for each part of the list, and every name of that draft is accounted for. The app
 does not have these names yet: this is what the workers build.
 
@@ -111,7 +111,7 @@ What the app is for.
 | | Arguments | What it does | Replaces today's |
 | --- | --- | --- | --- |
 | `ember.status` ᴿ | – | Whether Ember is on, how full its chat is, how many tasks it has in each state and what keeping its memory has cost. |  |
-| `ember.open` | task, request, *place* | Show Ember, one of its tasks, or a side chat. |  |
+| `ember.open` | task, *place* | Show Ember, or one of its tasks. |  |
 | `ember.task.list` ᴿ | task (several), state, all, from, to, *list* | Ember's tasks and who works on them. | `ember.board`, `ember.task.get` |
 
 ### search
@@ -130,7 +130,7 @@ What the app is for.
 | --- | --- | --- | --- |
 | `memory.list` ᴿ | – | The user's standing preferences, which every thread is given when it starts. | `memory.get` |
 | `memory.add` | **text** | Remember a standing preference ("always open PRs as drafts") for every thread in every project, in the user's words. |  |
-| `memory.remove` | entry or all | Forget one preference. | `memory.clear` |
+| `memory.remove` | entry or all | Forget one preference, or with `all` every one, which asks first. `id` names an entry by its id. | `memory.clear` |
 
 ### usage
 
@@ -480,13 +480,15 @@ terminal asks only in a sandboxed thread. How it works is in [PLUGIN-VIEWS.md](P
 
 ## Internal
 
-67 names that pages, plugins and threads cannot use. An internal action can have a key and a palette row. What became of the others, and the daemon's own calls, is in [PLUGIN-INTERNAL.md](PLUGIN-INTERNAL.md).
+68 names that pages, plugins and threads cannot use. An internal action can have a key and a palette row. What became of the others, and the daemon's own calls, is in [PLUGIN-INTERNAL.md](PLUGIN-INTERNAL.md).
 
 **Yours alone.** They decide who is trusted, or hold secrets. Only the user can do them, in the window or in their own terminal. Nobody can ask for them, and the setting that turns asking off is the same.
 
-`page.trust`, `page.get`, `plugin.secrets.list`, `plugin.secrets.delete`, `request.answer`, `ember.reset.prepare`, `ember.reset.apply`, `ember.archive.list`, `ember.archive.read`.
+`page.trust`, `page.get`, `plugin.secrets.list`, `plugin.secrets.delete`, `request.answer`, `ember.followup.answer`, `ember.reset.prepare`, `ember.reset.apply`, `ember.archive.list`, `ember.archive.read`.
 
-**Ember's own.** How Ember keeps its tasks, requests and memory, and what it knows of the user. Only Ember, the window and the user's own terminal can use them. Everybody else sends Ember a message. Its chat becomes as private: today `thread.read` and `thread.search` give it to any thread.
+`ember.followup.answer` approves or turns down a batch of follow-ups that Ember proposed, until the request queue asks it. `ember.reset.*` and `ember.archive.*` stay the window's alone: the reset is reviewed on the Settings page, and the user's own terminal reads the archive with `data.read`.
+
+**Ember's own.** How Ember keeps its tasks, requests and memory, and what it knows of the user. Only Ember, the window and the user's own terminal can use them. Everybody else sends Ember a message. Its chat is as private: `thread.read`, `thread.prompts`, `thread.search` and the reads of a transcript refuse it, or leave it out, to every other thread, page and plugin. Sending Ember a message and its workers' messages from Ember are not touched. A page and a plugin read only `ember.status` and `ember.task.list` of Ember's data.
 
 `ember.recall`, `ember.request.list`, `ember.request.get`, `ember.request.messages`, `ember.request.add`, `ember.request.link`, `ember.memory.list`, `ember.memory.add`, `ember.memory.edit`, `ember.memory.remove`, `ember.followup.list`, `ember.followup.propose`, `ember.followup.act`, `ember.task.add`, `ember.task.start`, `ember.task.edit`, `ember.task.done`, `ember.task.versions`.
 

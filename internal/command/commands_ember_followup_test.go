@@ -23,7 +23,7 @@ func TestEmberFollowUpReview(t *testing.T) {
 	f := newEmberFixture(t)
 	f.invoke(t, "ember.enable", nil)
 	id := f.store.Snapshot().Status.ThreadID
-	resident := command.Context{Origin: command.OriginCLI, ActiveThreadID: id}
+	resident := command.Context{}.ByAgent(id)
 	window := command.Context{Window: true, ActiveView: "thread", ActiveThreadID: id}
 	f.threads.PutItems(id,
 		thread.Item{ID: "original", Kind: thread.KindUserMessage, Text: "Check Atlas"},
@@ -55,11 +55,11 @@ func TestEmberFollowUpReview(t *testing.T) {
 			t.Errorf("%q missing from %s", part, listed.Message)
 		}
 	}
-	decision := map[string]string{"id": p.ID, "approve": "true"}
-	if _, err := f.reg.Invoke(t.Context(), window, "ember.followup.decide", decision); err != nil {
+	decision := map[string]string{"id": p.ID, "decision": "allow"}
+	if _, err := f.reg.Invoke(t.Context(), window, "ember.followup.answer", decision); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.reg.Invoke(t.Context(), window, "ember.followup.decide", decision); connect.CodeOf(err) != connect.CodeNotFound {
+	if _, err := f.reg.Invoke(t.Context(), window, "ember.followup.answer", decision); connect.CodeOf(err) != connect.CodeNotFound {
 		t.Errorf("replayed decision: %v", err)
 	}
 	snap := f.store.Snapshot()
@@ -82,16 +82,16 @@ func TestEmberFollowUpReview(t *testing.T) {
 		t.Fatalf("move: %+v", moved)
 	}
 	decision["id"] = proposal.ID
-	if _, err := f.reg.Invoke(t.Context(), window, "ember.followup.decide", decision); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+	if _, err := f.reg.Invoke(t.Context(), window, "ember.followup.answer", decision); connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Errorf("stale approval: %v", err)
 	}
-	decision["approve"] = "false"
-	f.invoke(t, "ember.followup.decide", decision)
+	decision["decision"] = "deny"
+	f.invoke(t, "ember.followup.answer", decision)
 	if snap = f.store.Snapshot(); len(snap.FollowUpProposals) != 0 || snap.FollowUps[0].State != "scheduled" {
 		t.Fatalf("reject: %+v", snap)
 	}
 	review := f.invoke(t, "ember.followup.propose", map[string]string{"item": "cancel", "changes": cancel(moved.Revision)}).JSON.(pageapi.EmberFollowUpProposal)
-	f.invoke(t, "ember.followup.decide", map[string]string{"id": review.ID, "approve": "true"})
+	f.invoke(t, "ember.followup.answer", map[string]string{"id": review.ID, "decision": "allow"})
 	if f.store.Snapshot().FollowUps[0].State != "canceled" {
 		t.Error("approved cancellation not applied")
 	}
@@ -106,20 +106,21 @@ func TestEmberFollowUpAccess(t *testing.T) {
 		c        command.Context
 		resident bool
 	}{
-		{"worker", command.Context{Origin: command.OriginCLI, ActiveThreadID: "other"}, false},
+		{"worker", command.Context{}.ByAgent("other"), false},
 		{"worker that names Ember", command.Context{ActiveThreadID: id, ActiveView: "thread"}.ByAgent("other"), false},
-		{"worker that names no thread", command.Context{}.ByAgent("other"), false},
+		{"agent of no thread", command.Context{}.ByAgent(""), false},
+		{"a terminal in Ember's thread, with no token", command.Context{Origin: command.OriginCLI, ActiveThreadID: id}, false},
 		{"page", command.Context{Origin: command.OriginPage, ActiveThreadID: id, ActiveView: "thread"}, false},
 		{"plugin", command.Context{Origin: command.OriginPlugin, ActiveThreadID: id, ActiveView: "thread"}, false},
 		{"unknown", command.Context{Origin: command.OriginUnknown}, false},
-		{"resident", command.Context{Origin: command.OriginCLI, ActiveThreadID: id}, true},
-		{"resident that names no thread", command.Context{ActiveView: "thread"}.ByAgent(id), true},
+		{"resident", command.Context{}.ByAgent(id), true},
+		{"resident that names another thread", command.Context{ActiveThreadID: "other", ActiveView: "thread"}.ByAgent(id), true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			deny := func(verb string, args map[string]string) {
 				t.Helper()
 				_, err := f.reg.Invoke(t.Context(), tc.c, "ember.followup."+verb, args, command.Confirmed(true))
-				if connect.CodeOf(err) != connect.CodePermissionDenied {
+				if _, absent := errors.AsType[*command.AbsentError](err); !absent && connect.CodeOf(err) != connect.CodePermissionDenied {
 					t.Errorf("%s %v: %v", verb, args, err)
 				}
 			}
@@ -133,8 +134,8 @@ func TestEmberFollowUpAccess(t *testing.T) {
 			for _, action := range []string{"move", "cancel", "run", "answer"} {
 				deny("act", map[string]string{"id": "fu-id", "revision": "3", "action": action})
 			}
-			for _, approval := range []string{"true", "false"} {
-				deny("decide", map[string]string{"id": "proposal", "approve": approval})
+			for _, decision := range []string{"allow", "deny"} {
+				deny("answer", map[string]string{"id": "proposal", "decision": decision})
 			}
 		})
 	}
@@ -169,7 +170,7 @@ func followUpCommands(t *testing.T) (*command.Registry, *followUpRecorder, comma
 	if err := command.RegisterEmber(r, command.EmberDeps{Ember: b, Now: func() time.Time { return time.Date(2027, 3, 13, 2, 0, 0, 0, time.UTC) }}); err != nil {
 		t.Fatal(err)
 	}
-	return r, b, command.Context{Origin: command.OriginCLI, ActiveThreadID: "ember"}
+	return r, b, command.Context{}.ByAgent("ember")
 }
 
 func TestEmberFollowUpPreview(t *testing.T) {
@@ -287,8 +288,9 @@ func TestEmberFollowUpValidation(t *testing.T) {
 			t.Errorf("accepted invalid %s %v or wrong error: %v", verb, args, err)
 		}
 	}
-	refuse("decide", map[string]string{"id": "proposal"})
-	refuse("decide", map[string]string{"id": "proposal", "approve": "true", "changes": "[]"})
+	refuse("answer", map[string]string{"id": "proposal"})
+	refuse("answer", map[string]string{"id": "proposal", "decision": "maybe"})
+	refuse("answer", map[string]string{"id": "proposal", "decision": "allow", "changes": "[]"})
 	for _, args := range []map[string]string{
 		{"zone": "Nowhere/Here"}, {"day": "2027-02-29"}, {"from": "noon"}, {"to": "24:00"},
 		{"from": "15:00", "to": "12:00"}, {"move-to": "Thursday"}, {"move-to": "2027-03-14", "state": "running"},

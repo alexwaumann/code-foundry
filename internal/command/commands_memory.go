@@ -56,21 +56,16 @@ var errMemoryChildThread = errors.New("memory is written from the user's own thr
 
 // MemoryAdded is memory.add's JSON.
 type MemoryAdded struct {
-	Entry pageapi.MemoryEntry `json:"entry" doc:"As memory.get has it."`
+	Entry pageapi.MemoryEntry `json:"entry" doc:"As memory.list has it."`
 	Added bool                `json:"added" doc:"false: the memory had it already, and nothing changed."`
 }
 
 // MemoryRemoved is memory.remove's JSON.
 type MemoryRemoved struct {
-	Removed pageapi.MemoryEntry `json:"removed" doc:"The entry as it was."`
+	Items []pageapi.MemoryEntry `json:"items" doc:"The entries as they were: one, or with all every one."`
 }
 
-// MemoryCleared is memory.clear's JSON.
-type MemoryCleared struct {
-	Removed int `json:"removed" doc:"How many entries were forgotten."`
-}
-
-// RegisterMemory registers memory.get, memory.add, memory.remove and memory.clear.
+// RegisterMemory registers memory.list, memory.add and memory.remove.
 func RegisterMemory(r *Registry, d MemoryDeps) error {
 	b := d.Memory
 	if b == nil {
@@ -78,7 +73,7 @@ func RegisterMemory(r *Registry, d MemoryDeps) error {
 	}
 	return r.RegisterAll(
 		Command{
-			Name:      "memory.get",
+			Name:      "memory.list",
 			JSON:      reflect.TypeFor[pageapi.AppMemory](),
 			NoPalette: true,
 			ReadOnly:  true,
@@ -89,14 +84,14 @@ func RegisterMemory(r *Registry, d MemoryDeps) error {
 			NoKeybinding: true,
 			Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
 				// One read, which the text shows and --json is.
-				m, err := readOnce[pageapi.AppMemory](ctx, r, uctx, "memory.get", a, nil)
+				m, err := readOnce[pageapi.AppMemory](ctx, r, uctx, "memory.list", a, nil)
 				if err != nil {
 					return Result{}, err
 				}
 				if m.Error != "" {
 					return Result{}, Failed(errors.New(m.Error))
 				}
-				return Result{Message: formatMemory(m.Entries), JSON: m}, nil
+				return Result{Message: formatMemory(m.Items), JSON: m}, nil
 			},
 		},
 		Command{
@@ -136,28 +131,42 @@ func RegisterMemory(r *Registry, d MemoryDeps) error {
 			JSON:      reflect.TypeFor[MemoryRemoved](),
 			NoPalette: true,
 			Title:     "Memory: Forget a Preference",
-			Description: "Forget one remembered preference: by its number in `memory get`, its text, its id, or text found in it alone; " +
-				"--id names it by id only and fails once it is gone, whatever the list looks like then. " +
-				"New threads no longer get it. Refused in a thread another thread started.",
+			Description: "Forget one remembered preference: by its number in `memory list`, its text, its id, or text found in it alone; " +
+				"--id names it by id only and fails once it is gone, whatever the list looks like then. --all forgets every one, " +
+				"and asks first. New threads no longer get it. Refused in a thread another thread started.",
 			Category:     "Settings",
 			NoKeybinding: true,
 			Args: []ArgSpec{
 				{Name: "entry", Type: String, Positional: true, Rest: true,
-					Description: "The entry's number in memory get, its text, its id, or text that only that entry contains"},
+					Description: "The entry's number in memory list, its text, its id, or text that only that entry contains"},
 				{Name: "id", Type: String,
-					Description: "The entry's id (memory get --json): its file name without .md. Instead of entry"},
+					Description: "The entry's id (memory list --json): its file name without .md. Instead of entry"},
+				{Name: "all", Type: Bool, Description: "Every remembered preference: new threads get none"},
+			},
+			Rows: []Row{{Args: map[string]string{"all": "true"}, Title: "Memory: Forget All Preferences", NoKeybinding: true,
+				Description: "Forget every remembered preference. New threads get none. Refused in a thread another thread started."}},
+			Confirm:      "Forget every remembered preference? New threads get none.",
+			ConfirmLabel: "Forget all",
+			// Only --all alone asks: with an entry too, the arguments are refused before anything is asked.
+			ConfirmIf: func(_ context.Context, _ Context, a Args) bool {
+				return a.Bool("all") && strings.TrimSpace(a.String("entry")) == "" && strings.TrimSpace(a.String("id")) == ""
 			},
 			Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
 				ref, id := strings.TrimSpace(a.String("entry")), strings.TrimSpace(a.String("id"))
 				switch {
+				case a.Bool("all") && (ref != "" || id != ""):
+					return Result{}, InvalidArg("all", "give an entry, --id or --all, one of them")
 				case ref != "" && id != "":
 					return Result{}, InvalidArg("id", "give the entry or --id, not both")
-				case ref == "" && id == "":
-					return Result{}, InvalidArg("entry", "give an entry's number, its text, or --id")
+				case ref == "" && id == "" && !a.Bool("all"):
+					return Result{}, InvalidArg("entry", "give an entry's number, its text, --id, or --all")
 				}
 				c, err := memoryCaller(ctx, d.Threads, uctx)
 				if err != nil {
 					return Result{}, err
+				}
+				if a.Bool("all") {
+					return forgetAll(b, c)
 				}
 				var e memory.Entry
 				arg := "entry"
@@ -171,34 +180,30 @@ func RegisterMemory(r *Registry, d MemoryDeps) error {
 					return Result{}, memoryErr(arg, err)
 				}
 				memoryNotify(d.Emitter, c, "Forgot: "+e.Text)
-				return Result{Message: fmt.Sprintf("Forgot: %q.", e.Text), JSON: MemoryRemoved{Removed: publicrecord.MemoryEntry(e)}}, nil
-			},
-		},
-		Command{
-			Name:         "memory.clear",
-			JSON:         reflect.TypeFor[MemoryCleared](),
-			Title:        "Memory: Forget All Preferences",
-			Description:  "Forget every remembered preference. New threads get none. Refused in a thread another thread started.",
-			Category:     "Settings",
-			NoKeybinding: true,
-			Confirm:      "Forget every remembered preference? New threads get none.",
-			ConfirmLabel: "Forget all",
-			Run: func(ctx context.Context, uctx Context, _ Args) (Result, error) {
-				c, err := memoryCaller(ctx, d.Threads, uctx)
-				if err != nil {
-					return Result{}, err
-				}
-				n, err := b.Clear(c.origin.ThreadID)
-				if err != nil {
-					return Result{}, memoryErr("", err)
-				}
-				if n == 0 {
-					return Result{Message: "No preferences to forget.", JSON: MemoryCleared{}}, nil
-				}
-				return Result{Message: fmt.Sprintf("Forgot %s.", plural(n, "preference")), JSON: MemoryCleared{Removed: n}}, nil
+				return Result{Message: fmt.Sprintf("Forgot: %q.", e.Text), JSON: MemoryRemoved{Items: []pageapi.MemoryEntry{publicrecord.MemoryEntry(e)}}}, nil
 			},
 		},
 	)
+}
+
+// forgetAll is memory.remove --all: every entry, as they were.
+func forgetAll(b MemoryBackend, c memoryCallerInfo) (Result, error) {
+	before, err := b.Entries()
+	if err != nil {
+		return Result{}, memoryErr("", err)
+	}
+	n, err := b.Clear(c.origin.ThreadID)
+	if err != nil {
+		return Result{}, memoryErr("", err)
+	}
+	out := MemoryRemoved{Items: make([]pageapi.MemoryEntry, 0, len(before))}
+	for _, e := range before {
+		out.Items = append(out.Items, publicrecord.MemoryEntry(e))
+	}
+	if n == 0 {
+		return Result{Message: "No preferences to forget.", JSON: out}, nil
+	}
+	return Result{Message: fmt.Sprintf("Forgot %s.", plural(n, "preference")), JSON: out}, nil
 }
 
 // memoryCallerInfo is who a memory change comes from: origin is what an added entry
@@ -257,7 +262,7 @@ func memoryNotify(e Emitter, c memoryCallerInfo, title string) {
 	}}})
 }
 
-// formatMemory is memory.get's text: one numbered line per entry, an entry threads do
+// formatMemory is memory.list's text: one numbered line per entry, an entry threads do
 // not get marked with why.
 func formatMemory(entries []pageapi.MemoryEntry) string {
 	if len(entries) == 0 {
@@ -276,7 +281,7 @@ func formatMemory(entries []pageapi.MemoryEntry) string {
 	return b.String()
 }
 
-// leftOutWords says why threads do not get an entry (memory.get's leftOut); "" when they do.
+// leftOutWords says why threads do not get an entry (memory.list's leftOut); "" when they do.
 func leftOutWords(reason pageapi.MemoryLeftOut) string {
 	switch reason {
 	case "too-long":

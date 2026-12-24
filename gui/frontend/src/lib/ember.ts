@@ -1091,9 +1091,10 @@ function countCommand(c: CommandCounts, segment: string, vars: Map<string, strin
   if (/\bember task start\b/.test(s)) c.started++;
   else if (/\bthread new\b/.test(s)) c.created++;
   else if (/\bember task done\b/.test(s)) c.closed++;
-  else if (/\bember task (?:add|update|cancel|move)\b/.test(s)) c.boardUpdates++;
-  else if (/\bember (?:board|status|task (?:list|show))\b/.test(s)) c.boardReads++;
-  else if (/\bember remember\b/.test(s)) c.notes++;
+  // The names before 1.0.0 too: a conversation keeps the commands Ember ran then.
+  else if (/\bember task (?:add|edit|update|cancel|revise|move)\b/.test(s)) c.boardUpdates++;
+  else if (/\bember (?:board|status|task (?:list|get|show))\b/.test(s)) c.boardReads++;
+  else if (/\bember (?:remember|memory add)\b/.test(s)) c.notes++;
   else if (/\bthread send\b/.test(s)) c.sentTo.push(SEND_TARGET.exec(s)?.[1] ?? "");
   else if (/\bthread respond\b/.test(s)) c.answered++;
   else if (/\bthread archive\b/.test(s)) c.archived++;

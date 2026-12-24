@@ -9,17 +9,19 @@ import (
 	"text/tabwriter"
 	"time"
 
+	"connectrpc.com/connect"
+
 	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 	"github.com/alexwaumann/code-foundry/internal/store/ember"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // ember.task.*: Ember's task board. A task is a unit of work, optionally owned by a
-// worker thread whose progress (status, report, age) is derived when it is read.
+// worker thread whose progress (status, report, age) is derived when it is read. Everybody
+// reads the board (ember.task.list); how it changes is Ember's own (ForEmber).
 
-// registerEmberTasks registers ember.task.add, ember.task.update, ember.task.done,
-// ember.task.start, ember.task.cancel, ember.task.list, ember.task.get,
-// ember.task.versions and ember.task.revise.
+// registerEmberTasks registers ember.task.add, ember.task.edit, ember.task.done,
+// ember.task.start, ember.task.list and ember.task.versions.
 func registerEmberTasks(r *Registry, d EmberDeps) error {
 	idArg := ArgSpec{Name: "id", Type: String, Required: true, Positional: true, ID: EmberTaskID, Description: "Task id (t-…; a unique suffix of 4+ characters)"}
 	stateArg := ArgSpec{Name: "state", Type: Enum, Enum: ember.StateNames, Description: "todo, doing, blocked, done or cancelled"}
@@ -53,6 +55,7 @@ func registerEmberTasks(r *Registry, d EmberDeps) error {
 			Name:      "ember.task.add",
 			JSON:      emberTaskJSON,
 			NoPalette: true,
+			Internal:  ForEmber,
 			Title:     "Ember: Add Task",
 			Description: "Add a task to Ember's board, at the end (state todo unless given). A subtask names its parent " +
 				"(a top-level task: one level only). Prints the task's id.",
@@ -65,11 +68,6 @@ func registerEmberTasks(r *Registry, d EmberDeps) error {
 				threadArg, stateArg, taskRequestArg,
 			},
 			Run: func(ctx context.Context, c Context, a Args) (Result, error) {
-				if a.Has("request") {
-					if err := emberRequestAccess(c, d.Ember); err != nil {
-						return Result{}, err
-					}
-				}
 				n := ember.NewTask{RequestID: a.String("request"), Title: a.String("title"), Detail: a.String("detail"), ParentID: a.String("parent"), ThreadID: a.String("thread")}
 				if a.Has("state") {
 					s, err := ember.ParseState(a.String("state"))
@@ -86,40 +84,68 @@ func registerEmberTasks(r *Registry, d EmberDeps) error {
 			},
 		},
 		Command{
-			Name:      "ember.task.update",
+			Name:      "ember.task.edit",
 			JSON:      emberTaskJSON,
 			NoPalette: true,
-			Title:     "Ember: Update Task",
-			Description: "Change a task: its title, detail, state, worker thread or outcome. Done stamps its done time; " +
-				"leaving done clears it.",
+			Internal:  ForEmber,
+			Title:     "Ember: Edit Task",
+			Description: "Change a task: its title, detail, state, worker thread or outcome. Done stamps its done time; leaving done " +
+				"clears it. Cancel one with --state cancelled and why as --outcome; its worker thread, if any, is left as it is. " +
+				"--receipt reopens a reviewed done result with its worker: the task is doing again and its outcome cleared, and an " +
+				"outdated receipt is refused. Send the worker the requested changes, then use ember task done again.",
 			Category:     emberCategory,
 			NoKeybinding: true,
 			Args: []ArgSpec{
-				idArg,
+				{Name: "id", Type: String, Positional: true, ID: EmberTaskID, Description: "Task id (t-…; a unique suffix of 4+ characters); with --receipt, the receipt's"},
 				{Name: "title", Type: String, Description: "New title"},
 				{Name: "detail", Type: String, FileOrStdin: true, Description: "New detail" + FileInput},
 				stateArg, threadArg,
 				{Name: "outcome", Type: String, Description: "What came of it, or why it stopped (at most 2000 characters)"},
+				{Name: "receipt", Type: String, Description: "Exact taskId@updatedAtMs from a review: reopen that done result"},
 			},
-			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
+			Run: func(ctx context.Context, c Context, a Args) (Result, error) {
+				if receipt := a.String("receipt"); a.Has("receipt") {
+					id, stamp, ok := strings.Cut(receipt, "@")
+					if _, err := strconv.ParseInt(stamp, 10, 64); !ok || id == "" || err != nil {
+						return Result{}, InvalidArg("receipt", "use taskId@updatedAtMs from the review")
+					}
+					for _, other := range []string{"title", "detail", "state", "thread", "outcome"} {
+						if a.Has(other) {
+							return Result{}, InvalidArg(other, "--receipt reopens the result as it is: change the task after")
+						}
+					}
+					if given := a.String("id"); given != "" && given != id {
+						return Result{}, InvalidArg("id", "the receipt is of task %s", id)
+					}
+					doing, empty := ember.StateDoing, ""
+					return update(ctx, id, "reopened", ember.TaskUpdate{State: &doing, Outcome: &empty, Receipt: receipt})
+				}
+				if a.String("id") == "" {
+					return Result{}, InvalidArg("id", "name the task, or give --receipt")
+				}
 				u := ember.TaskUpdate{Title: ptr(a, "title"), Detail: ptr(a, "detail"), ThreadID: ptr(a, "thread"), Outcome: ptr(a, "outcome")}
+				verb := "updated"
 				if a.Has("state") {
 					s, err := ember.ParseState(a.String("state"))
 					if err != nil {
 						return Result{}, InvalidArg("state", "%s", err)
 					}
 					u.State = &s
+					if s == ember.StateCancelled {
+						verb = "canceled:"
+					}
 				}
 				if u == (ember.TaskUpdate{}) {
-					return Result{}, InvalidArg("id", "nothing to change: give title, detail, state, thread or outcome")
+					return Result{}, InvalidArg("id", "nothing to change: give title, detail, state, thread, outcome or receipt")
 				}
-				return update(ctx, a.String("id"), "updated", u)
+				return update(ctx, a.String("id"), verb, u)
 			},
 		},
 		Command{
 			Name:      "ember.task.done",
 			JSON:      emberTaskJSON,
 			NoPalette: true,
+			Internal:  ForEmber,
 			Title:     "Ember: Task Done",
 			Description: "Save a review version and mark the task done with its outcome. Each completion saves another version. With branch, " +
 				"origin/<branch> must exist in its worker's worktree first; the task records it (the board shows it).",
@@ -143,12 +169,9 @@ func registerEmberTasks(r *Registry, d EmberDeps) error {
 		Command{
 			Name: "ember.task.versions", Title: "Ember: List Task Versions", Category: emberCategory, JSON: reflect.TypeFor[pageapi.EmberVersionListResult](),
 			Description: "List saved results and review receipts for a task, newest first.",
-			NoPalette:   true, NoIndex: true, NoKeybinding: true, ReadOnly: true,
+			NoPalette:   true, NoIndex: true, NoKeybinding: true, ReadOnly: true, Internal: ForEmber,
 			Args: []ArgSpec{idArg},
 			Run: func(ctx context.Context, c Context, a Args) (Result, error) {
-				if err := emberPrivateAccess(c, d.Ember, "versions"); err != nil {
-					return Result{}, err
-				}
 				// One read, which the text shows and --json is.
 				list, err := readOnce[pageapi.EmberVersionListResult](ctx, r, c, "ember.task.versions", a, nil)
 				if err != nil {
@@ -170,100 +193,77 @@ func registerEmberTasks(r *Registry, d EmberDeps) error {
 				return Result{Message: strings.Join(lines, "\n"), JSON: list}, nil
 			},
 		},
-		Command{
-			Name: "ember.task.revise", Title: "Ember: Reopen Reviewed Task", Category: emberCategory, JSON: emberTaskJSON,
-			Description: "Reopen the current done result with its worker, clearing the outcome. Refuses an outdated receipt. Send the worker the requested changes, then use ember task done again.",
-			NoPalette:   true, NoIndex: true, NoKeybinding: true,
-			Args: []ArgSpec{{Name: "receipt", Type: String, Required: true, Positional: true, Description: "Exact taskId@updatedAtMs from the review"}},
-			Run: func(ctx context.Context, c Context, a Args) (Result, error) {
-				if err := emberPrivateAccess(c, d.Ember, "versions"); err != nil {
-					return Result{}, err
-				}
-				receipt := a.String("receipt")
-				id, stamp, ok := strings.Cut(receipt, "@")
-				if _, err := strconv.ParseInt(stamp, 10, 64); !ok || id == "" || err != nil {
-					return Result{}, InvalidArg("receipt", "use taskId@updatedAtMs from the review")
-				}
-				doing, empty := ember.StateDoing, ""
-				return update(ctx, id, "reopened", ember.TaskUpdate{State: &doing, Outcome: &empty, Receipt: receipt})
-			},
-		},
 		emberTaskStart(r, d),
-		Command{
-			Name:         "ember.task.cancel",
-			JSON:         emberTaskJSON,
-			NoPalette:    true,
-			Title:        "Ember: Cancel Task",
-			Description:  "Cancel a task, saying why. Its worker thread, if any, is left as it is.",
-			Category:     emberCategory,
-			NoKeybinding: true,
-			Args:         []ArgSpec{idArg, {Name: "why", Type: String, Positional: true, Description: "Why it is dropped"}},
-			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-				s := ember.StateCancelled
-				return update(ctx, a.String("id"), "canceled:", ember.TaskUpdate{State: &s, Outcome: ptr(a, "why")})
-			},
-		},
-		Command{
-			Name:         "ember.task.list",
-			JSON:         reflect.TypeFor[EmberTaskList](),
-			NoPalette:    true,
-			ReadOnly:     true,
-			Title:        "Ember: List Tasks",
-			Description:  "List Ember's open tasks (todo, doing, blocked), one line each with its worker's progress; --all adds done and cancelled ones.",
-			Category:     emberCategory,
-			NoKeybinding: true,
-			Args:         []ArgSpec{{Name: "all", Type: Bool, Description: "Every task, done and cancelled ones too"}},
-			Run: func(_ context.Context, _ Context, a Args) (Result, error) {
-				var list []ember.Task
-				for _, t := range d.Ember.Snapshot().Tasks {
-					if a.Bool("all") || t.State.Open() {
-						list = append(list, t)
-					}
-				}
-				if len(list) == 0 {
-					msg := "no open tasks (--all includes done and cancelled ones)"
-					if a.Bool("all") {
-						msg = "no tasks"
-					}
-					return Result{Message: msg, JSON: EmberTaskList{Items: []pageapi.EmberTaskSummary{}}}, nil
-				}
-				all := d.Ember.Snapshot().Tasks
-				out := EmberTaskList{Items: make([]pageapi.EmberTaskSummary, len(list))}
-				for i, t := range list {
-					out.Items[i] = publicrecord.EmberTask(t, all)
-				}
-				return Result{Message: formatEmberTasks(list, all, d.Now()), JSON: out}, nil
-			},
-		},
-		Command{
-			Name:         "ember.task.get",
-			JSON:         emberTaskJSON,
-			NoPalette:    true,
-			ReadOnly:     true,
-			Title:        "Ember: Show Task",
-			Description:  "Show one task: its state, detail, outcome, parent and subtasks, and its worker thread's status and report.",
-			Category:     emberCategory,
-			NoKeybinding: true,
-			Args:         []ArgSpec{idArg},
-			Run: func(_ context.Context, _ Context, a Args) (Result, error) {
-				snap := d.Ember.Snapshot()
-				t, ok := snap.Task(a.String("id"))
-				if !ok {
-					return Result{}, emberErr("id", fmt.Errorf("%w: no task %s", ember.ErrNotFound, a.String("id")))
-				}
-				return Result{Message: formatEmberTask(t, snap.Tasks, d.Now()), JSON: publicrecord.EmberTask(t, snap.Tasks)}, nil
-			},
-		},
+		emberTaskList(r, d),
 	)
 }
 
-// emberTaskJSON is the JSON of a command that prints one task: the task as ember.task.get gives it.
-var emberTaskJSON = reflect.TypeFor[pageapi.EmberTaskSummary]()
-
-// EmberTaskList is ember.task.list's JSON.
-type EmberTaskList struct {
-	Items []pageapi.EmberTaskSummary `json:"items" doc:"In the board's order."`
+// emberTaskList is ember.task.list: the board as markdown, or the tasks asked for in full.
+func emberTaskList(r *Registry, d EmberDeps) Command {
+	tasks := ArgSpec{Name: "task", Type: String, Positional: true, Repeatable: true, IDList: true, ID: EmberTaskID,
+		Description: "These tasks alone, in full: their detail, parent, pieces and worker (t-…; a unique suffix of 4+ characters)"}
+	return Command{
+		Name:      "ember.task.list",
+		JSON:      reflect.TypeFor[pageapi.EmberTaskListResult](),
+		NoPalette: true,
+		ReadOnly:  true,
+		Title:     "Ember: List Tasks",
+		Description: "Ember's tasks and who works on them: its board as markdown, in progress, up next, blocked and done today (or " +
+			"on the days of --from and --to, or every day with --all), with ids and each worker's progress. With tasks, those in " +
+			"full: detail, outcome, parent and pieces, and the worker thread's status and report.",
+		Category:     emberCategory,
+		NoKeybinding: true,
+		Args: []ArgSpec{
+			tasks,
+			{Name: "state", Type: Enum, Enum: ember.StateNames, Description: "Only the tasks in this state"},
+			{Name: "all", Type: Bool, Description: "Those closed on any day, not only today's"},
+			{Name: "from", Type: String, Description: "The first day of the closed tasks, as a local date (YYYY-MM-DD); today without --to"},
+			{Name: "to", Type: String, Description: "The last day, in the same way"},
+			afterArg("its next (the --json has it)"),
+			{Name: "limit", Type: Int, Default: "50", Description: "At most this many closed tasks, those closed last, up to 200"},
+		},
+		Run: func(ctx context.Context, c Context, a Args) (Result, error) {
+			ids := splitList(a.String("task"))
+			for _, id := range ids {
+				if _, ok := d.Ember.Snapshot().Task(id); !ok {
+					return Result{}, noEmberTask(id)
+				}
+			}
+			// One read, which the text shows and --json is.
+			list, err := readOnce[pageapi.EmberTaskListResult](ctx, r, c, "ember.task.list", a, nil)
+			if err != nil {
+				return Result{}, err
+			}
+			snap, now := d.Ember.Snapshot(), d.Now().In(time.Local)
+			var shown []ember.Task
+			for _, item := range list.Items {
+				if t, ok := snap.Task(item.ID); ok {
+					shown = append(shown, t)
+				}
+			}
+			switch {
+			case len(ids) > 0:
+				parts := make([]string, len(shown))
+				for i, t := range shown {
+					parts[i] = formatEmberTask(t, snap.Tasks, now)
+				}
+				return Result{Message: strings.Join(parts, "\n\n"), JSON: list}, nil
+			case a.Has("state"):
+				if len(shown) == 0 {
+					return Result{Message: "no " + a.String("state") + " tasks", JSON: list}, nil
+				}
+				return Result{Message: formatEmberTasks(shown, snap.Tasks, now), JSON: list}, nil
+			}
+			// The board's sections need what the store knows of each closed task: the same query of the
+			// same tasks.
+			board := ember.SelectTasks(snap.Tasks, ember.TaskQuery{All: a.Bool("all"), From: a.String("from"), To: a.String("to"), After: a.String("after"), Limit: a.Int("limit")}, now)
+			return Result{Message: strings.TrimRight(board.Text(snap.Timers, now, time.Local), "\n"), JSON: list}, nil
+		},
+	}
 }
+
+// emberTaskJSON is the JSON of a command that prints one task: the task as ember.task.list gives it.
+var emberTaskJSON = reflect.TypeFor[pageapi.EmberTaskSummary]()
 
 // emberTaskLine is one task in a sentence: "t-… [doing] Title · unclosed: … · worker … ·
 // branch … — outcome".
@@ -310,7 +310,7 @@ func formatEmberTasks(ts, all []ember.Task, now time.Time) string {
 	return strings.TrimRight(b.String(), "\n")
 }
 
-// formatEmberTask is ember.task.get's text.
+// formatEmberTask is one task in full, as ember.task.list prints those asked for.
 func formatEmberTask(t ember.Task, all []ember.Task, now time.Time) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "%s [%s] %s\n", t.ID, t.State, t.Title)
@@ -352,4 +352,9 @@ func formatEmberTask(t ember.Task, all []ember.Task, now time.Time) string {
 		fmt.Fprintf(&b, "\n%s\n", t.Detail)
 	}
 	return strings.TrimRight(b.String(), "\n")
+}
+
+// noEmberTask refuses a task id that Ember does not have, in the words of ember.task.list's read.
+func noEmberTask(id string) error {
+	return connect.NewError(connect.CodeNotFound, pageapi.Errorf(pageapi.NotFound, "Ember has no task with the id %q", id))
 }

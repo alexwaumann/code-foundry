@@ -283,6 +283,10 @@ func (m *Manager) resource(op string, call pageCall) (pageRead, error) {
 	if !ok || p.op.Kind != pageapi.Read {
 		return pageRead{}, fmt.Errorf("%w: %s is unavailable", ErrFailedPrecondition, op)
 	}
+	if p.guard != nil && !call.pageless {
+		// A page's or a plugin's own read: the command line's went through checkCaller.
+		return pageRead{}, keptFromPages(op)
+	}
 	return m.open(p, call)
 }
 

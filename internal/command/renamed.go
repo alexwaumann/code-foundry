@@ -21,6 +21,25 @@ import (
 // says which has none.
 var renamed = map[string]string{
 	// Work: thread, composer, ember, search, memory, usage.
+	"ember.board":           "ember.task.list",
+	"ember.followup.decide": "ember.followup.answer <id> <allow or deny>",
+	"ember.memory.forget":   "ember.memory.remove",
+	"ember.remember":        "ember.memory.add <fact> --kind <kind>",
+	"ember.task.cancel":     "ember.task.edit <task> --state cancelled --outcome <why>",
+	"ember.task.get":        "ember.task.list <task>",
+	"ember.task.revise":     "ember.task.edit --receipt <receipt>",
+	"ember.task.update":     "ember.task.edit",
+	"memory.clear":          "memory.remove --all",
+	"memory.get":            "memory.list",
+	"search.agent":          "search.start",
+	"search.clear":          "search.remove --all",
+	"search.find":           "search.record",
+	"search.forget":         "search.remove <search>",
+	"search.get":            "search.list <search>",
+	"search.open-hit":       "search.seen <search> --hit <hit>",
+	"search.promote --id":   "search.promote --search",
+	"search.recent":         "search.list",
+	"search.stop --id":      "search.stop --search",
 
 	// Code: project, workspace, worktree, git, file, diff, action, terminal.
 
@@ -79,6 +98,7 @@ var renamed = map[string]string{
 // <why>".
 var gone = map[string]string{
 	// Work: thread, composer, ember, search, memory, usage.
+	"ember.reseed": "nothing calls it: Ember starts a new epoch by itself once its context is long or old",
 
 	// Code: project, workspace, worktree, git, file, diff, action, terminal.
 

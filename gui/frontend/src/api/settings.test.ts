@@ -29,7 +29,7 @@ describe("confirmationOf", () => {
 
   it("reads the command's button words", () => {
     const err = new ConnectError("Forget every remembered preference?", Code.FailedPrecondition, undefined, [
-      { desc: ConfirmationRequiredSchema, value: { command: "memory.clear", title: "Memory: Forget All Preferences", message: "Forget?", confirmLabel: "Forget all" } },
+      { desc: ConfirmationRequiredSchema, value: { command: "memory.remove", title: "Memory: Forget All Preferences", message: "Forget?", confirmLabel: "Forget all" } },
     ]);
     expect(confirmationOf(err)?.confirmLabel).toBe("Forget all");
   });

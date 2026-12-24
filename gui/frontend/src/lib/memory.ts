@@ -41,7 +41,7 @@ export function rememberedWhen(ms: number | null, now: number): string {
 }
 
 /**
- * Why threads do not get an entry, as its row says it (memory get's reasons): only an
+ * Why threads do not get an entry, as its row says it (memory list's reasons): only an
  * import or a hand edit leaves one too long or past the caps. "" when they do.
  */
 export function leftOutReason(leftOut: MemoryLeftOut, caps: { maxEntries: number; maxBytes: number; maxEntryChars: number }): string {

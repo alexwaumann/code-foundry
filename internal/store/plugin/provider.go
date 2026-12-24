@@ -138,9 +138,18 @@ type Namer[A any] interface{ Names(args A) bool }
 
 // ThreadGuard is for the Reader of something that the user's threads are kept from at the command
 // line, such as another agent's private notes. CheckThread is an error for the agent of a thread
-// that may not have it, "" for an agent of none. Pages, plugins and the user, who is in no
-// thread, are never asked about.
+// that may not have it, "" for an agent of none. The user, who is in no thread, is never asked
+// about, and a page or a plugin never gets it (keptFromPages).
 type ThreadGuard interface{ CheckThread(thread string) error }
+
+// CallerGuard is for the Reader of something that some callers may not have all of, though
+// they may read others of its kind: Ember's chat among the threads (internal/pageop). Keep
+// refuses by the call, or gives drop, which takes out of each value what by may not have; nil
+// takes out nothing. by is Outside for a page and a plugin. Who drops something shares a read
+// with the others who do, apart from those who drop nothing.
+type CallerGuard[A, V any] interface {
+	Keep(by command.Asker, args A) (drop func(V) V, err error)
+}
 
 // OneShot provides a read that cannot be watched.
 func OneShot[A, R any](op pageapi.ReadOp[A, R], r Reader[A, R]) Provider {
@@ -199,6 +208,8 @@ type pageCall struct {
 	// pageless: there is no page at all (data.go). Such a caller names any thread among args,
 	// and thread is what it gets where it names none.
 	pageless bool
+	// by is who asks when pageless (DataCall.By); a page or a plugin is Outside (keep).
+	by command.Asker
 }
 
 // pageRead is a read with its arguments, ready to run.
@@ -227,6 +238,14 @@ func provide[A, V any](op pageapi.Operation, r Reader[A, V], changes func(A) []C
 		if err := r.Normalize(&args); err != nil {
 			return pageRead{}, argumentError(err)
 		}
+		drop, err := keep(r, call, args)
+		if err != nil {
+			return pageRead{}, argumentError(err)
+		}
+		key := keyOf(op, args)
+		if drop != nil {
+			key.args += " kept"
+		}
 		n, ok := r.(Namer[A])
 		key, read, more := keyOf(op, args), r.Read, changes
 		if p, ok := r.(Parted[A, V]); ok {
@@ -245,6 +264,9 @@ func provide[A, V any](op pageapi.Operation, r Reader[A, V], changes func(A) []C
 				if err != nil {
 					return nil, err
 				}
+				if drop != nil {
+					v = drop(v)
+				}
 				return encode(v)
 			},
 			changes: func() []Change {
@@ -255,6 +277,19 @@ func provide[A, V any](op pageapi.Operation, r Reader[A, V], changes func(A) []C
 			},
 		}, nil
 	}}
+}
+
+// keep is CallerGuard.Keep for the caller of call, if r has one.
+func keep[A, V any](r Reader[A, V], call pageCall, args A) (func(V) V, error) {
+	g, ok := r.(CallerGuard[A, V])
+	if !ok {
+		return nil, nil
+	}
+	by := call.by
+	if !call.pageless {
+		by.Outside = true
+	}
+	return g.Keep(by, args)
 }
 
 // argumentError is a Normalize error as a refusal. It ends a watch, except one that nobody can

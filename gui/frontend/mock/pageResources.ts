@@ -8,6 +8,7 @@ import { EventSource } from "../src/gen/codefoundry/v1/events_pb";
 import { pageOperations } from "../src/api/pageOperations";
 import { PageCallFailureSchema } from "../src/gen/codefoundry/v1/plugin_pb";
 import { appChanges, appSources } from "./appReads";
+import { type ChatAsker, dropChat, keepRead } from "./emberChatKept";
 import { Hub } from "./hub";
 import { pageReadError, pageReadFailed, pageReadRefused } from "./pageReadFailed";
 import { ownSources } from "./pageOwnReads";
@@ -24,6 +25,8 @@ export interface PageCaller {
   check: () => void;
   /** The thread of a plugin's tab, or that a caller without a page is in or names (areas/data.ts). */
   thread?: string;
+  /** Who reads, for what is kept from some (emberChatKept.ts): a page or a plugin if not said. */
+  by?: ChatAsker;
 }
 interface Query { resource: string; argsJson: string; prefetch?: boolean; select?: string[] }
 
@@ -45,13 +48,16 @@ export function operationResult(world: World, resource: string, args: Record<str
 }
 
 /** The value of a read; a watch's (followed) gets what the polls bring, never asking GitHub again itself. */
-async function wholeValue(world: World, { path, view, check, thread }: PageCaller, { resource, argsJson, select }: Query, signal: AbortSignal, followed = false): Promise<unknown> {
+async function wholeValue(world: World, { path, view, check, thread, by = { outside: path !== "" || view !== "" } }: PageCaller, { resource, argsJson, select }: Query, signal: AbortSignal, followed = false): Promise<unknown> {
   const args = declaredArgs(resource, argsJson, thread);
   const answer = pageReads.get(resource);
   if (!answer) throw pageReadFailed(`${resource} is unavailable`);
   let value: unknown;
   let failure: unknown;
-  try { value = await answer({ world, args, path, view, thread, signal, select, followed }); } catch (err) { failure = pageReadError(err); }
+  try {
+    keepRead(world, by, resource, args);
+    value = dropChat(world, by, resource, await answer({ world, args, path, view, thread, signal, select, followed }));
+  } catch (err) { failure = pageReadError(err); }
   // A page that may not read any more hears neither the value nor what went wrong.
   signal.throwIfAborted();
   check();

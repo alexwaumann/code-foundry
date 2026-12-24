@@ -29,13 +29,12 @@ export type WatchName =
   | "daemon.capabilities"
   | "dictation.status"
   | "ember.archive.list"
-  | "ember.board"
   | "ember.followup.list"
   | "ember.memory.list"
   | "ember.request.list"
   | "ember.request.messages"
   | "ember.status"
-  | "ember.task.get"
+  | "ember.task.list"
   | "ember.task.versions"
   | "file.stat"
   | "git.changes"
@@ -45,7 +44,7 @@ export type WatchName =
   | "git.refs"
   | "git.worktree"
   | "git.worktrees"
-  | "memory.get"
+  | "memory.list"
   | "notification.get"
   | "notification.list"
   | "plugin.browse"
@@ -62,8 +61,7 @@ export type WatchName =
   | "project.list"
   | "repo.activity"
   | "request.list"
-  | "search.get"
-  | "search.recent"
+  | "search.list"
   | "settings.file"
   | "settings.get"
   | "settings.schema"
@@ -105,13 +103,12 @@ export type PrefetchName =
   | "daemon.capabilities"
   | "dictation.status"
   | "ember.archive.list"
-  | "ember.board"
   | "ember.followup.list"
   | "ember.memory.list"
   | "ember.request.list"
   | "ember.request.messages"
   | "ember.status"
-  | "ember.task.get"
+  | "ember.task.list"
   | "ember.task.versions"
   | "file.stat"
   | "git.changes"
@@ -122,7 +119,7 @@ export type PrefetchName =
   | "git.refs"
   | "git.worktree"
   | "git.worktrees"
-  | "memory.get"
+  | "memory.list"
   | "notification.get"
   | "notification.list"
   | "plugin.browse"
@@ -141,8 +138,7 @@ export type PrefetchName =
   | "project.list"
   | "repo.activity"
   | "request.list"
-  | "search.get"
-  | "search.recent"
+  | "search.list"
   | "settings.file"
   | "settings.get"
   | "settings.schema"
@@ -261,15 +257,6 @@ export interface ReadTypes {
     /** next of the page before. */
     after?: string;
   }, EmberArchivePage];
-  /** Ember's open tasks and those closed today, or on the days asked for, each with the thread that works on it, and Ember's timers. While a task's thread works its lastActivityAt moves often: select what you show. */
-  "ember.board": [{
-    /** The first day of those closed, as YYYY-MM-DD in the user's time zone. Today if to is left out too. */
-    from?: string;
-    /** The last day, in the same way. */
-    to?: string;
-    /** At most this many closed tasks, those closed last, up to 200. The pieces of a task do not count. 50 if left out. */
-    limit?: number;
-  }, EmberBoardResult];
   /** What Ember is to come back to at a certain time, the soonest first, and the changes to that which wait for the user's yes. Its times are in zone. */
   "ember.followup.list": [{
     /** Only the follow-up with this id. */
@@ -338,11 +325,23 @@ export interface ReadTypes {
   }, EmberMessagePage];
   /** Whether Ember is on, how full its chat is, how many tasks it has in each state and what keeping its memory has cost. contextTokens moves at the end of every turn. */
   "ember.status": [Record<string, never>, EmberState];
-  /** One of Ember's tasks, as ember.board has it. */
-  "ember.task.get": [{
-    /** The task's id, as ember.board gives it: t- and 8 hex digits. */
-    id: string;
-  }, EmberTaskSummary];
+  /** Ember's tasks, each with the thread that works on it, and Ember's timers: the open ones and those closed today, or on the days asked for, or the tasks asked for. While a task's thread works its lastActivityAt moves often: select what you show. */
+  "ember.task.list": [{
+    /** These tasks alone, by id, in the board's order. One that Ember does not have is not-found. */
+    task?: string[];
+    /** Only the tasks in this state. */
+    state?: EmberTaskState;
+    /** Those closed on any day. */
+    all?: boolean;
+    /** The first day of those closed, as YYYY-MM-DD in the user's time zone. Today if to is left out too. */
+    from?: string;
+    /** The last day, in the same way. */
+    to?: string;
+    /** Go on after a page: its next. */
+    after?: string;
+    /** At most this many closed tasks, those closed last, up to 200. The pieces of a task do not count. 50 if left out. */
+    limit?: number;
+  }, EmberTaskListResult];
   /** The files that differ in a saved result, as they were then, also when the checkout is gone. */
   "ember.task.version": [{
     /** The task's id. */
@@ -361,7 +360,7 @@ export interface ReadTypes {
   }, EmberVersionFile];
   /** The results that were saved when a task was completed, newest first. Ember keeps the last 20 of a task. */
   "ember.task.versions": [{
-    /** The task's id, as ember.board gives it: t- and 8 hex digits. */
+    /** The task's id, as ember.task.list gives it: t- and 8 hex digits. */
     id: string;
   }, EmberVersionListResult];
   /** The folders that complete a path as the user types it, in the home folder only. One that does not exist or cannot be listed has none. */
@@ -510,7 +509,7 @@ export interface ReadTypes {
     project: string;
   }, ProjectWorktrees];
   /** The user's standing preferences, which every thread is given when it starts. The user changes them with code-foundry memory add and remove, in Settings, or by editing the files. */
-  "memory.get": [Record<string, never>, AppMemory];
+  "memory.list": [Record<string, never>, AppMemory];
   /** One notification, as notification.list has it. A closed one is kept for 30 days. */
   "notification.get": [{
     id: string;
@@ -656,13 +655,15 @@ export interface ReadTypes {
     /** Only what this thread asked for, by its id. */
     thread?: string;
   }, RequestListResult];
-  /** One search: what the agent does, what it has found and its answer. A watch of one that runs follows it step by step, at most ten times a second. It is not-found once the user removes it. */
-  "search.get": [{
-    /** As search.recent gives it. */
-    id: string;
-  }, SearchEntry];
-  /** The user's last 50 searches, newest first, each as search.get has it. One that runs moves with each of its steps: select what you show. */
-  "search.recent": [Record<string, never>, SearchHistory];
+  /** The user's last 50 searches, newest first, or one: what the agent does, what it has found and its answer. One that runs moves with each of its steps, at most ten times a second: select what you show. One that the user removes is not-found. */
+  "search.list": [{
+    /** That search alone, by its id. */
+    search?: string;
+    /** Go on after a page: its next. */
+    after?: string;
+    /** At most this many, up to 50. 50 if left out. */
+    limit?: number;
+  }, SearchHistory];
   /** The settings file: where it is, what in it could not be used, and which settings wait for a restart. revision moves with every setting, so select the others in a watch that stays open. */
   "settings.file": [Record<string, never>, SettingsFileState];
   /** The settings as they apply, defaults included: those named in keys, or all. A watch with keys hears only when one of those changed. */
@@ -1570,140 +1571,6 @@ export interface EmberArchivedMessage {
   text: string;
 }
 
-/** EmberBoardResult is ember.board's result. */
-export interface EmberBoardResult {
-  /** The tasks in the board's order. A task and its pieces are always there together. */
-  items: EmberTaskSummary[];
-  /** Closed tasks are left out: ask for them with from, to and limit. */
-  more: boolean;
-  /** All of Ember's tasks. */
-  total: number;
-  /** What wakes Ember at a certain time, the next one first. */
-  timers: EmberTimer[];
-}
-
-/** EmberTaskSummary is a task of ember.board, and ember.task.get's result. */
-export interface EmberTaskSummary {
-  id: string;
-  title: string;
-  detail?: string;
-  state: EmberTaskState;
-  /** The task that it is a piece of. Such a one has no parent itself. */
-  parentId?: string;
-  /** The thread that works on it. */
-  threadId?: string;
-  /** What came of it, or why it stopped. */
-  outcome?: string;
-  /** The branch that was pushed for it. */
-  branch?: string;
-  position: number;
-  createdAt?: string;
-  updatedAt?: string;
-  /** When it was done. Left out while it is not. */
-  endedAt?: string;
-  /** The task is open and waits for nothing but Ember to check and close it. report: its thread has reported and is idle. pieces: all its pieces are closed. */
-  unclosed?: EmberUnclosed;
-  /** That thread as it is now. Left out without a threadId. */
-  thread?: EmberWorker;
-}
-
-/** EmberTaskState is how a task stands. */
-export type EmberTaskState = "todo" | "doing" | "blocked" | "done" | "cancelled";
-
-/** EmberUnclosed is why an open task waits for Ember alone. */
-export type EmberUnclosed = "report" | "pieces";
-
-/** EmberWorker is the thread that works on a task. */
-export interface EmberWorker {
-  id: string;
-  name?: string;
-  state?: ThreadState;
-  status?: ThreadStatus;
-  statusReason?: string;
-  /** Its last report, as thread.get has it. Left out if there is none since the task was last changed. */
-  report?: ThreadReport;
-  createdAt?: string;
-  lastActivityAt?: string;
-  archived: boolean;
-  /** Saved for later. */
-  saved: boolean;
-  /** The thread is gone. The task still has its id. */
-  removed: boolean;
-  /** How making its worktree and starting it went. */
-  setup?: EmberWorkerSetup;
-  /** How many of the threads below it work: those it made, those they made, and so on. 0 for a task that is closed, as the other two. */
-  descendantsWorking: number;
-  /** How many of them wait for the user. */
-  descendantsWaiting: number;
-  /** The threads below it. */
-  descendants: EmberTeam;
-}
-
-/** ThreadState is how a thread's Claude session is. */
-export type ThreadState = "starting" | "connected" | "closing" | "disconnected";
-
-/** ThreadStatus is what a thread is doing. */
-export type ThreadStatus = "busy" | "idle" | "attention" | "error";
-
-/** ThreadReport is what a thread says about its task, for the one that made it. */
-export interface ThreadReport {
-  /** finished is the app's own: its turn ended without a report, and summary is the start of its last message. */
-  status: ThreadReportStatus;
-  summary?: string;
-  /** What else it reported, a JSON object of up to 16 KiB. Select the other fields when you do not read it. */
-  data?: unknown;
-  createdAt?: string;
-  /** It is about an earlier turn. */
-  stale?: boolean;
-}
-
-/** ThreadReportStatus is how a thread's task went, in its own words. */
-export type ThreadReportStatus = "done" | "blocked" | "failed" | "progress" | "finished";
-
-/** EmberWorkerSetup is a thread's setup in short. */
-export interface EmberWorkerSetup {
-  phase: ThreadSetupPhase;
-  error?: string;
-}
-
-/** ThreadSetupPhase is how far a thread's setup is. */
-export type ThreadSetupPhase = "running" | "done" | "failed" | "cancelled";
-
-/**
- * EmberTeam is the threads below the one that works on a task: the first 10 of them, each
- * before those it made.
- */
-export interface EmberTeam {
-  items: EmberTeamMember[];
-  more: boolean;
-  total: number;
-}
-
-/** EmberTeamMember is a thread below one that works on a task. */
-export interface EmberTeamMember {
-  id: string;
-  name?: string;
-  state?: ThreadState;
-  status?: ThreadStatus;
-  statusReason?: string;
-  /** As that of the task's own thread. */
-  report?: ThreadReport;
-  lastActivityAt?: string;
-  /** 1 for a thread that the task's own thread made. */
-  depth: number;
-}
-
-/** EmberTimer is one of Ember's timers. */
-export interface EmberTimer {
-  id: string;
-  nextAt?: string;
-  /** How often it repeats, such as 1h30m. Left out for one that fires once. */
-  every?: string;
-  /** Why Ember set it. */
-  note?: string;
-  createdAt?: string;
-}
-
 /** EmberFollowUpState is how a follow-up stands. */
 export type EmberFollowUpState = "scheduled" | "running" | "attention" | "missed" | "delivered" | "cancelled";
 
@@ -1837,6 +1704,9 @@ export interface EmberRecord {
 /** EmberRecordKind is where a record comes from. */
 export type EmberRecordKind = "user" | "origin" | "follow-up" | "decision" | "reply" | "answer" | "task" | "report" | "version";
 
+/** EmberTaskState is how a task stands. */
+export type EmberTaskState = "todo" | "doing" | "blocked" | "done" | "cancelled";
+
 /** EmberRequestListResult is ember.request.list's result. */
 export interface EmberRequestListResult {
   items: EmberRequest[];
@@ -1938,6 +1808,139 @@ export interface EmberTaskCounts {
   blocked: number;
   done: number;
   cancelled: number;
+}
+
+/** EmberTaskListResult is ember.task.list's result. */
+export interface EmberTaskListResult {
+  /** The tasks in the board's order. A task and its pieces are always there together, unless task or state chose them. */
+  items: EmberTaskSummary[];
+  /** Closed tasks past limit are left out: next goes on with them. */
+  more: boolean;
+  /** What after takes for the next page. Left out without more. */
+  next?: string;
+  /** All of Ember's tasks. */
+  total: number;
+  /** What wakes Ember at a certain time, the next one first. */
+  timers: EmberTimer[];
+}
+
+/** EmberTaskSummary is a task of ember.task.list. */
+export interface EmberTaskSummary {
+  id: string;
+  title: string;
+  detail?: string;
+  state: EmberTaskState;
+  /** The task that it is a piece of. Such a one has no parent itself. */
+  parentId?: string;
+  /** The thread that works on it. */
+  threadId?: string;
+  /** What came of it, or why it stopped. */
+  outcome?: string;
+  /** The branch that was pushed for it. */
+  branch?: string;
+  position: number;
+  createdAt?: string;
+  updatedAt?: string;
+  /** When it was done. Left out while it is not. */
+  endedAt?: string;
+  /** The task is open and waits for nothing but Ember to check and close it. report: its thread has reported and is idle. pieces: all its pieces are closed. */
+  unclosed?: EmberUnclosed;
+  /** That thread as it is now. Left out without a threadId. */
+  thread?: EmberWorker;
+}
+
+/** EmberUnclosed is why an open task waits for Ember alone. */
+export type EmberUnclosed = "report" | "pieces";
+
+/** EmberWorker is the thread that works on a task. */
+export interface EmberWorker {
+  id: string;
+  name?: string;
+  state?: ThreadState;
+  status?: ThreadStatus;
+  statusReason?: string;
+  /** Its last report, as thread.get has it. Left out if there is none since the task was last changed. */
+  report?: ThreadReport;
+  createdAt?: string;
+  lastActivityAt?: string;
+  archived: boolean;
+  /** Saved for later. */
+  saved: boolean;
+  /** The thread is gone. The task still has its id. */
+  removed: boolean;
+  /** How making its worktree and starting it went. */
+  setup?: EmberWorkerSetup;
+  /** How many of the threads below it work: those it made, those they made, and so on. 0 for a task that is closed, as the other two. */
+  descendantsWorking: number;
+  /** How many of them wait for the user. */
+  descendantsWaiting: number;
+  /** The threads below it. */
+  descendants: EmberTeam;
+}
+
+/** ThreadState is how a thread's Claude session is. */
+export type ThreadState = "starting" | "connected" | "closing" | "disconnected";
+
+/** ThreadStatus is what a thread is doing. */
+export type ThreadStatus = "busy" | "idle" | "attention" | "error";
+
+/** ThreadReport is what a thread says about its task, for the one that made it. */
+export interface ThreadReport {
+  /** finished is the app's own: its turn ended without a report, and summary is the start of its last message. */
+  status: ThreadReportStatus;
+  summary?: string;
+  /** What else it reported, a JSON object of up to 16 KiB. Select the other fields when you do not read it. */
+  data?: unknown;
+  createdAt?: string;
+  /** It is about an earlier turn. */
+  stale?: boolean;
+}
+
+/** ThreadReportStatus is how a thread's task went, in its own words. */
+export type ThreadReportStatus = "done" | "blocked" | "failed" | "progress" | "finished";
+
+/** EmberWorkerSetup is a thread's setup in short. */
+export interface EmberWorkerSetup {
+  phase: ThreadSetupPhase;
+  error?: string;
+}
+
+/** ThreadSetupPhase is how far a thread's setup is. */
+export type ThreadSetupPhase = "running" | "done" | "failed" | "cancelled";
+
+/**
+ * EmberTeam is the threads below the one that works on a task: the first 10 of them, each
+ * before those it made.
+ */
+export interface EmberTeam {
+  items: EmberTeamMember[];
+  more: boolean;
+  total: number;
+}
+
+/** EmberTeamMember is a thread below one that works on a task. */
+export interface EmberTeamMember {
+  id: string;
+  name?: string;
+  state?: ThreadState;
+  status?: ThreadStatus;
+  statusReason?: string;
+  /** As that of the task's own thread. */
+  report?: ThreadReport;
+  lastActivityAt?: string;
+  /** 1 for a thread that the task's own thread made. */
+  depth: number;
+}
+
+/** EmberTimer is one of Ember's timers. */
+export interface EmberTimer {
+  id: string;
+  nextAt?: string;
+  /** How often it repeats, such as 1h30m. Left out for one that fires once. */
+  every?: string;
+  /** Why Ember set it. */
+  note?: string;
+  createdAt?: string;
 }
 
 /** EmberVersionFiles is ember.task.version's result. */
@@ -2598,10 +2601,10 @@ export interface ProjectWorktrees {
 /** WorktreeListState is how far a project's list of checkouts can be trusted. */
 export type WorktreeListState = "current" | "cached" | "not-git";
 
-/** AppMemory is memory.get's result. */
+/** AppMemory is memory.list's result. */
 export interface AppMemory {
   /** All of them in order, also those that threads are not given. */
-  entries: MemoryEntry[];
+  items: MemoryEntry[];
   /** How many of them threads are given. */
   injected: number;
   injectedBytes: number;
@@ -3812,6 +3815,15 @@ export interface UserRequest {
 /** RequestState is how far a request is. */
 export type RequestState = "pending" | "running";
 
+/** SearchHistory is search.list's result. */
+export interface SearchHistory {
+  items: SearchEntry[];
+  /** Older ones are left out: next goes on with them. */
+  more: boolean;
+  /** What after takes for the next page. Left out without more. */
+  next?: string;
+}
+
 /**
  * SearchEntry is one search. One with the mode find has its id, query, createdAt and
  * findHits, and nothing of the rest.
@@ -3894,11 +3906,6 @@ export interface SearchStep {
 
 /** SearchStepKind is what a step does. */
 export type SearchStepKind = "search" | "read" | "other";
-
-/** SearchHistory is search.recent's result. */
-export interface SearchHistory {
-  items: SearchEntry[];
-}
 
 /** SettingsFileState is settings.file's result. */
 export interface SettingsFileState {

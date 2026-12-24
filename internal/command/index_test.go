@@ -41,10 +41,10 @@ import (
 var noIndex = []string{
 	"action.last", "composer.history", "composer.new",
 	"editor.list",
-	"ember.followup.act", "ember.followup.decide", "ember.followup.list", "ember.followup.propose",
-	"ember.memory.add", "ember.memory.edit", "ember.memory.forget", "ember.memory.list", "ember.recall", "ember.remember",
+	"ember.followup.act", "ember.followup.answer", "ember.followup.list", "ember.followup.propose",
+	"ember.memory.add", "ember.memory.edit", "ember.memory.list", "ember.memory.remove", "ember.recall",
 	"ember.request.add", "ember.request.get", "ember.request.link", "ember.request.list", "ember.request.messages",
-	"ember.task.revise", "ember.task.versions",
+	"ember.task.versions",
 	"file.export",
 	"notification.act", "notification.clear", "notification.dismiss", "notification.list", "notification.post",
 	"notification.seen", "notification.snooze", "notification.withdraw", "page.find", "page.find.next", "page.find.previous", "page.get", "page.trust",
@@ -58,7 +58,8 @@ var noIndex = []string{
 func TestNoIndexCommandsAreTheList(t *testing.T) {
 	f := newFixture(t)
 	var got []string
-	for _, l := range f.reg.List(command.Context{}, true) {
+	// The user's own terminal, which lists what is the user's and Ember's too.
+	for _, l := range f.reg.List(command.Context{Origin: command.OriginCLI}, true) {
 		if l.NoIndex {
 			got = append(got, l.Name)
 		}

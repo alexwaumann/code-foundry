@@ -162,8 +162,40 @@ export function byUser(ctx: UiContext | undefined): boolean {
  * and a view, and there is no agent search's own run.
  */
 export function internalRefusal(command: string, declared: DeclaredCommand | undefined): string | undefined {
-  if (declared?.internal === "search") return `${command} is agent search's own: only the search it belongs to runs it`;
-  return declared?.internal === "window" ? `${command} is the app's own: only its window runs it` : undefined;
+  switch (declared?.internal) {
+    case undefined:
+    case "question": // what a question carries back is checked by its seal (ownArgs)
+      return undefined;
+    case "search":
+      return `${command} is agent search's own: only the search it belongs to runs it`;
+    case "user":
+      return `${command} is the user's alone: only they run it, in the app or in a terminal of theirs`;
+    case "ember":
+      return `${command} is Ember's own: only Ember and the user run it; send Ember a message instead`;
+    default:
+      return `${command} is the app's own: only its window runs it`;
+  }
+}
+
+/**
+ * Registry.mayRun (internal.go): whether who asks may run a command that is internal. window is
+ * the window's own call, ember Ember's thread. The mock has no tokens: a CLI call is the thread
+ * it names, as the daemon's token would be. Agent search's run is never the one that asks: a
+ * window's own call stands in for it (the caller refuses the RPC).
+ */
+export function mayRunInternal(declared: DeclaredCommand | undefined, ctx: UiContext | undefined, window: boolean, ember = ""): boolean {
+  const cli = ctx?.origin === CallOrigin.CLI;
+  const caller = callerThread(ctx) || (cli ? ctx.activeThreadId : "");
+  switch (declared?.internal) {
+    case undefined:
+      return true;
+    case "user":
+      return window || (cli && !caller);
+    case "ember":
+      return window || (cli && (!caller || caller === ember));
+    default:
+      return window;
+  }
 }
 
 /** Registry.seal: a value that a question hands out, so that only the answer to it carries it back. */

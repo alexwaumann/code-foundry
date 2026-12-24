@@ -134,7 +134,7 @@ export function scriptEmberChat(s: EmberChatScript, now = Date.now()): void {
     },
     { id: RELEASE_ITEM, at: ago(90) },
   );
-  bash("code-foundry ember board", "# Task board\n\nNothing in progress.", ago(90, 4));
+  bash("code-foundry ember task list", "# Task board\n\nNothing in progress.", ago(90, 4));
   s.tool("Read", { file_path: `${CF}/docs/PLAN.md` }, { output: "# Plan\n…" }, { at: ago(90, 9), until: ago(90, 10) });
   s.tool("Read", { file_path: `${CF}/go.mod` }, { output: "module github.com/alexwaumann/code-foundry\n\ngo 1.26\n…" }, { at: ago(90, 12), until: ago(90, 13) });
   // Text between tool calls: work, folded into the run (only the turn's last text is the reply).
@@ -172,7 +172,7 @@ export function scriptEmberChat(s: EmberChatScript, now = Date.now()): void {
     woke,
   );
   bash("code-foundry thread read --id s-ember-wails --limit 1", "Blocked: wails v3.1 requires go 1.27 (go.mod: go 1.26).", ago(40, 6), 3);
-  bash("code-foundry ember board", "# Task board\n\n## Blocked\n\n- t-9c0d1e2f Bump wails to v3.1 …", ago(40, 12));
+  bash("code-foundry ember task list", "# Task board\n\n## Blocked\n\n- t-9c0d1e2f Bump wails to v3.1 …", ago(40, 12));
   text(
     "The wails bump is blocked: v3.1 needs Go 1.27 and the toolchain here is 1.26. I've left it on the board as blocked. Wait for the toolchain, or pin wails at 3.0 for now?\n\n[Bump wails to v3.1](cf-task://t-9c0d1e2f)",
     ago(40, 40),
@@ -191,7 +191,7 @@ export function scriptEmberChat(s: EmberChatScript, now = Date.now()): void {
 
   // 3b. A question, steered mid-turn once Ember had looked at the board: the turn splits at it.
   s.it({ case: "userMessage", value: { text: "Which of the open tasks could ship this week?", attachments: [] } }, { at: ago(20) });
-  bash("code-foundry ember board", "# Task board\n\n## Doing\n\n- t-1a2b3c4d Add release notes for 0.20 …\n- t-4c5d6e7f Validate notes API input …", ago(20, 5));
+  bash("code-foundry ember task list", "# Task board\n\n## Doing\n\n- t-1a2b3c4d Add release notes for 0.20 …\n- t-4c5d6e7f Validate notes API input …", ago(20, 5));
   s.tool("Read", { file_path: `${CF}/docs/release-notes/0.20.md` }, { output: "# 0.20 (draft)\n…" }, { at: ago(20, 9), until: ago(20, 10) });
   s.it(
     { case: "userMessage", value: { text: "Leave the notes API out; it needs a review first.", attachments: [], delivery: MessageDelivery.READ, readAt: timestampFromDate(ago(19, 30)) } },
@@ -230,7 +230,7 @@ export function scriptEmberLive(s: EmberChatScript, now = Date.now()): void {
   const ago = (sec: number) => new Date(now - sec * 1000);
   const { bash } = helpers(s);
   s.it({ case: "userMessage", value: { text: "Does the notes worker's draft build with the docs site?", attachments: [] } }, { at: ago(40) });
-  bash("code-foundry ember board", "# Task board\n\n## Doing\n\n- t-1a2b3c4d Add release notes for 0.20 …", ago(36));
+  bash("code-foundry ember task list", "# Task board\n\n## Doing\n\n- t-1a2b3c4d Add release notes for 0.20 …", ago(36));
   s.tool("Read", { file_path: `${CF}/docs/release-notes/0.20.md` }, { output: "# 0.20 (draft)\n…" }, { at: ago(31), until: ago(30) });
   s.tool("Read", { file_path: `${CF}/docs/site/config.yaml` }, { output: "nav:\n  - release-notes/\n…" }, { at: ago(28), until: ago(27) });
   s.tool("Bash", { command: "make -C docs site" }, { status: ToolCallStatus.RUNNING }, { at: ago(20) });

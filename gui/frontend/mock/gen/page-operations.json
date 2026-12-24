@@ -72,9 +72,6 @@
     "ember.archive.read": {
       "result": "EmberArchivePage"
     },
-    "ember.board": {
-      "result": "EmberBoardResult"
-    },
     "ember.followup.list": {
       "result": "EmberFollowUpListResult"
     },
@@ -93,8 +90,8 @@
     "ember.status": {
       "result": "EmberState"
     },
-    "ember.task.get": {
-      "result": "EmberTaskSummary"
+    "ember.task.list": {
+      "result": "EmberTaskListResult"
     },
     "ember.task.version": {
       "result": "EmberVersionFiles"
@@ -162,7 +159,7 @@
     "git.worktrees": {
       "result": "ProjectWorktrees"
     },
-    "memory.get": {
+    "memory.list": {
       "result": "AppMemory"
     },
     "notification.get": {
@@ -249,10 +246,7 @@
     "request.list": {
       "result": "RequestListResult"
     },
-    "search.get": {
-      "result": "SearchEntry"
-    },
-    "search.recent": {
+    "search.list": {
       "result": "SearchHistory"
     },
     "settings.file": {
@@ -605,7 +599,7 @@
     "AppMemory": {
       "fields": [
         {
-          "name": "entries",
+          "name": "items",
           "type": "MemoryEntry[]"
         },
         {
@@ -1955,26 +1949,6 @@
         }
       ]
     },
-    "EmberBoardResult": {
-      "fields": [
-        {
-          "name": "items",
-          "type": "EmberTaskSummary[]"
-        },
-        {
-          "name": "more",
-          "type": "boolean"
-        },
-        {
-          "name": "total",
-          "type": "number"
-        },
-        {
-          "name": "timers",
-          "type": "EmberTimer[]"
-        }
-      ]
-    },
     "EmberConsolidationUse": {
       "fields": [
         {
@@ -2540,6 +2514,31 @@
         {
           "name": "cancelled",
           "type": "number"
+        }
+      ]
+    },
+    "EmberTaskListResult": {
+      "fields": [
+        {
+          "name": "items",
+          "type": "EmberTaskSummary[]"
+        },
+        {
+          "name": "more",
+          "type": "boolean"
+        },
+        {
+          "name": "next",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "total",
+          "type": "number"
+        },
+        {
+          "name": "timers",
+          "type": "EmberTimer[]"
         }
       ]
     },
@@ -6568,6 +6567,15 @@
         {
           "name": "items",
           "type": "SearchEntry[]"
+        },
+        {
+          "name": "more",
+          "type": "boolean"
+        },
+        {
+          "name": "next",
+          "type": "string",
+          "optional": true
         }
       ]
     },

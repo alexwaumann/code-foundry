@@ -39,6 +39,7 @@ func emberTaskStart(r *Registry, d EmberDeps) Command {
 		Name:      "ember.task.start",
 		JSON:      reflect.TypeFor[EmberStartView](),
 		NoPalette: true,
+		Internal:  ForEmber,
 		Title:     "Ember: Start Task",
 		Description: "Start a worker thread for a task in one call: thread.new with a new worktree, labels ember,<task id>, " +
 			"notify and request id <task id>, then the task as doing, linked to it. A new task takes its title (and detail, " +
@@ -63,13 +64,8 @@ func emberTaskStart(r *Registry, d EmberDeps) Command {
 				Description: "The thread woken when the worker settles (default: the thread this runs in, else Ember's)"},
 		},
 		Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
-			if a.Has("request") {
-				if err := emberRequestAccess(uctx, d.Ember); err != nil {
-					return Result{}, err
-				}
-				if a.Has("task") {
-					return Result{}, InvalidArg("request", "use ember request link <id> --task <task> before starting an existing task")
-				}
+			if a.Has("request") && a.Has("task") {
+				return Result{}, InvalidArg("request", "use ember request link <id> --task <task> before starting an existing task")
 			}
 			creator := strings.TrimSpace(a.String("created-by"))
 			if creator == "" {
@@ -167,7 +163,7 @@ func startPiece(d EmberDeps, a Args) (startedPiece, error) {
 	}
 	for _, name := range []string{"title", "detail", "parent"} {
 		if a.Has(name) {
-			return startedPiece{}, InvalidArg(name, "--task starts the task as it is on the board; change its %s with ember task update first", name)
+			return startedPiece{}, InvalidArg(name, "--task starts the task as it is on the board; change its %s with ember task edit first", name)
 		}
 	}
 	snap := d.Ember.Snapshot()

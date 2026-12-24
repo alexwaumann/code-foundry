@@ -224,7 +224,7 @@ describe("opened on a search (the sidebar's row)", () => {
     expect(hitRows()).toHaveLength(2);
     expect(answerSelected()).toBe(true);
     expect(screen.getByTestId("agent-answer-pane")).toBeTruthy();
-    expect(invocationsOf("search.seen").map((i) => i.args)).toEqual([{ id: "q-7" }]);
+    expect(invocationsOf("search.seen").map((i) => i.args)).toEqual([{ search: "q-7" }]);
     expect(useSearchDialogStore.getState().target).toBeNull();
   });
 
@@ -279,7 +279,7 @@ describe("opened on a search (the sidebar's row)", () => {
     const end = done({ id: "q-r", query: "still going?", unseen: true, version: e.version + 1 });
     watchOf("q-r").push({ kind: "snapshot", version: end.version, entry: end });
     await settle(20);
-    expect(invocationsOf("search.seen").map((i) => i.args)).toEqual([{ id: "q-r" }]);
+    expect(invocationsOf("search.seen").map((i) => i.args)).toEqual([{ search: "q-r" }]);
     // Its first hit was no choice: the end still selects the Answer row.
     expect(answerSelected()).toBe(true);
   });

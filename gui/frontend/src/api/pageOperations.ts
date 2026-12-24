@@ -229,14 +229,6 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     },
     argsLimit: 8192,
   }],
-  ["ember.board", {
-    kind: "read", watch: true, prefetch: true, needs: "", args: {
-      from: { type: "string", required: false },
-      to: { type: "string", required: false },
-      limit: { type: "number", required: false, min: 1 },
-    },
-    argsLimit: 8192,
-  }],
   ["ember.followup.list", {
     kind: "read", watch: true, prefetch: true, needs: "", args: {
       id: { type: "string", required: false },
@@ -291,9 +283,15 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     kind: "read", watch: true, prefetch: true, needs: "", args: {},
     argsLimit: 8192,
   }],
-  ["ember.task.get", {
+  ["ember.task.list", {
     kind: "read", watch: true, prefetch: true, needs: "", args: {
-      id: { type: "string", required: true },
+      task: { type: "strings", required: false },
+      state: { type: "string", required: false, values: ["todo", "doing", "blocked", "done", "cancelled"] },
+      all: { type: "boolean", required: false },
+      from: { type: "string", required: false },
+      to: { type: "string", required: false },
+      after: { type: "string", required: false },
+      limit: { type: "number", required: false, min: 1 },
     },
     argsLimit: 8192,
   }],
@@ -490,7 +488,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     },
     argsLimit: 8192,
   }],
-  ["memory.get", {
+  ["memory.list", {
     kind: "read", watch: true, prefetch: true, needs: "", args: {},
     argsLimit: 8192,
   }],
@@ -777,14 +775,12 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     },
     argsLimit: 8192,
   }],
-  ["search.get", {
+  ["search.list", {
     kind: "read", watch: true, prefetch: true, needs: "", args: {
-      id: { type: "string", required: true },
+      search: { type: "string", required: false },
+      after: { type: "string", required: false },
+      limit: { type: "number", required: false, min: 1 },
     },
-    argsLimit: 8192,
-  }],
-  ["search.recent", {
-    kind: "read", watch: true, prefetch: true, needs: "", args: {},
     argsLimit: 8192,
   }],
   ["settings.file", {

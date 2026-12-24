@@ -52,8 +52,8 @@ workspace's projects goes in its `CLAUDE.md` (Workspaces, below). When the user 
    threads already open get it on their next message after a restart.
 4. When it contradicts a saved one, remove the old entry first: `code-foundry memory remove <number or its text>`.
 
-"What do you remember?" is `code-foundry memory get` plus your own memory files, each
-labelled; "forget X" acts on whichever holds X; `memory clear --yes` only when asked for.
+"What do you remember?" is `code-foundry memory list` plus your own memory files, each
+labelled; "forget X" acts on whichever holds X; `memory remove --all --yes` only if asked.
 
 ## Workspaces
 

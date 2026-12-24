@@ -114,9 +114,9 @@ after it needs the next major version.
   that there is more of it. What is about the list stands beside `items` (`unseen` of
   `notification.list`, `pluginsDir` of `plugin.list`). A result with several lists names each for what
   is in it (`theme.list`, `ember.followup.list`), and so does a record that has a list among its facts
-  (`servers` of `thread.mcp`, whose first fact is whether Claude has told them; `entries` of
-  `memory.get`, beside its limits). A field that is a list, always whole, is an array, and the
-  lint refuses one whose doc ends it at some number ("at most 20").
+  (`servers` of `thread.mcp`, whose first fact is whether Claude has told them). A `<thing>.list`
+  gives its list in `items` all the same (`memory.list`, beside its limits). A field that is a list,
+  always whole, is an array, and the lint refuses one whose doc ends it at some number ("at most 20").
 * **A yes/no flag that is given is a value.** `--open=false` closes, however often it is said; only
   a call without the flag toggles, where a verb toggles at all. So one yes/no is one flag, never two
   for its two sides (`flag-pair`): with `--close` beside `--open`, nobody can guess what
@@ -168,7 +168,7 @@ after it needs the next major version.
   the two never disagree: a command with a read of its name (or that lists what a read lists)
   asks that read once and builds its text from the read's value (`readOnce` in
   `internal/command/same_read.go`), or makes both of one answer of the app with the read's own
-  converter in `internal/publicrecord` (`thread.get`, `thread.search`, `ember.board`). What the
+  converter in `internal/publicrecord` (`thread.get`, `thread.search`, `ember.task.list`). What the
   text would show and the read lacks is either added to the read, when a page would want it too,
   or left out of the text. A command that makes or changes a thing prints it as the change answered it
   when that answer is the record (a thread, a project, a workspace: `publicrecord`), else as the

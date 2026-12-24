@@ -5,20 +5,22 @@ import "time"
 // The user's searches of their threads: those that an agent makes for a question, and the plain
 // ones whose result they opened.
 var (
-	// SearchGet is search.get.
-	SearchGet = watch[SearchArgs, SearchEntry]("search.get", AnyPage, "One search: what the agent does, what it has found and its answer. A watch of one that runs follows it step by step, at most ten times a second. It is not-found once the user removes it.")
-	// SearchRecent is search.recent.
-	SearchRecent = watch[None, SearchHistory]("search.recent", AnyPage, "The user's last 50 searches, newest first, each as search.get has it. One that runs moves with each of its steps: select what you show.")
+	// SearchList is search.list.
+	SearchList = watch[SearchListArgs, SearchHistory]("search.list", AnyPage, "The user's last 50 searches, newest first, or one: what the agent does, what it has found and its answer. One that runs moves with each of its steps, at most ten times a second: select what you show. One that the user removes is not-found.")
 )
 
-// SearchArgs name one search.
-type SearchArgs struct {
-	ID string `json:"id" doc:"As search.recent gives it."`
+// SearchListArgs are search.list's.
+type SearchListArgs struct {
+	Search string `json:"search,omitempty" doc:"That search alone, by its id."`
+	After  string `json:"after,omitempty" doc:"Go on after a page: its next."`
+	Limit  int    `json:"limit,omitempty" min:"1" doc:"At most this many, up to 50. 50 if left out."`
 }
 
-// SearchHistory is search.recent's result.
+// SearchHistory is search.list's result.
 type SearchHistory struct {
 	Items []SearchEntry `json:"items"`
+	More  bool          `json:"more" doc:"Older ones are left out: next goes on with them."`
+	Next  string        `json:"next,omitempty" doc:"What after takes for the next page. Left out without more."`
 }
 
 // SearchMode is what sort of search it is.

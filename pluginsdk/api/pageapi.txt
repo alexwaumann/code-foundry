@@ -157,10 +157,10 @@ AppIcon.Contents []byte `json:"contents"`
 AppIcon.MIME string `json:"mime"`
 type AppMemory struct
 AppMemory.Dir string `json:"dir"`
-AppMemory.Entries []MemoryEntry `json:"entries"`
 AppMemory.Error string `json:"error,omitempty"`
 AppMemory.Injected int `json:"injected"`
 AppMemory.InjectedBytes int `json:"injectedBytes"`
+AppMemory.Items []MemoryEntry `json:"items"`
 AppMemory.MaxBytes int `json:"maxBytes"`
 AppMemory.MaxEntries int `json:"maxEntries"`
 AppMemory.MaxEntryChars int `json:"maxEntryChars"`
@@ -562,15 +562,6 @@ type EmberArchivedMessage struct
 EmberArchivedMessage.CreatedAt time.Time `json:"createdAt,omitzero"`
 EmberArchivedMessage.Text string `json:"text"`
 EmberArchivedMessage.User bool `json:"user"`
-type EmberBoardArgs struct
-EmberBoardArgs.From string `json:"from,omitempty"`
-EmberBoardArgs.Limit int `json:"limit,omitempty" min:"1"`
-EmberBoardArgs.To string `json:"to,omitempty"`
-type EmberBoardResult struct
-EmberBoardResult.Items []EmberTaskSummary `json:"items"`
-EmberBoardResult.More bool `json:"more"`
-EmberBoardResult.Timers []EmberTimer `json:"timers"`
-EmberBoardResult.Total int `json:"total"`
 type EmberConsolidationUse struct
 EmberConsolidationUse.Last EmberUse `json:"last"`
 EmberConsolidationUse.Total EmberUse `json:"total"`
@@ -756,6 +747,20 @@ EmberTaskCounts.Cancelled int `json:"cancelled"`
 EmberTaskCounts.Doing int `json:"doing"`
 EmberTaskCounts.Done int `json:"done"`
 EmberTaskCounts.Todo int `json:"todo"`
+type EmberTaskListArgs struct
+EmberTaskListArgs.After string `json:"after,omitempty"`
+EmberTaskListArgs.All bool `json:"all,omitempty"`
+EmberTaskListArgs.From string `json:"from,omitempty"`
+EmberTaskListArgs.Limit int `json:"limit,omitempty" min:"1"`
+EmberTaskListArgs.State EmberTaskState `json:"state,omitempty"`
+EmberTaskListArgs.Task []string `json:"task,omitempty"`
+EmberTaskListArgs.To string `json:"to,omitempty"`
+type EmberTaskListResult struct
+EmberTaskListResult.Items []EmberTaskSummary `json:"items"`
+EmberTaskListResult.More bool `json:"more"`
+EmberTaskListResult.Next string `json:"next,omitempty"`
+EmberTaskListResult.Timers []EmberTimer `json:"timers"`
+EmberTaskListResult.Total int `json:"total"`
 type EmberTaskState string
 EmberTaskState has "todo"
 EmberTaskState has "doing"
@@ -2035,8 +2040,6 @@ type Reviews struct
 Reviews.Items []Review `json:"items"`
 Reviews.More bool `json:"more"`
 Reviews.Total *int32 `json:"total,omitempty"`
-type SearchArgs struct
-SearchArgs.ID string `json:"id"`
 type SearchEntry struct
 SearchEntry.Answer string `json:"answer,omitempty"`
 SearchEntry.ClaudeSessionID string `json:"claudeSessionId,omitempty"`
@@ -2059,6 +2062,8 @@ SearchEntry.ThreadsRead int `json:"threadsRead"`
 SearchEntry.Unseen bool `json:"unseen"`
 type SearchHistory struct
 SearchHistory.Items []SearchEntry `json:"items"`
+SearchHistory.More bool `json:"more"`
+SearchHistory.Next string `json:"next,omitempty"`
 type SearchHit struct
 SearchHit.Archived bool `json:"archived"`
 SearchHit.CreatedAt time.Time `json:"createdAt,omitzero"`
@@ -2072,6 +2077,10 @@ SearchHit.Speaker SearchSpeaker `json:"speaker,omitempty"`
 SearchHit.ThreadID string `json:"threadId"`
 SearchHit.ThreadName string `json:"threadName,omitempty"`
 SearchHit.Why string `json:"why"`
+type SearchListArgs struct
+SearchListArgs.After string `json:"after,omitempty"`
+SearchListArgs.Limit int `json:"limit,omitempty" min:"1"`
+SearchListArgs.Search string `json:"search,omitempty"`
 type SearchMode string
 SearchMode has "agent"
 SearchMode has "find"
@@ -3160,14 +3169,13 @@ var EditorList = read[EditorListArgs, EditorListResult]("editor.list", AnyPage)
 var EditorOpen = action[EditorOpenArgs, None]("editor.open", AnyPage)
 var EmberArchiveList = watch[None, EmberArchiveListResult]("ember.archive.list", AnyPage)
 var EmberArchiveRead = read[EmberArchiveArgs, EmberArchivePage]("ember.archive.read", AnyPage)
-var EmberBoard = watch[EmberBoardArgs, EmberBoardResult]("ember.board", AnyPage)
 var EmberFollowUpList = watch[EmberFollowUpListArgs, EmberFollowUpListResult]("ember.followup.list", AnyPage)
 var EmberMemoryList = watch[None, EmberMemoryListResult]("ember.memory.list", AnyPage)
 var EmberRecall = read[EmberRecallArgs, EmberRecallResult]("ember.recall", AnyPage)
 var EmberRequestList = watch[EmberRequestListArgs, EmberRequestListResult]("ember.request.list", AnyPage)
 var EmberRequestMessages = watch[EmberSearchArgs, EmberMessagePage]("ember.request.messages", AnyPage)
 var EmberStatus = watch[None, EmberState]("ember.status", AnyPage)
-var EmberTask = watch[EmberTaskArgs, EmberTaskSummary]("ember.task.get", AnyPage)
+var EmberTaskList = watch[EmberTaskListArgs, EmberTaskListResult]("ember.task.list", AnyPage)
 var EmberTaskVersion = read[EmberVersionArgs, EmberVersionFiles]("ember.task.version", AnyPage)
 var EmberTaskVersionFile = read[EmberVersionFileArgs, EmberVersionFile]("ember.task.version.file", AnyPage)
 var EmberTaskVersions = watch[EmberTaskArgs, EmberVersionListResult]("ember.task.versions", AnyPage)
@@ -3192,7 +3200,7 @@ var GitWorktree = watch[CheckoutTarget, Worktree]("git.worktree", AnyPage)
 var GitWorktrees = watch[GitWorktreesArgs, ProjectWorktrees]("git.worktrees", AnyPage)
 var MatchFiles = read[FileMatchArgs, FileMatches]("file.match", AnyPage)
 var MatchText = read[FileMatchTextArgs, TextMatches]("file.match.text", AnyPage)
-var MemoryGet = watch[None, AppMemory]("memory.get", AnyPage)
+var MemoryList = watch[None, AppMemory]("memory.list", AnyPage)
 var NotificationGet = watch[NotificationArgs, Notification]("notification.get", AnyPage)
 var NotificationList = watch[NotificationListArgs, Notifications]("notification.list", AnyPage)
 var PRAutoMerge = action[PRAutoMergeArgs, None]("pr.auto-merge", AnyPage)
@@ -3229,8 +3237,7 @@ var RepoActivity = watch[RepoArgs, RepositoryActivity]("repo.activity", AnyPage)
 var RepoGet = read[RepoArgs, GitHubRepository]("repo.get", AnyPage)
 var RepoSearch = read[RepoSearchArgs, GitHubRepositories]("repo.search", AnyPage)
 var RequestList = watch[RequestListArgs, RequestListResult]("request.list", AnyPage)
-var SearchGet = watch[SearchArgs, SearchEntry]("search.get", AnyPage)
-var SearchRecent = watch[None, SearchHistory]("search.recent", AnyPage)
+var SearchList = watch[SearchListArgs, SearchHistory]("search.list", AnyPage)
 var SettingsFile = watch[None, SettingsFileState]("settings.file", AnyPage)
 var SettingsGet = watch[SettingsArgs, SettingValues]("settings.get", AnyPage)
 var SettingsSchema = watch[SettingsArgs, SettingSchema]("settings.schema", AnyPage)

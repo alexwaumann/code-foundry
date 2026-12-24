@@ -12,7 +12,7 @@ import { detectContentType } from "./sniff";
 import { ArgType, UiContextSchema, type UiContext } from "../src/gen/codefoundry/v1/command_pb";
 import { titleFor } from "./call";
 import { daemonCommand, declaredCommand, RENAMED, type DeclaredCommand } from "./gen";
-import { checkRequired, confirmDigest, expandPath, fromUser, goQuote, missingContextArg, unnamedConfirm, unnamedQuestion, parseArgs, renderConfirm, resolveIds, shortIdHint, unnamed, fromWindow, internalRefusal, ownArgs, sealed, type Answer, type CallContext, type IdKind } from "./invoke";
+import { checkRequired, confirmDigest, expandPath, fromUser, goQuote, missingContextArg, unnamedConfirm, unnamedQuestion, parseArgs, renderConfirm, resolveIds, shortIdHint, unnamed, fromWindow, internalRefusal, mayRunInternal, ownArgs, sealed, type Answer, type CallContext, type IdKind } from "./invoke";
 import { areaCommands } from "./areas";
 import { threadTotal } from "./threadReads";
 // The user's own reads, for the commands that print them.
@@ -6508,7 +6508,8 @@ export class World {
     // What is internal is the window's alone, and what a question carries back nobody's.
     const window = fromWindow(ctx);
     return this.effectiveRegistry()
-      .filter(({ cmd }) => window ? declaredCommand(cmd.name)?.internal !== "search" : !declaredCommand(cmd.name)?.internal)
+      // Agent search's own run is never the one that lists: the window stands in for it only to run.
+      .filter(({ cmd }) => declaredCommand(cmd.name)?.internal !== "search" && mayRunInternal(declaredCommand(cmd.name), ctx, window, this.ember.status().threadId))
       .map((e) => ({ ...e, cmd: { ...e.cmd, args: e.cmd.args.filter((a) => {
         const internal = declaredCommand(e.cmd.name)?.args?.[a.name]?.internal;
         return !internal || (window && internal === "window");
@@ -6604,7 +6605,7 @@ export class World {
     const decl = declaredCommand(name) ?? entry.declared;
     const window = !fromRpc || fromWindow(ctx);
     const refusal = internalRefusal(name, decl);
-    if (refusal && (fromRpc && decl?.internal === "search" || !window)) throw new CommandError("unavailable", refusal);
+    if (refusal && (fromRpc && decl?.internal === "search" || !mayRunInternal(decl, ctx, window, this.ember.status().threadId))) throw new CommandError("unavailable", refusal);
     const parsed = parseArgs(name, cmd.args, decl, ownArgs(name, decl, raw, window), ctx);
     const args = parsed.args;
     const eff = resolveIds(name, cmd.args, decl, args, parsed.eff, {

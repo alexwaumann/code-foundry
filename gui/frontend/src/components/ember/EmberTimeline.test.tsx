@@ -292,7 +292,7 @@ describe("EmberTimeline", () => {
     setLog([
       user("u", "[Notes](cf-task://t-1a2b3c4d)"),
       text("draft", "[Bump wails](cf-task://t-9c0d1e2f)"),
-      bash("b", "code-foundry ember board"),
+      bash("b", "code-foundry ember task list"),
       text("answer", "Here is the link format.\n\n```md\n[Notes](cf-task://t-1a2b3c4d)\n```\n\n[Missing](cf-task://t-00000000)"),
       end("e"),
       wakeFrom("w", "Release notes"),
