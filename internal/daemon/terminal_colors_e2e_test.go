@@ -21,8 +21,9 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/version"
 )
 
-// askBackground asks for the background in raw mode and prints the reply hex-escaped.
-const askBackground = `stty raw -echo; printf '\033]11;?\033\\'; r=$(dd bs=1 count=25 2>/dev/null | od -An -c | tr -d ' \n'); stty sane; printf '\r\nREPLY:%s\r\n' "$r"`
+// askBackground waits for a line, then asks for the background in raw mode and prints the reply
+// hex-escaped. The line comes once the test is attached: a shell is removed as soon as it exits.
+const askBackground = `read -r _; stty raw -echo; printf '\033]11;?\033\\'; r=$(dd bs=1 count=25 2>/dev/null | od -An -c | tr -d ' \n'); stty sane; printf '\r\nREPLY:%s\r\n' "$r"`
 
 // xterm leaves color queries to the daemon, so the daemon must have colors from the
 // moment it starts, and then the GUI's.
@@ -85,7 +86,13 @@ func TestTerminalsAnswerColorQueriesFromTheTheme(t *testing.T) {
 		}
 		defer stream.Close()
 		var out strings.Builder
-		for stream.Receive() {
+		for asked := false; stream.Receive(); {
+			if !asked {
+				asked = true
+				if _, err := terminals.Write(cctx, connect.NewRequest(&v1.WriteTerminalRequest{Id: created.ID, Data: []byte("\n")})); err != nil {
+					t.Fatal(err)
+				}
+			}
 			out.Write(stream.Msg().GetSnapshot().GetData())
 			out.Write(stream.Msg().GetOutput().GetData())
 			if stream.Msg().GetExited() != nil {
