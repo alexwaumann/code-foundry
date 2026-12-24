@@ -218,6 +218,8 @@ export interface ReadTypes {
     thread?: string;
     /** Only those that a thread of this project links. An id, a name or an absolute path inside it. */
     project?: string;
+    /** true: only those in the library. false: only those not in it. */
+    saved?: boolean;
     /** At most this many. 50 if left out, 200 at most. */
     limit?: number;
     /** next of the page before. The first page if left out. */
@@ -861,7 +863,12 @@ export interface ReadTypes {
 
 /** Every action and navigation: what it takes, and its result. */
 export interface CommandTypes {
-  /** Changes what an artifact says of itself. What is left out stays as it is. The result waits for the page's watches of artifact.list. */
+  /** Deletes an artifact, its versions and its files in the artifacts folder. A file elsewhere, such as in a checkout, stays. Asks the user first. The result waits for the page's watches of artifact.list. */
+  "artifact.delete": [{
+    /** The artifact's id. */
+    artifact: string;
+  }, ArtifactDeleted | null];
+  /** Changes what an artifact says of itself, or which version is current. What is left out stays as it is. The result waits for the page's watches of artifact.list. */
   "artifact.edit": [{
     /** The artifact's id. */
     artifact: string;
@@ -871,12 +878,25 @@ export interface CommandTypes {
     description?: string;
     /** "" takes it away. */
     icon?: string;
+    /** Makes this version current and writes it to the artifact's files. What they held is kept as a version first, if none has it. */
+    version?: number;
   }, Artifact | null];
   /** Opens an artifact in a tab, or shows the tab it has. The thread whose tab the page is in links it. The result waits for the page's watches of artifact.list. */
   "artifact.open": [{
     /** The artifact's id. */
     artifact: string;
+    /** An earlier version, read-only. Left out: the files as they are. */
+    version?: number;
   }, NavigationResult];
+  /** Puts an artifact in the library, or takes it out. In the library it stays when no thread links it, and its versions are kept. The result waits for the page's watches of artifact.list. */
+  "artifact.save": [{
+    /** The artifact's id. */
+    artifact?: string;
+    /** Absolute: the file of a page, a document or an image, which becomes an artifact if it is none. */
+    path?: string;
+    /** false takes it out of the library. One that no thread links then goes. */
+    saved?: boolean;
+  }, Artifact | null];
   /** Lets go of the task's companion terminal and keeps it open. The result waits for the page's watches of terminal.get, terminal.list. */
   "companion.detach": [{
     task: string;
@@ -1228,6 +1248,16 @@ export interface ActionRunsResult {
   items: ActionRun[];
 }
 
+/** ArtifactDeleted is artifact.delete's result. */
+export interface ArtifactDeleted {
+  /** Its files that were deleted: those in the artifacts folder. */
+  deleted: string[];
+  /** Its files that stay: those elsewhere, such as in a checkout, which are the user's. */
+  left: string[];
+  /** How many of its versions were deleted. */
+  versions: number;
+}
+
 /**
  * Artifact is something that an agent made for the user to look at and keep. No thread owns it:
  * those that link it are equals, and each may edit it.
@@ -1251,6 +1281,12 @@ export interface Artifact {
   createdAt?: string;
   /** The last time that a thread attached or edited it, or that somebody changed what it says of itself. */
   updatedAt?: string;
+  /** In the library: it stays when no thread links it any more. */
+  saved: boolean;
+  /** The number of the version that its files are set to. Left out before the first save. */
+  current?: number;
+  /** Those kept, the oldest first: the last 10 and the current one. Only in artifact.list with artifact, and in the answers of artifact.save and artifact.edit. */
+  versions?: ArtifactVersion[];
 }
 
 /** ArtifactKind is what an artifact is. */
@@ -1268,6 +1304,20 @@ export interface ArtifactThread {
 
 /** ArtifactLinkSource is why a thread links an artifact. */
 export type ArtifactLinkSource = "attach" | "edit" | "open" | "user" | "manual" | "child";
+
+/**
+ * ArtifactVersion is a copy of an artifact's files at the end of a turn that changed them, or when
+ * it was saved. A page's version is its HTML file alone, not what it loads or stored.
+ */
+export interface ArtifactVersion {
+  /** Never given twice for one artifact. */
+  number: number;
+  createdAt: string;
+  /** In bytes, all of its files. */
+  size: number;
+  /** The thread whose turn made it. Left out for a change outside any turn, and for the file as it was saved. */
+  threadId?: string;
+}
 
 /** ArtifactListResult is artifact.list's result. */
 export interface ArtifactListResult {

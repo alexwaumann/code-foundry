@@ -173,5 +173,5 @@ func (d ViewDeps) pageInBrowser(ctx context.Context, uctx Context, a Args, threa
 			return Result{}, fmt.Errorf("opened, but not linked to the thread: %w", artifactErr(err))
 		}
 	}
-	return Result{Message: "opened " + path + " in the browser at " + url, JSON: PanelResult{Thread: thread}}, nil
+	return Result{Message: "opened " + path + " in the browser at " + url, JSON: PanelResult{Windows: windowsOf(d.Emitter), Thread: thread}}, nil
 }

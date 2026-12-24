@@ -304,6 +304,86 @@ function guardExport(p: string): void {
   if (previewGuarded(p)) throw new ConnectError(`${p} is in a protected folder (Code Foundry's own data, credentials or ~/Library)`, Code.InvalidArgument);
 }
 
+/**
+ * page.export (commands_page_export.go). The daemon reads the page through its pages listener and
+ * puts its styles, scripts and images in; the mock writes the page's own text, and says what the
+ * daemon leaves out of it: the bridge and the page library's React modules.
+ */
+function pageExportCommand(world: World): CommandEntry {
+  const target = (a: Record<string, string>) => {
+    const to = a.to ?? "", slash = to.lastIndexOf("/"), name = to.slice(slash + 1), dir = to.slice(0, slash);
+    if (!/\.html?$/i.test(to)) throw new CommandError("invalid", `${to} is not an .html or .htm file`);
+    if (name.startsWith(".")) throw new CommandError("invalid", `${to} starts with a dot, where programs keep their settings: choose another name`);
+    const files = disk(world);
+    try {
+      const t = files.lookupWrite(dir, name, dir);
+      guardExport(t.path);
+      return { dir, name, t, files };
+    } catch (err) {
+      throw exportError(err);
+    }
+  };
+  const tryTarget = (a: Record<string, string>) => {
+    try {
+      return target(a);
+    } catch {
+      return undefined;
+    }
+  };
+  return verb("page.export", {
+    confirmIf: (_ctx, a) => tryTarget(a)?.t.notFound === false,
+    confirm: (_ctx, a) => {
+      const t = tryTarget(a)?.t;
+      return t ? `Replace ${t.path}? A file is there already (${byteSize(t.size)}).` : "";
+    },
+    confirmBind: (_ctx, a) => {
+      const t = tryTarget(a)?.t;
+      return t && !t.notFound ? `${String(t.size)}:${String(t.modifiedAt)}` : "";
+    },
+    run: (ctx, a) => {
+      const path = a.path ?? "";
+      if (!/\.html?$/i.test(path)) throw new CommandError("invalid", `${path} is not an .html or .htm file`);
+      const { dir, name, t, files } = target(a);
+      try {
+        files.previewFile("", path, true);
+      } catch (err) {
+        throw exportError(err);
+      }
+      const text = files.textOf(files.realOf(path)) ?? "";
+      const warnings: string[] = [];
+      for (const m of text.matchAll(/<script[^>]*\ssrc=["']?(\/cf\/(?:v1\/)?[\w./-]+\.js)/gi)) {
+        const src = m[1] ?? "";
+        if (/\/bridge\.js$/.test(src)) warnings.push(`the bridge (${src}) is left out: only the app answers it, so what the page asks of the app does not come`);
+        else if (!/\/tailwind\.js$/.test(src)) {
+          warnings.push(`the page runs on the page library's React modules (${src}), which are hundreds of files and do not go into one: the file has the page's styles, not what those scripts draw. page.open --browser shows all of it`);
+        }
+      }
+      const req = { baseDir: dir, path: name, contents: new TextEncoder().encode(text), size: 0n, modifiedAt: 0n, force: false, create: false };
+      const replaces = a.replaces ?? "";
+      if (replaces !== "") {
+        const m = /^([-+]?\d+):([-+]?\d+)$/.exec(replaces);
+        if (!m) throw new CommandError("invalid", "argument \"replaces\" names no file that was asked about");
+        req.size = BigInt(m[1] ?? "0");
+        req.modifiedAt = BigInt(m[2] ?? "0");
+      } else if (confirmedIn(ctx) && !callerUnnamed(ctx)) req.force = true;
+      else req.create = true;
+      let written: ReturnType<MockFiles["writeFile"]>;
+      try {
+        written = files.writeFile(req, dir);
+      } catch (err) {
+        throw exportError(err);
+      }
+      if (written.conflict && replaces !== "") throw new ConnectError(`${t.path} changed since you were asked; nothing was written, so ask again`, Code.FailedPrecondition);
+      if (written.conflict) throw new ConnectError(`${t.path} exists now; nothing was written, so ask again`, Code.FailedPrecondition);
+      const size = Number(written.size ?? 0n), out = written.resolvedPath ?? t.path;
+      return Promise.resolve({
+        message: [`wrote ${out} (${byteSize(size)})`, ...warnings.map((w) => `warning: ${w}`)].join("\n"),
+        resultJson: JSON.stringify({ path: out, size, replaced: !t.notFound, warnings }),
+      });
+    },
+  });
+}
+
 export const commands: AreaCommands = (world) => [
   verb("file.find", { when: canFindFiles, whyUnavailable: whyNoFind, run: (ctx) => showView(world, ctx, "file.find") }),
   verb("file.find.text", { when: canFindFiles, whyUnavailable: whyNoFind, run: (ctx) => showView(world, ctx, "file.find.text") }),
@@ -316,6 +396,7 @@ export const commands: AreaCommands = (world) => [
     },
   }),
   exportCommand(world),
+  pageExportCommand(world),
   ...pageCommands(world),
 ];
 

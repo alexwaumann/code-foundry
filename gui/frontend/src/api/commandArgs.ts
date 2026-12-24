@@ -17,9 +17,11 @@ export interface CommandArgNames {
   "app.update.check": never;
   "app.version": never;
   "artifact.attach": "again" | "artifact" | "description" | "icon" | "path" | "thread" | "title";
-  "artifact.edit": "artifact" | "description" | "icon" | "title";
-  "artifact.list": "after" | "artifact" | "limit" | "project" | "thread";
-  "artifact.open": "artifact" | "focus" | "pane";
+  "artifact.delete": "artifact";
+  "artifact.edit": "artifact" | "description" | "icon" | "title" | "version";
+  "artifact.list": "after" | "artifact" | "limit" | "project" | "saved" | "thread";
+  "artifact.open": "artifact" | "focus" | "pane" | "version";
+  "artifact.save": "artifact" | "path" | "saved";
   "composer.draft.clear": "draft";
   "composer.draft.discard": "draft";
   "composer.draft.label": "draft" | "label";
@@ -112,11 +114,12 @@ export interface CommandArgNames {
   "notification.withdraw": "key";
   "notifications.test": "volume";
   "page.check": "path" | "settle" | "shot" | "thread" | "width";
+  "page.export": "path" | "replaces" | "to";
   "page.find": never;
   "page.find.next": never;
   "page.find.previous": never;
   "page.get": "path";
-  "page.open": "focus" | "pane" | "path" | "thread" | "title";
+  "page.open": "browser" | "focus" | "pane" | "path" | "thread" | "title";
   "page.trust": "action" | "etag" | "path";
   "page.update.dismiss": "path";
   "pane.close": "next" | "pane";

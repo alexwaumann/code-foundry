@@ -1,5 +1,5 @@
 /** The artifacts as pages read them (internal/pageop artifacts.go). */
-import { artifactRecord, linkedBy } from "./artifacts";
+import { artifactRecord, artifactWithVersions, linkedBy } from "./artifacts";
 import { goQuote } from "./invoke";
 import { listPage } from "./listPage";
 import { limited } from "./pageOwnReads";
@@ -15,9 +15,11 @@ function artifactList({ world, args }: { world: World; args: Args }) {
   if (artifact && !all.some((a) => a.id === artifact)) throw pageReadFailed(`no artifact with the id ${goQuote(artifact)}`, "not-found");
   if (thread && !world.threads.has(thread)) throw pageReadFailed(`no thread with the id ${goQuote(thread)}`, "not-found");
   const project = named && world.projectRef(named).id;
-  const found = all.filter((a) => (!artifact || a.id === artifact) && (!thread || linkedBy(a, thread)) && (!project || a.projectIds.includes(project)));
+  const saved = typeof args.saved === "boolean" ? args.saved : undefined;
+  const found = all.filter((a) => (!artifact || a.id === artifact) && (!thread || linkedBy(a, thread)) && (!project || a.projectIds.includes(project)) &&
+    (saved === undefined || !!a.saved === saved));
   const { page, next } = listPage(found, after, limit);
-  return { items: page.map(artifactRecord), more: next !== "", ...(next && { next }) };
+  return { items: page.map(artifact ? artifactWithVersions : artifactRecord), more: next !== "", ...(next && { next }) };
 }
 
 export const artifactReads = { "artifact.list": artifactList };
