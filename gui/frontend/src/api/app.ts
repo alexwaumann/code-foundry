@@ -1,5 +1,5 @@
 import { Browser, Events } from "@wailsio/runtime";
-import { Bounce, Info, PickDirectory, PickFiles, PlaySound, Relaunch, SetBadge, SetMenuState, SetWindowBackground, SetZoom, TakesPaste } from "../../bindings/github.com/alexwaumann/code-foundry/gui/appservice";
+import { Bounce, Info, PickDirectory, PickFiles, PlaySound, SetBadge, SetMenuState, SetWindowBackground, SetZoom, TakesPaste } from "../../bindings/github.com/alexwaumann/code-foundry/gui/appservice";
 
 /** The Wails host (window shell). */
 export interface AppInfoView {
@@ -206,17 +206,6 @@ export async function playAlertSound(volume: number): Promise<void> {
   } catch (err: unknown) {
     console.warn("alert sound", err);
   }
-}
-
-/**
- * Asks the Wails host to quit and start its executable again (gui/app.go Relaunch), so the
- * window runs what is on disk and reconnects to whichever daemon is running then.
- * Resolves false without a host; with one the promise may never settle (the page goes away).
- */
-export async function relaunchApp(): Promise<boolean> {
-  if (!(await appInfo())) return false;
-  await Relaunch();
-  return true;
 }
 
 /**

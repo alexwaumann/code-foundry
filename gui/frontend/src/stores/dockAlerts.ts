@@ -28,8 +28,6 @@ export const NOTIFY_KEYS = {
   cooldown: "notifications.cooldown_seconds",
 } as const;
 
-/** notifications.cooldown_seconds' default in the daemon's schema. */
-const DEFAULT_COOLDOWN_SECONDS = 60;
 /** notifications.sound_volume's default in the daemon's schema. */
 const DEFAULT_SOUND_VOLUME = 50;
 
@@ -51,9 +49,8 @@ export interface AlertSettings {
 export function alertSettings(snap: SettingsSnapshotView | null): AlertSettings | null {
   if (!snap) return null;
   const v = snap.values;
-  // An older daemon without the keys gets the schema's defaults.
-  const cooldown = Number(v[NOTIFY_KEYS.cooldown] ?? DEFAULT_COOLDOWN_SECONDS);
-  const volume = Number(v[NOTIFY_KEYS.soundVolume] ?? DEFAULT_SOUND_VOLUME);
+  const cooldown = Number(v[NOTIFY_KEYS.cooldown]);
+  const volume = Number(v[NOTIFY_KEYS.soundVolume]);
   return {
     dockBadge: v[NOTIFY_KEYS.dockBadge] !== "false",
     bounce: v[NOTIFY_KEYS.bounce] !== "false",

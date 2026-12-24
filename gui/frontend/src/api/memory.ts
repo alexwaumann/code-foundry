@@ -41,10 +41,8 @@ export interface MemoryEntryView {
 /** Why threads do not get an entry: longer than maxEntryChars, past maxEntries, past maxBytes; "" when they do. */
 export type MemoryLeftOut = "" | "too_long" | "entries" | "bytes";
 
-function toLeftOut(s: string, injected: boolean): MemoryLeftOut {
-  if (s === "too_long" || s === "entries" || s === "bytes") return s;
-  // An older daemon only said injected (false past the caps).
-  return injected ? "" : "entries";
+function toLeftOut(s: string): MemoryLeftOut {
+  return s === "too_long" || s === "entries" || s === "bytes" ? s : "";
 }
 
 /** The whole memory, with its caps. */
@@ -76,7 +74,7 @@ function toEntry(e: MemoryEntry): MemoryEntryView {
     createdMs: ms(e.created),
     origin: e.threadId ? { kind: "thread", threadId: e.threadId, threadName: e.threadName } : { kind: "user" },
     injected: e.injected,
-    leftOut: toLeftOut(e.leftOut, e.injected),
+    leftOut: toLeftOut(e.leftOut),
   };
 }
 

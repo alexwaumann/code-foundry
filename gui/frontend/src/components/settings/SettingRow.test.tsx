@@ -140,12 +140,6 @@ describe("SettingRow editors", () => {
       expect(words()?.endsWith(`.${tail}`)).toBe(true);
     });
 
-    it("an old daemon's field (no sentences) keeps its own description and its own caveat", () => {
-      setValues({ [naming.key]: "semantic", "threads.auto_name": "false" });
-      render(<SettingRow field={{ ...naming, description: "Old words.", enumDescriptions: [], enumExamples: [] }} />);
-      expect(words()).toBe("Old words.");
-    });
-
     it("a value outside the options keeps the field's description", () => {
       setValues({ [naming.key]: "gone", "projects.branch_prefix": "cf" });
       render(<SettingRow field={naming} />);

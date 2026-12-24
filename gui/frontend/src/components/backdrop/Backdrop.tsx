@@ -10,7 +10,7 @@ const ART: Record<string, { narrow: string; wide: string } | undefined> = {
   forest: { narrow: forestNarrow, wide: forestWide },
 };
 
-/** Before the first settings snapshot (or against a daemon without the key): the schema default. */
+/** Before the first settings snapshot: the schema default. */
 const DEFAULT_BACKDROP = "forest";
 
 /**

@@ -3,7 +3,6 @@ import { Code, ConnectError } from "@connectrpc/connect";
 import { describe, expect, it } from "vitest";
 import { PreviewFileResponseSchema, ReadFileResponseSchema, StreamFileResponseSchema } from "@/gen/codefoundry/v1/filesystem_pb";
 import type { DaemonConnection } from "./endpoint";
-import { OutdatedDaemonError } from "./errors";
 import { blankFile, canEdit, mediaKind, previewFile, readFileTail, streamFile, toFileReadView } from "./files";
 
 const enc = new TextEncoder();
@@ -34,11 +33,6 @@ describe("readFileTail", () => {
     expect(asked).toEqual([["readFile", { baseDir: "/x", path: "server.log", maxBytes: 33_554_432n, tail: true }]]);
     expect([v.text, v.truncatedStart, v.offset, v.truncated, v.size]).toEqual(["newest\n", true, 37_999_993, false, 38_000_000]);
     expect(canEdit(v)).toBe(false);
-  });
-
-  it("a daemon older than the RPC is outdated", async () => {
-    const { conn } = connected({ readFile: () => Promise.reject(new ConnectError("no", Code.Unimplemented)) });
-    await expect(readFileTail("/x", "a.log", conn)).rejects.toBeInstanceOf(OutdatedDaemonError);
   });
 });
 
@@ -79,20 +73,15 @@ describe("streamFile", () => {
     expect(s).toEqual({ url: "http://127.0.0.1:7777/media/abc/a%20b.mp4", mime: "video/mp4", size: 2700, modifiedAtMs: 1_700_000_000_000 });
   });
 
-  it("a refusal stays an error with its message; an old daemon is outdated", async () => {
+  it("a refusal stays an error with its message", async () => {
     const refused = connected({ streamFile: () => Promise.reject(new ConnectError("/x/a.txt is not a video or audio file", Code.InvalidArgument)) });
     await expect(streamFile("/x", "a.txt", refused.conn)).rejects.toThrow("is not a video or audio file");
-    const old = connected({ streamFile: () => Promise.reject(new ConnectError("no", Code.Unimplemented)) });
-    await expect(streamFile("/x", "a.mp4", old.conn)).rejects.toBeInstanceOf(OutdatedDaemonError);
   });
 });
 
 describe("previewFile", () => {
-  // A new daemon answers on the grant's own origin; one from before grant hosts (an update can
-  // leave it running beside this GUI) ignores grantHost and answers on the preview route.
   it.each([
     ["a daemon with grant hosts", "http://0123456789abcdef0123456789abcdef.localhost:4242/a%20b.html"],
-    ["a daemon from before grant hosts", "http://127.0.0.1:4242/preview/0123456789abcdef0123456789abcdef/a%20b.html"],
     ["a daemon with no pages listener", "/preview/g/a%20b.html", "http://127.0.0.1:7777/preview/g/a%20b.html"],
   ])("asks for the grant's own origin and loads what %s answers", async (_name, url, want = url) => {
     const { asked, conn } = connected({ previewFile: () => Promise.resolve(create(PreviewFileResponseSchema, { url, scope: "/x" })) });

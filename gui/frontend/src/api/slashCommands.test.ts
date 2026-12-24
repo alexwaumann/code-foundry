@@ -20,7 +20,7 @@ describe("slash commands on the Watch", () => {
     expect(gone).toEqual({ kind: "commands", threadId: "s", seq: 10, commands: [] });
   });
 
-  it("an older daemon's snapshot has none", () => {
+  it("a snapshot without a list has none", () => {
     const v = toThreadEventView(create(ThreadEventSchema, { event: { case: "snapshot", value: { threadId: "s", seq: 1n } } }));
     expect(v?.kind === "snapshot" && v.commands).toEqual([]);
   });

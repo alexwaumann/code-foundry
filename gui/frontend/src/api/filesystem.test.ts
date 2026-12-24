@@ -4,8 +4,7 @@ import { describe, expect, it } from "vitest";
 import { SkillSchema, SkillScope } from "@/gen/codefoundry/v1/filesystem_pb";
 import { listingMessage } from "@/components/palette/usePathListing";
 import type { DaemonConnection } from "./endpoint";
-import { OUTDATED_DAEMON_MESSAGE, OutdatedDaemonError } from "./errors";
-import { listSkills, PathRejectedError, searchFiles, toSkillView } from "./filesystem";
+import { PathRejectedError, searchFiles, toSkillView } from "./filesystem";
 
 describe("toSkillView", () => {
   it.each([
@@ -32,31 +31,22 @@ describe("toSkillView", () => {
 describe("listingMessage", () => {
   it.each([
     ["a refused prefix says why", new PathRejectedError("/etc/ is outside your home directory"), "/etc/ is outside your home directory"],
-    ["an outdated daemon asks for a restart", new ConnectError("HTTP 404", Code.Unimplemented), OUTDATED_DAEMON_MESSAGE],
     ["anything else stays quiet", new ConnectError("down", Code.Unavailable), null],
   ])("%s", (_name, err, want) => {
     expect(listingMessage(err)).toBe(want);
   });
 });
 
-describe("listSkills and searchFiles requests", () => {
+describe("searchFiles requests", () => {
   /** A connection whose FilesystemService client answers with res (or fails with err). */
   function fakeConn(res: unknown, err?: Error) {
     const handler = () => () => (err === undefined ? Promise.resolve(res) : Promise.reject(err));
-    const client = { listSkills: handler(), searchFiles: handler() };
+    const client = { searchFiles: handler() };
     const conn = { client: () => Promise.resolve(client) } as unknown as DaemonConnection;
     return { conn };
   }
 
-  it.each([
-    ["listSkills", (conn: DaemonConnection) => listSkills([], true, conn)],
-    ["searchFiles", (conn: DaemonConnection) => searchFiles({ projectId: "r-1", query: "" }, conn)],
-  ] as const)("%s on an older daemon fails with OutdatedDaemonError", async (_name, call) => {
-    const { conn } = fakeConn(undefined, new ConnectError("HTTP 404", Code.Unimplemented));
-    await expect(call(conn)).rejects.toBeInstanceOf(OutdatedDaemonError);
-  });
-
-  it("other errors pass through", async () => {
+  it("errors pass through", async () => {
     const err = new ConnectError("project zz not found", Code.NotFound);
     const { conn } = fakeConn(undefined, err);
     await expect(searchFiles({ projectId: "zz", query: "" }, conn)).rejects.toBe(err);

@@ -24,8 +24,8 @@ export function isOutdatedDaemon(err: unknown): boolean {
 }
 
 /**
- * For calls to RPCs newer than some daemons in the wild (ListRefs, StageAttachment):
- * Unimplemented becomes OutdatedDaemonError; every other error passes through unchanged.
+ * For calls to RPCs newer than the oldest daemon this window works with (lib/update.ts
+ * OLDEST_DAEMON): Unimplemented becomes OutdatedDaemonError; every other error passes through unchanged.
  */
 export function orOutdatedDaemon(err: unknown): unknown {
   return isOutdatedDaemon(err) && !(err instanceof OutdatedDaemonError) ? new OutdatedDaemonError(err) : err;

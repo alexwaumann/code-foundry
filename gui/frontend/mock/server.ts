@@ -67,8 +67,7 @@
  *        the body's state, internal/layout's JSON, for any other tree)
  *   POST /__mock/layout/newer?on=1|0          (a newer build wrote the stored layout, or not: sent as a snapshot,
  *        as a restarted daemon's; the window's line under the grid says changes are not saved)
- *   POST /__mock/layout/service?off=1|0       (off: a daemon from before the shell: LayoutService is the mux's 404 and
- *        the event stream sends no layout, for streams opened after it)
+ *   POST /__mock/layout/hold?on=1|0           (on: streams opened after it get no layout; off sends it to the open ones)
  *   POST /__mock/emit   (the body's {"intent": <UiIntent as Connect JSON>} to every window, as a
  *     command emits it; answers {"delivered": <watchers>})
  *   POST /__mock/thread/transcript?id=s-3[&missing=false]   (Claude Code deleted the thread's transcript:
@@ -219,6 +218,8 @@
  *   POST /__mock/update/fail?reason=…[&always=1]  (the next download fails; always=1: every one until a call without a reason)
  *   POST /__mock/update/checkfail?reason=…        (the next checks fail with reason; no reason clears it)
  *   POST /__mock/update/installfail[?reason=…]    (the next install fails: Failed with the installer's error)
+ *   POST /__mock/update/old-daemon[?version=v0.28.0]   (that version runs until a restart: a window that is too new for
+ *                                                 it opens the update dialog, src/lib/update.ts OLDEST_DAEMON)
  *        latest?channel=tip&version=… sets the tip channel's latest ("" follows stable)
  *        app.restart (Restart now) and daemon.restart come back as the installed version;
  *        GET /__mock/update counts app.restart runs (restarts)
@@ -961,8 +962,7 @@ function routes(base: ConnectRouter): void {
         { source: EventSource.SKILL, event: { event: { case: "skill", value: world.skills.event() } } },
         { source: EventSource.MEMORY, event: { event: { case: "memory", value: world.memory.event() } } },
         { source: EventSource.SEARCH, event: { event: { case: "search", value: world.searches.activity() } } },
-        // A daemon from before the shell has no layout source (POST /__mock/layout/service?off=1).
-        ...(world.layout.serviceOff ? [] : [{ source: EventSource.LAYOUT, event: { event: { case: "layout" as const, value: world.layout.snapshotEvent() } } }]),
+        ...(world.layout.held ? [] : [{ source: EventSource.LAYOUT, event: { event: { case: "layout" as const, value: world.layout.snapshotEvent() } } }]),
         { source: EventSource.NOTIFICATION, event: { event: { case: "notification", value: world.notifications.event() } } },
         { source: EventSource.PAGE, event: { event: { case: "page", value: { all: true } } } },
       ];
@@ -1010,7 +1010,7 @@ async function* updateEvents(src: AsyncGenerator<{ source: EventSource; event: E
   }
 }
 
-/** Update controls: POST /__mock/update/{latest|fail}. */
+/** Update controls: POST /__mock/update/{latest|fail|…}. */
 function updateControl(res: ServerResponse, action: string, q: URLSearchParams): void {
   const u = world.update;
   switch (action) {
@@ -1030,6 +1030,9 @@ function updateControl(res: ServerResponse, action: string, q: URLSearchParams):
     case "checkfail":
       // Source.Latest's error for the next checks; no reason clears it.
       u.checkError = q.get("reason") ?? "";
+      break;
+    case "old-daemon":
+      u.runOld(q.get("version") ?? "v0.28.0");
       break;
     default:
       json(res, 404, { error: "unknown update action" });
@@ -1256,7 +1259,7 @@ function control(req: IncomingMessage, res: ServerResponse, path: string, q: URL
     else json(res, 405, { error: "method" });
     return;
   }
-  const update = /^\/__mock\/update\/([a-z]+)$/.exec(path);
+  const update = /^\/__mock\/update\/([a-z-]+)$/.exec(path);
   if (req.method === "POST" && update?.[1]) {
     updateControl(res, update[1], q);
     return;
@@ -1278,9 +1281,9 @@ function control(req: IncomingMessage, res: ServerResponse, path: string, q: URL
       world.layout.setNewer(q.get("on") === "0" ? [] : ['space sp-main: tab t-newer of kind "notebook"']);
       json(res, 200, { newer: world.layout.newer });
       break;
-    case "POST /__mock/layout/service":
-      world.layout.serviceOff = q.get("off") === "1";
-      json(res, 200, { serviceOff: world.layout.serviceOff });
+    case "POST /__mock/layout/hold":
+      world.layout.hold(q.get("on") !== "0");
+      json(res, 200, { held: world.layout.held });
       break;
     case "POST /__mock/layout": {
       const chunks: Buffer[] = [];
@@ -2057,12 +2060,6 @@ const server = createServer({ shouldUpgradeCallback: tunnelUpgrade }, (req, res)
   }
   if (url.pathname.startsWith("/__mock/")) {
     control(req, res, url.pathname, url.searchParams);
-    return;
-  }
-  // A daemon from before the shell: its mux has no LayoutService route (Go's ServeMux 404).
-  if (world.layout.serviceOff && url.pathname.startsWith("/codefoundry.v1.LayoutService/")) {
-    res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
-    res.end("404 page not found\n");
     return;
   }
   if (req.headers.authorization !== `Bearer ${token}`) {

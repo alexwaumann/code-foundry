@@ -12,7 +12,7 @@ export const SEEN_COMMAND = "notification.seen";
 
 /**
  * notification.seen with no id: every shown one. Quiet both ways: the badge going is the result,
- * and a failure (a daemon without the verb) leaves the badge for the next open, with nothing the
+ * and a failure leaves the badge for the next open, with nothing the
  * user pressed to report it against.
  */
 export async function markNotificationsSeen(): Promise<boolean> {

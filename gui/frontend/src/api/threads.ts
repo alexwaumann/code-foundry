@@ -19,7 +19,6 @@ import {
 } from "@/gen/codefoundry/v1/thread_lifecycle_pb";
 import { ThreadService } from "@/gen/codefoundry/v1/thread_pb";
 import { daemon, type DaemonConnection } from "./endpoint";
-import { orOutdatedDaemon } from "./errors";
 import { toSnoozeEventView, type ThreadSnoozeEventView } from "./snoozeEvents";
 import { ms } from "./timestamp";
 
@@ -746,7 +745,7 @@ export async function readAttachment(path: string, conn: DaemonConnection = daem
     return { data: res.data, mimeType: res.mimeType };
   } catch (err) {
     // Gone for good (reaped, or not a staged image): null. Anything else (the daemon is
-    // down or restarting, an older daemon) is worth another try later.
+    // down or restarting) is worth another try later.
     if (err instanceof ConnectError && (err.code === Code.NotFound || err.code === Code.InvalidArgument)) return null;
     throw err;
   }
@@ -755,18 +754,13 @@ export async function readAttachment(path: string, conn: DaemonConnection = daem
 /**
  * Uploads an image or a PDF for a message; returns the daemon-side path. `pages` is a
  * PDF's page count from pdf.js (null when not counted): the daemon takes it when it has
- * no pdfinfo, so both agree on what goes inline. A daemon older than the RPC fails with
- * OutdatedDaemonError.
+ * no pdfinfo, so both agree on what goes inline.
  */
 export async function stageAttachment(file: { name: string; type: string; arrayBuffer(): Promise<ArrayBuffer> }, pages: number | null = null, conn: DaemonConnection = daemon): Promise<string> {
   const c = await conn.client(ThreadService);
   const data = new Uint8Array(await file.arrayBuffer());
-  try {
-    const res = await c.stageAttachment({ name: file.name, mimeType: file.type, data, pages: pages ?? 0 });
-    return res.path;
-  } catch (err) {
-    throw orOutdatedDaemon(err);
-  }
+  const res = await c.stageAttachment({ name: file.name, mimeType: file.type, data, pages: pages ?? 0 });
+  return res.path;
 }
 
 /**
@@ -780,10 +774,6 @@ export async function stageAttachment(file: { name: string; type: string; arrayB
  */
 export async function stageAttachmentPath(path: string, pages: number | null = null, conn: DaemonConnection = daemon): Promise<string> {
   const c = await conn.client(ThreadService);
-  try {
-    const res = await c.stageAttachment({ path, pages: pages ?? 0 });
-    return res.path;
-  } catch (err) {
-    throw orOutdatedDaemon(err);
-  }
+  const res = await c.stageAttachment({ path, pages: pages ?? 0 });
+  return res.path;
 }

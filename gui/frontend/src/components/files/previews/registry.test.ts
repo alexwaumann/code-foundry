@@ -69,8 +69,6 @@ describe("the registered kinds", () => {
     ["song.mp3", { mime: "audio/mpeg", media: true, text: null, binary: true }, "audio"],
     ["tone.m4a", { mime: "audio/mp4", media: true, text: null, binary: true }, "audio"],
     ["take.flac", { mime: "audio/flac", media: true, text: null, binary: true }, "audio"],
-    // An older daemon read the bytes and said nothing of media: the binary state, as before.
-    ["clip.mp4", { mime: "video/mp4", text: null, binary: true }, null],
     // Video the daemon does not stream stays a binary.
     ["clip.avi", { mime: "video/x-msvideo", text: null, binary: true }, null],
   ])("%s → %s", (path, over, want) => {

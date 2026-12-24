@@ -36,7 +36,7 @@ export function createViewportReporter(deps: ReporterDeps): ViewportReporter {
     const s = size;
     sent = s;
     deps.send(s.w, s.h).catch(() => {
-      // Not sent (no daemon, an older one): the next report or snapshot tries again.
+      // Not sent (no daemon): the next report or snapshot tries again.
       if (sent === s) sent = null;
     });
   };

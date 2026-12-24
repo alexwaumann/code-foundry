@@ -2,7 +2,6 @@ import { UiIntent_Notify_Level, UiService, type UiIntent } from "@/gen/codefound
 import { CallOrigin } from "@/gen/codefoundry/v1/command_pb";
 import type { UiContextView } from "./command";
 import { daemon, invalidateOnTransportError, type DaemonConnection } from "./endpoint";
-import { orOutdatedDaemon } from "./errors";
 
 /** The active theme as the GUI publishes it (UiService.PublishTheme) and frames receive it. */
 export interface PublishedTheme {
@@ -14,8 +13,7 @@ export interface PublishedTheme {
 
 /**
  * Hands the daemon the active theme, which it serves to pages the model writes as
- * GET /cf/v1/theme.css and /cf/v1/theme.json. A daemon older than the RPC fails with
- * OutdatedDaemonError.
+ * GET /cf/v1/theme.css and /cf/v1/theme.json.
  */
 export async function publishTheme(theme: PublishedTheme, conn: DaemonConnection = daemon): Promise<void> {
   try {
@@ -23,7 +21,7 @@ export async function publishTheme(theme: PublishedTheme, conn: DaemonConnection
     await c.publishTheme({ id: theme.id, scheme: theme.scheme, vars: { ...theme.vars } });
   } catch (err) {
     invalidateOnTransportError(err, conn);
-    throw orOutdatedDaemon(err);
+    throw err;
   }
 }
 
@@ -56,8 +54,7 @@ export interface ThemeReportView {
 
 /**
  * Hands the daemon the GUI's contrast reports on the user's themes, which theme save and
- * theme check print (the daemon derives no colour). A daemon older than the RPC fails with
- * OutdatedDaemonError.
+ * theme check print (the daemon derives no colour).
  */
 export async function publishThemeReports(reports: readonly ThemeReportView[], conn: DaemonConnection = daemon): Promise<void> {
   try {
@@ -67,7 +64,7 @@ export async function publishThemeReports(reports: readonly ThemeReportView[], c
     });
   } catch (err) {
     invalidateOnTransportError(err, conn);
-    throw orOutdatedDaemon(err);
+    throw err;
   }
 }
 

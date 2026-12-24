@@ -27,7 +27,7 @@ export function PickFolderButton({ onClick }: { onClick: () => void }) {
 }
 
 /**
- * The listing's message (a refused prefix, an outdated daemon) and its folders, as cmdk
+ * The listing's message (a refused prefix) and its folders, as cmdk
  * items. Enter on one hands its name to onPick. A click does too, unless onOpen is given:
  * then a click hands it to onOpen (the caller opens the folder) and each row shows a
  * chevron while hovered or highlighted. The palette passes only onPick; the Add Project

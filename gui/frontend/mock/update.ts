@@ -118,6 +118,8 @@ export class MockUpdater {
   /** Download progress step interval. */
   stepMs = 250;
   relaunches = 0;
+  /** The version HealthService.Ping reports: a test can have an old daemon run (runOld) until it restarts. */
+  running = MOCK_BUILD.version;
   /** app.restart runs (Restart now). */
   restarts = 0;
   private timers: ReturnType<typeof setTimeout>[] = [];
@@ -158,9 +160,17 @@ export class MockUpdater {
     this.stepMs = 250;
     this.relaunches = 0;
     this.restarts = 0;
+    this.running = MOCK_BUILD.version;
     this.onDisk = "v0.1.0";
     this.staged = "";
     this.status = this.fresh("v0.1.0", "stable");
+    this.emit();
+  }
+
+  /** The daemon that runs is of an older version than the window, as after an update that did not restart it. */
+  runOld(version: string): void {
+    this.running = version;
+    this.status = this.fresh(version, this.status.channel);
     this.emit();
   }
 
@@ -441,6 +451,7 @@ export class MockUpdater {
     this.cancelReplace();
     this.failedTag = "";
     this.failCount = 0;
+    this.running = MOCK_BUILD.version;
     this.status = this.fresh(this.onDisk, this.status.channel);
     const [next, target] = decide(UpdateState.IDLE, "", this.status.currentVersion, this.onDisk, this.staged, "");
     this.moveTo(next, target);

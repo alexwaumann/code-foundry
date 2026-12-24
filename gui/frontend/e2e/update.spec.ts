@@ -124,3 +124,23 @@ test("many busy threads: the list scrolls and the buttons stay on screen", async
     expect(await list.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
   }
 });
+
+// Which versions are too old, and the dialog's words: src/lib/update.test.ts and src/stores/update.test.ts.
+// Here, the whole way: the ping's version, the window's own from its host, and app.restart.
+test("a daemon that is too old for the window: the dialog opens by itself, and Restart now ends it", async ({ page }) => {
+  await settleThreads(0);
+  await mockPost("thread/stop?id=s-2&reason=idle&code=0");
+  await mockPost("update/old-daemon?version=v0.28.0");
+  // The host: AppService.Info by its id in bindings/, and nothing for any other call.
+  await page.route("**/wails/runtime", async (route) => {
+    const info = route.request().postData()?.includes("3943185810");
+    await route.fulfill({ json: info ? { version: "v0.30.0", menuCommands: [] } : null });
+  });
+  await openApp(page);
+  const d = dialog(page);
+  await expect(d).toHaveAttribute("data-variant", "partlyApplied");
+  await expect(d).toContainText("The app is on v0.30.0 but the daemon is still on v0.28.0; they can’t work together until you restart.");
+  await d.getByTestId("update-restart").click();
+  await expect(d).toHaveCount(0);
+  expect(await (await fetch(`${mockUrl}/__mock/update`)).json()).toMatchObject({ restarts: 1 });
+});

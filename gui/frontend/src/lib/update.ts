@@ -50,27 +50,16 @@ export function displayVersion(v: string): string {
 }
 
 /**
- * The first release whose daemon has the WebSocket tunnel. Every GUI stream needs it and none
- * falls back to fetch, so a window on anything older (an update leaves a running daemon on its
- * old version until it restarts) gets no events at all.
+ * The oldest daemon this window works with. A window on an older one gets the update dialog with
+ * Restart now, and nothing in the frontend covers for a call or a field that such a daemon lacks:
+ * code written for a daemon that lacks something is about one from this version on, and goes when
+ * this moves past the release that brought it.
  */
-export const TUNNEL_SINCE = "v0.21.6-tip.2";
+export const OLDEST_DAEMON = "v0.29.0";
 
-/** Whether a daemon of this version has no tunnel. A "dev" daemon has one. */
-export function predatesTunnel(daemon: string): boolean {
-  return compareVersions(daemon, TUNNEL_SINCE) === -1;
-}
-
-/**
- * The first release whose daemon has the window layout (LayoutService and its event source). The window shell cannot draw without it and has no fallback, so a window
- * on anything older gets the update dialog with Restart now, as on a daemon from before the
- * tunnel.
- */
-export const SHELL_SINCE = "v0.22.0-tip.3";
-
-/** Whether a daemon of this version has no window layout. A "dev" daemon has one. */
-export function predatesShell(daemon: string): boolean {
-  return compareVersions(daemon, SHELL_SINCE) === -1;
+/** Whether a daemon of this version is older than OLDEST_DAEMON. One built locally ("dev") never is. */
+export function daemonTooOld(version: string): boolean {
+  return compareVersions(version, OLDEST_DAEMON) === -1;
 }
 
 /** The window and the daemon run different versions (see versionMismatch). */
@@ -112,8 +101,8 @@ export function versionMismatch(status: UpdateStatusView, guiVersion: string | n
 }
 
 /**
- * The mismatch on a daemon from before the tunnel, in any state: its updater knows nothing of
- * the install, and may well be offering it. Null unless `oldDaemon`, or outside Wails.
+ * The mismatch on a daemon that is too old for this window, in any state: its updater knows nothing
+ * of the install, and may well be offering it. Null unless `oldDaemon`, or outside Wails.
  */
 function strandedOn(status: UpdateStatusView, guiVersion: string | null, oldDaemon: boolean): Mismatch | null {
   return oldDaemon && guiVersion !== null ? { app: guiVersion, daemon: status.currentVersion, version: guiVersion } : null;
@@ -269,7 +258,7 @@ function readyBusyRest(busy: number, install: boolean): string {
 /**
  * Picks the update dialog's variant and copy from the daemon's updater status, the
  * window's own version, the busy thread count, whether Restart now already ran, and whether
- * the daemon is one this window cannot follow (predatesTunnel).
+ * the daemon is too old for this window (daemonTooOld).
  */
 export function updateView(status: UpdateStatusView, guiVersion: string | null, t: ThreadActivity, restarting: Restarting | null = null, oldDaemon = false): UpdateView {
   // Copy shows versions through displayVersion; `version` and `mismatch` keep the tags.
@@ -303,7 +292,7 @@ export function updateView(status: UpdateStatusView, guiVersion: string | null, 
       variant: "partlyApplied",
       version: m.version,
       title: `Code Foundry ${displayVersion(m.version)} is partly applied`,
-      body: `${where}; ${stranded ? "nothing updates live" : "some things won’t work"} until you restart.${t.busy > 0 ? ` ${cutOff(t.busy)}` : ""}`,
+      body: `${where}; ${stranded ? "they can’t work together" : "some things won’t work"} until you restart.${t.busy > 0 ? ` ${cutOff(t.busy)}` : ""}`,
       primary: "Restart now",
       later: laterFor(t),
       showBusy: t.busy > 0,

@@ -149,8 +149,8 @@ describe("Agent rows", () => {
     { name: "a call done while its run runs on", call: { status: "done" as const, resultJson: REPORT }, r: { background: true }, opens: false },
     { name: "a done run with a report", call: { status: "done" as const, resultJson: REPORT }, r: { status: "done" as const, endedAtMs: NOW }, opens: true },
     { name: "a done run without one", call: { status: "done" as const }, r: { status: "done" as const, endedAtMs: NOW }, opens: false },
-    { name: "an older daemon's running call", call: {}, r: null, opens: false },
-    { name: "an older daemon's done call", call: { status: "done" as const, resultJson: REPORT }, r: null, opens: true },
+    { name: "a running call whose run is not stored", call: {}, r: null, opens: false },
+    { name: "a done call whose run is not stored", call: { status: "done" as const, resultJson: REPORT }, r: null, opens: true },
   ])("$name: one line, never open by itself, never its nested rows (opens: $opens)", ({ call, r, opens }) => {
     const el = show([user, agentCall("t1", call), ...work], r ? [run("a1", { toolUseId: "t1", ...r })] : []);
     const row = q(el, "thread-tool") as HTMLElement;
@@ -200,7 +200,7 @@ describe("Agent rows", () => {
     expectNotRunning(el);
   });
 
-  it("without a run (an older daemon) the row is as before", () => {
+  it("without a stored run the row is as before", () => {
     const el = show([user, agentCall("t1")], []);
     expect(q(el, "thread-agent-bg")).toBeNull();
     expectRunning(el);

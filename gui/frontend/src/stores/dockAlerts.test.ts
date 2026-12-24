@@ -290,12 +290,10 @@ describe("alertSettings", () => {
       { "notifications.dock_badge": "false", "notifications.bounce": "false", "notifications.sound": "true", "notifications.sound_volume": "0", "notifications.cooldown_seconds": "0" },
       { dockBadge: false, bounce: false, sound: true, soundVolume: 0, cooldownMs: 0 },
     ],
-    // An older daemon without the keys: the schema's defaults.
-    [{}, { dockBadge: true, bounce: true, sound: false, soundVolume: 50, cooldownMs: 60_000 }],
     // Out of range or not a number (a hand-edited file): clamped, else the default.
-    [{ "notifications.sound_volume": "250" }, { dockBadge: true, bounce: true, sound: false, soundVolume: 100, cooldownMs: 60_000 }],
-    [{ "notifications.sound_volume": "-3" }, { dockBadge: true, bounce: true, sound: false, soundVolume: 0, cooldownMs: 60_000 }],
-    [{ "notifications.sound_volume": "loud" }, { dockBadge: true, bounce: true, sound: false, soundVolume: 50, cooldownMs: 60_000 }],
+    [{ "notifications.sound_volume": "250", "notifications.cooldown_seconds": "60" }, { dockBadge: true, bounce: true, sound: false, soundVolume: 100, cooldownMs: 60_000 }],
+    [{ "notifications.sound_volume": "-3", "notifications.cooldown_seconds": "60" }, { dockBadge: true, bounce: true, sound: false, soundVolume: 0, cooldownMs: 60_000 }],
+    [{ "notifications.sound_volume": "loud", "notifications.cooldown_seconds": "60" }, { dockBadge: true, bounce: true, sound: false, soundVolume: 50, cooldownMs: 60_000 }],
   ])("%j", (values, want) => {
     expect(alertSettings(snap(values))).toEqual(want);
   });

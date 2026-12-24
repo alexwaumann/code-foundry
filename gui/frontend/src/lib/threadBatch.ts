@@ -46,7 +46,7 @@ export function threadBatch(name: string, args: Readonly<Record<string, string>>
       return { done: r.done, failed: r.failed, summary: `${String(r.done.length)} ${action}, ${String(r.failed.length)} failed` };
     }
   } catch {
-    // Older daemons can omit the result.
+    // A result that cannot be read counts as none.
   }
   if (res.exitCode) throw new Error(res.message || "Could not determine which threads changed.");
 }

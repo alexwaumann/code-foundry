@@ -8,7 +8,6 @@ import {
   type SuggestIncludeIgnoredResponse,
 } from "@/gen/codefoundry/v1/filesystem_pb";
 import { daemon, type DaemonConnection } from "./endpoint";
-import { orOutdatedDaemon } from "./errors";
 
 /** One directory a typed path can complete to (FilesystemService.ListDirectories). */
 export interface DirectoryEntryView {
@@ -47,7 +46,7 @@ export class PathRejectedError extends Error {
 
 /**
  * Completes a typed path prefix to directories under home. A refused prefix fails with
- * PathRejectedError; a daemon older than the RPC with OutdatedDaemonError.
+ * PathRejectedError.
  */
 export async function listDirectories(prefix: string, conn: DaemonConnection = daemon, signal?: AbortSignal): Promise<DirectoryListingView> {
   const c = await conn.client(FilesystemService);
@@ -55,7 +54,7 @@ export async function listDirectories(prefix: string, conn: DaemonConnection = d
     return toDirectoryListingView(await c.listDirectories({ prefix }, { signal }));
   } catch (err) {
     if (err instanceof ConnectError && err.code === Code.InvalidArgument) throw new PathRejectedError(err.rawMessage.replace(/^invalid argument: /, ""));
-    throw orOutdatedDaemon(err);
+    throw err;
   }
 }
 
@@ -117,7 +116,6 @@ export function toFileSearchView(res: SearchFilesResponse): FileSearchView {
 /**
  * Lists the skills of each source checkout (in order), then the user's when includeUser,
  * then the ones every thread has from the app and the enabled plugins.
- * A daemon older than the RPC fails with OutdatedDaemonError.
  */
 export async function listSkills(
   sources: readonly SkillSourceView[],
@@ -126,12 +124,8 @@ export async function listSkills(
   signal?: AbortSignal,
 ): Promise<SkillView[]> {
   const c = await conn.client(FilesystemService);
-  try {
-    const res = await c.listSkills({ sources: sources.map((s) => ({ projectId: s.projectId, path: s.path ?? "" })), includeUser, includeApp: true }, { signal });
-    return res.skills.map(toSkillView);
-  } catch (err) {
-    throw orOutdatedDaemon(err);
-  }
+  const res = await c.listSkills({ sources: sources.map((s) => ({ projectId: s.projectId, path: s.path ?? "" })), includeUser, includeApp: true }, { signal });
+  return res.skills.map(toSkillView);
 }
 
 /** What to search: a project's checkout (main worktree unless path is set) and the typed query. */
@@ -145,17 +139,12 @@ export interface FileSearchRequest {
 }
 
 /**
- * Fuzzy-matches a query against a checkout's files and directories. A daemon older than
- * the RPC fails with OutdatedDaemonError.
+ * Fuzzy-matches a query against a checkout's files and directories.
  */
 export async function searchFiles(req: FileSearchRequest, conn: DaemonConnection = daemon, signal?: AbortSignal): Promise<FileSearchView> {
   const c = await conn.client(FilesystemService);
-  try {
-    const res = await c.searchFiles({ projectId: req.projectId, path: req.path ?? "", query: req.query, limit: req.limit ?? 0 }, { signal });
-    return toFileSearchView(res);
-  } catch (err) {
-    throw orOutdatedDaemon(err);
-  }
+  const res = await c.searchFiles({ projectId: req.projectId, path: req.path ?? "", query: req.query, limit: req.limit ?? 0 }, { signal });
+  return toFileSearchView(res);
 }
 
 // ---- file finder ----------------------------------------------------------------------------
@@ -200,15 +189,11 @@ export async function findFiles(
   signal?: AbortSignal,
 ): Promise<FinderFoundView> {
   const c = await conn.client(FilesystemService);
-  try {
-    const res = await c.searchFiles({ sources: req.sources.map((s) => ({ projectId: s.projectId, path: s.path })), query: req.query, limit: req.limit ?? 0, filesOnly: true }, { signal });
-    return {
-      matches: res.matches.map((m) => ({ projectId: m.projectId, checkout: m.checkout, path: m.path, pathPositions: [...m.pathPositions], projectPositions: [...m.projectPositions], ignored: m.ignored })),
-      includedCapped: res.includedCapped,
-    };
-  } catch (err) {
-    throw orOutdatedDaemon(err);
-  }
+  const res = await c.searchFiles({ sources: req.sources.map((s) => ({ projectId: s.projectId, path: s.path })), query: req.query, limit: req.limit ?? 0, filesOnly: true }, { signal });
+  return {
+    matches: res.matches.map((m) => ({ projectId: m.projectId, checkout: m.checkout, path: m.path, pathPositions: [...m.pathPositions], projectPositions: [...m.projectPositions], ignored: m.ignored })),
+    includedCapped: res.includedCapped,
+  };
 }
 
 // ---- include patterns -----------------------------------------------------------------------
@@ -250,14 +235,9 @@ export function toIncludeSuggestionsView(res: SuggestIncludeIgnoredResponse): In
 /**
  * The include field's suggestions for a project (FilesystemService.SuggestIncludeIgnored):
  * its ignored entries ranked by the typed text, and the text's own file count or error.
- * FailedPrecondition for a project without git; a daemon older than the RPC fails with
- * OutdatedDaemonError.
+ * FailedPrecondition for a project without git.
  */
 export async function suggestIncludeIgnored(req: { projectId: string; text: string; limit?: number }, conn: DaemonConnection = daemon, signal?: AbortSignal): Promise<IncludeSuggestionsView> {
   const c = await conn.client(FilesystemService);
-  try {
-    return toIncludeSuggestionsView(await c.suggestIncludeIgnored({ projectId: req.projectId, text: req.text, limit: req.limit ?? 0 }, { signal }));
-  } catch (err) {
-    throw orOutdatedDaemon(err);
-  }
+  return toIncludeSuggestionsView(await c.suggestIncludeIgnored({ projectId: req.projectId, text: req.text, limit: req.limit ?? 0 }, { signal }));
 }

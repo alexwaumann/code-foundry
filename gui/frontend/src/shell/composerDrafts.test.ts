@@ -466,7 +466,7 @@ describe("a kept text's picks", () => {
   const workspacesIn = (...ids: string[]) => {
     useWorkspacesStore.setState({ byId: Object.fromEntries(ids.map((id) => [id, { id, name: id, members: [], defaultPrimary: "" }])), order: ids, loaded: true } as never);
   };
-  const ready = (defaultBranch: string, ...branches: string[]) => ({ status: "ready" as const, branches, defaultBranch, error: null, outdated: false });
+  const ready = (defaultBranch: string, ...branches: string[]) => ({ status: "ready" as const, branches, defaultBranch, error: null });
   /** A reload: the compose store starts empty and the stored text comes back. */
   const reload = () => {
     stop();

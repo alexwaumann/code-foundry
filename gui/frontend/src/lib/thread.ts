@@ -8,8 +8,8 @@ import type { ThreadView } from "@/api/threads";
  *   did not start) always show, so a thread counted as waiting is never shown working;
  * - otherwise starting is "busy" (a message to a stopped thread makes the daemon say busy
  *   at once; a start without one, for an MCP check, keeps the saved status);
- * - a stopped or stopping thread is otherwise "idle" (a busy left by an older daemon
- *   included: nothing runs).
+ * - a stopped or stopping thread is otherwise "idle" (a stored busy that an
+ *   older build left behind included: nothing runs).
  */
 export type ThreadBadge = "busy" | "idle" | "attention" | "error" | "unknown";
 

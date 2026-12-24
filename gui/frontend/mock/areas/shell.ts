@@ -33,7 +33,7 @@ export const commands: AreaCommands = (world) => [...daemonCommands(world), capa
 
 /** HealthService (internal/api/health.go): this daemon instance's pid, build and uptime. */
 export const healthService: AreaService<typeof HealthService> = (world) => ({
-  ping: () => ({ pid: world.pid, version: MOCK_BUILD.version, uptime: durationFromMs(Date.now() - world.startedAt) }),
+  ping: () => ({ pid: world.pid, version: world.update.running, uptime: durationFromMs(Date.now() - world.startedAt) }),
   version: () => ({ version: MOCK_BUILD.version, commit: MOCK_BUILD.commit, goVersion: MOCK_BUILD.goVersion, welcomePage: WELCOME_PAGE }),
 });
 

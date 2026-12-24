@@ -64,7 +64,7 @@ export interface NotificationSnapshotView {
   notifications: NotificationView[];
   /** The shown time-sensitive ones: the dock badge's share. */
   timeSensitive: number;
-  /** The shown ones the user has not seen: the bell's corner badge shows while there are any. 0 from a daemon that does not keep seen. */
+  /** The shown ones the user has not seen: the bell's corner badge shows while there are any. */
   unseen: number;
   version: number;
 }

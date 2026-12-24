@@ -142,7 +142,7 @@ export async function getPageKeys(identity: ArtifactIdentity, ctx: UiContextView
 }
 
 /** Ask for the entry the host verified, never the contents of a navigable
- * preview URL. A daemon without this facility can only serve ordinary previews. */
+ * preview URL. v0.29.0 does not send it, and can only serve ordinary previews. */
 export async function getArtifactDocument(
   identity: ArtifactDocument,
   signal: AbortSignal,

@@ -1,7 +1,6 @@
 import { create } from "@bufbuild/protobuf";
 import { DiffSourceKind, DiffSourceSchema, ProjectService, type CompareWorktreeResponse, type DiffSource, type FileVersion, type GetWorktreeCompareFileResponse, type ListCompareCommitsResponse, type ResolvedDiffSource } from "@/gen/codefoundry/v1/project_pb";
 import { daemon, type DaemonConnection } from "./endpoint";
-import { orOutdatedDaemon } from "./errors";
 import { ms } from "./timestamp";
 
 /**
@@ -165,12 +164,8 @@ export function toSidesView(r: GetWorktreeCompareFileResponse, includeBinary = f
 
 export async function compareWorktree(t: CompareTarget, paths: readonly string[], conn: DaemonConnection = daemon, signal?: AbortSignal): Promise<CompareView> {
   const c = await conn.client(ProjectService);
-  try {
-    const res = await c.compareWorktree({ projectId: t.projectId, path: t.worktree, base: toSource(t.base), head: toSource(t.head), paths: [...paths] }, { signal });
-    return toCompareView(res, t.base, t.head);
-  } catch (err) {
-    throw orOutdatedDaemon(err);
-  }
+  const res = await c.compareWorktree({ projectId: t.projectId, path: t.worktree, base: toSource(t.base), head: toSource(t.head), paths: [...paths] }, { signal });
+  return toCompareView(res, t.base, t.head);
 }
 
 export function toCompareLog(r: ListCompareCommitsResponse): CompareLogView {
@@ -183,29 +178,17 @@ export function toCompareLog(r: ListCompareCommitsResponse): CompareLogView {
 
 export async function listCompareCommits(t: CompareTarget, conn: DaemonConnection = daemon, signal?: AbortSignal): Promise<CompareLogView> {
   const c = await conn.client(ProjectService);
-  try {
-    return toCompareLog(await c.listCompareCommits({ projectId: t.projectId, path: t.worktree, base: toSource(t.base), head: toSource(t.head) }, { signal }));
-  } catch (err) {
-    throw orOutdatedDaemon(err);
-  }
+  return toCompareLog(await c.listCompareCommits({ projectId: t.projectId, path: t.worktree, base: toSource(t.base), head: toSource(t.head) }, { signal }));
 }
 
 export async function getCompareCommit(t: Pick<CompareTarget, "projectId" | "worktree">, sha: string, conn: DaemonConnection = daemon, signal?: AbortSignal): Promise<CompareCommitMessageView> {
   const c = await conn.client(ProjectService);
-  try {
-    const res = await c.getCompareCommit({ projectId: t.projectId, path: t.worktree, sha }, { signal });
-    return { body: res.body, error: res.error };
-  } catch (err) {
-    throw orOutdatedDaemon(err);
-  }
+  const res = await c.getCompareCommit({ projectId: t.projectId, path: t.worktree, sha }, { signal });
+  return { body: res.body, error: res.error };
 }
 
 export async function getCompareFile(t: CompareTarget, file: string, oldPath: string, conn: DaemonConnection = daemon, signal?: AbortSignal, options?: { includeBinary: boolean }): Promise<CompareFileSidesView> {
   const c = await conn.client(ProjectService);
-  try {
-    const res = await c.getWorktreeCompareFile({ projectId: t.projectId, path: t.worktree, base: toSource(t.base), head: toSource(t.head), file, oldPath }, { signal });
-    return toSidesView(res, options?.includeBinary);
-  } catch (err) {
-    throw orOutdatedDaemon(err);
-  }
+  const res = await c.getWorktreeCompareFile({ projectId: t.projectId, path: t.worktree, base: toSource(t.base), head: toSource(t.head), file, oldPath }, { signal });
+  return toSidesView(res, options?.includeBinary);
 }

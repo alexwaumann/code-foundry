@@ -1,13 +1,13 @@
 import { create } from "zustand";
 import { useShallow } from "zustand/react/shallow";
 import { notify } from "@/lib/notify";
-import { appInfo, onCheckForUpdatesMenu, relaunchApp } from "@/api/app";
-import { invokeCommand, isUnknownCommand } from "@/api/command";
+import { appInfo, onCheckForUpdatesMenu } from "@/api/app";
+import { invokeCommand } from "@/api/command";
 import { errorMessage } from "@/api/stream";
 import { getUpdateStatus, type UpdateEventView, type UpdateStatusView } from "@/api/update";
-import { predatesShell, predatesTunnel, type Restarting } from "@/lib/update";
+import { daemonTooOld, type Restarting } from "@/lib/update";
 import { beforeRestart } from "./beforeRestart";
-import { invokeConfirmed, refreshCommands, useCommandsStore } from "./commands";
+import { invokeConfirmed, refreshCommands } from "./commands";
 import { getUiContext } from "./context";
 import { guardRestart } from "./fileEditGuards";
 import { useHealthStore } from "./health";
@@ -21,11 +21,7 @@ interface UpdateSlice {
   status: UpdateStatusView | null;
   /** The window shell's own version; null outside Wails. */
   guiVersion: string | null;
-  /**
-   * The daemon is one this window cannot follow: it predates the tunnel, so nothing streams to
-   * the window, or (with the window shell) it predates the layout, which the shell cannot draw
-   * without (lib/update.ts predatesTunnel, predatesShell).
-   */
+  /** The daemon is too old for this window (lib/update.ts daemonTooOld). */
   oldDaemon: boolean;
   dialogOpen: boolean;
   /** An action the dialog started and is waiting on. */
@@ -99,28 +95,12 @@ const actionCommands: Record<Exclude<UpdateAction, "restart">, string> = {
 /**
  * Restart now: app.restart installs a downloaded update, closes the threads, asks the
  * window host to relaunch once the daemon has exited, and exits. The dialog is the confirmation, so it goes in with
- * confirmed set (no second confirm dialog). A daemon older than app.restart (absent
- * from the command list, or NotFound) gets daemon.restart and the host's own Relaunch.
+ * confirmed set (no second confirm dialog).
  */
 async function restartApp(): Promise<void> {
   // What must be saved first is (the drafts, after the attachments being staged).
   await beforeRestart();
-  const ctx = getUiContext();
-  const commands = useCommandsStore.getState().commands;
-  const known = commands.length === 0 || commands.some((c) => c.name === "app.restart");
-  if (known) {
-    try {
-      await invokeCommand("app.restart", ctx, {}, undefined, { confirmed: true });
-      return;
-    } catch (err) {
-      if (!isUnknownCommand(err)) throw err;
-    }
-  }
-  await invokeCommand("daemon.restart", ctx, {}, undefined, { confirmed: true });
-  // Without a host (browser dev) there is nothing to relaunch; the page reconnects.
-  void relaunchApp().catch((err: unknown) => {
-    console.warn("relaunch", err);
-  });
+  await invokeCommand("app.restart", getUiContext(), {}, undefined, { confirmed: true });
 }
 
 /**
@@ -162,12 +142,11 @@ export async function runUpdateAction(action: UpdateAction): Promise<boolean> {
 }
 
 /**
- * Opens the dialog on a daemon from before the tunnel, or from before the window layout while the
- * shell draws the window. A pre-tunnel daemon's status can only come from events, which need the
- * tunnel, so without this call a window updated by `install.sh` would sit on a running old daemon
- * with nothing live, no chip and no dialog; a pre-layout one streams, but the shell has nothing
- * to draw. The dialog's Restart now is app.restart, a plain call, and the host follows it over the
- * Unix socket. Restarting by itself would cut off working threads, so it asks.
+ * Opens the dialog on a daemon that is too old for this window. It asks for the updater's status
+ * itself: a daemon from before the WebSocket tunnel (v0.21.6) sends the window no events, so a
+ * window updated by `install.sh` would sit on it with no chip and no dialog. The dialog's Restart
+ * now is app.restart, a plain call, and the host follows it over the Unix socket. Restarting by
+ * itself would cut off working threads, so it asks.
  */
 function watchForOldDaemon(): () => void {
   let seen = "";
@@ -175,7 +154,7 @@ function watchForOldDaemon(): () => void {
     const version = s.health?.version ?? "";
     if (version === seen) return;
     seen = version;
-    const oldDaemon = isOldDaemon(version);
+    const oldDaemon = daemonTooOld(version);
     // A restart from a terminal has settled it: the dialog that asked for one has nothing to say.
     if (useUpdateStore.getState().oldDaemon && !oldDaemon) closeUpdateDialog();
     useUpdateStore.setState({ oldDaemon });
@@ -190,12 +169,7 @@ function watchForOldDaemon(): () => void {
   });
 }
 
-/** Whether this window cannot follow a daemon of this version (see watchForOldDaemon). */
-export function isOldDaemon(version: string): boolean {
-  return predatesTunnel(version) || predatesShell(version);
-}
-
-/** Loads the GUI's own version, wires the app menu's "Check for Updates…" and watches for a daemon this window cannot follow. */
+/** Loads the GUI's own version, wires the app menu's "Check for Updates…" and watches for a daemon that is too old for it. */
 export function startUpdateSync(): () => void {
   const unwatch = watchForOldDaemon();
   appInfo()

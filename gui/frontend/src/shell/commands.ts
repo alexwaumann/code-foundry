@@ -22,7 +22,7 @@ export interface LayoutCommandResult {
   nextThreadId?: string;
 }
 
-/** The result in a command's JSON; null when it has none (an older daemon, a refusal). */
+/** The result in a command's JSON; null when it has none (a refusal). */
 export function layoutResultOf(json: string): LayoutCommandResult | null {
   if (!json) return null;
   try {

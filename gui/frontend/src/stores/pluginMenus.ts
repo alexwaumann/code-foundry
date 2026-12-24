@@ -25,8 +25,8 @@ export function usePluginMenu(target: PluginMenuTarget): readonly PluginMenuGrou
 }
 
 /**
- * Asks the daemon again what target's menu offers (the menu opened). A failure, an older
- * daemon without plugin.menu among them, leaves the menu without plugins.
+ * Asks the daemon again what target's menu offers (the menu opened). A failure, v0.29.0
+ * without plugin.menu among them, leaves the menu without plugins.
  */
 export async function loadPluginMenu(target: PluginMenuTarget): Promise<void> {
   const key = pluginMenuKey(target);

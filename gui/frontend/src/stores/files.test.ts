@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FileSearchRequest, FileSearchView, SkillSourceView } from "@/api/filesystem";
-import { OutdatedDaemonError } from "@/api/errors";
 import { skillSources, skillSourcesKey, type CheckoutSourceInput } from "@/lib/completion";
 import { cancelFiles, DEBOUNCE_MS, FILE_LIMIT, FRESH_MS, requestFiles, resetFiles, SEARCHING_AFTER_MS, useFilesStore, type SearchFilesFn } from "./files";
 
@@ -51,7 +50,6 @@ describe("files store", () => {
       answered: "ses",
       results: [{ projectId: "r1", matches: [{ path: "internal/api/thread.go", isDir: false }] }],
       searching: false,
-      outdated: false,
     });
   });
 
@@ -197,19 +195,6 @@ describe("files store", () => {
     cancelFiles(R1);
     await vi.advanceTimersByTimeAsync(DEBOUNCE_MS * 2);
     expect(calls).toHaveLength(0);
-  });
-
-  it("an outdated daemon: the entry says so and nothing is asked again", async () => {
-    const { fn, calls } = deferred();
-    requestFiles(R1, "s", fn);
-    await vi.advanceTimersByTimeAsync(DEBOUNCE_MS);
-    calls[0]?.reject(new OutdatedDaemonError(new Error("unimplemented")));
-    await flush();
-    expect(entry(R1)).toEqual({ answered: null, results: [], searching: false, outdated: true });
-    requestFiles(R1, "se", fn);
-    await vi.advanceTimersByTimeAsync(DEBOUNCE_MS + SEARCHING_AFTER_MS);
-    expect(calls).toHaveLength(1);
-    expect(entry(R1)?.searching).toBe(false);
   });
 
   describe("the checkout searched per project", () => {

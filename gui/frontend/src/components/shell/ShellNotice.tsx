@@ -1,43 +1,59 @@
+import { useEffect, useState } from "react";
 import { Info } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tip } from "@/components/ui/tooltip";
+import { runCommand } from "@/stores/commands";
+import { useHealthStore } from "@/stores/health";
 import { useLayoutStore } from "@/stores/layout";
-import { restartOldDaemon, useLayoutServiceStore } from "@/shell/layoutService";
+
+/** How long a daemon that answers may leave the window without a layout before the notice offers a restart. */
+export const LAYOUT_OVERDUE_MS = 5000;
 
 /**
- * What the pane area shows while the window shell cannot draw yet (components/shell/Shell.tsx):
- * the daemon has not sent a layout in a while (one from before the shell gets the update dialog's
- * Restart Now over this; lib/update.ts SHELL_SINCE). Once the daemon has said it has no layout service at
- * all (shell/layoutService.ts: whatever its version says), the waiting text gives way to what
- * is wrong and Restart now. Drawn as one pane, like the empty space.
+ * What the pane area shows while the window shell cannot draw (components/shell/Shell.tsx): the
+ * daemon has not sent a layout in a while. One that is starting or away is waited for. One that
+ * answers and still sends none is most likely older than this window: a version that is too old
+ * gets the update dialog over this (lib/update.ts daemonTooOld), but one built locally says "dev",
+ * which is never too old, so the notice offers the restart itself. Drawn as one pane, like the
+ * empty space.
  */
 export function ShellNotice() {
+  const answers = useHealthStore((s) => s.status === "ok");
+  const [overdue, setOverdue] = useState(false);
+  useEffect(() => {
+    if (!answers) return;
+    const timer = setTimeout(() => {
+      setOverdue(true);
+    }, LAYOUT_OVERDUE_MS);
+    return () => {
+      clearTimeout(timer);
+      setOverdue(false);
+    };
+  }, [answers]);
   return (
     <main className="absolute inset-0 flex min-h-0 min-w-0 items-center justify-center overflow-hidden rounded-pane border border-cf-divider bg-cf-surface p-6 shadow-xs" data-testid="shell-notice" data-notice="no-layout">
-      <NoLayout />
+      {overdue ? <NoLayout /> : <p className="text-body text-cf-text-muted">Waiting for the daemon to send this window&apos;s layout…</p>}
     </main>
   );
 }
 
-/** The no-layout notice's text: waiting, or (the daemon has no layout service) what to do. */
+/** The daemon answers and sends no layout: what that means, and Restart now (app.restart, which asks first when it cuts threads off). */
 function NoLayout() {
-  const missing = useLayoutServiceStore((s) => s.missing);
-  const restarting = useLayoutServiceStore((s) => s.restarting);
-  const error = useLayoutServiceStore((s) => s.error);
-  if (!missing) return <p className="text-body text-cf-text-muted">Waiting for the daemon to send this window&apos;s layout…</p>;
+  const [restarting, setRestarting] = useState(false);
   return (
-    <div className="flex max-w-md flex-col gap-3" data-testid="shell-old-daemon">
-      <h2 className="text-heading text-cf-text">The running daemon is older than this window</h2>
-      <p className="text-body text-cf-text-muted">
-        It was started from a build without the window&apos;s layout, so it has nothing to show here. Restart it, and the app opens again on this version.
-      </p>
-      {error && (
-        <p className="text-body-sm break-words text-cf-text-muted" data-testid="shell-old-daemon-error">
-          {error}
-        </p>
-      )}
+    <div className="flex max-w-md flex-col gap-3" data-testid="shell-no-layout">
+      <h2 className="text-heading text-cf-text">The daemon has not sent this window&apos;s layout</h2>
+      <p className="text-body text-cf-text-muted">There is nothing to show here without it. The running daemon may be older than this window. Restart it, and the app opens again on this version.</p>
       <div className="flex gap-2">
-        <Button size="sm" disabled={restarting} onClick={() => void restartOldDaemon()} data-testid="shell-old-daemon-restart">
+        <Button
+          size="sm"
+          disabled={restarting}
+          onClick={() => {
+            setRestarting(true);
+            void runCommand("app.restart").then(setRestarting);
+          }}
+          data-testid="shell-no-layout-restart"
+        >
           {restarting ? "Restarting…" : "Restart now"}
         </Button>
       </div>

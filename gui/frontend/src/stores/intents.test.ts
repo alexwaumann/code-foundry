@@ -281,14 +281,3 @@ describe("showView from the daemon", () => {
     }
   });
 });
-
-describe("the classic panels' ShowViews (view.panel.toggle, .expand, .new-tab, .split, view.bottom.toggle)", () => {
-  it("are gone with their verbs: one from an older daemon changes nothing", () => {
-    useUiStore.setState({ selection: { kind: "thread", id: "s1" }, focus: "content" });
-    const before = useUiStore.getState();
-    for (const name of ["panel.toggle", "panel.expand", "panel.new-tab", "panel.split", "bottom.toggle"]) applyIntent({ kind: "showView", name });
-    const after = useUiStore.getState();
-    expect(after.selection).toBe(before.selection);
-    expect([after.promptFocusSeq, after.contentFocusSeq, after.palette]).toEqual([before.promptFocusSeq, before.contentFocusSeq, before.palette]);
-  });
-});

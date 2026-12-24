@@ -45,7 +45,7 @@ export interface ThreadLog {
   mcp: McpStatusView | null;
   /**
    * The slash commands its running process offers, in Claude's order; empty when it is not
-   * running (or the daemon predates the list).
+   * running.
    */
   commands: readonly SlashCommandView[];
   /**
@@ -816,8 +816,7 @@ export function useThreadEmpty(threadId: string): boolean {
 
 /**
  * The slash commands the thread's running process offers (narrow: the same list keeps its
- * identity); empty before its Watch's snapshot, when it is not running, or from a daemon
- * that predates the list.
+ * identity); empty before its Watch's snapshot and when it is not running.
  */
 export function useSlashCommands(threadId: string): readonly SlashCommandView[] {
   return useThreadStore((s) => s.logs[threadId]?.commands ?? NO_COMMANDS);

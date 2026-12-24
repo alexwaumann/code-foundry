@@ -1,7 +1,6 @@
 /**
  * Workspaces (branch sets across projects), fed by the shared events stream's
- * `workspace` source (stores/events.ts). A daemon without that source leaves the slice
- * empty and `loaded` false; nothing else depends on it being there.
+ * `workspace` source (stores/events.ts).
  */
 import { create } from "zustand";
 import { useShallow } from "zustand/react/shallow";

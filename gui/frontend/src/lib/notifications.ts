@@ -63,8 +63,7 @@ export interface BellCount {
 }
 
 /**
- * The bell's count and tones. Unseen follows the snapshot's count, not each notification's flag,
- * so a daemon from before the seen state (which sends neither) never lights the badge.
+ * The bell's count and tones. Unseen follows the snapshot's count.
  */
 export function bellCount(s: NotificationSnapshotView | null): BellCount {
   const shown = shownNotifications(s);
@@ -72,9 +71,8 @@ export function bellCount(s: NotificationSnapshotView | null): BellCount {
   return { count: shown.length, urgent: shown.some((n) => n.timeSensitive), unseen, unseenUrgent: unseen && shown.some((n) => n.timeSensitive && !n.seen) };
 }
 
-/** The shown notifications not seen yet, by id (none from a daemon that does not keep seen). */
+/** The shown notifications not seen yet, by id. */
 export function unseenIds(s: NotificationSnapshotView | null): readonly string[] {
-  if (!s || s.unseen === 0) return [];
   return shownNotifications(s)
     .filter((n) => !n.seen)
     .map((n) => n.id);

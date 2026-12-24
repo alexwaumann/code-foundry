@@ -78,7 +78,6 @@ describe("holdsWork", () => {
     ["uncommitted files", wt({}, { untracked: 2, dirty: true }), true],
     ["commits not landed", wt({ landed: false }, { baseAhead: 3 }), true],
     ["nothing to compare with (landed unknown)", wt({ landed: false }, { baseRef: "" }), true],
-    ["an older daemon without landed", wt({ landed: undefined }), true],
   ])("%s", (_, w, want) => {
     expect(holdsWork(w)).toBe(want);
   });

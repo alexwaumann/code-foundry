@@ -91,8 +91,7 @@ message Terminal {
   // is removed when it exits, never because a thread or project went away.
   map<string, string> labels = 12;
   // What the process is doing now, read from the process table (no shell integration)
-  // shortly after output and while the terminal is quiet. An older daemon leaves them
-  // empty.
+  // shortly after output and while the terminal is quiet.
   // The main process's working directory now (a shell's after cd); cwd until read.
   string live_cwd = 13;
   // The command line of the job in the terminal's foreground when it is not the main

@@ -115,7 +115,7 @@ export type PageAccess = Message<"codefoundry.v1.PageAccess"> & {
 
   /**
    * The preview server can deliver this ordinary trusted page directly
-   * after rechecking document_id. Absent on older daemons.
+   * after rechecking document_id. v0.29.0 does not send it.
    *
    * @generated from field: bool direct_preview = 12;
    */
@@ -204,7 +204,7 @@ export type GetPageResponse = Message<"codefoundry.v1.GetPageResponse"> & {
 
   /**
    * Exact entry bytes, present only for a matching document_id. A host
-   * requesting them must fail closed if an older daemon omits the field.
+   * requesting them must fail closed without the field: v0.29.0 does not send it.
    *
    * @generated from field: optional bytes artifact_html = 2;
    */

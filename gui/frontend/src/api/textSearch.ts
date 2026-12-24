@@ -1,7 +1,6 @@
 import { Code, ConnectError } from "@connectrpc/connect";
 import { FilesystemService, type SearchTextSummary, type TextFileMatch } from "@/gen/codefoundry/v1/filesystem_pb";
 import { daemon, type DaemonConnection } from "./endpoint";
-import { orOutdatedDaemon } from "./errors";
 import type { FinderSourceView } from "./filesystem";
 import { errorMessage } from "./stream";
 import { codePointRanges, type TextRange } from "./threadSearch";
@@ -113,7 +112,6 @@ export function textSearchError(err: unknown): TextSearchError {
  * Searches the checkouts' files for the text: each message's files go to `onFiles` as they
  * arrive (in order, continuing the previous message's); the promise resolves with the
  * summary that ends the stream. Abort the signal to cancel (the daemon stops its ripgreps).
- * A daemon older than the RPC fails with OutdatedDaemonError.
  */
 export async function searchText(
   req: { sources: readonly FinderSourceView[] } & TextQueryView,
@@ -123,14 +121,10 @@ export async function searchText(
 ): Promise<TextSummaryView> {
   const c = await conn.client(FilesystemService);
   let summary: TextSummaryView | null = null;
-  try {
-    const stream = c.searchText({ sources: req.sources.map((s) => ({ projectId: s.projectId, path: s.path })), query: req.query, matchCase: req.matchCase, wholeWord: req.wholeWord, regex: req.regex }, { signal });
-    for await (const res of stream) {
-      if (res.files.length > 0) onFiles(res.files.map(toTextFileView));
-      if (res.summary) summary = toTextSummaryView(res.summary);
-    }
-  } catch (err) {
-    throw orOutdatedDaemon(err);
+  const stream = c.searchText({ sources: req.sources.map((s) => ({ projectId: s.projectId, path: s.path })), query: req.query, matchCase: req.matchCase, wholeWord: req.wholeWord, regex: req.regex }, { signal });
+  for await (const res of stream) {
+    if (res.files.length > 0) onFiles(res.files.map(toTextFileView));
+    if (res.summary) summary = toTextSummaryView(res.summary);
   }
   return summary ?? { lines: 0, files: 0, truncated: false, fileCapped: false, totalCapped: false, timedOut: false, caseSensitive: false, elapsedMs: 0, includedCapped: false };
 }

@@ -125,8 +125,7 @@ type Terminal struct {
 	// is removed when it exits, never because a thread or project went away.
 	Labels map[string]string `protobuf:"bytes,12,rep,name=labels,proto3" json:"labels,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	// What the process is doing now, read from the process table (no shell integration)
-	// shortly after output and while the terminal is quiet. An older daemon leaves them
-	// empty.
+	// shortly after output and while the terminal is quiet.
 	// The main process's working directory now (a shell's after cd); cwd until read.
 	LiveCwd string `protobuf:"bytes,13,opt,name=live_cwd,json=liveCwd,proto3" json:"live_cwd,omitempty"`
 	// The command line of the job in the terminal's foreground when it is not the main

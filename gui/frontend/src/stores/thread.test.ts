@@ -226,7 +226,7 @@ describe("slash commands", () => {
 
     // The process ended.
     expect(apply(next, commands(6, []))?.commands).toEqual([]);
-    // A snapshot without any (not running, or an older daemon) clears them.
+    // A snapshot without any (not running) clears them.
     expect(apply(next, snapshot(7, [text("a", 1)]))?.commands).toEqual([]);
   });
 

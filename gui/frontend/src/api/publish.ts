@@ -1,7 +1,6 @@
 import { PublishOwnerKind, ProjectService, RepositoryVisibility, type PublishOwner } from "@/gen/codefoundry/v1/project_pb";
 import type { PublishOwnerView, Visibility } from "@/lib/publish";
 import { daemon, type DaemonConnection } from "./endpoint";
-import { orOutdatedDaemon } from "./errors";
 
 /**
  * ProjectService.ListPublishOwners for the publish picker (the Add Project dialog's New tab
@@ -41,10 +40,6 @@ export interface PublishOwnersResult {
  */
 export async function listPublishOwners(opts: { allowStale?: boolean } = {}, conn: DaemonConnection = daemon, signal?: AbortSignal): Promise<PublishOwnersResult> {
   const c = await conn.client(ProjectService);
-  try {
-    const res = await c.listPublishOwners({ allowStale: opts.allowStale ?? false }, { signal });
-    return { owners: res.owners.map(toPublishOwnerView), stale: res.stale };
-  } catch (err) {
-    throw orOutdatedDaemon(err);
-  }
+  const res = await c.listPublishOwners({ allowStale: opts.allowStale ?? false }, { signal });
+  return { owners: res.owners.map(toPublishOwnerView), stale: res.stale };
 }

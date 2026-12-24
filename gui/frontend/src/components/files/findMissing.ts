@@ -14,8 +14,8 @@ const search: SearchFn = (req, signal) => searchFiles(req, undefined, signal);
 
 /**
  * The absolute path `abs` (missing, under the checkout `base` of `project`) most likely
- * meant; null when it is outside base, no file or several match, or the search fails (an
- * older daemon, a project gone). An abort is rethrown.
+ * meant; null when it is outside base, no file or several match, or the search fails
+ * (a project gone, the daemon away). An abort is rethrown.
  */
 export async function findMissing(project: string, base: string, abs: string, signal: AbortSignal, find: SearchFn = search): Promise<string | null> {
   const rel = project ? relativeTo(abs, base) : null;

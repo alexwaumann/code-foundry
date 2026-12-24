@@ -105,7 +105,7 @@ export interface TurnEndView {
   numTurns: number;
   /** Claude's cumulative estimate for the process, not this turn's. */
   costUsd: number;
-  /** This turn's cost as the daemon measured it (it knows Claude's restarts); null when it could not tell, or from an older daemon. */
+  /** This turn's cost as the daemon measured it (it knows Claude's restarts); null when it could not tell, or on a turn stored before it was recorded. */
   turnCostUsd: number | null;
   /** The model of the turn's own replies as Claude names it ("claude-haiku-5-5"); "" when unknown. */
   model: string;
@@ -151,7 +151,7 @@ export type ThreadItemView = ItemBase &
      * resumeNote: the line Claude got before the text after something other than the user stopped its previous turn
      * (the budget stop, another thread's interrupt, an app restart).
      * delivery: what became of a message that waited in Claude Code's queue: "queued" while Claude has not read it
-     * yet (sent while it worked), "read" (readAtMs says when, absent from an older daemon's item), "unsent" (Claude's
+     * yet (sent while it worked), "read" (readAtMs says when, absent on an item stored before it was recorded), "unsent" (Claude's
      * process ended or dropped it before it read it); absent for a message Claude took in at once.
      * from: set when another thread sent it with thread send: who, what it is to this thread, and its reply mark.
      */
@@ -296,7 +296,7 @@ const deliveries: Partial<Record<MessageDelivery, DeliveryView>> = {
   [MessageDelivery.UNSENT]: "unsent",
 };
 
-/** A user message's delivery fields: `queued` alone says so too (an older daemon's item). */
+/** A user message's delivery fields: `queued` alone says so too (an item stored before there was a `delivery`). */
 function deliveryOf(d: MessageDelivery, queued: boolean, readAtMs: number | null): { delivery?: DeliveryView; readAtMs?: number } {
   const delivery = deliveries[d] ?? (queued ? "queued" : undefined);
   if (!delivery) return {};

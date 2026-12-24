@@ -15,7 +15,7 @@ interface TabState {
   draft?: unknown;
   dialogs?: Map<string, DialogDraft>;
   scroll?: { x: number; y: number };
-  // Compatibility with older daemons without preference storage.
+  // For v0.29.0, which has no preference storage (PageService.PagePreferences).
   state?: unknown;
 }
 

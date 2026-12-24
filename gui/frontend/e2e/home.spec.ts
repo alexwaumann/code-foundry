@@ -41,15 +41,14 @@ test("with projects: the window opens on the No project composer, picker closed 
 
 test("the palette opened before the first draw keeps the keyboard when the composer mounts", async ({ page }) => {
   // The layout is late: this window's stream starts without one, and it comes once the palette is open.
-  await mockPost("layout/service?off=1");
+  await mockPost("layout/hold?on=1");
   await page.goto(appPath);
   await expect(page.getByTestId("thread-list").locator("[data-row-key]").first()).toBeVisible();
   await page.keyboard.press("Meta+n");
   const palette = page.getByTestId("palette");
   await expect(palette).toHaveAttribute("data-mode", "projects");
   await expect(page.getByTestId("shell-empty-space")).toHaveCount(0);
-  await mockPost("layout/service?off=0");
-  await mockPost("layout/newer?on=0"); // sends the layout to the open streams
+  await mockPost("layout/hold?on=0");
   await expect(page.getByTestId("shell-empty-space")).toBeVisible();
   await page.keyboard.type("foundry");
   await expect(palette.locator("input")).toHaveValue("foundry");

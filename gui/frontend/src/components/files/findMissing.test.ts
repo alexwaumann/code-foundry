@@ -14,7 +14,7 @@ describe("findMissing", () => {
     ["two do", "p1", "/w/src/a.ts", listing("gui/src/a.ts", "web/src/a.ts"), null],
     ["no project: no search", "", "/w/src/a.ts", listing("gui/src/a.ts"), null],
     ["outside the checkout: no search", "p1", "/elsewhere/a.ts", listing("a.ts"), null],
-    ["the search fails (an older daemon)", "p1", "/w/src/a.ts", () => Promise.reject(new Error("unimplemented")), null],
+    ["the search fails", "p1", "/w/src/a.ts", () => Promise.reject(new Error("project p1 not found")), null],
   ])("%s", async (_name, project, abs, search, want) => {
     expect(await findMissing(project, "/w", abs, signal, search)).toBe(want);
   });

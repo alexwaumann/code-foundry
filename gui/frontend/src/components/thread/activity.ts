@@ -27,7 +27,7 @@ export interface ThreadActivity {
 
 /**
  * A thread view's activity. Internal only: a process on its way out or gone makes a busy
- * status (an older daemon's) mean nothing. Nothing on screen says whether it runs.
+ * status (a stored one that an older build left behind) mean nothing. Nothing on screen says whether it runs.
  */
 export function useThreadActivity(threadId: string): ThreadActivity {
   const state = useThreadsStore((s) => s.byId[threadId]?.state ?? "unknown");

@@ -80,15 +80,6 @@ describe("the bell's looks", () => {
     }
   });
 
-  it("a daemon that does not keep seen (no unseen count) never lights the badge", () => {
-    const ev = noteEvent([note("a", { seen: false })]);
-    act(() => {
-      applyNotificationEvent({ ...ev, snapshot: { ...ev.snapshot, unseen: 0 } });
-    });
-    render(<NotificationBell />);
-    expect(bell().dataset.unseen).toBeUndefined();
-    expect(screen.getByTestId("notification-bell-count").textContent).toBe("1");
-  });
 });
 
 describe("seeing them", () => {
