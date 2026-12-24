@@ -213,6 +213,10 @@ func Request(it *v1.ThreadItem, whole bool) pageapi.ThreadRequest {
 		out.Plan, plan = Cut(out.Plan, MaxItemText)
 		out.InputTruncated = input || plan
 	}
+	if a := r.GetApp(); a != nil {
+		out.AllowForSession = a.GetInThread()
+		out.App = &pageapi.AppRequest{Action: a.GetAction(), Summary: a.GetSummary(), Note: a.GetNote(), AllowLabel: a.GetAllowLabel(), DenyLabel: a.GetDenyLabel(), Danger: a.GetDanger(), InThread: a.GetInThread()}
+	}
 	if u := r.GetPassedUp(); u != nil {
 		out.PassedUp = &pageapi.PassedUpRequest{ThreadID: u.GetFromThreadId(), Name: u.GetFromName(), ThreadAsk: u.GetThreadAsk(), Assuming: u.GetAssuming(), ByApp: u.GetByApp()}
 	}

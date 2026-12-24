@@ -131,11 +131,13 @@ var covered = map[string][]string{
 	"topic backdrop.Changed":            {"backdrop.list"},
 	"topic notification.Event":          {"notification.list", "notification.get"},
 	"topic plugin.Event":                {"plugin.list", "plugin.get", "plugin.installs", "plugin.browse", "plugin.environment"},
+	"topic request.Changed":             {"request.list"},
 	"topic settings.Changed":            {"settings.get", "settings.file"},
 	"topic skill.Event":                 {"skill.installed", "skill.registries", "skill.search"},
 	"topic update.Event":                {"update.get"},
 	"topic usertheme.Changed":           {"theme.list", "theme.get", "theme.check"},
 
+	"verb request.list":           {"request.list"},
 	"verb ember.archive.list":     {"ember.archive.list"},
 	"verb ember.archive.read":     {"ember.archive.read"},
 	"verb ember.memory.list":      {"ember.memory.list"},
@@ -373,6 +375,7 @@ var records = map[string]record{
 		resource: "thread.item", at: "request",
 		as: map[string]string{"toolName": "tool", "inputJson": "input", "suggestionsJson": "allowForSession"},
 	},
+	"AppRequest":       {resource: "thread.item", at: "request.app"},
 	"PassedUpQuestion": {resource: "thread.item", at: "request.passedUp", as: map[string]string{"fromThreadId": "threadId", "fromName": "name"}},
 	"TurnEndItem": {
 		resource: "thread.item", at: "turn",

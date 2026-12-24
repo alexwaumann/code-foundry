@@ -252,6 +252,9 @@
     "repo.search": {
       "result": "GitHubRepositories"
     },
+    "request.list": {
+      "result": "RequestListResult"
+    },
     "search.get": {
       "result": "SearchEntry"
     },
@@ -638,6 +641,41 @@
         {
           "name": "error",
           "type": "string",
+          "optional": true
+        }
+      ]
+    },
+    "AppRequest": {
+      "fields": [
+        {
+          "name": "action",
+          "type": "string"
+        },
+        {
+          "name": "summary",
+          "type": "string"
+        },
+        {
+          "name": "note",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "allowLabel",
+          "type": "string"
+        },
+        {
+          "name": "denyLabel",
+          "type": "string"
+        },
+        {
+          "name": "danger",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "inThread",
+          "type": "boolean",
           "optional": true
         }
       ]
@@ -4364,6 +4402,12 @@
           "type": "PassedUpRequest",
           "optional": true,
           "empty": true
+        },
+        {
+          "name": "app",
+          "type": "AppRequest",
+          "optional": true,
+          "empty": true
         }
       ]
     },
@@ -6284,6 +6328,20 @@
         "auto-denied"
       ]
     },
+    "RequestListResult": {
+      "fields": [
+        {
+          "name": "items",
+          "type": "UserRequest[]"
+        }
+      ]
+    },
+    "RequestState": {
+      "values": [
+        "pending",
+        "running"
+      ]
+    },
     "ResolvedSource": {
       "fields": [
         {
@@ -7387,6 +7445,7 @@
         "shell",
         "action",
         "setup",
+        "command",
         "plugin",
         "other"
       ]
@@ -9462,6 +9521,12 @@
           "empty": true
         },
         {
+          "name": "app",
+          "type": "AppRequest",
+          "optional": true,
+          "empty": true
+        },
+        {
           "name": "state",
           "type": "ThreadRequestState"
         },
@@ -9805,6 +9870,64 @@
         {
           "name": "unpriced",
           "type": "boolean",
+          "optional": true
+        }
+      ]
+    },
+    "UserRequest": {
+      "fields": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "threadId",
+          "type": "string"
+        },
+        {
+          "name": "action",
+          "type": "string"
+        },
+        {
+          "name": "state",
+          "type": "RequestState"
+        },
+        {
+          "name": "title",
+          "type": "string"
+        },
+        {
+          "name": "summary",
+          "type": "string"
+        },
+        {
+          "name": "command",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "reason",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "note",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "inThread",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "terminalId",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "createdAt",
+          "type": "time",
           "optional": true
         }
       ]

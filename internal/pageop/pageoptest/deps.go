@@ -20,6 +20,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/memory"
 	"github.com/alexwaumann/code-foundry/internal/store/operation/operationtest"
 	"github.com/alexwaumann/code-foundry/internal/store/project/projecttest"
+	"github.com/alexwaumann/code-foundry/internal/store/request"
 	"github.com/alexwaumann/code-foundry/internal/store/search"
 	"github.com/alexwaumann/code-foundry/internal/store/terminal/terminaltest"
 	"github.com/alexwaumann/code-foundry/internal/store/thread/threadtest"
@@ -47,7 +48,7 @@ func Deps() pageop.Deps {
 		Artifacts:            noArtifacts{},
 		Finder:               noFinder{}, Ember: &ember.Store{}, Memory: &memory.Store{}, Searches: &search.Store{}, Dictation: &dictation.Store{},
 		Desktop: desktoptest.New(journal), Operations: journal,
-		Actions: actiontest.New(b), Terminals: terminaltest.New(b),
+		Actions: actiontest.New(b), Terminals: terminaltest.New(b), Requests: &request.Store{},
 		Settings: noSettings{}, Update: codefoundryv1connect.UnimplementedUpdateServiceHandler{},
 		Notification: noNotifications{}, Skill: codefoundryv1connect.UnimplementedSkillServiceHandler{},
 		Health: codefoundryv1connect.UnimplementedHealthServiceHandler{}, Themes: usertheme.New(usertheme.Options{Dir: "themes", Bus: b}), ThemeReports: theme.NewReports(),

@@ -33,6 +33,8 @@ type Registry struct {
 	capDeps *CapabilitiesDeps
 	// absences say why a name is not registered (absent.go).
 	absences Absences
+	// queue asks the user what threads may not do by themselves (asks.go).
+	queue UserQueue
 	// sealKey signs what a question carries back (internal.go).
 	sealKey []byte
 	log     *slog.Logger
@@ -112,6 +114,9 @@ func (r *Registry) Register(cmd Command) error {
 		return err
 	}
 	cmd.Args = slices.Clone(cmd.Args)
+	if cmd.Asks != nil {
+		cmd.Args = append(cmd.Args, reasonArg)
+	}
 	cmd.Keybindings = slices.Clone(cmd.Keybindings)
 	cmd.Rows = cmd.ownRows()
 	r.mu.Lock()
@@ -205,6 +210,8 @@ func (r *Registry) Get(name string) (Command, bool) {
 // resolved), required args, confirmation (*ConfirmError unless Confirmed(true), or a Yes that
 // counts, for a command with Confirm whose ConfirmIf, if any, says this call needs it, and for
 // any call of an unnamed caller that is not read-only). Run sees the overlaid context.
+// A thread's call that has to be asked (Command.Asks) does not run: its result says that it
+// waits for the user, whatever the options say.
 func (r *Registry) Invoke(ctx context.Context, uctx Context, name string, raw map[string]string, opts ...InvokeOption) (Result, error) {
 	var o invokeOptions
 	for _, opt := range opts {
@@ -268,6 +275,9 @@ func (r *Registry) invoke(ctx context.Context, c Command, uctx Context, raw map[
 		return Result{}, fmt.Errorf("%s: %w", name, err)
 	}
 	eff.CallerThreadID = uctx.callerThread()
+	if res, asked, err := r.ask(ctx, c, eff, args, o); asked {
+		return res, err
+	}
 	// The one place that decides whose yes counts, and for what.
 	if c.Consent || eff.Unnamed() {
 		o.yes = ""

@@ -1,14 +1,23 @@
 package api
 
 import (
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/alexwaumann/code-foundry/internal/store/artifact"
 	"github.com/alexwaumann/code-foundry/internal/store/project"
+	"github.com/alexwaumann/code-foundry/internal/store/request"
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 	"github.com/alexwaumann/code-foundry/internal/theme"
 )
+
+// userRequests is a queue with these requests.
+type userRequests []request.Request
+
+func (u *userRequests) List(id string) []request.Request {
+	return slices.DeleteFunc(slices.Clone(*u), func(r request.Request) bool { return id != "" && r.Thread != id })
+}
 
 // readItems has an item of every kind, with a value for everything that the app knows of one.
 func readItems() []thread.Item {
@@ -82,6 +91,11 @@ func readItems() []thread.Item {
 			it.Tool = &thread.ToolCall{ToolUseID: "toolu_5", Name: "Bash", InputJSON: `{"command":"ls"}`, Status: thread.ToolDone, Output: strings.Repeat("a", 4095) + "é and more"}
 		}),
 		at("writing", thread.KindAssistantText, func(it *thread.Item) { it.Text, it.Streaming = "I am", true }),
+		at("app-1", thread.KindPermission, func(it *thread.Item) {
+			it.Request = &thread.Request{RequestID: "rq-0000000001", ToolName: "code-foundry", DisplayName: "Code Foundry", Title: "Run it?", Description: "to build",
+				InputJSON: `{"command":"brew install <it>"}`, State: thread.RequestPending,
+				App: &thread.AppRequest{Action: "terminal.new", Summary: "Run brew install <it>", Note: "Runs in ~/one.", Allow: "Run once", Deny: "Deny", Danger: true, InThread: true}}
+		}),
 	}
 }
 
@@ -165,6 +179,15 @@ func threadReads() []pageReadCase {
 				{ProjectID: "p-1", ProjectName: "One", Outcome: thread.PlacementRefused, Path: "/w/one", Branch: "topic", Message: "it is <in use>"},
 			}})
 		}},
+		{op: "request.list", name: "full", args: `{"thread":"` + tabThread + `"}`, watch: true, set: with(func(p *operationPages) {
+			p.requests = userRequests{
+				{ID: "rq-0000000001", State: request.Pending, CreatedAt: readAt, Ask: request.Ask{Thread: tabThread, Action: "terminal.new", Title: "Run it?", Summary: "Run <it>",
+					Command: "<it>", Reason: "to build", Note: "Runs in ~/one.", Allow: "Run once", Deny: "Deny", InThread: true, Run: &request.Run{Argv: []string{"secret-free"}, Cwd: "/one"}}},
+				{ID: "rq-0000000002", State: request.Running, CreatedAt: readAt, TerminalID: "t-1", Ask: request.Ask{Thread: tabThread, Action: "action.add", Title: "Add it?", Summary: "Add it",
+					Call: &request.Call{Command: "action.add"}}},
+			}
+		})},
+		{op: "request.list", name: "none", args: `{}`},
 		{op: "thread.removed", name: "full", args: `{}`, watch: true, set: with(func(p *operationPages) {
 			p.threads.Now = func() time.Time { return readAt }
 			_ = p.threads.Remove(p.t.Context(), tabThread)

@@ -296,12 +296,17 @@ func firstQuestion(it Item) string {
 	return ""
 }
 
-// passUpOverlayLocked is the status a lead shows for its open passed-up requests: the
-// oldest one's "question: From <worker>: …" (or "permission: From <worker>: …"); false
-// when none is open or the lead is put away. Callers hold m.mu.
-func (m *Manager) passUpOverlayLocked(rec *record) (string, bool) {
-	if oldest := m.oldestPassUpLocked(rec); oldest != nil {
-		return oldest.reason, true
+// overlayLocked is the status a thread shows for the open requests that are not its own
+// process's: the oldest one's "question: From <worker>: …" (or "permission: …") of those it
+// passed up and those of the app's own (appask.go); false when none is open or the thread is
+// put away. Callers hold m.mu.
+func (m *Manager) overlayLocked(rec *record) (string, bool) {
+	up, ask := m.oldestPassUpLocked(rec), m.oldestAskLocked(rec)
+	switch {
+	case ask != nil && (up == nil || ask.At.Before(up.at)):
+		return m.reasonLocked(ask), true
+	case up != nil:
+		return up.reason, true
 	}
 	return "", false
 }
@@ -663,7 +668,7 @@ func withdrawStale(w itemWriter, open map[string]bool) {
 	var stale []string
 	w.log.mu.Lock()
 	for _, it := range w.log.items {
-		if it.Request != nil && it.Request.PassedUp != nil && it.Request.State == RequestPending && !open[it.ID] {
+		if it.Request != nil && it.Request.PassedUp != nil && it.Request.App == nil && it.Request.State == RequestPending && !open[it.ID] {
 			stale = append(stale, it.ID)
 		}
 	}

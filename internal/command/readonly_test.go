@@ -43,6 +43,7 @@ var readOnly = []string{
 	"plugin.environment", "plugin.list", "plugin.logs", "plugin.menu", "plugin.secrets.list", "plugin.wakes",
 	"pr.checks",
 	"project.list",
+	"request.list",
 	"settings.get", "settings.file",
 	"terminal.list",
 	"theme.check", "theme.list", "theme.get",

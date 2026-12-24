@@ -142,6 +142,7 @@ func RegisterTerminal(r *Registry, d TerminalDeps) error {
 			WhyUnavailable: func(Context) string {
 				return "a terminal belongs to a thread or a worktree: select one, or from the CLI run inside a registered project (or pass --cwd)"
 			},
+			Asks: newTerminalAsk(d, false),
 			Run: func(ctx context.Context, c Context, a Args) (Result, error) {
 				argv, err := a.Words("argv")
 				if err != nil {

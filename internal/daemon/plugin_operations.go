@@ -33,6 +33,7 @@ type ownData struct {
 	actions    action.Store
 	terminals  terminal.Store
 	operations *operation.Journal
+	requests   pageop.Requests
 }
 
 // appServices tell about the app itself: what it is set to, what is installed and what it can do.
@@ -56,7 +57,7 @@ func pageProviders(events *bus.Bus, github *api.Gh, git project.CheckoutReader, 
 		Bus: events, Gh: github, PullRequests: github, Git: git, Files: files, Links: links, Thread: threads, Threads: pageop.NewThreads(store, api.ThreadMessages()), Project: projects, Workspace: workspaces,
 		ThreadPullRequest: facts.threadPullRequest, Checkout: facts.Checkout, CheckEdit: finder.CheckEdit, Desktop: apps,
 		ReadWorkspaceFolders: own.workspaces.EnsureDirs,
-		Actions:              own.actions, Terminals: own.terminals, Operations: own.operations,
+		Actions:              own.actions, Terminals: own.terminals, Operations: own.operations, Requests: own.requests,
 		Settings: app.settings, Update: app.update, Notification: app.notification, Skill: app.skill, Health: app.health,
 		Themes: app.themes, ThemeReports: app.reports, Plugins: app.plugins, Capabilities: app.capabilities,
 		Finder: finder, Artifacts: own.artifacts, Ember: own.ember, Memory: own.memory, Searches: own.search, Dictation: own.dictation,

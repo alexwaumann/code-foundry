@@ -62,7 +62,7 @@ type Terminal struct {
 	AltScreen bool          `json:"altScreen" doc:"The program fills the screen, as an editor or a pager does, so nothing scrolls off it."`
 	Busy      bool          `json:"busy" doc:"A command runs in its shell. False at the prompt."`
 
-	Kind         TerminalKind    `json:"kind" doc:"What it was made for. setup is a skill's setup script, and other is anything made without a kind."`
+	Kind         TerminalKind    `json:"kind" doc:"What it was made for. setup is a skill's setup script, command one that a thread asked for and the user allowed, and other is anything made without a kind."`
 	ThreadID     string          `json:"threadId,omitempty" doc:"The thread it belongs to."`
 	ProjectID    string          `json:"projectId,omitempty" doc:"The project whose checkout it belongs to."`
 	WorktreePath string          `json:"worktreePath,omitempty" doc:"That checkout, or the folder of a thread without a project."`
@@ -93,7 +93,7 @@ type TerminalKind string
 const TerminalOther TerminalKind = "other"
 
 func (TerminalKind) Values() []string {
-	return []string{"shell", "action", "setup", "plugin", string(TerminalOther)}
+	return []string{"shell", "action", "setup", "command", "plugin", string(TerminalOther)}
 }
 
 // TerminalTextArgs are terminal.text's.

@@ -1665,6 +1665,26 @@
         }
       }
     },
+    "request.answer": {
+      "noKeybinding": true,
+      "args": {
+        "decision": {
+          "required": true
+        },
+        "id": {
+          "required": true,
+          "id": "request"
+        }
+      }
+    },
+    "request.list": {
+      "noKeybinding": true,
+      "args": {
+        "thread": {
+          "id": "thread"
+        }
+      }
+    },
     "search.agent": {
       "noKeybinding": true,
       "args": {
@@ -3503,6 +3523,10 @@
     "project": {
       "prefixes": [],
       "noun": "project"
+    },
+    "request": {
+      "prefix": "rq-",
+      "noun": "request"
     },
     "run": {
       "prefixes": [

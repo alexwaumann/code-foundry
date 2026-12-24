@@ -142,9 +142,9 @@ func PendingOf(items []Item) []Item {
 }
 
 // MayAsk reports that the thread can have pending requests: its process runs, or it passed
-// on another thread's question, which outlives the process. Nobody needs to load the
-// conversation of any other.
-func (t Thread) MayAsk() bool { return t.State != StateDisconnected || t.PassedUp > 0 }
+// on another thread's question or shows a request of the app's own, which outlive the process.
+// Nobody needs to load the conversation of any other.
+func (t Thread) MayAsk() bool { return t.State != StateDisconnected || t.PassedUp > 0 || t.AppAsks > 0 }
 
 // Summary is a permission request or a question in one line, as in PendingRequest.
 func (it Item) Summary() string {

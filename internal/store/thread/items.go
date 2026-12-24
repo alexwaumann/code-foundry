@@ -237,7 +237,14 @@ type Request struct {
 	// PassedUp: a worker's question its lead passed up to the user (passup.go): this item is
 	// on the lead, and its answer goes to the worker. nil otherwise.
 	PassedUp *PassedUp `json:",omitempty"`
+	// App: Code Foundry asks, not Claude, before it does what the thread asked it for
+	// (appask.go). nil otherwise.
+	App *AppRequest `json:",omitempty"`
 }
+
+// ofProcess reports whether the request is the running Claude's own, which ends with it. One
+// that was passed up, or that is the app's, is for the user whether or not Claude runs.
+func (r *Request) ofProcess() bool { return r.PassedUp == nil && r.App == nil }
 
 // TurnEnd is a turn_end item's payload (the CLI's result).
 type TurnEnd struct {
@@ -716,9 +723,8 @@ func (t *threadLog) unfinished() []Item {
 	defer t.mu.Unlock()
 	var out []Item
 	for _, it := range t.items {
-		// A passed-up question is the lead's ask of the user, not its process's: it outlives
-		// the process (passup.go).
-		if it.Streaming || it.Queued || (it.Tool != nil && it.Tool.Status == ToolRunning) || (it.Request != nil && it.Request.State == RequestPending && it.Request.PassedUp == nil) {
+		// A passed-up question and the app's own request outlive the process (ofProcess).
+		if it.Streaming || it.Queued || (it.Tool != nil && it.Tool.Status == ToolRunning) || (it.Request != nil && it.Request.State == RequestPending && it.Request.ofProcess()) {
 			out = append(out, it)
 		}
 	}
@@ -766,6 +772,9 @@ func requestSummary(it Item) string {
 		name = r.ToolName
 	}
 	out := strings.TrimSpace(name + " " + what)
+	if r.App != nil {
+		out = r.App.Summary
+	}
 	if p := r.PassedUp; p != nil {
 		return "From " + cmp.Or(p.FromName, p.From) + ": " + out
 	}

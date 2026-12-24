@@ -173,5 +173,5 @@ func (m *Manager) noteInterrupt(id, by string, midTurn bool) {
 // up to the user (PassedUp) is shown as a question but says nothing about the lead's turn.
 func midTurn(s Thread) bool {
 	return s.Status == StatusBusy || s.BusyUnderPassUp || s.PendingRequestID != "" ||
-		(s.PassedUp == 0 && s.Status == StatusNeedsAttention && (strings.HasPrefix(s.StatusReason, "permission: ") || strings.HasPrefix(s.StatusReason, "question: ")))
+		(s.PassedUp == 0 && s.AppAsks == 0 && s.Status == StatusNeedsAttention && (strings.HasPrefix(s.StatusReason, "permission: ") || strings.HasPrefix(s.StatusReason, "question: ")))
 }

@@ -823,6 +823,12 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     },
     argsLimit: 8192,
   }],
+  ["request.list", {
+    kind: "read", watch: true, prefetch: true, needs: "", args: {
+      thread: { type: "string", required: false },
+    },
+    argsLimit: 8192,
+  }],
   ["search.get", {
     kind: "read", watch: true, prefetch: true, needs: "", args: {
       id: { type: "string", required: true },

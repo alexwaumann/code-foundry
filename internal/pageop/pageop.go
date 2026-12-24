@@ -87,8 +87,10 @@ type Deps struct {
 	Desktop desktop.Store
 	// Actions are the projects' actions and their runs, Terminals the terminals, and Operations
 	// what the app does or did with Git.
-	Actions    action.Store
-	Terminals  terminal.Store
+	Actions   action.Store
+	Terminals terminal.Store
+	// Requests is what threads asked for and the user has to allow.
+	Requests   Requests
 	Operations *operation.Journal
 
 	Settings     Settings

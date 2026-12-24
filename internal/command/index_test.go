@@ -34,6 +34,8 @@ import (
 //     adds a subscription, the moment it matters; listing it put the guide over its budget.
 //   - The trust in a page (page.trust) and page.get, which shows it: the user's
 //     decision; listing them put the guide over its budget.
+//   - Answering what a thread asked for (request.answer): only the user does. A thread is
+//     woken with the answer, so it has no use for the list (request.list).
 //   - Only Ember and the user may use Ember’s private memory, request and review commands. Ember learns
 //     them from its own rules.
 var noIndex = []string{
@@ -46,7 +48,7 @@ var noIndex = []string{
 	"file.export",
 	"notification.act", "notification.clear", "notification.dismiss", "notification.list", "notification.post",
 	"notification.seen", "notification.snooze", "notification.withdraw", "page.find", "page.find.next", "page.find.previous", "page.get", "page.trust",
-	"pane.focus", "pane.fullscreen", "plugin.secrets.delete", "plugin.secrets.list", "pr.goto", "space.move", "tab.rename", "tab.reopen",
+	"pane.focus", "pane.fullscreen", "plugin.secrets.delete", "plugin.secrets.list", "pr.goto", "request.answer", "request.list", "space.move", "tab.rename", "tab.reopen",
 	"terminal.cycle", "terminal.quick", "thread.finished.next", "thread.look", "thread.message.cancel", "thread.message.resend",
 	"thread.move.open", "thread.needs.next", "thread.new-like", "thread.prompts",
 	"thread.regenerate-name", "thread.restart", "thread.shell.stop", "thread.snooze.default", "thread.snooze.events", "thread.stop-waiting", "thread.unread", "thread.workspace",
