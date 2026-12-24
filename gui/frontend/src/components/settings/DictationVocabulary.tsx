@@ -178,7 +178,9 @@ export function DictationVocabularyRow({ className }: { className?: string | und
           ref={addButton}
           size="sm"
           variant="outline"
-          disabled={terms === null || adding}
+          // Not while the list loads: the palette opens the form before it comes, and Escape
+          // gives this button the keyboard back, which a disabled one does not take.
+          disabled={adding}
           onClick={() => {
             setEditing(null);
             setError(null);
