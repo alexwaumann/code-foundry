@@ -159,14 +159,8 @@ func Register(r *command.Registry, d Deps) error {
 	if d.Emitter == nil {
 		return errors.New("register commands: Emitter is required")
 	}
-	if d.Project == nil {
-		d.Project = codefoundryv1connect.UnimplementedProjectServiceHandler{}
-	}
 	if d.Thread == nil {
 		d.Thread = codefoundryv1connect.UnimplementedThreadServiceHandler{}
-	}
-	if d.Action == nil {
-		d.Action = codefoundryv1connect.UnimplementedActionServiceHandler{}
 	}
 	if d.Presence.Thread == nil {
 		d.Presence.Thread = d.Thread

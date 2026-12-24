@@ -11,7 +11,6 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
-	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/command/all"
 	"github.com/alexwaumann/code-foundry/internal/pageop"
@@ -52,7 +51,7 @@ func TestDepsAreRequired(t *testing.T) {
 		}
 	}
 	d := deps()
-	d.Gh = (*codefoundryv1connect.UnimplementedGhServiceHandler)(nil)
+	d.Gh = (*askedGitHub)(nil)
 	if _, err := pageop.Providers(d); err == nil {
 		t.Error("a nil pointer for the GitHub service")
 	}

@@ -23,7 +23,7 @@ var (
 	mergeMethodWords = map[string]string{"merge": "a merge commit", "squash": "squash", "rebase": "rebase"}
 )
 
-// mergeCommand is pr.merge: GhService.MergePullRequest, confirmed. The confirmation
+// mergeCommand is pr.merge, confirmed. The confirmation
 // names the base branch, read from the daemon's cached detail. The head the user saw is
 // required: the daemon merges that commit or nothing.
 func mergeCommand(b GhBackend, slug, number ArgSpec) Command {
@@ -60,21 +60,21 @@ func mergeCommand(b GhBackend, slug, number ArgSpec) Command {
 				return Result{}, InvalidArg("method", "method must be merge, squash, or rebase")
 			}
 			n := a.Int("number")
-			res, err := b.MergePullRequest(ctx, connect.NewRequest(&v1.MergePullRequestRequest{
-				RepoSlug: a.String("repo"), Number: int32(n), Method: method, DeleteBranch: a.Bool("delete-branch"),
-				ExpectedHeadSha: a.String("head-sha"),
-			}))
+			res, err := b.MergePullRequest(ctx, MergePullRequestParams{
+				RepoSlug: a.String("repo"), Number: n, Method: method, DeleteBranch: a.Bool("delete-branch"),
+				ExpectedHeadSHA: a.String("head-sha"),
+			})
 			if err != nil {
 				return Result{}, err
 			}
-			msg := res.Msg.GetMessage()
+			msg := res.Message
 			if msg == "" {
 				msg = fmt.Sprintf("Merged #%d", n)
-				if sha := res.Msg.GetSha(); sha != "" {
+				if sha := res.SHA; sha != "" {
 					msg += fmt.Sprintf(" (%s)", sha[:min(7, len(sha))])
 				}
 			}
-			return Result{Message: msg, JSON: &pageapi.MergeOutcome{Merged: res.Msg.GetMerged(), BranchDeleted: res.Msg.GetBranchDeleted()}}, nil
+			return Result{Message: msg, JSON: &pageapi.MergeOutcome{Merged: res.Merged, BranchDeleted: res.BranchDeleted}}, nil
 		},
 	}
 }

@@ -15,8 +15,8 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
-	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/bus"
+	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/pageop"
 	"github.com/alexwaumann/code-foundry/internal/store/gh"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
@@ -147,7 +147,7 @@ func TestThreadMovesBetweenListsInOneMessage(t *testing.T) {
 
 // oneRecord is a GitHub store with one pull request, o/r#7, that is in the dashboard.
 type oneRecord struct {
-	codefoundryv1connect.UnimplementedGhServiceHandler
+	pageop.GitHub
 	mu     sync.Mutex
 	title  string
 	behind time.Duration // how long it takes to read the detail
@@ -173,8 +173,8 @@ func (g *oneRecord) PullRequestSummary(context.Context, string, int) (*v1.PullRe
 	return g.pr(), nil
 }
 
-func (g *oneRecord) PullRequestChecks(context.Context, *connect.Request[v1.GetPullRequestRequest]) (*connect.Response[v1.GetPullRequestResponse], error) {
-	return connect.NewResponse(&v1.GetPullRequestResponse{PullRequest: g.pr()}), nil
+func (g *oneRecord) PullRequestChecks(ctx context.Context, repoSlug string, number int) (*command.GetPullRequestResult, error) {
+	return &command.GetPullRequestResult{PullRequest: g.pr()}, nil
 }
 
 // rename is what a poll or a write does that finds another title: one change of the record,

@@ -1,7 +1,7 @@
 /**
  * Include patterns for file search, as internal/fsx/include.go, internal/fsx/suggest.go and
  * internal/store/project/include.go: the files.include_ignored setting, each project's own
- * list (ProjectService.SetIncludeIgnored and the project.files.include command), the
+ * list (the project.files.include command), the
  * ignored files they add to SearchFiles (marked `ignored`), and
  * FilesystemService.SuggestIncludeIgnored. The rules are the daemon's in small (tested in
  * Go); the mock has no disk, so every git project has the same ignored entries (IGNORED)
@@ -397,7 +397,7 @@ export interface IncludeWorld {
   projectIncludes(id: string): string[];
 }
 
-/** ProjectService.SetIncludeIgnored. */
+/** project.files.include. */
 export function setIncludeIgnoredIn(
   world: IncludeWorld,
   id: string,

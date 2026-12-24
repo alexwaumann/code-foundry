@@ -413,12 +413,12 @@ func terminalIDs(b TerminalBackend) IDLister {
 // runIDs lists every action run the daemon remembers (every project's).
 func runIDs(b ActionBackend) IDLister {
 	return func(ctx context.Context) ([]string, error) {
-		res, err := b.List(ctx, connect.NewRequest(&v1.ListActionsRequest{}))
+		res, err := b.List(ctx, "")
 		if err != nil {
 			return nil, err
 		}
-		ids := make([]string, len(res.Msg.GetRuns()))
-		for i, r := range res.Msg.GetRuns() {
+		ids := make([]string, len(res.Runs))
+		for i, r := range res.Runs {
 			ids[i] = r.GetId()
 		}
 		return ids, nil

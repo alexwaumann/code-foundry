@@ -5,11 +5,10 @@ import (
 	"errors"
 	"slices"
 
-	"github.com/alexwaumann/code-foundry/internal/command"
-
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/store/workspace"
 )
 

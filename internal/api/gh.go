@@ -11,6 +11,7 @@ import (
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
+	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/store/gh"
 )
 
@@ -51,16 +52,16 @@ func (h *Gh) GetViewer(context.Context, *connect.Request[v1.GetViewerRequest]) (
 }
 
 // GetPullRequest returns one pull request with its checks.
-func (h *Gh) GetPullRequest(ctx context.Context, req *connect.Request[v1.GetPullRequestRequest]) (*connect.Response[v1.GetPullRequestResponse], error) {
-	d, err := h.store.PullRequest(ctx, req.Msg.GetRepoSlug(), int(req.Msg.GetNumber()))
-	return pullRequestResponse(req, d, err)
+func (h *Gh) GetPullRequest(ctx context.Context, repoSlug string, number int) (*command.GetPullRequestResult, error) {
+	d, err := h.store.PullRequest(ctx, repoSlug, number)
+	return pullRequestResult(repoSlug, d, err)
 }
 
 // PullRequestChecks is GetPullRequest for who reads again whenever gh.PullRequestUpdated says
 // so: it keeps the pull request polled, and asks GitHub only for what moved.
-func (h *Gh) PullRequestChecks(ctx context.Context, req *connect.Request[v1.GetPullRequestRequest]) (*connect.Response[v1.GetPullRequestResponse], error) {
-	d, err := h.store.PullRequestChecks(ctx, req.Msg.GetRepoSlug(), int(req.Msg.GetNumber()))
-	return pullRequestResponse(req, d, err)
+func (h *Gh) PullRequestChecks(ctx context.Context, repoSlug string, number int) (*command.GetPullRequestResult, error) {
+	d, err := h.store.PullRequestChecks(ctx, repoSlug, number)
+	return pullRequestResult(repoSlug, d, err)
 }
 
 // PullRequestSummary is one pull request as the lists have it, without asking GitHub when it
@@ -90,18 +91,18 @@ func (h *Gh) summary(p gh.PullRequest) *v1.PullRequest {
 	return searchPullRequestsToProto(localRepos(h.store.Snapshot(), []gh.PullRequest{p}), nil)[0]
 }
 
-func pullRequestResponse(req *connect.Request[v1.GetPullRequestRequest], d gh.PullRequestDetail, err error) (*connect.Response[v1.GetPullRequestResponse], error) {
+func pullRequestResult(repoSlug string, d gh.PullRequestDetail, err error) (*command.GetPullRequestResult, error) {
 	if err != nil {
 		return nil, ghError(err)
 	}
-	slug, _ := gh.NormalizeSlug(req.Msg.GetRepoSlug())
-	return connect.NewResponse(&v1.GetPullRequestResponse{
+	slug, _ := gh.NormalizeSlug(repoSlug)
+	return &command.GetPullRequestResult{
 		PullRequest:     pullRequestToProto(slug, &d.PullRequest),
 		Checks:          checkRunsToProto(d.Checks),
-		FetchedAt:       timestamp(d.FetchedAt),
+		FetchedAt:       d.FetchedAt,
 		LastError:       d.LastError,
 		ChecksTruncated: d.ChecksTruncated,
-	}), nil
+	}, nil
 }
 
 // ghPolledEvent and ghViewerEvent map gh bus events; shared with EventService.

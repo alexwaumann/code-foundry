@@ -87,7 +87,7 @@ func (ActionIcon) EnumDescriptor() ([]byte, []int) {
 type ActionRunMode int32
 
 const (
-	// On RunActionRequest: the action's own choice (in_terminal).
+	// When asking for a run: the action's own choice (in_terminal).
 	ActionRunMode_ACTION_RUN_MODE_UNSPECIFIED ActionRunMode = 0
 	// In a terminal (labels kind=action), shown as a tab beside its owner.
 	ActionRunMode_ACTION_RUN_MODE_TERMINAL ActionRunMode = 1
@@ -190,7 +190,7 @@ type ActionRunTrigger int32
 
 const (
 	ActionRunTrigger_ACTION_RUN_TRIGGER_UNSPECIFIED ActionRunTrigger = 0
-	// ActionService.Run or action.run (the GUI, the CLI, a thread's agent).
+	// The command action.run (the GUI, the CLI, a thread's agent).
 	ActionRunTrigger_ACTION_RUN_TRIGGER_USER ActionRunTrigger = 1
 	// A new thread created its worktree (Action.on_worktree_create).
 	ActionRunTrigger_ACTION_RUN_TRIGGER_WORKTREE_CREATE ActionRunTrigger = 2
@@ -602,114 +602,6 @@ func (x *ActionRun) GetPorts() []uint32 {
 	return nil
 }
 
-type ListActionsRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// Empty: every project.
-	ProjectId     string `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListActionsRequest) Reset() {
-	*x = ListActionsRequest{}
-	mi := &file_codefoundry_v1_action_proto_msgTypes[2]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListActionsRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListActionsRequest) ProtoMessage() {}
-
-func (x *ListActionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_action_proto_msgTypes[2]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListActionsRequest.ProtoReflect.Descriptor instead.
-func (*ListActionsRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_action_proto_rawDescGZIP(), []int{2}
-}
-
-func (x *ListActionsRequest) GetProjectId() string {
-	if x != nil {
-		return x.ProjectId
-	}
-	return ""
-}
-
-type ListActionsResponse struct {
-	state   protoimpl.MessageState `protogen:"open.v1"`
-	Actions []*Action              `protobuf:"bytes,1,rep,name=actions,proto3" json:"actions,omitempty"`
-	// Newest first.
-	Runs []*ActionRun `protobuf:"bytes,2,rep,name=runs,proto3" json:"runs,omitempty"`
-	// Each listed action's newest run record (any trigger), newest first; actions that
-	// never ran have none. Unlike runs, these outlive a daemon restart.
-	LastRuns      []*ActionRunRecord `protobuf:"bytes,3,rep,name=last_runs,json=lastRuns,proto3" json:"last_runs,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListActionsResponse) Reset() {
-	*x = ListActionsResponse{}
-	mi := &file_codefoundry_v1_action_proto_msgTypes[3]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListActionsResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListActionsResponse) ProtoMessage() {}
-
-func (x *ListActionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_action_proto_msgTypes[3]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListActionsResponse.ProtoReflect.Descriptor instead.
-func (*ListActionsResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_action_proto_rawDescGZIP(), []int{3}
-}
-
-func (x *ListActionsResponse) GetActions() []*Action {
-	if x != nil {
-		return x.Actions
-	}
-	return nil
-}
-
-func (x *ListActionsResponse) GetRuns() []*ActionRun {
-	if x != nil {
-		return x.Runs
-	}
-	return nil
-}
-
-func (x *ListActionsResponse) GetLastRuns() []*ActionRunRecord {
-	if x != nil {
-		return x.LastRuns
-	}
-	return nil
-}
-
 // ActionRunRecord is the persisted record of a run, written when it starts: the action,
 // the thread (empty for a worktree's run), the runner and the start. The daemon keeps the
 // newest 500 per project; forgetting an action forgets its records.
@@ -729,7 +621,7 @@ type ActionRunRecord struct {
 
 func (x *ActionRunRecord) Reset() {
 	*x = ActionRunRecord{}
-	mi := &file_codefoundry_v1_action_proto_msgTypes[4]
+	mi := &file_codefoundry_v1_action_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -741,7 +633,7 @@ func (x *ActionRunRecord) String() string {
 func (*ActionRunRecord) ProtoMessage() {}
 
 func (x *ActionRunRecord) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_action_proto_msgTypes[4]
+	mi := &file_codefoundry_v1_action_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -754,7 +646,7 @@ func (x *ActionRunRecord) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ActionRunRecord.ProtoReflect.Descriptor instead.
 func (*ActionRunRecord) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_action_proto_rawDescGZIP(), []int{4}
+	return file_codefoundry_v1_action_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *ActionRunRecord) GetRunId() string {
@@ -817,7 +709,7 @@ type LastActionRunRequest struct {
 
 func (x *LastActionRunRequest) Reset() {
 	*x = LastActionRunRequest{}
-	mi := &file_codefoundry_v1_action_proto_msgTypes[5]
+	mi := &file_codefoundry_v1_action_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -829,7 +721,7 @@ func (x *LastActionRunRequest) String() string {
 func (*LastActionRunRequest) ProtoMessage() {}
 
 func (x *LastActionRunRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_action_proto_msgTypes[5]
+	mi := &file_codefoundry_v1_action_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -842,7 +734,7 @@ func (x *LastActionRunRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LastActionRunRequest.ProtoReflect.Descriptor instead.
 func (*LastActionRunRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_action_proto_rawDescGZIP(), []int{5}
+	return file_codefoundry_v1_action_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *LastActionRunRequest) GetProjectId() string {
@@ -872,7 +764,7 @@ type LastActionRunResponse struct {
 
 func (x *LastActionRunResponse) Reset() {
 	*x = LastActionRunResponse{}
-	mi := &file_codefoundry_v1_action_proto_msgTypes[6]
+	mi := &file_codefoundry_v1_action_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -884,7 +776,7 @@ func (x *LastActionRunResponse) String() string {
 func (*LastActionRunResponse) ProtoMessage() {}
 
 func (x *LastActionRunResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_action_proto_msgTypes[6]
+	mi := &file_codefoundry_v1_action_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -897,7 +789,7 @@ func (x *LastActionRunResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LastActionRunResponse.ProtoReflect.Descriptor instead.
 func (*LastActionRunResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_action_proto_rawDescGZIP(), []int{6}
+	return file_codefoundry_v1_action_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *LastActionRunResponse) GetSource() ActionPickSource {
@@ -921,484 +813,6 @@ func (x *LastActionRunResponse) GetLast() *ActionRunRecord {
 	return nil
 }
 
-type CreateActionRequest struct {
-	state     protoimpl.MessageState `protogen:"open.v1"`
-	ProjectId string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
-	Name      string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	Command   string                 `protobuf:"bytes,3,opt,name=command,proto3" json:"command,omitempty"`
-	// UNSPECIFIED: PLAY.
-	Icon             ActionIcon `protobuf:"varint,4,opt,name=icon,proto3,enum=codefoundry.v1.ActionIcon" json:"icon,omitempty"`
-	InTerminal       bool       `protobuf:"varint,5,opt,name=in_terminal,json=inTerminal,proto3" json:"in_terminal,omitempty"`
-	OnWorktreeCreate bool       `protobuf:"varint,6,opt,name=on_worktree_create,json=onWorktreeCreate,proto3" json:"on_worktree_create,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
-}
-
-func (x *CreateActionRequest) Reset() {
-	*x = CreateActionRequest{}
-	mi := &file_codefoundry_v1_action_proto_msgTypes[7]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *CreateActionRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*CreateActionRequest) ProtoMessage() {}
-
-func (x *CreateActionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_action_proto_msgTypes[7]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use CreateActionRequest.ProtoReflect.Descriptor instead.
-func (*CreateActionRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_action_proto_rawDescGZIP(), []int{7}
-}
-
-func (x *CreateActionRequest) GetProjectId() string {
-	if x != nil {
-		return x.ProjectId
-	}
-	return ""
-}
-
-func (x *CreateActionRequest) GetName() string {
-	if x != nil {
-		return x.Name
-	}
-	return ""
-}
-
-func (x *CreateActionRequest) GetCommand() string {
-	if x != nil {
-		return x.Command
-	}
-	return ""
-}
-
-func (x *CreateActionRequest) GetIcon() ActionIcon {
-	if x != nil {
-		return x.Icon
-	}
-	return ActionIcon_ACTION_ICON_UNSPECIFIED
-}
-
-func (x *CreateActionRequest) GetInTerminal() bool {
-	if x != nil {
-		return x.InTerminal
-	}
-	return false
-}
-
-func (x *CreateActionRequest) GetOnWorktreeCreate() bool {
-	if x != nil {
-		return x.OnWorktreeCreate
-	}
-	return false
-}
-
-type CreateActionResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Action        *Action                `protobuf:"bytes,1,opt,name=action,proto3" json:"action,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *CreateActionResponse) Reset() {
-	*x = CreateActionResponse{}
-	mi := &file_codefoundry_v1_action_proto_msgTypes[8]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *CreateActionResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*CreateActionResponse) ProtoMessage() {}
-
-func (x *CreateActionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_action_proto_msgTypes[8]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use CreateActionResponse.ProtoReflect.Descriptor instead.
-func (*CreateActionResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_action_proto_rawDescGZIP(), []int{8}
-}
-
-func (x *CreateActionResponse) GetAction() *Action {
-	if x != nil {
-		return x.Action
-	}
-	return nil
-}
-
-type UpdateActionRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// Action id.
-	Id               string      `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Name             *string     `protobuf:"bytes,2,opt,name=name,proto3,oneof" json:"name,omitempty"`
-	Command          *string     `protobuf:"bytes,3,opt,name=command,proto3,oneof" json:"command,omitempty"`
-	Icon             *ActionIcon `protobuf:"varint,4,opt,name=icon,proto3,enum=codefoundry.v1.ActionIcon,oneof" json:"icon,omitempty"`
-	InTerminal       *bool       `protobuf:"varint,5,opt,name=in_terminal,json=inTerminal,proto3,oneof" json:"in_terminal,omitempty"`
-	OnWorktreeCreate *bool       `protobuf:"varint,6,opt,name=on_worktree_create,json=onWorktreeCreate,proto3,oneof" json:"on_worktree_create,omitempty"`
-	// Move to this 0-based index within the project (clamped).
-	Position      *int32 `protobuf:"varint,7,opt,name=position,proto3,oneof" json:"position,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *UpdateActionRequest) Reset() {
-	*x = UpdateActionRequest{}
-	mi := &file_codefoundry_v1_action_proto_msgTypes[9]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *UpdateActionRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*UpdateActionRequest) ProtoMessage() {}
-
-func (x *UpdateActionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_action_proto_msgTypes[9]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use UpdateActionRequest.ProtoReflect.Descriptor instead.
-func (*UpdateActionRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_action_proto_rawDescGZIP(), []int{9}
-}
-
-func (x *UpdateActionRequest) GetId() string {
-	if x != nil {
-		return x.Id
-	}
-	return ""
-}
-
-func (x *UpdateActionRequest) GetName() string {
-	if x != nil && x.Name != nil {
-		return *x.Name
-	}
-	return ""
-}
-
-func (x *UpdateActionRequest) GetCommand() string {
-	if x != nil && x.Command != nil {
-		return *x.Command
-	}
-	return ""
-}
-
-func (x *UpdateActionRequest) GetIcon() ActionIcon {
-	if x != nil && x.Icon != nil {
-		return *x.Icon
-	}
-	return ActionIcon_ACTION_ICON_UNSPECIFIED
-}
-
-func (x *UpdateActionRequest) GetInTerminal() bool {
-	if x != nil && x.InTerminal != nil {
-		return *x.InTerminal
-	}
-	return false
-}
-
-func (x *UpdateActionRequest) GetOnWorktreeCreate() bool {
-	if x != nil && x.OnWorktreeCreate != nil {
-		return *x.OnWorktreeCreate
-	}
-	return false
-}
-
-func (x *UpdateActionRequest) GetPosition() int32 {
-	if x != nil && x.Position != nil {
-		return *x.Position
-	}
-	return 0
-}
-
-type UpdateActionResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Action        *Action                `protobuf:"bytes,1,opt,name=action,proto3" json:"action,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *UpdateActionResponse) Reset() {
-	*x = UpdateActionResponse{}
-	mi := &file_codefoundry_v1_action_proto_msgTypes[10]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *UpdateActionResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*UpdateActionResponse) ProtoMessage() {}
-
-func (x *UpdateActionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_action_proto_msgTypes[10]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use UpdateActionResponse.ProtoReflect.Descriptor instead.
-func (*UpdateActionResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_action_proto_rawDescGZIP(), []int{10}
-}
-
-func (x *UpdateActionResponse) GetAction() *Action {
-	if x != nil {
-		return x.Action
-	}
-	return nil
-}
-
-type DeleteActionRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// Action id.
-	Id            string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *DeleteActionRequest) Reset() {
-	*x = DeleteActionRequest{}
-	mi := &file_codefoundry_v1_action_proto_msgTypes[11]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *DeleteActionRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*DeleteActionRequest) ProtoMessage() {}
-
-func (x *DeleteActionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_action_proto_msgTypes[11]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use DeleteActionRequest.ProtoReflect.Descriptor instead.
-func (*DeleteActionRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_action_proto_rawDescGZIP(), []int{11}
-}
-
-func (x *DeleteActionRequest) GetId() string {
-	if x != nil {
-		return x.Id
-	}
-	return ""
-}
-
-type DeleteActionResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *DeleteActionResponse) Reset() {
-	*x = DeleteActionResponse{}
-	mi := &file_codefoundry_v1_action_proto_msgTypes[12]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *DeleteActionResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*DeleteActionResponse) ProtoMessage() {}
-
-func (x *DeleteActionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_action_proto_msgTypes[12]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use DeleteActionResponse.ProtoReflect.Descriptor instead.
-func (*DeleteActionResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_action_proto_rawDescGZIP(), []int{12}
-}
-
-type RunActionRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// Action id, or its name (ignoring case) within the owner's project or project_id. With
-	// a thread: an action of any project of its set; a name is looked up in the cwd's
-	// project first, then in the other members (one action, else INVALID_ARGUMENT).
-	Action string `protobuf:"bytes,1,opt,name=action,proto3" json:"action,omitempty"`
-	// The owning thread: the run goes to the thread's checkout of the action's project
-	// (its terminal tabs, its run records). Wins over worktree_path.
-	ThreadId string `protobuf:"bytes,2,opt,name=thread_id,json=threadId,proto3" json:"thread_id,omitempty"`
-	// The owning worktree when there is no thread: a registered worktree of the action's
-	// project.
-	WorktreePath string `protobuf:"bytes,3,opt,name=worktree_path,json=worktreePath,proto3" json:"worktree_path,omitempty"`
-	// The project to find the action's name in; default: the owner's (with a thread, one of
-	// its projects).
-	ProjectId string `protobuf:"bytes,4,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
-	// UNSPECIFIED: the action's in_terminal.
-	Mode          ActionRunMode `protobuf:"varint,5,opt,name=mode,proto3,enum=codefoundry.v1.ActionRunMode" json:"mode,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *RunActionRequest) Reset() {
-	*x = RunActionRequest{}
-	mi := &file_codefoundry_v1_action_proto_msgTypes[13]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *RunActionRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*RunActionRequest) ProtoMessage() {}
-
-func (x *RunActionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_action_proto_msgTypes[13]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use RunActionRequest.ProtoReflect.Descriptor instead.
-func (*RunActionRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_action_proto_rawDescGZIP(), []int{13}
-}
-
-func (x *RunActionRequest) GetAction() string {
-	if x != nil {
-		return x.Action
-	}
-	return ""
-}
-
-func (x *RunActionRequest) GetThreadId() string {
-	if x != nil {
-		return x.ThreadId
-	}
-	return ""
-}
-
-func (x *RunActionRequest) GetWorktreePath() string {
-	if x != nil {
-		return x.WorktreePath
-	}
-	return ""
-}
-
-func (x *RunActionRequest) GetProjectId() string {
-	if x != nil {
-		return x.ProjectId
-	}
-	return ""
-}
-
-func (x *RunActionRequest) GetMode() ActionRunMode {
-	if x != nil {
-		return x.Mode
-	}
-	return ActionRunMode_ACTION_RUN_MODE_UNSPECIFIED
-}
-
-type RunActionResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Run           *ActionRun             `protobuf:"bytes,1,opt,name=run,proto3" json:"run,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *RunActionResponse) Reset() {
-	*x = RunActionResponse{}
-	mi := &file_codefoundry_v1_action_proto_msgTypes[14]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *RunActionResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*RunActionResponse) ProtoMessage() {}
-
-func (x *RunActionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_action_proto_msgTypes[14]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use RunActionResponse.ProtoReflect.Descriptor instead.
-func (*RunActionResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_action_proto_rawDescGZIP(), []int{14}
-}
-
-func (x *RunActionResponse) GetRun() *ActionRun {
-	if x != nil {
-		return x.Run
-	}
-	return nil
-}
-
 type GetActionRunRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	RunId         string                 `protobuf:"bytes,1,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
@@ -1408,7 +822,7 @@ type GetActionRunRequest struct {
 
 func (x *GetActionRunRequest) Reset() {
 	*x = GetActionRunRequest{}
-	mi := &file_codefoundry_v1_action_proto_msgTypes[15]
+	mi := &file_codefoundry_v1_action_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1420,7 +834,7 @@ func (x *GetActionRunRequest) String() string {
 func (*GetActionRunRequest) ProtoMessage() {}
 
 func (x *GetActionRunRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_action_proto_msgTypes[15]
+	mi := &file_codefoundry_v1_action_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1433,7 +847,7 @@ func (x *GetActionRunRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetActionRunRequest.ProtoReflect.Descriptor instead.
 func (*GetActionRunRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_action_proto_rawDescGZIP(), []int{15}
+	return file_codefoundry_v1_action_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *GetActionRunRequest) GetRunId() string {
@@ -1452,7 +866,7 @@ type GetActionRunResponse struct {
 
 func (x *GetActionRunResponse) Reset() {
 	*x = GetActionRunResponse{}
-	mi := &file_codefoundry_v1_action_proto_msgTypes[16]
+	mi := &file_codefoundry_v1_action_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1464,7 +878,7 @@ func (x *GetActionRunResponse) String() string {
 func (*GetActionRunResponse) ProtoMessage() {}
 
 func (x *GetActionRunResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_action_proto_msgTypes[16]
+	mi := &file_codefoundry_v1_action_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1477,186 +891,10 @@ func (x *GetActionRunResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetActionRunResponse.ProtoReflect.Descriptor instead.
 func (*GetActionRunResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_action_proto_rawDescGZIP(), []int{16}
+	return file_codefoundry_v1_action_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *GetActionRunResponse) GetRun() *ActionRun {
-	if x != nil {
-		return x.Run
-	}
-	return nil
-}
-
-type WaitActionRunRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	RunId         string                 `protobuf:"bytes,1,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *WaitActionRunRequest) Reset() {
-	*x = WaitActionRunRequest{}
-	mi := &file_codefoundry_v1_action_proto_msgTypes[17]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *WaitActionRunRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*WaitActionRunRequest) ProtoMessage() {}
-
-func (x *WaitActionRunRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_action_proto_msgTypes[17]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use WaitActionRunRequest.ProtoReflect.Descriptor instead.
-func (*WaitActionRunRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_action_proto_rawDescGZIP(), []int{17}
-}
-
-func (x *WaitActionRunRequest) GetRunId() string {
-	if x != nil {
-		return x.RunId
-	}
-	return ""
-}
-
-type WaitActionRunResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Run           *ActionRun             `protobuf:"bytes,1,opt,name=run,proto3" json:"run,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *WaitActionRunResponse) Reset() {
-	*x = WaitActionRunResponse{}
-	mi := &file_codefoundry_v1_action_proto_msgTypes[18]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *WaitActionRunResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*WaitActionRunResponse) ProtoMessage() {}
-
-func (x *WaitActionRunResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_action_proto_msgTypes[18]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use WaitActionRunResponse.ProtoReflect.Descriptor instead.
-func (*WaitActionRunResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_action_proto_rawDescGZIP(), []int{18}
-}
-
-func (x *WaitActionRunResponse) GetRun() *ActionRun {
-	if x != nil {
-		return x.Run
-	}
-	return nil
-}
-
-type StopActionRunRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	RunId         string                 `protobuf:"bytes,1,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *StopActionRunRequest) Reset() {
-	*x = StopActionRunRequest{}
-	mi := &file_codefoundry_v1_action_proto_msgTypes[19]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *StopActionRunRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*StopActionRunRequest) ProtoMessage() {}
-
-func (x *StopActionRunRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_action_proto_msgTypes[19]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use StopActionRunRequest.ProtoReflect.Descriptor instead.
-func (*StopActionRunRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_action_proto_rawDescGZIP(), []int{19}
-}
-
-func (x *StopActionRunRequest) GetRunId() string {
-	if x != nil {
-		return x.RunId
-	}
-	return ""
-}
-
-type StopActionRunResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Run           *ActionRun             `protobuf:"bytes,1,opt,name=run,proto3" json:"run,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *StopActionRunResponse) Reset() {
-	*x = StopActionRunResponse{}
-	mi := &file_codefoundry_v1_action_proto_msgTypes[20]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *StopActionRunResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*StopActionRunResponse) ProtoMessage() {}
-
-func (x *StopActionRunResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_action_proto_msgTypes[20]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use StopActionRunResponse.ProtoReflect.Descriptor instead.
-func (*StopActionRunResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_action_proto_rawDescGZIP(), []int{20}
-}
-
-func (x *StopActionRunResponse) GetRun() *ActionRun {
 	if x != nil {
 		return x.Run
 	}
@@ -1680,7 +918,7 @@ type ActionEvent struct {
 
 func (x *ActionEvent) Reset() {
 	*x = ActionEvent{}
-	mi := &file_codefoundry_v1_action_proto_msgTypes[21]
+	mi := &file_codefoundry_v1_action_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1692,7 +930,7 @@ func (x *ActionEvent) String() string {
 func (*ActionEvent) ProtoMessage() {}
 
 func (x *ActionEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_action_proto_msgTypes[21]
+	mi := &file_codefoundry_v1_action_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1705,7 +943,7 @@ func (x *ActionEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ActionEvent.ProtoReflect.Descriptor instead.
 func (*ActionEvent) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_action_proto_rawDescGZIP(), []int{21}
+	return file_codefoundry_v1_action_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *ActionEvent) GetEvent() isActionEvent_Event {
@@ -1826,7 +1064,7 @@ type ActionSnapshot struct {
 
 func (x *ActionSnapshot) Reset() {
 	*x = ActionSnapshot{}
-	mi := &file_codefoundry_v1_action_proto_msgTypes[22]
+	mi := &file_codefoundry_v1_action_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1838,7 +1076,7 @@ func (x *ActionSnapshot) String() string {
 func (*ActionSnapshot) ProtoMessage() {}
 
 func (x *ActionSnapshot) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_action_proto_msgTypes[22]
+	mi := &file_codefoundry_v1_action_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1851,7 +1089,7 @@ func (x *ActionSnapshot) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ActionSnapshot.ProtoReflect.Descriptor instead.
 func (*ActionSnapshot) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_action_proto_rawDescGZIP(), []int{22}
+	return file_codefoundry_v1_action_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *ActionSnapshot) GetActions() []*Action {
@@ -1886,7 +1124,7 @@ type ActionRunFinished struct {
 
 func (x *ActionRunFinished) Reset() {
 	*x = ActionRunFinished{}
-	mi := &file_codefoundry_v1_action_proto_msgTypes[23]
+	mi := &file_codefoundry_v1_action_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1898,7 +1136,7 @@ func (x *ActionRunFinished) String() string {
 func (*ActionRunFinished) ProtoMessage() {}
 
 func (x *ActionRunFinished) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_action_proto_msgTypes[23]
+	mi := &file_codefoundry_v1_action_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1911,7 +1149,7 @@ func (x *ActionRunFinished) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ActionRunFinished.ProtoReflect.Descriptor instead.
 func (*ActionRunFinished) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_action_proto_rawDescGZIP(), []int{23}
+	return file_codefoundry_v1_action_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *ActionRunFinished) GetRunId() string {
@@ -2021,14 +1259,7 @@ const file_codefoundry_v1_action_proto_rawDesc = "" +
 	"\atrigger\x18\x0e \x01(\x0e2 .codefoundry.v1.ActionRunTriggerR\atrigger\x12\x16\n" +
 	"\x06output\x18\x0f \x01(\tR\x06output\x12)\n" +
 	"\x10output_truncated\x18\x10 \x01(\bR\x0foutputTruncated\x12\x14\n" +
-	"\x05ports\x18\x11 \x03(\rR\x05ports\"3\n" +
-	"\x12ListActionsRequest\x12\x1d\n" +
-	"\n" +
-	"project_id\x18\x01 \x01(\tR\tprojectId\"\xb4\x01\n" +
-	"\x13ListActionsResponse\x120\n" +
-	"\aactions\x18\x01 \x03(\v2\x16.codefoundry.v1.ActionR\aactions\x12-\n" +
-	"\x04runs\x18\x02 \x03(\v2\x19.codefoundry.v1.ActionRunR\x04runs\x12<\n" +
-	"\tlast_runs\x18\x03 \x03(\v2\x1f.codefoundry.v1.ActionRunRecordR\blastRuns\"\xab\x02\n" +
+	"\x05ports\x18\x11 \x03(\rR\x05ports\"\xab\x02\n" +
 	"\x0fActionRunRecord\x12\x15\n" +
 	"\x06run_id\x18\x01 \x01(\tR\x05runId\x12\x1b\n" +
 	"\taction_id\x18\x02 \x01(\tR\bactionId\x12\x1d\n" +
@@ -2046,59 +1277,10 @@ const file_codefoundry_v1_action_proto_rawDesc = "" +
 	"\x15LastActionRunResponse\x128\n" +
 	"\x06source\x18\x01 \x01(\x0e2 .codefoundry.v1.ActionPickSourceR\x06source\x12.\n" +
 	"\x06action\x18\x02 \x01(\v2\x16.codefoundry.v1.ActionR\x06action\x123\n" +
-	"\x04last\x18\x03 \x01(\v2\x1f.codefoundry.v1.ActionRunRecordR\x04last\"\xe1\x01\n" +
-	"\x13CreateActionRequest\x12\x1d\n" +
-	"\n" +
-	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x12\n" +
-	"\x04name\x18\x02 \x01(\tR\x04name\x12\x18\n" +
-	"\acommand\x18\x03 \x01(\tR\acommand\x12.\n" +
-	"\x04icon\x18\x04 \x01(\x0e2\x1a.codefoundry.v1.ActionIconR\x04icon\x12\x1f\n" +
-	"\vin_terminal\x18\x05 \x01(\bR\n" +
-	"inTerminal\x12,\n" +
-	"\x12on_worktree_create\x18\x06 \x01(\bR\x10onWorktreeCreate\"F\n" +
-	"\x14CreateActionResponse\x12.\n" +
-	"\x06action\x18\x01 \x01(\v2\x16.codefoundry.v1.ActionR\x06action\"\xde\x02\n" +
-	"\x13UpdateActionRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
-	"\x04name\x18\x02 \x01(\tH\x00R\x04name\x88\x01\x01\x12\x1d\n" +
-	"\acommand\x18\x03 \x01(\tH\x01R\acommand\x88\x01\x01\x123\n" +
-	"\x04icon\x18\x04 \x01(\x0e2\x1a.codefoundry.v1.ActionIconH\x02R\x04icon\x88\x01\x01\x12$\n" +
-	"\vin_terminal\x18\x05 \x01(\bH\x03R\n" +
-	"inTerminal\x88\x01\x01\x121\n" +
-	"\x12on_worktree_create\x18\x06 \x01(\bH\x04R\x10onWorktreeCreate\x88\x01\x01\x12\x1f\n" +
-	"\bposition\x18\a \x01(\x05H\x05R\bposition\x88\x01\x01B\a\n" +
-	"\x05_nameB\n" +
-	"\n" +
-	"\b_commandB\a\n" +
-	"\x05_iconB\x0e\n" +
-	"\f_in_terminalB\x15\n" +
-	"\x13_on_worktree_createB\v\n" +
-	"\t_position\"F\n" +
-	"\x14UpdateActionResponse\x12.\n" +
-	"\x06action\x18\x01 \x01(\v2\x16.codefoundry.v1.ActionR\x06action\"%\n" +
-	"\x13DeleteActionRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\"\x16\n" +
-	"\x14DeleteActionResponse\"\xbe\x01\n" +
-	"\x10RunActionRequest\x12\x16\n" +
-	"\x06action\x18\x01 \x01(\tR\x06action\x12\x1b\n" +
-	"\tthread_id\x18\x02 \x01(\tR\bthreadId\x12#\n" +
-	"\rworktree_path\x18\x03 \x01(\tR\fworktreePath\x12\x1d\n" +
-	"\n" +
-	"project_id\x18\x04 \x01(\tR\tprojectId\x121\n" +
-	"\x04mode\x18\x05 \x01(\x0e2\x1d.codefoundry.v1.ActionRunModeR\x04mode\"@\n" +
-	"\x11RunActionResponse\x12+\n" +
-	"\x03run\x18\x01 \x01(\v2\x19.codefoundry.v1.ActionRunR\x03run\",\n" +
+	"\x04last\x18\x03 \x01(\v2\x1f.codefoundry.v1.ActionRunRecordR\x04last\",\n" +
 	"\x13GetActionRunRequest\x12\x15\n" +
 	"\x06run_id\x18\x01 \x01(\tR\x05runId\"C\n" +
 	"\x14GetActionRunResponse\x12+\n" +
-	"\x03run\x18\x01 \x01(\v2\x19.codefoundry.v1.ActionRunR\x03run\"-\n" +
-	"\x14WaitActionRunRequest\x12\x15\n" +
-	"\x06run_id\x18\x01 \x01(\tR\x05runId\"D\n" +
-	"\x15WaitActionRunResponse\x12+\n" +
-	"\x03run\x18\x01 \x01(\v2\x19.codefoundry.v1.ActionRunR\x03run\"-\n" +
-	"\x14StopActionRunRequest\x12\x15\n" +
-	"\x06run_id\x18\x01 \x01(\tR\x05runId\"D\n" +
-	"\x15StopActionRunResponse\x12+\n" +
 	"\x03run\x18\x01 \x01(\v2\x19.codefoundry.v1.ActionRunR\x03run\"\xd7\x02\n" +
 	"\vActionEvent\x12<\n" +
 	"\bsnapshot\x18\x01 \x01(\v2\x1e.codefoundry.v1.ActionSnapshotH\x00R\bsnapshot\x122\n" +
@@ -2151,16 +1333,9 @@ const file_codefoundry_v1_action_proto_rawDesc = "" +
 	"\x1eACTION_PICK_SOURCE_UNSPECIFIED\x10\x00\x12\x1d\n" +
 	"\x19ACTION_PICK_SOURCE_THREAD\x10\x01\x12\x1e\n" +
 	"\x1aACTION_PICK_SOURCE_PROJECT\x10\x02\x12\x1c\n" +
-	"\x18ACTION_PICK_SOURCE_FIRST\x10\x032\x9a\x06\n" +
-	"\rActionService\x12Q\n" +
-	"\x04List\x12\".codefoundry.v1.ListActionsRequest\x1a#.codefoundry.v1.ListActionsResponse\"\x00\x12U\n" +
-	"\x06Create\x12#.codefoundry.v1.CreateActionRequest\x1a$.codefoundry.v1.CreateActionResponse\"\x00\x12U\n" +
-	"\x06Update\x12#.codefoundry.v1.UpdateActionRequest\x1a$.codefoundry.v1.UpdateActionResponse\"\x00\x12U\n" +
-	"\x06Delete\x12#.codefoundry.v1.DeleteActionRequest\x1a$.codefoundry.v1.DeleteActionResponse\"\x00\x12L\n" +
-	"\x03Run\x12 .codefoundry.v1.RunActionRequest\x1a!.codefoundry.v1.RunActionResponse\"\x00\x12U\n" +
+	"\x18ACTION_PICK_SOURCE_FIRST\x10\x032\xc0\x01\n" +
+	"\rActionService\x12U\n" +
 	"\x06GetRun\x12#.codefoundry.v1.GetActionRunRequest\x1a$.codefoundry.v1.GetActionRunResponse\"\x00\x12X\n" +
-	"\aWaitRun\x12$.codefoundry.v1.WaitActionRunRequest\x1a%.codefoundry.v1.WaitActionRunResponse\"\x00\x12X\n" +
-	"\aStopRun\x12$.codefoundry.v1.StopActionRunRequest\x1a%.codefoundry.v1.StopActionRunResponse\"\x00\x12X\n" +
 	"\aLastRun\x12$.codefoundry.v1.LastActionRunRequest\x1a%.codefoundry.v1.LastActionRunResponse\"\x00B\xc3\x01\n" +
 	"\x12com.codefoundry.v1B\vActionProtoP\x01ZGgithub.com/alexwaumann/code-foundry/gen/go/codefoundry/v1;codefoundryv1\xa2\x02\x03CXX\xaa\x02\x0eCodefoundry.V1\xca\x02\x0eCodefoundry\\V1\xe2\x02\x1aCodefoundry\\V1\\GPBMetadata\xea\x02\x0fCodefoundry::V1b\x06proto3"
 
@@ -2177,7 +1352,7 @@ func file_codefoundry_v1_action_proto_rawDescGZIP() []byte {
 }
 
 var file_codefoundry_v1_action_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
-var file_codefoundry_v1_action_proto_msgTypes = make([]protoimpl.MessageInfo, 24)
+var file_codefoundry_v1_action_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
 var file_codefoundry_v1_action_proto_goTypes = []any{
 	(ActionIcon)(0),               // 0: codefoundry.v1.ActionIcon
 	(ActionRunMode)(0),            // 1: codefoundry.v1.ActionRunMode
@@ -2186,88 +1361,49 @@ var file_codefoundry_v1_action_proto_goTypes = []any{
 	(ActionPickSource)(0),         // 4: codefoundry.v1.ActionPickSource
 	(*Action)(nil),                // 5: codefoundry.v1.Action
 	(*ActionRun)(nil),             // 6: codefoundry.v1.ActionRun
-	(*ListActionsRequest)(nil),    // 7: codefoundry.v1.ListActionsRequest
-	(*ListActionsResponse)(nil),   // 8: codefoundry.v1.ListActionsResponse
-	(*ActionRunRecord)(nil),       // 9: codefoundry.v1.ActionRunRecord
-	(*LastActionRunRequest)(nil),  // 10: codefoundry.v1.LastActionRunRequest
-	(*LastActionRunResponse)(nil), // 11: codefoundry.v1.LastActionRunResponse
-	(*CreateActionRequest)(nil),   // 12: codefoundry.v1.CreateActionRequest
-	(*CreateActionResponse)(nil),  // 13: codefoundry.v1.CreateActionResponse
-	(*UpdateActionRequest)(nil),   // 14: codefoundry.v1.UpdateActionRequest
-	(*UpdateActionResponse)(nil),  // 15: codefoundry.v1.UpdateActionResponse
-	(*DeleteActionRequest)(nil),   // 16: codefoundry.v1.DeleteActionRequest
-	(*DeleteActionResponse)(nil),  // 17: codefoundry.v1.DeleteActionResponse
-	(*RunActionRequest)(nil),      // 18: codefoundry.v1.RunActionRequest
-	(*RunActionResponse)(nil),     // 19: codefoundry.v1.RunActionResponse
-	(*GetActionRunRequest)(nil),   // 20: codefoundry.v1.GetActionRunRequest
-	(*GetActionRunResponse)(nil),  // 21: codefoundry.v1.GetActionRunResponse
-	(*WaitActionRunRequest)(nil),  // 22: codefoundry.v1.WaitActionRunRequest
-	(*WaitActionRunResponse)(nil), // 23: codefoundry.v1.WaitActionRunResponse
-	(*StopActionRunRequest)(nil),  // 24: codefoundry.v1.StopActionRunRequest
-	(*StopActionRunResponse)(nil), // 25: codefoundry.v1.StopActionRunResponse
-	(*ActionEvent)(nil),           // 26: codefoundry.v1.ActionEvent
-	(*ActionSnapshot)(nil),        // 27: codefoundry.v1.ActionSnapshot
-	(*ActionRunFinished)(nil),     // 28: codefoundry.v1.ActionRunFinished
-	(*timestamppb.Timestamp)(nil), // 29: google.protobuf.Timestamp
+	(*ActionRunRecord)(nil),       // 7: codefoundry.v1.ActionRunRecord
+	(*LastActionRunRequest)(nil),  // 8: codefoundry.v1.LastActionRunRequest
+	(*LastActionRunResponse)(nil), // 9: codefoundry.v1.LastActionRunResponse
+	(*GetActionRunRequest)(nil),   // 10: codefoundry.v1.GetActionRunRequest
+	(*GetActionRunResponse)(nil),  // 11: codefoundry.v1.GetActionRunResponse
+	(*ActionEvent)(nil),           // 12: codefoundry.v1.ActionEvent
+	(*ActionSnapshot)(nil),        // 13: codefoundry.v1.ActionSnapshot
+	(*ActionRunFinished)(nil),     // 14: codefoundry.v1.ActionRunFinished
+	(*timestamppb.Timestamp)(nil), // 15: google.protobuf.Timestamp
 }
 var file_codefoundry_v1_action_proto_depIdxs = []int32{
 	0,  // 0: codefoundry.v1.Action.icon:type_name -> codefoundry.v1.ActionIcon
-	29, // 1: codefoundry.v1.Action.created_at:type_name -> google.protobuf.Timestamp
-	29, // 2: codefoundry.v1.Action.updated_at:type_name -> google.protobuf.Timestamp
+	15, // 1: codefoundry.v1.Action.created_at:type_name -> google.protobuf.Timestamp
+	15, // 2: codefoundry.v1.Action.updated_at:type_name -> google.protobuf.Timestamp
 	1,  // 3: codefoundry.v1.ActionRun.mode:type_name -> codefoundry.v1.ActionRunMode
 	2,  // 4: codefoundry.v1.ActionRun.state:type_name -> codefoundry.v1.ActionRunState
-	29, // 5: codefoundry.v1.ActionRun.started_at:type_name -> google.protobuf.Timestamp
-	29, // 6: codefoundry.v1.ActionRun.finished_at:type_name -> google.protobuf.Timestamp
+	15, // 5: codefoundry.v1.ActionRun.started_at:type_name -> google.protobuf.Timestamp
+	15, // 6: codefoundry.v1.ActionRun.finished_at:type_name -> google.protobuf.Timestamp
 	3,  // 7: codefoundry.v1.ActionRun.trigger:type_name -> codefoundry.v1.ActionRunTrigger
-	5,  // 8: codefoundry.v1.ListActionsResponse.actions:type_name -> codefoundry.v1.Action
-	6,  // 9: codefoundry.v1.ListActionsResponse.runs:type_name -> codefoundry.v1.ActionRun
-	9,  // 10: codefoundry.v1.ListActionsResponse.last_runs:type_name -> codefoundry.v1.ActionRunRecord
-	1,  // 11: codefoundry.v1.ActionRunRecord.mode:type_name -> codefoundry.v1.ActionRunMode
-	3,  // 12: codefoundry.v1.ActionRunRecord.trigger:type_name -> codefoundry.v1.ActionRunTrigger
-	29, // 13: codefoundry.v1.ActionRunRecord.started_at:type_name -> google.protobuf.Timestamp
-	4,  // 14: codefoundry.v1.LastActionRunResponse.source:type_name -> codefoundry.v1.ActionPickSource
-	5,  // 15: codefoundry.v1.LastActionRunResponse.action:type_name -> codefoundry.v1.Action
-	9,  // 16: codefoundry.v1.LastActionRunResponse.last:type_name -> codefoundry.v1.ActionRunRecord
-	0,  // 17: codefoundry.v1.CreateActionRequest.icon:type_name -> codefoundry.v1.ActionIcon
-	5,  // 18: codefoundry.v1.CreateActionResponse.action:type_name -> codefoundry.v1.Action
-	0,  // 19: codefoundry.v1.UpdateActionRequest.icon:type_name -> codefoundry.v1.ActionIcon
-	5,  // 20: codefoundry.v1.UpdateActionResponse.action:type_name -> codefoundry.v1.Action
-	1,  // 21: codefoundry.v1.RunActionRequest.mode:type_name -> codefoundry.v1.ActionRunMode
-	6,  // 22: codefoundry.v1.RunActionResponse.run:type_name -> codefoundry.v1.ActionRun
-	6,  // 23: codefoundry.v1.GetActionRunResponse.run:type_name -> codefoundry.v1.ActionRun
-	6,  // 24: codefoundry.v1.WaitActionRunResponse.run:type_name -> codefoundry.v1.ActionRun
-	6,  // 25: codefoundry.v1.StopActionRunResponse.run:type_name -> codefoundry.v1.ActionRun
-	27, // 26: codefoundry.v1.ActionEvent.snapshot:type_name -> codefoundry.v1.ActionSnapshot
-	5,  // 27: codefoundry.v1.ActionEvent.updated:type_name -> codefoundry.v1.Action
-	6,  // 28: codefoundry.v1.ActionEvent.run_updated:type_name -> codefoundry.v1.ActionRun
-	28, // 29: codefoundry.v1.ActionEvent.run_finished:type_name -> codefoundry.v1.ActionRunFinished
-	5,  // 30: codefoundry.v1.ActionSnapshot.actions:type_name -> codefoundry.v1.Action
-	6,  // 31: codefoundry.v1.ActionSnapshot.runs:type_name -> codefoundry.v1.ActionRun
-	1,  // 32: codefoundry.v1.ActionRunFinished.mode:type_name -> codefoundry.v1.ActionRunMode
-	3,  // 33: codefoundry.v1.ActionRunFinished.trigger:type_name -> codefoundry.v1.ActionRunTrigger
-	7,  // 34: codefoundry.v1.ActionService.List:input_type -> codefoundry.v1.ListActionsRequest
-	12, // 35: codefoundry.v1.ActionService.Create:input_type -> codefoundry.v1.CreateActionRequest
-	14, // 36: codefoundry.v1.ActionService.Update:input_type -> codefoundry.v1.UpdateActionRequest
-	16, // 37: codefoundry.v1.ActionService.Delete:input_type -> codefoundry.v1.DeleteActionRequest
-	18, // 38: codefoundry.v1.ActionService.Run:input_type -> codefoundry.v1.RunActionRequest
-	20, // 39: codefoundry.v1.ActionService.GetRun:input_type -> codefoundry.v1.GetActionRunRequest
-	22, // 40: codefoundry.v1.ActionService.WaitRun:input_type -> codefoundry.v1.WaitActionRunRequest
-	24, // 41: codefoundry.v1.ActionService.StopRun:input_type -> codefoundry.v1.StopActionRunRequest
-	10, // 42: codefoundry.v1.ActionService.LastRun:input_type -> codefoundry.v1.LastActionRunRequest
-	8,  // 43: codefoundry.v1.ActionService.List:output_type -> codefoundry.v1.ListActionsResponse
-	13, // 44: codefoundry.v1.ActionService.Create:output_type -> codefoundry.v1.CreateActionResponse
-	15, // 45: codefoundry.v1.ActionService.Update:output_type -> codefoundry.v1.UpdateActionResponse
-	17, // 46: codefoundry.v1.ActionService.Delete:output_type -> codefoundry.v1.DeleteActionResponse
-	19, // 47: codefoundry.v1.ActionService.Run:output_type -> codefoundry.v1.RunActionResponse
-	21, // 48: codefoundry.v1.ActionService.GetRun:output_type -> codefoundry.v1.GetActionRunResponse
-	23, // 49: codefoundry.v1.ActionService.WaitRun:output_type -> codefoundry.v1.WaitActionRunResponse
-	25, // 50: codefoundry.v1.ActionService.StopRun:output_type -> codefoundry.v1.StopActionRunResponse
-	11, // 51: codefoundry.v1.ActionService.LastRun:output_type -> codefoundry.v1.LastActionRunResponse
-	43, // [43:52] is the sub-list for method output_type
-	34, // [34:43] is the sub-list for method input_type
-	34, // [34:34] is the sub-list for extension type_name
-	34, // [34:34] is the sub-list for extension extendee
-	0,  // [0:34] is the sub-list for field type_name
+	1,  // 8: codefoundry.v1.ActionRunRecord.mode:type_name -> codefoundry.v1.ActionRunMode
+	3,  // 9: codefoundry.v1.ActionRunRecord.trigger:type_name -> codefoundry.v1.ActionRunTrigger
+	15, // 10: codefoundry.v1.ActionRunRecord.started_at:type_name -> google.protobuf.Timestamp
+	4,  // 11: codefoundry.v1.LastActionRunResponse.source:type_name -> codefoundry.v1.ActionPickSource
+	5,  // 12: codefoundry.v1.LastActionRunResponse.action:type_name -> codefoundry.v1.Action
+	7,  // 13: codefoundry.v1.LastActionRunResponse.last:type_name -> codefoundry.v1.ActionRunRecord
+	6,  // 14: codefoundry.v1.GetActionRunResponse.run:type_name -> codefoundry.v1.ActionRun
+	13, // 15: codefoundry.v1.ActionEvent.snapshot:type_name -> codefoundry.v1.ActionSnapshot
+	5,  // 16: codefoundry.v1.ActionEvent.updated:type_name -> codefoundry.v1.Action
+	6,  // 17: codefoundry.v1.ActionEvent.run_updated:type_name -> codefoundry.v1.ActionRun
+	14, // 18: codefoundry.v1.ActionEvent.run_finished:type_name -> codefoundry.v1.ActionRunFinished
+	5,  // 19: codefoundry.v1.ActionSnapshot.actions:type_name -> codefoundry.v1.Action
+	6,  // 20: codefoundry.v1.ActionSnapshot.runs:type_name -> codefoundry.v1.ActionRun
+	1,  // 21: codefoundry.v1.ActionRunFinished.mode:type_name -> codefoundry.v1.ActionRunMode
+	3,  // 22: codefoundry.v1.ActionRunFinished.trigger:type_name -> codefoundry.v1.ActionRunTrigger
+	10, // 23: codefoundry.v1.ActionService.GetRun:input_type -> codefoundry.v1.GetActionRunRequest
+	8,  // 24: codefoundry.v1.ActionService.LastRun:input_type -> codefoundry.v1.LastActionRunRequest
+	11, // 25: codefoundry.v1.ActionService.GetRun:output_type -> codefoundry.v1.GetActionRunResponse
+	9,  // 26: codefoundry.v1.ActionService.LastRun:output_type -> codefoundry.v1.LastActionRunResponse
+	25, // [25:27] is the sub-list for method output_type
+	23, // [23:25] is the sub-list for method input_type
+	23, // [23:23] is the sub-list for extension type_name
+	23, // [23:23] is the sub-list for extension extendee
+	0,  // [0:23] is the sub-list for field type_name
 }
 
 func init() { file_codefoundry_v1_action_proto_init() }
@@ -2275,8 +1411,7 @@ func file_codefoundry_v1_action_proto_init() {
 	if File_codefoundry_v1_action_proto != nil {
 		return
 	}
-	file_codefoundry_v1_action_proto_msgTypes[9].OneofWrappers = []any{}
-	file_codefoundry_v1_action_proto_msgTypes[21].OneofWrappers = []any{
+	file_codefoundry_v1_action_proto_msgTypes[7].OneofWrappers = []any{
 		(*ActionEvent_Snapshot)(nil),
 		(*ActionEvent_Updated)(nil),
 		(*ActionEvent_RemovedId)(nil),
@@ -2290,7 +1425,7 @@ func file_codefoundry_v1_action_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_codefoundry_v1_action_proto_rawDesc), len(file_codefoundry_v1_action_proto_rawDesc)),
 			NumEnums:      5,
-			NumMessages:   24,
+			NumMessages:   10,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -96,7 +96,7 @@ func TestPluginSurfaceCommands(t *testing.T) {
 
 func TestPullRequestChecks(t *testing.T) {
 	at := time.Date(2026, 10, 18, 9, 0, 0, 0, time.UTC)
-	b := &commandtest.PullRequestChecks{Res: &v1.GetPullRequestResponse{
+	b := &commandtest.PullRequestChecks{Res: &command.GetPullRequestResult{
 		PullRequest: &v1.PullRequest{Url: "https://github.com/o/r/pull/7", HeadSha: "abc"},
 		Checks: []*v1.CheckRun{
 			{Id: "CR_2", CheckRunId: 2, WorkflowRunId: 1, Name: "test", Workflow: "CI", Status: v1.CheckStatus_CHECK_STATUS_COMPLETED, Conclusion: v1.CheckConclusion_CHECK_CONCLUSION_FAILURE,
@@ -130,13 +130,13 @@ func TestPullRequestChecks(t *testing.T) {
 		args    map[string]string
 		uctx    command.Context
 		wantErr string
-		wantReq *v1.GetPullRequestRequest
+		wantReq commandtest.GetPullRequest
 	}{
-		{"explicit", map[string]string{"repo": "O/R", "number": "7"}, command.Context{}, "", &v1.GetPullRequestRequest{RepoSlug: "o/r", Number: 7}},
-		{"thread", nil, command.Context{ActiveThreadID: "s-1"}, "", &v1.GetPullRequestRequest{RepoSlug: "o/r", Number: 7}},
-		{"thread without one", nil, command.Context{ActiveThreadID: "s-2"}, "has no pull request", nil},
-		{"nothing", nil, command.Context{}, "name a pull request", nil},
-		{"slug only", map[string]string{"repo": "o/r"}, command.Context{}, "positive pull request number", nil},
+		{"explicit", map[string]string{"repo": "O/R", "number": "7"}, command.Context{}, "", commandtest.GetPullRequest{RepoSlug: "o/r", Number: 7}},
+		{"thread", nil, command.Context{ActiveThreadID: "s-1"}, "", commandtest.GetPullRequest{RepoSlug: "o/r", Number: 7}},
+		{"thread without one", nil, command.Context{ActiveThreadID: "s-2"}, "has no pull request", commandtest.GetPullRequest{}},
+		{"nothing", nil, command.Context{}, "name a pull request", commandtest.GetPullRequest{}},
+		{"slug only", map[string]string{"repo": "o/r"}, command.Context{}, "positive pull request number", commandtest.GetPullRequest{}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -208,7 +208,7 @@ func TestPullRequestChecksText(t *testing.T) {
 			if justOpened {
 				pr.UpdatedAt = timestamppb.Now()
 			}
-			b := &commandtest.PullRequestChecks{Res: &v1.GetPullRequestResponse{PullRequest: pr, Checks: tt.listed}}
+			b := &commandtest.PullRequestChecks{Res: &command.GetPullRequestResult{PullRequest: pr, Checks: tt.listed}}
 			reg := newRegistry()
 			if err := command.RegisterPullRequestChecks(reg); err != nil {
 				t.Fatal(err)

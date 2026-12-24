@@ -19,16 +19,16 @@ func TestProjectFilesInclude(t *testing.T) {
 		c       command.Context
 		args    map[string]string
 		wantErr error
-		wantReq *v1.SetIncludeIgnoredRequest
+		wantReq commandtest.SetIncludeIgnored
 		wantMsg string
 	}{
 		{name: "patterns", args: map[string]string{"project": "repo", "patterns": " .env* , docs/scratch/,, "},
-			wantReq: &v1.SetIncludeIgnoredRequest{Id: "p1", Patterns: []string{".env*", "docs/scratch/"}},
+			wantReq: commandtest.SetIncludeIgnored{ID: "p1", Patterns: []string{".env*", "docs/scratch/"}},
 			wantMsg: "includes ignored files matching .env*, docs/scratch/"},
 		{name: "an empty text clears", c: command.Context{ActiveProjectID: "p1"}, args: map[string]string{"patterns": ""},
-			wantReq: &v1.SetIncludeIgnoredRequest{Id: "p1"}, wantMsg: "no ignored files of its own"},
+			wantReq: commandtest.SetIncludeIgnored{ID: "p1"}, wantMsg: "no ignored files of its own"},
 		{name: "none is a pattern", args: map[string]string{"project": "repo", "patterns": "none"},
-			wantReq: &v1.SetIncludeIgnoredRequest{Id: "p1", Patterns: []string{"none"}}, wantMsg: "includes ignored files matching none"},
+			wantReq: commandtest.SetIncludeIgnored{ID: "p1", Patterns: []string{"none"}}, wantMsg: "includes ignored files matching none"},
 		{name: "no patterns arg", args: map[string]string{"project": "repo"}, wantErr: command.ErrInvalidArgs},
 	}
 	for _, tt := range tests {
@@ -42,7 +42,7 @@ func TestProjectFilesInclude(t *testing.T) {
 			if !errors.Is(err, tt.wantErr) {
 				t.Fatalf("err = %v, want %v", err, tt.wantErr)
 			}
-			if tt.wantReq == nil {
+			if tt.wantErr != nil {
 				return
 			}
 			reqs := b.Requests()

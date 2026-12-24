@@ -102,13 +102,13 @@ func testFrontendPRActions(t *testing.T, backend bool) {
 	if len(got) != 11 {
 		t.Fatal(got)
 	}
-	if box := got[0].(*v1.SetPullRequestCheckboxRequest); box.Index != 0 || !box.Checked || box.Text != "task" || box.RepoSlug != "org/repo" || box.Number != 7 {
+	if box := got[0].(command.SetPullRequestCheckboxParams); box.Index != 0 || !box.Checked || box.Text != "task" || box.RepoSlug != "org/repo" || box.Number != 7 {
 		t.Fatal(box)
 	}
-	if box := got[2].(*v1.SetPullRequestCheckboxRequest); box.Index != 2 || box.Text != "" {
+	if box := got[2].(command.SetPullRequestCheckboxParams); box.Index != 2 || box.Text != "" {
 		t.Fatal(box)
 	}
-	if got[3].(*v1.SetReviewRequestRequest).Requested || got[4].(*v1.SubmitPullRequestReviewRequest).Body != "please check" || got[4].(*v1.SubmitPullRequestReviewRequest).ExpectedHeadSha != strings.Repeat("a", 40) || got[5].(*v1.AddPullRequestCommentRequest).Body != "@local-file" || !got[10].(*v1.GetPullRequestDetailRequest).Refresh {
+	if got[3].(command.SetReviewRequestParams).Requested || got[4].(command.SubmitPullRequestReviewParams).Body != "please check" || got[4].(command.SubmitPullRequestReviewParams).ExpectedHeadSHA != strings.Repeat("a", 40) || got[5].(commandtest.AddPullRequestComment).Body != "@local-file" || !got[10].(*v1.GetPullRequestDetailRequest).Refresh {
 		t.Fatal(got)
 	}
 }
@@ -137,7 +137,7 @@ func TestPageReviewBodyBudget(t *testing.T) {
 		call(req, false, tc.command, tc.args, plugin.ErrInvalidArgument)
 	}
 	got := gh.Requests()
-	if len(got) != 2 || got[0].(*v1.SubmitPullRequestReviewRequest).Body != emoji || got[1].(*v1.AddPullRequestCommentRequest).Body != escaped {
+	if len(got) != 2 || got[0].(command.SubmitPullRequestReviewParams).Body != emoji || got[1].(commandtest.AddPullRequestComment).Body != escaped {
 		t.Fatal("unexpected review or comment submission")
 	}
 }
@@ -177,7 +177,7 @@ func TestFrontendConfirmation(t *testing.T) {
 	if len(got) != 2 {
 		t.Fatalf("expected one detail and one merge, got %v", got)
 	}
-	if m := got[1].(*v1.MergePullRequestRequest); !m.DeleteBranch || m.ExpectedHeadSha != strings.Repeat("abcd", 10) || m.Number != 7 {
+	if m := got[1].(command.MergePullRequestParams); !m.DeleteBranch || m.ExpectedHeadSHA != strings.Repeat("abcd", 10) || m.Number != 7 {
 		t.Fatal(m)
 	}
 	// Decline consumes only its own question. An expired or failed
@@ -214,7 +214,7 @@ func TestPageLifecycleResults(t *testing.T) {
 	e, gh, _ := actionEnv(t)
 	req, _, _, call := e.frontendCalls()
 	req.Interactive = true
-	gh.Merge = &v1.MergePullRequestResponse{Message: "Accepted, still open", Sha: "private"}
+	gh.Merge = &command.MergePullRequestResult{Message: "Accepted, still open", SHA: "private"}
 	const target = `{"repo":"owner/repo","number":7}`
 	const merge = `{"repo":"owner/repo","number":7,"method":"merge","headSha":"abcdabcdabcdabcdabcdabcdabcdabcdabcdabcd"}`
 	for _, tc := range []struct{ name, args, want string }{

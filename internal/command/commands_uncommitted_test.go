@@ -44,8 +44,8 @@ func TestRemovalsAskBeforeDeletingUncommittedWork(t *testing.T) {
 			setup: func(t *testing.T) (*command.Registry, func() []string) {
 				p := &commandtest.Project{
 					Projects: []*v1.Project{{Id: "r1", Name: "app", Path: "/src/app", Git: true, Worktrees: []*v1.Worktree{{Path: "/src/app"}, {Path: "/wt/app-fix", Branch: "cf/fix"}}}},
-					OnRemoveWorktree: func(r *v1.RemoveWorktreeRequest) error {
-						if r.GetForce() {
+					OnRemoveWorktree: func(r command.RemoveWorktreeParams) error {
+						if r.Force {
 							return nil
 						}
 						return uncommittedErr(&v1.Worktree{ProjectId: "r1", Path: "/wt/app-fix", Branch: "cf/fix", Status: &v1.GitStatus{Dirty: true, Modified: 2, Untracked: 1}})
@@ -58,8 +58,8 @@ func TestRemovalsAskBeforeDeletingUncommittedWork(t *testing.T) {
 				return reg, func() []string {
 					var calls []string
 					for _, m := range p.Requests() {
-						if r, ok := m.(*v1.RemoveWorktreeRequest); ok {
-							calls = append(calls, "remove force="+map[bool]string{true: "true", false: "false"}[r.GetForce()])
+						if r, ok := m.(command.RemoveWorktreeParams); ok {
+							calls = append(calls, "remove force="+map[bool]string{true: "true", false: "false"}[r.Force])
 						}
 					}
 					return calls
@@ -110,7 +110,7 @@ func TestRemovalsAskBeforeDeletingUncommittedWork(t *testing.T) {
 func TestRemovalOtherRefusalStaysAnError(t *testing.T) {
 	p := &commandtest.Project{
 		Projects: []*v1.Project{{Id: "r1", Name: "app", Path: "/src/app", Git: true, Worktrees: []*v1.Worktree{{Path: "/src/app"}, {Path: "/wt/x"}}}},
-		OnRemoveWorktree: func(*v1.RemoveWorktreeRequest) error {
+		OnRemoveWorktree: func(command.RemoveWorktreeParams) error {
 			return connect.NewError(connect.CodeFailedPrecondition, errors.New("worktree is locked"))
 		},
 	}

@@ -7,6 +7,7 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/store/gh"
 )
 
@@ -20,27 +21,27 @@ var reviewEvents = map[v1.PullRequestReviewEvent]gh.ReviewEvent{
 }
 
 // SubmitPullRequestReview submits a review as the viewer.
-func (h *Gh) SubmitPullRequestReview(ctx context.Context, req *connect.Request[v1.SubmitPullRequestReviewRequest]) (*connect.Response[v1.SubmitPullRequestReviewResponse], error) {
-	event, ok := reviewEvents[req.Msg.GetEvent()]
+func (h *Gh) SubmitPullRequestReview(ctx context.Context, p command.SubmitPullRequestReviewParams) (*command.SubmitPullRequestReviewResult, error) {
+	event, ok := reviewEvents[p.Event]
 	if !ok {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("event is required: approve, request changes, or comment"))
 	}
-	r, err := h.store.SubmitPullRequestReview(ctx, req.Msg.GetRepoSlug(), int(req.Msg.GetNumber()),
-		gh.ReviewSubmission{Event: event, Body: req.Msg.GetBody(), ExpectedHeadSHA: req.Msg.GetExpectedHeadSha()})
+	r, err := h.store.SubmitPullRequestReview(ctx, p.RepoSlug, p.Number,
+		gh.ReviewSubmission{Event: event, Body: p.Body, ExpectedHeadSHA: p.ExpectedHeadSHA})
 	if err != nil {
 		return nil, ghError(err)
 	}
-	return connect.NewResponse(&v1.SubmitPullRequestReviewResponse{
-		Id: r.ID, Url: r.URL, State: reviewStateOf(r.State), Author: r.Author, SubmittedAt: timestamp(r.SubmittedAt),
-		CommitSha: r.CommitSHA,
-	}), nil
+	return &command.SubmitPullRequestReviewResult{
+		ID: r.ID, URL: r.URL, State: reviewStateOf(r.State), Author: r.Author, SubmittedAt: r.SubmittedAt,
+		CommitSHA: r.CommitSHA,
+	}, nil
 }
 
 // AddPullRequestComment posts a comment on a pull request's conversation.
-func (h *Gh) AddPullRequestComment(ctx context.Context, req *connect.Request[v1.AddPullRequestCommentRequest]) (*connect.Response[v1.AddPullRequestCommentResponse], error) {
-	c, err := h.store.AddPullRequestComment(ctx, req.Msg.GetRepoSlug(), int(req.Msg.GetNumber()), req.Msg.GetBody())
+func (h *Gh) AddPullRequestComment(ctx context.Context, repoSlug string, number int, body string) (*command.AddPullRequestCommentResult, error) {
+	c, err := h.store.AddPullRequestComment(ctx, repoSlug, number, body)
 	if err != nil {
 		return nil, ghError(err)
 	}
-	return connect.NewResponse(&v1.AddPullRequestCommentResponse{Id: c.ID, Url: c.URL, CreatedAt: timestamp(c.CreatedAt)}), nil
+	return &command.AddPullRequestCommentResult{ID: c.ID, URL: c.URL, CreatedAt: c.CreatedAt}, nil
 }

@@ -20,7 +20,6 @@ import {
   CheckStatusSchema,
   type GhService,
   PullRequestMergeMethod,
-  PullRequestReviewEvent,
   PullRequestState,
   ReviewerKind,
 } from "../../src/gen/codefoundry/v1/gh_pb";
@@ -364,25 +363,8 @@ export const ghService: AreaService<typeof GhService> = (world) => {
     getRepoActivity: (req) => prDetailCall(() => gh.getRepoActivity(req.repoSlug)),
     getBranchPullRequests: (req) => prDetailCall(() => gh.getBranchPullRequests(req.repoSlug, req.headRef)),
     getBranchesPullRequests: (req) => prDetailCall(() => gh.getBranchesPullRequests(req.branches)),
-    getPullRequest: (req) => prDetailCall(() => d().pullRequest(req.repoSlug, req.number)),
     getPullRequestDetail: (req) => d().delayed(() => prDetailCall(() => ({ detail: d().get(req.repoSlug, req.number, req.refresh) }))),
     listReviewerCandidates: (req) => prDetailCall(() => d().listCandidates(req.repoSlug, req.number, req.query)),
-    setReviewRequest: (req) => prDetailCall(() => ({ requested: d().setReviewRequest(req.repoSlug, req.number, req.login, req.kind, req.requested) })),
-    revertPullRequest: (req) => prDetailCall(() => d().revert(req.repoSlug, req.number)),
-    // The API checks the method and the event before the store (internal/api gh_detail.go, gh_review.go).
-    mergePullRequest: (req) => {
-      if (!PullRequestMergeMethod[req.method] || req.method === PullRequestMergeMethod.UNSPECIFIED) throw new ConnectError("method is required: merge, squash, or rebase", Code.InvalidArgument);
-      return prDetailCall(() => d().merge(req.repoSlug, req.number, req.method, req.deleteBranch, req.expectedHeadSha));
-    },
-    submitPullRequestReview: (req) => {
-      if (!PullRequestReviewEvent[req.event] || req.event === PullRequestReviewEvent.UNSPECIFIED) throw new ConnectError("event is required: approve, request changes, or comment", Code.InvalidArgument);
-      return prDetailCall(() => d().submitReview(req.repoSlug, req.number, req.event, req.body, req.expectedHeadSha));
-    },
-    addPullRequestComment: (req) => prDetailCall(() => d().postComment(req.repoSlug, req.number, req.body)),
-    setPullRequestDraft: (req) => prDetailCall(() => d().setDraft(req.repoSlug, req.number, req.draft)),
-    setPullRequestClosed: (req) => prDetailCall(() => d().setClosed(req.repoSlug, req.number, req.closed)),
-    setPullRequestCheckbox: (req) => prDetailCall(() => d().setCheckbox(req.repoSlug, req.number, req.index, req.text, req.checked)),
-    setPullRequestAutoMerge: (req) => prDetailCall(() => d().setAutoMerge(req.repoSlug, req.number, req.enabled, req.enabled ? req.method : 0, req.enabled ? req.expectedHeadSha : "")),
     getPullRequestDiff: (req) => gh.prDiffs.diff(req.repoSlug, req.number, req.refresh),
     getPullRequestFile: (req) => gh.prDiffs.file(req.repoSlug, req.ref, req.path),
   };

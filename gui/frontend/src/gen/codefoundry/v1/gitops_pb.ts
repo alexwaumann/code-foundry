@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file codefoundry/v1/gitops.proto.
  */
 export const file_codefoundry_v1_gitops: GenFile = /*@__PURE__*/
-  fileDesc("Chtjb2RlZm91bmRyeS92MS9naXRvcHMucHJvdG8SDmNvZGVmb3VuZHJ5LnYxIoQDCgVHaXRPcBIKCgJpZBgBIAEoCRInCgRraW5kGAIgASgOMhkuY29kZWZvdW5kcnkudjEuR2l0T3BLaW5kEikKBXN0YXRlGAMgASgOMhouY29kZWZvdW5kcnkudjEuR2l0T3BTdGF0ZRINCgV0aXRsZRgEIAEoCRIVCg13b3JrdHJlZV9wYXRoGAUgASgJEhIKCnByb2plY3RfaWQYBiABKAkSDgoGYnJhbmNoGAcgASgJEi0KCXF1ZXVlZF9hdBgIIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKc3RhcnRlZF9hdBgJIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLwoLZmluaXNoZWRfYXQYCiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhMKC2R1cmF0aW9uX21zGAsgASgDEg8KB3N1bW1hcnkYDCABKAkSDgoGb3V0cHV0GA0gASgJEgsKA3VybBgOIAEoCSJICg9HaXRGZXRjaFJlcXVlc3QSFQoNd29ya3RyZWVfcGF0aBgBIAEoCRIOCgZyZW1vdGUYAiABKAkSDgoGYnJhbmNoGAMgASgJIjUKEEdpdEZldGNoUmVzcG9uc2USIQoCb3AYASABKAsyFS5jb2RlZm91bmRyeS52MS5HaXRPcCI3Cg5HaXRQdWxsUmVxdWVzdBIVCg13b3JrdHJlZV9wYXRoGAEgASgJEg4KBnJlYmFzZRgCIAEoCCI0Cg9HaXRQdWxsUmVzcG9uc2USIQoCb3AYASABKAsyFS5jb2RlZm91bmRyeS52MS5HaXRPcCJBCg5HaXRQdXNoUmVxdWVzdBIVCg13b3JrdHJlZV9wYXRoGAEgASgJEhgKEGZvcmNlX3dpdGhfbGVhc2UYAiABKAgiNAoPR2l0UHVzaFJlc3BvbnNlEiEKAm9wGAEgASgLMhUuY29kZWZvdW5kcnkudjEuR2l0T3AiawoYQ3JlYXRlUHVsbFJlcXVlc3RSZXF1ZXN0EhUKDXdvcmt0cmVlX3BhdGgYASABKAkSDQoFdGl0bGUYAiABKAkSDAoEYm9keRgDIAEoCRINCgVkcmFmdBgEIAEoCBIMCgRiYXNlGAUgASgJIj4KGUNyZWF0ZVB1bGxSZXF1ZXN0UmVzcG9uc2USIQoCb3AYASABKAsyFS5jb2RlZm91bmRyeS52MS5HaXRPcCIvChZPcGVuUHVsbFJlcXVlc3RSZXF1ZXN0EhUKDXdvcmt0cmVlX3BhdGgYASABKAkiPAoXT3BlblB1bGxSZXF1ZXN0UmVzcG9uc2USIQoCb3AYASABKAsyFS5jb2RlZm91bmRyeS52MS5HaXRPcCJTChFPcGVuRWRpdG9yUmVxdWVzdBIVCg13b3JrdHJlZV9wYXRoGAEgASgJEgwKBGZpbGUYAiABKAkSDAoEbGluZRgDIAEoDRILCgNhcHAYBCABKAkiKAoVTGlzdEVkaXRvckFwcHNSZXF1ZXN0Eg8KB3JlZnJlc2gYASABKAgiQQoWTGlzdEVkaXRvckFwcHNSZXNwb25zZRInCgRhcHBzGAEgAygLMhkuY29kZWZvdW5kcnkudjEuRWRpdG9yQXBwIjoKCUVkaXRvckFwcBIMCgRuYW1lGAEgASgJEhEKCWJ1bmRsZV9pZBgCIAEoCRIMCgRwYXRoGAMgASgJIikKE0xpc3RBcHBJY29uc1JlcXVlc3QSEgoKYnVuZGxlX2lkcxgBIAMoCSI+ChRMaXN0QXBwSWNvbnNSZXNwb25zZRImCgVpY29ucxgBIAMoCzIXLmNvZGVmb3VuZHJ5LnYxLkFwcEljb24iKQoHQXBwSWNvbhIRCglidW5kbGVfaWQYASABKAkSCwoDcG5nGAIgASgMIjcKEk9wZW5FZGl0b3JSZXNwb25zZRIhCgJvcBgBIAEoCzIVLmNvZGVmb3VuZHJ5LnYxLkdpdE9wIjQKDVJldmVhbFJlcXVlc3QSFQoNd29ya3RyZWVfcGF0aBgBIAEoCRIMCgRmaWxlGAIgASgJIjMKDlJldmVhbFJlc3BvbnNlEiEKAm9wGAEgASgLMhUuY29kZWZvdW5kcnkudjEuR2l0T3AiHQoOT3BlblVybFJlcXVlc3QSCwoDdXJsGAEgASgJIjQKD09wZW5VcmxSZXNwb25zZRIhCgJvcBgBIAEoCzIVLmNvZGVmb3VuZHJ5LnYxLkdpdE9wIsgBCgtHaXRPcHNFdmVudBIyCghzbmFwc2hvdBgBIAEoCzIeLmNvZGVmb3VuZHJ5LnYxLkdpdE9wc1NuYXBzaG90SAASJwoGcXVldWVkGAIgASgLMhUuY29kZWZvdW5kcnkudjEuR2l0T3BIABIoCgdzdGFydGVkGAMgASgLMhUuY29kZWZvdW5kcnkudjEuR2l0T3BIABIpCghmaW5pc2hlZBgEIAEoCzIVLmNvZGVmb3VuZHJ5LnYxLkdpdE9wSABCBwoFZXZlbnQiNAoOR2l0T3BzU25hcHNob3QSIgoDb3BzGAEgAygLMhUuY29kZWZvdW5kcnkudjEuR2l0T3Aq7gEKCUdpdE9wS2luZBIbChdHSVRfT1BfS0lORF9VTlNQRUNJRklFRBAAEhUKEUdJVF9PUF9LSU5EX0ZFVENIEAESFAoQR0lUX09QX0tJTkRfUFVMTBACEhQKEEdJVF9PUF9LSU5EX1BVU0gQAxIZChVHSVRfT1BfS0lORF9QUl9DUkVBVEUQBBIXChNHSVRfT1BfS0lORF9QUl9PUEVOEAUSGwoXR0lUX09QX0tJTkRfT1BFTl9FRElUT1IQBhIWChJHSVRfT1BfS0lORF9SRVZFQUwQBxIYChRHSVRfT1BfS0lORF9PUEVOX1VSTBAIKpIBCgpHaXRPcFN0YXRlEhwKGEdJVF9PUF9TVEFURV9VTlNQRUNJRklFRBAAEhcKE0dJVF9PUF9TVEFURV9RVUVVRUQQARIYChRHSVRfT1BfU1RBVEVfUlVOTklORxACEhoKFkdJVF9PUF9TVEFURV9TVUNDRUVERUQQAxIXChNHSVRfT1BfU1RBVEVfRkFJTEVEEAQy9QYKDUdpdE9wc1NlcnZpY2USTAoFRmV0Y2gSHy5jb2RlZm91bmRyeS52MS5HaXRGZXRjaFJlcXVlc3QaIC5jb2RlZm91bmRyeS52MS5HaXRGZXRjaFJlc3BvbnNlIgASSQoEUHVsbBIeLmNvZGVmb3VuZHJ5LnYxLkdpdFB1bGxSZXF1ZXN0Gh8uY29kZWZvdW5kcnkudjEuR2l0UHVsbFJlc3BvbnNlIgASSQoEUHVzaBIeLmNvZGVmb3VuZHJ5LnYxLkdpdFB1c2hSZXF1ZXN0Gh8uY29kZWZvdW5kcnkudjEuR2l0UHVzaFJlc3BvbnNlIgASagoRQ3JlYXRlUHVsbFJlcXVlc3QSKC5jb2RlZm91bmRyeS52MS5DcmVhdGVQdWxsUmVxdWVzdFJlcXVlc3QaKS5jb2RlZm91bmRyeS52MS5DcmVhdGVQdWxsUmVxdWVzdFJlc3BvbnNlIgASZAoPT3BlblB1bGxSZXF1ZXN0EiYuY29kZWZvdW5kcnkudjEuT3BlblB1bGxSZXF1ZXN0UmVxdWVzdBonLmNvZGVmb3VuZHJ5LnYxLk9wZW5QdWxsUmVxdWVzdFJlc3BvbnNlIgASVQoKT3BlbkVkaXRvchIhLmNvZGVmb3VuZHJ5LnYxLk9wZW5FZGl0b3JSZXF1ZXN0GiIuY29kZWZvdW5kcnkudjEuT3BlbkVkaXRvclJlc3BvbnNlIgASYQoOTGlzdEVkaXRvckFwcHMSJS5jb2RlZm91bmRyeS52MS5MaXN0RWRpdG9yQXBwc1JlcXVlc3QaJi5jb2RlZm91bmRyeS52MS5MaXN0RWRpdG9yQXBwc1Jlc3BvbnNlIgASWwoMTGlzdEFwcEljb25zEiMuY29kZWZvdW5kcnkudjEuTGlzdEFwcEljb25zUmVxdWVzdBokLmNvZGVmb3VuZHJ5LnYxLkxpc3RBcHBJY29uc1Jlc3BvbnNlIgASSQoGUmV2ZWFsEh0uY29kZWZvdW5kcnkudjEuUmV2ZWFsUmVxdWVzdBoeLmNvZGVmb3VuZHJ5LnYxLlJldmVhbFJlc3BvbnNlIgASTAoHT3BlblVybBIeLmNvZGVmb3VuZHJ5LnYxLk9wZW5VcmxSZXF1ZXN0Gh8uY29kZWZvdW5kcnkudjEuT3BlblVybFJlc3BvbnNlIgBCwwEKEmNvbS5jb2RlZm91bmRyeS52MUILR2l0b3BzUHJvdG9QAVpHZ2l0aHViLmNvbS9hbGV4d2F1bWFubi9jb2RlLWZvdW5kcnkvZ2VuL2dvL2NvZGVmb3VuZHJ5L3YxO2NvZGVmb3VuZHJ5djGiAgNDWFiqAg5Db2RlZm91bmRyeS5WMcoCDkNvZGVmb3VuZHJ5XFYx4gIaQ29kZWZvdW5kcnlcVjFcR1BCTWV0YWRhdGHqAg9Db2RlZm91bmRyeTo6VjFiBnByb3RvMw", [file_google_protobuf_timestamp]);
+  fileDesc("Chtjb2RlZm91bmRyeS92MS9naXRvcHMucHJvdG8SDmNvZGVmb3VuZHJ5LnYxIoQDCgVHaXRPcBIKCgJpZBgBIAEoCRInCgRraW5kGAIgASgOMhkuY29kZWZvdW5kcnkudjEuR2l0T3BLaW5kEikKBXN0YXRlGAMgASgOMhouY29kZWZvdW5kcnkudjEuR2l0T3BTdGF0ZRINCgV0aXRsZRgEIAEoCRIVCg13b3JrdHJlZV9wYXRoGAUgASgJEhIKCnByb2plY3RfaWQYBiABKAkSDgoGYnJhbmNoGAcgASgJEi0KCXF1ZXVlZF9hdBgIIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKc3RhcnRlZF9hdBgJIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLwoLZmluaXNoZWRfYXQYCiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhMKC2R1cmF0aW9uX21zGAsgASgDEg8KB3N1bW1hcnkYDCABKAkSDgoGb3V0cHV0GA0gASgJEgsKA3VybBgOIAEoCSIoChVMaXN0RWRpdG9yQXBwc1JlcXVlc3QSDwoHcmVmcmVzaBgBIAEoCCJBChZMaXN0RWRpdG9yQXBwc1Jlc3BvbnNlEicKBGFwcHMYASADKAsyGS5jb2RlZm91bmRyeS52MS5FZGl0b3JBcHAiOgoJRWRpdG9yQXBwEgwKBG5hbWUYASABKAkSEQoJYnVuZGxlX2lkGAIgASgJEgwKBHBhdGgYAyABKAkiKQoTTGlzdEFwcEljb25zUmVxdWVzdBISCgpidW5kbGVfaWRzGAEgAygJIj4KFExpc3RBcHBJY29uc1Jlc3BvbnNlEiYKBWljb25zGAEgAygLMhcuY29kZWZvdW5kcnkudjEuQXBwSWNvbiIpCgdBcHBJY29uEhEKCWJ1bmRsZV9pZBgBIAEoCRILCgNwbmcYAiABKAwiyAEKC0dpdE9wc0V2ZW50EjIKCHNuYXBzaG90GAEgASgLMh4uY29kZWZvdW5kcnkudjEuR2l0T3BzU25hcHNob3RIABInCgZxdWV1ZWQYAiABKAsyFS5jb2RlZm91bmRyeS52MS5HaXRPcEgAEigKB3N0YXJ0ZWQYAyABKAsyFS5jb2RlZm91bmRyeS52MS5HaXRPcEgAEikKCGZpbmlzaGVkGAQgASgLMhUuY29kZWZvdW5kcnkudjEuR2l0T3BIAEIHCgVldmVudCI0Cg5HaXRPcHNTbmFwc2hvdBIiCgNvcHMYASADKAsyFS5jb2RlZm91bmRyeS52MS5HaXRPcCruAQoJR2l0T3BLaW5kEhsKF0dJVF9PUF9LSU5EX1VOU1BFQ0lGSUVEEAASFQoRR0lUX09QX0tJTkRfRkVUQ0gQARIUChBHSVRfT1BfS0lORF9QVUxMEAISFAoQR0lUX09QX0tJTkRfUFVTSBADEhkKFUdJVF9PUF9LSU5EX1BSX0NSRUFURRAEEhcKE0dJVF9PUF9LSU5EX1BSX09QRU4QBRIbChdHSVRfT1BfS0lORF9PUEVOX0VESVRPUhAGEhYKEkdJVF9PUF9LSU5EX1JFVkVBTBAHEhgKFEdJVF9PUF9LSU5EX09QRU5fVVJMEAgqkgEKCkdpdE9wU3RhdGUSHAoYR0lUX09QX1NUQVRFX1VOU1BFQ0lGSUVEEAASFwoTR0lUX09QX1NUQVRFX1FVRVVFRBABEhgKFEdJVF9PUF9TVEFURV9SVU5OSU5HEAISGgoWR0lUX09QX1NUQVRFX1NVQ0NFRURFRBADEhcKE0dJVF9PUF9TVEFURV9GQUlMRUQQBDLPAQoNR2l0T3BzU2VydmljZRJhCg5MaXN0RWRpdG9yQXBwcxIlLmNvZGVmb3VuZHJ5LnYxLkxpc3RFZGl0b3JBcHBzUmVxdWVzdBomLmNvZGVmb3VuZHJ5LnYxLkxpc3RFZGl0b3JBcHBzUmVzcG9uc2UiABJbCgxMaXN0QXBwSWNvbnMSIy5jb2RlZm91bmRyeS52MS5MaXN0QXBwSWNvbnNSZXF1ZXN0GiQuY29kZWZvdW5kcnkudjEuTGlzdEFwcEljb25zUmVzcG9uc2UiAELDAQoSY29tLmNvZGVmb3VuZHJ5LnYxQgtHaXRvcHNQcm90b1ABWkdnaXRodWIuY29tL2FsZXh3YXVtYW5uL2NvZGUtZm91bmRyeS9nZW4vZ28vY29kZWZvdW5kcnkvdjE7Y29kZWZvdW5kcnl2MaICA0NYWKoCDkNvZGVmb3VuZHJ5LlYxygIOQ29kZWZvdW5kcnlcVjHiAhpDb2RlZm91bmRyeVxWMVxHUEJNZXRhZGF0YeoCD0NvZGVmb3VuZHJ5OjpWMWIGcHJvdG8z", [file_google_protobuf_timestamp]);
 
 /**
  * GitOp is one operation and, once finished, its result.
@@ -117,273 +117,6 @@ export const GitOpSchema: GenMessage<GitOp> = /*@__PURE__*/
   messageDesc(file_codefoundry_v1_gitops, 0);
 
 /**
- * @generated from message codefoundry.v1.GitFetchRequest
- */
-export type GitFetchRequest = Message<"codefoundry.v1.GitFetchRequest"> & {
-  /**
-   * @generated from field: string worktree_path = 1;
-   */
-  worktreePath: string;
-
-  /**
-   * The remote to fetch (`git fetch --prune <remote>`). Empty: git's default (the
-   * branch's remote, else origin), with every configured refspec.
-   *
-   * @generated from field: string remote = 2;
-   */
-  remote: string;
-
-  /**
-   * With remote: fetch only this branch, into refs/remotes/<remote>/<branch>, even when
-   * the remote's configured refspec leaves it out (a single-branch clone). Fails when
-   * the remote has no such branch.
-   *
-   * @generated from field: string branch = 3;
-   */
-  branch: string;
-};
-
-/**
- * Describes the message codefoundry.v1.GitFetchRequest.
- * Use `create(GitFetchRequestSchema)` to create a new message.
- */
-export const GitFetchRequestSchema: GenMessage<GitFetchRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_gitops, 1);
-
-/**
- * @generated from message codefoundry.v1.GitFetchResponse
- */
-export type GitFetchResponse = Message<"codefoundry.v1.GitFetchResponse"> & {
-  /**
-   * @generated from field: codefoundry.v1.GitOp op = 1;
-   */
-  op?: GitOp | undefined;
-};
-
-/**
- * Describes the message codefoundry.v1.GitFetchResponse.
- * Use `create(GitFetchResponseSchema)` to create a new message.
- */
-export const GitFetchResponseSchema: GenMessage<GitFetchResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_gitops, 2);
-
-/**
- * @generated from message codefoundry.v1.GitPullRequest
- */
-export type GitPullRequest = Message<"codefoundry.v1.GitPullRequest"> & {
-  /**
-   * @generated from field: string worktree_path = 1;
-   */
-  worktreePath: string;
-
-  /**
-   * Rebase local commits onto the upstream instead of requiring a fast-forward.
-   *
-   * @generated from field: bool rebase = 2;
-   */
-  rebase: boolean;
-};
-
-/**
- * Describes the message codefoundry.v1.GitPullRequest.
- * Use `create(GitPullRequestSchema)` to create a new message.
- */
-export const GitPullRequestSchema: GenMessage<GitPullRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_gitops, 3);
-
-/**
- * @generated from message codefoundry.v1.GitPullResponse
- */
-export type GitPullResponse = Message<"codefoundry.v1.GitPullResponse"> & {
-  /**
-   * @generated from field: codefoundry.v1.GitOp op = 1;
-   */
-  op?: GitOp | undefined;
-};
-
-/**
- * Describes the message codefoundry.v1.GitPullResponse.
- * Use `create(GitPullResponseSchema)` to create a new message.
- */
-export const GitPullResponseSchema: GenMessage<GitPullResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_gitops, 4);
-
-/**
- * @generated from message codefoundry.v1.GitPushRequest
- */
-export type GitPushRequest = Message<"codefoundry.v1.GitPushRequest"> & {
-  /**
-   * @generated from field: string worktree_path = 1;
-   */
-  worktreePath: string;
-
-  /**
-   * `--force-with-lease`: overwrite the remote branch only if it is where we last saw it.
-   *
-   * @generated from field: bool force_with_lease = 2;
-   */
-  forceWithLease: boolean;
-};
-
-/**
- * Describes the message codefoundry.v1.GitPushRequest.
- * Use `create(GitPushRequestSchema)` to create a new message.
- */
-export const GitPushRequestSchema: GenMessage<GitPushRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_gitops, 5);
-
-/**
- * @generated from message codefoundry.v1.GitPushResponse
- */
-export type GitPushResponse = Message<"codefoundry.v1.GitPushResponse"> & {
-  /**
-   * @generated from field: codefoundry.v1.GitOp op = 1;
-   */
-  op?: GitOp | undefined;
-};
-
-/**
- * Describes the message codefoundry.v1.GitPushResponse.
- * Use `create(GitPushResponseSchema)` to create a new message.
- */
-export const GitPushResponseSchema: GenMessage<GitPushResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_gitops, 6);
-
-/**
- * @generated from message codefoundry.v1.CreatePullRequestRequest
- */
-export type CreatePullRequestRequest = Message<"codefoundry.v1.CreatePullRequestRequest"> & {
-  /**
-   * @generated from field: string worktree_path = 1;
-   */
-  worktreePath: string;
-
-  /**
-   * Default: the subject of the branch's last commit.
-   *
-   * @generated from field: string title = 2;
-   */
-  title: string;
-
-  /**
-   * @generated from field: string body = 3;
-   */
-  body: string;
-
-  /**
-   * @generated from field: bool draft = 4;
-   */
-  draft: boolean;
-
-  /**
-   * Base branch. Default: the repository's default branch on GitHub.
-   *
-   * @generated from field: string base = 5;
-   */
-  base: string;
-};
-
-/**
- * Describes the message codefoundry.v1.CreatePullRequestRequest.
- * Use `create(CreatePullRequestRequestSchema)` to create a new message.
- */
-export const CreatePullRequestRequestSchema: GenMessage<CreatePullRequestRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_gitops, 7);
-
-/**
- * @generated from message codefoundry.v1.CreatePullRequestResponse
- */
-export type CreatePullRequestResponse = Message<"codefoundry.v1.CreatePullRequestResponse"> & {
-  /**
-   * @generated from field: codefoundry.v1.GitOp op = 1;
-   */
-  op?: GitOp | undefined;
-};
-
-/**
- * Describes the message codefoundry.v1.CreatePullRequestResponse.
- * Use `create(CreatePullRequestResponseSchema)` to create a new message.
- */
-export const CreatePullRequestResponseSchema: GenMessage<CreatePullRequestResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_gitops, 8);
-
-/**
- * @generated from message codefoundry.v1.OpenPullRequestRequest
- */
-export type OpenPullRequestRequest = Message<"codefoundry.v1.OpenPullRequestRequest"> & {
-  /**
-   * @generated from field: string worktree_path = 1;
-   */
-  worktreePath: string;
-};
-
-/**
- * Describes the message codefoundry.v1.OpenPullRequestRequest.
- * Use `create(OpenPullRequestRequestSchema)` to create a new message.
- */
-export const OpenPullRequestRequestSchema: GenMessage<OpenPullRequestRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_gitops, 9);
-
-/**
- * @generated from message codefoundry.v1.OpenPullRequestResponse
- */
-export type OpenPullRequestResponse = Message<"codefoundry.v1.OpenPullRequestResponse"> & {
-  /**
-   * @generated from field: codefoundry.v1.GitOp op = 1;
-   */
-  op?: GitOp | undefined;
-};
-
-/**
- * Describes the message codefoundry.v1.OpenPullRequestResponse.
- * Use `create(OpenPullRequestResponseSchema)` to create a new message.
- */
-export const OpenPullRequestResponseSchema: GenMessage<OpenPullRequestResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_gitops, 10);
-
-/**
- * @generated from message codefoundry.v1.OpenEditorRequest
- */
-export type OpenEditorRequest = Message<"codefoundry.v1.OpenEditorRequest"> & {
-  /**
-   * @generated from field: string worktree_path = 1;
-   */
-  worktreePath: string;
-
-  /**
-   * Optional file to open instead of the folder: absolute, or relative to
-   * worktree_path. Must be under the home directory.
-   *
-   * @generated from field: string file = 2;
-   */
-  file: string;
-
-  /**
-   * 1-based line to open file at; 0 for none. VS Code, Cursor and Windsurf get
-   * `-g file:line`, Zed and Sublime Text `file:line`; other editors only the file.
-   *
-   * @generated from field: uint32 line = 3;
-   */
-  line: number;
-
-  /**
-   * The bundle id of an installed editor app (EditorApp.bundle_id) to open with
-   * (`open -b`) instead of the configured editor; line is then ignored. An id
-   * ListEditorApps does not list is INVALID_ARGUMENT.
-   *
-   * @generated from field: string app = 4;
-   */
-  app: string;
-};
-
-/**
- * Describes the message codefoundry.v1.OpenEditorRequest.
- * Use `create(OpenEditorRequestSchema)` to create a new message.
- */
-export const OpenEditorRequestSchema: GenMessage<OpenEditorRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_gitops, 11);
-
-/**
  * @generated from message codefoundry.v1.ListEditorAppsRequest
  */
 export type ListEditorAppsRequest = Message<"codefoundry.v1.ListEditorAppsRequest"> & {
@@ -400,7 +133,7 @@ export type ListEditorAppsRequest = Message<"codefoundry.v1.ListEditorAppsReques
  * Use `create(ListEditorAppsRequestSchema)` to create a new message.
  */
 export const ListEditorAppsRequestSchema: GenMessage<ListEditorAppsRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_gitops, 12);
+  messageDesc(file_codefoundry_v1_gitops, 1);
 
 /**
  * @generated from message codefoundry.v1.ListEditorAppsResponse
@@ -419,7 +152,7 @@ export type ListEditorAppsResponse = Message<"codefoundry.v1.ListEditorAppsRespo
  * Use `create(ListEditorAppsResponseSchema)` to create a new message.
  */
 export const ListEditorAppsResponseSchema: GenMessage<ListEditorAppsResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_gitops, 13);
+  messageDesc(file_codefoundry_v1_gitops, 2);
 
 /**
  * EditorApp is an editor installed as an app bundle.
@@ -435,7 +168,7 @@ export type EditorApp = Message<"codefoundry.v1.EditorApp"> & {
   name: string;
 
   /**
-   * CFBundleIdentifier: OpenEditorRequest.app.
+   * CFBundleIdentifier: what `worktree open editor --app` takes.
    *
    * @generated from field: string bundle_id = 2;
    */
@@ -454,7 +187,7 @@ export type EditorApp = Message<"codefoundry.v1.EditorApp"> & {
  * Use `create(EditorAppSchema)` to create a new message.
  */
 export const EditorAppSchema: GenMessage<EditorApp> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_gitops, 14);
+  messageDesc(file_codefoundry_v1_gitops, 3);
 
 /**
  * @generated from message codefoundry.v1.ListAppIconsRequest
@@ -473,7 +206,7 @@ export type ListAppIconsRequest = Message<"codefoundry.v1.ListAppIconsRequest"> 
  * Use `create(ListAppIconsRequestSchema)` to create a new message.
  */
 export const ListAppIconsRequestSchema: GenMessage<ListAppIconsRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_gitops, 15);
+  messageDesc(file_codefoundry_v1_gitops, 4);
 
 /**
  * @generated from message codefoundry.v1.ListAppIconsResponse
@@ -492,7 +225,7 @@ export type ListAppIconsResponse = Message<"codefoundry.v1.ListAppIconsResponse"
  * Use `create(ListAppIconsResponseSchema)` to create a new message.
  */
 export const ListAppIconsResponseSchema: GenMessage<ListAppIconsResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_gitops, 16);
+  messageDesc(file_codefoundry_v1_gitops, 5);
 
 /**
  * AppIcon is an installed app's icon.
@@ -518,102 +251,7 @@ export type AppIcon = Message<"codefoundry.v1.AppIcon"> & {
  * Use `create(AppIconSchema)` to create a new message.
  */
 export const AppIconSchema: GenMessage<AppIcon> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_gitops, 17);
-
-/**
- * @generated from message codefoundry.v1.OpenEditorResponse
- */
-export type OpenEditorResponse = Message<"codefoundry.v1.OpenEditorResponse"> & {
-  /**
-   * @generated from field: codefoundry.v1.GitOp op = 1;
-   */
-  op?: GitOp | undefined;
-};
-
-/**
- * Describes the message codefoundry.v1.OpenEditorResponse.
- * Use `create(OpenEditorResponseSchema)` to create a new message.
- */
-export const OpenEditorResponseSchema: GenMessage<OpenEditorResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_gitops, 18);
-
-/**
- * @generated from message codefoundry.v1.RevealRequest
- */
-export type RevealRequest = Message<"codefoundry.v1.RevealRequest"> & {
-  /**
-   * @generated from field: string worktree_path = 1;
-   */
-  worktreePath: string;
-
-  /**
-   * Optional file to reveal instead of the folder: absolute, or relative to
-   * worktree_path. Must be under the home directory.
-   *
-   * @generated from field: string file = 2;
-   */
-  file: string;
-};
-
-/**
- * Describes the message codefoundry.v1.RevealRequest.
- * Use `create(RevealRequestSchema)` to create a new message.
- */
-export const RevealRequestSchema: GenMessage<RevealRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_gitops, 19);
-
-/**
- * @generated from message codefoundry.v1.RevealResponse
- */
-export type RevealResponse = Message<"codefoundry.v1.RevealResponse"> & {
-  /**
-   * @generated from field: codefoundry.v1.GitOp op = 1;
-   */
-  op?: GitOp | undefined;
-};
-
-/**
- * Describes the message codefoundry.v1.RevealResponse.
- * Use `create(RevealResponseSchema)` to create a new message.
- */
-export const RevealResponseSchema: GenMessage<RevealResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_gitops, 20);
-
-/**
- * @generated from message codefoundry.v1.OpenUrlRequest
- */
-export type OpenUrlRequest = Message<"codefoundry.v1.OpenUrlRequest"> & {
-  /**
-   * http or https only.
-   *
-   * @generated from field: string url = 1;
-   */
-  url: string;
-};
-
-/**
- * Describes the message codefoundry.v1.OpenUrlRequest.
- * Use `create(OpenUrlRequestSchema)` to create a new message.
- */
-export const OpenUrlRequestSchema: GenMessage<OpenUrlRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_gitops, 21);
-
-/**
- * @generated from message codefoundry.v1.OpenUrlResponse
- */
-export type OpenUrlResponse = Message<"codefoundry.v1.OpenUrlResponse"> & {
-  /**
-   * @generated from field: codefoundry.v1.GitOp op = 1;
-   */
-  op?: GitOp | undefined;
-};
-
-/**
- * Describes the message codefoundry.v1.OpenUrlResponse.
- * Use `create(OpenUrlResponseSchema)` to create a new message.
- */
-export const OpenUrlResponseSchema: GenMessage<OpenUrlResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_gitops, 22);
+  messageDesc(file_codefoundry_v1_gitops, 6);
 
 /**
  * @generated from message codefoundry.v1.GitOpsEvent
@@ -663,7 +301,7 @@ export type GitOpsEvent = Message<"codefoundry.v1.GitOpsEvent"> & {
  * Use `create(GitOpsEventSchema)` to create a new message.
  */
 export const GitOpsEventSchema: GenMessage<GitOpsEvent> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_gitops, 23);
+  messageDesc(file_codefoundry_v1_gitops, 7);
 
 /**
  * @generated from message codefoundry.v1.GitOpsSnapshot
@@ -680,7 +318,7 @@ export type GitOpsSnapshot = Message<"codefoundry.v1.GitOpsSnapshot"> & {
  * Use `create(GitOpsSnapshotSchema)` to create a new message.
  */
 export const GitOpsSnapshotSchema: GenMessage<GitOpsSnapshot> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_gitops, 24);
+  messageDesc(file_codefoundry_v1_gitops, 8);
 
 /**
  * @generated from enum codefoundry.v1.GitOpKind
@@ -793,72 +431,6 @@ export const GitOpStateSchema: GenEnum<GitOpState> = /*@__PURE__*/
  */
 export const GitOpsService: GenService<{
   /**
-   * Fetch runs `git fetch --prune` in the worktree, optionally for one remote or one
-   * branch of it.
-   *
-   * @generated from rpc codefoundry.v1.GitOpsService.Fetch
-   */
-  fetch: {
-    methodKind: "unary";
-    input: typeof GitFetchRequestSchema;
-    output: typeof GitFetchResponseSchema;
-  },
-  /**
-   * Pull runs `git pull --ff-only` (or `--rebase`). A rebase that stops on conflicts is
-   * aborted, leaving the worktree as it was.
-   *
-   * @generated from rpc codefoundry.v1.GitOpsService.Pull
-   */
-  pull: {
-    methodKind: "unary";
-    input: typeof GitPullRequestSchema;
-    output: typeof GitPullResponseSchema;
-  },
-  /**
-   * Push pushes the current branch, setting `origin/<branch>` as upstream when the
-   * branch has none.
-   *
-   * @generated from rpc codefoundry.v1.GitOpsService.Push
-   */
-  push: {
-    methodKind: "unary";
-    input: typeof GitPushRequestSchema;
-    output: typeof GitPushResponseSchema;
-  },
-  /**
-   * CreatePullRequest pushes the branch to origin under its own name, whatever it tracks,
-   * and runs `gh pr create`. GitOp.url is the pull request. On the default or the base
-   * branch it fails before anything is pushed.
-   *
-   * @generated from rpc codefoundry.v1.GitOpsService.CreatePullRequest
-   */
-  createPullRequest: {
-    methodKind: "unary";
-    input: typeof CreatePullRequestRequestSchema;
-    output: typeof CreatePullRequestResponseSchema;
-  },
-  /**
-   * OpenPullRequest opens the current branch's pull request in the default browser.
-   *
-   * @generated from rpc codefoundry.v1.GitOpsService.OpenPullRequest
-   */
-  openPullRequest: {
-    methodKind: "unary";
-    input: typeof OpenPullRequestRequestSchema;
-    output: typeof OpenPullRequestResponseSchema;
-  },
-  /**
-   * OpenEditor opens the worktree in the configured editor, or with file one file of
-   * it (at line, for editors that take one); with app, in that installed editor app.
-   *
-   * @generated from rpc codefoundry.v1.GitOpsService.OpenEditor
-   */
-  openEditor: {
-    methodKind: "unary";
-    input: typeof OpenEditorRequestSchema;
-    output: typeof OpenEditorResponseSchema;
-  },
-  /**
    * ListEditorApps lists the known editors installed as app bundles (VS Code, Cursor,
    * Zed, JetBrains IDEs, Xcode, ...) under /Applications and ~/Applications: what an
    * "Open in" menu offers. Detected on first use and cached; a settings change or
@@ -884,26 +456,6 @@ export const GitOpsService: GenService<{
     methodKind: "unary";
     input: typeof ListAppIconsRequestSchema;
     output: typeof ListAppIconsResponseSchema;
-  },
-  /**
-   * Reveal shows the worktree (or file in it) in Finder (`open -R`).
-   *
-   * @generated from rpc codefoundry.v1.GitOpsService.Reveal
-   */
-  reveal: {
-    methodKind: "unary";
-    input: typeof RevealRequestSchema;
-    output: typeof RevealResponseSchema;
-  },
-  /**
-   * OpenUrl opens an http(s) URL in the default browser.
-   *
-   * @generated from rpc codefoundry.v1.GitOpsService.OpenUrl
-   */
-  openUrl: {
-    methodKind: "unary";
-    input: typeof OpenUrlRequestSchema;
-    output: typeof OpenUrlResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_codefoundry_v1_gitops, 0);

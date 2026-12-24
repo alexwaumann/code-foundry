@@ -114,7 +114,7 @@ func RegisterThreadList(r *Registry, d ThreadListDeps) error {
 				}
 				removed = res.Msg.GetRemoved()
 			}
-			projects, err := d.Project.List(ctx, connect.NewRequest(&v1.ListProjectsRequest{}))
+			projects, err := d.Project.List(ctx)
 			if err != nil {
 				return Result{}, err
 			}
@@ -122,7 +122,7 @@ func RegisterThreadList(r *Registry, d ThreadListDeps) error {
 			if err != nil {
 				return Result{}, err
 			}
-			rows := threadRows{list: list, caller: uctx.CallerThreadID, projects: projects.Msg.GetProjects(),
+			rows := threadRows{list: list, caller: uctx.CallerThreadID, projects: projects,
 				workspaces: rowWorkspaceNames(ctx, d.Workspace, list.Items), names: names}
 			return Result{Message: rows.format(removed, f, time.Now()), JSON: list}, nil
 		},

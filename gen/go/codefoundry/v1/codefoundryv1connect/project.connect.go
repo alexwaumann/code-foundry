@@ -38,29 +38,9 @@ const (
 	// ProjectServiceInspectFolderProcedure is the fully-qualified name of the ProjectService's
 	// InspectFolder RPC.
 	ProjectServiceInspectFolderProcedure = "/codefoundry.v1.ProjectService/InspectFolder"
-	// ProjectServiceUnregisterProcedure is the fully-qualified name of the ProjectService's Unregister
-	// RPC.
-	ProjectServiceUnregisterProcedure = "/codefoundry.v1.ProjectService/Unregister"
-	// ProjectServiceListProcedure is the fully-qualified name of the ProjectService's List RPC.
-	ProjectServiceListProcedure = "/codefoundry.v1.ProjectService/List"
-	// ProjectServiceGetProcedure is the fully-qualified name of the ProjectService's Get RPC.
-	ProjectServiceGetProcedure = "/codefoundry.v1.ProjectService/Get"
-	// ProjectServiceCreateWorktreeProcedure is the fully-qualified name of the ProjectService's
-	// CreateWorktree RPC.
-	ProjectServiceCreateWorktreeProcedure = "/codefoundry.v1.ProjectService/CreateWorktree"
-	// ProjectServiceRemoveWorktreeProcedure is the fully-qualified name of the ProjectService's
-	// RemoveWorktree RPC.
-	ProjectServiceRemoveWorktreeProcedure = "/codefoundry.v1.ProjectService/RemoveWorktree"
-	// ProjectServiceDeleteBranchProcedure is the fully-qualified name of the ProjectService's
-	// DeleteBranch RPC.
-	ProjectServiceDeleteBranchProcedure = "/codefoundry.v1.ProjectService/DeleteBranch"
 	// ProjectServiceCleanupWorktreesProcedure is the fully-qualified name of the ProjectService's
 	// CleanupWorktrees RPC.
 	ProjectServiceCleanupWorktreesProcedure = "/codefoundry.v1.ProjectService/CleanupWorktrees"
-	// ProjectServiceRefreshProcedure is the fully-qualified name of the ProjectService's Refresh RPC.
-	ProjectServiceRefreshProcedure = "/codefoundry.v1.ProjectService/Refresh"
-	// ProjectServiceWatchProcedure is the fully-qualified name of the ProjectService's Watch RPC.
-	ProjectServiceWatchProcedure = "/codefoundry.v1.ProjectService/Watch"
 	// ProjectServiceGetWorktreeDetailProcedure is the fully-qualified name of the ProjectService's
 	// GetWorktreeDetail RPC.
 	ProjectServiceGetWorktreeDetailProcedure = "/codefoundry.v1.ProjectService/GetWorktreeDetail"
@@ -78,13 +58,6 @@ const (
 	ProjectServiceGetCompareCommitProcedure = "/codefoundry.v1.ProjectService/GetCompareCommit"
 	// ProjectServiceListRefsProcedure is the fully-qualified name of the ProjectService's ListRefs RPC.
 	ProjectServiceListRefsProcedure = "/codefoundry.v1.ProjectService/ListRefs"
-	// ProjectServiceInitGitProcedure is the fully-qualified name of the ProjectService's InitGit RPC.
-	ProjectServiceInitGitProcedure = "/codefoundry.v1.ProjectService/InitGit"
-	// ProjectServiceRenameProcedure is the fully-qualified name of the ProjectService's Rename RPC.
-	ProjectServiceRenameProcedure = "/codefoundry.v1.ProjectService/Rename"
-	// ProjectServiceSetIncludeIgnoredProcedure is the fully-qualified name of the ProjectService's
-	// SetIncludeIgnored RPC.
-	ProjectServiceSetIncludeIgnoredProcedure = "/codefoundry.v1.ProjectService/SetIncludeIgnored"
 	// ProjectServiceSearchGitHubProcedure is the fully-qualified name of the ProjectService's
 	// SearchGitHub RPC.
 	ProjectServiceSearchGitHubProcedure = "/codefoundry.v1.ProjectService/SearchGitHub"
@@ -93,15 +66,9 @@ const (
 	ProjectServiceLookupGitHubProcedure = "/codefoundry.v1.ProjectService/LookupGitHub"
 	// ProjectServiceCloneProcedure is the fully-qualified name of the ProjectService's Clone RPC.
 	ProjectServiceCloneProcedure = "/codefoundry.v1.ProjectService/Clone"
-	// ProjectServiceCreateProcedure is the fully-qualified name of the ProjectService's Create RPC.
-	ProjectServiceCreateProcedure = "/codefoundry.v1.ProjectService/Create"
 	// ProjectServiceListPublishOwnersProcedure is the fully-qualified name of the ProjectService's
 	// ListPublishOwners RPC.
 	ProjectServiceListPublishOwnersProcedure = "/codefoundry.v1.ProjectService/ListPublishOwners"
-	// ProjectServicePublishProcedure is the fully-qualified name of the ProjectService's Publish RPC.
-	ProjectServicePublishProcedure = "/codefoundry.v1.ProjectService/Publish"
-	// ProjectServiceDeleteProcedure is the fully-qualified name of the ProjectService's Delete RPC.
-	ProjectServiceDeleteProcedure = "/codefoundry.v1.ProjectService/Delete"
 )
 
 // ProjectServiceClient is a client for the codefoundry.v1.ProjectService service.
@@ -117,21 +84,6 @@ type ProjectServiceClient interface {
 	// can be added as a rooted workspace instead (the project.add-workspace command).
 	// InvalidArgument for a path Register would refuse (outside home, not a directory).
 	InspectFolder(context.Context, *connect.Request[v1.InspectFolderRequest]) (*connect.Response[v1.InspectFolderResponse], error)
-	// Unregister forgets a project. Worktrees on disk are not touched.
-	Unregister(context.Context, *connect.Request[v1.UnregisterProjectRequest]) (*connect.Response[v1.UnregisterProjectResponse], error)
-	// List returns registered projects with their worktrees.
-	List(context.Context, *connect.Request[v1.ListProjectsRequest]) (*connect.Response[v1.ListProjectsResponse], error)
-	// Get returns one project.
-	Get(context.Context, *connect.Request[v1.GetProjectRequest]) (*connect.Response[v1.GetProjectResponse], error)
-	// CreateWorktree creates a worktree with a new or existing branch.
-	CreateWorktree(context.Context, *connect.Request[v1.CreateWorktreeRequest]) (*connect.Response[v1.CreateWorktreeResponse], error)
-	// RemoveWorktree removes a worktree (and optionally its branch). Without force it is
-	// refused while a live thread, a running terminal or a workspace holds it (the
-	// cleanup rule's non-git half).
-	RemoveWorktree(context.Context, *connect.Request[v1.RemoveWorktreeRequest]) (*connect.Response[v1.RemoveWorktreeResponse], error)
-	// DeleteBranch deletes a local branch no worktree has checked out (and optionally
-	// origin's), for a branch whose worktree is already gone.
-	DeleteBranch(context.Context, *connect.Request[v1.DeleteBranchRequest]) (*connect.Response[v1.DeleteBranchResponse], error)
 	// CleanupWorktrees removes worktrees whose work is already in the default branch:
 	// merged_clean (which includes "made by Code Foundry"), and no live thread, running
 	// terminal or workspace holds them. It
@@ -139,10 +91,6 @@ type ProjectServiceClient interface {
 	// before), re-evaluates, and removes with `git worktree remove` (never --force).
 	// Branches are never deleted. dry_run only evaluates the current snapshot.
 	CleanupWorktrees(context.Context, *connect.Request[v1.CleanupWorktreesRequest]) (*connect.Response[v1.CleanupWorktreesResponse], error)
-	// Refresh forces a status reconcile for a project (or all projects when id is empty).
-	Refresh(context.Context, *connect.Request[v1.RefreshProjectRequest]) (*connect.Response[v1.RefreshProjectResponse], error)
-	// Watch streams project and worktree changes.
-	Watch(context.Context, *connect.Request[v1.WatchProjectsRequest]) (*connect.ServerStreamForClient[v1.ProjectEvent], error)
 	// GetWorktreeDetail returns the files changed and commits on a worktree against its
 	// base (status.base_ref, else the local default branch). It computes on first call
 	// (or after 10 idle minutes) and serves the cached result otherwise. While a
@@ -178,25 +126,6 @@ type ProjectServiceClient interface {
 	// remote-tracking branches (origin/<name>), the branch names by recency, plus the
 	// default branch.
 	ListRefs(context.Context, *connect.Request[v1.ListRefsRequest]) (*connect.Response[v1.ListRefsResponse], error)
-	// InitGit turns a project without git into a git repository: `git init -b
-	// <init.defaultBranch, else main>`, an empty "Initial commit", then a refresh.
-	// FailedPrecondition when the project is already a git repository.
-	InitGit(context.Context, *connect.Request[v1.InitGitRequest]) (*connect.Response[v1.InitGitResponse], error)
-	// Rename sets a project's display name (registration names it after its folder).
-	// Nothing on disk changes: the folder, worktree paths and branches stay. The name is
-	// trimmed and NFC-normalised; InvalidArgument for an empty one, one over 100 bytes or
-	// with a control character or "/", "workspace" (the primary keyword) or another
-	// project's id; FailedPrecondition when another project has the name (any case), as
-	// project refs resolve a name only when exactly one project has it.
-	Rename(context.Context, *connect.Request[v1.RenameProjectRequest]) (*connect.Response[v1.RenameProjectResponse], error)
-	// SetIncludeIgnored replaces a project's include patterns: git-ignored files its file
-	// search (Go to File, @ completion, text search) lists too, on top of the
-	// files.include_ignored setting's (FilesystemService.SearchFiles, SearchText). Each pattern is trimmed and repeats are
-	// dropped; an empty list clears them. InvalidArgument for an empty pattern, one over 200
-	// bytes, with a control character or a comma, starting with "!", "#", "/" or "~/", with
-	// a ".", ".." or empty segment, more than four "**" segments or a malformed glob, or
-	// more than 100 patterns. NotFound for an unknown project. Publishes the project.
-	SetIncludeIgnored(context.Context, *connect.Request[v1.SetIncludeIgnoredRequest]) (*connect.Response[v1.SetIncludeIgnoredResponse], error)
 	// SearchGitHub searches github.com repositories with GitHub's search syntax and
 	// returns the first 20 matches, best match first. The Add Project dialog sends it on
 	// Enter, never per keystroke. InvalidArgument for an empty query.
@@ -211,28 +140,12 @@ type ProjectServiceClient interface {
 	// carry gh's last lines. Bounded at 15 minutes. Cancelling the stream kills the clone
 	// and removes what it wrote.
 	Clone(context.Context, *connect.Request[v1.CloneProjectRequest]) (*connect.ServerStreamForClient[v1.CloneProjectEvent], error)
-	// Create starts a new project at <config home>/projects/<name>: mkdir, `git init -b
-	// <init.defaultBranch, else main>`, an empty "Initial commit", then registers it.
-	// InvalidArgument for a name that is empty, starts with ".", or has anything but
-	// letters, digits, "-", "_" and "."; AlreadyExists when the folder exists.
-	Create(context.Context, *connect.Request[v1.CreateProjectRequest]) (*connect.Response[v1.CreateProjectResponse], error)
 	// ListPublishOwners lists where the viewer can publish a repository: their own
 	// account (public and private) and every organization they belong to that lets them
 	// create repositories (GitHub's viewerCanCreateRepositories), with the visibilities
 	// the organization lets members create when GitHub says (it tells only org owners).
 	// Cached for 10 minutes in memory and on disk; allow_stale serves an older list.
 	ListPublishOwners(context.Context, *connect.Request[v1.ListPublishOwnersRequest]) (*connect.Response[v1.ListPublishOwnersResponse], error)
-	// Publish creates <owner>/<name> on GitHub from a git project without an origin
-	// remote: `gh repo create <owner>/<name> --source <path> --remote origin --push
-	// --<visibility>`, then refreshes the project. FailedPrecondition when the project is
-	// not git or already has origin; a gh failure carries gh's last lines verbatim.
-	// Bounded at 5 minutes.
-	Publish(context.Context, *connect.Request[v1.PublishProjectRequest]) (*connect.Response[v1.PublishProjectResponse], error)
-	// Delete unregisters a project made by Create and removes its folder from disk. Only
-	// a project directly inside the projects directory can be deleted (FailedPrecondition
-	// otherwise); nothing on GitHub is touched. The Add Project dialog calls it when a
-	// new project is cancelled before it is kept or published.
-	Delete(context.Context, *connect.Request[v1.DeleteProjectRequest]) (*connect.Response[v1.DeleteProjectResponse], error)
 }
 
 // NewProjectServiceClient constructs a client for the codefoundry.v1.ProjectService service. By
@@ -258,58 +171,10 @@ func NewProjectServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(projectServiceMethods.ByName("InspectFolder")),
 			connect.WithClientOptions(opts...),
 		),
-		unregister: connect.NewClient[v1.UnregisterProjectRequest, v1.UnregisterProjectResponse](
-			httpClient,
-			baseURL+ProjectServiceUnregisterProcedure,
-			connect.WithSchema(projectServiceMethods.ByName("Unregister")),
-			connect.WithClientOptions(opts...),
-		),
-		list: connect.NewClient[v1.ListProjectsRequest, v1.ListProjectsResponse](
-			httpClient,
-			baseURL+ProjectServiceListProcedure,
-			connect.WithSchema(projectServiceMethods.ByName("List")),
-			connect.WithClientOptions(opts...),
-		),
-		get: connect.NewClient[v1.GetProjectRequest, v1.GetProjectResponse](
-			httpClient,
-			baseURL+ProjectServiceGetProcedure,
-			connect.WithSchema(projectServiceMethods.ByName("Get")),
-			connect.WithClientOptions(opts...),
-		),
-		createWorktree: connect.NewClient[v1.CreateWorktreeRequest, v1.CreateWorktreeResponse](
-			httpClient,
-			baseURL+ProjectServiceCreateWorktreeProcedure,
-			connect.WithSchema(projectServiceMethods.ByName("CreateWorktree")),
-			connect.WithClientOptions(opts...),
-		),
-		removeWorktree: connect.NewClient[v1.RemoveWorktreeRequest, v1.RemoveWorktreeResponse](
-			httpClient,
-			baseURL+ProjectServiceRemoveWorktreeProcedure,
-			connect.WithSchema(projectServiceMethods.ByName("RemoveWorktree")),
-			connect.WithClientOptions(opts...),
-		),
-		deleteBranch: connect.NewClient[v1.DeleteBranchRequest, v1.DeleteBranchResponse](
-			httpClient,
-			baseURL+ProjectServiceDeleteBranchProcedure,
-			connect.WithSchema(projectServiceMethods.ByName("DeleteBranch")),
-			connect.WithClientOptions(opts...),
-		),
 		cleanupWorktrees: connect.NewClient[v1.CleanupWorktreesRequest, v1.CleanupWorktreesResponse](
 			httpClient,
 			baseURL+ProjectServiceCleanupWorktreesProcedure,
 			connect.WithSchema(projectServiceMethods.ByName("CleanupWorktrees")),
-			connect.WithClientOptions(opts...),
-		),
-		refresh: connect.NewClient[v1.RefreshProjectRequest, v1.RefreshProjectResponse](
-			httpClient,
-			baseURL+ProjectServiceRefreshProcedure,
-			connect.WithSchema(projectServiceMethods.ByName("Refresh")),
-			connect.WithClientOptions(opts...),
-		),
-		watch: connect.NewClient[v1.WatchProjectsRequest, v1.ProjectEvent](
-			httpClient,
-			baseURL+ProjectServiceWatchProcedure,
-			connect.WithSchema(projectServiceMethods.ByName("Watch")),
 			connect.WithClientOptions(opts...),
 		),
 		getWorktreeDetail: connect.NewClient[v1.GetWorktreeDetailRequest, v1.GetWorktreeDetailResponse](
@@ -348,24 +213,6 @@ func NewProjectServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(projectServiceMethods.ByName("ListRefs")),
 			connect.WithClientOptions(opts...),
 		),
-		initGit: connect.NewClient[v1.InitGitRequest, v1.InitGitResponse](
-			httpClient,
-			baseURL+ProjectServiceInitGitProcedure,
-			connect.WithSchema(projectServiceMethods.ByName("InitGit")),
-			connect.WithClientOptions(opts...),
-		),
-		rename: connect.NewClient[v1.RenameProjectRequest, v1.RenameProjectResponse](
-			httpClient,
-			baseURL+ProjectServiceRenameProcedure,
-			connect.WithSchema(projectServiceMethods.ByName("Rename")),
-			connect.WithClientOptions(opts...),
-		),
-		setIncludeIgnored: connect.NewClient[v1.SetIncludeIgnoredRequest, v1.SetIncludeIgnoredResponse](
-			httpClient,
-			baseURL+ProjectServiceSetIncludeIgnoredProcedure,
-			connect.WithSchema(projectServiceMethods.ByName("SetIncludeIgnored")),
-			connect.WithClientOptions(opts...),
-		),
 		searchGitHub: connect.NewClient[v1.SearchGitHubRequest, v1.SearchGitHubResponse](
 			httpClient,
 			baseURL+ProjectServiceSearchGitHubProcedure,
@@ -384,28 +231,10 @@ func NewProjectServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(projectServiceMethods.ByName("Clone")),
 			connect.WithClientOptions(opts...),
 		),
-		create: connect.NewClient[v1.CreateProjectRequest, v1.CreateProjectResponse](
-			httpClient,
-			baseURL+ProjectServiceCreateProcedure,
-			connect.WithSchema(projectServiceMethods.ByName("Create")),
-			connect.WithClientOptions(opts...),
-		),
 		listPublishOwners: connect.NewClient[v1.ListPublishOwnersRequest, v1.ListPublishOwnersResponse](
 			httpClient,
 			baseURL+ProjectServiceListPublishOwnersProcedure,
 			connect.WithSchema(projectServiceMethods.ByName("ListPublishOwners")),
-			connect.WithClientOptions(opts...),
-		),
-		publish: connect.NewClient[v1.PublishProjectRequest, v1.PublishProjectResponse](
-			httpClient,
-			baseURL+ProjectServicePublishProcedure,
-			connect.WithSchema(projectServiceMethods.ByName("Publish")),
-			connect.WithClientOptions(opts...),
-		),
-		delete: connect.NewClient[v1.DeleteProjectRequest, v1.DeleteProjectResponse](
-			httpClient,
-			baseURL+ProjectServiceDeleteProcedure,
-			connect.WithSchema(projectServiceMethods.ByName("Delete")),
 			connect.WithClientOptions(opts...),
 		),
 	}
@@ -415,31 +244,17 @@ func NewProjectServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 type projectServiceClient struct {
 	register               *connect.Client[v1.RegisterProjectRequest, v1.RegisterProjectResponse]
 	inspectFolder          *connect.Client[v1.InspectFolderRequest, v1.InspectFolderResponse]
-	unregister             *connect.Client[v1.UnregisterProjectRequest, v1.UnregisterProjectResponse]
-	list                   *connect.Client[v1.ListProjectsRequest, v1.ListProjectsResponse]
-	get                    *connect.Client[v1.GetProjectRequest, v1.GetProjectResponse]
-	createWorktree         *connect.Client[v1.CreateWorktreeRequest, v1.CreateWorktreeResponse]
-	removeWorktree         *connect.Client[v1.RemoveWorktreeRequest, v1.RemoveWorktreeResponse]
-	deleteBranch           *connect.Client[v1.DeleteBranchRequest, v1.DeleteBranchResponse]
 	cleanupWorktrees       *connect.Client[v1.CleanupWorktreesRequest, v1.CleanupWorktreesResponse]
-	refresh                *connect.Client[v1.RefreshProjectRequest, v1.RefreshProjectResponse]
-	watch                  *connect.Client[v1.WatchProjectsRequest, v1.ProjectEvent]
 	getWorktreeDetail      *connect.Client[v1.GetWorktreeDetailRequest, v1.GetWorktreeDetailResponse]
 	compareWorktree        *connect.Client[v1.CompareWorktreeRequest, v1.CompareWorktreeResponse]
 	getWorktreeCompareFile *connect.Client[v1.GetWorktreeCompareFileRequest, v1.GetWorktreeCompareFileResponse]
 	listCompareCommits     *connect.Client[v1.ListCompareCommitsRequest, v1.ListCompareCommitsResponse]
 	getCompareCommit       *connect.Client[v1.GetCompareCommitRequest, v1.GetCompareCommitResponse]
 	listRefs               *connect.Client[v1.ListRefsRequest, v1.ListRefsResponse]
-	initGit                *connect.Client[v1.InitGitRequest, v1.InitGitResponse]
-	rename                 *connect.Client[v1.RenameProjectRequest, v1.RenameProjectResponse]
-	setIncludeIgnored      *connect.Client[v1.SetIncludeIgnoredRequest, v1.SetIncludeIgnoredResponse]
 	searchGitHub           *connect.Client[v1.SearchGitHubRequest, v1.SearchGitHubResponse]
 	lookupGitHub           *connect.Client[v1.LookupGitHubRequest, v1.LookupGitHubResponse]
 	clone                  *connect.Client[v1.CloneProjectRequest, v1.CloneProjectEvent]
-	create                 *connect.Client[v1.CreateProjectRequest, v1.CreateProjectResponse]
 	listPublishOwners      *connect.Client[v1.ListPublishOwnersRequest, v1.ListPublishOwnersResponse]
-	publish                *connect.Client[v1.PublishProjectRequest, v1.PublishProjectResponse]
-	delete                 *connect.Client[v1.DeleteProjectRequest, v1.DeleteProjectResponse]
 }
 
 // Register calls codefoundry.v1.ProjectService.Register.
@@ -452,49 +267,9 @@ func (c *projectServiceClient) InspectFolder(ctx context.Context, req *connect.R
 	return c.inspectFolder.CallUnary(ctx, req)
 }
 
-// Unregister calls codefoundry.v1.ProjectService.Unregister.
-func (c *projectServiceClient) Unregister(ctx context.Context, req *connect.Request[v1.UnregisterProjectRequest]) (*connect.Response[v1.UnregisterProjectResponse], error) {
-	return c.unregister.CallUnary(ctx, req)
-}
-
-// List calls codefoundry.v1.ProjectService.List.
-func (c *projectServiceClient) List(ctx context.Context, req *connect.Request[v1.ListProjectsRequest]) (*connect.Response[v1.ListProjectsResponse], error) {
-	return c.list.CallUnary(ctx, req)
-}
-
-// Get calls codefoundry.v1.ProjectService.Get.
-func (c *projectServiceClient) Get(ctx context.Context, req *connect.Request[v1.GetProjectRequest]) (*connect.Response[v1.GetProjectResponse], error) {
-	return c.get.CallUnary(ctx, req)
-}
-
-// CreateWorktree calls codefoundry.v1.ProjectService.CreateWorktree.
-func (c *projectServiceClient) CreateWorktree(ctx context.Context, req *connect.Request[v1.CreateWorktreeRequest]) (*connect.Response[v1.CreateWorktreeResponse], error) {
-	return c.createWorktree.CallUnary(ctx, req)
-}
-
-// RemoveWorktree calls codefoundry.v1.ProjectService.RemoveWorktree.
-func (c *projectServiceClient) RemoveWorktree(ctx context.Context, req *connect.Request[v1.RemoveWorktreeRequest]) (*connect.Response[v1.RemoveWorktreeResponse], error) {
-	return c.removeWorktree.CallUnary(ctx, req)
-}
-
-// DeleteBranch calls codefoundry.v1.ProjectService.DeleteBranch.
-func (c *projectServiceClient) DeleteBranch(ctx context.Context, req *connect.Request[v1.DeleteBranchRequest]) (*connect.Response[v1.DeleteBranchResponse], error) {
-	return c.deleteBranch.CallUnary(ctx, req)
-}
-
 // CleanupWorktrees calls codefoundry.v1.ProjectService.CleanupWorktrees.
 func (c *projectServiceClient) CleanupWorktrees(ctx context.Context, req *connect.Request[v1.CleanupWorktreesRequest]) (*connect.Response[v1.CleanupWorktreesResponse], error) {
 	return c.cleanupWorktrees.CallUnary(ctx, req)
-}
-
-// Refresh calls codefoundry.v1.ProjectService.Refresh.
-func (c *projectServiceClient) Refresh(ctx context.Context, req *connect.Request[v1.RefreshProjectRequest]) (*connect.Response[v1.RefreshProjectResponse], error) {
-	return c.refresh.CallUnary(ctx, req)
-}
-
-// Watch calls codefoundry.v1.ProjectService.Watch.
-func (c *projectServiceClient) Watch(ctx context.Context, req *connect.Request[v1.WatchProjectsRequest]) (*connect.ServerStreamForClient[v1.ProjectEvent], error) {
-	return c.watch.CallServerStream(ctx, req)
 }
 
 // GetWorktreeDetail calls codefoundry.v1.ProjectService.GetWorktreeDetail.
@@ -527,21 +302,6 @@ func (c *projectServiceClient) ListRefs(ctx context.Context, req *connect.Reques
 	return c.listRefs.CallUnary(ctx, req)
 }
 
-// InitGit calls codefoundry.v1.ProjectService.InitGit.
-func (c *projectServiceClient) InitGit(ctx context.Context, req *connect.Request[v1.InitGitRequest]) (*connect.Response[v1.InitGitResponse], error) {
-	return c.initGit.CallUnary(ctx, req)
-}
-
-// Rename calls codefoundry.v1.ProjectService.Rename.
-func (c *projectServiceClient) Rename(ctx context.Context, req *connect.Request[v1.RenameProjectRequest]) (*connect.Response[v1.RenameProjectResponse], error) {
-	return c.rename.CallUnary(ctx, req)
-}
-
-// SetIncludeIgnored calls codefoundry.v1.ProjectService.SetIncludeIgnored.
-func (c *projectServiceClient) SetIncludeIgnored(ctx context.Context, req *connect.Request[v1.SetIncludeIgnoredRequest]) (*connect.Response[v1.SetIncludeIgnoredResponse], error) {
-	return c.setIncludeIgnored.CallUnary(ctx, req)
-}
-
 // SearchGitHub calls codefoundry.v1.ProjectService.SearchGitHub.
 func (c *projectServiceClient) SearchGitHub(ctx context.Context, req *connect.Request[v1.SearchGitHubRequest]) (*connect.Response[v1.SearchGitHubResponse], error) {
 	return c.searchGitHub.CallUnary(ctx, req)
@@ -557,24 +317,9 @@ func (c *projectServiceClient) Clone(ctx context.Context, req *connect.Request[v
 	return c.clone.CallServerStream(ctx, req)
 }
 
-// Create calls codefoundry.v1.ProjectService.Create.
-func (c *projectServiceClient) Create(ctx context.Context, req *connect.Request[v1.CreateProjectRequest]) (*connect.Response[v1.CreateProjectResponse], error) {
-	return c.create.CallUnary(ctx, req)
-}
-
 // ListPublishOwners calls codefoundry.v1.ProjectService.ListPublishOwners.
 func (c *projectServiceClient) ListPublishOwners(ctx context.Context, req *connect.Request[v1.ListPublishOwnersRequest]) (*connect.Response[v1.ListPublishOwnersResponse], error) {
 	return c.listPublishOwners.CallUnary(ctx, req)
-}
-
-// Publish calls codefoundry.v1.ProjectService.Publish.
-func (c *projectServiceClient) Publish(ctx context.Context, req *connect.Request[v1.PublishProjectRequest]) (*connect.Response[v1.PublishProjectResponse], error) {
-	return c.publish.CallUnary(ctx, req)
-}
-
-// Delete calls codefoundry.v1.ProjectService.Delete.
-func (c *projectServiceClient) Delete(ctx context.Context, req *connect.Request[v1.DeleteProjectRequest]) (*connect.Response[v1.DeleteProjectResponse], error) {
-	return c.delete.CallUnary(ctx, req)
 }
 
 // ProjectServiceHandler is an implementation of the codefoundry.v1.ProjectService service.
@@ -590,21 +335,6 @@ type ProjectServiceHandler interface {
 	// can be added as a rooted workspace instead (the project.add-workspace command).
 	// InvalidArgument for a path Register would refuse (outside home, not a directory).
 	InspectFolder(context.Context, *connect.Request[v1.InspectFolderRequest]) (*connect.Response[v1.InspectFolderResponse], error)
-	// Unregister forgets a project. Worktrees on disk are not touched.
-	Unregister(context.Context, *connect.Request[v1.UnregisterProjectRequest]) (*connect.Response[v1.UnregisterProjectResponse], error)
-	// List returns registered projects with their worktrees.
-	List(context.Context, *connect.Request[v1.ListProjectsRequest]) (*connect.Response[v1.ListProjectsResponse], error)
-	// Get returns one project.
-	Get(context.Context, *connect.Request[v1.GetProjectRequest]) (*connect.Response[v1.GetProjectResponse], error)
-	// CreateWorktree creates a worktree with a new or existing branch.
-	CreateWorktree(context.Context, *connect.Request[v1.CreateWorktreeRequest]) (*connect.Response[v1.CreateWorktreeResponse], error)
-	// RemoveWorktree removes a worktree (and optionally its branch). Without force it is
-	// refused while a live thread, a running terminal or a workspace holds it (the
-	// cleanup rule's non-git half).
-	RemoveWorktree(context.Context, *connect.Request[v1.RemoveWorktreeRequest]) (*connect.Response[v1.RemoveWorktreeResponse], error)
-	// DeleteBranch deletes a local branch no worktree has checked out (and optionally
-	// origin's), for a branch whose worktree is already gone.
-	DeleteBranch(context.Context, *connect.Request[v1.DeleteBranchRequest]) (*connect.Response[v1.DeleteBranchResponse], error)
 	// CleanupWorktrees removes worktrees whose work is already in the default branch:
 	// merged_clean (which includes "made by Code Foundry"), and no live thread, running
 	// terminal or workspace holds them. It
@@ -612,10 +342,6 @@ type ProjectServiceHandler interface {
 	// before), re-evaluates, and removes with `git worktree remove` (never --force).
 	// Branches are never deleted. dry_run only evaluates the current snapshot.
 	CleanupWorktrees(context.Context, *connect.Request[v1.CleanupWorktreesRequest]) (*connect.Response[v1.CleanupWorktreesResponse], error)
-	// Refresh forces a status reconcile for a project (or all projects when id is empty).
-	Refresh(context.Context, *connect.Request[v1.RefreshProjectRequest]) (*connect.Response[v1.RefreshProjectResponse], error)
-	// Watch streams project and worktree changes.
-	Watch(context.Context, *connect.Request[v1.WatchProjectsRequest], *connect.ServerStream[v1.ProjectEvent]) error
 	// GetWorktreeDetail returns the files changed and commits on a worktree against its
 	// base (status.base_ref, else the local default branch). It computes on first call
 	// (or after 10 idle minutes) and serves the cached result otherwise. While a
@@ -651,25 +377,6 @@ type ProjectServiceHandler interface {
 	// remote-tracking branches (origin/<name>), the branch names by recency, plus the
 	// default branch.
 	ListRefs(context.Context, *connect.Request[v1.ListRefsRequest]) (*connect.Response[v1.ListRefsResponse], error)
-	// InitGit turns a project without git into a git repository: `git init -b
-	// <init.defaultBranch, else main>`, an empty "Initial commit", then a refresh.
-	// FailedPrecondition when the project is already a git repository.
-	InitGit(context.Context, *connect.Request[v1.InitGitRequest]) (*connect.Response[v1.InitGitResponse], error)
-	// Rename sets a project's display name (registration names it after its folder).
-	// Nothing on disk changes: the folder, worktree paths and branches stay. The name is
-	// trimmed and NFC-normalised; InvalidArgument for an empty one, one over 100 bytes or
-	// with a control character or "/", "workspace" (the primary keyword) or another
-	// project's id; FailedPrecondition when another project has the name (any case), as
-	// project refs resolve a name only when exactly one project has it.
-	Rename(context.Context, *connect.Request[v1.RenameProjectRequest]) (*connect.Response[v1.RenameProjectResponse], error)
-	// SetIncludeIgnored replaces a project's include patterns: git-ignored files its file
-	// search (Go to File, @ completion, text search) lists too, on top of the
-	// files.include_ignored setting's (FilesystemService.SearchFiles, SearchText). Each pattern is trimmed and repeats are
-	// dropped; an empty list clears them. InvalidArgument for an empty pattern, one over 200
-	// bytes, with a control character or a comma, starting with "!", "#", "/" or "~/", with
-	// a ".", ".." or empty segment, more than four "**" segments or a malformed glob, or
-	// more than 100 patterns. NotFound for an unknown project. Publishes the project.
-	SetIncludeIgnored(context.Context, *connect.Request[v1.SetIncludeIgnoredRequest]) (*connect.Response[v1.SetIncludeIgnoredResponse], error)
 	// SearchGitHub searches github.com repositories with GitHub's search syntax and
 	// returns the first 20 matches, best match first. The Add Project dialog sends it on
 	// Enter, never per keystroke. InvalidArgument for an empty query.
@@ -684,28 +391,12 @@ type ProjectServiceHandler interface {
 	// carry gh's last lines. Bounded at 15 minutes. Cancelling the stream kills the clone
 	// and removes what it wrote.
 	Clone(context.Context, *connect.Request[v1.CloneProjectRequest], *connect.ServerStream[v1.CloneProjectEvent]) error
-	// Create starts a new project at <config home>/projects/<name>: mkdir, `git init -b
-	// <init.defaultBranch, else main>`, an empty "Initial commit", then registers it.
-	// InvalidArgument for a name that is empty, starts with ".", or has anything but
-	// letters, digits, "-", "_" and "."; AlreadyExists when the folder exists.
-	Create(context.Context, *connect.Request[v1.CreateProjectRequest]) (*connect.Response[v1.CreateProjectResponse], error)
 	// ListPublishOwners lists where the viewer can publish a repository: their own
 	// account (public and private) and every organization they belong to that lets them
 	// create repositories (GitHub's viewerCanCreateRepositories), with the visibilities
 	// the organization lets members create when GitHub says (it tells only org owners).
 	// Cached for 10 minutes in memory and on disk; allow_stale serves an older list.
 	ListPublishOwners(context.Context, *connect.Request[v1.ListPublishOwnersRequest]) (*connect.Response[v1.ListPublishOwnersResponse], error)
-	// Publish creates <owner>/<name> on GitHub from a git project without an origin
-	// remote: `gh repo create <owner>/<name> --source <path> --remote origin --push
-	// --<visibility>`, then refreshes the project. FailedPrecondition when the project is
-	// not git or already has origin; a gh failure carries gh's last lines verbatim.
-	// Bounded at 5 minutes.
-	Publish(context.Context, *connect.Request[v1.PublishProjectRequest]) (*connect.Response[v1.PublishProjectResponse], error)
-	// Delete unregisters a project made by Create and removes its folder from disk. Only
-	// a project directly inside the projects directory can be deleted (FailedPrecondition
-	// otherwise); nothing on GitHub is touched. The Add Project dialog calls it when a
-	// new project is cancelled before it is kept or published.
-	Delete(context.Context, *connect.Request[v1.DeleteProjectRequest]) (*connect.Response[v1.DeleteProjectResponse], error)
 }
 
 // NewProjectServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -727,58 +418,10 @@ func NewProjectServiceHandler(svc ProjectServiceHandler, opts ...connect.Handler
 		connect.WithSchema(projectServiceMethods.ByName("InspectFolder")),
 		connect.WithHandlerOptions(opts...),
 	)
-	projectServiceUnregisterHandler := connect.NewUnaryHandler(
-		ProjectServiceUnregisterProcedure,
-		svc.Unregister,
-		connect.WithSchema(projectServiceMethods.ByName("Unregister")),
-		connect.WithHandlerOptions(opts...),
-	)
-	projectServiceListHandler := connect.NewUnaryHandler(
-		ProjectServiceListProcedure,
-		svc.List,
-		connect.WithSchema(projectServiceMethods.ByName("List")),
-		connect.WithHandlerOptions(opts...),
-	)
-	projectServiceGetHandler := connect.NewUnaryHandler(
-		ProjectServiceGetProcedure,
-		svc.Get,
-		connect.WithSchema(projectServiceMethods.ByName("Get")),
-		connect.WithHandlerOptions(opts...),
-	)
-	projectServiceCreateWorktreeHandler := connect.NewUnaryHandler(
-		ProjectServiceCreateWorktreeProcedure,
-		svc.CreateWorktree,
-		connect.WithSchema(projectServiceMethods.ByName("CreateWorktree")),
-		connect.WithHandlerOptions(opts...),
-	)
-	projectServiceRemoveWorktreeHandler := connect.NewUnaryHandler(
-		ProjectServiceRemoveWorktreeProcedure,
-		svc.RemoveWorktree,
-		connect.WithSchema(projectServiceMethods.ByName("RemoveWorktree")),
-		connect.WithHandlerOptions(opts...),
-	)
-	projectServiceDeleteBranchHandler := connect.NewUnaryHandler(
-		ProjectServiceDeleteBranchProcedure,
-		svc.DeleteBranch,
-		connect.WithSchema(projectServiceMethods.ByName("DeleteBranch")),
-		connect.WithHandlerOptions(opts...),
-	)
 	projectServiceCleanupWorktreesHandler := connect.NewUnaryHandler(
 		ProjectServiceCleanupWorktreesProcedure,
 		svc.CleanupWorktrees,
 		connect.WithSchema(projectServiceMethods.ByName("CleanupWorktrees")),
-		connect.WithHandlerOptions(opts...),
-	)
-	projectServiceRefreshHandler := connect.NewUnaryHandler(
-		ProjectServiceRefreshProcedure,
-		svc.Refresh,
-		connect.WithSchema(projectServiceMethods.ByName("Refresh")),
-		connect.WithHandlerOptions(opts...),
-	)
-	projectServiceWatchHandler := connect.NewServerStreamHandler(
-		ProjectServiceWatchProcedure,
-		svc.Watch,
-		connect.WithSchema(projectServiceMethods.ByName("Watch")),
 		connect.WithHandlerOptions(opts...),
 	)
 	projectServiceGetWorktreeDetailHandler := connect.NewUnaryHandler(
@@ -817,24 +460,6 @@ func NewProjectServiceHandler(svc ProjectServiceHandler, opts ...connect.Handler
 		connect.WithSchema(projectServiceMethods.ByName("ListRefs")),
 		connect.WithHandlerOptions(opts...),
 	)
-	projectServiceInitGitHandler := connect.NewUnaryHandler(
-		ProjectServiceInitGitProcedure,
-		svc.InitGit,
-		connect.WithSchema(projectServiceMethods.ByName("InitGit")),
-		connect.WithHandlerOptions(opts...),
-	)
-	projectServiceRenameHandler := connect.NewUnaryHandler(
-		ProjectServiceRenameProcedure,
-		svc.Rename,
-		connect.WithSchema(projectServiceMethods.ByName("Rename")),
-		connect.WithHandlerOptions(opts...),
-	)
-	projectServiceSetIncludeIgnoredHandler := connect.NewUnaryHandler(
-		ProjectServiceSetIncludeIgnoredProcedure,
-		svc.SetIncludeIgnored,
-		connect.WithSchema(projectServiceMethods.ByName("SetIncludeIgnored")),
-		connect.WithHandlerOptions(opts...),
-	)
 	projectServiceSearchGitHubHandler := connect.NewUnaryHandler(
 		ProjectServiceSearchGitHubProcedure,
 		svc.SearchGitHub,
@@ -853,28 +478,10 @@ func NewProjectServiceHandler(svc ProjectServiceHandler, opts ...connect.Handler
 		connect.WithSchema(projectServiceMethods.ByName("Clone")),
 		connect.WithHandlerOptions(opts...),
 	)
-	projectServiceCreateHandler := connect.NewUnaryHandler(
-		ProjectServiceCreateProcedure,
-		svc.Create,
-		connect.WithSchema(projectServiceMethods.ByName("Create")),
-		connect.WithHandlerOptions(opts...),
-	)
 	projectServiceListPublishOwnersHandler := connect.NewUnaryHandler(
 		ProjectServiceListPublishOwnersProcedure,
 		svc.ListPublishOwners,
 		connect.WithSchema(projectServiceMethods.ByName("ListPublishOwners")),
-		connect.WithHandlerOptions(opts...),
-	)
-	projectServicePublishHandler := connect.NewUnaryHandler(
-		ProjectServicePublishProcedure,
-		svc.Publish,
-		connect.WithSchema(projectServiceMethods.ByName("Publish")),
-		connect.WithHandlerOptions(opts...),
-	)
-	projectServiceDeleteHandler := connect.NewUnaryHandler(
-		ProjectServiceDeleteProcedure,
-		svc.Delete,
-		connect.WithSchema(projectServiceMethods.ByName("Delete")),
 		connect.WithHandlerOptions(opts...),
 	)
 	return "/codefoundry.v1.ProjectService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -883,24 +490,8 @@ func NewProjectServiceHandler(svc ProjectServiceHandler, opts ...connect.Handler
 			projectServiceRegisterHandler.ServeHTTP(w, r)
 		case ProjectServiceInspectFolderProcedure:
 			projectServiceInspectFolderHandler.ServeHTTP(w, r)
-		case ProjectServiceUnregisterProcedure:
-			projectServiceUnregisterHandler.ServeHTTP(w, r)
-		case ProjectServiceListProcedure:
-			projectServiceListHandler.ServeHTTP(w, r)
-		case ProjectServiceGetProcedure:
-			projectServiceGetHandler.ServeHTTP(w, r)
-		case ProjectServiceCreateWorktreeProcedure:
-			projectServiceCreateWorktreeHandler.ServeHTTP(w, r)
-		case ProjectServiceRemoveWorktreeProcedure:
-			projectServiceRemoveWorktreeHandler.ServeHTTP(w, r)
-		case ProjectServiceDeleteBranchProcedure:
-			projectServiceDeleteBranchHandler.ServeHTTP(w, r)
 		case ProjectServiceCleanupWorktreesProcedure:
 			projectServiceCleanupWorktreesHandler.ServeHTTP(w, r)
-		case ProjectServiceRefreshProcedure:
-			projectServiceRefreshHandler.ServeHTTP(w, r)
-		case ProjectServiceWatchProcedure:
-			projectServiceWatchHandler.ServeHTTP(w, r)
 		case ProjectServiceGetWorktreeDetailProcedure:
 			projectServiceGetWorktreeDetailHandler.ServeHTTP(w, r)
 		case ProjectServiceCompareWorktreeProcedure:
@@ -913,26 +504,14 @@ func NewProjectServiceHandler(svc ProjectServiceHandler, opts ...connect.Handler
 			projectServiceGetCompareCommitHandler.ServeHTTP(w, r)
 		case ProjectServiceListRefsProcedure:
 			projectServiceListRefsHandler.ServeHTTP(w, r)
-		case ProjectServiceInitGitProcedure:
-			projectServiceInitGitHandler.ServeHTTP(w, r)
-		case ProjectServiceRenameProcedure:
-			projectServiceRenameHandler.ServeHTTP(w, r)
-		case ProjectServiceSetIncludeIgnoredProcedure:
-			projectServiceSetIncludeIgnoredHandler.ServeHTTP(w, r)
 		case ProjectServiceSearchGitHubProcedure:
 			projectServiceSearchGitHubHandler.ServeHTTP(w, r)
 		case ProjectServiceLookupGitHubProcedure:
 			projectServiceLookupGitHubHandler.ServeHTTP(w, r)
 		case ProjectServiceCloneProcedure:
 			projectServiceCloneHandler.ServeHTTP(w, r)
-		case ProjectServiceCreateProcedure:
-			projectServiceCreateHandler.ServeHTTP(w, r)
 		case ProjectServiceListPublishOwnersProcedure:
 			projectServiceListPublishOwnersHandler.ServeHTTP(w, r)
-		case ProjectServicePublishProcedure:
-			projectServicePublishHandler.ServeHTTP(w, r)
-		case ProjectServiceDeleteProcedure:
-			projectServiceDeleteHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -950,40 +529,8 @@ func (UnimplementedProjectServiceHandler) InspectFolder(context.Context, *connec
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ProjectService.InspectFolder is not implemented"))
 }
 
-func (UnimplementedProjectServiceHandler) Unregister(context.Context, *connect.Request[v1.UnregisterProjectRequest]) (*connect.Response[v1.UnregisterProjectResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ProjectService.Unregister is not implemented"))
-}
-
-func (UnimplementedProjectServiceHandler) List(context.Context, *connect.Request[v1.ListProjectsRequest]) (*connect.Response[v1.ListProjectsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ProjectService.List is not implemented"))
-}
-
-func (UnimplementedProjectServiceHandler) Get(context.Context, *connect.Request[v1.GetProjectRequest]) (*connect.Response[v1.GetProjectResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ProjectService.Get is not implemented"))
-}
-
-func (UnimplementedProjectServiceHandler) CreateWorktree(context.Context, *connect.Request[v1.CreateWorktreeRequest]) (*connect.Response[v1.CreateWorktreeResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ProjectService.CreateWorktree is not implemented"))
-}
-
-func (UnimplementedProjectServiceHandler) RemoveWorktree(context.Context, *connect.Request[v1.RemoveWorktreeRequest]) (*connect.Response[v1.RemoveWorktreeResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ProjectService.RemoveWorktree is not implemented"))
-}
-
-func (UnimplementedProjectServiceHandler) DeleteBranch(context.Context, *connect.Request[v1.DeleteBranchRequest]) (*connect.Response[v1.DeleteBranchResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ProjectService.DeleteBranch is not implemented"))
-}
-
 func (UnimplementedProjectServiceHandler) CleanupWorktrees(context.Context, *connect.Request[v1.CleanupWorktreesRequest]) (*connect.Response[v1.CleanupWorktreesResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ProjectService.CleanupWorktrees is not implemented"))
-}
-
-func (UnimplementedProjectServiceHandler) Refresh(context.Context, *connect.Request[v1.RefreshProjectRequest]) (*connect.Response[v1.RefreshProjectResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ProjectService.Refresh is not implemented"))
-}
-
-func (UnimplementedProjectServiceHandler) Watch(context.Context, *connect.Request[v1.WatchProjectsRequest], *connect.ServerStream[v1.ProjectEvent]) error {
-	return connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ProjectService.Watch is not implemented"))
 }
 
 func (UnimplementedProjectServiceHandler) GetWorktreeDetail(context.Context, *connect.Request[v1.GetWorktreeDetailRequest]) (*connect.Response[v1.GetWorktreeDetailResponse], error) {
@@ -1010,18 +557,6 @@ func (UnimplementedProjectServiceHandler) ListRefs(context.Context, *connect.Req
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ProjectService.ListRefs is not implemented"))
 }
 
-func (UnimplementedProjectServiceHandler) InitGit(context.Context, *connect.Request[v1.InitGitRequest]) (*connect.Response[v1.InitGitResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ProjectService.InitGit is not implemented"))
-}
-
-func (UnimplementedProjectServiceHandler) Rename(context.Context, *connect.Request[v1.RenameProjectRequest]) (*connect.Response[v1.RenameProjectResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ProjectService.Rename is not implemented"))
-}
-
-func (UnimplementedProjectServiceHandler) SetIncludeIgnored(context.Context, *connect.Request[v1.SetIncludeIgnoredRequest]) (*connect.Response[v1.SetIncludeIgnoredResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ProjectService.SetIncludeIgnored is not implemented"))
-}
-
 func (UnimplementedProjectServiceHandler) SearchGitHub(context.Context, *connect.Request[v1.SearchGitHubRequest]) (*connect.Response[v1.SearchGitHubResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ProjectService.SearchGitHub is not implemented"))
 }
@@ -1034,18 +569,6 @@ func (UnimplementedProjectServiceHandler) Clone(context.Context, *connect.Reques
 	return connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ProjectService.Clone is not implemented"))
 }
 
-func (UnimplementedProjectServiceHandler) Create(context.Context, *connect.Request[v1.CreateProjectRequest]) (*connect.Response[v1.CreateProjectResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ProjectService.Create is not implemented"))
-}
-
 func (UnimplementedProjectServiceHandler) ListPublishOwners(context.Context, *connect.Request[v1.ListPublishOwnersRequest]) (*connect.Response[v1.ListPublishOwnersResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ProjectService.ListPublishOwners is not implemented"))
-}
-
-func (UnimplementedProjectServiceHandler) Publish(context.Context, *connect.Request[v1.PublishProjectRequest]) (*connect.Response[v1.PublishProjectResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ProjectService.Publish is not implemented"))
-}
-
-func (UnimplementedProjectServiceHandler) Delete(context.Context, *connect.Request[v1.DeleteProjectRequest]) (*connect.Response[v1.DeleteProjectResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ProjectService.Delete is not implemented"))
 }

@@ -6,8 +6,6 @@ import (
 	"strings"
 	"testing"
 
-	"google.golang.org/protobuf/proto"
-
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
@@ -25,16 +23,16 @@ func TestProjectWorktreeRemoveProject(t *testing.T) {
 		name    string
 		ctx     command.Context
 		args    map[string]string
-		wantReq *v1.RemoveWorktreeRequest
+		wantReq command.RemoveWorktreeParams
 		wantErr error
 		wantMsg string // in the error
 	}{
 		{name: "the path names the project", args: map[string]string{"path": "/wt/lib-fix", "delete-branch": "true"},
-			wantReq: &v1.RemoveWorktreeRequest{ProjectId: "r2", Path: "/wt/lib-fix", DeleteBranch: true}},
+			wantReq: command.RemoveWorktreeParams{ProjectID: "r2", Path: "/wt/lib-fix", DeleteBranch: true}},
 		{name: "inside a thread, the context thread does not matter", ctx: command.Context{ActiveThreadID: "s-1"},
-			args: map[string]string{"path": "/wt/app-fix"}, wantReq: &v1.RemoveWorktreeRequest{ProjectId: "r1", Path: "/wt/app-fix"}},
+			args: map[string]string{"path": "/wt/app-fix"}, wantReq: command.RemoveWorktreeParams{ProjectID: "r1", Path: "/wt/app-fix"}},
 		{name: "an explicit project is used as given", args: map[string]string{"project": "r9", "path": "/wt/app-fix"},
-			wantReq: &v1.RemoveWorktreeRequest{ProjectId: "r9", Path: "/wt/app-fix"}},
+			wantReq: command.RemoveWorktreeParams{ProjectID: "r9", Path: "/wt/app-fix"}},
 		{name: "a path no project has", args: map[string]string{"path": "/elsewhere"}, wantErr: command.ErrInvalidArgs,
 			wantMsg: "/elsewhere is not a worktree of a registered project; give its project with --project"},
 		{name: "no path", ctx: command.Context{ActiveProjectID: "r1", Window: true, ActiveView: "projects"}, wantErr: command.ErrUnavailable,
@@ -53,13 +51,13 @@ func TestProjectWorktreeRemoveProject(t *testing.T) {
 			if !errors.Is(err, tt.wantErr) || (err != nil && !strings.Contains(err.Error(), tt.wantMsg)) {
 				t.Fatalf("err = %v, want %v with %q", err, tt.wantErr, tt.wantMsg)
 			}
-			var got *v1.RemoveWorktreeRequest
+			var got command.RemoveWorktreeParams
 			for _, r := range p.Requests() {
-				if rr, ok := r.(*v1.RemoveWorktreeRequest); ok {
+				if rr, ok := r.(command.RemoveWorktreeParams); ok {
 					got = rr
 				}
 			}
-			if !proto.Equal(got, tt.wantReq) {
+			if !commandtest.Equal(got, tt.wantReq) {
 				t.Errorf("request = %v, want %v", got, tt.wantReq)
 			}
 		})

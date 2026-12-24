@@ -3,10 +3,6 @@ package command
 import (
 	"context"
 	"strings"
-
-	"connectrpc.com/connect"
-
-	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 )
 
 // includeCommand is project.files.include: set a project's include patterns, the
@@ -30,11 +26,10 @@ func includeCommand(r *Registry, b ProjectBackend, projectArg ArgSpec) Command {
 		When: hasProject,
 		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 			patterns := splitList(a.String("patterns"))
-			res, err := b.SetIncludeIgnored(ctx, connect.NewRequest(&v1.SetIncludeIgnoredRequest{Id: a.String("project"), Patterns: patterns}))
+			p, err := b.SetIncludeIgnored(ctx, a.String("project"), patterns)
 			if err != nil {
 				return Result{}, err
 			}
-			p := res.Msg.GetProject()
 			msg := "project " + p.GetName() + " includes no ignored files of its own"
 			if ps := p.GetIncludeIgnored(); len(ps) > 0 {
 				msg = "project " + p.GetName() + " includes ignored files matching " + strings.Join(ps, ", ")

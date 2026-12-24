@@ -42,16 +42,22 @@ func (f *PluginSurface) Act(_ context.Context, r *connect.Request[v1.SurfaceActR
 type PullRequestChecks struct {
 	Calls
 	Err error
-	Res *v1.GetPullRequestResponse
+	Res *command.GetPullRequestResult
 }
 
 var _ command.PullRequestChecksBackend = (*PullRequestChecks)(nil)
 
+// GetPullRequest is a call of Gh.GetPullRequest.
+type GetPullRequest struct {
+	RepoSlug string
+	Number   int
+}
+
 // GetPullRequest returns Res.
-func (f *PullRequestChecks) GetPullRequest(_ context.Context, r *connect.Request[v1.GetPullRequestRequest]) (*connect.Response[v1.GetPullRequestResponse], error) {
-	f.record(r.Msg)
+func (f *PullRequestChecks) GetPullRequest(_ context.Context, repoSlug string, number int) (*command.GetPullRequestResult, error) {
+	f.record(GetPullRequest{repoSlug, number})
 	if f.Err != nil {
 		return nil, f.Err
 	}
-	return connect.NewResponse(f.Res), nil
+	return f.Res, nil
 }

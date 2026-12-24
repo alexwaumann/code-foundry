@@ -44,15 +44,15 @@ func TestPullRequestMerge(t *testing.T) {
 		{name: "the head is required", args: map[string]string{"repo": "o/r", "number": "142", "method": "squash"}, confirmed: true,
 			wantErr: command.ErrInvalidArgs},
 		{name: "squash, delete the branch", args: args("method", "squash", "delete-branch", "true"), confirmed: true,
-			wantReq: &v1.MergePullRequestRequest{RepoSlug: "o/r", Number: 142, Method: methodSquash, DeleteBranch: true, ExpectedHeadSha: shown},
+			wantReq: command.MergePullRequestParams{RepoSlug: "o/r", Number: 142, Method: methodSquash, DeleteBranch: true, ExpectedHeadSHA: shown},
 			wantMsg: "Merged #142 (5e1f00d); deleted origin/b"},
 		{name: "merge commit", args: args("method", "merge"), confirmed: true,
-			wantReq: &v1.MergePullRequestRequest{RepoSlug: "o/r", Number: 142, Method: methodMerge, ExpectedHeadSha: shown}, wantMsg: "Merged #142 (5e1f00d)"},
+			wantReq: command.MergePullRequestParams{RepoSlug: "o/r", Number: 142, Method: methodMerge, ExpectedHeadSHA: shown}, wantMsg: "Merged #142 (5e1f00d)"},
 		{name: "rebase", args: args("method", "rebase", "delete-branch", "false"), confirmed: true,
-			wantReq: &v1.MergePullRequestRequest{RepoSlug: "o/r", Number: 142, Method: methodRebase, ExpectedHeadSha: shown}, wantMsg: "Merged #142 (5e1f00d)"},
+			wantReq: command.MergePullRequestParams{RepoSlug: "o/r", Number: 142, Method: methodRebase, ExpectedHeadSHA: shown}, wantMsg: "Merged #142 (5e1f00d)"},
 		{name: "no message from the daemon: built from the sha", args: args("method", "squash"), confirmed: true,
-			backend: func(g *commandtest.Gh) { g.Merge = &v1.MergePullRequestResponse{Merged: true, Sha: "abcdef0123"} },
-			wantReq: &v1.MergePullRequestRequest{RepoSlug: "o/r", Number: 142, Method: methodSquash, ExpectedHeadSha: shown}, wantMsg: "Merged #142 (abcdef0)"},
+			backend: func(g *commandtest.Gh) { g.Merge = &command.MergePullRequestResult{Merged: true, SHA: "abcdef0123"} },
+			wantReq: command.MergePullRequestParams{RepoSlug: "o/r", Number: 142, Method: methodSquash, ExpectedHeadSHA: shown}, wantMsg: "Merged #142 (abcdef0)"},
 		{name: "method is required", args: args(), confirmed: true, wantErr: command.ErrInvalidArgs},
 		{name: "unknown method", args: args("method", "octopus"), confirmed: true, wantErr: command.ErrInvalidArgs},
 		{name: "bad number", args: map[string]string{"repo": "o/r", "number": "0", "method": "squash", "head-sha": shown}, confirmed: true,
@@ -61,12 +61,12 @@ func TestPullRequestMerge(t *testing.T) {
 			backend: func(g *commandtest.Gh) {
 				g.Err = connect.NewError(connect.CodeFailedPrecondition, errors.New("pull request #142 changed on GitHub since it was loaded"))
 			},
-			wantReq: &v1.MergePullRequestRequest{RepoSlug: "o/r", Number: 142, Method: methodSquash, ExpectedHeadSha: shown}, wantCode: connect.CodeFailedPrecondition},
+			wantReq: command.MergePullRequestParams{RepoSlug: "o/r", Number: 142, Method: methodSquash, ExpectedHeadSHA: shown}, wantCode: connect.CodeFailedPrecondition},
 		{name: "no write access passes through", args: args("method", "squash"), confirmed: true,
 			backend: func(g *commandtest.Gh) {
 				g.Err = connect.NewError(connect.CodePermissionDenied, errors.New("Resource not accessible by integration"))
 			},
-			wantReq: &v1.MergePullRequestRequest{RepoSlug: "o/r", Number: 142, Method: methodSquash, ExpectedHeadSha: shown}, wantCode: connect.CodePermissionDenied},
+			wantReq: command.MergePullRequestParams{RepoSlug: "o/r", Number: 142, Method: methodSquash, ExpectedHeadSHA: shown}, wantCode: connect.CodePermissionDenied},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

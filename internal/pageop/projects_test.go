@@ -13,7 +13,6 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
-	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/api"
 	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/pageop"
@@ -253,7 +252,7 @@ func (neverRead) CheckoutRevision(context.Context, string, string) (string, erro
 
 // newProjects answers what the app's dialogs ask before there is a project.
 type newProjects struct {
-	codefoundryv1connect.UnimplementedProjectServiceHandler
+	pageop.Projects
 }
 
 func (newProjects) InspectFolder(_ context.Context, q *connect.Request[v1.InspectFolderRequest]) (*connect.Response[v1.InspectFolderResponse], error) {

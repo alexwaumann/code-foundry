@@ -3,8 +3,6 @@ package pageop
 import (
 	"context"
 
-	"connectrpc.com/connect"
-
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
@@ -22,11 +20,11 @@ type projectList struct{ Deps }
 func (projectList) Normalize(*pageapi.None) error { return nil }
 
 func (p projectList) Read(ctx context.Context, _ pageapi.None) (pageapi.ProjectListResult, error) {
-	res, err := answer(p.Project.List(ctx, connect.NewRequest(&v1.ListProjectsRequest{})))
+	res, err := plain(p.Project.List(ctx))
 	if err != nil {
 		return pageapi.ProjectListResult{}, err
 	}
-	return ProjectListResult(res.GetProjects()), nil
+	return ProjectListResult(res), nil
 }
 
 func (p projectList) Changes(pageapi.None) []plugin.Change {

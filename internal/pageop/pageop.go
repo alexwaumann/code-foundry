@@ -56,11 +56,11 @@ type Deps struct {
 	Files *fsx.Reader
 	// Links gives a page addresses of those files.
 	Links FileLinks
-	Gh    codefoundryv1connect.GhServiceHandler
+	Gh    GitHub
 	// PullRequests has one pull request at a time for who follows it.
 	PullRequests PullRequests
 	Thread       codefoundryv1connect.ThreadServiceHandler
-	Project      codefoundryv1connect.ProjectServiceHandler
+	Project      Projects
 	Workspace    Workspaces
 	// Threads are the threads for what is read often: lists and watches.
 	Threads *Threads
@@ -105,6 +105,19 @@ type Deps struct {
 	Capabilities func() command.Capabilities
 }
 
+// GitHub is what the app shows of GitHub (api.Gh).
+type GitHub interface {
+	codefoundryv1connect.GhServiceHandler
+	command.PullRequestChecksBackend
+}
+
+// Projects reads the registered projects (api.Project).
+type Projects interface {
+	codefoundryv1connect.ProjectServiceHandler
+	Get(ctx context.Context, id string) (*v1.Project, error)
+	List(context.Context) ([]*v1.Project, error)
+}
+
 // Workspaces lists the workspaces (api.Workspace).
 type Workspaces interface {
 	List(context.Context) ([]*v1.Workspace, error)
@@ -131,7 +144,7 @@ type PullRequests interface {
 	// pull request as PullRequestSummary gives it at the same moment. It keeps nothing polled.
 	PullRequestDetail(ctx context.Context, slug string, number int) (d *v1.PullRequestDetail, now *v1.PullRequest, err error)
 	// PullRequestChecks is Gh.GetPullRequest, which asks GitHub only for what moved.
-	PullRequestChecks(context.Context, *connect.Request[v1.GetPullRequestRequest]) (*connect.Response[v1.GetPullRequestResponse], error)
+	PullRequestChecks(ctx context.Context, repoSlug string, number int) (*command.GetPullRequestResult, error)
 }
 
 var providers []func(Deps) plugin.Provider

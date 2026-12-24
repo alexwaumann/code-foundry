@@ -21,11 +21,11 @@ import (
 
 // oneProject has the project p-1, named Web.
 type oneProject struct {
-	codefoundryv1connect.UnimplementedProjectServiceHandler
+	Projects
 }
 
-func (oneProject) Get(context.Context, *connect.Request[v1.GetProjectRequest]) (*connect.Response[v1.GetProjectResponse], error) {
-	return connect.NewResponse(&v1.GetProjectResponse{Project: &v1.Project{Id: "p-1", Name: "Web"}}), nil
+func (oneProject) Get(ctx context.Context, id string) (*v1.Project, error) {
+	return &v1.Project{Id: "p-1", Name: "Web"}, nil
 }
 
 // oneThread has the thread s-1, which works in the checkout /w.

@@ -2,10 +2,6 @@ package command
 
 import (
 	"context"
-
-	"connectrpc.com/connect"
-
-	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 )
 
 // whyNoWorktree explains an unavailable worktree command: which flag is missing, else
@@ -26,19 +22,19 @@ func worktreeProject(ctx context.Context, b ProjectLister, project, path string)
 	if project != "" {
 		return project, nil
 	}
-	res, err := b.List(ctx, connect.NewRequest(&v1.ListProjectsRequest{}))
+	res, err := b.List(ctx)
 	if err != nil {
 		return "", err
 	}
-	if id, _, ok := ownerWorktree(res.Msg.GetProjects(), "", realPath(path), ""); ok {
+	if id, _, ok := ownerWorktree(res, "", realPath(path), ""); ok {
 		return id, nil
 	}
 	return "", InvalidArg("project", "%s is not a worktree of a registered project; give its project with --project "+
 		"(code-foundry project list)", path)
 }
 
-// gitInitCommand is project.git.init: make a project without git a git repository
-// (ProjectService.InitGit). Available only for such a project.
+// gitInitCommand is project.git.init: make a project without git a git repository.
+// Available only for such a project.
 func gitInitCommand(r *Registry, b ProjectBackend, projectArg ArgSpec, notGit NotGitFunc) Command {
 	return Command{
 		Name:  "project.git.init",
@@ -56,11 +52,10 @@ func gitInitCommand(r *Registry, b ProjectBackend, projectArg ArgSpec, notGit No
 			return ""
 		},
 		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-			res, err := b.InitGit(ctx, connect.NewRequest(&v1.InitGitRequest{Id: a.String("project")}))
+			project, err := b.InitGit(ctx, a.String("project"))
 			if err != nil {
 				return Result{}, err
 			}
-			project := res.Msg.GetProject()
 			msg := "initialized git in " + project.GetName()
 			if b := project.GetDefaultBranch(); b != "" {
 				msg += " on " + b

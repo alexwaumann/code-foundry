@@ -1670,7 +1670,7 @@ export const CreateThreadRequestSchema: GenMessage<CreateThreadRequest> = /*@__P
 export type NewWorktree = Message<"codefoundry.v1.NewWorktree"> & {
   /**
    * Ref to branch from. Defaults to the default branch; projects.base_from_origin
-   * (CreateWorktreeRequest.base_ref) says whether that, or a bare branch name, is
+   * (see the base of project.worktree.new) says whether that, or a bare branch name, is
    * origin's copy unless the local branch is ahead of it. Ignored when branch names an
    * existing branch.
    *
@@ -1691,7 +1691,7 @@ export type NewWorktree = Message<"codefoundry.v1.NewWorktree"> & {
 
   /**
    * Overrides projects.base_from_origin for this worktree, as
-   * CreateWorktreeRequest.base_from_origin. Unset: the setting.
+   * base-from-origin of project.worktree.new. Unset: the setting.
    *
    * @generated from field: optional bool base_from_origin = 3;
    */

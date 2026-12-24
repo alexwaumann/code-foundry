@@ -4,11 +4,10 @@ import (
 	"context"
 	"testing"
 
-	"github.com/alexwaumann/code-foundry/internal/command"
-
 	"connectrpc.com/connect"
 
 	"github.com/alexwaumann/code-foundry/internal/bus"
+	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/store/workspace/workspacetest"
 )
 

@@ -8,6 +8,7 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/store/gh"
 )
 
@@ -46,42 +47,42 @@ func (h *Gh) ListReviewerCandidates(ctx context.Context, req *connect.Request[v1
 }
 
 // SetReviewRequest requests or withdraws a review.
-func (h *Gh) SetReviewRequest(ctx context.Context, req *connect.Request[v1.SetReviewRequestRequest]) (*connect.Response[v1.SetReviewRequestResponse], error) {
+func (h *Gh) SetReviewRequest(ctx context.Context, p command.SetReviewRequestParams) ([]string, error) {
 	kind := gh.ReviewerUser
-	if req.Msg.GetKind() == v1.ReviewerKind_REVIEWER_KIND_TEAM {
+	if p.Kind == v1.ReviewerKind_REVIEWER_KIND_TEAM {
 		kind = gh.ReviewerTeam
 	}
-	requested, err := h.store.SetReviewRequest(ctx, req.Msg.GetRepoSlug(), int(req.Msg.GetNumber()),
-		gh.ReviewRequest{Login: req.Msg.GetLogin(), Kind: kind, Requested: req.Msg.GetRequested()})
+	requested, err := h.store.SetReviewRequest(ctx, p.RepoSlug, p.Number,
+		gh.ReviewRequest{Login: p.Login, Kind: kind, Requested: p.Requested})
 	if err != nil {
 		return nil, ghError(err)
 	}
-	return connect.NewResponse(&v1.SetReviewRequestResponse{Requested: requested}), nil
+	return requested, nil
 }
 
 // RevertPullRequest opens a revert of a merged pull request.
-func (h *Gh) RevertPullRequest(ctx context.Context, req *connect.Request[v1.RevertPullRequestRequest]) (*connect.Response[v1.RevertPullRequestResponse], error) {
-	r, err := h.store.RevertPullRequest(ctx, req.Msg.GetRepoSlug(), int(req.Msg.GetNumber()))
+func (h *Gh) RevertPullRequest(ctx context.Context, repoSlug string, number int) (*command.RevertPullRequestResult, error) {
+	r, err := h.store.RevertPullRequest(ctx, repoSlug, number)
 	if err != nil {
 		return nil, ghError(err)
 	}
-	return connect.NewResponse(&v1.RevertPullRequestResponse{Number: int32(r.Number), Url: r.URL}), nil
+	return &command.RevertPullRequestResult{Number: r.Number, URL: r.URL}, nil
 }
 
 // MergePullRequest merges an open pull request.
-func (h *Gh) MergePullRequest(ctx context.Context, req *connect.Request[v1.MergePullRequestRequest]) (*connect.Response[v1.MergePullRequestResponse], error) {
-	method, ok := mergeMethods[req.Msg.GetMethod()]
+func (h *Gh) MergePullRequest(ctx context.Context, p command.MergePullRequestParams) (*command.MergePullRequestResult, error) {
+	method, ok := mergeMethods[p.Method]
 	if !ok {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("method is required: merge, squash, or rebase"))
 	}
-	r, err := h.store.MergePullRequest(ctx, req.Msg.GetRepoSlug(), int(req.Msg.GetNumber()),
-		gh.MergeRequest{Method: method, DeleteBranch: req.Msg.GetDeleteBranch(), ExpectedHeadSHA: req.Msg.GetExpectedHeadSha()})
+	r, err := h.store.MergePullRequest(ctx, p.RepoSlug, p.Number,
+		gh.MergeRequest{Method: method, DeleteBranch: p.DeleteBranch, ExpectedHeadSHA: p.ExpectedHeadSHA})
 	if err != nil {
 		return nil, ghError(err)
 	}
-	return connect.NewResponse(&v1.MergePullRequestResponse{
-		Merged: r.Merged, Sha: r.SHA, Message: r.Message, BranchDeleted: r.BranchDeleted,
-	}), nil
+	return &command.MergePullRequestResult{
+		Merged: r.Merged, SHA: r.SHA, Message: r.Message, BranchDeleted: r.BranchDeleted,
+	}, nil
 }
 
 var mergeMethods = map[v1.PullRequestMergeMethod]gh.MergeMethod{

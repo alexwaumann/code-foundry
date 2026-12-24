@@ -2,6 +2,7 @@ package daemon_test
 
 import (
 	"context"
+	"encoding/json"
 	"net"
 	"net/http"
 	"os"
@@ -59,11 +60,11 @@ func waitEndpoint(t *testing.T, p paths.Paths) client.Endpoint {
 	}
 }
 
-// TestProjectServiceEndToEnd runs the daemon and drives ProjectService over the
-// token-protected loopback listener: Register -> List -> CreateWorktree -> dirty file
-// observed on Watch -> RemoveWorktree -> Unregister, then a prompt shutdown with a
-// Watch stream still open.
-func TestProjectServiceEndToEnd(t *testing.T) {
+// TestProjectEndToEnd runs the daemon and takes a project through its life over the
+// token-protected loopback listener: Register -> project.list -> project.worktree.new -> dirty
+// file observed on the event stream -> project.worktree.remove -> project.unregister, then a
+// prompt shutdown with the event stream still open.
+func TestProjectEndToEnd(t *testing.T) {
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git not installed")
 	}
@@ -110,12 +111,28 @@ func TestProjectServiceEndToEnd(t *testing.T) {
 		Protocols: &protocols, DialContext: (&net.Dialer{}).DialContext,
 	}}}
 	c := codefoundryv1connect.NewProjectServiceClient(hc, ep.BaseURL)
+	commands := codefoundryv1connect.NewCommandServiceClient(hc, ep.BaseURL)
 
 	// The client's context is independent of the daemon's, so the shutdown check below
 	// sees whether the daemon ends the stream itself.
 	cctx, cancelClient := context.WithCancel(context.Background())
 	defer cancelClient()
-	stream, err := c.Watch(cctx, connect.NewRequest(&v1.WatchProjectsRequest{}))
+	// invoke runs a command as the CLI does, and reads its JSON into out unless that is nil.
+	invoke := func(out any, name string, args map[string]string) {
+		t.Helper()
+		res, err := commands.Invoke(cctx, connect.NewRequest(&v1.InvokeCommandRequest{Name: name, Args: args, Confirmed: true,
+			Context: &v1.UiContext{Origin: v1.CallOrigin_CALL_ORIGIN_CLI}}))
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if out != nil {
+			if err := json.Unmarshal([]byte(res.Msg.GetResultJson()), out); err != nil {
+				t.Fatalf("%s: %v in %s", name, err, res.Msg.GetResultJson())
+			}
+		}
+	}
+	stream, err := codefoundryv1connect.NewEventServiceClient(hc, ep.BaseURL).Watch(cctx,
+		connect.NewRequest(&v1.WatchEventsRequest{Sources: []v1.EventSource{v1.EventSource_EVENT_SOURCE_PROJECT}}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -123,7 +140,9 @@ func TestProjectServiceEndToEnd(t *testing.T) {
 	go func() {
 		defer close(events)
 		for stream.Receive() {
-			events <- stream.Msg()
+			if ev := stream.Msg().GetProject(); ev != nil {
+				events <- ev
+			}
 		}
 	}()
 	waitFor := func(what string, pred func(*v1.ProjectEvent) bool) {
@@ -152,11 +171,11 @@ func TestProjectServiceEndToEnd(t *testing.T) {
 	id := reg.Msg.GetProject().GetId()
 	waitFor("project_updated", func(ev *v1.ProjectEvent) bool { return ev.GetProjectUpdated().GetId() == id })
 
-	list, err := c.List(cctx, connect.NewRequest(&v1.ListProjectsRequest{}))
-	if err != nil || len(list.Msg.GetProjects()) != 1 {
-		t.Fatalf("List = %v, %v", list, err)
+	var list struct{ Items []struct{ ID, Path string } }
+	if invoke(&list, "project.list", nil); len(list.Items) != 1 || list.Items[0].ID != id || list.Items[0].Path != projectDir {
+		t.Fatalf("project.list = %v", list)
 	}
-	main := list.Msg.GetProjects()[0].GetWorktrees()[0]
+	main := reg.Msg.GetProject().GetWorktrees()[0]
 	if main.GetPath() != projectDir || main.GetBranch() != "main" || main.GetStatus().GetUpstream() != "origin/main" {
 		t.Fatalf("main worktree = %v", main)
 	}
@@ -175,11 +194,9 @@ func TestProjectServiceEndToEnd(t *testing.T) {
 		t.Fatalf("ListDirectories(~/pr) = %v", ld.Msg)
 	}
 
-	cw, err := c.CreateWorktree(cctx, connect.NewRequest(&v1.CreateWorktreeRequest{ProjectId: id, Branch: "e2e/one"}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	wt := cw.Msg.GetWorktree().GetPath()
+	var made struct{ Path string }
+	invoke(&made, "project.worktree.new", map[string]string{"project": id, "branch": "e2e/one"})
+	wt := made.Path
 	realHome, _ := filepath.EvalSymlinks(home) // /tmp is a symlink; worktree paths are resolved
 	if wt != filepath.Join(realHome, "worktrees", "_local", "proj", "e2e-one") {
 		t.Fatalf("worktree path = %s", wt)
@@ -190,27 +207,19 @@ func TestProjectServiceEndToEnd(t *testing.T) {
 	}
 	// Asked for, not left to FSEvents: fseventsd can take over ten seconds on a busy machine.
 	// That a real stream reaches the store is TestStreamSeesNestedEdits'.
-	if _, err := c.Refresh(cctx, connect.NewRequest(&v1.RefreshProjectRequest{Id: id})); err != nil {
-		t.Fatal(err)
-	}
+	invoke(nil, "project.refresh", map[string]string{"project": id})
 	waitFor("worktree_updated dirty", func(ev *v1.ProjectEvent) bool {
 		w := ev.GetWorktreeUpdated()
 		return w.GetPath() == wt && w.GetStatus().GetUntracked() == 1 && w.GetStatus().GetDirty()
 	})
 
-	if _, err := c.RemoveWorktree(cctx, connect.NewRequest(&v1.RemoveWorktreeRequest{
-		ProjectId: id, Path: wt, Force: true, DeleteBranch: true,
-	})); err != nil {
-		t.Fatal(err)
-	}
+	invoke(nil, "project.worktree.remove", map[string]string{"project": id, "path": wt, "force": "true", "delete-branch": "true"})
 	waitFor("worktree_removed", func(ev *v1.ProjectEvent) bool { return ev.GetWorktreeRemoved().GetPath() == wt })
 
-	if _, err := c.Unregister(cctx, connect.NewRequest(&v1.UnregisterProjectRequest{Id: id})); err != nil {
-		t.Fatal(err)
-	}
+	invoke(nil, "project.unregister", map[string]string{"project": id})
 	waitFor("project_removed", func(ev *v1.ProjectEvent) bool { return ev.GetProjectRemovedId() == id })
 
-	// Shutdown must not wait out the 5s graceful timeout for the open Watch stream.
+	// Shutdown must not wait out the 5s graceful timeout for the open event stream.
 	start := time.Now()
 	stop()
 	select {
@@ -220,7 +229,7 @@ func TestProjectServiceEndToEnd(t *testing.T) {
 		}
 		done <- nil // for the cleanup
 	case <-time.After(4 * time.Second):
-		t.Fatal("daemon did not shut down promptly with a Watch stream open")
+		t.Fatal("daemon did not shut down promptly with the event stream open")
 	}
 	if d := time.Since(start); d > 2*time.Second {
 		t.Fatalf("shutdown took %v", d)

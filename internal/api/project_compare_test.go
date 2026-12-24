@@ -17,7 +17,7 @@ import (
 )
 
 func TestCompareWorktreeMaps(t *testing.T) {
-	fake, c := newProjectServer(t)
+	fake, _, c := newProjectServer(t)
 	ctx := context.Background()
 	if _, err := c.Register(ctx, connect.NewRequest(&v1.RegisterProjectRequest{Path: "/code/proj"})); err != nil {
 		t.Fatal(err)
@@ -80,7 +80,7 @@ func TestCompareSidesDefault(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			fake, c := newProjectServer(t)
+			fake, _, c := newProjectServer(t)
 			ctx := context.Background()
 			if _, err := c.Register(ctx, connect.NewRequest(&v1.RegisterProjectRequest{Path: "/code/proj"})); err != nil {
 				t.Fatal(err)
@@ -98,7 +98,7 @@ func TestCompareSidesDefault(t *testing.T) {
 }
 
 func TestCompareRefusalCodes(t *testing.T) {
-	_, c := newProjectServer(t)
+	_, _, c := newProjectServer(t)
 	ctx := context.Background()
 	if _, err := c.Register(ctx, connect.NewRequest(&v1.RegisterProjectRequest{Path: "/code/proj"})); err != nil {
 		t.Fatal(err)
@@ -167,7 +167,7 @@ func TestReadErrorHidesGit(t *testing.T) {
 
 // The commits of a comparison map as they are, and an unset side is the list's default.
 func TestListCompareCommitsMaps(t *testing.T) {
-	fake, c := newProjectServer(t)
+	fake, _, c := newProjectServer(t)
 	ctx := context.Background()
 	if _, err := c.Register(ctx, connect.NewRequest(&v1.RegisterProjectRequest{Path: "/code/proj"})); err != nil {
 		t.Fatal(err)
@@ -199,7 +199,7 @@ func TestListCompareCommitsMaps(t *testing.T) {
 
 // One commit's message maps as it is, and a refusal keeps its code.
 func TestGetCompareCommitMaps(t *testing.T) {
-	fake, c := newProjectServer(t)
+	fake, _, c := newProjectServer(t)
 	ctx := context.Background()
 	if _, err := c.Register(ctx, connect.NewRequest(&v1.RegisterProjectRequest{Path: "/code/proj"})); err != nil {
 		t.Fatal(err)

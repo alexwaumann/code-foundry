@@ -288,7 +288,7 @@ func TestUnnamedQuestionShowsAnActionsCommand(t *testing.T) {
 		t.Errorf("an unknown action: err = %v", err)
 	}
 	for _, m := range act.Requests() {
-		if _, ran := m.(*v1.RunActionRequest); ran {
+		if _, ran := m.(command.RunActionParams); ran {
 			t.Errorf("ran %v", m)
 		}
 	}

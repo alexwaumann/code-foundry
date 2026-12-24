@@ -1,7 +1,6 @@
 /**
- * ProjectService.Rename (and the project.rename command's run, mock/areas/projects.ts), as
- * internal/store/project/rename.go: the new name follows the daemon's rules
- * (src/lib/projectName.ts). Only the name changes.
+ * The project.rename command's run (mock/areas/projects.ts), as internal/store/project/rename.go:
+ * the new name follows the daemon's rules (src/lib/projectName.ts). Only the name changes.
  */
 import { Code, ConnectError } from "@connectrpc/connect";
 import { goQuote } from "./invoke";
@@ -13,7 +12,7 @@ export interface RenameWorld {
   setProjectName(id: string, name: string): void;
 }
 
-/** ProjectService.Rename and project.rename (whose ref Invoke resolved to an id): the store's Rename, by id. */
+/** project.rename (whose ref Invoke resolved to an id): the store's Rename, by id. */
 export function renameProjectIn(world: RenameWorld, id: string, name: string): { id: string; name: string } {
   const all = world.projectList();
   const p = all.find((x) => x.id === id);

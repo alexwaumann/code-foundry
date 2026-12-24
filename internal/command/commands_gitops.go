@@ -11,39 +11,58 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
-	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// GitOpsBackend is the slice of GitOpsService the git.*, pr.*, worktree.open.* and
-// view.open.url commands need, in generated Connect signatures (see TerminalBackend).
+// CreatePullRequestParams is what GitOps.CreatePullRequest takes.
+type CreatePullRequestParams struct {
+	WorktreePath string
+	// Default: the subject of the branch's last commit.
+	Title string
+	Body  string
+	Draft bool
+	// Base branch. Default: the repository's default branch on GitHub.
+	Base string
+}
+
+// GitOpsBackend is what the git.*, pr.*, worktree.open.* and view.open.url commands need of
+// internal/api's GitOps.
 type GitOpsBackend interface {
-	Fetch(context.Context, *connect.Request[v1.GitFetchRequest]) (*connect.Response[v1.GitFetchResponse], error)
-	Pull(context.Context, *connect.Request[v1.GitPullRequest]) (*connect.Response[v1.GitPullResponse], error)
-	Push(context.Context, *connect.Request[v1.GitPushRequest]) (*connect.Response[v1.GitPushResponse], error)
-	CreatePullRequest(context.Context, *connect.Request[v1.CreatePullRequestRequest]) (*connect.Response[v1.CreatePullRequestResponse], error)
-	OpenPullRequest(context.Context, *connect.Request[v1.OpenPullRequestRequest]) (*connect.Response[v1.OpenPullRequestResponse], error)
+	Fetch(ctx context.Context, worktreePath, remote, branch string) (*v1.GitOp, error)
+	Pull(ctx context.Context, worktreePath string, rebase bool) (*v1.GitOp, error)
+	Push(ctx context.Context, worktreePath string, forceWithLease bool) (*v1.GitOp, error)
+	CreatePullRequest(context.Context, CreatePullRequestParams) (*v1.GitOp, error)
+	OpenPullRequest(ctx context.Context, worktreePath string) (*v1.GitOp, error)
 	DesktopBackend
 }
 
-// DesktopBackend is the slice of GitOpsService that opens things in other apps, for the
-// worktree.* and workspace.open.editor commands and view.open.url.
+// OpenEditorParams is what GitOps.OpenEditor takes.
+type OpenEditorParams struct {
+	WorktreePath string
+	// Optional file to open instead of the folder: absolute, or relative to
+	// WorktreePath. Must be under the home directory.
+	File string
+	// 1-based line to open file at; 0 for none. VS Code, Cursor and Windsurf get
+	// `-g file:line`, Zed and Sublime Text `file:line`; other editors only the file.
+	Line uint32
+	// The bundle id of an installed editor app (EditorApp.BundleID) to open with
+	// (`open -b`) instead of the configured editor; line is then ignored. An id
+	// ListEditorApps does not list is INVALID_ARGUMENT.
+	App string
+}
+
+// DesktopBackend is what the commands that open something in another app (worktree.open.editor,
+// worktree.reveal, workspace.open.editor, view.open.url) need of internal/api's GitOps.
 type DesktopBackend interface {
-	OpenEditor(context.Context, *connect.Request[v1.OpenEditorRequest]) (*connect.Response[v1.OpenEditorResponse], error)
-	Reveal(context.Context, *connect.Request[v1.RevealRequest]) (*connect.Response[v1.RevealResponse], error)
-	OpenUrl(context.Context, *connect.Request[v1.OpenUrlRequest]) (*connect.Response[v1.OpenUrlResponse], error)
+	OpenEditor(context.Context, OpenEditorParams) (*v1.GitOp, error)
+	Reveal(ctx context.Context, worktreePath, file string) (*v1.GitOp, error)
+	OpenUrl(ctx context.Context, url string) (*v1.GitOp, error)
 	ListEditorApps(context.Context, *connect.Request[v1.ListEditorAppsRequest]) (*connect.Response[v1.ListEditorAppsResponse], error)
 }
 
-var (
-	_ GitOpsBackend = codefoundryv1connect.GitOpsServiceHandler(nil)
-	_ GitOpsBackend = codefoundryv1connect.GitOpsServiceClient(nil)
-)
-
 // GitOpsDeps are the git operation commands' dependencies.
 type GitOpsDeps struct {
-	// Backend runs the operations. Nil registers the commands against
-	// UnimplementedGitOpsServiceHandler.
+	// Backend runs the operations. Nil registers the commands failing with Unimplemented.
 	Backend GitOpsBackend
 	// GitHubSlug returns the GitHub "owner/name" of the context's worktree (or project), or
 	// "". pr.create and pr.open are available only when it is non-empty. Nil means never.
@@ -77,15 +96,12 @@ func outsideErr(c Context) error {
 
 func hasActiveWorktree(c Context) bool { return c.ActiveWorktreePath != "" }
 
-// opResult turns a GitOpsService response into the command's result (see gitOpResult).
-func opResult[T any, PT interface {
-	*T
-	GetOp() *v1.GitOp
-}](res *connect.Response[T], err error) (Result, error) {
+// opResult turns a GitOpsBackend answer into the command's result (see gitOpResult).
+func opResult(op *v1.GitOp, err error) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
-	return gitOpResult(PT(res.Msg).GetOp())
+	return gitOpResult(op)
 }
 
 // gitOpResult turns a finished operation into the command's result. A failed op is an
@@ -123,9 +139,6 @@ func tailLines(s string, n int) string {
 // worktree.open.editor, editor.list, worktree.reveal, and view.open.url.
 func RegisterGitOps(r *Registry, d GitOpsDeps) error {
 	b := d.Backend
-	if b == nil {
-		b = codefoundryv1connect.UnimplementedGitOpsServiceHandler{}
-	}
 	slug := d.GitHubSlug
 	if slug == nil {
 		slug = func(Context) string { return "" }
@@ -189,7 +202,7 @@ func RegisterGitOps(r *Registry, d GitOpsDeps) error {
 	cwdWT.DefaultToCwd = true
 	cwdWT.Description = "Worktree path (CLI default: the working directory)"
 	fileArg := ArgSpec{Name: "file", Type: Path, Description: "A file to open instead of the worktree"}
-	return r.RegisterAll(
+	return r.RegisterAll(append(needs(b,
 		Command{
 			Name:           "git.fetch",
 			JSON:           gitOperationJSON,
@@ -200,7 +213,7 @@ func RegisterGitOps(r *Registry, d GitOpsDeps) error {
 			When:           hasRemote,
 			WhyUnavailable: whyNoRemote,
 			Run: guard(func(ctx context.Context, _ Context, a Args) (Result, error) {
-				res, err := b.Fetch(ctx, connect.NewRequest(&v1.GitFetchRequest{WorktreePath: a.Path("worktree")}))
+				res, err := b.Fetch(ctx, a.Path("worktree"), "", "")
 				return gitOperation(opResult(res, err))
 			}),
 		},
@@ -216,7 +229,7 @@ func RegisterGitOps(r *Registry, d GitOpsDeps) error {
 			When:           hasRemote,
 			WhyUnavailable: whyNoRemote,
 			Run: guard(func(ctx context.Context, _ Context, a Args) (Result, error) {
-				res, err := b.Pull(ctx, connect.NewRequest(&v1.GitPullRequest{WorktreePath: a.Path("worktree"), Rebase: a.Bool("rebase")}))
+				res, err := b.Pull(ctx, a.Path("worktree"), a.Bool("rebase"))
 				return gitOperation(opResult(res, err))
 			}),
 		},
@@ -232,7 +245,7 @@ func RegisterGitOps(r *Registry, d GitOpsDeps) error {
 			When:           hasRemote,
 			WhyUnavailable: whyNoRemote,
 			Run: guard(func(ctx context.Context, _ Context, a Args) (Result, error) {
-				res, err := b.Push(ctx, connect.NewRequest(&v1.GitPushRequest{WorktreePath: a.Path("worktree"), ForceWithLease: a.Bool("force-with-lease")}))
+				res, err := b.Push(ctx, a.Path("worktree"), a.Bool("force-with-lease"))
 				return gitOperation(opResult(res, err))
 			}),
 		},
@@ -251,14 +264,14 @@ func RegisterGitOps(r *Registry, d GitOpsDeps) error {
 			When:           hasGitHub,
 			WhyUnavailable: whyNoGitHub,
 			Run: guard(func(ctx context.Context, uctx Context, a Args) (Result, error) {
-				res, err := b.CreatePullRequest(ctx, connect.NewRequest(&v1.CreatePullRequestRequest{
+				res, err := b.CreatePullRequest(ctx, CreatePullRequestParams{
 					WorktreePath: a.Path("worktree"), Title: a.String("title"), Body: a.String("body"), Draft: a.Bool("draft"), Base: a.String("base"),
-				}))
+				})
 				r, err := gitOperation(opResult(res, err))
 				if err != nil {
 					return r, err
 				}
-				line, link := linkCallerPR(ctx, d.Link, uctx, res.Msg.GetOp().GetUrl())
+				line, link := linkCallerPR(ctx, d.Link, uctx, res.GetUrl())
 				if op, ok := r.JSON.(GitOperation); ok {
 					r.JSON = PullRequestCreated{GitOperation: op, ThreadLink: link}
 				}
@@ -275,7 +288,7 @@ func RegisterGitOps(r *Registry, d GitOpsDeps) error {
 			When:           hasGitHub,
 			WhyUnavailable: whyNoGitHub,
 			Run: guard(func(ctx context.Context, _ Context, a Args) (Result, error) {
-				res, err := b.OpenPullRequest(ctx, connect.NewRequest(&v1.OpenPullRequestRequest{WorktreePath: a.Path("worktree")}))
+				res, err := b.OpenPullRequest(ctx, a.Path("worktree"))
 				return gitOperation(opResult(res, err))
 			}),
 		},
@@ -293,30 +306,10 @@ func RegisterGitOps(r *Registry, d GitOpsDeps) error {
 				if a.Int("line") < 0 {
 					return Result{}, InvalidArg("line", "line %d is negative", a.Int("line"))
 				}
-				res, err := b.OpenEditor(ctx, connect.NewRequest(&v1.OpenEditorRequest{
+				res, err := b.OpenEditor(ctx, OpenEditorParams{
 					WorktreePath: a.Path("worktree"), File: a.Path("file"), Line: uint32(a.Int("line")), App: strings.TrimSpace(a.String("app")),
-				}))
+				})
 				return gitOperation(opResult(res, err))
-			},
-		},
-		Command{
-			Name:         "editor.list",
-			JSON:         reflect.TypeFor[pageapi.EditorListResult](),
-			NoIndex:      true,
-			NoPalette:    true,
-			ReadOnly:     true,
-			Title:        "List Editor Apps",
-			Description:  "List the editors installed as apps (VS Code, Cursor, Zed, Devin, Sublime Text, JetBrains IDEs, Xcode) that `worktree open editor --app` opens with.",
-			Category:     "Worktree",
-			NoKeybinding: true,
-			Args:         []ArgSpec{{Name: "refresh", Type: Bool, Description: "Look for installed apps again instead of using the list found earlier"}},
-			Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
-				// One read, which the text shows and --json is.
-				list, err := readOnce[pageapi.EditorListResult](ctx, r, uctx, "editor.list", a, nil)
-				if err != nil {
-					return Result{}, err
-				}
-				return Result{Message: formatEditorApps(list.Items), JSON: list}, nil
 			},
 		},
 		Command{
@@ -328,7 +321,7 @@ func RegisterGitOps(r *Registry, d GitOpsDeps) error {
 			Args:        []ArgSpec{cwdWT, fileArg},
 			When:        hasActiveWorktree,
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-				res, err := b.Reveal(ctx, connect.NewRequest(&v1.RevealRequest{WorktreePath: a.Path("worktree"), File: a.Path("file")}))
+				res, err := b.Reveal(ctx, a.Path("worktree"), a.Path("file"))
 				return gitOperation(opResult(res, err))
 			},
 		},
@@ -342,11 +335,35 @@ func RegisterGitOps(r *Registry, d GitOpsDeps) error {
 			NoKeybinding: true,
 			Args:         []ArgSpec{{Name: "url", Type: String, Required: true, Description: "http or https URL"}},
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-				res, err := b.OpenUrl(ctx, connect.NewRequest(&v1.OpenUrlRequest{Url: a.String("url")}))
+				res, err := b.OpenUrl(ctx, a.String("url"))
 				return gitOperation(opResult(res, err))
 			},
 		},
-	)
+	), editorListCommand(r))...)
+}
+
+// editorListCommand is editor.list, a read that needs no backend.
+func editorListCommand(r *Registry) Command {
+	return Command{
+		Name:         "editor.list",
+		JSON:         reflect.TypeFor[pageapi.EditorListResult](),
+		NoIndex:      true,
+		NoPalette:    true,
+		ReadOnly:     true,
+		Title:        "List Editor Apps",
+		Description:  "List the editors installed as apps (VS Code, Cursor, Zed, Devin, Sublime Text, JetBrains IDEs, Xcode) that `worktree open editor --app` opens with.",
+		Category:     "Worktree",
+		NoKeybinding: true,
+		Args:         []ArgSpec{{Name: "refresh", Type: Bool, Description: "Look for installed apps again instead of using the list found earlier"}},
+		Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
+			// One read, which the text shows and --json is.
+			list, err := readOnce[pageapi.EditorListResult](ctx, r, uctx, "editor.list", a, nil)
+			if err != nil {
+				return Result{}, err
+			}
+			return Result{Message: formatEditorApps(list.Items), JSON: list}, nil
+		},
+	}
 }
 
 // formatEditorApps is editor.list's table.

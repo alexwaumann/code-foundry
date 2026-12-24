@@ -11,7 +11,6 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
-	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 )
 
 // WorktreeCleaner lists the projects and removes one's landed worktrees. It cannot remove a
@@ -24,10 +23,10 @@ type WorktreeCleaner interface {
 // ProjectCleanupDeps are project.worktree.cleanup's dependencies.
 type ProjectCleanupDeps struct {
 	// Project resolves the project and removes worktrees (ProjectService.CleanupWorktrees).
-	// Nil works like UnimplementedProjectServiceHandler.
+	// Nil makes the command fail with Unimplemented.
 	Project WorktreeCleaner
 	// GitOps fetches first, the same operation git.fetch runs (so the GUI shows its
-	// toast). Nil works like UnimplementedGitOpsServiceHandler.
+	// toast). Nil makes the command fail with Unimplemented.
 	GitOps GitOpsBackend
 	// NotGit makes the command unavailable in a project without git.
 	NotGit NotGitFunc
@@ -52,13 +51,7 @@ const cleanupConfirm = "Fetch {project} and remove the worktrees Code Foundry ma
 // command with why.
 func RegisterProjectCleanup(r *Registry, d ProjectCleanupDeps) error {
 	projectB := d.Project
-	if projectB == nil {
-		projectB = codefoundryv1connect.UnimplementedProjectServiceHandler{}
-	}
 	ops := d.GitOps
-	if ops == nil {
-		ops = codefoundryv1connect.UnimplementedGitOpsServiceHandler{}
-	}
 	notGit := d.NotGit.or()
 	cleanup := func(ctx context.Context, a Args, dry bool) (*v1.CleanupWorktreesResponse, error) {
 		res, err := projectB.CleanupWorktrees(ctx, connect.NewRequest(&v1.CleanupWorktreesRequest{
@@ -69,7 +62,7 @@ func RegisterProjectCleanup(r *Registry, d ProjectCleanupDeps) error {
 		}
 		return res.Msg, nil
 	}
-	return r.Register(Command{
+	return r.RegisterAll(needs(projectB, needs(ops, Command{
 		Name:  "project.worktree.cleanup",
 		JSON:  reflect.TypeFor[WorktreeCleanup](),
 		Title: "Clean Up Merged Worktrees",
@@ -108,7 +101,7 @@ func RegisterProjectCleanup(r *Registry, d ProjectCleanupDeps) error {
 				return Result{}, err
 			}
 			if hasOrigin {
-				res, err := ops.Fetch(ctx, connect.NewRequest(&v1.GitFetchRequest{WorktreePath: main}))
+				res, err := ops.Fetch(ctx, main, "", "")
 				if _, err := opResult(res, err); err != nil {
 					// Without fresh remote refs nothing is removed.
 					return Result{}, err
@@ -120,17 +113,17 @@ func RegisterProjectCleanup(r *Registry, d ProjectCleanupDeps) error {
 			}
 			return Result{Message: cleanupMessage(res), JSON: worktreeCleanupOf(res)}, nil
 		},
-	})
+	})...)...)
 }
 
 // fetchTarget returns the main worktree of the repository with id and whether it has
 // an origin remote (the base the cleanup rule compares with is origin/<default>).
 func fetchTarget(ctx context.Context, b ProjectLister, id string) (main string, hasOrigin bool, err error) {
-	res, err := b.List(ctx, connect.NewRequest(&v1.ListProjectsRequest{}))
+	res, err := b.List(ctx)
 	if err != nil {
 		return "", false, err
 	}
-	for _, r := range res.Msg.GetProjects() {
+	for _, r := range res {
 		if r.GetId() != id {
 			continue
 		}

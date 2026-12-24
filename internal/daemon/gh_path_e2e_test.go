@@ -2,10 +2,12 @@ package daemon_test
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -77,16 +79,22 @@ func TestCreatePullRequestRunsTheConfiguredGh(t *testing.T) {
 	ep := waitEndpoint(t, p)
 	hc := &http.Client{Transport: bearer{token: ep.Token, next: http.DefaultTransport}}
 
-	if _, err := codefoundryv1connect.NewProjectServiceClient(hc, ep.BaseURL).Register(ctx,
-		connect.NewRequest(&v1.RegisterProjectRequest{Path: checkout})); err != nil {
+	commands := codefoundryv1connect.NewCommandServiceClient(hc, ep.BaseURL)
+	invoke := func(name string, uctx *v1.UiContext, args map[string]string) string {
+		t.Helper()
+		uctx.Origin = v1.CallOrigin_CALL_ORIGIN_CLI
+		res, err := commands.Invoke(ctx, connect.NewRequest(&v1.InvokeCommandRequest{Name: name, Args: args, Context: uctx}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res.Msg.GetResultJson()
+	}
+	var added struct{ ID string }
+	if err := json.Unmarshal([]byte(invoke("project.add", &v1.UiContext{}, map[string]string{"path": checkout})), &added); err != nil {
 		t.Fatal(err)
 	}
-	res, err := codefoundryv1connect.NewGitOpsServiceClient(hc, ep.BaseURL).CreatePullRequest(ctx,
-		connect.NewRequest(&v1.CreatePullRequestRequest{WorktreePath: checkout}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if op := res.Msg.GetOp(); op.GetUrl() != "https://github.com/o/r/pull/2" {
-		t.Errorf("created %q, want the one of the configured gh\n%s", op.GetUrl(), op.GetOutput())
+	created := invoke("pr.create", &v1.UiContext{ActiveProjectId: added.ID, ActiveWorktreePath: checkout}, nil)
+	if !strings.Contains(created, `"https://github.com/o/r/pull/2"`) {
+		t.Errorf("created %s, want the one of the configured gh", created)
 	}
 }

@@ -16,28 +16,74 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
-	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	layoutstore "github.com/alexwaumann/code-foundry/internal/store/layout"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// ActionBackend is the slice of ActionService the action.* commands need, in generated
-// Connect signatures (see TerminalBackend for why).
-type ActionBackend interface {
-	List(context.Context, *connect.Request[v1.ListActionsRequest]) (*connect.Response[v1.ListActionsResponse], error)
-	Create(context.Context, *connect.Request[v1.CreateActionRequest]) (*connect.Response[v1.CreateActionResponse], error)
-	Update(context.Context, *connect.Request[v1.UpdateActionRequest]) (*connect.Response[v1.UpdateActionResponse], error)
-	Delete(context.Context, *connect.Request[v1.DeleteActionRequest]) (*connect.Response[v1.DeleteActionResponse], error)
-	Run(context.Context, *connect.Request[v1.RunActionRequest]) (*connect.Response[v1.RunActionResponse], error)
-	WaitRun(context.Context, *connect.Request[v1.WaitActionRunRequest]) (*connect.Response[v1.WaitActionRunResponse], error)
-	StopRun(context.Context, *connect.Request[v1.StopActionRunRequest]) (*connect.Response[v1.StopActionRunResponse], error)
-	LastRun(context.Context, *connect.Request[v1.LastActionRunRequest]) (*connect.Response[v1.LastActionRunResponse], error)
+// CreateActionParams is what Action.Create takes.
+type CreateActionParams struct {
+	ProjectID string
+	Name      string
+	Command   string
+	// UNSPECIFIED: PLAY.
+	Icon             v1.ActionIcon
+	InTerminal       bool
+	OnWorktreeCreate bool
 }
 
-var (
-	_ ActionBackend = codefoundryv1connect.ActionServiceHandler(nil)
-	_ ActionBackend = codefoundryv1connect.ActionServiceClient(nil)
-)
+// RunActionParams is what Action.Run takes.
+type RunActionParams struct {
+	// Action id, or its name (ignoring case) within the owner's project or ProjectID. With
+	// a thread: an action of any project of its set; a name is looked up in the cwd's
+	// project first, then in the other members (one action, else INVALID_ARGUMENT).
+	Action string
+	// The owning thread: the run goes to the thread's checkout of the action's project
+	// (its terminal tabs, its run records). Wins over WorktreePath.
+	ThreadID string
+	// The owning worktree when there is no thread: a registered worktree of the action's
+	// project.
+	WorktreePath string
+	// The project to find the action's name in; default: the owner's (with a thread, one of
+	// its projects).
+	ProjectID string
+	// UNSPECIFIED: the action's InTerminal.
+	Mode v1.ActionRunMode
+}
+
+// ListActionsResult is what Action.List gives.
+type ListActionsResult struct {
+	Actions []*v1.Action
+	// Newest first.
+	Runs []*v1.ActionRun
+	// Each listed action's newest run record (any trigger), newest first; actions that
+	// never ran have none. Unlike runs, these outlive a daemon restart.
+	LastRuns []*v1.ActionRunRecord
+}
+
+// UpdateActionParams is what Action.Update takes.
+type UpdateActionParams struct {
+	// Action id.
+	ID               string
+	Name             *string
+	Command          *string
+	Icon             *v1.ActionIcon
+	InTerminal       *bool
+	OnWorktreeCreate *bool
+	// Move to this 0-based index within the project (clamped).
+	Position *int
+}
+
+// ActionBackend is what the action.* commands need of internal/api's Action.
+type ActionBackend interface {
+	List(ctx context.Context, projectID string) (*ListActionsResult, error)
+	Create(context.Context, CreateActionParams) (*v1.Action, error)
+	Update(context.Context, UpdateActionParams) (*v1.Action, error)
+	Delete(ctx context.Context, id string) error
+	Run(context.Context, RunActionParams) (*v1.ActionRun, error)
+	WaitRun(ctx context.Context, runID string) (*v1.ActionRun, error)
+	StopRun(ctx context.Context, runID string) (*v1.ActionRun, error)
+	LastRun(context.Context, *connect.Request[v1.LastActionRunRequest]) (*connect.Response[v1.LastActionRunResponse], error)
+}
 
 // ActionDeps are the action.* commands' dependencies. Project and Thread find the
 // project and the owner of a run the way terminal.new finds a shell's.
@@ -94,12 +140,12 @@ const noProject = "actions belong to a project: pass --project, select a thread 
 // the name or id can mean (a name is unique only within a project, and the store picks
 // among the thread's). Each is quoted, as the call is.
 func actionCommandLines(ctx context.Context, b ActionBackend, ref string) (string, error) {
-	res, err := b.List(ctx, connect.NewRequest(&v1.ListActionsRequest{}))
+	res, err := b.List(ctx, "")
 	if err != nil {
 		return "", err
 	}
 	var lines []string
-	for _, x := range res.Msg.GetActions() {
+	for _, x := range res.Actions {
 		if x.GetId() != ref && !strings.EqualFold(x.GetName(), ref) {
 			continue
 		}
@@ -128,7 +174,7 @@ func RegisterAction(r *Registry, d ActionDeps) error {
 	listProjectArg := ArgSpec{Name: "project", Type: String, Description: "Only this project's: its id, name, or a path inside it (default: every project's)"}
 	iconArg := ArgSpec{Name: "icon", Type: Enum, Enum: actionIconNames(), Description: "Icon"}
 	whyNoProject := func(Context) string { return noProject }
-	return r.RegisterAll(
+	return r.RegisterAll(needs(d.Action,
 		Command{
 			Name:      "action.list",
 			JSON:      reflect.TypeFor[pageapi.ActionListResult](),
@@ -177,14 +223,13 @@ func RegisterAction(r *Registry, d ActionDeps) error {
 				if err != nil {
 					return Result{}, err
 				}
-				res, err := d.Action.Create(ctx, connect.NewRequest(&v1.CreateActionRequest{
-					ProjectId: projectID, Name: a.String("name"), Command: a.String("command"), Icon: actionIcon(a.String("icon")),
+				act, err := d.Action.Create(ctx, CreateActionParams{
+					ProjectID: projectID, Name: a.String("name"), Command: a.String("command"), Icon: actionIcon(a.String("icon")),
 					InTerminal: a.Bool("in-terminal"), OnWorktreeCreate: a.Bool("on-worktree-create"),
-				}))
+				})
 				if err != nil {
 					return Result{}, err
 				}
-				act := res.Msg.GetAction()
 				return actionResult(ctx, r, fmt.Sprintf("added action %s (%s)", act.GetName(), act.GetId()), act.GetId())
 			},
 		},
@@ -212,7 +257,7 @@ func RegisterAction(r *Registry, d ActionDeps) error {
 				if err != nil {
 					return Result{}, err
 				}
-				req := &v1.UpdateActionRequest{Id: act.GetId()}
+				req := UpdateActionParams{ID: act.GetId()}
 				str := func(name string) *string {
 					if !a.Has(name) {
 						return nil
@@ -234,17 +279,16 @@ func RegisterAction(r *Registry, d ActionDeps) error {
 					req.Icon = &icon
 				}
 				if a.Has("position") {
-					p := int32(a.Int("position"))
+					p := a.Int("position")
 					req.Position = &p
 				}
 				if req.Name == nil && req.Command == nil && req.Icon == nil && req.InTerminal == nil && req.OnWorktreeCreate == nil && req.Position == nil {
 					return Result{}, InvalidArg("action", "nothing to change: pass --name, --command, --icon, --in-terminal, --on-worktree-create or --position")
 				}
-				res, err := d.Action.Update(ctx, connect.NewRequest(req))
+				out, err := d.Action.Update(ctx, req)
 				if err != nil {
 					return Result{}, err
 				}
-				out := res.Msg.GetAction()
 				return actionResult(ctx, r, "updated action "+out.GetName(), out.GetId())
 			},
 		},
@@ -263,7 +307,7 @@ func RegisterAction(r *Registry, d ActionDeps) error {
 				if err != nil {
 					return Result{}, err
 				}
-				if _, err := d.Action.Delete(ctx, connect.NewRequest(&v1.DeleteActionRequest{Id: act.GetId()})); err != nil {
+				if err := d.Action.Delete(ctx, act.GetId()); err != nil {
 					return Result{}, err
 				}
 				return Result{Message: "removed action " + act.GetName()}, nil
@@ -313,15 +357,14 @@ func RegisterAction(r *Registry, d ActionDeps) error {
 				if err != nil {
 					return Result{}, err
 				}
-				req := &v1.RunActionRequest{Action: a.String("action"), ThreadId: o.thread, WorktreePath: o.worktree, ProjectId: o.project, Mode: mode}
+				req := RunActionParams{Action: a.String("action"), ThreadID: o.thread, WorktreePath: o.worktree, ProjectID: o.project, Mode: mode}
 				if o.thread != "" {
-					req.ProjectId = "" // any project of the thread's: the daemon finds the action among them
+					req.ProjectID = "" // any project of the thread's: the daemon finds the action among them
 				}
-				res, err := d.Action.Run(ctx, connect.NewRequest(req))
+				run, err := d.Action.Run(ctx, req)
 				if err != nil {
 					return Result{}, err
 				}
-				run := res.Msg.GetRun()
 				var tab string
 				if run.GetMode() == v1.ActionRunMode_ACTION_RUN_MODE_TERMINAL && run.GetTerminalId() != "" {
 					// The run is seen in its terminal's tab: linked to the run's thread and placed by the rules
@@ -373,11 +416,10 @@ func RegisterAction(r *Registry, d ActionDeps) error {
 			NoKeybinding: true,
 			Args:         []ArgSpec{{Name: "run", Type: String, Required: true, Positional: true, ID: RunID, Description: "Run id (r-...)" + IDHelp}},
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-				res, err := d.Action.StopRun(ctx, connect.NewRequest(&v1.StopActionRunRequest{RunId: a.String("run")}))
+				run, err := d.Action.StopRun(ctx, a.String("run"))
 				if err != nil {
 					return Result{}, err
 				}
-				run := res.Msg.GetRun()
 				if run.GetState() == v1.ActionRunState_ACTION_RUN_STATE_EXITED {
 					return actionRunResult(ctx, r, fmt.Sprintf("%s had finished already, with code %d (run %s)", run.GetActionName(), run.GetExitCode(), run.GetId()), run.GetId())
 				}
@@ -441,7 +483,7 @@ func RegisterAction(r *Registry, d ActionDeps) error {
 				return Result{Message: msg, JSON: offered}, nil
 			},
 		},
-	)
+	)...)
 }
 
 func withDefault(a ArgSpec, def string) ArgSpec {
@@ -473,12 +515,12 @@ func actionListProject(ctx context.Context, d ActionDeps, a Args) (string, map[s
 		id, err := resolveProjectRef(ctx, d.Project, ref)
 		return id, nil, err
 	}
-	res, err := d.Project.List(ctx, connect.NewRequest(&v1.ListProjectsRequest{}))
+	res, err := d.Project.List(ctx)
 	if err != nil {
 		return "", nil, err
 	}
 	names := map[string]string{}
-	for _, p := range res.Msg.GetProjects() {
+	for _, p := range res {
 		names[p.GetId()] = p.GetName()
 	}
 	return "", names, nil
@@ -502,12 +544,12 @@ func resolveProjectRef(ctx context.Context, projects ProjectLister, ref string) 
 // nor a path is returned as it is, for the command's backend to report (a ProjectID
 // arg's RefResolver).
 func projectRef(ctx context.Context, projects ProjectLister, ref string, strict bool) (string, error) {
-	res, err := projects.List(ctx, connect.NewRequest(&v1.ListProjectsRequest{}))
+	res, err := projects.List(ctx)
 	if err != nil {
 		return "", err
 	}
 	var byName []string
-	for _, r := range res.Msg.GetProjects() {
+	for _, r := range res {
 		if r.GetId() == ref {
 			return ref, nil
 		}
@@ -522,7 +564,7 @@ func projectRef(ctx context.Context, projects ProjectLister, ref string, strict 
 		return "", InvalidArg("project", "%d projects are named %s; pass an id (code-foundry project list)", len(byName), ref)
 	}
 	if p, err := ExpandPath(ref); err == nil && filepath.IsAbs(p) {
-		if id, _, ok := ownerWorktree(res.Msg.GetProjects(), "", "", realPath(p)); ok {
+		if id, _, ok := ownerWorktree(res, "", "", realPath(p)); ok {
 			return id, nil
 		}
 		return "", InvalidArg("project", "%s %s (code-foundry project list)", ref, notInProject)
@@ -537,11 +579,11 @@ func projectRef(ctx context.Context, projects ProjectLister, ref string, strict 
 // actionProject picks.
 func findAction(ctx context.Context, d ActionDeps, c Context, a Args) (*v1.Action, error) {
 	ref := strings.TrimSpace(a.String("action"))
-	all, err := d.Action.List(ctx, connect.NewRequest(&v1.ListActionsRequest{}))
+	all, err := d.Action.List(ctx, "")
 	if err != nil {
 		return nil, err
 	}
-	for _, act := range all.Msg.GetActions() {
+	for _, act := range all.Actions {
 		if act.GetId() == ref {
 			return act, nil
 		}
@@ -550,7 +592,7 @@ func findAction(ctx context.Context, d ActionDeps, c Context, a Args) (*v1.Actio
 	if err != nil {
 		return nil, err
 	}
-	for _, act := range all.Msg.GetActions() {
+	for _, act := range all.Actions {
 		if act.GetProjectId() == projectID && strings.EqualFold(act.GetName(), ref) {
 			return act, nil
 		}
@@ -563,7 +605,7 @@ func findAction(ctx context.Context, d ActionDeps, c Context, a Args) (*v1.Actio
 func stopAbandoned(ctx context.Context, d ActionDeps, id string) {
 	sctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 	defer cancel()
-	if _, err := d.Action.StopRun(sctx, connect.NewRequest(&v1.StopActionRunRequest{RunId: id})); err != nil {
+	if _, err := d.Action.StopRun(sctx, id); err != nil {
 		slog.Warn("action.run --wait: stop the abandoned run", "run", id, "err", err)
 	}
 }
@@ -571,11 +613,10 @@ func stopAbandoned(ctx context.Context, d ActionDeps, id string) {
 // waitRun waits for run id and reports it: a background run's output, then a line with
 // the exit code, which is also the result's ExitCode.
 func waitRun(ctx context.Context, r *Registry, d ActionDeps, id string) (Result, error) {
-	res, err := d.Action.WaitRun(ctx, connect.NewRequest(&v1.WaitActionRunRequest{RunId: id}))
+	run, err := d.Action.WaitRun(ctx, id)
 	if err != nil {
 		return Result{}, err
 	}
-	run := res.Msg.GetRun()
 	code := int(run.GetExitCode())
 	var sb strings.Builder
 	if run.GetMode() == v1.ActionRunMode_ACTION_RUN_MODE_BACKGROUND {

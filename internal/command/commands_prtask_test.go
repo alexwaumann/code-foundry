@@ -3,7 +3,6 @@ package command_test
 import (
 	"context"
 	"errors"
-	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
 	"slices"
 	"strings"
 	"testing"
@@ -13,18 +12,19 @@ import (
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
+	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
 )
 
 func TestPullRequestTask(t *testing.T) {
 	detail := func(slug string, refresh bool) *v1.GetPullRequestDetailRequest {
 		return &v1.GetPullRequestDetailRequest{RepoSlug: slug, Number: 7, Refresh: refresh}
 	}
-	list := &v1.ListProjectsRequest{}
-	fetch := func(at string) *v1.GitFetchRequest {
-		return &v1.GitFetchRequest{WorktreePath: at, Remote: "origin", Branch: "fix/it"}
+	list := commandtest.ListProjects{}
+	fetch := func(at string) commandtest.GitFetch {
+		return commandtest.GitFetch{WorktreePath: at, Remote: "origin", Branch: "fix/it"}
 	}
-	create := func(project string) *v1.CreateWorktreeRequest {
-		return &v1.CreateWorktreeRequest{ProjectId: project, Branch: "fix/it", BaseRef: "origin/fix/it"}
+	create := func(project string) command.CreateWorktreeParams {
+		return command.CreateWorktreeParams{ProjectID: project, Branch: "fix/it", BaseRef: "origin/fix/it"}
 	}
 	addWorktree := func(wt *v1.Worktree) func(*prThreadFixture) {
 		return func(f *prThreadFixture) {

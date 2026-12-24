@@ -18,21 +18,6 @@ service ProjectService {
   // can be added as a rooted workspace instead (the project.add-workspace command).
   // InvalidArgument for a path Register would refuse (outside home, not a directory).
   rpc InspectFolder(InspectFolderRequest) returns (InspectFolderResponse) {}
-  // Unregister forgets a project. Worktrees on disk are not touched.
-  rpc Unregister(UnregisterProjectRequest) returns (UnregisterProjectResponse) {}
-  // List returns registered projects with their worktrees.
-  rpc List(ListProjectsRequest) returns (ListProjectsResponse) {}
-  // Get returns one project.
-  rpc Get(GetProjectRequest) returns (GetProjectResponse) {}
-  // CreateWorktree creates a worktree with a new or existing branch.
-  rpc CreateWorktree(CreateWorktreeRequest) returns (CreateWorktreeResponse) {}
-  // RemoveWorktree removes a worktree (and optionally its branch). Without force it is
-  // refused while a live thread, a running terminal or a workspace holds it (the
-  // cleanup rule's non-git half).
-  rpc RemoveWorktree(RemoveWorktreeRequest) returns (RemoveWorktreeResponse) {}
-  // DeleteBranch deletes a local branch no worktree has checked out (and optionally
-  // origin's), for a branch whose worktree is already gone.
-  rpc DeleteBranch(DeleteBranchRequest) returns (DeleteBranchResponse) {}
   // CleanupWorktrees removes worktrees whose work is already in the default branch:
   // merged_clean (which includes "made by Code Foundry"), and no live thread, running
   // terminal or workspace holds them. It
@@ -40,10 +25,6 @@ service ProjectService {
   // before), re-evaluates, and removes with `git worktree remove` (never --force).
   // Branches are never deleted. dry_run only evaluates the current snapshot.
   rpc CleanupWorktrees(CleanupWorktreesRequest) returns (CleanupWorktreesResponse) {}
-  // Refresh forces a status reconcile for a project (or all projects when id is empty).
-  rpc Refresh(RefreshProjectRequest) returns (RefreshProjectResponse) {}
-  // Watch streams project and worktree changes.
-  rpc Watch(WatchProjectsRequest) returns (stream ProjectEvent) {}
   // GetWorktreeDetail returns the files changed and commits on a worktree against its
   // base (status.base_ref, else the local default branch). It computes on first call
   // (or after 10 idle minutes) and serves the cached result otherwise. While a
@@ -79,25 +60,6 @@ service ProjectService {
   // remote-tracking branches (origin/<name>), the branch names by recency, plus the
   // default branch.
   rpc ListRefs(ListRefsRequest) returns (ListRefsResponse) {}
-  // InitGit turns a project without git into a git repository: `git init -b
-  // <init.defaultBranch, else main>`, an empty "Initial commit", then a refresh.
-  // FailedPrecondition when the project is already a git repository.
-  rpc InitGit(InitGitRequest) returns (InitGitResponse) {}
-  // Rename sets a project's display name (registration names it after its folder).
-  // Nothing on disk changes: the folder, worktree paths and branches stay. The name is
-  // trimmed and NFC-normalised; InvalidArgument for an empty one, one over 100 bytes or
-  // with a control character or "/", "workspace" (the primary keyword) or another
-  // project's id; FailedPrecondition when another project has the name (any case), as
-  // project refs resolve a name only when exactly one project has it.
-  rpc Rename(RenameProjectRequest) returns (RenameProjectResponse) {}
-  // SetIncludeIgnored replaces a project's include patterns: git-ignored files its file
-  // search (Go to File, @ completion, text search) lists too, on top of the
-  // files.include_ignored setting's (FilesystemService.SearchFiles, SearchText). Each pattern is trimmed and repeats are
-  // dropped; an empty list clears them. InvalidArgument for an empty pattern, one over 200
-  // bytes, with a control character or a comma, starting with "!", "#", "/" or "~/", with
-  // a ".", ".." or empty segment, more than four "**" segments or a malformed glob, or
-  // more than 100 patterns. NotFound for an unknown project. Publishes the project.
-  rpc SetIncludeIgnored(SetIncludeIgnoredRequest) returns (SetIncludeIgnoredResponse) {}
   // SearchGitHub searches github.com repositories with GitHub's search syntax and
   // returns the first 20 matches, best match first. The Add Project dialog sends it on
   // Enter, never per keystroke. InvalidArgument for an empty query.
@@ -112,28 +74,12 @@ service ProjectService {
   // carry gh's last lines. Bounded at 15 minutes. Cancelling the stream kills the clone
   // and removes what it wrote.
   rpc Clone(CloneProjectRequest) returns (stream CloneProjectEvent) {}
-  // Create starts a new project at <config home>/projects/<name>: mkdir, `git init -b
-  // <init.defaultBranch, else main>`, an empty "Initial commit", then registers it.
-  // InvalidArgument for a name that is empty, starts with ".", or has anything but
-  // letters, digits, "-", "_" and "."; AlreadyExists when the folder exists.
-  rpc Create(CreateProjectRequest) returns (CreateProjectResponse) {}
   // ListPublishOwners lists where the viewer can publish a repository: their own
   // account (public and private) and every organization they belong to that lets them
   // create repositories (GitHub's viewerCanCreateRepositories), with the visibilities
   // the organization lets members create when GitHub says (it tells only org owners).
   // Cached for 10 minutes in memory and on disk; allow_stale serves an older list.
   rpc ListPublishOwners(ListPublishOwnersRequest) returns (ListPublishOwnersResponse) {}
-  // Publish creates <owner>/<name> on GitHub from a git project without an origin
-  // remote: `gh repo create <owner>/<name> --source <path> --remote origin --push
-  // --<visibility>`, then refreshes the project. FailedPrecondition when the project is
-  // not git or already has origin; a gh failure carries gh's last lines verbatim.
-  // Bounded at 5 minutes.
-  rpc Publish(PublishProjectRequest) returns (PublishProjectResponse) {}
-  // Delete unregisters a project made by Create and removes its folder from disk. Only
-  // a project directly inside the projects directory can be deleted (FailedPrecondition
-  // otherwise); nothing on GitHub is touched. The Add Project dialog calls it when a
-  // new project is cancelled before it is kept or published.
-  rpc Delete(DeleteProjectRequest) returns (DeleteProjectResponse) {}
 }
 
 message Project {
@@ -270,102 +216,6 @@ message ChildRepo {
   string name = 2;
 }
 
-message UnregisterProjectRequest {
-  string id = 1;
-}
-
-message UnregisterProjectResponse {}
-
-message ListProjectsRequest {}
-
-message ListProjectsResponse {
-  repeated Project projects = 1;
-}
-
-message GetProjectRequest {
-  string id = 1;
-}
-
-message GetProjectResponse {
-  Project project = 1;
-}
-
-// The worktree always goes to <config home>/worktrees/<owner>/<repo>/<branch>
-// (_local/<repo name> in place of owner/repo when origin is not on GitHub); where
-// worktrees go is the app's, not the caller's.
-message CreateWorktreeRequest {
-  // Field 4 was an explicit path.
-  reserved 4;
-  reserved "path";
-  string project_id = 1;
-  // Branch to check out. Created from base_ref when it does not exist.
-  string branch = 2;
-  // Ref to branch from when creating. Defaults to the default branch. With
-  // projects.base_from_origin (default on) the default branch, or a base_ref that is
-  // a bare branch name, is origin's copy (fetched first) unless the local branch is
-  // ahead of it (a diverged one counts), then the local branch; the local branch when
-  // origin has no such branch. Off: the local default branch and base_ref exactly as
-  // given. A remote-tracking ref, tag, sha or expression is used as given.
-  string base_ref = 3;
-  // Fetch the remote branch the new branch may start from first (origin's copy of a
-  // bare name, before comparing it with the local branch, or a remote-tracking
-  // base_ref), or the branch itself when only origin has it. Bounded; a failed fetch
-  // is logged and the stale ref is used. With projects.base_from_origin off a new
-  // branch's start point is not fetched; a branch only origin has still is.
-  bool fetch = 5;
-  // Overrides projects.base_from_origin for this call: true is the rule (origin's
-  // copy of the default branch or a bare branch name, fetched with fetch, unless the
-  // local branch is ahead of it), false the local branch, base_ref used as typed and
-  // the new branch's start point not fetched. Unset: the setting.
-  optional bool base_from_origin = 6;
-}
-
-message CreateWorktreeResponse {
-  Worktree worktree = 1;
-}
-
-message RemoveWorktreeRequest {
-  string project_id = 1;
-  string path = 2;
-  // Also delete the worktree's branch: only when it is merged into the default branch
-  // (as DeleteBranch decides) unless force. A branch kept is a FailedPrecondition
-  // returned after the worktree is removed.
-  bool delete_branch = 3;
-  // Remove it even with uncommitted changes (deleting them), while a thread, a running
-  // terminal or a workspace holds it, and delete its branch even when unmerged.
-  bool force = 4;
-}
-
-message RemoveWorktreeResponse {}
-
-message DeleteBranchRequest {
-  string project_id = 1;
-  string branch = 2;
-  // Delete it whatever it holds (unmerged work is lost). Without it the local branch,
-  // and with remote origin's copy (fetched first), must be merged into origin/<default>
-  // (else the local default branch): reachable from it, or its changes landed there as
-  // a rebased or squash-merged copy. Otherwise nothing is deleted (FailedPrecondition
-  // naming the unmerged commits).
-  bool force = 3;
-  // Also `git push origin --delete <branch>`, leased on the tip that was checked. A
-  // branch origin does not have is not an error. Without force the open pull requests on
-  // GitHub that are based on it get the default branch as their base first, as deleting
-  // their base would close them for good; if they cannot, nothing is deleted
-  // (FailedPrecondition). With force GitHub closes them.
-  bool remote = 4;
-}
-
-message DeleteBranchResponse {
-  // Whether the local branch existed and was deleted; whether origin's was.
-  bool local_deleted = 1;
-  bool remote_deleted = 2;
-  // The open pull requests that were based on origin's branch: those given moved_to as their
-  // base before it went, and those that GitHub closes with it (force, as far as GitHub told).
-  repeated int32 moved_pull_requests = 3;
-  string moved_to = 4;
-  repeated int32 closed_pull_requests = 5;
-}
-
 message CleanupWorktreesRequest {
   // Project id or name (a name only when exactly one registered project has it).
   string project = 1;
@@ -420,7 +270,7 @@ message RemovedWorktree {
 
 // UncommittedWork is the error detail (with FailedPrecondition) of a worktree removal
 // refused only because the worktrees have staged, modified, untracked or conflicted
-// files: ProjectService.RemoveWorktree without force. The worktrees carry their status
+// files: project.worktree.remove without force. The worktrees carry their status
 // counts, so a client can ask the user whether to delete that work and retry with force.
 message UncommittedWork {
   repeated Worktree worktrees = 1;
@@ -436,7 +286,7 @@ message ListRefsResponse {
   // The default branch as a base: "<default branch>", or "origin/<default branch>"
   // when only origin's copy exists. It names the branch, not which copy: what a new
   // worktree starts from is decided per repository at creation
-  // (CreateWorktreeRequest.base_ref), so sending it is the same as sending none.
+  // (the base of project.worktree.new), so sending it is the same as sending none.
   string default_ref = 2;
   // Branch short names, local and origin's remote-tracking branches merged by name
   // ("origin/" stripped, origin/HEAD skipped), the most recent commit first (a name's
@@ -445,45 +295,6 @@ message ListRefsResponse {
   // The default branch's short name ("main"); "" when unknown.
   string default_branch = 4;
 }
-
-message InitGitRequest {
-  string id = 1;
-}
-
-message InitGitResponse {
-  Project project = 1;
-}
-
-message RenameProjectRequest {
-  string id = 1;
-  string name = 2;
-}
-
-message RenameProjectResponse {
-  Project project = 1;
-}
-
-message SetIncludeIgnoredRequest {
-  string id = 1;
-  // The whole list, replacing the project's; empty clears it.
-  repeated string patterns = 2;
-}
-
-message SetIncludeIgnoredResponse {
-  Project project = 1;
-}
-
-message RefreshProjectRequest {
-  string id = 1;
-}
-
-message RefreshProjectResponse {}
-
-// The first event of every Watch stream is a snapshot of all projects; live changes
-// follow in publish order, each carrying the full state of what changed. A client
-// replaces its whole state on every snapshot event (the daemon sends another one if the
-// client fell behind and events were dropped) and applies the other events in order.
-message WatchProjectsRequest {}
 
 message ProjectEvent {
   oneof event {
@@ -853,15 +664,6 @@ message CloneProgress {
   bool transient = 2;
 }
 
-message CreateProjectRequest {
-  // The folder name under the projects directory.
-  string name = 1;
-}
-
-message CreateProjectResponse {
-  Project project = 1;
-}
-
 message ListPublishOwnersRequest {
   // Answer with the last fetched list however old it is, when there is one (the
   // publish picker shows it at once and asks again for a fresh one). Without it, a list
@@ -877,12 +679,6 @@ message ListPublishOwnersResponse {
   // When the list was fetched from GitHub.
   google.protobuf.Timestamp fetched_at = 3;
 }
-
-message DeleteProjectRequest {
-  string id = 1;
-}
-
-message DeleteProjectResponse {}
 
 enum PublishOwnerKind {
   PUBLISH_OWNER_KIND_UNSPECIFIED = 0;
@@ -901,18 +697,4 @@ message PublishOwner {
   // False when GitHub did not say (it tells only org owners): a choice it refuses
   // fails at publish time.
   bool known = 4;
-}
-
-message PublishProjectRequest {
-  string project_id = 1;
-  // GitHub user or organization login.
-  string owner = 2;
-  // Repository name on GitHub; the project's name when empty.
-  string name = 3;
-  // PUBLIC, INTERNAL or PRIVATE.
-  RepositoryVisibility visibility = 4;
-}
-
-message PublishProjectResponse {
-  Project project = 1;
 }

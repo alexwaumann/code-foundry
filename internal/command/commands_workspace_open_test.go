@@ -52,10 +52,10 @@ func TestWorkspaceOpenEditor(t *testing.T) {
 			if err := command.RegisterWorkspaceOpen(reg, command.WorkspaceOpenDeps{Workspace: api.NewWorkspace(fake), Editors: editors}); err != nil {
 				t.Fatal(err)
 			}
-			opened := func() []*v1.OpenEditorRequest {
-				var out []*v1.OpenEditorRequest
+			opened := func() []command.OpenEditorParams {
+				var out []command.OpenEditorParams
 				for _, r := range editors.Requests() {
-					if o, ok := r.(*v1.OpenEditorRequest); ok {
+					if o, ok := r.(command.OpenEditorParams); ok {
 						out = append(out, o)
 					}
 				}
@@ -79,7 +79,7 @@ func TestWorkspaceOpenEditor(t *testing.T) {
 			case err != nil:
 				t.Fatal(err)
 			}
-			if o := opened(); len(o) != 1 || o[0].GetApp() != vscode || o[0].GetWorktreePath() != tt.want {
+			if o := opened(); len(o) != 1 || o[0].App != vscode || o[0].WorktreePath != tt.want {
 				t.Fatalf("opened %v, want %s with %s", o, tt.want, vscode)
 			}
 			if want := "opened " + tt.want + " in VS Code"; res.Message != want {

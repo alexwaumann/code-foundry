@@ -8,6 +8,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/store/gh"
 	"github.com/alexwaumann/code-foundry/internal/store/newproject"
 )
@@ -24,15 +25,15 @@ func (h *Project) WithNewProjects(newProjects newproject.Service, owners gh.Owne
 var errNoNewProjects = connect.NewError(connect.CodeUnimplemented, errors.New("creating and publishing projects is not configured"))
 
 // Create starts a new project in the projects directory.
-func (h *Project) Create(ctx context.Context, req *connect.Request[v1.CreateProjectRequest]) (*connect.Response[v1.CreateProjectResponse], error) {
+func (h *Project) Create(ctx context.Context, name string) (*v1.Project, error) {
 	if h.newProjects == nil {
 		return nil, errNoNewProjects
 	}
-	r, err := h.newProjects.Create(ctx, req.Msg.GetName())
+	r, err := h.newProjects.Create(ctx, name)
 	if err != nil {
 		return nil, newProjectError(err)
 	}
-	return connect.NewResponse(&v1.CreateProjectResponse{Project: projectToProto(r)}), nil
+	return projectToProto(r), nil
 }
 
 // ListPublishOwners lists the accounts the viewer can publish to. With allow_stale, the
@@ -72,14 +73,14 @@ func (h *Project) ListPublishOwners(ctx context.Context, req *connect.Request[v1
 }
 
 // Delete unregisters a project made by Create and removes its folder.
-func (h *Project) Delete(ctx context.Context, req *connect.Request[v1.DeleteProjectRequest]) (*connect.Response[v1.DeleteProjectResponse], error) {
+func (h *Project) Delete(ctx context.Context, id string) error {
 	if h.newProjects == nil {
-		return nil, errNoNewProjects
+		return errNoNewProjects
 	}
-	if err := h.newProjects.Delete(ctx, req.Msg.GetId()); err != nil {
-		return nil, newProjectError(err)
+	if err := h.newProjects.Delete(ctx, id); err != nil {
+		return newProjectError(err)
 	}
-	return connect.NewResponse(&v1.DeleteProjectResponse{}), nil
+	return nil
 }
 
 // visibilityFlags maps the proto visibility to gh's flag spelling.
@@ -90,20 +91,19 @@ var visibilityFlags = map[v1.RepositoryVisibility]newproject.Visibility{
 }
 
 // Publish creates the project's GitHub repository and pushes it.
-func (h *Project) Publish(ctx context.Context, req *connect.Request[v1.PublishProjectRequest]) (*connect.Response[v1.PublishProjectResponse], error) {
+func (h *Project) Publish(ctx context.Context, p command.PublishProjectParams) (*v1.Project, error) {
 	if h.newProjects == nil {
 		return nil, errNoNewProjects
 	}
-	m := req.Msg
-	vis, ok := visibilityFlags[m.GetVisibility()]
+	vis, ok := visibilityFlags[p.Visibility]
 	if !ok {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("visibility must be public, internal or private"))
 	}
-	r, err := h.newProjects.Publish(ctx, newproject.PublishOptions{ProjectID: m.GetProjectId(), Owner: m.GetOwner(), Name: m.GetName(), Visibility: vis})
+	r, err := h.newProjects.Publish(ctx, newproject.PublishOptions{ProjectID: p.ProjectID, Owner: p.Owner, Name: p.Name, Visibility: vis})
 	if err != nil {
 		return nil, newProjectError(err)
 	}
-	return connect.NewResponse(&v1.PublishProjectResponse{Project: projectToProto(r)}), nil
+	return projectToProto(r), nil
 }
 
 // newProjectErrorCodes maps new project store errors to Connect codes, first match wins.

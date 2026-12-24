@@ -13,6 +13,7 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/bus"
+	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/store/project"
 	"github.com/alexwaumann/code-foundry/internal/store/project/projecttest"
 )
@@ -23,12 +24,13 @@ func TestProjectRemoveWorktreeHold(t *testing.T) {
 	b := bus.New()
 	fake := projecttest.New(b)
 	held := "thread fix login is on it"
-	route := NewProject(fake, b).WithCleanupHold(func(w project.Worktree) string {
+	h := NewProject(fake, b).WithCleanupHold(func(w project.Worktree) string {
 		if strings.HasSuffix(w.Path, "/held") {
 			return held
 		}
 		return ""
-	}).Route()
+	})
+	route := h.Route()
 	mux := http.NewServeMux()
 	mux.Handle(route.Path, route.Handler)
 	srv := httptest.NewServer(mux)
@@ -42,7 +44,7 @@ func TestProjectRemoveWorktreeHold(t *testing.T) {
 	}
 	id := reg.Msg.GetProject().GetId()
 	for _, br := range []string{"held", "free"} {
-		if _, err := c.CreateWorktree(ctx, connect.NewRequest(&v1.CreateWorktreeRequest{ProjectId: id, Branch: br})); err != nil {
+		if _, err := h.CreateWorktree(ctx, command.CreateWorktreeParams{ProjectID: id, Branch: br}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -56,7 +58,7 @@ func TestProjectRemoveWorktreeHold(t *testing.T) {
 		{path: "/worktrees/_local/proj/held", force: true},
 	}
 	for _, tc := range cases {
-		_, err := c.RemoveWorktree(ctx, connect.NewRequest(&v1.RemoveWorktreeRequest{ProjectId: id, Path: tc.path, Force: tc.force}))
+		err := h.RemoveWorktree(ctx, command.RemoveWorktreeParams{ProjectID: id, Path: tc.path, Force: tc.force})
 		if got := connect.CodeOf(err); err != nil && got != tc.want || err == nil && tc.want != 0 {
 			t.Fatalf("RemoveWorktree(%s, force %v) = %v; want %v", tc.path, tc.force, err, tc.want)
 		}
@@ -78,7 +80,7 @@ func TestProjectRemoveWorktreeIsTold(t *testing.T) {
 	var told []string
 	h := NewProject(fake, b).WithWorktreeRemoved(func(w project.Worktree) { told = append(told, w.ProjectID+" "+w.Path+" "+w.Branch) })
 	for _, path := range []string{"/wt/dirty", "/wt/clean"} {
-		_, err := h.RemoveWorktree(t.Context(), connect.NewRequest(&v1.RemoveWorktreeRequest{ProjectId: "p1", Path: path}))
+		err := h.RemoveWorktree(t.Context(), command.RemoveWorktreeParams{ProjectID: "p1", Path: path})
 		if (err != nil) != (path == "/wt/dirty") {
 			t.Fatalf("remove %s: %v", path, err)
 		}

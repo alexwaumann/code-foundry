@@ -17,7 +17,7 @@ import (
 // the pull request), and the daemon's refusals passed through.
 func TestPullRequestCloseCommands(t *testing.T) {
 	args := map[string]string{"repo": "o/r", "number": "142"}
-	closeReq := &v1.SetPullRequestClosedRequest{RepoSlug: "o/r", Number: 142, Closed: true}
+	closeReq := commandtest.SetPullRequestClosed{RepoSlug: "o/r", Number: 142, Closed: true}
 	getReq := &v1.GetPullRequestDetailRequest{RepoSlug: "o/r", Number: 142}
 	titled := func(title string) func(*commandtest.Gh) {
 		return func(g *commandtest.Gh) {
@@ -49,7 +49,7 @@ func TestPullRequestCloseCommands(t *testing.T) {
 		{name: "close, confirmed", cmd: "pr.close", args: args, confirmed: true,
 			wantReqs: []any{closeReq}, wantMsg: "Closed #142"},
 		{name: "reopen does not ask", cmd: "pr.reopen", args: args,
-			wantReqs: []any{&v1.SetPullRequestClosedRequest{RepoSlug: "o/r", Number: 142}}, wantMsg: "Reopened #142"},
+			wantReqs: []any{commandtest.SetPullRequestClosed{RepoSlug: "o/r", Number: 142}}, wantMsg: "Reopened #142"},
 		{name: "not open passes through", cmd: "pr.close", args: args, confirmed: true,
 			backend: func(g *commandtest.Gh) {
 				g.Err = connect.NewError(connect.CodeFailedPrecondition, errors.New("pull request #142 is merged, not open"))
@@ -59,7 +59,7 @@ func TestPullRequestCloseCommands(t *testing.T) {
 			backend: func(g *commandtest.Gh) {
 				g.Err = connect.NewError(connect.CodeFailedPrecondition, errors.New("pull request #142 is merged; a merged pull request cannot be reopened"))
 			},
-			wantReqs: []any{&v1.SetPullRequestClosedRequest{RepoSlug: "o/r", Number: 142}}, wantCode: connect.CodeFailedPrecondition},
+			wantReqs: []any{commandtest.SetPullRequestClosed{RepoSlug: "o/r", Number: 142}}, wantCode: connect.CodeFailedPrecondition},
 		{name: "no permission passes through", cmd: "pr.close", args: args, confirmed: true,
 			backend: func(g *commandtest.Gh) {
 				g.Err = connect.NewError(connect.CodePermissionDenied, errors.New("GitHub does not let you close pull request #142"))

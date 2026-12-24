@@ -52,16 +52,11 @@ export async function invoked(name: string): Promise<Invocation> {
   return found;
 }
 
-/** The mock's registered projects (ProjectService.List). protojson omits git: false. */
+/** The mock's registered projects, as project.list has them. */
 export async function listProjects(): Promise<{ id: string; path: string; name: string; git: boolean }[]> {
-  const res = await fetch(`${mockUrl}/codefoundry.v1.ProjectService/List`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${MOCK_TOKEN}` },
-    body: "{}",
-  });
-  expect(res.ok).toBe(true);
-  const { projects: projects = [] } = (await res.json()) as { projects?: { id: string; path: string; name: string; git?: boolean }[] };
-  return projects.map((r) => ({ id: r.id, path: r.path, name: r.name, git: r.git ?? false }));
+  const { ok, resultJson } = await invokeAs("", "project.list");
+  expect(ok).toBe(true);
+  return (JSON.parse(resultJson) as { items: { id: string; path: string; name: string; git: boolean }[] }).items;
 }
 
 /** The registered project at path, or undefined. */
@@ -375,17 +370,18 @@ export async function expectProjectRevealed(page: Page, name: string, worktreeBr
 
 /**
  * Runs a command as the CLI inside thread `threadId` would ("" for none): no active view, so
- * the reply's message is the CLI's. Not ok for a refusal, its message then the error's.
+ * the reply's message is the CLI's; resultJson is what --json prints. Not ok for a refusal, its message then the error's.
  * `confirmed` answers the question that the command asks first.
  */
-export async function invokeAs(threadId: string, name: string, args: Record<string, string> = {}, confirmed = false): Promise<{ ok: boolean; message: string }> {
+export async function invokeAs(threadId: string, name: string, args: Record<string, string> = {}, confirmed = false): Promise<{ ok: boolean; message: string; resultJson: string }> {
   const res = await fetch(`${mockUrl}/codefoundry.v1.CommandService/Invoke`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${MOCK_TOKEN}` },
     // A CLI says it is one (CallOrigin): a call naming neither an origin nor a view is not trusted.
     body: JSON.stringify({ name, args, confirmed, context: { ...(threadId ? { activeThreadId: threadId } : {}), origin: "CALL_ORIGIN_CLI" } }),
   });
-  return { ok: res.ok, message: ((await res.json()) as { message?: string }).message ?? "" };
+  const { message = "", resultJson = "" } = (await res.json()) as { message?: string; resultJson?: string };
+  return { ok: res.ok, message, resultJson };
 }
 
 /** The mock's scripted thread calls, in order (/__mock/thread/calls). */

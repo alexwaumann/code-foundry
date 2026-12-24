@@ -3,6 +3,7 @@ package command
 import (
 	"context"
 	"errors"
+	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"reflect"
 
 	"connectrpc.com/connect"
@@ -61,9 +62,9 @@ type ViewDeps struct {
 	// Diffs backs view.open.diff's check (ProjectService.CompareWorktree).
 	Diffs WorktreeComparer
 	// Projects finds a thread's project's GitHub repository for view.open.pr
-	// (ProjectService.List).
+	// (internal/api's Project).
 	Projects ProjectLister
-	// PullRequests backs view.open.pr's check (GhService.GetPullRequest).
+	// PullRequests backs view.open.pr's check (internal/api's Gh).
 	PullRequests PullRequestChecksBackend
 	// Inline backs view.inline (ThreadService.ShowHtml; commands_view_inline.go).
 	Inline HTMLShower
@@ -94,6 +95,20 @@ type noFileEdits struct{}
 
 func (noFileEdits) CheckEdit(context.Context, string, string) (string, error) {
 	return "", connect.NewError(connect.CodeUnimplemented, errors.New("no file checks here"))
+}
+
+// noProjects is Projects when nothing backs it.
+type noProjects struct{}
+
+func (noProjects) List(context.Context) ([]*v1.Project, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("no projects here"))
+}
+
+// noPullRequests is PullRequests when nothing backs it.
+type noPullRequests struct{}
+
+func (noPullRequests) GetPullRequest(context.Context, string, int) (*GetPullRequestResult, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("no pull requests here"))
 }
 
 // pageFocusArg is the page verbs' --focus.
@@ -156,10 +171,10 @@ func RegisterView(r *Registry, d ViewDeps) error {
 		d.Diffs = codefoundryv1connect.UnimplementedProjectServiceHandler{}
 	}
 	if d.Projects == nil {
-		d.Projects = codefoundryv1connect.UnimplementedProjectServiceHandler{}
+		d.Projects = noProjects{}
 	}
 	if d.PullRequests == nil {
-		d.PullRequests = codefoundryv1connect.UnimplementedGhServiceHandler{}
+		d.PullRequests = noPullRequests{}
 	}
 	if d.Inline == nil {
 		d.Inline = codefoundryv1connect.UnimplementedThreadServiceHandler{}

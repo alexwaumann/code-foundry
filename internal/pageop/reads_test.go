@@ -15,7 +15,6 @@ import (
 	"google.golang.org/protobuf/reflect/protoreflect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
-	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/api"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/pageop"
@@ -103,7 +102,7 @@ func TestWrongArguments(t *testing.T) {
 
 // diffGitHub has one pull request with a patch.
 type diffGitHub struct {
-	codefoundryv1connect.UnimplementedGhServiceHandler
+	pageop.GitHub
 	head  string
 	base  string // the pull request's, that of the patch if it is empty
 	patch *v1.GetPullRequestDiffResponse

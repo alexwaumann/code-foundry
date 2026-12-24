@@ -172,14 +172,14 @@ type Project struct {
 	Err               error
 	Projects          []*v1.Project
 	CreateWorktreeErr error
-	OnCreateWorktree  func(*v1.CreateWorktreeRequest)
+	OnCreateWorktree  func(command.CreateWorktreeParams)
 	// OnCleanup answers CleanupWorktrees (dry runs included); nil answers an empty
 	// response for the requested project.
 	OnCleanup func(*v1.CleanupWorktreesRequest) (*v1.CleanupWorktreesResponse, error)
 	// OnRemoveWorktree, when set, answers RemoveWorktree's error.
-	OnRemoveWorktree func(*v1.RemoveWorktreeRequest) error
+	OnRemoveWorktree func(command.RemoveWorktreeParams) error
 	// DeletedBranch, when set, is DeleteBranch's answer.
-	DeletedBranch *v1.DeleteBranchResponse
+	DeletedBranch *command.DeleteBranchResult
 }
 
 var _ command.ProjectBackend = (*Project)(nil)
@@ -202,48 +202,53 @@ func (f *Project) InspectFolder(_ context.Context, r *connect.Request[v1.Inspect
 	return connect.NewResponse(&v1.InspectFolderResponse{Path: r.Msg.GetPath()}), nil
 }
 
+// UnregisterProject is a call of Project.Unregister.
+type UnregisterProject struct {
+	ID string
+}
+
 // Unregister records the request.
-func (f *Project) Unregister(_ context.Context, r *connect.Request[v1.UnregisterProjectRequest]) (*connect.Response[v1.UnregisterProjectResponse], error) {
-	f.record(r.Msg)
-	return connect.NewResponse(&v1.UnregisterProjectResponse{}), f.Err
+func (f *Project) Unregister(_ context.Context, id string) error {
+	f.record(UnregisterProject{id})
+	return f.Err
 }
 
 // CreateWorktree records the request and echoes it as a worktree.
-func (f *Project) CreateWorktree(_ context.Context, r *connect.Request[v1.CreateWorktreeRequest]) (*connect.Response[v1.CreateWorktreeResponse], error) {
-	f.record(r.Msg)
+func (f *Project) CreateWorktree(_ context.Context, p command.CreateWorktreeParams) (*v1.Worktree, error) {
+	f.record(p)
 	if f.OnCreateWorktree != nil {
-		f.OnCreateWorktree(r.Msg)
+		f.OnCreateWorktree(p)
 	}
 	if err := cmp.Or(f.Err, f.CreateWorktreeErr); err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&v1.CreateWorktreeResponse{Worktree: &v1.Worktree{
-		ProjectId: r.Msg.GetProjectId(), Branch: r.Msg.GetBranch(), Path: "/wt/" + r.Msg.GetBranch(),
-	}}), nil
+	return &v1.Worktree{
+		ProjectId: p.ProjectID, Branch: p.Branch, Path: "/wt/" + p.Branch,
+	}, nil
 }
 
 // RemoveWorktree records the request.
-func (f *Project) RemoveWorktree(_ context.Context, r *connect.Request[v1.RemoveWorktreeRequest]) (*connect.Response[v1.RemoveWorktreeResponse], error) {
-	f.record(r.Msg)
+func (f *Project) RemoveWorktree(_ context.Context, p command.RemoveWorktreeParams) error {
+	f.record(p)
 	if f.OnRemoveWorktree != nil {
-		if err := f.OnRemoveWorktree(r.Msg); err != nil {
-			return nil, err
+		if err := f.OnRemoveWorktree(p); err != nil {
+			return err
 		}
 	}
-	return connect.NewResponse(&v1.RemoveWorktreeResponse{}), f.Err
+	return f.Err
 }
 
 // DeleteBranch records the request and answers that the local branch went, and
 // origin's when asked, or with DeletedBranch.
-func (f *Project) DeleteBranch(_ context.Context, r *connect.Request[v1.DeleteBranchRequest]) (*connect.Response[v1.DeleteBranchResponse], error) {
-	f.record(r.Msg)
+func (f *Project) DeleteBranch(_ context.Context, p command.DeleteBranchParams) (*command.DeleteBranchResult, error) {
+	f.record(p)
 	if f.Err != nil {
 		return nil, f.Err
 	}
 	if f.DeletedBranch != nil {
-		return connect.NewResponse(f.DeletedBranch), nil
+		return f.DeletedBranch, nil
 	}
-	return connect.NewResponse(&v1.DeleteBranchResponse{LocalDeleted: true, RemoteDeleted: r.Msg.GetRemote()}), nil
+	return &command.DeleteBranchResult{LocalDeleted: true, RemoteDeleted: p.Remote}, nil
 }
 
 // CleanupWorktrees records the request and answers with OnCleanup.
@@ -262,9 +267,12 @@ func (f *Project) CleanupWorktrees(_ context.Context, r *connect.Request[v1.Clea
 	return connect.NewResponse(res), nil
 }
 
+// ListProjects is a call of Project.List.
+type ListProjects struct{}
+
 // List records the request and returns copies of Projects.
-func (f *Project) List(_ context.Context, r *connect.Request[v1.ListProjectsRequest]) (*connect.Response[v1.ListProjectsResponse], error) {
-	f.record(r.Msg)
+func (f *Project) List(_ context.Context) ([]*v1.Project, error) {
+	f.record(ListProjects{})
 	if f.Err != nil {
 		return nil, f.Err
 	}
@@ -272,20 +280,30 @@ func (f *Project) List(_ context.Context, r *connect.Request[v1.ListProjectsRequ
 	for i, project := range f.Projects {
 		out[i] = proto.CloneOf(project)
 	}
-	return connect.NewResponse(&v1.ListProjectsResponse{Projects: out}), nil
+	return out, nil
+}
+
+// RefreshProject is a call of Project.Refresh.
+type RefreshProject struct {
+	ID string
 }
 
 // Refresh records the request.
-func (f *Project) Refresh(_ context.Context, r *connect.Request[v1.RefreshProjectRequest]) (*connect.Response[v1.RefreshProjectResponse], error) {
-	f.record(r.Msg)
-	return connect.NewResponse(&v1.RefreshProjectResponse{}), f.Err
+func (f *Project) Refresh(_ context.Context, id string) error {
+	f.record(RefreshProject{id})
+	return f.Err
+}
+
+// InitGit is a call of Project.InitGit.
+type InitGit struct {
+	ID string
 }
 
 // InitGit records the request and returns a git project on main with that id.
-func (f *Project) InitGit(_ context.Context, r *connect.Request[v1.InitGitRequest]) (*connect.Response[v1.InitGitResponse], error) {
-	f.record(r.Msg)
+func (f *Project) InitGit(_ context.Context, id string) (*v1.Project, error) {
+	f.record(InitGit{id})
 	if f.Err != nil {
 		return nil, f.Err
 	}
-	return connect.NewResponse(&v1.InitGitResponse{Project: &v1.Project{Id: r.Msg.GetId(), Name: "notes", Git: true, DefaultBranch: "main"}}), nil
+	return &v1.Project{Id: id, Name: "notes", Git: true, DefaultBranch: "main"}, nil
 }

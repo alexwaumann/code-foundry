@@ -4,9 +4,6 @@ import (
 	"context"
 	"errors"
 
-	"connectrpc.com/connect"
-
-	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
@@ -26,11 +23,11 @@ func (projectGet) Normalize(a *pageapi.ProjectGetArgs) error {
 }
 
 func (p projectGet) Read(ctx context.Context, a pageapi.ProjectGetArgs) (pageapi.ProjectSummary, error) {
-	res, err := answer(p.Project.Get(ctx, connect.NewRequest(&v1.GetProjectRequest{Id: a.ID})))
+	res, err := plain(p.Project.Get(ctx, a.ID))
 	if err != nil {
 		return pageapi.ProjectSummary{}, err
 	}
-	return ProjectSummary(res.GetProject()), nil
+	return ProjectSummary(res), nil
 }
 
 func (p projectGet) Changes(a pageapi.ProjectGetArgs) []plugin.Change {

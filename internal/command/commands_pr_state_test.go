@@ -36,28 +36,28 @@ func TestPullRequestStateCommands(t *testing.T) {
 		wantCode  connect.Code
 	}{
 		{name: "ready", cmd: "pr.ready", args: args(),
-			wantReq: &v1.SetPullRequestDraftRequest{RepoSlug: "o/r", Number: 142}, wantMsg: "Marked #142 ready for review"},
+			wantReq: commandtest.SetPullRequestDraft{RepoSlug: "o/r", Number: 142}, wantMsg: "Marked #142 ready for review"},
 		{name: "to a draft", cmd: "pr.draft", args: args(),
-			wantReq: &v1.SetPullRequestDraftRequest{RepoSlug: "o/r", Number: 142, Draft: true}, wantMsg: "Converted #142 to a draft"},
+			wantReq: commandtest.SetPullRequestDraft{RepoSlug: "o/r", Number: 142, Draft: true}, wantMsg: "Converted #142 to a draft"},
 		{name: "already ready passes through", cmd: "pr.ready", args: args(),
 			backend: func(g *commandtest.Gh) {
 				g.Err = connect.NewError(connect.CodeFailedPrecondition, errors.New("pull request #142 is already ready for review"))
 			},
-			wantReq: &v1.SetPullRequestDraftRequest{RepoSlug: "o/r", Number: 142}, wantCode: connect.CodeFailedPrecondition},
+			wantReq: commandtest.SetPullRequestDraft{RepoSlug: "o/r", Number: 142}, wantCode: connect.CodeFailedPrecondition},
 		{name: "no permission passes through", cmd: "pr.draft", args: args(),
 			backend: func(g *commandtest.Gh) {
 				g.Err = connect.NewError(connect.CodePermissionDenied, errors.New("Resource not accessible by integration"))
 			},
-			wantReq: &v1.SetPullRequestDraftRequest{RepoSlug: "o/r", Number: 142, Draft: true}, wantCode: connect.CodePermissionDenied},
+			wantReq: commandtest.SetPullRequestDraft{RepoSlug: "o/r", Number: 142, Draft: true}, wantCode: connect.CodePermissionDenied},
 		{name: "bad number", cmd: "pr.ready", args: map[string]string{"repo": "o/r", "number": "0"}, wantErr: command.ErrInvalidArgs},
 		{name: "auto-merge on asks first", cmd: "pr.auto-merge", args: args("method", "squash"),
 			wantAsk: "Turn on auto-merge for #142 in o/r? GitHub merges it with squash once its required checks and reviews pass."},
 		{name: "auto-merge on, confirmed, with the shown head", cmd: "pr.auto-merge", args: args("method", "merge", "head-sha", head), confirmed: true,
-			wantReq: &v1.SetPullRequestAutoMergeRequest{RepoSlug: "o/r", Number: 142, Enabled: true,
-				Method: v1.PullRequestMergeMethod_PULL_REQUEST_MERGE_METHOD_MERGE, ExpectedHeadSha: head},
+			wantReq: command.SetPullRequestAutoMergeParams{RepoSlug: "o/r", Number: 142, Enabled: true,
+				Method: v1.PullRequestMergeMethod_PULL_REQUEST_MERGE_METHOD_MERGE, ExpectedHeadSHA: head},
 			wantMsg: "Auto-merge on for #142"},
 		{name: "auto-merge off does not ask", cmd: "pr.auto-merge", args: args("on", "false"),
-			wantReq: &v1.SetPullRequestAutoMergeRequest{RepoSlug: "o/r", Number: 142}, wantMsg: "Auto-merge off for #142"},
+			wantReq: command.SetPullRequestAutoMergeParams{RepoSlug: "o/r", Number: 142}, wantMsg: "Auto-merge off for #142"},
 		{name: "auto-merge needs a method or --on=false, without asking", cmd: "pr.auto-merge", args: args(), wantErr: command.ErrInvalidArgs},
 		{name: "--on=false takes no method", cmd: "pr.auto-merge", args: args("on", "false", "method", "squash"), wantErr: command.ErrInvalidArgs},
 		{name: "a head that is not a full SHA is refused without asking", cmd: "pr.auto-merge", args: args("method", "squash", "head-sha", "abc"),
@@ -71,7 +71,7 @@ func TestPullRequestStateCommands(t *testing.T) {
 			backend: func(g *commandtest.Gh) {
 				g.Err = connect.NewError(connect.CodeFailedPrecondition, errors.New("pull request #142 can be merged now; merge it instead"))
 			},
-			wantReq:  &v1.SetPullRequestAutoMergeRequest{RepoSlug: "o/r", Number: 142, Enabled: true, Method: v1.PullRequestMergeMethod_PULL_REQUEST_MERGE_METHOD_REBASE},
+			wantReq:  command.SetPullRequestAutoMergeParams{RepoSlug: "o/r", Number: 142, Enabled: true, Method: v1.PullRequestMergeMethod_PULL_REQUEST_MERGE_METHOD_REBASE},
 			wantCode: connect.CodeFailedPrecondition},
 	}
 	for _, tt := range tests {
@@ -133,21 +133,21 @@ func TestPullRequestCheckboxCommand(t *testing.T) {
 		wantCode connect.Code
 	}{
 		{name: "ticks", args: args("index", "0", "text", "a `b`", "checked", "true"),
-			wantReq: &v1.SetPullRequestCheckboxRequest{RepoSlug: "o/r", Number: 142, Text: "a `b`", Checked: true}, wantMsg: "Changed task 1 on #142"},
+			wantReq: command.SetPullRequestCheckboxParams{RepoSlug: "o/r", Number: 142, Text: "a `b`", Checked: true}, wantMsg: "Changed task 1 on #142"},
 		{name: "unticks", args: args("index", "3", "text", "c", "checked", "false"),
-			wantReq: &v1.SetPullRequestCheckboxRequest{RepoSlug: "o/r", Number: 142, Index: 3, Text: "c"}, wantMsg: "Changed task 4 on #142"},
+			wantReq: command.SetPullRequestCheckboxParams{RepoSlug: "o/r", Number: 142, Index: 3, Text: "c"}, wantMsg: "Changed task 4 on #142"},
 		{name: "an item with no text on its line", args: args("index", "1", "text", "", "checked", "true"),
-			wantReq: &v1.SetPullRequestCheckboxRequest{RepoSlug: "o/r", Number: 142, Index: 1, Checked: true}, wantMsg: "Changed task 2 on #142"},
+			wantReq: command.SetPullRequestCheckboxParams{RepoSlug: "o/r", Number: 142, Index: 1, Checked: true}, wantMsg: "Changed task 2 on #142"},
 		{name: "the item moved passes through", args: args("index", "0", "text", "c", "checked", "true"),
 			backend: func(g *commandtest.Gh) {
 				g.Err = connect.NewError(connect.CodeFailedPrecondition, errors.New("pull request #142 has a different task 1"))
 			},
-			wantReq: &v1.SetPullRequestCheckboxRequest{RepoSlug: "o/r", Number: 142, Text: "c", Checked: true}, wantCode: connect.CodeFailedPrecondition},
+			wantReq: command.SetPullRequestCheckboxParams{RepoSlug: "o/r", Number: 142, Text: "c", Checked: true}, wantCode: connect.CodeFailedPrecondition},
 		{name: "no permission passes through", args: args("index", "0", "text", "c", "checked", "true"),
 			backend: func(g *commandtest.Gh) {
 				g.Err = connect.NewError(connect.CodePermissionDenied, errors.New("Resource not accessible by integration"))
 			},
-			wantReq: &v1.SetPullRequestCheckboxRequest{RepoSlug: "o/r", Number: 142, Text: "c", Checked: true}, wantCode: connect.CodePermissionDenied},
+			wantReq: command.SetPullRequestCheckboxParams{RepoSlug: "o/r", Number: 142, Text: "c", Checked: true}, wantCode: connect.CodePermissionDenied},
 		{name: "index is required", args: args("checked", "true"), wantErr: command.ErrInvalidArgs},
 		{name: "checked is required", args: args("index", "0"), wantErr: command.ErrInvalidArgs},
 		{name: "a negative index", args: args("index", "-1", "checked", "true"), wantErr: command.ErrInvalidArgs},

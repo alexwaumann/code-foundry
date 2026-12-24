@@ -216,9 +216,7 @@ test("the whole app runs on one events stream plus one thread Watch", async ({ p
   // per-service Watch at all, only the visible thread's Watch is still open, and no
   // terminal is attached (threads have none; the bottom panel is closed).
   expect(started.get("EventService/Watch")).toBe(1);
-  for (const legacy of ["ProjectService/Watch", "UiService/WatchIntents"]) {
-    expect(started.get(legacy) ?? 0, legacy).toBe(0);
-  }
+  expect(started.get("UiService/WatchIntents") ?? 0).toBe(0);
   await expect.poll(() => open.get("EventService/Watch")).toBe(1);
   await expect.poll(() => open.get("ThreadService/WatchThread")).toBe(1);
   expect(started.get("ThreadService/WatchThread")).toBeGreaterThanOrEqual(3);

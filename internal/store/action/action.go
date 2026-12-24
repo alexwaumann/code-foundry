@@ -100,7 +100,7 @@ const (
 type Trigger int
 
 const (
-	// TriggerUser is ActionService.Run / action.run.
+	// TriggerUser is the command action.run.
 	TriggerUser Trigger = iota + 1
 	// TriggerWorktreeCreate is a new thread's worktree (Action.OnWorktreeCreate).
 	TriggerWorktreeCreate

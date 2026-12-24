@@ -1,6 +1,6 @@
 /**
- * ProjectService.Create, ListPublishOwners, Publish and Delete, and the project.create,
- * project.github.publish and project.delete commands (the Add Project dialog's New tab and the
+ * ProjectService.ListPublishOwners, and the project.create, project.github.publish and
+ * project.delete commands (the Add Project dialog's New tab and the
  * publish dialog).
  *
  * - Create makes a git project on main at ~/.code-foundry/projects/<name>; the daemon's
@@ -58,7 +58,7 @@ export function listPublishOwners(): { owners: PublishOwnerInit[]; stale: boolea
 const publishing = new Set<string>();
 
 /**
- * ProjectService.Delete and project.delete. `nested` is the store's nestedIn: another
+ * project.delete. `nested` is the store's nestedIn: another
  * project, or a worktree of one, inside the folder ("" when none).
  */
 export function deleteProject(world: ProjectWorld, projectId: string, nested?: (path: string) => { what: string; path: string } | undefined): void {
@@ -88,7 +88,7 @@ function nameError(name: string): string {
   return "";
 }
 
-/** ProjectService.Create and project.create. */
+/** project.create. */
 export function createProject(world: ProjectWorld, name: string): { id: string; name: string; path: string } {
   const why = nameError(name);
   if (why) throw new ConnectError(`invalid argument: ${why}`, Code.InvalidArgument);
@@ -99,21 +99,8 @@ export function createProject(world: ProjectWorld, name: string): { id: string; 
 
 const visibilityNames: Record<string, string> = { public: "public", internal: "internal", private: "private" };
 
-/** The proto visibility as gh's flag spells it ("" for UNSPECIFIED). */
-export function visibilityFlag(v: RepositoryVisibility): string {
-  switch (v) {
-    case PUBLIC:
-      return "public";
-    case INTERNAL:
-      return "internal";
-    case PRIVATE:
-      return "private";
-    default:
-      return "";
-  }
-}
 
-/** ProjectService.Publish and project.github.publish (newproject.Store.Publish). */
+/** project.github.publish (newproject.Store.Publish). */
 export async function publishProject(world: ProjectWorld, projectId: string, rawOwner: string, rawName: string, visibility: string): Promise<{ name: string; slug: string }> {
   const vis = visibilityNames[visibility.toLowerCase()];
   if (!vis) throw new ConnectError(`invalid argument: visibility "${visibility}" (want public, internal or private)`, Code.InvalidArgument);

@@ -3,20 +3,19 @@ package api
 import (
 	"context"
 
-	"connectrpc.com/connect"
-
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/command"
 )
 
 // SetPullRequestClosed closes or reopens a pull request. Thin: the gh store checks the
 // state and the viewer's permission, sends the mutation, and shows the change.
-func (h *Gh) SetPullRequestClosed(ctx context.Context, req *connect.Request[v1.SetPullRequestClosedRequest]) (*connect.Response[v1.SetPullRequestClosedResponse], error) {
-	r, err := h.store.SetPullRequestClosed(ctx, req.Msg.GetRepoSlug(), int(req.Msg.GetNumber()), req.Msg.GetClosed())
+func (h *Gh) SetPullRequestClosed(ctx context.Context, repoSlug string, number int, closed bool) (*command.SetPullRequestClosedResult, error) {
+	r, err := h.store.SetPullRequestClosed(ctx, repoSlug, number, closed)
 	if err != nil {
 		return nil, ghError(err)
 	}
-	return connect.NewResponse(&v1.SetPullRequestClosedResponse{
+	return &command.SetPullRequestClosedResult{
 		State:   enumOf[v1.PullRequestState](v1.PullRequestState_value, "PULL_REQUEST_STATE_", string(r.State)),
 		Message: r.Message,
-	}), nil
+	}, nil
 }

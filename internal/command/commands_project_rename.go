@@ -2,10 +2,6 @@ package command
 
 import (
 	"context"
-
-	"connectrpc.com/connect"
-
-	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 )
 
 // renameCommand is project.rename: set a project's display name. The project arg
@@ -26,11 +22,10 @@ func renameCommand(r *Registry, b ProjectBackend, projectArg ArgSpec) Command {
 		},
 		When: hasProject,
 		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-			res, err := b.Rename(ctx, connect.NewRequest(&v1.RenameProjectRequest{Id: a.String("project"), Name: a.String("name")}))
+			p, err := b.Rename(ctx, a.String("project"), a.String("name"))
 			if err != nil {
 				return Result{}, err
 			}
-			p := res.Msg.GetProject()
 			return projectResult("renamed project "+p.GetId()+" to "+p.GetName(), p)
 		},
 	}

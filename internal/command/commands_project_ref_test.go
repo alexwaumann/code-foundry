@@ -24,14 +24,14 @@ func TestProjectArgsTakeNamesAndPaths(t *testing.T) {
 		wantReq any
 	}{
 		{name: "a name", cmd: "project.worktree.new", args: map[string]string{"project": "repo", "branch": "fz1"},
-			wantReq: &v1.CreateWorktreeRequest{ProjectId: "135656834808", Branch: "fz1", Fetch: true}},
+			wantReq: command.CreateWorktreeParams{ProjectID: "135656834808", Branch: "fz1", Fetch: true}},
 		{name: "a path inside it", cmd: "project.refresh", args: map[string]string{"project": "/src/repo/sub"},
-			wantReq: &v1.RefreshProjectRequest{Id: "135656834808"}},
-		{name: "an id", cmd: "project.refresh", args: map[string]string{"project": "p2"}, wantReq: &v1.RefreshProjectRequest{Id: "p2"}},
+			wantReq: commandtest.RefreshProject{ID: "135656834808"}},
+		{name: "an id", cmd: "project.refresh", args: map[string]string{"project": "p2"}, wantReq: commandtest.RefreshProject{ID: "p2"}},
 		{name: "an ambiguous name", cmd: "project.refresh", args: map[string]string{"project": "twin"}, wantErr: command.ErrInvalidArgs},
 		{name: "a path outside every project", cmd: "project.refresh", args: map[string]string{"project": "/elsewhere"}, wantErr: command.ErrInvalidArgs},
 		// Anything else reaches the backend, which says it is not found.
-		{name: "unknown passes through", cmd: "project.refresh", args: map[string]string{"project": "nope"}, wantReq: &v1.RefreshProjectRequest{Id: "nope"}},
+		{name: "unknown passes through", cmd: "project.refresh", args: map[string]string{"project": "nope"}, wantReq: commandtest.RefreshProject{ID: "nope"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

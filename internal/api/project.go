@@ -129,49 +129,48 @@ func (h *Project) WithAfterUnregister(f func(ctx context.Context, projectID stri
 }
 
 // Unregister forgets a project.
-func (h *Project) Unregister(ctx context.Context, req *connect.Request[v1.UnregisterProjectRequest]) (*connect.Response[v1.UnregisterProjectResponse], error) {
+func (h *Project) Unregister(ctx context.Context, id string) error {
 	if h.beforeUnregister != nil {
-		h.beforeUnregister(ctx, req.Msg.GetId())
+		h.beforeUnregister(ctx, id)
 	}
-	if err := h.projects.Unregister(ctx, req.Msg.GetId()); err != nil {
-		return nil, projectError(err)
+	if err := h.projects.Unregister(ctx, id); err != nil {
+		return projectError(err)
 	}
 	if h.afterUnregister != nil {
-		h.afterUnregister(ctx, req.Msg.GetId())
+		h.afterUnregister(ctx, id)
 	}
-	return connect.NewResponse(&v1.UnregisterProjectResponse{}), nil
+	return nil
 }
 
 // List returns every registered project from the current snapshot.
-func (h *Project) List(context.Context, *connect.Request[v1.ListProjectsRequest]) (*connect.Response[v1.ListProjectsResponse], error) {
-	return connect.NewResponse(&v1.ListProjectsResponse{Projects: projectsToProto(h.projects.Snapshot().Projects)}), nil
+func (h *Project) List(context.Context) ([]*v1.Project, error) {
+	return projectsToProto(h.projects.Snapshot().Projects), nil
 }
 
 // Get returns one project from the current snapshot.
-func (h *Project) Get(_ context.Context, req *connect.Request[v1.GetProjectRequest]) (*connect.Response[v1.GetProjectResponse], error) {
-	r, ok := h.projects.Snapshot().Project(req.Msg.GetId())
+func (h *Project) Get(_ context.Context, id string) (*v1.Project, error) {
+	r, ok := h.projects.Snapshot().Project(id)
 	if !ok {
 		return nil, connect.NewError(connect.CodeNotFound, errors.New("project not found"))
 	}
-	return connect.NewResponse(&v1.GetProjectResponse{Project: projectToProto(r)}), nil
+	return projectToProto(r), nil
 }
 
 // CreateWorktree creates a worktree.
-func (h *Project) CreateWorktree(ctx context.Context, req *connect.Request[v1.CreateWorktreeRequest]) (*connect.Response[v1.CreateWorktreeResponse], error) {
-	m := req.Msg
+func (h *Project) CreateWorktree(ctx context.Context, p command.CreateWorktreeParams) (*v1.Worktree, error) {
 	opts := project.CreateWorktreeOptions{
-		ProjectID: m.GetProjectId(), Branch: m.GetBranch(), BaseRef: m.GetBaseRef(),
-		Fetch: m.GetFetch(), BaseFromOrigin: h.fromOrigin(),
+		ProjectID: p.ProjectID, Branch: p.Branch, BaseRef: p.BaseRef,
+		Fetch: p.Fetch, BaseFromOrigin: h.fromOrigin(),
 		ProbeOrigin: true, // the branch is the caller's own: ask origin before making it new
 	}
-	if m.BaseFromOrigin != nil { // project worktree new --base-from-origin
-		opts.BaseFromOrigin = m.GetBaseFromOrigin()
+	if p.BaseFromOrigin != nil { // project worktree new --base-from-origin
+		opts.BaseFromOrigin = *p.BaseFromOrigin
 	}
 	w, err := h.changes.CreateWorktree(ctx, opts)
 	if err != nil {
 		return nil, projectError(err)
 	}
-	return connect.NewResponse(&v1.CreateWorktreeResponse{Worktree: worktreeToProto(w)}), nil
+	return worktreeToProto(w), nil
 }
 
 // ListRefs lists the refs a new branch can start from: local branches, then
@@ -192,76 +191,36 @@ func (h gitReads) ListRefs(ctx context.Context, req *connect.Request[v1.ListRefs
 
 // RemoveWorktree removes a worktree; without force one the cleanup hold names (a
 // thread on it, a running terminal, a workspace) is refused.
-func (h *Project) RemoveWorktree(ctx context.Context, req *connect.Request[v1.RemoveWorktreeRequest]) (*connect.Response[v1.RemoveWorktreeResponse], error) {
-	m := req.Msg
-	if !m.GetForce() {
-		if err := project.CheckHold(h.projects.Snapshot(), m.GetProjectId(), m.GetPath(), h.cleanupHold); err != nil {
-			return nil, projectError(err)
+func (h *Project) RemoveWorktree(ctx context.Context, p command.RemoveWorktreeParams) error {
+	if !p.Force {
+		if err := project.CheckHold(h.projects.Snapshot(), p.ProjectID, p.Path, h.cleanupHold); err != nil {
+			return projectError(err)
 		}
 	}
 	if err := h.changes.RemoveWorktree(ctx, project.RemoveWorktreeOptions{
-		ProjectID: m.GetProjectId(), Path: m.GetPath(), DeleteBranch: m.GetDeleteBranch(), Force: m.GetForce(),
+		ProjectID: p.ProjectID, Path: p.Path, DeleteBranch: p.DeleteBranch, Force: p.Force,
 		Removed: h.worktreeRemoved,
 	}); err != nil {
-		return nil, projectError(err)
+		return projectError(err)
 	}
-	return connect.NewResponse(&v1.RemoveWorktreeResponse{}), nil
+	return nil
 }
 
 // InitGit makes a project without git a git repository.
-func (h *Project) InitGit(ctx context.Context, req *connect.Request[v1.InitGitRequest]) (*connect.Response[v1.InitGitResponse], error) {
-	r, err := h.changes.InitGit(ctx, req.Msg.GetId())
+func (h *Project) InitGit(ctx context.Context, id string) (*v1.Project, error) {
+	r, err := h.changes.InitGit(ctx, id)
 	if err != nil {
 		return nil, projectError(err)
 	}
-	return connect.NewResponse(&v1.InitGitResponse{Project: projectToProto(r)}), nil
+	return projectToProto(r), nil
 }
 
 // Refresh reconciles one project (or all) and waits for fresh status.
-func (h *Project) Refresh(ctx context.Context, req *connect.Request[v1.RefreshProjectRequest]) (*connect.Response[v1.RefreshProjectResponse], error) {
-	if err := h.projects.Refresh(ctx, req.Msg.GetId()); err != nil {
-		return nil, projectError(err)
+func (h *Project) Refresh(ctx context.Context, id string) error {
+	if err := h.projects.Refresh(ctx, id); err != nil {
+		return projectError(err)
 	}
-	return connect.NewResponse(&v1.RefreshProjectResponse{}), nil
-}
-
-// Watch sends a snapshot, then every project event until the client goes away. If the
-// client falls behind and events are dropped, it sends a fresh snapshot.
-func (h *Project) Watch(ctx context.Context, _ *connect.Request[v1.WatchProjectsRequest], stream *connect.ServerStream[v1.ProjectEvent]) error {
-	// Subscribe before reading the snapshot so nothing published in between is lost.
-	// Events already queued may predate the snapshot; each carries full state, so
-	// applying them in order still converges on the latest state, if none was dropped.
-	sub := bus.Subscribe[project.Event](h.bus, watchBuffer)
-	defer sub.Close()
-	sendSnapshot := func() error {
-		return stream.Send(&v1.ProjectEvent{Event: &v1.ProjectEvent_Snapshot{
-			Snapshot: &v1.ProjectSnapshot{Projects: projectsToProto(h.projects.Snapshot().Projects)},
-		}})
-	}
-	if err := sendSnapshot(); err != nil {
-		return err
-	}
-	for {
-		select {
-		case <-ctx.Done():
-			return nil
-		case ev, ok := <-sub.C():
-			if !ok {
-				return nil
-			}
-			if sub.Missed() {
-				if err := sendSnapshot(); err != nil {
-					return err
-				}
-				continue
-			}
-			if msg := eventToProto(ev); msg != nil {
-				if err := stream.Send(msg); err != nil {
-					return err
-				}
-			}
-		}
-	}
+	return nil
 }
 
 // projectError maps store errors to Connect codes.

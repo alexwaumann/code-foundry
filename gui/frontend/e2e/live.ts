@@ -64,7 +64,7 @@ function homeFile(name: string): string {
   return fs.readFileSync(path.join(HOME, name), "utf8").trim();
 }
 
-/** A unary RPC over the daemon's loopback listener, as JSON (`ProjectService/List`). */
+/** A unary RPC over the daemon's loopback listener, as JSON (`ProjectService/ListRefs`). */
 export async function rpc<T>(method: string, body: unknown = {}): Promise<T> {
   const res = await fetch(`http://127.0.0.1:${homeFile("daemon.port")}/codefoundry.v1.${method}`, {
     method: "POST",

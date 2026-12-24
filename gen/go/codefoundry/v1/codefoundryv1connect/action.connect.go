@@ -33,52 +33,16 @@ const (
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
-	// ActionServiceListProcedure is the fully-qualified name of the ActionService's List RPC.
-	ActionServiceListProcedure = "/codefoundry.v1.ActionService/List"
-	// ActionServiceCreateProcedure is the fully-qualified name of the ActionService's Create RPC.
-	ActionServiceCreateProcedure = "/codefoundry.v1.ActionService/Create"
-	// ActionServiceUpdateProcedure is the fully-qualified name of the ActionService's Update RPC.
-	ActionServiceUpdateProcedure = "/codefoundry.v1.ActionService/Update"
-	// ActionServiceDeleteProcedure is the fully-qualified name of the ActionService's Delete RPC.
-	ActionServiceDeleteProcedure = "/codefoundry.v1.ActionService/Delete"
-	// ActionServiceRunProcedure is the fully-qualified name of the ActionService's Run RPC.
-	ActionServiceRunProcedure = "/codefoundry.v1.ActionService/Run"
 	// ActionServiceGetRunProcedure is the fully-qualified name of the ActionService's GetRun RPC.
 	ActionServiceGetRunProcedure = "/codefoundry.v1.ActionService/GetRun"
-	// ActionServiceWaitRunProcedure is the fully-qualified name of the ActionService's WaitRun RPC.
-	ActionServiceWaitRunProcedure = "/codefoundry.v1.ActionService/WaitRun"
-	// ActionServiceStopRunProcedure is the fully-qualified name of the ActionService's StopRun RPC.
-	ActionServiceStopRunProcedure = "/codefoundry.v1.ActionService/StopRun"
 	// ActionServiceLastRunProcedure is the fully-qualified name of the ActionService's LastRun RPC.
 	ActionServiceLastRunProcedure = "/codefoundry.v1.ActionService/LastRun"
 )
 
 // ActionServiceClient is a client for the codefoundry.v1.ActionService service.
 type ActionServiceClient interface {
-	// List returns a project's actions in order (every project's when project_id is empty)
-	// and the runs the daemon remembers, without their output.
-	List(context.Context, *connect.Request[v1.ListActionsRequest]) (*connect.Response[v1.ListActionsResponse], error)
-	// Create adds an action at the end of its project's list. Names are unique within a
-	// project, ignoring case.
-	Create(context.Context, *connect.Request[v1.CreateActionRequest]) (*connect.Response[v1.CreateActionResponse], error)
-	// Update changes the fields that are set.
-	Update(context.Context, *connect.Request[v1.UpdateActionRequest]) (*connect.Response[v1.UpdateActionResponse], error)
-	// Delete forgets an action. Its runs keep going.
-	Delete(context.Context, *connect.Request[v1.DeleteActionRequest]) (*connect.Response[v1.DeleteActionResponse], error)
-	// Run starts an action for an owner: a thread (thread_id; its terminal tab is linked
-	// to the thread) or a worktree (worktree_path). It returns the run as soon as it has
-	// started.
-	Run(context.Context, *connect.Request[v1.RunActionRequest]) (*connect.Response[v1.RunActionResponse], error)
 	// GetRun returns one run with its output so far.
 	GetRun(context.Context, *connect.Request[v1.GetActionRunRequest]) (*connect.Response[v1.GetActionRunResponse], error)
-	// WaitRun returns a run with its output once it has finished (a terminal run: once
-	// its terminal has exited, or is gone). Cancelling the call does not stop the run.
-	WaitRun(context.Context, *connect.Request[v1.WaitActionRunRequest]) (*connect.Response[v1.WaitActionRunResponse], error)
-	// StopRun ends a running run: a background run's process group gets SIGTERM, then
-	// SIGKILL after a grace period; a terminal run's terminal is killed (SIGHUP, then
-	// SIGKILL). It returns the run at once, usually still running: WaitRun waits for the
-	// end. Stopping a finished run does nothing.
-	StopRun(context.Context, *connect.Request[v1.StopActionRunRequest]) (*connect.Response[v1.StopActionRunResponse], error)
 	// LastRun picks the action a thread's info card offers to run: the action the user
 	// last ran in the thread (thread_id), else the project's most recently run action (in
 	// any thread or worktree), else the project's first action. Only runs the user started
@@ -98,52 +62,10 @@ func NewActionServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 	baseURL = strings.TrimRight(baseURL, "/")
 	actionServiceMethods := v1.File_codefoundry_v1_action_proto.Services().ByName("ActionService").Methods()
 	return &actionServiceClient{
-		list: connect.NewClient[v1.ListActionsRequest, v1.ListActionsResponse](
-			httpClient,
-			baseURL+ActionServiceListProcedure,
-			connect.WithSchema(actionServiceMethods.ByName("List")),
-			connect.WithClientOptions(opts...),
-		),
-		create: connect.NewClient[v1.CreateActionRequest, v1.CreateActionResponse](
-			httpClient,
-			baseURL+ActionServiceCreateProcedure,
-			connect.WithSchema(actionServiceMethods.ByName("Create")),
-			connect.WithClientOptions(opts...),
-		),
-		update: connect.NewClient[v1.UpdateActionRequest, v1.UpdateActionResponse](
-			httpClient,
-			baseURL+ActionServiceUpdateProcedure,
-			connect.WithSchema(actionServiceMethods.ByName("Update")),
-			connect.WithClientOptions(opts...),
-		),
-		delete: connect.NewClient[v1.DeleteActionRequest, v1.DeleteActionResponse](
-			httpClient,
-			baseURL+ActionServiceDeleteProcedure,
-			connect.WithSchema(actionServiceMethods.ByName("Delete")),
-			connect.WithClientOptions(opts...),
-		),
-		run: connect.NewClient[v1.RunActionRequest, v1.RunActionResponse](
-			httpClient,
-			baseURL+ActionServiceRunProcedure,
-			connect.WithSchema(actionServiceMethods.ByName("Run")),
-			connect.WithClientOptions(opts...),
-		),
 		getRun: connect.NewClient[v1.GetActionRunRequest, v1.GetActionRunResponse](
 			httpClient,
 			baseURL+ActionServiceGetRunProcedure,
 			connect.WithSchema(actionServiceMethods.ByName("GetRun")),
-			connect.WithClientOptions(opts...),
-		),
-		waitRun: connect.NewClient[v1.WaitActionRunRequest, v1.WaitActionRunResponse](
-			httpClient,
-			baseURL+ActionServiceWaitRunProcedure,
-			connect.WithSchema(actionServiceMethods.ByName("WaitRun")),
-			connect.WithClientOptions(opts...),
-		),
-		stopRun: connect.NewClient[v1.StopActionRunRequest, v1.StopActionRunResponse](
-			httpClient,
-			baseURL+ActionServiceStopRunProcedure,
-			connect.WithSchema(actionServiceMethods.ByName("StopRun")),
 			connect.WithClientOptions(opts...),
 		),
 		lastRun: connect.NewClient[v1.LastActionRunRequest, v1.LastActionRunResponse](
@@ -157,55 +79,13 @@ func NewActionServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 
 // actionServiceClient implements ActionServiceClient.
 type actionServiceClient struct {
-	list    *connect.Client[v1.ListActionsRequest, v1.ListActionsResponse]
-	create  *connect.Client[v1.CreateActionRequest, v1.CreateActionResponse]
-	update  *connect.Client[v1.UpdateActionRequest, v1.UpdateActionResponse]
-	delete  *connect.Client[v1.DeleteActionRequest, v1.DeleteActionResponse]
-	run     *connect.Client[v1.RunActionRequest, v1.RunActionResponse]
 	getRun  *connect.Client[v1.GetActionRunRequest, v1.GetActionRunResponse]
-	waitRun *connect.Client[v1.WaitActionRunRequest, v1.WaitActionRunResponse]
-	stopRun *connect.Client[v1.StopActionRunRequest, v1.StopActionRunResponse]
 	lastRun *connect.Client[v1.LastActionRunRequest, v1.LastActionRunResponse]
-}
-
-// List calls codefoundry.v1.ActionService.List.
-func (c *actionServiceClient) List(ctx context.Context, req *connect.Request[v1.ListActionsRequest]) (*connect.Response[v1.ListActionsResponse], error) {
-	return c.list.CallUnary(ctx, req)
-}
-
-// Create calls codefoundry.v1.ActionService.Create.
-func (c *actionServiceClient) Create(ctx context.Context, req *connect.Request[v1.CreateActionRequest]) (*connect.Response[v1.CreateActionResponse], error) {
-	return c.create.CallUnary(ctx, req)
-}
-
-// Update calls codefoundry.v1.ActionService.Update.
-func (c *actionServiceClient) Update(ctx context.Context, req *connect.Request[v1.UpdateActionRequest]) (*connect.Response[v1.UpdateActionResponse], error) {
-	return c.update.CallUnary(ctx, req)
-}
-
-// Delete calls codefoundry.v1.ActionService.Delete.
-func (c *actionServiceClient) Delete(ctx context.Context, req *connect.Request[v1.DeleteActionRequest]) (*connect.Response[v1.DeleteActionResponse], error) {
-	return c.delete.CallUnary(ctx, req)
-}
-
-// Run calls codefoundry.v1.ActionService.Run.
-func (c *actionServiceClient) Run(ctx context.Context, req *connect.Request[v1.RunActionRequest]) (*connect.Response[v1.RunActionResponse], error) {
-	return c.run.CallUnary(ctx, req)
 }
 
 // GetRun calls codefoundry.v1.ActionService.GetRun.
 func (c *actionServiceClient) GetRun(ctx context.Context, req *connect.Request[v1.GetActionRunRequest]) (*connect.Response[v1.GetActionRunResponse], error) {
 	return c.getRun.CallUnary(ctx, req)
-}
-
-// WaitRun calls codefoundry.v1.ActionService.WaitRun.
-func (c *actionServiceClient) WaitRun(ctx context.Context, req *connect.Request[v1.WaitActionRunRequest]) (*connect.Response[v1.WaitActionRunResponse], error) {
-	return c.waitRun.CallUnary(ctx, req)
-}
-
-// StopRun calls codefoundry.v1.ActionService.StopRun.
-func (c *actionServiceClient) StopRun(ctx context.Context, req *connect.Request[v1.StopActionRunRequest]) (*connect.Response[v1.StopActionRunResponse], error) {
-	return c.stopRun.CallUnary(ctx, req)
 }
 
 // LastRun calls codefoundry.v1.ActionService.LastRun.
@@ -215,30 +95,8 @@ func (c *actionServiceClient) LastRun(ctx context.Context, req *connect.Request[
 
 // ActionServiceHandler is an implementation of the codefoundry.v1.ActionService service.
 type ActionServiceHandler interface {
-	// List returns a project's actions in order (every project's when project_id is empty)
-	// and the runs the daemon remembers, without their output.
-	List(context.Context, *connect.Request[v1.ListActionsRequest]) (*connect.Response[v1.ListActionsResponse], error)
-	// Create adds an action at the end of its project's list. Names are unique within a
-	// project, ignoring case.
-	Create(context.Context, *connect.Request[v1.CreateActionRequest]) (*connect.Response[v1.CreateActionResponse], error)
-	// Update changes the fields that are set.
-	Update(context.Context, *connect.Request[v1.UpdateActionRequest]) (*connect.Response[v1.UpdateActionResponse], error)
-	// Delete forgets an action. Its runs keep going.
-	Delete(context.Context, *connect.Request[v1.DeleteActionRequest]) (*connect.Response[v1.DeleteActionResponse], error)
-	// Run starts an action for an owner: a thread (thread_id; its terminal tab is linked
-	// to the thread) or a worktree (worktree_path). It returns the run as soon as it has
-	// started.
-	Run(context.Context, *connect.Request[v1.RunActionRequest]) (*connect.Response[v1.RunActionResponse], error)
 	// GetRun returns one run with its output so far.
 	GetRun(context.Context, *connect.Request[v1.GetActionRunRequest]) (*connect.Response[v1.GetActionRunResponse], error)
-	// WaitRun returns a run with its output once it has finished (a terminal run: once
-	// its terminal has exited, or is gone). Cancelling the call does not stop the run.
-	WaitRun(context.Context, *connect.Request[v1.WaitActionRunRequest]) (*connect.Response[v1.WaitActionRunResponse], error)
-	// StopRun ends a running run: a background run's process group gets SIGTERM, then
-	// SIGKILL after a grace period; a terminal run's terminal is killed (SIGHUP, then
-	// SIGKILL). It returns the run at once, usually still running: WaitRun waits for the
-	// end. Stopping a finished run does nothing.
-	StopRun(context.Context, *connect.Request[v1.StopActionRunRequest]) (*connect.Response[v1.StopActionRunResponse], error)
 	// LastRun picks the action a thread's info card offers to run: the action the user
 	// last ran in the thread (thread_id), else the project's most recently run action (in
 	// any thread or worktree), else the project's first action. Only runs the user started
@@ -254,52 +112,10 @@ type ActionServiceHandler interface {
 // and JSON codecs. They also support gzip compression.
 func NewActionServiceHandler(svc ActionServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
 	actionServiceMethods := v1.File_codefoundry_v1_action_proto.Services().ByName("ActionService").Methods()
-	actionServiceListHandler := connect.NewUnaryHandler(
-		ActionServiceListProcedure,
-		svc.List,
-		connect.WithSchema(actionServiceMethods.ByName("List")),
-		connect.WithHandlerOptions(opts...),
-	)
-	actionServiceCreateHandler := connect.NewUnaryHandler(
-		ActionServiceCreateProcedure,
-		svc.Create,
-		connect.WithSchema(actionServiceMethods.ByName("Create")),
-		connect.WithHandlerOptions(opts...),
-	)
-	actionServiceUpdateHandler := connect.NewUnaryHandler(
-		ActionServiceUpdateProcedure,
-		svc.Update,
-		connect.WithSchema(actionServiceMethods.ByName("Update")),
-		connect.WithHandlerOptions(opts...),
-	)
-	actionServiceDeleteHandler := connect.NewUnaryHandler(
-		ActionServiceDeleteProcedure,
-		svc.Delete,
-		connect.WithSchema(actionServiceMethods.ByName("Delete")),
-		connect.WithHandlerOptions(opts...),
-	)
-	actionServiceRunHandler := connect.NewUnaryHandler(
-		ActionServiceRunProcedure,
-		svc.Run,
-		connect.WithSchema(actionServiceMethods.ByName("Run")),
-		connect.WithHandlerOptions(opts...),
-	)
 	actionServiceGetRunHandler := connect.NewUnaryHandler(
 		ActionServiceGetRunProcedure,
 		svc.GetRun,
 		connect.WithSchema(actionServiceMethods.ByName("GetRun")),
-		connect.WithHandlerOptions(opts...),
-	)
-	actionServiceWaitRunHandler := connect.NewUnaryHandler(
-		ActionServiceWaitRunProcedure,
-		svc.WaitRun,
-		connect.WithSchema(actionServiceMethods.ByName("WaitRun")),
-		connect.WithHandlerOptions(opts...),
-	)
-	actionServiceStopRunHandler := connect.NewUnaryHandler(
-		ActionServiceStopRunProcedure,
-		svc.StopRun,
-		connect.WithSchema(actionServiceMethods.ByName("StopRun")),
 		connect.WithHandlerOptions(opts...),
 	)
 	actionServiceLastRunHandler := connect.NewUnaryHandler(
@@ -310,22 +126,8 @@ func NewActionServiceHandler(svc ActionServiceHandler, opts ...connect.HandlerOp
 	)
 	return "/codefoundry.v1.ActionService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
-		case ActionServiceListProcedure:
-			actionServiceListHandler.ServeHTTP(w, r)
-		case ActionServiceCreateProcedure:
-			actionServiceCreateHandler.ServeHTTP(w, r)
-		case ActionServiceUpdateProcedure:
-			actionServiceUpdateHandler.ServeHTTP(w, r)
-		case ActionServiceDeleteProcedure:
-			actionServiceDeleteHandler.ServeHTTP(w, r)
-		case ActionServiceRunProcedure:
-			actionServiceRunHandler.ServeHTTP(w, r)
 		case ActionServiceGetRunProcedure:
 			actionServiceGetRunHandler.ServeHTTP(w, r)
-		case ActionServiceWaitRunProcedure:
-			actionServiceWaitRunHandler.ServeHTTP(w, r)
-		case ActionServiceStopRunProcedure:
-			actionServiceStopRunHandler.ServeHTTP(w, r)
 		case ActionServiceLastRunProcedure:
 			actionServiceLastRunHandler.ServeHTTP(w, r)
 		default:
@@ -337,36 +139,8 @@ func NewActionServiceHandler(svc ActionServiceHandler, opts ...connect.HandlerOp
 // UnimplementedActionServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedActionServiceHandler struct{}
 
-func (UnimplementedActionServiceHandler) List(context.Context, *connect.Request[v1.ListActionsRequest]) (*connect.Response[v1.ListActionsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ActionService.List is not implemented"))
-}
-
-func (UnimplementedActionServiceHandler) Create(context.Context, *connect.Request[v1.CreateActionRequest]) (*connect.Response[v1.CreateActionResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ActionService.Create is not implemented"))
-}
-
-func (UnimplementedActionServiceHandler) Update(context.Context, *connect.Request[v1.UpdateActionRequest]) (*connect.Response[v1.UpdateActionResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ActionService.Update is not implemented"))
-}
-
-func (UnimplementedActionServiceHandler) Delete(context.Context, *connect.Request[v1.DeleteActionRequest]) (*connect.Response[v1.DeleteActionResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ActionService.Delete is not implemented"))
-}
-
-func (UnimplementedActionServiceHandler) Run(context.Context, *connect.Request[v1.RunActionRequest]) (*connect.Response[v1.RunActionResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ActionService.Run is not implemented"))
-}
-
 func (UnimplementedActionServiceHandler) GetRun(context.Context, *connect.Request[v1.GetActionRunRequest]) (*connect.Response[v1.GetActionRunResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ActionService.GetRun is not implemented"))
-}
-
-func (UnimplementedActionServiceHandler) WaitRun(context.Context, *connect.Request[v1.WaitActionRunRequest]) (*connect.Response[v1.WaitActionRunResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ActionService.WaitRun is not implemented"))
-}
-
-func (UnimplementedActionServiceHandler) StopRun(context.Context, *connect.Request[v1.StopActionRunRequest]) (*connect.Response[v1.StopActionRunResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ActionService.StopRun is not implemented"))
 }
 
 func (UnimplementedActionServiceHandler) LastRun(context.Context, *connect.Request[v1.LastActionRunRequest]) (*connect.Response[v1.LastActionRunResponse], error) {

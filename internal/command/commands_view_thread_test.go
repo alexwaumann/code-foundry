@@ -363,7 +363,7 @@ func TestPanelPR(t *testing.T) {
 	inThread := command.Context{ActiveThreadID: "s-aaaaaaaaaaa1"}
 	projects := &commandtest.Project{Projects: []*v1.Project{{Id: "r1", GithubSlug: "Owner/Repo"}, {Id: "r2"}}}
 	ok := func() *commandtest.PullRequestChecks {
-		return &commandtest.PullRequestChecks{Res: &v1.GetPullRequestResponse{PullRequest: &v1.PullRequest{}}}
+		return &commandtest.PullRequestChecks{Res: &command.GetPullRequestResult{PullRequest: &v1.PullRequest{}}}
 	}
 	tests := []struct {
 		name     string
@@ -378,7 +378,7 @@ func TestPanelPR(t *testing.T) {
 		{name: "a linked pull request", thread: richThread(), number: "7", prs: ok(), wantSlug: "o/r"},
 		{name: "one in the project's repository", thread: richThread(), number: "12", prs: ok(), wantSlug: "owner/repo"},
 		{name: "the store's slug wins", thread: richThread(), number: "12", wantSlug: "owner/repo-renamed",
-			prs: &commandtest.PullRequestChecks{Res: &v1.GetPullRequestResponse{PullRequest: &v1.PullRequest{RepoSlug: "owner/repo-renamed"}}}},
+			prs: &commandtest.PullRequestChecks{Res: &command.GetPullRequestResult{PullRequest: &v1.PullRequest{RepoSlug: "owner/repo-renamed"}}}},
 		{name: "linked in two repositories", number: "7", prs: ok(), argErr: "number",
 			thread: &v1.Thread{ProjectId: "r1", LinkedPullRequests: []*v1.LinkedPullRequest{{Slug: "o/r", Number: 7}, {Slug: "o/other", Number: 7}}}},
 		{name: "a project without GitHub", thread: &v1.Thread{ProjectId: "r2"}, number: "3", prs: ok(), code: connect.CodeFailedPrecondition},
@@ -414,7 +414,7 @@ func TestPanelPR(t *testing.T) {
 				t.Errorf("tab = %+v, want pull request %s#%s of the thread", tb, tt.wantSlug, tt.number)
 			}
 			if tt.repo != "" {
-				if reqs := tt.prs.Requests(); len(reqs) != 1 || reqs[0].(*v1.GetPullRequestRequest).GetRepoSlug() != tt.repo {
+				if reqs := tt.prs.Requests(); len(reqs) != 1 || reqs[0].(commandtest.GetPullRequest).RepoSlug != tt.repo {
 					t.Errorf("read %v, want %s", reqs, tt.repo)
 				}
 			}

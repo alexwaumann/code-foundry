@@ -15,6 +15,7 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/bus"
+	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/store/desktop"
 	"github.com/alexwaumann/code-foundry/internal/store/desktop/desktoptest"
 	"github.com/alexwaumann/code-foundry/internal/store/gitops"
@@ -26,77 +27,69 @@ import (
 
 // newGitOpsFixture serves the stores and workflows behind GitOpsService. They share the part of the
 // fakes that runs operations, so a test sets and reads either one's.
-func newGitOpsFixture(t *testing.T) (*gitopstest.Fake, *desktoptest.Fake, codefoundryv1connect.GitOpsServiceClient) {
+func newGitOpsFixture(t *testing.T) (*gitopstest.Fake, *desktoptest.Fake, *GitOps, codefoundryv1connect.GitOpsServiceClient) {
 	t.Helper()
 	j := operationtest.NewJournal(bus.New())
 	fake, desk := gitopstest.New(j), desktoptest.New(j)
 	desk.Fake = fake.Fake
-	route := NewGitOps(fake, prtest.Fake{Fake: fake.Fake}, desk).Route()
+	h := NewGitOps(fake, prtest.Fake{Fake: fake.Fake}, desk)
+	route := h.Route()
 	mux := http.NewServeMux()
 	mux.Handle(route.Path, route.Handler)
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	return fake, desk, codefoundryv1connect.NewGitOpsServiceClient(srv.Client(), srv.URL)
+	return fake, desk, h, codefoundryv1connect.NewGitOpsServiceClient(srv.Client(), srv.URL)
 }
 
-type gitOpResponse interface{ GetOp() *v1.GitOp }
-
-func TestGitOpsRPCs(t *testing.T) {
-	fake, _, c := newGitOpsFixture(t)
+func TestGitOps(t *testing.T) {
+	fake, _, h, _ := newGitOpsFixture(t)
 	fake.URL = "https://github.com/o/r/pull/1"
 	ctx := context.Background()
-	call := func(r gitOpResponse, err error) *v1.GitOp {
+	call := func(op *v1.GitOp, err error) *v1.GitOp {
 		t.Helper()
 		if err != nil {
 			t.Fatal(err)
 		}
-		return r.GetOp()
-	}
-	unwrap := func(r any, err error) (gitOpResponse, error) {
-		if err != nil {
-			return nil, err
-		}
-		// connect.Response[T].Msg implements gitOpResponse.
-		return r.(interface{ Any() any }).Any().(gitOpResponse), nil
+		return op
 	}
 	tests := []struct {
 		name string
-		run  func() (gitOpResponse, error)
+		run  func() (*v1.GitOp, error)
 		call string
 		kind v1.GitOpKind
 	}{
-		{"fetch", func() (gitOpResponse, error) {
-			return unwrap(c.Fetch(ctx, connect.NewRequest(&v1.GitFetchRequest{WorktreePath: "/w"})))
+		{"fetch", func() (*v1.GitOp, error) {
+			return h.Fetch(ctx, "/w", "", "")
 		}, "Fetch /w", v1.GitOpKind_GIT_OP_KIND_FETCH},
-		{"fetch a remote branch", func() (gitOpResponse, error) {
-			return unwrap(c.Fetch(ctx, connect.NewRequest(&v1.GitFetchRequest{WorktreePath: "/w", Remote: "origin", Branch: "feat/x"})))
+		{"fetch a remote branch", func() (*v1.GitOp, error) {
+			return h.Fetch(ctx, "/w", "origin", "feat/x")
 		}, `Fetch /w remote="origin" branch="feat/x"`, v1.GitOpKind_GIT_OP_KIND_FETCH},
-		{"pull rebase", func() (gitOpResponse, error) {
-			return unwrap(c.Pull(ctx, connect.NewRequest(&v1.GitPullRequest{WorktreePath: "/w", Rebase: true})))
+		{"pull rebase", func() (*v1.GitOp, error) {
+			return h.Pull(ctx, "/w", true)
 		}, "Pull /w rebase=true", v1.GitOpKind_GIT_OP_KIND_PULL},
-		{"push force", func() (gitOpResponse, error) {
-			return unwrap(c.Push(ctx, connect.NewRequest(&v1.GitPushRequest{WorktreePath: "/w", ForceWithLease: true})))
+		{"push force", func() (*v1.GitOp, error) {
+			return h.Push(ctx, "/w", true)
 		}, "Push /w force=true", v1.GitOpKind_GIT_OP_KIND_PUSH},
-		{"create pr", func() (gitOpResponse, error) {
-			return unwrap(c.CreatePullRequest(ctx, connect.NewRequest(&v1.CreatePullRequestRequest{WorktreePath: "/w", Title: "T", Body: "B", Draft: true, Base: "dev"})))
+		{"create pr", func() (*v1.GitOp, error) {
+			return h.CreatePullRequest(ctx, command.CreatePullRequestParams{WorktreePath: "/w", Title: "T", Body: "B", Draft: true, Base: "dev"})
 		}, `CreatePR /w title="T" body="B" draft=true base="dev"`, v1.GitOpKind_GIT_OP_KIND_PR_CREATE},
-		{"open pr", func() (gitOpResponse, error) {
-			return unwrap(c.OpenPullRequest(ctx, connect.NewRequest(&v1.OpenPullRequestRequest{WorktreePath: "/w"})))
+		{"open pr", func() (*v1.GitOp, error) {
+			return h.OpenPullRequest(ctx, "/w")
 		}, "OpenPR /w", v1.GitOpKind_GIT_OP_KIND_PR_OPEN},
-		{"open editor", func() (gitOpResponse, error) {
-			return unwrap(c.OpenEditor(ctx, connect.NewRequest(&v1.OpenEditorRequest{WorktreePath: "/w"})))
+		{"open editor", func() (*v1.GitOp, error) {
+			return h.OpenEditor(ctx, command.OpenEditorParams{WorktreePath: "/w"})
 		}, "OpenEditor /w", v1.GitOpKind_GIT_OP_KIND_OPEN_EDITOR},
-		{"reveal", func() (gitOpResponse, error) {
-			return unwrap(c.Reveal(ctx, connect.NewRequest(&v1.RevealRequest{WorktreePath: "/w"})))
+		{"reveal", func() (*v1.GitOp, error) {
+			return h.Reveal(ctx, "/w", "")
 		}, "Reveal /w", v1.GitOpKind_GIT_OP_KIND_REVEAL},
-		{"open a file in an editor", func() (gitOpResponse, error) {
-			return unwrap(c.OpenEditor(ctx, connect.NewRequest(&v1.OpenEditorRequest{WorktreePath: "/w", File: "a.go", Line: 3, App: "dev.zed.Zed"})))
+		{"open a file in an editor", func() (*v1.GitOp, error) {
+			return h.OpenEditor(ctx, command.OpenEditorParams{WorktreePath: "/w", File: "a.go", Line: 3, App: "dev.zed.Zed"})
 		}, "OpenEditor /w a.go:3 app=dev.zed.Zed", v1.GitOpKind_GIT_OP_KIND_OPEN_EDITOR},
-		{"reveal a file", func() (gitOpResponse, error) {
-			return unwrap(c.Reveal(ctx, connect.NewRequest(&v1.RevealRequest{WorktreePath: "/w", File: "a.go"})))
+		{"reveal a file", func() (*v1.GitOp, error) {
+			return h.Reveal(ctx, "/w", "a.go")
 		}, "Reveal /w a.go", v1.GitOpKind_GIT_OP_KIND_REVEAL},
-		{"open url", func() (gitOpResponse, error) {
-			return unwrap(c.OpenUrl(ctx, connect.NewRequest(&v1.OpenUrlRequest{Url: "https://x.test"})))
+		{"open url", func() (*v1.GitOp, error) {
+			return h.OpenUrl(ctx, "https://x.test")
 		}, "OpenURL https://x.test", v1.GitOpKind_GIT_OP_KIND_OPEN_URL},
 	}
 	for _, tt := range tests {
@@ -111,9 +104,9 @@ func TestGitOpsRPCs(t *testing.T) {
 		})
 	}
 
-	// A failed op is a response, not an RPC error.
+	// A failed op is an answer, not an error.
 	fake.Fail = "rejected"
-	op := call(unwrap(c.Push(ctx, connect.NewRequest(&v1.GitPushRequest{WorktreePath: "/w"}))))
+	op := call(h.Push(ctx, "/w", false))
 	if op.GetState() != v1.GitOpState_GIT_OP_STATE_FAILED || op.GetSummary() != "rejected" {
 		t.Errorf("failed op = %v", op)
 	}
@@ -131,9 +124,9 @@ func TestGitOpsErrors(t *testing.T) {
 		{errors.New("boom"), connect.CodeInternal},
 	}
 	for _, tt := range tests {
-		fake, _, c := newGitOpsFixture(t)
+		fake, _, h, _ := newGitOpsFixture(t)
 		fake.Err = tt.err
-		_, err := c.Fetch(context.Background(), connect.NewRequest(&v1.GitFetchRequest{WorktreePath: "/w"}))
+		_, err := h.Fetch(context.Background(), "/w", "", "")
 		if connect.CodeOf(err) != tt.code {
 			t.Errorf("%v: code = %v, want %v", tt.err, connect.CodeOf(err), tt.code)
 		}
@@ -269,7 +262,7 @@ func TestGitOpsListAppIcons(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			_, fake, c := newGitOpsFixture(t)
+			_, fake, _, c := newGitOpsFixture(t)
 			fake.Icons = map[string][]byte{"com.apple.finder": finder, "com.microsoft.VSCode": code, "com.example.empty": {}}
 			res, err := c.ListAppIcons(context.Background(), connect.NewRequest(&v1.ListAppIconsRequest{BundleIds: tt.ids}))
 			if err != nil {

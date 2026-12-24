@@ -10,8 +10,6 @@ import (
 	"testing"
 	"time"
 
-	"google.golang.org/protobuf/proto"
-
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
@@ -53,23 +51,23 @@ func TestActionRunOwnerAndMode(t *testing.T) {
 		thread  *v1.Thread
 		wantErr error
 		wantMsg string
-		want    *v1.RunActionRequest
+		want    command.RunActionParams
 	}{
 		// The same owner terminal.new would pick.
 		{name: "a thread (the agent's CODE_FOUNDRY_THREAD) owns it", ctx: command.Context{ActiveThreadID: "s1"},
 			args: map[string]string{"action": "test", "here": "/cf-test/elsewhere"},
-			want: &v1.RunActionRequest{Action: "test", ThreadId: "s1", WorktreePath: actFeat}},
+			want: command.RunActionParams{Action: "test", ThreadID: "s1", WorktreePath: actFeat}},
 		{name: "a thread in the GUI", ctx: gui(command.Context{ActiveThreadID: "s1", ActiveProjectID: "r1", ActiveWorktreePath: actFeat}),
 			args: map[string]string{"action": "test"},
-			want: &v1.RunActionRequest{Action: "test", ThreadId: "s1", WorktreePath: actFeat}},
+			want: command.RunActionParams{Action: "test", ThreadID: "s1", WorktreePath: actFeat}},
 		{name: "a worktree in the GUI", ctx: command.Context{ActiveProjectID: "r1", ActiveWorktreePath: actApp, Window: true, ActiveView: "projects"},
-			args: map[string]string{"action": "test"}, want: &v1.RunActionRequest{Action: "test", ProjectId: "r1", WorktreePath: actApp}},
+			args: map[string]string{"action": "test"}, want: command.RunActionParams{Action: "test", ProjectID: "r1", WorktreePath: actApp}},
 		{name: "the CLI's working directory", args: map[string]string{"action": "Lint", "here": actFeat + "/pkg"},
-			want: &v1.RunActionRequest{Action: "Lint", ProjectId: "r1", WorktreePath: actFeat}},
+			want: command.RunActionParams{Action: "Lint", ProjectID: "r1", WorktreePath: actFeat}},
 		{name: "--background", args: map[string]string{"action": "dev", "here": actLib, "background": "true"},
-			want: &v1.RunActionRequest{Action: "dev", ProjectId: "r2", WorktreePath: actLib, Mode: v1.ActionRunMode_ACTION_RUN_MODE_BACKGROUND}},
+			want: command.RunActionParams{Action: "dev", ProjectID: "r2", WorktreePath: actLib, Mode: v1.ActionRunMode_ACTION_RUN_MODE_BACKGROUND}},
 		{name: "--terminal", args: map[string]string{"action": "dev", "here": actLib, "terminal": "true"},
-			want: &v1.RunActionRequest{Action: "dev", ProjectId: "r2", WorktreePath: actLib, Mode: v1.ActionRunMode_ACTION_RUN_MODE_TERMINAL}},
+			want: command.RunActionParams{Action: "dev", ProjectID: "r2", WorktreePath: actLib, Mode: v1.ActionRunMode_ACTION_RUN_MODE_TERMINAL}},
 		{name: "--background with --terminal", args: map[string]string{"action": "dev", "here": actLib, "background": "true", "terminal": "true"},
 			wantErr: command.ErrInvalidArgs, wantMsg: "exclude each other"},
 		{name: "outside every project", args: map[string]string{"action": "dev", "here": "/cf-test/elsewhere"},
@@ -148,7 +146,7 @@ func TestActionRunWait(t *testing.T) {
 				}
 			}
 			reqs := act.Requests()
-			if w, ok := reqs[1].(*v1.WaitActionRunRequest); !ok || w.GetRunId() != "r1" {
+			if w, ok := reqs[1].(commandtest.WaitActionRun); !ok || w.RunID != "r1" {
 				t.Errorf("requests = %v", reqs)
 			}
 		})
@@ -172,13 +170,13 @@ func TestActionRunWaitInterrupted(t *testing.T) {
 			if !errors.Is(err, context.DeadlineExceeded) {
 				t.Fatalf("err = %v, want the deadline", err)
 			}
-			var stops []*v1.StopActionRunRequest
+			var stops []commandtest.StopActionRun
 			for _, m := range act.Requests() {
-				if s, ok := m.(*v1.StopActionRunRequest); ok {
+				if s, ok := m.(commandtest.StopActionRun); ok {
 					stops = append(stops, s)
 				}
 			}
-			if tt.wantStop != (len(stops) == 1 && stops[0].GetRunId() == "r1") || len(stops) > 1 {
+			if tt.wantStop != (len(stops) == 1 && stops[0].RunID == "r1") || len(stops) > 1 {
 				t.Errorf("stop requests = %v, want a stop: %v", stops, tt.wantStop)
 			}
 		})
@@ -191,7 +189,7 @@ func TestActionRunWaitInterrupted(t *testing.T) {
 		t.Fatal("action.wait returned without its run")
 	}
 	for _, m := range act.Requests() {
-		if _, ok := m.(*v1.StopActionRunRequest); ok {
+		if _, ok := m.(commandtest.StopActionRun); ok {
 			t.Errorf("action.wait stopped the run")
 		}
 	}
@@ -277,23 +275,23 @@ func TestActionAddEditRemove(t *testing.T) {
 		wantMsg string
 	}{
 		{name: "add with defaults", cmd: "action.add", args: map[string]string{"name": "Lint", "command": "make lint", "here": actApp},
-			want: &v1.CreateActionRequest{ProjectId: "r1", Name: "Lint", Command: "make lint", Icon: v1.ActionIcon_ACTION_ICON_PLAY, InTerminal: true}},
+			want: command.CreateActionParams{ProjectID: "r1", Name: "Lint", Command: "make lint", Icon: v1.ActionIcon_ACTION_ICON_PLAY, InTerminal: true}},
 		{name: "add in the background for new worktrees", cmd: "action.add", ctx: command.Context{ActiveThreadID: "s1"},
 			args: map[string]string{"name": "Setup", "command": "pnpm i", "icon": "configure", "in-terminal": "false", "on-worktree-create": "true"},
-			want: &v1.CreateActionRequest{ProjectId: "r1", Name: "Setup", Command: "pnpm i", Icon: v1.ActionIcon_ACTION_ICON_CONFIGURE, OnWorktreeCreate: true}},
+			want: command.CreateActionParams{ProjectID: "r1", Name: "Setup", Command: "pnpm i", Icon: v1.ActionIcon_ACTION_ICON_CONFIGURE, OnWorktreeCreate: true}},
 		{name: "add with an unknown icon", cmd: "action.add", args: map[string]string{"name": "X", "command": "x", "icon": "rocket", "here": actApp},
 			wantErr: command.ErrInvalidArgs},
 		{name: "edit by name in the working directory's project", cmd: "action.edit",
 			args: map[string]string{"action": "test", "here": actLib, "command": "pnpm vitest", "in-terminal": "true"},
-			want: &v1.UpdateActionRequest{Id: "a-2", Command: str("pnpm vitest"), InTerminal: ptr(true)}},
+			want: command.UpdateActionParams{ID: "a-2", Command: str("pnpm vitest"), InTerminal: ptr(true)}},
 		{name: "edit by id from anywhere", cmd: "action.edit", args: map[string]string{"action": "a-1", "name": "Unit", "position": "0", "icon": "test"},
-			want: &v1.UpdateActionRequest{Id: "a-1", Name: str("Unit"), Position: proto.Int32(0), Icon: v1.ActionIcon_ACTION_ICON_TEST.Enum()}},
+			want: command.UpdateActionParams{ID: "a-1", Name: str("Unit"), Position: new(0), Icon: v1.ActionIcon_ACTION_ICON_TEST.Enum()}},
 		{name: "edit without a change", cmd: "action.edit", args: map[string]string{"action": "a-1"}, wantErr: command.ErrInvalidArgs,
 			wantMsg: "nothing to change"},
 		{name: "edit a name the project lacks", cmd: "action.edit", args: map[string]string{"action": "deploy", "here": actApp, "name": "x"},
 			wantMsg: `no action "deploy"`},
 		{name: "remove by name for a thread", cmd: "action.remove", ctx: command.Context{ActiveThreadID: "s1"}, args: map[string]string{"action": "TEST"},
-			want: &v1.DeleteActionRequest{Id: "a-1"}},
+			want: commandtest.DeleteAction{ID: "a-1"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

@@ -12,7 +12,6 @@ import (
 
 	"connectrpc.com/connect"
 
-	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/store/skill"
 	"github.com/alexwaumann/code-foundry/internal/store/skill/marketplace"
 	"github.com/alexwaumann/code-foundry/internal/termlabel"
@@ -317,11 +316,11 @@ func setupOwner(ctx context.Context, d SkillDeps, c Context) (owner, error) {
 	case c.ActiveThreadID != "" || c.ActiveWorktreePath != "":
 		return shellOwner(ctx, d.Project, d.Thread, c, "", "", NoSkillOwner)
 	case c.ActiveProjectID != "":
-		res, err := d.Project.List(ctx, connect.NewRequest(&v1.ListProjectsRequest{}))
+		res, err := d.Project.List(ctx)
 		if err != nil {
 			return owner{}, err
 		}
-		for _, p := range res.Msg.GetProjects() {
+		for _, p := range res {
 			if p.GetId() == c.ActiveProjectID {
 				return owner{project: p.GetId(), worktree: p.GetPath(), cwd: p.GetPath()}, nil
 			}

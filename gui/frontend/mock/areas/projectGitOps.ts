@@ -141,7 +141,7 @@ function fetchArgs(remote: string, branch: string): string {
   return `fetch --prune -- ${remote} +refs/heads/${branch}:refs/remotes/${remote}/${branch}`;
 }
 
-/** git.fetch / GitOpsService.Fetch: everything, or one remote, or one branch of it (titled "Fetch <remote>/<branch>"). */
+/** git.fetch: everything, or one remote, or one branch of it (titled "Fetch <remote>/<branch>"). */
 export function fetchOp(world: World, path: string, remote = "", branch = ""): Promise<GitOp> {
   const args = fetchArgs(remote, branch);
   const t = resolveRemote(world, path);
@@ -240,7 +240,7 @@ export function editorApp(bundleId: string): (typeof EDITOR_APPS)[number] {
   return app;
 }
 
-/** worktree.open.editor / GitOpsService.OpenEditor (and workspace.open.editor's op). */
+/** worktree.open.editor (and workspace.open.editor's op). */
 export function openEditorOp(world: World, path: string, file: string, line: number, appId: string): Promise<GitOp> {
   const t = resolvePath(world, path);
   const f = resolveFile(t, file);
@@ -541,27 +541,6 @@ export function gitOpsCommands(world: World): CommandEntry[] {
   ];
 }
 
-/** A store error as the RPC answers it (gitopsError). */
-async function rpc<T>(fn: () => Promise<T>): Promise<T> {
-  try {
-    return await fn();
-  } catch (err) {
-    if (err instanceof CommandError) throw new ConnectError(err.message, { unavailable: Code.FailedPrecondition, invalid: Code.InvalidArgument, notfound: Code.NotFound }[err.kind]);
-    throw err;
-  }
-}
-
-export const gitOpsService: AreaService<typeof GitOpsService> = (world) => ({
-  fetch: (req) =>
-    rpc(async () => {
-      return { op: await fetchOp(world, req.worktreePath, req.remote, req.branch) };
-    }),
-  pull: (req) => rpc(async () => ({ op: await pullOp(world, req.worktreePath, req.rebase) })),
-  push: (req) => rpc(async () => ({ op: await pushOp(world, req.worktreePath, req.forceWithLease) })),
-  createPullRequest: (req) => rpc(async () => ({ op: await createPROp(world, req.worktreePath, req.base) })),
-  openPullRequest: (req) => rpc(async () => ({ op: await openPROp(world, req.worktreePath) })),
-  openEditor: (req) => rpc(async () => ({ op: await openEditorOp(world, req.worktreePath, req.file, req.line, req.app.trim()) })),
-  reveal: (req) => rpc(async () => ({ op: await revealOp(world, req.worktreePath, req.file) })),
-  openUrl: (req) => rpc(async () => ({ op: await openUrlOp(world, req.url) })),
+export const gitOpsService: AreaService<typeof GitOpsService> = () => ({
   listEditorApps: () => ({ apps: EDITOR_APPS }),
 });

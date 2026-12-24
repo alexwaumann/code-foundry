@@ -13,6 +13,7 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/bus"
+	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/store/gh"
 	"github.com/alexwaumann/code-foundry/internal/store/gh/ghtest"
 	"github.com/alexwaumann/code-foundry/internal/store/newproject"
@@ -21,7 +22,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/project/projecttest"
 )
 
-func newCreateServer(t *testing.T, configured bool) (*newprojecttest.Fake, *ghtest.Store, codefoundryv1connect.ProjectServiceClient) {
+func newCreateServer(t *testing.T, configured bool) (*newprojecttest.Fake, *ghtest.Store, *Project, codefoundryv1connect.ProjectServiceClient) {
 	t.Helper()
 	b := bus.New()
 	newProjects, owners := newprojecttest.New("/home/me/.code-foundry/projects"), ghtest.New(b)
@@ -34,17 +35,17 @@ func newCreateServer(t *testing.T, configured bool) (*newprojecttest.Fake, *ghte
 	mux.Handle(route.Path, route.Handler)
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	return newProjects, owners, codefoundryv1connect.NewProjectServiceClient(srv.Client(), srv.URL)
+	return newProjects, owners, h, codefoundryv1connect.NewProjectServiceClient(srv.Client(), srv.URL)
 }
 
 func TestCreateProject(t *testing.T) {
-	_, _, c := newCreateServer(t, true)
+	_, _, h, _ := newCreateServer(t, true)
 	ctx := context.Background()
-	res, err := c.Create(ctx, connect.NewRequest(&v1.CreateProjectRequest{Name: "demo"}))
+	res, err := h.Create(ctx, "demo")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if r := res.Msg.GetProject(); r.GetPath() != "/home/me/.code-foundry/projects/demo" || !r.GetGit() || r.GetName() != "demo" {
+	if r := res; r.GetPath() != "/home/me/.code-foundry/projects/demo" || !r.GetGit() || r.GetName() != "demo" {
 		t.Errorf("project = %v", r)
 	}
 	tests := []struct {
@@ -58,7 +59,7 @@ func TestCreateProject(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(fmt.Sprintf("%q", tt.name), func(t *testing.T) {
-			_, err := c.Create(ctx, connect.NewRequest(&v1.CreateProjectRequest{Name: tt.name}))
+			_, err := h.Create(ctx, tt.name)
 			if connect.CodeOf(err) != tt.code {
 				t.Errorf("err = %v, want %v", err, tt.code)
 			}
@@ -67,7 +68,7 @@ func TestCreateProject(t *testing.T) {
 }
 
 func TestListPublishOwners(t *testing.T) {
-	_, owners, c := newCreateServer(t, true)
+	_, owners, _, c := newCreateServer(t, true)
 	owners.SetPublishOwners(
 		gh.PublishOwner{Login: "dev", Allowed: []string{"PUBLIC", "PRIVATE"}, Known: true},
 		gh.PublishOwner{Login: "octo-org", Org: true, Allowed: []string{"PUBLIC", "INTERNAL"}, Known: true},
@@ -109,9 +110,9 @@ func TestListPublishOwners(t *testing.T) {
 }
 
 func TestDeleteProject(t *testing.T) {
-	newProjects, _, c := newCreateServer(t, true)
+	newProjects, _, h, _ := newCreateServer(t, true)
 	ctx := context.Background()
-	if _, err := c.Create(ctx, connect.NewRequest(&v1.CreateProjectRequest{Name: "demo"})); err != nil {
+	if _, err := h.Create(ctx, "demo"); err != nil {
 		t.Fatal(err)
 	}
 	newProjects.AddProject(project.Project{ID: "r1", Name: "elsewhere", Path: "/home/me/elsewhere", Git: true})
@@ -127,7 +128,7 @@ func TestDeleteProject(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			_, err := c.Delete(ctx, connect.NewRequest(&v1.DeleteProjectRequest{Id: tt.id}))
+			err := h.Delete(ctx, tt.id)
 			if (err == nil) != (tt.code == 0) || (err != nil && connect.CodeOf(err) != tt.code) {
 				t.Fatalf("err = %v, want %v", err, tt.code)
 			}
@@ -140,39 +141,39 @@ func TestDeleteProject(t *testing.T) {
 }
 
 func TestPublishProject(t *testing.T) {
-	newProjects, _, c := newCreateServer(t, true)
+	newProjects, _, h, _ := newCreateServer(t, true)
 	newProjects.AddProject(project.Project{ID: "r1", Name: "demo", Path: "/home/me/demo", Git: true})
 	ghTail := "GraphQL: Visibility can't be private. (createRepository)"
 	newProjects.FailPublish("octo-org/demo", &newproject.GhError{Tail: ghTail})
 	newProjects.FailPublish("me/taken", fmt.Errorf("%w: demo is being published", newproject.ErrFailedPrecondition))
 	ctx := context.Background()
 
-	res, err := c.Publish(ctx, connect.NewRequest(&v1.PublishProjectRequest{ProjectId: "r1", Owner: "me",
-		Visibility: v1.RepositoryVisibility_REPOSITORY_VISIBILITY_PUBLIC}))
+	res, err := h.Publish(ctx, command.PublishProjectParams{ProjectID: "r1", Owner: "me",
+		Visibility: v1.RepositoryVisibility_REPOSITORY_VISIBILITY_PUBLIC})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if r := res.Msg.GetProject(); r.GetGithubSlug() != "me/demo" || len(r.GetRemotes()) != 1 {
+	if r := res; r.GetGithubSlug() != "me/demo" || len(r.GetRemotes()) != 1 {
 		t.Errorf("project = %v", r)
 	}
 
 	tests := []struct {
 		name string
-		req  *v1.PublishProjectRequest
+		req  command.PublishProjectParams
 		code connect.Code
 		msg  string // the exact message, when it matters
 	}{
-		{"gh refuses: verbatim", &v1.PublishProjectRequest{ProjectId: "r1", Owner: "octo-org", Visibility: v1.RepositoryVisibility_REPOSITORY_VISIBILITY_PRIVATE},
+		{"gh refuses: verbatim", command.PublishProjectParams{ProjectID: "r1", Owner: "octo-org", Visibility: v1.RepositoryVisibility_REPOSITORY_VISIBILITY_PRIVATE},
 			connect.CodeUnknown, ghTail},
-		{"precondition", &v1.PublishProjectRequest{ProjectId: "r1", Owner: "me", Name: "taken", Visibility: v1.RepositoryVisibility_REPOSITORY_VISIBILITY_PUBLIC},
+		{"precondition", command.PublishProjectParams{ProjectID: "r1", Owner: "me", Name: "taken", Visibility: v1.RepositoryVisibility_REPOSITORY_VISIBILITY_PUBLIC},
 			connect.CodeFailedPrecondition, ""},
-		{"no visibility", &v1.PublishProjectRequest{ProjectId: "r1", Owner: "me"}, connect.CodeInvalidArgument, ""},
-		{"unknown project", &v1.PublishProjectRequest{ProjectId: "nope", Owner: "me", Visibility: v1.RepositoryVisibility_REPOSITORY_VISIBILITY_PUBLIC},
+		{"no visibility", command.PublishProjectParams{ProjectID: "r1", Owner: "me"}, connect.CodeInvalidArgument, ""},
+		{"unknown project", command.PublishProjectParams{ProjectID: "nope", Owner: "me", Visibility: v1.RepositoryVisibility_REPOSITORY_VISIBILITY_PUBLIC},
 			connect.CodeNotFound, ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			_, err := c.Publish(ctx, connect.NewRequest(tt.req))
+			_, err := h.Publish(ctx, tt.req)
 			if connect.CodeOf(err) != tt.code {
 				t.Fatalf("err = %v, want %v", err, tt.code)
 			}
@@ -189,18 +190,18 @@ func TestPublishProject(t *testing.T) {
 }
 
 func TestNewProjectsNotConfigured(t *testing.T) {
-	_, _, c := newCreateServer(t, false)
+	_, _, h, c := newCreateServer(t, false)
 	ctx := context.Background()
-	if _, err := c.Create(ctx, connect.NewRequest(&v1.CreateProjectRequest{Name: "x"})); connect.CodeOf(err) != connect.CodeUnimplemented {
+	if _, err := h.Create(ctx, "x"); connect.CodeOf(err) != connect.CodeUnimplemented {
 		t.Errorf("create: %v", err)
 	}
 	if _, err := c.ListPublishOwners(ctx, connect.NewRequest(&v1.ListPublishOwnersRequest{})); connect.CodeOf(err) != connect.CodeUnimplemented {
 		t.Errorf("owners: %v", err)
 	}
-	if _, err := c.Publish(ctx, connect.NewRequest(&v1.PublishProjectRequest{})); connect.CodeOf(err) != connect.CodeUnimplemented {
+	if _, err := h.Publish(ctx, command.PublishProjectParams{}); connect.CodeOf(err) != connect.CodeUnimplemented {
 		t.Errorf("publish: %v", err)
 	}
-	if _, err := c.Delete(ctx, connect.NewRequest(&v1.DeleteProjectRequest{Id: "x"})); connect.CodeOf(err) != connect.CodeUnimplemented {
+	if err := h.Delete(ctx, "x"); connect.CodeOf(err) != connect.CodeUnimplemented {
 		t.Errorf("delete: %v", err)
 	}
 }

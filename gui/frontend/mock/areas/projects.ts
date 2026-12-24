@@ -7,12 +7,11 @@
  * ./projectGitOps.ts; workspaces in ./projectWorkspaces.ts; the stores' rules and words in
  * ./projectRules.ts. Project, worktree and workspace state stays World's.
  */
-import { Code, ConnectError } from "@connectrpc/connect";
 import type { UiContext } from "../../src/gen/codefoundry/v1/command_pb";
-import { CleanupKindSchema, RepositoryVisibility, UncommittedWorkSchema, type ProjectService } from "../../src/gen/codefoundry/v1/project_pb";
+import { CleanupKindSchema } from "../../src/gen/codefoundry/v1/project_pb";
 import { cloneNow } from "../clone";
 import { verb, type CommandEntry } from "../command";
-import { createProject, deleteProject, publishProject, visibilityFlag } from "../create";
+import { createProject, deleteProject, publishProject } from "../create";
 import { CommandError } from "../errors";
 import { HOME } from "../filesystem";
 import type { InvokeOut } from "../gitops";
@@ -21,7 +20,7 @@ import { publicValue } from "../publicValue";
 import { renameProjectIn } from "../projectRename";
 import { setIncludeIgnoredIn } from "../includeIgnored";
 import { ConfirmNeeded, mergedClean, type MockProject, type MockWorktree, type World } from "../world";
-import type { AreaCommands, AreaService } from "./area";
+import type { AreaCommands } from "./area";
 import { fetchOp, gitOpResult, gitOpsCommands, notGit, whyNotGit } from "./projectGitOps";
 import { describe, projectNamer, workspaceCommands, workspaceOut } from "./projectWorkspaces";
 import { noProject, noWorktree, notGitRepository, validBranchName, within } from "./projectRules";
@@ -163,7 +162,7 @@ function refresh(world: World, id: string): void {
 }
 
 /**
- * ProjectService.Unregister: first the worktrees the app made that are clean and that no
+ * project.unregister: first the worktrees the app made that are clean and that no
  * thread, terminal or workspace holds (WithBeforeUnregister), then the project.
  */
 function unregister(world: World, id: string): void {
@@ -539,51 +538,3 @@ function projectCommands(world: World): CommandEntry[] {
 }
 
 export const commands: AreaCommands = (world) => [...projectCommands(world), ...gitOpsCommands(world), ...workspaceCommands(world)];
-
-// ---- ProjectService --------------------------------------------------------------------
-
-/** A store error as the RPC answers it (projectError). */
-async function rpc<T>(fn: () => T | Promise<T>): Promise<T> {
-  try {
-    return await fn();
-  } catch (err) {
-    if (err instanceof CommandError) throw new ConnectError(err.message, { unavailable: Code.FailedPrecondition, invalid: Code.InvalidArgument, notfound: Code.NotFound }[err.kind]);
-    throw err;
-  }
-}
-
-export const projectService: AreaService<typeof ProjectService> = (world) => ({
-  list: () => ({ projects: world.projectsInOrder().map((p) => world.projectMsg(p)) }),
-  get: (req) => {
-    const p = world.projects.get(req.id);
-    if (!p) throw new ConnectError("project not found", Code.NotFound);
-    return { project: world.projectMsg(p) };
-  },
-  unregister: (req) => rpc(() => (unregister(world, req.id), {})),
-  createWorktree: (req) =>
-    rpc(() => {
-      const { project, w } = createWorktree(world, { projectId: req.projectId, branch: req.branch, base: req.baseRef });
-      return { worktree: world.worktreeMsg(project.id, w) };
-    }),
-  removeWorktree: (req) =>
-    rpc(() => {
-      try {
-        removeWorktree(world, { projectId: req.projectId, path: req.path, deleteBranch: req.deleteBranch, force: req.force });
-      } catch (err) {
-        if (err instanceof UncommittedError) {
-          const ws = err.worktrees.map((x) => world.worktreeMsg(x.projectId, x.w));
-          throw new ConnectError(err.message, Code.FailedPrecondition, undefined, [{ desc: UncommittedWorkSchema, value: { worktrees: ws } }]);
-        }
-        throw err;
-      }
-      return {};
-    }),
-  deleteBranch: (req) => rpc(() => deleteBranch(world, { projectId: req.projectId, branch: req.branch, force: req.force, remote: req.remote })),
-  refresh: (req) => rpc(() => (refresh(world, req.id), {})),
-  delete: (req) => rpc(() => (deleteProject(world, req.id, (path) => nestedIn(world, req.id, path)), {})),
-  publish: async (req) => {
-    if (req.visibility === RepositoryVisibility.UNSPECIFIED) throw new ConnectError("visibility must be public, internal or private", Code.InvalidArgument);
-    await publishProject(world, req.projectId, req.owner, req.name, visibilityFlag(req.visibility));
-    return { project: world.projectMsg(projectOf(world, req.projectId)) };
-  },
-});

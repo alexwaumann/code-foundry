@@ -8,6 +8,7 @@ import (
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
+	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/store/desktop"
 	"github.com/alexwaumann/code-foundry/internal/store/gitops"
 	"github.com/alexwaumann/code-foundry/internal/store/operation"
@@ -41,62 +42,61 @@ func (h *GitOps) Route(opts ...connect.HandlerOption) Route {
 }
 
 // Fetch implements GitOpsServiceHandler.
-func (h *GitOps) Fetch(ctx context.Context, req *connect.Request[v1.GitFetchRequest]) (*connect.Response[v1.GitFetchResponse], error) {
-	op, err := h.store.Fetch(ctx, gitops.FetchOptions{WorktreePath: req.Msg.GetWorktreePath(), Remote: req.Msg.GetRemote(), Branch: req.Msg.GetBranch()})
+func (h *GitOps) Fetch(ctx context.Context, worktreePath, remote, branch string) (*v1.GitOp, error) {
+	op, err := h.store.Fetch(ctx, gitops.FetchOptions{WorktreePath: worktreePath, Remote: remote, Branch: branch})
 	if err != nil {
 		return nil, gitopsError(err)
 	}
-	return connect.NewResponse(&v1.GitFetchResponse{Op: gitOpToProto(op)}), nil
+	return gitOpToProto(op), nil
 }
 
 // Pull implements GitOpsServiceHandler.
-func (h *GitOps) Pull(ctx context.Context, req *connect.Request[v1.GitPullRequest]) (*connect.Response[v1.GitPullResponse], error) {
-	op, err := h.store.Pull(ctx, gitops.PullOptions{WorktreePath: req.Msg.GetWorktreePath(), Rebase: req.Msg.GetRebase()})
+func (h *GitOps) Pull(ctx context.Context, worktreePath string, rebase bool) (*v1.GitOp, error) {
+	op, err := h.store.Pull(ctx, gitops.PullOptions{WorktreePath: worktreePath, Rebase: rebase})
 	if err != nil {
 		return nil, gitopsError(err)
 	}
-	return connect.NewResponse(&v1.GitPullResponse{Op: gitOpToProto(op)}), nil
+	return gitOpToProto(op), nil
 }
 
 // Push implements GitOpsServiceHandler.
-func (h *GitOps) Push(ctx context.Context, req *connect.Request[v1.GitPushRequest]) (*connect.Response[v1.GitPushResponse], error) {
-	op, err := h.store.Push(ctx, gitops.PushOptions{WorktreePath: req.Msg.GetWorktreePath(), ForceWithLease: req.Msg.GetForceWithLease()})
+func (h *GitOps) Push(ctx context.Context, worktreePath string, forceWithLease bool) (*v1.GitOp, error) {
+	op, err := h.store.Push(ctx, gitops.PushOptions{WorktreePath: worktreePath, ForceWithLease: forceWithLease})
 	if err != nil {
 		return nil, gitopsError(err)
 	}
-	return connect.NewResponse(&v1.GitPushResponse{Op: gitOpToProto(op)}), nil
+	return gitOpToProto(op), nil
 }
 
 // CreatePullRequest implements GitOpsServiceHandler.
-func (h *GitOps) CreatePullRequest(ctx context.Context, req *connect.Request[v1.CreatePullRequestRequest]) (*connect.Response[v1.CreatePullRequestResponse], error) {
-	m := req.Msg
+func (h *GitOps) CreatePullRequest(ctx context.Context, p command.CreatePullRequestParams) (*v1.GitOp, error) {
 	op, err := h.prs.Create(ctx, pr.CreateOptions{
-		WorktreePath: m.GetWorktreePath(), Title: m.GetTitle(), Body: m.GetBody(), Draft: m.GetDraft(), Base: m.GetBase(),
+		WorktreePath: p.WorktreePath, Title: p.Title, Body: p.Body, Draft: p.Draft, Base: p.Base,
 	})
 	if err != nil {
 		return nil, gitopsError(err)
 	}
-	return connect.NewResponse(&v1.CreatePullRequestResponse{Op: gitOpToProto(op)}), nil
+	return gitOpToProto(op), nil
 }
 
 // OpenPullRequest implements GitOpsServiceHandler.
-func (h *GitOps) OpenPullRequest(ctx context.Context, req *connect.Request[v1.OpenPullRequestRequest]) (*connect.Response[v1.OpenPullRequestResponse], error) {
-	op, err := h.prs.Open(ctx, req.Msg.GetWorktreePath())
+func (h *GitOps) OpenPullRequest(ctx context.Context, worktreePath string) (*v1.GitOp, error) {
+	op, err := h.prs.Open(ctx, worktreePath)
 	if err != nil {
 		return nil, gitopsError(err)
 	}
-	return connect.NewResponse(&v1.OpenPullRequestResponse{Op: gitOpToProto(op)}), nil
+	return gitOpToProto(op), nil
 }
 
 // OpenEditor implements GitOpsServiceHandler.
-func (h *GitOps) OpenEditor(ctx context.Context, req *connect.Request[v1.OpenEditorRequest]) (*connect.Response[v1.OpenEditorResponse], error) {
+func (h *GitOps) OpenEditor(ctx context.Context, p command.OpenEditorParams) (*v1.GitOp, error) {
 	op, err := h.desktop.OpenEditor(ctx, desktop.OpenOptions{
-		Dir: req.Msg.GetWorktreePath(), File: req.Msg.GetFile(), Line: int(req.Msg.GetLine()), App: req.Msg.GetApp(),
+		Dir: p.WorktreePath, File: p.File, Line: int(p.Line), App: p.App,
 	})
 	if err != nil {
 		return nil, gitopsError(err)
 	}
-	return connect.NewResponse(&v1.OpenEditorResponse{Op: gitOpToProto(op)}), nil
+	return gitOpToProto(op), nil
 }
 
 // ListEditorApps implements GitOpsServiceHandler.
@@ -126,21 +126,21 @@ func (h *GitOps) ListAppIcons(ctx context.Context, req *connect.Request[v1.ListA
 }
 
 // Reveal implements GitOpsServiceHandler.
-func (h *GitOps) Reveal(ctx context.Context, req *connect.Request[v1.RevealRequest]) (*connect.Response[v1.RevealResponse], error) {
-	op, err := h.desktop.Reveal(ctx, desktop.OpenOptions{Dir: req.Msg.GetWorktreePath(), File: req.Msg.GetFile()})
+func (h *GitOps) Reveal(ctx context.Context, worktreePath, file string) (*v1.GitOp, error) {
+	op, err := h.desktop.Reveal(ctx, desktop.OpenOptions{Dir: worktreePath, File: file})
 	if err != nil {
 		return nil, gitopsError(err)
 	}
-	return connect.NewResponse(&v1.RevealResponse{Op: gitOpToProto(op)}), nil
+	return gitOpToProto(op), nil
 }
 
 // OpenUrl implements GitOpsServiceHandler.
-func (h *GitOps) OpenUrl(ctx context.Context, req *connect.Request[v1.OpenUrlRequest]) (*connect.Response[v1.OpenUrlResponse], error) {
-	op, err := h.desktop.OpenURL(ctx, req.Msg.GetUrl())
+func (h *GitOps) OpenUrl(ctx context.Context, url string) (*v1.GitOp, error) {
+	op, err := h.desktop.OpenURL(ctx, url)
 	if err != nil {
 		return nil, gitopsError(err)
 	}
-	return connect.NewResponse(&v1.OpenUrlResponse{Op: gitOpToProto(op)}), nil
+	return gitOpToProto(op), nil
 }
 
 func gitopsError(err error) error {
