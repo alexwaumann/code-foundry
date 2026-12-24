@@ -24,11 +24,17 @@ export function usePluginMenu(target: PluginMenuTarget): readonly PluginMenuGrou
   return usePluginMenusStore((s) => s.byKey[key] ?? NONE);
 }
 
+/** The pointer is on an item of an open menu. */
+const pointerOnMenuItem = (): boolean => document.querySelector('[role="menuitem"]:hover') !== null;
+
 /**
- * Asks the daemon again what target's menu offers (the menu opened). A failure, v0.29.0
- * without plugin.menu among them, leaves the menu without plugins.
+ * Asks the daemon again what target's menu offers (the menu opened; `closed` resolves when it
+ * closes). A failure, v0.29.0 without plugin.menu among them, leaves the menu without
+ * plugins. An answer can add or take away the Plugins item, which moves the items below it: with
+ * the pointer on an item it waits until the menu closes, or a click would land on another item
+ * or, between press and release, on none.
  */
-export async function loadPluginMenu(target: PluginMenuTarget): Promise<void> {
+export async function loadPluginMenu(target: PluginMenuTarget, closed: Promise<void>): Promise<void> {
   const key = pluginMenuKey(target);
   let groups: PluginMenuGroupView[];
   try {
@@ -36,6 +42,7 @@ export async function loadPluginMenu(target: PluginMenuTarget): Promise<void> {
   } catch {
     groups = [];
   }
+  if (pointerOnMenuItem()) await closed;
   usePluginMenusStore.setState((s) => ({ byKey: { ...s.byKey, [key]: groups } }));
 }
 
