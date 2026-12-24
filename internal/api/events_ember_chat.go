@@ -75,7 +75,7 @@ func withheldEvent(ev *v1.Event, chat string) *v1.Event {
 }
 
 // saysOf reports that the words of notification n are those of thread chat: one it posted
-// itself, such as thread.look's.
+// itself, such as with notification.post --thread.
 func saysOf(n *v1.Notification, chat string) bool {
 	return n.GetThreadId() == chat && n.GetSource() == notification.SourceCommand
 }

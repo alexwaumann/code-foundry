@@ -44,12 +44,12 @@ type relaunchWatcher struct {
 // the GUI when the daemon asks. The host does this itself rather than the frontend, so
 // it does not depend on the webview.
 //
-//   - relaunch_requested (`app.relaunch`): relaunch at once; the daemon keeps running.
+//   - relaunch_requested (`app.restart --window`): relaunch at once; the daemon keeps running.
 //   - restart_requested (`app.restart`): the daemon is about to exit. Relaunch once the
 //     stream ends, so the new window's connect auto-starts the installed daemon instead
 //     of reaching the dying one; after restartWait relaunch anyway. Watching stops there.
 //
-// connectDaemon may auto-start the daemon: after `daemon.restart` the host brings up the
+// connectDaemon may auto-start the daemon: after `app.restart` the host brings up the
 // installed version, like the frontend's next request would. Reconnects until ctx ends.
 func watchRelaunch(ctx context.Context, connectDaemon func(context.Context) (*client.Client, error), log *slog.Logger, relaunch func()) {
 	w := relaunchWatcher{

@@ -195,7 +195,7 @@ func (a autoTidy) post(ctx context.Context, p notification.Post) {
 
 // openTidySettings opens Settings on General, where the two settings are (Threads).
 var openTidySettings = notification.ActionSpec{Action: notification.Action{
-	Label: "Open settings", Kind: notification.KindCommand, Command: "view.settings", Args: map[string]string{"page": "general"},
+	Label: "Open settings", Kind: notification.KindCommand, Command: "settings.open", Args: map[string]string{"page": "general"},
 }}
 
 // tidyCard is the card for threads auto-tidy just saved (key tidySavedKey) or archived

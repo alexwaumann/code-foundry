@@ -193,7 +193,7 @@ export function catalogJson(catalog: ThemeFile[]): string {
 /**
  * The daemon's copy (internal/theme, go:embed): the defaults and every theme file, so it
  * can validate and list the appearance.theme_dark / theme_light settings, print a theme
- * (theme.get) and copy one into the user's themes (theme.duplicate). The daemon stores
+ * (theme.list <id>) and copy one into the user's themes (theme.open --copy). The daemon stores
  * the files as they are and derives no colour from them: the GUI resolves the slots.
  */
 export function goCatalogJson(catalog: ThemeFile[]): string {

@@ -13,6 +13,7 @@ import (
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/settingvalue"
+	layoutstore "github.com/alexwaumann/code-foundry/internal/store/layout"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
@@ -34,22 +35,20 @@ func RevealInFinder(ctx context.Context, path string) error {
 	return nil
 }
 
-// settingResult is setting key: msg, and the setting as settings.get has it now.
-func settingResult(ctx context.Context, r *Registry, msg, key string, warnings []string) (Result, error) {
+// settingResult is msg, and the settings keys as settings.get has them now.
+func settingResult(ctx context.Context, r *Registry, msg string, keys []string, warnings []string) (Result, error) {
 	res := Result{Message: msg, Warnings: warnings}
-	vals, err := readOperation[pageapi.SettingValues](ctx, r, "settings.get", pageapi.SettingsArgs{Keys: []string{key}})
-	if err == nil && len(vals.Items) != 1 {
-		err = fmt.Errorf("%d values of %s", len(vals.Items), key)
-	}
+	vals, err := readOperation[pageapi.Settings](ctx, r, "settings.get", pageapi.SettingsArgs{Keys: keys})
 	if err != nil {
 		return readFailed(res, "settings.get", err), nil
 	}
-	res.JSON = vals.Items[0]
+	res.JSON = vals
 	return res, nil
 }
 
-// settingJSON is the --json of settings.set and settings.reset: the setting as settings.get has it.
-var settingJSON = reflect.TypeFor[pageapi.SettingValue]()
+// settingJSON is the --json of settings.set and settings.reset: the settings they changed, as
+// settings.get has them.
+var settingJSON = reflect.TypeFor[pageapi.Settings]()
 
 // settingChange is whether uctx's caller may change f, which the settings page shows on
 // pages: a user-only setting refuses everyone but the user (userOnlyRefusal).
@@ -106,20 +105,34 @@ func settingsWarnings(snap *v1.SettingsSnapshot, key string) []string {
 const keybindingSettings = "keybindings."
 
 // Views the GUI knows how to show (UiIntent.ShowView.name): the settings page and the
-// help overlay (view.settings and help.open, RegisterView).
+// help overlay (settings.open and help.open, RegisterView).
 const (
 	// ViewHelp is the help overlay. Params: "page" is "guide" (also without one) or "shortcuts".
 	ViewHelp     = "help"
 	ViewSettings = "settings"
 )
 
-// RegisterSettings registers settings.get, settings.set, settings.reset, settings.file
-// and settings.reveal. reveal may be nil (RevealInFinder).
-func RegisterSettings(r *Registry, b SettingsBackend, reveal RevealFunc) error {
+// SettingsDeps are what the settings.* commands need. Reveal may be nil (RevealInFinder);
+// Layout, for the question a switch of layout.threads_open_as asks, may be nil (no layout:
+// nothing to ask).
+type SettingsDeps struct {
+	Settings SettingsBackend
+	Reveal   RevealFunc
+	Layout   layoutstore.Store
+	// Settle waits, after settings.set wrote values (key -> what it is now), for what follows
+	// from them to be there, such as Ember's thread after ember.enabled (EmberSettle), so that a
+	// caller can use it at once. Nil: nothing to wait for.
+	Settle func(ctx context.Context, values map[string]string)
+}
+
+// RegisterSettings registers settings.get, settings.set, settings.reset and settings.reveal.
+func RegisterSettings(r *Registry, d SettingsDeps) error {
+	b, reveal := d.Settings, d.Reveal
 	if reveal == nil {
 		reveal = RevealInFinder
 	}
-	keyArg := ArgSpec{Name: "key", Type: String, Required: true, Positional: true, Description: `Setting key, e.g. "appearance.font_size", or "keybindings.tab.close" and "keybindings.pane.focus left" for the chord of a command`}
+	const keyHelp = `Setting key, e.g. "appearance.font_size", or "keybindings.tab.close" and "keybindings.pane.focus left" for the chord of a command`
+	keyArg := ArgSpec{Name: "key", Type: String, Required: true, Positional: true, Description: keyHelp}
 	// field looks a key up in the schema so typos are reported as such.
 	// field is key's field ("" for none) and the schema it is in. A keybinding's key may spell
 	// its call in another way than the field does.
@@ -154,12 +167,13 @@ func RegisterSettings(r *Registry, b SettingsBackend, reveal RevealFunc) error {
 	return r.RegisterAll(needs(b,
 		Command{
 			Name:      "settings.get",
-			JSON:      reflect.TypeFor[pageapi.SettingValues](),
+			JSON:      reflect.TypeFor[pageapi.Settings](),
 			NoPalette: true,
 			ReadOnly:  true,
 			Title:     "Show Settings",
 			Description: "Print every setting as key = value, the value as JSON, or with one --keys that setting's value alone, as settings set takes it. " +
-				"A password, a token or a key is never printed. `code-foundry data read settings.schema` says what each setting is: its title, type, default and values.",
+				"A password, a token or a key is never printed. --json also says what each setting is (its title, type, default and values) and where " +
+				"the settings file is, with what in it could not be used.",
 			Category:     "Settings",
 			NoKeybinding: true,
 			Args:         []ArgSpec{{Name: "keys", Type: String, Repeatable: true, Description: "A setting's key, such as appearance.theme; repeat it for more (default: all)"}},
@@ -185,7 +199,7 @@ func RegisterSettings(r *Registry, b SettingsBackend, reveal RevealFunc) error {
 					one = keys[0]
 				}
 				warns := settingsWarnings(res, one)
-				vals, err := readOperation[pageapi.SettingValues](ctx, r, "settings.get", pageapi.SettingsArgs{Keys: keys})
+				vals, err := readOperation[pageapi.Settings](ctx, r, "settings.get", pageapi.SettingsArgs{Keys: keys})
 				if err != nil {
 					return Result{}, err
 				}
@@ -197,7 +211,7 @@ func RegisterSettings(r *Registry, b SettingsBackend, reveal RevealFunc) error {
 					return Result{Message: msg, JSON: vals, Warnings: warns}, nil
 				}
 				var sb strings.Builder
-				for _, v := range vals.Items {
+				for _, v := range slices.SortedFunc(slices.Values(vals.Items), func(a, b pageapi.Setting) int { return strings.Compare(a.Key, b.Key) }) {
 					value := string(v.Value)
 					if v.Hidden {
 						value = "(hidden)"
@@ -208,34 +222,84 @@ func RegisterSettings(r *Registry, b SettingsBackend, reveal RevealFunc) error {
 			},
 		},
 		Command{
-			Name:         "settings.set",
-			JSON:         settingJSON,
-			NoPalette:    true,
-			Title:        "Change Setting",
-			Description:  "Set one setting. The value is validated against the setting's type and written to the settings file. A user-only setting is refused from a page, a plugin or a thread.",
+			Name:      "settings.set",
+			JSON:      settingJSON,
+			NoPalette: true,
+			Title:     "Change Setting",
+			Description: "Set one setting, or several as one change: `settings set appearance.theme dark appearance.font_size 14`. Each value is " +
+				"checked against its setting's type before any is written, and one that is refused changes nothing. A user-only setting is refused " +
+				"from a page, a plugin or a thread. Switching layout.threads_open_as asks first when it would close or move tabs.",
 			Category:     "Settings",
 			NoKeybinding: true,
-			Args: []ArgSpec{keyArg, {Name: "value", Type: String, Required: true, Positional: true, AllowEmpty: true,
-				Description: `New value (bool: true/false; list: its items with commas between them, "" for an empty list; keybinding: a chord such as "cmd+shift+n", or "none")`}},
+			Args: []ArgSpec{
+				{Name: "key", Type: String, Required: true, Positional: true, Repeatable: true, Description: keyHelp + "; with value, repeat both for more"},
+				{Name: "value", Type: String, Required: true, Positional: true, Repeatable: true, AllowEmpty: true,
+					Description: `New value (bool: true/false; list: its items with commas between them, "" for an empty list; keybinding: a chord such as "cmd+shift+n", or "none"). ` +
+						"A value with a line break is the only one"},
+			},
+			// The palette's Set Color Scheme, where it was.
+			Rows: []Row{{Args: map[string]string{"key": keyThemeScheme}, Title: "Set Color Scheme",
+				Description: "Choose whether the app is dark, light, or follows the Mac (system). Each scheme shows its own theme.", Ask: []string{"value"}}},
+			Confirm:      "Switch how threads open?",
+			ConfirmLabel: "Switch",
+			ConfirmTone:  ConfirmToneNeutral,
+			ConfirmIf: func(_ context.Context, _ Context, a Args) bool {
+				msg, _ := threadsOpenAsQuestion(d.Layout, settingPairs(a))
+				return msg != ""
+			},
+			DynamicConfirm: func(_ context.Context, _ Context, a Args) string {
+				msg, _ := threadsOpenAsQuestion(d.Layout, settingPairs(a))
+				return msg
+			},
+			DynamicConfirmLabel: func(_ context.Context, _ Context, a Args) string {
+				_, label := threadsOpenAsQuestion(d.Layout, settingPairs(a))
+				return label
+			},
 			Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
-				f, schema, err := field(ctx, a.String("key"))
+				pairs, err := splitSettingPairs(a)
 				if err != nil {
 					return Result{}, err
 				}
-				key := f.GetKey()
-				if err := settingChange(uctx, f, schema.GetPages()); err != nil {
+				// Every key and value is checked before any is written.
+				values := map[string]string{}
+				var keys []string
+				fields := map[string]*v1.SettingField{}
+				for _, p := range pairs {
+					f, schema, err := field(ctx, p.key)
+					if err != nil {
+						return Result{}, err
+					}
+					key := f.GetKey()
+					if err := settingChange(uctx, f, schema.GetPages()); err != nil {
+						return Result{}, err
+					}
+					if _, twice := values[key]; twice {
+						return Result{}, InvalidArg("key", "%s is given twice", key)
+					}
+					value, err := settingvalue.ParseTyped(f.GetType(), p.value)
+					if err != nil {
+						return Result{}, InvalidArg("value", "%s: %v", key, err)
+					}
+					values[key], fields[key] = value, f
+					keys = append(keys, key)
+				}
+				res, err := b.Update(ctx, connect.NewRequest(&v1.UpdateSettingsRequest{Values: values}))
+				if err != nil {
 					return Result{}, err
 				}
-				value, err := settingvalue.ParseTyped(f.GetType(), a.String("value"))
-				if err != nil {
-					return Result{}, InvalidArg("value", "%s: %v", key, err)
+				if d.Settle != nil {
+					now := make(map[string]string, len(keys))
+					for _, key := range keys {
+						now[key] = res.Msg.GetSettings().GetValues()[key]
+					}
+					d.Settle(ctx, now)
 				}
-				res, err := b.Update(ctx, connect.NewRequest(&v1.UpdateSettingsRequest{Values: map[string]string{key: value}}))
-				if err != nil {
-					return Result{}, err
+				lines := make([]string, len(keys))
+				for i, key := range keys {
+					f := fields[key]
+					lines[i] = fmt.Sprintf("%s = %s%s", key, settingvalue.Public(f.GetType(), res.Msg.GetSettings().GetValues()[key]), restartNote(f))
 				}
-				v := res.Msg.GetSettings().GetValues()[key]
-				return settingResult(ctx, r, fmt.Sprintf("%s = %s%s", key, settingvalue.Public(f.GetType(), v), restartNote(f)), key, settingsWarnings(res.Msg.GetSettings(), ""))
+				return settingResult(ctx, r, strings.Join(lines, "\n"), keys, settingsWarnings(res.Msg.GetSettings(), ""))
 			},
 		},
 		Command{
@@ -247,6 +311,11 @@ func RegisterSettings(r *Registry, b SettingsBackend, reveal RevealFunc) error {
 			Category:     "Settings",
 			NoKeybinding: true,
 			Args:         []ArgSpec{keyArg},
+			// The palette's resets of a theme slot, where they were: one row for each slot.
+			Rows: []Row{
+				{Args: map[string]string{"key": keyThemeDark}, Title: "Reset Dark Theme to Default", Description: "Make the dark slot use the built-in default theme again. Your own themes are kept."},
+				{Args: map[string]string{"key": keyThemeLight}, Title: "Reset Light Theme to Default", Description: "Make the light slot use the built-in default theme again. Your own themes are kept."},
+			},
 			Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
 				f, schema, err := field(ctx, a.String("key"))
 				if err != nil {
@@ -261,24 +330,7 @@ func RegisterSettings(r *Registry, b SettingsBackend, reveal RevealFunc) error {
 					return Result{}, err
 				}
 				v := res.Msg.GetSettings().GetValues()[key]
-				return settingResult(ctx, r, fmt.Sprintf("%s = %s (default)%s", key, settingvalue.Public(f.GetType(), v), restartNote(f)), key, settingsWarnings(res.Msg.GetSettings(), ""))
-			},
-		},
-		Command{
-			Name:         "settings.file",
-			JSON:         reflect.TypeFor[pageapi.SettingsFileState](),
-			NoPalette:    true,
-			ReadOnly:     true,
-			Title:        "Settings File Path",
-			Description:  "Print the settings file's path. --json also has what in it could not be used, and which settings wait for a restart.",
-			Category:     "Settings",
-			NoKeybinding: true,
-			Run: func(ctx context.Context, _ Context, _ Args) (Result, error) {
-				file, err := readOperation[pageapi.SettingsFileState](ctx, r, "settings.file", nil)
-				if err != nil {
-					return Result{}, err
-				}
-				return Result{Message: file.Path, JSON: file}, nil
+				return settingResult(ctx, r, fmt.Sprintf("%s = %s (default)%s", key, settingvalue.Public(f.GetType(), v), restartNote(f)), []string{key}, settingsWarnings(res.Msg.GetSettings(), ""))
 			},
 		},
 		Command{

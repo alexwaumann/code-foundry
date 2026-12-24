@@ -246,7 +246,7 @@ func TestResidentGate(t *testing.T) {
 	}
 	refused := func(when string) {
 		t.Helper()
-		if err := send(); !errors.Is(err, thread.ErrFailedPrecondition) || !strings.Contains(err.Error(), "Ember is off (code-foundry ember enable turns it on)") {
+		if err := send(); !errors.Is(err, thread.ErrFailedPrecondition) || !strings.Contains(err.Error(), "Ember is off (code-foundry settings set ember.enabled true turns it on)") {
 			t.Errorf("%s: send = %v, want Ember is off", when, err)
 		}
 	}

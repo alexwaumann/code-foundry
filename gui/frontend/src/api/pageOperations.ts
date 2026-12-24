@@ -74,6 +74,10 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     },
     argsLimit: 8192,
   }],
+  ["app.status", {
+    kind: "read", watch: true, prefetch: true, needs: "", args: {},
+    argsLimit: 8192,
+  }],
   ["artifact.delete", {
     kind: "action", watch: false, needs: "", args: {
       artifact: { type: "string", required: true },
@@ -177,11 +181,11 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     kind: "read", watch: true, prefetch: true, needs: "", args: {},
     argsLimit: 8192,
   }],
-  ["daemon.version", {
-    kind: "read", watch: false, needs: "", args: {},
+  ["dictation.status", {
+    kind: "read", watch: true, prefetch: true, needs: "", args: {},
     argsLimit: 8192,
   }],
-  ["dictation.status", {
+  ["dictation.vocabulary.list", {
     kind: "read", watch: true, prefetch: true, needs: "", args: {},
     argsLimit: 8192,
   }],
@@ -492,14 +496,9 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     kind: "read", watch: true, prefetch: true, needs: "", args: {},
     argsLimit: 8192,
   }],
-  ["notification.get", {
-    kind: "read", watch: true, prefetch: true, needs: "", args: {
-      id: { type: "string", required: true },
-    },
-    argsLimit: 8192,
-  }],
   ["notification.list", {
     kind: "read", watch: true, prefetch: true, needs: "", args: {
+      notification: { type: "string", required: false },
       closed: { type: "number", required: false, min: 0 },
       after: { type: "string", required: false },
     },
@@ -783,17 +782,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     },
     argsLimit: 8192,
   }],
-  ["settings.file", {
-    kind: "read", watch: true, prefetch: true, needs: "", args: {},
-    argsLimit: 8192,
-  }],
   ["settings.get", {
-    kind: "read", watch: true, prefetch: true, needs: "", args: {
-      keys: { type: "strings", required: false },
-    },
-    argsLimit: 8192,
-  }],
-  ["settings.schema", {
     kind: "read", watch: true, prefetch: true, needs: "", args: {
       keys: { type: "strings", required: false },
     },
@@ -866,20 +855,10 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     },
     argsLimit: 8192,
   }],
-  ["theme.check", {
-    kind: "read", watch: true, prefetch: true, needs: "", args: {
-      id: { type: "string", required: true },
-    },
-    argsLimit: 8192,
-  }],
-  ["theme.get", {
-    kind: "read", watch: true, prefetch: true, needs: "", args: {
-      id: { type: "string", required: true },
-    },
-    argsLimit: 8192,
-  }],
   ["theme.list", {
-    kind: "read", watch: true, prefetch: true, needs: "", args: {},
+    kind: "read", watch: true, prefetch: true, needs: "", args: {
+      theme: { type: "string", required: false },
+    },
     argsLimit: 8192,
   }],
   ["thread.agents", {
@@ -1069,10 +1048,6 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       agent: { type: "string", required: false },
       since: { type: "string", required: false },
     },
-    argsLimit: 8192,
-  }],
-  ["update.get", {
-    kind: "read", watch: true, prefetch: true, needs: "", args: {},
     argsLimit: 8192,
   }],
   ["url.open", {

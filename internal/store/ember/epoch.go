@@ -186,7 +186,7 @@ func (s *Store) Reseed(ctx context.Context) (Status, error) {
 		return Status{}, errResetting
 	case !s.enabled:
 		s.mu.Unlock()
-		return Status{}, fmt.Errorf("%w: Ember is off (code-foundry ember enable turns it on)", ErrFailedPrecondition)
+		return Status{}, fmt.Errorf("%w: Ember is off (code-foundry settings set ember.enabled true turns it on)", ErrFailedPrecondition)
 	case s.consolidating:
 		s.mu.Unlock()
 		return Status{}, fmt.Errorf("%w: a new epoch is being prepared already", ErrFailedPrecondition)

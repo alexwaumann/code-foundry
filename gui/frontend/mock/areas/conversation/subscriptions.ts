@@ -942,7 +942,7 @@ export function subscriptionLine(s: WakeInit): string {
 
 /** lookHint. */
 function lookHint(id: string): string {
-  return `${id} is now waiting and may be out of the user's sight; if they need to look at something meanwhile, run code-foundry thread look "<what to look at>" (it does nothing when the thread is on their screen).`;
+  return `${id} is now waiting and may be out of the user's sight; if they need to look at something meanwhile, run code-foundry notification post "<what to look at>" --thread ${id} (it does nothing when the thread is on their screen).`;
 }
 
 /** formatSubscriptions: thread.subscriptions' table. */

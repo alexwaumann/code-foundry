@@ -17,6 +17,7 @@ import (
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/pageop"
+	"github.com/alexwaumann/code-foundry/internal/presence"
 	"github.com/alexwaumann/code-foundry/internal/store/backdrop"
 	"github.com/alexwaumann/code-foundry/internal/store/notification"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
@@ -202,7 +203,7 @@ func filledDeps(f *filled) pageop.Deps {
 func TestSameFields(t *testing.T) {
 	for _, op := range []pageapi.Operation{
 		pageapi.PluginList.Operation, pageapi.PluginBrowse.Operation, pageapi.PluginEnvironments.Operation, pageapi.SkillInstalled.Operation,
-		pageapi.SkillRegistries.Operation, pageapi.SkillSearch.Operation, pageapi.UpdateGet.Operation,
+		pageapi.SkillRegistries.Operation, pageapi.SkillSearch.Operation,
 	} {
 		for n := range 12 {
 			m := manager(t, filledDeps(&filled{n: n}))
@@ -224,16 +225,13 @@ var appWatches = []struct {
 	op, args, asks string
 	at             []string
 }{
-	{"settings.get", `{}`, "settings", []string{"settings"}},
-	{"settings.get", `{"keys":["theme"]}`, "settings", []string{"settings"}},
-	{"settings.file", `{}`, "settings", []string{"settings"}},
-	{"settings.schema", `{}`, "schema", append([]string{"a theme", "settings"}, pluginEvents...)},
+	{"settings.get", `{}`, "schema", append([]string{"a theme", "settings"}, pluginEvents...)},
+	{"settings.get", `{"keys":["theme"]}`, "settings", append([]string{"a theme", "settings"}, pluginEvents...)},
 	{"backdrop.list", `{}`, "backdrops", []string{"a backdrop"}},
 	{"theme.list", `{}`, "settings", themeEvents},
-	{"theme.get", `{"id":"demo"}`, "settings", themeEvents},
-	{"update.get", `{}`, "update", []string{"update"}},
+	{"theme.list", `{"theme":"demo"}`, "settings", themeEvents},
+	{"app.status", `{}`, "update", []string{"update"}},
 	{"notification.list", `{}`, "notifications", []string{"a notification"}},
-	{"notification.get", `{"id":"n"}`, "notifications", []string{"a notification"}},
 	{"skill.installed", `{}`, "installed skills", []string{"skills"}},
 	{"skill.registries", `{}`, "marketplaces", []string{"skills"}},
 	{"skill.search", `{"query":"a"}`, "skill search", []string{"skills"}},
@@ -312,6 +310,45 @@ func TestAppWatches(t *testing.T) {
 			})
 		})
 	}
+}
+
+// app.status follows the windows: one that opens or closes, also beside another, and one that
+// comes to the front.
+func TestAppStatusFollowsTheWindows(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		d := filledDeps(&filled{})
+		var (
+			mu      sync.Mutex
+			st      presence.State
+			windows int
+			tell    func()
+		)
+		d.App = &pageop.AppProcess{
+			PID:      7,
+			Presence: func() presence.State { mu.Lock(); defer mu.Unlock(); return st },
+			Windows:  func() int { mu.Lock(); defer mu.Unlock(); return windows },
+			WindowsChanged: func(fn func()) func() {
+				mu.Lock()
+				defer mu.Unlock()
+				tell = fn
+				return func() { mu.Lock(); defer mu.Unlock(); tell = nil }
+			},
+		}
+		m := manager(t, d)
+		next := following(t, m, "app.status", `{}`, "daemon.pid", "window")
+		equal(t, "no window", next(), `{"daemon":{"pid":7},"window":{"state":"none","attended":false,"windows":0}}`)
+		change := func(s presence.State, n int) {
+			mu.Lock()
+			st, windows = s, n
+			fn := tell
+			mu.Unlock()
+			fn()
+		}
+		change(presence.State{Kind: presence.Foreground, Attended: true}, 1)
+		equal(t, "one in front", next(), `{"daemon":{"pid":7},"window":{"state":"foreground","attended":true,"windows":1}}`)
+		change(presence.State{Kind: presence.Foreground, Attended: true}, 2)
+		equal(t, "a second", next(), `{"daemon":{"pid":7},"window":{"state":"foreground","attended":true,"windows":2}}`)
+	})
 }
 
 // value is what a watch or a read gave, as the declared type.

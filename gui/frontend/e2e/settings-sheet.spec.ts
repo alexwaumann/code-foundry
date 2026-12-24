@@ -149,9 +149,9 @@ test("Escape in a nested dialog, a select, the palette or the key recorder leave
   await expect(sheet(page)).toHaveCount(0);
 });
 
-// One dialog, the ×, the crumb and Escape back to Appearance, theme.pick from outside (Escape closes,
+// One dialog, the ×, the crumb and Escape back to Appearance, theme.open from outside (Escape closes,
 // the crumb leads to Appearance): src/components/themes/ThemesPage.test.tsx ("in the settings sheet…",
-// "theme.pick from outside Settings…"); the gear pressed: src/components/sidebar/SidebarStatus.test.tsx.
+// "theme.open from outside Settings…"); the gear pressed: src/components/sidebar/SidebarStatus.test.tsx.
 test("Themes opens in the same sheet rect with the list focused; Escape hands the search the keyboard; the backdrop closes it", async ({ page }) => {
   await openApp(page);
   await openSettings(page);

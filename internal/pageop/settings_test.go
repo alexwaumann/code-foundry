@@ -49,17 +49,17 @@ func TestASecretSettingStaysHidden(t *testing.T) {
 		d.Settings = secretSettings{value: value}
 		m := manager(t, d)
 		got := ""
-		for op, args := range map[string]string{"settings.get": `{}`, "settings.file": `{}`, "settings.schema": `{}`} {
-			got += told(m.ReadArtifactResource(t.Context(), op, args)) + "\n"
+		for _, args := range []string{`{}`, `{"keys":["key"]}`} {
+			got += told(m.ReadArtifactResource(t.Context(), "settings.get", args)) + "\n"
 		}
 		if value != "" && strings.Contains(got, value) {
 			t.Errorf("the secret is in %s", got)
 		}
-		want := `{"key":"key","hidden":true`
+		want := `"hidden":true,"page":"","section":"","replaced":[]`
 		if set != "" {
 			want += "," + set
 		}
-		for _, w := range []string{want + "}", `{"key":"theme","value":"dark"}`, `"message":"this value is not allowed"`, `"message":"odd"`, `"message":"registry \"https://example.com/i.json\": no credentials"`} {
+		for _, w := range []string{want + "}", `"value":"dark"}`, `"message":"this value is not allowed"`, `"message":"odd"`, `"message":"registry \"https://example.com/i.json\": no credentials"`} {
 			if !strings.Contains(got, w) {
 				t.Errorf("%q: no %s in %s", value, w, got)
 			}
@@ -107,25 +107,25 @@ func TestSettingsByKey(t *testing.T) {
 		store := &fewSettings{bus: d.Bus, values: map[string]string{"dark": "ember", "scheme": "system"}}
 		d.Settings = store
 		m := manager(t, d)
-		one := following(t, m, "settings.get", `{"keys":["scheme"]}`)
-		two := following(t, m, "settings.get", `{"keys":["scheme"," dark ","scheme"]}`)
-		later := following(t, m, "settings.get", `{"keys":["key.run"]}`)
-		schema := following(t, m, "settings.schema", `{"keys":["key.run"]}`, "fields.key", "fields.title")
+		one := following(t, m, "settings.get", `{"keys":["scheme"]}`, "items.key", "items.value")
+		two := following(t, m, "settings.get", `{"keys":["scheme"," dark ","scheme"]}`, "items.key", "items.value")
+		later := following(t, m, "settings.get", `{"keys":["key.run"]}`, "items.key", "items.value")
+		schema := following(t, m, "settings.get", `{"keys":["key.run"]}`, "items.key", "items.title")
 		equal(t, "one", one(), `{"items":[{"key":"scheme","value":"system"}]}`)
 		equal(t, "two", two(), `{"items":[{"key":"dark","value":"ember"},{"key":"scheme","value":"system"}]}`)
 		equal(t, "no such key", later(), `not-found: no setting "key.run"`)
-		equal(t, "nor in the schema", schema(), `not-found: no setting "key.run"`)
+		equal(t, "nor what it is", schema(), `not-found: no setting "key.run"`)
 
 		store.set("dark", "nord")
 		equal(t, "another setting", one(), "")
 		equal(t, "one of two", two(), `{"items":[{"key":"dark","value":"nord"},{"key":"scheme","value":"system"}]}`)
 		store.set("key.run", "cmd+j")
 		equal(t, "its command came", later(), `{"items":[{"key":"key.run","value":"cmd+j"}]}`)
-		equal(t, "in the schema", schema(), `{"fields":[{"key":"key.run","title":"The key.run"}]}`)
+		equal(t, "what it is", schema(), `{"items":[{"key":"key.run","title":"The key.run"}]}`)
 	})
 }
 
-// Every setting has a value, and the schema gives each as the settings page shows it.
+// Every setting has a value, and is given as the settings page shows it.
 func TestSettingsMatchTheirSchema(t *testing.T) {
 	d := deps()
 	store, err := settingstest.New(t.Context(), t.TempDir(), bus.New(), []settings.CommandInfo{{Name: "demo.run", Title: "Run"}})
@@ -135,17 +135,17 @@ func TestSettingsMatchTheirSchema(t *testing.T) {
 	defer func() { _ = store.Close() }()
 	d.Settings = api.NewSettings(store)
 	m := manager(t, d)
+	all := read[pageapi.Settings](t, m, "settings.get", `{}`)
 	values := map[string]pageapi.SettingData{}
-	for _, v := range read[pageapi.SettingValues](t, m, "settings.get", `{}`).Items {
+	for _, v := range all.Items {
 		values[v.Key] = v.Value
 	}
-	schema := read[pageapi.SettingSchema](t, m, "settings.schema", `{}`)
 	fields := store.Fields()
-	if len(schema.Fields) != len(fields) || len(values) != len(fields) || len(schema.Pages) == 0 || len(schema.Groups) == 0 {
-		t.Fatalf("%d fields and %d values for %d settings, %d pages, %d groups", len(schema.Fields), len(values), len(fields), len(schema.Pages), len(schema.Groups))
+	if len(all.Items) != len(fields) || len(values) != len(fields) || len(all.Pages) == 0 || len(all.Groups) == 0 {
+		t.Fatalf("%d items and %d values for %d settings, %d pages, %d groups", len(all.Items), len(values), len(fields), len(all.Pages), len(all.Groups))
 	}
 	for i, f := range fields {
-		got := schema.Fields[i]
+		got := all.Items[i].SettingField
 		if len(values[f.Key]) == 0 || len(got.DefaultValue) == 0 || got.Key != f.Key || got.Title != f.Title || len(got.Options) != len(f.Enum) || len(got.Replaced) != len(f.EnumReplaced) {
 			t.Errorf("%s: %+v", f.Key, got)
 		}
@@ -181,7 +181,7 @@ func TestSettingsMatchTheirSchema(t *testing.T) {
 	}
 }
 
-// The schema as a page reads it: JSON values, a bound of 0, and none where there is no bound.
+// What a setting is, as a page reads it: JSON values, a bound of 0, and none where there is no bound.
 func TestSettingsSchemaValues(t *testing.T) {
 	d := deps()
 	store, err := settingstest.New(t.Context(), t.TempDir(), bus.New(), nil)
@@ -198,7 +198,7 @@ func TestSettingsSchemaValues(t *testing.T) {
 		"dictation.sounds":             {`"defaultValue":true`},
 		"projects.branch_instructions": {`"defaultValue":""`, `"dependsOn":"projects.branch_naming","dependsOnValue":"custom"`},
 	} {
-		raw := told(m.ReadArtifactResource(t.Context(), "settings.schema", `{"keys":["`+key+`"]}`))
+		raw := told(m.ReadArtifactResource(t.Context(), "settings.get", `{"keys":["`+key+`"]}`))
 		for _, w := range want {
 			if !strings.Contains(raw, w) {
 				t.Errorf("%s: no %s in %s", key, w, raw)

@@ -85,7 +85,7 @@ it("edits a term in its place; no form left is sent as none", async () => {
   await waitFor(() => {
     expect(screen.queryByTestId("dictation-term-form")).toBeNull();
   });
-  expect(asked()).toEqual([["dictation.vocabulary.edit", { term: "Wails", spelling: "Wails v3", misheard: "" }]]);
+  expect(asked()).toEqual([["dictation.vocabulary.add", { term: "Wails v3", replaces: "Wails", misheard: "" }]]);
 });
 
 it("keeps the form with the daemon's reason when it refuses", async () => {

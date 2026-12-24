@@ -16,7 +16,7 @@ import "google/protobuf/timestamp.proto";
 // A session belongs to one client (the composer that pressed the mic): Start opens it,
 // the host streams Audio while Watch says LISTENING, the composer reads Session, and
 // Stop (or 30 s without speech, or disabling) ends it. One session at a time. The hold key
-// opens one for a composer through dictation.hold, or for the host itself with client id
+// opens one for a composer through dictation.hold-key, or for the host itself with client id
 // "system", which then reads Session and pastes.
 service DictationService {
   // Watch sends the snapshot now, then again on every change, and a heartbeat after 5 s

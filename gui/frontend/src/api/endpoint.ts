@@ -1,7 +1,7 @@
 import { Code, ConnectError, createClient, type Client, type Interceptor, type Transport } from "@connectrpc/connect";
 import { createConnectTransport } from "@connectrpc/connect-web";
 import type { DescService } from "@bufbuild/protobuf";
-import { GetDaemonEndpoint } from "../../bindings/github.com/alexwaumann/code-foundry/gui/daemonservice";
+import { GetDaemonEndpoint, StartDaemon } from "../../bindings/github.com/alexwaumann/code-foundry/gui/daemonservice";
 import { wsFetch } from "./wsFetch";
 
 /** Where the daemon's loopback listener is and how to authenticate to it. */
@@ -14,6 +14,15 @@ export type EndpointResolver = () => Promise<DaemonEndpoint>;
 
 /** Asks the Wails host, which reads daemon.port / daemon.token (starting the daemon if needed). */
 export const wailsEndpoint: EndpointResolver = () => GetDaemonEndpoint();
+
+/**
+ * Starts a daemon that `daemon.stop` left off (the host's DaemonService.StartDaemon), which no
+ * request starts by itself: the endpoint error says so (daemonStopped).
+ */
+export async function startStoppedDaemon(conn: DaemonConnection = daemon): Promise<void> {
+  await StartDaemon();
+  conn.invalidate();
+}
 
 /**
  * Development-only endpoint override, so the frontend can run against the mock daemon

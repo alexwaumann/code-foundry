@@ -97,7 +97,7 @@ func TestRenderPluginSkill(t *testing.T) {
 	threadView := string(files[skills.Plugin+"/reference/host-commands-thread-view.md"])
 	for file, wants := range map[string][]string{
 		host:       {"- `pr.get", "- `terminal.new", "## Terminal\n", "host-commands-thread-view.md"},
-		threadView: {"- `thread.send", "- `view.settings", "## Thread\n", "## View\n", "host-commands.md"},
+		threadView: {"- `thread.send", "- `settings.open", "## Thread\n", "## View\n", "host-commands.md"},
 	} {
 		for _, want := range wants {
 			if !strings.Contains(file, want) {

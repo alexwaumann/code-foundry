@@ -1,23 +1,22 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SettingFieldView } from "@/api/settings";
 
 vi.mock("@/lib/notify", () => ({ notify: vi.fn(), notifyProgress: vi.fn(), dismissNotice: vi.fn() }));
 const save = vi.hoisted(() => ({ fn: vi.fn(() => Promise.resolve({ ok: true as const })) }));
 vi.mock("@/stores/settings", async (orig) => ({ ...(await orig<typeof import("@/stores/settings")>()), saveSettings: save.fn }));
-// What layout.threads-open-as.preview answers.
-const preview = vi.hoisted(() => ({ json: "{}", calls: [] as [string, Record<string, string>][] }));
+// The commands the page runs, and what they answer (null: the user said no to the question).
+const preview = vi.hoisted(() => ({ result: { message: "", resultJson: "{}" } as { message: string; resultJson: string } | null, calls: [] as [string, Record<string, string>][] }));
 vi.mock("@/stores/commands", async (orig) => ({
   ...(await orig<typeof import("@/stores/commands")>()),
   runCommandForResult: (name: string, args: Record<string, string>) => {
     preview.calls.push([name, args]);
-    return Promise.resolve({ message: "", resultJson: preview.json });
+    return Promise.resolve(preview.result);
   },
 }));
 
 const { SettingRow } = await import("./SettingRow");
 const { useSettingsStore } = await import("@/stores/settings");
-const { answerConfirm, useConfirmStore } = await import("@/stores/confirm");
 
 const base: Omit<SettingFieldView, "key" | "title" | "type"> = {
   description: "",
@@ -74,9 +73,8 @@ beforeAll(() => {
 });
 beforeEach(() => {
   vi.clearAllMocks();
-  preview.json = "{}";
+  preview.result = { message: "", resultJson: "{}" };
   preview.calls.length = 0;
-  useConfirmStore.setState({ pending: null });
   setValues({ [openAs.key]: "tabs", [swap.key]: "false" });
 });
 afterEach(cleanup);
@@ -124,58 +122,24 @@ describe("Threads open as", () => {
     );
   });
 
-  it("a switch that closes nothing is made at once, after asking the daemon", async () => {
+  it("a pick runs settings.set, which asks itself when the switch closes or moves anything", async () => {
     render(<SettingRow field={openAs} />);
     pick(/^Panes/);
     await waitFor(() => {
-      expect(save.fn).toHaveBeenCalledExactlyOnceWith({ [openAs.key]: "panes" });
+      expect(preview.calls).toEqual([["settings.set", { key: openAs.key, value: "panes" }]]);
     });
-    expect(preview.calls).toEqual([["layout.threads-open-as.preview", { to: "panes" }]]);
-    expect(useConfirmStore.getState().pending).toBeNull();
-  });
-
-  it("a switch that closes tabs asks with the counts; Switch saves it", async () => {
-    preview.json = JSON.stringify({ to: "panes", threadTabs: 3, composers: 0, panes: 0, moved: 0, spaces: 2 });
-    render(<SettingRow field={openAs} />);
-    pick(/^Panes/);
-    await waitFor(() => {
-      expect(useConfirmStore.getState().pending?.title).toBe("Switch to Panes?");
-    });
-    expect(useConfirmStore.getState().pending?.message).toContain("3 other thread tabs in 2 spaces will close.");
     expect(save.fn).not.toHaveBeenCalled();
-    act(() => {
-      answerConfirm(true);
-    });
-    await waitFor(() => {
-      expect(save.fn).toHaveBeenCalledExactlyOnceWith({ [openAs.key]: "panes" });
-    });
   });
 
-  it("Cancel saves nothing and the dropdown stays on its old value", async () => {
-    preview.json = JSON.stringify({ threadTabs: 0, composers: 0, panes: 2, moved: 0, spaces: 1 });
+  it("a pick the user said no to (no result) leaves the dropdown on its old value", async () => {
+    preview.result = null;
     render(<SettingRow field={openAs} />);
     pick(/^Single/);
     await waitFor(() => {
-      expect(useConfirmStore.getState().pending?.title).toBe("Switch to Single?");
-    });
-    act(() => {
-      answerConfirm(false);
-    });
-    await waitFor(() => {
       expect(screen.getByRole("combobox", { name: "Threads open as" }).hasAttribute("data-disabled")).toBe(false);
     });
-    expect(save.fn).not.toHaveBeenCalled();
+    expect(preview.calls).toEqual([["settings.set", { key: openAs.key, value: "single" }]]);
     expect(screen.getByRole("combobox", { name: "Threads open as" }).getAttribute("data-value")).toBe("tabs");
-  });
-
-  it("toward Tabs neither asks nor previews", async () => {
-    setValues({ [openAs.key]: "panes" });
-    render(<SettingRow field={openAs} />);
-    pick(/^Tabs/);
-    await waitFor(() => {
-      expect(save.fn).toHaveBeenCalledExactlyOnceWith({ [openAs.key]: "tabs" });
-    });
-    expect(preview.calls).toEqual([]);
   });
 });
 

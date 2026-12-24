@@ -28,11 +28,6 @@ func TestListCommandsReadOnce(t *testing.T) {
 		}, func(n int) any {
 			return pageapi.WorkspaceListResult{Items: []pageapi.WorkspaceSummary{{ID: "w-1", Name: fmt.Sprintf("answer%d", n), ProjectIDs: []string{}, Skills: []string{}, ManagedDir: "/m"}}}
 		}, "answer1 (w-1): 0 projects, folder /m"},
-		{"settings.file", "settings.file", func(r *command.Registry) error {
-			return command.RegisterSettings(r, noSettings{}, nil)
-		}, func(n int) any {
-			return pageapi.SettingsFileState{Path: fmt.Sprintf("/answer%d/settings.toml", n), Issues: []pageapi.SettingIssue{}, RestartPending: []string{}}
-		}, "/answer1/settings.toml"},
 		{"editor.list", "editor.list", func(r *command.Registry) error { return command.RegisterGitOps(r, command.GitOpsDeps{}) },
 			func(n int) any {
 				return pageapi.EditorListResult{Items: []pageapi.EditorApp{{Name: fmt.Sprintf("answer%d", n), BundleID: "com.x", Path: "/Applications/X.app"}}}

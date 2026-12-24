@@ -2,7 +2,7 @@
  * Window-level views that are not selections: the settings and themes sheet (one modal
  * over the window showing Settings or Themes), the usage sheet (at most one of the three is
  * open) and the help overlay. None replaces the content area: the window stays laid out under
- * them. Opened by view.settings / help.open (their chords are presented locally, see
+ * them. Opened by settings.open / help.open (their chords are presented locally, see
  * keys/bindings.ts) or by a UiIntent.ShowView from the daemon. The window's own settings and
  * usage keys and buttons toggle (toggleView); a ShowView only shows.
  */
@@ -50,7 +50,7 @@ interface ViewsState {
    */
   usageOpen: boolean;
   /**
-   * The Themes page (theme.pick), shown in the settings sheet in place of Settings.
+   * The Themes page (theme.open), shown in the settings sheet in place of Settings.
    * Never open with settings or usage.
    */
   themesOpen: boolean;
@@ -108,12 +108,12 @@ export function toggleView(name: "settings" | "usage"): boolean {
  * pick the page: help.open shortcuts, view.projects --project or --workspace (that one's page on Projects).
  */
 export function showView(name: string, params?: Readonly<Record<string, string>>): boolean {
-  // theme.edit: the Themes page in edit mode on one of the user's themes.
+  // theme.open <theme>: the Themes page in edit mode on one of the user's themes.
   if (name.startsWith(THEME_EDIT_VIEW)) {
     void openThemeEditor(name.slice(THEME_EDIT_VIEW.length));
     return true;
   }
-  // view.settings --page: the settings page on that page (the daemon checked the id); with
+  // settings.open --page: the settings page on that page (the daemon checked the id); with
   // --setting, that setting's row brought into view and focused.
   if (name.startsWith(SETTINGS_PAGE_VIEW)) {
     const page = name.slice(SETTINGS_PAGE_VIEW.length);
@@ -135,7 +135,7 @@ export function showView(name: string, params?: Readonly<Record<string, string>>
     case "themes":
     case "themes.dark":
     case "themes.light":
-      // theme.pick: opens (not a toggle; Esc and × close it), or moves the open page to
+      // theme.open: opens (not a toggle; Esc and × close it), or moves the open page to
       // the slot asked for. Opened from a Settings row, closing goes back to Settings.
       openThemes(name === "themes" ? undefined : name === "themes.dark" ? "dark" : "light");
       return true;
@@ -241,7 +241,7 @@ export function showView(name: string, params?: Readonly<Record<string, string>>
     case "dictation.toggle":
       // dictation.toggle from the CLI: the focused composer's dictation, else the content pane's.
       return presentDictationToggle();
-    case "dictation.hold":
+    case "dictation.hold-key":
       // The host's hold key, with Code Foundry in front and a composer to take it.
       return presentDictationHold(params?.phase);
     case "dictation.vocabulary.add":
@@ -304,7 +304,7 @@ export function openSettingsPage(page: string): void {
   setPages({ settingsOpen: true, settingsPage: page, usageOpen: false, themesOpen: false, helpOpen: false });
 }
 
-/** ShowView param of view.settings --setting: the key of the row to bring into view (internal/command ViewSettingParam). */
+/** ShowView param of settings.open --setting: the key of the row to bring into view (internal/command ViewSettingParam). */
 export const SETTING_PARAM = "setting";
 
 /** How many frames openSettingAt waits for the settings page to draw the row. */
@@ -312,7 +312,7 @@ const SETTING_ROW_FRAMES = 30;
 
 /**
  * Opens the settings page on `page` with the row of setting `key` in view and its editor
- * focused (focusSetting, retried while the page draws it): view.settings --setting, which a
+ * focused (focusSetting, retried while the page draws it): settings.open --setting, which a
  * notification's "Open settings" runs.
  */
 export function openSettingAt(page: string, key: string): void {
@@ -343,14 +343,14 @@ function setPages(next: Partial<ViewsState>, after?: () => void, stay?: () => vo
   else apply();
 }
 
-/** ShowView "themes.edit.<id>" (theme.edit). */
+/** ShowView "themes.edit.<id>" (theme.open <theme>). */
 export const THEME_EDIT_VIEW = "themes.edit.";
 
-/** ShowView "settings.<page id>" (view.settings --page). */
+/** ShowView "settings.<page id>" (settings.open --page). */
 export const SETTINGS_PAGE_VIEW = "settings.";
 
 /**
- * theme.edit: opens the Themes page on the theme's scheme with the editor on it (after
+ * theme.open <theme>: opens the Themes page on the theme's scheme with the editor on it (after
  * the confirm when another theme has unsaved edits). Waits for a theme just copied
  * (Customise) to arrive. False when the id is not one of the user's themes.
  */
@@ -422,7 +422,7 @@ export function closeThemes(): void {
 
 /**
  * The "Settings" crumb in the Themes page's header: back to the settings page it came
- * from, or, when Themes was opened on its own (theme.pick, theme.edit), to Settings →
+ * from, or, when Themes was opened on its own (theme.open), to Settings →
  * Appearance, the page that leads to Themes. With unsaved edits the confirm dialog asks
  * first (setPages).
  */

@@ -19,7 +19,7 @@ import { setAddingTerm, useDictationVocabularyStore, useHoldDictationVocabulary 
 export const TERMS_SHOWN = 8;
 
 /** Runs a dictation.vocabulary.* command; resolves to why it was refused, or null. */
-async function change(name: "add" | "edit" | "remove", args: Record<string, string>): Promise<string | null> {
+async function change(name: "add" | "remove", args: Record<string, string>): Promise<string | null> {
   let refused = "";
   const res = await runCommandForResult(`dictation.vocabulary.${name}`, args, {
     quiet: true,
@@ -58,7 +58,7 @@ function TermForm({ term, onClose }: { term?: DictationTermView; onClose: () => 
     if (busy || spelling.trim() === "") return;
     const forms = misheardForms(misheard).join("\n");
     setBusy(true);
-    void (term ? change("edit", { term: term.spelling, spelling, misheard: forms }) : change("add", { term: spelling, ...(forms && { misheard: forms }) })).then((refused) => {
+    void (term ? change("add", { term: spelling, replaces: term.spelling, misheard: forms }) : change("add", { term: spelling, ...(forms && { misheard: forms }) })).then((refused) => {
       setBusy(false);
       setError(refused);
       if (refused === null) onClose();

@@ -43,10 +43,9 @@ var (
 	_ plugin.CallerGuard[pageapi.ThreadAttachmentArgs, pageapi.AttachmentPart]            = threadAttachment{}
 	_ plugin.CallerGuard[pageapi.RequestListArgs, pageapi.RequestListResult]              = requestList{}
 	_ plugin.CallerGuard[pageapi.NotificationListArgs, pageapi.Notifications]             = notificationList{}
-	_ plugin.CallerGuard[pageapi.NotificationArgs, pageapi.Notification]                  = notificationGet{}
 )
 
-// Keep leaves the title and body out of what Ember posted to the bell (thread.look), which are
+// Keep leaves the title and body out of what Ember posted to the bell (notification.post --thread), which are
 // its words: that it asked stays.
 func (n notificationList) Keep(by command.Asker, _ pageapi.NotificationListArgs) (func(pageapi.Notifications) pageapi.Notifications, error) {
 	if !n.keptFromChat(by) {
@@ -61,15 +60,6 @@ func (n notificationList) Keep(by command.Asker, _ pageapi.NotificationListArgs)
 			l.Closed = &closed
 		}
 		return l
-	}, nil
-}
-
-func (n notificationGet) Keep(by command.Asker, _ pageapi.NotificationArgs) (func(pageapi.Notification) pageapi.Notification, error) {
-	if !n.keptFromChat(by) {
-		return nil, nil
-	}
-	return func(x pageapi.Notification) pageapi.Notification {
-		return withheldNotes([]pageapi.Notification{x}, n.emberThread())[0]
 	}, nil
 }
 

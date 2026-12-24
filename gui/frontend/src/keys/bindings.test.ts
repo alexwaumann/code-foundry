@@ -804,8 +804,8 @@ describe("handleKeyDown precedence", () => {
     expect(runCommandForResult).not.toHaveBeenCalled();
   });
 
-  it("view.settings's cmd+, leaves a text field: the sheet's toggle closes it from its own search", () => {
-    useCommandsStore.setState((s) => ({ commands: [...s.commands, cmd({ name: "view.settings", keybindings: ["cmd+,"] })] }));
+  it("settings.open's cmd+, leaves a text field: the sheet's toggle closes it from its own search", () => {
+    useCommandsStore.setState((s) => ({ commands: [...s.commands, cmd({ name: "settings.open", keybindings: ["cmd+,"] })] }));
     useViewsStore.setState({ settingsOpen: true, themesOpen: false, usageOpen: false });
     const e = press(input, { key: ",", code: "Comma", metaKey: true });
     expect(e.defaultPrevented).toBe(true);
@@ -918,7 +918,7 @@ describe("handleKeyDown precedence", () => {
           cmd({ name: "tab.close", keybindings: ["cmd+w"] }),
           cmd({ name: "pane.close", keybindings: ["cmd+shift+w"] }),
           cmd({ name: "thread.archive", keybindings: ["cmd+shift+a"] }),
-          cmd({ name: "view.settings", keybindings: ["cmd+,"] }),
+          cmd({ name: "settings.open", keybindings: ["cmd+,"] }),
           cmd({ name: "help.open", keybindings: ["cmd+/"] }),
           cmd({ name: "thread.needs.next", keybindings: ["cmd+shift+n"] }),
           cmd({ name: "dictation.toggle", keybindings: ["cmd+shift+d"] }),

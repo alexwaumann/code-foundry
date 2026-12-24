@@ -115,11 +115,10 @@ export function dropChat(world: World, by: ChatAsker, resource: string, value: u
     const v = value as { items: Named[] | null };
     return { ...v, items: v.items?.filter((p) => p.threadId !== chat) ?? v.items };
   }
-  if (resource === "notification.list" || resource === "notification.get") {
-    // What Ember posted to the bell itself (thread.look), without its title and body.
+  if (resource === "notification.list") {
+    // What Ember posted to the bell itself (notification.post --thread), without its title and body.
     type Note = { threadId?: string; source?: string; title?: string; body?: string };
     const blank = (n: Note): Note => (n.threadId === chat && n.source === "command" ? { ...n, title: "", body: undefined } : n);
-    if (resource === "notification.get") return blank(value);
     const v = value as { items: Note[]; closed?: { items: Note[] } };
     return { ...v, items: v.items.map(blank), ...(v.closed ? { closed: { ...v.closed, items: v.closed.items.map(blank) } } : {}) };
   }

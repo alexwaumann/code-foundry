@@ -65,10 +65,28 @@ func runCLI(c *client.Client, args ...string) run {
 		stderr:  &stderr,
 		connect: func(context.Context) (*client.Client, error) { return c, nil },
 		getwd:   func() (string, error) { return "/work", nil },
+		local:   testLocal{c},
 	}
 	err := cl.dispatch(context.Background(), args)
 	return run{err: err, stdout: stdout.String(), stderr: stderr.String()}
 }
+
+// testLocal is the test daemon to daemon.start and daemon.stop, which never start or stop the
+// daemon of a home of the machine.
+type testLocal struct{ c *client.Client }
+
+func (l testLocal) Runs(ctx context.Context) int {
+	ping, err := l.c.Ping(ctx)
+	if err != nil {
+		return 0
+	}
+	return int(ping.GetPid())
+}
+
+func (testLocal) Start(context.Context) (int, error) {
+	return 0, errors.New("the test starts no daemon")
+}
+func (testLocal) MarkStopped() error { return errors.New("the test stops no daemon") }
 
 func TestCLIAgainstDaemon(t *testing.T) {
 	c := startTestDaemon(t)
@@ -80,16 +98,17 @@ func TestCLIAgainstDaemon(t *testing.T) {
 		wantStderr string
 	}{
 		{"commands lists everything", []string{"commands"}, nil, "terminal.kill", ""},
-		{"dotted name", []string{"daemon.status"}, nil, "version test", ""},
-		{"spaced name shadows local verb", []string{"daemon", "status"}, nil, "version test", ""},
+		{"dotted name", []string{"app.status"}, nil, "Code Foundry test", ""},
+		{"spaced name", []string{"app", "status"}, nil, "Code Foundry test", ""},
+		{"daemon start with one running", []string{"daemon", "start"}, nil, "the daemon runs already (pid ", ""},
 		{"guide", []string{"guide"}, nil, "- `thread.new` New Thread\n", ""},
 		{"guide thread", []string{"guide", "thread"}, nil, "--key <task-key>", ""},
 		{"guide topic", []string{"guide", "terminal"}, nil, "# code-foundry guide: Terminal", ""},
 		{"guide unknown topic", []string{"guide", "bogus"}, exits(2), "", `no guide topic "bogus"; topics: thread, action,`},
-		{"json result", []string{"daemon.version", "--json"}, nil, `"version":"test"`, ""},
-		{"notify with no GUI", []string{"ui", "notify", "--title", "hi", "--body", "there"}, nil, "no app window is open: nothing was shown", ""},
-		{"help for a command", []string{"help", "ui", "notify"}, nil, "--level success|info|warning|error", ""},
-		{"-h on a command", []string{"ui.notify", "-h"}, nil, "--title string", ""},
+		{"json result", []string{"app.status", "--json"}, nil, `"version":"test"`, ""},
+		{"notify with no GUI", []string{"notification", "post", "hi", "--body", "there", "--toast"}, nil, "no app window is open: nothing was shown", ""},
+		{"help for a command", []string{"help", "notification", "post"}, nil, "--toast", ""},
+		{"-h on a command", []string{"notification.post", "-h"}, nil, "--body string", ""},
 		{"unknown command", []string{"bogus", "thing"}, exits(2), "", `unknown command "bogus thing"`},
 		// A bundled plugin starts disabled: its commands are not there, and what to do is said.
 		{"a disabled plugin's command", []string{"plugin", "file-viewer", "show", "file"}, exits(1), "",
@@ -97,10 +116,10 @@ func TestCLIAgainstDaemon(t *testing.T) {
 		{"help for a disabled plugin's command", []string{"help", "plugin", "file-viewer", "show", "file"}, exits(1), "",
 			"code-foundry: File Viewer is disabled: enable it in Settings → Plugins\n"},
 		{"missing required arg", []string{"workspace", "new"}, exits(2), "", `code-foundry workspace.new: missing required argument "name"`},
-		{"bad enum", []string{"ui.notify", "--title", "x", "--level", "loud"}, exits(2), "", "want one of success, info, warning, error"},
+		{"bad enum", []string{"notification.post", "x", "--level", "loud"}, exits(2), "", "want one of info, warning, error, success"},
 		{"missing the active id", []string{"terminal", "kill"}, exits(2), "", "terminal.kill: missing --id (default: the active terminal; there is none)"},
-		{"unknown flag", []string{"ui.notify", "--nope"}, exits(2), "", "flag provided but not defined: -nope"},
-		{"stray positional", []string{"ui.notify", "--title", "x", "extra"}, exits(2), "", "unexpected arguments [extra]"},
+		{"unknown flag", []string{"notification.post", "--nope"}, exits(2), "", "flag provided but not defined: -nope"},
+		{"stray positional", []string{"app.status", "extra"}, exits(2), "", "unexpected arguments [extra]"},
 		{"no thread outside one", []string{"thread", "get"}, exits(2), "", "thread.get: missing --id (default: the active thread; there is none)"},
 		{"git fetch defaults to the working directory", []string{"git", "fetch"}, exits(2), "",
 			"code-foundry git.fetch: /work is not inside a registered project: run it inside a project's worktree, or pass --worktree"},
@@ -109,7 +128,7 @@ func TestCLIAgainstDaemon(t *testing.T) {
 		{"an unknown workspace", []string{"workspace", "rename", "nope", "x"}, exits(1), "",
 			"code-foundry workspace.rename: no workspace \"nope\" (code-foundry workspace list)\n"},
 		{"an unknown run", []string{"action", "wait", "r-deadbeef"}, exits(1), "", "code-foundry action.wait: no run \"r-deadbeef\" (code-foundry action runs)\n"},
-		{"an unknown notification", []string{"notification", "seen", "n-nope"}, exits(1), "", "code-foundry notification.seen: no notification n-nope\n"},
+		{"an unknown notification", []string{"notification", "snooze", "n-nope", "--until", "1h"}, exits(1), "", "code-foundry notification.snooze: no notification n-nope\n"},
 		{"a base without a new worktree", []string{"thread", "new", "--worktree", "/work", "--base", "main"}, exits(2), "",
 			"code-foundry thread.new: --base only applies with --new-worktree or --new-branch\n"},
 		{"args that are not JSON", []string{"data", "read", "thread.get", "--args", "{bad"}, exits(2), "", "data.read: invalid: the arguments are not valid JSON\n"},
@@ -202,14 +221,14 @@ func TestCLINotifyReachesWatcher(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	r := runCLI(c, "ui", "notify", "--title", "hi", "--body", "there", "--json")
+	r := runCLI(c, "notification", "post", "hi", "--body", "there", "--toast", "--json")
 	if r.err != nil {
 		t.Fatalf("notify: %v\n%s", r.err, r.stderr)
 	}
 	// A WatchIntents stream receives the intent but is no app window.
-	var got struct{ Windows, Receivers int }
-	if err := json.Unmarshal([]byte(r.stdout), &got); err != nil || got.Receivers != 1 || got.Windows != 0 {
-		t.Fatalf("stdout = %q (err %v), want 1 receiver and no window", r.stdout, err)
+	var got struct{ Windows int }
+	if err := json.Unmarshal([]byte(r.stdout), &got); err != nil || got.Windows != 0 {
+		t.Fatalf("stdout = %q (err %v), want no window", r.stdout, err)
 	}
 	if !stream.Receive() {
 		t.Fatalf("stream ended: %v", stream.Err())

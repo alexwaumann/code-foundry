@@ -166,7 +166,7 @@ func main() {
 		})
 	})
 
-	// `app.relaunch` (e.g. after an update is installed) reaches the host directly.
+	// `app.restart --window` (e.g. after an update is installed) reaches the host directly.
 	watchCtx, stopWatch := context.WithCancel(context.Background())
 	defer stopWatch()
 	go watchRelaunch(watchCtx, daemonService.connect, log, func() {

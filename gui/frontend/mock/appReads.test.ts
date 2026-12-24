@@ -5,7 +5,7 @@ import { expect, it, onTestFinished, vi } from "vitest";
 import { UiContextSchema } from "../src/gen/codefoundry/v1/command_pb";
 import { PageCallFailureSchema, PluginInstallPhase } from "../src/gen/codefoundry/v1/plugin_pb";
 import type {
-  BackdropPart, Notification, Notifications, PluginDetails, PluginEnvironmentList, PluginInstallList, PluginLog, Plugins, SettingSchema, SettingValues, SkillSearchResult, Theme, ThemeContrast, Themes,
+  BackdropPart, Notifications, PluginDetails, PluginEnvironmentList, PluginInstallList, PluginLog, Plugins, Settings, SkillSearchResult, Themes,
 } from "../src/pagelib/operations";
 import { appReads } from "./appReads";
 import { pageResource, watchPageResource } from "./pageResources";
@@ -35,14 +35,12 @@ function reader() {
 it("answers every read about the app in the declared shape", async () => {
   const { world, read, stop } = reader();
   world.backdrops.import("/pictures/a.png");
-  const notification = (await read<Notifications>("notification.list", { closed: 5 })).items[0];
   const args: Record<string, object> = {
-    "plugin.get": { name: "hello" }, "plugin.logs": { name: "hello" }, "theme.get": { id: "nord" }, "theme.check": { id: "ocean-dusk" },
-    "notification.get": { id: notification?.id }, "backdrop.read": { name: world.backdrops.list()[0]?.name }, "plugin.menu": { repo: "org/repo", number: 7 },
+    "plugin.get": { name: "hello" }, "plugin.logs": { name: "hello" },
+    "backdrop.read": { name: world.backdrops.list()[0]?.name }, "plugin.menu": { repo: "org/repo", number: 7 },
   };
-  for (const resource of Object.keys(appReads)) {
-    if (resource !== "notification.get" || notification) expect(await read(resource, args[resource]), resource).toBeTypeOf("object");
-  }
+  for (const resource of Object.keys(appReads)) expect(await read(resource, args[resource]), resource).toBeTypeOf("object");
+  expect(await read("theme.list", { theme: "ocean-dusk" })).toBeTypeOf("object");
   expect((await read<BackdropPart>("backdrop.read", args["backdrop.read"])).mime).toBe("image/png");
   stop.abort();
 });
@@ -56,7 +54,9 @@ it("gives a list and its one item the same record", async () => {
   for (const p of plugins) expect(await read<PluginDetails>("plugin.get", { name: p.name })).toEqual(p);
   const { themes, dark } = await read<Themes>("theme.list");
   expect(themes.filter((t) => t.selected).map((t) => t.id)).toContain(dark);
-  for (const t of themes) expect(await read<Theme>("theme.get", { id: t.id })).toEqual(t);
+  for (const t of themes) expect((await read<Themes>("theme.list", { theme: t.id })).themes).toEqual([t]);
+  // The contrast check is the user's themes' alone.
+  expect(themes.filter((t) => t.contrast).every((t) => t.user)).toBe(true);
   stop.abort();
 });
 
@@ -74,22 +74,22 @@ it("gives the names of variables, and what a page asks of the settings", async (
   expect(all.next).toBeUndefined();
   expect((await read<SkillSearchResult>("skill.search", { limit: 500, after: first.next })).items).toEqual(all.items.slice(1));
   expect(await failure("skill.search", { kind: "skill", after: (await read<SkillSearchResult>("skill.search", { kind: "plugin", limit: 1 })).next })).toMatch(/^changed: /);
-  const { fields } = await read<SettingSchema>("settings.schema", theme);
-  expect(fields).toHaveLength(1);
-  expect(fields[0]?.options.map((o) => o.value)).toContain("system");
-  const next = watch("settings.get", theme);
+  const { items, groups } = await read<Settings>("settings.get", theme);
+  expect(items).toHaveLength(1);
+  expect(groups).toEqual([]);
+  expect(items[0]?.options.map((o) => o.value)).toContain("system");
+  const next = watch("settings.get", theme, ["items.key", "items.value"]);
   const was = world.settings.value("appearance.theme");
-  expect(await next<SettingValues>()).toEqual({ items: [{ key: "appearance.theme", value: was }] });
-  world.settings.update({ "appearance.theme_dark": "nord" }); // is no news to this watch
+  expect(await next<Settings>()).toEqual({ items: [{ key: "appearance.theme", value: was }] });
   world.settings.update({ "appearance.theme": was === "dark" ? "light" : "dark" });
-  expect(await next<SettingValues>()).toEqual({ items: [{ key: "appearance.theme", value: was === "dark" ? "light" : "dark" }] });
+  expect(await next<Settings>()).toEqual({ items: [{ key: "appearance.theme", value: was === "dark" ? "light" : "dark" }] });
   stop.abort();
 });
 
 it("gives each setting's value as the JSON its type says", async () => {
   const { read, world, stop } = reader();
-  const { fields } = await read<SettingSchema>("settings.schema");
-  const values = new Map((await read<SettingValues>("settings.get")).items.map((v) => [v.key, v.value]));
+  const { items: fields } = await read<Settings>("settings.get");
+  const values = new Map(fields.map((v) => [v.key, v.value]));
   const kinds: Record<string, string> = { int: "number", bool: "boolean", list: "object" };
   for (const f of fields) {
     for (const v of [values.get(f.key), f.defaultValue]) expect(typeof v, f.key).toBe(kinds[f.type] ?? "string");
@@ -100,8 +100,9 @@ it("gives each setting's value as the JSON its type says", async () => {
     const out = await world.invoke("settings.set", create(UiContextSchema), { key: "threads.snooze_events", value }, true);
     return JSON.parse(typeof out === "string" ? out : out.resultJson) as unknown;
   };
-  expect(await set("review, closed")).toEqual({ key: "threads.snooze_events", value: ["review", "closed"] });
-  expect(await set("")).toEqual({ key: "threads.snooze_events", value: [] });
+  const value = async (v: string) => ((await set(v)) as Settings).items.map((i) => [i.key, i.value]);
+  expect(await value("review, closed")).toEqual([["threads.snooze_events", ["review", "closed"]]]);
+  expect(await value("")).toEqual([["threads.snooze_events", []]]);
   await expect(set('["review"]')).rejects.toThrow("not as JSON");
   await expect(set("none")).rejects.toThrow("none");
   stop.abort();
@@ -119,11 +120,12 @@ it("follows an install, a plugin's log and a theme's check", async () => {
   world.plugins.restart("hello");
   expect((await log<PluginLog>()).items[0]?.seq).toBeGreaterThan(last);
 
-  const check = watch("theme.check", { id: "ocean-dusk" }, ["checked", "version"]);
-  const { checked, version } = await check<ThemeContrast>();
-  expect(checked).toBe(false);
+  const check = watch("theme.list", { theme: "ocean-dusk" }, ["themes.contrast.checked", "themes.version"]);
+  const first = await check<Themes>();
+  const version = first.themes[0]?.version ?? "";
+  expect(first.themes[0]?.contrast?.checked).toBe(false);
   world.themes.publishReports([{ $typeName: "codefoundry.v1.ThemeReport", id: "ocean-dusk", version, issues: [], stale: [] }]);
-  expect(await check<ThemeContrast>()).toEqual({ checked: true, version });
+  expect(await check<Themes>()).toEqual({ themes: [{ version, contrast: { checked: true } }] });
   stop.abort();
 });
 
@@ -138,9 +140,9 @@ it("reads a notification that is shown and one that closed, and the closed ones 
   world.notifications.withdraw("older");
   vi.advanceTimersByTime(1000);
   world.notifications.withdraw("gone");
-  expect(await read<Notification>("notification.get", { id: shown.id })).toMatchObject({ id: shown.id, state: "shown" });
-  expect(await read<Notification>("notification.get", { id: gone.id })).toMatchObject({ id: gone.id, state: "withdrawn" });
-  expect(await failure("notification.get", { id: "n-nope" })).toBe('not-found: no notification "n-nope"');
+  expect((await read<Notifications>("notification.list", { notification: shown.id })).items).toMatchObject([{ id: shown.id, state: "shown" }]);
+  expect((await read<Notifications>("notification.list", { notification: gone.id })).items).toMatchObject([{ id: gone.id, state: "withdrawn" }]);
+  expect(await failure("notification.list", { notification: "n-nope" })).toBe('not-found: no notification "n-nope"');
 
   expect((await read<Notifications>("notification.list")).closed).toBeUndefined();
   const first = (await read<Notifications>("notification.list", { closed: 1 })).closed;

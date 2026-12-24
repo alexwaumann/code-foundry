@@ -87,7 +87,7 @@ var noResolve = new(false)
 // openPluginsAction opens the settings page's plugins list, where the plugin's state, its
 // log and Enable (with the consent to review) are.
 var openPluginsAction = notification.ActionSpec{Action: notification.Action{
-	Label: "Open plugins", Kind: notification.KindCommand, Command: "view.settings", Args: map[string]string{"page": "plugins"},
+	Label: "Open plugins", Kind: notification.KindCommand, Command: "settings.open", Args: map[string]string{"page": "plugins"},
 }, Resolves: noResolve}
 
 func pluginAction(label, command, plugin string) notification.ActionSpec {

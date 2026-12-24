@@ -14,7 +14,6 @@ export const NOTIFICATION_COMMANDS = {
   dismiss: "notification.dismiss",
   snooze: "notification.snooze",
   act: "notification.act",
-  clear: "notification.clear",
 } as const;
 
 function shownIds(): readonly string[] {
@@ -38,12 +37,12 @@ async function removing(ids: readonly string[] | "all", run: () => Promise<unkno
 
 /** Dismiss (the card's ×): it leaves the bell until its content changes. */
 export async function dismissNotification(id: string): Promise<boolean> {
-  return removing([id], () => runCommandForResult(NOTIFICATION_COMMANDS.dismiss, { id }, { inView: true }));
+  return removing([id], () => runCommandForResult(NOTIFICATION_COMMANDS.dismiss, { notification: id }, { inView: true }));
 }
 
 /** Snooze until a time (the card's presets): it leaves the bell and arrives again then. */
 export async function snoozeNotification(id: string, untilMs: number): Promise<boolean> {
-  return removing([id], () => runCommandForResult(NOTIFICATION_COMMANDS.snooze, { id, until: new Date(untilMs).toISOString() }, { inView: true }));
+  return removing([id], () => runCommandForResult(NOTIFICATION_COMMANDS.snooze, { notification: id, until: new Date(untilMs).toISOString() }, { inView: true }));
 }
 
 /**
@@ -52,7 +51,7 @@ export async function snoozeNotification(id: string, untilMs: number): Promise<b
  * search.remove --all ask), and a source posting changed content brings a notification back.
  */
 export async function clearNotifications(): Promise<boolean> {
-  return removing("all", () => runCommandForResult(NOTIFICATION_COMMANDS.clear, {}, { inView: true }));
+  return removing("all", () => runCommandForResult(NOTIFICATION_COMMANDS.dismiss, { all: "true" }, { inView: true }));
 }
 
 /**
@@ -64,7 +63,7 @@ export async function clearNotifications(): Promise<boolean> {
  */
 export async function actOnNotification(id: string, index: number, label: string): Promise<boolean> {
   setBellOpen(false);
-  const res = await runCommandForResult(NOTIFICATION_COMMANDS.act, { id, action: String(index + 1) }, {
+  const res = await runCommandForResult(NOTIFICATION_COMMANDS.act, { notification: id, action: String(index + 1) }, {
     quiet: true,
     expected: () => true,
     onError: (message) => {

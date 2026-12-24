@@ -66,7 +66,7 @@ class Run(unittest.TestCase):
             bash("code-foundry thread.bogus", "code-foundry: unknown command", True),
             bash("code-foundry thread new --bogus", "flag provided but not defined: -bogus\nRun `code-foundry help thread.new` for usage"),
             # Failed, but not the CLI's doing: the exit status is defaults'.
-            bash("code-foundry theme get x; defaults read y", "{}\nDomain y does not exist", True),
+            bash("code-foundry theme list x; defaults read y", "{}\nDomain y does not exist", True),
         ]
         r = score.score_run(self.task, items, [], FILES)
         self.assertEqual((len(r["failed"]), r["fetches"], r["wrong_turns"]), (3, 1, 4))

@@ -74,12 +74,12 @@ export interface ConfirmationView {
   declined?: InvokeResultView;
   /** The confirm button's words when the command names them ("Forget all"). */
   confirmLabel?: string;
-  /** How the question looks: absent, a warning; "success", a step forward (a merge). */
+  /** How the question looks: absent, a warning; "success", a step forward (a merge); "neutral", a change that loses nothing. */
   tone?: ConfirmTone;
 }
 
-/** A confirmation's look (ConfirmationRequired.tone): only "success" is sent; anything else is the warning. */
-export type ConfirmTone = "success";
+/** A confirmation's look (ConfirmationRequired.tone): "success" or "neutral"; anything else is the warning. */
+export type ConfirmTone = "success" | "neutral";
 
 /**
  * The confirm button's words: the command's own (ConfirmationView.confirmLabel), else
@@ -200,7 +200,7 @@ export function confirmationOf(err: unknown): ConfirmationView | null {
   if (Object.keys(d.bind).length > 0) view.bind = { ...d.bind };
   if (d.declined) view.declined = { message: d.declined.message, resultJson: d.declined.resultJson };
   if (d.confirmLabel) view.confirmLabel = d.confirmLabel;
-  if (d.tone === "success") view.tone = "success";
+  if (d.tone === "success" || d.tone === "neutral") view.tone = d.tone;
   return view;
 }
 

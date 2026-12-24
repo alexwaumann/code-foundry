@@ -535,5 +535,5 @@ say "Code Foundry $TAG is installed."
 echo "    Launch it:  code-foundry gui   (or: \"$APP_DIR/code-foundry\" gui)"
 if [ -n "$CURRENT" ]; then
 	echo "    A running app keeps its old version until relaunched. A running daemon keeps"
-	echo "    its threads and its old version until: code-foundry daemon restart"
+	echo "    its threads and its old version until: code-foundry app restart"
 fi

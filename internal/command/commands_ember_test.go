@@ -11,10 +11,10 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
 
-	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/db/dbtest"
@@ -25,21 +25,9 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// emberSettings is the settings service ember.enable and ember.disable update: it
-// records the values and turns the fixture's config on or off.
+// emberSettings turns the fixture's config on or off, as settings set ember.enabled does.
 type emberSettings struct {
-	command.SettingsBackend
-	mu      sync.Mutex
-	updates []map[string]string
-	apply   func(on bool)
-}
-
-func (s *emberSettings) Update(_ context.Context, req *connect.Request[v1.UpdateSettingsRequest]) (*connect.Response[v1.UpdateSettingsResponse], error) {
-	s.mu.Lock()
-	s.updates = append(s.updates, req.Msg.GetValues())
-	s.mu.Unlock()
-	s.apply(req.Msg.GetValues()["ember.enabled"] == "true")
-	return connect.NewResponse(&v1.UpdateSettingsResponse{}), nil
+	apply func(on bool)
 }
 
 type emberFixture struct {
@@ -74,7 +62,7 @@ func newEmberFixture(t *testing.T) *emberFixture {
 		mu.Unlock()
 		s.ConfigChanged()
 	}
-	if err := command.RegisterEmber(f.reg, command.EmberDeps{Ember: s, Settings: f.settings}); err != nil {
+	if err := command.RegisterEmber(f.reg, command.EmberDeps{Ember: s}); err != nil {
 		t.Fatal(err)
 	}
 	// The ember reads the commands print, over the same store as the daemon reads it.
@@ -96,20 +84,24 @@ func (f *emberFixture) invoke(t *testing.T, name string, args map[string]string)
 	return res
 }
 
+// turn turns Ember on or off, as settings set ember.enabled does, and waits for it (and its thread).
+func (f *emberFixture) turn(t *testing.T, on bool) {
+	t.Helper()
+	f.settings.apply(on)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	if _, err := f.store.Await(ctx, func(s *ember.Snapshot) bool { return s.Status.Enabled == on && (!on || s.Status.ThreadID != "") }); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestEmberCommands(t *testing.T) {
 	f := newEmberFixture(t)
 	if res := f.invoke(t, "ember.status", nil); !strings.Contains(res.Message, "Ember: off") || !strings.Contains(res.Message, "thread: none yet") {
 		t.Errorf("status off = %q", res.Message)
 	}
 
-	// enable sets the setting and waits for the thread.
-	res := f.invoke(t, "ember.enable", nil)
-	if !strings.HasPrefix(res.Message, "Ember is on: thread s-") {
-		t.Fatalf("enable = %q, %+v", res.Message, res.JSON)
-	}
-	if len(f.settings.updates) != 1 || f.settings.updates[0]["ember.enabled"] != "true" {
-		t.Errorf("settings updates = %v", f.settings.updates)
-	}
+	f.turn(t, true)
 	if res := f.invoke(t, "ember.status", nil); !strings.Contains(res.Message, "Ember: on") || !strings.Contains(res.Message, "epoch 1 since") ||
 		!strings.Contains(res.Message, "context 0 of 400.0K tokens") {
 		t.Errorf("status on = %q", res.Message)
@@ -120,7 +112,7 @@ func TestEmberCommands(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	res = f.invoke(t, "ember.task.add", map[string]string{"title": "Ship the docs", "detail": "README and changelog"})
+	res := f.invoke(t, "ember.task.add", map[string]string{"title": "Ship the docs", "detail": "README and changelog"})
 	parent := res.JSON.(pageapi.EmberTaskSummary)
 	if !strings.HasPrefix(res.Message, "added "+parent.ID+" [todo] Ship the docs") {
 		t.Errorf("add = %q", res.Message)
@@ -194,10 +186,10 @@ func TestEmberCommands(t *testing.T) {
 		}
 	}
 
-	// disable: off, the thread stays.
-	res = f.invoke(t, "ember.disable", nil)
-	if !strings.HasPrefix(res.Message, "Ember is off; its thread stays (s-") {
-		t.Errorf("disable = %q", res.Message)
+	// Off: the thread stays.
+	f.turn(t, false)
+	if id := f.store.Snapshot().Status.ThreadID; !strings.HasPrefix(id, "s-") {
+		t.Errorf("thread after turning off = %q", id)
 	}
 }
 

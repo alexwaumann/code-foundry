@@ -65,7 +65,7 @@ type UiServiceClient interface {
 	// PublishThemeReport records the GUI's contrast report on the user's themes: the daemon
 	// derives no colour, so the GUI resolves each user theme it is sent and reports the pairs
 	// that fall short and the stale pins, keyed by the file's version (UserTheme.version).
-	// theme save waits briefly for the report on the file it wrote and prints it; theme check
+	// theme save waits briefly for the report on the file it wrote and prints it; theme list <id>
 	// prints the latest. In memory, the last report per theme id wins. The GUI sends every
 	// report it holds on connect, then each new one, debounced. InvalidArgument for a bad id,
 	// version, slot name or value.
@@ -188,7 +188,7 @@ type UiServiceHandler interface {
 	// PublishThemeReport records the GUI's contrast report on the user's themes: the daemon
 	// derives no colour, so the GUI resolves each user theme it is sent and reports the pairs
 	// that fall short and the stale pins, keyed by the file's version (UserTheme.version).
-	// theme save waits briefly for the report on the file it wrote and prints it; theme check
+	// theme save waits briefly for the report on the file it wrote and prints it; theme list <id>
 	// prints the latest. In memory, the last report per theme id wins. The GUI sends every
 	// report it holds on connect, then each new one, debounced. InvalidArgument for a bad id,
 	// version, slot name or value.

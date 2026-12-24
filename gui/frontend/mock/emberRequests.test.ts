@@ -24,7 +24,7 @@ function fixture() {
 
 it("joins the fixture to the real user row, both roots and their pieces, with a decision", async () => {
   const { run, world, board } = fixture();
-  await run("ember.enable");
+  await run("settings.set", { key: "ember.enabled", value: "true" });
   const r = board().requests[0];
   expect(r).toMatchObject({ id: RELEASE_ITEM, itemId: RELEASE_ITEM, taskIds: ["t-1a2b3c4d", "t-9c0d1e2f"], decisionIds: [RELEASE_DECISION], followupIds: [] });
   expect(r?.createdAt?.seconds).toBeLessThan(r?.updatedAt?.seconds ?? 0n);
@@ -43,7 +43,7 @@ it("joins the fixture to the real user row, both roots and their pieces, with a 
 it("groups by explicit links and valid delivered user markers and republishes the board", async () => {
   const { world, run, board } = fixture();
   world.ember.reset(true);
-  await run("ember.enable");
+  await run("settings.set", { key: "ember.enabled", value: "true" });
   const orig = world.logs.send(EMBER_THREAD, "Redesign search", []).id ?? "";
   expect(board().requests).toEqual([]);
   const resident = create(UiContextSchema, { origin: CallOrigin.CLI, activeThreadId: EMBER_THREAD });
@@ -78,7 +78,7 @@ it("groups by explicit links and valid delivered user markers and republishes th
 it("recalls the folded conversation without grouping neighbors, and separates old results from current ones", async () => {
   const { world, run, board } = fixture();
   world.ember.reset(true);
-  await run("ember.enable");
+  await run("settings.set", { key: "ember.enabled", value: "true" });
   const first = world.logs.send(EMBER_THREAD, "Plan a violet launch", []).id ?? "";
   await run("ember.request.add", { id: first, title: "Violet rollout" });
   world.logs.script(EMBER_THREAD, (s) => {

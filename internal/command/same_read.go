@@ -87,16 +87,6 @@ func readAs[R any](ctx context.Context, r *Registry, uctx Context, name string, 
 	return out, true, nil
 }
 
-// withRecord is res with the record that readAs gives as its JSON, or as it is without data.
-func withRecord[R any](ctx context.Context, r *Registry, uctx Context, res Result, name string, args map[string]any) (Result, error) {
-	v, ok, err := readAs[R](ctx, r, uctx, name, args)
-	if err != nil || !ok {
-		return res, err
-	}
-	res.JSON = v
-	return res, nil
-}
-
 // withRead is res with the read called name as its JSON (sameRead, with more), or as it is
 // without data.
 func withRead[R any](ctx context.Context, r *Registry, uctx Context, name string, a Args, res Result, more map[string]any) (Result, error) {

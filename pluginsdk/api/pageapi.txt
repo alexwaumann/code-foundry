@@ -152,6 +152,11 @@ ActivityStats.CommitsSource CommitsSource `json:"commitsSource,omitempty"`
 ActivityStats.Error string `json:"error,omitempty"`
 ActivityStats.FetchedAt time.Time `json:"fetchedAt,omitzero"`
 ActivityStats.Months []MonthActivity `json:"months"`
+type AppDaemon struct
+AppDaemon.Home string `json:"home"`
+AppDaemon.PID int `json:"pid"`
+AppDaemon.Socket string `json:"socket"`
+AppDaemon.StartedAt time.Time `json:"startedAt,omitzero"`
 type AppIcon struct
 AppIcon.Contents []byte `json:"contents"`
 AppIcon.MIME string `json:"mime"`
@@ -172,6 +177,25 @@ AppRequest.DenyLabel string `json:"denyLabel"`
 AppRequest.InThread bool `json:"inThread,omitempty"`
 AppRequest.Note string `json:"note,omitempty"`
 AppRequest.Summary string `json:"summary"`
+type AppStatus struct
+AppStatus.Commit string `json:"commit,omitempty"`
+AppStatus.Daemon AppDaemon `json:"daemon"`
+AppStatus.GoVersion string `json:"goVersion,omitempty"`
+AppStatus.SourceRef string `json:"sourceRef,omitempty"`
+AppStatus.SourceURL string `json:"sourceUrl"`
+AppStatus.Update UpdateStatus `json:"update"`
+AppStatus.Version string `json:"version"`
+AppStatus.WelcomePage string `json:"welcomePage"`
+AppStatus.Window AppWindow `json:"window"`
+type AppWindow struct
+AppWindow.Attended bool `json:"attended"`
+AppWindow.State AppWindowState `json:"state"`
+AppWindow.Windows int `json:"windows"`
+type AppWindowState string
+AppWindowState has "none"
+AppWindowState has "background"
+AppWindowState has "foreground"
+func (AppWindowState) Values() []string
 type Artifact struct
 Artifact.CreatedAt time.Time `json:"createdAt,omitzero"`
 Artifact.Current int32 `json:"current,omitempty"`
@@ -436,13 +460,6 @@ ComposerStageArgs.Thread string `json:"thread,omitempty"`
 type ComposerStaged struct
 ComposerStaged.Staged bool `json:"staged"`
 ComposerStaged.ThreadID string `json:"threadId"`
-type DaemonVersion struct
-DaemonVersion.Commit string `json:"commit,omitempty"`
-DaemonVersion.GoVersion string `json:"goVersion"`
-DaemonVersion.SourceRef string `json:"sourceRef,omitempty"`
-DaemonVersion.SourceURL string `json:"sourceUrl"`
-DaemonVersion.Version string `json:"version"`
-DaemonVersion.WelcomePage string `json:"welcomePage"`
 type DefaultBranchStatus struct
 DefaultBranchStatus.Branch string `json:"branch"`
 DefaultBranchStatus.Checks *CheckRollup `json:"checks,omitempty"`
@@ -480,6 +497,12 @@ DictationSummary.MicDenied bool `json:"micDenied"`
 DictationSummary.Model DictationModel `json:"model"`
 DictationSummary.Session *DictationOpenSession `json:"session,omitempty"`
 DictationSummary.State DictationState `json:"state"`
+type DictationTerm struct
+DictationTerm.Learned bool `json:"learned,omitempty"`
+DictationTerm.Misheard []string `json:"misheard"`
+DictationTerm.Term string `json:"term"`
+type DictationVocabulary struct
+DictationVocabulary.Items []DictationTerm `json:"items"`
 type DiffPart struct
 DiffPart embeds FileContents
 DiffPart.BaseSHA string `json:"baseSha"`
@@ -1291,8 +1314,6 @@ NotificationActionKind has "start"
 NotificationActionKind has "open"
 NotificationActionKind has "other"
 func (NotificationActionKind) Values() []string
-type NotificationArgs struct
-NotificationArgs.ID string `json:"id"`
 type NotificationLevel string
 NotificationLevel has "info"
 NotificationLevel has "warning"
@@ -1301,6 +1322,7 @@ func (NotificationLevel) Values() []string
 type NotificationListArgs struct
 NotificationListArgs.After string `json:"after,omitempty"`
 NotificationListArgs.Closed int32 `json:"closed,omitempty" min:"0"`
+NotificationListArgs.Notification string `json:"notification,omitempty"`
 type NotificationState string
 NotificationState has "shown"
 NotificationState has "snoozed"
@@ -2121,6 +2143,10 @@ SentPrompt.Text string `json:"text"`
 SentPrompt.ThreadID string `json:"threadId"`
 SentPrompt.ThreadName string `json:"threadName,omitempty"`
 SentPrompt.Truncated bool `json:"truncated,omitempty"`
+type Setting struct
+Setting embeds SettingField
+Setting.Set bool `json:"set,omitempty"`
+Setting.Value SettingData `json:"value,omitempty"`
 type SettingData json.RawMessage
 func (SettingData) MarshalJSON() ([]byte, error)
 func (*SettingData) UnmarshalJSON(data []byte) error
@@ -2163,10 +2189,6 @@ SettingPage.Description string `json:"description,omitempty"`
 SettingPage.ID string `json:"id"`
 SettingPage.Sections []SettingSection `json:"sections"`
 SettingPage.Title string `json:"title"`
-type SettingSchema struct
-SettingSchema.Fields []SettingField `json:"fields"`
-SettingSchema.Groups []SettingGroup `json:"groups"`
-SettingSchema.Pages []SettingPage `json:"pages"`
 type SettingSection struct
 SettingSection.Description string `json:"description,omitempty"`
 SettingSection.ID string `json:"id"`
@@ -2180,21 +2202,16 @@ SettingType has "path"
 SettingType has "keybinding"
 SettingType has "list"
 func (SettingType) Values() []string
-type SettingValue struct
-SettingValue.Hidden bool `json:"hidden,omitempty"`
-SettingValue.Key string `json:"key"`
-SettingValue.Set bool `json:"set,omitempty"`
-SettingValue.Value SettingData `json:"value,omitempty"`
-type SettingValues struct
-SettingValues.Items []SettingValue `json:"items"`
+type Settings struct
+Settings.Groups []SettingGroup `json:"groups"`
+Settings.Issues []SettingIssue `json:"issues"`
+Settings.Items []Setting `json:"items"`
+Settings.LoadError string `json:"loadError,omitempty"`
+Settings.Pages []SettingPage `json:"pages"`
+Settings.Path string `json:"path"`
+Settings.RestartPending []string `json:"restartPending"`
 type SettingsArgs struct
 SettingsArgs.Keys []string `json:"keys,omitempty"`
-type SettingsFileState struct
-SettingsFileState.Issues []SettingIssue `json:"issues"`
-SettingsFileState.LoadError string `json:"loadError,omitempty"`
-SettingsFileState.Path string `json:"path"`
-SettingsFileState.RestartPending []string `json:"restartPending"`
-SettingsFileState.Revision int `json:"revision"`
 type SkillEntry struct
 SkillEntry.By string `json:"by,omitempty"`
 SkillEntry.DeclaredVersion string `json:"declaredVersion,omitempty"`
@@ -2370,6 +2387,7 @@ TextRange.End int `json:"end"`
 TextRange.Start int `json:"start"`
 type Theme struct
 Theme.Base ThemeBase `json:"base"`
+Theme.Contrast *ThemeContrast `json:"contrast,omitempty"`
 Theme.CreatedBy string `json:"createdByThreadId,omitempty"`
 Theme.From string `json:"from,omitempty"`
 Theme.History []string `json:"history"`
@@ -2383,8 +2401,6 @@ Theme.Selected bool `json:"selected,omitempty"`
 Theme.Source string `json:"source,omitempty"`
 Theme.User bool `json:"user,omitempty"`
 Theme.Version string `json:"version"`
-type ThemeArgs struct
-ThemeArgs.ID string `json:"id"`
 type ThemeBase struct
 ThemeBase.Accent string `json:"accent"`
 ThemeBase.Canvas string `json:"canvas"`
@@ -2399,10 +2415,8 @@ ThemeBase.Text string `json:"text"`
 ThemeBase.Warning string `json:"warning"`
 type ThemeContrast struct
 ThemeContrast.Checked bool `json:"checked"`
-ThemeContrast.ID string `json:"id"`
 ThemeContrast.Issues []ThemeContrastGap `json:"issues"`
 ThemeContrast.Stale []ThemeStaleSlot `json:"stale"`
-ThemeContrast.Version string `json:"version"`
 type ThemeContrastGap struct
 ThemeContrastGap.Against string `json:"against"`
 ThemeContrastGap.Label string `json:"label"`
@@ -2412,6 +2426,8 @@ ThemeContrastGap.Slot string `json:"slot"`
 type ThemeFileIssue struct
 ThemeFileIssue.File string `json:"file"`
 ThemeFileIssue.Message string `json:"message"`
+type ThemeListArgs struct
+ThemeListArgs.Theme string `json:"theme,omitempty"`
 type ThemePreference string
 ThemePreference has "system"
 ThemePreference has "dark"
@@ -3150,6 +3166,7 @@ var ActionList = watch[ActionListArgs, ActionListResult]("action.list", AnyPage)
 var ActionRunGet = watch[ActionRunTarget, ActionRun]("action.run.get", AnyPage)
 var ActionRunOutput = watch[ActionRunOutputArgs, ActionRunText]("action.run.output", AnyPage)
 var ActionRuns = watch[ActionListArgs, ActionRunsResult]("action.runs", AnyPage)
+var AppStatusRead = watch[None, AppStatus]("app.status", AnyPage)
 var ArtifactDelete = action[ArtifactDeleteArgs, *ArtifactDeleted]("artifact.delete", AnyPage)
 var ArtifactEdit = action[ArtifactEditArgs, *Artifact]("artifact.edit", AnyPage)
 var ArtifactList = watch[ArtifactListArgs, ArtifactListResult]("artifact.list", AnyPage)
@@ -3161,8 +3178,8 @@ var CheckoutSkills = read[CheckoutSkillsArgs, CheckoutSkillList]("checkout.skill
 var CompanionStatus = read[CompanionArgs, CompanionState]("companion.status", InstalledPlugin)
 var ComposerStage = action[ComposerStageArgs, *ComposerStaged]("composer.stage", AnyPage)
 var DaemonCapabilities = watch[None, Capabilities]("daemon.capabilities", AnyPage)
-var DaemonVersionRead = read[None, DaemonVersion]("daemon.version", AnyPage)
 var DictationStatus = watch[None, DictationSummary]("dictation.status", AnyPage)
+var DictationVocabularyList = watch[None, DictationVocabulary]("dictation.vocabulary.list", AnyPage)
 var DiffShow = navigation[DiffShowArgs, NavigationResult]("diff.show", AnyPage)
 var EditorIcon = read[EditorIconArgs, AppIcon]("editor.icon", AnyPage)
 var EditorList = read[EditorListArgs, EditorListResult]("editor.list", AnyPage)
@@ -3201,7 +3218,6 @@ var GitWorktrees = watch[GitWorktreesArgs, ProjectWorktrees]("git.worktrees", An
 var MatchFiles = read[FileMatchArgs, FileMatches]("file.match", AnyPage)
 var MatchText = read[FileMatchTextArgs, TextMatches]("file.match.text", AnyPage)
 var MemoryList = watch[None, AppMemory]("memory.list", AnyPage)
-var NotificationGet = watch[NotificationArgs, Notification]("notification.get", AnyPage)
 var NotificationList = watch[NotificationListArgs, Notifications]("notification.list", AnyPage)
 var PRAutoMerge = action[PRAutoMergeArgs, None]("pr.auto-merge", AnyPage)
 var PRCheckbox = action[PRCheckboxArgs, None]("pr.checkbox", AnyPage)
@@ -3238,9 +3254,7 @@ var RepoGet = read[RepoArgs, GitHubRepository]("repo.get", AnyPage)
 var RepoSearch = read[RepoSearchArgs, GitHubRepositories]("repo.search", AnyPage)
 var RequestList = watch[RequestListArgs, RequestListResult]("request.list", AnyPage)
 var SearchList = watch[SearchListArgs, SearchHistory]("search.list", AnyPage)
-var SettingsFile = watch[None, SettingsFileState]("settings.file", AnyPage)
-var SettingsGet = watch[SettingsArgs, SettingValues]("settings.get", AnyPage)
-var SettingsSchema = watch[SettingsArgs, SettingSchema]("settings.schema", AnyPage)
+var SettingsGet = watch[SettingsArgs, Settings]("settings.get", AnyPage)
 var SkillInstalled = watch[None, InstalledSkills]("skill.installed", AnyPage)
 var SkillRegistries = watch[None, MarketplaceList]("skill.registries", AnyPage)
 var SkillSearch = watch[SkillSearchArgs, SkillSearchResult]("skill.search", AnyPage)
@@ -3250,9 +3264,7 @@ var TerminalList = watch[TerminalListArgs, TerminalListResult]("terminal.list", 
 var TerminalNew = action[TerminalNewArgs, *Terminal]("terminal.new", AnyPage)
 var TerminalOpen = navigation[TerminalOpenArgs, NavigationResult]("terminal.open", AnyPage)
 var TerminalText = watch[TerminalTextArgs, TerminalRows]("terminal.text", AnyPage)
-var ThemeCheck = watch[ThemeArgs, ThemeContrast]("theme.check", AnyPage)
-var ThemeGet = watch[ThemeArgs, Theme]("theme.get", AnyPage)
-var ThemeList = watch[None, Themes]("theme.list", AnyPage)
+var ThemeList = watch[ThemeListArgs, Themes]("theme.list", AnyPage)
 var ThreadAgents = watch[ThreadIDArgs, ThreadAgentList]("thread.agents", AnyPage)
 var ThreadArchive = action[ThreadArchiveArgs, *ThreadBatch]("thread.archive", LinkedThread)
 var ThreadArtifactLink = action[ThreadArtifactLinkArgs, *ThreadArtifactLinked]("thread.artifact.link", AnyPage)
@@ -3278,7 +3290,6 @@ var ThreadSubscriptions = watch[ThreadSubscriptionsArgs, ThreadSubscriptionList]
 var ThreadTranscript = watch[TranscriptArgs, TranscriptPage]("thread.transcript", AnyPage)
 var ThreadUsage = watch[ThreadUsageArgs, UsageReport]("thread.usage", AnyPage)
 var URLOpen = action[URLOpenArgs, None]("url.open", AnyPage)
-var UpdateGet = watch[None, UpdateStatus]("update.get", AnyPage)
 var WorkspaceGet = watch[WorkspaceGetArgs, WorkspaceSummary]("workspace.get", AnyPage)
 var WorkspaceList = watch[None, WorkspaceListResult]("workspace.list", AnyPage)
 

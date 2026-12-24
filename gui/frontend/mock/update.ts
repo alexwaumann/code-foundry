@@ -5,8 +5,8 @@
  * (the version installed and the one staged) instead of the app directory. A check
  * publishes checking first, then its answer; a newer release downloads at once; an
  * automatic download that fails goes back to Available until MAX_AUTO_ATTEMPTS, then
- * Failed; a newer release while Downloaded replaces it in the background. app.restart and
- * daemon.restart come back as a new daemon started from the install on disk.
+ * Failed; a newer release while Downloaded replaces it in the background. app.restart comes
+ * back as a new daemon started from the install on disk.
  *
  * Initial state: v0.1.0, up to date, latest release v0.1.0. POST
  * /__mock/update/latest?version=v0.2.0 publishes a newer release for the next check.
@@ -18,7 +18,8 @@ import { asDaemonDeclares, verb, type CommandEntry } from "./command";
 import { daemonCommand } from "./gen";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { CommandError, wrapError } from "./errors";
-import { MOCK_BUILD } from "./daemonCommands";
+import { PRESENCE_WORDS } from "./capabilities";
+import { goSeconds, MOCK_BUILD } from "./daemonCommands";
 import { goJSON } from "./goJson";
 import type { World } from "./world";
 
@@ -94,6 +95,13 @@ function costText(c: RestartCost): string {
 function restartConfirm(what: string, c: RestartCost): string {
   if (c.threads === 0) return `${what}? Threads keep their history; a message starts each again.`;
   return `${costText(c)} will be cut off. ${what} anyway?`;
+}
+
+/** The daemon's stopConfirm: daemon.stop's question, naming what the stop cuts off. */
+function stopConfirm(c: RestartCost): string {
+  const after = " It stays off until `code-foundry daemon start`, or Start in the app, starts it.";
+  if (c.threads === 0) return `Stop the daemon? Threads keep their history.${after}`;
+  return `${costText(c)} will be cut off. Stop the daemon anyway?${after}`;
 }
 
 /** The daemon's cutOff: " (cuts off 1 thread working or waiting on you)" for a restart's result, "" for none. */
@@ -458,13 +466,6 @@ export class MockUpdater {
     this.emit();
   }
 
-  /** daemon.restart. */
-  restart(): string {
-    const n = this.restartCost();
-    setTimeout(this.restartDaemon, 0);
-    return `restarting the daemon${cutOff(n)}; the next client starts the installed version`;
-  }
-
   /** app.restart: installs a download first (a failed install restarts nothing), announces the restart, then restarts. */
   restartApp(): { message: string; json: string } {
     const target = this.downloadedTarget();
@@ -482,7 +483,7 @@ export class MockUpdater {
     // The daemon's Restart follows the reply.
     setTimeout(this.restartDaemon, 0);
     let msg = `restarting Code Foundry${cutOff(n)}; the app relaunches once the daemon has stopped`;
-    if (notified === 0) msg = `restarting the daemon${cutOff(n)}; no app window is connected (open it with \`code-foundry gui\`)`;
+    if (notified === 0) msg = `restarting the daemon${cutOff(n)}; no app window is connected (open it with \`code-foundry app open\`)`;
     if (target) msg = `installed ${target}; ${msg}`;
     return { message: msg, json: goJSON({ threadsInterrupted: n.threads, windows: notified, ...(target ? { installed: target } : {}) }) };
   }
@@ -530,45 +531,62 @@ export class MockUpdater {
   }
 
   commands(world: World): CommandEntry[] {
-    // The updater's status as the read update.get has it, read after the command's change.
-    const statusJson = async () => JSON.stringify(await world.operationResult("update.get"));
+    // The updater's status as the read app.status has it, read after the command's change.
+    const statusJson = async () => JSON.stringify(((await world.operationResult("app.status")) as { update: unknown }).update);
     const restartLabel = () => (this.downloadedTarget() ? "Install and restart" : "");
     return [
-      verb("app.version", {
+      verb("app.status", {
         run: async () => {
-          const s = this.status;
-          const summary = this.summary();
+          const st = (await world.operationResult("app.status")) as { daemon: { pid: number; home: string }; window: { state: keyof typeof PRESENCE_WORDS; attended: boolean; windows: number } };
+          const w = st.window;
+          const what = w.attended ? "the user is looking at the app" : PRESENCE_WORDS[w.state];
+          const up = Math.round((Date.now() - world.startedAt) / 1000);
+          const version = `Code Foundry ${this.status.currentVersion}${MOCK_BUILD.commit ? ` (${MOCK_BUILD.commit.slice(0, 12)})` : ""}`;
           return {
-            message: `Code Foundry ${s.currentVersion}; ${summary}${this.channelSuffix()}`,
-            resultJson: goJSON({ version: s.currentVersion, ...(MOCK_BUILD.commit ? { commit: MOCK_BUILD.commit } : {}), summary, update: await world.operationResult("update.get") }),
+            message:
+              `${version} ${MOCK_BUILD.goVersion}; ${this.summary()}${this.channelSuffix()}\n` +
+              `daemon: pid ${String(st.daemon.pid)}, up ${goSeconds(up)}, home ${st.daemon.home}\n` +
+              `window: ${w.attended ? `${w.state}+attended` : w.state} (${what}), ${String(w.windows)} open`,
+            resultJson: JSON.stringify(st),
           };
         },
       }),
-      verb("app.update.check", {
-        run: async () => {
-          const s = this.check();
-          let msg = this.summary();
-          if (s.state === UpdateState.IDLE) {
-            msg = `Code Foundry ${s.currentVersion} is up to date`;
-            const note = this.olderStable();
-            if (note) msg += `; ${note}`;
-          }
-          return { message: msg + this.channelSuffix(), resultJson: await statusJson() };
-        },
+      verb("app.open", {
+        // The daemon starts the app next to its own executable; the mock's window is the page itself.
+        run: () => Promise.resolve({ message: `opened ${APP_BINARY}`, resultJson: "" }),
       }),
       {
-        ...verb("app.update", { when: () => this.installable(), run: async () => {
-          const st = this.download();
-          return { message: `downloading ${st.targetVersion}`, resultJson: await statusJson() };
-        } }),
+        ...verb("app.update", {
+          run: async () => {
+            // An update that was found and not downloaded, or whose download failed, is downloaded at once.
+            let s = this.installable() ? this.status : this.check();
+            let msg = this.summary();
+            if (this.installable()) {
+              s = this.download();
+              msg = `downloading ${s.targetVersion}`;
+            } else if (s.state === UpdateState.IDLE) {
+              msg = `Code Foundry ${s.currentVersion} is up to date`;
+              const note = this.olderStable();
+              if (note) msg += `; ${note}`;
+            }
+            return { message: msg + this.channelSuffix(), resultJson: await statusJson() };
+          },
+        }),
         // DynamicTitle: "Download vX" while one is installable.
         cmd: asDaemonDeclares({ name: "app.update", title: this.installable() ? `Download ${this.status.targetVersion}` : (daemonCommand("app.update")?.title ?? ""), category: "", description: "", keybindings: [], args: [] }),
       },
-      verb("app.relaunch", {
-        run: () => (this.relaunch() === 0 ? "no app window is connected; open it with `code-foundry gui`" : "relaunching the app"),
-      }),
       {
-        ...verb("app.restart", { run: () => Promise.resolve(this.restartApp()).then((r) => ({ message: r.message, resultJson: r.json })) }),
+        ...verb("app.restart", {
+          run: (_ctx, a) => {
+            if (a.window === "true") {
+              const n = this.relaunch();
+              if (n === 0) return Promise.resolve({ message: "no app window is connected; open it with `code-foundry app open`", resultJson: goJSON({ threadsInterrupted: 0, windows: 0 }) });
+              return Promise.resolve({ message: "relaunching the app", resultJson: goJSON({ threadsInterrupted: 0, windows: n }) });
+            }
+            const r = this.restartApp();
+            return Promise.resolve({ message: r.message, resultJson: r.json });
+          },
+        }),
         cmd: asDaemonDeclares({
           name: "app.restart",
           title: this.downloadedTarget() ? `Install ${this.downloadedTarget()} and Restart` : (daemonCommand("app.restart")?.title ?? ""),
@@ -576,20 +594,26 @@ export class MockUpdater {
           description: "",
           keybindings: [],
           args: [],
+          // The window alone cuts nothing off.
+          confirmIf: (_ctx, a) => a.window !== "true",
           confirm: () => restartConfirm(this.downloadedTarget() ? `Install ${this.downloadedTarget()} and restart Code Foundry` : "Restart Code Foundry", this.restartCost()),
           confirmLabel: restartLabel,
         }),
       },
-      verb("daemon.restart", {
-        confirm: () => restartConfirm("Restart the daemon", this.restartCost()),
+      verb("daemon.stop", {
+        confirm: () => stopConfirm(this.restartCost()),
         run: () => {
           const n = this.restartCost();
-          return Promise.resolve({ message: this.restart(), resultJson: goJSON({ threadsInterrupted: n.threads }) });
+          // The mock stays up: it has no process to stop, and no window could start it again.
+          return Promise.resolve({ message: `stopping the daemon${cutOff(n)}; it stays off until \`code-foundry daemon start\` starts it`, resultJson: goJSON({ threadsInterrupted: n.threads }) });
         },
       }),
     ];
   }
 }
+
+/** The app's binary the daemon opens (appwindow.Start): beside its own. */
+const APP_BINARY = "/Applications/Code Foundry/code-foundry-gui";
 
 const SEMVER = /^v?(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\+([0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*))?$/;
 

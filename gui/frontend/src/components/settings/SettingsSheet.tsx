@@ -31,8 +31,8 @@ function onSheetEscape(e: KeyboardEvent, body: SheetBody): void {
 }
 
 /**
- * The settings sheet: Settings (view.settings, cmd+,) and the Themes page (theme.pick,
- * theme.edit, Settings → Appearance's Choose…) in one modal over the window, at
+ * The settings sheet: Settings (settings.open, cmd+,) and the Themes page (theme.open,
+ * Settings → Appearance's Choose…) in one modal over the window, at
  * DialogContent's "sheet" size. stores/views.ts stays the source of truth: the sheet is
  * open while settingsOpen or themesOpen is, and shows the one that is. Going from Settings
  * to Themes and back swaps the body inside the open sheet.

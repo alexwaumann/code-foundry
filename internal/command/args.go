@@ -98,7 +98,9 @@ type ArgSpec struct {
 	// Repeatable lets the CLI take the flag more than once; it sends the values joined
 	// by newlines (thread.subscribe's --arg k=v). String and path args only; a path's
 	// values each resolve as one would. A positional one takes every bare word too: a
-	// path, or an id list (thread.unsubscribe's subscription ids).
+	// path, or an id list (thread.unsubscribe's subscription ids). Positional strings that
+	// are all repeatable, the last ones, take the words in turn: `settings set a 1 b 2`
+	// gives key "a\nb" and value "1\n2".
 	Repeatable bool
 	// Rest makes the last positional arg take every bare word left on the CLI, joined
 	// by spaces: `memory add always open PRs as drafts` needs no quotes. String
@@ -168,8 +170,8 @@ func (s ArgSpec) validate() error {
 		return errors.New("only a string arg can be an id, of a known kind")
 	case s.IDList && (s.ID == NoID || s.Context != NoContext):
 		return errors.New("an id list needs an id kind and no context")
-	case s.Repeatable && ((s.Type != String && s.Type != Path) || s.Context != NoContext || (s.Positional && s.Type != Path && !s.IDList)):
-		return errors.New("only a string flag, a path arg or an id list without a context can be repeated")
+	case s.Repeatable && ((s.Type != String && s.Type != Path) || s.Context != NoContext || (s.Positional && s.ID != NoID && !s.IDList)):
+		return errors.New("only a string, a path or an id list without a context can be repeated")
 	case s.Rest && (s.Type != String || !s.Positional):
 		return errors.New("only a string positional arg can take the rest of the words")
 	}

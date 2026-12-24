@@ -19,12 +19,12 @@ function cmd(name: string, title: string, category: string, keybindings: string[
 
 // The ranking cases of src/palette/rank.test.ts, in the category order the palette used to list.
 const COMMANDS = [
-  cmd("app.relaunch", "Relaunch App", "App"),
+  { ...cmd("app.restart", "Relaunch App", "App"), call: "app.restart --window", given: { window: "true" } },
   cmd("app.echo_path", "Echo Path", "App"),
   cmd("pr.get", "Refresh Pull Request", "Pull Request"),
   cmd("thread.new", "New Thread", "Thread", ["cmd+n"]),
   cmd("help.open", "Keyboard Shortcuts and Help", "View", ["cmd+/"]),
-  cmd("view.settings", "Settings", "View", ["cmd+,"]),
+  cmd("settings.open", "Settings", "View", ["cmd+,"]),
   cmd("pane.fullscreen", "Full Screen Pane", "View"),
   cmd("pane.close", "Close Pane", "View"),
   { ...cmd("tab.move", "Split Pane", "View", ["cmd+\\"]), call: "tab.move --edge right", given: { edge: "right" } },
@@ -67,7 +67,7 @@ describe("the command palette's ranking (palette-rank.spec.ts)", () => {
   it.each([
     ["help", "help.open"],
     ["split", "tab.move --edge right"],
-    ["settings", "view.settings"],
+    ["settings", "settings.open"],
   ])("%s: %s first and highlighted, in one Results group", async (query, want) => {
     await openPalette();
     typeQuery(query);
@@ -90,7 +90,7 @@ describe("the command palette's ranking (palette-rank.spec.ts)", () => {
     await settle();
     expect(useUiStore.getState().palette.open).toBe(false);
     expect(useViewsStore.getState().helpOpen).toBe(true);
-    expect(invocationsOf("app.relaunch")).toEqual([]);
+    expect(invocationsOf("app.restart")).toEqual([]);
   });
 
   it("the empty query keeps the category groups", async () => {

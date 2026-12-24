@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { Info } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tip } from "@/components/ui/tooltip";
+import { daemonStopped } from "@/api/stream";
+import { StartDaemonButton } from "@/components/status/StartDaemonButton";
 import { runCommand } from "@/stores/commands";
 import { useHealthStore } from "@/stores/health";
 import { useLayoutStore } from "@/stores/layout";
@@ -14,11 +16,12 @@ export const LAYOUT_OVERDUE_MS = 5000;
  * daemon has not sent a layout in a while. One that is starting or away is waited for. One that
  * answers and still sends none is most likely older than this window: a version that is too old
  * gets the update dialog over this (lib/update.ts daemonTooOld), but one built locally says "dev",
- * which is never too old, so the notice offers the restart itself. Drawn as one pane, like the
- * empty space.
+ * which is never too old, so the notice offers the restart itself. One stopped with daemon.stop
+ * stays off until the notice's Start. Drawn as one pane, like the empty space.
  */
 export function ShellNotice() {
   const answers = useHealthStore((s) => s.status === "ok");
+  const stopped = useHealthStore((s) => s.status === "error" && daemonStopped(s.error));
   const [overdue, setOverdue] = useState(false);
   useEffect(() => {
     if (!answers) return;
@@ -32,8 +35,21 @@ export function ShellNotice() {
   }, [answers]);
   return (
     <main className="absolute inset-0 flex min-h-0 min-w-0 items-center justify-center overflow-hidden rounded-pane border border-cf-divider bg-cf-surface p-6 shadow-xs" data-testid="shell-notice" data-notice="no-layout">
-      {overdue ? <NoLayout /> : <p className="text-body text-cf-text-muted">Waiting for the daemon to send this window&apos;s layout…</p>}
+      {stopped ? <Stopped /> : overdue ? <NoLayout /> : <p className="text-body text-cf-text-muted">Waiting for the daemon to send this window&apos;s layout…</p>}
     </main>
+  );
+}
+
+/** The daemon was stopped with daemon.stop, which nothing undoes by itself: Start it. */
+function Stopped() {
+  return (
+    <div className="flex max-w-md flex-col gap-3" data-testid="shell-daemon-stopped">
+      <h2 className="text-heading text-cf-text">The daemon is stopped</h2>
+      <p className="text-body text-cf-text-muted">It was stopped on purpose, so the app does not start it again by itself.</p>
+      <div className="flex gap-2">
+        <StartDaemonButton />
+      </div>
+    </div>
   );
 }
 

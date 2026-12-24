@@ -7,16 +7,14 @@ import (
 	"reflect"
 	"strings"
 
-	"connectrpc.com/connect"
-
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // dictation.*: voice dictation into the composers. The GUI's mic runs dictation.toggle
 // in the focused composer (it has no default chord: the hold key starts dictation, and
-// a user may still bind one); the rest are for the CLI and the settings page's model
-// row.
+// a user may still bind one); the model and the vocabulary are for everybody, and the
+// rest is the window's.
 
 // ViewDictationToggle is the ShowView name of dictation.toggle: an action on the window's
 // focused composer, like ViewComposerHistory. The GUI presents the command itself in the
@@ -24,13 +22,13 @@ import (
 // focused composer ignores it.
 const ViewDictationToggle = "dictation.toggle"
 
-// ViewDictationHold is the ShowView name of dictation.hold: the hold key, routed to a
-// composer. Its "phase" param is one of the DictationHold* phases. The window starts
+// ViewDictationHold is the ShowView name of dictation.hold-key --phase: the hold key, routed
+// to a composer. Its "phase" param is one of the DictationHold* phases. The window starts
 // and stops its own session with them, so the composer's session has one state
 // machine, the one the mic already uses.
-const ViewDictationHold = "dictation.hold"
+const ViewDictationHold = "dictation.hold-key"
 
-// The phases of dictation.hold: the key went down, it came up after a counted hold, or
+// The phases of dictation.hold-key: the key went down, it came up after a counted hold, or
 // the hold was discarded (too short, or a shortcut).
 const (
 	DictationHoldPress   = "press"
@@ -51,11 +49,11 @@ const (
 	DictationRecentOpen = "dictation.recent.open"
 )
 
-// DictationHoldPause and DictationHoldResume are such commands too: the host has the
-// key.
+// DictationHoldPause and DictationHoldResume are the ShowView names of dictation.hold-key
+// --paused: like those, only the GUI host acts on them, as it has the key.
 const (
-	DictationHoldPause  = "dictation.hold.pause"
-	DictationHoldResume = "dictation.hold.resume"
+	DictationHoldPause  = "dictation.hold-key.pause"
+	DictationHoldResume = "dictation.hold-key.resume"
 )
 
 // DictationBackend is what the dictation.* commands need of internal/api's Dictation.
@@ -63,8 +61,6 @@ type DictationBackend interface {
 	Download(context.Context) (*v1.DictationSnapshot, error)
 	CancelDownload(context.Context) (*v1.DictationSnapshot, error)
 	RemoveModel(context.Context) (*v1.DictationSnapshot, error)
-	Start(context.Context, *connect.Request[v1.StartDictationRequest]) (*connect.Response[v1.StartDictationResponse], error)
-	Stop(context.Context, *connect.Request[v1.StopDictationRequest]) (*connect.Response[v1.StopDictationResponse], error)
 	AddTerm(ctx context.Context, term *v1.DictationTerm) error
 	EditTerm(ctx context.Context, spelling string, term *v1.DictationTerm, keepMisheard bool) error
 	RemoveTerm(ctx context.Context, spelling string) error
@@ -94,10 +90,10 @@ func DictationSummary(s *v1.DictationSnapshot) string {
 	case v1.DictationState_DICTATION_STATE_DISABLED:
 		out = "off"
 		if !m.GetDownloaded() {
-			out += "; the model is not downloaded (dictation.download)"
+			out += "; the model is not downloaded (dictation.model.download)"
 		}
 	case v1.DictationState_DICTATION_STATE_NO_MODEL:
-		out = "on, but the model is not downloaded (dictation.download)"
+		out = "on, but the model is not downloaded (dictation.model.download)"
 	case v1.DictationState_DICTATION_STATE_DOWNLOADING:
 		d := m.GetDownload()
 		out = fmt.Sprintf("downloading the model: %s of %s", megabytes(d.GetReceivedBytes()), megabytes(d.GetTotalBytes()))
@@ -131,9 +127,9 @@ func DictationSummary(s *v1.DictationSnapshot) string {
 
 func megabytes(n int64) string { return fmt.Sprintf("%d MB", n/1_000_000) }
 
-// RegisterDictation registers dictation.toggle, dictation.hold, dictation.hold.pause, dictation.hold.resume, dictation.allow,
-// dictation.paste-last, dictation.recent.open, dictation.start, dictation.stop, dictation.download, dictation.download.cancel,
-// dictation.remove, dictation.status and dictation.vocabulary.*.
+// RegisterDictation registers dictation.status, dictation.model.download, dictation.model.remove and
+// dictation.vocabulary.*, and the window's dictation.toggle, dictation.hold-key, dictation.allow,
+// dictation.paste-last and dictation.recent.open.
 func RegisterDictation(r *Registry, d DictationDeps) error {
 	status := func() *v1.DictationSnapshot {
 		if d.Status == nil {
@@ -143,7 +139,7 @@ func RegisterDictation(r *Registry, d DictationDeps) error {
 	}
 	// The mic works once dictation is on and the model is there.
 	usable := func(Context) bool { s := status(); return s.GetEnabled() && s.GetModel().GetDownloaded() }
-	state := func() v1.DictationState { return status().GetState() }
+	downloading := func() bool { return status().GetState() == v1.DictationState_DICTATION_STATE_DOWNLOADING }
 	enabled := func(Context) bool { return status().GetEnabled() }
 	// forHost is a command that only the GUI host can carry out.
 	forHost := func(name string) func(context.Context, Context, Args) (Result, error) {
@@ -171,13 +167,14 @@ func RegisterDictation(r *Registry, d DictationDeps) error {
 			case s.GetAccessibility() == nil:
 				return "the app is not open"
 			case !s.GetAccessibility().GetGranted():
-				return "macOS does not let the app hear the hold key (dictation.allow)"
+				return "macOS does not let the app hear the hold key (Settings → Dictation → Allow)"
 			}
 			return otherwise
 		}
 	}
 	return r.RegisterAll(needs(d.Dictation, append(vocabularyCommands(r, d, status),
 		Command{
+			Internal:    ForWindow,
 			Name:        "dictation.toggle",
 			JSON:        emitJSON,
 			Title:       "Dictate",
@@ -188,7 +185,7 @@ func RegisterDictation(r *Registry, d DictationDeps) error {
 				if !status().GetEnabled() {
 					return "dictation is off (Settings → Dictation)"
 				}
-				return "the dictation model is not downloaded (dictation.download)"
+				return "the dictation model is not downloaded (dictation.model.download)"
 			},
 			Run: func(_ context.Context, uctx Context, _ Args) (Result, error) {
 				if d.Emitter == nil {
@@ -197,54 +194,55 @@ func RegisterDictation(r *Registry, d DictationDeps) error {
 				return EmitTo(d.Emitter, showViewIntent(ViewDictationToggle, nil)).CLIResult(uctx), nil
 			},
 		},
+		// The window's alone, as the menu bar item is the user's: nobody else has the user's keys to
+		// switch off, or to press.
 		Command{
 			Internal:     ForWindow,
-			Name:         "dictation.hold",
+			Name:         "dictation.hold-key",
 			JSON:         emitJSON,
 			NoPalette:    true,
 			NoKeybinding: true,
-			Title:        "Hold to Dictate",
-			Description: "The hold key pressed or let go, for the composer dictation.toggle would pick. The GUI host runs this when the key goes down with " +
-				"Code Foundry in front; the window opens and ends the session.",
+			Title:        "Dictation Hold Key",
+			Description: "The hold key: with phase, pressed or let go, for the composer dictation.toggle would pick (the GUI host runs it when the key " +
+				"goes down with Code Foundry in front; the window opens and ends the session). With paused, it does nothing until it is resumed, " +
+				"or until the app quits: a hands-free dictation ends and its text lands; Dictate and the menu bar item still start one.",
 			Category: dictationCategory,
 			Args: []ArgSpec{
-				{Name: "phase", Type: Enum, Enum: []string{DictationHoldPress, DictationHoldRelease, DictationHoldDiscard}, Default: DictationHoldPress,
+				{Name: "phase", Type: Enum, Enum: []string{DictationHoldPress, DictationHoldRelease, DictationHoldDiscard},
 					Description: "press, release (transcribe the rest) or discard (drop it)"},
+				{Name: "paused", Type: Bool, Description: "Pause the hold key (true) or let it dictate again (false)"},
 			},
-			Run: func(_ context.Context, uctx Context, a Args) (Result, error) {
-				phase := a.String("phase")
-				if d.Emitter == nil {
-					return Result{}, fmt.Errorf("%w: no app windows to dictate in", ErrUnavailable)
+			Rows: []Row{
+				{Args: map[string]string{"paused": "true"}, Title: "Pause Dictation Hold Key", When: holdKey(false)},
+				{Args: map[string]string{"paused": "false"}, Title: "Resume Dictation Hold Key", When: holdKey(true)},
+			},
+			Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
+				switch {
+				case a.Has("phase") == a.Has("paused"):
+					return Result{}, InvalidArg("phase", "give phase or paused")
+				case a.Has("phase"):
+					if d.Emitter == nil {
+						return Result{}, fmt.Errorf("%w: no app windows to dictate in", ErrUnavailable)
+					}
+					return EmitTo(d.Emitter, showViewIntent(ViewDictationHold, map[string]string{"phase": a.String("phase")})).CLIResult(uctx), nil
 				}
-				return EmitTo(d.Emitter, showViewIntent(ViewDictationHold, map[string]string{"phase": phase})).CLIResult(uctx), nil
+				paused := a.Bool("paused")
+				if !holdKey(!paused)(uctx) {
+					why := "the hold key is paused already"
+					if !paused {
+						why = "the hold key is not paused"
+					}
+					return Result{}, fmt.Errorf("%w: %s", ErrUnavailable, noHoldKey(why)(uctx))
+				}
+				view := DictationHoldPause
+				if !paused {
+					view = DictationHoldResume
+				}
+				return forHost(view)(ctx, uctx, a)
 			},
 		},
-		// The window's alone, as the menu bar item is the user's: nobody else has the user's keys to
-		// switch off.
 		Command{
-			Internal: ForWindow,
-			Name:     DictationHoldPause,
-			JSON:     emitJSON,
-			Title:    "Pause Dictation Hold Key",
-			Description: "The hold key does nothing until it is resumed, or until the app quits. A hands-free dictation ends and its text " +
-				"lands; Dictate and the menu bar item still start one.",
-			Category:       dictationCategory,
-			When:           holdKey(false),
-			WhyUnavailable: noHoldKey("the hold key is paused already"),
-			Run:            forHost(DictationHoldPause),
-		},
-		Command{
-			Internal:       ForWindow,
-			Name:           DictationHoldResume,
-			JSON:           emitJSON,
-			Title:          "Resume Dictation Hold Key",
-			Description:    "Let the hold key dictate again after dictation.hold.pause.",
-			Category:       dictationCategory,
-			When:           holdKey(true),
-			WhyUnavailable: noHoldKey("the hold key is not paused"),
-			Run:            forHost(DictationHoldResume),
-		},
-		Command{
+			Internal:    ForWindow,
 			Name:        "dictation.allow",
 			JSON:        emitJSON,
 			Title:       "Allow the Dictation Hold Key",
@@ -299,52 +297,7 @@ func RegisterDictation(r *Registry, d DictationDeps) error {
 			Run:            forHost(DictationRecentOpen),
 		},
 		Command{
-			Name:         "dictation.start",
-			JSON:         dictationJSON,
-			NoPalette:    true,
-			NoKeybinding: true,
-			Title:        "Start Dictation",
-			Description: "Open a dictation session: the app's microphone listens until dictation.stop, 30 s without speech, or 2 min without any audio. " +
-				"Prints the session id. Refused while another composer is dictating.",
-			Category: dictationCategory,
-			Args:     []ArgSpec{},
-			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-				res, err := d.Dictation.Start(ctx, connect.NewRequest(&v1.StartDictationRequest{ClientId: "cli"}))
-				if err != nil {
-					return Result{}, err
-				}
-				id := res.Msg.GetSessionId()
-				return dictationResult(ctx, r, "listening (session "+id+")")
-			},
-		},
-		Command{
-			Name:         "dictation.stop",
-			JSON:         dictationJSON,
-			NoPalette:    true,
-			NoKeybinding: true,
-			Title:        "Stop Dictation",
-			Description:  "End a dictation session (default: the open one), transcribing the speech it holds first unless --flush=false.",
-			Category:     dictationCategory,
-			Args: []ArgSpec{
-				{Name: "session", Type: String, Description: "Session id (default: the open session)"},
-				{Name: "flush", Type: Bool, Default: "true", Description: "Transcribe the last phrase before stopping"},
-			},
-			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-				id := a.String("session")
-				if id == "" {
-					id = status().GetSession().GetId()
-				}
-				if id == "" {
-					return dictationResult(ctx, r, "nobody is dictating")
-				}
-				if _, err := d.Dictation.Stop(ctx, connect.NewRequest(&v1.StopDictationRequest{SessionId: id, Flush: a.Bool("flush")})); err != nil {
-					return Result{}, err
-				}
-				return dictationResult(ctx, r, "stopped "+id)
-			},
-		},
-		Command{
-			Name:  "dictation.download",
+			Name:  "dictation.model.download",
 			JSON:  dictationJSON,
 			Title: "Download Dictation Model",
 			Description: "Download the Whisper model dictation uses (about 0.9 GB, once) in the background; an interrupted download resumes. " +
@@ -370,36 +323,35 @@ func RegisterDictation(r *Registry, d DictationDeps) error {
 			},
 		},
 		Command{
-			Name:        "dictation.download.cancel",
-			JSON:        dictationJSON,
-			Title:       "Cancel Dictation Model Download",
-			Description: "Stop downloading the dictation model, keeping what arrived so the next download resumes.",
-			Category:    dictationCategory,
-			When:        func(Context) bool { return state() == v1.DictationState_DICTATION_STATE_DOWNLOADING },
-			WhyUnavailable: func(Context) string {
-				return "the model is not downloading"
-			},
-			Run: func(ctx context.Context, _ Context, _ Args) (Result, error) {
-				if _, err := d.Dictation.CancelDownload(ctx); err != nil {
-					return Result{}, err
+			Name:  "dictation.model.remove",
+			JSON:  dictationJSON,
+			Title: "Remove Dictation Model",
+			// While the model downloads, it is the download that stops: the palette names that.
+			DynamicTitle: func(Context) string {
+				if downloading() {
+					return "Cancel Dictation Model Download"
 				}
-				return dictationResult(ctx, r, "download canceled")
+				return ""
 			},
-		},
-		Command{
-			Name:         "dictation.remove",
-			JSON:         dictationJSON,
-			Title:        "Remove Dictation Model",
-			Description:  "Delete the dictation model from this Mac, stopping dictation until it is downloaded again.",
+			Description: "Delete the dictation model from this Mac, stopping dictation until it is downloaded again. While it downloads, " +
+				"stop the download instead, keeping what arrived so the next download resumes.",
 			Category:     dictationCategory,
 			Confirm:      "Remove the dictation model? Dictation stops until you download it again (about 0.9 GB).",
 			ConfirmLabel: "Remove",
+			// A download that stops loses nothing: it resumes.
+			ConfirmIf: func(context.Context, Context, Args) bool { return !downloading() },
 			When: func(Context) bool {
 				m := status().GetModel()
 				return m.GetDownloaded() || m.GetDownload() != nil
 			},
 			WhyUnavailable: func(Context) string { return "the model is not downloaded" },
 			Run: func(ctx context.Context, _ Context, _ Args) (Result, error) {
+				if downloading() {
+					if _, err := d.Dictation.CancelDownload(ctx); err != nil {
+						return Result{}, err
+					}
+					return dictationResult(ctx, r, "download canceled")
+				}
 				if _, err := d.Dictation.RemoveModel(ctx); err != nil {
 					return Result{}, err
 				}

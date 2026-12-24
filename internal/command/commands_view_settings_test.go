@@ -69,7 +69,7 @@ func TestViewSettingsPage(t *testing.T) {
 			if err := command.RegisterView(reg, deps); err != nil {
 				t.Fatal(err)
 			}
-			_, err := reg.Invoke(context.Background(), tt.ctx, "view.settings", tt.args)
+			_, err := reg.Invoke(context.Background(), tt.ctx, "settings.open", tt.args)
 			switch {
 			case tt.wantCode != 0:
 				if connect.CodeOf(err) != tt.wantCode {

@@ -107,14 +107,14 @@ func TestNotificationCommands(t *testing.T) {
 				t.Errorf("list %q, %+v", res.Message, res.JSON)
 			}
 		}},
-		{name: "snooze needs until", cmd: "notification.snooze", args: map[string]string{"id": "n-x"},
+		{name: "snooze needs until", cmd: "notification.snooze", args: map[string]string{"notification": "n-x"},
 			wantErr: func(err error) bool { return errors.Is(err, command.ErrInvalidArgs) }},
-		{name: "snooze a bad until", cmd: "notification.snooze", args: map[string]string{"id": "n-x", "until": "soonish"},
+		{name: "snooze a bad until", cmd: "notification.snooze", args: map[string]string{"notification": "n-x", "until": "soonish"},
 			wantErr: func(err error) bool { return errors.Is(err, command.ErrInvalidArgs) }},
-		{name: "snooze an unknown one", cmd: "notification.snooze", args: map[string]string{"id": "n-000000000000", "until": "1h"},
+		{name: "snooze an unknown one", cmd: "notification.snooze", args: map[string]string{"notification": "n-000000000000", "until": "1h"},
 			wantErr: func(err error) bool { return connect.CodeOf(err) == connect.CodeNotFound }},
-		{name: "dismiss", cmd: "notification.dismiss", args: map[string]string{"id": "<id>"}, wantMsg: "dismissed notification n-"},
-		{name: "dismiss again", cmd: "notification.dismiss", args: map[string]string{"id": "<id>"}, wantMsg: "was dismissed already"},
+		{name: "dismiss", cmd: "notification.dismiss", args: map[string]string{"notification": "<id>"}, wantMsg: "dismissed notification n-"},
+		{name: "dismiss again", cmd: "notification.dismiss", args: map[string]string{"notification": "<id>"}, wantMsg: "was dismissed already"},
 		{name: "post the dismissed content", cmd: "notification.post", args: map[string]string{"title": "Build failed", "key": "ci", "level": "error", "body": "3 tests"},
 			wantMsg: "unchanged: notification n-", check: func(t *testing.T, res command.Result) {
 				if v := res.JSON.(command.NotificationPosted); v.Notification.State != "dismissed" {
@@ -124,7 +124,7 @@ func TestNotificationCommands(t *testing.T) {
 		{name: "list all shows the dismissed one", cmd: "notification.list", args: map[string]string{"all": "true"}, wantMsg: "dismissed"},
 		{name: "post it changed", cmd: "notification.post", args: map[string]string{"title": "Build failed", "key": "ci", "level": "error", "body": "4 tests"},
 			wantMsg: "posted notification n-"},
-		{name: "snooze", cmd: "notification.snooze", args: map[string]string{"id": "<id>", "until": "10m"}, wantMsg: "snoozed notification n-"},
+		{name: "snooze", cmd: "notification.snooze", args: map[string]string{"notification": "<id>", "until": "10m"}, wantMsg: "snoozed notification n-"},
 		{name: "list snoozed", cmd: "notification.list", wantMsg: "snoozed until"},
 		{name: "back after the snooze", cmd: "notification.list", advance: 10 * time.Minute, tick: true, check: func(t *testing.T, res command.Result) {
 			if st := s.List(false)[0].Status(); st != "shown" {
@@ -138,7 +138,7 @@ func TestNotificationCommands(t *testing.T) {
 		{name: "a thread that does not exist", cmd: "notification.post", args: map[string]string{"title": "Hi", "thread": "s-000000000000"},
 			wantErr: func(err error) bool { return connect.CodeOf(err) == connect.CodeNotFound }},
 		{name: "a thread by suffix", cmd: "notification.post", args: map[string]string{"title": "Thread note", "thread": "s-7754a478e649"},
-			wantMsg: "posted notification n-", check: func(t *testing.T, res command.Result) {
+			wantMsg: "asked the user to look", check: func(t *testing.T, res command.Result) {
 				if v := res.JSON.(command.NotificationPosted); v.Notification.ThreadID != "s-7754a478e649" {
 					t.Errorf("thread %q", v.Notification.ThreadID)
 				}
@@ -148,16 +148,16 @@ func TestNotificationCommands(t *testing.T) {
 		{name: "withdraw another's key", cmd: "notification.withdraw", args: map[string]string{"key": "nope"},
 			wantErr: func(err error) bool { return connect.CodeOf(err) == connect.CodeNotFound }},
 		{name: "withdraw", cmd: "notification.withdraw", args: map[string]string{"key": "standup"}, wantMsg: "withdrew notification n-"},
-		{name: "clear", cmd: "notification.clear", wantMsg: "dismissed 2 notifications"},
-		{name: "clear empty", cmd: "notification.clear", wantMsg: "no notifications to clear"},
+		{name: "clear", cmd: "notification.dismiss", args: map[string]string{"all": "true"}, wantMsg: "dismissed 2 notifications"},
+		{name: "clear empty", cmd: "notification.dismiss", args: map[string]string{"all": "true"}, wantMsg: "no notifications to clear"},
 	} {
 		s.Clock.Advance(tt.advance)
 		if tt.tick {
 			s.Tick()
 		}
 		args := maps.Clone(tt.args)
-		if args["id"] == "<id>" {
-			args["id"] = id[len(id)-6:] // a suffix resolves
+		if args["notification"] == "<id>" {
+			args["notification"] = id[len(id)-6:] // a suffix resolves
 		}
 		res, err := inv(tt.cmd, args)
 		if tt.wantErr != nil {
@@ -243,7 +243,7 @@ func TestNotificationAct(t *testing.T) {
 				t.Fatal(err)
 			}
 			id := res.Notification.ID
-			out, err := r.Invoke(ctx, gui, "notification.act", map[string]string{"id": id})
+			out, err := r.Invoke(ctx, gui, "notification.act", map[string]string{"notification": id})
 			switch {
 			case tt.wantErr != nil:
 				if err == nil || !tt.wantErr(err) {
@@ -291,7 +291,7 @@ func TestNotificationAct(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := r.Invoke(ctx, gui, "notification.act", map[string]string{"id": res.Notification.ID}, command.Confirmed(true)); err != nil {
+		if _, err := r.Invoke(ctx, gui, "notification.act", map[string]string{"notification": res.Notification.ID}, command.Confirmed(true)); err != nil {
 			t.Fatal(err)
 		}
 		if len(*calls) != 1 || (*calls)[0].name != "plugin.ci.forget" {
@@ -304,7 +304,7 @@ func TestNotificationAct(t *testing.T) {
 	t.Run("no such action", func(t *testing.T) {
 		r, s, _ := newNotificationRegistry(t, nil)
 		res, _ := s.Post(ctx, notification.Post{Source: "command", Title: "Hi"})
-		if _, err := r.Invoke(ctx, command.Context{}, "notification.act", map[string]string{"id": res.Notification.ID, "action": "2"}); !errors.Is(err, command.ErrInvalidArgs) {
+		if _, err := r.Invoke(ctx, gui, "notification.act", map[string]string{"notification": res.Notification.ID, "action": "2"}); !errors.Is(err, command.ErrInvalidArgs) {
 			t.Errorf("err %v, want an args error", err)
 		}
 	})
@@ -333,7 +333,7 @@ func TestNotificationSeen(t *testing.T) {
 	r, s, _ := newNotificationRegistry(t, nil)
 	ctx := context.Background()
 	inv := func(name string, args map[string]string) (command.Result, error) {
-		return r.Invoke(ctx, command.Context{}, name, args)
+		return r.Invoke(ctx, inWindow, name, args) // notification.seen is the window's
 	}
 	var ids []string
 	for _, title := range []string{"Build failed", "Deploy waiting", "Review asked"} {
@@ -363,9 +363,9 @@ func TestNotificationSeen(t *testing.T) {
 		wantUnseen int
 		wantErr    func(error) bool
 	}{
-		{name: "one by suffix", args: map[string]string{"id": ids[0][len(ids[0])-6:]}, wantMsg: "marked notification " + ids[0] + " seen", wantSeen: 1, wantUnseen: 2},
-		{name: "the same one again", args: map[string]string{"id": ids[0]}, wantMsg: "notification " + ids[0] + " was seen already", wantUnseen: 2},
-		{name: "an unknown one", args: map[string]string{"id": "n-000000000000"}, wantUnseen: 2,
+		{name: "one by suffix", args: map[string]string{"notification": ids[0][len(ids[0])-6:]}, wantMsg: "marked notification " + ids[0] + " seen", wantSeen: 1, wantUnseen: 2},
+		{name: "the same one again", args: map[string]string{"notification": ids[0]}, wantMsg: "notification " + ids[0] + " was seen already", wantUnseen: 2},
+		{name: "an unknown one", args: map[string]string{"notification": "n-000000000000"}, wantUnseen: 2,
 			wantErr: func(err error) bool { return connect.CodeOf(err) == connect.CodeNotFound }},
 		{name: "all", wantMsg: "marked 2 notifications seen", wantSeen: 2},
 		{name: "all again", wantMsg: "no unseen notifications"},

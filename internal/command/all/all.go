@@ -17,7 +17,7 @@ import (
 type Deps struct {
 	Daemon  command.DaemonInfo
 	Emitter command.Emitter
-	// Presence backs ui.presence. Nil fields read as no GUI.
+	// Presence says what a thread is told of the app's windows. Nil fields read as no GUI.
 	Presence command.PresenceDeps
 	// Terminal backs terminal.* (terminal.new also reads Project and Thread to find a
 	// shell's owner). Nil registers the commands, so they list but fail with Unimplemented.
@@ -58,15 +58,18 @@ type Deps struct {
 	// actions), and reads the pull request for pr.task (which also uses Project, Thread,
 	// GitOps.Backend and Emitter). Nil works like Terminal.
 	Gh command.GhBackend
-	// Settings backs settings.*, theme.* and notifications.test (the alert volume). Nil works like
+	// Settings backs settings.* and theme.*. Nil works like
 	// Terminal.
 	Settings command.SettingsBackend
 	// Reveal shows a file in Finder (settings.reveal). Nil: command.RevealInFinder.
 	Reveal command.RevealFunc
 	// Update backs app.*. Nil works like Terminal.
 	Update command.UpdateBackend
-	// Restart backs daemon.restart (see command.UpdateDeps). Nil makes it fail.
-	Restart func()
+	// Restart backs app.restart, Stop daemon.stop, OpenWindow app.open (see command.AppDeps).
+	// Nil makes each fail.
+	Restart    func()
+	Stop       func() error
+	OpenWindow func() (string, error)
 	// Requests backs request.*, and is not what the commands of threads ask (Registry.SetUserQueue).
 	// Nil: nothing waits, and nothing can be answered.
 	Requests command.RequestBackend
@@ -93,9 +96,8 @@ type Deps struct {
 	// Skills backs skill.* (skill.setup also uses Terminal, Project and Thread). Nil
 	// registers them failing with Unimplemented.
 	Skills command.SkillBackend
-	// Ember backs ember.* (ember.enable and ember.disable also use Settings). Nil:
-	// ember.status and ember.task.list read empty, ember.enable and ember.disable change only
-	// the setting, and the rest fail with Unimplemented.
+	// Ember backs ember.*. Nil: ember.status and ember.task.list read empty, and the rest fail
+	// with Unimplemented.
 	Ember command.EmberBackend
 	// Dictation backs dictation.*, DictationStatus their snapshot reads (nil: dictation
 	// unavailable).
@@ -110,14 +112,14 @@ type Deps struct {
 	// Unimplemented.
 	Memory command.MemoryBackend
 	// Notification backs notification.* (the bell's notifications; act runs actions through
-	// the registry's own verbs) and thread.look (with Layout). Nil registers them failing
-	// with Unimplemented.
+	// the registry's own verbs; a post about a thread also reads Layout). Nil registers them
+	// failing with Unimplemented.
 	Notification notification.Store
-	// Themes backs the user-theme verbs (theme.get, save, duplicate, delete) and the
+	// Themes backs the user-theme verbs (theme.list, open, save, delete) and the
 	// user's themes in theme.list and the slot commands; nil: the catalog only.
 	Themes command.ThemeBackend
 	// ThemeReports is the GUI's contrast reports on the user's themes, for theme.save and
-	// theme.check; nil: they say nothing was checked.
+	// contrast check in theme.list; nil: they say nothing was checked.
 	ThemeReports command.ThemeReports
 	// ThemeShowing is the scheme the app's window shows now (the GUI's published theme),
 	// for a system scheme in the theme verbs' output; nil: unknown.
@@ -170,9 +172,6 @@ func Register(r *command.Registry, d Deps) error {
 	if d.Emitter == nil {
 		return errors.New("register commands: Emitter is required")
 	}
-	if d.Presence.Thread == nil {
-		d.Presence.Thread = d.Thread
-	}
 	if d.GitOps.NotGit == nil {
 		d.GitOps.NotGit = d.NotGit
 	}
@@ -184,9 +183,7 @@ func Register(r *command.Registry, d Deps) error {
 	}
 	r.SetData(d.Data)
 	return errors.Join(
-		command.RegisterDaemon(r, d.Daemon),
 		command.RegisterUI(r, d.Emitter, command.WithTerminalTabs(d.Layout, d.Terminal)),
-		command.RegisterPresence(r, d.Presence),
 		command.RegisterTerminal(r, command.TerminalDeps{Terminal: d.Terminal, Project: d.Project, Thread: d.Thread, IsShell: d.IsShellTerminal, AwaitOutput: d.AwaitTerminalOutput, BracketedPaste: d.TerminalBracketedPaste, AtPrompt: d.TerminalAtPrompt, Layout: d.Layout}),
 		command.RegisterRequest(r, d.Requests),
 		command.RegisterProject(r, d.Project, d.NotGit),
@@ -206,13 +203,11 @@ func Register(r *command.Registry, d Deps) error {
 		command.RegisterPullRequestThreads(r, command.PullRequestThreadDeps{
 			Gh: d.Gh, Project: d.Project, Thread: d.Thread, GitOps: d.GitOps.Backend, Emitter: d.Emitter, Clone: d.Clone,
 		}),
-		command.RegisterSettings(r, d.Settings, d.Reveal),
-		command.RegisterNotifications(r, d.Settings, d.Emitter),
+		command.RegisterSettings(r, command.SettingsDeps{Settings: d.Settings, Reveal: d.Reveal, Layout: d.Layout, Settle: command.EmberSettle(d.Ember)}),
 		command.RegisterTheme(r, command.ThemeDeps{Settings: d.Settings, Themes: d.Themes, Cards: d.Thread, Emitter: d.Emitter, Reports: d.ThemeReports, Showing: d.ThemeShowing}),
 		command.RegisterThemeAsk(r, command.ThemeAskDeps{Thread: d.Thread, Settings: d.Settings, Themes: d.Themes, Emitter: d.Emitter}),
-		command.RegisterThemePick(r, d.Emitter),
-		command.RegisterThemeEdit(r, d.Emitter, d.Themes),
-		command.RegisterUpdate(r, command.UpdateDeps{Update: d.Update, Thread: d.Thread, Restart: d.Restart, Daemon: d.Daemon}),
+		command.RegisterThemeOpen(r, d.Emitter, d.Themes),
+		command.RegisterApp(r, command.AppDeps{Update: d.Update, Thread: d.Thread, Restart: d.Restart, Stop: d.Stop, Daemon: d.Daemon, OpenWindow: d.OpenWindow}),
 		command.RegisterView(r, command.ViewDeps{
 			Emitter: d.Emitter, Thread: d.Thread, Viewed: d.Presence.Viewed, Files: d.Files, FileEdits: d.FileEdits, Diffs: d.FileDiffs,
 			Projects: d.Project, PullRequests: d.PullRequests, Browser: browser(d.GitOps.Backend), GitHub: d.GitOps.GitHubCheck, Attach: d.Attach, Artifacts: d.Artifacts, Settings: d.Settings,
@@ -238,12 +233,11 @@ func Register(r *command.Registry, d Deps) error {
 		command.RegisterPullRequestGet(r),
 		command.RegisterPullRequestList(r),
 		command.RegisterSkill(r, command.SkillDeps{Skills: d.Skills, Terminal: d.Terminal, Project: d.Project, Thread: d.Thread}),
-		command.RegisterEmber(r, command.EmberDeps{Ember: d.Ember, Settings: d.Settings, Thread: d.Thread, Layout: d.Layout}),
+		command.RegisterEmber(r, command.EmberDeps{Ember: d.Ember, Thread: d.Thread, Layout: d.Layout}),
 		command.RegisterDictation(r, command.DictationDeps{Dictation: d.Dictation, Status: d.DictationStatus, Emitter: d.Emitter}),
 		command.RegisterSearch(r, command.SearchDeps{Search: d.Search, Wait: d.SearchWait}),
 		command.RegisterMemory(r, command.MemoryDeps{Memory: d.Memory, Threads: d.Thread, Emitter: d.Emitter}),
-		command.RegisterNotification(r, command.NotificationDeps{Store: d.Notification}),
-		command.RegisterThreadLook(r, command.ThreadLookDeps{Notes: d.Notification, Layout: d.Layout}),
+		command.RegisterNotification(r, command.NotificationDeps{Store: d.Notification, Layout: d.Layout, Emitter: d.Emitter}),
 		command.RegisterLayout(r, command.LayoutDeps{Layout: d.Layout, Thread: d.Thread, Settings: d.Settings}),
 		command.RegisterCapabilities(r, command.CapabilitiesDeps{
 			Version: d.Daemon.Version, Settings: d.Settings, Memory: d.Memory, Plugins: d.Plugin,

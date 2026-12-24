@@ -8,7 +8,7 @@
 import { create } from "zustand";
 import type { ConfirmTone } from "@/api/command";
 
-/** A question's look: the daemon's tones, and the GUI's own "neutral" for a change that loses nothing. */
+/** A question's look: the daemon's tones ("neutral" for a change that loses nothing). */
 export type ConfirmLookTone = ConfirmTone | "neutral";
 
 export interface ConfirmRequest {

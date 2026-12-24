@@ -23,7 +23,7 @@ service UiService {
   // PublishThemeReport records the GUI's contrast report on the user's themes: the daemon
   // derives no colour, so the GUI resolves each user theme it is sent and reports the pairs
   // that fall short and the stale pins, keyed by the file's version (UserTheme.version).
-  // theme save waits briefly for the report on the file it wrote and prints it; theme check
+  // theme save waits briefly for the report on the file it wrote and prints it; theme list <id>
   // prints the latest. In memory, the last report per theme id wins. The GUI sends every
   // report it holds on connect, then each new one, debounced. InvalidArgument for a bad id,
   // version, slot name or value.
@@ -153,6 +153,10 @@ message GetThemeResponse {
 message WatchIntentsRequest {}
 
 message UiIntent {
+  // 7 was PlayAlertSound: the settings page's Play button plays the
+  // sound in the window itself.
+  reserved 7;
+  reserved "play_alert_sound";
   oneof intent {
     FocusTerminal focus_terminal = 1;
     FocusProject focus_project = 2;
@@ -160,7 +164,6 @@ message UiIntent {
     Notify notify = 4;
     FocusThread focus_thread = 5;
     ShowView show_view = 6;
-    PlayAlertSound play_alert_sound = 7;
     ShowAgentRun show_agent_run = 8;
     InvokeCommand invoke_command = 9;
     StageComposer stage_composer = 10;
@@ -198,15 +201,8 @@ message UiIntent {
     string run_id = 2;
   }
 
-  // PlayAlertSound plays the attention alert sound once (notifications.test, a preview:
-  // regardless of focus, the alert cooldown and the notifications.sound toggle).
-  message PlayAlertSound {
-    // Percent of the Mac's output volume, 0-100; 0 plays nothing.
-    int32 volume = 1;
-  }
-
   // ShowView opens a named GUI view: "help", "settings", "usage". "settings.<page
-  // id>" opens Settings on that page (view.settings --page); "project.add" opens the Add
+  // id>" opens Settings on that page (settings.open --page); "project.add" opens the Add
   // Project dialog (project.add without a path). Unknown names are ignored.
   message ShowView {
     string name = 1;

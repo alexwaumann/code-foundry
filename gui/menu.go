@@ -7,7 +7,7 @@ import (
 )
 
 // EventRunCommand is emitted to the frontend by app menu items that run something in the
-// window: the data is a registry command name (thread.new, view.settings, ...) or the
+// window: the data is a registry command name (thread.new, settings.open, ...) or the
 // name of a GUI view action (menuViewActions in gui/frontend/src/keys/menu.ts). The page
 // starts it exactly as the palette would, so the menu adds no user action of its own.
 const EventRunCommand = "app:run-command"
@@ -28,7 +28,7 @@ type menuCommand struct {
 // palette and the Keyboard Shortcuts overlay list them.
 
 // settingsItem follows Check for Updates… in the Code Foundry menu.
-var settingsItem = menuCommand{"Settings…", "view.settings"}
+var settingsItem = menuCommand{"Settings…", "settings.open"}
 
 // Each inner slice is a group between separators. The window roles follow in appMenu.
 var fileMenu = [][]menuCommand{
@@ -38,7 +38,7 @@ var fileMenu = [][]menuCommand{
 }
 
 var viewMenu = [][]menuCommand{
-	{{"Command Palette…", "ui.palette.open"}, {"Toggle Sidebar", "view.sidebar"}},
+	{{"Command Palette…", "palette.open"}, {"Toggle Sidebar", "view.sidebar"}},
 	{{"Zoom In", "view.zoom.in"}, {"Zoom Out", "view.zoom.out"}, {"Reset Zoom", "view.zoom.reset"}},
 	{{"Toggle Full Screen Pane", "pane.fullscreen"}},
 }

@@ -4,19 +4,17 @@ import (
 	"context"
 	"fmt"
 	"math"
-	"reflect"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/alexwaumann/code-foundry/internal/theme"
-	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // The contrast report on a user theme. The daemon derives no colour, so the GUI resolves
 // each user theme when its file changes and publishes the pairs that fall short and the
 // stale pins (UiService.PublishThemeReport, theme.Reports), keyed by the file's version.
-// theme save waits briefly for the report on the file it wrote and prints it; theme check
+// theme save waits briefly for the report on the file it wrote and prints it; theme list <id>
 // prints the latest, so a thread can read it after an edit.
 
 // ThemeReports is the GUI's contrast reports on the user's themes. *theme.Reports
@@ -28,7 +26,7 @@ type ThemeReports interface {
 
 var _ ThemeReports = (*theme.Reports)(nil)
 
-// DefaultThemeReportWait is how long theme save and theme check wait for the app's report
+// DefaultThemeReportWait is how long theme save and theme list <id> wait for the app's report
 // on a file it has not reported on yet: the GUI hears of the write on its events stream,
 // resolves the theme and publishes after a 150 ms debounce, well inside it.
 const DefaultThemeReportWait = 1500 * time.Millisecond
@@ -36,7 +34,7 @@ const DefaultThemeReportWait = 1500 * time.Millisecond
 // themeReportInline is how many failing pairs theme save lists on its contrast line.
 const themeReportInline = 6
 
-// ThemeCheck is theme.check's JSON result, and theme save's contrast.
+// ThemeCheck is a theme's contrast check (theme.list <theme>), and theme save's contrast.
 type ThemeCheck struct {
 	ID string `json:"id"`
 	// Version is the file's (theme.File.Version) the report is on.
@@ -94,12 +92,12 @@ func themeCheck(ctx context.Context, d ThemeDeps, f theme.File, wait bool) Theme
 }
 
 // lines is the report in words. full lists every failing pair on a line of its own
-// (theme check); otherwise the first few go on the contrast line (theme save).
+// (theme list <id>); otherwise the first few go on the contrast line (theme save).
 func (c ThemeCheck) lines(full bool) []string {
 	if !c.Checked {
 		switch c.Reason {
 		case themeNotYet:
-			return []string{fmt.Sprintf("contrast: not checked yet (%s; theme check %s in a moment)", c.Reason, c.ID)}
+			return []string{fmt.Sprintf("contrast: not checked yet (%s; theme list %s in a moment)", c.Reason, c.ID)}
 		case themeFromTheApp:
 			return []string{"contrast: shown in the Themes page's editor"}
 		}
@@ -120,7 +118,7 @@ func (c ThemeCheck) lines(full bool) []string {
 			parts = append(parts, issueText(is))
 		}
 		if n > themeReportInline {
-			parts = append(parts, fmt.Sprintf("and %d more (theme check %s lists every one)", n-themeReportInline, c.ID))
+			parts = append(parts, fmt.Sprintf("and %d more (theme list %s lists every one)", n-themeReportInline, c.ID))
 		}
 		out = append(out, fmt.Sprintf("contrast: %s — %s", plural(n, "issue"), strings.Join(parts, ", ")))
 	}
@@ -153,38 +151,4 @@ func ratioText(r float64) string {
 		return fmt.Sprintf("%.2f:1", math.Floor(r*100)/100)
 	}
 	return fmt.Sprintf("%.1f:1", math.Floor(r*10)/10)
-}
-
-// themeCheckCommand is theme.check: the latest report on one of the user's themes.
-func themeCheckCommand(r *Registry, d ThemeDeps, userIDs func() []string, miss func(string) error, needThemes func() error) Command {
-	return Command{
-		Name:      "theme.check",
-		JSON:      reflect.TypeFor[pageapi.ThemeContrast](),
-		NoPalette: true,
-		ReadOnly:  true,
-		Title:     "Check Theme Contrast",
-		Description: "Print the app's contrast check of one of your themes: each pair of colors that falls short (the ratio it has and needs) " +
-			"and each pin whose rule the base has moved. The app checks a theme when its file changes; with the app closed nothing is checked.",
-		Category:     "Settings",
-		NoKeybinding: true,
-		Args: []ArgSpec{{Name: "id", Type: Enum, EnumFunc: userIDs, EnumMiss: miss, Required: true, Positional: true,
-			Description: "One of your themes' ids (theme list marks them)"}},
-		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-			if err := needThemes(); err != nil {
-				return Result{}, err
-			}
-			f, ok := d.Themes.Snapshot().Get(a.String("id"))
-			if !ok {
-				return Result{}, InvalidArg("id", "%q is not one of your themes", a.String("id"))
-			}
-			c := themeCheck(ctx, d, f, true)
-			lines := append([]string{fmt.Sprintf("%s (%s), a %s theme", f.Name, f.ID, f.Scheme)}, c.lines(true)...)
-			// After the wait above, which let the app's report on it come in.
-			out, err := readOperation[pageapi.ThemeContrast](ctx, r, "theme.check", pageapi.ThemeArgs{ID: f.ID})
-			if err != nil {
-				return Result{}, err
-			}
-			return Result{Message: strings.Join(lines, "\n"), JSON: out}, nil
-		},
-	}
 }

@@ -26,7 +26,8 @@ type stopping struct {
 
 func (*stopping) List(context.Context, *connect.Request[v1.ListCommandsRequest]) (*connect.Response[v1.ListCommandsResponse], error) {
 	return connect.NewResponse(&v1.ListCommandsResponse{Commands: []*v1.Command{
-		{Name: "daemon.restart", Available: true}, {Name: "app.restart", Available: true},
+		{Name: "daemon.stop", Available: true},
+		{Name: "app.restart", Available: true, Args: []*v1.ArgSpec{{Name: "window", Type: v1.ArgType_ARG_TYPE_BOOL}}},
 	}}), nil
 }
 
@@ -58,12 +59,14 @@ func TestRestartWaitsForTheOldDaemon(t *testing.T) {
 		stdout string
 		stderr string
 	}{
-		{"it goes", []string{"daemon", "restart"}, stopping{gone: 3}, time.Minute, 4, "restarting\n", ""},
+		{"it goes", []string{"daemon", "stop"}, stopping{gone: 3}, time.Minute, 4, "restarting\n", ""},
 		{"another has its place", []string{"app", "restart"}, stopping{gone: 3, next: 2}, time.Minute, 4, "restarting\n", ""},
-		{"gone at once", []string{"daemon", "restart"}, stopping{}, time.Minute, 1, "restarting\n", ""},
-		{"json stays one value", []string{"daemon", "restart", "--json"}, stopping{gone: 1}, time.Minute, 2, "{}\n", ""},
-		{"it stays", []string{"daemon", "restart"}, stopping{gone: 1 << 30}, 20 * time.Millisecond, 0, "restarting\n",
+		{"gone at once", []string{"daemon", "stop"}, stopping{}, time.Minute, 1, "restarting\n", ""},
+		{"json stays one value", []string{"daemon", "stop", "--json"}, stopping{gone: 1}, time.Minute, 2, "{}\n", ""},
+		{"it stays", []string{"daemon", "stop"}, stopping{gone: 1 << 30}, 20 * time.Millisecond, 0, "restarting\n",
 			"warning: the old daemon has not stopped after 20ms\n"},
+		// The window alone: the daemon goes on, and nothing waits for it.
+		{"only the window", []string{"app", "restart", "--window"}, stopping{gone: 1 << 30}, time.Minute, 0, "restarting\n", ""},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			stopWait = tt.wait
@@ -75,7 +78,7 @@ func TestRestartWaitsForTheOldDaemon(t *testing.T) {
 			c := &client.Client{Command: codefoundryv1connect.NewCommandServiceClient(srv.Client(), srv.URL),
 				Health: codefoundryv1connect.NewHealthServiceClient(srv.Client(), srv.URL)}
 			var stdout, stderr strings.Builder
-			cl := &cli{stdout: &stdout, stderr: &stderr, connect: func(context.Context) (*client.Client, error) { return c, nil }}
+			cl := &cli{stdout: &stdout, stderr: &stderr, connect: func(context.Context) (*client.Client, error) { return c, nil }, local: &fakeLocal{pid: 1}}
 			if err := cl.dispatch(t.Context(), tt.args); err != nil {
 				t.Fatal(err)
 			}
@@ -85,6 +88,55 @@ func TestRestartWaitsForTheOldDaemon(t *testing.T) {
 			}
 			if tt.pings != 0 && tt.daemon.pings != tt.pings {
 				t.Errorf("%d pings, want %d", tt.daemon.pings, tt.pings)
+			}
+		})
+	}
+}
+
+// fakeLocal is a daemon of the CLI's local verbs: pid answers, or none with 0.
+type fakeLocal struct {
+	pid     int
+	started bool
+	marked  bool
+}
+
+func (f *fakeLocal) Runs(context.Context) int { return f.pid }
+
+func (f *fakeLocal) Start(context.Context) (int, error) {
+	f.pid, f.started = 9, true
+	return f.pid, nil
+}
+
+func (f *fakeLocal) MarkStopped() error {
+	f.marked = true
+	return nil
+}
+
+// daemon.start, and daemon.stop with no daemon, are the CLI's own: no daemon is there to ask.
+func TestDaemonStartAndStopWithoutADaemon(t *testing.T) {
+	for _, tt := range []struct {
+		name          string
+		args          []string
+		pid           int
+		stdout        string
+		started, mark bool
+	}{
+		{"start", []string{"daemon", "start"}, 0, "started the daemon (pid 9)\n", true, false},
+		{"start, dotted", []string{"daemon.start", "--json"}, 0, `{"pid":9,"started":true}` + "\n", true, false},
+		{"start one that runs", []string{"daemon", "start"}, 4, "the daemon runs already (pid 4)\n", false, false},
+		{"stop none", []string{"daemon", "stop", "--yes"}, 0, "no daemon runs; it stays off until `code-foundry daemon start` starts it\n", false, true},
+		{"stop none, json", []string{"daemon.stop", "--json"}, 0, `{"threadsInterrupted":0}` + "\n", false, true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			var stdout, stderr strings.Builder
+			f := &fakeLocal{pid: tt.pid}
+			cl := &cli{stdout: &stdout, stderr: &stderr, local: f,
+				connect: func(context.Context) (*client.Client, error) { t.Fatal("asked the daemon"); return nil, nil }}
+			if code := cl.run(t.Context(), tt.args); code != 0 {
+				t.Fatalf("exit %d, stderr %q", code, stderr.String())
+			}
+			if stdout.String() != tt.stdout || f.started != tt.started || f.marked != tt.mark {
+				t.Errorf("stdout %q, started %t, marked %t; want %q, %t, %t", stdout.String(), f.started, f.marked, tt.stdout, tt.started, tt.mark)
 			}
 		})
 	}

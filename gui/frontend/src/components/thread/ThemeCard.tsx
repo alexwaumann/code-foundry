@@ -82,7 +82,7 @@ export function ThemeCard({ file, applied, undo }: { file: UserThemeFile; applie
           {issues === 0 ? "contrast ok" : <span className="text-cf-warning-text">{issues === 1 ? "1 contrast issue" : `${String(issues)} contrast issues`}</span>}
         </span>
         {applied && undo.previous && <UndoButton undo={undo} saved={file} />}
-        {!inUse && <ApplyButton scheme={file.scheme} id={file.id} />}
+        {!inUse && <ApplyButton id={file.id} />}
         <EditButton id={file.id} />
       </div>
     </div>
@@ -131,7 +131,7 @@ function UndoButton({ undo, saved }: { undo: ThemeUndoTarget; saved: UserThemeFi
 }
 
 /** Apply: the scheme's slot on the theme; disabled once it is no longer one of the user's themes. */
-function ApplyButton({ scheme, id }: { scheme: UserThemeFile["scheme"]; id: string }) {
+function ApplyButton({ id }: { id: string }) {
   useUserThemes();
   const [busy, setBusy] = useState(false);
   const gone = !themeById.get(id)?.user;
@@ -143,7 +143,7 @@ function ApplyButton({ scheme, id }: { scheme: UserThemeFile["scheme"]; id: stri
       data-testid="thread-theme-apply"
       onClick={() => {
         setBusy(true);
-        void setThemeSlot(scheme, id).finally(() => {
+        void setThemeSlot(id).finally(() => {
           setBusy(false);
         });
       }}

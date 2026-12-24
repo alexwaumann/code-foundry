@@ -168,7 +168,7 @@ describe("UpdateDialog", () => {
     expect(box.textContent).toContain("Refactor sidebar tree");
 
     // The dialog is the confirmation: one confirmed app.restart, no second question.
-    useCommandsStore.setState({ commands: [{ name: "app.restart" } as never, { name: "daemon.restart" } as never] });
+    useCommandsStore.setState({ commands: [{ name: "app.restart" } as never, { name: "daemon.stop" } as never] });
     fireEvent.click(within(dialog()).getByTestId("update-restart"));
     await waitFor(() => {
       expect(dialog().dataset.variant).toBe("restarting");

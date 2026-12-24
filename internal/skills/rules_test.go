@@ -60,7 +60,7 @@ var rules = []rule{
 	{file: helpFile, says: []string{
 		// A "show me" is a tab beside the thread (it was "your own side panel"),
 		// with no presence check and no notification.
-		`a tab beside you`, "--focus", `view\.open\.file`, `view\.open\.diff`, `pr\.open`, `do not ui\.notify`, `ui\.presence`,
+		`a tab beside you`, "--focus", `view\.open\.file`, `view\.open\.diff`, `pr\.open`, `no notification\.post --toast`, `app\.status --json`,
 		`daemon\.capabilities --group panel`, "no window shows",
 		// Settings by the names the user sees, and nothing run before they say yes.
 		"settings page label", "user says yes"}},
@@ -99,7 +99,7 @@ var rules = []rule{
 	{file: reactRef, says: []string{"<toaster />", "min-h-112", `theme\.css\?scheme=light`}},
 	// The theme fuzz: models missed the verbs, the floors, --replace and the scheme.
 	{file: themeRef, says: []string{
-		`body.{0,20}7:1`, `status.{0,20}4\.5:1`, `surface.{0,60}toward the text`, "contrast:", "--replace", "theme set-scheme",
+		`body.{0,20}7:1`, `status.{0,20}4\.5:1`, `surface.{0,60}toward the text`, "contrast:", "--replace", `settings set appearance\.theme`,
 		"never edit the themes folder", "theme list", `code-foundry-help/reference/themes\.md`}},
 	// The removed tabs' questions: what changed is the branch, not the uncommitted work.
 	{file: entryFile, description: true, says: []string{"worktree's changes or prs"}},
@@ -118,7 +118,7 @@ var rules = []rule{
 	// The source at the build's own revision, and the dev build's caveat.
 	{file: helpFile, says: []string{"reading the source", "dev build", `docs/architecture\.md`}},
 	{file: helpFile, says: []string{`reference/reading-the-source\.md`}},
-	{file: sourceRef, says: []string{"never answer that from memory", `daemon\.version --json`, "dev build", `docs/architecture\.md`}},
+	{file: sourceRef, says: []string{"never answer that from memory", `app\.status --json`, "dev build", `docs/architecture\.md`}},
 	// Round 3: rules read late or not at all from a reference earned their inline place.
 	{file: orchFile, says: []string{`git merge-tree --write-tree`, `git diff origin/<default> --stat`, "--descendants-of", "project branch delete"}},
 	{file: orchFile, says: []string{"distinct anchor", `git add -a`, "one line", "from the child's wake"}},

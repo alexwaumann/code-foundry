@@ -147,7 +147,7 @@ type cliAfter func(ctx context.Context, cl *cli, c *client.Client, uctx *v1.UiCo
 
 var cliAfters = map[string]cliAfter{
 	"plugin.surface": writeSurfaceShot,
-	"daemon.restart": waitForStop,
+	"daemon.stop":    waitForStop,
 	"app.restart":    waitForStop,
 }
 

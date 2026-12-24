@@ -165,7 +165,7 @@ var times = []string{fetchedAt, "projectsFetchedAt", "searchUrl", "lastActivityA
 // big reports that reading the resource takes longer than reading all the others. The page
 // watches it like them, but it is read again only after an action that changed it or is to,
 // and when the story ends.
-func big(call string) bool { return call == "settings.schema" || call == "daemon.capabilities" }
+func big(call string) bool { return call == "settings.get" || call == "daemon.capabilities" }
 
 // quiet takes what comes until nothing does any more, and everything that the page shows is
 // what a new read gives. It fails for those where the two differ though nothing is on its way,

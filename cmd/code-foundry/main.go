@@ -54,6 +54,8 @@ type cli struct {
 	// getenv reads the environment (os.Getenv); nil reads nothing. It supplies the
 	// default --context-thread (paths.EnvThread, set in a thread's Claude session).
 	getenv func(string) string
+	// local is what daemon.start and daemon.stop do without a daemon; nil: this home's.
+	local localDaemon
 	// asJSON and passesExit are the call's --json and whether it ends with the exit code of a
 	// program (programExits): as typed, until its flags are read.
 	asJSON, passesExit bool
@@ -114,7 +116,7 @@ func connectOptions(getenv func(string) string) (client.ConnectOptions, error) {
 }
 
 // dispatch runs a local verb, or else a daemon command. A local verb followed by a bare
-// word ("daemon status") is a daemon command name, not the verb with an argument.
+// word ("daemon stop") is a daemon command name, not the verb with an argument.
 func (cl *cli) dispatch(ctx context.Context, args []string) error {
 	if len(args) == 0 {
 		fmt.Fprintln(cl.stdout, "code-foundry: open the app with `code-foundry gui`.")
@@ -122,6 +124,9 @@ func (cl *cli) dispatch(ctx context.Context, args []string) error {
 		return nil
 	}
 	cl.asJSON, cl.passesExit = asks(args, "json"), passes(args)
+	if run, rest, ok := daemonLocal(args); ok {
+		return run(ctx, cl, rest)
+	}
 	name, rest := args[0], args[1:]
 	switch name {
 	case "help", "-h", "-help", "--help":
@@ -144,8 +149,8 @@ func (cl *cli) dispatch(ctx context.Context, args []string) error {
 }
 
 // verbTakesWords are the local verbs that take a positional word ("guide action", a
-// topic). Any other local verb followed by a word goes to the registry ("daemon status"
-// is daemon.status).
+// topic). Any other local verb followed by a word goes to the registry ("app status" is
+// app.status), but daemon.start and daemon.stop (daemonLocal).
 var verbTakesWords = map[string]bool{"guide": true}
 
 func localVerb(name string) (subcommand, bool) {

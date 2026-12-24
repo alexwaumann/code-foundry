@@ -22,7 +22,7 @@ async function openThemes(page: Page) {
   await expect(page.getByTestId("themes-page")).toBeVisible();
 }
 
-/** theme.edit's view, as the CLI, the card's Edit and the toast's Edit send it. */
+/** theme.open's view on a theme, as the CLI, the card's Edit and the toast's Edit send it. */
 async function themeEdit(id: string) {
   await expect.poll(() => emit({ showView: { name: `themes.edit.${id}` } })).toBeGreaterThan(0);
 }

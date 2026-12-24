@@ -3,16 +3,12 @@ package pageapi
 // Color themes.
 var (
 	// ThemeList is theme.list.
-	ThemeList = watch[None, Themes]("theme.list", AnyPage, "The color themes, the app's own and the user's, with their colors, and which are in use.")
-	// ThemeGet is theme.get.
-	ThemeGet = watch[ThemeArgs, Theme]("theme.get", AnyPage, "One color theme, as theme.list has it.")
-	// ThemeCheck is theme.check.
-	ThemeCheck = watch[ThemeArgs, ThemeContrast]("theme.check", AnyPage, "Which colors of one of the user's themes are hard to read. The app checks a theme when its file changes and a window is open. Until then checked is false, and a watch hears when it is.")
+	ThemeList = watch[ThemeListArgs, Themes]("theme.list", AnyPage, "The color themes, the app's own and the user's, with their colors, which are in use, and which colors of the user's are hard to read. The app checks one of the user's when its file changes and a window is open; until then its contrast says checked false, and a watch hears when it is checked.")
 )
 
-// ThemeArgs name a theme.
-type ThemeArgs struct {
-	ID string `json:"id" doc:"As theme.list gives it, such as github-dark."`
+// ThemeListArgs are theme.list's.
+type ThemeListArgs struct {
+	Theme string `json:"theme,omitempty" doc:"A theme's id, such as github-dark: that one alone. One that does not exist is the error not-found."`
 }
 
 // ThemePreference is when the app is dark.
@@ -43,20 +39,21 @@ type ThemeFileIssue struct {
 
 // Theme is a color theme.
 type Theme struct {
-	ID        string      `json:"id"`
-	Name      string      `json:"name"`
-	Scheme    ThemeScheme `json:"scheme"`
-	User      bool        `json:"user,omitempty" doc:"It is one of the user's, not one of the app's."`
-	Selected  bool        `json:"selected,omitempty" doc:"The app uses it for its scheme."`
-	Pair      string      `json:"pair,omitempty" doc:"The theme that goes with it in the other scheme."`
-	From      string      `json:"from,omitempty" doc:"The theme it was copied from."`
-	CreatedBy string      `json:"createdByThreadId,omitempty" doc:"The thread that made it."`
-	Source    string      `json:"source,omitempty" doc:"Where its colors are from."`
-	Base      ThemeBase   `json:"base" doc:"The colors that the rest is made from, as #rrggbb."`
-	Overrides []ThemeSlot `json:"overrides" doc:"The colors that it sets itself, by slot."`
-	Path      string      `json:"path,omitempty" doc:"The file of one of the user's."`
-	Version   string      `json:"version" doc:"Another one whenever the theme changes."`
-	History   []string    `json:"history" doc:"The earlier versions that the app keeps, newest first."`
+	ID        string         `json:"id"`
+	Name      string         `json:"name"`
+	Scheme    ThemeScheme    `json:"scheme"`
+	User      bool           `json:"user,omitempty" doc:"It is one of the user's, not one of the app's."`
+	Selected  bool           `json:"selected,omitempty" doc:"The app uses it for its scheme."`
+	Pair      string         `json:"pair,omitempty" doc:"The theme that goes with it in the other scheme."`
+	From      string         `json:"from,omitempty" doc:"The theme it was copied from."`
+	CreatedBy string         `json:"createdByThreadId,omitempty" doc:"The thread that made it."`
+	Source    string         `json:"source,omitempty" doc:"Where its colors are from."`
+	Base      ThemeBase      `json:"base" doc:"The colors that the rest is made from, as #rrggbb."`
+	Overrides []ThemeSlot    `json:"overrides" doc:"The colors that it sets itself, by slot."`
+	Path      string         `json:"path,omitempty" doc:"The file of one of the user's."`
+	Version   string         `json:"version" doc:"Another one whenever the theme changes."`
+	History   []string       `json:"history" doc:"The earlier versions that the app keeps, newest first."`
+	Contrast  *ThemeContrast `json:"contrast,omitempty" doc:"Only the user's: which of its colors in this version are hard to read."`
 }
 
 // ThemeBase is what a theme has to say.
@@ -89,10 +86,8 @@ type ThemeSlot struct {
 	Color string `json:"color" doc:"As #rrggbb or #rrggbbaa."`
 }
 
-// ThemeContrast is theme.check's result.
+// ThemeContrast is which colors of one of the user's themes are hard to read.
 type ThemeContrast struct {
-	ID      string             `json:"id"`
-	Version string             `json:"version" doc:"The version of the theme that this is about."`
 	Checked bool               `json:"checked" doc:"False until the app has checked this version. issues and stale are then empty and mean nothing."`
 	Issues  []ThemeContrastGap `json:"issues" doc:"The pairs of colors that are too close."`
 	Stale   []ThemeStaleSlot   `json:"stale" doc:"The overrides whose color would no longer be the one they replaced."`

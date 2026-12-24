@@ -269,7 +269,7 @@ describe("Settings → Plugins: the default list", () => {
     const d = details("linear");
     expect(d.getByTestId("plugin-host-need").textContent).toBe("Version 1.4.0 needs Code Foundry 0.31.0 or newer. You have 0.29.2. Update Code Foundry");
     fireEvent.click(d.getByTestId("plugin-host-need-update"));
-    expect(m.startCommandNamed).toHaveBeenCalledWith("app.update.check");
+    expect(m.startCommandNamed).toHaveBeenCalledWith("app.update");
   });
 
   it("an update offered: Update to X, which goes once updated", () => {
@@ -558,7 +558,7 @@ describe("Settings → Plugins: searching and Browse all", () => {
     fireEvent.click(r.getByTestId("catalog-chevron"));
     expect(r.getByTestId("plugin-host-need").textContent).toBe("Version 1.0.0 needs Code Foundry 0.31.0 or newer. You have 0.29.2. Update Code Foundry");
     fireEvent.click(r.getByTestId("plugin-host-need-update"));
-    expect(m.startCommandNamed).toHaveBeenCalledWith("app.update.check");
+    expect(m.startCommandNamed).toHaveBeenCalledWith("app.update");
   });
 
   it("an installed entry with nothing to do says so", () => {

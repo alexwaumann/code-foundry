@@ -97,25 +97,26 @@
         }
       }
     },
-    "app.relaunch": {},
+    "app.open": {
+      "noKeybinding": true
+    },
     "app.restart": {
       "confirm": "Restart Code Foundry? Threads keep their history; a message starts each again.",
       "confirmLabel": "Restart",
       "computed": [
         "confirm",
+        "confirmIf",
         "confirmLabel",
         "title"
       ]
     },
+    "app.status": {
+      "noKeybinding": true
+    },
     "app.update": {
       "computed": [
-        "title",
-        "when"
+        "title"
       ]
-    },
-    "app.update.check": {},
-    "app.version": {
-      "noKeybinding": true
     },
     "artifact.attach": {
       "noKeybinding": true,
@@ -277,18 +278,15 @@
     "daemon.capabilities": {
       "noKeybinding": true
     },
-    "daemon.restart": {
-      "confirm": "Restart the daemon? Threads keep their history; a message starts each again.",
-      "confirmLabel": "Restart",
+    "daemon.start": {
+      "noKeybinding": true
+    },
+    "daemon.stop": {
+      "confirm": "Stop the daemon? Threads keep their history. It stays off until `code-foundry daemon start`, or Start in the app, starts it.",
+      "confirmLabel": "Stop",
       "computed": [
         "confirm"
       ]
-    },
-    "daemon.status": {
-      "noKeybinding": true
-    },
-    "daemon.version": {
-      "noKeybinding": true
     },
     "data.list": {
       "noKeybinding": true
@@ -310,37 +308,40 @@
       }
     },
     "dictation.allow": {
+      "internal": "window",
       "computed": [
         "when",
         "whyUnavailable"
       ]
     },
-    "dictation.download": {
-      "computed": [
-        "when",
-        "whyUnavailable"
-      ]
-    },
-    "dictation.download.cancel": {
-      "computed": [
-        "when",
-        "whyUnavailable"
-      ]
-    },
-    "dictation.hold": {
+    "dictation.hold-key": {
       "noKeybinding": true,
-      "internal": "window"
-    },
-    "dictation.hold.pause": {
       "internal": "window",
+      "rows": {
+        "dictation.hold-key --paused": {
+          "computed": [
+            "when"
+          ]
+        },
+        "dictation.hold-key --paused=false": {
+          "computed": [
+            "when"
+          ]
+        }
+      }
+    },
+    "dictation.model.download": {
       "computed": [
         "when",
         "whyUnavailable"
       ]
     },
-    "dictation.hold.resume": {
-      "internal": "window",
+    "dictation.model.remove": {
+      "confirm": "Remove the dictation model? Dictation stops until you download it again (about 0.9 GB).",
+      "confirmLabel": "Remove",
       "computed": [
+        "confirmIf",
+        "title",
         "when",
         "whyUnavailable"
       ]
@@ -360,24 +361,11 @@
         "whyUnavailable"
       ]
     },
-    "dictation.remove": {
-      "confirm": "Remove the dictation model? Dictation stops until you download it again (about 0.9 GB).",
-      "confirmLabel": "Remove",
-      "computed": [
-        "when",
-        "whyUnavailable"
-      ]
-    },
-    "dictation.start": {
-      "noKeybinding": true
-    },
     "dictation.status": {
       "noKeybinding": true
     },
-    "dictation.stop": {
-      "noKeybinding": true
-    },
     "dictation.toggle": {
+      "internal": "window",
       "computed": [
         "when",
         "whyUnavailable"
@@ -389,17 +377,8 @@
         "whyUnavailable"
       ]
     },
-    "dictation.vocabulary.edit": {
-      "noKeybinding": true,
-      "computed": [
-        "when",
-        "whyUnavailable"
-      ],
-      "args": {
-        "term": {
-          "required": true
-        }
-      }
+    "dictation.vocabulary.list": {
+      "noKeybinding": true
     },
     "dictation.vocabulary.remove": {
       "noKeybinding": true,
@@ -428,12 +407,6 @@
           "required": true
         }
       }
-    },
-    "ember.disable": {
-      "noKeybinding": true
-    },
-    "ember.enable": {
-      "noKeybinding": true
     },
     "ember.followup.act": {
       "noKeybinding": true,
@@ -785,15 +758,6 @@
         }
       }
     },
-    "layout.threads-open-as.preview": {
-      "noKeybinding": true,
-      "internal": "window",
-      "args": {
-        "to": {
-          "required": true
-        }
-      }
-    },
     "memory.add": {
       "noKeybinding": true,
       "args": {
@@ -820,27 +784,35 @@
     },
     "notification.act": {
       "noKeybinding": true,
+      "internal": "window",
       "args": {
-        "id": {
+        "notification": {
           "required": true,
           "id": "notification"
         }
       }
-    },
-    "notification.clear": {
-      "noKeybinding": true
     },
     "notification.dismiss": {
       "noKeybinding": true,
       "args": {
-        "id": {
-          "required": true,
-          "id": "notification"
+        "notification": {
+          "id": "notification",
+          "idList": true
+        }
+      },
+      "rows": {
+        "notification.dismiss --all": {
+          "noKeybinding": true
         }
       }
     },
     "notification.list": {
-      "noKeybinding": true
+      "noKeybinding": true,
+      "args": {
+        "notification": {
+          "id": "notification"
+        }
+      }
     },
     "notification.post": {
       "noKeybinding": true,
@@ -855,8 +827,9 @@
     },
     "notification.seen": {
       "noKeybinding": true,
+      "internal": "window",
       "args": {
-        "id": {
+        "notification": {
           "id": "notification"
         }
       }
@@ -864,7 +837,7 @@
     "notification.snooze": {
       "noKeybinding": true,
       "args": {
-        "id": {
+        "notification": {
           "required": true,
           "id": "notification"
         },
@@ -881,7 +854,6 @@
         }
       }
     },
-    "notifications.test": {},
     "page.check": {
       "noKeybinding": true,
       "args": {
@@ -967,6 +939,10 @@
           "required": true
         }
       }
+    },
+    "palette.open": {
+      "noKeybinding": true,
+      "internal": "window"
     },
     "pane.close": {
       "args": {
@@ -1801,12 +1777,10 @@
         }
       }
     },
-    "settings.file": {
-      "noKeybinding": true
-    },
     "settings.get": {
       "noKeybinding": true
     },
+    "settings.open": {},
     "settings.reset": {
       "noKeybinding": true,
       "args": {
@@ -1817,7 +1791,15 @@
     },
     "settings.reveal": {},
     "settings.set": {
+      "confirm": "Switch how threads open?",
+      "confirmLabel": "Switch",
+      "confirmTone": "neutral",
       "noKeybinding": true,
+      "computed": [
+        "confirm",
+        "confirmIf",
+        "confirmLabel"
+      ],
       "args": {
         "key": {
           "required": true
@@ -2163,16 +2145,6 @@
         }
       }
     },
-    "theme.check": {
-      "noKeybinding": true,
-      "args": {
-        "id": {
-          "required": true,
-          "enumFunc": true,
-          "enumMiss": true
-        }
-      }
-    },
     "theme.delete": {
       "confirm": "Delete the theme {theme}? Its file in the themes directory is removed.",
       "confirmLabel": "Delete",
@@ -2181,39 +2153,23 @@
         "confirmIf"
       ]
     },
-    "theme.duplicate": {
-      "args": {
-        "theme": {
-          "required": true,
-          "enumFunc": true,
-          "enumMiss": true
-        }
-      }
-    },
-    "theme.edit": {
-      "args": {
-        "theme": {
-          "required": true,
-          "enumFunc": true,
-          "enumMiss": true
-        }
-      }
-    },
-    "theme.get": {
+    "theme.list": {
       "noKeybinding": true,
       "args": {
-        "id": {
-          "required": true,
+        "theme": {
           "enumFunc": true,
           "enumMiss": true
         }
       }
     },
-    "theme.list": {
-      "noKeybinding": true
+    "theme.open": {
+      "args": {
+        "theme": {
+          "enumFunc": true,
+          "enumMiss": true
+        }
+      }
     },
-    "theme.pick": {},
-    "theme.reset": {},
     "theme.restore": {
       "noKeybinding": true,
       "args": {
@@ -2230,28 +2186,12 @@
     "theme.save": {
       "noKeybinding": true
     },
-    "theme.set-dark": {
+    "theme.set": {
       "args": {
         "theme": {
           "required": true,
           "enumFunc": true,
           "enumMiss": true
-        }
-      }
-    },
-    "theme.set-light": {
-      "args": {
-        "theme": {
-          "required": true,
-          "enumFunc": true,
-          "enumMiss": true
-        }
-      }
-    },
-    "theme.set-scheme": {
-      "args": {
-        "scheme": {
-          "required": true
         }
       }
     },
@@ -2500,19 +2440,6 @@
         "ids": {
           "id": "thread",
           "idList": true
-        }
-      }
-    },
-    "thread.look": {
-      "noKeybinding": true,
-      "computed": [
-        "when"
-      ],
-      "args": {
-        "id": {
-          "context": "thread",
-          "required": true,
-          "id": "thread"
         }
       }
     },
@@ -3245,26 +3172,6 @@
         }
       }
     },
-    "ui.notify": {
-      "noKeybinding": true,
-      "args": {
-        "title": {
-          "required": true
-        }
-      }
-    },
-    "ui.palette.open": {
-      "noKeybinding": true
-    },
-    "ui.presence": {
-      "noKeybinding": true,
-      "args": {
-        "thread": {
-          "context": "thread",
-          "id": "thread"
-        }
-      }
-    },
     "url.open": {
       "noKeybinding": true,
       "args": {
@@ -3353,7 +3260,6 @@
         }
       }
     },
-    "view.settings": {},
     "view.thread-diff": {
       "args": {
         "tab": {

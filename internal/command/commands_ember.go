@@ -10,7 +10,6 @@ import (
 
 	"connectrpc.com/connect"
 
-	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/store/ember"
 	layoutstore "github.com/alexwaumann/code-foundry/internal/store/layout"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
@@ -48,14 +47,13 @@ type EmberBackend interface {
 
 var _ EmberBackend = (*ember.Store)(nil)
 
-// EmberDeps are the ember.* commands' dependencies: the store, the settings for
-// ember.enable and ember.disable, the thread store for ember.task.done's branch check
-// (ember.task.start creates its worker through thread.new in the registry) and the layout
-// for ember.open.
+// EmberDeps are the ember.* commands' dependencies: the store, the thread store for
+// ember.task.done's branch check (ember.task.start creates its worker through thread.new in
+// the registry) and the layout for ember.open. Ember is turned on and off with settings set
+// ember.enabled.
 type EmberDeps struct {
-	Ember    EmberBackend
-	Settings SettingsBackend
-	Thread   ThreadBackend
+	Ember  EmberBackend
+	Thread ThreadBackend
 	// Layout is where ember.open shows Ember.
 	Layout layoutstore.Store
 	// RemoteBranch reports whether origin/<branch> exists in a worktree. Default: git
@@ -71,15 +69,27 @@ type EmberDeps struct {
 // emberCategory is the commands' category (and guide topic).
 const emberCategory = "Ember"
 
-// emberEnabledKey is the setting ember.enable and ember.disable set (settings imports
-// this package, so its constant is not reachable here).
-const emberEnabledKey = "ember.enabled"
+// emberSettleWait bounds how long settings.set waits for Ember's thread after turning it on.
+const emberSettleWait = 10 * time.Second
 
-// emberEnableWait bounds how long ember.enable waits for the resident thread.
-const emberEnableWait = 10 * time.Second
+// EmberSettle is SettingsDeps.Settle for Ember: after ember.enabled is set, it waits until
+// Ember is on and has its thread, or off, as turning Ember on or off by its own commands did, so that the
+// next call can send it a message.
+func EmberSettle(e EmberBackend) func(context.Context, map[string]string) {
+	return func(ctx context.Context, values map[string]string) {
+		v, ok := values["ember.enabled"]
+		if !ok || e == nil {
+			return
+		}
+		on := v == "true"
+		ctx, cancel := context.WithTimeout(ctx, emberSettleWait)
+		defer cancel()
+		_, _ = e.Await(ctx, func(s *ember.Snapshot) bool { return s.Status.Enabled == on && (!on || s.Status.ThreadID != "") })
+	}
+}
 
-// RegisterEmber registers ember.status, ember.open, ember.enable, ember.disable, private
-// memory, requests, follow-ups and tasks. ember.task.start invokes thread.new through r.
+// RegisterEmber registers ember.status, ember.open, private memory, requests, follow-ups and
+// tasks. ember.task.start invokes thread.new through r.
 func RegisterEmber(r *Registry, d EmberDeps) error {
 	if d.Ember == nil {
 		d.Ember = noEmber{}
@@ -95,34 +105,6 @@ func RegisterEmber(r *Registry, d EmberDeps) error {
 	}
 	r.SetIDLister(EmberTaskID, func(context.Context) ([]string, error) { return d.Ember.TaskIDs(), nil })
 	r.SetEmberThread(func() string { return d.Ember.Snapshot().Status.ThreadID })
-	// status is res, of a change to Ember, with Ember's state as ember.status gives it.
-	status := func(ctx context.Context, c Context, res Result) (Result, error) {
-		return changedRecord[pageapi.EmberState](ctx, r, c, res, "ember.status", nil), nil
-	}
-	setEnabled := func(ctx context.Context, c Context, on bool) (Result, error) {
-		if d.Settings == nil {
-			return Result{}, connect.NewError(connect.CodeUnimplemented, errors.New("no settings store"))
-		}
-		if _, err := d.Settings.Update(ctx, connect.NewRequest(&v1.UpdateSettingsRequest{
-			Values: map[string]string{emberEnabledKey: fmt.Sprint(on)},
-		})); err != nil {
-			return Result{}, err
-		}
-		wctx, cancel := context.WithTimeout(ctx, emberEnableWait)
-		defer cancel()
-		snap, err := d.Ember.Await(wctx, func(s *ember.Snapshot) bool { return s.Status.Enabled == on && (!on || s.Status.ThreadID != "") })
-		if err != nil && ctx.Err() != nil {
-			return Result{}, err
-		}
-		res := Result{Message: "Ember is on: thread " + snap.Status.ThreadID + " in " + d.Ember.Dir()}
-		switch {
-		case !on:
-			res.Message = "Ember is off; its thread stays (" + snap.Status.ThreadID + ")"
-		case snap.Status.ThreadID == "":
-			res.Message = "Ember is on; its thread is being made (code-foundry ember status)"
-		}
-		return status(ctx, c, res)
-	}
 	return errors.Join(r.RegisterAll(
 		emberOpen(d),
 		Command{
@@ -142,26 +124,6 @@ func RegisterEmber(r *Registry, d EmberDeps) error {
 				}
 				return Result{Message: formatEmberStatus(st, d.Now()), JSON: st}, nil
 			},
-		},
-		Command{
-			Name:         "ember.enable",
-			JSON:         reflect.TypeFor[pageapi.EmberState](),
-			NoPalette:    true,
-			Title:        "Ember: Turn On",
-			Description:  "Turn Ember on (the ember.enabled setting): its thread is made on first use, in ~/.code-foundry/residents/ember.",
-			Category:     emberCategory,
-			NoKeybinding: true,
-			Run:          func(ctx context.Context, c Context, _ Args) (Result, error) { return setEnabled(ctx, c, true) },
-		},
-		Command{
-			Name:         "ember.disable",
-			JSON:         reflect.TypeFor[pageapi.EmberState](),
-			NoPalette:    true,
-			Title:        "Ember: Turn Off",
-			Description:  "Turn Ember off (the ember.enabled setting): its process stops and its timers go; its thread, memory and board stay.",
-			Category:     emberCategory,
-			NoKeybinding: true,
-			Run:          func(ctx context.Context, c Context, _ Args) (Result, error) { return setEnabled(ctx, c, false) },
 		},
 	), registerEmberTasks(r, d), registerEmberMemory(r, d.Ember), registerEmberRequests(r, d), registerEmberFollowUps(r, d), registerEmberReset(r, d.Ember))
 }
@@ -191,7 +153,7 @@ func formatEmberStatus(v pageapi.EmberState, now time.Time) string {
 	}
 	fmt.Fprintf(&b, "Ember: %s (%s)\n", state, v.Dir)
 	if v.ThreadID == "" {
-		b.WriteString("thread: none yet (code-foundry ember enable)\n")
+		b.WriteString("thread: none yet (code-foundry settings set ember.enabled true)\n")
 	} else {
 		epoch := fmt.Sprintf("epoch %d", v.Epoch)
 		if !v.EpochStartedAt.IsZero() {

@@ -52,7 +52,7 @@ afterEach(() => {
   fakeDictation.reset();
 });
 
-describe("dictation.hold", () => {
+describe("dictation.hold-key", () => {
   it("press starts the composer dictation.toggle would pick, and release ends it with its last phrase", async () => {
     await hold();
     const c = composer("c1");

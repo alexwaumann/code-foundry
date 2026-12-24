@@ -77,7 +77,7 @@ type ViewDeps struct {
 	// (artifacts.go). Nil: they fail with Unimplemented.
 	Attach    ArtifactAttacher
 	Artifacts ArtifactBackend
-	// Settings lists the settings pages view.settings --page takes (SettingsService.GetSchema).
+	// Settings lists the settings pages settings.open --page takes (SettingsService.GetSchema).
 	// Nil: only the GUI's own pages (SettingsGUIPages).
 	Settings SettingsSchemaReader
 	// Workspaces resolves view.projects --workspace (an id or a name) to its id. Nil: the
@@ -153,7 +153,7 @@ func (d ViewDeps) refusePage(uctx Context, a Args) error {
 
 // RegisterView registers the View category's verbs:
 //
-//   - the pages: view.usage, view.settings and help.open, which move every window
+//   - the pages: view.usage, settings.open and help.open, which move every window
 //     (UiIntent.ShowView, showPage), and pr.dashboard.open and view.projects, a tab of the
 //     layout (showPageTab);
 //   - actions on each window's state (ShowView): view.back, view.forward, thread.previous

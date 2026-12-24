@@ -72,7 +72,7 @@ func emberTaskStart(r *Registry, d EmberDeps) Command {
 				creator = d.Ember.Snapshot().Status.ThreadID
 			}
 			if creator == "" {
-				return Result{}, InvalidArg("created-by", "Ember has no thread yet (code-foundry ember enable), and none was given")
+				return Result{}, InvalidArg("created-by", "Ember has no thread yet (code-foundry settings set ember.enabled true), and none was given")
 			}
 			if a.Has("budget") {
 				if _, err := parseUSD("budget", a.String("budget")); err != nil {

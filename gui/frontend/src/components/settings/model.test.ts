@@ -137,8 +137,8 @@ describe("keybindings", () => {
     kb("thread.new", "thread", "cmd+n"),
     kb("thread.rename", "thread"),
     kb("thread.archive", "thread"),
-    kb("view.settings", "view", "cmd+,"),
-    kb("daemon.restart", "daemon"),
+    kb("settings.open", "view", "cmd+,"),
+    kb("daemon.stop", "daemon"),
     kb("git.fetch", "git", "cmd+alt+f"),
   ];
 
@@ -152,7 +152,7 @@ describe("keybindings", () => {
     const b = bucketKeybindings(sections, fields, values, true);
     expect(b.categories.map((c) => [c.section.id, c.shown.map((f) => f.key), c.unbound.map((f) => f.key)])).toEqual([
       ["thread", ["keybindings.thread.new", "keybindings.thread.rename"], ["keybindings.thread.archive"]],
-      ["view", ["keybindings.view.settings"], []],
+      ["view", ["keybindings.settings.open"], []],
     ]);
     expect(b.empty.map((e) => [e.section.id, e.fields.length])).toEqual([
       ["daemon", 1],

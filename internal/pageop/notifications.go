@@ -17,14 +17,16 @@ import (
 
 func init() {
 	provide(func(d Deps) plugin.Provider { return plugin.Watched(pageapi.NotificationList, notificationList{d}) })
-	provide(func(d Deps) plugin.Provider { return plugin.Watched(pageapi.NotificationGet, notificationGet{d}) })
 }
 
 // notificationList is the bell.
 type notificationList struct{ Deps }
 
 func (notificationList) Normalize(a *pageapi.NotificationListArgs) error {
+	a.Notification = strings.TrimSpace(a.Notification)
 	switch {
+	case a.Notification != "" && (a.Closed > 0 || a.After != ""):
+		return errors.New("one notification takes no closed or after")
 	case a.Closed > notification.MaxClosedPage:
 		return fmt.Errorf("closed is at most %d", notification.MaxClosedPage)
 	case a.After != "" && a.Closed == 0:
@@ -34,8 +36,19 @@ func (notificationList) Normalize(a *pageapi.NotificationListArgs) error {
 }
 
 func (n notificationList) Read(_ context.Context, a pageapi.NotificationListArgs) (out pageapi.Notifications, err error) {
-	snap, closed := n.Notification.List(a.Closed > 0)
+	snap, closed := n.Notification.List(a.Closed > 0 || a.Notification != "")
 	out.Unseen, out.TimeSensitive = snap.GetUnseen(), snap.GetTimeSensitive()
+	if a.Notification != "" {
+		// One, also after it closed.
+		for _, x := range slices.Concat(snap.GetNotifications(), closed) {
+			if x.GetId() == a.Notification {
+				one, err := notificationRecord(x)
+				out.Items = []pageapi.Notification{one}
+				return out, err
+			}
+		}
+		return pageapi.Notifications{}, notFound("notification", a.Notification)
+	}
 	if out.Items, err = notificationRecords(snap.GetNotifications()); err != nil {
 		return out, err
 	}
@@ -54,28 +67,6 @@ func (n notificationList) Read(_ context.Context, a pageapi.NotificationListArgs
 }
 
 func (n notificationList) Changes(pageapi.NotificationListArgs) []plugin.Change {
-	return []plugin.Change{plugin.On[notification.Event](n.Bus, nil)}
-}
-
-// notificationGet is one of it, also after it closed.
-type notificationGet struct{ Deps }
-
-func (notificationGet) Normalize(a *pageapi.NotificationArgs) error {
-	a.ID = strings.TrimSpace(a.ID)
-	return wantID(a.ID, "a notification's")
-}
-
-func (n notificationGet) Read(_ context.Context, a pageapi.NotificationArgs) (pageapi.Notification, error) {
-	snap, closed := n.Notification.List(true)
-	for _, x := range slices.Concat(snap.GetNotifications(), closed) {
-		if x.GetId() == a.ID {
-			return notificationRecord(x)
-		}
-	}
-	return pageapi.Notification{}, notFound("notification", a.ID)
-}
-
-func (n notificationGet) Changes(pageapi.NotificationArgs) []plugin.Change {
 	return []plugin.Change{plugin.On[notification.Event](n.Bus, nil)}
 }
 

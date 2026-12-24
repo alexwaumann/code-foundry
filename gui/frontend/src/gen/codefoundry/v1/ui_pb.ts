@@ -16,7 +16,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file codefoundry/v1/ui.proto.
  */
 export const file_codefoundry_v1_ui: GenFile = /*@__PURE__*/
-  fileDesc("Chdjb2RlZm91bmRyeS92MS91aS5wcm90bxIOY29kZWZvdW5kcnkudjEiYwoSVGhlbWVDb250cmFzdElzc3VlEgwKBHNsb3QYASABKAkSDwoHYWdhaW5zdBgCIAEoCRINCgVsYWJlbBgDIAEoCRINCgVyYXRpbxgEIAEoARIQCghyZXF1aXJlZBgFIAEoASJNCg1UaGVtZVN0YWxlUGluEgwKBHNsb3QYASABKAkSDgoGcGlubmVkGAIgASgJEg0KBWJhc2lzGAMgASgJEg8KB2Rlcml2ZWQYBCABKAkijAEKC1RoZW1lUmVwb3J0EgoKAmlkGAEgASgJEg8KB3ZlcnNpb24YAiABKAkSMgoGaXNzdWVzGAMgAygLMiIuY29kZWZvdW5kcnkudjEuVGhlbWVDb250cmFzdElzc3VlEiwKBXN0YWxlGAQgAygLMh0uY29kZWZvdW5kcnkudjEuVGhlbWVTdGFsZVBpbiJJChlQdWJsaXNoVGhlbWVSZXBvcnRSZXF1ZXN0EiwKB3JlcG9ydHMYASADKAsyGy5jb2RlZm91bmRyeS52MS5UaGVtZVJlcG9ydCIcChpQdWJsaXNoVGhlbWVSZXBvcnRSZXNwb25zZSITChFXYXRjaFNob3RzUmVxdWVzdCLAAQoLU2hvdFJlcXVlc3QSCgoCaWQYASABKAkSJwoDcmVmGAIgASgLMhouY29kZWZvdW5kcnkudjEuU3VyZmFjZVJlZhIQCghpbnN0YW5jZRgDIAEoCRITCgttaW5fdmVyc2lvbhgEIAEoBBINCgV3aWR0aBgFIAEoBRIOCgZoZWlnaHQYBiABKAUSJgoEcGFnZRgHIAEoCzIYLmNvZGVmb3VuZHJ5LnYxLlBhZ2VTaG90Eg4KBnNjaGVtZRgIIAEoCSJLCghQYWdlU2hvdBIMCgRwYXRoGAEgASgJEhEKCXRocmVhZF9pZBgCIAEoCRIRCglzZXR0bGVfbXMYAyABKAUSCwoDcG5nGAQgASgIIrsBChJQdWJsaXNoU2hvdFJlcXVlc3QSCgoCaWQYASABKAkSCwoDcG5nGAIgASgMEg0KBWVycm9yGAMgASgJEhYKDmNvbnRlbnRfaGVpZ2h0GAQgASgFEjQKC3BhZ2VfcmVwb3J0GAUgASgLMh8uY29kZWZvdW5kcnkudjEuUGFnZUNoZWNrUmVwb3J0Ei8KB21ldHJpY3MYBiABKAsyHi5jb2RlZm91bmRyeS52MS5TdXJmYWNlTWV0cmljcyIVChNQdWJsaXNoU2hvdFJlc3BvbnNlIpsBChNQdWJsaXNoVGhlbWVSZXF1ZXN0EgoKAmlkGAEgASgJEg4KBnNjaGVtZRgCIAEoCRI7CgR2YXJzGAMgAygLMi0uY29kZWZvdW5kcnkudjEuUHVibGlzaFRoZW1lUmVxdWVzdC5WYXJzRW50cnkaKwoJVmFyc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEiFgoUUHVibGlzaFRoZW1lUmVzcG9uc2UiEQoPR2V0VGhlbWVSZXF1ZXN0IqgBChBHZXRUaGVtZVJlc3BvbnNlEgoKAmlkGAEgASgJEg4KBnNjaGVtZRgCIAEoCRI4CgR2YXJzGAMgAygLMiouY29kZWZvdW5kcnkudjEuR2V0VGhlbWVSZXNwb25zZS5WYXJzRW50cnkSEQoJcHVibGlzaGVkGAQgASgIGisKCVZhcnNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBIhUKE1dhdGNoSW50ZW50c1JlcXVlc3Qi2QwKCFVpSW50ZW50EkAKDmZvY3VzX3Rlcm1pbmFsGAEgASgLMiYuY29kZWZvdW5kcnkudjEuVWlJbnRlbnQuRm9jdXNUZXJtaW5hbEgAEj4KDWZvY3VzX3Byb2plY3QYAiABKAsyJS5jb2RlZm91bmRyeS52MS5VaUludGVudC5Gb2N1c1Byb2plY3RIABI8CgxvcGVuX3BhbGV0dGUYAyABKAsyJC5jb2RlZm91bmRyeS52MS5VaUludGVudC5PcGVuUGFsZXR0ZUgAEjEKBm5vdGlmeRgEIAEoCzIfLmNvZGVmb3VuZHJ5LnYxLlVpSW50ZW50Lk5vdGlmeUgAEjwKDGZvY3VzX3RocmVhZBgFIAEoCzIkLmNvZGVmb3VuZHJ5LnYxLlVpSW50ZW50LkZvY3VzVGhyZWFkSAASNgoJc2hvd192aWV3GAYgASgLMiEuY29kZWZvdW5kcnkudjEuVWlJbnRlbnQuU2hvd1ZpZXdIABJDChBwbGF5X2FsZXJ0X3NvdW5kGAcgASgLMicuY29kZWZvdW5kcnkudjEuVWlJbnRlbnQuUGxheUFsZXJ0U291bmRIABI/Cg5zaG93X2FnZW50X3J1bhgIIAEoCzIlLmNvZGVmb3VuZHJ5LnYxLlVpSW50ZW50LlNob3dBZ2VudFJ1bkgAEkAKDmludm9rZV9jb21tYW5kGAkgASgLMiYuY29kZWZvdW5kcnkudjEuVWlJbnRlbnQuSW52b2tlQ29tbWFuZEgAEkAKDnN0YWdlX2NvbXBvc2VyGAogASgLMiYuY29kZWZvdW5kcnkudjEuVWlJbnRlbnQuU3RhZ2VDb21wb3NlckgAGjAKDVN0YWdlQ29tcG9zZXISEQoJdGhyZWFkX2lkGAEgASgJEgwKBHRleHQYAiABKAkaxgEKDUludm9rZUNvbW1hbmQSDAoEbmFtZRgBIAEoCRI+CgRhcmdzGAIgAygLMjAuY29kZWZvdW5kcnkudjEuVWlJbnRlbnQuSW52b2tlQ29tbWFuZC5BcmdzRW50cnkSKgoHY29udGV4dBgDIAEoCzIZLmNvZGVmb3VuZHJ5LnYxLlVpQ29udGV4dBIOCgZjYWxsZXIYBCABKAkaKwoJQXJnc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEaMQoMU2hvd0FnZW50UnVuEhEKCXRocmVhZF9pZBgBIAEoCRIOCgZydW5faWQYAiABKAkaIAoOUGxheUFsZXJ0U291bmQSDgoGdm9sdW1lGAEgASgFGpcBCghTaG93VmlldxIMCgRuYW1lGAEgASgJEj0KBnBhcmFtcxgDIAMoCzItLmNvZGVmb3VuZHJ5LnYxLlVpSW50ZW50LlNob3dWaWV3LlBhcmFtc0VudHJ5Gi0KC1BhcmFtc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAFKBAgCEANSCXRocmVhZF9pZBoyCgtGb2N1c1RocmVhZBIRCgl0aHJlYWRfaWQYASABKAkSEAoIZXhwbGljaXQYAiABKAgaJAoNRm9jdXNUZXJtaW5hbBITCgt0ZXJtaW5hbF9pZBgBIAEoCRo5CgxGb2N1c1Byb2plY3QSEgoKcHJvamVjdF9pZBgBIAEoCRIVCg13b3JrdHJlZV9wYXRoGAIgASgJGhwKC09wZW5QYWxldHRlEg0KBXF1ZXJ5GAEgASgJGrICCgZOb3RpZnkSNAoFbGV2ZWwYASABKA4yJS5jb2RlZm91bmRyeS52MS5VaUludGVudC5Ob3RpZnkuTGV2ZWwSDQoFdGl0bGUYAiABKAkSDAoEYm9keRgDIAEoCRIMCgRsaW5rGAQgASgJEhIKCmxpbmtfbGFiZWwYBSABKAkSFgoOc2Vjb25kYXJ5X2xpbmsYBiABKAkSHAoUc2Vjb25kYXJ5X2xpbmtfbGFiZWwYByABKAkSFgoOdW5sZXNzX3Nob3dpbmcYCCABKAkiZQoFTGV2ZWwSFQoRTEVWRUxfVU5TUEVDSUZJRUQQABIOCgpMRVZFTF9JTkZPEAESEQoNTEVWRUxfV0FSTklORxACEg8KC0xFVkVMX0VSUk9SEAMSEQoNTEVWRUxfU1VDQ0VTUxAEQggKBmludGVudDKnBAoJVWlTZXJ2aWNlElEKDFdhdGNoSW50ZW50cxIjLmNvZGVmb3VuZHJ5LnYxLldhdGNoSW50ZW50c1JlcXVlc3QaGC5jb2RlZm91bmRyeS52MS5VaUludGVudCIAMAESWwoMUHVibGlzaFRoZW1lEiMuY29kZWZvdW5kcnkudjEuUHVibGlzaFRoZW1lUmVxdWVzdBokLmNvZGVmb3VuZHJ5LnYxLlB1Ymxpc2hUaGVtZVJlc3BvbnNlIgASTwoIR2V0VGhlbWUSHy5jb2RlZm91bmRyeS52MS5HZXRUaGVtZVJlcXVlc3QaIC5jb2RlZm91bmRyeS52MS5HZXRUaGVtZVJlc3BvbnNlIgASbQoSUHVibGlzaFRoZW1lUmVwb3J0EikuY29kZWZvdW5kcnkudjEuUHVibGlzaFRoZW1lUmVwb3J0UmVxdWVzdBoqLmNvZGVmb3VuZHJ5LnYxLlB1Ymxpc2hUaGVtZVJlcG9ydFJlc3BvbnNlIgASUAoKV2F0Y2hTaG90cxIhLmNvZGVmb3VuZHJ5LnYxLldhdGNoU2hvdHNSZXF1ZXN0GhsuY29kZWZvdW5kcnkudjEuU2hvdFJlcXVlc3QiADABElgKC1B1Ymxpc2hTaG90EiIuY29kZWZvdW5kcnkudjEuUHVibGlzaFNob3RSZXF1ZXN0GiMuY29kZWZvdW5kcnkudjEuUHVibGlzaFNob3RSZXNwb25zZSIAQr8BChJjb20uY29kZWZvdW5kcnkudjFCB1VpUHJvdG9QAVpHZ2l0aHViLmNvbS9hbGV4d2F1bWFubi9jb2RlLWZvdW5kcnkvZ2VuL2dvL2NvZGVmb3VuZHJ5L3YxO2NvZGVmb3VuZHJ5djGiAgNDWFiqAg5Db2RlZm91bmRyeS5WMcoCDkNvZGVmb3VuZHJ5XFYx4gIaQ29kZWZvdW5kcnlcVjFcR1BCTWV0YWRhdGHqAg9Db2RlZm91bmRyeTo6VjFiBnByb3RvMw", [file_codefoundry_v1_command, file_codefoundry_v1_page, file_codefoundry_v1_plugin]);
+  fileDesc("Chdjb2RlZm91bmRyeS92MS91aS5wcm90bxIOY29kZWZvdW5kcnkudjEiYwoSVGhlbWVDb250cmFzdElzc3VlEgwKBHNsb3QYASABKAkSDwoHYWdhaW5zdBgCIAEoCRINCgVsYWJlbBgDIAEoCRINCgVyYXRpbxgEIAEoARIQCghyZXF1aXJlZBgFIAEoASJNCg1UaGVtZVN0YWxlUGluEgwKBHNsb3QYASABKAkSDgoGcGlubmVkGAIgASgJEg0KBWJhc2lzGAMgASgJEg8KB2Rlcml2ZWQYBCABKAkijAEKC1RoZW1lUmVwb3J0EgoKAmlkGAEgASgJEg8KB3ZlcnNpb24YAiABKAkSMgoGaXNzdWVzGAMgAygLMiIuY29kZWZvdW5kcnkudjEuVGhlbWVDb250cmFzdElzc3VlEiwKBXN0YWxlGAQgAygLMh0uY29kZWZvdW5kcnkudjEuVGhlbWVTdGFsZVBpbiJJChlQdWJsaXNoVGhlbWVSZXBvcnRSZXF1ZXN0EiwKB3JlcG9ydHMYASADKAsyGy5jb2RlZm91bmRyeS52MS5UaGVtZVJlcG9ydCIcChpQdWJsaXNoVGhlbWVSZXBvcnRSZXNwb25zZSITChFXYXRjaFNob3RzUmVxdWVzdCLAAQoLU2hvdFJlcXVlc3QSCgoCaWQYASABKAkSJwoDcmVmGAIgASgLMhouY29kZWZvdW5kcnkudjEuU3VyZmFjZVJlZhIQCghpbnN0YW5jZRgDIAEoCRITCgttaW5fdmVyc2lvbhgEIAEoBBINCgV3aWR0aBgFIAEoBRIOCgZoZWlnaHQYBiABKAUSJgoEcGFnZRgHIAEoCzIYLmNvZGVmb3VuZHJ5LnYxLlBhZ2VTaG90Eg4KBnNjaGVtZRgIIAEoCSJLCghQYWdlU2hvdBIMCgRwYXRoGAEgASgJEhEKCXRocmVhZF9pZBgCIAEoCRIRCglzZXR0bGVfbXMYAyABKAUSCwoDcG5nGAQgASgIIrsBChJQdWJsaXNoU2hvdFJlcXVlc3QSCgoCaWQYASABKAkSCwoDcG5nGAIgASgMEg0KBWVycm9yGAMgASgJEhYKDmNvbnRlbnRfaGVpZ2h0GAQgASgFEjQKC3BhZ2VfcmVwb3J0GAUgASgLMh8uY29kZWZvdW5kcnkudjEuUGFnZUNoZWNrUmVwb3J0Ei8KB21ldHJpY3MYBiABKAsyHi5jb2RlZm91bmRyeS52MS5TdXJmYWNlTWV0cmljcyIVChNQdWJsaXNoU2hvdFJlc3BvbnNlIpsBChNQdWJsaXNoVGhlbWVSZXF1ZXN0EgoKAmlkGAEgASgJEg4KBnNjaGVtZRgCIAEoCRI7CgR2YXJzGAMgAygLMi0uY29kZWZvdW5kcnkudjEuUHVibGlzaFRoZW1lUmVxdWVzdC5WYXJzRW50cnkaKwoJVmFyc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEiFgoUUHVibGlzaFRoZW1lUmVzcG9uc2UiEQoPR2V0VGhlbWVSZXF1ZXN0IqgBChBHZXRUaGVtZVJlc3BvbnNlEgoKAmlkGAEgASgJEg4KBnNjaGVtZRgCIAEoCRI4CgR2YXJzGAMgAygLMiouY29kZWZvdW5kcnkudjEuR2V0VGhlbWVSZXNwb25zZS5WYXJzRW50cnkSEQoJcHVibGlzaGVkGAQgASgIGisKCVZhcnNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBIhUKE1dhdGNoSW50ZW50c1JlcXVlc3QiigwKCFVpSW50ZW50EkAKDmZvY3VzX3Rlcm1pbmFsGAEgASgLMiYuY29kZWZvdW5kcnkudjEuVWlJbnRlbnQuRm9jdXNUZXJtaW5hbEgAEj4KDWZvY3VzX3Byb2plY3QYAiABKAsyJS5jb2RlZm91bmRyeS52MS5VaUludGVudC5Gb2N1c1Byb2plY3RIABI8CgxvcGVuX3BhbGV0dGUYAyABKAsyJC5jb2RlZm91bmRyeS52MS5VaUludGVudC5PcGVuUGFsZXR0ZUgAEjEKBm5vdGlmeRgEIAEoCzIfLmNvZGVmb3VuZHJ5LnYxLlVpSW50ZW50Lk5vdGlmeUgAEjwKDGZvY3VzX3RocmVhZBgFIAEoCzIkLmNvZGVmb3VuZHJ5LnYxLlVpSW50ZW50LkZvY3VzVGhyZWFkSAASNgoJc2hvd192aWV3GAYgASgLMiEuY29kZWZvdW5kcnkudjEuVWlJbnRlbnQuU2hvd1ZpZXdIABI/Cg5zaG93X2FnZW50X3J1bhgIIAEoCzIlLmNvZGVmb3VuZHJ5LnYxLlVpSW50ZW50LlNob3dBZ2VudFJ1bkgAEkAKDmludm9rZV9jb21tYW5kGAkgASgLMiYuY29kZWZvdW5kcnkudjEuVWlJbnRlbnQuSW52b2tlQ29tbWFuZEgAEkAKDnN0YWdlX2NvbXBvc2VyGAogASgLMiYuY29kZWZvdW5kcnkudjEuVWlJbnRlbnQuU3RhZ2VDb21wb3NlckgAGjAKDVN0YWdlQ29tcG9zZXISEQoJdGhyZWFkX2lkGAEgASgJEgwKBHRleHQYAiABKAkaxgEKDUludm9rZUNvbW1hbmQSDAoEbmFtZRgBIAEoCRI+CgRhcmdzGAIgAygLMjAuY29kZWZvdW5kcnkudjEuVWlJbnRlbnQuSW52b2tlQ29tbWFuZC5BcmdzRW50cnkSKgoHY29udGV4dBgDIAEoCzIZLmNvZGVmb3VuZHJ5LnYxLlVpQ29udGV4dBIOCgZjYWxsZXIYBCABKAkaKwoJQXJnc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEaMQoMU2hvd0FnZW50UnVuEhEKCXRocmVhZF9pZBgBIAEoCRIOCgZydW5faWQYAiABKAkalwEKCFNob3dWaWV3EgwKBG5hbWUYASABKAkSPQoGcGFyYW1zGAMgAygLMi0uY29kZWZvdW5kcnkudjEuVWlJbnRlbnQuU2hvd1ZpZXcuUGFyYW1zRW50cnkaLQoLUGFyYW1zRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4AUoECAIQA1IJdGhyZWFkX2lkGjIKC0ZvY3VzVGhyZWFkEhEKCXRocmVhZF9pZBgBIAEoCRIQCghleHBsaWNpdBgCIAEoCBokCg1Gb2N1c1Rlcm1pbmFsEhMKC3Rlcm1pbmFsX2lkGAEgASgJGjkKDEZvY3VzUHJvamVjdBISCgpwcm9qZWN0X2lkGAEgASgJEhUKDXdvcmt0cmVlX3BhdGgYAiABKAkaHAoLT3BlblBhbGV0dGUSDQoFcXVlcnkYASABKAkasgIKBk5vdGlmeRI0CgVsZXZlbBgBIAEoDjIlLmNvZGVmb3VuZHJ5LnYxLlVpSW50ZW50Lk5vdGlmeS5MZXZlbBINCgV0aXRsZRgCIAEoCRIMCgRib2R5GAMgASgJEgwKBGxpbmsYBCABKAkSEgoKbGlua19sYWJlbBgFIAEoCRIWCg5zZWNvbmRhcnlfbGluaxgGIAEoCRIcChRzZWNvbmRhcnlfbGlua19sYWJlbBgHIAEoCRIWCg51bmxlc3Nfc2hvd2luZxgIIAEoCSJlCgVMZXZlbBIVChFMRVZFTF9VTlNQRUNJRklFRBAAEg4KCkxFVkVMX0lORk8QARIRCg1MRVZFTF9XQVJOSU5HEAISDwoLTEVWRUxfRVJST1IQAxIRCg1MRVZFTF9TVUNDRVNTEARCCAoGaW50ZW50SgQIBxAIUhBwbGF5X2FsZXJ0X3NvdW5kMqcECglVaVNlcnZpY2USUQoMV2F0Y2hJbnRlbnRzEiMuY29kZWZvdW5kcnkudjEuV2F0Y2hJbnRlbnRzUmVxdWVzdBoYLmNvZGVmb3VuZHJ5LnYxLlVpSW50ZW50IgAwARJbCgxQdWJsaXNoVGhlbWUSIy5jb2RlZm91bmRyeS52MS5QdWJsaXNoVGhlbWVSZXF1ZXN0GiQuY29kZWZvdW5kcnkudjEuUHVibGlzaFRoZW1lUmVzcG9uc2UiABJPCghHZXRUaGVtZRIfLmNvZGVmb3VuZHJ5LnYxLkdldFRoZW1lUmVxdWVzdBogLmNvZGVmb3VuZHJ5LnYxLkdldFRoZW1lUmVzcG9uc2UiABJtChJQdWJsaXNoVGhlbWVSZXBvcnQSKS5jb2RlZm91bmRyeS52MS5QdWJsaXNoVGhlbWVSZXBvcnRSZXF1ZXN0GiouY29kZWZvdW5kcnkudjEuUHVibGlzaFRoZW1lUmVwb3J0UmVzcG9uc2UiABJQCgpXYXRjaFNob3RzEiEuY29kZWZvdW5kcnkudjEuV2F0Y2hTaG90c1JlcXVlc3QaGy5jb2RlZm91bmRyeS52MS5TaG90UmVxdWVzdCIAMAESWAoLUHVibGlzaFNob3QSIi5jb2RlZm91bmRyeS52MS5QdWJsaXNoU2hvdFJlcXVlc3QaIy5jb2RlZm91bmRyeS52MS5QdWJsaXNoU2hvdFJlc3BvbnNlIgBCvwEKEmNvbS5jb2RlZm91bmRyeS52MUIHVWlQcm90b1ABWkdnaXRodWIuY29tL2FsZXh3YXVtYW5uL2NvZGUtZm91bmRyeS9nZW4vZ28vY29kZWZvdW5kcnkvdjE7Y29kZWZvdW5kcnl2MaICA0NYWKoCDkNvZGVmb3VuZHJ5LlYxygIOQ29kZWZvdW5kcnlcVjHiAhpDb2RlZm91bmRyeVxWMVxHUEJNZXRhZGF0YeoCD0NvZGVmb3VuZHJ5OjpWMWIGcHJvdG8z", [file_codefoundry_v1_command, file_codefoundry_v1_page, file_codefoundry_v1_plugin]);
 
 /**
  * ThemeContrastIssue is one pair of resolved slots that falls short (the GUI's
@@ -508,12 +508,6 @@ export type UiIntent = Message<"codefoundry.v1.UiIntent"> & {
     case: "showView";
   } | {
     /**
-     * @generated from field: codefoundry.v1.UiIntent.PlayAlertSound play_alert_sound = 7;
-     */
-    value: UiIntent_PlayAlertSound;
-    case: "playAlertSound";
-  } | {
-    /**
      * @generated from field: codefoundry.v1.UiIntent.ShowAgentRun show_agent_run = 8;
      */
     value: UiIntent_ShowAgentRun;
@@ -637,30 +631,8 @@ export const UiIntent_ShowAgentRunSchema: GenMessage<UiIntent_ShowAgentRun> = /*
   messageDesc(file_codefoundry_v1_ui, 15, 2);
 
 /**
- * PlayAlertSound plays the attention alert sound once (notifications.test, a preview:
- * regardless of focus, the alert cooldown and the notifications.sound toggle).
- *
- * @generated from message codefoundry.v1.UiIntent.PlayAlertSound
- */
-export type UiIntent_PlayAlertSound = Message<"codefoundry.v1.UiIntent.PlayAlertSound"> & {
-  /**
-   * Percent of the Mac's output volume, 0-100; 0 plays nothing.
-   *
-   * @generated from field: int32 volume = 1;
-   */
-  volume: number;
-};
-
-/**
- * Describes the message codefoundry.v1.UiIntent.PlayAlertSound.
- * Use `create(UiIntent_PlayAlertSoundSchema)` to create a new message.
- */
-export const UiIntent_PlayAlertSoundSchema: GenMessage<UiIntent_PlayAlertSound> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_ui, 15, 3);
-
-/**
  * ShowView opens a named GUI view: "help", "settings", "usage". "settings.<page
- * id>" opens Settings on that page (view.settings --page); "project.add" opens the Add
+ * id>" opens Settings on that page (settings.open --page); "project.add" opens the Add
  * Project dialog (project.add without a path). Unknown names are ignored.
  *
  * @generated from message codefoundry.v1.UiIntent.ShowView
@@ -687,7 +659,7 @@ export type UiIntent_ShowView = Message<"codefoundry.v1.UiIntent.ShowView"> & {
  * Use `create(UiIntent_ShowViewSchema)` to create a new message.
  */
 export const UiIntent_ShowViewSchema: GenMessage<UiIntent_ShowView> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_ui, 15, 4);
+  messageDesc(file_codefoundry_v1_ui, 15, 3);
 
 /**
  * @generated from message codefoundry.v1.UiIntent.FocusThread
@@ -713,7 +685,7 @@ export type UiIntent_FocusThread = Message<"codefoundry.v1.UiIntent.FocusThread"
  * Use `create(UiIntent_FocusThreadSchema)` to create a new message.
  */
 export const UiIntent_FocusThreadSchema: GenMessage<UiIntent_FocusThread> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_ui, 15, 5);
+  messageDesc(file_codefoundry_v1_ui, 15, 4);
 
 /**
  * @generated from message codefoundry.v1.UiIntent.FocusTerminal
@@ -730,7 +702,7 @@ export type UiIntent_FocusTerminal = Message<"codefoundry.v1.UiIntent.FocusTermi
  * Use `create(UiIntent_FocusTerminalSchema)` to create a new message.
  */
 export const UiIntent_FocusTerminalSchema: GenMessage<UiIntent_FocusTerminal> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_ui, 15, 6);
+  messageDesc(file_codefoundry_v1_ui, 15, 5);
 
 /**
  * @generated from message codefoundry.v1.UiIntent.FocusProject
@@ -752,7 +724,7 @@ export type UiIntent_FocusProject = Message<"codefoundry.v1.UiIntent.FocusProjec
  * Use `create(UiIntent_FocusProjectSchema)` to create a new message.
  */
 export const UiIntent_FocusProjectSchema: GenMessage<UiIntent_FocusProject> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_ui, 15, 7);
+  messageDesc(file_codefoundry_v1_ui, 15, 6);
 
 /**
  * @generated from message codefoundry.v1.UiIntent.OpenPalette
@@ -771,7 +743,7 @@ export type UiIntent_OpenPalette = Message<"codefoundry.v1.UiIntent.OpenPalette"
  * Use `create(UiIntent_OpenPaletteSchema)` to create a new message.
  */
 export const UiIntent_OpenPaletteSchema: GenMessage<UiIntent_OpenPalette> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_ui, 15, 8);
+  messageDesc(file_codefoundry_v1_ui, 15, 7);
 
 /**
  * @generated from message codefoundry.v1.UiIntent.Notify
@@ -835,7 +807,7 @@ export type UiIntent_Notify = Message<"codefoundry.v1.UiIntent.Notify"> & {
  * Use `create(UiIntent_NotifySchema)` to create a new message.
  */
 export const UiIntent_NotifySchema: GenMessage<UiIntent_Notify> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_ui, 15, 9);
+  messageDesc(file_codefoundry_v1_ui, 15, 8);
 
 /**
  * @generated from enum codefoundry.v1.UiIntent.Notify.Level
@@ -874,7 +846,7 @@ export enum UiIntent_Notify_Level {
  * Describes the enum codefoundry.v1.UiIntent.Notify.Level.
  */
 export const UiIntent_Notify_LevelSchema: GenEnum<UiIntent_Notify_Level> = /*@__PURE__*/
-  enumDesc(file_codefoundry_v1_ui, 15, 9, 0);
+  enumDesc(file_codefoundry_v1_ui, 15, 8, 0);
 
 /**
  * UiService lets the daemon (and the CLI through it) steer a running GUI.
@@ -922,7 +894,7 @@ export const UiService: GenService<{
    * PublishThemeReport records the GUI's contrast report on the user's themes: the daemon
    * derives no colour, so the GUI resolves each user theme it is sent and reports the pairs
    * that fall short and the stale pins, keyed by the file's version (UserTheme.version).
-   * theme save waits briefly for the report on the file it wrote and prints it; theme check
+   * theme save waits briefly for the report on the file it wrote and prints it; theme list <id>
    * prints the latest. In memory, the last report per theme id wins. The GUI sends every
    * report it holds on connect, then each new one, debounced. InvalidArgument for a bad id,
    * version, slot name or value.

@@ -406,7 +406,7 @@ export class MockThemes {
   }
 
   private save(t: MockUserTheme): { replaced: boolean; previousVersion: string } {
-    if (curated.some((c) => c.id === t.id)) throw new CommandError("invalid", `"${t.id}" is a curated theme's id; save under another id (theme duplicate ${t.id} makes a copy)`);
+    if (curated.some((c) => c.id === t.id)) throw new CommandError("invalid", `"${t.id}" is a curated theme's id; save under another id (theme open ${t.id} makes a copy to edit)`);
     const was = this.user.find((u) => u.id === t.id);
     let previousVersion = "";
     if (was && versionOf(was) !== versionOf(t)) {
@@ -509,16 +509,46 @@ export class MockThemes {
     return this.user.find((t) => t.id === id);
   }
 
-  /** Whether id is one of the user's themes (theme.edit's check). */
+  /** Whether id is one of the user's themes (theme.open's check). */
   isUser(id: string): boolean {
     return this.user.some((u) => u.id === id);
   }
 
-  /** ThemeSaved: the theme and the app's check of it, as theme.get and theme.check have them now. */
+  /** ThemeSaved: the theme with the app's check of it, as theme.list has it now. */
   private async savedJson(world: World, id: string, replaced: boolean, applied = false): Promise<string> {
-    const theme = await world.operationResult("theme.get", { id });
-    const contrast = await world.operationResult("theme.check", { id });
-    return JSON.stringify({ theme, replaced, ...(applied ? { applied } : {}), contrast });
+    const { themes } = (await world.operationResult("theme.list", { theme: id })) as { themes: unknown[] };
+    return JSON.stringify({ theme: themes[0], replaced, ...(applied ? { applied } : {}) });
+  }
+
+  /** The file theme.list <theme> prints, and for one of the user's the app's check of it (its warnings). */
+  async fileOf(id: string): Promise<{ text: string; warnings: string[] }> {
+    const { file, user } = this.find(id);
+    const json = user ? fileJson(file as MockUserTheme) : { id: file.id, name: file.name, scheme: file.scheme, ...(file.pair ? { pair: file.pair } : {}), source: file.source, base: file.base, ...(file.overrides ? { overrides: file.overrides } : {}) };
+    const warnings = user ? reportLines(file.id, await this.reportOn(file as MockUserTheme), true) : [];
+    return { text: JSON.stringify(json, null, 2), warnings };
+  }
+
+  /** Duplicate (theme.open of a curated theme, or with --copy): a copy among the user's, "<id>-copy", from the original. */
+  duplicate(c: UiContext | undefined, id: string): MockUserTheme {
+    const { file } = this.find(id);
+    const taken = (x: string) => this.user.some((u) => u.id === x) || curated.some((t) => t.id === x);
+    const baseId = `${file.id}-copy`;
+    let copy = baseId;
+    let n = 1;
+    while (taken(copy)) copy = `${baseId}-${String(++n)}`;
+    const t: MockUserTheme = {
+      id: copy,
+      name: `${file.name} copy${n > 1 ? ` ${String(n)}` : ""}`,
+      scheme: file.scheme,
+      // No pair: the original's pair is the original's.
+      source: file.source,
+      base: { ...file.base, terminal: { ...file.base.terminal, ansi: [...file.base.terminal.ansi] } },
+      ...(file.overrides ? { overrides: { ...file.overrides } } : {}),
+      from: file.id,
+      createdBy: c?.activeView ? "" : (c?.activeThreadId ?? ""),
+    };
+    this.save(t);
+    return t;
   }
 
   commands(world: World): CommandEntry[] {
@@ -527,18 +557,9 @@ export class MockThemes {
     // userThemeMiss: a curated theme says so; anything else is not one of the user's.
     const userThemeMiss = (v: string) => {
       const c = curated.find((t) => t.id === v);
-      return c ? `${c.name} (${goQuote(v)}) is a curated theme; copy it first (theme duplicate ${v})` : `no theme ${goQuote(v)} among yours (theme list marks them)`;
+      return c ? `${c.name} (${goQuote(v)}) is a curated theme; theme open ${v} copies it to edit` : `no theme ${goQuote(v)} among yours (theme list marks them)`;
     };
-    const allIds = () => [...this.sorted().map((t) => t.id), ...curated.map((t) => t.id)];
     return [
-      verb("theme.get", {
-        enums: { id: { values: allIds, miss: (v) => `no theme ${goQuote(v)} (theme list prints the ids)` } },
-        run: async (_c, a) => {
-          const { file, user } = this.find(a.id ?? "");
-          const json = user ? fileJson(file as MockUserTheme) : { id: file.id, name: file.name, scheme: file.scheme, ...(file.pair ? { pair: file.pair } : {}), source: file.source, base: file.base, ...(file.overrides ? { overrides: file.overrides } : {}) };
-          return { message: JSON.stringify(json, null, 2), resultJson: JSON.stringify(await world.operationResult("theme.get", { id: file.id })) };
-        },
-      }),
       verb("theme.save", {
         run: async (c, a) => {
           // themeInput: --file or --data, exactly one. The mock has no files to read, so a --file is one that is not there.
@@ -557,7 +578,7 @@ export class MockThemes {
             );
           }
           if (was && was.scheme !== t.scheme && this.deps.slot(was.scheme) === was.id) {
-            throw new CommandError("invalid", `${was.id} is your ${was.scheme} theme; a ${t.scheme} theme needs another id (or first put the ${was.scheme} slot on another theme: theme set-${was.scheme} <id>)`);
+            throw new CommandError("invalid", `${was.id} is your ${was.scheme} theme; a ${t.scheme} theme needs another id (or first put the ${was.scheme} slot on another theme: theme set <id>)`);
           }
           if (by) t.createdBy = was ? was.createdBy : by;
           const { replaced, previousVersion } = this.save(t);
@@ -574,31 +595,6 @@ export class MockThemes {
           return { message: lines.join("\n"), resultJson: await this.savedJson(world, t.id, replaced, applied !== "") };
         },
       }),
-      verb("theme.duplicate", {
-        enums: { theme: { values: allIds, miss: (v) => `no theme ${goQuote(v)} (theme list prints the ids)` } },
-        run: async (c, a) => {
-          const { file } = this.find(a.theme ?? "");
-          const taken = (id: string) => this.user.some((u) => u.id === id) || curated.some((t) => t.id === id);
-          const baseId = `${file.id}-copy`;
-          let id = baseId;
-          let n = 1;
-          while (taken(id)) id = `${baseId}-${String(++n)}`;
-          const t: MockUserTheme = {
-            id,
-            name: a.name?.trim() || `${file.name} copy${n > 1 ? ` ${String(n)}` : ""}`,
-            scheme: file.scheme,
-            // No pair: the original's pair is the original's.
-            source: file.source,
-            base: { ...file.base, terminal: { ...file.base.terminal, ansi: [...file.base.terminal.ansi] } },
-            ...(file.overrides ? { overrides: { ...file.overrides } } : {}),
-            from: file.id,
-            createdBy: thread(c),
-          };
-          this.save(t);
-          const contrast = await this.contrastOf(c, t);
-          return { message: this.lines(t, false, reportLines(t.id, contrast, false)).join("\n"), resultJson: await this.savedJson(world, t.id, false) };
-        },
-      }),
       verb("theme.restore", {
         enums: { theme: { values: userIds, miss: (v) => userThemeMiss(v) } },
         run: async (c, a) => {
@@ -611,16 +607,6 @@ export class MockThemes {
           const lines = this.lines(kept, replaced, reportLines(kept.id, contrast, false));
           lines[0] = `restored ${kept.name} (${kept.id}) to an earlier version`;
           return { message: lines.join("\n"), resultJson: await this.savedJson(world, kept.id, replaced) };
-        },
-      }),
-      verb("theme.check", {
-        enums: { id: { values: userIds, miss: (v) => userThemeMiss(v) } },
-        run: async (_c, a) => {
-          const t = this.user.find((u) => u.id === a.id);
-          if (!t) throw new CommandError("invalid", `argument "id": "${a.id ?? ""}" is not one of your themes`);
-          const r = await this.reportOn(t);
-          const message = [`${t.name} (${t.id}), a ${t.scheme} theme`, ...reportLines(t.id, r, true)].join("\n");
-          return { message, resultJson: JSON.stringify(await world.operationResult("theme.check", { id: t.id })) };
         },
       }),
       verb("theme.delete", {

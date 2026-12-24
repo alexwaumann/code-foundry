@@ -92,6 +92,45 @@ var renamed = map[string]string{
 	"view.open.url":       "url.open",
 
 	// App: settings, theme, dictation, notification, app, daemon.
+	"app.relaunch":                   "app.restart --window",
+	"app.update.check":               "app.update",
+	"app.version":                    "app.status",
+	"daemon.restart":                 "app.restart",
+	"daemon.status":                  "app.status",
+	"daemon.version":                 "app.status",
+	"dictation.download":             "dictation.model.download",
+	"dictation.download.cancel":      "dictation.model.remove",
+	"dictation.hold":                 "dictation.hold-key --phase <phase>",
+	"dictation.hold.pause":           "dictation.hold-key --paused",
+	"dictation.hold.resume":          "dictation.hold-key --paused=false",
+	"dictation.remove":               "dictation.model.remove",
+	"dictation.vocabulary.edit":      "dictation.vocabulary.add <spelling> --replaces <term>",
+	"ember.disable":                  "settings.set ember.enabled false",
+	"ember.enable":                   "settings.set ember.enabled true",
+	"layout.threads-open-as.preview": "settings.set layout.threads_open_as <mode>",
+	"notification.act --id":          "notification.act --notification",
+	"notification.clear":             "notification.dismiss --all",
+	"notification.dismiss --id":      "notification.dismiss <notification>",
+	"notification.seen --id":         "notification.seen --notification",
+	"notification.get":               "notification.list --notification <notification>",
+	"notification.snooze --id":       "notification.snooze <notification>",
+	"settings.file":                  "settings.get",
+	"settings.schema":                "settings.get",
+	"theme.check":                    "theme.list <theme>",
+	"theme.duplicate":                "theme.open <theme> --copy",
+	"theme.edit":                     "theme.open <theme>",
+	"theme.get":                      "theme.list <theme>",
+	"theme.pick":                     "theme.open --slot <slot>",
+	"theme.reset":                    "settings.reset appearance.theme_<slot>",
+	"theme.set-dark":                 "theme.set <theme>",
+	"theme.set-light":                "theme.set <theme>",
+	"theme.set-scheme":               "settings.set appearance.theme <scheme>",
+	"thread.look":                    "notification.post <title> --thread <thread>",
+	"ui.notify":                      "notification.post <title> --toast",
+	"ui.palette.open":                "palette.open",
+	"ui.presence":                    "app.status",
+	"update.get":                     "app.status",
+	"view.settings":                  "settings.open",
 }
 
 // gone are the names from before 1.0.0 that nothing took the place of, and why: "`x` is gone:
@@ -111,6 +150,9 @@ var gone = map[string]string{
 	"tab.keep":               "it is only for the app; a tab that a thread opens or moves is kept",
 
 	// App: settings, theme, dictation, notification, app, daemon.
+	"dictation.start":    "a script that starts dictation never gets the words; the app's own window dictates",
+	"dictation.stop":     "a script that starts dictation never gets the words; the app's own window dictates",
+	"notifications.test": "the Play button beside the alert volume in Settings plays the sound in the app",
 }
 
 // Renamed is the call that name, a command from before 1.0.0, is now ("pane.focus.left" ->

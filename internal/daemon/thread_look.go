@@ -10,13 +10,13 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 )
 
-// A thread's request for the user's eyes (thread.look) is a notification under SourceCommand
+// A thread's request for the user's eyes (notification.post with --thread) is a notification under SourceCommand
 // with the key notification.LookKey(thread). It goes:
 //
 //   - when the user sees the thread (the thread store's seen hook);
 //   - when the thread's status turns to needs attention (a turn ended Done, or it asks a
 //     question or a permission): the thread is in Needs you then, which the user sees anyway;
-//   - when the user dismisses it, the thread withdraws it (thread look --withdraw), or the
+//   - when the user dismisses it, the thread withdraws it (notification withdraw), or the
 //     thread is removed (the notification store's own rules).
 //
 // Withdrawn, not dismissed, so the thread asking again later with the same words shows again.

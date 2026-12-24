@@ -9,7 +9,7 @@ import { CallOrigin, type UiContext } from "../../src/gen/codefoundry/v1/command
 import { EmberTaskState } from "../../src/gen/codefoundry/v1/ember_pb";
 import { ThreadReportStatus, ThreadState, ThreadStatus } from "../../src/gen/codefoundry/v1/thread_lifecycle_pb";
 import { type CommandEntry, verb } from "../command";
-import { type BoardTask, type BoardThread, type MockRequest, type RequestMessage, EMBER_DIR, EmberError, newTaskId, open, type TaskUpdate, unclosed } from "../ember";
+import { type BoardTask, type BoardThread, type MockRequest, type RequestMessage, EmberError, newTaskId, open, type TaskUpdate, unclosed } from "../ember";
 import { publicFollowUp } from "../emberFollowUps";
 import { resetCommands } from "../emberReset";
 import { recalledChat, type Evidence } from "../emberRecall";
@@ -543,7 +543,7 @@ export const commands: AreaCommands = (world) => {
   const formatStatus = (v: EmberState) => {
     const c = v.counts;
     let b = `Ember: ${v.enabled ? "on" : "off"} (${v.dir})\n`;
-    if (!v.threadId) b += "thread: none yet (code-foundry ember enable)\n";
+    if (!v.threadId) b += "thread: none yet (code-foundry settings set ember.enabled true)\n";
     else {
       let epoch = `epoch ${String(v.epoch)}`;
       if (v.epochStartedAt) {
@@ -557,15 +557,6 @@ export const commands: AreaCommands = (world) => {
     else if (v.lastConsolidatedAt && v.lastConsolidationError) b += `last consolidation ${short(new Date(v.lastConsolidatedAt))} failed: ${v.lastConsolidationError}\n`;
     else if (v.lastConsolidatedAt) b += `last consolidation ${short(new Date(v.lastConsolidatedAt))}\n`;
     return b.trimEnd();
-  };
-  /** EmberState: what the read ember.status gives. */
-  const stateJSON = () => goJSON(readSync(world, "ember.status", {}));
-  const setEnabled = (on: boolean) => {
-    world.settings.update({ "ember.enabled": String(on) });
-    const tid = ember.status().threadId ?? "";
-    if (!on) return { message: `Ember is off; its thread stays (${tid})`, resultJson: stateJSON() };
-    if (!tid) return { message: "Ember is on; its thread is being made (code-foundry ember status)", resultJson: stateJSON() };
-    return { message: `Ember is on: thread ${tid} in ${EMBER_DIR}`, resultJson: stateJSON() };
   };
   const one = (id: string, verbWord: string) => {
     const all = ember.derived();
@@ -656,8 +647,6 @@ export const commands: AreaCommands = (world) => {
         return Promise.resolve({ message, resultJson: JSON.stringify({ existing: result.existing ?? false, focused: focus }) });
       },
     }),
-    verb("ember.enable", { run: () => Promise.resolve(setEnabled(true)) }),
-    verb("ember.disable", { run: () => Promise.resolve(setEnabled(false)) }),
     verb("ember.task.add", {
       run: (c, a) => {
         if (has(a, "request")) requestAccess(world, c);
@@ -759,7 +748,7 @@ function taskStart(world: World): CommandEntry {
         if (has(a, "task")) throw new CommandError("invalid", "use ember request link <id> --task <task> before starting an existing task");
       }
       const creator = (a["created-by"] ?? "").trim() || ember.status().threadId || "";
-      if (!creator) throw new CommandError("invalid", "Ember has no thread yet (code-foundry ember enable), and none was given");
+      if (!creator) throw new CommandError("invalid", "Ember has no thread yet (code-foundry settings set ember.enabled true), and none was given");
       if (has(a, "budget")) {
         const raw = a.budget ?? "";
         const v = Number(raw.trim().replace(/^\$/, ""));

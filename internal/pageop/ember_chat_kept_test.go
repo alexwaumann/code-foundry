@@ -126,7 +126,7 @@ func TestEmberWordsKept(t *testing.T) {
 				t.Errorf("by %+v: %s", tc.by, got)
 			}
 		}
-		for _, got := range []string{read("notification.list", `{}`), read("notification.get", `{"id":"n1"}`)} {
+		for _, got := range []string{read("notification.list", `{}`), read("notification.list", `{"notification":"n1"}`)} {
 			if !strings.Contains(got, `"id":"n1"`) || strings.Contains(got, "secret") == !tc.reads {
 				t.Errorf("by %+v: the bell %s", tc.by, got)
 			}

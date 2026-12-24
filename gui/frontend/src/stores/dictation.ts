@@ -6,7 +6,7 @@
  * session someone else holds (another window, the CLI) is stopped before this one starts
  * (the daemon refuses a second session).
  *
- * The host's hold key drives the same session through dictation.hold, and reads
+ * The host's hold key drives the same session through dictation.hold-key, and reads
  * composer_target and field_target to know where a hold goes: a composer, the text field
  * that has the keyboard (the host pastes into it), or nowhere.
  */
@@ -486,7 +486,7 @@ let holdStart: Promise<void> = Promise.resolve();
 let holdOpened = false;
 
 /**
- * dictation.hold in this window: the host's hold key, for the composer dictation.toggle
+ * dictation.hold-key in this window: the host's hold key, for the composer dictation.toggle
  * would pick. A press starts it (a session already open there is kept, one on its way out
  * is not); a release stops it with the last phrase and its tail, a discard without. A stop
  * while the press is still getting its session waits for it, as Start may not have gone out

@@ -18,7 +18,7 @@ async function mockSettings(): Promise<MockSettings> {
 /** Opens the app and its settings page, on General or the page asked for. */
 async function openSettings(page: Page, pageId?: string) {
   await openApp(page);
-  // cmd+, is view.settings's registry chord; a chord pressed before the command list
+  // cmd+, is settings.open's registry chord; a chord pressed before the command list
   // arrives is looked up again once it does (keys/bindings.ts).
   await page.keyboard.press("Meta+Comma");
   const settings = page.getByTestId("settings-page");

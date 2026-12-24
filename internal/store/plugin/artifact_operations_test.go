@@ -51,7 +51,7 @@ func TestPrefetchable(t *testing.T) {
 		}
 	}
 	want := []string{
-		"checkout.skills", "companion.status", "daemon.version", "editor.icon", "editor.list",
+		"checkout.skills", "companion.status", "editor.icon", "editor.list",
 		"ember.archive.read", "ember.recall", "ember.task.version", "ember.task.version.file",
 		"file.directories", "file.ignored", "file.infer", "file.match", "file.match.text", "file.read", "file.url",
 		"git.compare", "git.file", "git.log",

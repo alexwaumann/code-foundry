@@ -5,6 +5,7 @@
  * whether the user is looking at the app (attended: visible and focused). CLI and
  * unspecified clients are not counted.
  */
+import { Hub } from "./hub";
 
 /** presence.Client. */
 export interface ClientState {
@@ -34,6 +35,8 @@ function presenceOf(all: ClientState[]): Presence {
 }
 
 export class MockClients {
+  /** Every change of the clients, a window's count or state (Clients.OnChange): app.status follows it. */
+  readonly changes = new Hub<null>();
   private readonly byId = new Map<string, { state: ClientState }>();
   private readonly anon = new Set<{ state: ClientState }>();
   private current: Presence = { kind: "none", attended: false };
@@ -104,6 +107,7 @@ export class MockClients {
 
   private change(fn: () => void): void {
     fn();
+    this.changes.publish(null);
     const to = presenceOf([...this.byId.values(), ...this.anon].map((g) => g.state));
     const from = this.current;
     this.current = to;

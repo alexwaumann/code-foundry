@@ -3,7 +3,7 @@ import { callOf, type CommandView } from "@/api/command";
 
 // A title match counts most, the dotted name a little less, the category least: "help"
 // should find "Keyboard Shortcuts and Help" before a loose subsequence through
-// "app.relaunch Relaunch App".
+// "app.restart --window Relaunch App".
 const TITLE = 1;
 const NAME = 0.9;
 const CATEGORY = 0.5;

@@ -24,7 +24,7 @@ const SOCKET_CLOSED = 3;
  * 8 MiB go uncounted, so this must stay below that or a stream would stop for good. A browser
  * empties the socket whether or not the page runs, so these counts are all that stops a daemon
  * filling a page that has stopped. Sent only to a daemon whose head asks for them: one from
- * before them, which an update leaves running until `daemon restart`, reads a count as the
+ * before them, which an update leaves running until `app restart`, reads a count as the
  * client closing. Mirrored by `countStep` there, which holds a close frame back from a count:
  * keep them equal.
  */

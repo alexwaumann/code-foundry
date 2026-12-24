@@ -47,8 +47,8 @@ func TestSecretsAreTheUsers(t *testing.T) {
 	}
 }
 
-// A command that runs another one passes on who asks: a notification's action that a thread runs
-// is that thread's call, not the user's.
+// A command that runs another one passes on who asks: a notification's action that the window
+// runs is the user's call. notification.act is the window's, so a thread is refused it.
 func TestNotificationActIsItsCallers(t *testing.T) {
 	for _, caller := range []command.Context{
 		command.Context{ActiveThreadID: "s-1"}.ByAgent("s-1"),
@@ -61,15 +61,18 @@ func TestNotificationActIsItsCallers(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := reg.Invoke(t.Context(), caller, "notification.act", map[string]string{"id": n.Notification.ID}); err != nil {
+		_, err = reg.Invoke(t.Context(), caller, "notification.act", map[string]string{"notification": n.Notification.ID})
+		if caller.Agent {
+			if err == nil || len(*calls) != 0 {
+				t.Errorf("%+v ran notification.act: %v", caller, err)
+			}
+			continue
+		}
+		if err != nil {
 			t.Fatal(err)
 		}
-		got := (*calls)[0].uctx
-		if got.FromUser() == caller.Agent || got.ByUser() == caller.Agent || got.SenderThread() != caller.Thread {
+		if got := (*calls)[0].uctx; !got.FromUser() || !got.ByUser() || got.SenderThread() != "" {
 			t.Errorf("%+v runs it as %+v", caller, got)
-		}
-		if caller.Agent && got.CallerThreadID != "s-1" {
-			t.Errorf("the calling thread is %q, want s-1", got.CallerThreadID)
 		}
 	}
 }

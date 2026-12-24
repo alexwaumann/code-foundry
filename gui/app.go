@@ -110,7 +110,7 @@ func (s *AppService) Bounce() {
 // PlaySound plays the alert sound at volume percent of the Mac's output volume (clamped
 // to 0–100; 0 plays nothing). Returns at once; a sound still playing restarts. The
 // frontend calls it for an alert with notifications.sound on (stores/dockAlerts.ts) and
-// for notifications.test, the settings page's Play button (stores/intents.ts).
+// for the settings page's Play button (stores/intents.ts).
 func (s *AppService) PlaySound(volume int) {
 	v := clampVolume(volume)
 	if v == 0 {

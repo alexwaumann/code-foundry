@@ -9,7 +9,7 @@ import (
 )
 
 // EmitResult is the JSON result of every command that sends the app windows an intent
-// (the ui.* and view.* commands, thread.focus, theme.pick, ...).
+// (the view.* commands, thread.focus, theme.open, ...).
 type EmitResult struct {
 	// Windows is the number of app windows connected when the intent went out: the ones
 	// it can show something in. 0: nobody saw anything.
@@ -62,14 +62,7 @@ func (r EmitResult) CLIResult(uctx Context) Result {
 	return r.Result()
 }
 
-var notifyLevels = map[string]v1.UiIntent_Notify_Level{
-	"success": v1.UiIntent_Notify_LEVEL_SUCCESS,
-	"info":    v1.UiIntent_Notify_LEVEL_INFO,
-	"warning": v1.UiIntent_Notify_LEVEL_WARNING,
-	"error":   v1.UiIntent_Notify_LEVEL_ERROR,
-}
-
-// RegisterUI registers the ui.* commands, which steer connected GUIs through e. They
+// RegisterUI registers palette.open, ui.focus.project and terminal.open, which steer connected GUIs through e. They
 // need no store and are always available; with no app window open they say so.
 func RegisterUI(r *Registry, e Emitter, opts ...UIOption) error {
 	var o uiOptions
@@ -79,7 +72,8 @@ func RegisterUI(r *Registry, e Emitter, opts ...UIOption) error {
 	emit := func(intent *v1.UiIntent) Result { return EmitTo(e, intent).Result() }
 	return r.RegisterAll(
 		Command{
-			Name:         "ui.palette.open",
+			Internal:     ForWindow,
+			Name:         "palette.open",
 			JSON:         emitJSON,
 			NoPalette:    true,
 			Title:        "Open Command Palette",
@@ -101,27 +95,6 @@ func RegisterUI(r *Registry, e Emitter, opts ...UIOption) error {
 				return emit(&v1.UiIntent{Intent: &v1.UiIntent_OpenPalette_{
 					OpenPalette: &v1.UiIntent_OpenPalette{Query: query},
 				}}), nil
-			},
-		},
-		Command{
-			Name:         "ui.notify",
-			JSON:         emitJSON,
-			NoPalette:    true,
-			Title:        "Show Notification",
-			Description:  "Show a notification in every connected window.",
-			Category:     "View",
-			NoKeybinding: true,
-			Args: []ArgSpec{
-				{Name: "title", Type: String, Required: true, Description: "Notification title"},
-				{Name: "body", Type: String, Description: "Notification body"},
-				{Name: "level", Type: Enum, Enum: []string{"success", "info", "warning", "error"}, Default: "info", Description: "Severity"},
-			},
-			Run: func(_ context.Context, _ Context, a Args) (Result, error) {
-				return emit(&v1.UiIntent{Intent: &v1.UiIntent_Notify_{Notify: &v1.UiIntent_Notify{
-					Level: notifyLevels[a.String("level")],
-					Title: a.String("title"),
-					Body:  a.String("body"),
-				}}}), nil
 			},
 		},
 		o.openTerminalCommand(r, e),

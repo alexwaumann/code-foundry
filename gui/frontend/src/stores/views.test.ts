@@ -25,7 +25,7 @@ describe("showView", () => {
     expect(useViewsStore.getState().settingsOpen).toBe(true);
   });
 
-  it("\"settings.<page>\" opens settings on that page, and moves an open one there (view.settings --page)", () => {
+  it("\"settings.<page>\" opens settings on that page, and moves an open one there (settings.open --page)", () => {
     useViewsStore.setState({ settingsOpen: false, usageOpen: true, themesOpen: false, helpOpen: false });
     expect(showView("settings.memory")).toBe(true);
     expect(useViewsStore.getState()).toMatchObject({ settingsOpen: true, settingsPage: "memory", usageOpen: false });
@@ -33,7 +33,7 @@ describe("showView", () => {
     expect(useViewsStore.getState()).toMatchObject({ settingsOpen: true, settingsPage: "skills" });
   });
 
-  it("\"settings.<page>\" with a setting opens that page and brings the row into view, focusing its editor once drawn (view.settings --setting)", () => {
+  it("\"settings.<page>\" with a setting opens that page and brings the row into view, focusing its editor once drawn (settings.open --setting)", () => {
     const frames: FrameRequestCallback[] = [];
     vi.stubGlobal("requestAnimationFrame", (cb: FrameRequestCallback) => frames.push(cb));
     const scrolled = vi.fn();
@@ -115,7 +115,7 @@ describe("the usage page", () => {
     expect(views()).toEqual(want);
   });
 
-  it("themes (theme.pick, the Themes body of the settings sheet) over usage", () => {
+  it("themes (theme.open, the Themes body of the settings sheet) over usage", () => {
     useViewsStore.setState({ usageOpen: true, themesOpen: false });
     showView("themes");
     expect(useViewsStore.getState()).toMatchObject({ themesOpen: true, settingsOpen: false, usageOpen: false });

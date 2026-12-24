@@ -15,8 +15,6 @@ import (
 
 func init() {
 	provide(func(d Deps) plugin.Provider { return plugin.Watched(pageapi.ThemeList, themeList{d}) })
-	provide(func(d Deps) plugin.Provider { return plugin.Watched(pageapi.ThemeGet, themeGet{d}) })
-	provide(func(d Deps) plugin.Provider { return plugin.Watched(pageapi.ThemeCheck, themeCheck{d}) })
 }
 
 // UserThemes is the user's own themes (*usertheme.Store).
@@ -27,12 +25,17 @@ type UserThemes interface {
 	Get(id string) (f theme.File, user bool, err error)
 }
 
-// themeList is the app's themes and the user's.
+// themeList is the app's themes and the user's, or one of them.
 type themeList struct{ Deps }
 
-func (themeList) Normalize(*pageapi.None) error { return nil }
+func (themeList) Normalize(a *pageapi.ThemeListArgs) error {
+	if a.Theme = strings.TrimSpace(a.Theme); a.Theme != "" && !theme.ValidID(a.Theme) {
+		return pageapi.Errorf(pageapi.Invalid, "expected a theme's id")
+	}
+	return nil
+}
 
-func (t themeList) Read(ctx context.Context, _ pageapi.None) (out pageapi.Themes, err error) {
+func (t themeList) Read(ctx context.Context, a pageapi.ThemeListArgs) (out pageapi.Themes, err error) {
 	in, err := t.themeSettings(ctx)
 	if err != nil {
 		return out, err
@@ -41,13 +44,19 @@ func (t themeList) Read(ctx context.Context, _ pageapi.None) (out pageapi.Themes
 	out = pageapi.Themes{
 		Scheme: pageapi.ThemePreference(in[settings.KeyTheme]), Dark: in[settings.KeyThemeDark], Light: in[settings.KeyThemeLight], Dir: t.Themes.Dir(),
 	}
+	mine := func(id string) bool { return a.Theme == "" || id == a.Theme }
 	for _, f := range snap.Themes {
-		out.Themes = append(out.Themes, t.themeRecord(f, true, snap, in))
+		if mine(f.ID) {
+			out.Themes = append(out.Themes, t.themeRecord(f, true, snap, in))
+		}
 	}
 	for _, c := range theme.Themes() {
-		if f, ok := theme.Curated(c.ID); ok {
+		if f, ok := theme.Curated(c.ID); ok && mine(f.ID) && !slices.ContainsFunc(out.Themes, func(t pageapi.Theme) bool { return t.ID == f.ID }) {
 			out.Themes = append(out.Themes, t.themeRecord(f, false, snap, in))
 		}
+	}
+	if a.Theme != "" && len(out.Themes) == 0 {
+		return pageapi.Themes{}, notFound("theme", a.Theme)
 	}
 	for _, i := range snap.Issues {
 		out.Issues = append(out.Issues, pageapi.ThemeFileIssue{File: i.File, Message: i.Message})
@@ -55,37 +64,9 @@ func (t themeList) Read(ctx context.Context, _ pageapi.None) (out pageapi.Themes
 	return out, nil
 }
 
-func (t themeList) Changes(pageapi.None) []plugin.Change { return t.themesChanged() }
-
-// themeGet is one of them.
-type themeGet struct{ Deps }
-
-func (themeGet) Normalize(a *pageapi.ThemeArgs) error { return normalizeTheme(a) }
-
-func normalizeTheme(a *pageapi.ThemeArgs) error {
-	if a.ID = strings.TrimSpace(a.ID); !theme.ValidID(a.ID) {
-		return pageapi.Errorf(pageapi.Invalid, "expected a theme's id")
-	}
-	return nil
-}
-
-func (t themeGet) Read(ctx context.Context, a pageapi.ThemeArgs) (pageapi.Theme, error) {
-	in, err := t.themeSettings(ctx)
-	if err != nil {
-		return pageapi.Theme{}, err
-	}
-	f, user, err := t.Themes.Get(a.ID)
-	if err != nil {
-		return pageapi.Theme{}, notFound("theme", a.ID)
-	}
-	return t.themeRecord(f, user, t.Themes.Snapshot(), in), nil
-}
-
-func (t themeGet) Changes(pageapi.ThemeArgs) []plugin.Change { return t.themesChanged() }
-
-// themesChanged: the settings say which themes are in use.
-func (d Deps) themesChanged() []plugin.Change {
-	return []plugin.Change{plugin.On[usertheme.Changed](d.Bus, nil), plugin.On[settings.Changed](d.Bus, nil)}
+// The settings say which themes are in use, and a window says what it found in the user's.
+func (t themeList) Changes(pageapi.ThemeListArgs) []plugin.Change {
+	return []plugin.Change{plugin.On[usertheme.Changed](t.Bus, nil), plugin.On[settings.Changed](t.Bus, nil), plugin.From(t.themeReported)}
 }
 
 // themeSettings are the settings' values.
@@ -114,27 +95,17 @@ func (d Deps) themeRecord(f theme.File, user bool, snap *usertheme.Snapshot, in 
 	}
 	if user {
 		out.Path, out.History = d.Themes.Path(f.ID), snap.History[f.ID]
+		out.Contrast = d.themeContrast(f)
 	}
 	return out
 }
 
-// themeCheck is what the app's window found about one of the user's.
-type themeCheck struct{ Deps }
-
-func (themeCheck) Normalize(a *pageapi.ThemeArgs) error { return normalizeTheme(a) }
-
-func (t themeCheck) Read(_ context.Context, a pageapi.ThemeArgs) (out pageapi.ThemeContrast, err error) {
-	f, ok := t.Themes.Snapshot().Get(a.ID)
-	if !ok {
-		if theme.IsCurated(a.ID) {
-			return out, pageapi.Errorf(pageapi.NotFound, "%s is the app's own theme, and only the user's are checked", a.ID)
-		}
-		return out, notFound("theme", a.ID)
-	}
-	out.ID, out.Version = f.ID, f.Version()
-	rep, ok := t.ThemeReports.Get(f.ID)
-	if !ok || rep.Version != out.Version {
-		return out, nil
+// themeContrast is what the app's window found in f, one of the user's themes, in this version.
+func (d Deps) themeContrast(f theme.File) *pageapi.ThemeContrast {
+	out := &pageapi.ThemeContrast{Issues: []pageapi.ThemeContrastGap{}, Stale: []pageapi.ThemeStaleSlot{}}
+	rep, ok := d.ThemeReports.Get(f.ID)
+	if !ok || rep.Version != f.Version() {
+		return out
 	}
 	out.Checked = true
 	for _, i := range rep.Issues {
@@ -143,11 +114,7 @@ func (t themeCheck) Read(_ context.Context, a pageapi.ThemeArgs) (out pageapi.Th
 	for _, s := range rep.Stale {
 		out.Stale = append(out.Stale, pageapi.ThemeStaleSlot(s))
 	}
-	return out, nil
-}
-
-func (t themeCheck) Changes(pageapi.ThemeArgs) []plugin.Change {
-	return []plugin.Change{plugin.On[usertheme.Changed](t.Bus, nil), plugin.From(t.themeReported)}
+	return out
 }
 
 // themeReported is a change whenever a window has told what it found.

@@ -44,9 +44,9 @@ interface FooterButtonProps {
 /** The pressed look of a footer toggle while its sheet shows. */
 const PRESSED = "bg-cf-sidebar-row-selected text-cf-sidebar-foreground hover:bg-cf-sidebar-row-selected dark:hover:bg-cf-sidebar-row-selected";
 
-/** The command palette (ui.palette.open). */
+/** The command palette (palette.open). */
 export function PaletteButton({ className, tooltipSide }: FooterButtonProps) {
-  return <CommandButton command="ui.palette.open" icon={Command} tooltip="Command Palette" withKey tooltipSide={tooltipSide} className={className} data-testid="status-palette" />;
+  return <CommandButton command="palette.open" icon={Command} tooltip="Command Palette" withKey tooltipSide={tooltipSide} className={className} data-testid="status-palette" />;
 }
 
 /** A toggle (stores/views.ts toggleView "usage"): pressed while the Usage sheet shows; under its backdrop, a click here closes it. */
@@ -70,7 +70,7 @@ export function SettingsButton({ className, tooltipSide }: FooterButtonProps) {
   const settingsOpen = useViewsStore(selectSheetOpen);
   return (
     <CommandButton
-      command="view.settings"
+      command="settings.open"
       icon={Settings}
       tooltip="Settings"
       withKey

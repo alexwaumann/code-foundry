@@ -12,7 +12,7 @@ import { OWNED_KEYS } from "./ownedKeys";
  * The settings nav's pages: the schema's in its order, with each of the GUI's own pages that the
  * schema lacks placed right after the GUI page before it, so Skills and Memory follow Plugins and
  * the schema's later pages (Ember, Advanced) stay after them. A GUI page that is also a schema page
- * (Plugins) is the schema's. Like the daemon's view.settings --page list (SettingsGUIPages).
+ * (Plugins) is the schema's. Like the daemon's settings.open --page list (SettingsGUIPages).
  */
 export function settingsPages(schemaPages: readonly SettingPageView[], guiPages: readonly SettingPageView[]): SettingPageView[] {
   const out = [...schemaPages];

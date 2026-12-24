@@ -11,7 +11,7 @@ import (
 
 func TestEmberResetOnlyFromSettings(t *testing.T) {
 	f := newEmberFixture(t)
-	f.invoke(t, "ember.enable", nil)
+	f.turn(t, true)
 	ctx := t.Context()
 	settings := command.Context{Window: true, ActiveView: "settings"}
 	review, err := f.reg.Invoke(ctx, settings, "ember.reset.prepare", nil)

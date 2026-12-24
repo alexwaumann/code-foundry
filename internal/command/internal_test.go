@@ -16,13 +16,14 @@ import (
 var (
 	internalCommands = []string{
 		"composer.draft.clear", "composer.draft.discard", "composer.draft.label", "composer.draft.open", "composer.draft.start",
-		"dictation.hold", "dictation.hold.pause", "dictation.hold.resume", "dictation.paste-last", "dictation.recent.open", "ember.archive.list", "ember.archive.read",
+		"dictation.allow", "dictation.hold-key", "dictation.paste-last", "dictation.recent.open", "dictation.toggle",
+		"ember.archive.list", "ember.archive.read",
 		"ember.followup.act", "ember.followup.answer", "ember.followup.list", "ember.followup.propose",
 		"ember.memory.add", "ember.memory.edit", "ember.memory.list", "ember.memory.remove", "ember.recall",
 		"ember.request.add", "ember.request.get", "ember.request.link", "ember.request.list", "ember.request.messages",
 		"ember.reset.apply", "ember.reset.prepare",
 		"ember.task.add", "ember.task.done", "ember.task.edit", "ember.task.start", "ember.task.versions",
-		"file.save", "layout.threads-open-as.preview", "page.update.dismiss",
+		"file.save", "notification.act", "notification.seen", "page.update.dismiss", "palette.open",
 		"search.record", "search.report", "search.seen", "terminal.detach-companion",
 	}
 	internalArgs = []string{

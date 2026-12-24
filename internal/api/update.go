@@ -179,7 +179,7 @@ func updateStatusEvent(s update.Status) *v1.Event {
 }
 
 // topics: the relaunch and restart requests are transient (see topic): their delivery
-// count tells app.relaunch and app.restart whether a window is connected, and a resumed
+// count tells app.restart (with and without --window) whether a window is connected, and a resumed
 // stream must never replay one.
 func (s updateSource) topics() []topic {
 	return []topic{

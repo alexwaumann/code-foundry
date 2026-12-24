@@ -44,11 +44,11 @@ and `message` what it prints without.
 | `cf.run("thread.snooze")` | `id`, `until` 1h, 3h, tomorrow, next-week, mon…sun or a date; or `save` true (no wake); `cf.run("thread.unsnooze")` ends it |
 | `cf.run("thread.send")` | `id`; `text` the message; `reply` wanted or none, required when `id` is another thread than the page's |
 | `cf.run("thread.new")` | `prompt`, `name`, `project` id, `new-worktree` true, `created-by` "" for a thread of the user's own; the new thread is the result's thread |
-| `cf.run("settings.set")` (shows the user a dialog; user-only settings refused) | `key`; `value` as it reads in the settings: a number, a boolean, a text, or a list of texts (`[]` empties it) |
+| `cf.run("settings.set")` (shows the user a dialog; user-only settings refused) | `key`; `value` as it reads in the settings: a number, a boolean, a text, or a list of texts (`[]` empties it); several: one per line in `key` and in `value`, as one change, and one refused key changes nothing |
 | `cf.run("project.add")` | no args opens the Add Project dialog; `path` adds a folder without it (shows the user a dialog) |
 | `cf.run("page.open")` | `path` an absolute .html path (write it into the page: its location is not it) opens as a tab beside this thread only (no card), with this bridge; `title` names its tab |
-| `cf.run("view.settings")` | `page` general, appearance, memory, plugins, skills…; an unknown one lists them |
-| `cf.run("theme.reset")` | `slot` dark or light (default: the one in use) back to the default theme; the user's themes stay |
+| `cf.run("settings.open")` | `page` general, appearance, memory, plugins, skills…; an unknown one lists them |
+| `cf.run("settings.reset")` | `key` `appearance.theme_dark` or `appearance.theme_light` back to the default theme; the user's themes stay |
 | `cf.run("file.export")` (asks to replace a file) | `path` a file name, or a path in this thread's checkout to a folder that exists (no name starting with a dot); `text`, or `base64` for bytes; at most 256 KiB of call (about 190 KiB as `base64`) |
 
 **Skipping the question.** Where a table says "asks", the app's dialog asks on the click.

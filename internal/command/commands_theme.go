@@ -49,12 +49,11 @@ type ThemeBackend interface {
 
 var _ ThemeBackend = (*usertheme.Store)(nil)
 
-// ThemeSaved is the --json of theme.save, theme.duplicate and theme.restore.
+// ThemeSaved is the --json of theme.save and theme.restore.
 type ThemeSaved struct {
-	Theme    pageapi.Theme         `json:"theme" doc:"As theme.get has it now."`
-	Replaced bool                  `json:"replaced" doc:"The id was one of the user's themes already. theme restore puts back the version it replaced."`
-	Applied  bool                  `json:"applied,omitempty" doc:"With --apply: its scheme uses it now."`
-	Contrast pageapi.ThemeContrast `json:"contrast" doc:"The app's check of it, as theme.check has it."`
+	Theme    pageapi.Theme `json:"theme" doc:"As theme.list has it now, with the app's check of it."`
+	Replaced bool          `json:"replaced" doc:"The id was one of the user's themes already. theme restore puts back the version it replaced."`
+	Applied  bool          `json:"applied,omitempty" doc:"With --apply: its scheme uses it now."`
 }
 
 // ThemeDeleted is theme.delete's --json.
@@ -64,33 +63,40 @@ type ThemeDeleted struct {
 	ReplacedBy string `json:"replacedBy,omitempty" doc:"When its scheme used it: the theme that the scheme uses now."`
 }
 
-// ThemeSlots is theme.set-scheme's --json: which themes are in use.
-type ThemeSlots struct {
-	Scheme pageapi.ThemePreference `json:"scheme" doc:"system follows the Mac."`
-	Dark   string                  `json:"dark" doc:"The id of the theme in use when the app is dark."`
-	Light  string                  `json:"light"`
-}
-
-// themeJSON is the --json of a verb that puts a theme in use: the theme as theme.get has it.
+// themeJSON is the --json of a verb that puts a theme in use: the theme as theme.list has it.
 var themeJSON = reflect.TypeFor[pageapi.Theme]()
 
-// themeResult is theme id: msg, and the theme as theme.get has it now.
-func themeResult(ctx context.Context, r *Registry, msg, id string) (Result, error) {
-	return changed[pageapi.Theme](ctx, r, Result{Message: msg}, "theme.get", pageapi.ThemeArgs{ID: id}, nil), nil
+// readTheme is the theme id as theme.list has it now.
+func readTheme(ctx context.Context, r *Registry, id string) (pageapi.Theme, error) {
+	list, err := readOperation[pageapi.Themes](ctx, r, "theme.list", pageapi.ThemeListArgs{Theme: id})
+	if err == nil && len(list.Themes) != 1 {
+		err = fmt.Errorf("%d themes %s", len(list.Themes), id)
+	}
+	if err != nil {
+		return pageapi.Theme{}, err
+	}
+	return list.Themes[0], nil
 }
 
-// themeSavedResult is res of a saved theme with ThemeSaved: the theme and the app's check of
-// it, as the reads have them now. The theme is saved whatever they give (changed).
+// themeResult is theme id: msg, and the theme as theme.list has it now.
+func themeResult(ctx context.Context, r *Registry, msg, id string) (Result, error) {
+	res := Result{Message: msg}
+	t, err := readTheme(ctx, r, id)
+	if err != nil {
+		return readFailed(res, "theme.list", err), nil
+	}
+	res.JSON = t
+	return res, nil
+}
+
+// themeSavedResult is res of a saved theme with ThemeSaved: the theme with the app's check of
+// it, as theme.list has it now. The theme is saved whatever it gives (changed).
 func themeSavedResult(ctx context.Context, r *Registry, res Result, s usertheme.Saved, applied bool) Result {
-	t, err := readOperation[pageapi.Theme](ctx, r, "theme.get", pageapi.ThemeArgs{ID: s.File.ID})
+	t, err := readTheme(ctx, r, s.File.ID)
 	if err != nil {
-		return readFailed(res, "theme.get", err)
+		return readFailed(res, "theme.list", err)
 	}
-	c, err := readOperation[pageapi.ThemeContrast](ctx, r, "theme.check", pageapi.ThemeArgs{ID: s.File.ID})
-	if err != nil {
-		return readFailed(res, "theme.check", err)
-	}
-	res.JSON = ThemeSaved{Theme: t, Replaced: s.Replaced, Applied: applied, Contrast: c}
+	res.JSON = ThemeSaved{Theme: t, Replaced: s.Replaced, Applied: applied}
 	return res
 }
 
@@ -127,7 +133,7 @@ type ThemeDeps struct {
 	// that could report on a saved theme's contrast; nil: none.
 	Emitter Emitter
 	// Reports is the GUI's contrast reports on the user's themes (theme.Reports); nil:
-	// theme save and theme check say nothing was checked.
+	// theme save and theme list say nothing was checked.
 	Reports ThemeReports
 	// ReportWait bounds the wait for a report on a file just written; 0:
 	// DefaultThemeReportWait.
@@ -137,13 +143,12 @@ type ThemeDeps struct {
 	Showing func() (scheme string, ok bool)
 }
 
-// RegisterTheme registers the theme.* commands but theme.pick: list, set-dark,
-// set-light, set-scheme and reset (the appearance.theme_dark / theme_light / theme settings),
-// and show, save, duplicate, restore and delete (the user's own themes). The settings store
-// validates a slot against the themes and the scheme; the slot args list the scheme's ids
-// (the user's included, again at every call), so the palette offers a pick list, and a value
-// that is not one says why (another scheme's, curated, gone). Without themes (nil) only the
-// curated catalog is known and the user-theme verbs fail Unimplemented.
+// RegisterTheme registers the theme.* commands but theme.open and theme.ask: list, set (the
+// appearance.theme_dark / theme_light settings), and save, restore and delete (the user's own
+// themes). The settings store validates a slot against the themes and the scheme; the theme args
+// list the ids (the user's included, again at every call), so the palette offers a pick list,
+// and a value that is not one says why. Without themes (nil) only the curated catalog is known
+// and the user-theme verbs fail Unimplemented.
 func RegisterTheme(r *Registry, d ThemeDeps) error {
 	b, themes := d.Settings, d.Themes
 	values := func(ctx context.Context) (map[string]string, error) {
@@ -174,26 +179,6 @@ func RegisterTheme(r *Registry, d ThemeDeps) error {
 		msg := fmt.Sprintf("%s theme = %s (%s)", scheme, t.Name, t.ID) + themeSchemeNote(vals[keyThemeScheme], showing(vals), scheme)
 		return msg, t.ID, nil
 	}
-	slotCmd := func(scheme string) Command {
-		title := strings.ToUpper(scheme[:1]) + scheme[1:]
-		return Command{
-			Name:        "theme.set-" + scheme,
-			JSON:        themeJSON,
-			Title:       "Set " + title + " Theme",
-			Description: fmt.Sprintf("Choose the theme used when the scheme is %s (the %s setting): a curated one or one of yours. Run theme list for the ids.", scheme, themeSlotKey[scheme]),
-			Category:    "Settings",
-			Args: []ArgSpec{{Name: "theme", Type: Enum, EnumFunc: func() []string { return set().IDs(scheme) }, Required: true, Positional: true,
-				EnumMiss:    func(v string) error { return set().Check(v, scheme) },
-				Description: "A " + scheme + " theme id, e.g. " + theme.Default(scheme)}},
-			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-				msg, id, err := setSlot(ctx, scheme, a.String("theme"))
-				if err != nil {
-					return Result{}, err
-				}
-				return themeResult(ctx, r, msg, id)
-			},
-		}
-	}
 	anyTheme := ArgSpec{Name: "theme", Type: Enum, Required: true, Positional: true,
 		EnumFunc: func() []string {
 			ts := set().Themes()
@@ -204,82 +189,68 @@ func RegisterTheme(r *Registry, d ThemeDeps) error {
 			return ids
 		},
 		EnumMiss: func(v string) error { return fmt.Errorf("no theme %q (theme list prints the ids)", v) }}
-	themeID := withDescription(anyTheme, "A theme id (theme list prints them)")
-	themeID.Name = "id"
 	return r.RegisterAll(
 		Command{
-			Name:         "theme.list",
-			JSON:         reflect.TypeFor[pageapi.Themes](),
-			NoPalette:    true,
-			ReadOnly:     true,
-			Title:        "List Themes",
-			Description:  "Print every color theme by scheme, yours first, marking the ones in use. Yours show the theme each was copied from.",
+			Name:      "theme.list",
+			JSON:      reflect.TypeFor[pageapi.Themes](),
+			NoPalette: true,
+			ReadOnly:  true,
+			Title:     "List Themes",
+			Description: "Print every color theme by scheme, yours first, marking the ones in use. Yours show the theme each was copied from. " +
+				"With a theme, print its file as JSON, the format theme save reads; for one of yours the app's contrast check of it follows, " +
+				"on stderr. The app checks a theme when its file changes; with the app closed nothing is checked.",
 			Category:     "Settings",
 			NoKeybinding: true,
-			Run: func(ctx context.Context, _ Context, _ Args) (Result, error) {
+			Args:         []ArgSpec{withDescription(optional(anyTheme), "A theme id: print that one (default: all)")},
+			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 				vals, err := values(ctx)
 				if err != nil {
 					return Result{}, err
 				}
-				list, err := readOperation[pageapi.Themes](ctx, r, "theme.list", nil)
+				id := a.String("theme")
+				list, err := readOperation[pageapi.Themes](ctx, r, "theme.list", pageapi.ThemeListArgs{Theme: id})
 				if err != nil {
 					return Result{}, err
 				}
-				return Result{Message: themeList(vals, showing(vals), set(), themes), JSON: list}, nil
-			},
-		},
-		slotCmd(theme.SchemeDark),
-		slotCmd(theme.SchemeLight),
-		Command{
-			Name:  "theme.set-scheme",
-			JSON:  reflect.TypeFor[ThemeSlots](),
-			Title: "Set Color Scheme",
-			Description: "Choose whether the app is dark, light, or follows the Mac (system): the appearance.theme setting. " +
-				"Each scheme shows its own theme (theme set-dark, theme set-light).",
-			Category: "Settings",
-			Args: []ArgSpec{{Name: "scheme", Type: Enum, Enum: []string{"system", theme.SchemeDark, theme.SchemeLight}, Required: true, Positional: true,
-				Description: "system (follow the Mac), dark or light"}},
-			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-				res, err := b.Update(ctx, connect.NewRequest(&v1.UpdateSettingsRequest{Values: map[string]string{keyThemeScheme: a.String("scheme")}}))
-				if err != nil {
-					return Result{}, err
+				if id == "" {
+					return Result{Message: themeList(vals, showing(vals), set(), themes), JSON: list}, nil
 				}
-				vals := res.Msg.GetSettings().GetValues()
-				name := func(scheme string) string { return themeName(set(), vals[themeSlotKey[scheme]]) }
-				msg := fmt.Sprintf("scheme = %s (%s): ", vals[keyThemeScheme], keyThemeScheme)
-				if s := vals[keyThemeScheme]; s == theme.SchemeDark || s == theme.SchemeLight {
-					msg += "the app shows " + name(s)
-				} else {
-					msg += fmt.Sprintf("the app follows the Mac: %s when dark, %s when light", name(theme.SchemeDark), name(theme.SchemeLight))
-				}
-				return Result{Message: msg, JSON: ThemeSlots{
-					Scheme: pageapi.ThemePreference(vals[keyThemeScheme]), Dark: vals[themeSlotKey[theme.SchemeDark]], Light: vals[themeSlotKey[theme.SchemeLight]],
-				}}, nil
-			},
-		},
-		Command{
-			Name:         "theme.get",
-			JSON:         themeJSON,
-			NoPalette:    true,
-			ReadOnly:     true,
-			Title:        "Show Theme File",
-			Description:  "Print a theme's file (curated or yours) as JSON. It is the format theme save reads. --json is the theme with its colors, and whether it is yours.",
-			Category:     "Settings",
-			NoKeybinding: true,
-			Args:         []ArgSpec{themeID},
-			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 				if err := needThemes(); err != nil {
 					return Result{}, err
 				}
-				f, _, err := themes.Get(a.String("id"))
+				f, user, err := themes.Get(id)
 				if err != nil {
-					return Result{}, themeErr("id", err)
+					return Result{}, themeErr("theme", err)
 				}
-				t, err := readOperation[pageapi.Theme](ctx, r, "theme.get", pageapi.ThemeArgs{ID: f.ID})
+				res := Result{Message: strings.TrimRight(string(f.Marshal()), "\n")}
+				if user {
+					res.Warnings = themeCheck(ctx, d, f, true).lines(true)
+					// After the wait, which let the app's report on it come in.
+					if list, err = readOperation[pageapi.Themes](ctx, r, "theme.list", pageapi.ThemeListArgs{Theme: id}); err != nil {
+						return Result{}, err
+					}
+				}
+				res.JSON = list
+				return res, nil
+			},
+		},
+		Command{
+			Name:        "theme.set",
+			JSON:        themeJSON,
+			Title:       "Set Theme",
+			Description: "Use a theme, a curated one or one of yours, for its scheme: the dark slot for a dark theme, the light slot for a light one. Run theme list for the ids.",
+			Category:    "Settings",
+			Args:        []ArgSpec{withDescription(anyTheme, "A theme id, e.g. "+theme.Default(theme.SchemeDark))},
+			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
+				t, ok := set().ByID(a.String("theme"))
+				if !ok {
+					return Result{}, InvalidArg("theme", "no theme %q (theme list prints the ids)", a.String("theme"))
+				}
+				msg, id, err := setSlot(ctx, t.Scheme, t.ID)
 				if err != nil {
 					return Result{}, err
 				}
-				return Result{Message: strings.TrimRight(string(f.Marshal()), "\n"), JSON: t}, nil
+				return themeResult(ctx, r, msg, id)
 			},
 		},
 		Command{
@@ -369,30 +340,6 @@ func RegisterTheme(r *Registry, d ThemeDeps) error {
 			},
 		},
 		Command{
-			Name:  "theme.duplicate",
-			JSON:  reflect.TypeFor[ThemeSaved](),
-			Title: "Duplicate Theme",
-			Description: "Copy a theme into your themes, to change it. The copy's id is <id>-copy (then -2, ...) and it records the theme it came from; " +
-				"print its file with theme get and save the changed file with theme save.",
-			Category: "Settings",
-			Args: []ArgSpec{
-				withDescription(anyTheme, "The theme to copy (theme list prints the ids)"),
-				{Name: "name", Type: String, Description: "The copy's name (default: \"<name> copy\")"},
-			},
-			Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
-				if err := needThemes(); err != nil {
-					return Result{}, err
-				}
-				saved, err := themes.Duplicate(a.String("theme"), a.String("name"), themeCaller(uctx))
-				if err != nil {
-					return Result{}, themeErr("theme", err)
-				}
-				lines := themeSaved(saved, set())
-				lines = slices.Insert(lines, themeContrastAt, themeCheck(ctx, d, saved.File, uctx.ActiveView == "").lines(false)...)
-				return themeSavedResult(ctx, r, Result{Message: strings.Join(lines, "\n")}, saved, false), nil
-			},
-		},
-		Command{
 			Name:      "theme.restore",
 			JSON:      reflect.TypeFor[ThemeSaved](),
 			NoPalette: true,
@@ -420,8 +367,6 @@ func RegisterTheme(r *Registry, d ThemeDeps) error {
 			},
 		},
 		themeDeleteCommand(d, values, set, setSlot),
-		themeResetCommand(r, d, values, set),
-		themeCheckCommand(r, d, userIDs, userThemeMiss(set), needThemes),
 	)
 }
 
@@ -439,8 +384,8 @@ func themeSaveGuard(by string, was, f theme.File, vals map[string]string, replac
 			"or pass --replace once the user asked to change that theme (the version it replaces is kept for Undo)", themeName(set, was.ID), maker)
 	}
 	if was.Scheme != f.Scheme && vals != nil && vals[themeSlotKey[was.Scheme]] == was.ID {
-		return InvalidArg("file", "%s is your %s theme; a %s theme needs another id (or first put the %s slot on another theme: theme set-%s <id>)",
-			was.ID, was.Scheme, f.Scheme, was.Scheme, was.Scheme)
+		return InvalidArg("file", "%s is your %s theme; a %s theme needs another id (or first put the %s slot on another theme: theme set <id>)",
+			was.ID, was.Scheme, f.Scheme, was.Scheme)
 	}
 	return nil
 }
@@ -501,7 +446,7 @@ func userThemeIDs(themes ThemeBackend) func() []string {
 func userThemeMiss(set func() theme.Set) func(string) error {
 	return func(v string) error {
 		if t, ok := set().ByID(v); ok && !t.User {
-			return fmt.Errorf("%s (%q) is a curated theme; copy it first (theme duplicate %s)", t.Name, v, v)
+			return fmt.Errorf("%s (%q) is a curated theme; theme open %s copies it to edit", t.Name, v, v)
 		}
 		return fmt.Errorf("no theme %q among yours (theme list marks them)", v)
 	}
@@ -531,9 +476,15 @@ func themeSchemeNote(pref, showing, scheme string) string {
 	case pref == "system" && showing == "":
 		return fmt.Sprintf("; the scheme is system (the Mac's appearance decides), so it shows while the Mac is %s", scheme)
 	case pref == "system":
-		return fmt.Sprintf("; the scheme is system, currently %s, so nothing changes on screen until the Mac is %s (theme set-scheme %s switches the app)", showing, scheme, scheme)
+		return fmt.Sprintf("; the scheme is system, currently %s, so nothing changes on screen until the Mac is %s (settings set appearance.theme %s switches the app)", showing, scheme, scheme)
 	}
-	return fmt.Sprintf("; the scheme is %s, so nothing changes on screen until it is %s (theme set-scheme %s switches it)", pref, scheme, scheme)
+	return fmt.Sprintf("; the scheme is %s, so nothing changes on screen until it is %s (settings set appearance.theme %s switches it)", pref, scheme, scheme)
+}
+
+// optional is a without Required.
+func optional(a ArgSpec) ArgSpec {
+	a.Required = false
+	return a
 }
 
 func withDescription(a ArgSpec, d string) ArgSpec {
@@ -654,8 +605,8 @@ func themeList(vals map[string]string, showing string, set theme.Set, themes The
 	if themes != nil {
 		// Not "your themes are files in …": a thread read that as leave to edit them in
 		// place, which adds no card and keeps no Undo (theme-fuzz-daemon, model 2).
-		sb.WriteString("\nchange one of yours with theme edit <id> (the app's editor), or save a new version with theme save " +
-			"(theme get <id> prints the file to start from)\n")
+		sb.WriteString("\nchange one of yours with theme open <id> (the app's editor), or save a new version with theme save " +
+			"(theme list <id> prints the file to start from)\n")
 		if issues := themes.Snapshot().Issues; len(issues) > 0 {
 			fmt.Fprintf(&sb, "not loaded (fix the file in %s, or remove it with theme delete --file <name>):\n", themes.Dir())
 			for _, is := range issues {

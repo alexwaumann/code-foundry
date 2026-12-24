@@ -35,7 +35,7 @@ function menuContext() {
     if (name === "view.zoom.in") return ui.zoom < ZOOM_MAX ? () => { zoomUi(1); } : null;
     if (name === "view.zoom.out") return ui.zoom > ZOOM_MIN ? () => { zoomUi(-1); } : null;
     if (name === "view.zoom.reset") return ui.zoom !== ZOOM_DEFAULT ? () => { zoomUi(null); } : null;
-    if (name === "ui.palette.open") return !modal || palette || pageModal(modal) ? togglePalette : null;
+    if (name === "palette.open") return !modal || palette || pageModal(modal) ? togglePalette : null;
     if (palette) return null;
     const help = name === "help.guide" || name === "help.shortcuts";
     if (modal && !modalAllowsCommand(help ? "help.open" : name, modal)) return null;

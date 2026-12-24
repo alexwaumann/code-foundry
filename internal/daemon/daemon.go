@@ -22,6 +22,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"log/slog"
 	"maps"
 	"net"
@@ -35,6 +36,7 @@ import (
 	"time"
 
 	"github.com/alexwaumann/code-foundry/internal/api"
+	"github.com/alexwaumann/code-foundry/internal/appwindow"
 	"github.com/alexwaumann/code-foundry/internal/capability"
 	"github.com/alexwaumann/code-foundry/internal/childproc"
 	"github.com/alexwaumann/code-foundry/internal/command"
@@ -63,7 +65,7 @@ import (
 // shutdownTimeout bounds graceful shutdown; open streams are cut after it.
 const shutdownTimeout = 5 * time.Second
 
-// restartDelay is how long daemon.restart waits before shutting down, so its response
+// restartDelay is how long app.restart and daemon.stop wait before shutting down, so its response
 // is delivered.
 const restartDelay = 250 * time.Millisecond
 
@@ -72,8 +74,11 @@ const restartDelay = 250 * time.Millisecond
 // prompt drawn in pieces, gets that long to finish.
 const promptSettle = 150 * time.Millisecond
 
-// errRestartRequested is the shutdown cause for daemon.restart.
-var errRestartRequested = errors.New("daemon.restart requested")
+// errRestartRequested is the shutdown cause for app.restart, errStopRequested for daemon.stop.
+var (
+	errRestartRequested = errors.New("app.restart requested")
+	errStopRequested    = errors.New("daemon.stop requested")
+)
 
 // Options configures Run.
 type Options struct {
@@ -112,6 +117,10 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 		return err
 	}
 	defer func() { _ = lock.release() }()
+	// A daemon that runs is started: what daemon.stop left for the clients goes.
+	if err := os.Remove(p.Stopped()); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("daemon: %w", err)
+	}
 
 	log, logLevel, logFile, err := newLogger(p.DaemonLog(), opts.Dev, opts.Stderr)
 	if err != nil {
@@ -147,8 +156,8 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 
 	ctx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	// daemon.restart shuts down exactly like SIGTERM; the next client auto-starts the
-	// binary installed by then.
+	// app.restart shuts down exactly like SIGTERM; the next client auto-starts the binary
+	// installed by then. daemon.stop too, and leaves a mark that no client starts it again.
 	ctx, restart := context.WithCancelCause(ctx)
 	defer restart(nil)
 
@@ -240,7 +249,7 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 	}
 	grants := preview.NewGrants(preview.NewFloor(st.home, p).WithTemp(tempRoots)).WithKey(key)
 	// The GUI's active theme, published for pages the model writes (GET /cf/v1/theme.css),
-	// and its contrast reports on the user's themes (theme save, theme check).
+	// and its contrast reports on the user's themes (theme save, theme list).
 	liveTheme, themeReports := theme.NewLive(), theme.NewReports()
 	// Shots of plugin surfaces (plugin surface --shot): the app's host draws them.
 	shots := shot.New()
@@ -302,6 +311,10 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 	var pluginReads pageop.Plugins // set below: the plugin store takes the providers that read it
 	pageReads, err := pageProviders(events, ghAPI, st.project, pageFiles, pageLinks, filesystemAPI, st.thread, threadAPI, projectAPI, workspaceAPI, st.desktop, facts, appServices{
 		settings: settingsAPI, update: updateAPI, notification: notificationAPI, skill: skillAPI, health: healthAPI, themes: st.themes, reports: themeReports,
+		process: &pageop.AppProcess{
+			PID: os.Getpid(), Started: started, Home: p.Home(), Socket: p.Socket(),
+			Presence: pres.Current, Windows: clients.Windows, WindowsChanged: clients.OnChange,
+		},
 		plugins:      func() pageop.Plugins { return pluginReads },
 		capabilities: func() command.Capabilities { return command.CapabilitiesOf(commands, shipped) },
 	}, ownData{ember: st.ember, memory: st.memory, search: st.search, dictation: st.dictation, artifacts: artifacts, workspaces: st.workspace, actions: st.action, terminals: st.terminal, operations: st.operations, requests: requests})
@@ -452,6 +465,19 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 		Restart: func() {
 			// Let the command's response reach the caller first.
 			time.AfterFunc(restartDelay, func() { restart(errRestartRequested) })
+		},
+		Stop: func() error {
+			// No client starts it again by itself, the window's neither (client.Connect). Not
+			// client.MarkStopped: the client's tests run this daemon.
+			if err := os.WriteFile(p.Stopped(), []byte("stopped with daemon.stop\n"), 0o600); err != nil {
+				return fmt.Errorf("daemon stop: %w", err)
+			}
+			time.AfterFunc(restartDelay, func() { restart(errStopRequested) })
+			return nil
+		},
+		OpenWindow: func() (string, error) {
+			bin, _, err := appwindow.Start()
+			return bin, err
 		},
 	}); err != nil {
 		return fmt.Errorf("register commands: %w", err)

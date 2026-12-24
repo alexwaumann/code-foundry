@@ -24,7 +24,7 @@ import type { ProjectEventSchema, ProjectSchema, WorktreeSchema } from "../src/g
 import { LinkedPullRequestRole, type LinkedPullRequestSchema, PermissionMode, PlacementOutcome, ThreadKind, ThreadReportStatus, ThreadSetupPhase, ThreadSetupStepKind, ThreadSetupStepStatus, ThreadState, ThreadStatus, RemovedThreadSchema, type ThreadListEventSchema, ThreadSchema } from "../src/gen/codefoundry/v1/thread_lifecycle_pb";
 import { PullRequestState, ReviewDecision } from "../src/gen/codefoundry/v1/gh_pb";
 import { TerminalState, type AttachEventSchema, type TerminalEventSchema, type TerminalSchema } from "../src/gen/codefoundry/v1/terminal_pb";
-import { UiIntentSchema } from "../src/gen/codefoundry/v1/ui_pb";
+import { UiIntent_Notify_Level, UiIntentSchema } from "../src/gen/codefoundry/v1/ui_pb";
 import type { WorkspaceEventSchema, WorkspaceSchema } from "../src/gen/codefoundry/v1/workspace_pb";
 import { MockGitOps, type GitOpsEventInit, type InvokeOut, type ThreadLinkOut } from "./gitops";
 import { prDetailCall } from "./prDetail";
@@ -879,6 +879,11 @@ const SEEDS: Readonly<Record<string, SeedHistory | undefined>> = {
 /** thread.AttachmentTypes: the accepted types and the extension each is stored with. */
 const ATTACHMENT_TYPES: Record<string, string> = { "image/png": ".png", "image/jpeg": ".jpg", "image/gif": ".gif", "image/webp": ".webp", "application/pdf": ".pdf" };
 
+/** notification.post --toast's levels (commands_notification.go toastLevels). */
+const TOAST_LEVELS: Record<string, UiIntent_Notify_Level> = {
+  success: UiIntent_Notify_Level.SUCCESS, info: UiIntent_Notify_Level.INFO, warning: UiIntent_Notify_Level.WARNING, error: UiIntent_Notify_Level.ERROR,
+};
+
 export class World {
   /** When this daemon instance started, and its pid (a restart is a new instance: restartDaemon). */
   startedAt = Date.now();
@@ -1144,6 +1149,7 @@ export class World {
     learns: () => this.settings.value("dictation.learn_corrections") === "true",
     emit: (name) => this.emitTo({ intent: { case: "showView", value: { name } } }),
     status: () => this.operationResult("dictation.status"),
+    read: (resource) => this.operationResult(resource),
   });
   /**
    * Ember's status and task board (mock/ember.ts; EmberService). Enabled is ember.enabled;
@@ -1294,6 +1300,7 @@ export class World {
     githubCards: (opts) => {
       this.githubCards(opts);
     },
+    toast: (level, title, body) => this.emitTo({ intent: { case: "notify", value: { level: TOAST_LEVELS[level] ?? UiIntent_Notify_Level.INFO, title, body } } }).windows,
     onScreen: (id) => {
       // As the daemon's command.ThreadOnScreen.
       const st = this.layout.state();
@@ -6452,7 +6459,6 @@ export class World {
       ),
       verb("composer.history", { run: (ctx) => this.emitTo({ intent: { case: "showView", value: { name: "composer.history" } } }).cliResult(ctx) }),
       // Like internal/command/commands_theme_pick.go: the Themes page, optionally on a slot.
-      verb("theme.pick", { run: (ctx, args) => this.emitTo({ intent: { case: "showView", value: { name: args.slot ? `themes.${args.slot}` : "themes" } } }).cliResult(ctx) }),
       ...this.update.commands(this),
       ...this.dictation.commands(this),
       ...this.vocabulary.commands(),

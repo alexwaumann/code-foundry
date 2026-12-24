@@ -43,7 +43,7 @@ func TestPageProviders(t *testing.T) {
 	providers, err := pageProviders(events, github, projecttest.NewGitStatuses(events), files, preview.NewPageLinks(files, "", slog.Default()),
 		api.NewFilesystem(t.TempDir(), projects, preview.NewGrants(preview.NewFloor(t.TempDir(), paths.New(t.TempDir())))), threads, api.NewThread(threads, events), api.NewProject(projects, events), api.NewWorkspace(workspaces), desktoptest.New(journal), pluginFacts{}, appServices{
 			settings: &api.Settings{}, update: &api.Update{}, notification: &api.Notification{}, skill: &api.Skill{}, health: &api.Health{},
-			themes: &usertheme.Store{}, reports: theme.NewReports(),
+			themes: &usertheme.Store{}, reports: theme.NewReports(), process: &pageop.AppProcess{},
 			plugins: func() pageop.Plugins { return pageop.Plugins{} }, capabilities: func() command.Capabilities { return command.Capabilities{} },
 		}, ownData{artifacts: &artifact.Store{}, ember: &ember.Store{}, memory: &memory.Store{}, search: &search.Store{}, dictation: &dictation.Store{}, workspaces: workspaces, actions: actiontest.New(events), terminals: terminaltest.New(events), operations: journal, requests: &request.Store{}})
 	if err != nil {

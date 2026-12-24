@@ -161,10 +161,10 @@ func TestThemeSchemeNote(t *testing.T) {
 	tests := []struct {
 		name, pref, showing, want string
 	}{
-		{name: "dark scheme", pref: "dark", want: "; the scheme is dark, so nothing changes on screen until it is light (theme set-scheme light switches it)"},
+		{name: "dark scheme", pref: "dark", want: "; the scheme is dark, so nothing changes on screen until it is light (settings set appearance.theme light switches it)"},
 		{name: "light scheme", pref: "light"},
 		{name: "system, currently dark", pref: "system", showing: "dark",
-			want: "; the scheme is system, currently dark, so nothing changes on screen until the Mac is light (theme set-scheme light switches the app)"},
+			want: "; the scheme is system, currently dark, so nothing changes on screen until the Mac is light (settings set appearance.theme light switches the app)"},
 		{name: "system, currently light", pref: "system", showing: "light"},
 		{name: "system, no window", pref: "system", want: "; the scheme is system (the Mac's appearance decides), so it shows while the Mac is light"},
 	}
@@ -172,10 +172,10 @@ func TestThemeSchemeNote(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			e := newFuzzEnv(t)
 			e.showing = tt.showing
-			if _, err := e.invoke(t, command.Context{}, "theme.set-scheme", map[string]string{"scheme": tt.pref}); err != nil {
+			if _, err := e.settings.Update(context.Background(), map[string]string{"appearance.theme": tt.pref}); err != nil {
 				t.Fatal(err)
 			}
-			res, err := e.invoke(t, command.Context{}, "theme.set-light", map[string]string{"theme": "catppuccin-latte"})
+			res, err := e.invoke(t, command.Context{}, "theme.set", map[string]string{"theme": "catppuccin-latte"})
 			if err != nil || res.Message != "light theme = Catppuccin Latte (catppuccin-latte)"+tt.want {
 				t.Errorf("message = %q, %v", res.Message, err)
 			}
@@ -184,22 +184,6 @@ func TestThemeSchemeNote(t *testing.T) {
 				t.Errorf("list = %q", list.Message)
 			}
 		})
-	}
-}
-
-func TestThemeSetScheme(t *testing.T) {
-	e := newFuzzEnv(t)
-	for _, tt := range []struct{ scheme, want string }{
-		{"light", "scheme = light (appearance.theme): the app shows GitHub Light (github-light)"},
-		{"system", "scheme = system (appearance.theme): the app follows the Mac: GitHub Dark (github-dark) when dark, GitHub Light (github-light) when light"},
-	} {
-		res, err := e.invoke(t, command.Context{}, "theme.set-scheme", map[string]string{"scheme": tt.scheme})
-		if err != nil || res.Message != tt.want || e.settings.Snapshot().Values["appearance.theme"] != tt.scheme {
-			t.Errorf("%s: %q, %v", tt.scheme, res.Message, err)
-		}
-	}
-	if _, err := e.invoke(t, command.Context{}, "theme.set-scheme", map[string]string{"scheme": "sepia"}); !errors.Is(err, command.ErrInvalidArgs) {
-		t.Errorf("sepia: %v", err)
 	}
 }
 
@@ -219,7 +203,7 @@ func TestThemeRestore(t *testing.T) {
 	}{
 		{name: "the version before", theme: "ocean-dusk", version: first.Version(), wantMsg: "restored Ocean Dusk (ocean-dusk) to an earlier version"},
 		{name: "a version never kept", theme: "ocean-dusk", version: strings.Repeat("0", 32), wantErr: "no longer kept"},
-		{name: "a curated theme", theme: "nord", version: first.Version(), wantErr: `Nord ("nord") is a curated theme; copy it first (theme duplicate nord)`},
+		{name: "a curated theme", theme: "nord", version: first.Version(), wantErr: `Nord ("nord") is a curated theme; theme open nord copies it to edit`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

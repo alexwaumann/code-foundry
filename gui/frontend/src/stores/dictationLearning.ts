@@ -50,7 +50,7 @@ function say(learned: readonly LearnedTermView[]): void {
 /** Takes back the newest first: one term may have learned two forms. */
 async function undo(learned: readonly LearnedTermView[]): Promise<void> {
   for (const { spelling, before } of [...learned].reverse()) {
-    if (before) await runCommandForResult("dictation.vocabulary.edit", { term: spelling, spelling: before.spelling, misheard: before.misheard.join("\n") }, { quiet: true });
+    if (before) await runCommandForResult("dictation.vocabulary.add", { term: before.spelling, replaces: spelling, misheard: before.misheard.join("\n") }, { quiet: true });
     else await runCommandForResult("dictation.vocabulary.remove", { term: spelling }, { quiet: true });
   }
 }

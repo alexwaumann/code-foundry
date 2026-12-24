@@ -10,7 +10,7 @@ no `/tree/<ref>`, use `main`). Read files at that ref with your own tools:
 - WebFetch `https://raw.githubusercontent.com/<owner>/<repo>/<ref>/<path>`, or, when
   `gh` is installed, `gh api 'repos/<owner>/<repo>/contents/<path>?ref=<ref>' -H
   'Accept: application/vnd.github.raw'` (for a directory, drop the header: it lists it).
-- When the ref 404s, use the `commit` from `code-foundry daemon.version --json` as the
+- When the ref 404s, use the `commit` from `code-foundry app.status --json` as the
   ref; when that 404s too (a local build), use `main` and say so.
 - Start at `docs/ARCHITECTURE.md` (its half "Where it is going" is a plan, not what the build
   does), then read the package it names for the topic (for example `internal/store/thread/` for

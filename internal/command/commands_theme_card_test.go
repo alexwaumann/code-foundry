@@ -13,6 +13,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/api"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
+	"github.com/alexwaumann/code-foundry/internal/pageop/pageoptest"
 	"github.com/alexwaumann/code-foundry/internal/store/settings/settingstest"
 	"github.com/alexwaumann/code-foundry/internal/store/usertheme"
 )
@@ -38,7 +39,10 @@ func newCardEnv(t *testing.T) cardEnv {
 	themes.OnChange(func(s *usertheme.Snapshot) { store.SetThemes(s.Set()) })
 	cards, emit := &commandtest.Thread{}, &commandtest.Emitter{}
 	reg := newRegistry()
-	if err := command.RegisterTheme(reg, command.ThemeDeps{Settings: api.NewSettings(store), Themes: themes, Cards: cards, Emitter: emit}); err != nil {
+	d := pageoptest.Deps()
+	d.Settings, d.Themes = api.NewSettings(store), themes
+	reg.SetData(pageData(t, d))
+	if err := command.RegisterTheme(reg, command.ThemeDeps{Settings: d.Settings, Themes: themes, Cards: cards, Emitter: emit}); err != nil {
 		t.Fatal(err)
 	}
 	return cardEnv{themeEnv: themeEnv{reg: reg, settings: store, themes: themes, dir: dir}, cards: cards, emit: emit}

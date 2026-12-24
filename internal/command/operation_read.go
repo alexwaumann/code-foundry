@@ -51,16 +51,6 @@ func changed[T any](ctx context.Context, r *Registry, res Result, name string, a
 	return res
 }
 
-// changedRecord is withRecord for res of a change that is made: a read that fails leaves res
-// as it is, with a warning (changed).
-func changedRecord[R any](ctx context.Context, r *Registry, uctx Context, res Result, name string, args map[string]any) Result {
-	out, err := withRecord[R](ctx, r, uctx, res, name, args)
-	if err != nil {
-		return readFailed(res, name, err)
-	}
-	return out
-}
-
 // readFailed is res of a change that is made when name, the read of what it made, failed with err.
 func readFailed(res Result, name string, err error) Result {
 	res.Warnings = append(res.Warnings, fmt.Sprintf("done, but %s, which reads the result, failed: %v", name, err))

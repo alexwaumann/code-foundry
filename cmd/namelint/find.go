@@ -84,6 +84,9 @@ func (f *finder) find(name, text string) []string {
 			f.name(strings.TrimPrefix(word, "keybindings."), line[at[1]:], say)
 		}
 		for _, at := range typed.FindAllStringSubmatchIndex(line, -1) {
+			if isCode && line[at[0]] == '`' && (comment < 0 || at[0] < comment) && delimits(line, at[0]) {
+				continue
+			}
 			words := strings.Fields(line[at[2]:at[3]])
 			for i := len(words); i > 0; i-- {
 				// `pane focus left` is typed as it was, whichever part of it is the name.
@@ -154,4 +157,24 @@ func commentAt(line string) int {
 		}
 	}
 	return -1
+}
+
+// delimits says whether the backtick at i begins or ends a string of the code: a template literal,
+// a raw string in Go. Its text is prose (`settings file has a syntax error: ${err}`), not a command
+// line, which a backtick inside a quoted string, or escaped in a template literal, still quotes.
+// Quotes are counted from the start of the line only: a string that a line above began throws the
+// count off.
+func delimits(line string, i int) bool {
+	var in byte
+	for j := 0; j < i; j++ {
+		switch c := line[j]; {
+		case c == '\\':
+			j++
+		case in == 0 && strings.IndexByte("\"'`", c) >= 0:
+			in = c
+		case c == in:
+			in = 0
+		}
+	}
+	return (in == 0 || in == '`') && (i == 0 || line[i-1] != '\\')
 }

@@ -191,13 +191,13 @@ function groupsOf(world: World, ctx: UiContext | undefined): Record<string, () =
       const st = world.clients.presence();
       const thread = ctx?.activeThreadId ?? "";
       const text = formatPresence(st, presenceOf(world, st, thread));
-      return { summary: (text.replace(/^presence: /, "").split("\n")[0] ?? ""), text: `${text}\nThe same as \`code-foundry ui.presence\`.` };
+      return { summary: (text.replace(/^presence: /, "").split("\n")[0] ?? ""), text: `${text}\nThe window's part of \`code-foundry app.status\`.` };
     },
   };
 }
 
 /** presenceWords. */
-const PRESENCE_WORDS = {
+export const PRESENCE_WORDS = {
   none: "no app window is open",
   background: "the app's windows are hidden, minimized or covered",
   foreground: "an app window is visible, another app is in front",
@@ -205,12 +205,12 @@ const PRESENCE_WORDS = {
 
 type Presence = ReturnType<World["clients"]["presence"]>;
 
-/** ui.presence's JSON (commands_ui_presence.go PresenceResult): threadId left out for none. */
+/** capPresence's state (presence.go PresenceResult): threadId left out for none. */
 function presenceOf(world: World, st: Presence, thread: string) {
   return { state: st.kind, attended: st.attended, windows: world.clients.windows(), ...(thread ? { threadId: thread } : {}), viewed: thread !== "" && world.logs.viewed(thread) };
 }
 
-/** formatPresence (commands_ui_presence.go): the state as presence.State has it, "+attended" when looked at. */
+/** formatPresence (presence.go): the state as presence.State has it, "+attended" when looked at. */
 export function formatPresence(st: Presence, r: { windows: number; threadId?: string; viewed: boolean }): string {
   const what = st.attended ? "the user is looking at the app" : PRESENCE_WORDS[st.kind];
   let out = `presence: ${st.attended ? `${st.kind}+attended` : st.kind} (${what})\nwindows: ${String(r.windows)}`;

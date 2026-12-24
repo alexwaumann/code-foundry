@@ -17,7 +17,7 @@ import (
 
 func TestEmberRequestRecall(t *testing.T) {
 	f := newEmberFixture(t)
-	f.invoke(t, "ember.enable", nil)
+	f.turn(t, true)
 	id := f.store.Snapshot().Status.ThreadID
 	start := time.Date(2026, 10, 20, 23, 59, 0, 0, time.Local)
 	f.threads.PutItems(id,
@@ -76,7 +76,7 @@ func TestEmberRequestRecall(t *testing.T) {
 
 func TestEmberRequestAccessAndStart(t *testing.T) {
 	f := newEmberFixture(t)
-	f.invoke(t, "ember.enable", nil)
+	f.turn(t, true)
 	id := f.store.Snapshot().Status.ThreadID
 	f.threads.PutItems(id, thread.Item{ID: "m", Kind: thread.KindUserMessage, Text: "Fix search"})
 	resident := command.Context{}.ByAgent(id)
@@ -102,7 +102,7 @@ func TestEmberRequestAccessAndStart(t *testing.T) {
 
 func TestEmberRequestStartsWorker(t *testing.T) {
 	f := newEmberFixture(t)
-	f.invoke(t, "ember.enable", nil)
+	f.turn(t, true)
 	id := f.store.Snapshot().Status.ThreadID
 	f.threads.PutItems(id, thread.Item{ID: "ask", Kind: thread.KindUserMessage, Text: "Fix search"})
 	f.invoke(t, "ember.request.add", map[string]string{"id": "ask", "title": "Fix search"})

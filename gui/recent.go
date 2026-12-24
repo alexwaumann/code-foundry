@@ -125,8 +125,8 @@ func (r *recentDictations) get(id uint64) (recentDictation, bool) {
 	return recentDictation{}, false
 }
 
-// cliClientID is the DictationSession.client_id of dictation.start: a script's session, whose
-// words nobody put anywhere.
+// cliClientID is the DictationSession.client_id a script's session had, when the CLI could start
+// dictation: its words were put nowhere.
 const cliClientID = "cli"
 
 // composerDictations keeps what is dictated into the app's composers. The window runs those

@@ -51,7 +51,7 @@ const COMMANDS: CommandView[] = [
   cmd("project.refresh", "Refresh Project", { category: "Project" }),
   cmd("worktree.create", "Create Worktree", { category: "Project", args: [arg("branch", { description: "Branch name" })] }),
   cmd("plugin.dev", "Develop Plugin", { category: "Plugin", noPalette: true, args: [arg("path", { description: "The plugin's folder" })] }),
-  cmd("theme.set-dark", "Set Dark Theme", { category: "Appearance", args: [arg("theme", { type: "enum", enumValues: ["catppuccin-mocha", "github-dark", "nord"], defaultValue: "nord" })] }),
+  cmd("theme.set", "Set Theme", { category: "Appearance", args: [arg("theme", { type: "enum", enumValues: ["catppuccin-mocha", "github-dark", "nord"], defaultValue: "nord" })] }),
 ];
 
 const palette = () => screen.queryByTestId("palette");
@@ -190,7 +190,7 @@ describe("arg prompts", () => {
     expect(made?.context.activeWorktreePath).toBe(FEAT);
 
     await openPalette();
-    await type("set dark theme");
+    await type("set theme");
     await enter();
     const options = within(palette() as HTMLElement).getAllByRole("option");
     expect(options.map((o) => o.textContent)).toEqual(["catppuccin-mocha", "github-dark", "norddefault"]);
@@ -198,7 +198,7 @@ describe("arg prompts", () => {
     fireEvent.click(options[0] as HTMLElement);
     await settle();
     expect(palette()).toBeNull();
-    expect(invocationsOf("theme.set-dark").map((i) => i.args)).toEqual([{ theme: "catppuccin-mocha" }]);
+    expect(invocationsOf("theme.set").map((i) => i.args)).toEqual([{ theme: "catppuccin-mocha" }]);
   });
 });
 
@@ -320,17 +320,17 @@ describe("a pick while the palette closes (its exit animation keeps it on screen
 
   it("a double Enter on an arg prompt's choice runs the command once", async () => {
     await openPalette();
-    await type("set dark theme");
+    await type("set theme");
     await enter();
     expect(palette()?.dataset.mode).toBe("args");
     doubleEnter();
     await settle();
-    expect(invocationsOf("theme.set-dark").map((i) => i.args)).toEqual([{ theme: "nord" }]);
+    expect(invocationsOf("theme.set").map((i) => i.args)).toEqual([{ theme: "nord" }]);
   });
 
   it("a double click on a choice runs the command once", async () => {
     await openPalette();
-    await type("set dark theme");
+    await type("set theme");
     await enter();
     const option = within(palette() as HTMLElement).getAllByRole("option")[0] as HTMLElement;
     act(() => {
@@ -338,11 +338,11 @@ describe("a pick while the palette closes (its exit animation keeps it on screen
       fireEvent.click(option);
     });
     await settle();
-    expect(invocationsOf("theme.set-dark")).toHaveLength(1);
+    expect(invocationsOf("theme.set")).toHaveLength(1);
   });
 
-  it("a pick that reopens the palette (ui.palette.open) leaves the new opening free to pick", async () => {
-    listed.commands = [...COMMANDS, cmd("ui.palette.open", "Command Palette")];
+  it("a pick that reopens the palette (palette.open) leaves the new opening free to pick", async () => {
+    listed.commands = [...COMMANDS, cmd("palette.open", "Command Palette")];
     await openPalette();
     await type("command palette");
     await enter();

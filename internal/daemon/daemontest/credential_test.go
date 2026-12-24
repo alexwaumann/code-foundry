@@ -20,7 +20,7 @@ func TestAThreadsCredential(t *testing.T) {
 	repo("app")(t, w)
 	project := at(t, d.command(t, true, "project.add", map[string]any{"path": d.Root + "/app"}), "id")
 	claude("text-table.jsonl")(t, w)
-	d.command(t, true, "ember.enable", nil)
+	d.command(t, true, "settings.set", map[string]any{"key": "ember.enabled", "value": true})
 	ember := at(t, d.command(t, true, "data.read", map[string]any{"resource": "ember.status"}), "threadId")
 	d.command(t, true, "thread.send", map[string]any{"id": ember, "text": "Hello"}) // its Claude starts with a message
 	d.command(t, true, "ember.memory.add", map[string]any{"text": "Likes tables", "kind": "personal"})

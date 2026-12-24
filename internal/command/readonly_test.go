@@ -10,7 +10,7 @@ import (
 // readOnly is every command that only reads (Command.ReadOnly): a page's bridge runs these
 // without a user gesture. Adding a verb here is a decision: it must create, change, send,
 // run, open or write nothing and move no window. A refresh (project.refresh,
-// app.update.check, skill.refresh) is not here: it makes the daemon do work. A new verb is
+// app.update, skill.refresh) is not here: it makes the daemon do work. A new verb is
 // a change until it is added.
 //
 // The marker is per verb, not per call, so a verb with a flag that does work is not
@@ -33,11 +33,9 @@ import (
 //     cancels it, times out or goes. action.wait may record a lost terminal run as
 //     finished, which is the end it already had, not one it causes.
 var readOnly = []string{
-	"action.last", "action.list", "action.runs", "action.wait",
-	"app.version",
+	"action.last", "action.list", "action.runs", "action.wait", "app.status", "dictation.vocabulary.list",
 	"artifact.list",
-	"daemon.capabilities", "daemon.status", "daemon.version",
-	"data.list", "data.read", "data.watch",
+	"daemon.capabilities", "data.list", "data.read", "data.watch",
 	"dictation.status",
 	"ember.archive.list", "ember.archive.read", "ember.reset.prepare",
 	"ember.followup.list",
@@ -47,15 +45,14 @@ var readOnly = []string{
 	"pr.get", "pr.list",
 	"project.list",
 	"request.list",
-	"settings.get", "settings.file",
+	"settings.get",
 	"terminal.list",
-	"theme.check", "theme.list", "theme.get",
+	"theme.list",
 	"thread.agents", "thread.checkouts", "thread.commands", "thread.get", "thread.list", "thread.prompts", "thread.search", "thread.snooze.events", "thread.read", "search.list", "thread.reports", "thread.subscriptions", "thread.wait",
-	"ui.presence",
+
 	"thread.usage",
 	"workspace.list", "editor.list",
-	"layout.get", "layout.threads-open-as.preview",
-}
+	"layout.get"}
 
 // Every registered command is classified on purpose: the read-only ones are exactly the
 // list above, so marking a verb, or forgetting to unmark one, fails here.
@@ -92,7 +89,7 @@ func TestReadOnlyMarker(t *testing.T) {
 		{"pr.list", true},
 		{"settings.get", true},
 		{"daemon.capabilities", true},
-		{"ui.presence", true},
+		{"app.status", true},
 		{"ember.task.list", true},
 		// Sends, runs, creates, changes.
 		{"thread.send", false},
@@ -110,15 +107,15 @@ func TestReadOnlyMarker(t *testing.T) {
 		{"skill.search", false},
 		{"plugin.browse", false},
 		{"project.refresh", false},
-		{"app.update.check", false},
+		{"app.update", false},
 		// They move the user's screen.
 		{"artifact.attach", false}, {"artifact.open", false}, {"page.open", false}, {"view.visual", false},
 		{"view.open.file", false},
 		{"view.open.diff", false},
 		{"view.projects", false},
 		{"thread.focus", false},
-		{"ui.notify", false},
-		{"ui.palette.open", false},
+		{"notification.post", false},
+		{"palette.open", false},
 		{"worktree.reveal", false},
 		{"url.open", false},
 	}

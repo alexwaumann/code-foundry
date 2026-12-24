@@ -157,14 +157,21 @@ func TestSearchWatches(t *testing.T) {
 
 // fakeDictation is a dictation as the test has it.
 type fakeDictation struct {
-	mu   sync.Mutex
-	snap dictation.Snapshot
+	mu    sync.Mutex
+	snap  dictation.Snapshot
+	terms []dictate.Term
 }
 
 func (f *fakeDictation) Snapshot() dictation.Snapshot {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.snap
+}
+
+func (f *fakeDictation) Vocabulary() []dictate.Term {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.terms
 }
 
 func (f *fakeDictation) set(of func()) {
@@ -201,5 +208,22 @@ func TestDictationWatch(t *testing.T) {
 		if got := m.ReadArtifactResource(t.Context(), "dictation.session", `{}`); got.Err == nil {
 			t.Errorf("a page can read what the user says: %s", got.Data)
 		}
+	})
+}
+
+// The vocabulary is the user's to show: agents read it to correct it (docs/PLUGIN-INTERNAL.md).
+func TestDictationVocabularyWatch(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		d := deps()
+		d.Bus = bus.New()
+		f := &fakeDictation{terms: []dictate.Term{{Spell: "Wails", Misheard: []string{"wales"}}}}
+		d.Dictation = f
+		m := manager(t, d)
+		words := watches(t, m, "dictation.vocabulary.list", `{}`)
+		words.want("the list", `{"items":[{"term":"Wails","misheard":["wales"]}]}`)
+
+		f.set(func() { f.terms = append(f.terms, dictate.Term{Spell: "Kim", Learned: true}) })
+		bus.Publish(d.Bus, dictation.VocabularyChanged{})
+		words.want("a learned term", `{"term":"Kim","misheard":[],"learned":true}`)
 	})
 }

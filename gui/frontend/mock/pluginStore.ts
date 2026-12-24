@@ -692,7 +692,7 @@ export class MockPlugins {
    */
   private health(): void {
     const keys = this.deps.notes.keys("plugins");
-    const open: MockNotificationAction = { label: "Open plugins", kind: "command", arg: "view.settings", args: { page: "plugins" }, resolves: false };
+    const open: MockNotificationAction = { label: "Open plugins", kind: "command", arg: "settings.open", args: { page: "plugins" }, resolves: false };
     const isControl = (ch: string) => /\p{Cc}/u.test(ch);
     // sentence: control characters but line breaks and tabs dropped, the first letter upper case.
     const sentence = (s: string) => {

@@ -80,7 +80,9 @@ export class MockVocabulary {
   /** What was taken off by hand: a correction does not bring it back. */
   private readonly dropped = new Set<string>();
 
-  constructor(private readonly deps: { enabled: () => boolean; learns: () => boolean; emit: (view: string) => EmitResult; status: () => Promise<unknown> }) {}
+  constructor(
+    private readonly deps: { enabled: () => boolean; learns: () => boolean; emit: (view: string) => EmitResult; status: () => Promise<unknown>; read: (resource: string) => Promise<unknown> },
+  ) {}
 
   reset(): void {
     this.dropped.clear();
@@ -178,29 +180,31 @@ export class MockVocabulary {
     const result = async (message: string) => ({ message, resultJson: JSON.stringify(await this.deps.status()) });
     const forms = (a: Record<string, string>) => (a.misheard ? a.misheard.split("\n") : []);
     return [
+      verb("dictation.vocabulary.list", {
+        run: async () => {
+          const out = (await this.deps.read("dictation.vocabulary.list")) as { items: { term: string; misheard: string[]; learned?: boolean }[] };
+          const lines = out.items.map((t) => t.term + (t.misheard.length ? ` (misheard as ${t.misheard.join(", ")})` : "") + (t.learned ? " [learned]" : ""));
+          return { message: lines.length ? lines.join("\n") : "the dictation vocabulary is empty", resultJson: JSON.stringify(out) };
+        },
+      }),
       verb("dictation.vocabulary.add", {
         when,
         whyUnavailable,
         run: (c: UiContext | undefined, a) => {
           const term = (a.term ?? "").trim();
           if (term === "") {
-            if (given(c, "misheard", a)) throw new CommandError("invalid", "term: give the term that is misheard");
+            if (given(c, "misheard", a) || a.replaces !== undefined) throw new CommandError("invalid", "term: give the term");
             if (askingThread(c)) throw new CommandError("invalid", "term: give the term");
             return this.deps.emit("dictation.vocabulary.add").cliResult(c).then((out) => ({ message: typeof out === "string" ? out : out.message, resultJson: "" })); // nothing is added yet
           }
+          const old = (a.replaces ?? "").trim();
+          if (old !== "") {
+            const changed = given(c, "misheard", a) || blank(c, "misheard");
+            this.edit(old, { spelling: term, misheard: forms(a), learned: false }, !changed);
+            return result("changed in the dictation vocabulary");
+          }
           this.add({ spelling: term, misheard: forms(a), learned: false });
           return result("added to the dictation vocabulary");
-        },
-      }),
-      verb("dictation.vocabulary.edit", {
-        when,
-        whyUnavailable,
-        run: (c: UiContext | undefined, a) => {
-          const spelling = (a.spelling ?? "").trim();
-          const changed = given(c, "misheard", a) || blank(c, "misheard");
-          if (spelling === "" && !changed) throw new CommandError("invalid", "spelling: give --spelling, --misheard or both");
-          this.edit(a.term ?? "", { spelling, misheard: forms(a), learned: false }, !changed);
-          return result("changed in the dictation vocabulary");
         },
       }),
       verb("dictation.vocabulary.remove", {

@@ -53,12 +53,12 @@ test("cf:run reads and mutates in the thread's context; the daemon's errors come
   await doc(page).locator("#list").click();
   await expect(doc(page).locator("#list-out")).toHaveText(/^\{"threads":\d+\}$/);
   await doc(page).locator("#notify").click();
-  await expect(doc(page).locator("#notify-out")).toHaveText(/^\{"windows":1,"receivers":\d+\}$/);
+  await expect(doc(page).locator("#notify-out")).toHaveText(/^\{"windows":1\}$/);
   await expect(page.getByText("Hello from a page")).toBeVisible();
-  const notify = (await invocations()).find((i) => i.name === "ui.notify");
+  const notify = (await invocations()).find((i) => i.name === "notification.post");
   // The CLI's context inside the thread: the thread and nothing else.
   expect(notify?.context).toMatchObject({ activeThreadId: "s-r1", activeView: "", activeProjectId: "", activeWorktreePath: "" });
-  expect(notify?.args).toEqual({ level: "info", title: "Hello from a page", body: "Sent through the bridge" });
+  expect(notify?.args).toEqual({ level: "info", title: "Hello from a page", body: "Sent through the bridge", toast: "true" });
   await doc(page).locator("#missing").click();
   await expect(doc(page).locator("#error-out")).toHaveText(/^invalid: unknown command "no\.such\.verb"/);
   await doc(page).locator("#invalid").click();
@@ -273,10 +273,10 @@ test("a frame led to another grant's page, or to its own without its nonce, has 
   // A raw run with no nonce, or a guessed one, is not heard either.
   await doc(page).locator("body").evaluate(() => {
     parent.postMessage({ cf: 1, type: "cf:hello" }, "*");
-    parent.postMessage({ cf: 1, type: "cf:run", id: "x", verb: "ui.notify", args: { title: "t" }, nonce: "0".repeat(32) }, "*");
+    parent.postMessage({ cf: 1, type: "cf:run", id: "x", verb: "notification.post", args: { title: "t", toast: "true" }, nonce: "0".repeat(32) }, "*");
   });
   await page.waitForTimeout(400);
-  expect((await invocations()).some((i) => i.name === "ui.notify")).toBe(false);
+  expect((await invocations()).some((i) => i.name === "notification.post")).toBe(false);
   // The host sent the new document nothing: no cf:ready, no events of the old one's subscription.
   const after = await bridgeCounters(page);
   await mockPost(`threads?project=repo-cf&count=1&status=idle&prefix=Gone`);
@@ -428,7 +428,7 @@ test("the lightbox's copy of a page has its thread's bridge, under a nonce of it
   expect(boxNonce).toMatch(/^[0-9a-f]{32}$/);
   expect(boxNonce).not.toBe(cardNonce);
   await inner.locator("#notify").click();
-  await expect(inner.locator("#notify-out")).toHaveText(/^\{"windows":1,"receivers":\d+\}$/);
+  await expect(inner.locator("#notify-out")).toHaveText(/^\{"windows":1\}$/);
 });
 
 // Keys in the frame never reach the app; the bridge forwards an Escape the page left alone

@@ -4,6 +4,7 @@ import (
 	"context"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/dictate"
 	"github.com/alexwaumann/code-foundry/internal/store/dictation"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
@@ -13,12 +14,34 @@ import (
 // who opened the session, over DictationService.
 type Dictation interface {
 	Snapshot() dictation.Snapshot
+	Vocabulary() []dictate.Term
 }
 
 var _ Dictation = (*dictation.Store)(nil)
 
 func init() {
 	provide(func(d Deps) plugin.Provider { return plugin.Watched(pageapi.DictationStatus, dictationStatus{d}) })
+	provide(func(d Deps) plugin.Provider {
+		return plugin.Watched(pageapi.DictationVocabularyList, dictationVocabulary{d})
+	})
+}
+
+// dictationVocabulary is the user's word list. Agents may read it and go through the user's
+// messages to correct it (docs/PLUGIN-INTERNAL.md); every name in it is in threads they can read.
+type dictationVocabulary struct{ Deps }
+
+func (dictationVocabulary) Normalize(*pageapi.None) error { return nil }
+
+func (p dictationVocabulary) Read(context.Context, pageapi.None) (pageapi.DictationVocabulary, error) {
+	out := pageapi.DictationVocabulary{Items: []pageapi.DictationTerm{}}
+	for _, t := range p.Dictation.Vocabulary() {
+		out.Items = append(out.Items, pageapi.DictationTerm{Term: t.Spell, Misheard: append([]string{}, t.Misheard...), Learned: t.Learned})
+	}
+	return out, nil
+}
+
+func (p dictationVocabulary) Changes(pageapi.None) []plugin.Change {
+	return []plugin.Change{plugin.On[dictation.VocabularyChanged](p.Bus, nil)}
 }
 
 // dictationStatus is how dictation is. What the store also passes on for the app's own window and

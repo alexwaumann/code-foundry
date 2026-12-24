@@ -1,5 +1,5 @@
 /**
- * settings.get, settings.set, settings.reset, settings.file and settings.reveal, as
+ * settings.get, settings.set, settings.reset and settings.reveal, as
  * internal/command/commands_settings.go runs them over the mock's settings store.
  */
 import type { SettingField } from "../../src/gen/codefoundry/v1/settings_pb";
@@ -10,6 +10,7 @@ import { RENAMED } from "../gen";
 import { callerIsUser, goQuote } from "../invoke";
 import type { SettingsSnapshotInit } from "../settings";
 import { parseTyped, publicSetting, typed } from "../settingValue";
+import { conformPreview, parseMode } from "../layout";
 import { type World } from "../world";
 import type { UiContext } from "../../src/gen/codefoundry/v1/command_pb";
 
@@ -64,10 +65,59 @@ async function out(message: string, json: Promise<unknown>, warnings: string[]):
   return { message, resultJson: JSON.stringify(await json), ...(warnings.length ? { warnings } : {}) };
 }
 
-/** The setting as settings.get has it now: settings.set's and settings.reset's --json. */
-async function settingJson(world: World, key: string): Promise<unknown> {
-  const vals = (await world.operationResult("settings.get", { keys: [key] })) as { items: unknown[] };
-  return vals.items[0];
+/** The settings as settings.get has them now: settings.set's and settings.reset's --json. */
+function settingJson(world: World, keys: string[]): Promise<unknown> {
+  return world.operationResult("settings.get", { keys });
+}
+
+/** settingPair: one key and its value of a settings.set call. A repeatable arg travels joined by newlines, so with one key its value is whole. */
+function settingPairs(a: Record<string, string>): { key: string; value: string }[] {
+  const keys = (a.key ?? "").split("\n");
+  if (keys.length === 1) return [{ key: (keys[0] ?? "").trim(), value: a.value ?? "" }];
+  const values = (a.value ?? "").split("\n");
+  if (values.length !== keys.length) {
+    throw new CommandError("invalid", `argument "value": ${String(keys.length)} keys and ${String(values.length)} values: give one value for each key, and a value with a line break alone`);
+  }
+  return keys.map((k, i) => ({ key: k.trim(), value: values[i] ?? "" }));
+}
+
+const counted = (n: number, one: string, many: string) => (n === 1 ? `1 ${one}` : `${String(n)} ${many}`);
+
+/** threadsOpenAsQuestion (commands_settings_set.go): what settings.set asks before a switch of layout.threads_open_as, and its button. */
+function threadsOpenAsQuestion(world: World, a: Record<string, string>): { message: string; label: string } {
+  let pairs;
+  try {
+    pairs = settingPairs(a);
+  } catch {
+    return { message: "", label: "" };
+  }
+  const value = pairs.findLast((p) => p.key === "layout.threads_open_as")?.value.trim() ?? "";
+  let mode;
+  try {
+    mode = parseMode(value);
+  } catch {
+    return { message: "", label: "" };
+  }
+  if (value === "" || mode === "tabs") return { message: "", label: "" };
+  const vp = world.layout.viewport;
+  let p;
+  try {
+    p = conformPreview(world.layout.state(), mode, vp.width, vp.height);
+  } catch {
+    return { message: "", label: "" };
+  }
+  const tabs = p.thread_tabs + p.composers;
+  if (tabs + p.panes + p.moved === 0) return { message: "", label: "" };
+  const moved = p.moved === 1 ? " 1 other tab moves to a pane of its own." : p.moved > 1 ? ` ${String(p.moved)} other tabs move to a pane of their own.` : "";
+  const nothingLost = "\n\nNothing is lost: those threads stay in the sidebar and keep running, and each one's diff, files and terminals come back when you open it.";
+  if (mode === "panes") {
+    const closing = tabs > 0 ? ` ${counted(tabs, "other thread tab", "other thread tabs")} in ${counted(p.spaces, "space", "spaces")} will close.` : "";
+    return { message: `Each pane keeps the thread it is showing now.${closing}${moved}${tabs > 0 ? nothingLost : ""}`, label: "Switch to Panes" };
+  }
+  let closing = "";
+  if (p.panes > 0) closing = ` ${counted(p.panes, "other thread pane", "other thread panes")}${tabs > p.panes ? ` (${counted(tabs, "thread tab", "thread tabs")})` : ""} will close.`;
+  else if (tabs > 0) closing = ` ${counted(tabs, "other thread tab", "other thread tabs")} will close.`;
+  return { message: `Each space keeps the thread pane you used last.${closing}${moved}${tabs + p.panes > 0 ? nothingLost : ""}`, label: "Switch to Single" };
 }
 
 export function settingsCommands(world: World): CommandEntry[] {
@@ -83,17 +133,31 @@ export function settingsCommands(world: World): CommandEntry[] {
         const vals = (await world.operationResult("settings.get", keys.length ? { keys } : {})) as { items: { key: string; value?: unknown; hidden?: boolean }[] };
         const only = one ? vals.items[0] : undefined;
         if (only) return out(only.hidden ? "" : typed(field(world, one).type, world.settings.values()[one] ?? ""), Promise.resolve(vals), warnings);
-        const message = vals.items.map((v) => `${v.key} = ${v.hidden ? "(hidden)" : JSON.stringify(v.value)}`).join("\n");
+        const message = vals.items
+          .toSorted((x, y) => (x.key < y.key ? -1 : x.key > y.key ? 1 : 0))
+          .map((v) => `${v.key} = ${v.hidden ? "(hidden)" : JSON.stringify(v.value)}`)
+          .join("\n");
         return out(message, Promise.resolve(vals), warnings);
       },
     }),
     verb("settings.set", {
+      confirmIf: (_ctx, a) => threadsOpenAsQuestion(world, a).message !== "",
+      confirm: (_ctx, a) => threadsOpenAsQuestion(world, a).message,
+      confirmLabel: (_ctx, a) => threadsOpenAsQuestion(world, a).label,
       run: (ctx, a) => {
-        const f = field(world, a.key ?? "");
-        const { key } = f;
-        settingChange(world, ctx, f);
-        const snap = world.settings.update({ [key]: parseTyped(key, f.type, a.value ?? "") });
-        return out(`${key} = ${shown(f, snap)}${restartNote(f)}`, settingJson(world, key), settingsWarnings(snap, ""));
+        // Every key and value is checked before any is written.
+        const values: Record<string, string> = {};
+        const fields: Field[] = [];
+        for (const p of settingPairs(a)) {
+          const f = field(world, p.key);
+          settingChange(world, ctx, f);
+          if (f.key in values) throw new CommandError("invalid", `argument "key": ${f.key} is given twice`);
+          values[f.key] = parseTyped(f.key, f.type, p.value);
+          fields.push(f);
+        }
+        const snap = world.settings.update(values);
+        const keys = fields.map((f) => f.key);
+        return out(fields.map((f) => `${f.key} = ${shown(f, snap)}${restartNote(f)}`).join("\n"), settingJson(world, keys), settingsWarnings(snap, ""));
       },
     }),
     verb("settings.reset", {
@@ -102,11 +166,8 @@ export function settingsCommands(world: World): CommandEntry[] {
         const { key } = f;
         settingChange(world, ctx, f);
         const snap = world.settings.update({ [key]: "" });
-        return out(`${key} = ${shown(f, snap)} (default)${restartNote(f)}`, settingJson(world, key), settingsWarnings(snap, ""));
+        return out(`${key} = ${shown(f, snap)} (default)${restartNote(f)}`, settingJson(world, [key]), settingsWarnings(snap, ""));
       },
-    }),
-    verb("settings.file", {
-      run: () => out(world.settings.snapshot().path ?? "", world.operationResult("settings.file"), []),
     }),
     verb("settings.reveal", {
       run: () => {

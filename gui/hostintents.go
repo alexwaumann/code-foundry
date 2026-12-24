@@ -18,8 +18,8 @@ const (
 	viewDictationAllow     = "dictation.allow"
 	viewDictationPasteLast = "dictation.paste-last"
 	viewDictationRecent    = "dictation.recent.open"
-	viewDictationPause     = "dictation.hold.pause"
-	viewDictationResume    = "dictation.hold.resume"
+	viewDictationPause     = "dictation.hold-key.pause"
+	viewDictationResume    = "dictation.hold-key.resume"
 )
 
 // hostIntents is what the host does, by ShowView name. A command that only the host can carry

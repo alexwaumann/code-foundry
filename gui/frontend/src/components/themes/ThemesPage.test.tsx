@@ -99,15 +99,20 @@ function setSlot(scheme: "dark" | "light", id: string): void {
 const ok = (resultJson = "{}") => Promise.resolve({ message: "", resultJson });
 function fakeDaemon(name: string, args: Record<string, string>): Promise<{ message: string; resultJson: string } | null> {
   switch (name) {
-    case "theme.set-dark":
-    case "theme.set-light":
+    case "theme.set":
       act(() => {
-        setSlot(name === "theme.set-dark" ? "dark" : "light", args.theme ?? "");
+        setSlot(themeById.get(args.theme ?? "")?.scheme ?? "dark", args.theme ?? "");
       });
       return ok();
-    case "theme.duplicate": {
+    case "theme.open": {
       const src = themeById.get(args.theme ?? "");
       if (!src) return Promise.resolve(null);
+      if (src.user && args.copy !== "true") {
+        act(() => {
+          showView(`themes.edit.${src.id}`);
+        });
+        return ok(JSON.stringify({ windows: 1, theme: src.id }));
+      }
       let id = `${src.id}-copy`;
       let label = `${src.name} copy`;
       for (let n = 2; disk.user.some((t) => t.id === id); n++) {
@@ -116,7 +121,11 @@ function fakeDaemon(name: string, args: Record<string, string>): Promise<{ messa
       }
       disk.user = [...disk.user, { id, name: label, scheme: src.scheme, source: "", base: src.base, overrides: { ...src.overrides }, from: src.id, createdBy: "", path: "" }].sort((a, b) => a.name.localeCompare(b.name));
       setTimeout(publish, 1);
-      return ok(JSON.stringify({ theme: { id, scheme: src.scheme }, replaced: false }));
+      // The daemon shows the editor on the copy, which may come before the copy does.
+      act(() => {
+        showView(`themes.edit.${id}`);
+      });
+      return ok(JSON.stringify({ windows: 1, theme: id, copiedFrom: src.id }));
     }
     case "theme.delete":
       if (args.file) disk.issues = disk.issues.filter((i) => i.file !== args.file);
@@ -130,18 +139,13 @@ function fakeDaemon(name: string, args: Record<string, string>): Promise<{ messa
       if (args.apply === "true") act(() => { setSlot(file.scheme, file.id); });
       return ok(JSON.stringify({ id: file.id }));
     }
-    case "theme.edit":
-      act(() => {
-        showView(`themes.edit.${args.theme ?? ""}`);
-      });
-      return ok();
     default:
       return ok();
   }
 }
 fakeDaemonRef.current = fakeDaemon;
 const calls = (name?: string) => (runCommandForResult.mock.calls as unknown as Call[]).filter((c) => !name || c[0] === name);
-const themeCalls = () => calls().map(([n, a]) => `${n} ${a.theme ?? a.file ?? ""}`.trim()).filter((c) => /^theme\.(duplicate|delete)/.test(c));
+const themeCalls = () => calls().map(([n, a]) => `${n} ${a.theme ?? a.file ?? ""}`.trim()).filter((c) => /^theme\.(open|delete)/.test(c));
 
 function open(slot: "dark" | "light" = "dark", from?: "settings") {
   act(() => {
@@ -295,7 +299,7 @@ describe("the list", () => {
     await waitFor(() => {
       expect(option("Gruvbox Dark").dataset.current).toBe("true");
     });
-    expect(calls("theme.set-dark").map((c) => c[1])).toEqual([{ theme: "gruvbox-dark" }]);
+    expect(calls("theme.set").map((c) => c[1])).toEqual([{ theme: "gruvbox-dark" }]);
     expect(screen.getByTestId<HTMLButtonElement>("themes-apply").disabled).toBe(true);
     const hint = await screen.findByTestId("themes-pair-hint");
     expect(hint.textContent).toContain("Gruvbox Light is this theme’s light companion. Use it for light?");
@@ -397,7 +401,7 @@ describe("the list", () => {
     expect(useViewsStore.getState()).toMatchObject({ themesOpen: false, settingsOpen: false });
   });
 
-  it("theme.pick from outside Settings: Escape closes the sheet; its Settings crumb leads to Settings → Appearance", () => {
+  it("theme.open from outside Settings: Escape closes the sheet; its Settings crumb leads to Settings → Appearance", () => {
     useViewsStore.setState({ settingsPage: "general" });
     act(() => {
       showView("themes");
@@ -456,7 +460,7 @@ describe("Customise and Delete", () => {
     // Customise again: the first copy was never saved, so it goes before the next is made, which takes its id.
     fireEvent.click(within(option("Dracula")).getByRole("button", { name: "Customize Dracula" }));
     await waitFor(() => {
-      expect(themeCalls()).toEqual(["theme.duplicate dracula", "theme.delete dracula-copy", "theme.duplicate dracula"]);
+      expect(themeCalls()).toEqual(["theme.open dracula", "theme.delete dracula-copy", "theme.open dracula"]);
     });
     await waitFor(() => {
       expect(scope().dataset.theme).toBe("dracula-copy");
@@ -484,7 +488,7 @@ describe("Customise and Delete", () => {
     fireEvent.doubleClick(btn);
     await screen.findByTestId("theme-inspector");
     expect(screen.getByTestId("themes-editing-name").textContent).toBe("Nord copy");
-    expect(calls("theme.duplicate")).toHaveLength(1);
+    expect(calls("theme.open").filter((c) => c[1].copy === "true")).toHaveLength(1);
     expect(disk.user.map((t) => t.id).filter((id) => id.startsWith("nord"))).toEqual(["nord-copy"]);
     fireEvent.click(screen.getByTestId("themes-edit-done"));
     await waitFor(() => {

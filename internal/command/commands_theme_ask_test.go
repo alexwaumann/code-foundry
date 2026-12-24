@@ -43,7 +43,7 @@ func TestThemeAsk(t *testing.T) {
 	if err := command.RegisterThemeAsk(reg, command.ThemeAskDeps{Thread: thr, Settings: settingsAPI, Themes: themes, Emitter: emit}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := reg.Invoke(context.Background(), command.Context{}, "theme.set-dark", map[string]string{"theme": "ocean-dusk"}); err != nil {
+	if _, err := reg.Invoke(context.Background(), command.Context{}, "theme.set", map[string]string{"theme": "ocean-dusk"}); err != nil {
 		t.Fatal(err)
 	}
 	gui := command.Context{Window: true, ActiveView: "themes"}
@@ -67,7 +67,7 @@ func TestThemeAsk(t *testing.T) {
 			want: []string{"The user wants a color theme for Code Foundry; their first message"},
 			mode: v1.PermissionMode_PERMISSION_MODE_SUPERVISED, model: command.ThreadModels[0]},
 		{name: "a light pair", uctx: gui, args: map[string]string{"pair": "ocean-dusk"}, message: "Make a light pair for my theme Ocean Dusk.",
-			want: []string{"They want a light pair for their theme ocean-dusk (`code-foundry theme get ocean-dusk` prints it): same hues, a light scheme, " +
+			want: []string{"They want a light pair for their theme ocean-dusk (`code-foundry theme list ocean-dusk` prints it): same hues, a light scheme, " +
 				"saved as ocean-dusk-light (no theme has that id yet), applied as their light theme; then save ocean-dusk again with \"pair\": \"ocean-dusk-light\" " +
 				"(with --replace: they asked for it) and give the new one \"pair\": \"ocean-dusk\"."},
 			mode: v1.PermissionMode_PERMISSION_MODE_AUTO},
@@ -75,7 +75,7 @@ func TestThemeAsk(t *testing.T) {
 			message: "Make a light pair for my theme Ocean Dusk.\n\na bit warmer", want: []string{"saved as ocean-dusk-light ("},
 			mode: v1.PermissionMode_PERMISSION_MODE_AUTO},
 		{name: "nothing to ask", args: map[string]string{"description": "  "}, wantErr: "describe the theme"},
-		{name: "a curated pair", args: map[string]string{"pair": "nord"}, wantErr: `Nord ("nord") is a curated theme; copy it first (theme duplicate nord)`},
+		{name: "a curated pair", args: map[string]string{"pair": "nord"}, wantErr: `Nord ("nord") is a curated theme; theme open nord copies it to edit`},
 		{name: "a pair id that is taken", uctx: gui, setup: "ocean-dusk-light", args: map[string]string{"pair": "ocean-dusk"},
 			message: "Make a light pair for my theme Ocean Dusk.", want: []string{"saved as ocean-dusk-light-2 ("}, mode: v1.PermissionMode_PERMISSION_MODE_AUTO},
 		{name: "too long", args: map[string]string{"description": strings.Repeat("x", command.MaxThemeAskBytes+1)}, wantErr: "keep it under"},

@@ -60,7 +60,7 @@ type dictationConn interface {
 	Release(ctx context.Context, sessionID string) error
 	Start(ctx context.Context, clientID string) (string, error)
 	Session(ctx context.Context, sessionID string) (sessionStream, error)
-	// Hold runs dictation.hold: the hold key, for the window's composer.
+	// Hold runs dictation.hold-key --phase: the hold key, for the window's composer.
 	Hold(ctx context.Context, phase string) error
 	Accessibility(ctx context.Context, a *v1.DictationAccessibility) error
 	Inputs(ctx context.Context, in *v1.DictationInputs) error
@@ -485,7 +485,7 @@ func (d daemonDictation) Session(ctx context.Context, sessionID string) (session
 }
 
 func (d daemonDictation) Hold(ctx context.Context, phase string) error {
-	_, err := invokeAsWindow(ctx, d.commands, "dictation.hold", map[string]string{"phase": phase})
+	_, err := invokeAsWindow(ctx, d.commands, "dictation.hold-key", map[string]string{"phase": phase})
 	return err
 }
 

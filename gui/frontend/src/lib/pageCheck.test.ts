@@ -164,7 +164,7 @@ describe("frame messages", () => {
     expect(frameShapeOf({ type: "cf:here", seq: 3, height: 120, loader: "" })).toEqual({ seq: 3, height: 120, loader: "" });
     expect(frameShapeOf({ type: "cf:here", seq: 3, height: "tall" })).toEqual({ seq: 3 });
     expect(frameShapeOf({ type: "cf:going" })).toBeNull();
-    expect(pageRefusalOf({ type: "cf:refused", call: "ui.notify", code: "gesture", message: "no click" })).toEqual({ kind: "bridge", call: "ui.notify", code: "gesture", message: "no click", where: "" });
+    expect(pageRefusalOf({ type: "cf:refused", call: "notification.post", code: "gesture", message: "no click" })).toEqual({ kind: "bridge", call: "notification.post", code: "gesture", message: "no click", where: "" });
     expect(pageRefusalOf({ type: "cf:refused", call: 3, message: "x" })).toBeNull();
   });
 });

@@ -9,7 +9,7 @@ import (
 // a verb here is a decision, by one of three tests:
 //   - a query whose only output is a text toast (listings, thread.get, settings.get):
 //     the GUI shows the same thing in a panel or page;
-//   - a verb for the model or the CLI to drive the app (ui.notify, thread.respond,
+//   - a verb for the model or the CLI to drive the app (notification.post --toast, thread.respond,
 //     thread.subscribe, view.open.file) or Ember's task board (ember.*);
 //   - a verb whose required arg is an opaque id the palette can only take as typed text
 //     (a plugin or skill name, a repo slug and PR number, an action id) while a page
@@ -21,9 +21,10 @@ import (
 // keyboard; thread.budget is an Ember and agent knob, so it is out.
 var noPalette = []string{
 	"action.edit", "action.last", "action.list", "action.remove", "action.run", "action.runs", "action.stop",
-	"action.wait", "app.version", "artifact.attach", "artifact.delete", "artifact.edit", "artifact.list", "artifact.open", "artifact.save", "composer.stage", "daemon.capabilities", "daemon.status", "daemon.version", "data.list", "data.read", "data.watch",
-	"dictation.hold", "dictation.start", "dictation.status", "dictation.stop", "dictation.vocabulary.edit",
-	"ember.disable", "ember.enable", "ember.archive.list", "ember.archive.read", "ember.reset.apply", "ember.reset.prepare",
+	"app.open", "app.status", "daemon.start", "dictation.hold-key", "dictation.vocabulary.list", "palette.open",
+	"action.wait", "artifact.attach", "artifact.delete", "artifact.edit", "artifact.list", "artifact.open", "artifact.save", "composer.stage", "daemon.capabilities", "data.list", "data.read", "data.watch",
+	"dictation.status",
+	"ember.archive.list", "ember.archive.read", "ember.reset.apply", "ember.reset.prepare",
 	"ember.followup.act", "ember.followup.answer", "ember.followup.list", "ember.followup.propose",
 	"ember.memory.add", "ember.memory.edit", "ember.memory.remove", "ember.memory.list",
 	"ember.recall", "ember.request.add", "ember.request.link", "ember.request.list", "ember.request.messages", "ember.request.get", "ember.status", "ember.task.add", "ember.task.edit", "ember.open", "ember.task.done", "ember.task.versions", "ember.task.list",
@@ -35,21 +36,20 @@ var noPalette = []string{
 	"plugin.secrets.delete", "plugin.secrets.list", "plugin.skills.disable", "plugin.skills.enable", "plugin.surface",
 	"plugin.uninstall", "plugin.wakes", "pr.auto-merge", "pr.checkbox", "pr.close", "pr.close --closed=false", "pr.comment", "pr.draft", "pr.draft --draft=false",
 	"pr.get", "pr.get --fresh", "pr.list", "pr.merge", "pr.open", "pr.request-review", "pr.revert", "pr.review", "pr.task",
-	"pr.task --kind ask", "pr.task --kind explain", "pr.task --kind findings", "project.branch.delete", "project.list", "request.answer", "request.list", "settings.get", "settings.file",
+	"pr.task --kind ask", "pr.task --kind explain", "pr.task --kind findings", "project.branch.delete", "project.list", "request.answer", "request.list", "settings.get",
 	"search.promote", "search.list", "search.record", "search.remove", "search.start", "search.report",
 	"search.seen", "search.stop", "settings.reset", "settings.set", "skill.search", "skill.disable", "skill.enable",
 	"skill.install", "skill.remove", "skill.setup", "skill.uninstall", "terminal.detach-companion", "terminal.list", "terminal.open",
-	"theme.check", "theme.list", "theme.restore", "theme.save", "theme.get", "thread.agent.open", "thread.artifact.link",
+	"theme.list", "theme.restore", "theme.save", "thread.agent.open", "thread.artifact.link",
 	"thread.agents", "thread.ask", "thread.pass-up", "thread.budget", "thread.checkouts", "thread.commands",
-	"thread.focus", "thread.get", "thread.info", "thread.label", "thread.list", "thread.look",
-	"thread.mcp", "thread.mcp-reconnect", "thread.message.cancel", "thread.message.resend", "thread.move", "thread.pr.link", "thread.project.add", "thread.project.remove", "thread.prompts", "thread.search", "thread.read", "thread.report", "thread.reports",
+	"thread.focus", "thread.get", "thread.info", "thread.label", "thread.list", "thread.mcp", "thread.mcp-reconnect", "thread.message.cancel", "thread.message.resend", "thread.move", "thread.pr.link", "thread.project.add", "thread.project.remove", "thread.prompts", "thread.search", "thread.read", "thread.report", "thread.reports",
 	"thread.reseed", "thread.respond", "thread.send", "thread.setup.cancel", "thread.setup.discard", "thread.setup.retry", "thread.shell.stop", "thread.snooze.events", "thread.subscribe", "thread.subscriptions",
 	"thread.unsubscribe", "thread.wait", "thread.workspace", "ui.focus.project",
-	"ui.notify", "ui.palette.open", "ui.presence", "thread.usage",
+	"thread.usage",
 	"view.visual", "view.open.diff", "view.open.file", "view.open.gallery", "url.open",
 	"workspace.add-project", "workspace.list", "workspace.remove", "workspace.remove-project",
 	"workspace.open.editor", "workspace.set-primary", "editor.list",
-	"layout.get", "layout.threads-open-as.preview", "pane.focus", "pane.move", "pane.resize", "space.move", "tab.focus", "tab.move", "help.open shortcuts", "thread.open",
+	"layout.get", "pane.focus", "pane.move", "pane.resize", "space.move", "tab.focus", "tab.move", "help.open shortcuts", "thread.open",
 	"composer.draft.clear", "composer.draft.discard", "composer.draft.label", "composer.draft.open", "composer.draft.start", "composer.new",
 }
 

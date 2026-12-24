@@ -57,7 +57,7 @@ const commands = [
   cmd("layout.get", { readOnly: true }),
   cmd("thread.wait", { readOnly: true }),
   cmd("file.export"),
-  cmd("ui.notify"),
+  cmd("notification.post"),
   cmd("thread.new", {
     args: [
       { name: "created-by", type: "string", required: false, description: "", enumValues: [], defaultValue: "", defaultToThreadEnv: true },
@@ -154,7 +154,7 @@ describe("bridge host", () => {
     });
     expect(posts[0]).toMatchObject({ type: "cf:ready", cf: 1, thread: { id: "t-1", name: "Fix stale badge" }, readOnly: ["layout.get", "thread.wait"] });
     // Every command's name, so the page knows a misspelt one from one that needs a click.
-    expect(posts[0]?.verbs).toEqual(["file.export", "layout.get", "memory.remove", "thread.new", "thread.wait", "ui.notify", "workspace.members"]);
+    expect(posts[0]?.verbs).toEqual(["file.export", "layout.get", "memory.remove", "notification.post", "thread.new", "thread.wait", "workspace.members"]);
     expect(listCommands).toHaveBeenCalledWith({ activeTerminalId: "", activeThreadId: "t-1", activeProjectId: "", activeWorktreePath: "", activeView: "", activeWorkspaceId: "", origin: "page", pagePath: PAGE }, { includeUnavailable: true });
   });
 
@@ -197,11 +197,11 @@ describe("bridge host", () => {
   it("reports the errors the strip counts, not a decline", async () => {
     invokeCommand.mockRejectedValueOnce(new ConnectError('unknown argument "headSha"', Code.InvalidArgument));
     const { h, posts, errors } = host();
-    h.receive(run("r1", "ui.notify", { headSha: "x" }));
+    h.receive(run("r1", "notification.post", { headSha: "x" }));
     await vi.waitFor(() => {
       expect(errors).toHaveLength(1);
     });
-    expect(errors[0]).toMatchObject({ call: "ui.notify", code: "invalid" });
+    expect(errors[0]).toMatchObject({ call: "notification.post", code: "invalid" });
     invokeCommand.mockRejectedValueOnce(archiveConfirm);
     h.receive(run("a", "memory.remove"));
     await vi.waitFor(() => {
@@ -225,7 +225,7 @@ describe("bridge host", () => {
       invokeCommand.mockRejectedValueOnce(new ConnectError("nope", code));
       const { h, posts } = host();
       h.loaded();
-      h.receive(run("r", "ui.notify"));
+      h.receive(run("r", "notification.post"));
       await vi.waitFor(() => {
         expect(posts.find((p) => p.type === "cf:result")).toMatchObject({ result: { ok: false, code: want } });
       });
@@ -280,7 +280,7 @@ describe("bridge host", () => {
     invokeCommand.mockResolvedValue({ message: "ok", resultJson: "" });
     const { h, posts, errors, attention } = host();
     attention.present = false;
-    h.receive(run("a", "ui.notify"));
+    h.receive(run("a", "notification.post"));
     h.receive(run("b", "nope.nope"));
     h.receive(run("c", "layout.get"));
     await vi.waitFor(() => {
@@ -353,7 +353,7 @@ describe("bridge host", () => {
   it("judges the user's presence when the call arrives, not after it looked the verb up", async () => {
     invokeCommand.mockResolvedValue({ message: "ok", resultJson: "" });
     const { h, posts, attention } = host();
-    h.receive(run("a", "ui.notify"));
+    h.receive(run("a", "notification.post"));
     attention.present = false;
     await vi.waitFor(() => {
       expect(posts.at(-1)).toMatchObject({ type: "cf:result", id: "a", result: { ok: true } });
@@ -791,13 +791,13 @@ describe("bridge host", () => {
     }
 
     it("goes on, and the user hears how it ended", async () => {
-      expect(await left("ui.notify", {}, () => { throw new Error("no window"); })).toEqual([{ level: "error", title: "An action of page.html failed", description: "no window" }]);
-      expect(await left("ui.notify", {}, () => ({ message: "Told 2 windows", resultJson: "" }))).toEqual([{ level: "success", title: "Told 2 windows" }]);
-      expect(await left("ui.notify", {}, () => ({ message: "", resultJson: "" }))).toEqual([]);
+      expect(await left("notification.post", {}, () => { throw new Error("no window"); })).toEqual([{ level: "error", title: "An action of page.html failed", description: "no window" }]);
+      expect(await left("notification.post", {}, () => ({ message: "Told 2 windows", resultJson: "" }))).toEqual([{ level: "success", title: "Told 2 windows" }]);
+      expect(await left("notification.post", {}, () => ({ message: "", resultJson: "" }))).toEqual([]);
     });
 
     it("is told once: a git operation and a saved file have a toast of their own", async () => {
-      expect(await left("ui.notify", {}, () => ({ message: "Pushed", resultJson: '{"id":"op-1","kind":"push"}' }))).toEqual([]);
+      expect(await left("notification.post", {}, () => ({ message: "Pushed", resultJson: '{"id":"op-1","kind":"push"}' }))).toEqual([]);
       noticePageResult.mockReturnValueOnce(true);
       expect(await left("file.export", {}, () => ({ message: "Saved /a.csv", resultJson: "" }))).toEqual([]);
       expect(noticePageResult).toHaveBeenCalledOnce();
@@ -815,7 +815,7 @@ describe("bridge host", () => {
       const gone = hanging();
       const notice = vi.spyOn(notices, "notify").mockReturnValue("");
       const { h } = host();
-      h.receive(run("a", "ui.notify", { wait: "true" }));
+      h.receive(run("a", "notification.post", { wait: "true" }));
       await vi.waitFor(() => { expect(invokeCommand).toHaveBeenCalledOnce(); });
       leave(h);
       await gone;
@@ -950,7 +950,7 @@ describe("bridge host", () => {
 
   it("ignores a message past 256 KiB", async () => {
     const { h, posts } = host();
-    h.receive(run("r", "ui.notify", { body: "x".repeat(256 * 1024) }));
+    h.receive(run("r", "notification.post", { body: "x".repeat(256 * 1024) }));
     h.receive({ cf: 1, type: "cf:store", id: "w", key: "k", value: "y".repeat(256 * 1024 + 1) });
     await new Promise((r) => setTimeout(r, 10));
     expect(posts).toEqual([]);
@@ -1062,7 +1062,7 @@ describe("bridge host: a page written for an earlier bridge", () => {
     const { h, posts, errors, answer } = old();
     const ask = (n: number) => {
       h.receive(run(`read${String(n)}`, "layout.get"));
-      h.receive(run(`run${String(n)}`, "ui.notify"));
+      h.receive(run(`run${String(n)}`, "notification.post"));
       h.receive({ cf: 1, type: "cf:invoke", id: `invoke${String(n)}`, name: "pr.close", args: {} });
     };
     const results = async (n: number) => {
@@ -1389,9 +1389,9 @@ describe("a check's copy", () => {
       expect(c.posts.some((p) => p.type === "cf:ready")).toBe(true);
     });
     c.h.receive(run("r1", "layout.get"));
-    c.h.receive(run("r2", "ui.notify"));
+    c.h.receive(run("r2", "notification.post"));
     await vi.waitFor(() => {
-      expect(c.errors).toEqual([expect.objectContaining({ call: "ui.notify", code: "gesture" })]);
+      expect(c.errors).toEqual([expect.objectContaining({ call: "notification.post", code: "gesture" })]);
     });
     await vi.waitFor(() => {
       expect(c.seen.filter((s) => s === "busy+")).toHaveLength(c.seen.filter((s) => s === "busy-").length);

@@ -20,7 +20,7 @@ export function LinkRow({ label, description, onClick, className, testId }: { la
   );
 }
 
-/** Appearance › Theme: the Themes page (theme.pick), a page of its own. Closing it comes back here. */
+/** Appearance › Theme: the Themes page (theme.open), a page of its own. Closing it comes back here. */
 export function BrowseThemesRow({ className }: { className?: string | undefined }) {
   return (
     <LinkRow

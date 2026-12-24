@@ -1,5 +1,5 @@
 /**
- * The Themes page's editor (theme.edit): one of the user's themes as a draft, its base
+ * The Themes page's editor (theme.open <theme>): one of the user's themes as a draft, its base
  * colours and pins (overrides), and what the inspector shows. Page state only, like the
  * picker's preview: the gallery paints the draft, the window keeps its theme until Save
  * writes the file (theme.save, with `apply` for "Use as my … theme now"). Leaving with
@@ -144,9 +144,13 @@ function fileOf(t: Theme): UserThemeFile {
 /** Copies Customise has made and is about to open (markFreshCopy); startEditing takes the mark. */
 const freshCopies = new Set<string>();
 
-/** Customise: the copy `id` is about to open in this window's editor; leaving it unsaved deletes it. */
+/**
+ * Customise: the copy `id` opens in this window's editor, or has already (the daemon's ShowView
+ * can come before theme.open's result); leaving it unsaved deletes it.
+ */
 export function markFreshCopy(id: string): void {
-  freshCopies.add(id);
+  if (useThemeEditorStore.getState().id === id) useThemeEditorStore.setState({ fresh: true });
+  else freshCopies.add(id);
 }
 
 let unsubDisk: (() => void) | null = null;
@@ -154,7 +158,7 @@ let unsubDisk: (() => void) | null = null;
 /** The last unsaved copy's delete (stopEditing); leaveEditor waits for it. */
 let discarding: Promise<void> = Promise.resolve();
 
-/** Starts editing one of the user's themes (theme.edit's view). False for an unknown or curated id. */
+/** Starts editing one of the user's themes (theme.open's view). False for an unknown or curated id. */
 export function startEditing(id: string): boolean {
   const t = themeById.get(id);
   if (!t?.user) return false;
@@ -359,7 +363,7 @@ export function setSaveOpen(saveOpen: boolean): void {
 /**
  * Save: writes the draft through theme.save (`--data`, the file as JSON; the same id, so a
  * new name is a rename), and with `apply` makes it the theme of its scheme (theme.save's
- * `apply`, the setting theme.set-dark / theme.set-light write). The draft becomes the
+ * `apply`, the setting theme.set writes). The draft becomes the
  * saved file; the editor stays open.
  */
 export async function saveEdits(opts: { name: string; apply: boolean }): Promise<boolean> {

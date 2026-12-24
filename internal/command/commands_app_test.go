@@ -6,68 +6,89 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
+	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
+	"github.com/alexwaumann/code-foundry/internal/pageop"
+	"github.com/alexwaumann/code-foundry/internal/pageop/pageoptest"
+	"github.com/alexwaumann/code-foundry/internal/presence"
 	"github.com/alexwaumann/code-foundry/internal/version"
 )
 
 func newUpdateRegistry(t *testing.T, u *commandtest.Update, s *commandtest.Thread, restart func()) *command.Registry {
 	t.Helper()
+	return newAppRegistry(t, u, s, command.AppDeps{Restart: restart})
+}
+
+// newAppRegistry is the app.* and daemon.* commands with d, on u and s, which app.status reads.
+func newAppRegistry(t *testing.T, u *commandtest.Update, s *commandtest.Thread, d command.AppDeps) *command.Registry {
+	t.Helper()
 	reg := newRegistry()
-	if err := command.RegisterUpdate(reg, command.UpdateDeps{
-		Update: u, Thread: s, Restart: restart,
-		Daemon: command.DaemonInfo{Version: version.Info{Version: "v0.1.0"}},
-	}); err != nil {
+	start := time.Unix(1000, 0)
+	d.Update, d.Thread = u, s
+	d.Daemon = command.DaemonInfo{PID: 42, Version: version.Info{Version: "v0.1.0"}, Started: start, Home: "/h", Socket: "/h/daemon.sock",
+		Now: func() time.Time { return start.Add(90 * time.Second) }}
+	if err := command.RegisterApp(reg, d); err != nil {
 		t.Fatal(err)
 	}
+	pd := pageoptest.Deps()
+	pd.Update, pd.Health = updateService{u}, healthService{}
+	pd.App = &pageop.AppProcess{PID: 42, Started: start, Home: "/h", Socket: "/h/daemon.sock",
+		Presence: func() presence.State { return presence.State{Kind: presence.Foreground, Attended: true} }, Windows: func() int { return 1 }}
+	reg.SetData(pageData(t, pd))
 	return reg
 }
 
-func TestAppUpdateAvailabilityAndTitle(t *testing.T) {
+// updateService and healthService are what app.status reads of the update and of the build.
+type updateService struct{ *commandtest.Update }
+
+func (u updateService) Watch(context.Context, *connect.Request[v1.WatchUpdateRequest], *connect.ServerStream[v1.UpdateEvent]) error {
+	return connect.NewError(connect.CodeUnimplemented, nil)
+}
+
+type healthService struct {
+	codefoundryv1connect.UnimplementedHealthServiceHandler
+}
+
+func (healthService) Version(context.Context, *connect.Request[v1.VersionRequest]) (*connect.Response[v1.VersionResponse], error) {
+	return connect.NewResponse(&v1.VersionResponse{Version: "v0.1.0", Commit: "abcdef0123456789", GoVersion: "go1.26"}), nil
+}
+
+func TestAppUpdateTitle(t *testing.T) {
 	st := func(s v1.UpdateState, target string) *v1.UpdateStatus {
 		return &v1.UpdateStatus{State: s, TargetVersion: target, Enabled: true, CurrentVersion: "v0.1.0"}
 	}
 	tests := []struct {
-		name      string
-		status    *v1.UpdateStatus
-		err       error
-		available bool
-		title     string
+		name   string
+		status *v1.UpdateStatus
+		err    error
+		title  string
 	}{
-		{"idle", st(v1.UpdateState_UPDATE_STATE_IDLE, ""), nil, false, "Download Update"},
-		{"available", st(v1.UpdateState_UPDATE_STATE_AVAILABLE, "v0.2.0"), nil, true, "Download v0.2.0"},
-		{"failed retries", st(v1.UpdateState_UPDATE_STATE_FAILED, "v0.2.0"), nil, true, "Download v0.2.0"},
-		{"downloading", st(v1.UpdateState_UPDATE_STATE_DOWNLOADING, "v0.2.0"), nil, false, "Download Update"},
-		{"downloaded", st(v1.UpdateState_UPDATE_STATE_DOWNLOADED, "v0.2.0"), nil, false, "Download Update"},
-		{"installed", st(v1.UpdateState_UPDATE_STATE_INSTALLED, "v0.2.0"), nil, false, "Download Update"},
-		{"service down", nil, errors.New("unimplemented"), false, "Download Update"},
+		{"idle", st(v1.UpdateState_UPDATE_STATE_IDLE, ""), nil, "Check for Updates"},
+		{"available", st(v1.UpdateState_UPDATE_STATE_AVAILABLE, "v0.2.0"), nil, "Download v0.2.0"},
+		{"failed retries", st(v1.UpdateState_UPDATE_STATE_FAILED, "v0.2.0"), nil, "Download v0.2.0"},
+		{"downloading", st(v1.UpdateState_UPDATE_STATE_DOWNLOADING, "v0.2.0"), nil, "Check for Updates"},
+		{"downloaded", st(v1.UpdateState_UPDATE_STATE_DOWNLOADED, "v0.2.0"), nil, "Check for Updates"},
+		{"service down", nil, errors.New("unimplemented"), "Check for Updates"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			reg := newUpdateRegistry(t, &commandtest.Update{Status: tt.status, Err: tt.err}, &commandtest.Thread{}, nil)
-			var got *command.Listed
 			for _, l := range reg.List(command.Context{}, true) {
 				if l.Name == "app.update" {
-					got = &l
+					if !l.Available || l.Title != tt.title {
+						t.Fatalf("available=%v title=%q, want true %q", l.Available, l.Title, tt.title)
+					}
+					return
 				}
 			}
-			if got == nil {
-				t.Fatal("app.update not listed")
-			}
-			if got.Available != tt.available || got.Title != tt.title {
-				t.Fatalf("available=%v title=%q, want %v %q", got.Available, got.Title, tt.available, tt.title)
-			}
-			_, err := reg.Invoke(context.Background(), command.Context{}, "app.update", nil)
-			if tt.available != (err == nil) {
-				t.Fatalf("Invoke err = %v", err)
-			}
-			if !tt.available && !errors.Is(err, command.ErrUnavailable) {
-				t.Fatalf("Invoke err = %v, want ErrUnavailable", err)
-			}
+			t.Fatal("app.update not listed")
 		})
 	}
 }
@@ -77,45 +98,100 @@ func TestAppUpdateCommands(t *testing.T) {
 	tests := []struct {
 		name    string
 		command string
+		args    map[string]string
 		status  *v1.UpdateStatus
 		deliver int32
 		want    string
+		// asked are the calls of the update service that are made, in order.
+		asked []any
 	}{
-		{"check up to date", "app.update.check", &v1.UpdateStatus{State: v1.UpdateState_UPDATE_STATE_IDLE, Enabled: true, CurrentVersion: "v0.1.0"}, 0, "Code Foundry v0.1.0 is up to date"},
-		{"check finds one", "app.update.check", &v1.UpdateStatus{State: v1.UpdateState_UPDATE_STATE_AVAILABLE, Enabled: true, TargetVersion: "v0.2.0"}, 0, "v0.2.0 available"},
-		{"update", "app.update", &v1.UpdateStatus{State: v1.UpdateState_UPDATE_STATE_AVAILABLE, Enabled: true, TargetVersion: "v0.2.0"}, 0, "downloading v0.2.0"},
-		{"version downloading", "app.version", &v1.UpdateStatus{State: v1.UpdateState_UPDATE_STATE_DOWNLOADING, Enabled: true, TargetVersion: "v0.2.0"}, 0, "Code Foundry v0.1.0; downloading v0.2.0"},
-		{"version downloaded", "app.version", &v1.UpdateStatus{State: v1.UpdateState_UPDATE_STATE_DOWNLOADED, Enabled: true, TargetVersion: "v0.2.0"}, 0, "Code Foundry v0.1.0; v0.2.0 downloaded; restart Code Foundry to install it"},
-		{"version failed", "app.version", &v1.UpdateStatus{State: v1.UpdateState_UPDATE_STATE_FAILED, Enabled: true, TargetVersion: "v0.2.0", FailureReason: "checksum mismatch"}, 0, "Code Foundry v0.1.0; updating to v0.2.0 failed: checksum mismatch"},
-		{"relaunch with a window", "app.relaunch", nil, 1, "relaunching the app"},
-		{"relaunch without a window", "app.relaunch", nil, 0, "no app window is connected; open it with `code-foundry gui`"},
-		{"version disabled", "app.version", &v1.UpdateStatus{State: v1.UpdateState_UPDATE_STATE_IDLE, DisabledReason: "dev build"}, 0, "Code Foundry v0.1.0; updates disabled (dev build)"},
-		{"version installed", "app.version", &v1.UpdateStatus{State: v1.UpdateState_UPDATE_STATE_RESTART_REQUIRED, Enabled: true, TargetVersion: "v0.2.0"}, 0, "Code Foundry v0.1.0; v0.2.0 installed and the app relaunched; restart Code Foundry to apply"},
-		{"check up to date on tip", "app.update.check", &v1.UpdateStatus{State: v1.UpdateState_UPDATE_STATE_IDLE, Enabled: true, CurrentVersion: "v0.2.0-tip.1", LatestVersion: "v0.2.0-tip.1", Channel: "tip"}, 0, "Code Foundry v0.2.0-tip.1 is up to date (tip channel)"},
-		{"check finds a tip", "app.update.check", &v1.UpdateStatus{State: v1.UpdateState_UPDATE_STATE_AVAILABLE, Enabled: true, TargetVersion: "v0.2.0-tip.1", Channel: "tip"}, 0, "v0.2.0-tip.1 available (tip channel)"},
+		{name: "up to date", command: "app.update", status: &v1.UpdateStatus{State: v1.UpdateState_UPDATE_STATE_IDLE, Enabled: true, CurrentVersion: "v0.1.0"},
+			want: "Code Foundry v0.1.0 is up to date", asked: []any{&v1.GetUpdateStatusRequest{}, &v1.CheckForUpdateRequest{}}},
+		{name: "a check that downloads by itself", command: "app.update", status: &v1.UpdateStatus{State: v1.UpdateState_UPDATE_STATE_DOWNLOADING, Enabled: true, TargetVersion: "v0.2.0"},
+			want: "downloading v0.2.0", asked: []any{&v1.GetUpdateStatusRequest{}, &v1.CheckForUpdateRequest{}}},
+		{name: "one found downloads without a check", command: "app.update", status: &v1.UpdateStatus{State: v1.UpdateState_UPDATE_STATE_AVAILABLE, Enabled: true, TargetVersion: "v0.2.0"},
+			want: "downloading v0.2.0", asked: []any{&v1.GetUpdateStatusRequest{}, &v1.DownloadUpdateRequest{}}},
+		{name: "a failed download again", command: "app.update", status: &v1.UpdateStatus{State: v1.UpdateState_UPDATE_STATE_FAILED, Enabled: true, TargetVersion: "v0.2.0"},
+			want: "downloading v0.2.0", asked: []any{&v1.GetUpdateStatusRequest{}, &v1.DownloadUpdateRequest{}}},
+		{name: "up to date on tip", command: "app.update", status: &v1.UpdateStatus{State: v1.UpdateState_UPDATE_STATE_IDLE, Enabled: true, CurrentVersion: "v0.2.0-tip.1", LatestVersion: "v0.2.0-tip.1", Channel: "tip"},
+			want: "Code Foundry v0.2.0-tip.1 is up to date (tip channel)"},
 		{
-			"check on stable, older than this tip build", "app.update.check",
-			&v1.UpdateStatus{State: v1.UpdateState_UPDATE_STATE_IDLE, Enabled: true, CurrentVersion: "v0.15.0-tip.2", LatestVersion: "v0.14.41", Channel: "stable"}, 0,
-			"Code Foundry v0.15.0-tip.2 is up to date; stable v0.14.41 is older than this build; the next stable release will move you (stable channel)",
+			name: "on stable, older than this tip build", command: "app.update",
+			status: &v1.UpdateStatus{State: v1.UpdateState_UPDATE_STATE_IDLE, Enabled: true, CurrentVersion: "v0.15.0-tip.2", LatestVersion: "v0.14.41", Channel: "stable"},
+			want:   "Code Foundry v0.15.0-tip.2 is up to date; stable v0.14.41 is older than this build; the next stable release will move you (stable channel)",
 		},
+		{name: "the window with a window", command: "app.restart", args: map[string]string{"window": "true"}, deliver: 1, want: "relaunching the app"},
+		{name: "the window without a window", command: "app.restart", args: map[string]string{"window": "true"}, want: "no app window is connected; open it with `code-foundry app open`"},
+		{name: "status downloading", command: "app.status", status: &v1.UpdateStatus{State: v1.UpdateState_UPDATE_STATE_DOWNLOADING, Enabled: true, TargetVersion: "v0.2.0"},
+			want: "Code Foundry v0.1.0 (abcdef012345) go1.26; downloading v0.2.0 (stable channel)\ndaemon: pid 42, up 1m30s, home /h\nwindow: foreground+attended (the user is looking at the app), 1 open"},
+		{name: "status downloaded", command: "app.status", status: &v1.UpdateStatus{State: v1.UpdateState_UPDATE_STATE_DOWNLOADED, Enabled: true, TargetVersion: "v0.2.0"},
+			want: "Code Foundry v0.1.0 (abcdef012345) go1.26; v0.2.0 downloaded; restart Code Foundry to install it (stable channel)\n"},
+		{name: "status failed", command: "app.status", status: &v1.UpdateStatus{State: v1.UpdateState_UPDATE_STATE_FAILED, Enabled: true, TargetVersion: "v0.2.0", FailureReason: "checksum mismatch"},
+			want: "; updating to v0.2.0 failed: checksum mismatch (stable channel)\n"},
+		{name: "status disabled", command: "app.status", status: &v1.UpdateStatus{State: v1.UpdateState_UPDATE_STATE_IDLE, DisabledReason: "dev build", Channel: "tip"},
+			want: "; updates disabled (dev build)\n"},
+		{name: "status installed", command: "app.status", status: &v1.UpdateStatus{State: v1.UpdateState_UPDATE_STATE_RESTART_REQUIRED, Enabled: true, TargetVersion: "v0.2.0"},
+			want: "; v0.2.0 installed and the app relaunched; restart Code Foundry to apply (stable channel)\n"},
 		{
-			"version on stable, older than this tip build", "app.version",
-			&v1.UpdateStatus{State: v1.UpdateState_UPDATE_STATE_IDLE, Enabled: true, CurrentVersion: "v0.15.0-tip.2", LatestVersion: "v0.14.41", Channel: "stable", LastCheckedAt: timestamppb.Now()}, 0,
-			"Code Foundry v0.1.0; up to date; stable v0.14.41 is older than this build; the next stable release will move you (stable channel)",
+			name: "status on stable, older than this tip build", command: "app.status",
+			status: &v1.UpdateStatus{State: v1.UpdateState_UPDATE_STATE_IDLE, Enabled: true, CurrentVersion: "v0.15.0-tip.2", LatestVersion: "v0.14.41", Channel: "stable", LastCheckedAt: timestamppb.Now()},
+			want:   "; up to date; stable v0.14.41 is older than this build; the next stable release will move you (stable channel)\n",
 		},
-		{"version disabled hides the channel", "app.version", &v1.UpdateStatus{State: v1.UpdateState_UPDATE_STATE_IDLE, DisabledReason: "dev build", Channel: "tip"}, 0, "Code Foundry v0.1.0; updates disabled (dev build)"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			reg := newUpdateRegistry(t, &commandtest.Update{Status: tt.status, Delivered: tt.deliver}, &commandtest.Thread{}, nil)
-			res, err := reg.Invoke(ctx, command.Context{}, tt.command, nil)
+			// The updater always follows a channel; app.status refuses a status without one.
+			if tt.status != nil && tt.status.Channel == "" {
+				tt.status.Channel = "stable"
+			}
+			u := &commandtest.Update{Status: tt.status, Delivered: tt.deliver}
+			reg := newUpdateRegistry(t, u, &commandtest.Thread{}, nil)
+			res, err := reg.Invoke(ctx, command.Context{}, tt.command, tt.args)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if res.Message != tt.want {
+			if !strings.Contains(res.Message, tt.want) {
 				t.Fatalf("message %q, want %q", res.Message, tt.want)
 			}
+			if tt.asked == nil {
+				return
+			}
+			var calls []any
+			for _, r := range u.Requests() {
+				switch r.(type) {
+				case *v1.GetUpdateStatusRequest, *v1.CheckForUpdateRequest, *v1.DownloadUpdateRequest:
+					calls = append(calls, r)
+				}
+			}
+			// app.status, which the result is read from, asks too, after the command.
+			if len(calls) < len(tt.asked) {
+				t.Fatalf("asked %v, want %v first", calls, tt.asked)
+			}
+			for i, want := range tt.asked {
+				if reflect.TypeOf(calls[i]) != reflect.TypeOf(want) {
+					t.Fatalf("asked %T as call %d, want %T (%v)", calls[i], i, want, calls)
+				}
+			}
 		})
+	}
+}
+
+// app.status is the version, the update, the daemon and the window in one.
+func TestAppStatusJSON(t *testing.T) {
+	reg := newUpdateRegistry(t, &commandtest.Update{Status: &v1.UpdateStatus{State: v1.UpdateState_UPDATE_STATE_AVAILABLE, Enabled: true, CurrentVersion: "v0.1.0", TargetVersion: "v0.2.0", Channel: "stable"}}, &commandtest.Thread{}, nil)
+	res, err := reg.Invoke(context.Background(), command.Context{}, "app.status", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := res.EncodeJSON()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{`"version":"v0.1.0"`, `"commit":"abcdef0123456789"`, `"daemon":{"pid":42,"startedAt":"`, `"home":"/h","socket":"/h/daemon.sock"}`,
+		`"window":{"state":"foreground","attended":true,"windows":1}`, `"update":{"state":"available","currentVersion":"v0.1.0","targetVersion":"v0.2.0"`} {
+		if !strings.Contains(string(got), want) {
+			t.Errorf("JSON %s, want %s in it", got, want)
+		}
 	}
 }
 
@@ -216,7 +292,7 @@ func TestAppRestart(t *testing.T) {
 		},
 		{
 			name: "no window connected", status: v1.UpdateState_UPDATE_STATE_INSTALLED, restart: true, windows: 0,
-			wantMsg:     "restarting the daemon; no app window is connected (open it with `code-foundry gui`)",
+			wantMsg:     "restarting the daemon; no app window is connected (open it with `code-foundry app open`)",
 			wantJSON:    command.AppRestart{},
 			restarts:    1,
 			wantConfirm: quiet,
@@ -238,7 +314,7 @@ func TestAppRestart(t *testing.T) {
 		},
 		{
 			name: "installs a download, no window", status: v1.UpdateState_UPDATE_STATE_DOWNLOADED, restart: true,
-			wantMsg:     "installed v0.2.0; restarting the daemon; no app window is connected (open it with `code-foundry gui`)",
+			wantMsg:     "installed v0.2.0; restarting the daemon; no app window is connected (open it with `code-foundry app open`)",
 			wantJSON:    command.AppRestart{Installed: "v0.2.0"},
 			restarts:    1,
 			wantConfirm: "Install v0.2.0 and restart Code Foundry? Threads keep their history; a message starts each again.",
@@ -359,61 +435,85 @@ func requested(u *commandtest.Update, m any) bool {
 	return false
 }
 
-func TestDaemonRestart(t *testing.T) {
+// daemon.stop asks first, also with nothing working, and leaves the daemon off.
+func TestDaemonStop(t *testing.T) {
 	ctx := context.Background()
 	live := &v1.Thread{Id: "s1", State: v1.ThreadState_THREAD_STATE_CONNECTED, Status: v1.ThreadStatus_THREAD_STATUS_BUSY}
 	idle := &v1.Thread{Id: "s3", State: v1.ThreadState_THREAD_STATE_CONNECTED, Status: v1.ThreadStatus_THREAD_STATUS_IDLE}
-	dead := &v1.Thread{Id: "s2", State: v1.ThreadState_THREAD_STATE_DISCONNECTED, Status: v1.ThreadStatus_THREAD_STATUS_BUSY}
-	const quiet = "Restart the daemon? Threads keep their history; a message starts each again."
-	const one = "1 thread working or waiting on you will be cut off. Restart the daemon anyway?"
 	shell := &v1.Thread{Id: "s4", State: v1.ThreadState_THREAD_STATE_CONNECTED, Status: v1.ThreadStatus_THREAD_STATUS_IDLE, BackgroundShellsRunning: 1}
+	const after = " It stays off until `code-foundry daemon start`, or Start in the app, starts it."
 	tests := []struct {
-		name     string
-		thread   *v1.Thread
-		status   v1.UpdateState
-		restart  bool
-		wantMsg  string
-		restarts int
-		// wantConfirm is the confirmation message of an unconfirmed invoke.
+		name        string
+		thread      *v1.Thread
+		stop        bool
+		stopErr     error
+		wantMsg     string
 		wantConfirm string
 	}{
-		{"one working thread", live, v1.UpdateState_UPDATE_STATE_RESTART_REQUIRED, true, "restarting the daemon (cuts off 1 thread working or waiting on you); the next client starts the installed version", 1, one},
-		{"background work is cut off too", shell, v1.UpdateState_UPDATE_STATE_IDLE, true, "restarting the daemon (cuts off 1 background shell); the next client starts the installed version", 1,
-			"1 background shell will be cut off. Restart the daemon anyway?"},
-		{"an idle running thread does not count", idle, v1.UpdateState_UPDATE_STATE_IDLE, true, "restarting the daemon; the next client starts the installed version", 1, quiet},
-		{"stopped threads do not count", dead, v1.UpdateState_UPDATE_STATE_IDLE, true, "restarting the daemon; the next client starts the installed version", 1, quiet},
-		{"restarts while downloading", live, v1.UpdateState_UPDATE_STATE_DOWNLOADING, true, "restarting the daemon (cuts off 1 thread working or waiting on you); the next client starts the installed version", 1, one},
-		{"a download is not installed", idle, v1.UpdateState_UPDATE_STATE_DOWNLOADED, true, "restarting the daemon; the next client starts the installed version", 1, quiet},
-		{"no restart hook", live, v1.UpdateState_UPDATE_STATE_IDLE, false, "", 0, one},
+		{"one working thread", live, true, nil, "stopping the daemon (cuts off 1 thread working or waiting on you); it stays off until `code-foundry daemon start` starts it",
+			"1 thread working or waiting on you will be cut off. Stop the daemon anyway?" + after},
+		{"background work is cut off too", shell, true, nil, "stopping the daemon (cuts off 1 background shell); it stays off until `code-foundry daemon start` starts it",
+			"1 background shell will be cut off. Stop the daemon anyway?" + after},
+		{"nothing working", idle, true, nil, "stopping the daemon; it stays off until `code-foundry daemon start` starts it", "Stop the daemon? Threads keep their history." + after},
+		{"the mark cannot be written", idle, true, errors.New("read-only"), "", "Stop the daemon? Threads keep their history." + after},
+		{"no stop hook", live, false, nil, "", "1 thread working or waiting on you will be cut off. Stop the daemon anyway?" + after},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			restarts := 0
-			var restart func()
-			if tt.restart {
-				restart = func() { restarts++ }
+			stops := 0
+			var stop func() error
+			if tt.stop {
+				stop = func() error { stops++; return tt.stopErr }
 			}
-			reg := newUpdateRegistry(t, &commandtest.Update{Status: &v1.UpdateStatus{State: tt.status}}, &commandtest.Thread{Current: tt.thread}, restart)
-			// Unconfirmed: asks first, with the live-thread count, and does not restart.
-			_, err := reg.Invoke(ctx, command.Context{}, "daemon.restart", nil)
+			reg := newAppRegistry(t, &commandtest.Update{}, &commandtest.Thread{Current: tt.thread}, command.AppDeps{Stop: stop})
+			_, err := reg.Invoke(ctx, command.Context{}, "daemon.stop", nil)
 			var ce *command.ConfirmError
 			if !errors.As(err, &ce) || ce.Message != tt.wantConfirm {
 				t.Fatalf("unconfirmed err = %v, want ConfirmError %q", err, tt.wantConfirm)
 			}
-			res, err := reg.Invoke(ctx, command.Context{}, "daemon.restart", nil, command.Confirmed(true))
+			if stops != 0 {
+				t.Fatal("stopped unconfirmed")
+			}
+			res, err := reg.Invoke(ctx, command.Context{}, "daemon.stop", nil, command.Confirmed(true))
 			switch {
-			case !tt.restart:
-				if err == nil || !strings.Contains(err.Error(), "cannot restart") {
+			case !tt.stop:
+				if err == nil || !strings.Contains(err.Error(), "cannot stop") {
 					t.Fatalf("err = %v", err)
+				}
+			case tt.stopErr != nil:
+				if !errors.Is(err, tt.stopErr) {
+					t.Fatalf("err = %v, want %v", err, tt.stopErr)
 				}
 			default:
 				if err != nil || res.Message != tt.wantMsg {
 					t.Fatalf("got %q, %v; want %q", res.Message, err, tt.wantMsg)
 				}
 			}
-			if restarts != tt.restarts {
-				t.Fatalf("restarts = %d, want %d", restarts, tt.restarts)
-			}
 		})
+	}
+}
+
+// app.restart --window cuts nothing off, so it asks nothing.
+func TestAppRestartWindowAsksNothing(t *testing.T) {
+	u := &commandtest.Update{Delivered: 1}
+	busy := &v1.Thread{Id: "s1", State: v1.ThreadState_THREAD_STATE_CONNECTED, Status: v1.ThreadStatus_THREAD_STATUS_BUSY}
+	reg := newUpdateRegistry(t, u, &commandtest.Thread{Current: busy}, func() { t.Error("the daemon restarted") })
+	res, err := reg.Invoke(context.Background(), command.Context{}, "app.restart", map[string]string{"window": "true"})
+	if err != nil || res.Message != "relaunching the app" || !requested(u, commandtest.RelaunchApp{}) || requested(u, commandtest.RequestRestart{}) {
+		t.Fatalf("got %q, %v; requests %v", res.Message, err, u.Requests())
+	}
+}
+
+// app.open starts the window, which shows the one that runs.
+func TestAppOpen(t *testing.T) {
+	opened := 0
+	reg := newAppRegistry(t, &commandtest.Update{}, &commandtest.Thread{}, command.AppDeps{OpenWindow: func() (string, error) { opened++; return "/app/Code Foundry", nil }})
+	res, err := reg.Invoke(context.Background(), command.Context{}, "app.open", nil)
+	if err != nil || res.Message != "opened /app/Code Foundry" || opened != 1 {
+		t.Fatalf("got %q, %v, %d", res.Message, err, opened)
+	}
+	reg = newAppRegistry(t, &commandtest.Update{}, &commandtest.Thread{}, command.AppDeps{OpenWindow: func() (string, error) { return "", errors.New("Code Foundry not found") }})
+	if _, err := reg.Invoke(context.Background(), command.Context{}, "app.open", nil); err == nil || !strings.Contains(err.Error(), "not found") {
+		t.Fatalf("err = %v", err)
 	}
 }

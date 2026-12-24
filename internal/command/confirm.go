@@ -154,5 +154,9 @@ func ConfirmedIn(ctx context.Context) bool { return answerIn(ctx).answered() }
 // merge): the GUI asks in the success tone instead of a warning's.
 const ConfirmToneSuccess = "success"
 
+// ConfirmToneNeutral is Command.ConfirmTone for a change that loses nothing (switching how
+// threads open): the GUI asks without a warning's look.
+const ConfirmToneNeutral = "neutral"
+
 // confirmTones are the tones Command.ConfirmTone may name.
-var confirmTones = []string{ConfirmToneSuccess}
+var confirmTones = []string{ConfirmToneSuccess, ConfirmToneNeutral}

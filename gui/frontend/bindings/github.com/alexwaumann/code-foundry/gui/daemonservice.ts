@@ -38,3 +38,12 @@ export function ConfigurePageCredential(pageID: string, instance: string, bindin
 export function GetDaemonEndpoint(): $CancellablePromise<$models.DaemonEndpoint> {
     return $Call.ByID(3057854678);
 }
+
+/**
+ * StartDaemon starts a daemon that `daemon.stop` left off (client.ErrDaemonStopped, which
+ * GetDaemonEndpoint returns instead of starting it) and returns its endpoint: the window's
+ * Start button.
+ */
+export function StartDaemon(): $CancellablePromise<$models.DaemonEndpoint> {
+    return $Call.ByID(2430978771);
+}

@@ -69,9 +69,9 @@ func TestAvailability(t *testing.T) {
 		ctx  command.Context
 		want bool
 	}{
-		{"daemon.status", command.Context{}, true},
+		{"app.status", command.Context{}, true},
 		{"terminal.open", command.Context{}, true},
-		{"ui.notify", command.Context{}, true},
+		{"notification.post", command.Context{}, true},
 		{"thread.usage", command.Context{}, true},
 		{"thread.usage", command.Context{Window: true, ActiveView: "thread"}, false},
 		{"view.usage", command.Context{Window: true, ActiveView: "thread"}, true},
@@ -143,31 +143,25 @@ func TestBuiltinCommands(t *testing.T) {
 		wantJSON  string // substring of EncodeJSON
 		wantReq   any    // last backend request or emitted intent
 	}{
-		{name: "daemon.status", cmd: "daemon.status",
-			wantMsg:  "daemon pid 42, version 1.2.3, up 1m30s, home /h",
-			wantJSON: `"uptimeSeconds":90`},
-		{name: "daemon.version", cmd: "daemon.version",
-			wantMsg: "code-foundry 1.2.3 (abc) go1.26"},
-		{name: "ui.notify", cmd: "ui.notify", args: map[string]string{"title": "hi", "body": "there", "level": "warning"},
-			wantMsg: "windows=2", wantJSON: `{"windows":2,"receivers":3}`,
+		{name: "daemon.start with a daemon", cmd: "daemon.start", wantMsg: "the daemon runs already (pid 42)", wantJSON: `{"pid":42,"started":false}`},
+		{name: "notification.post --toast", cmd: "notification.post", args: map[string]string{"title": "hi", "body": "there", "level": "warning", "toast": "true"},
+			wantMsg: "windows=2", wantJSON: `{"windows":2}`,
 			wantReq: &v1.UiIntent{Intent: &v1.UiIntent_Notify_{Notify: &v1.UiIntent_Notify{
 				Level: v1.UiIntent_Notify_LEVEL_WARNING, Title: "hi", Body: "there"}}}},
-		{name: "ui.notify success", cmd: "ui.notify", args: map[string]string{"title": "Deployed", "level": "success"}, wantMsg: "windows=2",
+		{name: "notification.post --toast success", cmd: "notification.post", args: map[string]string{"title": "Deployed", "level": "success", "toast": "true"}, wantMsg: "windows=2",
 			wantReq: &v1.UiIntent{Intent: &v1.UiIntent_Notify_{Notify: &v1.UiIntent_Notify{
 				Level: v1.UiIntent_Notify_LEVEL_SUCCESS, Title: "Deployed"}}}},
-		{name: "ui.notify unknown level", cmd: "ui.notify", args: map[string]string{"title": "hi", "level": "attention"}, wantErr: command.ErrInvalidArgs},
-		{name: "ui.notify default level", cmd: "ui.notify", args: map[string]string{"title": "hi"}, wantMsg: "windows=2",
+		{name: "notification.post success is a toast's", cmd: "notification.post", args: map[string]string{"title": "Deployed", "level": "success"}, wantErr: command.ErrInvalidArgs},
+		{name: "notification.post --toast keeps nothing", cmd: "notification.post", args: map[string]string{"title": "hi", "key": "k", "toast": "true"}, wantErr: command.ErrInvalidArgs},
+		{name: "notification.post --toast unknown level", cmd: "notification.post", args: map[string]string{"title": "hi", "level": "attention", "toast": "true"}, wantErr: command.ErrInvalidArgs},
+		{name: "notification.post --toast default level", cmd: "notification.post", args: map[string]string{"title": "hi", "toast": "true"}, wantMsg: "windows=2",
 			wantReq: &v1.UiIntent{Intent: &v1.UiIntent_Notify_{Notify: &v1.UiIntent_Notify{
 				Level: v1.UiIntent_Notify_LEVEL_INFO, Title: "hi"}}}},
-		{name: "ui.notify missing title", cmd: "ui.notify", wantErr: command.ErrInvalidArgs},
-		{name: "ui.palette.open", cmd: "ui.palette.open", args: map[string]string{"query": "term"}, wantMsg: "windows=2",
+		{name: "notification.post --toast missing title", cmd: "notification.post", args: map[string]string{"toast": "true"}, wantErr: command.ErrInvalidArgs},
+		{name: "palette.open", cmd: "palette.open", ctx: command.Context{Window: true, ActiveView: "thread"}, args: map[string]string{"query": "term"}, wantMsg: "windows=2",
 			wantReq: &v1.UiIntent{Intent: &v1.UiIntent_OpenPalette_{OpenPalette: &v1.UiIntent_OpenPalette{Query: "term"}}}},
-		{name: "ui.palette.open from an unnamed caller opens it empty", cmd: "ui.palette.open", ctx: command.Context{ActiveThreadID: "s-1", Origin: command.OriginUnknown},
-			args: map[string]string{"query": "term"}, wantMsg: "windows=2",
-			wantReq: &v1.UiIntent{Intent: &v1.UiIntent_OpenPalette_{OpenPalette: &v1.UiIntent_OpenPalette{}}}},
-		{name: "ui.palette.open from a thread's CLI keeps the text", cmd: "ui.palette.open", ctx: command.Context{ActiveThreadID: "s-1", Origin: command.OriginCLI},
-			args: map[string]string{"query": "term"}, wantMsg: "windows=2",
-			wantReq: &v1.UiIntent{Intent: &v1.UiIntent_OpenPalette_{OpenPalette: &v1.UiIntent_OpenPalette{Query: "term"}}}},
+		{name: "palette.open is the window's", cmd: "palette.open", ctx: command.Context{ActiveThreadID: "s-1", Origin: command.OriginCLI},
+			args: map[string]string{"query": "term"}, wantErr: command.ErrUnavailable},
 		{name: "terminal.open from context", cmd: "terminal.open", ctx: command.Context{ActiveTerminalID: "t9", Origin: command.OriginCLI},
 			wantReq: &v1.UiIntent{Intent: &v1.UiIntent_FocusTerminal_{FocusTerminal: &v1.UiIntent_FocusTerminal{TerminalId: "t9"}}}},
 		{name: "terminal.open needs an id", cmd: "terminal.open", wantErr: command.ErrInvalidArgs},
@@ -247,7 +241,7 @@ func TestBuiltinCommands(t *testing.T) {
 			}
 			if tt.wantReq != nil {
 				var last any
-				if strings.HasPrefix(tt.cmd, "ui.") || tt.cmd == "terminal.open" {
+				if strings.HasPrefix(tt.cmd, "ui.") || tt.cmd == "notification.post" || tt.cmd == "palette.open" || tt.cmd == "terminal.open" {
 					if in := f.emit.Intents(); len(in) > 0 {
 						last = in[len(in)-1]
 					}

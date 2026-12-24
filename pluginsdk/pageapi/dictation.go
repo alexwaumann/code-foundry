@@ -7,7 +7,21 @@ import "time"
 var (
 	// DictationStatus is dictation.status.
 	DictationStatus = watch[None, DictationSummary]("dictation.status", AnyPage, "Whether dictation can be used, and whether the user dictates now. What they say is in no read. While the model is downloaded model.download moves often: select what you show.")
+	// DictationVocabularyList is dictation.vocabulary.list.
+	DictationVocabularyList = watch[None, DictationVocabulary]("dictation.vocabulary.list", AnyPage, "The words dictation knows, and what each is misheard as: the names and terms the user, or a correction, taught it.")
 )
+
+// DictationVocabulary is dictation.vocabulary.list's result.
+type DictationVocabulary struct {
+	Items []DictationTerm `json:"items" doc:"In the order they were added."`
+}
+
+// DictationTerm is a word dictation spells the user's way.
+type DictationTerm struct {
+	Term     string   `json:"term" doc:"How the user writes it."`
+	Misheard []string `json:"misheard" doc:"What dictation writes instead, found as whole words in any case."`
+	Learned  bool     `json:"learned,omitempty" doc:"It came from a correction the user made to dictated text, not by hand."`
+}
 
 // DictationState is how dictation is.
 type DictationState string
@@ -43,7 +57,7 @@ type DictationDownload struct {
 
 // DictationOpenSession is the session that is open.
 type DictationOpenSession struct {
-	ID        string    `json:"id" doc:"What dictation.stop takes as session."`
+	ID        string    `json:"id" doc:"The session's id."`
 	StartedAt time.Time `json:"startedAt,omitzero"`
 	Stopping  bool      `json:"stopping" doc:"The user has stopped, and the last words are still being written."`
 }

@@ -16,7 +16,7 @@ import (
 // cannot tell which pairs of a theme fall short: the GUI resolves every user theme it is
 // sent, measures it against its pair list (src/themes/contrastPairs.ts) and publishes what
 // it found (UiService.PublishThemeReport), keyed by the file's Version. theme save waits
-// briefly for the report on the file it wrote; theme check prints the latest.
+// briefly for the report on the file it wrote; theme list <id> prints the latest.
 
 // Report bounds: far above the GUI's pair list (a few hundred pairs) and the pin cap.
 const (

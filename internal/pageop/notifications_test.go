@@ -56,7 +56,7 @@ func TestNotifications(t *testing.T) {
 		{Label: "Look", Kind: "open", Args: []pageapi.NameValue{}, URL: "https://example.com"},
 		{Label: "Later", Kind: "other", Args: []pageapi.NameValue{}},
 	})
-	equal(t, "notification.get", read[pageapi.Notification](t, m, "notification.get", `{"id":"n1"}`), list.Items[0])
+	equal(t, "one", read[pageapi.Notifications](t, m, "notification.list", `{"notification":"n1"}`).Items, list.Items[:1])
 	// Two pages of the closed ones, the second after the first's next.
 	var ids []string
 	args := `{"closed":2}`
@@ -71,15 +71,15 @@ func TestNotifications(t *testing.T) {
 		args = `{"closed":2,"after":"` + closed.Next + `"}`
 	}
 	equal(t, "the closed ones, page by page", ids, []string{"c1", "c2", "c3"})
-	for _, args := range []string{`{"closed":2,"after":"c1"}`, `{"after":"1.c1"}`, `{"closed":501}`} {
+	for _, args := range []string{`{"closed":2,"after":"c1"}`, `{"after":"1.c1"}`, `{"closed":501}`, `{"notification":"c1","closed":1}`} {
 		if got := told(m.ReadArtifactResource(t.Context(), "notification.list", args)); !strings.HasPrefix(got, "invalid: ") {
 			t.Errorf("%s: %s", args, got)
 		}
 	}
-	if got := read[pageapi.Notification](t, m, "notification.get", `{"id":"c3"}`); got.State != "dismissed" {
+	if got := read[pageapi.Notifications](t, m, "notification.list", `{"notification":"c3"}`).Items; len(got) != 1 || got[0].State != "dismissed" {
 		t.Errorf("a closed one = %+v", got)
 	}
-	if got := told(m.ReadArtifactResource(t.Context(), "notification.get", `{"id":"x"}`)); !strings.HasPrefix(got, "not-found: ") {
+	if got := told(m.ReadArtifactResource(t.Context(), "notification.list", `{"notification":"x"}`)); !strings.HasPrefix(got, "not-found: ") {
 		t.Errorf("no such one: %s", got)
 	}
 }

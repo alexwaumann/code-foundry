@@ -24,7 +24,7 @@ const cmd = (name: string, title: string, keybindings: string[] = []): CommandVi
 
 beforeEach(() => {
   resetDaemon();
-  useCommandsStore.setState({ commands: [cmd("ui.palette.open", "Command Palette"), cmd("view.usage", "Usage"), cmd("help.open", "Help", ["cmd+/"]), cmd("view.settings", "Settings", ["cmd+,"])] });
+  useCommandsStore.setState({ commands: [cmd("palette.open", "Command Palette"), cmd("view.usage", "Usage"), cmd("help.open", "Help", ["cmd+/"]), cmd("settings.open", "Settings", ["cmd+,"])] });
   useViewsStore.setState({ settingsOpen: false, usageOpen: false, themesOpen: false, helpOpen: false });
   useUiStore.setState({ selection: { kind: "thread", id: "a" } });
   act(() => {
@@ -95,14 +95,14 @@ describe("SidebarStatus", () => {
     await vi.waitFor(() => {
       expect(useUiStore.getState().palette.open).toBe(true);
     });
-    expect(invocationsOf("ui.palette.open")).toEqual([]);
+    expect(invocationsOf("palette.open")).toEqual([]);
   });
 
   it.each([
     ["rebound", ["cmd+alt+s"], "Settings ⌥⌘S"],
     ["unbound", [], "Settings"],
   ])("Settings' tooltip follows its binding: %s", (_case, keybindings, want) => {
-    useCommandsStore.setState((s) => ({ commands: s.commands.map((c) => (c.name === "view.settings" ? { ...c, keybindings } : c)) }));
+    useCommandsStore.setState((s) => ({ commands: s.commands.map((c) => (c.name === "settings.open" ? { ...c, keybindings } : c)) }));
     show();
     expect(tooltipText(screen.getByTestId("status-settings"))).toBe(want);
   });

@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/alexwaumann/code-foundry/internal/bus"
-	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/store/notification"
 	"github.com/alexwaumann/code-foundry/internal/store/notification/notificationtest"
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
@@ -61,7 +60,7 @@ func TestThreadLookGlue(t *testing.T) {
 
 	post := func(id string) {
 		t.Helper()
-		if _, err := s.Post(ctx, command.LookPost(id, "Look at "+id, "")); err != nil {
+		if _, err := s.Post(ctx, notification.Post{Source: notification.SourceCommand, Key: notification.LookKey(id), Level: notification.LevelWarning, TimeSensitive: true, Title: "Look at " + id, ThreadID: id}); err != nil {
 			t.Fatal(err)
 		}
 		<-changes.C()

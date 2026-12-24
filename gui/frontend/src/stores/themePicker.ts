@@ -1,9 +1,9 @@
 /**
- * The Themes page (theme.pick): which slot it edits, the theme previewed in its gallery,
+ * The Themes page (theme.open): which slot it edits, the theme previewed in its gallery,
  * and the pairing hint after an Apply. The preview is page state only: the window keeps the
- * applied theme (lib/theme.ts) until Apply writes the slot's setting through theme.set-dark
- * / theme.set-light. Closing the page drops it. The user's own themes list first; Customise
- * copies a theme into them (theme.duplicate) and Delete removes one (theme.delete).
+ * applied theme (lib/theme.ts) until Apply writes the slot's setting through theme.set.
+ * Closing the page drops it. The user's own themes list first; Customise copies a theme into
+ * them (theme.open --copy) and Delete removes one (theme.delete).
  */
 import { create } from "zustand";
 import { effectiveScheme, themeSlots, type ColorScheme, type ThemePreference } from "@/lib/theme";
@@ -96,11 +96,12 @@ export function pairHintFor(id: string, slots: { light: string; dark: string }):
 }
 
 /**
- * Writes a slot's setting through its command (theme.set-<slot>); the window repaints when
- * the snapshot lands. False when the command failed (it toasts why).
+ * Writes a slot's setting through theme.set, which picks the slot by the theme's scheme (the
+ * page lists the slot's scheme only); the window repaints when the snapshot lands. False when
+ * the command failed (it toasts why).
  */
-export async function setThemeSlot(slot: ThemeSlot, id: string): Promise<boolean> {
-  return (await runCommandForResult(`theme.set-${slot}`, { theme: id }, { quiet: true })) !== null;
+export async function setThemeSlot(id: string): Promise<boolean> {
+  return (await runCommandForResult("theme.set", { theme: id }, { quiet: true })) !== null;
 }
 
 /**
@@ -113,7 +114,7 @@ export async function applyPreview(): Promise<boolean> {
   if (s.preview === null || s.applying || !themeById.has(s.preview)) return false;
   const id = s.preview;
   useThemePickerStore.setState({ applying: true, hint: null });
-  const ok = await setThemeSlot(s.slot, id);
+  const ok = await setThemeSlot(id);
   // The settings snapshot that moves the slot may land after the command returns; the
   // preview is now the applied theme either way.
   useThemePickerStore.setState((cur) => ({
@@ -128,7 +129,7 @@ export async function applyPreview(): Promise<boolean> {
 export async function acceptPairHint(): Promise<boolean> {
   const hint = useThemePickerStore.getState().hint;
   if (!hint) return false;
-  const ok = await setThemeSlot(hint.slot, hint.themeId);
+  const ok = await setThemeSlot(hint.themeId);
   if (ok) useThemePickerStore.setState({ hint: null });
   return ok;
 }
@@ -154,11 +155,11 @@ export function whenTheme(id: string, timeoutMs = 3000): Promise<boolean> {
   });
 }
 
-/** The copy's id in theme.duplicate's JSON result ({theme, ...}), or null. */
+/** The copy's id in theme.open --copy's JSON result ({theme, copiedFrom, ...}), or null. */
 function copiedId(resultJson: string): string | null {
   try {
-    const v = JSON.parse(resultJson) as { theme?: { id?: unknown } } | null;
-    return typeof v?.theme?.id === "string" ? v.theme.id : null;
+    const v = JSON.parse(resultJson) as { theme?: unknown } | null;
+    return typeof v?.theme === "string" ? v.theme : null;
   } catch {
     return null;
   }
@@ -168,9 +169,10 @@ function copiedId(resultJson: string): string | null {
 let customising = false;
 
 /**
- * Customise: copies the theme into the user's own (theme.duplicate: "<id>-copy", from the
- * original), previews the copy and opens the editor on it (theme.edit). Applying it is
- * Save's "Use as my … theme now", or the usual Apply once the editor is closed.
+ * Customise: copies the theme into the user's own (theme.open --copy: "<id>-copy", from the
+ * original), whose ShowView opens the editor on the copy with it previewed (stores/views.ts
+ * openThemeEditor). Applying it is Save's "Use as my … theme now", or the usual Apply once the
+ * editor is closed.
  */
 export async function customiseTheme(id: string): Promise<string | null> {
   // One copy per gesture: a second click (a double-click) while one is being made does nothing.
@@ -178,24 +180,21 @@ export async function customiseTheme(id: string): Promise<string | null> {
   customising = true;
   try {
     if (!(await leaveEditor())) return null;
-    const res = await runCommandForResult("theme.duplicate", { theme: id }, { quiet: true });
+    const res = await runCommandForResult("theme.open", { theme: id, copy: "true" }, { quiet: true });
     const copy = res ? copiedId(res.resultJson) : null;
     if (!copy) return null;
-    if (!(await whenTheme(copy))) return null;
-    useThemePickerStore.setState({ query: "" });
-    previewTheme(copy);
     // Closed without a save, the copy goes again (stopEditing).
     markFreshCopy(copy);
-    await editTheme(copy);
+    useThemePickerStore.setState({ query: "" });
     return copy;
   } finally {
     customising = false;
   }
 }
 
-/** Edit (a user row) and Customise: theme.edit, whose ShowView opens the editor (stores/views.ts openThemeEditor). */
+/** Edit (a user row, a card): theme.open, whose ShowView opens the editor (stores/views.ts openThemeEditor). */
 export async function editTheme(id: string): Promise<boolean> {
-  return (await runCommandForResult("theme.edit", { theme: id }, { quiet: true })) !== null;
+  return (await runCommandForResult("theme.open", { theme: id }, { quiet: true })) !== null;
 }
 
 /**

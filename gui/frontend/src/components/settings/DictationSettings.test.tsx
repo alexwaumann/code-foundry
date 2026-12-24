@@ -5,7 +5,7 @@ import type { SettingFieldView, SettingsSchemaView } from "@/api/settings";
 
 vi.mock("@/api/dictation", async (orig) => ({ ...(await orig<typeof import("@/api/dictation")>()), ...(await import("@/test/dictation")).fakeDictationApi }));
 
-// The dictation.* commands go to the daemon; dictation.remove asks first, as the daemon's does.
+// The dictation.* commands go to the daemon; dictation.model.remove asks first, as the daemon's does.
 class NeedsConfirm extends Error {
   constructor(readonly confirm: ConfirmationView) {
     super(confirm.message);
@@ -226,7 +226,7 @@ describe("Settings › Dictation", () => {
     expect(within(model).queryByTestId("dictation-m1")).toBeNull();
 
     fireEvent.click(within(model).getByTestId("dictation-download-button"));
-    expect(invoked()).toEqual(["dictation.download"]);
+    expect(invoked()).toEqual(["dictation.model.download"]);
     await publish(dictationSnap({ enabled: false, state: "downloading", model: { ...NO_MODEL, download: { receivedBytes: 1_000_000, totalBytes: 874_188_075, bytesPerSecond: 0 } } }));
     expect(within(model).getByTestId("dictation-progress")).not.toBeNull();
     expect(model.textContent).toContain("Downloading. Dictation turns on when it finishes.");
@@ -242,13 +242,13 @@ describe("Settings › Dictation", () => {
   it("the switch without the model downloads instead of turning on", async () => {
     const { sec, toggle } = await mount(dictationSnap({ enabled: false, state: "disabled", model: NO_MODEL }));
     fireEvent.click(within(toggle).getByRole("switch"));
-    expect(invoked()).toEqual(["dictation.download"]);
+    expect(invoked()).toEqual(["dictation.model.download"]);
     expect(saveSettings).not.toHaveBeenCalled();
     await publish(dictationSnap({ enabled: false, state: "downloading", model: { ...NO_MODEL, download: { receivedBytes: 0, totalBytes: 874_188_075, bytesPerSecond: 0 } } }));
     expect(within(sec).getByTestId("dictation-download")).not.toBeNull();
     // While it downloads the switch does nothing more (dictation turns on by itself).
     fireEvent.click(within(toggle).getByRole("switch"));
-    expect(invoked()).toEqual(["dictation.download"]);
+    expect(invoked()).toEqual(["dictation.model.download"]);
     expect(saveSettings).not.toHaveBeenCalled();
   });
 
@@ -266,7 +266,7 @@ describe("Settings › Dictation", () => {
     const { sec } = await mount(dictationSnap({ enabled: false, state: "downloading", model: { ...NO_MODEL, download: { receivedBytes: 557_000_000, totalBytes: 874_188_075, bytesPerSecond: 11_000_000 } } }));
     expect(within(sec).getByTestId("dictation-progress").textContent).toBe("557 MB of 874 MB · 11 MB/s");
     fireEvent.click(within(sec).getByTestId("dictation-cancel"));
-    expect(invoked()).toEqual(["dictation.download.cancel"]);
+    expect(invoked()).toEqual(["dictation.model.remove"]);
     await publish(dictationSnap({ enabled: false, state: "disabled", model: NO_MODEL }));
     expect(within(sec).getByTestId("dictation-download-button").textContent).toBe("Download · 0.9 GB");
   });
@@ -288,7 +288,7 @@ describe("Settings › Dictation", () => {
     expect(within(sec).queryByTestId("dictation-download-error")).toBeNull();
 
     await publish(dictationSnap());
-    invokeCommand.mockRejectedValueOnce(new NeedsConfirm({ command: "dictation.remove", title: "Remove Dictation Model", message: REMOVE_CONFIRM }));
+    invokeCommand.mockRejectedValueOnce(new NeedsConfirm({ command: "dictation.model.remove", title: "Remove Dictation Model", message: REMOVE_CONFIRM }));
     fireEvent.click(within(sec).getByTestId("dictation-remove"));
     const dialog = await screen.findByTestId("confirm-dialog");
     expect(dialog.textContent).toContain("Remove the dictation model?");
@@ -296,7 +296,7 @@ describe("Settings › Dictation", () => {
     await vi.waitFor(() => {
       expect(invokeCommand).toHaveBeenCalledTimes(2);
     });
-    expect(invokeCommand).toHaveBeenLastCalledWith("dictation.remove", expect.anything(), {}, undefined, { confirmed: true });
+    expect(invokeCommand).toHaveBeenLastCalledWith("dictation.model.remove", expect.anything(), {}, undefined, { confirmed: true });
     await publish(dictationSnap({ model: { downloaded: false } }));
     expect(within(sec).getByTestId("dictation-download-button")).not.toBeNull();
   });
@@ -365,7 +365,7 @@ describe("the hold key's permission row", () => {
     }
   });
 
-  it("paused: says so instead of that it is allowed, and Resume runs dictation.hold.resume", async () => {
+  it("paused: says so instead of that it is allowed, and Resume runs dictation.hold-key --paused=false", async () => {
     const { sec } = await mount(dictationSnap({ accessibility: access({ granted: true, paused: true }) }));
     expect(row(sec)?.getAttribute("data-state")).toBe("paused");
     expect(row(sec)?.textContent).toContain("Hold key paused");
@@ -373,7 +373,7 @@ describe("the hold key's permission row", () => {
     expect(screen.queryByTestId("dictation-access-chip")).toBeNull();
     fireEvent.click(screen.getByTestId("dictation-resume"));
     await vi.waitFor(() => {
-      expect(invoked()).toEqual(["dictation.hold.resume"]);
+      expect(invoked()).toEqual(["dictation.hold-key"]);
     });
   });
 

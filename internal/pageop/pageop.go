@@ -93,8 +93,10 @@ type Deps struct {
 	Requests   Requests
 	Operations *operation.Journal
 
-	Settings     Settings
-	Update       codefoundryv1connect.UpdateServiceHandler
+	Settings Settings
+	Update   codefoundryv1connect.UpdateServiceHandler
+	// App is the daemon's process and the app's windows.
+	App          *AppProcess
 	Notification Notifications
 	Skill        codefoundryv1connect.SkillServiceHandler
 	Health       codefoundryv1connect.HealthServiceHandler

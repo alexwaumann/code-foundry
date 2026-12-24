@@ -1,16 +1,14 @@
 package command
 
 import (
-	"context"
 	"fmt"
-	"reflect"
 	"strings"
 
 	"github.com/alexwaumann/code-foundry/internal/presence"
 )
 
-// PresenceDeps back ui.presence: whether the user is looking at the app, and at a
-// thread. A nil field reads as no GUI.
+// PresenceDeps say whether the user is looking at the app, and at a thread, for what a thread
+// is told of the app (daemon.capabilities --group presence). A nil field reads as no GUI.
 type PresenceDeps struct {
 	// Presence is the daemon's presence now (presence.Tracker.Current, which the GUI
 	// windows' visibility and focus write).
@@ -20,12 +18,9 @@ type PresenceDeps struct {
 	// Viewed reports whether a GUI view shows a thread now (it holds the thread's
 	// WatchThread stream).
 	Viewed func(threadID string) bool
-	// Thread checks that the thread asked about exists (Thread.Get), like the
-	// panel verbs. Nil: not checked. all.Register sets it to the thread backend.
-	Thread ThreadGetter
 }
 
-// PresenceResult is ui.presence's JSON result.
+// PresenceResult is what a thread is told of the app's windows.
 type PresenceResult struct {
 	// State is how present the app is: "none" (no window), "background" (every window
 	// hidden: minimized, on another desktop or fully covered by other windows),
@@ -54,47 +49,7 @@ var presenceWords = map[presence.Kind]string{
 	presence.Foreground: "an app window is visible, another app is in front",
 }
 
-// RegisterPresence registers ui.presence, which reports whether the user is looking at
-// the app and whether a window shows the caller's thread: a thread's model reads it to
-// decide whether to mention that the window is in the background, not whether to open
-// something as a tab beside it (control-7-skill-routing).
-func RegisterPresence(r *Registry, d PresenceDeps) error {
-	return r.Register(Command{
-		Name:      "ui.presence",
-		NoPalette: true,
-		ReadOnly:  true,
-		Title:     "Show App Presence",
-		Description: "Report whether the user is looking at the app (attended: a visible window has focus), " +
-			"how many windows are open, and whether one shows a thread (viewed; default: the thread this runs in).",
-		Category:     "View",
-		NoKeybinding: true,
-		JSON:         reflect.TypeFor[PresenceResult](),
-		Args: []ArgSpec{
-			{Name: "thread", Type: String, Context: ContextThread, ID: ThreadID, Description: "Thread to report viewed for (default: the thread this runs in, $CODE_FOUNDRY_THREAD)" + IDHelp},
-		},
-		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-			if id := a.String("thread"); id != "" && d.Thread != nil {
-				if _, err := d.Thread.Get(ctx, id, false); err != nil {
-					return Result{}, err
-				}
-			}
-			var st presence.State
-			if d.Presence != nil {
-				st = d.Presence()
-			}
-			res := PresenceResult{State: PresenceState(st.Kind.String()), Attended: st.Attended, ThreadID: a.String("thread")}
-			if d.Windows != nil {
-				res.Windows = d.Windows()
-			}
-			if res.ThreadID != "" && d.Viewed != nil {
-				res.Viewed = d.Viewed(res.ThreadID)
-			}
-			return Result{Message: formatPresence(st, res), JSON: res}, nil
-		},
-	})
-}
-
-// formatPresence is ui.presence's text output:
+// formatPresence is what a thread is told of the app's windows:
 //
 //	presence: foreground+attended (the user is looking at the app)
 //	windows: 1

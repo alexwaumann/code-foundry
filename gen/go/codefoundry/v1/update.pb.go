@@ -38,7 +38,7 @@ const (
 	// restart to run it (`app.restart` does both).
 	UpdateState_UPDATE_STATE_INSTALLED UpdateState = 4
 	// As INSTALLED, and the GUI was asked to relaunch; the daemon still runs
-	// current_version until `daemon.restart` (or `app.restart`).
+	// current_version until `app.restart`.
 	UpdateState_UPDATE_STATE_RESTART_REQUIRED UpdateState = 5
 	// Downloading or installing target_version failed (failure_reason). Download may be
 	// retried.

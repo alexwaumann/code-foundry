@@ -58,7 +58,7 @@ func TestEmberMemoryCommands(t *testing.T) {
 
 func TestEmberMemoryCaller(t *testing.T) {
 	f := newEmberFixture(t)
-	f.invoke(t, "ember.enable", nil)
+	f.turn(t, true)
 	id := f.store.Snapshot().Status.ThreadID
 	for _, tc := range []struct {
 		name   string

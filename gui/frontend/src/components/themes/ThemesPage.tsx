@@ -54,10 +54,10 @@ function themeOf(id: string, scheme?: ThemeSlot): Theme {
 }
 
 /**
- * The Themes page (theme.pick). A control bar (the scheme and the two slots, one of which
+ * The Themes page (theme.open). A control bar (the scheme and the two slots, one of which
  * is being edited), the editing slot's themes on the left, and on the right a gallery in
  * the previewed theme. Selecting a theme previews it in the gallery only; Apply writes the
- * slot (theme.set-dark / theme.set-light) and the window follows. Leaving the page drops
+ * slot (theme.set) and the window follows. Leaving the page drops
  * the preview. The list has two sections: the user's own themes above the curated ones; a
  * row's hover actions copy a theme into them (Customise) or delete one of them. Shown in
  * the settings sheet (SettingsSheet) in place of Settings; the sheet's Escape runs
@@ -409,7 +409,7 @@ function originLine(theme: Theme): string {
 
 /**
  * A row's actions, muted, shown on hover and on keyboard focus (they stay focusable while
- * folded away): Edit on the user's themes (theme.edit), Customise on every theme (a copy,
+ * folded away): Edit on the user's themes (theme.open), Customise on every theme (theme.open --copy: a copy,
  * then the editor on it), Delete on the user's.
  */
 function RowActions({ theme }: { theme: Theme }) {
