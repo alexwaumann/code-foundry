@@ -250,7 +250,6 @@ event that last opened or closed it and ignores older ones.
 Every thread also keeps the list of transcripts it has used (`/clear` starts a new
 one); rule 4 rescans all of them and their `subagents/` directories. Each source's last
 complete fold is persisted, so a file Claude's cleanup has deleted keeps its counters.
-Details and the real-transcript checks: "PR 2" in `docs/notes/session-usage.md`.
 
 This is the same state the thread's panel can show as "agent runs" later (description,
 model, status, cost each), which is why the fold is kept per agent id rather than
@@ -391,7 +390,7 @@ merge; screenshots for approval on anything visible.
    wiring (live lines, full rescan on discovery), `Store.Remove` retiring, proto
    `UsageBucket` on `Session` plus `cost_usd` / `unpriced` in the API layer, the
    `usage` CLI command, the `view.usage` command. Parent transcript only. Exercised
-   end to end with a haiku session. `docs/notes/session-usage.md`.
+   end to end with a haiku session.
 2. **usage-2-agents** — subagent lifecycle (meta discovery, per-run folds, close on the
    parent's tool_result, rescan rules). Depends on 1.
 3. **usage-3-panel** — the side panel Usage surface. Depends on 1.

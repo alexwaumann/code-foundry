@@ -1,7 +1,7 @@
 # Alert sound
 
 The sound Code Foundry plays when a thread starts needing attention while the app is not
-active (`notifications.sound`, docs/notes/dock-alerts.md).
+active (`notifications.sound`).
 
 **Chosen: `soft.wav`, "Soft mallet"** (2026-10-14, Alex): a wooden double tap, the second
 tap a touch higher (520 Hz then 640 Hz, 120 ms apart), struck with a felt mallet (almost

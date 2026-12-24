@@ -392,7 +392,7 @@ func TestInstallRejectsBadArchives(t *testing.T) {
 // The helpers the daemon runs (the dictation engine, ripgrep) are installed with the rest
 // and are optional, and a file this installer has never heard of is installed too: the
 // in-app updater runs the installer of the version it updates from, which must carry a
-// newer release's new files over (docs/notes/file-search-3-ripgrep.md).
+// newer release's new files over.
 func TestInstallHelpers(t *testing.T) {
 	tests := []struct {
 		name  string

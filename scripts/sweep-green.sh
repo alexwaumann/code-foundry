@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
 # Prints the newest commit on a branch whose local sweep is green: the one a tip is built
-# from and `make promote` releases (docs/notes/local-sweep.md). The local sweep posts a
-# commit status (context local-sweep) on each commit it sweeps; this reads the branch's
-# newest hundred commits and their statuses in one query. Prints nothing when none is
-# green.
+# from and `make promote` releases. The local sweep posts a commit status (context
+# local-sweep) on each commit it sweeps; this reads the branch's newest hundred commits
+# and their statuses in one query. Prints nothing when none is green.
 #
 #   scripts/sweep-green.sh [owner/name] [branch] [context]
 #

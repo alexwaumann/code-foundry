@@ -4,8 +4,7 @@
 #
 #   scripts/release.sh [--dry-run] [--local DIR] [--channel stable|tip] [vX.Y.Z[-tip.N]]
 #
-# Two channels (docs/notes/release-channels-handoff.md); the GitHub prerelease flag is
-# the channel:
+# Two channels; the GitHub prerelease flag is the channel:
 #   stable  (default) a full release vX.Y.Z, notes generated since the previous stable.
 #           Promotion: `make promote` dispatches the workflow with channel=stable.
 #   tip     a prerelease vX.Y.Z-tip.N (scripts/next-version.sh --tip): X.Y.Z is the

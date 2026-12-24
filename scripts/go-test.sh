@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs the Go tests (`make go-test`, in make check and in the sweep): go test -race over
-# both modules, with the slow packages split (docs/notes/check-speed.md).
+# both modules, with the slow packages split.
 #
 # go test runs packages side by side but, without t.Parallel, one package's tests one
 # after another, and three packages hold most of the suite's time in hundreds of short
@@ -45,8 +45,8 @@ expect_race yes ./internal/db '\.OpenWith$'
 
 # The guard for a hang: a test binary that runs longer fails with every goroutine's stack.
 # It is go test's default, set here so that it stays well under the 45-minute step of GitHub's
-# weekly run, which would cancel the job with no log. No test waits for a time of its own instead
-# (docs/notes/slow-suite.md); one starved check's slowest package took about 6 minutes.
+# weekly run, which would cancel the job with no log. No test waits for a time of its own
+# instead; one starved check's slowest package took about 6 minutes.
 TIMEOUT=(-timeout 10m)
 
 SPLIT="${GO_TEST_SPLIT-internal/store/thread:4:3 internal/store/plugin:4 internal/store/project:4 internal/store/gh:2}"

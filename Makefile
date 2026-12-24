@@ -1,4 +1,4 @@
-# code-foundry build entry points. See docs/notes/phase0.md.
+# code-foundry build entry points.
 
 SHELL := /bin/bash
 .SHELLFLAGS := -eu -o pipefail -c
@@ -27,8 +27,7 @@ GHOSTTY_VT_PREFIX := $(shell ./scripts/ghostty-vt.sh --print-prefix)
 # Go's build cache keys a cgo package on its CGO_* flags but not on pkg-config's output, so
 # a package compiled against one library pin would be reused, link path and all, by a
 # worktree on another pin sharing the cache. Naming each pin in CGO_CPPFLAGS (defines no
-# code reads) gives every pin its own cache entries (docs/notes/libghostty-vt-prebuilt.md,
-# docs/notes/whisper-cpp-shared-cache.md).
+# code reads) gives every pin its own cache entries.
 export CGO_CPPFLAGS := -DCODE_FOUNDRY_GHOSTTY_VT=$(shell ./scripts/ghostty-vt.sh --print-key) -DCODE_FOUNDRY_WHISPER_CPP=$(shell ./scripts/whisper-cpp.sh --print-key)
 # whisper.cpp (static, Metal embedded) for code-foundry-dictate, built from source with
 # cmake into its own per-user cache (scripts/whisper-cpp.sh; override the root with WHISPER_CPP_CACHE).
@@ -118,7 +117,7 @@ mockgen-check: mockgen
 
 ## pagelib: build the page library (React, @cf/ui, @cf/icons, the TSX loader, the Tailwind
 ## runtime) from the GUI's sources into internal/pagelib/dist, which the daemon embeds.
-## Committed like generated code (docs/notes/page-library.md).
+## Committed like generated code.
 pagelib: frontend-deps
 	$(BUN) pagelib
 
@@ -142,12 +141,10 @@ build: ghostty-vt whisper-cpp ripgrep
 ## edited while the checks ran is not recorded.
 ##
 ## Up to CHECK_SLOTS checks (1) run at once on this machine, across worktrees; a later one waits
-## for a slot, first come first served, and says so (cmd/checkslot, docs/notes/parallel-checks.md).
-## One at a time is the default because one check keeps most of the cores busy: three at once
-## finished no sooner than three in a row, and each waited longer (docs/notes/one-check.md).
-## CHECK_SLOTS=3 still runs three at once.
-## The slots are the kernel's locks (flock), so a killed check frees its slot. CHECK_LOCK= (empty)
-## runs without them.
+## for a slot, first come first served, and says so (cmd/checkslot). One at a time is the default
+## because one check keeps most of the cores busy: three at once finished no sooner than three in a
+## row, and each waited longer. CHECK_SLOTS=3 still runs three at once. The slots are the kernel's
+## locks (flock), so a killed check frees its slot. CHECK_LOCK= (empty) runs without them.
 ##
 ## Each check is sized when it takes its slot: the cores divided by the slots held at that
 ## moment, its own included (CHECK_CORES: 18 alone; with more slots, 9 beside one other, 6 beside
@@ -186,8 +183,8 @@ check-unlocked:
 	@scripts/attest.sh record
 
 ## starve: the whole check, round after round, on a machine slowed on purpose, to find a test that
-## fails only on a slow machine (docs/notes/slow-suite.md). Not part of check: it takes no slot
-## and is sized as if it had the machine. STARVE_ROUNDS=3 (stops at the first red), STARVE_LOGS=<dir>, STARVE_LOAD=4.
+## fails only on a slow machine. Not part of check: it takes no slot and is sized as if it had the machine.
+## STARVE_ROUNDS=3 (stops at the first red), STARVE_LOGS=<dir>, STARVE_LOAD=4.
 starve:
 	@scripts/starve-check.sh
 
@@ -246,9 +243,9 @@ go-lint: gui-dist-stub ghostty-vt whisper-cpp
 sdk-api:
 	cd pluginsdk && go test . -run '^TestAPI$$' -count 1 -update $(if $(BREAKING),-breaking)
 
-## fuzz: run every plugin fuzz target for FUZZTIME each (default 30s), one after another
-## (docs/notes/plugins-9-fuzz.md). Not part of check. A failing input lands in the
-## package's testdata/fuzz/<target>/: name it and commit it as a regression seed.
+## fuzz: run every plugin fuzz target for FUZZTIME each (default 30s), one after
+## another. Not part of check. A failing input lands in the package's
+## testdata/fuzz/<target>/: name it and commit it as a regression seed.
 FUZZTIME ?= 30s
 FUZZ_TARGETS := \
 	pluginsdk:./unstable/hostkit:FuzzSplitter pluginsdk:./unstable/hostkit:FuzzConn pluginsdk:.:FuzzParseManifest \
@@ -273,8 +270,8 @@ fuzz:
 	done
 
 # go test -race over both modules, the slow packages split into groups that run side by
-# side (scripts/go-test.sh, docs/notes/check-speed.md). GO_TEST_SPLIT= runs them whole.
-# The text search tests run the pinned ripgrep (ripgreptest.Real).
+# side (scripts/go-test.sh). GO_TEST_SPLIT= runs them whole. The text search tests run
+# the pinned ripgrep (ripgreptest.Real).
 go-test: gui-dist-stub ghostty-vt whisper-cpp ripgrep
 	@CODE_FOUNDRY_RG_BIN="$(RIPGREP_BIN)" scripts/go-test.sh
 
@@ -364,12 +361,12 @@ promote:
 	@sleep 5
 	@gh run list --workflow release.yml --event workflow_dispatch --limit 1 --json url --jq '.[0].url'
 
-## sweep-install: build the local sweep (cmd/sweep, docs/notes/local-sweep.md) and install it as
-## a launchd agent that sweeps origin/main after every merge on this Mac, and make its
-## coordinator thread in T3 Code if there is none. Run it from a checkout of main; run it again
-## after cmd/sweep changes. SWEEP_FLAGS passes flags to `sweep install` (-h lists them).
-## sweep-uninstall: unload and remove the agent; the logs, the state and the clone stay.
-## sweep-status: the last sweep, where its log is, its tip release, and the coordinator.
+## sweep-install: build the local sweep (cmd/sweep) and install it as a launchd agent that
+## sweeps origin/main after every merge on this Mac, and make its coordinator thread in T3 Code
+## if there is none. Run it from a checkout of main; run it again after cmd/sweep changes.
+## SWEEP_FLAGS passes flags to `sweep install` (-h lists them). sweep-uninstall: unload and
+## remove the agent; the logs, the state and the clone stay. sweep-status: the last sweep, where
+## its log is, its tip release, and the coordinator.
 SWEEP_BIN ?= $(HOME)/Library/Application Support/code-foundry/sweep/bin/code-foundry-sweep
 sweep-install:
 	go build -o "$(SWEEP_BIN)" ./cmd/sweep

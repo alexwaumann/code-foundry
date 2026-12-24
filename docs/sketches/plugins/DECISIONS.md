@@ -36,9 +36,8 @@ Custom MCP configuration does not work on Alex's managed laptop (managed setting
 the "test on a managed Mac" open question. The hook contributes `env`, `pathPrepend`
 and `addDirs` with the rules in §C.7 (reserved keys, limits, name-order conflicts, scope,
 2 s startup grace, push not request). It plugs into the same spawn-extras slot the
-daemon's own skills `--add-dir` already uses (`docs/notes/agent-skills.md`); extend that
-path, do not add a parallel one. Order of `--add-dir`: skills dir, plugin add-dirs,
-attachments, workspace members, grants.
+daemon's own skills `--add-dir` already uses; extend that path, do not add a parallel one.
+Order of `--add-dir`: skills dir, plugin add-dirs, attachments, workspace members, grants.
 
 ### Secrets: host-owned store, plugin-readable
 
@@ -56,7 +55,7 @@ only) to the plugin, each scoped to its own namespace. Rules:
 * The host never renders a secret back. A view may show "set" and when, nothing else.
 * `plugin secrets list <plugin>` and `plugin secrets delete <plugin> <key>` CLI verbs for
   the user; disabling keeps secrets, `uninstall --purge` deletes them.
-* Hardening (PR 8, `docs/notes/plugins-8-secrets-hardening.md`): secrets, consent and the
+* Hardening (PR 8): secrets, consent and the
   data dir belong to the plugin's install source, not just its name (another source's
   package takes the name only with `--force`, which deletes them); a non-default
   `CODE_FOUNDRY_HOME` uses its own Keychain service; reads need the key recorded in this
@@ -164,8 +163,8 @@ write most plugins; the SDK and the skill matter more than the examples.
 ## Build order (stacked PRs, not merged until Alex has seen the whole stack)
 
 Branches `cf/plugins-N-<slug>`, each PR based on the previous one. Every PR: `make
-check` green, `docs/notes/plugins-N-<slug>.md`, committed as it goes, pushed, `make
-attest` on the final tree, PR body with screenshots for anything visible. **Do not merge.**
+check` green, committed as it goes, pushed, `make attest` on the final tree, PR body with
+screenshots for anything visible. **Do not merge.**
 
 | PR | Branch | Contents |
 |---|---|---|

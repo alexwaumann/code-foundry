@@ -1,10 +1,9 @@
 #!/usr/bin/env bash
-# Reports the weekly clean-machine run (the ci workflow on its schedule,
-# docs/notes/local-sweep.md) as one GitHub issue labelled "clean-machine-red": opened when
-# a run is red, commented on while it stays red, closed by the next green run. Run by the
-# ci workflow's `report` job. Main's sweep after each merge runs on a Mac of ours and
-# reports itself (cmd/sweep); this run gates nothing, and tells of anything that passes
-# there only because of that Mac's state.
+# Reports the weekly clean-machine run (the ci workflow on its schedule) as one GitHub
+# issue labelled "clean-machine-red": opened when a run is red, commented on while it
+# stays red, closed by the next green run. Run by the ci workflow's `report` job. Main's
+# sweep after each merge runs on a Mac of ours and reports itself (cmd/sweep); this run
+# gates nothing, and tells of anything that passes there only because of that Mac's state.
 #
 #   RESULTS="go-test=failure go-lint=success frontend=success" scripts/sweep-report.sh
 #

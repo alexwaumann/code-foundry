@@ -79,8 +79,7 @@ xattr -c "$STAGE/code-foundry" "$STAGE/code-foundry-dictate" "$STAGE/code-foundr
 # signature's default one is its cdhash, so every release would lose them. The GUI and
 # the CLI, the two executables TCC can check for the daemon, get a fixed identifier as
 # their requirement instead, and the same one: the daemon outlives the GUI, and a grant
-# given while the GUI was responsible must still hold once it is the daemon's own
-# (docs/notes/tcc-read-errors.md).
+# given while the GUI was responsible must still hold once it is the daemon's own.
 sign_fixed() { # <file> <identifier>
 	codesign --force --sign - --identifier "$2" --requirements "=designated => identifier \"$2\"" "$1"
 	codesign --verify --strict -R "=identifier \"$2\"" "$1" || die "$1: does not meet its fixed requirement"

@@ -1,15 +1,14 @@
 #!/usr/bin/env bash
-# Re-runs a red weekly clean-machine run (the ci workflow on its schedule,
-# docs/notes/local-sweep.md) whose only red jobs never got a runner. Run by the
-# sweep-retry workflow when such a run finishes red.
+# Re-runs a red weekly clean-machine run (the ci workflow on its schedule)
+# whose only red jobs never got a runner. Run by the sweep-retry workflow when
+# such a run finishes red.
 #
 #   RUN_ID=99 RUN_ATTEMPT=1 scripts/sweep-retry.sh
 #
 # GitHub gives up on a hosted macOS job no runner picked up in about 15 minutes ("The job
 # was not acquired by Runner of type hosted even after multiple attempts"): the job ends
 # cancelled with no steps, and the run is red though nothing was tested. That is not a
-# verdict on the tree, so the jobs are run again, up to MAX_ATTEMPTS attempts in all
-# (docs/notes/sweep-retry.md).
+# verdict on the tree, so the jobs are run again, up to MAX_ATTEMPTS attempts in all.
 #
 # Nothing is re-run when:
 #   - a red job ran at least one step: a real failure or a timeout, which a person reads;

@@ -6,13 +6,12 @@
 # exits early when the pkg-config file exists. The source and the build tree are deleted
 # after a successful build. Called by `make whisper-cpp`; the Makefile reads the prefix
 # with `--print-prefix` and the key with `--print-key`. cmd/code-foundry-dictate links it
-# through the pkg-config file this script writes (whisper-cpp-static.pc). See
-# docs/notes/dictation-1-engine.md.
+# through the pkg-config file this script writes (whisper-cpp-static.pc).
 #
 # Many worktrees build at once, so the build is shared and atomic: one build per machine
 # under a per-key lock, done in a temporary directory inside the cache and renamed into
 # place, so nobody ever sees a half-installed prefix. Only this key's prefix, lock and
-# temporary directories are ever written or removed. See docs/notes/whisper-cpp-shared-cache.md.
+# temporary directories are ever written or removed.
 #
 # Needs cmake (brew install cmake) and the Xcode command line tools. Apple silicon only.
 set -euo pipefail

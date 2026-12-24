@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Local check attestation (docs/notes/ci-attest.md).
+# Local check attestation.
 #
 #   attest.sh start    Called by `make check` before the checks: remembers the tree hash
 #                      they are about to run against (the working tree, via a temporary
