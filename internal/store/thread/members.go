@@ -73,6 +73,7 @@ func (m *Manager) AddProject(ctx context.Context, id, ref string) (Thread, error
 	if made != nil && m.opts.WorktreeCreated != nil {
 		m.opts.WorktreeCreated(id, r.ID, made.path)
 	}
+	m.projectsChanged(id)
 	m.noteMembers(ctx, id, addedNote(r.Name, path, made != nil, m.workspaceName(left)), liveAddNote)
 	return s, nil
 }
@@ -118,6 +119,7 @@ func (m *Manager) RemoveProject(ctx context.Context, id, ref string) (Thread, er
 		}
 	}
 	m.log.Info("project removed from thread", "thread", id, "project", pid, "checkout", path, "left_workspace", left, "branch_links_dropped", len(dropped))
+	m.projectsChanged(id)
 	m.noteMembers(ctx, id, removedNote(name, path, m.workspaceName(left)), liveRemoveNote(path))
 	return s, nil
 }

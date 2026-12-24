@@ -22,7 +22,7 @@ import { pageReadFailed, pageReadRefused } from "./pageReadFailed";
 import type { PageRead } from "./pageReads";
 import { declaredValue } from "./pageResults";
 import { listPrompts } from "./prompts";
-import { cut, KINDS, list, MAX_PAGE, MAX_TOOL_TEXT, message, number, removedRecord, snoozeChoices, strings, pendingRequest, subscriptionRecord, text, threadSummary, tokens, transcriptItem, type Json } from "./publicRecords";
+import { cut, ITEM_KINDS, itemKind, list, MAX_PAGE, MAX_TOOL_TEXT, message, number, removedRecord, snoozeChoices, strings, pendingRequest, subscriptionRecord, text, threadSummary, tokens, transcriptItem, type Json } from "./publicRecords";
 import { registerReads } from "./readRegistry";
 import { searchThreads } from "./search";
 import { builtinSlashCommandsFixture } from "./slashCommands";
@@ -87,7 +87,7 @@ export function threadTotal(world: PageRead["world"]): number {
 function transcript({ world, args }: PageRead) {
   const id = threadID(args), before = text(args.before), after = text(args.after), kinds = strings(args.kinds);
   if (before && after) throw pageReadRefused("give before or after, not both");
-  for (const k of kinds) if (!Object.values(KINDS).includes(k)) throw pageReadRefused(`kinds has ${goQuote(k)}, not one of ${Object.values(KINDS).join(", ")}`);
+  for (const k of kinds) if (!ITEM_KINDS.includes(k)) throw pageReadRefused(`kinds has ${goQuote(k)}, not one of ${ITEM_KINDS.join(", ")}`);
   const limit = limited(args.limit, 50, 200);
   const agent = text(args.agent);
   let parent = "";
@@ -102,7 +102,7 @@ function transcript({ world, args }: PageRead) {
   const at = before || after ? all.findIndex((it) => it.id === (before || after)) : -1;
   if ((before || after) && at < 0) throw pageReadFailed("the item is no longer in the conversation: read its last page again", "changed");
   const among = (before ? all.slice(0, at) : after ? all.slice(at + 1) : all)
-    .filter((it) => (it.parentToolUseId ?? "") === parent && KINDS[it.payload?.case ?? ""] && (!kinds.length || kinds.includes(KINDS[it.payload?.case ?? ""] ?? "")));
+    .filter((it) => (it.parentToolUseId ?? "") === parent && itemKind(it) && (!kinds.length || kinds.includes(itemKind(it))));
   const page: unknown[] = [];
   let size = 0;
   for (const it of after ? among : among.toReversed()) {

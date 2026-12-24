@@ -119,6 +119,7 @@ What owns what:
 | | `ember` | the home, memory and task board of Ember, the agent that plans and delegates; its chat is a thread |
 | | `memory`, `skill` | what the app remembers for threads; the skills they get |
 | | `search` | agent search: a hidden Claude that looks through the threads |
+| | `artifact` | what threads made for the user to keep, and which threads link each |
 | Code | `project` | projects, worktrees, git status, comparisons, watching files |
 | | `workspace` | named sets of projects that threads work on together |
 | | `gitops`, `desktop` | fetch, pull and push, one at a time for each checkout; opening editors and Finder. Both write one journal, `operation` |
@@ -201,6 +202,22 @@ or something linked to one, such as its diff.
 - The frontend and the mock have a copy of the geometry and of the identity rules, because a drag
   has to show the result before the daemon knows of it. The same JSON cases in
   `internal/layout/testdata` test all of them.
+
+### Artifacts
+
+An **artifact** is something an agent made for the user to look at and keep: a page (HTML), a document
+(Markdown) or images. It has a record with an id (`internal/store/artifact`), which is what a card,
+a tab and a command name. The daemon finds it by its file too, with links resolved.
+
+- **Nobody owns one.** Threads link it, as they link pull requests: a thread that attaches, edits
+  or opens it, and the threads above that one. So a second thread can go on with what a first one
+  made, and removing the first takes nothing from it.
+- **A link that was taken off stays off**, until the thread edits it or the user links it again. Off is
+  a row and not a missing one, since the next attach would otherwise bring it back.
+- **It goes with the last thread that links it.** A thread's folder of pages is deleted once the
+  thread is gone and nothing in it is an artifact that somebody links. A file elsewhere is
+  the user's and is never deleted.
+- An edit is seen in the path of Claude's edit and write calls.
 
 ### Pages
 

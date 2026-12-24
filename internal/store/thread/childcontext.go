@@ -47,9 +47,10 @@ func allowedTools(granted []string) []string {
 //   - Options.TmpRoot: its TMPDIR. Its claude, and every command Claude runs, writes its
 //     scratch files there instead of the machine's shared /tmp names (children wrote
 //     /tmp/bench.txt side by side, E4).
-//   - Options.PagesRoot: where it writes the HTML pages it shows (view.inline), given as
-//     paths.EnvPages and --add-dir, so the pages stay out of the repo and the home root
-//     and an accept-edits thread writes them without asking.
+//   - Options.PagesRoot, the artifacts folder: where it makes the pages, documents and images
+//     it attaches (artifact.attach), given as paths.EnvPages, so they stay out of the repo and
+//     the home root. The whole root is an --add-dir, so an accept-edits thread writes there
+//     without asking, also in what another thread made.
 func threadTmp(root, id string) string {
 	if root == "" || id == "" {
 		return ""
@@ -81,21 +82,16 @@ func (m *Manager) tmpEnv(id string) []string {
 	return []string{"TMPDIR=" + dir}
 }
 
-// pagesDir makes thread id's pages directory and returns it; "" when there is none.
+// pagesDir makes thread id's folder of artifacts and returns it; "" when there is none.
 func (m *Manager) pagesDir(id string) string {
-	return m.makeThreadDir(m.opts.PagesRoot, id, "pages directory")
+	return m.makeThreadDir(m.opts.PagesRoot, id, "folder of artifacts")
 }
 
-// threadDirRoots are the roots that hold a directory the daemon makes per thread: its TMPDIR
-// and its pages.
-func (m *Manager) threadDirRoots() []string {
-	return []string{m.opts.TmpRoot, m.opts.PagesRoot}
-}
-
-// removeThreadTmp removes thread id's TMPDIR, pages directory and what its pages kept before
-// v0.26.0 (Options.PageStorageRoot), once its process is gone (Remove).
+// removeThreadTmp removes thread id's TMPDIR and what its pages kept before v0.26.0
+// (Options.PageStorageRoot), once its process is gone (Remove). Its folder of artifacts may
+// outlive it, so that is the artifact store's.
 func (m *Manager) removeThreadTmp(id string) {
-	for _, root := range append(m.threadDirRoots(), m.opts.PageStorageRoot) {
+	for _, root := range []string{m.opts.TmpRoot, m.opts.PageStorageRoot} {
 		dir := threadTmp(root, id)
 		if dir == "" {
 			continue
@@ -106,16 +102,10 @@ func (m *Manager) removeThreadTmp(id string) {
 	}
 }
 
-// reapThreadTmps removes the TMPDIRs and pages directories of threads that no longer exist
-// (removed while the daemon was down, or a removal that failed to delete it), at New. Files
-// in those roots stay.
+// reapThreadTmps removes the TMPDIRs of threads that no longer exist (removed while the daemon
+// was down, or a removal that failed to delete it), at New. Files in the root stay.
 func (m *Manager) reapThreadTmps() {
-	for _, root := range m.threadDirRoots() {
-		m.reapThreadDirs(root)
-	}
-}
-
-func (m *Manager) reapThreadDirs(root string) {
+	root := m.opts.TmpRoot
 	if root == "" {
 		return
 	}
@@ -128,9 +118,7 @@ func (m *Manager) reapThreadDirs(root string) {
 	}
 	n := 0
 	for _, e := range entries {
-		// A thread's directory only: a file is the app's own (the pages root's
-		// welcome.html, internal/skills welcome.go).
-		if !e.IsDir() {
+		if !e.IsDir() { // a thread's directory only
 			continue
 		}
 		if _, ok := m.recs[e.Name()]; ok {

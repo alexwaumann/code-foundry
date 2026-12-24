@@ -1,1 +1,5 @@
-{}
+{
+  "page.trust.set": "`page.trust.set` is now `page.trust`",
+  "view.inline": "`view.inline` is now `artifact.attach`",
+  "view.open.page": "`view.open.page` is now `page.open`"
+}

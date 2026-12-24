@@ -34,7 +34,7 @@ import (
 //     use thread rename), thread.restart, thread.stop-waiting (agents unsubscribe).
 //   - thread.look: a waiting thread is told of it by the line thread.subscribe prints when it
 //     adds a subscription, the moment it matters; listing it put the guide over its budget.
-//   - The trust in a page (page.trust.set) and page.get, which shows it: the user's
+//   - The trust in a page (page.trust) and page.get, which shows it: the user's
 //     decision; listing them put the guide over its budget.
 //   - tab.close-others: the user's tidying from a tab's menu (a model closes tabs by id with
 //     tab.close); listing it put the guide over its budget.
@@ -49,7 +49,7 @@ var noIndex = []string{
 	"ember.task.revise", "ember.task.versions",
 	"file.export",
 	"notification.act", "notification.clear", "notification.dismiss", "notification.list", "notification.post",
-	"notification.seen", "notification.snooze", "notification.withdraw", "page.find", "page.find.next", "page.find.previous", "page.get", "page.trust.set",
+	"notification.seen", "notification.snooze", "notification.withdraw", "page.find", "page.find.next", "page.find.previous", "page.get", "page.trust",
 	"pane.focus", "pane.focus.down", "pane.focus.left", "pane.focus.right", "pane.focus.up", "pane.fullscreen", "pane.move.down",
 	"pane.move.left", "pane.move.right", "pane.move.up", "pane.split", "plugin.secrets.delete", "plugin.secrets.list", "pr.goto", "space.move", "tab.auto-name", "tab.close-others", "tab.closes-with-thread", "tab.next", "tab.previous", "tab.rename", "tab.reopen",
 	"terminal.cycle", "terminal.quick", "thread.finished.next", "thread.look", "thread.message.cancel", "thread.message.resend",

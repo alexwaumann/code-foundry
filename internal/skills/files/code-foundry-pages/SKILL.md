@@ -7,13 +7,13 @@ description: "Build an HTML or React page that reads Code Foundry live and acts 
 
 {{cf.provenance}}
 
-Reply visuals: `view.visual --html -`. For a Page, use Write for one themed `.html` file in
-`$CODE_FOUNDRY_PAGES` so the page is trusted from the start. Stay in this thread's folder, outside
-the repository and home. Never read other threads' folders or the app's home. Use
-`/cf/v1/bridge.js` for live data and commands.
+Reply visuals: `view.visual --html -`. For a page, Write one themed `.html` file in
+`$CODE_FOUNDRY_PAGES`, this thread's folder (trusted from the start), never in the repository or
+home. Read nothing else in the app's home but another thread's artifact that you are to change.
+`/cf/v1/bridge.js` has live data and commands.
 
 **Read first**, whole: `reference/components.md` (`@cf/ui`) and `reference/react.md`. Grep the
-rest: `storage-and-apis.md` (threads' statuses, storage, `cf.fetch`; contents at the top),
+rest: `storage-and-apis.md` (threads' statuses, storage, `cf.fetch`),
 `verbs.md`, `errors-and-limits.md`, `examples.md` (whole pages, plain HTML too), `welcome.md`
 (first run), `earlier-pages.md` (old pages).
 
@@ -28,19 +28,18 @@ code-foundry-plugin skill). One answer: a reply.
 
 1. Find the actions and verbs (`reference/verbs.md`, `daemon.capabilities --group commands`)
    and their args (`code-foundry help <verb>`); a setting's range: the code-foundry-help skill's
-   `reference/settings.md` (never try them on the user's).
+   `reference/settings.md`.
 2. Names: a call's `data` is the same JSON as that verb's `--json` (run it in Bash): short words (`idle`), what is not set left out. A read's fields:
    `code-foundry data list <resource> --paths`.
 3. One file, no build step: React (below, not a CDN), or plain DOM if tiny (`reference/examples.md`).
 4. Paint only with `@cf/ui`, `/cf/v1/ui.css`'s classes or `/cf/v1/theme.css`'s `--cf-<name>` variables:
    `canvas`, `surface`, `surface-raised`, `text`, `text-muted`, `accent`, `border`, and `success`,
    `warning`, `error` (text `-text`, tint `-surface`; all: `react.md`). Each is a class: `bg-`, `text-`, `border-cf-<name>`
-   (`text-cf-text-muted`, `hover:bg-cf-surface-raised`). `ui.css` is a fixed
+   (`text-cf-text-muted`). `ui.css` is a fixed
    set, not all of Tailwind: those, the type roles (`text-title`, `text-body`…), layout, spacing,
    sizes in 4px steps (`min-h-112`), `rounded-*`. No arbitrary values (`w-[217px]`), `line-through`
-   or `font-mono`: view.inline names each class it lacks; use a `style`, your own `<style>`, or
-   `/cf/v1/tailwind.js` for all of Tailwind. Never fixed colours or `prefers-color-scheme`, unless
-   mocking up another product.
+   or `font-mono`: artifact.attach names each class it lacks; use a `style`, your own `<style>`, or
+   `/cf/v1/tailwind.js` for all of Tailwind. Never fixed colours or `prefers-color-scheme`.
 
 ## The skeleton
 
@@ -76,7 +75,7 @@ A **mockup of another product** ("make it look real"): leave out both stylesheet
 
 - `cf.invoke(action, args)` for actions: `cf.invoke("pr.merge", {repo, number, method: "squash", headSha})`.
   `cf.run(verb, flags)` for the other verbs, flags without the dashes: `cf.run("thread.new", {prompt,
-  "new-worktree": true})`. Values: texts, numbers, booleans, lists. Never pass `force`.
+  "new-worktree": true})`. Never pass `force`.
 - **Reads run any time** (on load, in a callback): `cf.read`, `cf.watch` (thread.get, thread.list, pr.checks, settings.get), and the verbs in `cf.readOnly`.
 - **Actions and other verbs run only from a click or key press in the page**: in the `click` (or
   `submit`) handler, never on load, from a timer or a callback. The press counts for 5 seconds:
@@ -118,9 +117,12 @@ field, then `cf.storage`.
 
 ## Show it, then say what it does
 
-Run `code-foundry view.inline <path> --title "<name>" --icon dashboard --description "<purpose>"`
-once per file. Fix warnings. The card opens the latest file (`--panel` opens beside the thread).
-Then
-`code-foundry page.check <path> --shot "$CODE_FOUNDRY_PAGES/shot.png"` after each edit until clean; look at the shot. Reply in 2-3 sentences: what it shows, what each
+Run `code-foundry artifact.attach <path> --title "<name>" --icon dashboard --description "<purpose>"`
+once per file, and fix its warnings. Its card opens the latest file. It is an artifact now, and is
+linked to every thread that attaches, edits or opens it (`artifact.list`). To change one that another
+thread made, edit its file in place: a copy would be a second artifact.
+
+Then `code-foundry page.check <path> --shot "$CODE_FOUNDRY_PAGES/shot.png"` after each edit until
+clean; look at the shot. Reply in 2-3 sentences: what it shows, what each
 button does, that the app asks before merging or archiving; for "track" or "watch", that it
 updates only when shown (offer a wake). The check clicks nothing: never say a button works.

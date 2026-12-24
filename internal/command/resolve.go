@@ -51,6 +51,8 @@ const (
 	DraftID
 	// NotificationID: a notification in the bell, "n-" + 12 hex digits.
 	NotificationID
+	// ArtifactID: an artifact, "a-" + 12 hex digits.
+	ArtifactID
 )
 
 // MinIDSuffix is the shortest suffix an id arg resolves.
@@ -70,6 +72,7 @@ var idKinds = map[IDKind]struct{ prefix, noun string }{
 	SpaceID:        {"", "space"},
 	DraftID:        {"d-", "draft"},
 	NotificationID: {"n-", "notification"},
+	ArtifactID:     {"a-", "artifact"},
 }
 
 // IDKindInfo returns kind's prefix (a value with it is taken as a full id; "" for a kind

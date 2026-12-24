@@ -138,15 +138,19 @@ type Deps struct {
 	// terminal.open also open their tabs in it; nil: the classic window's intent alone.
 	Layout layoutstore.Store
 	// Pages backs page owner, consent and permission commands; nil registers them failing with
-	// Unimplemented. PageShown records a page view.open.page showed (ViewDeps.PageShown).
+	// Unimplemented. PageShown records a page that page.open showed (ViewDeps.PageShown).
 	Pages     command.PageBackend
 	PageShown func(ctx context.Context, threadID, path string)
 	// TakesSelfContained says whether a page may be a self-contained one (ViewDeps.TakesSelfContained).
 	TakesSelfContained func(ctx context.Context, path string) (bool, error)
+	// Artifacts backs artifact.*, thread.artifact.link and page.open, Attach what puts an artifact's
+	// card or a visual in a conversation (internal/api's Thread). Nil: those fail with Unimplemented.
+	Artifacts command.ArtifactBackend
+	Attach    command.ArtifactAttacher
 	// PageCheck backs page.check (internal/api's Page.CheckPage); nil registers it failing with
 	// Unimplemented.
 	PageCheck command.PageChecker
-	// PagesRoot is the threads' pages directories' folder (ViewDeps.PagesRoot, WithPagesRoot).
+	// PagesRoot is the threads' pages directories' folder (ViewDeps.PagesRoot).
 	PagesRoot string
 	// ShippedSkills lists the skills the daemon ships to every thread (skills.Shipped),
 	// for daemon.capabilities, which also reads Daemon, Settings, Memory, Plugin, Skills
@@ -185,7 +189,7 @@ func Register(r *command.Registry, d Deps) error {
 		command.RegisterProjectAddWorkspace(r, d.Project, d.Workspace),
 		command.RegisterProjectCleanup(r, command.ProjectCleanupDeps{Project: d.Project, GitOps: d.GitOps.Backend, NotGit: d.NotGit}),
 		command.RegisterNewProjects(r, d.NewProjects),
-		command.RegisterThreadLifecycle(r, d.Thread, d.Emitter, command.WithLayout(d.Layout), command.WithPagesRoot(d.PagesRoot)),
+		command.RegisterThreadLifecycle(r, d.Thread, d.Emitter, command.WithLayout(d.Layout), command.WithDeletedFiles(d.deletedWith)),
 		command.RegisterThreadList(r, command.ThreadListDeps{Thread: d.Thread, Project: d.Project, Workspace: d.Workspace}),
 		command.RegisterThreadReports(r, d.Thread),
 		command.RegisterThread(r, d.Thread),
@@ -206,10 +210,11 @@ func Register(r *command.Registry, d Deps) error {
 		command.RegisterUpdate(r, command.UpdateDeps{Update: d.Update, Thread: d.Thread, Restart: d.Restart, Daemon: d.Daemon}),
 		command.RegisterView(r, command.ViewDeps{
 			Emitter: d.Emitter, Thread: d.Thread, Viewed: d.Presence.Viewed, Files: d.Files, FileEdits: d.FileEdits, Diffs: d.FileDiffs,
-			Projects: d.Project, PullRequests: d.PullRequests, Inline: d.Thread, Settings: d.Settings,
+			Projects: d.Project, PullRequests: d.PullRequests, Attach: d.Attach, Artifacts: d.Artifacts, Settings: d.Settings,
 			Workspaces: d.Workspace, Layout: d.Layout, PageShown: d.PageShown, TakesSelfContained: d.TakesSelfContained, PagesRoot: d.PagesRoot,
 		}),
 		command.RegisterPage(r, d.Pages),
+		command.RegisterArtifact(r, command.ArtifactDeps{Artifacts: d.Artifacts, Thread: d.Thread}),
 		command.RegisterPageCheck(r, d.PageCheck),
 		command.RegisterFileExport(r, command.FileExportDeps{Thread: d.Thread, Files: d.FileExports}),
 		command.RegisterUsage(r),
@@ -237,4 +242,12 @@ func Register(r *command.Registry, d Deps) error {
 			Skills: d.Skills, Shipped: d.ShippedSkills, Presence: d.Presence,
 		}),
 	)
+}
+
+// deletedWith is Artifacts.DeletedWith, of none without artifacts.
+func (d Deps) deletedWith(threads []string) []string {
+	if d.Artifacts == nil {
+		return nil
+	}
+	return d.Artifacts.DeletedWith(threads)
 }

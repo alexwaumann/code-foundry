@@ -45,6 +45,7 @@ import { goJSON } from "./goJson";
 import { publicJson } from "./publicValue";
 import { table } from "./tabwriter";
 import { answerIn, goQuote, type Answer } from "./invoke";
+import { listPage } from "./listPage";
 import { formatSnoozeTime, parseSnoozeUntil, rfc3339 } from "./snoozeTime";
 
 /** The daemon's own source for plugins that stopped (internal/daemon/plugin_health.go). */
@@ -128,31 +129,6 @@ const MAX_ACTIVE_PER_SOURCE = 100;
 /** A store error, worded as the daemon's err.Error() (notification.ErrNotFound and the rest). */
 /** notification.MaxClosedPage: the most closed notifications on one page of notification.list. */
 export const MAX_CLOSED_PAGE = 500;
-
-const NANOS_PER_MS = BigInt(1_000_000);
-
-/**
- * notification.ClosedPage: the page of closed (the latest change first) after the cursor after, at
- * most limit of them, and the cursor of the page that follows ("" after the last): the last one's
- * change in Unix nanoseconds and its id.
- */
-function closedPage(closed: Note[], after: string, limit: number): { page: Note[]; next: string } {
-  const nanos = (n: Note) => BigInt(n.updatedAt.getTime()) * NANOS_PER_MS;
-  let start = 0;
-  if (after !== "") {
-    const dot = after.indexOf(".");
-    const at = after.slice(0, Math.max(dot, 0)), id = after.slice(dot + 1);
-    if (dot < 0 || !/^-?\d+$/.test(at) || id === "") throw new CommandError("invalid", "after is not the next of a page of notification.list");
-    while (start < closed.length) {
-      const n = closed[start] as Note, t = nanos(n);
-      if (t < BigInt(at) || (t === BigInt(at) && n.id > id)) break;
-      start++;
-    }
-  }
-  const end = Math.min(closed.length, start + limit);
-  const last = closed[end - 1];
-  return { page: closed.slice(start, end), next: end < closed.length && end > start && last ? `${String(nanos(last))}.${last.id}` : "" };
-}
 
 /** A button, whose kinds each have fields of their own, with them side by side. */
 export function button({ label, resolves, command, send, start, open }: Record<string, unknown>): Record<string, unknown> {
@@ -326,7 +302,7 @@ export class MockNotifications {
     const out: Record<string, unknown> = { ...counts, items: this.active().map((n) => this.view(n)) };
     if (closed === 0) return out;
     const shut = this.closed();
-    const { page, next } = closedPage(shut, after, closed);
+    const { page, next } = listPage(shut, after, closed);
     out.closed = { items: page.map((n) => this.view(n)), more: next !== "", total: shut.length, ...(next ? { next } : {}) };
     return out;
   }
@@ -767,7 +743,7 @@ export class MockNotifications {
           if (closed < 0 || closed > MAX_CLOSED_PAGE) throw new CommandError("invalid", `closed must be 0 to ${String(MAX_CLOSED_PAGE)}, not ${String(closed)}`);
           if (after !== "" && closed === 0) throw new CommandError("invalid", "after is a page of closed ones: give closed too");
           const shut = this.closed();
-          const ns = [...this.active(), ...(all ? shut : closed > 0 ? closedPage(shut, after, closed).page : [])];
+          const ns = [...this.active(), ...(all ? shut : closed > 0 ? listPage(shut, after, closed).page : [])];
           const now = new Date();
           const message =
             ns.length === 0

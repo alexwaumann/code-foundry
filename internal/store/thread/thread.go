@@ -928,14 +928,16 @@ type Store interface {
 	// BuiltinSlashCommands returns Claude Code's own slash commands, for a composer whose
 	// thread has no list yet (builtincommands.go). Empty when they were never read.
 	BuiltinSlashCommands(ctx context.Context) (BuiltinCommands, error)
-	// ShowHTML appends a visual snapshot (Markup) or a link to an absolute HTML
-	// file. A recent link to the same Page can be reused (ShowHTMLOptions).
-	ShowHTML(ctx context.Context, id, path, title string, o ShowHTMLOptions) (ShowHTMLResult, error)
+	// AttachArtifact makes files an artifact that the thread links, and adds its card to the
+	// conversation or updates the one still in view (attach.go).
+	AttachArtifact(ctx context.Context, id string, o AttachOptions) (Attached, error)
+	// ShowVisual adds a visual to the conversation (html.go).
+	ShowVisual(ctx context.Context, id, markup, title string) (Item, error)
 	// AddNote puts a note item in the conversation at the thread's current position
 	// (note.go): no turn starts. ErrInvalidArgument for empty text.
 	AddNote(ctx context.Context, id, text string) (Item, error)
-	// ShowTheme puts a theme card in the conversation (theme.go), where ShowHTML puts a
-	// page: the file as the thread saved it (ErrInvalidArgument when it does not
+	// ShowTheme puts a theme card in the conversation (theme.go), where AttachArtifact puts
+	// a card: the file as the thread saved it (ErrInvalidArgument when it does not
 	// validate), whether the save applied it, and the slot's theme before.
 	ShowTheme(ctx context.Context, id string, card ThemeCard) (Item, error)
 	// Wake subscriptions (subscriptions.go).

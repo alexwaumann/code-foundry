@@ -142,6 +142,19 @@
     "params": {"images":"x","title":"Shots"},
     "key": "gallery:th-1:Shots"
   },
+  {
+    "name": "gallery of an artifact, whatever its thread and title",
+    "kind": "gallery",
+    "thread": "th-1",
+    "params": {"artifact":"a-1","images":"x","title":"Shots"},
+    "key": "gallery:a-1"
+  },
+  {
+    "name": "gallery of an artifact, unlinked",
+    "kind": "gallery",
+    "params": {"artifact":"a-1","title":"Other"},
+    "key": "gallery:a-1"
+  },
   {"name":"gallery needs a title","kind":"gallery","thread":"th-1","refused":true},
   {"name":"ember board","kind":"ember.board","thread":"th-e","key":"ember.board"},
   {

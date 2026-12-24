@@ -8,9 +8,8 @@ user-invocable: false
 
 {{cf.provenance}}
 
-Code Foundry is the macOS app this thread runs in: it runs Claude Code threads (conversations
-like this one) on the user's projects in one window with a sidebar and panes of tabs: a thread,
-and its diff, files and pull requests beside it. The `code-foundry` CLI drives it (most buttons are commands too) and changes the real app.
+Code Foundry runs Claude Code threads (conversations like this one) on the user's projects, in one
+window: a sidebar, and panes of tabs (a thread, its diff, its files, its pull requests). The `code-foundry` CLI drives it and changes the real app.
 
 ## The one rule
 
@@ -28,9 +27,10 @@ pages, tabs, buttons, Settings labels; never skill or command names.
 | A thread's model, effort or permission mode | `thread get --json` reads them; `thread.set-model '<id>'` (ids: its `--help`), `thread.set-effort <level>`, `thread.set-mode <mode>` change them. The app replaces /model, /effort, /fast, /mcp, /rename and /clear: the composer's pickers, the MCP panel, Rename Thread, a new thread |
 | What changed in this thread | The branch's commits since its base (`baseRef` in `thread get --json`, else origin's default branch) plus uncommitted work, not uncommitted work alone |
 | This thread's checkouts, subagents, child threads, MCP servers, linked PRs | `thread checkouts`; `thread agents`; `thread list --created-by $CODE_FOUNDRY_THREAD`; `thread mcp` (your session's start list goes stale); `thread get --json`'s `linkedPullRequests`, `thread pr link <url>` adds one (`pr.create` links its own) |
-| To see a file, a change, a PR or a set of images | `view.open.file <path>`, `view.open.diff [<path>…]` (`--base`, `--head`: any two sides; `--title`, `--note`, `--hide`: its `--help`), `view.open.pr <n> [--repo o/r]`, `view.open.mcp`, `view.open.gallery --title <t> --images -` (JSON; its `--help`): a tab beside you, never the user's focus; `--focus` only when asked to be taken there |
+| To see a file, a change, a PR or a set of images | `view.open.file <path>`, `view.open.diff [<path>…]` (`--base`, `--head`: any two sides; `--title`, `--note`, `--hide`: its `--help`), `view.open.pr <n> [--repo o/r]`, `view.open.mcp`, `view.open.gallery`: a tab beside you, never the user's focus; `--focus` only when asked to be taken there |
 | A secret value, or a change to a file you cannot read (`.env`, `~/.aws/credentials`) | Never ask for it in chat or read the file: `view.open.file <path> --edit --line N --note "<what goes where>"` (a missing file is made on save), then end your turn. Told it is saved, continue without reading its values |
-| A chart, diagram or comparison helps | Proactively pipe HTML to `code-foundry view.visual --html -` (see `daemon.capabilities --group rendering`). Each call saves a new snapshot. For forms, boards, to-do lists or durable tools use the code-foundry-pages skill first, `.html` in `$CODE_FOUNDRY_PAGES`, `/cf/v1/theme.css`, `/cf/v1/bridge.js` and `view.inline <path>` |
+| A chart, diagram or comparison helps | Proactively pipe HTML to `code-foundry view.visual --html -` (`daemon.capabilities --group rendering`): a snapshot each time |
+| Something to keep: a form, board, to-do list, document or images | `artifact.attach <path>` shows a card (`.html`, `.md`, images): an artifact. HTML: the code-foundry-pages skill first, in `$CODE_FOUNDRY_PAGES`, with `/cf/v1/theme.css` and `/cf/v1/bridge.js`. It links itself to a thread that attaches, edits or opens it: `artifact.list` |
 | What's running or going on, their work | This app's threads, actions and terminals, never the Mac's processes: `code-foundry thread list`, `action runs`, `terminal list`; a board of it: the code-foundry-pages skill |
 | The app's colours: a theme, "sidebar quieter", "less contrast", the accent | `reference/making-a-theme.md`, before you change anything |
 | To be told or reminded later, or something on a schedule ("tell me when #4 passes", "every hour…") | `code-foundry thread subscribe` (`--pr owner/name#4 --until checks-passed`, `--every 1h`, `--at 2h`, `--thread <id> --until attention`, `--note`): the app wakes you, even stopped; never Claude Code's cron or a background `--watch`, which die when the app stops this idle thread |
@@ -38,7 +38,7 @@ pages, tabs, buttons, Settings labels; never skill or command names.
 | Something from an earlier thread | `code-foundry thread search <words>` (`--children include`: threads' threads), then `thread read --id <thread> --after <#N-3>` |
 | Work in parallel, on several branches or PRs, or anything about other threads | the code-foundry-orchestrate skill |
 | To build, debug or publish a plugin | the code-foundry-plugin skill |
-| To find a verb, or what exists here | `reference/commands.md` lists every verb; `code-foundry daemon.capabilities`, then `--group <name>` (build, commands, pages, panel, rendering, skills, plugins, settings, memory, presence; `--json`) reads the running app; `data list`: data as JSON |
+| To find a verb, or what exists here | `reference/commands.md` lists every verb; `code-foundry daemon.capabilities`, then `--group <name>` (build, commands, pages, panel, rendering, skills, plugins, settings, memory, presence) reads this app; `data list`: data as JSON |
 | A first run ("I just installed", "welcome tutorial", no projects yet) | the code-foundry-pages skill's reference/welcome.md |
 | How something works inside the app | the code-foundry-help skill's `reference/reading-the-source.md` |
 

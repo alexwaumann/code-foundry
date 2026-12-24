@@ -65,7 +65,11 @@ func pageOperations() string {
 	var b strings.Builder
 	b.WriteString("| Operation | Arguments |\n|---|---|")
 	for _, op := range pageapi.Operations() {
-		fmt.Fprintf(&b, "\n| `%s` | %s |", op.Name, codeList(pageapi.Names(op.Args())))
+		args := ""
+		if names := pageapi.Names(op.Args()); len(names) > 0 {
+			args = "`" + strings.Join(names, ", ") + "`" // one span for all: the reference has a budget
+		}
+		fmt.Fprintf(&b, "\n| `%s` | %s |", op.Name, args)
 	}
 	return b.String()
 }

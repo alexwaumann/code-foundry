@@ -28,8 +28,8 @@ func TestSpawnChildContext(t *testing.T) {
 		t.Errorf("env = %q, want TMPDIR=%s", spec.Env, dir)
 	}
 	pages := filepath.Join(pagesRoot, s.ID)
-	if !slices.Contains(spec.Env, paths.EnvPages+"="+pages) || !slices.Contains(addDirs(spec.Argv), pages) {
-		t.Errorf("env = %q, argv = %q; want %s=%s and --add-dir for it", spec.Env, spec.Argv, paths.EnvPages, pages)
+	if !slices.Contains(spec.Env, paths.EnvPages+"="+pages) || !slices.Contains(addDirs(spec.Argv), pagesRoot) {
+		t.Errorf("env = %q, argv = %q; want %s=%s and --add-dir for the whole folder of artifacts", spec.Env, spec.Argv, paths.EnvPages, pages)
 	}
 	for _, d := range []string{dir, pages} {
 		if fi, err := os.Stat(d); err != nil || !fi.IsDir() {

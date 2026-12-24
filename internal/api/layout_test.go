@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"testing"
 	"time"
 
@@ -182,6 +183,27 @@ func TestLayoutOpCasesConvert(t *testing.T) {
 
 // The layout source: the whole layout on connect, then a delta per commit, numbered by rev,
 // with the calling window's id.
+// A path that the user clicks in a thread opens through the layout, with no command to tell of it.
+func TestLayoutTellsOfOpenedFiles(t *testing.T) {
+	var got []string
+	h := NewLayout(layouttest.New(bus.New())).WithOpened(func(_ context.Context, threadID, path string) { got = append(got, threadID+" "+path) })
+	open := func(kind, thread string) {
+		t.Helper()
+		op := &v1.LayoutOp{Op: &v1.LayoutOp_OpenSurface{OpenSurface: &v1.OpenSurfaceOp{
+			Tab: &v1.LayoutTab{Kind: kind, ThreadId: thread, Params: map[string]string{"path": "/w/plan.md", "project": "p-1", "worktree": "/w"}},
+		}}}
+		if _, err := h.Apply(t.Context(), connect.NewRequest(&v1.ApplyLayoutRequest{Op: op})); err != nil {
+			t.Fatal(err)
+		}
+	}
+	open("file", "s-1")
+	open("file", "")
+	open("diff", "s-1")
+	if !slices.Equal(got, []string{"s-1 /w/plan.md"}) {
+		t.Errorf("told of %q, want only the file that a thread opened", got)
+	}
+}
+
 func TestLayoutEventSource(t *testing.T) {
 	f, cl, ev := layoutServer(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)

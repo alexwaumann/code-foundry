@@ -16,10 +16,10 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
 )
 
-// view.open.page: view.open.file's ShowView for an .html or .htm file, marked as the
+// page.open: view.open.file's tab for an .html or .htm file, marked as the
 // thread's page (page=1, the title when given), with the page's warnings but the card's
 // height one; nothing is sent when the check fails.
-func TestPanelPage(t *testing.T) {
+func TestPageOpen(t *testing.T) {
 	inThread := command.Context{ActiveThreadID: "s-aaaaaaaaaaa1"}
 	const bridged = `<link rel="stylesheet" href="/cf/v1/theme.css"><script src="/cf/v1/bridge.js"></script>`
 	page := func(path, contents string) *commandtest.Files {
@@ -78,7 +78,7 @@ func TestPanelPage(t *testing.T) {
 				ctx = inThread
 			}
 			reg, emit := panelRegistryWith(t, &commandtest.Thread{Current: richThread()}, panelDeps{windows: windows, files: tt.files})
-			res, err := reg.Invoke(context.Background(), ctx, "view.open.page", tt.args)
+			res, err := reg.Invoke(context.Background(), ctx, "page.open", tt.args)
 			if checkItemErr(t, err, tt.code, tt.argErr) {
 				openedNothing(t, reg, emit)
 				return
@@ -98,7 +98,7 @@ func TestPanelPage(t *testing.T) {
 
 // A thread's pages directory outside home (a CODE_FOUNDRY_HOME beside the user's) is
 // shown with the bridge, as the page store owns it; anything else outside home is not.
-func TestPanelPagePagesRootOutsideHome(t *testing.T) {
+func TestPageOpenInPagesRootOutsideHome(t *testing.T) {
 	root, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -116,21 +116,21 @@ func TestPanelPagePagesRootOutsideHome(t *testing.T) {
 	files := &commandtest.Files{Files: []string{own, loose}, OutsideHome: []string{own, loose}}
 	reg, emit := panelRegistryWith(t, &commandtest.Thread{Current: richThread()}, panelDeps{windows: 1, files: files, pagesRoot: pages})
 	ctx := command.Context{ActiveThreadID: "s-aaaaaaaaaaa1"}
-	res, err := reg.Invoke(context.Background(), ctx, "view.open.page", map[string]string{"path": own})
+	res, err := reg.Invoke(context.Background(), ctx, "page.open", map[string]string{"path": own})
 	if err != nil {
 		t.Fatalf("a page in the pages root: %v", err)
 	}
 	openedTab(t, reg, emit, res, "s-aaaaaaaaaaa1", map[string]string{"path": own, "project": "r1", "base": "/wt", "page": "1"})
-	_, err = reg.Invoke(context.Background(), ctx, "view.open.page", map[string]string{"path": loose})
+	_, err = reg.Invoke(context.Background(), ctx, "page.open", map[string]string{"path": loose})
 	if checkItemErr(t, err, 0, "path"); !strings.Contains(fmt.Sprint(err), "$CODE_FOUNDRY_PAGES") {
 		t.Errorf("outside home: %v; want it to name the pages directory", err)
 	}
 }
 
-// view.open.page needs a thread: the CLI outside one cannot run it.
-func TestPanelPageNeedsAThread(t *testing.T) {
+// page.open needs a thread: the CLI outside one cannot run it.
+func TestPageOpenNeedsAThread(t *testing.T) {
 	reg, emit := panelRegistryWith(t, &commandtest.Thread{Current: richThread()}, panelDeps{windows: 1, files: &commandtest.Files{Files: []string{"/wt/p.html"}}})
-	_, err := reg.Invoke(context.Background(), command.Context{}, "view.open.page", map[string]string{"path": "/wt/p.html"})
+	_, err := reg.Invoke(context.Background(), command.Context{}, "page.open", map[string]string{"path": "/wt/p.html"})
 	if !errors.Is(err, command.ErrUnavailable) {
 		t.Errorf("err = %v, want ErrUnavailable", err)
 	}

@@ -22,6 +22,7 @@ import { ConfirmNeeded, type World } from "./world";
 
 /** The registry's name of a page's argument (internal/store/plugin CommandArg). */
 const commandArg = (name: string) => name.replace(/[A-Z]/g, (c) => "-" + c.toLowerCase());
+const commandArgs = (args: Args): Record<string, string> => Object.fromEntries(Object.entries(args).map(([key, value]) => [commandArg(key), String(value)]));
 
 const isSha = (value: unknown) => typeof value === "string" && isCommitSha(value);
 
@@ -86,13 +87,13 @@ function navigation(world: World, name: string, args: Args): Run {
   };
 }
 
-// A thread's or a terminal's own tab: the app's command of the same name opens it, and a click
-// in the window moves the focus to it. Its JSON is the result (internal/store/plugin ToOwnTab).
-export const ownTabs = new Set(["thread.open", "terminal.open"]);
+// The tab of a thread, a terminal or an artifact: the app's command of the same name opens it, and
+// a click in the window moves the focus to it. Its JSON is the result (internal/store/plugin ToOwnTab).
+export const ownTabs = new Set(["thread.open", "terminal.open", "artifact.open"]);
 
 function ownTab(world: World, name: string, args: Args, by: MessageInitShape<typeof UiContextSchema>): Run {
   return async (_yes, signal) => {
-    const result = await world.invoke(name, create(UiContextSchema, by), { id: String(args.id), focus: String(args.focus !== false) }, false, true, signal);
+    const result = await world.invoke(name, create(UiContextSchema, by), { ...commandArgs(args), focus: String(args.focus !== false) }, false, true, signal);
     return { result: dataJson(name, typeof result === "string" ? {} : JSON.parse(result.resultJson || "{}")) };
   };
 }
@@ -106,7 +107,7 @@ function launch(world: World, name: string, args: Args): Run {
 
 // The command of the action's name does it (internal/store/plugin ByCommand).
 function byCommand(world: World, name: string, args: Args, by: MessageInitShape<typeof UiContextSchema>, said: boolean): Run {
-  const given = Object.fromEntries(Object.entries(args).map(([key, value]) => [commandArg(key), String(value)]));
+  const given = commandArgs(args);
   // InNewTab: a click takes the user to the tab, and no plugin's page types into the shell.
   if (name === "terminal.new") {
     if (args.run !== undefined && by.origin === CallOrigin.PLUGIN) throw pageReadRefused("run of terminal.new is for HTML pages: a plugin's page types nothing into a shell");

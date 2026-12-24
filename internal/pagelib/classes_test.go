@@ -30,7 +30,7 @@ func TestCSSClasses(t *testing.T) {
 }
 
 // The served stylesheet, read: what a page reaches for is there, and what the trial found
-// missing is not (a page then gets view.inline's unknown-class warning).
+// missing is not (a page then gets artifact.attach's unknown-class warning).
 func TestUIClass(t *testing.T) {
 	for _, c := range []string{"flex", "text-body", "text-cf-text-muted", "hover:bg-cf-surface-raised", "bg-cf-error-surface",
 		"size-3.5", "sm:grid-cols-2", "min-h-112", "rounded-md", "group"} {

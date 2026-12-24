@@ -155,7 +155,7 @@ make guide-eval-compare BEFORE=<dir> AFTER=<dir>
 - No app window is open:
   - `view.panel.*` (`t9`, `p4`) prints "no app window is open: nothing was shown", exits 0
     and shows nothing, so a run may follow up with a Read. The verb still counts.
-  - `view.inline` (`t5`, `p6`) puts its card in the thread, but no page is rendered, so a
+  - `artifact.attach` (`t5`, `p6`) puts its card in the thread, but no page is rendered, so a
     broken page goes unnoticed.
   - `theme save` (`t8`) gets no contrast report: the GUI makes it, so the check says nothing
     was checked and a run may compute contrast by hand.

@@ -123,10 +123,11 @@ type Options struct {
 	// (paths.Tmp; childcontext.go): made at every spawn, removed with the thread and,
 	// for threads that are gone, at New. Empty: threads keep the daemon's TMPDIR.
 	TmpRoot string
-	// PagesRoot is the directory each thread's pages directory is made under, one per
-	// thread id (paths.Pages; childcontext.go): made at every spawn and given to claude
-	// as paths.EnvPages and --add-dir, removed with the thread and, for threads that
-	// are gone, at New. Empty: none.
+	// PagesRoot is the artifacts folder (paths.Pages; childcontext.go), with a directory for
+	// each thread, by its id: made at every spawn and given to claude as paths.EnvPages. Every
+	// thread gets the whole folder as --add-dir, since it may link and edit what another made.
+	// The artifact store removes a gone thread's directory, once no artifact is in it. Empty:
+	// none.
 	PagesRoot string
 	// PageStorageRoot holds a directory per thread id with what the thread's pages kept
 	// before v0.26.0 (paths.PageStorage). Removed with the thread; New leaves it alone.
@@ -399,6 +400,8 @@ type Manager struct {
 	spawnExtras atomic.Pointer[SpawnExtrasFunc]
 	// pageRecorder keeps the pages the threads show and write (pageowners.go); nil: none.
 	pageRecorder atomic.Pointer[PageRecorder]
+	// artifacts is the artifact store (attach.go); nil: none.
+	artifacts atomic.Pointer[Artifacts]
 	// createDefaults picks the model and effort of threads some threads create
 	// (residenthooks.go); nil: none.
 	createDefaults atomic.Pointer[CreateDefaultsFunc]
@@ -1237,7 +1240,7 @@ func (m *Manager) claudeCommand(ctx context.Context, s Thread, l launch, g grant
 	// Its own TMPDIR, before the workspace's and the thread's own env, which may set
 	// another (childcontext.go); plugins cannot (a reserved name).
 	env = append(env, m.tmpEnv(s.ID)...)
-	// Where it writes the pages it shows (childcontext.go): an --add-dir below too.
+	// Where it makes new artifacts (childcontext.go); an --add-dir below has them all.
 	pages := m.pagesDir(s.ID)
 	if pages != "" {
 		env = append(env, paths.EnvPages+"="+pages)
@@ -1262,7 +1265,7 @@ func (m *Manager) claudeCommand(ctx context.Context, s Thread, l launch, g grant
 		sa.addDirs = append(sa.addDirs, m.opts.AttachmentsDir)
 	}
 	if pages != "" {
-		sa.addDirs = append(sa.addDirs, pages)
+		sa.addDirs = append(sa.addDirs, m.opts.PagesRoot)
 	}
 	// The workspace's managed dir, then every other member's checkout (checkouts.go).
 	if ws.addDir != "" {
@@ -1444,6 +1447,15 @@ func (m *Manager) removeCascadeTargets(id string, skip map[string]bool) []Thread
 // removed are shown in the sidebar from then on (Thread.InSidebar). A start meanwhile
 // fails it.
 func (m *Manager) removeOne(ctx context.Context, id string) error {
+	if err := m.forgetThread(ctx, id); err != nil {
+		return err
+	}
+	m.artifactsLeft(id)
+	return nil
+}
+
+// forgetThread is removeOne up to what other stores have of the thread.
+func (m *Manager) forgetThread(ctx context.Context, id string) error {
 	if err := m.stopSetup(ctx, id); err != nil {
 		return err
 	}

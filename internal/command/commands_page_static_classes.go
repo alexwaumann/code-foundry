@@ -8,7 +8,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/pagelib"
 )
 
-// The unknown-class check of view.inline's page warnings: /cf/v1/ui.css is a fixed set of
+// The unknown-class check of the static page checks: /cf/v1/ui.css is a fixed set of
 // utilities, not all of Tailwind, so a page that links it and uses a class it lacks
 // (line-through) gets nothing, silently. The set is the stylesheet the daemon serves
 // (pagelib.UIClass), so the check cannot drift from it.

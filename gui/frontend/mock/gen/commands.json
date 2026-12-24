@@ -319,6 +319,156 @@
       "noPalette": true
     },
     {
+      "name": "artifact.attach",
+      "title": "Attach Artifact",
+      "description": "Add a card for a page, a document or images to the thread, and link it.",
+      "category": "Artifacts",
+      "args": [
+        {
+          "name": "path",
+          "type": "ARG_TYPE_PATH",
+          "required": true,
+          "description": "An HTML or Markdown file under home, or images",
+          "positional": true,
+          "repeatable": true
+        },
+        {
+          "name": "title",
+          "type": "ARG_TYPE_STRING",
+          "description": "Default: what the file calls itself"
+        },
+        {
+          "name": "description",
+          "type": "ARG_TYPE_STRING",
+          "description": "Subtitle"
+        },
+        {
+          "name": "icon",
+          "type": "ARG_TYPE_STRING",
+          "description": "activity/chart/dashboard/calendar/checklist/document/table/code/page"
+        },
+        {
+          "name": "artifact",
+          "type": "ARG_TYPE_STRING",
+          "description": "Put these files in the place of this artifact's: images made anew, a file that moved",
+          "id": true
+        },
+        {
+          "name": "again",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Repeat the card"
+        },
+        {
+          "name": "thread",
+          "type": "ARG_TYPE_STRING",
+          "description": "Default: yours (default: the active thread)",
+          "id": true,
+          "contextBound": true
+        }
+      ],
+      "noPalette": true
+    },
+    {
+      "name": "artifact.edit",
+      "title": "Edit Artifact",
+      "description": "Change what an artifact says of itself. What is left out stays; \"\" takes a text away.",
+      "category": "Artifacts",
+      "args": [
+        {
+          "name": "artifact",
+          "type": "ARG_TYPE_STRING",
+          "required": true,
+          "description": "The artifact's id (a-…) (or a unique suffix of 4+ characters)",
+          "positional": true,
+          "id": true
+        },
+        {
+          "name": "title",
+          "type": "ARG_TYPE_STRING",
+          "description": "\"\" for what its file calls itself"
+        },
+        {
+          "name": "description",
+          "type": "ARG_TYPE_STRING",
+          "description": "Subtitle"
+        },
+        {
+          "name": "icon",
+          "type": "ARG_TYPE_STRING",
+          "description": "activity/chart/dashboard/calendar/checklist/document/table/code/page"
+        }
+      ],
+      "noPalette": true
+    },
+    {
+      "name": "artifact.list",
+      "title": "List Artifacts",
+      "description": "The artifacts that threads link, the latest change first. In a thread, its own unless a flag says which; --thread= for all.",
+      "category": "Artifacts",
+      "args": [
+        {
+          "name": "artifact",
+          "type": "ARG_TYPE_STRING",
+          "description": "Only this one",
+          "positional": true,
+          "id": true
+        },
+        {
+          "name": "thread",
+          "type": "ARG_TYPE_STRING",
+          "description": "Only those this thread links",
+          "id": true
+        },
+        {
+          "name": "project",
+          "type": "ARG_TYPE_STRING",
+          "description": "Only those a thread of this project links",
+          "id": true
+        },
+        {
+          "name": "limit",
+          "type": "ARG_TYPE_INT",
+          "description": "At most this many, up to 200",
+          "defaultValue": "50"
+        },
+        {
+          "name": "after",
+          "type": "ARG_TYPE_STRING",
+          "description": "next of the page before"
+        }
+      ],
+      "readOnly": true,
+      "noPalette": true
+    },
+    {
+      "name": "artifact.open",
+      "title": "Open Artifact",
+      "description": "Open an artifact in a tab, or show the tab it has. The thread beside which it opens links it.",
+      "category": "Artifacts",
+      "args": [
+        {
+          "name": "artifact",
+          "type": "ARG_TYPE_STRING",
+          "required": true,
+          "description": "The artifact's id (a-…) (or a unique suffix of 4+ characters)",
+          "positional": true,
+          "id": true
+        },
+        {
+          "name": "focus",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Also take the user's focus to the tab; only when the user asked to be taken there"
+        },
+        {
+          "name": "pane",
+          "type": "ARG_TYPE_STRING",
+          "description": "Open the tab in this pane (the pane's + menu); a linked tab that is already open is focused where it is (or a unique suffix of 4+ characters)",
+          "id": true
+        }
+      ],
+      "noPalette": true
+    },
+    {
       "name": "daemon.status",
       "title": "Daemon Status",
       "description": "Show the daemon's pid, version, uptime, and config home.",
@@ -3008,7 +3158,7 @@
       "noIndex": true
     },
     {
-      "name": "page.trust.set",
+      "name": "page.trust",
       "title": "Change Page Trust",
       "description": "Trust an HTML file to use Code Foundry, or stop trusting it, which ends whatever it is doing at once. Trust belongs to the file's path and lasts through every edit until you stop it. Use the etag from page.get --json. Only for the app or a CLI outside a thread.",
       "category": "Pages",
@@ -3097,6 +3247,45 @@
       ],
       "noPalette": true,
       "internal": true
+    },
+    {
+      "name": "page.open",
+      "title": "Open Page",
+      "description": "Open an HTML page in a tab beside a thread (from a thread: its own; in the app: the selected one), or focus it where it is when the same one is open: the page alone, no card in the conversation, with the thread's /cf/v1/bridge.js.",
+      "category": "Pages",
+      "args": [
+        {
+          "name": "path",
+          "type": "ARG_TYPE_PATH",
+          "required": true,
+          "description": "The .html or .htm file: absolute, ~/…, or relative to the current directory; under the home directory",
+          "positional": true
+        },
+        {
+          "name": "title",
+          "type": "ARG_TYPE_STRING",
+          "description": "The tab's title (default: the file's name), at most 100 characters"
+        },
+        {
+          "name": "thread",
+          "type": "ARG_TYPE_STRING",
+          "description": "Thread the tab belongs to; it opens beside it without taking the user's focus (default: the thread this runs in, $CODE_FOUNDRY_THREAD; in the app: the selected thread) (or a unique suffix of 4+ characters)",
+          "id": true,
+          "contextBound": true
+        },
+        {
+          "name": "focus",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Also take the user's focus to the tab; only when the user asked to be taken there"
+        },
+        {
+          "name": "pane",
+          "type": "ARG_TYPE_STRING",
+          "description": "Open the tab in this pane (the pane's + menu); a linked tab that is already open is focused where it is (or a unique suffix of 4+ characters)",
+          "id": true
+        }
+      ],
+      "noPalette": true
     },
     {
       "name": "page.get",
@@ -6494,6 +6683,36 @@
       "noPalette": true
     },
     {
+      "name": "thread.artifact.link",
+      "title": "Link Artifact to Thread",
+      "description": "Link an artifact to a thread by hand, or take it off. It links itself when the thread attaches, edits or opens it; once taken off, only when the thread edits it or the user gives it to the thread.",
+      "category": "Thread",
+      "args": [
+        {
+          "name": "artifact",
+          "type": "ARG_TYPE_STRING",
+          "required": true,
+          "description": "The artifact's id (a-…) (or a unique suffix of 4+ characters)",
+          "positional": true,
+          "id": true
+        },
+        {
+          "name": "thread",
+          "type": "ARG_TYPE_STRING",
+          "description": "Default: yours (default: the active thread)",
+          "id": true,
+          "contextBound": true
+        },
+        {
+          "name": "linked",
+          "type": "ARG_TYPE_BOOL",
+          "description": "false takes it off; the threads above keep theirs",
+          "defaultValue": "true"
+        }
+      ],
+      "noPalette": true
+    },
+    {
       "name": "thread.pr.link",
       "title": "Link Pull Request to Thread",
       "description": "Link a GitHub pull request to a thread by hand, like Claude's links (never removed).",
@@ -7732,60 +7951,6 @@
       "noIndex": true
     },
     {
-      "name": "view.inline",
-      "title": "Show Page Link",
-      "description": "Add a Page card to the thread.",
-      "category": "Thread",
-      "args": [
-        {
-          "name": "path",
-          "type": "ARG_TYPE_PATH",
-          "required": true,
-          "description": "HTML file under home",
-          "positional": true
-        },
-        {
-          "name": "title",
-          "type": "ARG_TYPE_STRING",
-          "description": "Page card title"
-        },
-        {
-          "name": "description",
-          "type": "ARG_TYPE_STRING",
-          "description": "Subtitle"
-        },
-        {
-          "name": "icon",
-          "type": "ARG_TYPE_STRING",
-          "description": "activity/chart/dashboard/calendar/checklist/document/table/code/page"
-        },
-        {
-          "name": "thumbnail",
-          "type": "ARG_TYPE_STRING",
-          "description": "Base64 PNG, 96 KiB, 1024px max (@<path>: read from that file, -: stdin)",
-          "fileOrStdin": true
-        },
-        {
-          "name": "panel",
-          "type": "ARG_TYPE_BOOL",
-          "description": "Also open beside the thread"
-        },
-        {
-          "name": "again",
-          "type": "ARG_TYPE_BOOL",
-          "description": "Repeat the card"
-        },
-        {
-          "name": "thread",
-          "type": "ARG_TYPE_STRING",
-          "description": "Default: yours (default: the active thread)",
-          "id": true,
-          "contextBound": true
-        }
-      ],
-      "noPalette": true
-    },
-    {
       "name": "view.visual",
       "title": "Show Reply Visual",
       "description": "Append an immutable HTML visual to a reply. See daemon.capabilities --group rendering.",
@@ -8723,45 +8888,6 @@
           "name": "note",
           "type": "ARG_TYPE_STRING",
           "description": "With --edit: what to put where, shown as one plain paragraph in the band, quoted as yours; at most 500 characters"
-        },
-        {
-          "name": "thread",
-          "type": "ARG_TYPE_STRING",
-          "description": "Thread the tab belongs to; it opens beside it without taking the user's focus (default: the thread this runs in, $CODE_FOUNDRY_THREAD; in the app: the selected thread) (or a unique suffix of 4+ characters)",
-          "id": true,
-          "contextBound": true
-        },
-        {
-          "name": "focus",
-          "type": "ARG_TYPE_BOOL",
-          "description": "Also take the user's focus to the tab; only when the user asked to be taken there"
-        },
-        {
-          "name": "pane",
-          "type": "ARG_TYPE_STRING",
-          "description": "Open the tab in this pane (the pane's + menu); a linked tab that is already open is focused where it is (or a unique suffix of 4+ characters)",
-          "id": true
-        }
-      ],
-      "noPalette": true
-    },
-    {
-      "name": "view.open.page",
-      "title": "Open HTML Page Tab",
-      "description": "Open an HTML page in a File tab beside a thread (from a thread: its own; in the app: the selected one), or focus it where it is when the same one is open: the page alone, no link in the conversation, run with the thread's /cf/v1/bridge.js as view.inline --panel's is.",
-      "category": "View",
-      "args": [
-        {
-          "name": "path",
-          "type": "ARG_TYPE_PATH",
-          "required": true,
-          "description": "The .html or .htm file: absolute, ~/…, or relative to the current directory; under the home directory",
-          "positional": true
-        },
-        {
-          "name": "title",
-          "type": "ARG_TYPE_STRING",
-          "description": "The tab's title (default: the file's name), at most 100 characters"
         },
         {
           "name": "thread",

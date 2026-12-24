@@ -10,7 +10,7 @@ import (
 
 // Pages' owners: the daemon keeps which thread owns each HTML page file, so the GUI gives a
 // page its thread's bridge without the thread's log. This store says when a thread shows a
-// page (ShowHTML: view.inline) or its Claude writes or edits one (a Write, Edit or
+// page (AttachArtifact: artifact.attach) or its Claude writes or edits one (a Write, Edit or
 // MultiEdit call that succeeded, the thread's own or a subagent's); the page store
 // (internal/store/page) keeps it, latest wins. A page written any other way (a Bash
 // redirect, a script) is not seen here: it is owned once it is shown.
@@ -91,16 +91,32 @@ func createdPage(t *ToolCall, result []byte) string {
 	return path
 }
 
-// writtenPage is the HTML file a finished tool call wrote, "" for any other call: a
-// Write, Edit or MultiEdit of an absolute .html or .htm path.
-func writtenPage(t *ToolCall) string {
+// writtenFile is the file a finished tool call wrote, "" for any other call: a Write, Edit or
+// MultiEdit of an absolute path.
+func writtenFile(t *ToolCall) string {
 	if t == nil || t.IsError || t.Status != ToolDone {
 		return ""
 	}
-	return pageToolPath(t.Name, []byte(t.InputJSON))
+	return editToolPath(t.Name, []byte(t.InputJSON))
 }
 
-func pageToolPath(name string, input []byte) string {
+// writtenPage is writtenFile for an HTML file, "" for any other.
+func writtenPage(t *ToolCall) string {
+	if path := writtenFile(t); isPage(path) {
+		return path
+	}
+	return ""
+}
+
+func isPage(path string) bool {
+	switch strings.ToLower(filepath.Ext(path)) {
+	case ".html", ".htm":
+		return true
+	}
+	return false
+}
+
+func editToolPath(name string, input []byte) string {
 	switch name {
 	case "Write", "Edit", "MultiEdit":
 	default:
@@ -112,9 +128,5 @@ func pageToolPath(name string, input []byte) string {
 	if json.Unmarshal(input, &in) != nil || !filepath.IsAbs(in.FilePath) {
 		return ""
 	}
-	switch strings.ToLower(filepath.Ext(in.FilePath)) {
-	case ".html", ".htm":
-		return filepath.Clean(in.FilePath)
-	}
-	return ""
+	return filepath.Clean(in.FilePath)
 }

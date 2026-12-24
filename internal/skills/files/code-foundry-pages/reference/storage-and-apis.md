@@ -69,9 +69,10 @@ draw it at once ("as of 10:42"), then refetch and replace it; on a failure keep 
 
 **How long it lives**: with the file, by its path. Editing the file in place keeps it. A moved
 or renamed file starts empty (the old storage waits 30 days for a file at that path). Archiving
-the thread keeps its pages and their storage; removing the thread deletes its pages folder and
-those pages' storage (a page elsewhere keeps its own). The user gets back to a page from its Page link
-in this conversation or its tab; a thread can open it again with `view.open.page <path>`.
+the thread keeps its pages and their storage. Removing it deletes its pages folder and those pages'
+storage, unless another thread links one of them: then the folder stays until the last does not
+(a page elsewhere keeps its own). The user gets back to a page from its Page link
+in this conversation or its tab; a thread can open it again with `page.open <path>`.
 
 ```html
 <button id="b"></button>

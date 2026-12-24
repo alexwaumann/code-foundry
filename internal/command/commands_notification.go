@@ -14,6 +14,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	"github.com/alexwaumann/code-foundry/internal/listpage"
 	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 	"github.com/alexwaumann/code-foundry/internal/store/notification"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
@@ -357,7 +358,7 @@ func storeNotifications(s notification.Store, closed int, after string, all bool
 	snap, shut := s.Closed()
 	ns := snap.Notifications
 	if closed > 0 || all {
-		page, _, err := notification.ClosedPage(shut, func(n notification.Notification) (time.Time, string) { return n.UpdatedAt, n.ID },
+		page, _, err := listpage.After(shut, func(n notification.Notification) (time.Time, string) { return n.UpdatedAt, n.ID },
 			after, cmp.Or(closed, len(shut)))
 		if err != nil {
 			return nil, err

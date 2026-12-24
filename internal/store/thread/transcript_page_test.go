@@ -16,6 +16,9 @@ func TestPageOf(t *testing.T) {
 		{ID: "sub-2", Kind: KindToolCall, ParentToolUseID: "agent"},
 		{ID: "4", Kind: KindAssistantText},
 	}
+	kinds := func(want ...ItemKind) func(Item) bool {
+		return func(it Item) bool { return slices.Contains(want, it.Kind) }
+	}
 	for _, tt := range []struct {
 		name           string
 		q              TranscriptQuery
@@ -32,8 +35,8 @@ func TestPageOf(t *testing.T) {
 		{"after one, to the end", TranscriptQuery{Limit: 2, After: "2"}, []string{"3", "4"}, true, false},
 		{"after the last", TranscriptQuery{Limit: 2, After: "4"}, nil, true, false},
 		{"a subagent's", TranscriptQuery{Agent: "agent"}, []string{"sub-1", "sub-2"}, false, false},
-		{"of a kind", TranscriptQuery{Limit: 1, Kinds: []ItemKind{KindAssistantText}}, []string{"4"}, true, false},
-		{"of two kinds", TranscriptQuery{Kinds: []ItemKind{KindUserMessage, KindToolCall}}, []string{"1", "3"}, false, false},
+		{"of a kind", TranscriptQuery{Limit: 1, Want: kinds(KindAssistantText)}, []string{"4"}, true, false},
+		{"of two kinds", TranscriptQuery{Want: kinds(KindUserMessage, KindToolCall)}, []string{"1", "3"}, false, false},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			p, err := PageOf(items, tt.q)
@@ -51,7 +54,7 @@ func TestPageOf(t *testing.T) {
 	}
 	for _, q := range []TranscriptQuery{{Before: "gone"}, {After: "gone"}} {
 		if _, err := PageOf(items, q); !errors.Is(err, ErrItemGone) {
-			t.Errorf("%+v: %v", q, err)
+			t.Errorf("before %q, after %q: %v", q.Before, q.After, err)
 		}
 	}
 }

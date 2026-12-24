@@ -10,7 +10,7 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
-	pagestore "github.com/alexwaumann/code-foundry/internal/store/page"
+	"github.com/alexwaumann/code-foundry/internal/store/artifact"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
@@ -139,9 +139,8 @@ const (
 // "" without a target (Run says what is missing). When one of them has worktrees Code
 // Foundry made (madeWorktree), it says the daemon removes the clean ones. It names the hidden
 // child threads below the removed ones, which go too (removedAlong), and how many of them are
-// still working, and the pages in all their pages directories (under pagesRoot), which go with
-// what is saved in them.
-func removeConfirm(ctx context.Context, b ThreadBackend, pagesRoot string, a Args) string {
+// still working, and the pages, documents and images that are deleted (deletedWith, nil for none).
+func removeConfirm(ctx context.Context, b ThreadBackend, deletedWith func([]string) []string, a Args) string {
 	ids, err := targetThreads(a)
 	if err != nil || len(ids) == 0 {
 		return ""
@@ -174,8 +173,10 @@ func removeConfirm(ctx context.Context, b ThreadBackend, pagesRoot string, a Arg
 		}
 	}
 	along, working := removedAlong(ctx, b, ids)
-	if clause := removedPagesText(pagesRoot, slices.Concat(ids, along)); clause != "" {
-		ask += " " + clause
+	if deletedWith != nil {
+		if clause := deletedFilesText(deletedWith(slices.Concat(ids, along))); clause != "" {
+			ask += " " + clause
+		}
 	}
 	if clause := removedAlongText(len(along), working); clause != "" {
 		ask += " " + clause
@@ -183,23 +184,38 @@ func removeConfirm(ctx context.Context, b ThreadBackend, pagesRoot string, a Arg
 	return ask
 }
 
-// removedPagesText is the clause thread.remove adds for the pages in the pages directories of
-// the threads it removes (ids), by file name; "" when there are none. A page anywhere else
-// stays, with what is saved in it.
-func removedPagesText(pagesRoot string, ids []string) string {
-	var names []string
-	for _, id := range ids {
-		for _, p := range pagestore.ThreadPages(pagesRoot, id) {
-			names = append(names, filepath.Base(p))
-		}
-	}
-	switch len(names) {
-	case 0:
+// deletedFilesText names files that go with removed threads, and that what a page saved goes too.
+func deletedFilesText(files []string) string {
+	if len(files) == 0 {
 		return ""
-	case 1:
-		return "The page " + names[0] + " is deleted too, with anything saved in it."
 	}
-	return fmt.Sprintf("%d pages are deleted too, with anything saved in them: %s.", len(names), listSome(names))
+	names, pages, what := make([]string, len(files)), false, ""
+	for i, f := range files {
+		names[i] = filepath.Base(f)
+		kind := "image"
+		switch k, _ := artifact.KindOf([]string{f}); k {
+		case artifact.Page:
+			kind, pages = "page", true
+		case artifact.Document:
+			kind = "document"
+		}
+		if i > 0 && kind != what {
+			kind = "file"
+		}
+		what = kind
+	}
+	if len(names) == 1 {
+		text := "The " + what + " " + names[0] + " is deleted too"
+		if pages {
+			text += ", with anything saved in it"
+		}
+		return text + "."
+	}
+	text := fmt.Sprintf("%d %ss are deleted too", len(names), what)
+	if pages {
+		text += ", with anything saved in them"
+	}
+	return text + ": " + listSome(names) + "."
 }
 
 // madeWorktree reports whether s is a worktree-mode thread (created_worktree on a

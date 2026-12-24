@@ -193,6 +193,7 @@ func madeOf(s *Setup) []madeWorktree {
 // that went with it, with a Removed so clients drop what they showed. No tombstone: as far
 // as anyone is told, the thread was never made.
 func (m *Manager) discardCreate(id string) {
+	defer m.artifactsLeft(id)
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	rec, ok := m.recs[id]

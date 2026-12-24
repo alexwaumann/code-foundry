@@ -10,7 +10,7 @@ import (
 
 func pageTrustCommand(b PageBackend, path ArgSpec) Command {
 	return Command{
-		Name: "page.trust.set", Title: "Change Page Trust", Category: pageCategory,
+		Name: "page.trust", Title: "Change Page Trust", Category: pageCategory,
 		Description: "Trust an HTML file to use Code Foundry, or stop trusting it, which ends whatever it is doing at once. Trust belongs to the file's path and lasts through every edit until you stop it. Use the etag from page.get --json. Only for the app or a CLI outside a thread.",
 		NoPalette:   true, NoKeybinding: true, NoIndex: true, JSON: reflect.TypeFor[PageView](),
 		Args: []ArgSpec{

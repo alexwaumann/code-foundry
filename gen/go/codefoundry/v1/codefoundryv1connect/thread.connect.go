@@ -173,8 +173,6 @@ const (
 	// ThreadServiceBuiltinSlashCommandsProcedure is the fully-qualified name of the ThreadService's
 	// BuiltinSlashCommands RPC.
 	ThreadServiceBuiltinSlashCommandsProcedure = "/codefoundry.v1.ThreadService/BuiltinSlashCommands"
-	// ThreadServiceShowHtmlProcedure is the fully-qualified name of the ThreadService's ShowHtml RPC.
-	ThreadServiceShowHtmlProcedure = "/codefoundry.v1.ThreadService/ShowHtml"
 	// ThreadServiceShowThemeProcedure is the fully-qualified name of the ThreadService's ShowTheme RPC.
 	ThreadServiceShowThemeProcedure = "/codefoundry.v1.ThreadService/ShowTheme"
 	// ThreadServiceAddNoteProcedure is the fully-qualified name of the ThreadService's AddNote RPC.
@@ -504,16 +502,13 @@ type ThreadServiceClient interface {
 	// they could not be read. Skills and project commands are not in it
 	// (FilesystemService.ListSkills).
 	BuiltinSlashCommands(context.Context, *connect.Request[v1.BuiltinSlashCommandsRequest]) (*connect.Response[v1.BuiltinSlashCommandsResponse], error)
-	// ShowHtml appends a reply visual or a Page link at the current thread position.
-	// Files are checked under home or the Pages root. Markup never grants file access.
-	ShowHtml(context.Context, *connect.Request[v1.ShowThreadHtmlRequest]) (*connect.Response[v1.ShowThreadHtmlResponse], error)
 	// ShowTheme puts a theme card in a thread's conversation: a `theme` item at the thread's
-	// current position, as ShowHtml places a page. code-foundry theme save adds one when it
+	// current position, as artifact.attach places a card. code-foundry theme save adds one when it
 	// runs from the thread. The theme must be a valid theme file (InvalidArgument
 	// otherwise); nothing is written to the themes directory.
 	ShowTheme(context.Context, *connect.Request[v1.ShowThreadThemeRequest]) (*connect.Response[v1.ShowThreadThemeResponse], error)
 	// AddNote puts a note in a thread's conversation: a `note` item (a line the daemon
-	// adds, not Claude's) at the thread's current position, as ShowHtml places a page. It
+	// adds, not Claude's) at the thread's current position, as artifact.attach places a card. It
 	// starts no turn and does not unarchive the thread. INVALID_ARGUMENT for empty text.
 	AddNote(context.Context, *connect.Request[v1.AddThreadNoteRequest]) (*connect.Response[v1.AddThreadNoteResponse], error)
 }
@@ -871,12 +866,6 @@ func NewThreadServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(threadServiceMethods.ByName("BuiltinSlashCommands")),
 			connect.WithClientOptions(opts...),
 		),
-		showHtml: connect.NewClient[v1.ShowThreadHtmlRequest, v1.ShowThreadHtmlResponse](
-			httpClient,
-			baseURL+ThreadServiceShowHtmlProcedure,
-			connect.WithSchema(threadServiceMethods.ByName("ShowHtml")),
-			connect.WithClientOptions(opts...),
-		),
 		showTheme: connect.NewClient[v1.ShowThreadThemeRequest, v1.ShowThreadThemeResponse](
 			httpClient,
 			baseURL+ThreadServiceShowThemeProcedure,
@@ -951,7 +940,6 @@ type threadServiceClient struct {
 	mcpReconnect         *connect.Client[v1.McpReconnectRequest, v1.McpReconnectResponse]
 	slashCommands        *connect.Client[v1.SlashCommandsRequest, v1.SlashCommandsResponse]
 	builtinSlashCommands *connect.Client[v1.BuiltinSlashCommandsRequest, v1.BuiltinSlashCommandsResponse]
-	showHtml             *connect.Client[v1.ShowThreadHtmlRequest, v1.ShowThreadHtmlResponse]
 	showTheme            *connect.Client[v1.ShowThreadThemeRequest, v1.ShowThreadThemeResponse]
 	addNote              *connect.Client[v1.AddThreadNoteRequest, v1.AddThreadNoteResponse]
 }
@@ -1239,11 +1227,6 @@ func (c *threadServiceClient) SlashCommands(ctx context.Context, req *connect.Re
 // BuiltinSlashCommands calls codefoundry.v1.ThreadService.BuiltinSlashCommands.
 func (c *threadServiceClient) BuiltinSlashCommands(ctx context.Context, req *connect.Request[v1.BuiltinSlashCommandsRequest]) (*connect.Response[v1.BuiltinSlashCommandsResponse], error) {
 	return c.builtinSlashCommands.CallUnary(ctx, req)
-}
-
-// ShowHtml calls codefoundry.v1.ThreadService.ShowHtml.
-func (c *threadServiceClient) ShowHtml(ctx context.Context, req *connect.Request[v1.ShowThreadHtmlRequest]) (*connect.Response[v1.ShowThreadHtmlResponse], error) {
-	return c.showHtml.CallUnary(ctx, req)
 }
 
 // ShowTheme calls codefoundry.v1.ThreadService.ShowTheme.
@@ -1579,16 +1562,13 @@ type ThreadServiceHandler interface {
 	// they could not be read. Skills and project commands are not in it
 	// (FilesystemService.ListSkills).
 	BuiltinSlashCommands(context.Context, *connect.Request[v1.BuiltinSlashCommandsRequest]) (*connect.Response[v1.BuiltinSlashCommandsResponse], error)
-	// ShowHtml appends a reply visual or a Page link at the current thread position.
-	// Files are checked under home or the Pages root. Markup never grants file access.
-	ShowHtml(context.Context, *connect.Request[v1.ShowThreadHtmlRequest]) (*connect.Response[v1.ShowThreadHtmlResponse], error)
 	// ShowTheme puts a theme card in a thread's conversation: a `theme` item at the thread's
-	// current position, as ShowHtml places a page. code-foundry theme save adds one when it
+	// current position, as artifact.attach places a card. code-foundry theme save adds one when it
 	// runs from the thread. The theme must be a valid theme file (InvalidArgument
 	// otherwise); nothing is written to the themes directory.
 	ShowTheme(context.Context, *connect.Request[v1.ShowThreadThemeRequest]) (*connect.Response[v1.ShowThreadThemeResponse], error)
 	// AddNote puts a note in a thread's conversation: a `note` item (a line the daemon
-	// adds, not Claude's) at the thread's current position, as ShowHtml places a page. It
+	// adds, not Claude's) at the thread's current position, as artifact.attach places a card. It
 	// starts no turn and does not unarchive the thread. INVALID_ARGUMENT for empty text.
 	AddNote(context.Context, *connect.Request[v1.AddThreadNoteRequest]) (*connect.Response[v1.AddThreadNoteResponse], error)
 }
@@ -1942,12 +1922,6 @@ func NewThreadServiceHandler(svc ThreadServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(threadServiceMethods.ByName("BuiltinSlashCommands")),
 		connect.WithHandlerOptions(opts...),
 	)
-	threadServiceShowHtmlHandler := connect.NewUnaryHandler(
-		ThreadServiceShowHtmlProcedure,
-		svc.ShowHtml,
-		connect.WithSchema(threadServiceMethods.ByName("ShowHtml")),
-		connect.WithHandlerOptions(opts...),
-	)
 	threadServiceShowThemeHandler := connect.NewUnaryHandler(
 		ThreadServiceShowThemeProcedure,
 		svc.ShowTheme,
@@ -2076,8 +2050,6 @@ func NewThreadServiceHandler(svc ThreadServiceHandler, opts ...connect.HandlerOp
 			threadServiceSlashCommandsHandler.ServeHTTP(w, r)
 		case ThreadServiceBuiltinSlashCommandsProcedure:
 			threadServiceBuiltinSlashCommandsHandler.ServeHTTP(w, r)
-		case ThreadServiceShowHtmlProcedure:
-			threadServiceShowHtmlHandler.ServeHTTP(w, r)
 		case ThreadServiceShowThemeProcedure:
 			threadServiceShowThemeHandler.ServeHTTP(w, r)
 		case ThreadServiceAddNoteProcedure:
@@ -2317,10 +2289,6 @@ func (UnimplementedThreadServiceHandler) SlashCommands(context.Context, *connect
 
 func (UnimplementedThreadServiceHandler) BuiltinSlashCommands(context.Context, *connect.Request[v1.BuiltinSlashCommandsRequest]) (*connect.Response[v1.BuiltinSlashCommandsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ThreadService.BuiltinSlashCommands is not implemented"))
-}
-
-func (UnimplementedThreadServiceHandler) ShowHtml(context.Context, *connect.Request[v1.ShowThreadHtmlRequest]) (*connect.Response[v1.ShowThreadHtmlResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ThreadService.ShowHtml is not implemented"))
 }
 
 func (UnimplementedThreadServiceHandler) ShowTheme(context.Context, *connect.Request[v1.ShowThreadThemeRequest]) (*connect.Response[v1.ShowThreadThemeResponse], error) {

@@ -18,7 +18,7 @@ func TestNoKeybindingCommands(t *testing.T) {
 	f := newFixture(t)
 	want := []string{
 		"action.last", "action.list", "action.runs", "action.stop", "action.wait",
-		"app.version", "composer.stage", "daemon.capabilities", "daemon.status", "daemon.version", "data.list", "data.read", "data.watch",
+		"app.version", "artifact.attach", "artifact.edit", "artifact.list", "artifact.open", "composer.stage", "daemon.capabilities", "daemon.status", "daemon.version", "data.list", "data.read", "data.watch",
 		"dictation.hold", "dictation.start", "dictation.status", "dictation.stop", "dictation.vocabulary.edit", "dictation.vocabulary.remove",
 		"ember.status", "ember.board", "ember.archive.list", "ember.archive.read", "ember.reset.apply", "ember.reset.prepare",
 		"ember.followup.act", "ember.followup.decide", "ember.followup.list", "ember.followup.propose",
@@ -26,7 +26,7 @@ func TestNoKeybindingCommands(t *testing.T) {
 		"ember.recall", "ember.remember", "ember.request.add", "ember.request.link", "ember.request.list", "ember.request.messages", "ember.request.get", "ember.reseed", "ember.enable", "ember.disable", "ember.task.add", "ember.task.update", "ember.task.done", "ember.task.revise", "ember.task.versions", "ember.task.start", "ember.task.cancel", "ember.task.list", "ember.task.get",
 		"file.export", "memory.get", "memory.add", "memory.remove", "memory.clear",
 		"notification.act", "notification.clear", "notification.dismiss", "notification.list", "notification.post", "notification.seen", "notification.snooze", "notification.withdraw",
-		"page.check", "page.get", "page.trust.set", "page.update.dismiss",
+		"page.check", "page.get", "page.open", "page.trust", "page.update.dismiss",
 		"plugin.act", "plugin.browse", "plugin.environment", "plugin.list", "plugin.logs", "plugin.menu", "plugin.copy", "plugin.new", "plugin.open", "plugin.reload", "plugin.secrets.list", "plugin.skills.disable", "plugin.skills.enable", "plugin.surface", "plugin.wakes",
 		"pr.checks", "project.list",
 		"search.agent", "search.clear", "search.find", "search.forget", "search.get", "search.open-hit", "search.promote", "search.recent", "search.report", "search.seen", "search.stop",
@@ -36,7 +36,7 @@ func TestNoKeybindingCommands(t *testing.T) {
 		"thread.agent.open", "thread.agents", "thread.ask", "thread.pass-up", "thread.checkouts", "thread.commands", "thread.focus", "thread.get", "thread.info", "thread.list", "thread.look", "thread.mcp", "thread.message.cancel", "thread.message.resend", "thread.move.open", "thread.new-like", "thread.prompts", "thread.search", "thread.read", "thread.report", "thread.reports", "thread.reseed", "thread.respond", "thread.setup.cancel", "thread.setup.discard", "thread.setup.retry", "thread.shell.stop", "thread.snooze.events", "thread.stop-waiting", "thread.unsnooze",
 		"thread.subscribe", "thread.subscriptions", "thread.unsubscribe", "thread.wait",
 		"ui.focus.project", "ui.notify", "ui.palette.open", "ui.presence",
-		"thread.usage", "view.inline", "view.visual", "view.open.diff", "view.open.file", "view.open.gallery", "view.open.page", "view.open.pr", "view.open.url",
+		"thread.usage", "view.visual", "view.open.diff", "view.open.file", "view.open.gallery", "view.open.pr", "view.open.url",
 		"workspace.list", "editor.list",
 		"layout.get", "layout.threads-open-as.preview", "pane.focus", "pane.move", "pane.resize", "space.list", "space.move", "space.rename", "space.switch", "tab.closes-with-thread", "tab.focus", "tab.keep", "tab.list", "tab.move", "thread.open", "thread.space.move",
 		"composer.draft.clear", "composer.draft.discard", "composer.draft.label", "composer.draft.open", "composer.draft.start",

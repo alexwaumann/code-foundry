@@ -48,6 +48,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/proxyfetch"
 	"github.com/alexwaumann/code-foundry/internal/shot"
 	"github.com/alexwaumann/code-foundry/internal/skills"
+	"github.com/alexwaumann/code-foundry/internal/store/artifact"
 	"github.com/alexwaumann/code-foundry/internal/store/gh"
 	"github.com/alexwaumann/code-foundry/internal/store/page"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
@@ -246,7 +247,7 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 	// Terminals answer color queries from the theme; dark until the GUI publishes one.
 	st.terminal.SetColors(ctx, terminalColors(theme.DefaultFrame(theme.SchemeDark)))
 	// Who owns each page, the user's answers for pages no thread owns and every page's
-	// storage, carried over once from the threads' own. The preview's floor is theirs too:
+	// storage. The preview's floor is theirs too:
 	// a file the preview refuses never gets an owner or an answer.
 	pages, err := page.New(ctx, page.Options{
 		Services:    pageFetch,
@@ -282,6 +283,13 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 	// so a last host/invoke still has a registry and stores behind it.
 	pluginEmitter := command.BusEmitter{Bus: events, CountWindows: clients.Windows}
 	pageFiles := preview.PageFiles(st.home, p, tempRoots)
+	artifacts, err := openArtifacts(ctx, log, p, st, pageFiles, pages, events)
+	if err != nil {
+		return err
+	}
+	openedByUser := func(ctx context.Context, threadID, path string) {
+		artifacts.Opened(ctx, threadID, path, artifact.ByUser)
+	}
 	pageLinks := preview.NewPageLinks(pageFiles, "http://"+tcpLn.Addr().String(), log.With("component", "page-files"))
 	healthAPI := api.NewHealth(started, opts.Version, skills.WelcomePath(p.Pages()))
 	notificationAPI, skillAPI := api.NewNotification(st.notification), api.NewSkill(st.skills)
@@ -291,7 +299,7 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 		settings: settingsAPI, update: updateAPI, notification: notificationAPI, skill: skillAPI, health: healthAPI, themes: st.themes, reports: themeReports,
 		plugins:      func() pageop.Plugins { return pluginReads },
 		capabilities: func() command.Capabilities { return command.CapabilitiesOf(commands, shipped) },
-	}, ownData{ember: st.ember, memory: st.memory, search: st.search, dictation: st.dictation, workspaces: st.workspace, actions: st.action, terminals: st.terminal, operations: st.operations})
+	}, ownData{ember: st.ember, memory: st.memory, search: st.search, dictation: st.dictation, artifacts: artifacts, workspaces: st.workspace, actions: st.action, terminals: st.terminal, operations: st.operations})
 	if err != nil {
 		return fmt.Errorf("plugins: %w", err)
 	}
@@ -301,7 +309,7 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 		Dir:      p.Plugins(), DataDir: p.PluginData(), LogDir: p.PluginLogs(), Children: children,
 		DB: st.db, Commands: settingsCommandHost{Registry: commands, settings: st.settings}, Bus: events, Log: log.With("component", "plugins"),
 		Home: st.home, HostVersion: opts.Version.Version,
-		Providers: pageReads, FileRefused: pageFiles.Refused, Facts: facts, Emitter: pluginEmitter, Tabs: pluginTabs{layout: st.layout},
+		Providers: pageReads, FileRefused: pageFiles.Refused, Facts: facts, Emitter: pluginEmitter, Tabs: pluginTabs{layout: st.layout, opened: openedByUser},
 		Companions: &pluginCompanions{emitter: pluginEmitter, layout: st.layout, terminals: st.terminal, threads: st.thread.Snapshot},
 		// Wake sources: the thread store keeps the subscriptions (plugin_wakes.go).
 		Wakes: pluginWakeSink{threads: st.thread},
@@ -417,6 +425,8 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 		ShippedSkills:      shipped,
 		Layout:             st.layout,
 		Pages:              pages,
+		Artifacts:          artifacts,
+		Attach:             threadAPI,
 		PageCheck:          pageAPI,
 		PagesRoot:          p.Pages(),
 		TakesSelfContained: pages.TakesSelfContained,
@@ -445,7 +455,6 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 	defer startSkills(ctx, log.With("store", "skill"), events, st.update, st.skills)()
 	defer startSkillSetupExits(ctx, log.With("store", "skill"), st.terminal, st.skills)()
 	defer startPluginContexts(ctx, events, plugins)()
-	defer startPageThreadCleanup(ctx, events, pages)()
 	defer startPluginEnvWatch(ctx, events, st.thread)()
 	defer startPluginChecks(ctx, events, plugins)()
 	defer startPluginTerminalExits(ctx, log.With("component", "plugins"), st.terminal, plugins)()
@@ -489,7 +498,7 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 		searchAPI.Route(),
 		filesystemAPI.Route(),
 		pageAPI.Route(),
-		api.NewLayout(st.layout).Route(),
+		api.NewLayout(st.layout).WithOpened(openedByUser).Route(),
 		eventsAPI.Route(),
 	}
 	mux := http.NewServeMux()

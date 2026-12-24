@@ -54,7 +54,7 @@ type PageChecker interface {
 	CheckPage(context.Context, CheckPageParams) (*CheckPageResult, error)
 }
 
-// PageCheckVerb is the check's verb, which view.inline's and view.open.page's results name
+// PageCheckVerb is the check's verb, which artifact.attach's and page.open's results name
 // as the next step.
 const PageCheckVerb = "page.check"
 
@@ -66,7 +66,7 @@ const (
 	pageCheckSettleMax = 10 * time.Second
 )
 
-// NextCheckLine is the line view.inline and view.open.page end with: their static checks
+// NextCheckLine is the line artifact.attach and page.open end with: their static checks
 // ran, with how many warnings, and the check that runs the page comes next (K in the pages
 // trial: a bare "shown" told the author nothing).
 func NextCheckLine(path string, warnings int) string {

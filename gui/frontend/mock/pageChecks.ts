@@ -1,7 +1,7 @@
 /**
- * view.inline's static page checks, as the daemon runs them on the page it showed
- * (internal/command commands_view_inline.go pageChecks and pageListChecks, with
- * commands_view_inline_arbitrary.go, _classes.go, _actions.go and _scan.go): what a page the model wrote
+ * artifact.attach's static page checks, as the daemon runs them on the page it showed
+ * (internal/command commands_page_static.go pageChecks and pageListChecks, with
+ * commands_page_static_arbitrary.go, _classes.go, _actions.go and _scan.go): what a page the model wrote
  * misses or gets wrong, said back at once. The class set is read from the /cf/v1/ui.css the
  * daemon serves (internal/pagelib/dist), as pagelib.UIClass reads it.
  */
@@ -80,8 +80,9 @@ const WARN_UNKNOWN_ACTION =
   "page calls actions in a way that always fails: %s. The code-foundry-pages skill's reference/verbs.md has " +
   "what goes through cf.invoke and what through cf.run, with their arguments";
 /** WarnShownBefore, with the earlier card's item id for %s. */
-export const WARN_SHOWN_BEFORE =
-  "this page was already shown in this thread (%s), and both links open the current file; after an edit, do not run view.inline for the same file";
+export const WARN_SHOWN_BEFORE = "this thread attached it before (%s), and both cards open it as it is now: an edit needs no other card";
+/** WarnNotLinked. */
+export const WARN_NOT_LINKED = "this thread does not link it, because somebody took it off: only an edit, or the user, links it again";
 
 const bridgeCall = /\bcf\.(run|read|watch|invoke|fetch|on|ready|storage|thread)\b/;
 const scriptCall = /\bcf\.(run|on|ready|storage|thread)\b/;
@@ -509,7 +510,7 @@ const pageChecks: [string, (p: Page) => boolean][] = [
   [WARN_POLLING, (p) => pollsCfRun(p.text)],
   [WARN_CONFIRM, (p) => confirmCall.test(p.text)],
   [WARN_RESERVED_ARG, (p) => reservedArg.test(p.text)],
-  // commands_view_inline_arbitrary.go's init appends it.
+  // commands_page_static_arbitrary.go's init appends it.
   [WARN_ARBITRARY_CLASS, (p) => !p.self && !names(p.text, TAILWIND) && firstArbitraryClass(p.text) !== ""],
 ];
 
@@ -560,7 +561,7 @@ export function pageWarnings(text: string): string[] {
   return out;
 }
 
-/** command.NextCheckLine: the line view.inline and view.open.page end with, their static checks' count and page.check next. */
+/** command.NextCheckLine: the line artifact.attach and page.open end with, their static checks' count and page.check next. */
 export function nextCheckLine(path: string, warnings: number): string {
   const w = warnings === 0 ? "no warnings" : warnings === 1 ? "1 warning" : `${String(warnings)} warnings`;
   return `static checks: ${w}; next: code-foundry page.check ${path} to see what it does when it runs`;

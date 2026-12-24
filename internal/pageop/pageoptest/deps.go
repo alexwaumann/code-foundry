@@ -13,6 +13,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/pageop"
 	"github.com/alexwaumann/code-foundry/internal/preview"
 	"github.com/alexwaumann/code-foundry/internal/store/action/actiontest"
+	"github.com/alexwaumann/code-foundry/internal/store/artifact"
 	"github.com/alexwaumann/code-foundry/internal/store/desktop/desktoptest"
 	"github.com/alexwaumann/code-foundry/internal/store/dictation"
 	"github.com/alexwaumann/code-foundry/internal/store/ember"
@@ -43,6 +44,7 @@ func Deps() pageop.Deps {
 		ThreadPullRequest:    func(context.Context, string) (string, int, bool) { return "", 0, false },
 		Checkout:             func(string) (string, string, string) { return "", "", "" },
 		CheckEdit:            func(_ context.Context, _, path string) (string, error) { return path, nil },
+		Artifacts:            noArtifacts{},
 		Finder:               noFinder{}, Ember: &ember.Store{}, Memory: &memory.Store{}, Searches: &search.Store{}, Dictation: &dictation.Store{},
 		Desktop: desktoptest.New(journal), Operations: journal,
 		Actions: actiontest.New(b), Terminals: terminaltest.New(b),
@@ -105,6 +107,10 @@ func (noPullRequests) PullRequestDetail(context.Context, string, int) (*v1.PullR
 func (noPullRequests) PullRequestChecks(ctx context.Context, repoSlug string, number int) (*command.GetPullRequestResult, error) {
 	return nil, errors.New("no pull request")
 }
+
+type noArtifacts struct{}
+
+func (noArtifacts) Snapshot() *artifact.Snapshot { return &artifact.Snapshot{} }
 
 type noFinder struct{}
 

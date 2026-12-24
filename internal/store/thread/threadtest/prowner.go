@@ -26,7 +26,7 @@ func (f *Fake) PullRequestOwner(_ context.Context, id string, slugs []string, nu
 	}), nil
 }
 
-// AddNote records "AddNote <id> <text>" and appends a note item, as ShowHTML appends
+// AddNote records "AddNote <id> <text>" and appends a note item, as AttachArtifact appends
 // its card.
 func (f *Fake) AddNote(_ context.Context, id, text string) (thread.Item, error) {
 	f.mu.Lock()

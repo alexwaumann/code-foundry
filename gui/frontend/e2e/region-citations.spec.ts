@@ -99,7 +99,7 @@ for (const theme of ["dark", "light"] as const) {
 
 test("Cite an area picks a Page card without opening it, supports Escape and removes the reference", async ({ page }) => {
   const path = "/Users/dev/src/code-foundry/docs/hello.html";
-  expect((await invokeAs("s-r1", "view.inline", { path, title: "Release checklist", icon: "checklist" })).ok).toBe(true);
+  expect((await invokeAs("s-r1", "artifact.attach", { path, title: "Release checklist", icon: "checklist" })).ok).toBe(true);
   const card = page.getByTestId("thread-html-row");
   const chip = page.getByTestId("composer-prompt").locator("[data-cite]");
   const tool = page.getByTestId("cite-area");

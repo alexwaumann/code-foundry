@@ -170,10 +170,12 @@ func (p Paths) Tmp() string { return filepath.Join(p.home, "tmp") }
 // id>, each run's TMPDIR, removed with its history entry.
 func (p Paths) Search() string { return filepath.Join(p.home, "search") }
 
-// Pages holds one directory per thread, named by its id: where that thread writes the
-// HTML pages it shows (view.inline), given to its claude as EnvPages and --add-dir
-// (internal/store/thread childcontext.go). Removed with the thread. The preview route
-// may serve it (internal/preview floor.go), unlike the rest of the config home.
+// Pages is the artifacts folder: one directory per thread, named by its id, where that thread
+// makes new pages, documents and images (EnvPages). Every thread may write in all of it
+// (--add-dir, internal/store/thread childcontext.go), since the artifact it links can be one that
+// another made. A directory goes with its thread unless an artifact in it stays
+// (internal/store/artifact folders.go). The preview route may serve it (internal/preview
+// floor.go), unlike the rest of the config home.
 func (p Paths) Pages() string { return filepath.Join(p.home, "pages") }
 
 // PageStorage holds one directory per thread, named by its id, with what that thread's

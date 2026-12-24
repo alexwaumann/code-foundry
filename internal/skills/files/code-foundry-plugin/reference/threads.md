@@ -65,6 +65,17 @@ What a thread waits for is a `target` with its `kind`: `thread` has `threadId`, 
 `every`. A subscription, a thread's `snoozeEvent` and "thread.snooze.events" all have it. The command
 `thread.snooze` takes one as text: `until-pr` as `owner/name#123`, `until-plugin` as `plugin/event`.
 
+## Artifacts
+
+What a thread made for the user to keep: a page (HTML), a document (Markdown) or images.
+"artifact.list" has them, the latest change first: `{ thread }` or `{ project }` for theirs,
+`{ artifact }` for one by its id. `kind`, `title`, `description` and `icon` say what it is, `files`
+where it is, and `threads` who links it. An artifact belongs to no thread: it links itself to each
+that attaches, edits or opens it.
+
+"artifact.open" opens one in a tab, "artifact.edit" changes its title, description or icon, and
+"thread.artifact.link" links it to a thread, or with `linked: false` takes it off.
+
 ## What waits for an answer
 
 "thread.pending" has them in `items`, the oldest first. `kind` is `permission`, `question` or `plan`.
@@ -91,7 +102,7 @@ const older = await cfView.read("thread.transcript", { id, limit: 30, before: la
   the conversation was started over, fails with `changed`: start again without it. `etag` is
   another one whenever the page is.
 - Every `kind` has its text in `text` and the rest in one object: `message`, `tool`, `request`,
-  `turn`, `compaction`, `note`, `html` or `theme`. A later app may have kinds that you do not
+  `turn`, `compaction`, `note`, `artifact`, `visual` or `theme`. A later app may have kinds that you do not
   know. Skip them.
 - Texts over 32 KiB, and a tool's input and output over 4 KiB, are cut. `truncated` is then set, and
   "thread.item" has all of it, for when the user opens it.

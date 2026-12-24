@@ -28,8 +28,7 @@ func Write(w io.Writer, cmds []*v1.Command, self string) {
 	p("# code-foundry: a guide for agents")
 	p("")
 	p("code-foundry runs Claude Code threads (conversations like this one) in git worktrees, from a daemon on this Mac;")
-	p("a GUI shows them to the user. The `code-foundry` CLI drives the daemon: create threads, wait for them, read")
-	p("what they did, be woken when they finish, run project actions.")
+	p("a GUI shows them to the user, and this CLI drives both.")
 	p("")
 	if self != "" {
 		p("- You are thread `%s` (`$%s`).", self, paths.EnvThread)
@@ -66,7 +65,6 @@ func Write(w io.Writer, cmds []*v1.Command, self string) {
 	p("")
 	p("- `code-foundry help <command>` (or `<command> --help`): its flags.")
 	writeTopicLine(w, Topics(cmds))
-	p("- `code-foundry commands`: all commands and which are available here.")
 	p("- `code-foundry plugin list`: plugins; their commands are `plugin <name> <command>`.")
 	p("- `code-foundry events --json [--source thread-list] [--since <seq> --since-epoch <epoch>]`: the daemon's events")
 	p("  as JSON lines, resumable; for many threads.")

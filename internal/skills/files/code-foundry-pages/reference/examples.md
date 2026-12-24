@@ -3,7 +3,7 @@
 {{cf.provenance}}
 
 For the code-foundry-pages skill: complete pages to start from. Each is one file in
-`$CODE_FOUNDRY_PAGES`, shown with `code-foundry view.inline <path>`. Check every verb's args
+`$CODE_FOUNDRY_PAGES`, shown with `code-foundry artifact.attach <path>`. Check every verb's args
 with `code-foundry help <verb>` and its JSON with `--json` before you change them. A list
 with actions, a dashboard or a board is React with `@cf/ui` (the first, and `react.md`);
 plain HTML is for something small (the others).

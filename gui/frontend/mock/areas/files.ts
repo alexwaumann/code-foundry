@@ -2,20 +2,19 @@
  * Files, previews, media, pages and the page bridge: FilesystemService, PageService,
  * ProjectService's compare RPCs, and the file and page verbs, as the daemon serves them
  * (internal/api filesystem*.go, page*.go, project_compare.go; internal/command
- * commands_file_export.go, commands_page*.go, commands_view_inline.go,
- * commands_view_file_*.go, commands_view_projects.go).
+ * commands_file_export.go, commands_page*.go, commands_view_file_*.go,
+ * commands_view_projects.go).
  *
  * This area's commands and RPCs, laid over what mock/world.ts and mock/server.ts serve
  * (mock/areas/index.ts). The disk is mock/files.ts (world.files), the page store
  * mock/pages.ts (world.pages).
  */
 import { create } from "@bufbuild/protobuf";
-import { Code, ConnectError, type HandlerContext } from "@connectrpc/connect";
+import { Code, ConnectError } from "@connectrpc/connect";
 import { CallOrigin, type UiContext } from "../../src/gen/codefoundry/v1/command_pb";
 import type { FilesystemService } from "../../src/gen/codefoundry/v1/filesystem_pb";
 import { PageAccessSchema, PageOwnerSource, type PageAccess, type PageService } from "../../src/gen/codefoundry/v1/page_pb";
 import type { ProjectService } from "../../src/gen/codefoundry/v1/project_pb";
-import { ThreadService, type ShowThreadHtmlResponse } from "../../src/gen/codefoundry/v1/thread_pb";
 import { artifactActionHandlers } from "../artifactActions";
 import { artifactResource, holdArtifact } from "../artifactResources";
 import { verb, type CommandEntry } from "../command";
@@ -26,11 +25,9 @@ import type { MockFiles } from "../files";
 import { suggestIncludeIgnored } from "../includeIgnored";
 import { blankArg, byteSize, byUser, callSignal, confirmedIn, givenArg, goQuote, callerUnnamed } from "../invoke";
 import { probe } from "../pageFiles";
-import { formatPageCheck, nextCheckLine, pageCheckFailed, pageWarnings, WARN_SHOWN_BEFORE, type CheckedPage } from "../pageChecks";
+import { formatPageCheck, pageCheckFailed, type CheckedPage } from "../pageChecks";
 import type { World } from "../world";
 import type { AreaCommands, AreaService } from "./area";
-import { areaService } from "./index";
-import { readCheck, showTab } from "./layout";
 
 /** The mock's disk (mock/files.ts), which mock/server.ts hands the world. */
 function disk(world: World): MockFiles {
@@ -59,7 +56,7 @@ function access(world: World, path: string): Access {
   return { path: p.path, artifactId: p.artifactId, documentId: p.documentId, artifactSdk: p.artifactSdk, directPreview: p.directPreview, updateDismissed: p.updateDismissed, trusted: p.trusted, trustedByUser: p.trustedByUser, trustRevision: p.trustRevision, trustHistory: p.trustHistory, ownerThread: p.ownerThread, owners: p.owners.map((o) => ({ threadId: o.threadId, source: o.source })), credentials: world.pages.credentials(path) };
 }
 
-/** PageView: page.get's and page.trust.set's JSON. */
+/** PageView: page.get's and page.trust's JSON. */
 function pageView(a: Access) {
   return {
     path: a.path,
@@ -137,7 +134,7 @@ const failed = (err: ConnectError) => new CommandError("unavailable", err.rawMes
 
 function pageCommands(world: World): CommandEntry[] {
   return [
-    verb("page.trust.set", { run: (ctx, args) => {
+    verb("page.trust", { run: (ctx, args) => {
       if (!byUser(ctx)) {
         throw new ConnectError("only the user can change page trust", Code.PermissionDenied);
       }
@@ -173,77 +170,6 @@ function pageCommands(world: World): CommandEntry[] {
       },
     }),
   ];
-}
-
-// ---- view.inline (commands_view_inline.go) ----
-
-/** pageReadMax: how much of a page pageWarnings reads. */
-const PAGE_READ_MAX = 256n << 10n;
-
-/** ThreadService.ShowHtml as the server and the areas serve it (the conversation's). */
-async function showHtml(world: World, req: { threadId: string; path: string; title: string; icon?: string; description?: string; thumbnail?: string; markup?: string; again: boolean; panel: boolean }): Promise<Partial<ShowThreadHtmlResponse>> {
-  const impl = areaService(ThreadService, world, {}).showHtml;
-  if (!impl) throw new CommandError("unavailable", "ShowHtml is not served");
-  return (await impl(req as Parameters<typeof impl>[0], {} as HandlerContext)) as Partial<ShowThreadHtmlResponse>;
-}
-
-function inlineCommand(world: World): CommandEntry {
-  return verb("view.inline", {
-    // The CLI outside a thread too, so it reaches "needs a thread" (and works there with --thread).
-    when: (c) => !c?.activeView || Boolean(c.activeThreadId),
-    run: async (ctx, a) => {
-      const id = a.thread ?? "";
-      if (!id) throw new CommandError("invalid", "needs a thread to show it in (--thread, or run it inside a thread)");
-      const t = world.thread(id);
-      const name = t.name || id;
-      const path = a.path ?? "";
-      const again = a.again === "true";
-      const panel = a.panel === "true";
-      world.pages.refuseSelfContained(t.worktreePath, path);
-      const res = await showHtml(world, { threadId: id, path, title: a.title ?? "", icon: a.icon ?? "", description: a.description ?? "", thumbnail: a.thumbnail ?? "", again, panel });
-      const html = res.item?.payload.case === "html" ? res.item.payload.value : undefined;
-      const out: { thread: string; item: string; path: string; panel?: Record<string, unknown>; reused?: boolean; warnings?: string[] } = {
-        thread: id,
-        item: res.item?.id ?? "",
-        path: html?.path || path,
-        ...(res.reused ? { reused: true } : {}),
-      };
-      // pageWarnings: the page as Files reads it; nothing when it cannot be read.
-      let warnings: string[] = [];
-      try {
-        const r = disk(world).readFile(html?.baseDir ?? "", path, PAGE_READ_MAX);
-        if (!r.notFound && !r.isDir) warnings = pageWarnings(new TextDecoder().decode(r.contents));
-      } catch {
-        warnings = [];
-      }
-      // What is said of the showing is no check of the file.
-      const checks = warnings.length;
-      if (res.earlierItemId && !again) warnings.push(WARN_SHOWN_BEFORE.replace("%s", res.earlierItemId));
-      let msg = `shown ${out.path} in thread ${name}`;
-      if (out.reused) {
-        msg = `updated the page already shown in thread ${name} (${out.path}): its link opens the latest file and no new link was added; run view.inline only for a new file`;
-      }
-      if (panel) {
-        // view.open.file's tab beside the thread (showItem with fileCheck).
-        let placed: ReturnType<typeof showTab>;
-        try {
-          placed = showTab(world, ctx, a, id, "file", (t) => readCheck(world, ctx, t, a).params);
-        } catch (err) {
-          if (err instanceof ConnectError) throw new ConnectError(`shown inline, but not in a tab: ${err.rawMessage}`, err.code);
-          throw err;
-        }
-        const p = JSON.parse(placed.resultJson) as { windows: number; tabId?: string };
-        out.panel = p;
-        msg = out.reused ? `opened ${out.path} in tab ${p.tabId ?? ""} beside thread ${name}; the thread already has a link to it` : `${msg} and in tab ${p.tabId ?? ""} beside it`;
-        if (p.windows === 0) msg += "; no app window is open";
-      }
-      if (warnings.length > 0) out.warnings = warnings;
-      // InlineResult's field order.
-      const json = { threadId: out.thread, itemId: out.item, path: out.path, ...(out.panel ? { panel: out.panel } : {}), ...(out.reused ? { reused: true } : {}), warnings: out.warnings ?? [] };
-      msg += `\n${nextCheckLine(path, checks)}`;
-      return { message: msg, resultJson: JSON.stringify(json), warnings };
-    },
-  });
 }
 
 // ---- file.export (commands_file_export.go) ----
@@ -391,18 +317,6 @@ export const commands: AreaCommands = (world) => [
   }),
   exportCommand(world),
   ...pageCommands(world),
-  inlineCommand(world),
-  verb("view.visual", {
-    when: (c) => !c?.activeView || Boolean(c.activeThreadId),
-    run: async (_ctx, a) => {
-      const thread = a.thread ?? "";
-      if (!thread || !a.html?.trim()) throw new CommandError("invalid", "needs a thread and HTML");
-      world.thread(thread);
-      const res = await showHtml(world, { threadId: thread, path: "", title: a.title ?? "", markup: a.html, again: false, panel: false });
-      const item = res.item?.id ?? "";
-      return { message: `shown visual ${item} in thread ${thread}`, resultJson: JSON.stringify({ threadId: thread, itemId: item }) };
-    },
-  }),
 ];
 
 // ---- RPCs ----

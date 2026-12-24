@@ -8,7 +8,7 @@ import "codefoundry/v1/plugin.proto";
 // PageService answers for the HTML pages the GUI shows in frames: which threads own a page
 // file, whether the page is trusted, and the cf.storage and cf.fetch of a trusted one. A
 // trusted page has the whole page API, an untrusted one none of it, whichever thread owns
-// it. Only the user changes the trust (page.trust.set, CommandService.Invoke); a page a
+// it. Only the user changes the trust (page.trust, CommandService.Invoke); a page a
 // thread's agent creates starts out trusted.
 //
 // A page is named by its file's path (absolute, or "~/"-prefixed); the daemon resolves
@@ -62,7 +62,7 @@ service PageService {
 // How a thread came to own a page.
 enum PageOwnerSource {
   PAGE_OWNER_SOURCE_UNSPECIFIED = 0;
-  // The thread showed it (view.inline, view.open.page), the last it did with the page.
+  // The thread showed it (artifact.attach, page.open), the last it did with the page.
   PAGE_OWNER_SOURCE_SHOWN = 1;
   // The thread's Claude wrote or edited it (Write, Edit, MultiEdit), the last it did
   // with the page.
@@ -113,7 +113,7 @@ message PageAccess {
   // The preview server can deliver this ordinary trusted page directly
   // after rechecking document_id. v0.29.0 does not send it.
   bool direct_preview = 12;
-  // What page.trust.set needs to change the trust: it names the decision the
+  // What page.trust needs to change the trust: it names the decision the
   // user saw, not the file's content. Empty when the page cannot be trusted.
   string trust_revision = 14;
   // "restore" when trusting the page again brings back its saved keys.

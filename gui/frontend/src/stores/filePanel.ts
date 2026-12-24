@@ -14,7 +14,7 @@ import { HOME, useUiStore } from "./ui";
 /**
  * Opens (or activates) a file's tab in a panel ("current": the window's selection) and
  * shows the panel; an open tab of the same file moves to the new line. A tab that is its
- * thread's page (view.open.page) stays one when the file opens again another way (a
+ * thread's page (page.open) stays one when the file opens again another way (a
  * path chip), so its bridge keeps working, and a thread's open request to edit it stays
  * until it is saved or dismissed; a new request replaces it. `behind` leaves the tab's group
  * showing what it shows; `focus: false` (a thread's call) leaves the user's focus where it is.

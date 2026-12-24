@@ -80,7 +80,8 @@ func checkArgs(op Operation) error {
 
 // checkArg allows a plain value, and at the top a list of strings or an object of plain
 // values. An object that may be left out is a pointer, so that the provider can tell, and
-// so is an optional number or bool whose zero means something else than none.
+// so is an optional number, bool or text whose zero means something else than none ("" takes
+// an artifact's description away).
 func checkArg(f Field, top bool) error {
 	if f.Name == "" {
 		return fmt.Errorf("an argument of the type %s has no name", f.Type)
@@ -89,7 +90,7 @@ func checkArg(f Field, top bool) error {
 		return fmt.Errorf("%s: only a text that is an argument itself has a max", f.Name)
 	}
 	t := f.Type
-	if t.Kind() == reflect.Pointer && f.Optional && t.Elem().Kind() != reflect.String {
+	if t.Kind() == reflect.Pointer && f.Optional {
 		t = t.Elem()
 	} else if t.Kind() == reflect.Struct && f.Optional {
 		return fmt.Errorf("%s: an object that may be left out is a pointer", f.Name)
@@ -335,8 +336,8 @@ func TestTags(t *testing.T) {
 	}
 }
 
-// TestOptionalNumbers: an argument is a pointer where zero and nothing differ.
-func TestOptionalNumbers(t *testing.T) {
+// TestOptionalValues: an argument is a pointer where zero and nothing differ.
+func TestOptionalValues(t *testing.T) {
 	for typ, ok := range map[reflect.Type]bool{
 		reflect.TypeFor[struct {
 			B *bool `json:"b,omitempty"`
@@ -349,7 +350,7 @@ func TestOptionalNumbers(t *testing.T) {
 		}](): false,
 		reflect.TypeFor[struct {
 			S *string `json:"s,omitempty"`
-		}](): false,
+		}](): true,
 	} {
 		if err := checkArgs(Operation{args: typ}); (err == nil) != ok {
 			t.Errorf("%s: %v", typ, err)

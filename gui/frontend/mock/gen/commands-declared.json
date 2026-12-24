@@ -117,6 +117,59 @@
     "app.version": {
       "noKeybinding": true
     },
+    "artifact.attach": {
+      "noKeybinding": true,
+      "computed": [
+        "when"
+      ],
+      "args": {
+        "artifact": {
+          "id": "artifact"
+        },
+        "path": {
+          "required": true
+        },
+        "thread": {
+          "context": "thread",
+          "id": "thread"
+        }
+      }
+    },
+    "artifact.edit": {
+      "noKeybinding": true,
+      "args": {
+        "artifact": {
+          "required": true,
+          "id": "artifact"
+        }
+      }
+    },
+    "artifact.list": {
+      "noKeybinding": true,
+      "args": {
+        "artifact": {
+          "id": "artifact"
+        },
+        "project": {
+          "id": "project"
+        },
+        "thread": {
+          "id": "thread"
+        }
+      }
+    },
+    "artifact.open": {
+      "noKeybinding": true,
+      "args": {
+        "artifact": {
+          "required": true,
+          "id": "artifact"
+        },
+        "pane": {
+          "id": "pane"
+        }
+      }
+    },
     "composer.draft.clear": {
       "noKeybinding": true,
       "internal": "window",
@@ -817,7 +870,25 @@
         }
       }
     },
-    "page.trust.set": {
+    "page.open": {
+      "noKeybinding": true,
+      "computed": [
+        "when"
+      ],
+      "args": {
+        "pane": {
+          "id": "pane"
+        },
+        "path": {
+          "required": true
+        },
+        "thread": {
+          "context": "thread",
+          "id": "thread"
+        }
+      }
+    },
+    "page.trust": {
       "noKeybinding": true,
       "args": {
         "action": {
@@ -2343,6 +2414,21 @@
         }
       }
     },
+    "thread.artifact.link": {
+      "computed": [
+        "when"
+      ],
+      "args": {
+        "artifact": {
+          "required": true,
+          "id": "artifact"
+        },
+        "thread": {
+          "context": "thread",
+          "id": "thread"
+        }
+      }
+    },
     "thread.ask": {
       "noKeybinding": true,
       "computed": [
@@ -3289,21 +3375,6 @@
     "view.back": {},
     "view.forward": {},
     "view.help": {},
-    "view.inline": {
-      "noKeybinding": true,
-      "computed": [
-        "when"
-      ],
-      "args": {
-        "path": {
-          "required": true
-        },
-        "thread": {
-          "context": "thread",
-          "id": "thread"
-        }
-      }
-    },
     "view.open.diff": {
       "noKeybinding": true,
       "computed": [
@@ -3365,24 +3436,6 @@
       "args": {
         "pane": {
           "id": "pane"
-        },
-        "thread": {
-          "context": "thread",
-          "id": "thread"
-        }
-      }
-    },
-    "view.open.page": {
-      "noKeybinding": true,
-      "computed": [
-        "when"
-      ],
-      "args": {
-        "pane": {
-          "id": "pane"
-        },
-        "path": {
-          "required": true
         },
         "thread": {
           "context": "thread",
@@ -3557,6 +3610,10 @@
     }
   },
   "idKinds": {
+    "artifact": {
+      "prefix": "a-",
+      "noun": "artifact"
+    },
     "draft": {
       "prefix": "d-",
       "noun": "draft"

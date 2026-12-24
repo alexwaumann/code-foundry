@@ -66,8 +66,10 @@ type ViewDeps struct {
 	Projects ProjectLister
 	// PullRequests backs view.open.pr's check (internal/api's Gh).
 	PullRequests PullRequestChecksBackend
-	// Inline backs view.inline (ThreadService.ShowHtml; commands_view_inline.go).
-	Inline HTMLShower
+	// Attach backs artifact.attach and view.visual, Artifacts these, artifact.open and page.open
+	// (artifacts.go). Nil: they fail with Unimplemented.
+	Attach    ArtifactAttacher
+	Artifacts ArtifactBackend
 	// Settings lists the settings pages view.settings --page takes (SettingsService.GetSchema).
 	// Nil: only the GUI's own pages (SettingsGUIPages).
 	Settings SettingsSchemaReader
@@ -78,14 +80,14 @@ type ViewDeps struct {
 	// view.projects open their tabs in it, and view.thread-diff moves between a thread and
 	// its diff (commands_view_open.go). Nil: those verbs refuse (there is nowhere to open a tab).
 	Layout layoutstore.Store
-	// PageShown records a thread as the owner of a page view.open.page showed;
-	// view.inline's ShowHtml records its own. Nil: not recorded.
+	// PageShown records a thread as the owner of a page that page.open or artifact.open showed;
+	// artifact.attach's AttachArtifact records its own. Nil: not recorded.
 	PageShown func(ctx context.Context, threadID, path string)
 	// TakesSelfContained says whether the page at an absolute path may be a self-contained one: one
 	// from before new ones were refused. An error is a path that is no page. Nil: every page may.
 	TakesSelfContained func(ctx context.Context, path string) (bool, error)
 	// PagesRoot is the directory the threads' pages directories are in (paths.Pages):
-	// view.open.page takes a page there even when it is outside home (a CODE_FOUNDRY_HOME
+	// page.open takes a page there even when it is outside home (a CODE_FOUNDRY_HOME
 	// beside the user's, as the page store does). Empty: home only.
 	PagesRoot string
 }
@@ -147,9 +149,9 @@ func (d ViewDeps) refusePage(uctx Context, a Args) error {
 //   - the item verbs (commands_view_items.go): view.open.file, view.open.diff and
 //     view.open.pr, each a tab of the layout (commands_view_open.go) (view.open.mcp lives
 //     with its domain);
-//   - view.inline (commands_view_inline.go), which shows an HTML page in a thread's
-//     conversation (category Thread), and view.open.page (commands_view_panel_page.go),
-//     which shows one in a tab only, and view.open.gallery
+//   - artifact.attach (commands_artifact_attach.go), which adds an artifact's card to a
+//     thread's conversation, artifact.open (commands_artifact_open.go) and page.open
+//     (commands_page_open.go), which show one in a tab, and view.open.gallery
 //     (commands_view_panel_gallery.go), which shows a set of images there;
 //   - view.thread-diff (commands_view_open.go), the key between a thread and its diff;
 //   - composer.history (commands_view_composer.go), the Previous prompts picker, and
@@ -176,8 +178,11 @@ func RegisterView(r *Registry, d ViewDeps) error {
 	if d.PullRequests == nil {
 		d.PullRequests = noPullRequests{}
 	}
-	if d.Inline == nil {
-		d.Inline = codefoundryv1connect.UnimplementedThreadServiceHandler{}
+	if d.Attach == nil {
+		d.Attach = noArtifacts{}
+	}
+	if d.Artifacts == nil {
+		d.Artifacts = noArtifacts{}
 	}
 	page := func(name string) func(context.Context, Context, Args) (Result, error) {
 		return func(_ context.Context, uctx Context, a Args) (Result, error) { return d.showPage(uctx, a, name) }
@@ -264,7 +269,7 @@ func RegisterView(r *Registry, d ViewDeps) error {
 			Run: show(ViewThreadNext),
 		},
 	}
-	cmds = append(append(cmds, d.itemCommands()...), d.panelPageCommand(), d.panelGalleryCommand())
-	cmds = append(cmds, d.threadDiffCommand(), d.inlineCommand(), d.visualCommand(), d.composerHistoryCommand(), d.composerStageCommand(), d.threadInfoCommand(), d.needsNextCommand(), d.finishedNextCommand(), d.paneFullscreenCommand(), d.fileFindCommand(), d.fileFindTextCommand(), d.fileSaveCommand(), d.searchOpenCommand(), d.threadGotoCommand(), d.prGotoCommand())
+	cmds = append(append(cmds, d.itemCommands()...), d.pageOpenCommand(), d.artifactOpenCommand(), d.panelGalleryCommand())
+	cmds = append(cmds, d.threadDiffCommand(), d.attachCommand(), d.visualCommand(), d.composerHistoryCommand(), d.composerStageCommand(), d.threadInfoCommand(), d.needsNextCommand(), d.finishedNextCommand(), d.paneFullscreenCommand(), d.fileFindCommand(), d.fileFindTextCommand(), d.fileSaveCommand(), d.searchOpenCommand(), d.threadGotoCommand(), d.prGotoCommand())
 	return r.RegisterAll(append(append(append(cmds, d.threadFindCommands()...), d.terminalFindCommands()...), append(d.fileSearchCommands(), d.pageFindCommands()...)...)...)
 }

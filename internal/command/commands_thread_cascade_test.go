@@ -3,8 +3,6 @@ package command_test
 import (
 	"context"
 	"errors"
-	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -153,53 +151,58 @@ func TestThreadRemoveHiddenChildren(t *testing.T) {
 	}
 }
 
-// TestThreadRemovePages: thread.remove names the pages in the pages directories of the threads
-// it removes, the hidden children's too, since they go with what the user saved in them; a
-// thread without pages says nothing of them.
-func TestThreadRemovePages(t *testing.T) {
-	root := t.TempDir()
-	for _, f := range []string{"s5/notes.html", "s6/sub/todo.HTM", "s6/board.html", "s6/data.json", "k1/report.html", "s8/data.json"} {
-		p := filepath.Join(root, f)
-		if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(p, []byte("x"), 0o600); err != nil {
-			t.Fatal(err)
-		}
-	}
+// thread.remove names the files that go with the threads it removes, the hidden children's too, and
+// says of pages that what the user saved in them goes as well.
+func TestThreadRemoveDeletesFiles(t *testing.T) {
 	plain := func(id string) string {
 		return "Remove thread " + id + "? Claude stops if it runs; the thread is deleted with its conversation and terminals."
 	}
+	kid := map[string][]*v1.Thread{"s7": {{Id: "k1", CreatedBy: "s7"}}}
 	tests := []struct {
-		name    string
-		args    map[string]string
-		cascade map[string][]*v1.Thread
-		wantAsk string
+		name     string
+		args     map[string]string
+		cascade  map[string][]*v1.Thread
+		files    []string
+		wantAsk  string
+		wantGone string
 	}{
-		{name: "one page", args: map[string]string{"id": "s5"},
-			wantAsk: plain("s5") + " The page notes.html is deleted too, with anything saved in it."},
-		{name: "several, other files aside", args: map[string]string{"id": "s6"},
-			wantAsk: plain("s6") + " 2 pages are deleted too, with anything saved in them: board.html, todo.HTM."},
-		{name: "no pages directory", args: map[string]string{"id": "s7"}, wantAsk: plain("s7")},
-		{name: "no page in it", args: map[string]string{"id": "s8"}, wantAsk: plain("s8")},
-		{name: "a hidden child's", args: map[string]string{"id": "s7"}, cascade: map[string][]*v1.Thread{"s7": {{Id: "k1", CreatedBy: "s7"}}},
+		{name: "none", args: map[string]string{"id": "s7"}, wantAsk: plain("s7"), wantGone: "s7"},
+		{name: "one page", args: map[string]string{"id": "s5"}, files: []string{"/p/notes.html"},
+			wantAsk: plain("s5") + " The page notes.html is deleted too, with anything saved in it.", wantGone: "s5"},
+		{name: "one document", args: map[string]string{"id": "s5"}, files: []string{"/p/plan.md"},
+			wantAsk: plain("s5") + " The document plan.md is deleted too.", wantGone: "s5"},
+		{name: "several pages", args: map[string]string{"id": "s5"}, files: []string{"/p/board.html", "/p/sub/todo.HTM"},
+			wantAsk: plain("s5") + " 2 pages are deleted too, with anything saved in them: board.html, todo.HTM.", wantGone: "s5"},
+		{name: "several images", args: map[string]string{"id": "s5"}, files: []string{"/p/a.png", "/p/b.png"},
+			wantAsk: plain("s5") + " 2 images are deleted too: a.png, b.png.", wantGone: "s5"},
+		{name: "of several kinds", args: map[string]string{"id": "s5"}, files: []string{"/p/a.md", "/p/b.md", "/p/c.html", "/p/d.md"},
+			wantAsk: plain("s5") + " 4 files are deleted too, with anything saved in them: a.md, b.md, c.html, d.md.", wantGone: "s5"},
+		{name: "a hidden child's", args: map[string]string{"id": "s7"}, cascade: kid, files: []string{"/p/report.html"},
 			wantAsk: plain("s7") + " The page report.html is deleted too, with anything saved in it." +
-				" 1 hidden child thread below it is removed too. To keep its work, fork it first (Fork Thread)."},
-		{name: "several threads", args: map[string]string{"ids": "s5,s6,s7"},
-			wantAsk: "Remove 3 threads? Claude stops in each that runs; they are deleted with their conversations and terminals: s5, s6, s7." +
-				" 3 pages are deleted too, with anything saved in them: notes.html, board.html, todo.HTM."},
+				" 1 hidden child thread below it is removed too. To keep its work, fork it first (Fork Thread).", wantGone: "s7 k1"},
+		{name: "several threads", args: map[string]string{"ids": "s5,s6"}, files: []string{"/p/a.html"},
+			wantAsk: "Remove 2 threads? Claude stops in each that runs; they are deleted with their conversations and terminals: s5, s6." +
+				" The page a.html is deleted too, with anything saved in it.", wantGone: "s5 s6"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			reg := command.NewRegistry()
 			b := &commandtest.Thread{Cascade: tt.cascade}
-			if err := command.RegisterThreadLifecycle(reg, b, &commandtest.Emitter{Delivered: 1, OpenWindows: 1}, command.WithPagesRoot(root)); err != nil {
+			gone := ""
+			deletedWith := func(threads []string) []string {
+				gone = strings.Join(threads, " ")
+				return tt.files
+			}
+			if err := command.RegisterThreadLifecycle(reg, b, &commandtest.Emitter{Delivered: 1, OpenWindows: 1}, command.WithDeletedFiles(deletedWith)); err != nil {
 				t.Fatal(err)
 			}
 			_, err := reg.Invoke(context.Background(), command.Context{}, "thread.remove", tt.args)
 			var ce *command.ConfirmError
 			if !errors.As(err, &ce) || ce.Message != tt.wantAsk {
 				t.Fatalf("err = %v,\nwant the confirmation %q", err, tt.wantAsk)
+			}
+			if gone != tt.wantGone {
+				t.Errorf("asked for the files of %q, want %q", gone, tt.wantGone)
 			}
 		})
 	}

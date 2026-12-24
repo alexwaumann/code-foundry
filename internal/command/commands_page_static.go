@@ -1,56 +1,23 @@
 package command
 
 import (
-	"cmp"
 	"context"
 	"fmt"
 	"path/filepath"
-	"reflect"
 	"regexp"
 	"strings"
 
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
-	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/bridge"
 	"github.com/alexwaumann/code-foundry/internal/pagelib"
 	pagestore "github.com/alexwaumann/code-foundry/internal/store/page"
 	"github.com/alexwaumann/code-foundry/internal/theme"
 )
 
-// view.inline adds a link to a file-backed Page. Only opening the link or a
-// separate tab (--panel) loads the document. See view.visual for reply HTML.
-
-// HTMLShower appends an html item to a thread (ThreadService.ShowHtml).
-type HTMLShower interface {
-	ShowHtml(context.Context, *connect.Request[v1.ShowThreadHtmlRequest]) (*connect.Response[v1.ShowThreadHtmlResponse], error)
-}
-
-var _ HTMLShower = codefoundryv1connect.ThreadServiceHandler(nil)
-
-// InlineResult is view.inline's JSON result.
-type InlineResult struct {
-	Thread string `json:"threadId"`
-	// Item is the html item's id; Path the path it holds (relative to the thread's cwd
-	// when inside it, else absolute).
-	Item string `json:"itemId" doc:"The page's item in the thread's conversation."`
-	Path string `json:"path" doc:"The page's file: relative to the thread's folder when it is in it."`
-	// Panel is the --panel result: view.open.file's result.
-	Panel *PanelResult `json:"panel,omitempty" doc:"With --panel: where its tab opened, as view.open.file says."`
-	// Reused is set when the page's card was still live (shown since the thread's last
-	// user message, or ever with --panel), so no card was added: Item is that card.
-	Reused bool `json:"reused,omitempty" doc:"The page's card was shown since the user last wrote, so no other was added: itemId is that one."`
-	// Warnings say what the page misses to look and fit right (pageWarnings); the CLI
-	// prints them as warning lines too.
-	Warnings []string `json:"warnings" doc:"What the page misses to look and fit right."`
-}
-
-// VisualResult is view.visual's JSON.
-type VisualResult struct {
-	ThreadID string `json:"threadId"`
-	ItemID   string `json:"itemId" doc:"The visual's item in the thread's conversation."`
-}
+// The static checks of an HTML page: what its text says it misses or gets wrong, which
+// artifact.attach and page.open tell the model that wrote it. page.check runs the page instead.
 
 // Page warnings: what a page the model wrote misses, told back to the model at once so
 // it fixes the page in the same turn.
@@ -112,8 +79,6 @@ const (
 		" for the app's look, in place of cf-sdk://v1/ui.css; " + pagelib.JSXPath + " runs React and @cf/ui in <script type=\"text/tsx\"> (the code-foundry-pages skill has the skeletons)"
 	// WarnUnversioned takes the addresses without a version that the page names.
 	WarnUnversioned = "page names addresses from before there was a version in them: %s. They keep working, as v1; in a page you write, use the ones with it, such as " + pagelib.JSXPath
-	// WarnShownBefore takes the earlier card's item id.
-	WarnShownBefore = "this page was already shown in this thread (%s), and both links open the current file; after an edit, do not run view.inline for the same file"
 )
 
 var (
@@ -177,7 +142,7 @@ type pageListCheck struct {
 	names   func(p page) []string
 }
 
-// pageListChecks are added by the files that define them (commands_view_inline_classes.go).
+// pageListChecks are added by the files that define them (commands_page_static_classes.go).
 var pageListChecks []pageListCheck
 
 // pageChecks are pageWarnings' checks, in the order the warnings print. Plain text
@@ -397,88 +362,4 @@ func (d ViewDeps) refuseSelfContained(ctx context.Context, base, path string) er
 		return nil //nolint:nilerr // The verb refuses such a path in its own words.
 	}
 	return InvalidArg("path", "%s starts with <!-- cf:artifact -->: %s", path, refusedArtifact)
-}
-
-// inlineCommand is view.inline.
-func (d ViewDeps) inlineCommand() Command {
-	return Command{
-		Name:         "view.inline",
-		JSON:         reflect.TypeFor[InlineResult](),
-		NoPalette:    true,
-		Title:        "Show Page Link",
-		Description:  "Add a Page card to the thread.",
-		Category:     "Thread",
-		NoKeybinding: true,
-		// The CLI outside a thread too, so it reaches runInline's "needs a thread" (and
-		// works there with --thread) rather than "not available in this context".
-		When: hasThreadOrCLI,
-		Args: []ArgSpec{
-			{Name: "path", Type: Path, Required: true, Positional: true,
-				Description: "HTML file under home"},
-			{Name: "title", Type: String, Description: "Page card title"},
-			{Name: "description", Type: String, Description: "Subtitle"},
-			{Name: "icon", Type: String, Description: "activity/chart/dashboard/calendar/checklist/document/table/code/page"},
-			{Name: "thumbnail", Type: String, FileOrStdin: true, Description: "Base64 PNG, 96 KiB, 1024px max" + FileInput},
-			{Name: "panel", Type: Bool, Description: "Also open beside the thread"},
-			{Name: "again", Type: Bool, Description: "Repeat the card"},
-			{Name: "thread", Type: String, Context: ContextThread, ID: ThreadID,
-				Description: "Default: yours"},
-		},
-		Run: d.runInline,
-	}
-}
-
-func (d ViewDeps) runInline(ctx context.Context, uctx Context, a Args) (Result, error) {
-	id := a.String("thread")
-	if id == "" {
-		return Result{}, InvalidArg("thread", "needs a thread to show it in (--thread, or run it inside a thread)")
-	}
-	name, base := id, ""
-	if d.Thread != nil {
-		res, err := d.Thread.Get(ctx, connect.NewRequest(&v1.GetThreadRequest{Id: id}))
-		if err != nil {
-			return Result{}, err
-		}
-		id = cmp.Or(res.Msg.GetThread().GetId(), id)
-		name, base = cmp.Or(res.Msg.GetThread().GetName(), id), res.Msg.GetThread().GetWorktreePath()
-	}
-	if err := d.refuseSelfContained(ctx, base, a.Path("path")); err != nil {
-		return Result{}, err
-	}
-	res, err := d.Inline.ShowHtml(ctx, connect.NewRequest(&v1.ShowThreadHtmlRequest{ThreadId: id, Path: a.Path("path"), Title: a.String("title"), Icon: a.String("icon"), Description: a.String("description"), Thumbnail: a.String("thumbnail"),
-		Again: a.Bool("again"), Panel: a.Bool("panel")}))
-	if err != nil {
-		return Result{}, err
-	}
-	it := res.Msg.GetItem()
-	out := InlineResult{Thread: id, Item: it.GetId(), Path: cmp.Or(it.GetHtml().GetPath(), a.Path("path")), Reused: res.Msg.GetReused()}
-	out.Warnings = append([]string{}, d.pageWarnings(ctx, it.GetHtml().GetBaseDir(), a.Path("path"))...)
-	// What is said below of the showing is no check of the file.
-	checks := len(out.Warnings)
-	if e := res.Msg.GetEarlierItemId(); e != "" && !a.Bool("again") {
-		out.Warnings = append(out.Warnings, fmt.Sprintf(WarnShownBefore, e))
-	}
-	msg := fmt.Sprintf("shown %s in thread %s", out.Path, name)
-	if out.Reused {
-		msg = fmt.Sprintf("updated the page already shown in thread %s (%s): its link opens the latest file and no new link was added; run view.inline only for a new file", name, out.Path)
-	}
-	if a.Bool("panel") {
-		pr, err := d.showItem(ctx, uctx, a, id, tabFile, d.fileCheck)
-		if err != nil {
-			return Result{}, fmt.Errorf("shown inline, but not in a tab: %w", err)
-		}
-		if p, ok := pr.JSON.(PanelResult); ok {
-			out.Panel = &p
-			if out.Reused {
-				msg = fmt.Sprintf("opened %s in tab %s beside thread %s; the thread already has a link to it", out.Path, p.Tab, name)
-			} else {
-				msg += fmt.Sprintf(" and in tab %s beside it", p.Tab)
-			}
-			if p.Windows == 0 {
-				msg += "; no app window is open"
-			}
-		}
-	}
-	msg += "\n" + NextCheckLine(a.Path("path"), checks)
-	return Result{JSON: out, Message: msg, Warnings: out.Warnings}, nil
 }

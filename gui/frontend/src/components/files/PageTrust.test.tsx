@@ -60,7 +60,7 @@ describe("a page's trust in the host", () => {
     run.mockResolvedValue(null);
     fireEvent.click(screen.getByText("Trust page"));
     await screen.findByRole("alert");
-    expect(run).toHaveBeenCalledExactlyOnceWith("page.trust.set", { path: access.path, etag: "next", action: "trust" }, { inView: true });
+    expect(run).toHaveBeenCalledExactlyOnceWith("page.trust", { path: access.path, etag: "next", action: "trust" }, { inView: true });
     expect(get).not.toHaveBeenCalled();
     expect(usePageAnswers.getState().byPath[access.path]).toBe(1);
   });
@@ -80,7 +80,7 @@ describe("a page's trust in the host", () => {
     expect(run).not.toHaveBeenCalled();
     fireEvent.click(screen.getByText("Return to sandbox"));
     await waitFor(() => { expect(screen.queryByTestId("page-trust-panel")).toBeNull(); });
-    expect(run).toHaveBeenCalledExactlyOnceWith("page.trust.set", { path: access.path, etag: "r1", action: "untrust" }, { inView: true });
+    expect(run).toHaveBeenCalledExactlyOnceWith("page.trust", { path: access.path, etag: "r1", action: "untrust" }, { inView: true });
   });
 
   it("stays open, the question with it, when the file is edited", () => {

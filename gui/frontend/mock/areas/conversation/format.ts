@@ -256,7 +256,9 @@ export function formatThreadItems(threadId: string, items: readonly ItemInit[], 
         body = `note: ${line(p.value.text ?? "")}`;
         break;
       case "html":
-        body = `page: ${p.value.path ?? ""}${p.value.title ? ` (${line(p.value.title)})` : ""}`;
+        body = p.value.markup ? "visual" : `artifact${p.value.artifactId ? ` ${p.value.artifactId}` : ""}: ${p.value.path ?? ""}`;
+        if ((p.value.files?.length ?? 0) > 1) body += ` and ${String((p.value.files?.length ?? 0) - 1)} more`;
+        if (p.value.title) body += ` (${line(p.value.title)})`;
         break;
       case "theme": {
         const c = p.value;

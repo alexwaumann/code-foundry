@@ -11,7 +11,7 @@ const MaxNoteText = 500
 
 // AddNote implements Store: a note item (a line the daemon adds, not Claude) at the
 // thread's current position, on the runner's goroutine while it runs, else onto the
-// stopped thread's log, as ShowHTML places a page. Starts no turn, unarchives nothing.
+// stopped thread's log, as AttachArtifact places a card. Starts no turn, unarchives nothing.
 // The text goes on one line, at most MaxNoteText characters.
 func (m *Manager) AddNote(ctx context.Context, id, text string) (Item, error) {
 	text = oneLine(text, MaxNoteText)

@@ -74,6 +74,33 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     },
     argsLimit: 8192,
   }],
+  ["artifact.edit", {
+    kind: "action", watch: false, needs: "", args: {
+      artifact: { type: "string", required: true },
+      title: { type: "string", required: false },
+      description: { type: "string", required: false },
+      icon: { type: "string", required: false },
+    },
+    argsLimit: 8192,
+    changes: ["artifact.list"],
+  }],
+  ["artifact.list", {
+    kind: "read", watch: true, prefetch: true, needs: "", args: {
+      artifact: { type: "string", required: false },
+      thread: { type: "string", required: false },
+      project: { type: "string", required: false },
+      limit: { type: "number", required: false },
+      after: { type: "string", required: false },
+    },
+    argsLimit: 8192,
+  }],
+  ["artifact.open", {
+    kind: "navigation", watch: false, needs: "", args: {
+      artifact: { type: "string", required: true },
+    },
+    argsLimit: 8192,
+    changes: ["artifact.list"],
+  }],
   ["backdrop.list", {
     kind: "read", watch: true, prefetch: true, needs: "", args: {},
     argsLimit: 8192,
@@ -918,6 +945,15 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     },
     argsLimit: 8192,
     changes: ["terminal.get", "terminal.list", "thread.get", "thread.list"],
+  }],
+  ["thread.artifact.link", {
+    kind: "action", watch: false, needs: "", args: {
+      thread: { type: "string", required: false, thread: true },
+      artifact: { type: "string", required: true },
+      linked: { type: "boolean", required: false },
+    },
+    argsLimit: 8192,
+    changes: ["artifact.list"],
   }],
   ["thread.attachment", {
     kind: "read", watch: false, needs: "", args: {

@@ -7,6 +7,7 @@
  */
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import {
+  ArtifactKind,
   MessageDelivery,
   MessageOrigin,
   ThreadItemDelta_Field,
@@ -29,6 +30,13 @@ import { toSlashCommandViews, type SlashCommandView } from "./slashCommands";
 import { toUserThemeFile } from "./theme";
 import type { UserThemeFile } from "@/themes";
 import { ms } from "./timestamp";
+
+/** What an artifact is. A card without a kind is a page's. */
+export type ArtifactKindView = "page" | "document" | "images";
+
+function toArtifactKind(kind: ArtifactKind): ArtifactKindView {
+  return kind === ArtifactKind.DOCUMENT ? "document" : kind === ArtifactKind.IMAGES ? "images" : "page";
+}
 
 export type ToolStatusView = "running" | "done" | "error" | "unknown";
 export type RequestStateView = "pending" | "allowed" | "denied" | "cancelled" | "unknown";
@@ -187,9 +195,12 @@ export type ThreadItemView = ItemBase &
      */
     | { kind: "note"; text: string; createdBy: string; sent?: SentMessageView }
     /**
-     * An immutable visual (markup) or a Page link (path relative to baseDir or absolute).
+     * An immutable visual (markup), or the card of an artifact: its file, of images the first
+     * one (path relative to baseDir or absolute). artifactId is absent on a page's card from
+     * before artifacts had records.
      */
-    | { kind: "html"; icon?: string; description?: string; thumbnail?: string; markup?: string; path: string; title: string; baseDir: string }
+    | { kind: "html"; icon?: string; description?: string; thumbnail?: string; markup?: string; path: string; title: string; baseDir: string;
+        artifactId?: string; artifactKind?: ArtifactKindView; imageCount?: number }
     /**
      * A theme the thread saved (code-foundry theme save): the file as saved (null when the
      * GUI's rules refuse it), whether the save changed what a slot shows, and what Undo puts
@@ -388,7 +399,8 @@ export function toThreadItemView(it: ThreadItem): ThreadItemView | null {
     case "note":
       return { ...base, kind: "note", text: p.value.text, createdBy: p.value.createdBy, ...sentOf(p.value.sent) };
     case "html":
-      return { ...base, kind: "html", markup: p.value.markup, icon: p.value.icon, description: p.value.description, thumbnail: p.value.thumbnail, path: p.value.path, title: p.value.title, baseDir: p.value.baseDir };
+      return { ...base, kind: "html", markup: p.value.markup, icon: p.value.icon, description: p.value.description, thumbnail: p.value.thumbnail, path: p.value.path, title: p.value.title, baseDir: p.value.baseDir,
+        ...(p.value.artifactId ? { artifactId: p.value.artifactId } : {}), artifactKind: toArtifactKind(p.value.kind), imageCount: p.value.files.length };
     case "theme":
       return { ...base, kind: "theme", theme: p.value.theme ? toUserThemeFile(p.value.theme) : null, applied: p.value.applied, previous: p.value.previous,
         previousVersion: p.value.previousVersion, previousGone: p.value.previousGone };

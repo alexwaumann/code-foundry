@@ -28,12 +28,17 @@ import {
   useThreadItem,
   type PageModalState,
 } from "@/stores/thread";
+import { runCommand } from "@/stores/commands";
+import { threadContext } from "@/stores/threadActions";
 import { useThreadsStore } from "@/stores/threads";
 import { PaneOverlayContext, useThreadCtx } from "./context";
 import { PageCard } from "./PageCard";
 import { ReplyVisual } from "./ReplyVisual";
 
-/** Only an explicit Open mounts a Page. A visual owns no file or preview grant. */
+/**
+ * Only an explicit Open mounts a Page. A visual owns no file or preview grant. A document and
+ * images have no viewer over the conversation: they open as artifact.open's tab.
+ */
 export const HtmlRow = memo(function HtmlRow({ node }: { node: HtmlNode }) {
   const { threadId } = useThreadCtx();
   const scope = useContext(PaneOverlayContext);
@@ -42,7 +47,13 @@ export const HtmlRow = memo(function HtmlRow({ node }: { node: HtmlNode }) {
   if (item.markup) return <ReplyVisual id={item.id} markup={item.markup} label={item.title} />;
   return (
     <div data-testid="thread-html" data-item={node.id}>
-      <PageCard item={item} onOpen={() => { if (scope) openPageModal(scope, threadId, node.id, false); }} />
+      <PageCard
+        item={item}
+        onOpen={() => {
+          if (item.artifactId && item.artifactKind !== "page") void runCommand("artifact.open", { artifact: item.artifactId }, threadContext(threadId));
+          else if (scope) openPageModal(scope, threadId, node.id, false);
+        }}
+      />
     </div>
   );
 });

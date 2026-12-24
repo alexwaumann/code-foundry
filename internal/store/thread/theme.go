@@ -33,7 +33,7 @@ type ThemeCard struct {
 	PreviousGone bool `json:"previous_gone,omitempty"`
 }
 
-// ShowTheme implements Store: it appends a theme item to thread id, where ShowHTML puts
+// ShowTheme implements Store: it appends a theme item to thread id, where AttachArtifact puts
 // a page. The file must validate (ErrInvalidArgument). A card that is not applied has
 // nothing to undo; one whose previous is its own theme needs the version it replaced.
 func (m *Manager) ShowTheme(ctx context.Context, id string, card ThemeCard) (Item, error) {

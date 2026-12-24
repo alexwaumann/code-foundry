@@ -89,9 +89,9 @@ type projector struct {
 	async map[string]bool
 	// busy are the top-level tool calls in flight (busytool.go): Thread.BusyTool.
 	busy busyCalls
-	// wrotePage is told the HTML file a Write, Edit or MultiEdit call wrote, when its
-	// result says it succeeded (pageowners.go); nil: no one.
-	wrotePage func(path string)
+	// wroteFile is told the file a Write, Edit or MultiEdit call wrote, when its result says
+	// it succeeded, and whether that is only a replay of the transcript (attach.go); nil: no one.
+	wroteFile func(path string, replayed bool)
 	// createdPage is told the HTML file a live Write call created; nil: no one.
 	createdPage func(path string)
 }
@@ -432,8 +432,8 @@ func (p *projector) user(e *claudestream.User) {
 				p.createdPage(path)
 			}
 		}
-		if path := writtenPage(done.Tool); ok && path != "" && p.wrotePage != nil {
-			p.wrotePage(path)
+		if path := writtenFile(done.Tool); ok && path != "" && p.wroteFile != nil {
+			p.wroteFile(path, e.IsReplay || e.IsSynthetic)
 		}
 	}
 	if results {

@@ -11,7 +11,6 @@ import type { ThreadService } from "../../src/gen/codefoundry/v1/thread_pb";
 import { oneLine } from "../thread";
 import { readThemeFile } from "../themeFile";
 import { protoThemeText } from "../userThemes";
-import type { World } from "../world";
 import type { AreaCommands, AreaService } from "./area";
 import { agentCommands } from "./conversation/agents";
 import { lookCommands } from "./conversation/look";
@@ -31,14 +30,6 @@ export const commands: AreaCommands = (world) => {
   world.ids.listers.subscription ??= () => subscriptionIds(world);
   return [...messageCommands(world), ...waitCommands(world), ...subscriptionCommands(world), ...lookCommands(world), ...stageCommands(world), ...agentCommands(world), ...mcpCommands(world), ...readCommands(world), ...metadataCommands(world), ...usageCommands(world)];
 };
-
-/** What is at abs on the mock's disk: a file, a folder, or nothing. */
-function fileAt(world: World, abs: string): "file" | "dir" | undefined {
-  const disk = world.files;
-  if (!disk) return undefined;
-  if (disk.textOf(abs) !== null) return "file";
-  return disk.hasFolder(abs) ? "dir" : undefined;
-}
 
 export const threadService: AreaService<typeof ThreadService> = (world) => {
   const m = messageRpcs(world);
@@ -63,14 +54,6 @@ export const threadService: AreaService<typeof ThreadService> = (world) => {
         const t = req.timeout;
         const timeoutMs = t ? Number(t.seconds) * 1000 + Math.floor(t.nanos / 1e6) : 0;
         return waitRpc(world, { id: req.id, until: req.until, timeoutMs, after: req.after, byThreadId: req.byThreadId }, ctx.signal);
-      }),
-    // code-foundry view.inline's RPC (internal/store/thread html.go).
-    showHtml: (req) =>
-      rpc(() => {
-        const r = world.logs.showHtml(req.threadId, req.path, req.title, { again: req.again, panel: req.panel, markup: req.markup, icon: req.icon, description: req.description, thumbnail: req.thumbnail }, (abs) => fileAt(world, abs));
-        // The thread owns the page now: a new owner is announced, as the daemon's Record does.
-        world.pages.shown(req.path, req.threadId);
-        return { item: r.item, reused: r.reused, earlierItemId: r.earlier };
       }),
     // code-foundry theme save from the thread (internal/store/thread theme.go).
     showTheme: (req) =>

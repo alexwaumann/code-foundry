@@ -20,7 +20,7 @@ WAKE_KEYS = ("wakes", "wake_bytes", "wake_cost", "wake_reads", "wake_git", "wake
              "relay_hits", "relay_total", "child_reports", "child_asks", "parent_reads", "parent_git")
 FETCHES = re.compile(r"Monitor|Cron|ScheduleWakeup", re.I)
 FETCH_TOOLS = {"Monitor", "CronCreate", "CronList", "CronDelete", "ScheduleWakeup"}
-# The CLI's error lines: "code-foundry view.inline: ... outside your home directory",
+# The CLI's error lines: "code-foundry artifact.attach: ... outside your home directory",
 # "code-foundry: unknown command ...", and a bad flag's "Run `code-foundry help ...".
 CLI_ERROR = re.compile(r"^(?:code-foundry(?: [\w.-]+)*: |Run `code-foundry help )", re.M)
 HEREDOC = re.compile(r"(<<-?\s*['\"]?(\w+)['\"]?[^\n]*\n).*?\n\s*\2\b", re.S)

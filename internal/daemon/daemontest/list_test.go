@@ -39,7 +39,7 @@ var nothing = map[reason]string{
 		thread.focus thread.goto thread.info thread.move.open thread.needs.next thread.next thread.open thread.previous
 		thread.space.move
 		ui.focus.project ui.notify ui.palette.open
-		view.back view.forward view.help view.open.diff view.open.file view.open.gallery view.open.mcp view.open.page
+		view.back view.forward view.help view.open.diff view.open.gallery view.open.mcp
 		view.open.pr view.projects view.pullrequests view.settings view.thread-diff view.thread-info view.usage`,
 	outside: `
 		editor.open file.reveal notifications.test plugin.new pr.open settings.reveal url.open view.open.url
@@ -47,7 +47,7 @@ var nothing = map[reason]string{
 	ends: `app.relaunch app.restart daemon.restart`,
 	private: `
 		dictation.vocabulary.add dictation.vocabulary.edit dictation.vocabulary.remove
-		page.trust.set page.update.dismiss plugin.act plugin.secrets.delete plugin.surface`,
+		page.trust page.update.dismiss plugin.act plugin.secrets.delete plugin.surface`,
 	plugins: `plugin.menu.run`,
 }
 

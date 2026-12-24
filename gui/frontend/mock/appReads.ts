@@ -307,6 +307,7 @@ export const appSources: Readonly<Record<string, readonly EventSource[]>> = {
   "theme.check": [EventSource.THEME],
   "daemon.capabilities": [EventSource.PLUGIN],
   "update.get": [EventSource.UPDATE],
+  "artifact.list": [EventSource.PROJECT, EventSource.THREAD_LIST],
   "notification.list": [EventSource.NOTIFICATION],
   "notification.get": [EventSource.NOTIFICATION],
   "skill.installed": [EventSource.SKILL],
@@ -325,6 +326,7 @@ export const appSources: Readonly<Record<string, readonly EventSource[]>> = {
 /** What changes one of them and is no event of the app's stream. */
 export function appChanges(world: World, resource: string, signal: AbortSignal): AsyncIterable<unknown> | undefined {
   switch (resource) {
+    case "artifact.list": return world.artifacts.changes.subscribe(signal);
     case "backdrop.list": return world.backdrops.changes.subscribe(signal);
     case "theme.check": return world.themes.reported.subscribe(signal);
     case "plugin.logs": return world.plugins.logHub.subscribe(signal);

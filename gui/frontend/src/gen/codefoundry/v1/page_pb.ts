@@ -122,7 +122,7 @@ export type PageAccess = Message<"codefoundry.v1.PageAccess"> & {
   directPreview: boolean;
 
   /**
-   * What page.trust.set needs to change the trust: it names the decision the
+   * What page.trust needs to change the trust: it names the decision the
    * user saw, not the file's content. Empty when the page cannot be trusted.
    *
    * @generated from field: string trust_revision = 14;
@@ -1083,7 +1083,7 @@ export enum PageOwnerSource {
   UNSPECIFIED = 0,
 
   /**
-   * The thread showed it (view.inline, view.open.page), the last it did with the page.
+   * The thread showed it (artifact.attach, page.open), the last it did with the page.
    *
    * @generated from enum value: PAGE_OWNER_SOURCE_SHOWN = 1;
    */
@@ -1116,7 +1116,7 @@ export const PageOwnerSourceSchema: GenEnum<PageOwnerSource> = /*@__PURE__*/
  * PageService answers for the HTML pages the GUI shows in frames: which threads own a page
  * file, whether the page is trusted, and the cf.storage and cf.fetch of a trusted one. A
  * trusted page has the whole page API, an untrusted one none of it, whichever thread owns
- * it. Only the user changes the trust (page.trust.set, CommandService.Invoke); a page a
+ * it. Only the user changes the trust (page.trust, CommandService.Invoke); a page a
  * thread's agent creates starts out trusted.
  *
  * A page is named by its file's path (absolute, or "~/"-prefixed); the daemon resolves

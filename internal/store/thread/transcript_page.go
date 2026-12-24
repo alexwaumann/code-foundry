@@ -15,8 +15,8 @@ type TranscriptQuery struct {
 	// Agent is the Agent tool_use of the subagent run whose items these are; "" for the
 	// thread's own.
 	Agent string
-	// Kinds are the kinds wanted, every one without any.
-	Kinds []ItemKind
+	// Want says whether an item is wanted; nil for every one.
+	Want func(Item) bool
 	// Limit is the most items: the last ones, or with After the first ones. 0 for no limit.
 	Limit int
 	// Before and After are item ids: only what is before, or after, that item. One of them at
@@ -35,7 +35,7 @@ type TranscriptPage struct {
 var ErrItemGone = errors.New("thread: no such item")
 
 func (q TranscriptQuery) matches(it Item) bool {
-	return it.ParentToolUseID == q.Agent && (len(q.Kinds) == 0 || slices.Contains(q.Kinds, it.Kind))
+	return it.ParentToolUseID == q.Agent && (q.Want == nil || q.Want(it))
 }
 
 // PageOf is q's page of items. The items are not copied deep: what they point to is never

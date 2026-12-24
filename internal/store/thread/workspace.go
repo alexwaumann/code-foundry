@@ -49,7 +49,7 @@ const threadIntro = "This thread runs inside code-foundry. Its skill code-foundr
 const threadCommands = "cost: code-foundry thread usage; " +
 	"show: code-foundry view.open.file, diff or pr (a tab beside you; --focus only if asked); " +
 	"secrets: view.open.file --edit --note, not chat; " +
-	"paths are chips: absolute or relative to your primary working directory, :line optional; where a chart or diagram helps, proactively pipe HTML to code-foundry view.visual --html - (see --help); forms, tools and durable pages: skill code-foundry-pages first, .html in $CODE_FOUNDRY_PAGES, view.inline <file>; " +
+	"paths are chips: absolute or relative to your primary working directory, :line optional; where a chart or diagram helps, proactively pipe HTML to code-foundry view.visual --html - (see --help); a document, images, form, tool or page to keep: write it in $CODE_FOUNDRY_PAGES, then artifact.attach <file> (.html: skill code-foundry-pages first); " +
 	"PRs: code-foundry pr.create (project.github.publish off GitHub); " +
 	"thread new: the project checkout or --new-worktree (--base, --base-from-origin yes|no), your call; " +
 	"never suggest /model or /cost; " +

@@ -127,7 +127,7 @@ describe("an untrusted page", () => {
     previewFile.mockResolvedValue(grant(TRUSTED));
     fireEvent.click(screen.getByTestId("page-trust"));
     fireEvent.click(screen.getByText("Trust page"));
-    expect(runCommandForResult).toHaveBeenCalledExactlyOnceWith("page.trust.set", { path: REAL, etag: "rev", action: "trust" }, { inView: true });
+    expect(runCommandForResult).toHaveBeenCalledExactlyOnceWith("page.trust", { path: REAL, etag: "rev", action: "trust" }, { inView: true });
     await waitFor(() => { expect(footerText()).toBe("Trusted · Can use Code Foundry" + REST); });
     await waitFor(() => { expect(screen.getByTestId("file-html-frame").getAttribute("sandbox")).toBe(THREAD_PAGE_SANDBOX); });
   });

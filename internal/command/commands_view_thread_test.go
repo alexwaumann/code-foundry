@@ -43,7 +43,9 @@ type panelDeps struct {
 	notes    notification.Store
 	// takesSelfContained is all.Deps.TakesSelfContained.
 	takesSelfContained func(ctx context.Context, path string) (bool, error)
-	// pageShown is told of the pages view.open.page shows (all.Deps.PageShown).
+	// artifacts is the artifact store (all.Deps.Artifacts); an empty one if left out.
+	artifacts *commandtest.Artifacts
+	// pageShown is told of the pages page.open shows (all.Deps.PageShown).
 	pageShown func(ctx context.Context, threadID, path string)
 	// pagesRoot is the threads' pages directories' folder (all.Deps.PagesRoot).
 	pagesRoot string
@@ -122,7 +124,10 @@ func panelRegistryWith(t *testing.T, th *commandtest.Thread, d panelDeps) (*comm
 	t.Helper()
 	reg := command.NewRegistry()
 	emit := &commandtest.Emitter{Delivered: 1, OpenWindows: d.windows}
-	deps := all.Deps{Emitter: emit, Thread: th}
+	if d.artifacts == nil {
+		d.artifacts = &commandtest.Artifacts{}
+	}
+	deps := all.Deps{Emitter: emit, Thread: th, Attach: th, Artifacts: d.artifacts}
 	if d.viewed != nil {
 		deps.Presence.Viewed = func(id string) bool { return d.viewed[id] }
 	}

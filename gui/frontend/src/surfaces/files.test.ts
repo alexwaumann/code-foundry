@@ -45,7 +45,7 @@ describe("fileTab", () => {
     expect(fileOfTab({ params: {} })).toBeNull();
   });
 
-  it("a thread's own page (view.open.page): flagged, titled with its title, the same tab as the file", () => {
+  it("a thread's own page (page.open): flagged, titled with its title, the same tab as the file", () => {
     const t = fileTab({ project: "", base: "/Users/me", path: "/Users/me/p/welcome.html", page: { title: "Welcome" } });
     expect(t).toMatchObject({ id: fileTab({ project: "", base: "", path: "/Users/me/p/welcome.html" }).id, title: "Welcome" });
     expect(t.params).toMatchObject({ page: "1", title: "Welcome" });

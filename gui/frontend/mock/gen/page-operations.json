@@ -18,6 +18,15 @@
     "action.runs": {
       "result": "ActionRunsResult"
     },
+    "artifact.edit": {
+      "result": "Artifact"
+    },
+    "artifact.list": {
+      "result": "ArtifactListResult"
+    },
+    "artifact.open": {
+      "result": "NavigationResult"
+    },
     "backdrop.list": {
       "result": "Backdrops"
     },
@@ -299,6 +308,9 @@
     },
     "thread.archive": {
       "result": "ThreadBatch"
+    },
+    "thread.artifact.link": {
+      "result": "ThreadArtifactLinked"
     },
     "thread.attachment": {
       "result": "AttachmentPart"
@@ -626,6 +638,110 @@
         {
           "name": "error",
           "type": "string",
+          "optional": true
+        }
+      ]
+    },
+    "Artifact": {
+      "fields": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "kind",
+          "type": "ArtifactKind"
+        },
+        {
+          "name": "title",
+          "type": "string"
+        },
+        {
+          "name": "description",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "icon",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "files",
+          "type": "string[]"
+        },
+        {
+          "name": "threads",
+          "type": "ArtifactThread[]"
+        },
+        {
+          "name": "projectIds",
+          "type": "string[]"
+        },
+        {
+          "name": "createdAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "updatedAt",
+          "type": "time",
+          "optional": true
+        }
+      ]
+    },
+    "ArtifactKind": {
+      "values": [
+        "page",
+        "document",
+        "images"
+      ]
+    },
+    "ArtifactLinkSource": {
+      "values": [
+        "attach",
+        "edit",
+        "open",
+        "user",
+        "manual",
+        "child"
+      ]
+    },
+    "ArtifactListResult": {
+      "fields": [
+        {
+          "name": "items",
+          "type": "Artifact[]"
+        },
+        {
+          "name": "more",
+          "type": "boolean"
+        },
+        {
+          "name": "next",
+          "type": "string",
+          "optional": true
+        }
+      ]
+    },
+    "ArtifactThread": {
+      "fields": [
+        {
+          "name": "threadId",
+          "type": "string"
+        },
+        {
+          "name": "source",
+          "type": "ArtifactLinkSource"
+        },
+        {
+          "name": "viaThreadId",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "linkedAt",
+          "type": "time",
           "optional": true
         }
       ]
@@ -7841,6 +7957,22 @@
         "failed"
       ]
     },
+    "ThreadArtifactLinked": {
+      "fields": [
+        {
+          "name": "threadId",
+          "type": "string"
+        },
+        {
+          "name": "changed",
+          "type": "boolean"
+        },
+        {
+          "name": "artifact",
+          "type": "Artifact"
+        }
+      ]
+    },
     "ThreadBackground": {
       "fields": [
         {
@@ -8996,17 +9128,16 @@
         "failed"
       ]
     },
-    "TranscriptHTML": {
+    "TranscriptArtifact": {
       "fields": [
         {
-          "name": "path",
+          "name": "artifactId",
           "type": "string",
           "optional": true
         },
         {
-          "name": "baseDir",
-          "type": "string",
-          "optional": true
+          "name": "kind",
+          "type": "ArtifactKind"
         },
         {
           "name": "title",
@@ -9024,14 +9155,8 @@
           "optional": true
         },
         {
-          "name": "thumbnail",
-          "type": "string",
-          "optional": true
-        },
-        {
-          "name": "markup",
-          "type": "string",
-          "optional": true
+          "name": "files",
+          "type": "string[]"
         }
       ]
     },
@@ -9121,8 +9246,14 @@
           "empty": true
         },
         {
-          "name": "html",
-          "type": "TranscriptHTML",
+          "name": "artifact",
+          "type": "TranscriptArtifact",
+          "optional": true,
+          "empty": true
+        },
+        {
+          "name": "visual",
+          "type": "TranscriptVisual",
           "optional": true,
           "empty": true
         },
@@ -9147,7 +9278,8 @@
         "compaction",
         "command-output",
         "note",
-        "html",
+        "artifact",
+        "visual",
         "theme"
       ]
     },
@@ -9477,6 +9609,20 @@
         {
           "name": "errors",
           "type": "string[]"
+        }
+      ]
+    },
+    "TranscriptVisual": {
+      "fields": [
+        {
+          "name": "title",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "markup",
+          "type": "string",
+          "optional": true
         }
       ]
     },

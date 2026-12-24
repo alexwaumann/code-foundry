@@ -7,8 +7,8 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/pagelib"
 )
 
-// The arbitrary-value check of view.inline's page warnings, kept apart from
-// commands_view_inline.go's table: /cf/v1/ui.css carries utilities on the scale only, so
+// The arbitrary-value check of the static page checks, kept apart from
+// commands_page_static.go's table: /cf/v1/ui.css carries utilities on the scale only, so
 // `min-h-[420px]` without /cf/v1/tailwind.js does nothing, silently.
 
 // WarnArbitraryClass is for a class like min-h-[420px] in a page without the runtime.
@@ -16,7 +16,7 @@ const WarnArbitraryClass = "page uses Tailwind arbitrary values (classes like mi
 	"/cf/v1/ui.css has none, so they do nothing; use the scale (sizes go in 4px steps: min-h-112 is 448px, max-h-96 is 384px), " +
 	`a style attribute, or add <script src="/cf/v1/tailwind.js"></script>`
 
-// The check joins pageChecks, last, from this file: commands_view_inline.go's table stays as
+// The check joins pageChecks, last, from this file: commands_page_static.go's table stays as
 // it is.
 func init() {
 	pageChecks = append(pageChecks, pageCheck{WarnArbitraryClass, arbitraryWithoutRuntime})

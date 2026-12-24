@@ -51,7 +51,7 @@ func TestAThreadsCredential(t *testing.T) {
 				args      map[string]any
 			}{
 				{"settings.set", "can only be changed by hand", map[string]any{"key": "update.channel", "value": "tip"}},
-				{"page.trust.set", "only the user can", map[string]any{"path": d.Root + "/page.html", "etag": "e", "action": "trust"}},
+				{"page.trust", "only the user can", map[string]any{"path": d.Root + "/page.html", "etag": "e", "action": "trust"}},
 				{"plugin.secrets.list", "only the user can", map[string]any{"name": "any"}},
 				{"plugin.secrets.delete", "only the user can", map[string]any{"name": "any", "key": "k"}},
 				{"ember.memory.list", "only you and Ember can", nil},

@@ -156,36 +156,38 @@ const (
 	ItemCompaction    TranscriptItemKind = "compaction"
 	ItemCommandOutput TranscriptItemKind = "command-output"
 	ItemNote          TranscriptItemKind = "note"
-	ItemHTML          TranscriptItemKind = "html"
+	ItemArtifact      TranscriptItemKind = "artifact"
+	ItemVisual        TranscriptItemKind = "visual"
 	ItemTheme         TranscriptItemKind = "theme"
 )
 
 func (TranscriptItemKind) Values() []string {
 	return []string{string(ItemUserMessage), string(ItemAssistantText), string(ItemThinking), string(ItemToolCall), string(ItemPermission),
-		string(ItemQuestion), string(ItemTurnEnd), string(ItemError), string(ItemCompaction), string(ItemCommandOutput), string(ItemNote), string(ItemHTML), string(ItemTheme)}
+		string(ItemQuestion), string(ItemTurnEnd), string(ItemError), string(ItemCompaction), string(ItemCommandOutput), string(ItemNote), string(ItemArtifact), string(ItemVisual), string(ItemTheme)}
 }
 
 // TranscriptItem is one item of a conversation. Beside text it has the one object that its
 // kind is about.
 type TranscriptItem struct {
-	ID              string             `json:"id" doc:"Stays the same for as long as the item is there."`
-	Kind            TranscriptItemKind `json:"kind"`
-	Ordinal         int                `json:"ordinal" doc:"Counts up as items arrive. A message that Claude read later than it was sent is further down than its ordinal says, so keep the order of the list."`
-	ParentToolUseID string             `json:"parentToolUseId,omitempty" doc:"Of a subagent's item: the toolUseId of the call that started the subagent, as thread.agents has it."`
-	CreatedAt       time.Time          `json:"createdAt,omitzero"`
-	UpdatedAt       time.Time          `json:"updatedAt,omitzero"`
-	Streaming       bool               `json:"streaming,omitempty" doc:"It is still being written."`
-	Text            string             `json:"text,omitempty" doc:"The message, Claude's text or thinking, the error, a command's output, a note, or what a compaction kept."`
-	Truncated       bool               `json:"truncated,omitempty" doc:"Something in it is cut, which thread.item has whole."`
-	APIError        bool               `json:"apiError,omitempty" doc:"The text is about a request that failed, and not Claude's."`
-	Message         *TranscriptMessage `json:"message,omitempty"`
-	Tool            *TranscriptTool    `json:"tool,omitempty"`
-	Request         *TranscriptRequest `json:"request,omitempty" doc:"Of a permission or a question."`
-	Turn            *TranscriptTurn    `json:"turn,omitempty"`
-	Compaction      *Compaction        `json:"compaction,omitempty"`
-	Note            *TranscriptNote    `json:"note,omitempty"`
-	HTML            *TranscriptHTML    `json:"html,omitempty"`
-	Theme           *TranscriptTheme   `json:"theme,omitempty"`
+	ID              string              `json:"id" doc:"Stays the same for as long as the item is there."`
+	Kind            TranscriptItemKind  `json:"kind"`
+	Ordinal         int                 `json:"ordinal" doc:"Counts up as items arrive. A message that Claude read later than it was sent is further down than its ordinal says, so keep the order of the list."`
+	ParentToolUseID string              `json:"parentToolUseId,omitempty" doc:"Of a subagent's item: the toolUseId of the call that started the subagent, as thread.agents has it."`
+	CreatedAt       time.Time           `json:"createdAt,omitzero"`
+	UpdatedAt       time.Time           `json:"updatedAt,omitzero"`
+	Streaming       bool                `json:"streaming,omitempty" doc:"It is still being written."`
+	Text            string              `json:"text,omitempty" doc:"The message, Claude's text or thinking, the error, a command's output, a note, or what a compaction kept."`
+	Truncated       bool                `json:"truncated,omitempty" doc:"Something in it is cut, which thread.item has whole."`
+	APIError        bool                `json:"apiError,omitempty" doc:"The text is about a request that failed, and not Claude's."`
+	Message         *TranscriptMessage  `json:"message,omitempty"`
+	Tool            *TranscriptTool     `json:"tool,omitempty"`
+	Request         *TranscriptRequest  `json:"request,omitempty" doc:"Of a permission or a question."`
+	Turn            *TranscriptTurn     `json:"turn,omitempty"`
+	Compaction      *Compaction         `json:"compaction,omitempty"`
+	Note            *TranscriptNote     `json:"note,omitempty"`
+	Artifact        *TranscriptArtifact `json:"artifact,omitempty"`
+	Visual          *TranscriptVisual   `json:"visual,omitempty"`
+	Theme           *TranscriptTheme    `json:"theme,omitempty"`
 }
 
 // TranscriptMessage is what a message to Claude has beside its text.
@@ -284,15 +286,20 @@ type ThreadMessageSent struct {
 	Unanswered  string         `json:"unanswered,omitempty" doc:"Why no reply came."`
 }
 
-// TranscriptHTML is a page that a thread shows.
-type TranscriptHTML struct {
-	Path        string `json:"path,omitempty" doc:"Within baseDir, or absolute. Left out for one without a file."`
-	BaseDir     string `json:"baseDir,omitempty"`
-	Title       string `json:"title,omitempty"`
-	Description string `json:"description,omitempty"`
-	Icon        string `json:"icon,omitempty"`
-	Thumbnail   string `json:"thumbnail,omitempty" doc:"A picture of it, a PNG in base64. Only in thread.item."`
-	Markup      string `json:"markup,omitempty" doc:"The page itself, of one without a file. Only in thread.item."`
+// TranscriptArtifact is the card of an artifact that a thread attached.
+type TranscriptArtifact struct {
+	ArtifactID  string       `json:"artifactId,omitempty" doc:"Left out on a card from before the app kept a record of artifacts."`
+	Kind        ArtifactKind `json:"kind"`
+	Title       string       `json:"title,omitempty" doc:"As it was when the thread attached it. So are the others: artifact.list has the artifact as it is now."`
+	Description string       `json:"description,omitempty"`
+	Icon        string       `json:"icon,omitempty"`
+	Files       []string     `json:"files" doc:"Absolute paths. A page or a document has one."`
+}
+
+// TranscriptVisual is a drawing in a reply.
+type TranscriptVisual struct {
+	Title  string `json:"title,omitempty"`
+	Markup string `json:"markup,omitempty" doc:"Its HTML. Only in thread.item."`
 }
 
 // TranscriptTheme is a color theme that a thread made.

@@ -43,7 +43,7 @@ func openPage(t *testing.T, d *Daemon) *page {
 	if err := json.Unmarshal([]byte(d.command(t, true, "page.get", map[string]any{"path": path})), &seen); err != nil {
 		t.Fatal(err)
 	}
-	d.command(t, true, "page.trust.set", map[string]any{"path": path, "etag": seen.ETag, "action": "trust"})
+	d.command(t, true, "page.trust", map[string]any{"path": path, "etag": seen.ETag, "action": "trust"})
 	res, err := d.Page.GetPage(t.Context(), connect.NewRequest(&v1.GetPageRequest{Path: path}))
 	if err != nil {
 		t.Fatal(err)

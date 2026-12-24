@@ -2,8 +2,8 @@
  * PageService and the page.* commands, as the GUI half reads them: who owns each page file
  * and whether it is trusted, with every page's storage and fetch.
  *
- * Every thread that showed the file (an html item in its log: view.inline, a scripted thread's
- * card) or opened it with view.open.page owns it, and the thread whose pages directory
+ * Every thread that showed the file (an html item in its log: artifact.attach, a scripted thread's
+ * card) or opened it with page.open owns it, and the thread whose pages directory
  * (~/.code-foundry/pages/<id>/) holds it; that thread first, then by when each first showed
  * it. A page a thread wrote or that lies in its pages directory is trusted as it is made, one a
  * thread only showed is not. A page's storage is its file's, whichever thread it acts for. Tests
@@ -86,7 +86,7 @@ const created = (id: string): TrustRecord => ({ id, binding: crypto.randomUUID()
 
 export class MockPages {
   world: PageWorld | null = null;
-  /** Owners recorded by view.open.page and scripted by tests, per page and thread, with when each first did (ms). */
+  /** Owners recorded by page.open and scripted by tests, per page and thread, with when each first did (ms). */
   private owners = new Map<string, Map<string, { how: How; at: number }>>();
   /** The trust in each path (artifactRecord): no edit, replacement or deletion touches it. */
   private artifacts = new Map<string, TrustRecord>([[WELCOME_PAGE, created("welcome")]]);
@@ -201,7 +201,7 @@ export class MockPages {
     return { trustRevision: digest(abs, doc?.revision ?? ""), trustHistory: doc && Object.keys(doc.credentials).length ? "restore" : "" };
   }
 
-  /** page.trust.set (page.Store.SetTrust). */
+  /** page.trust (page.Store.SetTrust). */
   setTrust(args: Record<string, string>): PageAccessInit {
     const { action } = args;
     if (!args.revision || (action !== "trust" && action !== "untrust")) {
@@ -361,7 +361,7 @@ export class MockPages {
     if (!page.artifactSdk || page.artifactId !== artifactId) throw new ConnectError("refused", Code.PermissionDenied);
   }
 
-  /** view.open.page from a thread: it showed the page. */
+  /** page.open from a thread: it showed the page. */
   shown(path: string, thread: string): void {
     try {
       const abs = this.resolved(path);

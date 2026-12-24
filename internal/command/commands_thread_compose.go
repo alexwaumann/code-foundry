@@ -16,14 +16,14 @@ import (
 type ThreadLifecycleOption func(*threadLifecycleOptions)
 
 type threadLifecycleOptions struct {
-	layout    layoutstore.Store
-	pagesRoot string
+	layout      layoutstore.Store
+	deletedWith func(threads []string) []string
 }
 
-// WithPagesRoot is the threads' pages directories' folder (paths.Pages), for thread.remove's
-// question, which names the pages that go with a thread.
-func WithPagesRoot(dir string) ThreadLifecycleOption {
-	return func(o *threadLifecycleOptions) { o.pagesRoot = dir }
+// WithDeletedFiles is which files of artifacts removing these threads deletes
+// (artifact.Store.DeletedWith), for thread.remove's question, which names them.
+func WithDeletedFiles(of func(threads []string) []string) ThreadLifecycleOption {
+	return func(o *threadLifecycleOptions) { o.deletedWith = of }
 }
 
 // WithLayout gives thread.new the layout store, for --compose (without it --compose is

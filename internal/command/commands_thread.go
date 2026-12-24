@@ -93,8 +93,6 @@ type ThreadBackend interface {
 	PullRequestTaskBackend
 	// ReseedBackend backs thread.reseed (commands_thread_reseed.go).
 	ReseedBackend
-	// HTMLShower backs view.inline (commands_view_inline.go).
-	HTMLShower
 	// ThemeCardShower backs theme.save's card (commands_theme_card.go).
 	ThemeCardShower
 	// CheckoutsBackend backs thread.checkouts (commands_thread_checkouts.go).
@@ -784,7 +782,13 @@ func FormatThreadItems(snap *v1.ThreadItemsSnapshot, full bool) string {
 			body = "note: " + line(it.GetNote().GetText())
 		case it.GetHtml() != nil:
 			h := it.GetHtml()
-			body = "page: " + h.GetPath()
+			body = "artifact: " + h.GetPath()
+			if id := h.GetArtifactId(); id != "" {
+				body = "artifact " + id + ": " + h.GetPath()
+			}
+			if n := len(h.GetFiles()) - 1; n > 0 {
+				body += fmt.Sprintf(" and %d more", n)
+			}
 			if h.GetMarkup() != "" {
 				body = "visual"
 			}

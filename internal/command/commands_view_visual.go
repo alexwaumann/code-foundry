@@ -4,11 +4,13 @@ import (
 	"context"
 	"reflect"
 	"strings"
-
-	"connectrpc.com/connect"
-
-	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 )
+
+// VisualResult is view.visual's JSON.
+type VisualResult struct {
+	ThreadID string `json:"threadId"`
+	ItemID   string `json:"itemId" doc:"The visual's item in the thread's conversation."`
+}
 
 func (d ViewDeps) visualCommand() Command {
 	return Command{
@@ -30,11 +32,10 @@ func (d ViewDeps) visualCommand() Command {
 			if strings.TrimSpace(html) == "" {
 				return Result{}, InvalidArg("html", "needs nonblank HTML")
 			}
-			res, err := d.Inline.ShowHtml(ctx, connect.NewRequest(&v1.ShowThreadHtmlRequest{ThreadId: id, Markup: html, Title: a.String("title")}))
+			item, err := d.Attach.ShowVisual(ctx, id, html, a.String("title"))
 			if err != nil {
 				return Result{}, err
 			}
-			item := res.Msg.GetItem().GetId()
 			return Result{Message: "shown visual " + item + " in thread " + id, JSON: VisualResult{ThreadID: id, ItemID: item}}, nil
 		},
 	}

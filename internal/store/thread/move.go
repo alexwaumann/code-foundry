@@ -520,6 +520,7 @@ func (m *Manager) moveStopped(ctx context.Context, id string, job *moveJob) (boo
 	m.mu.Unlock()
 	m.log.Info("thread moved", "thread", id, "to", job.place, "cwd", job.placed.path)
 	m.noteMembers(ctx, id, movedNote(job), "")
+	m.projectsChanged(id)
 	m.movedHooks(id, job)
 	job.done <- nil
 	return true, nil
@@ -541,6 +542,7 @@ func (r *runner) onMoved(job *moveJob, relocated bool) {
 	}
 	r.st.proj.w.add(Item{ID: r.st.proj.nextID("note"), Kind: KindNote, Text: movedNote(job)})
 	r.log().info("thread moved", "to", job.place, "path", job.placed.path, "transcript_relocated", relocated)
+	r.m.projectsChanged(r.id)
 	r.m.movedHooks(r.id, job)
 	job.done <- nil
 }

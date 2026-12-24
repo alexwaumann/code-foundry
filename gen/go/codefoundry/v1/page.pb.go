@@ -26,7 +26,7 @@ type PageOwnerSource int32
 
 const (
 	PageOwnerSource_PAGE_OWNER_SOURCE_UNSPECIFIED PageOwnerSource = 0
-	// The thread showed it (view.inline, view.open.page), the last it did with the page.
+	// The thread showed it (artifact.attach, page.open), the last it did with the page.
 	PageOwnerSource_PAGE_OWNER_SOURCE_SHOWN PageOwnerSource = 1
 	// The thread's Claude wrote or edited it (Write, Edit, MultiEdit), the last it did
 	// with the page.
@@ -165,7 +165,7 @@ type PageAccess struct {
 	// The preview server can deliver this ordinary trusted page directly
 	// after rechecking document_id. v0.29.0 does not send it.
 	DirectPreview bool `protobuf:"varint,12,opt,name=direct_preview,json=directPreview,proto3" json:"direct_preview,omitempty"`
-	// What page.trust.set needs to change the trust: it names the decision the
+	// What page.trust needs to change the trust: it names the decision the
 	// user saw, not the file's content. Empty when the page cannot be trusted.
 	TrustRevision string `protobuf:"bytes,14,opt,name=trust_revision,json=trustRevision,proto3" json:"trust_revision,omitempty"`
 	// "restore" when trusting the page again brings back its saved keys.

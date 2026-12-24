@@ -147,19 +147,37 @@ func showTab(ctx context.Context, o tabs, t ThreadGetter, e Emitter, uctx Contex
 			return Result{}, err
 		}
 	}
-	focus := wantsFocus(uctx, a)
-	c, err := o.open(ctx, uctx, itemTab(kind, id, params), a.String("pane"), focus)
+	out, err := openItem(ctx, o, e, uctx, a, id, kind, params)
 	if err != nil {
 		return Result{}, err
 	}
+	return out.result(uctx), nil
+}
+
+// openItem opens the tab of kind for thread id, or of no thread for "", and says where it is.
+func openItem(ctx context.Context, o tabs, e Emitter, uctx Context, a Args, id, kind string, params map[string]string) (PanelResult, error) {
+	focus := wantsFocus(uctx, a)
+	c, err := o.open(ctx, uctx, itemTab(kind, id, params), a.String("pane"), focus)
+	if err != nil {
+		return PanelResult{}, err
+	}
 	out := PanelResult{Windows: windowsOf(e), Thread: id}
 	out.placed(c, focus)
-	o.where(&out, id)
-	res := Result{JSON: out}
-	if uctx.ActiveView == "" {
-		res.Message = out.message()
+	if id != "" {
+		o.where(&out, id)
+	} else if _, _, tb := o.store.Snapshot().State.FindTab(out.Tab); tb != nil {
+		out.TabThread = tb.Thread
 	}
-	return res, nil
+	return out, nil
+}
+
+// result is r as an item verb's: its text is for who asked outside the app.
+func (r PanelResult) result(uctx Context) Result {
+	res := Result{JSON: r}
+	if uctx.ActiveView == "" {
+		res.Message = r.message()
+	}
+	return res
 }
 
 // showItem is showTab with the view verbs' dependencies.

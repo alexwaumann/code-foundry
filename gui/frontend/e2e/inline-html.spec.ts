@@ -3,7 +3,7 @@ import { mockPost, openApp, resetMock, row, threadsOpenAsTabs } from "./fixtures
 import { paneWith } from "./shell-surfaces";
 
 /**
- * Inline pages (code-foundry view.inline) over the mock's scripted thread in its "html"
+ * Inline pages (code-foundry artifact.attach) over the mock's scripted thread in its "html"
  * state (mock/thread.ts): a working turn showing docs/hello.html (themed, asks for its
  * height with cf:resize) and docs/gone.html (missing).
  */

@@ -339,16 +339,13 @@ service ThreadService {
   // they could not be read. Skills and project commands are not in it
   // (FilesystemService.ListSkills).
   rpc BuiltinSlashCommands(BuiltinSlashCommandsRequest) returns (BuiltinSlashCommandsResponse) {}
-  // ShowHtml appends a reply visual or a Page link at the current thread position.
-  // Files are checked under home or the Pages root. Markup never grants file access.
-  rpc ShowHtml(ShowThreadHtmlRequest) returns (ShowThreadHtmlResponse) {}
   // ShowTheme puts a theme card in a thread's conversation: a `theme` item at the thread's
-  // current position, as ShowHtml places a page. code-foundry theme save adds one when it
+  // current position, as artifact.attach places a card. code-foundry theme save adds one when it
   // runs from the thread. The theme must be a valid theme file (InvalidArgument
   // otherwise); nothing is written to the themes directory.
   rpc ShowTheme(ShowThreadThemeRequest) returns (ShowThreadThemeResponse) {}
   // AddNote puts a note in a thread's conversation: a `note` item (a line the daemon
-  // adds, not Claude's) at the thread's current position, as ShowHtml places a page. It
+  // adds, not Claude's) at the thread's current position, as artifact.attach places a card. It
   // starts no turn and does not unarchive the thread. INVALID_ARGUMENT for empty text.
   rpc AddNote(AddThreadNoteRequest) returns (AddThreadNoteResponse) {}
 }
@@ -387,27 +384,46 @@ message ThreadItem {
     CommandOutputItem command_output = 19;
     // A line the daemon adds, not Claude (a fork's "Forked from <parent>").
     NoteItem note = 20;
-    // A Page link or visual (ThreadService.ShowHtml).
+    // An artifact's card (artifact.attach) or a visual (view.visual).
     HtmlItem html = 21;
     // A theme the thread saved (ThreadService.ShowTheme).
     ThemeItem theme = 22;
   }
 }
 
-// A Page link (view.inline) or an immutable reply visual (view.visual).
+// The card of an artifact that a thread attached, or a visual: a drawing in the reply, which has
+// only markup and a title.
 message HtmlItem {
-  // Relative to the thread's cwd when the file is inside it, else absolute.
+  // The file, of images the first one: relative to the thread's cwd when it is inside it, else
+  // absolute.
   string path = 1;
-  // The page's title as the caller gave it; empty: the GUI shows the file name.
+  // The title as somebody gave it; empty: the GUI shows the file name.
   string title = 2;
   // The thread's cwd when the item was made: the base a relative path resolves against.
   string base_dir = 3;
-  // Immutable reply visual. When present, path and base_dir are empty.
+  // A visual's HTML.
   string markup = 4;
-  // Optional Page card metadata. Thumbnail is a small base64 PNG, never a URL.
   string icon = 5;
   string description = 6;
+  // A small base64 PNG, never a URL. Only cards from before v1.0.0 have one.
   string thumbnail = 7;
+  // The artifact's id. Empty for a visual, and for the card of a page from before artifacts had
+  // records.
+  string artifact_id = 8;
+  // What the artifact is; a card without a kind is a page's.
+  ArtifactKind kind = 9;
+  // Of images: the absolute path of each.
+  repeated string files = 10;
+}
+
+enum ArtifactKind {
+  ARTIFACT_KIND_UNSPECIFIED = 0;
+  // An HTML file.
+  ARTIFACT_KIND_PAGE = 1;
+  // A Markdown file.
+  ARTIFACT_KIND_DOCUMENT = 2;
+  // One or more images.
+  ARTIFACT_KIND_IMAGES = 3;
 }
 
 // A theme the thread saved (code-foundry theme save from the thread). The GUI draws a card
@@ -1256,32 +1272,6 @@ message ThreadSlashCommandsChange {
   uint64 seq = 2;
   // The whole new list.
   repeated SlashCommand commands = 3;
-}
-
-message ShowThreadHtmlRequest {
-  string thread_id = 1;
-  // Absolute (the CLI resolves a relative path against its own directory).
-  string path = 2;
-  string title = 3;
-  // Add a second Page link even if one could be reused.
-  bool again = 4;
-  // The page also opens as a tab beside the thread (view.inline --panel): a link to it anywhere
-  // in the thread is reused, not only one since the last user message.
-  bool panel = 5;
-  // Append a fresh reply visual instead of showing a file. Exclusive with path, panel and again.
-  string markup = 6;
-  // Optional Page card metadata. Thumbnail is a small base64 PNG, never a URL.
-  string icon = 7;
-  string description = 8;
-  string thumbnail = 9;
-}
-
-message ShowThreadHtmlResponse {
-  ThreadItem item = 1;
-  // An existing Page link was reused, updating its title if supplied.
-  bool reused = 2;
-  // An older link to the same page, if one exists. Always empty for visuals.
-  string earlier_item_id = 3;
 }
 
 message AddThreadNoteRequest {

@@ -2,6 +2,7 @@ package publicrecord
 
 import (
 	"encoding/json"
+	"path/filepath"
 	"slices"
 	"strings"
 
@@ -42,7 +43,10 @@ func itemKind(m *v1.ThreadItem) pageapi.TranscriptItemKind {
 	case *v1.ThreadItem_Note:
 		return pageapi.ItemNote
 	case *v1.ThreadItem_Html:
-		return pageapi.ItemHTML
+		if m.GetHtml().GetMarkup() != "" {
+			return pageapi.ItemVisual
+		}
+		return pageapi.ItemArtifact
 	case *v1.ThreadItem_Theme:
 		return pageapi.ItemTheme
 	}
@@ -139,14 +143,13 @@ func Item(m *v1.ThreadItem, whole bool) pageapi.TranscriptItem {
 			}
 		}
 	case *v1.ThreadItem_Html:
-		h := p.Html
-		out.HTML = &pageapi.TranscriptHTML{
-			Path: h.GetPath(), BaseDir: h.GetBaseDir(), Title: h.GetTitle(), Description: h.GetDescription(), Icon: h.GetIcon(),
-		}
-		if whole {
-			out.HTML.Markup, out.HTML.Thumbnail = h.GetMarkup(), h.GetThumbnail()
+		if h := p.Html; h.GetMarkup() == "" {
+			out.Artifact = artifactCard(h)
 		} else {
-			out.Truncated = h.GetMarkup() != "" || h.GetThumbnail() != ""
+			out.Visual, out.Truncated = &pageapi.TranscriptVisual{Title: h.GetTitle()}, !whole
+			if whole {
+				out.Visual.Markup = h.GetMarkup()
+			}
 		}
 	case *v1.ThreadItem_Theme:
 		t := p.Theme
@@ -154,6 +157,25 @@ func Item(m *v1.ThreadItem, whole bool) pageapi.TranscriptItem {
 			ID: t.GetTheme().GetId(), Name: t.GetTheme().GetName(), Applied: t.GetApplied(), Previous: t.GetPrevious(),
 			PreviousVersion: t.GetPreviousVersion(), PreviousGone: t.GetPreviousGone(),
 		}
+	}
+	return out
+}
+
+// artifactCard is the card of an artifact. One from before artifacts had records is of a page.
+func artifactCard(h *v1.HtmlItem) *pageapi.TranscriptArtifact {
+	out := &pageapi.TranscriptArtifact{
+		ArtifactID: h.GetArtifactId(), Kind: Named[pageapi.ArtifactKind](h.GetKind()), Title: h.GetTitle(), Description: h.GetDescription(), Icon: h.GetIcon(),
+		Files: slices.Clone(h.GetFiles()),
+	}
+	if out.Kind == "" {
+		out.Kind = pageapi.ArtifactPage
+	}
+	if len(out.Files) == 0 {
+		path := h.GetPath()
+		if !filepath.IsAbs(path) {
+			path = filepath.Join(h.GetBaseDir(), path)
+		}
+		out.Files = []string{path}
 	}
 	return out
 }

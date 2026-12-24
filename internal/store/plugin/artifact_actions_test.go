@@ -69,6 +69,10 @@ func TestArtifactActions(t *testing.T) {
 		{"pr.merge", target + `,"headSha":"` + sha + `","method":"merge","deleteBranch":true}`, pr(map[string]string{"head-sha": sha, "method": "merge", "delete-branch": "true"})},
 		{"pr.auto-merge", target + `,"headSha":"` + sha + `","method":"squash"}`, pr(map[string]string{"head-sha": sha, "method": "squash"})},
 		{"pr.auto-merge", target + `,"on":false}`, pr(map[string]string{"on": "false"})},
+		// Left out keeps the text, and empty takes it away.
+		{"artifact.edit", `{"artifact":"a-1","title":"The plan","icon":""}`, map[string]string{"artifact": "a-1", "title": "The plan", "icon": ""}},
+		{"thread.artifact.link", `{"thread":"s-abc","artifact":"a-1"}`, map[string]string{"thread": "s-abc", "artifact": "a-1"}},
+		{"thread.artifact.link", `{"thread":"s-abc","artifact":"a-1","linked":false}`, map[string]string{"thread": "s-abc", "artifact": "a-1", "linked": "false"}},
 	} {
 		tried[tc.name] = true
 		a, err := m.ArtifactAction(tc.name, tc.raw, "a file", false)

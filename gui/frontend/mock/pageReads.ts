@@ -21,6 +21,7 @@ import type { HastNode } from "../src/lib/inlineHtml";
 import type { CheckoutTarget, ReadTypes } from "../src/pagelib/operations";
 import { lookupGitHub, searchGitHub } from "./clone";
 import { appReads } from "./appReads";
+import { artifactReads } from "./artifactReads";
 import { isCommitSha, normalizeSlug, prDetailCall } from "./ghRules";
 import { listPublishOwners } from "./create";
 import { asked, gitChanges, gitCompare, gitFile } from "./gitCompare";
@@ -249,6 +250,7 @@ const reads: Record<string, Answer> = {
   ...threadReads,
   ...fileSearchReads,
   ...ownReads,
+  ...artifactReads,
 
   "action.list": ({ world, args }) => actionList(world, args),
   "action.get": ({ world, args }) => actionGet(world, args as unknown as ReadTypes["action.get"][0]),

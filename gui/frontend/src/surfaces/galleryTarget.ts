@@ -1,12 +1,9 @@
 /**
- * The Gallery surface's tabs. One tab per title: the id comes from the title alone, so
- * opening a title again finds its tab and openTab (shell/host.ts) hands it the new images.
- * The images are the daemon's JSON (view.open.gallery) kept as it came, since a tab's params
- * are strings. Pure.
+ * The Gallery surface's images: the daemon's JSON (view.open.gallery, artifact.open) kept as it
+ * came, since a tab's params are strings. Which tab a set has is shell/identity.ts's. Pure.
  */
 import { fileName } from "@/lib/filePath";
 import { plainLine } from "@/lib/plainText";
-import { tabId, type Tab } from "@/shell/host";
 
 export const GALLERY_KIND = "gallery";
 
@@ -18,14 +15,6 @@ export interface GalleryImage {
   caption: string;
   /** The file's modification time the daemon saw; 0 for an image that will not show. */
   stamp: number;
-}
-
-/** The tab view.open.gallery's params open: { title, images, project, base }. Null when they name no images. */
-export function galleryTab(p: Readonly<Record<string, string>>): Tab | null {
-  const title = p.title ?? "";
-  const images = p.images ?? "";
-  if (!title || parseGalleryImages(images).length === 0) return null;
-  return { id: tabId(GALLERY_KIND, { title }), kind: GALLERY_KIND, title, params: { title, images, project: p.project ?? "", base: p.base ?? "" } };
 }
 
 /** A tab's images param, as a list; what is not an image is left out, and bad JSON is none. */

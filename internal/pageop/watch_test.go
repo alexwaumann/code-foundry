@@ -144,6 +144,7 @@ func TestWatches(t *testing.T) {
 		"action.list":      true, "action.get": true, "action.last": true, "action.runs": true, "action.run.get": true, "action.run.output": true,
 		"terminal.list": true, "terminal.get": true, "terminal.text": true,
 		"plugin.logs": true, "plugin.installs": true, "plugin.menu": true, "theme.check": true, "daemon.capabilities": true,
+		"artifact.list":  true,
 		"git.operations": true, "git.operation.get": true, "git.operation.output": true,
 	}
 	for _, tc := range threadWatches {
