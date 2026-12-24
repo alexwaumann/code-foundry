@@ -13,9 +13,11 @@ import (
 
 // What a sandboxed thread does not read: the app's own files (Options.Private), other threads'
 // files of output (Options.Output), and a resident's home and transcripts unless it is that
-// resident. Claude starts with them as settings (--settings): its permission rules keep them
-// from its file tools and from a Bash command that names one, and its sandbox from what a
-// command reads in the end. Claude's rules make no exception inside a folder they deny, so the
+// resident. Nor does it write the app's own files, or those that it reads but that say what
+// the daemon does (Options.Kept, SandboxSaid): its sandbox keeps a command from writing in the
+// home, but not its file tools. Claude starts with them as settings (--settings): its
+// permission rules keep them from its file tools and from a Bash command that names one, and
+// its sandbox from what a command reads in the end. Claude's rules make no exception inside a folder they deny, so the
 // output folders are named one by one, those there as the thread starts; its sandbox denies the
 // whole output folder but the thread's own (sandbox.filesystem.allowRead), so a command does not
 // read one made later either. A thread that is not sandboxed gets none of them: what it reads is
@@ -49,13 +51,21 @@ func (m *Manager) privateSettings(s Thread) string {
 		return ""
 	}
 	var c claudeSettings
-	deny := func(p string) {
+	denyTo := func(tool, p string) {
 		for _, p := range ruleSpellings(p) {
-			c.Permissions.Deny = append(c.Permissions.Deny, "Read(/"+p+")")
+			c.Permissions.Deny = append(c.Permissions.Deny, tool+"(/"+p+")")
 		}
 	}
+	deny := func(p string) { denyTo("Read", p) }
 	for _, p := range m.opts.Private {
 		deny(p)
+		denyTo("Edit", p)
+	}
+	for _, p := range m.opts.Kept {
+		denyTo("Edit", p)
+	}
+	if p := m.opts.SandboxSaid; p != "" {
+		denyTo("Edit", p) // a thread that said "not sandboxed" here would spawn without these
 	}
 	if out := m.opts.Output; out != "" {
 		own := filepath.Join(out, s.ID)

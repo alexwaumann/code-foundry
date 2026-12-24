@@ -139,6 +139,9 @@ type Options struct {
 	// of every thread's files of output (paths.Output): it reads only its own (private.go).
 	Private []string
 	Output  string
+	// Kept are the app's files that a sandboxed thread reads but does not write: what keeps the
+	// daemon off (paths.Stopped). SandboxSaid is one too.
+	Kept []string
 	// SandboxSaid is the file that keeps what Claude last said of its sandbox across restarts,
 	// for the first spawn after one (private.go). "": not kept.
 	SandboxSaid string

@@ -19,6 +19,7 @@ func TestPrivateSettings(t *testing.T) {
 	e := newEnv(t, func(o *Options) {
 		o.Private = []string{filepath.Join(home, "daemon.token"), filepath.Join(home, "db.sqlite*")}
 		o.Output = out
+		o.Kept, o.SandboxSaid = []string{filepath.Join(home, "daemon.stopped")}, filepath.Join(home, "sandbox-said.json")
 	})
 	s := e.stopped("worker")
 	other := e.stopped("other")
@@ -50,17 +51,20 @@ func TestPrivateSettings(t *testing.T) {
 		t.Fatal("no settings for a sandboxed thread")
 	}
 	rule := func(p string) string { return "Read(/" + p + ")" }
+	edit := func(p string) string { return "Edit(/" + p + ")" }
 	for _, want := range []string{
 		rule(filepath.Join(home, "daemon.token")), rule(filepath.Join(home, "db.sqlite*")),
 		rule(filepath.Join(out, other.ID, "**")),
 		rule(filepath.Join(emberHome, "**")), rule(filepath.Join(emberTranscripts, "**")),
+		edit(filepath.Join(home, "daemon.token")), edit(filepath.Join(home, "db.sqlite*")),
+		edit(filepath.Join(home, "daemon.stopped")), edit(filepath.Join(home, "sandbox-said.json")),
 	} {
 		if !slices.Contains(got.Permissions.Deny, want) {
 			t.Errorf("deny %q lacks %q", got.Permissions.Deny, want)
 		}
 	}
 	for _, r := range got.Permissions.Deny {
-		if r == rule(filepath.Join(out, s.ID, "**")) || r == rule(home) {
+		if r == rule(filepath.Join(out, s.ID, "**")) || r == rule(home) || r == rule(filepath.Join(home, "daemon.stopped")) {
 			t.Errorf("deny %q keeps its own", r)
 		}
 	}

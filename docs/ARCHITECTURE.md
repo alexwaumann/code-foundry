@@ -100,8 +100,9 @@ origin and streams would use them up. The pages listener serves files and no API
   thread read its own folder of it. A thread keeps 100 MB, the oldest going first, until it is
   archived.
 - A sandboxed thread's Claude starts with settings that keep from it the window's token, the
-  database, other threads' output and a resident's own files (`thread/private.go`): its
-  permission rules reach its file tools, and its sandbox what a command reads. Whether it is
+  database, other threads' output and a resident's own files, and keep its file tools from
+  writing the marks that say what the daemon does (`thread/private.go`): its permission rules
+  reach its file tools, and its sandbox what a command reads. Whether it is
   sandboxed is what Claude said last, kept across restarts, as Claude says it only once it runs.
 - A thread uses loopback because a sandbox can keep it from the socket.
 - A plugin runs as the user once it is on, and so does a watched plugin's build and a Claude Code
