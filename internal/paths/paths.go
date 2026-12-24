@@ -49,6 +49,11 @@ const EnvThread = "CODE_FOUNDRY_THREAD"
 // the artifacts folder, and stays: pages and skills that threads wrote name it.
 const EnvPages = "CODE_FOUNDRY_PAGES"
 
+// ThreadVars are what the daemon gives a thread's processes to say whose they are and where
+// the daemon is. What runs as the user's (a daemon started by hand, the app's window) leaves
+// them out of what it inherits, so that it is not taken for the thread.
+var ThreadVars = []string{EnvEndpoint, EnvToken, EnvThread, EnvPages}
+
 // Every action run (internal/store/action) gets these: the project's main checkout and
 // the worktree the run belongs to (its cwd).
 const (

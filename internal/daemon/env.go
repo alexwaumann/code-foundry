@@ -62,7 +62,7 @@ func loopbackURL(port int) string { return "http://127.0.0.1:" + strconv.Itoa(po
 // daemon's own values (threadEnv, and their own paths.EnvThread and paths.EnvToken).
 func scrubEndpointEnv(log *slog.Logger) {
 	var vars []string
-	for _, k := range []string{paths.EnvEndpoint, paths.EnvToken, paths.EnvThread, paths.EnvPages} {
+	for _, k := range paths.ThreadVars {
 		if _, ok := os.LookupEnv(k); ok {
 			_ = os.Unsetenv(k)
 			vars = append(vars, k)
