@@ -378,6 +378,9 @@ func openStores(ctx context.Context, log *slog.Logger, p paths.Paths, children *
 		// And the artifacts it makes go in <home>/artifacts/<thread id> (childcontext.go). The
 		// link with the folder's old name, on a home from before 1.0.0, is the same folder.
 		PagesRoot: p.Artifacts(),
+		// What a sandboxed thread does not read: the window's token, the pages' key, the database
+		// and its log, and other threads' output (internal/store/thread private.go).
+		Private: []string{p.Token(), p.PagesKey(), p.DB() + "*"}, Output: p.Output(),
 		PagesLink: p.PagesLink(),
 		// What a thread's pages kept in <home>/page-storage/<thread id> before v0.26.0 goes with it.
 		PageStorageRoot: p.PageStorage(),

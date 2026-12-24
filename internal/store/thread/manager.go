@@ -134,6 +134,11 @@ type Options struct {
 	// spelling is in a folder it was given, so while the link is there it is an --add-dir too, and
 	// a page by its path is attached as one in the folder (checkPage).
 	PagesLink string
+	// Private are the app's files that a sandboxed thread does not read: the window's token, the
+	// database (as Claude's permission rules name paths: "*" for any name). Output is the folder
+	// of every thread's files of output (paths.Output): it reads only its own (private.go).
+	Private []string
+	Output  string
 	// PageStorageRoot holds a directory per thread id with what the thread's pages kept
 	// before v0.26.0 (paths.PageStorage). Removed with the thread; New leaves it alone.
 	PageStorageRoot string
@@ -371,6 +376,10 @@ type Manager struct {
 	cancel context.CancelFunc
 	wg     sync.WaitGroup // runners and naming calls
 
+	// sandboxByProject is what the last Claude in each project said of its sandbox, by project
+	// id ("" for none), for a spawn of a thread whose Claude has not said (private.go). Under mu.
+	sandboxByProject map[string]bool
+
 	// builtins is Claude Code's own slash commands (builtincommands.go).
 	builtins builtinCatalogue
 
@@ -500,6 +509,9 @@ type record struct {
 	// unsandboxed: the Claude that runs said, as its last turn began, that its commands run
 	// without a sandbox (sandbox.go). In memory only.
 	unsandboxed bool
+	// sandboxSaid: a Claude of the thread has said whether it is sandboxed, sandboxedSaid, and
+	// its next spawn takes that (private.go). In memory only.
+	sandboxSaid, sandboxedSaid bool
 }
 
 var _ Store = (*Manager)(nil)
@@ -530,7 +542,7 @@ func New(ctx context.Context, opts Options) (*Manager, error) {
 	if err != nil {
 		return nil, err
 	}
-	m := &Manager{opts: opts, log: opts.Log, recs: map[string]*record{}, retired: retired,
+	m := &Manager{opts: opts, log: opts.Log, recs: map[string]*record{}, retired: retired, sandboxByProject: map[string]bool{},
 		viewers: map[string]int{}, threads: map[string]*threadLog{}, cacheTTL: opts.CacheTTL}
 	m.ctx, m.cancel = context.WithCancel(context.WithoutCancel(ctx))
 	m.servers = newServerWatch(m, opts.ServerProbe)
@@ -1246,7 +1258,7 @@ func (m *Manager) claudeCommand(ctx context.Context, s Thread, l launch, g grant
 	mem = memorySpawned(l, s.MemoryHash, entries, memOK)
 	sa := spawnArgs{model: s.Model, effort: s.Effort, perm: s.PermissionMode,
 		allowedTools: allowedTools(append(residentAllow, g.allow...)), disallowedTools: append(residentDeny, g.deny...),
-		appendSystemPrompt: systemPrompt(s, "", entries)}
+		appendSystemPrompt: systemPrompt(s, "", entries), settings: m.privateSettings(s)}
 	if m.opts.SkillsDir != "" {
 		// First, so the skills load whatever else is added.
 		sa.addDirs = append(sa.addDirs, m.opts.SkillsDir)

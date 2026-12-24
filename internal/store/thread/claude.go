@@ -116,6 +116,8 @@ type spawnArgs struct {
 	// allowedTools / disallowedTools are permission rules ("Bash(git push:*)") passed
 	// as --allowedTools / --disallowedTools (an effort restart's session grants).
 	allowedTools, disallowedTools []string
+	// settings is passed as --settings when set: Claude's settings as JSON (private.go).
+	settings string
 }
 
 // streamArgs are the protocol flags of every thread's claude: no positional prompt, the
@@ -162,6 +164,9 @@ func (l launch) argv(claude string, a spawnArgs) []string {
 	}
 	if len(a.disallowedTools) > 0 {
 		argv = append(append(argv, "--disallowedTools"), a.disallowedTools...)
+	}
+	if a.settings != "" {
+		argv = append(argv, "--settings", a.settings)
 	}
 	if a.appendSystemPrompt != "" {
 		argv = append(argv, "--append-system-prompt", a.appendSystemPrompt)

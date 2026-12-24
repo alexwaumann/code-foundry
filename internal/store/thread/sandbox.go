@@ -15,12 +15,18 @@ func (m *Manager) Sandboxed(id string) bool {
 	return !ok || !rec.unsandboxed
 }
 
-// noteSandbox records what thread id's Claude said as a turn began.
+// noteSandbox records what thread id's Claude said as a turn began, also for its next spawn
+// and the next of its project's (private.go).
 func (m *Manager) noteSandbox(id string, sandboxed bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	rec, ok := m.recs[id]
-	if !ok || rec.unsandboxed == !sandboxed {
+	if !ok {
+		return
+	}
+	rec.sandboxSaid, rec.sandboxedSaid = true, sandboxed
+	m.sandboxByProject[rec.s.ProjectID] = sandboxed
+	if rec.unsandboxed == !sandboxed {
 		return
 	}
 	rec.unsandboxed = !sandboxed

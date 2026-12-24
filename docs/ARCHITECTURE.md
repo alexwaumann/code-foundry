@@ -75,6 +75,11 @@ origin and streams would use them up. The pages listener serves files and no API
   argument wrong does not pass for the user, and a message's sender is the thread that sent it. The
   API puts that into the call's context once, for every command. What a call says is only what it is
   about: with `--context-thread` a thread acts on another one, and still asks as itself.
+- The socket needs no token, so there the process at the other end says first who asks
+  (`daemon/peer.go`): the kernel names it, and under a process that the daemon started it is what
+  the daemon gave that one, so a thread's command is its thread's whatever it sends. One that
+  launchd took over is named by the environment it and its parents started with, and one that
+  names a thread without its token is refused rather than taken for the user.
 - A thread's token opens the few procedures that its CLI calls (`internal/capability/threads.go`),
   and no others: what a thread does is a command or a read of the public data, so what those refuse
   holds. The refusal says so. A test reads the CLI's calls and compares them with the list.
@@ -92,7 +97,11 @@ origin and streams would use them up. The pages listener serves files and no API
   (`request/reads.go`). An agent's event stream has no command lines.
 - What a thread is told the end of, it has whole in `<home>/output/<thread>/`: a command's output,
   written as it prints, and a terminal it read. Only the daemon writes there, and a sandbox lets the
-  thread read it. A thread keeps 100 MB, the oldest going first, until it is archived.
+  thread read its own folder of it. A thread keeps 100 MB, the oldest going first, until it is
+  archived.
+- A sandboxed thread's Claude starts with settings that keep from it the window's token, the
+  database, other threads' output and a resident's own files (`thread/private.go`): its
+  permission rules reach its file tools, and its sandbox what a command reads.
 - A thread uses loopback because a sandbox can keep it from the socket.
 - A plugin runs as the user once it is on, and so does a watched plugin's build and a Claude Code
   plugin's hooks. So a sandboxed thread's install, enable or link of one asks too, and the yes is
