@@ -724,6 +724,18 @@ describe("a request of the app's own", () => {
     expect(screen.getByTestId("thread-permission-allow").className).toContain("danger");
   });
 
+  it("to read a terminal: the terminal, its command and last lines; Allow once; in this thread it may follow it", () => {
+    const terminal = { name: "zsh", folder: "~/src/code-foundry", command: "make release", tail: ["building", "release: tag v1.0.0 already exists"] };
+    mount(appAsk({ title: "Let this thread read your terminal?", description: "To see why the release failed.", inputJson: "{}",
+      app: { ...APP, action: "terminal.text", note: "It gets the text once: 212 lines, up to where the terminal is when you allow it.", allowLabel: "Allow once", terminal } }));
+    expect(prompt().textContent).toContain("Let this thread read your terminal?");
+    expect(screen.getByTestId("thread-request-terminal").textContent).toBe("zsh · ~/src/code-foundry$ make releasebuildingrelease: tag v1.0.0 already exists");
+    expect(screen.getByTestId("thread-permission-allow").textContent).toBe("Allow once 1");
+    fireEvent.keyDown(prompt(), { key: "2" });
+    expect(screen.getByTestId("thread-session-scope").textContent).toContain("Let this thread read this terminal until it is archived?");
+    expect(screen.getByTestId("thread-session-scope").textContent).toContain("follow it");
+  });
+
   it("a worker's, on its lead: the worker asks, and nobody passed it up", () => {
     useThreadsStore.setState((s) => ({ byId: { ...s.byId, "s-w": thread("s-w", { name: "Builder", createdBy: "s-r1" }) } }));
     mount(appAsk({ passedUp: { threadId: "s-w", name: "Builder", threadAsk: false, assuming: "", byApp: true } }));

@@ -14,6 +14,7 @@ import {
   ThreadRequestState,
   ThreadService,
   ToolCallStatus,
+  type AppRequest,
   type ThreadEvent,
   type ThreadItem,
   type ThreadPendingRequest,
@@ -91,6 +92,19 @@ export interface AppRequestView {
   danger: boolean;
   /** "Allow in this thread" is offered (allow_session). */
   inThread: boolean;
+  /** The user's terminal that the thread asks to read: only the window gets it. */
+  terminal?: AppTerminalView;
+}
+
+/** What the user is shown of a terminal that a thread asks to read (proto AppRequestTerminal). */
+export interface AppTerminalView {
+  /** What runs in it ("zsh"), and the folder it is in. */
+  name: string;
+  folder: string;
+  /** The command line that runs in it, or the last one that did; "" when none is known. */
+  command: string;
+  /** Its last lines. */
+  tail: string[];
 }
 
 /** A worker's question or permission prompt its lead passed up to the user: the item is on the lead, its answer goes to the worker. */
@@ -299,6 +313,14 @@ const requestState: Record<ThreadRequestState, RequestStateView> = {
   [ThreadRequestState.CANCELLED]: "cancelled",
 };
 
+function appRequestView(a: AppRequest): AppRequestView {
+  const t = a.terminal;
+  return {
+    action: a.action, summary: a.summary, note: a.note, allowLabel: a.allowLabel, denyLabel: a.denyLabel, danger: a.danger, inThread: a.inThread,
+    ...(t ? { terminal: { name: t.name, folder: t.folder, command: t.command, tail: [...t.tail] } } : {}),
+  };
+}
+
 function toRequestView(r: ThreadRequestItem): ThreadRequestView {
   return {
     requestId: r.requestId,
@@ -317,7 +339,7 @@ function toRequestView(r: ThreadRequestItem): ThreadRequestView {
     message: r.message,
     answers: { ...r.answers },
     ...(r.passedUp ? { passedUp: { threadId: r.passedUp.fromThreadId, name: r.passedUp.fromName, threadAsk: r.passedUp.threadAsk, assuming: r.passedUp.assuming, byApp: r.passedUp.byApp } } : {}),
-    ...(r.app ? { app: { action: r.app.action, summary: r.app.summary, note: r.app.note, allowLabel: r.app.allowLabel, denyLabel: r.app.denyLabel, danger: r.app.danger, inThread: r.app.inThread } } : {}),
+    ...(r.app ? { app: appRequestView(r.app) } : {}),
   };
 }
 

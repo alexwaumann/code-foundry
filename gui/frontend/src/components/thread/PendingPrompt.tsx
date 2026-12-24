@@ -129,7 +129,15 @@ function PermissionPrompt({ r, respond, back }: PromptProps) {
     <div className="pend perm" ref={root} tabIndex={-1} role="group" aria-label={`Permission request: ${r.displayName || r.toolName}`}
       data-keys-local="" data-compose-stop={draft.editing ? undefined : ""} data-testid="thread-permission" data-request-id={r.requestId} data-review={panel ?? undefined} onKeyDown={onKeyDown}>
       <RequestBody>
-        {panel === "session" && (app ? (
+        {panel === "session" && (app?.terminal ? (
+          <div className="request-scope" data-testid="thread-session-scope">
+            <b>Let {owner} read this terminal until it is archived?</b>
+            <ul>
+              <li>{r.passedUp ? owner : "This thread"} can read this terminal again, and follow it, without asking you.</li>
+              <li>Your other terminals still ask.</li>
+            </ul>
+          </div>
+        ) : app ? (
           <div className="request-scope" data-testid="thread-session-scope">
             <b>Allow this command for {owner} until it is archived?</b>
             <ul>
