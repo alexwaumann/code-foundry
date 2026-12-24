@@ -468,6 +468,21 @@ func TestLinkIsNotRead(t *testing.T) {
 	})
 }
 
+// A kept version is no file that a thread may attach, and so edit through Code Foundry.
+func TestKeptVersionIsNoArtifact(t *testing.T) {
+	e := setup(t)
+	a := e.attach("s-lead", Attachment{Files: []string{e.file("s-lead/p.html", "one")}})
+	e.save(a.ID)
+	kept, err := e.KeptFile(a.ID, 1, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _, err = e.Attach(context.Background(), "s-lead", Attached, Attachment{Files: []string{kept}})
+	if !errors.Is(err, ErrInvalidArgument) || !strings.Contains(err.Error(), "a version that Code Foundry keeps") {
+		t.Errorf("attach of a kept version: %v", err)
+	}
+}
+
 // Images are kept together; one that is gone is noted, and going back writes the others and
 // leaves it as it is.
 func TestImagesWithOneGone(t *testing.T) {

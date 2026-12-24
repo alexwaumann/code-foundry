@@ -155,6 +155,10 @@ type Deps struct {
 	PageCheck command.PageChecker
 	// PagesRoot is the threads' pages directories' folder (ViewDeps.PagesRoot).
 	PagesRoot string
+	// PageInBrowser opens a page in the user's browser (ViewDeps.PageInBrowser), PageExport makes
+	// one into one file for page.export; nil: those fail with Unimplemented.
+	PageInBrowser func(ctx context.Context, path string) (url string, err error)
+	PageExport    command.PageExporter
 	// ShippedSkills lists the skills the daemon ships to every thread (skills.Shipped),
 	// for daemon.capabilities, which also reads Daemon, Settings, Memory, Plugin, Skills
 	// and Presence. Nil: none listed.
@@ -213,11 +217,13 @@ func Register(r *command.Registry, d Deps) error {
 			Emitter: d.Emitter, Thread: d.Thread, Viewed: d.Presence.Viewed, Files: d.Files, FileEdits: d.FileEdits, Diffs: d.FileDiffs,
 			Projects: d.Project, PullRequests: d.PullRequests, Attach: d.Attach, Artifacts: d.Artifacts, Settings: d.Settings,
 			Workspaces: d.Workspace, Layout: d.Layout, PageShown: d.PageShown, TakesSelfContained: d.TakesSelfContained, PagesRoot: d.PagesRoot,
+			PageInBrowser: d.PageInBrowser,
 		}),
 		command.RegisterPage(r, d.Pages),
 		command.RegisterArtifact(r, command.ArtifactDeps{Artifacts: d.Artifacts, Thread: d.Thread}),
 		command.RegisterPageCheck(r, d.PageCheck),
 		command.RegisterFileExport(r, command.FileExportDeps{Thread: d.Thread, Files: d.FileExports}),
+		command.RegisterPageExport(r, command.PageExportDeps{Export: d.PageExport, Files: d.FileExports}),
 		command.RegisterUsage(r),
 		command.RegisterWorkspace(r, d.Workspace),
 		command.RegisterWorkspaceReveal(r, d.Workspace, d.Reveal),

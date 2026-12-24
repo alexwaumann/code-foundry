@@ -150,6 +150,13 @@
     "key": "gallery:a-1"
   },
   {
+    "name": "gallery of an earlier version of an artifact",
+    "kind": "gallery",
+    "thread": "th-1",
+    "params": {"artifact":"a-1","images":"x","title":"Shots","version":"3"},
+    "key": "gallery:a-1@3"
+  },
+  {
     "name": "gallery of an artifact, unlinked",
     "kind": "gallery",
     "params": {"artifact":"a-1","title":"Other"},

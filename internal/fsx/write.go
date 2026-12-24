@@ -1,6 +1,7 @@
 package fsx
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -45,6 +46,9 @@ type WriteRequest struct {
 	// Within, when set, is a directory the file a write lands on must be under, symlinks
 	// resolved on both: a page's file stays in its thread's checkout (file.export).
 	Within string
+	// Max, when set, is the most Contents may be in place of MaxWriteBytes, which is what the
+	// viewer reads: page.export writes a page with its styles and images in it.
+	Max int
 }
 
 // WriteResult is Write's result.
@@ -102,8 +106,8 @@ type Writer struct {
 // error that says where to allow it. No error names the temp file.
 func (w *Writer) Write(req WriteRequest) (WriteResult, error) {
 	switch {
-	case len(req.Contents) > MaxWriteBytes:
-		return WriteResult{}, fmt.Errorf("%w: contents are %d bytes, at most %d", ErrInvalidArgument, len(req.Contents), MaxWriteBytes)
+	case len(req.Contents) > cmp.Or(req.Max, MaxWriteBytes):
+		return WriteResult{}, fmt.Errorf("%w: contents are %d bytes, at most %d", ErrInvalidArgument, len(req.Contents), cmp.Or(req.Max, MaxWriteBytes))
 	case req.Force && req.Create:
 		return WriteResult{}, fmt.Errorf("%w: set force or create, not both", ErrInvalidArgument)
 	case strings.IndexByte(req.Path, 0) >= 0 || strings.IndexByte(req.BaseDir, 0) >= 0:

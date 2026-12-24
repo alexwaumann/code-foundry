@@ -7,7 +7,11 @@ var (
 	// ArtifactList is artifact.list.
 	ArtifactList = watch[ArtifactListArgs, ArtifactListResult]("artifact.list", AnyPage, "The artifacts that threads link: the pages, documents and images that agents made for the user, the latest change first.")
 	// ArtifactEdit is artifact.edit.
-	ArtifactEdit = action[ArtifactEditArgs, *Artifact]("artifact.edit", AnyPage, changes("artifact.list"), "Changes what an artifact says of itself. What is left out stays as it is.")
+	ArtifactEdit = action[ArtifactEditArgs, *Artifact]("artifact.edit", AnyPage, changes("artifact.list"), "Changes what an artifact says of itself, or which version is current. What is left out stays as it is.")
+	// ArtifactSave is artifact.save.
+	ArtifactSave = action[ArtifactSaveArgs, *Artifact]("artifact.save", AnyPage, changes("artifact.list"), "Puts an artifact in the library, or takes it out. In the library it stays when no thread links it, and its versions are kept.")
+	// ArtifactDelete is artifact.delete.
+	ArtifactDelete = action[ArtifactDeleteArgs, *ArtifactDeleted]("artifact.delete", AnyPage, changes("artifact.list"), "Deletes an artifact, its versions and its files in the artifacts folder. A file elsewhere, such as in a checkout, stays. Asks the user first.")
 	// ThreadArtifactLink is thread.artifact.link.
 	ThreadArtifactLink = action[ThreadArtifactLinkArgs, *ThreadArtifactLinked]("thread.artifact.link", AnyPage, changes("artifact.list"), "Links an artifact to a thread, or takes it off. It links itself when the thread attaches, edits or opens it. Once it was taken off, only an edit or the user does that.")
 
@@ -20,6 +24,7 @@ type ArtifactListArgs struct {
 	Artifact string `json:"artifact,omitempty" doc:"Only the one with this id. One that is not there is an error."`
 	Thread   string `json:"thread,omitempty" doc:"Only those that the thread with this id links."`
 	Project  string `json:"project,omitempty" doc:"Only those that a thread of this project links. An id, a name or an absolute path inside it."`
+	Saved    *bool  `json:"saved,omitempty" doc:"true: only those in the library. false: only those not in it."`
 	Limit    *int32 `json:"limit,omitempty" doc:"At most this many. 50 if left out, 200 at most."`
 	After    string `json:"after,omitempty" doc:"next of the page before. The first page if left out."`
 }
@@ -48,16 +53,28 @@ func (ArtifactKind) Values() []string {
 // Artifact is something that an agent made for the user to look at and keep. No thread owns it:
 // those that link it are equals, and each may edit it.
 type Artifact struct {
-	ID          string           `json:"id" doc:"Stays the same when its file is edited or moved."`
-	Kind        ArtifactKind     `json:"kind" doc:"page: an HTML file. document: a Markdown file. images: one image or more."`
-	Title       string           `json:"title" doc:"What somebody called it, else what its file does, else the file's name."`
-	Description string           `json:"description,omitempty"`
-	Icon        string           `json:"icon,omitempty" doc:"One of the app's icons for pages, such as chart or checklist."`
-	Files       []string         `json:"files" doc:"Absolute paths. A page or a document has one."`
-	Threads     []ArtifactThread `json:"threads" doc:"The threads that link it, the oldest link first."`
-	ProjectIDs  []string         `json:"projectIds" doc:"The projects that those threads work in. Those of the last one, once no thread links it."`
-	CreatedAt   time.Time        `json:"createdAt,omitzero"`
-	UpdatedAt   time.Time        `json:"updatedAt,omitzero" doc:"The last time that a thread attached or edited it, or that somebody changed what it says of itself."`
+	ID          string            `json:"id" doc:"Stays the same when its file is edited or moved."`
+	Kind        ArtifactKind      `json:"kind" doc:"page: an HTML file. document: a Markdown file. images: one image or more."`
+	Title       string            `json:"title" doc:"What somebody called it, else what its file does, else the file's name."`
+	Description string            `json:"description,omitempty"`
+	Icon        string            `json:"icon,omitempty" doc:"One of the app's icons for pages, such as chart or checklist."`
+	Files       []string          `json:"files" doc:"Absolute paths. A page or a document has one."`
+	Threads     []ArtifactThread  `json:"threads" doc:"The threads that link it, the oldest link first."`
+	ProjectIDs  []string          `json:"projectIds" doc:"The projects that those threads work in. Those of the last one, once no thread links it."`
+	CreatedAt   time.Time         `json:"createdAt,omitzero"`
+	UpdatedAt   time.Time         `json:"updatedAt,omitzero" doc:"The last time that a thread attached or edited it, or that somebody changed what it says of itself."`
+	Saved       bool              `json:"saved" doc:"In the library: it stays when no thread links it any more."`
+	Current     int32             `json:"current,omitempty" doc:"The number of the version that its files are set to. Left out before the first save."`
+	Versions    []ArtifactVersion `json:"versions,omitempty" doc:"Those kept, the oldest first: the last 10 and the current one. Only in artifact.list with artifact, and in the answers of artifact.save and artifact.edit."`
+}
+
+// ArtifactVersion is a copy of an artifact's files at the end of a turn that changed them, or when
+// it was saved. A page's version is its HTML file alone, not what it loads or stored.
+type ArtifactVersion struct {
+	Number    int32     `json:"number" doc:"Never given twice for one artifact."`
+	CreatedAt time.Time `json:"createdAt"`
+	Size      int       `json:"size" doc:"In bytes, all of its files."`
+	ThreadID  string    `json:"threadId,omitempty" doc:"The thread whose turn made it. Left out for a change outside any turn, and for the file as it was saved."`
 }
 
 // ArtifactLinkSource is why a thread links an artifact.
@@ -81,6 +98,26 @@ type ArtifactEditArgs struct {
 	Title       *string `json:"title,omitempty" doc:"\"\" goes back to what its file calls itself."`
 	Description *string `json:"description,omitempty" doc:"\"\" takes it away."`
 	Icon        *string `json:"icon,omitempty" doc:"\"\" takes it away."`
+	Version     *int32  `json:"version,omitempty" doc:"Makes this version current and writes it to the artifact's files. What they held is kept as a version first, if none has it."`
+}
+
+// ArtifactSaveArgs are artifact.save's. Give the artifact or a path.
+type ArtifactSaveArgs struct {
+	Artifact string `json:"artifact,omitempty" doc:"The artifact's id."`
+	Path     string `json:"path,omitempty" doc:"Absolute: the file of a page, a document or an image, which becomes an artifact if it is none."`
+	Saved    *bool  `json:"saved,omitempty" doc:"false takes it out of the library. One that no thread links then goes."`
+}
+
+// ArtifactDeleteArgs are artifact.delete's.
+type ArtifactDeleteArgs struct {
+	Artifact string `json:"artifact" doc:"The artifact's id."`
+}
+
+// ArtifactDeleted is artifact.delete's result.
+type ArtifactDeleted struct {
+	Deleted  []string `json:"deleted" doc:"Its files that were deleted: those in the artifacts folder."`
+	Left     []string `json:"left" doc:"Its files that stay: those elsewhere, such as in a checkout, which are the user's."`
+	Versions int      `json:"versions" doc:"How many of its versions were deleted."`
 }
 
 // ThreadArtifactLinkArgs are thread.artifact.link's.
@@ -100,4 +137,5 @@ type ThreadArtifactLinked struct {
 // ArtifactOpenArgs are artifact.open's.
 type ArtifactOpenArgs struct {
 	Artifact string `json:"artifact" doc:"The artifact's id."`
+	Version  *int32 `json:"version,omitempty" doc:"An earlier version, read-only. Left out: the files as they are."`
 }

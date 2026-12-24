@@ -127,12 +127,15 @@ func TestPageOpenInPagesRootOutsideHome(t *testing.T) {
 	}
 }
 
-// page.open needs a thread: the CLI outside one cannot run it.
+// page.open needs a thread for a tab: the CLI outside one cannot open one. In the app it is not
+// there without a thread.
 func TestPageOpenNeedsAThread(t *testing.T) {
 	reg, emit := panelRegistryWith(t, &commandtest.Thread{Current: richThread()}, panelDeps{windows: 1, files: &commandtest.Files{Files: []string{"/wt/p.html"}}})
 	_, err := reg.Invoke(context.Background(), command.Context{}, "page.open", map[string]string{"path": "/wt/p.html"})
+	checkItemErr(t, err, 0, "thread")
+	_, err = reg.Invoke(context.Background(), command.Context{ActiveView: "shell"}, "page.open", map[string]string{"path": "/wt/p.html"})
 	if !errors.Is(err, command.ErrUnavailable) {
-		t.Errorf("err = %v, want ErrUnavailable", err)
+		t.Errorf("in the app without a thread: err = %v, want ErrUnavailable", err)
 	}
 	sameIntents(t, emit.Intents(), nil)
 }

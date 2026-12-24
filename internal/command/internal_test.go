@@ -21,7 +21,7 @@ var (
 		"search.find", "search.open-hit", "search.report", "search.seen", "terminal.detach-companion",
 	}
 	internalArgs = []string{
-		"file.export --replaces", "pane.close --next",
+		"file.export --replaces", "page.export --replaces", "pane.close --next",
 		"pane.focus --to", "pane.move --to",
 		"plugin.act --asked", "plugin.dev --consent-digest", "plugin.enable --consent-digest",
 		"tab.close --next", "thread.archive --next",

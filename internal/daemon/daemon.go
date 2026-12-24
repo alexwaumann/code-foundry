@@ -435,6 +435,8 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 		Attach:             threadAPI,
 		PageCheck:          pageAPI,
 		PagesRoot:          p.Pages(),
+		PageInBrowser:      pageInBrowser(filesystemAPI, st.desktop),
+		PageExport:         pageExporter(filesystemAPI, pagesHandler(newPageRoutes(grants, liveTheme, log), grantHost(grants, liveTheme, log))),
 		TakesSelfContained: pages.TakesSelfContained,
 		PageShown: func(ctx context.Context, id, path string) {
 			if err := pages.Record(ctx, id, path, page.Shown); err != nil {

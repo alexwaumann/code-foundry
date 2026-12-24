@@ -3,6 +3,7 @@ package commandtest
 import (
 	"context"
 	"fmt"
+	"path/filepath"
 	"slices"
 	"sync"
 
@@ -109,3 +110,112 @@ func (s *Artifacts) Opened(_ context.Context, threadID, path string, why artifac
 
 // DeletedWith is none: there are no files.
 func (s *Artifacts) DeletedWith([]string) []string { return nil }
+
+// Find is the records that have the file.
+func (s *Artifacts) Find(path string) []*artifact.Artifact {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out []*artifact.Artifact
+	for _, a := range s.Recs {
+		if slices.Contains(a.Files, path) {
+			out = append(out, a)
+		}
+	}
+	return out
+}
+
+// Adopt finds the record of the file, or makes one that no thread links.
+func (s *Artifacts) Adopt(_ context.Context, path string) (*artifact.Artifact, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.Err != nil {
+		return nil, s.Err
+	}
+	for _, a := range s.Recs {
+		if slices.Contains(a.Files, path) {
+			return a, nil
+		}
+	}
+	kind, err := artifact.KindOf([]string{path})
+	if err != nil {
+		return nil, err
+	}
+	a := &artifact.Artifact{ID: fmt.Sprintf("a-%d", len(s.Recs)+1), Kind: kind, Files: []string{path}}
+	s.Recs = append(s.Recs, a)
+	s.Did = append(s.Did, "adopt "+a.ID)
+	return a, nil
+}
+
+// Save sets Saved; the first save is version 1, and current.
+func (s *Artifacts) Save(_ context.Context, id string, saved bool) (*artifact.Artifact, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	a, err := s.find(id)
+	if err != nil {
+		return nil, err
+	}
+	s.Did = append(s.Did, fmt.Sprintf("save %s %t", id, saved))
+	a.Saved = saved
+	if saved && len(a.Versions) == 0 {
+		a.Versions = []artifact.Version{{Number: 1, Files: []artifact.VersionFile{{Name: "f", SHA256: "x"}}}}
+		a.Current = 1
+	}
+	if !saved && len(a.Links) == 0 {
+		s.Recs = slices.DeleteFunc(s.Recs, func(r *artifact.Artifact) bool { return r == a })
+	}
+	return a, nil
+}
+
+// Restore makes version n current, which it must have.
+func (s *Artifacts) Restore(_ context.Context, id string, n int) (artifact.Restored, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	a, err := s.find(id)
+	if err != nil {
+		return artifact.Restored{}, err
+	}
+	if a.Version(n) == nil {
+		return artifact.Restored{}, fmt.Errorf("%w: artifact %s has no version %d", artifact.ErrNotFound, id, n)
+	}
+	s.Did = append(s.Did, fmt.Sprintf("restore %s %d", id, n))
+	a.Current = n
+	return artifact.Restored{Artifact: a}, nil
+}
+
+// Deleting is all of its files, as if they were in the artifacts folder.
+func (s *Artifacts) Deleting(id string) (artifact.Deleting, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	a, err := s.find(id)
+	if err != nil {
+		return artifact.Deleting{}, err
+	}
+	return artifact.Deleting{Files: slices.Clone(a.Files), Versions: len(a.Versions)}, nil
+}
+
+// Delete drops the record.
+func (s *Artifacts) Delete(_ context.Context, id string) (artifact.Deleting, error) {
+	d, err := s.Deleting(id)
+	if err != nil {
+		return d, err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.Recs = slices.DeleteFunc(s.Recs, func(r *artifact.Artifact) bool { return r.ID == id })
+	s.Did = append(s.Did, "delete "+id)
+	return d, nil
+}
+
+// KeptFile is /kept/<id>/<n>/<i>/<the file's name>.
+func (s *Artifacts) KeptFile(id string, n, i int) (string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	a, err := s.find(id)
+	if err != nil {
+		return "", err
+	}
+	if a.Version(n) == nil || i >= len(a.Files) {
+		return "", fmt.Errorf("%w: artifact %s has no version %d", artifact.ErrNotFound, id, n)
+	}
+	return fmt.Sprintf("/kept/%s/%d/%d/%s", id, n, i, filepath.Base(a.Files[i])), nil
+}

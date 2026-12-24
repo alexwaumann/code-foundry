@@ -18,7 +18,7 @@ func TestNoKeybindingCommands(t *testing.T) {
 	f := newFixture(t)
 	want := []string{
 		"action.last", "action.list", "action.runs", "action.stop", "action.wait",
-		"app.version", "artifact.attach", "artifact.edit", "artifact.list", "artifact.open", "composer.stage", "daemon.capabilities", "daemon.status", "daemon.version", "data.list", "data.read", "data.watch",
+		"app.version", "artifact.attach", "artifact.delete", "artifact.edit", "artifact.list", "artifact.open", "artifact.save", "composer.stage", "daemon.capabilities", "daemon.status", "daemon.version", "data.list", "data.read", "data.watch",
 		"dictation.hold", "dictation.start", "dictation.status", "dictation.stop", "dictation.vocabulary.edit", "dictation.vocabulary.remove",
 		"ember.status", "ember.board", "ember.archive.list", "ember.archive.read", "ember.reset.apply", "ember.reset.prepare",
 		"ember.followup.act", "ember.followup.decide", "ember.followup.list", "ember.followup.propose",
@@ -26,7 +26,7 @@ func TestNoKeybindingCommands(t *testing.T) {
 		"ember.recall", "ember.remember", "ember.request.add", "ember.request.link", "ember.request.list", "ember.request.messages", "ember.request.get", "ember.reseed", "ember.enable", "ember.disable", "ember.task.add", "ember.task.update", "ember.task.done", "ember.task.revise", "ember.task.versions", "ember.task.start", "ember.task.cancel", "ember.task.list", "ember.task.get",
 		"file.export", "memory.get", "memory.add", "memory.remove", "memory.clear",
 		"notification.act", "notification.clear", "notification.dismiss", "notification.list", "notification.post", "notification.seen", "notification.snooze", "notification.withdraw",
-		"page.check", "page.get", "page.open", "page.trust", "page.update.dismiss",
+		"page.check", "page.export", "page.get", "page.open", "page.trust", "page.update.dismiss",
 		"plugin.act", "plugin.browse", "plugin.environment", "plugin.list", "plugin.logs", "plugin.menu", "plugin.copy", "plugin.new", "plugin.open", "plugin.reload", "plugin.secrets.list", "plugin.skills.disable", "plugin.skills.enable", "plugin.surface", "plugin.wakes",
 		"pr.checks", "project.list", "request.answer", "request.list",
 		"search.agent", "search.clear", "search.find", "search.forget", "search.get", "search.open-hit", "search.promote", "search.recent", "search.report", "search.seen", "search.stop",

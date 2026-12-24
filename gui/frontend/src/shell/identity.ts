@@ -112,9 +112,9 @@ export const IDENTITY_KINDS: Readonly<Record<string, IdentityKind>> = {
   gallery: {
     link: "optional",
     scope: "space",
-    keyParams: ["title", "artifact"],
+    keyParams: ["title", "artifact", "version"],
     key: (t) => {
-      if (t.params.artifact) return `gallery:${t.params.artifact}`;
+      if (t.params.artifact) return t.params.version ? `gallery:${t.params.artifact}@${t.params.version}` : `gallery:${t.params.artifact}`;
       const v = need(t, "title");
       return isRefusal(v) ? v : `gallery:${t.thread}:${v[0] ?? ""}`;
     },

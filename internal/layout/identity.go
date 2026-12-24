@@ -60,6 +60,9 @@ const DiffAskerParam = "thread"
 // ArtifactParam is the param of a tab that shows an artifact: its id.
 const ArtifactParam = "artifact"
 
+// VersionParam is the param of a tab that shows an earlier version of an artifact: its number.
+const VersionParam = "version"
+
 // kinds is the identity table. A new surface kind adds an entry here, one in the GUI's registry and
 // its size in gui/frontend/src/shell/drag/outerFrac.ts; testdata/kinds.json pins that they agree. A
 // kind is never removed: a stored tab of a kind this build does not know is read as a newer build's,
@@ -138,11 +141,14 @@ var kinds = map[string]*Kind{
 		key: func(t *Tab) (string, error) { return "mcp:" + t.Thread, nil },
 	},
 	// The images of an artifact are one tab, as a file is, whatever thread it was opened from and
-	// whatever they are called.
+	// whatever they are called; each earlier version of them another.
 	"gallery": {
-		Link: LinkOptional, Scope: ScopeSpace, KeyParams: []string{"title", ArtifactParam}, DefaultFrac: 0.45,
+		Link: LinkOptional, Scope: ScopeSpace, KeyParams: []string{"title", ArtifactParam, VersionParam}, DefaultFrac: 0.45,
 		key: func(t *Tab) (string, error) {
 			if id := t.Params[ArtifactParam]; id != "" {
+				if v := t.Params[VersionParam]; v != "" {
+					return "gallery:" + id + "@" + v, nil
+				}
 				return "gallery:" + id, nil
 			}
 			title, err := need(t, "title")

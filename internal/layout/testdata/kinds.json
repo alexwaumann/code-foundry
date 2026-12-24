@@ -14,7 +14,7 @@
     "kind": "gallery",
     "link": "optional",
     "scope": "space",
-    "key_params": ["title","artifact"],
+    "key_params": ["title","artifact","version"],
     "default_frac": 0.45
   },
   {"kind":"mcp","link":"required","scope":"space","default_frac":0.35},

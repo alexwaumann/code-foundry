@@ -23,6 +23,19 @@ type ArtifactBackend interface {
 	Opened(ctx context.Context, threadID, path string, why artifact.Source)
 	// DeletedWith are the files that removing these threads deletes.
 	DeletedWith(threads []string) []string
+	// Find are the artifacts that the file at path is of.
+	Find(path string) []*artifact.Artifact
+	// Adopt is the artifact that the file at path is, made one if it is none.
+	Adopt(ctx context.Context, path string) (*artifact.Artifact, error)
+	// Save puts it in the library or takes it out.
+	Save(ctx context.Context, id string, saved bool) (*artifact.Artifact, error)
+	// Restore makes a version current and writes it to the files.
+	Restore(ctx context.Context, id string, n int) (artifact.Restored, error)
+	// Deleting is what Delete would delete and leave; Delete deletes it.
+	Deleting(id string) (artifact.Deleting, error)
+	Delete(ctx context.Context, id string) (artifact.Deleting, error)
+	// KeptFile is where file i of version n is kept.
+	KeptFile(id string, n, i int) (string, error)
 }
 
 var _ ArtifactBackend = (*artifact.Store)(nil)
@@ -78,6 +91,23 @@ func (noArtifacts) Link(context.Context, string, string, artifact.Source, bool) 
 }
 func (noArtifacts) Opened(context.Context, string, string, artifact.Source) {}
 func (noArtifacts) DeletedWith([]string) []string                           { return nil }
+func (noArtifacts) Find(string) []*artifact.Artifact                        { return nil }
+func (noArtifacts) Adopt(context.Context, string) (*artifact.Artifact, error) {
+	return nil, errNoArtifacts
+}
+func (noArtifacts) Save(context.Context, string, bool) (*artifact.Artifact, error) {
+	return nil, errNoArtifacts
+}
+func (noArtifacts) Restore(context.Context, string, int) (artifact.Restored, error) {
+	return artifact.Restored{}, errNoArtifacts
+}
+func (noArtifacts) Deleting(string) (artifact.Deleting, error) {
+	return artifact.Deleting{}, errNoArtifacts
+}
+func (noArtifacts) Delete(context.Context, string) (artifact.Deleting, error) {
+	return artifact.Deleting{}, errNoArtifacts
+}
+func (noArtifacts) KeptFile(string, int, int) (string, error) { return "", errNoArtifacts }
 func (noArtifacts) AttachArtifact(context.Context, AttachArtifactParams) (*AttachArtifactResult, error) {
 	return nil, errNoArtifacts
 }
@@ -94,6 +124,8 @@ func artifactErr(err error) error {
 		return connect.NewError(connect.CodeInvalidArgument, err)
 	case errors.Is(err, artifact.ErrGuarded):
 		return connect.NewError(connect.CodePermissionDenied, err)
+	case errors.Is(err, artifact.ErrTampered), errors.Is(err, artifact.ErrDiskFull):
+		return connect.NewError(connect.CodeFailedPrecondition, err)
 	}
 	return err
 }

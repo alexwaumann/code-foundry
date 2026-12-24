@@ -2,10 +2,13 @@ package command
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/fsx"
@@ -29,14 +32,16 @@ func (d ViewDeps) pageOpenCommand() Command {
 		NoPalette: true,
 		Title:     "Open Page",
 		Description: "Open an HTML page in a tab " + openLead +
-			"the page alone, no card in the conversation, with the thread's /cf/v1/bridge.js.",
+			"the page alone, no card in the conversation, with the thread's /cf/v1/bridge.js. " +
+			"--browser opens it in the user's browser instead, through the daemon, so that it has its styles; there it has no bridge.",
 		Category:     pageCategory,
 		NoKeybinding: true,
-		When:         hasThread,
+		When:         hasThreadOrCLI,
 		Args: []ArgSpec{
 			{Name: "path", Type: Path, Required: true, Positional: true,
 				Description: "The .html or .htm file: absolute, ~/…, or relative to the current directory; under the home directory"},
 			{Name: "title", Type: String, Description: fmt.Sprintf("The tab's title (default: the file's name), at most %d characters", maxDiffTitle)},
+			{Name: "browser", Type: Bool, Description: "Open it in the user's browser, not in a tab; it needs no thread"},
 			openThreadArg, openFocusArg, openPaneArg,
 		},
 		Run: d.runPageOpen,
@@ -45,6 +50,9 @@ func (d ViewDeps) pageOpenCommand() Command {
 
 func (d ViewDeps) runPageOpen(ctx context.Context, uctx Context, a Args) (Result, error) {
 	id := a.String("thread")
+	if a.Bool("browser") {
+		return d.pageInBrowser(ctx, uctx, a, id)
+	}
 	if id == "" {
 		return Result{}, InvalidArg("thread", "needs a thread whose tab to open (--thread, or run it inside a thread)")
 	}
@@ -132,4 +140,38 @@ func (d ViewDeps) pageCheck(ctx context.Context, t *v1.Thread, a Args) (map[stri
 		params["title"] = title
 	}
 	return params, nil
+}
+
+// pageInBrowser is page.open --browser: the page in the user's browser, on its own origin on the
+// pages listener, where its styles and its own files load as in a tab. A thread that opens it
+// links it, as it would a tab.
+func (d ViewDeps) pageInBrowser(ctx context.Context, uctx Context, a Args, thread string) (Result, error) {
+	path := a.Path("path")
+	switch strings.ToLower(filepath.Ext(path)) {
+	case ".html", ".htm":
+	default:
+		return Result{}, InvalidArg("path", "%s is not an .html or .htm file", path)
+	}
+	for _, other := range []string{"title", "focus", "pane"} {
+		if a.Has(other) {
+			return Result{}, InvalidArg(other, "--%s is for a tab: it does not go with --browser", other)
+		}
+	}
+	if d.PageInBrowser == nil {
+		return Result{}, connect.NewError(connect.CodeUnimplemented, errors.New("no browser here"))
+	}
+	url, err := d.PageInBrowser(ctx, path)
+	if err != nil {
+		var ce *connect.Error
+		if errors.As(err, &ce) && ce.Code() == connect.CodeInvalidArgument {
+			return Result{}, InvalidArg("path", "%s", strings.TrimPrefix(ce.Message(), "invalid argument: "))
+		}
+		return Result{}, err
+	}
+	if thread != "" {
+		if _, _, err := d.Artifacts.Attach(ctx, thread, openedBy(uctx), artifact.Attachment{Files: []string{path}}); err != nil {
+			return Result{}, fmt.Errorf("opened, but not linked to the thread: %w", artifactErr(err))
+		}
+	}
+	return Result{Message: "opened " + path + " in the browser at " + url, JSON: PanelResult{Thread: thread}}, nil
 }

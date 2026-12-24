@@ -49,6 +49,8 @@ type panelDeps struct {
 	pageShown func(ctx context.Context, threadID, path string)
 	// pagesRoot is the threads' pages directories' folder (all.Deps.PagesRoot).
 	pagesRoot string
+	// pageInBrowser opens a page in the browser (all.Deps.PageInBrowser).
+	pageInBrowser func(ctx context.Context, path string) (string, error)
 }
 
 // panelRegistry registers every command, with threads read from th and one window open.
@@ -162,7 +164,7 @@ func panelRegistryWith(t *testing.T, th *commandtest.Thread, d panelDeps) (*comm
 		deps.Notification = d.notes
 	}
 	deps.PageShown, deps.TakesSelfContained = d.pageShown, d.takesSelfContained
-	deps.PagesRoot = d.pagesRoot
+	deps.PagesRoot, deps.PageInBrowser = d.pagesRoot, d.pageInBrowser
 	if err := all.Register(reg, deps); err != nil {
 		t.Fatal(err)
 	}

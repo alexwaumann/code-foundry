@@ -20,7 +20,8 @@ type ArtifactDeps struct {
 	Thread    ThreadGetter
 }
 
-// RegisterArtifact registers artifact.list, artifact.edit and thread.artifact.link.
+// RegisterArtifact registers artifact.list, artifact.edit, artifact.save, artifact.delete and
+// thread.artifact.link.
 func RegisterArtifact(r *Registry, d ArtifactDeps) error {
 	if d.Artifacts == nil {
 		d.Artifacts = noArtifacts{}
@@ -33,7 +34,8 @@ func RegisterArtifact(r *Registry, d ArtifactDeps) error {
 		}
 		return ids, nil
 	})
-	return r.RegisterAll(artifactListCommand(r), artifactEditCommand(d.Artifacts), threadArtifactLinkCommand(d))
+	return r.RegisterAll(artifactListCommand(r), artifactEditCommand(d.Artifacts), artifactSaveCommand(d.Artifacts),
+		artifactDeleteCommand(d.Artifacts), threadArtifactLinkCommand(d))
 }
 
 // artifactListCommand is artifact.list. It prints the read of the same name.
@@ -51,17 +53,21 @@ func artifactListCommand(r *Registry) Command {
 			{Name: "artifact", Type: String, Positional: true, ID: ArtifactID, Description: "Only this one"},
 			{Name: "thread", Type: String, ID: ThreadID, Description: "Only those this thread links"},
 			{Name: "project", Type: String, ID: ProjectID, Description: "Only those a thread of this project links"},
+			{Name: "saved", Type: Bool, Description: "Only those in the library; =false only those not in it"},
 			{Name: "limit", Type: Int, Default: "50", Description: "At most this many, up to 200"},
 			{Name: "after", Type: String, Description: "next of the page before"},
 		},
 		Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
 			more := map[string]any{}
-			if own := uctx.AskingThread(); own != "" && !a.Has("artifact") && !a.Has("thread") && !a.Has("project") && !a.Blank("thread") {
+			if own := uctx.AskingThread(); own != "" && !a.Has("artifact") && !a.Has("thread") && !a.Has("project") && !a.Has("saved") && !a.Blank("thread") {
 				more["thread"] = own
 			}
 			page, err := readOnce[pageapi.ArtifactListResult](ctx, r, uctx, "artifact.list", a, more)
 			if err != nil {
 				return Result{}, err
+			}
+			if a.Has("artifact") && len(page.Items) == 1 {
+				return Result{Message: artifactLines(page) + versionLines(page.Items[0]), JSON: page}, nil
 			}
 			return Result{Message: artifactLines(page), JSON: page}, nil
 		},
@@ -86,7 +92,11 @@ func artifactLines(page pageapi.ArtifactListResult) string {
 		for i, t := range a.Threads {
 			threads[i] = t.ThreadID
 		}
-		_, _ = fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\n", a.ID, a.Kind, a.Title, where, strings.Join(threads, " "))
+		kind := string(a.Kind)
+		if a.Saved {
+			kind += ", saved"
+		}
+		_, _ = fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\n", a.ID, kind, a.Title, where, strings.Join(threads, " "))
 	}
 	_ = w.Flush()
 	if page.More {
@@ -98,11 +108,12 @@ func artifactLines(page pageapi.ArtifactListResult) string {
 // artifactEditCommand is artifact.edit.
 func artifactEditCommand(b ArtifactBackend) Command {
 	return Command{
-		Name:         "artifact.edit",
-		JSON:         reflect.TypeFor[pageapi.Artifact](),
-		NoPalette:    true,
-		Title:        "Edit Artifact",
-		Description:  `Change what an artifact says of itself. What is left out stays; "" takes a text away.`,
+		Name:      "artifact.edit",
+		JSON:      reflect.TypeFor[pageapi.Artifact](),
+		NoPalette: true,
+		Title:     "Edit Artifact",
+		Description: `Change what an artifact says of itself, or which version is current. What is left out stays; "" takes a text away. ` +
+			"--version writes that version to its files; what they held is kept as a version first.",
 		Category:     artifactCategory,
 		NoKeybinding: true,
 		Args: []ArgSpec{
@@ -110,6 +121,7 @@ func artifactEditCommand(b ArtifactBackend) Command {
 			{Name: "title", Type: String, Description: `"" for what its file calls itself`},
 			{Name: "description", Type: String, Description: "Subtitle"},
 			{Name: "icon", Type: String, Description: artifactIcons},
+			versionArg("Make this version current: it is written to the artifact's files"),
 		},
 		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 			text := func(name string) *string {
@@ -120,14 +132,29 @@ func artifactEditCommand(b ArtifactBackend) Command {
 				return &s
 			}
 			t := artifact.Texts{Title: text("title"), Description: text("description"), Icon: text("icon")}
-			if t == (artifact.Texts{}) {
-				return Result{}, InvalidArg("title", "nothing to change: give a title, a description or an icon")
+			if t == (artifact.Texts{}) && !a.Has("version") {
+				return Result{}, InvalidArg("title", "nothing to change: give a title, a description, an icon or a version")
 			}
-			rec, err := b.Describe(ctx, a.String("artifact"), t)
+			id := a.String("artifact")
+			var restored artifact.Restored
+			if a.Has("version") {
+				var err error
+				if restored, err = b.Restore(ctx, id, a.Int("version")); err != nil {
+					return Result{}, artifactErr(err)
+				}
+			}
+			rec, err := b.Get(id)
+			if t != (artifact.Texts{}) {
+				rec, err = b.Describe(ctx, id, t)
+			}
 			if err != nil {
 				return Result{}, artifactErr(err)
 			}
-			return Result{Message: fmt.Sprintf("changed artifact %s: %s", rec.ID, rec.Title()), JSON: publicrecord.Artifact(rec)}, nil
+			msg := fmt.Sprintf("changed artifact %s: %s", rec.ID, rec.Title())
+			if a.Has("version") {
+				msg = restoredLines(rec, restored)
+			}
+			return Result{Message: msg, JSON: publicrecord.ArtifactWithVersions(rec)}, nil
 		},
 	}
 }

@@ -20,6 +20,8 @@ import (
 func init() {
 	provide(func(d Deps) plugin.Provider { return plugin.Watched(pageapi.ArtifactList, artifactList{d}) })
 	provide(func(Deps) plugin.Provider { return plugin.ByCommand(pageapi.ArtifactEdit, nil, nil) })
+	provide(func(Deps) plugin.Provider { return plugin.ByCommand(pageapi.ArtifactSave, nil, nil) })
+	provide(func(Deps) plugin.Provider { return plugin.ByCommand(pageapi.ArtifactDelete, nil, nil) })
 	provide(func(Deps) plugin.Provider { return plugin.ByCommand(pageapi.ThreadArtifactLink, nil, nil) })
 	provide(func(Deps) plugin.Provider { return plugin.ToOwnTab(pageapi.ArtifactOpen, nil) })
 }
@@ -61,7 +63,7 @@ func (p artifactList) Read(ctx context.Context, a pageapi.ArtifactListArgs) (out
 	found := []*artifact.Artifact{}
 	for _, rec := range all.Artifacts {
 		if rec.Listed() && (a.Artifact == "" || rec.ID == a.Artifact) && (a.Thread == "" || rec.LinkedBy(a.Thread)) &&
-			(project == "" || slices.Contains(rec.ProjectIDs, project)) {
+			(project == "" || slices.Contains(rec.ProjectIDs, project)) && (a.Saved == nil || rec.Saved == *a.Saved) {
 			found = append(found, rec)
 		}
 	}
@@ -71,7 +73,11 @@ func (p artifactList) Read(ctx context.Context, a pageapi.ArtifactListArgs) (out
 	}
 	out = pageapi.ArtifactListResult{Items: make([]pageapi.Artifact, len(page)), More: next != "", Next: next}
 	for i, rec := range page {
-		out.Items[i] = publicrecord.Artifact(rec)
+		if a.Artifact != "" {
+			out.Items[i] = publicrecord.ArtifactWithVersions(rec)
+		} else {
+			out.Items[i] = publicrecord.Artifact(rec)
+		}
 	}
 	return out, nil
 }
