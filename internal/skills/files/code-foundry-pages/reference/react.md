@@ -43,7 +43,7 @@ Imports (`/cf/v1/jsx.js` maps them; no other bare name resolves):
   code-foundry-help skill's `reference/themes.md`: flex, grid, gap, padding, margin, `bg-cf-*`, `text-cf-*`, `border-cf-*` and their
   `hover:`, the type roles, `rounded-*`, and `w-`, `h-`, `min-h-`, `max-h-` … in 4px steps up to
   160: `min-h-112` is 448px). A class it lacks (`line-through`, `font-mono`) or an arbitrary
-  value (`min-h-[420px]`, `grid-cols-[2fr_1fr]`) does nothing; view.inline names each. Use the
+  value (`min-h-[420px]`, `grid-cols-[2fr_1fr]`) does nothing; artifact.attach names each. Use the
   scale, a `style={{…}}` or a rule in your own `<style>`, or add `/cf/v1/tailwind.js` for any
   utility (`ui.css` still first; it compiles in the page, about 130 ms).
 - `dark:` follows the app's scheme. Paint with the cf colours (`bg-cf-surface-raised`,

@@ -17,13 +17,21 @@ import (
 // Layout implements codefoundryv1connect.LayoutServiceHandler over a layout.Store. The ops
 // it runs are converted by the registry in layout_ops.go.
 type Layout struct {
-	store layout.Store
+	store  layout.Store
+	opened func(ctx context.Context, threadID, path string)
 }
 
 var _ codefoundryv1connect.LayoutServiceHandler = (*Layout)(nil)
 
 // NewLayout returns a LayoutService handler.
 func NewLayout(store layout.Store) *Layout { return &Layout{store: store} }
+
+// WithOpened tells f of each file that the user opens from a thread in the app: a path they
+// clicked opens no command.
+func (h *Layout) WithOpened(f func(ctx context.Context, threadID, path string)) *Layout {
+	h.opened = f
+	return h
+}
 
 // Route mounts the service.
 func (h *Layout) Route(opts ...connect.HandlerOption) Route {
@@ -45,6 +53,9 @@ func (h *Layout) Apply(ctx context.Context, req *connect.Request[v1.ApplyLayoutR
 	c, err := h.store.Apply(ctx, op, layout.ApplyOptions{ClientID: req.Msg.GetClientId()})
 	if err != nil {
 		return nil, layoutError(err)
+	}
+	if o, ok := op.(*core.OpenSurface); ok && h.opened != nil && o.Tab.Kind == "file" && o.Tab.Thread != "" {
+		h.opened(ctx, o.Tab.Thread, o.Tab.Params["path"])
 	}
 	return connect.NewResponse(applyResponse(c)), nil
 }

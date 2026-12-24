@@ -3,7 +3,7 @@ import { CF, invocations, invokeAs, mockPost, openApp, resetMock, row } from "./
 import { paneWith, stripTabs, threadTabOpen } from "./shell-surfaces";
 
 /**
- * view.open.page: thread s-1 opens an HTML page as a tab linked to it, beside its own, as its
+ * page.open: thread s-1 opens an HTML page as a tab linked to it, beside its own, as its
  * page's bridge would (cf.run in the thread's context). The File tab is titled, runs the page with
  * s-1's bridge, and no card is added to the conversation.
  */
@@ -24,7 +24,7 @@ test.beforeEach(async () => {
   await mockPost(`page?path=${encodeURIComponent(`${CF}/docs/bridge.html`)}&artifact=generated-bridge`);
 });
 
-test("view.open.page opens the page in a tab beside the thread with its bridge, and adds no card", async ({ page }) => {
+test("page.open opens the page in a tab beside the thread with its bridge, and adds no card", async ({ page }) => {
   await page.setViewportSize({ width: 1300, height: 900 });
   await openApp(page);
   await row(page, "s:s-1").click();
@@ -33,7 +33,7 @@ test("view.open.page opens the page in a tab beside the thread with its bridge, 
   const cards = page.getByTestId("thread-html");
   await expect(cards).toHaveCount(0);
 
-  const opened = await inS1("view.open.page", { path: PAGE, title: "Welcome" });
+  const opened = await inS1("page.open", { path: PAGE, title: "Welcome" });
   expect(opened.ok).toBe(true);
   expect(opened.message).toMatch(/^opened tab t-\w+ in pane p-\w+ for thread s-1 \(in a new pane right of the thread\); windows=1\nstatic checks: [^;]+; next: code-foundry page\.check \S+ to see what it does when it runs$/);
 
@@ -49,7 +49,7 @@ test("view.open.page opens the page in a tab beside the thread with its bridge, 
   expect(notify?.context).toMatchObject({ activeThreadId: "s-1", activeView: "" });
   // No card in the conversation, and the verb did not show one inline.
   await expect(cards).toHaveCount(0);
-  expect((await invocations()).some((i) => i.name === "view.inline")).toBe(false);
+  expect((await invocations()).some((i) => i.name === "artifact.attach")).toBe(false);
 });
 
-// view.open.page refusing a file that is not a page (not html, missing, a directory): the daemon's, internal/command/commands_view_panel_page_test.go.
+// page.open refusing a file that is not a page (not html, missing, a directory): the daemon's, internal/command/commands_page_open_test.go.

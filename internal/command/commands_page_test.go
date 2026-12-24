@@ -86,7 +86,7 @@ func TestPageTrustCommand(t *testing.T) {
 		{command.Context{}, false},
 	} {
 		b.Pages = map[string]page.Access{"/board.html": {Path: "/board.html", TrustRevision: "seen"}}
-		_, err := r.Invoke(t.Context(), tt.caller, "page.trust.set", args, command.Confirmed(true))
+		_, err := r.Invoke(t.Context(), tt.caller, "page.trust", args, command.Confirmed(true))
 		if tt.allowed && err != nil || !tt.allowed && connect.CodeOf(err) != connect.CodePermissionDenied {
 			t.Fatalf("%+v: %v", tt, err)
 		}
@@ -107,11 +107,11 @@ func TestPageTrustCommand(t *testing.T) {
 		t.Fatalf("dismiss for an untrusted page: %v", err)
 	}
 	args["etag"] = "stale"
-	if _, err := r.Invoke(t.Context(), command.Context{Window: true, ActiveView: "file"}, "page.trust.set", args); connect.CodeOf(err) != connect.CodeAborted {
+	if _, err := r.Invoke(t.Context(), command.Context{Window: true, ActiveView: "file"}, "page.trust", args); connect.CodeOf(err) != connect.CodeAborted {
 		t.Fatalf("stale: %v", err)
 	}
 	args["etag"], args["action"] = "seen", "allow-bridge"
-	if _, err := r.Invoke(t.Context(), command.Context{Window: true, ActiveView: "file"}, "page.trust.set", args); err == nil {
+	if _, err := r.Invoke(t.Context(), command.Context{Window: true, ActiveView: "file"}, "page.trust", args); err == nil {
 		t.Fatal("a third kind of trust")
 	}
 }
@@ -146,7 +146,7 @@ func TestPageCommandErrors(t *testing.T) {
 	}
 }
 
-// view.open.page records the thread as the page's owner once the tab opens; a refused call
+// page.open records the thread as the page's owner once the tab opens; a refused call
 // records nothing.
 func TestPanelPageRecordsTheOwner(t *testing.T) {
 	type shown struct{ thread, path string }
@@ -155,13 +155,13 @@ func TestPanelPageRecordsTheOwner(t *testing.T) {
 		pageShown: func(_ context.Context, id, path string) { got = append(got, shown{id, path}) }}
 	reg, _ := panelRegistryWith(t, &commandtest.Thread{Current: richThread()}, d)
 	inThread := command.Context{ActiveThreadID: "s-aaaaaaaaaaa1"}
-	if _, err := reg.Invoke(context.Background(), inThread, "view.open.page", map[string]string{"path": "/wt/p.html"}); err != nil {
+	if _, err := reg.Invoke(context.Background(), inThread, "page.open", map[string]string{"path": "/wt/p.html"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := reg.Invoke(context.Background(), inThread, "view.open.page", map[string]string{"path": "/wt/main.go"}); err == nil {
+	if _, err := reg.Invoke(context.Background(), inThread, "page.open", map[string]string{"path": "/wt/main.go"}); err == nil {
 		t.Fatal("a .go file opened as a page")
 	}
-	if _, err := reg.Invoke(context.Background(), inThread, "view.open.page", map[string]string{"path": "/wt/gone.html"}); err == nil {
+	if _, err := reg.Invoke(context.Background(), inThread, "page.open", map[string]string{"path": "/wt/gone.html"}); err == nil {
 		t.Fatal("a missing page opened")
 	}
 	if want := []shown{{"s-aaaaaaaaaaa1", "/wt/p.html"}}; !slices.Equal(got, want) {

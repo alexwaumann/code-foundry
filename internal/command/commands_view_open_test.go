@@ -109,57 +109,55 @@ func (f openFixture) tabsOf(kind string) []*core.Tab {
 	return out
 }
 
-// openVerbs are the item verbs, each with args that show something and the tab kind it opens.
+// openVerbs are the verbs that open one, each with args that show something and the tab kind it opens.
 var openVerbs = []struct {
-	item string
+	name string
 	args map[string]string
 	kind string
 }{
-	{"file", map[string]string{"path": "/wt/a.go"}, "file"},
-	{"page", map[string]string{"path": "/wt/p.html"}, "file"},
-	{"diff", map[string]string{}, "diff"},
-	{"pr", map[string]string{"number": "7"}, "pullrequest"},
-	{"gallery", map[string]string{"title": "Shots", "images": `[{"path":"/wt/shot.png"}]`}, "gallery"},
-	{"mcp", map[string]string{}, "mcp"},
+	{"view.open.file", map[string]string{"path": "/wt/a.go"}, "file"},
+	{"page.open", map[string]string{"path": "/wt/p.html"}, "file"},
+	{"view.open.diff", map[string]string{}, "diff"},
+	{"view.open.pr", map[string]string{"number": "7"}, "pullrequest"},
+	{"view.open.gallery", map[string]string{"title": "Shots", "images": `[{"path":"/wt/shot.png"}]`}, "gallery"},
+	{"view.open.mcp", map[string]string{}, "mcp"},
 }
 
-// Each view.open verb, from the thread's CLI: one open_surface of a
+// Each of them, from the thread's CLI: one open_surface of a
 // tab linked to the thread, placed beside it (a new pane on its right: there is room), the
 // user's focus where it was, and no intent: the tab is the whole effect.
 func TestViewOpenPlacesALinkedTab(t *testing.T) {
 	for _, v := range openVerbs {
-		for _, name := range []string{"view.open." + v.item} {
-			t.Run(name, func(t *testing.T) {
-				f := newOpenFixture(t)
-				res := f.run(t, selfCLI, name, v.args)
-				if ops := f.store.Ops(); !slices.Equal(ops, []string{"open_surface"}) {
-					t.Fatalf("ops = %v, want one open_surface", ops)
-				}
-				tabs := f.tabsOf(v.kind)
-				if len(tabs) != 1 || tabs[0].Thread != self {
-					t.Fatalf("%s tabs = %+v, want one linked to %s", v.kind, tabs, self)
-				}
-				_, p, _ := f.state().FindTab(tabs[0].ID)
-				if p.ID == "p-main" || p.Active != tabs[0].ID {
-					t.Errorf("tab in pane %s (active %s), want a new pane beside the thread with it active", p.ID, p.Active)
-				}
-				if got := f.focus(); got != "sp-main/p-main/t-a" {
-					t.Errorf("focus = %s, want the user's, unmoved", got)
-				}
-				sameIntents(t, f.emit.Intents(), nil)
-				out, ok := res.JSON.(command.PanelResult)
-				if !ok || out.Tab != tabs[0].ID || out.Pane != p.ID || command.PanelRule(out) != "5" || out.TabFocused {
-					t.Errorf("JSON = %+v, want tab %s in pane %s by rule 5, unfocused", res.JSON, tabs[0].ID, p.ID)
-				}
-				want := "opened tab " + tabs[0].ID + " in pane " + p.ID + " for thread " + self + " (in a new pane right of the thread); windows=1"
-				if msg, _, _ := strings.Cut(res.Message, "\nstatic checks: "); msg != want {
-					t.Errorf("message = %q, want %q", res.Message, want)
-				}
-				if v.kind != "mcp" && maps2(tabs[0].Params) == "" {
-					t.Errorf("tab params empty, want the item's")
-				}
-			})
-		}
+		t.Run(v.name, func(t *testing.T) {
+			f := newOpenFixture(t)
+			res := f.run(t, selfCLI, v.name, v.args)
+			if ops := f.store.Ops(); !slices.Equal(ops, []string{"open_surface"}) {
+				t.Fatalf("ops = %v, want one open_surface", ops)
+			}
+			tabs := f.tabsOf(v.kind)
+			if len(tabs) != 1 || tabs[0].Thread != self {
+				t.Fatalf("%s tabs = %+v, want one linked to %s", v.kind, tabs, self)
+			}
+			_, p, _ := f.state().FindTab(tabs[0].ID)
+			if p.ID == "p-main" || p.Active != tabs[0].ID {
+				t.Errorf("tab in pane %s (active %s), want a new pane beside the thread with it active", p.ID, p.Active)
+			}
+			if got := f.focus(); got != "sp-main/p-main/t-a" {
+				t.Errorf("focus = %s, want the user's, unmoved", got)
+			}
+			sameIntents(t, f.emit.Intents(), nil)
+			out, ok := res.JSON.(command.PanelResult)
+			if !ok || out.Tab != tabs[0].ID || out.Pane != p.ID || command.PanelRule(out) != "5" || out.TabFocused {
+				t.Errorf("JSON = %+v, want tab %s in pane %s by rule 5, unfocused", res.JSON, tabs[0].ID, p.ID)
+			}
+			want := "opened tab " + tabs[0].ID + " in pane " + p.ID + " for thread " + self + " (in a new pane right of the thread); windows=1"
+			if msg, _, _ := strings.Cut(res.Message, "\nstatic checks: "); msg != want {
+				t.Errorf("message = %q, want %q", res.Message, want)
+			}
+			if v.kind != "mcp" && maps2(tabs[0].Params) == "" {
+				t.Errorf("tab params empty, want the item's")
+			}
+		})
 	}
 }
 
@@ -439,17 +437,6 @@ func TestViewOpenRefusedOpensNothing(t *testing.T) {
 		t.Errorf("ops = %v, want none", ops)
 	}
 	sameIntents(t, f.emit.Intents(), nil)
-}
-
-// view.inline --panel also opens the page's tab beside the thread.
-func TestViewInlinePanelOpensATab(t *testing.T) {
-	f := newOpenFixture(t)
-	if _, err := f.reg.Invoke(context.Background(), selfCLI, "view.inline", map[string]string{"path": "/wt/p.html", "panel": "true"}); err != nil {
-		t.Fatal(err)
-	}
-	if tabs := f.tabsOf("file"); len(tabs) != 1 || tabs[0].Params["path"] != "/wt/p.html" || tabs[0].Thread != self {
-		t.Errorf("file tabs = %+v, want the page's, linked", tabs)
-	}
 }
 
 // thread.focus is thread.open --focus in the layout: the thread's space becomes current and its

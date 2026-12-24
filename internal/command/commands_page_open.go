@@ -10,26 +10,27 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/fsx"
 	"github.com/alexwaumann/code-foundry/internal/paths"
+	"github.com/alexwaumann/code-foundry/internal/store/artifact"
 )
 
-// view.open.page (view.open.page): an HTML page in a tab beside a thread only, with no card in its
-// conversation. It takes view.inline --panel's panel half alone: the File tab (view.open.file's check
-// and the same frame, reloaded on every edit), with params page=1 and the title, which tell the GUI
-// the tab is the thread's page. The daemon also records the thread as the page's owner (PageShown),
-// so the page keeps its bridge without a card in the log or the flag
-// (components/files/usePageThread.ts). So, as for view.inline, the file must be under home:
-// view.open.file also shows the temp folders, as plain pages without the bridge.
+// page.open: an HTML page in a tab beside a thread, with no card in its conversation: the File tab
+// (view.open.file's check and the same frame, reloaded on every edit), with params page=1 and the
+// title, which tell the GUI that the tab is the thread's page. The page is an artifact from then on,
+// which the thread links. The daemon also records the thread as the page's owner (PageShown), so
+// that the page keeps its bridge without a card in the log (components/files/usePageThread.ts). So
+// the file must be under home: view.open.file also shows the temp folders, as plain pages without
+// the bridge.
 
-// panelPageCommand is view.open.page.
-func (d ViewDeps) panelPageCommand() Command {
+// pageOpenCommand is page.open.
+func (d ViewDeps) pageOpenCommand() Command {
 	return Command{
-		Name:      "view.open.page",
+		Name:      "page.open",
 		JSON:      panelJSON,
 		NoPalette: true,
-		Title:     "Open HTML Page Tab",
-		Description: "Open an HTML page in a File tab " + openLead +
-			"the page alone, no link in the conversation, run with the thread's /cf/v1/bridge.js as view.inline --panel's is.",
-		Category:     "View",
+		Title:     "Open Page",
+		Description: "Open an HTML page in a tab " + openLead +
+			"the page alone, no card in the conversation, with the thread's /cf/v1/bridge.js.",
+		Category:     pageCategory,
 		NoKeybinding: true,
 		When:         hasThread,
 		Args: []ArgSpec{
@@ -38,11 +39,11 @@ func (d ViewDeps) panelPageCommand() Command {
 			{Name: "title", Type: String, Description: fmt.Sprintf("The tab's title (default: the file's name), at most %d characters", maxDiffTitle)},
 			openThreadArg, openFocusArg, openPaneArg,
 		},
-		Run: d.runPanelPage,
+		Run: d.runPageOpen,
 	}
 }
 
-func (d ViewDeps) runPanelPage(ctx context.Context, uctx Context, a Args) (Result, error) {
+func (d ViewDeps) runPageOpen(ctx context.Context, uctx Context, a Args) (Result, error) {
 	id := a.String("thread")
 	if id == "" {
 		return Result{}, InvalidArg("thread", "needs a thread whose tab to open (--thread, or run it inside a thread)")
@@ -50,7 +51,15 @@ func (d ViewDeps) runPanelPage(ctx context.Context, uctx Context, a Args) (Resul
 	var base string
 	res, err := d.showItem(ctx, uctx, a, id, tabFile, func(ctx context.Context, t *v1.Thread, a Args) (map[string]string, error) {
 		base = t.GetWorktreePath()
-		return d.pageCheck(ctx, t, a)
+		params, err := d.pageCheck(ctx, t, a)
+		if err != nil {
+			return nil, err
+		}
+		_, _, err = d.Artifacts.Attach(ctx, id, openedBy(uctx), artifact.Attachment{Files: []string{a.Path("path")}})
+		if err != nil {
+			return nil, artifactErr(err)
+		}
+		return params, nil
 	})
 	if err != nil {
 		return Result{}, err
@@ -93,7 +102,7 @@ func evalOr(p string) string {
 	return p
 }
 
-// pageCheck is view.open.page's check: an .html or .htm file (as view.inline's), then
+// pageCheck is page.open's check: an .html or .htm file, then
 // view.open.file's, plus home only (a temp folder is everyone's, and the bridge acts as the
 // thread) and the params that make the tab the thread's page.
 func (d ViewDeps) pageCheck(ctx context.Context, t *v1.Thread, a Args) (map[string]string, error) {
@@ -108,7 +117,7 @@ func (d ViewDeps) pageCheck(ctx context.Context, t *v1.Thread, a Args) (map[stri
 	}
 	if outsideHome && !d.inPagesRoot(params["path"]) {
 		return nil, InvalidArg("path", "%s is outside your home directory, and a page with the thread's bridge must be under it: "+
-			"move it to your pages directory ($%s) or elsewhere under home, or show it without the bridge with view.open.file",
+			"move it to your artifacts folder ($%s) or elsewhere under home, or show it without the bridge with view.open.file",
 			a.Path("path"), paths.EnvPages)
 	}
 	if err := d.refuseSelfContained(ctx, t.GetWorktreePath(), a.Path("path")); err != nil {

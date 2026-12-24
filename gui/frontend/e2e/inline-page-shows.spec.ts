@@ -1,6 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { MOCK_TOKEN } from "../playwright.config";
-import { mockPost, mockUrl, openApp, resetMock, row } from "./fixtures";
+import { invokeAs, mockPost, openApp, resetMock, row } from "./fixtures";
 
 test.beforeEach(async () => {
   await resetMock();
@@ -42,14 +41,9 @@ async function toStart(page: Page): Promise<void> {
     .toBe(0);
 }
 
-/** ThreadService.ShowHtml on the mock, as `code-foundry view.inline --again` calls it: always a new card. */
-async function showHtml(path: string): Promise<void> {
-  const res = await fetch(`${mockUrl}/codefoundry.v1.ThreadService/ShowHtml`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${MOCK_TOKEN}` },
-    body: JSON.stringify({ threadId: "s-r1", path, title: "", again: true }),
-  });
-  expect(res.ok).toBe(true);
+/** `code-foundry artifact.attach --again` in the thread: always a new card. */
+async function attachAgain(path: string): Promise<void> {
+  expect(await invokeAs("s-r1", "artifact.attach", { path, again: "true" })).toMatchObject({ ok: true });
 }
 
 test("repeat shows are Page cards that each open the current file", async ({ page }) => {
@@ -68,7 +62,7 @@ test("repeat shows are Page cards that each open the current file", async ({ pag
 
 test("another show follows the bottom or preserves the reader's place", async ({ page }) => {
   await openRepeat(page);
-  await showHtml("/Users/dev/src/code-foundry/docs/hello.html");
+  await attachAgain("/Users/dev/src/code-foundry/docs/hello.html");
   await expect(links(page)).toHaveCount(4);
   await expect.poll(() => inView(page, links(page).last())).toBe(true);
   // Scrolled up to the start: another show changes nothing on screen.
@@ -77,7 +71,7 @@ test("another show follows the bottom or preserves the reader's place", async ({
   const first = links(page).first();
   await expect(first).toBeVisible();
   const before = (await first.boundingBox())?.y ?? 0;
-  await showHtml("/Users/dev/src/code-foundry/docs/hello.html");
+  await attachAgain("/Users/dev/src/code-foundry/docs/hello.html");
   await expect(links(page)).toHaveCount(5);
   await page.waitForTimeout(300);
   expect(Math.abs(((await first.boundingBox())?.y ?? 0) - before)).toBeLessThan(2);

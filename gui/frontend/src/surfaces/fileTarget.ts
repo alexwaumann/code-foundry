@@ -25,7 +25,7 @@ export interface FileTarget {
    */
   seq?: number;
   /**
-   * An HTML page its thread opened as its own (view.open.page): its bridge acts as
+   * An HTML page its thread opened as its own (page.open): its bridge acts as
    * that thread though no card in the conversation shows it (usePageThread). Absent for any
    * other file.
    */

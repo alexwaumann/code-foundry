@@ -148,6 +148,6 @@ it("reads a notification that is shown and one that closed, and the closed ones 
   const second = (await read<Notifications>("notification.list", { closed: 1, after: first?.next })).closed;
   expect(second).toEqual({ items: [expect.objectContaining({ id: older.id })], more: false, total: 2 });
   expect(await failure("notification.list", { after: first?.next })).toBe("invalid: after is a page of closed ones: give closed too");
-  expect(await failure("notification.list", { closed: 1, after: "nope" })).toBe("invalid: after is not the next of a page of notification.list");
+  expect(await failure("notification.list", { closed: 1, after: "nope" })).toBe("invalid: after is not the next of a page of this list");
   stop.abort();
 });

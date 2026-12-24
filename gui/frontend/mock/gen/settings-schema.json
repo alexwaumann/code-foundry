@@ -2501,6 +2501,16 @@
       "section": "thread"
     },
     {
+      "key": "keybindings.thread.artifact.link",
+      "title": "Link Artifact to Thread",
+      "description": "Link an artifact to a thread by hand, or take it off. It links itself when the thread attaches, edits or opens it; once taken off, only when the thread edits it or the user gives it to the thread.",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "thread.artifact.link",
+      "page": "keybindings",
+      "section": "thread"
+    },
+    {
       "key": "keybindings.thread.pr.link",
       "title": "Link Pull Request to Thread",
       "description": "Link a GitHub pull request to a thread by hand, like Claude's links (never removed).",

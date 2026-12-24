@@ -7,7 +7,7 @@ import (
 )
 
 // uiClasses is every class name /cf/v1/ui.css has a rule for, read once from the embedded
-// stylesheet the daemon serves: view.inline's unknown-class check
+// stylesheet the daemon serves: artifact.attach's unknown-class check
 // tests a page's classes against it, so the list cannot drift from what a page gets.
 var uiClasses = sync.OnceValue(func() map[string]bool {
 	return CSSClasses(string(files[UICSSPath].body))

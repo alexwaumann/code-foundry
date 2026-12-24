@@ -64,7 +64,7 @@ export async function keepPageAsItIs(path: string): Promise<void> {
  * fresh grant, never a replay against the newer decision. */
 export async function changePageTrust(access: PageAccessView, action: "trust" | "untrust"): Promise<boolean> {
   if (!access.trustRevision || !access.path) return false;
-  const res = await runCommandForResult("page.trust.set", {
+  const res = await runCommandForResult("page.trust", {
     path: access.path, etag: access.trustRevision, action,
   }, { inView: true });
   pageAnswered(access.path);

@@ -26,6 +26,9 @@ var renamed = map[string]string{
 	// GitHub: pr.
 
 	// Artifacts and plugins: artifact, page, plugin, skill, mcp.
+	"view.inline":    "artifact.attach",
+	"view.open.page": "page.open",
+	"page.trust.set": "page.trust",
 
 	// Window: space, pane, tab, layout, help, url.
 

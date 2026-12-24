@@ -40,7 +40,7 @@ func (t *threadLog) openTurn() (start Item, last time.Time, ok bool) {
 // buildTurns: a fork's copied history ends with its note, which closes what came
 // before it). It starts at the first of them that starts a turn (startsTurn): errors
 // alone (a failed start) are not a turn, nor are the daemon's own lines appended between
-// turns (a note, a page view.inline showed, "Set reasoning to High"), and a message sent
+// turns (a note, a page artifact.attach showed, "Set reasoning to High"), and a message sent
 // while Claude works is part of the running turn. A note that arrives while a turn is
 // open (a background shell stopped, an agent's note, pr.task's forward) stays inside
 // it: it ends nothing. ok is false when there is no such turn. last is the latest time

@@ -57,6 +57,9 @@ type Kind struct {
 // which makes it a tab of that thread's own rather than the checkout's.
 const DiffAskerParam = "thread"
 
+// ArtifactParam is the param of a tab that shows an artifact: its id.
+const ArtifactParam = "artifact"
+
 // kinds is the identity table. A new surface kind adds an entry here, one in the GUI's registry and
 // its size in gui/frontend/src/shell/drag/outerFrac.ts; testdata/kinds.json pins that they agree. A
 // kind is never removed: a stored tab of a kind this build does not know is read as a newer build's,
@@ -134,9 +137,14 @@ var kinds = map[string]*Kind{
 		Link: LinkRequired, Scope: ScopeSpace, DefaultFrac: 0.35,
 		key: func(t *Tab) (string, error) { return "mcp:" + t.Thread, nil },
 	},
+	// The images of an artifact are one tab, as a file is, whatever thread it was opened from and
+	// whatever they are called.
 	"gallery": {
-		Link: LinkRequired, Scope: ScopeSpace, KeyParams: []string{"title"}, DefaultFrac: 0.45,
+		Link: LinkOptional, Scope: ScopeSpace, KeyParams: []string{"title", ArtifactParam}, DefaultFrac: 0.45,
 		key: func(t *Tab) (string, error) {
+			if id := t.Params[ArtifactParam]; id != "" {
+				return "gallery:" + id, nil
+			}
 			title, err := need(t, "title")
 			return "gallery:" + t.Thread + ":" + title, err
 		},

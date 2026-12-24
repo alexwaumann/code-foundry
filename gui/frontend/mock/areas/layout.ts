@@ -1043,13 +1043,28 @@ function panelJson(r: PanelResult): string {
 /** showTab: an item's tab beside its thread, after the item's check. */
 export function showTab(world: World, ctx: Ctx, a: Args, id: string, kind: string, check: (id: string) => Record<string, string>): InvokeOut {
   world.thread(id);
-  const params = check(id);
+  const { message, result } = openItem(world, ctx, a, id, kind, check(id));
+  return { message, resultJson: panelJson(result) };
+}
+
+/** openItem: the item's tab, beside the thread id or of no thread. */
+function openItem(world: World, ctx: Ctx, a: Args, id: string, kind: string, params: Record<string, string>): { message: string; result: PanelResult } {
   const focus = wantsFocus(ctx, a);
   const c = openTab(world, ctx, itemTab(kind, id, params), a.pane ?? "", focus);
   const r: PanelResult = { windows: windowsOf(world), thread: id };
   placed(c, focus, r);
-  where(world, r, id);
-  return { message: ctx?.activeView ? "" : panelMessage(r), resultJson: panelJson(r) };
+  if (id) where(world, r, id);
+  else {
+    const thread = findTab(world.layout.state(), r.tab ?? "")?.tab.thread;
+    if (thread) r.tab_thread = thread;
+  }
+  return { message: ctx?.activeView ? "" : panelMessage(r), result: r };
+}
+
+/** openItem for artifact.open, whose result is a page's of a navigation. */
+export function openItemTab(world: World, ctx: Ctx, a: Args, id: string, kind: string, params: Record<string, string>): { message: string; existing: boolean; focused: boolean } {
+  const { message, result } = openItem(world, ctx, a, id, kind, params);
+  return { message, existing: !!result.existing, focused: !!result.tab_focused };
 }
 
 /** repoSlugArg: --repo as "owner/name", "" when not given. */
@@ -1193,6 +1208,13 @@ function galleryCheck(world: World, thread: string, a: Args): { params: Record<s
   const entries = parseGalleryImages(a.images ?? "");
   const t = world.thread(thread);
   const base = t.worktreePath;
+  const { images, failed } = galleryRead(world, base, entries);
+  if (failed.length === images.length) invalid(`none of the ${String(images.length)} images can be shown: ${galleryWarnings(failed).join("; ")}`);
+  return { params: { title, images: JSON.stringify(images), project: t.projectId, base }, warnings: galleryWarnings(failed) };
+}
+
+/** galleryRead: the images as the tab takes them, and why those that it cannot show fail. */
+function galleryRead(world: World, base: string, entries: { path: string; caption?: string }[]) {
   const failed: string[] = [];
   const images = entries.map((e) => {
     const img: { path: string; caption?: string; stamp?: number } = { path: e.path, ...(e.caption ? { caption: e.caption } : {}) };
@@ -1213,8 +1235,14 @@ function galleryCheck(world: World, thread: string, a: Args): { params: Record<s
     if (why) failed.push(`${e.path}: ${why}`);
     return why ? { path: img.path, ...(img.caption ? { caption: img.caption } : {}) } : img;
   });
-  if (failed.length === images.length) invalid(`none of the ${String(images.length)} images can be shown: ${galleryWarnings(failed).join("; ")}`);
-  return { params: { title, images: JSON.stringify(images), project: t.projectId, base }, warnings: galleryWarnings(failed) };
+  return { images, failed };
+}
+
+/** artifactImages: an artifact's images as the Gallery tab takes them. */
+export function artifactImages(world: World, base: string, a: { id: string; files: string[] }): string {
+  const { images, failed } = galleryRead(world, base, a.files.map((path) => ({ path })));
+  if (failed.length === images.length) notFound(`artifact ${a.id} has no image that can be shown: ${galleryWarnings(failed).join("; ")}`);
+  return JSON.stringify(images);
 }
 
 /** pageCheck: an .html file the thread's checkout can read (readCheck), under home or in the pages root. */
@@ -1226,7 +1254,7 @@ function pageCheck(world: World, ctx: Ctx, thread: string, a: Args): Record<stri
   if (ext !== ".html" && ext !== ".htm") invalid(`${path} is not an .html or .htm file (view.open.file shows any file)`);
   const { params, outsideHome } = readCheck(world, ctx, thread, a);
   if (outsideHome && !inPagesRoot(world, params.path ?? "")) {
-    invalid(`${path} is outside your home directory, and a page with the thread's bridge must be under it: move it to your pages directory ($CODE_FOUNDRY_PAGES) or elsewhere under home, or show it without the bridge with view.open.file`);
+    invalid(`${path} is outside your home directory, and a page with the thread's bridge must be under it: move it to your artifacts folder ($CODE_FOUNDRY_PAGES) or elsewhere under home, or show it without the bridge with view.open.file`);
   }
   world.pages.refuseSelfContained(world.thread(thread).worktreePath, path);
   params.page = "1";
@@ -1268,7 +1296,7 @@ function fileLine(ctx: Ctx, a: Args): number {
 }
 
 /** readCheck: the file exists where the File tab would read it; its params, and whether it is outside home. */
-export function readCheck(world: World, ctx: Ctx, thread: string, a: Args): { params: Record<string, string>; outsideHome: boolean } {
+function readCheck(world: World, ctx: Ctx, thread: string, a: Args): { params: Record<string, string>; outsideHome: boolean } {
   const line = fileLine(ctx, a);
   const t = world.thread(thread);
   const f = readDisk(world, t.worktreePath, a.path ?? "");
@@ -1539,14 +1567,8 @@ function itemCommands(world: World): CommandEntry[] {
         if (a.thread) return Promise.resolve(showTab(world, ctx, a, a.thread, "pullrequest", (id) => prCheck(world, id, a, slugGiven)));
         const slug = repoSlugArg(a, slugGiven);
         if (!slug) invalid(`${NEEDS_THREAD}, or --repo for a pull request's tab of no thread`);
-        const params = readPR(world, slug, prNumber(a));
-        const focus = wantsFocus(ctx, a);
-        const c = openTab(world, ctx, itemTab("pullrequest", "", params), a.pane ?? "", focus);
-        const r: PanelResult = { windows: windowsOf(world), thread: "" };
-        placed(c, focus, r);
-        const tb = findTab(world.layout.state(), r.tab ?? "")?.tab;
-        if (tb?.thread) r.tab_thread = tb.thread;
-        return out(ctx?.activeView ? "" : panelMessage(r), panelJson(r));
+        const { message, result } = openItem(world, ctx, a, "", "pullrequest", readPR(world, slug, prNumber(a)));
+        return out(message, panelJson(result));
       },
     });
   const page = (name: string) =>
@@ -1558,7 +1580,9 @@ function itemCommands(world: World): CommandEntry[] {
         let base = "";
         const res = showTab(world, ctx, a, id, "file", (t) => {
           base = world.thread(t).worktreePath;
-          return pageCheck(world, ctx, t, a);
+          const params = pageCheck(world, ctx, t, a);
+          world.artifacts.attach(t, callerIsUser(ctx) ? "user" : "open", { files: [a.path ?? ""] });
+          return params;
         });
         // PageShown: the thread showed the page, so it owns it now.
         world.pages.shown(a.path ?? "", id);
@@ -1581,6 +1605,7 @@ function itemCommands(world: World): CommandEntry[] {
           if (givenArg(ctx, "note")) invalid("only with --edit: it tells the user what to put in the file");
           return readCheck(world, ctx, t, a).params;
         });
+        world.artifacts.opened(id, a.path ?? "", callerIsUser(ctx) ? "user" : "open");
         if (edit && windowsOf(world) > 0 && res.message) res.message += EDIT_NEXT;
         return Promise.resolve(res);
       },
@@ -1616,7 +1641,7 @@ function itemCommands(world: World): CommandEntry[] {
         return Promise.resolve({ ...res, ...(warnings.length > 0 ? { warnings } : {}) });
       },
     });
-  return [file("view.open.file"), diff("view.open.diff"), pr("view.open.pr"), page("view.open.page"), gallery("view.open.gallery")];
+  return [file("view.open.file"), diff("view.open.diff"), pr("view.open.pr"), page("page.open"), gallery("view.open.gallery")];
 }
 
 /** settingsPageIDs: the schema's pages, with the window's own pages put after the one before them. */

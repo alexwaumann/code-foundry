@@ -100,6 +100,8 @@ var covered = map[string][]string{
 	"rpc Update.Watch":                     {"update.get"},
 
 	"topic action.Event":                 {"action.list", "action.last", "action.runs"},
+	"topic artifact.Changed":             {"artifact.list"},
+	"verb artifact.list":                 {"artifact.list"},
 	"topic action.RunOutput":             {"action.run.output"},
 	"topic gh.BranchPullRequestsUpdated": {"pr.branch"},
 	"topic gh.DashboardUpdated":          {"pr.dashboard"},
@@ -352,7 +354,7 @@ var records = map[string]record{
 		resource: "thread.transcript", at: "items",
 		as: map[string]string{
 			"userMessage": "message", "assistantText": "text", "thinking": "text", "toolCall": "tool", "permission": "request", "question": "request", "turnEnd": "turn",
-			"error": "text", "commandOutput": "text",
+			"error": "text", "commandOutput": "text", "html": "artifact",
 		},
 		without: map[string]string{"placedAfter": "the items come in that order"},
 	},
@@ -381,8 +383,13 @@ var records = map[string]record{
 	"CompactionItem":    {resource: "thread.item", at: "compaction", as: map[string]string{"preTokens": "before", "postTokens": "after", "summary": "thread.item text"}},
 	"NoteItem":          {resource: "thread.item", at: "note", as: map[string]string{"text": "thread.item text", "createdBy": "createdByThreadId"}},
 	"ThreadMessageSent": {resource: "thread.item", at: "note.sent"},
-	"HtmlItem":          {resource: "thread.item", at: "html"},
-	"ThemeItem":         {resource: "thread.item", at: "theme", as: map[string]string{"theme": "id"}},
+	// It is an artifact's card, or a visual.
+	"HtmlItem": {
+		resource: "thread.item", at: "artifact",
+		as:      map[string]string{"path": "files", "markup": "thread.item visual.markup"},
+		without: map[string]string{"baseDir": "the paths are absolute", "thumbnail": "only cards from before v1.0.0 have one"},
+	},
+	"ThemeItem": {resource: "thread.item", at: "theme", as: map[string]string{"theme": "id"}},
 	// plugin.get has the same record.
 	"Plugin": {resource: "plugin.list", at: "items", as: map[string]string{"lastError": "error"}},
 	"PluginSurface": {
@@ -532,7 +539,7 @@ var changes = []string{
 	"rpc Search.StartAgent", "rpc Search.Stop",
 	"rpc Settings.ImportBackdrop", "rpc Settings.RemoveBackdrop", "rpc Settings.Update",
 	"rpc Terminal.Resize", "rpc Terminal.Write",
-	"rpc Thread.AddNote", "rpc Thread.AddProject", "rpc Thread.Archive", "rpc Thread.Ask", "rpc Thread.CancelMessage", "rpc Thread.CancelSetup", "rpc Thread.ClearSnoozeEnded", "rpc Thread.Compact", "rpc Thread.Create", "rpc Thread.DiscardSetup", "rpc Thread.Fork", "rpc Thread.Interrupt", "rpc Thread.Label", "rpc Thread.LinkPullRequest", "rpc Thread.MarkUnread", "rpc Thread.McpReconnect", "rpc Thread.Move", "rpc Thread.PassUp", "rpc Thread.Pin", "rpc Thread.RegenerateName", "rpc Thread.Remove", "rpc Thread.RemoveProject", "rpc Thread.Rename", "rpc Thread.Report", "rpc Thread.Reseed", "rpc Thread.ResendMessage", "rpc Thread.Respond", "rpc Thread.Restart", "rpc Thread.RetrySetup", "rpc Thread.RunIn", "rpc Thread.Send", "rpc Thread.SetBudget", "rpc Thread.SetEffort", "rpc Thread.SetModel", "rpc Thread.SetPermissionMode", "rpc Thread.SetWorkspace", "rpc Thread.ShowHtml", "rpc Thread.ShowTheme", "rpc Thread.Snooze", "rpc Thread.StageAttachment", "rpc Thread.StopShell", "rpc Thread.StopWaiting", "rpc Thread.Subscribe", "rpc Thread.Unsubscribe",
+	"rpc Thread.AddNote", "rpc Thread.AddProject", "rpc Thread.Archive", "rpc Thread.Ask", "rpc Thread.CancelMessage", "rpc Thread.CancelSetup", "rpc Thread.ClearSnoozeEnded", "rpc Thread.Compact", "rpc Thread.Create", "rpc Thread.DiscardSetup", "rpc Thread.Fork", "rpc Thread.Interrupt", "rpc Thread.Label", "rpc Thread.LinkPullRequest", "rpc Thread.MarkUnread", "rpc Thread.McpReconnect", "rpc Thread.Move", "rpc Thread.PassUp", "rpc Thread.Pin", "rpc Thread.RegenerateName", "rpc Thread.Remove", "rpc Thread.RemoveProject", "rpc Thread.Rename", "rpc Thread.Report", "rpc Thread.Reseed", "rpc Thread.ResendMessage", "rpc Thread.Respond", "rpc Thread.Restart", "rpc Thread.RetrySetup", "rpc Thread.RunIn", "rpc Thread.Send", "rpc Thread.SetBudget", "rpc Thread.SetEffort", "rpc Thread.SetModel", "rpc Thread.SetPermissionMode", "rpc Thread.SetWorkspace", "rpc Thread.ShowTheme", "rpc Thread.Snooze", "rpc Thread.StageAttachment", "rpc Thread.StopShell", "rpc Thread.StopWaiting", "rpc Thread.Subscribe", "rpc Thread.Unsubscribe",
 	"rpc Ui.PublishShot", "rpc Ui.PublishTheme", "rpc Ui.PublishThemeReport",
 	"rpc Update.Check", "rpc Update.Download",
 }

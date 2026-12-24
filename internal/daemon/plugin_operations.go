@@ -8,6 +8,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/pageop"
 	"github.com/alexwaumann/code-foundry/internal/preview"
 	"github.com/alexwaumann/code-foundry/internal/store/action"
+	"github.com/alexwaumann/code-foundry/internal/store/artifact"
 	"github.com/alexwaumann/code-foundry/internal/store/desktop"
 	"github.com/alexwaumann/code-foundry/internal/store/dictation"
 	"github.com/alexwaumann/code-foundry/internal/store/ember"
@@ -24,6 +25,7 @@ import (
 // ownData are the stores that pages read without a service of the app in between.
 type ownData struct {
 	ember      *ember.Store
+	artifacts  *artifact.Store
 	memory     *memory.Store
 	search     *search.Store
 	dictation  *dictation.Store
@@ -57,6 +59,6 @@ func pageProviders(events *bus.Bus, github *api.Gh, git project.CheckoutReader, 
 		Actions:              own.actions, Terminals: own.terminals, Operations: own.operations,
 		Settings: app.settings, Update: app.update, Notification: app.notification, Skill: app.skill, Health: app.health,
 		Themes: app.themes, ThemeReports: app.reports, Plugins: app.plugins, Capabilities: app.capabilities,
-		Finder: finder, Ember: own.ember, Memory: own.memory, Searches: own.search, Dictation: own.dictation,
+		Finder: finder, Artifacts: own.artifacts, Ember: own.ember, Memory: own.memory, Searches: own.search, Dictation: own.dictation,
 	})
 }

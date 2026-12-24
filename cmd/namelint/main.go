@@ -28,6 +28,7 @@ var kept = map[string]string{
 	"docs/PLUGIN-ACTIONS.md":                 "the list says what each new name replaces",
 	"docs/PLUGIN-INTERNAL.md":                "the list says what each new name replaces",
 	"docs/PLUGIN-VIEWS.md":                   "the decisions that led to the new names",
+	"internal/db/migrations/":                "a merged migration is not edited",
 	"CHANGELOG.md":                           "what was released had the old names",
 	"internal/store/settings/rename.go":      "the keys of 0.x are translated there",
 	"internal/store/settings/rename_test.go": "the keys of 0.x are translated there",

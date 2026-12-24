@@ -7,6 +7,8 @@ import * as bridgeHost from "@/stores/bridgeHost";
 
 const { openFileInPanel } = vi.hoisted(() => ({ openFileInPanel: vi.fn<(target: string, file: object) => boolean>(() => true) }));
 vi.mock("@/stores/filePanel", () => ({ openFileInPanel }));
+const { runCommand } = vi.hoisted(() => ({ runCommand: vi.fn<(name: string, args: object, context: object) => Promise<boolean>>(() => Promise.resolve(true)) }));
+vi.mock("@/stores/commands", async (orig) => ({ ...(await orig<typeof import("@/stores/commands")>()), runCommand }));
 
 const CF = "/Users/dev/src/code-foundry";
 const HELLO = "<!doctype html>\n<h1 id=hello>Hello</h1>\n<button id=wave>Wave</button>\n";
@@ -112,6 +114,7 @@ afterEach(() => {
   disk.artifactId = "";
   disk.files = new Set(["hello.html"]);
   openFileInPanel.mockClear();
+  runCommand.mockClear();
   useThreadStore.setState({ logs: {}, expanded: {}, folds: {}, pageModals: {} });
 });
 
@@ -121,6 +124,25 @@ describe("Page links", () => {
     expect(screen.getAllByTestId("thread-html-row").map(el => el.textContent)).toEqual(["hello.htmlPageOpen", "An older pagePageOpen"]);
     expect(document.querySelector("iframe")).toBeNull();
     expect(screen.queryByTestId("thread-html-lightbox")).toBeNull();
+  });
+  it("opens a document and images as artifact.open's tab, and says what each is", () => {
+    const card = { ...base, kind: "html" as const, baseDir: CF };
+    mount([
+      { ...card, id: "d", ordinal: 1, path: "docs/plan.md", title: "The plan", artifactId: "a-1", artifactKind: "document" },
+      { ...card, id: "i", ordinal: 2, path: "shots/a.png", title: "Shots", artifactId: "a-2", artifactKind: "images", imageCount: 3 },
+      { ...card, id: "p", ordinal: 3, path: "docs/hello.html", title: "Hello", artifactId: "a-3", artifactKind: "page" },
+    ]);
+    const cards = screen.getAllByTestId("thread-html-row");
+    expect(cards.map((el) => el.textContent)).toEqual(["The planDocumentOpen", "Shots3 imagesOpen", "HelloPageOpen"]);
+    for (const el of cards.slice(0, 2)) fireEvent.click(el);
+    expect(runCommand.mock.calls.map((c) => [c[0], c[1], (c[2] as { activeThreadId?: string }).activeThreadId])).toEqual([
+      ["artifact.open", { artifact: "a-1" }, "s-r1"],
+      ["artifact.open", { artifact: "a-2" }, "s-r1"],
+    ]);
+    expect(screen.queryByTestId("thread-html-lightbox")).toBeNull();
+    for (const el of cards.slice(2)) fireEvent.click(el);
+    expect(screen.getByTestId("thread-html-lightbox")).toBeTruthy();
+    expect(runCommand).toHaveBeenCalledTimes(2);
   });
   it("renders the page in its frame; Source swaps the frame for the file's code and back", async () => {
     mount();

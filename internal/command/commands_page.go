@@ -12,7 +12,7 @@ import (
 	pagestore "github.com/alexwaumann/code-foundry/internal/store/page"
 )
 
-// page.get, page.trust.set and page.update.dismiss: who owns an HTML page, whether it may use
+// page.get, page.trust and page.update.dismiss: who owns an HTML page, whether it may use
 // Code Foundry, and whether it is to be left as it is.
 // The agent guide leaves them out (NoIndex): trust is the user's to give, not an agent's
 // work; `help page.get` still has them.
@@ -28,7 +28,7 @@ var _ PageBackend = (*pagestore.Store)(nil)
 
 const pageCategory = "Pages"
 
-// PageView is page.get's and page.trust.set's JSON. Owners are every thread that owns the
+// PageView is page.get's and page.trust's JSON. Owners are every thread that owns the
 // page, its default thread first.
 type PageView struct {
 	// Path is the file's absolute path, symlinks resolved.
@@ -37,7 +37,7 @@ type PageView struct {
 	// decision, not because a thread created it.
 	Trusted       bool `json:"trusted"`
 	TrustedByUser bool `json:"trustedByUser"`
-	// ETag is what page.trust.set --etag needs to change the trust; left out for a page that
+	// ETag is what page.trust --etag needs to change the trust; left out for a page that
 	// cannot be trusted.
 	ETag string `json:"etag,omitempty"`
 	// RestoresKeys: trusting the page again brings back the keys saved for it before.

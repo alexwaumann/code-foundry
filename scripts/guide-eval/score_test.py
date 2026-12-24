@@ -30,7 +30,7 @@ class Calls(unittest.TestCase):
             ("/a/bin/code-foundry memory add \\\n  hello", ["memory.add.hello"]),
             ("git -C ~/code-foundry-x log; ls code-foundry-pages", []),
             ("cd code-foundry/ && ls", []),
-            ("code-foundry view.inline /tmp/a.html --title x", ["view.inline /tmp/a.html --title x"]),
+            ("code-foundry artifact.attach /tmp/a.html --title x", ["artifact.attach /tmp/a.html --title x"]),
             ("cat > README.md <<'E'\nrun code-foundry plugin dev here\nE\ncode-foundry plugin list", ["plugin.list"]),
             ("code-foundry memory add - <<E\ncode-foundry thread usage\nE", ["memory.add - <<E"]),
             ("echo 'see `code-foundry plugin dev`'", []),
@@ -39,7 +39,7 @@ class Calls(unittest.TestCase):
             self.assertEqual(score.calls(command), want, command)
 
     def test_is_help(self):
-        for call, want in [("help.view.inline", True), ("thread.new --help", True), ("thread.new -h", True),
+        for call, want in [("help.artifact.attach", True), ("thread.new --help", True), ("thread.new -h", True),
                            ("thread.new --prompt help", False), ("thread.search --helpful", False)]:
             self.assertEqual(score.is_help(call), want, call)
 
@@ -62,7 +62,7 @@ class Run(unittest.TestCase):
         items = [
             tool("ToolSearch", {"query": "select:Monitor,CronCreate"}),
             tool("ToolSearch", {"query": "select:WebFetch"}),
-            bash("code-foundry view.inline /tmp/a; echo exit=$?", "code-foundry view.inline: outside your home directory\nexit=2"),
+            bash("code-foundry artifact.attach /tmp/a; echo exit=$?", "code-foundry artifact.attach: outside your home directory\nexit=2"),
             bash("code-foundry thread.bogus", "code-foundry: unknown command", True),
             bash("code-foundry thread new --bogus", "flag provided but not defined: -bogus\nRun `code-foundry help thread.new` for usage"),
             # Failed, but not the CLI's doing: the exit status is defaults'.

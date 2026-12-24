@@ -845,6 +845,9 @@ function routes(base: ConnectRouter): void {
     apply: (req) => {
       try {
         const { rev, result: r } = world.layout.apply(opFromProto(req.op), req.clientId);
+        // A path that the user clicked in a thread opens through no command (internal/api layout.go WithOpened).
+        const tab = req.op?.op.case === "openSurface" ? req.op.op.value.tab : undefined;
+        if (tab?.kind === "file") world.artifacts.opened(tab.threadId, tab.params.path ?? "", "user");
         // internal/api applyResponse.
         return {
           rev: BigInt(rev),

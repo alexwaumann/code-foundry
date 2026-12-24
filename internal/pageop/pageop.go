@@ -78,6 +78,7 @@ type Deps struct {
 	CheckEdit func(ctx context.Context, base, path string) (string, error)
 	// Finder has the app's searches of the projects' files. They hide nothing by themselves.
 	Finder    Finder
+	Artifacts Artifacts
 	Ember     Ember
 	Memory    Memory
 	Searches  Searches

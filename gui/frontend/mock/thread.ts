@@ -45,6 +45,8 @@ import {
   ThreadItemDelta_Field,
   ThreadRequestState,
   ToolCallStatus,
+  ArtifactKind,
+  type HtmlItemSchema,
   type ThreadEventSchema,
   type ThreadItemSchema,
   type ThreadPendingRequestSchema,
@@ -73,6 +75,7 @@ export type ThreadEventInit = MessageInitShape<typeof ThreadEventSchema>;
 type ItemInit = MessageInitShape<typeof ThreadItemSchema>;
 type PendingInit = MessageInitShape<typeof ThreadPendingRequestSchema>;
 export type ThemeItemInit = MessageInitShape<typeof ThemeItemSchema>;
+type HtmlItemInit = MessageInitShape<typeof HtmlItemSchema>;
 /** One request a Needs-you thread asks (seedAsk): a command to run, or AskUserQuestion's questions. */
 export type MockAsk = { command: string; description: string } | { questions: unknown[] };
 
@@ -1537,7 +1540,7 @@ export class MockThreadLogs {
       // gone (the failed state). /__mock/thread/finish ends the turn.
       it({ case: "userMessage", value: { text: "Show me a small page that says hello with a button, inline.", attachments: [] } }, { at: ago(1) });
       tool("Write", { file_path: `${cwd}/docs/hello.html`, content: "<!doctype html>…" }, { output: `File created successfully at: ${cwd}/docs/hello.html` }, { at: ago(0, 50) });
-      tool("Bash", { command: "code-foundry view.inline docs/hello.html" }, { output: `shown docs/hello.html in thread Fix stale PR badge` }, { at: ago(0, 48) });
+      tool("Bash", { command: "code-foundry artifact.attach docs/hello.html" }, { output: `shown docs/hello.html in thread Fix stale PR badge` }, { at: ago(0, 48) });
       it({ case: "html", value: { path: "docs/hello.html", title: "", baseDir: cwd } }, { at: ago(0, 48) });
       it({ case: "assistantText", value: { text: "Here it is: a heading and a Wave button." } }, { at: ago(0, 46) });
       it({ case: "html", value: { path: "docs/gone.html", title: "An older page", baseDir: cwd } }, { at: ago(0, 44) });
@@ -1550,7 +1553,7 @@ export class MockThreadLogs {
       // A page that calls Code Foundry through its bridge (mock/bridge-page.html), shown
       // in a working turn: archiving the thread asks first.
       it({ case: "userMessage", value: { text: "Show me a page that checks the bridge.", attachments: [] } }, { at: ago(1) });
-      tool("Bash", { command: "code-foundry view.inline docs/bridge.html" }, { output: `shown docs/bridge.html in thread Fix stale PR badge` }, { at: ago(0, 48) });
+      tool("Bash", { command: "code-foundry artifact.attach docs/bridge.html" }, { output: `shown docs/bridge.html in thread Fix stale PR badge` }, { at: ago(0, 48) });
       it({ case: "html", value: { path: "docs/bridge.html", title: "Bridge check", baseDir: cwd } }, { at: ago(0, 48) });
       it({ case: "assistantText", value: { text: "Here it is." } }, { at: ago(0, 46), streaming: true });
       l.seq = l.items.length;
@@ -1598,7 +1601,7 @@ export class MockThreadLogs {
       return;
     }
     if (state === "html-idle") {
-      // Pages a verb showed while the thread sat at its prompt (view.inline --thread from a
+      // Pages a verb showed while the thread sat at its prompt (artifact.attach --thread from a
       // terminal or a child): after a finished turn and outside any, so they arrive open.
       // One follows cf:theme and acks it (hello), one only links the stylesheet (plain), one
       // hard-codes a prefers-color-scheme block (scheme).
@@ -2092,68 +2095,42 @@ export class MockThreadLogs {
     return [...out].map(([threadId, at]) => ({ threadId, at }));
   }
 
+  /** A drawing at the end of the log (thread.ShowVisual). */
+  showVisual(id: string, markup: string, title: string): ItemInit {
+    if (Buffer.byteLength(markup) > 256 * 1024) throw new CommandError("invalid", "invalid visual HTML");
+    return this.append(id, this.item(id, { case: "html", value: { markup, title: title.trim() } }));
+  }
+
   /**
-   * ThreadService.ShowHtml (code-foundry view.inline; internal/store/thread html.go): the
-   * path must be absolute, a .html or .htm file under home (the pages root is in it here),
-   * there and not a directory; it is kept relative to the thread's cwd when inside it,
-   * unless that cwd is home (a thread of no project: absolute reads as `~/…`). Unless
-   * `again`, a card of the same page since the user's last message (with `panel`, anywhere)
-   * is reused, its title changed in place, instead of a new card; a new card names an older
-   * one of the page in `earlier`.
+   * The card of an artifact (Manager.AttachArtifact), whose path is relative to the thread's cwd
+   * when it is inside it, unless that cwd is home (a thread of no project: absolute reads as
+   * `~/…`). Unless `again`, a card of the same artifact since the user's last message is changed in
+   * place; a new one names an older one of it in `earlier`.
    */
-  showHtml(id: string, path: string, title: string, o: { again?: boolean; panel?: boolean; icon?: string; description?: string; thumbnail?: string; markup?: string }, fileAt: (abs: string) => "file" | "dir" | undefined): { item: ItemInit; reused: boolean; earlier: string } {
-    const cwd = this.world.worktreeOf(id) || HOME;
-    if (o.markup) {
-      if (o.icon || o.description || o.thumbnail || path || o.panel || o.again || !o.markup.trim() || new TextEncoder().encode(o.markup).length > 256 * 1024) throw new CommandError("invalid", "invalid visual HTML");
-      return { item: this.append(id, this.item(id, { case: "html", value: { markup: o.markup, title: title.trim() } })), reused: false, earlier: "" };
-    }
-    if (path === "" || !path.startsWith("/")) throw new CommandError("invalid", `invalid argument: path ${goQuote(path)} is not an absolute path`);
-    const abs = cleanAbs(path);
-    if (!/\.html?$/i.test(abs)) throw new CommandError("invalid", `invalid argument: ${abs} is not an .html or .htm file: view.inline shows pages; view.open.file shows any other file in a tab`);
-    if (abs !== HOME && !abs.startsWith(`${HOME}/`)) {
-      throw new CommandError(
-        "invalid",
-        `invalid argument: ${abs} is outside your home directory, and a page shown inline must be under it: write it to your pages directory ($CODE_FOUNDRY_PAGES) or elsewhere under home, or show it without the bridge in a tab with view.open.file`,
-      );
-    }
-    const at = fileAt(abs);
-    if (at === undefined) throw new CommandError("notfound", `no file at ${abs}`);
-    if (at === "dir") throw new CommandError("invalid", `invalid argument: ${abs} is a directory, not a file: show a page in it by its own path`);
-    const t = trimSpace(title);
-    const icon = o.icon?.trim().toLowerCase() || "";
-    const description = o.description?.trim() || "";
-    const thumbnail = o.thumbnail?.trim().replace(/[\r\n]/g, "") || "";
-    if (icon.length > 64 || description.length > 1024 || (thumbnail && (!thumbnail.startsWith("iVBORw0KGgo") || thumbnail.length > 131072))) throw new CommandError("invalid", "invalid Page metadata");
+  attachCard(id: string, a: { id: string; kind: ArtifactKind; givenTitle: string; description: string; icon: string; files: string[] }, file: string, again: boolean, icon: string): { item: ItemInit; reused: boolean; earlier: string } {
+    const cwd = this.world.worktreeOf(id) || HOME, abs = cleanAbs(file);
     const l = this.log(id);
-    const absOf = (it: ItemInit): string => {
-      const v = it.payload?.case === "html" ? it.payload.value : undefined;
-      const p = v?.path ?? "";
-      return p.startsWith("/") ? p : cleanAbs(`${v?.baseDir ?? ""}/${p}`);
-    };
-    // htmlItems: newest first, since the user's last message unless anywhere.
-    const shown = (anywhere: boolean): ItemInit | undefined => {
-      for (let i = l.items.length - 1; i >= 0; i--) {
-        const it = l.items[i];
-        if (!it) continue;
+    const absOf = (v: HtmlItemInit): string => (v.path?.startsWith("/") ? v.path : cleanAbs(`${v.baseDir ?? ""}/${v.path ?? ""}`));
+    // threadLog.shownCard: newest first, since the user's last message unless anywhere.
+    const shown = (anywhere: boolean): { it: ItemInit; card: HtmlItemInit } | undefined => {
+      for (const it of l.items.toReversed()) {
         const u = it.payload?.case === "userMessage" ? it.payload.value : undefined;
         if (!anywhere && u && !u.queued && u.delivery !== MessageDelivery.QUEUED && u.delivery !== MessageDelivery.UNSENT) return undefined;
-        if (it.payload?.case === "html" && absOf(it) === abs) return it;
+        const card = it.payload?.case === "html" ? it.payload.value : undefined;
+        if (card && !card.markup && (card.artifactId ? card.artifactId === a.id : a.files.includes(absOf(card)))) return { it, card };
       }
       return undefined;
     };
-    const prev = shown(o.panel === true);
-    if (prev && !o.again && prev.payload?.case === "html") {
-      const old = prev.payload.value;
-      if ((t && t !== old.title) || icon || description || thumbnail) {
-        const changed = { ...prev, payload: { case: "html", value: { ...old, title: t || old.title, icon: icon || old.icon, description: description || old.description, thumbnail: icon || thumbnail ? thumbnail : old.thumbnail } } } as ItemInit;
-        this.update(id, changed);
-        return { item: changed, reused: true, earlier: "" };
-      }
-      return { item: prev, reused: true, earlier: "" };
-    }
-    const earlier = shown(true)?.id ?? "";
-    const rel = cwd !== HOME && abs.startsWith(`${cwd}/`) ? abs.slice(cwd.length + 1) : abs;
-    return { item: this.append(id, this.item(id, { case: "html", value: { path: rel, title: t, baseDir: cwd, icon, description, thumbnail } })), reused: false, earlier };
+    const value: HtmlItemInit = {
+      artifactId: a.id, kind: a.kind, title: a.givenTitle, description: a.description, icon: a.icon, files: a.kind === ArtifactKind.IMAGES ? a.files : [],
+      path: cwd !== HOME && abs.startsWith(`${cwd}/`) ? abs.slice(cwd.length + 1) : abs, baseDir: cwd,
+    };
+    const prev = shown(false);
+    if (!prev || again) return { item: this.append(id, this.item(id, { case: "html", value })), reused: false, earlier: shown(true)?.it.id ?? "" };
+    const kept: HtmlItemInit = absOf(prev.card) === abs ? { path: prev.card.path ?? "", baseDir: prev.card.baseDir ?? "" } : {};
+    const changed = { ...prev.it, payload: { case: "html", value: { ...value, ...kept, thumbnail: icon ? "" : (prev.card.thumbnail ?? "") } } } as ItemInit;
+    this.update(id, changed);
+    return { item: changed, reused: true, earlier: "" };
   }
 
   /**

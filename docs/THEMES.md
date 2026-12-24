@@ -228,5 +228,5 @@ transition transition-{colors,opacity,transform} duration-{150,200,300} animate-
 ```
 
 The sheet has more classes: what `@cf/ui`'s own components are drawn with. Those are internal, and
-one that the app no longer needs can go. `view.inline` names each class of a page that the sheet
+one that the app no longer needs can go. `artifact.attach` names each class of a page that the sheet
 does not have.

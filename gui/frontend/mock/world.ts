@@ -87,6 +87,7 @@ import { CRASH_STDERR, MOCK_ATTACHMENT, MOCK_ATTACHMENT_PNG, MockThreadLogs, one
 import { contextFields, recordCompaction, recordResult, type MockContext } from "./context";
 import { layoutIdListers, resolveSpaceRef, type DiskRead } from "./areas/layout";
 import { MockShots } from "./shots";
+import { MockArtifacts } from "./artifacts";
 import { MockPages } from "./pages";
 import { fetchOp, gitOpResult } from "./areas/projectGitOps";
 import { branchLinksFor } from "./branchLinks";
@@ -920,11 +921,23 @@ export class World {
     this.plugins.threadsChanged();
     // Its open WatchThread streams end with NotFound, as the daemon's (api/thread.go).
     if (v.event?.case === "removedId") this.logs.removed(v.event.value);
+    if (v.event?.case === "removedId") this.artifacts.threadRemoved(v.event.value);
   });
   readonly intents = new Hub<UiIntentInit>((v) => this.events.publish({ source: EventSource.UI, event: { event: { case: "ui", value: v } } }));
   readonly gitopsEvents = new Hub<GitOpsEventInit>((v) => this.events.publish({ source: EventSource.GITOPS, event: { event: { case: "gitops", value: v } } }));
   /** Who owns each page file and which are trusted (mock/pages.ts); server.ts gives it the files. */
   readonly pages = new MockPages();
+  /** The artifacts and who links them (mock/artifacts.ts). */
+  readonly artifacts = new MockArtifacts({
+    thread: (id) => {
+      const t = this.threads.get(id);
+      return t && { createdBy: t.createdBy, projectIds: this.projectIdsOf(t) };
+    },
+    resolve: (path) => this.files?.realOf(path) ?? path,
+    kindAt: (path) => this.files?.kindAt(path),
+    textOf: (path) => this.files?.textOf(path) ?? null,
+    filesUnder: (dir) => this.files?.filesUnder(dir) ?? [],
+  });
   /** The shot broker (internal/shot): UiService.WatchShots' capturer draws plugin surface shots and page checks. */
   readonly shots = new MockShots();
   /** Threads' conversations (mock/thread.ts); the EventService thread source carries their pending requests. */
@@ -1517,6 +1530,7 @@ export class World {
   reset(): void {
     this.emberLive = false;
     this.pages.reset();
+    this.artifacts.reset();
     for (const t of this.terms.values()) t.attach.publish("end");
     this.terms.clear();
     this.projects.clear();

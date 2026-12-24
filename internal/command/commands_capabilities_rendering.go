@@ -44,9 +44,9 @@ var renderings = []Rendering{
 		"a page can rely on (" + pageTokens() + "; the others in it are internal and can change); /cf/v1/theme.json has the colors for scripts. " +
 		"On a theme change a page with the bridge script (below) keeps its state and hears of it in cf.onTheme(fn); any other reloads. " +
 		"The frame's prefers-color-scheme is the app's scheme, but paint with the variables, not fixed colors " +
-		"or prefers-color-scheme blocks. view.inline adds a Page link that opens the dedicated viewer."},
+		"or prefers-color-scheme blocks. artifact.attach adds a card that opens it."},
 	{"visual", "Proactively illustrate comparisons, trends and explanations with code-foundry view.visual --html - (stdin, 256 KiB). Each call saves a separate immutable reply snapshot. Supply a responsive HTML fragment with inline layout and color styles, var(--cf-text), var(--cf-accent), var(--cf-border), SVG charts with viewBox, details/summary, or <div data-tabs><section data-tab='A'>…</section><section data-tab='B'>…</section></div>. No scripts, style sheets, links, images, forms, network, storage or app calls. Use a Page for those."},
-	{"bridge", "A page shown with view.inline can call Code Foundry: <script src=\"" + bridge.Path + "\"></script> gives window.cf. " +
+	{"bridge", "A page shown with artifact.attach can call Code Foundry: <script src=\"" + bridge.Path + "\"></script> gives window.cf. " +
 		"await cf.ready, then cf.thread is {id, name} and cf.theme {id, scheme, vars}. " +
 		"Every call gives {ok: true, data, message?} or {ok: false, code, error}, and none of them rejects; code is one of " + codeNames() + ". " +
 		"cf.read(name, args, {select, signal}) reads; cf.watch(name, args, fn, {select}) calls fn with the same now and after each change, and returns " +
@@ -77,7 +77,7 @@ var renderings = []Rendering{
 // pageLibrary is the page library: React pages with the app's components, a line per
 // import specifier and per file a page names.
 func pageLibrary() []Rendering {
-	out := []Rendering{{"react pages", "A page shown with view.inline can be a React app with the app's own components and no build step: " +
+	out := []Rendering{{"react pages", "A page shown with artifact.attach can be a React app with the app's own components and no build step: " +
 		"<script src=\"" + pagelib.JSXPath + "\"></script> in <head>, then the code in <script type=\"text/tsx\"> (modules, run in order) importing " +
 		"the specifiers below; link /cf/v1/theme.css then " + pagelib.UICSSPath + " for the app's look. A mockup of another product skips both " +
 		"stylesheets and brings its own CSS. v1 in these addresses means " + pagelib.ContainsText() + ": a new major version of one of them gets " +

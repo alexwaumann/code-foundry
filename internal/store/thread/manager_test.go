@@ -20,6 +20,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/db"
 	"github.com/alexwaumann/code-foundry/internal/db/dbtest"
+	"github.com/alexwaumann/code-foundry/internal/store/artifact"
 	"github.com/alexwaumann/code-foundry/internal/store/project"
 	"github.com/alexwaumann/code-foundry/internal/store/project/projecttest"
 	"github.com/alexwaumann/code-foundry/internal/store/terminal/terminaltest"
@@ -28,16 +29,18 @@ import (
 // env is a Manager whose claude is the fake (fakeclaude_test.go) replaying a captured
 // stream, with a fake project store (r1 at wt) and a fake terminal store for the shells.
 type env struct {
-	t        *testing.T
-	m        *Manager
-	terms    *terminaltest.Fake
-	projects *projecttest.Fake
-	paths    ClaudePaths
-	wt       string
-	home     string // Options.Home: the cwd of a thread without a project
-	dbPath   string
-	bus      *bus.Bus
-	events   *bus.Subscription[Event]
+	t *testing.T
+	m *Manager
+	// artifacts is the artifact store that m tells of its threads.
+	artifacts *artifact.Store
+	terms     *terminaltest.Fake
+	projects  *projecttest.Fake
+	paths     ClaudePaths
+	wt        string
+	home      string // Options.Home: the cwd of a thread without a project
+	dbPath    string
+	bus       *bus.Bus
+	events    *bus.Subscription[Event]
 
 	// log and argv are the fake's stdin log and latest argv; spawns is the directory of
 	// its per-process records (fakeclaude_test.go).
@@ -150,6 +153,15 @@ func (e *env) open(mutate ...func(*Options)) {
 		e.t.Fatal(err)
 	}
 	e.m = m
+	e.artifacts, err = artifact.New(context.Background(), artifact.Options{DB: opts.DB, Root: opts.PagesRoot, Bus: e.bus, Log: opts.Log,
+		Thread: func(id string) (artifact.Thread, bool) {
+			s, ok := m.Snapshot().Thread(id)
+			return artifact.Thread{CreatedBy: s.CreatedBy, ProjectIDs: s.Projects()}, ok
+		}})
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	m.SetArtifacts(e.artifacts)
 	e.t.Cleanup(func() {
 		// No limit: the test's context has ended by now, and go test's -timeout guards a hang.
 		if err := m.Shutdown(context.Background()); err != nil {

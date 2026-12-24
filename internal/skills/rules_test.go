@@ -88,9 +88,12 @@ var rules = []rule{
 	{file: entryFile, says: []string{`never ask for it in chat`, `view\.open\.file.{0,60}--edit`}},
 	{file: helpFile, says: []string{`view\.open\.file --edit`}},
 	// Unthemed pages in the repo, and hand-posted cf:resize.
-	{file: entryFile, says: []string{"code-foundry-pages skill first", `view\.inline`, `/cf/v1/theme\.css`, `/cf/v1/bridge\.js`, `view\.visual`}},
-	{file: helpFile, says: []string{"code-foundry-pages skill", `view\.inline`, `/cf/v1/theme\.css`, `/cf/v1/bridge\.js`, `view\.visual`}},
+	{file: entryFile, says: []string{"code-foundry-pages skill first", `artifact\.attach`, `/cf/v1/theme\.css`, `/cf/v1/bridge\.js`, `view\.visual`}},
+	{file: helpFile, says: []string{"code-foundry-pages skill", `artifact\.attach`, `/cf/v1/theme\.css`, `/cf/v1/bridge\.js`, `view\.visual`}},
 	{file: pagesFile, says: []string{`/cf/v1/theme\.css`, `/cf/v1/bridge\.js`, `view\.visual`}},
+	// What an artifact is, and that nobody has to link one.
+	{file: entryFile, says: []string{`links itself`, `artifact\.list`}},
+	{file: pagesFile, says: []string{`linked to every thread that attaches, edits or opens it`, `artifact\.list`, `a copy would be a second artifact`}},
 	{file: skills.Pages + "/reference/examples.md", never: []string{"setinterval", "cf:resize"}},
 	// Overlays and tooltips that broke in a card, arbitrary classes that did nothing.
 	{file: reactRef, says: []string{"<toaster />", "min-h-112", `theme\.css\?scheme=light`}},

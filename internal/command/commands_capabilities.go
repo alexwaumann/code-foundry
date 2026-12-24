@@ -332,9 +332,8 @@ type CapabilityView struct {
 }
 
 // notPages are the view.<name> verbs that act on a window rather than show a page
-// (back, forward, the thread info card's toggle, the key between a thread and its diff), and
-// view.inline, which shows a page in a thread's conversation (the panel group tells it).
-var notPages = []string{ViewBack, ViewForward, ViewThreadInfo, "thread-diff", "inline"}
+// (back, forward, the thread info card's toggle, the key between a thread and its diff).
+var notPages = []string{ViewBack, ViewForward, ViewThreadInfo, "thread-diff"}
 
 // pageCommands are the main-pane pages: the view.<name> verbs (one segment after view.)
 // but those in notPages.
@@ -368,14 +367,14 @@ func capPages(_ context.Context, env capEnv) (capDetail, error) {
 // panelItems is how the item verbs (commands_view_items.go) and replies open one file or
 // pull request.
 const panelItems = "view.open.file (--path, --line), view.open.diff (--path, --base, --head, --title, --note, --hide) and view.open.pr (--number, --repo: any repository's, in a tab of no thread when run outside one) open one item " +
-	"(view.open.page (--path, --title) an .html page as your own, with its bridge and no card) and refuse one that does not exist or has nothing to show. " +
+	"(page.open (--path, --title) an .html page as your own, with its bridge and no card, artifact.open an artifact by its id) and refuse one that does not exist or has nothing to show. " +
 	"view.open.file --edit (--line, --note) asks the user to edit the file, a new one included, for a secret or a file you cannot read: end your turn, a message says when it is saved. " +
 	"A file path written in a reply (prose or inline code) also renders as " +
 	"a chip the user clicks to open it in the File tab; .html files render there interactively (scripts on)."
 
-// inlinePage is how a thread shows an HTML page in its own conversation (view.inline,
-// commands_view_inline.go).
-const inlinePage = "view.visual --html - appends a fileless reply visual from stdin (see rendering). view.inline <path> (--title, --panel) adds a Page link to the conversation. Open launches its dedicated viewer. --panel also opens a tab beside you. Write durable pages in $CODE_FOUNDRY_PAGES with /cf/v1/theme.css and " + bridge.Path + "."
+// inlinePage is how a thread shows something in its own conversation (view.visual,
+// artifact.attach).
+const inlinePage = "view.visual --html - appends a fileless reply visual from stdin (see rendering). artifact.attach <path> (--title, --description, --icon) adds a card for a page (.html), a document (.md) or images to the conversation, and links the artifact to you. Write durable pages in $CODE_FOUNDRY_PAGES with /cf/v1/theme.css and " + bridge.Path + "."
 
 // surfaceWhat is what a surface verb's description says the surface shows: what follows
 // its lead ("Open the X surface beside a thread (from a thread: …): "), the
@@ -416,12 +415,17 @@ type CapabilityPanel struct {
 	Rule   string `json:"rule"`
 }
 
-// panelCommands are the app's own panel surfaces: the view.open.<name> verbs.
+// panelCommands are the app's own panel surfaces: the view.open.<name> verbs, page.open and
+// artifact.open.
 func panelCommands(r *Registry) []CapabilityView {
 	out := []CapabilityView{}
 	for _, c := range r.List(Context{}, true) {
 		// view.open.url opens a link in the browser (RegisterGitOps).
-		if name, isOpen := strings.CutPrefix(c.Name, "view.open."); isOpen && name != "url" {
+		name, isOpen := strings.CutPrefix(c.Name, "view.open.")
+		if of, ok := strings.CutSuffix(c.Name, ".open"); ok && (of == "page" || of == "artifact") {
+			name, isOpen = of, true
+		}
+		if isOpen && name != "url" {
 			out = append(out, CapabilityView{Name: name, Command: c.Name, Description: surfaceWhat(c.Description)})
 		}
 	}

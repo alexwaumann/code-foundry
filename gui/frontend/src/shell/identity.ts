@@ -110,10 +110,11 @@ export const IDENTITY_KINDS: Readonly<Record<string, IdentityKind>> = {
   compose: { link: "none", scope: "space", keyParams: ["draft"], key: (t) => (t.params.draft ? `compose:draft:${t.params.draft}` : "compose") },
   mcp: { link: "required", scope: "space", key: (t) => `mcp:${t.thread}` },
   gallery: {
-    link: "required",
+    link: "optional",
     scope: "space",
-    keyParams: ["title"],
+    keyParams: ["title", "artifact"],
     key: (t) => {
+      if (t.params.artifact) return `gallery:${t.params.artifact}`;
       const v = need(t, "title");
       return isRefusal(v) ? v : `gallery:${t.thread}:${v[0] ?? ""}`;
     },

@@ -97,6 +97,8 @@ func TestIdentify(t *testing.T) {
 		{"mcp of a thread", tb("mcp", "th-1"), "mcp:th-1", nil},
 		{"mcp needs a thread", tb("mcp", ""), "", ErrInvalidArgument},
 		{"gallery by title", tb("gallery", "th-1", "title", "Shots", "images", "x"), "gallery:th-1:Shots", nil},
+		{"gallery of an artifact, whatever its thread and title", tb("gallery", "th-1", "title", "Shots", "artifact", "a-1", "images", "x"), "gallery:a-1", nil},
+		{"gallery of an artifact, unlinked", tb("gallery", "", "title", "Other", "artifact", "a-1"), "gallery:a-1", nil},
 		{"gallery needs a title", tb("gallery", "th-1"), "", ErrInvalidArgument},
 		{"ember board", tb("ember.board", "th-e"), "ember.board", nil},
 		{"plugin surface by scope", tb("plugin.notes.board", "th-1", "scope", "th-1"), "plugin:notes/board/th-1", nil},

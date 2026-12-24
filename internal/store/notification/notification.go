@@ -29,6 +29,9 @@ var (
 	ErrFull = errors.New("too many notifications")
 )
 
+// MaxClosedPage is how many closed notifications one page has at most.
+const MaxClosedPage = 500
+
 // SourceCommand is the source of a notification posted with the notification.post
 // command (the CLI, a page, the palette). A plugin's source is its name.
 const SourceCommand = "command"

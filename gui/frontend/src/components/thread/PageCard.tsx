@@ -1,6 +1,6 @@
 import { createElement, useState } from "react";
-import { Activity, CalendarDays, ChartColumn, FileCode, FileText, LayoutDashboard, ListChecks, Maximize2, PanelsTopLeft, Table2, type LucideIcon } from "lucide-react";
-import type { ThreadItemView } from "@/api/thread";
+import { Activity, CalendarDays, ChartColumn, FileCode, FileText, Images, LayoutDashboard, ListChecks, Maximize2, PanelRight, PanelsTopLeft, Table2, type LucideIcon } from "lucide-react";
+import type { ArtifactKindView, ThreadItemView } from "@/api/thread";
 import { Tip } from "@/components/ui/tooltip";
 import { inlinePage } from "@/lib/inlinePage";
 import { tildify } from "@/lib/path";
@@ -13,10 +13,24 @@ const icons = new Map<string, LucideIcon>([
 
 type PageItem = Extract<ThreadItemView, { kind: "html" }>;
 
+/** What a card says it is, its icon unless it names one, and where Open leads: over the conversation, or a tab. */
+const kinds: Readonly<Record<ArtifactKindView, { icon: LucideIcon; open: LucideIcon }>> = {
+  page: { icon: PanelsTopLeft, open: Maximize2 },
+  document: { icon: FileText, open: PanelRight },
+  images: { icon: Images, open: PanelRight },
+};
+
+function kindLabel(item: PageItem): string {
+  if (item.artifactKind === "document") return "Document";
+  if (item.artifactKind === "images") return item.imageCount === 1 ? "1 image" : `${String(item.imageCount ?? 0)} images`;
+  return "Page";
+}
+
 /** Static presentation only. No preview grant, page execution or network load. */
 export function PageCard({ item, onOpen }: { item: PageItem; onOpen: () => void }) {
   const page = inlinePage(item);
-  const Icon = icons.get(item.icon ?? "") ?? PanelsTopLeft;
+  const kind = kinds[item.artifactKind ?? "page"];
+  const Icon = icons.get(item.icon ?? "") ?? kind.icon;
   const [failed, setFailed] = useState<string>();
   const thumbnail = item.thumbnail;
   return (
@@ -38,9 +52,9 @@ export function PageCard({ item, onOpen }: { item: PageItem; onOpen: () => void 
         )}
         <span className="min-w-0 flex-1">
           <span className="block truncate font-semibold">{page.title || page.name}</span>
-          <span className="mt-0.5 block truncate text-caption text-cf-text-muted">Page{item.description && ` · ${item.description}`}</span>
+          <span className="mt-0.5 block truncate text-caption text-cf-text-muted">{kindLabel(item)}{item.description && ` · ${item.description}`}</span>
         </span>
-        <span className="flex shrink-0 items-center gap-1.5 text-body-sm font-medium">Open<Maximize2 className="size-3.5" aria-hidden /></span>
+        <span className="flex shrink-0 items-center gap-1.5 text-body-sm font-medium">Open{createElement(kind.open, { className: "size-3.5", "aria-hidden": true })}</span>
       </button>
     </Tip>
   );

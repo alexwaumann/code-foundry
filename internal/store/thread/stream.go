@@ -166,7 +166,7 @@ type threadCmd struct {
 	stopForReset bool     // ResetResident: stop only if idle, without applying a seed
 	wakeLimit    bool     // the wake limit was reached (subscriptions_fire.go)
 	unread       bool     // MarkUnread (unread.go)
-	verb         *Item    // ShowHTML, ShowTheme: an item a verb adds (html.go verbItem)
+	verb         *Item    // AttachArtifact, ShowVisual, ShowTheme: an item a verb adds (html.go verbItem)
 	putAway      *PutAway // PutAwaySelf (putaway.go)
 	// snoozeEnded sets (true) or clears the "snooze ended" attention (snooze.go).
 	snoozeEnded *bool
@@ -220,7 +220,7 @@ func (m *Manager) spawnStream(ctx context.Context, s Thread, r *runner, argv, en
 		effort:   s.Effort, wantEffort: s.Effort,
 	}
 	st.proj = newProjector(itemWriter{log: log, save: func(it Item) { m.saveItem(s.ID, it) }}, restoredTotals(m.opts.Paths, r.cwd, r.launch))
-	st.proj.wrotePage = func(path string) { m.recordPage(s.ID, path, pageWritten) }
+	st.proj.wroteFile = func(path string, replayed bool) { m.fileWritten(s.ID, path, replayed) }
 	st.proj.createdPage = func(path string) { m.recordCreation(s.ID, path) }
 	r.st = st
 	// A run the daemon lost (crash) may have left items open.

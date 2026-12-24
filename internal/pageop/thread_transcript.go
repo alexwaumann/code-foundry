@@ -8,7 +8,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"maps"
 	"slices"
 	"strings"
 
@@ -32,12 +31,23 @@ const (
 	maxTranscriptPage = 1 << 20 // of JSON
 )
 
-// itemKinds are the store's kinds of items by those of a page.
-var itemKinds = map[pageapi.TranscriptItemKind]thread.ItemKind{
-	pageapi.ItemUserMessage: thread.KindUserMessage, pageapi.ItemAssistantText: thread.KindAssistantText, pageapi.ItemThinking: thread.KindThinking,
-	pageapi.ItemToolCall: thread.KindToolCall, pageapi.ItemPermission: thread.KindPermission, pageapi.ItemQuestion: thread.KindQuestion,
-	pageapi.ItemTurnEnd: thread.KindTurnEnd, pageapi.ItemError: thread.KindError, pageapi.ItemCompaction: thread.KindCompaction,
-	pageapi.ItemCommandOutput: thread.KindCommandOutput, pageapi.ItemNote: thread.KindNote, pageapi.ItemHTML: thread.KindHTML, pageapi.ItemTheme: thread.KindTheme,
+// itemKind is the kind of a stored item as a page has it, "" for one that a later version of the
+// app stored.
+func itemKind(it thread.Item) pageapi.TranscriptItemKind {
+	if it.Kind == thread.KindHTML {
+		if it.HTML != nil && it.HTML.Markup != "" {
+			return pageapi.ItemVisual
+		}
+		return pageapi.ItemArtifact
+	}
+	return itemKinds[it.Kind]
+}
+
+var itemKinds = map[thread.ItemKind]pageapi.TranscriptItemKind{
+	thread.KindUserMessage: pageapi.ItemUserMessage, thread.KindAssistantText: pageapi.ItemAssistantText, thread.KindThinking: pageapi.ItemThinking,
+	thread.KindToolCall: pageapi.ItemToolCall, thread.KindPermission: pageapi.ItemPermission, thread.KindQuestion: pageapi.ItemQuestion,
+	thread.KindTurnEnd: pageapi.ItemTurnEnd, thread.KindError: pageapi.ItemError, thread.KindCompaction: pageapi.ItemCompaction,
+	thread.KindCommandOutput: pageapi.ItemCommandOutput, thread.KindNote: pageapi.ItemNote, thread.KindTheme: pageapi.ItemTheme,
 }
 
 // threadTranscript is a page of a thread's log. Unlike a window of the app that shows the
@@ -54,8 +64,8 @@ func (threadTranscript) Normalize(a *pageapi.TranscriptArgs) error {
 	slices.Sort(a.Kinds)
 	a.Kinds = slices.Compact(a.Kinds)
 	for _, k := range a.Kinds {
-		if itemKinds[k] == "" {
-			return fmt.Errorf("kinds has %q, not one of %s", k, strings.Join(pageapi.TranscriptItemKind("").Values(), ", "))
+		if all := k.Values(); !slices.Contains(all, string(k)) {
+			return fmt.Errorf("kinds has %q, not one of %s", k, strings.Join(all, ", "))
 		}
 	}
 	return limited(&a.Limit, 50, 200)
@@ -78,11 +88,9 @@ func (p threadTranscript) Read(ctx context.Context, a pageapi.TranscriptArgs) (j
 			return emptyTranscript(), nil // its call is not known, and so none of its items
 		}
 	}
-	for _, k := range a.Kinds {
-		q.Kinds = append(q.Kinds, itemKinds[k])
-	}
-	if len(a.Kinds) == 0 { // not one that a later version of the app stored
-		q.Kinds = slices.Collect(maps.Values(itemKinds))
+	q.Want = func(it thread.Item) bool {
+		k := itemKind(it)
+		return k != "" && (len(a.Kinds) == 0 || slices.Contains(a.Kinds, k))
 	}
 	page, err := p.Threads.Transcript(ctx, a.ID, q)
 	if errors.Is(err, thread.ErrItemGone) {

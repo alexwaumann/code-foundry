@@ -2,8 +2,8 @@
 import { expect, it } from "vitest";
 import { otherContract, pageWarnings, refusedSelfContained } from "./pageChecks";
 
-// The daemon's own checks are tested in Go (internal/command commands_view_inline_test.go and
-// commands_view_inline_actions_internal_test.go): these are the same cases.
+// The daemon's own checks are tested in Go (internal/command commands_artifact_attach_test.go and
+// commands_page_static_actions_internal_test.go): these are the same cases.
 const bridged = '<link rel="stylesheet" href="/cf/v1/theme.css"><script src="/cf/v1/bridge.js"></script>';
 const self = "<!-- cf:artifact v1 -->";
 

@@ -8,6 +8,7 @@ import { RemovedThreadSchema, SnoozeEventsResponseSchema, ThreadSchema } from ".
 import { ThreadItemSchema } from "../src/gen/codefoundry/v1/thread_pb";
 import { ThreadSubscriptionSchema } from "../src/gen/codefoundry/v1/thread_subscriptions_pb";
 import { WorkspaceSchema } from "../src/gen/codefoundry/v1/workspace_pb";
+import { cleanAbs } from "./fsRules";
 import { publicJson } from "./publicValue";
 
 export type Json = Record<string, unknown>;
@@ -104,10 +105,16 @@ export function removedRecord(r: MessageInitShape<typeof RemovedThreadSchema>): 
 // The sizes of a page of a conversation (thread_transcript.go).
 export const MAX_TEXT = 32 << 10, MAX_TOOL_TEXT = 4 << 10, MAX_PAGE = 1 << 20;
 
-export const KINDS: Readonly<Record<string, string>> = {
+const KINDS: Readonly<Record<string, string>> = {
   userMessage: "user-message", assistantText: "assistant-text", thinking: "thinking", toolCall: "tool-call", permission: "permission", question: "question",
-  turnEnd: "turn-end", error: "error", compaction: "compaction", commandOutput: "command-output", note: "note", html: "html", theme: "theme",
+  turnEnd: "turn-end", error: "error", compaction: "compaction", commandOutput: "command-output", note: "note", html: "artifact", theme: "theme",
 };
+
+/** What a page calls the item, "" for one that it does not get. */
+export function itemKind({ payload }: MessageInitShape<typeof ThreadItemSchema>): string {
+  return payload?.case === "html" && payload.value.markup ? "visual" : (KINDS[payload?.case ?? ""] ?? "");
+}
+export const ITEM_KINDS: readonly string[] = Object.values(KINDS).flatMap((k) => (k === "artifact" ? [k, "visual"] : [k]));
 
 /** The start of s, at most most bytes of it and no half character. */
 export function cut(s: string, most: number): { text: string; cut: boolean } {
@@ -149,7 +156,7 @@ export function transcriptItem(init: MessageInitShape<typeof ThreadItemSchema>, 
     shorter ||= s.cut;
     return s.text;
   };
-  const out: Json = { ...m, kind: KINDS[name], ordinal: number(m.ordinal), text: sized(name === "compaction" ? p.summary : p.text, MAX_TEXT) };
+  const out: Json = { ...m, kind: itemKind(init), ordinal: number(m.ordinal), text: sized(name === "compaction" ? p.summary : p.text, MAX_TEXT) };
   switch (name) {
     case "userMessage":
       out.message = { ...p, composerText: sized(p.composerText, MAX_TEXT), wake: sized(p.wakeJson, MAX_TOOL_TEXT), seedPrefix: sized(p.seedPrefix, MAX_TOOL_TEXT), origin: p.origin ?? "user" };
@@ -182,8 +189,13 @@ export function transcriptItem(init: MessageInitShape<typeof ThreadItemSchema>, 
       break;
     }
     case "html":
-      out.html = whole ? p : { ...p, markup: undefined, thumbnail: undefined };
-      shorter = !whole && !!(p.markup || p.thumbnail);
+      if (p.markup) {
+        out.visual = { title: p.title, markup: whole ? p.markup : undefined };
+        shorter = !whole;
+        break;
+      }
+      // One from before artifacts had records is of a page.
+      out.artifact = { ...p, kind: p.kind ?? "page", files: strings(p.files).length > 0 ? p.files : [text(p.path).startsWith("/") ? p.path : cleanAbs(`${text(p.baseDir)}/${text(p.path)}`)] };
       break;
     case "theme": {
       const theme = (p.theme ?? {}) as Json;

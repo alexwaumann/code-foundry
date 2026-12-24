@@ -2,7 +2,7 @@
  * PageService: whether the user trusts an HTML page file, which threads own it, and
  * cf.storage and cf.fetch for a trusted one. The daemon is the authority: the GUI never
  * reads a thread's log to decide which thread a page acts for. Trust changes only through
- * page.trust.set; nothing here changes it. A page's own reads and writes, not user actions:
+ * page.trust; nothing here changes it. A page's own reads and writes, not user actions:
  * no command.
  */
 import { PageAccessSchema, PageOwnerSource, PageService, type PageAccess, type PageEvent } from "@/gen/codefoundry/v1/page_pb";
@@ -41,7 +41,7 @@ export interface PageAccessView {
   trusted: boolean;
   /** The user's own decision, not a thread's page trusted as it was made. */
   trustedByUser?: boolean;
-  /** What page.trust.set needs to change the trust. Names the decision, not the file's content. */
+  /** What page.trust needs to change the trust. Names the decision, not the file's content. */
   trustRevision?: string;
   /** Trusting the page again brings back what was saved for it. */
   trustHistory?: "restore";

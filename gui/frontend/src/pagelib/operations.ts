@@ -24,6 +24,7 @@ export type WatchName =
   | "action.run.get"
   | "action.run.output"
   | "action.runs"
+  | "artifact.list"
   | "backdrop.list"
   | "daemon.capabilities"
   | "dictation.status"
@@ -101,6 +102,7 @@ export type PrefetchName =
   | "action.run.get"
   | "action.run.output"
   | "action.runs"
+  | "artifact.list"
   | "backdrop.list"
   | "backdrop.read"
   | "daemon.capabilities"
@@ -206,6 +208,19 @@ export interface ReadTypes {
     /** The project's id, as project.list gives it. Every project's if left out. */
     project?: string;
   }, ActionRunsResult];
+  /** The artifacts that threads link: the pages, documents and images that agents made for the user, the latest change first. */
+  "artifact.list": [{
+    /** Only the one with this id. One that is not there is an error. */
+    artifact?: string;
+    /** Only those that the thread with this id links. */
+    thread?: string;
+    /** Only those that a thread of this project links. An id, a name or an absolute path inside it. */
+    project?: string;
+    /** At most this many. 50 if left out, 200 at most. */
+    limit?: number;
+    /** next of the page before. The first page if left out. */
+    after?: string;
+  }, ArtifactListResult];
   /** The pictures the user added as backdrops. The setting appearance.backdrop_file names the one in use. */
   "backdrop.list": [Record<string, never>, Backdrops];
   /** One of those pictures, up to 1 MiB at a time. */
@@ -839,6 +854,22 @@ export interface ReadTypes {
 
 /** Every action and navigation: what it takes, and its result. */
 export interface CommandTypes {
+  /** Changes what an artifact says of itself. What is left out stays as it is. The result waits for the page's watches of artifact.list. */
+  "artifact.edit": [{
+    /** The artifact's id. */
+    artifact: string;
+    /** "" goes back to what its file calls itself. */
+    title?: string;
+    /** "" takes it away. */
+    description?: string;
+    /** "" takes it away. */
+    icon?: string;
+  }, Artifact | null];
+  /** Opens an artifact in a tab, or shows the tab it has. The thread whose tab the page is in links it. The result waits for the page's watches of artifact.list. */
+  "artifact.open": [{
+    /** The artifact's id. */
+    artifact: string;
+  }, NavigationResult];
   /** Lets go of the task's companion terminal and keeps it open. The result waits for the page's watches of terminal.get, terminal.list. */
   "companion.detach": [{
     task: string;
@@ -1036,6 +1067,15 @@ export interface CommandTypes {
     /** The thread. A plugin's page has one from its tab and leaves this out; any other page names it. */
     id?: string;
   }, ThreadBatch | null];
+  /** Links an artifact to a thread, or takes it off. It links itself when the thread attaches, edits or opens it. Once it was taken off, only an edit or the user does that. The result waits for the page's watches of artifact.list. */
+  "thread.artifact.link": [{
+    /** The thread's id. A plugin's page in a thread's tab may leave it out, and it is then the tab's thread. Any other page names one. */
+    thread?: string;
+    /** The artifact's id. */
+    artifact: string;
+    /** false takes it off the thread. The threads above keep theirs. */
+    linked?: boolean;
+  }, ThreadArtifactLinked | null];
   /** Opens a thread's tab, or shows the one it has. Changes no watch: the result does not wait. */
   "thread.open": [{
     /** The thread's id. A plugin's page in a thread's tab has it from its view. */
@@ -1179,6 +1219,63 @@ export interface ActionRunText {
 /** ActionRunsResult is action.runs's result. */
 export interface ActionRunsResult {
   items: ActionRun[];
+}
+
+/**
+ * Artifact is something that an agent made for the user to look at and keep. No thread owns it:
+ * those that link it are equals, and each may edit it.
+ */
+export interface Artifact {
+  /** Stays the same when its file is edited or moved. */
+  id: string;
+  /** page: an HTML file. document: a Markdown file. images: one image or more. */
+  kind: ArtifactKind;
+  /** What somebody called it, else what its file does, else the file's name. */
+  title: string;
+  description?: string;
+  /** One of the app's icons for pages, such as chart or checklist. */
+  icon?: string;
+  /** Absolute paths. A page or a document has one. */
+  files: string[];
+  /** The threads that link it, the oldest link first. */
+  threads: ArtifactThread[];
+  /** The projects that those threads work in. Those of the last one, once no thread links it. */
+  projectIds: string[];
+  createdAt?: string;
+  /** The last time that a thread attached or edited it, or that somebody changed what it says of itself. */
+  updatedAt?: string;
+}
+
+/** ArtifactKind is what an artifact is. */
+export type ArtifactKind = "page" | "document" | "images";
+
+/** ArtifactThread is a thread that links an artifact. */
+export interface ArtifactThread {
+  threadId: string;
+  /** attach, edit and open: what the thread did with it. user: the user opened it from the thread or gave it to the thread. manual: linked by hand. child: a thread that this one made links it. */
+  source: ArtifactLinkSource;
+  /** With child: the thread that this one made, through which the link came. */
+  viaThreadId?: string;
+  linkedAt?: string;
+}
+
+/** ArtifactLinkSource is why a thread links an artifact. */
+export type ArtifactLinkSource = "attach" | "edit" | "open" | "user" | "manual" | "child";
+
+/** ArtifactListResult is artifact.list's result. */
+export interface ArtifactListResult {
+  items: Artifact[];
+  /** More come after these. */
+  more: boolean;
+  /** Give it as after for the page that follows. Left out on the last page. */
+  next?: string;
+}
+
+/** NavigationResult says which tab a navigation ended in. */
+export interface NavigationResult {
+  /** The tab was already open. */
+  existing: boolean;
+  focused: boolean;
 }
 
 /** Backdrops is backdrop.list's result. */
@@ -1362,13 +1459,6 @@ export interface DiffSource {
 
 /** DiffSourceKind is where a side's files come from. */
 export type DiffSourceKind = "merge-base" | "working-tree" | "index" | "ref" | "empty";
-
-/** NavigationResult says which tab a navigation ended in. */
-export interface NavigationResult {
-  /** The tab was already open. */
-  existing: boolean;
-  focused: boolean;
-}
 
 /** AppIcon is editor.icon's result. */
 export interface AppIcon {
@@ -4326,6 +4416,14 @@ export interface ThreadFailure {
   error: string;
 }
 
+/** ThreadArtifactLinked is thread.artifact.link's result. */
+export interface ThreadArtifactLinked {
+  threadId: string;
+  /** false: the thread linked it already, or did not. */
+  changed: boolean;
+  artifact: Artifact;
+}
+
 /**
  * AttachmentPart is thread.attachment's result: a part of the file, always in contents. Decode
  * each part by itself and put the bytes together. An attachment never changes, so it has no etag.
@@ -4721,12 +4819,13 @@ export interface TranscriptItem {
   turn?: TranscriptTurn;
   compaction?: Compaction;
   note?: TranscriptNote;
-  html?: TranscriptHTML;
+  artifact?: TranscriptArtifact;
+  visual?: TranscriptVisual;
   theme?: TranscriptTheme;
 }
 
 /** TranscriptItemKind is what an item of a conversation is. */
-export type TranscriptItemKind = "user-message" | "assistant-text" | "thinking" | "tool-call" | "permission" | "question" | "turn-end" | "error" | "compaction" | "command-output" | "note" | "html" | "theme";
+export type TranscriptItemKind = "user-message" | "assistant-text" | "thinking" | "tool-call" | "permission" | "question" | "turn-end" | "error" | "compaction" | "command-output" | "note" | "artifact" | "visual" | "theme";
 
 /** TranscriptMessage is what a message to Claude has beside its text. */
 export interface TranscriptMessage {
@@ -4933,17 +5032,23 @@ export interface ThreadMessageSent {
   unanswered?: string;
 }
 
-/** TranscriptHTML is a page that a thread shows. */
-export interface TranscriptHTML {
-  /** Within baseDir, or absolute. Left out for one without a file. */
-  path?: string;
-  baseDir?: string;
+/** TranscriptArtifact is the card of an artifact that a thread attached. */
+export interface TranscriptArtifact {
+  /** Left out on a card from before the app kept a record of artifacts. */
+  artifactId?: string;
+  kind: ArtifactKind;
+  /** As it was when the thread attached it. So are the others: artifact.list has the artifact as it is now. */
   title?: string;
   description?: string;
   icon?: string;
-  /** A picture of it, a PNG in base64. Only in thread.item. */
-  thumbnail?: string;
-  /** The page itself, of one without a file. Only in thread.item. */
+  /** Absolute paths. A page or a document has one. */
+  files: string[];
+}
+
+/** TranscriptVisual is a drawing in a reply. */
+export interface TranscriptVisual {
+  title?: string;
+  /** Its HTML. Only in thread.item. */
   markup?: string;
 }
 

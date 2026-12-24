@@ -9,6 +9,7 @@ import type { RemovedThread, SnoozeEventsResponse, Thread } from "../../src/gen/
 import type { ThreadCheckoutDetails, ThreadCheckoutList } from "../../src/pagelib/operations";
 import { ThreadKind, ThreadReportStatus, ThreadSetupPhase, ThreadState, ThreadStatus } from "../../src/gen/codefoundry/v1/thread_lifecycle_pb";
 import type { InvokeOut } from "../gitops";
+import { kindOf } from "../artifacts";
 import { CommandError } from "../errors";
 import { goQuote } from "../invoke";
 import { fields, trimSpace } from "../goStrings";
@@ -144,11 +145,14 @@ export function hiddenWorkingText(n: number): string {
 export const REMOVE_ONE_WHAT = "Claude stops if it runs; the thread is deleted with its conversation and terminals.";
 export const REMOVE_MANY_WHAT = "Claude stops in each that runs; they are deleted with their conversations and terminals";
 
-/** removedPagesText: the pages in the pages directories of the threads removed, by file name. */
-export function removedPagesText(names: readonly string[]): string {
+/** deletedFilesText: the files of artifacts that go with the threads removed, by name. */
+export function deletedFilesText(files: readonly string[]): string {
+  const kinds = files.map((f) => ({ page: "page", document: "document", images: "image" })[kindOf([f])]);
+  const names = files.map((f) => f.slice(f.lastIndexOf("/") + 1)), pages = kinds.includes("page");
   if (names.length === 0) return "";
-  if (names.length === 1) return `The page ${names[0] ?? ""} is deleted too, with anything saved in it.`;
-  return `${String(names.length)} pages are deleted too, with anything saved in them: ${listSome(names)}.`;
+  if (names.length === 1) return `The ${kinds[0] ?? ""} ${names[0] ?? ""} is deleted too${pages ? ", with anything saved in it" : ""}.`;
+  const what = new Set(kinds).size === 1 ? kinds[0] ?? "" : "file";
+  return `${String(names.length)} ${what}s are deleted too${pages ? ", with anything saved in them" : ""}: ${listSome(names)}.`;
 }
 
 /** removedAlongText. */

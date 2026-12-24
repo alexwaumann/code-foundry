@@ -9,6 +9,7 @@ import (
 	"time"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/listpage"
 	"github.com/alexwaumann/code-foundry/internal/store/notification"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
@@ -41,7 +42,7 @@ func (n notificationList) Read(_ context.Context, a pageapi.NotificationListArgs
 	if a.Closed == 0 {
 		return out, nil
 	}
-	page, next, err := notification.ClosedPage(closed, func(n *v1.Notification) (time.Time, string) {
+	page, next, err := listpage.After(closed, func(n *v1.Notification) (time.Time, string) {
 		return n.GetUpdatedAt().AsTime(), n.GetId()
 	}, a.After, int(a.Closed))
 	if err != nil {

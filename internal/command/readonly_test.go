@@ -32,6 +32,7 @@ import (
 var readOnly = []string{
 	"action.last", "action.list", "action.runs", "action.wait",
 	"app.version",
+	"artifact.list",
 	"daemon.capabilities", "daemon.status", "daemon.version",
 	"data.list", "data.read", "data.watch",
 	"dictation.status",
@@ -108,7 +109,7 @@ func TestReadOnlyMarker(t *testing.T) {
 		{"pr.refresh", false},
 		{"app.update.check", false},
 		// They move the user's screen.
-		{"view.inline", false}, {"view.visual", false},
+		{"artifact.attach", false}, {"artifact.open", false}, {"page.open", false}, {"view.visual", false},
 		{"view.open.file", false},
 		{"view.open.diff", false},
 		{"view.projects", false},
@@ -144,7 +145,7 @@ func TestPageContextIsTheThreadsCLI(t *testing.T) {
 		{"thread.get", true},
 		{"thread.send", true},
 		{"thread.archive", true},
-		{"view.inline", true}, {"view.visual", true},
+		{"artifact.attach", true}, {"view.visual", true},
 		{"view.open.file", true},
 		{"view.open.gallery", true},
 		{"terminal.new", true},

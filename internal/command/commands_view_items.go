@@ -153,6 +153,9 @@ func (d ViewDeps) runPanelFile(ctx context.Context, uctx Context, a Args) (Resul
 		}
 		return d.fileCheck(ctx, t, a)
 	})
+	if err == nil {
+		d.Artifacts.Opened(ctx, id, a.Path("path"), openedBy(uctx))
+	}
 	if out, ok := res.JSON.(PanelResult); ok && err == nil && a.Bool("edit") && out.Windows > 0 && res.Message != "" {
 		res.Message += editNext
 	}
@@ -334,22 +337,11 @@ func (d ViewDeps) runPanelPR(ctx context.Context, uctx Context, a Args) (Result,
 	if err != nil {
 		return Result{}, err
 	}
-	o := tabs{d.Layout}
-	focus := wantsFocus(uctx, a)
-	c, err := o.open(ctx, uctx, itemTab(tabPR, "", params), a.String("pane"), focus)
+	out, err := openItem(ctx, tabs{d.Layout}, d.Emitter, uctx, a, "", tabPR, params)
 	if err != nil {
 		return Result{}, err
 	}
-	out := PanelResult{Windows: windowsOf(d.Emitter)}
-	out.placed(c, focus)
-	if _, _, tb := o.store.Snapshot().State.FindTab(out.Tab); tb != nil {
-		out.TabThread = tb.Thread
-	}
-	res := Result{JSON: out}
-	if uctx.ActiveView == "" {
-		res.Message = out.message()
-	}
-	return res, nil
+	return out.result(uctx), nil
 }
 
 // repoArg is view.open.pr's --repo, trimmed: "" when not given, else "owner/name".

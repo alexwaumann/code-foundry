@@ -4,6 +4,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/alexwaumann/code-foundry/internal/store/artifact"
 	"github.com/alexwaumann/code-foundry/internal/store/project"
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 	"github.com/alexwaumann/code-foundry/internal/theme"
@@ -56,7 +57,13 @@ func readItems() []thread.Item {
 				InputJSON: `{"questions":[{"question":"b?","options":[]},{"question":"a?","options":[]}]}`, Answers: map[string]string{"b?": "2", "a?": "1"}}
 		}),
 		at("html-1", thread.KindHTML, func(it *thread.Item) {
-			it.HTML = &thread.HTMLPage{Path: "out.html", BaseDir: "/w/one", Title: "Out", Description: "a page", Icon: "chart", Thumbnail: "aGk=", Markup: "<p>"}
+			it.HTML = &thread.HTMLPage{Path: "out.html", BaseDir: "/w/one", Title: "Out", Description: "a page", Icon: "chart", Thumbnail: "aGk="}
+		}),
+		at("images-1", thread.KindHTML, func(it *thread.Item) {
+			it.HTML = &thread.HTMLPage{Artifact: "a-1", ArtifactKind: artifact.Images, Path: "a.png", Files: []string{"/w/one/a.png", "/w/one/b.png"}, BaseDir: "/w/one", Title: "Shots"}
+		}),
+		at("visual-1", thread.KindHTML, func(it *thread.Item) {
+			it.HTML = &thread.HTMLPage{BaseDir: "/w/one", Title: "Drawn", Markup: "<p>"}
 		}),
 		at("theme-1", thread.KindTheme, func(it *thread.Item) {
 			it.Theme = &thread.ThemeCard{File: plan, Applied: true, Previous: "my-dark", PreviousVersion: "v1", PreviousGone: true}
@@ -108,7 +115,8 @@ func threadReads() []pageReadCase {
 		{op: "thread.transcript", name: "before", args: `{` + id + `,"before":"thought","limit":2,"kinds":["user-message","note"]}`, watch: true, set: items},
 		{op: "thread.transcript", name: "agent", args: `{` + id + `,"agent":"a1"}`, watch: true, set: items},
 		{op: "thread.item", name: "tool", args: `{` + id + `,"item":"toolu_1"}`, set: items},
-		{op: "thread.item", name: "html", args: `{` + id + `,"item":"html-1"}`, set: items},
+		{op: "thread.item", name: "artifact", args: `{` + id + `,"item":"html-1"}`, set: items},
+		{op: "thread.item", name: "visual", args: `{` + id + `,"item":"visual-1"}`, set: items},
 		{op: "thread.attachment", name: "whole", args: `{"path":"/attachments/1-a.png"}`},
 		{op: "thread.agents", name: "full", args: `{` + id + `}`, watch: true, set: threads},
 		{op: "thread.usage", name: "thread", args: `{` + id + `}`, watch: true, set: threads},

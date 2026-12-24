@@ -12,6 +12,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/paths"
 	"github.com/alexwaumann/code-foundry/internal/preview"
 	"github.com/alexwaumann/code-foundry/internal/store/action/actiontest"
+	"github.com/alexwaumann/code-foundry/internal/store/artifact"
 	"github.com/alexwaumann/code-foundry/internal/store/desktop/desktoptest"
 	"github.com/alexwaumann/code-foundry/internal/store/dictation"
 	"github.com/alexwaumann/code-foundry/internal/store/ember"
@@ -43,7 +44,7 @@ func TestPageProviders(t *testing.T) {
 			settings: &api.Settings{}, update: &api.Update{}, notification: &api.Notification{}, skill: &api.Skill{}, health: &api.Health{},
 			themes: &usertheme.Store{}, reports: theme.NewReports(),
 			plugins: func() pageop.Plugins { return pageop.Plugins{} }, capabilities: func() command.Capabilities { return command.Capabilities{} },
-		}, ownData{ember: &ember.Store{}, memory: &memory.Store{}, search: &search.Store{}, dictation: &dictation.Store{}, workspaces: workspaces, actions: actiontest.New(events), terminals: terminaltest.New(events), operations: journal})
+		}, ownData{artifacts: &artifact.Store{}, ember: &ember.Store{}, memory: &memory.Store{}, search: &search.Store{}, dictation: &dictation.Store{}, workspaces: workspaces, actions: actiontest.New(events), terminals: terminaltest.New(events), operations: journal})
 	if err != nil {
 		t.Fatal(err)
 	}

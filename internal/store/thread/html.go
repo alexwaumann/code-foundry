@@ -1,91 +1,95 @@
 package thread
 
 import (
-	"bytes"
-	"cmp"
 	"context"
-	"encoding/base64"
 	"errors"
 	"fmt"
-	"image/png"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/alexwaumann/code-foundry/internal/fsx"
 	"github.com/alexwaumann/code-foundry/internal/paths"
+	"github.com/alexwaumann/code-foundry/internal/store/artifact"
 )
 
-// KindHTML represents both Page links and immutable, fileless visual snapshots.
-// Only a file-backed item participates in Page identity, ownership or reuse.
+// KindHTML is the card of an artifact (attach.go), or a visual: a drawing in the reply, which is
+// a part of the message and has no file.
 const KindHTML ItemKind = "html"
 
 // HTMLPage is an html item's payload.
 type HTMLPage struct {
-	// Markup holds a fileless snapshot, exclusive with Path and BaseDir.
-	Markup      string `json:"markup,omitempty"`
-	Icon        string `json:"icon,omitempty"`
-	Description string `json:"description,omitempty"`
-	Thumbnail   string `json:"thumbnail,omitempty"`
-	// Path is relative to BaseDir when the file is inside it, else absolute.
-	Path  string `json:"path"`
-	Title string `json:"title,omitempty"`
+	// Markup is a visual's HTML. A card has none.
+	Markup string `json:"markup,omitempty"`
+	Title  string `json:"title,omitempty"`
+
+	// The rest is a card's. Artifact is the id of the artifact it shows and ArtifactKind what kind
+	// that is, both "" for the card of a page from before artifacts had records.
+	Artifact     string        `json:"artifact,omitempty"`
+	ArtifactKind artifact.Kind `json:"artifact_kind,omitempty"`
+	Icon         string        `json:"icon,omitempty"`
+	Description  string        `json:"description,omitempty"`
+	// Thumbnail is a small base64 PNG that a card from before v1.0.0 can have.
+	Thumbnail string `json:"thumbnail,omitempty"`
+	// Path is the file, the first of images: relative to BaseDir when it is inside it, else
+	// absolute.
+	Path string `json:"path"`
+	// Files are the absolute paths of all images; none for any other kind.
+	Files []string `json:"files,omitempty"`
 	// BaseDir is the thread's cwd when the item was made.
 	BaseDir string `json:"base_dir,omitempty"`
 }
 
-// htmlPage checks path for ShowHTML and returns the item's payload: an absolute path to
-// a regular .html or .htm file under home or the pages root (paths.Pages, where the
-// threads' $CODE_FOUNDRY_PAGES are, outside home with a side-by-side CODE_FOUNDRY_HOME),
-// symlinks followed, as the page store takes it (internal/store/page). It is stored
-// relative to cwd when inside it, except when cwd is home itself (a thread of no
-// project): there "~/…" says more than a bare relative path. Each refusal says what to do
-// instead.
-func htmlPage(home, pages, cwd, path, title string) (*HTMLPage, error) {
+// checkPage is what a page's path has to be to be attached: absolute, to a regular .html or .htm
+// file under home or the artifacts folder (paths.Pages, outside home with a side-by-side
+// CODE_FOUNDRY_HOME), symlinks followed, as the page store takes it (internal/store/page). Each
+// refusal says what to do instead.
+func checkPage(home, pages, path string) error {
 	if path == "" || !filepath.IsAbs(path) {
-		return nil, fmt.Errorf("%w: path %q is not an absolute path", ErrInvalidArgument, path)
+		return fmt.Errorf("%w: path %q is not an absolute path", ErrInvalidArgument, path)
 	}
 	path = filepath.Clean(path)
-	switch strings.ToLower(filepath.Ext(path)) {
-	case ".html", ".htm":
-	default:
-		return nil, fmt.Errorf("%w: %s is not an .html or .htm file: view.inline shows pages; "+
-			"view.open.file shows any other file in a tab", ErrInvalidArgument, path)
-	}
 	outside := func(how string) error {
-		return fmt.Errorf("%w: %s %s your home directory, and a page shown inline must be under it: write it to your "+
+		return fmt.Errorf("%w: %s %s your home directory, and a page must be under it: write it to your "+
 			"pages directory ($%s) or elsewhere under home, or show it without the bridge in a tab with view.open.file",
 			ErrInvalidArgument, path, how, paths.EnvPages)
 	}
 	roots := append(spellings(home), spellings(pages)...)
 	if !withinAny(roots, path) {
-		return nil, outside("is outside")
+		return outside("is outside")
 	}
 	real, err := filepath.EvalSymlinks(path)
 	if errors.Is(err, fs.ErrNotExist) {
-		return nil, pageNotFound("no file at " + path)
+		return fileNotFound("no file at " + path)
 	}
 	if err != nil {
-		return nil, fmt.Errorf("%w: %s: %w", ErrInvalidArgument, path, err)
+		return fmt.Errorf("%w: %s: %w", ErrInvalidArgument, path, err)
 	}
 	if !withinAny(roots, real) {
-		return nil, outside("links outside")
+		return outside("links outside")
 	}
 	fi, err := os.Stat(real)
 	if err != nil {
-		return nil, fmt.Errorf("%w: %s: %w", ErrInvalidArgument, path, err)
+		return fmt.Errorf("%w: %s: %w", ErrInvalidArgument, path, err)
 	}
 	if !fi.Mode().IsRegular() {
-		return nil, fmt.Errorf("%w: %s is a directory, not a file: show a page in it by its own path", ErrInvalidArgument, path)
+		return fmt.Errorf("%w: %s is a directory, not a file: attach a page in it by its own path", ErrInvalidArgument, path)
 	}
-	p := &HTMLPage{Path: path, Title: strings.TrimSpace(title), BaseDir: cwd}
+	return nil
+}
+
+// cardPath is an absolute path as an item keeps it: relative to cwd when inside it, except when
+// cwd is home itself (a thread of no project), where "~/…" says more than a bare relative path.
+func cardPath(home, cwd, path string) string {
+	path = filepath.Clean(path)
 	if cwd != "" && fsx.Within(cwd, path) && path != cwd && filepath.Clean(cwd) != filepath.Clean(home) {
 		if rel, err := filepath.Rel(cwd, path); err == nil {
-			p.Path = filepath.ToSlash(rel)
+			return filepath.ToSlash(rel)
 		}
 	}
-	return p, nil
+	return path
 }
 
 // spellings are p cleaned and with its symlinks resolved, without repeats; none for "".
@@ -111,151 +115,66 @@ func withinAny(roots []string, p string) bool {
 	return false
 }
 
-// pageNotFound is ErrNotFound with its own message: "thread not found: no file at …"
+// fileNotFound is ErrNotFound with its own message: "thread not found: no file at …"
 // would send the caller looking for the thread.
-type pageNotFound string
+type fileNotFound string
 
-func (e pageNotFound) Error() string { return string(e) }
+func (e fileNotFound) Error() string { return string(e) }
 
 // Is makes errors.Is(err, ErrNotFound) hold.
-func (e pageNotFound) Is(target error) bool { return target == ErrNotFound }
+func (e fileNotFound) Is(target error) bool { return target == ErrNotFound }
 
-// ShowHTMLOptions selects a snapshot or controls Page link reuse.
-type ShowHTMLOptions struct {
-	// Markup appends a snapshot. All file options must be empty.
-	Markup                       string
-	Icon, Description, Thumbnail string
-	// Again forces another link even if one was already shown this turn.
-	Again bool
-	// Panel opens a tab too, so a link anywhere in the thread can be reused.
-	Panel bool
+// maxVisual is the longest HTML of a visual, in bytes.
+const maxVisual = 256 << 10
+
+// ShowVisual appends a visual to the thread's conversation, inside the running turn if there is
+// one. Each is a new item.
+func (m *Manager) ShowVisual(ctx context.Context, id, markup, title string) (Item, error) {
+	if strings.TrimSpace(markup) == "" || len(markup) > maxVisual {
+		return Item{}, fmt.Errorf("%w: a visual is 1 to %d bytes of nonblank HTML", ErrInvalidArgument, maxVisual)
+	}
+	return m.verbItem(ctx, id, func(Thread) (Item, error) {
+		return Item{Kind: KindHTML, HTML: &HTMLPage{Markup: markup, Title: strings.TrimSpace(title)}}, nil
+	}, nil)
 }
 
-// ShowHTMLResult is what ShowHTML did.
-type ShowHTMLResult struct {
-	Item Item
-	// Reused identifies an existing Page link, possibly retitled.
-	Reused bool
-	// Earlier is the ID of an older link to the same file, if any.
-	Earlier string
-}
-
-// ShowHTML serializes the append with the running turn. Only a Page may reuse
-// a previous item and update its title. Visuals always get a new item ID.
-func (m *Manager) ShowHTML(ctx context.Context, id, path, title string, o ShowHTMLOptions) (ShowHTMLResult, error) {
-	if o.Markup != "" {
-		if o.Icon != "" || o.Thumbnail != "" || o.Description != "" || path != "" || o.Panel || o.Again || strings.TrimSpace(o.Markup) == "" || len(o.Markup) > 256<<10 {
-			return ShowHTMLResult{}, fmt.Errorf("%w: supply 1–262144 bytes of nonblank visual HTML without path, panel or again", ErrInvalidArgument)
-		}
-		// Each call goes through the turn writer, bypassing file identity, ownership and reuse.
-		it, err := m.verbItem(ctx, id, func(Thread) (Item, error) {
-			return Item{Kind: KindHTML, HTML: &HTMLPage{Markup: o.Markup, Title: strings.TrimSpace(title)}}, nil
-		}, nil)
-		return ShowHTMLResult{Item: it}, err
-	}
-	o.Icon = strings.ToLower(strings.TrimSpace(o.Icon))
-	o.Description = strings.TrimSpace(o.Description)
-	o.Thumbnail = strings.TrimSpace(o.Thumbnail)
-	if len(o.Icon) > 64 || len(o.Description) > 1024 {
-		return ShowHTMLResult{}, fmt.Errorf("%w: Page icon or description too long", ErrInvalidArgument)
-	}
-	if o.Thumbnail != "" {
-		if len(o.Thumbnail) > 136<<10 {
-			return ShowHTMLResult{}, fmt.Errorf("%w: thumbnail too large", ErrInvalidArgument)
-		}
-		data, err := base64.StdEncoding.DecodeString(o.Thumbnail)
-		cfg, configErr := png.DecodeConfig(bytes.NewReader(data))
-		if err != nil || len(data) > 96<<10 || configErr != nil || cfg.Width > 1024 || cfg.Height > 1024 {
-			return ShowHTMLResult{}, fmt.Errorf("%w: thumbnail must be a base64 PNG up to 96 KiB and 1024 px per side", ErrInvalidArgument)
-		}
-		if _, err := png.Decode(bytes.NewReader(data)); err != nil {
-			return ShowHTMLResult{}, fmt.Errorf("%w: invalid thumbnail PNG", ErrInvalidArgument)
-		}
-		o.Thumbnail = base64.StdEncoding.EncodeToString(data)
-	}
-	// Partial updates preserve the other fields. An explicit icon replaces a stale preview.
-	decorate := func(p *HTMLPage) {
-		p.Title = cmp.Or(strings.TrimSpace(title), p.Title)
-		p.Description = cmp.Or(o.Description, p.Description)
-		p.Icon = cmp.Or(o.Icon, p.Icon)
-		if o.Icon != "" || o.Thumbnail != "" {
-			p.Thumbnail = o.Thumbnail
-		}
-	}
-	// The page's path is kept relative to the thread's checkout, which a setup is still making.
-	if err := m.waitSetup(ctx, id); err != nil {
-		return ShowHTMLResult{}, err
-	}
-	var abs string
-	var res ShowHTMLResult
-	it, err := m.verbItem(ctx, id, func(s Thread) (Item, error) {
-		cwd := s.WorktreePath
-		if cwd == "" {
-			cwd = m.opts.Home
-		}
-		page, err := htmlPage(m.opts.Home, m.opts.PagesRoot, cwd, path, title)
-		if err != nil {
-			return Item{}, err
-		}
-		decorate(page)
-		abs = filepath.Clean(path)
-		return Item{Kind: KindHTML, HTML: page}, nil
-	}, func(w itemWriter) (Item, bool) {
-		prev, ok := w.log.shownHTML(abs, o.Panel)
-		if !ok || o.Again {
-			if older, ok := w.log.shownHTML(abs, true); ok {
-				res.Earlier = older.ID
+// shownCard is the newest card of the artifact with this id and these files since the last
+// message the user sent (a queued one, not read yet, does not count), or anywhere with anywhere:
+// it is still the one in view, so another would only stack a second copy under it. A card from
+// before artifacts had records is told by its file, also under another spelling of it (a symlink
+// to it, a symlinked folder, another letter case).
+func (t *threadLog) shownCard(id string, files []string, anywhere bool) (Item, bool) {
+	var infos []os.FileInfo
+	for _, it := range t.cards(anywhere) {
+		if it.HTML.Artifact != "" {
+			if it.HTML.Artifact == id {
+				return it, true
 			}
-			return Item{}, false
+			continue
 		}
-		res.Reused = true
-		updated := *prev.HTML
-		decorate(&updated)
-		if updated != *prev.HTML {
-			if got, ok := w.change(prev.ID, func(it *Item) { it.HTML = &updated }); ok {
-				return got, true
-			}
-		}
-		return prev, true
-	})
-	res.Item = it
-	if err == nil {
-		m.recordPage(id, abs, pageShown) // reused too: showing it again is the latest show
-	}
-	return res, err
-}
-
-// shownHTML is the newest html item showing the page at abs since the last message the
-// user sent (a queued one, not read yet, does not count), or anywhere with anywhere: its
-// card is still the one in view, so showing the page again would only stack a second
-// copy under it. An item shows the page when its path is abs or the same file under
-// another spelling (a symlink to it, a symlinked folder, another letter case): the page
-// store keys them as one page too.
-func (t *threadLog) shownHTML(abs string, anywhere bool) (Item, bool) {
-	var page os.FileInfo
-	for _, it := range t.htmlItems(anywhere) {
-		p := htmlItemPath(it.HTML)
-		if p == abs {
+		p := cardFile(it.HTML)
+		if slices.Contains(files, p) {
 			return it, true
 		}
-		if page == nil {
-			fi, err := os.Stat(abs)
-			if err != nil {
-				continue // no file to be the same as: only abs itself is
+		if infos == nil {
+			infos = []os.FileInfo{}
+			for _, f := range files {
+				if fi, err := os.Stat(f); err == nil {
+					infos = append(infos, fi)
+				}
 			}
-			page = fi
 		}
-		if fi, err := os.Stat(p); err == nil && os.SameFile(fi, page) {
+		if fi, err := os.Stat(p); err == nil && slices.ContainsFunc(infos, func(x os.FileInfo) bool { return os.SameFile(fi, x) }) {
 			return it, true
 		}
 	}
 	return Item{}, false
 }
 
-// htmlItems are the html items since the last message the user sent (shownHTML), or all
+// cards are the artifacts' cards since the last message the user sent (shownCard), or all
 // of them with anywhere, newest first: looked at outside the lock, since telling a file's
 // other spellings stats it.
-func (t *threadLog) htmlItems(anywhere bool) []Item {
+func (t *threadLog) cards(anywhere bool) []Item {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	var out []Item
@@ -271,15 +190,15 @@ func (t *threadLog) htmlItems(anywhere bool) []Item {
 	return out
 }
 
-// htmlItemPath is the absolute path an html item shows.
-func htmlItemPath(p *HTMLPage) string {
+// cardFile is the absolute path a card shows.
+func cardFile(p *HTMLPage) string {
 	if filepath.IsAbs(p.Path) || p.BaseDir == "" {
 		return filepath.Clean(p.Path)
 	}
 	return filepath.Join(p.BaseDir, filepath.FromSlash(p.Path))
 }
 
-// verbItem appends the item a verb adds to a thread's conversation (an html page, a
+// verbItem appends the item a verb adds to a thread's conversation (an artifact's card, a
 // theme card: the daemon's, not Claude's), which build makes from the thread's record. On
 // the runner's goroutine while it runs, so it lands inside the running turn after the
 // tool call that made it; else straight onto the stopped thread's log. The item's id is

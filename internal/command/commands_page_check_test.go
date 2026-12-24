@@ -145,7 +145,7 @@ func TestFormatPageCheckClipsAProblem(t *testing.T) {
 	}
 }
 
-// view.inline's and view.open.page's last line: the static checks' count and the next step.
+// artifact.attach's and page.open's last line: the static checks' count and the next step.
 func TestNextCheckLine(t *testing.T) {
 	for n, want := range map[int]string{
 		0: "static checks: no warnings; next: code-foundry page.check /h/p.html to see what it does when it runs",

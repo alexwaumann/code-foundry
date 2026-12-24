@@ -2,7 +2,7 @@ package command
 
 import "strings"
 
-// Small JavaScript scanning for view.inline's page checks (the polling and class checks):
+// Small JavaScript scanning for the static page checks (the polling and class checks):
 // enough to find where a call's parentheses or a block's braces close in a page's script
 // without being fooled by a bracket inside a string or a comment. Not a parser: a regular
 // expression literal holding a quote or bracket can still mislead it, which costs a hint.

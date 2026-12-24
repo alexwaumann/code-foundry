@@ -1,7 +1,7 @@
 // Package page keeps what the daemon knows about the HTML pages the GUI shows in frames
 // with the bridge:
 //
-//   - who owns each page file: every thread that showed it (view.inline, view.open.page)
+//   - who owns each page file: every thread that showed it (artifact.attach, page.open)
 //     or wrote it (Claude's Write, Edit, MultiEdit), and the thread whose pages directory
 //     (<home>/pages/<thread id>/) holds it. The first owner (that thread, else the one that
 //     first showed or wrote the file) is the page's default, stable while it exists. A
@@ -61,7 +61,7 @@ var (
 
 // How a thread came to own a page.
 const (
-	// Shown: the thread showed it (view.inline, view.open.page), the last it did with it.
+	// Shown: the thread showed it (artifact.attach, page.open), the last it did with it.
 	Shown = "shown"
 	// Written: the thread's Claude wrote or edited it, the last it did with it.
 	Written = "written"
