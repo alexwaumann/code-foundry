@@ -246,7 +246,7 @@ func (r *Registry) invoke(ctx context.Context, c Command, uctx Context, raw map[
 	if err := checkRequired(c.Args, args); err != nil {
 		return Result{}, fmt.Errorf("%s: %w", name, err)
 	}
-	eff.CallerThreadID = uctx.ActiveThreadID
+	eff.CallerThreadID = uctx.callerThread()
 	// The one place that decides whose yes counts, and for what.
 	if c.Consent || eff.Unnamed() {
 		o.yes = ""

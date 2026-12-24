@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"strings"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -27,12 +26,9 @@ func TestFollowUpCLICaller(t *testing.T) {
 	for _, tc := range []struct {
 		name, thread string
 		args         []string
-		deny         bool
 	}{
-		{"resident", "ember", []string{"ember", "followup", "list"}, false},
-		{"worker cannot pick Ember", "worker", []string{"ember", "followup", "list", "--context-thread", "ember"}, true},
-		{"resident cannot shed its caller", "ember", []string{"ember.followup.decide", "p", "--approve", "--context-thread="}, true},
-		{"user can reject", "", []string{"ember", "followup", "decide", "p", "--approve=false"}, false},
+		{"resident", "ember", []string{"ember", "followup", "list"}},
+		{"user can reject", "", []string{"ember", "followup", "decide", "p", "--approve=false"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := &followUpCLI{fakeCommands: fakeCommands{res: &v1.InvokeCommandResponse{Message: "ok"}}}
@@ -44,12 +40,6 @@ func TestFollowUpCLICaller(t *testing.T) {
 				return ""
 			}
 			err := cl.dispatch(t.Context(), tc.args)
-			if tc.deny {
-				if err == nil || !strings.Contains(err.Error(), "--context-thread") || len(f.invoked) != 0 {
-					t.Fatalf("dispatch %v, invoked %v", err, f.invoked)
-				}
-				return
-			}
 			if err != nil || len(f.invoked) != 1 || f.invoked[0].GetContext().GetActiveThreadId() != tc.thread {
 				t.Fatalf("dispatch %v, invoked %v", err, f.invoked)
 			}

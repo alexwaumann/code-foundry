@@ -324,7 +324,7 @@ func TestCallerWatchLimit(t *testing.T) {
 	c := newClock(t)
 	c.start()
 	watch := func(thread string) error {
-		_, err := c.m.WatchData(t.Context(), plugin.DataCall{Resource: "test.branch", Args: branchArgs, Thread: thread})
+		_, err := c.m.WatchData(t.Context(), plugin.DataCall{Resource: "test.branch", Args: branchArgs, By: command.Asker{Thread: thread}})
 		return err
 	}
 	for range 64 {

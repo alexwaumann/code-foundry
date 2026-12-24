@@ -58,8 +58,8 @@ var verbSources = []string{notification.SourcePlugins, notification.SourceGitHub
 
 // notificationAct is notification.act: run one of a notification's actions through the
 // command its kind maps to (notificationActionCalls), then resolve the notification when
-// the action resolves it. The command runs with none of the caller's thread, project or
-// worktree: the action says all it means.
+// the action resolves it. The command has the same caller, and is refused what that caller is.
+// It has no active thread, project or worktree: the action says all it means.
 func notificationAct(r *Registry, s notification.Store) Command {
 	return Command{
 		Name:         "notification.act",
@@ -90,7 +90,7 @@ func notificationAct(r *Registry, s notification.Store) Command {
 					opts = append(opts, Yes("plugin:"+n.Source))
 				}
 				var err error
-				res, err = r.Invoke(ctx, Context{ActiveView: uctx.ActiveView, Origin: uctx.Origin, Window: uctx.Window, Thread: uctx.Thread}, name, raw, opts...)
+				res, err = r.Invoke(ctx, uctx.asker(), name, raw, opts...)
 				return err
 			})
 			if err != nil {

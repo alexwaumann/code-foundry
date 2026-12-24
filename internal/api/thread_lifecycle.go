@@ -144,7 +144,7 @@ func (h *Thread) RegenerateName(ctx context.Context, req *connect.Request[v1.Reg
 
 // Pin sets or clears the user's pin.
 func (h *Thread) Pin(ctx context.Context, req *connect.Request[v1.PinThreadRequest]) (*connect.Response[v1.PinThreadResponse], error) {
-	s, err := h.store.Pin(thread.AskedBy(ctx, req.Msg.GetByThreadId()), req.Msg.GetId(), req.Msg.GetPinned())
+	s, err := h.store.Pin(askedBy(ctx, req.Msg.GetByThreadId()), req.Msg.GetId(), req.Msg.GetPinned())
 	if err != nil {
 		return nil, threadError(err)
 	}
@@ -153,7 +153,7 @@ func (h *Thread) Pin(ctx context.Context, req *connect.Request[v1.PinThreadReque
 
 // Archive archives (closing it and its shells, unpinning) or unarchives a thread.
 func (h *Thread) Archive(ctx context.Context, req *connect.Request[v1.ArchiveThreadRequest]) (*connect.Response[v1.ArchiveThreadResponse], error) {
-	if req.Msg.GetArchived() && bySelf(req.Msg.GetByThreadId(), req.Msg.GetId()) {
+	if req.Msg.GetArchived() && bySelf(asker(ctx, req.Msg.GetByThreadId()), req.Msg.GetId()) {
 		s, deferred, err := h.store.PutAwaySelf(ctx, req.Msg.GetId(), thread.PutAway{Kind: thread.PutAwayArchive})
 		if err != nil {
 			return nil, threadError(err)
@@ -161,7 +161,7 @@ func (h *Thread) Archive(ctx context.Context, req *connect.Request[v1.ArchiveThr
 		return connect.NewResponse(&v1.ArchiveThreadResponse{Thread: threadToProto(s), Deferred: deferred}), nil
 	}
 	// Who asks: a group's wake names a member archived by anyone but its subscriber.
-	s, err := h.store.Archive(thread.AskedBy(ctx, req.Msg.GetByThreadId()), req.Msg.GetId(), req.Msg.GetArchived())
+	s, err := h.store.Archive(askedBy(ctx, req.Msg.GetByThreadId()), req.Msg.GetId(), req.Msg.GetArchived())
 	if err != nil {
 		return nil, threadError(err)
 	}
@@ -172,7 +172,7 @@ func (h *Thread) Archive(ctx context.Context, req *connect.Request[v1.ArchiveThr
 // unarchiving), saves it for later (req.save: the same with no wake time), or unsnoozes
 // it (neither). A thread doing either to itself goes through snoozeSelf.
 func (h *Thread) Snooze(ctx context.Context, req *connect.Request[v1.SnoozeThreadRequest]) (*connect.Response[v1.SnoozeThreadResponse], error) {
-	self := bySelf(req.Msg.GetByThreadId(), req.Msg.GetId())
+	self := bySelf(asker(ctx, req.Msg.GetByThreadId()), req.Msg.GetId())
 	if ev := req.Msg.GetEvent(); ev != nil {
 		return h.snoozeUntilEvent(ctx, req.Msg) // thread_snooze_event.go
 	}
@@ -183,7 +183,7 @@ func (h *Thread) Snooze(ctx context.Context, req *connect.Request[v1.SnoozeThrea
 		if self {
 			return h.snoozeSelf(ctx, req.Msg.GetId(), thread.PutAway{Kind: thread.PutAwaySave})
 		}
-		s, err := h.store.SaveForLater(thread.AskedBy(ctx, req.Msg.GetByThreadId()), req.Msg.GetId())
+		s, err := h.store.SaveForLater(askedBy(ctx, req.Msg.GetByThreadId()), req.Msg.GetId())
 		if err != nil {
 			return nil, threadError(err)
 		}
@@ -199,7 +199,7 @@ func (h *Thread) Snooze(ctx context.Context, req *connect.Request[v1.SnoozeThrea
 			return h.snoozeSelf(ctx, req.Msg.GetId(), thread.PutAway{Kind: thread.PutAwaySnooze, Until: until})
 		}
 	}
-	s, err := h.store.Snooze(thread.AskedBy(ctx, req.Msg.GetByThreadId()), req.Msg.GetId(), until)
+	s, err := h.store.Snooze(askedBy(ctx, req.Msg.GetByThreadId()), req.Msg.GetId(), until)
 	if err != nil {
 		return nil, threadError(err)
 	}

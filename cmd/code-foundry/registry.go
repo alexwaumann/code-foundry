@@ -341,11 +341,6 @@ func (cl *cli) runRegistry(ctx context.Context, args []string) error {
 	if err := cl.assignPositionals(fs, flags, words); err != nil {
 		return err
 	}
-	// These commands authorize the caller itself. Changing a thread's
-	// target context must not turn it into Ember or the user.
-	if id := cl.threadEnv(); id != "" && cf.thread != id && strings.HasPrefix(cmd.GetName(), "ember.followup.") {
-		return errors.New("a thread cannot override --context-thread for private Ember follow-ups")
-	}
 	if err := cl.refuseEmptyIDs(cmd.GetName(), flags); err != nil {
 		return err
 	}

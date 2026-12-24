@@ -156,19 +156,44 @@ type Context struct {
 	// ActivePullRequest is the pull request tab the caller is on, "owner/name#123": the
 	// GUI's focused tab, or the CLI's --context-pr. Empty otherwise.
 	ActivePullRequest string
-	// CallerThreadID is ActiveThreadID as the caller sent it, before Invoke overlaid an
-	// explicit thread arg (--id): the thread a CLI call runs in ($CODE_FOUNDRY_THREAD),
-	// or the GUI's active thread. Invoke sets it for ConfirmIf, DynamicConfirm and Run;
-	// When does not see it.
+	// CallerThreadID is the thread that asks: an agent's own (Thread), and for anybody else
+	// ActiveThreadID as the caller sent it, before Invoke overlaid an explicit thread arg (--id),
+	// such as the GUI's active thread. Invoke sets it for ConfirmIf, DynamicConfirm and Run; When
+	// does not see it. The thread that a call is about, which the caller chooses
+	// (--context-thread), is ActiveThreadID.
 	CallerThreadID string
-	// Window: the caller holds the credential of the app's window. Thread: the thread whose
+	// Window: the caller holds the credential of the app's window. Agent: it holds one that the
+	// daemon gave to a Claude it started, so it is not the user. Thread: the thread whose
 	// credential it holds. Search: the agent search whose run it is. internal/api reads
 	// them from the call's token (internal/capability), so none is a claim of the caller.
-	Window         bool
+	Window, Agent  bool
 	Thread, Search string
 	// Origin is what asked, when that is not what the rest of the context looks like: a
-	// page has the context of the CLI in its thread, and a plugin chooses its own.
+	// page has the context of the CLI in its thread, and a plugin chooses its own. An agent's
+	// is always the CLI's (ByAgent).
 	Origin v1.CallOrigin
+}
+
+// ByAgent is c for a call with an agent's credential, of thread ("" for none). What the call
+// said of who asks (its origin, its view) is gone, so that nothing which reads that can take it
+// for the user, the window, a page or a plugin. What it said it is about stays.
+func (c Context) ByAgent(thread string) Context {
+	c.Window, c.Agent, c.Thread = false, true, thread
+	c.Origin, c.ActiveView = OriginCLI, ""
+	return c
+}
+
+// asker is only who asks, for a command that runs another one about something else.
+func (c Context) asker() Context {
+	return Context{ActiveView: c.ActiveView, Origin: c.Origin, Window: c.Window, Agent: c.Agent, Thread: c.Thread, Search: c.Search}
+}
+
+// callerThread is CallerThreadID for a call as it came in.
+func (c Context) callerThread() string {
+	if c.Agent {
+		return c.Thread
+	}
+	return c.ActiveThreadID
 }
 
 // The Origins a call can have besides the unset one, which is the app's own controls.
@@ -186,10 +211,17 @@ const (
 
 // FromUser reports whether the user asked in person: from the app's own controls or a
 // CLI outside a thread, not a page, a plugin or a thread's CLI (ActiveView is empty only
-// from a CLI or a page). It is what the caller says, not proof. Only Run sees
-// CallerThreadID.
+// from a CLI or a page). That it is no agent is known from its credential; the rest is what
+// the caller says. Only Run sees CallerThreadID.
 func (c Context) FromUser() bool {
-	return (c.Origin == originApp || c.Origin == OriginCLI) && (c.ActiveView != "" || c.CallerThreadID == "")
+	return !c.Agent && (c.Origin == originApp || c.Origin == OriginCLI) && (c.ActiveView != "" || c.CallerThreadID == "")
+}
+
+// ByUser reports whether the user asked, for what is the user's alone: the window's own controls
+// or a CLI that no thread runs. FromUser also takes the word of a caller that says it is a
+// window; this wants the window's credential.
+func (c Context) ByUser() bool {
+	return c.FromWindow() || !c.Agent && c.Origin == OriginCLI && c.CallerThreadID == ""
 }
 
 // AskingThread is the thread whose own CLI asked, or "". What it opens waits until it, or the

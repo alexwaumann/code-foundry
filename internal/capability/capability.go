@@ -15,7 +15,8 @@
 //
 // It also says who a request is from (Caller), which is read from its token and from nothing
 // the request says of itself: the daemon's own token is the app's window, and every thread's
-// processes carry a token of that thread.
+// processes carry a token of that thread. A thread's token reaches the procedures that the CLI
+// calls (AllowThread, threads.go); what a command refuses a thread is the command's to say.
 package capability
 
 import (
@@ -47,9 +48,21 @@ const ThreadTokenPrefix = "cfthr_"
 type Caller struct {
 	// Window: the app's window, which holds the daemon's own token (<home>/daemon.token).
 	Window bool
-	// Thread is the thread whose process asks, by the token in its environment; "" for a
-	// process of no thread.
+	// Agent: a process of a Claude that the daemon started, by the token in its environment. It
+	// is never the user, whatever the request says. Thread is the thread it belongs to; "" for
+	// one of no thread (agent search's run, the one asked for its built-in commands), which
+	// without Agent would look like the user's own CLI.
+	Agent  bool
 	Thread string
+}
+
+// Asker is the thread that a request names as the one that asks, or the thread of its token
+// when it is an agent's: that one cannot name another, nor none.
+func (c Caller) Asker(named string) string {
+	if c.Agent {
+		return c.Thread
+	}
+	return named
 }
 
 type callerKey struct{}
@@ -148,8 +161,8 @@ func NewRegistry(now func() time.Time) *Registry {
 }
 
 // ThreadToken is the token of the processes of the thread called id ("": of a Claude that is no
-// thread's, such as the one asked for its built-in commands). It does all that the daemon's own
-// token does, but it says which thread asks, and that it is not the window.
+// thread's, such as the one asked for its built-in commands). It says which thread asks, and that
+// it is neither the window nor the user, and reaches AllowThread's procedures.
 func (r *Registry) ThreadToken(id string) string {
 	return ThreadTokenPrefix + id + "." + hex.EncodeToString(r.signThread(id))
 }

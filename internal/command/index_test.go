@@ -51,7 +51,7 @@ var noIndex = []string{
 	"notification.act", "notification.clear", "notification.dismiss", "notification.list", "notification.post",
 	"notification.seen", "notification.snooze", "notification.withdraw", "page.find", "page.find.next", "page.find.previous", "page.get", "page.trust.set",
 	"pane.focus", "pane.focus.down", "pane.focus.left", "pane.focus.right", "pane.focus.up", "pane.fullscreen", "pane.move.down",
-	"pane.move.left", "pane.move.right", "pane.move.up", "pane.split", "pr.goto", "space.move", "tab.auto-name", "tab.close-others", "tab.closes-with-thread", "tab.next", "tab.previous", "tab.rename", "tab.reopen",
+	"pane.move.left", "pane.move.right", "pane.move.up", "pane.split", "plugin.secrets.delete", "plugin.secrets.list", "pr.goto", "space.move", "tab.auto-name", "tab.close-others", "tab.closes-with-thread", "tab.next", "tab.previous", "tab.rename", "tab.reopen",
 	"terminal.cycle", "terminal.quick", "thread.finished.next", "thread.look", "thread.message.cancel", "thread.message.resend",
 	"thread.move.open", "thread.needs.next", "thread.new-like", "thread.prompts",
 	"thread.regenerate-name", "thread.restart", "thread.shell.stop", "thread.snooze.default", "thread.snooze.events", "thread.stop-waiting", "thread.unread", "thread.workspace",

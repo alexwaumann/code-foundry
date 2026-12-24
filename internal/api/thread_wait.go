@@ -58,7 +58,7 @@ func (h *Thread) Wait(ctx context.Context, req *connect.Request[v1.WaitThreadReq
 		itemsC = nil
 	}
 	var dropped, itemsDropped uint64
-	by, since := req.Msg.GetByThreadId(), time.Now()
+	by, since := asker(ctx, req.Msg.GetByThreadId()), time.Now()
 	for {
 		p := threadToProto(cur)
 		if (reacted || cur.SetupStopped()) && threadWaitMet(until, cur) {

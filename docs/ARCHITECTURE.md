@@ -63,7 +63,7 @@ The programs are plain executables, installed side by side in `~/.code-foundry/a
 | --- | --- | --- |
 | Unix socket | the user's CLI, the Wails host | the file's permissions (0600) |
 | Loopback API, a random port | the frontend | the daemon's token, from a file with 0600 |
-| | a thread's CLI | the thread's own token, in its environment |
+| | a thread's CLI | the thread's own token, in its environment: for what the CLI needs |
 | | the hidden Claude of agent search | a token for three commands, which ends with the search |
 | Loopback pages, a port that is kept | HTML pages, plugin views and their files | the address, which cannot be guessed |
 
@@ -72,10 +72,16 @@ frontend's streams are one WebSocket each, because WebKit allows six HTTP/1.1 co
 origin and streams would use them up. The pages listener serves files and no API.
 
 - **Who asks is read from the token**, never from what the call says. So an agent that gets an
-  argument wrong does not pass for the user, and a message's sender is the thread that sent it.
-- A thread's token names it. It does not fence it in: a thread may do nearly all that the user may,
-  and unless it is sandboxed it runs as the user. What it is refused are the commands and settings
-  marked as the user's or the window's own.
+  argument wrong does not pass for the user, and a message's sender is the thread that sent it. The
+  API puts that into the call's context once, for every command. What a call says is only what it is
+  about: with `--context-thread` a thread acts on another one, and still asks as itself.
+- A thread's token opens the few procedures that its CLI calls (`internal/capability/threads.go`),
+  and no others: what a thread does is a command or a read of the public data, so what those refuse
+  holds. The refusal says so. A test reads the CLI's calls and compares them with the list.
+- Among the commands a thread may do nearly all that the user may. What it is refused are the
+  commands and settings marked as the user's or the window's own.
+- That is no sandbox. A thread that is not sandboxed runs as the user, whose files and socket are
+  open to it.
 - A thread uses loopback because a sandbox can keep it from the socket.
 - A page has no token. It sends messages to the frontend, which knows from where they come which page
   asks. The API also refuses the origin of the pages listener, so a page that got hold of a

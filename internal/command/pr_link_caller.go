@@ -13,10 +13,10 @@ import (
 )
 
 // A pull request a command opens (pr.create, which also answers with the branch's open
-// one; pr.revert) is linked to the thread that ran it, the way thread.pr.link links one:
+// one; pr.revert) is linked to the thread that it is for, the way thread.pr.link links one:
 // deduplicated by URL, never removed, copied up the CreatedBy chain. The thread is
-// Context.CallerThreadID: the thread whose CLI ran the command, or the thread selected in
-// the app. No thread, no link.
+// Context.ActiveThreadID: the thread whose CLI ran the command, unless that named another or
+// none (--context-thread=), or the thread selected in the app. No thread, no link.
 
 // ThreadLink is what linking an opened pull request to the calling thread did, in
 // pr.create's --json as "threadLink".
@@ -31,12 +31,12 @@ type ThreadLink struct {
 	Error string `json:"error,omitempty"`
 }
 
-// linkCallerPR links the pull request at url to uctx's caller thread with b. It returns
+// linkCallerPR links the pull request at url to the thread that uctx is about with b. It returns
 // the line the command's message gets ("" and nil when there is no thread, no URL or no
 // backend) and the link for its JSON. A failed link is logged and reported in the line,
 // never returned: the pull request is open either way.
 func linkCallerPR(ctx context.Context, b PullRequestLinkBackend, uctx Context, url string) (string, *ThreadLink) {
-	id := uctx.CallerThreadID
+	id := uctx.ActiveThreadID
 	if b == nil || id == "" || url == "" {
 		return "", nil
 	}

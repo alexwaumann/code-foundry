@@ -19,12 +19,7 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// A CLI only reports a thread. Ignore a supplied view so it cannot
-// turn a worker or the resident into a window for any of these verbs.
 func followUpAccess(c Context, store EmberBackend, userOnly bool) error {
-	if c.Origin == OriginCLI {
-		c.ActiveView = ""
-	}
 	if !userOnly {
 		return emberPrivateAccess(c, store, "follow-ups")
 	}

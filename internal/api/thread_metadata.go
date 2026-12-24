@@ -48,7 +48,7 @@ func (h *Thread) Ask(ctx context.Context, req *connect.Request[v1.AskThreadReque
 // PassUp passes a worker's question or permission prompt up to the user for its lead.
 func (h *Thread) PassUp(ctx context.Context, req *connect.Request[v1.PassUpQuestionRequest]) (*connect.Response[v1.PassUpQuestionResponse], error) {
 	m := req.Msg
-	res, err := h.store.PassUp(ctx, m.GetLeadThreadId(), m.GetWorkerId(), m.GetRequestId())
+	res, err := h.store.PassUp(ctx, asker(ctx, m.GetLeadThreadId()), m.GetWorkerId(), m.GetRequestId())
 	if err != nil {
 		return nil, threadError(err)
 	}

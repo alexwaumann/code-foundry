@@ -54,7 +54,7 @@ func newDictationServer(t *testing.T) (*dictationtest.Launcher, codefoundryv1con
 	// As the daemon's auth: the window's calls, but for a test that says it is a thread's process.
 	srv := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		thread := r.Header.Get(asThread)
-		mux.ServeHTTP(w, r.WithContext(capability.WithCaller(r.Context(), capability.Caller{Window: thread == "", Thread: thread})))
+		mux.ServeHTTP(w, r.WithContext(capability.WithCaller(r.Context(), capability.Caller{Window: thread == "", Agent: thread != "", Thread: thread})))
 	}))
 	srv.EnableHTTP2 = true
 	srv.StartTLS()

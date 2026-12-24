@@ -8,6 +8,7 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/capability"
 	"github.com/alexwaumann/code-foundry/internal/presence"
 )
 
@@ -117,9 +118,10 @@ func (c *Clients) SetState(id string, state presence.Client) bool {
 }
 
 // joinClient registers the stream's client when it is a GUI; the returned function
-// removes it again.
-func (h *Events) joinClient(req *v1.WatchEventsRequest) func() {
-	if h.deps.Clients == nil || req.GetClientKind() != v1.ClientKind_CLIENT_KIND_GUI {
+// removes it again. An agent's stream never is one, whatever it says: an open window decides
+// what a thread may show, and one that the user looks at that the user saw something.
+func (h *Events) joinClient(ctx context.Context, req *v1.WatchEventsRequest) func() {
+	if h.deps.Clients == nil || req.GetClientKind() != v1.ClientKind_CLIENT_KIND_GUI || capability.CallerFromContext(ctx).Agent {
 		return func() {}
 	}
 	return h.deps.Clients.Join(req.GetClientId(), presence.Client{Visible: req.GetVisible(), Focused: req.GetFocused()})

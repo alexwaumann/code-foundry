@@ -24,7 +24,7 @@ import { resolveCheckout, resolveSources, sourceEntries } from "../filesystem";
 import { guarded as previewGuarded } from "../fsRules";
 import type { MockFiles } from "../files";
 import { suggestIncludeIgnored } from "../includeIgnored";
-import { blankArg, byteSize, callerThread, callSignal, confirmedIn, fromWindow, givenArg, goQuote, callerUnnamed } from "../invoke";
+import { blankArg, byteSize, byUser, callSignal, confirmedIn, givenArg, goQuote, callerUnnamed } from "../invoke";
 import { probe } from "../pageFiles";
 import { formatPageCheck, nextCheckLine, pageCheckFailed, pageWarnings, WARN_SHOWN_BEFORE } from "../pageChecks";
 import type { World } from "../world";
@@ -138,14 +138,14 @@ const failed = (err: ConnectError) => new CommandError("unavailable", err.rawMes
 function pageCommands(world: World): CommandEntry[] {
   return [
     verb("page.trust.set", { run: (ctx, args) => {
-      if (!fromWindow(ctx) && !(ctx?.origin === CallOrigin.CLI && !callerThread(ctx))) {
+      if (!byUser(ctx)) {
         throw new ConnectError("only the user can change page trust", Code.PermissionDenied);
       }
       world.pages.setTrust({ path: args.path ?? "", revision: args.etag ?? "", action: args.action ?? "" });
       return pageResult(access(world, args.path ?? ""));
     } }),
     verb("page.update.dismiss", { run: (ctx, args) => {
-      if (!fromWindow(ctx) && !(ctx?.origin === CallOrigin.CLI && !callerThread(ctx))) {
+      if (!byUser(ctx)) {
         throw new ConnectError("only the user can keep a page as it is", Code.PermissionDenied);
       }
       world.pages.dismissUpdate(args.path ?? "");

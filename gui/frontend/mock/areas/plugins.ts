@@ -25,7 +25,7 @@ import { verb, type CommandEntry } from "../command";
 import { CommandError } from "../errors";
 import { folderInfo, HOME } from "../filesystem";
 import type { InvokeOut } from "../gitops";
-import { answerIn, callerUnnamed, confirmDigest, normalizePullRequestRef } from "../invoke";
+import { answerIn, byUser, callerUnnamed, confirmDigest, normalizePullRequestRef } from "../invoke";
 import { pageResource } from "../pageResources";
 import { pageOperations } from "../../src/api/pageOperations";
 import { publicValue } from "../publicValue";
@@ -60,6 +60,11 @@ type SurfaceInit = MessageInitShape<typeof GetSurfaceResponseSchema>;
 
 /** A command's result with its JSON. */
 const out = (message: string, json: unknown): Promise<InvokeOut> => Promise.resolve({ message, resultJson: JSON.stringify(json) });
+
+/** secretsAccess (commands_plugin.go): a plugin's secrets are the user's alone. */
+function secretsAccess(ctx: UiContext | undefined): void {
+  if (!byUser(ctx)) throw new ConnectError("only the user can see or delete a plugin's secrets", Code.PermissionDenied);
+}
 
 const yes = (a: Record<string, string>, k: string) => a[k] === "true";
 const int = (a: Record<string, string>, k: string) => Number(a[k] ?? 0) || 0;
@@ -416,7 +421,8 @@ export const commands: AreaCommands = (world) => {
       },
     }),
     verb("plugin.secrets.list", {
-      run: (_ctx, a) => {
+      run: (ctx, a) => {
+        secretsAccess(ctx);
         const secrets = plugins.listSecrets(a.name ?? "");
         const json = { items: secrets.map((s) => ({ key: s.key, updatedAt: timestampDate(s.updatedAt).toISOString() })) };
         if (secrets.length === 0) return out(`plugin ${a.name ?? ""} has no secrets`, json);
@@ -425,7 +431,9 @@ export const commands: AreaCommands = (world) => {
       },
     }),
     verb("plugin.secrets.delete", {
-      run: (_ctx, a) => {
+      confirmIf: byUser,
+      run: (ctx, a) => {
+        secretsAccess(ctx);
         plugins.deleteSecret(a.name ?? "", a.key ?? "");
         return `deleted secret ${a.key ?? ""} of plugin ${a.name ?? ""}`;
       },

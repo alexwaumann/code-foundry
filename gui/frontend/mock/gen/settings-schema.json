@@ -1738,7 +1738,7 @@
     {
       "key": "keybindings.plugin.secrets.delete",
       "title": "Delete Plugin Secret",
-      "description": "Delete one of a plugin's secrets from the Keychain.",
+      "description": "Delete one of a plugin's secrets from the Keychain. Only for the app or a CLI outside a thread.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
       "placeholder": "plugin.secrets.delete",

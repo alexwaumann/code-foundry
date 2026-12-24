@@ -230,7 +230,7 @@ func RegisterThreadLifecycle(r *Registry, b ThreadBackend, e Emitter, opts ...Th
 							return Result{}, err
 						}
 					}
-					if !placed && a.Blank("created-by") && c.CallerThreadID != "" {
+					if !placed && a.Blank("created-by") && c.ActiveThreadID != "" {
 						return Result{}, InvalidArg("created-by", "an empty created-by opts out of the thread this runs in, its placement too; name a project, worktree, workspace or like (or no-project)")
 					}
 					if !placed {

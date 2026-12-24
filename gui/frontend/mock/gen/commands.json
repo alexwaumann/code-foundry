@@ -3264,7 +3264,7 @@
     {
       "name": "plugin.secrets.delete",
       "title": "Delete Plugin Secret",
-      "description": "Delete one of a plugin's secrets from the Keychain.",
+      "description": "Delete one of a plugin's secrets from the Keychain. Only for the app or a CLI outside a thread.",
       "category": "Plugin",
       "args": [
         {
@@ -3283,7 +3283,8 @@
         }
       ],
       "requiresConfirmation": true,
-      "noPalette": true
+      "noPalette": true,
+      "noIndex": true
     },
     {
       "name": "plugin.dev",
@@ -3428,7 +3429,7 @@
     {
       "name": "plugin.secrets.list",
       "title": "List Plugin Secrets",
-      "description": "List the names of the secrets a plugin keeps in the Keychain (service code-foundry-plugin), never their values.",
+      "description": "List the names of the secrets a plugin keeps in the Keychain (service code-foundry-plugin), never their values. Only for the app or a CLI outside a thread.",
       "category": "Plugin",
       "args": [
         {
@@ -3440,7 +3441,8 @@
         }
       ],
       "readOnly": true,
-      "noPalette": true
+      "noPalette": true,
+      "noIndex": true
     },
     {
       "name": "plugin.wakes",
