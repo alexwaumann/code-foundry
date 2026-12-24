@@ -130,75 +130,96 @@ func TestFloorInConfigHome(t *testing.T) {
 }
 
 // TestFloorKeptFromThreads covers where the daemon writes nothing at a path that a thread
-// chose: its config home but the checkouts and pages, however the path is spelled. A link, a
-// folded case or a home found by its token are the same home; a ".." is resolved before
-// the write, as the callers clean every path.
+// chose: its config home but the checkouts and the artifacts folder, however the path is
+// spelled. A link, a folded case or a home found by its token are the same home; a ".." is
+// resolved before the write, as the callers clean every path. The artifacts folder's old name
+// opens it only while that name leads there.
 func TestFloorKeptFromThreads(t *testing.T) {
 	home, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
 	h := func(rel string) string { return filepath.Join(home, rel) }
-	for _, rel := range []string{
-		".code-foundry/daemon.token", ".code-foundry/db.sqlite", ".code-foundry/db.sqlite-wal", ".code-foundry/settings.toml",
-		".code-foundry/plugins/notes/plugin.json", ".code-foundry/pages/s-1/form.html", ".code-foundry/worktrees/app/wt/main.go",
-		".code-foundry/tmp/s-1/x", "cf-1/daemon.token", "src/app/main.go",
+	// cf is the config home, and other one whose artifacts folder's old name leads to its plugins.
+	cf, other := paths.New(h(".code-foundry")), paths.New(h("cf-2"))
+	for _, p := range []string{
+		h(".code-foundry/daemon.token"), h(".code-foundry/db.sqlite"), h(".code-foundry/db.sqlite-wal"), h(".code-foundry/settings.toml"),
+		h(".code-foundry/plugins/notes/plugin.json"), filepath.Join(cf.Artifacts(), "s-1/form.html"),
+		filepath.Join(cf.ArtifactVersions(), "a-1/1/0/form.html"), h(".code-foundry/worktrees/app/wt/main.go"),
+		h(".code-foundry/tmp/s-1/x"), h("cf-1/daemon.token"), h("src/app/main.go"),
+		other.Token(), filepath.Join(other.Home(), "plugins/notes/plugin.json"), filepath.Join(other.Artifacts(), "s-1/form.html"),
 	} {
-		write(t, h(rel), "x")
+		write(t, p, "x")
 	}
 	for link, target := range map[string]string{
-		"src/app/cf":                   ".code-foundry",
-		"src/app/plugins":              ".code-foundry/plugins",
-		"src/app/pages":                ".code-foundry/pages/s-1",
-		".code-foundry/pages/s-1/home": ".code-foundry",
+		cf.PagesLink():                            cf.Artifacts(),
+		other.PagesLink():                         filepath.Join(other.Home(), "plugins"),
+		h("src/app/cf"):                           h(".code-foundry"),
+		h("src/app/plugins"):                      h(".code-foundry/plugins"),
+		h("src/app/artifacts"):                    filepath.Join(cf.Artifacts(), "s-1"),
+		filepath.Join(cf.Artifacts(), "s-1/home"): h(".code-foundry"),
 	} {
-		if err := os.Symlink(h(target), h(link)); err != nil {
+		if err := os.Symlink(target, link); err != nil {
 			t.Fatal(err)
 		}
 	}
-	f := NewFloor(home, paths.New(h(".code-foundry")))
+	f, f2 := NewFloor(home, cf), NewFloor(home, other)
 	upper := ".CODE-FOUNDRY/DB.SQLITE-WAL"
 	if _, err := os.Stat(h(upper)); err != nil {
 		upper = "" // a file system that tells the cases apart has no such name
 	}
-	tests := []struct {
+	type row struct {
 		name string
+		f    Floor
 		p    string
 		want bool
-	}{
-		{"the home", h(".code-foundry"), true},
-		{"a new folder in it", h(".code-foundry/code-foundry-plugin-x"), true},
-		{"token", h(".code-foundry/daemon.token"), true},
-		{"database", h(".code-foundry/db.sqlite"), true},
-		{"its log beside it", h(".code-foundry/db.sqlite-wal"), true},
-		{"a neighbour not there yet", h(".code-foundry/db.sqlite-shm"), true},
-		{"settings", h(".code-foundry/settings.toml"), true},
-		{"plugins", h(".code-foundry/plugins/code-foundry-plugin-x"), true},
-		{"a thread's temp folder", h(".code-foundry/tmp/s-1/code-foundry-plugin-x"), true},
-		{"pages, the name itself", h(".code-foundry/pages"), true},
-		{"a thread's pages", h(".code-foundry/pages/s-1/code-foundry-plugin-x"), false},
-		{"a worktree", h(".code-foundry/worktrees/app/wt/code-foundry-plugin-x"), false},
-		{"another home, found by its token", h("cf-1/code-foundry-plugin-x"), true},
-		{"through a link to the home", h("src/app/cf/code-foundry-plugin-x"), true},
-		{"through a link to its plugins", h("src/app/plugins/code-foundry-plugin-x"), true},
-		{"through a link to a thread's pages", h("src/app/pages/code-foundry-plugin-x"), false},
-		{"out of pages by a link", h(".code-foundry/pages/s-1/home/code-foundry-plugin-x"), true},
-		{"a project elsewhere", h("src/app/code-foundry-plugin-x"), false},
-		{"a sibling with the same prefix", h(".code-foundry-notes/code-foundry-plugin-x"), false},
+	}
+	in := func(dir, rel string) string { return filepath.Join(dir, rel) }
+	tests := []row{
+		{"the home", f, h(".code-foundry"), true},
+		{"a new folder in it", f, h(".code-foundry/code-foundry-plugin-x"), true},
+		{"token", f, h(".code-foundry/daemon.token"), true},
+		{"database", f, h(".code-foundry/db.sqlite"), true},
+		{"its log beside it", f, h(".code-foundry/db.sqlite-wal"), true},
+		{"a neighbour not there yet", f, h(".code-foundry/db.sqlite-shm"), true},
+		{"settings", f, h(".code-foundry/settings.toml"), true},
+		{"plugins", f, h(".code-foundry/plugins/code-foundry-plugin-x"), true},
+		{"a thread's temp folder", f, h(".code-foundry/tmp/s-1/code-foundry-plugin-x"), true},
+		{"the artifacts folder, the name itself", f, cf.Artifacts(), true},
+		{"a thread's artifacts", f, in(cf.Artifacts(), "s-1/code-foundry-plugin-x"), false},
+		{"the old name itself", f, cf.PagesLink(), true},
+		{"a thread's artifacts by the old name", f, in(cf.PagesLink(), "s-1/code-foundry-plugin-x"), false},
+		{"the versions of artifacts", f, in(cf.ArtifactVersions(), "a-1/1/code-foundry-plugin-x"), true},
+		{"a worktree", f, h(".code-foundry/worktrees/app/wt/code-foundry-plugin-x"), false},
+		{"another home, found by its token", f, h("cf-1/code-foundry-plugin-x"), true},
+		{"through a link to the home", f, h("src/app/cf/code-foundry-plugin-x"), true},
+		{"through a link to its plugins", f, h("src/app/plugins/code-foundry-plugin-x"), true},
+		{"through a link to a thread's artifacts", f, h("src/app/artifacts/code-foundry-plugin-x"), false},
+		{"out of the artifacts by a link", f, in(cf.Artifacts(), "s-1/home/code-foundry-plugin-x"), true},
+		{"a project elsewhere", f, h("src/app/code-foundry-plugin-x"), false},
+		{"a sibling with the same prefix", f, h(".code-foundry-notes/code-foundry-plugin-x"), false},
+		{"the old name, a link to the plugins", f2, in(other.PagesLink(), "code-foundry-plugin-x"), true},
+		{"a plugin by the old name", f2, in(other.PagesLink(), "notes/code-foundry-plugin-x"), true},
+		{"that home's artifacts", f2, in(other.Artifacts(), "s-1/code-foundry-plugin-x"), false},
 	}
 	if upper != "" {
-		tests = append(tests, struct {
-			name string
-			p    string
-			want bool
-		}{"another case", h(upper), true})
+		tests = append(tests, row{"another case", f, h(upper), true})
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := f.KeptFromThreads(tc.p); got != tc.want {
+			if got := tc.f.KeptFromThreads(tc.p); got != tc.want {
 				t.Errorf("KeptFromThreads(%s) = %v, want %v", tc.p, got, tc.want)
 			}
 		})
+	}
+	// A grant reads the artifacts by the old name where it leads to them, and nothing else by it.
+	for _, tc := range []row{
+		{"a page by the old name", f, in(cf.PagesLink(), "s-1/form.html"), false},
+		{"a plugin by the old name", f2, in(other.PagesLink(), "notes/plugin.json"), true},
+	} {
+		if got := tc.f.Guarded(tc.p); got != tc.want {
+			t.Errorf("read: Guarded(%s) = %v, want %v", tc.p, got, tc.want)
+		}
 	}
 }
 

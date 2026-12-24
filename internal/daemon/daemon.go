@@ -445,7 +445,7 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 			}
 		},
 		// plugin new pins the SDK as the plugin skill does (skills.go), and writes nothing in the
-		// config home but its checkouts and pages: a thread may have chosen the folder.
+		// config home but its checkouts and artifacts: a thread may have chosen the folder.
 		PluginScaffolder: pluginscaffold.Scaffolder{
 			Home: st.home, Refused: grants.KeptFromThreads, Pin: skills.SDKPin(opts.Version.Commit, opts.Version.PluginSDKTag), Go: pluginscaffold.ShellGo,
 		},

@@ -97,9 +97,9 @@ origin and streams would use them up. The pages listener serves files and no API
 - A plugin runs as the user once it is on, and so does a watched plugin's build and a Claude Code
   plugin's hooks. So a sandboxed thread's install, enable or link of one asks too, and the yes is
   bound to the version and the consent that the card showed (`command/asks_plugin.go`). What the
-  daemon writes where a thread says, it writes nowhere in its own folder but the checkouts and pages
-  (`preview.Floor.KeptFromThreads`). The token and the database are in that folder, and a sandbox
-  keeps the thread out of it.
+  daemon writes where a thread says, it writes nowhere in its own folder but the checkouts and the
+  artifacts folder (`preview.Floor.KeptFromThreads`): what is trusted is recorded there, and a
+  sandbox keeps the thread itself from writing there.
 - A page has no token. It sends messages to the frontend, which knows from where they come which page
   asks. The API also refuses the origin of the pages listener, so a page that got hold of a
   token could not use it. A plugin's backend has no token either: it asks over its stdio.

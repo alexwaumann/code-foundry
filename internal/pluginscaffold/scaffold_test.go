@@ -321,11 +321,12 @@ func TestStandaloneStarter(t *testing.T) {
 }
 
 // A thread chooses the folder, and the daemon writes there outside its sandbox: never in
-// Code Foundry's own folder, however the path is spelled, but in its checkouts and pages.
+// Code Foundry's own folder, however the path is spelled, but in its checkouts and artifacts.
 func TestCodeFoundryFolderRefused(t *testing.T) {
 	home := tempHome(t)
 	cf := filepath.Join(home, ".code-foundry")
-	for _, d := range []string{"plugins/empty", "pages/s-1", "worktrees/app/wt", "src"} {
+	artifacts := paths.New(cf).Artifacts()
+	for _, d := range []string{"plugins/empty", "worktrees/app/wt", "src", filepath.Join(filepath.Base(artifacts), "s-1")} {
 		if err := os.MkdirAll(filepath.Join(cf, d), 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -356,7 +357,7 @@ func TestCodeFoundryFolderRefused(t *testing.T) {
 		{"by ..", "e", filepath.Join(home, "src", "..", ".code-foundry"), true},
 		{"in another case", "f", filepath.Join(home, ".Code-Foundry"), true},
 		{"an empty folder there, by a link", "in", filepath.Join(home, "src"), true},
-		{"a thread's pages", "g", filepath.Join(cf, "pages", "s-1"), false},
+		{"a thread's artifacts", "g", filepath.Join(artifacts, "s-1"), false},
 		{"a worktree", "h", filepath.Join(cf, "worktrees", "app", "wt"), false},
 		{"a folder of the user's", "i", filepath.Join(home, "src"), false},
 	}
