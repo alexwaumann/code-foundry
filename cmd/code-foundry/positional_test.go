@@ -175,6 +175,57 @@ func TestAssignPositionalsRepeatable(t *testing.T) {
 	}
 }
 
+// settings.set's key and value are repeatable positionals that take the words in turns. Only
+// those that no flag set take turns: `settings set key --value v` gives the word to key. The
+// counts are the command's to check (splitSettingPairs), so a word left without its pair is not
+// refused here.
+func TestAssignPositionalsTurns(t *testing.T) {
+	tests := []struct {
+		name               string
+		keyFlag, valueFlag []string
+		words              []string
+		wantKey, wantValue string
+		wantErr            string
+	}{
+		{name: "words in turns", words: []string{"a", "1", "b", "2"}, wantKey: "a\nb", wantValue: "1\n2"},
+		{name: "one turn keeps a line break", words: []string{"a", "x\ny"}, wantKey: "a", wantValue: "x\ny"},
+		{name: "the value by its flag", valueFlag: []string{"dark"}, words: []string{"appearance.theme"}, wantKey: "appearance.theme", wantValue: "dark"},
+		{name: "the key by its flag", keyFlag: []string{"appearance.theme"}, words: []string{"dark"}, wantKey: "appearance.theme", wantValue: "dark"},
+		{name: "the key by its flag, a line break in the word", keyFlag: []string{"a"}, words: []string{"x\ny"}, wantKey: "a", wantValue: "x\ny"},
+		{name: "values by their flag, keys as words", valueFlag: []string{"1", "2"}, words: []string{"a", "b"}, wantKey: "a\nb", wantValue: "1\n2"},
+		{name: "counts that differ are the command's to refuse", valueFlag: []string{"1"}, words: []string{"a", "b"}, wantKey: "a\nb", wantValue: "1"},
+		{name: "both by their flags, the words after them in turns", keyFlag: []string{"a"}, valueFlag: []string{"1"}, words: []string{"b", "2"}, wantKey: "a\nb", wantValue: "1\n2"},
+		{name: "an odd count of words alone", words: []string{"a", "1", "b"}, wantErr: "give the words in turns of key value"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var stderr bytes.Buffer
+			cl := &cli{stderr: &stderr}
+			key := &argFlag{spec: &v1.ArgSpec{Name: "key", Type: v1.ArgType_ARG_TYPE_STRING, Positional: true, Repeatable: true}}
+			value := &argFlag{spec: &v1.ArgSpec{Name: "value", Type: v1.ArgType_ARG_TYPE_STRING, Positional: true, Repeatable: true}}
+			for _, v := range tt.keyFlag {
+				_ = key.Set(v)
+			}
+			for _, v := range tt.valueFlag {
+				_ = value.Set(v)
+			}
+			err := cl.assignPositionals(cl.newFlagSet("settings set"), []*argFlag{key, value}, tt.words)
+			if tt.wantErr != "" {
+				if !ended(err, exits(2)) || !strings.Contains(stderr.String(), tt.wantErr) {
+					t.Fatalf("err %v, stderr %q, want %q", err, stderr.String(), tt.wantErr)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("err %v, stderr %q", err, stderr.String())
+			}
+			if key.value != tt.wantKey || value.value != tt.wantValue {
+				t.Errorf("key %q value %q, want %q %q", key.value, value.value, tt.wantKey, tt.wantValue)
+			}
+		})
+	}
+}
+
 // Repeated values travel joined by newlines, so one holding a newline would become two paths.
 func TestRepeatableValueRefusesNewline(t *testing.T) {
 	spec := &v1.ArgSpec{Name: "path", Type: v1.ArgType_ARG_TYPE_PATH, Positional: true, Repeatable: true}

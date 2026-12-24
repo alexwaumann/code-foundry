@@ -1,7 +1,9 @@
 package main
 
 import (
+	"cmp"
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -93,17 +95,30 @@ func TestRestartWaitsForTheOldDaemon(t *testing.T) {
 	}
 }
 
-// fakeLocal is a daemon of the CLI's local verbs: pid answers, or none with 0.
+// fakeLocal is a daemon of the CLI's local verbs: pid answers, or none with 0. hung is one that
+// holds the lock and does not answer; a start then gets startPID (the hung one, should it answer
+// after all) or startErr.
 type fakeLocal struct {
-	pid     int
-	started bool
-	marked  bool
+	pid      int
+	hung     int
+	startPID int
+	startErr error
+	started  bool
+	marked   bool
 }
 
-func (f *fakeLocal) Runs(context.Context) int { return f.pid }
+func (f *fakeLocal) Runs(context.Context) (int, error) {
+	if f.hung != 0 {
+		return 0, &client.HungError{PID: f.hung, Lock: "/home/daemon.lock"}
+	}
+	return f.pid, nil
+}
 
 func (f *fakeLocal) Start(context.Context) (int, error) {
-	f.pid, f.started = 9, true
+	if f.startErr != nil {
+		return 0, f.startErr
+	}
+	f.pid, f.started = cmp.Or(f.startPID, 9), true
 	return f.pid, nil
 }
 
@@ -137,6 +152,49 @@ func TestDaemonStartAndStopWithoutADaemon(t *testing.T) {
 			}
 			if stdout.String() != tt.stdout || f.started != tt.started || f.marked != tt.mark {
 				t.Errorf("stdout %q, started %t, marked %t; want %q, %t, %t", stdout.String(), f.started, f.marked, tt.stdout, tt.started, tt.mark)
+			}
+		})
+	}
+}
+
+// A daemon that holds the lock and does not answer (stopped, or a machine too busy for the probe)
+// is not none: daemon.stop says so and writes nothing, and daemon.start does not claim to have
+// started the one that was there.
+func TestDaemonStartAndStopWithAHungDaemon(t *testing.T) {
+	const hung = "a daemon (pid 77) holds /home/daemon.lock but does not answer"
+	for _, tt := range []struct {
+		name           string
+		args           []string
+		local          fakeLocal
+		code           int
+		stdout, stderr string
+	}{
+		{"stop", []string{"daemon", "stop", "--yes"}, fakeLocal{hung: 77}, 1, "", hung},
+		{"stop, json", []string{"daemon.stop", "--json"}, fakeLocal{hung: 77}, 1, `"code":"unavailable"`, hung},
+		{"start, and it answers after all", []string{"daemon", "start"}, fakeLocal{hung: 77, startPID: 77}, 0,
+			"the daemon runs already (pid 77); it did not answer at first\n", ""},
+		{"start, json", []string{"daemon.start", "--json"}, fakeLocal{hung: 77, startPID: 77}, 0, `{"pid":77,"started":false}` + "\n", ""},
+		{"start once it let go", []string{"daemon", "start"}, fakeLocal{hung: 77, startPID: 78}, 0, "started the daemon (pid 78)\n", ""},
+		{"start, and it stays hung", []string{"daemon", "start"},
+			fakeLocal{hung: 77, startErr: errors.New("daemon cannot start: a daemon (pid 77, from /home/daemon.lock) holds the lock but does not answer")}, 1,
+			"", "daemon cannot start"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			var stdout, stderr strings.Builder
+			f := tt.local
+			cl := &cli{stdout: &stdout, stderr: &stderr, local: &f,
+				connect: func(context.Context) (*client.Client, error) { t.Fatal("asked the daemon"); return nil, nil }}
+			if code := cl.run(t.Context(), tt.args); code != tt.code {
+				t.Fatalf("exit %d, want %d; stderr %q", code, tt.code, stderr.String())
+			}
+			if f.marked {
+				t.Error("wrote daemon.stopped beside a daemon that runs")
+			}
+			if tt.code == 0 && stdout.String() != tt.stdout || tt.code != 0 && !strings.Contains(stdout.String(), tt.stdout) {
+				t.Errorf("stdout %q, want %q", stdout.String(), tt.stdout)
+			}
+			if !strings.Contains(stderr.String(), tt.stderr) {
+				t.Errorf("stderr %q, want it to say %q", stderr.String(), tt.stderr)
 			}
 		})
 	}

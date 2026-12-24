@@ -75,12 +75,12 @@ func runCLI(c *client.Client, args ...string) run {
 // daemon of a home of the machine.
 type testLocal struct{ c *client.Client }
 
-func (l testLocal) Runs(ctx context.Context) int {
+func (l testLocal) Runs(ctx context.Context) (int, error) {
 	ping, err := l.c.Ping(ctx)
 	if err != nil {
-		return 0
+		return 0, err
 	}
-	return int(ping.GetPid())
+	return int(ping.GetPid()), nil
 }
 
 func (testLocal) Start(context.Context) (int, error) {
