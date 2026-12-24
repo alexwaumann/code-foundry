@@ -1559,9 +1559,11 @@ function itemCommands(world: World): CommandEntry[] {
     });
   const page = (name: string) =>
     verb(name, {
-      when: hasThread,
+      // --browser needs no thread, so the CLI outside one may ask.
+      when: (c) => hasThread(c) || !c?.activeView,
       run: (ctx, a) => {
         const id = a.thread ?? "";
+        if (a.browser === "true") return pageInBrowser(world, ctx, a, id);
         if (!id) invalid(NEEDS_THREAD);
         let base = "";
         const res = showTab(world, ctx, a, id, "file", (t) => {
@@ -1628,6 +1630,19 @@ function itemCommands(world: World): CommandEntry[] {
       },
     });
   return [file("view.open.file"), diff("view.open.diff"), pr("view.open.pr"), page("page.open"), gallery("view.open.gallery")];
+}
+
+/** page.open --browser: the page at its URL on the pages listener, which the mock opens in no browser. */
+function pageInBrowser(world: World, ctx: UiContext | undefined, a: Record<string, string>, thread: string) {
+  const path = a.path ?? "";
+  if (!/\.html?$/i.test(path)) throw new CommandError("invalid", `${path} is not an .html or .htm file`);
+  for (const other of ["title", "focus", "pane"]) {
+    if (givenArg(ctx, other)) throw new CommandError("invalid", `--${other} is for a tab: it does not go with --browser`);
+  }
+  if (!world.files) throw new ConnectError("no browser here", Code.Unimplemented);
+  const url = world.files.previewFile("", path, true).url ?? "";
+  if (thread) world.artifacts.attach(thread, callerIsUser(ctx) ? "user" : "open", { files: [path] });
+  return Promise.resolve({ message: `opened ${path} in the browser at ${url}`, resultJson: JSON.stringify({ windows: windowsOf(world), ...(thread && { threadId: thread }) }) });
 }
 
 /** settingsPageIDs: the schema's pages, with the window's own pages put after the one before them. */

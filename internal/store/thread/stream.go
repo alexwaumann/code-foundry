@@ -584,6 +584,7 @@ func (r *runner) onStreamEvent(ev claudestream.Event) {
 		// watched, never its folder; transcript.go).
 		r.pollTranscript()
 		r.putAwayAtTurnEnd(e) // putaway.go
+		r.m.turnEnded(r.id)   // attach.go: versions of what the turn changed
 	case *claudestream.CommandsChanged:
 		r.onSlashCommands(e.Commands, true)
 	case *claudestream.ConversationReset:

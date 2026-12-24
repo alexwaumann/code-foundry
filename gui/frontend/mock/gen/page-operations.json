@@ -18,6 +18,9 @@
     "action.runs": {
       "result": "ActionRunsResult"
     },
+    "artifact.delete": {
+      "result": "ArtifactDeleted"
+    },
     "artifact.edit": {
       "result": "Artifact"
     },
@@ -26,6 +29,9 @@
     },
     "artifact.open": {
       "result": "NavigationResult"
+    },
+    "artifact.save": {
+      "result": "Artifact"
     },
     "backdrop.list": {
       "result": "Backdrops"
@@ -725,6 +731,35 @@
           "name": "updatedAt",
           "type": "time",
           "optional": true
+        },
+        {
+          "name": "saved",
+          "type": "boolean"
+        },
+        {
+          "name": "current",
+          "type": "number",
+          "optional": true
+        },
+        {
+          "name": "versions",
+          "type": "ArtifactVersion[]"
+        }
+      ]
+    },
+    "ArtifactDeleted": {
+      "fields": [
+        {
+          "name": "deleted",
+          "type": "string[]"
+        },
+        {
+          "name": "left",
+          "type": "string[]"
+        },
+        {
+          "name": "versions",
+          "type": "number"
         }
       ]
     },
@@ -780,6 +815,28 @@
         {
           "name": "linkedAt",
           "type": "time",
+          "optional": true
+        }
+      ]
+    },
+    "ArtifactVersion": {
+      "fields": [
+        {
+          "name": "number",
+          "type": "number"
+        },
+        {
+          "name": "createdAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "size",
+          "type": "number"
+        },
+        {
+          "name": "threadId",
+          "type": "string",
           "optional": true
         }
       ]

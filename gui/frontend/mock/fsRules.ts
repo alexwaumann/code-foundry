@@ -16,7 +16,9 @@ export const TEMP_ROOTS = ["/tmp", "/private/tmp"];
 /** The config home (paths.Paths.Home) and the trees in it a grant may read or a write reach. */
 export const CONFIG_HOME = `${HOME}/.code-foundry`;
 const CHECKOUTS = [`${CONFIG_HOME}/worktrees`, `${CONFIG_HOME}/projects`];
-const READABLE = [...CHECKOUTS, `${CONFIG_HOME}/pages`];
+/** paths.ArtifactVersions: the versions kept of artifacts, which nothing writes. */
+export const VERSIONS_ROOT = `${CONFIG_HOME}/artifact-versions`;
+const READABLE = [...CHECKOUTS, `${CONFIG_HOME}/pages`, VERSIONS_ROOT];
 
 /** preview.credentialPaths: no grant serves them, whatever its scope. */
 const CREDENTIALS = [".ssh", ".gnupg", ".aws", ".azure", ".kube", ".docker", ".config", ".claude", ".claude.json", ".netrc", ".git-credentials", ".npmrc", ".pypirc", "Library"].map((c) => `${HOME}/${c}`);

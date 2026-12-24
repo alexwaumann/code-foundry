@@ -74,12 +74,20 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     },
     argsLimit: 8192,
   }],
+  ["artifact.delete", {
+    kind: "action", watch: false, needs: "", args: {
+      artifact: { type: "string", required: true },
+    },
+    argsLimit: 8192,
+    changes: ["artifact.list"],
+  }],
   ["artifact.edit", {
     kind: "action", watch: false, needs: "", args: {
       artifact: { type: "string", required: true },
       title: { type: "string", required: false },
       description: { type: "string", required: false },
       icon: { type: "string", required: false },
+      version: { type: "number", required: false },
     },
     argsLimit: 8192,
     changes: ["artifact.list"],
@@ -89,6 +97,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       artifact: { type: "string", required: false },
       thread: { type: "string", required: false },
       project: { type: "string", required: false },
+      saved: { type: "boolean", required: false },
       limit: { type: "number", required: false },
       after: { type: "string", required: false },
     },
@@ -97,6 +106,16 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
   ["artifact.open", {
     kind: "navigation", watch: false, needs: "", args: {
       artifact: { type: "string", required: true },
+      version: { type: "number", required: false },
+    },
+    argsLimit: 8192,
+    changes: ["artifact.list"],
+  }],
+  ["artifact.save", {
+    kind: "action", watch: false, needs: "", args: {
+      artifact: { type: "string", required: false },
+      path: { type: "string", required: false },
+      saved: { type: "boolean", required: false },
     },
     argsLimit: 8192,
     changes: ["artifact.list"],

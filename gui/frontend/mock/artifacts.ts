@@ -2,14 +2,15 @@
  * The artifacts (internal/store/artifact): a record of each page, document or set of images that a
  * thread attached or somebody opened as a page, found by its id or by the path of its file, with the
  * threads that link it. A link goes up to the threads above, and one that was taken off comes back
- * only by an edit, the user or by hand.
+ * only by an edit, the user or by hand. A saved one keeps versions (versions.go, restore.go): here
+ * the text of each file, written where Store.KeptFile names it when a tab opens one.
  */
 import { randomBytes } from "node:crypto";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { CommandError } from "./errors";
 import { detectMime } from "./files";
 import { HOME } from "./filesystem";
-import { cleanAbs, guarded } from "./fsRules";
+import { cleanAbs, guarded, VERSIONS_ROOT, within } from "./fsRules";
 import { goQuote } from "./invoke";
 import { Hub } from "./hub";
 import { PAGES_ROOT } from "./pages";
@@ -26,6 +27,18 @@ interface Link {
   off?: boolean;
 }
 
+/** A version: its number, when, its size, the thread whose turn made it, and each file's text (null: it was not there). */
+export interface MockVersion {
+  number: number;
+  createdAt: Date;
+  size: number;
+  threadId: string;
+  texts: (string | null)[];
+}
+
+/** artifact.MaxVersions. */
+export const MAX_VERSIONS = 10;
+
 export interface MockArtifact {
   id: string;
   kind: ArtifactKind;
@@ -39,6 +52,11 @@ export interface MockArtifact {
   projectIds: string[];
   createdAt: Date;
   updatedAt: Date;
+  /** In the library; the current version, 0 for none; the versions kept; the last number given. */
+  saved?: boolean;
+  current?: number;
+  versions?: MockVersion[];
+  lastVersion?: number;
 }
 
 /** What the artifacts need of the rest of the world. */
@@ -49,6 +67,10 @@ export interface ArtifactWorld {
   kindAt: (path: string) => "file" | "dir" | undefined;
   textOf: (path: string) => string | null;
   filesUnder: (dir: string) => string[];
+  write: (path: string, text: string) => void;
+  remove: (path: string) => void;
+  /** The thread is in a turn, or waits on the user. */
+  inTurn: (id: string) => boolean;
 }
 
 export interface Attachment {
@@ -91,7 +113,7 @@ function oneLine(text: string): string {
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', "#39": "'", nbsp: " " };
 
 export const titleOf = (a: MockArtifact): string => a.givenTitle || a.fileTitle;
-const listed = (a: MockArtifact): boolean => a.links.some((l) => !l.off);
+const listed = (a: MockArtifact): boolean => !!a.saved || a.links.some((l) => !l.off);
 export const linkedBy = (a: MockArtifact, thread: string): boolean => a.links.some((l) => l.threadId === thread && !l.off);
 
 /** An artifact as every read and command gives it (publicrecord.Artifact). */
@@ -100,8 +122,18 @@ export function artifactRecord(a: MockArtifact) {
     id: a.id, kind: a.kind, title: titleOf(a), ...(a.description && { description: a.description }), ...(a.icon && { icon: a.icon }), files: a.files,
     threads: a.links.filter((l) => !l.off).map(({ threadId, source, viaThreadId, linkedAt }) => ({ threadId, source, ...(viaThreadId && { viaThreadId }), linkedAt: linkedAt.toISOString() })),
     projectIds: a.projectIds, createdAt: a.createdAt.toISOString(), updatedAt: a.updatedAt.toISOString(),
+    saved: !!a.saved, ...(a.current ? { current: a.current } : {}),
+    versions: (a.versions ?? []).map((v) => ({ number: v.number, createdAt: v.createdAt.toISOString(), size: v.size, ...(v.threadId && { threadId: v.threadId }) })),
   };
 }
+
+/** What Restore did: the versions it kept of what the files held, the files the version has not, the threads in a turn. */
+export interface Restored { kept: number[]; left: string[]; working: string[] }
+
+/** What deleting one deletes and leaves (artifact.Deleting). */
+export interface Deleting { files: string[]; left: string[]; versions: number }
+
+const sameTexts = (a: (string | null)[], b: (string | null)[]) => a.length === b.length && a.every((t, i) => t === b[i]);
 
 export class MockArtifacts {
   private records = new Map<string, MockArtifact>();
@@ -196,7 +228,7 @@ export class MockArtifacts {
     for (const a of changed) {
       const threads = a.links.filter((l) => !l.off).flatMap((l) => this.world.thread(l.threadId) ?? []);
       if (threads.length > 0) a.projectIds = [...new Set(threads.flatMap((t) => t.projectIds))].sort();
-      if (a.links.length > 0) this.records.set(a.id, a);
+      if (a.links.length > 0 || a.saved) this.records.set(a.id, a);
       else this.records.delete(a.id);
     }
     this.changes.publish(changed.map((a) => a.id));
@@ -301,6 +333,111 @@ export class MockArtifacts {
       if (inside.some((a) => a.links.some((l) => !threads.includes(l.threadId)))) return [];
       return this.world.filesUnder(dir.slice(0, -1)).filter((p) => /\.(html?|md|markdown)$/i.test(p) || inside.some((a) => a.files.includes(p)));
     });
+  }
+
+  /** The record of the file, made without a thread if it is none (Store.Adopt). */
+  adopt(path: string): MockArtifact {
+    const found = this.find(path)[0];
+    if (found) return found;
+    const kind = kindOf([path]), files = this.onDisk(kind, [path]), now = this.now();
+    const a: MockArtifact = { id: `a-${randomBytes(6).toString("hex")}`, kind, givenTitle: "", fileTitle: this.fileTitle(kind, files), description: "", icon: "", files, links: [], projectIds: [], createdAt: now, updatedAt: now };
+    this.records.set(a.id, a);
+    return a;
+  }
+
+  /** The files as they are now, a version if they differ from every kept one (keepNow): its number, or 0. */
+  private keepNow(a: MockArtifact, by: string, current: boolean): MockArtifact {
+    const texts = a.files.map((f) => this.world.textOf(f));
+    if (texts.every((t) => t === null)) return a;
+    const versions = [...(a.versions ?? [])];
+    if (current && versions.some((v) => v.number === a.current && sameTexts(v.texts, texts))) return a;
+    const number = (a.lastVersion ?? 0) + 1;
+    versions.push({ number, createdAt: this.now(), size: texts.reduce((n, t) => n + new TextEncoder().encode(t ?? "").length, 0), threadId: by, texts });
+    const next = { ...a, versions, lastVersion: number, current: current ? number : a.current ?? 0 };
+    // The last ten, and always the current one.
+    next.versions = versions.filter((v, i) => i >= versions.length - MAX_VERSIONS || v.number === next.current);
+    return next;
+  }
+
+  /** Store.Save. */
+  saveArtifact(id: string, saved: boolean): MockArtifact {
+    const a = this.get(id);
+    if (!saved) {
+      if (!a.saved) return a;
+      const next = { ...a, saved: false, updatedAt: this.now() };
+      this.save(next);
+      return next;
+    }
+    const maker = [...a.links].filter((l) => l.source === "attach" || l.source === "edit").sort((x, y) => x.linkedAt.getTime() - y.linkedAt.getTime()).pop()?.threadId ?? "";
+    const next = { ...this.keepNow(a, maker, true), saved: true };
+    if (!a.saved) next.updatedAt = this.now();
+    this.save(next);
+    return next;
+  }
+
+  /** Where file i of version n is kept (Store.KeptFile), written there for a tab to read. */
+  keptFile(id: string, n: number, i: number): string {
+    const a = this.get(id), v = a.versions?.find((x) => x.number === n);
+    if (!v) throw notFound(`artifact ${id} has no version ${String(n)}${this.versionsHint(a)}`);
+    const text = v.texts[i];
+    if (text === undefined || text === null) throw notFound(`version ${String(n)} of artifact ${id} has no file ${String(i)}`);
+    const file = a.files[i] ?? "", path = `${VERSIONS_ROOT}/${id}/${String(n)}/${String(i)}/${file.slice(file.lastIndexOf("/") + 1)}`;
+    if (this.world.textOf(path) !== text) this.world.write(path, text);
+    return path;
+  }
+
+  private versionsHint(a: MockArtifact): string {
+    const n = (a.versions ?? []).map((v) => String(v.number));
+    if (n.length === 0) return ": it has none, since it was never saved";
+    return ` (it has ${n.length === 1 ? n[0] ?? "" : `${n.slice(0, -1).join(", ")} and ${n[n.length - 1] ?? ""}`})`;
+  }
+
+  /** Store.Restore: what the files hold, if it is no version, is kept first. */
+  restore(id: string, n: number): Restored {
+    let a = this.get(id);
+    const v = a.versions?.find((x) => x.number === n);
+    if (!v) throw notFound(`artifact ${id} has no version ${String(n)}${this.versionsHint(a)}`);
+    if (v.texts.length !== a.files.length) throw invalid(`version ${String(n)} of artifact ${id} has ${String(v.texts.length)} files, and it has ${String(a.files.length)} now`);
+    const present = a.files.map((f) => this.world.textOf(f)), kept: number[] = [];
+    const known = present.every((t) => t === null) || (a.versions ?? []).some((x) => sameTexts(x.texts, present));
+    if (!known) {
+      a = this.keepNow(a, this.otherEditor(a), false);
+      kept.push(a.lastVersion ?? 0);
+    }
+    const left: string[] = [];
+    v.texts.forEach((text, i) => {
+      const f = a.files[i] ?? "";
+      if (text === null) left.push(f);
+      else if (this.world.textOf(f) !== text) this.world.write(f, text);
+    });
+    const next = { ...a, current: n, fileTitle: this.fileTitle(a.kind, a.files), updatedAt: this.now() };
+    this.save(next);
+    return { kept, left, working: next.links.filter((l) => !l.off && this.world.inTurn(l.threadId)).map((l) => l.threadId) };
+  }
+
+  /** The thread in a turn that links it, which made the change, or "". */
+  private otherEditor(a: MockArtifact): string {
+    return a.links.find((l) => !l.off && this.world.inTurn(l.threadId))?.threadId ?? "";
+  }
+
+  /** What Delete would delete: its files in the artifacts folder that no other one has, and what stays. */
+  deleting(id: string): Deleting {
+    const a = this.get(id), others = [...this.records.values()].filter((o) => o.id !== id), out: Deleting = { files: [], left: [], versions: a.versions?.length ?? 0 };
+    for (const f of a.files) {
+      if (within(PAGES_ROOT, f) && !others.some((o) => o.files.includes(f))) out.files.push(f);
+      else out.left.push(f);
+    }
+    return out;
+  }
+
+  /** Store.Delete, whichever threads link it. */
+  deleteArtifact(id: string): Deleting {
+    const d = this.deleting(id);
+    this.records.delete(id);
+    for (const f of d.files) this.world.remove(f);
+    this.world.remove(`${VERSIONS_ROOT}/${id}`);
+    this.changes.publish([id]);
+    return d;
   }
 
   threadRemoved(thread: string): void {

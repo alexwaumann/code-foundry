@@ -135,6 +135,20 @@
         }
       }
     },
+    "artifact.delete": {
+      "confirm": "Delete artifact {artifact}?",
+      "confirmLabel": "Delete",
+      "noKeybinding": true,
+      "computed": [
+        "confirm"
+      ],
+      "args": {
+        "artifact": {
+          "required": true,
+          "id": "artifact"
+        }
+      }
+    },
     "artifact.edit": {
       "noKeybinding": true,
       "args": {
@@ -167,6 +181,20 @@
         },
         "pane": {
           "id": "pane"
+        }
+      }
+    },
+    "artifact.save": {
+      "confirm": "Take artifact {artifact} out of the library? No thread links it, so it is deleted.",
+      "confirmLabel": "Delete",
+      "noKeybinding": true,
+      "computed": [
+        "confirm",
+        "confirmIf"
+      ],
+      "args": {
+        "artifact": {
+          "id": "artifact"
         }
       }
     },
@@ -860,6 +888,28 @@
         "thread": {
           "context": "thread",
           "id": "thread"
+        }
+      }
+    },
+    "page.export": {
+      "confirm": "Replace {to}?",
+      "confirmLabel": "Replace",
+      "bindConfirm": "replaces",
+      "noKeybinding": true,
+      "computed": [
+        "confirm",
+        "confirmBind",
+        "confirmIf"
+      ],
+      "args": {
+        "path": {
+          "required": true
+        },
+        "replaces": {
+          "internal": "question"
+        },
+        "to": {
+          "required": true
         }
       }
     },

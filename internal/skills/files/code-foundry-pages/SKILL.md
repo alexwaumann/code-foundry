@@ -14,7 +14,7 @@ home. Read nothing else in the app's home but another thread's artifact that you
 
 **Read first**, whole: `reference/components.md` (`@cf/ui`) and `reference/react.md`. Grep the
 rest: `storage-and-apis.md` (threads' statuses, storage, `cf.fetch`),
-`verbs.md`, `errors-and-limits.md`, `examples.md` (whole pages, plain HTML too), `welcome.md`
+`verbs.md`, `errors-and-limits.md`, `examples.md` (whole pages), `welcome.md`
 (first run), `earlier-pages.md` (old pages).
 
 ## Page, wake, plugin or reply
@@ -29,7 +29,7 @@ code-foundry-plugin skill). One answer: a reply.
 1. Find the actions and verbs (`reference/verbs.md`, `daemon.capabilities --group commands`)
    and their args (`code-foundry help <verb>`); a setting's range: the code-foundry-help skill's
    `reference/settings.md`.
-2. Names: a call's `data` is the same JSON as that verb's `--json` (run it in Bash): short words (`idle`), what is not set left out. A read's fields:
+2. Names: a call's `data` is the same JSON as that verb's `--json`: short words (`idle`), what is not set left out. A read's fields:
    `code-foundry data list <resource> --paths`.
 3. One file, no build step: React (below, not a CDN), or plain DOM if tiny (`reference/examples.md`).
 4. Paint only with `@cf/ui`, `/cf/v1/ui.css`'s classes or `/cf/v1/theme.css`'s `--cf-<name>` variables:
@@ -120,7 +120,8 @@ field, then `cf.storage`.
 Run `code-foundry artifact.attach <path> --title "<name>" --icon dashboard --description "<purpose>"`
 once per file, and fix its warnings. Its card opens the latest file. It is an artifact now, and is
 linked to every thread that attaches, edits or opens it (`artifact.list`). To change one that another
-thread made, edit its file in place: a copy would be a second artifact.
+thread made, edit its file in place: a copy would be a second artifact. One file to send:
+`page.export`.
 
 Then `code-foundry page.check <path> --shot "$CODE_FOUNDRY_PAGES/shot.png"` after each edit until
 clean; look at the shot. Reply in 2-3 sentences: what it shows, what each

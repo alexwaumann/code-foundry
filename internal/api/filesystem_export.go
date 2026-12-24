@@ -30,7 +30,7 @@ func (h *Filesystem) ExportTarget(_ context.Context, dir, rel string) (command.E
 // ExportFile writes file.export's file with the File tab's writer, inside dir. A page that
 // exports one may show the checkout too, so it returns once that has the file.
 func (h *Filesystem) ExportFile(ctx context.Context, w command.ExportWrite) (command.ExportTarget, bool, error) {
-	req := fsx.WriteRequest{BaseDir: w.Dir, Path: w.Rel, Contents: w.Contents, Within: w.Dir, Force: w.Force}
+	req := fsx.WriteRequest{BaseDir: w.Dir, Path: w.Rel, Contents: w.Contents, Within: w.Dir, Force: w.Force, Max: w.Max}
 	switch {
 	case w.Replace != nil:
 		req.Size, req.ModifiedAt = w.Replace.Size, w.Replace.ModifiedAt

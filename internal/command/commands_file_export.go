@@ -27,13 +27,15 @@ type ExportTarget struct {
 	Size, ModifiedAt int64
 }
 
-// ExportWrite is one file.export write: Rel inside Dir. Replace is the file the user agreed
-// to replace (nil: make a new file only); Force replaces whatever is there.
+// ExportWrite is one file.export or page.export write: Rel inside Dir. Replace is the file the
+// user agreed to replace (nil: make a new file only); Force replaces whatever is there. Max, when
+// set, is the most Contents may be in place of what the File tab writes.
 type ExportWrite struct {
 	Dir, Rel string
 	Contents []byte
 	Replace  *ExportTarget
 	Force    bool
+	Max      int
 }
 
 // FileExporter writes inside a checkout with the File tab's writer (Filesystem.ExportTarget
@@ -282,7 +284,7 @@ func parseExportStamp(s string) (size, modified int64, ok bool) {
 	return size, modified, found && err1 == nil && err2 == nil
 }
 
-// exportSize is a byte count for people: "812 bytes", "12.4 KiB".
+// byteSize is a byte count for people: "812 bytes", "12.4 KiB", "11.4 MiB".
 func byteSize(n int) string {
 	if n < 1024 {
 		if n == 1 {
@@ -290,5 +292,12 @@ func byteSize(n int) string {
 		}
 		return strconv.Itoa(n) + " bytes"
 	}
-	return strconv.FormatFloat(float64(n)/1024, 'f', 1, 64) + " KiB"
+	f, unit := float64(n)/1024, "KiB"
+	for _, u := range []string{"MiB", "GiB"} {
+		if f < 1024 {
+			break
+		}
+		f, unit = f/1024, u
+	}
+	return strconv.FormatFloat(f, 'f', 1, 64) + " " + unit
 }

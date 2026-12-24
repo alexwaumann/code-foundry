@@ -86,6 +86,10 @@ type ViewDeps struct {
 	// TakesSelfContained says whether the page at an absolute path may be a self-contained one: one
 	// from before new ones were refused. An error is a path that is no page. Nil: every page may.
 	TakesSelfContained func(ctx context.Context, path string) (bool, error)
+	// PageInBrowser opens the page at an absolute path in the user's browser, on the page's own
+	// origin on the pages listener (as FilesystemService.PreviewFile grants it), and says the
+	// URL. Nil: page.open --browser fails with Unimplemented.
+	PageInBrowser func(ctx context.Context, path string) (url string, err error)
 	// PagesRoot is the directory the threads' pages directories are in (paths.Pages):
 	// page.open takes a page there even when it is outside home (a CODE_FOUNDRY_HOME
 	// beside the user's, as the page store does). Empty: home only.

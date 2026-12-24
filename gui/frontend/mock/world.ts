@@ -939,6 +939,9 @@ export class World {
     kindAt: (path) => this.files?.kindAt(path),
     textOf: (path) => this.files?.textOf(path) ?? null,
     filesUnder: (dir) => this.files?.filesUnder(dir) ?? [],
+    write: (path, text) => this.files?.write(path, text),
+    remove: (path) => this.files?.removeTree(path),
+    inTurn: (id) => this.threads.get(id)?.status === ThreadStatus.BUSY,
   });
   /** The shot broker (internal/shot): UiService.WatchShots' capturer draws plugin surface shots and page checks. */
   readonly shots = new MockShots();

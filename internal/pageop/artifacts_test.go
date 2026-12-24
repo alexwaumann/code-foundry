@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -25,6 +26,15 @@ import (
 // is followed read again.
 func TestArtifactList(t *testing.T) {
 	dir, db := t.TempDir(), dbtest.Open(t)
+	versions := filepath.Join(t.TempDir(), "versions")
+	t.Cleanup(func() { // kept versions are read-only
+		_ = filepath.WalkDir(versions, func(p string, d fs.DirEntry, err error) error {
+			if err == nil && d.IsDir() {
+				_ = os.Chmod(p, 0o700)
+			}
+			return nil
+		})
+	})
 	synctest.Test(t, func(t *testing.T) {
 		d := deps()
 		threads := threadtest.New(d.Bus)
@@ -35,7 +45,7 @@ func TestArtifactList(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		store, err := artifact.New(t.Context(), artifact.Options{DB: db, Bus: d.Bus, Thread: func(id string) (artifact.Thread, bool) {
+		store, err := artifact.New(t.Context(), artifact.Options{DB: db, Bus: d.Bus, Versions: versions, Thread: func(id string) (artifact.Thread, bool) {
 			th, ok := threads.Snapshot().Thread(id)
 			return artifact.Thread{CreatedBy: th.CreatedBy, ProjectIDs: th.Projects()}, ok
 		}})
@@ -59,7 +69,7 @@ func TestArtifactList(t *testing.T) {
 			return a
 		}
 		one := attach("s-1", "one.html")
-		attach("s-2", "two.md")
+		two := attach("s-2", "two.md")
 		both := attach("s-1", "both.html")
 		attach("s-2", "both.html")
 		off := attach("s-3", "off.html")
@@ -112,6 +122,23 @@ func TestArtifactList(t *testing.T) {
 
 		if res := m.ReadData(t.Context(), plugin.DataCall{Resource: "artifact.list", Args: `{"limit":201}`}); !errors.Is(res.Err, plugin.ErrInvalidArgument) {
 			t.Errorf("more than the limit: %v", res.Err)
+		}
+
+		// The library, and one with its versions.
+		if _, err := store.Save(t.Context(), two.ID, true); err != nil {
+			t.Fatal(err)
+		}
+		for args, want := range map[string]string{`{"saved":true}`: "two.md", `{"saved":false}`: "both.html one.html"} {
+			if got, _ := names(args); got != want {
+				t.Errorf("artifact.list %s = %q, want %q", args, got, want)
+			}
+		}
+		if _, res := names(fmt.Sprintf(`{"artifact":%q}`, two.ID)); len(res.Items) != 1 || !res.Items[0].Saved || res.Items[0].Current != 1 ||
+			len(res.Items[0].Versions) != 1 || res.Items[0].Versions[0].ThreadID != "s-2" {
+			t.Errorf("the saved one = %+v", res.Items)
+		}
+		if _, res := names(`{"saved":false}`); res.Items[0].Versions == nil || len(res.Items[0].Versions) != 0 {
+			t.Errorf("one never saved has versions %#v, want []", res.Items[0].Versions)
 		}
 
 		f := follow(t, d, map[string]string{"artifact.list": `{"project":"p1"}`})

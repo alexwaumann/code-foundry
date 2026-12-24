@@ -9,6 +9,9 @@ import (
 	"fmt"
 	"log/slog"
 	"maps"
+	"os"
+	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -31,6 +34,8 @@ type Options struct {
 	DB *sql.DB
 	// Root is the artifacts folder, with a folder for each thread (folders.go).
 	Root string
+	// Versions is the folder where versions are kept (versions.go), where no thread may write.
+	Versions string
 	// Files says which files may be read; nil: all of them.
 	Files *fsx.Reader
 	// CheckPage is an error for a path that is no page (page.Store.Resolve).
@@ -49,6 +54,10 @@ type Thread struct {
 	// CreatedBy is the thread that created it, "" for none.
 	CreatedBy  string
 	ProjectIDs []string
+	// InTurn: Claude is working on a message of it, or waits on the user in the middle of that.
+	InTurn bool
+	// TurnStartedAt is when its latest turn began.
+	TurnStartedAt time.Time
 }
 
 // Store keeps the records. Safe for concurrent use. What its Options call must not call it back.
@@ -58,6 +67,20 @@ type Store struct {
 	mu   sync.Mutex
 	recs map[string]*Artifact // the values are shared with snapshots: replaced, never changed
 	snap atomic.Pointer[Snapshot]
+	// vmu is held while the files of an artifact are copied, compared or set back, one artifact
+	// at a time: it is taken before mu, never after.
+	vmu sync.Mutex
+	// seen is, for each artifact, its files at the last look (versions.go). Guarded by vmu.
+	seen map[string]seen
+	// edits are, for each artifact, the threads whose Claude wrote one of its files with an edit
+	// tool since their turn began (TurnEnded). Guarded by emu.
+	emu   sync.Mutex
+	edits map[string]map[string]bool
+	// stopAt, set by tests, is asked at the steps of Restore whether to stop there (restore.go).
+	stopAt func(step string) bool
+	// failAt, set by tests, gives the error that a step of Restore for one file fails with, as a
+	// disk would: "swap 0", "swap back 1".
+	failAt func(step string) error
 }
 
 // New loads the records. Those that went with their last thread while nobody looked are
@@ -78,11 +101,22 @@ func New(ctx context.Context, o Options) (*Store, error) {
 	if o.Thread == nil {
 		o.Thread = func(string) (Thread, bool) { return Thread{}, true }
 	}
+	if o.Versions != "" {
+		// Its files are opened with no link on the way (disk_darwin.go), so it is named without one.
+		if err := os.MkdirAll(o.Versions, 0o700); err != nil {
+			return nil, fmt.Errorf("artifact: versions folder: %w", err)
+		}
+		real, err := filepath.EvalSymlinks(o.Versions)
+		if err != nil {
+			return nil, fmt.Errorf("artifact: versions folder: %w", err)
+		}
+		o.Versions = fsx.OnDiskPath(real)
+	}
 	recs, err := load(ctx, o.DB)
 	if err != nil {
 		return nil, err
 	}
-	s := &Store{o: o, recs: recs}
+	s := &Store{o: o, recs: recs, seen: map[string]seen{}, edits: map[string]map[string]bool{}}
 	s.snap.Store(newSnapshot(recs))
 	if err := s.change(ctx, func(d *draft) error {
 		for id, a := range recs {
@@ -95,6 +129,9 @@ func New(ctx context.Context, o Options) (*Store, error) {
 		return nil, err
 	}
 	s.removeFolders()
+	s.recoverSwaps(ctx)
+	s.sweepVersions()
+	s.CheckFiles(ctx)
 	return s, nil
 }
 
@@ -144,9 +181,10 @@ func (d *draft) drop(id string) {
 	d.dirty[id] = true
 }
 
-// release removes the record id if nothing keeps it: no thread has a link to it.
+// release removes the record id if nothing keeps it: it is not saved, and no thread has a link
+// to it.
 func (d *draft) release(id string) {
-	if a := d.recs[id]; a != nil && len(a.Links) == 0 {
+	if a := d.recs[id]; a != nil && len(a.Links) == 0 && !a.Saved {
 		d.drop(id)
 	}
 }
@@ -173,9 +211,24 @@ func (s *Store) change(ctx context.Context, f func(d *draft) error) error {
 	if err := write(context.WithoutCancel(ctx), s.o.DB, d.recs, ids); err != nil {
 		return err
 	}
+	before := s.recs
 	s.recs = d.recs
 	snap := newSnapshot(d.recs)
 	bus.Commit(s.o.Bus, func() { s.snap.Store(snap) }, bus.Of(Changed{IDs: ids}))
+	for _, id := range ids {
+		if d.recs[id] != nil {
+			continue
+		}
+		// Its versions and its folder go with it. Nothing else knows them.
+		if s.o.Versions != "" {
+			if err := removeTree(s.keepDir(id)); err != nil {
+				s.o.Log.Warn("remove the versions of an artifact that is gone", "artifact", id, "err", err)
+			}
+		}
+		if a := before[id]; a != nil {
+			s.removeOwnFolder(a, d.recs)
+		}
+	}
 	return nil
 }
 
@@ -374,6 +427,9 @@ func (s *Store) Edited(threadID, path string) {
 	for _, a := range found {
 		titles[a.ID] = titleOf(a.Kind, a.Files)
 	}
+	for id := range titles {
+		s.noteEdit(id, threadID)
+	}
 	err := s.change(context.Background(), func(d *draft) error {
 		if _, ok := s.o.Thread(threadID); !ok {
 			return nil
@@ -390,6 +446,9 @@ func (s *Store) Edited(threadID, path string) {
 		s.o.Log.Warn("note a thread's edit of an artifact", "thread", threadID, "path", path, "err", err)
 	}
 }
+
+// idName is an artifact's id, as newID makes it.
+var idName = regexp.MustCompile(`^a-[0-9a-f]{12}$`)
 
 // newID is a new artifact's id: "a-" and 12 hex digits.
 func newID() string {

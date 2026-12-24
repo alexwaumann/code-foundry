@@ -8,15 +8,15 @@ import (
 	"time"
 )
 
-// Persistence of the tables of migration 0076.
+// Persistence of the tables of migrations 0076 and 0078.
 
 func load(ctx context.Context, db *sql.DB) (map[string]*Artifact, error) {
 	recs := map[string]*Artifact{}
-	err := query(ctx, db, `SELECT id, kind, title, file_title, description, icon, project_ids, created_at, updated_at FROM artifacts`, func(rows *sql.Rows) error {
+	err := query(ctx, db, `SELECT id, kind, title, file_title, description, icon, project_ids, created_at, updated_at, saved, current_version, last_version FROM artifacts`, func(rows *sql.Rows) error {
 		a := &Artifact{}
 		var projects string
 		var created, updated int64
-		if err := rows.Scan(&a.ID, &a.Kind, &a.GivenTitle, &a.FileTitle, &a.Description, &a.Icon, &projects, &created, &updated); err != nil {
+		if err := rows.Scan(&a.ID, &a.Kind, &a.GivenTitle, &a.FileTitle, &a.Description, &a.Icon, &projects, &created, &updated, &a.Saved, &a.Current, &a.lastVersion); err != nil {
 			return err
 		}
 		if err := json.Unmarshal([]byte(projects), &a.ProjectIDs); err != nil {
@@ -52,6 +52,25 @@ func load(ctx context.Context, db *sql.DB) (map[string]*Artifact, error) {
 		l.LinkedAt = time.UnixMilli(at)
 		if a := recs[id]; a != nil {
 			a.Links = append(a.Links, l)
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	err = query(ctx, db, `SELECT artifact_id, number, created_at, size, thread_id, files FROM artifact_versions ORDER BY artifact_id, number`, func(rows *sql.Rows) error {
+		var id, files string
+		var v Version
+		var at int64
+		if err := rows.Scan(&id, &v.Number, &at, &v.Size, &v.ThreadID, &files); err != nil {
+			return err
+		}
+		if err := json.Unmarshal([]byte(files), &v.Files); err != nil {
+			return fmt.Errorf("version %d of %s: %w", v.Number, id, err)
+		}
+		v.CreatedAt = time.UnixMilli(at)
+		if a := recs[id]; a != nil {
+			a.Versions = append(a.Versions, v)
 		}
 		return nil
 	})
@@ -106,11 +125,27 @@ func writeOne(ctx context.Context, tx *sql.Tx, id string, a *Artifact) error {
 	if err != nil {
 		return err
 	}
-	if err := exec(`INSERT INTO artifacts (id, kind, title, file_title, description, icon, project_ids, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+	if err := exec(`INSERT INTO artifacts (id, kind, title, file_title, description, icon, project_ids, created_at, updated_at, saved, current_version, last_version)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT (id) DO UPDATE SET title = excluded.title, file_title = excluded.file_title, description = excluded.description,
-			icon = excluded.icon, project_ids = excluded.project_ids, updated_at = excluded.updated_at`,
-		a.ID, a.Kind, a.GivenTitle, a.FileTitle, a.Description, a.Icon, string(projects), a.CreatedAt.UnixMilli(), a.UpdatedAt.UnixMilli()); err != nil {
+			icon = excluded.icon, project_ids = excluded.project_ids, updated_at = excluded.updated_at, saved = excluded.saved,
+			current_version = excluded.current_version, last_version = excluded.last_version`,
+		a.ID, a.Kind, a.GivenTitle, a.FileTitle, a.Description, a.Icon, string(projects), a.CreatedAt.UnixMilli(), a.UpdatedAt.UnixMilli(),
+		a.Saved, a.Current, a.lastVersion); err != nil {
 		return err
+	}
+	if err := exec(`DELETE FROM artifact_versions WHERE artifact_id = ?`, id); err != nil {
+		return err
+	}
+	for _, v := range a.Versions {
+		files, err := json.Marshal(v.Files)
+		if err != nil {
+			return err
+		}
+		if err := exec(`INSERT INTO artifact_versions (artifact_id, number, created_at, size, thread_id, files) VALUES (?, ?, ?, ?, ?, ?)`,
+			id, v.Number, v.CreatedAt.UnixMilli(), v.Size, v.ThreadID, string(files)); err != nil {
+			return err
+		}
 	}
 	if err := exec(`DELETE FROM artifact_files WHERE artifact_id = ?`, id); err != nil {
 		return err

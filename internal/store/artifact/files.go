@@ -70,6 +70,9 @@ func (s *Store) onDisk(kind Kind, paths []string) ([]string, error) {
 			return nil, fmt.Errorf("%w: no file at %s", ErrNotFound, p)
 		}
 		real = fsx.OnDiskPath(real)
+		if s.o.Versions != "" && fsx.Within(s.o.Versions, real) {
+			return nil, fmt.Errorf("%w: %s is a version that Code Foundry keeps, which nothing changes: artifact edit --version makes it current", ErrInvalidArgument, p)
+		}
 		if r := s.o.Files; r != nil {
 			if r.Refused(p) || r.Refused(real) {
 				return nil, fmt.Errorf("%w: %s is in a protected folder (Code Foundry's own data, credentials or ~/Library)", ErrGuarded, p)

@@ -113,9 +113,13 @@ func (f Floor) isTempRoot(d string) bool {
 // checkouts are a config home's trees of the user's own work, the ones a write may reach.
 func checkouts(h paths.Paths) []string { return []string{h.Worktrees(), h.Projects()} }
 
-// readable are a config home's trees that may be read: its checkouts and the pages
-// threads write to show (paths.Pages).
-func readable(h paths.Paths) []string { return append(checkouts(h), h.Pages()) }
+// readable are a config home's trees that may be read: its checkouts, the pages threads
+// write to show (paths.Pages), and the versions kept of artifacts (paths.ArtifactVersions),
+// which are copies of files that were readable where they were, so that an earlier version
+// opens as the file did.
+func readable(h paths.Paths) []string {
+	return append(checkouts(h), h.Pages(), h.ArtifactVersions())
+}
 
 // inHome reports whether p lies in the config home root outside its open trees.
 func inHome(root, p string, open func(paths.Paths) []string) bool {

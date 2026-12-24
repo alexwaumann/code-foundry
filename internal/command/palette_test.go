@@ -21,7 +21,7 @@ import (
 // keyboard; thread.budget is an Ember and agent knob, so it is out.
 var noPalette = []string{
 	"action.edit", "action.last", "action.list", "action.remove", "action.run", "action.runs", "action.stop",
-	"action.wait", "app.version", "artifact.attach", "artifact.edit", "artifact.list", "artifact.open", "composer.stage", "daemon.capabilities", "daemon.status", "daemon.version", "data.list", "data.read", "data.watch",
+	"action.wait", "app.version", "artifact.attach", "artifact.delete", "artifact.edit", "artifact.list", "artifact.open", "artifact.save", "composer.stage", "daemon.capabilities", "daemon.status", "daemon.version", "data.list", "data.read", "data.watch",
 	"dictation.hold", "dictation.start", "dictation.status", "dictation.stop", "dictation.vocabulary.edit",
 	"ember.board", "ember.disable", "ember.enable", "ember.archive.list", "ember.archive.read", "ember.reset.apply", "ember.reset.prepare",
 	"ember.followup.act", "ember.followup.decide", "ember.followup.list", "ember.followup.propose",
@@ -30,7 +30,7 @@ var noPalette = []string{
 	"ember.status", "ember.task.add", "ember.task.cancel", "ember.task.done", "ember.task.revise", "ember.task.versions", "ember.task.list",
 	"ember.task.get", "ember.task.start", "ember.task.update", "file.export", "memory.add", "memory.remove",
 	"memory.get", "notification.act", "notification.dismiss", "notification.list", "notification.post", "notification.seen", "notification.snooze",
-	"notification.withdraw", "page.check", "page.get", "page.open", "page.trust", "page.update.dismiss",
+	"notification.withdraw", "page.check", "page.export", "page.get", "page.open", "page.trust", "page.update.dismiss",
 	"plugin.act", "plugin.browse", "plugin.dev", "plugin.disable", "plugin.enable",
 	"plugin.environment", "plugin.install", "plugin.list", "plugin.logs", "plugin.menu", "plugin.copy", "plugin.new", "plugin.open", "plugin.restart",
 	"plugin.secrets.delete", "plugin.secrets.list", "plugin.skills.disable", "plugin.skills.enable", "plugin.surface",

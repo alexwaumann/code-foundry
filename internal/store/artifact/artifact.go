@@ -8,7 +8,12 @@
 //
 // Nobody owns an artifact. Threads link it, as they link pull requests, and any of them may edit
 // it (link.go). It goes with the last thread that links it, and so does its file if it is in the
-// artifacts folder (folders.go).
+// artifacts folder (folders.go), unless the user saved it: then it stays until they delete it
+// (delete.go), and outlives its checkout too (missing.go).
+//
+// From the first save on, a copy of its files is kept at the end of each turn that changed them:
+// a version (versions.go). One version is current, and going back to an earlier one writes it to
+// the file (restore.go).
 //
 // The store owns the records and publishes a Changed for each change of one. What a page may do
 // and what it stored is the page store's (internal/store/page).
@@ -86,6 +91,14 @@ type Artifact struct {
 	// more they are those of the last that did.
 	ProjectIDs           []string
 	CreatedAt, UpdatedAt time.Time
+	// Saved: the user put it in the library. It then stays when no thread links it.
+	Saved bool
+	// Current is the number of the version that the files are set to, 0 before the first.
+	Current int
+	// Versions are those kept, the oldest first: the last MaxVersions and the current one.
+	Versions []Version
+	// lastVersion is the highest number given, also to a version that is gone.
+	lastVersion int
 }
 
 // Title is the title to show.
@@ -109,16 +122,29 @@ func (a *Artifact) LinkedBy(id string) bool {
 	return slices.ContainsFunc(a.Links, func(l Link) bool { return l.ThreadID == id && !l.Off })
 }
 
-// Listed reports whether the app shows the artifact anywhere: a thread links it. One whose
-// links were all taken off stays for as long as one of those threads does, since an edit
-// brings it back.
+// Listed reports whether the app shows the artifact anywhere: it is saved, or a thread links it.
+// One whose links were all taken off stays for as long as one of those threads does, since an
+// edit brings it back.
 func (a *Artifact) Listed() bool {
-	return slices.ContainsFunc(a.Links, func(l Link) bool { return !l.Off })
+	return a.Saved || slices.ContainsFunc(a.Links, func(l Link) bool { return !l.Off })
+}
+
+// Versioned reports whether its versions are kept: it was saved once.
+func (a *Artifact) Versioned() bool { return a.Saved || a.lastVersion > 0 }
+
+// Version is the version with that number, nil for none.
+func (a *Artifact) Version(n int) *Version {
+	for i := range a.Versions {
+		if a.Versions[i].Number == n {
+			return &a.Versions[i]
+		}
+	}
+	return nil
 }
 
 func (a *Artifact) clone() *Artifact {
 	c := *a
-	c.Files, c.Links, c.ProjectIDs = slices.Clone(a.Files), slices.Clone(a.Links), slices.Clone(a.ProjectIDs)
+	c.Files, c.Links, c.ProjectIDs, c.Versions = slices.Clone(a.Files), slices.Clone(a.Links), slices.Clone(a.ProjectIDs), slices.Clone(a.Versions)
 	return &c
 }
 

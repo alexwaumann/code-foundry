@@ -229,9 +229,26 @@ a tab and a command name. The daemon finds it by its file too, with links resolv
 - **A link that was taken off stays off**, until the thread edits it or the user links it again. Off is
   a row and not a missing one, since the next attach would otherwise bring it back.
 - **It goes with the last thread that links it.** A thread's folder of pages is deleted once the
-  thread is gone and nothing in it is an artifact that somebody links. A file elsewhere is
-  the user's and is never deleted.
+  thread is gone and nothing in it is an artifact that somebody links. Only a folder named exactly
+  as a thread's id is one: any other, and a file elsewhere, is the user's and is never deleted.
 - An edit is seen in the path of Claude's edit and write calls.
+- **A saved one outlives its threads and its checkout.** Saving puts it in the library, and no link
+  going takes it away. A file of it that is gone is written back from its current version: in the
+  app's folder where it was, and for a removed checkout in a folder of its own there, named by its
+  id, which goes when its record does. A file in a folder that is still there, such as a checkout on another branch, stays gone,
+  since that folder is the user's.
+- **Versions** are made from the first save on: at the save, and at the end of each turn that
+  changed a file, also by a script, which a stat shows. The last 10 and the current one are kept, in
+  `artifact-versions/`. Nothing changes them: they are read-only on disk, checked against their
+  digest before use, and refused as an artifact's file.
+- **Going back** writes a version over files that a thread may be writing. So what they hold is kept
+  as a version first, each file goes in with one swap of names (three renames on a volume that
+  cannot swap, such as HFS+), and what came out is kept too if a write came in between. A file
+  written beside one is removed only once what it holds is in a version: after a failure it stays,
+  with a journal row in the database, and the next start keeps it. The version going back is kept
+  through each version made on the way, and the one that was current until the next is made. A
+  link, a file the user cannot write and a locked file are refused; mode bits stay.
+- **Deleting** asks first, and leaves a file outside the app's folder.
 
 ### Pages
 
@@ -254,6 +271,10 @@ How it works:
   refuses addresses on this machine and the local link.
 - `/cf/v1/` has a version in its address, since pages are files on the user's disk that live for
   years.
+- **Export** makes one file of a page, to send. It reads the page through the pages listener, in
+  the daemon, so that it gets exactly what the tab would, and puts in what the page loads from its
+  own origin: styles, fonts, images, its scripts. The bridge and the page library's modules cannot
+  go along, and it says so.
 
 ### Plugins
 
@@ -287,6 +308,7 @@ Everything is in `~/.code-foundry`, or in `$CODE_FOUNDRY_HOME`. `internal/paths`
 | Settings | `settings.toml`, which the user may edit |
 | Worktrees and projects the app makes | `worktrees/`, `projects/` |
 | Plugins, and what they keep | `plugins/`, `plugin-data/` |
+| Versions of saved artifacts, which no thread may change | `artifact-versions/` |
 | Memory, themes, Ember's home, logs | `memory/`, `themes/`, `residents/`, `logs/` |
 | Skills for threads | `claude/`, written again by the daemon at each start |
 | Which upgrade steps are done, and copies of what they changed | `upgrades/` |

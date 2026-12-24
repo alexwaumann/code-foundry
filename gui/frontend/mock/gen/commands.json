@@ -379,9 +379,27 @@
       "noPalette": true
     },
     {
+      "name": "artifact.delete",
+      "title": "Delete Artifact",
+      "description": "Delete an artifact, whichever threads link it: its record, its versions, and its files in the artifacts folder. A file elsewhere, such as in a checkout, is the user's and stays. Asks the user first.",
+      "category": "Artifacts",
+      "args": [
+        {
+          "name": "artifact",
+          "type": "ARG_TYPE_STRING",
+          "required": true,
+          "description": "The artifact's id (a-…) (or a unique suffix of 4+ characters)",
+          "positional": true,
+          "id": true
+        }
+      ],
+      "requiresConfirmation": true,
+      "noPalette": true
+    },
+    {
       "name": "artifact.edit",
       "title": "Edit Artifact",
-      "description": "Change what an artifact says of itself. What is left out stays; \"\" takes a text away.",
+      "description": "Change what an artifact says of itself, or which version is current. What is left out stays; \"\" takes a text away. --version writes that version to its files; what they held is kept as a version first.",
       "category": "Artifacts",
       "args": [
         {
@@ -406,6 +424,11 @@
           "name": "icon",
           "type": "ARG_TYPE_STRING",
           "description": "activity/chart/dashboard/calendar/checklist/document/table/code/page"
+        },
+        {
+          "name": "version",
+          "type": "ARG_TYPE_INT",
+          "description": "Make this version current: it is written to the artifact's files"
         }
       ],
       "noPalette": true
@@ -434,6 +457,11 @@
           "type": "ARG_TYPE_STRING",
           "description": "Only those a thread of this project links",
           "id": true
+        },
+        {
+          "name": "saved",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Only those in the library; =false only those not in it"
         },
         {
           "name": "limit",
@@ -465,6 +493,11 @@
           "id": true
         },
         {
+          "name": "version",
+          "type": "ARG_TYPE_INT",
+          "description": "An earlier version, by its number (artifact list --artifact): it opens as it was kept, to read, in a tab of its own"
+        },
+        {
           "name": "focus",
           "type": "ARG_TYPE_BOOL",
           "description": "Also take the user's focus to the tab; only when the user asked to be taken there"
@@ -476,6 +509,34 @@
           "id": true
         }
       ],
+      "noPalette": true
+    },
+    {
+      "name": "artifact.save",
+      "title": "Save Artifact",
+      "description": "Put an artifact in the library, or with --saved=false take it out. A saved one stays until the user deletes it, and keeps its last 10 versions: one at the end of each turn that changed it.",
+      "category": "Artifacts",
+      "args": [
+        {
+          "name": "artifact",
+          "type": "ARG_TYPE_STRING",
+          "description": "The artifact's id (a-…), or give --path (or a unique suffix of 4+ characters)",
+          "positional": true,
+          "id": true
+        },
+        {
+          "name": "path",
+          "type": "ARG_TYPE_PATH",
+          "description": "Its file, for a file that is no artifact yet"
+        },
+        {
+          "name": "saved",
+          "type": "ARG_TYPE_BOOL",
+          "description": "false takes it out of the library. It then goes with the last thread that links it",
+          "defaultValue": "true"
+        }
+      ],
+      "requiresConfirmation": true,
       "noPalette": true
     },
     {
@@ -3065,6 +3126,36 @@
       "noPalette": true
     },
     {
+      "name": "page.export",
+      "title": "Export Page",
+      "description": "Write a page as one HTML file that looks the same anywhere: its styles, the app's theme among them, its own scripts and its images go into it. What one file cannot hold, the bridge and the page library's React modules, is said in a warning. A file already there is replaced only after the user agrees.",
+      "category": "Pages",
+      "args": [
+        {
+          "name": "path",
+          "type": "ARG_TYPE_PATH",
+          "required": true,
+          "description": "The page: an .html or .htm file",
+          "positional": true
+        },
+        {
+          "name": "to",
+          "type": "ARG_TYPE_PATH",
+          "required": true,
+          "description": "The file to write, under the home directory, in a folder that exists",
+          "positional": true
+        },
+        {
+          "name": "replaces",
+          "type": "ARG_TYPE_STRING",
+          "description": "The file the user was asked to replace: it refuses if that file changed by then. --yes alone replaces what is there",
+          "internal": true
+        }
+      ],
+      "requiresConfirmation": true,
+      "noPalette": true
+    },
+    {
       "name": "page.update.dismiss",
       "title": "Keep Page as It Is",
       "description": "Say that a trusted HTML file works although it was written for an earlier version of Code Foundry's page bridge. The app then no longer says that the page needs an update, and lets it run actions and commands that change something. Kept with the file's path.",
@@ -3084,7 +3175,7 @@
     {
       "name": "page.open",
       "title": "Open Page",
-      "description": "Open an HTML page in a tab beside a thread (from a thread: its own; in the app: the selected one), or focus it where it is when the same one is open: the page alone, no card in the conversation, with the thread's /cf/v1/bridge.js.",
+      "description": "Open an HTML page in a tab beside a thread (from a thread: its own; in the app: the selected one), or focus it where it is when the same one is open: the page alone, no card in the conversation, with the thread's /cf/v1/bridge.js. --browser opens it in the user's browser instead, through the daemon, so that it has its styles; there it has no bridge.",
       "category": "Pages",
       "args": [
         {
@@ -3098,6 +3189,11 @@
           "name": "title",
           "type": "ARG_TYPE_STRING",
           "description": "The tab's title (default: the file's name), at most 100 characters"
+        },
+        {
+          "name": "browser",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Open it in the user's browser, not in a tab; it needs no thread"
         },
         {
           "name": "thread",

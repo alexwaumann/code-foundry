@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"reflect"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -31,8 +32,12 @@ func (d ViewDeps) artifactOpenCommand() Command {
 		Description:  "Open an artifact in a tab, or show the tab it has. The thread beside which it opens links it.",
 		Category:     artifactCategory,
 		NoKeybinding: true,
-		Args:         []ArgSpec{artifactArg, notForPages(openFocusArg), notForPages(openPaneArg)},
-		Run:          d.runArtifactOpen,
+		Args: []ArgSpec{
+			artifactArg,
+			versionArg("An earlier version, by its number (artifact list --artifact): it opens as it was kept, to read, in a tab of its own"),
+			notForPages(openFocusArg), notForPages(openPaneArg),
+		},
+		Run: d.runArtifactOpen,
 	}
 }
 
@@ -50,9 +55,18 @@ func (d ViewDeps) runArtifactOpen(ctx context.Context, uctx Context, a Args) (Re
 			return Result{}, err
 		}
 	}
-	kind, params, err := d.artifactTab(ctx, rec, t)
+	shown := rec
+	if a.Has("version") {
+		if shown, err = d.keptVersion(rec, a.Int("version")); err != nil {
+			return Result{}, artifactErr(err)
+		}
+	}
+	kind, params, err := d.artifactTab(ctx, shown, t)
 	if err != nil {
 		return Result{}, err
+	}
+	if a.Has("version") {
+		params[core.VersionParam] = strconv.Itoa(a.Int("version"))
 	}
 	out, err := openItem(ctx, tabs{d.Layout}, d.Emitter, uctx, a, t.GetId(), kind, params)
 	if err != nil {
@@ -62,13 +76,38 @@ func (d ViewDeps) runArtifactOpen(ctx context.Context, uctx Context, a Args) (Re
 		if _, _, err := d.Artifacts.Link(ctx, rec.ID, t.GetId(), openedBy(uctx), true); err != nil {
 			return Result{}, fmt.Errorf("opened, but not linked to the thread: %w", artifactErr(err))
 		}
-		if rec.Kind == artifact.Page && d.PageShown != nil {
+		// A kept version is no page that a thread shows: its page asks before it reads anything.
+		if rec.Kind == artifact.Page && d.PageShown != nil && !a.Has("version") {
 			d.PageShown(ctx, t.GetId(), rec.File())
 		}
 	}
 	res := out.result(uctx)
 	res.JSON = pageapi.NavigationResult{Existing: out.Existing, Focused: out.TabFocused}
 	return res, nil
+}
+
+// keptVersion is rec as version n of it was kept: its files are the kept copies, which nothing
+// writes, and its title says which version it is. A file that the version had not is left out.
+func (d ViewDeps) keptVersion(rec *artifact.Artifact, n int) (*artifact.Artifact, error) {
+	v := rec.Version(n)
+	if v == nil {
+		_, err := d.Artifacts.KeptFile(rec.ID, n, 0) // says which versions it has
+		return nil, err
+	}
+	out := *rec
+	out.Files = nil
+	for i, f := range v.Files {
+		if f.Missing() {
+			continue
+		}
+		p, err := d.Artifacts.KeptFile(rec.ID, n, i)
+		if err != nil {
+			return nil, err
+		}
+		out.Files = append(out.Files, p)
+	}
+	out.GivenTitle = fmt.Sprintf("%s, version %d", rec.Title(), n)
+	return &out, nil
 }
 
 // artifactTab is the kind and the params of the tab that shows a, for thread t or for none (nil).
