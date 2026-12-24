@@ -188,6 +188,18 @@ function fragmentText(content: Fragment): string {
   return serializePrompt(lines);
 }
 
+/**
+ * Has ProseMirror read what the browser did and has not reported yet: a caret moved by a key
+ * (selectionchange comes a task after it) or typed text. A transaction that the prompt sends on
+ * its own (a phrase, the marker, a tint going) or new attributes (the placeholder while dictating)
+ * redraw the selection ProseMirror holds, and would
+ * undo that move: the user's key would be lost. ProseMirror reads it itself only on those events,
+ * with no public call for it.
+ */
+function readPendingInput(view: EditorView): void {
+  (view as unknown as { domObserver: { flush(): void } }).domObserver.flush();
+}
+
 /** Plain text (chip tokens become chips) as a slice that merges into the paragraph at the caret. */
 function textSlice(view: EditorView, text: string): Slice {
   const { schema } = view.state;
@@ -357,6 +369,7 @@ export function PromptEditor({
 
   useLayoutEffect(() => {
     if (!editor.isInitialized) return;
+    readPendingInput(editor.view);
     editor.view.setProps({ attributes });
   }, [editor, attributes]);
 
@@ -507,6 +520,7 @@ export function PromptEditor({
         },
         insertDictated: (text) => {
           if (editor.isDestroyed) return;
+          readPendingInput(editor.view);
           const { state } = editor;
           const sel = focused.current ? state.selection : TextSelection.atEnd(state.doc);
           const { $from, $to } = sel;
@@ -525,7 +539,9 @@ export function PromptEditor({
           }
           editor.view.dispatch(tr.scrollIntoView());
           setTimeout(() => {
-            if (!editor.isDestroyed) editor.view.dispatch(editor.state.tr.setMeta(dictationLandingKey, expireMeta(at)));
+            if (editor.isDestroyed) return;
+            readPendingInput(editor.view);
+            editor.view.dispatch(editor.state.tr.setMeta(dictationLandingKey, expireMeta(at)));
           }, LANDED_MS + 100);
         },
         takeCorrections: () => {
@@ -536,6 +552,7 @@ export function PromptEditor({
         },
         setDictationMarker: (on) => {
           if (editor.isDestroyed || dictationLandingKey.getState(editor.state)?.marker === on) return;
+          readPendingInput(editor.view);
           editor.view.dispatch(editor.state.tr.setMeta(dictationLandingKey, markerMeta(on)));
         },
         insertText: (range, text) => {
