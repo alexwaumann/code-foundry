@@ -19,6 +19,7 @@ import { removedError } from "../lifecycleWords";
 import { threadRecord } from "../../publicRecords";
 import { plainResult } from "./rpc";
 import { trimSpace } from "../../goStrings";
+import { keptFromChat, replyFrom, withheldThread } from "../../emberChatKept";
 
 /** What a wait ended on: the thread there, removed, or asked something by a thread it created. */
 interface WaitEnd {
@@ -186,6 +187,9 @@ export async function waitThread(
   const until = CONDITIONS[o.until] ?? ThreadWaitCondition.SETTLED;
   const res = await waitUntil(world, { id: o.id, until, timeoutMs: o.limitMs, after: o.after, byThreadId: o.by }, signal);
   if (res.removed) throw removedError(create(RemovedThreadSchema, res.removed), o.what);
+  // Ember's chat: its record without its words, and the answer it gave the thread that waits.
+  const kept = keptFromChat(world, { thread: o.by }) === o.id;
+  if (kept) Object.assign(res, { thread: res.thread && withheldThread(res.thread), lastMessage: replyFrom(world, o.id, o.by) });
   const s = res.thread ?? {};
   if (res.asked) {
     const { id, name, question, assuming } = res.asked;
@@ -195,7 +199,7 @@ export async function waitThread(
     throw new ConnectError(`${o.what}timed out after ${formatGoDuration(o.limitMs)} waiting for thread ${o.id} to ${GOALS[o.until] ?? "settle"}; it is ${waitStatus(s)}`, Code.DeadlineExceeded);
   }
   let msg = waitLine(s);
-  const items = world.logs.itemsOf(o.id), pending = askedFor(s) ? world.logs.pendingOf(o.id) : [];
+  const items = kept ? [] : world.logs.itemsOf(o.id), pending = askedFor(s) && !kept ? world.logs.pendingOf(o.id) : [];
   const lines = pendingLines(o.id, items, pending);
   if (lines.length > 0) {
     msg += `\n${lines.join("\n")}`;

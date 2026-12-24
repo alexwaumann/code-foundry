@@ -76,6 +76,8 @@ type SearchQuery struct {
 	// PerThread: at most this many hits per thread (DefaultSearchPerThread when 0 or
 	// less, capped at Limit); a group's TotalHits counts them all.
 	PerThread int
+	// Without: these threads are not searched, so that the counts leave them out too.
+	Without []string
 }
 
 // SearchResult is Search's answer.
@@ -206,7 +208,8 @@ func (m *Manager) searchScope(snap *Snapshot, q SearchQuery) (map[string]Thread,
 		case q.Owner != "" && !ListOptions{Owner: q.Owner}.ownerMatches(t.Owner),
 			q.Owner == "" && !q.Owned.has(t.Owner != ""),
 			!q.Children.has(!t.InSidebar(exists)),
-			len(set) > 0 && !slices.ContainsFunc(t.ProjectIDs, func(id string) bool { return slices.Contains(set, id) }):
+			len(set) > 0 && !slices.ContainsFunc(t.ProjectIDs, func(id string) bool { return slices.Contains(set, id) }),
+			slices.Contains(q.Without, t.ID):
 			continue
 		}
 		out[t.ID] = t

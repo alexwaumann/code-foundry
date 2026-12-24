@@ -62,6 +62,9 @@ func (h *Thread) Create(ctx context.Context, p command.CreateThreadParams) (*com
 
 // Fork continues a thread's conversation in a new thread.
 func (h *Thread) Fork(ctx context.Context, id, name, at string) (*v1.Thread, error) {
+	if err := h.keepChat(ctx, id); err != nil {
+		return nil, err // a copy of the conversation
+	}
 	s, err := h.store.Fork(ctx, id, thread.ForkOptions{Name: name, At: at})
 	if err != nil {
 		return nil, threadError(err)
@@ -80,7 +83,7 @@ func (h *Thread) List(ctx context.Context, req *connect.Request[v1.ListThreadsRe
 		}
 		res := &v1.ListThreadsResponse{Threads: make([]*v1.Thread, len(threads))}
 		for i, t := range threads {
-			res.Threads[i] = threadToProto(t)
+			res.Threads[i] = h.recordFor(ctx, t)
 		}
 		if f.GetDescendantsOf() != "" || f.GetArchiveCascadeOf() != "" {
 			res.Totals = subtreeTotals(threads, res.Threads)
@@ -101,6 +104,9 @@ func (h *Thread) List(ctx context.Context, req *connect.Request[v1.ListThreadsRe
 	}
 	snap := h.store.Snapshot()
 	res := &v1.ListThreadsResponse{Threads: threadsToProto(snap)}
+	for i, p := range res.Threads {
+		res.Threads[i] = h.chatRecord(ctx, p)
+	}
 	if snap != nil {
 		res.RetiredUsage = retiredToProto(snap.RetiredUsage)
 	}
@@ -119,7 +125,7 @@ func (h *Thread) Get(ctx context.Context, id string, withDetail bool) (*v1.Threa
 			return nil, threadError(err)
 		}
 	}
-	return p, nil
+	return h.chatRecord(ctx, p), nil
 }
 
 // Rename sets a user-chosen name.
@@ -393,6 +399,9 @@ func (h *Thread) StageAttachment(ctx context.Context, req *connect.Request[v1.St
 
 // ReadAttachment returns a staged attachment's bytes.
 func (h *Thread) ReadAttachment(ctx context.Context, req *connect.Request[v1.ReadAttachmentRequest]) (*connect.Response[v1.ReadAttachmentResponse], error) {
+	if err := h.keepChatAttachment(ctx, req.Msg.GetPath()); err != nil {
+		return nil, err
+	}
 	data, mimeType, err := h.store.ReadAttachment(ctx, req.Msg.GetPath())
 	if err != nil {
 		return nil, threadError(err)

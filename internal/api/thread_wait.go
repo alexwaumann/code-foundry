@@ -61,14 +61,14 @@ func (h *Thread) Wait(ctx context.Context, params command.WaitThreadParams) (*co
 	var dropped, itemsDropped uint64
 	by, since := asker(ctx, params.ByThreadID), time.Now()
 	for {
-		p := threadToProto(cur)
+		p := h.recordFor(ctx, cur)
 		if (reacted || cur.SetupStopped()) && threadWaitMet(until, cur) {
 			answered, err := h.answeredRequest(ctx, cur)
 			if err != nil {
 				return nil, threadError(err)
 			}
 			if !answered {
-				return &command.WaitThreadResult{Thread: p, LastMessage: h.lastSaid(ctx, cur)}, nil
+				return &command.WaitThreadResult{Thread: p, LastMessage: h.saidTo(ctx, cur, by)}, nil
 			}
 			// Its new status follows within the debounce: wait for the update.
 		}
@@ -107,7 +107,7 @@ func (h *Thread) Wait(ctx context.Context, params command.WaitThreadParams) (*co
 				}
 				for _, t := range h.store.Snapshot().Threads {
 					if asked := askedOf(t, by, since); asked != nil {
-						return &command.WaitThreadResult{Thread: threadToProto(cur), Asked: asked}, nil
+						return &command.WaitThreadResult{Thread: h.recordFor(ctx, cur), Asked: asked}, nil
 					}
 				}
 				continue
@@ -118,7 +118,7 @@ func (h *Thread) Wait(ctx context.Context, params command.WaitThreadParams) (*co
 					cur = e.Thread
 				}
 				if asked := askedOf(e.Thread, by, since); asked != nil {
-					return &command.WaitThreadResult{Thread: threadToProto(cur), Asked: asked}, nil
+					return &command.WaitThreadResult{Thread: h.recordFor(ctx, cur), Asked: asked}, nil
 				}
 			case thread.Removed:
 				if e.ID == id {

@@ -127,6 +127,8 @@ func TestSearchScopes(t *testing.T) {
 		{"a project by name", SearchQuery{Query: "needle", ProjectIDs: []string{"api"}}, []string{"Other:Other-u"}},
 		{"a project by id", SearchQuery{Query: "needle", ProjectIDs: []string{"r1"}},
 			[]string{"Archived:Archived-u", "Orphan:Orphan-u", "Top:Top-u"}},
+		{"without a thread", SearchQuery{Query: "needle", Without: []string{top.ID}},
+			[]string{"Archived:Archived-u", "Orphan:Orphan-u", "Other:Other-u"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -144,12 +146,16 @@ func TestSearchScopes(t *testing.T) {
 	}{
 		{SearchQuery{Query: "h"}, []string{"Archived", "Orphan", "Other"}},
 		{SearchQuery{Query: "h", Children: SearchInclude}, []string{"Archived", "Child", "Orphan", "Other"}},
+		{SearchQuery{Query: "h", Without: []string{other.ID}}, []string{"Archived", "Orphan"}},
 	} {
 		var names []string
 		for _, n := range e.search(tt.q).Threads {
 			names = append(names, n.Thread.Name)
 		}
 		sort.Strings(names)
+		if res := e.search(tt.q); res.TotalNames != len(tt.want) {
+			t.Errorf("names for %+v: %d counted, want %d", tt.q, res.TotalNames, len(tt.want))
+		}
 		if !slices.Equal(names, tt.want) {
 			t.Errorf("names for %+v: %q, want %q", tt.q, names, tt.want)
 		}

@@ -11,6 +11,7 @@ import type { World } from "../../world";
 import { goTable } from "./format";
 import { readFor } from "../../readRegistry";
 import { trimSpace } from "../../goStrings";
+import { keepChat } from "../../emberChatKept";
 
 const hasThread = (ctx: { activeThreadId?: string } | undefined) => Boolean(ctx?.activeThreadId);
 
@@ -100,10 +101,11 @@ export function agentCommands(world: World): CommandEntry[] {
   return [
     verb("thread.agents", {
       when: hasThread,
-      run: async (_ctx, a) => {
+      run: async (ctx, a) => {
         const id = a.id ?? "";
         world.logs.calls.push(`agents ${id}`);
         world.thread(id);
+        keepChat(world, ctx, id);
         // One read, which the text shows and the JSON is.
         const list = (await readFor(world, "thread.agents", { id })) as ThreadAgentList;
         return { message: formatAgents(list.items), resultJson: JSON.stringify(list) };

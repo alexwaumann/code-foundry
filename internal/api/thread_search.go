@@ -37,13 +37,14 @@ func (h *Thread) Search(ctx context.Context, req *connect.Request[v1.SearchThrea
 	}
 	set(m.GetInclude(), thread.SearchInclude)
 	set(m.GetOnly(), thread.SearchOnly)
+	if chat, kept := h.keptFromChat(ctx); kept {
+		q.Without = []string{chat}
+	}
 	res, err := h.store.Search(ctx, q)
 	if err != nil {
 		return nil, threadError(err)
 	}
-	out := searchResponse(res)
-	h.withoutChat(ctx, out)
-	return connect.NewResponse(out), nil
+	return connect.NewResponse(searchResponse(res)), nil
 }
 
 // searchResponse is res on the API.
