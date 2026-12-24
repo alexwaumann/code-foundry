@@ -297,6 +297,30 @@ func (p Paths) SandboxSaid() string { return filepath.Join(p.home, "sandbox-said
 // had, and backups/, copies of what they changed.
 func (p Paths) Upgrades() string { return filepath.Join(p.home, "upgrades") }
 
+// ThreadWrites are the entries of the home that a sandboxed thread writes in: worktrees,
+// projects, and artifacts by both names. ThreadKept are all the others, as paths and patterns:
+// a sandboxed thread's file tools write in none of them but in the folders that it is given in
+// them, such as its own TMPDIR (internal/store/thread private.go). A new entry of the home goes
+// in one of the two (TestEveryEntryIsWrittenOrKept).
+func (p Paths) ThreadWrites() []string {
+	return []string{p.Worktrees(), p.Projects(), p.Artifacts(), p.PagesLink()}
+}
+
+// ThreadKept: see ThreadWrites.
+func (p Paths) ThreadKept() []string {
+	return []string{
+		p.App(), p.Socket(), p.Token(), p.Port(), p.PagesPort(), p.PagesKey(), p.Lock(), p.Stopped(),
+		p.Children(), p.DB() + "*", p.Logs(), p.Attachments(), p.Backdrops(), p.Claude(), p.Tmp(),
+		p.Output(), p.Search(), p.ArtifactVersions(), p.PageStorage(), p.PageFileStorage(),
+		p.Residents(), p.Plugins(), p.PluginData(), filepath.Dir(p.DisabledSkills()), p.Memory(),
+		p.Themes(), p.Workspaces(), filepath.Dir(p.DictationModels()), p.WindowBackground(),
+		p.WindowZoom(), p.WindowFrame(), p.LoweredAudio(), p.InputNames(), p.PluginSkills(),
+		p.SandboxSaid(), p.Upgrades(),
+		// The settings and their last good copy (internal/store/settings FileName).
+		filepath.Join(p.home, "settings.toml*"),
+	}
+}
+
 // Ensure creates the home and logs directories with 0700 permissions and checks that
 // the socket path fits in sun_path.
 func (p Paths) Ensure() error {

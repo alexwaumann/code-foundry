@@ -7,21 +7,26 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 
+	"github.com/alexwaumann/code-foundry/internal/fsx"
 	"github.com/alexwaumann/code-foundry/internal/pagestorage"
 )
 
 // What a sandboxed thread does not read: the app's own files (Options.Private), other threads'
 // files of output (Options.Output), and a resident's home and transcripts unless it is that
-// resident. Nor does it write the app's own files, or those that it reads but that say what
-// the daemon does (Options.Kept, SandboxSaid): its sandbox keeps a command from writing in the
-// home, but not its file tools. Claude starts with them as settings (--settings): its
-// permission rules keep them from its file tools and from a Bash command that names one, and
-// its sandbox from what a command reads in the end. Claude's rules make no exception inside a folder they deny, so the
-// output folders are named one by one, those there as the thread starts; its sandbox denies the
-// whole output folder but the thread's own (sandbox.filesystem.allowRead), so a command does not
-// read one made later either. A thread that is not sandboxed gets none of them: what it reads is
-// the harness's to judge.
+// resident. What it does not write: the home but its worktrees, projects and artifacts
+// (Options.Kept), save the folders that it is given there, such as its own TMPDIR or a
+// resident's home. Its sandbox keeps a command from writing outside the folders that it is
+// given, but not its file tools, which its permission mode judges.
+//
+// Claude starts with them as settings (--settings). Its permission rules keep them from its
+// file tools and from a Bash command that names one, and its sandbox, which takes the rules
+// too, from what a command reads and writes in the end. They make no exception inside a folder
+// that they deny, so where a thread has a folder of its own its neighbours are named one by
+// one, those there as it starts; its sandbox denies reading the whole output folder but its own
+// (sandbox.filesystem.allowRead), so a command does not read one made later either. A thread
+// that is not sandboxed gets none of them: what it does is the harness's to judge.
 //
 // A thread's Claude says whether it is sandboxed once it runs (sandbox.go). A spawn takes what
 // the thread's last Claude said, else what the last one in its project said, else what the last
@@ -44,16 +49,19 @@ type claudeSettings struct {
 	} `json:"sandbox"`
 }
 
-// privateSettings is the --settings value for a spawn of s: "" when its Claude is not sandboxed
-// or there is nothing to keep from it.
-func (m *Manager) privateSettings(s Thread) string {
+// privateSettings is the --settings value for a spawn of s, whose own folders (its cwd, TMPDIR
+// and --add-dir folders but those every thread reads) are own: "" when its Claude is not
+// sandboxed or there is nothing to keep from it.
+func (m *Manager) privateSettings(s Thread, own []string) string {
 	if !m.spawnsSandboxed(s) {
 		return ""
 	}
 	var c claudeSettings
 	denyTo := func(tool, p string) {
 		for _, p := range ruleSpellings(p) {
-			c.Permissions.Deny = append(c.Permissions.Deny, tool+"(/"+p+")")
+			if r := tool + "(/" + p + ")"; !slices.Contains(c.Permissions.Deny, r) {
+				c.Permissions.Deny = append(c.Permissions.Deny, r)
+			}
 		}
 	}
 	deny := func(p string) { denyTo("Read", p) }
@@ -61,8 +69,10 @@ func (m *Manager) privateSettings(s Thread) string {
 		deny(p)
 		denyTo("Edit", p)
 	}
-	for _, p := range m.opts.Kept {
-		denyTo("Edit", p)
+	for _, k := range m.opts.Kept {
+		for _, p := range keptPatterns(k, own) {
+			denyTo("Edit", p)
+		}
 	}
 	if p := m.opts.SandboxSaid; p != "" {
 		denyTo("Edit", p) // a thread that said "not sandboxed" here would spawn without these
@@ -87,6 +97,36 @@ func (m *Manager) privateSettings(s Thread) string {
 	}
 	b, _ := json.Marshal(c) // strings only: never fails
 	return string(b)
+}
+
+// keptPatterns are the path patterns that keep a thread's file tools from writing in entry k of
+// the home: k and all in it; none when k is one of the thread's own folders; or, when one of
+// them is in k, the entries of k that hold none of them, as they are now. An entry made later
+// is open to its file tools until its Claude starts again; its sandbox still keeps a command
+// from writing there unless it is given the folder. A folder of its own that holds the home
+// (a cwd of ~) gives it none of k.
+func keptPatterns(k string, own []string) []string {
+	if strings.ContainsAny(filepath.Base(k), "*?[") {
+		return []string{k} // files by a pattern
+	}
+	is := func(o, dir string) bool { return o == dir || o == realPath(dir) }
+	holds := func(dir string) bool {
+		return slices.ContainsFunc(own, func(o string) bool { return o != "" && (fsx.Within(dir, o) || fsx.Within(realPath(dir), o)) })
+	}
+	switch {
+	case slices.ContainsFunc(own, func(o string) bool { return is(filepath.Clean(o), k) }):
+		return nil
+	case !holds(k):
+		return []string{k, filepath.Join(k, "**")}
+	}
+	var out []string
+	entries, _ := os.ReadDir(k)
+	for _, e := range entries {
+		if p := filepath.Join(k, e.Name()); !holds(p) {
+			out = append(out, p, filepath.Join(p, "**"))
+		}
+	}
+	return out
 }
 
 // ruleSpellings are the path pattern p and, when its folder is reached by a link, the same in

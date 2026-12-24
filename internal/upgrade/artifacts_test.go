@@ -390,6 +390,20 @@ func TestMovesAHomeFromV029(t *testing.T) {
 	if backups := h.copies(); !slices.Contains(backups, "db.sqlite") || !slices.ContainsFunc(backups, func(c string) bool { return strings.HasPrefix(c, "page-file-storage/") }) {
 		t.Errorf("copies kept: %v", backups)
 	}
+	// The database's copy is the user's alone, as the database is.
+	copies, _ := filepath.Glob(filepath.Join(h.Upgrades(), "backups", "*", "db.sqlite"))
+	for _, c := range copies {
+		fi, err := os.Stat(c)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if m := fi.Mode().Perm(); m != 0o600 {
+			t.Errorf("%s is %v, want -rw-------", c, m)
+		}
+	}
+	if len(copies) == 0 {
+		t.Error("no copy of the database")
+	}
 }
 
 // mapsEqual compares two maps whose values are strings or JSON values.

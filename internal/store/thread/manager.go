@@ -1265,7 +1265,7 @@ func (m *Manager) claudeCommand(ctx context.Context, s Thread, l launch, g grant
 	mem = memorySpawned(l, s.MemoryHash, entries, memOK)
 	sa := spawnArgs{model: s.Model, effort: s.Effort, perm: s.PermissionMode,
 		allowedTools: allowedTools(append(residentAllow, g.allow...)), disallowedTools: append(residentDeny, g.deny...),
-		appendSystemPrompt: systemPrompt(s, "", entries), settings: m.privateSettings(s)}
+		appendSystemPrompt: systemPrompt(s, "", entries)}
 	if m.opts.SkillsDir != "" {
 		// First, so the skills load whatever else is added.
 		sa.addDirs = append(sa.addDirs, m.opts.SkillsDir)
@@ -1273,7 +1273,8 @@ func (m *Manager) claudeCommand(ctx context.Context, s Thread, l launch, g grant
 	env = append(m.daemonEnv(s.ID), paths.EnvThread+"="+s.ID)
 	// Its own TMPDIR, before the workspace's and the thread's own env, which may set
 	// another (childcontext.go); plugins cannot (a reserved name).
-	env = append(env, m.tmpEnv(s.ID)...)
+	tmp := m.tmpEnv(s.ID)
+	env = append(env, tmp...)
 	// Where it makes new artifacts (childcontext.go); an --add-dir below has them all.
 	pages := m.pagesDir(s.ID)
 	if pages != "" {
@@ -1314,6 +1315,18 @@ func (m *Manager) claudeCommand(ctx context.Context, s Thread, l launch, g grant
 	}
 	sa.addDirs = append(sa.addDirs, dirs...)
 	sa.addDirs = append(sa.addDirs, g.dirs...)
+	// What it may write in the home is what it was given (private.go): not the folders that
+	// every thread reads.
+	own := []string{s.WorktreePath}
+	for _, e := range tmp {
+		own = append(own, strings.TrimPrefix(e, "TMPDIR="))
+	}
+	for _, d := range sa.addDirs {
+		if d != m.opts.SkillsDir && d != m.opts.AttachmentsDir {
+			own = append(own, d)
+		}
+	}
+	sa.settings = m.privateSettings(s, own)
 	env = append(slices.Clip(env), x.Env...)
 	env = append(env, s.SpawnEnv...)
 	if p := prependPath(env, x.PathPrepend, os.Getenv("PATH")); p != "" {
