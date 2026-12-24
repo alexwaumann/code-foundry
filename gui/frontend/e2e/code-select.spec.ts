@@ -2,10 +2,9 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { CF, openApp, openThreadChanges, resetMock, row } from "./fixtures";
 
 /**
- * Selecting and copying read-only code (docs/notes/file-view-select.md): @pierre/diffs draws
- * in a shadow root, which inherited the body's `user-select: none` until the code column
- * opted back in (components/code/codeCss.ts). Only a browser lays out a selection, so all of
- * this is here.
+ * Selecting and copying read-only code: @pierre/diffs draws in a shadow root, which
+ * inherited the body's `user-select: none` until the code column opted back in
+ * (components/code/codeCss.ts). Only a browser lays out a selection, so all of this is here.
  */
 
 const file = (page: Page) => page.getByTestId("file-tab");

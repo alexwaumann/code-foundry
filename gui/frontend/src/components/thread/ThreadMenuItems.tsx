@@ -98,15 +98,15 @@ function RunInMenu({ kit, threadId }: { kit: MenuKit; threadId: string }) {
  * header's and the tab's Close); Fork (not for a setup that did not finish; disabled once the
  * transcript is gone) and Remove. An item a thread cannot use is left out.
  *
- * Success toasts (docs/notes/toast-success-rule.md): none where both menus' places show the
- * result (Regenerate name: the row and the tab; Unsnooze: the row and the pane's snooze
- * strip; Run in: the row and the header's chip). Pin, Snooze, Save for later, Mark as unread and
- * Archive show only in the sidebar row (a snooze closes the thread's tab): silent from the
- * row's menu, toasted from the header's (kit.rowInView); Remove likewise. Restart Claude shows
- * nowhere and toasts from both. Fork selects the new thread, which shows it.
+ * Success toasts: none where both menus' places show the result (Regenerate name: the row and
+ * the tab; Unsnooze: the row and the pane's snooze strip; Run in: the row and the header's
+ * chip). Pin, Snooze, Save for later, Mark as unread and Archive show only in the sidebar row (a
+ * snooze closes the thread's tab): silent from the row's menu, toasted from the header's
+ * (kit.rowInView); Remove likewise. Restart Claude shows nowhere and toasts from both. Fork
+ * selects the new thread, which shows it.
  */
 export function ThreadMenuItems({ id, kit, afterArchive }: { id: string; kit: MenuKit; afterArchive?: ReactNode }) {
-  // Nothing to fork from once Claude Code deleted the transcript (docs/notes/transcript-deleted.md).
+  // Nothing to fork from once Claude Code deleted the transcript.
   const transcriptMissing = useThreadsStore((s) => s.byId[id]?.transcriptMissing === true);
   const noProject = useNoProjectThread(id);
   // No project: "Move to project…" opens the move picker under the header crumb (opening the thread first).

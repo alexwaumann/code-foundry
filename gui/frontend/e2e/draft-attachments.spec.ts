@@ -2,10 +2,10 @@ import { expect, test, type Page } from "@playwright/test";
 import { appPath, invocations, mockUrl, resetMock, threadsOpenAsTabs } from "./fixtures";
 
 /**
- * A draft's attachments across a restart (docs/notes/draft-attachments-restart.md), what only a
- * browser shows: a real paste, the page reloading, the tile and chip back from the daemon's file,
- * and the send. What is stored, ids, attachment-only drafts, a file gone, a stage under way and a
- * restart's save: src/shell/composerDrafts.test.ts, src/stores/composeStaging.test.ts.
+ * A draft's attachments across a restart, what only a browser shows: a real paste, the page
+ * reloading, the tile and chip back from the daemon's file, and the send. What is stored, ids,
+ * attachment-only drafts, a file gone, a stage under way and a restart's save:
+ * src/shell/composerDrafts.test.ts, src/stores/composeStaging.test.ts.
  */
 
 /** A 1x1 transparent PNG. */

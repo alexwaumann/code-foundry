@@ -64,10 +64,10 @@ export function OpenInList({
 }
 
 /**
- * The split hover (docs/notes/thread-info-split-hover.md) on two real buttons with a 2px
- * seam: the one under the pointer is bright, the other half strength; while the menu is up
- * only the ellipsis is lit, wherever the pointer is (`!`: the group rules count their
- * `:has()` argument and would beat the plain ones).
+ * The split hover on two real buttons with a 2px seam: the one under the pointer is
+ * bright, the other half strength; while the menu is up only the ellipsis is lit, wherever
+ * the pointer is (`!`: the group rules count their `:has()` argument and would beat the
+ * plain ones).
  */
 const MAIN =
   "inline-flex h-7 min-w-0 items-center gap-1.5 rounded-l-md px-2 text-body-sm text-cf-text-secondary outline-none hover:bg-cf-control-hover hover:text-cf-text focus-visible:bg-cf-control-hover focus-visible:text-cf-text group-has-[[data-split-more]:hover]/split:bg-cf-control-hover/50 group-has-[[data-split-more][aria-expanded=true]]/split:bg-transparent! [&_svg]:size-4";

@@ -1,10 +1,10 @@
 /**
- * Inline HTML in Claude's answers (docs/notes/panel-polish.md). A thread shows HTML as
- * text, like Claude Code's own UI: "<pasted_content>", "<file>" and "Result<T, E>" must
- * stay visible. Only a fixed set of inline formatting tags renders, and only as a bare,
- * matched pair inside one paragraph (or heading, cell, list item...): `<small>fine
- * print</small>`, `<br>`. Anything else (another tag, a tag with attributes, an HTML
- * block, an opening tag without its closing one) stays literal text.
+ * Inline HTML in Claude's answers. A thread shows HTML as text, like Claude Code's own
+ * UI: "<pasted_content>", "<file>" and "Result<T, E>" must stay visible. Only a fixed
+ * set of inline formatting tags renders, and only as a bare, matched pair inside one
+ * paragraph (or heading, cell, list item...): `<small>fine print</small>`, `<br>`.
+ * Anything else (another tag, a tag with attributes, an HTML block, an opening tag
+ * without its closing one) stays literal text.
  *
  * A rehype plugin over the raw nodes remark-rehype leaves for inline HTML. Code spans and
  * fenced blocks hold text, not raw nodes, so a tag inside them stays literal for free.

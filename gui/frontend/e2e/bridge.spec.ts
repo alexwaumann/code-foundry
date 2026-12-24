@@ -2,10 +2,9 @@ import { expect, test, type Frame, type Page } from "@playwright/test";
 import { CF, invocations, mockPost, mockUrl, openApp, resetMock, row } from "./fixtures";
 
 /**
- * The bridge (docs/notes/bridge-2-gui.md): mock/bridge-page.html, shown inline by the
- * scripted thread's "bridge" state (mock/thread.ts, a working turn), loads /cf/v1/bridge.js
- * (the daemon's script, served by the mock) and calls Code Foundry through its frame's
- * host.
+ * The bridge: mock/bridge-page.html, shown inline by the scripted thread's "bridge" state
+ * (mock/thread.ts, a working turn), loads /cf/v1/bridge.js (the daemon's script, served by
+ * the mock) and calls Code Foundry through its frame's host.
  */
 
 test.beforeEach(async () => {
@@ -211,9 +210,8 @@ test("the panel copy names the page and counts its errors too", async ({ page })
   await expect(page.getByTestId("file-html-footer").getByTestId("page-errors")).toHaveText("1");
 });
 
-// docs/notes/page-storage-per-file.md (thread-pages fuzz #1, author-docs #1): another thread
-// showed the page first, and the card's "Open in a tab" still opens the same page: the card's
-// thread, the same storage, nobody else named.
+// Another thread showed the page first, and the card's "Open in a tab" still opens the same
+// page: the card's thread, the same storage, nobody else named.
 test("the card and the tab opened from it are one page: the card's thread and one storage, whoever showed the page first", async ({ page }) => {
   await openBridgeThread(page);
   await expect(doc(page).locator("#visits")).toHaveText("1");
@@ -227,8 +225,8 @@ test("the card and the tab opened from it are one page: the card's thread and on
   await expect(page.getByTestId("file-html-footer-owner")).toHaveCount(0);
 });
 
-// docs/notes/page-storage-change-event.md: a page that draws from cf.storage in onChange stays in
-// step in its card and its tab, without a reload, both ways.
+// A page that draws from cf.storage in onChange stays in step in its card and its tab, without a
+// reload, both ways.
 test("a click in the card shows in the tab, and one in the tab in the card, without a reload", async ({ page }) => {
   await openBridgeThread(page);
   await card(page).getByTestId("thread-html-panel").click();
@@ -333,8 +331,8 @@ test("a page's own other file keeps the bridge and the page's storage, followed 
   // The nonce in the query; the fragment is the page's own.
   expect(await doc(page).locator("body").evaluate(() => location.search)).toBe(`?cf-nonce=${nonce}`);
   expect(await doc(page).locator("body").evaluate(() => location.hash)).toBe("#rows");
-  // Still the page the frame opened on: its storage, not one of the other file's own
-  // (docs/notes/page-storage-per-file.md).
+  // Still the page the frame opened on: its storage, not one of the other file's
+  // own.
   await expect(doc(page).locator("#visits")).toHaveText("2");
   await doc(page).locator("#list").click();
   await expect(doc(page).locator("#list-out")).toHaveText(/"threads":\d+/);

@@ -5,8 +5,8 @@ import (
 	"time"
 )
 
-// Auto-tidy's rules (docs/notes/auto-tidy.md) on one thread: which threads each step may
-// take, and which it leaves where they are.
+// Auto-tidy's rules on one thread: which threads each step may take, and which it leaves
+// where they are.
 func TestAutoTidyRules(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 11, 19, 12, 0, 0, 0, time.UTC)

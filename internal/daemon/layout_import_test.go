@@ -94,8 +94,7 @@ func TestLegacyImportEndsNothing(t *testing.T) {
 }
 
 // The import reads the registered projects and the installed plugins' surfaces: a diff of a
-// project that is gone and a surface no installed plugin offers are dropped and listed
-// (docs/notes/shell-24a-import-moves.md, item 1).
+// project that is gone and a surface no installed plugin offers are dropped and listed.
 func TestLegacyImportDropsGoneProjectsAndPlugins(t *testing.T) {
 	e := newGlueEnv(t, []thread.Thread{th("th-a")}, nil)
 	imp := legacyImport{log: slog.New(slog.DiscardHandler), layout: e.layout, terminals: e.terms,

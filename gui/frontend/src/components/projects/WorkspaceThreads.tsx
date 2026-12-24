@@ -175,7 +175,7 @@ function ThreadRow({ workspaceId, threadId, members, runsIn }: { workspaceId: st
  * The Threads table, in the Projects index's table grammar: Branch (the status dot, live while
  * it works) | Thread (its name) | Runs in (its primary project or the workspace folder; drops
  * on a narrow table) | Changes (over every member's checkout) | hover Open thread and a menu. Click or Enter on a row opens the thread. Archived threads are counted in the
- * caption, not listed. docs/notes/workspace-page-polish.md.
+ * caption, not listed.
  */
 export function WorkspaceThreads({ workspaceId, members, ids, caption }: { workspaceId: string; members: readonly string[]; ids: readonly string[]; caption: string }) {
   const [ref, width] = useWidth(1100);

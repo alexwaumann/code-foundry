@@ -46,7 +46,7 @@ import (
 // C buffer grown by realloc, and macOS's malloc keeps large freed blocks in the process
 // footprint until the kernel takes them back, which it does lazily: three such passes per
 // attach piled up about three times the snapshot on every attach, to 1.8 GiB on a 36 GiB
-// Mac, with nothing allocated (docs/notes/terminal-attach-memory.md).
+// Mac, with nothing allocated.
 
 // snapshotSlack is what a snapshot can add to the wrapped pass that sizes it: the palette
 // (~8 KiB), padding, the suffix, the title, and the parser continuation.

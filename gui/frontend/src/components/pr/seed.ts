@@ -1,8 +1,7 @@
 /**
- * What the window's copy of a pull request (stores/pullRequests.ts) can say about a pull request while its detail is on its way
- * (docs/notes/pr-open-instant.md), as pure data. The header needs nothing the row lacks; the
- * readiness box shows only what the detail would say too. The verdict stays out: it hangs on
- * write access, auto-merge and the conversations, none of them in a row, so a seeded box never
+ * What the window's copy of a pull request (stores/pullRequests.ts) can say about a pull request while its detail is on its
+ * way, as pure data. The header needs nothing the row lacks; the readiness box shows only what the detail would say too. The
+ * verdict stays out: it hangs on write access, auto-merge and the conversations, none of them in a row, so a seeded box never
  * says Ready to merge. So do the buttons: every action waits for the detail.
  */
 import type { PullRequestDetailView, PullRequestReviewerView, PullRequestView, ReviewStateView } from "@/api/gh";

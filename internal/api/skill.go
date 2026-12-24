@@ -22,8 +22,8 @@ type SkillStore interface {
 
 var _ SkillStore = (*skill.Store)(nil)
 
-// Skill implements codefoundryv1connect.SkillServiceHandler over the skill store
-// (docs/notes/skills-3-api.md).
+// Skill implements codefoundryv1connect.SkillServiceHandler over the skill
+// store.
 type Skill struct {
 	store SkillStore
 }

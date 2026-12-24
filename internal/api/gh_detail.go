@@ -13,7 +13,7 @@ import (
 
 // GhService's pull request detail panel: GetPullRequestDetail, ListReviewerCandidates,
 // SetReviewRequest, RevertPullRequest, MergePullRequest. Thin: the gh store fetches, caches, and talks to
-// GitHub (docs/notes/gh-pr-detail.md).
+// GitHub.
 
 // GetPullRequestDetail returns the detail panel's data for one pull request.
 func (h *Gh) GetPullRequestDetail(ctx context.Context, req *connect.Request[v1.GetPullRequestDetailRequest]) (*connect.Response[v1.GetPullRequestDetailResponse], error) {

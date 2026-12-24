@@ -3,12 +3,11 @@ import { CF, invokeAs, mockPost, mockUrl, openApp, openThreadChanges, resetMock,
 import { paneWith, stripTabs, threadTabOpen } from "./shell-surfaces";
 
 /**
- * A thread asking the user to edit a file, and the keyboard around it
- * (docs/notes/file-edit-3-agent.md), for what only a browser shows: a band arriving while the
- * user types elsewhere, the caret and the mark in the library's shadow root, and the find
- * field and palette handing the keyboard back. What the band says, what is sent and when,
- * and every state are src/components/files/FileRequestBand.test.tsx's and
- * src/stores/fileRequest.test.ts's.
+ * A thread asking the user to edit a file, and the keyboard around it, for what only a
+ * browser shows: a band arriving while the user types elsewhere, the caret and the mark in
+ * the library's shadow root, and the find field and palette handing the keyboard back. What
+ * the band says, what is sent and when, and every state are
+ * src/components/files/FileRequestBand.test.tsx's and src/stores/fileRequest.test.ts's.
  */
 
 const file = (page: Page) => page.getByTestId("file-tab");

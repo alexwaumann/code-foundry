@@ -8,9 +8,9 @@ export type FolderChoiceBusy = "workspace" | "project" | null;
 
 /**
  * The Local folder tab's two choices for a folder that is not a git repository but has git
- * repositories directly inside it (docs/notes/workspaces-v2-6-scan.md): Add as workspace
- * (focused, the default) or Add as project (a plain folder, as before). Each button has one
- * explanatory line beside it; the labels stay short.
+ * repositories directly inside it: Add as workspace (focused, the default) or Add as
+ * project (a plain folder, as before). Each button has one explanatory line beside it; the
+ * labels stay short.
  */
 export function FolderChoice({
   path,

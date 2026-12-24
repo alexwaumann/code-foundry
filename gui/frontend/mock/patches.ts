@@ -1,8 +1,8 @@
 /**
- * The patch preview's mock files (docs/notes/file-previews-5-patch.md): a format-patch with
- * two files, a mailbox of two commits, a plain `diff -u`, a rename with a binary and a mode
- * change, a cut-short diff, a `.diff` that is not one, and a generated large patch. Under
- * the code-foundry fixture checkout's `docs/patches/`, with the daemon's mime (text/x-diff).
+ * The patch preview's mock files: a format-patch with two files, a mailbox of two commits, a
+ * plain `diff -u`, a rename with a binary and a mode change, a cut-short diff, a `.diff`
+ * that is not one, and a generated large patch. Under the code-foundry fixture checkout's
+ * `docs/patches/`, with the daemon's mime (text/x-diff).
  */
 
 const LAYOUT = `diff --git a/gui/frontend/src/stores/layout.ts b/gui/frontend/src/stores/layout.ts

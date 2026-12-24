@@ -31,11 +31,11 @@ const foldedAtFirst = (f: PatchFile) => f.note !== null || f.lines > COLLAPSE_OV
 type Row = { kind: "commit"; index: number } | { kind: "file"; file: PatchFile };
 
 /**
- * The patch kind's body (docs/notes/file-previews-5-patch.md): the commit's subject on top
- * when the patch has one, then every file's section, its sticky row over its diff, in the
- * library's virtualized CodeView (as the PR Code tab), so a long patch mounts only what is in
- * view. A mailbox of several commits gets a row per commit before its files. Unified or
- * split and wrap follow the codeView store.
+ * The patch kind's body: the commit's subject on top when the patch has one, then every
+ * file's section, its sticky row over its diff, in the library's virtualized CodeView (as the
+ * PR Code tab), so a long patch mounts only what is in view. A mailbox of several commits
+ * gets a row per commit before its files. Unified or split and wrap follow the codeView
+ * store.
  */
 export function PatchBody({ file, place, onMode }: PreviewBodyProps) {
   const text = file.text ?? "";

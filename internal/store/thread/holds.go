@@ -6,8 +6,8 @@ import (
 	"strings"
 )
 
-// The user's put-aways hold (docs/notes/snooze-holds-archive-refuses.md). A snooze and an
-// archive are the user's decisions, which another thread cannot undo:
+// The user's put-aways hold. A snooze and an archive are the user's decisions, which
+// another thread cannot undo:
 //
 //   - A message or a wake that is not the user's does not end a snooze: the thread starts
 //     if it must, works and stays snoozed with its time unchanged. Only the user ends one

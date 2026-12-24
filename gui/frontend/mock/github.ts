@@ -311,9 +311,9 @@ export class GhWorld {
         // Awaiting review: one request pending, checks still running.
         this.pr(gp, 12, "renderer: port glyph cache to the new atlas", { headRef: "atlas", checks: rollup(CheckRollupState.PENDING, 9, 0, 4), reviewRequests: ["teammate-kim"], ageMs: 2 * DAY }),
       ],
-      // The PRs page's review queue (docs/notes/prs-inbox-2-gui.md): two requests (one
-      // naming the viewer, one through a team), a review gone stale (needs review again)
-      // and two that wait on their authors.
+      // The PRs page's review queue: two requests (one naming the viewer, one through a
+      // team), a review gone stale (needs review again) and two that wait on their
+      // authors.
       reviewRequested: [
         this.pr(cf, 139, "feat(thread): JSONL transcript discovery", { author: "teammate-kim", headRef: "jsonl", headSha: sha("139"), checks: rollup(CheckRollupState.SUCCESS, 30), reviewRequests: [VIEWER], ageMs: 3 * HOUR }),
         this.pr("other-org/lib", 77, "chore: bump deps", { author: "renovate", checks: rollup(CheckRollupState.SUCCESS, 4), reviewRequests: ["other-org/maintainers"], ageMs: 6 * HOUR }),

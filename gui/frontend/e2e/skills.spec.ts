@@ -2,10 +2,10 @@ import { expect, test, type Page } from "@playwright/test";
 import { mockPost, openApp, resetMock } from "./fixtures";
 
 /**
- * Settings → Skills (docs/notes/skills-page-redesign.md) against the mock's ai-marketplace
- * (mock/skills.ts). Only what needs a browser: the rows, groups, search, chips, switches,
- * menus and Update all are unit-tested in src/components/skill/settings/SkillsPage.test.tsx,
- * the search's ranking and filters in internal/store/skill/marketplace/search_test.go.
+ * Settings → Skills against the mock's ai-marketplace (mock/skills.ts). Only what needs a
+ * browser: the rows, groups, search, chips, switches, menus and Update all are unit-tested
+ * in src/components/skill/settings/SkillsPage.test.tsx, the search's ranking and filters in
+ * internal/store/skill/marketplace/search_test.go.
  */
 
 test.beforeEach(async () => {

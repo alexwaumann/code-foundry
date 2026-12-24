@@ -1,7 +1,7 @@
 /**
- * A page check of a self-contained page (docs/notes/page-self-check.md). Its document runs
- * outside the shell, so a check hears of it what passes over its port: each call with its
- * answer, and what the document says of itself. Nothing that acts runs: nobody is at the page.
+ * A page check of a self-contained page. Its document runs outside the shell, so a check hears
+ * of it what passes over its port: each call with its answer, and what the document says of
+ * itself. Nothing that acts runs: nobody is at the page.
  */
 import { fetchCall } from "@/lib/bridge";
 import type { PageCheckTap } from "@/lib/pageCheck";

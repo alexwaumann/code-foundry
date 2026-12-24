@@ -17,8 +17,8 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk/unstable/hostkit"
 )
 
-// Surface instances (docs/notes/plugins-2-surfaces.md). One instance is one surface for
-// one scope: <plugin>/<surface>/<scope id>. The first watcher opens it in the plugin
+// Surface instances. One instance is one surface for one scope:
+// <plugin>/<surface>/<scope id>. The first watcher opens it in the plugin
 // (surface/open), watchers going from none to some and back flip surface/visibility, and
 // the last one leaving starts a grace after which it is closed (surface/close, reason
 // idle). An open instance whose thread or project goes away is closed at once

@@ -3,10 +3,9 @@ import { invocations, mockPost, openApp, resetMock, row, writes } from "./fixtur
 import { keyboardIn, quickHost, terminalTabs } from "./shell-terminals";
 
 /**
- * A thread's code blocks' header (components/thread/CodeActions.tsx, docs/notes/code-block-header.md):
- * always shown, Run into the thread's quick terminal (a new linked tab when it is busy), over
- * the mock's scripted thread s-r1. What the header holds is CodeActions.test.tsx's; here only
- * what a browser shows.
+ * A thread's code blocks' header (components/thread/CodeActions.tsx): always shown, Run into the
+ * thread's quick terminal (a new linked tab when it is busy), over the mock's scripted thread s-r1.
+ * What the header holds is CodeActions.test.tsx's; here only what a browser shows.
  */
 
 test.beforeEach(async () => {

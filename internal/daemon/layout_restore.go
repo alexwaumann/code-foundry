@@ -13,14 +13,14 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/termsave"
 )
 
-// Terminals across a daemon restart (docs/notes/terminal-restore.md). No terminal survives
-// the daemon, so the glue keeps, for every shell the layout holds (an open tab, a remembered
-// tab of a closed or snoozed thread) and every quick shell, the folder it was last in and the
-// command in its foreground (termsave, written saveDelay after they change, so a crash is
-// covered too). At start, a held terminal that is gone and has such a row is not dropped by the
-// sweep: its tab stays, waiting (pending), and gets a fresh login shell in that folder, or in
-// its thread's checkout (a free shell's: the home directory) when the folder is gone. An open
-// quick terminal whose shell is gone waits the same way (pendingQuick).
+// Terminals across a daemon restart. No terminal survives the daemon, so the glue keeps, for
+// every shell the layout holds (an open tab, a remembered tab of a closed or snoozed thread)
+// and every quick shell, the folder it was last in and the command in its foreground (termsave,
+// written saveDelay after they change, so a crash is covered too). At start, a held terminal
+// that is gone and has such a row is not dropped by the sweep: its tab stays, waiting
+// (pending), and gets a fresh login shell in that folder, or in its thread's checkout (a free
+// shell's: the home directory) when the folder is gone. An open quick terminal whose shell is
+// gone waits the same way (pendingQuick).
 //
 // When a waiting shell starts: at start, every waiting tab open in the current space and the
 // quick terminal of a thread shown there; after that, a tab when it is shown (the active tab

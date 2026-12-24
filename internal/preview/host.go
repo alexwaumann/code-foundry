@@ -6,15 +6,15 @@ import (
 	"strings"
 )
 
-// Each grant has an origin of its own on the pages listener, http://<grant>.localhost:<port>
-// (docs/notes/page-preview-serving.md), where / is the grant's directory. A page's
-// root-absolute URLs (/assets/index.js, the default of most bundlers, href="/about.html",
-// <base href="/">) then name files of its own tree, as on any static server, rather than the
-// pages listener's root, where nothing is. The host carries the grant as the path did, so a
-// grant reads exactly what it read before, and pages of different grants are different
-// origins. macOS resolves every *.localhost name to loopback, and WebKit and Go do too; the
-// app's App Transport Security lets the webview load plain HTTP from them (the localhost
-// exception in gui/build/darwin/Info.*.plist).
+// Each grant has an origin of its own on the pages listener,
+// http://<grant>.localhost:<port>, where / is the grant's directory. A page's root-absolute
+// URLs (/assets/index.js, the default of most bundlers, href="/about.html", <base href="/">)
+// then name files of its own tree, as on any static server, rather than the pages listener's
+// root, where nothing is. The host carries the grant as the path did, so a grant reads
+// exactly what it read before, and pages of different grants are different origins. macOS
+// resolves every *.localhost name to loopback, and WebKit and Go do too; the app's App
+// Transport Security lets the webview load plain HTTP from them (the localhost exception in
+// gui/build/darwin/Info.*.plist).
 
 // hostSuffix is what follows the grant in a grant's host name.
 const hostSuffix = ".localhost"

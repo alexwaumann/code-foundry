@@ -7,10 +7,10 @@ import { useThreadsStore } from "./threads";
 const SRC = CALLS + BRIDGE;
 
 /*
- * A page's copies kept in step (docs/notes/page-storage-change-event.md): the daemon's
- * bridge.js, run against a fake window, wired to this window's bridge host as HtmlFrame wires
- * them, over a fake PageService. A card and a tab of one page file are two such frames.
- * The script's own rules are in lib/cfBridgeScript.test.ts, the host's in bridgeHost.test.ts.
+ * A page's copies kept in step: the daemon's bridge.js, run against a fake window, wired to
+ * this window's bridge host as HtmlFrame wires them, over a fake PageService. A card and a
+ * tab of one page file are two such frames. The script's own rules are in
+ * lib/cfBridgeScript.test.ts, the host's in bridgeHost.test.ts.
  */
 
 // PageService's per-file storage, in memory.

@@ -43,8 +43,8 @@ var allowedCommands = []string{
 //
 // the same flags a managed laptop lets naming use (no hooks, no --strict-mcp-config, no
 // --mcp-config). The user's settings files still load: they may hold the Bedrock env and
-// credentials setup (docs/notes/search-5-agent-daemon.md). An allow rule there can widen
-// what the run may run; the daemon's side of that is the scoped token runEnv gives its CLI.
+// credentials setup. An allow rule there can widen what the run may run; the daemon's side
+// of that is the scoped token runEnv gives its CLI.
 func runArgs(claude, sessionID, model, prompt string) []string {
 	argv := []string{claude, "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
 		"--session-id", sessionID, "--model", model, "--effort", runEffort,

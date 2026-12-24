@@ -1,5 +1,5 @@
 // Command sweep runs main's whole suite on this Mac after every merge, and acts on the
-// result (docs/notes/local-sweep.md):
+// result:
 //
 //	sweep tick       what the launchd agent runs every two minutes: when origin/<branch>
 //	                 has moved since the last sweep, run `make check` on its newest commit

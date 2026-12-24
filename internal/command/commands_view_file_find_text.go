@@ -4,7 +4,7 @@ import "context"
 
 // ViewFileFindText is the ShowView name of file.find.text: the file finder in its Text mode
 // (Search in Files…) over the thread on screen. Like file.find, a window that shows a thread
-// with a project opens it, any other ignores it (docs/notes/file-search-5-text-mode.md).
+// with a project opens it, any other ignores it.
 const ViewFileFindText = "file.find.text"
 
 // fileFindTextCommand is file.find.text: the finder's Text mode, the lines of the thread's

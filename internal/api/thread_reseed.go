@@ -9,8 +9,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 )
 
-// Resident threads and reseeds (docs/notes/ember-1-primitives.md): the Thread fields and
-// the Reseed handler.
+// Resident threads and reseeds: the Thread fields and the Reseed handler.
 
 // residentToProto maps a thread's kind, resident name, epoch and reseed state.
 func residentToProto(s thread.Thread, p *v1.Thread) {

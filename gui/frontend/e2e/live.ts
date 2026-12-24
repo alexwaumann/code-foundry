@@ -1,8 +1,7 @@
 /**
- * Shared helpers of the opt-in live e2e suite (e2e/live*.spec.ts): the GUI against a REAL
- * daemon on a scratch home, real Claude Code and (for some specs) real `gh`. How to run it,
- * what it needs and what it costs: docs/notes/live-e2e.md. Not part of `make check` or
- * `make gui-e2e`.
+ * Shared helpers of the opt-in live e2e suite (e2e/live.spec.ts): the GUI against a REAL
+ * daemon on a scratch home and real Claude Code. How to run it, what it needs and what it
+ * costs: docs/testing.md, "Live e2e". Not part of `make check` or `make gui-e2e`.
  */
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -30,7 +29,7 @@ const realHome = path.join(os.homedir(), ".code-foundry");
  */
 export function requireLive(...needs: string[]): void {
   const missing = needs.filter((n) => !process.env[n]);
-  test.skip(!LIVE || !HOME || missing.length > 0, `live e2e: LIVE_DAEMON=1, CODE_FOUNDRY_HOME${needs.map((n) => `, ${n}`).join("")} (docs/notes/live-e2e.md)`);
+  test.skip(!LIVE || !HOME || missing.length > 0, `live e2e: LIVE_DAEMON=1, CODE_FOUNDRY_HOME${needs.map((n) => `, ${n}`).join("")} (docs/testing.md)`);
   if (HOME && path.resolve(HOME) === realHome) throw new Error(`live e2e refuses the real home ${realHome}: use a scratch one`);
 }
 
@@ -96,14 +95,14 @@ export function projectAt(dir: string): string {
 export function liveProject(): LiveProject {
   const want = process.env.LIVE_PROJECT ?? "";
   const p = listProjects().find((x) => !want || x.name === want || x.id === want);
-  if (!p) throw new Error(want ? `no project ${want}` : "register a scratch project first (docs/notes/live-e2e.md)");
+  if (!p) throw new Error(want ? `no project ${want}` : "register a scratch project first (docs/testing.md)");
   return p;
 }
 
 /** A workspace by name, with its projects in member order. */
 export function liveWorkspace(name: string): { workspace: { id: string; name: string }; members: LiveProject[] } {
   const w = ((cliJson("workspace", "list") as { items?: { id: string; name: string; members?: string[] }[] }).items ?? []).find((x) => x.name === name);
-  if (!w) throw new Error(`no workspace ${name} (docs/notes/live-e2e.md)`);
+  if (!w) throw new Error(`no workspace ${name} (docs/testing.md)`);
   const projects = listProjects();
   const members = (w.members ?? []).flatMap((id) => projects.filter((p) => p.id === id));
   return { workspace: { id: w.id, name: w.name }, members };

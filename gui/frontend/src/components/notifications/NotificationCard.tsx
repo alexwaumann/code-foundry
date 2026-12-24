@@ -61,13 +61,12 @@ export interface NotificationCardOptions {
 }
 
 /**
- * One notification (docs/notes/notifications-3-bell.md): the level's icon and the source in the
- * level's tone, its age, the host's Snooze and Dismiss; the title, the body, the thread it names
- * as a link; then the plugin's buttons (up to three, the first the primary), each running
- * notification.act with its number. A time-sensitive one is tinted. The bell's list draws it, and
- * so does a thread row's hover card, there with `hideThread` (the card is that thread's already;
- * docs/notes/notifications-4-row-mark.md). `onMenuOpenChange` hears the snooze menu open and
- * shut: the row's card stays open while its menu is up.
+ * One notification: the level's icon and the source in the level's tone, its age, the host's
+ * Snooze and Dismiss; the title, the body, the thread it names as a link; then the plugin's
+ * buttons (up to three, the first the primary), each running notification.act with its number. A
+ * time-sensitive one is tinted. The bell's list draws it, and so does a thread row's hover card,
+ * there with `hideThread` (the card is that thread's already). `onMenuOpenChange` hears the
+ * snooze menu open and shut: the row's card stays open while its menu is up.
  */
 export function NotificationCard({ notification: n, className, hideThread = false, onMenuOpenChange }: { notification: NotificationView } & NotificationCardOptions) {
   const plugin = usePlugin(n.source);

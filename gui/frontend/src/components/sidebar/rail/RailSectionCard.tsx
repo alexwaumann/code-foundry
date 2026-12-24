@@ -12,15 +12,15 @@ import { ThreadListbox } from "../shell/ThreadListbox";
 import { RAIL_CARD_MAX, railTileClass } from "./railLook";
 
 /**
- * Working, Snoozed or Archived on the rail (docs/notes/sidebar-rail.md): one icon, and hovering
- * or focusing it opens a card beside the rail listing the section's rows as the expanded sidebar
- * draws them, "a menu inside a hover card". The rows are the expanded footer's (PanelRows over the
- * row views) inside the sidebar's listbox (ThreadListbox), so a row clicks, right-clicks, drags
- * and shows its own hover card as it does there. The card lists every row whatever the section's
- * collapsed state in the expanded sidebar, and never changes that state. While the selected
- * thread (the listbox's selectedKey: the focused pane's thread or draft) is one of the section's
- * rows, the icon takes a thread icon's selected fill, so the rail always shows where the open
- * thread is; the row inside the card shows as selected too.
+ * Working, Snoozed or Archived on the rail: one icon, and hovering or focusing it opens a card
+ * beside the rail listing the section's rows as the expanded sidebar draws them, "a menu inside a
+ * hover card". The rows are the expanded footer's (PanelRows over the row views) inside the
+ * sidebar's listbox (ThreadListbox), so a row clicks, right-clicks, drags and shows its own hover
+ * card as it does there. The card lists every row whatever the section's collapsed state in the
+ * expanded sidebar, and never changes that state. While the selected thread (the listbox's
+ * selectedKey: the focused pane's thread or draft) is one of the section's rows, the icon takes a
+ * thread icon's selected fill, so the rail always shows where the open thread is; the row inside
+ * the card shows as selected too.
  */
 
 /** The card's open and close delay: the pointer crosses the gap from the icon into it within it. */

@@ -1,7 +1,6 @@
 /**
- * The Pull Requests page's table columns (docs/notes/prs-shrink-2-gui.md): each table
- * shows the columns it has room for, dropping the least important first as it narrows.
- * Pure.
+ * The Pull Requests page's table columns: each table shows the columns it has room
+ * for, dropping the least important first as it narrows. Pure.
  */
 import { fitColumns } from "@/components/table/fit";
 import type { Section } from "./pageModel";

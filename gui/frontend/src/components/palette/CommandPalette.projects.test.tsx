@@ -15,10 +15,10 @@ const { useCommandsStore } = await import("@/stores/commands");
 const { useUiStore } = await import("@/stores/ui");
 
 /**
- * The command palette's project commands (docs/notes/add-project-4-create.md): the ones with
- * their own dialog open it instead of prompting, and a path prompt completes folders as the
- * Add Project dialog does but takes a clicked one (no chevron). Which commands the daemon lists
- * where is internal/command's (commands_project_create_test.go); e2e keeps cmd+k itself.
+ * The command palette's project commands: the ones with their own dialog open it instead of
+ * prompting, and a path prompt completes folders as the Add Project dialog does but takes a
+ * clicked one (no chevron). Which commands the daemon lists where is internal/command's
+ * (commands_project_create_test.go); e2e keeps cmd+k itself.
  */
 
 const command = (name: string, title: string, o: Partial<CommandView> = {}): CommandView => ({ name, title, description: "", category: "Project", args: [], keybindings: [], available: true, ...o });

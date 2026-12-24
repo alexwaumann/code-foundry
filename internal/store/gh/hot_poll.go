@@ -11,8 +11,8 @@ import (
 	"time"
 )
 
-// Foreground fast-poll loop for actively viewed hot open pull requests
-// (docs/notes/perf-gh-hot-pr-fast-poll.md).
+// Foreground fast-poll loop for actively viewed hot open pull
+// requests.
 //
 // While the GUI is in PresenceForeground, a pull request opened in the detail panel
 // (FullPullRequest) or written to (confirm, invalidateFull) holds a bounded hot

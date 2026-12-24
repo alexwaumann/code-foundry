@@ -10,7 +10,7 @@ import (
 
 // Restart restarts a running thread's Claude with the same conversation; Thread
 // carries plugin_env_stale and plugin_env_change (internal/store/thread/envstale.go,
-// restart.go; docs/notes/plugins-env-restart.md).
+// restart.go).
 func (h *Thread) Restart(ctx context.Context, req *connect.Request[v1.RestartThreadRequest]) (*connect.Response[v1.RestartThreadResponse], error) {
 	s, restarted, err := h.store.Restart(ctx, req.Msg.GetId())
 	if err != nil {

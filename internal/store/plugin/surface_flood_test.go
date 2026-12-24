@@ -15,7 +15,7 @@ func TestSurfaceFloodThrottleLifts(t *testing.T) {
 	// The host's clock moves only when the test moves it. A clock of time.Now plus the skew
 	// also counted the real time each act took: under load (-race, a busy runner) one flood
 	// of 100 views took over a second, so a window was more than two seconds old when the
-	// next one began and did not count as a flooding second (docs/notes/flaky-ci-tests.md).
+	// next one began and did not count as a flooding second.
 	base := time.Now()
 	var skew atomic.Int64
 	e := newSurfEnv(t, func(o *plugin.Options) {

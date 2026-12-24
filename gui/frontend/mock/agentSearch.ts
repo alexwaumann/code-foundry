@@ -1,12 +1,11 @@
 /**
- * Mock SearchService (docs/notes/search-5-agent-daemon.md "For PR 6", search-6-agent-gui.md)
- * and the search.* commands: the history (50 entries, Find entries replaced by query) and
- * a scripted agent run over the world's threads. Watch follows the daemon's order: one
- * snapshot (version V), then step/hit/answer/status events with versions V+1…, the stream
- * ending after the status; a finished or Find entry sends its snapshot alone; a change
- * only a snapshot says (opened, seen, promoted) comes as another snapshot; a forgotten
- * entry ends the stream NOT_FOUND. WatchRecent sends the whole list now and after every
- * change. `unseen` turns true when a run ends on its own (not when stopped), false on
+ * Mock SearchService and the search.* commands: the history (50 entries, Find entries
+ * replaced by query) and a scripted agent run over the world's threads. Watch follows the
+ * daemon's order: one snapshot (version V), then step/hit/answer/status events with versions
+ * V+1…, the stream ending after the status; a finished or Find entry sends its snapshot
+ * alone; a change only a snapshot says (opened, seen, promoted) comes as another snapshot; a
+ * forgotten entry ends the stream NOT_FOUND. WatchRecent sends the whole list now and after
+ * every change. `unseen` turns true when a run ends on its own (not when stopped), false on
  * MarkSeen or Promote. EventService's search source sends the activity (the sidebar's row)
  * on connect and when it changes; a daemon restart fails what runs.
  *

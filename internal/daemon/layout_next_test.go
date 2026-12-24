@@ -11,7 +11,7 @@ import (
 // A put-away from the app with a next thread does its layout part first
 // (internal/command/commands_thread_next.go); the glue's own op, run when the thread store
 // reports the put-away, then changes nothing more: no composer replaces the next thread, and
-// the wake puts the snoozed thread's tab back beside it (docs/notes/next-thread-after-close.md).
+// the wake puts the snoozed thread's tab back beside it.
 func TestLayoutGlueAfterANextThread(t *testing.T) {
 	t.Run("snooze", func(t *testing.T) {
 		e := newGlueEnv(t, []thread.Thread{th("th-a"), th("th-b")}, nil)

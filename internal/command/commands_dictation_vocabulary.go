@@ -10,10 +10,10 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 )
 
-// dictation.vocabulary.* (docs/notes/dictation-vocabulary.md): the names and terms dictation
-// spells the user's way. No verb lists them and no result, error or event has one: whatever can run
-// a command (a page, a plugin, an agent) would read the names of the people the user works with.
-// The list is in Settings → Dictation, which gets it from DictationService.
+// dictation.vocabulary.*: the names and terms dictation spells the user's way. No verb lists them
+// and no result, error or event has one: whatever can run a command (a page, a plugin, an agent)
+// would read the names of the people the user works with. The list is in Settings → Dictation,
+// which gets it from DictationService.
 
 // ViewDictationTerm is the ShowView name of dictation.vocabulary.add without a term: the add form
 // in Settings → Dictation.

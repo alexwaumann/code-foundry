@@ -250,8 +250,8 @@ func (rm spaceRemoval) question() string {
 	return q
 }
 
-// spaceRemove is space.remove (shell-model.md: removing a space drops its tabs and panes,
-// and its threads move to another space or are all archived; the last space stays).
+// spaceRemove is space.remove: removing a space drops its tabs and panes, and its
+// threads move to another space or are all archived; the last space stays.
 func (l layout) spaceRemove() Command {
 	return Command{
 		Name: "space.remove", Title: "Remove Space", Category: layoutCategory,

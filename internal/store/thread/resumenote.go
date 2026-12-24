@@ -6,16 +6,15 @@ import (
 	"time"
 )
 
-// The resume note (docs/notes/orch-child-context.md). When something other than the
-// user stops a thread's turn, Claude only sees Claude Code's own words for it: "[Request
-// interrupted by user]", or for a tool call "The user doesn't want to proceed with this
-// tool use... STOP", and reads it as a rejection, although its last tool call may have
-// run (a commit and push did, E4 of the 2026-10-19 battle test). So the stop leaves a
-// note pending on the thread, and the next user message Claude gets, whoever sends it
-// (the user, another thread, a wake), starts with one line saying what really happened.
-// The note is persisted (threads.resume_note, migration 0036), so a daemon restart keeps
-// it, shown on that message's item (Item.Note), and cleared once the message went out
-// (runner.sendMessage). A newer stop replaces a pending note.
+// The resume note. When something other than the user stops a thread's turn, Claude only
+// sees Claude Code's own words for it: "[Request interrupted by user]", or for a tool
+// call "The user doesn't want to proceed with this tool use... STOP", and reads it as a
+// rejection, although its last tool call may have run (a commit and push did). So the
+// stop leaves a note pending on the thread, and the next user message Claude gets,
+// whoever sends it (the user, another thread, a wake), starts with one line saying what
+// really happened. The note is persisted (threads.resume_note, migration 0036), so a
+// daemon restart keeps it, shown on that message's item (Item.Note), and cleared once
+// the message went out (runner.sendMessage). A newer stop replaces a pending note.
 //
 // Causes: the budget stop (budget.go); an interrupt another thread asked for
 // (Store.Interrupt with by, the CLI's thread interrupt inside a thread) while the

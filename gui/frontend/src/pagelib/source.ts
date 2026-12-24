@@ -3,7 +3,6 @@
  * (the one its transform runs, so jsx.js carries no second parser): the import specifiers to
  * make absolute, JSX tags that close the wrong element (Sucrase compiles `<b>…</div>`
  * without a word), and the source line an error points at, numbered as in the .html file.
- * docs/notes/page-library-fixes-a.md.
  */
 import { parse, type SucraseToken } from "sucrase/dist/esm/parser/index.js";
 import { ContextualKeyword } from "sucrase/dist/esm/parser/tokenizer/keywords.js";

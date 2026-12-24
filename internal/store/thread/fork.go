@@ -8,12 +8,11 @@ import (
 	"time"
 )
 
-// A fork's conversation (docs/notes/fork-copies-history.md). Claude continues the
-// parent's transcript (--resume --fork-session), so the fork's log starts with a copy of
-// the parent's items, then a note saying where the copy ends. A parent that is itself a
-// fork holds its own parent's copy, so forks of forks need nothing more. A fork from a
-// turn (ForkOptions.At, forkcut.go) copies the items up to that turn's end and its note
-// names the turn.
+// A fork's conversation. Claude continues the parent's transcript (--resume
+// --fork-session), so the fork's log starts with a copy of the parent's items, then a
+// note saying where the copy ends. A parent that is itself a fork holds its own parent's
+// copy, so forks of forks need nothing more. A fork from a turn (ForkOptions.At,
+// forkcut.go) copies the items up to that turn's end and its note names the turn.
 
 // forkWhy is why a copied tool call or request stopped: the fork's Claude never runs it.
 const forkWhy = "the thread was forked before it finished"

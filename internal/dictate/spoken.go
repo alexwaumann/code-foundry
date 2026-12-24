@@ -7,9 +7,9 @@ import (
 )
 
 // This file is the order in which a phrase's text is worked on after Whisper; each step has a
-// file of its own (docs/notes/dictation-spoken-text.md). The English word lists and most of
-// the rules are ported from Hex (spoken_formatting.rs, spoken_symbols.rs, filler_words.rs,
-// repeats.rs and cleanup/v2/itn/code.rs; MIT, see gui/frontend/public/HEX-LICENSE.md).
+// file of its own. The English word lists and most of the rules are ported from Hex
+// (spoken_formatting.rs, spoken_symbols.rs, filler_words.rs, repeats.rs and
+// cleanup/v2/itn/code.rs; MIT, see gui/frontend/public/HEX-LICENSE.md).
 
 // Spoken says which steps the settings ask for.
 type Spoken struct {
@@ -29,7 +29,7 @@ type Spoken struct {
 type CleanUpModel func(ctx context.Context, phrase string, terms []string) (cleaned string, ok bool)
 
 // CleanUpWait bounds the clean-up model's time on one phrase. It takes 5 ms, and 80 ms at most
-// of 4,000 measured (docs/notes/dictation-cleanup-model.md).
+// of 4,000 measured.
 const CleanUpWait = 250 * time.Millisecond
 
 // Pipeline is what happens to a phrase between Whisper and whoever reads it. The engine is not

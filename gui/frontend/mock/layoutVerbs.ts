@@ -4,7 +4,6 @@
  * Each runs the op its Go command runs through `MockLayout.apply`, defaulting to the stored focus
  * as the user's call does, and answers Go's `LayoutResult` JSON ({rev, changed, ...result}). The
  * space, pane, tab, view and ui verbs are the layout area's (mock/areas/layout.ts).
- * See docs/notes/shell-11-pane-grid.md.
  */
 import { CallOrigin, type UiContext } from "../src/gen/codefoundry/v1/command_pb";
 import { verb, type CommandEntry } from "./command";

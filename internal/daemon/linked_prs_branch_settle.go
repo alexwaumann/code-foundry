@@ -10,13 +10,12 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 )
 
-// Settling old branch links (docs/notes/linked-prs-default-branch.md). Branch links made
-// before the default branch was left out, and before each link recorded the head it
-// matched, have no Head. Each is settled once: dropped (with its copies up the
-// CreatedBy chain) when its pull request's head is its project's default branch, else
-// given its head. The head comes from the GitHub store's cached lists when they have
-// the pull request, else from one read of it (its cached detail when fresh) per daemon
-// run; a read that fails is tried again on the next start.
+// Settling old branch links. Branch links made before the default branch was left out,
+// and before each link recorded the head it matched, have no Head. Each is settled once:
+// dropped (with its copies up the CreatedBy chain) when its pull request's head is its
+// project's default branch, else given its head. The head comes from the GitHub store's
+// cached lists when they have the pull request, else from one read of it (its cached
+// detail when fresh) per daemon run; a read that fails is tried again on the next start.
 
 // prHead is what settling needs of a pull request.
 type prHead struct {

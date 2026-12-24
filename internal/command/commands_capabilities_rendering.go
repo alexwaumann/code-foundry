@@ -22,7 +22,7 @@ type Rendering struct {
 // daemon cannot list. Keep it honest: check gui/frontend/src (components/thread/Code.tsx,
 // components/pr/Markdown.tsx, lib/inlineHtml.ts, lib/codeActions.ts, lib/pathChips.ts,
 // components/thread/ToolDetail.tsx, components/files/) before adding or changing a line,
-// and say what does not render too. docs/notes/control-4-capabilities.md.
+// and say what does not render too.
 var Renderings = slices.Concat(renderings, pageLibrary(), renderingsAfter)
 
 var renderings = []Rendering{
@@ -74,8 +74,8 @@ var renderings = []Rendering{
 		"in a header with cf.fetch."},
 }
 
-// pageLibrary is the page library (docs/notes/page-library.md): React pages with the app's
-// components, a line per import specifier and per file a page names.
+// pageLibrary is the page library: React pages with the app's components, a line per
+// import specifier and per file a page names.
 func pageLibrary() []Rendering {
 	out := []Rendering{{"react pages", "A page shown with view.inline can be a React app with the app's own components and no build step: " +
 		"<script src=\"" + pagelib.JSXPath + "\"></script> in <head>, then the code in <script type=\"text/tsx\"> (modules, run in order) importing " +

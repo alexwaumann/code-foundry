@@ -63,8 +63,8 @@ func TestPorts(t *testing.T) {
 	}
 }
 
-// liftLsofLimit lifts lsof's limit for a test that is not about it: a starved machine passes it
-// (docs/notes/slow-suite.md), and go test's -timeout guards a hang. No test here runs in parallel.
+// liftLsofLimit lifts lsof's limit for a test that is not about it: a starved machine passes it,
+// and go test's -timeout guards a hang. No test here runs in parallel.
 func liftLsofLimit(t *testing.T) {
 	t.Helper()
 	limit := lsofTimeout

@@ -2,12 +2,12 @@ import { expect, test, type Page } from "@playwright/test";
 import { mockPost, mockUrl, openApp, resetMock } from "./fixtures";
 
 /**
- * Panes as the default for new homes only (docs/notes/threads-open-as-3-default.md), what only a
- * real browser shows: the notice an existing home gets, whose Open settings opens the settings
- * sheet with the Threads open as row scrolled into view and its dropdown focused, leaving the
- * notice in the bell. The step's rules are Go's (internal/store/settings defaultchange_test.go,
- * internal/daemon default_change_test.go), the mock's control mock/world.test.ts, the jump's
- * retry src/stores/views.test.ts.
+ * Panes as the default for new homes only, what only a real browser shows: the notice an
+ * existing home gets, whose Open settings opens the settings sheet with the Threads open as row
+ * scrolled into view and its dropdown focused, leaving the notice in the bell. The step's rules
+ * are Go's (internal/store/settings defaultchange_test.go, internal/daemon
+ * default_change_test.go), the mock's control mock/world.test.ts, the jump's retry
+ * src/stores/views.test.ts.
  */
 
 test.beforeEach(async () => {

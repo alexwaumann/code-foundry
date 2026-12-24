@@ -191,12 +191,11 @@ function Notices({ searching }: { searching: boolean }) {
 }
 
 /**
- * Settings → Skills (docs/notes/skills-page-redesign.md): Claude Code plugins and standalone
- * skills from the marketplaces Claude Code has, on the catalog layout Settings → Plugins
- * shares. By default what is installed, grouped (Needs you, Enabled, Disabled); typing
- * adds the marketplace's hits after the installed rows that match; Browse all is the
- * marketplace alone. The page holds the marketplace open (stores/skill.ts), so a new epoch
- * re-reads it.
+ * Settings → Skills: Claude Code plugins and standalone skills from the marketplaces Claude
+ * Code has, on the catalog layout Settings → Plugins shares. By default what is installed,
+ * grouped (Needs you, Enabled, Disabled); typing adds the marketplace's hits after the
+ * installed rows that match; Browse all is the marketplace alone. The page holds the
+ * marketplace open (stores/skill.ts), so a new epoch re-reads it.
  */
 export function SkillsPage({ page, section }: { schema: SettingsSchemaView; page: SettingPageView; section?: string | null | undefined }) {
   const { text, tiers, kinds, type, pickTier, pickKind } = useSkillQueryState();

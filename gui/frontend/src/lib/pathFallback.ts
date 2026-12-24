@@ -1,10 +1,10 @@
 /**
- * Where a File tab's missing path most likely is (docs/notes/model-paths.md). A model
- * sometimes writes a path relative to a folder it worked in (`src/a.ts` for
- * `gui/frontend/src/a.ts`) or cut short, and its chip resolves it against the thread's
- * checkout, where nothing is. When that read is not found, the tab asks the checkout's
- * file search (the composer's "@" completion) for the path's file name once, and opens the
- * one file whose checkout-relative path ends with the typed one. Pure.
+ * Where a File tab's missing path most likely is. A model sometimes writes a path relative
+ * to a folder it worked in (`src/a.ts` for `gui/frontend/src/a.ts`) or cut short, and its
+ * chip resolves it against the thread's checkout, where nothing is. When that read is not
+ * found, the tab asks the checkout's file search (the composer's "@" completion) for the
+ * path's file name once, and opens the one file whose checkout-relative path ends with the
+ * typed one. Pure.
  *
  * A thread's cwd is always a checkout's root (a project's worktree, a workspace member's,
  * or home for a thread without a project, which has no search), so walking up from the cwd

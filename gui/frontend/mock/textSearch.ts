@@ -1,10 +1,9 @@
 /**
- * FilesystemService.SearchText for the mock daemon, as internal/textsearch
- * (docs/notes/file-search-4-text-rpc.md): the same file set as SearchFiles (a project's mock
- * files plus the ignored files its patterns include, marked), the same query rules (literal
- * text with smart case; match case, whole word, regex), caps, cut lines, code-point ranges,
- * order (sources as sent, a source's files by path in UTF-8 byte order) and summary. Files
- * with a NUL are binary and skipped.
+ * FilesystemService.SearchText for the mock daemon, as internal/textsearch: the same file
+ * set as SearchFiles (a project's mock files plus the ignored files its patterns include,
+ * marked), the same query rules (literal text with smart case; match case, whole word,
+ * regex), caps, cut lines, code-point ranges, order (sources as sent, a source's files by
+ * path in UTF-8 byte order) and summary. Files with a NUL are binary and skipped.
  *
  * A regex is checked and translated as ripgrep's Rust syntax (mock/rustRegex.ts), so a
  * refused one has regex-syntax's words. Where it differs from ripgrep: whole word is a

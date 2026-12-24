@@ -1,9 +1,9 @@
 /**
- * Auto-tidy in the mock daemon (internal/daemon/auto_tidy.go, docs/notes/auto-tidy.md): idle
- * threads saved for later and saved threads archived, each after the settings
- * threads.auto_save_after and threads.auto_archive_after (both off by default). The mock has no
- * wall-clock pass of its own; POST /__mock/auto-tidy runs one, as if `days` more days had passed.
- * The rules are the daemon's, simplified to the mock's thread (thread.AutoSaveDue, AutoArchiveDue).
+ * Auto-tidy in the mock daemon (internal/daemon/auto_tidy.go): idle threads saved for later and
+ * saved threads archived, each after the settings threads.auto_save_after and
+ * threads.auto_archive_after (both off by default). The mock has no wall-clock pass of its own;
+ * POST /__mock/auto-tidy runs one, as if `days` more days had passed. The rules are the daemon's,
+ * simplified to the mock's thread (thread.AutoSaveDue, AutoArchiveDue).
  */
 import { ThreadState, ThreadStatus } from "../src/gen/codefoundry/v1/thread_lifecycle_pb";
 import type { MockNotificationAction, PostInput } from "./notifications";

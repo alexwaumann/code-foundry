@@ -1,9 +1,8 @@
 /**
- * Threads in the mock daemon (docs/notes/rendered-threads-2-gui.md): one scripted
- * conversation, the sketch's "Fix stale PR badge" (docs/sketches/rendered-thread), in the
- * states the sketch shows, a short history for each default-world thread (seed), plus
- * ThreadService.WatchThread / Send / Interrupt and the EventService `thread` source (pending
- * requests only, like the daemon since PR 1's review).
+ * Threads in the mock daemon: one scripted conversation, the sketch's "Fix stale PR badge"
+ * (docs/sketches/rendered-thread), in the states the sketch shows, a short history for each
+ * default-world thread (seed), plus ThreadService.WatchThread / Send / Interrupt and the
+ * EventService `thread` source (pending requests only, like the daemon since PR 1's review).
  *
  *   POST /__mock/thread?state=permission|question|streaming|idle|parallel|multi[&id=s-r1]
  *        (re)creates the scripted thread in that state; returns { id }. parallel: an Edit
@@ -21,15 +20,14 @@
  * thread.send appends the user message, streams a short reply over ~1 s and ends the turn;
  * thread.interrupt ends a running turn as interrupted and withdraws its pending requests (not a
  * worker's question it passed up to the user, which outlives its turn); the user's own queued
- * steers become not sent first, like the daemon's hold (docs/notes/cancel-queued-messages.md).
- * thread.message.cancel takes back the user's own queued or not sent message (it leaves the log:
- * an update with delivery CANCELLED); POST /__mock/thread/steer?do=late makes the next Cancel
- * find it read. thread.message.resend sends a not sent one again and drops the old one.
- * thread.respond (and ThreadService.Respond) resolves a request like the daemon: once
- * nothing is pending, an allowed tool runs and Claude carries on, a denied one makes Claude
- * reply to the reason, answers are echoed; then the turn ends. thread.set-effort applies at
- * once when idle ("Set reasoning to …" after ~300 ms), else when the turn ends
- * (Thread.effort_pending meanwhile).
+ * steers become not sent first, like the daemon's hold. thread.message.cancel takes back the
+ * user's own queued or not sent message (it leaves the log: an update with delivery CANCELLED);
+ * POST /__mock/thread/steer?do=late makes the next Cancel find it read. thread.message.resend
+ * sends a not sent one again and drops the old one. thread.respond (and ThreadService.Respond)
+ * resolves a request like the daemon: once nothing is pending, an allowed tool runs and Claude
+ * carries on, a denied one makes Claude reply to the reason, answers are echoed; then the turn
+ * ends. thread.set-effort applies at once when idle ("Set reasoning to …" after ~300 ms), else
+ * when the turn ends (Thread.effort_pending meanwhile).
  */
 import { sampleWakes, scriptWaiting, type WakeInit } from "./wakes";
 import { ANSWER, ANSWER_HEAD, ANSWER_STREAMING, EDIT_NEW, EDIT_OLD, EDIT_PATCH, FAIL_OUTPUT, GO_BLOCK, GREP_OUTPUT, MOCK_ATTACHMENT, PUSH, QUESTIONS } from "./threadScript";
@@ -100,7 +98,7 @@ export interface SeedHistory {
    * note-created-by, with its creator's id in createdBy).
    */
   note?: { id: string; text: string; createdBy?: string };
-  /** Wake messages the daemon sent after the history (docs/notes/agents-4-wake.md): header line and JSON payload. */
+  /** Wake messages the daemon sent after the history: header line and JSON payload. */
   wakes?: { title: string; json: string }[];
 }
 
@@ -449,9 +447,9 @@ export class MockThreadLogs {
   failTurn = "";
   /**
    * POST /__mock/thread/api-error[?text=…]: the next message's request fails the way Claude
-   * Code reports it (docs/notes/api-error-reply-flag.md): a synthetic assistant text with
-   * its error wording (api_error set; default the captured invalid-key text), then an
-   * is_error turn end with subtype success; "" for none.
+   * Code reports it: a synthetic assistant text with its error wording (api_error set;
+   * default the captured invalid-key text), then an is_error turn end with subtype success;
+   * "" for none.
    */
   apiError = "";
 
@@ -1012,8 +1010,8 @@ export class MockThreadLogs {
 
   /**
    * A tool call that starts running now and keeps running (POST /__mock/thread/tool): the
-   * live turn's running row, or one more of a parallel batch (docs/notes/running-rows.md).
-   * Its item id is its tool_use id, like the daemon's; /finish ends it interrupted.
+   * live turn's running row, or one more of a parallel batch. Its item id is its tool_use
+   * id, like the daemon's; /finish ends it interrupted.
    */
   runTool(id: string, name: string, input: object, done = false): void {
     const toolUseId = `toolu_mock_run_${String(this.log(id).nextOrdinal)}`;
@@ -1114,9 +1112,9 @@ export class MockThreadLogs {
   }
 
   /**
-   * thread.restart on a running thread (docs/notes/plugins-env-restart.md): a running turn
-   * is interrupted first, then after a short "restart" the timeline says "Restarted Claude"
-   * (the daemon's RestartNote); the conversation is the same.
+   * thread.restart on a running thread: a running turn is interrupted first, then after a
+   * short "restart" the timeline says "Restarted Claude" (the daemon's RestartNote); the
+   * conversation is the same.
    */
   restart(id: string): void {
     const l = this.log(id);
@@ -1534,9 +1532,9 @@ export class MockThreadLogs {
       return;
     }
     if (state === "html") {
-      // Inline pages (docs/notes/inline-html.md), the turn still working so the cards show
-      // open: one that renders (mock/files.ts INLINE_PAGE_HTML, themed, asks for its height)
-      // and one whose file is gone (the failed state). /__mock/thread/finish ends the turn.
+      // Inline pages, the turn still working so the cards show open: one that renders
+      // (mock/files.ts INLINE_PAGE_HTML, themed, asks for its height) and one whose file is
+      // gone (the failed state). /__mock/thread/finish ends the turn.
       it({ case: "userMessage", value: { text: "Show me a small page that says hello with a button, inline.", attachments: [] } }, { at: ago(1) });
       tool("Write", { file_path: `${cwd}/docs/hello.html`, content: "<!doctype html>…" }, { output: `File created successfully at: ${cwd}/docs/hello.html` }, { at: ago(0, 50) });
       tool("Bash", { command: "code-foundry view.inline docs/hello.html" }, { output: `shown docs/hello.html in thread Fix stale PR badge` }, { at: ago(0, 48) });
@@ -1549,8 +1547,8 @@ export class MockThreadLogs {
       return;
     }
     if (state === "bridge") {
-      // A page that calls Code Foundry through its bridge (docs/notes/bridge-2-gui.md;
-      // mock/bridge-page.html), shown in a working turn: archiving the thread asks first.
+      // A page that calls Code Foundry through its bridge (mock/bridge-page.html), shown
+      // in a working turn: archiving the thread asks first.
       it({ case: "userMessage", value: { text: "Show me a page that checks the bridge.", attachments: [] } }, { at: ago(1) });
       tool("Bash", { command: "code-foundry view.inline docs/bridge.html" }, { output: `shown docs/bridge.html in thread Fix stale PR badge` }, { at: ago(0, 48) });
       it({ case: "html", value: { path: "docs/bridge.html", title: "Bridge check", baseDir: cwd } }, { at: ago(0, 48) });
@@ -1560,9 +1558,9 @@ export class MockThreadLogs {
       return;
     }
     if (state === "pagelib") {
-      // Pages built on the page library (docs/notes/page-library.md; mock/pagelib/): a React
-      // board with @cf/ui, the Tailwind runtime, a TSX syntax error and a free-styled mockup;
-      // then what the fixes cover (docs/notes/page-library-fixes-a.md).
+      // Pages built on the page library (mock/pagelib/): a React board with @cf/ui, the
+      // Tailwind runtime, a TSX syntax error and a free-styled mockup; then what the fixes
+      // cover.
       it({ case: "userMessage", value: { text: "Show me what pages can be made of.", attachments: [] } }, { at: ago(1) });
       for (const [name, title] of [
         ["tailwind", "Tailwind runtime"], ["broken", "Broken TSX"], ["mockup", "Streaks mockup"], ["roles", "Roles and utilities"], ["margin", "Margins"],
@@ -1576,8 +1574,8 @@ export class MockThreadLogs {
       return;
     }
     if (state === "theme") {
-      // The model made a theme (docs/notes/theme-model-flow.md): it saved and applied the
-      // seeded Ocean Dusk, whose card follows the save (Undo back to Catppuccin Mocha).
+      // The model made a theme: it saved and applied the seeded Ocean Dusk, whose card
+      // follows the save (Undo back to Catppuccin Mocha).
       it({ case: "userMessage", value: { text: "Make me a dark theme that feels like a tide pool at night. Teal accent, keep the sidebar quieter than Mocha.", attachments: [] } }, { at: ago(2) });
       tool("Bash", { command: "code-foundry theme get catppuccin-mocha" }, { output: '{\n  "id": "catppuccin-mocha", …' }, { at: ago(1, 55) });
       tool("Write", { file_path: "/Users/dev/.code-foundry/pages/s-r1/ocean-dusk.json", content: '{ "id": "ocean-dusk", … }' }, { output: "File created successfully" }, { at: ago(1, 50) });
@@ -1601,9 +1599,9 @@ export class MockThreadLogs {
     }
     if (state === "html-idle") {
       // Pages a verb showed while the thread sat at its prompt (view.inline --thread from a
-      // terminal or a child; docs/notes/inline-html-2-fixes.md): after a finished turn and
-      // outside any, so they arrive open. One follows cf:theme and acks it (hello), one only
-      // links the stylesheet (plain), one hard-codes a prefers-color-scheme block (scheme).
+      // terminal or a child): after a finished turn and outside any, so they arrive open.
+      // One follows cf:theme and acks it (hello), one only links the stylesheet (plain), one
+      // hard-codes a prefers-color-scheme block (scheme).
       it({ case: "userMessage", value: { text: "Write the release notes.", attachments: [] } }, { at: ago(3) });
       it({ case: "assistantText", value: { text: "Done: the notes are in RELEASE.md." } }, { at: ago(2, 50) });
       it({ case: "turnEnd", value: { subtype: "success", durationMs: 10_000n, numTurns: 1, costUsd: 0.02, turnCostUsd: 0.02, stopReason: "end_turn" } }, { at: ago(2, 50) });
@@ -1616,7 +1614,7 @@ export class MockThreadLogs {
     }
     if (state === "long") {
       // Forty short exchanges, many rows taller than the pane: the virtualized list mounts
-      // only the rows near the viewport (docs/notes/thread-info-wheel-native.md).
+      // only the rows near the viewport.
       for (let n = 1; n <= 40; n++) {
         it({ case: "userMessage", value: { text: `Question ${String(n)}: what does step ${String(n)} change?`, attachments: [] } }, { at: ago(90 - 2 * n) });
         tool("Bash", { command: `go test ./internal/store/pr/... -run Step${String(n)}` }, { output: Array.from({ length: 6 }, (_, i) => `ok  \tgithub.com/alexwaumann/code-foundry/internal/store/pr/s${String(i)}\t0.${String(i + 1)}s`).join("\n") }, { at: ago(90 - 2 * n, 10) });
@@ -1629,8 +1627,7 @@ export class MockThreadLogs {
     }
     if (state === "short-turns") {
       // Forty exchanges of one-line rows (folded, four rows of about 26 to 80 px each): the
-      // rows near the end are far shorter than the pane, so many of them fill it
-      // (docs/notes/thread-switch-place.md).
+      // rows near the end are far shorter than the pane, so many of them fill it.
       for (let n = 1; n <= 40; n++) {
         it({ case: "userMessage", value: { text: `Question ${String(n)}?`, attachments: [] } }, { at: ago(90 - 2 * n) });
         tool("Bash", { command: `go test ./internal/store/pr/... -run Step${String(n)}` }, { output: "ok" }, { at: ago(90 - 2 * n, 10) });
@@ -1643,8 +1640,8 @@ export class MockThreadLogs {
     }
     if (state === "html-scroll") {
       // A conversation longer than the pane, ending in a page taller than its card (mock/files.ts
-      // TALL_PAGE_HTML), shown outside any turn so it arrives open at the bottom
-      // (docs/notes/inline-page-frame.md): a wheel up over the page scrolls the thread.
+      // TALL_PAGE_HTML), shown outside any turn so it arrives open at the bottom: a wheel up over
+      // the page scrolls the thread.
       const long = Array.from({ length: 12 }, (_, i) => `Paragraph ${String(i + 1)}: the notes go on for a while so the thread is taller than its pane.`).join("\n\n");
       for (const n of [1, 2]) {
         it({ case: "userMessage", value: { text: `Write part ${String(n)} of the notes.`, attachments: [] } }, { at: ago(4 - n) });
@@ -1657,9 +1654,9 @@ export class MockThreadLogs {
       return;
     }
     if (state === "html-repeat") {
-      // The same page shown in three turns (docs/notes/inline-page-shows.md): only the last
-      // show is a card, the two before it are link rows to it. The turns' text makes the
-      // thread taller than its pane, so a link row's click has somewhere to scroll.
+      // The same page shown in three turns: only the last show is a card, the two before it
+      // are link rows to it. The turns' text makes the thread taller than its pane, so a
+      // link row's click has somewhere to scroll.
       const long = Array.from({ length: 5 }, (_, i) => `Paragraph ${String(i + 1)}: what changed in this version of the page, at some length.`).join("\n\n");
       const asks = ["Show me a page that says hello.", "Make the greeting bigger.", "Add a wave button."];
       asks.forEach((ask, i) => {
@@ -1920,10 +1917,10 @@ export class MockThreadLogs {
   }
 
   /**
-   * A Needs-you thread's history (World.addNeedsYou; docs/notes/shell-17-needs-you.md): the
-   * prompt, Claude's words, then a pending permission to run `command` or a pending question,
-   * and the requests in `more` after it, each still open (docs/notes/needs-you-line-items.md).
-   * Sets the thread's status to the oldest ask and publishes them on the EventService thread source.
+   * A Needs-you thread's history (World.addNeedsYou): the prompt, Claude's words, then a pending
+   * permission to run `command` or a pending question, and the requests in `more` after it, each
+   * still open. Sets the thread's status to the oldest ask and publishes them on the EventService
+   * thread source.
    */
   seedAsk(id: string, a: { prompt: string; intro: string; minutesAgo: number; ask: MockAsk; more?: MockAsk[] }): void {
     this.logs.delete(id);
@@ -2077,7 +2074,7 @@ export class MockThreadLogs {
 
   /**
    * Every thread whose log showed the page at `abs` (an html item), with when it first did (ms):
-   * owners PageService answers (mock/pages.ts; docs/notes/page-storage-per-file.md).
+   * owners PageService answers (mock/pages.ts).
    */
   shownBy(abs: string): { threadId: string; at: number }[] {
     const out = new Map<string, number>();
@@ -2160,11 +2157,10 @@ export class MockThreadLogs {
   }
 
   /**
-   * ThreadService.ShowTheme (code-foundry theme save from the thread;
-   * docs/notes/theme-model-flow.md): a theme item at the end of the log. Its Undo is what
-   * the slot showed just before the save, as the daemon's store keeps it
-   * (docs/notes/theme-fuzz-daemon.md): none when not applied, the replaced version when
-   * previous is the theme itself.
+   * ThreadService.ShowTheme (code-foundry theme save from the thread): a theme item at
+   * the end of the log. Its Undo is what the slot showed just before the save, as the
+   * daemon's store keeps it: none when not applied, the replaced version when previous is
+   * the theme itself.
    */
   showTheme(id: string, theme: ThemeItemInit): ItemInit {
     const themeId = theme.theme?.id ?? "";
@@ -2182,12 +2178,12 @@ export class MockThreadLogs {
    * is gone, a slash command the app replaces, an attachment that is not staged (or more
    * than 24 MiB of them), an empty message and a NUL byte. A stopped thread starts first,
    * like the daemon's Send: the reply waits for Claude. Sent while a turn runs it is a
-   * steer (docs/notes/steer-segments.md): the message lands queued, and Claude reads it
-   * 600ms later (or when POST /__mock/thread/steer?do=read says, after do=hold): the text
-   * streaming at that moment completes, the message is placed after the newest item that
-   * is not queued and marked read, and Claude replies to it in the same turn (or, once the
-   * turn ended, as the next). The user's message (or a /compact) then unarchives and
-   * unsnoozes the thread; its creator's message unarchives it.
+   * steer: the message lands queued, and Claude reads it 600ms later (or when POST
+   * /__mock/thread/steer?do=read says, after do=hold): the text streaming at that moment
+   * completes, the message is placed after the newest item that is not queued and marked
+   * read, and Claude replies to it in the same turn (or, once the turn ended, as the
+   * next). The user's message (or a /compact) then unarchives and unsnoozes the thread;
+   * its creator's message unarchives it.
    */
   send(id: string, text: string, attachments: string[], composerText = "", opts: SendOpts = {}): ItemInit {
     const origin = opts.origin ?? MessageOrigin.USER;

@@ -3,13 +3,12 @@ import { CF, mockPost, openApp, resetMock, row, threadPrompt } from "./fixtures"
 import { keyboardPane, paneWith } from "./shell-surfaces";
 
 /**
- * The finder's Text mode (file.find.text, cmd+shift+P; docs/notes/file-search-5-text-mode.md)
- * for what only the whole app shows: the chord through the keymap from a thread's prompt, the
- * dialog widening on Tab, the preview scrolled to the selected match painted solid with the
- * Custom Highlight API inside @pierre/diffs' shadow root, and Enter landing in the File tab at
- * the line with the find bar (the keyboard in the panel). Rows, streaming, toggles, errors,
- * selection and the actions' args are src/components/palette/TextFinder.test.tsx's and
- * src/lib/textSearch.test.ts's.
+ * The finder's Text mode (file.find.text, cmd+shift+P) for what only the whole app shows: the
+ * chord through the keymap from a thread's prompt, the dialog widening on Tab, the preview
+ * scrolled to the selected match painted solid with the Custom Highlight API inside
+ * @pierre/diffs' shadow root, and Enter landing in the File tab at the line with the find bar
+ * (the keyboard in the panel). Rows, streaming, toggles, errors, selection and the actions'
+ * args are src/components/palette/TextFinder.test.tsx's and src/lib/textSearch.test.ts's.
  */
 
 const palette = (page: Page) => page.getByTestId("palette");

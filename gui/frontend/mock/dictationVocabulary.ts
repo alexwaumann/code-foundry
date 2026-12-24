@@ -1,9 +1,9 @@
 /**
- * The mock's dictation vocabulary (internal/store/dictation/vocabulary.go, docs/notes/
- * dictation-vocabulary.md): the word list, DictationService's WatchVocabulary, AddTerm, EditTerm and
- * RemoveTerm, and the dictation.vocabulary.* commands. No answer but WatchVocabulary's and
- * LearnCorrections' has a word. Which edits teach something is internal/dictate's to say (corrections.go):
- * the mock knows only a new name or term, in capitals, that starts as the words it replaced do.
+ * The mock's dictation vocabulary (internal/store/dictation/vocabulary.go): the word list,
+ * DictationService's WatchVocabulary, AddTerm, EditTerm and RemoveTerm, and the dictation.vocabulary.*
+ * commands. No answer but WatchVocabulary's and LearnCorrections' has a word. Which edits teach something
+ * is internal/dictate's to say (corrections.go): the mock knows only a new name or term, in capitals, that
+ * starts as the words it replaced do.
  *
  *   POST /__mock/dictation/vocabulary?term=kubectl|cube%20cuttle,kube%20control&term=Wails|whales|learned
  *        (the whole list, the newest first; without a term it is emptied)

@@ -14,8 +14,8 @@ export interface PublishedTheme {
 
 /**
  * Hands the daemon the active theme, which it serves to pages the model writes as
- * GET /cf/v1/theme.css and /cf/v1/theme.json (docs/notes/theme-css-route.md). A daemon older
- * than the RPC fails with OutdatedDaemonError.
+ * GET /cf/v1/theme.css and /cf/v1/theme.json. A daemon older than the RPC fails with
+ * OutdatedDaemonError.
  */
 export async function publishTheme(theme: PublishedTheme, conn: DaemonConnection = daemon): Promise<void> {
   try {
@@ -43,8 +43,8 @@ export async function getPublishedTheme(conn: DaemonConnection = daemon): Promis
 }
 
 /**
- * The GUI's contrast report on one version of a user theme (UiService.PublishThemeReport,
- * docs/notes/theme-followups.md): the pairs that fall short and the stale pins.
+ * The GUI's contrast report on one version of a user theme
+ * (UiService.PublishThemeReport): the pairs that fall short and the stale pins.
  */
 export interface ThemeReportView {
   id: string;

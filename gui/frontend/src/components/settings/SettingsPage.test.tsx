@@ -60,7 +60,7 @@ const fields: SettingFieldView[] = [
   f("threads.default_model", "Model", "enum", "general", "threads", { ...models, defaultValue: "claude-sonnet-5-5[1m]", row: "model", description: "The default for new threads." }),
   f("threads.default_effort", "Effort", "enum", "general", "threads", { enumValues: ["low", "medium", "high"], defaultValue: "medium", row: "model", description: "The default effort for new threads." }),
   f("threads.default_worktree", "New threads work in", "enum", "general", "threads", { enumValues: ["worktree", "current"], enumLabels: ["A fresh copy of the project", "The project folder itself"], defaultValue: "current" }),
-  // Auto-tidy's two rows, as the daemon's schema has them (docs/notes/auto-tidy.md).
+  // Auto-tidy's two rows, as the daemon's schema has them.
   f("threads.auto_save_after", "Save idle threads for later", "enum", "general", "threads", {
     description: "A thread with no activity for this long (no message to or from Claude) moves to Snoozed with no alarm. Pinned threads, and threads that are working or waiting on you, stay.",
     enumValues: ["off", "1d", "3d", "1w", "2w", "1mo"],
@@ -549,9 +549,8 @@ describe("search", () => {
   });
 });
 
-// The pages whose settings follow a switch (docs/notes/settings-dependencies.md): Ember's dim
-// under Enable Ember, quietly; Dictation's leave the page while it is off; the search finds both,
-// dimmed, saying why.
+// The pages whose settings follow a switch: Ember's dim under Enable Ember, quietly; Dictation's
+// leave the page while it is off; the search finds both, dimmed, saying why.
 describe("settings that follow a switch", () => {
   const emberPage: SettingPageView = { id: "ember", title: "Ember", description: "", sections: [sec("experiment", "Experiment"), sec("models", "Models"), sec("sessions", "Fresh sessions")] };
   const effort = { enumValues: ["low", "medium", "high"], defaultValue: "high" };

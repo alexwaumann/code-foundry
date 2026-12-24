@@ -14,9 +14,8 @@ import (
 )
 
 // What a wake says about a thread's work is read from git, not taken from the thread: a
-// report could only claim its branch and push state (docs/notes/wake-final-message.md).
-// Local refs only: a push from the checkout moves its remote-tracking ref, so nothing here
-// touches the network.
+// report could only claim its branch and push state. Local refs only: a push from the
+// checkout moves its remote-tracking ref, so nothing here touches the network.
 
 // checkoutFactsTimeout bounds one checkout's git calls: the wake goes without them after.
 const checkoutFactsTimeout = 3 * time.Second

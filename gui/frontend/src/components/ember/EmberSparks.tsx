@@ -76,9 +76,9 @@ const GAP = 6;
 
 /**
  * One spark for each thread that works or waits on the user, on Ember's floor line in the
- * chat's header (docs/notes/ember-flame.md). It sits between the header's two groups of
- * buttons and takes the places there is room for between them. Only while Ember is in `place`,
- * this header's, or has left it for the composer below: they come and go with it.
+ * chat's header. It sits between the header's two groups of buttons and takes the places there
+ * is room for between them. Only while Ember is in `place`, this header's, or has left it for
+ * the composer below: they come and go with it.
  */
 export function HeaderSparks({ place, ...header }: { place: string } & Header) {
   const here = useEmberHere(place);

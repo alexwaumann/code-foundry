@@ -19,18 +19,17 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/theme"
 )
 
-// The pages listener (docs/notes/bridge-1-daemon.md) serves what an HTML page the model
-// shows loads without a credential: each grant's files on the grant's own host,
-// http://<grant>.localhost:<pages port> (preview.GrantOrigin, docs/notes/page-preview-serving.md),
-// the preview route (/preview/<grant>/) on a loopback name, and /cf/ (the theme, the bridge
-// script and the page library) on both. It serves nothing else, and the API listener none of
-// it. The split gives pages origins of their own, on the pages port, which CORS on the API
-// listener refuses (allowedOrigin), so a page holding a leaked token still cannot call the
-// API. The port is kept in pages.port and tried again on the next start, and a page grant's
-// id is derived from a secret kept in pages.key (pagesKey), so a page's origin, and the
-// storage WebKit keeps for it, survive a daemon restart. Its localStorage does not survive the
-// app's: WebKit keeps a cross-site frame's storage in memory for the session, so cf.storage is
-// kept by the daemon instead (docs/notes/bridge-fix-storage.md).
+// The pages listener serves what an HTML page the model shows loads without a credential: each
+// grant's files on the grant's own host, http://<grant>.localhost:<pages port>
+// (preview.GrantOrigin), the preview route (/preview/<grant>/) on a loopback name, and /cf/ (the
+// theme, the bridge script and the page library) on both. It serves nothing else, and the API
+// listener none of it. The split gives pages origins of their own, on the pages port, which CORS
+// on the API listener refuses (allowedOrigin), so a page holding a leaked token still cannot call
+// the API. The port is kept in pages.port and tried again on the next start, and a page grant's id
+// is derived from a secret kept in pages.key (pagesKey), so a page's origin, and the storage
+// WebKit keeps for it, survive a daemon restart. Its localStorage does not survive the app's:
+// WebKit keeps a cross-site frame's storage in memory for the session, so cf.storage is kept by
+// the daemon instead.
 
 // pagesKey reads the secret page grants' ids are derived from (preview.Grants.WithKey), kept
 // in file like the daemon token (0600, in the config home, which no grant may read), or makes
@@ -91,8 +90,7 @@ func lastPagesPort(log *slog.Logger, file string) (int, bool) {
 }
 
 // themePaint is what a thread's page is painted in before its own styles load
-// (preview.Paint, docs/notes/inline-page-frame.md): the published theme's scheme, none
-// before the GUI publishes.
+// (preview.Paint): the published theme's scheme, none before the GUI publishes.
 func themePaint(live *theme.Live) preview.Paint {
 	return func() string {
 		f, _ := live.Current()

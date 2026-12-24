@@ -144,13 +144,12 @@ function plainPiece(p: Exclude<MessagePiece, { kind: "text" | "cite" }>): string
 }
 
 /**
- * What a user message's Copy copies (docs/notes/copy-prompt.md): the message as the user
- * wrote it, as plain text to paste into any composer or editor. Text runs as typed; a skill
- * `/name`, a file `@path` (`#L24` for a line: what Claude Code's @ mention reads), another
- * thread its name, a pull request `owner/repo#123`, an image or PDF `[Image: name]` in its
- * place, and a citation its quote as a Markdown blockquote on its own lines, then the
- * comment. A skill or file gets a space before a word right against it (not before
- * punctuation: "/tdd." stays). "" when the message has nothing but attachments (and whitespace): no Copy then.
+ * What a user message's Copy copies: the message as the user wrote it, as plain text to paste into any
+ * composer or editor. Text runs as typed; a skill `/name`, a file `@path` (`#L24` for a line: what Claude
+ * Code's @ mention reads), another thread its name, a pull request `owner/repo#123`, an image or PDF `[Image:
+ * name]` in its place, and a citation its quote as a Markdown blockquote on its own lines, then the comment. A
+ * skill or file gets a space before a word right against it (not before punctuation: "/tdd." stays). "" when
+ * the message has nothing but attachments (and whitespace): no Copy then.
  */
 export function promptCopyText(pieces: readonly MessagePiece[]): string {
   const said = pieces.some((p) => (p.kind === "text" ? p.text.trim() !== "" : p.kind !== "image" && p.kind !== "pdf"));

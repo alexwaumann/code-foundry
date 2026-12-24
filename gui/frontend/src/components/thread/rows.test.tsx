@@ -467,7 +467,7 @@ describe("the first turn after a setup", () => {
   });
 });
 
-describe("an inline page (docs/notes/thread-fold-5-text-and-html.md)", () => {
+describe("an inline page", () => {
   const turn: ThreadItemView[] = [
     { ...base, id: "u", ordinal: 1, kind: "user", text: "show it", attachments: [], composerText: "" },
     { ...base, id: "t1", ordinal: 2, kind: "tool", toolUseId: "t1", name: "Write", inputJson: '{"file_path":"/w/docs/hello.html"}', status: "done", output: "", isError: false, resultJson: "" },
@@ -698,7 +698,7 @@ describe("a live tool strip", () => {
   });
 });
 
-describe("a running row (docs/notes/running-rows.md)", () => {
+describe("a running row", () => {
   const hi: ThreadItemView = { ...base, id: "u", ordinal: 1, kind: "user", text: "go", attachments: [], composerText: "" };
   const tool = (id: string, ordinal: number, name: string, input: object, status: "running" | "done"): ThreadItemView => ({
     ...base,

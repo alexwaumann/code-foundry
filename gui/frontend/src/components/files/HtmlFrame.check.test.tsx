@@ -61,7 +61,7 @@ function mount(check?: PageCheckTap) {
   return { frame, nonce, send };
 }
 
-// A page check (docs/notes/page-self-check.md) hears what the frame hears.
+// A page check hears what the frame hears.
 describe("HtmlFrame with a check", () => {
   it("taps the load, the document's answers, its errors, its height and what it could not do; and hands the bridge the check", () => {
     const c = tap();

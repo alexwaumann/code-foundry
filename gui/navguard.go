@@ -8,9 +8,9 @@ import (
 // The app's window must never leave the app: WebKit's own context menu ("Open Link" on a
 // selection that holds a link), a link dragged onto the page, or a link the page forgot to
 // handle would otherwise replace the app in its main frame, with no way back but the
-// menu's Back item (docs/notes/link-menu-nav-guard.md). Wails sets its own
-// WKNavigationDelegate and decides no navigation policy, so navguard_darwin.go adds that
-// decision to it and asks navigationVerdict for each navigation.
+// menu's Back item. Wails sets its own WKNavigationDelegate and decides no navigation
+// policy, so navguard_darwin.go adds that decision to it and asks navigationVerdict for
+// each navigation.
 
 // navVerdict is what becomes of one navigation.
 type navVerdict int

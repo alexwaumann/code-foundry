@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-// The user's put-aways hold (holds.go, docs/notes/snooze-holds-archive-refuses.md).
+// The user's put-aways hold (holds.go).
 
 // family is a lead, its worker and the worker's worker, plus a thread unrelated to them,
 // all stopped. Which of them is archived or snoozed is each test's.

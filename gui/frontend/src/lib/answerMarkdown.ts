@@ -1,8 +1,8 @@
 /**
- * An agent search's answer as markdown (docs/notes/search-answer-pane.md). The text is the
- * model's and derives from old thread content, so it renders inert: rehypeInert leaves no
- * link, image or raw HTML. Its [n] references stay numbered markers: rehypeAnswerRefs makes
- * each a span that components/pr/Markdown hands to MarkdownExtras.citation.
+ * An agent search's answer as markdown. The text is the model's and derives from old thread
+ * content, so it renders inert: rehypeInert leaves no link, image or raw HTML. Its [n]
+ * references stay numbered markers: rehypeAnswerRefs makes each a span that
+ * components/pr/Markdown hands to MarkdownExtras.citation.
  */
 import type { HastNode } from "./inlineHtml";
 

@@ -42,17 +42,17 @@ export function jsonRequested(search: string): boolean {
 
 /**
  * Binary protobuf, which Connect-Web does not default to: parsing a large thread as JSON
- * costs about five times the rest of its load (docs/notes/binary-transport.md). Development
- * builds take `?json=1` to read the traffic in the inspector; production ignores it.
+ * costs about five times the rest of its load. Development builds take `?json=1` to read
+ * the traffic in the inspector; production ignores it.
  */
 function binaryWire(): boolean {
   return !(import.meta.env.DEV && typeof window !== "undefined" && jsonRequested(window.location.search));
 }
 
 /**
- * Unary calls over fetch and every stream over the tunnel (docs/notes/ws-transport.md): a fetch
- * stream would hold one of WebKit's six connections per origin. There is no fallback to fetch, so
- * a daemon from before the tunnel has to be restarted: stores/update.ts says so.
+ * Unary calls over fetch and every stream over the tunnel: a fetch stream would hold one of
+ * WebKit's six connections per origin. There is no fallback to fetch, so a daemon from before the
+ * tunnel has to be restarted: stores/update.ts says so.
  */
 function daemonTransport(ep: DaemonEndpoint): Transport {
   const auth: Interceptor = (next) => (req) => {

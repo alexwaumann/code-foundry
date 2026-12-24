@@ -1,7 +1,6 @@
 /*
  * The data previews (CSV/TSV Table, JSON Tree, JSON Lines Records): the grid's sticky header
- * and row-number gutter, row states, and values in the syntax slots
- * (docs/notes/file-previews-3-tables.md).
+ * and row-number gutter, row states, and values in the syntax slots.
  */
 @reference "../../../../index.css";
 

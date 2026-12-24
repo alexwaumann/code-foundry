@@ -2,12 +2,11 @@ import { expect, test, type Page } from "@playwright/test";
 import { appPath, CF, commandsListed, invocations, mockUrl, openStreams, resetMock, threadsOpenAsTabs } from "./fixtures";
 
 /**
- * Full screen and the floating composer (docs/notes/shell-model.md, "Full screen"; docs/notes/
- * shell-19-rails-fullscreen.md), what only a browser shows: cmd+shift+enter and Escape through the
- * keymap, one pane over the whole grid with the others unmounted, the composer's expand, send,
- * drag and its reset when full screen ends. The state rules (keys inert, a tab switch keeping it,
- * which tabs float a composer, the draft) are vitest's (shell/fullscreen.test.ts,
- * components/shell/FloatingComposer.test.tsx).
+ * Full screen and the floating composer, what only a browser shows: cmd+shift+enter and Escape
+ * through the keymap, one pane over the whole grid with the others unmounted, the composer's
+ * expand, send, drag and its reset when full screen ends. The state rules (keys inert, a tab
+ * switch keeping it, which tabs float a composer, the draft) are vitest's
+ * (shell/fullscreen.test.ts, components/shell/FloatingComposer.test.tsx).
  */
 
 type Tab = Record<string, unknown> & { id: string };
@@ -124,7 +123,7 @@ test("full screen from a rail moves the keyboard into the thread's prompt, and E
   await rail.getByTestId("shell-rail-fullscreen").click();
   await expect(paneEl(page, "p-2")).toHaveAttribute("data-fullscreen", "true");
   // The pane took the focus, so the keyboard is in its prompt, whose editor marks every Escape
-  // handled: full screen must still leave (docs/notes/shell-25b-audits.md).
+  // handled: full screen must still leave.
   await expect(paneEl(page, "p-2").getByTestId("composer-input")).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("shell-fullscreen-exit")).toHaveCount(0);

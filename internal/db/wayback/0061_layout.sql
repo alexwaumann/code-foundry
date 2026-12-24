@@ -9,26 +9,21 @@
 -- it left it. Only the layout is lost (its spaces, panes, tabs and each thread's remembered tabs);
 -- the classic window's own side panels were never removed from its storage, so they come back
 -- as they were. A later update runs 0061 again and imports the classic panels once more.
--- docs/notes/shell-24a-import-moves.md, item 6.
 --
 -- Migrations after 0061 are undone too, since the older build refuses any it does not know:
 -- 0062 (projects' include patterns for file search) loses each project's own patterns, and a
--- later update makes the empty table again (docs/notes/file-search-1-includes.md); 0063 (the
--- bell's notifications) loses every notification and the dismissed keys, so a source's
--- re-post shows again (docs/notes/notifications-1-store.md); 0064 (whether each notification
--- was seen) goes with that table; 0065 (snoozes until an event)
--- loses what event snoozed threads wait on, so they stay saved for later
--- (docs/notes/snooze-until-event.md); 0066 (auto-tidy's state per thread) loses its marks, so
--- threads it saved read as saved by the user (docs/notes/auto-tidy.md); 0067 (pages' owners
--- and the user's answers for pages) loses them, so a page outside a thread's pages directory
--- is asked about again (docs/notes/page-ownership-daemon.md); 0068 (a page's many owners and
--- what is left to carry into its storage) goes with them. The pages' storage on disk stays
--- (page-file-storage/), and the older build reads a thread's page's storage from the thread's
--- own file again (page-storage/), which 0068 never rewrote (docs/notes/page-storage-per-file.md);
--- 0069 (cached pull request diffs) is disposable cache state and is dropped cleanly;
--- 0070 (project cold-start snapshot cache) drops its cached rows, which the store rebuilds on start;
--- 0071 (each shell's last folder, for its restore after a restart) loses those rows, so the
--- next restart closes those terminals' tabs as before (docs/notes/terminal-restore.md);
+-- later update makes the empty table again; 0063 (the bell's notifications) loses every notification
+-- and the dismissed keys, so a source's re-post shows again; 0064 (whether each notification was
+-- seen) goes with that table; 0065 (snoozes until an event) loses what event snoozed threads wait
+-- on, so they stay saved for later; 0066 (auto-tidy's state per thread) loses its marks, so threads
+-- it saved read as saved by the user; 0067 (pages' owners and the user's answers for pages) loses
+-- them, so a page outside a thread's pages directory is asked about again; 0068 (a page's many
+-- owners and what is left to carry into its storage) goes with them. The pages' storage on disk
+-- stays (page-file-storage/), and the older build reads a thread's page's storage from the thread's
+-- own file again (page-storage/), which 0068 never rewrote; 0069 (cached pull request diffs) is
+-- disposable cache state and is dropped cleanly; 0070 (project cold-start snapshot cache) drops its
+-- cached rows, which the store rebuilds on start; 0071 (each shell's last folder, for its restore
+-- after a restart) loses those rows, so the next restart closes those terminals' tabs as before;
 -- 0072 (threads on a retired model moved to its replacement) keeps the new models, which
 -- the older build passes to --model like any full model name, and is forgotten only;
 -- 0073 (which linked pull requests are reviews, and the head each reviewed) loses those

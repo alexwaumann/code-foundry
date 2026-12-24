@@ -26,8 +26,8 @@ const { useWorkspacesStore } = await import("@/stores/workspaces");
 const { useSettingsStore } = await import("@/stores/settings");
 
 /**
- * A compose tab becoming a draft as the user types (docs/notes/shell-16-sidebar.md): which verb
- * runs when, where the text is, and what is kept across a reload.
+ * A compose tab becoming a draft as the user types: which verb runs when, where the text is,
+ * and what is kept across a reload.
  */
 
 const DRAFTS = (list: { id: string; label: string; params?: Record<string, string> }[]) =>

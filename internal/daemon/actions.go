@@ -30,7 +30,7 @@ type actionRuns interface {
 //     database cascades) and its runs killed and forgotten;
 //   - a thread is removed (thread.Removed) or archived (thread.Updated with archived): its
 //     background runs are killed, as its action terminals are by the thread store. A
-//     snooze kills nothing: it only hides the thread (docs/notes/snooze-without-teardown.md);
+//     snooze kills nothing: it only hides the thread;
 //   - a worktree's directory is removed (project.WorktreeRemoved, directory gone): the
 //     background runs in it are killed.
 //

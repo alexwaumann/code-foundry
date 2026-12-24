@@ -5,14 +5,14 @@ import (
 	"time"
 )
 
-// The user's restart of a thread's Claude (Store.Restart; thread.restart,
-// docs/notes/plugins-env-restart.md): the effort restart's path (effort.go) without an
-// effort change. The process is replaced by one that resumes the same conversation, so
-// it picks up what changed outside the conversation, such as a plugin's session
-// environment (envstale.go). Unlike an effort change it does not wait for a quiet
-// moment: a running turn is interrupted first (Claude withdraws a pending permission
-// request or question with it), and background agents and shells stop with the old
-// process. Sends during the restart are held for the new process.
+// The user's restart of a thread's Claude (Store.Restart; thread.restart): the effort
+// restart's path (effort.go) without an effort change. The process is replaced by one
+// that resumes the same conversation, so it picks up what changed outside the
+// conversation, such as a plugin's session environment (envstale.go). Unlike an effort
+// change it does not wait for a quiet moment: a running turn is interrupted first
+// (Claude withdraws a pending permission request or question with it), and background
+// agents and shells stop with the old process. Sends during the restart are held for
+// the new process.
 
 // RestartNote is the timeline's line once a user's restart is done.
 const RestartNote = "Restarted Claude"

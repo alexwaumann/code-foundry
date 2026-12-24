@@ -472,9 +472,8 @@ func (f *Fake) Archive(_ context.Context, id string, archived bool) (thread.Thre
 
 // Snooze records "Snooze <id> <until RFC3339 ms>" ("Snooze <id> -" to unsnooze).
 // Snoozing requires until after Now (ErrInvalidArgument), unarchives the thread and sets
-// SnoozedUntil, clearing SavedAt: a live thread stays live, a pin stays
-// (docs/notes/snooze-without-teardown.md); unsnoozing clears SnoozedUntil and SavedAt only. No shells are involved and nothing wakes: tests Put the woken
-// state.
+// SnoozedUntil, clearing SavedAt: a live thread stays live, a pin stays; unsnoozing clears SnoozedUntil and SavedAt only. No shells are involved and
+// nothing wakes: tests Put the woken state.
 func (f *Fake) Snooze(_ context.Context, id string, until time.Time) (thread.Thread, error) {
 	call := "Snooze " + id + " -"
 	if !until.IsZero() {

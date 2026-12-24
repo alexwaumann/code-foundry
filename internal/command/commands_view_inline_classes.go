@@ -8,10 +8,10 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/pagelib"
 )
 
-// The unknown-class check of view.inline's page warnings (docs/notes/pages-skill-trial.md):
-// /cf/v1/ui.css is a fixed set of utilities, not all of Tailwind, so a page that links it and
-// uses a class it lacks (line-through) gets nothing, silently. The set is the stylesheet the
-// daemon serves (pagelib.UIClass), so the check cannot drift from it.
+// The unknown-class check of view.inline's page warnings: /cf/v1/ui.css is a fixed set of
+// utilities, not all of Tailwind, so a page that links it and uses a class it lacks
+// (line-through) gets nothing, silently. The set is the stylesheet the daemon serves
+// (pagelib.UIClass), so the check cannot drift from it.
 
 // WarnUnknownClass takes the classes, joined.
 const WarnUnknownClass = "page uses classes /cf/v1/ui.css does not have, so they do nothing: %s. /cf/v1/ui.css is a fixed set, " +

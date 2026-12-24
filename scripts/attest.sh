@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Local check attestation (docs/notes/ci-attest.md).
+# Local check attestation.
 #
 #   attest.sh start    Called by `make check` before the checks: remembers the tree hash
 #                      they are about to run against (the working tree, via a temporary
@@ -110,7 +110,7 @@ case "${1:-}" in
     gh api --silent "repos/{owner}/{repo}/statuses/$sha" \
       -f state=success -f context="$CONTEXT" \
       -f description="tree $head_tree" \
-      -f target_url="https://github.com/${GITHUB_REPOSITORY:-alexwaumann/code-foundry}/blob/main/docs/notes/ci-attest.md"
+      -f target_url="https://github.com/${GITHUB_REPOSITORY:-alexwaumann/code-foundry}/blob/main/scripts/attest.sh"
     echo "attested $sha (tree $head_tree, checked $recorded_at)"
     sync_ci "$sha" || true
     # The order is attest, then open: a pull request opened first shows a red check

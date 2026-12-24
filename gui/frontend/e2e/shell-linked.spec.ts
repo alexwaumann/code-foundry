@@ -2,11 +2,11 @@ import { expect, test, type Page } from "@playwright/test";
 import { appPath, mockUrl, resetMock, threadsOpenAsTabs } from "./fixtures";
 
 /**
- * Linked tabs in the window shell (docs/notes/shell-12-linked-tabs.md), against the mock's layout
- * seeded per test. What only a browser shows: a submenu reached by the pointer and by the
- * keyboard, and the thread info card floating over a narrow pane's conversation until a press
- * back in it. The menus' contents, the row's text and which verb each item runs are vitest's
- * (components/shell/linkedTabs.test.tsx, shell/linked.test.ts).
+ * Linked tabs in the window shell, against the mock's layout seeded per test. What only a browser
+ * shows: a submenu reached by the pointer and by the keyboard, and the thread info card floating
+ * over a narrow pane's conversation until a press back in it. The menus' contents, the row's text
+ * and which verb each item runs are vitest's (components/shell/linkedTabs.test.tsx,
+ * shell/linked.test.ts).
  */
 
 type Node = { t: "pane"; id: string; tabs: Record<string, unknown>[]; active: string } | { t: "split"; id: string; dir: "row" | "col"; kids: Node[]; sizes: number[] };

@@ -1,6 +1,5 @@
 -- Every thread that showed or wrote a page owns it, not only the latest, and a page's
--- cf.storage is its file's, not its owner's (internal/store/page,
--- docs/notes/page-storage-per-file.md).
+-- cf.storage is its file's, not its owner's (internal/store/page).
 --
 -- page_owners gets one row per (page, thread): each thread that showed (view.inline,
 -- view.open.page) or wrote (Claude's Write, Edit, MultiEdit) the file keeps its claim, and

@@ -8,17 +8,16 @@ import (
 )
 
 // readOnly is every command that only reads (Command.ReadOnly): a page's bridge runs these
-// without a user gesture (docs/notes/bridge-1-daemon.md). Adding a verb here is a
-// decision: it must create, change, send, run, open or write nothing and move no window.
-// A refresh (project.refresh, pr.refresh, app.update.check, skill.refresh) is not here:
-// it makes the daemon do work. A new verb is a change until it is added.
+// without a user gesture. Adding a verb here is a decision: it must create, change, send,
+// run, open or write nothing and move no window. A refresh (project.refresh, pr.refresh,
+// app.update.check, skill.refresh) is not here: it makes the daemon do work. A new verb is
+// a change until it is added.
 //
 // The marker is per verb, not per call, so a verb with a flag that does work is not
-// read-only (docs/notes/bridge-fix-floor.md): thread.mcp (it can start a stopped Claude,
-// asks Claude when nothing is cached, writes the database and publishes the change),
-// skill.search (--refresh is skill.refresh) and plugin.browse (--refresh, or an index
-// older than an hour, fetches the registries and writes the cache). A page lists them
-// from a click. Kept on purpose:
+// read-only: thread.mcp (it can start a stopped Claude, asks Claude when nothing is
+// cached, writes the database and publishes the change), skill.search (--refresh is
+// skill.refresh) and plugin.browse (--refresh, or an index older than an hour, fetches
+// the registries and writes the cache). A page lists them from a click. Kept on purpose:
 //   - pr.checks reads the gh store's cache and asks GitHub only after about 30 s or once
 //     the poll saw the pull request move, through the store's one queue, which coalesces
 //     the same request: a page polling a pull request costs what its PR panel does. A

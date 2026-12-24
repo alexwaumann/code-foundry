@@ -1,7 +1,7 @@
 /**
- * The MCP surface's pure helpers (docs/notes/mcp-panel.md, docs/sketches/mcp-panel variant
- * B): labels, the meta line, the "Checked … ago" line, and structural sharing so a new
- * check re-renders only the cards whose server changed.
+ * The MCP surface's pure helpers (design: docs/sketches/mcp-panel variant B): labels, the
+ * meta line, the "Checked … ago" line, and structural sharing so a new check re-renders
+ * only the cards whose server changed.
  */
 import type { McpServerStatusView, McpServerView, McpStatusView, McpToolView } from "@/api/mcp";
 import { formatAge } from "./duration";
@@ -47,9 +47,8 @@ export function metaParts(s: Pick<McpServerView, "scope" | "transport" | "status
 }
 
 /**
- * The panel's tabs (docs/notes/mcp-panel-tabs.md), always all three in this order:
- * Connected (connecting included), Failed (needs login and an unknown status included:
- * neither is up), Disabled.
+ * The panel's tabs, always all three in this order: Connected (connecting included),
+ * Failed (needs login and an unknown status included: neither is up), Disabled.
  */
 export type McpBucket = "connected" | "failed" | "disabled";
 
@@ -144,10 +143,10 @@ export function claudeRunning(state: string | undefined): boolean {
 }
 
 /**
- * Whether the shown status may be out of date (docs/notes/panel-polish.md): Claude is not
- * running for the thread (nothing checks until a refresh or the next turn starts it), or
- * the last check is MCP_STALE_AFTER_MS old or more. Never while a refresh is in flight:
- * its answer is on its way. An unknown check time is stale only when Claude is not running.
+ * Whether the shown status may be out of date: Claude is not running for the thread
+ * (nothing checks until a refresh or the next turn starts it), or the last check is
+ * MCP_STALE_AFTER_MS old or more. Never while a refresh is in flight: its answer is on its
+ * way. An unknown check time is stale only when Claude is not running.
  */
 export function mcpStale(s: McpStaleInput, now: number): boolean {
   if (s.refreshing) return false;

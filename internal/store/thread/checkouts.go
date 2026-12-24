@@ -14,13 +14,12 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/workspace"
 )
 
-// A thread's checkouts (docs/notes/thread-checkouts.md, after
-// docs/notes/workspaces-v2-1-threads.md). A thread has a project set (Thread.ProjectIDs)
-// and owns one checkout per member: its path is recorded on the thread
-// (Thread.CheckoutPaths; the primary's is the cwd, Thread.WorktreePath), and what it has
-// checked out (HEAD, detached, upstream, an operation in progress) is read from the
-// project snapshot at that path, never from the row. A checkout whose branch moved
-// (git switch, a stacked branch) is the same checkout on another branch.
+// A thread's checkouts. A thread has a project set (Thread.ProjectIDs) and owns one
+// checkout per member: its path is recorded on the thread (Thread.CheckoutPaths; the
+// primary's is the cwd, Thread.WorktreePath), and what it has checked out (HEAD,
+// detached, upstream, an operation in progress) is read from the project snapshot at
+// that path, never from the row. A checkout whose branch moved (git switch, a stacked
+// branch) is the same checkout on another branch.
 //
 // Placement records every member's path at Create (placement.go): in worktree mode
 // (Thread.CreatedWorktree with a Branch) a git member's worktree made or reused for the

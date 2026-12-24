@@ -20,9 +20,9 @@ function useAskText(threadId: string, p: ThreadPendingView): string {
 
 /**
  * The ask as one line above the composer, in a shell pane too short for the full card
- * (docs/notes/shell-model.md, "In a pane"; shell/askStrip.ts decides): its icon, its kind, the
- * start of the command or question. Hovering or focusing it shows the
- * Needs-you hover card; a click opens the popup, which has the full card.
+ * (shell/askStrip.ts decides): its icon, its kind, the start of the command or question.
+ * Hovering or focusing it shows the Needs-you hover card; a click opens the popup, which has
+ * the full card.
  */
 export function AskStrip({ threadId, pending, paneId }: { threadId: string; pending: readonly ThreadPendingView[]; paneId: string }) {
   const first = pending[0];

@@ -251,7 +251,7 @@ func TestThreadWait(t *testing.T) {
 }
 
 // thread.send --wait and thread.wait --after wait for Claude's answer to the message,
-// not for the "finished" of the turn before it (docs/notes/agents-5-cli.md).
+// not for the "finished" of the turn before it.
 func TestThreadWaitAfterMessage(t *testing.T) {
 	finished := thread.Thread{ID: "s1", Name: "fix", State: thread.StateConnected, Status: thread.StatusNeedsAttention, StatusReason: "finished"}
 	busy := finished
@@ -359,8 +359,7 @@ func TestThreadWaitCancelled(t *testing.T) {
 }
 
 // thread.wait without --after counts only Claude's reaction to the thread's latest
-// message (the e5 race: send, then a plain wait answered with the turn before it). See
-// docs/notes/send-ordinal-wait-after.md.
+// message (the e5 race: send, then a plain wait answered with the turn before it).
 func TestThreadWaitDefaultAfter(t *testing.T) {
 	finished := thread.Thread{ID: "s1", Name: "fix", State: thread.StateConnected, Status: thread.StatusNeedsAttention, StatusReason: "finished"}
 	idle := finished
@@ -457,7 +456,7 @@ func TestThreadWaitDefaultAfter(t *testing.T) {
 // A wait right after an answer does not return on the request just answered: the
 // thread still reads "permission: …" until the runner publishes its new status (after
 // a debounce; the fake never does), but nothing is pending any more. It returns at the
-// turn's end, with no pending line. See docs/notes/thread-wait-settled.md.
+// turn's end, with no pending line.
 func TestThreadWaitAfterAnswer(t *testing.T) {
 	asking := thread.Thread{ID: "s1", Name: "fix", State: thread.StateConnected, Status: thread.StatusNeedsAttention, StatusReason: "permission: Bash touch x"}
 	busy, finished := asking, asking

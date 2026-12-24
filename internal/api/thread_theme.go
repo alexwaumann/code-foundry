@@ -11,7 +11,7 @@ import (
 )
 
 // ShowTheme implements ThreadService: a theme card in the thread's conversation
-// (code-foundry theme save from the thread; docs/notes/theme-model-flow.md).
+// (code-foundry theme save from the thread).
 func (h *Thread) ShowTheme(ctx context.Context, req *connect.Request[v1.ShowThreadThemeRequest]) (*connect.Response[v1.ShowThreadThemeResponse], error) {
 	t := req.Msg.GetTheme()
 	card := thread.ThemeCard{File: theme.FromProto(t.GetTheme()), Applied: t.GetApplied(), Previous: t.GetPrevious(),

@@ -14,10 +14,9 @@ const { useUiStore } = await import("@/stores/ui");
 const { useViewsStore } = await import("@/stores/views");
 
 /**
- * Ember's pinned sidebar row (docs/notes/ember-3-gui.md, ember-fixes-2-gui.md,
- * ember-fixes-3-board.md) over the mock's seeded board: "<Status> · <task> · N threads
- * · N blocked · N scheduled", the flame, the click and the menu. The words' rules are
- * lib/ember.test.ts's; this is what the row shows of them.
+ * Ember's pinned sidebar row over the mock's seeded board: "<Status> · <task> · N
+ * threads · N blocked · N scheduled", the flame, the click and the menu. The words'
+ * rules are lib/ember.test.ts's; this is what the row shows of them.
  */
 
 let world: EmberWorld;

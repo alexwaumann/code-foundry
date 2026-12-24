@@ -8,11 +8,11 @@ import (
 	"path/filepath"
 )
 
-// Managed dirs (docs/notes/workspaces-v2-handoff.md §3). Every workspace has
-// <Options.Dir>/<id>/, made when it is created and at every daemon start. A rooted
-// workspace's holds symlinks CLAUDE.md, AGENTS.md and .claude to the same names under
-// its root, for the ones that exist; ensureDir re-checks them at every spawn: missing
-// links are added, dangling ones removed. Nothing is copied.
+// Managed dirs. Every workspace has <Options.Dir>/<id>/, made when it is created and
+// at every daemon start. A rooted workspace's holds symlinks CLAUDE.md, AGENTS.md and
+// .claude to the same names under its root, for the ones that exist; ensureDir
+// re-checks them at every spawn: missing links are added, dangling ones removed.
+// Nothing is copied.
 
 // LinkNames are the root entries a rooted workspace's managed dir links to.
 var LinkNames = []string{"CLAUDE.md", "AGENTS.md", ".claude"}

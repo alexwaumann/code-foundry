@@ -8,8 +8,8 @@ import { resetLayout } from "@/stores/layout";
 import { layoutOf, pane, row, seedLayout, space, tab } from "@/test/shellLayout";
 
 /*
- * The app's chords pressed in a page frame (docs/notes/page-frame-keys.md): what HtmlFrame
- * replays on its iframe of the `cf:chord` messages its page posts, and the pane focus on entry.
+ * The app's chords pressed in a page frame: what HtmlFrame replays on its iframe of the
+ * `cf:chord` messages its page posts, and the pane focus on entry.
  */
 
 vi.mock("@/stores/bridgeHost", () => ({

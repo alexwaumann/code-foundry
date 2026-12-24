@@ -4,9 +4,9 @@ import type { SettingFieldView, SettingsSchemaView } from "@/api/settings";
 import { listSetting } from "@/lib/settingList";
 
 /**
- * Settings › General › Files: files.include_ignored as a pattern list
- * (docs/notes/file-search-2-includes-gui.md). A save lands in the snapshot at once, as the
- * events stream brings it back; a value with "../" is refused as the daemon refuses it.
+ * Settings › General › Files: files.include_ignored as a pattern list. A save lands in the
+ * snapshot at once, as the events stream brings it back; a value with "../" is refused as
+ * the daemon refuses it.
  */
 const KEY = "files.include_ignored";
 const REFUSED = 'pattern "../x" has a ".." segment; patterns name paths inside the project';

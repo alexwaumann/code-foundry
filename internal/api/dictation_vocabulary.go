@@ -14,8 +14,8 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/dictation"
 )
 
-// DictationVocabulary is the word list of the dictation store. Only DictationService returns it
-// (docs/notes/dictation-vocabulary.md).
+// DictationVocabulary is the word list of the dictation store. Only DictationService returns
+// it.
 type DictationVocabulary interface {
 	Vocabulary() []dictate.Term
 	AddTerm(t dictate.Term) error

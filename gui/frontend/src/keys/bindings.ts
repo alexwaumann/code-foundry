@@ -69,7 +69,7 @@ export interface ViewAction {
 /**
  * Selects the Nth thread in sidebar order: only rows on screen count (not a collapsed section's,
  * but for the open thread's, nor hidden threads); on the collapsed rail, its icons. Holding cmd
- * shows each row's N (keys/jumpHold.ts; docs/notes/sidebar-jump-numbers.md).
+ * shows each row's N (keys/jumpHold.ts).
  */
 function jumpTo(n: number): void {
   const id = sidebarThreadOrder()[n - 1];
@@ -167,19 +167,19 @@ const contextSupplied: ReadonlySet<string> = new Set(["thread.new"]);
 /**
  * The menu and key map share the window presenter even outside the daemon context.
  * cmd+t's terminal.new opens a free terminal in the home directory where no thread is in
- * context (shell/terminalActions.ts newTerminalTab; docs/notes/shell-model.md, "Keys"). The
- * palette and buttons still follow the daemon: there the free terminal has its own entry.
+ * context (shell/terminalActions.ts newTerminalTab). The palette and buttons still follow
+ * the daemon: there the free terminal has its own entry.
  */
 export function startableFromWindow(c: CommandView): boolean {
   return isStartable(c) || c.name === "terminal.new";
 }
 
 /**
- * What a subagent's view does not start from the keyboard, the palette or a command button
- * (docs/notes/subagent-as-thread.md): the thread's menu, its composer's controls, and the
- * card's rows that act on it, which the view leaves out. The thread stays selected, so the
- * daemon lists them: this is the view's own read-only rule. The sidebar row's menu stays,
- * as it names its thread and runs by name.
+ * What a subagent's view does not start from the keyboard, the palette or a command
+ * button: the thread's menu, its composer's controls, and the card's rows that act on it,
+ * which the view leaves out. The thread stays selected, so the daemon lists them: this is
+ * the view's own read-only rule. The sidebar row's menu stays, as it names its thread and
+ * runs by name.
  */
 const notInSubagent: ReadonlySet<string> = new Set([
   "composer.history",
@@ -400,7 +400,7 @@ const modalAlways: ReadonlySet<string> = new Set(["dictation.toggle", "composer.
  * Commands whose chords also run over a page modal (pageModal): the window's own pages and
  * Find, so cmd+, closes Settings, cmd+/ closes Help, cmd+[ steps back out of a sheet and
  * cmd+shift+n steps through the Needs you popups; and cmd+t, whose new terminal takes the
- * keyboard and closes the sheet over it (docs/notes/settings-sheet.md).
+ * keyboard and closes the sheet over it.
  */
 const modalPage: ReadonlySet<string> = new Set(["view.settings", "view.usage", "view.help", "view.back", "search.open", "thread.needs.next", "terminal.new"]);
 
@@ -767,11 +767,11 @@ const ESCAPE_LAYER = '[role="menu"][data-state="open"], [data-slot="popover-cont
 const ESCAPE_OWNER = 'input, textarea, select, [aria-controls]:not([role="tab"]), [data-keys-local], [data-terminal-host], [data-code-editor]';
 
 /**
- * Whether the put-away Undo toast takes this cmd+z or Escape (docs/notes/put-away-undo.md,
- * "Keys"). Neither under a dialog or the palette. cmd+z: from the untouched composer a
- * put-away leaves, but not once the user has typed in a field since the toast showed (the
- * field's undo is wanted then). Escape: only where nothing else on screen owns it (ESCAPE_LAYER,
- * ESCAPE_OWNER, an inline rename); from a bare prompt or a pane body the toast takes it.
+ * Whether the put-away Undo toast takes this cmd+z or Escape. Neither under a dialog or the
+ * palette. cmd+z: from the untouched composer a put-away leaves, but not once the user has typed
+ * in a field since the toast showed (the field's undo is wanted then). Escape: only where
+ * nothing else on screen owns it (ESCAPE_LAYER, ESCAPE_OWNER, an inline rename); from a bare
+ * prompt or a pane body the toast takes it.
  */
 function undoTakes(chord: string, target: Element | null): boolean {
   if (topModal() !== null) return false;

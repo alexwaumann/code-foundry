@@ -1,17 +1,16 @@
 /**
- * Collision hints (workspaces v2 handoff §4): before a thread starts, the members it
- * would share with another running thread (lib/thread isRunningThread). Hints, never blockers; the
- * daemon says the same after the Create (CreateThreadResponse.hints), over every thread
- * that is not archived. Pure, over the threads and projects the GUI knows. The composer
- * shows them as one banner (collisionBanner) and a line per project (collisionTip).
+ * Collision hints: before a thread starts, the members it would share with another running thread
+ * (lib/thread isRunningThread). Hints, never blockers; the daemon says the same after the Create
+ * (CreateThreadResponse.hints), over every thread that is not archived. Pure, over the threads and
+ * projects the GUI knows. The composer shows them as one banner (collisionBanner) and a line per
+ * project (collisionTip).
  *
  * A thread's checkouts are the paths it records (Thread.checkout_paths; the primary's is
  * its cwd), whatever they have checked out now, so a collision is the same path, never
- * the same branch (docs/notes/thread-checkouts.md). A member with none recorded is
- * resolved the way the daemon does: a plain folder is its folder; a worktree-mode git
- * member's is the linked worktree on the thread's branch, never the main checkout (only
- * when the project lists it: the GUI does not compute the daemon's worktree path rule);
- * otherwise the main checkout.
+ * the same branch. A member with none recorded is resolved the way the daemon does: a
+ * plain folder is its folder; a worktree-mode git member's is the linked worktree on the
+ * thread's branch, never the main checkout (only when the project lists it: the GUI does
+ * not compute the daemon's worktree path rule); otherwise the main checkout.
  */
 import { WORKSPACE_PRIMARY } from "./projectSet";
 

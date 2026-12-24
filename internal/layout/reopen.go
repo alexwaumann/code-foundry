@@ -5,14 +5,13 @@ import (
 	"slices"
 )
 
-// The reopen history (docs/notes/shell-model.md, "Reopening closed tabs"; decisions in
-// docs/notes/shell-25c-keys-drafts.md). A close the user makes (close_tab, close_pane,
-// close_thread and close_other_tabs with Record) puts an entry first in its space's Closed
-// list: the tab with its pane and place, the whole pane with its tabs, active tab and where it
-// sat, or a pane's other tabs (close_others.go). reopen_closed
-// takes the newest entry that can still be reopened and puts it back. Closes that follow from
-// something else (archive, snooze, a thread's linked tabs, a space removed, a shell that
-// exited) never record: only the ops a user's close runs carry Record.
+// The reopen history. A close the user makes (close_tab, close_pane, close_thread and
+// close_other_tabs with Record) puts an entry first in its space's Closed list: the tab with
+// its pane and place, the whole pane with its tabs, active tab and where it sat, or a pane's
+// other tabs (close_others.go). reopen_closed takes the newest entry that can still be
+// reopened and puts it back. Closes that follow from something else (archive, snooze, a
+// thread's linked tabs, a space removed, a shell that exited) never record: only the ops a
+// user's close runs carry Record.
 
 func init() {
 	register("reopen_closed", func() Op { return &ReopenClosed{} })

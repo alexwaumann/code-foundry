@@ -1,10 +1,10 @@
 /**
- * A lead with three workers (docs/notes/worker-card.md), for the worker card: the lead
- * s-wl-lead "Ship the three fixes" started W1..W3 in the user's turn, and each wake since
- * is a turn of its own, which the timeline reads as one card with the replies stacked
- * under it. POST /__mock/workers?state=… (World.addWorkerCard), and
- * POST /__mock/workers/step (World.stepWorkerCard): the working worker finishes now and
- * the lead's turn for it lands, so the card updates in place.
+ * A lead with three workers, for the worker card: the lead s-wl-lead "Ship the three
+ * fixes" started W1..W3 in the user's turn, and each wake since is a turn of its own,
+ * which the timeline reads as one card with the replies stacked under it. POST
+ * /__mock/workers?state=… (World.addWorkerCard), and POST /__mock/workers/step
+ * (World.stepWorkerCard): the working worker finishes now and the lead's turn for it
+ * lands, so the card updates in place.
  *
  * States:
  * - live: W1 and W2 finished and merged (two replies under the card), W3 working; between
@@ -15,13 +15,13 @@
  *   froze and folded; W3 carried over into a new card under that turn, where it finished.
  * - passup: as live, but W2 still works: it asked whether the body of a collapsed pane drags
  *   too, and the lead passed the question up to the user (mock/passUp.ts), so the lead is in
- *   Needs you with it and W2's line reads "asks you" (docs/notes/pass-up-question.md).
+ *   Needs you with it and W2's line reads "asks you".
  * - passup-working: as passup, but the lead works on after passing it up (its turn is still
  *   running: a reply streaming), so it is in Needs you and working
  *   (Thread.busy_under_pass_up); thread.interrupt stops it and leaves the question open.
  * - passup-permission: as needs, but the lead's answer to W3's permission prompt was refused
- *   and its turn ended, so the app passed the prompt up to the user (mock/passUp.ts,
- *   docs/notes/pass-up-permission.md): the lead is in Needs you with it, docked in its pane.
+ *   and its turn ended, so the app passed the prompt up to the user (mock/passUp.ts): the
+ *   lead is in Needs you with it, docked in its pane.
  * - running: the user's first turn still runs and no worker exists yet (the lead is reading).
  *   Each step starts the next worker in that turn (W1, W2, W3: a `thread new` row and the
  *   thread); the fourth ends the turn with its reply (scriptRunningStep).

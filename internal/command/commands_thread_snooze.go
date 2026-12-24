@@ -18,13 +18,11 @@ import (
 // threadSnooze is thread.snooze: snooze a thread until a time (unarchived and listed apart
 // until the daemon wakes it into needs-attention "snooze ended"; nothing else changes: its
 // process, its turn, its terminals and its pin stay as they are), or save it for later with
-// save (the same with no wake time, docs/notes/save-for-later-1-daemon.md); thread.unsnooze
-// ends either. until is parsed here (parseSnoozeUntil, the daemon's local zone) and the API
-// gets an absolute time; the GUI computes its presets itself. It never asks for
-// confirmation: nothing is cut off (docs/notes/snooze-without-teardown.md). See
-// docs/notes/snooze-threads-1-daemon.md.
-// With ids it acts on several threads (commands_thread_bulk.go): the sidebar's bulk
-// menu and its Snoozed header as a drop target (docs/notes/sidebar-bulk-select.md).
+// save (the same with no wake time); thread.unsnooze ends either. until is parsed here
+// (parseSnoozeUntil, the daemon's local zone) and the API gets an absolute time; the GUI
+// computes its presets itself. It never asks for confirmation: nothing is cut off. With ids
+// it acts on several threads (commands_thread_bulk.go): the sidebar's bulk menu and its
+// Snoozed header as a drop target.
 func threadSnooze(b ThreadBackend, idArg ArgSpec, l layoutstore.Store) Command {
 	return Command{
 		Name:  "thread.snooze",

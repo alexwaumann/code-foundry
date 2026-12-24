@@ -17,11 +17,10 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// The plugin store's own threads and terminals (docs/notes/plugins-6-thread-terminal.md):
-// pluginThreads adapts the thread store to plugin.OwnedThreads (a thread owned by
-// "plugin:<name>", the user's default model and effort), pluginTerminals the terminal
-// store to plugin.OwnedTerminals (labelled termlabel.PluginTerminal). Neither store
-// imports the other.
+// The plugin store's own threads and terminals: pluginThreads adapts the thread store to
+// plugin.OwnedThreads (a thread owned by "plugin:<name>", the user's default model and
+// effort), pluginTerminals the terminal store to plugin.OwnedTerminals (labelled
+// termlabel.PluginTerminal). Neither store imports the other.
 
 type pluginThreads struct {
 	threads  *thread.Manager

@@ -2,11 +2,11 @@ import { expect, test, type Page } from "@playwright/test";
 import { composeProject, invocations, mockPost, openApp, resetMock, row } from "./fixtures";
 
 /**
- * Sending from the new-thread composer with the setup in the background
- * (docs/notes/instant-threads-4-composer.md): what crosses routes and the daemon's streams.
- * The thread opens from a reply that does not wait, its rows arrive on the stream, and Edit
- * goes back to the composer with the keyboard there. The rules are vitest's
- * (stores/setupActions.test.ts, components/thread/ThreadComposerSetup.test.tsx).
+ * Sending from the new-thread composer with the setup in the background: what crosses
+ * routes and the daemon's streams. The thread opens from a reply that does not wait, its
+ * rows arrive on the stream, and Edit goes back to the composer with the keyboard there.
+ * The rules are vitest's (stores/setupActions.test.ts,
+ * components/thread/ThreadComposerSetup.test.tsx).
  */
 
 const PROMPT = "Fix the stale PR badge";

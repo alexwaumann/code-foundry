@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils"
 
 /**
  * shadcn's Table (new-york), with the type roles for its sizes. The app draws its own lists;
- * pages the model writes use it through @cf/ui (docs/notes/page-library.md).
+ * pages the model writes use it through @cf/ui.
  */
 function Table({ className, ...props }: React.ComponentProps<"table">) {
   return (

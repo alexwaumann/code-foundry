@@ -8,7 +8,7 @@ const SRC = CALLS + BRIDGE;
 /*
  * The daemon's page bridge script (internal/bridge/bridge.js, served as /cf/v1/bridge.js),
  * run against a fake window whose parent records what the page posts: the page side of
- * the page↔host contract (docs/notes/bridge-1-daemon.md).
+ * the page↔host contract.
  */
 
 interface Msg {
@@ -205,7 +205,7 @@ describe("bridge.js", () => {
     await expect(p).resolves.toMatchObject({ ok: false, code: "declined", error: "the user said no" });
   });
 
-  // A page check hears them (docs/notes/page-self-check.md); the page's own error is unchanged.
+  // A page check hears them; the page's own error is unchanged.
   it("tells the app the calls it refused itself: no click, args it cannot send", async () => {
     const h = load();
     h.ready();
@@ -637,7 +637,7 @@ describe("bridge.js: a refused write", () => {
   });
 });
 
-describe("bridge.js: cf.storage(prefix).onChange (docs/notes/page-storage-change-event.md)", () => {
+describe("bridge.js: cf.storage(prefix).onChange", () => {
   async function storing(values: Record<string, string>, ready: Record<string, unknown> = {}) {
     const h = load();
     h.ready({ storage: values, ...ready });
@@ -764,7 +764,7 @@ describe("bridge.js: cf.storage(prefix).onChange (docs/notes/page-storage-change
   });
 });
 
-describe("bridge.js: a page no thread owns (docs/notes/page-ownership-gui.md)", () => {
+describe("bridge.js: a page no thread owns", () => {
   it("allowed: storage and fetch work with cf.thread null", async () => {
     const h = load();
     h.ready({ thread: null, storage: { visits: "2" }, refusal: "" });

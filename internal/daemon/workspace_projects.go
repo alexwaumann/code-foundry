@@ -14,8 +14,8 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/workspace"
 )
 
-// Workspaces and the other stores (docs/notes/workspaces-v2-fix-1-workspace.md). The
-// workspace store never looks at projects' events or at threads; the daemon tells it:
+// Workspaces and the other stores. The workspace store never looks at projects'
+// events or at threads; the daemon tells it:
 //
 //   - a project is unregistered (project.ProjectRemoved): it leaves every workspace
 //     (ProjectRemoved), and at start any member already unregistered does;

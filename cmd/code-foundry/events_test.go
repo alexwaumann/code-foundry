@@ -205,7 +205,7 @@ func TestRunEvents(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Another daemon's epoch (it restarted), or none to compare (E8): snapshots, not a
+	// Another daemon's epoch (it restarted), or none to compare: snapshots, not a
 	// replay; without an epoch a notice says so.
 	for _, tt := range []struct {
 		args       []string

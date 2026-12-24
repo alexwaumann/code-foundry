@@ -2,11 +2,11 @@ import { expect, test, type Page } from "@playwright/test";
 import { CF, invocations, mockPost, openApp, openThreadChanges, resetMock, row } from "./fixtures";
 
 /**
- * What a page's frame cannot do by itself, in a real browser (docs/notes/page-frame-links.md):
- * the script the daemon writes into the document sends a link to another site to the
- * browser and leaves the frame where it is, answers a dialog, and Refresh brings back a
- * page that went elsewhere. The script's rules are src/lib/cfFrameScript.test.ts and what
- * the app does with its messages is src/components/files/HtmlFrame.test.tsx.
+ * What a page's frame cannot do by itself, in a real browser: the script the daemon writes
+ * into the document sends a link to another site to the browser and leaves the frame where it
+ * is, answers a dialog, and Refresh brings back a page that went elsewhere. The script's rules
+ * are src/lib/cfFrameScript.test.ts and what the app does with its messages is
+ * src/components/files/HtmlFrame.test.tsx.
  */
 
 const PAGE = `<!doctype html><html><head><title>links</title></head><body>

@@ -106,10 +106,10 @@ function Body({ spaceId, onDone }: { spaceId: string; onDone: () => void }) {
 }
 
 /**
- * Removing a space (docs/notes/shell-model.md, "Structure"): its tabs and panes are dropped and
- * its unlinked terminals end; its threads move to another space, picked here (they appear in that
- * sidebar, nothing opens), or are all archived. The last space cannot be removed, so the dialog is
- * never asked for it. One space.remove with --to or --archive.
+ * Removing a space: its tabs and panes are dropped and its unlinked terminals end; its threads
+ * move to another space, picked here (they appear in that sidebar, nothing opens), or are all
+ * archived. The last space cannot be removed, so the dialog is never asked for it. One
+ * space.remove with --to or --archive.
  */
 export function RemoveSpaceDialog() {
   const spaceId = useRemoveSpaceDialogStore((s) => s.spaceId);

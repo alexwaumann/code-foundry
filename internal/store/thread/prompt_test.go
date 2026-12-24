@@ -7,7 +7,7 @@ import (
 
 // Only a thread the user started may write the app memory (memory.add refuses a created
 // one), so only its prompt sends a standing preference there; a created thread's puts
-// it in the last message its creator gets (child-thread-memory-prompt.md).
+// it in the last message its creator gets.
 func TestUserThreadPrompt(t *testing.T) {
 	t.Parallel()
 	const add = "code-foundry memory add"

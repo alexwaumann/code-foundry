@@ -6,10 +6,10 @@ import (
 	"time"
 )
 
-// A thread's subtree (ListOptions.DescendantsOf; docs/notes/orch-descendants.md): the
-// thread, the threads it created, the threads those created, and so on, for an
-// orchestrator that asks "give me the tree", "cost by team" or "archive team B" in one
-// call instead of walking --created-by one level at a time.
+// A thread's subtree (ListOptions.DescendantsOf): the thread, the threads it created,
+// the threads those created, and so on, for an orchestrator that asks "give me the
+// tree", "cost by team" or "archive team B" in one call instead of walking
+// --created-by one level at a time.
 
 // MaxLineageDepth is how far below its root a subtree goes: a thread deeper than this
 // is left out. Orchestrations nest two or three levels; the cap only bounds a runaway.

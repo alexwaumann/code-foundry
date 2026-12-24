@@ -149,21 +149,20 @@ type Options struct {
 	// Archived, when set, is called with each thread an archive just archived (the
 	// cascade's included), under the store's lock: it must return at once and not call
 	// back into the store. The daemon removes the thread's worktree-mode worktrees nobody
-	// else has from it, in the background (docs/notes/workspaces-v2-1-threads.md).
+	// else has from it, in the background.
 	Archived func(t Thread)
 	// Removed, when set, is called with each thread Remove just removed, as it was (the
 	// cascade's hidden threads included, each in turn), after its tombstone is in and
 	// its row is gone from the snapshot, under the store's lock: it
 	// must return at once and not call back into the store. The daemon removes the
-	// thread's worktree-mode worktrees nobody else has from it, as for an archive
-	// (docs/notes/remove-cleans-worktrees.md).
+	// thread's worktree-mode worktrees nobody else has from it, as for an archive.
 	Removed func(t Thread)
 	// ShellsGoing, when set, is called when a thread's shells are about to be killed and
 	// removed because it is archived or removed: after its process closed, before its
 	// shells go, without the store's lock (shells.go). It runs synchronously, so what it
 	// reads of the shells is still there. The daemon's layout glue closes the thread's
-	// tabs there (docs/notes/shell-6-lifecycle.md). A snooze removes nothing: the glue
-	// closes its tabs on the thread's update (docs/notes/snooze-without-teardown.md).
+	// tabs there. A snooze removes nothing: the glue closes its tabs on the thread's
+	// update.
 	ShellsGoing func(ctx context.Context, id string, why ShellsGo)
 	// Home is the cwd of a thread without a project (CreateOptions.NoProject). Default:
 	// os.UserHomeDir().
@@ -1233,7 +1232,7 @@ func (m *Manager) claudeCommand(ctx context.Context, s Thread, l launch, g grant
 		allowedTools: allowedTools(append(residentAllow, g.allow...)), disallowedTools: append(residentDeny, g.deny...),
 		appendSystemPrompt: systemPrompt(s, "", entries)}
 	if m.opts.SkillsDir != "" {
-		// First, so the skills load whatever else is added (docs/notes/agent-skills.md).
+		// First, so the skills load whatever else is added.
 		sa.addDirs = append(sa.addDirs, m.opts.SkillsDir)
 	}
 	env = append(m.daemonEnv(s.ID), paths.EnvThread+"="+s.ID)

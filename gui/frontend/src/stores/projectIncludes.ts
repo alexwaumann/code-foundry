@@ -17,7 +17,7 @@ export async function setProjectIncludes(projectId: string, next: readonly strin
     { project: projectId, patterns: formatPatterns(next) },
     {
       ctx: projectContext(projectId),
-      // The list shows the change in place (docs/notes/toast-success-rule.md).
+      // The list shows the change in place.
       inView: true,
       expected: invalidArgument,
       onError: (m) => {

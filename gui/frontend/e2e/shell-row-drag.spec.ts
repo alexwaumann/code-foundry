@@ -2,12 +2,11 @@ import { expect, test, type Page } from "@playwright/test";
 import { appPath, invocations, mockUrl, resetMock, threadsOpenAsTabs } from "./fixtures";
 
 /**
- * Snoozed and Archived rows drag into the pane grid (docs/notes/preview-tabs-2-row-drag.md), what
- * only a browser shows: a pointer drag of an archived row into a pane while the window is in a
- * space other than the default one (where an archived thread falls back), and of a snoozed row
- * onto a pane's edge; each lands, and the thread stays archived or snoozed. Which rows drag and
- * which command each drop runs are vitest's (shell/drag/threadSource.test.ts,
- * sidebar/shell/ShellSidebarList.test.tsx).
+ * Snoozed and Archived rows drag into the pane grid, what only a browser shows: a pointer drag of
+ * an archived row into a pane while the window is in a space other than the default one (where an
+ * archived thread falls back), and of a snoozed row onto a pane's edge; each lands, and the
+ * thread stays archived or snoozed. Which rows drag and which command each drop runs are vitest's
+ * (shell/drag/threadSource.test.ts, sidebar/shell/ShellSidebarList.test.tsx).
  */
 
 type Tab = Record<string, unknown> & { id: string };

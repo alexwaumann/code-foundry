@@ -10,8 +10,8 @@ import { ThreadContext } from "./context";
 import { QueuedTag } from "./QueuedTag";
 import { TimelineRowView } from "./rows";
 
-// A message Claude has not read yet (docs/notes/orch-queued-placement.md): tagged
-// "queued" until the daemon says it was read and moves it there.
+// A message Claude has not read yet: tagged "queued" until the daemon says it was
+// read and moves it there.
 
 afterEach(() => {
   cleanup();

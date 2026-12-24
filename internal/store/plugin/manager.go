@@ -32,7 +32,7 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk/unstable/hostkit"
 )
 
-// Defaults for Options (ARCHITECTURE.md §B.2 and §C.2 of the plugin design).
+// Defaults for Options.
 const (
 	DefaultInitTimeout     = 5 * time.Second
 	DefaultPingInterval    = 30 * time.Second

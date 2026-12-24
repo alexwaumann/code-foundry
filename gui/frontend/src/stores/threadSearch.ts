@@ -1,8 +1,8 @@
 /**
- * The Find dialog's presentation and its hand-offs (search.open, cmd+shift+f;
- * docs/notes/search-4-find-dialog.md). The dialog is a page of the command palette
- * (components/search/SearchDialog.tsx) over every thread. Enter on a message opens its
- * thread with the thread's find bar on that match; Enter on a thread name opens the thread.
+ * The Find dialog's presentation and its hand-offs (search.open, cmd+shift+f). The dialog
+ * is a page of the command palette (components/search/SearchDialog.tsx) over every thread.
+ * Enter on a message opens its thread with the thread's find bar on that match; Enter on a
+ * thread name opens the thread.
  */
 import { getSearch } from "@/api/search";
 import { handoffQuery, type SearchRow } from "@/lib/threadSearch";

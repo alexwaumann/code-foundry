@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-// Turns a daemon stop cut (docs/notes/ember-fixes-2-wakes.md).
+// Turns a daemon stop cut.
 //
 // A stop (or the daemon's death) leaves a busy thread error "interrupted" and its next
 // message starts with the restart note (resumenote.go). Two refinements:

@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// Fixtures below were captured from git 2.52 (see docs/notes/phase1b-repo.md).
+// Fixtures below were captured from git 2.52.
 
 func TestParseStatusV2(t *testing.T) {
 	tests := []struct {

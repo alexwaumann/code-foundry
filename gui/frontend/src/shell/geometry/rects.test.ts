@@ -17,7 +17,7 @@ import {
 } from "./rects";
 import { panesOf, type Frame, type GeoNode, type Rect, type Size } from "./types";
 
-/** One case of internal/layout/testdata/rects.json (docs/notes/shell-1-layout-model.md). */
+/** One case of internal/layout/testdata/rects.json. */
 interface RectCase {
   doc: string;
   root: GeoNode;

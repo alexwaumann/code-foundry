@@ -43,8 +43,7 @@ const maxThreadWait = 24 * time.Hour
 // disconnected), for an agent that drives other threads from the CLI. It waits in
 // the daemon (ThreadService.Wait, which follows the thread list on the bus), like
 // action.wait. A timeout is an error (DEADLINE_EXCEEDED, the CLI exits 124)
-// naming the thread's status then. See
-// docs/notes/agents-1-wait-events.md and docs/notes/thread-wait-settled.md.
+// naming the thread's status then.
 func threadWait(b ThreadBackend, idArg ArgSpec) Command {
 	idArg.Positional = true
 	return Command{

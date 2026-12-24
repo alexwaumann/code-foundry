@@ -26,14 +26,13 @@ export interface ComposerDictation {
 }
 
 /**
- * A composer's dictation (docs/notes/dictation-4-gui.md): holds the snapshot while
- * dictation is on, registers the composer for phrases and dictation.toggle, and shows the marker in
- * the prompt while it listens. `insert` puts a phrase at the caret; `setMarker` shows the
- * dot where the next one lands. `primary`: a pane's own composer, which takes dictation without the
- * keyboard when the keyboard is in something of its thread (stores/dictation contextComposer).
- * `clientKey` (default `draftKey`) names the session's client, and a change of it stops the session,
- * so a composer whose draft key changes under it (the New thread composer's draft starting) passes
- * a constant one.
+ * A composer's dictation: holds the snapshot while dictation is on, registers the composer for
+ * phrases and dictation.toggle, and shows the marker in the prompt while it listens. `insert` puts a
+ * phrase at the caret; `setMarker` shows the dot where the next one lands. `primary`: a pane's own
+ * composer, which takes dictation without the keyboard when the keyboard is in something of its
+ * thread (stores/dictation contextComposer). `clientKey` (default `draftKey`) names the session's
+ * client, and a change of it stops the session, so a composer whose draft key changes under it (the
+ * New thread composer's draft starting) passes a constant one.
  */
 export function useComposerDictation({
   draftKey,

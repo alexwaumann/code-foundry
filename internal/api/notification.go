@@ -22,7 +22,7 @@ type NotificationStore interface {
 var _ NotificationStore = (*notification.Manager)(nil)
 
 // Notification implements codefoundryv1connect.NotificationServiceHandler over the
-// notification store (docs/notes/notifications-1-store.md).
+// notification store.
 type Notification struct {
 	store NotificationStore
 }

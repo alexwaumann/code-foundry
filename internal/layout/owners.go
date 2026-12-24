@@ -2,12 +2,11 @@ package layout
 
 import "slices"
 
-// Ownership of linked tabs (docs/notes/shell-model.md, "Linked surfaces"; decisions in
-// docs/notes/linked-tabs-ownership.md). A linked tab's owners are its own thread and every
-// thread up that thread's creator chain (Options.Creators): a child's diff is its lead's too.
-// The stored link (Tab.Thread) stays the thread that opened it. When thread tabs close in a
-// space, a linked tab there closes with them when, after the close, no owner of it has its own
-// tab open in that space; it joins the remembered set of the nearest of its owners that closed.
+// Ownership of linked tabs. A linked tab's owners are its own thread and every thread up that
+// thread's creator chain (Options.Creators): a child's diff is its lead's too. The stored link
+// (Tab.Thread) stays the thread that opened it. When thread tabs close in a space, a linked tab
+// there closes with them when, after the close, no owner of it has its own tab open in that
+// space; it joins the remembered set of the nearest of its owners that closed.
 
 // owners is thread followed by its creators, nearest first, up Options.Creators: the chain stops
 // at a thread with no creator (or one the map does not name, a removed creator: that thread is

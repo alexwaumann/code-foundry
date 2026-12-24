@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ShellListThread } from "@/lib/shellSections";
 
-/** Where a rename starts (docs/notes/rename-flow.md): the thread's row revealed, or the palette's prompt. */
+/** Where a rename starts: the thread's row revealed, or the palette's prompt. */
 
 const list = vi.hoisted(() => ({ threads: [] as ShellListThread[] }));
 vi.mock("./shellList", async () => {

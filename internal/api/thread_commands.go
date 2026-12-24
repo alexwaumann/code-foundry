@@ -10,7 +10,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 )
 
-// A running thread's slash commands (docs/notes/slash-commands-1-daemon.md).
+// A running thread's slash commands.
 
 // SlashCommands returns the slash commands the thread offers; none when not running.
 func (h *Thread) SlashCommands(ctx context.Context, req *connect.Request[v1.SlashCommandsRequest]) (*connect.Response[v1.SlashCommandsResponse], error) {

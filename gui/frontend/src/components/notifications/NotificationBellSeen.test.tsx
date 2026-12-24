@@ -12,8 +12,8 @@ const { NotificationBell } = await import("./NotificationBell");
 const { applyNotificationEvent, resetNotifications } = await import("@/stores/notifications");
 
 /**
- * The bell's seen state (docs/notes/notification-seen.md): its four looks, and notification.seen
- * run on opening the list and for an arrival while it is open.
+ * The bell's seen state: its four looks, and notification.seen run on opening the list and for
+ * an arrival while it is open.
  */
 
 function show(notes: NotificationView[], arrived: string[] = []): void {

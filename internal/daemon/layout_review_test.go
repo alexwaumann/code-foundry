@@ -9,7 +9,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 )
 
-// Glue rules from the review of the shell (docs/notes/shell-review-fixes-daemon.md).
+// Glue rules from the review of the shell.
 
 // Removing a space and moving its threads keeps their terminals: a closed thread's remembered
 // running terminal and an open thread's linked terminal tab both keep running, and come back

@@ -34,13 +34,12 @@ function fullscreenFrame(pane: string, w: number, h: number): Frame {
 }
 
 /**
- * The current space's panes, tiling the content area (docs/notes/shell-model.md, "Structure"):
- * the layout's tree laid out with pane minimums (shell/geometry), each pane absolutely placed at
- * its rectangle, 12px gutters between them that resize by drag. The area's size goes to the
- * daemon (SetViewport) for placement. A space with no pane shows the composer (EmptySpace).
- * When the area cannot keep every pane at its minimum, panes fold to rails (shell/geometry/rails:
- * derived per frame, the stored layout unchanged). In full screen only the focused pane is drawn,
- * over the whole area. Approved background documents can stay mounted. See docs/notes/shell-19-rails-fullscreen.md.
+ * The current space's panes, tiling the content area: the layout's tree laid out with pane minimums
+ * (shell/geometry), each pane absolutely placed at its rectangle, 12px gutters between them that resize by drag.
+ * The area's size goes to the daemon (SetViewport) for placement. A space with no pane shows the composer
+ * (EmptySpace). When the area cannot keep every pane at its minimum, panes fold to rails (shell/geometry/rails:
+ * derived per frame, the stored layout unchanged). In full screen only the focused pane is drawn, over the whole
+ * area. Approved background documents can stay mounted.
  */
 export function PaneGrid() {
   const spaceId = useCurrentSpaceId();
@@ -114,8 +113,8 @@ export function PaneGrid() {
 
   const background = useBackgroundPanes(useSettingValue("plugins.background_tabs"), useSettingValue("plugins.paused_background"));
   const panes = useMemo(() => (full ? [full] : panesOf(shown).map((p) => p.id)), [shown, full]);
-  // Each gutter's cursor (docs/notes/shell-model.md, "Dividers"): which ways it can still move, from
-  // what is drawn; the one being dragged from where the drag took it.
+  // Each gutter's cursor: which ways it can still move, from what is drawn; the one being dragged
+  // from where the drag took it.
   const cursors = useMemo(() => {
     const out = new Map<string, string>();
     if (!frame) return out;
@@ -148,7 +147,7 @@ export function PaneGrid() {
             onStart={() => {
               // From what is drawn, as a key's step (a resize whose commit is on its way included).
               const d = startDrag(shown, frame, g.split, g.i);
-              // A gutter that cannot move either way does nothing (docs/notes/shell-model.md, "Dividers").
+              // A gutter that cannot move either way does nothing.
               if (!d || gutterCursor(g.row, gutterReach(d)) === "not-allowed") return false;
               setDrag({ d, sizes: [...d.sizes], delta: 0 });
               return true;

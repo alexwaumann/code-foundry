@@ -1,7 +1,6 @@
 /**
- * The "Previous prompts" picker's pure parts (docs/notes/prompt-history-2-picker.md): the
- * scopes and their cycle, the keys the open card takes, the header's count, a row's
- * relative age and the filter's hit ranges.
+ * The "Previous prompts" picker's pure parts: the scopes and their cycle, the keys the
+ * open card takes, the header's count, a row's relative age and the filter's hit ranges.
  */
 import type { PromptScopeView } from "@/api/thread";
 import { startOfDay } from "./snooze";

@@ -11,8 +11,8 @@ const { useSettingsStore } = await import("./settings");
 type ThemeLookup = import("./themeCards").ThemeLookup;
 type ThemeUndoTarget = import("./themeCards").ThemeUndoTarget;
 
-// The one Undo rule (docs/notes/theme-fuzz-daemon.md, model 4-6): what the slot showed just
-// before the save, offered only while the slot still shows the card's colours.
+// The one Undo rule: what the slot showed just before the save, offered only while the
+// slot still shows the card's colours.
 const mocha = themeById.get("catppuccin-mocha");
 if (!mocha) throw new Error("no catppuccin-mocha");
 const saved: ThemeFile = { ...mocha, id: "ocean", name: "Ocean", base: { ...mocha.base, accent: "#5fb3b3" } };

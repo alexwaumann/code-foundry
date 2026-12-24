@@ -1,12 +1,11 @@
 /**
- * The host side of the bridge (docs/notes/bridge-2-gui.md): one per mounted HtmlFrame. A
- * page shown in a thread asks through `/cf/v1/bridge.js`; this answers. `cf:run` becomes
- * CommandService.Invoke with the context and args the CLI inside the owning thread would
- * send (pageContext, fillPageArgs), so a page never talks to the API. The message shapes are
- * lib/bridge.ts's.
+ * The host side of the bridge: one per mounted HtmlFrame. A page shown in a thread asks
+ * through `/cf/v1/bridge.js`; this answers. `cf:run` becomes CommandService.Invoke with the
+ * context and args the CLI inside the owning thread would send (pageContext, fillPageArgs),
+ * so a page never talks to the API. The message shapes are lib/bridge.ts's.
  *
  * The frame (HtmlFrame) hands on only messages from its own window, at its origin, with its
- * nonce (docs/notes/bridge-fix-frames.md); `cf:ready` answers `cf:hello` and nothing else.
+ * nonce; `cf:ready` answers `cf:hello` and nothing else.
  *
  * Every new document in the frame starts over: its predecessor's reads and waits are aborted, an
  * action of its that has begun goes on and the user hears how it ends (stores/leftAction.ts), its
@@ -45,9 +44,9 @@
  * A page that was written for an earlier version (lib/outdatedPage.ts) says so in its hello, and
  * the frame hears of it once the page asks for anything (`onOutdated`).
  *
- * A `cf:fetch` (docs/notes/bridge-fetch.md) goes to PageService.ProxyFetch under the page's
- * file: the daemon makes the request, so the API's CORS rules do not apply. It
- * counts with the runs, and `cf:cancel` and a new document abort it.
+ * A `cf:fetch` goes to PageService.ProxyFetch under the page's file: the daemon makes the
+ * request, so the API's CORS rules do not apply. It counts with the runs, and `cf:cancel`
+ * and a new document abort it.
  *
  * A `cf:read` or `cf:watch` is a resource a page may ask for (pluginsdk/pageapi): the frame's
  * `resources` answer it, the same reads and watches a self-contained page has as cfView
@@ -59,29 +58,28 @@
  * A run that saved a file (file.export) is shown to the user too, with a way to the file
  * (stores/pageSaved.ts); every other answer goes to the page only.
  *
- * Page storage (docs/notes/bridge-fix-storage.md, page-storage-per-file.md): `cf:ready`
- * carries the stored map and every `cf:store` goes to the daemon: the page file's storage
- * (PageService.PageStorage/SetPageStorage {path}) whichever thread the page acts for. One
- * call at a time per storage, in the order sent;
- * every other frame of that storage (a card and a tab of the same file) hears the map after,
- * and the daemon's page source names the page (storage_paths) to every client, so another
- * window's frames read it again (applyPageStorageEvent); bridge.js tells the page which of its
- * keys changed (cf.storage(prefix).onChange; docs/notes/page-storage-change-event.md).
- * The storage is the frame's page's, so a document of the page that goes on to another file
- * of its own in the frame keeps it. A write outlives its document: one that comes after cf:bye, or
- * after dispose, is what the page saved as it went (`pagehide`), and is kept like any other.
+ * Page storage: `cf:ready` carries the stored map and every `cf:store` goes to the daemon: the
+ * page file's storage (PageService.PageStorage/SetPageStorage {path}) whichever thread the page
+ * acts for. One call at a time per storage, in the order sent; every other frame of that storage
+ * (a card and a tab of the same file) hears the map after, and the daemon's page source names the
+ * page (storage_paths) to every client, so another window's frames read it again
+ * (applyPageStorageEvent); bridge.js tells the page which of its keys changed
+ * (cf.storage(prefix).onChange). The storage is the frame's page's, so a document of the page that
+ * goes on to another file of its own in the frame keeps it. A write outlives its document: one
+ * that comes after cf:bye, or after dispose, is what the page saved as it went (`pagehide`), and
+ * is kept like any other.
  *
- * A page check's copy (`check`; docs/notes/page-self-check.md) answers as any frame does, but
- * nobody is at it: a verb that is not read-only is refused `gesture` whatever the frame's
- * focus says, since most such verbs run unasked. Every refusal is reported (a `gesture` too:
- * the page did that on load), its runs, fetches and ready are counted in flight, its
- * cf.storage writes are kept in the page's copy and never saved, and it never asks the user.
+ * A page check's copy (`check`) answers as any frame does, but nobody is at it: a verb that
+ * is not read-only is refused `gesture` whatever the frame's focus says, since most such
+ * verbs run unasked. Every refusal is reported (a `gesture` too: the page did that on load),
+ * its runs, fetches and ready are counted in flight, its cf.storage writes are kept in the
+ * page's copy and never saved, and it never asks the user.
  *
- * The daemon has the last word on a page's access (docs/notes/page-access-live.md): a run
- * names its page (pageContext's pagePath), and Invoke refuses it unless the page is trusted
- * now. A refusal for the page's access (that one, PageService's, a storage that cannot be read
- * at ready) tells the page the truth and calls `onStale` once, so the frame reads its grant
- * again and makes a new host under it.
+ * The daemon has the last word on a page's access: a run names its page (pageContext's
+ * pagePath), and Invoke refuses it unless the page is trusted now. A refusal for the page's
+ * access (that one, PageService's, a storage that cannot be read at ready) tells the page the
+ * truth and calls `onStale` once, so the frame reads its grant again and makes a new host
+ * under it.
  */
 import { listCommands, missingCommand, type CommandView, type UiContextView } from "@/api/command";
 import { artifactActions } from "@/api/artifactActions";
@@ -163,14 +161,13 @@ function quotedName(name: string): string {
 
 /**
  * What a page's call runs in: its thread and nothing else, which is what the CLI inside
- * that thread sends (UiContext.active_view's proto comment; docs/notes/bridge-1-daemon.md),
- * and the origin that tells the two apart (docs/notes/settings-user-only.md). The page
- * cannot change it: the host builds this. A verb on a worktree or terminal takes it in its
- * args, as from the CLI.
+ * that thread sends (UiContext.active_view's proto comment), and the origin that tells the
+ * two apart. The page cannot change it: the host builds this. A verb on a worktree or
+ * terminal takes it in its args, as from the CLI.
  */
 export function pageContext(threadId: string, pagePath: string): UiContextView {
   // threadId is "" for a page no thread owns: the context of the CLI outside any thread. The
-  // daemon runs the call only while the page it names is trusted (docs/notes/page-access-live.md).
+  // daemon runs the call only while the page it names is trusted.
   return { ...emptyContext, activeView: "", activeThreadId: threadId, origin: "page", pagePath };
 }
 
@@ -212,11 +209,11 @@ function refreshStorage(path: string): void {
 }
 
 /**
- * The daemon's page source (docs/notes/page-storage-change-event.md): a page whose storage a
- * write changed in any client (another window, another GUI, this one), or after a reconnect
- * every page, is read again for the frames that show it here. A frame is handed the whole
- * map, as after a write in this window; bridge.js tells the page only of keys whose value it
- * changed, so the writer's own frames and a repeat of this window's news change nothing.
+ * The daemon's page source: a page whose storage a write changed in any client (another
+ * window, another GUI, this one), or after a reconnect every page, is read again for the
+ * frames that show it here. A frame is handed the whole map, as after a write in this
+ * window; bridge.js tells the page only of keys whose value it changed, so the writer's own
+ * frames and a repeat of this window's news change nothing.
  */
 export function applyPageStorageEvent(ev: Pick<PageEventView, "storagePaths" | "all">): void {
   if (ev.all) {
@@ -227,9 +224,9 @@ export function applyPageStorageEvent(ev: Pick<PageEventView, "storagePaths" | "
 }
 
 /**
- * What a page may do (docs/notes/page-ownership-gui.md): everything, for the page at its
- * resolved `path` (PageAccess.path), as `thread`, the thread it acts for ("" for none); or
- * nothing, every call refused with `error`, which the footer shows and the error strip does not.
+ * What a page may do: everything, for the page at its resolved `path` (PageAccess.path), as
+ * `thread`, the thread it acts for ("" for none); or nothing, every call refused with `error`,
+ * which the footer shows and the error strip does not.
  */
 export type PageBridge = { kind: "trusted"; path: string; thread: string } | { kind: "refused"; error: PageFailure<never> };
 

@@ -5,8 +5,8 @@ import (
 	"fmt"
 )
 
-// Compact (docs/notes/compact-button.md): thread.compact, behind the composer's chip and
-// the thread info card's row. It is a typed /compact, with three differences:
+// Compact: thread.compact, behind the composer's chip and the thread info card's row. It
+// is a typed /compact, with three differences:
 //
 //   - Refused unless Claude is at its prompt. A typed /compact queues behind the turn, but
 //     an action the user pressed must not, and a double press must not compact twice: the

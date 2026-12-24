@@ -101,9 +101,9 @@ describe("a gutter's keys and double click", () => {
 });
 
 /**
- * The divider's rule (docs/notes/shell-model.md, "Dividers"; docs/notes/shell-25d-collapse.md): it
- * stops at the minimums as drawn (a folded or collapsed pane at a rail's thickness), a drag starts
- * from what is drawn so the divider does not jump, and the cursor says which ways it can still go.
+ * The divider's rule: it stops at the minimums as drawn (a folded or collapsed pane at a rail's
+ * thickness), a drag starts from what is drawn so the divider does not jump, and the cursor says
+ * which ways it can still go.
  */
 describe("a divider beside rails and held panes", () => {
   const collapsed = (n: GeoNode): GeoNode => ({ ...(n as GeoPane), collapsed: true });
@@ -163,9 +163,8 @@ describe("a divider beside rails and held panes", () => {
 });
 
 /**
- * A run of rails between two open panes acts as one divider (docs/notes/shell-model.md,
- * "Dividers"; docs/notes/fix-resize-across-collapsed.md): every gutter in it trades length between
- * the nearest open kid on each side, the rails keep their stored sizes and ride along.
+ * A run of rails between two open panes acts as one divider: every gutter in it trades length
+ * between the nearest open kid on each side, the rails keep their stored sizes and ride along.
  */
 describe("a divider across rails", () => {
   const collapsed = (n: GeoNode): GeoNode => ({ ...(n as GeoPane), collapsed: true });

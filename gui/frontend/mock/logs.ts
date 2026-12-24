@@ -1,7 +1,7 @@
 /**
- * The log preview's fixtures (docs/notes/file-previews-6-logs.md): a Go daemon's slog text
- * log with a stack trace, and a test run's captured terminal output with colour codes and a
- * progress bar. Text only, so vitest can import it.
+ * The log preview's fixtures: a Go daemon's slog text log with a stack trace, and a test
+ * run's captured terminal output with colour codes and a progress bar. Text only, so vitest
+ * can import it.
  */
 const E = "\u001b[";
 

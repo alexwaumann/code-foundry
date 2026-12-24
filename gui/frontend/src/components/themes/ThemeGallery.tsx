@@ -44,12 +44,12 @@ import { Select, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 
 /**
- * The Themes page's gallery (docs/notes/theme-engine-4-picker.md): enough of the app on one
- * screen to judge a theme. Rendered inside a ThemeScope, so every token is the previewed
- * theme's. Real components where they take static props (UserBubble, ThreadMarkdown with
- * its code block, the shadcn controls); the sidebar rows, tool rows, composer, menu and
- * dialog are store-bound or portalled, so they are their markup with the same classes.
- * The page renders it `inert`: a picture, not a second app.
+ * The Themes page's gallery: enough of the app on one screen to judge a theme. Rendered
+ * inside a ThemeScope, so every token is the previewed theme's. Real components where they
+ * take static props (UserBubble, ThreadMarkdown with its code block, the shadcn controls);
+ * the sidebar rows, tool rows, composer, menu and dialog are store-bound or portalled, so
+ * they are their markup with the same classes. The page renders it `inert`: a picture, not
+ * a second app.
  */
 export function ThemeGallery() {
   return (

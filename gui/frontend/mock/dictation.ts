@@ -1,9 +1,9 @@
 /**
- * Mock dictation (docs/notes/dictation-2-daemon.md, dictation-4-gui.md): DictationService
- * and the dictation.* commands, with no engine and no microphone. Enabled is the
- * dictation.enabled setting; the rest is scripted. A session plays levels every 50 ms and
- * the script's phrases (default two, 1 s apart); Stop with flush plays the flush phrase
- * first when the script has one. Download fills in over about 1.5 s and turns dictation on.
+ * Mock dictation: DictationService and the dictation.* commands, with no engine and no
+ * microphone. Enabled is the dictation.enabled setting; the rest is scripted. A session
+ * plays levels every 50 ms and the script's phrases (default two, 1 s apart); Stop with
+ * flush plays the flush phrase first when the script has one. Download fills in over about
+ * 1.5 s and turns dictation on.
  *
  * Controls (mock/server.ts):
  *   POST /__mock/dictation?state=off|no-model|downloading|download-failed|ready|unloaded|listening|error[&m1=true][&denied=true][&access=none|missing|granted|silent|paused][&mic=none|plain|avoiding|named|missing]
@@ -564,7 +564,7 @@ export class MockDictation {
           run: (c) => emitted(c, name),
         });
       }),
-      // The host carries these two out, so here they only say so (docs/notes/dictation-recent.md).
+      // The host carries these two out, so here they only say so.
       ...["dictation.paste-last", "dictation.recent.open"].map((name) =>
         verb(name, { when: () => this.deps.enabled(), whyUnavailable: () => off, run: (c) => emitted(c, name) }),
       ),

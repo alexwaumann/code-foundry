@@ -1,8 +1,7 @@
 /**
  * The composers the "Previous prompts" picker can open in (a registry, like stores/cite.ts's
- * targets) and composer.history's presentation (docs/notes/prompt-history-2-picker.md).
- * Kept apart from stores/promptHistory.ts so stores/views.ts and keys/bindings.ts do not
- * pull the compose store in.
+ * targets) and composer.history's presentation. Kept apart from stores/promptHistory.ts so
+ * stores/views.ts and keys/bindings.ts do not pull the compose store in.
  */
 import { getViewing } from "./subagentView";
 import { useUiStore } from "./ui";

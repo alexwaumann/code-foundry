@@ -14,12 +14,12 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/project"
 )
 
-// A thread's setup (docs/notes/instant-threads-1-daemon.md). Create has two stages: a
-// fast one that refuses what needs no slow work and otherwise puts the thread and its
-// first message on the record, and a setup stage (setup_run.go) that names the branch,
-// fetches, makes the worktrees and starts Claude. Thread.Setup is the record of the
-// second: every step is listed, pending, from the start, changes as it happens, and stays
-// after a success, so the timeline can say how long it took after a reload.
+// A thread's setup. Create has two stages: a fast one that refuses what needs no slow
+// work and otherwise puts the thread and its first message on the record, and a setup
+// stage (setup_run.go) that names the branch, fetches, makes the worktrees and starts
+// Claude. Thread.Setup is the record of the second: every step is listed, pending, from
+// the start, changes as it happens, and stays after a success, so the timeline can say
+// how long it took after a reload.
 //
 // While a setup runs the thread is STARTING with a reservation (lifecycle.go), so whatever
 // waits on a start waits on it, and BUSY "setting up", so it reads as working everywhere a

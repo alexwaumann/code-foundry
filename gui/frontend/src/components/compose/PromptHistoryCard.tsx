@@ -134,12 +134,11 @@ export function Hint({ keys, children }: { keys: readonly string[]; children: Re
 }
 
 /**
- * The "Previous prompts" card (docs/notes/prompt-history-2-picker.md), in the completion
- * card's place and surface (CompletionCard: overlaid, height fitted to the room left), but
- * opaque: over the transcript, text behind a translucent card showed through. A header with the count and the
- * scope toggle, one row per prompt (the selected one on the control-hover background with
- * a ⏎), the keys in the footer. A mousedown keeps the keyboard in the prompt; hovering a
- * row selects it, a click puts it in the draft.
+ * The "Previous prompts" card, in the completion card's place and surface (CompletionCard: overlaid, height
+ * fitted to the room left), but opaque: over the transcript, text behind a translucent card showed through. A
+ * header with the count and the scope toggle, one row per prompt (the selected one on the control-hover
+ * background with a ⏎), the keys in the footer. A mousedown keeps the keyboard in the prompt; hovering a row
+ * selects it, a click puts it in the draft.
  */
 export function PromptHistoryCard({ picker, above = false }: { picker: PromptPickerModel; /** Hang over the anchor instead of under it. */ above?: boolean }) {
   const { open, heading, scope, threadScope, setScope, list, query, selected, listId, optionId, select, pick, show } = picker;

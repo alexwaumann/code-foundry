@@ -32,12 +32,12 @@ function NotificationList({ ids }: { ids: readonly string[] }) {
 }
 
 /**
- * The top bar's bell (docs/notes/notifications-3-bell.md): the count of shown notifications, in
- * the attention tone while one of them is time-sensitive, nothing but the icon with none. While one
- * is unseen (docs/notes/notification-seen.md) the count moves into a corner badge, in the accent
- * fill, or the warning fill while an unseen one is time-sensitive; opening the list sees them. It opens
- * the one global list (the same in every space) with Clear all. Its open state is the store's, so
- * an arrival does not toast while the list shows it and the "N more" toast can open it.
+ * The top bar's bell: the count of shown notifications, in the attention tone while one of them is
+ * time-sensitive, nothing but the icon with none. While one is unseen the count moves into a corner
+ * badge, in the accent fill, or the warning fill while an unseen one is time-sensitive; opening the
+ * list sees them. It opens the one global list (the same in every space) with Clear all. Its open state
+ * is the store's, so an arrival does not toast while the list shows it and the "N more" toast can open
+ * it.
  */
 export function NotificationBell() {
   const { count, urgent, unseen, unseenUrgent } = useBellCount();

@@ -8,11 +8,11 @@ import (
 	"time"
 )
 
-// Reply marks (docs/notes/thread-reply-mark.md). Every message one thread sends another
-// with thread send carries one mark: the sender wants a reply (a question, or a request
-// whose result it needs), or it does not (an instruction, a hand-off, information). A
-// receiver that was not told so confirmed nearly every message, which woke the sender for
-// nothing; a sender that did need an answer had no way to say so, and no wake for it.
+// Reply marks. Every message one thread sends another with thread send carries one mark:
+// the sender wants a reply (a question, or a request whose result it needs), or it does
+// not (an instruction, a hand-off, information). A receiver that was not told so
+// confirmed nearly every message, which woke the sender for nothing; a sender that did
+// need an answer had no way to say so, and no wake for it.
 //
 //   - The mark is required from a thread caller (checkReply); the user's own messages,
 //     wakes and a thread's sends to itself have none.
@@ -172,7 +172,7 @@ func (m *Manager) sender(to Thread, msg Message) (rel Relation, who string, ok b
 // A worker's message says it is not the user's, so a lead does not take it as approval.
 // Another thread's says only who sent it: it is often the user who asked that thread to
 // send it, and a line saying it carried no approval read as "the user did not sanction
-// this", so the receiver's answer was refused (docs/notes/cli-state-errors-and-publish-default.md).
+// this", so the receiver's answer was refused.
 func fromNote(rel Relation, who, by string, reply Reply) string {
 	answer := "code-foundry thread send --id " + by + " --reply none \"<answer>\"."
 	var head string

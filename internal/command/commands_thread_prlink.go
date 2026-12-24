@@ -17,7 +17,7 @@ type PullRequestLinkBackend interface {
 }
 
 // threadPRLink is thread.pr.link: a pull request linked to a thread by hand, like the
-// ones Claude and the daemon link (docs/notes/pr-daemon-actions.md). There is no unlink.
+// ones Claude and the daemon link. There is no unlink.
 func threadPRLink(b ThreadBackend, idArg ArgSpec) Command {
 	return Command{
 		Name:        "thread.pr.link",

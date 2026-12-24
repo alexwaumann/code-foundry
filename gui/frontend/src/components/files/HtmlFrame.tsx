@@ -28,29 +28,26 @@ const ThreadDialog = lazy(() => import("@/components/plugin/ThreadDialog"));
  * The sandbox of an untrusted page (a File tab on an arbitrary HTML file):
  * scripts, forms, and the dialogs, downloads and popups the frame's script answers for
  * (a link to another site opens in the browser), and an opaque origin, so it cannot reach another page's frame (a thread's,
- * whose bridge it would otherwise drive through `parent.frames`) nor keep any storage
- * (docs/notes/bridge-fix-frames.md). Never `allow-top-navigation`, so a link cannot
- * replace the app.
+ * whose bridge it would otherwise drive through `parent.frames`) nor keep any storage. Never `allow-top-navigation`, so a
+ * link cannot replace the app.
  */
 export const HTML_PREVIEW_SANDBOX = "allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads";
 
 /**
  * The sandbox of a trusted page: HTML_PREVIEW_SANDBOX and `allow-same-origin`, so
- * it has localStorage and IndexedDB (docs/notes/bridge-2-gui.md), for the app's session
- * only: WebKit never writes a cross-site frame's storage to disk, so cf.storage is the
- * daemon's (docs/notes/bridge-fix-storage.md). That origin is its grant's own on the
- * daemon's pages listener (`http://<grant>.localhost:<pages port>`,
- * docs/notes/page-preview-serving.md), never the app's and never the API's, whose CORS
- * refuses it: the page still cannot reach Code Foundry's window or the daemon's
- * authenticated routes, and reaches Code Foundry only through the bridge. Pages of one tree
- * share that origin, so two of them on screen can reach each other's window (accepted: both
- * are trusted).
+ * it has localStorage and IndexedDB, for the app's session only: WebKit never writes a
+ * cross-site frame's storage to disk, so cf.storage is the daemon's. That origin is its
+ * grant's own on the daemon's pages listener (`http://<grant>.localhost:<pages port>`),
+ * never the app's and never the API's, whose CORS refuses it: the page still cannot reach
+ * Code Foundry's window or the daemon's authenticated routes, and reaches Code Foundry only
+ * through the bridge. Pages of one tree share that origin, so two of them on screen can
+ * reach each other's window (accepted: both are trusted).
  */
 export const THREAD_PAGE_SANDBOX = `${HTML_PREVIEW_SANDBOX} allow-same-origin`;
 
 /**
  * How long a frame waits, after a new theme reached the daemon, for the page to answer
- * `cf:theme` with `{ type: "cf:theme:ack" }` before it reloads (docs/notes/inline-html-2-fixes.md).
+ * `cf:theme` with `{ type: "cf:theme:ack" }` before it reloads.
  */
 export const THEME_ACK_MS = 300;
 
@@ -70,7 +67,7 @@ export const FILES_RELOAD_MS = 150;
 /** The least time between two links a frame sends to the browser. */
 export const OPEN_GAP_MS = 500;
 
-/** The least time between two chords a frame's page has the app run (docs/notes/page-frame-keys.md). */
+/** The least time between two chords a frame's page has the app run. */
 export { CHORD_GAP_MS };
 
 /**
@@ -81,13 +78,12 @@ export const LEFT_WAIT_MS = 400;
 
 /**
  * An HTML page in a sandboxed frame at a granted URL (usePreviewGrant). The File tab's
- * preview and a thread's inline page are this one frame (docs/notes/
- * html-preview-interactive.md, inline-html.md). A page that links `/cf/v1/theme.css` paints in
- * the user's theme; the frame is also posted `{ type: "cf:theme", id, scheme, vars }` on
- * load and on every theme change (docs/notes/theme-css-route.md), to "*" as before the
- * bridge (a page holds nothing secret in it).
+ * preview and a thread's inline page are this one frame. A page that links `/cf/v1/theme.css`
+ * paints in the user's theme; the frame is also posted `{ type: "cf:theme", id, scheme, vars
+ * }` on load and on every theme change, to "*" as before the bridge (a page holds nothing
+ * secret in it).
  *
- * Theme changes (inline-html-2-fixes.md):
+ * Theme changes:
  * - The iframe element's own `color-scheme` is the app's scheme, which WebKit hands the page
  *   as its `prefers-color-scheme` (live, without a reload), so a page with a
  *   `prefers-color-scheme` block follows the app, not macOS. Only the element's own value
@@ -100,19 +96,19 @@ export const LEFT_WAIT_MS = 400;
  * - An untrusted page (an opaque frame, served as written) is reloaded only when its
  *   document said it uses the theme (`/cf/v1/theme.css` or the bridge; the `theme` of its
  *   `cf:here`, frame.js): any other HTML file has nothing of the theme to repaint, and a reload
- *   would lose what the user did in it (docs/notes/page-frame-states.md). A trusted page is
- *   painted in the theme by the daemon, so it reloads as above.
+ *   would lose what the user did in it. A trusted page is painted in the theme by the daemon,
+ *   so it reloads as above.
  *
  * `onResize` hears this frame's own `{ type: "cf:resize", height }` messages (a page asking
  * for its height). A page zooms with the app (lib/zoom.ts).
  *
- * No white flash (docs/notes/inline-page-frame.md): the iframe is transparent over a
- * `bg-cf-surface` box (className and style size the box) and hidden until its `load`, or
- * FRAME_REVEAL_MS, a spinner on the surface meanwhile; then it fades in over 120 ms (at once
- * with reduced motion). Every load starts hidden again (a theme reload, a new owning thread;
- * the host's `key` for an edit). A trusted page is asked for with THEMED_PARAM, so the daemon
- * paints it in the theme from its first byte; an opaque frame's page (any other HTML file) is
- * served as written and, once shown, has a white canvas, as in a browser.
+ * No white flash: the iframe is transparent over a `bg-cf-surface` box (className and style
+ * size the box) and hidden until its `load`, or FRAME_REVEAL_MS, a spinner on the surface
+ * meanwhile; then it fades in over 120 ms (at once with reduced motion). Every load starts
+ * hidden again (a theme reload, a new owning thread; the host's `key` for an edit). A trusted
+ * page is asked for with THEMED_PARAM, so the daemon paints it in the theme from its first
+ * byte; an opaque frame's page (any other HTML file) is served as written and, once shown,
+ * has a white canvas, as in a browser.
  *
  * The page's other files (`scope`, the directory its grant serves): the frame watches the
  * files under it its document said it loaded (stylesheets, scripts, data; frameFiles.ts),
@@ -120,38 +116,33 @@ export const LEFT_WAIT_MS = 400;
  * is written, so it stays on the file it is at. The page's own file is its host's to watch.
  *
  * The bridge (stores/bridgeHost.ts): a page loading `/cf/v1/bridge.js` runs verbs and
- * follows the app's state as `bridge` says (docs/notes/page-ownership-gui.md): a trusted
- * page as the thread it acts for, or without one; an untrusted page is in an opaque origin
- * (HTML_PREVIEW_SANDBOX) and has every call refused. A change of `bridge` loads the frame
- * again (its sandbox changes with it), so the page starts over under it. The frame's src carries a nonce of its own in its query (lib/bridge.ts
- * withNonce; the fragment is the page's), which the script sends back on every message. Only this
- * frame's own window, at the origin its URL names ("null" in the sandbox), with that
- * nonce is heard; `cf:resize` and `cf:theme:ack` may come without one (a page without the
- * script), never with another. A frame navigated to another URL, another page's grant
- * included, loses the nonce and with it the bridge; the page's own way to another file
- * under its grant keeps it (bridge.js carries the nonce on). Replies go to that window and
- * origin.
- * `onKey` hears this frame's own `{ type: "cf:key", key: "Escape" }`, with its nonce only:
- * Escape the page left alone (the lightbox closes on it; docs/notes/page-library-fixes-b.md).
+ * follows the app's state as `bridge` says: a trusted page as the thread it acts for, or without one; an untrusted page is in an opaque origin
+ * (HTML_PREVIEW_SANDBOX) and has every call refused. A change of `bridge` loads the frame again (its sandbox changes with it), so the page
+ * starts over under it. The frame's src carries a nonce of its own in its query (lib/bridge.ts withNonce; the fragment is the page's), which
+ * the script sends back on every message. Only this frame's own window, at the origin its URL names ("null" in the sandbox), with that nonce is
+ * heard; `cf:resize` and `cf:theme:ack` may come without one (a page without the script), never with another. A frame navigated to another URL,
+ * another page's grant included, loses the nonce and with it the bridge; the page's own way to another file under its grant keeps it (bridge.js
+ * carries the nonce on). Replies go to that window and origin. `onKey` hears this frame's own `{ type: "cf:key", key: "Escape" }`, with its
+ * nonce only: Escape the page left alone (the lightbox closes on it).
  *
- * The app's chords in the page (docs/notes/page-frame-keys.md): keys in the frame never reach
- * the app's document. The user entering the frame (a click, Tab: the host's own focus change,
- * lib/frameAttention.ts) focuses the pane it is in. The frame's script posts a chord with cmd
- * or ctrl, and an Escape the page left alone, as `{ type: "cf:chord", ... }` (no nonce: the page
- * can post it as well, so it is taken as forged). It is heard from this frame's own window only
- * while the user is in the frame, outside a page check, at most one per CHORD_GAP_MS, and only
- * when keys/frameKeys.ts frameChordAllowed lets its command run here (a frame in no pane: Escape
- * only); then it is replayed as a key-down on the iframe element, which the app's key handling
- * takes as a key pressed there. Escape (this message, or the bridge's `cf:key`) goes to `onKey`
- * when the host gave one (the lightbox: it closes, full screen stays), else is replayed too
- * (full screen ends).
+ * The app's chords in the page: keys in the frame never reach the app's document. The user
+ * entering the frame (a click, Tab: the host's own focus change, lib/frameAttention.ts) focuses
+ * the pane it is in. The frame's script posts a chord with cmd or ctrl, and an Escape the page
+ * left alone, as `{ type: "cf:chord", ... }` (no nonce: the page can post it as well, so it is
+ * taken as forged). It is heard from this frame's own window only while the user is in the
+ * frame, outside a page check, at most one per CHORD_GAP_MS, and only when keys/frameKeys.ts
+ * frameChordAllowed lets its command run here (a frame in no pane: Escape only); then it is
+ * replayed as a key-down on the iframe element, which the app's key handling takes as a key
+ * pressed there. Escape (this message, or the bridge's `cf:key`) goes to `onKey` when the host
+ * gave one (the lightbox: it closes, full screen stays), else is replayed too (full screen
+ * ends).
  *
- * ⌘F and its like (docs/notes/page-find.md) are the app's in every page: the document that answered
- * the last ping searches itself (internal/preview/find.js, which the daemon writes in front of
- * frame.js), and the bar is over the frame. In a tab (`tabId`) the keys are the page's wherever the
- * keyboard is in the tab, else only while it is in this box: the thread behind an expanded page keeps
- * its own. The page is told the keys and the query, and is heard for the count alone. A key it posts
- * counts as any chord does, only while the user is in the page.
+ * ⌘F and its like are the app's in every page: the document that answered the last ping searches
+ * itself (internal/preview/find.js, which the daemon writes in front of frame.js), and the bar is
+ * over the frame. In a tab (`tabId`) the keys are the page's wherever the keyboard is in the tab,
+ * else only while it is in this box: the thread behind an expanded page keeps its own. The page is
+ * told the keys and the query, and is heard for the count alone. A key it posts counts as any chord
+ * does, only while the user is in the page.
  *
  * `onPageErrors` hears the errors the bridge answered the frame's document with
  * (lib/pageErrors.ts; deduped, the latest few), and [] again for each new document and on unmount.
@@ -160,35 +151,34 @@ export const LEFT_WAIT_MS = 400;
  * app for anything (lib/outdatedPage.ts), and false again on unmount. `updateDismissed`, the user's
  * answer to that, never loads the frame again.
  *
- * What a frame cannot do (docs/notes/page-frame-links.md): the daemon writes a script into
- * every document the frame loads (internal/preview/frame.js), bridge or not. A link to
- * another site, and `window.open`, arrive as `{ type: "cf:open", url }` and open in the
- * browser (view.open.url) while the user is in the frame, at most one per OPEN_GAP_MS; an
- * `alert`, `confirm`, `prompt`, download or storage use (in an opaque frame, whose
- * storage frame.js keeps in memory) arrives as `cf:unsupported` and joins the page's errors.
- * Neither needs the nonce: a page that left for another document of its own keeps them.
+ * What a frame cannot do: the daemon writes a script into every document the frame loads
+ * (internal/preview/frame.js), bridge or not. A link to another site, and `window.open`,
+ * arrive as `{ type: "cf:open", url }` and open in the browser (view.open.url) while the
+ * user is in the frame, at most one per OPEN_GAP_MS; an `alert`, `confirm`, `prompt`,
+ * download or storage use (in an opaque frame, whose storage frame.js keeps in memory)
+ * arrives as `cf:unsupported` and joins the page's errors. Neither needs the nonce: a page
+ * that left for another document of its own keeps them.
  *
- * A page check (`check`; docs/notes/page-self-check.md) hears everything else too: the
- * frame's load, the document's answers with its height and the TSX loader's state, its script
- * errors (`cf:script-error`, which only a check reads), every bridge refusal (the app's, and
- * the bridge's own in the page: `cf:refused`) and the bridge's
- * calls (stores/bridgeHost.ts `check`), and it may ping the document itself.
+ * A page check (`check`) hears everything else too: the frame's load, the document's answers
+ * with its height and the TSX loader's state, its script errors (`cf:script-error`, which
+ * only a check reads), every bridge refusal (the app's, and the bridge's own in the page:
+ * `cf:refused`) and the bridge's calls (stores/bridgeHost.ts `check`), and it may ping the
+ * document itself.
  *
- * A frame that went to another site anyway (docs/notes/leftovers-pages.md): after each
- * `load` the frame posts `{ type: "cf:ping", seq }`, which the script in every document the
- * daemon serves answers `{ type: "cf:here", seq }`; a document says `cf:going` before it
- * goes on to one at its own origin. A load whose document answers nothing in LEFT_WAIT_MS,
- * with no `cf:going` before it, after a document of the page's answered, is another site's
- * (or anything else the frame cannot show as the page): the frame is covered by "This page
- * went to another site" and Reload, which loads the page again. The answer, not a message
- * the document sends as it starts, because the frame's `load` may come before that.
+ * A frame that went to another site anyway: after each `load` the frame posts `{ type:
+ * "cf:ping", seq }`, which the script in every document the daemon serves answers `{ type:
+ * "cf:here", seq }`; a document says `cf:going` before it goes on to one at its own origin.
+ * A load whose document answers nothing in LEFT_WAIT_MS, with no `cf:going` before it,
+ * after a document of the page's answered, is another site's (or anything else the frame
+ * cannot show as the page): the frame is covered by "This page went to another site" and
+ * Reload, which loads the page again. The answer, not a message the document sends as it
+ * starts, because the frame's `load` may come before that.
  *
- * Where the reader left the page (`scrollKey`, pageScroll.ts; docs/notes/pages-tab-polish.md):
- * a page behind another tab or space, or a card scrolled far away, is unloaded and loads afresh
- * when shown again. The page's own document reports its scroll (`cf:scroll`, frame.js), kept
- * under `scrollKey` while it is the page's file (not another file the page went on to), and the
- * first ping of each load of the frame hands it back; frame.js puts it back unless the page or
- * the user placed it first.
+ * Where the reader left the page (`scrollKey`, pageScroll.ts): a page behind another tab or
+ * space, or a card scrolled far away, is unloaded and loads afresh when shown again. The page's
+ * own document reports its scroll (`cf:scroll`, frame.js), kept under `scrollKey` while it is
+ * the page's file (not another file the page went on to), and the first ping of each load of
+ * the frame hands it back; frame.js puts it back unless the page or the user placed it first.
  */
 export function HtmlFrame({
   url,

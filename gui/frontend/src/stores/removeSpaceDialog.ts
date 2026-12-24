@@ -1,7 +1,6 @@
 /**
- * The remove space dialog (components/shell/RemoveSpaceDialog.tsx, docs/notes/shell-model.md
- * "Structure"): which space it removes. The dialog runs space.remove itself; it adds no user
- * action of its own. See docs/notes/shell-15-spaces.md.
+ * The remove space dialog (components/shell/RemoveSpaceDialog.tsx): which space it removes.
+ * The dialog runs space.remove itself; it adds no user action of its own.
  */
 import { create } from "zustand";
 

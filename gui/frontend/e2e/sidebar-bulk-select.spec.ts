@@ -4,12 +4,12 @@ import { InvokeCommandRequestSchema, InvokeCommandResponseSchema } from "../src/
 import { appPath, holdThreads, invocations, mockPost, mockUrl, resetMock, threadsOpenAsTabs } from "./fixtures";
 
 /**
- * Dragging the sidebar's selection (docs/notes/sidebar-bulk-select.md), what only a browser shows:
- * a three-row selection dragged into a pane (its tabs land in list order), onto a pane's edge (one
- * split holds them all), onto a space tab, and a selection or a single row onto the Archived and
- * Snoozed headers; the ghost's count. Selecting (cmd- and shift-click), the bulk menu, which
- * command runs with which ids and the plans of each drop are vitest's
- * (sidebar/shell/ShellSidebarList.test.tsx, lib/sidebarSelection.test.ts, shell/drag/groupDrop.test.ts).
+ * Dragging the sidebar's selection, what only a browser shows: a three-row selection dragged into a pane
+ * (its tabs land in list order), onto a pane's edge (one split holds them all), onto a space tab, and a
+ * selection or a single row onto the Archived and Snoozed headers; the ghost's count. Selecting (cmd-
+ * and shift-click), the bulk menu, which command runs with which ids and the plans of each drop are
+ * vitest's (sidebar/shell/ShellSidebarList.test.tsx, lib/sidebarSelection.test.ts,
+ * shell/drag/groupDrop.test.ts).
  */
 
 type Tab = Record<string, unknown> & { id: string };
@@ -122,7 +122,7 @@ test("dropped on a pane's edge, the split is made once and holds every one of th
 });
 
 // Under Threads open as Panes a thread pane holds one thread: a selection would replace itself down
-// to the last thread, so the grid is no target for it (docs/notes/sidebar-bulk-select.md, "Grid drops").
+// to the last thread, so the grid is no target for it.
 test("under Threads open as Panes a selection over a pane promises nothing and opens nothing", async ({ page }) => {
   await mockPost("settings/external?layout.threads_open_as=panes");
   await seed(pane("p-1", [thread("s-1")]));

@@ -1,7 +1,7 @@
 /**
- * Moving a thread without a project into a project or a workspace (thread.move;
- * docs/notes/move-no-project-2-gui.md): the command's args for the move picker's choices,
- * the line under its pickers, and the header crumb's "Moving to …" while it moves. Pure.
+ * Moving a thread without a project into a project or a workspace (thread.move): the
+ * command's args for the move picker's choices, the line under its pickers, and the
+ * header crumb's "Moving to …" while it moves. Pure.
  */
 import type { ThreadMoveView, ThreadView } from "@/api/threads";
 import type { WorktreeChoice } from "./compose";

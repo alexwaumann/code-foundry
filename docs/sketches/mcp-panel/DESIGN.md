@@ -1,7 +1,7 @@
 # MCP panel tab: three sketches
 
-Static sketch of the side panel's MCP tab (`docs/notes/rendered-threads-followups.md` §2):
-a rendered thread in the main pane, the panel on the right with an **MCP** tab.
+Static sketch of the side panel's MCP tab: a rendered thread in the main pane, the panel
+on the right with an **MCP** tab.
 
 Data is what `mcp_status` returns (status, serverInfo, error, scope, tools with
 annotations) plus `source` from `system/init`. Six servers cover every state:

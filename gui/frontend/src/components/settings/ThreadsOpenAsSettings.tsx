@@ -5,9 +5,9 @@ import { BoolEditor, EnumEditor } from "./editors";
 import { confirmThreadsOpenAs, useSmartSwapForced } from "./threadsOpenAsSwitch";
 
 /**
- * layout.threads_open_as's dropdown (docs/notes/threads-open-as-2-gui.md): a pick that would close
- * thread tabs or panes asks first, with the counts (threadsOpenAsSwitch.ts); Cancel saves nothing,
- * so the dropdown stays on the daemon's value. It is busy while it asks.
+ * layout.threads_open_as's dropdown: a pick that would close thread tabs or panes asks first, with
+ * the counts (threadsOpenAsSwitch.ts); Cancel saves nothing, so the dropdown stays on the daemon's
+ * value. It is busy while it asks.
  */
 export function ThreadsOpenAsEditor(props: EditorProps) {
   const [asking, setAsking] = useState(false);

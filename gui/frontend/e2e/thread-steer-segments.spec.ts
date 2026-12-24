@@ -1,12 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
 import { infoCardOff, mockPost, openApp, resetMock, row, threadPrompt } from "./fixtures";
 
-// A steered turn split at each steer (docs/notes/steer-segments.md), only what needs a
-// browser: a queued message turning solid where it is when Claude reads it, folding one
-// stretch leaving the rest in place, and a message too late for its turn becoming the next
-// one's prompt where it waits. The segments, captions, headers and gutter: vitest
-// (src/lib/steerSegments.test.ts, src/components/thread/steerRows.test.tsx). Over the mock's
-// s-r1 "Fix stale PR badge" (streaming), with steers held queued (/__mock/thread/steer).
+// A steered turn split at each steer, only what needs a browser: a queued message turning
+// solid where it is when Claude reads it, folding one stretch leaving the rest in place, and
+// a message too late for its turn becoming the next one's prompt where it waits. The
+// segments, captions, headers and gutter: vitest (src/lib/steerSegments.test.ts,
+// src/components/thread/steerRows.test.tsx). Over the mock's s-r1 "Fix stale PR badge"
+// (streaming), with steers held queued (/__mock/thread/steer).
 
 test.beforeEach(async () => {
   await resetMock();

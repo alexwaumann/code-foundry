@@ -1,9 +1,8 @@
 /**
- * The contrast report the GUI publishes on each saved user theme (docs/notes/theme-followups.md),
- * so `theme save` and `theme check` can print it: the daemon derives no colour. The pairs
- * come from contrastReport; the stale pins from staleOverrides, against a basis carried
- * from save to save (carryPinBasis), since a file alone cannot say what a pin was made
- * against. Pure: no DOM, no store.
+ * The contrast report the GUI publishes on each saved user theme, so `theme save` and `theme
+ * check` can print it: the daemon derives no colour. The pairs come from contrastReport; the
+ * stale pins from staleOverrides, against a basis carried from save to save (carryPinBasis),
+ * since a file alone cannot say what a pin was made against. Pure: no DOM, no store.
  */
 import { contrastReport, derivedValue, staleOverrides, type EditableTheme, type StalePin } from "./contrast";
 import { resolveSlots } from "./slots";

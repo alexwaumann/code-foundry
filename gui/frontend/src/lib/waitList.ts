@@ -1,7 +1,7 @@
 /**
- * What a thread waits on, as the waiting strip above the composer says it
- * (docs/notes/waiting-strip.md): its wake subscriptions, its background shells and its
- * background subagents, everything that will wake it without the user. Pure.
+ * What a thread waits on, as the waiting strip above the composer says it: its wake
+ * subscriptions, its background shells and its background subagents, everything that
+ * will wake it without the user. Pure.
  */
 import type { BackgroundShellView, ThreadView } from "@/api/threads";
 import type { WakeKind, WakeSubscriptionView } from "@/api/wakes";

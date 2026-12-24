@@ -18,8 +18,8 @@ import (
 )
 
 // view.open.gallery (view.open.gallery): a set of images in a tab beside a thread, as a grid that opens one image
-// over a filmstrip (docs/notes/gallery-surface.md). The verb is the only way in: no palette
-// entry, no button. The tab is keyed by its title, so opening a title again updates that tab.
+// over a filmstrip. The verb is the only way in: no palette entry, no button. The tab is keyed by its title, so
+// opening a title again updates that tab.
 //
 // The images travel as one JSON value, the way a caption stays with its image: a repeatable
 // flag's values are joined by newlines, so two of them would lose the pairing at the first

@@ -58,7 +58,7 @@ func TestThreadReports(t *testing.T) {
 				"    {\n      \"pr\": 12,\n      \"files\": [\n        \"a.go\"\n      ]\n    }\n" +
 				"s-000000000003  -     (unnamed)",
 			wantIDs: []string{"s-867564981c98", "s-000000000003"}},
-		// E6 §4.2: a done report from before a follow-up looked current.
+		// A done report from before a follow-up looked current.
 		{name: "a stale report is marked", threads: []*v1.Thread{superseded, blocked}, wantFilter: &v1.ThreadFilter{},
 			wantMsg: "s-000000000004  done*    Alias  Added --pending-only (report predates its last message)\n" +
 				"s-000000000002  blocked  Docs   needs a token",

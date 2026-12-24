@@ -19,8 +19,7 @@ const SnoozeCheckInterval = 30 * time.Second
 // two forms of a snooze. Use SnoozedUntil only for the wake time itself.
 func (s Thread) Snoozed() bool { return !s.SnoozedUntil.IsZero() || !s.SavedAt.IsZero() }
 
-// Snooze snoozes a thread until a time, or unsnoozes it (until zero)
-// (docs/notes/snooze-threads-1-daemon.md, docs/notes/snooze-without-teardown.md).
+// Snooze snoozes a thread until a time, or unsnoozes it (until zero).
 //
 // A snooze only hides the thread until later: its process, a turn it is in, its shells
 // and background shells, its pin and its subscriptions are left as they are. Under m.mu it
@@ -61,8 +60,7 @@ func (m *Manager) Snooze(ctx context.Context, id string, until time.Time) (Threa
 	return s, nil
 }
 
-// SaveForLater snoozes a thread with no wake time
-// (docs/notes/save-for-later-1-daemon.md): what Snooze does, except that it stamps
+// SaveForLater snoozes a thread with no wake time: what Snooze does, except that it stamps
 // SavedAt (kept on a thread already saved, so saving twice does not reorder the list)
 // and clears SnoozedUntil, so wakeSnoozed never sees it. It lasts until a call that
 // unsnoozes. A thread auto-tidy saved (AutoSave) becomes one saved by the caller: its mark
@@ -84,9 +82,9 @@ func (m *Manager) SaveForLater(ctx context.Context, id string) (Thread, error) {
 // putAway is the part of a snooze both forms share: under m.mu it drops an archive the
 // thread asked of itself for its turn's end (the later put-away wins), applies set,
 // unarchives the thread, clears a "snooze ended" left by an earlier wake and commits; on a
-// running thread that attention is its process's, cleared there after the commit. Nothing is closed, removed or unpinned
-// (docs/notes/snooze-without-teardown.md). An event an earlier snooze waited on is dropped
-// before set runs (snooze_event.go): set may make the thread wait on a new one.
+// running thread that attention is its process's, cleared there after the commit. Nothing is closed, removed or
+// unpinned. An event an earlier snooze waited on is dropped before set runs (snooze_event.go): set may make the thread
+// wait on a new one.
 func (m *Manager) putAway(ctx context.Context, id string, set func(*record)) (Thread, error) {
 	if err := m.refuseResident(id, "snoozed"); err != nil {
 		return Thread{}, err

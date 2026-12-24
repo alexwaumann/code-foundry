@@ -15,8 +15,8 @@ type skillSetupExits interface {
 }
 
 // startSkillSetupExits tells the skill store when a skill's setup terminal (skill.setup,
-// termlabel.KindSetup) exits, once per terminal, so an exit 0 records the setup as done
-// (docs/notes/skills-2-lifecycle.md). The pattern is startPluginTerminalExits'.
+// termlabel.KindSetup) exits, once per terminal, so an exit 0 records the setup as done.
+// The pattern is startPluginTerminalExits'.
 func startSkillSetupExits(ctx context.Context, log *slog.Logger, terms terminal.Store, skills skillSetupExits) (stop func()) {
 	ctx, cancel := context.WithCancel(ctx)
 	events, err := terms.Watch(ctx)

@@ -9,8 +9,8 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 )
 
-// Preview tabs in the glue (docs/notes/preview-tabs-1-daemon.md): what the thread store says
-// of a thread keeps its preview tab, and a snoozed thread's set comes back when it wakes.
+// Preview tabs in the glue: what the thread store says of a thread keeps its preview tab,
+// and a snoozed thread's set comes back when it wakes.
 
 // previewTab is thread's tab in e's layout and whether it is a preview; "" when it is not open.
 func previewTab(e *glueEnv, thread string) (string, bool) {

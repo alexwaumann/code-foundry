@@ -13,9 +13,8 @@ import (
 // name (127.0.0.1, localhost, [::1]) with the listener's port, or with none. Anything else
 // is 421, before CORS, the bearer check or a grant. A browser sends the Host of the URL it
 // loads, so a web page whose own name a DNS rebinding pointed at 127.0.0.1 sends its own
-// name and gets nothing, even holding a token or a grant (docs/notes/bridge-fix-floor.md).
-// The CLI and the Wails webview use http://127.0.0.1:<port>; pages, a grant's own host
-// (pagesHost).
+// name and gets nothing, even holding a token or a grant. The CLI and the Wails webview
+// use http://127.0.0.1:<port>; pages, a grant's own host (pagesHost).
 func loopbackHost(port int, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !allowedHost(r.Host, port) {

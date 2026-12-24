@@ -1,15 +1,15 @@
-// Package dictation is voice dictation into the app's composers
-// (docs/notes/dictation-2-daemon.md). The store owns the model file (downloaded on
-// request, resumed, verified) and the engine process (code-foundry-dictate, whisper.cpp
-// behind a small JSON protocol over stdio), and runs one dictation session at a time:
-// the Wails host's microphone frames go in, the engine's phrases come out on the bus.
+// Package dictation is voice dictation into the app's composers. The store owns the
+// model file (downloaded on request, resumed, verified) and the engine process
+// (code-foundry-dictate, whisper.cpp behind a small JSON protocol over stdio), and runs
+// one dictation session at a time: the Wails host's microphone frames go in, the
+// engine's phrases come out on the bus.
 //
 // Lifecycle: with dictation.enabled on and the model on disk the engine runs with the
 // model loaded from daemon start and keeps it loaded, however long the user is away, so
-// holding the key is instant (docs/notes/dictate-anywhere-settings.md). The engine
-// unloading it by itself (memory pressure) leaves it unloaded until the next Start. A
-// crash restarts the engine with backoff, MaxRestarts times, then the state is Failed
-// until dictation is turned off and on, or the model is removed.
+// holding the key is instant. The engine unloading it by itself (memory pressure)
+// leaves it unloaded until the next Start. A crash restarts the engine with backoff,
+// MaxRestarts times, then the state is Failed until dictation is turned off and on, or
+// the model is removed.
 //
 //	Disabled ──enable──► NoModel ──Download──► Downloading ──ok (turns enabled on)──┐
 //	   ▲                                                                            ▼

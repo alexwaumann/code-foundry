@@ -1,10 +1,9 @@
 /**
- * The window shell's presenters of the spec's key table (docs/notes/shell-model.md, "Keys").
- * The chords are the commands' default keybindings (internal/command; the settings page
- * rebinds them); a chord, the palette or a menu starts the command, and its presenter here does
- * it in this window: from the frame it draws (the neighbour of a pane), with the focus applied
- * before the daemon answers, and the keyboard following into the pane that has the focus after.
- * The CLI's run on the daemon. See docs/notes/shell-20-cutover.md.
+ * The window shell's presenters of the spec's key table. The chords are the commands' default
+ * keybindings (internal/command; the settings page rebinds them); a chord, the palette or a
+ * menu starts the command, and its presenter here does it in this window: from the frame it
+ * draws (the neighbour of a pane), with the focus applied before the daemon answers, and the
+ * keyboard following into the pane that has the focus after. The CLI's run on the daemon.
  *
  * Called only while the shell draws the window and with no args of the caller's own (a caller
  * that names its tab or pane invokes the verb as it is). keys/bindings.ts presentCommand.
@@ -49,7 +48,7 @@ const headOf = (mru: readonly string[]) => mru.slice(0, 2).join("\n");
  * The neighbour on that side (rails included), the most recently focused of several; null in full
  * screen or with none. On the frame the grid draws for the layout as it is now: the drawn frame in
  * the view store lags a focus applied at once by a render, and with rails the focus decides what
- * folds, so a second key before the redraw would go from a stale frame (docs/notes/shell-25b-audits.md).
+ * folds, so a second key before the redraw would go from a stale frame.
  */
 function neighbourOn(dir: Direction): { space: string; from: string; to: string } | null {
   if (fullscreenOn()) return null;

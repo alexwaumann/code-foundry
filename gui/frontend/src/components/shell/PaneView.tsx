@@ -135,7 +135,7 @@ function OpenPane({ paneId, rect, focused, retained }: { paneId: string; rect: P
     <section
       className={cn(
         "absolute flex flex-col overflow-hidden rounded-pane border bg-cf-surface shadow-xs",
-        // The focused pane's border takes a tint of the accent (docs/notes/shell-model.md, "Structure").
+        // The focused pane's border takes a tint of the accent.
         focused ? "border-cf-accent/60" : "border-cf-divider",
         dragged && "opacity-60",
       )}

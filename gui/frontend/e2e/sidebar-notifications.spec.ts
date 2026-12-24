@@ -2,12 +2,11 @@ import { expect, test, type Page } from "@playwright/test";
 import { mockPost, mockUrl, openApp, resetMock, row, threadsOpenAsTabs } from "./fixtures";
 
 /**
- * A thread's notifications on its sidebar row (docs/notes/notifications-4-row-mark.md), what only a
- * real browser shows: the mark's place beside the pull request tag at the narrowest sidebar, and
- * the pointer's way from the row into its hover card and onto a card's buttons until the mark goes.
- * Which rows show the mark, its count and tone, the card's list and what each button runs:
- * src/components/sidebar/shell/ShellSidebarList.test.tsx, src/components/sidebar/TipNotifications.test.tsx
- * and src/lib/notifications.test.ts.
+ * A thread's notifications on its sidebar row, what only a real browser shows: the mark's place beside the
+ * pull request tag at the narrowest sidebar, and the pointer's way from the row into its hover card and
+ * onto a card's buttons until the mark goes. Which rows show the mark, its count and tone, the card's list
+ * and what each button runs: src/components/sidebar/shell/ShellSidebarList.test.tsx,
+ * src/components/sidebar/TipNotifications.test.tsx and src/lib/notifications.test.ts.
  */
 
 test.beforeEach(async () => {

@@ -180,8 +180,9 @@ func (k Keychain) Set(ctx context.Context, plugin, key, value string) error {
 	if !servicePattern.MatchString(k.service()) {
 		return fmt.Errorf("keychain: %q is not a service name", k.service())
 	}
-	// No -A and no -T: the item trusts only its creator, /usr/bin/security (the note
-	// plugins-8-secrets-hardening.md says what that does and does not protect).
+	// No -A and no -T: the item trusts only its creator, /usr/bin/security. That
+	// keeps other apps from it without a prompt, but any process of the user can run
+	// security and read it.
 	cmdline := fmt.Sprintf("add-generic-password -U -s %s -a %s -X %s\n", k.service(), acct, hex.EncodeToString([]byte(value)))
 	if len(value) > MaxSecretBytes || len(cmdline) > securityLineMax {
 		return fmt.Errorf("keychain: store %s/%s: a secret is at most %d bytes, this one is %d", plugin, key, MaxSecretBytes, len(value))

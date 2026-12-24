@@ -19,14 +19,13 @@ import (
 )
 
 // runEvents is the events verb: EventService.Watch on stdout, one line per event, for
-// agents and scripts that follow the daemon (docs/notes/agents-1-wait-events.md). It is
-// a local verb because registry commands are unary. --json prints the daemon's internal
-// events as they are (protojson): diagnostic output with no promise about its shape, unlike
-// every command's --json (docs/CONTRACT.md). --json events carry the daemon's
-// epoch; resuming with --since and --since-epoch across a daemon restart starts over
-// with snapshots (docs/notes/agents-5-cli.md). Heartbeats are not printed. It ends
-// on Ctrl-C or when a piped stdin closes (exit 0), or when the daemon goes away: exit 1
-// with the --since and --since-epoch to resume with (docs/notes/orch-cli-batch.md).
+// agents and scripts that follow the daemon. It is a local verb because registry commands
+// are unary. --json prints the daemon's internal events as they are (protojson): diagnostic
+// output with no promise about its shape, unlike every command's --json (docs/CONTRACT.md).
+// --json events carry the daemon's epoch; resuming with --since and --since-epoch across a
+// daemon restart starts over with snapshots. Heartbeats are not printed. It ends on Ctrl-C
+// or when a piped stdin closes (exit 0), or when the daemon goes away: exit 1 with the
+// --since and --since-epoch to resume with.
 func runEvents(ctx context.Context, cl *cli, args []string) error {
 	fs := cl.newFlagSet("events")
 	sourceFlag := fs.String("source", "", "comma-separated `sources` to follow (default all): "+strings.Join(eventSourceNames(), ", "))

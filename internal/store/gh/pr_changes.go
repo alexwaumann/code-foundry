@@ -6,10 +6,10 @@ import (
 	"strings"
 )
 
-// Granular pull request events (docs/notes/gh-events-1-pull-request-changed.md). The
-// coarse events (DashboardUpdated, BranchPullRequestsUpdated, ...) say "re-read"; a
-// PullRequestChanged says what changed about one pull request. The poll derives it by
-// comparing each pull request's summary before and after, so it costs no request.
+// Granular pull request events. The coarse events (DashboardUpdated,
+// BranchPullRequestsUpdated, ...) say "re-read"; a PullRequestChanged says what
+// changed about one pull request. The poll derives it by comparing each pull
+// request's summary before and after, so it costs no request.
 
 // ChangeKind names one thing that changed about a pull request. The values are stable:
 // clients (plugins, thread wake subscriptions) match on them.

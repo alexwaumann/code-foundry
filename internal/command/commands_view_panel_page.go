@@ -13,13 +13,12 @@ import (
 )
 
 // view.open.page (view.open.page): an HTML page in a tab beside a thread only, with no card in its
-// conversation (docs/notes/page-verbs.md). It takes view.inline --panel's panel half
-// alone: the File tab (view.open.file's check and the same frame, reloaded on
-// every edit), with params page=1 and the title, which tell the GUI the tab is the thread's
-// page. The daemon also records the thread as the page's owner (PageShown,
-// docs/notes/page-ownership-daemon.md), so the page keeps its bridge without a card in the
-// log or the flag (components/files/usePageThread.ts). So, as for view.inline, the file must be under
-// home: view.open.file also shows the temp folders, as plain pages without the bridge.
+// conversation. It takes view.inline --panel's panel half alone: the File tab (view.open.file's check
+// and the same frame, reloaded on every edit), with params page=1 and the title, which tell the GUI
+// the tab is the thread's page. The daemon also records the thread as the page's owner (PageShown),
+// so the page keeps its bridge without a card in the log or the flag
+// (components/files/usePageThread.ts). So, as for view.inline, the file must be under home:
+// view.open.file also shows the temp folders, as plain pages without the bridge.
 
 // panelPageCommand is view.open.page.
 func (d ViewDeps) panelPageCommand() Command {

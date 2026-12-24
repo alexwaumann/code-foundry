@@ -15,12 +15,12 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 )
 
-// The hold key (docs/notes/dictate-anywhere.md): hold Option, speak, release, and the text
-// lands. Or double-tap it, speak, and tap it again (docs/notes/dictation-hold-key.md), which is
-// the same run with another end. One path, two destinations. With Code Foundry in front and a
-// composer to dictate into, the window runs the session through dictation.hold, exactly as its
-// mic does. Anywhere else (another text field of the window, or with dictation.anywhere on
-// another app) the host opens a "system" session itself, collects the phrases and pastes once.
+// The hold key: hold Option, speak, release, and the text lands. Or double-tap it, speak, and
+// tap it again, which is the same run with another end. One path, two destinations. With Code
+// Foundry in front and a composer to dictate into, the window runs the session through
+// dictation.hold, exactly as its mic does. Anywhere else (another text field of the window, or
+// with dictation.anywhere on another app) the host opens a "system" session itself, collects
+// the phrases and pastes once.
 //
 // Nothing here may hold up the tap, or the next key: the service's loop only reads events
 // and hands out work. A run per hold talks to the daemon, and one goroutine pastes.

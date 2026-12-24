@@ -1,7 +1,7 @@
 /**
  * Go to Pull Request's presentation, its hand-off and the jump to it from the command list
- * (pr.goto; docs/notes/palette-go-to-pull-request.md). The page is a page of the command
- * palette (components/palette/GotoPullRequest.tsx).
+ * (pr.goto). The page is a page of the command palette
+ * (components/palette/GotoPullRequest.tsx).
  */
 import { useMemo } from "react";
 import type { CommandView } from "@/api/command";

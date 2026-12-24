@@ -3,12 +3,10 @@ import { dragSelect, mockPost, openApp, openStreams, resetMock } from "./fixture
 import { openFromMore } from "./emberMore";
 
 /**
- * Ember in the GUI (docs/notes/ember-3-gui.md) over the mock's Ember (mock/ember.ts, its
- * chat mock/emberChat.ts): the pinned row above New thread while ember.enabled is on, the
- * chat with its turns (a thread's, docs/notes/ember-thread-parity.md) and task links, the Board panel, and the worker-model
- * chips. Ember is off after a reset; POST /__mock/ember?enabled=true turns it on. The
- * board's "Validate notes API input" task is a lead (s-ember-lead, waiting on its team)
- * with three workers below it (docs/notes/ember-fixes-1-gui.md).
+ * Ember in the GUI over the mock's Ember (mock/ember.ts, its chat mock/emberChat.ts): the pinned row above New thread while
+ * ember.enabled is on, the chat with its turns (a thread's) and task links, the Board panel, and the worker-model chips.
+ * Ember is off after a reset; POST /__mock/ember?enabled=true turns it on. The board's "Validate notes API input" task is a
+ * lead (s-ember-lead, waiting on its team) with three workers below it.
  */
 
 const emberRow = (page: Page) => page.getByTestId("sidebar-ember");
@@ -221,10 +219,9 @@ test("Find and citations reveal earlier prose between tools in place", async ({ 
   await expect(note).toBeInViewport({ ratio: 1 });
 });
 
-// The dock (docs/notes/ember-thread-parity.md, PR 2): the row sitting above the composer with the chat's bridge, no
-// agents strip, Working while Ember works and never a snooze segment, the bridge told the live turn's message:
-// src/components/ember/EmberPane.test.tsx and EmberTimeline.test.tsx; the segments' rules: ComposerRow.test.tsx.
-// What is left is the live list.
+// The dock: the row sitting above the composer with the chat's bridge, no agents strip, Working while Ember works
+// and never a snooze segment, the bridge told the live turn's message: src/components/ember/EmberPane.test.tsx and
+// EmberTimeline.test.tsx; the segments' rules: ComposerRow.test.tsx. What is left is the live list.
 
 /** Ember live (`live=true`: a running turn with a queued message), its chat open. */
 async function openLive(page: Page): Promise<void> {
@@ -360,7 +357,7 @@ test("a worker waiting on the user: cmd+shift+n goes to Ember first (its row is 
 
 // Settings › Ember (the nav flame, the worker-model chips): unit-tested in src/components/settings/WorkerModelsEditor.test.tsx.
 
-// ---------- docs/notes/ember-fixes-2-gui.md ----------
+// ---------- the rows, the header and the settings ----------
 
 // The header's and the row's counts, Needs input and timers: unit-tested in src/components/ember/EmberPane.test.tsx,
 // EmberRow.test.tsx and TaskPointer.test.tsx.
@@ -376,7 +373,7 @@ test("a worker waiting on the user: cmd+shift+n goes to Ember first (its row is 
 // The board's ages, a done piece's outcome and branch, Worker for a repeated title and a lead's names: unit-tested in
 // src/components/ember/BoardSurface.test.tsx.
 
-// ---------- docs/notes/ember-fixes-3-board.md ----------
+// ---------- the board ----------
 
 // An idle worker on a doing task (Worker idle, To check, Blocked) on the row, the header, the link and the board:
 // unit-tested in src/components/ember/EmberRow.test.tsx, EmberPane.test.tsx, TaskPointer.test.tsx and BoardSurface.test.tsx.

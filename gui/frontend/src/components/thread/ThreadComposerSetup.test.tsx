@@ -16,10 +16,9 @@ const { startCommandNamed } = await import("@/keys/bindings");
 const { ThreadComposer } = await import("./ThreadComposer");
 
 /**
- * The thread composer around a setup (docs/notes/instant-threads-4-composer.md): Cancel in
- * Interrupt's place, the placeholder, the note and what its buttons run, the pickers, and a
- * setup someone waits for, which takes neither. stores/setupActions.test.ts has what the
- * commands do with the answer.
+ * The thread composer around a setup: Cancel in Interrupt's place, the placeholder, the
+ * note and what its buttons run, the pickers, and a setup someone waits for, which takes
+ * neither. stores/setupActions.test.ts has what the commands do with the answer.
  */
 
 const ID = "s-r1";

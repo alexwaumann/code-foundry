@@ -101,11 +101,10 @@ export function EmberLine({ threadId, pinned = false, countRef }: { threadId: st
 }
 
 /**
- * Ember's pinned row (docs/notes/ember-3-gui.md): under the menu pane, above the threads, while
- * Ember is on and its thread exists. The flame in its state, "Ember", and a line like a thread row's
- * status line. A click (or Enter from the thread list, whose arrows reach it) opens its
- * chat; its menu opens the board or Ember's settings. Never archived, snoozed or renamed.
- * Holds the board stream while shown.
+ * Ember's pinned row: under the menu pane, above the threads, while Ember is on and its thread
+ * exists. The flame in its state, "Ember", and a line like a thread row's status line. A click (or
+ * Enter from the thread list, whose arrows reach it) opens its chat; its menu opens the board or
+ * Ember's settings. Never archived, snoozed or renamed. Holds the board stream while shown.
  */
 export function EmberRow() {
   const threadId = useShownEmberThreadId();

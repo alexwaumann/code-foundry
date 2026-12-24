@@ -39,9 +39,9 @@ type Command struct {
 	// Keybindings are default GUI chords, e.g. "cmd+t".
 	Keybindings []string
 	// KeybindingsYield marks default Keybindings given to a chord users could already bind
-	// themselves (docs/notes/put-away-chords.md): a user's override that binds one of them
-	// to another command keeps it, and this command goes without that chord (its keybinding
-	// reads "none"), where any other default wins over a colliding override.
+	// themselves: a user's override that binds one of them to another command keeps it, and
+	// this command goes without that chord (its keybinding reads "none"), where any other
+	// default wins over a colliding override.
 	KeybindingsYield bool
 	// NoKeybinding marks a command a GUI chord is no use for: a CLI query that prints
 	// (listings, settings.get, daemon.status), a wait, or a verb the CLI uses to drive
@@ -72,8 +72,8 @@ type Command struct {
 	// ReadOnly marks a command that only reads: it creates, changes, sends, runs, opens
 	// or writes nothing, and moves no window (view.* and ui.* are not read-only). A page's
 	// bridge runs a read-only verb freely and any other only from a user gesture in the
-	// page (docs/notes/bridge-1-daemon.md). Unset, a command counts as a change, so a new
-	// verb is one until it is classified (readonly_test.go keeps the list).
+	// page. Unset, a command counts as a change, so a new verb is one until it is
+	// classified (readonly_test.go keeps the list).
 	ReadOnly bool
 	// When reports whether the command is available in a context; nil means always.
 	// On Invoke it sees the caller's context with explicitly passed context-bound args
@@ -186,8 +186,8 @@ const (
 
 // FromUser reports whether the user asked in person: from the app's own controls or a
 // CLI outside a thread, not a page, a plugin or a thread's CLI (ActiveView is empty only
-// from a CLI or a page). It is what the caller says, not proof
-// (docs/notes/settings-user-only.md). Only Run sees CallerThreadID.
+// from a CLI or a page). It is what the caller says, not proof. Only Run sees
+// CallerThreadID.
 func (c Context) FromUser() bool {
 	return (c.Origin == originApp || c.Origin == OriginCLI) && (c.ActiveView != "" || c.CallerThreadID == "")
 }

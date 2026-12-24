@@ -77,7 +77,7 @@ func resolve(floor Floor, dir, rel string) (string, bool, error) {
 //   - The file must be regular once open.
 //   - The Floor speaks of paths, so the file's real path must lead to the open file before the
 //     Floor is asked. A config home below the tree stays guarded that way, short of a second
-//     user racing the Floor's reads in that tree (docs/notes/read-temp-files.md).
+//     user racing the Floor's reads in that tree.
 //
 // Anything refused is ErrNotExist: it may be a stranger's doing, so it is not worth a log line.
 func openTemp(floor Floor, e entry, rel string) (*os.File, string, bool, error) {

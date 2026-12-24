@@ -13,7 +13,7 @@ import (
 )
 
 // PresenceDeps back ui.presence: whether the user is looking at the app, and at a
-// thread (docs/notes/control-1-thread-scoped-views.md). A nil field reads as no GUI.
+// thread. A nil field reads as no GUI.
 type PresenceDeps struct {
 	// Presence is the daemon's presence now (presence.Tracker.Current, which the GUI
 	// windows' visibility and focus write).

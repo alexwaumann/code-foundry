@@ -14,9 +14,8 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/update"
 )
 
-// Fuzz targets for registry indexes, release tarballs, versions and URLs
-// (docs/notes/plugins-9-fuzz.md). `make fuzz` runs each briefly; regression inputs live
-// in testdata/fuzz/<target>/.
+// Fuzz targets for registry indexes, release tarballs, versions and URLs. `make fuzz`
+// runs each briefly; regression inputs live in testdata/fuzz/<target>/.
 
 const fuzzSHA = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 

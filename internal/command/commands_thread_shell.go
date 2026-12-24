@@ -11,9 +11,9 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 )
 
-// A thread's own background shells (Thread.background_shells; docs/notes/thread-servers.md):
-// thread.get lists them with the ports they listen on, thread.shell.stop stops one (the
-// thread info card's stop square on a server row).
+// A thread's own background shells (Thread.background_shells): thread.get lists them with
+// the ports they listen on, thread.shell.stop stops one (the thread info card's stop square
+// on a server row).
 
 // ShellBackend is the slice of ThreadService thread.shell.stop needs.
 type ShellBackend interface {

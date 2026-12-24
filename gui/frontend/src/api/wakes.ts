@@ -1,8 +1,8 @@
 /**
- * A thread's wake subscriptions (docs/notes/wait-list-daemon.md) mapped to view models.
- * Generated types stay in src/api. ThreadService.WatchThread carries the whole list: the
- * snapshot's `subscriptions`, then a `subscriptions` event on every change, so the waiting
- * strip above the composer reads it from the thread store.
+ * A thread's wake subscriptions mapped to view models. Generated types stay in src/api.
+ * ThreadService.WatchThread carries the whole list: the snapshot's `subscriptions`, then a
+ * `subscriptions` event on every change, so the waiting strip above the composer reads it
+ * from the thread store.
  */
 import { ThreadSubscriptionCondition, ThreadSubscriptionTarget, type ThreadSubscription } from "@/gen/codefoundry/v1/thread_subscriptions_pb";
 

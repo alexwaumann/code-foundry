@@ -1,7 +1,7 @@
 /**
  * The design tokens that are class names, for code that has to know them (cn()'s merge
  * table in lib/utils.ts, the tests). index.css defines them; src/design/roles.test.ts fails
- * when the two lists differ. docs/notes/design-system-1-tokens.md has the values.
+ * when the two lists differ.
  */
 
 /** Block type roles: `text-<role>` sets size, line-height, weight (tracking) and colour. */

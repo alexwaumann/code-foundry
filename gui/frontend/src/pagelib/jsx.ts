@@ -1,5 +1,5 @@
 /**
- * /cf/v1/jsx.js (docs/notes/page-library.md): a page's React in TSX with no build step.
+ * /cf/v1/jsx.js: a page's React in TSX with no build step.
  *
  *   <script src="/cf/v1/jsx.js"></script>
  *   <script type="text/tsx"> import { Button } from "@cf/ui"; … </script>
@@ -76,8 +76,8 @@ function report(title: string, detail: string, err?: unknown): void {
 /**
  * A script the loader could not run: shown and logged as report does, and told to the frame
  * script the daemon writes into the page (internal/preview/frame.js), which hands it to the
- * app for a page check (docs/notes/page-self-check.md). Uncaught errors are not told here:
- * the frame script hears those itself.
+ * app for a page check. Uncaught errors are not told here: the frame script hears those
+ * itself.
  */
 function fail(title: string, detail: string, err?: unknown): void {
   report(title, detail, err);

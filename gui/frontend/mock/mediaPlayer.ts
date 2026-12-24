@@ -1,6 +1,6 @@
 /**
- * The player's mock fixture (docs/notes/file-previews-7-media.md): a `.webm` that is no video,
- * for the state that says WebKit cannot play a file. The playable clip and tone are mock/media/.
+ * The player's mock fixture: a `.webm` that is no video, for the state that says WebKit cannot
+ * play a file. The playable clip and tone are mock/media/.
  */
 const enc = new TextEncoder();
 

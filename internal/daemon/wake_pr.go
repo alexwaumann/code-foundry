@@ -14,11 +14,11 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 )
 
-// Wake subscriptions to pull requests (docs/notes/gh-events-3-pr-wake.md): the thread
-// store does not know the GitHub store, so the daemon looks pull requests up in its
-// cache (thread.Options.PullRequest) and on GitHub (thread.Options.LookupPullRequest),
-// keeps the subscribed ones in the poll (thread.Options.WatchPullRequests) and hands it
-// every PullRequestChanged (startWakePullRequests).
+// Wake subscriptions to pull requests: the thread store does not know the GitHub store,
+// so the daemon looks pull requests up in its cache (thread.Options.PullRequest) and on
+// GitHub (thread.Options.LookupPullRequest), keeps the subscribed ones in the poll
+// (thread.Options.WatchPullRequests) and hands it every PullRequestChanged
+// (startWakePullRequests).
 
 // prCache is the part of the GitHub store wake subscriptions read and steer.
 // *gh.Store implements it.

@@ -7,7 +7,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 )
 
-// Reply marks and relations on thread-to-thread messages (docs/notes/thread-reply-mark.md).
+// Reply marks and relations on thread-to-thread messages.
 
 var replyToProto = map[thread.Reply]v1.ReplyMark{
 	thread.ReplyWanted: v1.ReplyMark_REPLY_MARK_WANTED,

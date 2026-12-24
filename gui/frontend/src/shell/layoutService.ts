@@ -1,9 +1,9 @@
 /**
- * A daemon with no window layout (docs/notes/shell-24d-spec-differences.md, 5). The layout comes
- * only as the events stream's layout source, which a daemon from before the shell does not have:
- * its stream works and simply never sends one, so nothing fails and the window would wait for
- * ever. A daemon whose version predates the shell gets the update dialog (lib/update.ts
- * SHELL_SINCE), but a locally built one reports "dev", which never counts as older.
+ * A daemon with no window layout. The layout comes only as the events stream's layout source,
+ * which a daemon from before the shell does not have: its stream works and simply never sends
+ * one, so nothing fails and the window would wait for ever. A daemon whose version predates the
+ * shell gets the update dialog (lib/update.ts SHELL_SINCE), but a locally built one reports
+ * "dev", which never counts as older.
  *
  * So while the window waits, it asks for the layout itself (LayoutService.Get). A daemon without
  * the service answers Unimplemented (the tunnel hands the call to the daemon's mux, whose 404 for

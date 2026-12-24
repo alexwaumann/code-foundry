@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState, type RefObject } from "react";
 /**
  * Whether a scroller has more above and below what shows, kept up to date as it scrolls, as it
  * resizes and as its content grows (`contentHeight`). The rail's groups and its section cards
- * fade the edge that has more (railLook edgeMask; docs/notes/sidebar-rail.md).
+ * fade the edge that has more (railLook edgeMask).
  */
 export function useEdges(ref: RefObject<HTMLDivElement | null>, contentHeight: number): { top: boolean; bottom: boolean; onScroll: () => void } {
   const [edges, setEdges] = useState({ top: false, bottom: false });

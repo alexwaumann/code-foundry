@@ -7,9 +7,7 @@ import (
 	"slices"
 )
 
-// Placement (docs/notes/shell-model.md, "Linked surfaces"; decisions in
-// docs/notes/shell-2-placement.md and docs/notes/placement-by-kind.md). A surface opened by a
-// key, a menu or the palette lands:
+// Placement. A surface opened by a key, a menu or the palette lands:
 //
 //  1. where it is already open in this space (focused, no second copy);
 //
@@ -39,8 +37,8 @@ import (
 // most recently focused pane that can take it (hostPane), when no kind rule placed them. A
 // composer tab goes where a thread's own tab goes (threadHost: smart placement).
 
-// The pane area placement measures when the op names none (plan section 2.4), and the width
-// the rest keeps when a new pane's size is raised to its kind's floor: a pane's minimum.
+// The pane area placement measures when the op names none, and the width the rest keeps
+// when a new pane's size is raised to its kind's floor: a pane's minimum.
 const (
 	DefaultW = 1180.0
 	DefaultH = 820.0
@@ -70,7 +68,7 @@ func viewport(w, h float64) (float64, float64) {
 //
 // User says the user asked (a window, or the CLI outside a thread): a linked tab it opens new
 // while no owner of it has its own tab open in the space starts with "Closes with thread" off
-// (Tab.Stays; docs/notes/tab-closes-with-thread.md). Every other new linked tab starts on.
+// (Tab.Stays). Every other new linked tab starts on.
 //
 // By is the thread that asked, for a call from inside one that does not take the focus: a linked
 // tab then opens once its thread, or that one, is on screen (opened.go). The daemon's commands
@@ -343,13 +341,13 @@ func takeRequest(same, req *Tab) {
 	}
 }
 
-// kindHost is where smart placement puts tb by its kind (docs/notes/placement-by-kind.md), and
-// the index it goes at, or nil when no rule applies: a pane holding a tab of tb's kind for tb's
-// thread, after the last of them (rule "kind"); else, for any kind but a terminal, a pane
-// holding a tab of tb's kind for any thread or none, at the end of its strip ("kind-any"). Kind
-// is the exact kind string. Candidates are open (not collapsed) panes that can take tb
-// (canTake), ranked by rank from tp, the thread's pane, or from the focused pane when tp is nil.
-// Off with Options.NoSmartPlacement, and for a composer (threadHost places it).
+// kindHost is where smart placement puts tb by its kind, and the index it goes at, or nil when
+// no rule applies: a pane holding a tab of tb's kind for tb's thread, after the last of them
+// (rule "kind"); else, for any kind but a terminal, a pane holding a tab of tb's kind for any
+// thread or none, at the end of its strip ("kind-any"). Kind is the exact kind string.
+// Candidates are open (not collapsed) panes that can take tb (canTake), ranked by rank from tp,
+// the thread's pane, or from the focused pane when tp is nil. Off with Options.NoSmartPlacement,
+// and for a composer (threadHost places it).
 func (t *tx) kindHost(sp *Space, tp *Node, tb *Tab, w, h float64) (*Node, int, string) {
 	if t.opts.NoSmartPlacement || tb.Kind == "compose" {
 		return nil, 0, ""
@@ -495,11 +493,11 @@ func hostPane(sp *Space, w, h float64, tb *Tab) *Node {
 }
 
 // threadHost is the pane a thread's own tab, or a composer tab, opens in when nothing chose a
-// pane (docs/notes/shell-model.md, "Where a thread's own tab opens"). With smart placement on
-// (Options.NoSmartPlacement unset): the focused pane when it holds a thread (holdsThread) and
-// can take tb; else the open pane holding a thread nearest the focused pane that can (rank:
-// distance between centres, then layout order); else, with no such pane, hostPane. Near says
-// it went to a pane other than the focused one by that rule. Nil in an empty space.
+// pane. With smart placement on (Options.NoSmartPlacement unset): the focused pane when it
+// holds a thread (holdsThread) and can take tb; else the open pane holding a thread nearest
+// the focused pane that can (rank: distance between centres, then layout order); else, with
+// no such pane, hostPane. Near says it went to a pane other than the focused one by that
+// rule. Nil in an empty space.
 func (t *tx) threadHost(sp *Space, w, h float64, tb *Tab) (p *Node, near bool) {
 	fp := focusedPane(sp)
 	if t.opts.NoSmartPlacement || fp == nil {

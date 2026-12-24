@@ -1,11 +1,11 @@
 /**
- * Mock Ember, the resident agent (docs/notes/ember-2-store.md): its status and task board,
- * served by EmberService (GetStatus, ListTasks, WatchBoard). Enabled follows the
- * ember.enabled setting (world.ts wires it: turning it on adds the resident thread
- * s-resident-ember and the worker threads below). A task's worker thread is derived from
- * the world's thread when it exists, else from its fixture here; an unknown id reads as
- * removed. Ember's timers (EmberBoard.timers) are none after a reset; thread.unsubscribe <id>
- * cancels one. Controls: POST /__mock/ember?enabled=, GET /__mock/ember (server.ts).
+ * Mock Ember, the resident agent: its status and task board, served by EmberService
+ * (GetStatus, ListTasks, WatchBoard). Enabled follows the ember.enabled setting (world.ts
+ * wires it: turning it on adds the resident thread s-resident-ember and the worker threads
+ * below). A task's worker thread is derived from the world's thread when it exists, else from
+ * its fixture here; an unknown id reads as removed. Ember's timers (EmberBoard.timers) are
+ * none after a reset; thread.unsubscribe <id> cancels one. Controls: POST
+ * /__mock/ember?enabled=, GET /__mock/ember (server.ts).
  */
 import { createHash } from "node:crypto";
 import type { MessageInitShape } from "@bufbuild/protobuf";
@@ -120,11 +120,11 @@ export function emberWorkers(): EmberWorkerFixture[] {
       state: ThreadState.DISCONNECTED, status: ThreadStatus.NEEDS_ATTENTION, statusReason: "finished", createdAt: new Date(today.getTime() - 50 * 60_000), lastActivityAt: today, archived: false,
       report: { status: ThreadReportStatus.DONE, summary: "Raised the spawn timeout to 5s under -race; PR #251 merged", at: today },
     },
-    // A lead and its team (docs/notes/ember-fixes-1-gui.md): the lead waits on three workers it created.
+    // A lead and its team: the lead waits on three workers it created.
     {
       id: "s-ember-lead", name: "Lead: notes API input validation", model: "claude-opus-5-5[1m]", brief: "Validate the notes API's input; split the work across a few threads",
       state: ThreadState.CONNECTED, status: ThreadStatus.IDLE, statusReason: "waiting on 2 child threads", createdAt: ago(20), lastActivityAt: ago(3), archived: false,
-      // A lead's report names its workers by id: the board shows their names (docs/notes/ember-fixes-2-gui.md).
+      // A lead's report names its workers by id: the board shows their names.
       report: { status: ThreadReportStatus.PROGRESS, summary: "Schema done; handlers in s-ember-team-post and s-ember-team-put", at: ago(3) },
     },
     {

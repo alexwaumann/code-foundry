@@ -1,8 +1,8 @@
 /**
- * The Gallery surface's tabs (docs/notes/gallery-surface.md). One tab per title: the id comes
- * from the title alone, so opening a title again finds its tab and openTab (shell/host.ts)
- * hands it the new images. The images are the daemon's JSON (view.open.gallery) kept as it
- * came, since a tab's params are strings. Pure.
+ * The Gallery surface's tabs. One tab per title: the id comes from the title alone, so
+ * opening a title again finds its tab and openTab (shell/host.ts) hands it the new images.
+ * The images are the daemon's JSON (view.open.gallery) kept as it came, since a tab's params
+ * are strings. Pure.
  */
 import { fileName } from "@/lib/filePath";
 import { plainLine } from "@/lib/plainText";

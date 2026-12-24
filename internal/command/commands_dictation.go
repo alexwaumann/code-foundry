@@ -14,10 +14,10 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// dictation.* (docs/notes/dictation-2-daemon.md): voice dictation into the composers.
-// The GUI's mic runs dictation.toggle in the focused composer (it has no default chord:
-// the hold key starts dictation, and a user may still bind one); the rest are for the
-// CLI and the settings page's model row.
+// dictation.*: voice dictation into the composers. The GUI's mic runs dictation.toggle
+// in the focused composer (it has no default chord: the hold key starts dictation, and
+// a user may still bind one); the rest are for the CLI and the settings page's model
+// row.
 
 // ViewDictationToggle is the ShowView name of dictation.toggle: an action on the window's
 // focused composer, like ViewComposerHistory. The GUI presents the command itself in the
@@ -26,9 +26,9 @@ import (
 const ViewDictationToggle = "dictation.toggle"
 
 // ViewDictationHold is the ShowView name of dictation.hold: the hold key, routed to a
-// composer (docs/notes/dictate-anywhere.md). Its "phase" param is one of the
-// DictationHold* phases. The window starts and stops its own session with them, so the
-// composer's session has one state machine, the one the mic already uses.
+// composer. Its "phase" param is one of the DictationHold* phases. The window starts
+// and stops its own session with them, so the composer's session has one state
+// machine, the one the mic already uses.
 const ViewDictationHold = "dictation.hold"
 
 // The phases of dictation.hold: the key went down, it came up after a counted hold, or
@@ -45,16 +45,15 @@ const (
 const ViewDictationAllow = "dictation.allow"
 
 // DictationPasteLast and DictationRecentOpen are commands, and the ShowView names they emit. Like
-// dictation.allow, only the GUI host acts on them: it alone has the dictated words
-// (docs/notes/dictation-recent.md). DictationPasteLast's keybinding is also the chord that the
-// host listens for in every app.
+// dictation.allow, only the GUI host acts on them: it alone has the dictated words.
+// DictationPasteLast's keybinding is also the chord that the host listens for in every app.
 const (
 	DictationPasteLast  = "dictation.paste-last"
 	DictationRecentOpen = "dictation.recent.open"
 )
 
-// DictationHoldPause and DictationHoldResume are such commands too: the host has the key
-// (docs/notes/dictation-menu-bar.md).
+// DictationHoldPause and DictationHoldResume are such commands too: the host has the
+// key.
 const (
 	DictationHoldPause  = "dictation.hold.pause"
 	DictationHoldResume = "dictation.hold.resume"

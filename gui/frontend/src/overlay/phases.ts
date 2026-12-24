@@ -1,7 +1,6 @@
 /**
- * What the overlay's plate shows, from what the daemon says
- * (docs/notes/dictate-anywhere-overlay.md). Pure: the controller feeds it the events of one
- * session and gives the phase to the scope.
+ * What the overlay's plate shows, from what the daemon says. Pure: the controller feeds it
+ * the events of one session and gives the phase to the scope.
  */
 import type { DictationEndView } from "@/api/dictation";
 import type { ScopePhase } from "./scope";

@@ -18,10 +18,9 @@ import (
 
 // MemoryBackend is the app memory the memory.* commands read and write: the user's
 // standing preferences, which every thread's system prompt carries from its start, and
-// a resumed thread gets with its next message after a restart
-// (docs/notes/control-3-app-memory.md, control-6-memory-fixes.md). *memory.Store
-// implements it. by is the thread that asked ("" for the user outside one): Add records
-// it with the entry, the others log it.
+// a resumed thread gets with its next message after a restart. *memory.Store implements
+// it. by is the thread that asked ("" for the user outside one): Add records it with
+// the entry, the others log it.
 type MemoryBackend interface {
 	Entries() ([]memory.Entry, error)
 	Add(text string, by memory.Origin) (memory.Added, error)

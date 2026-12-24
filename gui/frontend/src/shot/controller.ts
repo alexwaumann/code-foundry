@@ -1,9 +1,8 @@
 /**
- * The shot page's controller (docs/notes/plugin-surface-shot-page.md): one job per request.
- * It mounts the surface the request names, waits until the view is live at the version
- * asked for, the theme is applied and the fonts are in, then reports the surface's full
- * height; or reports why it could not. A second request replaces the first: the first
- * never reports.
+ * The shot page's controller: one job per request. It mounts the surface the request names,
+ * waits until the view is live at the version asked for, the theme is applied and the fonts
+ * are in, then reports the surface's full height; or reports why it could not. A second
+ * request replaces the first: the first never reports.
  */
 import type { UiContextView } from "@/api/command";
 import type { PagePaint } from "@/components/plugin/pageCapture";

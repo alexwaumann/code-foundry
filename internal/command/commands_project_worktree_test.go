@@ -14,8 +14,8 @@ import (
 )
 
 // project.worktree.remove takes its project from the worktree's path when --project is
-// left out (W4 finding 2: inside a thread it was "not available in this context"), and
-// says which flag is missing when it cannot.
+// left out (inside a thread it was "not available in this context"), and says which
+// flag is missing when it cannot.
 func TestProjectWorktreeRemoveProject(t *testing.T) {
 	projects := []*v1.Project{
 		{Id: "r1", Name: "app", Path: "/src/app", Git: true, Worktrees: []*v1.Worktree{{Path: "/src/app"}, {Path: "/wt/app-fix", Branch: "cf/fix"}}},

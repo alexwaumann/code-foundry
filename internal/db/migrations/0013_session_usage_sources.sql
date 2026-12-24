@@ -1,6 +1,6 @@
--- Session usage, sources (internal/store/session/usage_runs.go, docs/notes/session-usage.md).
--- A thread's usage is the sum of its sources: every transcript file it has used (a
--- /clear moves Claude to a new one) and every subagent run under them.
+-- Session usage, sources (internal/store/session/usage_runs.go). A thread's usage is the sum
+-- of its sources: every transcript file it has used (a /clear moves Claude to a new one) and
+-- every subagent run under them.
 
 -- The Claude session ids (transcript files) a thread has used, oldest first (seq).
 CREATE TABLE session_transcripts (

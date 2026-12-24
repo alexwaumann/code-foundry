@@ -13,14 +13,14 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 )
 
-// A watched thread's wake list (docs/notes/wait-list-daemon.md). It rides on WatchThread,
-// the one stream a visible thread view holds: the snapshot carries the list, then a
-// frame goes out whenever it differs from the last one sent. The store says when the
-// list itself changed (SubscriptionsChanged); a target's name and status are read at list
-// time, so the feed also looks every wakeRefresh, which is what a pull request's checks,
-// a plugin's state or a timer coming due need (none of them is worth a hook: the poll
-// behind a pull request is slower than this anyway). A thread target's row reads the
-// thread itself from the client's thread list.
+// A watched thread's wake list. It rides on WatchThread, the one stream a visible thread
+// view holds: the snapshot carries the list, then a frame goes out whenever it differs
+// from the last one sent. The store says when the list itself changed
+// (SubscriptionsChanged); a target's name and status are read at list time, so the feed
+// also looks every wakeRefresh, which is what a pull request's checks, a plugin's state
+// or a timer coming due need (none of them is worth a hook: the poll behind a pull
+// request is slower than this anyway). A thread target's row reads the thread itself from
+// the client's thread list.
 
 // wakeRefresh is how often a watched thread's wake list is read again.
 const wakeRefresh = 15 * time.Second

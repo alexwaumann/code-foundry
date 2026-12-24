@@ -2,11 +2,10 @@ import { expect, test, type Page } from "@playwright/test";
 import { CF, mockPost, openApp, resetMock, row } from "./fixtures";
 
 /**
- * An inline page's card reloads when its file is written, however it is written
- * (docs/notes/page-card-reload.md): the mock's thread in its "html" state shows
- * docs/hello.html, and /__mock/fs/write rewrites it (an editor's save, `cp` over it) or only
- * moves its time (`touch`). No tool call of the thread names the file: the card hears the
- * file's stamp (stores/fileStamps.ts), not the log.
+ * An inline page's card reloads when its file is written, however it is written: the mock's
+ * thread in its "html" state shows docs/hello.html, and /__mock/fs/write rewrites it (an
+ * editor's save, `cp` over it) or only moves its time (`touch`). No tool call of the thread
+ * names the file: the card hears the file's stamp (stores/fileStamps.ts), not the log.
  */
 
 test.beforeEach(async () => {

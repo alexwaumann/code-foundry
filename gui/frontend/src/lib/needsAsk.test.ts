@@ -3,7 +3,7 @@ import type { ThreadItemView } from "@/api/thread";
 import type { ThreadPendingView } from "@/api/thread";
 import { ASK_HYSTERESIS, ASK_MIN_ROOM, askAsStrip, askTarget, contextLine, lastLine, MAX_REQUEST_LINES, nextNeedsThread, quickCommand, reconcileStep, requestLine, requestLines, stepBy, stepKey } from "./needsAsk";
 
-/** The Needs-you inbox's pure parts (docs/notes/shell-17-needs-you.md). */
+/** The Needs-you inbox's pure parts. */
 
 const base = { parentToolUseId: "", createdAtMs: 1, updatedAtMs: 1, streaming: false };
 const text = (ordinal: number, t: string, o: Partial<{ parentToolUseId: string; apiError: true }> = {}): ThreadItemView => ({ ...base, id: `t-${String(ordinal)}`, ordinal, kind: "text", text: t, ...o });
@@ -117,7 +117,7 @@ describe("the ask as a strip in a short pane", () => {
   });
 });
 
-/** Several open requests on one thread (docs/notes/needs-you-line-items.md). */
+/** Several open requests on one thread. */
 const pend = (n: number, o: Partial<ThreadPendingView> = {}): ThreadPendingView => ({ requestId: `r${String(n)}`, itemId: `i${String(n)}`, question: false, toolName: "Bash", summary: `Bash cmd ${String(n)}`, ...o });
 
 describe("a Needs you row's lines", () => {

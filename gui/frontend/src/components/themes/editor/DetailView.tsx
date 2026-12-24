@@ -74,9 +74,9 @@ function PairList({ slots, slot }: { slots: Readonly<Record<string, string>>; sl
 }
 
 /**
- * A slot's view (sketch E): its rule and uses, derived beside yours on the surface it sits
- * on, the picker (any change pins it), the pairs it is checked in, Reset to derived and
- * Unpin. Escape (or ‹ Slots) goes back to the list.
+ * A slot's view: its rule and uses, derived beside yours on the surface it sits on, the
+ * picker (any change pins it), the pairs it is checked in, Reset to derived and Unpin.
+ * Escape (or ‹ Slots) goes back to the list.
  */
 export function SlotView({ name }: { name: string }) {
   const analysis = useEditorAnalysis();

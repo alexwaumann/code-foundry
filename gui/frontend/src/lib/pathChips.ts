@@ -1,6 +1,6 @@
 /**
- * Path chips (docs/notes/file-viewer-4-chips.md): which tokens in Claude's markdown are file
- * paths that open the File tab, and where they point. Pure.
+ * Path chips: which tokens in Claude's markdown are file paths that open the File tab, and
+ * where they point. Pure.
  *
  * A slash alone is never evidence of a file. Prose, code and relative links
  * need a recognized filename or suffix before the viewer checks the actual file.

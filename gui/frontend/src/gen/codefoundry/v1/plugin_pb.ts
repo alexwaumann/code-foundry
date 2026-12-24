@@ -336,7 +336,7 @@ export type Plugin = Message<"codefoundry.v1.Plugin"> & {
 
   /**
    * The manifest's wake sources: events a thread subscribes to with `thread subscribe
-   * --plugin <plugin>/<source>` (docs/notes/plugins-wake-sources.md).
+   * --plugin <plugin>/<source>`.
    *
    * @generated from field: repeated codefoundry.v1.PluginWake wakes = 31;
    */
@@ -344,7 +344,7 @@ export type Plugin = Message<"codefoundry.v1.Plugin"> & {
 
   /**
    * A dev plugin whose folder the daemon watches: on a change it runs dev_build.command
-   * and restarts the plugin (`plugin dev --watch`, docs/notes/plugin-dev-watch.md).
+   * and restarts the plugin (`plugin dev --watch`).
    *
    * @generated from field: bool dev_watch = 32;
    */
@@ -404,8 +404,8 @@ export const PluginSchema: GenMessage<Plugin> = /*@__PURE__*/
   messageDesc(file_codefoundry_v1_plugin, 3);
 
 /**
- * PluginHostNeed is a plugin version this Code Foundry is too old for
- * (docs/notes/plugin-min-host-version.md).
+ * PluginHostNeed is a plugin version this Code Foundry is too old
+ * for.
  *
  * @generated from message codefoundry.v1.PluginHostNeed
  */
@@ -2492,8 +2492,7 @@ export const PluginEnvironmentRequestSchema: GenMessage<PluginEnvironmentRequest
 
 /**
  * PluginEnvVar is one environment variable a plugin contributes, its key only: a plugin
- * may push a token, so values stay in the daemon (and the threads it spawns)
- * (docs/notes/plugins-8-secrets-hardening.md).
+ * may push a token, so values stay in the daemon (and the threads it spawns).
  *
  * @generated from message codefoundry.v1.PluginEnvVar
  */
@@ -3807,9 +3806,8 @@ export const PluginInstallPhaseSchema: GenEnum<PluginInstallPhase> = /*@__PURE__
 
 /**
  * How a Browse entry stands to the installed plugin of its name: the daemon's decision,
- * the same one behind Plugin.update_available and `plugin update --check`
- * (docs/notes/plugins-browse-offer.md). An entry offers Install only when NOT_INSTALLED
- * and Update only when UPDATE.
+ * the same one behind Plugin.update_available and `plugin update --check`. An entry
+ * offers Install only when NOT_INSTALLED and Update only when UPDATE.
  *
  * @generated from enum codefoundry.v1.PluginIndexRelation
  */
@@ -3870,7 +3868,7 @@ export const PluginIndexRelationSchema: GenEnum<PluginIndexRelation> = /*@__PURE
  * disk is disabled until the user agrees once to add it; from then on it may use the whole plugin
  * API, and no update asks again. Each enabled plugin's
  * manifest commands are registry commands named plugin.<name>.<command>. See
- * docs/notes/plugins-1-core.md and docs/sketches/plugins/.
+ * docs/sketches/plugins/.
  *
  * @generated from service codefoundry.v1.PluginService
  */
@@ -3992,12 +3990,12 @@ export const PluginService: GenService<{
     output: typeof DeletePluginSecretResponseSchema;
   },
   /**
-   * WatchSurface holds one surface instance open (docs/notes/plugins-2-surfaces.md): the
-   * first watcher opens it in the plugin (surface/open), the last one leaving hides it
-   * and, after a grace, closes it. It sends the instance's state first, then its current
-   * view (a cached one paints at once), then every new view (coalesced to at most one
-   * per 100 ms), toasts, and heartbeats while quiet. A surface that is not
-   * available in the context fails with FailedPrecondition.
+   * WatchSurface holds one surface instance open: the first watcher opens it in the
+   * plugin (surface/open), the last one leaving hides it and, after a grace, closes it.
+   * It sends the instance's state first, then its current view (a cached one paints at
+   * once), then every new view (coalesced to at most one per 100 ms), toasts, and
+   * heartbeats while quiet. A surface that is not available in the context fails with
+   * FailedPrecondition.
    *
    * @generated from rpc codefoundry.v1.PluginService.WatchSurface
    */
@@ -4109,12 +4107,12 @@ export const PluginService: GenService<{
     output: typeof SurfaceActResponseSchema;
   },
   /**
-   * ShotSurface is a PNG of a surface instance as the app draws it (plugin surface --shot;
-   * docs/notes/plugin-surface-shot-daemon.md). The daemon hands the request to the app's
-   * host, which holds UiService.WatchShots, and waits up to 15 s for its PublishShot; it
-   * never writes a file and never starts the app. FailedPrecondition when no app is open
-   * or the app could not draw it, DeadlineExceeded when it did not answer in time,
-   * Unavailable when it closed first, InvalidArgument for a size out of bounds.
+   * ShotSurface is a PNG of a surface instance as the app draws it (plugin surface
+   * --shot). The daemon hands the request to the app's host, which holds
+   * UiService.WatchShots, and waits up to 15 s for its PublishShot; it never writes a file
+   * and never starts the app. FailedPrecondition when no app is open or the app could not
+   * draw it, DeadlineExceeded when it did not answer in time, Unavailable when it closed
+   * first, InvalidArgument for a size out of bounds.
    *
    * @generated from rpc codefoundry.v1.PluginService.ShotSurface
    */
@@ -4139,7 +4137,6 @@ export const PluginService: GenService<{
    * Browse lists the plugins of every registry in the plugins.registries setting, merged
    * by name (the first registry listing a name wins), each with what is installed of it,
    * and every registry's state. Indexes come from the cache (1 h) unless refresh.
-   * docs/notes/plugins-7-registry.md.
    *
    * @generated from rpc codefoundry.v1.PluginService.Browse
    */

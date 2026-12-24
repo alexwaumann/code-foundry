@@ -9,8 +9,8 @@ import (
 // it changed one. Withdraw leaves a dismissed or resolved notification as it is, so the
 // same content posted again stays closed; Retire is for a source whose condition has
 // cleared, so that the condition coming back later is a new arrival even when the user
-// dismissed the last one (docs/notes/notifications-plugin-health.md). A key with nothing,
-// or with a withdrawn one, is false and no write.
+// dismissed the last one. A key with nothing, or with a withdrawn one, is false and no
+// write.
 func (m *Manager) Retire(ctx context.Context, source, key string) (bool, error) {
 	now := m.now()
 	m.mu.Lock()

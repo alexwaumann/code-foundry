@@ -20,8 +20,8 @@ type CheckoutsBackend interface {
 	Checkouts(context.Context, *connect.Request[v1.ThreadCheckoutsRequest]) (*connect.Response[v1.ThreadCheckoutsResponse], error)
 }
 
-// threadCheckouts is thread.checkouts: a thread's project set and where each member is
-// (docs/notes/workspaces-v2-1-threads.md). It replaces workspace.members.
+// threadCheckouts is thread.checkouts: a thread's project set and where each member
+// is. It replaces workspace.members.
 func threadCheckouts(r *Registry, b CheckoutsBackend) Command {
 	return Command{
 		Name:         "thread.checkouts",

@@ -12,26 +12,26 @@ service UiService {
   rpc WatchIntents(WatchIntentsRequest) returns (stream UiIntent) {}
   // PublishTheme records the GUI's active theme and its resolved slots, so pages the model
   // writes can paint in it: the loopback listener serves it as GET /cf/v1/theme.css and
-  // /cf/v1/theme.json (docs/notes/theme-css-route.md). The GUI calls it on connect and on
-  // every theme change. One per daemon, in memory: with several windows the last writer
-  // wins (the theme is one per user). InvalidArgument for a bad id, scheme, name or value.
+  // /cf/v1/theme.json. The GUI calls it on connect and on every theme change. One per
+  // daemon, in memory: with several windows the last writer wins (the theme is one per
+  // user). InvalidArgument for a bad id, scheme, name or value.
   rpc PublishTheme(PublishThemeRequest) returns (PublishThemeResponse) {}
   // GetTheme is the theme as last published, for a window that does not run the theme
   // engine (the dictation overlay): the same answer as /cf/v1/theme.json, on the API listener.
   // Before the first publish it is GitHub Dark with published false.
   rpc GetTheme(GetThemeRequest) returns (GetThemeResponse) {}
-  // PublishThemeReport records the GUI's contrast report on the user's themes
-  // (docs/notes/theme-followups.md): the daemon derives no colour, so the GUI resolves each
-  // user theme it is sent and reports the pairs that fall short and the stale pins, keyed
-  // by the file's version (UserTheme.version). theme save waits briefly for the report on
-  // the file it wrote and prints it; theme check prints the latest. In memory, the last
-  // report per theme id wins. The GUI sends every report it holds on connect, then each
-  // new one, debounced. InvalidArgument for a bad id, version, slot name or value.
+  // PublishThemeReport records the GUI's contrast report on the user's themes: the daemon
+  // derives no colour, so the GUI resolves each user theme it is sent and reports the pairs
+  // that fall short and the stale pins, keyed by the file's version (UserTheme.version).
+  // theme save waits briefly for the report on the file it wrote and prints it; theme check
+  // prints the latest. In memory, the last report per theme id wins. The GUI sends every
+  // report it holds on connect, then each new one, debounced. InvalidArgument for a bad id,
+  // version, slot name or value.
   rpc PublishThemeReport(PublishThemeReportRequest) returns (PublishThemeReportResponse) {}
   // WatchShots is held open by the app's host, the one capturer of screenshots
-  // (PluginService.ShotSurface; docs/notes/plugin-surface-shot-daemon.md): it sends each
-  // request to draw and snapshot, and the host answers with PublishShot. One capturer at a
-  // time: a new stream replaces the one before it, whose open requests fail.
+  // (PluginService.ShotSurface): it sends each request to draw and snapshot, and the host
+  // answers with PublishShot. One capturer at a time: a new stream replaces the one before
+  // it, whose open requests fail.
   rpc WatchShots(WatchShotsRequest) returns (stream ShotRequest) {}
   // PublishShot answers a ShotRequest by its id with a PNG or an error. NotFound for an id
   // no one waits on any more (timed out or never asked), ResourceExhausted for a PNG over
@@ -98,7 +98,7 @@ message ShotRequest {
   string scheme = 8;
 }
 
-// PageShot is the page a check renders (docs/notes/page-self-check.md).
+// PageShot is the page a check renders.
 message PageShot {
   // The resolved path.
   string path = 1;
@@ -211,7 +211,7 @@ message UiIntent {
   message ShowView {
     string name = 1;
     // thread_id scoped a classic side panel's action to one thread; the item verbs open
-    // tabs of the layout instead (docs/notes/shell-22-retire-verbs.md).
+    // tabs of the layout instead.
     reserved 2;
     reserved "thread_id";
     // What the view shows, for the names that take more than the name: an agent search

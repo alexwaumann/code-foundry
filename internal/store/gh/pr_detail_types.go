@@ -6,7 +6,7 @@ import (
 )
 
 // The pull request detail panel (GetPullRequestDetail), the reviewer picker
-// (ListReviewerCandidates, SetReviewRequest), and revert. See docs/notes/gh-pr-detail.md.
+// (ListReviewerCandidates, SetReviewRequest), and revert.
 
 // ErrFailedPrecondition means GitHub (or the store) refuses the operation in the pull
 // request's current state: reverting one that is not merged (GraphQL UNPROCESSABLE),

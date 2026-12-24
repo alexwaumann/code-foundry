@@ -18,9 +18,8 @@ const { HOME, useUiStore } = await import("@/stores/ui");
 const { closeNeedsPopup, openNeedsPopup, resetNeeds, useNeedsStore } = await import("@/stores/needs");
 
 /**
- * The Needs-you popup (docs/notes/shell-17-needs-you.md): which thread it shows, Go to thread,
- * closing once the ask is answered, and Escape. Its stream (one Watch, shared, released on close)
- * is e2e's (shell-needs.spec.ts).
+ * The Needs-you popup: which thread it shows, Go to thread, closing once the ask is answered, and
+ * Escape. Its stream (one Watch, shared, released on close) is e2e's (shell-needs.spec.ts).
  */
 
 const PENDING = { requestId: "req-1", itemId: "perm-1", question: false, toolName: "Bash", summary: "Bash ls" };
@@ -125,7 +124,7 @@ describe("the Needs-you popup", () => {
   });
 });
 
-describe("the stepper over several open requests (docs/notes/needs-you-line-items.md)", () => {
+describe("the stepper over several open requests", () => {
   const req = (n: number, question = false) => ({ requestId: `req-${String(n)}`, itemId: `item-${String(n)}`, question, toolName: question ? "AskUserQuestion" : "Bash", summary: question ? "Which base branch?" : `Bash cmd ${String(n)}` });
   const set = (...ids: number[]) => {
     act(() => {

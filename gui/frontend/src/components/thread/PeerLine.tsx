@@ -10,10 +10,10 @@ import { useThreadsStore } from "@/stores/threads";
 import { useThreadCtx } from "./context";
 
 /**
- * One other thread's line (lib/peerLines, docs/notes/other-thread-lines.md): a dot in the
- * exchange's tone, the thread's name (it takes the width; a tooltip only when cut), what
- * happened in a few words, and the time at the right. The line opens that thread, as a
- * worker card's line does; nothing expands. A frozen line reads dimmer.
+ * One other thread's line (lib/peerLines): a dot in the exchange's tone, the thread's
+ * name (it takes the width; a tooltip only when cut), what happened in a few words, and
+ * the time at the right. The line opens that thread, as a worker card's line does;
+ * nothing expands. A frozen line reads dimmer.
  */
 export const PeerLineRow = memo(function PeerLineRow({ row }: { row: PeerRow }) {
   const { threadId } = useThreadCtx();

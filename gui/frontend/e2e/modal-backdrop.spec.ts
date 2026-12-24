@@ -16,9 +16,9 @@ async function backdrop(page: Page): Promise<{ background: string; filter: strin
   });
 }
 
-// The palette and help share Dialog's backdrop (docs/notes/modal-backdrop.md): the theme's
-// --cf-scrim (black at 50% dark, 30% light) over a fixed 1px blur. Headless WebKit does not
-// paint backdrop-filter, but it computes it.
+// The palette and help share Dialog's backdrop: the theme's --cf-scrim (black at 50% dark,
+// 30% light) over a fixed 1px blur. Headless WebKit does not paint backdrop-filter, but it
+// computes it.
 for (const [scheme, alpha] of [
   ["dark", "0.5"],
   ["light", "0.3"],

@@ -16,8 +16,7 @@ import (
 // ~/.conﬁg opens ~/.config, and a home named cf-test is also cf-teſt, while every string
 // comparison here (fsx.Within's case folding included) sees different names. The floor
 // therefore decides by file identity (device and inode, os.SameFile): a path is guarded
-// when it, or a directory above it, is the same file as a guarded root
-// (docs/notes/bridge-fix-floor.md).
+// when it, or a directory above it, is the same file as a guarded root.
 
 // guard is a guarded root, stat'd when asked, and the children of it that stay readable
 // (a config home's worktrees, projects and pages).

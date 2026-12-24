@@ -1,6 +1,6 @@
--- Snoozing a thread until an event (internal/store/thread/snooze_event.go,
--- docs/notes/snooze-until-event.md). New tables only, so the way back
--- (wayback/0061_layout.sql) can drop them.
+-- Snoozing a thread until an event
+-- (internal/store/thread/snooze_event.go). New tables only, so the way
+-- back (wayback/0061_layout.sql) can drop them.
 --
 -- thread_snooze_events: a thread's snooze until an event. While it waits, subscription_id
 -- names the thread_subscriptions row the daemon owns for it (subscriber: the thread) and

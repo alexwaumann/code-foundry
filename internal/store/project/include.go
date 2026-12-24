@@ -12,9 +12,8 @@ import (
 )
 
 // A project's include patterns: the git-ignored files its file search lists too, on top
-// of the files.include_ignored setting's (docs/notes/file-search-1-includes.md). Stored
-// in project_include_ignored, one row per project that has any; the row goes with the
-// project (ON DELETE CASCADE).
+// of the files.include_ignored setting's. Stored in project_include_ignored, one row
+// per project that has any; the row goes with the project (ON DELETE CASCADE).
 
 // CleanIncludes is fsx.CleanIncludePatterns with the store's error: ErrInvalidArgument
 // with the same message.

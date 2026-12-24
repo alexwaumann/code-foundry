@@ -1,5 +1,5 @@
 /**
- * A lead's turns its own workers started, read as one turn (docs/notes/worker-card.md).
+ * A lead's turns its own workers started, read as one turn.
  *
  * A thread that created worker threads is woken each time one reports, asks or finishes,
  * and each wake is a full turn: a "Woken by …" note, a "Worked for …" header, a reply. Here

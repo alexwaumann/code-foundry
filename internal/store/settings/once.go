@@ -37,7 +37,7 @@ type onceClear struct {
 // terminal.new-none: until 2026-11-12 the shell window ran cmd+t itself, ahead of the
 // registry's bindings, so a [keybindings] "terminal.new" = "none" from the classic window
 // did nothing there. Since the commands' keybindings are the shell's keymap (90669a9c7,
-// 57035987a) it unbinds cmd+t, and New Terminal has no key (docs/notes/keybinding-reset-default.md).
+// 57035987a) it unbinds cmd+t, and New Terminal has no key.
 //
 // models.utility-sonnet-5-5: when Sonnet 5.5 became the utility model's default
 // (2026-12), every user's models.utility went back to it once, whatever it held (one

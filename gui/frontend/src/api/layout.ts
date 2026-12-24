@@ -2,8 +2,8 @@
  * The window shell's layout (LayoutService and the EventService layout source): spaces, each
  * space's tree of panes, the tabs in them, and what is stored per thread. The only file that
  * uses the generated layout types; it maps them to plain view models that follow the daemon's
- * layout JSON (internal/layout, docs/notes/shell-1-layout-model.md), so a pane tree passes to the
- * shell's geometry (src/shell/geometry) as it is. docs/notes/shell-10-layout-slice.md.
+ * layout JSON (internal/layout), so a pane tree passes to the shell's geometry
+ * (src/shell/geometry) as it is.
  */
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import {
@@ -40,13 +40,12 @@ export interface LayoutTabView {
   /**
    * A preview: a thread tab opened to look at an archived or snoozed thread, which the next
    * preview in its space replaces until something keeps it (tab.keep, a move, a send, opening
-   * one of its surfaces). At most one per space (docs/notes/shell-model.md, "Preview tabs").
+   * one of its surfaces). At most one per space.
    */
   preview: boolean;
   /**
    * "Closes with thread" is off for this linked tab: it stays where it is when its thread (and the
-   * threads up its creator chain) close. Absent or false: it closes and comes back with them
-   * (docs/notes/tab-closes-with-thread.md).
+   * threads up its creator chain) close. Absent or false: it closes and comes back with them.
    */
   stays?: boolean;
 }
@@ -480,9 +479,9 @@ export interface LegacyImportView {
 }
 
 /**
- * The first-load import (docs/notes/shell-18-legacy-import.md): the classic window's stored side
- * panels and bottom panels, as the raw localStorage strings ("" when absent), become each thread's
- * remembered set and quick terminal. Once only: a second call answers imported false.
+ * The first-load import: the classic window's stored side panels and bottom panels, as the raw
+ * localStorage strings ("" when absent), become each thread's remembered set and quick terminal.
+ * Once only: a second call answers imported false.
  */
 export async function importLegacy(panelJson: string, bottomJson: string, conn: DaemonConnection = daemon): Promise<LegacyImportView> {
   const c = await conn.client(LayoutService);

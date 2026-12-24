@@ -1,6 +1,6 @@
 /**
- * A linked tab's "Closes with thread" switch (docs/notes/tab-closes-with-thread.md): the row under
- * the strip and the tab's context menu run tab.closes-with-thread with the value they show.
+ * A linked tab's "Closes with thread" switch: the row under the strip and the tab's context menu
+ * run tab.closes-with-thread with the value they show.
  */
 import type { TabEntry } from "@/stores/layout";
 import { runLayoutCommand } from "./commands";

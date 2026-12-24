@@ -14,10 +14,10 @@ const { DASHBOARD_KEY, dashboardResource } = await import("@/stores/gh");
 const { HOME, PROJECTS_INDEX, projectPage, useUiStore, workspacePage } = await import("@/stores/ui");
 
 /**
- * The sidebar menu's rows (docs/notes/sidebar-page-rows.md): New thread, Pull Requests and
- * Projects in that order, each running its command as the palette does, current while its page
- * is the focused tab, Pull Requests' review count, and a key only when the command has one. Where
- * a command puts its tab is the daemon's (internal/command, Go tests).
+ * The sidebar menu's rows: New thread, Pull Requests and Projects in that order, each running its
+ * command as the palette does, current while its page is the focused tab, Pull Requests' review
+ * count, and a key only when the command has one. Where a command puts its tab is the daemon's
+ * (internal/command, Go tests).
  */
 
 const cmd = (name: string, title: string, keybindings: string[] = []): CommandView => ({ name, title, description: "", category: "View", args: [], keybindings, available: true });

@@ -6,7 +6,7 @@
 # (the repository's allowed merge methods, whether it allows auto-merge, its default
 # branch, the pull request's auto-merge request, and whether the viewer may close or
 # reopen it). Fetched on demand by GetPullRequestDetail and cached per pull
-# request (docs/notes/gh-pr-detail.md); never polled.
+# request; never polled.
 #
 # Fields that PullRequestDetail selects with other arguments are aliased (GraphQL
 # rejects one response name with two argument sets): reviewers, requestedReviewers,

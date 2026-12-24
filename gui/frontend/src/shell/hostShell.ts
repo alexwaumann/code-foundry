@@ -18,8 +18,7 @@
  * the tab; nothing here changes the slice before the daemon answers. Every request goes through the
  * window's ordered queue (stores/layout.ts applyLayout), so the ops of one action (several tabs
  * opened, the one to show last) take effect in the order made; a tab's params updates are also
- * each computed from the one before (queueParams). docs/notes/shell-25i-open-order.md.
- * See docs/notes/shell-11-pane-grid.md.
+ * each computed from the one before (queueParams).
  */
 import type { LayoutOpView } from "@/api/layout";
 import { applyLayout, focusTab as focusTabOp, useLayoutStore, type LayoutState, type TabEntry } from "@/stores/layout";

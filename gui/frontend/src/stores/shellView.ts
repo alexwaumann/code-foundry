@@ -1,7 +1,6 @@
 /**
- * The window shell's view state (docs/notes/shell-11-pane-grid.md, shell-19-rails-fullscreen.md): what one window draws
- * and is never stored in the daemon or in localStorage. The layout itself (spaces, panes, tabs,
- * the focused pane) is the daemon's (stores/layout.ts).
+ * The window shell's view state: what one window draws and is never stored in the daemon or in localStorage. The layout
+ * itself (spaces, panes, tabs, the focused pane) is the daemon's (stores/layout.ts).
  *
  * - `mode`: this window waits for the daemon's layout (and the first-load import), or draws it.
  *   Latched to "shell" by shell/legacyImport.ts when the layout and import stores settle.
@@ -15,7 +14,6 @@
  *   that space's focused pane (shell/fullscreen.ts); it ends when the window leaves the space.
  * - `floating`: the floating composer of a full-screened linked tab: expanded or a pill, and
  *   where it was dragged from its spot. Back to the start whenever full screen ends.
- * See docs/notes/shell-11-pane-grid.md and docs/notes/shell-19-rails-fullscreen.md.
  */
 import { create } from "zustand";
 import type { Frame } from "@/shell/geometry/types";

@@ -76,8 +76,7 @@ export type ThreadItem = Message<"codefoundry.v1.ThreadItem"> & {
    * A user message Claude read later than it arrived (it was queued while Claude worked):
    * the ordinal of the item it is shown after, behind any other message placed there with
    * a smaller ordinal. 0 for every other item. Order the log by (placed_after or ordinal,
-   * placed, ordinal); the ordinal stays what since/after compare
-   * (docs/notes/orch-queued-placement.md).
+   * placed, ordinal); the ordinal stays what since/after compare.
    *
    * @generated from field: int64 placed_after = 7;
    */
@@ -244,9 +243,9 @@ export const HtmlItemSchema: GenMessage<HtmlItem> = /*@__PURE__*/
   messageDesc(file_codefoundry_v1_thread, 1);
 
 /**
- * A theme the thread saved (code-foundry theme save from the thread;
- * docs/notes/theme-model-flow.md). The GUI draws a card from the file as it was saved, so a
- * later save of the same id (another card) leaves this one as it was.
+ * A theme the thread saved (code-foundry theme save from the thread). The GUI draws a card
+ * from the file as it was saved, so a later save of the same id (another card) leaves this
+ * one as it was.
  *
  * @generated from message codefoundry.v1.ThemeItem
  */
@@ -266,11 +265,11 @@ export type ThemeItem = Message<"codefoundry.v1.ThemeItem"> & {
   applied: boolean;
 
   /**
-   * When applied: what the slot showed immediately before this save, which Undo puts back
-   * (docs/notes/theme-fuzz-daemon.md): another theme's id, or this theme's own id with
-   * previous_version when the save replaced the theme the slot already showed. Empty when
-   * there is nothing to undo (unknown, or a save that changed no colour). Undo is offered
-   * only while the slot still shows this card's colours.
+   * When applied: what the slot showed immediately before this save, which Undo puts
+   * back: another theme's id, or this theme's own id with previous_version when the save
+   * replaced the theme the slot already showed. Empty when there is nothing to undo
+   * (unknown, or a save that changed no colour). Undo is offered only while the slot
+   * still shows this card's colours.
    *
    * @generated from field: string previous = 3;
    */
@@ -336,7 +335,7 @@ export type UserMessageItem = Message<"codefoundry.v1.UserMessageItem"> & {
   /**
    * Who sent it: the user (USER; UNSPECIFIED on items from before the field), or the
    * daemon for a wake subscription (WAKE: text is the header line and a fenced JSON
-   * block, as Claude got it; docs/notes/agents-4-wake.md).
+   * block, as Claude got it).
    *
    * @generated from field: codefoundry.v1.MessageOrigin origin = 4;
    */
@@ -361,8 +360,7 @@ export type UserMessageItem = Message<"codefoundry.v1.UserMessageItem"> & {
   /**
    * The resume note Claude got before the text, when something other than the user
    * (the budget stop, another thread's interrupt, an app restart) stopped its previous
-   * turn: one line starting "[code-foundry] " (docs/notes/orch-child-context.md).
-   * Empty for most messages.
+   * turn: one line starting "[code-foundry] ". Empty for most messages.
    *
    * @generated from field: string resume_note = 7;
    */
@@ -397,8 +395,8 @@ export type UserMessageItem = Message<"codefoundry.v1.UserMessageItem"> & {
 
   /**
    * A message another thread sent with thread send: what that thread is to this one, and
-   * its reply mark (docs/notes/thread-reply-mark.md). UNSPECIFIED for the user's messages,
-   * wakes, a created thread's first prompt (its task) and items from before the mark.
+   * its reply mark. UNSPECIFIED for the user's messages, wakes, a created thread's first
+   * prompt (its task) and items from before the mark.
    *
    * @generated from field: codefoundry.v1.ThreadRelation sender_relation = 11;
    */
@@ -410,10 +408,10 @@ export type UserMessageItem = Message<"codefoundry.v1.UserMessageItem"> & {
   reply: ReplyMark;
 
   /**
-   * What became of a message sent while Claude worked (docs/notes/steer-segments.md):
-   * QUEUED while Claude has not read it (queued is true too), READ once it did (read_at
-   * says when), UNSENT when Claude's process ended or dropped it first. UNSPECIFIED for a
-   * message Claude took in at once, and for one read before the field existed.
+   * What became of a message sent while Claude worked: QUEUED while Claude has not read
+   * it (queued is true too), READ once it did (read_at says when), UNSENT when Claude's
+   * process ended or dropped it first. UNSPECIFIED for a message Claude took in at once,
+   * and for one read before the field existed.
    *
    * @generated from field: codefoundry.v1.MessageDelivery delivery = 13;
    */
@@ -687,8 +685,8 @@ export type PassedUpQuestion = Message<"codefoundry.v1.PassedUpQuestion"> & {
   assuming: string;
 
   /**
-   * The app passed it up, not the lead: a permission prompt the lead did not answer
-   * (docs/notes/pass-up-permission.md).
+   * The app passed it up, not the lead: a permission prompt the lead did not
+   * answer.
    *
    * @generated from field: bool by_app = 5;
    */
@@ -912,7 +910,7 @@ export type NoteItem = Message<"codefoundry.v1.NoteItem"> & {
   /**
    * A message this thread sent to another thread (not to its own worker), as the sender's
    * record of it: "Asked "Docs" (s-…) · waiting for a reply", then "· replied"; "Told … ·
-   * no reply needed". Updated in place (docs/notes/thread-reply-mark.md).
+   * no reply needed". Updated in place.
    *
    * @generated from field: codefoundry.v1.ThreadMessageSent sent = 3;
    */
@@ -1092,7 +1090,7 @@ export type ThreadItemsSnapshot = Message<"codefoundry.v1.ThreadItemsSnapshot"> 
 
   /**
    * The thread's subagent runs, in spawn order (never reordered by status); also while
-   * it is not running (the runs persist). See docs/notes/agents-1-daemon.md.
+   * it is not running (the runs persist).
    *
    * @generated from field: repeated codefoundry.v1.ThreadAgentRun agents = 7;
    */
@@ -1753,7 +1751,7 @@ export type ListThreadItemsRequest = Message<"codefoundry.v1.ListThreadItemsRequ
 
   /**
    * Unset: the whole snapshot. Set: one page of items (ListThreadItemsResponse.page),
-   * for an agent reading another thread (thread.read; docs/notes/agents-5-cli.md).
+   * for an agent reading another thread (thread.read).
    *
    * @generated from field: codefoundry.v1.ThreadItemsQuery query = 2;
    */
@@ -1934,8 +1932,7 @@ export type SendThreadMessageRequest = Message<"codefoundry.v1.SendThreadMessage
    * The thread that sends it (the CLI sends $CODE_FOUNDRY_THREAD); empty for the user.
    * Kept on the item, so prompt history (ListPrompts) leaves the message out. Only the
    * user's message (none) ends a snooze; a thread's leaves the thread snoozed, and is
-   * FAILED_PRECONDITION on an archived thread it did not create
-   * (docs/notes/snooze-holds-archive-refuses.md).
+   * FAILED_PRECONDITION on an archived thread it did not create.
    *
    * @generated from field: string by_thread_id = 5;
    */
@@ -1955,7 +1952,7 @@ export type SendThreadMessageRequest = Message<"codefoundry.v1.SendThreadMessage
    * Required when by_thread_id is another thread than thread_id (INVALID_ARGUMENT
    * without): WANTED when the sender needs the answer (woken by it), NONE for an
    * instruction, a hand-off or information (the receiver does not confirm or report back;
-   * no --notify renewal). Ignored on the user's messages (docs/notes/thread-reply-mark.md).
+   * no --notify renewal). Ignored on the user's messages.
    *
    * @generated from field: codefoundry.v1.ReplyMark reply = 7;
    */
@@ -2106,7 +2103,7 @@ export type InterruptThreadRequest = Message<"codefoundry.v1.InterruptThreadRequ
   /**
    * The thread that asks for it (the CLI sends $CODE_FOUNDRY_THREAD); empty for the
    * user. A turn another thread stopped leaves a resume note: the next message Claude
-   * gets starts with a line saying who stopped it (docs/notes/orch-child-context.md).
+   * gets starts with a line saying who stopped it.
    *
    * @generated from field: string by_thread_id = 2;
    */
@@ -3086,7 +3083,7 @@ export enum MessageDelivery {
 
   /**
    * Claude never read it: its process ended, it dropped the message, or an interrupt held
-   * it (docs/notes/cancel-queued-messages.md).
+   * it.
    *
    * @generated from enum value: MESSAGE_DELIVERY_UNSENT = 3;
    */
@@ -3511,8 +3508,7 @@ export const ThreadDecisionSchema: GenEnum<ThreadDecision> = /*@__PURE__*/
  * the daemon records the conversation as items the GUI draws. A connected thread owns
  * one claude process; a disconnected thread owns none and the next message resumes it
  * (claude --resume). The lifecycle messages (Thread, CreateThreadRequest, ...) are in
- * thread_lifecycle.proto. See docs/notes/rendered-threads-1-daemon.md and
- * docs/notes/rendered-only.md.
+ * thread_lifecycle.proto.
  *
  * @generated from service codefoundry.v1.ThreadService
  */
@@ -3561,7 +3557,7 @@ export const ThreadService: GenService<{
    * Wait blocks until a thread meets a condition (ThreadWaitCondition), returning at
    * once when it already does, or until the timeout (timed_out set, not an error). It
    * follows the thread list's changes, never polls. NOT_FOUND for an unknown thread or
-   * one removed while waiting. The thread.wait command (docs/notes/agents-1-wait-events.md).
+   * one removed while waiting. The thread.wait command.
    *
    * @generated from rpc codefoundry.v1.ThreadService.Wait
    */
@@ -3587,7 +3583,7 @@ export const ThreadService: GenService<{
    * applies. Synchronous: it returns the renamed thread once the model answered, bounded
    * by the naming timeout. While it runs the thread's naming flag is set. FAILED_PRECONDITION
    * for a resident thread, a thread with no user message yet, or one already being
-   * renamed. See docs/notes/regenerate-thread-name.md.
+   * renamed.
    *
    * @generated from rpc codefoundry.v1.ThreadService.RegenerateName
    */
@@ -3672,8 +3668,7 @@ export const ThreadService: GenService<{
    * longer follows that workspace; the workspace is untouched) and adds a timeline
    * note. A live Claude restarts, resuming the conversation, for its new --add-dir list
    * once it is idle at its prompt; a stopped thread takes it at its next start. Refused
-   * for a thread without a project and for one running in its workspace's folder. See
-   * docs/notes/thread-project-set.md.
+   * for a thread without a project and for one running in its workspace's folder.
    *
    * @generated from rpc codefoundry.v1.ThreadService.AddProject
    */
@@ -3693,8 +3688,7 @@ export const ThreadService: GenService<{
    * call returns at once), otherwise the call returns once it moved. Any failure leaves
    * the thread without a project, with a timeline note and the worktrees the move made
    * removed. FAILED_PRECONDITION for a thread with a project, an archived or resident
-   * one, a missing transcript, a move under way, and Create's placement refusals. See
-   * docs/notes/move-no-project-1-daemon.md.
+   * one, a missing transcript, a move under way, and Create's placement refusals.
    *
    * @generated from rpc codefoundry.v1.ThreadService.Move
    */
@@ -3718,7 +3712,7 @@ export const ThreadService: GenService<{
    * the thread has is a quiet success (linked false). Any state. INVALID_ARGUMENT for
    * anything that is not a GitHub pull request. The thread is republished when the link
    * is new. With review it is linked as a review of a head commit instead (always
-   * republished; internal/store/thread/prlink_review.go). See docs/notes/pr-daemon-actions.md.
+   * republished; internal/store/thread/prlink_review.go).
    *
    * @generated from rpc codefoundry.v1.ThreadService.LinkPullRequest
    */
@@ -3735,7 +3729,7 @@ export const ThreadService: GenService<{
    * not a copy. A removed hop, a cycle or a chain deeper than the lineage limit answers
    * the thread itself. The pull request matches by number and any of repo_slugs, case
    * aside. NOT_FOUND for an unknown thread (removed: as Get). pr.task --thread forwards
-   * a task with it (docs/notes/pr-task-forward.md).
+   * a task with it.
    *
    * @generated from rpc codefoundry.v1.ThreadService.PullRequestOwner
    */
@@ -3748,8 +3742,7 @@ export const ThreadService: GenService<{
    * Checkouts resolves a thread (by id, else the thread one of whose checkouts holds the
    * cwd, the deepest winning) and lists one checkout per project in its set: the primary
    * at its cwd; in worktree mode a git member's worktree on the thread's branch, a plain
-   * folder the folder; otherwise each member's own checkout. See
-   * docs/notes/workspaces-v2-1-threads.md.
+   * folder the folder; otherwise each member's own checkout.
    *
    * @generated from rpc codefoundry.v1.ThreadService.Checkouts
    */
@@ -3763,7 +3756,7 @@ export const ThreadService: GenService<{
    * go, per project, without making or changing anything: a new worktree at a path, an
    * existing checkout it would share, a plain folder, or the refusal Create would give
    * (with its message). It runs Create's own placement checks, so the two agree; like and
-   * creator inheritance are not considered. See docs/notes/thread-info-facts.md.
+   * creator inheritance are not considered.
    *
    * @generated from rpc codefoundry.v1.ThreadService.CheckPlacement
    */
@@ -3852,8 +3845,7 @@ export const ThreadService: GenService<{
   },
   /**
    * SnoozeEvents lists the events a thread can be snoozed until now: its open, non-draft
-   * pull requests' pending conditions and running plugins' wake sources
-   * (docs/notes/snooze-until-event.md).
+   * pull requests' pending conditions and running plugins' wake sources.
    *
    * @generated from rpc codefoundry.v1.ThreadService.SnoozeEvents
    */
@@ -3868,7 +3860,7 @@ export const ThreadService: GenService<{
    * a new view, the thread gaining the focus, a message or a new turn. A view already
    * open does not clear it. FAILED_PRECONDITION for any other thread (working, starting,
    * setting up, asking, in error, needing attention, waiting, archived, snoozed, saved).
-   * Fires no wake. Persisted. docs/notes/thread-mark-unread.md.
+   * Fires no wake. Persisted.
    *
    * @generated from rpc codefoundry.v1.ThreadService.MarkUnread
    */
@@ -3879,7 +3871,7 @@ export const ThreadService: GenService<{
   },
   /**
    * Label adds and removes a thread's labels (clear first, then remove, then add) and
-   * returns the thread. Any state. Persisted. See docs/notes/agents-2-metadata.md.
+   * returns the thread. Any state. Persisted.
    *
    * @generated from rpc codefoundry.v1.ThreadService.Label
    */
@@ -3901,7 +3893,7 @@ export const ThreadService: GenService<{
   },
   /**
    * A created thread asks its creator something and keeps working: the creator gets a
-   * wake (docs/notes/thread-ask.md), and answers with Send.
+   * wake, and answers with Send.
    *
    * @generated from rpc codefoundry.v1.ThreadService.Ask
    */
@@ -3919,8 +3911,7 @@ export const ThreadService: GenService<{
    * the lead), and the lead gets a wake saying what the user answered. The daemon also
    * passes a permission prompt up itself when the lead ended a turn it was told of it in
    * without answering (passed_up.by_app). FAILED_PRECONDITION for a thread the lead did not
-   * create, a request no longer open or already passed up. docs/notes/pass-up-question.md,
-   * docs/notes/pass-up-permission.md.
+   * create, a request no longer open or already passed up.
    *
    * @generated from rpc codefoundry.v1.ThreadService.PassUp
    */
@@ -3946,7 +3937,6 @@ export const ThreadService: GenService<{
    * with origin WAKE) through Send, which starts a stopped subscriber and unsnoozes it.
    * Edge-triggered, and once at once when the target already meets the condition.
    * FAILED_PRECONDITION for a subscription to itself or the reverse of an existing one.
-   * See docs/notes/agents-4-wake.md.
    *
    * @generated from rpc codefoundry.v1.ThreadService.Subscribe
    */
@@ -3978,8 +3968,7 @@ export const ThreadService: GenService<{
   },
   /**
    * Removes everything that would wake a thread: its subscriptions and the wakes on their
-   * way to it, and stops its background shells. Child threads and subagents run on
-   * (docs/notes/wait-list-daemon.md).
+   * way to it, and stops its background shells. Child threads and subagents run on.
    *
    * @generated from rpc codefoundry.v1.ThreadService.StopWaiting
    */
@@ -4034,8 +4023,7 @@ export const ThreadService: GenService<{
    * their user_message items. Only the user's own: wake messages, messages another
    * thread sent (SendThreadMessageRequest.by_thread_id, a created thread's first prompt)
    * and attachment-only messages are left out, and so are threads a plugin owns and,
-   * for PROJECT and ALL, hidden child threads. Archived threads count. See
-   * docs/notes/prompt-history-1-daemon.md.
+   * for PROJECT and ALL, hidden child threads. Archived threads count.
    *
    * @generated from rpc codefoundry.v1.ThreadService.ListPrompts
    */
@@ -4048,8 +4036,7 @@ export const ThreadService: GenService<{
    * Search finds threads by name and items by the text that stays visible when a turn
    * folds (user messages, Claude's text, questions and answers), from the daemon's
    * full-text index: the user's threads by default (what the sidebar can show, archived
-   * included), wider with include. Read-only. See thread_search.proto and
-   * docs/notes/search-3-index.md.
+   * included), wider with include. Read-only. See thread_search.proto.
    *
    * @generated from rpc codefoundry.v1.ThreadService.Search
    */
@@ -4117,8 +4104,7 @@ export const ThreadService: GenService<{
    * Interrupt stops the running turn; pending requests are withdrawn. A no-op on a
    * thread that is not running. The user's own queued messages are taken out of Claude's
    * queue first and become not sent (MESSAGE_DELIVERY_UNSENT) instead of starting as the
-   * next turn; other threads' messages and wakes still start at once
-   * (docs/notes/cancel-queued-messages.md).
+   * next turn; other threads' messages and wakes still start at once.
    *
    * @generated from rpc codefoundry.v1.ThreadService.Interrupt
    */
@@ -4198,7 +4184,7 @@ export const ThreadService: GenService<{
    * it); the thread's background agents and shells stop with the old process. Messages
    * sent meanwhile go to the new process. A thread whose Claude is not running is left
    * as it is (restarted false): its next message starts Claude with the current
-   * environment anyway. See docs/notes/plugins-env-restart.md.
+   * environment anyway.
    *
    * @generated from rpc codefoundry.v1.ThreadService.Restart
    */
@@ -4217,7 +4203,7 @@ export const ThreadService: GenService<{
    * once its turn and background work end (Thread.reseed_pending meanwhile); a stopped
    * one only records it. What "allow for session" granted dies with the old process, as
    * at any stop; the MCP status is kept until the new process reports. Any thread may be
-   * reseeded; a resident thread is the main user. See docs/notes/ember-1-primitives.md.
+   * reseeded; a resident thread is the main user.
    *
    * @generated from rpc codefoundry.v1.ThreadService.Reseed
    */
@@ -4231,7 +4217,7 @@ export const ThreadService: GenService<{
    * its process group gets SIGTERM, then SIGKILL 3 seconds later. A note in the thread's
    * conversation records it, and Claude learns of it as of any shell that ends. NOT_FOUND
    * when the thread runs no such shell; FAILED_PRECONDITION when its process cannot be
-   * found. See docs/notes/thread-servers.md.
+   * found.
    *
    * @generated from rpc codefoundry.v1.ThreadService.StopShell
    */
@@ -4247,7 +4233,7 @@ export const ThreadService: GenService<{
    * event). The last answer is kept while the thread is not running, also across daemon
    * restarts. refresh asks Claude now, starting a stopped thread without a prompt.
    * Without it a running thread not checked yet is asked once; status is unset when
-   * Claude never reported. See docs/notes/mcp-panel.md.
+   * Claude never reported.
    *
    * @generated from rpc codefoundry.v1.ThreadService.McpStatus
    */
@@ -4278,7 +4264,7 @@ export const ThreadService: GenService<{
    * or plugin command). In Claude's order: its skills, then its built-ins, then plugin
    * skills. What Claude last reported, kept while the thread is not running (also across
    * daemon restarts); empty when it never answered a handshake. WatchThread carries every change (the
-   * `commands` event). See docs/notes/slash-commands-1-daemon.md.
+   * `commands` event).
    *
    * @generated from rpc codefoundry.v1.ThreadService.SlashCommands
    */
@@ -4317,8 +4303,8 @@ export const ThreadService: GenService<{
   /**
    * ShowTheme puts a theme card in a thread's conversation: a `theme` item at the thread's
    * current position, as ShowHtml places a page. code-foundry theme save adds one when it
-   * runs from the thread (docs/notes/theme-model-flow.md). The theme must be a valid theme
-   * file (InvalidArgument otherwise); nothing is written to the themes directory.
+   * runs from the thread. The theme must be a valid theme file (InvalidArgument
+   * otherwise); nothing is written to the themes directory.
    *
    * @generated from rpc codefoundry.v1.ThreadService.ShowTheme
    */

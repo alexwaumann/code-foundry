@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-// Linked pull requests (docs/notes/linked-prs.md).
+// Linked pull requests.
 //
 // Claude Code writes a "pr-link" record to the session's transcript whenever it sees a
 // pull request for the thread's repository (one it created, one a subagent created in

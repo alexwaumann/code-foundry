@@ -24,7 +24,7 @@ const (
 
 // projectsCommand is view.projects: the Projects page (the index, or the page the window
 // showed last there), or one project's or workspace's page with --project or --workspace
-// (the thread header's crumb opens its place this way; docs/notes/thread-crumb-links.md).
+// (the thread header's crumb opens its place this way).
 func (d ViewDeps) projectsCommand() Command {
 	return Command{
 		Name:  "view.projects",
@@ -33,7 +33,7 @@ func (d ViewDeps) projectsCommand() Command {
 		Description: "Show the Projects page, its tab in the current space: each project's worktrees and each workspace's members, with their git state and actions; " +
 			"--project or --workspace opens that one's page.",
 		Category: "View",
-		// No default chord since the shell: cmd+shift+j is terminal.cycle (docs/notes/shell-model.md, "Keys").
+		// No default chord since the shell: cmd+shift+j is terminal.cycle.
 		Args: []ArgSpec{
 			pageFocusArg,
 			// No Context: without one, the palette and a pane's + show the index.
@@ -59,7 +59,7 @@ func (d ViewDeps) projectsCommand() Command {
 				return d.showPageTab(ctx, uctx, a, tabProjs, map[string]string{ViewProjectsWorkspaceParam: w.GetId()})
 			}
 			// The index: an open tab on a project's page goes back to it. The window did so on
-			// this verb's ShowView until the tab became its whole effect (shell-22-retire-verbs.md).
+			// this verb's ShowView until the tab became its whole effect.
 			return d.showPageTab(ctx, uctx, a, tabProjs, map[string]string{})
 		},
 	}

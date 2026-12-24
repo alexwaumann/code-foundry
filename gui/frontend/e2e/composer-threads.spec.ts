@@ -1,11 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
 import { composeProject, invocations, mockPost, openApp, resetMock, row } from "./fixtures";
 
-// Thread tags under "@" (docs/notes/composer-thread-pr-tags.md): a "Threads" group above
-// "Files" lists up to three active threads by name (not archived, not snoozed, never the
-// thread being written in), from the thread list the GUI already holds. The mock's
-// threads: s-3 "Fix resize race" (code-foundry, idle), s-7 "Spike a canvas sidebar"
-// (archived), s-8 "Refactor the gh poller" (snoozed).
+// Thread tags under "@": a "Threads" group above "Files" lists up to three active
+// threads by name (not archived, not snoozed, never the thread being written in), from
+// the thread list the GUI already holds. The mock's threads: s-3 "Fix resize race"
+// (code-foundry, idle), s-7 "Spike a canvas sidebar" (archived), s-8 "Refactor the gh
+// poller" (snoozed).
 
 async function setFiles(project: string, files: readonly string[]): Promise<void> {
   await mockPost(`files?project=${project}&${files.map((f) => `path=${encodeURIComponent(f)}`).join("&")}`);

@@ -9,10 +9,10 @@ import (
 	"time"
 )
 
-// The picker of recent dictations (docs/notes/dictation-recent.md): a panel above the app in
-// front, which stays in front, so the paste goes back to where the user was. The host has the
-// words and sends them to this one page by running a function of it: an event would reach every
-// window, and Wails logs what a bound method returns.
+// The picker of recent dictations: a panel above the app in front, which stays in front, so the
+// paste goes back to where the user was. The host has the words and sends them to this one page
+// by running a function of it: an event would reach every window, and Wails logs what a bound
+// method returns.
 
 const (
 	// pickerName is the window's name, which PickerService knows its page by.

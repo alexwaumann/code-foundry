@@ -9,7 +9,7 @@ import (
 // What Whisper is told before a phrase: the project's names, the user's terms, then the end of the
 // phrase before. The order is by weight, because the nearer a word stands to the audio the more it
 // counts, and because Whisper drops the front of a prompt over its 224 tokens. The numbers here
-// were measured (docs/notes/dictation-vocabulary.md).
+// were measured.
 
 const (
 	// PromptTail is how much of the previous phrase primes the next one.

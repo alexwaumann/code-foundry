@@ -7,9 +7,8 @@ import (
 	"time"
 )
 
-// The removed wake (docs/notes/removed-thread-signal.md). Removing a thread deletes the
-// subscriptions to it; before they go, each subscriber is told once, whatever it
-// subscribed to, that the thread was removed:
+// The removed wake. Removing a thread deletes the subscriptions to it; before they go,
+// each subscriber is told once, whatever it subscribed to, that the thread was removed:
 //
 //	[code-foundry wake] Thread "Write retry backoff tests" (s-…) was removed.
 //	```json

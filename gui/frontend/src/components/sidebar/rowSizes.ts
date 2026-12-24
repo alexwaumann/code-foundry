@@ -1,12 +1,12 @@
 import type { Row, Section } from "@/lib/tree";
 
 /**
- * The thread list's row sizes in layout px (docs/notes/sidebar-row-emphasis.md).
+ * The thread list's row sizes in layout px.
  *
- * A thread row, title first (docs/notes/sidebar-title-first.md): three lines with no gap
- * between them, the text-body name and status (22px), a text-caption-sm project line (16px)
- * and a text-caption-sm branch line (16px), with 3px above and below. Every live thread row
- * of a project with git has it; one without a project or without git is TWO_LINE_ROW.
+ * A thread row, title first: three lines with no gap between them, the text-body name and
+ * status (22px), a text-caption-sm project line (16px) and a text-caption-sm branch line
+ * (16px), with 3px above and below. Every live thread row of a project with git has it; one
+ * without a project or without git is TWO_LINE_ROW.
  */
 export const THREE_LINE_ROW = 60;
 
@@ -15,7 +15,7 @@ export const TWO_LINE_ROW = 44;
 
 /**
  * A snoozed or archived row: one text-body line (22px) with 1px above and below, so with
- * QUIET_ROW_GAP two names sit 4px apart (docs/notes/quiet-rows-tighter.md).
+ * QUIET_ROW_GAP two names sit 4px apart.
  */
 export const ONE_LINE_ROW = 24;
 

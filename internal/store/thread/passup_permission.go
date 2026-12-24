@@ -2,17 +2,17 @@ package thread
 
 import "strings"
 
-// A worker's permission prompt passed up to the user (docs/notes/pass-up-permission.md).
-// The lead answers its workers' prompts; when its answer is refused, or the call is not
-// its to make, it passes the prompt up (thread pass-up), and the app passes it up itself
-// when the lead ended a turn it was told of it in without answering (passup_backstop.go).
-// Up, it is a permission item on the lead with Request.PassedUp set: the same tool, input
-// and permission suggestions as the worker's own, so the docked card, Needs you and the
-// bell show it as they show the worker's, with the same choices. The user's choice is
-// Respond on the worker with the same Decision (allow, allow for the session, deny with a
-// reason), and the lead gets a wake saying what the user chose. Whoever answers first wins:
-// the worker's prompt answered anywhere withdraws the item (requestSettled), and the item
-// answered claims the pass-up before it answers the worker.
+// A worker's permission prompt passed up to the user. The lead answers its workers'
+// prompts; when its answer is refused, or the call is not its to make, it passes the prompt
+// up (thread pass-up), and the app passes it up itself when the lead ended a turn it was
+// told of it in without answering (passup_backstop.go). Up, it is a permission item on the
+// lead with Request.PassedUp set: the same tool, input and permission suggestions as the
+// worker's own, so the docked card, Needs you and the bell show it as they show the
+// worker's, with the same choices. The user's choice is Respond on the worker with the same
+// Decision (allow, allow for the session, deny with a reason), and the lead gets a wake
+// saying what the user chose. Whoever answers first wins: the worker's prompt answered
+// anywhere withdraws the item (requestSettled), and the item answered claims the pass-up
+// before it answers the worker.
 
 // passedUpPermission is the lead's copy of a worker's permission request src, under the
 // lead's request id reqID. The tool call and a subagent's id stay behind: they name items

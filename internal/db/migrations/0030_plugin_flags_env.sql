@@ -1,5 +1,5 @@
--- Plugin flags on threads and plugins' session environment contributions
--- (docs/notes/plugins-3-events-flags-env.md).
+-- Plugin flags on threads and plugins' session environment
+-- contributions.
 --
 -- thread_flags (internal/store/thread/flags.go): at most one flag per (thread, plugin),
 -- an overlay on the thread's status. source is the plugin's name, source_name its display

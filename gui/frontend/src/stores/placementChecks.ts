@@ -2,9 +2,9 @@
  * The daemon's placement check (ThreadService.CheckPlacement) for
  * branches the composer's Work in picker and the card's Run in menu show: a branch whose
  * worktree moved (or whose main checkout holds it) is greyed with the refusal the Create
- * would give, so the user learns before sending (docs/notes/thread-project-set.md). Only
- * the candidates lib/placementCandidates finds are asked; each answer is cached per set,
- * branch and signature, so it is asked again when the worktree that made it one changes.
+ * would give, so the user learns before sending. Only the candidates
+ * lib/placementCandidates finds are asked; each answer is cached per set, branch and
+ * signature, so it is asked again when the worktree that made it one changes.
  */
 import { useEffect, useMemo } from "react";
 import { useShallow } from "zustand/react/shallow";

@@ -51,7 +51,7 @@ function measureTopBar(): TopBarBoxes {
 
 const within = (b: ClientBox, p: { x: number; y: number }) => p.x >= b.left && p.x < b.right && p.y >= b.top && p.y < b.bottom;
 
-/** The sidebar's Archived and Snoozed headers as drawn (viewport px): drop targets for a row's drag (docs/notes/sidebar-bulk-select.md). */
+/** The sidebar's Archived and Snoozed headers as drawn (viewport px): drop targets for a row's drag. */
 function measureHeaders(): { section: HeaderSection; box: ClientBox }[] {
   return Array.from(document.querySelectorAll<HTMLElement>("[data-drop-section]")).flatMap((el) => {
     const section = el.dataset.dropSection;
@@ -165,8 +165,7 @@ function snapshot(grid: HTMLElement | null, spaceId: string, row = false): Snaps
 
 /**
  * Whether a pane dropped on a space tab fits that space (pane.move --space puts it right of the
- * space's focused pane; docs/notes/shell-model.md, "Room for panes"). A tab or a thread goes into
- * a pane there, so only a pane is checked.
+ * space's focused pane). A tab or a thread goes into a pane there, so only a pane is checked.
  */
 function fitsInSpace(source: DragSource, space: string, s: Snapshot): boolean {
   if (source.kind !== "pane") return true;
@@ -290,16 +289,13 @@ function GhostTitle({ tab }: { tab: TabEntry }) {
 }
 
 /**
- * The pane grid's drag layer (docs/notes/shell-model.md, "Structure"): any tab drags (active or
- * not) to a place in a strip, onto a pane, onto a pane's edge, or onto the grid's outer edge; a
- * whole pane drags by its strip's free space to the same places. Hit-testing is
- * shell/drag/targets.ts on the drawn frame; the drop is one `tab.move` or `pane.move`
- * (shell/drag/drop.ts); a thread row from the sidebar, of any section, opens where it lands
- * (shell/drag/threadDrop.ts, shell/drag/threadSource.ts), so the context wraps the sidebar too
+ * The pane grid's drag layer: any tab drags (active or not) to a place in a strip, onto a pane, onto a pane's edge, or onto the
+ * grid's outer edge; a whole pane drags by its strip's free space to the same places. Hit-testing is shell/drag/targets.ts on the
+ * drawn frame; the drop is one `tab.move` or `pane.move` (shell/drag/drop.ts); a thread row from the sidebar, of any section,
+ * opens where it lands (shell/drag/threadDrop.ts, shell/drag/threadSource.ts), so the context wraps the sidebar too
  * (ShellDndRoot); shell/drag/dropPlan.ts says what a drop runs. While a drag is on, a transparent shield over the window takes the
- * pointer, so a terminal or an iframe under it never swallows the moves. Escape cancels
- * (dnd-kit's pointer sensor). It wraps the sidebar and the shell (App.tsx) and finds the grid inside itself.
- * See docs/notes/shell-14-drag.md.
+ * pointer, so a terminal or an iframe under it never swallows the moves. Escape cancels (dnd-kit's pointer sensor). It wraps the
+ * sidebar and the shell (App.tsx) and finds the grid inside itself.
  */
 export function ShellDnd({ children }: { children: ReactNode }) {
   const spaceId = useCurrentSpaceId();
@@ -399,7 +395,7 @@ export function ShellDnd({ children }: { children: ReactNode }) {
     clearSpaceDropCue();
     const raw = sourceOf(active.data.current);
     // A selected row while two or more are selected drags the whole selection; any other row
-    // drags alone and drops the selection (docs/notes/sidebar-bulk-select.md).
+    // drags alone and drops the selection.
     let group: readonly string[] = [];
     if (raw?.kind === "thread") {
       const lift = rowDragGroup(raw.thread, useSidebarSelectionStore.getState().ids, selectedSidebarThreads());

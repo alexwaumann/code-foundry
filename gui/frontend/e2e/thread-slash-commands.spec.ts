@@ -3,11 +3,11 @@ import { mockPost, openApp, resetMock, row, threadCalls } from "./fixtures";
 
 /**
  * A running thread's "/" card offers the slash commands its process reported
- * (docs/notes/slash-commands-2-gui.md) over the mock's scripted thread: the project's and
- * the user's skills as before, a plugin's under "Skills", Claude Code's own under "Claude
- * Code" (plain text when inserted); aliases match. A message starting with a command the
- * app replaces is refused with the daemon's text under the composer, the text kept.
- * Matching and aliases: src/lib/completion.test.ts.
+ * over the mock's scripted thread: the project's and the user's skills as before, a
+ * plugin's under "Skills", Claude Code's own under "Claude Code" (plain text when
+ * inserted); aliases match. A message starting with a command the app replaces is refused
+ * with the daemon's text under the composer, the text kept. Matching and aliases:
+ * src/lib/completion.test.ts.
  */
 
 test.beforeEach(async () => {

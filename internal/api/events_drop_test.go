@@ -10,7 +10,7 @@ import (
 
 // After the hub's own subscription drops events, the stream must end on the store's
 // state: the events still buffered behind the drop predate the resync snapshot and must
-// not be applied on top of it (fuzz 2026-10-21: clients ended on n257 of n400).
+// not be applied on top of it (clients ended on n257 of n400).
 func TestEventsDropDoesNotReplayStaleEvents(t *testing.T) {
 	f := newEventsFixture(t)
 	ctx := t.Context()

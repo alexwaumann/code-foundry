@@ -59,17 +59,17 @@ function GoToThread({ threadId, anchor, requestId }: { threadId: string; anchor:
 
 /**
  * The card's body: the ask by kind, the thread, the context, the actions. `requestId` is a Needs
- * you line's request (docs/notes/needs-you-line-items.md): the card shows that one, not the oldest.
+ * you line's request: the card shows that one, not the oldest.
  */
 export function NeedsCardBody({ threadId, anchor, read = true, requestId = null }: { threadId: string; anchor: string; read?: boolean; requestId?: string | null }) {
   const ask = useAskView(threadId, read, requestId);
-  // A worker's request passed up: its paths are the worker's (docs/notes/pass-up-permission.md).
+  // A worker's request passed up: its paths are the worker's.
   const pathsOf = ask.pending?.fromThreadId || threadId;
   const cwd = useThreadsStore((s) => s.byId[pathsOf]?.worktreePath ?? "");
   const line = useThreadsStore(useShallow((s) => statusLine(s.byId[threadId])));
   const { pending, request } = ask;
   const question = pending?.question ?? false;
-  // A worker's question its lead (this thread) passed up: titled with the worker's name (docs/notes/pass-up-question.md).
+  // A worker's question its lead (this thread) passed up: titled with the worker's name.
   const from = pending?.fromThreadId ?? "";
   const fromName = useThreadsStore((s) => (from ? s.byId[from]?.name : undefined));
   // A line's card is one of the lines on screen: no "+N more" there.
@@ -237,10 +237,9 @@ interface NeedsHoverCardProps {
 }
 
 /**
- * Marks a Needs you line and its own card (docs/notes/needs-you-line-items.md). A card whose anchor
- * holds lines stays shut while the pointer is on one of them or in a line's card: the line's card
- * shows instead. React's pointer events reach the row through the line card's portal, so the row
- * sees the pointer there too.
+ * Marks a Needs you line and its own card. A card whose anchor holds lines stays shut while the
+ * pointer is on one of them or in a line's card: the line's card shows instead. React's pointer
+ * events reach the row through the line card's portal, so the row sees the pointer there too.
  */
 export const NEEDS_LINE_ZONE = "data-needs-line-zone";
 

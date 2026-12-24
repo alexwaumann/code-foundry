@@ -4,11 +4,10 @@ import { openThread } from "./shell";
 import { activeOfKind, paneWith, stripTabs } from "./shell-surfaces";
 
 /**
- * The File and Diff tabs (docs/notes/file-viewer-3-tabs.md) against the mock
- * daemon's files (mock/files.ts), for what only a browser shows: @pierre/diffs drawing a
- * diff and marking a line (scrolled into view), the HTML sandbox's interactive page,
- * images decoding, pdf.js drawing a PDF's pages. Their headers, states and choices are
- * src/components/files/*.test.tsx's.
+ * The File and Diff tabs against the mock daemon's files (mock/files.ts), for what only
+ * a browser shows: @pierre/diffs drawing a diff and marking a line (scrolled into view),
+ * the HTML sandbox's interactive page, images decoding, pdf.js drawing a PDF's pages.
+ * Their headers, states and choices are src/components/files/*.test.tsx's.
  */
 
 /** The pane of the thread's linked tabs, beside its own. */
@@ -85,7 +84,7 @@ test("a TypeScript file at a line scrolls to it; the HTML sandbox runs its page;
 
   await openFile(page, "docs/preview.html");
   await expect(file(page)).toHaveAttribute("data-mode", "rendered");
-  // Served by the daemon at a granted URL (with the frame's nonce: docs/notes/bridge-fix-frames.md).
+  // Served by the daemon at a granted URL (with the frame's nonce).
   await expect(file(page).getByTestId("file-html-frame")).toHaveAttribute("src", /^http:\/\/[0-9a-f]{32}\.localhost:\d+\/docs\/preview\.html\?cf-nonce=[0-9a-f]{32}$/);
   // The page is interactive: its script ran, a relative image loaded, a button's handler fires,
   // and an in-page anchor stays in the page (a srcdoc frame navigated into the app's blank shell).
@@ -108,8 +107,8 @@ test("a TypeScript file at a line scrolls to it; the HTML sandbox runs its page;
   await expect(file(page).getByTestId("file-image").locator("img")).toHaveJSProperty("naturalWidth", 2);
 });
 
-// What only WebKit's opaque frame shows (docs/notes/page-frame-states.md): the page's own empty
-// hash, though the frame carries its nonce, and storage that works in memory, said on the strip.
+// What only WebKit's opaque frame shows: the page's own empty hash, though the frame carries its
+// nonce, and storage that works in memory, said on the strip.
 test("an HTML page in a File tab sees its own hash and keeps storage in memory, told on its strip", async ({ page }) => {
   await openApp(page);
   await worktreeTab(page, "s-1");

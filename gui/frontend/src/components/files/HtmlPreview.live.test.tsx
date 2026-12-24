@@ -14,9 +14,9 @@ import { HtmlPreview } from "./HtmlPreview";
 
 /*
  * A File tab follows what the daemon says of its page now, not what it said when the tab
- * opened (docs/notes/page-access-live.md): the page source (a decision made in another window
- * or the CLI, an owner removed), a Refresh and an edit read the grant again, and the frame and
- * footer follow it. The host's side (a refused call, onStale): stores/bridgeHost.test.ts.
+ * opened: the page source (a decision made in another window or the CLI, an owner removed), a
+ * Refresh and an edit read the grant again, and the frame and footer follow it. The host's
+ * side (a refused call, onStale): stores/bridgeHost.test.ts.
  */
 
 const previewFile = vi.fn();
@@ -88,7 +88,7 @@ describe("HtmlPreview follows the daemon's word about its page", () => {
     const ui = <HtmlPreview path={REAL} text="x" name="board.html" />;
     const { rerender } = render(ui);
     await screen.findByTestId("file-html-frame");
-    // The frame's effects (its message listener) may still be pending: a rerender runs them first (pages-tab-polish.md).
+    // The frame's effects (its message listener) may still be pending: a rerender runs them first.
     rerender(ui);
     const posts = hello();
     await waitFor(() => {

@@ -3,9 +3,8 @@ import { pickNextThread } from "./nextThread";
 import type { ShellListOptions, ShellListThread } from "./shellSections";
 
 /**
- * Which thread the window shows after the last thread open in a space closes
- * (docs/notes/next-thread-after-close.md). Threads come in creation order, oldest first; "A" is
- * the closing space.
+ * Which thread the window shows after the last thread open in a space closes. Threads come in
+ * creation order, oldest first; "A" is the closing space.
  */
 
 const t = (id: string, o: Partial<ShellListThread> = {}): ShellListThread => ({

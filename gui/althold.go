@@ -141,7 +141,9 @@ const (
 
 // altHold decides whether the hold key was held, as a dictation, or double-tapped, for one
 // that goes on with nothing held. The rules start from Hex's (src/suppression/hotkey.rs);
-// docs/notes/dictation-hold-key.md says where they differ and why.
+// what differs is on purpose: after one second no key cancels, Return included; Escape
+// discards a hands-free dictation, since otherwise the only way out of a mistake is to
+// paste it; and the pause and the second tap of a double tap have 300 ms each.
 //
 //   - A clean press starts the hold at once, so the session opens on the press. With other
 //     modifiers already down it was a chord, and nothing starts.

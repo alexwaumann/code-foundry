@@ -21,18 +21,16 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk/unstable/hostkit"
 )
 
-// The session environment hook (session/setEnvironment;
-// docs/notes/plugins-3-events-flags-env.md, design ARCHITECTURE.md §C.7): a plugin
-// pushes what new Claude threads get, environment variables, PATH entries and --add-dir
-// directories, for every thread or only those a scope lists, whenever it changes. The store
-// validates it, keeps it in memory and in SQLite (the last push per plugin, so a daemon
-// restart spawns with it before the plugin pushes again, for a plugin whose manifest
-// declares sessionEnv), and the thread store reads it
-// at every spawn through SessionEnvironment (the daemon's spawn extras): a map lookup,
-// except that a spawn may wait up to EnvWait for a plugin still starting. Plugins apply
-// in name order; a key an earlier plugin sets is dropped with an issue. Disabling or
-// removing the plugin drops its contribution; running threads keep what they spawned
-// with. Values are never logged, only keys.
+// The session environment hook (session/setEnvironment): a plugin pushes what new Claude
+// threads get, environment variables, PATH entries and --add-dir directories, for every
+// thread or only those a scope lists, whenever it changes. The store validates it, keeps it
+// in memory and in SQLite (the last push per plugin, so a daemon restart spawns with it
+// before the plugin pushes again, for a plugin whose manifest declares sessionEnv), and the
+// thread store reads it at every spawn through SessionEnvironment (the daemon's spawn
+// extras): a map lookup, except that a spawn may wait up to EnvWait for a plugin still
+// starting. Plugins apply in name order; a key an earlier plugin sets is dropped with an
+// issue. Disabling or removing the plugin drops its contribution; running threads keep what
+// they spawned with. Values are never logged, only keys.
 
 // Limits of a contribution.
 const (
@@ -129,7 +127,7 @@ type SpawnScope struct {
 // Contribution is what a spawn gets from every plugin: "KEY=VALUE" entries, PATH
 // entries and --add-dir directories, in plugin name order. Sources are the same by
 // plugin (the thread store fingerprints them to tell a running thread its environment
-// changed; docs/notes/plugins-env-restart.md).
+// changed).
 type Contribution struct {
 	Env, PathPrepend, AddDirs []string
 	Sources                   []ContributionSource

@@ -11,10 +11,10 @@ import (
 	"time"
 )
 
-// Wake subscriptions to pull requests (docs/notes/gh-events-3-pr-wake.md). The target
-// is "owner/name#123" (lower-case slug; ParsePullRequestTarget also takes a pull
-// request URL). The thread store does not know the GitHub store: the daemon asks GitHub
-// for it at subscribe time (Options.LookupPullRequest), tells it every change a poll saw
+// Wake subscriptions to pull requests. The target is "owner/name#123" (lower-case slug;
+// ParsePullRequestTarget also takes a pull request URL). The thread store does not know
+// the GitHub store: the daemon asks GitHub for it at subscribe time
+// (Options.LookupPullRequest), tells it every change a poll saw
 // (Manager.PullRequestChanged, from the GitHub store's PullRequestChanged), and keeps the
 // watched pull requests in the poll (Options.WatchPullRequests). A poll coalesces a pull
 // request's changes into one event, so a subscription fires at most once per poll, with
@@ -160,7 +160,9 @@ func ParsePullRequestTarget(s string) (string, error) {
 	return strings.ToLower(slug) + "#" + strconv.Itoa(n), nil
 }
 
-// checksMeet reports whether a rollup meets a checks condition.
+// checksMeet reports whether a rollup meets a checks condition. A rollup can look done
+// before every job has registered: when one job is posted and passes seconds before the
+// others, a poll in between sees 1 of 1 passed, which nothing tells from a finished run.
 func checksMeet(c Condition, r PRChecks) bool {
 	switch c {
 	case CondChecksDone:

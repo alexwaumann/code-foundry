@@ -112,7 +112,7 @@ type Field struct {
 	Row string
 	// UserOnly marks a setting that controls what runs, where code comes from or how
 	// the resident consults the user. Only the user may change it: settings.set and settings.reset
-	// refuse a page, a plugin and a thread's CLI (docs/notes/settings-user-only.md).
+	// refuse a page, a plugin and a thread's CLI.
 	UserOnly bool
 	// Secret marks a password, a token or a key. What a page or a plugin can read says only
 	// whether it is set (internal/pageop), and so has to a new place that shows settings.
@@ -468,7 +468,7 @@ var staticFields = slices.Concat([]Field{
 	// General › Snooze.
 	{
 		// thread.snooze.default's preset (cmd+shift+s), passed as its to arg's default
-		// (daemon registryOverrides); the GUI's snooze menus mark it (docs/notes/put-away-chords.md).
+		// (daemon registryOverrides); the GUI's snooze menus mark it.
 		Key: KeyDefaultSnooze, Group: GroupThreads, Page: PageGeneral, Section: "snooze", Type: Enum, Title: "Default snooze",
 		Description: "Where Snooze to Default (⇧⌘S) puts the thread you're looking at. The snooze menus mark it.",
 		Enum:        command.SnoozeDefaults,
@@ -477,8 +477,8 @@ var staticFields = slices.Concat([]Field{
 		bind:        func(s *Settings) any { return &s.Threads.DefaultSnooze },
 	},
 	{
-		// Auto-tidy's first step (internal/daemon/auto_tidy.go, docs/notes/auto-tidy.md): the
-		// clock is the thread's last activity, which a look at it does not move.
+		// Auto-tidy's first step (internal/daemon/auto_tidy.go): the clock is the thread's
+		// last activity, which a look at it does not move.
 		Key: KeyAutoSaveAfter, Group: GroupThreads, Page: PageGeneral, Section: "snooze", Type: Enum, Title: "Save idle threads for later",
 		Description: "A thread with no activity for this long (no message to or from Claude) moves to Snoozed with no alarm. Pinned threads, and threads that are working or waiting on you, stay.",
 		Enum:        AutoSaveAfterValues, EnumLabels: []string{"Off", "After 1 day", "After 3 days", "After 1 week", "After 2 weeks", "After 1 month"},
@@ -496,8 +496,8 @@ var staticFields = slices.Concat([]Field{
 	},
 	// General › Events in “Until event”.
 	{
-		// The GUI's Until event submenu (docs/notes/snooze-until-event.md): the pull request
-		// events and plugin wake sources it offers; the GUI draws the section as checkboxes.
+		// The GUI's Until event submenu: the pull request events and plugin wake sources it
+		// offers; the GUI draws the section as checkboxes.
 		Key: KeySnoozeEvents, Group: GroupThreads, Page: PageGeneral, Section: "until-event", Type: List, Title: "Events in “Until event”",
 		Description: "The events a snooze menu's Until event offers: pull request events (" + strings.Join(SnoozePullRequestEvents, ", ") +
 			") and plugin wake sources as plugin:<plugin>/<source>.",
@@ -843,8 +843,7 @@ var staticFields = slices.Concat([]Field{
 		checkList: checkRegistries, file: listText{spaces: true, joiner: ", ", none: true},
 		bind: func(s *Settings) any { return &s.Plugins.Registries },
 	},
-	// Ember (docs/notes/ember-2-store.md): read by the Ember store (internal/store/ember),
-	// live.
+	// Ember: read by the Ember store (internal/store/ember), live.
 	{
 		Key: KeyEmberEnabled, Group: GroupEmber, Page: PageEmber, Section: "experiment", Type: Bool, Title: "Enable Ember",
 		Description: "Experimental. Pins Ember above your threads. " +

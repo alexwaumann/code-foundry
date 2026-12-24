@@ -11,9 +11,9 @@ import (
 )
 
 // closeCommand is pr.close (closed true: confirmed, naming the pull request) or
-// pr.reopen (GhService.SetPullRequestClosed, docs/notes/pr-close-reopen.md). The daemon
-// refuses closing what is not open, reopening what is open or merged, and a viewer
-// GitHub does not let do it; these only shape the request.
+// pr.reopen (GhService.SetPullRequestClosed). The daemon refuses closing what is not
+// open, reopening what is open or merged, and a viewer GitHub does not let do it; these
+// only shape the request.
 func closeCommand(b GhBackend, slug, number ArgSpec, closed bool) Command {
 	c := Command{
 		Name:        "pr.reopen",

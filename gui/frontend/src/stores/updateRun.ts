@@ -1,9 +1,9 @@
 /**
- * "Update all" on Settings → Skills and Settings → Plugins (docs/notes/skills-page-redesign.md):
- * the page's own per-item update commands, one at a time. A row's busy state and failure are
- * its store's; this keeps what only the run knows: how far it is ("Updating 2 of 3…") and
- * which rows it finished, which stay where they are reading "Updated to X" until the page is
- * next opened (a re-read would otherwise take them from under the pointer mid-run).
+ * "Update all" on Settings → Skills and Settings → Plugins: the page's own per-item update
+ * commands, one at a time. A row's busy state and failure are its store's; this keeps what only
+ * the run knows: how far it is ("Updating 2 of 3…") and which rows it finished, which stay where
+ * they are reading "Updated to X" until the page is next opened (a re-read would otherwise take
+ * them from under the pointer mid-run).
  */
 import { create } from "zustand";
 

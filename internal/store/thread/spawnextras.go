@@ -7,10 +7,10 @@ import (
 )
 
 // Spawn extras are what others contribute to every claude spawn (create, a start on
-// send, fork, the effort restart): plugins' session environment (session/setEnvironment,
-// docs/notes/plugins-3-events-flags-env.md). They join claudeCommand's one path beside
-// the daemon's own skills --add-dir, never a parallel one. Naming (ClaudeNamer,
-// --safe-mode) and shells never get them.
+// send, fork, the effort restart): plugins' session environment
+// (session/setEnvironment). They join claudeCommand's one path beside the daemon's own
+// skills --add-dir, never a parallel one. Naming (ClaudeNamer, --safe-mode) and shells
+// never get them.
 
 // SpawnInfo says which thread is spawning, for the extras' scope.
 type SpawnInfo struct {

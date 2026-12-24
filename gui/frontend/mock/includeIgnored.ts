@@ -1,11 +1,11 @@
 /**
  * Include patterns for file search, as internal/fsx/include.go, internal/fsx/suggest.go and
- * internal/store/project/include.go (docs/notes/file-search-1-includes.md): the
- * files.include_ignored setting, each project's own list (ProjectService.SetIncludeIgnored
- * and the project.files.include command), the ignored files they add to SearchFiles (marked
- * `ignored`), and FilesystemService.SuggestIncludeIgnored. The rules are the daemon's in
- * small (tested in Go); the mock has no disk, so every git project has the same ignored
- * entries (IGNORED) unless a test sets its own with setMockIgnored.
+ * internal/store/project/include.go: the files.include_ignored setting, each project's own
+ * list (ProjectService.SetIncludeIgnored and the project.files.include command), the
+ * ignored files they add to SearchFiles (marked `ignored`), and
+ * FilesystemService.SuggestIncludeIgnored. The rules are the daemon's in small (tested in
+ * Go); the mock has no disk, so every git project has the same ignored entries (IGNORED)
+ * unless a test sets its own with setMockIgnored.
  */
 import { Code, ConnectError } from "@connectrpc/connect";
 import { goQuote } from "./invoke";

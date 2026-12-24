@@ -6,10 +6,9 @@ import { toPageAccessView, type PageAccessView } from "./page";
 import { PDF_MIME_TYPE } from "./threads";
 
 /**
- * FilesystemService.ReadFile as the File tab shows it (docs/notes/file-viewer-3-tabs.md).
- * Text is decoded as UTF-8 (invalid bytes become U+FFFD) when the daemon calls the file
- * text; an image or a PDF keeps its bytes (an object URL, pdf.js); any other binary keeps
- * neither.
+ * FilesystemService.ReadFile as the File tab shows it. Text is decoded as UTF-8 (invalid
+ * bytes become U+FFFD) when the daemon calls the file text; an image or a PDF keeps its
+ * bytes (an object URL, pdf.js); any other binary keeps neither.
  */
 export interface FileReadView {
   /** Absolute, cleaned path as asked for (before following symlinks). */
@@ -250,9 +249,9 @@ export interface FilePreview {
   /** The page may load only itself: its directory is home or otherwise too broad to hand it. */
   singleFile: boolean;
   /**
-   * Who owns the page and whether it may use the bridge (PreviewFileResponse.page,
-   * docs/notes/page-ownership-daemon.md); null from a daemon older than page ownership,
-   * whose frame keeps `pageThread` and the thread's log.
+   * Who owns the page and whether it may use the bridge (PreviewFileResponse.page);
+   * null from a daemon older than page ownership, whose frame keeps `pageThread` and
+   * the thread's log.
    */
   page: PageAccessView | null;
 }
@@ -261,9 +260,9 @@ export interface FilePreview {
  * Grants the HTML preview a URL for `path` (as for readFile) and joins it to the daemon's
  * base URL. It asks for the URL on the grant's own origin (`grantHost`): this app's App
  * Transport Security allows `*.localhost` (gui/build/darwin/Info.*.plist), and a daemon from
- * before grant hosts ignores the field and answers on the preview route, which loads as well
- * (docs/notes/page-preview-serving.md). A missing file is NotFound; a directory, a path outside home or a file in a
- * protected folder (Code Foundry's own data, ~/.ssh, ~/Library) is InvalidArgument. A daemon older than the RPC fails with OutdatedDaemonError.
+ * before grant hosts ignores the field and answers on the preview route, which loads as well. A missing file is NotFound; a directory, a path
+ * outside home or a file in a protected folder (Code Foundry's own data, ~/.ssh, ~/Library) is InvalidArgument. A daemon older than the RPC
+ * fails with OutdatedDaemonError.
  */
 export async function previewFile(baseDir: string, path: string, conn: DaemonConnection = daemon, signal?: AbortSignal): Promise<FilePreview> {
   const c = await conn.client(FilesystemService);

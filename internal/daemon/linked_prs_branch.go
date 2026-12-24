@@ -15,14 +15,13 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 )
 
-// Branch links (docs/notes/linked-prs-branch.md): a thread's linked pull requests
-// include every pull request whose head is a branch the thread works on, in its
-// project's GitHub repository, other than the project's default branch
-// (docs/notes/linked-prs-default-branch.md: work merges into it, so a pull request from
-// it is not the thread's work). The thread store knows none of the stores involved, so
-// the daemon resolves each thread's branches (the project store), matches
-// them against the GitHub store's cached lists (dashboards and branch lists; nothing is
-// polled or watched for this) and pushes the matches (LinkBranchPullRequests).
+// Branch links: a thread's linked pull requests include every pull request whose head
+// is a branch the thread works on, in its project's GitHub repository, other than the
+// project's default branch (work merges into it, so a pull request from it is not the
+// thread's work). The thread store knows none of the stores involved, so the daemon
+// resolves each thread's branches (the project store), matches them against the GitHub
+// store's cached lists (dashboards and branch lists; nothing is polled or watched for
+// this) and pushes the matches (LinkBranchPullRequests).
 
 // branchPRCache is the part of the GitHub store branch links read. *gh.Store
 // implements it.
@@ -70,15 +69,15 @@ func prsByHead(prs []gh.PullRequest) map[headKey][]gh.PullRequest {
 
 // threadBranches is the branches thread th works on, each in its project's GitHub
 // repository: what each of its checkouts has checked out (its HEAD, at the path the
-// thread records; docs/notes/thread-checkouts.md), and for a worktree-mode checkout or a
-// cwd that is gone the branch the thread was created for (it is made again on it). The
-// project's default branch is left out, and so is every branch of a project not read
-// from disk this run (project.Project.Cached: the snapshot is the last run's, and a
-// worktree may have switched branch, the slug or default branch changed, while the
-// daemon was down) or whose default branch is not known yet (registered this run and
-// not reconciled yet). The reconcile that settles either publishes a project event. A
-// project without a GitHub slug and a detached checkout contribute nothing; so does a
-// thread without a project.
+// thread records), and for a worktree-mode checkout or a cwd that is gone the branch the
+// thread was created for (it is made again on it). The project's default branch is left
+// out, and so is every branch of a project not read from disk this run
+// (project.Project.Cached: the snapshot is the last run's, and a worktree may have
+// switched branch, the slug or default branch changed, while the daemon was down) or
+// whose default branch is not known yet (registered this run and not reconciled yet).
+// The reconcile that settles either publishes a project event. A project without a
+// GitHub slug and a detached checkout contribute nothing; so does a thread without a
+// project.
 func threadBranches(th thread.Thread, projects *project.Snapshot) []headKey {
 	var out []headKey
 	// From the snapshot alone (every pass): an unlisted checkout is "not on a branch now".

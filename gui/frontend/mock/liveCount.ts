@@ -1,7 +1,7 @@
 /**
- * The sidebar row's live count (docs/notes/sidebar-live-count.md): the daemon's waiting
- * reason grammar and background subagent runs for the live-count scenario
- * (World.addLiveCount, POST /__mock/live-count).
+ * The sidebar row's live count: the daemon's waiting reason grammar and background
+ * subagent runs for the live-count scenario (World.addLiveCount, POST
+ * /__mock/live-count).
  */
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { ThreadAgentStatus } from "../src/gen/codefoundry/v1/thread_pb";

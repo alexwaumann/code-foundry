@@ -1,7 +1,7 @@
 /**
- * The mock daemon's media route and log fixtures (docs/notes/file-previews-2-daemon.md): the
- * daemon's GET /media/<grant>/<name> (internal/preview/media.go) answers Range requests as
- * http.ServeContent does, for one range; the tail read's large log is generated here.
+ * The mock daemon's media route and log fixtures: the daemon's GET /media/<grant>/<name>
+ * (internal/preview/media.go) answers Range requests as http.ServeContent does, for one
+ * range; the tail read's large log is generated here.
  */
 
 /** A byte range of a file, both ends inclusive. */

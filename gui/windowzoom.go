@@ -10,7 +10,7 @@ import (
 // appearance.zoom by the page once it has loaded and reached the daemon. The window
 // opens before that, so the host keeps the last percent in a file of its own
 // (paths.WindowZoom) and applies it before the window shows: no launch at 100% followed
-// by a jump (docs/notes/native-zoom.md).
+// by a jump.
 
 const (
 	// The percent SetZoom accepts: wider than the frontend's ladder (90 to 200,

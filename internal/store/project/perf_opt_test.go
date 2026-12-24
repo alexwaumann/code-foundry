@@ -64,7 +64,7 @@ func TestResolveBaseUnchangedSkipsStatusFanout(t *testing.T) {
 	}
 
 	// Once origin/main moves, every worktree's base comparison follows; none is active,
-	// so jobBaseCounts does it without a status (project-lazy-base-counts.md).
+	// so jobBaseCounts does it without a status.
 	writeFile(t, filepath.Join(f.other, "next.txt"), "n\n")
 	git(t, f.other, "add", ".")
 	git(t, f.other, "commit", "-q", "-m", "next")

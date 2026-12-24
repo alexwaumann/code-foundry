@@ -16,10 +16,10 @@ function useQueuedTip(): string {
 }
 
 /**
- * A message Claude has not read yet (docs/notes/orch-queued-placement.md), or never read
- * (`unsent`: its process ended first; docs/notes/steer-segments.md), as a small tag on a
- * wake note and a From row. A bubble says it in its caption instead (DeliveryWord). One
- * sent during a setup waits for Claude to start, through a failed setup and a restart too.
+ * A message Claude has not read yet, or never read (`unsent`: its process ended first), as
+ * a small tag on a wake note and a From row. A bubble says it in its caption instead
+ * (DeliveryWord). One sent during a setup waits for Claude to start, through a failed
+ * setup and a restart too.
  */
 export function QueuedTag({ unsent = false }: { unsent?: boolean }) {
   const tip = useQueuedTip();

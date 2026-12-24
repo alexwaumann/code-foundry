@@ -7,10 +7,9 @@ import { useWorkspaceTerminal } from "./workspaceHooks";
 import { WORKSPACE_DROPDOWN_PARTS } from "./WorkspaceMenuParts";
 
 /**
- * A workspace page's title block (docs/notes/project-page-1-title-block.md): the Layers icon
- * and its name, a meta line with how many projects and what it adds ("2 projects · CLAUDE.md ·
- * 3 skills"), and at the right only its ⋯ (menus.ts workspaceMenu, New thread first; the
- * index row's context menu).
+ * A workspace page's title block: the Layers icon and its name, a meta line with how many
+ * projects and what it adds ("2 projects · CLAUDE.md · 3 skills"), and at the right only its ⋯
+ * (menus.ts workspaceMenu, New thread first; the index row's context menu).
  */
 export function WorkspaceTitle({ workspaceId, members }: { workspaceId: string; members: number }) {
   const name = useWorkspacesStore((s) => s.byId[workspaceId]?.name ?? workspaceId);

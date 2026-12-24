@@ -3,11 +3,11 @@ import { describe, expect, it } from "vitest";
 import { FRONTEND, sonnerRefs } from "./scan";
 
 /**
- * Every toast goes through lib/notify (docs/notes/toast-levels.md), which is how every toast
- * has a level and a short title. So no file under src names the "sonner" module (an import,
- * a re-export, a dynamic or type import, a vi.mock) but lib/notify.ts and
- * components/ui/sonner.tsx (the Toaster, and the toast @cf/ui hands pages). Tests too: a test
- * mounts the Toaster from components/ui/sonner and mocks @/lib/notify. Strict: no allowlist.
+ * Every toast goes through lib/notify, which is how every toast has a level and a short
+ * title. So no file under src names the "sonner" module (an import, a re-export, a dynamic or
+ * type import, a vi.mock) but lib/notify.ts and components/ui/sonner.tsx (the Toaster, and
+ * the toast @cf/ui hands pages). Tests too: a test mounts the Toaster from
+ * components/ui/sonner and mocks @/lib/notify. Strict: no allowlist.
  */
 
 const ALLOWED = new Set(["src/lib/notify.ts", "src/components/ui/sonner.tsx"]);

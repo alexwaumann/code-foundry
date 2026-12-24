@@ -15,7 +15,7 @@ import (
 )
 
 // wireStep is one line of a probe capture (claudestream/testdata/*.wire.jsonl; Claude
-// Code 2.1.284, docs/notes/cancel-queued-messages.md): "out" to Claude, "in" from it.
+// Code 2.1.284): "out" to Claude, "in" from it.
 type wireStep struct {
 	Dir string          `json:"dir"`
 	Msg json.RawMessage `json:"msg"`

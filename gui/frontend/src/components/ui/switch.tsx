@@ -5,7 +5,7 @@ import { Switch as SwitchPrimitive } from "radix-ui"
 /**
  * shadcn's Switch (new-york). Checked and unchecked are styled from `aria-checked`, not
  * Radix's `data-state`: a `Tip` (tooltip) around the switch would set its own `data-state`
- * on the same element (docs/notes/theme-3-tooltips.md).
+ * on the same element.
  */
 function Switch({
   className,

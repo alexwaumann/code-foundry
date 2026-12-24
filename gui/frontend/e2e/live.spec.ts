@@ -1,6 +1,6 @@
 /**
  * Live e2e: threads end to end, the GUI against a real daemon running real Claude Code.
- * Opt-in; how to run it: docs/notes/live-e2e.md (helpers in e2e/live.ts).
+ * Opt-in; how to run it: docs/testing.md, "Live e2e" (helpers in e2e/live.ts).
  *
  * It starts two threads in the scratch project (LIVE_PROJECT, else the first registered)
  * and spends three short turns ("pong", "ping", "ping") on LIVE_MODEL (default Haiku 5.5),

@@ -16,9 +16,9 @@ vi.mock("./commands", async (orig) => ({ ...(await orig<typeof import("./command
 vi.mock("./threadFind", async (orig) => ({ ...(await orig<typeof import("./threadFind")>()), openThreadFind: vi.fn() }));
 
 /**
- * Which of the user's clicks open a thread as its space's preview tab (docs/notes/shell-model.md,
- * "Preview tabs"; docs/notes/child-preview-tabs.md): an archived or snoozed thread, or a child
- * whose creator exists, unless the click is in a thread that child created (its lead).
+ * Which of the user's clicks open a thread as its space's preview tab: an archived or snoozed
+ * thread, or a child whose creator exists, unless the click is in a thread that child created
+ * (its lead).
  */
 
 const t = (id: string, o: Partial<ThreadView> = {}) => ({ id, name: id, createdBy: "", archivedAtMs: null, snoozedUntilMs: null, savedAtMs: null, ...o }) as ThreadView;

@@ -1,7 +1,7 @@
 // Package ripgrep finds the ripgrep executable the daemon runs for text search and checks
 // that it works. A release ships it as code-foundry-rg beside the daemon (scripts/ripgrep.sh
 // fetches it, scripts/package.sh packages it); the name cannot collide with a user's own
-// rg. See docs/notes/file-search-3-ripgrep.md.
+// rg.
 //
 // Find, then Check before the first search:
 //

@@ -18,8 +18,9 @@ const (
 	Parakeet Recognizer = "parakeet" // hardly punctuates: marks are added
 )
 
-// Whisper is the one to say for Whisper, which the model was not trained on
-// (docs/notes/dictation-cleanup-model.md says how it was chosen).
+// Whisper is the one to say for Whisper, which the model was not trained on.
+// On 468 runs of Whisper's own output, parakeet put a full stop after every open phrase, apple
+// dropped more, and qwen3 changed the least prose.
 const Whisper = Qwen3
 
 func (r Recognizer) punctuates() bool { return r != Parakeet }

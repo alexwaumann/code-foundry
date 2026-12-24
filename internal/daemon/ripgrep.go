@@ -7,10 +7,9 @@ import (
 )
 
 // checkRipgrep finds and runs the ripgrep that text search will use
-// (docs/notes/file-search-3-ripgrep.md) and logs the outcome once at startup: there is
-// no helper-health surface to report to, and a search reports ripgrep.ErrMissing or
-// ErrBroken itself. It runs off the startup path. engine keeps the outcome, so the first
-// search does not look again.
+// and logs the outcome once at startup: there is no helper-health surface to report to,
+// and a search reports ripgrep.ErrMissing or ErrBroken itself. It runs off the startup
+// path. engine keeps the outcome, so the first search does not look again.
 func checkRipgrep(log *slog.Logger, engine *ripgrep.Engine) {
 	go func() {
 		bin, v, err := engine.Get()

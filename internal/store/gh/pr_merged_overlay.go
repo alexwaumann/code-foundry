@@ -8,10 +8,10 @@ import (
 	"time"
 )
 
-// Local mutations in the lists (docs/notes/perf-gh-mutation-patch-overlay.md). The
-// dashboards and project lists are GitHub search results, and GitHub's search index trails
-// a mutation by a minute or so: a poll right after a merge, a close or a review still finds
-// the pull request in the lists that it was in before.
+// Local mutations in the lists. The dashboards and project lists are GitHub search results,
+// and GitHub's search index trails a mutation by a minute or so: a poll right after a
+// merge, a close or a review still finds the pull request in the lists that it was in
+// before.
 //
 // What such a write changed of the pull request itself is in its record at once and holds
 // there against answers from before it (ownWrite, pr_record.go). A mark adds that the record

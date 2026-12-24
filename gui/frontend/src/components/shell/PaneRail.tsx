@@ -94,19 +94,17 @@ function RailTabOf({ tab, paneId, selected, vertical }: { tab: TabEntry; paneId:
 }
 
 /**
- * A pane folded to a rail (docs/notes/shell-model.md, "Small windows"): too little room to keep
- * every pane at its minimum, or the user collapsed it ("Collapsing a pane"), so this one shows
- * only its tabs' icons, the selected one marked, with their status dots. It mounts no tab body
- * and holds no stream. A click on an icon focuses that tab, which unfolds the pane (another may
- * fold) and opens a collapsed one; a click anywhere else on the rail that is not one of its
- * buttons opens it on its selected tab (openRail), and the whole rail tints under the pointer to
- * say so; a tab drags out like any tab, and the rail as a whole takes a
- * dropped tab (shell/drag/targets.ts). Its last buttons open it again when the user collapsed it,
- * and show the pane full screen; a horizontal rail has them at its right end, where the open
- * pane's strip has collapse and full screen. A collapsed pane may have the focus (a direction key reached
- * it): its border is the focused one and the keyboard goes to its selected icon. Vertical in a
- * row of panes, horizontal in a column. See docs/notes/shell-19-rails-fullscreen.md and
- * docs/notes/shell-25d-collapse.md.
+ * A pane folded to a rail: too little room to keep every pane at its minimum, or the user collapsed it
+ * ("Collapsing a pane"), so this one shows only its tabs' icons, the selected one marked, with their
+ * status dots. It mounts no tab body and holds no stream. A click on an icon focuses that tab, which
+ * unfolds the pane (another may fold) and opens a collapsed one; a click anywhere else on the rail that
+ * is not one of its buttons opens it on its selected tab (openRail), and the whole rail tints under the
+ * pointer to say so; a tab drags out like any tab, and the rail as a whole takes a dropped tab
+ * (shell/drag/targets.ts). Its last buttons open it again when the user collapsed it, and show the pane
+ * full screen; a horizontal rail has them at its right end, where the open pane's strip has collapse and
+ * full screen. A collapsed pane may have the focus (a direction key reached it): its border is the
+ * focused one and the keyboard goes to its selected icon. Vertical in a row of panes, horizontal in a
+ * column.
  */
 /**
  * A click on the rail's empty area (anywhere but an icon or a button): the pane opens on its

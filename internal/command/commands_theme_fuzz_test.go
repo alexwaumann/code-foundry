@@ -21,7 +21,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/theme"
 )
 
-// The theme fuzz pass's verb fixes (docs/notes/theme-fuzz-daemon.md).
+// The theme fuzz pass's verb fixes.
 
 // failingUpdates is a settings backend whose Update fails once fail is set.
 type failingUpdates struct {

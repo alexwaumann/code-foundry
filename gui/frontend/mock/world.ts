@@ -104,10 +104,10 @@ type WorkspaceInit = MessageInitShape<typeof WorkspaceSchema>;
 type WorkspaceEventInit = MessageInitShape<typeof WorkspaceEventSchema>;
 
 /**
- * A workspace (the daemon's workspace store since workspaces v2,
- * docs/notes/workspaces-v2-2-workspaces.md): a saved set of projects, an optional root and
- * where new threads start. What its managed dir holds (the instructions file's name and
- * the skills) is set by the test controls, as a thread writing them would.
+ * A workspace (the daemon's workspace store since workspaces v2): a saved set of projects,
+ * an optional root and where new threads start. What its managed dir holds (the
+ * instructions file's name and the skills) is set by the test controls, as a thread
+ * writing them would.
  */
 export interface MockWorkspace {
   id: string;
@@ -226,7 +226,7 @@ export interface MockThread {
   parentId: string;
   /**
    * The thread whose agent created this one (thread.new's created-by), and its name then;
-   * "" when the user made it (docs/notes/agents-2-metadata.md). POST /__mock/lineage.
+   * "" when the user made it. POST /__mock/lineage.
    */
   createdBy: string;
   createdByName: string;
@@ -239,7 +239,7 @@ export interface MockThread {
   /**
    * Thread.project_ids: the project set besides projectId (the primary), as the daemon's
    * thread new --projects makes it; threadMsg sorts it with projectId and a workspace
-   * thread's members (docs/notes/workspaces-v2-1-threads.md).
+   * thread's members.
    */
   projectIds: string[];
   /** Thread.branch: the branch a worktree-mode thread was created for (createdWorktree), a record; "" in checkout mode. */
@@ -247,7 +247,7 @@ export interface MockThread {
   /**
    * Thread.checkout_paths: the checkouts the thread records by project id (the primary's is
    * its cwd), whatever they have checked out now; a member not here is resolved like the
-   * daemon's (checkoutsOf) and recorded once it exists (docs/notes/thread-checkouts.md).
+   * daemon's (checkoutsOf) and recorded once it exists.
    */
   checkoutPaths: Record<string, string>;
   /** The workspace the thread references; "" when none. */
@@ -269,7 +269,7 @@ export interface MockThread {
   snoozedUntil: Date | null;
   /** Saved for later: a snooze with no wake time (snoozedUntil stays null). */
   savedAt: Date | null;
-  /** What a thread snoozed until an event waits on (docs/notes/snooze-until-event.md); savedAt is set too. Listed only while saved. */
+  /** What a thread snoozed until an event waits on; savedAt is set too. Listed only while saved. */
   snoozeEvent: MockSnoozeEvent | null;
   /** Why the last event snooze ended ("#812 was merged"). */
   snoozeEndedBy: string;
@@ -337,7 +337,7 @@ export interface MockThread {
   /**
    * Thread.transcript_missing (POST /__mock/thread/transcript):
    * stopped, and Claude Code deleted its transcript, so it cannot continue: a message and a
-   * fork are refused with the daemon's words (docs/notes/transcript-deleted.md).
+   * fork are refused with the daemon's words.
    */
   transcriptMissing: boolean;
   /** Thread.report_*: what thread.report filed last (POST /__mock/thread/facts sets one); none when unset. */
@@ -1334,11 +1334,11 @@ export class World {
   private installStepDone = false;
   /**
    * POST /__mock/install?state=existing|fresh: the daemon's first start after Panes became the
-   * default (internal/daemon/default_change.go, docs/notes/threads-open-as-3-default.md). A
-   * reset is a new home, already on Panes. existing: a home from before whose settings do not
-   * set layout.threads_open_as: tabs is written (no conversion: the layout is not touched) and
-   * the one notice is posted. fresh: nothing. Once per reset, as the daemon's marker; a setting
-   * already set is left alone and gets no notice.
+   * default (internal/daemon/default_change.go). A reset is a new home, already on Panes.
+   * existing: a home from before whose settings do not set layout.threads_open_as: tabs is
+   * written (no conversion: the layout is not touched) and the one notice is posted. fresh:
+   * nothing. Once per reset, as the daemon's marker; a setting already set is left alone and
+   * gets no notice.
    */
   simulateInstall(state: string): { wrote: boolean; noticeId: string } {
     if (state !== "existing" && state !== "fresh") throw new CommandError("invalid", "state is existing or fresh");
@@ -1631,7 +1631,7 @@ export class World {
     this.addThread({ id: "s-8", projectId: "repo-cf", worktreePath: CF, name: "Refactor the gh poller", model: "claude-sonnet-5-5[1m]", effort: "", state: ThreadState.DISCONNECTED, disconnectReason: "closed", status: ThreadStatus.NEEDS_ATTENTION, statusReason: "finished", statusChangedAt: ago(30), createdAt: ago(500), lastActivityAt: ago(30), snoozedUntil: later(150) });
     this.addThread({ id: "s-9", projectId: "repo-gp", worktreePath: GP, name: "Bump wails to v3.1", model: "claude-opus-5-5[1m]", effort: "medium", state: ThreadState.DISCONNECTED, disconnectReason: "closed", createdAt: ago(450), lastActivityAt: ago(20), snoozedUntil: later(4 * 24 * 60 + 60) });
     // The hello plugin's own assistant thread and clock terminal (its demo's Assistant and
-    // Shell tabs; docs/notes/plugins-6-thread-terminal.md): hidden from the user's lists.
+    // Shell tabs): hidden from the user's lists.
     this.addThread({ id: HELLO_THREAD, projectId: "", worktreePath: `${HOME}/.code-foundry/plugin-data/hello`, name: "Hello assistant", model: "claude-haiku-5-5[1m]", effort: "low", state: ThreadState.DISCONNECTED, disconnectReason: "idle", status: ThreadStatus.NEEDS_ATTENTION, statusReason: "finished", statusChangedAt: ago(2), createdAt: ago(3), lastActivityAt: ago(2), owner: "plugin:hello", usage: sampleUsage() });
     this.addTerm({ id: HELLO_TERMINAL, argv: ["sh", "-c", "while true; do date; sleep 2; done"], cwd: `${HOME}/.code-foundry/plugin-data/hello`, title: "", kind: "clock", labels: { kind: "plugin", plugin: "hello", title: "Clock" }, startedAt: ago(3) });
     for (const [id, h] of Object.entries(SEEDS)) if (h) this.logs.seed(id, h);
@@ -1685,9 +1685,9 @@ export class World {
   }
 
   /**
-   * WorkspaceService's Workspace (docs/notes/workspaces-v2-2-workspaces.md): member project
-   * ids sorted, root, default primary, managed dir, and what the managed dir holds (the
-   * instructions file, a rooted workspace's under its root; the skills).
+   * WorkspaceService's Workspace: member project ids sorted, root, default primary, managed
+   * dir, and what the managed dir holds (the instructions file, a rooted workspace's under
+   * its root; the skills).
    */
   workspaceMsg(w: MockWorkspace): WorkspaceInit {
     return {
@@ -2208,15 +2208,15 @@ export class World {
   }
 
   /**
-   * Scenario: the snooze holds (docs/notes/snooze-holds-archive-refuses.md): another thread's
-   * message started snoozed s-8, which works and stays snoozed; and a snoozed thread asking for
-   * a permission, which is under Needs you. POST /__mock/snooze-holds. Idempotent; returns the
-   * two ids. Not in the default world, whose rows e2e pins.
+   * Scenario: the snooze holds: another thread's message started snoozed s-8, which works and
+   * stays snoozed; and a snoozed thread asking for a permission, which is under Needs you. POST
+   * /__mock/snooze-holds. Idempotent; returns the two ids. Not in the default world, whose rows
+   * e2e pins.
    */
   /**
-   * Scenario: a lead with three workers (mock/workerCard.ts, docs/notes/worker-card.md):
-   * s-wl-lead and its workers s-wl-1..3, created by it (so out of the sidebar), in `state`.
-   * POST /__mock/workers?state=live|needs|frozen. Replaces them when they exist; returns the
+   * Scenario: a lead with three workers (mock/workerCard.ts): s-wl-lead and its workers
+   * s-wl-1..3, created by it (so out of the sidebar), in `state`. POST
+   * /__mock/workers?state=live|needs|frozen. Replaces them when they exist; returns the
    * lead's id. Held, so the clock leaves their statuses alone.
    */
   addWorkerCard(state: WorkerCardState): string {
@@ -2308,10 +2308,10 @@ export class World {
   }
 
   /**
-   * Scenario: two lead threads talking (mock/peerLines.ts, docs/notes/other-thread-lines.md):
-   * the sender s-pl-a, the receiver s-pl-b, a third lead s-pl-c and (state "workers") A's
-   * worker s-pl-w, in `state`. POST /__mock/peers?state=waiting|replied|asked-back|workers|frozen.
-   * Replaces them when they exist; returns both ids. Held, so the clock leaves them alone.
+   * Scenario: two lead threads talking (mock/peerLines.ts): the sender s-pl-a, the receiver
+   * s-pl-b, a third lead s-pl-c and (state "workers") A's worker s-pl-w, in `state`. POST
+   * /__mock/peers?state=waiting|replied|asked-back|workers|frozen. Replaces them when they exist;
+   * returns both ids. Held, so the clock leaves them alone.
    */
   addPeerLines(state: PeerLinesState): { sender: string; receiver: string } {
     const ago = (min: number) => new Date(Date.now() - min * 60_000);
@@ -2372,10 +2372,9 @@ export class World {
   }
 
   /**
-   * Scenario: the resident thread "ember" (docs/notes/ember-1-primitives.md): the daemon's
-   * own agent, stopped, in its own directory, in its second epoch, with no project. Kept
-   * out of the sidebar and the counts like a plugin's thread.
-   * Idempotent; returns its id.
+   * Scenario: the resident thread "ember": the daemon's own agent, stopped, in its own
+   * directory, in its second epoch, with no project. Kept out of the sidebar and the
+   * counts like a plugin's thread. Idempotent; returns its id.
    */
   addResident(): string {
     const id = "s-resident-ember";
@@ -2436,20 +2435,18 @@ export class World {
   }
 
   /**
-   * Scenario: the sidebar row's live count (docs/notes/sidebar-live-count.md). "Port the
-   * settings page" works with two background subagents (badge 2). "Split the inbox
-   * rewrite" is a lead waiting on two child threads and its own background subagent
-   * ("waiting on 2 child threads and 1 subagent"): one child works, one ("Rewrite the row
-   * tests") is a nested lead waiting on its own worker, one finished (badge 1 + 2 = 3).
-   * Every child is out of the sidebar (its creator exists); the nested lead's count shows
-   * in its thread info card.
-   * "Watch the e2e run" waits on a shell alone ("waiting on 1 shell", no badge). All
-   * held. POST /__mock/live-count. Idempotent; returns the ids.
+   * Scenario: the sidebar row's live count. "Port the settings page" works with two
+   * background subagents (badge 2). "Split the inbox rewrite" is a lead waiting on two
+   * child threads and its own background subagent ("waiting on 2 child threads and 1
+   * subagent"): one child works, one ("Rewrite the row tests") is a nested lead waiting
+   * on its own worker, one finished (badge 1 + 2 = 3). Every child is out of the sidebar
+   * (its creator exists); the nested lead's count shows in its thread info card. "Watch
+   * the e2e run" waits on a shell alone ("waiting on 1 shell", no badge). All held. POST
+   * /__mock/live-count. Idempotent; returns the ids.
    */
   /**
-   * Scenario: the shell sidebar's rows (docs/notes/shell-16-sidebar.md): asks of each kind, one
-   * without a project; a long title; threads without a project with and without counts.
-   * Idempotent; returns the ids.
+   * Scenario: the shell sidebar's rows: asks of each kind, one without a project; a long title;
+   * threads without a project with and without counts. Idempotent; returns the ids.
    */
   addShellSidebar(): string[] {
     const ago = (min: number) => new Date(Date.now() - min * 60_000);
@@ -2479,10 +2476,10 @@ export class World {
   }
 
   /**
-   * POST /__mock/needs-you (docs/notes/shell-17-needs-you.md): four of the user's threads that
-   * wait on real asks, as the hover card and popup read them: a permission for a long command
-   * (code-foundry), a question (ghostty-playground), a short permission without a project, and
-   * one with three open requests at once (two commands and a question).
+   * POST /__mock/needs-you: four of the user's threads that wait on real asks, as the hover
+   * card and popup read them: a permission for a long command (code-foundry), a question
+   * (ghostty-playground), a short permission without a project, and one with three open
+   * requests at once (two commands and a question).
    */
   addNeedsYou(): string[] {
     const ago = (min: number) => new Date(Date.now() - min * 60_000);
@@ -2548,7 +2545,7 @@ export class World {
         },
       },
       {
-        // Three open requests at once: the row lists them, the popup steps through them (docs/notes/needs-you-line-items.md).
+        // Three open requests at once: the row lists them, the popup steps through them.
         id: "s-ny-multi",
         name: "Push the badge fix and label the PR",
         projectId: "repo-cf",
@@ -2641,8 +2638,7 @@ export class World {
   }
 
   /**
-   * Scenario: thread lineage (docs/notes/agents-3-lineage-gui.md). "Fix login redirect"
-   * (working) created "Add retry to login redirect" (finished; its log starts with the
+   * Scenario: thread lineage. "Fix login redirect" (working) created "Add retry to login redirect" (finished; its log starts with the
    * daemon's "Created by" note) and six siblings of it, one archived; "Add retry…" created "Write retry backoff tests". All held (the
    * clock leaves them alone). Every created thread is out of the sidebar while its creator
    * exists (lib/inSidebar.ts). POST /__mock/lineage. Idempotent.
@@ -2740,9 +2736,9 @@ export class World {
   }
 
   /**
-   * Scenario: a first run (docs/notes/welcome-page.md). The world is emptied (no projects),
-   * then the welcome thread s-welcome (no project) and one demo thread it created,
-   * s-welcome-demo, busy and out of the sidebar. POST /__mock/welcome.
+   * Scenario: a first run. The world is emptied (no projects), then the welcome thread
+   * s-welcome (no project) and one demo thread it created, s-welcome-demo, busy and out of
+   * the sidebar. POST /__mock/welcome.
    */
   addWelcome(): string[] {
     this.empty();
@@ -2799,8 +2795,8 @@ export class World {
   }
 
   /**
-   * Test control: the thread info card's scenarios (POST /__mock/thread-info?scenario=…;
-   * docs/notes/thread-info-card.md). Each adds its threads (held: the clock leaves them
+   * Test control: the thread info card's scenarios (POST
+   * /__mock/thread-info?scenario=…). Each adds its threads (held: the clock leaves them
    * alone) and returns the id to open:
    *   single  s-ti-1 "Fix the stale PR badge": repo-cf, a fresh copy on cf/sidebar-tree 3
    *           ahead, two linked PRs (#78 open, #63 merged), 4 changed files, the agents
@@ -2823,7 +2819,7 @@ export class World {
    *           with the servers state's shells (their servers roll up to the parent);
    *   lists   single after a long day: nine linked PRs (two drafts, three open, three
    *           merged, one closed) and ten finished agents, so the Merged and closed fold
-   *           and Previous agents both hold several rows (docs/notes/thread-info-pr-fold.md).
+   *           and Previous agents both hold several rows.
    */
   addThreadInfo(scenario: string): string {
     const ago = (min: number) => new Date(Date.now() - min * 60_000);
@@ -2909,9 +2905,9 @@ export class World {
         return s.id;
       }
       case "child-server": {
-        // Servers roll up to the parent (docs/notes/action-run-ports.md): the parent s-ti-1 runs
-        // Debug daemon on 7788; its child s-ti-kid-srv runs Dev (a terminal, 5173 and 24678) and
-        // has the "servers" state's shells. Returns the parent; a second call starts nothing.
+        // Servers roll up to the parent: the parent s-ti-1 runs Debug daemon on 7788; its child
+        // s-ti-kid-srv runs Dev (a terminal, 5173 and 24678) and has the "servers" state's
+        // shells. Returns the parent; a second call starts nothing.
         const p = single();
         if (this.threads.has("s-ti-kid-srv")) return p.id;
         const c = this.addThread({ ...base, id: "s-ti-kid-srv", projectId: "repo-cf", worktreePath: CF, name: "Serve the web preview", createdBy: p.id, createdByName: p.name, status: ThreadStatus.BUSY, statusReason: "working: Serve the web preview", branch: "cf/s-ti-kid-srv" });
@@ -3667,8 +3663,8 @@ export class World {
   /**
    * The daemon's layout glue for a thread's change (internal/daemon/layout.go): an archive closes its
    * tabs everywhere and a snooze its tabs in its space, a pane whose only tab was its own staying with
-   * New thread in its place (docs/notes/put-away-undo.md); unarchived, woken, renamed or pinned keeps its tab when that is a
-   * preview; a wake clears the layout's snoozed mark and puts back the tab the snooze closed.
+   * New thread in its place; unarchived, woken, renamed or pinned keeps its tab when that is a preview; a wake clears the
+   * layout's snoozed mark and puts back the tab the snooze closed.
    */
   private layoutGlue(s: MockThread): void {
     const now: LayoutSeen = { archived: s.archivedAt !== null, snoozed: s.snoozedUntil !== null || s.savedAt !== null, pinned: s.pinned, name: s.name };
@@ -3871,7 +3867,7 @@ export class World {
   /**
    * Claude Code deleted the thread's transcript (or, with false, it is back): the thread is
    * stopped (held, so the clock leaves it alone) and flagged, like the daemon's check at a
-   * stop or a refused start (docs/notes/transcript-deleted.md).
+   * stop or a refused start.
    */
   setTranscriptMissing(id: string, missing: boolean): void {
     const s = this.thread(id);
@@ -4162,7 +4158,7 @@ export class World {
 
   /**
    * Like the daemon's focusCreated: a new thread is focused unless focus=false or another
-   * thread created it (docs/notes/child-never-takes-view.md).
+   * thread created it.
    */
   focusCreated(s: MockThread, args: Record<string, string>): void {
     if (args.focus !== "false" && !s.createdBy) this.focusThread(s.id);
@@ -4570,9 +4566,9 @@ export class World {
 
   /**
    * thread.snooze (POST /__mock/thread/snooze does what the CLI does). A snooze only hides the
-   * thread (docs/notes/snooze-without-teardown.md): Claude, its shells, its background runs and its
-   * pin stay as they are; it is unarchived and the wake time set (a re-snooze replaces it); null
-   * unsnoozes (no attention). Returns the message.
+   * thread: Claude, its shells, its background runs and its pin stay as they are; it is unarchived
+   * and the wake time set (a re-snooze replaces it); null unsnoozes (no attention). Returns the
+   * message.
    */
   snoozeThread(id: string, until: Date | null): string {
     const s = this.thread(id);
@@ -4625,11 +4621,11 @@ export class World {
   recentSnoozePlugins: string[] = [];
 
   /**
-   * thread.snooze.events (docs/notes/snooze-until-event.md): the thread's linked pull requests
-   * that are open and not drafts, newest first, each with the events still pending (no checks
-   * finish once its checks are done, no reviewed once approved); the running plugins' wake
-   * sources; the recent plugin sources. A linked pull request the GitHub mock does not hold is
-   * taken as open with checks running.
+   * thread.snooze.events: the thread's linked pull requests that are open and not drafts,
+   * newest first, each with the events still pending (no checks finish once its checks are
+   * done, no reviewed once approved); the running plugins' wake sources; the recent plugin
+   * sources. A linked pull request the GitHub mock does not hold is taken as open with checks
+   * running.
    */
   snoozeEventsOf(id: string): { pullRequests: { target: string; number: number; title: string; conditions: string[] }[]; plugins: { target: string; title: string; pluginName: string; args: Record<string, string> }[]; recentPlugins: string[] } {
     const s = this.thread(id);
@@ -4650,10 +4646,9 @@ export class World {
   }
 
   /**
-   * thread.snooze with until-pr/on or until-plugin (docs/notes/snooze-until-event.md): a save for
-   * later that the event ends. What the thread cannot wait on now is refused as the daemon
-   * refuses it (an event already true, a closed pull request, an unknown source). Returns the
-   * message.
+   * thread.snooze with until-pr/on or until-plugin: a save for later that the event ends. What
+   * the thread cannot wait on now is refused as the daemon refuses it (an event already true, a
+   * closed pull request, an unknown source). Returns the message.
    */
   snoozeUntilEvent(id: string, args: Record<string, string>): string {
     const s = this.thread(id);
@@ -5003,7 +4998,7 @@ export class World {
   /**
    * A program printing `line` as fast as it can (`yes`), until the shell reads ^C (mock-only):
    * 64 KiB (the daemon's largest output event) a millisecond, several times what xterm parses, so
-   * the GUI falls behind as it does on a real flood (docs/notes/terminal-find-flood.md).
+   * the GUI falls behind as it does on a real flood.
    */
   flood(id: string, line: string): void {
     const t = this.term(id);

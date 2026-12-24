@@ -7,10 +7,10 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/theme"
 )
 
-// Theme cards (docs/notes/theme-model-flow.md): `code-foundry theme save` run from a
-// thread puts a theme item in that thread's conversation, which the GUI draws as a card
-// (swatches, contrast, Undo and Edit). The item holds the file as it was saved, so a
-// later save of the same id adds another card and leaves this one as it was.
+// Theme cards: `code-foundry theme save` run from a thread puts a theme item in that
+// thread's conversation, which the GUI draws as a card (swatches, contrast, Undo and
+// Edit). The item holds the file as it was saved, so a later save of the same id adds
+// another card and leaves this one as it was.
 
 // KindTheme is a theme the thread saved (ShowTheme): Item.Theme says which.
 const KindTheme ItemKind = "theme"
@@ -23,8 +23,8 @@ type ThemeCard struct {
 	// slot already has).
 	Applied bool `json:"applied,omitempty"`
 	// Previous is what the slot showed immediately before this save, the theme Undo puts
-	// back (docs/notes/theme-fuzz-daemon.md); this theme's own id with PreviousVersion when
-	// the save replaced the colours the slot showed; "" for nothing to undo.
+	// back; this theme's own id with PreviousVersion when the save replaced the colours the
+	// slot showed; "" for nothing to undo.
 	Previous string `json:"previous,omitempty"`
 	// PreviousVersion is the version of this theme's file the save replaced (kept in the
 	// themes directory's history), when Previous is this theme's id.

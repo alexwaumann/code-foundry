@@ -6,10 +6,9 @@ import (
 )
 
 // ViewThreadMove is the ShowView name of thread.move.open: the move picker under a thread's
-// header crumb, for a thread without a project (docs/notes/move-no-project-2-gui.md). Its
-// params carry the thread's id ("id"). Like ViewProjectAdd an action on the window, not a
-// page: the window selects the thread when it does not show it, then opens the picker,
-// whose Move invokes thread.move.
+// header crumb, for a thread without a project. Its params carry the thread's id ("id").
+// Like ViewProjectAdd an action on the window, not a page: the window selects the thread
+// when it does not show it, then opens the picker, whose Move invokes thread.move.
 const ViewThreadMove = "thread.move"
 
 // canOpenMove is thread.move.open's availability: a thread without a project or a

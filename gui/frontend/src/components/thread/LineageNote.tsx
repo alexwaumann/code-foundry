@@ -20,10 +20,10 @@ function Age({ atMs }: { atMs: number }) {
 }
 
 /**
- * A lineage note in a thread's timeline (docs/notes/agents-3-lineage-gui.md, the sketch's
- * `.lnote`): one muted line on a faint fill with a hairline, an icon at the left, the
- * content (a thread's name as a link, a muted summary that ellipsises), the age on the
- * right. Not a bubble and not the centred "Forked from" divider.
+ * A lineage note in a thread's timeline: one muted line on a faint fill with a hairline,
+ * an icon at the left, the content (a thread's name as a link, a muted summary that
+ * ellipsises), the age on the right. Not a bubble and not the centred "Forked from"
+ * divider.
  *
  * With a `body` the line is a toggle: a chevron after the age, and once open the body as a
  * code block under it (PR 4 feeds a wake payload through it). Without one it is static.

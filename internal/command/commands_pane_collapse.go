@@ -10,10 +10,10 @@ import (
 )
 
 // paneCollapseCommand is pane.collapse: the user folds a pane to a rail on demand, or opens it
-// again (docs/notes/shell-model.md, "Collapsing a pane"; docs/notes/shell-25d-collapse.md). The
-// choice is kept with the pane in the layout, so it survives a restart. The last open pane of a
-// space cannot be collapsed. Collapsing the focused pane hands the focus to the most recently
-// focused open pane; opening a pane focuses it (from inside a thread, the user's focus stays).
+// again. The choice is kept with the pane in the layout, so it survives a restart. The last
+// open pane of a space cannot be collapsed. Collapsing the focused pane hands the focus to the
+// most recently focused open pane; opening a pane focuses it (from inside a thread, the user's
+// focus stays).
 func (l layout) paneCollapseCommand() Command {
 	return Command{
 		Name: "pane.collapse", Title: "Toggle Collapse Pane", Category: layoutCategory,

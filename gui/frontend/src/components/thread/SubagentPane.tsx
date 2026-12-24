@@ -290,12 +290,12 @@ function RunComposer({ threadId, runId }: { threadId: string; runId: string }) {
 
 /**
  * The read-only subagent view (stores/subagentView.ts): one of the selected thread's own
- * subagent runs drawn as a thread (docs/notes/subagent-as-thread.md), in the content pane
- * while the thread stays selected (its Watch feeds both). A thread's header, card and
- * composer card, each without what acts on the thread: the crumb and the composer's button
- * go back up, as does Escape (thread.agent.up) while the keyboard is in the view. The view
- * takes the keyboard when a run opens, and whenever something asks for the prompt it does
- * not have, so Escape keeps working.
+ * subagent runs drawn as a thread, in the content pane while the thread stays selected
+ * (its Watch feeds both). A thread's header, card and composer card, each without what
+ * acts on the thread: the crumb and the composer's button go back up, as does Escape
+ * (thread.agent.up) while the keyboard is in the view. The view takes the keyboard when a
+ * run opens, and whenever something asks for the prompt it does not have, so Escape keeps
+ * working.
  */
 export function SubagentPane({ threadId, runId }: { threadId: string; runId: string }) {
   // Narrow: the pane re-renders when the run appears or ends, not on its progress.

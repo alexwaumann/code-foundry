@@ -110,7 +110,7 @@ describe("full screen state", () => {
     expect(fullscreenPaneOf({ currentSpaceId: "sp-a", spaces: { "sp-a": { id: "sp-a", name: "", focus: "", mru: [], drafts: [] } }, panes: {} }, "sp-a")).toBe("");
   });
 
-  // No pane grid is mounted here: the rule is the layout's (docs/notes/shell-reset-rules.md).
+  // No pane grid is mounted here: the rule is the layout's.
   it.each([
     { name: "the window leaving its space", away: { current: "sp-b" } },
     { name: "the layout going (no space, no pane)", away: null },

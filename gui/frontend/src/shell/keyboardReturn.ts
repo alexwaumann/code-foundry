@@ -3,7 +3,6 @@
  * Dialog.Trigger; a dialog opened from a store (Help on cmd+/, Remove space, Merge) has none, so
  * the keyboard fell to <body> and the pane's keys stopped working until a click. These hand it
  * back to what had it when the dialog opened, else into the current space's focused pane.
- * See docs/notes/keyboard-focus-fuzz.md.
  */
 import { useCallback, useRef } from "react";
 import { useLayoutStore } from "@/stores/layout";

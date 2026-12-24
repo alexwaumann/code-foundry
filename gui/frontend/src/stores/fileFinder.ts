@@ -1,10 +1,9 @@
 /**
  * The file finder's presentation and its two actions (file.find, cmd+P, and its Text mode,
- * file.find.text, cmd+shift+P; docs/notes/file-finder-2-gui.md, file-search-5-text-mode.md).
- * The finder is a page of the command palette (components/palette/FileFinder.tsx) over the
- * thread on screen. Enter opens the file as a File tab beside that thread (at a line, with
- * its find bar on the searched text when the bar can search it); ⌘⏎ puts it in the
- * thread's prompt as an @ file (at a line).
+ * file.find.text, cmd+shift+P). The finder is a page of the command palette
+ * (components/palette/FileFinder.tsx) over the thread on screen. Enter opens the file as a
+ * File tab beside that thread (at a line, with its find bar on the searched text when the
+ * bar can search it); ⌘⏎ puts it in the thread's prompt as an @ file (at a line).
  */
 import { isNoProject } from "@/lib/threadRow";
 import { fileTab } from "@/surfaces/fileTarget";

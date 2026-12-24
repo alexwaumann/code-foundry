@@ -1,6 +1,6 @@
 /**
- * The list Settings → Skills and Settings → Plugins share (docs/notes/skills-page-redesign.md):
- * one card of group headers and rows, flat so VirtualStack can virtualise it. Pure.
+ * The list Settings → Skills and Settings → Plugins share: one card of group headers and rows,
+ * flat so VirtualStack can virtualise it. Pure.
  */
 import { formatAge } from "@/lib/duration";
 import type { UpdateRun } from "@/stores/updateRun";

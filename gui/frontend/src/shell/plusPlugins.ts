@@ -1,9 +1,9 @@
 /**
- * Plugin surfaces in a pane's "+" menu and a thread's Open ▸ (docs/notes/plus-menu-plugins.md),
- * as pure functions: which surfaces a menu lists and what picking one runs. A surface is listed
- * when its show command (`plugin.<plugin>.show.<surface>`) is available for the menu's context:
- * the daemon evaluates its when clause, the GUI has none. A thread's surface (scope thread or
- * pr) is listed with that thread; one of any other scope in the "+" menu's Plugins list.
+ * Plugin surfaces in a pane's "+" menu and a thread's Open ▸, as pure functions: which surfaces
+ * a menu lists and what picking one runs. A surface is listed when its show command
+ * (`plugin.<plugin>.show.<surface>`) is available for the menu's context: the daemon evaluates
+ * its when clause, the GUI has none. A thread's surface (scope thread or pr) is listed with
+ * that thread; one of any other scope in the "+" menu's Plugins list.
  */
 import type { CommandView } from "@/api/command";
 import type { SurfaceManifest } from "@/stores/plugins";

@@ -25,9 +25,9 @@ import { ms } from "./timestamp";
 
 /**
  * Where the thread's Claude process is. The daemon manages it (starts it on a message,
- * stops it at cache expiry) and it is internal to the GUI: nothing on screen says it
- * (docs/notes/hide-connection-state.md). Read it only where behaviour needs it, through
- * lib/thread (threadBadge, threadGroup, restartCutsOff).
+ * stops it at cache expiry) and it is internal to the GUI: nothing on screen says it.
+ * Read it only where behaviour needs it, through lib/thread (threadBadge, threadGroup,
+ * restartCutsOff).
  */
 export type ThreadStateView = "starting" | "connected" | "closing" | "disconnected" | "unknown";
 /**
@@ -93,10 +93,9 @@ export interface ThreadSetupStepView {
 }
 
 /**
- * What Create is doing or did to set the thread up (Thread.setup, docs/notes/instant-threads-1-daemon.md):
- * every step is listed from the start, and one with nothing to do leaves the list. A retry
- * sets steps back to pending and restarts the times, so read it fresh each time. The rules
- * that read it are lib/threadSetup.
+ * What Create is doing or did to set the thread up (Thread.setup): every step is listed from the start,
+ * and one with nothing to do leaves the list. A retry sets steps back to pending and restarts the times,
+ * so read it fresh each time. The rules that read it are lib/threadSetup.
  */
 export interface ThreadSetupView {
   phase: ThreadSetupPhaseView;
@@ -146,8 +145,7 @@ export interface ThreadView {
   createdWorktree: boolean;
   /**
    * The branch a worktree-mode thread was created for, a record; "" in checkout mode. What
-   * a checkout has checked out now is the projects store's worktree at its path
-   * (docs/notes/thread-checkouts.md).
+   * a checkout has checked out now is the projects store's worktree at its path.
    */
   branch: string;
   /**
@@ -157,7 +155,7 @@ export interface ThreadView {
   checkoutPaths: { projectId: string; path: string }[];
   /**
    * The project set, sorted by id, projectId (the primary) included; one entry for a
-   * single-project thread, none without a project (docs/notes/workspaces-v2-1-threads.md).
+   * single-project thread, none without a project.
    */
   projectIds: string[];
   /**
@@ -174,7 +172,7 @@ export interface ThreadView {
   /**
    * A thread.move under way (Thread.pending_move): a thread without a project going into
    * a project or a workspace, from the call until it lands or fails; null when none. Its
-   * projectId and workspaceId change only once it moved (docs/notes/move-no-project-1-daemon.md).
+   * projectId and workspaceId change only once it moved.
    */
   pendingMove: ThreadMoveView | null;
   /** Thread.setup; null for a thread made without one (a fork, a resident thread, an older row). */
@@ -184,24 +182,23 @@ export interface ThreadView {
   /**
    * When the user archived the thread (thread.archive), epoch ms; null when it is not
    * archived. An archived thread is stopped, unpinned and has no shells; pinning or
-   * sending unarchives it. docs/notes/archive-threads-1-daemon.md.
+   * sending unarchives it.
    */
   archivedAtMs: number | null;
   /**
    * When a snoozed thread wakes (thread.snooze), epoch ms; null when it is not snoozed. A
-   * snoozed thread is not archived; its process, shells and pin are left as they were
-   * (docs/notes/snooze-without-teardown.md), and it lists under Snoozed whatever its pin. The daemon
-   * wakes it: this becomes null and the thread needs attention with status reason
-   * "snooze ended" (statusChangedAtMs = the wake). Pinning, archiving or sending
-   * unsnoozes it. docs/notes/snooze-threads-1-daemon.md.
+   * snoozed thread is not archived; its process, shells and pin are left as they were, and it lists
+   * under Snoozed whatever its pin. The daemon wakes it: this becomes null and the thread needs
+   * attention with status reason "snooze ended" (statusChangedAtMs = the wake). Pinning, archiving
+   * or sending unsnoozes it.
    */
   snoozedUntilMs: number | null;
   /** When it was saved for later (epoch ms), null when not: a snooze with no wake time, so snoozedUntilMs stays null. lib/snooze isSnoozed covers both. */
   savedAtMs: number | null;
   /**
-   * What a thread snoozed until an event waits on (docs/notes/snooze-until-event.md); null
-   * otherwise. Such a thread has savedAtMs set too (no wake time): read this before "saved".
-   * Optional so test fixtures may leave it out.
+   * What a thread snoozed until an event waits on; null otherwise. Such a thread has
+   * savedAtMs set too (no wake time): read this before "saved". Optional so test fixtures
+   * may leave it out.
    */
   snoozeEvent?: ThreadSnoozeEventView | null;
   /** Why the last snooze until an event ended ("#812 was merged"); "" otherwise. Meaningful while the status reason is "snooze ended". */
@@ -209,7 +206,7 @@ export interface ThreadView {
   /**
    * Set (ms) while the thread is saved for later because the daemon saved it on its own
    * (auto-tidy, Settings › General › Snooze): how long it had been without activity by that
-   * setting then. Null (or absent) when the user saved it, or it is not saved. docs/notes/auto-tidy.md.
+   * setting then. Null (or absent) when the user saved it, or it is not saved.
    */
   autoSavedAfterMs?: number | null;
   /**
@@ -219,13 +216,13 @@ export interface ThreadView {
   effortPending: boolean;
   /**
    * Pull requests Claude linked to the conversation (its pr-link transcript records), one
-   * per URL, in first-seen order; never shrinks. docs/notes/linked-prs.md.
+   * per URL, in first-seen order; never shrinks.
    */
   linkedPullRequests: LinkedPullRequestView[];
   /**
    * Token usage of the thread, one bucket per (model, tier, speed, UTC day), sorted by day,
    * model, tier, speed: every transcript it used (a /clear starts a new one) plus every
-   * subagent run in agentRuns. docs/notes/session-usage.md.
+   * subagent run in agentRuns.
    */
   usage: UsageBucketView[];
   /** Price of usage in USD at Claude API rates, excluding unpriced buckets. */
@@ -240,7 +237,6 @@ export interface ThreadView {
   /**
    * The thread's context size after its last turn (the last API response's input + cache
    * read + cache write + output tokens); 0 before the first result.
-   * docs/notes/rendered-threads-cold-cache.md.
    */
   contextTokens: number;
   /** The context window of the thread's model in tokens (the daemon's model registry); 0 when unknown. */
@@ -254,35 +250,33 @@ export interface ThreadView {
   contextRereadUsd: number;
   /**
    * Subagent runs running now, nested ones included, and the thread's own background runs
-   * among them (spawn depth 1), which keep running after its turn ends
-   * (docs/notes/agents-1-daemon.md). The runs in detail: the thread log's `agents`.
+   * among them (spawn depth 1), which keep running after its turn ends. The runs in
+   * detail: the thread log's `agents`.
    */
   agentsRunning: number;
   backgroundAgentsRunning: number;
   /**
    * The thread's own background shells running now (Bash run_in_background, Monitor),
-   * which keep running after its turn ends; 0 once its process ended
-   * (docs/notes/background-shells.md).
+   * which keep running after its turn ends; 0 once its process ended.
    */
   backgroundShellsRunning: number;
   /**
    * The top-level tool Claude is running now, its name and a short argument ("Bash make
    * check", "Read src/lib/tree.ts"), the latest started when several run. "" when none
    * runs, while compacting, and whenever its own status is not "busy" (busy under a
-   * passed-up question counts); a subagent's own calls do not count
-   * (docs/notes/sidebar-inbox-1-busy-tool.md).
+   * passed-up question counts); a subagent's own calls do not count.
    */
   busyTool: string;
   /**
    * Claude is on a turn under a worker's question this thread passed up to the user: status
    * shows that question (needs attention), which does not block the thread, so it is
-   * working too and can be interrupted (docs/notes/pass-up-question.md). False under its own
-   * question or permission prompt (then absent).
+   * working too and can be interrupted. False under its own question or permission prompt
+   * (then absent).
    */
   busyUnderPassUp?: true;
   /**
    * Those shells, oldest first, with the TCP ports each one's process group listens on
-   * (the daemon probes them; docs/notes/thread-servers.md). [] once the process ended.
+   * (the daemon probes them). [] once the process ended.
    */
   backgroundShells: BackgroundShellView[];
   /**
@@ -292,13 +286,12 @@ export interface ThreadView {
   backgroundWakePending: boolean;
   /**
    * Claude waits to retry a failed API request (a 429, a 529, a 5xx, a connection
-   * error); null otherwise. docs/notes/api-retry-note.md.
+   * error); null otherwise.
    */
   retry: ApiRetryView | null;
   /**
    * The thread whose agent created this one (`code-foundry thread new` run from that
    * thread's Claude); "" when the user made it. The creator may since be removed.
-   * docs/notes/agents-2-metadata.md.
    */
   createdBy: string;
   /** The creator's name (its id when unnamed) when this thread was created, kept as it was. */
@@ -315,18 +308,17 @@ export interface ThreadView {
    */
   budgetUsd: number;
   /**
-   * Who owns the thread when the user does not: "plugin:<name>" for a plugin's own thread
-   * (docs/notes/plugins-6-thread-terminal.md). Owned threads are hidden: the threads store
-   * keeps them out of `order` (the sidebar, attention, the dock, lineage), and a plugin
-   * opens them in tabs. Absent or "" for the user's.
+   * Who owns the thread when the user does not: "plugin:<name>" for a plugin's own thread.
+   * Owned threads are hidden: the threads store keeps them out of `order` (the sidebar,
+   * attention, the dock, lineage), and a plugin opens them in tabs. Absent or "" for the
+   * user's.
    */
   owner?: string;
   /**
    * The plugins' session environment for the thread's scope changed since its running
-   * Claude process started: the header offers thread.restart
-   * (docs/notes/plugins-env-restart.md). `pluginEnvChange` says what, by plugin and
-   * variable names ("Hello removed CF_HELLO"). Both absent when the process is current
-   * or not running.
+   * Claude process started: the header offers thread.restart. `pluginEnvChange` says
+   * what, by plugin and variable names ("Hello removed CF_HELLO"). Both absent when
+   * the process is current or not running.
    */
   pluginEnvStale?: true;
   pluginEnvChange?: string;
@@ -335,14 +327,14 @@ export interface ThreadView {
    * cleanupPeriodDays setting), so it cannot continue: the daemon refuses a message, a
    * fork and the MCP and slash command queries. The composer is replaced by a note with
    * Archive and Remove, the header and line 2 say "Transcript deleted" (red, sorted with
-   * errors). Absent for every other thread. docs/notes/transcript-deleted.md.
+   * errors). Absent for every other thread.
    */
   transcriptMissing?: true;
   /**
    * A resident thread's name ("ember"): the daemon's own long-lived agent thread
-   * (Thread.kind RESIDENT; docs/notes/ember-1-primitives.md). Kept out of the user's lists
-   * like an owned thread (isOwned), whose Watch stream still carries it. Absent for
-   * every other thread. `epoch` (its session count) comes with it.
+   * (Thread.kind RESIDENT). Kept out of the user's lists like an owned thread (isOwned),
+   * whose Watch stream still carries it. Absent for every other thread. `epoch` (its
+   * session count) comes with it.
    */
   resident?: string;
   epoch?: number;

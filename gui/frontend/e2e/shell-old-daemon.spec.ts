@@ -2,12 +2,11 @@ import { expect, test, type Page } from "@playwright/test";
 import { appPath, mockPost, resetMock } from "./fixtures";
 
 /**
- * A daemon from before the shell, whatever version it reports (docs/notes/shell-24d-spec-differences.md,
- * 5): it has no LayoutService, so its mux answers the window's Get with a plain 404 through the
- * tunnel, and its event stream never sends a layout. What only the real transport shows: that 404
- * reaches the window as "no such service", and after the wait the notice with Restart now takes
- * the waiting text's place. What the notice and Restart now do is vitest's (shell/layoutService,
- * components/shell/ShellNotice and Shell tests).
+ * A daemon from before the shell, whatever version it reports: it has no LayoutService, so its mux
+ * answers the window's Get with a plain 404 through the tunnel, and its event stream never sends a
+ * layout. What only the real transport shows: that 404 reaches the window as "no such service", and
+ * after the wait the notice with Restart now takes the waiting text's place. What the notice and Restart
+ * now do is vitest's (shell/layoutService, components/shell/ShellNotice and Shell tests).
  */
 
 async function open(page: Page): Promise<void> {

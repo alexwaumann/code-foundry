@@ -1,6 +1,6 @@
 /**
- * The Pull Requests page's model (docs/notes/prs-page-2-gui.md): its five sections, their
- * rows and counts, the summary cards' subtitles, and the header's freshness. Pure.
+ * The Pull Requests page's model: its five sections, their rows and counts, the summary
+ * cards' subtitles, and the header's freshness. Pure.
  */
 import type { DashboardView, ProjectPullRequestsView, PullRequestView } from "@/api/gh";
 import { pullRequestKey, type Freshness } from "@/stores/gh";

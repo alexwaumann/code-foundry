@@ -48,9 +48,9 @@ function usePluginSources(): { target: string; title: string; pluginName: string
 }
 
 /**
- * threads.snooze_events as checkboxes (docs/notes/snooze-until-event.md): what is checked, the
- * installed plugins' wake sources, and a change saving the whole list at once. One save at a
- * time (`busy`); a refused one leaves its message.
+ * threads.snooze_events as checkboxes: what is checked, the installed plugins' wake sources,
+ * and a change saving the whole list at once. One save at a time (`busy`); a refused one
+ * leaves its message.
  */
 function useSnoozeEvents() {
   const value = useSettingValue(SNOOZE_EVENTS_KEY);

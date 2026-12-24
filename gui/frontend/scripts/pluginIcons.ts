@@ -40,7 +40,7 @@ writeFileSync(join(import.meta.dirname, "../../../internal/skills/icons.go"), ou
 const module = `/**
  * /cf/v1/icons.js (\`@cf/icons\`): the icons of lucide-react by their plain names, those that the
  * plugin skill lists in kebab case, and none of the library's other names for them. Written by
- * scripts/pluginIcons.ts (docs/notes/page-library.md).
+ * scripts/pluginIcons.ts.
  */
 export type { LucideIcon as IconComponent } from "lucide-react";
 /* oxlint-disable typescript/no-deprecated -- a page that uses an old name goes on working */

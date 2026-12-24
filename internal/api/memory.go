@@ -24,8 +24,8 @@ type MemoryStore interface {
 
 var _ MemoryStore = (*memory.Store)(nil)
 
-// Memory implements codefoundryv1connect.MemoryServiceHandler over the memory store
-// (docs/notes/memory-dir.md).
+// Memory implements codefoundryv1connect.MemoryServiceHandler over the memory
+// store.
 type Memory struct {
 	store MemoryStore
 }

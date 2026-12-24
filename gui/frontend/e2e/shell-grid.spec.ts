@@ -2,12 +2,11 @@ import { expect, test, type Page } from "@playwright/test";
 import { appPath, invocations, mockPost, mockUrl, openStreams, resetMock, threadsOpenAsTabs } from "./fixtures";
 
 /**
- * The window shell's pane grid behind the shell flag (docs/notes/shell-11-pane-grid.md), against
- * the mock's layout seeded per test. What only a browser shows: the gutter's drag and the tiling it
- * keeps, focus moving between panes by a press and by ctrl+cmd+h/j/k/l through the keymap, and the
- * WatchThread streams of visible and hidden thread tabs. Which body mounts, the strip's fitting, the
- * selection bridge and the key table are vitest's (components/shell, stores/selectionBridge,
- * the commands' keybindings).
+ * The window shell's pane grid behind the shell flag, against the mock's layout seeded per test.
+ * What only a browser shows: the gutter's drag and the tiling it keeps, focus moving between panes
+ * by a press and by ctrl+cmd+h/j/k/l through the keymap, and the WatchThread streams of visible and
+ * hidden thread tabs. Which body mounts, the strip's fitting, the selection bridge and the key table
+ * are vitest's (components/shell, stores/selectionBridge, the commands' keybindings).
  */
 
 type Node = { t: "pane"; id: string; tabs: Record<string, unknown>[]; active: string } | { t: "split"; id: string; dir: "row" | "col"; kids: Node[]; sizes: number[] };
@@ -162,8 +161,8 @@ test("focus moves between panes by a press and by ctrl+cmd+h/j/k/l, and the keyb
 
 test("ctrl+cmd+l goes back to the pane ctrl+cmd+h came from", async ({ page }) => {
   // a | (b over d), b the shorter: right from a used to go to d, which shares more of a's edge,
-  // so h then l from b never came back (docs/notes/shell-25b-audits.md). Which pane wins, the
-  // stale frame and quick moves are vitest's (shell/keyPresenters.test.ts).
+  // so h then l from b never came back. Which pane wins, the stale frame and quick moves are
+  // vitest's (shell/keyPresenters.test.ts).
   const prs = (id: string) => ({ id: `t-${id}`, kind: "prs", title: "Pull Requests" });
   const projects = (id: string) => ({ id: `t-${id}`, kind: "projects", title: "Projects" });
   await page.setViewportSize({ width: 1400, height: 900 });

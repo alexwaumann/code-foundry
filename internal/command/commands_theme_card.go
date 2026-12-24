@@ -12,10 +12,10 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/theme"
 )
 
-// Theme cards (docs/notes/theme-model-flow.md): theme.save run from a thread puts a card
-// in that thread's conversation (ThreadService.ShowTheme) and, when the save changed what
-// a slot shows, a toast in every window with Undo and Edit. The thread is how most
-// users edit a theme: the model saves, the app switches, the next message adjusts it.
+// Theme cards: theme.save run from a thread puts a card in that thread's conversation
+// (ThreadService.ShowTheme) and, when the save changed what a slot shows, a toast in
+// every window with Undo and Edit. The thread is how most users edit a theme: the model
+// saves, the app switches, the next message adjusts it.
 
 // ThemeCardShower appends a theme item to a thread (ThreadService.ShowTheme).
 type ThemeCardShower interface {

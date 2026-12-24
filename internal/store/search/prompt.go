@@ -61,7 +61,7 @@ func citeLabel(h Hit) string {
 	return "Quote"
 }
 
-// citeLink is h as a citation link (docs/notes/citations.md):
+// citeLink is h as a citation link:
 //
 //	[Assistant quote](cf-cite://v1/<thread>/<item>?text=…&start=0&end=<n>&prefix=&suffix=&comment=<why>)
 //

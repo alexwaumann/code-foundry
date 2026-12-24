@@ -7,9 +7,9 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/pagelib"
 )
 
-// The arbitrary-value check of view.inline's page warnings (docs/notes/page-library-fixes-a.md),
-// kept apart from commands_view_inline.go's table: /cf/v1/ui.css carries utilities on the scale
-// only, so `min-h-[420px]` without /cf/v1/tailwind.js does nothing, silently.
+// The arbitrary-value check of view.inline's page warnings, kept apart from
+// commands_view_inline.go's table: /cf/v1/ui.css carries utilities on the scale only, so
+// `min-h-[420px]` without /cf/v1/tailwind.js does nothing, silently.
 
 // WarnArbitraryClass is for a class like min-h-[420px] in a page without the runtime.
 const WarnArbitraryClass = "page uses Tailwind arbitrary values (classes like min-h-[420px]) without /cf/v1/tailwind.js, and " +

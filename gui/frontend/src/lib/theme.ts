@@ -252,10 +252,10 @@ export function publishedTheme(): PublishedTheme {
 }
 
 /**
- * What an HTML preview's frame is posted on load and on every theme change
- * (docs/notes/theme-css-route.md): `{ type: "cf:theme", id, scheme, vars }`, vars being
- * every resolved slot (`--cf-*`, `--terminal-*`, `--syn-*`, `--sh-*`). A page that wants
- * live updates listens for it; /cf/v1/theme.css already gives it the theme on load.
+ * What an HTML preview's frame is posted on load and on every theme change: `{ type:
+ * "cf:theme", id, scheme, vars }`, vars being every resolved slot (`--cf-*`,
+ * `--terminal-*`, `--syn-*`, `--sh-*`). A page that wants live updates listens for it;
+ * /cf/v1/theme.css already gives it the theme on load.
  */
 export interface ThemeFrameMessage extends PublishedTheme {
   type: "cf:theme";

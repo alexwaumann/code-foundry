@@ -7,11 +7,11 @@ import { cn } from "@/lib/utils";
 import { putInThreadComposer } from "@/stores/composerText";
 
 /**
- * A page's errors on its strip (docs/notes/bridge-fix-c-gui.md): a count while the frame's
- * document was answered `invalid`, `unavailable`, `failed` or `timeout` (lib/pageErrors.ts),
- * and a popover with the latest few and one action, Ask Claude, which puts them in the
- * thread's composer (not sent) so the model that wrote the page can fix it. Nothing while
- * there are none; the frame's next load clears them.
+ * A page's errors on its strip: a count while the frame's document was answered `invalid`,
+ * `unavailable`, `failed` or `timeout` (lib/pageErrors.ts), and a popover with the latest
+ * few and one action, Ask Claude, which puts them in the thread's composer (not sent) so the
+ * model that wrote the page can fix it. Nothing while there are none; the frame's next load
+ * clears them.
  */
 export function PageErrors({ errors, threadId, page, onAsk, className }: { errors: readonly PageError[]; threadId: string | null; page: string; onAsk?: () => void; className?: string }) {
   const [open, setOpen] = useState(false);

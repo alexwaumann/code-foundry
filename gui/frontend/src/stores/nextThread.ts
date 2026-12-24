@@ -1,14 +1,14 @@
 /**
- * The thread the window shows next when its user closes the last thread open in the current space
- * (docs/notes/next-thread-after-close.md). Closing a thread's tab (tab.close, thread.close), its pane
- * (pane.close), archiving, snoozing or saving it for later, or removing it, from any of this window's
- * paths (keys, menus, buttons, the palette, bulk actions, drops): each reaches the command runner,
- * which asks this before the command runs (stores/commands.ts amendCommands) and sends `next` with
- * it. The daemon puts that thread's tab in the closed one's place in one step, so no New thread
- * composer shows in between. Nothing is added while another thread's tab is open in the space (the
- * focus returns as it always did), for a close in another space, or when lib/nextThread.ts finds no
- * thread (the composer shows, as before). A close from elsewhere (the CLI, another window, a plugin,
- * a thread putting itself away) never reaches this window's runner: it opens nothing.
+ * The thread the window shows next when its user closes the last thread open in the current space.
+ * Closing a thread's tab (tab.close, thread.close), its pane (pane.close), archiving, snoozing or
+ * saving it for later, or removing it, from any of this window's paths (keys, menus, buttons, the
+ * palette, bulk actions, drops): each reaches the command runner, which asks this before the command
+ * runs (stores/commands.ts amendCommands) and sends `next` with it. The daemon puts that thread's tab
+ * in the closed one's place in one step, so no New thread composer shows in between. Nothing is added
+ * while another thread's tab is open in the space (the focus returns as it always did), for a close
+ * in another space, or when lib/nextThread.ts finds no thread (the composer shows, as before). A
+ * close from elsewhere (the CLI, another window, a plugin, a thread putting itself away) never
+ * reaches this window's runner: it opens nothing.
  */
 import type { UiContextView } from "@/api/command";
 import { pickNextThread } from "@/lib/nextThread";

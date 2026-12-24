@@ -3,8 +3,8 @@ import { jumpDigits, jumpOrder, type ShellRow } from "@/lib/shellSections";
 import { useJumpHintsOn } from "@/keys/jumpHold";
 
 /**
- * cmd+1..9's numbers on the sidebar while cmd is held alone (keys/jumpHold.ts, JumpHint.tsx;
- * docs/notes/sidebar-jump-numbers.md): which row shows which number, and what the number hides.
+ * cmd+1..9's numbers on the sidebar while cmd is held alone (keys/jumpHold.ts, JumpHint.tsx):
+ * which row shows which number, and what the number hides.
  */
 
 /**

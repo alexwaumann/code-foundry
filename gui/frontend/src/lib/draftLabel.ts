@@ -1,8 +1,7 @@
 /**
- * A composer draft's label (docs/notes/shell-model.md, "The composer > Drafts"): its first line
- * of text as a reader sees it, tags by their labels ("/review", "main.go", "#12"), whitespace
- * collapsed, cut at DRAFT_LABEL_MAX characters with an ellipsis. "" while there is no text.
- * The sidebar's draft row and the draft's tab show it.
+ * A composer draft's label: its first line of text as a reader sees it, tags by their labels
+ * ("/review", "main.go", "#12"), whitespace collapsed, cut at DRAFT_LABEL_MAX characters with
+ * an ellipsis. "" while there is no text. The sidebar's draft row and the draft's tab show it.
  */
 import { parsePrompt, tagLabel } from "./prompt";
 

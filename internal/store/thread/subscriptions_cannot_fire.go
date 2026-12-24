@@ -10,11 +10,11 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/publicvalue"
 )
 
-// Wakes that can never fire (docs/notes/subscribe-cannot-fire.md). Subscribe refuses one
-// when it knows, and warns when the wake may still fire or the answer is unknown
-// (SubscribeResult.Warnings). For a pull request it asks GitHub once (checkPullRequest).
-// After that only a change the poll reports moves anything (PullRequestChanged): a cached
-// copy can predate a reopening, so it neither refuses, fires nor ends a subscription.
+// Wakes that can never fire. Subscribe refuses one when it knows, and warns when the wake
+// may still fire or the answer is unknown (SubscribeResult.Warnings). For a pull request
+// it asks GitHub once (checkPullRequest). After that only a change the poll reports moves
+// anything (PullRequestChanged): a cached copy can predate a reopening, so it neither
+// refuses, fires nor ends a subscription.
 
 // prLookupTimeout bounds Subscribe's question to GitHub.
 const prLookupTimeout = 5 * time.Second

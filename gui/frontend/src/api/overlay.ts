@@ -1,7 +1,7 @@
 /**
  * The dictation overlay's page as it reaches the host and the daemon
- * (docs/notes/dictate-anywhere-overlay.md, gui/overlay.go). The host wakes the page with a
- * session id and hides it when told; everything else comes from the daemon.
+ * (gui/overlay.go). The host wakes the page with a session id and hides it when told;
+ * everything else comes from the daemon.
  */
 import { Events } from "@wailsio/runtime";
 import { PageDone, PageReady } from "../../bindings/github.com/alexwaumann/code-foundry/gui/overlayservice";

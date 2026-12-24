@@ -28,12 +28,12 @@
   src: url("/fonts/JetBrainsMonoNerdFontMono-Bold.ttf") format("truetype");
 }
 
-/* Radius scale (docs/notes/design-system-1-tokens.md): fixed steps, not multiples of
- * --radius, and nothing else (Tailwind's xs/3xl/4xl are cleared one by one: `--radius-*:
- * initial` would also take bare `rounded` with it). A rounded element inside
- * a padded rounded parent takes the next step down. rounded-pane = rounded-xl = --radius.
- * Bare `rounded` stays Tailwind's 0.25rem and is banned (src/design/guards.test.ts).
- * --spacing-shell makes m-shell, pl-shell, gap-shell, ... the shell gap. */
+/* Radius scale: fixed steps, not multiples of --radius, and nothing else (Tailwind's
+ * xs/3xl/4xl are cleared one by one: `--radius-*: initial` would also take bare `rounded`
+ * with it). A rounded element inside a padded rounded parent takes the next step down.
+ * rounded-pane = rounded-xl = --radius. Bare `rounded` stays Tailwind's 0.25rem and is
+ * banned (src/design/guards.test.ts). --spacing-shell makes m-shell, pl-shell, gap-shell,
+ * ... the shell gap. */
 @theme inline {
     --radius-xs: initial;
     --radius-3xl: initial;
@@ -49,8 +49,7 @@
      * turn, forever; transform only, so nothing around it lays out or repaints. */
     --animate-status-working: cf-status-turn 5s linear infinite;
     --animate-status-waiting: cf-status-turn 11s linear infinite;
-    /* The arrival tilt (lib/arrivals.ts, docs/notes/arrival-tilt.md): once, when something that
-     * needs the user arrives. */
+    /* The arrival tilt (lib/arrivals.ts): once, when something that needs the user arrives. */
     --animate-arrival-tilt: cf-arrival-tilt 1400ms ease-in-out 1;
     --animate-late: cf-late 0s 150ms backwards;
     /* The shadcn colour names, for components/ui (vendored shadcn) only: everything else uses
@@ -99,11 +98,10 @@
     --color-sheet: var(--sheet);
     --color-pane: var(--pane);
     --color-pane-border: var(--pane-border);
-    /* The semantic slots as utilities (docs/notes/theme-slots-2-components.md): bg-cf-surface-raised,
-     * text-cf-text-muted, bg-cf-sidebar-row-selected, bg-cf-warning-surface, border-cf-divider, ...
-     * Components use these; the shadcn names above are for components/ui only
-     * (src/design/slots.test.ts). `inline`, so each utility reads var(--cf-X) where it is
-     * used and a preview scope's slots apply. */
+    /* The semantic slots as utilities: bg-cf-surface-raised, text-cf-text-muted,
+     * bg-cf-sidebar-row-selected, bg-cf-warning-surface, border-cf-divider, ... Components use these;
+     * the shadcn names above are for components/ui only (src/design/slots.test.ts). `inline`, so each
+     * utility reads var(--cf-X) where it is used and a preview scope's slots apply. */
     --color-cf-canvas: var(--cf-canvas);
     --color-cf-surface: var(--cf-surface);
     --color-cf-chrome: var(--cf-chrome);
@@ -185,16 +183,13 @@
     --gap-shell: 12px;
 }
 
-/* The component tier (docs/notes/theme-slots-1-engine.md): every shadcn and shell colour
- * name is an alias of a semantic slot, kept for components/ui (vendored shadcn); the app's
- * own components use the slots (docs/notes/theme-slots-2-components.md). The slots themselves (--cf-*, --terminal-*, --syn-*,
- * --sh-*) are set inline by lib/theme.ts on <html> from the active theme, and by
- * components/themes/ThemeScope.tsx on a preview. A var() alias resolves where it is
- * declared and inherits as a value, so the block is declared on every scope too, or a
- * preview would inherit the window's --card. src/themes/slots.ts COMPONENT_ALIASES lists
- * the same pairs (src/design/slots.test.ts checks both ways); no theme sets these names.
- * The sheet is the one window background (title strip and sidebar sit on it); panes are
- * the lighter rounded areas floating on it, and the terminal's background. */
+/* The component tier: every shadcn and shell colour name is an alias of a semantic slot, kept for components/ui (vendored
+ * shadcn); the app's own components use the slots. The slots themselves (--cf-*, --terminal-*, --syn-*, --sh-*) are set
+ * inline by lib/theme.ts on <html> from the active theme, and by components/themes/ThemeScope.tsx on a preview. A var() alias
+ * resolves where it is declared and inherits as a value, so the block is declared on every scope too, or a preview would
+ * inherit the window's --card. src/themes/slots.ts COMPONENT_ALIASES lists the same pairs (src/design/slots.test.ts checks
+ * both ways); no theme sets these names. The sheet is the one window background (title strip and sidebar sit on it); panes
+ * are the lighter rounded areas floating on it, and the terminal's background. */
 :root,
 [data-theme-scope] {
     --sheet: var(--cf-canvas);
@@ -282,12 +277,12 @@
     color: #ffffff;
 }
 
-/* Type roles (docs/notes/design-system-1-tokens.md). One class bundles size, line-height,
- * weight, tracking and default colour; a colour or weight utility still wins over it
- * (`text-caption text-cf-text`, `text-body font-medium`): Tailwind orders utilities by
- * their first property, and font-family/font-size come before font-weight and color, so a
- * role always lands ahead of the single-property utilities (src/design/roles.test.ts).
- * src/design/tokens.ts lists the names too, for cn()'s merge table. */
+/* Type roles. One class bundles size, line-height, weight, tracking and default colour; a
+ * colour or weight utility still wins over it (`text-caption text-cf-text`, `text-body
+ * font-medium`): Tailwind orders utilities by their first property, and
+ * font-family/font-size come before font-weight and color, so a role always lands ahead
+ * of the single-property utilities (src/design/roles.test.ts). src/design/tokens.ts lists
+ * the names too, for cn()'s merge table. */
 @utility text-title {
   font-size: 22px;
   line-height: 28px;
@@ -414,7 +409,7 @@
     user-select: text;
   }
   /* Controls never drag the window, even inside a drag surface (`--wails-draggable`
-     inherits; docs/notes/phase3-ui-panes.md). A utility still overrides this. */
+     inherits). A utility still overrides this. */
   button,
   a,
   input,
@@ -468,8 +463,7 @@
 }
 
 /* The arrival tilt (--animate-arrival-tilt in @theme): eight swings dying away, 20° at most. It
- * plays even under prefers-reduced-motion: it says something arrived, it is not decoration
- * (docs/notes/arrival-tilt.md). */
+ * plays even under prefers-reduced-motion: it says something arrived, it is not decoration. */
 @keyframes cf-arrival-tilt {
   0%,
   100% {
@@ -571,8 +565,7 @@
 /* A task-list box is native and read-only (GFM renders it disabled), tinted with the info
    token: sky-600 in light as before, sky-400 in dark (WebKit dims a disabled box either way).
    The shadcn Checkbox was tried: disabled it goes grey at 50% and its empty box all but
-   vanishes on a dark pane; at full opacity it reads as a control you can click
-   (docs/notes/theme-4-forms.md). */
+   vanishes on a dark pane; at full opacity it reads as a control you can click. */
 .cf-markdown input[type="checkbox"] {
   opacity: 1;
   accent-color: var(--cf-info);

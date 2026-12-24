@@ -1,8 +1,8 @@
 /**
- * The data previews' fixtures (docs/notes/file-previews-3-tables.md): a CSV, a JSON
- * document, JSON Lines, their broken and edge cases, and files near and over the 1 MiB read
- * cap for timing and the truncated read. Paths are relative to the code-foundry checkout;
- * mock/files.ts adds them with the mime the daemon reports (internal/fsx/read.go).
+ * The data previews' fixtures: a CSV, a JSON document, JSON Lines, their broken and edge
+ * cases, and files near and over the 1 MiB read cap for timing and the truncated read.
+ * Paths are relative to the code-foundry checkout; mock/files.ts adds them with the mime
+ * the daemon reports (internal/fsx/read.go).
  */
 
 const NAMES = ["Northwind", "Halcyon Labs", "Brightside", "Odd Numbers", "Tessellate", "Kiln & Co", "Foxglove", "Paper Lantern", "Quarry", "Sundial", "Mossback", "Tin Whistle", "Larkspur", "Copperline", "Ninebark", "Wavelength", "Saltbox", "Greywater", "Pinwheel", "Harbor & Vine", "Ironwood", "Bluebird", "Fathom", "Thistle", "Longhand", "Updraft"];

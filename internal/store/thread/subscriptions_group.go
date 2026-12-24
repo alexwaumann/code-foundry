@@ -8,11 +8,11 @@ import (
 	"time"
 )
 
-// Group wakes (docs/notes/wake-groups.md). A parent that fans out independent pieces gains
-// nothing from a wake per child: of 70 wakes that came while siblings worked, 40 turns ran no
-// tool and 3 acted. `thread new --notify-group <name>` puts the subscription in a group, and
-// a plain settle of a member is held until none of the group works, then all of them go
-// together: the batch window makes them one message.
+// Group wakes. A parent that fans out independent pieces gains nothing from a wake per child:
+// of 70 wakes that came while siblings worked, 40 turns ran no tool and 3 acted. `thread new
+// --notify-group <name>` puts the subscription in a group, and a plain settle of a member is
+// held until none of the group works, then all of them go together: the batch window makes
+// them one message.
 //
 // Nothing that needs the parent waits: a prompt, a question, an error, or a current blocked or
 // failed report goes at once, and a thread ask is no settle at all. Work that feeds other

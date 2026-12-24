@@ -1,14 +1,14 @@
 /**
- * Dictation in the GUI (docs/notes/dictation-4-gui.md): the daemon's snapshot from one
- * shared DictationService.Watch (held while something on screen needs it), this window's
- * session (the composer that pressed the mic, its Session stream, its phrases), and
- * dictation.toggle's presentation. One composer dictates at a time: starting
- * another stops the first, and a session someone else holds (another window, the CLI) is
- * stopped before this one starts (the daemon refuses a second session).
+ * Dictation in the GUI: the daemon's snapshot from one shared DictationService.Watch
+ * (held while something on screen needs it), this window's session (the composer that
+ * pressed the mic, its Session stream, its phrases), and dictation.toggle's
+ * presentation. One composer dictates at a time: starting another stops the first, and a
+ * session someone else holds (another window, the CLI) is stopped before this one starts
+ * (the daemon refuses a second session).
  *
- * The host's hold key (docs/notes/dictate-anywhere.md) drives the same session through
- * dictation.hold, and reads composer_target and field_target to know where a hold goes: a
- * composer, the text field that has the keyboard (the host pastes into it), or nowhere.
+ * The host's hold key drives the same session through dictation.hold, and reads
+ * composer_target and field_target to know where a hold goes: a composer, the text field
+ * that has the keyboard (the host pastes into it), or nowhere.
  */
 import { useEffect } from "react";
 import { create } from "zustand";
@@ -183,12 +183,12 @@ function contextComposer(active: Element | null, mounted: readonly DictationTarg
 }
 
 /**
- * Where dictation goes (docs/notes/dictation-focused-field.md): the composer that has the
- * keyboard; else the text field that has it (a note's, a search's, a setting's: the host
- * pastes the words into it on release, as in any other app, gui/hold.go routeHold); else the
- * composer of the thread the keyboard is in, when it is on screen (contextComposer); else
- * the composer already dictating (dictation.toggle stops it); else nowhere, and then a hold
- * does nothing at all rather than put the words somewhere the user is not looking.
+ * Where dictation goes: the composer that has the keyboard; else the text field that has it
+ * (a note's, a search's, a setting's: the host pastes the words into it on release, as in
+ * any other app, gui/hold.go routeHold); else the composer of the thread the keyboard is in,
+ * when it is on screen (contextComposer); else the composer already dictating
+ * (dictation.toggle stops it); else nowhere, and then a hold does nothing at all rather than
+ * put the words somewhere the user is not looking.
  */
 function pickDestination(): Destination {
   const active = document.activeElement;

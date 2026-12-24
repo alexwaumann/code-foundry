@@ -12,7 +12,7 @@ import (
 // store/usertheme) and the curated catalog. The zero Set is the catalog alone. A Set
 // also remembers the user themes that went away (deleted, or a file that no longer
 // reads) with the theme each was copied from, so a setting that names one can fall back
-// to that theme rather than the default (docs/notes/user-themes.md).
+// to that theme rather than the default.
 type Set struct {
 	user []Theme
 	// gone maps a user theme id that is no longer valid to its From ("" for none).

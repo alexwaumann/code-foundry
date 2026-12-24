@@ -1083,8 +1083,8 @@ export const AgentSearchStepKindSchema: GenEnum<AgentSearchStepKind> = /*@__PURE
   enumDesc(file_codefoundry_v1_search, 2);
 
 /**
- * SearchService is the search dialog's history and its Agent mode
- * (docs/notes/search-5-agent-daemon.md). Keyword search itself is ThreadService.Search.
+ * SearchService is the search dialog's history and its Agent mode. Keyword search
+ * itself is ThreadService.Search.
  *
  * Agent search: the user asks a question in their own words; a hidden one-shot Claude
  * run on the utility model (models.utility, low effort) searches their threads with

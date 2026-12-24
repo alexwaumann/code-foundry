@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Runs the Go tests and the frontend's tests side by side, the two longest parts of make check
-# (docs/notes/check-faster.md). make check calls it once go-lint, mockgen-check and pagelib-check
-# have passed: mockgen writes frontend sources and the page library's rebuild writes
-# internal/pagelib/dist, which the Go build embeds, so neither may run beside a Go compile.
+# Runs the Go tests and the frontend's tests side by side, the two longest parts of make check.
+# make check calls it once go-lint, mockgen-check and pagelib-check have passed: mockgen writes
+# frontend sources and the page library's rebuild writes internal/pagelib/dist, which the Go
+# build embeds, so neither may run beside a Go compile.
 #
 #   scripts/check-side.sh <make>     <make> is the make to run the targets with ($(MAKE))
 #

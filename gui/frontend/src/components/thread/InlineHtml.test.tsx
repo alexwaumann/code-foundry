@@ -49,9 +49,9 @@ const { PaneOverlay } = await import("./InlineHtml");
 const { TimelineRowView } = await import("./rows");
 
 /**
- * Inline pages (docs/notes/inline-html.md) over the mock's s-r1 in its "html" state: a working
- * turn showing docs/hello.html (renders) and docs/gone.html (missing). The frame's document,
- * its scripts and its size are e2e/inline-html.spec.ts's.
+ * Inline pages over the mock's s-r1 in its "html" state: a working turn showing
+ * docs/hello.html (renders) and docs/gone.html (missing). The frame's document, its scripts
+ * and its size are e2e/inline-html.spec.ts's.
  */
 
 const base = { parentToolUseId: "", createdAtMs: 1, updatedAtMs: 1, streaming: false };

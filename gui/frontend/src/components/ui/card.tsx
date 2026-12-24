@@ -3,8 +3,7 @@ import { cn } from "@/lib/utils"
 
 /**
  * shadcn's Card (new-york), on the raised surface with the type roles and the radius scale.
- * The app's panes are its own; pages the model writes use it through @cf/ui
- * (docs/notes/page-library.md).
+ * The app's panes are its own; pages the model writes use it through @cf/ui.
  */
 function Card({ className, ...props }: React.ComponentProps<"div">) {
   return (

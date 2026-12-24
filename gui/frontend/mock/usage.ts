@@ -1,6 +1,6 @@
 /**
- * Mock token usage (docs/notes/session-usage.md): a thread's buckets priced like the
- * daemon's internal/pricing; a model it has no rate for is unpriced. Seeded on s-1.
+ * Mock token usage: a thread's buckets priced like the daemon's internal/pricing; a
+ * model it has no rate for is unpriced. Seeded on s-1.
  */
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import type { UsageBucketSchema } from "../src/gen/codefoundry/v1/thread_lifecycle_pb";

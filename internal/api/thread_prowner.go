@@ -8,8 +8,8 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 )
 
-// PullRequestOwner names the thread whose own link a thread's link to a pull request is
-// (docs/notes/pr-task-forward.md).
+// PullRequestOwner names the thread whose own link a thread's link to a pull request
+// is.
 func (h *Thread) PullRequestOwner(ctx context.Context, req *connect.Request[v1.PullRequestOwnerRequest]) (*connect.Response[v1.PullRequestOwnerResponse], error) {
 	owner, err := h.store.PullRequestOwner(ctx, req.Msg.GetId(), req.Msg.GetRepoSlugs(), int(req.Msg.GetNumber()))
 	if err != nil {

@@ -65,7 +65,7 @@ describe("Composer without a project", () => {
   });
 });
 
-describe("the first-run welcome (docs/notes/welcome-composer.md)", () => {
+describe("the first-run welcome", () => {
   const noProjects = () => {
     useProjectsStore.setState({ byId: {}, order: [], loaded: true });
   };
@@ -180,7 +180,7 @@ describe("the first-run welcome (docs/notes/welcome-composer.md)", () => {
   });
 });
 
-describe("Escape with nothing typed (docs/notes/remove-dashboard.md)", () => {
+describe("Escape with nothing typed", () => {
   const escape = () => {
     fireEvent.keyDown(screen.getByTestId("composer-input"), { key: "Escape" });
   };

@@ -8,7 +8,7 @@ import (
 
 // Respond on a request that was answered or cancelled between a caller's read and its
 // answer names how it was resolved, keeping the error kind it had (thread.respond reads
-// the items again on it; docs/notes/thread-respond-resolved-requests.md).
+// the items again on it).
 func TestRespondNotPendingNamesResolution(t *testing.T) {
 	t.Parallel()
 	tests := []struct {

@@ -20,13 +20,12 @@ import { clearMatches, paintedKey, paintMatches, revealMatch, timelineIn } from 
 import "./find.css";
 
 /**
- * The in-thread find's layer over a thread body (docs/notes/search-2-thread-find.md): it
- * picks the current match when the query changes (the first at or below the top of the
- * list, or the item a hand-off named), brings each new current match into view (opening a
- * folded question and putting it back when the match moves on or the bar closes), paints
- * the matches on the rows that render (again as rows mount and text streams in), and
- * draws the match map, a tick per match along the list's scrollbar. Nothing while the
- * thread's find bar is closed.
+ * The in-thread find's layer over a thread body: it picks the current match when the
+ * query changes (the first at or below the top of the list, or the item a hand-off
+ * named), brings each new current match into view (opening a folded question and putting
+ * it back when the match moves on or the bar closes), paints the matches on the rows that
+ * render (again as rows mount and text streams in), and draws the match map, a tick per
+ * match along the list's scrollbar. Nothing while the thread's find bar is closed.
  */
 export function FindLayer({ threadId, paneRef }: { threadId: string; paneRef: RefObject<HTMLElement | null> }) {
   const open = useThreadFindOpen(threadId);

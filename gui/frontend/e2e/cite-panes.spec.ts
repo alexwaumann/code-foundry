@@ -2,11 +2,11 @@ import { expect, test, type Page } from "@playwright/test";
 import { dragSelect, infoCardOff, mockPost, resetMock } from "./fixtures";
 import { openShellApp, paneNode, paneOf, rowNode, seedLayout, threadTab } from "./shell";
 
-// Citation marks per thread (docs/notes/citations.md, "Marks per thread"): two panes show
-// two threads, each body's cite layer paints its own quote under the same highlight name,
-// and one ending its mark leaves the other's. Only what needs the real highlight registry
-// and two mounted layers; the paint owners' union and each stale-mark case are vitest
-// (cite/citeDom.test.ts, cite/CiteLayer.test.tsx).
+// Citation marks per thread: two panes show two threads, each body's cite layer paints
+// its own quote under the same highlight name, and one ending its mark leaves the
+// other's. Only what needs the real highlight registry and two mounted layers; the paint
+// owners' union and each stale-mark case are vitest (cite/citeDom.test.ts,
+// cite/CiteLayer.test.tsx).
 
 test.beforeEach(async () => {
   await resetMock();

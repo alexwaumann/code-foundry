@@ -73,8 +73,7 @@ afterEach(() => {
   cleanup();
 });
 
-// The waiting segment of the pill above the composer and the panel it opens
-// (docs/notes/composer-row-pill.md); the list's rules are docs/notes/waiting-strip.md's.
+// The waiting segment of the pill above the composer and the panel it opens.
 describe("the waiting segment and its panel", () => {
   it("shows for a wake on a thread that reads plain idle, closed, with Stop waiting beside it", () => {
     setup({ wakes: [wake("sub-1", "pullRequest")] });

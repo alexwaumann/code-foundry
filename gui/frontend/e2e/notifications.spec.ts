@@ -2,11 +2,11 @@ import { expect, test, type Page } from "@playwright/test";
 import { mockPost, mockUrl, openApp, resetMock, threadsOpenAsTabs } from "./fixtures";
 
 /**
- * The bell (docs/notes/notifications-3-bell.md), what only a real browser shows: the popover
- * under the bell inside the window and the keyboard's way in and out, an arrival toast over the
- * app whose button runs its action, and a card's thread link moving the window to the thread in
- * its own space, and a GitHub card's Open PR opening the pull request's tab across the layout
- * stream. The list's order, counts, tones and which command each control runs:
+ * The bell, what only a real browser shows: the popover under the bell inside the window and
+ * the keyboard's way in and out, an arrival toast over the app whose button runs its action,
+ * and a card's thread link moving the window to the thread in its own space, and a GitHub
+ * card's Open PR opening the pull request's tab across the layout stream. The list's order,
+ * counts, tones and which command each control runs:
  * src/components/notifications/NotificationBell.test.tsx; the toast rules:
  * src/stores/notificationToasts.test.ts.
  */

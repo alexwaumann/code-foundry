@@ -18,8 +18,8 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/pagestorage"
 )
 
-// The user's word list (docs/notes/dictation-vocabulary.md): one file, and no part of the
-// snapshot, of an event, of an error or of the log, which say at most that it changed.
+// The user's word list: one file, and no part of the snapshot, of an event, of an error
+// or of the log, which say at most that it changed.
 
 // Its bounds.
 const (

@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { buildShellSections, needsBySpace, needsList, needsScopeOf, shellRows, shellThreadOrder, type ShellListOptions, type ShellListThread } from "./shellSections";
 
 /**
- * The shell sidebar's sections (docs/notes/shell-model.md, "Sidebar"). Threads come in creation
- * order (oldest first), as the threads store keeps them; "A" is the current space.
+ * The shell sidebar's sections. Threads come in creation order (oldest first), as the threads
+ * store keeps them; "A" is the current space.
  */
 
 const t = (id: string, o: Partial<ShellListThread> = {}): ShellListThread => ({
@@ -91,7 +91,7 @@ describe("the shell sidebar's sections", () => {
     expect(rows.filter((r) => r.startsWith("needs") || r.startsWith("# Needs"))).toEqual([]);
   });
 
-  // docs/notes/snooze-without-teardown.md: a snooze keeps the pin for when the thread wakes.
+  // A snooze keeps the pin for when the thread wakes.
   it("a pinned snoozed or saved thread is under Snoozed, not among the pinned, and back in its pinned place once it wakes", () => {
     const until = Date.now() + 60_000;
     const world = (o: Partial<ShellListThread>) => [t("p", { pinned: true, ...o }), t("q", { pinned: true }), t("i", { lastActivityAtMs: 1 })];
@@ -188,7 +188,7 @@ describe("a space tab's count (needsBySpace)", () => {
   });
 });
 
-describe("a thread that calls without blocking: woken, a notification, an API error (docs/notes/shell-25c-keys-drafts.md)", () => {
+describe("a thread that calls without blocking: woken, a notification, an API error", () => {
   const woke = (id: string, o: Partial<ShellListThread> = {}) => t(id, { group: "prompt", nudge: true, ...o });
   const W: ShellListThread[] = [
     t("idle-a", { lastActivityAtMs: 100 }),

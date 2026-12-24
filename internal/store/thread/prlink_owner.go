@@ -5,10 +5,10 @@ import (
 	"strings"
 )
 
-// The owner of a thread's link (docs/notes/pr-task-forward.md). A parent carries its
-// created threads' links as copies (LinkChild, prlink_children.go), each naming the
-// direct child it came through. pr.task --thread forwards a task given to the parent to
-// the thread whose own work the link is: the owner.
+// The owner of a thread's link. A parent carries its created threads' links as copies
+// (LinkChild, prlink_children.go), each naming the direct child it came through.
+// pr.task --thread forwards a task given to the parent to the thread whose own work the
+// link is: the owner.
 
 // LinkOwner follows start's link to the pull request (number, any of slugs, case aside)
 // down its CreatedBy chain: a link that is not a child copy is its thread's own, so that

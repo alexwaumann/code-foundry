@@ -1,8 +1,8 @@
 /**
- * The Projects view's models (components/projects, docs/notes/projects-redesign-1-index.md):
- * the index's rows (projects and workspaces by last activity, each with a status
- * sentence), a project page's checkouts (cells and order) and details. Pure; inputs are
- * the projects, threads and workspaces slices' shapes.
+ * The Projects view's models (components/projects): the index's rows (projects and
+ * workspaces by last activity, each with a status sentence), a project page's checkouts
+ * (cells and order) and details. Pure; inputs are the projects, threads and workspaces
+ * slices' shapes.
  */
 import type { CheckRollupView, DefaultBranchView } from "@/api/gh";
 import { isRemoteless, type GitStatusView, type ProjectView, type WorktreeView } from "@/api/project";

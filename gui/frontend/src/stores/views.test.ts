@@ -7,8 +7,8 @@ import { requestPaneFocus, requestPaneFocusOverSheets } from "./shellView";
 const closedPalette = { open: false, query: "", commandName: null, page: "commands" as const, returnTo: "content" as const };
 
 describe("showView", () => {
-  // view.pullrequests and view.projects open their tab in the layout and send no ShowView
-  // (docs/notes/shell-22-retire-verbs.md); neither do the item verbs, whose old names were panel.*.
+  // view.pullrequests and view.projects open their tab in the layout and send no ShowView; neither
+  // do the item verbs, whose old names were panel.*.
   it.each(["pullrequests", "projects", "panel.file", "panel.diff", "panel.pr", "panel.mcp", "panel.gallery"])("%s is no view: ignored", (name) => {
     useUiStore.setState({ selection: { kind: "thread", id: "a" } });
     useViewsStore.setState({ settingsOpen: true, helpOpen: false });
@@ -17,7 +17,7 @@ describe("showView", () => {
     expect(useViewsStore.getState().settingsOpen).toBe(true);
   });
 
-  it("\"dashboard\" (removed, docs/notes/remove-dashboard.md) is an unknown name: ignored", () => {
+  it("\"dashboard\" (removed) is an unknown name: ignored", () => {
     useUiStore.setState({ selection: { kind: "thread", id: "a" } });
     useViewsStore.setState({ settingsOpen: true, helpOpen: false });
     expect(showView("dashboard")).toBe(false);

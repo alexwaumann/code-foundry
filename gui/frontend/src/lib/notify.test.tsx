@@ -5,9 +5,9 @@ import { dismissNotice, notify, notifyProgress } from "./notify";
 import { dropToasterTimers } from "@/test/toaster";
 
 /**
- * notify over a real Toaster (sonner cannot be spied on, docs/notes/testing-gotchas.md):
- * each level is its own card, the options land where the card shows them, a progress toast
- * turns into its result in place, and dismiss takes toasts down.
+ * notify over a real Toaster (sonner cannot be spied on): each level is its own card, the
+ * options land where the card shows them, a progress toast turns into its result in place,
+ * and dismiss takes toasts down.
  */
 
 const toasts = () => [...document.querySelectorAll<HTMLElement>("[data-sonner-toast]")];

@@ -9,8 +9,7 @@
 //
 // The labels' decoding, the guard and the grammars are ported from Hex
 // (https://github.com/anomalyco/hex, src/dictation/cleanup, MIT: see
-// gui/frontend/public/HEX-LICENSE.md). docs/notes/dictation-cleanup-model.md says what was
-// left out and what was measured.
+// gui/frontend/public/HEX-LICENSE.md).
 package cleanup
 
 import (

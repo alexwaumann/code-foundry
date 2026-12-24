@@ -1,6 +1,6 @@
 /**
- * A thread's MCP servers in the mock daemon (docs/notes/mcp-panel.md): the sketch's six
- * servers (docs/sketches/mcp-panel), covering every status, seeded on the scripted thread
+ * A thread's MCP servers in the mock daemon: the sketch's six servers
+ * (docs/sketches/mcp-panel), covering every status, seeded on the scripted thread
  * (mock/thread.ts load) and the live default-world threads (seed). The RPCs and commands over
  * them are mock/areas/conversation/mcp.ts's.
  *

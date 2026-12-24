@@ -2,10 +2,10 @@ package dictate
 
 import "time"
 
-// The release tail (docs/notes/dictation-release-tail.md): people let go of the hold key
-// while the last word is still sounding, so a session ended by a release listens on for a
-// moment. It is here because only the engine sees speech window by window; the daemon gets
-// edges that lag by hundreds of milliseconds, and the host only a level.
+// The release tail: people let go of the hold key while the last word is still sounding,
+// so a session ended by a release listens on for a moment. It is here because only the
+// engine sees speech window by window; the daemon gets edges that lag by hundreds of
+// milliseconds, and the host only a level.
 //
 // The rules and their numbers are Hex's (release_tail in its dictation.rs), in Silero's 32 ms
 // windows instead of its 20 ms frames.

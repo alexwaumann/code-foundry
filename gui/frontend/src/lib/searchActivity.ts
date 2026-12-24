@@ -1,6 +1,6 @@
 /**
- * The sidebar's search row, the part that is not a component
- * (docs/notes/search-sidebar-row.md): what it says for the daemon's activity.
+ * The sidebar's search row, the part that is not a component: what it says
+ * for the daemon's activity.
  */
 import type { SearchActivityView } from "@/api/search";
 

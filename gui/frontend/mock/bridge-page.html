@@ -43,8 +43,8 @@ cf.ready.then(() => {
   s.set("visits", visits);
   $("visits").textContent = String(visits);
 });
-// A tally drawn from storage in onChange, so the card and a tab of this page stay in step
-// (docs/notes/page-storage-change-event.md).
+// A tally drawn from storage in onChange, so the card and a tab of this page stay in
+// step.
 cf.ready.then(() => {
   if (!cf.thread) return;
   const t = cf.storage("tally");
@@ -70,7 +70,7 @@ cf.ready.then(
     document.body.dataset.readonly = String(r.readOnly.length);
   },
   (e) => {
-    // No bridge here (a frame that followed a link to this page): docs/notes/bridge-fix-frames.md.
+    // No bridge here (a frame that followed a link to this page).
     $("thread").textContent = e.code + ": " + e.message;
     document.body.dataset.ready = "no";
   },

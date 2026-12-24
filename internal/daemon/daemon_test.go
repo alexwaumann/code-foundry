@@ -290,7 +290,7 @@ func TestRequireBearerAndCORS(t *testing.T) {
 		{"wails in dev mode", true, http.MethodPost, withToken("wails://localhost"), http.StatusTeapot, "wails://localhost"},
 		{"wails scheme, other host", true, http.MethodOptions, preflight("wails://evil.example"), http.StatusUnauthorized, ""},
 		// No loopback origin outside dev mode: the dev frontend's, this daemon's pages
-		// origin, another daemon's pages origin (docs/notes/bridge-fix-crosshome.md).
+		// origin, another daemon's pages origin.
 		{"dev frontend without --dev", false, http.MethodOptions, preflight("http://127.0.0.1:9245"), http.StatusUnauthorized, ""},
 		{"dev frontend without --dev, token", false, http.MethodPost, withToken("http://localhost:9245"), http.StatusTeapot, ""},
 		{"pages origin", false, http.MethodOptions, preflight("http://127.0.0.1:9300"), http.StatusUnauthorized, ""},

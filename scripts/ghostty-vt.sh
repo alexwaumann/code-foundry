@@ -7,7 +7,7 @@
 # libghostty-vt-static.pc, which this script writes: the release ships no pkg-config
 # file, and the Go bindings link through one. Idempotent: exits early when the .pc is
 # there. Called by `make ghostty-vt`; the Makefile reads the prefix with `--print-prefix`
-# and the key with `--print-key`. See docs/notes/libghostty-vt-prebuilt.md.
+# and the key with `--print-key`.
 #
 # Many worktrees build at once, so the install is shared and atomic: one download per
 # machine under a per-key lock, unpacked into a temporary directory inside the cache and
@@ -21,8 +21,7 @@ set -euo pipefail
 
 # ---- pins ------------------------------------------------------------------------------
 # A new version changes what is linked into code-foundry: redo its section of
-# scripts/THIRD-PARTY-NOTICES.txt from the release's deps/libghostty-vt-third-party.json
-# (docs/notes/libghostty-vt-notices.md).
+# scripts/THIRD-PARTY-NOTICES.txt from the release's deps/libghostty-vt-third-party.json.
 VT_VERSION="1.0.1"
 # sha256 of ghostty-vt-<version>.xcframework.zip, as in the release's SHA256SUMS.
 VT_SHA256="c0f9631277f726154c8f521954d17cdc41aac4626fc0df8cf925a19ee58e829b"

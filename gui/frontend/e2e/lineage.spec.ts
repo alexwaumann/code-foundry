@@ -2,18 +2,18 @@ import { expect, test, type Page } from "@playwright/test";
 import { mockPost, mockUrl, openApp, resetMock, row, threadsOpenAsTabs } from "./fixtures";
 
 /**
- * Thread lineage in the GUI (docs/notes/agents-3-lineage-gui.md) over the mock's
- * POST /__mock/lineage (World.addLineage): "Fix login redirect" (s-l-parent, working)
- * created "Add retry to login redirect" (s-l-child, finished, its log opening with the
- * daemon's "Created by" note) and six siblings of it, one archived; s-l-child created
- * "Write retry backoff tests" (s-l-grand), which recorded its creator as "Add retry to
- * login redirect (old)": the creator is resolved by its id and shown under its current
- * name (docs/notes/lineage-by-id.md), the recorded one only once it is removed.
+ * Thread lineage in the GUI over the mock's POST /__mock/lineage (World.addLineage):
+ * "Fix login redirect" (s-l-parent, working) created "Add retry to login redirect"
+ * (s-l-child, finished, its log opening with the daemon's "Created by" note) and six
+ * siblings of it, one archived; s-l-child created "Write retry backoff tests"
+ * (s-l-grand), which recorded its creator as "Add retry to login redirect (old)": the
+ * creator is resolved by its id and shown under its current name, the recorded one
+ * only once it is removed.
  *
  * A thread another thread created is out of the sidebar while its creator exists, with no
- * setting or override to change that (docs/notes/no-sidebar-override-1-gui.md); it is
- * reached through its creator's thread info card. POST /__mock/thread/forget removes a
- * creator alone, leaving its children orphaned: they join the sidebar.
+ * setting or override to change that; it is reached through its creator's thread info
+ * card. POST /__mock/thread/forget removes a creator alone, leaving its children
+ * orphaned: they join the sidebar.
  */
 
 const P = "s-l-parent";
@@ -92,8 +92,8 @@ test.describe("child threads", () => {
   // Not in the attention count while their creator exists, counted once orphaned:
   // src/stores/threads.test.ts ("attentionIds leaves out a child thread").
 
-  // cmd+shift+n opens the Needs-you popup of the next thread waiting on the user (shell-model.md, Keys);
-  // cmd+1..9 still open the list's rows.
+  // cmd+shift+n opens the Needs-you popup of the next thread waiting on the user; cmd+1..9 still open
+  // the list's rows.
   test("cmd+shift+n and cmd+1..9 walk the shown rows only", async ({ page }) => {
     await openApp(page);
     await expect(row(page, `s:${P}`)).toBeVisible();
@@ -123,9 +123,8 @@ test.describe("child threads", () => {
     await page.keyboard.press(`Meta+${String(n)}`);
     await expect.poll(shownId).toBe(C);
     // The orphan asking for a permission joins Needs you and cmd+shift+n's round; s-l-allow's API
-    // error is not an ask (shell-25c-keys-drafts.md: it goes to the top of Active), nor is C's
-    // finished turn. Opening a thread's popup can drop it from the list (and the round), so walk
-    // until both were reached.
+    // error is not an ask (it goes to the top of Active), nor is C's finished turn. Opening a
+    // thread's popup can drop it from the list (and the round), so walk until both were reached.
     const visited = new Set<string>();
     for (let i = 0; i < 8 && visited.size < 2; i++) {
       const prev = await popupId();

@@ -1,9 +1,8 @@
 /**
- * A click on a rail (docs/notes/shell-model.md, "Small windows" and "Collapsing a pane";
- * docs/notes/shell-25j-rail-click.md): anywhere that is not one of its controls opens the pane on
- * its selected tab (a collapsed pane as its Expand pane button does, a folded one as its selected
- * icon does); an icon still opens on that tab; the buttons do what they did; a click from the
- * tab's context menu (a portal) is not a click on the rail.
+ * A click on a rail: anywhere that is not one of its controls opens the pane on its selected tab
+ * (a collapsed pane as its Expand pane button does, a folded one as its selected icon does); an
+ * icon still opens on that tab; the buttons do what they did; a click from the tab's context menu
+ * (a portal) is not a click on the rail.
  */
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

@@ -3,11 +3,11 @@ import { infoCardOff, mockPost, openApp, resetMock } from "./fixtures";
 import { openRowThread } from "./shell-threads";
 
 /**
- * Two lead threads talking (docs/notes/other-thread-lines.md) over the mock's s-pl-a (the
- * sender) and s-pl-b (the receiver), mock/peerLines.ts. What a component test cannot show:
- * a line changing in place in the virtualized list moves no row above it and is not
- * remounted. The grouping, the words, the frozen form, the link and the From row's
- * expansion are unit tested (lib/peerLines.test.ts, components/thread/PeerLine.test.tsx).
+ * Two lead threads talking over the mock's s-pl-a (the sender) and s-pl-b (the receiver),
+ * mock/peerLines.ts. What a component test cannot show: a line changing in place in the
+ * virtualized list moves no row above it and is not remounted. The grouping, the words,
+ * the frozen form, the link and the From row's expansion are unit tested
+ * (lib/peerLines.test.ts, components/thread/PeerLine.test.tsx).
  */
 
 type State = "waiting" | "replied" | "asked-back" | "workers" | "frozen";

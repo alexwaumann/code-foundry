@@ -1,11 +1,10 @@
 // Package shot brokers screenshots of plugin surfaces between whoever asks
 // (PluginService.ShotSurface: the CLI's plugin surface --shot) and the app's host, which
-// draws them (docs/notes/plugin-surface-shot-daemon.md), and page checks
-// (PageService.CheckPage, a ShotRequest with a page: docs/notes/page-self-check.md), which
-// the host renders the same way and answers with a report. The host holds one capturer
-// stream (UiService.WatchShots) and answers each request by its id (UiService.PublishShot);
-// the broker numbers requests, waits for the answer with a timeout and caps its size. It
-// owns no process and imports no store: with no capturer, a shot fails at once.
+// draws them, and page checks (PageService.CheckPage, a ShotRequest with a page), which the
+// host renders the same way and answers with a report. The host holds one capturer stream
+// (UiService.WatchShots) and answers each request by its id (UiService.PublishShot); the
+// broker numbers requests, waits for the answer with a timeout and caps its size. It owns
+// no process and imports no store: with no capturer, a shot fails at once.
 package shot
 
 import (

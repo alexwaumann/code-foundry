@@ -20,10 +20,9 @@ import { dropToasterTimers } from "@/test/toaster";
 vi.mock("@/api/command", async (orig) => ({ ...(await orig<typeof import("@/api/command")>()), ...(await import("@/test/daemonFakes")).commandFakes }));
 
 /**
- * The servers of a thread and of the threads below it (docs/notes/server-rollup.md): which
- * rows, their words, what a click and the two buttons run, and when a row leaves. What needs
- * a browser (xterm attaching, the keyboard landing in it, Attach counts, hover) stays in
- * e2e/server-rollup.spec.ts.
+ * The servers of a thread and of the threads below it: which rows, their words, what a click
+ * and the two buttons run, and when a row leaves. What needs a browser (xterm attaching, the
+ * keyboard landing in it, Attach counts, hover) stays in e2e/server-rollup.spec.ts.
  */
 
 const rows = () => screen.queryAllByTestId("ti-server");

@@ -15,8 +15,7 @@ import "google/protobuf/timestamp.proto";
 // the daemon records the conversation as items the GUI draws. A connected thread owns
 // one claude process; a disconnected thread owns none and the next message resumes it
 // (claude --resume). The lifecycle messages (Thread, CreateThreadRequest, ...) are in
-// thread_lifecycle.proto. See docs/notes/rendered-threads-1-daemon.md and
-// docs/notes/rendered-only.md.
+// thread_lifecycle.proto.
 service ThreadService {
   // Create spawns claude in a worktree and returns the thread in STARTING state.
   rpc Create(CreateThreadRequest) returns (CreateThreadResponse) {}
@@ -29,7 +28,7 @@ service ThreadService {
   // Wait blocks until a thread meets a condition (ThreadWaitCondition), returning at
   // once when it already does, or until the timeout (timed_out set, not an error). It
   // follows the thread list's changes, never polls. NOT_FOUND for an unknown thread or
-  // one removed while waiting. The thread.wait command (docs/notes/agents-1-wait-events.md).
+  // one removed while waiting. The thread.wait command.
   rpc Wait(WaitThreadRequest) returns (WaitThreadResponse) {}
   // Rename sets a user-chosen name and disables auto-naming for the thread.
   rpc Rename(RenameThreadRequest) returns (RenameThreadResponse) {}
@@ -39,7 +38,7 @@ service ThreadService {
   // applies. Synchronous: it returns the renamed thread once the model answered, bounded
   // by the naming timeout. While it runs the thread's naming flag is set. FAILED_PRECONDITION
   // for a resident thread, a thread with no user message yet, or one already being
-  // renamed. See docs/notes/regenerate-thread-name.md.
+  // renamed.
   rpc RegenerateName(RegenerateNameRequest) returns (RegenerateNameResponse) {}
   // Remove forgets a thread. Stops its Claude first if it runs. Removing also removes,
   // the same way and first, every thread below it (ThreadFilter.archive_cascade_of lists
@@ -76,8 +75,7 @@ service ThreadService {
   // longer follows that workspace; the workspace is untouched) and adds a timeline
   // note. A live Claude restarts, resuming the conversation, for its new --add-dir list
   // once it is idle at its prompt; a stopped thread takes it at its next start. Refused
-  // for a thread without a project and for one running in its workspace's folder. See
-  // docs/notes/thread-project-set.md.
+  // for a thread without a project and for one running in its workspace's folder.
   rpc AddProject(AddThreadProjectRequest) returns (AddThreadProjectResponse) {}
   // Move takes a thread without a project into one project or one workspace, placed as
   // Create would place a new thread there (a new worktree on a new or existing branch,
@@ -89,8 +87,7 @@ service ThreadService {
   // call returns at once), otherwise the call returns once it moved. Any failure leaves
   // the thread without a project, with a timeline note and the worktrees the move made
   // removed. FAILED_PRECONDITION for a thread with a project, an archived or resident
-  // one, a missing transcript, a move under way, and Create's placement refusals. See
-  // docs/notes/move-no-project-1-daemon.md.
+  // one, a missing transcript, a move under way, and Create's placement refusals.
   rpc Move(MoveThreadRequest) returns (MoveThreadResponse) {}
   rpc RemoveProject(RemoveThreadProjectRequest) returns (RemoveThreadProjectResponse) {}
   // LinkPullRequest links a GitHub pull request to a thread by hand (source manual),
@@ -99,7 +96,7 @@ service ThreadService {
   // the thread has is a quiet success (linked false). Any state. INVALID_ARGUMENT for
   // anything that is not a GitHub pull request. The thread is republished when the link
   // is new. With review it is linked as a review of a head commit instead (always
-  // republished; internal/store/thread/prlink_review.go). See docs/notes/pr-daemon-actions.md.
+  // republished; internal/store/thread/prlink_review.go).
   rpc LinkPullRequest(LinkThreadPullRequestRequest) returns (LinkThreadPullRequestResponse) {}
   // PullRequestOwner names the thread whose own link a thread's link to a pull request
   // comes from: the thread itself when its link is its own (Claude's record, its branch,
@@ -108,19 +105,18 @@ service ThreadService {
   // not a copy. A removed hop, a cycle or a chain deeper than the lineage limit answers
   // the thread itself. The pull request matches by number and any of repo_slugs, case
   // aside. NOT_FOUND for an unknown thread (removed: as Get). pr.task --thread forwards
-  // a task with it (docs/notes/pr-task-forward.md).
+  // a task with it.
   rpc PullRequestOwner(PullRequestOwnerRequest) returns (PullRequestOwnerResponse) {}
   // Checkouts resolves a thread (by id, else the thread one of whose checkouts holds the
   // cwd, the deepest winning) and lists one checkout per project in its set: the primary
   // at its cwd; in worktree mode a git member's worktree on the thread's branch, a plain
-  // folder the folder; otherwise each member's own checkout. See
-  // docs/notes/workspaces-v2-1-threads.md.
+  // folder the folder; otherwise each member's own checkout.
   rpc Checkouts(ThreadCheckoutsRequest) returns (ThreadCheckoutsResponse) {}
   // CheckPlacement reports where a new thread with these projects, branch and mode would
   // go, per project, without making or changing anything: a new worktree at a path, an
   // existing checkout it would share, a plain folder, or the refusal Create would give
   // (with its message). It runs Create's own placement checks, so the two agree; like and
-  // creator inheritance are not considered. See docs/notes/thread-info-facts.md.
+  // creator inheritance are not considered.
   rpc CheckPlacement(CheckPlacementRequest) returns (CheckPlacementResponse) {}
   // Pin pins or unpins a thread. Pinned threads sit in their own section at the top of
   // the GUI's thread list. Persisted; any state.
@@ -161,24 +157,23 @@ service ThreadService {
   // cleared is false, and nothing changes, when the thread is not woken. Persisted.
   rpc ClearSnoozeEnded(ClearSnoozeEndedRequest) returns (ClearSnoozeEndedResponse) {}
   // SnoozeEvents lists the events a thread can be snoozed until now: its open, non-draft
-  // pull requests' pending conditions and running plugins' wake sources
-  // (docs/notes/snooze-until-event.md).
+  // pull requests' pending conditions and running plugins' wake sources.
   rpc SnoozeEvents(SnoozeEventsRequest) returns (SnoozeEventsResponse) {}
   // MarkUnread puts an idle thread at its prompt back into NEEDS_ATTENTION "finished",
   // the status of a turn that ended unseen (the sidebar's Done), cleared as that one is:
   // a new view, the thread gaining the focus, a message or a new turn. A view already
   // open does not clear it. FAILED_PRECONDITION for any other thread (working, starting,
   // setting up, asking, in error, needing attention, waiting, archived, snoozed, saved).
-  // Fires no wake. Persisted. docs/notes/thread-mark-unread.md.
+  // Fires no wake. Persisted.
   rpc MarkUnread(MarkUnreadRequest) returns (MarkUnreadResponse) {}
   // Label adds and removes a thread's labels (clear first, then remove, then add) and
-  // returns the thread. Any state. Persisted. See docs/notes/agents-2-metadata.md.
+  // returns the thread. Any state. Persisted.
   rpc Label(LabelThreadRequest) returns (LabelThreadResponse) {}
   // Report records the thread's report (status, summary, JSON data), replacing the
   // previous one, stamped report_at. Any state. Persisted.
   rpc Report(ReportThreadRequest) returns (ReportThreadResponse) {}
   // A created thread asks its creator something and keeps working: the creator gets a
-  // wake (docs/notes/thread-ask.md), and answers with Send.
+  // wake, and answers with Send.
   rpc Ask(AskThreadRequest) returns (AskThreadResponse) {}
   // PassUp passes a worker's question or permission prompt up to the user for its lead (a
   // thread above it): the worker's pending question-tool prompt or its thread ask becomes a
@@ -188,8 +183,7 @@ service ThreadService {
   // the lead), and the lead gets a wake saying what the user answered. The daemon also
   // passes a permission prompt up itself when the lead ended a turn it was told of it in
   // without answering (passed_up.by_app). FAILED_PRECONDITION for a thread the lead did not
-  // create, a request no longer open or already passed up. docs/notes/pass-up-question.md,
-  // docs/notes/pass-up-permission.md.
+  // create, a request no longer open or already passed up.
   rpc PassUp(PassUpQuestionRequest) returns (PassUpQuestionResponse) {}
   // SetBudget sets the thread's spending limit (Thread.budget_usd; 0 clears it). A
   // budget above the thread's cost re-arms the budget stop. Any state. Persisted.
@@ -199,7 +193,6 @@ service ThreadService {
   // with origin WAKE) through Send, which starts a stopped subscriber and unsnoozes it.
   // Edge-triggered, and once at once when the target already meets the condition.
   // FAILED_PRECONDITION for a subscription to itself or the reverse of an existing one.
-  // See docs/notes/agents-4-wake.md.
   rpc Subscribe(SubscribeThreadRequest) returns (SubscribeThreadResponse) {}
   // Unsubscribe removes a subscription by id, or every subscription of a subscriber to a
   // target. NOT_FOUND when nothing matched.
@@ -207,8 +200,7 @@ service ThreadService {
   // ListSubscriptions lists one subscriber's subscriptions, or every thread's.
   rpc ListSubscriptions(ListThreadSubscriptionsRequest) returns (ListThreadSubscriptionsResponse) {}
   // Removes everything that would wake a thread: its subscriptions and the wakes on their
-  // way to it, and stops its background shells. Child threads and subagents run on
-  // (docs/notes/wait-list-daemon.md).
+  // way to it, and stops its background shells. Child threads and subagents run on.
   rpc StopWaiting(StopThreadWaitingRequest) returns (StopThreadWaitingResponse) {}
   // StageAttachment stores an image or PDF a message refers to and returns its path.
   // The file comes as bytes or as an absolute path the daemon reads (a file dropped on
@@ -232,14 +224,12 @@ service ThreadService {
   // their user_message items. Only the user's own: wake messages, messages another
   // thread sent (SendThreadMessageRequest.by_thread_id, a created thread's first prompt)
   // and attachment-only messages are left out, and so are threads a plugin owns and,
-  // for PROJECT and ALL, hidden child threads. Archived threads count. See
-  // docs/notes/prompt-history-1-daemon.md.
+  // for PROJECT and ALL, hidden child threads. Archived threads count.
   rpc ListPrompts(ListPromptsRequest) returns (ListPromptsResponse) {}
   // Search finds threads by name and items by the text that stays visible when a turn
   // folds (user messages, Claude's text, questions and answers), from the daemon's
   // full-text index: the user's threads by default (what the sidebar can show, archived
-  // included), wider with include. Read-only. See thread_search.proto and
-  // docs/notes/search-3-index.md.
+  // included), wider with include. Read-only. See thread_search.proto.
   rpc Search(SearchThreadsRequest) returns (SearchThreadsResponse) {}
   // WatchThread streams one thread: a snapshot first, then appended/updated items, text
   // deltas and pending-request changes. While a WatchThread is open the thread counts as
@@ -267,8 +257,7 @@ service ThreadService {
   // Interrupt stops the running turn; pending requests are withdrawn. A no-op on a
   // thread that is not running. The user's own queued messages are taken out of Claude's
   // queue first and become not sent (MESSAGE_DELIVERY_UNSENT) instead of starting as the
-  // next turn; other threads' messages and wakes still start at once
-  // (docs/notes/cancel-queued-messages.md).
+  // next turn; other threads' messages and wakes still start at once.
   rpc Interrupt(InterruptThreadRequest) returns (InterruptThreadResponse) {}
   // CancelMessage takes back the user's own message Claude has not read: a queued one
   // leaves Claude's queue, a not sent one just goes. The item leaves the timeline (its
@@ -300,7 +289,7 @@ service ThreadService {
   // it); the thread's background agents and shells stop with the old process. Messages
   // sent meanwhile go to the new process. A thread whose Claude is not running is left
   // as it is (restarted false): its next message starts Claude with the current
-  // environment anyway. See docs/notes/plugins-env-restart.md.
+  // environment anyway.
   rpc Restart(RestartThreadRequest) returns (RestartThreadResponse) {}
   // Reseed gives a thread a fresh Claude session with a seed: its next process starts
   // a new conversation (no --resume) with the request's system prompt append and
@@ -311,13 +300,13 @@ service ThreadService {
   // once its turn and background work end (Thread.reseed_pending meanwhile); a stopped
   // one only records it. What "allow for session" granted dies with the old process, as
   // at any stop; the MCP status is kept until the new process reports. Any thread may be
-  // reseeded; a resident thread is the main user. See docs/notes/ember-1-primitives.md.
+  // reseeded; a resident thread is the main user.
   rpc Reseed(ReseedThreadRequest) returns (ReseedThreadResponse) {}
   // StopShell stops one of the thread's own background shells (Thread.background_shells):
   // its process group gets SIGTERM, then SIGKILL 3 seconds later. A note in the thread's
   // conversation records it, and Claude learns of it as of any shell that ends. NOT_FOUND
   // when the thread runs no such shell; FAILED_PRECONDITION when its process cannot be
-  // found. See docs/notes/thread-servers.md.
+  // found.
   rpc StopShell(StopThreadShellRequest) returns (StopThreadShellResponse) {}
   // McpStatus returns the thread's MCP servers as last checked. The daemon asks Claude
   // (mcp_status) at the start of every turn, again every few seconds while a server is
@@ -325,7 +314,7 @@ service ThreadService {
   // event). The last answer is kept while the thread is not running, also across daemon
   // restarts. refresh asks Claude now, starting a stopped thread without a prompt.
   // Without it a running thread not checked yet is asked once; status is unset when
-  // Claude never reported. See docs/notes/mcp-panel.md.
+  // Claude never reported.
   rpc McpStatus(McpStatusRequest) returns (McpStatusResponse) {}
   // McpReconnect reconnects one MCP server of a thread, starting a stopped thread
   // without a prompt (also how a login made out of band, `claude /mcp` in a shell, is
@@ -340,7 +329,7 @@ service ThreadService {
   // or plugin command). In Claude's order: its skills, then its built-ins, then plugin
   // skills. What Claude last reported, kept while the thread is not running (also across
   // daemon restarts); empty when it never answered a handshake. WatchThread carries every change (the
-  // `commands` event). See docs/notes/slash-commands-1-daemon.md.
+  // `commands` event).
   rpc SlashCommands(SlashCommandsRequest) returns (SlashCommandsResponse) {}
   // BuiltinSlashCommands returns Claude Code's own slash commands (built-ins and bundled
   // skills, minus the ones the app replaces), for a composer whose thread has no list of
@@ -355,8 +344,8 @@ service ThreadService {
   rpc ShowHtml(ShowThreadHtmlRequest) returns (ShowThreadHtmlResponse) {}
   // ShowTheme puts a theme card in a thread's conversation: a `theme` item at the thread's
   // current position, as ShowHtml places a page. code-foundry theme save adds one when it
-  // runs from the thread (docs/notes/theme-model-flow.md). The theme must be a valid theme
-  // file (InvalidArgument otherwise); nothing is written to the themes directory.
+  // runs from the thread. The theme must be a valid theme file (InvalidArgument
+  // otherwise); nothing is written to the themes directory.
   rpc ShowTheme(ShowThreadThemeRequest) returns (ShowThreadThemeResponse) {}
   // AddNote puts a note in a thread's conversation: a `note` item (a line the daemon
   // adds, not Claude's) at the thread's current position, as ShowHtml places a page. It
@@ -381,8 +370,7 @@ message ThreadItem {
   // A user message Claude read later than it arrived (it was queued while Claude worked):
   // the ordinal of the item it is shown after, behind any other message placed there with
   // a smaller ordinal. 0 for every other item. Order the log by (placed_after or ordinal,
-  // placed, ordinal); the ordinal stays what since/after compare
-  // (docs/notes/orch-queued-placement.md).
+  // placed, ordinal); the ordinal stays what since/after compare.
   int64 placed_after = 7;
   oneof payload {
     UserMessageItem user_message = 10;
@@ -422,19 +410,19 @@ message HtmlItem {
   string thumbnail = 7;
 }
 
-// A theme the thread saved (code-foundry theme save from the thread;
-// docs/notes/theme-model-flow.md). The GUI draws a card from the file as it was saved, so a
-// later save of the same id (another card) leaves this one as it was.
+// A theme the thread saved (code-foundry theme save from the thread). The GUI draws a card
+// from the file as it was saved, so a later save of the same id (another card) leaves this
+// one as it was.
 message ThemeItem {
   // The file as saved: id, name, scheme, from, pair, base and pins (path is empty).
   UserTheme theme = 1;
   // The save changed what a slot shows: --apply, or a save of the theme a slot already has.
   bool applied = 2;
-  // When applied: what the slot showed immediately before this save, which Undo puts back
-  // (docs/notes/theme-fuzz-daemon.md): another theme's id, or this theme's own id with
-  // previous_version when the save replaced the theme the slot already showed. Empty when
-  // there is nothing to undo (unknown, or a save that changed no colour). Undo is offered
-  // only while the slot still shows this card's colours.
+  // When applied: what the slot showed immediately before this save, which Undo puts
+  // back: another theme's id, or this theme's own id with previous_version when the save
+  // replaced the theme the slot already showed. Empty when there is nothing to undo
+  // (unknown, or a save that changed no colour). Undo is offered only while the slot
+  // still shows this card's colours.
   string previous = 3;
   // With previous = this theme's id: the version of its file this save replaced, kept in
   // the themes directory's history (theme.restore puts it back).
@@ -461,7 +449,7 @@ message UserMessageItem {
   string composer_text = 3;
   // Who sent it: the user (USER; UNSPECIFIED on items from before the field), or the
   // daemon for a wake subscription (WAKE: text is the header line and a fenced JSON
-  // block, as Claude got it; docs/notes/agents-4-wake.md).
+  // block, as Claude got it).
   MessageOrigin origin = 4;
   // WAKE only: the header line without its "[code-foundry wake] " prefix, e.g.
   // `Thread "Fix the login" (s-…) is idle: finished.`
@@ -471,8 +459,7 @@ message UserMessageItem {
   string wake_json = 6;
   // The resume note Claude got before the text, when something other than the user
   // (the budget stop, another thread's interrupt, an app restart) stopped its previous
-  // turn: one line starting "[code-foundry] " (docs/notes/orch-child-context.md).
-  // Empty for most messages.
+  // turn: one line starting "[code-foundry] ". Empty for most messages.
   string resume_note = 7;
   // Claude has the message but has not read it yet: it came while Claude worked, and Claude
   // reads it at its next tool call or when its reply ends. Once read the flag clears and
@@ -487,14 +474,14 @@ message UserMessageItem {
   // (ListPrompts) leaves such messages out.
   string sent_by_thread_id = 10;
   // A message another thread sent with thread send: what that thread is to this one, and
-  // its reply mark (docs/notes/thread-reply-mark.md). UNSPECIFIED for the user's messages,
-  // wakes, a created thread's first prompt (its task) and items from before the mark.
+  // its reply mark. UNSPECIFIED for the user's messages, wakes, a created thread's first
+  // prompt (its task) and items from before the mark.
   ThreadRelation sender_relation = 11;
   ReplyMark reply = 12;
-  // What became of a message sent while Claude worked (docs/notes/steer-segments.md):
-  // QUEUED while Claude has not read it (queued is true too), READ once it did (read_at
-  // says when), UNSENT when Claude's process ended or dropped it first. UNSPECIFIED for a
-  // message Claude took in at once, and for one read before the field existed.
+  // What became of a message sent while Claude worked: QUEUED while Claude has not read
+  // it (queued is true too), READ once it did (read_at says when), UNSENT when Claude's
+  // process ended or dropped it first. UNSPECIFIED for a message Claude took in at once,
+  // and for one read before the field existed.
   MessageDelivery delivery = 13;
   // READ only: when Claude read it. The GUI splits the turn there.
   google.protobuf.Timestamp read_at = 14;
@@ -509,7 +496,7 @@ enum MessageDelivery {
   // Claude read it mid-turn (or as the next turn's prompt).
   MESSAGE_DELIVERY_READ = 2;
   // Claude never read it: its process ended, it dropped the message, or an interrupt held
-  // it (docs/notes/cancel-queued-messages.md).
+  // it.
   MESSAGE_DELIVERY_UNSENT = 3;
   // The user took it back before Claude read it (Cancel), or sent it again (Re-send). Only
   // the ThreadItemChange that removes it from the timeline says so: no snapshot or page
@@ -637,8 +624,8 @@ message PassedUpQuestion {
   // or its permission prompt.
   bool thread_ask = 3;
   string assuming = 4;
-  // The app passed it up, not the lead: a permission prompt the lead did not answer
-  // (docs/notes/pass-up-permission.md).
+  // The app passed it up, not the lead: a permission prompt the lead did not
+  // answer.
   bool by_app = 5;
 }
 
@@ -707,7 +694,7 @@ message NoteItem {
   string created_by = 2;
   // A message this thread sent to another thread (not to its own worker), as the sender's
   // record of it: "Asked "Docs" (s-…) · waiting for a reply", then "· replied"; "Told … ·
-  // no reply needed". Updated in place (docs/notes/thread-reply-mark.md).
+  // no reply needed". Updated in place.
   ThreadMessageSent sent = 3;
 }
 
@@ -758,7 +745,7 @@ message ThreadItemsSnapshot {
   // is not running; empty when Claude never answered a handshake.
   repeated SlashCommand commands = 6;
   // The thread's subagent runs, in spawn order (never reordered by status); also while
-  // it is not running (the runs persist). See docs/notes/agents-1-daemon.md.
+  // it is not running (the runs persist).
   repeated ThreadAgentRun agents = 7;
   // WatchThread only: the thread's wake subscriptions (ListSubscriptions), then
   // ThreadEvent.subscriptions on every change.
@@ -977,7 +964,7 @@ message ThreadAgentsChange {
 message ListThreadItemsRequest {
   string thread_id = 1;
   // Unset: the whole snapshot. Set: one page of items (ListThreadItemsResponse.page),
-  // for an agent reading another thread (thread.read; docs/notes/agents-5-cli.md).
+  // for an agent reading another thread (thread.read).
   ThreadItemsQuery query = 2;
 }
 
@@ -1049,8 +1036,7 @@ message SendThreadMessageRequest {
   // The thread that sends it (the CLI sends $CODE_FOUNDRY_THREAD); empty for the user.
   // Kept on the item, so prompt history (ListPrompts) leaves the message out. Only the
   // user's message (none) ends a snooze; a thread's leaves the thread snoozed, and is
-  // FAILED_PRECONDITION on an archived thread it did not create
-  // (docs/notes/snooze-holds-archive-refuses.md).
+  // FAILED_PRECONDITION on an archived thread it did not create.
   string by_thread_id = 5;
   // A send by_thread_id to a thread whose --notify subscription from it ended (the thread
   // finished) subscribes it again the same way, armed on this message; true opts out
@@ -1060,7 +1046,7 @@ message SendThreadMessageRequest {
   // Required when by_thread_id is another thread than thread_id (INVALID_ARGUMENT
   // without): WANTED when the sender needs the answer (woken by it), NONE for an
   // instruction, a hand-off or information (the receiver does not confirm or report back;
-  // no --notify renewal). Ignored on the user's messages (docs/notes/thread-reply-mark.md).
+  // no --notify renewal). Ignored on the user's messages.
   ReplyMark reply = 7;
 }
 
@@ -1110,7 +1096,7 @@ message InterruptThreadRequest {
   string thread_id = 1;
   // The thread that asks for it (the CLI sends $CODE_FOUNDRY_THREAD); empty for the
   // user. A turn another thread stopped leaves a resume note: the next message Claude
-  // gets starts with a line saying who stopped it (docs/notes/orch-child-context.md).
+  // gets starts with a line saying who stopped it.
   string by_thread_id = 2;
 }
 

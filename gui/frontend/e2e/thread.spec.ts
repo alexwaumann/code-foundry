@@ -4,8 +4,8 @@ import { openPageTab } from "./shell";
 import { openRowThread } from "./shell-threads";
 
 /**
- * A thread (components/thread, docs/notes/rendered-threads-2-gui.md) over the
- * mock's scripted "Fix stale PR badge" (mock/thread.ts).
+ * A thread (components/thread) over the mock's scripted "Fix stale PR badge"
+ * (mock/thread.ts).
  */
 
 test.beforeEach(async () => {
@@ -362,8 +362,8 @@ test("reading deep into an open tool row when the turn ends: the row stays open 
 
 // Leaving a thread forgetting how it was folded (every finished turn folded, the rows the reader
 // opened closed): unit-tested in src/components/thread/timeline.test.tsx. Left here: back on
-// it, the list is where it was left, scrolled up (docs/notes/thread-switch-place.md; the
-// place itself, frame by frame: thread-switch-place.spec.ts), with the turn that ended folded.
+// it, the list is where it was left, scrolled up (the place itself, frame by frame:
+// thread-switch-place.spec.ts), with the turn that ended folded.
 test("leaving a thread scrolled up: back on it, the list is still scrolled up, with the turn folded", async ({ page }) => {
   await openThread(page, "streaming");
   const timeline = page.getByTestId("thread-timeline");

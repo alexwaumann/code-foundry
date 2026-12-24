@@ -44,7 +44,7 @@ type App struct {
 	Path string
 	// Bundled says it is inside an app bundle. Only a bundle gets folder toggles that
 	// can be relied on: an entry for a bare executable keeps the signature of the build
-	// that made it, and has to be removed and added again (docs/notes/tcc-read-errors.md).
+	// that made it, and has to be removed and added again.
 	Bundled bool
 }
 

@@ -5,13 +5,13 @@ import { cancelThreadMessage, resendNotSentMessage } from "@/stores/threadAction
 import { useThreadCtx } from "./context";
 
 /**
- * A message's own controls in its caption row (docs/notes/cancel-queued-messages.md), for
- * the user's own message Claude has not read: Cancel while it is queued (it leaves Claude's
- * queue and its text comes back to the composer); Re-send and Cancel once it was not sent
- * (Claude stopped first, or an interrupt held it). Plain words, always shown while they
- * apply (not on hover: they must be easy to find), so no tooltip. They sit at the row's left,
- * before Copy and the caption: the caption keeps its place when they go (Claude read the
- * message), and they are no taller than Copy, so the row keeps its height.
+ * A message's own controls in its caption row, for the user's own message Claude has not
+ * read: Cancel while it is queued (it leaves Claude's queue and its text comes back to the
+ * composer); Re-send and Cancel once it was not sent (Claude stopped first, or an interrupt
+ * held it). Plain words, always shown while they apply (not on hover: they must be easy to
+ * find), so no tooltip. They sit at the row's left, before Copy and the caption: the caption
+ * keeps its place when they go (Claude read the message), and they are no taller than Copy,
+ * so the row keeps its height.
  */
 export function MessageActions({ itemId, delivery, sent }: { itemId: string; delivery: Extract<DeliveryView, "queued" | "unsent">; sent: SentMessage }) {
   const { threadId, recoverMessage } = useThreadCtx();

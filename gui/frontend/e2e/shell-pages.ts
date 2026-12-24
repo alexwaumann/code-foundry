@@ -108,7 +108,7 @@ function splitOf(root: LayoutNode | null, paneId: string): { id: string; index: 
 export async function sizePane(page: Page, paneId: string, width: number): Promise<void> {
   const pane = paneOf(page, paneId);
   const measure = async () => Math.round((await pane.boundingBox())?.width ?? 0);
-  // Under the pane's minimum, proportions cannot draw it: a smaller window does (docs/notes/shell-25f-sizes.md).
+  // Under the pane's minimum, proportions cannot draw it: a smaller window does.
   if (width < paneMinimumOf((await layoutState()).spaces[0]?.root ?? null, paneId, true)) {
     await focusForNarrow(page, paneId);
     await windowFor(page, measure, width, true);

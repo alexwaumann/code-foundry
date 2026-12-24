@@ -1,14 +1,14 @@
 /**
- * Thread.setup for the mock (docs/notes/instant-threads-3-gui.md): POST
- * /__mock/thread/setup?id=…&state=… puts a thread where the daemon's setup would have it.
- * Each state is a script: the steps, relative to now, and what the row reads then. Adding
- * one is adding an entry to SETUP_SCRIPTS; World.scriptSetup applies it.
+ * Thread.setup for the mock: POST /__mock/thread/setup?id=…&state=… puts a thread where
+ * the daemon's setup would have it. Each state is a script: the steps, relative to now,
+ * and what the row reads then. Adding one is adding an entry to SETUP_SCRIPTS;
+ * World.scriptSetup applies it.
  *
- * The composer's side (docs/notes/instant-threads-4-composer.md): POST
- * /__mock/thread-setup?state=… makes the next thread.new with background-setup stop in that
- * state, and thread.setup.retry, .cancel and .discard (World's next to scriptSetup) move a
- * thread on as the daemon would. thread.send holds a message while a setup has not finished.
- * A setup with no state scripted ends before the thread is seen, as a fast one does.
+ * The composer's side: POST /__mock/thread-setup?state=… makes the next thread.new with
+ * background-setup stop in that state, and thread.setup.retry, .cancel and .discard (World's
+ * next to scriptSetup) move a thread on as the daemon would. thread.send holds a message
+ * while a setup has not finished. A setup with no state scripted ends before the thread is
+ * seen, as a fast one does.
  */
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";

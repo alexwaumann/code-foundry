@@ -1,11 +1,11 @@
 /**
- * A thread's subagent runs in the mock daemon (docs/notes/agents-1-daemon.md,
- * docs/notes/agents-2-gui.md): the sketch's five runs (docs/sketches/agents-panel) on the
- * scripted thread's "agents" state (POST /__mock/thread?state=agents, mock/thread.ts):
- * a finished foreground Explore with its report, two background general-purpose runs
- * still running with their activity, a nested run (spawn depth 2) under the first, and a
- * failed background run with its "Agent failed · …" note. The thread's
- * agents_running / background_agents_running follow the list (mock/world.ts threadMsg).
+ * A thread's subagent runs in the mock daemon: the sketch's five runs
+ * (docs/sketches/agents-panel) on the scripted thread's "agents" state (POST
+ * /__mock/thread?state=agents, mock/thread.ts): a finished foreground Explore with its
+ * report, two background general-purpose runs still running with their activity, a nested
+ * run (spawn depth 2) under the first, and a failed background run with its "Agent failed
+ * · …" note. The thread's agents_running / background_agents_running follow the list
+ * (mock/world.ts threadMsg).
  *
  * The commands thread.agents and thread.agent.open (any active thread)
  * and thread.agent.up (the subagent view, or the CLI), like the daemon's. "PR 1" and the

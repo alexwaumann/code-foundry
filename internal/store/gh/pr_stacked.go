@@ -13,7 +13,7 @@ import (
 // Deleting a branch closes every open pull request that is based on it, and GitHub does not let
 // anybody reopen those while the branch is gone. So a merge that deletes its branch first gives
 // them the base it merged into, as GitHub's own button does, and deleting a merged branch gives
-// them the branch it was merged into (docs/notes/pr-safety.md).
+// them the branch it was merged into.
 
 // Stacked is what a deletion of a branch on GitHub does to the open pull requests based on
 // it. *Store implements it; ghtest.Store fakes it.

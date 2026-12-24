@@ -1,7 +1,7 @@
 /**
- * Subagent runs' pure helpers (docs/notes/agents-2-gui.md): names, elapsed
- * time, the strip's line above the composer, the daemon's "Agent finished · …" notes, and
- * structural sharing so a progress update re-renders only the row whose run changed.
+ * Subagent runs' pure helpers: names, elapsed time, the strip's line above the composer,
+ * the daemon's "Agent finished · …" notes, and structural sharing so a progress update
+ * re-renders only the row whose run changed.
  */
 import type { AgentRunView } from "@/api/agents";
 

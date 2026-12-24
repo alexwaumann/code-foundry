@@ -11,10 +11,9 @@ import type { IFunctionIdentifier, Terminal } from "@xterm/xterm";
  * OSC 10/11/12 color queries are the same, and a late reply does more harm there: a
  * program sends OSC 11 and then a cursor position query as a sentinel, stops reading at the
  * sentinel's reply, and the shell gets the color as typed text. The daemon has the theme
- * (UiService.PublishTheme) so its reply comes first. See docs/notes/terminal-color-replies.md.
+ * (UiService.PublishTheme) so its reply comes first.
  *
- * Not swallowed: focus reports (user events, not replies). See
- * docs/notes/terminal-shift-enter.md.
+ * Not swallowed: focus reports (user events, not replies).
  */
 export const DAEMON_ANSWERED_CSI: readonly IFunctionIdentifier[] = [
   { final: "c" }, // DA1

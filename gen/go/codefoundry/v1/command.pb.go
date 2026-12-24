@@ -151,7 +151,7 @@ type UiContext struct {
 	ActiveWorktreePath string                 `protobuf:"bytes,4,opt,name=active_worktree_path,json=activeWorktreePath,proto3" json:"active_worktree_path,omitempty"`
 	// Logical view name, e.g. "thread", "compose", "projects". Empty from the CLI, and
 	// from a page's bridge, which runs a verb as the CLI inside the page's thread would:
-	// active_thread_id that thread, nothing else (docs/notes/bridge-1-daemon.md).
+	// active_thread_id that thread, nothing else.
 	ActiveView string `protobuf:"bytes,5,opt,name=active_view,json=activeView,proto3" json:"active_view,omitempty"`
 	// Workspace that owns what is active: the active thread's workspace, or the workspace
 	// a composer or page is for. Empty for project threads and from the CLI.
@@ -456,7 +456,7 @@ type Command struct {
 	RequiresConfirmation bool `protobuf:"varint,8,opt,name=requires_confirmation,json=requiresConfirmation,proto3" json:"requires_confirmation,omitempty"`
 	// The command only reads: it creates, changes, sends, runs, opens or writes nothing and
 	// moves no window. A page's bridge runs these freely and any other command only from a
-	// user gesture in the page (docs/notes/bridge-1-daemon.md). A plugin's commands never are.
+	// user gesture in the page. A plugin's commands never are.
 	ReadOnly bool `protobuf:"varint,9,opt,name=read_only,json=readOnly,proto3" json:"read_only,omitempty"`
 	// The GUI palette does not list it: a query whose only output is a text toast, a verb
 	// for the model or the CLI to drive the app, or one whose required arg is an opaque id

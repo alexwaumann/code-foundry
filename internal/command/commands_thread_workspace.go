@@ -17,7 +17,7 @@ type WorkspaceRefBackend interface {
 // threadWorkspaceCmd is thread.workspace: set or clear a thread's workspace reference
 // (Thread.workspace_id; the GUI's "Save as workspace" sets it after workspace.new). The
 // project set stays; the workspace's instructions and skills reach the thread from its
-// next start (docs/notes/workspaces-v2-3-composer.md).
+// next start.
 func threadWorkspaceCmd(b ThreadBackend, idArg ArgSpec) Command {
 	return Command{
 		Name:        "thread.workspace",

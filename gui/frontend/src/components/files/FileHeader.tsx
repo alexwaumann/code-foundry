@@ -11,12 +11,12 @@ import { setWrap, useCodeViewStore } from "@/stores/codeView";
 import { openInEditor, revealInFinder, type FilePlace } from "./fileActions";
 
 /**
- * The File and Diff tabs' header ("header A", docs/notes/file-viewer-3-tabs.md): row one
- * is the file's icon, name and directory (the full path in a tooltip: the row shows it
- * relative, or cut from the left) with the actions at the right; row two, when given, is
- * the tab's mode switches and meta. The library's own file header stays off. `whenTruncated`
- * when `fullPath` is what the row shows (a pull request's repo-relative path): the tooltip
- * then opens only while the row is cut short.
+ * The File and Diff tabs' header ("header A"): row one is the file's icon, name and
+ * directory (the full path in a tooltip: the row shows it relative, or cut from the left)
+ * with the actions at the right; row two, when given, is the tab's mode switches and meta.
+ * The library's own file header stays off. `whenTruncated` when `fullPath` is what the row
+ * shows (a pull request's repo-relative path): the tooltip then opens only while the row is
+ * cut short.
  */
 export function FileHeader({
   icon: Icon,

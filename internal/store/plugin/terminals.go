@@ -13,13 +13,12 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk/unstable/hostkit"
 )
 
-// Plugin terminals (terminal/create, terminal/close, terminal/list;
-// docs/notes/plugins-6-thread-terminal.md): terminals a plugin owns, labelled
-// for it (termlabel.PluginTerminal) by the daemon's adapter. The terminal store keeps
-// them in memory, so they end with the daemon like every shell. This side checks the
-// arguments (env under the session environment's rules, cwd under
-// home), lets a plugin reach only its own, and closes them when the plugin is disabled
-// or removed. A plugin's crash or restart leaves them running (terminal/list finds them).
+// Plugin terminals (terminal/create, terminal/close, terminal/list): terminals a plugin
+// owns, labelled for it (termlabel.PluginTerminal) by the daemon's adapter. The terminal
+// store keeps them in memory, so they end with the daemon like every shell. This side
+// checks the arguments (env under the session environment's rules, cwd under home), lets
+// a plugin reach only its own, and closes them when the plugin is disabled or removed. A
+// plugin's crash or restart leaves them running (terminal/list finds them).
 
 // TerminalSpec is a plugin terminal as the terminal store starts it: Env ("KEY=VALUE")
 // already checked.

@@ -409,13 +409,12 @@ function useFocusedTask(scroller: React.RefObject<HTMLDivElement | null>, tasks:
 }
 
 /**
- * The Board surface (docs/notes/ember-3-gui.md): Ember's task board, live from one
- * WatchBoard stream (held while the tab shows). Needs you (a worker waits on the user: its
- * question and Answer), In progress (blocked, then doing), Up next (todo), Scheduled (Ember's
- * timers, each with an × that cancels it) and Done today (done or cancelled since midnight, ten
- * until "+N more"), each with its count; a card per top-level task with its threads always
- * beneath it on a tree line. A thread row opens its thread. The tasks are Ember's to change;
- * nothing here edits them.
+ * The Board surface: Ember's task board, live from one WatchBoard stream (held while the tab
+ * shows). Needs you (a worker waits on the user: its question and Answer), In progress
+ * (blocked, then doing), Up next (todo), Scheduled (Ember's timers, each with an × that cancels
+ * it) and Done today (done or cancelled since midnight, ten until "+N more"), each with its
+ * count; a card per top-level task with its threads always beneath it on a tree line. A thread
+ * row opens its thread. The tasks are Ember's to change; nothing here edits them.
  */
 export function BoardSurface() {
   useEffect(() => holdEmberBoard(), []);

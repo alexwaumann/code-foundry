@@ -2,11 +2,11 @@ import { CircleCheckIcon, InfoIcon, Loader2Icon, OctagonXIcon, TriangleAlertIcon
 import { Toaster as Sonner, toast, type ToasterProps } from "sonner"
 
 /**
- * The toast card (docs/notes/toast-levels.md). Sonner draws it unstyled and these classes
- * are the whole look, so the app and a page (@cf/ui, whose stylesheet scans this file) get
- * the same card. A grid: the icon on the title line, the title and description in the
- * next column (the description hangs under the title, not the icon), the close button at
- * the title line's end, and the buttons on their own row under the body:
+ * The toast card. Sonner draws it unstyled and these classes are the whole look, so the
+ * app and a page (@cf/ui, whose stylesheet scans this file) get the same card. A grid: the
+ * icon on the title line, the title and description in the next column (the description
+ * hangs under the title, not the icon), the close button at the title line's end, and the
+ * buttons on their own row under the body:
  *
  *   [icon] [title ............................] [×]
  *          [description ......................]

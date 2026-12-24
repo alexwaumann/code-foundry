@@ -5,7 +5,7 @@ import { openRowThread } from "./shell-threads";
 /**
  * The visible thread's Watch across a thread switch, and the "reconnecting…" chip when a
  * Watch is dropped and cannot come back. Hiding the window leaves the Watch alone
- * (`stores/watchVisibility.test.ts`; docs/notes/ws-stall-workarounds.md).
+ * (`stores/watchVisibility.test.ts`).
  */
 
 test.beforeEach(async () => {

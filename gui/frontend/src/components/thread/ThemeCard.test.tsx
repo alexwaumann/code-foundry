@@ -2,8 +2,8 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ThemeBase, UserThemeFile } from "@/themes";
 
-// A thread's theme card (docs/notes/theme-model-flow.md) over the app's themes and slots;
-// its buttons go through the registry. The Undo rule itself: stores/themeCards.test.ts.
+// A thread's theme card over the app's themes and slots; its buttons go through the
+// registry. The Undo rule itself: stores/themeCards.test.ts.
 const runCommandForResult = vi.hoisted(() => vi.fn(() => Promise.resolve({ message: "", resultJson: "{}" })));
 vi.mock("@/stores/commands", async (orig) => ({ ...(await orig<typeof import("@/stores/commands")>()), runCommandForResult }));
 

@@ -15,7 +15,7 @@ import (
 	"github.com/fsnotify/fsevents"
 )
 
-// Two kinds of test here (docs/notes/project-watcher-tests.md):
+// Two kinds of test here:
 //
 //   - What an event leads to (routing, debounce, stream paths) runs on the test's own
 //     event source (fakestream_test.go), so it never waits on fseventsd.

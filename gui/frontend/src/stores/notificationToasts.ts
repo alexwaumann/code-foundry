@@ -1,8 +1,8 @@
 /**
- * The arrival toast (docs/notes/notifications-3-bell.md): a notification that arrives while the
- * bell is shut shows as a toast through notify, with its level, its title, its body, its buttons
- * (each running notification.act) and, at the title line's end, the bell card's own Snooze and
- * Dismiss (components/notifications/NotificationCorner.tsx). Dismiss there is the card's: the
+ * The arrival toast: a notification that arrives while the bell is shut shows as a toast through
+ * notify, with its level, its title, its body, its buttons (each running notification.act) and,
+ * at the title line's end, the bell card's own Snooze and Dismiss
+ * (components/notifications/NotificationCorner.tsx). Dismiss there is the card's: the
  * notification leaves the bell. Left alone, every toast closes after ARRIVAL_TOAST_MS, a
  * time-sensitive one too, and the notification stays in the bell; nothing on the toast only
  * closes it. The first ARRIVAL_TOAST_CAP arrivals of a burst toast one by one, the rest as one

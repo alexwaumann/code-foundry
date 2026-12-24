@@ -9,7 +9,7 @@ import { INLINE_TYPE_ROLES, SHELL_GAP, TYPE_ROLES } from "./tokens";
 /**
  * The type roles, radius scale and shell gap (index.css), compiled by Tailwind itself so
  * the assertions are about the CSS the app ships: the values, and that a colour or weight
- * utility written after a role still wins (docs/notes/design-system-1-tokens.md).
+ * utility written after a role still wins.
  */
 
 /** index.css compiled for `candidates`. Only Tailwind's own stylesheet matters here; the

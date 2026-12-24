@@ -30,13 +30,11 @@ export interface ProjectMenuFacts {
  * 0), its setup step (Publish to GitHub or Initialize git); Remove project. No icons and no
  * trailing "…" (the app's menu style). No New worktree: worktrees are made by threads and
  * agents (project.worktree.new stays for the CLI and the palette). No New action: Details'
- * Actions row has it. docs/notes/projects-table-2-context-menus.md,
- * docs/notes/project-page-1-title-block.md.
+ * Actions row has it.
  *
- * No success toast where the result shows (docs/notes/toast-success-rule.md): Remove project
- * (the row goes; the page goes back to the index without it), Initialize git (the kind
- * changes), and Clean up on the page (its rows go). Clean up from the index, which lists no
- * worktrees, still toasts what went.
+ * No success toast where the result shows: Remove project (the row goes; the page goes back
+ * to the index without it), Initialize git (the kind changes), and Clean up on the page (its
+ * rows go). Clean up from the index, which lists no worktrees, still toasts what went.
  */
 export function projectMenu(projectId: string, { kind, step, cleanup }: ProjectMenuFacts, opts: { page?: boolean } = {}): OverflowItem[] {
   const main = () => mainWorktreePath(useProjectsStore.getState(), projectId);
@@ -69,7 +67,7 @@ export interface WorkspaceMenuPart {
  * New terminal (in its own folder; left out when it has none, `folder`), Open in Finder (a split
  * item whose › opens the apps for its folder, as a checkout's); Rename, Add project (its page's
  * Add project list); Remove workspace (no success toast: the row goes, or the page goes back
- * to the index without it). docs/notes/workspace-page-polish.md.
+ * to the index without it).
  */
 export function workspaceMenu(workspaceId: string, { folder }: { folder: boolean }): RowMenuEntry<WorkspaceMenuPart>[] {
   const items: RowMenuEntry<WorkspaceMenuPart>[] = [{ label: "New thread", testId: "workspace-menu-new-thread", onSelect: () => { composeInWorkspace(workspaceId); } }];
@@ -126,12 +124,12 @@ export async function copyWithToast(text: string, what: string): Promise<void> {
 }
 
 /**
- * A checkout's right-click menu on its project's page (docs/notes/project-page-2-checkouts.md):
- * Open thread (a submenu of its threads; `Open “<name>”` for exactly one; nothing with none),
- * New thread here, New terminal here; Show changes (with something to show) and Open pull
- * request #N (with one); Open in Finder (a split item whose › opens the apps), Copy path, Copy
- * branch name (on a branch), Run action (a submenu, when the project has actions); Remove
- * worktree (not on main; its row goes, so no success toast). Text only, like every Projects page menu.
+ * A checkout's right-click menu on its project's page: Open thread (a submenu of its threads; `Open
+ * “<name>”` for exactly one; nothing with none), New thread here, New terminal here; Show changes
+ * (with something to show) and Open pull request #N (with one); Open in Finder (a split item whose ›
+ * opens the apps), Copy path, Copy branch name (on a branch), Run action (a submenu, when the project
+ * has actions); Remove worktree (not on main; its row goes, so no success toast). Text only, like
+ * every Projects page menu.
  */
 export function checkoutMenu(f: CheckoutMenuFacts): RowMenuEntry<CheckoutMenuPart>[] {
   const { projectId, path } = f;
@@ -176,11 +174,11 @@ export interface LeftoverMenuFacts {
 export type LeftoverMenuPart = Extract<CheckoutMenuPart, { kind: "open-in" }>;
 
 /**
- * A leftover worktree's right-click menu on its project's page, in "Worktrees without threads"
- * (docs/notes/project-page-3-leftovers.md): Resume “<name>” (its last archived thread, when one
- * was), New thread here, New terminal here; Show changes (while it holds work); Open in Finder
- * (the checkouts' split item), Copy path, Copy branch name (on a branch); Remove worktree
- * (its row goes: no success toast). Resume opens the thread, so it does not toast either.
+ * A leftover worktree's right-click menu on its project's page, in "Worktrees without threads":
+ * Resume “<name>” (its last archived thread, when one was), New thread here, New terminal here;
+ * Show changes (while it holds work); Open in Finder (the checkouts' split item), Copy path,
+ * Copy branch name (on a branch); Remove worktree (its row goes: no success toast). Resume
+ * opens the thread, so it does not toast either.
  */
 export function leftoverMenu(f: LeftoverMenuFacts): RowMenuEntry<LeftoverMenuPart>[] {
   const { projectId, path } = f;

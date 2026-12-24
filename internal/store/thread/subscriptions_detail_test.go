@@ -8,8 +8,8 @@ import (
 	"time"
 )
 
-// What a thread wake says beyond the row (docs/notes/wake-detail.md,
-// wake-final-message.md): the turn's last message whole, the pending request, the children.
+// What a thread wake says beyond the row: the turn's last message whole, the pending
+// request, the children.
 func TestWakeDetailOf(t *testing.T) {
 	t.Parallel()
 	t0 := time.Date(2026, 10, 19, 12, 0, 0, 0, time.UTC)

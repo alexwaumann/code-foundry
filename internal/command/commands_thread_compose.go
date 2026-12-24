@@ -8,10 +8,9 @@ import (
 	layoutstore "github.com/alexwaumann/code-foundry/internal/store/layout"
 )
 
-// Sending from the shell window's composer (docs/notes/shell-model.md, "The composer"):
-// thread.new --compose <tab> (and thread.new-like's) creates the thread, then its tab takes the
-// place of the composer tab it was sent from (open_thread with compose): the thread lives in that composer's space,
-// and a draft sent ends (docs/notes/shell-2b-drafts.md, shell-6-lifecycle.md).
+// Sending from the shell window's composer: thread.new --compose <tab> (and thread.new-like's) creates the thread,
+// then its tab takes the place of the composer tab it was sent from (open_thread with compose): the thread lives in
+// that composer's space, and a draft sent ends.
 
 // ThreadLifecycleOption configures RegisterThreadLifecycle.
 type ThreadLifecycleOption func(*threadLifecycleOptions)

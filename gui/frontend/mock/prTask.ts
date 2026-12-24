@@ -10,14 +10,14 @@
  * origin/<head> in the main worktree, a git op the client sees (createPRWorktree).
  *
  * With thread, a link the thread has through a thread it created (a child copy: `via`)
- * is forwarded as the daemon does (docs/notes/pr-task-forward.md): the task goes to the
- * owner (via hop by hop, a gone hop or a cycle sends to the thread itself), the thread
- * gets a "Sent to <owner>: <task> (#N)" note, and the result names it (viaThreadId). The
- * thread is subscribed, one-shot, to the owner settling from the task, before the send
- * (unarmed: it waits for the send's turn); when it cannot be, the note and the result say
- * why it will not be woken. POST /__mock/link-pr?…&up=1 copies a link up
- * the creator chain with via. A project whose origin names the repository on a host that
- * is not github.com refuses a clone (unrecognisedClone).
+ * is forwarded as the daemon does: the task goes to the owner (via hop by hop, a gone hop
+ * or a cycle sends to the thread itself), the thread gets a "Sent to <owner>: <task>
+ * (#N)" note, and the result names it (viaThreadId). The thread is subscribed, one-shot,
+ * to the owner settling from the task, before the send (unarmed: it waits for the send's
+ * turn); when it cannot be, the note and the result say why it will not be woken. POST
+ * /__mock/link-pr?…&up=1 copies a link up the creator chain with via. A project whose
+ * origin names the repository on a host that is not github.com refuses a clone
+ * (unrecognisedClone).
  *
  * review-request links the pull request to the thread the task reaches (new, --thread, or
  * the forward's owner) as a review of its head (commands_prtask_review.go): a thread that

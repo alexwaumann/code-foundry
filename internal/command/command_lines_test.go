@@ -13,10 +13,10 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/layout/layouttest"
 )
 
-// Who reads a terminal's command lines (docs/notes/shell-24a-import-moves.md, item 7): the
-// app, the CLI, a thread's model through its CLI, a plugin and a trusted page see them in the
-// text of terminal.list, layout.get and tab.list; a caller that does not say
-// who it is does not. --json is the public records, which carry none for anybody.
+// Who reads a terminal's command lines: the app, the CLI, a thread's model through its CLI, a
+// plugin and a trusted page see them in the text of terminal.list, layout.get and tab.list; a
+// caller that does not say who it is does not. --json is the public records, which carry none
+// for anybody.
 func TestCommandLinesByCaller(t *testing.T) {
 	const secret = "s3cr3t"
 	terms := []*v1.Terminal{

@@ -6,11 +6,10 @@ import (
 	"fmt"
 )
 
-// MCP servers (docs/notes/mcp-panel.md). Claude reports its MCP servers two ways:
-// system/init's mcp_servers (name, status, source; at the start of every turn) and the
-// mcp_status control request (the full picture, any time). Nothing is pushed when a
-// server's status changes, so a host asks again after each init and after its own
-// mcp_reconnect.
+// MCP servers. Claude reports its MCP servers two ways: system/init's mcp_servers
+// (name, status, source; at the start of every turn) and the mcp_status control
+// request (the full picture, any time). Nothing is pushed when a server's status
+// changes, so a host asks again after each init and after its own mcp_reconnect.
 
 // MCP server statuses (McpServer.Status, McpServerInit.Status).
 const (

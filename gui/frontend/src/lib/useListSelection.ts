@@ -5,7 +5,7 @@ import { useCallback, useState, type Dispatch, type SetStateAction } from "react
  * shows (the same object when nothing needs to change, and settling a settled value changes
  * nothing). A changed value is stored before React paints, so no frame shows the unsettled
  * one, which an effect repairing it after the paint would. The setter's updaters see the
- * settled value. docs/notes/derived-list-selection.md.
+ * settled value.
  */
 export function useSettled<S>(initial: S | (() => S), settle: (stored: S) => S): [S, Dispatch<SetStateAction<S>>] {
   const [stored, setStored] = useState(initial);

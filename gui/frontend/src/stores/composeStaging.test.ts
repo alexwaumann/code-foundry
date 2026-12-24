@@ -23,9 +23,9 @@ const { addAttachments, getDraft, loadDraftAttachments, restoreAttachments, send
 const { useHealthStore } = await import("./health");
 
 /**
- * An attachment is saved on the daemon as it is attached, so a draft can keep it across a restart
- * (docs/notes/draft-attachments-restart.md): the background stage, a send that comes while it
- * runs, and a draft put back from its records, its bytes read back later or found gone.
+ * An attachment is saved on the daemon as it is attached, so a draft can keep it across a
+ * restart: the background stage, a send that comes while it runs, and a draft put back from its
+ * records, its bytes read back later or found gone.
  */
 
 const HOME = "home:";

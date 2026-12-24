@@ -3,11 +3,10 @@ import { invokeAs, mockPost, openApp, resetMock, row } from "./fixtures";
 import { activeOfKind, paneWith, stripTabs } from "./shell-surfaces";
 
 /**
- * The MCP surface, a tab linked to its thread (docs/notes/mcp-panel.md, docs/sketches/mcp-panel variant B)
- * over the mock's scripted thread s-r1, seeded with the sketch's six servers (mock/mcp.ts):
- * t3-code and github connected, linear needing a login, playwright failed, filesystem
- * connecting, sentry disabled, under the Connected / Failed / Disabled tabs
- * (docs/notes/mcp-panel-tabs.md).
+ * The MCP surface, a tab linked to its thread (docs/sketches/mcp-panel variant B) over the mock's scripted
+ * thread s-r1, seeded with the sketch's six servers (mock/mcp.ts): t3-code and github connected, linear
+ * needing a login, playwright failed, filesystem connecting, sentry disabled, under the Connected / Failed
+ * / Disabled tabs.
  */
 
 /** The pane holding the MCP tab, beside the thread's. */

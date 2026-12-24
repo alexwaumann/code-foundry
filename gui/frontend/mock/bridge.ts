@@ -1,8 +1,8 @@
 /**
  * GET /cf/v1/bridge.js: the daemon's page bridge script (internal/bridge calls.js and bridge.js),
  * read from the repository like the theme files (mock/theme.ts), so a mock page that loads it
- * runs the real script against the GUI's host (docs/notes/bridge-1-daemon.md). At /cf/bridge.js,
- * where a page from before there was a number in it loads it, the script knows that it is one.
+ * runs the real script against the GUI's host. At /cf/bridge.js, where a page from before there
+ * was a number in it loads it, the script knows that it is one.
  */
 import { readFileSync } from "node:fs";
 
@@ -36,9 +36,8 @@ export function waitsHeld(): boolean {
 
 /**
  * CommandService.Invoke("thread.wait") while waits are held: held until the caller aborts
- * the call, as the daemon's wait ends when its request is cancelled
- * (docs/notes/bridge-fix-frames.md), so e2e sees a page's cf:cancel reach the daemon.
- * GET /__mock/waits lists them.
+ * the call, as the daemon's wait ends when its request is cancelled, so e2e sees a page's
+ * cf:cancel reach the daemon. GET /__mock/waits lists them.
  */
 export function holdWait(args: Record<string, string>, signal: AbortSignal): Promise<never> {
   const w: MockWait = { args, aborted: false };

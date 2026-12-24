@@ -13,9 +13,9 @@ const { ThreadContext } = await import("./context");
 const { ThreadComposer } = await import("./ThreadComposer");
 
 /**
- * A shell pane too short for the full ask (docs/notes/shell-17-needs-you.md): the composer docks
- * the one-line strip in place of today's card, never both. When a pane is too short is
- * lib/needsAsk askAsStrip's (needsAsk.test.ts) and the browser's (shell-needs.spec.ts).
+ * A shell pane too short for the full ask: the composer docks the one-line strip in place of
+ * today's card, never both. When a pane is too short is lib/needsAsk askAsStrip's
+ * (needsAsk.test.ts) and the browser's (shell-needs.spec.ts).
  */
 
 const base = { parentToolUseId: "", createdAtMs: 1, updatedAtMs: 1, streaming: false };

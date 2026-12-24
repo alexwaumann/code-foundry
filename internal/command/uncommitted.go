@@ -90,7 +90,7 @@ func deleteWorkConfirm(name string, wts []*v1.Worktree, what string) *ConfirmErr
 }
 
 // withBranch is what, plus the branches when the command deletes them: the re-run with
-// --force deletes them merged or not (git finding 2), so the question says so.
+// --force deletes them merged or not, so the question says so.
 func withBranch(a Args, what string) string {
 	if a.Bool("delete-branch") {
 		return what + " and its branch (merged or not)"

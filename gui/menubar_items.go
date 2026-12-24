@@ -2,10 +2,9 @@ package main
 
 import "strings"
 
-// What the menu bar item's menu holds (docs/notes/dictation-menu-bar.md). A feature adds a
-// menuSection in a file of its own and main lists it; menubar_item_darwin.go draws them. The menu is
-// made afresh as it opens, so it is always right and nothing has to tell it of a change, and it is
-// never rebuilt while it shows.
+// What the menu bar item's menu holds. A feature adds a menuSection in a file of its own and main
+// lists it; menubar_item_darwin.go draws them. The menu is made afresh as it opens, so it is always
+// right and nothing has to tell it of a change, and it is never rebuilt while it shows.
 
 // menuItem is one line of the menu.
 type menuItem struct {

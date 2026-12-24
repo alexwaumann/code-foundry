@@ -6,11 +6,10 @@
 import type { Rgb } from "@/themes/color";
 
 /**
- * The simulation and drawing of the overlay's plate (docs/notes/dictate-anywhere-overlay.md).
- * A 43 x 9 field of dots shows two traces braided around each other; the voice's recent
- * history opens the braid from the middle out. The plate's width is a spring, every other
- * state an exponential toward its target, all stepped at a fixed 240 Hz so the look does
- * not depend on the display's refresh rate.
+ * The simulation and drawing of the overlay's plate. A 43 x 9 field of dots shows two traces
+ * braided around each other; the voice's recent history opens the braid from the middle out.
+ * The plate's width is a spring, every other state an exponential toward its target, all
+ * stepped at a fixed 240 Hz so the look does not depend on the display's refresh rate.
  */
 
 /** Seconds per simulation step. */

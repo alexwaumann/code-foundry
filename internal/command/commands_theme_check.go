@@ -13,12 +13,11 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// The contrast report on a user theme (docs/notes/theme-followups.md). The daemon derives
-// no colour, so the GUI resolves each user theme when its file changes and publishes the
-// pairs that fall short and the stale pins (UiService.PublishThemeReport, theme.Reports),
-// keyed by the file's version. theme save waits briefly for the report on the file it
-// wrote and prints it; theme check prints the latest, so a thread can read it after an
-// edit.
+// The contrast report on a user theme. The daemon derives no colour, so the GUI resolves
+// each user theme when its file changes and publishes the pairs that fall short and the
+// stale pins (UiService.PublishThemeReport, theme.Reports), keyed by the file's version.
+// theme save waits briefly for the report on the file it wrote and prints it; theme check
+// prints the latest, so a thread can read it after an edit.
 
 // ThemeReports is the GUI's contrast reports on the user's themes. *theme.Reports
 // implements it.

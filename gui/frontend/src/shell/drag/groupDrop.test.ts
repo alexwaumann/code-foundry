@@ -5,8 +5,7 @@ import { groupDropsInGrid, groupGridSteps, groupSpaceCommands, headerDropIds, re
 import type { DropTarget } from "./targets";
 
 /**
- * Dragging the sidebar's selection (docs/notes/sidebar-bulk-select.md). The window is in sp-a;
- * the default space is sp-b.
+ * Dragging the sidebar's selection. The window is in sp-a; the default space is sp-b.
  *   p-1 (sp-a): t-live (s-live), t-x (a diff)      p-2 (sp-a): t-two (s-two)      p-3 (sp-b): t-far (s-far)
  *   s-act, s-snz live in sp-a, not open; s-other lives in sp-b, not open; s-arch is archived, no record.
  */
@@ -99,7 +98,7 @@ describe("groupGridSteps", () => {
 
 describe("under Threads open as Panes and Single, the grid takes no group", () => {
   // A thread pane holds one thread: each next step would replace the one before, so only the last
-  // would stay open (docs/notes/sidebar-bulk-select.md, "Grid drops": never one split per thread).
+  // would stay open (never one split per thread).
   const targets: DropTarget[] = [
     { kind: "pane", pane: "p-1" },
     { kind: "strip", pane: "p-1", index: 1 },

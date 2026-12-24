@@ -5,7 +5,6 @@
  * per pull request and kind at a time; the row's button shows it (`running`). A task sent
  * to a parent goes to the thread whose own link it is (the daemon's forward,
  * viaThreadId): "Sent to <owner> for this thread", with Open selecting the owner.
- * docs/notes/pr-panel-tasks.md, docs/notes/pr-task-forward.md.
  */
 import { notify } from "@/lib/notify";
 import { create } from "zustand";

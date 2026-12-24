@@ -1,9 +1,9 @@
 /**
  * A `fetch` over one WebSocket, for connect-web's `createConnectTransport({ fetch })`: fetch
- * streams count against WebKit's six connections per origin, and WebSockets do not
- * (docs/notes/ws-transport.md). connect-web's stream() only calls `fetch(url, { headers,
- * signal, body })` and reads the Response, so its framing, end-of-stream parsing and error
- * mapping all still apply, and the bytes are the same for binary and `?json=1`.
+ * streams count against WebKit's six connections per origin, and WebSockets do not.
+ * connect-web's stream() only calls `fetch(url, { headers, signal, body })` and reads the
+ * Response, so its framing, end-of-stream parsing and error mapping all still apply, and the
+ * bytes are the same for binary and `?json=1`.
  *
  * It fails the way fetch does, so runStream cannot tell them apart: a TypeError when the daemon
  * cannot be reached or the socket dies, and the signal's reason on an abort, from the promise
@@ -23,10 +23,10 @@ const SOCKET_CLOSED = 3;
  * How often to tell the daemon how much has arrived: its flow control (internal/wstunnel) lets
  * 8 MiB go uncounted, so this must stay below that or a stream would stop for good. A browser
  * empties the socket whether or not the page runs, so these counts are all that stops a daemon
- * filling a page that has stopped (docs/notes/ws-transport.md). Sent only to a daemon whose head
- * asks for them: one from before them, which an update leaves running until `daemon restart`,
- * reads a count as the client closing. Mirrored by `countStep` there, which holds a close frame
- * back from a count: keep them equal (docs/notes/tunnel-close-drain.md).
+ * filling a page that has stopped. Sent only to a daemon whose head asks for them: one from
+ * before them, which an update leaves running until `daemon restart`, reads a count as the
+ * client closing. Mirrored by `countStep` there, which holds a close frame back from a count:
+ * keep them equal.
  */
 const ACK_BYTES = 2 << 20;
 

@@ -1,9 +1,9 @@
 /**
- * What a drop does (docs/notes/shell-14-drag.md): exactly one `tab.move` or `pane.move`
- * (internal/command commands_tab.go, commands_pane.go), and the rectangle the tab or pane will
- * take, found by applying the same tree edit the daemon makes (internal/layout ops_tree.go
- * MoveTab, MovePane, MergePane; tree.go removeNode, insertBeside, norm) to the drawn tree and
- * laying it out as the grid will.
+ * What a drop does: exactly one `tab.move` or `pane.move` (internal/command commands_tab.go,
+ * commands_pane.go), and the rectangle the tab or pane will take, found by applying the same
+ * tree edit the daemon makes (internal/layout ops_tree.go MoveTab, MovePane, MergePane;
+ * tree.go removeNode, insertBeside, norm) to the drawn tree and laying it out as the grid
+ * will.
  */
 import { shellFrame } from "@/shell/geometry/rails";
 import { frameRects } from "@/shell/geometry/rects";
@@ -191,7 +191,7 @@ function findPane(root: Mut | null, id: string): Extract<Mut, { t: "pane" }> | n
  * pane's middle keeps the pane where it is in the tree, but what it is drawn at changes: the
  * dropped tab is its active one (its kind's minimum), it takes the focus (a rail unfolds), and a
  * pane the drop empties leaves the tree (internal/layout/testdata/drops.json holds the preview to
- * the daemon's result; docs/notes/shell-25b-audits.md).
+ * the daemon's result).
  */
 export function treeAfterDrop(root: GeoNode, source: DragSource, target: DropTarget, area: { w: number; h: number }, frac?: number): { root: GeoNode; pane: string } | null {
   if (target.kind === "strip") return null;
@@ -207,7 +207,7 @@ export function treeAfterDrop(root: GeoNode, source: DragSource, target: DropTar
       if (!tree || !into) return null;
       into.tabs.push(...pane.tabs);
       into.active = pane.active;
-      // It takes the focus: a collapsed pane opens (docs/notes/shell-25d-collapse.md).
+      // It takes the focus: a collapsed pane opens.
       into.collapsed = false;
       return { root: tree as GeoNode, pane: into.id };
     }

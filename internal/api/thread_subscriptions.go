@@ -9,9 +9,9 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 )
 
-// Wake subscriptions (docs/notes/agents-4-wake.md): the Subscribe, Unsubscribe and
-// ListSubscriptions handlers, the subscription mapping, and the origin of a user
-// message item. The store validates, fires and delivers.
+// Wake subscriptions: the Subscribe, Unsubscribe and ListSubscriptions handlers,
+// the subscription mapping, and the origin of a user message item. The store
+// validates, fires and delivers.
 
 var subscriptionConditions = map[v1.ThreadSubscriptionCondition]thread.Condition{
 	v1.ThreadSubscriptionCondition_THREAD_SUBSCRIPTION_CONDITION_SETTLED:      thread.CondSettled,
@@ -20,7 +20,7 @@ var subscriptionConditions = map[v1.ThreadSubscriptionCondition]thread.Condition
 	v1.ThreadSubscriptionCondition_THREAD_SUBSCRIPTION_CONDITION_ERROR:        thread.CondError,
 	v1.ThreadSubscriptionCondition_THREAD_SUBSCRIPTION_CONDITION_DISCONNECTED: thread.CondDisconnected,
 	v1.ThreadSubscriptionCondition_THREAD_SUBSCRIPTION_CONDITION_FINISHED:     thread.CondFinished,
-	// Pull requests (docs/notes/gh-events-3-pr-wake.md).
+	// Pull requests.
 	v1.ThreadSubscriptionCondition_THREAD_SUBSCRIPTION_CONDITION_CHECKS_DONE:      thread.CondChecksDone,
 	v1.ThreadSubscriptionCondition_THREAD_SUBSCRIPTION_CONDITION_CHECKS_FAILED:    thread.CondChecksFailed,
 	v1.ThreadSubscriptionCondition_THREAD_SUBSCRIPTION_CONDITION_CHECKS_PASSED:    thread.CondChecksPassed,
@@ -31,7 +31,7 @@ var subscriptionConditions = map[v1.ThreadSubscriptionCondition]thread.Condition
 	v1.ThreadSubscriptionCondition_THREAD_SUBSCRIPTION_CONDITION_MERGED:           thread.CondMerged,
 	v1.ThreadSubscriptionCondition_THREAD_SUBSCRIPTION_CONDITION_CLOSED:           thread.CondClosed,
 	v1.ThreadSubscriptionCondition_THREAD_SUBSCRIPTION_CONDITION_CHANGED:          thread.CondChanged,
-	// Plugin wake sources (docs/notes/plugins-wake-sources.md).
+	// Plugin wake sources.
 	v1.ThreadSubscriptionCondition_THREAD_SUBSCRIPTION_CONDITION_FIRED: thread.CondFired,
 }
 
@@ -75,9 +75,8 @@ func userMessageToProto(it thread.Item) *v1.UserMessageItem {
 	return p
 }
 
-// deliveryOf is what became of a message that waited in Claude Code's queue
-// (docs/notes/steer-segments.md, cancel-queued-messages.md); UNSPECIFIED for one never
-// queued.
+// deliveryOf is what became of a message that waited in Claude Code's queue;
+// UNSPECIFIED for one never queued.
 func deliveryOf(it thread.Item) v1.MessageDelivery {
 	switch {
 	case it.Cancelled:

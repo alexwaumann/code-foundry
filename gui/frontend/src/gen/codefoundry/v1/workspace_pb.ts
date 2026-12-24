@@ -492,8 +492,7 @@ export const WorkspaceSnapshotSchema: GenMessage<WorkspaceSnapshot> = /*@__PURE_
  * WorkspaceService manages workspaces: saved sets of projects with a place for the
  * instructions and skills that span them (the managed dir). A workspace has no branch
  * and no worktrees: a thread's project set and branch decide those
- * (ThreadService.Checkouts). See docs/notes/workspaces-v2-handoff.md and
- * docs/notes/workspaces-v2-2-workspaces.md.
+ * (ThreadService.Checkouts).
  *
  * @generated from service codefoundry.v1.WorkspaceService
  */

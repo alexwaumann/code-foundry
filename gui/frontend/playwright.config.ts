@@ -41,7 +41,7 @@ export default defineConfig({
     viewport: { width: 1280, height: 800 },
     colorScheme: "dark",
     // No screenshots in the trace: the film of every test holds macOS window surfaces until the
-    // browser closes, and the whole suite's took the display server down (docs/notes/e2e-surfaces.md).
+    // browser closes, and the whole suite's took the display server down.
     trace: { mode: "retain-on-failure", screenshots: false, snapshots: true, sources: true },
   },
   // WebKit only: it is what WKWebView (the Wails window) runs, and the app runs nowhere
@@ -59,8 +59,8 @@ export default defineConfig({
     {
       // A bundled development build, not the dev server: the dev server sends the app as
       // ~780 module requests per page load and every test loads it fresh, which cost about a
-      // second a test (docs/notes/e2e-bundled-build.md). NODE_ENV=development keeps
-      // import.meta.env.DEV (the ?daemon= override, window.__cfModule) and React's dev build.
+      // second a test. NODE_ENV=development keeps import.meta.env.DEV (the ?daemon= override,
+      // window.__cfModule) and React's dev build.
       command: `./node_modules/.bin/vite build --mode development --outDir ${E2E_DIST} --emptyOutDir --logLevel warn && ./node_modules/.bin/vite preview --mode development --outDir ${E2E_DIST} --host 127.0.0.1 --port ${String(VITE_PORT)} --strictPort`,
       env: { NODE_ENV: "development" },
       url: `http://127.0.0.1:${String(VITE_PORT)}`,

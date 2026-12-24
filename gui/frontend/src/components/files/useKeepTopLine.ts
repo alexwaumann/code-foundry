@@ -36,8 +36,7 @@ function rowSelector(key: number, rows: TopLineRows): string {
  * `virtual`: the scroller is the box's first child (CodeScroll), not the box. `rows`: a file's
  * lines or a diff's rows (TopLineRows). `view`: a change of it is kept the same way: the File
  * tab's editor turning on or off, or its document starting over, re-renders the library's rows,
- * and a short file's box, empty for a moment, drops its scrollTop to 0
- * (docs/notes/file-edit-keep-place.md).
+ * and a short file's box, empty for a moment, drops its scrollTop to 0.
  */
 export function useKeepTopLine(box: RefObject<HTMLDivElement | null>, virtual: boolean, rows: TopLineRows = "line", view?: string): void {
   const keep = useRef<(() => void) | null>(null);

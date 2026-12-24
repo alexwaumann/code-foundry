@@ -1,7 +1,7 @@
 /**
- * Citations: text and regions taken from an assistant answer into the composer
- * (docs/notes/citations.md). Pure functions only; the DOM side (the item's plain text,
- * ranges, highlights) is components/thread/cite/citeDom.ts.
+ * Citations: text and regions taken from an assistant answer into the composer. Pure
+ * functions only; the DOM side (the item's plain text, ranges, highlights) is
+ * components/thread/cite/citeDom.ts.
  *
  * In the draft a citation is a tag token that names the citation by id; its body (the
  * quote, the comment, where it came from) lives in the draft's `citations`:

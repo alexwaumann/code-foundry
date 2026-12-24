@@ -12,7 +12,7 @@ import { dismissNotice } from "@/lib/notify";
  * gone, as "ReferenceError: window is not defined" (react-dom's resolveUpdatePriority), an
  * unhandled error that fails the run with every test passed. Here the forked worker exits
  * within milliseconds of the file, so it never shows; on a slow CI runner it lived past the
- * 200ms (docs/notes/testing-gotchas.md).
+ * 200ms.
  *
  * So every test runs on fake timers that advance with the real clock (waitFor, sonner's own
  * animations and durations behave as with real ones), and after each test the toasts are

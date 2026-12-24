@@ -3,9 +3,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { citeLink } from "@/lib/citation";
 import type { Notice } from "@/lib/notify";
 
-// Cancel and Re-send of a message Claude has not read (docs/notes/cancel-queued-messages.md):
-// which command runs with which args, the text back in the composer (the failed-prompt
-// notice's Edit path), and the quiet "already read" refusal.
+// Cancel and Re-send of a message Claude has not read: which command runs with which args,
+// the text back in the composer (the failed-prompt notice's Edit path), and the quiet
+// "already read" refusal.
 
 const commands = vi.hoisted(() => ({ runCommand: vi.fn(), runCommandForResult: vi.fn(), invokeConfirmed: vi.fn(), refreshCommands: vi.fn() }));
 const stageAttachment = vi.hoisted(() => vi.fn());

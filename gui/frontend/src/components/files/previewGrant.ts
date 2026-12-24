@@ -14,7 +14,7 @@ export function resizeHeight(data: unknown): number | null {
 
 /**
  * The key a page's bridge forwards, `{ type: "cf:key", key: "Escape" }`: Escape pressed in the
- * page that nothing there consumed (docs/notes/page-library-fixes-b.md); null for any other message.
+ * page that nothing there consumed; null for any other message.
  */
 export function pageKey(data: unknown): "Escape" | null {
   if (typeof data !== "object" || data === null) return null;
@@ -75,8 +75,8 @@ const UNSUPPORTED: Readonly<Record<PageUnsupported, { call: string; message: str
 };
 
 /**
- * What differs for a page with no thread (docs/notes/page-frame-states.md):
- * it has no checkout to export into, and was likely not written for Code Foundry at all.
+ * What differs for a page with no thread: it has no checkout to export into, and was
+ * likely not written for Code Foundry at all.
  */
 const THREADLESS: Readonly<Partial<Record<PageUnsupported, { call: string; message: string }>>> = {
   download: { call: "download", message: "a download saves nothing from a page in a File tab: open the file in a browser to download from it" },
@@ -126,7 +126,7 @@ export function isThemeAck(data: unknown): boolean {
 /**
  * The query parameter that asks the daemon to paint a page in the app's theme from its first
  * byte (internal/preview paint.go ThemedParam): a colour-scheme meta and the surface as its
- * background, ahead of everything in its head (docs/notes/inline-page-frame.md).
+ * background, ahead of everything in its head.
  */
 export const THEMED_PARAM = "cf-page";
 
@@ -156,10 +156,10 @@ export interface PreviewGrant {
  * (a theme switch, an edit) would come back blank. Again when the daemon's word about the page
  * changed (stores/pageAnswers.ts: a new owner or a trust decision, from any window or the CLI,
  * one of its owners removed, or the event stream connected again): the grant carries it
- * (FilePreview.page; docs/notes/page-access-live.md). Again on `retry` (Retry, the tab's
- * Refresh, an edit of the file, a call the daemon refused as the page's access changed). The
- * grant's URL is the daemon's one per file, so reading it again reloads nothing by itself; the
- * last grant stays until the new one arrives, so a frame that is up does not flash.
+ * (FilePreview.page). Again on `retry` (Retry, the tab's Refresh, an edit of the file, a call
+ * the daemon refused as the page's access changed). The grant's URL is the daemon's one per
+ * file, so reading it again reloads nothing by itself; the last grant stays until the new one
+ * arrives, so a frame that is up does not flash.
  */
 export function usePreviewGrant(baseDir: string, path: string): PreviewGrant {
   const key = `${baseDir}\u0000${path}`;

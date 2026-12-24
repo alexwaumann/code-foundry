@@ -1,6 +1,6 @@
 /**
- * The live shimmer's timing (components/thread/Shimmer.tsx, docs/notes/running-rows.md):
- * its sweep per kind, the stagger down a parallel batch, and the page-clock phase.
+ * The live shimmer's timing (components/thread/Shimmer.tsx): its sweep per kind, the
+ * stagger down a parallel batch, and the page-clock phase.
  */
 
 export type ShimmerKind = "head" | "row";

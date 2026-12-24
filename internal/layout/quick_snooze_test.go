@@ -18,9 +18,9 @@ func quickOf(st *State, thread string) Quick {
 	return Quick{}
 }
 
-// A snooze leaves the thread's quick terminal running and as it was
-// (docs/notes/snooze-without-teardown.md): drawn with its thread's tab, it closes and comes
-// back with it, open or closed, its height kept, and nothing asks for a fresh shell.
+// A snooze leaves the thread's quick terminal running and as it was: drawn with its
+// thread's tab, it closes and comes back with it, open or closed, its height kept, and
+// nothing asks for a fresh shell.
 func TestQuickTerminalAcrossASnooze(t *testing.T) {
 	for _, open := range []bool{true, false} {
 		t.Run(map[bool]string{true: "open", false: "closed"}[open], func(t *testing.T) {

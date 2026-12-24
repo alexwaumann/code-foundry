@@ -38,11 +38,10 @@ const { useThreadsStore } = await import("@/stores/threads");
 const { useUiStore } = await import("@/stores/ui");
 
 /**
- * Go to Pull Request (pr.goto; docs/notes/palette-go-to-pull-request.md) over the mock's pull
- * request world (src/test/prWorld.ts), and the command list's jump to it on a typed number.
- * The order and the statuses' words are lib/gotoPullRequest.test.ts's; this checks the page
- * lists, draws, reads and opens what it ranks. The e2e test keeps the keystrokes across the
- * jump in a real browser, and focus.
+ * Go to Pull Request (pr.goto) over the mock's pull request world (src/test/prWorld.ts), and
+ * the command list's jump to it on a typed number. The order and the statuses' words are
+ * lib/gotoPullRequest.test.ts's; this checks the page lists, draws, reads and opens what it
+ * ranks. The e2e test keeps the keystrokes across the jump in a real browser, and focus.
  */
 
 const cmd = (name: string, title: string, o: Partial<CommandView> = {}): CommandView => ({ name, title, description: "", category: "General", args: [], keybindings: [], available: true, ...o });

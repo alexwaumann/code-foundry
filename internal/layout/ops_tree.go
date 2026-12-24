@@ -313,7 +313,7 @@ func (o *MoveTab) apply(t *tx) (Result, error) {
 // one is given; otherwise the default size of the kind of its active tab, as a share of the
 // area along that edge's axis less its gutters, raised to the kind's floor when the area
 // (w x h; 0 when unknown) is known and the rest still keeps KeepPx. A drop beside a pane splits
-// it in half; only the outer edge takes a kind's size (docs/notes/shell-14b-outer-edge-size.md).
+// it in half; only the outer edge takes a kind's size.
 func outerFrac(sp *Space, node *Node, edge Edge, frac, w, h float64) float64 {
 	if frac != 0 {
 		return frac

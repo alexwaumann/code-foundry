@@ -1,8 +1,8 @@
 /**
- * The default snooze (docs/notes/put-away-chords.md): the setting threads.default_snooze, one of
- * the snooze menu's presets or save for later, tomorrow at 9:00 AM unless the user picks another.
- * Snooze to Default (thread.snooze.default, cmd+shift+s) puts the thread in view there, and the
- * snooze menus mark the preset (SnoozeMenu.tsx).
+ * The default snooze: the setting threads.default_snooze, one of the snooze menu's presets or
+ * save for later, tomorrow at 9:00 AM unless the user picks another. Snooze to Default
+ * (thread.snooze.default, cmd+shift+s) puts the thread in view there, and the snooze menus mark
+ * the preset (SnoozeMenu.tsx).
  */
 import { isSnoozePresetId, snoozePresets, type SnoozePresetId } from "@/lib/snooze";
 import { saveThreadForLater, snoozeThread } from "./threadActions";

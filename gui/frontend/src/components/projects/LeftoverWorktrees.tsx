@@ -95,13 +95,13 @@ function LeftoverRow({ projectId, path }: { projectId: string; path: string }) {
 }
 
 /**
- * "Worktrees without threads" on a project's page (docs/notes/project-page-3-leftovers.md):
- * the worktrees that are not main and that no open thread is on (pageHooks.ts
- * useLeftoverPaths), in the Checkouts table's grammar: Branch | Why it stayed | icons. The
- * title's "Remove the N that are clean" is project.worktree.cleanup, counted like the project
- * menu's Clean up merged worktrees (N) and the index's "N worktrees to tidy" (useCleanableCount).
- * Its rows are on the page's keyboard list after the checkouts', so a worktree shown from
- * elsewhere (ui.focus.project after worktree.create) gets the cursor and scrolls into view.
+ * "Worktrees without threads" on a project's page: the worktrees that are not main and that no
+ * open thread is on (pageHooks.ts useLeftoverPaths), in the Checkouts table's grammar: Branch |
+ * Why it stayed | icons. The title's "Remove the N that are clean" is project.worktree.cleanup,
+ * counted like the project menu's Clean up merged worktrees (N) and the index's "N worktrees to
+ * tidy" (useCleanableCount). Its rows are on the page's keyboard list after the checkouts', so a
+ * worktree shown from elsewhere (ui.focus.project after worktree.create) gets the cursor and
+ * scrolls into view.
  */
 export function LeftoverWorktrees({ projectId, paths }: { projectId: string; paths: readonly string[] }) {
   const clean = useCleanableCount(projectId);

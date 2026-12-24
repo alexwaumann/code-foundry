@@ -9,12 +9,11 @@ func init() {
 	register("close_other_tabs", func() Op { return &CloseOtherTabs{} })
 }
 
-// CloseOtherTabs closes every tab of a tab's pane but that tab (docs/notes/tab-close-others.md).
-// Each thread tab among them closes as close_thread closes it, first: the thread's linked tabs
-// in its space are remembered (Result.Kept), wherever they are, except the tab kept, which
-// stays open. The other tabs close (Result.Closed). The tab kept becomes its pane's active tab,
-// and takes the focus when the focus was in its pane; a focus elsewhere stays. A pane with no
-// other tab changes nothing.
+// CloseOtherTabs closes every tab of a tab's pane but that tab. Each thread tab among them
+// closes as close_thread closes it, first: the thread's linked tabs in its space are remembered
+// (Result.Kept), wherever they are, except the tab kept, which stays open. The other tabs close
+// (Result.Closed). The tab kept becomes its pane's active tab, and takes the focus when the
+// focus was in its pane; a focus elsewhere stays. A pane with no other tab changes nothing.
 //
 // Record puts the closed tabs in their space's reopen history as one entry (reopen.go), so one
 // reopen brings them all back into the pane in their old order. W and H are the pane area that

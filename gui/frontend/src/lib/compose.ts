@@ -88,7 +88,7 @@ function workInMode(v: string | undefined): WorkInMode | undefined {
  * A project draft's worktree before the user picks one: the setting, else the project
  * folder itself (the daemon's default for threads.default_worktree). "current" is the
  * main checkout, or a fresh copy while the main checkout is not known. A pick in the Work
- * in picker applies to its draft only (docs/notes/work-in-draft-only.md).
+ * in picker applies to its draft only.
  */
 export function defaultWorktree(p: { setting?: string; mainPath?: string }): ProjectWorktree {
   const mode = workInMode(p.setting) ?? "current";
@@ -181,7 +181,7 @@ export function baseText(base: string, many: boolean): string {
   return base ? `From ${base}` : many ? "From defaults" : "From default";
 }
 
-/** Branch from's footer while projects.base_from_origin is on (the rule, docs/notes/base-origin-rule.md). */
+/** Branch from's footer while projects.base_from_origin is on (the rule). */
 export function baseRuleText(many: boolean): string {
   return many ? "Each project takes origin's copy of the branch, or its own when that is ahead." : "The project takes origin's copy of the branch, or its own when that is ahead.";
 }
@@ -192,7 +192,7 @@ export const BASE_FROM_ORIGIN_KEY = "projects.base_from_origin";
  * What a composer starts a thread in: a project (and whatever the user adds to its set),
  * a workspace and its members, the set of an existing thread (`like`: "New thread on this
  * branch", thread.new-like), or no project at all (`home`: the thread runs in the
- * daemon's home directory, thread.new --no-project; docs/notes/no-project-2-gui.md).
+ * daemon's home directory, thread.new --no-project).
  */
 export type ComposeTarget = (
   | { kind: "project"; projectId: string }
@@ -201,9 +201,9 @@ export type ComposeTarget = (
   | { kind: "home" }
 ) & {
   /**
-   * The window shell's composer draft this composer is (a compose tab's `draft` param,
-   * docs/notes/shell-2b-drafts.md): its text is its own, under DRAFT_KEY + the id, whatever it
-   * starts from, so a space can hold several drafts for one project.
+   * The window shell's composer draft this composer is (a compose tab's `draft` param): its
+   * text is its own, under DRAFT_KEY + the id, whatever it starts from, so a space can hold
+   * several drafts for one project.
    */
   draft?: string;
 };
@@ -351,7 +351,7 @@ export function threadPlace(d: PlaceInput, env: PlaceEnv): ThreadPlace | null {
   const main = d.worktree.kind === "current" ? env.mainPath?.(projectId) : undefined;
   const picked: WorktreeChoice = main ? { kind: "existing", path: main } : d.worktree;
   const worktree: ProjectWorktree = picked.kind === "existing" && env.hasWorktree(projectId, picked.path) ? picked : { kind: "new" };
-  // Nothing picked: no base, the daemon's default (docs/notes/base-origin-rule.md).
+  // Nothing picked: no base, the daemon's default.
   return { kind: "project", projectId, worktree, base: worktree.kind === "new" ? (d.base ?? "") : "" };
 }
 

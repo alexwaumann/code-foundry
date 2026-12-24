@@ -1,12 +1,11 @@
 name: release
 
-# Builds and publishes a GitHub release on one of two channels
-# (docs/notes/release-channels-handoff.md): version from conventional commits since the
-# last stable vX.Y.Z tag (scripts/next-version.sh), assets from `make package`, tag +
-# `gh release create` by scripts/release.sh (idempotent, so a failed run can simply be
-# re-run).
+# Builds and publishes a GitHub release on one of two channels: version from
+# conventional commits since the last stable vX.Y.Z tag (scripts/next-version.sh),
+# assets from `make package`, tag + `gh release create` by scripts/release.sh
+# (idempotent, so a failed run can simply be re-run).
 #
-#   green sweep        tip: the local sweep (docs/notes/local-sweep.md) runs the whole
+#   green sweep tip: the local sweep runs the whole
 #                      suite on a Mac after every merge, and when it is green dispatches
 #                      this workflow with channel=tip and commit=<the swept commit>. That
 #                      commit becomes a prerelease vX.Y.Z-tip.N (X.Y.Z the stable this
@@ -20,9 +19,8 @@ name: release
 #                      a full release. channel=tip without a commit publishes a tip of the
 #                      dispatched ref by hand.
 #
-# Automatic releases are ON (docs/notes/phase3d-packaging.md, "Enabling automatic
-# releases"). The repository variable RELEASE_ENABLED gates every run; set it to anything
-# but "true" to pause releases.
+# Automatic releases are ON. The repository variable RELEASE_ENABLED gates every run; set
+# it to anything but "true" to pause releases.
 on:
   workflow_dispatch:
     inputs:

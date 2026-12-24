@@ -9,8 +9,7 @@
 // DISCONNECTED), publishes an immutable Snapshot behind an atomic pointer, and emits
 // Updated/Removed events on the bus. Each connected thread has one runner goroutine
 // that drives the process over stdio, projects the stream into items, derives the
-// status from it, tails the Claude transcript, and runs the graceful close. See
-// docs/notes/rendered-threads-1-daemon.md and docs/notes/rendered-only-daemon.md.
+// status from it, tails the Claude transcript, and runs the graceful close.
 package thread
 
 import (
@@ -132,13 +131,13 @@ const ReasonArchived = "archived"
 //
 // Projects: a thread has a set of projects (ProjectIDs, sorted by id), one of which is
 // the primary (ProjectID and WorktreePath: the cwd). Every member has a checkout, which
-// the thread owns: its path is recorded (CheckoutPaths; checkouts.go,
-// docs/notes/thread-checkouts.md), and what it has checked out is read from it (the
-// project snapshot), never from the row. In worktree mode (CreatedWorktree) a git
-// member's checkout is a worktree the app made (or reused) for Branch, a plain folder's
-// the folder; otherwise each member's own checkout. A thread without a project
-// (CreateOptions.NoProject) has an empty set and runs in Options.Home. WorkspaceID is an
-// optional reference to a workspace, independent of the set.
+// the thread owns: its path is recorded (CheckoutPaths; checkouts.go), and what it has
+// checked out is read from it (the project snapshot), never from the row. In worktree
+// mode (CreatedWorktree) a git member's checkout is a worktree the app made (or reused)
+// for Branch, a plain folder's the folder; otherwise each member's own checkout. A
+// thread without a project (CreateOptions.NoProject) has an empty set and runs in
+// Options.Home. WorkspaceID is an optional reference to a workspace, independent of the
+// set.
 type Thread struct {
 	ID              string
 	ClaudeSessionID string // set once the transcript file is discovered
@@ -254,10 +253,10 @@ type Thread struct {
 	// ReasonSnoozeEnded. Persisted in thread_snooze_events.
 	SnoozeEndedBy string
 	// AutoSavedAfter is set while the thread is saved for later because the daemon saved
-	// it on its own (AutoSave; auto-tidy, docs/notes/auto-tidy.md): how long it had been
-	// without activity by the setting threads.auto_save_after then. Zero when the user (or
-	// a thread) saved it, or it is not saved. Whatever clears SavedAt clears it, and so
-	// does the user saving it again (it is then theirs). Persisted (thread_tidy).
+	// it on its own (AutoSave; auto-tidy): how long it had been without activity by the
+	// setting threads.auto_save_after then. Zero when the user (or a thread) saved it, or
+	// it is not saved. Whatever clears SavedAt clears it, and so does the user saving it
+	// again (it is then theirs). Persisted (thread_tidy).
 	AutoSavedAfter time.Duration
 	// ReturnedAt is when the thread last came back to the list from Snoozed or Archived: an
 	// unsnooze (the user's, or a message, pin or archive ending it), its snooze's time
@@ -307,7 +306,7 @@ type Thread struct {
 	CacheExpiresAt time.Time
 	// Retry is set while Claude waits to retry a failed API request (system/api_retry:
 	// a 429, a 529, a 5xx, a connection error) and nil once any other frame follows or
-	// the process ends. Not persisted. See docs/notes/api-retry-note.md.
+	// the process ends. Not persisted.
 	Retry *APIRetry
 	// BusyTool is the top-level tool Claude is running now, "<tool> <argument>" ("Bash
 	// make check"; busytool.go), the latest started when several run; "" unless Status
@@ -597,11 +596,11 @@ type CreateOptions struct {
 	DraftJSON string
 	// ResumeSession, with NoProject, is a Claude session id the thread continues instead
 	// of starting a new conversation: claude --resume <id> --fork-session, so the thread
-	// has its own transcript and the session's stays as it was (agent search's Promote,
-	// docs/notes/search-5-agent-daemon.md). Its transcript must exist (in any project
-	// dir: Claude finds a session by id). The session must not have recorded its system
-	// prompt (it ran with --system-prompt-snapshot off), so the thread's own is rendered
-	// on its first request, the app memory included.
+	// has its own transcript and the session's stays as it was (agent search's Promote).
+	// Its transcript must exist (in any project dir: Claude finds a session by id). The
+	// session must not have recorded its system prompt (it ran with
+	// --system-prompt-snapshot off), so the thread's own is rendered on its first
+	// request, the app memory included.
 	ResumeSession string
 
 	// naming, when set, replaces waitNaming for a new branch's name (Move names the
@@ -939,7 +938,7 @@ type Store interface {
 	// page: the file as the thread saved it (ErrInvalidArgument when it does not
 	// validate), whether the save applied it, and the slot's theme before.
 	ShowTheme(ctx context.Context, id string, card ThemeCard) (Item, error)
-	// Wake subscriptions (subscriptions.go, docs/notes/agents-4-wake.md).
+	// Wake subscriptions (subscriptions.go).
 
 	// Subscribe makes a subscription: the subscriber is sent a wake message when the
 	// target thread meets the condition (on each transition into it, and at once when it
@@ -951,7 +950,7 @@ type Store interface {
 	// Subscriptions lists a subscriber's subscriptions, or every thread's ("").
 	Subscriptions(ctx context.Context, subscriber string) ([]Subscription, error)
 
-	// Resident threads and reseeds (resident.go, reseed.go; docs/notes/ember-1-primitives.md).
+	// Resident threads and reseeds (resident.go, reseed.go).
 
 	// EnsureResident returns the resident thread named name, making it (stopped) when
 	// there is none; created says whether it did.

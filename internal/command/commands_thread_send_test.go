@@ -12,8 +12,8 @@ import (
 )
 
 // thread.send tells the caller what comes next: from a thread to another thread, what its
-// reply mark means for it (docs/notes/thread-reply-mark.md); from the user, the wait hint,
-// or that a subscription wakes it (E3 item 5, W2: the hint contradicted --notify).
+// reply mark means for it; from the user, the wait hint, or that a subscription wakes it
+// (E3 item 5, W2: the hint contradicted --notify).
 func TestThreadSendNextStep(t *testing.T) {
 	wait := "sent to thread s1 (#1); wait with: code-foundry thread wait s1 --after 1"
 	woken := "sent to thread s1 (#1). Delivered. You will be woken when it answers; do not poll it."
@@ -127,7 +127,7 @@ func TestThreadSendReplyMark(t *testing.T) {
 }
 
 // thread.send --wait settles at a permission prompt the message led to and names it,
-// instead of waiting out --for (docs/notes/thread-wait-settled.md).
+// instead of waiting out --for.
 func TestThreadSendWaitSettlesAtPrompt(t *testing.T) {
 	finished := thread.Thread{ID: "s1", Name: "fix", State: thread.StateConnected, Status: thread.StatusNeedsAttention, StatusReason: "finished"}
 	busy, asking := finished, finished

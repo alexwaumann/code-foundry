@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { buildRows, buildTurns, decodeTimelineKey, foldingTurn, queuedLast, rowTurns, segments, timelineKey, type TimelineItem, type TimelineOptions, type TimelineRow } from "./threadTimeline";
 
-// A turn split at the user's steers Claude read (docs/notes/steer-segments.md): a header per
-// stretch, queued messages drawn last, ones Claude never read inside their turn.
+// A turn split at the user's steers Claude read: a header per stretch, queued messages drawn
+// last, ones Claude never read inside their turn.
 
 let n = 0;
 function item(kind: TimelineItem["kind"], over: Partial<TimelineItem> = {}): TimelineItem {

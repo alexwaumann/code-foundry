@@ -11,8 +11,7 @@ import _ "embed"
 // snapshot cache; 0071: shells' last folders for a restart's restore; 0072, whose moved thread
 // models stay; 0073: which linked pull requests are reviews; 0074, whose moved thread models
 // and efforts stay; 0075: plugin credential service grants), and keeps everything
-// else. It is run by hand, with the daemon stopped
-// (docs/notes/shell-24a-import-moves.md, item 6); nothing in the daemon runs it.
+// else. It is run by hand, with the daemon stopped; nothing in the daemon runs it.
 //
 //go:embed wayback/0061_layout.sql
 var LayoutWayBack string

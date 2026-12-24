@@ -18,7 +18,7 @@ import (
 
 // Availability predicates: the when clauses of manifest commands and surfaces, a small
 // language over host facts, compiled when the manifest loads and evaluated on the
-// daemon (docs/notes/plugins-2-surfaces.md has the reference).
+// daemon.
 //
 //	expr    := or
 //	or      := and ("||" and)*

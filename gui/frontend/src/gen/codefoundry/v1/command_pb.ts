@@ -41,7 +41,7 @@ export type UiContext = Message<"codefoundry.v1.UiContext"> & {
   /**
    * Logical view name, e.g. "thread", "compose", "projects". Empty from the CLI, and
    * from a page's bridge, which runs a verb as the CLI inside the page's thread would:
-   * active_thread_id that thread, nothing else (docs/notes/bridge-1-daemon.md).
+   * active_thread_id that thread, nothing else.
    *
    * @generated from field: string active_view = 5;
    */
@@ -261,7 +261,7 @@ export type Command = Message<"codefoundry.v1.Command"> & {
   /**
    * The command only reads: it creates, changes, sends, runs, opens or writes nothing and
    * moves no window. A page's bridge runs these freely and any other command only from a
-   * user gesture in the page (docs/notes/bridge-1-daemon.md). A plugin's commands never are.
+   * user gesture in the page. A plugin's commands never are.
    *
    * @generated from field: bool read_only = 9;
    */

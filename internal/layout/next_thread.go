@@ -2,13 +2,12 @@ package layout
 
 import "slices"
 
-// The next thread after a close (docs/notes/shell-model.md, "Linked surfaces": "Closing the last
-// thread"; decisions in docs/notes/next-thread-after-close.md). When the user's close, snooze,
-// archive or removal takes away the last thread open in a space, the window picks a thread to
-// show next (the sidebar's order is the window's) and the op it runs names it as Next. The
-// thread's tab then takes the closed tab's place: same pane, same place in the strip, in front
-// when the closed tab was, and with its focus, so the pane neither closes nor moves and no New
-// thread composer shows in between. Its remembered set comes back as any open brings it back.
+// The next thread after a close. When the user's close, snooze, archive or removal takes away
+// the last thread open in a space, the window picks a thread to show next (the sidebar's order
+// is the window's) and the op it runs names it as Next. The thread's tab then takes the closed
+// tab's place: same pane, same place in the strip, in front when the closed tab was, and with
+// its focus, so the pane neither closes nor moves and no New thread composer shows in between.
+// Its remembered set comes back as any open brings it back.
 //
 // Next is ignored, and the op does what it does without it, while another thread's own tab is
 // still open in the space (the focus returns there as always), and when Next cannot open there:

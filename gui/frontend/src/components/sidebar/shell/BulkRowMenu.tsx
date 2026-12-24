@@ -61,11 +61,11 @@ function BulkSpaceItems({ ids }: { ids: readonly string[] }) {
 }
 
 /**
- * The context menu of a selected row while two or more are selected (docs/notes/sidebar-bulk-select.md):
- * "N threads", then only what applies to every one of them (lib/bulkMenu.ts): Snooze ▸ (the single
- * menu's presets, Pick a date and time…, Save for later), Unsnooze, Mark as unread, Move to space ▸, Archive or
- * Unarchive, Remove. Each is one command given the ids (stores/bulkThreadActions.ts), which asks
- * once for all of them where the single one asks, and drops the selection once it ran.
+ * The context menu of a selected row while two or more are selected: "N threads", then only what applies to
+ * every one of them (lib/bulkMenu.ts): Snooze ▸ (the single menu's presets, Pick a date and time…, Save for
+ * later), Unsnooze, Mark as unread, Move to space ▸, Archive or Unarchive, Remove. Each is one command given
+ * the ids (stores/bulkThreadActions.ts), which asks once for all of them where the single one asks, and drops
+ * the selection once it ran.
  */
 export function BulkRowMenu({ ids }: { ids: readonly string[] }) {
   const threads = useThreadsStore(useShallow((s) => ids.map((id) => s.byId[id])));

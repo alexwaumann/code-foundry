@@ -36,7 +36,7 @@ var directions = []struct {
 	name, title string
 	side        core.Edge
 	// letter and arrow are the direction's keys: ctrl+cmd+<key> focuses that way, with shift it
-	// moves the pane (docs/notes/shell-model.md, "Keys").
+	// moves the pane.
 	letter, arrow string
 }{
 	{"left", "Left", core.Left, "h", "arrowleft"}, {"down", "Down", core.Bottom, "j", "arrowdown"},

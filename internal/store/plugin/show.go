@@ -194,11 +194,11 @@ func (m *Manager) showCommands(name string, mf pluginsdk.Manifest) []command.Com
 
 // openSurfaceTab is a show command with a layout for a thread or pull request surface, or for
 // any surface given --pane: a tab of the surface, linked to the thread when the surface is a
-// thread's, placed by the rules beside it like the view.open verbs'
-// (docs/notes/shell-24a-import-moves.md, item 5), or in the pane given (a pane's "+" menu). Its
-// identity is per surface and thread, or per target for UI 2 PRs. A surface of another
-// scope opened in a pane is the space's one unlinked tab of it, as the window opens it. The
-// user's own call focuses it; a thread's, a page's or a plugin's never does without --focus.
+// thread's, placed by the rules beside it like the view.open verbs', or in the pane given (a
+// pane's "+" menu). Its identity is per surface and thread, or per target for UI 2 PRs. A
+// surface of another scope opened in a pane is the space's one unlinked tab of it, as the
+// window opens it. The user's own call focuses it; a thread's, a page's or a plugin's never
+// does without --focus.
 func (m *Manager) openSurfaceTab(ctx context.Context, uctx command.Context, a command.Args, name string, spec pluginsdk.SurfaceSpec) (command.Result, error) {
 	thread := ""
 	if threadScoped(spec.Scope) {

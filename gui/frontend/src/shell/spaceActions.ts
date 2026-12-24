@@ -1,8 +1,7 @@
 /**
- * What the top bar's controls run (docs/notes/shell-model.md, "Structure"): each is a layout verb
- * (internal/command commands_space.go, commands_layout_threads.go, commands_tab.go,
- * commands_pane.go), invoked from the window as a key or the palette would.
- * See docs/notes/shell-15-spaces.md.
+ * What the top bar's controls run: each is a layout verb (internal/command commands_space.go,
+ * commands_layout_threads.go, commands_tab.go, commands_pane.go), invoked from the window as a
+ * key or the palette would.
  */
 import { guardRemoveSpace } from "@/stores/fileEditGuards";
 import { moveThreadGroup } from "@/stores/bulkThreadActions";
@@ -48,9 +47,8 @@ export async function newSpace(): Promise<string> {
 /**
  * Move to space ▸ <space> from a thread's menu: thread.space.move, which takes its linked tabs
  * along. The thread's tab and row leave this space; unless the menu's row was the place that
- * showed it going (`inView`, the sidebar row's menu), "Moved to <space>" with Go to space
- * (docs/notes/toast-success-rule.md). A drop on a space tab (runSpaceDrop) stays silent: the
- * tab it was dropped on is the place.
+ * showed it going (`inView`, the sidebar row's menu), "Moved to <space>" with Go to space. A
+ * drop on a space tab (runSpaceDrop) stays silent: the tab it was dropped on is the place.
  */
 export async function moveThreadToSpace(thread: string, space: string, source: CommandSource = {}): Promise<void> {
   const res = await runCommandForResult("thread.space.move", { id: thread, space }, { quiet: true, ctx: getUiContext({ kind: "thread", id: thread }) });

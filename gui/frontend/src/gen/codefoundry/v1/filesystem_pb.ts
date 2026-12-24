@@ -1156,9 +1156,9 @@ export type PreviewFileRequest = Message<"codefoundry.v1.PreviewFileRequest"> & 
   /**
    * The client can load a page on its grant's own origin,
    * http://<grant>.localhost:<pages port> (the app's App Transport Security allows
-   * *.localhost since docs/notes/page-preview-serving.md), so the URL is there. Unset (a
-   * client from before it, which an update can leave running beside a newer daemon): the
-   * URL is on the pages listener's loopback origin, http://127.0.0.1:<pages port>/preview/<grant>/.
+   * *.localhost), so the URL is there. Unset (a client from before it, which an update can leave
+   * running beside a newer daemon): the URL is on the pages listener's loopback origin,
+   * http://127.0.0.1:<pages port>/preview/<grant>/.
    *
    * @generated from field: bool grant_host = 3;
    */
@@ -1273,9 +1273,9 @@ export type PreviewFileResponse = Message<"codefoundry.v1.PreviewFileResponse"> 
   singleFile: boolean;
 
   /**
-   * Who owns the page and whether it is trusted (PageService.GetPage's answer,
-   * docs/notes/page-ownership-daemon.md), read with the grant so the frame's host is made
-   * right from the start. With unavailable_reason for a file that is not such a page.
+   * Who owns the page and whether it is trusted (PageService.GetPage's answer), read with
+   * the grant so the frame's host is made right from the start. With unavailable_reason
+   * for a file that is not such a page.
    *
    * @generated from field: codefoundry.v1.PageAccess page = 5;
    */

@@ -1,10 +1,9 @@
 /**
- * The Themes page (theme.pick, docs/notes/theme-engine-4-picker.md): which slot it edits,
- * the theme previewed in its gallery, and the pairing hint after an Apply. The preview is
- * page state only: the window keeps the applied theme (lib/theme.ts) until Apply writes the
- * slot's setting through theme.set-dark / theme.set-light. Closing the page drops it.
- * The user's own themes (docs/notes/user-themes.md) list first; Customise copies a theme
- * into them (theme.duplicate) and Delete removes one (theme.delete).
+ * The Themes page (theme.pick): which slot it edits, the theme previewed in its gallery,
+ * and the pairing hint after an Apply. The preview is page state only: the window keeps the
+ * applied theme (lib/theme.ts) until Apply writes the slot's setting through theme.set-dark
+ * / theme.set-light. Closing the page drops it. The user's own themes list first; Customise
+ * copies a theme into them (theme.duplicate) and Delete removes one (theme.delete).
  */
 import { create } from "zustand";
 import { effectiveScheme, themeSlots, type ColorScheme, type ThemePreference } from "@/lib/theme";

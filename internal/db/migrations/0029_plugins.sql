@@ -1,9 +1,9 @@
--- Plugins (internal/store/plugin, docs/notes/plugins-1-core.md): one row per plugin the
--- user enabled, consented to or linked with `plugin dev`. A plugin found on disk without
--- a row is disabled. enabled is the user's choice; granted_json the permissions they
--- consented to (pluginsdk.Permissions, normalized JSON; '' = never consented) and
--- consented_at when (unix milliseconds); dev_path the folder `plugin dev` linked into
--- plugins/. Rows outlive the package directory, so consent survives a reinstall.
+-- Plugins (internal/store/plugin): one row per plugin the user enabled, consented to or
+-- linked with `plugin dev`. A plugin found on disk without a row is disabled. enabled is
+-- the user's choice; granted_json the permissions they consented to
+-- (pluginsdk.Permissions, normalized JSON; '' = never consented) and consented_at when
+-- (unix milliseconds); dev_path the folder `plugin dev` linked into plugins/. Rows
+-- outlive the package directory, so consent survives a reinstall.
 CREATE TABLE plugins (
     name         TEXT PRIMARY KEY,
     enabled      INTEGER NOT NULL DEFAULT 0,

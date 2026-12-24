@@ -6,11 +6,11 @@ import { CF, invokeAs, mockPost, mockUrl, openApp, resetMock, row } from "./fixt
 import { nativePages } from "./page-port";
 
 /**
- * ⌘F in a plugin's page and in an HTML page (docs/notes/page-find.md), for what only a browser shows: the keyboard
- * between the page and the app's bar, scrolling to a match and its mark, and a search in all of a
- * list that draws some of it. What counts as a match is src/components/plugin/pageFind.test.ts's,
- * which page a key goes to src/components/plugin/usePageFind.test.tsx's.
- * SHOTS=<dir> saves a plain page, an HTML page and both bundled viewers in both schemes.
+ * ⌘F in a plugin's page and in an HTML page, for what only a browser shows: the keyboard between the page and the
+ * app's bar, scrolling to a match and its mark, and a search in all of a list that draws some of it. What counts
+ * as a match is src/components/plugin/pageFind.test.ts's, which page a key goes to
+ * src/components/plugin/usePageFind.test.tsx's. SHOTS=<dir> saves a plain page, an HTML page and both bundled
+ * viewers in both schemes.
  */
 const manifest = (name: string, surface: object) => JSON.stringify({
   name, displayName: name, version: "0.1.0", protocol: 2, surfaces: [{ id: "main", title: "Page", scope: "file", provides: "file", entry: "ui/index.html", ...surface }],

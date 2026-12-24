@@ -1,6 +1,6 @@
 /**
- * The thread composer's failed-prompt notice state (docs/notes/composer-failed-notice.md):
- * the rule's answer for a thread (lib/failedPrompt), minus the prompts a send made stale.
+ * The thread composer's failed-prompt notice state: the rule's answer for a thread
+ * (lib/failedPrompt), minus the prompts a send made stale.
  */
 import { create } from "zustand";
 import { useShallow } from "zustand/react/shallow";

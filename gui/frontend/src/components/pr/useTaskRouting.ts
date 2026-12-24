@@ -3,7 +3,7 @@
  * for the review-request rows), read once per box: every thread that links the pull
  * request, as the few fields routing reads (TaskThread). The selectors return string keys
  * compared with useShallow, so a thread elsewhere changing, or a field routing does not
- * read, re-renders nothing. docs/notes/pr-panel-tasks.md, docs/notes/pr-task-forward.md.
+ * read, re-renders nothing.
  */
 import { useMemo } from "react";
 import { useShallow } from "zustand/react/shallow";

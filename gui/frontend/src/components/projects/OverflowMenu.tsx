@@ -7,7 +7,7 @@ import { dismissFrom, RowMenuPickContext, type RowMenuEntry, type RowMenuPart, t
 
 /**
  * One item of a Projects page menu (a header's or row's ⋯, a row's context menu); "separator" draws a line.
- * Text only: menus have no icons and no trailing "…" (docs/notes/projects-table-2-context-menus.md).
+ * Text only: menus have no icons and no trailing "…".
  */
 export type OverflowItem =
   | {

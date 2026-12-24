@@ -7,7 +7,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/dictate"
 )
 
-// Dictation in the menu bar item's menu (docs/notes/dictation-menu-bar.md).
+// Dictation in the menu bar item's menu.
 
 const (
 	// menuRecentMost is how many recent dictations the menu lists; the picker has them all.

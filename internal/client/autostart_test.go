@@ -12,8 +12,8 @@ import (
 )
 
 // A spawned daemon that exits before it answers fails Connect at once, with the reason
-// from the daemon log (fuzz 2026-10-21: it used to wait the whole StartTimeout and say
-// "did not become ready").
+// from the daemon log (it used to wait the whole StartTimeout and say "did not become
+// ready").
 func TestConnectReportsDaemonExit(t *testing.T) {
 	tests := []struct {
 		name   string

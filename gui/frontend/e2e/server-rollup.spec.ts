@@ -3,10 +3,10 @@ import { infoCardOff, mockPost, openApp, resetMock, row, threadsOpenAsTabs, writ
 import { attachStreams, keyboardIn, terminalTabs } from "./shell-terminals";
 
 /**
- * Servers roll up to the parent thread (docs/notes/server-rollup.md), what only a browser
- * shows: a child's terminal attaching in its tab with the keyboard in it, one Attach stream
- * however often the row shows it, and the hover buttons' place on the row. Which rows, their
- * words and what each press runs: src/components/threadinfo/ShellsGroup.test.tsx.
+ * Servers roll up to the parent thread, what only a browser shows: a child's terminal
+ * attaching in its tab with the keyboard in it, one Attach stream however often the row
+ * shows it, and the hover buttons' place on the row. Which rows, their words and what each
+ * press runs: src/components/threadinfo/ShellsGroup.test.tsx.
  */
 
 const card = (page: Page) => page.getByTestId("thread-info-card");

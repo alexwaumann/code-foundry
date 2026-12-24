@@ -1,6 +1,6 @@
 /**
- * Auto-tidy's words (docs/notes/auto-tidy.md): a thread the daemon saved for later on its own
- * after a time without activity (ThreadView.autoSavedAfterMs, the setting's time then).
+ * Auto-tidy's words: a thread the daemon saved for later on its own after a time without
+ * activity (ThreadView.autoSavedAfterMs, the setting's time then).
  */
 
 const HOUR = 3_600_000;

@@ -1,7 +1,7 @@
 /**
- * The HTTP request a page asks for with the bridge's cf.fetch or the page SDK's fetch
- * (docs/notes/bridge-fetch.md), made by the daemon so the API's CORS rules do not apply. A
- * page's own read of someone else's service, not a user action: no command.
+ * The HTTP request a page asks for with the bridge's cf.fetch or the page SDK's fetch,
+ * made by the daemon so the API's CORS rules do not apply. A page's own read of someone
+ * else's service, not a user action: no command.
  */
 
 export interface ProxyFetchCall {

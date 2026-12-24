@@ -2,12 +2,11 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { appPath, mockUrl, resetMock, threadsOpenAsTabs } from "./fixtures";
 
 /**
- * Preview tabs in the window (docs/notes/preview-tabs-3-gui.md), what only a browser shows: three
- * Archived rows clicked in turn leave one preview tab (the sidebar, the verb and the daemon's
- * stream together); the dashes are a real 1px dashed outline in the strip and the rail, in both
- * themes; and keeping a tab moves none of its neighbours. Which command a row runs, the keeps and
- * what reading does not keep are vitest's (ShellSidebarList, PaneTabStrip, PaneRail,
- * shell/preview tests).
+ * Preview tabs in the window, what only a browser shows: three Archived rows clicked in turn
+ * leave one preview tab (the sidebar, the verb and the daemon's stream together); the dashes are
+ * a real 1px dashed outline in the strip and the rail, in both themes; and keeping a tab moves
+ * none of its neighbours. Which command a row runs, the keeps and what reading does not keep are
+ * vitest's (ShellSidebarList, PaneTabStrip, PaneRail, shell/preview tests).
  */
 
 type Tab = Record<string, unknown> & { id: string };

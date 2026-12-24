@@ -1,7 +1,7 @@
 /**
- * The File tab's one retry for a path not found at its base (lib/pathFallback,
- * docs/notes/model-paths.md): the checkout's file search for the path's name, then the one
- * file whose path ends with the typed one.
+ * The File tab's one retry for a path not found at its base (lib/pathFallback): the
+ * checkout's file search for the path's name, then the one file whose path ends with the
+ * typed one.
  */
 import { searchFiles, type FileSearchRequest, type FileSearchView } from "@/api/filesystem";
 import { isAbort } from "@/api/stream";

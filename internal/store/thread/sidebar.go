@@ -1,13 +1,12 @@
 package thread
 
-// The sidebar rule (docs/notes/no-sidebar-override-2-daemon.md). A thread another thread
-// created (CreatedBy) is its creator's, not the user's: it is not in the GUI's sidebar
-// or the Dock badge, archiving or removing its creator takes it along (archive.go,
-// ArchiveCascade), and it is reached through its creator (the thread info card, the
-// palette, links). Nothing shows one: to take its work over the user forks it. Once its
-// creator no longer exists (removed; an archived creator still exists) nothing leads to
-// it, so it is shown. Nothing is stored for it: the GUI derives the same rule from the
-// thread list.
+// The sidebar rule. A thread another thread created (CreatedBy) is its creator's, not
+// the user's: it is not in the GUI's sidebar or the Dock badge, archiving or removing
+// its creator takes it along (archive.go, ArchiveCascade), and it is reached through its
+// creator (the thread info card, the palette, links). Nothing shows one: to take its
+// work over the user forks it. Once its creator no longer exists (removed; an archived
+// creator still exists) nothing leads to it, so it is shown. Nothing is stored for it:
+// the GUI derives the same rule from the thread list.
 
 // InSidebar reports whether the thread is in the sidebar: it has no creator, or its
 // creator does not exist (exists, e.g. Known over the snapshot's threads, says no).

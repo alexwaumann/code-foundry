@@ -2,15 +2,14 @@ package thread
 
 import "slices"
 
-// A group member archived (docs/notes/wakes-fuzz-fixes.md). An archive drops the
-// member's subscription before its close (archive_wakes.go), which lets its group's held
-// wakes go, but ArchivedAt is stamped only once the close is over, seconds later at
-// times: until then the member counted as a settled child, and the wake read "All 3 of
-// your child threads settled" with nothing about the one archived. So the record is
-// marked archiving from before the unwatch to the archive's end, and the counts
-// (kidsLocked, siblingsOf) leave it out; and when someone other than the subscriber
-// archived it (the user, a plugin, another thread), the group's next released wake
-// names it.
+// A group member archived. An archive drops the member's subscription before its close
+// (archive_wakes.go), which lets its group's held wakes go, but ArchivedAt is stamped
+// only once the close is over, seconds later at times: until then the member counted as
+// a settled child, and the wake read "All 3 of your child threads settled" with nothing
+// about the one archived. So the record is marked archiving from before the unwatch to
+// the archive's end, and the counts (kidsLocked, siblingsOf) leave it out; and when
+// someone other than the subscriber archived it (the user, a plugin, another thread),
+// the group's next released wake names it.
 
 // markArchivingLocked marks thread id archiving and notes it for the groups its
 // subscribers other than by hold it in: those holding wakes, or with a member still

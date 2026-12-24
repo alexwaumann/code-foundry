@@ -4,10 +4,10 @@ import { openShellApp } from "./shell";
 import { openPrBesidePage } from "./shell-pages";
 
 /**
- * A description's task boxes (docs/notes/pr-checkbox-gui.md): what only a browser shows, the
- * box hanging in the list's gutter with its hover ring, and a tick reaching the mock and
- * coming back through the detail. Who gets a box, what is sent, the optimistic state and the
- * refusal: src/components/pr/PrDescriptionTasks.test.tsx.
+ * A description's task boxes: what only a browser shows, the box hanging in the list's
+ * gutter with its hover ring, and a tick reaching the mock and coming back through the
+ * detail. Who gets a box, what is sent, the optimistic state and the refusal:
+ * src/components/pr/PrDescriptionTasks.test.tsx.
  */
 
 const MANUAL = "resize a thread while it prints (manual)";

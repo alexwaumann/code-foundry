@@ -1,8 +1,7 @@
 // @vitest-environment node
 /**
  * Panes the user collapsed (pane.collapse) in the geometry: always rails, never in the fold order,
- * their room shared by the stored proportions, which stay as they were. docs/notes/shell-model.md
- * "Collapsing a pane"; docs/notes/shell-25d-collapse.md.
+ * their room shared by the stored proportions, which stay as they were.
  */
 import { describe, expect, it } from "vitest";
 import { col, pane, randomTree, rng, row } from "@/test/shellTrees";
@@ -89,7 +88,7 @@ describe("collapsed panes in random trees", () => {
     for (let i = 0; i < 300; i++) {
       const root = frozen(withCollapsed(rand, randomTree(rand)));
       const ids = panesOf(root).map((p) => p.id);
-      // Never smaller than the tree with every pane a rail: a split shorter than its gutters cannot tile (shell-9-geometry.md).
+      // Never smaller than the tree with every pane a rail: a split shorter than its gutters cannot tile.
       const floor = minimumOf(root, new Set(ids));
       const w = Math.max(floor.w, 300 + Math.floor(rand() * 2000));
       const h = Math.max(floor.h, 300 + Math.floor(rand() * 1200));

@@ -6,10 +6,9 @@ import { useTerminalsStore } from "./terminals";
 import { useUiStore } from "./ui";
 
 /**
- * The terminal's find (docs/notes/terminal-find.md), one session per terminal with its bar
- * open: a tab's query is its own, and comes back with the tab or the panel. Only what is
- * asked for is here; the matches are the renderer's (terminal/find.ts), which reports what
- * they come to.
+ * The terminal's find, one session per terminal with its bar open: a tab's query is its
+ * own, and comes back with the tab or the panel. Only what is asked for is here; the
+ * matches are the renderer's (terminal/find.ts), which reports what they come to.
  */
 interface FindSession {
   query: string;

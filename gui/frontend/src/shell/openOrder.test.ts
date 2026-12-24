@@ -2,12 +2,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { LayoutApplyView, LayoutOpView } from "@/api/layout";
 
 /**
- * The order one action's layout requests reach the daemon in (docs/notes/shell-25i-open-order.md).
- * The wire between the window and the daemon is the test's: a request sent waits on it until the
- * test delivers it to the fake daemon (the mock daemon's layout, test/fakeLayout.ts), and the test
- * delivers the newest one first, as two requests in flight may arrive. Before the fix the tag's
- * opens were all in flight at once, so the shown pull request's open could land before the
- * other's, and the other's tab ended active.
+ * The order one action's layout requests reach the daemon in. The wire between the window and the
+ * daemon is the test's: a request sent waits on it until the test delivers it to the fake daemon
+ * (the mock daemon's layout, test/fakeLayout.ts), and the test delivers the newest one first, as
+ * two requests in flight may arrive. Before the fix the tag's opens were all in flight at once, so
+ * the shown pull request's open could land before the other's, and the other's tab ended active.
  */
 const net = vi.hoisted(() => ({
   wire: [] as { op: LayoutOpView; deliver: () => void }[],

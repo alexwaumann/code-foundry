@@ -13,11 +13,11 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/skill/marketplace"
 )
 
-// The lifecycle (docs/notes/skills-2-lifecycle.md): install, enable, disable, update,
-// uninstall and remove. A marketplace plugin is Claude Code's (`claude plugin <op>`); a
-// skill is a directory the store copies into Claude Code's skills dir, moves to and from
-// the disabled dir, and records in skill_installs. Every operation re-reads (Load) and
-// so publishes a new snapshot. Operations are serialized (opMu).
+// The lifecycle: install, enable, disable, update, uninstall and remove. A marketplace
+// plugin is Claude Code's (`claude plugin <op>`); a skill is a directory the store
+// copies into Claude Code's skills dir, moves to and from the disabled dir, and records
+// in skill_installs. Every operation re-reads (Load) and so publishes a new snapshot.
+// Operations are serialized (opMu).
 
 // Op names a lifecycle operation.
 type Op string

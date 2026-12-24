@@ -34,17 +34,15 @@ function FocusHistoryButtons() {
 }
 
 /**
- * The window shell's top bar (docs/notes/shell-model.md, "Structure"): always visible, laid out on
- * its own with no alignment to the sidebar. The traffic-light gutter, the app name, the sidebar
- * toggle (the full sidebar or its icon rail), back and forward, then the space tabs (each with its
- * Needs you count), then "+" (a new space, shown at once, its name ready to type), and at the right end the
- * bell (components/notifications/NotificationBell.tsx).
+ * The window shell's top bar: always visible, laid out on its own with no alignment to the sidebar. The
+ * traffic-light gutter, the app name, the sidebar toggle (the full sidebar or its icon rail), back and
+ * forward, then the space tabs (each with its Needs you count), then "+" (a new space, shown at once, its
+ * name ready to type), and at the right end the bell (components/notifications/NotificationBell.tsx).
  *
  * It is the window's drag band (Wails runtime, `--wails-draggable`): everything but its buttons
  * and tabs drags the window. It is the title band's height (titleBand.ts): the shell gap above and
  * below its 28px controls, the row centred on the traffic lights; the panes start right under it.
- * Its groups (lights, name, toggle, history, tabs) sit 12px apart. See docs/notes/shell-15-spaces.md
- * and docs/notes/top-bar-alignment.md.
+ * Its groups (lights, name, toggle, history, tabs) sit 12px apart.
  */
 export function TopBar() {
   const gutter = useUiStore((s) => trafficLightGutter(s.zoom));

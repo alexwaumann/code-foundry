@@ -9,11 +9,10 @@ import (
 	"time"
 )
 
-// Closing and reopening a pull request (SetPullRequestClosed, docs/notes/pr-close-reopen.md):
-// GitHub's closePullRequest and reopenPullRequest, run like the draft change
-// (pr_draft.go): one mutation on the cached detail's node id, under the pull request's
-// merge lock, paced on the worker and never retried, with no write memo (a repeat is
-// refused as already done once the detail shows it).
+// Closing and reopening a pull request (SetPullRequestClosed): GitHub's closePullRequest and
+// reopenPullRequest, run like the draft change (pr_draft.go): one mutation on the cached
+// detail's node id, under the pull request's merge lock, paced on the worker and never
+// retried, with no write memo (a repeat is refused as already done once the detail shows it).
 //
 // Refused up front, after a fresh look when the cached copy would refuse: closing what
 // is not open (closed already, or merged), reopening what is not closed (open, or

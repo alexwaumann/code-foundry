@@ -270,7 +270,7 @@ func fastPorts(t *testing.T) {
 
 // waitPorts waits for an event of the run with ports (none: an update with none). The
 // probe is certain to bring it, a real one too, however slow the machine: go test's
-// -timeout guards a hang (docs/notes/slow-suite.md).
+// -timeout guards a hang.
 func waitPorts(t *testing.T, sub *bus.Subscription[Event], id string, want ...int) Run {
 	t.Helper()
 	for ev := range sub.C() {
@@ -524,7 +524,7 @@ func TestCloseDuringProbe(t *testing.T) {
 // The real probe on real processes: `<shell> -lc` keeps a listener where the walk finds
 // it, in a background run, and its port goes with it. Not `python3 -m http.server`: it
 // resolves its address between bind and listen, 35 s on the CI runner, and a socket that
-// does not listen yet is no port (docs/notes/fix-ci-go-test.md).
+// does not listen yet is no port.
 func TestRunPortsLive(t *testing.T) {
 	if _, err := exec.LookPath("python3"); err != nil {
 		t.Skip("no python3")

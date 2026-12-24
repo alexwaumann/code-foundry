@@ -112,7 +112,7 @@ func withinAny(roots []string, p string) bool {
 }
 
 // pageNotFound is ErrNotFound with its own message: "thread not found: no file at …"
-// would send the caller looking for the thread (inline-html-2-fixes.md).
+// would send the caller looking for the thread.
 type pageNotFound string
 
 func (e pageNotFound) Error() string { return string(e) }

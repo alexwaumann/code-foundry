@@ -21,9 +21,9 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk/unstable/hostkit"
 )
 
-// Misbehaving plugins (docs/notes/plugins-9-fuzz.md): each mode below is a helper the
-// test binary runs as a plugin (helper_test.go), and each test checks that the actor
-// recovers (keeps running, restarts with backoff, or fails) without wedging the store.
+// Misbehaving plugins: each mode below is a helper the test binary runs as a plugin
+// (helper_test.go), and each test checks that the actor recovers (keeps running,
+// restarts with backoff, or fails) without wedging the store.
 
 var extraHelpers = map[string]func() int{
 	"garbage":     garbagePlugin,

@@ -7,11 +7,10 @@ import (
 	"strings"
 )
 
-// A run a thread owns (docs/notes/thread-project-set.md): the action may belong to any
-// project of the thread's set, and runs in the thread's checkout of that project, with
-// the thread as its owner (its terminal tabs, its run records). Before, only the cwd's
-// project's actions ran for a thread; another member's ran as a worktree's run the
-// thread never saw.
+// A run a thread owns: the action may belong to any project of the thread's set, and
+// runs in the thread's checkout of that project, with the thread as its owner (its
+// terminal tabs, its run records). Before, only the cwd's project's actions ran for a
+// thread; another member's ran as a worktree's run the thread never saw.
 
 // threadRun resolves the action ref names for thread threadID and the run's owner. With
 // projectID the action is that member's; else an id names any member's action, and a

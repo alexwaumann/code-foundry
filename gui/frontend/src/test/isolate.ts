@@ -2,7 +2,7 @@
  * Keeps a test that timed out from running on into the tests after it. Vitest fails a test at its
  * timeout and goes on, but the body keeps running: in a file whose fakes live at module level (a
  * world, the stores, the fake layout), its later steps act on the next test's, and one slow test
- * under load fails dozens after it (docs/notes/shell-24b-flakes.md).
+ * under load fails dozens after it.
  *
  * Use this `it` in place of vitest's and call `trackTests()` at the top of the file, before its
  * own hooks: each test then starts only once the body before it has ended, before the file's

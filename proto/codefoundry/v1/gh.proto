@@ -8,10 +8,9 @@ import "google/protobuf/timestamp.proto";
 // review requested, reviewed, recently merged), the default-branch CI of tracked
 // repositories, their pull requests on watched branches, and monthly stats. The daemon
 // polls GitHub with one cheap fingerprint request per interval and fetches details only
-// for what changed (docs/notes/gh-viewer-polling.md); results are cached in SQLite, so
-// reads are served from the last-known state and never wait on the network. Every
-// response carries fetched_at so the UI can show staleness; an unset fetched_at means
-// "never fetched".
+// for what changed; results are cached in SQLite, so reads are served from the
+// last-known state and never wait on the network. Every response carries fetched_at so
+// the UI can show staleness; an unset fetched_at means "never fetched".
 //
 // Repositories are identified by their "owner/name" slug (Project.github_slug).
 // Slugs are case-insensitive and are normalised to lower case.

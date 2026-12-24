@@ -44,11 +44,11 @@ type pageResult struct {
 	close websocket.StatusCode
 }
 
-// readAsPage is WebKit as measured (docs/notes/tunnel-close-drain.md), which a Go client does not
-// do by itself: the network side takes frames off the socket and answers the close frame ahead of
-// the page, and a count the page sends after that fails the socket, with close 1006 and whatever
-// the page had not taken lost. The page counts as wsFetch does. With behind it starts only once
-// the socket has gone quiet, so it is as far behind as the daemon lets it be.
+// readAsPage is WebKit as measured, which a Go client does not do by itself: the network side
+// takes frames off the socket and answers the close frame ahead of the page, and a count the page
+// sends after that fails the socket, with close 1006 and whatever the page had not taken lost.
+// The page counts as wsFetch does. With behind it starts only once the socket has gone quiet, so
+// it is as far behind as the daemon lets it be.
 func readAsPage(ctx context.Context, c *wstunneltest.Client, behind bool) pageResult {
 	queue := make(chan []byte, 1<<12)
 	var closeSeen atomic.Bool

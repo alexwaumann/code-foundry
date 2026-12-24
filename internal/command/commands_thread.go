@@ -24,9 +24,8 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// Threads (docs/notes/rendered-threads-1-daemon.md): the thread.* commands drive a
-// thread's Claude, which runs headless, and read the conversation the daemon records as
-// items.
+// Threads: the thread.* commands drive a thread's Claude, which runs headless, and read
+// the conversation the daemon records as items.
 
 // ThreadBackend is the slice of ThreadService the thread.* commands need, in generated
 // Connect signatures. The API handler, any ThreadServiceHandler, and a
@@ -181,9 +180,7 @@ func RegisterThread(r *Registry, b ThreadBackend) error {
 					}
 				}
 				// Inside a thread the message is that thread's, not the user's: prompt history
-				// leaves it out (docs/notes/prompt-history-1-daemon.md), and what it may do to a
-				// snoozed or archived thread hangs on it
-				// (docs/notes/snooze-holds-archive-refuses.md).
+				// leaves it out, and what it may do to a snoozed or archived thread hangs on it.
 				by := uctx.SenderThread()
 				reply := a.String("reply")
 				if a.Bool("wait") {
@@ -354,7 +351,7 @@ func RegisterThread(r *Registry, b ThreadBackend) error {
 			When: hasThread,
 			Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
 				// Inside a thread the stopped thread's next message names the thread that
-				// stopped it, not the user (docs/notes/orch-child-context.md).
+				// stopped it, not the user.
 				if _, err := b.Interrupt(ctx, connect.NewRequest(&v1.InterruptThreadRequest{ThreadId: a.String("id"), ByThreadId: uctx.SenderThread()})); err != nil {
 					return Result{}, err
 				}
@@ -499,7 +496,7 @@ func sendNext(ctx context.Context, b SubscriptionBackend, caller, id string, n i
 	return fmt.Sprintf("wait with: code-foundry thread wait %s --after %d", id, n)
 }
 
-// ReplyMarks are thread.send's reply values (docs/notes/thread-reply-mark.md).
+// ReplyMarks are thread.send's reply values.
 var ReplyMarks = []string{"wanted", "none"}
 
 var replyMarks = map[string]v1.ReplyMark{"wanted": v1.ReplyMark_REPLY_MARK_WANTED, "none": v1.ReplyMark_REPLY_MARK_NONE}
@@ -706,15 +703,15 @@ func FormatThreadItems(snap *v1.ThreadItemsSnapshot, full bool) string {
 				}
 			}
 			if n := u.GetResumeNote(); n != "" {
-				// What Claude got before the text (orch-child-context.md); --json has it too.
+				// What Claude got before the text; --json has it too.
 				body += "\n" + indent + "    " + line(n)
 			}
 			switch {
 			case u.GetQueued():
-				// Claude reads it at its next tool call (docs/notes/orch-queued-placement.md).
+				// Claude reads it at its next tool call.
 				body += " (queued)"
 			case u.GetDelivery() == v1.MessageDelivery_MESSAGE_DELIVERY_UNSENT:
-				// Its process ended before Claude read it (docs/notes/steer-segments.md).
+				// Its process ended before Claude read it.
 				body += " (not sent)"
 			}
 			for _, a := range u.GetAttachments() {
@@ -727,7 +724,7 @@ func FormatThreadItems(snap *v1.ThreadItemsSnapshot, full bool) string {
 		case it.GetAssistantText() != nil:
 			body = "claude: " + line(it.GetAssistantText().GetText())
 			if it.GetAssistantText().GetApiError() {
-				// Claude Code's error wording, not a reply (docs/notes/api-error-reply-flag.md).
+				// Claude Code's error wording, not a reply.
 				body = "claude (API error): " + line(it.GetAssistantText().GetText())
 			}
 		case it.GetThinking() != nil:

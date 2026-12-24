@@ -1,9 +1,8 @@
 /**
  * The host seam: how a surface (a file, a diff, a pull request, MCP, a plugin's view, Ember's
  * board) and the code around it reach the tabs it lives in, without knowing what draws them. Each
- * operation goes to the daemon's layout (shell/hostShell.ts, docs/notes/shell-11-pane-grid.md).
- * The classic side panel it once also delegated to is gone (docs/notes/shell-21-remove-classic.md);
- * the seam stays so surfaces name places, not panes. See docs/notes/shell-8-host-seam.md.
+ * operation goes to the daemon's layout (shell/hostShell.ts). The classic side panel it once also
+ * delegated to is gone; the seam stays so surfaces name places, not panes.
  *
  * A target names where tabs go: "current" (what the window shows), `thread:<id>` (a thread's
  * linked tabs), `pane:<id>` (one pane's), or another key `targetOf` gives for a selection (a

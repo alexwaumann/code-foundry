@@ -14,8 +14,8 @@ beforeEach(() => {
 });
 
 /**
- * When the overlay hides (docs/notes/thread-info-overlay.md, "Dismiss": "another thread";
- * "leaving the thread body"), with one thread body or several (the shell's panes).
+ * When the overlay hides (on another thread, and on leaving the thread body), with one
+ * thread body or several (the shell's panes).
  */
 describe("a thread body coming and going, and the overlay", () => {
   it("a pane for another thread mounting beside it keeps the shown thread's overlay", () => {

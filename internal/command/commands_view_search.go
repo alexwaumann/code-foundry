@@ -5,9 +5,9 @@ import (
 	"reflect"
 )
 
-// ViewSearch is the ShowView name of search.open: the cross-thread Find dialog
-// (docs/notes/search-4-find-dialog.md), an action on per-window GUI state like
-// ViewFileFind. Every window opens it over whatever it shows.
+// ViewSearch is the ShowView name of search.open: the cross-thread Find
+// dialog, an action on per-window GUI state like ViewFileFind. Every window
+// opens it over whatever it shows.
 const ViewSearch = "search.open"
 
 // searchOpenCommand is search.open. The GUI presents it in the window (keys/bindings.ts):

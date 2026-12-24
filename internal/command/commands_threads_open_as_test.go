@@ -13,7 +13,7 @@ import (
 )
 
 // layout.threads-open-as.preview says what switching would close and move, and changes
-// nothing (docs/notes/threads-open-as-1-rules.md).
+// nothing.
 func TestThreadsOpenAsPreview(t *testing.T) {
 	tests := []struct {
 		to   string

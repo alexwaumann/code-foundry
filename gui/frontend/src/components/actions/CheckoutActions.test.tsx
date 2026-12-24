@@ -22,11 +22,9 @@ const { useShellViewStore } = await import("@/stores/shellView");
 const { projectPage, useUiStore } = await import("@/stores/ui");
 
 /**
- * Actions on the Projects page (docs/notes/actions-2-gui.md): a checkout row's Run action
- * submenu (its right-click menu, docs/notes/project-page-2-checkouts.md), the editor it opens (ActionDialog) saving through action.add / action.edit /
- * action.remove, a run (the keyboard into its tab), and Details' Add an action. The
- * daemon's answers change the actions store the way its events would. e2e/actions.spec.ts
- * keeps the gear's split hover in a real browser.
+ * Actions on the Projects page: a checkout row's Run action submenu (its right-click menu), the editor it opens (ActionDialog) saving through
+ * action.add / action.edit / action.remove, a run (the keyboard into its tab), and Details' Add an action. The daemon's answers change the actions
+ * store the way its events would. e2e/actions.spec.ts keeps the gear's split hover in a real browser.
  */
 
 const row = (path = CF, project = "repo-cf") => document.querySelector<HTMLElement>(`[data-nav-key="pw:${project}::${path}"]`) as HTMLElement;

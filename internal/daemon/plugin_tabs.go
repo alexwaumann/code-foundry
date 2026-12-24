@@ -9,8 +9,8 @@ import (
 )
 
 // pluginTabs is plugin.TabOpener over the layout store: a plugin surface's show command opens
-// its tab by the placement rules, as the view.open verbs do (docs/notes/shell-24a-import-moves.md,
-// item 5). A call that does not take the user's focus keeps it where it is.
+// its tab by the placement rules, as the view.open verbs do. A call that does not take the user's
+// focus keeps it where it is.
 type pluginTabs struct{ layout layoutstore.Store }
 
 func (p pluginTabs) OpenTab(ctx context.Context, tb *core.Tab, at plugin.Placement) (core.Result, error) {

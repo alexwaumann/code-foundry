@@ -546,9 +546,9 @@ message PreviewFileRequest {
   string path = 2;
   // The client can load a page on its grant's own origin,
   // http://<grant>.localhost:<pages port> (the app's App Transport Security allows
-  // *.localhost since docs/notes/page-preview-serving.md), so the URL is there. Unset (a
-  // client from before it, which an update can leave running beside a newer daemon): the
-  // URL is on the pages listener's loopback origin, http://127.0.0.1:<pages port>/preview/<grant>/.
+  // *.localhost), so the URL is there. Unset (a client from before it, which an update can leave
+  // running beside a newer daemon): the URL is on the pages listener's loopback origin,
+  // http://127.0.0.1:<pages port>/preview/<grant>/.
   bool grant_host = 3;
 }
 
@@ -588,9 +588,9 @@ message PreviewFileResponse {
   bool single_file = 3;
   reserved 4;
   reserved "page_thread";
-  // Who owns the page and whether it is trusted (PageService.GetPage's answer,
-  // docs/notes/page-ownership-daemon.md), read with the grant so the frame's host is made
-  // right from the start. With unavailable_reason for a file that is not such a page.
+  // Who owns the page and whether it is trusted (PageService.GetPage's answer), read with
+  // the grant so the frame's host is made right from the start. With unavailable_reason
+  // for a file that is not such a page.
   PageAccess page = 5;
 }
 

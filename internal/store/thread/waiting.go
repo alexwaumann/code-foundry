@@ -6,15 +6,14 @@ import (
 	"time"
 )
 
-// Waiting on child threads (docs/notes/orch-waiting-status.md). A thread that ended its
-// turn while it holds wake subscriptions on threads still working needs nothing from
-// the user: the daemon will wake it. It is shown StatusIdle "waiting on N child threads"
-// instead of NeedsAttention "finished" (no badge, no bounce, sorted with the idle
-// threads), until the last of them settles and its wake starts the next turn, whose end
-// is "finished" as ever. The thread's own background work counts the same way
-// (docs/notes/waiting-background-tasks.md): background subagent runs and background
-// shells still running, and the turn Claude is due to start by itself to report one
-// that ended (WakePending), all of which wake it without the user.
+// Waiting on child threads. A thread that ended its turn while it holds wake
+// subscriptions on threads still working needs nothing from the user: the daemon will
+// wake it. It is shown StatusIdle "waiting on N child threads" instead of NeedsAttention
+// "finished" (no badge, no bounce, sorted with the idle threads), until the last of them
+// settles and its wake starts the next turn, whose end is "finished" as ever. The
+// thread's own background work counts the same way: background subagent runs and
+// background shells still running, and the turn Claude is due to start by itself to
+// report one that ended (WakePending), all of which wake it without the user.
 //
 // The rule (waitingLocked): the thread's own status (raw: what its runner or the store
 // last set) is a plainly ended turn, NeedsAttention "finished" or Idle "at prompt", and
@@ -46,7 +45,7 @@ const ReasonWaiting = "waiting"
 // the child threads it created and other threads (a peer it asked something: any thread
 // may message any thread), its own background subagent runs still running
 // (Thread.AgentsRunning's background count) and its own background shells
-// (Thread.BackgroundShellsRunning). docs/notes/waiting-background-tasks.md.
+// (Thread.BackgroundShellsRunning).
 type Waiting struct {
 	Children, Threads, Subagents, Shells int
 }

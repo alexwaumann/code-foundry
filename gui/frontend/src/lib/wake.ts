@@ -1,10 +1,8 @@
 /**
- * A wake message (docs/notes/agents-4-wake.md) as the timeline's one-line "Woken by …"
- * note (docs/notes/agents-3-lineage-gui.md): who woke the thread, how it ended, a summary,
- * from the payload the daemon sent with it. A batch of thread wakes sent as one message
- * (`{"kind": "batch", "wakes": [...]}`, docs/notes/orch-wakes-content.md) is one line per
- * wake. A daemon restart's notice (`{"kind": "restart", ...}`, alone or first in a batch,
- * docs/notes/orch-restart-wakes.md) is a line of its own, and so is a child's question
+ * A wake message as the timeline's one-line "Woken by …" note: who woke the thread, how it ended, a
+ * summary, from the payload the daemon sent with it. A batch of thread wakes sent as one message
+ * (`{"kind": "batch", "wakes": [...]}`) is one line per wake. A daemon restart's notice (`{"kind":
+ * "restart", ...}`, alone or first in a batch) is a line of its own, and so is a child's question
  * (`{"kind": "ask", ...}`, `thread ask`), and so is the user's answer to a question this thread passed
  * up (`{"kind": "answer", ...}`). Pure.
  */
@@ -84,10 +82,9 @@ function askLine(p: Obj, json: string): WakeLine {
 const PERMISSION_WORD: Readonly<Record<string, string>> = { allow: "allowed", "allow-session": "allowed for the session", allow_session: "allowed for the session", deny: "denied" };
 
 /**
- * What the user answered to a worker's question this thread passed up (`{"kind": "answer", ...}`,
- * docs/notes/pass-up-question.md): the worker's line, "answered" with the answer, or "skipped";
- * for a permission prompt (docs/notes/pass-up-permission.md), what the user chose, with the
- * tool (and a deny's reason).
+ * What the user answered to a worker's question this thread passed up (`{"kind": "answer",
+ * ...}`): the worker's line, "answered" with the answer, or "skipped"; for a permission prompt,
+ * what the user chose, with the tool (and a deny's reason).
  */
 function answerLine(p: Obj, json: string): WakeLine {
   const id = str(p.thread);

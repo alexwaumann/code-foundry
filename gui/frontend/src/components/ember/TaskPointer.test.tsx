@@ -11,8 +11,7 @@ import { EmberMarkdown, TaskPointer } from "./EmberTimeline";
 vi.mock("@/api/layout", async (orig) => (await import("@/test/fakeLayout")).fakeLayoutApi(await orig()));
 
 /**
- * A task link in Ember's chat as a pointer line (docs/notes/ember-3-gui.md,
- * ember-fixes-2-gui.md, ember-fixes-3-board.md): the board's title, where the task is, a
+ * A task link in Ember's chat as a pointer line: the board's title, where the task is, a
  * done task's branch, live; a click opens the Board at it. splitTaskLinks (the markdown
  * to links) is lib/ember.test.ts's.
  */

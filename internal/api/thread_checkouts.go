@@ -9,7 +9,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 )
 
-// Checkouts lists a thread's checkouts (docs/notes/workspaces-v2-1-threads.md).
+// Checkouts lists a thread's checkouts.
 func (h *Thread) Checkouts(ctx context.Context, req *connect.Request[v1.ThreadCheckoutsRequest]) (*connect.Response[v1.ThreadCheckoutsResponse], error) {
 	tc, err := h.store.Checkouts(ctx, thread.CheckoutsRef{ID: req.Msg.GetId(), Cwd: req.Msg.GetCwd()})
 	if err != nil {

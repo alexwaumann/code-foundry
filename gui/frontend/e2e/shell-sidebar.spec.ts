@@ -2,10 +2,10 @@ import { expect, test, type Page } from "@playwright/test";
 import { appPath, invocations, mockPost, mockUrl, resetMock, threadsOpenAsTabs } from "./fixtures";
 
 /**
- * The shell's sidebar (docs/notes/shell-16-sidebar.md), what only a browser shows: a title
- * wrapping to two lines at full width and cut after them, the hover controls taking the status's
- * place without moving the title, and a row dragged into the pane grid. Which rows, lines and
- * verbs are vitest's (lib/shellSections.test.ts, sidebar/shell/ShellSidebarList.test.tsx).
+ * The shell's sidebar, what only a browser shows: a title wrapping to two lines at full width
+ * and cut after them, the hover controls taking the status's place without moving the title, and
+ * a row dragged into the pane grid. Which rows, lines and verbs are vitest's
+ * (lib/shellSections.test.ts, sidebar/shell/ShellSidebarList.test.tsx).
  */
 
 type Tab = Record<string, unknown> & { id: string };
@@ -119,7 +119,7 @@ test("a row dragged onto a pane's edge opens its thread in a new pane there", as
   await expect(page.getByTestId("shell-drop-preview")).toHaveAttribute("data-kind", "edge");
   await page.mouse.up();
   await expect.poll(async () => outline(await storedRoot())).toBe("row([s-1] [s-sb-trip])");
-  // One command, with the place: the drop cannot stop halfway (shell-review-fixes-daemon.md).
+  // One command, with the place: the drop cannot stop halfway.
   expect((await invocations()).filter((i) => i.name === "thread.open" || i.name === "tab.move").map((i) => i.name)).toEqual(["thread.open"]);
   await expect(page.getByTestId("shell-drag-shield")).toHaveCount(0);
 });
@@ -137,7 +137,7 @@ test("a row dragged into a strip opens its thread at the place the bar shows", a
 });
 
 test("a row dropped on a rail opens its thread in that folded pane", async ({ page }) => {
-  // Two panes; at a 520px grid (less than the two minimums) the unfocused left one folds to a rail (shell-19-rails-fullscreen.md).
+  // Two panes; at a 520px grid (less than the two minimums) the unfocused left one folds to a rail.
   const root: Node = { t: "split", id: "s-r", dir: "row", kids: [pane("p-l", [{ id: "t-prs", kind: "prs", title: "Pull Requests" }]), pane("p-m", [thread("s-1")])], sizes: [0.5, 0.5] };
   await seed(root, "p-m");
   await openShell(page);

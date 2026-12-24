@@ -1,8 +1,8 @@
 /**
- * The thread info card's server rows (docs/notes/server-rollup.md): one flat list of what
- * listens on a port for a thread and the threads below it. A source is a background shell
- * (Thread.background_shells) or a running action run (ActionRun.ports), and belongs to its
- * owner, the thread it runs for. Pure; stores/servers.ts selects the inputs narrowly.
+ * The thread info card's server rows: one flat list of what listens on a port for a thread
+ * and the threads below it. A source is a background shell (Thread.background_shells) or a
+ * running action run (ActionRun.ports), and belongs to its owner, the thread it runs for.
+ * Pure; stores/servers.ts selects the inputs narrowly.
  */
 import type { ActionRunView } from "@/api/actions";
 import type { BackgroundShellView } from "@/api/threads";

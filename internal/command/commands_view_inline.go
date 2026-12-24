@@ -52,19 +52,19 @@ type VisualResult struct {
 	ItemID   string `json:"itemId" doc:"The visual's item in the thread's conversation."`
 }
 
-// Page warnings (docs/notes/inline-html-2-fixes.md): what a page the model wrote misses,
-// told back to the model at once so it fixes the page in the same turn.
+// Page warnings: what a page the model wrote misses, told back to the model at once so
+// it fixes the page in the same turn.
 const (
 	// WarnNoThemeCSS is for an app page only (appPage): a mockup of another product paints
-	// itself (docs/notes/page-library.md).
+	// itself.
 	WarnNoThemeCSS = "page does not link " + theme.FrameCSSPath + ", so it will not follow the user's theme; add " +
 		`<link rel="stylesheet" href="/cf/v1/theme.css"> and use --cf-* variables (--cf-surface, --cf-text, ` +
 		"--cf-text-muted, --cf-accent, --cf-border, …), not fixed colors or prefers-color-scheme"
 	// WarnNoResize points at the bridge, not a hand-posted cf:resize: models that read the
-	// old wording wrote the pre-bridge workaround (docs/notes/page-library-fixes-b.md).
+	// old wording wrote the pre-bridge workaround.
 	WarnNoResize = "page does not load " + bridge.Path + "; for app integration add " + loadBridge + "; the code-foundry-pages skill says how pages are made"
-	// WarnNoBridge: the page calls window.cf without the script that defines it
-	// (docs/notes/bridge-3-skill.md). It replaces WarnNoResize: the script sizes the card.
+	// WarnNoBridge: the page calls window.cf without the script that defines it. It
+	// replaces WarnNoResize: the script sizes the card.
 	WarnNoBridge = "page uses cf.* but does not load " + bridge.Path + ", so window.cf is undefined; add " + loadBridge + " before your own scripts"
 	// WarnEarlierBridge and WarnEarlierArtifact: the page names another contract than today's, so
 	// its calls may give something else than it expects. The app says so to the user as well.
@@ -76,7 +76,7 @@ const (
 	updateCalls         = "Check every call first: cf.run, cf.read, cf.watch, cf.invoke and cf.fetch give {ok: true, data, message} or {ok: false, code, error} and " +
 		"never reject, and a fetch's HTTP status is data.status (the code-foundry-pages skill's reference/earlier-pages.md has the old and the new of each)"
 	loadBridge = `<script src="` + bridge.Path + `"></script>`
-	// The bridge's misuses a test round found (docs/notes/bridge-fix-c-daemon.md).
+	// The bridge's misuses a test round found.
 	WarnPolling = "page polls the app with cf.run on a timer (setInterval or setTimeout): use cf.watch(name, args, fn) for live data; a timer that only redraws " +
 		"(a clock, relative times) or refreshes a cf.fetch is fine"
 	// WarnRemovedCalls takes the calls the page still makes, with what to write instead.
@@ -90,7 +90,7 @@ const (
 		"(merging a PR, archiving a busy thread); remove it"
 	WarnReservedArg = "page passes yes or force to cf.run: leave them out; the app's dialog asks the user when a " +
 		"verb needs it (yes is refused)"
-	// The page library's (docs/notes/page-library.md).
+	// The page library's.
 	WarnNoJSXLoader = "page has text/tsx, text/jsx or text/babel scripts, or imports react, @cf/ui or @cf/icons, " +
 		"but does not load /cf/v1/jsx.js, so none of it runs; add " + `<script src="/cf/v1/jsx.js"></script>` + " in <head>, " +
 		"before any module script, and put the code in <script type=\"text/tsx\">"
@@ -225,7 +225,7 @@ func appPage(text string) bool {
 // pollsCfRun reports whether a page re-runs cf.run on a timer: a setInterval or setTimeout
 // whose own callback calls cf.run, inline or through a function the page defines (two
 // calls deep). A timer that only redraws (a clock, "5m ago" labels) or refreshes a
-// cf.fetch is fine, though the page calls cf.run elsewhere (docs/notes/pages-skill-trial.md).
+// cf.fetch is fine, though the page calls cf.run elsewhere.
 func pollsCfRun(text string) bool {
 	if !strings.Contains(text, "cf.run(") {
 		return false

@@ -1,10 +1,10 @@
 /**
- * The Undo toast after this window put threads away (docs/notes/put-away-undo.md). A snooze (a
- * time, the default chord, Save for later) or an archive the user ran from this window, by any
- * path (a row's buttons, a menu, the bulk menu, a key, the palette, a drop on the Snoozed or
- * Archived header), shows one neutral toast in the window's bottom-left corner: what happened,
- * which threads, and Undo (cmd+z while it shows; Escape closes it, keys/bindings.ts). Every one
- * has the same id, so a newer put-away replaces the one showing, and its Undo undoes only that.
+ * The Undo toast after this window put threads away. A snooze (a time, the default chord, Save
+ * for later) or an archive the user ran from this window, by any path (a row's buttons, a menu,
+ * the bulk menu, a key, the palette, a drop on the Snoozed or Archived header), shows one
+ * neutral toast in the window's bottom-left corner: what happened, which threads, and Undo
+ * (cmd+z while it shows; Escape closes it, keys/bindings.ts). Every one has the same id, so a
+ * newer put-away replaces the one showing, and its Undo undoes only that.
  *
  * It hears of the put-away through the command runner's watchers (stores/commands.ts
  * watchCommands): what reached runCommandForResult without a `caller`, so never a plugin's, a

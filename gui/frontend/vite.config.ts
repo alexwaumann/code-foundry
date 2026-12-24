@@ -18,7 +18,7 @@ export default defineConfig({
     // too (src/lib/markdownText.test.tsx), and the task items test the cases the daemon's
     // parser checks (src/lib/taskItems.test.tsx), and the shell geometry test the layout
     // package's rectangles (src/shell/geometry/rects.test.ts), and the path rules the project
-    // store's (src/lib/repoPath.test.ts).
+    // store's (src/lib/repoPath.test.ts), and the keys the commands' (src/keys/shellKeys.test.ts).
     fs: {
       allow: [
         searchForWorkspaceRoot(process.cwd()),
@@ -27,6 +27,7 @@ export default defineConfig({
         path.resolve(import.meta.dirname, "../../internal/store/gh/testdata"),
         path.resolve(import.meta.dirname, "../../internal/store/project/testdata"),
         path.resolve(import.meta.dirname, "../../internal/bridge"),
+        path.resolve(import.meta.dirname, "../../internal/command/testdata"),
         path.resolve(import.meta.dirname, "../../internal/layout/testdata"),
         path.resolve(import.meta.dirname, "../../internal/preview"),
         path.resolve(import.meta.dirname, "../../internal/skills"),
@@ -46,9 +47,9 @@ export default defineConfig({
     environment: "jsdom",
     include: ["src/**/*.test.{ts,tsx}", "themes/**/*.test.ts", "mock/**/*.test.ts"],
     setupFiles: ["src/test/setup.ts"],
-    // The guard for a hang, as go test's -timeout is for Go (docs/notes/slow-suite.md): only a
-    // hang reaches it. The slowest working test takes 0.7 s, and 15 times that on a starved
-    // machine. A test does not set its own.
+    // The guard for a hang, as go test's -timeout is for Go: only a hang reaches it. The
+    // slowest working test takes 0.7 s, and 15 times that on a starved machine. A test does
+    // not set its own.
     testTimeout: 60_000,
     // A hook (a beforeAll that loads a lazy module, say) has the same guard.
     hookTimeout: 60_000,

@@ -10,8 +10,7 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 )
 
-// Topics (docs/notes/hidden-children-1-daemon.md, docs/notes/guide-command-index.md):
-// `code-foundry guide` is the intro, the conventions and the command index, and
+// Topics: `code-foundry guide` is the intro, the conventions and the command index, and
 // `code-foundry guide <topic>` prints one category's commands with their whole descriptions
 // and flags.
 

@@ -451,8 +451,7 @@ export type EmberBoard = Message<"codefoundry.v1.EmberBoard"> & {
 
   /**
    * The resident thread's timer wake subscriptions (thread subscribe --at/--every), by
-   * next fire, soonest first (docs/notes/ember-fixes-2-timers.md). Cancel one with
-   * thread.unsubscribe <id>.
+   * next fire, soonest first. Cancel one with thread.unsubscribe <id>.
    *
    * @generated from field: repeated codefoundry.v1.EmberTimer timers = 4;
    */
@@ -1040,11 +1039,11 @@ export const EmberTaskStateSchema: GenEnum<EmberTaskState> = /*@__PURE__*/
   enumDesc(file_codefoundry_v1_ember, 0);
 
 /**
- * EmberService reads Ember, the resident agent (docs/notes/ember-2-store.md): its state
- * and its task board. It only reads: Ember and the CLI change the board with the
- * ember.* commands (CommandService.Invoke), and the settings (ember.*) turn it on and
- * choose its models. Ember's chat is its resident thread (Thread.kind RESIDENT,
- * resident_name "ember"), read through ThreadService like any thread.
+ * EmberService reads Ember, the resident agent: its state and its task board. It only
+ * reads: Ember and the CLI change the board with the ember.* commands
+ * (CommandService.Invoke), and the settings (ember.*) turn it on and choose its models.
+ * Ember's chat is its resident thread (Thread.kind RESIDENT, resident_name "ember"),
+ * read through ThreadService like any thread.
  *
  * @generated from service codefoundry.v1.EmberService
  */

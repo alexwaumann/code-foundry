@@ -14,12 +14,11 @@ export function CopyIcon({ copied, icon: Icon = Copy, className }: { copied: boo
 }
 
 /**
- * The app's copy icon button (docs/notes/toast-success-rule.md): copies `text` (or what the
- * function returns, read on press) and shows the result where it was pressed: for
- * COPIED_MS its icon is a check in the success colour and its name and tooltip read
- * "Copied". No toast, except "Copy failed". A muted ghost icon button by default; `icon`
- * replaces the Copy icon at rest (Copy contents' ClipboardCopy); other Button props (size,
- * className, tabIndex) pass through.
+ * The app's copy icon button: copies `text` (or what the function returns, read on press)
+ * and shows the result where it was pressed: for COPIED_MS its icon is a check in the
+ * success colour and its name and tooltip read "Copied". No toast, except "Copy failed". A
+ * muted ghost icon button by default; `icon` replaces the Copy icon at rest (Copy contents'
+ * ClipboardCopy); other Button props (size, className, tabIndex) pass through.
  */
 export function CopyButton({
   text,

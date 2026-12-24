@@ -3,9 +3,8 @@ import { mockPost, openApp, resetMock, row } from "./fixtures";
 
 /**
  * The cold-cache note of a rendered thread's composer
- * (docs/notes/rendered-threads-cold-cache.md) over the mock's "Fix stale PR badge"
- * (25.7K tokens of context, answered by claude-opus-4-8, last result 2 minutes ago, TTL
- * 1 h).
+ * over the mock's "Fix stale PR badge" (25.7K tokens of context, answered by
+ * claude-opus-4-8, last result 2 minutes ago, TTL 1 h).
  */
 
 test.beforeEach(async () => {

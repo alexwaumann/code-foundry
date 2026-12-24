@@ -18,13 +18,13 @@
 # Release tags are vMAJOR.MINOR.PATCH; pre-release tags (v1.0.0-rc.1, v1.0.0-tip.3) are
 # ignored.
 #
-# --tip prints the tip prerelease tag <next version>-tip.<N> instead (release channels,
-# docs/notes/release-channels-handoff.md): the stable this commit would become if
-# promoted now, and N = first-parent commits since the latest release tag
-# (`git rev-list --first-parent --count <tag>..HEAD`). A tip is published per green sweep
-# on main, not per push, so N skips the commits a sweep covered together. The base can
-# move between tips (a feat: bumps it) while N keeps climbing; N resets at each promotion.
-# Nothing to release, or N = 0 -> "". --tip-count N supplies N without git (implies --tip).
+# --tip prints the tip prerelease tag <next version>-tip.<N> instead (release channels):
+# the stable this commit would become if promoted now, and N = first-parent commits since
+# the latest release tag (`git rev-list --first-parent --count <tag>..HEAD`). A tip is
+# published per green sweep on main, not per push, so N skips the commits a sweep covered
+# together. The base can move between tips (a feat: bumps it) while N keeps climbing; N
+# resets at each promotion. Nothing to release, or N = 0 -> "". --tip-count N supplies N
+# without git (implies --tip).
 #
 # --log FILE holds full commit messages separated by ASCII RS (0x1e), as printed by
 # `git log --format=%B%x1e`.

@@ -22,7 +22,7 @@ const { confirmFirst, invocationsOf, resetDaemon } = await import("@/test/daemon
 /**
  * project.worktree.cleanup's own confirm (stores/cleanupWorktrees.tsx): the rows from the
  * daemon's dry run (branch and why in a few words, no paths, nothing kept), and the result
- * toast naming only what went. docs/notes/cleanup-dialog.md.
+ * toast naming only what went.
  */
 
 const WT = "/Users/dev/.code-foundry/worktrees/alexwaumann/code-foundry";

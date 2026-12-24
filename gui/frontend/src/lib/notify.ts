@@ -1,8 +1,8 @@
 /**
- * The app's one way to show a toast (docs/notes/toast-levels.md). Every toast has a level
- * and a short title; anything that explains (an error's reason, a path, the daemon's
- * sentence) is the description. design/toastGuard.test.ts keeps sonner's `toast` out of every
- * other file under src (components/ui/sonner.tsx re-exports it for pages).
+ * The app's one way to show a toast. Every toast has a level and a short title; anything that
+ * explains (an error's reason, a path, the daemon's sentence) is the description.
+ * design/toastGuard.test.ts keeps sonner's `toast` out of every other file under src
+ * (components/ui/sonner.tsx re-exports it for pages).
  *
  *   notify({ level: "error", title: "Could not delete api", description: errorMessage(err) });
  *
@@ -38,7 +38,7 @@ interface NoticeContent {
 export interface Notice extends NoticeContent {
   /**
    * A level tints the card; "neutral" is the plain card, for a confirmation that carries its next
-   * step (the put-away Undo toast, docs/notes/put-away-undo.md).
+   * step (the put-away Undo toast).
    */
   level: NoticeLevel | "neutral";
   /** The icon on the title line in place of the level's (a neutral card has none of its own). */
@@ -59,8 +59,7 @@ export interface Notice extends NoticeContent {
   closable?: boolean;
   /**
    * A row of buttons in order, the first the strong one, in place of `action` and `cancel`: for
-   * more than two (a bell notification's actions, docs/notes/notifications-3-bell.md). Each runs
-   * its onClick, then closes the toast.
+   * more than two (a bell notification's actions). Each runs its onClick, then closes the toast.
    */
   buttons?: NoticeButton[];
   /**

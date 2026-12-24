@@ -403,7 +403,7 @@ describe("Undo", () => {
     expect(applyLayoutOp).not.toHaveBeenCalled();
   });
 
-  // docs/notes/next-thread-after-close.md: the window opened the next thread in the put-away one's place.
+  // The window opened the next thread in the put-away one's place.
   it("puts an unarchived thread back in its place where the next thread took it, with the focus (Tabs: beside it; Panes: in place of it, as an open replaces)", async () => {
     await seedLayout(layoutOf([space(pane("p-1", [tab("t-1", "thread", "s-1")]), "p-1")]));
     await runCommandForResult("thread.archive", { id: "s-1", archived: "true", next: "s-2" }, { ctx });

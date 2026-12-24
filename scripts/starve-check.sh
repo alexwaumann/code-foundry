@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Runs the whole check on a slow machine on purpose, round after round, to find the tests that
-# fail only when the machine is slow (docs/notes/slow-suite.md). `make starve`; not part of check.
+# fail only when the machine is slow. `make starve`; not part of check.
 #
 #   STARVE_ROUNDS=n   rounds, one after another, up to the first that is red (default 3)
 #   STARVE_LOGS=dir   where each round's log goes (default: a new temporary folder)
 #   STARVE_LOAD=n     how many times slower the frontend phase runs (default 4)
 #
-# The two phases are slowed differently, as docs/notes/slow-suite.md says why:
+# The two phases are slowed differently:
 #
 #   - Go (go-check: vet, staticcheck, contractlint, go test) runs at background priority
 #     (taskpolicy -b, which its processes, git and the fake Claude included, inherit). macOS

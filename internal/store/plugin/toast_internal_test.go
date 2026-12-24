@@ -12,9 +12,9 @@ import (
 )
 
 // A plugin's view/toast as the host takes it, from the raw params an old or a new plugin
-// sends (docs/notes/toast-plugin-levels.md): the level checked (success included, an
-// unknown one info), text and description trimmed and cut, and a toast without an
-// instance as the notification every window shows.
+// sends: the level checked (success included, an unknown one info), text and description
+// trimmed and cut, and a toast without an instance as the notification every window
+// shows.
 func TestPluginToasts(t *testing.T) {
 	long := strings.Repeat("x", maxToastDescription+10)
 	for _, tt := range []struct {

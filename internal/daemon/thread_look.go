@@ -10,8 +10,8 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 )
 
-// A thread's request for the user's eyes (thread.look; docs/notes/waiting-thread-look.md) is
-// a notification under SourceCommand with the key notification.LookKey(thread). It goes:
+// A thread's request for the user's eyes (thread.look) is a notification under SourceCommand
+// with the key notification.LookKey(thread). It goes:
 //
 //   - when the user sees the thread (the thread store's seen hook);
 //   - when the thread's status turns to needs attention (a turn ended Done, or it asks a

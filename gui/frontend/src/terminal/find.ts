@@ -43,11 +43,11 @@ interface AddonInternals {
 }
 
 /**
- * One xterm's find (docs/notes/terminal-find.md). @xterm/addon-search keeps the position in
- * the terminal's selection, and paints every match with a decoration, which goes through
- * the WebGL and DOM renderers alike. A selected cell takes the selection's colours over a
- * decoration's, so while there is a query the selection is the current match's colour
- * (`onSelectionColor`), or the current match would look like a selection, not a match.
+ * One xterm's find. @xterm/addon-search keeps the position in the terminal's selection, and
+ * paints every match with a decoration, which goes through the WebGL and DOM renderers
+ * alike. A selected cell takes the selection's colours over a decoration's, so while there
+ * is a query the selection is the current match's colour (`onSelectionColor`), or the
+ * current match would look like a selection, not a match.
  */
 export class TerminalFind {
   private readonly addon: SearchAddon;
@@ -97,10 +97,10 @@ export class TerminalFind {
    * After each batch xterm parsed. Highlights stay only while xterm keeps up with the output.
    * Each is a marker, and every line a full scrollback drops goes past every marker: a flood
    * parsed 9 MB/s without them and at tens of KB/s with thousands, and Ctrl-C waited
-   * minutes behind it (docs/notes/terminal-find-flood.md). So while xterm has output waiting,
-   * and right after a replay, which the rest of a flood follows, a search only counts: its
-   * highlights go in the same task, before xterm parses on. The addon puts them back after
-   * 200 ms without output, or a stale search does once xterm has caught up.
+   * minutes behind it. So while xterm has output waiting, and right after a replay, which the
+   * rest of a flood follows, a search only counts: its highlights go in the same task, before
+   * xterm parses on. The addon puts them back after 200 ms without output, or a stale search
+   * does once xterm has caught up.
    */
   private parsed(): void {
     if (this.query === "") return;

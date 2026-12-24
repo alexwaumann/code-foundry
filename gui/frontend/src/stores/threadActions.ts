@@ -3,8 +3,7 @@
  * is a registry command invoked with an explicit thread context, so the palette,
  * keybindings, CLI, and these buttons all reach the same code in the daemon.
  *
- * The follow-up composer and controls (docs/notes/rendered-threads-2-gui.md).
- * Every action is a thread.* registry command invoked with the thread's context, like
+ * The follow-up composer and controls. Every action is a thread.* registry command invoked with the thread's context, like
  * the new-thread composer's thread.new: thread.send (ThreadService.Send),
  * thread.interrupt, thread.respond, thread.set-model, thread.set-mode and thread.set-effort. The draft lives in the compose
  * store under `thread:<id>` (its text with the composer's tags as tokens, its images), so
@@ -118,8 +117,8 @@ export function archiveThread(id: string, archived: boolean, source: CommandSour
  * thread.snooze until an absolute time (epoch ms, sent as RFC 3339; the caller computes
  * presets such as "tomorrow 9 AM" itself). Snoozing only hides the
  * thread: it is unarchived and its tabs close, while Claude, its terminals and its pin stay
- * as they are, so nothing ever asks for confirmation (docs/notes/snooze-without-teardown.md);
- * the daemon refuses a time that is not in the future.
+ * as they are, so nothing ever asks for confirmation; the daemon refuses a time that is not
+ * in the future.
  */
 export function snoozeThread(id: string, untilMs: number, source: CommandSource = {}): Promise<boolean> {
   return runCommand(THREAD_COMMANDS.snooze, { until: new Date(untilMs).toISOString() }, threadContext(id), source);
@@ -136,7 +135,7 @@ export function unsnoozeThread(id: string, source: CommandSource = {}): Promise<
 
 /**
  * thread.unread ("Mark as unread"): an idle thread goes back to Done, as after a turn the user
- * has not seen, until they open or focus it again (docs/notes/thread-mark-unread.md).
+ * has not seen, until they open or focus it again.
  */
 export function markThreadUnread(id: string, source: CommandSource = {}): Promise<boolean> {
   return runCommand(THREAD_COMMANDS.markUnread, {}, threadContext(id), source);
@@ -243,9 +242,9 @@ export async function sendThreadDraft(threadId: string, emberFocus?: EmberFocusT
 
 /**
  * Sends a message again exactly as it went out (the composer notice's Send again after a
- * failed turn; docs/notes/composer-failed-notice.md): its text, its staged attachments
- * and its composer text, through thread.send like any message, so a stopped thread
- * starts. The draft is left alone; a failure is its error line.
+ * failed turn): its text, its staged attachments and its composer text, through
+ * thread.send like any message, so a stopped thread starts. The draft is left alone; a
+ * failure is its error line.
  */
 export async function resendThreadMessage(threadId: string, m: SentMessage, draftKey = threadDraftKey(threadId)): Promise<boolean> {
   const current = draftLifetime(draftKey);
@@ -365,12 +364,12 @@ function alreadyRead(err: unknown): boolean {
 }
 
 /**
- * Takes back the user's own message Claude has not read (thread.message.cancel,
- * docs/notes/cancel-queued-messages.md): queued, it leaves Claude's queue; not sent, it just
- * goes. The daemon drops it from the timeline, and its text, tags and attachments come back
- * into the composer the way the failed-prompt notice's Edit puts a message back
- * (editThreadMessage: after a blank line when there is a draft), focused. Claude read it
- * first: nothing changes but a quiet notice (the bubble turns into the read steer by itself).
+ * Takes back the user's own message Claude has not read (thread.message.cancel): queued, it
+ * leaves Claude's queue; not sent, it just goes. The daemon drops it from the timeline, and
+ * its text, tags and attachments come back into the composer the way the failed-prompt
+ * notice's Edit puts a message back (editThreadMessage: after a blank line when there is a
+ * draft), focused. Claude read it first: nothing changes but a quiet notice (the bubble turns
+ * into the read steer by itself).
  */
 export async function cancelThreadMessage(threadId: string, itemId: string, m: SentMessage, restore?: () => void): Promise<boolean> {
   if (takingBack.has(itemId)) return false;
@@ -427,9 +426,8 @@ export async function resendNotSentMessage(threadId: string, itemId: string): Pr
 
 /**
  * Stops the running turn (thread.interrupt); pending requests are withdrawn, and the user's
- * own queued messages become not sent instead of starting as the next turn
- * (docs/notes/cancel-queued-messages.md). Quiet: the timeline's turn header says
- * "Interrupted"; a failure still toasts.
+ * own queued messages become not sent instead of starting as the next turn. Quiet: the
+ * timeline's turn header says "Interrupted"; a failure still toasts.
  */
 export async function interruptThread(threadId: string): Promise<boolean> {
   return (await runCommandForResult(THREAD_COMMANDS.interrupt, { id: threadId }, { ctx: threadContext(threadId), quiet: true })) !== null;
@@ -439,8 +437,7 @@ export async function interruptThread(threadId: string): Promise<boolean> {
 const compacting = new Set<string>();
 
 /**
- * Compacts a thread (thread.compact; docs/notes/compact-button.md): the timeline shows it, so
- * only a failure toasts.
+ * Compacts a thread (thread.compact): the timeline shows it, so only a failure toasts.
  */
 export async function compactThread(threadId: string): Promise<boolean> {
   if (compacting.has(threadId)) return false;

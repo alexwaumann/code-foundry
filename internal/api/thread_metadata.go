@@ -11,9 +11,8 @@ import (
 )
 
 // Thread metadata for agent-created threads: the mapping of created_by, brief, labels,
-// the report and the budget, and the Label, Report and SetBudget handlers
-// (docs/notes/agents-2-metadata.md). The store validates; the store's commit
-// publishes the thread on the thread list.
+// the report and the budget, and the Label, Report and SetBudget handlers. The store
+// validates; the store's commit publishes the thread on the thread list.
 
 // metadataToProto sets s's metadata on p.
 func metadataToProto(s thread.Thread, p *v1.Thread) {

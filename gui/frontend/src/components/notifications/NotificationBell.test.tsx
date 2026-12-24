@@ -18,8 +18,8 @@ const { useThreadsStore } = await import("@/stores/threads");
 const { thread } = await import("@/test/projectsWorld");
 
 /**
- * The top bar's bell and its list (docs/notes/notifications-3-bell.md): the count and its tone,
- * the list in the daemon's order, and which command each control runs with which args.
+ * The top bar's bell and its list: the count and its tone, the list in the daemon's order, and
+ * which command each control runs with which args.
  */
 
 function show(...notes: NotificationView[]): void {
@@ -142,9 +142,8 @@ describe("a card", () => {
 });
 
 /**
- * When the list shuts (docs/notes/bell-close-on-action.md): at once for an action or the thread
- * link; after the user's own dismiss, snooze or clear only when that emptied the list; never
- * because the list emptied by itself.
+ * When the list shuts: at once for an action or the thread link; after the user's own dismiss,
+ * snooze or clear only when that emptied the list; never because the list emptied by itself.
  */
 describe("when the list shuts", () => {
   const isOpen = () => useNotificationsStore.getState().open;

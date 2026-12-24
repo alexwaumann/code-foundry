@@ -1,10 +1,10 @@
 /**
- * Snoozed threads in the GUI (docs/notes/snooze-threads-2-sidebar.md): the snooze menu's
- * presets, the custom date dialog's calendar, and how a wake time reads. Pure, over local
- * time with `now` injected; the GUI sends absolute times (snoozeThread), so the presets
- * mean what the user saw in the menu, whatever the daemon's clock. Day presets are local
- * wall times (9:00 AM stays 9:00 AM across DST), like the daemon's `tomorrow` and
- * `next-week` (internal/command/snooze_time.go).
+ * Snoozed threads in the GUI: the snooze menu's presets, the custom date dialog's
+ * calendar, and how a wake time reads. Pure, over local time with `now` injected; the GUI
+ * sends absolute times (snoozeThread), so the presets mean what the user saw in the menu,
+ * whatever the daemon's clock. Day presets are local wall times (9:00 AM stays 9:00 AM
+ * across DST), like the daemon's `tomorrow` and `next-week`
+ * (internal/command/snooze_time.go).
  */
 
 /** Put away in either form: until a time, or saved for later (no wake time, so never read snoozedUntilMs as "is it snoozed"). */

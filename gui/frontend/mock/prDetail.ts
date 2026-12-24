@@ -26,9 +26,9 @@
  *   #163 open, approved, three checks running and four passed, blocked: Auto-merge
  *   #164 #163's twin with auto-merge on (squash): Cancel auto-merge
  *
- * The readiness box's states (docs/notes/pr-panel-readiness.md) are #145 (draft with
- * blockers), #160, #161, #162, #163, #164, #142 (ready), #139 (your review), #140 (read
- * access, a workflow awaiting approval), #131 (closed) and #138 (merged).
+ * The readiness box's states are #145 (draft with blockers), #160, #161, #162, #163,
+ * #164, #142 (ready), #139 (your review), #140 (read access, a workflow awaiting
+ * approval), #131 (closed) and #138 (merged).
  *
  * #131, #140, #146 and #160-#164 are on no dashboard: open them by number. Every other pull request the
  * dashboards or branches list gets a minimal detail built from its summary, so any row

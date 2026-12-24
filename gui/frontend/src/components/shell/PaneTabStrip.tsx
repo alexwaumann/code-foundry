@@ -36,9 +36,9 @@ const ACTIVE_FOCUSED = "bg-cf-control-hover text-cf-text dark:bg-cf-control-hove
 const ACTIVE_UNFOCUSED = "bg-cf-control-hover/40 text-cf-text dark:bg-cf-control-hover/25";
 
 /**
- * A preview tab's mark (docs/notes/shell-model.md, "Preview tabs"): a 1px dashed outline in a
- * quiet neutral, drawn over the tab's box so its size (and the strip's measuring) is unchanged.
- * The rail's icon carries the same square (PaneRail).
+ * A preview tab's mark: a 1px dashed outline in a quiet neutral, drawn over the tab's box so
+ * its size (and the strip's measuring) is unchanged. The rail's icon carries the same square
+ * (PaneRail).
  */
 export const PREVIEW_DASHES = "after:pointer-events-none after:absolute after:inset-0 after:rounded-md after:border after:border-dashed after:border-cf-text-muted/60";
 
@@ -54,8 +54,8 @@ const COLLAPSE_WIDTH = 30;
 const EXIT_WIDTH = 150;
 
 /**
- * The status dot on a tab's icon (docs/notes/shell-model.md, "In a pane"): its thread's status in
- * the sidebar row icon's colour (lib/statusRegistry); none while idle.
+ * The status dot on a tab's icon: its thread's status in the sidebar row icon's colour
+ * (lib/statusRegistry); none while idle.
  */
 export function StatusDot({ use, tab }: { use: NonNullable<ShellSurface["useStatus"]>; tab: TabEntry }) {
   const kind = use(tab);
@@ -143,7 +143,7 @@ function ShellTab({ tabId, active, paneFocused, fit, focusable }: { tabId: strin
  * <thread>", after the tab's own name when that is cut short or hidden.
  */
 export function LinkedTip({ tab, tabName, cut }: { tab: TabEntry; tabName: string; cut: boolean }) {
-  // A child thread's tab is its lead's, as the row under the strip says (docs/notes/linked-names-lead.md).
+  // A child thread's tab is its lead's, as the row under the strip says.
   const thread = useThreadName(useLeadThread(tab.thread));
   const phrase = `${shellSurfaceOf(tab.kind).linkedNoun ?? tab.kind} of ${thread}`;
   return cut ? (
@@ -160,10 +160,9 @@ export function LinkedTip({ tab, tabName, cut }: { tab: TabEntry; tabName: strin
  * A tab's context menu around its element (the strip's tab, the rail's icon, a pane's header):
  * what its page adds, Plugins ▸ for the thread or pull request the tab is about (`useMenuTarget`,
  * TabPluginsItems), the surface's own items (`tabMenu`), a linked tab's "Closes with thread" switch, then Close and
- * Close others (docs/notes/tab-close-others.md), which a surface with its own Close places itself
- * (`tabMenuHasClose`). The element must take a context menu trigger's props (Radix's Slot: its ref
- * and handlers). `wrap` puts something around the trigger, inside the menu: the rail's tooltip,
- * which goes outside a menu's trigger (components/ui/tooltip.tsx).
+ * Close others, which a surface with its own Close places itself (`tabMenuHasClose`). The element must take a
+ * context menu trigger's props (Radix's Slot: its ref and handlers). `wrap` puts something around the trigger,
+ * inside the menu: the rail's tooltip, which goes outside a menu's trigger (components/ui/tooltip.tsx).
  */
 export function TabContextMenu({ tab, children, wrap = (trigger) => trigger }: { tab: TabEntry; children: ReactElement; wrap?: (trigger: ReactElement) => ReactElement }) {
   const surface = shellSurfaceOf(tab.kind);
@@ -357,12 +356,12 @@ function sameFits(a: readonly TabFit[], b: readonly TabFit[]): boolean {
 }
 
 /**
- * A pane's tab strip: the tab is the title (docs/notes/shell-model.md), so nothing repeats it
- * under the strip by default. Any tab drags, and the strip's free space drags the whole pane
- * (components/shell/ShellDnd.tsx), so it no longer drags the window (the top bar does). The "+" after
- * the last tab opens the pane's menu of surfaces (PanePlusMenu) and is not part of the pane's grip.
- * The right end collapses the pane (PaneCollapseButton) and shows it full screen; in full screen it
- * is only the exit control (Escape too).
+ * A pane's tab strip: the tab is the title, so nothing repeats it under the strip by default. Any tab
+ * drags, and the strip's free space drags the whole pane (components/shell/ShellDnd.tsx), so it no
+ * longer drags the window (the top bar does). The "+" after the last tab opens the pane's menu of
+ * surfaces (PanePlusMenu) and is not part of the pane's grip. The right end collapses the pane
+ * (PaneCollapseButton) and shows it full screen; in full screen it is only the exit control (Escape
+ * too).
  */
 export function PaneTabStrip({ paneId, focused, fullscreen = false }: { paneId: string; focused: boolean; fullscreen?: boolean }) {
   const pane = usePane(paneId);

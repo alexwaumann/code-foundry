@@ -9,12 +9,11 @@ import (
 	"time"
 )
 
-// A thread's process lifecycle (docs/notes/thread-lifecycle.md). The user never starts
-// or stops Claude: a message to a stopped thread starts it (Send, startStopped), and a
-// thread idle at its prompt past its prompt cache expiry is stopped (stopIdle). Closing
-// otherwise happens only on the way to something else: archive, snooze, remove, daemon
-// stop. Settings changed while a thread is stopped go to the row, which the next spawn
-// reads (claudeCommand).
+// A thread's process lifecycle. The user never starts or stops Claude: a message to a
+// stopped thread starts it (Send, startStopped), and a thread idle at its prompt past
+// its prompt cache expiry is stopped (stopIdle). Closing otherwise happens only on the
+// way to something else: archive, snooze, remove, daemon stop. Settings changed while a
+// thread is stopped go to the row, which the next spawn reads (claudeCommand).
 
 // IdleCheckInterval is how often a running Manager looks for threads to stop at their
 // cache expiry (Options.IdleCheckInterval's default).

@@ -1,10 +1,8 @@
 /**
- * Thread lineage (docs/notes/agents-3-lineage-gui.md): which thread's agent created a
- * thread (`createdBy`, docs/notes/agents-2-metadata.md) and its children (threads created
- * from it). Pure, over the thread list; the
- * narrow selectors live in stores/lineage.ts. Order is always spawn order: the list's
- * `order` (creation time, then id). A creator is resolved by its id and shown under its
- * current name (docs/notes/lineage-by-id.md).
+ * Thread lineage: which thread's agent created a thread (`createdBy`) and its children
+ * (threads created from it). Pure, over the thread list; the narrow selectors live in
+ * stores/lineage.ts. Order is always spawn order: the list's `order` (creation time, then
+ * id). A creator is resolved by its id and shown under its current name.
  */
 import type { ThreadView } from "@/api/threads";
 import { isSnoozed } from "./snooze";
@@ -17,8 +15,8 @@ export interface LineageData {
 }
 
 /**
- * Who created a thread, resolved by the creator's id (docs/notes/lineage-by-id.md): its id,
- * its name, and whether it still exists.
+ * Who created a thread, resolved by the creator's id: its id, its name, and whether it
+ * still exists.
  */
 export interface Creator {
   id: string;
@@ -110,7 +108,7 @@ export type LineageStatus = "working" | "input" | "finished" | "error" | "idle" 
  * The thread's status word: archived and snoozed first (such a thread is stopped and
  * waits on nothing), else the sidebar's line-2 kind (lib/statusLine) folded to one word.
  * A thread waiting on its own children or background work is working: a nested lead
- * stays a live row (and counts) for its creator (docs/notes/sidebar-live-count.md).
+ * stays a live row (and counts) for its creator.
  */
 export function lineageStatus(t: ThreadView | undefined): LineageStatus {
   if (!t) return "idle";

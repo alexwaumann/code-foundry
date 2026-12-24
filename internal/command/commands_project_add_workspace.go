@@ -43,8 +43,8 @@ const addWorkspaceParallel = 4
 const workspaceNameMax = 100
 
 // RegisterProjectAddWorkspace registers project.add-workspace: the Add Project dialog's
-// "Add as workspace" for a folder of git repositories (docs/notes/workspaces-v2-6-scan.md).
-// Nil backends make it fail with Unimplemented.
+// "Add as workspace" for a folder of git repositories. Nil backends make it fail with
+// Unimplemented.
 func RegisterProjectAddWorkspace(r *Registry, projects FolderBackend, workspaces WorkspaceBackend) error {
 	if projects == nil {
 		projects = codefoundryv1connect.UnimplementedProjectServiceHandler{}

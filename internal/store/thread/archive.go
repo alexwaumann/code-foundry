@@ -7,16 +7,15 @@ import (
 	"time"
 )
 
-// Archive archives or unarchives a thread (docs/notes/archive-threads-1-daemon.md).
+// Archive archives or unarchives a thread.
 //
 // Archiving first archives the threads below it (ArchiveCascade: every live thread its
-// creator chain leads to; docs/notes/no-sidebar-override-2-daemon.md): their
-// closes begin together, then each is archived in tree order, past one that fails
-// (logged, and named in the *CascadeError returned with the thread); then the thread
-// itself, then any hidden thread created below it meanwhile (its creator was still
-// running). Unarchiving only
-// clears ArchivedAt, of this thread alone: the thread stays disconnected until a
-// message starts it. A thread (AskedBy) may unarchive only a thread it created (holds.go).
+// creator chain leads to): their closes begin together, then each is archived in tree
+// order, past one that fails (logged, and named in the *CascadeError returned with the
+// thread); then the thread itself, then any hidden thread created below it meanwhile (its
+// creator was still running). Unarchiving only clears ArchivedAt, of this thread alone:
+// the thread stays disconnected until a message starts it. A thread (AskedBy) may
+// unarchive only a thread it created (holds.go).
 func (m *Manager) Archive(ctx context.Context, id string, archived bool) (Thread, error) {
 	return m.archive(ctx, id, archived, nil)
 }

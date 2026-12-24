@@ -14,8 +14,8 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/workspace"
 )
 
-// Thread search (docs/notes/search-3-index.md): thread names and the indexed text of
-// thread items (search_index.go, search_extract.go), for thread.search and the GUI's Find.
+// Thread search: thread names and the indexed text of thread items (search_index.go,
+// search_extract.go), for thread.search and the GUI's Find.
 //
 // Scope: by default the user's threads, what the sidebar can show: threads no plugin owns
 // that are in the sidebar (InSidebar: no creator, or a creator that is gone), archived and
@@ -36,8 +36,8 @@ const (
 )
 
 // maxSearchCandidates is how many of the index's matching documents a search reads at
-// most, newest first (docs/notes/search-3-index.md: reading every match of a common word
-// in a large database takes seconds). A variable for tests.
+// most, newest first (reading every match of a common word in a large database takes
+// seconds). A variable for tests.
 var maxSearchCandidates = 5000
 
 // SearchScope is whether a search looks in what it leaves out by default.

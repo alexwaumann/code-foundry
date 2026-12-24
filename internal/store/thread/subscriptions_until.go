@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-// Notify subscriptions end when their thread finishes (docs/notes/notify-ends-on-finish.md).
+// Notify subscriptions end when their thread finishes.
 //
 // `thread new --notify` (and --notify-group) subscribes the creator to its child: settled,
 // repeat. It used to live until the child was archived, so every turn the child ended woke

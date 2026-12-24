@@ -4,7 +4,7 @@ package command
 // override of projects.base_from_origin for that one new worktree
 // (project.CreateWorktreeOptions.BaseFromOrigin, startpoint.go). The setting is the
 // default for the user's own threads; a thread new from an agent says where it starts
-// when that matters (docs/notes/thread-new-base-origin.md).
+// when that matters.
 var baseFromOriginArg = ArgSpec{Name: "base-from-origin", Type: Enum, Enum: []string{"yes", "no"},
 	Description: "Override settings projects.base_from_origin for this worktree (default: the setting). " +
 		"yes: the default branch, or a base that is a branch name, is origin's copy, fetched first, unless the local one is ahead. " +

@@ -13,8 +13,8 @@ import (
 var htmlBlock = regexp.MustCompile("(?s)```html\n(.*?)```")
 
 // The skill's own pages use only classes /cf/v1/ui.css has (or define them), as view.inline's
-// check asks of a page (docs/notes/pages-skill-trial.md): the welcome page shipped three that
-// did nothing (size-7, disabled:opacity-60, group-hover:text-cf-accent).
+// check asks of a page: the welcome page shipped three that did nothing (size-7,
+// disabled:opacity-60, group-hover:text-cf-accent).
 func TestPagesSkillClassesExist(t *testing.T) {
 	files, err := skills.Render(realSources(t))
 	if err != nil {

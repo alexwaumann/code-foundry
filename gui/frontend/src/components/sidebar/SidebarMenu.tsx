@@ -16,8 +16,7 @@ import { toReview, useNeedsReviewCount } from "./useNeedsReviewCount";
  * brightening, a stronger press) and names its key at the right end in plain text, the command's
  * own binding, so a rebind follows and an unbound command shows none. `count`, when above zero,
  * sits at the right end too, after the key, muted with tabular numbers. A click runs exactly what
- * the palette runs. docs/notes/sidebar-new-thread-row.md, docs/notes/sidebar-new-thread-hover.md,
- * docs/notes/sidebar-page-rows.md.
+ * the palette runs.
  */
 function MenuRow({ command, icon: Icon, label, current, count = 0, countLabel, spaced = false, testId }: { command: string; icon: LucideIcon; label: string; current: boolean; count?: number; countLabel?: (n: number) => string; spaced?: boolean; testId: string }) {
   const chord = useCommandChord(command);
@@ -85,13 +84,12 @@ export function SidebarProjects() {
  * The menu pane at the top of the sidebar: New thread, Pull Requests, Projects and, while an agent
  * search has something to say, its row. Pull Requests and Projects are tabs; their rows run the
  * same commands as the palette and a pane's "+", which focus the page's tab in the current space or
- * open it where the command places it (docs/notes/sidebar-page-rows.md). The pane is drawn like
- * the content pane beside it (surface fill, divider border, pane radius), so the app's pages read
- * apart from the thread list below. It runs from the body's left gutter to the sidebar's edge, a
- * shell gap from the window and from the content pane. The rows keep rounded-md: 4px inside a 12px
- * corner wants 8, which the radius scale does not have. 8px below it (mb-2) comes Ember's row when
- * it shows, then the thread list, whose 4px paddingStart sits above its first row.
- * docs/notes/sidebar-menu-pane.md.
+ * open it where the command places it. The pane is drawn like the content pane beside it (surface
+ * fill, divider border, pane radius), so the app's pages read apart from the thread list below. It
+ * runs from the body's left gutter to the sidebar's edge, a shell gap from the window and from the
+ * content pane. The rows keep rounded-md: 4px inside a 12px corner wants 8, which the radius scale
+ * does not have. 8px below it (mb-2) comes Ember's row when it shows, then the thread list, whose
+ * 4px paddingStart sits above its first row.
  */
 export function SidebarMenu() {
   return (

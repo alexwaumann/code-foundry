@@ -7,8 +7,8 @@ import (
 	"time"
 )
 
-// The chord that pastes the newest dictation again (docs/notes/dictation-recent.md): what a chord
-// is as a system hot key, and what a press of it means.
+// The chord that pastes the newest dictation again: what a chord is as a system hot key, and what
+// a press of it means.
 
 // Carbon's modifier bits (cmdKey, shiftKey, optionKey, controlKey in HIToolbox/Events.h).
 const (

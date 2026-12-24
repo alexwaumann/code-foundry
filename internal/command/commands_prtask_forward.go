@@ -14,12 +14,12 @@ import (
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 )
 
-// pr.task's forward (docs/notes/pr-task-forward.md). The pull request panel offers the
-// user's own threads as targets (sidebar threads and Ember's), and a parent links every
-// pull request its created threads link. A task sent to such a thread T goes to the
-// thread whose own link it is (the owner, ThreadService.PullRequestOwner): the owner
-// gets the task with a line saying it came from T; T gets a note in its conversation
-// (no turn) and one wake when the owner next settles, with the owner's report.
+// pr.task's forward. The pull request panel offers the user's own threads as targets
+// (sidebar threads and Ember's), and a parent links every pull request its created
+// threads link. A task sent to such a thread T goes to the thread whose own link it is
+// (the owner, ThreadService.PullRequestOwner): the owner gets the task with a line
+// saying it came from T; T gets a note in its conversation (no turn) and one wake when
+// the owner next settles, with the owner's report.
 
 // PullRequestTaskBackend is what pr.task's forward needs beyond the conversation:
 // the owner of a thread's link, and the note in the sender's conversation.

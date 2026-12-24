@@ -8,13 +8,13 @@ import (
 	"strings"
 )
 
-// Manual links (docs/notes/pr-daemon-actions.md): a pull request the user (or an agent)
-// links to a thread by hand, from the pull request panel or `thread pr link`. Stored and
-// merged like every other link (LinkManual): deduplicated by URL ignoring case
-// (SamePullRequestURL), first source wins, copied up the CreatedBy chain, and never
-// removed (there is no unlink). The one exception to "first source wins": a row the
-// daemon may remove (a branch link, or a child copy, which goes with its branch link)
-// becomes manual, so the user's explicit link stays.
+// Manual links: a pull request the user (or an agent) links to a thread by hand, from
+// the pull request panel or `thread pr link`. Stored and merged like every other link
+// (LinkManual): deduplicated by URL ignoring case (SamePullRequestURL), first source
+// wins, copied up the CreatedBy chain, and never removed (there is no unlink). The one
+// exception to "first source wins": a row the daemon may remove (a branch link, or a
+// child copy, which goes with its branch link) becomes manual, so the user's explicit
+// link stays.
 
 // LinkPullRequest links the pull request ref names (a GitHub pull request URL or
 // "owner/name#123") to thread id by hand. The link has GitHub's URL (and the slug in

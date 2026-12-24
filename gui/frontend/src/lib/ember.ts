@@ -1,8 +1,8 @@
 /**
- * Ember in the GUI (docs/notes/ember-3-gui.md), pure: the flame's state, the board's
- * sections and cards, the words the pinned row, the chat header and a task link say, the
- * task links in Ember's text, and the work summaries for Activity.
- * The chat's rows are a thread's, with Ember's quirks on top (buildEmberRows).
+ * Ember in the GUI, pure: the flame's state, the board's sections and cards, the words
+ * the pinned row, the chat header and a task link say, the task links in Ember's text,
+ * and the work summaries for Activity. The chat's rows are a thread's, with Ember's
+ * quirks on top (buildEmberRows).
  */
 import type { EmberTaskDescendantView, EmberTaskStateView, EmberTaskThreadView, EmberTaskView, EmberTimerView } from "@/api/ember";
 import type { ThreadItemView, WakeView } from "@/api/thread";
@@ -600,12 +600,12 @@ export function blockedTasks(tasks: readonly EmberTaskView[]): number {
 // ---------- unclosed: waiting on Ember alone ----------
 
 /**
- * Why an open task waits on Ember and on nothing else (docs/notes/ember-fixes-3-board.md;
- * the daemon's ember.Unclosed): "report", it is doing and its worker reported (done,
- * failed or blocked) and is idle with its team (Ember checks the work, then closes or
- * blocks it); "pieces", a parent whose pieces are all done or cancelled (Ember closes it);
- * null otherwise. The board leaves out a report from before the task last changed, so a
- * reopened task is not unclosed by its old report.
+ * Why an open task waits on Ember and on nothing else (the daemon's ember.Unclosed):
+ * "report", it is doing and its worker reported (done, failed or blocked) and is idle with
+ * its team (Ember checks the work, then closes or blocks it); "pieces", a parent whose
+ * pieces are all done or cancelled (Ember closes it); null otherwise. The board leaves out
+ * a report from before the task last changed, so a reopened task is not unclosed by its
+ * old report.
  */
 export type Unclosed = "report" | "pieces" | null;
 

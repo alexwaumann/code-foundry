@@ -9,8 +9,8 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 )
 
-// Move takes a thread without a project into a project or a workspace
-// (docs/notes/move-no-project-1-daemon.md).
+// Move takes a thread without a project into a project or a
+// workspace.
 func (h *Thread) Move(ctx context.Context, req *connect.Request[v1.MoveThreadRequest]) (*connect.Response[v1.MoveThreadResponse], error) {
 	m := req.Msg
 	o := thread.MoveOptions{ProjectID: m.GetProjectId(), WorktreePath: m.GetWorktreePath(), WorkspaceID: m.GetWorkspaceId(), CheckoutMode: m.GetCheckoutMode()}

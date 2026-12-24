@@ -72,12 +72,12 @@ function Refreshed({ projectId }: { projectId: string }) {
 }
 
 /**
- * A project page's title block (docs/notes/project-page-1-title-block.md): its kind icon and
- * name, and a meta line: the GitHub slug, the kind's meta (another remote, no remote) or,
- * without git, the tildified path; the default branch with its checks (DefaultBranch); when
- * git status was last read with the Refresh button. `compact` (a narrow content pane) drops
- * the slug or kind meta first; without git the path is all there is and stays. At the right
- * only the page's ⋯ (menus.ts projectMenu, `page`).
+ * A project page's title block: its kind icon and name, and a meta line: the GitHub slug,
+ * the kind's meta (another remote, no remote) or, without git, the tildified path; the
+ * default branch with its checks (DefaultBranch); when git status was last read with the
+ * Refresh button. `compact` (a narrow content pane) drops the slug or kind meta first;
+ * without git the path is all there is and stays. At the right only the page's ⋯ (menus.ts
+ * projectMenu, `page`).
  */
 export function ProjectTitle({ projectId, compact }: { projectId: string; compact: boolean }) {
   const name = useProjectsStore((s) => s.byId[projectId]?.name ?? projectId);

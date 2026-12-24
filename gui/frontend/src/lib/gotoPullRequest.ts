@@ -1,8 +1,7 @@
 /**
- * The Go to Pull Request page's matching, order and row status (pr.goto;
- * docs/notes/palette-go-to-pull-request.md). Pure: the page
- * (components/palette/GotoPullRequest.tsx) reads the one list of known pull requests
- * (stores/knownPrs.ts) and ranks it here.
+ * The Go to Pull Request page's matching, order and row status (pr.goto). Pure: the
+ * page (components/palette/GotoPullRequest.tsx) reads the one list of known pull
+ * requests (stores/knownPrs.ts) and ranks it here.
  *
  * One flat list of every pull request the GUI knows, in every repository. With nothing
  * typed: open ones first (the most recently updated first), then merged ones (the most

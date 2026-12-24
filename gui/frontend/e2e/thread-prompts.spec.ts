@@ -3,9 +3,9 @@ import { invocations, leaveSidebar, mockPost, openApp, openTooltip, resetMock, t
 import { openRowThread } from "./shell-threads";
 
 /**
- * Answering a thread (rendered threads PR 3, docs/notes/rendered-threads-3-interaction.md):
- * the docked permission and question prompts over the mock's scripted thread
- * (mock/thread.ts), their keyboard and Escape not interrupting.
+ * Answering a thread (rendered threads PR 3): the docked permission and question prompts
+ * over the mock's scripted thread (mock/thread.ts), their keyboard and Escape not
+ * interrupting.
  */
 
 test.beforeEach(async () => {

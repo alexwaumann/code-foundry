@@ -54,9 +54,9 @@ export function UpdateIndicator() {
 }
 
 /**
- * The chip on the collapsed sidebar's rail (docs/notes/sidebar-rail.md): a tile with the chip's
- * icon in its tone, no text; the chip's words (the label, then the call to action) are its
- * tooltip, beside the rail. A click does what the chip does.
+ * The chip on the collapsed sidebar's rail: a tile with the chip's icon in its tone, no text;
+ * the chip's words (the label, then the call to action) are its tooltip, beside the rail. A
+ * click does what the chip does.
  */
 export function UpdateTile() {
   const badge = useUpdateBadge();

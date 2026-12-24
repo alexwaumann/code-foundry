@@ -473,11 +473,11 @@ export const NotificationStatusSchema: GenEnum<NotificationStatus> = /*@__PURE__
   enumDesc(file_codefoundry_v1_notification, 1);
 
 /**
- * NotificationService reads the bell's notifications (docs/notes/notifications-1-store.md):
- * what plugins and the notification.post command post, one per source and key. It only
- * reads; posting, dismissing, snoozing, acting and clearing are the notification.*
- * commands (CommandService.Invoke), so the bell, the palette and the CLI run the same
- * thing. EventService's notification source carries the same snapshot live.
+ * NotificationService reads the bell's notifications: what plugins and the
+ * notification.post command post, one per source and key. It only reads; posting,
+ * dismissing, snoozing, acting and clearing are the notification.* commands
+ * (CommandService.Invoke), so the bell, the palette and the CLI run the same thing.
+ * EventService's notification source carries the same snapshot live.
  *
  * @generated from service codefoundry.v1.NotificationService
  */

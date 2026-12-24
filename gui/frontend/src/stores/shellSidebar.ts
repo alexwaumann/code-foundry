@@ -1,8 +1,8 @@
 /**
- * The shell sidebar's own window prefs (docs/notes/shell-16-sidebar.md): whether the Needs you
- * and Active sections are collapsed. Persisted (localStorage "code-foundry.shellSidebar");
- * Working, Snoozed and Archived keep theirs in the UI store, shared with the classic sidebar.
- * Which spaces Needs you looks in is a setting (sidebar.needs_scope), not a pref: it is global.
+ * The shell sidebar's own window prefs: whether the Needs you and Active sections are
+ * collapsed. Persisted (localStorage "code-foundry.shellSidebar"); Working, Snoozed and
+ * Archived keep theirs in the UI store, shared with the classic sidebar. Which spaces Needs you
+ * looks in is a setting (sidebar.needs_scope), not a pref: it is global.
  */
 import { create } from "zustand";
 import { persist } from "zustand/middleware";

@@ -21,12 +21,11 @@ vi.mock("@/api/gitops", async (orig) => ({ ...(await orig<typeof import("@/api/g
 vi.mock("@/api/placement", async (orig) => ({ ...(await orig<typeof import("@/api/placement")>()), ...(await import("@/test/cardFakes")).cardPlacementFakes }));
 
 /**
- * A thread's project set on the fly from the thread info card (docs/notes/thread-project-set.md):
- * Add project, Save as workspace or Use workspace, Run in's × and a member whose worktree
- * moved. The daemon's own rules (leaving the workspace, the dirty-checkout question, the
- * placement refusal) are Go's: internal/command/commands_thread_project_test.go,
- * internal/store/thread/members_test.go, placement_check_test.go. Here the faked daemon
- * answers the way its events would.
+ * A thread's project set on the fly from the thread info card: Add project, Save as workspace or
+ * Use workspace, Run in's × and a member whose worktree moved. The daemon's own rules (leaving
+ * the workspace, the dirty-checkout question, the placement refusal) are Go's:
+ * internal/command/commands_thread_project_test.go, internal/store/thread/members_test.go,
+ * placement_check_test.go. Here the faked daemon answers the way its events would.
  */
 
 /** Where the daemon's DefaultWorktreePath puts a project's worktree for a branch. */

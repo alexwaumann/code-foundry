@@ -9,13 +9,12 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk/unstable/hostkit"
 )
 
-// Closing surface instances early (docs/notes/plugins-10-host-gaps.md). An open instance
-// is closed at once, not after the idle grace, when its context goes away (its thread
-// archived or removed, its project removed: context-gone) or its when clause stops
-// holding (unavailable). recheck looks at every open instance after a change that may
-// cause either: the daemon's thread and project events (ContextsChanged) and the plugin
-// store's own AvailabilityChanged (checks arrived, a context fact set). The watchers of a target
-// whose checkout or thread is another one now go on to the instance that says so.
+// Closing surface instances early. An open instance is closed at once, not after the idle grace,
+// when its context goes away (its thread archived or removed, its project removed: context-gone)
+// or its when clause stops holding (unavailable). recheck looks at every open instance after a
+// change that may cause either: the daemon's thread and project events (ContextsChanged) and the
+// plugin store's own AvailabilityChanged (checks arrived, a context fact set). The watchers of a
+// target whose checkout or thread is another one now go on to the instance that says so.
 
 // recheckDelay batches a burst of changes (a thread's status flips several times a
 // second while Claude works) into one recheck.

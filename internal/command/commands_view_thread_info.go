@@ -4,10 +4,9 @@ import "context"
 
 // ViewThreadInfo is the ShowView name of view.thread-info: it shows or hides the focused
 // thread's info card, the column beside a thread's conversation and composer (its place, git
-// state, pull requests, lineage, MCP servers, context and usage;
-// docs/notes/thread-info-card.md). The window decides: with room for the card it keeps the
-// choice with the thread (thread.info, per thread in the layout); without, it shows the card
-// as a temporary overlay (docs/notes/shell-25a-test-feedback.md).
+// state, pull requests, lineage, MCP servers, context and usage). The window decides: with
+// room for the card it keeps the choice with the thread (thread.info, per thread in the
+// layout); without, it shows the card as a temporary overlay.
 const ViewThreadInfo = "thread-info"
 
 // threadInfoCommand is view.thread-info. The GUI presents it in the window

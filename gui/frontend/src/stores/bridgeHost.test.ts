@@ -1193,7 +1193,7 @@ describe("bridge host: a page no thread owns", () => {
 /**
  * The page's access changed where this frame did not see it (another window, the CLI, its
  * thread removed): the daemon refuses, the page is told the truth, and the frame is asked
- * once to read its grant again (docs/notes/page-access-live.md).
+ * once to read its grant again.
  */
 describe("bridge host: the page's access changed elsewhere", () => {
   const refusedByDaemon = () =>
@@ -1267,9 +1267,7 @@ describe("bridge host: the page's access changed elsewhere", () => {
   });
 });
 
-// docs/notes/page-storage-per-file.md: a page keeps cf.storage for its file, so a card and the tab opened from it, or two threads'
-// views of the page, are one storage. (ownership fuzz #1, thread-pages #1, bridge-gui #1 and #5,
-// author-docs #1.)
+// A page keeps cf.storage for its file, so a card and the tab opened from it, or two threads' views of the page, are one storage.
 describe("bridge host: storage per page file", () => {
   const FILE = "/Users/me/notes/board.html";
 
@@ -1354,8 +1352,8 @@ describe("bridge host: storage per page file", () => {
   });
 });
 
-// A page check's copy (docs/notes/page-self-check.md): what the page does is counted, every
-// refusal reported, nothing saved and nothing asked.
+// A page check's copy: what the page does is counted, every refusal reported, nothing saved
+// and nothing asked.
 describe("a check's copy", () => {
   function checked(present = false) {
     const seen: string[] = [];

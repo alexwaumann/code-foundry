@@ -12,9 +12,8 @@ import (
 type pageThreads interface{ ThreadRemoved(id string) }
 
 // startPageThreadCleanup removes the storage of a removed thread's pages-directory pages
-// with the thread (docs/notes/page-storage-per-file.md): the thread store deletes the
-// directory, and the page store keeps each page's storage by its file. The storage of a
-// page anywhere else stays with the file.
+// with the thread: the thread store deletes the directory, and the page store keeps each
+// page's storage by its file. The storage of a page anywhere else stays with the file.
 func startPageThreadCleanup(ctx context.Context, b *bus.Bus, pages pageThreads) (stop func()) {
 	ctx, cancel := context.WithCancel(ctx)
 	threads := bus.Subscribe[thread.Event](b, 256)

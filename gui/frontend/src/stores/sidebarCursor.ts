@@ -2,7 +2,7 @@
  * The sidebar keyboard cursor's reset rule (stores/ui.ts `cursorKey`): a selection made elsewhere
  * moves the highlight and drops an old cursor. It lives here, beside the stores it reads, rather
  * than in each list that draws the cursor: the expanded list, the rail and each open rail card
- * are lists, mounted together or not at all (docs/notes/shell-reset-rules.md).
+ * are lists, mounted together or not at all.
  */
 import { sidebarAnchor } from "@/lib/inSidebar";
 import { draftKey } from "@/lib/shellSections";

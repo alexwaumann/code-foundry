@@ -10,8 +10,8 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/layout/layouttest"
 )
 
-// thread.info keeps a thread's info card shown or hidden in the layout, per thread
-// (docs/notes/shell-model.md, "Thread info is per thread").
+// thread.info keeps a thread's info card shown or hidden in the layout, per
+// thread.
 func TestThreadInfo(t *testing.T) {
 	const a = "s-aaaa00000001"
 	fixture := func(t *testing.T, values map[string]string) layoutFixture {

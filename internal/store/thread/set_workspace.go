@@ -9,9 +9,9 @@ import (
 )
 
 // SetWorkspace sets or clears a thread's workspace reference (the GUI's "Save as
-// workspace", thread.workspace; docs/notes/workspaces-v2-3-composer.md). Only the
-// reference changes: the project set, primary and checkouts stay. Any state;
-// persisted; a live process keeps the instructions and add-dirs it started with.
+// workspace", thread.workspace). Only the reference changes: the project set,
+// primary and checkouts stay. Any state; persisted; a live process keeps the
+// instructions and add-dirs it started with.
 func (m *Manager) SetWorkspace(_ context.Context, id, ref string) (Thread, error) {
 	ref = strings.TrimSpace(ref)
 	wsID := ""

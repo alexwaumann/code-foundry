@@ -3,10 +3,10 @@ import { MOCK_TOKEN } from "../playwright.config";
 import { mockPost, mockUrl, resetMock } from "./fixtures";
 
 /**
- * The dictation overlay's page (docs/notes/dictate-anywhere-overlay.md) as a real canvas
- * against the mock's streams: that the second Vite input loads, paints the plate in the
- * theme and empties at the end. Phases, the simulation and the frame loop are unit-tested
- * in src/overlay/*.test.ts; the panel itself only exists in the Wails host.
+ * The dictation overlay's page as a real canvas against the mock's streams: that the
+ * second Vite input loads, paints the plate in the theme and empties at the end. Phases,
+ * the simulation and the frame loop are unit-tested in src/overlay/*.test.ts; the panel
+ * itself only exists in the Wails host.
  */
 
 test.beforeEach(async () => {

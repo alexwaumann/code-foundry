@@ -5,11 +5,11 @@ import { subscribeTabs } from "@/shell/host";
 import { useUiStore } from "./ui";
 
 /**
- * The find in a File tab (docs/notes/file-find-in-file.md): one session per tab per panel
- * (the File tab's edit key, `panelKey + tab id`) while its bar is open. A session belongs to
- * the tab, not to its mode: turning the pencil on or off keeps the bar, its query and its
- * current match. The matches are the tab body's (components/files/FileFind.tsx), which
- * reports what they come to; only what is asked for, and the current match, are here.
+ * The find in a File tab: one session per tab per panel (the File tab's edit key, `panelKey
+ * + tab id`) while its bar is open. A session belongs to the tab, not to its mode: turning
+ * the pencil on or off keeps the bar, its query and its current match. The matches are the
+ * tab body's (components/files/FileFind.tsx), which reports what they come to; only what is
+ * asked for, and the current match, are here.
  */
 interface FindSession {
   query: string;

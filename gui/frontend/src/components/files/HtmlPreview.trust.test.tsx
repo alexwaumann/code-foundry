@@ -70,9 +70,9 @@ function framePage() {
  * Renders the preview and returns its frame once the frame's effects have run. The grant
  * resolves outside act, so React may commit the frame and run that commit's effects (the
  * frame's message listener, its bridge host) in a later scheduler task: findByTestId can
- * return in between, when the machine is loaded, and a hello said then reaches nobody
- * (docs/notes/pages-tab-polish.md). React runs a commit's pending effects before it starts
- * the next update, so one rerender settles them.
+ * return in between, when the machine is loaded, and a hello said then reaches nobody.
+ * React runs a commit's pending effects before it starts the next update, so one rerender
+ * settles them.
  */
 async function showPage(ui: ReactElement, wrapper?: ComponentType<{ children: ReactNode }>): Promise<HTMLIFrameElement> {
   const { rerender } = render(ui, wrapper ? { wrapper } : undefined);

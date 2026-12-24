@@ -1,23 +1,23 @@
 /**
- * The bell's rules, pure (docs/notes/notifications-3-bell.md): which notifications the bell
- * lists and counts, how a source is named, and which arrivals toast.
+ * The bell's rules, pure: which notifications the bell lists and counts, how a source is
+ * named, and which arrivals toast.
  */
 import type { NotificationEventView, NotificationSnapshotView, NotificationView } from "@/api/notifications";
 
 /** The source `notification.post` posts as (the CLI and agents), named this on a card. */
 export const COMMAND_SOURCE = "command";
 export const COMMAND_SOURCE_LABEL = "Code Foundry";
-/** The daemon's own notifications from the GitHub data it polls (docs/notes/notifications-github.md). */
+/** The daemon's own notifications from the GitHub data it polls. */
 export const GITHUB_SOURCE = "github";
 
-/** The daemon's own notices about the app itself, named as the app (docs/notes/threads-open-as-3-default.md). */
+/** The daemon's own notices about the app itself, named as the app. */
 export const APP_SOURCE = "app";
 
-/** The daemon's own source for plugins that stopped (docs/notes/notifications-plugin-health.md). */
+/** The daemon's own source for plugins that stopped. */
 export const PLUGINS_SOURCE = "plugins";
 export const PLUGINS_SOURCE_LABEL = "Plugins";
 
-/** The daemon's own source for threads it put away on its own, auto-tidy (docs/notes/auto-tidy.md). */
+/** The daemon's own source for threads it put away on its own, auto-tidy. */
 export const THREADS_SOURCE = "threads";
 
 /** The app's own sources (never a plugin's name) and how a card names them. */
@@ -50,7 +50,7 @@ export function shownNotifications(s: NotificationSnapshotView | null): readonly
   return s.notifications.filter((n) => n.status === "shown");
 }
 
-/** The bell's look (docs/notes/notification-seen.md). */
+/** The bell's look. */
 export interface BellCount {
   /** The shown notifications: the number on the bell, in either look. */
   count: number;
@@ -141,7 +141,7 @@ export function timeSensitiveArrivals(ev: NotificationEventView): string[] {
     .map((n) => n.id);
 }
 
-/** The tone of a thread's mark (docs/notes/notifications-4-row-mark.md): error, the attention tone, or the row's muted one. */
+/** The tone of a thread's mark: error, the attention tone, or the row's muted one. */
 export type ThreadMarkTone = "error" | "warning" | "muted";
 
 /** A thread's mark on its sidebar row: how many shown notifications name it, and their tone. */

@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-// Wakes across a daemon restart (docs/notes/orch-restart-wakes.md).
+// Wakes across a daemon restart.
 //
 // A daemon that stops takes its threads' processes with it: a child busy at the stop
 // ends "error (interrupted)", disconnected "daemon stopped", and the settle that would

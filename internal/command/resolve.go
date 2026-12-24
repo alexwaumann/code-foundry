@@ -12,11 +12,11 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 )
 
-// Id suffixes (docs/notes/agents-5-cli.md). An arg whose spec names an IDKind takes the
-// full id or a unique suffix of at least MinIDSuffix characters ("a478e649" for
-// s-7754a478e649). Invoke resolves it before Run, through the kind's IDLister, which
-// the domain registering the commands sets (RegisterThread for threads, RegisterAction
-// for runs, ...): every command gets it from its spec, none resolves by hand.
+// Id suffixes. An arg whose spec names an IDKind takes the full id or a unique suffix
+// of at least MinIDSuffix characters ("a478e649" for s-7754a478e649). Invoke resolves
+// it before Run, through the kind's IDLister, which the domain registering the commands
+// sets (RegisterThread for threads, RegisterAction for runs, ...): every command gets
+// it from its spec, none resolves by hand.
 
 // IDKind is what kind of id an argument holds.
 type IDKind int

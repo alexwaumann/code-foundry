@@ -136,8 +136,8 @@
 
   // Gestures: transient user activation, or a real press, click or key in the page in the
   // last 5 s. Either is enough: in the app's old side panel WebKit reported isActive false
-  // inside a genuine click's handler (docs/notes/bridge-fix-c-gui.md), so the API alone
-  // refused it. Only trusted events count: a page's own el.click() is not the user.
+  // inside a genuine click's handler, so the API alone refused it. Only trusted events
+  // count: a page's own el.click() is not the user.
   function noteGesture(e) {
     if (e && e.isTrusted === false) return;
     lastGesture = Date.now();
@@ -952,12 +952,12 @@
   post(outdated ? { type: "cf:hello" } : { type: "cf:hello", contract: CONTRACT });
 })();
 
-// Escape the page left alone goes to the app (docs/notes/page-library-fixes-b.md): keys in
-// the frame never reach the app's document, so the lightbox could not close on Escape
-// once the page had focus. A keydown Escape that nothing in the page consumed (default
-// not prevented: an open dialog or menu prevents it) posts {type: "cf:key", key:
-// "Escape"} with the frame's nonce; the app closes the lightbox showing this frame and
-// ignores it anywhere else. Its own block, apart from the bridge above.
+// Escape the page left alone goes to the app: keys in the frame never reach the app's
+// document, so the lightbox could not close on Escape once the page had focus. A keydown
+// Escape that nothing in the page consumed (default not prevented: an open dialog or menu
+// prevents it) posts {type: "cf:key", key: "Escape"} with the frame's nonce; the app
+// closes the lightbox showing this frame and ignores it anywhere else. Its own block,
+// apart from the bridge above.
 (function () {
   "use strict";
   var host = window.parent;
@@ -975,14 +975,13 @@
   });
 })();
 
-// A page's own next document keeps the bridge (docs/notes/leftovers-pages.md). A navigation
-// the page makes to another file of its own (at this origin, which is its grant's own host,
-// or under its own grant's /preview/<grant>/ on the preview route) is sent on with the
-// frame's nonce in its query, so that document's bridge works too. A navigation to another
-// site or another grant goes as it is, without the nonce, so it has no bridge there. With
-// the Navigation API every such navigation (a link, location = …, location.assign or
-// replace) is seen with where it goes; without it, a followed link is. Its own block, apart
-// from the bridge above.
+// A page's own next document keeps the bridge. A navigation the page makes to another file
+// of its own (at this origin, which is its grant's own host, or under its own grant's
+// /preview/<grant>/ on the preview route) is sent on with the frame's nonce in its query,
+// so that document's bridge works too. A navigation to another site or another grant goes
+// as it is, without the nonce, so it has no bridge there. With the Navigation API every
+// such navigation (a link, location = …, location.assign or replace) is seen with where it
+// goes; without it, a followed link is. Its own block, apart from the bridge above.
 (function () {
   "use strict";
   var nonceMatch = /[?&]cf-nonce=([A-Za-z0-9_-]+)/.exec(location.search || "");

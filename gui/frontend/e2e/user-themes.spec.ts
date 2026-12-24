@@ -1,10 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
 import { openApp, resetMock } from "./fixtures";
 
-// The user's own themes on the Themes page (docs/notes/user-themes.md). The mock seeds three
-// (mock/userThemes.ts): Ocean Dusk (dark, from Catppuccin Mocha, by thread s-1), Mocha,
-// warmer (dark, from Catppuccin Mocha) and Latte, softer (light, by s-3), and a file that
-// does not load. The slots start on GitHub Dark and Light, the browser is dark.
+// The user's own themes on the Themes page. The mock seeds three (mock/userThemes.ts): Ocean
+// Dusk (dark, from Catppuccin Mocha, by thread s-1), Mocha, warmer (dark, from Catppuccin
+// Mocha) and Latte, softer (light, by s-3), and a file that does not load. The slots start
+// on GitHub Dark and Light, the browser is dark.
 
 test.beforeEach(async () => {
   await resetMock();

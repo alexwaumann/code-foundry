@@ -6,11 +6,10 @@ type JumpState = "hidden" | "away" | "reply";
 export type TimelinePosition = { key: string; offset: number } | null;
 
 /**
- * What a thread's timeline tells the row above its composer (ComposerRow,
- * docs/notes/composer-row-pill.md): whether the list is scrolled away from its bottom, how to
- * jump back there, and the live turn's message (the turn header's `since`, for the elapsed
- * time). One per thread view, made by the view and handed to both; a value only, so the view
- * itself does not re-render when the list scrolls.
+ * What a thread's timeline tells the row above its composer (ComposerRow): whether the list
+ * is scrolled away from its bottom, how to jump back there, and the live turn's message (the
+ * turn header's `since`, for the elapsed time). One per thread view, made by the view and
+ * handed to both; a value only, so the view itself does not re-render when the list scrolls.
  */
 export class TimelineBridge {
   navigation?: {

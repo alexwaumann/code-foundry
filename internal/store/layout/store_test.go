@@ -481,8 +481,8 @@ func TestConcurrentAppliesAreSerialised(t *testing.T) {
 	}
 }
 
-// The space the user is in is remembered: the app reopens in it (shell-model.md, State).
-// A switch is focus-only, so it reaches the disk within FocusDelay or at Close.
+// The space the user is in is remembered: the app reopens in it. A switch is
+// focus-only, so it reaches the disk within FocusDelay or at Close.
 func TestReopensInTheCurrentSpace(t *testing.T) {
 	db := dbtest.Open(t)
 	m := open(t, db, nil, nil)

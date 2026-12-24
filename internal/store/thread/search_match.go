@@ -7,7 +7,7 @@ import (
 	"unicode/utf8"
 )
 
-// Thread search's query language and matching (docs/notes/search-3-index.md). Pure.
+// Thread search's query language and matching. Pure.
 //
 // A query is terms separated by white space; "a phrase" in double quotes is one term with
 // its spaces. Every term must occur in the text, in any order, as a substring. Smart case:

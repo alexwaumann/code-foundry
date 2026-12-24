@@ -1,9 +1,9 @@
 /**
- * Where a sidebar rename happens (docs/notes/rename-flow.md). The rename field lives in the
- * thread's row of the expanded list, so starting one makes that row drawn: the sidebar leaves the
- * rail, the row's section opens, and the list scrolls to it (ShellSidebarList). A thread with no
- * row anywhere in the list (a child thread, a resident one, one of another space that Needs you
- * does not list) is renamed in the palette's name prompt instead.
+ * Where a sidebar rename happens. The rename field lives in the thread's row of the expanded
+ * list, so starting one makes that row drawn: the sidebar leaves the rail, the row's section
+ * opens, and the list scrolls to it (ShellSidebarList). A thread with no row anywhere in the list
+ * (a child thread, a resident one, one of another space that Needs you does not list) is renamed
+ * in the palette's name prompt instead.
  */
 import { buildShellSections, shellRows, type ShellListOptions, type ShellRow } from "@/lib/shellSections";
 import { getUiContext } from "./context";

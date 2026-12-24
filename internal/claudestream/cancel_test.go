@@ -11,7 +11,7 @@ import (
 
 // wireLine is one line of a probe capture (testdata/*.wire.jsonl): what crossed the pipe,
 // "out" to Claude or "in" from it, t milliseconds into the run. Captured from Claude Code
-// 2.1.284 (docs/notes/cancel-queued-messages.md), trimmed to what the tests read.
+// 2.1.284, trimmed to what the tests read.
 type wireLine struct {
 	T   int             `json:"t"`
 	Dir string          `json:"dir"`

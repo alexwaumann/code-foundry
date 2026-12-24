@@ -1,7 +1,6 @@
 /**
  * Hooks a terminal tab and the quick terminal read (narrow selectors over the terminals and
  * threads stores): the tab's name and icon, and the directory hint.
- * See docs/notes/shell-13-terminals.md.
  */
 import { useMemo } from "react";
 import { cwdHint, terminalName, type TerminalName } from "@/lib/terminalName";

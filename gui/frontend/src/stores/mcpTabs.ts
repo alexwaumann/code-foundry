@@ -1,8 +1,8 @@
 /**
  * The MCP surface's chosen tab (Connected / Failed / Disabled, lib/mcp McpBucket) per
- * panel key (docs/notes/mcp-panel-tabs.md). Kept while that panel holds its MCP tab, so
- * each thread's panel remembers its own choice; dropped once the MCP tab closes, so it
- * reopens on Connected. In memory only: a reload starts on Connected too.
+ * panel key. Kept while that panel holds its MCP tab, so each thread's panel remembers
+ * its own choice; dropped once the MCP tab closes, so it reopens on Connected. In
+ * memory only: a reload starts on Connected too.
  */
 import { create } from "zustand";
 import type { McpBucket } from "@/lib/mcp";

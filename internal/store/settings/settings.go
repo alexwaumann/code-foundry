@@ -251,8 +251,7 @@ type Appearance struct {
 }
 
 // Notifications configure the GUI's Dock badge and attention alerts. A bare executable
-// has no bundle, so macOS notification banners are not available
-// (docs/notes/dock-alerts.md).
+// has no bundle, so macOS notification banners are not available.
 type Notifications struct {
 	DockBadge       bool // the attention count on the Dock icon
 	Bounce          bool // bounce the Dock icon on an alert

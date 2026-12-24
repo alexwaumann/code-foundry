@@ -1,9 +1,9 @@
 /**
- * Switching Threads open as from the settings page (docs/notes/threads-open-as-2-gui.md): the
- * daemon converts the layout when the setting changes (docs/notes/threads-open-as-1-rules.md),
- * closing the thread tabs and panes the new mode has no room for. Before the switch the page asks
- * the daemon what it would close and move (layout.threads-open-as.preview); when that is nothing
- * the switch is made at once, otherwise the confirm dialog says it with the real counts.
+ * Switching Threads open as from the settings page: the daemon converts the layout when the
+ * setting changes, closing the thread tabs and panes the new mode has no room for. Before the
+ * switch the page asks the daemon what it would close and move (layout.threads-open-as.preview);
+ * when that is nothing the switch is made at once, otherwise the confirm dialog says it with the
+ * real counts.
  */
 import { runCommandForResult } from "@/stores/commands";
 import { requestConfirm, type ConfirmRequest } from "@/stores/confirm";

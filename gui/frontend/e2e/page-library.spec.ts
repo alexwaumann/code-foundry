@@ -2,10 +2,9 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { CF, mockPost, openApp, resetMock, row, infoCardOff } from "./fixtures";
 
 /**
- * The page library (docs/notes/page-library.md): pages the model shows inline, built on the
- * daemon's /cf/v1/react.js, /cf/v1/ui.js, /cf/v1/ui.css, /cf/v1/icons.js, /cf/v1/jsx.js and /cf/v1/tailwind.js
- * (served by the mock from internal/pagelib/dist). The scripted thread's "pagelib" state
- * (mock/thread.ts) shows mock/pagelib/*.html.
+ * The page library: pages the model shows inline, built on the daemon's /cf/v1/react.js, /cf/v1/ui.js,
+ * /cf/v1/ui.css, /cf/v1/icons.js, /cf/v1/jsx.js and /cf/v1/tailwind.js (served by the mock from
+ * internal/pagelib/dist). The scripted thread's "pagelib" state (mock/thread.ts) shows mock/pagelib/*.html.
  */
 
 test.beforeEach(async () => {

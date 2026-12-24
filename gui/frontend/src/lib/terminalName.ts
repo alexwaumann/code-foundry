@@ -1,10 +1,8 @@
 /**
- * What a terminal tab is called and the icon it shows (docs/notes/shell-model.md, "Terminals"):
- * a manual name sticks; an action run is named after its action; otherwise what runs in it (the foreground job's command line, from the
- * process list: Terminal.foreground), with an icon by the kind of command; idle, its shell and
- * folder ("zsh · code-foundry"). Pure: the tab reads the terminal and passes the facts in.
- * The quick terminal's and linked tabs' directory hint is here too (`cwdHint`).
- * See docs/notes/shell-13-terminals.md.
+ * What a terminal tab is called and the icon it shows: a manual name sticks; an action run is named after its action; otherwise what
+ * runs in it (the foreground job's command line, from the process list: Terminal.foreground), with an icon by the kind of command;
+ * idle, its shell and folder ("zsh · code-foundry"). Pure: the tab reads the terminal and passes the facts in. The quick terminal's and
+ * linked tabs' directory hint is here too (`cwdHint`).
  */
 import { basename, tildify } from "./path";
 import { ACTION_NAME_LABEL, isActionLabels } from "./termlabel";
@@ -122,9 +120,9 @@ export function normalizeDir(dir: string): string {
 }
 
 /**
- * The directory hint (docs/notes/shell-model.md, "Terminals"): the shell has moved away from its
- * thread's directory. Nothing when either is unknown (a shell of no thread has nothing to go
- * back to), and never for a terminal that is not running.
+ * The directory hint: the shell has moved away from its thread's directory. Nothing when either
+ * is unknown (a shell of no thread has nothing to go back to), and never for a terminal that is
+ * not running.
  */
 export function cwdHint(liveCwd: string, threadDir: string): { threadDir: string } | null {
   if (!liveCwd || !threadDir) return null;

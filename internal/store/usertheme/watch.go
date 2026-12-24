@@ -12,11 +12,10 @@ import (
 	"github.com/fsnotify/fsnotify"
 )
 
-// The directory watch, as the memory store's (docs/notes/memory-fixes-2.md): a theme
-// file written by a thread, edited by hand or deleted in Finder reaches the Themes page
-// and the settings within a moment. fsnotify (kqueue here: no cgo, a descriptor per
-// file). The store's own writes are seen too; their read changes nothing, so nothing is
-// published twice.
+// The directory watch, as the memory store's: a theme file written by a thread, edited
+// by hand or deleted in Finder reaches the Themes page and the settings within a
+// moment. fsnotify (kqueue here: no cgo, a descriptor per file). The store's own writes
+// are seen too; their read changes nothing, so nothing is published twice.
 const (
 	// watchDebounce coalesces the events one write or one save produces.
 	watchDebounce = 100 * time.Millisecond

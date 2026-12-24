@@ -29,15 +29,13 @@ import (
 //   - The shell window's key between a thread and its diff (view.thread-diff): the user's
 //     view; a model opens a diff with view.open.diff.
 //   - The bell (notification.*): the user's. Posting is a verb any caller has (`commands`,
-//     `help notification post`), with no text steering agents to it
-//     (docs/notes/notifications-1-store.md).
+//     `help notification post`), with no text steering agents to it.
 //   - The user's own: thread.prompts (their prompt history), thread.regenerate-name (agents
 //     use thread rename), thread.restart, thread.stop-waiting (agents unsubscribe).
 //   - thread.look: a waiting thread is told of it by the line thread.subscribe prints when it
-//     adds a subscription, the moment it matters (docs/notes/waiting-thread-look.md); listing
-//     it put the guide over its budget.
+//     adds a subscription, the moment it matters; listing it put the guide over its budget.
 //   - The trust in a page (page.trust.set) and page.get, which shows it: the user's
-//     decision (docs/notes/page-ownership-daemon.md); listing them put the guide over its budget.
+//     decision; listing them put the guide over its budget.
 //   - tab.close-others: the user's tidying from a tab's menu (a model closes tabs by id with
 //     tab.close); listing it put the guide over its budget.
 //   - Only Ember and the user may use Ember’s private memory, request and review commands. Ember learns

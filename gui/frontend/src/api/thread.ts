@@ -1,9 +1,8 @@
 /**
  * Threads: the conversation the daemon records as items (ThreadService) mapped to view
- * models. Generated types stay in this file. Sync rules
- * (docs/notes/rendered-threads-1-daemon.md): ThreadService.WatchThread sends a snapshot first,
- * then appended / updated items, text deltas and pending-request changes, each with the
- * thread's seq. The EventService `thread` source carries only pending requests (a
+ * models. Generated types stay in this file. Sync rules: ThreadService.WatchThread sends a
+ * snapshot first, then appended / updated items, text deltas and pending-request changes, each
+ * with the thread's seq. The EventService `thread` source carries only pending requests (a
  * pending_snapshot, then a pending event per change), for badges without a Watch.
  */
 import { timestampDate } from "@bufbuild/protobuf/wkt";
@@ -60,7 +59,7 @@ export interface ThreadRequestView {
   message: string;
   /** A question's answers: question -> chosen label(s), several joined with ", ". */
   answers: Readonly<Record<string, string>>;
-  /** Set on a lead's question or permission request that is its worker's, passed up to the user (docs/notes/pass-up-question.md, pass-up-permission.md). */
+  /** Set on a lead's question or permission request that is its worker's, passed up to the user. */
   passedUp?: PassedUpView;
 }
 
@@ -88,9 +87,9 @@ interface ItemBase {
   /** Text or tool input still growing through deltas. */
   streaming: boolean;
   /**
-   * A message Claude read later than it arrived: the ordinal of the item it is shown after
-   * (docs/notes/orch-queued-placement.md); absent for every other item. Order by
-   * stores/thread itemOrder, never by ordinal alone.
+   * A message Claude read later than it arrived: the ordinal of the item it is shown
+   * after; absent for every other item. Order by stores/thread itemOrder, never by ordinal
+   * alone.
    */
   placedAfter?: number;
 }
@@ -148,15 +147,13 @@ export type ThreadItemView = ItemBase &
   (
     /**
      * composerText: the composer's text with its tag tokens ("" when sent without the composer); see lib/userMessage.
-     * wake: set when the daemon sent it for a wake subscription (docs/notes/agents-4-wake.md), not the user.
-     * resumeNote: the line Claude got before the text after something other than the user stopped its previous turn
-     * (the budget stop, another thread's interrupt, an app restart; docs/notes/orch-child-context.md).
-     * delivery: what became of a message that waited in Claude Code's queue (docs/notes/orch-queued-placement.md,
-     * steer-segments.md): "queued" while Claude has not read it yet (sent while it worked), "read" (readAtMs says
-     * when, absent from an older daemon's item), "unsent" (Claude's process ended or dropped it before it read
-     * it); absent for a message Claude took in at once.
-     * from: set when another thread sent it with thread send: who, what it is to this thread, and its reply mark
-     * (docs/notes/thread-reply-mark.md).
+     * wake: set when the daemon sent it for a wake subscription, not the user. resumeNote: the line Claude got before
+     * the text after something other than the user stopped its previous turn (the budget stop, another thread's
+     * interrupt, an app restart). delivery: what became of a message that waited in Claude Code's queue: "queued"
+     * while Claude has not read it yet (sent while it worked), "read" (readAtMs says when, absent from an older
+     * daemon's item), "unsent" (Claude's process ended or dropped it before it read it); absent for a message Claude
+     * took in at once. from: set when another thread sent it with thread send: who, what it is to this thread, and
+     * its reply mark.
      */
     | {
         kind: "user";
@@ -171,8 +168,7 @@ export type ThreadItemView = ItemBase &
       }
     /**
      * Claude's text. apiError: Claude Code's synthetic API-error message (the request failed:
-     * auth, rate limit, timeout, overload), so the text is its error wording, not a reply
-     * (docs/notes/api-error-reply-flag.md).
+     * auth, rate limit, timeout, overload), so the text is its error wording, not a reply.
      */
     | { kind: "text"; text: string; apiError?: true }
     | { kind: "thinking"; text: string }
@@ -187,7 +183,7 @@ export type ThreadItemView = ItemBase &
      * A line the daemon adds, not Claude (a fork's "Forked from <parent>", where the copied
      * history ends). createdBy: the creator thread's id when it is the "Created by …" note
      * at the top of an agent-made thread (a fork's copy too), else "". sent: the record of a
-     * message this thread sent another thread, updated in place (docs/notes/thread-reply-mark.md).
+     * message this thread sent another thread, updated in place.
      */
     | { kind: "note"; text: string; createdBy: string; sent?: SentMessageView }
     /**
@@ -195,11 +191,10 @@ export type ThreadItemView = ItemBase &
      */
     | { kind: "html"; icon?: string; description?: string; thumbnail?: string; markup?: string; path: string; title: string; baseDir: string }
     /**
-     * A theme the thread saved (code-foundry theme save; docs/notes/theme-model-flow.md): the
-     * file as saved (null when the GUI's rules refuse it), whether the save changed what a
-     * slot shows, and what Undo puts back (docs/notes/theme-fuzz-daemon.md): previous is
-     * another theme, or the theme's own id with previousVersion; "" for none; previousGone
-     * when the daemon found nothing to put back.
+     * A theme the thread saved (code-foundry theme save): the file as saved (null when the
+     * GUI's rules refuse it), whether the save changed what a slot shows, and what Undo puts
+     * back: previous is another theme, or the theme's own id with previousVersion; "" for
+     * none; previousGone when the daemon found nothing to put back.
      */
     | { kind: "theme"; theme: UserThemeFile | null; applied: boolean; previous: string; previousVersion: string; previousGone: boolean }
   );
@@ -235,13 +230,13 @@ export type ThreadEventView =
       pending: ThreadPendingView[];
       mcp: McpStatusView | null;
       commands: SlashCommandView[];
-      /** The thread's subagent runs in spawn order (docs/notes/agents-1-daemon.md). */
+      /** The thread's subagent runs in spawn order. */
       agents: AgentRunView[];
-      /** The thread's wake subscriptions (docs/notes/wait-list-daemon.md). */
+      /** The thread's wake subscriptions. */
       wakes?: WakeSubscriptionView[];
     }
   | { kind: "appended" | "updated"; threadId: string; seq: number; item: ThreadItemView }
-  /** A message the user cancelled or sent again leaves the thread (docs/notes/cancel-queued-messages.md). */
+  /** A message the user cancelled or sent again leaves the thread. */
   | { kind: "removed"; threadId: string; seq: number; itemId: string }
   | { kind: "delta"; threadId: string; seq: number; itemId: string; ordinal: number; field: "text" | "input"; text: string }
   | ({ kind: "pending" } & ThreadPendingListView)
@@ -292,7 +287,7 @@ function toRequestView(r: ThreadRequestItem): ThreadRequestView {
   };
 }
 
-/** What became of a user message that waited in Claude Code's queue (docs/notes/steer-segments.md). */
+/** What became of a user message that waited in Claude Code's queue. */
 export type DeliveryView = "queued" | "read" | "unsent";
 
 const deliveries: Partial<Record<MessageDelivery, DeliveryView>> = {
@@ -310,7 +305,7 @@ function deliveryOf(d: MessageDelivery, queued: boolean, readAtMs: number | null
 
 /**
  * A message the user took back (Cancel) or sent again (Re-send): the daemon drops it from the
- * thread and says so once, in the update that removes it (docs/notes/cancel-queued-messages.md).
+ * thread and says so once, in the update that removes it.
  */
 function isCancelled(it: ThreadItem): boolean {
   return it.payload.case === "userMessage" && it.payload.value.delivery === MessageDelivery.CANCELLED;
@@ -472,7 +467,7 @@ export async function* watchThread(threadId: string, signal: AbortSignal, conn: 
   }
 }
 
-/** Which threads prompt history reads (ThreadService.ListPrompts; docs/notes/prompt-history-1-daemon.md). */
+/** Which threads prompt history reads (ThreadService.ListPrompts). */
 export type PromptScopeView = "thread" | "project" | "all";
 
 /** One prompt the user sent. */

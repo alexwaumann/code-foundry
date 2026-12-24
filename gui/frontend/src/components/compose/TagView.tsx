@@ -146,12 +146,10 @@ const EDITING =
   "data-[editing]:border-[color-mix(in_oklab,var(--chip-accent)_70%,var(--cf-border))] data-[editing]:bg-[color-mix(in_oklab,var(--chip-accent)_20%,transparent)] data-[editing]:ring-2 data-[editing]:ring-[color-mix(in_oklab,var(--chip-accent)_22%,transparent)]";
 
 /**
- * Text quoted from one of Claude's answers (docs/notes/citations.md): the quote glyph and
- * the comment's first words (the quote's with no comment); the tooltip is the quote, then
- * the comment unless the chip shows it whole. A click scrolls to
- * the quote, paints it and opens the comment popover there (the thread's cite layer),
- * saving the thread's comment open before it; the chip has a ring meanwhile. A token whose body no draft has (pasted from a composer
- * that has sent it) shows dashed and is left out of the message.
+ * Text quoted from one of Claude's answers: the quote glyph and the comment's first words (the quote's with no comment); the tooltip
+ * is the quote, then the comment unless the chip shows it whole. A click scrolls to the quote, paints it and opens the comment
+ * popover there (the thread's cite layer), saving the thread's comment open before it; the chip has a ring meanwhile. A token whose
+ * body no draft has (pasted from a composer that has sent it) shows dashed and is left out of the message.
  */
 function CiteTag({ id, selected }: { id: string; selected: boolean }) {
   const draftKey = useContext(TagDraftContext);

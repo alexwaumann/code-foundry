@@ -17,9 +17,9 @@ import (
 )
 
 // File is one theme as a file: a curated catalog entry or a user theme in the themes
-// directory (docs/notes/user-themes.md). The GUI resolves its slots from Base and
-// Overrides with the rules in src/themes/slots.ts; the daemon only checks the shape and
-// stores it. The JSON names are the GUI's (`cursorText` is camelCase there too).
+// directory. The GUI resolves its slots from Base and Overrides with the rules in
+// src/themes/slots.ts; the daemon only checks the shape and stores it. The JSON names
+// are the GUI's (`cursorText` is camelCase there too).
 type File struct {
 	ID     string `json:"id"`
 	Name   string `json:"name"`
@@ -108,8 +108,8 @@ func ParseFile(data []byte) (File, error) {
 	return f, err
 }
 
-// retiredSlots are slots the app no longer has (docs/notes/theme-slots-3-hardening.md),
-// with what to pin instead. ParseFile refuses them with that hint; ParseStored drops them.
+// retiredSlots are slots the app no longer has, with what to pin instead. ParseFile
+// refuses them with that hint; ParseStored drops them.
 var retiredSlots = map[string]string{
 	"--cf-icon":               "icons take their label's color, or pin --cf-icon-muted",
 	"--cf-sidebar-row-active": "pin --cf-sidebar-row-selected",
@@ -121,8 +121,8 @@ var retiredSlots = map[string]string{
 //   - a key this version does not know is ignored, and so is a pin shaped like a slot it does
 //     not have: a later release may have written them. Both stay in the file when the app
 //     saves it again (MarshalStored);
-//   - a pin of a retired slot, or of a name no slot can have (a shadcn name), is dropped
-//     (docs/notes/theme-fuzz-daemon.md);
+//   - a pin of a retired slot, or of a name no slot can have (a shadcn name), is
+//     dropped;
 //   - a scheme its surface contradicts (a light surface on a "dark" theme) is read as the
 //     surface's. A mid-grey surface suits neither scheme and is still refused.
 //

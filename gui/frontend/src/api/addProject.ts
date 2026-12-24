@@ -38,9 +38,8 @@ export interface FolderInfoView {
 }
 
 /**
- * Asks the daemon what a folder is before it is added (the folder-of-repos scan,
- * docs/notes/workspaces-v2-6-scan.md). Errors are the daemon's ConnectError (the same
- * path rules as Register).
+ * Asks the daemon what a folder is before it is added (the folder-of-repos scan).
+ * Errors are the daemon's ConnectError (the same path rules as Register).
  */
 export async function inspectFolder(path: string, conn: DaemonConnection = daemon): Promise<FolderInfoView> {
   const c = await conn.client(ProjectService);

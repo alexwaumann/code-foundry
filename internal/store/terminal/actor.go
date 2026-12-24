@@ -23,7 +23,8 @@ const (
 	readBufSize = 32 << 10
 	maxChunk    = 64 << 10
 	// exitDrainGrace is how long to keep reading after the process exits, for output
-	// still buffered in the PTY or held open by a background child.
+	// still buffered in the PTY or held open by a background child. Mostly it is not needed:
+	// macOS revokes the tty when the session leader exits, so the reader gets EOF at once.
 	exitDrainGrace = 150 * time.Millisecond
 	// exitHardTimeout bounds waiting for the reader after the master is closed.
 	exitHardTimeout = time.Second
@@ -173,6 +174,8 @@ func (a *actor) touch() { a.compress.Reset(a.opts.CompressAfter) }
 // onIdle compresses scrollback one bounded step at a time while the terminal stays
 // idle. Compressed pages are decompressed transparently when read. Measured on
 // repetitive log output: 10k rows x 120 cols went from 10.2 MiB to 0.5 MiB resident.
+// Measure it with vmmap -summary and without starting a process meanwhile: the pages are
+// given back with MADV_FREE_REUSABLE, which a fork cancels and the RSS of ps does not show.
 func (a *actor) onIdle() {
 	res, err := a.vt.Compress(ghostty.TerminalCompressionIncremental)
 	if err != nil {

@@ -38,8 +38,8 @@ func TestThreadReportStale(t *testing.T) {
 	}
 }
 
-// Get with with_detail reads the pending request from the items as a wake does (W2
-// finding 4: after respond said "1 more pending", get --json had no pending).
+// Get with with_detail reads the pending request from the items as a wake does
+// (after respond said "1 more pending", get --json had no pending).
 func TestThreadGetDetailPending(t *testing.T) {
 	question := `{"questions":[{"question":"Which color?","options":[{"label":"Red"},{"label":"Blue"}]}]}`
 	tests := []struct {

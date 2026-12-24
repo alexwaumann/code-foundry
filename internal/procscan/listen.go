@@ -15,8 +15,8 @@ import (
 )
 
 // Listening ports and standard outputs: what a thread's background shell or an action's
-// run serves, and which of Claude's children a shell is (docs/notes/thread-servers.md,
-// docs/notes/action-run-ports.md). Each is one lsof call however many processes it covers.
+// run serves, and which of Claude's children a shell is. Each is one lsof call however
+// many processes it covers.
 
 // Listener is one TCP socket a process listens on.
 type Listener struct {

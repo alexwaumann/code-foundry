@@ -1,8 +1,8 @@
 /**
- * Learn from corrections (docs/notes/dictation-corrections.md): a send hands over what the user
- * changed in dictated text, the daemon decides what of it is a word dictation got wrong and puts its
- * spelling in the vocabulary, and a quiet toast with Undo says so. Everything else is silent: an
- * edit that taught nothing, a full list, a daemon that did not answer.
+ * Learn from corrections: a send hands over what the user changed in dictated text, the daemon
+ * decides what of it is a word dictation got wrong and puts its spelling in the vocabulary, and a
+ * quiet toast with Undo says so. Everything else is silent: an edit that taught nothing, a full
+ * list, a daemon that did not answer.
  */
 import { createElement } from "react";
 import { SpellCheck } from "lucide-react";

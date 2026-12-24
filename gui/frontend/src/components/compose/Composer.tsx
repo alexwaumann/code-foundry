@@ -355,12 +355,11 @@ function ComposerCard({
   const bySource: Record<TriggerChar, CompletionSource> = { "/": skillSource, "@": mentionSource, "#": prSource };
   const completion = useCompletion(trigger, setTrigger, bySource[trigger?.char ?? "/"], editorRef);
   // Previous prompts: Up in the empty prompt opens it in Project, the Work in set's (none
-  // for No project: the threads without one); no This thread yet
-  // (docs/notes/prompt-history-2-picker.md).
+  // for No project: the threads without one); no This thread yet.
   const rootRef = useRef<HTMLDivElement>(null);
-  // The mic (docs/notes/dictation-4-gui.md): phrases land at the prompt's caret.
-  // Named by the composer, not its key: the first phrase in an empty New thread tab starts the
-  // tab's draft, which changes the key, and a changed client id stops the session.
+  // The mic: phrases land at the prompt's caret. Named by the composer, not its key: the first
+  // phrase in an empty New thread tab starts the tab's draft, which changes the key, and a
+  // changed client id stops the session.
   const dictation = useComposerDictation({
     draftKey,
     clientKey: "compose",
@@ -840,7 +839,7 @@ export function Composer({
   const workspaceGone = useWorkspacesStore((s) => (workspaceId ? !(workspaceId in s.byId) : false));
   const busy = useDraft(key, "phase") !== "idle";
   // A first run (no projects at all): the No project composer greets and prefills the
-  // tutorial prompt (stores/welcome.ts, docs/notes/welcome-composer.md).
+  // tutorial prompt (stores/welcome.ts).
   const welcome = useWelcome() && target.kind === "home";
   const welcomePage = useWelcomeStore((s) => s.page);
   useEffect(() => {

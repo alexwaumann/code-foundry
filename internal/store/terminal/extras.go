@@ -10,9 +10,8 @@ import (
 )
 
 // Spawn extras are what others add to a new terminal's environment by its labels: the
-// daemon gives shells the plugins' session environment
-// (docs/notes/plugins-env-restart.md). The package stays program-agnostic: it never
-// reads the labels itself.
+// daemon gives shells the plugins' session environment. The package stays
+// program-agnostic: it never reads the labels itself.
 
 // SpawnExtras is a contribution: "KEY=VALUE" entries, merged over the defaults and
 // under Spec.Env, and PATH entries put in front of the terminal's PATH.

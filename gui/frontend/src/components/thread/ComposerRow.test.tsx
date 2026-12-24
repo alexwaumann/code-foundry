@@ -15,10 +15,10 @@ const { useThreadStore } = await import("@/stores/thread");
 const { lastInvocation, resetDaemon } = await import("@/test/daemonFakes");
 const { seedWorld } = await import("@/test/projectsWorld");
 
-// The row above the composer and its pill (docs/notes/composer-row-pill.md): which segments show
-// for which thread, the snooze segment's menu and the commands its items run, the shortening and
-// its tooltips. The waiting segment's panel: WaitingPanel.test.tsx. Geometry (nothing moves, all
-// four fit at 480px): e2e composer-row.spec.ts.
+// The row above the composer and its pill: which segments show for which thread, the snooze
+// segment's menu and the commands its items run, the shortening and its tooltips. The waiting
+// segment's panel: WaitingPanel.test.tsx. Geometry (nothing moves, all four fit at 480px): e2e
+// composer-row.spec.ts.
 
 let bridge = new TimelineBridge();
 

@@ -10,14 +10,14 @@ import (
 	"time"
 )
 
-// Watched pull requests (docs/notes/gh-events-3-pr-wake.md). A thread wake subscription
-// to a pull request needs the poll to keep seeing it for as long as the subscription
-// lives, whoever wrote it and however long the authored dashboard is. The daemon hands
-// the store the set (WatchPullRequests); planPoll folds each one in as a watched branch
-// (its head branch, without BranchWatch's expiry), and the branch's list keeps it
-// whatever its author or fork (a branch list otherwise keeps only the viewer's own pull
-// requests). The cost is one more branch block in the batched poll query per watched
-// pull request whose branch is not watched already; nothing is added to the cadence.
+// Watched pull requests. A thread wake subscription to a pull request needs the poll to
+// keep seeing it for as long as the subscription lives, whoever wrote it and however
+// long the authored dashboard is. The daemon hands the store the set
+// (WatchPullRequests); planPoll folds each one in as a watched branch (its head branch,
+// without BranchWatch's expiry), and the branch's list keeps it whatever its author or
+// fork (a branch list otherwise keeps only the viewer's own pull requests). The cost is
+// one more branch block in the batched poll query per watched pull request whose branch
+// is not watched already; nothing is added to the cadence.
 
 // PullRequestRef names one pull request: Slug is "owner/name" (lower case).
 type PullRequestRef struct {
@@ -210,8 +210,8 @@ func (s *Store) LookupPullRequest(ctx context.Context, slug string, number int) 
 
 // CachedPullRequests returns every pull request the cached lists hold (the dashboards
 // and every branch list in the cache, watched now or not), one copy each, in no
-// particular order. Never asks GitHub and watches nothing: thread branch links read it
-// (docs/notes/linked-prs-branch.md). Placeholders (Partial) have no head branch.
+// particular order. Never asks GitHub and watches nothing: thread branch links read
+// it. Placeholders (Partial) have no head branch.
 func (s *Store) CachedPullRequests() []PullRequest {
 	return slices.Collect(maps.Values(s.cachedByRef()))
 }

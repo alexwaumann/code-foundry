@@ -11,10 +11,10 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/dictate"
 )
 
-// The clean-up model (docs/notes/dictation-cleanup-model.md) is a second, small download that
-// nobody asks for: it comes by itself once Whisper is there and dictation.clean_up is on, and
-// the engine is told where it is. Without it, or when it fails, dictation goes on with the
-// rules alone, so its failures are logged and shown nowhere.
+// The clean-up model is a second, small download that nobody asks for: it comes by itself
+// once Whisper is there and dictation.clean_up is on, and the engine is told where it is.
+// Without it, or when it fails, dictation goes on with the rules alone, so its failures are
+// logged and shown nowhere.
 
 // cleanUpRetry is the wait after each failed download in a row; the last one repeats.
 var cleanUpRetry = [...]time.Duration{time.Minute, 10 * time.Minute, time.Hour}

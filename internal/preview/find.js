@@ -1,10 +1,10 @@
-// The find in a page (docs/notes/page-find.md): the text that the page has drawn, and all the
-// items of a list that says them (cfView.onFind). It goes in front of the script that gives it the
-// shell's messages: pageClient.js, which the app puts into a plugin's page and a self-contained
-// one, or frame.js, which the daemon writes into every HTML page (frame.go). It leaves itself on the
-// window for that script, which takes it from there before any script of the page runs. The bar is
-// the shell's; the matching, the marks and the scrolling are done here, next to the document, and
-// the shell hears only how many there are.
+// The find in a page: the text that the page has drawn, and all the items of a list that says them
+// (cfView.onFind). It goes in front of the script that gives it the shell's messages: pageClient.js,
+// which the app puts into a plugin's page and a self-contained one, or frame.js, which the daemon
+// writes into every HTML page (frame.go). It leaves itself on the window for that script, which
+// takes it from there before any script of the page runs. The bar is the shell's; the matching, the
+// marks and the scrolling are done here, next to the document, and the shell hears only how many
+// there are.
 (() => {
   "use strict";
   /** @typedef {import("../../gui/frontend/src/pagelib/view").FindItems} FindItems */

@@ -13,8 +13,8 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/pluginscaffold"
 )
 
-// plugin.new (docs/notes/plugin-new.md): start a plugin repository from the minimal
-// example, with the module made and the SDK fetched at this daemon's pin.
+// plugin.new: start a plugin repository from the minimal example, with the module
+// made and the SDK fetched at this daemon's pin.
 
 // PluginScaffolder makes a plugin repository (pluginscaffold.Scaffolder).
 type PluginScaffolder interface {

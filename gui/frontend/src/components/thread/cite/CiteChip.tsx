@@ -21,13 +21,11 @@ function timeOf(ms: number | null | undefined): string {
 }
 
 /**
- * A citation in a sent message's bubble (docs/notes/citations.md), drawn as the composer's
- * chip (the comment's first words, the quote's with none). A click opens a popover hanging under the whole bubble, its left edge at the chip
- * (so it never covers the rest of the message): the quote muted behind a rule (four lines,
- * then it scrolls), the comment, "Claude · 14:02" (the quoted answer's time) and Go to
- * source, which scrolls to the quote and flashes it. When the answer is not in this
- * thread's items (compacted away, a fork without it) Go to source is disabled and the
- * footer says so.
+ * A citation in a sent message's bubble, drawn as the composer's chip (the comment's first words, the quote's with none). A click opens a
+ * popover hanging under the whole bubble, its left edge at the chip (so it never covers the rest of the message): the quote muted behind a
+ * rule (four lines, then it scrolls), the comment, "Claude · 14:02" (the quoted answer's time) and Go to source, which scrolls to the quote
+ * and flashes it. When the answer is not in this thread's items (compacted away, a fork without it) Go to source is disabled and the footer
+ * says so.
  */
 export function CiteChip({ cite }: { cite: CitationBody }) {
   const { threadId } = useThreadCtx();

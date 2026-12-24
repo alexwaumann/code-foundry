@@ -1,7 +1,7 @@
 /**
  * The Usage page's data: every tracked thread's buckets plus the retired ledger, kept to
  * the range's UTC days, folded into the hero totals, the per-model table and the daily
- * chart series. docs/notes/session-usage.md "Usage page".
+ * chart series.
  */
 import type { UsageBucketView } from "@/api/threads";
 import { bucketTokens, compareModels, modelBaseId, modelColors, modelFamily, OTHER_COLOR_VARS, totalUsage, usageByModel, type ModelUsage, type SwatchVars, type UsageTotals } from "@/lib/usage";

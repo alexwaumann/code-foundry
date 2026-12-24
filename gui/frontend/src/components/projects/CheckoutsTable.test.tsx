@@ -18,11 +18,11 @@ const { projectPage, useUiStore } = await import("@/stores/ui");
 const { editorAppsResource } = await import("@/stores/threadInfo");
 
 /**
- * A project page's Checkouts table (docs/notes/project-page-2-checkouts.md): its columns at a
- * width, the Branch cell's signals, and the row's right-click menu's parts (Open thread, the
- * split Open in Finder, its app submenu). The item list per condition is menus.test.ts
- * (checkoutMenu); Run action and its editor are components/actions/CheckoutActions.test.tsx.
- * e2e/projects.spec.ts keeps the split item's hover blocks (pseudo-elements) and the real width.
+ * A project page's Checkouts table: its columns at a width, the Branch cell's signals, and the
+ * row's right-click menu's parts (Open thread, the split Open in Finder, its app submenu). The
+ * item list per condition is menus.test.ts (checkoutMenu); Run action and its editor are
+ * components/actions/CheckoutActions.test.tsx. e2e/projects.spec.ts keeps the split item's hover
+ * blocks (pseudo-elements) and the real width.
  */
 
 const row = (path: string) => document.querySelector<HTMLElement>(`[data-nav-key="pw:repo-cf::${path}"]`) as HTMLElement;

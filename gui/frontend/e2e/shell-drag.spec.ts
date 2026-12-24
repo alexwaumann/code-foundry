@@ -3,12 +3,12 @@ import { appPath, CF, invocations, mockUrl, resetMock, threadsOpenAsTabs } from 
 import { keyboardPane } from "./shell-surfaces";
 
 /**
- * Dragging tabs and panes in the window shell (docs/notes/shell-14-drag.md), against the mock's
- * layout seeded per test. What only a browser shows: the pointer drag itself, the preview and the
- * insertion bar as it goes, the drop landing as one `tab.move` or `pane.move`, Escape, a drag over
- * an iframe and over a terminal's xterm, a tab with a context menu (a terminal's) and the press
- * that must not drag it, and the panes tiling the grid with no gap after every drop. Which zone a
- * point is in and what a drop sends are vitest's (src/shell/drag).
+ * Dragging tabs and panes in the window shell, against the mock's layout seeded per test. What
+ * only a browser shows: the pointer drag itself, the preview and the insertion bar as it goes, the
+ * drop landing as one `tab.move` or `pane.move`, Escape, a drag over an iframe and over a
+ * terminal's xterm, a tab with a context menu (a terminal's) and the press that must not drag it,
+ * and the panes tiling the grid with no gap after every drop. Which zone a point is in and what a
+ * drop sends are vitest's (src/shell/drag).
  */
 
 type Tab = Record<string, unknown> & { id: string };
@@ -58,7 +58,7 @@ async function expectStored(want: string): Promise<void> {
 }
 
 async function openShell(page: Page): Promise<void> {
-  // Room for a third column of panes at their 480px minimum (docs/notes/shell-25f-sizes.md).
+  // Room for a third column of panes at their 480px minimum.
   await page.setViewportSize({ width: 1800, height: 1000 });
   await page.goto(`${appPath}&shell=1`);
   await expect(page.getByTestId("shell-grid")).toBeVisible();

@@ -6,19 +6,18 @@ import (
 	"slices"
 )
 
-// What every thread's claude gets for orchestration besides its conversation
-// (docs/notes/orch-child-context.md): the protocol commands pre-allowed, and its own
-// TMPDIR.
+// What every thread's claude gets for orchestration besides its conversation: the
+// protocol commands pre-allowed, and its own TMPDIR.
 
 // ProtocolAllowedTools are the permission rules every thread's claude gets as
 // --allowedTools: the Code Foundry verbs an orchestrated child runs as part of the
 // protocol (its report, and reading threads and projects), so a supervised thread does
-// not ask its orchestrator, an Opus turn each, before them (E3/W2 of the 2026-10-19
-// battle test). Read-only verbs and report only; anything that changes another thread
-// or a project still asks. Every spawn, whatever the mode: a live switch to supervised
-// (SetPermissionMode) keeps the process, and so its rules. Plain --allowedTools: a
-// managed settings file that allows only managed rules (allowManagedPermissionRulesOnly)
-// ignores them, and the thread asks as before.
+// not ask its orchestrator, an Opus turn each, before them. Read-only verbs and report
+// only; anything that changes another thread or a project still asks. Every spawn,
+// whatever the mode: a live switch to supervised (SetPermissionMode) keeps the process,
+// and so its rules. Plain --allowedTools: a managed settings file that allows only
+// managed rules (allowManagedPermissionRulesOnly) ignores them, and the thread asks as
+// before.
 var ProtocolAllowedTools = []string{
 	"Bash(code-foundry thread report:*)",
 	"Bash(code-foundry thread ask:*)",
@@ -50,7 +49,7 @@ func allowedTools(granted []string) []string {
 //     /tmp/bench.txt side by side, E4).
 //   - Options.PagesRoot: where it writes the HTML pages it shows (view.inline), given as
 //     paths.EnvPages and --add-dir, so the pages stay out of the repo and the home root
-//     and an accept-edits thread writes them without asking (inline-html-2-fixes.md).
+//     and an accept-edits thread writes them without asking.
 func threadTmp(root, id string) string {
 	if root == "" || id == "" {
 		return ""

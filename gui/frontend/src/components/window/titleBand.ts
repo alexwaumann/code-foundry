@@ -22,7 +22,7 @@ export const TOP_BAR_CONTROL_HEIGHT = 28;
  *
  * The band is not a native drag region: gui/main.go sets InvisibleTitleBarHeight to 0.
  * The top bar and the pane headers drag the window through the Wails runtime
- * (`--wails-draggable: drag`). See docs/notes/top-bar-alignment.md.
+ * (`--wails-draggable: drag`).
  */
 export const TITLE_BAND_HEIGHT = SHELL_GAP + TOP_BAR_CONTROL_HEIGHT + SHELL_GAP;
 
@@ -62,8 +62,7 @@ export const TOGGLE_SIZE = 28;
 /**
  * Where the sidebar toggle's right edge sits, in layout px from the window's left, at a page zoom
  * (percent): 80 + 12 + 108 + 12 + 28 = 240 at 100%. The sidebar's minimum and default width line
- * its right edge up with it (docs/notes/shell-model.md, "Sidebar"; docs/notes/shell-25f-sizes.md),
- * and back's left edge, 12px on, is then the first pane's.
+ * its right edge up with it, and back's left edge, 12px on, is then the first pane's.
  */
 export function sidebarToggleEnd(zoom: number): number {
   return trafficLightGutter(zoom) + TOP_BAR_PAD_LEFT + APP_NAME_WIDTH + TOGGLE_GAP + TOGGLE_SIZE;

@@ -2,14 +2,12 @@ import { expect, test, type Page } from "@playwright/test";
 import { commandsCurrent, infoCardOff, invocations, mockPost, openApp, resetMock, row, threadPrompt, threadsOpenAsTabs } from "./fixtures";
 
 /**
- * The subagent view, drawn as a thread (docs/notes/subagent-as-thread.md), over the mock's scripted thread
- * s-r1 "Agents panel" in its "agents" state (mock/agents.ts): the done foreground Explore
- * a0 (its work and report), the running background "PR 1" a1 (a work log with a nested
- * Agent call a1b, a running test and a streaming reply), the running "PR 2" a2 and the
- * failed a3 (a short log and its error, with its "Agent failed" note). The view opens from
- * the worker card, the strip's names, the thread info card's agent rows and the
- * CLI (thread.agent.open); Escape, the composer's Back, the crumb and the CLI
- * (thread.agent.up) go back up.
+ * The subagent view, drawn as a thread, over the mock's scripted thread s-r1 "Agents panel" in its
+ * "agents" state (mock/agents.ts): the done foreground Explore a0 (its work and report), the running
+ * background "PR 1" a1 (a work log with a nested Agent call a1b, a running test and a streaming reply),
+ * the running "PR 2" a2 and the failed a3 (a short log and its error, with its "Agent failed" note). The
+ * view opens from the worker card, the strip's names, the thread info card's agent rows and the CLI
+ * (thread.agent.open); Escape, the composer's Back, the crumb and the CLI (thread.agent.up) go back up.
  */
 
 

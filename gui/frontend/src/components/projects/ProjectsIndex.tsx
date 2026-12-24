@@ -373,7 +373,7 @@ function EmptyIndex() {
  * (open pull requests, worktrees to tidy, the setup step) and age; then the workspaces the
  * same way. Columns drop as the content narrows (lib/projects.ts indexColumns). Click or
  * Enter opens a row's page; ↑/↓ move; / goes to the filter, Escape there clears it and
- * comes back. docs/notes/projects-redesign-1-index.md, docs/notes/projects-table-1-index.md.
+ * comes back.
  */
 export function ProjectsIndex({ pageKey }: { pageKey: string }) {
   const order = useProjectOrder();

@@ -1,6 +1,6 @@
 // Package wstunnel carries one server-streaming Connect call over one WebSocket, for the
 // GUI: fetch streams count against WebKit's six connections per origin, and WebSockets do
-// not (docs/notes/ws-tunnel.md).
+// not.
 //
 // The wire, on a socket opened at Prefix + <procedure> (/stream/codefoundry.v1.EventService/Watch):
 //
@@ -12,12 +12,11 @@
 //	daemon: close   1000 once the handler has returned and no count is due, 1013 if a write failed first
 //
 // Those counts are the flow control: a browser takes everything off the socket whether or not
-// its page is running, so nothing else tells the daemon that a client has stopped reading
-// (docs/notes/ws-transport.md). At most Options.Window bytes go uncounted. The head's "counts"
-// is what lets a client send them: a daemon from before them, which an update leaves running,
-// reads any text past the request as the client's close. The close frame waits for the last one:
-// in WebKit a send that crosses it can fail the socket and lose what the page has not taken yet
-// (docs/notes/tunnel-close-drain.md).
+// its page is running, so nothing else tells the daemon that a client has stopped reading. At
+// most Options.Window bytes go uncounted. The head's "counts" is what lets a client send them: a
+// daemon from before them, which an update leaves running, reads any text past the request as
+// the client's close. The close frame waits for the last one: in WebKit a send that crosses it
+// can fail the socket and lose what the page has not taken yet.
 //
 // The tunnel owns no RPC: it replays the call as a POST through Options.Next, so a new
 // stream needs nothing here, and the bearer check, its scopes and Connect's framing and
@@ -382,7 +381,7 @@ func (e *clientEnd) cause() error {
 // closeReason says how a tunnel ended, for the log. A client's close comes first: the
 // handler's end of stream is then written to a closed socket, and that failed write is not
 // news. Past that a write that ran out of time is a stuck client, and any other failed write,
-// or a read that died, is a client that left with no close (docs/notes/ws-transport.md).
+// or a read that died, is a client that left with no close.
 //
 // A write's deadline is a timeout even with a dead read, since it closes the socket and so ends
 // the read too. A cancelled one depends on why: the read dying cancels the handler and so ends
@@ -405,8 +404,8 @@ func closeReason(end int32, writeErr error) string {
 // readUntilGone reads the socket until it is closed, giving text messages to ack and calling
 // gone, with the read's error, on anything else: past the head and the body, any data that is
 // not a count counts as the client's close. This is CloseRead without its data path, which
-// waits on itself before it cancels (docs/notes/ws-tunnel.md). A reader must run for ping, pong
-// and close frames to be seen at all.
+// waits on itself before it cancels. A reader must run for ping, pong and close frames to be
+// seen at all.
 func readUntilGone(ctx context.Context, c *websocket.Conn, ack func([]byte) bool, gone func(error)) {
 	for {
 		typ, b, err := c.Read(ctx)

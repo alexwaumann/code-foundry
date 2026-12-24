@@ -7,7 +7,7 @@ import { RadioGroup as RadioGroupPrimitive } from "radix-ui"
 /**
  * shadcn's RadioGroup (new-york): one tab stop, arrow keys move the choice. Checked is
  * styled from `aria-checked`, not Radix's `data-state`: a `Tip` (tooltip) around an item
- * sets its own `data-state` on the same element (docs/notes/theme-3-tooltips.md).
+ * sets its own `data-state` on the same element.
  *
  * Besides shadcn's round `RadioGroupItem`, `RadioGroupChoice` is an item that shows its
  * own children instead of the dot: `variant="segment"` inside a

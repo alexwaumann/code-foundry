@@ -7,8 +7,8 @@ package main
 #include <ApplicationServices/ApplicationServices.h>
 #include <Carbon/Carbon.h>
 
-// What the hold key reads from macOS (docs/notes/dictate-anywhere.md). None of these
-// prompts, except cfAXAsk, which is what it is for.
+// What the hold key reads from macOS. None of these prompts, except cfAXAsk, which
+// is what it is for.
 
 static int cfAXTrusted(void) { return AXIsProcessTrusted() ? 1 : 0; }
 

@@ -1,7 +1,7 @@
 /**
  * thread.previous and thread.next (cmd+shift+[ / cmd+shift+]): the thread above or below
- * the current selection in sidebar order (docs/notes/thread-neighbours.md). Shared by the
- * window-local chord presenters (keys/bindings.ts) and the CLI's ShowView (stores/views.ts).
+ * the current selection in sidebar order. Shared by the window-local chord presenters
+ * (keys/bindings.ts) and the CLI's ShowView (stores/views.ts).
  */
 import { sidebarAnchor } from "@/lib/inSidebar";
 import { neighbourIn } from "@/lib/tree";

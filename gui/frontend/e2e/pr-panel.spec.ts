@@ -556,7 +556,7 @@ test("at 280px the merge split button stays inside the header and its dropdown i
   expect(cut).toBeLessThanOrEqual(0);
 });
 
-// ---- Review and its dialog (pr.review; docs/notes/pr-review-dialog.md) ------------------
+// ---- Review and its dialog (pr.review) ------------------
 
 // The dialog's contents per viewer, the verdicts, the busy words, pr.review's args, a failed submit
 // keeping the text, the chip and the review in Comments: src/components/pr/ReviewDialog.test.tsx,

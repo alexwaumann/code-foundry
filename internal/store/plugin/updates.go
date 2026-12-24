@@ -13,11 +13,10 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk"
 )
 
-// Browse, update checks and updates (docs/notes/plugins-7-registry.md). The registries'
-// last index is kept in installState.merged; every plugin's Plugin.Update is computed from
-// it when the snapshot is built, so it is never stale against the installed version.
-// Nothing here installs anything on its own: CheckUpdates only records offers, and
-// Update runs only when asked.
+// Browse, update checks and updates. The registries' last index is kept in
+// installState.merged; every plugin's Plugin.Update is computed from it when the snapshot
+// is built, so it is never stale against the installed version. Nothing here installs
+// anything on its own: CheckUpdates only records offers, and Update runs only when asked.
 
 // UpdateOffer is a newer version of an installed plugin that a registry lists, or, for a
 // plugin installed straight from a GitHub repository that no registry lists, that the
@@ -47,8 +46,8 @@ type RegistryChanged struct{ Epoch uint64 }
 func (RegistryChanged) isPluginEvent() {}
 
 // Relation is how a registry entry stands to the installed plugin of its name: the one
-// decision behind Browse's rows, Plugin.Update and `plugin update --check`
-// (docs/notes/plugins-browse-offer.md). Clients read it; they do not derive it.
+// decision behind Browse's rows, Plugin.Update and `plugin update --check`. Clients
+// read it; they do not derive it.
 type Relation string
 
 const (

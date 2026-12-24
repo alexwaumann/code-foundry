@@ -1,13 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mockPost, mockUrl, openApp, resetMock, row } from "./fixtures";
 
-// Agent search in the search dialog (docs/notes/search-6-agent-gui.md), only what needs a
-// browser: the chord and Tab between the modes through the real keymap and focus, a bound chord
-// dictating into the dialog's field (not the composer), and Enter on a hit landing in its
-// thread with the quote revealed and marked by the cite layer. Event folding, restore,
-// Recent searches, the keys' commands and the Find additions are vitest
-// (components/search/AgentSearch.test.tsx, lib/agentSearch.test.ts). Over the mock's
-// scripted run (mock/agentSearch.ts) and its idle s-r1 "Fix stale PR badge".
+// Agent search in the search dialog, only what needs a browser: the chord and Tab between the
+// modes through the real keymap and focus, a bound chord dictating into the dialog's field (not
+// the composer), and Enter on a hit landing in its thread with the quote revealed and marked by
+// the cite layer. Event folding, restore, Recent searches, the keys' commands and the Find
+// additions are vitest (components/search/AgentSearch.test.tsx, lib/agentSearch.test.ts). Over
+// the mock's scripted run (mock/agentSearch.ts) and its idle s-r1 "Fix stale PR badge".
 
 test.beforeEach(async () => {
   await resetMock();

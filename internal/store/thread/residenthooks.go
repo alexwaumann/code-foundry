@@ -42,11 +42,10 @@ func (m *Manager) reserveResidentWake(id string, guard func() error) error {
 	return nil
 }
 
-// Hooks a resident agent's store sets on the thread store (docs/notes/ember-2-store.md),
-// so the thread store never imports it: the model and effort of the threads a resident
-// (or a thread below it) creates, the resident's own pre-allowed commands, a note its
-// wakes end with (docs/notes/ember-fixes-3-board.md), and a gate that keeps it stopped
-// while it is turned off (docs/notes/fuzz-daemon-rules.md).
+// Hooks a resident agent's store sets on the thread store, so the thread store never
+// imports it: the model and effort of the threads a resident (or a thread below it)
+// creates, the resident's own pre-allowed commands, a note its wakes end with, and a
+// gate that keeps it stopped while it is turned off.
 
 // CreateDefaultsFunc picks the model and effort of a thread createdBy creates without
 // choosing them (CreateOptions.Model empty or ModelDefaulted; likewise effort). needModel

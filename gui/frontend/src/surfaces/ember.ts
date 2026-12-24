@@ -13,11 +13,10 @@ function shown(sel: Selection): boolean {
 }
 
 /**
- * Board: Ember's task board (docs/notes/ember-3-gui.md), in the panel of Ember's chat
- * only, and only while Ember is on (hidden everywhere else, so no other panel lists it).
- * One tab per panel, no params. Opened by B in the panel, the chat header's Board button,
- * a task link in Ember's text (scrolled to the task) and the pinned row's menu
- * (stores/emberPanel.ts).
+ * Board: Ember's task board, in the panel of Ember's chat only, and only while Ember is
+ * on (hidden everywhere else, so no other panel lists it). One tab per panel, no params.
+ * Opened by B in the panel, the chat header's Board button, a task link in Ember's text
+ * (scrolled to the task) and the pinned row's menu (stores/emberPanel.ts).
  */
 export const emberSurface: SurfaceSpec = {
   kind: EMBER_KIND,

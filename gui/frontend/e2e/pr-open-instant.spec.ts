@@ -3,10 +3,10 @@ import { mockUrl, resetMock } from "./fixtures";
 import { openPrsTab } from "./shell-pages";
 
 /**
- * Opening a pull request with nothing cached (docs/notes/pr-open-instant.md): what only a real
- * pointer shows, the dwell over the Pull Requests page's rows under a moving or scrolling list.
- * The seeded view, the caps and the abort: src/components/pr/PullRequestSurface.seed.test.tsx
- * and src/stores/prPrefetch.test.ts.
+ * Opening a pull request with nothing cached: what only a real pointer shows, the dwell over
+ * the Pull Requests page's rows under a moving or scrolling list. The seeded view, the caps and
+ * the abort: src/components/pr/PullRequestSurface.seed.test.tsx and
+ * src/stores/prPrefetch.test.ts.
  */
 
 test.beforeEach(async () => {

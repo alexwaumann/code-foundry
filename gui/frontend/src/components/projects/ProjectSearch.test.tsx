@@ -5,11 +5,10 @@ import type { IncludeSuggestionsView } from "@/api/filesystem";
 import { listSetting } from "@/lib/settingList";
 
 /**
- * A project page's Search section (docs/notes/file-search-2-includes-gui.md): the effective
- * include patterns, removing at both levels, the add field's two scopes, refusals in place,
- * and the suggestions. The project's list is the fake daemon's project.files.include (which
- * publishes the project as the daemon's event does); the setting's is the settings store,
- * whose save lands at once.
+ * A project page's Search section: the effective include patterns, removing at both levels,
+ * the add field's two scopes, refusals in place, and the suggestions. The project's list is
+ * the fake daemon's project.files.include (which publishes the project as the daemon's
+ * event does); the setting's is the settings store, whose save lands at once.
  */
 vi.mock("@/api/command", async (orig) => ({ ...(await orig<typeof import("@/api/command")>()), ...(await import("@/test/daemonFakes")).commandFakes }));
 const notify = vi.hoisted(() => vi.fn());

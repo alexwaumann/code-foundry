@@ -100,8 +100,7 @@ export function isPageFocused(): boolean {
  * Whether the user is looking at the page now: it is visible and its window is key. A
  * covered or minimized WKWebView reports hidden even while its app is active, and
  * another app being active takes the focus while the window may still show. The
- * daemon's presence uses the same rule over every GUI client
- * (docs/notes/alerts-foreground.md).
+ * daemon's presence uses the same rule over every GUI client.
  */
 export function isPageAttended(): boolean {
   return typeof document === "undefined" || (document.visibilityState === "visible" && document.hasFocus());

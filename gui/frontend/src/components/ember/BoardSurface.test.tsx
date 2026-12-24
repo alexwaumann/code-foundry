@@ -20,10 +20,9 @@ const { takeBoardReply, resetBoardReply } = await import("./boardReply");
 const { EMBER_THREAD } = await import("@/test/emberBoard");
 
 /**
- * The Board panel (docs/notes/ember-3-gui.md, ember-fixes-1-gui.md, ember-fixes-2-gui.md,
- * ember-fixes-2-timers.md, ember-fixes-3-board.md) over the mock's seeded board: its
- * sections and counts, the cards and their worker rows, a lead's team, the Scheduled list
- * and its ×, and the task a link asked for. lib/ember.test.ts has the rules.
+ * The Board panel over the mock's seeded board: its sections and counts, the cards and
+ * their worker rows, a lead's team, the Scheduled list and its ×, and the task a link
+ * asked for. lib/ember.test.ts has the rules.
  */
 
 let world: EmberWorld;

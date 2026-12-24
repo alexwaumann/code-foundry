@@ -17,10 +17,10 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// thread.list (docs/notes/agents-5-cli.md): the daemon filters, so an agent with hundreds
-// of archived threads reads the few it asks for. Its arguments are those of the read
-// thread.list, and --json is what that read gives. Text output is one compact line per
-// thread, and with --all the removed threads.
+// thread.list: the daemon filters, so an agent with hundreds of archived threads reads
+// the few it asks for. Its arguments are those of the read thread.list, and --json is
+// what that read gives. Text output is one compact line per thread, and with --all the
+// removed threads.
 
 // ThreadListStatuses are thread.list's status values (ThreadStatus).
 var ThreadListStatuses = []string{"busy", "idle", "attention", "error"}
@@ -268,7 +268,7 @@ func (rows threadRows) format(removed []*v1.RemovedThread, f *v1.ThreadFilter, n
 			marks = append(marks, "snoozed")
 		}
 		if !s.SavedAt.IsZero() && s.AutoSavedAfter > 0 {
-			marks = append(marks, "saved automatically") // auto-tidy (docs/notes/auto-tidy.md)
+			marks = append(marks, "saved automatically") // auto-tidy
 		} else if !s.SavedAt.IsZero() {
 			marks = append(marks, "saved")
 		}

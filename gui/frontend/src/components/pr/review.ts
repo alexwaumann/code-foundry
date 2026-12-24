@@ -4,8 +4,7 @@ import type { Tone } from "./model";
 /**
  * The header's Review button and its dialog (ReviewButton, ReviewDialog): what each verdict
  * says and requires, who may give it, and the viewer's own latest review. pr.review's
- * verdict arg names them; GitHub's events are APPROVE, REQUEST_CHANGES and COMMENT
- * (docs/notes/pr-review-submit-2-gui.md, docs/notes/pr-review-dialog.md).
+ * verdict arg names them; GitHub's events are APPROVE, REQUEST_CHANGES and COMMENT.
  */
 export type Verdict = "approve" | "request-changes" | "comment";
 

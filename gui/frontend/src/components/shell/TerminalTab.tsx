@@ -27,10 +27,10 @@ export function TerminalTabIcon({ tab, className }: { tab: TabEntry; className?:
 }
 
 /**
- * A restored terminal's one quiet line (docs/notes/shell-model.md, "Terminals"): the command its
- * shell ran before the snooze, and "Run again" (also Enter on the line). It never reruns by
- * itself; running it (onRun), or × (onDismiss), drops the line: a terminal tab's `ran` param, a
- * quick terminal's `ran` (QuickTerminal.tsx).
+ * A restored terminal's one quiet line: the command its shell ran before the snooze, and "Run
+ * again" (also Enter on the line). It never reruns by itself; running it (onRun), or ×
+ * (onDismiss), drops the line: a terminal tab's `ran` param, a quick terminal's `ran`
+ * (QuickTerminal.tsx).
  */
 export function RanLine({ ran, onRun, onDismiss }: { ran: string; onRun: () => Promise<void>; onDismiss: () => void }) {
   const [busy, setBusy] = useState(false);

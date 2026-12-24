@@ -20,7 +20,6 @@ beforeEach(() => {
 
 afterEach(cleanup);
 
-// docs/notes/transcript-deleted.md
 describe("TranscriptDeleted", () => {
   it("shows nothing for a thread that can continue", () => {
     put({});

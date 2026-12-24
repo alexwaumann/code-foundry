@@ -22,7 +22,7 @@ import (
 // instead of posting twice. A review is of one commit by one person, so after a push, or
 // as another viewer, the same words are another review.
 // GitHub decides who may review: the store does not check authorship or access, it
-// relays GitHub's refusal (docs/notes/pr-review-submit-1-daemon.md).
+// relays GitHub's refusal.
 
 // Query names of the review documents (queries/).
 const (

@@ -3,10 +3,9 @@ import { CF, openApp, resetMock, threadsOpenAsTabs } from "./fixtures";
 import { openThread } from "./shell";
 
 /**
- * The patch preview (docs/notes/file-previews-5-patch.md). Parsing, the rows, folding, the
- * notes and the header are vitest's (previews/patch.test.ts, PatchBody.test.tsx, FileTab.test.tsx);
- * this file keeps what needs the library's CodeView in a real browser: a long patch mounts
- * only the diffs in view.
+ * The patch preview. Parsing, the rows, folding, the notes and the header are vitest's
+ * (previews/patch.test.ts, PatchBody.test.tsx, FileTab.test.tsx); this file keeps what needs the
+ * library's CodeView in a real browser: a long patch mounts only the diffs in view.
  */
 
 const file = (page: Page) => page.getByTestId("file-tab");

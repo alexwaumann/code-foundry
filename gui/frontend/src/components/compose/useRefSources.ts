@@ -12,9 +12,9 @@ import type { EditorTrigger } from "./PromptEditor";
 import type { CompletionSource } from "./useCompletion";
 
 /**
- * The completion sources for thread and pull request tags (docs/notes/composer-thread-pr-tags.md):
- * `@` offers other threads beside the files, `#` the pull requests the GUI knows.
- * Hooks only; matching and rows are lib/tagCandidates.ts.
+ * The completion sources for thread and pull request tags: `@` offers other threads beside the
+ * files, `#` the pull requests the GUI knows. Hooks only; matching and rows are
+ * lib/tagCandidates.ts.
  */
 
 const SEP = "\u0001";

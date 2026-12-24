@@ -4,8 +4,8 @@ import { Toaster } from "./sonner";
 import { dismissNotice, notify } from "@/lib/notify";
 import { dismissUndo, showUndo } from "@/stores/putAwayUndo";
 
-// The put-away Undo toast on the app's real card (docs/notes/put-away-undo.md): the logic is
-// stores/putAwayUndo.test.ts's; here what sonner draws of it.
+// The put-away Undo toast on the app's real card: the logic is stores/putAwayUndo.test.ts's;
+// here what sonner draws of it.
 const p = { kind: "archive" as const, ids: ["s-1"], untilMs: null, names: ["Fix the login bug"], focused: "", places: {} };
 
 beforeEach(() => {

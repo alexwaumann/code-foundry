@@ -1,7 +1,6 @@
 /**
  * What a code block in a thread offers beyond Copy: the command line its "Run in
  * terminal" button types (terminal.new --run), for shell blocks in Claude's replies.
- * See docs/notes/code-block-actions.md.
  */
 
 /** Fence languages whose body is a script to run as is (lower case). */

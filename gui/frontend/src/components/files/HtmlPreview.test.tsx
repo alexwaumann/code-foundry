@@ -24,7 +24,7 @@ describe("HtmlPreview", () => {
     render(<HtmlPreview path="/Users/me/proj/docs/a.html" text="<p>1</p>" name="a.html" />);
     const frame = await screen.findByTestId("file-html-frame");
     expect(previewFile).toHaveBeenCalledWith("", "/Users/me/proj/docs/a.html", undefined, expect.any(AbortSignal));
-    // The frame's nonce in the query, the fragment left to the page (docs/notes/page-frame-states.md).
+    // The frame's nonce in the query, the fragment left to the page.
     expect(frame.getAttribute("src")).toMatch(/^http:\/\/127\.0\.0\.1:1\/preview\/g\/docs\/a\.html\?cf-nonce=[0-9a-f]{32}$/);
     // No owning thread (no thread's panel): an opaque origin, so it cannot reach another page's frame.
     expect(frame.getAttribute("sandbox")).toBe(HTML_PREVIEW_SANDBOX);
@@ -37,8 +37,8 @@ describe("HtmlPreview", () => {
   });
 
   // The frame loads again at once under the grant it has (no waiting, no flash), and the grant is
-  // read again, so the page comes back under what the daemon says of it now
-  // (docs/notes/page-access-live.md); the same answer reloads nothing more.
+  // read again, so the page comes back under what the daemon says of it now; the same answer
+  // reloads nothing more.
   it("remounts the frame when the text changes, and reads the grant again", async () => {
     previewFile.mockResolvedValue({ url: "http://127.0.0.1:1/preview/g/a.html", scope: "/Users/me/a.html", singleFile: true });
     const { rerender } = render(<HtmlPreview path="/Users/me/a.html" text="one" name="a.html" />);
@@ -75,7 +75,7 @@ describe("HtmlPreview", () => {
     // run yet (the grant resolved outside act). HtmlFrame's theme subscription posts once when
     // it starts; left pending, it would run inside fireEvent below and count as a fourth post.
     // React flushes a commit's effects before it starts another update, so rerendering settles
-    // the mount before the spy goes on (docs/notes/flaky-ci-tests.md).
+    // the mount before the spy goes on.
     rerender(<HtmlPreview path="/Users/me/x/a.html" text="x" name="a.html" />);
     expect(screen.getByTestId("file-html-frame")).toBe(frame);
     const win = frame.contentWindow;

@@ -5,15 +5,15 @@ import (
 	"time"
 )
 
-// Wakes about a thread being archived (docs/notes/ember-fixes-2-wakes.md, e12-2 of the
-// 2026-10-21 battle test). An archive closes the thread, and a busy thread's close is a
-// settle: its subscriber's settled subscription used to fire on it, so an orchestrator
-// that cancelled a worker (interrupt, archive) got a second turn about the worker it had
-// just archived ("is idle: at prompt (no report)"). So, before the close, the archive
-// deletes the thread's subscriptions and those to it (forgetLocked, which also drops the
-// held wakes about it and the wakes queued to it), and drops the thread wakes about it
-// still queued for other subscribers; a thread wake whose target was archived by the
-// time it is sent is dropped too (archivedTargets: one a batch window held already).
+// Wakes about a thread being archived. An archive closes the thread, and a busy thread's
+// close is a settle: its subscriber's settled subscription used to fire on it, so an
+// orchestrator that cancelled a worker (interrupt, archive) got a second turn about the
+// worker it had just archived ("is idle: at prompt (no report)"). So, before the close,
+// the archive deletes the thread's subscriptions and those to it (forgetLocked, which
+// also drops the held wakes about it and the wakes queued to it), and drops the thread
+// wakes about it still queued for other subscribers; a thread wake whose target was
+// archived by the time it is sent is dropped too (archivedTargets: one a batch window
+// held already).
 
 // unwatchForArchive marks thread id archiving for by (markArchivingLocked; "" for the
 // user) and unwatches it (unwatchForArchiveLocked), taking m.mu.

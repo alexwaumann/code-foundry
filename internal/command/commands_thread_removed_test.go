@@ -16,8 +16,8 @@ import (
 )
 
 // thread.get, thread.send, thread.wait and thread.read on a removed thread say so alike,
-// with its cost, and exit 1, by full id or suffix (E4 4.5, W4 finding 4); an id never
-// seen stays a not-found usage error.
+// with its cost, and exit 1, by full id or suffix; an id never seen stays a not-found
+// usage error.
 func TestRemovedThreadCommands(t *testing.T) {
 	b := bus.New()
 	fake := threadtest.New(b)

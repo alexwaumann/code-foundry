@@ -1,17 +1,16 @@
 /**
- * A thread's own background shells in the mock daemon (docs/notes/background-shells.md):
- * Bash calls with run_in_background and Monitor calls. Their result comes at once and
- * their item stays running until the shell ends; Thread.background_shells_running
- * counts the running ones (mock/world.ts threadMsg), so the strip above the composer
- * shows them.
+ * A thread's own background shells in the mock daemon: Bash calls with run_in_background
+ * and Monitor calls. Their result comes at once and their item stays running until the
+ * shell ends; Thread.background_shells_running counts the running ones (mock/world.ts
+ * threadMsg), so the strip above the composer shows them.
  *
  *   POST /__mock/thread?state=servers   shells only: a Bash run_in_background and a Monitor
  *        running beside two dev servers, the thread idle at its prompt (state=agents has one
  *        shell beside its agents)
  *
  * Thread.background_shells lists them with the ports each listens on (the thread info
- * card's server rows, docs/notes/thread-servers.md); thread.shell.stop ends one with a
- * note, as the daemon's stop does once Claude reports the shell killed.
+ * card's server rows); thread.shell.stop ends one with a note, as the daemon's stop
+ * does once Claude reports the shell killed.
  */
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import { ToolCallStatus, type ThreadItemSchema } from "../src/gen/codefoundry/v1/thread_pb";

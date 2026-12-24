@@ -1,13 +1,12 @@
 /**
- * Reads for the File and Diff tabs (docs/notes/file-viewer-3-tabs.md). The data lives in
- * the tab's component state, so only the visible tab holds it and unmounting frees it; no
- * cache beyond the tab. A tab mounts each time it becomes the active one (GroupBody keys
- * its body by tab), so switching back to it reads again. Besides that, a read runs again
- * on the refresh button, when the window becomes visible, when the daemon recomputes the
- * file's worktree (worktree_detail_updated, seen through the worktree detail resource),
- * and when the visible thread's Edit, MultiEdit, Write or NotebookEdit on the file
- * finishes; and whenever the file's stamp changes (useFileChanges).
- * Event-driven reads are debounced.
+ * Reads for the File and Diff tabs. The data lives in the tab's component state, so only
+ * the visible tab holds it and unmounting frees it; no cache beyond the tab. A tab mounts
+ * each time it becomes the active one (GroupBody keys its body by tab), so switching back
+ * to it reads again. Besides that, a read runs again on the refresh button, when the
+ * window becomes visible, when the daemon recomputes the file's worktree
+ * (worktree_detail_updated, seen through the worktree detail resource), and when the
+ * visible thread's Edit, MultiEdit, Write or NotebookEdit on the file finishes; and
+ * whenever the file's stamp changes (useFileChanges). Event-driven reads are debounced.
  */
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import { errorMessage, isAbort, onVisibilityChange } from "@/api/stream";

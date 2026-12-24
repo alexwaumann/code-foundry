@@ -10,7 +10,7 @@ import (
 	"github.com/fsnotify/fsevents"
 )
 
-// The store's one FSEvents stream (docs/notes/fsevents-watcher.md).
+// The store's one FSEvents stream.
 //
 // FSEvents is recursive and costs no file descriptor per directory, so one stream over
 // the managed worktree root, every project directory, and every worktree outside both

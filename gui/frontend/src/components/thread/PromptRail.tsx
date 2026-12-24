@@ -22,17 +22,15 @@ interface RailPrompt {
 }
 
 /**
- * The thread's prompt rail (docs/notes/thread-prompt-rail.md): one tick per prompt the
- * timeline shows as a bubble (its `user` rows, wakes left out; a message from another
- * thread drawn as a From row is one too, with a shorter tick), in the rows' 40px left
- * gutter, centred in the body above the composer. The tick of the turn in view (the last
- * prompt whose row top is at or above the viewport's middle, the last one at the list's
- * end) is full strength; hovering one
- * shows the prompt, a click scrolls its row to the top (focus stays where it was). Ticks
- * pack closer in a long thread (lib/promptRail railGap); when they cannot fit, or the thread
- * has fewer than two prompts, there is no rail. Only the rail re-renders as the list
- * scrolls: it reads the list's scroll in a frame callback and sets the tick in view when it
- * changes.
+ * The thread's prompt rail: one tick per prompt the timeline shows as a bubble (its `user`
+ * rows, wakes left out; a message from another thread drawn as a From row is one too, with a
+ * shorter tick), in the rows' 40px left gutter, centred in the body above the composer. The
+ * tick of the turn in view (the last prompt whose row top is at or above the viewport's
+ * middle, the last one at the list's end) is full strength; hovering one shows the prompt, a
+ * click scrolls its row to the top (focus stays where it was). Ticks pack closer in a long
+ * thread (lib/promptRail railGap); when they cannot fit, or the thread has fewer than two
+ * prompts, there is no rail. Only the rail re-renders as the list scrolls: it reads the
+ * list's scroll in a frame callback and sets the tick in view when it changes.
  */
 export const PromptRail = memo(function PromptRail({ threadId, list, rows, bottomInset }: { threadId: string; list: TimelineListApi; rows: readonly TimelineRow[]; bottomInset: number }) {
   const userRows = useMemo(() => rows.flatMap((r, index) => (r.type === "user" ? [{ id: r.id, index }] : [])), [rows]);

@@ -1,8 +1,8 @@
 /**
- * The file finder's rows (file.find, cmd+P; docs/notes/file-finder-2-gui.md). Pure: what
- * the query asks for, how a match's name and project name split into bold and plain runs
- * from the daemon's positions, and the empty query's two groups (Changed in this thread,
- * Recently opened). components/palette/FileFinder.tsx renders them.
+ * The file finder's rows (file.find, cmd+P). Pure: what the query asks for, how a
+ * match's name and project name split into bold and plain runs from the daemon's
+ * positions, and the empty query's two groups (Changed in this thread, Recently opened).
+ * components/palette/FileFinder.tsx renders them.
  */
 import type { FinderMatchView } from "@/api/filesystem";
 import type { FileChangeView } from "@/api/worktreeDetail";

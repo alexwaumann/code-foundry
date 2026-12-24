@@ -2,9 +2,8 @@ package layout
 
 import "fmt"
 
-// A pane the user collapsed (docs/notes/shell-model.md, "Collapsing a pane";
-// docs/notes/shell-25d-collapse.md). The window draws it folded to a rail, always; the choice is
-// the pane's (Node.Collapsed), stored with it, and goes where the pane goes. The rules kept here:
+// A pane the user collapsed. The window draws it folded to a rail, always; the choice is the
+// pane's (Node.Collapsed), stored with it, and goes where the pane goes. The rules kept here:
 //   - a space with panes keeps at least one open (keepOneOpen, run by every op's finish);
 //   - collapsing the focused pane hands the focus on as closing it would (refocus: the most
 //     recently focused open pane);

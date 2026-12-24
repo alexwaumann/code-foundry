@@ -1,10 +1,10 @@
 /**
- * How the row under a linked tab's strip gives way as its pane narrows
- * (docs/notes/tab-closes-with-thread.md): one rule for the whole row. First the thread's name is
- * cut with an ellipsis, down to NAME_MIN_PX (or its whole width when shorter); then "Closes with
- * thread" drops its words and keeps the switch; only then is the name cut further. The kind
- * ("Pull request of"), the status dot, "· in <space>", a terminal's Reset and the switch never
- * drop. The widths are measured (components/shell/LinkedRow.tsx), not guessed.
+ * How the row under a linked tab's strip gives way as its pane narrows: one rule for the whole
+ * row. First the thread's name is cut with an ellipsis, down to NAME_MIN_PX (or its whole width
+ * when shorter); then "Closes with thread" drops its words and keeps the switch; only then is
+ * the name cut further. The kind ("Pull request of"), the status dot, "· in <space>", a
+ * terminal's Reset and the switch never drop. The widths are measured
+ * (components/shell/LinkedRow.tsx), not guessed.
  */
 
 /** The width the thread's name keeps before "Closes with thread" drops its words. */

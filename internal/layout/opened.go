@@ -5,14 +5,13 @@ import (
 	"slices"
 )
 
-// Tabs a thread opens while it is not on screen (docs/notes/shell-model.md, "Linked surfaces").
-// The user is in another thread then, and a tab of this one appearing there has nothing to do
-// with what they are doing. So nothing in the window changes: the tab joins the thread's
-// remembered set, with no place (RememberedTab.Pane empty), and is listed in
-// ThreadState.Opened. Once the thread is on screen, the op that brought it there ends by
-// placing its Opened tabs by the rules (showOpened), as if each was opened just then. The
-// thread is not told: its tab is open as far as it knows, and tab.close, tab.rename, tab.move
-// and tab.focus take its id.
+// Tabs a thread opens while it is not on screen. The user is in another thread then, and a tab
+// of this one appearing there has nothing to do with what they are doing. So nothing in the
+// window changes: the tab joins the thread's remembered set, with no place (RememberedTab.Pane
+// empty), and is listed in ThreadState.Opened. Once the thread is on screen, the op that
+// brought it there ends by placing its Opened tabs by the rules (showOpened), as if each was
+// opened just then. The thread is not told: its tab is open as far as it knows, and tab.close,
+// tab.rename, tab.move and tab.focus take its id.
 
 // OpenedTab is one tab a thread opened while it was not on screen: a remembered tab to place, or
 // an open tab to bring to the front of its pane.

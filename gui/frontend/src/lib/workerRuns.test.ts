@@ -67,7 +67,7 @@ function shape(rows: readonly TimelineRow[]): string[] {
 
 /** The user starts the workers: u1 at 0, a reply, a turn end; W1..W3 made in that turn. */
 const start = [user("u1", 0), tool("t-new"), text("r0"), end("e0")];
-/** The user's steer, read by Claude at minute `min`: it splits the turn (docs/notes/steer-segments.md). */
+/** The user's steer, read by Claude at minute `min`: it splits the turn. */
 const steer = (id: string, min: number) => item(id, "user", { at: min * M, delivery: "read", readAt: min * M });
 /** The keys of the rows down to and including the card: what must not change while the card updates or the turn ends. */
 const upToCard = (rows: readonly TimelineRow[]) => rows.slice(0, rows.findIndex((r) => r.type === "workers") + 1).map((r) => r.key);
@@ -172,7 +172,7 @@ describe("workerRuns", () => {
 
     it("a run turn that runs shows its work without the note or header, under the turn's reply", () => {
       const live = rowsOf([...start, wake("k1", 9, "W1"), tool("t1"), text("r1")], { working: true });
-      // The run turn still runs, so the gutter above is not the latest (turn-gutter.md).
+      // The run turn still runs, so the gutter above is not the latest.
       expect(shape(workerRuns(live, ctx([worker("W1", 1, "finished")])))).toEqual(["user:u1", "header:u1", "card(live 0..9: W1 finished 1..9)", "final:r0", "gutter:u1", "tool:t1", "final:r1"]);
     });
 
@@ -392,7 +392,7 @@ describe("senderOf", () => {
       "w:t/a/fail/L;t/b/wait/L",
     ],
     ["an ask", { wake: { title: "", json: JSON.stringify({ kind: "ask", thread: "s-2", question: "?" }) } }, "w:t/s-2/ask/"],
-    // The user's answer to a question the lead passed up: the worker works on (docs/notes/pass-up-question.md).
+    // The user's answer to a question the lead passed up: the worker works on.
     ["the user's answer to a passed-up question", { wake: { title: "", json: JSON.stringify({ kind: "answer", thread: "s-2", question: "?", answers: { "?": "a" } }) } }, "w:t/s-2/ask/"],
     ["a passed-up question skipped", { wake: { title: "", json: JSON.stringify({ kind: "answer", thread: "s-2", question: "?", skipped: true }) } }, "w:t/s-2/ask/"],
     ["an action run", { wake: { title: "", json: JSON.stringify({ kind: "action-run", run: { id: "r", exit_code: 0 } }) } }, "w:x"],

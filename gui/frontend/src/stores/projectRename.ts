@@ -1,7 +1,6 @@
 /**
  * Which project's name is being edited in place, so any surface can start the editor: the project page's ⋯
  * Rename, and an index row's (it edits in place when the row shows the editor for renamingProjectId).
- * docs/notes/projects-table-3-rename.md.
  */
 import { create } from "zustand";
 import { runCommand } from "./commands";

@@ -9,7 +9,7 @@ import (
 	"strings"
 )
 
-// Projects without git (docs/notes/add-project-2-nogit.md).
+// Projects without git.
 //
 // Register accepts a directory outside any git repository as a project with Git
 // false. Its reconcile runs no git command: it checks that the directory exists and

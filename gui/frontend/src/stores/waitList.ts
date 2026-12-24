@@ -1,8 +1,8 @@
 /**
- * The waiting strip's data and its actions (docs/notes/waiting-strip.md). The list lives on
- * the thread store's log (`ThreadLog.wakes`, fed by the thread's Watch, open whenever the
- * thread is selected); an unchanged list keeps its identity, so only a change re-renders.
- * Every action is a registry command.
+ * The waiting strip's data and its actions. The list lives on the thread store's log
+ * (`ThreadLog.wakes`, fed by the thread's Watch, open whenever the thread is selected); an
+ * unchanged list keeps its identity, so only a change re-renders. Every action is a
+ * registry command.
  */
 import { useMemo } from "react";
 import { useShallow } from "zustand/react/shallow";
@@ -35,8 +35,7 @@ export function useWaitListCurrent(threadId: string): boolean {
  * nobody knows what is current. Before this Watch's snapshot (a return to a thread whose log
  * was kept) it shows what the log had when the thread was left, with nothing to press
  * (useWaitListCurrent): the snapshot is a moment away and mostly says the same, and a strip
- * that arrived with it would push the conversation up on every switch
- * (docs/notes/thread-switch-place.md).
+ * that arrived with it would push the conversation up on every switch.
  */
 export function useWaitListShown(threadId: string): boolean {
   return useThreadStore((s) => {

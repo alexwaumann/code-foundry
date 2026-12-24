@@ -139,12 +139,12 @@ type PluginServiceClient interface {
 	ListSecrets(context.Context, *connect.Request[v1.ListPluginSecretsRequest]) (*connect.Response[v1.ListPluginSecretsResponse], error)
 	// DeleteSecret removes one of a plugin's secrets from the Keychain.
 	DeleteSecret(context.Context, *connect.Request[v1.DeletePluginSecretRequest]) (*connect.Response[v1.DeletePluginSecretResponse], error)
-	// WatchSurface holds one surface instance open (docs/notes/plugins-2-surfaces.md): the
-	// first watcher opens it in the plugin (surface/open), the last one leaving hides it
-	// and, after a grace, closes it. It sends the instance's state first, then its current
-	// view (a cached one paints at once), then every new view (coalesced to at most one
-	// per 100 ms), toasts, and heartbeats while quiet. A surface that is not
-	// available in the context fails with FailedPrecondition.
+	// WatchSurface holds one surface instance open: the first watcher opens it in the
+	// plugin (surface/open), the last one leaving hides it and, after a grace, closes it.
+	// It sends the instance's state first, then its current view (a cached one paints at
+	// once), then every new view (coalesced to at most one per 100 ms), toasts, and
+	// heartbeats while quiet. A surface that is not available in the context fails with
+	// FailedPrecondition.
 	WatchSurface(context.Context, *connect.Request[v1.WatchSurfaceRequest]) (*connect.ServerStreamForClient[v1.SurfaceUpdate], error)
 	// Call an operation published by the current executable page.
 	RequestPageBackend(context.Context, *connect.Request[v1.RequestPageBackendRequest]) (*connect.Response[v1.RequestPageBackendResponse], error)
@@ -176,12 +176,12 @@ type PluginServiceClient interface {
 	// Act forwards one of the page's actions to the plugin as surface/act and returns once
 	// the plugin has answered; its error is the plugin's message (the GUI toasts it).
 	Act(context.Context, *connect.Request[v1.SurfaceActRequest]) (*connect.Response[v1.SurfaceActResponse], error)
-	// ShotSurface is a PNG of a surface instance as the app draws it (plugin surface --shot;
-	// docs/notes/plugin-surface-shot-daemon.md). The daemon hands the request to the app's
-	// host, which holds UiService.WatchShots, and waits up to 15 s for its PublishShot; it
-	// never writes a file and never starts the app. FailedPrecondition when no app is open
-	// or the app could not draw it, DeadlineExceeded when it did not answer in time,
-	// Unavailable when it closed first, InvalidArgument for a size out of bounds.
+	// ShotSurface is a PNG of a surface instance as the app draws it (plugin surface
+	// --shot). The daemon hands the request to the app's host, which holds
+	// UiService.WatchShots, and waits up to 15 s for its PublishShot; it never writes a file
+	// and never starts the app. FailedPrecondition when no app is open or the app could not
+	// draw it, DeadlineExceeded when it did not answer in time, Unavailable when it closed
+	// first, InvalidArgument for a size out of bounds.
 	ShotSurface(context.Context, *connect.Request[v1.ShotSurfaceRequest]) (*connect.Response[v1.ShotSurfaceResponse], error)
 	// Environment returns what plugins contribute to new Claude threads
 	// (session/setEnvironment): one plugin's, or every one with a contribution when name is
@@ -190,7 +190,6 @@ type PluginServiceClient interface {
 	// Browse lists the plugins of every registry in the plugins.registries setting, merged
 	// by name (the first registry listing a name wins), each with what is installed of it,
 	// and every registry's state. Indexes come from the cache (1 h) unless refresh.
-	// docs/notes/plugins-7-registry.md.
 	Browse(context.Context, *connect.Request[v1.BrowsePluginsRequest]) (*connect.Response[v1.BrowsePluginsResponse], error)
 	// Install installs a plugin from a registry, a GitHub release or a folder (see
 	// InstallPluginRequest.ref): it downloads this platform's tarball, checks its SHA-256,
@@ -610,12 +609,12 @@ type PluginServiceHandler interface {
 	ListSecrets(context.Context, *connect.Request[v1.ListPluginSecretsRequest]) (*connect.Response[v1.ListPluginSecretsResponse], error)
 	// DeleteSecret removes one of a plugin's secrets from the Keychain.
 	DeleteSecret(context.Context, *connect.Request[v1.DeletePluginSecretRequest]) (*connect.Response[v1.DeletePluginSecretResponse], error)
-	// WatchSurface holds one surface instance open (docs/notes/plugins-2-surfaces.md): the
-	// first watcher opens it in the plugin (surface/open), the last one leaving hides it
-	// and, after a grace, closes it. It sends the instance's state first, then its current
-	// view (a cached one paints at once), then every new view (coalesced to at most one
-	// per 100 ms), toasts, and heartbeats while quiet. A surface that is not
-	// available in the context fails with FailedPrecondition.
+	// WatchSurface holds one surface instance open: the first watcher opens it in the
+	// plugin (surface/open), the last one leaving hides it and, after a grace, closes it.
+	// It sends the instance's state first, then its current view (a cached one paints at
+	// once), then every new view (coalesced to at most one per 100 ms), toasts, and
+	// heartbeats while quiet. A surface that is not available in the context fails with
+	// FailedPrecondition.
 	WatchSurface(context.Context, *connect.Request[v1.WatchSurfaceRequest], *connect.ServerStream[v1.SurfaceUpdate]) error
 	// Call an operation published by the current executable page.
 	RequestPageBackend(context.Context, *connect.Request[v1.RequestPageBackendRequest]) (*connect.Response[v1.RequestPageBackendResponse], error)
@@ -647,12 +646,12 @@ type PluginServiceHandler interface {
 	// Act forwards one of the page's actions to the plugin as surface/act and returns once
 	// the plugin has answered; its error is the plugin's message (the GUI toasts it).
 	Act(context.Context, *connect.Request[v1.SurfaceActRequest]) (*connect.Response[v1.SurfaceActResponse], error)
-	// ShotSurface is a PNG of a surface instance as the app draws it (plugin surface --shot;
-	// docs/notes/plugin-surface-shot-daemon.md). The daemon hands the request to the app's
-	// host, which holds UiService.WatchShots, and waits up to 15 s for its PublishShot; it
-	// never writes a file and never starts the app. FailedPrecondition when no app is open
-	// or the app could not draw it, DeadlineExceeded when it did not answer in time,
-	// Unavailable when it closed first, InvalidArgument for a size out of bounds.
+	// ShotSurface is a PNG of a surface instance as the app draws it (plugin surface
+	// --shot). The daemon hands the request to the app's host, which holds
+	// UiService.WatchShots, and waits up to 15 s for its PublishShot; it never writes a file
+	// and never starts the app. FailedPrecondition when no app is open or the app could not
+	// draw it, DeadlineExceeded when it did not answer in time, Unavailable when it closed
+	// first, InvalidArgument for a size out of bounds.
 	ShotSurface(context.Context, *connect.Request[v1.ShotSurfaceRequest]) (*connect.Response[v1.ShotSurfaceResponse], error)
 	// Environment returns what plugins contribute to new Claude threads
 	// (session/setEnvironment): one plugin's, or every one with a contribution when name is
@@ -661,7 +660,6 @@ type PluginServiceHandler interface {
 	// Browse lists the plugins of every registry in the plugins.registries setting, merged
 	// by name (the first registry listing a name wins), each with what is installed of it,
 	// and every registry's state. Indexes come from the cache (1 h) unless refresh.
-	// docs/notes/plugins-7-registry.md.
 	Browse(context.Context, *connect.Request[v1.BrowsePluginsRequest]) (*connect.Response[v1.BrowsePluginsResponse], error)
 	// Install installs a plugin from a registry, a GitHub release or a folder (see
 	// InstallPluginRequest.ref): it downloads this platform's tarball, checks its SHA-256,

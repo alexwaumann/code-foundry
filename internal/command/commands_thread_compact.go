@@ -13,7 +13,7 @@ import (
 )
 
 // threadCompact is thread.compact: /compact for a thread at its prompt, from the
-// composer's chip and the thread info card's row (docs/notes/compact-button.md).
+// composer's chip and the thread info card's row.
 func threadCompact(b ThreadBackend, idArg ArgSpec) Command {
 	return Command{
 		Name:        "thread.compact",

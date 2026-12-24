@@ -5,11 +5,11 @@ import { archiveThread, removeThread } from "@/stores/threadActions";
 import { useThreadsStore } from "@/stores/threads";
 
 /**
- * A thread whose transcript Claude Code deleted (Thread.transcript_missing;
- * docs/notes/transcript-deleted.md) cannot continue: Claude Code removes transcripts after
- * its cleanupPeriodDays setting, and the daemon refuses a message, a fork and the queries
- * that would start Claude. The header says so with an amber chip, and the composer's card
- * says why with only Archive and Remove under it (ThreadComposer disables everything else).
+ * A thread whose transcript Claude Code deleted (Thread.transcript_missing) cannot
+ * continue: Claude Code removes transcripts after its cleanupPeriodDays setting, and the
+ * daemon refuses a message, a fork and the queries that would start Claude. The header says
+ * so with an amber chip, and the composer's card says why with only Archive and Remove
+ * under it (ThreadComposer disables everything else).
  */
 function useTranscriptMissing(threadId: string): boolean {
   return useThreadsStore((s) => s.byId[threadId]?.transcriptMissing === true);

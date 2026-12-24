@@ -1,8 +1,8 @@
 /**
- * The thread info card's server rows (lib/servers, docs/notes/server-rollup.md): narrow
- * selectors over the thread list and the action runs, and what a row's click and its two
- * buttons do. Everything a row runs is a registry command (view.open.url, thread.shell.stop,
- * terminal.kill, action.stop, terminal.open).
+ * The thread info card's server rows (lib/servers): narrow selectors over the thread list
+ * and the action runs, and what a row's click and its two buttons do. Everything a row runs
+ * is a registry command (view.open.url, thread.shell.stop, terminal.kill, action.stop,
+ * terminal.open).
  */
 import { useMemo } from "react";
 import { useShallow } from "zustand/react/shallow";
@@ -60,7 +60,7 @@ export function openServer(s: ServerSource): void {
 /**
  * Stops what serves the row: a shell through its owner, a run through its action stop. True
  * when the stop went through; the row leaves once the shell or run ends. That says nothing
- * of the port: a child that left the process group outlives the stop (docs/notes/action-run-ports.md).
+ * of the port: a child that left the process group outlives the stop.
  */
 export function stopServer(s: ServerSource): Promise<boolean> {
   if (s.taskId) return stopShell(s.ownerId, s.taskId);

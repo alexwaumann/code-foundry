@@ -16,10 +16,9 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// ember.* (docs/notes/ember-2-store.md): Ember, the resident agent. Its task board, its
-// memory and its epochs, for Ember itself (it runs the CLI from its thread) and for the
-// user's CLI; the GUI reads the board through EmberService. Palette-hidden
-// (keys/bindings.ts): CLI first.
+// ember.*: Ember, the resident agent. Its task board, its memory and its epochs, for
+// Ember itself (it runs the CLI from its thread) and for the user's CLI; the GUI reads
+// the board through EmberService. Palette-hidden (keys/bindings.ts): CLI first.
 
 // EmberBackend is the Ember store (*ember.Store) as the ember.* commands use it.
 type EmberBackend interface {

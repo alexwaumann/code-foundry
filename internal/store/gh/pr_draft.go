@@ -11,11 +11,11 @@ import (
 	"time"
 )
 
-// The pull request panel's direct state changes (docs/notes/pr-daemon-actions.md):
-// ready for review / convert to draft (SetPullRequestDraft) and GitHub's auto-merge
-// (SetPullRequestAutoMerge). One GraphQL mutation each, on the node id from the cached
-// detail, paced on the store's worker and never retried. They run under the pull
-// request's merge lock, so a merge and an auto-merge change never interleave.
+// The pull request panel's direct state changes: ready for review / convert to draft
+// (SetPullRequestDraft) and GitHub's auto-merge (SetPullRequestAutoMerge). One GraphQL
+// mutation each, on the node id from the cached detail, paced on the store's worker
+// and never retried. They run under the pull request's merge lock, so a merge and an
+// auto-merge change never interleave.
 //
 // Each refuses up front what the detail shows cannot work (not open, already in the
 // requested state, auto-merge or the method disallowed), but only after a fresh look:

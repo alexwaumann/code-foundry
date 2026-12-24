@@ -177,7 +177,7 @@ func (s *sweeper) prune() {
 }
 
 func (s *sweeper) docURL() string {
-	return "https://github.com/" + s.cfg.Repo + "/blob/main/docs/notes/local-sweep.md"
+	return "https://github.com/" + s.cfg.Repo + "/blob/main/docs/sweep.md"
 }
 
 func (s *sweeper) post(ctx context.Context, sha, state, desc, url string) {

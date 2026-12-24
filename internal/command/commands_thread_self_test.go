@@ -12,9 +12,9 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// A thread putting itself away mid-turn (docs/notes/self-put-away.md): asked nothing, told
-// an archive waits, and the daemon told who asks. A snooze never waits nor asks: it cuts
-// nothing off (docs/notes/snooze-without-teardown.md). Every other caller is as before.
+// A thread putting itself away mid-turn: asked nothing, told an archive waits, and the
+// daemon told who asks. A snooze never waits nor asks: it cuts nothing off. Every other
+// caller is as before.
 func TestThreadPutsItselfAway(t *testing.T) {
 	connected := v1.ThreadState_THREAD_STATE_CONNECTED
 	busy := &v1.Thread{Name: "drv", State: connected, Status: v1.ThreadStatus_THREAD_STATUS_BUSY, StatusReason: "working"}

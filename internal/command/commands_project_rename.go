@@ -8,9 +8,9 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 )
 
-// renameCommand is project.rename: set a project's display name
-// (docs/notes/projects-table-3-rename.md). The project arg resolves before the rename
-// (an id, the one project with a name, a path), so the old name works as the ref.
+// renameCommand is project.rename: set a project's display name. The project arg
+// resolves before the rename (an id, the one project with a name, a path), so the old
+// name works as the ref.
 func renameCommand(r *Registry, b ProjectBackend, projectArg ArgSpec) Command {
 	projectArg.Positional = true
 	return Command{

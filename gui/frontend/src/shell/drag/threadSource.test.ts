@@ -6,9 +6,9 @@ import type { DragSource, DropTarget } from "./targets";
 import { openThreadTab, rowDragSource, threadDropsInGrid } from "./threadSource";
 
 /**
- * A sidebar row's drag in every section (docs/notes/preview-tabs-2-row-drag.md). Two spaces; the
- * window is in sp-a, and the default space (where a thread without a record lives) is sp-b, so an
- * archived thread's fallback space is not the current one.
+ * A sidebar row's drag in every section. Two spaces; the window is in sp-a, and the default space
+ * (where a thread without a record lives) is sp-b, so an archived thread's fallback space is not
+ * the current one.
  *   s-act    active, lives in sp-a, not open
  *   s-snz    snoozed, lives in sp-a, not open
  *   s-arch   archived, no record, not open

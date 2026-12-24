@@ -108,11 +108,11 @@ function SearchEmpty({ query, searching, dialog }: { query: string; searching: b
 }
 
 /**
- * The Find mode (search.open; docs/notes/search-4-find-dialog.md): live results as the
- * user types (ThreadService.Search), thread names then messages grouped by thread, on the
- * left; the selected row's message on the right. Arrow keys move through names and hits,
- * Enter opens the selected one: a hit in its thread with the thread's find bar on the same
- * match. Enter before the typed query's answer waits for it, then opens its first row.
+ * The Find mode (search.open): live results as the user types (ThreadService.Search),
+ * thread names then messages grouped by thread, on the left; the selected row's message on
+ * the right. Arrow keys move through names and hits, Enter opens the selected one: a hit
+ * in its thread with the thread's find bar on the same match. Enter before the typed
+ * query's answer waits for it, then opens its first row.
  */
 export function FindSearch({ query: raw, header, search, loaders, dialog }: SearchModeProps) {
   const query = raw.trim();

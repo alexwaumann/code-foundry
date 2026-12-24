@@ -2,11 +2,10 @@ import { expect, test, type Page } from "@playwright/test";
 import { mockPost, openApp, resetMock, row } from "./fixtures";
 
 /**
- * A thread's linked pull requests (docs/notes/linked-prs.md) from Claude's pr-link records,
- * linked here through POST /__mock/link-pr: the sidebar row's tag and the row hover card.
- * The Linked PRs surface is gone (docs/notes/thread-header-crumb.md): the card's pull
- * request rows list them, and the tag's click opens them as PR tabs in the thread's panel
- * (docs/notes/sidebar-pr-tag-plus.md).
+ * A thread's linked pull requests from Claude's pr-link records, linked here through POST
+ * /__mock/link-pr: the sidebar row's tag and the row hover card. The Linked PRs surface is
+ * gone: the card's pull request rows list them, and the tag's click opens them as PR tabs
+ * in the thread's panel.
  */
 
 const CF = "alexwaumann/code-foundry";

@@ -195,8 +195,7 @@ export type ActionRun = Message<"codefoundry.v1.ActionRun"> & {
   /**
    * The TCP ports the run's processes listen on, ascending, while it runs; empty once it
    * has ended. The daemon's probe is periodic, so a port shows up to 10 s late, and a
-   * process that left the run's process tree entirely (a daemon) is not counted. See
-   * docs/notes/action-run-ports.md.
+   * process that left the run's process tree entirely (a daemon) is not counted.
    *
    * @generated from field: repeated uint32 ports = 17;
    */
@@ -1036,8 +1035,7 @@ export const ActionPickSourceSchema: GenEnum<ActionPickSource> = /*@__PURE__*/
  * checkout) and CODE_FOUNDRY_WORKTREE (where it runs) in its environment, and runs
  * `$SHELL -lc <command>` in the worktree. Runs live in memory only (the newest 50 per
  * project); each is also recorded when it starts (ActionRunRecord: action, thread,
- * runner, start), which outlives a restart. See docs/notes/actions-1-daemon.md and
- * docs/notes/thread-info-facts.md.
+ * runner, start), which outlives a restart.
  *
  * @generated from service codefoundry.v1.ActionService
  */

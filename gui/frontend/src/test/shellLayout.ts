@@ -1,7 +1,7 @@
 /**
- * Layouts for the window shell's component tests (docs/notes/shell-11-pane-grid.md): view-model
- * builders and `seedLayout`, which feeds a snapshot to the layout slice as the event source would.
- * Store-free at import (the slice is imported when seeding), so a vi.mock factory may import it.
+ * Layouts for the window shell's component tests: view-model builders and `seedLayout`, which
+ * feeds a snapshot to the layout slice as the event source would. Store-free at import (the slice
+ * is imported when seeding), so a vi.mock factory may import it.
  */
 import type { LayoutNodeView, LayoutSpaceView, LayoutTabView, LayoutView } from "@/api/layout";
 

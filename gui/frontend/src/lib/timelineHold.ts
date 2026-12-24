@@ -1,10 +1,10 @@
 /**
- * Holding a timeline row's top in place while it resizes (docs/notes/page-library-fixes-b.md).
- * The timeline follows its bottom, so a page card that shrinks under the pointer (a filtered
- * list) slid down with it. While the pointer or focus is in the card's frame, the card's top
- * stays put instead: the scroll moves by however far the top went, and when the rows are now
- * too short for that (the card was at the bottom and shrank) a spacer under them makes up the
- * difference. Rows growing below take the spacer's place again (spacerAfterGrowth).
+ * Holding a timeline row's top in place while it resizes. The timeline follows its bottom, so
+ * a page card that shrinks under the pointer (a filtered list) slid down with it. While the
+ * pointer or focus is in the card's frame, the card's top stays put instead: the scroll moves
+ * by however far the top went, and when the rows are now too short for that (the card was at
+ * the bottom and shrank) a spacer under them makes up the difference. Rows growing below take
+ * the spacer's place again (spacerAfterGrowth).
  */
 
 /** The list's scroll box, its rows' own height (no spacer) apart: what heldScroll reads. */

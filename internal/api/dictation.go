@@ -44,7 +44,7 @@ const dictationSessionBuffer = 256
 const audioLostStop = 2 * time.Second
 
 // Dictation implements codefoundryv1connect.DictationServiceHandler over the dictation
-// store (docs/notes/dictation-2-daemon.md).
+// store.
 type Dictation struct {
 	store DictationStore
 	bus   *bus.Bus

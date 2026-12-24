@@ -16,7 +16,7 @@ import (
 // before the page has loaded, and while a resize outruns it. The daemon owns the theme
 // settings, but the window opens before the daemon is reached, so the host keeps the last
 // colours the frontend reported in a file of its own (paths.WindowBackground) and opens
-// in them (docs/notes/theme-engine-3-settings.md).
+// in them.
 
 // WindowBackground is what the frontend reports on every theme or scheme change
 // (lib/theme.ts): the sheet of the dark and the light theme, the scheme setting, and the

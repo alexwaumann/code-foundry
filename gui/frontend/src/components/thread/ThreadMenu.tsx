@@ -10,14 +10,13 @@ import { markTabMenuMoved, tabMenuKit, type MenuKit } from "./menuKit";
 import { ThreadMenuItems } from "./ThreadMenuItems";
 
 /**
- * The thread's one menu (docs/notes/shell-model.md, "The thread's header"), as the header's
- * "…" and a right click on the thread's tab both show it: for a preview tab, Keep open
- * (tab.keep), then Open ▸ (its surfaces, shell/linked.ts), Move to space ▸, Plugins ▸ (the plugin
- * commands offered for this thread, PluginsSubmenu; absent when there are none), the thread's own
- * items (the sidebar row's, ThreadMenuItems: rename, pin, snooze, archive, …, fork, remove), with
- * Close (thread.close: its tab leaves the space) after Archive. `preview`: the id of the thread's
- * tab when it is a preview. `onPick` runs an Open ▸ item or Close. `afterClose`: what follows
- * Close (the tab's menu: Close others).
+ * The thread's one menu, as the header's "…" and a right click on the thread's tab both show it:
+ * for a preview tab, Keep open (tab.keep), then Open ▸ (its surfaces, shell/linked.ts), Move to
+ * space ▸, Plugins ▸ (the plugin commands offered for this thread, PluginsSubmenu; absent when
+ * there are none), the thread's own items (the sidebar row's, ThreadMenuItems: rename, pin,
+ * snooze, archive, …, fork, remove), with Close (thread.close: its tab leaves the space) after
+ * Archive. `preview`: the id of the thread's tab when it is a preview. `onPick` runs an Open ▸
+ * item or Close. `afterClose`: what follows Close (the tab's menu: Close others).
  */
 export function ThreadMenuBody({ threadId, spaceId, preview, kit, onPick, afterClose }: { threadId: string; spaceId: string; preview: string; kit: MenuKit; onPick: (a: LinkedAction) => void; afterClose?: ReactNode }) {
   return (

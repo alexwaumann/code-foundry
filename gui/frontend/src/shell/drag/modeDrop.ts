@@ -1,8 +1,7 @@
 /**
  * What dropping a thread does under Threads open as Panes or Single, in words: the drop
  * preview's label and the screen reader's phrase say whether it replaces a pane's thread or
- * opens beside it (docs/notes/threads-open-as-2-gui.md; the rules are the daemon's,
- * docs/notes/threads-open-as-1-rules.md "Entry points").
+ * opens beside it (the rules are the daemon's).
  */
 import { threadLikeSource, type DragScene, type DragSource, type DropTarget } from "./targets";
 

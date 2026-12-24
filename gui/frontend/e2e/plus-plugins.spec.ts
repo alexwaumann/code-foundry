@@ -2,10 +2,10 @@ import { expect, test, type Page } from "@playwright/test";
 import { appPath, mockUrl, resetMock, threadsOpenAsTabs } from "./fixtures";
 
 /**
- * Plugin surfaces in a pane's "+" menu (docs/notes/plus-menu-plugins.md), against the mock's
- * layout: a pick runs the surface's show command with --pane and the mock daemon's layout opens
- * its tab in that pane, which the window then shows. Which surfaces are listed, where, and which
- * verb each pick runs are vitest's (components/shell/plusPlugins.test.tsx).
+ * Plugin surfaces in a pane's "+" menu, against the mock's layout: a pick runs the surface's
+ * show command with --pane and the mock daemon's layout opens its tab in that pane, which the
+ * window then shows. Which surfaces are listed, where, and which verb each pick runs are
+ * vitest's (components/shell/plusPlugins.test.tsx).
  */
 
 type Node = { t: "pane"; id: string; tabs: Record<string, unknown>[]; active: string } | { t: "split"; id: string; dir: "row" | "col"; kids: Node[]; sizes: number[] };

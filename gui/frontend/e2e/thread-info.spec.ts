@@ -3,10 +3,9 @@ import { expectTooltip, infoCardOff, invocations, mockPost, openApp, openTooltip
 import { activeOfKind, paneWith } from "./shell-surfaces";
 
 /**
- * The thread info card (docs/notes/thread-info-card.md) over the mock's
- * POST /__mock/thread-info scenarios (World.addThreadInfo): one project (s-ti-1), a nine
- * project workspace (s-ti-ws), the same thread working, a child thread and a thread in a
- * folder without git.
+ * The thread info card over the mock's POST /__mock/thread-info scenarios
+ * (World.addThreadInfo): one project (s-ti-1), a nine project workspace (s-ti-ws), the
+ * same thread working, a child thread and a thread in a folder without git.
  */
 
 const card = (page: Page) => page.getByTestId("thread-info-card");
@@ -165,9 +164,9 @@ test("split rows: a click runs the row, the ellipsis opens its menu under the ro
   const chev = await box(c.getByTestId("ti-project-chevron"));
   expect([more.width, more.height]).toEqual([chev.width, chev.height]);
 
-  // The split hover (docs/notes/thread-info-split-hover.md): the row's ::before is the left
-  // block, the ellipsis's ::after the right one (the last 24px, the row's full height, the
-  // click target); a 2px seam between them. The row itself has no tint.
+  // The split hover: the row's ::before is the left block, the ellipsis's ::after the right
+  // one (the last 24px, the row's full height, the click target); a 2px seam between them.
+  // The row itself has no tint.
   const openInMore = c.getByTestId("ti-open-in-more");
   const blocks = await splitBlocks(page);
   expect(new Set([blocks.none, blocks.full, blocks.half]).size).toBe(3);
@@ -328,9 +327,9 @@ test("the action menu: the gear's blocks, the item hovers as two blocks, arrows 
   // A gear in every item, Add action without one, its label: ThreadInfoCard.test.tsx ("the action menu").
   await expect(gear("Test")).toBeVisible();
 
-  // The docs/notes/thread-info-action-menu-gear.md geometry: the gear's ::after is the
-  // item's last 32px at its full height, the item's ::before ends 34px short (the seam);
-  // the 16px glyph sits on the item's right padding line, centred in its block.
+  // The action menu's gear: the gear's ::after is the item's last 32px at its full
+  // height, the item's ::before ends 34px short (the seam); the 16px glyph sits on the
+  // item's right padding line, centred in its block.
   const testItem = item("Test");
   // After the menu's open animation (it scales the content).
   await menu.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
@@ -547,7 +546,7 @@ test("the card lays over the conversation: the list and composer keep clear, the
   const timeline = page.getByTestId("thread-timeline");
   const body = await box(page.getByTestId("thread-pane-body"));
   const c = await box(card(page));
-  // The card is the scroller's sibling, not inside it, and its aside is exactly its box (docs/notes/thread-info-own-scroll.md).
+  // The card is the scroller's sibling, not inside it, and its aside is exactly its box.
   await expect(timeline.getByTestId("thread-info")).toHaveCount(0);
   // Both boxes in one look: the card still grows as its rows load.
   const [aside, inner] = await page.evaluate(() => ["thread-info", "thread-info-card"].map((id) => JSON.stringify(document.querySelector(`[data-testid="${id}"]`)?.getBoundingClientRect())));

@@ -2,10 +2,10 @@ import { expect, test, type Page } from "@playwright/test";
 import { mockPost, mockUrl, openApp, resetMock, row, threadPrompt, writes } from "./fixtures";
 import { attachStreams, inXterm, openQuick, quickHost, terminalTabs } from "./shell-terminals";
 
-// The terminal's find (docs/notes/terminal-find.md) in the real xterm, on a terminal tab and on
-// the quick terminal: chords through the keymap, the keyboard moving, and what is painted. The
-// bar's states, which command a chord runs, the rebinds and the count's rules are vitest
-// (src/keys/bindings.test.ts, src/components/terminal/TerminalFindBar.test.tsx, src/terminal/find.test.ts).
+// The terminal's find in the real xterm, on a terminal tab and on the quick terminal: chords through the
+// keymap, the keyboard moving, and what is painted. The bar's states, which command a chord runs, the
+// rebinds and the count's rules are vitest (src/keys/bindings.test.ts,
+// src/components/terminal/TerminalFindBar.test.tsx, src/terminal/find.test.ts).
 
 /** The terminal tab shown (its pane mounts only its active tab). */
 const host = (page: Page) => page.getByTestId("shell-terminal-host");
@@ -34,8 +34,8 @@ async function printed(page: Page, id: string, text: string, last: string): Prom
 async function shell(page: Page): Promise<string> {
   await openApp(page);
   await row(page, "s:s-3").click();
-  // cmd+t reads the focused tab's thread, not the sidebar's selection (shell-25c-keys-drafts.md):
-  // its tab first, or the chord opens a free home terminal.
+  // cmd+t reads the focused tab's thread, not the sidebar's selection: its tab first, or the
+  // chord opens a free home terminal.
   await expect(page.locator('[data-testid="thread-pane"][data-thread-id="s-3"]')).toBeVisible();
   await page.keyboard.press("Meta+t");
   await expect(host(page)).toHaveAttribute("data-attach-phase", "live");
@@ -224,8 +224,8 @@ test("closing the tab takes its find with it", async ({ page }) => {
   await expect(host(page)).toHaveAttribute("data-attach-phase", "live");
   await page.keyboard.press("Meta+f");
   await page.keyboard.type("zebra");
-  // Back in the terminal with the bar open (a text field yields no cmd+w: shell-20-cutover.md, Keys),
-  // cmd+w closes its tab, which ends the terminal.
+  // Back in the terminal with the bar open (a text field yields no cmd+w), cmd+w closes its tab,
+  // which ends the terminal.
   await host(page).locator(".xterm-screen").click();
   await expect.poll(() => inXterm(page)).toBe(true);
   await page.keyboard.press("Meta+w");

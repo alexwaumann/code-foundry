@@ -1,10 +1,10 @@
--- Workspaces v2, the threads part (docs/notes/workspaces-v2-1-threads.md): a thread has a
--- project set, a JSON array of project ids sorted by id (the thread store reads and writes
--- it whole with the row, like labels; it normalizes the order and adds project_id on load).
--- Every thread's set is its own project_id. A thread of a v1 workspace (a branch set) gets
--- the workspace's members as its set and runs in worktree mode on the workspace's branch:
--- its members' derived checkouts are the member worktrees, which stay on disk where they
--- are. workspace_id stays, as a reference.
+-- Workspaces v2, the threads part: a thread has a project set, a JSON array of project ids
+-- sorted by id (the thread store reads and writes it whole with the row, like labels; it
+-- normalizes the order and adds project_id on load). Every thread's set is its own
+-- project_id. A thread of a v1 workspace (a branch set) gets the workspace's members as its
+-- set and runs in worktree mode on the workspace's branch: its members' derived checkouts
+-- are the member worktrees, which stay on disk where they are. workspace_id stays, as a
+-- reference.
 ALTER TABLE threads ADD COLUMN project_ids TEXT NOT NULL DEFAULT '[]';
 
 UPDATE threads SET project_ids = json_array(project_id) WHERE project_id != '';

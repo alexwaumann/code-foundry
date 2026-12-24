@@ -1,8 +1,7 @@
 /**
- * Composer drafts in the window shell (docs/notes/shell-model.md, "The composer > Drafts";
- * docs/notes/shell-2b-drafts.md, shell-16-sidebar.md). The layout knows a draft by its id, label
- * and params; its text lives in the compose store like every composer's (stores/compose.ts), under
- * its own key (lib/compose DRAFT_KEY + id), so two drafts on one project never share it.
+ * Composer drafts in the window shell. The layout knows a draft by its id, label and params; its
+ * text lives in the compose store like every composer's (stores/compose.ts), under its own key
+ * (lib/compose DRAFT_KEY + id), so two drafts on one project never share it.
  *
  * - The first text the user types, or the first file attached, in a space's empty composer starts
  *   a draft: the text and attachments are copied to a new id's key and `composer.draft.start --tab
@@ -35,26 +34,25 @@
  * kept with it, by citation id, and go back to the draft whose text names them: without its body
  * a quote's chip is a dead "Quote" and is left out of the message.
  *
- * So are a kept text's picks (docs/notes/draft-picks-restart.md): its model, effort, permission,
- * Work in, Branch from, project set, workspace and primary, in a record beside the text (same kind,
- * same id; DraftRecord, an object so the next thing a draft keeps is a field of it). Only the
- * picks the user made: one left at its default (null; the default permission) is not stored and
- * comes back null, so it keeps following the settings. A thread's composer has none (its model,
- * effort and permission are the thread's own, set on the thread), so nothing is kept for it.
+ * So are a kept text's picks: its model, effort, permission, Work in, Branch from, project set, workspace and
+ * primary, in a record beside the text (same kind, same id; DraftRecord, an object so the next thing a draft
+ * keeps is a field of it). Only the picks the user made: one left at its default (null; the default
+ * permission) is not stored and comes back null, so it keeps following the settings. A thread's composer has
+ * none (its model, effort and permission are the thread's own, set on the thread), so nothing is kept for it.
  * Picks without text or an attachment are no draft and are not kept, as before. A pick put back that no longer
  * exists goes back to its default once its list is in, never before (settleRestored, with the
  * rules Edit uses, lib/setupDraft keptPlace, keptModel and keptBranches); one the user changed
  * meanwhile is left alone.
  *
- * So are a kept composer's attachments (docs/notes/draft-attachments-restart.md), every one of
- * them, a chip in the text or not: each is staged on the daemon as it is attached (stores/compose
- * stageSoon), and the record beside the text lists the staged ones (id, path, name, type, size,
- * kind, pages; never the bytes). An attachment-only draft is kept too: its text is "" and its
- * record has them. At start they are back from the record alone, so the chips name them and the
- * draft sends at once; the bytes are read back from the daemon once a composer shows the draft
- * (stores/compose loadDraftAttachments), and one the daemon no longer has leaves the draft with
- * the notice. A restart from inside the app saves the drafts after the attachments still being
- * staged (saveComposerDrafts, stores/beforeRestart), and so does the page going away.
+ * So are a kept composer's attachments, every one of them, a chip in the text or not: each is
+ * staged on the daemon as it is attached (stores/compose stageSoon), and the record beside the
+ * text lists the staged ones (id, path, name, type, size, kind, pages; never the bytes). An
+ * attachment-only draft is kept too: its text is "" and its record has them. At start they are
+ * back from the record alone, so the chips name them and the draft sends at once; the bytes are
+ * read back from the daemon once a composer shows the draft (stores/compose
+ * loadDraftAttachments), and one the daemon no longer has leaves the draft with the notice. A
+ * restart from inside the app saves the drafts after the attachments still being staged
+ * (saveComposerDrafts, stores/beforeRestart), and so does the page going away.
  */
 import { create } from "zustand";
 import { CITE_SCHEME, validRegion, type Citation } from "@/lib/citation";
@@ -308,8 +306,8 @@ function followSpace(now: string): void {
 /**
  * The unsent drafts of threads archived while the list was watched, by thread id, their
  * attachments' object URLs alive: the put-away toast's Undo puts one back (restoreArchivedDraft).
- * Memory only, and only the last PARK_MAX; nothing else brings one back (archiving drops the text,
- * docs/notes/put-away-undo.md).
+ * Memory only, and only the last PARK_MAX; nothing else brings one back (archiving drops the
+ * text).
  */
 const parked = new Map<string, Draft>();
 /** How many archived threads' drafts are parked at most; the oldest goes first. */

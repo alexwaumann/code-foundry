@@ -1,8 +1,7 @@
 /**
- * Dropping a sidebar row's thread on the pane grid (docs/notes/shell-16-sidebar.md): one
- * `thread.open` with the place, so the drop cannot stop halfway (docs/notes/shell-review-fixes-daemon.md).
- * The middle of a pane opens it in that pane, a place in a strip at that index, a pane's edge in
- * a new pane there (`--split`, `--edge`), and the grid's outer edge in a new pane on that edge
+ * Dropping a sidebar row's thread on the pane grid: one `thread.open` with the place, so the drop cannot
+ * stop halfway. The middle of a pane opens it in that pane, a place in a strip at that index, a pane's
+ * edge in a new pane there (`--split`, `--edge`), and the grid's outer edge in a new pane on that edge
  * (`--outer`). A thread whose tab is open in the space drags as that tab (ShellDnd), so this only
  * ever opens one.
  */

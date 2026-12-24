@@ -19,11 +19,11 @@ const COMMANDS: FindBarCommands = { find: "thread.find", next: "thread.find.next
 const NO_MATCHES: readonly FindMatch[] = [];
 
 /**
- * The in-thread find bar (thread.find, docs/notes/search-2-thread-find.md): at the top of
- * the thread body's right column, where the thread info card starts (the card moves down
- * under it), or in the same spot over the conversation when the card is closed. A sibling
- * of the timeline's scroller, as the card is (docs/notes/thread-info-own-scroll.md). What is in
- * it is FindBarView's; Escape closes and clears, and gives the keyboard to the prompt.
+ * The in-thread find bar (thread.find): at the top of the thread body's right column, where the
+ * thread info card starts (the card moves down under it), or in the same spot over the
+ * conversation when the card is closed. A sibling of the timeline's scroller, as the card is.
+ * What is in it is FindBarView's; Escape closes and clears, and gives the keyboard to the
+ * prompt.
  */
 export function FindBar({ threadId, narrow = false }: { threadId: string; narrow?: boolean }) {
   const open = useThreadFindOpen(threadId);

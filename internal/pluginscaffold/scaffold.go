@@ -94,8 +94,8 @@ func Title(name string) string {
 // GoCommands are the commands that make the module and fetch the SDK at pin. The fetch
 // tries the Go proxy, then GitHub itself: for a commit nobody has asked the proxy for yet
 // (a build minutes old) the proxy answers for the repository's root module alone, and go
-// get fails with "does not contain package …/pluginsdk" until the proxy has the nested one
-// (docs/notes/plugin-author-spike.md).
+// get fails with "does not contain package …/pluginsdk" until the proxy has the nested
+// one.
 func GoCommands(module, pin string) []string {
 	get := "go get " + SDKModule + "@" + pin
 	return []string{"go mod init " + module, get + " || GOPROXY=direct " + get, "go mod tidy"}

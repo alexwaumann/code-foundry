@@ -1,9 +1,9 @@
 /**
- * What a page's document says it loaded (internal/preview/frame.js, docs/notes/
- * page-frame-states.md): its answer to the frame's `cf:ping`, `{ type: "cf:here", seq, files,
- * theme }`, and `{ type: "cf:files", files, theme }` when it fetches more after its load.
- * `files` are the paths it loaded from its own origin (itself first), `theme` whether it uses
- * the app's theme (`/cf/v1/theme.css` or the bridge). Pure.
+ * What a page's document says it loaded (internal/preview/frame.js): its answer to the
+ * frame's `cf:ping`, `{ type: "cf:here", seq, files, theme }`, and `{ type: "cf:files",
+ * files, theme }` when it fetches more after its load. `files` are the paths it loaded from
+ * its own origin (itself first), `theme` whether it uses the app's theme (`/cf/v1/theme.css`
+ * or the bridge). Pure.
  */
 
 /** The most paths a report is taken with (frame.js sends at most 64). */

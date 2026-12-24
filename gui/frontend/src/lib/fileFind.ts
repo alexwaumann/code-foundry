@@ -1,8 +1,8 @@
 /**
- * The find in a File tab (docs/notes/file-find-in-file.md), as pure functions: where a query
- * occurs in a file's text, line by line, and which match a step or an edit lands on. Smart
- * case and plain substrings, as the thread's find (lib/threadFind). A query has no line
- * break (it is typed in a one-line field), so a match never crosses lines.
+ * The find in a File tab, as pure functions: where a query occurs in a file's text, line by
+ * line, and which match a step or an edit lands on. Smart case and plain substrings, as the
+ * thread's find (lib/threadFind). A query has no line break (it is typed in a one-line
+ * field), so a match never crosses lines.
  */
 import { matchOffsets } from "./threadFind";
 

@@ -9,11 +9,10 @@ package main
 #include <stdlib.h>
 #include <string.h>
 
-// The paste and what it needs (docs/notes/dictate-anywhere.md). Go calls the pasteboard
-// functions from one thread, never the main thread, as reading the pasteboard can wait on
-// its owner rendering promised data. cfFrontmost is the opposite: NSWorkspace only updates
-// frontmostApplication on the main run loop, so it runs there. Contents never leave these
-// functions.
+// The paste and what it needs. Go calls the pasteboard functions from one thread, never
+// the main thread, as reading the pasteboard can wait on its owner rendering promised
+// data. cfFrontmost is the opposite: NSWorkspace only updates frontmostApplication on the
+// main run loop, so it runs there. Contents never leave these functions.
 
 // cfPasteMark: see althold_darwin.go.
 #define CF_PASTE_MARK 0x43465056

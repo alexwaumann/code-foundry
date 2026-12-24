@@ -1,8 +1,8 @@
--- Notifications (internal/store/notification, docs/notes/notifications-1-store.md): what
--- plugins and the notification.post command put in the bell. One row per source and key:
--- a re-post of the key updates the row, and a dismissed row is kept so a re-post with the
--- same content stays dismissed. Rows that are no longer active (dismissed, withdrawn,
--- resolved) are pruned 30 days after their last change. Times are unix ms, 0 for none.
+-- Notifications (internal/store/notification): what plugins and the notification.post
+-- command put in the bell. One row per source and key: a re-post of the key updates the
+-- row, and a dismissed row is kept so a re-post with the same content stays dismissed.
+-- Rows that are no longer active (dismissed, withdrawn, resolved) are pruned 30 days
+-- after their last change. Times are unix ms, 0 for none.
 CREATE TABLE notifications (
     id             TEXT PRIMARY KEY,            -- "n-" + 12 hex digits
     source         TEXT NOT NULL,               -- a plugin's name, or "command"

@@ -1,5 +1,5 @@
 {
-  "doc": "A split whose result would not fit the pane area is refused: in a 1000px wide area a third pane needs 480 + 12 + 480 + 12 + 480 = 1464px (docs/notes/shell-25f-sizes.md).",
+  "doc": "A split whose result would not fit the pane area is refused: in a 1000px wide area a third pane needs 480 + 12 + 480 + 12 + 480 = 1464px.",
   "state": {
     "v": 1,
     "spaces": [

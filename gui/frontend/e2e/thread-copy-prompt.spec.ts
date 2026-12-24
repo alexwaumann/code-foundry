@@ -1,9 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 import { infoCardOff, mockPost, openApp, resetMock, row } from "./fixtures";
 
-// A user message's Copy (docs/notes/copy-prompt.md), only what needs a browser: the CSS that
-// shows it while the bubble or its line is hovered or it has the keyboard, and that showing
-// it moves nothing. What it copies, where it sits and which messages get it: vitest
+// A user message's Copy, only what needs a browser: the CSS that shows it while the bubble or
+// its line is hovered or it has the keyboard, and that showing it moves nothing. What it
+// copies, where it sits and which messages get it: vitest
 // (src/components/thread/UserBubbleCopy.test.tsx). Over the mock's s-r1 "Fix stale PR badge".
 
 test.beforeEach(async () => {

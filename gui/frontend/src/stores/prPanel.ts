@@ -93,8 +93,8 @@ export function updatePrTab(key: string, f: (s: PrTabState) => PrTabState): void
 
 /**
  * The inner tab a pull request tab shows: Activity when it was left there, else Overview. A
- * tab left on the Code tab (gone: the diff is a tab of its own, docs/notes/pr-diff-button-menu.md)
- * or on anything unknown shows Overview.
+ * tab left on the Code tab (gone: the diff is a tab of its own) or on anything unknown shows
+ * Overview.
  */
 export function innerTabOf(s: PrTabState | undefined): PrInnerTab {
   return s?.inner === "activity" ? "activity" : "overview";

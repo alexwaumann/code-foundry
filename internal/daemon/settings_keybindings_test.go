@@ -15,11 +15,10 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/settings"
 )
 
-// A settings file written for the classic window (docs/notes/shell-20-cutover.md) keeps
-// working with the shell's keymap: an override that names a command that is gone (the side and
-// bottom panel verbs, docs/notes/shell-22-retire-verbs.md), or whose chord is now another
-// command's default, is reported as an issue and dropped, the command it collides with keeps
-// its chord, and the rest of the file applies. Nothing is fatal.
+// A settings file written for the classic window keeps working with the shell's keymap: an
+// override that names a command that is gone (the side and bottom panel verbs), or whose chord
+// is now another command's default, is reported as an issue and dropped, the command it
+// collides with keeps its chord, and the rest of the file applies. Nothing is fatal.
 func TestStaleKeybindingOverrides(t *testing.T) {
 	reg := command.NewRegistry()
 	if err := all.Register(reg, all.Deps{Emitter: &commandtest.Emitter{}}); err != nil {
@@ -103,7 +102,7 @@ func TestStaleKeybindingOverrides(t *testing.T) {
 	}
 }
 
-// The chords that became defaults with docs/notes/put-away-chords.md were the user's to bind
+// The archive, snooze and Needs you chords became defaults later, and were the user's to bind
 // before (cmd+shift+n and cmd+shift+s free, cmd+shift+a reserved and refused): an override
 // that already names one keeps it, and the new default's command goes without that chord (its
 // value reads "none"), with no issue: nothing in the file is ignored. Nothing ends up on two

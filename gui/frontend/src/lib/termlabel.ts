@@ -20,17 +20,17 @@ export const ACTION_RUN_LABEL = "action.run";
 export const KIND_SHELL = "shell";
 export const KIND_ACTION = "action";
 /**
- * A plugin's own terminal (terminal/create; docs/notes/plugins-6-thread-terminal.md):
- * kind=plugin, plugin=<name>, title=<the plugin's title>. It belongs to no thread or
- * worktree; it has a tab only once the plugin or the user opens one (terminal.open).
+ * A plugin's own terminal (terminal/create): kind=plugin, plugin=<name>, title=<the
+ * plugin's title>. It belongs to no thread or worktree; it has a tab only once the
+ * plugin or the user opens one (terminal.open).
  */
 export const KIND_PLUGIN = "plugin";
 export const PLUGIN_LABEL = "plugin";
 export const TITLE_LABEL = "title";
 /**
- * A skill's setup script (skill.setup; docs/notes/skills-2-lifecycle.md): kind=setup, the
- * owner labels of a shell, skill=<name> and title="Setup <name>" (its tab's title). Like
- * an action run it stays in the panel after it exits.
+ * A skill's setup script (skill.setup): kind=setup, the owner labels of a shell,
+ * skill=<name> and title="Setup <name>" (its tab's title). Like an action run it stays in
+ * the panel after it exits.
  */
 export const KIND_SETUP = "setup";
 export const SKILL_LABEL = "skill";

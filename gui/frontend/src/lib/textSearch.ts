@@ -1,8 +1,8 @@
 /**
- * The finder's Text mode, the pure parts (file.find.text; docs/notes/file-search-5-text-mode.md):
- * when a query is sent, the list's rows from the streamed files, moving the selection, the
- * footer's status, the query's smart case and matching again in a file's lines for the
- * preview's paint, and what the File tab's find bar can take over on Enter.
+ * The finder's Text mode, the pure parts (file.find.text): when a query is sent, the list's rows
+ * from the streamed files, moving the selection, the footer's status, the query's smart case and
+ * matching again in a file's lines for the preview's paint, and what the File tab's find bar can
+ * take over on Enter.
  */
 import type { TextFileView, TextLineView, TextQueryView, TextSummaryView } from "@/api/textSearch";
 import type { TextRange } from "@/api/threadSearch";

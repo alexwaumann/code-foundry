@@ -1,6 +1,6 @@
 /**
- * EmberService (docs/notes/ember-2-store.md): Ember's status and task board as view
- * models. The board is read-only here: Ember changes it through the `ember.*` commands.
+ * EmberService: Ember's status and task board as view models. The board is read-only
+ * here: Ember changes it through the `ember.*` commands.
  */
 import { EmberService, EmberTaskState, type EmberBoard, type EmberStatus, type EmberTask, type EmberTaskDescendant, type EmberTaskThread, type EmberTimer } from "@/gen/codefoundry/v1/ember_pb";
 import { toFollowUps, type EmberFollowUpProposalView, type EmberFollowUpView } from "./emberFollowUps";
@@ -91,7 +91,7 @@ export interface EmberStatusView {
   counts: EmberCountsView;
 }
 
-/** One of Ember's pending timers (a timer wake subscription of its thread; docs/notes/ember-fixes-2-timers.md). */
+/** One of Ember's pending timers (a timer wake subscription of its thread). */
 export interface EmberTimerView {
   /** The subscription id: thread.unsubscribe takes it. */
   id: string;

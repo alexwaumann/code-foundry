@@ -2,9 +2,8 @@ import type { ThreadView } from "@/api/threads";
 
 /**
  * The one badge a thread row shows. It never tells whether Claude's process runs (the
- * daemon starts it on a message and stops it at cache expiry,
- * docs/notes/hide-connection-state.md); the process state only decides where the status
- * alone would mislead:
+ * daemon starts it on a message and stops it at cache expiry); the process state only
+ * decides where the status alone would mislead:
  * - "attention" (it waits on the user, see isAttention) and "error" (it ended mid-turn or
  *   did not start) always show, so a thread counted as waiting is never shown working;
  * - otherwise starting is "busy" (a message to a stopped thread makes the daemon say busy
@@ -62,7 +61,7 @@ export function isWorkingThread(t: Pick<ThreadView, "state" | "status">): boolea
  * - "trust": "trust: <dialog text>" (folder trust dialog)
  * - "notification": "notification: <text>" (OSC 9/99/777) or "bell"
  * - "snoozeEnded": "snooze ended" (the daemon woke a snoozed thread; it waits on the user
- *   like a prompt, docs/notes/snooze-threads-1-daemon.md)
+ *   like a prompt)
  * - "other": everything else, including every busy / idle / unknown status and the
  *   untested "blocked: …", "continue: …", "menu: …" dialogs
  * Only "attention" and "error" statuses are classified; the rest are "other".
@@ -136,10 +135,10 @@ export function statusNote(s: Pick<ThreadView, "statusReason">): string {
 export type AttentionTier = "prompt" | "done" | "";
 
 /**
- * Whether the thread is blocked until the user acts (docs/notes/shell-model.md, "Needs you"): a
- * permission prompt, a question from the model, a plan to approve, or a folder trust dialog. A
- * notification or bell, an API error at the prompt, a woken snooze and any other attention reason
- * call for the user without blocking: they are not actionable asks.
+ * Whether the thread is blocked until the user acts: a permission prompt, a question from the
+ * model, a plan to approve, or a folder trust dialog. A notification or bell, an API error at the
+ * prompt, a woken snooze and any other attention reason call for the user without blocking: they
+ * are not actionable asks.
  */
 export function isActionableAsk(s: Pick<ThreadView, "status" | "statusReason">): boolean {
   const kind = statusKind(s);
@@ -197,15 +196,15 @@ export function isWaiting(s: Pick<ThreadView, "status" | "statusReason"> | undef
 }
 
 export function threadGroup(s: Pick<ThreadView, "state" | "status" | "statusReason"> & Partial<Pick<ThreadView, "transcriptMissing">>): ThreadGroup {
-  // Its transcript is gone, so it cannot continue: an error whatever status it kept
-  // (docs/notes/transcript-deleted.md).
+  // Its transcript is gone, so it cannot continue: an error whatever status it
+  // kept.
   if (s.transcriptMissing) return "error";
   const tier = attentionTier(s);
   if (tier === "prompt") return tier;
   if (s.status === "error") return "error";
   if (tier === "done") return tier;
   // Waiting on its child threads (lib/waiting): the daemon will wake it, so it is working
-  // as far as the list goes (docs/notes/sidebar-waiting-under-working.md).
+  // as far as the list goes.
   if (isWaiting(s)) return "working";
   return threadBadge(s) === "busy" ? "working" : "idle";
 }

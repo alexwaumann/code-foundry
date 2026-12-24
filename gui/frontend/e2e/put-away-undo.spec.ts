@@ -3,13 +3,13 @@ import { invocations, resetMock, threadsOpenAsTabs } from "./fixtures";
 import { focusedPane, layoutState, openShellApp, paneNode, paneOf, rowNode, seedLayout, tabOfKind, threadTab } from "./shell";
 
 /**
- * The Undo toast after a put-away, and the pane a put-away keeps (docs/notes/put-away-undo.md).
- * What the toast says, which commands Undo runs, the fixed id, the keys' precedence and the hover
- * pause are unit-tested (src/stores/putAwayUndo.test.ts, src/components/ui/undoToast.test.tsx); the
- * pane rule in Go (internal/layout keep_pane cases, internal/daemon TestLayoutGlue*) and the mock's
- * copy in mock/layout.test.ts. This keeps what only the browser shows: the toast's corner and
- * margins with the sidebar open and as a rail, cmd+z from a focused composer reaching the toast
- * through the keymap, and a pane whose only tab was put away showing New thread.
+ * The Undo toast after a put-away, and the pane a put-away keeps. What the toast says, which
+ * commands Undo runs, the fixed id, the keys' precedence and the hover pause are unit-tested
+ * (src/stores/putAwayUndo.test.ts, src/components/ui/undoToast.test.tsx); the pane rule in Go
+ * (internal/layout keep_pane cases, internal/daemon TestLayoutGlue*) and the mock's copy in
+ * mock/layout.test.ts. This keeps what only the browser shows: the toast's corner and margins with
+ * the sidebar open and as a rail, cmd+z from a focused composer reaching the toast through the
+ * keymap, and a pane whose only tab was put away showing New thread.
  */
 
 const MARGIN = 20;

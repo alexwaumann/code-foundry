@@ -162,8 +162,7 @@ describe("folding", () => {
 
 // The owner's layout at the window's minimum width (MIN_GRID_W: 940 less the sidebar at its minimum
 // and two gaps): a thread, a column of a draft over a thread, a pane with a thread, A's diff, Pull
-// Requests and Projects; one thread under the row. docs/notes/shell-25a-test-feedback.md; the
-// minimums since docs/notes/shell-25f-sizes.md.
+// Requests and Projects; one thread under the row.
 const MIN_GRID_W = 940 - 240 - 24;
 const owner = (active: string) =>
   col(

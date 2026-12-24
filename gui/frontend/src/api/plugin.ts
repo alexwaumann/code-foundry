@@ -1,8 +1,7 @@
 /**
- * Plugins (docs/notes/plugins-1-core.md … plugins-5-gui.md) mapped to view models: the
- * plugin list (PluginService.List, the EventService plugin source), a surface's updates
- * (PluginService.WatchSurface), acts, logs and the session environment. The only file that
- * uses the generated plugin types.
+ * Plugins mapped to view models: the plugin list (PluginService.List, the EventService
+ * plugin source), a surface's updates (PluginService.WatchSurface), acts, logs and the
+ * session environment. The only file that uses the generated plugin types.
  */
 import type { PluginDetails } from "@/pagelib/operations";
 import type { PageResult } from "@/pagelib/result";
@@ -128,7 +127,7 @@ export interface PluginView {
   updateRegistry: string;
   /** A newer version its source lists that needs a newer Code Foundry: no update (updateAvailable stays false). */
   heldUpdate: HostNeedView | null;
-  /** Its wake sources (manifest wakes): name and title. A snooze can wait on one (docs/notes/snooze-until-event.md). */
+  /** Its wake sources (manifest wakes): name and title. A snooze can wait on one. */
   wakes: { name: string; title: string }[];
   /** The skills it teaches every thread while enabled, by name: each one's switch. */
   skills: PluginSkillView[];
@@ -216,7 +215,7 @@ export type PluginEventView =
   | { kind: "removed"; name: string }
   /** Availability may have changed: re-list commands. */
   | { kind: "availability"; epoch: number }
-  /** A step of an install or update (docs/notes/plugins-7-registry.md). */
+  /** A step of an install or update. */
   | { kind: "install-progress"; progress: InstallProgressView }
   /** The registries' merged index changed: Browse again. */
   | { kind: "registry"; epoch: number };
@@ -519,7 +518,7 @@ export async function actOnSurface(req: ActRequestView, conn: DaemonConnection =
 }
 
 // ---------------------------------------------------------------------------------------
-// Registries (docs/notes/plugins-7-registry.md): Browse, install progress
+// Registries: Browse, install progress
 
 /** Where an installed package came from. */
 export interface PluginInstallView {

@@ -3,11 +3,11 @@ import { CF, openApp, resetMock } from "./fixtures";
 import { openThread } from "./shell";
 
 /**
- * Where a long file (the library's virtualizer) opens (docs/notes/file-tab-large-file-scroll.md).
- * Each test is a fresh page, so the JSON grammar is not loaded yet: the file's first render waits
- * for the highlighter, the case that opened it at its end. docs/huge.json is the mock's 1.1 MB
- * fixture over the 1 MiB read cap, so it shows as source under the "Showing the first 1 MiB"
- * notice. Every check polls until the rows are drawn: nothing is timed.
+ * Where a long file (the library's virtualizer) opens. Each test is a fresh page, so the JSON
+ * grammar is not loaded yet: the file's first render waits for the highlighter, the case that
+ * opened it at its end. docs/huge.json is the mock's 1.1 MB fixture over the 1 MiB read cap, so
+ * it shows as source under the "Showing the first 1 MiB" notice. Every check polls until the rows
+ * are drawn: nothing is timed.
  */
 
 const file = (page: Page) => page.getByTestId("file-tab");

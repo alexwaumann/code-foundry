@@ -268,8 +268,8 @@ func TestSubscriptionTransitions(t *testing.T) {
 		{"error: a crash", CondError, busy, []step{finished, busy, crashed}, 1},
 		{"disconnected", CondDisconnected, atPrompt, []step{busy, finished, offIdle, busy, offIdle}, 2},
 		// Each new pending request wakes a settled or attention subscriber, though the
-		// thread never leaves needs attention (wake-detail.md); nothing else that keeps
-		// the condition does.
+		// thread never leaves needs attention; nothing else that keeps the condition
+		// does.
 		{"settled: a permission chain", CondSettled, busy, []step{askEdit, askBash, finished}, 2},
 		{"attention: a permission chain", CondAttention, busy, []step{askEdit, askBash, askWhich, busy}, 3},
 		{"settled: the same reason, another request", CondSettled, busy, []step{askEdit1, askEdit1, askEdit2, finished}, 2},

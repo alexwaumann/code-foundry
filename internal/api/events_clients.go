@@ -14,9 +14,8 @@ import (
 // Clients is the registry of GUI clients holding an EventService.Watch stream, with
 // whether each one's window is visible and focused. It is the one writer of the
 // daemon's presence (internal/presence): its Kind paces the GitHub poll and its
-// Attended decides whether an open thread view counts as the user seeing the thread
-// (docs/notes/gh-poll-tiers.md, docs/notes/alerts-foreground.md). Nothing about it is
-// stored. CLI and unspecified clients are not counted.
+// Attended decides whether an open thread view counts as the user seeing the thread.
+// Nothing about it is stored. CLI and unspecified clients are not counted.
 type Clients struct {
 	mu      sync.Mutex
 	byID    map[string]*guiClient

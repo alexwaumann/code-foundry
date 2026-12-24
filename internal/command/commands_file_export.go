@@ -15,8 +15,8 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 )
 
-// file.export saves a file a page made (an Export button's CSV) into its thread's checkout
-// (docs/notes/page-save.md). A page's frame has no download, so this is where its files go.
+// file.export saves a file a page made (an Export button's CSV) into its thread's checkout.
+// A page's frame has no download, so this is where its files go.
 
 // MaxExportBytes is the most file.export writes: the bridge's cap on a call (lib/bridge.ts
 // BRIDGE_LIMITS.messageChars), so a page never makes a file the CLI could not.

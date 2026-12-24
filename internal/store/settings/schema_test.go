@@ -163,7 +163,7 @@ var testCmds = []CommandInfo{
 }
 
 // yieldCmds adds a command whose default yields (CommandInfo.KeybindingsYield): a default given
-// to a chord users could bind before (docs/notes/put-away-chords.md).
+// to a chord users could bind before.
 var yieldCmds = append(slices.Clone(testCmds), CommandInfo{Name: "thread.needs.next", Title: "Next Thread Needing You", Category: "View", Keybindings: []string{"cmd+shift+n"}, KeybindingsYield: true})
 
 // sharedCmds share a default, as the find commands share cmd+f: the window picks by where the user is.
@@ -471,7 +471,7 @@ func TestBranchPrefix(t *testing.T) {
 }
 
 // The settings a page, a plugin or a thread may not change. A new one that names a program,
-// a command or where code comes from belongs here (docs/notes/settings-user-only.md).
+// a command or where code comes from belongs here.
 func TestUserOnlyFields(t *testing.T) {
 	want := []string{KeyClaudePath, KeyGhPath, KeyEditorCommand, KeyPluginRegistries, "plugins.pull_requests_view", "plugins.pull_request_view", "plugins.file_view", "plugins.diff_view", "plugins.pull_request_diff_view", KeyBackgroundTabs, KeyPausedBackground, KeyUpdateChannel, KeyEmberAutonomy, KeyEmberInterruptions}
 	var got []string
@@ -521,7 +521,7 @@ func TestIncludeIgnoredField(t *testing.T) {
 	}
 }
 
-// threads.snooze_events: the Until event menu's events (docs/notes/snooze-until-event.md).
+// threads.snooze_events: the Until event menu's events.
 func TestSnoozeEventsField(t *testing.T) {
 	f := field(t, KeySnoozeEvents)
 	if f.Page != PageGeneral || f.Section != "until-event" || f.Default != `["checks-done","review","merged"]` || f.Type != List {

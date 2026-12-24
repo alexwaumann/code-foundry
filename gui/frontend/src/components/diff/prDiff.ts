@@ -1,7 +1,7 @@
 /**
  * A pull request's diff from GitHub (components/pr/diffModel.ts parsePrDiff) as the Diff tab's
  * file list reads a checkout's comparison: rows and counts, so the list, its keys and its steps
- * are the same code (docs/notes/pr-diff-tab.md). Pure.
+ * are the same code. Pure.
  */
 import type { PrDiffFile, PrDiffModel } from "@/components/pr/diffModel";
 import type { ListedView } from "./FileList";

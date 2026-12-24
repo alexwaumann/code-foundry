@@ -118,8 +118,8 @@ func scrollLines(n int) string {
 	return sb.String()
 }
 
-// The demo's sequences (docs/notes/libghostty-vt-demo.go.txt) plus the edge cases the
-// serializer has to handle explicitly.
+// What programs commonly write, plus the edge cases the serializer has to handle
+// explicitly.
 var snapshotCases = []struct {
 	name       string
 	cols, rows uint16

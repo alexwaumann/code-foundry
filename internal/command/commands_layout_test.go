@@ -90,7 +90,7 @@ func (f layoutFixture) must(t *testing.T, uctx command.Context, name string, arg
 func (f layoutFixture) state() *core.State { return f.store.Snapshot().State }
 
 // wide gives the fixture a pane area wide enough for a third column of panes at their 480px
-// minimum (the default 1180 is not: docs/notes/shell-25f-sizes.md).
+// minimum (the default 1180 is not).
 func (f layoutFixture) wide(t *testing.T) layoutFixture {
 	t.Helper()
 	if err := f.store.SetViewport("", layoutstore.Viewport{Width: 1600, Height: 1000}); err != nil {
@@ -271,7 +271,7 @@ func TestLayoutCloseThreads(t *testing.T) {
 	}
 }
 
-// The argument shapes a model uses (plan 2.8): tab.move and pane.move take exactly one
+// The argument shapes a model uses: tab.move and pane.move take exactly one
 // destination, pane.resize a split and its sizes.
 func TestLayoutArgumentShapes(t *testing.T) {
 	tests := []struct {

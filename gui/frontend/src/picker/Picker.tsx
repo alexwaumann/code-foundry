@@ -1,7 +1,7 @@
 /**
- * The picker of recent dictations (docs/notes/dictation-recent.md): a search over the last 20,
- * the list by day, and the whole text beside it. The keyboard stays in the search. It draws the
- * panel and its shadow on a clear page, which is what the host's window is (gui/picker.go).
+ * The picker of recent dictations: a search over the last 20, the list by day, and the whole
+ * text beside it. The keyboard stays in the search. It draws the panel and its shadow on a
+ * clear page, which is what the host's window is (gui/picker.go).
  */
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AudioLines, SearchIcon } from "lucide-react";

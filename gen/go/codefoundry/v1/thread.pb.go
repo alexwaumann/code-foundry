@@ -33,7 +33,7 @@ const (
 	// Claude read it mid-turn (or as the next turn's prompt).
 	MessageDelivery_MESSAGE_DELIVERY_READ MessageDelivery = 2
 	// Claude never read it: its process ended, it dropped the message, or an interrupt held
-	// it (docs/notes/cancel-queued-messages.md).
+	// it.
 	MessageDelivery_MESSAGE_DELIVERY_UNSENT MessageDelivery = 3
 	// The user took it back before Claude read it (Cancel), or sent it again (Re-send). Only
 	// the ThreadItemChange that removes it from the timeline says so: no snapshot or page
@@ -721,8 +721,7 @@ type ThreadItem struct {
 	// A user message Claude read later than it arrived (it was queued while Claude worked):
 	// the ordinal of the item it is shown after, behind any other message placed there with
 	// a smaller ordinal. 0 for every other item. Order the log by (placed_after or ordinal,
-	// placed, ordinal); the ordinal stays what since/after compare
-	// (docs/notes/orch-queued-placement.md).
+	// placed, ordinal); the ordinal stays what since/after compare.
 	PlacedAfter int64 `protobuf:"varint,7,opt,name=placed_after,json=placedAfter,proto3" json:"placed_after,omitempty"`
 	// Types that are valid to be assigned to Payload:
 	//
@@ -1132,20 +1131,20 @@ func (x *HtmlItem) GetThumbnail() string {
 	return ""
 }
 
-// A theme the thread saved (code-foundry theme save from the thread;
-// docs/notes/theme-model-flow.md). The GUI draws a card from the file as it was saved, so a
-// later save of the same id (another card) leaves this one as it was.
+// A theme the thread saved (code-foundry theme save from the thread). The GUI draws a card
+// from the file as it was saved, so a later save of the same id (another card) leaves this
+// one as it was.
 type ThemeItem struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The file as saved: id, name, scheme, from, pair, base and pins (path is empty).
 	Theme *UserTheme `protobuf:"bytes,1,opt,name=theme,proto3" json:"theme,omitempty"`
 	// The save changed what a slot shows: --apply, or a save of the theme a slot already has.
 	Applied bool `protobuf:"varint,2,opt,name=applied,proto3" json:"applied,omitempty"`
-	// When applied: what the slot showed immediately before this save, which Undo puts back
-	// (docs/notes/theme-fuzz-daemon.md): another theme's id, or this theme's own id with
-	// previous_version when the save replaced the theme the slot already showed. Empty when
-	// there is nothing to undo (unknown, or a save that changed no colour). Undo is offered
-	// only while the slot still shows this card's colours.
+	// When applied: what the slot showed immediately before this save, which Undo puts
+	// back: another theme's id, or this theme's own id with previous_version when the save
+	// replaced the theme the slot already showed. Empty when there is nothing to undo
+	// (unknown, or a save that changed no colour). Undo is offered only while the slot
+	// still shows this card's colours.
 	Previous string `protobuf:"bytes,3,opt,name=previous,proto3" json:"previous,omitempty"`
 	// With previous = this theme's id: the version of its file this save replaced, kept in
 	// the themes directory's history (theme.restore puts it back).
@@ -1240,7 +1239,7 @@ type UserMessageItem struct {
 	ComposerText string `protobuf:"bytes,3,opt,name=composer_text,json=composerText,proto3" json:"composer_text,omitempty"`
 	// Who sent it: the user (USER; UNSPECIFIED on items from before the field), or the
 	// daemon for a wake subscription (WAKE: text is the header line and a fenced JSON
-	// block, as Claude got it; docs/notes/agents-4-wake.md).
+	// block, as Claude got it).
 	Origin MessageOrigin `protobuf:"varint,4,opt,name=origin,proto3,enum=codefoundry.v1.MessageOrigin" json:"origin,omitempty"`
 	// WAKE only: the header line without its "[code-foundry wake] " prefix, e.g.
 	// `Thread "Fix the login" (s-…) is idle: finished.`
@@ -1250,8 +1249,7 @@ type UserMessageItem struct {
 	WakeJson string `protobuf:"bytes,6,opt,name=wake_json,json=wakeJson,proto3" json:"wake_json,omitempty"`
 	// The resume note Claude got before the text, when something other than the user
 	// (the budget stop, another thread's interrupt, an app restart) stopped its previous
-	// turn: one line starting "[code-foundry] " (docs/notes/orch-child-context.md).
-	// Empty for most messages.
+	// turn: one line starting "[code-foundry] ". Empty for most messages.
 	ResumeNote string `protobuf:"bytes,7,opt,name=resume_note,json=resumeNote,proto3" json:"resume_note,omitempty"`
 	// Claude has the message but has not read it yet: it came while Claude worked, and Claude
 	// reads it at its next tool call or when its reply ends. Once read the flag clears and
@@ -1266,14 +1264,14 @@ type UserMessageItem struct {
 	// (ListPrompts) leaves such messages out.
 	SentByThreadId string `protobuf:"bytes,10,opt,name=sent_by_thread_id,json=sentByThreadId,proto3" json:"sent_by_thread_id,omitempty"`
 	// A message another thread sent with thread send: what that thread is to this one, and
-	// its reply mark (docs/notes/thread-reply-mark.md). UNSPECIFIED for the user's messages,
-	// wakes, a created thread's first prompt (its task) and items from before the mark.
+	// its reply mark. UNSPECIFIED for the user's messages, wakes, a created thread's first
+	// prompt (its task) and items from before the mark.
 	SenderRelation ThreadRelation `protobuf:"varint,11,opt,name=sender_relation,json=senderRelation,proto3,enum=codefoundry.v1.ThreadRelation" json:"sender_relation,omitempty"`
 	Reply          ReplyMark      `protobuf:"varint,12,opt,name=reply,proto3,enum=codefoundry.v1.ReplyMark" json:"reply,omitempty"`
-	// What became of a message sent while Claude worked (docs/notes/steer-segments.md):
-	// QUEUED while Claude has not read it (queued is true too), READ once it did (read_at
-	// says when), UNSENT when Claude's process ended or dropped it first. UNSPECIFIED for a
-	// message Claude took in at once, and for one read before the field existed.
+	// What became of a message sent while Claude worked: QUEUED while Claude has not read
+	// it (queued is true too), READ once it did (read_at says when), UNSENT when Claude's
+	// process ended or dropped it first. UNSPECIFIED for a message Claude took in at once,
+	// and for one read before the field existed.
 	Delivery MessageDelivery `protobuf:"varint,13,opt,name=delivery,proto3,enum=codefoundry.v1.MessageDelivery" json:"delivery,omitempty"`
 	// READ only: when Claude read it. The GUI splits the turn there.
 	ReadAt        *timestamppb.Timestamp `protobuf:"bytes,14,opt,name=read_at,json=readAt,proto3" json:"read_at,omitempty"`
@@ -1796,8 +1794,8 @@ type PassedUpQuestion struct {
 	// or its permission prompt.
 	ThreadAsk bool   `protobuf:"varint,3,opt,name=thread_ask,json=threadAsk,proto3" json:"thread_ask,omitempty"`
 	Assuming  string `protobuf:"bytes,4,opt,name=assuming,proto3" json:"assuming,omitempty"`
-	// The app passed it up, not the lead: a permission prompt the lead did not answer
-	// (docs/notes/pass-up-permission.md).
+	// The app passed it up, not the lead: a permission prompt the lead did not
+	// answer.
 	ByApp         bool `protobuf:"varint,5,opt,name=by_app,json=byApp,proto3" json:"by_app,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2213,7 +2211,7 @@ type NoteItem struct {
 	CreatedBy string `protobuf:"bytes,2,opt,name=created_by,json=createdBy,proto3" json:"created_by,omitempty"`
 	// A message this thread sent to another thread (not to its own worker), as the sender's
 	// record of it: "Asked "Docs" (s-…) · waiting for a reply", then "· replied"; "Told … ·
-	// no reply needed". Updated in place (docs/notes/thread-reply-mark.md).
+	// no reply needed". Updated in place.
 	Sent          *ThreadMessageSent `protobuf:"bytes,3,opt,name=sent,proto3" json:"sent,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2489,7 +2487,7 @@ type ThreadItemsSnapshot struct {
 	// is not running; empty when Claude never answered a handshake.
 	Commands []*SlashCommand `protobuf:"bytes,6,rep,name=commands,proto3" json:"commands,omitempty"`
 	// The thread's subagent runs, in spawn order (never reordered by status); also while
-	// it is not running (the runs persist). See docs/notes/agents-1-daemon.md.
+	// it is not running (the runs persist).
 	Agents []*ThreadAgentRun `protobuf:"bytes,7,rep,name=agents,proto3" json:"agents,omitempty"`
 	// WatchThread only: the thread's wake subscriptions (ListSubscriptions), then
 	// ThreadEvent.subscriptions on every change.
@@ -3698,7 +3696,7 @@ type ListThreadItemsRequest struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	ThreadId string                 `protobuf:"bytes,1,opt,name=thread_id,json=threadId,proto3" json:"thread_id,omitempty"`
 	// Unset: the whole snapshot. Set: one page of items (ListThreadItemsResponse.page),
-	// for an agent reading another thread (thread.read; docs/notes/agents-5-cli.md).
+	// for an agent reading another thread (thread.read).
 	Query         *ThreadItemsQuery `protobuf:"bytes,2,opt,name=query,proto3" json:"query,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -4017,8 +4015,7 @@ type SendThreadMessageRequest struct {
 	// The thread that sends it (the CLI sends $CODE_FOUNDRY_THREAD); empty for the user.
 	// Kept on the item, so prompt history (ListPrompts) leaves the message out. Only the
 	// user's message (none) ends a snooze; a thread's leaves the thread snoozed, and is
-	// FAILED_PRECONDITION on an archived thread it did not create
-	// (docs/notes/snooze-holds-archive-refuses.md).
+	// FAILED_PRECONDITION on an archived thread it did not create.
 	ByThreadId string `protobuf:"bytes,5,opt,name=by_thread_id,json=byThreadId,proto3" json:"by_thread_id,omitempty"`
 	// A send by_thread_id to a thread whose --notify subscription from it ended (the thread
 	// finished) subscribes it again the same way, armed on this message; true opts out
@@ -4028,7 +4025,7 @@ type SendThreadMessageRequest struct {
 	// Required when by_thread_id is another thread than thread_id (INVALID_ARGUMENT
 	// without): WANTED when the sender needs the answer (woken by it), NONE for an
 	// instruction, a hand-off or information (the receiver does not confirm or report back;
-	// no --notify renewal). Ignored on the user's messages (docs/notes/thread-reply-mark.md).
+	// no --notify renewal). Ignored on the user's messages.
 	Reply         ReplyMark `protobuf:"varint,7,opt,name=reply,proto3,enum=codefoundry.v1.ReplyMark" json:"reply,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -4387,7 +4384,7 @@ type InterruptThreadRequest struct {
 	ThreadId string                 `protobuf:"bytes,1,opt,name=thread_id,json=threadId,proto3" json:"thread_id,omitempty"`
 	// The thread that asks for it (the CLI sends $CODE_FOUNDRY_THREAD); empty for the
 	// user. A turn another thread stopped leaves a resume note: the next message Claude
-	// gets starts with a line saying who stopped it (docs/notes/orch-child-context.md).
+	// gets starts with a line saying who stopped it.
 	ByThreadId    string `protobuf:"bytes,2,opt,name=by_thread_id,json=byThreadId,proto3" json:"by_thread_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

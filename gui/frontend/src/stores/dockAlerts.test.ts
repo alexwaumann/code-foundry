@@ -451,9 +451,9 @@ describe("startDockAlerts", () => {
     expect(calls).toEqual(["badge 0", "badge 1", "badge 0", "badge 1", "bounce"]);
   });
 
-  // A review loop's round (docs/notes/orch-waiting-status.md): the lead's turn ends while
-  // its child works, the child settles, the wake's turn runs; only the last turn's end,
-  // with nothing left to wait on, badges and bounces.
+  // A review loop's round: the lead's turn ends while its child works, the child settles,
+  // the wake's turn runs; only the last turn's end, with nothing left to wait on, badges
+  // and bounces.
   it("a turn waiting on its child threads neither badges nor bounces", () => {
     settings({});
     useThreadsStore.setState((s) => ({ ...replaceThreads(s, [thread("lead", { status: "busy" })]), epoch: s.epoch + 1 }));

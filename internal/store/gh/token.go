@@ -29,7 +29,9 @@ var ErrNoToken = errors.New("no github token")
 const DefaultTokenTimeout = 15 * time.Second
 
 // GhToken resolves the token with `gh auth token --hostname github.com`, so the daemon
-// sees exactly the account (and GH_TOKEN override) gh itself uses. github.com only.
+// sees exactly the account (and GH_TOKEN override) gh itself uses. github.com only. To try
+// the app logged out, set GH_TOKEN=bogus: with an empty GH_CONFIG_DIR gh still finds the
+// token in the keychain.
 type GhToken struct {
 	// Path is the gh executable; LookPath() when empty.
 	Path string

@@ -2,12 +2,12 @@ package thread
 
 import "strings"
 
-// The app passes a worker's permission prompt up itself (docs/notes/pass-up-permission.md).
-// A worker's prompt wakes its lead, and the lead answers it. When the lead's answer does not
-// go through (its own tool call is refused) or it does not answer at all, the worker would
-// stay blocked with nothing telling the user, since workers are not in the sidebar. So the
-// daemon watches each worker's pending permission prompt (one per worker: the oldest, the
-// one its status names) and passes it up to the lead's thread (PassUp with Auto) when:
+// The app passes a worker's permission prompt up itself. A worker's prompt wakes its lead,
+// and the lead answers it. When the lead's answer does not go through (its own tool call is
+// refused) or it does not answer at all, the worker would stay blocked with nothing telling
+// the user, since workers are not in the sidebar. So the daemon watches each worker's
+// pending permission prompt (one per worker: the oldest, the one its status names) and
+// passes it up to the lead's thread (PassUp with Auto) when:
 //
 //   - the lead was told of it by a wake and a turn that took that wake in has ended
 //     (Thread.HandledThrough reached the wake's ordinal, handled.go), the prompt still

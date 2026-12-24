@@ -1,6 +1,6 @@
 // Command checkslot runs a command in one of a few slots shared by every worktree on the
 // machine: `make check` runs through it, so that at most -slots checks run at once and the
-// rest wait their turn, first come first served (docs/notes/parallel-checks.md).
+// rest wait their turn, first come first served.
 //
 //	checkslot -lock <path> -slots <n> [-cores <n>] -- <command> [args...]
 //

@@ -35,11 +35,10 @@ var (
 
 // RegisterWorkspace registers workspace.new, workspace.list, workspace.add-project,
 // workspace.remove-project, workspace.rename, workspace.set-primary, workspace.set-root
-// and workspace.remove (docs/notes/workspaces-v2-2-workspaces.md,
-// workspaces-v2-fix-1-workspace.md). Messages name projects (the registry's project
-// names), not ids. A workspace is a saved set of projects
-// with a managed dir for the instructions and skills that span them; it has no branch
-// and no worktrees (a thread's project set and branch decide those).
+// and workspace.remove. Messages name projects (the registry's project names), not ids.
+// A workspace is a saved set of projects with a managed dir for the instructions and
+// skills that span them; it has no branch and no worktrees (a thread's project set and
+// branch decide those).
 func RegisterWorkspace(r *Registry, b WorkspaceBackend) error {
 	// A workspace is named by id or name, else the active one (the GUI's, or
 	// --context-workspace).

@@ -2,17 +2,16 @@
 // and how the model inside it behaves ("always open PRs as drafts"). Claude Code's own
 // memory is keyed by directory, so it fragments across worktrees and does not cover the
 // app; these reach every thread instead: the thread store reads them at every spawn and
-// appends them to --append-system-prompt (docs/notes/control-3-app-memory.md).
+// appends them to --append-system-prompt.
 //
 // The memory is a directory (paths.Memory) in the shape Claude Code keeps its own
 // memory, so the model already knows it: one markdown file per entry, its provenance in
 // frontmatter (created, and the thread that added it), the text after it on one line,
-// and an index, MEMORY.md, rewritten after every write and never read
-// (docs/notes/memory-dir.md). At most MaxEntries entries and MaxBytes bytes of injected
-// text, each entry at most MaxEntryChars characters. The daemon owns it: the memory.*
-// commands write it through Store, one temporary file and a rename per entry. Files
-// edited or added by hand are read leniently (parseEntry) and capped for the prompt
-// (Injected).
+// and an index, MEMORY.md, rewritten after every write and never read. At most
+// MaxEntries entries and MaxBytes bytes of injected text, each entry at most
+// MaxEntryChars characters. The daemon owns it: the memory.* commands write it through
+// Store, one temporary file and a rename per entry. Files edited or added by hand are
+// read leniently (parseEntry) and capped for the prompt (Injected).
 //
 // Every read and write leaves a Snapshot; one that differs from the last is published
 // on the bus as an Event. Watch reads again on every change to the directory, so a hand

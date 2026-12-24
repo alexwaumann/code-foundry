@@ -87,11 +87,11 @@ type holdObserver interface {
 	lost()
 }
 
-// dictationWatcher makes the host the daemon's microphone (docs/notes/dictation-3-host.md):
-// it follows DictationService.Watch and, while the snapshot is LISTENING, captures the
-// microphone and streams it to the session with DictationService.Audio. It asks for the
-// microphone permission on the first session, never before, and touches nothing while
-// dictation is off. Fields are injectable for tests; watchDictation fills them.
+// dictationWatcher makes the host the daemon's microphone: it follows
+// DictationService.Watch and, while the snapshot is LISTENING, captures the microphone and
+// streams it to the session with DictationService.Audio. It asks for the microphone
+// permission on the first session, never before, and touches nothing while dictation is
+// off. Fields are injectable for tests; watchDictation fills them.
 type dictationWatcher struct {
 	// dial connects to the daemon; ending ctx must end what it opened.
 	dial  func(ctx context.Context) (dictationConn, error)

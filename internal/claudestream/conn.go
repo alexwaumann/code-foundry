@@ -423,11 +423,11 @@ func (c *Conn) Interrupt(ctx context.Context) error {
 }
 
 // CancelAsyncMessage takes user message uuid (the uuid it was sent with) out of Claude's
-// queue before Claude reads it (docs/notes/cancel-queued-messages.md). True: it is gone;
-// Claude writes a command_lifecycle "cancelled" for it (on 2.1.284 just before this
-// answer) and never reads it. False: Claude has read it already (it was "started") or
-// does not know it; it runs as usual. Trust the answer, not the timing of the frames.
-// Claude Code 2.1.284 and later answer it.
+// queue before Claude reads it. True: it is gone; Claude writes a command_lifecycle
+// "cancelled" for it (on 2.1.284 just before this answer) and never reads it. False:
+// Claude has read it already (it was "started") or does not know it; it runs as usual.
+// Trust the answer, not the timing of the frames. Claude Code 2.1.284 and later answer
+// it.
 func (c *Conn) CancelAsyncMessage(ctx context.Context, uuid string) (bool, error) {
 	raw, err := c.Request(ctx, ControlRequest{"subtype": SubtypeCancelAsyncMessage, "message_uuid": uuid})
 	if err != nil {

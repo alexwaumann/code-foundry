@@ -6,8 +6,8 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 )
 
-// What the menu bar item asks of the hold key (docs/notes/dictation-menu-bar.md): a hands-free
-// dictation with no key pressed, its end, a pause of the key, and which Escape is the menu's own.
+// What the menu bar item asks of the hold key: a hands-free dictation with no key pressed, its
+// end, a pause of the key, and which Escape is the menu's own.
 
 // holdStatus is what the menu shows of the hold key.
 type holdStatus struct {

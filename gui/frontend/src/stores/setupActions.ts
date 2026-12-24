@@ -1,9 +1,9 @@
 /**
- * The ways out of a thread's setup, as the composer offers them
- * (docs/notes/instant-threads-4-composer.md): Cancel while it runs, and after it failed or
- * was cancelled Try again and Edit. Each is a thread.setup.* registry command. Edit undoes
- * the send: the thread goes and the new-thread composer shows the draft it came from. The
- * rules of what comes back are here; the snapshot's format is lib/setupDraft.
+ * The ways out of a thread's setup, as the composer offers them: Cancel while it runs, and
+ * after it failed or was cancelled Try again and Edit. Each is a thread.setup.* registry
+ * command. Edit undoes the send: the thread goes and the new-thread composer shows the
+ * draft it came from. The rules of what comes back are here; the snapshot's format is
+ * lib/setupDraft.
  */
 import { notify } from "@/lib/notify";
 import { isFailedPrecondition } from "@/api/errors";

@@ -1,11 +1,10 @@
 /**
  * Window-level views that are not selections: the settings and themes sheet (one modal
- * over the window showing Settings or Themes, docs/notes/settings-sheet.md), the usage
- * sheet (docs/notes/usage-sheet.md; at most one of the three is open) and the help
- * overlay. None replaces the content area: the window stays laid out under them.
- * Opened by view.settings / view.help (their chords are presented
- * locally, see keys/bindings.ts) or by a UiIntent.ShowView from the daemon. The
- * window's own settings and usage keys and buttons toggle (toggleView); a ShowView only shows.
+ * over the window showing Settings or Themes), the usage sheet (at most one of the three is
+ * open) and the help overlay. None replaces the content area: the window stays laid out under
+ * them. Opened by view.settings / view.help (their chords are presented locally, see
+ * keys/bindings.ts) or by a UiIntent.ShowView from the daemon. The window's own settings and
+ * usage keys and buttons toggle (toggleView); a ShowView only shows.
  */
 import { notify } from "@/lib/notify";
 import { create } from "zustand";
@@ -46,13 +45,13 @@ interface ViewsState {
    */
   settingsPage: string;
   /**
-   * The Usage page (view.usage, docs/notes/session-usage.md), shown in its own sheet
-   * (docs/notes/usage-sheet.md). Never open with settings or themes.
+   * The Usage page (view.usage), shown in its own sheet. Never open with settings or
+   * themes.
    */
   usageOpen: boolean;
   /**
-   * The Themes page (theme.pick, docs/notes/theme-engine-4-picker.md), shown in the
-   * settings sheet in place of Settings. Never open with settings or usage.
+   * The Themes page (theme.pick), shown in the settings sheet in place of Settings.
+   * Never open with settings or usage.
    */
   themesOpen: boolean;
   helpOpen: boolean;
@@ -267,7 +266,7 @@ export function showView(name: string, params?: Readonly<Record<string, string>>
         return true;
       }
       // The Pull Requests and Projects pages are tabs: view.pullrequests and view.projects open
-      // them in the layout and send nothing (docs/notes/shell-22-retire-verbs.md).
+      // them in the layout and send nothing.
       return false;
   }
 }
@@ -314,7 +313,7 @@ const SETTING_ROW_FRAMES = 30;
 /**
  * Opens the settings page on `page` with the row of setting `key` in view and its editor
  * focused (focusSetting, retried while the page draws it): view.settings --setting, which a
- * notification's "Open settings" runs (docs/notes/threads-open-as-3-default.md).
+ * notification's "Open settings" runs.
  */
 export function openSettingAt(page: string, key: string): void {
   openSettingsPage(page);

@@ -1,12 +1,12 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { openApp, resetMock, mockPost, row, threadPrompt, infoCardOff } from "./fixtures";
 
-// A long user message's fold (docs/notes/user-message-fold.md), only what needs a browser:
-// the real fold height and mask, the row's measured height, where the list stays when it
-// opens and closes (pinned or not), find and Go to source reaching text under the fold,
-// and a selection across it. The toggle's states, the threshold, who keeps the choice and
-// which messages fold: vitest (src/components/thread/MessageFold.test.tsx). Over the mock's
-// idle s-r1 "Fix stale PR badge".
+// A long user message's fold, only what needs a browser: the real fold height and mask, the
+// row's measured height, where the list stays when it opens and closes (pinned or not),
+// find and Go to source reaching text under the fold, and a selection across it. The
+// toggle's states, the threshold, who keeps the choice and which messages fold: vitest
+// (src/components/thread/MessageFold.test.tsx). Over the mock's idle s-r1 "Fix stale PR
+// badge".
 
 test.beforeEach(async () => {
   await resetMock();

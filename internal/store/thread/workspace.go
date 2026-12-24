@@ -11,8 +11,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/workspace"
 )
 
-// Workspace references (docs/notes/workspaces-v2-handoff.md §4,
-// docs/notes/workspaces-v2-2-workspaces.md).
+// Workspace references.
 //
 // A thread may reference a workspace (Thread.WorkspaceID), independent of its project
 // set. Every spawn of such a thread re-checks the workspace's managed dir (EnsureDirs:
@@ -22,10 +21,9 @@ import (
 // root of a rooted one) under one heading after ThreadPrompt, unless the thread runs in
 // the managed dir, the root or a folder inside the root, where Claude Code loads them
 // itself (it reads the cwd's and its parents' CLAUDE.md and AGENTS.md; it does not find
-// a parent's .claude/skills, hence the add-dir inside the root:
-// docs/notes/workspaces-v2-fix-1-workspace.md). A rooted workspace whose root is gone
-// adds nothing (logged). The thread store reads workspaces from the workspace store,
-// never the other way round.
+// a parent's .claude/skills, hence the add-dir inside the root). A rooted workspace
+// whose root is gone adds nothing (logged). The thread store reads workspaces from the
+// workspace store, never the other way round.
 
 // MaxWorkspaceInstructions caps the workspace instructions a spawn appends; longer
 // files are cut there (logged).
@@ -34,19 +32,15 @@ const MaxWorkspaceInstructions = 32 << 10
 // ThreadPrompt is the shared part of a thread's system prompt. It points at the
 // skills the daemon ships to every thread (Options.SkillsDir, internal/skills), the
 // entry skill first, which says what the app can do and routes to the others: driving
-// other threads, answering questions about the app, building plugins
-// (docs/notes/agent-skills.md, control-4-capabilities.md). Then the routing a thread
-// needs when no skill fires, as on ordinary task-shaped prompts: where preferences
-// (a workspace's folder, Claude's own memory files: docs/notes/workspaces-v2-5-skills.md;
-// the app memory is in UserThreadPrompt, since a created thread may not write it), cost,
-// showing things, pull requests and slash commands go in this app
-// (docs/notes/control-7-skill-routing.md), how to write a path so its chip opens the
-// file (absolute or against the cwd, which the chip resolves against:
-// docs/notes/model-paths.md), and where thread new puts a thread, stated without a
-// recommendation: the model's call (docs/notes/thread-new-base-origin.md), and that a
-// secret goes through the user's File tab: a real run with the skill alone never loaded it
-// (docs/notes/file-edit-3-agent.md). Its last sentence holds the orchestration rule
-// (docs/notes/orch-skill-v2.md). A resident supplies its own memory advice.
+// other threads, answering questions about the app, building plugins. Then the routing a
+// thread needs when no skill fires, as on ordinary task-shaped prompts: where preferences
+// (a workspace's folder, Claude's own memory files: the app memory is in UserThreadPrompt,
+// since a created thread may not write it), cost, showing things, pull requests and slash
+// commands go in this app, how to write a path so its chip opens the file (absolute or
+// against the cwd, which the chip resolves against), and where thread new puts a thread,
+// stated without a recommendation: the model's call, and that a secret goes through the
+// user's File tab: a real run with the skill alone never loaded it. Its last sentence
+// holds the orchestration rule. A resident supplies its own memory advice.
 const ThreadPrompt = threadIntro + threadMemoryAdvice + threadCommands
 
 const threadIntro = "This thread runs inside code-foundry. Its skill code-foundry says what the app can do and which of its other skills to read (code-foundry-help, code-foundry-orchestrate to delegate work to other threads, code-foundry-plugin to build plugins). " +
@@ -84,15 +78,14 @@ const CreatedThreadPrompt = "Another thread created this one. The last message o
 // write the app memory (memoryCaller in internal/command/commands_memory.go refuses a
 // created one, which could otherwise add a line to every thread's prompt), so a created
 // thread is told to put the preference in its last message instead. "At once, without
-// asking" is what fixed the under-trigger (docs/notes/control-8-memory-scope.md,
-// child-thread-memory-prompt.md).
+// asking" is what fixed the under-trigger.
 const UserThreadPrompt = "How you act everywhere (always, never, keep answers short): code-foundry memory add <their words> at once, without asking."
 
 // ReplyPrompt is what every thread but a resident gets after ThreadPrompt: the GUI shows
-// only a turn's last message at rest and folds the text before it away with the work
-// (docs/notes/turn-gutter.md), so that message has to stand alone. Kept apart from
-// ThreadPrompt, whose bytes route skills and are budgeted for that; this has its own row
-// in internal/skills/budget_test.go. A resident (Ember) has its own rules for its replies
+// only a turn's last message at rest and folds the text before it away with the work, so
+// that message has to stand alone. Kept apart from ThreadPrompt, whose bytes route skills
+// and are budgeted for that; this has its own row in internal/skills/budget_test.go. A
+// resident (Ember) has its own rules for its replies
 // (internal/store/ember/files/rules.md), which already say this.
 const ReplyPrompt = "The user sees only the last message of each turn; everything before it is folded away with your work. " +
 	"Put everything they need in that last message: results, decisions, caveats, and the answer to anything they asked or sent mid-turn, " +

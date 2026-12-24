@@ -4,7 +4,6 @@
  * window's context, as a key or the palette would. They answer Go's LayoutChange JSON (thread.open
  * what a navigation does); the response has the layout's `revision`, which the optimistic focus of
  * stores/layout.ts waits for.
- * See docs/notes/shell-11-pane-grid.md.
  */
 import { runCommandForResult } from "@/stores/commands";
 import { focusPane, focusTab, useLayoutStore } from "@/stores/layout";

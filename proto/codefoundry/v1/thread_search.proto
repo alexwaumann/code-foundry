@@ -6,7 +6,7 @@ import "google/protobuf/timestamp.proto";
 
 // Thread search (ThreadService.Search): thread names, and the text of thread items that
 // stays visible when a turn folds (user messages, Claude's text, Claude's questions and
-// the answers), from the daemon's full-text index. See docs/notes/search-3-index.md.
+// the answers), from the daemon's full-text index.
 //
 // The query: terms separated by white space, all of which must occur, in any order, as
 // substrings; "a phrase" in double quotes is one term. Smart case: matching ignores case

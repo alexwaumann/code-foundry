@@ -1,6 +1,6 @@
 /**
- * cmd+shift+m and the collapse controls in the window (shell/collapse.ts;
- * docs/notes/shell-25d-collapse.md): which verb runs with which args, and where the keyboard goes.
+ * cmd+shift+m and the collapse controls in the window (shell/collapse.ts): which verb runs with
+ * which args, and where the keyboard goes.
  */
 import { act } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

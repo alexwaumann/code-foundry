@@ -2,11 +2,10 @@ import { expect, test, type Page } from "@playwright/test";
 import { appPath, CF, mockUrl, resetMock } from "./fixtures";
 
 /**
- * A click on a rail's empty area opens the pane (docs/notes/shell-model.md, "Small windows" and
- * "Collapsing a pane"; docs/notes/shell-25j-rail-click.md), what only a browser shows: a real
- * pointer on the empty part of a collapsed rail in a row, of a collapsed strip in a column and of
- * a rail folded for lack of room opens that pane; a tab dragged out of a collapsed rail moves and
- * the rail stays collapsed (the drag is not a click). Which click runs which verb is vitest's
+ * A click on a rail's empty area opens the pane, what only a browser shows: a real pointer on the
+ * empty part of a collapsed rail in a row, of a collapsed strip in a column and of a rail folded
+ * for lack of room opens that pane; a tab dragged out of a collapsed rail moves and the rail
+ * stays collapsed (the drag is not a click). Which click runs which verb is vitest's
  * (components/shell/PaneRail.click.test.tsx).
  */
 

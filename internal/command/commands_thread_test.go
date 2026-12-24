@@ -271,8 +271,8 @@ func TestThreadRespondJSON(t *testing.T) {
 }
 
 // thread.respond from the CLI names the request Claude asks next, a few ms after the
-// answer (parallel tool calls are asked one after the other; w2a finding 2). The GUI
-// (a view in its context) does not wait for it.
+// answer (parallel tool calls are asked one after the other). The GUI (a view in its
+// context) does not wait for it.
 func TestThreadRespondNamesTheNextRequest(t *testing.T) {
 	first := thread.Item{ID: "perm-r1", Kind: thread.KindPermission, Request: &thread.Request{RequestID: "r1", ToolName: "Edit", Description: "README.md", State: thread.RequestPending}}
 	tests := []struct {

@@ -2,12 +2,12 @@ import { expect, test, type Page } from "@playwright/test";
 import { appPath, mockUrl, openStreams, resetMock } from "./fixtures";
 
 /**
- * Terminal tabs and the quick terminal in the window shell (docs/notes/shell-13-terminals.md),
- * against the mock's layout seeded per test. What only a browser shows: xterm drawing in a tab and
- * in the quick slot, the Attach streams of visible and hidden terminals, and the quick terminal
- * pushing the conversation up or overlaying the pane at two pane heights, opened by cmd+j through
- * the keymap. Names, icons, the hint's condition, cmd+j's states and the restored line are
- * vitest's (lib/terminalName, shell/quickTerminal, shell/terminalActions, components/shell).
+ * Terminal tabs and the quick terminal in the window shell, against the mock's layout seeded per
+ * test. What only a browser shows: xterm drawing in a tab and in the quick slot, the Attach
+ * streams of visible and hidden terminals, and the quick terminal pushing the conversation up or
+ * overlaying the pane at two pane heights, opened by cmd+j through the keymap. Names, icons, the
+ * hint's condition, cmd+j's states and the restored line are vitest's (lib/terminalName,
+ * shell/quickTerminal, shell/terminalActions, components/shell).
  */
 
 type Node = { t: "pane"; id: string; tabs: Record<string, unknown>[]; active: string } | { t: "split"; id: string; dir: "row" | "col"; kids: Node[]; sizes: number[] };

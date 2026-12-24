@@ -13,8 +13,7 @@ import (
 
 // threadsRig is the registry rig with hello installed from the registry and enabled,
 // two threads of hello (one in the middle of a turn, one archived), a terminal of hello,
-// and a thread of another plugin and one of the user that nothing may touch
-// (docs/notes/plugins-plugin-threads-remove.md).
+// and a thread of another plugin and one of the user that nothing may touch.
 type threadsRig struct {
 	*regRig
 	m     *plugin.Manager

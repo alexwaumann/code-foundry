@@ -1,5 +1,5 @@
 /**
- * cmd held alone shows cmd+1..9's numbers on the sidebar's threads (docs/notes/sidebar-jump-numbers.md).
+ * cmd held alone shows cmd+1..9's numbers on the sidebar's threads.
  *
  * The numbers show once cmd (Meta) has been held for JUMP_HOLD_MS with no other modifier and no
  * other key, so a chord (cmd+c, cmd+k, ctrl+cmd+1) never flashes them. Any other key, another

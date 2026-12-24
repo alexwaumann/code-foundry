@@ -207,7 +207,7 @@ function useProjectNotes(threadId: string) {
  * changed" with what changed. Restart Claude is the title menu's
  * (components/thread/ThreadMenuItems); a read-only card (a subagent's) has none, so its
  * note leaves it out. Plugins' flags no longer show here: a flag arrives as a
- * notification naming the thread, on its sidebar row (docs/notes/notifications-4-row-mark.md).
+ * notification naming the thread, on its sidebar row.
  */
 function ProjectNotes({ envChange, readOnly = false }: ReturnType<typeof useProjectNotes> & { readOnly?: boolean }) {
   return (

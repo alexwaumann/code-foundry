@@ -1,7 +1,7 @@
 /**
- * The thread's timeline as rows (docs/notes/rendered-threads-2-gui.md): pure
- * functions over a structural view of the items (no text), so text deltas never rebuild
- * it. The design is the sketch's variant A (docs/sketches/rendered-thread):
+ * The thread's timeline as rows: pure functions over a structural view of the items (no
+ * text), so text deltas never rebuild it. The design is the sketch's variant A
+ * (docs/sketches/rendered-thread):
  *
  * - a turn is a user message and what follows it up to its turn_end; a message the
  *   user sends while the turn runs (a steer: Claude picks it up mid-turn, and the turn ends
@@ -10,7 +10,7 @@
  *   which is where the daemon places it once read, so the read moves nothing. A turn with
  *   steers of the user's that Claude read (and the daemon says when) is split at each:
  *   "Worked for 3m 10s", the steer, "Continued for 5m 58s", each header folding its own
- *   stretch of work (`segments`, docs/notes/steer-segments.md);
+ *   stretch of work (`segments`);
  * - consecutive reads and searches fold into one group row ("Read 3 files, searched code
  *   2 times"); thinking between them is absorbed; consecutive thinking items merge;
  * - a subagent's items (parent_tool_use_id) nest under its Agent tool row;
@@ -21,23 +21,20 @@
  *   cost, model and the time it ended); every finished turn, the latest included, folds by
  *   default: only the user message, the header, the turn's reply (its final text, else its
  *   last text), notes, steers, inline pages and the gutter show; the fold hides the work
- *   (tools, groups, Agent rows, thinking) and the text before the reply
- *   (docs/notes/turn-gutter.md). A turn that ends while the
- *   user reads scrolled up stays open until the list is at the bottom again (`deferred`,
- *   docs/notes/thread-fold-4-pinned-fold.md). The running turn has the same
- *   header in its live form ("Working · 3 steps · 1m 12s"), under the same row key, so it
- *   turns into the finished one in place (docs/notes/thread-fold-3-header.md); it has no
- *   gutter until it ends;
+ *   (tools, groups, Agent rows, thinking) and the text before the reply. A turn that ends
+ *   while the user reads scrolled up stays open until the list is at the bottom again
+ *   (`deferred`). The running turn has the same header in its live form ("Working · 3
+ *   steps · 1m 12s"), under the same row key, so it turns into the finished one in place;
+ *   it has no gutter until it ends;
  * - a system note (the daemon's, e.g. a fork's "Forked from …" where the copied history
  *   ends) stands alone between turns: it closes the turn before it and never folds;
  * - while the thread is on a turn, each run of work between two texts (steers, notes,
  *   permission requests and questions) collapses into one strip row showing the latest
- *   step and the run's step count (`stripRuns`, docs/notes/live-tool-strip.md). Finished
- *   turns are unaffected;
+ *   step and the run's step count (`stripRuns`). Finished turns are unaffected;
  * - a thread's setup (lib/threadSetup) is one row under its first user message, above the
  *   turn: its checklist while it runs, and once done a fold line like a turn's. A setup that
  *   did not finish has a synthetic turn end after the message: the turn never ran, so it has
- *   no header (docs/notes/instant-threads-3-gui.md).
+ *   no header.
  */
 import type { RequestStateView, ThreadItemKind, ToolStatusView } from "@/api/thread";
 import { SETUP_FOLD_KEY, type SetupRowPhase } from "./threadSetup";
@@ -121,8 +118,8 @@ export type WorkNode =
   /** A Page link or fileless reply visual (empty page). Both survive folding. */
   | { type: "html"; key: string; id: string; page: string }
   /**
-   * A theme the thread saved (code-foundry theme save; docs/notes/theme-model-flow.md): its
-   * card. Like a page it stays in a folded turn, is no step and breaks a strip's run.
+   * A theme the thread saved (code-foundry theme save): its card. Like a page it stays in a
+   * folded turn, is no step and breaks a strip's run.
    */
   | { type: "theme"; key: string; id: string }
   /**
@@ -172,19 +169,19 @@ export type TimelineRow =
       /** The running form ("Working · 3 steps · 1m 12s"); of a split turn, only its last stretch's header. */
       live: boolean;
       /**
-       * One stretch of a turn split at its read steers (docs/notes/steer-segments.md); absent
-       * for a turn that is not split. `fold`: its fold key (the turn's key for the first, so
-       * the find bar and a fork keep working on it). `from`: when the steer above it was read
-       * (null for the first: the turn's start, `since`). `to`: when the next steer was read
-       * (null for the last: the turn's end, or now while it runs).
+       * One stretch of a turn split at its read steers; absent for a turn that is not split.
+       * `fold`: its fold key (the turn's key for the first, so the find bar and a fork keep
+       * working on it). `from`: when the steer above it was read (null for the first: the
+       * turn's start, `since`). `to`: when the next steer was read (null for the last: the
+       * turn's end, or now while it runs).
        */
       seg?: { index: number; fold: string; from: number | null; to: number | null };
     }
   | {
       /**
-       * A finished turn's gutter, under its last row (docs/notes/turn-gutter.md): Copy (the
-       * reply), then steps · cost · model · the time it ended. One row of fixed height that
-       * is always laid out, so showing its contents moves nothing. Its key is `f:<turn key>`.
+       * A finished turn's gutter, under its last row: Copy (the reply), then steps · cost ·
+       * model · the time it ended. One row of fixed height that is always laid out, so
+       * showing its contents moves nothing. Its key is `f:<turn key>`.
        */
       type: "gutter";
       key: string;
@@ -208,15 +205,14 @@ export type TimelineRow =
       fold?: "folded" | "open" | "none";
     }
   /**
-   * The card for a run of turns this thread's own workers started (lib/workerRuns,
-   * docs/notes/worker-card.md), where the run begins. Its key is `w:<the anchoring turn's
-   * key>`, so it updates in place.
+   * The card for a run of turns this thread's own workers started (lib/workerRuns), where
+   * the run begins. Its key is `w:<the anchoring turn's key>`, so it updates in place.
    */
   | WorkersRow
   /**
    * One line per other thread (not this thread's lead, not its worker) this thread
-   * exchanged messages with in a run (lib/peerLines, docs/notes/other-thread-lines.md).
-   * Its key is `p:<the run's anchoring turn key>:<the other thread>`, so it changes in place.
+   * exchanged messages with in a run (lib/peerLines). Its key is `p:<the run's anchoring turn
+   * key>:<the other thread>`, so it changes in place.
    */
   | PeerRow;
 
@@ -417,7 +413,7 @@ function isWork(n: WorkNode): boolean {
  * What a folded turn hides: its work and, of a finished turn's text, all but the reply
  * (`reply`: turnReply's ids; null, a running turn's: no text). Notes (errors, compactions, command output, system notes), steers,
  * inline pages (row and card, untouched by the fold) and theme cards stay visible in their
- * place (docs/notes/turn-gutter.md, thread-fold-5-text-and-html.md).
+ * place.
  */
 function foldsAway(n: WorkNode, reply: readonly string[] | null): boolean {
   return n.type === "text" ? reply !== null && !reply.includes(n.id) : isWork(n);
@@ -427,7 +423,7 @@ function foldsAway(n: WorkNode, reply: readonly string[] | null): boolean {
  * Items the daemon adds between turns, outside any: its own command output ("Set reasoning to
  * high") and a page a verb showed (view.inline). Alone (no user message before them) they
  * are no turn: a message after them starts one, and they have no header and never fold, so
- * a page shown while the thread is at its prompt arrives open (docs/notes/inline-html-2-fixes.md).
+ * a page shown while the thread is at its prompt arrives open.
  */
 function isAside(t: { user: readonly string[]; items: readonly TimelineItem[] }): boolean {
   return t.user.length === 0 && t.items.every((x) => x.kind === "commandOutput" || x.kind === "html" || x.kind === "theme");
@@ -463,7 +459,7 @@ function lastWork(items: readonly TimelineItem[]): TimelineItem | undefined {
  * The items with the messages Claude has not read yet last (in their order): it reads
  * them at its next tool call, so whatever arrives while they wait goes above them. The
  * daemon places a message it read after the newest item that is not queued, which is the
- * row it is already drawn under, so the read moves nothing (docs/notes/steer-segments.md).
+ * row it is already drawn under, so the read moves nothing.
  */
 export function queuedLast<T extends { kind: string; delivery?: Delivery }>(items: readonly T[]): readonly T[] {
   const queued = items.filter((it) => it.kind === "user" && it.delivery === "queued");
@@ -639,9 +635,9 @@ export interface TurnSegment {
 
 /**
  * A turn's body split at the user's steers that Claude read (`splits`): one segment when
- * none, the whole body (docs/notes/steer-segments.md). Steers by another thread, wakes,
- * queued messages, ones Claude never read and ones from before the read time was kept stay
- * inside their segment, as rows that never fold.
+ * none, the whole body. Steers by another thread, wakes, queued messages, ones Claude
+ * never read and ones from before the read time was kept stay inside their segment, as
+ * rows that never fold.
  */
 export function segments(body: readonly WorkNode[]): TurnSegment[] {
   const out: TurnSegment[] = [{ steer: null, nodes: [] }];

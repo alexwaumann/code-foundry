@@ -7,13 +7,13 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/claudestream"
 )
 
-// Queued messages (docs/notes/orch-queued-placement.md). A message sent while Claude
-// works is not read at once: Claude Code queues it and reads it at its next tool call, or
-// once the reply it is writing ends. Its item goes into the log when it arrives (the
-// sender sees the send land) marked Queued; when the stream says Claude read it, the flag
-// clears, ReadAt records when, and the item moves to that point (PlacedAfter), so it sits
-// above the text that answers it instead of above a reply that never saw it. One Claude
-// never reads (its process ended, or it dropped it) is Unsent and placed the same way.
+// Queued messages. A message sent while Claude works is not read at once: Claude Code
+// queues it and reads it at its next tool call, or once the reply it is writing ends. Its
+// item goes into the log when it arrives (the sender sees the send land) marked Queued;
+// when the stream says Claude read it, the flag clears, ReadAt records when, and the item
+// moves to that point (PlacedAfter), so it sits above the text that answers it instead of
+// above a reply that never saw it. One Claude never reads (its process ended, or it
+// dropped it) is Unsent and placed the same way.
 //
 // The signal (Claude Code 2.1.303, stream-json, probed for this change): every user
 // message gets command_lifecycle frames keyed by its uuid (our item id): "queued" when it
@@ -59,9 +59,8 @@ func (t *threadLog) reorderLocked() {
 
 // consume clears the Queued flag of message id: Claude read it (read: ReadAt is now) or
 // never will (!read: Unsent). Either way it moves after the newest item that is not itself
-// queued, when that came after it: the GUI draws a queued message as the last row
-// (docs/notes/steer-segments.md), so that is where it already is and nothing moves. False
-// when id is no queued item.
+// queued, when that came after it: the GUI draws a queued message as the last row, so that
+// is where it already is and nothing moves. False when id is no queued item.
 func (t *threadLog) consume(id string, read bool) (Item, bool) {
 	t.mu.Lock()
 	defer t.mu.Unlock()

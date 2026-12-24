@@ -211,8 +211,7 @@ func TestCommandFromArgv(t *testing.T) {
 	}
 }
 
-// What one facts sample costs (docs/notes/shell-5-terminal.md): the cwd, and a running
-// job's command line.
+// What one facts sample costs: the cwd, and a running job's command line.
 func BenchmarkCwdOf(b *testing.B) {
 	pid := os.Getpid()
 	for b.Loop() {

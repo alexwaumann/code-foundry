@@ -4,9 +4,9 @@ import { openShellApp, paneNode, rowNode, seedLayout, threadTab } from "./shell"
 import { diffTab, seedBeside, setPaneSize } from "./shell-surfaces";
 
 /**
- * The Diff tab where only a real browser can tell (docs/notes/diff-viewer-2.md): the file list
- * moving between rail and top with its pane's real width, and the list scrolling inside
- * itself. Everything else is src/components/diff/DiffView.test.tsx.
+ * The Diff tab where only a real browser can tell: the file list moving between rail and top
+ * with its pane's real width, and the list scrolling inside itself. Everything else is
+ * src/components/diff/DiffView.test.tsx.
  */
 
 const list = (page: Page) => page.getByTestId("diff-file-list");
@@ -308,9 +308,9 @@ test("the list on top comes back on the current row, not at the top", async ({ p
 // height. The side panel's split tab was 342px at 1280x800 and the list used to leave the code 33
 // of them; a pane's Diff tab there is 282px (the top bar and the strip take more than the panel's
 // header did), 654px alone, and 202px at 1024x640. Too short for both, the list folds and the code has the whole tab.
-// Since every pane keeps 480 x 400 (docs/notes/shell-25f-sizes.md) a pane of a stacked split is
-// 400px tall at the least: the shortest met is 410 at 1280x900; at 1280x800 and 1024x640 the
-// column does not fit and folds beside the focused thread, so those sizes are gone.
+// Since every pane keeps 480 x 400 a pane of a stacked split is 400px tall at the least: the shortest met is 410 at
+// 1280x900; at 1280x800 and 1024x640 the column does not fit and folds beside the focused thread, so those sizes are
+// gone.
 for (const [name, w, h, stacked, listed, code] of [
   ["1280x800, alone", 1280, 800, false, true, 320],
   ["1280x900, a stacked split", 1280, 900, true, false, 140],

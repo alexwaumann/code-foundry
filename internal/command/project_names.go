@@ -2,9 +2,9 @@ package command
 
 import "context"
 
-// Project names in messages (docs/notes/workspaces-v2-fix-1-workspace.md): workspaces and
-// threads carry project ids; what a command prints names them. RegisterProject sets the
-// registry's lister; without one (tests that register only a domain) ids are printed.
+// Project names in messages: workspaces and threads carry project ids; what a command
+// prints names them. RegisterProject sets the registry's lister; without one (tests that
+// register only a domain) ids are printed.
 
 // ProjectNameLister returns every registered project's name by id.
 type ProjectNameLister func(ctx context.Context) (map[string]string, error)

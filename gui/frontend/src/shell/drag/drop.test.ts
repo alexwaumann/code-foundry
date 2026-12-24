@@ -233,13 +233,13 @@ describe("dropPreview is where the daemon's op puts it, as drawn", () => {
     expect([...kinds].sort()).toEqual(["pane>edge", "pane>outer", "pane>pane", "tab>edge", "tab>outer", "tab>pane", "thread>edge", "thread>outer", "thread>pane"]);
     const withRails = all.filter(([, c]) => Object.values(shellFrame({ root: c.root, w: c.w, h: c.h, focus: c.focus, mru: c.mru ?? [] }).rects).some((r) => r.rail));
     expect(withRails.length).toBeGreaterThan(30);
-    // Panes the user collapsed (docs/notes/shell-25d-collapse.md): drops onto one (it opens) and tabs dragged out of one.
+    // Panes the user collapsed: drops onto one (it opens) and tabs dragged out of one.
     const collapsedIds = (c: DropCase) => new Set(panesOf(c.root).flatMap((p) => (p.collapsed ? [p.id] : [])));
     const onto = all.filter(([, c, d]) => d.target.kind === "pane" && collapsedIds(c).has(d.target.pane));
     expect(onto.length).toBeGreaterThanOrEqual(5);
     expect(onto.every(([, , d]) => !d.after || !panesOf(d.after.root).find((p) => p.id === d.after?.pane)?.collapsed)).toBe(true);
     expect(all.filter(([, c, d]) => d.source.kind === "tab" && collapsedIds(c).has(d.source.pane)).length).toBeGreaterThanOrEqual(5);
-    // Drops the daemon refuses for want of room (docs/notes/shell-25f-sizes.md): edges, outer edges and a pane of terminals.
+    // Drops the daemon refuses for want of room: edges, outer edges and a pane of terminals.
     const refused = all.filter(([, , d]) => d.refused);
     expect(new Set(refused.map(([, , d]) => d.target.kind))).toEqual(new Set(["edge", "outer", "pane"]));
     expect(all.length - refused.length).toBeGreaterThan(60);

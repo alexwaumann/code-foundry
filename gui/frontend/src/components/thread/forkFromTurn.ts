@@ -2,9 +2,9 @@ import { useState } from "react";
 import { forkThreadAt } from "@/stores/threadActions";
 
 /**
- * A finished turn's Fork from here (docs/notes/fork-from-here-button.md): thread.fork with `at`
- * set to the turn's turn end. `held` while the command runs, so a second click does not fork
- * twice (and the gutter keeps showing meanwhile).
+ * A finished turn's Fork from here: thread.fork with `at` set to the turn's turn end. `held`
+ * while the command runs, so a second click does not fork twice (and the gutter keeps showing
+ * meanwhile).
  */
 export function useForkFromTurn(threadId: string, at: string): { held: boolean; fork: () => void } {
   const [held, setHeld] = useState(false);

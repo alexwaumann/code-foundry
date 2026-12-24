@@ -8,8 +8,8 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk"
 )
 
-// pluginWakesToProto maps a manifest's wake sources (docs/notes/plugins-wake-sources.md),
-// with each one's shortest subscribe line.
+// pluginWakesToProto maps a manifest's wake sources, with each one's shortest subscribe
+// line.
 func pluginWakesToProto(name string, wakes []pluginsdk.WakeSpec) []*v1.PluginWake {
 	var out []*v1.PluginWake
 	for _, w := range wakes {

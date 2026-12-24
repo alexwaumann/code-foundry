@@ -15,9 +15,8 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/workspace"
 )
 
-// Where a new thread goes (docs/notes/workspaces-v2-handoff.md §4,
-// docs/notes/workspaces-v2-1-threads.md): its project set, primary, mode and branch,
-// from CreateOptions and, with Like or a creator, from another thread.
+// Where a new thread goes: its project set, primary, mode and branch, from
+// CreateOptions and, with Like or a creator, from another thread.
 //
 // Inheritance: a thread made by another thread (CreatedBy) copies its creator's project
 // set, branch, workspace reference, primary and mode unless the options place it
@@ -636,7 +635,7 @@ func (m *Manager) placeWorktrees(ctx context.Context, p placedThread, w *worktre
 		}
 		bc := m.existingBranchChoice(ctx, paths, w.bc, w.nw.Branch)
 		// The namer and the fetches run side by side: a new branch's base does not depend
-		// on the branch's name (docs/notes/instant-threads-1-daemon.md).
+		// on the branch's name.
 		pf = m.startPrefetches(ctx, w, bc, paths, w.resume.unfetched(todo), t)
 		defer pf.wait() // whatever happens next: nothing outlives the placement
 		t.begin(SetupStepName, "")

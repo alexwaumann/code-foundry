@@ -1,8 +1,8 @@
 /**
- * Snoozing a thread until an event (docs/notes/snooze-until-event.md): reading what the
- * thread can wait on (thread.snooze.events), snoozing until one (thread.snooze --until-pr /
- * --until-plugin), and which thread's More events picker is open. No user action of its own:
- * every pick is thread.snooze.
+ * Snoozing a thread until an event: reading what the thread can wait on
+ * (thread.snooze.events), snoozing until one (thread.snooze --until-pr / --until-plugin),
+ * and which thread's More events picker is open. No user action of its own: every pick is
+ * thread.snooze.
  */
 import { useEffect, useState } from "react";
 import { create } from "zustand";

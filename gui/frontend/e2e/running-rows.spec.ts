@@ -2,10 +2,10 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { mockPost, openApp, resetMock, row } from "./fixtures";
 
 /**
- * A running row in a working thread (components/thread/Shimmer.tsx, docs/notes/running-rows.md):
- * what only a real browser shows, the compiled shimmer on a running row's label (and on the
- * live header's "Working") and that it keeps playing under prefers-reduced-motion. Which rows
- * get the running look, and that no spinner renders, is vitest's (rows.test.tsx, agentRows.test.tsx).
+ * A running row in a working thread (components/thread/Shimmer.tsx): what only a real browser shows,
+ * the compiled shimmer on a running row's label (and on the live header's "Working") and that it
+ * keeps playing under prefers-reduced-motion. Which rows get the running look, and that no spinner
+ * renders, is vitest's (rows.test.tsx, agentRows.test.tsx).
  */
 
 test.beforeEach(async () => {

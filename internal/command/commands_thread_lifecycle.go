@@ -97,8 +97,7 @@ func noProjectAlone(a Args) error {
 
 // createdMessage is the first part of what thread.new and thread.new-like say about the
 // thread req made (res): where it runs, its projects, workspace and mode, and what the
-// placement did with the primary (docs/notes/workspaces-v2-fix-2-threads.md, finding 7).
-// Project ids are named through name.
+// placement did with the primary. Project ids are named through name.
 func createdMessage(req *v1.CreateThreadRequest, res *v1.CreateThreadResponse, name func(string) string) string {
 	s := res.GetThread()
 	if req.GetBackgroundSetup() {
@@ -143,7 +142,7 @@ func threadLabel(s *v1.Thread) string {
 // RegisterThreadLifecycle registers thread.new, thread.focus, thread.rename, thread.regenerate-name,
 // thread.fork, thread.remove, thread.run-in, thread.pin, thread.archive,
 // thread.snooze, thread.unsnooze, and the metadata, flags and restart commands. There is no close or reconnect: a message starts a stopped thread and
-// the daemon stops idle ones (docs/notes/thread-lifecycle.md).
+// the daemon stops idle ones.
 func RegisterThreadLifecycle(r *Registry, b ThreadBackend, e Emitter, opts ...ThreadLifecycleOption) error {
 	var o threadLifecycleOptions
 	for _, opt := range opts {
@@ -217,7 +216,7 @@ func RegisterThreadLifecycle(r *Registry, b ThreadBackend, e Emitter, opts ...Th
 					NotifyRepeat:    a.Bool("notify-repeat"),
 					BackgroundSetup: a.Bool("background-setup"), DraftJson: a.String("draft-json"),
 					// A model or effort from the settings' default, not chosen: a resident's
-					// worker defaults may replace it (docs/notes/ember-2-store.md).
+					// worker defaults may replace it.
 					ModelDefaulted:  a.String("model") != "" && !a.Given("model"),
 					EffortDefaulted: a.String("effort") != "" && !a.Given("effort"),
 				}
@@ -329,7 +328,7 @@ func RegisterThreadLifecycle(r *Registry, b ThreadBackend, e Emitter, opts ...Th
 					return Result{}, err
 				}
 				// Explicit: asked for, so the window selects even a child hidden from the
-				// sidebar (docs/notes/child-never-takes-view.md).
+				// sidebar.
 				sent := EmitTo(e, &v1.UiIntent{Intent: &v1.UiIntent_FocusThread_{FocusThread: &v1.UiIntent_FocusThread{ThreadId: a.String("id"), Explicit: true}}})
 				res := sent.Result()
 				if tab != "" {

@@ -21,9 +21,9 @@ const { useWorkspacesStore } = await import("./workspaces");
 const { Code } = await import("@connectrpc/connect");
 
 /**
- * The ways out of a setup, over the daemon's commands (docs/notes/instant-threads-4-composer.md):
- * Try again's and Cancel's refusals, and Edit's restore in every fallback. Which button runs
- * which is SetupNote's test; the flow across the routes is e2e/instant-threads.spec.ts.
+ * The ways out of a setup, over the daemon's commands: Try again's and Cancel's refusals, and
+ * Edit's restore in every fallback. Which button runs which is SetupNote's test; the flow across
+ * the routes is e2e/instant-threads.spec.ts.
  */
 
 const ID = "s-new";

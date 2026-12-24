@@ -2,8 +2,8 @@ import { expect, test, type Page } from "@playwright/test";
 import { mockPost, openApp, resetMock } from "./fixtures";
 
 /**
- * Ember at the composer (docs/notes/ember-flame.md), frame by frame as WebKit draws it. When it
- * comes and goes, what it eats and every way to interrupt it: components/ember/place's unit tests.
+ * Ember at the composer, frame by frame as WebKit draws it. When it comes and goes, what it eats
+ * and every way to interrupt it: components/ember/place's unit tests.
  */
 
 interface Frame { flames: { size: string; x: number; y: number; w: number }[]; coals: boolean; morsels: number; sparks: string[] }

@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-// Bounded read-only concurrency lane (docs/notes/perf-gh-read-lane.md).
+// Bounded read-only concurrency lane.
 //
 // While the primary worker is blocked inside a read-only GitHub request (a poll
 // fingerprint, detail batch, stats query, projects search, or another read), a single

@@ -16,7 +16,7 @@ import { selectSheetOpen, useViewsStore } from "@/stores/views";
  * (size-3.5), so it is pushed right by (24 - 14) / 2 = 5px (-mr-1.25), as the toolbar's
  * first button is pulled left. The same rule vertically: the glyphs' bottom lands on the
  * content pane's bottom edge (a shell gap, 12px, above the window's), so the row (h-6)
- * ends 12 - 5 = 7px above it (pb-1.75). docs/notes/design-system-2-shell.md.
+ * ends 12 - 5 = 7px above it (pb-1.75).
  */
 export function SidebarStatus() {
   return (

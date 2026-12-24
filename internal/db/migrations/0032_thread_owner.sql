@@ -1,4 +1,4 @@
--- Plugin-owned threads (docs/notes/plugins-6-thread-terminal.md).
+-- Plugin-owned threads.
 --
 -- owner: who owns a thread the user does not, "plugin:<name>" for a plugin's
 -- (thread/create). Owned threads are hidden from the user's lists. Set once at create.

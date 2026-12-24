@@ -2,9 +2,8 @@ import type { Workspace, WorkspaceEvent } from "@/gen/codefoundry/v1/workspace_p
 import { ms } from "./timestamp";
 
 /**
- * A member of a workspace: a project. A workspace has no worktrees since the reshape
- * (docs/notes/workspaces-v2-2-workspaces.md): worktreePath is always "" (a thread has its
- * checkouts).
+ * A member of a workspace: a project. A workspace has no worktrees since the reshape:
+ * worktreePath is always "" (a thread has its checkouts).
  */
 export interface WorkspaceMemberView {
   projectId: string;

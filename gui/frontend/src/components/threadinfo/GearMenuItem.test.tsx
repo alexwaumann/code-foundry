@@ -22,7 +22,7 @@ function renderMenu(run: () => void, gear: () => void, onOpenChange = vi.fn()) {
   );
 }
 
-describe("GearMenuItem (docs/notes/thread-info-action-menu-gear.md)", () => {
+describe("GearMenuItem", () => {
   it("a click on the item runs it; a click on the gear opens the editor and runs nothing; both close the menu", () => {
     const run = vi.fn();
     const gear = vi.fn();

@@ -39,7 +39,7 @@ afterEach(() => {
   resetLayout();
 });
 
-describe("a thread's info card is its own (docs/notes/shell-model.md, \"Thread info is per thread\")", () => {
+describe("a thread's info card is its own", () => {
   it("a thread never toggled follows the setting: shown by default, hidden when it says so", () => {
     expect(threadInfoOpen("s-1")).toBe(true);
     useSettingsStore.setState({ snapshot: { values: { "layout.thread_info": "false" } } as never });

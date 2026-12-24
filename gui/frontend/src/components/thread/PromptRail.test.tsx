@@ -10,9 +10,9 @@ import { PromptRail } from "./PromptRail";
 import type { TimelineListApi } from "./Timeline";
 
 /**
- * The prompt rail (docs/notes/thread-prompt-rail.md) over the mock's s-r1: idle has two
- * prompts, streaming one. Its place in the gutter, the tooltip's clamp and the scroll it
- * follows are e2e/thread-prompt-rail.spec.ts's; the rules are lib/promptRail.test.ts's.
+ * The prompt rail over the mock's s-r1: idle has two prompts, streaming one. Its place
+ * in the gutter, the tooltip's clamp and the scroll it follows are
+ * e2e/thread-prompt-rail.spec.ts's; the rules are lib/promptRail.test.ts's.
  */
 
 const ATT = "/mock/attachments/pr-badge-stale.png";

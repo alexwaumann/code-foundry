@@ -1,8 +1,7 @@
 /**
  * ThreadService.CheckPlacement: where a new thread with these projects, branch and mode
- * would go, per project, before it is made (docs/notes/thread-info-facts.md). The
- * composer's Work in picker and the thread card's Run in menu read it. Generated types
- * stay here.
+ * would go, per project, before it is made. The composer's Work in picker and the
+ * thread card's Run in menu read it. Generated types stay here.
  */
 import { PlacementOutcome, type CheckPlacementResponse, type MemberPlacement } from "@/gen/codefoundry/v1/thread_lifecycle_pb";
 import { ThreadService } from "@/gen/codefoundry/v1/thread_pb";

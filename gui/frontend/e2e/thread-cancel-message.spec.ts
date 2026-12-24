@@ -1,10 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
 import { infoCardOff, mockPost, openApp, resetMock, row, threadPrompt } from "./fixtures";
 
-// Cancel and Re-send on a message Claude has not read (docs/notes/cancel-queued-messages.md),
-// only what needs a browser: the caption row keeps its height and the caption its place when
-// Cancel appears and goes, and after Cancel the keyboard is in the composer with the text.
-// Which controls show when, the commands they run and the draft rule: vitest
+// Cancel and Re-send on a message Claude has not read, only what needs a browser: the caption
+// row keeps its height and the caption its place when Cancel appears and goes, and after
+// Cancel the keyboard is in the composer with the text. Which controls show when, the
+// commands they run and the draft rule: vitest
 // (src/components/thread/MessageActions.test.tsx, src/stores/cancelMessage.test.ts). Over the
 // mock's s-r1 "Fix stale PR badge" (streaming), steers held queued.
 

@@ -80,11 +80,9 @@ function and the header list), with the World method it calls.
 
 ## Live e2e suite
 
-The opt-in specs `gui/frontend/e2e/live*.spec.ts` run on the same dev drive: `DRIVE_HOME=~/cf-live-scratch/home
-make drive DAEMON=dev`, register scratch projects, then `. .playwright/drive.env && LIVE_DAEMON=1 bun run
-e2e:live e2e/live.spec.ts`, one spec at a time. They start real Claude threads (Haiku 5.5, a few short
-turns per spec) and some read GitHub through `gh`; they are not part of `make check`. Fixtures, what
-each spec needs and costs: `docs/notes/live-e2e.md`.
+The opt-in `gui/frontend/e2e/live.spec.ts` runs on the same dev drive, with real Claude threads (Haiku
+5.5, a few short turns). It is not part of `make check`. How to run it: "Live e2e" in
+`docs/testing.md`.
 
 ## The real window
 
@@ -139,12 +137,12 @@ $G call window_control '{"action":"set_zoom","zoom":1.25}'      # native zoom (W
   (printed at start) on every call.
 - Out of reach, and a check by hand: a file dropped from Finder, and drags (the window by its title
   band, pane gutters, the sidebar's edge). A Finder drop can be replayed from where AppKit hands it
-  over (`docs/notes/gui-drive.md`).
+  over (`real-window.md`, beside this file, with what else trips you up).
 - The window opens on the user's screen and takes focus. Do not leave it up: stop the
   background task when done (it stops the GUI and its daemon by PID).
 
 Host checks worth a pass in the real window before a stable release, and after a Wails upgrade
-(`docs/notes/gui-drive.md` has the list): zoom at 80/125/150%, the traffic lights on the title
+(`real-window.md` has the list): zoom at 80/125/150%, the traffic lights on the title
 band, popovers and menus under zoom, a terminal's sharpness, an HTML preview, a plugin surface.
 
 ## Stop

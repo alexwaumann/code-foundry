@@ -7,9 +7,9 @@ import (
 	"time"
 )
 
-// Stopping what a daemon that died left running (docs/notes/r2-orphans.md). A wrong kill is
-// worse than an orphan, so a process is only ever reached from a Root, which names one process
-// by its pid and the kernel's start time, to the microsecond, and which must be an orphan.
+// Stopping what a daemon that died left running. A wrong kill is worse than an orphan, so a
+// process is only ever reached from a Root, which names one process by its pid and the
+// kernel's start time, to the microsecond, and which must be an orphan.
 
 // Reach is how far from a Root to stop: what the daemon's own clean stop of such a process ends.
 type Reach string

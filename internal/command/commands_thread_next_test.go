@@ -16,8 +16,8 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/layout/layouttest"
 )
 
-// The thread the window shows next (docs/notes/next-thread-after-close.md): seeded's Main shows
-// only thread A, so A's close with --next puts B's tab in A's place.
+// The thread the window shows next: seeded's Main shows only thread A, so A's close with --next
+// puts B's tab in A's place.
 const (
 	closedA = "s-aaaa00000001"
 	nextB   = "s-bbbb00000002"

@@ -1,9 +1,9 @@
 /**
- * The page library (docs/notes/page-library.md): what a page the model shows loads from the
- * daemon's /cf/ to be a React app with the app's own components, no build step. Built from
- * the app's sources into internal/pagelib/dist, which the daemon embeds and serves; the
- * output is committed like generated code (`make pagelib`, run by `make gen`; `make check`
- * rebuilds it and fails on a diff). Two passes, picked by --mode:
+ * The page library: what a page the model shows loads from the daemon's /cf/ to be a React
+ * app with the app's own components, no build step. Built from the app's sources into
+ * internal/pagelib/dist, which the daemon embeds and serves; the output is committed like
+ * generated code (`make pagelib`, run by `make gen`; `make check` rebuilds it and fails on
+ * a diff). Two passes, picked by --mode:
  *
  * - modules: ES modules the import map names. react.js, react-dom.js, react-dom-client.js
  *   and jsx-runtime.js re-export the app's React (one instance, in a shared chunk); ui.js is
@@ -124,7 +124,7 @@ function tailwindRuntime(): Plugin {
         "  ::placeholder { color: var(--cf-placeholder, color-mix(in oklab, currentColor 50%, transparent)); }\n}\n";
       const css = '@import "tailwindcss";\n' + appTheme(readFileSync(path.resolve(here, "src/index.css"), "utf8")) + base;
       const prelude = [
-        "/* Code Foundry's Tailwind runtime (/cf/v1/tailwind.js, docs/notes/page-library.md): the app's @theme and",
+        "/* Code Foundry's Tailwind runtime (/cf/v1/tailwind.js): the app's @theme and",
         " * type roles as the first text/tailwindcss style, then @tailwindcss/browser " + (require("@tailwindcss/browser/package.json") as { version: string }).version + ". */",
         "(function(){if(document.querySelector(\"style[data-cf-theme]\"))return;var s=document.createElement(\"style\");",
         "s.setAttribute(\"type\",\"text/tailwindcss\");s.setAttribute(\"data-cf-theme\",\"\");s.textContent=" + JSON.stringify(css) + ";",

@@ -2,8 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ShellListThread } from "@/lib/shellSections";
 
 /**
- * Which of this window's commands carry the thread to show next, and with what
- * (docs/notes/next-thread-after-close.md). The pick itself is lib/nextThread.test.ts.
+ * Which of this window's commands carry the thread to show next, and with what. The
+ * pick itself is lib/nextThread.test.ts.
  */
 
 const invokeCommand = vi.hoisted(() => vi.fn());

@@ -229,8 +229,8 @@ describe("dropTarget: a rail", () => {
 });
 
 /**
- * Room for panes (docs/notes/shell-model.md; docs/notes/shell-25f-sizes.md): with the space's tree
- * in the scene, only the drops whose result fits are targets.
+ * Room for panes: with the space's tree in the scene, only the drops whose result fits are
+ * targets.
  */
 describe("dropTarget: only drops whose result fits", () => {
   // p-1 (thread, file, terminal) | p-2 (file). Another column needs 1464 wide; another row 812 tall.

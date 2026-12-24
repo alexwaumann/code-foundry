@@ -233,11 +233,10 @@ func openWithSet(e *glueEnv) (string, string) {
 }
 
 // olderSnooze leaves thread as an older build's snooze left it, before a snooze left its
-// terminals running (docs/notes/snooze-without-teardown.md): its tabs closed into its set
-// (its action runs' tabs dropped), each remembered terminal marked to come back as a fresh
-// shell with the command it ran, its quick terminal, when open, the same, the thread marked
-// snoozed; then its shells ended, as that build's thread store ended them. A layout saved
-// then still restores so.
+// terminals running: its tabs closed into its set (its action runs' tabs dropped), each
+// remembered terminal marked to come back as a fresh shell with the command it ran, its
+// quick terminal, when open, the same, the thread marked snoozed; then its shells ended, as
+// that build's thread store ended them. A layout saved then still restores so.
 func (e *glueEnv) olderSnooze(thread string) {
 	e.t.Helper()
 	st := e.state()
@@ -302,10 +301,10 @@ func (e *glueEnv) olderSnooze(thread string) {
 	}
 }
 
-// A snooze (docs/notes/snooze-without-teardown.md) closes the thread's tab and its linked
-// tabs as closing its tab does: they join its set, their terminals running on. Undoing it
-// (the user's unsnooze) puts its tab back where it was, its set beside it as before, over the
-// same terminals: no fresh shell. Saving for later does the same.
+// A snooze closes the thread's tab and its linked tabs as closing its tab does: they join its
+// set, their terminals running on. Undoing it (the user's unsnooze) puts its tab back where
+// it was, its set beside it as before, over the same terminals: no fresh shell. Saving for
+// later does the same.
 func TestLayoutGlueSnoozeAndUndo(t *testing.T) {
 	for _, form := range []string{"until", "save"} {
 		t.Run(form, func(t *testing.T) {
@@ -324,7 +323,7 @@ func TestLayoutGlueSnoozeAndUndo(t *testing.T) {
 			settle()
 			st := e.state()
 			// The thread's pane held only its tab once its set was put away: it stays, with
-			// New thread in its place (docs/notes/put-away-undo.md).
+			// New thread in its place.
 			if got := tabsByPane(st.Space(st.CurrentSpace)); len(got) != 1 || !strings.HasSuffix(got[0], ":compose//") {
 				t.Fatalf("tabs after the snooze %v, want the thread's pane with only the empty composer", got)
 			}
@@ -473,7 +472,7 @@ func TestLayoutGlueArchiveAndRemove(t *testing.T) {
 }
 
 // An archive keeps a pane whose only tab was the thread's, New thread in its place, with the
-// focus it had; a pane with other tabs shows its next one (docs/notes/put-away-undo.md).
+// focus it had; a pane with other tabs shows its next one.
 func TestLayoutGlueArchiveKeepsThePane(t *testing.T) {
 	e := newGlueEnv(t, []thread.Thread{th("th-a"), th("th-b"), th("th-c")}, nil)
 	a := e.apply(&core.OpenThread{Thread: "th-a", Focus: true}).Result

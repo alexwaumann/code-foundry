@@ -1,5 +1,5 @@
 /* Ember keeps its own colours in every theme, and stays alive with Reduce Motion
-   on, all of it: add no reduced-motion rule for it (docs/notes/ember-flame.md). */
+   on, all of it: add no reduced-motion rule for it. */
 .cf-flame, .cf-ember-sparks, .cf-ember-welcome, .cf-ember-header, .cf-ember-air, .cf-ember-coals {
   --cf-flame-tip: #ffad26;
   --cf-flame-orange: #ff7025;
@@ -159,7 +159,7 @@
 .cf-ember-lookout .cf-flame { pointer-events: auto; }
 
 /* The art's fixed colours. What moves is written to it by the pose rig
-   (rig/, docs/notes/ember-flame.md): no keyframes and no transitions here. */
+   (rig/): no keyframes and no transitions here. */
 .cf-flame .gaze { fill: var(--cf-flame-eye); }
 .cf-flame :is(.thought, .call) { fill: var(--cf-flame-orange); }
 .cf-flame .cheeks { fill: var(--cf-flame-cheek); }

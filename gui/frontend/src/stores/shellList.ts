@@ -2,7 +2,6 @@
  * What the shell's sidebar is built from (lib/shellSections.ts): the classic list's keys
  * (stores/context.ts) with each thread's space, the current space's drafts, and the options.
  * Also the sidebar's thread order for the keys (cmd+1..9, thread.next/previous).
- * See docs/notes/shell-16-sidebar.md.
  */
 import { useMemo } from "react";
 import { useShallow } from "zustand/react/shallow";

@@ -1,7 +1,6 @@
 /**
- * PageService and the page.* commands (docs/notes/page-ownership-daemon.md), as the GUI half
- * reads them (docs/notes/page-ownership-gui.md, page-storage-per-file.md): who owns each page
- * file and whether it is trusted, with every page's storage and fetch.
+ * PageService and the page.* commands, as the GUI half reads them: who owns each page file
+ * and whether it is trusted, with every page's storage and fetch.
  *
  * Every thread that showed the file (an html item in its log: view.inline, a scripted thread's
  * card) or opened it with view.open.page owns it, and the thread whose pages directory
@@ -15,8 +14,8 @@
  * Paths are resolved through the mock's links (POST /__mock/fs/link), as the daemon follows
  * symlinks. Trust is enforced here as there: storage, fetch and a command naming a page
  * (UiContext.page_path) that is not trusted are refused whatever the GUI sends. A new
- * owner or decision is published on the page source (docs/notes/page-access-live.md); world.ts
- * publishes a removed thread there too.
+ * owner or decision is published on the page source; world.ts publishes a removed thread there
+ * too.
  */
 import { createHash } from "node:crypto";
 import { Code, ConnectError } from "@connectrpc/connect";

@@ -1,8 +1,7 @@
 /**
  * Keeps the native window's background on the active theme's sheet (gui/windowbg.go).
  * The page paints the canvas (--cf-canvas) over it, so it only shows before the page loads and while a
- * resize outruns the page; the host saves the colours so the next launch opens in them
- * (docs/notes/theme-engine-3-settings.md).
+ * resize outruns the page; the host saves the colours so the next launch opens in them.
  */
 import { setWindowBackground, type WindowBackgroundView } from "@/api/app";
 import { themeById } from "@/themes";

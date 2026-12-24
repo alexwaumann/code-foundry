@@ -14,9 +14,8 @@ import (
 	core "github.com/alexwaumann/code-foundry/internal/layout"
 )
 
-// tab.reopen (docs/notes/shell-model.md, "Reopening closed tabs"; docs/notes/shell-25c-keys-drafts.md):
-// the newest tab or pane the user closed in a space comes back. The layout keeps the history
-// and puts the entry back (internal/layout reopen.go); this verb tells it which tabs can no
+// tab.reopen: the newest tab or pane the user closed in a space comes back. The layout keeps the
+// history and puts the entry back (internal/layout reopen.go); this verb tells it which tabs can no
 // longer come back for reasons only the daemon knows: a thread archived or removed, a file
 // gone from disk. A terminal's tab comes back as a fresh shell, which the daemon's layout glue
 // starts (Result.Fresh).

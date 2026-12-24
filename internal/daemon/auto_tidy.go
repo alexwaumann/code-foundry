@@ -15,15 +15,15 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 )
 
-// Auto-tidy (docs/notes/auto-tidy.md): on the wall clock, at the snooze wake check's
-// interval and once at start, the daemon saves for later the user's threads idle longer than
-// threads.auto_save_after and archives the threads saved for later longer than
-// threads.auto_archive_after. Both are off by default and read on every tick, so a change
-// applies at the next one. The thread rules are the thread store's (thread.AutoSaveDue,
-// thread.AutoArchiveDue, checked again under its lock by AutoSave and AutoArchive); this glue
-// adds the one it cannot see, a notification naming the thread, and tells the user in the
-// bell: one card per kind under a fixed key (SourceThreads), replaced by each tick that put
-// threads away, info level, not time-sensitive, so no Dock badge or bounce.
+// Auto-tidy: on the wall clock, at the snooze wake check's interval and once at start, the
+// daemon saves for later the user's threads idle longer than threads.auto_save_after and
+// archives the threads saved for later longer than threads.auto_archive_after. Both are off
+// by default and read on every tick, so a change applies at the next one. The thread rules
+// are the thread store's (thread.AutoSaveDue, thread.AutoArchiveDue, checked again under its
+// lock by AutoSave and AutoArchive); this glue adds the one it cannot see, a notification
+// naming the thread, and tells the user in the bell: one card per kind under a fixed key
+// (SourceThreads), replaced by each tick that put threads away, info level, not
+// time-sensitive, so no Dock badge or bounce.
 
 // Keys of auto-tidy's two cards (SourceThreads).
 const (

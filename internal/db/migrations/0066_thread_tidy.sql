@@ -1,5 +1,5 @@
--- Auto-tidy's state per thread (threads.auto_save_after, threads.auto_archive_after;
--- docs/notes/auto-tidy.md), in milliseconds, 0 for none:
+-- Auto-tidy's state per thread (threads.auto_save_after,
+-- threads.auto_archive_after), in milliseconds, 0 for none:
 --   auto_saved_after_ms: set while the daemon's own save for later holds, how long the thread
 --     had been idle by the setting then (unsnoozing it, the user saving it again, a timed
 --     snooze or an archive clears it);

@@ -1,36 +1,32 @@
 // What a page in Code Foundry's frame cannot do by itself (internal/preview frame.go
-// writes this into every HTML document the frame loads; docs/notes/page-frame-links.md).
-// The frame is a sandboxed iframe in the app's window: it cannot open a window, show a
-// dialog or save a file, and a link that left it would show a site that cannot sign in
-// with no way back. So a link to another site, and window.open, go to the user's browser
-// through the app ({ type: "cf:open", url }), and alert, confirm, prompt and downloads
-// tell the app they did nothing ({ type: "cf:unsupported", what, text }), which the
-// page's strip shows. A form sent to another site goes the same ways: a GET to the browser
-// after a press, a POST reported; a POST to the page's own files, which nothing answers, is
-// reported too. A link or form whose target would open a window (_blank, <base target>, a
-// name no frame has, _top) loads in the frame instead. Where the browser has the Navigation
-// API, a script's own location = … (or a refresh) to another site is caught too. A frame
-// inside the page posts to the page, not the app, so the page's script sends on what its
-// own frames report. Every document answers the
-// app's { type: "cf:ping", seq } after a load with { type: "cf:here", seq }, and says when it
-// goes on to a document at its own origin ({ type: "cf:going" }): a frame whose document
-// answers nothing went to another site, and the app offers to load the page again
-// (docs/notes/leftovers-pages.md). The answer also says what the document loaded from its
-// own origin and whether it uses the app's theme, so the app reloads it ({ type: "cf:reload" })
-// when one of its files is written, and on a theme change only when it uses the theme, and
-// how tall the document is and how far the page library's TSX loader got (a page check:
-// docs/notes/page-self-check.md). The page's uncaught errors and rejections, the files it
-// could not load and the loader's own errors go to the app too ({ type: "cf:script-error",
-// kind, message, where }; the loader's end is { type: "cf:loader", state }); a page
-// in an opaque origin keeps localStorage, sessionStorage and cookies in memory until it
-// reloads (docs/notes/page-frame-states.md). It says where the page is scrolled to
-// ({ type: "cf:scroll" }) and goes back there when the app's ping hands that back, so a page
-// loaded again where it was shown before opens where the reader left it
-// (docs/notes/pages-tab-polish.md). The app's chords pressed in the page (cmd or ctrl, and
-// an Escape the page left alone) go to the app as { type: "cf:chord", ... }, which runs the
-// few that only change what the window shows (docs/notes/page-frame-keys.md). The app's find bar
-// searches the page through the script in front of this one (find.js; docs/notes/page-find.md).
-// No bridge is needed: a page that never loads the bridge's script gets this too.
+// writes this into every HTML document the frame loads). The frame is a sandboxed iframe in the
+// app's window: it cannot open a window, show a dialog or save a file, and a link that left it
+// would show a site that cannot sign in with no way back. So a link to another site, and
+// window.open, go to the user's browser through the app ({ type: "cf:open", url }), and alert,
+// confirm, prompt and downloads tell the app they did nothing ({ type: "cf:unsupported", what,
+// text }), which the page's strip shows. A form sent to another site goes the same ways: a GET
+// to the browser after a press, a POST reported; a POST to the page's own files, which nothing
+// answers, is reported too. A link or form whose target would open a window (_blank, <base
+// target>, a name no frame has, _top) loads in the frame instead. Where the browser has the
+// Navigation API, a script's own location = … (or a refresh) to another site is caught too. A
+// frame inside the page posts to the page, not the app, so the page's script sends on what its
+// own frames report. Every document answers the app's { type: "cf:ping", seq } after a load with
+// { type: "cf:here", seq }, and says when it goes on to a document at its own origin ({ type:
+// "cf:going" }): a frame whose document answers nothing went to another site, and the app offers
+// to load the page again. The answer also says what the document loaded from its own origin and
+// whether it uses the app's theme, so the app reloads it ({ type: "cf:reload" }) when one of its
+// files is written, and on a theme change only when it uses the theme, and how tall the document
+// is and how far the page library's TSX loader got (a page check). The page's uncaught errors
+// and rejections, the files it could not load and the loader's own errors go to the app too ({
+// type: "cf:script-error", kind, message, where }; the loader's end is { type: "cf:loader",
+// state }); a page in an opaque origin keeps localStorage, sessionStorage and cookies in memory
+// until it reloads. It says where the page is scrolled to ({ type: "cf:scroll" }) and goes back
+// there when the app's ping hands that back, so a page loaded again where it was shown before
+// opens where the reader left it. The app's chords pressed in the page (cmd or ctrl, and an
+// Escape the page left alone) go to the app as { type: "cf:chord", ... }, which runs the few
+// that only change what the window shows. The app's find bar searches the page through the
+// script in front of this one (find.js). No bridge is needed: a page that never loads the
+// bridge's script gets this too.
 (function () {
   var pageFind = window.__cfFind;
   delete window.__cfFind;
@@ -170,18 +166,18 @@
     return (ua && ua.isActive) || performance.now() - pressedAt < GESTURE_MS;
   }
 
-  // The app's chords pressed in the page (docs/notes/page-frame-keys.md): keys in the frame
-  // never reach the app's document, so cmd+k, cmd+w, a space's or a pane's chord, and Escape
-  // out of full screen did nothing once the user clicked into a page. In the bubble phase,
-  // after the page's own handlers: a chord the page took (preventDefault) is the page's. A
-  // key with cmd or ctrl goes as { type: "cf:chord", key, code, meta, ctrl, alt, shift },
-  // but never the page's own editing keys (copy, paste, cut, select all, undo and redo,
-  // cmd with an arrow, Backspace, Delete, Home, End, Tab or Enter), nor a ctrl key in a text
-  // field (a field's own line editing); and a plain Escape, unless the page's bridge sends its
-  // own (cf:key). Nothing typed without cmd or ctrl leaves the page. The app takes this only
-  // while the user is in the frame, and runs only the chords its own list names: the page
-  // can post the same message itself, so this list is the user's comfort, not a guard. The keys
-  // of the find bar do not come here: find takes them before the page hears of them.
+  // The app's chords pressed in the page: keys in the frame never reach the app's document, so
+  // cmd+k, cmd+w, a space's or a pane's chord, and Escape out of full screen did nothing once
+  // the user clicked into a page. In the bubble phase, after the page's own handlers: a chord
+  // the page took (preventDefault) is the page's. A key with cmd or ctrl goes as { type:
+  // "cf:chord", key, code, meta, ctrl, alt, shift }, but never the page's own editing keys
+  // (copy, paste, cut, select all, undo and redo, cmd with an arrow, Backspace, Delete, Home,
+  // End, Tab or Enter), nor a ctrl key in a text field (a field's own line editing); and a
+  // plain Escape, unless the page's bridge sends its own (cf:key). Nothing typed without cmd or
+  // ctrl leaves the page. The app takes this only while the user is in the frame, and runs only
+  // the chords its own list names: the page can post the same message itself, so this list is
+  // the user's comfort, not a guard. The keys of the find bar do not come here: find takes them
+  // before the page hears of them.
   var MAX_KEY = 32;
   var MODIFIERS = { Meta: 1, Control: 1, Alt: 1, Shift: 1, CapsLock: 1, Fn: 1, OS: 1 };
   var EDITING_CODES = { KeyC: 1, KeyV: 1, KeyX: 1, KeyA: 1, KeyZ: 1 };
@@ -375,8 +371,8 @@
     else early.push([what, text]);
   }
 
-  // The page's own errors (a page check reads them; docs/notes/page-self-check.md): held
-  // until the app's ping like the reports above, at most MAX_ERRORS of them per document.
+  // The page's own errors (a page check reads them): held until the app's ping like the
+  // reports above, at most MAX_ERRORS of them per document.
   var MAX_ERRORS = 50;
   var errorsTold = 0;
   var heldErrors = [];
@@ -645,13 +641,13 @@
 
   // Where the reader is in the page's own document: { type: "cf:scroll", x, y, path } at most
   // once a frame while it scrolls, so the app can put it back when it loads the page again (a
-  // tab shown again, a card scrolled back to; docs/notes/pages-tab-polish.md). The app hands
-  // it back with its ping after the load ({ scroll: { x, y, path } }), and it goes back only
-  // into the same file, with no fragment (a hash route or an anchor places the page itself),
-  // still at the top (the page did not place itself), and only until the user scrolls,
-  // presses or types, the page scrolls itself, or RESTORE_MS pass: it is tried again as the
-  // document grows (a page drawn after its data came). Only the document's own scroll: a
-  // region that scrolls inside the page is the page's.
+  // tab shown again, a card scrolled back to). The app hands it back with its ping after the
+  // load ({ scroll: { x, y, path } }), and it goes back only into the same file, with no
+  // fragment (a hash route or an anchor places the page itself), still at the top (the page
+  // did not place itself), and only until the user scrolls, presses or types, the page
+  // scrolls itself, or RESTORE_MS pass: it is tried again as the document grows (a page drawn
+  // after its data came). Only the document's own scroll: a region that scrolls inside the
+  // page is the page's.
   var RESTORE_MS = 3000;
   var scrollQueued = false;
   function px(v) {

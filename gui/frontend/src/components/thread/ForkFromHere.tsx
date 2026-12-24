@@ -19,8 +19,8 @@ function useForkAvailability(threadId: string): "hidden" | "missing" | "ok" {
 const LABEL = "Fork from here";
 
 /**
- * The icon-only button in a turn's gutter, right after Copy (docs/notes/fork-from-here-button.md);
- * GutterRow holds its fork (useForkFromTurn), so the gutter shows while it runs.
+ * The icon-only button in a turn's gutter, right after Copy; GutterRow holds its fork
+ * (useForkFromTurn), so the gutter shows while it runs.
  */
 export function ForkFromHereButton({ threadId, held, onFork }: { threadId: string; held: boolean; onFork: () => void }) {
   const availability = useForkAvailability(threadId);

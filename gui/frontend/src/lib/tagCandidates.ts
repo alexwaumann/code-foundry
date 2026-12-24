@@ -1,9 +1,8 @@
 /**
- * What the composer offers to tag besides skills and files (docs/notes/composer-thread-pr-tags.md):
- * other threads under `@` (a "Threads" group above "Files") and pull requests after `#`.
- * Both come from what the GUI already holds: the thread list (stores/threads.ts) and the
- * pull requests it knows (lib/knownPrs.ts, the one list every picker reads). Pure:
- * matching, ranking, caps and rows.
+ * What the composer offers to tag besides skills and files: other threads under `@` (a "Threads"
+ * group above "Files") and pull requests after `#`. Both come from what the GUI already holds: the
+ * thread list (stores/threads.ts) and the pull requests it knows (lib/knownPrs.ts, the one list
+ * every picker reads). Pure: matching, ranking, caps and rows.
  */
 import type { PullRequestView } from "@/api/gh";
 import type { ThreadView } from "@/api/threads";

@@ -3,7 +3,7 @@
  * stay the one surface: action.run (a thread's header menu, a Projects row's menu, Rerun),
  * action.add / action.edit / action.remove (the editor), terminal.kill (Stop) and
  * terminal.close (closing a finished run's tab, Rerun). Plus the toast for a failed
- * worktree-create run. See docs/notes/actions-2-gui.md.
+ * worktree-create run.
  */
 import { notify } from "@/lib/notify";
 import { runFromResult, type ActionRunFinishedView } from "@/api/actions";

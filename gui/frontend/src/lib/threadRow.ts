@@ -25,10 +25,9 @@ export function isNoGit(projects: ProjectLookup, projectId: string): boolean {
 export const NO_PROJECT = "No project";
 
 /**
- * A thread without a project (docs/notes/no-project-1-daemon.md): no workspace, no project
- * id, and a cwd (the daemon's home directory) inside no known project's worktree. Older
- * rows with an empty project id whose path is inside a project are placed by their path
- * instead, so they are not this.
+ * A thread without a project: no workspace, no project id, and a cwd (the daemon's home
+ * directory) inside no known project's worktree. Older rows with an empty project id whose
+ * path is inside a project are placed by their path instead, so they are not this.
  */
 export function isNoProject(s: Pick<ThreadView, "projectId" | "workspaceId" | "worktreePath">, projects: ProjectLookup): boolean {
   if (s.projectId || s.workspaceId) return false;
@@ -47,9 +46,9 @@ export interface ThreadRowModel {
   noProject: boolean;
   /**
    * The branch checked out in the cwd, read from its HEAD (branch, else the short head, else
-   * the directory name; docs/notes/thread-checkouts.md); "" without git. A multi-project
-   * thread with no checkout to read there (its workspace's folder, a plain folder) shows the
-   * branch it was created for (Thread.branch).
+   * the directory name); "" without git. A multi-project thread with no checkout to read
+   * there (its workspace's folder, a plain folder) shows the branch it was created for
+   * (Thread.branch).
    */
   branch: string;
   /** The cwd's project is not a git repository: show the No git badge instead of a branch. */
@@ -57,7 +56,7 @@ export interface ThreadRowModel {
   /**
    * What line 2 names instead of the project for a thread of several projects (or one that
    * runs in its workspace's folder): its workspace's name, else "N projects"; null for a
-   * single-project thread (docs/notes/workspaces-v2-3-composer.md).
+   * single-project thread.
    */
   set: string | null;
   /** Project name of the checkout a queued Run in moves the thread to; null when none is queued. */

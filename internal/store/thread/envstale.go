@@ -10,15 +10,15 @@ import (
 	"strings"
 )
 
-// Staleness of a running thread's spawn extras (docs/notes/plugins-env-restart.md). A
-// process keeps the environment it was started with, so when a plugin pushes a new
-// session environment (or is enabled, disabled or removed) the running threads it
-// applies to are stale: Thread.PluginEnvStale with a short summary, until a restart
-// (Store.Restart, the effort restart) or the next spawn gives them the new one. Each
-// spawn records a fingerprint of what it got, by source: variable names with hashed
-// values, the PATH entries and the add-dirs, never a value in the clear. The daemon
-// calls CheckSpawnExtras whenever a contribution may have changed; it asks the extras
-// again for every running thread (SpawnInfo.Probe) and compares, so a change that is
+// Staleness of a running thread's spawn extras. A process keeps the environment it
+// was started with, so when a plugin pushes a new session environment (or is enabled,
+// disabled or removed) the running threads it applies to are stale:
+// Thread.PluginEnvStale with a short summary, until a restart (Store.Restart, the
+// effort restart) or the next spawn gives them the new one. Each spawn records a
+// fingerprint of what it got, by source: variable names with hashed values, the PATH
+// entries and the add-dirs, never a value in the clear. The daemon calls
+// CheckSpawnExtras whenever a contribution may have changed; it asks the extras again
+// for every running thread (SpawnInfo.Probe) and compares, so a change that is
 // undone, or the same values pushed again, is no change.
 
 // maxEnvChange bounds PluginEnvChange.

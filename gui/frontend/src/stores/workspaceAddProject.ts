@@ -1,7 +1,6 @@
 /**
  * "Add project" on a workspace from a menu (an index row's context menu, the workspace page's ⋯): the workspace's
  * page shows, with its Projects card's Add project list open (components/projects/WorkspaceProjects.tsx).
- * docs/notes/projects-table-2-context-menus.md.
  */
 import { create } from "zustand";
 import { useUiStore, workspacePage } from "./ui";

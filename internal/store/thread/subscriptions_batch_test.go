@@ -116,7 +116,7 @@ func TestWakeBatchWindow(t *testing.T) {
 			if got := wakeSizes(t, items); !slices.Equal(got, tt.want) {
 				t.Errorf("messages = %v, want %v:\n%s", got, tt.want, describeItems(items))
 			}
-			// One wake or a batch, the lead is told how its replies show (worker-card.md).
+			// One wake or a batch, the lead is told how its replies show.
 			for _, w := range wakes(items) {
 				if !strings.HasSuffix(w.Text, "\n\n"+WakeReplyNote) {
 					t.Errorf("wake text does not end with the reply note:\n%s", w.Text)

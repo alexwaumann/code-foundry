@@ -9,9 +9,9 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 )
 
-// LinkPullRequest links a pull request to a thread by hand (docs/notes/pr-daemon-actions.md).
-// The store republishes the thread when the link is new. With review it links the pull
-// request as a review of review_head_sha instead (prlink_review.go), republished always.
+// LinkPullRequest links a pull request to a thread by hand. The store republishes the thread
+// when the link is new. With review it links the pull request as a review of review_head_sha
+// instead (prlink_review.go), republished always.
 func (h *Thread) LinkPullRequest(ctx context.Context, req *connect.Request[v1.LinkThreadPullRequestRequest]) (*connect.Response[v1.LinkThreadPullRequestResponse], error) {
 	link := h.store.LinkPullRequest
 	if req.Msg.GetReview() {

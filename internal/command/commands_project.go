@@ -191,8 +191,8 @@ func RegisterProject(r *Registry, b ProjectBackend, notGit NotGitFunc) error {
 				{Name: "delete-branch", Type: Bool, Description: "Also delete the branch when it is merged into the default branch (with --force: always)"},
 				{Name: "force", Type: Bool, Description: "Remove even with uncommitted changes, deleting them (without it: asked), or while a thread, terminal or workspace uses it; with --delete-branch, delete an unmerged branch too"},
 			},
-			// The project may be left out: the path names it (W4 finding 2: inside a
-			// thread, --path alone was "not available in this context").
+			// The project may be left out: the path names it (inside a thread, --path
+			// alone was "not available in this context").
 			When:           func(c Context) bool { return hasActiveWorktree(c) && !notGit(c) },
 			WhyUnavailable: whyNoWorktree(notGit),
 			Confirm:        "Remove worktree {path}? This deletes files on disk.",

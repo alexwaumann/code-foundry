@@ -68,8 +68,8 @@ const noop = (): void => undefined;
 
 /**
  * The bar: base ← head, then the files control with the counts, Unified | Split, and at the
- * right end `review`, the slot a Review button goes in (docs/notes/pr-diff-tab.md). Before the
- * diff has loaded there is no files control.
+ * right end `review`, the slot a Review button goes in. Before the diff has loaded there is no
+ * files control.
  */
 function Bar({ base, head, files, review }: { base: string; head: string; files: ReactNode; review?: ReactNode }) {
   const refs = base && head ? `${base} ← ${head}` : "";
@@ -236,7 +236,6 @@ function Loaded({ tabId, target, rail, height, base, head, url, review }: { tabI
  * file view over GitHub's diff, so any pull request shows, with or without a checkout. A bar
  * (base ← head, the files control, Unified | Split, the Review slot); at PR_RAIL_MIN and wider
  * the file list is a column on the left, narrower the files control is the list.
- * docs/notes/pr-diff-tab.md.
  */
 export function PrDiffView({ tabId, target, review }: { tabId: string; target: PrDiffTarget; review?: ReactNode }) {
   const key = pullRequestKey(target.slug, target.number);

@@ -116,15 +116,15 @@ func baseFromOrigin(st *settings.Store) func() bool {
 	return func() bool { return st.Settings().Projects.BaseFromOrigin }
 }
 
-// includeIgnored is file search's files.include_ignored patterns, read at every search
-// (docs/notes/file-search-1-includes.md).
+// includeIgnored is file search's files.include_ignored patterns, read at every
+// search.
 func includeIgnored(st *settings.Store) func() []string {
 	return func() []string { return st.Settings().Files.IncludeIgnored }
 }
 
 // newWorktreeDefault is the thread store's Options.NewWorktreeDefault: whether
 // threads.default_worktree is a new worktree, read at every Move that leaves the
-// placement to it (docs/notes/move-no-project-1-daemon.md).
+// placement to it.
 func newWorktreeDefault(st *settings.Store) func() bool {
 	return func() bool { return st.Settings().Threads.DefaultWorktree == settings.WorktreeNew }
 }

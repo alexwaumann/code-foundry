@@ -3,10 +3,9 @@ import { CF, mockPost, openApp, resetMock, threadsOpenAsTabs } from "./fixtures"
 import { openThread } from "./shell";
 
 /**
- * The log preview (docs/notes/file-previews-6-logs.md). Parsing, the layout of a row, the
- * filter and which kind a file is are vitest's (src/components/files/previews/); this file
- * keeps what only a browser shows: where the list is scrolled when it opens and after a
- * re-read.
+ * The log preview. Parsing, the layout of a row, the filter and which kind a file is are
+ * vitest's (src/components/files/previews/); this file keeps what only a browser shows:
+ * where the list is scrolled when it opens and after a re-read.
  */
 
 const file = (page: Page) => page.getByTestId("file-tab");

@@ -11,16 +11,16 @@ import (
 	"time"
 )
 
-// Wake subscriptions to plugins' wake sources (docs/notes/plugins-wake-sources.md). A
-// plugin declares sources in its manifest; a thread subscribes to "<plugin>/<source>"
-// with args (TargetPlugin, CondFired), and the plugin fires the source with a match:
-// every subscription whose args all equal the match's is woken (FirePlugin). The
-// thread store does not know the plugin store: the daemon adapts it (SetPluginWakes)
-// to resolve a new subscription's args (defaults, the subscriber's context) and to tell
-// the plugin about subscriptions as they come and go (Changed, in order, from one
-// goroutine, never under the store's locks), and the plugin store calls FirePlugin,
-// PluginWakesGone and PluginSubscriptions. A plugin target never fires at subscribe
-// time and survives a daemon restart (the plugin re-arms from PluginSubscriptions).
+// Wake subscriptions to plugins' wake sources. A plugin declares sources in its
+// manifest; a thread subscribes to "<plugin>/<source>" with args (TargetPlugin,
+// CondFired), and the plugin fires the source with a match: every subscription whose
+// args all equal the match's is woken (FirePlugin). The thread store does not know the
+// plugin store: the daemon adapts it (SetPluginWakes) to resolve a new subscription's
+// args (defaults, the subscriber's context) and to tell the plugin about subscriptions
+// as they come and go (Changed, in order, from one goroutine, never under the store's
+// locks), and the plugin store calls FirePlugin, PluginWakesGone and
+// PluginSubscriptions. A plugin target never fires at subscribe time and survives a
+// daemon restart (the plugin re-arms from PluginSubscriptions).
 
 // TargetPlugin is a plugin's wake source ("<plugin>/<source>").
 const TargetPlugin TargetKind = "plugin"

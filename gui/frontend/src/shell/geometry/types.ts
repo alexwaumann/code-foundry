@@ -2,7 +2,6 @@
  * The plain shapes the shell's geometry works on. They follow the daemon's layout JSON
  * (internal/layout, plan 2.3: `t`, `id`, `tabs`, `active`, `dir`, `kids`, `sizes`), keeping only
  * what geometry reads, so a pane tree from the layout slice or a Go test fixture passes as is.
- * See docs/notes/shell-9-geometry.md.
  */
 
 /** A tab as geometry sees it: its kind and the thread it belongs to ("" or absent: none). */
@@ -85,7 +84,7 @@ export function panesOf(root: GeoNode | null): GeoPane[] {
   return out;
 }
 
-/** The panes the user collapsed (docs/notes/shell-25d-collapse.md). */
+/** The panes the user collapsed. */
 export function collapsedOf(root: GeoNode | null): Set<string> {
   return new Set(panesOf(root).flatMap((p) => (p.collapsed ? [p.id] : [])));
 }

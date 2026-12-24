@@ -153,7 +153,7 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 
 	// Before any store opens, and so before any thread can start: what a daemon that died
 	// left running stops first, its Claude above all, which works on in the thread the
-	// next message (or restart wake) resumes (docs/notes/r2-orphans.md).
+	// next message (or restart wake) resumes.
 	children := childproc.NewLedger(p.Children(), log.With("component", "children"))
 	children.StopLeft(ctx)
 
@@ -180,10 +180,9 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 	port := tcpLn.Addr().(*net.TCPAddr).Port
 
 	// The GUI clients of EventService.Watch write the daemon's presence (internal/presence):
-	// whether a window is visible paces the GitHub poll (docs/notes/gh-poll-tiers.md),
-	// whether one is visible and key decides whether an open thread view counts as seen
-	// (docs/notes/alerts-foreground.md). The stores subscribe below, before any server
-	// starts, so before any stream can join.
+	// whether a window is visible paces the GitHub poll, whether one is visible and key
+	// decides whether an open thread view counts as seen. The stores subscribe below, before
+	// any server starts, so before any stream can join.
 	pres := presence.New()
 	clients := api.NewClients(pres)
 	// The threads' tokens, and the scoped ones (agent search's runs), which the loopback
@@ -219,7 +218,7 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 		WithBeforeUnregister(st.archived.unregistering).
 		WithAfterUnregister(unregistered(log, st.action, st.workspace))
 	terminalAPI := api.NewTerminal(st.terminal)
-	// A page's cf.fetch (docs/notes/bridge-fetch.md): never to the daemon's own listeners.
+	// A page's cf.fetch: never to the daemon's own listeners.
 	pageFetch := proxyfetch.New(proxyfetch.Options{UserAgent: "code-foundry/" + opts.Version.Version, OwnPorts: []int{port, pagesPort},
 		Log: log.With("component", "page-fetch")})
 	defer pageFetch.Close()
@@ -247,9 +246,8 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 	// Terminals answer color queries from the theme; dark until the GUI publishes one.
 	st.terminal.SetColors(ctx, terminalColors(theme.DefaultFrame(theme.SchemeDark)))
 	// Who owns each page, the user's answers for pages no thread owns and every page's
-	// storage (docs/notes/page-ownership-daemon.md, page-storage-per-file.md), carried over
-	// once from the threads' own. The preview's floor is theirs too: a file the preview
-	// refuses never gets an owner or an answer.
+	// storage, carried over once from the threads' own. The preview's floor is theirs too:
+	// a file the preview refuses never gets an owner or an answer.
 	pages, err := page.New(ctx, page.Options{
 		Services:    pageFetch,
 		Credentials: plugin.Keychain{Service: pluginKeychainService(p) + "-artifact"}, CredentialMaxBytes: plugin.MaxSecretBytes,
@@ -334,7 +332,7 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 	st.thread.SetPluginWakes(threadPluginWakes{plugins: plugins})
 	st.terminal.SetSpawnExtras(pluginShellExtras(plugins, st.thread))
 	eventsAPI := api.NewEvents(api.EventsDeps{Bus: events, Project: st.project, Terminal: st.terminal, Thread: st.thread, Gh: st.gh, Operations: st.operations, Settings: st.settings, Update: st.update, Workspace: st.workspace, Action: st.action, Plugin: plugins, Skill: st.skills, Memory: st.memory, Themes: st.themes, Search: st.search, Layout: st.layout, Notification: st.notification, Pages: pages, Done: ctx.Done(), Clients: clients})
-	// page.check renders a page in the app's hidden shot window (docs/notes/page-self-check.md).
+	// page.check renders a page in the app's hidden shot window.
 	pageAPI := api.NewPage(pages, st.home, pageFetch).WithChecks(shots).WithResources(plugins).WithArtifactActions(plugins)
 	if err := all.Register(commands, all.Deps{
 		Daemon: command.DaemonInfo{
@@ -553,7 +551,7 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 		"pid", os.Getpid(), "version", opts.Version.Version, "commit", opts.Version.Commit,
 		"socket", p.Socket(), "port", port, "pages_port", pagesPort, "home", p.Home(), "dev_origins", opts.DevOrigins)
 	// Up: the wakes the last stop owes its orchestrators (interrupted children, a
-	// restart notice) can start their threads now (docs/notes/orch-restart-wakes.md).
+	// restart notice) can start their threads now.
 	st.thread.DeliverRestartWakes()
 
 	var runErr error

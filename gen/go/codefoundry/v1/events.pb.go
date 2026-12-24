@@ -123,7 +123,7 @@ const (
 	EventSource_EVENT_SOURCE_NOTIFICATION EventSource = 20
 	// Pages' owners and the user's answers for them (PageService, page.proto): a PageEvent
 	// with `all` (after notification), then one per change. It names the pages to read again,
-	// never their answer (docs/notes/page-access-live.md).
+	// never their answer.
 	EventSource_EVENT_SOURCE_PAGE EventSource = 21
 )
 
@@ -221,7 +221,7 @@ type WatchEventsRequest struct {
 	SinceEpoch string `protobuf:"bytes,3,opt,name=since_epoch,json=sinceEpoch,proto3" json:"since_epoch,omitempty"`
 	// Who is watching. Only GUI clients count toward the daemon's presence, which paces
 	// the GitHub poll: a visible GUI polls at github.poll_interval_seconds, only hidden
-	// ones every 5 minutes, none every 15 (docs/notes/gh-poll-tiers.md).
+	// ones every 5 minutes, none every 15.
 	ClientKind ClientKind `protobuf:"varint,4,opt,name=client_kind,json=clientKind,proto3,enum=codefoundry.v1.ClientKind" json:"client_kind,omitempty"`
 	// A token the client makes up for this stream, naming it in SetClientState. A GUI
 	// stream without one counts with the visibility it opened with.
@@ -231,7 +231,7 @@ type WatchEventsRequest struct {
 	// Whether the client's window is key now, so keystrokes go to it (GUI:
 	// document.hasFocus()). A GUI client that is both visible and focused makes the
 	// daemon's presence "attended": only then does an open thread view count as the
-	// user seeing what Claude produces (docs/notes/alerts-foreground.md).
+	// user seeing what Claude produces.
 	Focused       bool `protobuf:"varint,7,opt,name=focused,proto3" json:"focused,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

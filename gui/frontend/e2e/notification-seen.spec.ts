@@ -2,10 +2,10 @@ import { expect, test, type Page } from "@playwright/test";
 import { mockPost, mockUrl, openApp, resetMock } from "./fixtures";
 
 /**
- * The bell's corner badge (docs/notes/notification-seen.md), what only a real browser shows: the
- * badge on the bell's top-right corner inside the top bar, widening the button for more digits,
- * and opening the list taking it off through the daemon's stream. The looks, tones and when
- * notification.seen runs: src/components/notifications/NotificationBellSeen.test.tsx.
+ * The bell's corner badge, what only a real browser shows: the badge on the bell's top-right
+ * corner inside the top bar, widening the button for more digits, and opening the list taking it
+ * off through the daemon's stream. The looks, tones and when notification.seen runs:
+ * src/components/notifications/NotificationBellSeen.test.tsx.
  */
 
 test.beforeEach(async () => {
@@ -15,7 +15,7 @@ test.beforeEach(async () => {
 const enc = encodeURIComponent;
 const post = (q: string) => mockPost(`notifications/post?${q}`);
 
-/** Waits out the bell glyph's arrival tilt (docs/notes/arrival-tilt.md), which moves its box. */
+/** Waits out the bell glyph's arrival tilt, which moves its box. */
 async function still(page: Page): Promise<void> {
   const icon = page.getByTestId("notification-bell-icon");
   await expect.poll(() => icon.evaluate((el) => el.getAnimations().length)).toBe(0);

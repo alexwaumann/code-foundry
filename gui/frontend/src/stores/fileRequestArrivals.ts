@@ -2,10 +2,9 @@
  * A thread's request that the user edit a file (view.open.file --edit) arrives whole in its File
  * tab's params, written by the daemon in the same open_surface that places the tab: edit, the
  * asker, the request's id, the note, and focus=1 when the user asked to be taken there
- * (internal/command fileAskParams; docs/notes/shell-22-retire-verbs.md). The tab reads them like
- * any params (surfaces/fileTarget.ts fileOfTab), and Save and tell answers the asker
- * (stores/fileRequest.ts). A thread's call never moves the user's focus: the daemon keeps the new
- * tab behind the focused pane's active tab.
+ * (internal/command fileAskParams). The tab reads them like any params (surfaces/fileTarget.ts
+ * fileOfTab), and Save and tell answers the asker (stores/fileRequest.ts). A thread's call never
+ * moves the user's focus: the daemon keeps the new tab behind the focused pane's active tab.
  *
  * This watcher does what only the window knows, once per request:
  * - with focus=1 the editor takes the keyboard at the end of the line, once it is on screen;

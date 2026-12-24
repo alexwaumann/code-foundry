@@ -11,9 +11,9 @@ import (
 )
 
 // Budgets replace the line caps and the guide's soft cap, which measured the wrong thing and
-// moved with every addition (docs/notes/guide-budgets.md). They are bytes because bytes are
-// what a test can count without a tokenizer, and only a proxy: Opus 5.5 gets 2.3 to 2.9
-// bytes per token, depending on the file. Tiers follow who pays:
+// moved with every addition. They are bytes because bytes are what a test can count without
+// a tokenizer, and only a proxy: Opus 5.5 gets 2.3 to 2.9 bytes per token, depending on the
+// file. Tiers follow who pays:
 //
 //   - every request of every thread: strict, nothing to spare;
 //   - a skill's body, when it loads: looser;
@@ -70,11 +70,11 @@ const (
 	threadPromptBudget = 1_514
 	// userThreadPromptBudget is UserThreadPrompt's size on 2026-12-02: the app memory's clause,
 	// moved out of ThreadPrompt (whose budget gave up its bytes) since only a thread the user
-	// started may write the memory (child-thread-memory-prompt.md).
+	// started may write the memory.
 	userThreadPromptBudget = 128
-	// replyPromptBudget is ReplyPrompt's size on 2026-11-19 (turn-gutter.md): the reply rule
-	// every thread but a resident gets after ThreadPrompt. Apart from ThreadPrompt's budget,
-	// whose bytes route skills; every request pays for it all the same.
+	// replyPromptBudget is ReplyPrompt's size on 2026-11-19: the reply rule every thread but
+	// a resident gets after ThreadPrompt. Apart from ThreadPrompt's budget, whose bytes
+	// route skills; every request pays for it all the same.
 	replyPromptBudget = 291
 	guideBudget       = 11_000
 	topicBudget       = 29_000

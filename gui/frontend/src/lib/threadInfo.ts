@@ -1,8 +1,7 @@
 /**
- * The thread info card's row models (docs/notes/thread-info-card.md, design
- * docs/sketches/thread-info v14): which git state row shows, which action the action row
- * offers, what a pull request's lines say, and when the git buttons wait for the model.
- * Pure; the card's components select the inputs narrowly (components/threadinfo).
+ * The thread info card's row models: which git state row shows, which action the action
+ * row offers, what a pull request's lines say, and when the git buttons wait for the
+ * model. Pure; the card's components select the inputs narrowly (components/threadinfo).
  */
 import type { ActionPickView, ActionView } from "@/api/actions";
 import type { PullRequestView } from "@/api/gh";

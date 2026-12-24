@@ -4,7 +4,7 @@ import (
 	"slices"
 )
 
-// Thread tabs an old window opened (docs/notes/shell-24a-import-moves.md, item 3).
+// Thread tabs an old window opened.
 //
 // A window from before the shell, still open against a daemon that has the shell, takes its
 // chords from the daemon's command list: its cmd+j runs terminal.quick, which opens the

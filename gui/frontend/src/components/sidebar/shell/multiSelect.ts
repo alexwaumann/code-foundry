@@ -1,9 +1,8 @@
 import { createContext } from "react";
 
 /**
- * Whether the rows under it take part in the sidebar's multi-selection (docs/notes/sidebar-bulk-select.md):
- * the expanded list's ThreadListbox provides true; the rail's lists do not, so their rows never
- * show it.
+ * Whether the rows under it take part in the sidebar's multi-selection: the expanded list's ThreadListbox
+ * provides true; the rail's lists do not, so their rows never show it.
  */
 export const MultiSelectEnabled = createContext(false);
 

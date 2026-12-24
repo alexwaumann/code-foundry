@@ -16,11 +16,10 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/version"
 )
 
-// Ember, the resident agent (docs/notes/ember-2-store.md): its store lives in
-// <home>/residents/ember, reads the ember.* settings through emberConfig (live: every
-// settings change calls ConfigChanged), hooks its worker defaults and its permission
-// rules into the thread store, and writes its own skill (code-foundry-ember) into its
-// skills directory.
+// Ember, the resident agent: its store lives in <home>/residents/ember, reads the
+// ember.* settings through emberConfig (live: every settings change calls
+// ConfigChanged), hooks its worker defaults and its permission rules into the thread
+// store, and writes its own skill (code-foundry-ember) into its skills directory.
 
 // emberConfig maps the settings onto the Ember store's Config.
 func emberConfig(s settings.Settings) ember.Config {

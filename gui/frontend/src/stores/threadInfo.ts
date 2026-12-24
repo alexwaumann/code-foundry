@@ -1,8 +1,8 @@
 /**
- * What the thread info card reads besides the stores it selects from directly
- * (docs/notes/thread-info-card.md): the installed editor apps, each member project's action
- * pick for the thread, and the card's own sends. Everything it runs is a registry command
- * (thread.send, worktree.reveal, worktree.open.editor, …) or an existing store action.
+ * What the thread info card reads besides the stores it selects from directly: the
+ * installed editor apps, each member project's action pick for the thread, and the card's
+ * own sends. Everything it runs is a registry command (thread.send, worktree.reveal,
+ * worktree.open.editor, …) or an existing store action.
  */
 import { notify } from "@/lib/notify";
 import { useEffect } from "react";

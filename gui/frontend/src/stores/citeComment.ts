@@ -1,8 +1,7 @@
 /**
- * What closes or saves a thread's comment popover (docs/notes/citations.md, "The comment
- * stays open"): only Save, Cancel or Escape in it, and a click on another composer chip of
- * the thread, which saves first. Apart from stores/cite (which holds the state) because
- * saving writes the draft (stores/compose).
+ * What closes or saves a thread's comment popover: only Save, Cancel or Escape in it, and
+ * a click on another composer chip of the thread, which saves first. Apart from
+ * stores/cite (which holds the state) because saving writes the draft (stores/compose).
  */
 import { newCitationId } from "@/lib/citation";
 import { dropComment, endEdit, focusCiteTarget, getCommentText, getEditing, getOpenComment, insertCite, openComment, requestEdit } from "./cite";
@@ -41,9 +40,9 @@ export function saveComment(draftKey: string, opts: { dropEmpty?: boolean } = {}
 /**
  * The thread's draft was sent (cleared): a chip whose comment was being edited went with it.
  * The open edit stays open, with what was typed, as a comment on a new quote of the same
- * passage, which Save puts in the next message (sending does not save or close it:
- * docs/notes/citations.md). An edit hanging over the chip (its quote not in the thread) has
- * nowhere to show and closes. An edit only asked for (its quote still being found) ends.
+ * passage, which Save puts in the next message (sending does not save or close it). An edit
+ * hanging over the chip (its quote not in the thread) has nowhere to show and closes. An
+ * edit only asked for (its quote still being found) ends.
  */
 export function releaseEdit(draftKey: string): void {
   const open = getOpenComment(draftKey);

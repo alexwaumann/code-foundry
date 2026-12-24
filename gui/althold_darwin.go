@@ -14,16 +14,14 @@ package main
 #include <time.h>
 #include <unistd.h>
 
-// A listen-only event tap for the hold key (docs/notes/dictate-anywhere.md): Option still
-// reaches other apps. Everything here runs on the one thread that created the tap, except
-// cfAltTapStop and cfAltTapEscape. The callback never enters Go: it writes a fixed-size
-// record to a pipe that Go reads, and a full pipe drops the record rather than hold up the
-// tap.
+// A listen-only event tap for the hold key: Option still reaches other apps. Everything
+// here runs on the one thread that created the tap, except cfAltTapStop and
+// cfAltTapEscape. The callback never enters Go: it writes a fixed-size record to a pipe
+// that Go reads, and a full pipe drops the record rather than hold up the tap.
 //
 // A second tap beside it keeps one key from the app in front: the Escape that cancels a
-// dictation (docs/notes/dictation-hold-key.md). Every key waits for a tap like that, so it is
-// off except while a dictation runs. It sits at the session, ahead of the listening tap, so
-// what it takes only it reports.
+// dictation. Every key waits for a tap like that, so it is off except while a dictation runs.
+// It sits at the session, ahead of the listening tap, so what it takes only it reports.
 
 // cfAltRecord is decoded by decodeAltRecord. Under PIPE_BUF, so a write is all or nothing.
 typedef struct {

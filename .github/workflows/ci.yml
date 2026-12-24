@@ -1,6 +1,6 @@
 name: ci
 
-# Two different things under one name (docs/notes/ci-rethink.md, docs/notes/local-sweep.md):
+# Two different things under one name:
 #
 #   pull_request   One job, `attested`. It is green when the head commit carries a
 #                  "local-check" status naming its tree (posted by `make attest` after a

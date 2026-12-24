@@ -13,8 +13,8 @@ import (
 )
 
 // pluginNotifications adapts the notification store to plugin.NotificationSink: a plugin's
-// notifications are the store's with source = the plugin's name
-// (docs/notes/notifications-2-plugins.md). Neither store imports the other.
+// notifications are the store's with source = the plugin's name. Neither store imports the
+// other.
 type pluginNotifications struct{ store pluginNotificationStore }
 
 // pluginNotificationStore is the part of the notification store plugins reach.

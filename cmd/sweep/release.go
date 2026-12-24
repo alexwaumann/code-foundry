@@ -10,10 +10,10 @@ import (
 	"time"
 )
 
-// The tip release of the newest green commit (docs/notes/local-sweep.md). A green sweep
-// starts release.yml, and each tick after that looks at its run until it has ended. A run
-// that no GitHub runner took is started again, as a new attempt of the same run, so that
-// one commit has one release. A run that failed in its own steps is not.
+// The tip release of the newest green commit. A green sweep starts release.yml, and each
+// tick after that looks at its run until it has ended. A run that no GitHub runner took
+// is started again, as a new attempt of the same run, so that one commit has one release.
+// A run that failed in its own steps is not.
 
 // releaseWaits is how long after a start came to nothing the next one follows; when they
 // are used up, the release is given up.
@@ -233,7 +233,7 @@ func (s *sweeper) releaseRuns(ctx context.Context) ([]workflowRun, error) {
 }
 
 // noRunner says whether a red run is red only because GitHub had no runner for it: none of
-// its red jobs ran a step (docs/notes/sweep-retry.md).
+// its red jobs ran a step.
 func (s *sweeper) noRunner(ctx context.Context, run int64) (bool, error) {
 	var list struct {
 		Jobs []struct {

@@ -12,10 +12,10 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// thread.read (docs/notes/agents-5-cli.md): a conversation as an agent reads it, a log that
-// says what happened with a page of its latest items. The daemon pages
-// (ListThreadItemsRequest.query), so a long conversation is not sent whole. It is not
-// thread.transcript, which gives a page all of a transcript to draw.
+// thread.read: a conversation as an agent reads it, a log that says what happened with a
+// page of its latest items. The daemon pages (ListThreadItemsRequest.query), so a long
+// conversation is not sent whole. It is not thread.transcript, which gives a page all of a
+// transcript to draw.
 
 // ThreadReadPage is thread.read's --json: the items it printed, and where to read on. Like
 // thread.transcript it is read both ways.

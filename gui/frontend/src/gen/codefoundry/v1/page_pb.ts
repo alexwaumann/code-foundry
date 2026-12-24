@@ -56,9 +56,9 @@ export type PageAccess = Message<"codefoundry.v1.PageAccess"> & {
 
   /**
    * The page's first owner (owners[0]): the thread a page acts for where no thread of its
-   * own is given, such as a File tab linked to a thread that is not one of its owners
-   * (docs/notes/page-storage-per-file.md). It stays the same while that thread exists,
-   * whoever shows or writes the page later. Empty: no thread owns it.
+   * own is given, such as a File tab linked to a thread that is not one of its owners. It
+   * stays the same while that thread exists, whoever shows or writes the page later.
+   * Empty: no thread owns it.
    *
    * @generated from field: string owner_thread = 2;
    */
@@ -772,8 +772,8 @@ export type PageEvent = Message<"codefoundry.v1.PageEvent"> & {
   /**
    * The resolved paths whose cf.storage a write changed (SetPageStorage), from any client:
    * a client with frames on one reads it again (PageStorage) and hands it to them, so every
-   * open copy of a page hears another's write (docs/notes/page-storage-change-event.md). Not
-   * a change of access: paths stays empty for it. An event names only one of the two.
+   * open copy of a page hears another's write. Not a change of access: paths stays empty for
+   * it. An event names only one of the two.
    *
    * @generated from field: repeated string storage_paths = 4;
    */
@@ -1284,9 +1284,8 @@ export const PageService: GenService<{
   },
   /**
    * PageStorage is what a page keeps with cf.storage: one JSON object per page file,
-   * whichever thread the page acts for and whether or not a thread owns it
-   * (docs/notes/page-storage-per-file.md), handed back to the page as it loads.
-   * PermissionDenied for a page that is not trusted.
+   * whichever thread the page acts for and whether or not a thread owns it, handed
+   * back to the page as it loads. PermissionDenied for a page that is not trusted.
    *
    * @generated from rpc codefoundry.v1.PageService.PageStorage
    */
@@ -1309,18 +1308,17 @@ export const PageService: GenService<{
     output: typeof SetPageFileStorageResponseSchema;
   },
   /**
-   * ProxyFetch makes one HTTP request for a page (the bridge's cf.fetch,
-   * docs/notes/bridge-fetch.md): the daemon is not subject to the browser's CORS check, so
-   * a page reaches an API that does not allow the pages origin. No cookies, no Origin, no
-   * Code Foundry token; up to 5 redirects of the same scheme; a request body of 1 MiB and a
-   * response body of 8 MiB at most; at most 8 at once per page file (more wait). A non-2xx
-   * status is a response, not an error. InvalidArgument for a bad URL, a scheme other than
-   * http(s), a header the daemon does not send, a body too big or a destination it refuses
-   * (loopback, link-local, unspecified, the daemon's own ports); DeadlineExceeded after
-   * timeout_ms; ResourceExhausted for a response too big; Unavailable for a network error;
-   * PermissionDenied for a page that is not trusted. Cancelling the call aborts the request.
-   * With document_id, for the page SDK's fetch from a self-contained page, the
-   * id must be of the bytes the file has now. FailedPrecondition otherwise: load the page again.
+   * ProxyFetch makes one HTTP request for a page (the bridge's cf.fetch): the daemon is not
+   * subject to the browser's CORS check, so a page reaches an API that does not allow the pages
+   * origin. No cookies, no Origin, no Code Foundry token; up to 5 redirects of the same scheme;
+   * a request body of 1 MiB and a response body of 8 MiB at most; at most 8 at once per page
+   * file (more wait). A non-2xx status is a response, not an error. InvalidArgument for a bad
+   * URL, a scheme other than http(s), a header the daemon does not send, a body too big or a
+   * destination it refuses (loopback, link-local, unspecified, the daemon's own ports);
+   * DeadlineExceeded after timeout_ms; ResourceExhausted for a response too big; Unavailable for
+   * a network error; PermissionDenied for a page that is not trusted. Cancelling the call aborts
+   * the request. With document_id, for the page SDK's fetch from a self-contained page, the id
+   * must be of the bytes the file has now. FailedPrecondition otherwise: load the page again.
    *
    * @generated from rpc codefoundry.v1.PageService.ProxyFetch
    */
@@ -1331,14 +1329,13 @@ export const PageService: GenService<{
   },
   /**
    * CheckPage has the app render the page once, off screen, as a card of the thread it acts
-   * for would show it, and answers what that render saw (page.check;
-   * docs/notes/page-self-check.md): whether it loaded, its script, loader and resource
-   * errors, the bridge calls refused or failed, what the frame could not do, its height and
-   * how long it took to settle, and a PNG when asked. The render is the app host's
-   * (UiService.WatchShots): nothing that needs a click runs, no question is asked, and its
-   * cf.storage writes are not saved. FailedPrecondition when no app window is open (the
-   * message says so) or the page is not trusted; the path errors of GetPage;
-   * DeadlineExceeded when the app did not answer in time.
+   * for would show it, and answers what that render saw (page.check): whether it loaded,
+   * its script, loader and resource errors, the bridge calls refused or failed, what the
+   * frame could not do, its height and how long it took to settle, and a PNG when asked.
+   * The render is the app host's (UiService.WatchShots): nothing that needs a click runs,
+   * no question is asked, and its cf.storage writes are not saved. FailedPrecondition when
+   * no app window is open (the message says so) or the page is not trusted; the path errors
+   * of GetPage; DeadlineExceeded when the app did not answer in time.
    *
    * @generated from rpc codefoundry.v1.PageService.CheckPage
    */

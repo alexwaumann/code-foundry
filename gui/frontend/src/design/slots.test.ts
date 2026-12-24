@@ -3,7 +3,7 @@ import indexCss from "../index.css?raw";
 import { COMPONENT_ALIASES, isSlot, SLOT_NAMES } from "@/themes/slots";
 
 /**
- * The theme tiers (docs/notes/theme-slots-1-engine.md), strictly:
+ * The theme tiers, strictly:
  * - index.css's alias block declares exactly COMPONENT_ALIASES, each a bare var() of a slot,
  *   on `:root` and every `[data-theme-scope]`;
  * - every colour Tailwind exposes (`--color-X: var(--X)` in @theme) is an alias there or a
@@ -57,7 +57,7 @@ describe("theme tiers", () => {
     expect(exposed.filter(({ utility, name }) => name.startsWith("--cf-") && `--${utility}` !== name)).toEqual([]);
   });
 
-  // docs/notes/theme-slots-2-components.md: components use bg-cf-*, text-cf-*, border-cf-*, ...
+  // Components use bg-cf-*, text-cf-*, border-cf-*, ...
   it("every --cf-* slot has a Tailwind utility (--color-cf-<slot>)", () => {
     const exposed = new Set([...code(indexCss).matchAll(/--color-(cf-[\w-]+):\s*var\(--cf-[\w-]+\)/g)].map((m) => `--${m[1] ?? ""}`));
     const cf = SLOT_NAMES.filter((n) => n.startsWith("--cf-"));

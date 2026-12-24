@@ -1,7 +1,7 @@
 /**
- * The second line of a sidebar thread row (docs/notes/thread-list.md): what the thread is
- * doing or waiting on, in words and a colour, and whether "project @ branch" follows.
- * Pure, over the thread view; the row renders it (components/sidebar/SidebarRow.tsx).
+ * The second line of a sidebar thread row: what the thread is doing or waiting on, in
+ * words and a colour, and whether "project @ branch" follows. Pure, over the thread view;
+ * the row renders it (components/sidebar/SidebarRow.tsx).
  */
 import type { ThreadView } from "@/api/threads";
 import { formatAge } from "./duration";
@@ -21,8 +21,8 @@ import { hasSetupWork, setupCurrentStep, setupFailure } from "./threadSetup";
  * - "waiting": "Waiting" (muted, an hourglass before it), then the place: the thread ended
  *   its turn while child threads it subscribed to still work (lib/waiting); idle-like
  * - "transcriptDeleted": "Transcript deleted" (red, a trash icon before it), then the place:
- *   Claude Code deleted the thread's transcript, so it cannot continue
- *   (docs/notes/transcript-deleted.md). Wins over everything: the thread is stopped for good.
+ *   Claude Code deleted the thread's transcript, so it cannot continue. Wins over everything:
+ *   the thread is stopped for good.
  * - "settingUp": "Setting up" (sky), the step it is on as its detail: a thread's setup runs,
  *   with more to do than start Claude (lib/threadSetup; only that reads as "working").
  * - "setupFailed": "Setup failed" (red), why in a line as its detail; "setupCancelled":
@@ -159,10 +159,10 @@ export function statusText(l: StatusLine, now: number): string {
 export type TipStatusTone = Extract<StatusTone, "amber" | "red">;
 
 /**
- * Whether the thread tooltip shows a status row under the name, and in which tone
- * (docs/notes/tooltip-status-reason.md): only for a thread that needs the user (amber) or
- * is in error or was interrupted (red), whose line 2 the row usually truncates. Null for
- * finished, working and idle. The text is `statusText`, untruncated.
+ * Whether the thread tooltip shows a status row under the name, and in which tone: only
+ * for a thread that needs the user (amber) or is in error or was interrupted (red), whose
+ * line 2 the row usually truncates. Null for finished, working and idle. The text is
+ * `statusText`, untruncated.
  */
 export function tipStatusTone(kind: StatusLineKind): TipStatusTone | null {
   const tone = statusTones[kind];

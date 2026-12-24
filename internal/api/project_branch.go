@@ -13,8 +13,7 @@ import (
 )
 
 // WithStacked sets what DeleteBranch asks about the open pull requests based on a branch it
-// deletes from GitHub, which would close them for good (docs/notes/pr-safety.md); nil asks
-// nothing.
+// deletes from GitHub, which would close them for good; nil asks nothing.
 func (h *Project) WithStacked(stacked gh.Stacked) *Project {
 	h.stacked = stacked
 	return h

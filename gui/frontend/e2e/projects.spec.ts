@@ -4,13 +4,11 @@ import { layoutState, openShellApp, paneNode, paneOf, rowNode } from "./shell";
 import { openLayout, openProjectsTab, PROJECTS_TAB, sizePane } from "./shell-pages";
 
 /**
- * The Projects view (docs/notes/projects-redesign-1-index.md): the index (rows by last
- * activity, status sentences, pills, setup links, filter, keyboard), a project's page
- * (header, picker, checkouts table, kind variants, details, narrow layout), the workspace
- * page's header, navigation (the space's one Projects tab keeping its page), and a project's Worktrees without threads with the remove
- * confirm (docs/notes/projects-redesign-2-leftovers.md, project-page-3-leftovers.md). The mock's projects: code-foundry (repo-cf) and
- * ghostty-playground (repo-gp) on GitHub, dotfiles (repo-dot, a remote that is not
- * GitHub), sketches (repo-sk, git without a remote) and writing (repo-wr, no git).
+ * The Projects view: the index (rows by last activity, status sentences, pills, setup links, filter, keyboard), a project's page
+ * (header, picker, checkouts table, kind variants, details, narrow layout), the workspace page's header, navigation (the space's one
+ * Projects tab keeping its page), and a project's Worktrees without threads with the remove confirm. The mock's projects: code-foundry
+ * (repo-cf) and ghostty-playground (repo-gp) on GitHub, dotfiles (repo-dot, a remote that is not GitHub), sketches (repo-sk, git
+ * without a remote) and writing (repo-wr, no git).
  */
 
 test.beforeEach(async () => {
@@ -158,8 +156,8 @@ test("narrow: with the Diff tab open, Sync and the slug drop and Open in Finder 
   await expect(page.getByTestId("details-reveal")).toHaveText("Open in Finder");
 });
 
-// Details' Open in Finder: the split hover (docs/notes/thread-info-split-hover.md) on two real
-// buttons. Which items its ⋯ lists and what they run: ProjectPage.test.tsx.
+// Details' Open in Finder: the split hover on two real buttons. Which items its ⋯ lists and
+// what they run: ProjectPage.test.tsx.
 test("Details' Open in Finder: two blocks with a 2px seam, the one under the pointer bright, the other half; menu open: only the ⋯", async ({ page }) => {
   await openProjectsTab(page);
   await openProjectPage(page, "repo-cf");

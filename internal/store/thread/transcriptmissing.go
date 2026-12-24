@@ -7,14 +7,14 @@ import (
 	"strings"
 )
 
-// Threads whose transcript is gone (docs/notes/transcript-deleted.md). Claude Code
-// deletes transcripts older than its cleanupPeriodDays setting (30 days by default). A
-// thread whose conversation was saved (ClaudeSessionID: set only once its transcript was
-// seen) cannot resume it then, and a new conversation in its place would be a different
-// thread under the old one's name and history: its start is refused
-// (ErrTranscriptMissing) and Thread.TranscriptMissing tells clients. A reseed is the one
-// route that starts over (FreshStart); archive and remove work as ever. A resident thread
-// (Ember) starts a new conversation as before: it reseeds every epoch anyway.
+// Threads whose transcript is gone. Claude Code deletes transcripts older than its
+// cleanupPeriodDays setting (30 days by default). A thread whose conversation was saved
+// (ClaudeSessionID: set only once its transcript was seen) cannot resume it then, and a
+// new conversation in its place would be a different thread under the old one's name and
+// history: its start is refused (ErrTranscriptMissing) and Thread.TranscriptMissing tells
+// clients. A reseed is the one route that starts over (FreshStart); archive and remove
+// work as ever. A resident thread (Ember) starts a new conversation as before: it reseeds
+// every epoch anyway.
 
 // TranscriptMissingMessage is what a refused start says, the CLI's words too.
 const TranscriptMissingMessage = "Claude Code deleted this thread's transcript (its cleanupPeriodDays setting, " +

@@ -11,9 +11,8 @@ export interface ThreadsData {
    * The user's threads in display order: creation time, then id. Owned threads (a
    * plugin's, ThreadView.owner, or a resident one, ThreadView.resident) are left out, so
    * nothing that lists the user's threads (the sidebar, attention counts and the dock,
-   * lineage, pickers) shows them: their plugin opens them
-   * (docs/notes/plugins-6-thread-terminal.md); a resident's own row is the GUI's to add
-   * (docs/notes/ember-1-primitives.md).
+   * lineage, pickers) shows them: their plugin opens them; a resident's own row is the
+   * GUI's to add.
    */
   order: readonly string[];
   /** The owned threads, in the same order; absent when there are none. */
@@ -252,11 +251,11 @@ export function hideThread(id: string): () => void {
  * The thread needs the user: needs-attention, in any state. The daemon persists status, so a
  * thread whose process stopped (or outlived a daemon restart) while asking a question or waiting
  * on a permission prompt still counts. "error" (interrupted) does not, and neither does a
- * notification naming the thread: the bell counts those (docs/notes/notifications-4-row-mark.md).
- * Nor does a thread whose transcript Claude Code deleted (transcriptMissing), whatever status it
- * kept: it cannot continue, so nothing the user does there answers it. It stays a red error row
- * in Active (lib/thread.ts threadGroup) and is never in the Dock badge, the window title, Needs
- * you, a space tab's count, the Needs you jump or an alert.
+ * notification naming the thread: the bell counts those. Nor does a thread whose transcript
+ * Claude Code deleted (transcriptMissing), whatever status it kept: it cannot continue, so
+ * nothing the user does there answers it. It stays a red error row in Active (lib/thread.ts
+ * threadGroup) and is never in the Dock badge, the window title, Needs you, a space tab's count,
+ * the Needs you jump or an alert.
  */
 export function isAttention(s: Pick<ThreadView, "status" | "state"> & Partial<Pick<ThreadView, "transcriptMissing">>): boolean {
   return s.status === "attention" && s.transcriptMissing !== true;
@@ -268,11 +267,10 @@ export function isAttention(s: Pick<ThreadView, "status" | "state"> & Partial<Pi
  * archiving one that was waiting (usually a finished turn) says the user is done with it,
  * snoozing says not until later, and it sits in a collapsed section; but a snoozed thread another
  * thread's message started can ask for a permission or an answer, which it shows under Needs you
- * with the snooze held (docs/notes/snooze-holds-archive-refuses.md). A snoozed thread counts again
- * once the daemon wakes it ("snooze ended" attention, snoozedUntilMs cleared). Neither does a
- * thread hidden from the sidebar (lib/inSidebar.ts: another thread created it and that
- * creator still exists): its creator answers it, not the user. Nor one whose transcript is gone
- * (isAttention).
+ * with the snooze held. A snoozed thread counts again once the daemon wakes it ("snooze ended"
+ * attention, snoozedUntilMs cleared). Neither does a thread hidden from the sidebar
+ * (lib/inSidebar.ts: another thread created it and that creator still exists): its creator answers
+ * it, not the user. Nor one whose transcript is gone (isAttention).
  */
 export function attentionIds(data: ThreadsData): string[] {
   return data.order.filter((id) => {

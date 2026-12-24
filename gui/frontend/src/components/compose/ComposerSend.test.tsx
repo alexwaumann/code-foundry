@@ -225,7 +225,7 @@ describe("thread tags (composer-threads.spec.ts)", () => {
   });
 });
 
-describe("sending in the background (docs/notes/instant-threads-4-composer.md)", () => {
+describe("sending in the background", () => {
   beforeEach(() => {
     seedComposer({ "threads.default_worktree": "new" });
   });

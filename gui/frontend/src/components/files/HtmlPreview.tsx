@@ -24,23 +24,20 @@ import { FileEmptyState, FileLoading } from "./states";
  * folder too broad to hand a page), at a granted URL (FilesystemService.PreviewFile), so its
  * scripts run and its relative links, stylesheets, scripts and images resolve; the network
  * is open for CDNs. A srcdoc frame could do none of that: its links resolved against the
- * app's own URL and navigated the frame into the app's blank shell (docs/notes/
- * html-preview-interactive.md). The frame (HtmlFrame, shared with a thread's inline pages)
- * reloads when the file's text changes (the thread edited it), and the page in it when a file
- * it loaded under its scope is written (its stylesheet, its script). A footer says what the
- * page can reach.
+ * app's own URL and navigated the frame into the app's blank shell. The frame (HtmlFrame,
+ * shared with a thread's inline pages) reloads when the file's text changes (the thread
+ * edited it), and the page in it when a file it loaded under its scope is written (its
+ * stylesheet, its script). A footer says what the page can reach.
  *
- * Whom the page acts for comes with the grant (usePageThread; docs/notes/page-ownership-gui.md,
- * page-storage-per-file.md): a trusted page for the tab's own thread when it owns the page, else
- * the page's first owner, named in the footer when that is not the tab's thread. The footer says
- * which, in every state (pageFooterLead), and trusts the page or stops (PageTrust). The tab
- * follows the daemon's word about the page whenever it changes (docs/notes/page-access-live.md):
- * a trust decision made anywhere or a new or removed owner (the page event,
+ * Whom the page acts for comes with the grant (usePageThread): a trusted page for the tab's own
+ * thread when it owns the page, else the page's first owner, named in the footer when that is
+ * not the tab's thread. The footer says which, in every state (pageFooterLead), and trusts the
+ * page or stops (PageTrust). The tab follows the daemon's word about the page whenever it
+ * changes: a trust decision made anywhere or a new or removed owner (the page event,
  * stores/pageAnswers.ts), a Refresh, an edit, and a call the daemon refused because the page is
- * not trusted any more (`onStale`) read the grant
- * again; the frame follows the new grant (HtmlFrame). Where the reader left the page is kept
- * per tab (the panel and the file) while the app runs, and the page opens there when the tab
- * loads it again (HtmlFrame `scrollKey`, docs/notes/pages-tab-polish.md).
+ * not trusted any more (`onStale`) read the grant again; the frame follows the new grant
+ * (HtmlFrame). Where the reader left the page is kept per tab (the panel and the file) while the
+ * app runs, and the page opens there when the tab loads it again (HtmlFrame `scrollKey`).
  */
 export function HtmlPreview({ path, text, name, page: own, reloads = 0 }: { path: string; text: string; name: string; page?: { title: string } | undefined; /** The user's Refresh presses: each loads the page again, as written. */ reloads?: number }) {
   const grant = usePreviewGrant("", path);

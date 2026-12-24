@@ -1,7 +1,7 @@
 /**
- * Opening a pull request's diff tab (surfaces/prDiffTarget.ts, docs/notes/pr-diff-tab.md),
- * as openPullRequestInPanel (stores/prPanel.ts) opens its pull request: straight through the
- * host seam, like every other surface's tab, no command of its own.
+ * Opening a pull request's diff tab (surfaces/prDiffTarget.ts), as openPullRequestInPanel
+ * (stores/prPanel.ts) opens its pull request: straight through the host seam, like every
+ * other surface's tab, no command of its own.
  */
 import { findTab, groupOfTab, openTab, pullRequestTabId, tabPlace, type TabTarget } from "@/shell/host";
 import { prDiffTab } from "@/surfaces/prDiffTarget";

@@ -13,11 +13,11 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 )
 
-// thread.stop-waiting (docs/notes/wait-list-daemon.md): the waiting strip's Stop waiting.
-// It removes the thread's wakes and stops its background shells. It asks first only when
-// there are shells, naming them, since a shell is the one thing it ends. Child threads
-// are not stopped, only no longer listened to, so the words never say they are. Ember's
-// thread refuses it (the store): its wakes run its board.
+// thread.stop-waiting: the waiting strip's Stop waiting. It removes the thread's wakes
+// and stops its background shells. It asks first only when there are shells, naming them,
+// since a shell is the one thing it ends. Child threads are not stopped, only no longer
+// listened to, so the words never say they are. Ember's thread refuses it (the store):
+// its wakes run its board.
 
 // StopWaitingBackend is the slice of ThreadService thread.stop-waiting needs.
 type StopWaitingBackend interface {

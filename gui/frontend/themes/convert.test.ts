@@ -32,8 +32,8 @@ describe("generated files", () => {
     }
   });
 
-  // Overrides are for what the rules cannot say; a new one belongs in this list and in
-  // docs/notes/theme-slots-1-engine.md with its reason.
+  // Overrides are for what the rules cannot say; a new one belongs in this list, with
+  // its reason beside the override.
   it("overrides stay few: only these themes and slots", () => {
     const got = Object.fromEntries(
       buildCatalog(inputs)

@@ -213,9 +213,9 @@ function PageLoading() {
 }
 
 /**
- * The global Pull Requests page (docs/notes/prs-page-2-gui.md): activity charts, five
- * summary cards that filter the page, then the viewer's review queue and own pull requests
- * in every repository, the rest open in the tracked ones, and this week's merges.
+ * The global Pull Requests page: activity charts, five summary cards that filter the page,
+ * then the viewer's review queue and own pull requests in every repository, the rest open
+ * in the tracked ones, and this week's merges.
  */
 export function PullRequestsPage() {
   useEffect(() => watchProjects(), []);

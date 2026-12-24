@@ -8,11 +8,10 @@ import { useModelChoices } from "@/stores/settings";
 import type { EditorProps } from "./editor";
 
 /**
- * ember.worker_models (docs/notes/ember-3-gui.md): one chip per model of the registry
- * (its label, "Opus 5.5"), pressed while the model is in the list; a click toggles it. The
- * last pressed chip cannot be released (Ember needs one). A model added goes to the end:
- * new workers take the list in order, round robin. Every model is shown, so there is no
- * "+ Add".
+ * ember.worker_models: one chip per model of the registry (its label, "Opus 5.5"), pressed
+ * while the model is in the list; a click toggles it. The last pressed chip cannot be
+ * released (Ember needs one). A model added goes to the end: new workers take the list in
+ * order, round robin. Every model is shown, so there is no "+ Add".
  */
 export function WorkerModelsEditor({ field, value, pending, invalid, commit }: EditorProps) {
   const models = useModelChoices();

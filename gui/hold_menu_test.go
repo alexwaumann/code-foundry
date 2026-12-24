@@ -9,7 +9,7 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 )
 
-// What the menu bar item asks of the hold key (docs/notes/dictation-menu-bar.md).
+// What the menu bar item asks of the hold key.
 
 // startFromMenu runs the menu's Start dictation until it listens, and returns how much was logged.
 func (r *holdRig) startFromMenu(t *testing.T, listening string) int {

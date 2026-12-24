@@ -1,7 +1,7 @@
 /**
- * Whether the user is in a frame now (docs/notes/settings-user-only.md): the app has focus,
- * the frame has it too, and it came there by the pointer or Tab, or the pointer is over the
- * frame now. A frame that takes the focus for itself does not count.
+ * Whether the user is in a frame now: the app has focus, the frame has it too, and it came
+ * there by the pointer or Tab, or the pointer is over the frame now. A frame that takes the
+ * focus for itself does not count.
  */
 
 /** How soon after Tab a focus entering the frame is that Tab's. */
@@ -16,7 +16,7 @@ export interface FrameAttention {
 /**
  * Watches the frame `frame` returns (the element changes when the page reloads). `onEnter` hears
  * the user entering it (by the pointer or Tab): the host's own focus change, which no page can
- * make (docs/notes/page-frame-keys.md: the frame's pane takes the focus).
+ * make (the frame's pane takes the focus).
  */
 export function watchFrameAttention(frame: () => HTMLIFrameElement | null, onEnter?: () => void): FrameAttention {
   let entered = false;

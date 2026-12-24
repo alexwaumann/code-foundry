@@ -2,10 +2,10 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { infoCardOff, mockPost, openApp, openProjectPage, resetMock, row } from "./fixtures";
 
 /**
- * A copy shows where it was pressed (docs/notes/toast-success-rule.md): what only the real
- * theme CSS shows is the check's colour, the success slot, in both schemes. The check, its
- * name and its timing: src/components/copy/CopyButton.test.tsx; no toast, and a menu's copy
- * that keeps its toast: ThreadInfoCard.test.tsx and menus.test.ts.
+ * A copy shows where it was pressed: what only the real theme CSS shows is the check's
+ * colour, the success slot, in both schemes. The check, its name and its timing:
+ * src/components/copy/CopyButton.test.tsx; no toast, and a menu's copy that keeps its
+ * toast: ThreadInfoCard.test.tsx and menus.test.ts.
  */
 
 test.beforeEach(async () => {

@@ -2,8 +2,8 @@ import { expect, test, type Page } from "@playwright/test";
 import { mockPost, openApp, resetMock, row } from "./fixtures";
 
 /**
- * The API-retry note of a rendered thread's composer (docs/notes/api-retry-note.md)
- * over the mock's "Fix stale PR badge".
+ * The API-retry note of a rendered thread's composer over the mock's "Fix stale PR
+ * badge".
  */
 
 test.beforeEach(async () => {

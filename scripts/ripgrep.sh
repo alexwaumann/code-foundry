@@ -6,8 +6,7 @@
 # sha256). Idempotent: exits early when the binary is there. The archive's sha256 is
 # checked against the pin before anything is unpacked, and only `rg` is taken from it.
 # `make build` copies it to bin/code-foundry-rg, which `make package` ships beside the
-# daemon (docs/notes/file-search-3-ripgrep.md). Its licences are in
-# scripts/THIRD-PARTY-NOTICES.txt, which ships with it.
+# daemon. Its licences are in scripts/THIRD-PARTY-NOTICES.txt, which ships with it.
 #
 # Official binaries rather than a source build: they are what ripgrep's own release
 # publishes, statically link PCRE2, need only libSystem and libiconv, target macOS 11, and

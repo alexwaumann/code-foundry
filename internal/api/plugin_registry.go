@@ -13,9 +13,8 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/plugin/registry"
 )
 
-// PluginService's registry half (docs/notes/plugins-7-registry.md): Browse, Install,
-// Update, Uninstall. The store implements plugin.Installer;
-// one that does not answers Unimplemented.
+// PluginService's registry half: Browse, Install, Update, Uninstall. The store
+// implements plugin.Installer; one that does not answers Unimplemented.
 
 func (h *Plugin) installer() (plugin.Installer, error) {
 	if inst, ok := h.store.(plugin.Installer); ok {

@@ -10,8 +10,8 @@ import (
 )
 
 // view/toast (registered with the surface methods in surface_act.go). The host announces
-// the success level and the description (docs/notes/toast-plugin-levels.md): an older host
-// shows success as info and drops the description.
+// the success level and the description: an older host shows success as info and drops the
+// description.
 
 // maxToastsPerSecond bounds a plugin's toasts.
 const maxToastsPerSecond = 1
@@ -86,7 +86,7 @@ func truncateToast(s string, limit int) string {
 
 // toastNotify is a toast without an instance as a notification: the text is the title and
 // the description (if any) goes under it, like every other toast. The plugin's name is not
-// on it (docs/notes/toast-plugin-levels.md).
+// on it.
 func toastNotify(t SurfaceToast) *v1.UiIntent_Notify {
 	return &v1.UiIntent_Notify{Level: toastLevels[t.Level], Title: t.Text, Body: t.Description}
 }

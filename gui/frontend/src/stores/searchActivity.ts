@@ -1,8 +1,8 @@
 /**
- * What the app knows of agent searches outside the dialog, for the sidebar's search row
- * (docs/notes/search-sidebar-row.md). EventService's search source sends it whole, on
- * connect and per change, so every event replaces it: a snapshot after a reconnect or a
- * daemon restart leaves nothing of the old state, a lost run's "running" included.
+ * What the app knows of agent searches outside the dialog, for the sidebar's search
+ * row. EventService's search source sends it whole, on connect and per change, so every
+ * event replaces it: a snapshot after a reconnect or a daemon restart leaves nothing of
+ * the old state, a lost run's "running" included.
  */
 import { create } from "zustand";
 import type { SearchActivityView } from "@/api/search";

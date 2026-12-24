@@ -1,9 +1,9 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
 /**
- * Helpers for the thread specs on the window shell (docs/notes/shell-model.md): reaching a thread
- * that waits on the user (a click on its Needs you row's title opens its popup, a click on the
- * rest of the row opens the thread), and the thread header's one menu.
+ * Helpers for the thread specs on the window shell: reaching a thread that waits on the user (a
+ * click on its Needs you row's title opens its popup, a click on the rest of the row opens the
+ * thread), and the thread header's one menu.
  */
 
 /** The thread pane showing `id`. */

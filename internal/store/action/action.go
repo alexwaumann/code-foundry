@@ -19,8 +19,7 @@
 // starts (RunRecord: action, thread, runner, start), which outlives a restart. Background runs are killed
 // when the store closes (daemon shutdown), when their project is unregistered
 // (ProjectRemoved), and by KillRuns (the daemon calls it when a thread or worktree goes
-// away). See docs/notes/actions-1-daemon.md. The ports a running run listens on come from
-// a probe (ports.go, docs/notes/action-run-ports.md).
+// away). The ports a running run listens on come from a probe (ports.go).
 package action
 
 import (
@@ -311,7 +310,7 @@ type Owner struct {
 // ThreadPlace is where a thread works (Options.Thread): its cwd and the cwd's project
 // ("" for a thread in a workspace's folder or in no project), and the checkout of every
 // project of its set, the cwd's among them, by project id. A run a thread owns goes to
-// the checkout of the action's project (docs/notes/thread-project-set.md).
+// the checkout of the action's project.
 type ThreadPlace struct {
 	ProjectID string
 	Worktree  string

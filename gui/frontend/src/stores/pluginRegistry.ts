@@ -1,10 +1,10 @@
 /**
- * The plugin registries for Settings → Plugins → Browse (docs/notes/plugins-7-registry.md):
- * the merged index (PluginService.Browse, re-read when the daemon says it changed), the
- * install progress the daemon reports per plugin (PluginEvent.install_progress), and the
- * actions, which run the plugin.* commands so their errors and confirms flow the normal
- * way: install (then plugin.enable, whose consent dialog asks before anything runs),
- * update and uninstall (the Settings dialog's purge choice, confirmed there once).
+ * The plugin registries for Settings → Plugins → Browse: the merged index
+ * (PluginService.Browse, re-read when the daemon says it changed), the install progress the
+ * daemon reports per plugin (PluginEvent.install_progress), and the actions, which run the
+ * plugin.* commands so their errors and confirms flow the normal way: install (then
+ * plugin.enable, whose consent dialog asks before anything runs), update and uninstall (the
+ * Settings dialog's purge choice, confirmed there once).
  */
 import { create } from "zustand";
 import type { InvokeResultView } from "@/api/command";
@@ -126,7 +126,7 @@ export async function installPlugin(name: string): Promise<void> {
     }
     usePluginRegistryStore.setState((s) => ({ progress: applyInstallProgress(s.progress, { ref: name, name, version: out?.version ?? "", phase: "done", message: "", bytes: 0 }) }));
     void loadBrowse();
-    // The row shows it enabled: no success toast (Settings' rows, docs/notes/toast-success-rule.md).
+    // The row shows it enabled: no success toast (Settings' rows).
     if (out && !out.bundled && !out.enabled) await runCommand("plugin.enable", { name: out.name || name }, undefined, { inView: true });
   } catch (err) {
     usePluginRegistryStore.setState((s) => ({ progress: { ...s.progress, [name]: { ref: name, name, version: "", phase: "failed", message: errorMessage(err), bytes: 0 } } }));
@@ -162,7 +162,7 @@ export function dismissInstallFailure(name: string): void {
  * Runs one command for a row: busy while it runs, its failure kept under the row (and
  * toasted). Null when it failed or the user declined a confirm. A row already busy is left
  * alone (null). No success toast: the row shows the new state (its switch, version or
- * status; an uninstalled row goes), as a saved setting does (docs/notes/toast-success-rule.md).
+ * status; an uninstalled row goes), as a saved setting does.
  */
 async function act(name: string, action: RegistryAction, command: string, args: Record<string, string>): Promise<InvokeResultView | null> {
   if (usePluginRegistryStore.getState().busy[name]) return null;

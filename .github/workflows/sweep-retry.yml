@@ -1,10 +1,10 @@
 name: sweep-retry
 
 # Re-runs a red weekly clean-machine run (the ci workflow on its schedule) whose red jobs
-# never got a runner (scripts/sweep-retry.sh, docs/notes/sweep-retry.md). GitHub gives up
-# on a hosted macOS job that no runner picked up in about 15 minutes; the run is then red
-# with nothing tested. A run cannot re-run itself, so this is its own workflow, started
-# when the ci workflow finishes.
+# never got a runner (scripts/sweep-retry.sh). GitHub gives up on a hosted macOS job that
+# no runner picked up in about 15 minutes; the run is then red with nothing tested. A run
+# cannot re-run itself, so this is its own workflow, started when the ci workflow
+# finishes.
 #
 # The re-run is asked for with the workflow's own token. Its result is another finished
 # ci run, which starts this workflow again (the next attempt, or nothing if a job really

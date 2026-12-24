@@ -89,7 +89,7 @@ export type WatchEventsRequest = Message<"codefoundry.v1.WatchEventsRequest"> & 
   /**
    * Who is watching. Only GUI clients count toward the daemon's presence, which paces
    * the GitHub poll: a visible GUI polls at github.poll_interval_seconds, only hidden
-   * ones every 5 minutes, none every 15 (docs/notes/gh-poll-tiers.md).
+   * ones every 5 minutes, none every 15.
    *
    * @generated from field: codefoundry.v1.ClientKind client_kind = 4;
    */
@@ -114,7 +114,7 @@ export type WatchEventsRequest = Message<"codefoundry.v1.WatchEventsRequest"> & 
    * Whether the client's window is key now, so keystrokes go to it (GUI:
    * document.hasFocus()). A GUI client that is both visible and focused makes the
    * daemon's presence "attended": only then does an open thread view count as the
-   * user seeing what Claude produces (docs/notes/alerts-foreground.md).
+   * user seeing what Claude produces.
    *
    * @generated from field: bool focused = 7;
    */
@@ -531,7 +531,7 @@ export enum EventSource {
   /**
    * Pages' owners and the user's answers for them (PageService, page.proto): a PageEvent
    * with `all` (after notification), then one per change. It names the pages to read again,
-   * never their answer (docs/notes/page-access-live.md).
+   * never their answer.
    *
    * @generated from enum value: EVENT_SOURCE_PAGE = 21;
    */

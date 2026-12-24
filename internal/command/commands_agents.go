@@ -15,8 +15,8 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// A thread's subagent runs (docs/notes/agents-1-daemon.md): thread.agents prints them;
-// the GUI shows them on the thread info card.
+// A thread's subagent runs: thread.agents prints them; the GUI shows them on the
+// thread info card.
 
 // AgentsBackend is the slice of ThreadService the subagent view's commands need (the runs
 // come with the items snapshot), in generated Connect signatures. thread.agents prints its read.

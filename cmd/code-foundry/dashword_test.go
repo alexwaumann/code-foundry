@@ -14,8 +14,8 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/client"
 )
 
-// A dash word with a space in it is text, not a flag (a report's summary, e6 §4.4); one
-// without is still a flag.
+// A dash word with a space in it is text, not a flag (a report's summary); one without
+// is still a flag.
 func TestParseWithPositionalsSpacedDash(t *testing.T) {
 	tests := []struct {
 		name      string

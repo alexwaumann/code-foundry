@@ -20,7 +20,6 @@ internal/pagelib/
 # Read by the tests and the mock daemon.
 docs/GETTING-STARTED.md
 docs/THEMES.md
-docs/notes/shell-model.md
 internal/bridge/
 internal/command/
 internal/layout/testdata/

@@ -7,9 +7,8 @@ import type { CompletionSource } from "./useCompletion";
 import { useMentionSource } from "./useRefSources";
 
 /**
- * "@"'s source (docs/notes/composer-thread-pr-tags.md) over the mock's threads: s-3 "Fix
- * resize race" (code-foundry, idle), s-7 "Spike a canvas sidebar" (archived), s-8
- * "Refactor the gh poller" (snoozed).
+ * "@"'s source over the mock's threads: s-3 "Fix resize race" (code-foundry, idle), s-7
+ * "Spike a canvas sidebar" (archived), s-8 "Refactor the gh poller" (snoozed).
  */
 
 /** code-foundry's file search, answered for `query`. */

@@ -9,8 +9,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 )
 
-// Unclosed tasks (docs/notes/ember-fixes-3-board.md): an open task that waits on Ember
-// and on nothing else. Two kinds:
+// Unclosed tasks: an open task that waits on Ember and on nothing else. Two kinds:
 //
 //   - a doing task whose worker reported and went idle. A done report is a claim, so the
 //     store never closes the task (Ember checks the branch, then runs ember task done, or

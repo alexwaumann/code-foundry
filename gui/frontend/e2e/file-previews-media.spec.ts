@@ -3,11 +3,11 @@ import { CF, openApp, resetMock, threadsOpenAsTabs } from "./fixtures";
 import { openThread } from "./shell";
 
 /**
- * The File tab's video and audio player (docs/notes/file-previews-7-media.md) in a real
- * WebKit, streaming the mock's tiny clip and tone: that they play, the clock runs, the
- * scrubber seeks, a file WebKit cannot decode says so, the player's keys leave the window's
- * chords alone, and closing the tab lets go of the stream. Formatting, the state machine, the
- * re-grant and the controls shown are vitest's (src/components/files/previews/media/).
+ * The File tab's video and audio player in a real WebKit, streaming the mock's tiny clip and
+ * tone: that they play, the clock runs, the scrubber seeks, a file WebKit cannot decode says
+ * so, the player's keys leave the window's chords alone, and closing the tab lets go of the
+ * stream. Formatting, the state machine, the re-grant and the controls shown are vitest's
+ * (src/components/files/previews/media/).
  */
 
 const file = (page: Page) => page.getByTestId("file-tab");

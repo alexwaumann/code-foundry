@@ -9,7 +9,7 @@ import { useUiStore } from "@/stores/ui";
 import { ThreadContext } from "./context";
 import { TimelineRowView } from "./rows";
 
-/** The daemon's "Created by" note in the timeline (docs/notes/agents-3-lineage-gui.md, lineage-by-id.md). */
+/** The daemon's "Created by" note in the timeline. */
 
 const NOW = Date.now();
 const base = { parentToolUseId: "", updatedAtMs: NOW, streaming: false };

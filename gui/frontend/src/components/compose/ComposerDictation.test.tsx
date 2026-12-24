@@ -16,10 +16,10 @@ const { seedComposer, settle } = await import("@/test/composerWorld");
 const { Composer } = await import("./Composer");
 
 /**
- * Dictation in a New thread tab's empty composer (docs/notes/dictation-4-gui.md): the first
- * phrase starts the tab's draft, which moves the composer to the draft's key. The session goes on
- * across that move. ComposeTab and shell/composerDrafts are stood in for by what their start does
- * at once: the text is copied to the draft's key and the composer is given the draft's id.
+ * Dictation in a New thread tab's empty composer: the first phrase starts the tab's draft, which
+ * moves the composer to the draft's key. The session goes on across that move. ComposeTab and
+ * shell/composerDrafts are stood in for by what their start does at once: the text is copied to
+ * the draft's key and the composer is given the draft's id.
  */
 function DraftTab() {
   const [draft, setDraft] = useState("");

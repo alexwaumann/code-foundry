@@ -7,10 +7,10 @@ import (
 	"strings"
 )
 
-// What a thread wake says to the model (docs/notes/wake-english.md). The header is the same
-// sentence the GUI shows; the body is labelled plain text, not the JSON. WakeJSON keeps the
-// JSON for the GUI's "Woken by" row. The body leaves out what no parent used (subscription
-// ids, timestamps, its own id) and says what to run next, as thread wait's lines do.
+// What a thread wake says to the model. The header is the same sentence the GUI shows; the
+// body is labelled plain text, not the JSON. WakeJSON keeps the JSON for the GUI's "Woken
+// by" row. The body leaves out what no parent used (subscription ids, timestamps, its own
+// id) and says what to run next, as thread wait's lines do.
 //
 // A child's words are data, and they are the only part of a wake a child writes freely. JSON
 // escaped them for free: here every line of them starts with "> ", so no line a child writes
@@ -36,7 +36,7 @@ const NothingNew = "[nothing new]"
 // wakes, an ask) and a worker's message say to a thread that is not a resident: the GUI
 // draws the turns its workers start as one card with the replies stacked under it, so a
 // reply should be new and short, and a turn with nothing for the user ends with NothingNew
-// alone (docs/notes/worker-card.md). A resident has its own rules for its replies.
+// alone. A resident has its own rules for its replies.
 const WakeReplyNote = "When another thread wakes you, the user sees only what is new: your reply is shown under the earlier ones. " +
 	"Reply only when there is something new the user should know, in a line or two, without repeating earlier replies. " +
 	"If the turn was only between you and the other thread, end it without a message to the user: make your last message only " + NothingNew + ", which the app does not show."

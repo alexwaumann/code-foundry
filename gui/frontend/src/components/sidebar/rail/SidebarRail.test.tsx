@@ -40,9 +40,9 @@ const { useThreadStore } = await import("@/stores/thread");
 const { railGroupHeight } = await import("./railLook");
 
 /**
- * The collapsed sidebar's rail (docs/notes/sidebar-rail.md): which icons it draws for which rows
- * and sections, and that an icon does what its expanded row does (click, hover card, menu, keys).
- * The geometry, the scrolling and its fades are e2e (sidebar-rail.spec.ts).
+ * The collapsed sidebar's rail: which icons it draws for which rows and sections, and that an
+ * icon does what its expanded row does (click, hover card, menu, keys). The geometry, the
+ * scrolling and its fades are e2e (sidebar-rail.spec.ts).
  */
 
 const thread = (o: Partial<ThreadView>) =>

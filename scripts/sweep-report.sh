@@ -1,10 +1,9 @@
 #!/usr/bin/env bash
-# Reports the weekly clean-machine run (the ci workflow on its schedule,
-# docs/notes/local-sweep.md) as one GitHub issue labelled "clean-machine-red": opened when
-# a run is red, commented on while it stays red, closed by the next green run. Run by the
-# ci workflow's `report` job. Main's sweep after each merge runs on a Mac of ours and
-# reports itself (cmd/sweep); this run gates nothing, and tells of anything that passes
-# there only because of that Mac's state.
+# Reports the weekly clean-machine run (the ci workflow on its schedule) as one GitHub
+# issue labelled "clean-machine-red": opened when a run is red, commented on while it
+# stays red, closed by the next green run. Run by the ci workflow's `report` job. Main's
+# sweep after each merge runs on a Mac of ours and reports itself (cmd/sweep); this run
+# gates nothing, and tells of anything that passes there only because of that Mac's state.
 #
 #   RESULTS="go-test=failure go-lint=success frontend=success" scripts/sweep-report.sh
 #
@@ -117,7 +116,7 @@ trap 'rm -f "$body"' EXIT
   fi
 
   echo
-  echo "This run gates nothing: tips follow main's local sweep. Look for what passes on the sweep's Mac only because of its state (a cache, an installed tool, a file outside the repository), and check for a timing flake (\`docs/notes/flaky-ci-tests.md\`): \`gh run rerun $run_id --failed\` re-runs the failed jobs, and a green re-run closes this issue."
+  echo "This run gates nothing: tips follow main's local sweep. Look for what passes on the sweep's Mac only because of its state (a cache, an installed tool, a file outside the repository), and check for a timing flake (\`docs/testing.md\`): \`gh run rerun $run_id --failed\` re-runs the failed jobs, and a green re-run closes this issue."
 } >"$body"
 
 if [ -n "$issue" ]; then

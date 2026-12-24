@@ -15,7 +15,7 @@ import { resetDaemon } from "./daemonFakes";
 import { MODELS } from "../../mock/models";
 import { seedWorld } from "./projectsWorld";
 
-/** What every send from the composer adds to thread.new's args: its setup runs in the background, with the draft to undo it (docs/notes/instant-threads-4-composer.md). */
+/** What every send from the composer adds to thread.new's args: its setup runs in the background, with the draft to undo it. */
 export const BACKGROUND = { "background-setup": "true", "draft-json": expect.any(String) as string };
 
 /** internal/model's registry as the mock's settings schema lists it. */

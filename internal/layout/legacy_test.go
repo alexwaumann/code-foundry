@@ -10,9 +10,9 @@ import (
 	"time"
 )
 
-// The first-load import (legacy.go), adapted from the build plan's import table (docs/notes/shell-18-legacy-import.md)
-// to the specification's empty space: captured stores of several versions, threads with zero,
-// one and three terminals, archived and snoozed threads, and a layout that is not empty.
+// The first-load import (legacy.go), adapted from the build plan's import table to the specification's empty space:
+// captured stores of several versions, threads with zero, one and three terminals, archived and snoozed threads, and a
+// layout that is not empty.
 
 var t0 = time.Date(2026, 11, 12, 9, 0, 0, 0, time.UTC)
 
@@ -365,7 +365,7 @@ func TestImportLegacyThenOpenTheThread(t *testing.T) {
 // update's does) is not carried: it is in no remembered set, nothing marks it to come back as a
 // fresh shell, and opening its thread starts no shell for it. A terminal still running (started
 // on the new daemon while an old window was open; the classic window gave it a layout tab) is
-// carried as before, the same terminal. docs/notes/shell-20-cutover.md, "Terminals at import".
+// carried as before, the same terminal.
 func TestImportLegacyCarriesOnlyLiveTerminals(t *testing.T) {
 	// The layout as the new daemon's shells left it: automatic tabs of a terminal that died with
 	// the old daemon (t-dead) and of one started since (t-live, t-live2).
@@ -507,7 +507,7 @@ func TestImportLegacyCapturedStores(t *testing.T) {
 // offers, would open as "Project not found" or "This surface is gone": the import drops it
 // and lists it, from the side panel and from the layout's folded tabs alike. A diff of a
 // registered project and a surface an installed plugin offers are kept. Nil lists check
-// nothing (docs/notes/shell-24a-import-moves.md, item 1).
+// nothing.
 func TestImportLegacyDropsGoneProjectsAndPlugins(t *testing.T) {
 	gDiff := ptab("diff", "Diff", map[string]string{"project": "gone", "worktree": "/wt/gone"})
 	gPlug := ptab("plugin.weather.radar", "Radar", nil)

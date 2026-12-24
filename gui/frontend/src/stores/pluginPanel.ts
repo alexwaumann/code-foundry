@@ -1,10 +1,10 @@
 /**
  * Opening a plugin surface from a `ShowView panel.plugin.<plugin>.<surface>[?thread=…|
- * ?project=…|?worktree=…]` intent (the surface's show command, docs/notes/plugins-2-surfaces.md):
- * the query's thread or project becomes the selection when it is not already, then the
- * surface's tab opens (or activates) in that selection's panel. A worktree query keeps the
- * selection (the panel shows for whatever holds that worktree now). The caller (views.ts
- * showView) closes a page over the content area first, since it hides the panel.
+ * ?project=…|?worktree=…]` intent (the surface's show command): the query's thread or project
+ * becomes the selection when it is not already, then the surface's tab opens (or activates) in
+ * that selection's panel. A worktree query keeps the selection (the panel shows for whatever
+ * holds that worktree now). The caller (views.ts showView) closes a page over the content area
+ * first, since it hides the panel.
  */
 import { notify } from "@/lib/notify";
 import { getUiContext } from "./context";

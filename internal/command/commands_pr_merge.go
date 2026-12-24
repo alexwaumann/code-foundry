@@ -81,9 +81,8 @@ func mergeCommand(b GhBackend, slug, number ArgSpec) Command {
 
 // mergeConfirm is "Merge #N “<title>” into <base> in <owner/name> with <method>?", plus
 // the branch it deletes: the title and repository say which pull request when a page
-// asks (docs/notes/bridge-fix-c-daemon.md). The daemon refuses any head but head-sha, so
-// the cached copy will do. Empty (the static Confirm instead) when the args are bad or the
-// detail cannot be read.
+// asks. The daemon refuses any head but head-sha, so the cached copy will do. Empty (the
+// static Confirm instead) when the args are bad or the detail cannot be read.
 func mergeConfirm(ctx context.Context, b GhBackend, a Args) string {
 	words, ok := mergeMethodWords[a.String("method")]
 	if !ok || checkPullRequestArgs(a) != nil {

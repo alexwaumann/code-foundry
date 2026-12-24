@@ -1,5 +1,5 @@
 {
-  "doc": "Closing the last thread open with next (docs/notes/tab-closes-with-thread.md, next-thread-after-close.md): next's tab takes its place, and its linked tab with \"Closes with thread\" off stays where it is, as it does without next; the one with the switch on joins its remembered set.",
+  "doc": "Closing the last thread open with next: next's tab takes its place, and its linked tab with \"Closes with thread\" off stays where it is, as it does without next; the one with the switch on joins its remembered set.",
   "state": {
     "v": 1,
     "spaces": [

@@ -12,7 +12,7 @@ import "google/protobuf/timestamp.proto";
 // disk is disabled until the user agrees once to add it; from then on it may use the whole plugin
 // API, and no update asks again. Each enabled plugin's
 // manifest commands are registry commands named plugin.<name>.<command>. See
-// docs/notes/plugins-1-core.md and docs/sketches/plugins/.
+// docs/sketches/plugins/.
 service PluginService {
   // List returns every plugin found, by name.
   rpc List(ListPluginsRequest) returns (ListPluginsResponse) {}
@@ -42,12 +42,12 @@ service PluginService {
   rpc ListSecrets(ListPluginSecretsRequest) returns (ListPluginSecretsResponse) {}
   // DeleteSecret removes one of a plugin's secrets from the Keychain.
   rpc DeleteSecret(DeletePluginSecretRequest) returns (DeletePluginSecretResponse) {}
-  // WatchSurface holds one surface instance open (docs/notes/plugins-2-surfaces.md): the
-  // first watcher opens it in the plugin (surface/open), the last one leaving hides it
-  // and, after a grace, closes it. It sends the instance's state first, then its current
-  // view (a cached one paints at once), then every new view (coalesced to at most one
-  // per 100 ms), toasts, and heartbeats while quiet. A surface that is not
-  // available in the context fails with FailedPrecondition.
+  // WatchSurface holds one surface instance open: the first watcher opens it in the
+  // plugin (surface/open), the last one leaving hides it and, after a grace, closes it.
+  // It sends the instance's state first, then its current view (a cached one paints at
+  // once), then every new view (coalesced to at most one per 100 ms), toasts, and
+  // heartbeats while quiet. A surface that is not available in the context fails with
+  // FailedPrecondition.
   rpc WatchSurface(WatchSurfaceRequest) returns (stream SurfaceUpdate) {}
   // Call an operation published by the current executable page.
   rpc RequestPageBackend(RequestPageBackendRequest) returns (RequestPageBackendResponse) {}
@@ -79,12 +79,12 @@ service PluginService {
   // Act forwards one of the page's actions to the plugin as surface/act and returns once
   // the plugin has answered; its error is the plugin's message (the GUI toasts it).
   rpc Act(SurfaceActRequest) returns (SurfaceActResponse) {}
-  // ShotSurface is a PNG of a surface instance as the app draws it (plugin surface --shot;
-  // docs/notes/plugin-surface-shot-daemon.md). The daemon hands the request to the app's
-  // host, which holds UiService.WatchShots, and waits up to 15 s for its PublishShot; it
-  // never writes a file and never starts the app. FailedPrecondition when no app is open
-  // or the app could not draw it, DeadlineExceeded when it did not answer in time,
-  // Unavailable when it closed first, InvalidArgument for a size out of bounds.
+  // ShotSurface is a PNG of a surface instance as the app draws it (plugin surface
+  // --shot). The daemon hands the request to the app's host, which holds
+  // UiService.WatchShots, and waits up to 15 s for its PublishShot; it never writes a file
+  // and never starts the app. FailedPrecondition when no app is open or the app could not
+  // draw it, DeadlineExceeded when it did not answer in time, Unavailable when it closed
+  // first, InvalidArgument for a size out of bounds.
   rpc ShotSurface(ShotSurfaceRequest) returns (ShotSurfaceResponse) {}
   // Environment returns what plugins contribute to new Claude threads
   // (session/setEnvironment): one plugin's, or every one with a contribution when name is
@@ -93,7 +93,6 @@ service PluginService {
   // Browse lists the plugins of every registry in the plugins.registries setting, merged
   // by name (the first registry listing a name wins), each with what is installed of it,
   // and every registry's state. Indexes come from the cache (1 h) unless refresh.
-  // docs/notes/plugins-7-registry.md.
   rpc Browse(BrowsePluginsRequest) returns (BrowsePluginsResponse) {}
   // Install installs a plugin from a registry, a GitHub release or a folder (see
   // InstallPluginRequest.ref): it downloads this platform's tarball, checks its SHA-256,
@@ -226,10 +225,10 @@ message Plugin {
   // The URL of the registry listing it.
   string update_registry = 30;
   // The manifest's wake sources: events a thread subscribes to with `thread subscribe
-  // --plugin <plugin>/<source>` (docs/notes/plugins-wake-sources.md).
+  // --plugin <plugin>/<source>`.
   repeated PluginWake wakes = 31;
   // A dev plugin whose folder the daemon watches: on a change it runs dev_build.command
-  // and restarts the plugin (`plugin dev --watch`, docs/notes/plugin-dev-watch.md).
+  // and restarts the plugin (`plugin dev --watch`).
   bool dev_watch = 32;
   // A dev plugin's build command and, while watched, its last build.
   PluginDevBuild dev_build = 33;
@@ -258,8 +257,8 @@ enum PluginUpdateNeed {
   PLUGIN_UPDATE_NEED_APP = 2;
 }
 
-// PluginHostNeed is a plugin version this Code Foundry is too old for
-// (docs/notes/plugin-min-host-version.md).
+// PluginHostNeed is a plugin version this Code Foundry is too old
+// for.
 message PluginHostNeed {
   // The plugin's version on offer.
   string version = 1;
@@ -857,8 +856,7 @@ message PluginEnvironmentRequest {
 }
 
 // PluginEnvVar is one environment variable a plugin contributes, its key only: a plugin
-// may push a token, so values stay in the daemon (and the threads it spawns)
-// (docs/notes/plugins-8-secrets-hardening.md).
+// may push a token, so values stay in the daemon (and the threads it spawns).
 message PluginEnvVar {
   string key = 1;
   reserved 2;
@@ -958,9 +956,8 @@ message PluginIndexArtifact {
 }
 
 // How a Browse entry stands to the installed plugin of its name: the daemon's decision,
-// the same one behind Plugin.update_available and `plugin update --check`
-// (docs/notes/plugins-browse-offer.md). An entry offers Install only when NOT_INSTALLED
-// and Update only when UPDATE.
+// the same one behind Plugin.update_available and `plugin update --check`. An entry
+// offers Install only when NOT_INSTALLED and Update only when UPDATE.
 enum PluginIndexRelation {
   PLUGIN_INDEX_RELATION_UNSPECIFIED = 0;
   // No plugin of the name is installed.

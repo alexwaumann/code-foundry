@@ -1,9 +1,9 @@
 /**
- * What the Themes page's editor reports on a theme (docs/notes/theme-editor.md), on top of
- * the one pair list (contrastPairs.ts): which pairs fall short (contrastReport), every pair
- * a slot is in (slotContrast), what a pinned slot would derive (derivedValue), which pins
- * the base has moved away from (staleOverrides), and the one-click fix for a failing pair
- * (fixContrast). Pure: no DOM, no store.
+ * What the Themes page's editor reports on a theme, on top of the one pair list
+ * (contrastPairs.ts): which pairs fall short (contrastReport), every pair a slot is in
+ * (slotContrast), what a pinned slot would derive (derivedValue), which pins the base has
+ * moved away from (staleOverrides), and the one-click fix for a failing pair (fixContrast).
+ * Pure: no DOM, no store.
  */
 import { contrast, flatten, lightness, parseHex, shiftL, toHex } from "./color";
 import { CONTRAST_PAIRS, contrastFailures, pairBackground, pairLabel, pairRatio, type ContrastPair } from "./contrastPairs";

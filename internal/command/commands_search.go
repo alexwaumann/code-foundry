@@ -17,10 +17,10 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// search.* (docs/notes/search-5-agent-daemon.md): the search dialog's history and its
-// Agent mode. search.report is the hidden run's own verb; the rest are the GUI's and the
-// CLI's. Only search.clear is in the palette: the others take a question or an opaque id,
-// and the dialog offers them on its rows.
+// search.*: the search dialog's history and its Agent mode. search.report is the hidden
+// run's own verb; the rest are the GUI's and the CLI's. Only search.clear is in the
+// palette: the others take a question or an opaque id, and the dialog offers them on its
+// rows.
 
 // SearchServiceBackend is the slice of SearchService the search.* commands need, in
 // generated Connect signatures (see TerminalBackend for why).

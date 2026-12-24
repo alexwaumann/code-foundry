@@ -217,11 +217,11 @@ export const MemoryEventSchema: GenMessage<MemoryEvent> = /*@__PURE__*/
   messageDesc(file_codefoundry_v1_memory, 4);
 
 /**
- * MemoryService reads the app memory (docs/notes/memory-dir.md): the user's standing
- * preferences about Code Foundry and how the model behaves in it, which every thread's
- * system prompt carries. It only reads; adding, removing and clearing are the memory.*
- * commands (CommandService.Invoke), so palette, CLI and the Settings page run the same
- * thing with the same confirms.
+ * MemoryService reads the app memory: the user's standing preferences about Code
+ * Foundry and how the model behaves in it, which every thread's system prompt carries.
+ * It only reads; adding, removing and clearing are the memory.* commands
+ * (CommandService.Invoke), so palette, CLI and the Settings page run the same thing
+ * with the same confirms.
  *
  * @generated from service codefoundry.v1.MemoryService
  */

@@ -25,7 +25,7 @@ function openMenu(o: Partial<ThreadView>): void {
 
 afterEach(cleanup);
 
-describe("RowMenu: Fork (docs/notes/transcript-deleted.md)", () => {
+describe("RowMenu: Fork", () => {
   it("is offered for a thread that can continue", () => {
     openMenu({});
     expect(screen.getByTestId("menu-fork").hasAttribute("data-disabled")).toBe(false);
@@ -55,7 +55,7 @@ describe("RowMenu: a setup that has not finished", () => {
   });
 });
 
-describe("RowMenu: a child thread (docs/notes/no-sidebar-override-1-gui.md)", () => {
+describe("RowMenu: a child thread", () => {
   it("has no Show or Hide in sidebar item: a child stays its creator's", () => {
     openMenu({ createdBy: "s-0" });
     const items = screen.getAllByRole("menuitem").map((i) => i.textContent);

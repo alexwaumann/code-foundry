@@ -560,9 +560,9 @@ describe("the question prompt", () => {
 });
 
 /**
- * A worker's question this thread passed up to the user (docs/notes/pass-up-question.md): it
- * docks where the thread's own questions do, titled with the worker's name, and the answer
- * runs thread.respond on this thread with its request id (the daemon sends it to the worker).
+ * A worker's question this thread passed up to the user: it docks where the thread's own
+ * questions do, titled with the worker's name, and the answer runs thread.respond on this
+ * thread with its request id (the daemon sends it to the worker).
  */
 describe("a passed-up question", () => {
   const ASKED = "Should the body of a collapsed pane also drag, or only the gutters?";
@@ -612,10 +612,10 @@ describe("a passed-up question", () => {
 });
 
 /**
- * A worker's permission prompt passed up to this thread (docs/notes/pass-up-permission.md): it
- * docks as the worker's own prompt does, with the same choices, a line naming the worker and
- * who passed it up, the worker's paths and mode; each choice runs thread.respond on this thread
- * with its request id (the daemon sends it to the worker).
+ * A worker's permission prompt passed up to this thread: it docks as the worker's own prompt
+ * does, with the same choices, a line naming the worker and who passed it up, the worker's
+ * paths and mode; each choice runs thread.respond on this thread with its request id (the
+ * daemon sends it to the worker).
  */
 describe("a passed-up permission prompt", () => {
   function passedUp(byApp: boolean): World {

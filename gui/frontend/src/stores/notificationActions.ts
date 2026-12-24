@@ -1,9 +1,8 @@
 /**
- * What the bell's cards and the arrival toasts do: every button is a notification.* command
- * (docs/notes/notifications-3-bell.md). The bell shows each result itself (a card leaves, the
- * list empties), so no success toasts; a failure toasts at level error. They also say when the
- * bell shuts: at once for an action or the thread link, and after a dismiss, snooze or clear
- * only when that emptied the list (docs/notes/bell-close-on-action.md).
+ * What the bell's cards and the arrival toasts do: every button is a notification.* command.
+ * The bell shows each result itself (a card leaves, the list empties), so no success toasts; a
+ * failure toasts at level error. They also say when the bell shuts: at once for an action or
+ * the thread link, and after a dismiss, snooze or clear only when that emptied the list.
  */
 import { notify } from "@/lib/notify";
 import { shownNotifications } from "@/lib/notifications";

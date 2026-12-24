@@ -4,8 +4,8 @@ import { useLayoutStore } from "@/stores/layout";
 import type { ShellSurface } from "./types";
 
 /**
- * The composer as a tab (docs/notes/shell-model.md, "The composer"): sending turns it into the
- * thread's tab (stores/selectionBridge.ts). A draft's label names it; the empty one is "New thread".
+ * The composer as a tab: sending turns it into the thread's tab (stores/selectionBridge.ts). A
+ * draft's label names it; the empty one is "New thread".
  */
 export const composeSurface: ShellSurface = {
   kind: "compose",

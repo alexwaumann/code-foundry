@@ -1,9 +1,9 @@
 /**
- * The patch preview's model (docs/notes/file-previews-5-patch.md): a `.patch` / `.diff`
- * file split into commits (a `git format-patch` mailbox, `git show` / `git log -p` output, or
- * none) and each commit into one section per file. Our own parsing is only the splitting and
- * the commit header; each file's diff is the library's (@pierre/diffs `processFile`), as the
- * Diff tab and the PR Code tab use it. Pure.
+ * The patch preview's model: a `.patch` / `.diff` file split into commits (a `git
+ * format-patch` mailbox, `git show` / `git log -p` output, or none) and each commit into one
+ * section per file. Our own parsing is only the splitting and the commit header; each file's
+ * diff is the library's (@pierre/diffs `processFile`), as the Diff tab and the PR Code tab
+ * use it. Pure.
  */
 import { processFile, type FileDiffMetadata } from "@pierre/diffs";
 import { diffKey } from "@/pagelib/code/compareSides";

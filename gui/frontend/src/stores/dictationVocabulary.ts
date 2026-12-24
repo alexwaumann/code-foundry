@@ -1,7 +1,7 @@
 /**
- * The user's dictation vocabulary (docs/notes/dictation-vocabulary.md) while Settings › Dictation
- * shows it: the list from DictationService.WatchVocabulary, held by the rows on screen, and whether
- * the add form is asked for. It is changed by the dictation.vocabulary.* commands.
+ * The user's dictation vocabulary while Settings › Dictation shows it: the list from
+ * DictationService.WatchVocabulary, held by the rows on screen, and whether the add form is asked
+ * for. It is changed by the dictation.vocabulary.* commands.
  */
 import { useEffect } from "react";
 import { create } from "zustand";

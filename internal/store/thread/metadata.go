@@ -16,11 +16,11 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/pricing"
 )
 
-// Thread metadata for agent-created threads (docs/notes/agents-2-metadata.md): who
-// created a thread and why (CreatedBy, Brief), labels, the thread's latest report and
-// its spending limit. Create validates and records the first three; Label, Report and
-// SetBudget change the rest. Every change commits the thread (persisted, published on
-// the thread list). The budget stop itself is in budget.go.
+// Thread metadata for agent-created threads: who created a thread and why (CreatedBy,
+// Brief), labels, the thread's latest report and its spending limit. Create validates
+// and records the first three; Label, Report and SetBudget change the rest. Every
+// change commits the thread (persisted, published on the thread list). The budget
+// stop itself is in budget.go.
 
 // Limits on the metadata.
 const (
@@ -136,8 +136,7 @@ func CleanLabels(labels []string) ([]string, error) {
 
 // EditLabels is Label's result for a thread with labels cur: clear, then remove, then
 // add, so a label in both remove and add ends up on the thread (a page's kanban moves a
-// card by removing every column's label and adding the new one:
-// docs/notes/page-library-fixes-b.md).
+// card by removing every column's label and adding the new one).
 func EditLabels(cur, add, remove []string, clear bool) ([]string, error) {
 	add, err := CleanLabels(add)
 	if err != nil {
@@ -156,9 +155,8 @@ func EditLabels(cur, add, remove []string, clear bool) ([]string, error) {
 
 // CleanReport validates a report's status, summary and data; data is compacted. A
 // summary over MaxReportSummaryRunes is cut (CutReportSummary), not refused: a worker
-// that wrote too much still reports, and ReportSummaryCut tells the caller so
-// (docs/notes/ember-fixes-2-small.md). ReportFinished is the daemon's own: no caller
-// files it.
+// that wrote too much still reports, and ReportSummaryCut tells the caller so.
+// ReportFinished is the daemon's own: no caller files it.
 func CleanReport(r Report) (Report, error) {
 	if r.Status == ReportNone || r.Status == ReportFinished || !r.Status.valid() {
 		return Report{}, fmt.Errorf("%w: report status %d: give done, blocked, failed or progress", ErrInvalidArgument, r.Status)

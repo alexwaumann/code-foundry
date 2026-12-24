@@ -581,7 +581,7 @@ describe("a docked permission prompt", () => {
   });
 });
 
-describe("a request for the prompt (docs/notes/rename-flow.md)", () => {
+describe("a request for the prompt", () => {
   const frame = () => act(() => new Promise<void>((r) => requestAnimationFrame(() => {
           r();
         })));

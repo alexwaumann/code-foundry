@@ -9,9 +9,9 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// plugin.wakes (docs/notes/plugins-wake-sources.md): the plugins' wake sources, the
-// events a thread subscribes to with `thread subscribe --plugin <plugin>/<source>`,
-// with their args and the line that subscribes.
+// plugin.wakes: the plugins' wake sources, the events a thread subscribes to with
+// `thread subscribe --plugin <plugin>/<source>`, with their args and the line that
+// subscribes.
 
 // WakeSourceList is plugin.wakes' --json.
 type WakeSourceList struct {

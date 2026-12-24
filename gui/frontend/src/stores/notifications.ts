@@ -1,9 +1,9 @@
 /**
- * The bell's notifications (docs/notes/notifications-3-bell.md), fed only by the EventService
- * notification source: its snapshot on every connect is the whole list (so a reconnect needs no
- * List), and every change sends the whole list again with the ids that arrived. The bell's open
- * state lives here too, since an arrival toasts only while the bell is shut. Toasts are
- * stores/notificationToasts.ts's; the dock reads `seq` and `timeSensitiveArrived`.
+ * The bell's notifications, fed only by the EventService notification source: its snapshot on
+ * every connect is the whole list (so a reconnect needs no List), and every change sends the
+ * whole list again with the ids that arrived. The bell's open state lives here too, since an
+ * arrival toasts only while the bell is shut. Toasts are stores/notificationToasts.ts's; the
+ * dock reads `seq` and `timeSensitiveArrived`.
  */
 import { create } from "zustand";
 import { useShallow } from "zustand/react/shallow";

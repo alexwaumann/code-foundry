@@ -53,7 +53,7 @@ export const viewNames: readonly string[] = ["pullrequests", "projects", "ember"
  * The window's home: the new-thread composer on No project (the project picker closed).
  * What the window selects when it loads and when its selection goes away (an archived,
  * snoozed or removed thread, a composer cancelled with nothing typed); `none` renders it
- * too (App.tsx). Selections are not persisted. See docs/notes/remove-dashboard.md.
+ * too (App.tsx). Selections are not persisted.
  */
 export const HOME: Extract<Selection, { kind: "compose" }> = { kind: "compose", projectId: "", noProject: true };
 
@@ -77,9 +77,9 @@ export type FileFinderMode = "files" | "text";
 
 /**
  * The sidebar's width bounds (its resize handle). The minimum lines the sidebar's right edge up with
- * the top bar's sidebar toggle (components/window/titleBand.ts sidebarToggleEnd: 240 at 100% zoom;
- * docs/notes/shell-25f-sizes.md). The stored width is in layout px; at another zoom the gutter of
- * the traffic lights changes, so a sidebar at its minimum follows the toggle (sidebarWidthAt).
+ * the top bar's sidebar toggle (components/window/titleBand.ts sidebarToggleEnd: 240 at 100% zoom).
+ * The stored width is in layout px; at another zoom the gutter of the traffic lights changes, so a
+ * sidebar at its minimum follows the toggle (sidebarWidthAt).
  */
 export const SIDEBAR_MIN = sidebarToggleEnd(100);
 export const SIDEBAR_MAX = 520;
@@ -158,8 +158,8 @@ interface UiState {
 
   // Persisted settings.
   /**
-   * The sidebar shows its full list; false: the collapsed icon rail (components/sidebar/rail,
-   * docs/notes/sidebar-rail.md). Saved before the rail as `sidebarVisible`, which merge still reads.
+   * The sidebar shows its full list; false: the collapsed icon rail (components/sidebar/rail). Saved
+   * before the rail as `sidebarVisible`, which merge still reads.
    */
   sidebarExpanded: boolean;
   sidebarWidth: number;

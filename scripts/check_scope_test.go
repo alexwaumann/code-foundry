@@ -52,7 +52,7 @@ func TestCheckScopeFrontend(t *testing.T) {
 		run     bool
 	}{
 		{"a Go store only", []string{"internal/store/thread/manager.go", "internal/store/thread/manager_test.go"}, nil, false},
-		{"a note only", []string{"docs/notes/check-scope.md"}, nil, false},
+		{"a note only", []string{"docs/testing.md"}, nil, false},
 		{"go.mod", []string{"go.mod", "go.sum"}, nil, false},
 		{"a frontend file", []string{"gui/frontend/src/lib/thread.ts"}, nil, true},
 		{"a frontend file among Go files", []string{"internal/api/thread.go", "gui/frontend/src/lib/thread.ts"}, nil, true},

@@ -29,10 +29,9 @@ type PRTaskOptions struct {
 	// NoCheckout: a new review-request thread runs with no project, so with no checkout
 	// of the repository (pr.task --clone=false, the bell's Review in new thread).
 	NoCheckout bool
-	// ForwardedFrom is, for a follow-up forwarded to the thread that owns the link
-	// (docs/notes/pr-task-forward.md), the thread it was sent to: its name and id. ""
-	// when the task was sent to this thread itself. ForwardedByUser: the user sent it
-	// (the GUI), not an agent's CLI.
+	// ForwardedFrom is, for a follow-up forwarded to the thread that owns the link,
+	// the thread it was sent to: its name and id. "" when the task was sent to this
+	// thread itself. ForwardedByUser: the user sent it (the GUI), not an agent's CLI.
 	ForwardedFrom   string
 	ForwardedByUser bool
 	// ForwardedNoWake: the sending thread cannot be woken by this one (its subscription

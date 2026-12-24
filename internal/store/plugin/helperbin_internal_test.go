@@ -11,10 +11,9 @@ import (
 
 // The plugins these tests run are this test binary in a helper mode (helper_test.go).
 // The copy they run is a second build of it without -race: a race-instrumented process
-// takes about a second to start on macOS arm64 (docs/notes/fake-claude-binary.md), and
-// the package starts a few hundred plugins. The tests themselves, and so the Manager,
-// stay under -race; what loses it is the plugin's side of the pipe, which pluginsdk's
-// own tests cover.
+// takes about a second to start on macOS arm64, and the package starts a few hundred
+// plugins. The tests themselves, and so the Manager, stay under -race; what loses it
+// is the plugin's side of the pipe, which pluginsdk's own tests cover.
 var helperBin struct {
 	once sync.Once
 	dir  string

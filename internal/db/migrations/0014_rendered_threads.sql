@@ -1,7 +1,7 @@
--- Rendered threads (internal/store/session, docs/notes/rendered-threads-1-daemon.md).
--- render mirrors codefoundry.v1.SessionRender: 1 terminal (Claude in a PTY), 2 rendered
--- (claude -p over stream-json, conversation drawn by the GUI). Fixed for a thread's
--- life. Existing rows are terminal threads.
+-- Rendered threads (internal/store/session). render mirrors
+-- codefoundry.v1.SessionRender: 1 terminal (Claude in a PTY), 2 rendered (claude -p
+-- over stream-json, conversation drawn by the GUI). Fixed for a thread's life. Existing
+-- rows are terminal threads.
 ALTER TABLE sessions ADD COLUMN render INTEGER NOT NULL DEFAULT 1;
 
 -- A rendered thread's conversation, appended from the stream: one row per item

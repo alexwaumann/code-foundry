@@ -9,8 +9,8 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 )
 
-// StopShell stops one of a thread's own background shells (internal/store/thread/servers.go;
-// docs/notes/thread-servers.md).
+// StopShell stops one of a thread's own background shells
+// (internal/store/thread/servers.go).
 func (h *Thread) StopShell(ctx context.Context, req *connect.Request[v1.StopThreadShellRequest]) (*connect.Response[v1.StopThreadShellResponse], error) {
 	s, err := h.store.StopShell(ctx, req.Msg.GetThreadId(), req.Msg.GetTaskId())
 	if err != nil {

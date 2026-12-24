@@ -4,11 +4,11 @@ import { closeUsage, useViewsStore } from "@/stores/views";
 import { UsagePage } from "./UsagePage";
 
 /**
- * The Usage sheet (docs/notes/usage-sheet.md): the Usage page (view.usage, the sidebar's
- * chart button) in a modal over the window, at DialogContent's "sheet" size like the
- * settings sheet (components/settings/SettingsSheet.tsx). stores/views.ts stays the
- * source of truth: the sheet is open while usageOpen is, and at most one of the two
- * sheets is (setPages keeps the flags exclusive).
+ * The Usage sheet: the Usage page (view.usage, the sidebar's chart button) in a modal
+ * over the window, at DialogContent's "sheet" size like the settings sheet
+ * (components/settings/SettingsSheet.tsx). stores/views.ts stays the source of truth:
+ * the sheet is open while usageOpen is, and at most one of the two sheets is (setPages
+ * keeps the flags exclusive).
  *
  * Escape, the ×, a click on the backdrop (the chart button sits under it, so it stays a
  * toggle) and view.usage again all close it (closeUsage). The page has no field, so
@@ -39,7 +39,7 @@ export function UsageSheet() {
           first.focus();
         }}
         onInteractOutside={(e) => {
-          // A toast's button is not the backdrop (docs/notes/settings-sheet.md, "Toasts over a modal").
+          // A toast's button is not the backdrop.
           if (e.target instanceof Element && e.target.closest("[data-sonner-toaster]")) e.preventDefault();
         }}
         onCloseAutoFocus={(e) => {

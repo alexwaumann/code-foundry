@@ -7,7 +7,6 @@ type Axis = "rows" | "cols";
  * Past that side a count changes nothing: every line of the scroll region is already blank, and
  * the cursor is already at the last tab stop. Each one is about nine minutes (lines) or 25 s
  * (tabs) of frozen page at 2^31 - 1. REP is the other, and is capped in xterm.ts.
- * See docs/notes/terminal-rep-cap.md.
  */
 const COUNTED = new Map<string, Axis>([
   ["S", "rows"], // SU

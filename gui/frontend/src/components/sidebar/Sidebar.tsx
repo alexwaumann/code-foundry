@@ -12,9 +12,8 @@ import { SidebarRail } from "./rail/SidebarRail";
 /**
  * The sidebar under the top bar (components/shell/TopBar.tsx holds the app name and back and
  * forward): the menu pane (New thread, search), Ember's row, the thread list's sections and rows
- * (sidebar/shell; docs/notes/shell-16-sidebar.md) and the daemon status, beside its resize handle.
- * Collapsed (cmd+B, the top bar's toggle) it is the icon rail (sidebar/rail;
- * docs/notes/sidebar-rail.md); it is never hidden.
+ * (sidebar/shell) and the daemon status, beside its resize handle. Collapsed (cmd+B, the top bar's
+ * toggle) it is the icon rail (sidebar/rail); it is never hidden.
  */
 export function Sidebar() {
   const expanded = useUiStore((s) => s.sidebarExpanded);

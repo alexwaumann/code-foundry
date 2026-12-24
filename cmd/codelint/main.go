@@ -1,6 +1,7 @@
 // Command codelint holds the app's Go code to the rules that its source alone can show: what a
-// store imports, that library code neither prints nor panics, and which packages call C. `make
-// go-lint` runs it, from the repository's root. It prints a line for each place that breaks a
+// store imports, that library code neither prints nor panics, and which packages call C. It also
+// keeps every file from naming a note of the folder that is gone (notes.go). `make go-lint` runs
+// it, from the repository's root. It prints a line for each place that breaks a
 // rule, with what to write instead and why, and then exits with 1. A rule that is wrong for a
 // place is changed in rules.go, with the reason beside it.
 package main
@@ -29,6 +30,12 @@ func main() {
 		os.Exit(1)
 	}
 	found := check(files)
+	named, err := checkNotes(".")
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "codelint:", err)
+		os.Exit(1)
+	}
+	found = append(found, named...)
 	for _, p := range found {
 		fmt.Println(p)
 	}

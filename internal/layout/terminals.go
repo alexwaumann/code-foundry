@@ -7,10 +7,9 @@ import (
 	"slices"
 )
 
-// What the window's terminals need of the layout (docs/notes/shell-model.md, "Terminals";
-// docs/notes/shell-6-lifecycle.md): a thread's quick terminal drawn open or closed, a tab
-// that follows its terminal to the fresh shell that replaced it, a terminal that went away,
-// and the ring of a thread's terminal tabs.
+// What the window's terminals need of the layout: a thread's quick terminal drawn open or
+// closed, a tab that follows its terminal to the fresh shell that replaced it, a terminal
+// that went away, and the ring of a thread's terminal tabs.
 
 func init() {
 	register("set_quick", func() Op { return &SetQuick{} })
@@ -22,8 +21,8 @@ func init() {
 const TerminalParam = "terminal"
 
 // RanParam is the param of a terminal tab restored as a fresh shell (after an older build's
-// snooze, or after a daemon restart: docs/notes/terminal-restore.md): the command its old
-// shell was running, for its "Run again" line.
+// snooze, or after a daemon restart): the command its old shell was running, for its "Run
+// again" line.
 const RanParam = "ran"
 
 // SetQuick opens or closes a thread's quick terminal (ThreadState.Quick), which is not a tab:
@@ -37,8 +36,7 @@ type SetQuick struct {
 	Height    float64 `json:"height,omitempty"`
 	ForgetRan bool    `json:"forget_ran,omitempty"`
 	// Ran is the command a quick shell the daemon restored after a restart was running, for
-	// its "Run again" line (docs/notes/terminal-restore.md). Only the daemon's glue sets it:
-	// it is not in the proto.
+	// its "Run again" line. Only the daemon's glue sets it: it is not in the proto.
 	Ran string `json:"ran,omitempty"`
 }
 
@@ -92,8 +90,8 @@ func prune(st *State, thread string) {
 // ReplaceTerminal points every tab of terminal Old at terminal New: the open tab (it stays
 // where it is, with its name and its other params) and the remembered tabs that still run.
 // terminal.reset starts a fresh shell for an old one, and the daemon restores a snoozed
-// thread's terminals as fresh shells, and a daemon restart's (docs/notes/terminal-restore.md);
-// the tab follows. Result.Tab is the open tab, if any.
+// thread's terminals as fresh shells, and a daemon restart's; the tab follows. Result.Tab is
+// the open tab, if any.
 type ReplaceTerminal struct {
 	Old string `json:"old"`
 	New string `json:"new"`
@@ -254,10 +252,10 @@ func HeldTerminals(st *State) []string {
 	return slices.Sorted(maps.Keys(set))
 }
 
-// RingStep is where terminal.cycle goes from a tab (docs/notes/shell-model.md, cmd+shift+j:
-// "the thread, each of its terminal tabs, the thread; from a view it starts at the first
-// terminal"). Tab is the tab to focus; when it is "", the thread's own tab is next and it
-// is not open (the caller opens the thread).
+// RingStep is where terminal.cycle goes from a tab (cmd+shift+j): the thread, each of its
+// terminal tabs, the thread; from a view it starts at the first terminal. Tab is the tab to
+// focus; when it is "", the thread's own tab is next and it is not open (the caller opens
+// the thread).
 type RingStep struct {
 	Thread string
 	Tab    string

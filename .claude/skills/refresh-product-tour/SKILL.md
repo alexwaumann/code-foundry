@@ -20,7 +20,7 @@ Compare each marked screenshot in `$RUN/review` to its original in `$RUN/website
 Resolve every warning in `review/alignment.json` before publishing. It flags motion regions that stayed still and missed centers for controls the script could identify. Use `raw/<step>.jsonl` for measured labels and [x, y, width, height] in app coordinates. Check the other targets visually. The worker card and Thread Info can list the same workers in opposite orders.
 
 - In `website/tour.js`, fit cyan `controls` boxes to their actions, the cue outline in `notes` to its subject, and pointer destinations in `waypoints` and `tours` to the clicks. Use 1280 × 800 CSS coordinates. Check each pane divider and transcript scroll distance in `present`.
-- Inspect magenta `reveals` for shifted lines or cut glyphs. Measure stops in **2× pixels** from the start of the rectangle. Check the sample scanline above each rectangle. Align green `activity` boxes with the actual timers and spinners. See [capture notes](../../../docs/notes/github-pages.md#refreshing-the-tour).
+- Inspect magenta `reveals` for shifted lines or cut glyphs. Measure stops in **2× pixels** from the start of the rectangle. Check the sample scanline above each rectangle. Align green `activity` boxes with the actual timers and spinners. What the tables and strips mean: [player.md](player.md).
 - Re-run `verify` after edits. Open `$RUN/candidate/index.html` and watch transitions, try alternate click paths and check the dashboard filter, CSV sample and ID switch, permission popup and citations. A passing script still needs this visual pass.
 
 ## Land

@@ -6,13 +6,12 @@ import (
 	"slices"
 )
 
-// Room for panes (docs/notes/shell-model.md, "Small windows" and "Room for panes"; decisions in
-// docs/notes/shell-25f-sizes.md). Every pane has one minimum size, whatever its tabs are; a pane
-// all of whose tabs are terminals has a smaller one. A space holds only as many open panes as
-// fit: an op that would add an open pane, or raise a pane's minimum, goes ahead only when the
-// tree still fits the pane area. The GUI's geometry (gui/frontend/src/shell/geometry/rects.ts
-// paneMinimum, minimumOf, treeFits) is the same function; testdata/fits.json holds the two to
-// the same answer.
+// Room for panes. Every pane has one minimum size, whatever its tabs are; a pane all of whose
+// tabs are terminals has a smaller one. A space holds only as many open panes as fit: an op that
+// would add an open pane, or raise a pane's minimum, goes ahead only when the tree still fits
+// the pane area. The GUI's geometry (gui/frontend/src/shell/geometry/rects.ts paneMinimum,
+// minimumOf, treeFits) is the same function; testdata/fits.json holds the two to the same
+// answer.
 
 // The minimum size of a pane in layout px: every pane's, and that of a pane holding only
 // terminals.

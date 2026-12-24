@@ -1,5 +1,5 @@
 // Package registry reads plugin registries and fetches what they point at
-// (docs/notes/plugins-7-registry.md; the format is the registry repository's README,
+// (the format is the registry repository's README,
 // github.com/alexwaumann/code-foundry-plugins). A registry serves index.json:
 //
 //	{ "schema": 1, "generatedAt": "<RFC 3339>", "plugins": [ <entry>, … ] }

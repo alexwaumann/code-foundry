@@ -6,7 +6,7 @@ import { pullRequestsAt, usePullRequestsStore } from "@/stores/pullRequests";
  * How many pull requests need the viewer's review: the Pull Requests page's "Needs your review"
  * count (reviewQueue), from the dashboard the sidebar already watches (useSidebarDashboard), so it
  * adds no read and no polling; 0 until the dashboard loads. A number, so a row re-renders only when
- * it changes. docs/notes/sidebar-page-rows.md.
+ * it changes.
  */
 export function useNeedsReviewCount(): number {
   const d = dashboardResource.store((s) => s.entries[DASHBOARD_KEY]?.data ?? null);

@@ -1,7 +1,7 @@
 /**
- * DictationService (docs/notes/dictation-2-daemon.md, dictation-4-gui.md) as the GUI sees
- * it: the snapshot (Watch), one session's events (Session), and Start and Stop. Download,
- * cancel and remove are user actions, so they run as the dictation.* commands, not here.
+ * DictationService as the GUI sees it: the snapshot (Watch), one session's events
+ * (Session), and Start and Stop. Download, cancel and remove are user actions, so they
+ * run as the dictation.* commands, not here.
  */
 import {
   DictationEndReason,

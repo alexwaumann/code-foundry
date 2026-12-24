@@ -8,7 +8,7 @@ import { useLayoutStore } from "./layout";
 import { useSettingsStore, useSettingValue } from "./settings";
 import { useUiStore } from "./ui";
 
-/** The setting for a thread whose card was never toggled (docs/notes/shell-model.md, "Thread info is per thread"). */
+/** The setting for a thread whose card was never toggled. */
 export const THREAD_INFO_KEY = "layout.thread_info";
 
 /** The setting's value: shown unless it says "false". */
@@ -37,12 +37,11 @@ function setThreadInfo(threadId: string, open: boolean): void {
 }
 
 /**
- * Where the card shows in this window (docs/notes/thread-info-overlay.md): whether the thread
- * body on screen has room for the inline card (lib/threadInfo cardFits, as ThreadPane
- * measures it), and while it has none, the thread whose card floats over its conversation
- * (`overlayFor`). The overlay is transient: never saved, and each thread's own choice
- * (useThreadInfoOpen) stays the preference for its inline card. `focusOverlay`: opened from the
- * keyboard, it takes focus.
+ * Where the card shows in this window: whether the thread body on screen has room for the
+ * inline card (lib/threadInfo cardFits, as ThreadPane measures it), and while it has none, the
+ * thread whose card floats over its conversation (`overlayFor`). The overlay is transient:
+ * never saved, and each thread's own choice (useThreadInfoOpen) stays the preference for its
+ * inline card. `focusOverlay`: opened from the keyboard, it takes focus.
  *
  * The window shell shows several thread panes at once, each as wide as its pane: `rooms` is each
  * thread body's own measure (a thread has one tab, so its id names its pane), and `room` the last
@@ -62,8 +61,8 @@ export function roomFor(s: { room: boolean; rooms: Readonly<Record<string, boole
 
 /**
  * A thread body measured its room (`threadId`: whose; none for the window's one body). The
- * overlay's rules live here rather than in each body (docs/notes/shell-reset-rules.md), so
- * they hold however many thread panes are mounted:
+ * overlay's rules live here rather than in each body, so they hold however many thread
+ * panes are mounted:
  *
  * - With room again the inline card (when on) takes that thread's overlay's place. The
  *   unnamed measure stands only for a thread no body measures: another pane's never hides it.

@@ -9,11 +9,11 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 )
 
-// Paste last (docs/notes/dictation-recent.md): a chord in every app, ⌥⇧V unless the user chose
-// another, pastes the newest dictation again when tapped and opens the picker of recent ones when
-// held. After Hex's src/paste/gesture.rs and src/dictation/paste_last.rs (anomalyco/hex, MIT; the
-// notice is in frontend/public/HEX-LICENSE.md). The two commands of the window
-// (dictation.paste-last, dictation.recent.open) do the same.
+// Paste last: a chord in every app, ⌥⇧V unless the user chose another, pastes the newest
+// dictation again when tapped and opens the picker of recent ones when held. After Hex's
+// src/paste/gesture.rs and src/dictation/paste_last.rs (anomalyco/hex, MIT; the notice is in
+// frontend/public/HEX-LICENSE.md). The two commands of the window (dictation.paste-last,
+// dictation.recent.open) do the same.
 
 // hotKeys is the system's hot key (macHotKeys; a fake in tests).
 type hotKeys interface {

@@ -6,10 +6,8 @@ import (
 	"slices"
 )
 
-// A thread's own tab and its linked set (docs/notes/shell-model.md, "Linked surfaces"):
-// opening a thread, closing it with its linked tabs remembered, restoring them, moving it to
-// another space, archiving and snoozing it. Decisions are in docs/notes/shell-2-placement.md
-// and docs/notes/snooze-without-teardown.md.
+// A thread's own tab and its linked set: opening a thread, closing it with its linked tabs
+// remembered, restoring them, moving it to another space, archiving and snoozing it.
 
 func init() {
 	register("open_thread", func() Op { return &OpenThread{} })
@@ -304,12 +302,12 @@ func (t *tx) setThreadSpace(thread, space string) {
 	}
 }
 
-// restore brings back thread's remembered set into space sp, where the thread's tab is open
-// (docs/notes/shell-model.md: "into their old panes when the thread is back in the pane it was
-// in, otherwise placed fresh beside it"). Records are put back last first, the inverse of the
-// order closing took them out, so a pane that went away is rebuilt beside the neighbours it
-// had at that moment; the rest are placed by the placement rules, in their old order. A record
-// whose identity is open again is dropped.
+// restore brings back thread's remembered set into space sp, where the thread's tab is
+// open: into their old panes when the thread is back in the pane it was in, otherwise placed
+// fresh beside it. Records are put back last first, the inverse of the order closing took them out,
+// so a pane that went away is rebuilt beside the neighbours it had at that moment; the rest
+// are placed by the placement rules, in their old order. A record whose identity is open again
+// is dropped.
 func (t *tx) restore(sp *Space, thread string, w, h float64, res *Result) error {
 	ts := t.st.Threads[thread]
 	if ts == nil || ts.Remembered == nil {
@@ -876,7 +874,7 @@ func runningTerminals(r *Remembered) []*Tab {
 // space's empty composer in its place (keep_pane.go). Where its tab was is remembered
 // (ThreadState.SnoozedTab), so the snooze ending puts it back there (set_snoozed). The
 // layout then knows the thread is snoozed (ThreadState.Snoozed): its tab, opened before
-// then, shows only its conversation (docs/notes/snooze-without-teardown.md).
+// then, shows only its conversation.
 //
 // Next is the thread the window shows next when this was the last thread open in the space: its
 // tab takes the snoozed tab's place instead of the composer (next_thread.go, Result.Next).

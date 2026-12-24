@@ -1,11 +1,10 @@
 /**
- * Linked surfaces in the window shell (docs/notes/shell-model.md, "Linked surfaces"), as pure
- * functions: a thread's surfaces the menus list (its diff per checkout, its pull requests, its
- * terminal tabs), each marked when already open in the space; the row under a linked tab's
- * strip (live or dormant, and where its thread is); and the verb each menu item and the row run,
- * with its arguments. The components (components/shell/LinkedRow.tsx, ThreadSurfaceItems.tsx,
- * PanePlusMenu.tsx, components/thread/ThreadHeader.tsx) draw these and run them through
- * shell/linkedRun.ts. See docs/notes/shell-12-linked-tabs.md.
+ * Linked surfaces in the window shell, as pure functions: a thread's surfaces the menus list
+ * (its diff per checkout, its pull requests, its terminal tabs), each marked when already open
+ * in the space; the row under a linked tab's strip (live or dormant, and where its thread is);
+ * and the verb each menu item and the row run, with its arguments. The components
+ * (components/shell/LinkedRow.tsx, ThreadSurfaceItems.tsx, PanePlusMenu.tsx,
+ * components/thread/ThreadHeader.tsx) draw these and run them through shell/linkedRun.ts.
  */
 import type { TerminalView } from "@/api/terminal";
 import { isPanelLabels, THREAD_LABEL } from "@/lib/termlabel";
@@ -49,9 +48,9 @@ export interface ThreadSurfaces {
  * checkout (named by its project when there are several), its linked pull requests (newest
  * first, as given), and its terminal tabs in the space. `tabs` are the space's; an item whose
  * tab is open there carries that tab's id (`openTab`), which the menu marks and focuses. `kin`
- * are the threads it created (lib/inSidebar.ts createdUnder): their tabs name this thread
- * (docs/notes/linked-names-lead.md), so their diffs, pull requests and terminals in the space are
- * listed after its own, a pull request once.
+ * are the threads it created (lib/inSidebar.ts createdUnder): their tabs name this thread, so
+ * their diffs, pull requests and terminals in the space are listed after its own, a pull request
+ * once.
  */
 export function threadSurfaces(thread: string, checkouts: readonly Checkout[], prs: readonly { slug: string; number: number }[], tabs: readonly TabEntry[], kin: ReadonlySet<string> = new Set()): ThreadSurfaces {
   const byKey = new Map<string, string>();
@@ -182,7 +181,7 @@ export interface LinkedRowState {
 /**
  * The row of a tab linked to a thread; null for a thread's own tab or an unlinked one. The row
  * names `lead`, the tab's thread's lead (lib/inSidebar.ts leadOf; the tab's thread when not
- * given): a child's tab stands for the thread the user can find (docs/notes/linked-names-lead.md).
+ * given): a child's tab stands for the thread the user can find.
  */
 export function linkedRowOf(s: Pick<LayoutState, "panes" | "tabs" | "threads" | "defaultSpaceId">, tab: Pick<TabEntry, "kind" | "thread" | "paneId">, lead = ""): LinkedRowState | null {
   if (!tab.thread || tab.kind === "thread") return null;

@@ -1,8 +1,7 @@
 /**
- * The Mermaid previews' fixtures (docs/notes/file-previews-4-mermaid.md), under the
- * code-foundry checkout's docs/ (mock/files.ts `fixtures()`): a flowchart, a sequence
- * diagram, one that does not parse, one written to attack the page, and a markdown file
- * with a ```mermaid fence.
+ * The Mermaid previews' fixtures, under the code-foundry checkout's docs/
+ * (mock/files.ts `fixtures()`): a flowchart, a sequence diagram, one that does not
+ * parse, one written to attack the page, and a markdown file with a ```mermaid fence.
  */
 
 export const ARCHITECTURE_MMD = `flowchart TD

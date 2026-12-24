@@ -1,5 +1,5 @@
 {
-  "doc": "A child's linked tab closes with its lead (docs/notes/linked-tabs-ownership.md): the lead's tab closes, the child's tab is not open in the space, so the child's diff joins the lead's remembered set. The diff's thread stays the child.",
+  "doc": "A child's linked tab closes with its lead: the lead's tab closes, the child's tab is not open in the space, so the child's diff joins the lead's remembered set. The diff's thread stays the child.",
   "state": {
     "v": 1,
     "spaces": [

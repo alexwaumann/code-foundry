@@ -1,13 +1,12 @@
 import { stringLiterals } from "./scan";
 
 /**
- * Raw colours the palette guard (lib/palette.test.ts) finds beyond its line patterns
- * (docs/notes/theme-slots-3-hardening.md): CSS named colours and hex inside string and
- * template literals (a style value, an SVG attribute, a `<style>` string, a template that
- * builds CSS), and any literal colour inside a Tailwind arbitrary value or property: a
- * name, a hex, a colour function (hwb(), color() included), or a color-mix() with one
- * literal argument. palette.test.ts has the cases. A colour comes from a slot
- * (`var(--cf-…)`, `bg-cf-…`), so a theme recolours it.
+ * Raw colours the palette guard (lib/palette.test.ts) finds beyond its line patterns: CSS
+ * named colours and hex inside string and template literals (a style value, an SVG
+ * attribute, a `<style>` string, a template that builds CSS), and any literal colour
+ * inside a Tailwind arbitrary value or property: a name, a hex, a colour function (hwb(),
+ * color() included), or a color-mix() with one literal argument. palette.test.ts has the
+ * cases. A colour comes from a slot (`var(--cf-…)`, `bg-cf-…`), so a theme recolours it.
  *
  * Not catchable statically, and so a rule rather than a guard: a colour utility is never
  * built from strings (`bg-${tone}/10`, `"text-cf-" + tone`): Tailwind only generates the

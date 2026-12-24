@@ -1,6 +1,6 @@
 /**
- * Settings › Memory's words (docs/notes/memory-page.md): when an entry was remembered and
- * which thread did it. Pure; the store's selectors (stores/memory.ts) feed them.
+ * Settings › Memory's words: when an entry was remembered and which thread did it. Pure;
+ * the store's selectors (stores/memory.ts) feed them.
  */
 import type { MemoryLeftOut, MemoryOriginView } from "@/api/memory";
 import type { ThreadView } from "@/api/threads";
@@ -8,10 +8,9 @@ import { formatAge } from "./duration";
 import { MONTHS, startOfDay } from "./snooze";
 
 /**
- * Who remembered an entry, resolved by the thread's id (docs/notes/lineage-by-id.md): its
- * current name while it is in the thread list (archived ones are), else the name it had
- * when it remembered the entry, else its id. `user`: the user's terminal, the GUI or an
- * imported line.
+ * Who remembered an entry, resolved by the thread's id: its current name while it is in
+ * the thread list (archived ones are), else the name it had when it remembered the entry,
+ * else its id. `user`: the user's terminal, the GUI or an imported line.
  */
 export type MemoryBy =
   | { kind: "user" }

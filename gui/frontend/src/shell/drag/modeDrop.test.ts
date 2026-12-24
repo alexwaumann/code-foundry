@@ -6,8 +6,8 @@ import { modeDrop, modeDropLabel } from "./modeDrop";
 import { dropTarget, type DragScene, type DragSource, type DropTarget, type SceneModes } from "./targets";
 
 /*
- * Threads open as (docs/notes/threads-open-as-2-gui.md) on a 1000x600 grid: p-1 on the left and
- * p-2 at the top right are thread panes (one thread each), p-3 under p-2 holds a diff.
+ * Threads open as on a 1000x600 grid: p-1 on the left and p-2 at the top right are thread panes
+ * (one thread each), p-3 under p-2 holds a diff.
  *   p-1: x 0..494     p-2: x 506..1000, y 0..294     p-3: x 506..1000, y 306..600
  */
 const TREE = row("s-r", [0.5, 0.5], pane("p-1", "thread"), col("s-c", [0.5, 0.5], pane("p-2", "thread"), pane("p-3", "diff")));

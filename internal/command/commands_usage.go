@@ -13,8 +13,8 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// Token usage (docs/notes/session-usage.md). thread.usage's read has every bucket with its
-// price, so the text here only adds up.
+// Token usage. thread.usage's read has every bucket with its price, so the text here only
+// adds up.
 
 // usageRow is one model's row of the table, or the total's.
 type usageRow struct {

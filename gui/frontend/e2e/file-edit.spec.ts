@@ -4,11 +4,10 @@ import { openShellApp, paneNode, rowNode, seedLayout, threadTab } from "./shell"
 import { diffTab, paneWith, stripTabs } from "./shell-surfaces";
 
 /**
- * Editing a file in the File tab (docs/notes/file-edit-2-gui.md), for what only a browser
- * shows: @pierre/diffs' editor in its shadow root taking keys, chords and a paste, and its
- * document surviving what a re-read would do to it. The states, guards, conflicts, the
- * close dialog and what writeFile is called with are src/components/files/FileTab.test.tsx's
- * and src/stores/fileEdit.test.ts's.
+ * Editing a file in the File tab, for what only a browser shows: @pierre/diffs' editor in
+ * its shadow root taking keys, chords and a paste, and its document surviving what a re-read
+ * would do to it. The states, guards, conflicts, the close dialog and what writeFile is
+ * called with are src/components/files/FileTab.test.tsx's and src/stores/fileEdit.test.ts's.
  */
 
 const file = (page: Page) => page.getByTestId("file-tab");
@@ -222,7 +221,7 @@ test("a dirty file put away with its thread keeps its edits: cmd+w on the thread
   await page.keyboard.type("x");
   await expect(status(page)).toHaveText("Unsaved");
   // The thread's own tab closes the thread from its space, its linked tabs with it (the next
-  // thread opens in its place: docs/notes/next-thread-after-close.md).
+  // thread opens in its place).
   await page.locator('[data-testid="shell-tab"][data-kind="thread"] [role="tab"]').first().click();
   await page.keyboard.press("Meta+w");
   await expect(page.locator('[data-testid="thread-pane"][data-thread-id="s-1"]')).toHaveCount(0);
@@ -244,7 +243,7 @@ test("cmd+S saves the editor with the keyboard, not the focused pane's tab, and 
   await writeDisk(b, "b\n");
   // a.txt and b.txt side by side, each in its own pane beside the thread, b's over the thread's diff.
   const fileOf = (id: string, path: string) => ({ id, kind: "file", thread: "s-1", params: { project: "repo-cf", base: CF, path }, title: path.split("/").pop() });
-  // Wide enough for three panes at their 480px minimum (docs/notes/shell-25f-sizes.md).
+  // Wide enough for three panes at their 480px minimum.
   await page.setViewportSize({ width: 1800, height: 900 });
   await seedLayout(rowNode([paneNode("p-1", [threadTab("s-1")]), paneNode("p-2", [fileOf("t-a", a)]), paneNode("p-3", [fileOf("t-b", b), diffTab("s-1")])], [0.34, 0.33, 0.33]), "p-1");
   await openShellApp(page);
@@ -408,7 +407,7 @@ test("the pencil keeps the reader's place and puts the caret there; Discard and 
  * wrapped in a span, in a copy of the row laid out beside it and removed in the same task, so
  * the editor never sees it. Not a Range over the row's own text: WebKit floors a Range's left
  * inside a text run to a whole px, so with a fractional advance (7.2px) it reads up to 1px left of where the glyph is laid out and painted, while an
- * element's rect is exact (docs/notes/shell-25h-caret.md).
+ * element's rect is exact.
  */
 async function glyph(page: Page, n: number, index: number): Promise<{ x: number; y: number }> {
   return line(page, n).evaluate((row, i) => {
@@ -454,7 +453,7 @@ async function caretOff(page: Page, n: number, index: number): Promise<number> {
 }
 
 test("caret and selection sit on an emoji line's text, wrapped or not", async ({ page }) => {
-  // Emoji and ZWJ sequences are measured in the DOM (docs/notes/file-edit-zoom.md); the long line wraps in the pane.
+  // Emoji and ZWJ sequences are measured in the DOM; the long line wraps in the pane.
   const wide = `${"abcdefghijklmnopqrstuvwxyz".split("").map((c) => `${c}😀`).join("")} and the end`;
   const wideLine = `const wide = "${wide}";`;
   await writeDisk(`${CF}/src/emoji.ts`, `const emoji = "😀 smile 👨‍👩‍👧 family after";\n${wideLine}\n`);

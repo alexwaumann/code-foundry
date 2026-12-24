@@ -134,8 +134,7 @@ type DictationServiceClient interface {
 	ComposerTarget(context.Context, *connect.Request[v1.DictationComposerTargetRequest]) (*connect.Response[v1.DictationComposerTargetResponse], error)
 	// WatchVocabulary sends the user's word list now, then again on every change, and a
 	// heartbeat after 5 s of silence. It is for the settings page alone, PermissionDenied for anyone
-	// but the app's window: the list is in no snapshot, public read or log
-	// (docs/notes/dictation-vocabulary.md).
+	// but the app's window: the list is in no snapshot, public read or log.
 	WatchVocabulary(context.Context, *connect.Request[v1.WatchDictationVocabularyRequest]) (*connect.ServerStreamForClient[v1.DictationVocabulary], error)
 	// AddTerm adds a term. For one the list has already, however its capitals were written, it
 	// adds the misheard forms. InvalidArgument for what cannot be a term; FailedPrecondition when
@@ -145,11 +144,11 @@ type DictationServiceClient interface {
 	EditTerm(context.Context, *connect.Request[v1.EditDictationTermRequest]) (*connect.Response[v1.EditDictationTermResponse], error)
 	// RemoveTerm takes a term off the list. NotFound when it is not on it.
 	RemoveTerm(context.Context, *connect.Request[v1.RemoveDictationTermRequest]) (*connect.Response[v1.RemoveDictationTermResponse], error)
-	// LearnCorrections adds the spellings the user gave words that dictation got wrong in a composer
-	// (docs/notes/dictation-corrections.md). It learns nothing, and says so with an empty answer,
-	// from an edit that is no such correction, for a term the list cannot take, and with
-	// dictation.learn_corrections off. The texts are kept nowhere and are in no log or error.
-	// PermissionDenied for anyone but the app's window.
+	// LearnCorrections adds the spellings the user gave words that dictation got wrong in a
+	// composer. It learns nothing, and says so with an empty answer, from an edit that is no such
+	// correction, for a term the list cannot take, and with dictation.learn_corrections off. The
+	// texts are kept nowhere and are in no log or error. PermissionDenied for anyone but the app's
+	// window.
 	LearnCorrections(context.Context, *connect.Request[v1.LearnDictationCorrectionsRequest]) (*connect.Response[v1.LearnDictationCorrectionsResponse], error)
 }
 
@@ -428,8 +427,7 @@ type DictationServiceHandler interface {
 	ComposerTarget(context.Context, *connect.Request[v1.DictationComposerTargetRequest]) (*connect.Response[v1.DictationComposerTargetResponse], error)
 	// WatchVocabulary sends the user's word list now, then again on every change, and a
 	// heartbeat after 5 s of silence. It is for the settings page alone, PermissionDenied for anyone
-	// but the app's window: the list is in no snapshot, public read or log
-	// (docs/notes/dictation-vocabulary.md).
+	// but the app's window: the list is in no snapshot, public read or log.
 	WatchVocabulary(context.Context, *connect.Request[v1.WatchDictationVocabularyRequest], *connect.ServerStream[v1.DictationVocabulary]) error
 	// AddTerm adds a term. For one the list has already, however its capitals were written, it
 	// adds the misheard forms. InvalidArgument for what cannot be a term; FailedPrecondition when
@@ -439,11 +437,11 @@ type DictationServiceHandler interface {
 	EditTerm(context.Context, *connect.Request[v1.EditDictationTermRequest]) (*connect.Response[v1.EditDictationTermResponse], error)
 	// RemoveTerm takes a term off the list. NotFound when it is not on it.
 	RemoveTerm(context.Context, *connect.Request[v1.RemoveDictationTermRequest]) (*connect.Response[v1.RemoveDictationTermResponse], error)
-	// LearnCorrections adds the spellings the user gave words that dictation got wrong in a composer
-	// (docs/notes/dictation-corrections.md). It learns nothing, and says so with an empty answer,
-	// from an edit that is no such correction, for a term the list cannot take, and with
-	// dictation.learn_corrections off. The texts are kept nowhere and are in no log or error.
-	// PermissionDenied for anyone but the app's window.
+	// LearnCorrections adds the spellings the user gave words that dictation got wrong in a
+	// composer. It learns nothing, and says so with an empty answer, from an edit that is no such
+	// correction, for a term the list cannot take, and with dictation.learn_corrections off. The
+	// texts are kept nowhere and are in no log or error. PermissionDenied for anyone but the app's
+	// window.
 	LearnCorrections(context.Context, *connect.Request[v1.LearnDictationCorrectionsRequest]) (*connect.Response[v1.LearnDictationCorrectionsResponse], error)
 }
 

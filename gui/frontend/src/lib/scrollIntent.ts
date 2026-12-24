@@ -14,10 +14,9 @@ export interface ScrollSample {
  * the scrollbar); or, with the pointer over a page's frame (`overFrame`), any upward scroll
  * over content that did not shrink. A wheel over a frame goes to the frame's document, never
  * the app's, and once the page cannot scroll further up WebKit moves the timeline instead,
- * with no event in the app to say so (docs/notes/inline-page-frame.md). The layout never moves
- * the list up without the content shrinking (a clamp, a row above measured smaller), so the
- * upward scroll is the reader's. Downward ones are left alone: they end at the bottom, which
- * pins the list anyway.
+ * with no event in the app to say so. The layout never moves the list up without the content
+ * shrinking (a clamp, a row above measured smaller), so the upward scroll is the reader's.
+ * Downward ones are left alone: they end at the bottom, which pins the list anyway.
  */
 export function scrollIntent({ input, overFrame, prev, now }: { input: boolean; overFrame: boolean; prev: ScrollSample; now: ScrollSample }): "user" | "layout" {
   if (input) return "user";

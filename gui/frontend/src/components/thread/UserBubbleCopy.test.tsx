@@ -5,8 +5,8 @@ import { useThreadStore } from "@/stores/thread";
 import { ThreadContext } from "./context";
 import { UserBubble } from "./UserBubble";
 
-// A user message's Copy (docs/notes/copy-prompt.md). Hover shows it through CSS (thread.css
-// `.u-meta`), which jsdom does not apply: e2e thread-copy-prompt.spec.ts checks that.
+// A user message's Copy. Hover shows it through CSS (thread.css `.u-meta`), which jsdom
+// does not apply: e2e thread-copy-prompt.spec.ts checks that.
 
 const ctx = { threadId: "t1", cwd: "/" };
 /** What the bubble's content measures (MessageFold): over its fold when large. */

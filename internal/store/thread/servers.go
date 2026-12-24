@@ -16,7 +16,7 @@ import (
 )
 
 // Servers: the TCP ports a thread's background shells listen on, for the thread info
-// card (docs/notes/thread-servers.md).
+// card.
 //
 // Claude Code runs each background Bash or Monitor task as a direct child of its
 // process, leading a process group of its own, with its standard output on the task's

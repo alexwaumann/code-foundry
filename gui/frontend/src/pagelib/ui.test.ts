@@ -9,7 +9,7 @@ import { appTheme, cfColours, documentStyles, pageSafelist, typeRoleNames } from
 /** Every component module in components/ui, by file (tests left out). */
 const components = import.meta.glob<Record<string, unknown>>(["../components/ui/*.tsx", "!../components/ui/*.test.tsx"], { eager: true });
 
-describe("@cf/ui (/cf/v1/ui.js, docs/notes/page-library.md)", () => {
+describe("@cf/ui (/cf/v1/ui.js)", () => {
   it("re-exports every component file in components/ui, every export unchanged", () => {
     expect(Object.keys(components).length).toBeGreaterThan(20);
     for (const [file, mod] of Object.entries(components)) {

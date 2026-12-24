@@ -2,12 +2,12 @@ syntax = "proto3";
 
 package codefoundry.v1;
 
-// The colour themes (docs/notes/user-themes.md) as EventService's theme source carries
-// them (EVENT_SOURCE_THEME): the curated catalog's ids and the user's own theme files with
-// their contents, so the GUI resolves a user theme's slots with the same rules it uses for
-// the catalog. The daemon derives no colour. Saving, copying and deleting are the theme.*
-// commands (CommandService.Invoke), and picking a theme is the appearance.theme_dark /
-// theme_light settings.
+// The colour themes as EventService's theme source carries them (EVENT_SOURCE_THEME): the
+// curated catalog's ids and the user's own theme files with their contents, so the GUI
+// resolves a user theme's slots with the same rules it uses for the catalog. The daemon
+// derives no colour. Saving, copying and deleting are the theme.* commands
+// (CommandService.Invoke), and picking a theme is the appearance.theme_dark / theme_light
+// settings.
 
 // CuratedTheme is a theme of the curated catalog. Its colours are in the GUI's catalog.
 message CuratedTheme {

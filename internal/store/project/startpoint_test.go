@@ -126,7 +126,7 @@ func TestStartPoint(t *testing.T) {
 			expect: func(s map[string]string) want { return want{s["local"], "origin/main", 0, ""} },
 		},
 		// thread new --base <branch> --base-from-origin no|yes, for a lead's branch whose
-		// newer commits are not pushed yet (docs/notes/thread-new-base-origin.md).
+		// newer commits are not pushed yet.
 		{
 			name: "on, local branch ahead of origin's older copy: the local one, fetched", on: true, base: "feat/lead",
 			setup: leadBranch,
@@ -134,8 +134,8 @@ func TestStartPoint(t *testing.T) {
 				return want{s["lead"], "feat/lead", 1, "start_point=feat/lead ahead=1"}
 			},
 		},
-		// The rule: origin's copy unless the local branch is ahead of it
-		// (docs/notes/base-origin-rule.md).
+		// The rule: origin's copy unless the local branch is ahead of
+		// it.
 		{
 			name: "on, no base, local main ahead of origin's: local main, fetched", on: true,
 			setup: localAhead,

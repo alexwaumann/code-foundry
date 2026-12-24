@@ -194,7 +194,7 @@ type ThreadServiceClient interface {
 	// Wait blocks until a thread meets a condition (ThreadWaitCondition), returning at
 	// once when it already does, or until the timeout (timed_out set, not an error). It
 	// follows the thread list's changes, never polls. NOT_FOUND for an unknown thread or
-	// one removed while waiting. The thread.wait command (docs/notes/agents-1-wait-events.md).
+	// one removed while waiting. The thread.wait command.
 	Wait(context.Context, *connect.Request[v1.WaitThreadRequest]) (*connect.Response[v1.WaitThreadResponse], error)
 	// Rename sets a user-chosen name and disables auto-naming for the thread.
 	Rename(context.Context, *connect.Request[v1.RenameThreadRequest]) (*connect.Response[v1.RenameThreadResponse], error)
@@ -204,7 +204,7 @@ type ThreadServiceClient interface {
 	// applies. Synchronous: it returns the renamed thread once the model answered, bounded
 	// by the naming timeout. While it runs the thread's naming flag is set. FAILED_PRECONDITION
 	// for a resident thread, a thread with no user message yet, or one already being
-	// renamed. See docs/notes/regenerate-thread-name.md.
+	// renamed.
 	RegenerateName(context.Context, *connect.Request[v1.RegenerateNameRequest]) (*connect.Response[v1.RegenerateNameResponse], error)
 	// Remove forgets a thread. Stops its Claude first if it runs. Removing also removes,
 	// the same way and first, every thread below it (ThreadFilter.archive_cascade_of lists
@@ -241,8 +241,7 @@ type ThreadServiceClient interface {
 	// longer follows that workspace; the workspace is untouched) and adds a timeline
 	// note. A live Claude restarts, resuming the conversation, for its new --add-dir list
 	// once it is idle at its prompt; a stopped thread takes it at its next start. Refused
-	// for a thread without a project and for one running in its workspace's folder. See
-	// docs/notes/thread-project-set.md.
+	// for a thread without a project and for one running in its workspace's folder.
 	AddProject(context.Context, *connect.Request[v1.AddThreadProjectRequest]) (*connect.Response[v1.AddThreadProjectResponse], error)
 	// Move takes a thread without a project into one project or one workspace, placed as
 	// Create would place a new thread there (a new worktree on a new or existing branch,
@@ -254,8 +253,7 @@ type ThreadServiceClient interface {
 	// call returns at once), otherwise the call returns once it moved. Any failure leaves
 	// the thread without a project, with a timeline note and the worktrees the move made
 	// removed. FAILED_PRECONDITION for a thread with a project, an archived or resident
-	// one, a missing transcript, a move under way, and Create's placement refusals. See
-	// docs/notes/move-no-project-1-daemon.md.
+	// one, a missing transcript, a move under way, and Create's placement refusals.
 	Move(context.Context, *connect.Request[v1.MoveThreadRequest]) (*connect.Response[v1.MoveThreadResponse], error)
 	RemoveProject(context.Context, *connect.Request[v1.RemoveThreadProjectRequest]) (*connect.Response[v1.RemoveThreadProjectResponse], error)
 	// LinkPullRequest links a GitHub pull request to a thread by hand (source manual),
@@ -264,7 +262,7 @@ type ThreadServiceClient interface {
 	// the thread has is a quiet success (linked false). Any state. INVALID_ARGUMENT for
 	// anything that is not a GitHub pull request. The thread is republished when the link
 	// is new. With review it is linked as a review of a head commit instead (always
-	// republished; internal/store/thread/prlink_review.go). See docs/notes/pr-daemon-actions.md.
+	// republished; internal/store/thread/prlink_review.go).
 	LinkPullRequest(context.Context, *connect.Request[v1.LinkThreadPullRequestRequest]) (*connect.Response[v1.LinkThreadPullRequestResponse], error)
 	// PullRequestOwner names the thread whose own link a thread's link to a pull request
 	// comes from: the thread itself when its link is its own (Claude's record, its branch,
@@ -273,19 +271,18 @@ type ThreadServiceClient interface {
 	// not a copy. A removed hop, a cycle or a chain deeper than the lineage limit answers
 	// the thread itself. The pull request matches by number and any of repo_slugs, case
 	// aside. NOT_FOUND for an unknown thread (removed: as Get). pr.task --thread forwards
-	// a task with it (docs/notes/pr-task-forward.md).
+	// a task with it.
 	PullRequestOwner(context.Context, *connect.Request[v1.PullRequestOwnerRequest]) (*connect.Response[v1.PullRequestOwnerResponse], error)
 	// Checkouts resolves a thread (by id, else the thread one of whose checkouts holds the
 	// cwd, the deepest winning) and lists one checkout per project in its set: the primary
 	// at its cwd; in worktree mode a git member's worktree on the thread's branch, a plain
-	// folder the folder; otherwise each member's own checkout. See
-	// docs/notes/workspaces-v2-1-threads.md.
+	// folder the folder; otherwise each member's own checkout.
 	Checkouts(context.Context, *connect.Request[v1.ThreadCheckoutsRequest]) (*connect.Response[v1.ThreadCheckoutsResponse], error)
 	// CheckPlacement reports where a new thread with these projects, branch and mode would
 	// go, per project, without making or changing anything: a new worktree at a path, an
 	// existing checkout it would share, a plain folder, or the refusal Create would give
 	// (with its message). It runs Create's own placement checks, so the two agree; like and
-	// creator inheritance are not considered. See docs/notes/thread-info-facts.md.
+	// creator inheritance are not considered.
 	CheckPlacement(context.Context, *connect.Request[v1.CheckPlacementRequest]) (*connect.Response[v1.CheckPlacementResponse], error)
 	// Pin pins or unpins a thread. Pinned threads sit in their own section at the top of
 	// the GUI's thread list. Persisted; any state.
@@ -326,24 +323,23 @@ type ThreadServiceClient interface {
 	// cleared is false, and nothing changes, when the thread is not woken. Persisted.
 	ClearSnoozeEnded(context.Context, *connect.Request[v1.ClearSnoozeEndedRequest]) (*connect.Response[v1.ClearSnoozeEndedResponse], error)
 	// SnoozeEvents lists the events a thread can be snoozed until now: its open, non-draft
-	// pull requests' pending conditions and running plugins' wake sources
-	// (docs/notes/snooze-until-event.md).
+	// pull requests' pending conditions and running plugins' wake sources.
 	SnoozeEvents(context.Context, *connect.Request[v1.SnoozeEventsRequest]) (*connect.Response[v1.SnoozeEventsResponse], error)
 	// MarkUnread puts an idle thread at its prompt back into NEEDS_ATTENTION "finished",
 	// the status of a turn that ended unseen (the sidebar's Done), cleared as that one is:
 	// a new view, the thread gaining the focus, a message or a new turn. A view already
 	// open does not clear it. FAILED_PRECONDITION for any other thread (working, starting,
 	// setting up, asking, in error, needing attention, waiting, archived, snoozed, saved).
-	// Fires no wake. Persisted. docs/notes/thread-mark-unread.md.
+	// Fires no wake. Persisted.
 	MarkUnread(context.Context, *connect.Request[v1.MarkUnreadRequest]) (*connect.Response[v1.MarkUnreadResponse], error)
 	// Label adds and removes a thread's labels (clear first, then remove, then add) and
-	// returns the thread. Any state. Persisted. See docs/notes/agents-2-metadata.md.
+	// returns the thread. Any state. Persisted.
 	Label(context.Context, *connect.Request[v1.LabelThreadRequest]) (*connect.Response[v1.LabelThreadResponse], error)
 	// Report records the thread's report (status, summary, JSON data), replacing the
 	// previous one, stamped report_at. Any state. Persisted.
 	Report(context.Context, *connect.Request[v1.ReportThreadRequest]) (*connect.Response[v1.ReportThreadResponse], error)
 	// A created thread asks its creator something and keeps working: the creator gets a
-	// wake (docs/notes/thread-ask.md), and answers with Send.
+	// wake, and answers with Send.
 	Ask(context.Context, *connect.Request[v1.AskThreadRequest]) (*connect.Response[v1.AskThreadResponse], error)
 	// PassUp passes a worker's question or permission prompt up to the user for its lead (a
 	// thread above it): the worker's pending question-tool prompt or its thread ask becomes a
@@ -353,8 +349,7 @@ type ThreadServiceClient interface {
 	// the lead), and the lead gets a wake saying what the user answered. The daemon also
 	// passes a permission prompt up itself when the lead ended a turn it was told of it in
 	// without answering (passed_up.by_app). FAILED_PRECONDITION for a thread the lead did not
-	// create, a request no longer open or already passed up. docs/notes/pass-up-question.md,
-	// docs/notes/pass-up-permission.md.
+	// create, a request no longer open or already passed up.
 	PassUp(context.Context, *connect.Request[v1.PassUpQuestionRequest]) (*connect.Response[v1.PassUpQuestionResponse], error)
 	// SetBudget sets the thread's spending limit (Thread.budget_usd; 0 clears it). A
 	// budget above the thread's cost re-arms the budget stop. Any state. Persisted.
@@ -364,7 +359,6 @@ type ThreadServiceClient interface {
 	// with origin WAKE) through Send, which starts a stopped subscriber and unsnoozes it.
 	// Edge-triggered, and once at once when the target already meets the condition.
 	// FAILED_PRECONDITION for a subscription to itself or the reverse of an existing one.
-	// See docs/notes/agents-4-wake.md.
 	Subscribe(context.Context, *connect.Request[v1.SubscribeThreadRequest]) (*connect.Response[v1.SubscribeThreadResponse], error)
 	// Unsubscribe removes a subscription by id, or every subscription of a subscriber to a
 	// target. NOT_FOUND when nothing matched.
@@ -372,8 +366,7 @@ type ThreadServiceClient interface {
 	// ListSubscriptions lists one subscriber's subscriptions, or every thread's.
 	ListSubscriptions(context.Context, *connect.Request[v1.ListThreadSubscriptionsRequest]) (*connect.Response[v1.ListThreadSubscriptionsResponse], error)
 	// Removes everything that would wake a thread: its subscriptions and the wakes on their
-	// way to it, and stops its background shells. Child threads and subagents run on
-	// (docs/notes/wait-list-daemon.md).
+	// way to it, and stops its background shells. Child threads and subagents run on.
 	StopWaiting(context.Context, *connect.Request[v1.StopThreadWaitingRequest]) (*connect.Response[v1.StopThreadWaitingResponse], error)
 	// StageAttachment stores an image or PDF a message refers to and returns its path.
 	// The file comes as bytes or as an absolute path the daemon reads (a file dropped on
@@ -396,14 +389,12 @@ type ThreadServiceClient interface {
 	// their user_message items. Only the user's own: wake messages, messages another
 	// thread sent (SendThreadMessageRequest.by_thread_id, a created thread's first prompt)
 	// and attachment-only messages are left out, and so are threads a plugin owns and,
-	// for PROJECT and ALL, hidden child threads. Archived threads count. See
-	// docs/notes/prompt-history-1-daemon.md.
+	// for PROJECT and ALL, hidden child threads. Archived threads count.
 	ListPrompts(context.Context, *connect.Request[v1.ListPromptsRequest]) (*connect.Response[v1.ListPromptsResponse], error)
 	// Search finds threads by name and items by the text that stays visible when a turn
 	// folds (user messages, Claude's text, questions and answers), from the daemon's
 	// full-text index: the user's threads by default (what the sidebar can show, archived
-	// included), wider with include. Read-only. See thread_search.proto and
-	// docs/notes/search-3-index.md.
+	// included), wider with include. Read-only. See thread_search.proto.
 	Search(context.Context, *connect.Request[v1.SearchThreadsRequest]) (*connect.Response[v1.SearchThreadsResponse], error)
 	// WatchThread streams one thread: a snapshot first, then appended/updated items, text
 	// deltas and pending-request changes. While a WatchThread is open the thread counts as
@@ -431,8 +422,7 @@ type ThreadServiceClient interface {
 	// Interrupt stops the running turn; pending requests are withdrawn. A no-op on a
 	// thread that is not running. The user's own queued messages are taken out of Claude's
 	// queue first and become not sent (MESSAGE_DELIVERY_UNSENT) instead of starting as the
-	// next turn; other threads' messages and wakes still start at once
-	// (docs/notes/cancel-queued-messages.md).
+	// next turn; other threads' messages and wakes still start at once.
 	Interrupt(context.Context, *connect.Request[v1.InterruptThreadRequest]) (*connect.Response[v1.InterruptThreadResponse], error)
 	// CancelMessage takes back the user's own message Claude has not read: a queued one
 	// leaves Claude's queue, a not sent one just goes. The item leaves the timeline (its
@@ -464,7 +454,7 @@ type ThreadServiceClient interface {
 	// it); the thread's background agents and shells stop with the old process. Messages
 	// sent meanwhile go to the new process. A thread whose Claude is not running is left
 	// as it is (restarted false): its next message starts Claude with the current
-	// environment anyway. See docs/notes/plugins-env-restart.md.
+	// environment anyway.
 	Restart(context.Context, *connect.Request[v1.RestartThreadRequest]) (*connect.Response[v1.RestartThreadResponse], error)
 	// Reseed gives a thread a fresh Claude session with a seed: its next process starts
 	// a new conversation (no --resume) with the request's system prompt append and
@@ -475,13 +465,13 @@ type ThreadServiceClient interface {
 	// once its turn and background work end (Thread.reseed_pending meanwhile); a stopped
 	// one only records it. What "allow for session" granted dies with the old process, as
 	// at any stop; the MCP status is kept until the new process reports. Any thread may be
-	// reseeded; a resident thread is the main user. See docs/notes/ember-1-primitives.md.
+	// reseeded; a resident thread is the main user.
 	Reseed(context.Context, *connect.Request[v1.ReseedThreadRequest]) (*connect.Response[v1.ReseedThreadResponse], error)
 	// StopShell stops one of the thread's own background shells (Thread.background_shells):
 	// its process group gets SIGTERM, then SIGKILL 3 seconds later. A note in the thread's
 	// conversation records it, and Claude learns of it as of any shell that ends. NOT_FOUND
 	// when the thread runs no such shell; FAILED_PRECONDITION when its process cannot be
-	// found. See docs/notes/thread-servers.md.
+	// found.
 	StopShell(context.Context, *connect.Request[v1.StopThreadShellRequest]) (*connect.Response[v1.StopThreadShellResponse], error)
 	// McpStatus returns the thread's MCP servers as last checked. The daemon asks Claude
 	// (mcp_status) at the start of every turn, again every few seconds while a server is
@@ -489,7 +479,7 @@ type ThreadServiceClient interface {
 	// event). The last answer is kept while the thread is not running, also across daemon
 	// restarts. refresh asks Claude now, starting a stopped thread without a prompt.
 	// Without it a running thread not checked yet is asked once; status is unset when
-	// Claude never reported. See docs/notes/mcp-panel.md.
+	// Claude never reported.
 	McpStatus(context.Context, *connect.Request[v1.McpStatusRequest]) (*connect.Response[v1.McpStatusResponse], error)
 	// McpReconnect reconnects one MCP server of a thread, starting a stopped thread
 	// without a prompt (also how a login made out of band, `claude /mcp` in a shell, is
@@ -504,7 +494,7 @@ type ThreadServiceClient interface {
 	// or plugin command). In Claude's order: its skills, then its built-ins, then plugin
 	// skills. What Claude last reported, kept while the thread is not running (also across
 	// daemon restarts); empty when it never answered a handshake. WatchThread carries every change (the
-	// `commands` event). See docs/notes/slash-commands-1-daemon.md.
+	// `commands` event).
 	SlashCommands(context.Context, *connect.Request[v1.SlashCommandsRequest]) (*connect.Response[v1.SlashCommandsResponse], error)
 	// BuiltinSlashCommands returns Claude Code's own slash commands (built-ins and bundled
 	// skills, minus the ones the app replaces), for a composer whose thread has no list of
@@ -519,8 +509,8 @@ type ThreadServiceClient interface {
 	ShowHtml(context.Context, *connect.Request[v1.ShowThreadHtmlRequest]) (*connect.Response[v1.ShowThreadHtmlResponse], error)
 	// ShowTheme puts a theme card in a thread's conversation: a `theme` item at the thread's
 	// current position, as ShowHtml places a page. code-foundry theme save adds one when it
-	// runs from the thread (docs/notes/theme-model-flow.md). The theme must be a valid theme
-	// file (InvalidArgument otherwise); nothing is written to the themes directory.
+	// runs from the thread. The theme must be a valid theme file (InvalidArgument
+	// otherwise); nothing is written to the themes directory.
 	ShowTheme(context.Context, *connect.Request[v1.ShowThreadThemeRequest]) (*connect.Response[v1.ShowThreadThemeResponse], error)
 	// AddNote puts a note in a thread's conversation: a `note` item (a line the daemon
 	// adds, not Claude's) at the thread's current position, as ShowHtml places a page. It
@@ -1279,7 +1269,7 @@ type ThreadServiceHandler interface {
 	// Wait blocks until a thread meets a condition (ThreadWaitCondition), returning at
 	// once when it already does, or until the timeout (timed_out set, not an error). It
 	// follows the thread list's changes, never polls. NOT_FOUND for an unknown thread or
-	// one removed while waiting. The thread.wait command (docs/notes/agents-1-wait-events.md).
+	// one removed while waiting. The thread.wait command.
 	Wait(context.Context, *connect.Request[v1.WaitThreadRequest]) (*connect.Response[v1.WaitThreadResponse], error)
 	// Rename sets a user-chosen name and disables auto-naming for the thread.
 	Rename(context.Context, *connect.Request[v1.RenameThreadRequest]) (*connect.Response[v1.RenameThreadResponse], error)
@@ -1289,7 +1279,7 @@ type ThreadServiceHandler interface {
 	// applies. Synchronous: it returns the renamed thread once the model answered, bounded
 	// by the naming timeout. While it runs the thread's naming flag is set. FAILED_PRECONDITION
 	// for a resident thread, a thread with no user message yet, or one already being
-	// renamed. See docs/notes/regenerate-thread-name.md.
+	// renamed.
 	RegenerateName(context.Context, *connect.Request[v1.RegenerateNameRequest]) (*connect.Response[v1.RegenerateNameResponse], error)
 	// Remove forgets a thread. Stops its Claude first if it runs. Removing also removes,
 	// the same way and first, every thread below it (ThreadFilter.archive_cascade_of lists
@@ -1326,8 +1316,7 @@ type ThreadServiceHandler interface {
 	// longer follows that workspace; the workspace is untouched) and adds a timeline
 	// note. A live Claude restarts, resuming the conversation, for its new --add-dir list
 	// once it is idle at its prompt; a stopped thread takes it at its next start. Refused
-	// for a thread without a project and for one running in its workspace's folder. See
-	// docs/notes/thread-project-set.md.
+	// for a thread without a project and for one running in its workspace's folder.
 	AddProject(context.Context, *connect.Request[v1.AddThreadProjectRequest]) (*connect.Response[v1.AddThreadProjectResponse], error)
 	// Move takes a thread without a project into one project or one workspace, placed as
 	// Create would place a new thread there (a new worktree on a new or existing branch,
@@ -1339,8 +1328,7 @@ type ThreadServiceHandler interface {
 	// call returns at once), otherwise the call returns once it moved. Any failure leaves
 	// the thread without a project, with a timeline note and the worktrees the move made
 	// removed. FAILED_PRECONDITION for a thread with a project, an archived or resident
-	// one, a missing transcript, a move under way, and Create's placement refusals. See
-	// docs/notes/move-no-project-1-daemon.md.
+	// one, a missing transcript, a move under way, and Create's placement refusals.
 	Move(context.Context, *connect.Request[v1.MoveThreadRequest]) (*connect.Response[v1.MoveThreadResponse], error)
 	RemoveProject(context.Context, *connect.Request[v1.RemoveThreadProjectRequest]) (*connect.Response[v1.RemoveThreadProjectResponse], error)
 	// LinkPullRequest links a GitHub pull request to a thread by hand (source manual),
@@ -1349,7 +1337,7 @@ type ThreadServiceHandler interface {
 	// the thread has is a quiet success (linked false). Any state. INVALID_ARGUMENT for
 	// anything that is not a GitHub pull request. The thread is republished when the link
 	// is new. With review it is linked as a review of a head commit instead (always
-	// republished; internal/store/thread/prlink_review.go). See docs/notes/pr-daemon-actions.md.
+	// republished; internal/store/thread/prlink_review.go).
 	LinkPullRequest(context.Context, *connect.Request[v1.LinkThreadPullRequestRequest]) (*connect.Response[v1.LinkThreadPullRequestResponse], error)
 	// PullRequestOwner names the thread whose own link a thread's link to a pull request
 	// comes from: the thread itself when its link is its own (Claude's record, its branch,
@@ -1358,19 +1346,18 @@ type ThreadServiceHandler interface {
 	// not a copy. A removed hop, a cycle or a chain deeper than the lineage limit answers
 	// the thread itself. The pull request matches by number and any of repo_slugs, case
 	// aside. NOT_FOUND for an unknown thread (removed: as Get). pr.task --thread forwards
-	// a task with it (docs/notes/pr-task-forward.md).
+	// a task with it.
 	PullRequestOwner(context.Context, *connect.Request[v1.PullRequestOwnerRequest]) (*connect.Response[v1.PullRequestOwnerResponse], error)
 	// Checkouts resolves a thread (by id, else the thread one of whose checkouts holds the
 	// cwd, the deepest winning) and lists one checkout per project in its set: the primary
 	// at its cwd; in worktree mode a git member's worktree on the thread's branch, a plain
-	// folder the folder; otherwise each member's own checkout. See
-	// docs/notes/workspaces-v2-1-threads.md.
+	// folder the folder; otherwise each member's own checkout.
 	Checkouts(context.Context, *connect.Request[v1.ThreadCheckoutsRequest]) (*connect.Response[v1.ThreadCheckoutsResponse], error)
 	// CheckPlacement reports where a new thread with these projects, branch and mode would
 	// go, per project, without making or changing anything: a new worktree at a path, an
 	// existing checkout it would share, a plain folder, or the refusal Create would give
 	// (with its message). It runs Create's own placement checks, so the two agree; like and
-	// creator inheritance are not considered. See docs/notes/thread-info-facts.md.
+	// creator inheritance are not considered.
 	CheckPlacement(context.Context, *connect.Request[v1.CheckPlacementRequest]) (*connect.Response[v1.CheckPlacementResponse], error)
 	// Pin pins or unpins a thread. Pinned threads sit in their own section at the top of
 	// the GUI's thread list. Persisted; any state.
@@ -1411,24 +1398,23 @@ type ThreadServiceHandler interface {
 	// cleared is false, and nothing changes, when the thread is not woken. Persisted.
 	ClearSnoozeEnded(context.Context, *connect.Request[v1.ClearSnoozeEndedRequest]) (*connect.Response[v1.ClearSnoozeEndedResponse], error)
 	// SnoozeEvents lists the events a thread can be snoozed until now: its open, non-draft
-	// pull requests' pending conditions and running plugins' wake sources
-	// (docs/notes/snooze-until-event.md).
+	// pull requests' pending conditions and running plugins' wake sources.
 	SnoozeEvents(context.Context, *connect.Request[v1.SnoozeEventsRequest]) (*connect.Response[v1.SnoozeEventsResponse], error)
 	// MarkUnread puts an idle thread at its prompt back into NEEDS_ATTENTION "finished",
 	// the status of a turn that ended unseen (the sidebar's Done), cleared as that one is:
 	// a new view, the thread gaining the focus, a message or a new turn. A view already
 	// open does not clear it. FAILED_PRECONDITION for any other thread (working, starting,
 	// setting up, asking, in error, needing attention, waiting, archived, snoozed, saved).
-	// Fires no wake. Persisted. docs/notes/thread-mark-unread.md.
+	// Fires no wake. Persisted.
 	MarkUnread(context.Context, *connect.Request[v1.MarkUnreadRequest]) (*connect.Response[v1.MarkUnreadResponse], error)
 	// Label adds and removes a thread's labels (clear first, then remove, then add) and
-	// returns the thread. Any state. Persisted. See docs/notes/agents-2-metadata.md.
+	// returns the thread. Any state. Persisted.
 	Label(context.Context, *connect.Request[v1.LabelThreadRequest]) (*connect.Response[v1.LabelThreadResponse], error)
 	// Report records the thread's report (status, summary, JSON data), replacing the
 	// previous one, stamped report_at. Any state. Persisted.
 	Report(context.Context, *connect.Request[v1.ReportThreadRequest]) (*connect.Response[v1.ReportThreadResponse], error)
 	// A created thread asks its creator something and keeps working: the creator gets a
-	// wake (docs/notes/thread-ask.md), and answers with Send.
+	// wake, and answers with Send.
 	Ask(context.Context, *connect.Request[v1.AskThreadRequest]) (*connect.Response[v1.AskThreadResponse], error)
 	// PassUp passes a worker's question or permission prompt up to the user for its lead (a
 	// thread above it): the worker's pending question-tool prompt or its thread ask becomes a
@@ -1438,8 +1424,7 @@ type ThreadServiceHandler interface {
 	// the lead), and the lead gets a wake saying what the user answered. The daemon also
 	// passes a permission prompt up itself when the lead ended a turn it was told of it in
 	// without answering (passed_up.by_app). FAILED_PRECONDITION for a thread the lead did not
-	// create, a request no longer open or already passed up. docs/notes/pass-up-question.md,
-	// docs/notes/pass-up-permission.md.
+	// create, a request no longer open or already passed up.
 	PassUp(context.Context, *connect.Request[v1.PassUpQuestionRequest]) (*connect.Response[v1.PassUpQuestionResponse], error)
 	// SetBudget sets the thread's spending limit (Thread.budget_usd; 0 clears it). A
 	// budget above the thread's cost re-arms the budget stop. Any state. Persisted.
@@ -1449,7 +1434,6 @@ type ThreadServiceHandler interface {
 	// with origin WAKE) through Send, which starts a stopped subscriber and unsnoozes it.
 	// Edge-triggered, and once at once when the target already meets the condition.
 	// FAILED_PRECONDITION for a subscription to itself or the reverse of an existing one.
-	// See docs/notes/agents-4-wake.md.
 	Subscribe(context.Context, *connect.Request[v1.SubscribeThreadRequest]) (*connect.Response[v1.SubscribeThreadResponse], error)
 	// Unsubscribe removes a subscription by id, or every subscription of a subscriber to a
 	// target. NOT_FOUND when nothing matched.
@@ -1457,8 +1441,7 @@ type ThreadServiceHandler interface {
 	// ListSubscriptions lists one subscriber's subscriptions, or every thread's.
 	ListSubscriptions(context.Context, *connect.Request[v1.ListThreadSubscriptionsRequest]) (*connect.Response[v1.ListThreadSubscriptionsResponse], error)
 	// Removes everything that would wake a thread: its subscriptions and the wakes on their
-	// way to it, and stops its background shells. Child threads and subagents run on
-	// (docs/notes/wait-list-daemon.md).
+	// way to it, and stops its background shells. Child threads and subagents run on.
 	StopWaiting(context.Context, *connect.Request[v1.StopThreadWaitingRequest]) (*connect.Response[v1.StopThreadWaitingResponse], error)
 	// StageAttachment stores an image or PDF a message refers to and returns its path.
 	// The file comes as bytes or as an absolute path the daemon reads (a file dropped on
@@ -1481,14 +1464,12 @@ type ThreadServiceHandler interface {
 	// their user_message items. Only the user's own: wake messages, messages another
 	// thread sent (SendThreadMessageRequest.by_thread_id, a created thread's first prompt)
 	// and attachment-only messages are left out, and so are threads a plugin owns and,
-	// for PROJECT and ALL, hidden child threads. Archived threads count. See
-	// docs/notes/prompt-history-1-daemon.md.
+	// for PROJECT and ALL, hidden child threads. Archived threads count.
 	ListPrompts(context.Context, *connect.Request[v1.ListPromptsRequest]) (*connect.Response[v1.ListPromptsResponse], error)
 	// Search finds threads by name and items by the text that stays visible when a turn
 	// folds (user messages, Claude's text, questions and answers), from the daemon's
 	// full-text index: the user's threads by default (what the sidebar can show, archived
-	// included), wider with include. Read-only. See thread_search.proto and
-	// docs/notes/search-3-index.md.
+	// included), wider with include. Read-only. See thread_search.proto.
 	Search(context.Context, *connect.Request[v1.SearchThreadsRequest]) (*connect.Response[v1.SearchThreadsResponse], error)
 	// WatchThread streams one thread: a snapshot first, then appended/updated items, text
 	// deltas and pending-request changes. While a WatchThread is open the thread counts as
@@ -1516,8 +1497,7 @@ type ThreadServiceHandler interface {
 	// Interrupt stops the running turn; pending requests are withdrawn. A no-op on a
 	// thread that is not running. The user's own queued messages are taken out of Claude's
 	// queue first and become not sent (MESSAGE_DELIVERY_UNSENT) instead of starting as the
-	// next turn; other threads' messages and wakes still start at once
-	// (docs/notes/cancel-queued-messages.md).
+	// next turn; other threads' messages and wakes still start at once.
 	Interrupt(context.Context, *connect.Request[v1.InterruptThreadRequest]) (*connect.Response[v1.InterruptThreadResponse], error)
 	// CancelMessage takes back the user's own message Claude has not read: a queued one
 	// leaves Claude's queue, a not sent one just goes. The item leaves the timeline (its
@@ -1549,7 +1529,7 @@ type ThreadServiceHandler interface {
 	// it); the thread's background agents and shells stop with the old process. Messages
 	// sent meanwhile go to the new process. A thread whose Claude is not running is left
 	// as it is (restarted false): its next message starts Claude with the current
-	// environment anyway. See docs/notes/plugins-env-restart.md.
+	// environment anyway.
 	Restart(context.Context, *connect.Request[v1.RestartThreadRequest]) (*connect.Response[v1.RestartThreadResponse], error)
 	// Reseed gives a thread a fresh Claude session with a seed: its next process starts
 	// a new conversation (no --resume) with the request's system prompt append and
@@ -1560,13 +1540,13 @@ type ThreadServiceHandler interface {
 	// once its turn and background work end (Thread.reseed_pending meanwhile); a stopped
 	// one only records it. What "allow for session" granted dies with the old process, as
 	// at any stop; the MCP status is kept until the new process reports. Any thread may be
-	// reseeded; a resident thread is the main user. See docs/notes/ember-1-primitives.md.
+	// reseeded; a resident thread is the main user.
 	Reseed(context.Context, *connect.Request[v1.ReseedThreadRequest]) (*connect.Response[v1.ReseedThreadResponse], error)
 	// StopShell stops one of the thread's own background shells (Thread.background_shells):
 	// its process group gets SIGTERM, then SIGKILL 3 seconds later. A note in the thread's
 	// conversation records it, and Claude learns of it as of any shell that ends. NOT_FOUND
 	// when the thread runs no such shell; FAILED_PRECONDITION when its process cannot be
-	// found. See docs/notes/thread-servers.md.
+	// found.
 	StopShell(context.Context, *connect.Request[v1.StopThreadShellRequest]) (*connect.Response[v1.StopThreadShellResponse], error)
 	// McpStatus returns the thread's MCP servers as last checked. The daemon asks Claude
 	// (mcp_status) at the start of every turn, again every few seconds while a server is
@@ -1574,7 +1554,7 @@ type ThreadServiceHandler interface {
 	// event). The last answer is kept while the thread is not running, also across daemon
 	// restarts. refresh asks Claude now, starting a stopped thread without a prompt.
 	// Without it a running thread not checked yet is asked once; status is unset when
-	// Claude never reported. See docs/notes/mcp-panel.md.
+	// Claude never reported.
 	McpStatus(context.Context, *connect.Request[v1.McpStatusRequest]) (*connect.Response[v1.McpStatusResponse], error)
 	// McpReconnect reconnects one MCP server of a thread, starting a stopped thread
 	// without a prompt (also how a login made out of band, `claude /mcp` in a shell, is
@@ -1589,7 +1569,7 @@ type ThreadServiceHandler interface {
 	// or plugin command). In Claude's order: its skills, then its built-ins, then plugin
 	// skills. What Claude last reported, kept while the thread is not running (also across
 	// daemon restarts); empty when it never answered a handshake. WatchThread carries every change (the
-	// `commands` event). See docs/notes/slash-commands-1-daemon.md.
+	// `commands` event).
 	SlashCommands(context.Context, *connect.Request[v1.SlashCommandsRequest]) (*connect.Response[v1.SlashCommandsResponse], error)
 	// BuiltinSlashCommands returns Claude Code's own slash commands (built-ins and bundled
 	// skills, minus the ones the app replaces), for a composer whose thread has no list of
@@ -1604,8 +1584,8 @@ type ThreadServiceHandler interface {
 	ShowHtml(context.Context, *connect.Request[v1.ShowThreadHtmlRequest]) (*connect.Response[v1.ShowThreadHtmlResponse], error)
 	// ShowTheme puts a theme card in a thread's conversation: a `theme` item at the thread's
 	// current position, as ShowHtml places a page. code-foundry theme save adds one when it
-	// runs from the thread (docs/notes/theme-model-flow.md). The theme must be a valid theme
-	// file (InvalidArgument otherwise); nothing is written to the themes directory.
+	// runs from the thread. The theme must be a valid theme file (InvalidArgument
+	// otherwise); nothing is written to the themes directory.
 	ShowTheme(context.Context, *connect.Request[v1.ShowThreadThemeRequest]) (*connect.Response[v1.ShowThreadThemeResponse], error)
 	// AddNote puts a note in a thread's conversation: a `note` item (a line the daemon
 	// adds, not Claude's) at the thread's current position, as ShowHtml places a page. It

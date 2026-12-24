@@ -15,11 +15,10 @@ import (
 	"unicode/utf8"
 )
 
-// Snoozing a thread until an event (docs/notes/snooze-until-event.md): a pull request's
-// checks finish, it is reviewed or merged, a plugin's wake source fires. The thread is put
-// away as a save for later is (SavedAt set, no wake time), and the event ends the snooze as
-// the time ends a timed one: top of Active as "snooze ended", with SnoozeEndedBy saying what
-// happened.
+// Snoozing a thread until an event: a pull request's checks finish, it is reviewed or
+// merged, a plugin's wake source fires. The thread is put away as a save for later is
+// (SavedAt set, no wake time), and the event ends the snooze as the time ends a timed one:
+// top of Active as "snooze ended", with SnoozeEndedBy saying what happened.
 //
 // The event is watched by a wake subscription the store owns for the thread (subscriber:
 // the thread itself), so the GitHub poll's watch set, the plugin's arming (wake/subscribed,

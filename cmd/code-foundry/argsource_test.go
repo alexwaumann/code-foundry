@@ -121,7 +121,7 @@ func TestCLIThreadEnvDefaultAndArgSources(t *testing.T) {
 		// Empty is no value to the daemon, which would say the arg is missing.
 		{name: "empty stdin", args: []string{"thread", "report", "done", "--data", "-"}, wantErr: "--data -: stdin was empty"},
 		{name: "an empty file", args: []string{"thread", "report", "done", "--data", "@empty.json"}, wantErr: "--data @empty.json: the file is empty"},
-		// A summary that starts with a flag's name (e6 §4.4) is text: it has spaces.
+		// A summary that starts with a flag's name is text: it has spaces.
 		{name: "a summary that starts with --", args: []string{"thread", "report", "done", "--json now emits JSON Lines", "--data", "{}"},
 			want: map[string]string{"status": "done", "summary": "--json now emits JSON Lines", "data": "{}"}},
 		{name: "a one-word summary after --", args: []string{"thread", "report", "done", "--data", "{}", "--", "--json"},

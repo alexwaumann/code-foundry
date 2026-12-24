@@ -15,7 +15,7 @@ import (
 )
 
 // Every command that starts a thread with a model and effort takes the settings' as its
-// defaults; thread.new-like was missing (fuzz D follow-up).
+// defaults; thread.new-like was missing once.
 func TestRegistryOverridesThreadStarters(t *testing.T) {
 	var s settings.Settings
 	s.Threads.DefaultModel, s.Threads.DefaultEffort = "claude-haiku-5-5[1m]", "low"

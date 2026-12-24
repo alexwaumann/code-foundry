@@ -37,7 +37,7 @@
  *                                                 threads.auto_save_after / auto_archive_after on, idle threads are saved
  *                                                 for later (Auto) and old saves archived, one card per kind; mock/autoTidy.ts)
  *   POST /__mock/snooze-holds                     (snoozed s-8 working, and a snoozed thread asking for
- *        a permission: docs/notes/snooze-holds-archive-refuses.md)
+ *        a permission)
  *   POST /__mock/workers?state=live|needs|frozen|passup|passup-working|passup-permission|running|next-turn|long  (a lead with three workers for the worker card: s-wl-lead and
  *                                                 s-wl-1..3; mock/workerCard.ts, World.addWorkerCard; passup: s-wl-2's
  *                                                 thread ask passed up to the user, the lead in Needs you with it,
@@ -1565,7 +1565,7 @@ function control(req: IncomingMessage, res: ServerResponse, path: string, q: URL
       }
       break;
     case "POST /__mock/thread/steer": {
-      // docs/notes/steer-segments.md: hold queued steers, then read or drop them.
+      // Hold queued steers, then read or drop them.
       const what = q.get("do") ?? "read";
       if (what === "hold") {
         world.logs.holdSteers = q.get("on") !== "0";
@@ -1573,7 +1573,7 @@ function control(req: IncomingMessage, res: ServerResponse, path: string, q: URL
         break;
       }
       if (what === "late") {
-        // docs/notes/cancel-queued-messages.md: the next Cancel of a queued steer finds it read.
+        // The next Cancel of a queued steer finds it read.
         world.logs.cancelLate = q.get("on") !== "0";
         json(res, 200, { ok: true });
         break;

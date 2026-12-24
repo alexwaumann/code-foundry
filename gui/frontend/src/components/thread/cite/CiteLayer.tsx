@@ -68,13 +68,13 @@ interface CommentPlace {
 }
 
 /**
- * Cite text from Claude's answers into the composer (docs/notes/citations.md). A mouseup
- * that leaves a selection inside one answer (lib/citation citableItem) shows a Cite
- * button under the selection's last line, centred where the pointer let go; any other
- * click or selection takes the button away. Cite turns it into the comment popover in
- * place, and a composer chip's click (stores/citeComment editChip) scrolls to its quote,
- * paints it amber and opens the same popover to edit the comment; a sent chip's Go to
- * source (requestFlash) scrolls there and flashes it.
+ * Cite text from Claude's answers into the composer. A mouseup that leaves a selection
+ * inside one answer (lib/citation citableItem) shows a Cite button under the selection's
+ * last line, centred where the pointer let go; any other click or selection takes the
+ * button away. Cite turns it into the comment popover in place, and a composer chip's
+ * click (stores/citeComment editChip) scrolls to its quote, paints it amber and opens
+ * the same popover to edit the comment; a sent chip's Go to source (requestFlash)
+ * scrolls there and flashes it.
  *
  * The comment popover is the thread's (stores/cite comments, by draft key), not this
  * layer's: it closes only on Save, Cancel or Escape in it (a click or focus anywhere else

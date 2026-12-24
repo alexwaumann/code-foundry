@@ -22,17 +22,15 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// Wake subscriptions (docs/notes/agents-4-wake.md, docs/notes/gh-events-3-pr-wake.md,
-// docs/notes/plugins-wake-sources.md): thread.subscribe has the daemon send a thread
-// (default: the one this runs in) a wake message when another thread settles (or is
-// idle, needs attention, has an error, is disconnected), an action run finishes, a pull
-// request's checks finish, it gets a review or comment, is pushed, merged or closed, or a
-// plugin fires one of its wake sources (--plugin <plugin>/<source> with --arg k=v), or
-// at a time or every interval (--at, --every; docs/notes/ember-1-primitives.md), so an
-// agent that started other threads or opened a pull request is woken instead of
-// polling.
-// thread.unsubscribe and thread.subscriptions manage them. thread.new --notify
-// subscribes the creator to the new thread (commands_thread_lifecycle.go).
+// Wake subscriptions: thread.subscribe has the daemon send a thread (default: the one
+// this runs in) a wake message when another thread settles (or is idle, needs attention,
+// has an error, is disconnected), an action run finishes, a pull request's checks finish,
+// it gets a review or comment, is pushed, merged or closed, or a plugin fires one of its
+// wake sources (--plugin <plugin>/<source> with --arg k=v), or at a time or every
+// interval (--at, --every), so an agent that started other threads or opened a pull
+// request is woken instead of polling. thread.unsubscribe and thread.subscriptions manage
+// them. thread.new --notify subscribes the creator to the new thread
+// (commands_thread_lifecycle.go).
 
 // SubscriptionBackend is the slice of ThreadService the subscription commands need.
 type SubscriptionBackend interface {
@@ -107,7 +105,7 @@ func subscriptionArgs(s *v1.ThreadSubscription) string {
 }
 
 // untilFinished reports whether s is a --notify subscription, which ends with the wake
-// reporting its thread finished (docs/notes/notify-ends-on-finish.md).
+// reporting its thread finished.
 func untilFinished(s *v1.ThreadSubscription) bool { return s.GetArgs()["until"] == "finished" }
 
 // parseWakeArgs reads thread.subscribe's --arg values: "k=v" lines (the CLI joins a
@@ -358,7 +356,7 @@ func threadSubscribe(b ThreadBackend) Command {
 
 // lookHint is the line thread.subscribe adds when it adds a subscription: the subscriber
 // now waits, sorted under Working, where the user rarely looks, and thread.look is how it
-// asks them to look meanwhile (docs/notes/waiting-thread-look.md).
+// asks them to look meanwhile.
 func lookHint(id string) string {
 	return id + " is now waiting and may be out of the user's sight; if they need to look at something meanwhile, run " +
 		"code-foundry thread look \"<what to look at>\" (it does nothing when the thread is on their screen)."

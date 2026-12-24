@@ -1,9 +1,10 @@
 /**
- * Model test for the Watch side of docs/notes/thread-render-stall.md: a daemon thread log
- * (the Go threadLog's rules: one seq per event, deltas only for known items, an append of
- * a known id is an update) emits events; they reach the store in random batches, with
- * resync snapshots (the Watch handler's answer to dropped events) and reconnects mixed
- * in. Whatever the batching, the store must end equal to the daemon's snapshot.
+ * Model test for the Watch side of a thread that stopped drawing until it was reopened: a
+ * daemon thread log (the Go threadLog's rules: one seq per event, deltas only for known
+ * items, an append of a known id is an update) emits events; they reach the store in
+ * random batches, with resync snapshots (the Watch handler's answer to dropped events)
+ * and reconnects mixed in. Whatever the batching, the store must end equal to the
+ * daemon's snapshot.
  */
 import { describe, expect, it } from "vitest";
 import type { ThreadEventView, ThreadItemView } from "@/api/thread";

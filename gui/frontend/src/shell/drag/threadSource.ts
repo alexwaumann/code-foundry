@@ -1,7 +1,6 @@
 /**
- * What a sidebar row's thread drags as, and where it may land (docs/notes/shell-16-sidebar.md,
- * docs/notes/preview-tabs-2-row-drag.md). Every row drags, whatever its section: Needs you,
- * Active, Working, Snoozed, Archived.
+ * What a sidebar row's thread drags as, and where it may land. Every row drags, whatever its
+ * section: Needs you, Active, Working, Snoozed, Archived.
  *
  * A thread lives in one space (its record in the layout, else the default space), except an
  * archived one: it lives in no space until it is opened, and `thread.open` puts it in the space

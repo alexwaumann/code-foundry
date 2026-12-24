@@ -5,13 +5,13 @@ import (
 	"time"
 )
 
-// Reseeds (docs/notes/ember-1-primitives.md): a thread's next Claude process starts a
-// new conversation instead of resuming its own, with a seed: a system prompt append and
-// add-dirs that every spawn of the thread passes from then on (Thread.SystemPromptAppend,
-// SpawnAddDirs), and a prefix the first message of the new conversation starts with
-// (SeedPrefix, like a resume note: Claude gets "<prefix>\n\n<message>", the item keeps
-// the message and shows the prefix as Item.SeedPrefix). The thread's items stay; Epoch
-// goes up by one; the context size goes to 0 (the new session has none yet).
+// Reseeds: a thread's next Claude process starts a new conversation instead of resuming
+// its own, with a seed: a system prompt append and add-dirs that every spawn of the
+// thread passes from then on (Thread.SystemPromptAppend, SpawnAddDirs), and a prefix the
+// first message of the new conversation starts with (SeedPrefix, like a resume note:
+// Claude gets "<prefix>\n\n<message>", the item keeps the message and shows the prefix as
+// Item.SeedPrefix). The thread's items stay; Epoch goes up by one; the context size goes
+// to 0 (the new session has none yet).
 //
 // When it applies: a stopped thread only records it (FreshStart, persisted), and its
 // next start is fresh (resumeLaunch). A running thread stops for it (disconnect reason

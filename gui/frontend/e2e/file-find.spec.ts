@@ -2,12 +2,12 @@ import { expect, test, type Page } from "@playwright/test";
 import { CF, mockPost, openApp, openThreadChanges, resetMock, row, threadPrompt } from "./fixtures";
 
 /**
- * Find in a File tab (docs/notes/file-find-in-file.md), for what only a browser shows: the
- * chord reaching the tab from its code, its editor and the thread's prompt, the matches
- * painted on @pierre/diffs' lines in its shadow root (Custom Highlights), a match off a long
- * file's virtualized screen scrolled to, and the keyboard and selection
- * after Escape. The counting, stepping, routing and the bar's place are vitest's
- * (lib/fileFind.test.ts, stores/fileFind.test.ts, keys/bindings.test.ts, FileTab.test.tsx).
+ * Find in a File tab, for what only a browser shows: the chord reaching the tab from its
+ * code, its editor and the thread's prompt, the matches painted on @pierre/diffs' lines in
+ * its shadow root (Custom Highlights), a match off a long file's virtualized screen scrolled
+ * to, and the keyboard and selection after Escape. The counting, stepping, routing and the
+ * bar's place are vitest's (lib/fileFind.test.ts, stores/fileFind.test.ts,
+ * keys/bindings.test.ts, FileTab.test.tsx).
  */
 
 const file = (page: Page) => page.getByTestId("file-tab");

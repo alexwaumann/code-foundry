@@ -1,6 +1,6 @@
 /**
- * The thread header's crumb, in front of its title (docs/notes/thread-header-crumb.md):
- * where the thread runs, then its parent when it has one. Pure, over the stores' data;
+ * The thread header's crumb, in front of its title: where the thread runs, then its
+ * parent when it has one. Pure, over the stores' data;
  * components/thread/ThreadParts.tsx renders it.
  */
 import type { ThreadView } from "@/api/threads";
@@ -20,7 +20,7 @@ export interface CrumbParent {
 
 /**
  * The page the place segment opens on a click: view.projects' args, a workspace's page
- * or a project's (docs/notes/thread-crumb-links.md).
+ * or a project's.
  */
 export type CrumbLink = { workspace: string } | { project: string };
 
@@ -44,8 +44,8 @@ export interface ParentLookup {
 
 /**
  * The thread's parent: its creator (an agent's thread) under its current name, or the
- * name it had at creation once removed (docs/notes/lineage-by-id.md); else the thread it
- * was forked from while that still exists (a fork records no name).
+ * name it had at creation once removed; else the thread it was forked from while that
+ * still exists (a fork records no name).
  */
 export function crumbParent(t: Pick<CrumbThread, "createdBy" | "createdByName" | "parentId">, threads: ParentLookup): CrumbParent | null {
   if (t.createdBy) {

@@ -6,10 +6,10 @@ import { frame, scrollToQuote } from "../cite/reveal";
 import { foldHides } from "../foldDom";
 
 /**
- * The DOM side of the in-thread find (docs/notes/search-2-thread-find.md): the elements
- * whose text it searches, the ranges it paints (the cite layer's Custom Highlight API, or
- * its overlay where that is missing) and bringing a match into view (what hides it is
- * opened and put back by the find's store: stores/threadFind openThreadFindItem).
+ * The DOM side of the in-thread find: the elements whose text it searches, the ranges it
+ * paints (the cite layer's Custom Highlight API, or its overlay where that is missing)
+ * and bringing a match into view (what hides it is opened and put back by the find's
+ * store: stores/threadFind openThreadFindItem).
  */
 
 /** The attribute an element carries when its text is an item's searchable text (lib/threadFind findDoc): the item id. */

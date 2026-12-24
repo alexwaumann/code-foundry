@@ -24,10 +24,10 @@ type WorkspaceOpenDeps struct {
 
 // RegisterWorkspaceOpen registers workspace.open.editor: the workspace page's Open in
 // list (its Folder row's ⋯, the page's ⋯ and the index row's menu) opens the workspace's
-// folder in an installed editor (docs/notes/workspace-page-polish.md), with the gitops op
-// worktree.open.editor --app runs. It takes a workspace rather than a path: a workspace's
-// folder is its root or its managed dir under the config home. The app is a bundle id
-// from editor.list, so the palette does not list it (the page offers each app by name).
+// folder in an installed editor, with the gitops op worktree.open.editor --app runs. It
+// takes a workspace rather than a path: a workspace's folder is its root or its managed
+// dir under the config home. The app is a bundle id from editor.list, so the palette does
+// not list it (the page offers each app by name).
 func RegisterWorkspaceOpen(r *Registry, d WorkspaceOpenDeps) error {
 	return r.RegisterAll(Command{
 		Name:        "workspace.open.editor",

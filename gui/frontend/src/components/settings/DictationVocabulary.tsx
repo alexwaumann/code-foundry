@@ -1,7 +1,7 @@
 /**
- * Settings › Dictation's Vocabulary (docs/notes/dictation-vocabulary.md): the user's names and
- * terms with the forms each is misheard as. Add term and the pencil open a form in the table;
- * the changes are the dictation.vocabulary.* commands.
+ * Settings › Dictation's Vocabulary: the user's names and terms with the forms each is
+ * misheard as. Add term and the pencil open a form in the table; the changes are the
+ * dictation.vocabulary.* commands.
  */
 import { useEffect, useId, useRef, useState } from "react";
 import { Pencil, X } from "lucide-react";

@@ -51,7 +51,7 @@ test("status kinds: cmd+1 and cmd+shift+n through the keymap, and the window tit
   await openApp(page);
   await list(page).focus();
   // cmd+1 opens the list's first row, a Needs you row (the plan waiting for approval); cmd+shift+n
-  // opens the popup of Needs you's next thread after it (shell-model.md, Keys).
+  // opens the popup of Needs you's next thread after it.
   await page.keyboard.press("Meta+1");
   await expect(row(page, "s:s-k-plan")).toHaveAttribute("aria-selected", "true");
   await expect(page.getByTestId("thread-pane")).toHaveAttribute("data-thread-id", "s-k-plan");
@@ -288,6 +288,6 @@ test("at the narrowest sidebar the actions never cover the branch, on a selected
 // The status line's words, tones and times for every kind, and none for working or idle:
 // src/components/sidebar/SidebarRow.test.tsx ("SidebarRow card status time").
 // "a long permission prompt: the row keeps its branch; the card wraps all of it between the name and the
-// project": a thread asking is a Needs you row (project and ask, then the title; no branch line:
-// shell-model.md, Sidebar) with the inbox's card, not the classic one. The card growing with a long ask
-// up to its maximum and scrolling: e2e/shell-needs.spec.ts; what it shows: src/components/needs/NeedsCard.test.tsx.
+// project": a thread asking is a Needs you row (project and ask, then the title; no branch line) with the inbox's
+// card, not the classic one. The card growing with a long ask up to its maximum and scrolling:
+// e2e/shell-needs.spec.ts; what it shows: src/components/needs/NeedsCard.test.tsx.

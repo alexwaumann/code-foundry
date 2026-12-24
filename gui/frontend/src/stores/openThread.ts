@@ -8,11 +8,11 @@ import { useUiStore } from "./ui";
 type PreviewFields = Pick<ThreadView, "id" | "createdBy" | "archivedAtMs" | "snoozedUntilMs" | "savedAtMs">;
 
 /**
- * Whether the user's click opens a thread as its space's preview tab (docs/notes/shell-model.md,
- * "Preview tabs"): an archived or snoozed (or saved) thread, or a child, which another thread
- * created and its lead manages (lib/inSidebar: its creator still exists). `from` is the thread
- * the click is in: a thread that created it (its lead, further up) opens as a kept tab, as the
- * parent links do. An unknown thread (not listed yet) opens kept.
+ * Whether the user's click opens a thread as its space's preview tab: an archived or snoozed (or
+ * saved) thread, or a child, which another thread created and its lead manages (lib/inSidebar:
+ * its creator still exists). `from` is the thread the click is in: a thread that created it (its
+ * lead, further up) opens as a kept tab, as the parent links do. An unknown thread (not listed
+ * yet) opens kept.
  */
 export function previewOnOpen(byId: Readonly<Record<string, PreviewFields>>, threadId: string, from = ""): boolean {
   const t = byId[threadId];

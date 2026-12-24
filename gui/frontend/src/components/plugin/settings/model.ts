@@ -1,7 +1,7 @@
 /**
- * Pure helpers behind Settings → Plugins (PluginsPage, docs/notes/plugins-page-redesign.md):
- * the groups, what a row shows and offers, the search, and the page menu's words. Kept apart
- * from the components so the table tests read them directly.
+ * Pure helpers behind Settings → Plugins (PluginsPage): the groups, what a row shows and
+ * offers, the search, and the page menu's words. Kept apart from the components so the table
+ * tests read them directly.
  */
 import type { HostNeedView, IndexEntryView, PluginView, RegistryView, Tone } from "@/api/plugin";
 import type { OverflowItem } from "@/components/projects/OverflowMenu";

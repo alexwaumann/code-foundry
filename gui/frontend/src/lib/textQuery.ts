@@ -1,7 +1,7 @@
 /**
- * Text search's query rules shared by the GUI's preview and the mock daemon
- * (docs/notes/file-search-5-text-mode.md): the daemon's smart case, and the query as a
- * JavaScript RegExp for matching a file's lines again. No imports: the mock loads it as is.
+ * Text search's query rules shared by the GUI's preview and the mock daemon: the daemon's
+ * smart case, and the query as a JavaScript RegExp for matching a file's lines again. No
+ * imports: the mock loads it as is.
  */
 
 /** The query fields these read (api/textSearch TextQueryView's). */

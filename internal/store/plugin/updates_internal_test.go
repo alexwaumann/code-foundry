@@ -10,7 +10,7 @@ import (
 // TestRelationAndOffer: Browse's relation and the Installed row's offer are one
 // decision. An entry offers an update only when it comes from the source the plugin was
 // installed from: its registry, or for a release install an entry of the same repository
-// (whichever registry lists it). docs/notes/plugins-browse-offer.md.
+// (whichever registry lists it).
 func TestRelationAndOffer(t *testing.T) {
 	const regA, regB = "https://github.com/o/reg-a", "http://127.0.0.1:8765/index.json"
 	installed := func(version string, kind InstallKind, source string) *Plugin {

@@ -1,8 +1,7 @@
 /**
- * A workspace's page on the Projects view (docs/notes/projects-redesign-3-workspace-page.md):
- * which threads its Threads table lists, in what order, the section's caption, a member's
- * checkout for a thread, where a thread runs, and a thread's Changes over them. Pure; inputs are the threads and
- * projects slices' shapes.
+ * A workspace's page on the Projects view: which threads its Threads table lists, in what order, the section's
+ * caption, a member's checkout for a thread, where a thread runs, and a thread's Changes over them. Pure; inputs
+ * are the threads and projects slices' shapes.
  */
 import type { GitStatusView } from "@/api/project";
 import { checkoutHasChanges, isWorking, threadActivityMs, type ActivityThread, type ActivityThreads } from "./projects";

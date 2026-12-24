@@ -24,9 +24,8 @@ func abandonedBy(threads *thread.Manager) func(project.Worktree) bool {
 
 // beforeRemoval is project.CleanupOptions.Removing: the branch the worktree has checked
 // out is recorded for the threads whose checkout it is (thread.Manager.RememberHead,
-// so a start makes it again on that branch; docs/notes/recreate-last-head.md), then
-// logLeftovers. remember is a func so the archive cleaner, built before the thread store,
-// can pass one that reads it later.
+// so a start makes it again on that branch), then logLeftovers. remember is a func so the
+// archive cleaner, built before the thread store, can pass one that reads it later.
 func beforeRemoval(log *slog.Logger, remember func(project.Worktree)) func(context.Context, project.Worktree) {
 	logged := logLeftovers(log)
 	return func(ctx context.Context, w project.Worktree) {

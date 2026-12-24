@@ -25,10 +25,10 @@ const { card } = await import("@/test/cardFakes");
 const { editorAppsResource } = await import("@/stores/threadInfo");
 
 /**
- * A workspace's page (docs/notes/projects-redesign-3-workspace-page.md) and the New workspace
- * dialog, against the mock's world (src/test/projectsWorld.ts). The tabs the page opens are read
- * off the fake daemon's layout (panelActive); e2e/workspace-page.spec.ts keeps the hover-only
- * actions (CSS), a File tab drawn, and the files the daemon re-reads after a turn.
+ * A workspace's page and the New workspace dialog, against the mock's world
+ * (src/test/projectsWorld.ts). The tabs the page opens are read off the fake daemon's layout
+ * (panelActive); e2e/workspace-page.spec.ts keeps the hover-only actions (CSS), a File tab
+ * drawn, and the files the daemon re-reads after a turn.
  */
 
 const body = (id: string) => document.querySelector<HTMLElement>(`[data-testid="workspace"][data-workspace="${id}"]`) as HTMLElement;

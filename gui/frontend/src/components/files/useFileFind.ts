@@ -1,7 +1,7 @@
 /**
- * The find over a File tab's body (docs/notes/file-find-in-file.md): the matches of the
- * bar's query in the body's text, the current one, and where they are on screen. The bar is
- * FileFind.tsx; the sessions and the presenter are stores/fileFind.ts.
+ * The find over a File tab's body: the matches of the bar's query in the body's text, the
+ * current one, and where they are on screen. The bar is FileFind.tsx; the sessions and the
+ * presenter are stores/fileFind.ts.
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type RefObject } from "react";
 import { DIFFS_TAG_NAME } from "@pierre/diffs";

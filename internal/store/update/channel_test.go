@@ -27,10 +27,9 @@ func (r *rig) waitChecked(t *testing.T, ch update.Channel, calls int) update.Sta
 	}
 }
 
-// TestChannelSwitches walks the three switches of decision 10 in
-// docs/notes/release-channels-handoff.md (plus the right-after-promotion no-op and an
-// offer withdrawn by switching back): Newer is the only rule, so no switch ever offers
-// a downgrade.
+// TestChannelSwitches walks the three switches of the release channel (plus the
+// right-after-promotion no-op and an offer withdrawn by switching back): Newer is the
+// only rule, so no switch ever offers a downgrade.
 func TestChannelSwitches(t *testing.T) {
 	tests := []struct {
 		name               string

@@ -5,12 +5,12 @@ import (
 	"sync"
 )
 
-// Auto pull (docs/notes/auto-pull.md). After each scheduled fetch of a live project,
-// once its statuses are refreshed, every checkout on the project's default branch that
-// can take a fast-forward (Status.CanFastForward) and is not busy is pulled with
-// AutoPull.Pull. The store decides which checkouts qualify; the daemon says whether
-// the setting is on, what is busy, and runs the pull (through gitops), so this package
-// knows neither threads, actions nor gitops.
+// Auto pull. After each scheduled fetch of a live project, once its statuses are
+// refreshed, every checkout on the project's default branch that can take a
+// fast-forward (Status.CanFastForward) and is not busy is pulled with AutoPull.Pull.
+// The store decides which checkouts qualify; the daemon says whether the setting is
+// on, what is busy, and runs the pull (through gitops), so this package knows neither
+// threads, actions nor gitops.
 
 // AutoPull is what SetAutoPull hands the store. A nil Enabled, Busy or Pull turns
 // auto pull off.
@@ -57,7 +57,8 @@ func (g *Git) autoPullHooks() AutoPull {
 // commits it lacks and has none the upstream lacks, nothing is staged, modified or
 // conflicted, no git operation is in progress, and its last refresh succeeded.
 // Untracked files are allowed (unlike HasUncommitted): a fast-forward leaves them
-// alone, and git refuses the pull itself when an incoming file would overwrite one.
+// alone, and git refuses the pull itself when an incoming file would overwrite one. An
+// ignored file has no such protection: a commit that adds a file at its path replaces it.
 func (st Status) CanFastForward() bool {
 	return st.Upstream != "" && st.Behind > 0 && st.Ahead == 0 &&
 		st.Staged == 0 && st.Modified == 0 && st.Conflicted == 0 &&

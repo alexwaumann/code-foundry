@@ -196,9 +196,9 @@ export function RowStatusIcon({ id }: { id: string }) {
  * Line 1's right side (lib/statusRegistry statusBadge): the status's icon in its tone, then
  * for working, waiting and setting up a plain space and the time since the status changed in
  * the same tone; for an idle thread only the time since its last activity, muted. The word
- * is not shown (the hover card says it, docs/notes/sidebar-title-first.md); it stays for
- * screen readers. A woken snooze shows it ("Woke", StatusEntry.rowWord). Only the icon tilts when
- * the thread starts calling on the user (lib/arrivals.ts), never the word.
+ * is not shown (the hover card says it); it stays for screen readers. A woken snooze shows it
+ * ("Woke", StatusEntry.rowWord). Only the icon tilts when the thread starts calling on the user
+ * (lib/arrivals.ts), never the word.
  */
 export function RowStatus({ id }: { id: string }) {
   const line = useThreadsStore(useShallow((st) => statusLine(st.byId[id])));
@@ -419,9 +419,8 @@ function LineBranch({ id, cursor, branch }: { id: string; cursor: boolean; branc
 }
 
 /**
- * The muted ↳ before the name of a thread an agent created (docs/notes/agents-3-lineage-gui.md,
- * sketch variant A); nothing for the user's threads. No tooltip of its own: the row's
- * tooltip says who created it.
+ * The muted ↳ before the name of a thread an agent created; nothing for the user's threads. No
+ * tooltip of its own: the row's tooltip says who created it.
  */
 export function MadeByThreadGlyph({ id }: { id: string }) {
   const made = useMadeByThread(id);
@@ -431,15 +430,13 @@ export function MadeByThreadGlyph({ id }: { id: string }) {
 
 /**
  * The name's look: one role above the row's text (text-body, medium), so names stand
- * out from the status line and from each other (docs/notes/sidebar-row-emphasis.md). It
- * keeps the row's colour (text-inherit: the role's own foreground would drop the row's
- * sidebar and selection tokens). The id stands in, muted, while there is no name; a
- * provisional name (the daemon's cut of the first prompt, until the utility model's title
- * lands) is muted and italic.
+ * out from the status line and from each other. It keeps the row's colour (text-inherit:
+ * the role's own foreground would drop the row's sidebar and selection tokens). The id
+ * stands in, muted, while there is no name; a provisional name (the daemon's cut of the
+ * first prompt, until the utility model's title lands) is muted and italic.
  *
  * A quiet row (Archived, Snoozed) keeps the size but not the weight or the row's colour:
- * regular and muted, so those sections recede behind the live list
- * (docs/notes/sidebar-quiet-rows.md).
+ * regular and muted, so those sections recede behind the live list.
  */
 function nameClass(name: string, provisional: boolean, quiet = false): string {
   return cn(
@@ -458,12 +455,12 @@ export function PinGlyph({ id }: { id: string }) {
 }
 
 /**
- * A thread row, title first (docs/notes/sidebar-title-first.md): line 1 the name (text-body,
- * medium; the pin and made-by-thread glyphs before it) and the status icon (RowStatus), line 2
- * the project and the counts (LineProject), line 3 the branch (LineBranch). A thread without a
- * project or without git has no line 3: its row is TWO_LINE_ROW (rowSizes.ts).
- * The row's actions sit on the right of its last line on hover. The status kind and the thread
- * badge are on the body as data attributes for tests.
+ * A thread row, title first: line 1 the name (text-body, medium; the pin and made-by-thread
+ * glyphs before it) and the status icon (RowStatus), line 2 the project and the counts
+ * (LineProject), line 3 the branch (LineBranch). A thread without a project or without git has
+ * no line 3: its row is TWO_LINE_ROW (rowSizes.ts). The row's actions sit on the right of its
+ * last line on hover. The status kind and the thread badge are on the body as data attributes
+ * for tests.
  */
 function ThreadLabel({ id, cursor }: { id: string; cursor: boolean }) {
   // Unnamed until the daemon names it from the first prompt: the id stands in.
@@ -556,9 +553,8 @@ function TipStatus({ id }: { id: string }) {
 }
 
 /**
- * A snooze until an event in full (docs/notes/snooze-until-event.md): "Snoozed until checks finish
- * on #812" while it waits, or what ended it ("#812 was merged") while the thread reads "snooze
- * ended". Nothing otherwise.
+ * A snooze until an event in full: "Snoozed until checks finish on #812" while it waits, or what
+ * ended it ("#812 was merged") while the thread reads "snooze ended". Nothing otherwise.
  */
 function TipSnoozeEvent({ id }: { id: string }) {
   const tip = useThreadsStore(
@@ -635,8 +631,7 @@ function TipAutoSaved({ id }: { id: string }) {
  * The tooltip's body: name, status (attention or error only; a thread waiting on its child
  * threads says on which, TipWaiting), who created it (a thread an agent made), that auto-tidy saved it (TipAutoSaved), a queued move,
  * where it works (ThreadPlaceRows), model, the linked pull requests (TipLinkedPrs), and the
- * notifications naming the thread (TipNotifications). Mounted only while open
- * (docs/notes/sidebar-thread-card.md).
+ * notifications naming the thread (TipNotifications). Mounted only while open.
  */
 function ThreadTipBody({ id, onMenuOpenChange }: { id: string; onMenuOpenChange: (open: boolean) => void }) {
   const name = useThreadsStore((s) => s.byId[id]?.name ?? "");
@@ -682,13 +677,13 @@ const keepInCard = (e: SyntheticEvent) => {
  * over the row's portalled snooze menu; a click or right-click closes it. It stays open over
  * everything in the row, its actions and the linked PR tag too. Not while renaming.
  *
- * A thread that notifications name lists them on the card with their buttons
- * (docs/notes/notifications-4-row-mark.md), so the pointer can then travel from the row into the
- * card (Radix's hoverable content and its grace area), and the card stays open while the pointer
- * is in it (a corner button's own tooltip opening asks every other tooltip to shut) and while a
- * card's snooze menu is up. Without notifications it is the plain tooltip it was: it shuts as the
- * pointer leaves the row. Whether it is hoverable is fixed while it is open, so dismissing the last
- * notification from the card does not strand it open. Presses in the card stay in it.
+ * A thread that notifications name lists them on the card with their buttons, so the pointer can
+ * then travel from the row into the card (Radix's hoverable content and its grace area), and the
+ * card stays open while the pointer is in it (a corner button's own tooltip opening asks every
+ * other tooltip to shut) and while a card's snooze menu is up. Without notifications it is the
+ * plain tooltip it was: it shuts as the pointer leaves the row. Whether it is hoverable is fixed
+ * while it is open, so dismissing the last notification from the card does not strand it open.
+ * Presses in the card stay in it.
  */
 export function ThreadTooltip({ id, children }: { id: string; children: ReactElement }) {
   const enabled = useContext(RowTooltipsEnabled);
@@ -791,7 +786,7 @@ export function ThreadTooltip({ id, children }: { id: string; children: ReactEle
  * you's scope button), the number of threads in the section, and a chevron saying whether the
  * section is open. The chevron's box ends on the sidebar's right edge, the line the status row's
  * last button (SidebarStatus) ends on: it is pulled through the bar's 8px right padding (px-2, so
- * -mr-2). docs/notes/design-system-2-shell.md.
+ * -mr-2).
  *
  * The whole bar collapses and expands the section, the hover fill across its full width. A
  * button cannot hold the aside's button, so the collapse target is a button laid over the bar
@@ -866,9 +861,9 @@ function eventMarkOf(e: ThreadSnoozeEventView | null | undefined): { kind: Threa
 }
 
 /**
- * A thread snoozed until an event (docs/notes/snooze-until-event.md): where a timed row shows the
- * alarm and its countdown, a pull request or plug glyph and the event in a few words ("#812
- * checks", "deploy"). The hover card says it in full.
+ * A thread snoozed until an event: where a timed row shows the alarm and its countdown, a pull
+ * request or plug glyph and the event in a few words ("#812 checks", "deploy"). The hover card
+ * says it in full.
  */
 function EventMark({ kind, label }: { kind: ThreadSnoozeEventView["kind"]; label: string }) {
   return (
@@ -881,8 +876,8 @@ function EventMark({ kind, label }: { kind: ThreadSnoozeEventView["kind"]; label
 
 /**
  * A thread saved for later: a bookmark and "Saved", where a snoozed row counts down (it never
- * wakes); "Auto" when the daemon saved it on its own (auto-tidy, docs/notes/auto-tidy.md), whose
- * full sentence is the hover card's (TipAutoSaved).
+ * wakes); "Auto" when the daemon saved it on its own (auto-tidy), whose full sentence is the
+ * hover card's (TipAutoSaved).
  */
 function SavedMark({ auto }: { auto: boolean }) {
   return (
@@ -916,9 +911,9 @@ function SnoozeLeft({ id }: { id: string }) {
 }
 
 /**
- * A snoozed thread that works (a message from another thread started it; the snooze holds,
- * docs/notes/snooze-holds-archive-refuses.md): its working status (RowStatus: the icon and how
- * long), before the countdown. Nothing while it does not work.
+ * A snoozed thread that works (a message from another thread started it; the snooze holds):
+ * its working status (RowStatus: the icon and how long), before the countdown. Nothing while
+ * it does not work.
  */
 function SnoozedWork({ id }: { id: string }) {
   const working = useThreadsStore((s) => {
@@ -936,10 +931,9 @@ function SnoozedWork({ id }: { id: string }) {
 /**
  * An archived or snoozed thread's single line: the name, quiet (regular and muted; the id
  * while unnamed) and, on the right, how long ago it was archived or how long until it wakes. No status line,
- * badges or pin (an archived thread is unpinned; a snoozed one keeps its pin for when it wakes,
- * docs/notes/snooze-without-teardown.md, but is not among the pinned meanwhile): the whole section is such threads. A snoozed thread
- * that works says so before its countdown (SnoozedWork). All of it is
- * dimmed (QUIET) but the rename field, which is being typed in.
+ * badges or pin (an archived thread is unpinned; a snoozed one keeps its pin for when it wakes, but is not
+ * among the pinned meanwhile): the whole section is such threads. A snoozed thread that works says so before
+ * its countdown (SnoozedWork). All of it is dimmed (QUIET) but the rename field, which is being typed in.
  */
 export function SingleLineLabel({ id, section }: { id: string; section: "archived" | "snoozed" }) {
   const name = useThreadsStore((s) => s.byId[id]?.name ?? "");

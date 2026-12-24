@@ -2,9 +2,9 @@ import { expect, test } from "@playwright/test";
 import { openApp, resetMock } from "./fixtures";
 
 /**
- * Settings › Memory (docs/notes/memory-page.md) against the mock's app memory
- * (mock/memory.ts): four entries, by s-1 "Refactor sidebar tree", by s-3 "Fix resize race",
- * from the user's terminal, and by s-gone "Usage page polish", which the mock no longer has.
+ * Settings › Memory against the mock's app memory (mock/memory.ts): four entries, by s-1
+ * "Refactor sidebar tree", by s-3 "Fix resize race", from the user's terminal, and by s-gone
+ * "Usage page polish", which the mock no longer has.
  */
 
 test.beforeEach(async () => {

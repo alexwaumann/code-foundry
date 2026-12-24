@@ -7,8 +7,7 @@ import (
 )
 
 // Activity is what the app shows of agent searches outside the dialog: the sidebar's
-// search row (docs/notes/search-sidebar-row.md). It is published on the bus, whole, when
-// it changes.
+// search row. It is published on the bus, whole, when it changes.
 type Activity struct {
 	// Running is how many agent searches run now, RunningID the newest of them.
 	Running   int

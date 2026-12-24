@@ -18,10 +18,10 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk"
 )
 
-// `plugin dev --watch` (docs/notes/plugin-dev-watch.md): one goroutine per watched dev
-// plugin polls its folder, and after an edit runs its build (devbuild.go) and restarts
-// it. Polling, not FSEvents: the cgo stream belongs to the project store, which this
-// store may not import, and a dev folder is small.
+// `plugin dev --watch`: one goroutine per watched dev plugin polls its folder, and
+// after an edit runs its build (devbuild.go) and restarts it. Polling, not FSEvents:
+// the cgo stream belongs to the project store, which this store may not import, and a
+// dev folder is small.
 
 const (
 	// DefaultDevWatchInterval is how often a watched dev folder is scanned.

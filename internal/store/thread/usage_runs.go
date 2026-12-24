@@ -14,7 +14,7 @@ import (
 	"time"
 )
 
-// A thread's usage is the sum of its sources (docs/notes/session-usage.md, PR 2):
+// A thread's usage is the sum of its sources:
 //
 //   - every transcript file the thread has used: Claude moves to a new one on /clear
 //     (Thread.Transcripts), and

@@ -71,7 +71,7 @@ describe("runMenuCommand", () => {
     expect(notify).toHaveBeenCalledWith({ level: "info", title: "no.such.command is not available here" });
   });
 
-  it("runs the Needs you jump, a registry command since docs/notes/put-away-chords.md, by its name", () => {
+  it("runs the Needs you jump, a registry command, by its name", () => {
     useCommandsStore.setState((s) => ({ commands: [...s.commands, cmd({ name: "thread.needs.next", title: "Next Thread Needing You", keybindings: ["cmd+shift+n"] })] }));
     // Before the window's first draw, with none waiting, it says so.
     runMenuCommand("thread.needs.next");

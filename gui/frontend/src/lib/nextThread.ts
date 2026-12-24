@@ -1,8 +1,7 @@
 /**
- * The thread the window shows next when the user closes the last thread open in a space
- * (docs/notes/next-thread-after-close.md; the spec is docs/notes/shell-model.md, "Closing the last
- * thread"). The daemon puts it in the closed thread's place; this picks it, from the sidebar as it is
- * drawn at the moment of the close:
+ * The thread the window shows next when the user closes the last thread open in a space. The daemon
+ * puts it in the closed thread's place; this picks it, from the sidebar as it is drawn at the moment
+ * of the close:
  *
  * 1. a thread under **Needs you** (the same set and scope the section and cmd+shift+a use), the one
  *    that has waited longest first;

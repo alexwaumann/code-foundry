@@ -2,7 +2,7 @@
 // keeps under ~/.claude/plugins/marketplaces) into the entries Settings → Skills →
 // Browse shows: the plugins its .claude-plugin/marketplace.json lists and the standalone
 // skills under <tier>/skills/**. It only reads files and git history; it never touches
-// the network (docs/notes/skills-1-registry.md).
+// the network.
 package marketplace
 
 import (

@@ -13,12 +13,11 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/termlabel"
 )
 
-// The first-load import (docs/notes/shell-model.md, "First load for an existing user";
-// docs/notes/shell-18-legacy-import.md): the classic window's side panels and bottom
-// terminals become each thread's remembered set, so they come back when the thread is opened.
-// No thread is opened, and the layout an import leaves for a classic user is one empty space.
-// No process is touched: a terminal that ran keeps running, as the thread's quick terminal or
-// as a remembered terminal tab.
+// The first-load import: the classic window's side panels and bottom terminals become each
+// thread's remembered set, so they come back when the thread is opened. No thread is opened,
+// and the layout an import leaves for a classic user is one empty space. No process is
+// touched: a terminal that ran keeps running, as the thread's quick terminal or as a
+// remembered terminal tab.
 
 // LegacyInput is what the import reads: the two classic stores as the window persisted them,
 // and what the daemon knows of threads and terminals.
@@ -109,8 +108,8 @@ var legacyKinds = map[string]string{
 	"ember":       "ember.board",
 }
 
-// ImportLegacy is the first-load import on st (docs/notes/shell-18-legacy-import.md). It
-// returns the new state, in normal form, or st and an error.
+// ImportLegacy is the first-load import on st. It returns the new state, in normal form,
+// or st and an error.
 //
 // It starts with what the layout already has. A space with a thread tab open was arranged
 // with the new verbs and is left as it is. In any other space, the tabs the classic window's

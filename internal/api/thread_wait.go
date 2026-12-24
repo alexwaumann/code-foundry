@@ -24,9 +24,7 @@ import (
 // wait right after a send never returns the status of the turn before it; followed on
 // the thread's item events; or once the thread's setup stopped, since no turn reads the
 // message until someone tries the setup again. A status at a request that was already
-// answered does not count (answeredRequest). See docs/notes/agents-1-wait-events.md,
-// docs/notes/agents-5-cli.md, docs/notes/send-ordinal-wait-after.md and
-// docs/notes/thread-wait-settled.md.
+// answered does not count (answeredRequest).
 func (h *Thread) Wait(ctx context.Context, req *connect.Request[v1.WaitThreadRequest]) (*connect.Response[v1.WaitThreadResponse], error) {
 	id, until := req.Msg.GetId(), req.Msg.GetUntil()
 	if id == "" {

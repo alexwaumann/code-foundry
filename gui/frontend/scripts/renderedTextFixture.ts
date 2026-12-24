@@ -1,11 +1,11 @@
 /**
  * Writes the rendered text fixture the daemon and the GUI share
- * (internal/store/thread/testdata/rendered_text.json, docs/notes/search-5-agent-daemon.md):
- * each case's `text` is what lib/markdownText makes of its `markdown`. The daemon's
- * renderedText (internal/store/thread/search_render.go) must read each case the same way
- * (white space runs aside), and src/lib/markdownText.test.tsx checks the file still matches
- * markdownText and the rendered answer. To add a case, add its name and markdown (any
- * text) and run `bun run rendered-text-fixture`.
+ * (internal/store/thread/testdata/rendered_text.json): each case's `text` is what
+ * lib/markdownText makes of its `markdown`. The daemon's renderedText
+ * (internal/store/thread/search_render.go) must read each case the same way (white space
+ * runs aside), and src/lib/markdownText.test.tsx checks the file still matches markdownText
+ * and the rendered answer. To add a case, add its name and markdown (any text) and run `bun
+ * run rendered-text-fixture`.
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";

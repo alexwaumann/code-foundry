@@ -725,7 +725,7 @@ type LayoutTab struct {
 	// "Closes with thread" is off for this linked tab: it stays where it is when its thread
 	// (and the threads up its creator chain) close; it is still linked. False, the default,
 	// closes and comes back with them. Ignored in an op: open_surface sets the starting value
-	// and set_closes_with_thread changes it (docs/notes/tab-closes-with-thread.md).
+	// and set_closes_with_thread changes it.
 	Stays         bool `protobuf:"varint,9,opt,name=stays,proto3" json:"stays,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2999,7 +2999,7 @@ func (x *ArchiveThreadOp) GetThreadId() string {
 
 // SnoozeThreadOp closes a thread's tab and linked tabs as CloseThreadOp does (their
 // terminals keep running) and remembers where its tab was, to put it back when the snooze
-// ends (docs/notes/snooze-without-teardown.md).
+// ends.
 type SnoozeThreadOp struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	ThreadId string                 `protobuf:"bytes,1,opt,name=thread_id,json=threadId,proto3" json:"thread_id,omitempty"`

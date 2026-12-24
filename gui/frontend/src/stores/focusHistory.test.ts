@@ -216,8 +216,8 @@ describe("back and forward", () => {
     expect(runs.at(-1)).toEqual({ name: "tab.focus", args: { tab: "t-x", focus: "true" } });
   });
 
-  // Threads open as panes or single (docs/notes/threads-open-as-1-rules.md): opening a thread
-  // replaces the one its pane showed, so back and forward are the pane's thread history.
+  // Threads open as panes or single: opening a thread replaces the one its pane showed, so
+  // back and forward are the pane's thread history.
   it("under panes, back opens a replaced thread again; under tabs it skips it", async () => {
     // s-1 is focused (t-a); s-3 replaces it in p-1, as the daemon's open does.
     LAYOUT.spaces = [space(pane("p-1", [tab("t-c", "thread", "s-3")]), "p-1", { id: "sp-a", name: "Main" }), LAYOUT.spaces[1] ?? space(null, "")];

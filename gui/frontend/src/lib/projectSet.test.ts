@@ -35,7 +35,7 @@ describe("resolveSet", () => {
     ["a workspace without projects runs in its folder", { ...none, projects: [], workspace: "w-empty" }, project, { projectIds: [], picked: [], workspaceId: "w-empty", primary: WORKSPACE_PRIMARY, isSet: true }],
     ["the reference dropped: a plain set", { ...none, projects: ["web", "api"], workspace: "" }, shop, { projectIds: ["api", "web"], picked: ["web", "api"], workspaceId: "", primary: "web", isSet: true }],
     ["nothing at all", none, { projects: [], workspace: "" }, { projectIds: [], picked: [], workspaceId: "", primary: "", isSet: false }],
-    // A set that stops matching its workspace leaves it (docs/notes/thread-project-set.md).
+    // A set that stops matching its workspace leaves it.
     [
       "a project added to a workspace's set: no workspace, its default primary stays",
       { ...none, projects: ["web", "api", "lib"] },

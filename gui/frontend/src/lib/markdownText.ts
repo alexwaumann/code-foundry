@@ -1,9 +1,9 @@
 /**
  * Claude's markdown as the thread renders it, as plain text, without a DOM: the text the
- * in-thread find matches (docs/notes/search-2-thread-find.md). It must equal what the cite
- * layer's plainText (components/thread/cite/citeDom.ts) reads from the rendered answer, so
- * a match's offsets in the data are the same text in the DOM: the text nodes in order, a
- * newline where the next one is in another block, whitespace between blocks left out.
+ * in-thread find matches. It must equal what the cite layer's plainText
+ * (components/thread/cite/citeDom.ts) reads from the rendered answer, so a match's offsets
+ * in the data are the same text in the DOM: the text nodes in order, a newline where the
+ * next one is in another block, whitespace between blocks left out.
  *
  * It runs the parse the thread's renderer runs (the plugins of lib/markdownPlugins, which
  * components/pr/Markdown renders with: GFM, raw HTML as text but for the inline pairs of

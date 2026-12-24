@@ -1,7 +1,7 @@
 // Package termsave keeps what each shell terminal was doing (its folder, the command in its
 // foreground) in the terminal_restore table, so a daemon restart can start a fresh shell in
-// the same folder for a tab that showed the old one (docs/notes/terminal-restore.md). It is
-// persistence only: the daemon's layout glue decides what is saved and what is restored.
+// the same folder for a tab that showed the old one. It is persistence only: the daemon's
+// layout glue decides what is saved and what is restored.
 package termsave
 
 import (

@@ -10,9 +10,9 @@ import (
 // A review thread that subscribed itself to its pull request's pushes (thread.subscribe
 // --until head_pushed) takes each push it is woken for: once the wake was sent, the new
 // head is recorded on its review link (LinkReviewPullRequest), so the bell sees the push
-// as taken and posts no "Review again" card for it (docs/notes/notifications-github.md).
-// A wake the limit dropped, or one never sent, records nothing. Nothing subscribes a
-// thread on its own: a review thread re-reviews a push only when it asked to be woken.
+// as taken and posts no "Review again" card for it. A wake the limit dropped, or one
+// never sent, records nothing. Nothing subscribes a thread on its own: a review thread
+// re-reviews a push only when it asked to be woken.
 
 // reviewPushAfter is what a head_pushed wake of sub about p does once it was sent, matched
 // the changes it fired on: record the pushed head on the subscriber's review link to p.

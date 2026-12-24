@@ -4,11 +4,10 @@ import { isSlot } from "@/themes/slots";
 import { declaredCfProperties, FRONTEND, INSTEAD, isColourScanned, isScanned, scanColours, scanSlotRefs, scanSource, scanStylesheet, stringLiterals } from "./scan";
 
 /**
- * Text uses a type role and radii the scale (index.css; docs/notes/design-system-1-tokens.md).
- * Every scanned source file (src/**\/*.{ts,tsx} except tests and src/gen) is searched for
- * Tailwind sizes, arbitrary line-heights and off-scale radii in its string and template
- * literals. Strict since docs/notes/design-system-3-sweep-chrome.md: no file may have any
- * (the allowlist the guard landed with reached zero and is gone).
+ * Text uses a type role and radii the scale (index.css). Every scanned source file
+ * (src/**\/*.{ts,tsx} except tests and src/gen) is searched for Tailwind sizes, arbitrary
+ * line-heights and off-scale radii in its string and template literals. No file may have
+ * any.
  */
 
 const raw = import.meta.glob<string>(["/src/**/*.{ts,tsx}", "!/src/gen/**"], { query: "?raw", import: "default", eager: true });
@@ -73,10 +72,10 @@ describe("scanSource", () => {
 });
 
 /**
- * Colours are the semantic slots (docs/notes/theme-slots-2-components.md): outside
- * components/ui (vendored shadcn), no scanned source file and no stylesheet under src uses a
- * shadcn component name (`bg-card`, `text-muted-foreground`, `bg-warning/10`, `var(--border)`,
- * `theme.vars["--pane"]`) or Tailwind's `var(--color-*)`. Strict: no allowlist.
+ * Colours are the semantic slots: outside components/ui (vendored shadcn), no scanned source
+ * file and no stylesheet under src uses a shadcn component name (`bg-card`,
+ * `text-muted-foreground`, `bg-warning/10`, `var(--border)`, `theme.vars["--pane"]`) or
+ * Tailwind's `var(--color-*)`. Strict: no allowlist.
  */
 const stylesheets = Object.fromEntries(Object.entries(import.meta.glob<string>("/src/**/*.css", { query: "?raw", import: "default", eager: true })).map(([file, src]) => [file.slice(1), src] as const));
 
@@ -146,11 +145,11 @@ describe("scanColours", () => {
 });
 
 /**
- * Every `cf-*` utility and `var(--cf-*)` names something that exists
- * (docs/notes/theme-slots-3-hardening.md): a utility a slot, a var() a slot or a property
- * declared somewhere under src (a stylesheet's `--cf-flame-ink: …`, a style object's
- * `"--cf-backdrop-wide"` key, a `setProperty("--cf-…", …)`). Scans the same sources and
- * every stylesheet; components/ui too.
+ * Every `cf-*` utility and `var(--cf-*)` names something that exists: a utility a slot, a
+ * var() a slot or a property declared somewhere under src (a stylesheet's
+ * `--cf-flame-ink: …`, a style object's `"--cf-backdrop-wide"` key, a
+ * `setProperty("--cf-…", …)`). Scans the same sources and every stylesheet; components/ui
+ * too.
  */
 const declaredCf = new Set([
   ...Object.values(stylesheets).flatMap(declaredCfProperties),

@@ -141,8 +141,8 @@ test.describe("Pull Requests page", () => {
     await expect(page.getByTestId("pr-surface")).toBeVisible();
   });
 
-  // cmd+shift+d is the thread's diff in the shell (shell-model.md, Keys); Show Pull Requests has no
-  // chord: the palette and a pane's + open the page (+: src/components/shell/linkedTabs.test.tsx).
+  // cmd+shift+d is the thread's diff in the shell; Show Pull Requests has no chord: the palette and
+  // a pane's + open the page (+: src/components/shell/linkedTabs.test.tsx).
   test("the palette runs view.pullrequests, and the CLI's opens the page's tab too", async ({ page }) => {
     await seedLayout(paneNode("p-1", [threadTab("s-1")]), "p-1");
     await openShellApp(page);
@@ -152,7 +152,7 @@ test.describe("Pull Requests page", () => {
     expect((await invocations()).some((i) => i.name === "view.pullrequests")).toBe(true);
 
     // The CLI's (the user's, outside a thread) does the same through the layout alone: the space's
-    // one Pull Requests tab, shown (docs/notes/shell-22-retire-verbs.md).
+    // one Pull Requests tab, shown.
     await page.locator('[data-testid="shell-tab"][data-kind="thread"] [role="tab"]').click();
     await expect(page.getByTestId("prs-page")).toHaveCount(0);
     expect((await invokeAs("", "view.pullrequests")).ok).toBe(true);

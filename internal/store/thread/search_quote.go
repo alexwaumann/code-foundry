@@ -10,12 +10,11 @@ import (
 	"unicode/utf8"
 )
 
-// Quote verification for agent search (docs/notes/search-5-agent-daemon.md): the hidden
-// run reports a message that answers the user's question with a quote from it, and the
-// daemon accepts the hit only when the quote occurs in that message's searchable text,
-// the text thread search indexes (itemSearchText: the same extractor, white space runs as
-// one space), in a thread of the default search scope (the user's threads; their own
-// items, not their subagents').
+// Quote verification for agent search: the hidden run reports a message that answers the
+// user's question with a quote from it, and the daemon accepts the hit only when the
+// quote occurs in that message's searchable text, the text thread search indexes
+// (itemSearchText: the same extractor, white space runs as one space), in a thread of the
+// default search scope (the user's threads; their own items, not their subagents').
 
 // MinQuoteRunes is the shortest quote VerifyQuote accepts, unless it is the message's
 // whole text: a word or two would match almost any message.

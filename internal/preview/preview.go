@@ -12,13 +12,12 @@
 // A grant in a temp folder reads only its own tree, and what is in a temp folder only such a
 // grant reads: anyone can plant a link there, or swap a file for one mid-read (open.go).
 //
-// The route is served on the daemon's pages listener, not the API's
-// (docs/notes/bridge-1-daemon.md), and the GUI loads a grant on its own origin there,
-// http://<grant>.localhost:<pages port>, where / is the grant's directory (host.go). Its CSP
-// sandbox keeps scripts and forms on and allows same-origin, so a page in a frame (whose
-// sandbox allows it too) has that origin and its storage, across reloads and daemon restarts. That origin
-// is never the API's: the API listens on another port and its CORS refuses every origin on
-// the pages port, so a page cannot call it even holding a token.
+// The route is served on the daemon's pages listener, not the API's, and the GUI loads a grant on its own
+// origin there, http://<grant>.localhost:<pages port>, where / is the grant's directory (host.go). Its
+// CSP sandbox keeps scripts and forms on and allows same-origin, so a page in a frame (whose sandbox
+// allows it too) has that origin and its storage, across reloads and daemon restarts. That origin is
+// never the API's: the API listens on another port and its CORS refuses every origin on the pages port,
+// so a page cannot call it even holding a token.
 package preview
 
 import (
@@ -77,9 +76,9 @@ func NewGrants(floor Floor) *Grants {
 // WithKey makes a page grant's id (Grant, GrantFile) the HMAC of what it serves under key, a
 // secret the daemon keeps in its config home, rather than random: the same tree or file gets
 // the same id after a restart, so a page keeps its origin (GrantOrigin), and with it the
-// localStorage, IndexedDB and cookies WebKit keeps for that origin
-// (docs/notes/page-preview-serving.md). Without the key the id is as unguessable as a random
-// one. A media grant's id stays random. Call it before the first grant.
+// localStorage, IndexedDB and cookies WebKit keeps for that origin. Without the key the id
+// is as unguessable as a random one. A media grant's id stays random. Call it before the
+// first grant.
 func (g *Grants) WithKey(key []byte) *Grants {
 	g.key = bytes.Clone(key)
 	return g

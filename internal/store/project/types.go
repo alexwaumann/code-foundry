@@ -7,7 +7,7 @@
 // worktree set, a status job owns one worktree. No two workers run the same job at
 // once, so each slot has exactly one writer. Every slot write is followed by
 // rebuilding the immutable Snapshot (atomic.Pointer) and publishing ordered Events on
-// the bus. See docs/notes/fsevents-watcher.md for exactly what triggers a refresh.
+// the bus. What triggers a refresh is classify in watch.go.
 package project
 
 import (
@@ -51,7 +51,7 @@ type Project struct {
 	// successful reconcile, in the same snapshot that carries what it read; a failed one
 	// (Error) leaves it set. Never set for a project registered this run. Whatever
 	// decides and persists from these fields (a branch link, a settled link) waits
-	// while it is set (docs/notes/reconciled-since-start-gates.md).
+	// while it is set.
 	Cached bool
 	// IncludeIgnored are the project's own patterns of git-ignored files its file search
 	// lists too, added to the files.include_ignored setting's (fsx.IncludedIgnored);
@@ -256,7 +256,7 @@ type CreateWorktreeOptions struct {
 	// Path is where the worktree goes; empty is the default path for the project and
 	// Branch (DefaultWorktreePath). It must be inside the worktrees root: the thread
 	// store passes a removed checkout's own path to make it again on another branch than
-	// the one its path was made for (docs/notes/recreate-last-head.md).
+	// the one its path was made for.
 	Path string
 	// BaseRef to branch from. Empty is the default branch; BaseFromOrigin says which
 	// copy of it, and of a base typed as a bare branch name, per repository.

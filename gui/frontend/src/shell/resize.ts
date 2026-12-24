@@ -7,8 +7,7 @@
  * drawn at its stored proportions (a kid held at its minimum), its open kids' sizes are first
  * taken from their drawn lengths, so the gutter does not jump when it is grabbed. Pure; the drag
  * previews the sizes this gives and commits them with pane.resize. The cursor says which way it
- * can still go (gutterReach, gutterCursor). See docs/notes/shell-11-pane-grid.md and
- * docs/notes/shell-25d-collapse.md.
+ * can still go (gutterReach, gutterCursor).
  */
 import { gutterPair, minimumOf } from "./geometry/rects";
 import { panesOf, type Frame, type GeoNode, type GeoSplit, type Rect } from "./geometry/types";
@@ -141,9 +140,9 @@ export function gutterReach(d: GutterDrag, delta = 0): GutterReach {
 }
 
 /**
- * The cursor of a gutter (docs/notes/shell-model.md, "Dividers"): the resize cursor both ways, the
- * one-way resize cursor pointing the way it can still go, or not-allowed when it cannot move (a
- * `fixed` gutter, with no open kid on a side, never can).
+ * The cursor of a gutter: the resize cursor both ways, the one-way resize cursor pointing the way
+ * it can still go, or not-allowed when it cannot move (a `fixed` gutter, with no open kid on a
+ * side, never can).
  */
 export function gutterCursor(row: boolean, reach: GutterReach | null): string {
   if (!reach || (!reach.back && !reach.forward)) return "not-allowed";

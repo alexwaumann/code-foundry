@@ -1,9 +1,9 @@
 /**
- * The Skills marketplace in the mock daemon (docs/notes/skills-3-api.md): one marketplace
- * Claude Code "has", ai-marketplace (acme/ai-marketplace), with three enterprise
- * plugins and about forty standalone skills in both tiers; what is installed of them and a
- * local skill; SkillService (Search, Installed, Registries) and the skill.* commands, each
- * taking a few 250 ms steps and publishing a new epoch like the daemon's re-read.
+ * The Skills marketplace in the mock daemon: one marketplace Claude Code "has",
+ * ai-marketplace (acme/ai-marketplace), with three enterprise plugins and about forty
+ * standalone skills in both tiers; what is installed of them and a local skill;
+ * SkillService (Search, Installed, Registries) and the skill.* commands, each taking a few
+ * 250 ms steps and publishing a new epoch like the daemon's re-read.
  *
  * Installed at start: secure-coding (plugin, enabled, up to date), enterprise-data (plugin,
  * 1.3.2 installed: Update to 1.4.0), pr-review (enabled), sql-helper (disabled),

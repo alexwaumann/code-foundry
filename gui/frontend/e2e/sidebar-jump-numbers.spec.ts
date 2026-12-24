@@ -2,12 +2,11 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { mockPost, openApp, resetMock } from "./fixtures";
 
 /**
- * cmd+1..9's numbers while cmd is held (docs/notes/sidebar-jump-numbers.md), what only a browser
- * shows: real key events held past the wait, the tile at a row's right (8px in) centred on the
- * whole row, line 1's right slot hidden in place and nothing on the row moving, and on the rail the
- * tile centred where the icon was. When cmd counts as held, which row gets which number and what is
- * suppressed are vitest's (keys/jumpHold.test.ts, components/sidebar/jumpHints.test.tsx,
- * lib/jumpOrder.test.ts).
+ * cmd+1..9's numbers while cmd is held, what only a browser shows: real key events held past the
+ * wait, the tile at a row's right (8px in) centred on the whole row, line 1's right slot hidden in
+ * place and nothing on the row moving, and on the rail the tile centred where the icon was. When
+ * cmd counts as held, which row gets which number and what is suppressed are vitest's
+ * (keys/jumpHold.test.ts, components/sidebar/jumpHints.test.tsx, lib/jumpOrder.test.ts).
  */
 
 test.beforeEach(async () => {

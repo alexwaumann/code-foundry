@@ -2,9 +2,8 @@ import { describe, expect, it } from "vitest";
 
 /**
  * Every tooltip is the shadcn Tooltip (`Tip` in components/ui/tooltip.tsx), themed and
- * anchored to its element; WebKit's native `title` tooltip is neither
- * (docs/notes/theme-3-tooltips.md). Every non-test .tsx under src is read as text and
- * searched for a `title` reaching the DOM:
+ * anchored to its element; WebKit's native `title` tooltip is neither. Every non-test
+ * .tsx under src is read as text and searched for a `title` reaching the DOM:
  * - a `title=` JSX attribute on a DOM element (`<span title=…>`), or on a component
  *   that is not in OWN_TITLE (those take `title` as their own visible text: a section
  *   heading, a menu item's label);
@@ -102,9 +101,9 @@ describe("tooltip guard", () => {
 
 /**
  * Radix reaches the app only through the shadcn wrappers in components/ui, styled there
- * from the tokens (docs/notes/theme-5-cleanup.md); call sites import the wrapper. The
- * hand-rolled copies of the wrappers stay gone: key chips are `Kbd`, radios `RadioGroup`,
- * switches `Switch`, checkboxes `Checkbox`, progress bars `Progress`. No allowlist.
+ * from the tokens; call sites import the wrapper. The hand-rolled copies of the wrappers
+ * stay gone: key chips are `Kbd`, radios `RadioGroup`, switches `Switch`, checkboxes
+ * `Checkbox`, progress bars `Progress`. No allowlist.
  */
 const allSources = import.meta.glob<string>(["/src/**/*.{ts,tsx}", "!/src/**/*.test.{ts,tsx}", "!/src/gen/**", "!/src/components/ui/**"], {
   query: "?raw",
