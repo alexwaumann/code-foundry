@@ -463,6 +463,12 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 			Home: st.home, Refused: grants.KeptFromThreads, Pin: skills.SDKPin(opts.Version.Commit, opts.Version.PluginSDKTag), Go: pluginscaffold.ShellGo,
 		},
 		Restart: func() {
+			// A restart comes back: daemon.stopped, left while this daemon ran (a daemon.stop
+			// that found it not answering), would keep the window's relaunch and every client
+			// from starting the next one (client.Connect).
+			if err := os.Remove(p.Stopped()); err != nil && !errors.Is(err, fs.ErrNotExist) {
+				log.Warn("app.restart: daemon.stopped stays; the next daemon starts with daemon start", "err", err)
+			}
 			// Let the command's response reach the caller first.
 			time.AfterFunc(restartDelay, func() { restart(errRestartRequested) })
 		},

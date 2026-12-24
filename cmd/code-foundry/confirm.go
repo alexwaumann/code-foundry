@@ -258,12 +258,19 @@ func (cl *cli) assignPositionals(fs *flag.FlagSet, flags []*argFlag, words []str
 		f := flags[at]
 		took = append(took, f)
 		if f.spec.GetRepeatable() {
-			// It and the repeatable positionals after it take the words in turn.
-			turn := []*argFlag{f}
+			// It and the repeatable positionals after it take the words in turn: those that no flag
+			// set, so that `settings set key --value v` gives the word to key. When flags set them
+			// all, the words follow what the flags gave, in turn. The command checks that the
+			// counts match (settings.set: splitSettingPairs).
+			group := []*argFlag{f}
 			for _, g := range flags[at+1:] {
 				if g.spec.GetPositional() && g.spec.GetRepeatable() {
-					turn = append(turn, g)
+					group = append(group, g)
 				}
+			}
+			turn := slices.DeleteFunc(slices.Clone(group), func(g *argFlag) bool { return g.set })
+			if len(turn) == 0 {
+				turn = group
 			}
 			if len(words)%len(turn) != 0 {
 				names := make([]string, len(turn))
@@ -274,7 +281,7 @@ func (cl *cli) assignPositionals(fs *flag.FlagSet, flags []*argFlag, words []str
 				fmt.Fprintf(cl.stderr, "%s: %v\n", fs.Name(), err)
 				return saidUsage(err.Error())
 			}
-			if len(turn) > 1 && len(words) == len(turn) && !slices.ContainsFunc(turn, func(g *argFlag) bool { return g.set }) {
+			if len(group) > 1 && len(words) == len(turn) && !slices.ContainsFunc(turn, func(g *argFlag) bool { return g.set }) {
 				// One turn: each value whole, a line break and all (settings set key "a\nb").
 				for i, g := range turn {
 					g.value, g.set = words[i], true
