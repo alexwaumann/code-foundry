@@ -61,11 +61,18 @@ type ViewDeps struct {
 	FileEdits FileEditChecker
 	// Diffs backs view.open.diff's check (ProjectService.CompareWorktree).
 	Diffs WorktreeComparer
-	// Projects finds a thread's project's GitHub repository for view.open.pr
+	// Projects finds a thread's project's GitHub repository for pr.open
 	// (internal/api's Project).
 	Projects ProjectLister
-	// PullRequests backs view.open.pr's check (internal/api's Gh).
+	// PullRequests backs pr.open's check (internal/api's Gh).
 	PullRequests PullRequestChecksBackend
+	// Browser opens a pull request on GitHub for pr.open --browser (internal/api's GitOps). Nil:
+	// that refuses.
+	Browser PullRequestBrowser
+	// GitHub is why the context's worktree has no pull request on GitHub to open, nil when it
+	// may: pr.open --browser without a number, and whether its row is offered
+	// (GitOpsDeps.GitHubCheck). Nil: never.
+	GitHub func(Context) error
 	// Attach backs artifact.attach and view.visual, Artifacts these, artifact.open and page.open
 	// (artifacts.go). Nil: they fail with Unimplemented.
 	Attach    ArtifactAttacher
@@ -76,7 +83,7 @@ type ViewDeps struct {
 	// Workspaces resolves view.projects --workspace (an id or a name) to its id. Nil: the
 	// value goes to the GUI as given.
 	Workspaces WorkspaceLister
-	// Layout is the shell window's layout: the item verbs, view.pullrequests and
+	// Layout is the shell window's layout: the item verbs, pr.dashboard.open and
 	// view.projects open their tabs in it, and view.thread-diff moves between a thread and
 	// its diff (commands_view_open.go). Nil: those verbs refuse (there is nowhere to open a tab).
 	Layout layoutstore.Store
@@ -146,12 +153,12 @@ func (d ViewDeps) refusePage(uctx Context, a Args) error {
 // RegisterView registers the View category's verbs:
 //
 //   - the pages: view.usage, view.settings and help.open, which move every window
-//     (UiIntent.ShowView, showPage), and view.pullrequests and view.projects, a tab of the
+//     (UiIntent.ShowView, showPage), and pr.dashboard.open and view.projects, a tab of the
 //     layout (showPageTab);
 //   - actions on each window's state (ShowView): view.back, view.forward, thread.previous
 //     and thread.next, and thread.needs.next (commands_view_needs.go);
 //   - the item verbs (commands_view_items.go): view.open.file, view.open.diff and
-//     view.open.pr, each a tab of the layout (commands_view_open.go) (view.open.mcp lives
+//     pr.open (commands_pr_open.go), each a tab of the layout (commands_view_open.go) (view.open.mcp lives
 //     with its domain);
 //   - artifact.attach (commands_artifact_attach.go), which adds an artifact's card to a
 //     thread's conversation, artifact.open (commands_artifact_open.go) and page.open
@@ -197,11 +204,6 @@ func RegisterView(r *Registry, d ViewDeps) error {
 		}
 	}
 	pageArgs := []ArgSpec{pageFocusArg}
-	pageTab := func(kind string) func(context.Context, Context, Args) (Result, error) {
-		return func(ctx context.Context, uctx Context, a Args) (Result, error) {
-			return d.showPageTab(ctx, uctx, a, kind, nil)
-		}
-	}
 	cmds := []Command{
 		{
 			Name:        "view.usage",
@@ -213,17 +215,8 @@ func RegisterView(r *Registry, d ViewDeps) error {
 			Args: pageArgs,
 			Run:  page(ViewUsage),
 		},
-		{
-			Name:        "view.pullrequests",
-			JSON:        reflect.TypeFor[PageTabResult](),
-			Title:       "Show Pull Requests",
-			Description: "Show the Pull Requests page, its tab in the current space: pull requests that need your review, your open ones with what each needs, and recent merges, in every repository.",
-			Category:    "View",
-			// No default chord (the sidebar's row, the palette and a pane's "+" open it); bindable in
-			// settings.
-			Args: []ArgSpec{pageFocusArg, openPaneArg},
-			Run:  pageTab(tabPRs),
-		},
+		d.prDashboardCommand(),
+		d.prOpenCommand(),
 		d.projectsCommand(),
 		d.settingsCommand(),
 		{

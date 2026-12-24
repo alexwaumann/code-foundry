@@ -34,7 +34,7 @@ func asChildLinks(links []LinkedPullRequest, via string) []LinkedPullRequest {
 // addLinksLocked merges links into rec, persists the new ones and publishes rec once
 // if any was new. Returns what was new. Callers hold m.mu.
 func (m *Manager) addLinksLocked(rec *record, links []LinkedPullRequest) []LinkedPullRequest {
-	merged, added := mergeLinks(rec.s.LinkedPullRequests, links)
+	merged, added := mergeLinks(rec.s.LinkedPullRequests, withoutOff(links, rec.s.PullRequestsOff))
 	if len(added) == 0 {
 		return nil
 	}
@@ -121,7 +121,7 @@ func (m *Manager) foldChildLinks(ctx context.Context) {
 		// The earliest link of a URL is its first source; mergeLinks keeps the first.
 		slices.SortStableFunc(cand, func(a, b LinkedPullRequest) int { return a.LinkedAt.Compare(b.LinkedAt) })
 		rec := m.recs[id]
-		merged, added := mergeLinks(rec.s.LinkedPullRequests, cand)
+		merged, added := mergeLinks(rec.s.LinkedPullRequests, withoutOff(cand, rec.s.PullRequestsOff))
 		if len(added) == 0 {
 			continue
 		}

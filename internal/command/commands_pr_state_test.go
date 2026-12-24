@@ -12,7 +12,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
 )
 
-// pr.ready, pr.draft and pr.auto-merge: the request each sends, the confirmation
+// pr.draft (both ways) and pr.auto-merge: the request each sends, the confirmation
 // auto-merge asks before it turns on, and the daemon's refusals passed through.
 func TestPullRequestStateCommands(t *testing.T) {
 	args := func(kv ...string) map[string]string {
@@ -35,11 +35,11 @@ func TestPullRequestStateCommands(t *testing.T) {
 		wantErr   error
 		wantCode  connect.Code
 	}{
-		{name: "ready", cmd: "pr.ready", args: args(),
+		{name: "ready", cmd: "pr.draft", args: args("draft", "false"),
 			wantReq: commandtest.SetPullRequestDraft{RepoSlug: "o/r", Number: 142}, wantMsg: "Marked #142 ready for review"},
 		{name: "to a draft", cmd: "pr.draft", args: args(),
 			wantReq: commandtest.SetPullRequestDraft{RepoSlug: "o/r", Number: 142, Draft: true}, wantMsg: "Converted #142 to a draft"},
-		{name: "already ready passes through", cmd: "pr.ready", args: args(),
+		{name: "already ready passes through", cmd: "pr.draft", args: args("draft", "false"),
 			backend: func(g *commandtest.Gh) {
 				g.Err = connect.NewError(connect.CodeFailedPrecondition, errors.New("pull request #142 is already ready for review"))
 			},
@@ -49,10 +49,10 @@ func TestPullRequestStateCommands(t *testing.T) {
 				g.Err = connect.NewError(connect.CodePermissionDenied, errors.New("Resource not accessible by integration"))
 			},
 			wantReq: commandtest.SetPullRequestDraft{RepoSlug: "o/r", Number: 142, Draft: true}, wantCode: connect.CodePermissionDenied},
-		{name: "bad number", cmd: "pr.ready", args: map[string]string{"repo": "o/r", "number": "0"}, wantErr: command.ErrInvalidArgs},
+		{name: "bad number", cmd: "pr.draft", args: map[string]string{"repo": "o/r", "number": "0", "draft": "false"}, wantErr: command.ErrInvalidArgs},
 		{name: "auto-merge on asks first", cmd: "pr.auto-merge", args: args("method", "squash"),
 			wantAsk: "Turn on auto-merge for #142 in o/r? GitHub merges it with squash once its required checks and reviews pass."},
-		{name: "auto-merge on, confirmed, with the shown head", cmd: "pr.auto-merge", args: args("method", "merge", "head-sha", head), confirmed: true,
+		{name: "auto-merge on, confirmed, with the shown head", cmd: "pr.auto-merge", args: args("method", "merge", "head", head), confirmed: true,
 			wantReq: command.SetPullRequestAutoMergeParams{RepoSlug: "o/r", Number: 142, Enabled: true,
 				Method: v1.PullRequestMergeMethod_PULL_REQUEST_MERGE_METHOD_MERGE, ExpectedHeadSHA: head},
 			wantMsg: "Auto-merge on for #142"},
@@ -60,11 +60,11 @@ func TestPullRequestStateCommands(t *testing.T) {
 			wantReq: command.SetPullRequestAutoMergeParams{RepoSlug: "o/r", Number: 142}, wantMsg: "Auto-merge off for #142"},
 		{name: "auto-merge needs a method or --on=false, without asking", cmd: "pr.auto-merge", args: args(), wantErr: command.ErrInvalidArgs},
 		{name: "--on=false takes no method", cmd: "pr.auto-merge", args: args("on", "false", "method", "squash"), wantErr: command.ErrInvalidArgs},
-		{name: "a head that is not a full SHA is refused without asking", cmd: "pr.auto-merge", args: args("method", "squash", "head-sha", "abc"),
+		{name: "a head that is not a full SHA is refused without asking", cmd: "pr.auto-merge", args: args("method", "squash", "head", "abc"),
 			wantErr: command.ErrInvalidArgs},
-		{name: "a short head is refused, confirmed too", cmd: "pr.auto-merge", args: args("method", "squash", "head-sha", head[:12]), confirmed: true,
+		{name: "a short head is refused, confirmed too", cmd: "pr.auto-merge", args: args("method", "squash", "head", head[:12]), confirmed: true,
 			wantErr: command.ErrInvalidArgs},
-		{name: "auto-merge with a full head asks first", cmd: "pr.auto-merge", args: args("method", "squash", "head-sha", head),
+		{name: "auto-merge with a full head asks first", cmd: "pr.auto-merge", args: args("method", "squash", "head", head),
 			wantAsk: "Turn on auto-merge for #142 in o/r? GitHub merges it with squash once its required checks and reviews pass."},
 		{name: "unknown method", cmd: "pr.auto-merge", args: args("method", "octopus"), confirmed: true, wantErr: command.ErrInvalidArgs},
 		{name: "GitHub's clean status passes through", cmd: "pr.auto-merge", args: args("method", "rebase"), confirmed: true,

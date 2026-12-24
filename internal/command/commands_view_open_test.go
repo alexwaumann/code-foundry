@@ -16,6 +16,7 @@ import (
 	layoutstore "github.com/alexwaumann/code-foundry/internal/store/layout"
 	"github.com/alexwaumann/code-foundry/internal/store/layout/layouttest"
 	"github.com/alexwaumann/code-foundry/internal/termlabel"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // self is the thread the view.open tests call from (inThread) and open tabs for.
@@ -95,9 +96,12 @@ func (f openFixture) focus() string {
 }
 
 // tabsOf are the tabs of kind in the layout, in layout order.
-func (f openFixture) tabsOf(kind string) []*core.Tab {
+func (f openFixture) tabsOf(kind string) []*core.Tab { return tabsOfKind(f.state(), kind) }
+
+// tabsOfKind are the tabs of kind in every space of st.
+func tabsOfKind(st *core.State, kind string) []*core.Tab {
 	var out []*core.Tab
-	for _, sp := range f.state().Spaces {
+	for _, sp := range st.Spaces {
 		for _, p := range core.Panes(sp.Root) {
 			for _, tb := range p.Tabs {
 				if tb.Kind == kind {
@@ -118,7 +122,7 @@ var openVerbs = []struct {
 	{"view.open.file", map[string]string{"path": "/wt/a.go"}, "file"},
 	{"page.open", map[string]string{"path": "/wt/p.html"}, "file"},
 	{"view.open.diff", map[string]string{}, "diff"},
-	{"view.open.pr", map[string]string{"number": "7"}, "pullrequest"},
+	{"pr.open", map[string]string{"number": "7"}, "pullrequest"},
 	{"view.open.gallery", map[string]string{"title": "Shots", "images": `[{"path":"/wt/shot.png"}]`}, "gallery"},
 	{"view.open.mcp", map[string]string{}, "mcp"},
 }
@@ -146,8 +150,9 @@ func TestViewOpenPlacesALinkedTab(t *testing.T) {
 				t.Errorf("focus = %s, want the user's, unmoved", got)
 			}
 			sameIntents(t, f.emit.Intents(), nil)
-			out, ok := res.JSON.(command.PanelResult)
-			if !ok || out.Tab != tabs[0].ID || out.Pane != p.ID || command.PanelRule(out) != "5" || out.TabFocused {
+			// pr.open's JSON is a page's, which names no tab: its message says where, as all of theirs.
+			out, ok := panelOf(res)
+			if !ok || out.TabFocused || v.name != "pr.open" && (out.Tab != tabs[0].ID || out.Pane != p.ID || command.PanelRule(out) != "5") {
 				t.Errorf("JSON = %+v, want tab %s in pane %s by rule 5, unfocused", res.JSON, tabs[0].ID, p.ID)
 			}
 			want := "opened tab " + tabs[0].ID + " in pane " + p.ID + " for thread " + self + " (in a new pane right of the thread); windows=1"
@@ -205,7 +210,7 @@ func TestViewOpenFocus(t *testing.T) {
 			if got := f.focus(); got != want {
 				t.Errorf("focus = %s, want %s", got, want)
 			}
-			if out := res.JSON.(command.PanelResult); command.PanelRule(out) != tt.wantRule || out.TabFocused != tt.wantFocus {
+			if out := must(panelOf(res)); command.PanelRule(out) != tt.wantRule || out.TabFocused != tt.wantFocus {
 				t.Errorf("JSON = %+v, want rule %s, focused %v", out, tt.wantRule, tt.wantFocus)
 			}
 			sameIntents(t, f.emit.Intents(), nil)
@@ -232,8 +237,8 @@ func TestViewOpenIdentity(t *testing.T) {
 		{name: "a titled diff", kind: "diff", tabs: 2, calls: []call{{"view.open.diff", nil}, {"view.open.diff", map[string]string{"title": "The fix"}}}},
 		{name: "a diff a thread framed with a side", kind: "diff", tabs: 2, calls: []call{{"view.open.diff", nil}, {"view.open.diff", map[string]string{"base": "main"}}}},
 		{name: "a diff a thread framed with a note", kind: "diff", tabs: 2, calls: []call{{"view.open.diff", nil}, {"view.open.diff", map[string]string{"path": "/wt/a.go", "note": "Why"}}}},
-		{name: "the same pull request twice", kind: "pullrequest", tabs: 1, calls: []call{{"view.open.pr", map[string]string{"number": "7"}}, {"view.open.pr", map[string]string{"number": "7"}}}},
-		{name: "another pull request", kind: "pullrequest", tabs: 2, calls: []call{{"view.open.pr", map[string]string{"number": "7"}}, {"view.open.pr", map[string]string{"number": "12"}}}},
+		{name: "the same pull request twice", kind: "pullrequest", tabs: 1, calls: []call{{"pr.open", map[string]string{"number": "7"}}, {"pr.open", map[string]string{"number": "7"}}}},
+		{name: "another pull request", kind: "pullrequest", tabs: 2, calls: []call{{"pr.open", map[string]string{"number": "7"}}, {"pr.open", map[string]string{"number": "12"}}}},
 		{name: "the same file twice", kind: "file", tabs: 1, calls: []call{{"view.open.file", map[string]string{"path": "/wt/a.go"}}, {"view.open.file", map[string]string{"path": "/wt/a.go", "line": "3"}}}},
 		{name: "another file", kind: "file", tabs: 2, calls: []call{{"view.open.file", map[string]string{"path": "/wt/a.go"}}, {"view.open.file", map[string]string{"path": "/wt/b.go"}}}},
 		{name: "the same gallery title twice", kind: "gallery", tabs: 1, calls: []call{
@@ -252,8 +257,10 @@ func TestViewOpenIdentity(t *testing.T) {
 			if len(tabs) != tt.tabs {
 				t.Fatalf("%d %s tabs, want %d: %+v", len(tabs), tt.kind, tt.tabs, tabs)
 			}
-			out := last.JSON.(command.PanelResult)
-			if existing := tt.tabs == 1; out.Existing != existing || (existing && command.PanelRule(out) != "1") {
+			out := must(panelOf(last))
+			// pr.open's JSON is a page's: whether the tab was open, and no rule.
+			ruled := tt.kind != "pullrequest"
+			if existing := tt.tabs == 1; out.Existing != existing || (existing && ruled && command.PanelRule(out) != "1") {
 				t.Errorf("second call: JSON = %+v, want existing %v", out, existing)
 			}
 			if tt.tabs == 1 && !strings.Contains(last.Message, "is already open in pane") {
@@ -263,7 +270,7 @@ func TestViewOpenIdentity(t *testing.T) {
 				// Smart placement's rule kind for the second: beside the first, of its kind and thread.
 				_, p1, _ := f.state().FindTab(tabs[0].ID)
 				_, p2, _ := f.state().FindTab(tabs[1].ID)
-				if p1 != p2 || command.PanelRule(out) != "kind" {
+				if p1 != p2 || ruled && command.PanelRule(out) != "kind" {
 					t.Errorf("second tab in pane %s by rule %s, want the first's (%s) by rule kind", p2.ID, command.PanelRule(out), p1.ID)
 				}
 			}
@@ -338,7 +345,7 @@ func TestViewOpenDiffPicksInTheUsersTab(t *testing.T) {
 			if tt.unlisted {
 				diffs.Unlisted = func(base, path string) bool { return base == "v1" && path == "a.go" }
 			}
-			out := f.run(t, selfCLI, "view.open.diff", tt.args).JSON.(command.PanelResult)
+			out := must(panelOf(f.run(t, selfCLI, "view.open.diff", tt.args)))
 			numbered := func(tb *core.Tab) map[string]string { return openedAtFile(t, tb, tt.mine) }
 			// The call's own check compares once; the pick asks again only for other sides.
 			if n := len(diffs.Requests()) - before - 1; n != tt.compares {
@@ -502,11 +509,11 @@ func TestFocusTerminalOpensItsTab(t *testing.T) {
 	}
 }
 
-// view.pullrequests and view.projects open their page's tab in the current space (one each),
+// pr.dashboard.open and view.projects open their page's tab in the current space (one each),
 // focusing the one already open; from a thread they leave the focus. No intent goes out.
 func TestPageVerbsOpenTheirTab(t *testing.T) {
 	f := newOpenFixture(t)
-	res := f.run(t, fromCLI, "view.pullrequests", nil)
+	res := f.run(t, fromCLI, "pr.dashboard.open", nil)
 	prs := f.tabsOf("prs")
 	if len(prs) != 2 || !strings.HasSuffix(f.focus(), "/"+prs[0].ID) {
 		t.Fatalf("prs tabs %+v, focus %s: want one in Main, focused", prs, f.focus())
@@ -517,7 +524,7 @@ func TestPageVerbsOpenTheirTab(t *testing.T) {
 	if res.Message != "opened prs tab "+prs[0].ID+" in pane p-main of space sp-main; windows=1" {
 		t.Errorf("message = %q", res.Message)
 	}
-	if res := f.run(t, fromCLI, "view.pullrequests", nil); !res.JSON.(command.PageTabResult).Existing || !strings.Contains(res.Message, "is already open") {
+	if res := f.run(t, fromCLI, "pr.dashboard.open", nil); !res.JSON.(command.PageTabResult).Existing || !strings.Contains(res.Message, "is already open") {
 		t.Errorf("again: %+v, want the open tab", res)
 	}
 	f.run(t, fromCLI, "tab.focus", map[string]string{"tab": "t-a"})
@@ -606,4 +613,23 @@ func TestFocusTerminalInAPane(t *testing.T) {
 	if got, n := paneOf("t-fr1"), len(f.tabsOf("terminal")); got != "p-two" || n != 1 {
 		t.Errorf("after a second call: in %q with %d terminal tabs, want the one tab still in p-two", got, n)
 	}
+}
+
+// panelOf is the tab a view.open.* result names. pr.open gives what a page's does
+// (pageapi.NavigationResult): whether the tab was open and took the focus, and no more.
+func panelOf(res command.Result) (command.PanelResult, bool) {
+	switch out := res.JSON.(type) {
+	case command.PanelResult:
+		return out, true
+	case pageapi.NavigationResult:
+		return command.PanelResult{Existing: out.Existing, TabFocused: out.Focused}, true
+	}
+	return command.PanelResult{}, false
+}
+
+func must(p command.PanelResult, ok bool) command.PanelResult {
+	if !ok {
+		panic("not a tab's result")
+	}
+	return p
 }

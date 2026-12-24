@@ -20,25 +20,25 @@ import { sameLogin } from "./review";
 /** The button's verb per task: "Fix in this thread". */
 export const TASK_VERBS: Readonly<Record<TaskKind, string>> = {
   checks: "Fix",
-  review: "Address",
+  changes: "Address",
   conversations: "Address",
   conflicts: "Resolve",
   behind: "Update",
-  "review-request": "Review",
+  review: "Review",
 };
 
 /** What the task asks of the thread: the target menu's heading. */
 export const TASK_TITLES: Readonly<Record<TaskKind, string>> = {
   checks: "Fix the failing checks",
-  review: "Address the requested changes",
+  changes: "Address the requested changes",
   conversations: "Address the unresolved conversations",
   conflicts: "Resolve the conflicts",
   behind: "Bring the branch up to date",
-  "review-request": "Review it (read-only, nothing is submitted)",
+  review: "Review it (read-only, nothing is submitted)",
 };
 
-/** A task that pushes to the head branch: every kind but review-request. */
-export const pushes = (kind: TaskKind): boolean => kind !== "review-request";
+/** A task that pushes to the head branch: every kind but review. */
+export const pushes = (kind: TaskKind): boolean => kind !== "review";
 
 /**
  * The verb a row's task button shows, or null for no button: no task, a pull request that
@@ -62,7 +62,7 @@ export interface TaskThread {
   links: boolean;
   /** One of the user's own threads (userThread): in the sidebar, or Ember's. */
   user: boolean;
-  /** Its link to this pull request's role: "review" when pr.task review-request handed it (reviewRouting). */
+  /** Its link to this pull request's role: "review" when pr.task review handed it (reviewRouting). */
   role: "none" | "review";
   /** For a review: the head it was handed ("" when not known). */
   reviewHeadSha: string;

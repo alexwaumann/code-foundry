@@ -11,6 +11,8 @@ import (
 	"text/tabwriter"
 	"time"
 
+	"connectrpc.com/connect"
+
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/publicvalue"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
@@ -34,20 +36,21 @@ type PullRequestChecksBackend interface {
 	GetPullRequest(ctx context.Context, repoSlug string, number int) (*GetPullRequestResult, error)
 }
 
-// RegisterPullRequestChecks registers pr.checks, which prints what the read of its name gives.
-func RegisterPullRequestChecks(r *Registry) error {
+// RegisterPullRequestGet registers pr.get, which prints what the read of its name gives: a pull
+// request with its checks, or with --fresh as GitHub has it now.
+func RegisterPullRequestGet(r *Registry) error {
 	return r.Register(Command{
-		Name:      "pr.checks",
+		Name:      "pr.get",
 		NoPalette: true,
 		ReadOnly:  true,
-		Title:     "List Pull Request Checks",
-		Description: "List the checks on a pull request's head commit: name, workflow, status, conclusion, the GitHub App " +
+		Title:     "Show Pull Request",
+		Description: "Show a pull request with the checks on its head commit: name, workflow, status, conclusion, the GitHub App " +
 			"that ran it (provider: github-actions, another app, or status for commit statuses), its details URL, and " +
-			"when it started and ended. A commit with more checks than are fetched says so (checks.more), and " +
-			"checks.mayAppearUntil that there are none yet, as the pull request changed moments ago. " +
+			"when it started and ended; with --json also its reviews, conversations, commits and mergeability. A commit with more checks than are fetched says so (commit.checks.more), and " +
+			"commit.checks.mayAppearUntil that there are none yet, as the pull request changed moments ago. " +
 			"Name the pull request (repo and number) or a thread (--thread, " +
-			"--context-thread): its branch's pull request, else the newest one Claude linked. Cached for about 30 s, " +
-			"and fetched again once the GitHub poll sees the pull request move.",
+			"--context-thread): its branch's pull request, else the newest one Claude linked. From the app's copy, which the GitHub poll " +
+			"keeps current; --fresh asks GitHub now.",
 		Category:     "Pull Request",
 		NoKeybinding: true,
 		Args: []ArgSpec{
@@ -55,8 +58,11 @@ func RegisterPullRequestChecks(r *Registry) error {
 			{Name: "number", Type: Int, Positional: true, Description: "Pull request number"},
 			// A page names no thread: its tab's is the one it means.
 			{Name: "thread", Type: String, Context: ContextThread, ID: ThreadID, CLIOnly: true, Description: "A thread whose pull request it is: that of its branch, else the newest one it linked" + IDHelp},
+			{Name: "fresh", Type: Bool, Description: "Ask GitHub now rather than give the app's copy"},
 		},
-		JSON: reflect.TypeFor[pageapi.PullRequestChecks](),
+		// As pr.close's row: the title of what was a command of its own.
+		Rows: []Row{{Args: map[string]string{"fresh": "true"}, Title: "Refresh Pull Request", NoPalette: true, NoKeybinding: true}},
+		JSON: reflect.TypeFor[pageapi.PullRequestDetail](),
 		Run: func(ctx context.Context, c Context, a Args) (Result, error) {
 			repo, number := strings.TrimSpace(a.String("repo")), a.Int("number")
 			more := map[string]any{}
@@ -71,28 +77,41 @@ func RegisterPullRequestChecks(r *Registry) error {
 			default:
 				return Result{}, InvalidArg("repo", "name a pull request (repo and number) or a thread (--thread)")
 			}
-			// The read's own: the repository as it has it, the checks as a page watching them sees them.
-			out, ok, err := sameRead[pageapi.PullRequestChecks](ctx, r, c, "pr.checks", a, more)
+			out, ok, err := sameRead[pageapi.PullRequestDetail](ctx, r, c, "pr.get", a, more)
 			if err != nil {
 				return Result{}, err
 			}
 			if !ok {
 				return Result{}, Failed(errors.New("the app's data cannot be read here"))
 			}
-			return Result{Message: formatChecks(out, time.Now()), JSON: out}, nil
+			if a.Bool("fresh") && out.Error != "" {
+				// The daemon answered with its copy from before: asking GitHub failed.
+				return Result{}, connect.NewError(connect.CodeUnavailable,
+					fmt.Errorf("asking GitHub for #%d failed, the app's copy is unchanged: %s", out.PullRequest.Number, out.Error))
+			}
+			return Result{Message: formatPullRequest(out, time.Now()), JSON: out}, nil
 		},
 	})
 }
 
-// ReadPullRequestChecks is what pr.checks prints of a pull request.
-func ReadPullRequestChecks(ctx context.Context, b PullRequestChecksBackend, repo string, number int) (pageapi.PullRequestChecks, error) {
+// PullRequestChecks are the checks of a pull request's head, as the part of pr.get that has only
+// those reads them.
+type PullRequestChecks struct {
+	PullRequest *v1.PullRequest
+	Checks      pageapi.Checks
+	FetchedAt   time.Time
+	Error       string // why the checks are older than they should be: the last fetch failed
+}
+
+// ReadPullRequestChecks are the checks of a pull request, from the app's copy.
+func ReadPullRequestChecks(ctx context.Context, b PullRequestChecksBackend, repo string, number int) (PullRequestChecks, error) {
 	res, err := b.GetPullRequest(ctx, repo, number)
 	if err != nil {
-		return pageapi.PullRequestChecks{}, err
+		return PullRequestChecks{}, err
 	}
 	pr := res.PullRequest
 	rollup := pr.GetChecks()
-	out := pageapi.PullRequestChecks{Repo: repo, Number: int32(number), URL: pr.GetUrl(), HeadSHA: pr.GetHeadSha(),
+	out := PullRequestChecks{PullRequest: pr,
 		Checks: pageapi.Checks{
 			CheckRollup: pageapi.CheckRollup{
 				State: pageapi.CheckRollupState(knownWord(publicvalue.Of(rollup.GetState()), pageapi.CheckRollupState("").Values())),
@@ -108,7 +127,7 @@ func ReadPullRequestChecks(ctx context.Context, b PullRequestChecksBackend, repo
 	return out, nil
 }
 
-// CheckOf is a check as the contract has it, in pr.checks and in pr.detail alike.
+// CheckOf is a check as the contract has it, in every part of pr.get.
 func CheckOf(c *v1.CheckRun) pageapi.Check {
 	out := pageapi.Check{ID: c.GetId(), CheckRunID: int(c.GetCheckRunId()), WorkflowRunID: int(c.GetWorkflowRunId()), Name: c.GetName(), Workflow: c.GetWorkflow(), App: c.GetApp(), Provider: publicvalue.CheckProvider(c.GetApp(), c.GetUrl()),
 		Status:      pageapi.CheckStatus(knownWord(publicvalue.Of(c.GetStatus()), pageapi.CheckStatus("").Values())),
@@ -182,28 +201,46 @@ func countsLine(c pageapi.Checks, now time.Time) string {
 	return line
 }
 
-func formatChecks(p pageapi.PullRequestChecks, now time.Time) string {
+// formatPullRequest is pr.get's text: the pull request, and the checks of the commit that the
+// rest of it is of.
+func formatPullRequest(d pageapi.PullRequestDetail, now time.Time) string {
+	p := d.PullRequest
 	var sb strings.Builder
 	fmt.Fprintf(&sb, "%s#%d", p.Repo, p.Number)
+	if p.Title != "" {
+		sb.WriteString(" " + p.Title)
+	}
+	if p.State != "" {
+		state := string(p.State)
+		if p.Draft && p.State == "open" {
+			state = "draft"
+		}
+		sb.WriteString(" (" + state + ")")
+	}
 	if p.URL != "" {
 		sb.WriteString(" " + p.URL)
 	}
-	if p.Error != "" {
-		sb.WriteString(" (cached; refresh failed: " + p.Error + ")")
+	if d.Error != "" {
+		sb.WriteString(" (cached; refresh failed: " + d.Error + ")")
 	}
-	if p.Checks.More {
-		_, _ = fmt.Fprintf(&sb, " (incomplete: lists %d", len(p.Checks.Items))
-		if int(p.Checks.Total) > len(p.Checks.Items) {
-			_, _ = fmt.Fprintf(&sb, " of %d", p.Checks.Total)
+	return formatChecks(&sb, d.Commit.Checks, now)
+}
+
+// formatChecks writes the checks after the line in sb, and gives the whole.
+func formatChecks(sb *strings.Builder, checks pageapi.Checks, now time.Time) string {
+	if checks.More {
+		_, _ = fmt.Fprintf(sb, " (incomplete: lists %d", len(checks.Items))
+		if int(checks.Total) > len(checks.Items) {
+			_, _ = fmt.Fprintf(sb, " of %d", checks.Total)
 		}
 		sb.WriteString(" checks)")
 	}
-	sb.WriteString("\n" + countsLine(p.Checks, now))
-	if len(p.Checks.Items) == 0 {
+	sb.WriteString("\n" + countsLine(checks, now))
+	if len(checks.Items) == 0 {
 		return sb.String()
 	}
 	sb.WriteString("\n")
-	tw := tabwriter.NewWriter(&sb, 0, 4, 2, ' ', 0)
+	tw := tabwriter.NewWriter(sb, 0, 4, 2, ' ', 0)
 	_, _ = fmt.Fprintln(tw, "NAME\tSTATUS\tPROVIDER\tSTARTED\tENDED\tURL")
 	stamp := func(t time.Time) string {
 		if t.IsZero() {
@@ -211,7 +248,7 @@ func formatChecks(p pageapi.PullRequestChecks, now time.Time) string {
 		}
 		return t.Local().Format("01-02 15:04")
 	}
-	for _, c := range p.Checks.Items {
+	for _, c := range checks.Items {
 		name := c.Name
 		if c.Workflow != "" {
 			name = c.Workflow + " / " + c.Name

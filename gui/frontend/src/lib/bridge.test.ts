@@ -113,12 +113,12 @@ describe("a read and a watch", () => {
   const parse = (m: object) => parsePageMessage({ cf: 1, id: "r1", ...m });
 
   it.each([
-    [{ type: "cf:read", name: "pr.viewer" }, { kind: "read", id: "r1", name: "pr.viewer", args: {} }],
-    [{ type: "cf:watch", name: "pr.detail", args: { number: 7 }, select: ["title"] }, { kind: "watch", id: "r1", name: "pr.detail", args: { number: 7 }, select: ["title"] }],
+    [{ type: "cf:read", name: "pr.list" }, { kind: "read", id: "r1", name: "pr.list", args: {} }],
+    [{ type: "cf:watch", name: "pr.get", args: { number: 7 }, select: ["title"] }, { kind: "watch", id: "r1", name: "pr.get", args: { number: 7 }, select: ["title"] }],
     [{ type: "cf:unwatch" }, { kind: "unwatch", id: "r1" }],
     [{ type: "cf:read" }, { kind: "bad", id: "r1", call: "cf.read", message: "cf:read needs a name" }],
-    [{ type: "cf:watch", name: "pr.detail", args: [] }, { kind: "bad", id: "r1", call: "cf.watch", message: "cf:watch args must be an object" }],
-    [{ type: "cf:read", name: "pr.detail", args: { repo: "x".repeat(8192) } }, { kind: "bad", id: "r1", call: "cf.read", message: "cf:read args are too large" }],
+    [{ type: "cf:watch", name: "pr.get", args: [] }, { kind: "bad", id: "r1", call: "cf.watch", message: "cf:watch args must be an object" }],
+    [{ type: "cf:read", name: "pr.get", args: { repo: "x".repeat(8192) } }, { kind: "bad", id: "r1", call: "cf.read", message: "cf:read args are too large" }],
   ])("%o", (m, want) => {
     expect(parse(m)).toEqual(want);
   });

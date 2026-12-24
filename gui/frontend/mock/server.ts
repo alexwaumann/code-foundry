@@ -234,17 +234,17 @@
  *   GET  /__mock/gh/calls                         (GhService/GetWorktreeDetail call counts;
  *        "ListReviewerCandidates query" counts the searches)
  *   POST /__mock/gitops/fail?command=git.push   (that kind of git operation's next run finishes FAILED;
- *        also git.fetch, git.pull, pr.create, pr.open, worktree.open.editor, worktree.reveal, url.open)
- *   POST /__mock/gh/pr-fail?command=pr.refresh             (that command's next run fails;
- *        also pr.ask, pr.explain, pr.fix.findings, pr.task (the fork refusal), pr.merge
- *        as a moved head, and pr.review as unconfirmed)
- *   POST /__mock/gh/pr-delay?ms=800          (pr.ask, pr.explain, pr.fix.findings, pr.task, pr.merge, pr.revert, pr.review take 800ms)
+ *        also git.fetch, git.pull, pr.create, pr.open (--browser, the branch's), worktree.open.editor, worktree.reveal, url.open)
+ *   POST /__mock/gh/pr-fail?command=pr.get             (that command's next run fails: pr.get --fresh
+ *        as GitHub refusing the refresh; also pr.task (the fork refusal; ask and explain
+ *        as GitHub failing the read), pr.merge as a moved head, and pr.review as unconfirmed)
+ *   POST /__mock/gh/pr-delay?ms=800          (pr.task, pr.merge, pr.revert, pr.review take 800ms)
  *   POST /__mock/gh/pr-detail-delay?ms=1500  (GetPullRequestDetail takes 1500ms, as with nothing cached; 0: at once)
  *   POST /__mock/gh/pr-comment?repo=o/r&number=145&body=…   (a new comment on a PR detail;
  *        pull_request_detail_updated). PR detail fixtures: mock/prDetail.ts (#145 open,
  *        #138 merged, #131 closed, #140 read-only, #142 mergeable, #146 from a fork, #147 open
  *        with failing checks on no dashboard, #139 awaiting the viewer's review); its commands
- *        are pr.merge, pr.revert, pr.review.request, pr.review, pr.comment and pr.refresh
+ *        are pr.merge, pr.revert, pr.request-review, pr.review, pr.comment and pr.get --fresh
  *        ("SubmitPullRequestReview" and "AddPullRequestComment" count in /__mock/gh/calls)
  *   POST /__mock/gh/pr-checks?repo=o/r&number=145&state=success|failure|pending[&passed=&failed=&pending=]   (a poll saw
  *        the head's checks change: pull_request_changed with a checks change, which fires the wake subscriptions it meets;
@@ -1388,7 +1388,7 @@ function control(req: IncomingMessage, res: ServerResponse, path: string, q: URL
       // thread=s-1&slug=owner/name&number=12: a pr-link record; the thread is republished if the URL is new.
       // up=1 copies it up the creator chain (child copies with via, as the daemon).
       // review=<sha> instead links it as the thread's review of that head, handed now (pr.task
-      // review-request's link): a recorded head rewound to an older commit puts the PR page's
+      // review's link): a recorded head rewound to an older commit puts the PR page's
       // review row in "Changed since".
       try {
         const id = q.get("thread") ?? "";
@@ -1654,7 +1654,7 @@ function control(req: IncomingMessage, res: ServerResponse, path: string, q: URL
       break;
     }
     case "POST /__mock/gh/pr-fail":
-      // command=pr.refresh makes that pull request command's next run fail.
+      // command=pr.get makes that pull request command's next run fail.
       for (const name of q.getAll("command")) world.gh.prDetails.failNext.add(name);
       json(res, 200, { fail: [...world.gh.prDetails.failNext] });
       break;

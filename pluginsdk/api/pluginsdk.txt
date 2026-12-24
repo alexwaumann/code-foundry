@@ -273,7 +273,7 @@ type DataParams struct
 DataParams.Args json.RawMessage `json:"args,omitempty"`
 	Args are its arguments as a JSON object.
 DataParams.Resource string `json:"resource"`
-	Resource is the resource's name: "pr.detail" for pageapi.PRDetail.
+	Resource is the resource's name: "pr.get" for pageapi.PRGet.
 DataParams.Select []string `json:"select,omitempty"`
 	Select are the paths of fields of the result, as Read takes them.
 type Environment struct
@@ -865,7 +865,7 @@ func NewError(code int, format string, a ...any) *Error
 func OpenAction(label, url string) NotificationAction
 	OpenAction is an ActionOpen button opening url.
 func Read[A, R any](ctx context.Context, h *Host, resource pageapi.Readable[A, R], args A, paths ...string) (R, error)
-	Read reads one of the app's resources, such as pageapi.PRDetail: what pages read, with the same arguments and the same result.
+	Read reads one of the app's resources, such as pageapi.PRReviewers: what pages read, with the same arguments and the same result.
 func SendAction(label, threadID, text string) NotificationAction
 	SendAction is an ActionSend button sending text to a thread.
 func Serve(p Plugin) error

@@ -108,7 +108,7 @@ export function surfaceAction(thread: string, item: ThreadSurfaceItem, pane = ""
     case "diff":
       return { run: "view.open.diff", args: { thread, ...(item.root ? { path: item.root } : {}), ...at } };
     case "pullrequest":
-      return { run: "view.open.pr", args: { number: String(item.number), thread, ...at } };
+      return { run: "pr.open", args: { number: String(item.number), thread, ...at } };
     case "terminal":
     case "tab":
       return { focus: item.tabId };
@@ -161,7 +161,7 @@ export function plusAction(item: PlusItem, pane: string): LinkedAction {
     case "terminal":
       return { terminal: "new", thread: "", pane };
     case "prs":
-      return { run: "view.pullrequests", args: { pane } };
+      return { run: "pr.dashboard.open", args: { pane } };
     case "projects":
       return { run: "view.projects", args: { pane } };
   }

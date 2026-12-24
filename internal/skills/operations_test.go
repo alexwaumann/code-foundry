@@ -74,26 +74,26 @@ func TestOperationsChecker(t *testing.T) {
 		name, text string
 		want       []string
 	}{
-		{"fine", `cfView.read("pr.detail", { repo, number }, { select: ["pullRequest.title"] })`, nil},
-		{"spread and a variable", `cfView.invoke("pr.merge", { ...pr, headSha, method }, { yes: true }); view.read("thread.list", args)`, nil},
-		{"useResource", `useResource("pr.get", { repo, number }, { select: ["title", "checks.state"] })`, nil},
+		{"fine", `cfView.read("pr.get", { repo, number }, { select: ["pullRequest.title"] })`, nil},
+		{"spread and a variable", `cfView.invoke("pr.merge", { ...pr, head, method }, { yes: true }); view.read("thread.list", args)`, nil},
+		{"useResource", `useResource("pr.get", { repo, number }, { select: ["pullRequest.title", "pullRequest.checks.state"] })`, nil},
 		{"a bare list", `useResource("pr.get", { repo, number }, ["title"])`, []string{`pr.get: give the fields in the options, as { select: [...] }`}},
-		{"wrapped", "cf.watch(\"pr.checks\", {repo, number}, set, {select: [\"checks.items.name\",\n  \"checks.items.status\"]})", nil},
+		{"wrapped", "cf.watch(\"pr.get\", {repo, number}, set, {select: [\"commit.checks.items.name\",\n  \"commit.checks.items.status\"]})", nil},
 		{"no operation", `cf.read("pr.summary", { repo, number })`, []string{`no operation "pr.summary"`}},
 		{"an action read", `cfView.read("pr.merge", {})`, []string{`pr.merge is an action, not a read`}},
 		{"a read that is not watched", `cf.watch("git.compare", {})`, []string{`git.compare cannot be watched`}},
 		{"a read invoked", `cf.invoke("pr.get", {})`, []string{`pr.get is a read: read or watch it`}},
 		{"old argument", `cfView.read("git.refs", { projectId: id })`, []string{`git.refs takes no argument "projectId"`}},
-		{"old field", `useResource("pr.get", pr, { select: ["title", "isDraft"] })`, []string{`pr.get has no field "isDraft"`}},
+		{"old field", `useResource("pr.get", pr, { select: ["pullRequest.title", "isDraft"] })`, []string{`pr.get has no field "isDraft"`}},
 		{"a signal alone", `cfView.read("file.read", { path }, signal)`, []string{`file.read: give the signal in the options, as { signal }`}},
 		{"a signal in the options", `cfView.read("file.read", { path }, { signal: controller.signal })`, nil},
-		{"a terminal", "code-foundry data read pr.detail --args '{\"repo\":\"o/r\",\"number\":4}' --select pullRequest.title", nil},
+		{"a terminal", "code-foundry data read pr.get --args '{\"repo\":\"o/r\",\"number\":4}' --select pullRequest.title", nil},
 		{"a terminal's old field", "code-foundry data watch git.worktrees --args '{\"projectId\":\"p\"}' --select worktrees.branchName", []string{`git.worktrees takes no argument "projectId"`, `git.worktrees has no field "worktrees.branchName"`}},
 		{"a table", "| \"pr.get\" | `{ repo, number }` | One. |\n| `git.worktrees` | `{ project }`. Its checkouts. |", nil},
 		{"a table of two", "| \"action.runs\", \"action.run.get\" | `{ project? }`, `{ id }` | The runs. |", nil},
 		{"a gone operation in a table", "| \"pr.summary\" | `{ repo, number }` | One. |", []string{`no operation "pr.summary"`}},
 		{"an old argument in a table", "| `git.worktrees` | `{ projectId }`. Its checkouts. |", []string{`git.worktrees takes no argument "projectId"`}},
-		{"a watch column", "| \"pr.checks\" | `{ repo, number }` | yes | `checks` with `items`. |", nil},
+		{"a watch column", "| \"pr.get\" | `{ repo, number }` | yes | `commit` with `checks`. |", nil},
 		{"a wrong watch column", "| \"git.compare\" | `{ project }` | yes | `items`, `isDraft`. |", []string{`git.compare: watch says yes`, `git.compare has no field "isDraft"`}},
 	} {
 		got, _ := checkOperations(ops, tt.text)

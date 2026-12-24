@@ -141,3 +141,28 @@ func (c *CheckGate) Release() {
 	c.mu.Unlock()
 	c.released.Do(func() { close(release) })
 }
+
+// AskedGitHub is NewFakeGitHub that tells what was asked of GitHub: asked gives the
+// operations since its last call.
+func AskedGitHub() (config func(*Options), asked func() []string) {
+	fake := NewFakeGitHub()
+	var mu sync.Mutex
+	var r *fakeRunner
+	from := 0
+	return func(o *Options) {
+			fake(o)
+			mu.Lock()
+			r = o.Runner.(byHand).fakeRunner
+			mu.Unlock()
+		}, func() []string {
+			mu.Lock()
+			defer mu.Unlock()
+			calls, _ := r.snapshot()
+			var out []string
+			for _, c := range calls[min(from, len(calls)):] {
+				out = append(out, c.op)
+			}
+			from = len(calls)
+			return out
+		}
+}

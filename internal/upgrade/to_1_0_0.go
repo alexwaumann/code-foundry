@@ -28,6 +28,11 @@ var to100 = []Step{
 		Does: "Keys you changed for the window's commands (pane, tab, help) follow them to their new names",
 		Run:  renameKeys(keysWindow),
 	},
+	{
+		To: "1.0.0", Name: "keys-github",
+		Does: "Keys you changed for the pull request commands follow them to their new names",
+		Run:  renameKeys(keysGitHub),
+	},
 }
 
 // keysWindow are the commands of the area "Window" (space, pane, tab, layout, help, url) that
@@ -52,6 +57,16 @@ var keysWindow = map[string]string{
 	"tab.previous":     "tab.focus previous",
 	"thread.close":     "tab.close --thread active",
 	"view.help":        "help.open",
+}
+
+// keysGitHub are the commands of the area "GitHub" (pr) that 1.0.0 renamed and a key could run,
+// as keysWindow is for the window's. pr.open kept its name, and its key now opens the tab of a
+// pull request that a number names: a key ran it for the branch's on GitHub, which its row does.
+// Those that need a pull request named by its number (pr.ask, pr.checks, view.open.pr and the
+// like) are left out: no key could run them, as a key gives no number.
+var keysGitHub = map[string]string{
+	"pr.open":           "pr.open --browser",
+	"view.pullrequests": "pr.dashboard.open",
 }
 
 // defaultModel takes the default model of new threads out of a settings file that still has an

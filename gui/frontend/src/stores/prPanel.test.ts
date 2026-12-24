@@ -45,7 +45,7 @@ afterEach(() => {
 });
 
 describe("refreshPullRequest", () => {
-  it("runs pr.refresh quietly, then reads the fresh copy the daemon fetched", async () => {
+  it("runs pr.get --fresh quietly, then reads the fresh copy the daemon fetched", async () => {
     const ref = { slug: SLUG, number: 1 };
     const key = pullRequestKey(SLUG, 1);
     getPullRequestDetail.mockResolvedValue(view("cached"));
@@ -53,12 +53,12 @@ describe("refreshPullRequest", () => {
     await vi.waitFor(() => {
       expect(entry(key)?.data?.body).toBe("cached");
     });
-    // pr.refresh prints nothing worth reading: the daemon's copy is fresh, and the watch reads it again.
+    // pr.get --fresh prints nothing worth reading: the daemon's copy is fresh, and the watch reads it again.
     getPullRequestDetail.mockResolvedValue(view("fresh"));
     invokeCommand.mockResolvedValueOnce({ message: "Refreshed #1: t", resultJson: "" });
 
     await expect(refreshPullRequest(ref)).resolves.toBe(true);
-    expect(invokeCommand).toHaveBeenCalledWith("pr.refresh", expect.anything(), { repo: SLUG, number: "1" });
+    expect(invokeCommand).toHaveBeenCalledWith("pr.get", expect.anything(), { repo: SLUG, number: "1", fresh: "true" });
     await vi.waitFor(() => {
       expect(entry(key)).toMatchObject({ data: { body: "fresh" }, error: null, loading: false });
     });
@@ -68,7 +68,7 @@ describe("refreshPullRequest", () => {
     release();
   });
 
-  it("a failed pr.refresh is toasted and shown over the copy, which keeps its lastError", async () => {
+  it("a failed pr.get --fresh is toasted and shown over the copy, which keeps its lastError", async () => {
     const ref = { slug: SLUG, number: 2 };
     const key = pullRequestKey(SLUG, 2);
     getPullRequestDetail.mockResolvedValue(view("v1", "earlier failure"));
@@ -79,7 +79,7 @@ describe("refreshPullRequest", () => {
     invokeCommand.mockRejectedValueOnce(new ConnectError("refresh #2 failed, the cached copy is unchanged: boom", Code.Unavailable));
 
     await expect(refreshPullRequest(ref)).resolves.toBe(false);
-    expect(notify).toHaveBeenCalledWith({ level: "error", title: "pr.refresh failed", description: expect.stringContaining("boom") as unknown });
+    expect(notify).toHaveBeenCalledWith({ level: "error", title: "pr.get failed", description: expect.stringContaining("boom") as unknown });
     expect(entry(key)).toMatchObject({ data: { body: "v1", lastError: "earlier failure" }, error: expect.stringContaining("boom") as unknown, loading: false });
     expect(getPullRequestDetail).toHaveBeenCalledTimes(1);
     expect(usePrPanelStore.getState().refreshing).toEqual({});
@@ -169,7 +169,7 @@ describe("setReviewRequest", () => {
     expect(busy()).toBe(true); // the row's spinner while the request runs
     fail(new ConnectError("Review cannot be requested from pull request author.", Code.FailedPrecondition));
     await expect(p).resolves.toBe(false);
-    expect(notify).toHaveBeenCalledWith({ level: "error", title: "pr.review.request failed", description: expect.stringContaining("cannot be requested") as unknown });
+    expect(notify).toHaveBeenCalledWith({ level: "error", title: "pr.request-review failed", description: expect.stringContaining("cannot be requested") as unknown });
     expect(listReviewerCandidates).toHaveBeenCalledTimes(2);
     expect(busy()).toBe(false);
     expect(usePrPanelStore.getState().confirmed[requestingKey(ref, "lee")]).toBeUndefined(); // nothing to confirm
@@ -199,7 +199,7 @@ describe("submitReview", () => {
     });
     await expect(submitReview(ref, "approve", "again", "c0ffee")).resolves.toBe(false);
     expect(invokeCommand).toHaveBeenCalledTimes(1);
-    expect(invokeCommand).toHaveBeenCalledWith("pr.review", expect.anything(), { repo: SLUG, number: "5", verdict: "approve", body: "LGTM", "head-sha": "c0ffee" });
+    expect(invokeCommand).toHaveBeenCalledWith("pr.review", expect.anything(), { repo: SLUG, number: "5", verdict: "approve", body: "LGTM", head: "c0ffee" });
     expect(busy()).toBe("approve");
     reread.resolve(view("after"));
     await expect(first).resolves.toBe(true);
@@ -237,7 +237,7 @@ describe("submitReview", () => {
   });
 
   it("reviewArgs trims the body and leaves an empty one out, as a head nobody knows", () => {
-    expect(reviewArgs({ slug: "o/r", number: 7 }, "request-changes", "  Fix it\n", "c0ffee")).toEqual({ repo: "o/r", number: "7", verdict: "request-changes", body: "Fix it", "head-sha": "c0ffee" });
+    expect(reviewArgs({ slug: "o/r", number: 7 }, "request-changes", "  Fix it\n", "c0ffee")).toEqual({ repo: "o/r", number: "7", verdict: "request-changes", body: "Fix it", head: "c0ffee" });
     expect(reviewArgs({ slug: "o/r", number: 7 }, "approve", " \n", "")).toEqual({ repo: "o/r", number: "7", verdict: "approve" });
   });
 });
@@ -248,7 +248,7 @@ describe("setAutoMerge", () => {
     getPullRequestDetail.mockResolvedValue(view("d"));
     invokeCommand.mockRejectedValueOnce(new ConnectError("failed precondition: the head moved", Code.FailedPrecondition));
     await expect(setAutoMerge(ref, "rebase", "abc")).resolves.toBe(false);
-    expect(invokeCommand).toHaveBeenCalledWith("pr.auto-merge", expect.anything(), { repo: "Acme/Repo", number: "5", method: "rebase", "head-sha": "abc" });
+    expect(invokeCommand).toHaveBeenCalledWith("pr.auto-merge", expect.anything(), { repo: "Acme/Repo", number: "5", method: "rebase", head: "abc" });
 
     invokeCommand.mockResolvedValueOnce({ message: "Auto-merge on for #5", resultJson: "{}" });
     await expect(setAutoMerge(ref, "rebase", "abc")).resolves.toBe(true);

@@ -32,8 +32,8 @@ export function PullRequest({ target, threadId, given }: { target: PullRequestTa
   const { act, problem, setProblem } = useAct();
   const [query, setQuery] = useDraft("filter", "");
   const [menu, setMenu] = useState(false);
-  // The diff is the commit's, since "pr.diff" is of the head that "pr.detail" has read. "pr.get" can have a newer one already.
-  const { data: detail, error: unread } = useResource("pr.detail", target, { select: fields });
+  // The diff is the commit's, since "pr.diff" is of the head that "pr.get" has read in `commit`. Its `pullRequest` can have a newer one already.
+  const { data: detail, error: unread } = useResource("pr.get", target, { select: fields });
   const pr = detail?.pullRequest, commit = detail?.commit;
   const { data, error: failed, code, reload } = usePullRequestDiff(commit ? { ...target, headSha: commit.sha, baseSha: commit.baseSha } : null);
   const error = failed ?? (commit ? undefined : unread ?? detail?.error);
@@ -49,7 +49,7 @@ export function PullRequest({ target, threadId, given }: { target: PullRequestTa
   useEffect(() => { if (path) view.setTitle?.(`Diff #${target.number} · ${path.slice(path.lastIndexOf("/") + 1)}`, instance); }, [path, target.number, instance]);
 
   const onGitHub = () => void act(view.invoke("url.open", { url: `${pr?.url ?? `https://github.com/${target.repo}/pull/${target.number}`}/files` }));
-  const refresh = () => void act(view.invoke("pr.refresh", target)).then(reload);
+  const refresh = () => void act(view.read("pr.get", { ...target, fresh: true }, { select: ["fetchedAt"] })).then(reload);
   const refs = pr?.base.branch && pr.head.branch ? `${pr.base.branch} ← ${pr.head.branch}` : "";
   const list = files && <FileList files={files} current={file?.path} onPick={pick} beside query={query} onQuery={setQuery} />;
 

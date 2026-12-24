@@ -162,7 +162,7 @@ func (f pluginFacts) PullRequestChecks(ctx context.Context, slug string, number 
 	return l, nil
 }
 
-// threadPullRequest is pr.checks' thread → pull request: the first of the thread's.
+// threadPullRequest is pr.get's thread → pull request: the first of the thread's.
 func (f pluginFacts) threadPullRequest(_ context.Context, id string) (string, int, bool) {
 	t, ok := f.Thread(id)
 	if !ok || len(t.PullRequests) == 0 {

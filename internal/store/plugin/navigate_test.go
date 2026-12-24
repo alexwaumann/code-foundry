@@ -72,7 +72,7 @@ func wayEnv(t *testing.T, found *int) (*env, *layouttest.Fake) {
 				return &layout.Tab{Kind: "diff", Title: "Diff", Params: map[string]string{"project": "p-1", "worktree": "/w", "head": to, "oldPath": ""}}
 			}}),
 			plugin.ToThread(toThread, way[plugin.ThreadWork]{found, func(to string) plugin.ThreadWork {
-				return plugin.ThreadWork{Repo: to, Number: 1, Operation: "ask"}
+				return plugin.ThreadWork{Repo: to, Number: 1, Operation: "task", Task: "ask"}
 			}}),
 		}
 	}), store
@@ -164,7 +164,7 @@ func TestNavigationInTheWindow(t *testing.T) {
 	const near = `{"to":"near"}`
 	r = call(click, false, toThread.Name, near, nil)
 	q = r.Confirmation
-	if !r.Asked || q == nil || q.Thread == nil || *q.Thread != (plugin.ThreadWork{Repo: "near", Number: 1, Operation: "ask"}) || q.Caller != "demo" || q.Message != "" {
+	if !r.Asked || q == nil || q.Thread == nil || *q.Thread != (plugin.ThreadWork{Repo: "near", Number: 1, Operation: "task", Task: "ask"}) || q.Caller != "demo" || q.Message != "" {
 		t.Fatalf("%+v %+v", r, q)
 	}
 	if r = answer(toThread.Name, near, q.ID, true, nil); r.Asked || r.JSON != nil || r.Message != "" {

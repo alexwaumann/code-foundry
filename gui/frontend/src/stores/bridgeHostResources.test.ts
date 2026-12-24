@@ -44,12 +44,12 @@ beforeEach(() => {
 it("reads for the page by its path alone, with the fields it selects", async () => {
   daemon.read.mockResolvedValue(data({ number: 7 }));
   const { start, posts } = host();
-  start(false).receive(call("read", "r1", "pr.detail", { repo: "o/r", number: 7 }, ["number"]));
+  start(false).receive(call("read", "r1", "pr.get", { repo: "o/r", number: 7 }, ["pullRequest.number"]));
   await vi.waitFor(() => {
     expect(posts).toEqual([{ type: "cf:resource", values: [{ id: "r1", result: data({ number: 7 }) }] }]);
   });
   expect(daemon.read).toHaveBeenCalledExactlyOnceWith(
-    { path: PAGE, artifactId: "", documentId: "", resource: "pr.detail", argsJson: '{"repo":"o/r","number":7}', select: ["number"] }, expect.any(AbortSignal));
+    { path: PAGE, artifactId: "", documentId: "", resource: "pr.get", argsJson: '{"repo":"o/r","number":7}', select: ["pullRequest.number"] }, expect.any(AbortSignal));
 });
 
 it("ends a read that the page gave up on, and answers nothing for it", async () => {
@@ -60,7 +60,7 @@ it("ends a read that the page gave up on, and answers nothing for it", async () 
   }));
   const { start, posts } = host();
   const h = start(false);
-  h.receive(call("read", "r1", "pr.viewer"));
+  h.receive(call("read", "r1", "pr.list"));
   h.receive({ cf: 1, type: "cf:cancel", id: "r1" });
   expect(signal?.aborted).toBe(true);
   await new Promise((r) => setTimeout(r, 0));
@@ -71,12 +71,12 @@ it("gives a watch each value until the page stops it, goes or is closed", async 
   const { streams } = watchDaemon;
   const { start, posts } = host();
   const h = start(false);
-  h.receive(call("watch", "w1", "pr.viewer", {}, ["login"]));
-  h.receive(call("watch", "w2", "pr.dashboard"));
+  h.receive(call("watch", "w1", "pr.list", {}, ["account.login"]));
+  h.receive(call("watch", "w2", "pr.list"));
   await vi.waitFor(() => { expect(watchDaemon.started()).toHaveLength(2); });
   expect(streams.map((s) => s.page)).toEqual([{ path: PAGE, artifactId: "", documentId: "" }]);
   const [w1, w2] = watchDaemon.started();
-  expect(w1).toMatchObject({ resource: "pr.viewer", select: ["login"] });
+  expect(w1).toMatchObject({ resource: "pr.list", select: ["account.login"] });
   const say = (...values: [id: number | undefined, value: object][]) => { streams[0]?.say(values.map(([id, value]) => ({ id: id ?? 0, refused: false, result: { ok: true, data: value } }))); };
   say([w1?.id, { login: "a" }], [w2?.id, {}]);
   say([w1?.id, { login: "b" }]);
@@ -93,7 +93,7 @@ it("gives a watch each value until the page stops it, goes or is closed", async 
   // Another document in the frame has none of the last one's.
   h.receive({ cf: 1, type: "cf:bye" });
   expect(streams[0]?.signal.aborted).toBe(true);
-  h.receive(call("watch", "w1", "pr.dashboard"));
+  h.receive(call("watch", "w1", "pr.list"));
   await vi.waitFor(() => { expect(streams[1]?.watches.size).toBe(1); });
   h.dispose();
   expect(streams[1]?.signal.aborted).toBe(true);
@@ -119,8 +119,8 @@ it("reads a value that lasts while its page is open under the view it holds", as
 it("refuses a page that is not trusted without asking the daemon or reporting it", () => {
   const { start, posts, errors } = host(false);
   const h = start(false);
-  h.receive(call("read", "r1", "pr.viewer"));
-  h.receive(call("watch", "w1", "pr.viewer"));
+  h.receive(call("read", "r1", "pr.list"));
+  h.receive(call("watch", "w1", "pr.list"));
   expect(posts).toEqual(["r1", "w1"].map((id) => ({ type: "cf:resource", values: [{ id, result: NOT_TRUSTED }] })));
   expect(daemon.read).not.toHaveBeenCalled();
   expect(watchDaemon.streams).toEqual([]);
@@ -131,8 +131,8 @@ it("asks for the grant when the daemon refuses the page, and tells the page", as
   daemon.read.mockRejectedValue(new ConnectError("refused", Code.PermissionDenied));
   const { start, posts, errors, stale } = host();
   const h = start(false);
-  h.receive(call("read", "r1", "pr.viewer"));
-  h.receive(call("watch", "w1", "pr.viewer"));
+  h.receive(call("read", "r1", "pr.list"));
+  h.receive(call("watch", "w1", "pr.list"));
   watchDaemon.streams[0]?.end(new ConnectError("refused", Code.PermissionDenied));
   await vi.waitFor(() => { expect(posts).toHaveLength(2); });
   for (const post of posts) expect(post.values).toMatchObject([{ result: { ok: false, code: "untrusted" } }]);
@@ -146,7 +146,7 @@ it("reports a page's own mistakes, not what is only away", async () => {
   const h = start(false);
   h.receive(call("read", "r1", "no.such"));
   daemon.read.mockRejectedValue(new ConnectError("offline", Code.Unavailable));
-  h.receive(call("read", "r2", "pr.viewer"));
+  h.receive(call("read", "r2", "pr.list"));
   await vi.waitFor(() => { expect(posts).toHaveLength(2); });
   expect(errors).toEqual([expect.objectContaining({ call: 'cf.read("no.such")', code: "invalid" })]);
 });
@@ -155,9 +155,9 @@ it("a check waits for a read and for a watch's first value", async () => {
   daemon.read.mockResolvedValue(data({}));
   const { start, posts, busy } = host();
   const h = start(true);
-  h.receive(call("read", "r1", "pr.viewer"));
-  h.receive(call("watch", "w1", "pr.viewer"));
-  h.receive(call("watch", "w2", "pr.dashboard"));
+  h.receive(call("read", "r1", "pr.list"));
+  h.receive(call("watch", "w1", "pr.list"));
+  h.receive(call("watch", "w2", "pr.list"));
   expect(busy.n).toBe(3);
   await vi.waitFor(() => { expect(watchDaemon.started()).toHaveLength(2); });
   for (const value of [1, 2]) watchDaemon.streams[0]?.say([{ id: watchDaemon.started()[0]?.id ?? 0, refused: false, result: { ok: true, data: { value } } }]);

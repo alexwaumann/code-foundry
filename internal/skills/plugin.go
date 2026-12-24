@@ -186,7 +186,7 @@ var pluginVerbOrder = []string{
 }
 
 // pluginHelpers are commands outside plugin.* a plugin author uses while debugging.
-var pluginHelpers = []string{"pr.checks"}
+var pluginHelpers = []string{"pr.get"}
 
 // isPluginVerb reports whether name is one of the host's plugin.* management verbs (not
 // an installed plugin's plugin.<name>.<command>, whose name can never be a verb's).

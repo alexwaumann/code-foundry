@@ -91,7 +91,7 @@ const removedCalls: readonly [RegExp, string, string][] = [
   [/\bcf\.(?:on|off)\s*\(/, "cf.on", "cf.watch(name, args, fn) follows a resource"],
   [/\bcfView\.on\s*\(/, "cfView.on", "cfView.watch(name, args, fn) follows a resource"],
   [/\buseEvent\b/, "useEvent", "useResource follows a resource"],
-  [/\bprefetchPullRequest\b/, "prefetchPullRequest", `prefetch("pr.detail", target), and call what it returns to end it`],
+  [/\bprefetchPullRequest\b/, "prefetchPullRequest", `prefetch("pr.get", target), and call what it returns to end it`],
   [/\bcfView\.permissions\b/, "cfView.permissions", "a trusted page may use everything, so ask for nothing; cfView.workInBackground() keeps it working behind another tab"],
   [/\bcfView\.open\s*\(/, "cfView.open", `cfView.invoke("thread.open", { id }) opens a thread, and cfView.invoke("terminal.new", { thread }) a terminal`],
   [/\bcredentials\??\.connect\s*\(/, "credentials.connect", `credentials.configure(key, { origin }) sets up both`],

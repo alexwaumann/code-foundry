@@ -92,10 +92,10 @@ describe("closePullRequest / reopenPullRequest", () => {
     release();
   });
 
-  it("runs pr.reopen, quietly when the control shows the change", async () => {
+  it("runs pr.close --closed=false, quietly when the control shows the change", async () => {
     invokeCommand.mockResolvedValueOnce({ message: "Reopened #6", resultJson: "{}" });
     await expect(reopenPullRequest({ slug: SLUG, number: 6 }, { inView: true })).resolves.toBe(true);
-    expect(invokeCommand).toHaveBeenCalledWith("pr.reopen", expect.anything(), { repo: SLUG, number: "6" });
+    expect(invokeCommand).toHaveBeenCalledWith("pr.close", expect.anything(), { repo: SLUG, number: "6", closed: "false" });
     expect(notify).not.toHaveBeenCalled();
     expect(usePrCloseStore.getState().closing).toEqual({});
   });
@@ -113,7 +113,7 @@ describe("closePullRequest / reopenPullRequest", () => {
     invokeCommand.mockRejectedValueOnce(new ConnectError("failed precondition: pull request #7 is merged; a merged pull request cannot be reopened", Code.FailedPrecondition));
 
     await expect(reopenPullRequest(ref)).resolves.toBe(false);
-    expect(notify).toHaveBeenCalledWith({ level: "error", title: "pr.reopen failed", description: expect.stringContaining("cannot be reopened") as unknown });
+    expect(notify).toHaveBeenCalledWith({ level: "error", title: "pr.close failed", description: expect.stringContaining("cannot be reopened") as unknown });
     expect(getPullRequestDetail).toHaveBeenCalledTimes(2);
     expect(entry(key)?.loading).toBe(true);
     expect(usePrCloseStore.getState().closing).toEqual({});

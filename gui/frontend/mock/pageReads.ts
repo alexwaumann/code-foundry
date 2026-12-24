@@ -11,11 +11,7 @@ import remarkGfm from "remark-gfm";
 import remarkParse from "remark-parse";
 import remarkRehype from "remark-rehype";
 import { unified } from "unified";
-import { CallOrigin, UiContextSchema } from "../src/gen/codefoundry/v1/command_pb";
-import {
-  GetBranchPullRequestsResponseSchema, GetDashboardResponseSchema,
-  GetRepoActivityResponseSchema, GetViewerResponseSchema, ListReviewerCandidatesResponseSchema, PullRequestDetailSchema, PullRequestSchema,
-} from "../src/gen/codefoundry/v1/gh_pb";
+import { GetRepoActivityResponseSchema, ListReviewerCandidatesResponseSchema, PullRequestDetailSchema } from "../src/gen/codefoundry/v1/gh_pb";
 import { GitHubRepositorySchema, ProjectSchema, PublishOwnerKind, RepositoryVisibility, SearchGitHubResponseSchema } from "../src/gen/codefoundry/v1/project_pb";
 import type { HastNode } from "../src/lib/inlineHtml";
 import type { CheckoutTarget, ReadTypes } from "../src/pagelib/operations";
@@ -38,7 +34,8 @@ import {
   terminalGet, terminalList, terminalText,
 } from "./pageServices";
 import { fixturePng } from "./png";
-import { branchOf, dashboardOf, detailOf, pullRequestOf, repoActivityOf, repositoryOf, reviewerCandidatesOf, viewerOf } from "./prRecords";
+import { prGetRead, prListRead } from "./prGet";
+import { repoActivityOf, repositoryOf, reviewerCandidatesOf } from "./prRecords";
 import { workspaceRecord } from "./publicRecords";
 import { publicJson, publicWord } from "./publicValue";
 import { threadReads } from "./threadReads";
@@ -53,6 +50,10 @@ export interface PageRead {
   /** A thread that the caller means, without having to name a pull request of it. */
   thread?: string;
   signal: AbortSignal;
+  /** What the call selects, which decides what some reads cost (plugin.Parted). */
+  select?: readonly string[];
+  /** A watch's read: it gets what the polls bring, and fresh asks nothing (plugin.Followed). */
+  followed?: boolean;
 }
 export type Answer = (read: PageRead) => unknown;
 
@@ -105,14 +106,6 @@ function pullRequestAt(world: World, at: { repo: string; number: number; headSha
   return pr;
 }
 
-/** The result of the command that reads the same. */
-async function command({ world, path, signal }: PageRead, name: string, args: Record<string, unknown>) {
-  const given = Object.fromEntries(Object.entries(args).map(([key, value]) => [key, String(value)]));
-  const out = await world.invoke(name, create(UiContextSchema, { origin: CallOrigin.PAGE, pagePath: path }), given, false, true, signal);
-  if (typeof out === "string") throw new Error(`${name} asked a page that reads`);
-  return JSON.parse(out.resultJson) as unknown;
-}
-
 /** A project as a page has it: its GitHub repository is repo (pageop.ProjectSummary). */
 function projectSummary({ githubSlug, ...p }: Record<string, unknown>) {
   return { ...p, repo: githubSlug };
@@ -139,24 +132,8 @@ const reads: Record<string, Answer> = {
   "git.commit": ({ world, args }) => gitCommit(world, args as unknown as ReadTypes["git.commit"][0]),
   "git.refs": ({ world, args }) => gitRefs(world, args as unknown as ReadTypes["git.refs"][0]),
 
-  "pr.viewer": ({ world: { gh } }) => viewerOf(message(GetViewerResponseSchema, {
-    viewer: gh.dashboard.viewer, authenticated: gh.authenticated, fetchedAt: gh.dashboard.fetchedAt,
-  })),
-  "pr.dashboard": ({ world }) => dashboardOf(message(GetDashboardResponseSchema, world.gh.getDashboard())),
-  "pr.branch": ({ world, args }) => {
-    const repo = repository(args), branch = text(args.branch).trim();
-    if (!branch || branch.length > 255 || /\p{Cc}/u.test(branch)) throw pageReadRefused("expected a branch name");
-    return branchOf(message(GetBranchPullRequestsResponseSchema, prDetailCall(() => world.gh.getBranchPullRequests(repo, branch))));
-  },
-  "pr.get": ({ world, args }) => {
-    const { repo, number } = target(args);
-    return pullRequestOf(message(PullRequestSchema, prDetailCall(() => world.gh.getPullRequestSummary(repo, number))));
-  },
-  "pr.detail": ({ world, args }) => {
-    const { repo, number } = target(args);
-    const stored = message(PullRequestDetailSchema, prDetailCall(() => world.gh.prDetails.get(repo, number, false)));
-    return detailOf(stored, message(PullRequestSchema, prDetailCall(() => world.gh.getPullRequestSummary(repo, number))));
-  },
+  "pr.list": prListRead,
+  "pr.get": prGetRead,
   "pr.reviewers": ({ world, args }) => {
     const query = text(args.query);
     if (Buffer.byteLength(query) > 256) throw pageReadRefused("reviewer search is limited to 256 bytes");
@@ -223,16 +200,6 @@ const reads: Record<string, Answer> = {
     // GitHub is not there to ask, so every image is the same small picture.
     return { mime: "image/png", contents: Buffer.from(fixturePng(24, 24)).toString("base64") };
   },
-  "pr.checks": (read) => {
-    if (read.args.repo === undefined && read.args.number === undefined) {
-      // A trusted file has no thread whose pull request it could mean.
-      if (!read.thread) throw pageReadRefused("name a pull request with repo and number");
-      return command(read, "pr.checks", { thread: read.thread });
-    }
-    const { repo, number } = target(read.args);
-    return command(read, "pr.checks", { repo, number });
-  },
-
   "repo.activity": ({ world, args }) => repoActivityOf(message(GetRepoActivityResponseSchema, world.gh.getRepoActivity(repository(args)))),
   "repo.get": ({ args }) => {
     const [owner = "", name = ""] = repository(args).split("/");

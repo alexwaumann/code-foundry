@@ -11,7 +11,7 @@ const commands = [
   cmd("app.relaunch", "Relaunch App", "App"),
   cmd("app.echo_path", "Echo Path", "App"),
   cmd("plugin.secret.delete", "Delete Plugin Secret", "Plugin"),
-  cmd("pr.refresh", "Refresh Pull Request", "Pull Request"),
+  cmd("pr.get", "Refresh Pull Request", "Pull Request"),
   cmd("pr.fix", "Fix Pull Request Findings", "Pull Request"),
   cmd("settings.file", "Settings File Path", "Settings"),
   cmd("help.open", "Keyboard Shortcuts and Help", "View", ["cmd+/"]),

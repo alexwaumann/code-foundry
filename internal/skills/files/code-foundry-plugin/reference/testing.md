@@ -24,7 +24,7 @@ h := plugintest.Start(t, plugin(), plugintest.Options{
 	},
 	Secrets:      map[string]string{"token": "t0k"},  // stored before Init runs
 	DataDir:      dir,                                // default t.TempDir(); h.DataDir() returns it
-	Data:         []plugintest.Data{plugintest.DataOf(pageapi.PRBranch, args, value)}, // what pluginsdk.Read and Watch get
+	Data:         []plugintest.Data{plugintest.DataOf(pageapi.PRList, args, value)}, // what pluginsdk.Read and Watch get
 	// live at start, as after a restart: sent with Rearm after initialized, then wake/armed
 	WakeSubscriptions: []pluginsdk.WakeSubscription{{ID: "sub-1", Source: "tick"}},
 })
@@ -42,7 +42,7 @@ Drive it like the host:
 | `h.Visibility(instance, false)`, `h.CloseSurface(instance)`, `h.CloseSurfaceFor(instance, pluginsdk.CloseContextGone)` | visibility and close notifications (`CloseSurface` says `idle`) |
 | `h.Ping(ctx)`, `h.Shutdown(ctx)` | ping; shutdown and what `Serve` returned |
 | `h.SetSecret(key, value)`, `h.DeleteSecret(key)` | a secret as if the user had saved or deleted it: `secret/changed` |
-| `h.SetData(plugintest.DataOf(pageapi.PRBranch, args, value))`, `h.SetData(plugintest.DataError(pageapi.PRBranch, args, pageapi.Unavailable, "offline"))` | what a resource answers from now on, for the arguments that the plugin gives: its watches hear it if what they select changed, and after `Unavailable` or `Failed` still have the value from before (`Kept`). Anything else is `not-found`. Refuses a wrong path as the host does |
+| `h.SetData(plugintest.DataOf(pageapi.PRList, args, value))`, `h.SetData(plugintest.DataError(pageapi.PRList, args, pageapi.Unavailable, "offline"))` | what a resource answers from now on, for the arguments that the plugin gives: its watches hear it if what they select changed, and after `Unavailable` or `Failed` still have the value from before (`Kept`). Anything else is `not-found`. Refuses a wrong path as the host does |
 | `h.SubscribeWake("tick", args, uctx)`, `h.SubscribeWakeWith(pluginsdk.WakeSubscription{…})`, `h.UnsubscribeWake(id)` | `wake/subscribed` (`SubscribeWake` repeats; `SubscribeWakeWith` with `Repeat: false` is a one-shot the fake removes after its first fire, sending `wake/unsubscribed`; an existing id is a restart's re-arm) and `wake/unsubscribed` |
 | `h.PressAction(ctx, key, 0)`, `h.DismissNotification(key)` | the user on a notification: a command action runs the plugin's command with its args and no context (send, start and open are recorded: `h.PressedActions()`), then resolves it if the action does; dismissing keeps a re-post of the same content dismissed |
 
@@ -332,8 +332,8 @@ home directory; so must an unpacked release tarball you try):
   yet" while the pull request and its checks are fetched; retry after a few seconds, unless
   the reason says that they could not be read or listed (`manifest.md`). A
   daemon with no app window open (an isolated test daemon) polls GitHub only every 15
-  minutes, so after pushing a commit or rerunning CI, `code-foundry pr refresh
-  <owner>/<repo> <number>` fetches the pull request and its checks now.
+  minutes, so after pushing a commit or rerunning CI, `code-foundry pr get
+  <owner>/<repo> <number> --fresh` fetches the pull request and its checks now.
 - `code-foundry thread new --no-project --name test --created-by=` makes a thread to
   test against (no prompt: nothing is sent to Claude). Never send a prompt just to test.
 - `code-foundry plugin logs <name> --limit 50` after each step: refused pages and calls,

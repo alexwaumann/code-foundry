@@ -423,7 +423,7 @@ describe("readiness rows in detail", () => {
     });
     expect(rowOf(d, "review", "other")?.lines.map(lineText)).toEqual(["kim · still waiting on acme/core, ana, me"]);
     expect(rowOf(d, "review")?.lines.map(lineText)).toEqual(["kim · still waiting on acme/core, ana"]);
-    expect(rowOf(d, "review")?.task).toBe("review");
+    expect(rowOf(d, "review")?.task).toBe("changes");
   });
 
   it("approved: who and when; an approval before the last push says so", () => {
@@ -452,14 +452,14 @@ describe("readiness rows in detail", () => {
 
   it("your review is requested: who asked, the review-request task", () => {
     const d = detail({ pr: { author: "kim", review: "review_required", mergeState: "blocked" }, d: { reviewers: [reviewer(VIEWER, { requested: true })] } });
-    expect(rowOf(d, "review-request")).toMatchObject({ lines: [{ kind: "text", text: "kim asked for your review" }], task: "review-request", blocking: true });
+    expect(rowOf(d, "review-request")).toMatchObject({ lines: [{ kind: "text", text: "kim asked for your review" }], task: "review", blocking: true });
   });
 
   it("your review and the head moved since, no new request: a calm Changed since your review row with the review-request task", () => {
     const mine = (o: Partial<PullRequestReviewerView> = {}) => reviewer(VIEWER, { state: "approved", submittedAtMs: NOW - 2 * HOUR, stale: true, ...o });
     const d = (r: PullRequestReviewerView, author = "kim") => detail({ pr: { author }, d: { reviewers: [r] } });
     const row = rowOf(d(mine()), "review-stale");
-    expect(row).toMatchObject({ title: "Changed since your review", tone: "info", icon: "eye", task: "review-request", blocking: false, lines: [{ kind: "text", text: "You approved 2h ago" }] });
+    expect(row).toMatchObject({ title: "Changed since your review", tone: "info", icon: "eye", task: "review", blocking: false, lines: [{ kind: "text", text: "You approved 2h ago" }] });
     expect(readinessCards(readiness(d(mine()), VIEWER, true, NOW).rows, "open").issues.map((r) => r.id)).toEqual(["review-stale"]);
     // It never says "Waiting on your review": nothing was asked.
     expect(readiness(d(mine()), VIEWER, true, NOW).headline.title).toBe("Ready to merge");

@@ -34,8 +34,9 @@ type pageReadCase struct {
 	op, name string
 	// args are both pages' arguments; plugin, if it is not "", a plugin's own.
 	args, plugin string
-	inThread     bool // the plugin's page is a thread's tab
-	watch        bool // the first value of a watch is the same
+	inThread     bool     // the plugin's page is a thread's tab
+	fields       []string // the selection, which decides what pr.get reads
+	watch        bool     // the first value of a watch is the same
 	set          func(*operationPages)
 }
 
@@ -94,8 +95,7 @@ func readThread() thread.Thread {
 	}
 }
 
-// pageReads are the reads of pluginsdk/pageapi with results worth keeping. pr.branch has its
-// own tests beside these.
+// pageReads are the reads of pluginsdk/pageapi with results worth keeping.
 func pageReads() []pageReadCase {
 	target := `{"repo":"O/R","number":7}`
 	at := func(more string) string { return `{"repo":"O/R","number":7,"headSha":"` + readHead + `"` + more + `}` }
@@ -117,24 +117,37 @@ func pageReads() []pageReadCase {
 			Checks:      []gh.CheckRun{{ID: "lint", Name: "lint", Status: gh.StatusCompleted, Conclusion: gh.ConclusionSuccess}}, ChecksTruncated: true, FetchedAt: readAt,
 		})
 	}
+	dashboard := func(p *operationPages) {
+		p.gh.SetViewer(viewer)
+		pr := branchStates()["full"].PullRequests[0]
+		pr.State = gh.PullRequestOpen
+		p.gh.SetDashboard(gh.Dashboard{Authored: []gh.PullRequest{pr, readDetail().PullRequest}, ReviewRequested: []gh.PullRequest{readDetail().PullRequest}, FetchedAt: readAt, LastError: "partial",
+			AuthoredTotal: 112, ReviewRequestedTotal: 1, ReviewedTotal: 4, ReviewedElsewhere: 1, RecentlyMergedTotal: 3})
+		p.gh.SetProjects(gh.ProjectPullRequests{Open: gh.ProjectList{PullRequests: []gh.PullRequest{pr}, Total: 90, WebQuery: "is:pr is:open (repo:o/r OR repo:o/s)"}, FetchedAt: readAt})
+	}
+	branch := `{"repo":"o/r","branch":"Feature/One"}`
+	onBranch := func(state string) func(*operationPages) {
+		return func(p *operationPages) { p.gh.SetBranchPullRequests(*branchStates()[state]) }
+	}
+	// checksPart is what a page that shows the checks selects: pr.get reads only those then.
+	checksPart := []string{"pullRequest.number", "commit.sha", "commit.checks", "fetchedAt", "error"}
 	repositories := func(p *operationPages) {
 		p.gh.AddRepositories(gh.Repository{Owner: "O", Name: "R", Description: "One & <two>", Visibility: "PRIVATE", Archived: true, Fork: true, URL: "https://github.com/O/R"},
 			gh.Repository{Owner: "o", Name: "s", Visibility: "PUBLIC", URL: "https://github.com/o/s"})
 	}
 	return append(threadReads(), []pageReadCase{
-		{op: "pr.viewer", name: "signed-out", args: `{}`, watch: true, set: func(p *operationPages) {
+		{op: "pr.list", name: "signed-out", args: `{}`, watch: true, set: func(p *operationPages) {
 			p.gh.SetViewer(gh.ViewerState{LastError: "not signed in: run `gh auth login`"})
 		}},
-		{op: "pr.viewer", name: "signed-in", args: `{}`, watch: true, set: func(p *operationPages) { p.gh.SetViewer(viewer) }},
-		{op: "pr.dashboard", name: "unpolled", args: `{}`, watch: true},
-		{op: "pr.dashboard", name: "full", args: `{"projects":true}`, watch: true, set: func(p *operationPages) {
-			p.gh.SetViewer(viewer)
-			pr := branchStates()["full"].PullRequests[0]
-			p.gh.SetDashboard(gh.Dashboard{Authored: []gh.PullRequest{pr}, ReviewRequested: []gh.PullRequest{readDetail().PullRequest}, FetchedAt: readAt, LastError: "partial",
-				AuthoredTotal: 112, ReviewRequestedTotal: 1, ReviewedTotal: 4, ReviewedElsewhere: 1, RecentlyMergedTotal: 3})
-			p.gh.SetProjects(gh.ProjectPullRequests{Open: gh.ProjectList{PullRequests: []gh.PullRequest{pr}, Total: 90, WebQuery: "is:pr is:open (repo:o/r OR repo:o/s)"}, FetchedAt: readAt})
-		}},
-		{op: "pr.get", name: "full", args: target, watch: true, set: func(p *operationPages) {
+		{op: "pr.list", name: "unpolled", args: `{}`, watch: true},
+		{op: "pr.list", name: "full", args: `{}`, watch: true, set: dashboard},
+		{op: "pr.list", name: "authored", args: `{"relation":"authored","limit":1}`, watch: true, set: dashboard},
+		{op: "pr.list", name: "project", args: `{"relation":"project","state":"open"}`, watch: true, set: dashboard},
+		{op: "pr.list", name: "branch-unpolled", args: branch, watch: true},
+		{op: "pr.list", name: "branch-none", args: branch, watch: true, set: onBranch("none")},
+		{op: "pr.list", name: "branch-offline", args: branch, watch: true, set: onBranch("offline")},
+		{op: "pr.list", name: "branch-full", args: branch, watch: true, set: onBranch("full")},
+		{op: "pr.get", name: "row", args: target, fields: []string{"pullRequest"}, watch: true, set: func(p *operationPages) {
 			p.gh.SetDashboard(gh.Dashboard{ReviewRequested: []gh.PullRequest{readDetail().PullRequest}, ReviewRequestedTotal: 1, FetchedAt: readAt})
 		}},
 		{op: "repo.activity", name: "untracked", args: `{"repo":"O/R"}`, watch: true},
@@ -155,8 +168,8 @@ func pageReads() []pageReadCase {
 		{op: "repo.get", name: "found", args: `{"repo":"O/R"}`, set: repositories},
 		{op: "repo.search", name: "found", args: `{"query":" o/ "}`, set: repositories},
 		{op: "repo.search", name: "none", args: `{"query":"nothing"}`, set: repositories},
-		{op: "pr.detail", name: "full", args: target, watch: true, set: detail},
-		{op: "pr.detail", name: "pushed", args: target, watch: true, set: func(p *operationPages) {
+		{op: "pr.get", name: "full", args: target, watch: true, set: detail},
+		{op: "pr.get", name: "pushed", args: target, watch: true, set: func(p *operationPages) {
 			d := readDetail()
 			d.Now = d.PullRequest
 			d.Now.Repo, d.Now.HeadSHA, d.Now.BaseSHA, d.Now.Title, d.Now.UpdatedAt = "o/r", strings.Repeat("c", 40), strings.Repeat("d", 40), "Retitled since", readAt.Add(time.Minute)
@@ -188,9 +201,9 @@ func pageReads() []pageReadCase {
 			p.gh.SetPullRequestFile("fork/repo", readHead, "src/b.go", gh.PullRequestFile{NotFound: true})
 		}},
 		{op: "pr.image", name: "photo", args: `{"repo":"O/R","number":7,"url":"` + readPhoto + `"}`, set: detail},
-		{op: "pr.checks", name: "named", args: `{"repo":"O/R","number":7}`, watch: true, set: checks},
-		{op: "pr.checks", name: "thread", args: `{"repo":"o/r","number":7}`, plugin: `{}`, inThread: true, set: checks},
-		{op: "pr.checks", name: "truncated", args: `{"repo":"o/r","number":7}`, set: truncatedChecks},
+		{op: "pr.get", name: "checks", args: `{"repo":"O/R","number":7}`, fields: checksPart, watch: true, set: checks},
+		{op: "pr.get", name: "checks-thread", args: `{"repo":"o/r","number":7}`, fields: checksPart, plugin: `{}`, inThread: true, set: checks},
+		{op: "pr.get", name: "checks-truncated", args: `{"repo":"o/r","number":7}`, fields: checksPart, set: truncatedChecks},
 		{op: "project.list", name: "full", args: `{}`, watch: true, set: func(p *operationPages) {
 			p.projects.Put(project.Project{ID: "p-1", Path: "/src/one", Name: "One & <two>", RegisteredAt: readAt, DefaultBranch: "main", GitHubSlug: "o/r",
 				OriginPath: "o/r", Remotes: []string{"origin"}, Git: true, IncludeIgnored: []string{".env"}, Error: "an error",
@@ -238,6 +251,7 @@ func TestPageReads(t *testing.T) {
 				p.mounted = p.mount(t.Context(), "thread", command.Context{ActiveThreadID: tabThread})
 			}
 			p.mounted.Command, p.file.Resource = tc.op, tc.op
+			p.mounted.Select, p.file.Select = tc.fields, tc.fields
 			args := [2]string{tc.args, tc.args}
 			if tc.plugin != "" {
 				args[0] = tc.plugin
@@ -258,7 +272,7 @@ func TestPageReads(t *testing.T) {
 				t.Errorf("plugin's page\n%s\nwant\n%s\ntrusted file\n%s\nwant\n%s", got[0], want[0], got[1], want[1])
 			}
 			if tc.watch {
-				if first := p.watch(t.Context(), tc.args)(); first != want {
+				if first := p.watchSelecting(t.Context(), tc.args, tc.fields...)(); first != want {
 					t.Errorf("watch\n%q\nwant\n%q", first, want)
 				}
 			}
@@ -313,32 +327,34 @@ func TestPageCallFailures(t *testing.T) {
 	}
 	detail := func(p *operationPages) { p.gh.SetFullPullRequest("o/r", readDetail()) }
 	fails := func(err error) func(*operationPages) { return func(p *operationPages) { p.gh.SetError(err) } }
+	row, checks := []string{"pullRequest"}, []string{"commit.checks"}
 	for _, tc := range []struct {
 		op, args string
 		set      func(*operationPages)
 		code     string
+		fields   []string
 	}{
-		{"pr.detail", target, nil, "not-found"},
-		{"pr.detail", target, fails(gh.ErrNotAuthenticated), "unavailable"},
-		{"pr.detail", target, fails(gh.ErrRateLimited), "unavailable"},
-		{"pr.detail", target, fails(gh.ErrNetwork), "unavailable"},
-		{"pr.reviewers", target, nil, "not-found"},
-		{"pr.checks", target, nil, "not-found"},
-		{"pr.checks", target, fails(gh.ErrNotAuthenticated), "unavailable"},
-		{"pr.get", target, nil, "not-found"},
-		{"pr.get", target, fails(gh.ErrNetwork), "unavailable"},
-		{"repo.get", `{"repo":"o/r"}`, nil, "not-found"},
-		{"repo.get", `{"repo":"o/r"}`, fails(gh.ErrNotAuthenticated), "unavailable"},
-		{"repo.search", `{"query":"a"}`, fails(gh.ErrRateLimited), "unavailable"},
-		{"pr.diff", at(readHead, ""), nil, "not-found"},
-		{"pr.diff", at(readHead, ""), detail, "too-large"},
-		{"pr.diff", at(readBase, ""), detail, "changed"},
-		{"pr.file", at(readHead, `,"path":"a"`), fails(gh.ErrNetwork), "unavailable"},
-		{"pr.file", at(readBase, `,"path":"a"`), detail, "changed"},
-		{"pr.image", `{"repo":"o/r","number":7,"url":"` + readPhoto + `2"}`, detail, "not-found"},
-		{"thread.get", `{"id":"` + tabThread + `"}`, nil, "not-found"},
+		{"pr.get", target, nil, "not-found", nil},
+		{"pr.get", target, fails(gh.ErrNotAuthenticated), "unavailable", nil},
+		{"pr.get", target, fails(gh.ErrRateLimited), "unavailable", nil},
+		{"pr.get", target, fails(gh.ErrNetwork), "unavailable", nil},
+		{"pr.reviewers", target, nil, "not-found", nil},
+		{"pr.get", target, nil, "not-found", checks},
+		{"pr.get", target, fails(gh.ErrNotAuthenticated), "unavailable", checks},
+		{"pr.get", target, nil, "not-found", row},
+		{"pr.get", target, fails(gh.ErrNetwork), "unavailable", row},
+		{"repo.get", `{"repo":"o/r"}`, nil, "not-found", nil},
+		{"repo.get", `{"repo":"o/r"}`, fails(gh.ErrNotAuthenticated), "unavailable", nil},
+		{"repo.search", `{"query":"a"}`, fails(gh.ErrRateLimited), "unavailable", nil},
+		{"pr.diff", at(readHead, ""), nil, "not-found", nil},
+		{"pr.diff", at(readHead, ""), detail, "too-large", nil},
+		{"pr.diff", at(readBase, ""), detail, "changed", nil},
+		{"pr.file", at(readHead, `,"path":"a"`), fails(gh.ErrNetwork), "unavailable", nil},
+		{"pr.file", at(readBase, `,"path":"a"`), detail, "changed", nil},
+		{"pr.image", `{"repo":"o/r","number":7,"url":"` + readPhoto + `2"}`, detail, "not-found", nil},
+		{"thread.get", `{"id":"` + tabThread + `"}`, nil, "not-found", nil},
 	} {
-		t.Run(tc.op+" "+tc.code, func(t *testing.T) {
+		t.Run(strings.Join(append([]string{tc.op, tc.code}, tc.fields...), " "), func(t *testing.T) {
 			p := operationPagesOf(t, func(h *Gh) pageop.GitHub { return diffRefusing{h} })
 			if tc.set != nil {
 				tc.set(p)
@@ -347,6 +363,7 @@ func TestPageCallFailures(t *testing.T) {
 				p.mounted = p.mount(t.Context(), "thread", command.Context{ActiveThreadID: tabThread})
 			}
 			p.mounted.Command, p.file.Resource = tc.op, tc.op
+			p.mounted.Select, p.file.Select = tc.fields, tc.fields
 			args := [2]string{tc.args, tc.args}
 			if tc.op == "thread.get" {
 				args[0] = "{}"

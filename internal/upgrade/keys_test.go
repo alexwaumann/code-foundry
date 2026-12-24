@@ -90,6 +90,25 @@ func TestKeysWindow(t *testing.T) {
 	})
 }
 
+// The pull request commands' keys: a renamed one, and pr.open, whose key opened the branch's on
+// GitHub and now gives it the flag that does.
+func TestKeysGitHub(t *testing.T) {
+	h := oldHome(t)
+	const file = "[keybindings]\n\"view.pullrequests\" = \"cmd+alt+p\"\n\"pr.open\" = \"cmd+alt+o\"\n\"view.help\" = \"f1\"\n"
+	h.write("settings.toml", file)
+	h.write("settings.toml.lastgood", file)
+	if err := h.start(step100(t, "keys-github")); err != nil {
+		t.Fatal(err)
+	}
+	const want = "[keybindings]\n\"pr.dashboard.open\" = \"cmd+alt+p\"\n\"pr.open --browser\" = \"cmd+alt+o\"\n\"view.help\" = \"f1\"\n"
+	if got := h.read("settings.toml"); got != want {
+		t.Errorf("settings.toml is %q, want %q", got, want)
+	}
+	if h.read("upgrades/done") != "1.0.0/keys-github\n" {
+		t.Errorf("record %q, log:\n%s", h.read("upgrades/done"), h.log.String())
+	}
+}
+
 // Each old name of a table of renameKeys is one of internal/command's, and its call is one that a
 // key can run today. The step itself does not look: it is to work as it was written.
 func TestKeyTablesAreCommandsNames(t *testing.T) {
@@ -103,9 +122,11 @@ func TestKeyTablesAreCommandsNames(t *testing.T) {
 			calls[c.Call] = !c.NoKeybinding
 		}
 	}
-	for step, table := range map[string]map[string]string{"keys-window": keysWindow} {
+	// pr.open kept its name, and a key gives it a flag that it did not need before (keysGitHub).
+	kept := map[string]bool{"pr.open": true}
+	for step, table := range map[string]map[string]string{"keys-window": keysWindow, "keys-github": keysGitHub} {
 		for from, to := range table {
-			if _, ok := command.Renamed(from); !ok {
+			if _, ok := command.Renamed(from); !ok && !kept[from] {
 				t.Errorf("%s: %s is no name that internal/command renamed", step, from)
 			}
 			if !calls[to] {

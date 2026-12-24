@@ -10,12 +10,12 @@ const repo = "alexwaumann/code-foundry";
 
 function reads() {
   const world = new World();
-  const read = async <N extends keyof ReadTypes>(resource: N, args: object = {}) =>
-    JSON.parse(await pageResource(world, page, { resource, argsJson: JSON.stringify(args) }, new AbortController().signal)) as ReadTypes[N][1];
+  const read = async <N extends keyof ReadTypes>(resource: N, args: object = {}, select?: string[]) =>
+    JSON.parse(await pageResource(world, page, { resource, argsJson: JSON.stringify(args), ...(select && { select }) }, new AbortController().signal)) as ReadTypes[N][1];
   return { world, read };
 }
 
-it("has a new pull request in the dashboard, on its branch and as a summary with the reply", async () => {
+it("has a new pull request in the user's list, on its branch and by itself with the reply", async () => {
   const { world, read } = reads();
   const project = [...world.projects.values()].find((p) => p.githubSlug === repo);
   const worktree = project?.worktrees.find((w) => !w.isMain && w.branch !== "");
@@ -25,10 +25,10 @@ it("has a new pull request in the dashboard, on its branch and as a summary with
   await world.invoke("pr.create", undefined, { worktree: worktree.path });
 
   for (const [number, branch] of [[opened.number, `revert-138-${mine?.headRef ?? ""}`], [128, worktree.branch]] as const) {
-    const row = (await read("pr.dashboard")).authored.items.find((pr) => pr.number === number);
+    const row = (await read("pr.list", { relation: "authored" })).items.find((pr) => pr.number === number);
     expect(row).toMatchObject({ head: { branch }, state: "open" });
-    expect((await read("pr.branch", { repo, branch })).items).toContainEqual(row);
-    expect(await read("pr.get", { repo, number })).toEqual(row);
+    expect((await read("pr.list", { repo, branch })).items).toContainEqual(row);
+    expect((await read("pr.get", { repo, number }, ["pullRequest"])).pullRequest).toEqual(row);
   }
 });
 
@@ -67,5 +67,5 @@ it("makes no pull request on the default branch or on its base", async () => {
   if (!main || !feat) throw new Error("no worktree");
   await expect(world.invoke("pr.create", undefined, { worktree: main.path })).rejects.toThrow("you are on main, the default branch: nothing was pushed. Make a branch");
   await expect(world.invoke("pr.create", undefined, { worktree: feat.path, base: feat.branch })).rejects.toThrow(`you are on ${feat.branch}, the base branch: nothing was pushed.`);
-  expect((await read("pr.dashboard")).authored.items.some((pr) => pr.number === 128)).toBe(false);
+  expect((await read("pr.list", { relation: "authored" })).items.some((pr) => pr.number === 128)).toBe(false);
 });

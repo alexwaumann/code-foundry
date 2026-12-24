@@ -32,9 +32,10 @@ func TestWrongArguments(t *testing.T) {
 	revision := strings.Repeat("f", 64)
 	at := func(rest string) string { return `{"repo":"o/r","number":7,"headSha":"` + head + `"` + rest + `}` }
 	for op, args := range map[string][]string{
-		"pr.viewer":    {`{"repo":"o/r"}`},
-		"pr.dashboard": {`{"projects":"yes"}`},
-		"pr.detail":    {`{}`, `{"repo":"nowhere","number":7}`, `{"repo":"o/r","number":0}`, `{"repo":"o/r","number":-1}`, `{"repo":"o/r","number":1.5}`, `{"repo":"a/..","number":1}`},
+		"pr.list": {
+			`{"projects":true}`, `{"relation":"mine"}`, `{"branch":"topic"}`, `{"repo":"o/r","branch":"topic","relation":"authored"}`,
+			`{"repo":"a/.."}`, `{"state":"draft"}`, `{"limit":0}`, `{"query":"` + strings.Repeat("a", 257) + `"}`,
+		},
 		"pr.reviewers": {`{"repo":"o/r"}`, `{"repo":"o/r","number":7,"query":"` + strings.Repeat("a", 257) + `"}`},
 		"pr.diff": {
 			`{"repo":"o/r","number":7}`, `{"repo":"o/r","number":7,"headSha":"HEAD"}`, at(`,"path":"x"`), at(`,"baseSha":"main"`), at(`,"baseSha":"abc1234"`),
@@ -51,11 +52,6 @@ func TestWrongArguments(t *testing.T) {
 			`{"repo":"o/r","number":7,"url":"http://raw.githubusercontent.com/i"}`, `{"repo":"o/r","number":7,"url":"` + "https://github.com/user-attachments/assets/photo" + `/../../x"}`,
 			`{"repo":"o/r","number":7,"url":"https://raw.githubusercontent.com/` + strings.Repeat("a", 4096) + `"}`,
 		},
-		// A trusted file has no thread of its own.
-		"pr.checks": {
-			`{}`, `{"thread":"s-1"}`, `{"repo":"o/r"}`, `{"number":7}`, `{"repo":"a/..","number":1}`, `{"repo":"o/r","number":0}`,
-			`{"repo":"o/r","number":0}`,
-		},
 		"thread.list":     {`{"every":true}`, `{"all":"yes"}`, `{"archived":"false"}`, `{"limit":1.2}`, `{"limit":0}`, `{"limit":-1}`, `{"status":"asleep"}`, `{"state":"busy"}`},
 		"thread.get":      {`{}`, `{"id":""}`, `{"id":"  "}`, `{"id":123}`},
 		"project.list":    {`{"group":"all"}`},
@@ -64,10 +60,14 @@ func TestWrongArguments(t *testing.T) {
 		"workspace.get":   {`{}`, `{"id":""}`},
 		"git.worktree":    {`{"project":"p"}`, `{"project":"p","worktree":""}`},
 		"project.inspect": {`{}`, `{"path":""}`},
-		"pr.get":          {`{}`, `{"repo":"nowhere","number":7}`, `{"repo":"o/r","number":0}`},
-		"repo.activity":   {`{}`, `{"repo":"nowhere"}`},
-		"repo.get":        {`{}`, `{"repo":"nowhere"}`, `{"repo":"a/.."}`},
-		"repo.search":     {`{}`, `{"query":" "}`, `{"query":"` + strings.Repeat("a", 257) + `"}`},
+		// A trusted file has no thread of its own.
+		"pr.get": {
+			`{}`, `{"thread":"s-1"}`, `{"repo":"o/r"}`, `{"number":7}`, `{"repo":"nowhere","number":7}`, `{"repo":"a/..","number":1}`,
+			`{"repo":"o/r","number":0}`, `{"repo":"o/r","number":-1}`, `{"repo":"o/r","number":1.5}`, `{"repo":"o/r","number":7,"fresh":"yes"}`,
+		},
+		"repo.activity": {`{}`, `{"repo":"nowhere"}`},
+		"repo.get":      {`{}`, `{"repo":"nowhere"}`, `{"repo":"a/.."}`},
+		"repo.search":   {`{}`, `{"query":" "}`, `{"query":"` + strings.Repeat("a", 257) + `"}`},
 
 		"action.get":           {`{}`, `{"id":""}`},
 		"action.last":          {`{}`, `{"thread":"t"}`, `{"project":""}`},

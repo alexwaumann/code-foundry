@@ -96,7 +96,7 @@ it("takes the page's yes for a command's question, not for which thread gets the
   const { run, invoke } = fixture();
   expect((await run("pr.revert", undefined, true).next()).value).toEqual({ result: { message: "private", dataJson: '{"number":8}' } });
   expect(invoke).toHaveBeenCalledExactlyOnceWith("pr.revert", expect.anything(), { repo: "org/repo", number: "7" }, "yes", true, expect.anything());
-  const task = run("pr.thread.ask", { repo: "org/repo", number: 7 }, true);
+  const task = run("pr.task", { repo: "org/repo", number: 7, kind: "ask" }, true);
   asked((await task.next()).value);
   await task.return?.();
 });
@@ -146,10 +146,10 @@ it("asks for a plugin's page with one call, and takes the answer with the next",
 
 it.each([true, false])("withdraws the thread chooser with the page's trust (%s)", async allowed => {
   const { run, decide, invoke, approve, events } = fixture();
-  await expect(run("pr.thread.ask", { repo: "org/repo", number: 7, question: "forged" }).next()).rejects.toMatchObject({ code: Code.InvalidArgument });
-  const task = run("pr.thread.ask");
+  await expect(run("pr.task", { repo: "org/repo", number: 7, kind: "ask", text: "forged" }).next()).rejects.toMatchObject({ code: Code.InvalidArgument });
+  const task = run("pr.task", { repo: "org/repo", number: 7, kind: "ask" });
   const { id, ...question } = asked((await task.next()).value);
-  expect(question).toEqual({ thread: { repo: "org/repo", number: 7, operation: "ask", task: "" }, caller: 'Page "dashboard.html"' });
+  expect(question).toEqual({ thread: { repo: "org/repo", number: 7, operation: "task", task: "ask" }, caller: 'Page "dashboard.html"' });
   const pending = task.next();
   if (allowed) {
     await approve(id);
@@ -185,27 +185,27 @@ it("says why an action failed, as the daemon does", async () => {
     ["thread.pin", { id: "s-1", pinned: true }, "the thread is archived", Code.FailedPrecondition],
     ["thread.pin", { id: "short", pinned: true }, "supply an explicit thread id", Code.InvalidArgument],
     ["pr.close", { repo: "org", number: 7 }, "repo must be owner/name", Code.InvalidArgument],
-    ["pr.merge", { ...at, method: "squash", headSha: "a" }, "pr.merge needs the full headSha shown in the review", Code.InvalidArgument],
-    ["pr.merge", { ...at, method: "squash" }, 'pr.merge needs "headSha"', Code.InvalidArgument],
-    ["pr.review", { ...at, verdict: "approve" }, 'pr.review needs "headSha"', Code.InvalidArgument],
+    ["pr.merge", { ...at, method: "squash", head: "a" }, "pr.merge needs the full head shown in the review", Code.InvalidArgument],
+    ["pr.merge", { ...at, method: "squash" }, 'pr.merge needs "head"', Code.InvalidArgument],
+    ["pr.review", { ...at, verdict: "approve" }, 'pr.review needs "head"', Code.InvalidArgument],
   ] as const) await expect(run(command, args).next(), command).rejects.toMatchObject({ code, rawMessage });
 });
 
 it("holds an action to its declared limits and to what its provider checks", async () => {
   const { run, invoke } = fixture();
-  const at = { repo: "org/repo", number: 7 }, headSha = "a".repeat(40), body = "é".repeat(65536);
+  const at = { repo: "org/repo", number: 7 }, head = "a".repeat(40), body = "é".repeat(65536);
   for (const [command, args] of [
     ["pr.comment", { ...at, body: body + "x" }], ["pr.comment", { repo: "o/" + "r".repeat(8192), number: 7, body: "x" }],
     ["pr.close", { ...at, number: 0 }], ["pr.close", { repo: "org", number: 7 }], ["pr.checkbox", { ...at, index: -1, text: "", checked: true }],
-    ["pr.merge", { ...at, method: "squash", headSha: "abc" }], ["pr.merge", { ...at, method: "octopus", headSha }],
-    ["pr.auto-merge", at], ["pr.auto-merge", { ...at, on: false, headSha }],
+    ["pr.merge", { ...at, method: "squash", head: "abc" }], ["pr.merge", { ...at, method: "octopus", head }],
+    ["pr.auto-merge", at], ["pr.auto-merge", { ...at, on: false, head }],
   ] as const) await expect(run(command, args).next(), `${command} ${JSON.stringify(args).slice(0, 80)}`).rejects.toMatchObject({ code: Code.InvalidArgument });
   expect(invoke).not.toHaveBeenCalled();
   for (const [command, args, given] of [
     ["pr.comment", { ...at, body }, { repo: "org/repo", number: "7", body }],
     ["pr.checkbox", { ...at, index: 0, text: "", checked: true }, { repo: "org/repo", number: "7", index: "0", text: "", checked: "true" }],
     ["pr.auto-merge", { ...at, on: false }, { repo: "org/repo", number: "7", on: "false" }],
-    ["pr.auto-merge", { ...at, method: "squash", headSha }, { repo: "org/repo", number: "7", method: "squash", "head-sha": headSha }],
+    ["pr.auto-merge", { ...at, method: "squash", head }, { repo: "org/repo", number: "7", method: "squash", head }],
   ] as const) {
     const action = run(command, args);
     // None of these has a result, whatever its command returns.

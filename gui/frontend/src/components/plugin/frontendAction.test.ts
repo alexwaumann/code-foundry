@@ -98,7 +98,7 @@ it("takes no question for a read", async () => {
   expect(useConfirmStore.getState().pending).toBeNull();
 });
 
-const work = { repo: "org/repo", number: 2, operation: "task", task: "review-request" };
+const work = { repo: "org/repo", number: 2, operation: "task", task: "review" };
 const forThread = (thread = work) => ({ ...done, asked: true, message: "", question: { id: "once", caller: "Preview", title: "", message: "", label: "", tone: "", thread } });
 const nothing = { ...done, message: "" };
 
@@ -107,7 +107,7 @@ it("lets the user pick the thread, tells the daemon before anything runs and the
   api.mockReset().mockResolvedValueOnce(forThread()).mockResolvedValueOnce(nothing);
   const result = await runFrontendCall(req, signal, async (intent, original, agree) => {
     expect(original).toBe(signal);
-    expect(intent).toEqual({ operation: "task", kind: "review-request", caller: "Preview", pr: { slug: "org/repo", number: 2 } });
+    expect(intent).toEqual({ operation: "task", kind: "review", caller: "Preview", pr: { slug: "org/repo", number: 2 } });
     await agree();
     return "done";
   });
@@ -135,7 +135,7 @@ it("tells a command that ended with an exit code as a failure, with what it prin
   expect(await runFrontendCall(req, new AbortController().signal)).toEqual({ ok: false, code: "failed", error: "2 of 3 failed", data: { failed: 2 } });
 });
 
-it("only follows the returned revert for the pinned PR, with a fresh pr.show check", async () => {
+it("only follows the returned revert for the pinned PR, with a fresh pr.open check", async () => {
   const signal = new AbortController().signal;
   const reverted = { repo: "Org/Repo", number: 7 };
   const shown = (scope: string) => ({ ...req, instance: "review/detail/" + scope });
@@ -149,6 +149,6 @@ it("only follows the returned revert for the pinned PR, with a fresh pr.show che
   for (const at of [tab, shown("pr:org/repo#7")]) {
     api.mockClear();
     await followRevert(at, reverted, { repo: "other/repo", number: 8 }, signal);
-    expect(api).toHaveBeenCalledExactlyOnceWith({ ...at, command: "pr.show", argsJson: '{"repo":"org/repo","number":8}' }, signal);
+    expect(api).toHaveBeenCalledExactlyOnceWith({ ...at, command: "pr.open", argsJson: '{"repo":"org/repo","number":8}' }, signal);
   }
 });

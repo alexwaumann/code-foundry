@@ -67,15 +67,12 @@ func TestGitOpsAvailability(t *testing.T) {
 		{"worktree.reveal", wt, true},
 		{"pr.create", wt, false}, // no GitHub slug
 		{"pr.create", gh, true},
-		{"pr.open", wt, false},
-		{"pr.open", gh, true},
 		{"url.open", command.Context{}, true},
 		// A local-only repository: nothing that talks to a remote.
 		{"git.fetch", local, false},
 		{"git.pull", local, false},
 		{"git.push", local, false},
 		{"pr.create", local, false},
-		{"pr.open", local, false},
 		{"worktree.open.editor", local, true},
 		{"worktree.reveal", local, true},
 		{"url.open", local, true},
@@ -87,7 +84,6 @@ func TestGitOpsAvailability(t *testing.T) {
 		{"worktree.reveal", plain, true},
 		// A subdirectory, as the CLI sends from its working directory, is its worktree.
 		{"pr.create", command.Context{ActiveWorktreePath: "/gh/cmd/x"}, true},
-		{"pr.open", command.Context{ActiveWorktreePath: "/gh/cmd/x"}, true},
 		{"git.push", command.Context{ActiveWorktreePath: "/gh/cmd/x"}, true},
 		{"pr.create", command.Context{ActiveWorktreePath: "/plain/sub"}, false},
 		{"git.fetch", command.Context{ActiveWorktreePath: "/local/sub"}, false},
@@ -131,18 +127,13 @@ func TestGitOpsUnavailableSaysWhy(t *testing.T) {
 		{"git.pull", command.Context{}, map[string]string{"worktree": "/local"}, "git.pull: not available in this context: repository has no remote"},
 		{"git.push", command.Context{ActiveWorktreePath: "/local"}, nil, "git.push: not available in this context: repository has no remote"},
 		{"pr.create", command.Context{ActiveWorktreePath: "/local"}, nil, "pr.create: not available in this context: repository has no remote"},
-		{"pr.open", command.Context{ActiveWorktreePath: "/local"}, nil, "pr.open: not available in this context: repository has no remote"},
-		{"pr.open", command.Context{ActiveWorktreePath: "/wt"}, nil, "pr.open: not available in this context: repository is not on GitHub"},
 		{"git.fetch", command.Context{Window: true, ActiveView: "pullrequests"}, nil, "git.fetch: not available in this context"},
 		{"pr.create", command.Context{Window: true, ActiveView: "pullrequests"}, nil, "pr.create: not available in this context"},
 		{"git.push", command.Context{ActiveWorktreePath: "/plain"}, nil, "git.push: not available in this context: project is not a git repository"},
-		{"pr.open", command.Context{ActiveWorktreePath: "/plain"}, nil, "pr.open: not available in this context: project is not a git repository"},
 		// From a subdirectory: the same reasons as from the worktree.
 		{"pr.create", command.Context{}, map[string]string{"worktree": "/plain/sub"}, "pr.create: not available in this context: project is not a git repository"},
-		{"pr.open", command.Context{}, map[string]string{"worktree": "/plain/sub"}, "pr.open: not available in this context: project is not a git repository"},
 		{"git.push", command.Context{}, map[string]string{"worktree": "/plain/sub"}, "git.push: not available in this context: project is not a git repository"},
 		{"pr.create", command.Context{}, map[string]string{"worktree": "/local/sub"}, "pr.create: not available in this context: repository has no remote"},
-		{"pr.open", command.Context{}, map[string]string{"worktree": "/wt/sub"}, "pr.open: not available in this context: repository is not on GitHub"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.wantMsg, func(t *testing.T) {
@@ -170,8 +161,6 @@ func TestGitOpsRefusesADirectoryOutsideProjects(t *testing.T) {
 	}{
 		{"pr.create", command.Context{}, map[string]string{"worktree": "/elsewhere"},
 			"/elsewhere is not inside a registered project: run it inside a project's worktree, or pass --worktree"},
-		{"pr.open", command.Context{}, map[string]string{"worktree": "/elsewhere/sub"},
-			"/elsewhere/sub is not inside a registered project: run it inside a project's worktree, or pass --worktree"},
 		{"git.push", command.Context{}, map[string]string{"worktree": "/elsewhere"},
 			"/elsewhere is not inside a registered project: run it inside a project's worktree, or pass --worktree"},
 		{"git.pull", command.Context{}, map[string]string{"worktree": "/elsewhere"},
@@ -218,11 +207,8 @@ func TestGitOpsCommands(t *testing.T) {
 			args:    map[string]string{"title": "T", "body": "B", "draft": "true", "base": "dev"},
 			wantReq: command.CreatePullRequestParams{WorktreePath: "/gh", Title: "T", Body: "B", Draft: true, Base: "dev"}},
 		{name: "pr.create without slug", cmd: "pr.create", ctx: wt, wantErr: command.ErrUnavailable},
-		{name: "pr.open", cmd: "pr.open", ctx: command.Context{ActiveWorktreePath: "/gh"}, wantReq: commandtest.OpenPullRequest{WorktreePath: "/gh"}},
 		{name: "pr.create from a subdirectory", cmd: "pr.create", args: map[string]string{"worktree": "/gh/cmd/x"},
 			wantReq: command.CreatePullRequestParams{WorktreePath: "/gh/cmd/x"}},
-		{name: "pr.open from a subdirectory", cmd: "pr.open", args: map[string]string{"worktree": "/gh/cmd/x"},
-			wantReq: commandtest.OpenPullRequest{WorktreePath: "/gh/cmd/x"}},
 		{name: "open editor", cmd: "worktree.open.editor", ctx: wt, wantReq: command.OpenEditorParams{WorktreePath: "/wt"}},
 		{name: "reveal", cmd: "worktree.reveal", ctx: wt, wantReq: commandtest.Reveal{WorktreePath: "/wt"}},
 		{name: "open editor file at line", cmd: "worktree.open.editor", ctx: wt, args: map[string]string{"file": "/wt/a.go", "line": "12"},
@@ -261,7 +247,7 @@ func TestGitOpsCommands(t *testing.T) {
 // calling thread's worktree.
 func TestGitOpsWorktreeDefaultsToCwd(t *testing.T) {
 	reg, _ := newGitOpsRegistry(t)
-	for _, name := range []string{"git.fetch", "git.pull", "git.push", "pr.create", "pr.open", "worktree.open.editor", "worktree.reveal"} {
+	for _, name := range []string{"git.fetch", "git.pull", "git.push", "pr.create", "worktree.open.editor", "worktree.reveal"} {
 		t.Run(name, func(t *testing.T) {
 			c, ok := reg.Get(name)
 			if !ok {

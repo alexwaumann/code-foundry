@@ -31,7 +31,7 @@ export async function pageResource(world: World, caller: PageCaller, { resource,
   caller.check();
   if (prefetch && !pageOperations.get(resource)?.prefetch) throw pageReadRefused(`${resource} cannot be prefetched`);
   const selected = declaredSelection(resource, select);
-  const value = await wholeValue(world, caller, { resource, argsJson }, signal);
+  const value = await wholeValue(world, caller, { resource, argsJson, select }, signal);
   // A prefetch has no data, and the mock keeps none: its reads take no time.
   return prefetch ? "" : JSON.stringify(selected(value));
 }
@@ -40,17 +40,18 @@ export async function pageResource(world: World, caller: PageCaller, { resource,
  * An operation's result as a command that shares its name prints it with --json
  * (internal/command operation_read.go): the same read a page makes, without a page.
  */
-export function operationResult(world: World, resource: string, args: Record<string, unknown> = {}, signal: AbortSignal = new AbortController().signal): Promise<unknown> {
-  return wholeValue(world, { path: "", view: "", check: () => undefined }, { resource, argsJson: JSON.stringify(args) }, signal);
+export function operationResult(world: World, resource: string, args: Record<string, unknown> = {}, signal: AbortSignal = new AbortController().signal, thread?: string): Promise<unknown> {
+  return wholeValue(world, { path: "", view: "", check: () => undefined, ...(thread ? { thread } : {}) }, { resource, argsJson: JSON.stringify(args) }, signal);
 }
 
-async function wholeValue(world: World, { path, view, check, thread }: PageCaller, { resource, argsJson }: Query, signal: AbortSignal): Promise<unknown> {
+/** The value of a read; a watch's (followed) gets what the polls bring, never asking GitHub again itself. */
+async function wholeValue(world: World, { path, view, check, thread }: PageCaller, { resource, argsJson, select }: Query, signal: AbortSignal, followed = false): Promise<unknown> {
   const args = declaredArgs(resource, argsJson, thread);
   const answer = pageReads.get(resource);
   if (!answer) throw pageReadFailed(`${resource} is unavailable`);
   let value: unknown;
   let failure: unknown;
-  try { value = await answer({ world, args, path, view, thread, signal }); } catch (err) { failure = pageReadError(err); }
+  try { value = await answer({ world, args, path, view, thread, signal, select, followed }); } catch (err) { failure = pageReadError(err); }
   // A page that may not read any more hears neither the value nor what went wrong.
   signal.throwIfAborted();
   check();
@@ -87,7 +88,7 @@ export async function* watchWhole(world: World, caller: PageCaller, query: Query
     void reason;
     const asked = marks.changed;
     try {
-      last = { value: await wholeValue(world, caller, query, signal) };
+      last = { value: await wholeValue(world, caller, query, signal, true) };
     } catch (err) {
       const failure = pageFailureOf(err);
       if (!failure || failure.refused) throw err;
@@ -123,7 +124,7 @@ const SOURCES: Record<string, readonly EventSource[]> = {
   git: [EventSource.PROJECT, EventSource.ACTION], // a worktree's setup is actions
   "git.operation": [EventSource.GITOPS, EventSource.PROJECT],
   pr: [EventSource.GH],
-  "pr.checks": [EventSource.GH, EventSource.PROJECT, EventSource.THREAD_LIST], // a thread's pull request is the one of its branch or the last one linked
+  "pr.get": [EventSource.GH, EventSource.PROJECT, EventSource.THREAD_LIST], // a thread's pull request is the one of its branch or the last one linked
   project: [EventSource.PROJECT],
   repo: [EventSource.GH],
   terminal: [EventSource.TERMINAL],

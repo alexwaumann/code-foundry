@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"slices"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -24,8 +25,8 @@ func TestLateCheckAnswerReadOnce(t *testing.T) {
 		late, early string // the resources read; the late one is asked for first
 		hold        string // the late one's request to GitHub
 	}{
-		"the checks are late": {late: "pr.checks", early: "pr.detail", hold: "PullRequest"},
-		"the detail is late":  {late: "pr.detail", early: "pr.checks", hold: "PullRequestFull"},
+		"the checks are late": {late: checksPart, early: wholePR, hold: "PullRequest"},
+		"the detail is late":  {late: wholePR, early: checksPart, hold: "PullRequestFull"},
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -54,7 +55,7 @@ func TestLateCheckAnswerReadOnce(t *testing.T) {
 			if r := <-late; r.err != nil || r.status != "in-progress" {
 				t.Errorf("the late %s: %q, %v; want in-progress", tt.late, r.status, r.err)
 			}
-			for _, resource := range []string{"pr.checks", "pr.detail"} {
+			for _, resource := range []string{checksPart, wholePR} {
 				if status, err := c.read(t.Context(), resource); err != nil || status != "in-progress" {
 					t.Errorf("%s after: %q, %v", resource, status, err)
 				}
@@ -63,7 +64,7 @@ func TestLateCheckAnswerReadOnce(t *testing.T) {
 	}
 }
 
-// The same overlap on a watch of pr.checks: the watch never shows the queue once a request has
+// The same overlap on a watch of the checks: the watch never shows the queue once a request has
 // told that the check runs, whether its own read or the refresh's is the late one.
 func TestLateCheckAnswerWatched(t *testing.T) {
 	tests := map[string]struct {
@@ -99,8 +100,8 @@ func TestLateCheckAnswerWatched(t *testing.T) {
 			}
 			c.gate.Run()
 			c.age()
-			if status, err := c.read(t.Context(), "pr.checks"); err != nil || status != "in-progress" {
-				t.Fatalf("pr.checks: %q, %v", status, err)
+			if status, err := c.read(t.Context(), checksPart); err != nil || status != "in-progress" {
+				t.Fatalf("the checks: %q, %v", status, err)
 			}
 			w.until(t, "in-progress")
 			c.gate.Release()
@@ -121,8 +122,8 @@ func TestLateCheckAnswerWatched(t *testing.T) {
 			// Something later that the watch shows: what it showed before is all there.
 			c.gate.Set(gh.StatusCompleted)
 			c.age()
-			if status, err := c.read(t.Context(), "pr.checks"); err != nil || status != "completed" {
-				t.Fatalf("pr.checks: %q, %v", status, err)
+			if status, err := c.read(t.Context(), checksPart); err != nil || status != "completed" {
+				t.Fatalf("the checks: %q, %v", status, err)
 			}
 			w.until(t, "completed")
 			if shown := slices.Compact(w.shown); !slices.Equal(shown, tt.shows) {
@@ -132,14 +133,14 @@ func TestLateCheckAnswerWatched(t *testing.T) {
 	}
 }
 
-// A check has the same id in pr.checks and in pr.detail, and keeps it from the queue to running,
+// A check has the same id in the checks part of pr.get and in the whole of it, and keeps it from the queue to running,
 // so that a page follows it across reads rather than by its place in the list.
 func TestCheckIDAcrossReads(t *testing.T) {
 	c := startChecks(t)
 	ids := func() map[string]pageapi.Check {
 		t.Helper()
 		out := map[string]pageapi.Check{}
-		for _, resource := range []string{"pr.checks", "pr.detail"} {
+		for _, resource := range []string{checksPart, wholePR} {
 			items, err := c.items(t.Context(), resource)
 			if err != nil || len(items) != 1 {
 				t.Fatalf("%s: %+v, %v", resource, items, err)
@@ -158,8 +159,8 @@ func TestCheckIDAcrossReads(t *testing.T) {
 			t.Errorf("%s: queued %+v, running %+v", resource, q, r)
 		}
 	}
-	if queued["pr.checks"].ID != queued["pr.detail"].ID {
-		t.Errorf("pr.checks has %q, pr.detail %q", queued["pr.checks"].ID, queued["pr.detail"].ID)
+	if queued[checksPart].ID != queued[wholePR].ID {
+		t.Errorf("the checks have %q, the pull request %q", queued[checksPart].ID, queued[wholePR].ID)
 	}
 }
 
@@ -199,34 +200,39 @@ func (c checkDaemon) read(ctx context.Context, resource string) (string, error) 
 // items reads resource once: the checks in it.
 func (c checkDaemon) items(ctx context.Context, resource string) ([]pageapi.Check, error) {
 	res, err := c.d.Command.Invoke(ctx, connect.NewRequest(&v1.InvokeCommandRequest{
-		Name: "data.read", Args: map[string]string{"resource": resource, "args": checksTarget},
+		Name: "data.read", Args: map[string]string{"resource": "pr.get", "args": checksTarget, "select": strings.Join(selected[resource], "\n")},
 		Context: &v1.UiContext{ActiveView: "settings"}, Yes: true, Confirmed: true}))
 	if err != nil {
 		return nil, err
 	}
-	return itemsIn(resource, []byte(res.Msg.ResultJson))
+	return itemsIn([]byte(res.Msg.ResultJson))
 }
 
 func (c checkDaemon) refresh(ctx context.Context) error {
 	_, err := c.d.Command.Invoke(ctx, connect.NewRequest(&v1.InvokeCommandRequest{
-		Name: "pr.refresh", Args: map[string]string{"repo": "o/web", "number": "1"},
+		Name: "pr.get", Args: map[string]string{"repo": "o/web", "number": "1", "fresh": "true"},
 		Context: &v1.UiContext{ActiveView: "settings"}, Yes: true, Confirmed: true}))
 	return err
 }
 
-// itemsIn are the checks in data, a value of resource.
-func itemsIn(resource string, data []byte) ([]pageapi.Check, error) {
-	if resource == "pr.detail" {
-		var d pageapi.PullRequestDetail
-		err := json.Unmarshal(data, &d)
-		return d.Commit.Checks.Items, err
-	}
-	var c pageapi.PullRequestChecks
-	err := json.Unmarshal(data, &c)
-	return c.Checks.Items, err
+// The two ways to read a pull request's checks: pr.get with only the checks selected, which reads
+// those alone, and the whole of pr.get, which reads the detail.
+const (
+	checksPart = "the checks"
+	wholePR    = "the pull request"
+)
+
+// selected is the selection of each.
+var selected = map[string][]string{checksPart: {"commit.sha", "commit.checks", "fetchedAt", "error"}, wholePR: nil}
+
+// itemsIn are the checks in data, a value of pr.get.
+func itemsIn(data []byte) ([]pageapi.Check, error) {
+	var d pageapi.PullRequestDetail
+	err := json.Unmarshal(data, &d)
+	return d.Commit.Checks.Items, err
 }
 
-// checksWatch is a watch of pr.checks and every status it showed.
+// checksWatch is a watch of the checks and every status it showed.
 type checksWatch struct {
 	stream *connect.ServerStreamForClient[v1.WatchDataResponse]
 	shown  []string
@@ -234,7 +240,7 @@ type checksWatch struct {
 
 func (c checkDaemon) watch(t *testing.T) *checksWatch {
 	t.Helper()
-	stream, err := c.d.Data.Watch(t.Context(), connect.NewRequest(&v1.WatchDataRequest{Resource: "pr.checks", ArgsJson: checksTarget}))
+	stream, err := c.d.Data.Watch(t.Context(), connect.NewRequest(&v1.WatchDataRequest{Resource: "pr.get", ArgsJson: checksTarget, Select: selected[checksPart]}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -253,7 +259,7 @@ func (w *checksWatch) until(t *testing.T, status string) {
 		if m.Error != "" {
 			t.Fatalf("the watch failed: %s", m.Error)
 		}
-		items, err := itemsIn("pr.checks", []byte(m.DataJson))
+		items, err := itemsIn([]byte(m.DataJson))
 		if err != nil || len(items) != 1 {
 			t.Fatalf("the watch showed %s: %v", m.DataJson, err)
 		}

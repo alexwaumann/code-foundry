@@ -35,7 +35,8 @@ export type ReadyIcon =
  * The issue an issue row hands to a thread: pr.task's kinds (internal/command). PR D2 fills
  * the row's slot with its "Fix/Address/Resolve/Update/Review in …" button.
  */
-export type TaskKind = "checks" | "review" | "conversations" | "conflicts" | "behind" | "review-request";
+/** A row's task: a pr.task kind. "review" is a read-only review of someone else's; "changes" addresses the ones requested. */
+export type TaskKind = "checks" | "changes" | "conversations" | "conflicts" | "behind" | "review";
 
 export type RowId = "draft" | "checks" | "workflow-approval" | "review" | "review-request" | "review-stale" | "conversations" | "conflicts" | "behind" | "blocked" | "mergeable" | "merged" | "closed";
 
@@ -306,7 +307,7 @@ function reviewRows(d: PullRequestDetailView, viewer: string, now: number): Read
       title: "Your review is requested",
       meta: "",
       lines: [{ kind: "text", text: pr.author ? `${pr.author} asked for your review` : "Asked for your review" }],
-      task: "review-request",
+      task: "review",
       // Required reviews: the viewer's is the one missing.
       blocking: pr.review === "review_required",
     });
@@ -322,7 +323,7 @@ function reviewRows(d: PullRequestDetailView, viewer: string, now: number): Read
       title: "Changed since your review",
       meta: "",
       lines: [{ kind: "text", text: `${YOUR_REVIEW[stale.state] ?? "You reviewed"}${when}` }],
-      task: "review-request",
+      task: "review",
       blocking: false,
     });
   }
@@ -339,7 +340,7 @@ function reviewRows(d: PullRequestDetailView, viewer: string, now: number): Read
   }));
   if (changes.length > 0 || pr.review === "changes_requested") {
     const who = [names(changes), waiting.length > 0 ? `still waiting on ${names(waiting)}` : ""].filter(Boolean).join(" · ");
-    rows.push({ ...base, id: "review", tone: "failure", icon: "failure", title: "Changes requested", meta: "", lines: who ? [{ kind: "text", text: who }] : [], task: "review", blocking: true });
+    rows.push({ ...base, id: "review", tone: "failure", icon: "failure", title: "Changes requested", meta: "", lines: who ? [{ kind: "text", text: who }] : [], task: "changes", blocking: true });
     return rows;
   }
   if (pr.review === "review_required") {

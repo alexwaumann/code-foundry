@@ -63,31 +63,31 @@ res, err := h.Invoke(ctx, pluginsdk.InvokeParams{
 Useful commands: `thread.send` (a message into a thread: `"Send failure to Claude"`; with a
 context thread and an `id` of another thread it is that thread's message and needs `reply`:
 `wanted` or `none`),
-`pr.checks` (a pull request's checks, `--json` shape `{repo, number, url, headSha,
-checks: {state, total, passed, failed, pending, skipped, items: [{id, checkRunId?,
-workflowRunId?, name, workflow, status, conclusion, app, provider, url, startedAt, endedAt}],
-more, mayAppearUntil?}, fetchedAt, error}`, all on `headSha`; `mayAppearUntil`: there are none, but
+`pr.get` (a pull request with the checks of one commit, `--json` the shape of the read "pr.get":
+`pullRequest`, and `commit` with `sha`, `current` and `checks: {state, total, passed, failed,
+pending, skipped, items: [{id, checkRunId?, workflowRunId?, name, workflow, status, conclusion,
+app, provider, url, startedAt, endedAt}], more, mayAppearUntil?}`, beside `fetchedAt` and `error`;
+`mayAppearUntil`: there are none, but
 the pull request changed so recently that GitHub may still list some, so ask again then before you
 take it for one without checks; `more: true` when that commit has more checks than
 are listed, so read "all passed" from the counts, never from `items`. `id` is the same check in
-every read and watch, also in `pr.detail` (a check run's GitHub node id, a commit status's
+every read and watch (a check run's GitHub node id, a commit status's
 name): key rows by it, and a job run again comes as a new `id`. `checkRunId` is the number
-GitHub's REST API takes for the check run (of GitHub Actions, the job: its log), `workflowRunId`
-that of the Actions run (its re-runs); both are left out for a commit status), `thread.get`, `thread.list`, `project.list`. A plugin that only needs
+GitHub's REST API takes for the check run (of GitHub Actions, the job: its log), that of the Actions run (its re-runs); both are left out for a commit status), `thread.get`, `thread.list`, `project.list`. A plugin that only needs
 GitHub can also run `gh` itself (with the user's login).
 
-**`pr.checks` and how fresh GitHub data is.** The daemon polls GitHub every
+**`pr.get` and how fresh GitHub data is.** The daemon polls GitHub every
 `github.poll_interval_seconds` (60 s) while an app window is visible, at most every 5
 minutes while every window is hidden, and every 15 minutes with no app open (a CLI-only
 or isolated daemon). Each poll covers the pull requests in the viewer's scope: their open
 pull requests, those asking for or with their review, those merged in the last week, and the
 viewer's pull requests on branches the app or a `pr.*` fact looked at in the last 10 minutes;
-"pr.dashboard" has them. To follow one pull request, whoever's it is, watch "pr.get" or
-"pr.checks" (`reads.md`); no timer is needed. The `pr.checks` command reads the cached pull
+"pr.list" has them. To follow one pull request, whoever's it is, watch "pr.get"
+(`reads.md`); no timer is needed. The `pr.get` command reads the cached pull
 request detail and fetches it again when it is older than about 30 s or the poll saw the
-pull request move, so it is fresh when called (`when` clauses read `pr.checks.*` from a
+pull request move, so it is fresh when called, and with `--fresh` asks GitHub now (`when` clauses read `pr.checks.*` from a
 cache of their own: `manifest.md`). A thread's pull request:
-`pr.checks` with the thread's context answers -32002 "has no pull request" when there is
+`pr.get` with the thread's context answers "the thread has no pull request" when there is
 none (a new thread's branch is linked by the next poll). A thread's `branch` ("thread.get")
 is the one Code Foundry made the thread's worktree on, empty in an existing checkout; the
 branch checked out now is in "git.worktrees".

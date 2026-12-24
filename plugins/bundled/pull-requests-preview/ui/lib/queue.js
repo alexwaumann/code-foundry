@@ -169,7 +169,7 @@ function Board({ data, hosted }) {
     }, []);
     function prefetch(pr) {
         hint.current();
-        hint.current = view.prefetch("pr.detail", pr);
+        hint.current = view.prefetch("pr.get", pr);
     }
     const partial = summary.projects.capped || summary.merged.capped;
     return _jsxs(_Fragment, { children: [_jsxs("header", { className: "headline queue-title", children: [_jsx(GitPullRequest, { className: "muted" }), _jsx("h1", { className: "text-heading", children: "Pull Requests" }), _jsx(Button, { size: "icon-xs", variant: "ghost", className: "push", "aria-label": "Filter pull requests", "aria-keyshortcuts": "/", title: "Filter pull requests (/)", "aria-expanded": showFilters || filters, onClick: () => {
@@ -234,7 +234,7 @@ function Board({ data, hosted }) {
                                         if (!e.repeat)
                                             external();
                                     }
-                                }, onClick: e => e.metaKey ? external() : void run("open", () => hosted ? view.invoke("pr.show", target(pr)) :
+                                }, onClick: e => e.metaKey ? external() : void run("open", () => hosted ? view.invoke("pr.open", target(pr)) :
                                     view.invoke("surface.open", { surface: "detail", ...target(pr) })), children: _jsx(Cells, { layout: layout, row: item.row, viewer: data.account?.login, now: now }) });
                         } })] })] });
 }

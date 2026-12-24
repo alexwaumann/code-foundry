@@ -145,39 +145,6 @@ func activityOf(s *v1.ActivityStats) *pageapi.ActivityStats {
 	return out
 }
 
-func projectListOf(p *v1.ProjectPullRequests) *pageapi.ProjectPullRequests {
-	if p == nil {
-		return nil
-	}
-	list := p.GetPullRequests()
-	return &pageapi.ProjectPullRequests{
-		Items: pullRequestsOf(list), More: int(p.GetTotalCount()) > len(list),
-		Total: max(p.GetTotalCount(), int32(len(list))), SearchURL: p.GetSearchUrl(),
-	}
-}
-
-func dashboardOf(d *v1.GetDashboardResponse) pageapi.Dashboard {
-	return pageapi.Dashboard{
-		Account: account(d.GetViewer()), Authenticated: d.GetAuthenticated(), Disabled: d.GetDashboardsDisabled(),
-		Authored:        cutList(d.GetAuthored(), d.GetAuthoredTotal()),
-		ReviewRequested: cutList(d.GetReviewRequested(), d.GetReviewRequestedTotal()),
-		Reviewed:        cutList(d.GetReviewed(), d.GetReviewedTotal()),
-		RecentlyMerged:  cutList(d.GetRecentlyMerged(), d.GetRecentlyMergedTotal()),
-		Stats:           activityOf(d.GetStats()), FetchedAt: timeOf(d.GetFetchedAt()), Error: d.GetLastError(),
-		TrackedRepos: append([]string{}, d.GetTrackedSlugs()...),
-		ProjectOpen:  projectListOf(d.GetProjectOpen()), ProjectMerged: projectListOf(d.GetProjectMerged()),
-		ProjectsFetchedAt: timeOf(d.GetProjectsFetchedAt()), ProjectsError: d.GetProjectsLastError(),
-	}
-}
-
-func viewerOf(v *v1.GetViewerResponse) pageapi.Viewer {
-	return pageapi.Viewer{Account: account(v.GetViewer()), Authenticated: v.GetAuthenticated(), FetchedAt: timeOf(v.GetFetchedAt()), Error: v.GetLastError()}
-}
-
-func branchOf(b *v1.GetBranchPullRequestsResponse) pageapi.BranchPullRequests {
-	return pageapi.BranchPullRequests{Items: pullRequestsOf(b.GetPullRequests()), FetchedAt: timeOf(b.GetFetchedAt()), Error: b.GetLastError()}
-}
-
 func reviewerCandidatesOf(r *v1.ListReviewerCandidatesResponse) pageapi.ReviewerCandidates {
 	out := pageapi.ReviewerCandidates{Items: make([]pageapi.ReviewerCandidate, len(r.GetCandidates())), More: r.GetMore()}
 	for i, c := range r.GetCandidates() {

@@ -16,7 +16,7 @@ const args = { repo: "org/repo", number: 7 };
 const request = { type: "cf:view:invoke", command, args, id: 1, version: 1 };
 const question = { id: "secret", caller: "HTML artifact", title: "Revert", message: "Revert #7?", label: "Revert", tone: "" };
 const reply = (more: object = {}) => ({ result: { message: "", dataJson: "", exitCode: 0, asked: false, ...more } });
-const thread = { repo: args.repo, number: args.number, operation: "ask", task: "" };
+const thread = { repo: args.repo, number: args.number, operation: "task", task: "ask" };
 
 function open(askThread?: ThreadPrompt) {
   const post = vi.fn(), press = vi.fn(() => 1);
@@ -115,7 +115,7 @@ it("keeps PR thread decisions in the host and waits for the daemon", async () =>
   const ask = vi.fn<ThreadPrompt>(async (_intent, _signal, check) => { await check(); return "done"; });
   const { session, post } = open(ask);
   prompt({ thread, caller: "private" }, reply());
-  session.receive({ ...request, command: "pr.thread.ask" });
+  session.receive({ ...request, command: "pr.task" });
   await vi.waitFor(() => { expect(post).toHaveBeenCalledOnce(); });
   expect(ask.mock.calls[0]?.[0]).toEqual({ operation: "ask", caller: "private", pr: { slug: args.repo, number: 7 } });
   expect(rpc.approveArtifactAction).toHaveBeenCalledExactlyOnceWith({ documentId: "d", path: "/a.html", confirmationId: "secret" }, expect.anything());
@@ -129,7 +129,7 @@ it("withdraws the host chooser when the page loses its trust before the decision
   }));
   const { session, post } = open(ask);
   const pending = prompt({ thread, caller: "private" }, reply());
-  session.receive({ ...request, command: "pr.thread.link" });
+  session.receive({ ...request, command: "thread.pr.link" });
   await vi.waitFor(() => { expect(ask).toHaveBeenCalledOnce(); });
   pending.reject(new ConnectError("refused", Code.PermissionDenied));
   await vi.waitFor(() => { expect(ask.mock.calls[0]?.[1].aborted).toBe(true); });

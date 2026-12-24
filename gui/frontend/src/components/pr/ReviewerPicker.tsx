@@ -219,7 +219,7 @@ function usePrSearchLoading(prRef: PrRef, term: string): boolean {
 /**
  * The add-reviewer button and its picker (T3 Code's): the pending requests (with a
  * check) and recently asked people until 2+ characters are typed, then GitHub's matches
- * for them; choosing one requests or withdraws a review (pr.review.request). Without
+ * for them; choosing one requests or withdraws a review (pr.request-review). Without
  * write access it explains why instead of listing anyone.
  */
 export function ReviewerPicker({ prRef, canUpdate }: { prRef: PrRef; canUpdate: boolean }) {

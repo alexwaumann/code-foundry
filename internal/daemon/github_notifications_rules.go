@@ -367,9 +367,9 @@ func byAuthor(p gh.PullRequest) string {
 }
 
 // openVerb is Open PR's registry verb (notification.SourceGitHub's command actions name one).
-const openVerb = "view.open.pr"
+const openVerb = "pr.open"
 
-// openAction is Open PR: the pull request's tab in the app (view.open.pr with its
+// openAction is Open PR: the pull request's tab in the app (pr.open with its
 // repository, a tab of no thread in the current space), brought forward. It never resolves
 // the card: the card goes when its condition does. The tab links out to GitHub.
 func openAction(p gh.PullRequest) notification.ActionSpec {

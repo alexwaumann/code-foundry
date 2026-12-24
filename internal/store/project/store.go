@@ -915,7 +915,7 @@ func (g *Git) CreateWorktree(ctx context.Context, opts CreateWorktreeOptions) (W
 		base = g.startPoint(ctx, m, opts)
 		// --no-track: branching from origin/main must not make origin/main the
 		// upstream, or ahead/behind and `git push` would target main. The exception is
-		// a base of origin/<branch> itself (pr.fix.findings checking out a pull
+		// a base of origin/<branch> itself (pr.task findings checking out a pull
 		// request's branch): that is the branch's own upstream, so track it, and
 		// ahead/behind, pull and a bare push work from the start. git's DWIM would do
 		// the same, but it silently branches from the default branch when

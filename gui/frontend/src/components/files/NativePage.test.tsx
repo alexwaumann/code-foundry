@@ -77,7 +77,7 @@ describe("direct artifact documents", () => {
   const tab = (page = access) => <Tab page={page} />;
   const entry = new TextEncoder().encode("<!-- cf:artifact v1 -->\n<main>Verified entry</main>");
   const ask = { type: "message", origin: "null", json: JSON.stringify({
-    type: "cf:view:read", id: 3, command: "pr.viewer", args: {}, version: 1, path: "/other", artifactId: "spoof", documentId: "spoof",
+    type: "cf:view:read", id: 3, command: "pr.list", args: {}, version: 1, path: "/other", artifactId: "spoof", documentId: "spoof",
   }) };
 
   it("uses only verified bytes and binds requests to the mounted document, even before ready", async () => {
@@ -94,7 +94,7 @@ describe("direct artifact documents", () => {
     deliver("retired", ask);
     expect(read).not.toHaveBeenCalled();
     deliver(mount.id, ask);
-    expect(read).toHaveBeenCalledExactlyOnceWith({ path: access.path, artifactId: "a", documentId: "d", resource: "pr.viewer", argsJson: "{}" }, expect.any(AbortSignal));
+    expect(read).toHaveBeenCalledExactlyOnceWith({ path: access.path, artifactId: "a", documentId: "d", resource: "pr.list", argsJson: "{}" }, expect.any(AbortSignal));
     view.rerender(tab({ ...access, documentId: "next" }));
     await waitFor(() => { expect(messages).toContainEqual({ type: "close", id: mount.id }); });
     expect(read.mock.calls[0]?.[1]).toHaveProperty("aborted", true);

@@ -133,6 +133,8 @@ func (noPullRequests) PullRequestChecks(ctx context.Context, repoSlug string, nu
 	return nil, errors.New("no pull request")
 }
 
+func (noPullRequests) PollLists(context.Context) error { return errors.New("no GitHub") }
+
 type noArtifacts struct{}
 
 func (noArtifacts) Snapshot() *artifact.Snapshot { return &artifact.Snapshot{} }

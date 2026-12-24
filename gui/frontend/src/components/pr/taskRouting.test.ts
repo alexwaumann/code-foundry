@@ -157,7 +157,7 @@ describe("isProjectRepo", () => {
 
 describe("taskVerb", () => {
   const detail = (o: { state?: string; author?: string; write?: boolean } = {}) => ({ viewerCanUpdate: o.write ?? true, pullRequest: { state: o.state ?? "open", author: o.author ?? "someone" } });
-  const kinds: TaskKind[] = ["checks", "review", "conversations", "conflicts", "behind", "review-request"];
+  const kinds: TaskKind[] = ["checks", "changes", "conversations", "conflicts", "behind", "review"];
 
   it("each kind's verb for a writer", () => {
     expect(kinds.map((k) => taskVerb(k, detail(), "me"))).toEqual(["Fix", "Address", "Address", "Resolve", "Update", "Review"]);
@@ -167,11 +167,11 @@ describe("taskVerb", () => {
     { name: "no task", task: null, d: detail(), want: null },
     { name: "merged", task: "checks", d: detail({ state: "merged" }), want: null },
     { name: "closed", task: "conflicts", d: detail({ state: "closed" }), want: null },
-    { name: "closed review request", task: "review-request", d: detail({ state: "closed" }), want: null },
+    { name: "closed review request", task: "review", d: detail({ state: "closed" }), want: null },
     { name: "read access: no push task", task: "checks", d: detail({ write: false }), want: null },
     { name: "read access: behind needs a push too", task: "behind", d: detail({ write: false }), want: null },
-    { name: "read access: a review needs no push", task: "review-request", d: detail({ write: false }), want: "Review" },
-    { name: "read access, the author: may push", task: "review", d: detail({ write: false, author: "Me" }), want: "Address" },
+    { name: "read access: a review needs no push", task: "review", d: detail({ write: false }), want: "Review" },
+    { name: "read access, the author: may push", task: "changes", d: detail({ write: false, author: "Me" }), want: "Address" },
   ] as const)("$name", ({ task, d, want }) => {
     expect(taskVerb(task, d, "me")).toBe(want);
   });

@@ -213,7 +213,7 @@ func TestThreadArguments(t *testing.T) {
 	}
 	args := must{Note: "n"}
 	*ThreadOf(&args) = "s-1"
-	if args.ID != "s-1" || ThreadOf(&None{}) != nil || ThreadOf(&PRBranchArgs{}) != nil {
+	if args.ID != "s-1" || ThreadOf(&None{}) != nil || ThreadOf(&PRListArgs{}) != nil {
 		t.Errorf("%+v", args)
 	}
 	if _, ok := Lookup("test"); ok {
@@ -402,8 +402,8 @@ func TestLookup(t *testing.T) {
 	if !slices.IsSorted(names) || !slices.Contains(names, "pr.merge") {
 		t.Errorf("operations %q", names)
 	}
-	if op, ok := Lookup("pr.branch"); !ok || op != PRBranch.Operation || !op.Watch {
-		t.Errorf("pr.branch is %+v, %v", op, ok)
+	if op, ok := Lookup("pr.list"); !ok || op != PRList.Operation || !op.Watch {
+		t.Errorf("pr.list is %+v, %v", op, ok)
 	}
 	if _, ok := Lookup("plugin.enable"); ok {
 		t.Error("plugin management is open to pages")
@@ -413,7 +413,7 @@ func TestLookup(t *testing.T) {
 		t.Errorf("thread.archive takes %q outside a plugin, %v in one", got, archive.Args())
 	}
 	merge, _ := Lookup("pr.merge")
-	if got := Names(merge.Args()); !slices.Equal(got, []string{"repo", "number", "method", "headSha", "deleteBranch"}) {
+	if got := Names(merge.Args()); !slices.Equal(got, []string{"repo", "number", "method", "head", "deleteBranch"}) {
 		t.Errorf("pr.merge takes %q", got)
 	}
 }

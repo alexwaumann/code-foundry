@@ -1,0 +1,1 @@
+{"pullRequest":{"number":7},"commit":{"sha":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","checks":{"total":0,"passed":0,"failed":0,"pending":0,"skipped":0,"items":[{"id":"lint","name":"lint","provider":"status","status":"completed","conclusion":"success"}],"more":true}},"fetchedAt":"2026-12-14T09:30:15.120Z"}

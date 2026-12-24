@@ -25,9 +25,9 @@
  *        posts when it turned the plugin off, running: withdrawn)
  *   POST /__mock/notifications/github[?quiet=1&seen=0|1]   (the daemon's four GitHub cards: review again
  *        naming s-2, its review thread on an older head (Re-review in same thread: pr.task
- *        review-request --thread s-2), review requested with no review thread (Review in new
- *        thread: pr.task review-request --clone=false), changes requested naming s-4, a merge
- *        conflict; Open PR runs view.open.pr --repo --number --focus, the pull request's tab
+ *        review --thread s-2), review requested with no review thread (Review in new
+ *        thread: pr.task review --clone=false), changes requested naming s-4, a merge
+ *        conflict; Open PR runs pr.open --repo --number --focus, the pull request's tab
  *        of no thread. The world turns its dashboard into one the rules post them for and links
  *        s-2 as gp#14's review, mock/ghNotifications.ts)
  *   POST /__mock/notifications/act-fail?message=…   (the next notification.act fails with it; empty: none)

@@ -31,7 +31,7 @@ func refuses(t *testing.T, m *plugin.Manager, name, args string) {
 func TestPullRequestTabArgs(t *testing.T) {
 	m := manager(t, deps())
 	for _, args := range []string{onPR + `,"url":"https://example.org"}`, `{"repo":"owner/repo","number":0}`, `{"repo":"owner/repo"}`, `{"repo":"a/..","number":7}`} {
-		refuses(t, m, "pr.show", args)
+		refuses(t, m, "pr.open", args)
 	}
 	for _, path := range []string{"../x", "/x", "a//b", "."} {
 		refuses(t, m, "pr.diff.show", fmt.Sprintf(`%s,"path":%q}`, onPR, path))
@@ -52,20 +52,25 @@ func TestPullRequestToAThread(t *testing.T) {
 		}
 		return *res.Question.Thread
 	}
-	for _, op := range []string{"link", "ask", "explain", "fix"} {
-		if got := work("pr.thread."+op, onPR+"}"); got != (plugin.ThreadWork{Repo: "owner/repo", Number: 7, Operation: op}) {
-			t.Errorf("%s: %+v", op, got)
+	for _, args := range []string{onPR + "}", onPR + `,"pick":true}`} {
+		if got := work("thread.pr.link", args); got != (plugin.ThreadWork{Repo: "owner/repo", Number: 7, Operation: "link"}) {
+			t.Errorf("link %s: %+v", args, got)
 		}
 	}
-	for _, kind := range []string{"checks", "review", "conversations", "conflicts", "behind", "review-request"} {
-		if got := work("pr.thread.task", onPR+`,"kind":"`+kind+`"}`); got != (plugin.ThreadWork{Repo: "owner/repo", Number: 7, Operation: "task", Task: kind}) {
+	for _, kind := range pageapi.PullRequestTaskKind("").Values() {
+		if got := work("pr.task", onPR+`,"kind":"`+kind+`"}`); got != (plugin.ThreadWork{Repo: "owner/repo", Number: 7, Operation: "task", Task: kind}) {
 			t.Errorf("%s: %+v", kind, got)
 		}
 	}
-	for _, field := range []string{"thread", "id", "question", "kind", "caller"} {
-		refuses(t, m, "pr.thread.ask", onPR+`,"`+field+`":"other"}`)
+	// The user picks the thread: a page names none, and says nothing to it.
+	for _, field := range []string{"thread", "id", "question", "text", "caller"} {
+		refuses(t, m, "pr.task", onPR+`,"kind":"ask","`+field+`":"other"}`)
+		refuses(t, m, "thread.pr.link", onPR+`,"`+field+`":"other"}`)
 	}
-	for _, args := range []string{"{}", onPR + "}", onPR + `,"kind":"send"}`, onPR + `,"kind":"checks","thread":"s-1"}`} {
-		refuses(t, m, "pr.thread.task", args)
+	for _, args := range []string{"{}", onPR + "}", onPR + `,"kind":"send"}`, onPR + `,"kind":"checks","thread":"s-1"}`, onPR + `,"kind":"checks","pick":false}`} {
+		refuses(t, m, "pr.task", args)
+	}
+	for _, args := range []string{onPR + `,"pick":false}`, onPR + `,"linked":false}`} {
+		refuses(t, m, "thread.pr.link", args)
 	}
 }

@@ -138,8 +138,8 @@ export interface Snapshot<Model = ViewContext, Location = ViewLocation> {
   requests: readonly string[];
 }
 
-type ReviewArgs = { headSha: string } & ({ verdict: "approve"; body?: string } | { verdict: "comment" | "request-changes"; body: string });
-type AutoMergeArgs = { on: false } | { on?: true; method: MergeMethod; headSha: string };
+type ReviewArgs = { head: string } & ({ verdict: "approve"; body?: string } | { verdict: "comment" | "request-changes"; body: string });
+type AutoMergeArgs = { on: false } | { on?: true; method: MergeMethod; head: string };
 
 export type SurfaceTarget =
   | { surface: string; item?: never; repo?: never; number?: never }
@@ -160,7 +160,8 @@ type DependentArgs = Narrowed<{
   "surface.open": SurfaceTarget;
   "pr.review": PullRequestTarget & ReviewArgs;
   "pr.auto-merge": PullRequestTarget & AutoMergeArgs;
-  "pr.checks": PullRequestTarget;
+  /** A pull request, or without one the tab's thread's. */
+  "pr.get": (PullRequestTarget & { fresh?: boolean }) | { repo?: undefined; number?: undefined; fresh?: boolean };
 }>;
 type ArgsOf<K extends keyof Declared> = K extends keyof DependentArgs ? DependentArgs[K] : Declared[K][0];
 /** Arguments without a required member can be left out altogether. */

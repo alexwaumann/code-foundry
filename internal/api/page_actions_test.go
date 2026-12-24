@@ -152,6 +152,7 @@ func TestArtifactActions(t *testing.T) {
 	question := func(s *stream) string { t.Helper(); return asks(s, "Revert #7?").Id }
 	const rename = `{"id":"s-1","name":"Example"}`
 	const target = `{"repo":"Org/Repo","number":7}`
+	const askTarget = `{"repo":"Org/Repo","number":7,"kind":"ask","pick":true}`
 	fail(invoke(ctx, "plugin.enable", "{}"), connect.CodeInvalidArgument)
 	fail(invoke(ctx, "surface.open", `{"surface":"main"}`), connect.CodeInvalidArgument)
 	e.trust(t, path, false)
@@ -235,23 +236,23 @@ func TestArtifactActions(t *testing.T) {
 
 	// A navigation is asked and answered in the same way, and says where it leads to the
 	// window alone.
-	task := invoke(ctx, "pr.thread.ask", target)
+	task := invoke(ctx, "pr.task", askTarget)
 	q := asks(task, "")
-	if w := q.Thread; w.GetRepo() != "org/repo" || w.GetNumber() != 7 || w.GetOperation() != "ask" {
+	if w := q.Thread; w.GetRepo() != "org/repo" || w.GetNumber() != 7 || w.GetOperation() != "task" || w.GetTask() != "ask" {
 		t.Fatalf("wrong work %v", q)
 	}
 	approve("other", q.Id, connect.CodeFailedPrecondition)
 	approve(p.DocumentID, q.Id, 0)
 	result(task, "")
 	approve(p.DocumentID, q.Id, connect.CodeFailedPrecondition)
-	task = invoke(ctx, "pr.thread.ask", target)
+	task = invoke(ctx, "pr.task", askTarget)
 	q = asks(task, "")
 	old = p.DocumentID
 	retrust()
 	fail(task, connect.CodePermissionDenied)
 	approve(old, q.Id, connect.CodeFailedPrecondition)
 
-	result(invoke(ctx, "pr.show", target), `{"existing":true,"focused":true}`)
+	result(invoke(ctx, "pr.open", target), `{"existing":true,"focused":true}`)
 
 	changed := invoke(ctx, "pr.revert", target)
 	id = question(changed)

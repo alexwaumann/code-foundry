@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"maps"
+	"regexp"
 	"strings"
 	"sync"
 	"testing"
@@ -17,6 +18,7 @@ import (
 	core "github.com/alexwaumann/code-foundry/internal/layout"
 	"github.com/alexwaumann/code-foundry/internal/store/layout/layouttest"
 	"github.com/alexwaumann/code-foundry/internal/store/notification"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // richThread can show every surface: placed in a workspace and a worktree, with a
@@ -79,6 +81,12 @@ func opened(t *testing.T, reg *command.Registry, res command.Result) *core.Tab {
 	switch j := res.JSON.(type) {
 	case command.PanelResult:
 		id = j.Tab
+	case pageapi.NavigationResult: // pr.open's is a page's: its message names the tab
+		m := regexp.MustCompile(`\btab (t-[\w-]+)`).FindStringSubmatch(res.Message)
+		if m == nil {
+			t.Fatalf("message %q names no tab", res.Message)
+		}
+		id = m[1]
 	case command.PageTabResult:
 		id = j.Tab
 	default:
@@ -221,7 +229,7 @@ func TestItemVerbThreadScope(t *testing.T) {
 			if tb := opened(t, reg, res); tb.Kind != "mcp" || tb.Thread != tt.wantThread {
 				t.Errorf("tab = %+v, want mcp of %s", tb, tt.wantThread)
 			}
-			if out := res.JSON.(command.PanelResult); out.Thread != tt.wantThread || out.TabFocused != tt.wantFocus || out.Windows != 1 {
+			if out := must(panelOf(res)); out.Thread != tt.wantThread || out.TabFocused != tt.wantFocus || out.Windows != 1 {
 				t.Errorf("JSON = %+v, want thread %s, focused %v, windows 1", out, tt.wantThread, tt.wantFocus)
 			}
 			if res.Message != tt.wantMsg {
@@ -239,7 +247,7 @@ func TestItemVerbWithoutAWindow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if out := res.JSON.(command.PanelResult); out.Windows != 0 || out.Tab == "" {
+	if out := must(panelOf(res)); out.Windows != 0 || out.Tab == "" {
 		t.Errorf("JSON = %+v, want a tab and no window", out)
 	}
 	if !strings.HasSuffix(res.Message, "; no app window is open") {
@@ -285,8 +293,8 @@ func TestPageVerbs(t *testing.T) {
 		{name: "no presence", ctx: inThread, deps: panelDeps{windows: 1}, wantMsg: "windows=1"},
 	}
 	sheets := map[string]string{"view.usage": command.ViewUsage, "view.settings": command.ViewSettings, "help.open": command.ViewHelp}
-	tabs := map[string]string{"view.pullrequests": "prs", "view.projects": "projects"}
-	for _, verb := range []string{"view.usage", "view.settings", "help.open", "view.pullrequests", "view.projects"} {
+	tabs := map[string]string{"pr.dashboard.open": "prs", "view.projects": "projects"}
+	for _, verb := range []string{"view.usage", "view.settings", "help.open", "pr.dashboard.open", "view.projects"} {
 		for _, tt := range tests {
 			t.Run(verb+"/"+tt.name, func(t *testing.T) {
 				reg, emit := panelRegistryWith(t, &commandtest.Thread{}, tt.deps)
@@ -364,7 +372,7 @@ func TestPanelFile(t *testing.T) {
 	}
 }
 
-// view.open.pr: a number the thread links names that link's repository; otherwise the
+// pr.open: a number the thread links names that link's repository; otherwise the
 // thread's project's. The gh store must know it.
 func TestPanelPR(t *testing.T) {
 	inThread := command.Context{ActiveThreadID: "s-aaaaaaaaaaa1"}
@@ -411,7 +419,7 @@ func TestPanelPR(t *testing.T) {
 			if tt.repo != "" {
 				args["repo"] = tt.repo
 			}
-			res, err := reg.Invoke(context.Background(), inThread, "view.open.pr", args)
+			res, err := reg.Invoke(context.Background(), inThread, "pr.open", args)
 			if checkItemErr(t, err, tt.code, tt.argErr) {
 				openedNothing(t, reg, emit)
 				return

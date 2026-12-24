@@ -156,7 +156,7 @@ test("a pull request opens at a file, shows more of it around a change, and list
     model: { repo: "o/r", number: 7, threadId: "s-1" }, location: { path: "src/a.ts", seq: 1 },
     answers: {
       // Pushed to since: the diff is still of the commit that the detail has.
-      "pr.detail": {
+      "pr.get": {
         commit: { sha, baseSha: "b".repeat(40), current: false },
         pullRequest: { number: 7, title: "Seven", head: { sha: "c".repeat(40), branch: "seven" }, base: { branch: "main" }, state: "open", author: { login: "o" }, url: "https://github.com/o/r/pull/7" },
         reviewers: { items: [], more: false }, viewer: { canUpdate: false, canClose: false, canReopen: false },

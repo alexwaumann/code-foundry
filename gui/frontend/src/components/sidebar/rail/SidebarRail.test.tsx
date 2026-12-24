@@ -96,7 +96,7 @@ beforeEach(async () => {
   useShellSidebarStore.setState({ needsCollapsed: false, activeCollapsed: false });
   resetNeeds();
   useSettingsStore.setState({ snapshot: null });
-  useCommandsStore.setState({ commands: [cmd("thread.new", "New Thread"), cmd("search.open", "Search Threads"), cmd("ui.palette.open", "Command Palette"), cmd("view.usage", "Usage"), cmd("help.open", "Help"), cmd("view.settings", "Settings"), cmd("view.pullrequests", "Show Pull Requests"), cmd("view.projects", "Show Projects")] });
+  useCommandsStore.setState({ commands: [cmd("thread.new", "New Thread"), cmd("search.open", "Search Threads"), cmd("ui.palette.open", "Command Palette"), cmd("view.usage", "Usage"), cmd("help.open", "Help"), cmd("view.settings", "Settings"), cmd("pr.dashboard.open", "Show Pull Requests"), cmd("view.projects", "Show Projects")] });
   useUiStore.setState({ selection: HOME, cursorKey: null, sidebarExpanded: false, workingCollapsed: false, snoozedCollapsed: true, archivedCollapsed: true });
   useProjectsStore.setState({ byId: { api: PROJECT } as never, order: ["api"] });
   setThreads(
@@ -379,7 +379,7 @@ describe("the rail's menu and footer", () => {
 
 describe("the rail's page buttons", () => {
   it.each([
-    ["rail-pullrequests", "view.pullrequests"],
+    ["rail-pullrequests", "pr.dashboard.open"],
     ["rail-projects", "view.projects"],
   ])("%s runs %s, as the palette does", async (testId, command) => {
     show();

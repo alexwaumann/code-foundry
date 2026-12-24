@@ -136,7 +136,7 @@ func TestPluginNavigation(t *testing.T) {
 	call("surface.open", `{"surface":"hidden","item":"one"}`, true, plugin.ErrFailedPrecondition)
 	call("surface.open", `{"surface":"missing"}`, true, plugin.ErrNotFound)
 	call("pr.diff.show", `{"repo":"owner/repo","number":42,"path":"../x"}`, true, plugin.ErrInvalidArgument)
-	call("pr.show", `{"repo":"owner/repo","number":42}`, true, nil)
+	call("pr.open", `{"repo":"owner/repo","number":42}`, true, nil)
 	for _, path := range []string{"foo", "bar"} {
 		res := call("pr.diff.show", `{"repo":"owner/repo","number":42,"path":"`+path+`"}`, true, nil)
 		var status struct{ Existing bool }

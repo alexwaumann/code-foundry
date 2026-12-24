@@ -53,7 +53,7 @@ function ReviewerSearch(props: EditorProps) {
     if (actions.busy || !permitted) return;
     const { kind, login } = person;
     const ok = await actions.run(reviewerKey(person), () =>
-      view.invoke("pr.review.request", { ...target, login, kind, requested }),
+      view.invoke("pr.request-review", { ...target, login, kind, requested }),
       (requested ? "Requested review from @" : "Withdrew request for @") + login);
     if (!ok) return;
     setConfirmed(prev => new Map(prev).set(reviewerKey(person), requested));

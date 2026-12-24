@@ -17,8 +17,8 @@ const fields = [
 
 /** The reader's review of the pull request, written in the app's dialog. Shown to those that GitHub takes one from. It is of `head`, the commit whose diff they see, whatever was pushed since. */
 export function Review({ target, head, onProblem }: { target: PullRequestTarget; head: string | undefined; onProblem: (problem: string) => void }) {
-  const login = useResource("pr.viewer", {}, { select: ["account.login"] }).data?.account?.login.toLowerCase() ?? "";
-  const detail = useResource("pr.detail", target, { select: fields }).data;
+  const login = useResource("pr.list", { relation: "authored" }, { select: ["account.login"] }).data?.account?.login.toLowerCase() ?? "";
+  const detail = useResource("pr.get", target, { select: fields }).data;
   const [draft, setDraft] = useDraft<DialogValue | null>("review", null);
   const [busy, setBusy] = useState(false);
   const asking = useRef<AbortController | null>(null);
@@ -53,7 +53,7 @@ export function Review({ target, head, onProblem }: { target: PullRequestTarget;
     // Kept until GitHub has it.
     setDraft(answer.data);
     setBusy(true);
-    const result = await view.invoke("pr.review", { ...target, verdict: answer.data.choice as Verdict, body: answer.data.text.trim(), headSha: head });
+    const result = await view.invoke("pr.review", { ...target, verdict: answer.data.choice as Verdict, body: answer.data.text.trim(), head });
     setBusy(false);
     if (result.ok) setDraft(null);
     else onProblem(result.error);

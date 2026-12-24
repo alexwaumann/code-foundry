@@ -2,21 +2,53 @@
 import { useMemo } from "react";
 import { detailState } from "./detail.js";
 import { useResource } from "@cf/view";
-const all = { projects: true };
+/** A row's fields, each written whole from items: the check of what a page reads matches whole paths. */
 const row = [
-    "repo", "number", "title", "author.login", "state", "draft", "partial", "head.branch", "head.sha", "checks", "mergeable", "mergeStatus",
-    "review", "commentCount", "reviewCount", "additions", "deletions", "updatedAt", "mergedAt",
+    "items.repo", "items.number", "items.title", "items.author.login", "items.state", "items.draft", "items.partial", "items.head.branch",
+    "items.head.sha", "items.checks", "items.mergeable", "items.mergeStatus", "items.review", "items.commentCount", "items.reviewCount",
+    "items.additions", "items.deletions", "items.updatedAt", "items.mergedAt",
 ];
-const lists = ["authored", "reviewRequested", "reviewed", "recentlyMerged", "projectOpen", "projectMerged"];
-const board = [
-    ...lists.flatMap(list => [...row.map(field => `${list}.items.${field}`), `${list}.total`]),
-    "projectOpen.searchUrl", "projectMerged.searchUrl", "account.login", "trackedRepos", "stats.months",
-];
-const status = ["disabled", "authenticated", "error", "projectsError", "stats.error", "fetchedAt", "projectsFetchedAt"];
+/** Each list of the page is one pr.list: the app's copy of the polls, which asks GitHub for nothing. */
+const lists = {
+    authored: { relation: "authored" }, reviewRequested: { relation: "review-requested" }, reviewed: { relation: "reviewed" },
+    recentlyMerged: { relation: "merged" }, projectOpen: { relation: "project", state: "open" }, projectMerged: { relation: "project", state: "merged" },
+};
+const list = [...row, "total", "searchUrl"];
+/** What is the user's and not one list's, which the user's own list brings along. */
+const account = ["account.login", "trackedRepos", "stats.months"];
+const status = ["disabled", "authenticated", "error", "stats.error", "fetchedAt"];
+const projectsStatus = ["error", "fetchedAt"];
 /** The lists and the charts. Without the times of the last fetch, which move each minute: the rows are sent again only when one of them changed. */
-export const useBoard = () => useResource("pr.dashboard", all, { select: board });
+export function useBoard() {
+    const authored = useResource("pr.list", lists.authored, { select: [...list, ...account] });
+    const reviewRequested = useResource("pr.list", lists.reviewRequested, { select: list });
+    const reviewed = useResource("pr.list", lists.reviewed, { select: list });
+    const recentlyMerged = useResource("pr.list", lists.recentlyMerged, { select: list });
+    const projectOpen = useResource("pr.list", lists.projectOpen, { select: list });
+    const projectMerged = useResource("pr.list", lists.projectMerged, { select: list });
+    const all = [authored, reviewRequested, reviewed, recentlyMerged, projectOpen, projectMerged];
+    return useMemo(() => {
+        const error = all.find(r => r.error)?.error;
+        if (!authored.data || !reviewRequested.data || !reviewed.data || !recentlyMerged.data || !projectOpen.data || !projectMerged.data)
+            return { error };
+        const { account, trackedRepos, stats, ...mine } = authored.data;
+        return {
+            error, data: {
+                authored: mine, reviewRequested: reviewRequested.data, reviewed: reviewed.data, recentlyMerged: recentlyMerged.data,
+                projectOpen: projectOpen.data, projectMerged: projectMerged.data, account, trackedRepos, stats,
+            },
+        };
+    }, all.flatMap(r => [r.data, r.error]));
+}
 /** When the lists were fetched, and what went wrong. */
-export const useStatus = () => useResource("pr.dashboard", all, { select: status });
+export function useStatus() {
+    const mine = useResource("pr.list", lists.authored, { select: status });
+    const projects = useResource("pr.list", lists.projectOpen, { select: projectsStatus });
+    return useMemo(() => ({
+        error: mine.error ?? projects.error,
+        data: mine.data && { ...mine.data, projectsError: projects.data?.error, projectsFetchedAt: projects.data?.fetchedAt },
+    }), [mine.data, mine.error, projects.data, projects.error]);
+}
 const standing = [
     "pullRequest", "commit.sha", "commit.current", "commit.baseSha", "commit.checks", "commit.mergeable", "commit.mergeStatus",
     "commit.additions", "commit.deletions", "commit.changedFiles", "commit.commits.total", "commit.commits.more", "reviewers",
@@ -32,7 +64,7 @@ const written = ["body", "labels", "commit.commits.items", "comments", "reviewTh
  * the rest with empty texts, and `missing` says why the texts are not there.
  */
 export function useDetail(target) {
-    const now = useResource("pr.detail", target, { select: standing });
-    const texts = useResource("pr.detail", target, { select: written });
+    const now = useResource("pr.get", target, { select: standing });
+    const texts = useResource("pr.get", target, { select: written });
     return useMemo(() => detailState(now, texts), [now.data, now.error, now.loading, texts.data, texts.error, texts.code]);
 }

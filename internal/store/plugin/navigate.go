@@ -25,7 +25,7 @@ type Navigator[A, D any] interface {
 type ThreadWork struct {
 	Repo   string
 	Number int32
-	// Operation is the last word of the navigation's name: link, ask, explain, fix or task.
+	// Operation is link (thread.pr.link) or task (pr.task).
 	Operation string
 	// Task is which one of pageapi.PullRequestTaskKind, for a task.
 	Task string

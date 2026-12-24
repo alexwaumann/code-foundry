@@ -21,7 +21,7 @@ function cmd(name: string, title: string, category: string, keybindings: string[
 const COMMANDS = [
   cmd("app.relaunch", "Relaunch App", "App"),
   cmd("app.echo_path", "Echo Path", "App"),
-  cmd("pr.refresh", "Refresh Pull Request", "Pull Request"),
+  cmd("pr.get", "Refresh Pull Request", "Pull Request"),
   cmd("thread.new", "New Thread", "Thread", ["cmd+n"]),
   cmd("help.open", "Keyboard Shortcuts and Help", "View", ["cmd+/"]),
   cmd("view.settings", "Settings", "View", ["cmd+,"]),

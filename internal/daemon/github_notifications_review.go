@@ -12,14 +12,14 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 )
 
-// The review cards and review threads: a thread pr.task review-request handed a pull
+// The review cards and review threads: a thread pr.task review handed a pull
 // request (its link's Role is review) is the pull request's review thread. "Review
 // requested" and "Review again" follow it:
 //
-//   - no review thread: Open PR and Review in new thread (pr.task review-request
+//   - no review thread: Open PR and Review in new thread (pr.task review
 //     --clone=false, focused: a worktree on the head branch and the review link);
 //   - a review thread that has not taken the push: the card names it, Open PR and
-//     Re-review in same thread (pr.task review-request --thread <id>, no focus);
+//     Re-review in same thread (pr.task review --thread <id>, no focus);
 //   - a review thread took the push (its recorded head is the head now): no card, and an
 //     active one is withdrawn, except "Review again" for a dismissed review, which names
 //     the thread with Open PR only.
@@ -92,7 +92,7 @@ const (
 const taskVerb = "pr.task"
 
 func reviewTaskAction(label string, p gh.PullRequest, args map[string]string) notification.ActionSpec {
-	a := map[string]string{"repo": ghRepoName(p), "number": strconv.Itoa(p.Number), "kind": "review-request"}
+	a := map[string]string{"repo": ghRepoName(p), "number": strconv.Itoa(p.Number), "kind": "review"}
 	for k, v := range args {
 		a[k] = v
 	}

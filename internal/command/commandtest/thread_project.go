@@ -52,7 +52,8 @@ func (s *Thread) RemoveProject(_ context.Context, id, project string) (*v1.Threa
 // number read from an "owner/name#N" or …/pull/N reference; anything else is
 // INVALID_ARGUMENT), or linked false when its URL is already there. With review the link
 // (new or existing) is marked a review of review_head_sha (an empty one keeps the
-// recorded head). LinkErr fails it after the call is recorded.
+// recorded head). With off it takes the link out, and says whether it was there. LinkErr
+// fails it after the call is recorded.
 func (s *Thread) LinkPullRequest(_ context.Context, p command.LinkThreadPullRequestParams) (*command.LinkThreadPullRequestResult, error) {
 	if err := s.do(p); err != nil {
 		return nil, err
@@ -66,6 +67,11 @@ func (s *Thread) LinkPullRequest(_ context.Context, p command.LinkThreadPullRequ
 	}
 	cur := s.current(p.ID)
 	l := &v1.LinkedPullRequest{Slug: slug, Number: int32(n), Url: "https://github.com/" + slug + "/pull/" + strconv.Itoa(n)}
+	if p.Off {
+		had := slices.ContainsFunc(cur.GetLinkedPullRequests(), func(x *v1.LinkedPullRequest) bool { return strings.EqualFold(x.GetUrl(), l.GetUrl()) })
+		cur.LinkedPullRequests = slices.DeleteFunc(cur.LinkedPullRequests, func(x *v1.LinkedPullRequest) bool { return strings.EqualFold(x.GetUrl(), l.GetUrl()) })
+		return &command.LinkThreadPullRequestResult{Thread: cur, Removed: had, Link: l}, nil
+	}
 	linked := true
 	for _, x := range cur.GetLinkedPullRequests() {
 		if strings.EqualFold(x.GetUrl(), l.GetUrl()) {

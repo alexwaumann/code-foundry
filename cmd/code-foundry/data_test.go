@@ -132,7 +132,7 @@ func TestDataWatch(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			out := &interrupted{&stdout, strings.Count(tc.stdout, "\n"), cancel}
 			cl := &cli{stdout: out, stderr: &stderr, connect: func(context.Context) (*client.Client, error) { return c, nil }}
-			err := presentDataWatch(ctx, cl, c, &v1.UiContext{ActiveThreadId: "s-1"}, map[string]string{"resource": "pr.viewer", "args": "{}", "select": "a,b.c"}, tc.json)
+			err := presentDataWatch(ctx, cl, c, &v1.UiContext{ActiveThreadId: "s-1"}, map[string]string{"resource": "pr.list", "args": "{}", "select": "a,b.c"}, tc.json)
 			if !ended(err, tc.wantErr) || (err == nil) != (tc.wantErr == nil) {
 				t.Errorf("err = %v, want %v", err, tc.wantErr)
 			}
@@ -148,7 +148,7 @@ func TestDataWatch(t *testing.T) {
 				t.Errorf("%d watches, want %d", len(d.asked), len(tc.scripts))
 			}
 			for _, q := range d.asked {
-				if q.Resource != "pr.viewer" || q.ArgsJson != "{}" || q.ThreadId != "s-1" || strings.Join(q.Select, " ") != "a b.c" {
+				if q.Resource != "pr.list" || q.ArgsJson != "{}" || q.ThreadId != "s-1" || strings.Join(q.Select, " ") != "a b.c" {
 					t.Errorf("asked %v", q)
 				}
 			}

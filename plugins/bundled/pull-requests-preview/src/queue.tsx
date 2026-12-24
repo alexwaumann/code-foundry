@@ -151,7 +151,7 @@ function Board({ data, hosted }: { data: Lists; hosted: boolean }) {
   }, []);
   function prefetch(pr: PullRequestTarget) {
     hint.current();
-    hint.current = view.prefetch("pr.detail", pr);
+    hint.current = view.prefetch("pr.get", pr);
   }
 
   const partial = summary.projects.capped || summary.merged.capped;
@@ -251,7 +251,7 @@ function Board({ data, hosted }: { data: Lists; hosted: boolean }) {
             if (!e.repeat) external();
           }
         }}
-        onClick={e => e.metaKey ? external() : void run("open", () => hosted ? view.invoke("pr.show", target(pr)) :
+        onClick={e => e.metaKey ? external() : void run("open", () => hosted ? view.invoke("pr.open", target(pr)) :
           view.invoke("surface.open", { surface: "detail", ...target(pr) }))}>
         <Cells layout={layout} row={item.row} viewer={data.account?.login} now={now} />
       </button>;

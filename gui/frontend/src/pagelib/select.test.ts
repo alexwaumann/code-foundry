@@ -1,36 +1,36 @@
 // @vitest-environment node
 import { describe, expect, expectTypeOf, it } from "vitest";
-import type { Dashboard as DashboardResult, PullRequest, PullRequestDetail } from "./operations";
+import type { PullRequest, PullRequestDetail, PullRequestList as ListResult } from "./operations";
 import type { FieldPath, Selected } from "./select";
 import type { PageReads, PageResources, PageResult, ReadOptions, useResource, ViewClient } from "./view";
 
 describe("the types of select", () => {
-  type Dashboard = FieldPath<DashboardResult>;
+  type List = FieldPath<ListResult>;
 
   it("names the fields of a result, through objects that may be missing and through lists", () => {
-    expectTypeOf<"fetchedAt" | "account" | "account.login" | "authored" | "authored.items.number" | "authored.items.checks.state" | "projectOpen.items">().toExtend<Dashboard>();
+    expectTypeOf<"fetchedAt" | "account" | "account.login" | "items" | "items.number" | "items.checks.state" | "trackedRepos">().toExtend<List>();
     expectTypeOf<FieldPath<{ rows?: { id: string }[]; n: number | null; at: { by: string } | null }>>().toEqualTypeOf<"rows" | "rows.id" | "n" | "at" | "at.by">();
   });
 
   it("has no other path", () => {
-    expectTypeOf<"nope">().not.toExtend<Dashboard>();
-    expectTypeOf<"authored.items.0">().not.toExtend<Dashboard>();
-    expectTypeOf<"authored.items.length">().not.toExtend<Dashboard>();
-    expectTypeOf<"fetchedAt.length">().not.toExtend<Dashboard>();
-    expectTypeOf<"authored.">().not.toExtend<Dashboard>();
-    expectTypeOf<"">().not.toExtend<Dashboard>();
+    expectTypeOf<"nope">().not.toExtend<List>();
+    expectTypeOf<"items.0">().not.toExtend<List>();
+    expectTypeOf<"items.length">().not.toExtend<List>();
+    expectTypeOf<"fetchedAt.length">().not.toExtend<List>();
+    expectTypeOf<"items.">().not.toExtend<List>();
+    expectTypeOf<"">().not.toExtend<List>();
   });
 
   it("leaves only what is selected, in the shape of the result", () => {
-    expectTypeOf<Selected<DashboardResult, "authored.items.number" | "authored.items.checks.state" | "account.login">>().toEqualTypeOf<{
+    expectTypeOf<Selected<ListResult, "items.number" | "items.checks.state" | "account.login">>().toEqualTypeOf<{
       account?: { login: string };
-      authored: { items: { number: number; checks?: Pick<NonNullable<PullRequest["checks"]>, "state"> }[] };
+      items: { number: number; checks?: Pick<NonNullable<PullRequest["checks"]>, "state"> }[];
     }>();
     expectTypeOf<Selected<{ at: { by: string; on: string } | null }, "at.by">>().toEqualTypeOf<{ at: { by: string } | null }>();
   });
 
   it("takes an object or a list whole where its own name is selected, also beside a path below it", () => {
-    expectTypeOf<Selected<DashboardResult, "authored.items" | "authored.items.number">>().toEqualTypeOf<{ authored: { items: PullRequest[] } }>();
+    expectTypeOf<Selected<ListResult, "items" | "items.number">>().toEqualTypeOf<{ items: PullRequest[] }>();
     expectTypeOf<Selected<PullRequestDetail, never>>().toEqualTypeOf<PullRequestDetail>();
   });
 
@@ -51,33 +51,33 @@ describe("the types of select", () => {
     compiled((view, _, signal) => {
       type Url = PageResult<{ pullRequest: { url: string } }>;
       const target = { repo: "a/b", number: 1 };
-      expectTypeOf(view.read("pr.detail", target, { select: ["pullRequest.url"] })).resolves.toEqualTypeOf<Url>();
-      expectTypeOf(view.read("pr.detail", target, { signal, select: ["pullRequest.url"] })).resolves.toEqualTypeOf<Url>();
-      for (const whole of [view.read("pr.detail", target), view.read("pr.detail", target, { signal })]) {
-        expectTypeOf(whole).resolves.toEqualTypeOf<PageResult<PageReads["pr.detail"][1]>>();
+      expectTypeOf(view.read("pr.get", target, { select: ["pullRequest.url"] })).resolves.toEqualTypeOf<Url>();
+      expectTypeOf(view.read("pr.get", target, { signal, select: ["pullRequest.url"] })).resolves.toEqualTypeOf<Url>();
+      for (const whole of [view.read("pr.get", target), view.read("pr.get", target, { signal })]) {
+        expectTypeOf(whole).resolves.toEqualTypeOf<PageResult<PageReads["pr.get"][1]>>();
       }
       // @ts-expect-error: the result has no such field
-      void view.read("pr.detail", target, { select: ["pullRequest.titel"] });
+      void view.read("pr.get", target, { select: ["pullRequest.titel"] });
       // @ts-expect-error: this is a field of another read
-      void view.read("pr.viewer", {}, { select: ["pullRequest.title"] });
+      void view.read("pr.list", {}, { select: ["pullRequest.title"] });
     });
   });
 
   it("checks the list of a watch, and of useResource", () => {
     compiled((view, use) => {
-      type Rows = { authored: { items: { number: number }[] } };
-      view.watch("pr.dashboard", {}, (result) => { expectTypeOf(result).toEqualTypeOf<PageResult<Rows>>(); }, { select: ["authored.items.number"] });
-      view.watch("pr.dashboard", {}, (result) => { expectTypeOf(result).toEqualTypeOf<PageResult<DashboardResult>>(); });
-      expectTypeOf(use("pr.dashboard", {}, { select: ["authored.items.number"] }).data).toEqualTypeOf<Rows | undefined>();
-      expectTypeOf(use("pr.dashboard", {}).data).toEqualTypeOf<DashboardResult | undefined>();
-      const fields = ["authored.items.number", "account.login"] as const;
-      expectTypeOf(use("pr.dashboard", null, { select: fields }).data).toEqualTypeOf<{ account?: { login: string }; authored: { items: { number: number }[] } } | undefined>();
+      type Rows = { items: { number: number }[] };
+      view.watch("pr.list", {}, (result) => { expectTypeOf(result).toEqualTypeOf<PageResult<Rows>>(); }, { select: ["items.number"] });
+      view.watch("pr.list", {}, (result) => { expectTypeOf(result).toEqualTypeOf<PageResult<ListResult>>(); });
+      expectTypeOf(use("pr.list", {}, { select: ["items.number"] }).data).toEqualTypeOf<Rows | undefined>();
+      expectTypeOf(use("pr.list", {}).data).toEqualTypeOf<ListResult | undefined>();
+      const fields = ["items.number", "account.login"] as const;
+      expectTypeOf(use("pr.list", null, { select: fields }).data).toEqualTypeOf<{ account?: { login: string }; items: { number: number }[] } | undefined>();
       // @ts-expect-error: the result has no such field
-      view.watch("pr.dashboard", {}, () => {}, { select: ["authored.items.nope"] });
+      view.watch("pr.list", {}, () => {}, { select: ["items.nope"] });
       // @ts-expect-error: the result has no such field
-      use("pr.dashboard", {}, { select: ["authored.items.number", "nope"] });
+      use("pr.list", {}, { select: ["items.number", "nope"] });
       // @ts-expect-error: the fields are in the options
-      use("pr.dashboard", {}, ["authored.items.number"]);
+      use("pr.list", {}, ["items.number"]);
     });
   });
 
@@ -88,8 +88,8 @@ describe("the types of select", () => {
         if (!got.ok) throw new Error("no data");
         return got.data;
       }
-      async function some<P extends FieldPath<DashboardResult>>(options: ReadOptions<P>) {
-        const got = await view.read("pr.dashboard", {}, options);
+      async function some<P extends FieldPath<ListResult>>(options: ReadOptions<P>) {
+        const got = await view.read("pr.list", {}, options);
         return got.ok ? got.data : undefined;
       }
       return [must, some];

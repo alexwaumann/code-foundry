@@ -29,7 +29,7 @@ interface Page {
 }
 
 const NONCE = "n0nce";
-const reads = ["pr.detail", "pr.dashboard"], actions = ["pr.close"];
+const reads = ["pr.get", "pr.list"], actions = ["pr.close"];
 
 function framed(): Page {
   const posted: Record<string, unknown>[] = [];
@@ -112,7 +112,7 @@ describe.each([["an HTML page's bridge", framed], ["the client of a plugin's pag
   it("holds the arguments of a read to 8 KiB, and takes those of an action that has a file's text", async () => {
     const { cf, sent } = open();
     const text = "é".repeat(5000);
-    await expect(cf.read("pr.detail", { text })).resolves.toMatchObject({ ok: false, code: "invalid", error: "the arguments of pr.detail exceed 8 KiB" });
+    await expect(cf.read("pr.get", { text })).resolves.toMatchObject({ ok: false, code: "invalid", error: "the arguments of pr.get exceed 8 KiB" });
     void cf.invoke("pr.close", { text });
     await settled();
     expect([sent("read").length, sent("invoke").length]).toEqual([0, 1]);
@@ -135,12 +135,12 @@ describe.each([["an HTML page's bridge", framed], ["the client of a plugin's pag
   it("sends arguments as JSON has them, the fields it selects and the page's yes", async () => {
     const { cf, sent } = open();
     const args = { repo: "o/r", number: 7, gone: undefined };
-    void cf.read("pr.detail", args, { select: ["title"] });
-    cf.watch("pr.detail", args, () => {}, { select: ["title"] });
+    void cf.read("pr.get", args, { select: ["title"] });
+    cf.watch("pr.get", args, () => {}, { select: ["title"] });
     void cf.invoke("pr.close", args, { yes: true });
     void cf.invoke("pr.close", undefined, { yes: "true" });
     await settled();
-    const want = { name: "pr.detail", args: { repo: "o/r", number: 7 }, select: ["title"] };
+    const want = { name: "pr.get", args: { repo: "o/r", number: 7 }, select: ["title"] };
     expect(sent("read")).toMatchObject([want]);
     expect(sent("watch")).toMatchObject([want]);
     expect(sent("invoke").map(m => [m.name, m.args, m.yes === true])).toEqual([["pr.close", { repo: "o/r", number: 7 }, true], ["pr.close", {}, false]]);
@@ -190,7 +190,7 @@ describe.each([["an HTML page's bridge", framed], ["the client of a plugin's pag
       { ok: true, data: { number: 7 } }, { ok: true, data: null, message: "Closed" },
       { ok: false, code: "declined", error: "the user declined" }, { ok: false, code: "failed", error: "2 of 3 failed", data: { failed: 2 } },
     ];
-    const calls = [cf.read("pr.detail"), cf.invoke("pr.close"), cf.invoke("pr.close"), cf.invoke("pr.close")];
+    const calls = [cf.read("pr.get"), cf.invoke("pr.close"), cf.invoke("pr.close"), cf.invoke("pr.close")];
     await settled();
     [...sent("read"), ...sent("invoke")].forEach((m, i) => { answer(m, results[i] ?? {}); });
     await expect(Promise.all(calls)).resolves.toEqual(results);
@@ -200,9 +200,9 @@ describe.each([["an HTML page's bridge", framed], ["the client of a plugin's pag
     const { cf, sent } = open();
     const cancelled = { ok: false, code: "cancelled", error: "the page cancelled this call" };
     const early = { signal: gone() };
-    await expect(Promise.all([cf.read("pr.detail", {}, early), cf.invoke("pr.close", {}, early), cf.fetch("https://a.test/", early)])).resolves.toEqual([cancelled, cancelled, cancelled]);
+    await expect(Promise.all([cf.read("pr.get", {}, early), cf.invoke("pr.close", {}, early), cf.fetch("https://a.test/", early)])).resolves.toEqual([cancelled, cancelled, cancelled]);
     const late = new AbortController(), options = { signal: late.signal };
-    const calls = [cf.read("pr.detail", {}, options), cf.invoke("pr.close", {}, options), cf.fetch("https://a.test/", options)];
+    const calls = [cf.read("pr.get", {}, options), cf.invoke("pr.close", {}, options), cf.fetch("https://a.test/", options)];
     await settled();
     late.abort();
     await expect(Promise.all(calls)).resolves.toEqual([cancelled, cancelled, cancelled]);
@@ -212,15 +212,15 @@ describe.each([["an HTML page's bridge", framed], ["the client of a plugin's pag
   it("ends a call that the app does not answer", async () => {
     vi.useFakeTimers();
     const { cf } = open();
-    const calls = Promise.all([cf.read("pr.detail"), cf.invoke("pr.close"), cf.fetch("https://a.test/", { timeout: 1000 })]);
+    const calls = Promise.all([cf.read("pr.get"), cf.invoke("pr.close"), cf.fetch("https://a.test/", { timeout: 1000 })]);
     await vi.advanceTimersByTimeAsync(130_000);
-    await expect(calls).resolves.toEqual(["pr.detail did not answer in 16 s", "pr.close did not answer in 125 s", expect.stringMatching(/a\.test did not answer in 1 s$/)].map(error => ({ ok: false, code: "timeout", error: error as string })));
+    await expect(calls).resolves.toEqual(["pr.get did not answer in 16 s", "pr.close did not answer in 125 s", expect.stringMatching(/a\.test did not answer in 1 s$/)].map(error => ({ ok: false, code: "timeout", error: error as string })));
   });
 
   it("gives a watch each value, the last one beside a failure until it is cleared, and needs a function", async () => {
     const { cf, sent, tell } = open();
     const heard = vi.fn();
-    const stop = cf.watch("pr.detail", {}, heard);
+    const stop = cf.watch("pr.get", {}, heard);
     await settled();
     const [watch] = sent("watch");
     const offline = { ok: false, code: "unavailable", error: "offline" };
@@ -232,17 +232,17 @@ describe.each([["an HTML page's bridge", framed], ["the client of a plugin's pag
       [{ ok: true, data: { title: "One" } }], [{ ...offline, data: { title: "One" } }], [offline], [{ ok: false, code: "untrusted", error: "not trusted" }],
     ]);
     stop();
-    expect(() => cf.watch("pr.detail", {}, undefined)).toThrow(TypeError);
+    expect(() => cf.watch("pr.get", {}, undefined)).toThrow(TypeError);
   });
 
   it("has one watch at the app for the same arguments and fields, in any order", async () => {
     const { cf, sent } = open();
     const none = () => {};
     const stops = [
-      cf.watch("pr.detail", { repo: "o/r", number: 7 }, none, { select: ["title", "number"] }),
-      cf.watch("pr.detail", { number: 7, repo: "o/r" }, none, { select: ["number", "title", "number"] }),
-      cf.watch("pr.detail", { number: 7, repo: "o/r" }, none, { select: [] }),
-      cf.watch("pr.detail", { number: 7, repo: "o/r" }, none),
+      cf.watch("pr.get", { repo: "o/r", number: 7 }, none, { select: ["title", "number"] }),
+      cf.watch("pr.get", { number: 7, repo: "o/r" }, none, { select: ["number", "title", "number"] }),
+      cf.watch("pr.get", { number: 7, repo: "o/r" }, none, { select: [] }),
+      cf.watch("pr.get", { number: 7, repo: "o/r" }, none),
     ];
     await settled();
     expect(sent("watch")).toHaveLength(2);
@@ -254,18 +254,18 @@ describe.each([["an HTML page's bridge", framed], ["the client of a plugin's pag
   it("refuses what is too much: a watch past a thousand, a read past the line", async () => {
     const { cf, sent } = open();
     const extra = vi.fn();
-    for (let number = 0; number < 1000; number++) cf.watch("pr.detail", { number }, () => {});
-    cf.watch("pr.detail", { number: 1000 }, extra);
+    for (let number = 0; number < 1000; number++) cf.watch("pr.get", { number }, () => {});
+    cf.watch("pr.get", { number: 1000 }, extra);
     await settled();
     expect(extra.mock.calls).toEqual([[{ ok: false, code: "too-many", error: expect.stringContaining("1000 watches") as string }]]);
-    for (let i = 0; i < sent("read").length + 70; i++) void cf.read("pr.dashboard");
+    for (let i = 0; i < sent("read").length + 70; i++) void cf.read("pr.list");
     await settled();
-    await expect(cf.read("pr.dashboard")).resolves.toEqual({ ok: false, code: "too-many", error: expect.stringContaining("64 calls waiting") as string });
+    await expect(cf.read("pr.list")).resolves.toEqual({ ok: false, code: "too-many", error: expect.stringContaining("64 calls waiting") as string });
   });
 
   it("holds a read's place in the line at once, so a burst in one task ends where the line does", async () => {
     const { cf, sent, answer } = open();
-    const burst = Array.from({ length: 6 + 64 + 1 }, (_, number) => cf.read("pr.detail", { number }));
+    const burst = Array.from({ length: 6 + 64 + 1 }, (_, number) => cf.read("pr.get", { number }));
     await expect(burst.at(-1)).resolves.toEqual({ ok: false, code: "too-many", error: expect.stringContaining("64 calls waiting") as string });
     await settled();
     expect(sent("read")).toHaveLength(6);
@@ -275,11 +275,11 @@ describe.each([["an HTML page's bridge", framed], ["the client of a plugin's pag
     answer(sent("read")[3], { ok: true, data: 3 });
     await expect(burst[3]).resolves.toEqual({ ok: true, data: 3 });
     const late = new AbortController();
-    const cancelled = cf.read("pr.detail", { number: 99 }, { signal: late.signal });
-    await expect(cf.read("pr.detail", { number: 100 })).resolves.toEqual(full);
+    const cancelled = cf.read("pr.get", { number: 99 }, { signal: late.signal });
+    await expect(cf.read("pr.get", { number: 100 })).resolves.toEqual(full);
     late.abort();
     await expect(cancelled).resolves.toMatchObject({ ok: false, code: "cancelled" });
-    expect(await waits(cf.read("pr.detail", { number: 101 }))).toBe("waiting");
-    await expect(cf.read("pr.detail", { number: 102 })).resolves.toEqual(full);
+    expect(await waits(cf.read("pr.get", { number: 101 }))).toBe("waiting");
+    await expect(cf.read("pr.get", { number: 102 })).resolves.toEqual(full);
   });
 });

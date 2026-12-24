@@ -8,7 +8,7 @@ afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 const snap = {
   instance: "reader/file/file:1:/w/a.ts", version: 1, model: { path: "/w/a.ts" }, location: null, state: null, draft: null,
-  reads: ["pr.detail", "pr.viewer"], commands: ["pr.comment"], actions: ["click"], requests: [], theme: {},
+  reads: ["pr.get", "pr.list"], commands: ["pr.comment"], actions: ["click"], requests: [], theme: {},
 };
 const next = { ...snap, instance: "reader/file/file:1:/w/b.ts", model: { path: "/w/b.ts" } };
 
@@ -223,7 +223,7 @@ describe("another target for a page that is up", () => {
     const { view, deliver, sent } = await loadSDK();
     deliver("snapshot", snap);
     const calls = [
-      ...Array.from({ length: 9 }, () => view.read("pr.viewer")),
+      ...Array.from({ length: 9 }, () => view.read("pr.list")),
       view.invoke("pr.comment", { repo: "o/r", number: 1, body: "Hi" }),
       view.fetch("https://api.test/"),
       ...Array.from({ length: 8 }, () => view.fetch("https://api.test/waiting")),
@@ -242,7 +242,7 @@ describe("another target for a page that is up", () => {
     expect(sent("fetch")).toHaveLength(fetches);
     for (const id of old) deliver("response", { id, result: { ok: true, data: "late" } });
     // Places are free again.
-    const read = view.read("pr.viewer");
+    const read = view.read("pr.list");
     const id = sent("read").at(-1)?.id;
     deliver("response", { id, result: { ok: true, data: "new" } });
     expect(await settled(read)).toMatchObject({ ok: true, data: "new" });
@@ -250,16 +250,16 @@ describe("another target for a page that is up", () => {
 
   it("tells the page of a cancelled call while it still has the old target, and only then of the new one", async () => {
     const { view, deliver, sent } = await loadSDK();
-    deliver("snapshot", { ...snap, reads: ["pr.viewer"] });
+    deliver("snapshot", { ...snap, reads: ["pr.list"] });
     const heard: string[] = [];
     const at = () => view.getSnapshot<{ path: string }>()?.model.path ?? "";
     const end = (r: { ok: true } | { ok: false; code: string }) => (r.ok ? "ok" : r.code);
-    const retry = () => view.read("pr.viewer").then((r) => { heard.push(`again ${end(r)} at ${at()}`); });
-    void view.read("pr.viewer").then((r) => {
+    const retry = () => view.read("pr.list").then((r) => { heard.push(`again ${end(r)} at ${at()}`); });
+    void view.read("pr.list").then((r) => {
       heard.push(`read ${end(r)} at ${at()}`);
       // Nothing of this reaches the shell: it is of a target that the page is leaving.
       void view.act("click").then((r) => { heard.push(`clicked again ${end(r)} at ${at()}`); });
-      view.watch("pr.viewer", {}, (result) => { heard.push(`watch ${end(result)}`); });
+      view.watch("pr.list", {}, (result) => { heard.push(`watch ${end(result)}`); });
       return retry();
     });
     void view.act("click").then((r) => { heard.push(`act ${end(r)} at ${at()}`); });
@@ -288,7 +288,7 @@ describe("another target for a page that is up", () => {
     const { view, deliver, sent } = await loadSDK();
     deliver("snapshot", snap);
     let turns = 0;
-    const again = (): Promise<void> => view.read("pr.viewer").then((r) => { if (!r.ok && ++turns < 1000) return again(); });
+    const again = (): Promise<void> => view.read("pr.list").then((r) => { if (!r.ok && ++turns < 1000) return again(); });
     void again();
     deliver("snapshot", next);
     await changed(view, next);
@@ -300,11 +300,11 @@ describe("another target for a page that is up", () => {
   it("names its target in every message", async () => {
     const { view, deliver, named } = await loadSDK();
     const calls = () => {
-      void view.read("pr.viewer");
+      void view.read("pr.list");
       void view.invoke("pr.comment", { repo: "o/r", number: 1, body: "Hi" });
       void view.fetch("https://api.test/");
       void view.act("click");
-      view.watch("pr.viewer", {}, () => {});
+      view.watch("pr.list", {}, () => {});
       void view.remember({ fold: 1 });
       void view.rememberDraft({ text: "draft" });
     };
@@ -391,13 +391,13 @@ describe("another target for a page that is up", () => {
     const { view, deliver, sent } = await loadSDK();
     deliver("snapshot", snap);
     const [kept, dropped] = [vi.fn(), vi.fn()];
-    view.watch("pr.viewer", {}, kept);
-    const drop = view.watch("pr.detail", { repo: "o/r", number: 1 }, dropped);
+    view.watch("pr.list", {}, kept);
+    const drop = view.watch("pr.get", { repo: "o/r", number: 1 }, dropped);
     const [first, second] = sent("watchResource").map((m) => m.id as number);
     view.subscribe((s) => { if (s.instance === next.instance) drop(); });
     deliver("snapshot", next);
     await act(async () => { await Promise.resolve(); });
-    expect(sent("watchResource").slice(2)).toEqual([expect.objectContaining({ command: "pr.viewer" })]);
+    expect(sent("watchResource").slice(2)).toEqual([expect.objectContaining({ command: "pr.list" })]);
     deliver("resource", { id: first, result: { ok: true, data: "old" } });
     deliver("resource", { id: second, result: { ok: true, data: "old" } });
     expect(kept).not.toHaveBeenCalled();
@@ -412,7 +412,7 @@ describe("another target for a page that is up", () => {
     vi.stubGlobal("reportError", reported);
     deliver("snapshot", snap);
     const [kept, heard] = [vi.fn(), vi.fn()];
-    view.watch("pr.viewer", {}, kept);
+    view.watch("pr.list", {}, kept);
     const broken = new Error("no such element");
     view.subscribe((s) => { if (s.instance === next.instance) throw broken; });
     view.subscribe(heard);
@@ -452,7 +452,7 @@ describe("another target for a page that is up", () => {
   it("needs only a key in React: the old view saves for its own target as it leaves", async () => {
     const { view, useView, useResource, usePreference, useDraft, deliver, sent, named } = await loadSDK();
     function File({ path }: { path: string }) {
-      const { data } = useResource("pr.detail", { repo: path, number: 1 });
+      const { data } = useResource("pr.get", { repo: path, number: 1 });
       const [fold, setFold] = usePreference("fold", "none");
       const [note, setNote] = useDraft("note", "");
       useEffect(() => { if (fold === "none") setFold(path); }, [fold, path, setFold]);
@@ -496,7 +496,7 @@ describe("another target for a page that is up", () => {
     view.subscribe((s) => { seen.push(s.instance); });
     seen.length = 0;
     deliver("snapshot", next);
-    const read = view.read("pr.viewer");
+    const read = view.read("pr.list");
     deliver("snapshot", snap);
     expect(await settled(read)).toMatchObject({ code: "cancelled" });
     await changed(view, snap);

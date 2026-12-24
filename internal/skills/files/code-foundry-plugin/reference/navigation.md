@@ -59,7 +59,7 @@ const pr = { repo: "owner/name", number: 42 }
 review.onclick = () => cfView.invoke("surface.open", { surface: "detail", ...pr })
 build.onclick = () => cfView.invoke("surface.open", { surface: "build", item: "build-7" })
 back.onclick = () => cfView.invoke("surface.open", { surface: "queue" })
-inApp.onclick = () => cfView.invoke("pr.show", pr)
+inApp.onclick = () => cfView.invoke("pr.open", pr)
 diff.onclick = () => cfView.invoke("pr.diff.show", { ...pr, path: "src/app.ts" })
 ```
 
@@ -68,7 +68,7 @@ For the diff of a checkout use ["diff.show"](git.md#open-the-apps-diff), and for
 user has chosen.
 
 When the user selects you as a default view, `snapshot.inHostTab` is true.
-Use `cfView.invoke("pr.show", pr)` for a row in a host dashboard to respect
+Use `cfView.invoke("pr.open", pr)` for a row in a host dashboard to respect
 the user's detail preference. In a standalone tab, use the first call
 above to open your own detail.
 
@@ -80,7 +80,7 @@ copy.onclick = () => cf.copyText(detail.pullRequest.url)
 github.onclick = () => cfView.invoke("url.open", { url: detail.pullRequest.url })
 ```
 
-For a capped project list, `projectOpen` and `projectMerged` of "pr.dashboard" have the whole
+For a capped project list, "pr.list" with `relation: "project"` and a `state` has the whole
 search on GitHub as `searchUrl`. Filtered counts can describe loaded rows only.
 
 ### Prefetch what is one click away
@@ -90,7 +90,7 @@ on a row, or a tab of the page is closed. Call the function it returns when that
 
 ```js
 let end = () => {}
-row.onpointerenter = () => { end = cfView.prefetch("pr.detail", pr) }
+row.onpointerenter = () => { end = cfView.prefetch("pr.get", pr) }
 row.onpointerleave = () => end()
 ```
 
@@ -103,10 +103,10 @@ A value from before a change is never used, nor is a failure: that call reads fo
 
 | You can prefetch | |
 | --- | --- |
-| Every read that can be watched | "pr.detail", "pr.dashboard", "pr.branch", "pr.get", "pr.checks", "pr.reviewers", "pr.viewer", "repo.activity", "project.list", "project.get", "workspace.list", "workspace.get", "git.worktrees", "git.worktree", "git.changes", "git.refs", "file.stat" |
+| Every read that can be watched | "pr.get", "pr.list", "pr.reviewers", "repo.activity", "project.list", "project.get", "workspace.list", "workspace.get", "git.worktrees", "git.worktree", "git.changes", "git.refs", "file.stat" |
 | Reads of one commit | "pr.diff", "pr.file", "git.commit" |
 
-For "pr.diff" give the `sha` of `commit` of "pr.detail" as `headSha`, and its `baseSha`, here and in the read. The
+For "pr.diff" give the `sha` of `commit` of "pr.get" as `headSha`, and its `baseSha`, here and in the read. The
 same head has another patch when its base moves, so with `headSha` alone the app keeps no patch
 and the read asks again.
 
@@ -139,7 +139,7 @@ docs.onclick = () => cfView.invoke("url.open", { url: "https://example.org/guide
 
 It opens in the user's browser without a question and returns null data. It takes absolute
 http and https addresses without a user name or password, and refuses all others. A pull
-request opens there too: use "pr.show" for a tab of the app. Anybody can write a link into a
+request opens there too: use "pr.open" for a tab of the app. Anybody can write a link into a
 pull request or a file, so show where it leads, as a `title` or in its text.
 
 ### Put text in a composer
@@ -179,11 +179,11 @@ reviewers it asked recently, with `useSharedPreference` keyed by the repository
 (`"method:" + repo.toLowerCase()`): it is the plugin's own, for every tab, and the app shares
 nothing of its own with it.
 When a selected PR provider successfully reverts its current PR, the host
-can follow the new PR with a separate "pr.show" check. Keep a manual link.
+can follow the new PR with a separate "pr.open" check. Keep a manual link.
 
 ### PR detail links
 
-"pr.detail" has the addresses of a pull request's checks and comments, and its branch.
+"pr.get" has the addresses of a pull request's checks and comments, and its branch.
 
 ```js
 copyBranch.onclick = () => cf.copyText(detail.pullRequest.head.branch)
@@ -217,16 +217,16 @@ Offer these actions on any page with a PR target, including a standalone
 view. A click opens a Code Foundry dialog.
 
 ```js
-ask.onclick = () => cfView.invoke("pr.thread.ask", pr)
-explain.onclick = () => cfView.invoke("pr.thread.explain", pr)
-fix.onclick = () => cfView.invoke("pr.thread.fix", pr)
-link.onclick = () => cfView.invoke("pr.thread.link", pr)
-review.onclick = () => cfView.invoke("pr.thread.task", { ...pr, kind: "review-request" })
+ask.onclick = () => cfView.invoke("pr.task", { ...pr, kind: "ask" })
+explain.onclick = () => cfView.invoke("pr.task", { ...pr, kind: "explain" })
+fix.onclick = () => cfView.invoke("pr.task", { ...pr, kind: "findings" })
+link.onclick = () => cfView.invoke("thread.pr.link", pr)
+review.onclick = () => cfView.invoke("pr.task", { ...pr, kind: "review" })
 ```
 
-Only offer a task for a matching issue on an open PR. Use "checks",
-"review" (requested changes), "conversations", "conflicts", "behind" or
-"review-request" (a read-only review). Code Foundry checks availability,
+"ask", "explain" and "findings" start a thread of their own. Offer the others only for a
+matching issue on an open PR: "checks", "changes" (requested changes), "conversations",
+"conflicts", "behind" or "review" (a read-only review). Code Foundry checks availability,
 asks the user for the destination and shows what the agent will do.
 The user writes questions directly in the dialog. Pass no question,
 thread, model or prompt. Success returns null data. Respect a declined
@@ -258,17 +258,17 @@ The app asks in its own dialog before a merge, a close, a revert or an archive t
 would lose something. A page can answer that itself, beside the arguments:
 
 ```js
-const headSha = detail.commit.sha // the one whose checks are shown
-mergeNow.onclick = () => cfView.invoke("pr.merge", { ...pr, headSha, method }, { yes: true })
+const head = detail.commit.sha // the one whose checks are shown
+mergeNow.onclick = () => cfView.invoke("pr.merge", { ...pr, head, method }, { yes: true })
 ```
 
 Do it when the page has a clear step of its own for exactly this, such as a button that
 says "Merge now", or when the user asked for no question. Otherwise leave it out: the
 app's dialog says what is about to happen. Pass a signal too as `{ yes: true, signal }`.
 
-- It answers what the CLI's `--yes` answers. `headSha` and the like are checked as before.
+- It answers what the CLI's `--yes` answers. `head` and the like are checked as before.
 - The click is needed all the same. Yes is no way to act in the background.
-- The other questions stay: which thread gets the work (`pr.thread.*`), a link that
+- The other questions stay: which thread gets the work (`pr.task`, `thread.pr.link`), a link that
   leads off GitHub, and a second question about uncommitted work.
 
 ## Reusing a terminal for a task

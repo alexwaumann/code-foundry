@@ -138,7 +138,7 @@ describe("PrAskComposer", () => {
     expect(input()).toHaveProperty("value", "Why?");
   });
 
-  it("while its pr.ask runs: read-only, Cancel disabled, Escape and Enter ignored; it closes when the thread starts", async () => {
+  it("while its pr.task ask runs: read-only, Cancel disabled, Escape and Enter ignored; it closes when the thread starts", async () => {
     const d = deferred<string | null>();
     startPrThread.mockImplementationOnce(runningAsk(d.promise));
     const onClose = vi.fn();
@@ -165,7 +165,7 @@ describe("PrAskComposer", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it("while pr.ask for the same pull request runs from another surface: the shared spinner, the hint, nothing sent", () => {
+  it("while pr.task ask for the same pull request runs from another surface: the shared spinner, the hint, nothing sent", () => {
     usePrThreadsStore.setState({ starting: { [startingKey(REF, "ask")]: true } });
     const onClose = vi.fn();
     render(<PrAskComposer prRef={REF} focusRequest={1} onClose={onClose} />);

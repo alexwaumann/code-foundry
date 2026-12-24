@@ -23,10 +23,10 @@ type PRTaskOptions struct {
 	FollowUp bool
 	// Checkout is the new thread's worktree state (zero for a follow-up).
 	Checkout PRCheckout
-	// OffHead: a new review-request thread runs in a checkout that is not on the head
+	// OffHead: a new review thread runs in a checkout that is not on the head
 	// (a fork's pull request with no worktree on it).
 	OffHead bool
-	// NoCheckout: a new review-request thread runs with no project, so with no checkout
+	// NoCheckout: a new review thread runs with no project, so with no checkout
 	// of the repository (pr.task --clone=false, the bell's Review in new thread).
 	NoCheckout bool
 	// ForwardedFrom is, for a follow-up forwarded to the thread that owns the link,
@@ -37,7 +37,7 @@ type PRTaskOptions struct {
 	// ForwardedNoWake: the sending thread cannot be woken by this one (its subscription
 	// was refused), so the line promises no wake.
 	ForwardedNoWake bool
-	// ReviewedSince is, for a review-request follow-up into a thread that reviewed the
+	// ReviewedSince is, for a review follow-up into a thread that reviewed the
 	// pull request at an earlier head, that head: the message is a re-review of the change
 	// from it to the head now (commands_prtask_review.go). "" for a full review.
 	ReviewedSince string
@@ -80,7 +80,7 @@ func prTaskHeader(pr *v1.PullRequest, o PRTaskOptions, lead, purpose string, pus
 	checkout := "`gh pr checkout " + n + " --repo " + sanitizePRCode(info.Slug) + "`"
 	switch {
 	case !push:
-		// review-request: its own lines say how to read the code.
+		// review: its own lines say how to read the code.
 	case o.FollowUp:
 		lines = append(lines, "This thread's checkout may be on another branch. Before changing anything, check that it is on `"+head+"` (`git branch --show-current`); if not, switch to it (for example with "+checkout+"). If uncommitted work that belongs to something else is in the way, ask the user instead of moving it.")
 	case pr.GetIsCrossRepository():
@@ -323,7 +323,7 @@ func BehindPRTaskPrompt(d *v1.PullRequestDetail, o PRTaskOptions) string {
 	), "\n")
 }
 
-// ReviewRequestPRTaskPrompt is pr.task review-request: a read-only review of someone's
+// ReviewRequestPRTaskPrompt is pr.task review: a read-only review of someone's
 // pull request that ends with a suggested verdict and submits nothing. With
 // ReviewedSince (a follow-up into a thread that reviewed an earlier head) it is a
 // re-review of only what changed since (reReviewPRTaskPrompt).
@@ -355,10 +355,10 @@ func ReviewRequestPRTaskPrompt(d *v1.PullRequestDetail, o PRTaskOptions) string 
 	), "\n")
 }
 
-// reviewReadOnly is the closing rule every review-request prompt ends with.
+// reviewReadOnly is the closing rule every review prompt ends with.
 const reviewReadOnly = "This review is read-only. Do not change code, commit, or push, and do not submit a review or post a comment on GitHub unless the user asks."
 
-// reReviewPRTaskPrompt is review-request's follow-up for a thread that reviewed the pull
+// reReviewPRTaskPrompt is review's follow-up for a thread that reviewed the pull
 // request at old and whose head is now cur: review only old..cur, and when the branch was
 // rewritten (old is not an ancestor of cur) compare the two versions with git range-diff
 // against the base, or review in full. The agent checks the ancestry; the daemon does not.

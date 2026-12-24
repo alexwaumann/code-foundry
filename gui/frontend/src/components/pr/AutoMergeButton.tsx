@@ -11,7 +11,7 @@ import { SplitButton } from "./SplitButton";
 /**
  * The footer's Auto-merge, in Merge's place while requirements are pending and the
  * repository allows it: the main part turns GitHub's auto-merge on with the repository's
- * default method, the one Merge uses (pr.auto-merge --method … --head-sha: refused if the
+ * default method, the one Merge uses (pr.auto-merge --method … --head: refused if the
  * head moved; the daemon confirms first, in the success tone). The menu picks that default,
  * as Merge's does: the pick closes it and turns nothing on.
  */

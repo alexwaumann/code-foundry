@@ -7,15 +7,12 @@ import (
 	"fmt"
 	"math"
 	"path/filepath"
-	"reflect"
 	"strings"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
-	"github.com/alexwaumann/code-foundry/internal/publicrecord"
-	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // WorktreeCreator lists the projects and creates worktrees.
@@ -24,18 +21,17 @@ type WorktreeCreator interface {
 	CreateWorktree(context.Context, CreateWorktreeParams) (*v1.Worktree, error)
 }
 
-// PullRequestThreadDeps are the dependencies of pr.ask, pr.explain, pr.fix.findings
-// and pr.task: commands that start a thread about a pull request. Nil
-// backends register the commands failing with Unimplemented.
+// PullRequestThreadDeps are the dependencies of pr.task, which gives an agent something to do
+// about a pull request. Nil backends register it failing with Unimplemented.
 type PullRequestThreadDeps struct {
 	// Gh reads the pull request (GetPullRequestDetail).
 	Gh GhBackend
 	// Project lists registered projects (to find the clone of the slug and its
-	// worktrees) and creates the head branch's worktree for pr.fix.findings.
+	// worktrees) and creates the head branch's worktree for the kinds that push.
 	Project WorktreeCreator
 	// Thread starts the thread (Create with an initial prompt).
 	Thread ThreadBackend
-	// GitOps fetches origin before pr.fix.findings and pr.task create a worktree.
+	// GitOps fetches origin before pr.task creates a worktree.
 	GitOps GitOpsBackend
 	// Clone clones a repository that no project is a clone of, for pr.task (as
 	// project.clone). Nil: pr.task fails there with Unimplemented.
@@ -48,13 +44,13 @@ type PullRequestThreadDeps struct {
 type prThreadKind int
 
 const (
-	// prThreadRead (ask, explain): explicit worktree, else the active worktree when it
+	// prThreadRead (pr.task ask, explain): explicit worktree, else the active worktree when it
 	// is a clone of the slug, else the head's worktree, else the main worktree.
 	prThreadRead prThreadKind = iota
-	// prThreadFix (fix.findings): explicit worktree, else the head's worktree, else a
+	// prThreadFix (pr.task findings, and the kinds that push): explicit worktree, else the head's worktree, else a
 	// new worktree for the head branch (same-repository pull requests only).
 	prThreadFix
-	// prThreadReview (pr.task review-request): the head's worktree, else a new worktree
+	// prThreadReview (pr.task review): the head's worktree, else a new worktree
 	// for the head branch (same-repository pull requests), else the main worktree, off
 	// the head (a fork's, or one without a head branch): the review only reads.
 	prThreadReview
@@ -230,10 +226,9 @@ func wrapStep(step string, err error) error {
 	return fmt.Errorf("%s: %w", step, err)
 }
 
-// RegisterPullRequestThreads registers pr.ask, pr.explain, pr.fix.findings and pr.task
-// (commands_prtask.go). Each reads the pull request, picks (or, for fix.findings and
-// pr.task, creates) a worktree, starts a thread there with a prompt about the pull
-// request, and focuses it; pr.task can instead send its prompt into a thread.
+// RegisterPullRequestThreads registers pr.task (commands_prtask.go): it reads the pull request,
+// and sends the prompt of its kind into a thread, or picks (or creates) a worktree, starts a
+// thread there and focuses it.
 func RegisterPullRequestThreads(r *Registry, d PullRequestThreadDeps) error {
 	if d.Emitter == nil {
 		return errors.New("register pull request threads: Emitter is required")
@@ -245,118 +240,68 @@ func RegisterPullRequestThreads(r *Registry, d PullRequestThreadDeps) error {
 	}
 	slug := ArgSpec{Name: "repo", Type: String, Required: true, Positional: true, Description: `GitHub repository, "owner/name"`}
 	number := ArgSpec{Name: "number", Type: Int, Required: true, Positional: true, Description: "Pull request number"}
-	// Not context-bound: an explicit worktree must be told apart from the active one,
-	// which pr.ask and pr.explain use only when it is a clone of the slug and
-	// pr.fix.findings and pr.task ignore.
+	// Not context-bound: an explicit worktree must be told apart from the active one, which
+	// ask and explain use only when it is a clone of the slug and the other kinds ignore.
 	worktree := ArgSpec{Name: "worktree", Type: Path, Description: "Worktree to start the thread in (default: picked from the registered clones of repo and the pull request's branch)"}
 	model := ArgSpec{Name: "model", Type: Enum, Enum: ThreadModels, Description: threadModelHelp + " (default: settings threads.default_model, else Claude's default)"}
 	effort := ArgSpec{Name: "effort", Type: Enum, Enum: ThreadEfforts, Description: "Reasoning level (default: settings threads.default_effort, else Claude's default)"}
-
-	start := func(ctx context.Context, uctx Context, a Args, kind prThreadKind, prompt func(*v1.PullRequestDetail, PRCheckout) string) (Result, error) {
-		if err := checkPullRequestArgs(a); err != nil {
-			return Result{}, err
-		}
-		s, n := strings.TrimSpace(a.String("repo")), a.Int("number")
-		detail, err := d.readPR(ctx, s, n, kind == prThreadFix)
-		if err != nil {
-			return Result{}, err
-		}
-		pr := detail.GetPullRequest()
-		// Check the size before anything changes on disk. The worst-case checkout bounds
-		// the prompt built below, whatever the worktree's state turns out to be.
-		if err := checkPRPromptSize(n, prompt(detail, PRCheckout{Behind: math.MaxInt32, Dirty: true})); err != nil {
-			return Result{}, err
-		}
-		explicit := a.Path("worktree")
-		var projects []*v1.Project
-		if explicit == "" || kind == prThreadFix {
-			list, err := d.Project.List(ctx)
-			switch {
-			case err == nil:
-				projects = list
-			case explicit == "":
-				return Result{}, wrapStep("list projects", err)
-			} // An explicit worktree only loses its status line in the prompt.
-		}
-		head := prHeadOf(pr)
-		pick, err := pickPRWorktree(kind, projects, s, n, head, explicit, uctx.ActiveWorktreePath)
-		if err != nil {
-			return Result{}, err
-		}
-		status := worktreeStatus(projects, pick.Path)
-		if pick.Create {
-			wt, err := createPRWorktree(ctx, d, pick, s, head)
-			if err != nil {
-				return Result{}, err
-			}
-			pick.ProjectID, pick.Path, status = cmp.Or(wt.GetProjectId(), pick.ProjectID), wt.GetPath(), wt.GetStatus()
-		}
-		created, err := d.Thread.Create(ctx, CreateThreadParams{
-			ProjectID: pick.ProjectID, WorktreePath: pick.Path, Model: a.String("model"), Effort: a.String("effort"),
-			ModelDefaulted:  a.String("model") != "" && !a.Given("model"),
-			EffortDefaulted: a.String("effort") != "" && !a.Given("effort"),
-			InitialPrompt:   prompt(detail, prCheckoutOf(status)),
-		})
-		if err != nil {
-			return Result{}, wrapStep("start thread", err)
-		}
-		th := created.Thread
-		focusCreated(d.Emitter, a, th)
-		// The thread as its creation answered it, the record thread.get gives: the thread is
-		// made, and a read after it that failed must not say otherwise.
-		return Result{Message: fmt.Sprintf("Started thread %s for PR #%d", threadLabel(th), n), JSON: publicrecord.Thread(th)}, nil
-	}
-
 	return r.RegisterAll(needs(d.Thread, needs(d.Gh, needs(d.Project, needs(d.GitOps,
-		Command{
-			Name:        "pr.ask",
-			JSON:        reflect.TypeFor[pageapi.ThreadSummary](),
-			NoPalette:   true,
-			Title:       "Ask About Pull Request",
-			Description: "Start a thread that answers a question about a pull request without changing code.",
-			Category:    "Pull Request",
-			Args: []ArgSpec{slug, number,
-				{Name: "question", Type: String, Required: true, Positional: true, Description: "What to ask"},
-				worktree, model, effort, createdFocusArg,
-			},
-			Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
-				q := sanitizeQuestion(a.String("question"))
-				if q == "" {
-					return Result{}, InvalidArg("question", "question is required")
-				}
-				return start(ctx, uctx, a, prThreadRead, func(d *v1.PullRequestDetail, _ PRCheckout) string {
-					return AskPRPrompt(prPromptInfo(d.GetPullRequest()), q)
-				})
-			},
-		},
-		Command{
-			Name:        "pr.explain",
-			JSON:        reflect.TypeFor[pageapi.ThreadSummary](),
-			NoPalette:   true,
-			Title:       "Explain Pull Request",
-			Description: "Start a thread that walks through a pull request for a first-time reviewer.",
-			Category:    "Pull Request",
-			Args:        []ArgSpec{slug, number, worktree, model, effort, createdFocusArg},
-			Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
-				return start(ctx, uctx, a, prThreadRead, func(d *v1.PullRequestDetail, _ PRCheckout) string {
-					return ExplainPRPrompt(prPromptInfo(d.GetPullRequest()))
-				})
-			},
-		},
-		Command{
-			Name:        "pr.fix.findings",
-			JSON:        reflect.TypeFor[pageapi.ThreadSummary](),
-			NoPalette:   true,
-			Title:       "Fix Pull Request Findings",
-			Description: "Start a thread on the pull request's branch that fixes its unresolved review comments and failing checks.",
-			Category:    "Pull Request",
-			Args:        []ArgSpec{slug, number, worktree, model, effort, createdFocusArg},
-			Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
-				return start(ctx, uctx, a, prThreadFix, FixFindingsPRPrompt)
-			},
-		},
 		prTaskCommand(d, slug, number, worktree, model, effort),
 	)...)...)...)...)
+}
+
+// startPRThread starts a thread of its own about the pull request (pr.task ask, explain and
+// findings), in the worktree that kind's rules pick, with the prompt of its kind.
+func (d PullRequestThreadDeps) startPRThread(ctx context.Context, uctx Context, a Args, kind prThreadKind, prompt func(*v1.PullRequestDetail, PRCheckout) string) (Result, error) {
+	s, n := strings.TrimSpace(a.String("repo")), a.Int("number")
+	detail, err := d.readPR(ctx, s, n, kind == prThreadFix)
+	if err != nil {
+		return Result{}, err
+	}
+	pr := detail.GetPullRequest()
+	// Check the size before anything changes on disk. The worst-case checkout bounds the
+	// prompt built below, whatever the worktree's state turns out to be.
+	if err := checkPRPromptSize(n, prompt(detail, PRCheckout{Behind: math.MaxInt32, Dirty: true})); err != nil {
+		return Result{}, err
+	}
+	explicit := a.Path("worktree")
+	var projects []*v1.Project
+	if explicit == "" || kind == prThreadFix {
+		list, err := d.Project.List(ctx)
+		switch {
+		case err == nil:
+			projects = list
+		case explicit == "":
+			return Result{}, wrapStep("list projects", err)
+		} // An explicit worktree only loses its status line in the prompt.
+	}
+	head := prHeadOf(pr)
+	pick, err := pickPRWorktree(kind, projects, s, n, head, explicit, uctx.ActiveWorktreePath)
+	if err != nil {
+		return Result{}, err
+	}
+	status := worktreeStatus(projects, pick.Path)
+	if pick.Create {
+		wt, err := createPRWorktree(ctx, d, pick, s, head)
+		if err != nil {
+			return Result{}, err
+		}
+		pick.ProjectID, pick.Path, status = cmp.Or(wt.GetProjectId(), pick.ProjectID), wt.GetPath(), wt.GetStatus()
+	}
+	created, err := d.Thread.Create(ctx, CreateThreadParams{
+		ProjectID: pick.ProjectID, WorktreePath: pick.Path, Model: a.String("model"), Effort: a.String("effort"),
+		ModelDefaulted:  a.String("model") != "" && !a.Given("model"),
+		EffortDefaulted: a.String("effort") != "" && !a.Given("effort"),
+		InitialPrompt:   prompt(detail, prCheckoutOf(status)),
+	})
+	if err != nil {
+		return Result{}, wrapStep("start thread", err)
+	}
+	th := created.Thread
+	focusCreated(d.Emitter, a, th)
+	return Result{Message: fmt.Sprintf("Started thread %s for PR #%d", threadLabel(th), n), JSON: PRTaskResult{
+		ThreadID: th.GetId(), ProjectID: th.GetProjectId(), WorktreePath: th.GetWorktreePath(), CreatedWorktree: pick.Create,
+	}}, nil
 }
 
 // readPR reads pull request slug#n (refreshed when refresh). The detail's pull request

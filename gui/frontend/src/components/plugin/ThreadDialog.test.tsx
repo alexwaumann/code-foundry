@@ -17,7 +17,7 @@ vi.mock("@/stores/openThread", () => ({ openThread: services.open }));
 vi.mock("@/stores/gh", () => ({ pullRequestDetailResource: {}, pullRequestKey: () => "org/repo#2", usePullRequestDetail: () => ({ pullRequest: { headSha: "abc", state: "open", author: "kai" } }), useViewerLogin: () => "aria" }));
 vi.mock("@/stores/resource", () => ({ useResource: () => ({ data: {} }) }));
 vi.mock("@/components/pr/useTaskRouting", () => ({ useTaskRouting: () => ({ review: services.review }) }));
-vi.mock("@/components/pr/useReadiness", () => ({ useReadiness: () => ({ rows: [{ task: "review-request" }] }) }));
+vi.mock("@/components/pr/useReadiness", () => ({ useReadiness: () => ({ rows: [{ task: "review" }] }) }));
 vi.mock("@/components/pr/useSpaceThreads", () => ({
   useSpaceThreads: () => services.ids, links: (_: unknown, id: string) => id === "old",
 }));
@@ -98,7 +98,7 @@ it("links only the chosen tab and keeps agent commands out of a manual link", as
 });
 
 it("opens a review on the current head without sending a second task", async () => {
-  const { arm, submit, answer } = mount({ ...ask, operation: "task", kind: "review-request" });
+  const { arm, submit, answer } = mount({ ...ask, operation: "task", kind: "review" });
   arm();
   await act(async () => {
     submit("Open thread");
@@ -110,14 +110,14 @@ it("opens a review on the current head without sending a second task", async () 
 
 it("sends a new review only after explicitly choosing it", async () => {
   services.task.mockResolvedValue("new-id");
-  const { arm, submit, answer } = mount({ ...ask, operation: "task", kind: "review-request" });
+  const { arm, submit, answer } = mount({ ...ask, operation: "task", kind: "review" });
   fireEvent.click(screen.getByRole("radio", { name: "New thread" }));
   arm();
   await act(async () => {
     submit("Start thread");
     expect(await answer).toBe("done");
   });
-  expect(services.task).toHaveBeenCalledExactlyOnceWith(pr, "review-request", services.review.targets[1]);
+  expect(services.task).toHaveBeenCalledExactlyOnceWith(pr, "review", services.review.targets[1]);
   expect(services.open).not.toHaveBeenCalled();
 });
 

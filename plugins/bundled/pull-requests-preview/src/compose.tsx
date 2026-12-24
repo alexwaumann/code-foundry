@@ -84,7 +84,7 @@ export function useFeedback(mode: "comment" | "review", detail: Detail | undefin
         return;
       }
       void actions.run(mode, () => review
-        ? view.invoke("pr.review", { ...target, verdict, body, headSha: head })
+        ? view.invoke("pr.review", { ...target, verdict, body, head })
         : view.invoke("pr.comment", { ...target, body }), review ? verdicts[verdict].done : "Comment posted")
         .then(ok => { if (ok) save(null); });
     }, (kept, discarded) => {

@@ -68,6 +68,14 @@ afterEach(async () => {
 const byTestId = (id: string) => screen.getByTestId(id);
 const queryTestId = (id: string) => screen.queryByTestId(id);
 const urlsOpened = () => invocationsOf("url.open").map((i) => i.args.url);
+/** pr.task's runs of one kind. */
+const taskRuns = (kind: string) => invocationsOf("pr.task").filter((i) => i.args.kind === kind);
+/** pr.get --fresh: the menu's Refresh. */
+const refreshes = () => invocationsOf("pr.get").filter((i) => i.args.fresh === "true");
+/** pr.close --closed=false: Reopen. */
+const reopens = () => invocationsOf("pr.close").filter((i) => i.args.closed === "false");
+/** pr.draft --draft=false: Ready for review. */
+const readies = () => invocationsOf("pr.draft").filter((i) => i.args.draft === "false");
 const children = (id: string) => [...byTestId(id).children] as HTMLElement[];
 const input = (id: string) => byTestId(id) as HTMLTextAreaElement;
 const menuItems = (menu: HTMLElement) => within(menu).getAllByRole("menuitem").map((i) => i.textContent);
@@ -137,7 +145,7 @@ describe("Overview", () => {
     expect(texts("pr-check")).toEqual(folded);
     expect(texts("pr-check-meta").slice(2)).toEqual([expect.stringMatching(/^10m/) as string, "queued"]);
     // The issue rows carry pr.task's kind for the thread buttons.
-    expect(screen.getAllByTestId("pr-ready-row").map((r) => r.dataset.task ?? "")).toEqual(["", "checks", "review", "conversations", ""]);
+    expect(screen.getAllByTestId("pr-ready-row").map((r) => r.dataset.task ?? "")).toEqual(["", "checks", "changes", "conversations", ""]);
 
     const reviewers = screen.getAllByTestId("pr-reviewer");
     expect(reviewers).toHaveLength(4);
@@ -368,7 +376,7 @@ describe("the reviewer picker", () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
   });
 
-  it("shows the requests and recents, searches from 2 characters, and toggles requests through pr.review.request", async () => {
+  it("shows the requests and recents, searches from 2 characters, and toggles requests through pr.request-review", async () => {
     renderPrPanel();
     await openPr(145);
     await openPicker();
@@ -403,7 +411,7 @@ describe("the reviewer picker", () => {
     await type("lee");
     expect(inGroup("pr-reviewer-matches").map((e) => e.dataset.login)).toEqual(["teammate-lee"]);
     await choose(inGroup("pr-reviewer-matches")[0] as HTMLElement);
-    expect(invocationsOf("pr.review.request").map((i) => i.args)).toEqual([{ repo: SLUG, number: "145", login: "teammate-lee", kind: "user", requested: "true" }]);
+    expect(invocationsOf("pr.request-review").map((i) => i.args)).toEqual([{ repo: SLUG, number: "145", login: "teammate-lee", kind: "user", requested: "true" }]);
     expect(screen.getAllByTestId("pr-reviewer").find((r) => r.dataset.login === "teammate-lee")?.dataset.status).toBe("requested");
     // Read again, it stays under Matches with its check, once.
     expect(candidates().filter((e) => e.dataset.login === "teammate-lee")).toHaveLength(1);
@@ -423,14 +431,14 @@ describe("the reviewer picker", () => {
     expect(inGroup("pr-reviewer-recent")).toHaveLength(1);
 
     // × drops the row from Recent without requesting anything.
-    const before = invocationsOf("pr.review.request").length;
+    const before = invocationsOf("pr.request-review").length;
     fireEvent.click(within(inGroup("pr-reviewer-recent")[0] as HTMLElement).getByTestId("pr-reviewer-recent-remove"));
     expect(group("pr-reviewer-recent")).toBeNull();
-    expect(invocationsOf("pr.review.request")).toHaveLength(before);
+    expect(invocationsOf("pr.request-review")).toHaveLength(before);
 
     // Choosing a requested team withdraws it; it is the only request since the ×.
     await choose(candidates().find((e) => e.dataset.login === "acme/core") as HTMLElement);
-    expect(invocationsOf("pr.review.request").slice(before).map((i) => i.args)).toEqual([{ repo: SLUG, number: "145", login: "acme/core", kind: "team", requested: "false" }]);
+    expect(invocationsOf("pr.request-review").slice(before).map((i) => i.args)).toEqual([{ repo: SLUG, number: "145", login: "acme/core", kind: "team", requested: "false" }]);
     expect(screen.getAllByTestId("pr-reviewer").filter((r) => r.dataset.login === "acme/core")).toHaveLength(0);
 
     // Escape closes the picker; the panel keeps its tab.
@@ -460,7 +468,7 @@ describe("the reviewer picker", () => {
     // Choosing one requests a review; the row stays, checked, once the candidates are read
     // again (requested now, it must match "jane doe" word by word to stay among the results).
     await choose(inGroup("pr-reviewer-matches")[0] as HTMLElement);
-    expect(invocationsOf("pr.review.request").map((i) => i.args)).toEqual([{ repo: SLUG, number: "145", login: "jdoe", kind: "user", requested: "true" }]);
+    expect(invocationsOf("pr.request-review").map((i) => i.args)).toEqual([{ repo: SLUG, number: "145", login: "jdoe", kind: "user", requested: "true" }]);
     expect(within(inGroup("pr-reviewer-matches")[0] as HTMLElement).getByLabelText("Requested")).toBeTruthy();
     expect(matches()).toEqual([
       ["jdoe", "true"],
@@ -499,15 +507,15 @@ describe("the ⋯ menu", () => {
     expect(queryTestId("pr-menu-revert")).toBeNull();
     expect(byTestId("pr-menu-refresh-hint").textContent).toMatch(/^Updated \d+s ago$/);
 
-    // Refresh runs pr.refresh and stays open with the new time; quiet: no toast.
+    // Refresh runs pr.get --fresh and stays open with the new time; quiet: no toast.
     await pick(byTestId("pr-menu-refresh"));
     await settle();
-    expect(invocationsOf("pr.refresh").map((i) => i.args)).toEqual([{ repo: SLUG, number: "145" }]);
+    expect(refreshes().map((i) => i.args)).toEqual([{ repo: SLUG, number: "145", fresh: "true" }]);
     expect(byTestId("pr-menu")).toBeTruthy();
     expect(byTestId("pr-menu-refresh-hint").textContent).toMatch(/^Updated (just now|[0-5]s ago)$/);
     expect(toastTexts().filter((t) => t.includes("Refreshed #145"))).toEqual([]);
     // A failure is toasted and reported over the copy, which stays.
-    world.failNext.add("pr.refresh");
+    world.failNext.add("pr.get");
     await pick(byTestId("pr-menu-refresh"));
     await expectToast("Refresh Pull Request failed");
     expect(byTestId("pr-refresh-error").textContent).toContain("502 Bad Gateway");
@@ -576,7 +584,7 @@ describe("the ⋯ menu", () => {
   it("Reopen pull request: no question; spins in the open menu until the detail shows it open", async () => {
     renderPrPanel();
     await openPr(131);
-    const release = world.hold("pr.reopen");
+    const release = world.hold("pr.close");
     openMenu();
     await pick(byTestId("pr-menu-reopen"));
     expect(queryTestId("confirm-dialog")).toBeNull();
@@ -585,7 +593,7 @@ describe("the ⋯ menu", () => {
     expect(within(item).getByTestId("pr-menu-busy")).toBeTruthy();
     expect(item.getAttribute("aria-disabled")).toBe("true");
     await pick(item);
-    expect(invocationsOf("pr.reopen")).toHaveLength(1);
+    expect(reopens()).toHaveLength(1);
     release();
     await vi.waitFor(() => {
       expect(queryTestId("pr-menu")).toBeNull();
@@ -658,16 +666,16 @@ describe("the ⋯ menu", () => {
 });
 
 describe("threads about a pull request", () => {
-  it("Explain this PR: the menu stays open with a spinner until pr.explain answers (no worktree from the Pull Requests page), then the started toast", async () => {
+  it("Explain this PR: the menu stays open with a spinner until pr.task explain answers (no worktree from the Pull Requests page), then the started toast", async () => {
     renderPrPanel();
     await openPr(145);
-    const release = world.hold("pr.explain");
+    const release = world.hold("pr.task");
     openMenu();
     await pick(byTestId("pr-menu-explain"));
     expect(byTestId("pr-menu-explain").getAttribute("aria-busy")).toBe("true");
     expect(byTestId("pr-menu")).toBeTruthy();
     // No worktree, model or effort args: the daemon picks them.
-    expect(invocationsOf("pr.explain").map((i) => ({ args: i.args, worktree: i.context.activeWorktreePath }))).toEqual([{ args: { repo: SLUG, number: "145" }, worktree: "" }]);
+    expect(taskRuns("explain").map((i) => ({ args: i.args, worktree: i.context.activeWorktreePath }))).toEqual([{ args: { repo: SLUG, number: "145", kind: "explain" }, worktree: "" }]);
     release();
     await settle();
     await expectToast(/Started thread s-new-\d+ for PR #145/);
@@ -678,7 +686,7 @@ describe("threads about a pull request", () => {
   it("Fix findings: a failure toasts the daemon's hint and keeps the menu; a retry shows Preparing while it runs", async () => {
     renderPrPanel();
     await openPr(145);
-    world.failNext.add("pr.fix.findings");
+    world.failNext.add("pr.task");
     openMenu();
     await pick(byTestId("pr-menu-fix"));
     await expectToast("Fix Pull Request Findings failed");
@@ -688,7 +696,7 @@ describe("threads about a pull request", () => {
     expect(byTestId("pr-menu")).toBeTruthy();
     expect(byTestId("pr-menu-fix").hasAttribute("aria-busy")).toBe(false);
 
-    const release = world.hold("pr.fix.findings");
+    const release = world.hold("pr.task");
     await pick(byTestId("pr-menu-fix"));
     expect(byTestId("pr-menu-fix").getAttribute("aria-busy")).toBe("true");
     await act(async () => {
@@ -701,13 +709,13 @@ describe("threads about a pull request", () => {
     await vi.waitFor(() => {
       expect(toastCount("Preparing worktree for #145…")).toBe(0);
     });
-    expect(invocationsOf("pr.fix.findings").map((i) => ({ args: i.args, worktree: i.context.activeWorktreePath }))).toEqual([
-      { args: { repo: SLUG, number: "145" }, worktree: "" },
-      { args: { repo: SLUG, number: "145" }, worktree: "" },
+    expect(taskRuns("findings").map((i) => ({ args: i.args, worktree: i.context.activeWorktreePath }))).toEqual([
+      { args: { repo: SLUG, number: "145", kind: "findings" }, worktree: "" },
+      { args: { repo: SLUG, number: "145", kind: "findings" }, worktree: "" },
     ]);
   });
 
-  it("Ask a question from a thread: a composer under the header; Escape cancels; Enter sends pr.ask with the thread's worktree", async () => {
+  it("Ask a question from a thread: a composer under the header; Escape cancels; Enter sends pr.task ask with the thread's worktree", async () => {
     seedWorld();
     await resetPrStores({ kind: "thread", id: "s-1" });
     renderPrPanel();
@@ -733,12 +741,12 @@ describe("threads about a pull request", () => {
     expect(input("pr-ask-input").value).toBe(""); // a fresh composer
     fireEvent.change(input("pr-ask-input"), { target: { value: "Why does attach race the first output?\nAnd is the fix covered by a test?" } });
     fireEvent.keyDown(input("pr-ask-input"), { key: "Enter", shiftKey: true });
-    expect(invocationsOf("pr.ask")).toEqual([]);
+    expect(taskRuns("ask")).toEqual([]);
     fireEvent.keyDown(input("pr-ask-input"), { key: "Enter" });
     await settle();
     // The daemon prefers the caller's worktree: the context carries it, not an arg.
-    expect(invocationsOf("pr.ask").map((i) => ({ args: i.args, worktree: i.context.activeWorktreePath }))).toEqual([
-      { args: { repo: SLUG, number: "145", question: "Why does attach race the first output?\nAnd is the fix covered by a test?" }, worktree: CF },
+    expect(taskRuns("ask").map((i) => ({ args: i.args, worktree: i.context.activeWorktreePath }))).toEqual([
+      { args: { repo: SLUG, number: "145", kind: "ask", text: "Why does attach race the first output?\nAnd is the fix covered by a test?" }, worktree: CF },
     ]);
     expect(queryTestId("pr-ask")).toBeNull();
   });
@@ -758,7 +766,7 @@ describe("threads about a pull request", () => {
   it("Ask from the Pull Requests page sends no worktree; while it starts, Cancel is disabled, the field read-only and Escape does nothing", async () => {
     renderPrPanel();
     await openPr(145);
-    const release = world.hold("pr.ask");
+    const release = world.hold("pr.task");
     openMenu();
     await pick(byTestId("pr-menu-ask"));
     expect(byTestId("pr-ask-hint").textContent).toBe("⏎ send · ⇧⏎ newline");
@@ -775,15 +783,15 @@ describe("threads about a pull request", () => {
 
     release();
     await settle();
-    expect(invocationsOf("pr.ask").map((i) => ({ args: i.args, worktree: i.context.activeWorktreePath }))).toEqual([{ args: { repo: SLUG, number: "145", question: "What changed?" }, worktree: "" }]);
+    expect(taskRuns("ask").map((i) => ({ args: i.args, worktree: i.context.activeWorktreePath }))).toEqual([{ args: { repo: SLUG, number: "145", kind: "ask", text: "What changed?" }, worktree: "" }]);
     await expectToast(/Started thread s-new-\d+ for PR #145/);
     expect(queryTestId("pr-ask")).toBeNull();
   });
 
-  it("a failed pr.ask is toasted and keeps the question for a retry with the send button", async () => {
+  it("a failed pr.task ask is toasted and keeps the question for a retry with the send button", async () => {
     renderPrPanel();
     await openPr(145);
-    world.failNext.add("pr.ask");
+    world.failNext.add("pr.task");
     openMenu();
     await pick(byTestId("pr-menu-ask"));
     fireEvent.change(input("pr-ask-input"), { target: { value: "Is the retry bounded?" } });
@@ -798,7 +806,7 @@ describe("threads about a pull request", () => {
 
     fireEvent.click(byTestId("pr-ask-send"));
     await settle();
-    expect(invocationsOf("pr.ask").map((i) => i.args.question)).toEqual(["Is the retry bounded?", "Is the retry bounded?"]);
+    expect(taskRuns("ask").map((i) => i.args.text)).toEqual(["Is the retry bounded?", "Is the retry bounded?"]);
     await expectToast(/Started thread s-new-\d+ for PR #145/);
   });
 
@@ -809,7 +817,7 @@ describe("threads about a pull request", () => {
     renderPrPanel();
     // Ask from thread s-1's tab.
     await openPr(145);
-    const releaseAsk = world.hold("pr.ask");
+    const releaseAsk = world.hold("pr.task");
     openMenu();
     await pick(byTestId("pr-menu-ask"));
     fireEvent.change(input("pr-ask-input"), { target: { value: "From s-1" } });
@@ -835,10 +843,10 @@ describe("threads about a pull request", () => {
     await expectToast(/Started thread s-new-\d+ for PR #145/);
     await settle();
     // s-1's question starts its thread; this one was never sent.
-    expect(invocationsOf("pr.ask").map((i) => ({ args: i.args, worktree: i.context.activeWorktreePath }))).toEqual([{ args: { repo: SLUG, number: "145", question: "From s-1" }, worktree: CF }]);
+    expect(taskRuns("ask").map((i) => ({ args: i.args, worktree: i.context.activeWorktreePath }))).toEqual([{ args: { repo: SLUG, number: "145", kind: "ask", text: "From s-1" }, worktree: CF }]);
 
     // Explain from the Pull Requests page; s-1's menu shows it running and disabled.
-    const releaseExplain = world.hold("pr.explain");
+    const releaseExplain = world.hold("pr.task");
     openMenu();
     await pick(byTestId("pr-menu-explain"));
     expect(byTestId("pr-menu-explain").getAttribute("aria-busy")).toBe("true");
@@ -852,7 +860,7 @@ describe("threads about a pull request", () => {
     expect(byTestId("pr-menu-fix").hasAttribute("aria-disabled")).toBe(false);
     // aria-disabled keeps it focusable; a select sends nothing.
     await pick(byTestId("pr-menu-explain"));
-    expect(invocationsOf("pr.explain")).toHaveLength(1);
+    expect(taskRuns("explain")).toHaveLength(1);
     releaseExplain();
     await settle();
     await vi.waitFor(() => {
@@ -868,7 +876,7 @@ describe("the header's status and the Overview's cards", () => {
     expect(byTestId("pr-ready-headline").textContent).toBe("Waiting on your review");
     const row = byTestId("pr-readiness").querySelector<HTMLElement>('[data-row="review-request"]');
     expect(row?.textContent).toContain("teammate-kim asked for your review");
-    expect(row?.dataset.task).toBe("review-request");
+    expect(row?.dataset.task).toBe("review");
     expect(byTestId("pr-review-button").dataset.primary).toBe("true");
     // #142: nobody asked the viewer; Review is the plain button.
     await openPr(142);
@@ -1124,7 +1132,7 @@ describe("the merge button", () => {
     expect(queryTestId("pr-merge-dialog")).toBeNull();
     expect(queryTestId("confirm-dialog")).toBeNull();
     // Sent once, already confirmed, with the head the panel shows.
-    expect(merges()).toEqual([[{ repo: SLUG, number: "142", method: "squash", "delete-branch": "true", "head-sha": HEAD_142 }, true]]);
+    expect(merges()).toEqual([[{ repo: SLUG, number: "142", method: "squash", "delete-branch": "true", head: HEAD_142 }, true]]);
     expect(button().getAttribute("aria-busy")).toBe("true");
     expect(button().textContent).toBe("Squashing and merging…");
     release();
@@ -1203,7 +1211,7 @@ describe("the merge button", () => {
     fireEvent.click(byTestId("pr-merge-dialog-method-rebase"));
     fireEvent.click(byTestId("pr-merge-dialog-confirm"));
     await settle(3);
-    expect(merges()).toEqual([[{ repo: SLUG, number: "142", method: "rebase", "delete-branch": "false", "head-sha": HEAD_142 }, true]]);
+    expect(merges()).toEqual([[{ repo: SLUG, number: "142", method: "rebase", "delete-branch": "false", head: HEAD_142 }, true]]);
   });
 
   // Four cases that were one test: each opens only what it needs, so none nears the timeout under load.
@@ -1273,7 +1281,7 @@ describe("the merge button", () => {
     await settle();
     fireEvent.click(byTestId("pr-merge-dialog-confirm"));
     await expectToast(/changed on GitHub since it was loaded/);
-    expect(merges().at(-1)?.[0]).toMatchObject({ "head-sha": HEAD_142 });
+    expect(merges().at(-1)?.[0]).toMatchObject({ head: HEAD_142 });
     expect(byTestId("pr-header").dataset.state).toBe("open");
   });
 
@@ -1382,7 +1390,7 @@ describe("auto-merge", () => {
     expect(byTestId("confirm-dialog").textContent).toContain("Turn on auto-merge for #163 with rebase?");
     fireEvent.click(byTestId("confirm-cancel"));
     await settle();
-    const args = { repo: SLUG, number: "163", method: "rebase", "head-sha": head163 };
+    const args = { repo: SLUG, number: "163", method: "rebase", head: head163 };
     expect(autoMerges()).toEqual([[args, false]]);
     fireEvent.click(byTestId("pr-auto-merge-button"));
     await settle();
@@ -1405,7 +1413,7 @@ describe("auto-merge", () => {
     // The main part uses the method chosen last in this repository.
     fireEvent.click(byTestId("pr-auto-merge-button"));
     await settle();
-    expect(autoMerges().at(-1)).toEqual([{ repo: SLUG, number: "163", method: "rebase", "head-sha": head163 }, false]);
+    expect(autoMerges().at(-1)).toEqual([{ repo: SLUG, number: "163", method: "rebase", head: head163 }, false]);
   });
 
   it("#164 (auto-merge on): the words alone, Cancel auto-merge only", async () => {
@@ -1527,7 +1535,7 @@ describe("a stale copy refreshing behind the panel", () => {
     expect(byTestId("pr-stale")).toBeTruthy();
     fireEvent.click(byTestId("pr-stale-retry"));
     await settle();
-    expect(invocationsOf("pr.refresh").map((i) => i.args)).toEqual([{ repo: SLUG, number: "145" }]);
+    expect(refreshes().map((i) => i.args)).toEqual([{ repo: SLUG, number: "145", fresh: "true" }]);
   });
 
   it("a copy that may predate autoMergeAllowed claims nothing about auto-merge until its fetch lands", async () => {
@@ -1546,7 +1554,7 @@ describe("a stale copy refreshing behind the panel", () => {
 });
 
 describe("draft and links", () => {
-  it("#145's Ready for review runs pr.ready; the draft row goes; ⋯ → Convert to draft runs pr.draft and it comes back", async () => {
+  it("#145's Ready for review runs pr.draft --draft=false; the draft row goes; ⋯ → Convert to draft runs pr.draft and it comes back", async () => {
     renderPrPanel();
     await openPr(145);
     // A draft is never offered Convert to draft.
@@ -1555,7 +1563,7 @@ describe("draft and links", () => {
     fireEvent.keyDown(byTestId("pr-menu"), { key: "Escape" });
     fireEvent.click(byTestId("pr-ready-for-review"));
     await settle(3);
-    expect(invocationsOf("pr.ready").map((i) => i.args)).toEqual([{ repo: SLUG, number: "145" }]);
+    expect(readies().map((i) => i.args)).toEqual([{ repo: SLUG, number: "145", draft: "false" }]);
     await vi.waitFor(() => {
       expect(byTestId("pr-header").dataset.state).toBe("open");
     });
@@ -1566,7 +1574,7 @@ describe("draft and links", () => {
     openMenu();
     await pick(byTestId("pr-menu-draft"));
     await settle(2);
-    expect(invocationsOf("pr.draft").map((i) => i.args)).toEqual([{ repo: SLUG, number: "145" }]);
+    expect(invocationsOf("pr.draft").slice(1).map((i) => i.args)).toEqual([{ repo: SLUG, number: "145" }]);
     await vi.waitFor(() => {
       expect(byTestId("pr-header").dataset.state).toBe("draft");
     });
@@ -1637,7 +1645,7 @@ describe("draft and links", () => {
     // An unticked one links: its row spins and the menu stays until the thread lists the link.
     const row = screen.getAllByTestId("pr-menu-link-thread")[0] as HTMLElement;
     await pick(row);
-    expect(invocationsOf("thread.pr.link").map((i) => i.args)).toEqual([{ id: "s-1", pr: `${SLUG}#142` }]);
+    expect(invocationsOf("thread.pr.link").map((i) => i.args)).toEqual([{ thread: "s-1", repo: SLUG, number: "142" }]);
     expect(row.getAttribute("aria-busy")).toBe("true");
     expect(within(row).getByTestId("pr-menu-busy")).toBeTruthy();
     expect(byTestId("pr-menu")).toBeTruthy();
@@ -1699,7 +1707,7 @@ describe("busy feedback", () => {
     expect(byTestId("pr-ready-for-review").textContent).toBe("Ready for review");
     expect(busyMark("pr-ready-for-review")).toBeNull();
     expect(byTestId("pr-ready-for-review").getAttribute("aria-disabled")).toBeNull();
-    const release = world.hold("pr.ready");
+    const release = world.hold("pr.draft");
     fireEvent.click(byTestId("pr-ready-for-review"));
     await settle();
     const button = byTestId("pr-ready-for-review");
@@ -1709,7 +1717,7 @@ describe("busy feedback", () => {
     expect(button.getAttribute("aria-disabled")).toBe("true");
     fireEvent.click(button);
     await settle();
-    expect(invocationsOf("pr.ready")).toHaveLength(1);
+    expect(readies()).toHaveLength(1);
     release();
     await vi.waitFor(() => {
       expect(byTestId("pr-header").dataset.state).toBe("open");
@@ -1720,7 +1728,7 @@ describe("busy feedback", () => {
   it("Ready for review that fails goes back to its label", async () => {
     renderPrPanel();
     await openPr(145);
-    world.failNext.add("pr.ready");
+    world.failNext.add("pr.draft");
     fireEvent.click(byTestId("pr-ready-for-review"));
     await settle(3);
     expect(byTestId("pr-ready-for-review").textContent).toBe("Ready for review");

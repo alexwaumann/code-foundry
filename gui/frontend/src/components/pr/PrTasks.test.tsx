@@ -62,7 +62,7 @@ function link(id: string, numbers: number[], slug = SLUG): void {
   });
 }
 
-/** Links thread id to #n as its review of head `sha` handed at `at` (what pr.task review-request leaves). */
+/** Links thread id to #n as its review of head `sha` handed at `at` (what pr.task review leaves). */
 function linkReview(id: string, n: number, sha: string, at: number): void {
   act(() => {
     useThreadsStore.setState((s) => {
@@ -105,14 +105,14 @@ describe("which rows get which button", () => {
     link("s-1", [145]);
     renderPrPanel();
     await openPr(145);
-    expect(buttons()).toEqual({ checks: "Fix in this thread", review: "Address in this thread", conversations: "Address in this thread" });
+    expect(buttons()).toEqual({ checks: "Fix in this thread", changes: "Address in this thread", conversations: "Address in this thread" });
     expect(byTestId("pr-task-checks").querySelector("svg")).toBeNull();
   });
 
   it.each([
     [161, { conflicts: "Resolve in new thread" }],
     [162, { behind: "Update in new thread" }],
-    [139, { "review-request": "Review in new thread" }],
+    [139, { review: "Review in new thread" }],
   ])("#%i from the Pull Requests page: %o", async (n, want) => {
     await resetPrStores();
     renderPrPanel();
@@ -137,7 +137,7 @@ describe("which rows get which button", () => {
     await openPr(145);
     expect(screen.queryAllByTestId(/^pr-task-/)).toEqual([]);
     await openPr(139);
-    expect(buttons()).toEqual({ "review-request": "Review in new thread" });
+    expect(buttons()).toEqual({ review: "Review in new thread" });
   });
 });
 
@@ -211,9 +211,9 @@ describe("running pr.task", () => {
     await resetPrStores();
     renderPrPanel();
     await openPr(139);
-    fireEvent.click(byTestId("pr-task-review-request"));
+    fireEvent.click(byTestId("pr-task-review"));
     await settle();
-    expect(tasks()).toEqual([{ repo: SLUG, number: "139", kind: "review-request" }]);
+    expect(tasks()).toEqual([{ repo: SLUG, number: "139", kind: "review" }]);
     await expectToast("Started thread s-new-");
     const id = /Started thread (s-new-\d+)/.exec(toastTexts().join(" "))?.[1];
     fireEvent.click(toastOpen("Started thread") as HTMLElement);
@@ -243,7 +243,7 @@ describe("running pr.task", () => {
     expect(screen.queryByTestId("pr-task-checks-busy")).not.toBeNull();
     fireEvent.click(byTestId("pr-task-checks"));
     await settle();
-    expect(byTestId("pr-task-review").getAttribute("aria-disabled")).toBeNull();
+    expect(byTestId("pr-task-changes").getAttribute("aria-disabled")).toBeNull();
     release();
     await settle();
     expect(tasks()).toHaveLength(1);
@@ -279,7 +279,7 @@ describe("the review rows' routing", () => {
   const HEAD = "a1b2c3d".padEnd(40, "0");
   const OLD = "9f8e7d6".padEnd(40, "0");
   const lineOf = (id: string) => within(screen.getAllByTestId("pr-ready-row").find((r) => r.dataset.row === id) as HTMLElement).getByTestId("pr-ready-lines").textContent;
-  const reviewTargets = () => targets(openTargets("review-request"));
+  const reviewTargets = () => targets(openTargets("review"));
   const escape = () => {
     act(() => {
       fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
@@ -296,9 +296,9 @@ describe("the review rows' routing", () => {
     link("s-3", [139]);
     renderPrPanel();
     await openPr(139);
-    expect(buttons()).toEqual({ "review-request": "Review in new thread" });
+    expect(buttons()).toEqual({ review: "Review in new thread" });
     expect(lineOf("review-request")).toBe("teammate-kim asked for your review");
-    const menu = openTargets("review-request");
+    const menu = openTargets("review");
     expect(within(menu).getByText("Review it (read-only, nothing is submitted)")).toBeTruthy();
     expect(targets(menu)).toEqual([
       { text: "New thread", default: true },
@@ -307,11 +307,11 @@ describe("the review rows' routing", () => {
     ]);
     await pick(within(menu).getAllByTestId("pr-task-target")[2] as HTMLElement);
     // Then the default (last: a new thread's focus moves the selection off this tab).
-    fireEvent.click(byTestId("pr-task-review-request"));
+    fireEvent.click(byTestId("pr-task-review"));
     await settle();
     expect(tasks()).toEqual([
-      { repo: SLUG, number: "139", kind: "review-request", thread: "s-3" },
-      { repo: SLUG, number: "139", kind: "review-request" },
+      { repo: SLUG, number: "139", kind: "review", thread: "s-3" },
+      { repo: SLUG, number: "139", kind: "review" },
     ]);
   });
 
@@ -321,21 +321,21 @@ describe("the review rows' routing", () => {
     linkReview("s-3", 139, OLD, Date.now() - 60_000);
     renderPrPanel();
     await openPr(139);
-    expect(buttons()).toEqual({ "review-request": "Re-review in same thread" });
+    expect(buttons()).toEqual({ review: "Re-review in same thread" });
     expect(lineOf("review-request")).toBe("Changed since Fix resize race reviewed 9f8e7d6");
-    const menu = openTargets("review-request");
+    const menu = openTargets("review");
     expect(within(menu).getByText("Review what changed (read-only, nothing is submitted)")).toBeTruthy();
     expect(targets(menu)).toEqual([
       { text: "Fix resize race", default: true },
       { text: "New thread", default: false },
     ]);
     escape();
-    fireEvent.click(byTestId("pr-task-review-request"));
+    fireEvent.click(byTestId("pr-task-review"));
     await settle();
-    await pick(within(openTargets("review-request")).getAllByTestId("pr-task-target")[1] as HTMLElement);
+    await pick(within(openTargets("review")).getAllByTestId("pr-task-target")[1] as HTMLElement);
     expect(tasks()).toEqual([
-      { repo: SLUG, number: "139", kind: "review-request", thread: "s-3" },
-      { repo: SLUG, number: "139", kind: "review-request" },
+      { repo: SLUG, number: "139", kind: "review", thread: "s-3" },
+      { repo: SLUG, number: "139", kind: "review" },
     ]);
   });
 
@@ -352,7 +352,7 @@ describe("the review rows' routing", () => {
     linkReview("s-3", 139, HEAD, Date.now());
     renderPrPanel();
     await openPr(139);
-    expect(buttons()).toEqual({ "review-request": "Open thread" });
+    expect(buttons()).toEqual({ review: "Open thread" });
     expect(lineOf("review-request")).toBe("Fix resize race reviewed a1b2c3d");
     expect(screen.queryByTestId("pr-review-thread-running")).toBeNull();
     act(() => {
@@ -365,12 +365,12 @@ describe("the review rows' routing", () => {
       { text: "New thread", default: false },
     ]);
     escape();
-    fireEvent.click(byTestId("pr-task-review-request"));
+    fireEvent.click(byTestId("pr-task-review"));
     await settle();
     expect(useUiStore.getState().selection).toEqual({ kind: "thread", id: "s-3" });
     expect(tasks()).toEqual([]);
-    await pick(within(openTargets("review-request")).getAllByTestId("pr-task-target")[1] as HTMLElement);
-    expect(tasks()).toEqual([{ repo: SLUG, number: "139", kind: "review-request" }]);
+    await pick(within(openTargets("review")).getAllByTestId("pr-task-target")[1] as HTMLElement);
+    expect(tasks()).toEqual([{ repo: SLUG, number: "139", kind: "review" }]);
   });
 
   it("the thread's name in the line opens it", async () => {
@@ -390,12 +390,12 @@ describe("the review rows' routing", () => {
     await openPr(139);
     expect(screen.getAllByTestId("pr-ready-row").find((r) => r.dataset.row === "review-stale")?.textContent).toContain("Changed since your review");
     expect(lineOf("review-stale")).toBe("You approved 2h ago");
-    expect(buttons()).toEqual({ "review-request": "Review in new thread" });
-    fireEvent.click(byTestId("pr-task-review-request"));
+    expect(buttons()).toEqual({ review: "Review in new thread" });
+    fireEvent.click(byTestId("pr-task-review"));
     await settle();
-    expect(tasks()).toEqual([{ repo: SLUG, number: "139", kind: "review-request" }]);
+    expect(tasks()).toEqual([{ repo: SLUG, number: "139", kind: "review" }]);
     linkReview("s-3", 139, OLD, Date.now());
-    expect(buttons()).toEqual({ "review-request": "Re-review in same thread" });
+    expect(buttons()).toEqual({ review: "Re-review in same thread" });
     expect(lineOf("review-stale")).toBe("Changed since Fix resize race reviewed 9f8e7d6");
     // The thread working on something else: no running mark while the review is of an older head.
     act(() => {

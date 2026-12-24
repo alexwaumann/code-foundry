@@ -10,7 +10,7 @@ import { afterDwell, prefetchBackedOff, resetPrefetch as resetLimits, startPrefe
  */
 
 /** What these read, as pages name it: they share its limits. */
-const DETAIL = "pr.detail";
+const DETAIL = "pr.get";
 
 /** el: the row under the pointer, which a scroll cancels; null: the keyboard's cursor, which scrolls its row into view. */
 let armed: { key: string; el: Element | null; end: () => void } | null = null;

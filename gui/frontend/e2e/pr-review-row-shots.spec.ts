@@ -39,13 +39,13 @@ for (const scheme of ["dark", "light"] as const) {
       await shot(page, "review-a-none");
 
       await review(OLD);
-      await expect(page.getByTestId("pr-task-review-request")).toHaveText(/Re-review|Review in/);
+      await expect(page.getByTestId("pr-task-review")).toHaveText(/Re-review|Review in/);
       await shot(page, "review-b-changed");
-      await page.getByTestId("pr-task-review-request-menu-button").click();
-      await expect(page.getByTestId("pr-task-review-request-menu")).toBeVisible();
+      await page.getByTestId("pr-task-review-menu-button").click();
+      await expect(page.getByTestId("pr-task-review-menu")).toBeVisible();
       await shot(page, "review-b-menu");
       await page.keyboard.press("Escape");
-      await expect(page.getByTestId("pr-task-review-request-menu")).toBeHidden();
+      await expect(page.getByTestId("pr-task-review-menu")).toBeHidden();
       await page.evaluate(() => {
         (document.activeElement as HTMLElement | null)?.blur();
       });

@@ -28,8 +28,7 @@ import { UiIntentSchema } from "../src/gen/codefoundry/v1/ui_pb";
 import type { WorkspaceEventSchema, WorkspaceSchema } from "../src/gen/codefoundry/v1/workspace_pb";
 import { MockGitOps, type GitOpsEventInit, type InvokeOut, type ThreadLinkOut } from "./gitops";
 import { prDetailCall } from "./prDetail";
-import { prTaskCommand, type PrThreadDeps } from "./prTask";
-import { prThreadCommands } from "./prThreads";
+import { prTaskCommand, type PrTaskDeps } from "./prTask";
 import { sendMessage, sendNext } from "./areas/conversation/messages";
 import { deliverRestartWakes, firePlugin, pluginWakesGone, pullRequestChanged, runFinished, stopWakes, subscribe } from "./areas/conversation/subscriptions";
 import { ReplyMark } from "../src/gen/codefoundry/v1/thread_pb";
@@ -292,8 +291,10 @@ export interface MockThread {
   /** Claude's pr-link records: one per URL, first-seen order (POST /__mock/link-pr). */
   /** via: the direct child a copy came through (the daemon's LinkChild); absent for the thread's own link. */
   /** branch: found on a branch the thread works on (the daemon's LinkBranch; mock/branchLinks.ts). */
-  /** review: handed to the thread to review (pr.task review-request), the head and time of the latest hand-off; never on a copy. */
+  /** review: handed to the thread to review (pr.task review), the head and time of the latest hand-off; never on a copy. */
   linkedPullRequests: { slug: string; number: number; url: string; linkedAt: Date; via?: string; branch?: true; review?: MockReview }[];
+  /** The URLs of pull requests taken off by hand (thread.pr.link --linked=false; Thread.PullRequestsOff): nothing but a link by hand or a review links them again. */
+  pullRequestsOff?: string[];
   /** Token usage buckets (mock/usage.ts). */
   usage: MockUsage[];
   /** The thread's context totals (mock/context.ts). */
@@ -1450,7 +1451,7 @@ export class World {
   private githubCards(opts: { quiet: boolean; seen: boolean }): void {
     githubCardsFixture(this.gh);
     this.linkPullRequest("s-4", "alexwaumann/code-foundry", 145);
-    // s-2 reviewed gp#14 at 14a (pr.task review-request); 14b was pushed since: its review card names s-2.
+    // s-2 reviewed gp#14 at 14a (pr.task review); 14b was pushed since: its review card names s-2.
     this.linkPullRequestByHand("s-2", "alexwaumann/ghostty-playground#14", { headSha: "14a".padEnd(40, "0") });
     // #139's request left the list once since its card was dismissed (withdrawn), so it shows again.
     this.notifications.retire(GITHUB_SOURCE, "pr/alexwaumann/code-foundry#139/review-requested");
@@ -3509,8 +3510,8 @@ export class World {
    * operation_read.go). A method here, so the command areas reach the page reads without
    * importing them: the reads import some of those areas.
    */
-  operationResult(resource: string, args: Record<string, unknown> = {}, signal?: AbortSignal): Promise<unknown> {
-    return operationResult(this, resource, args, signal);
+  operationResult(resource: string, args: Record<string, unknown> = {}, signal?: AbortSignal, thread?: string): Promise<unknown> {
+    return operationResult(this, resource, args, signal, thread);
   }
 
   /** The store's lookup: a removed thread (a day's tombstone) is NotFound with its RemovedThread, any other unknown id "thread not found: <id>". */
@@ -3688,7 +3689,7 @@ export class World {
     if (!/^[^/\s]+\/[^/\s]+$/.test(slug) || !Number.isInteger(number) || number <= 0) throw new CommandError("invalid", "slug must be owner/name and number a positive integer");
     if (!Number.isFinite(agoMs) || agoMs < 0) throw new CommandError("invalid", "ago must be a non-negative number of milliseconds");
     const url = `https://github.com/${slug}/pull/${String(number)}`;
-    if (s.linkedPullRequests.some((l) => l.url.toLowerCase() === url.toLowerCase())) return false;
+    if (s.linkedPullRequests.some((l) => l.url.toLowerCase() === url.toLowerCase()) || isOff(s, url)) return false;
     const linkedAt = new Date(Date.now() - agoMs);
     s.linkedPullRequests = [...s.linkedPullRequests, { slug, number, url, linkedAt }];
     this.publishThread(s);
@@ -3726,7 +3727,7 @@ export class World {
     for (const f of branchLinksFor(threads, (id) => this.projects.get(id), this.gh.cachedPullRequests(), new Date())) {
       const s = this.threads.get(f.id);
       if (!s) continue;
-      const added = f.links.filter((l) => !s.linkedPullRequests.some((x) => x.url.toLowerCase() === l.url.toLowerCase()));
+      const added = f.links.filter((l) => !s.linkedPullRequests.some((x) => x.url.toLowerCase() === l.url.toLowerCase()) && !isOff(s, l.url));
       if (added.length === 0) continue;
       s.linkedPullRequests = [...s.linkedPullRequests, ...added.map((l) => ({ slug: l.slug, number: l.number, url: l.url, linkedAt: l.linkedAt, branch: true as const }))];
       this.publishThread(s);
@@ -3748,7 +3749,7 @@ export class World {
       const p = this.threads.get(child.createdBy);
       if (!p || seen.has(p.id)) break;
       seen.add(p.id);
-      if (!p.linkedPullRequests.some((l) => l.url.toLowerCase() === link.url.toLowerCase())) {
+      if (!p.linkedPullRequests.some((l) => l.url.toLowerCase() === link.url.toLowerCase()) && !isOff(p, link.url)) {
         // A copy is a plain link: the creator does not review it.
         p.linkedPullRequests = [...p.linkedPullRequests, { slug: link.slug, number: link.number, url: link.url, linkedAt: link.linkedAt, via: child.id }];
         this.publishThread(p);
@@ -3758,7 +3759,7 @@ export class World {
   }
 
   /**
-   * A pull request linked to the thread by hand (thread.pr.link, thread.pr.link),
+   * A pull request linked to the thread by hand (thread.pr.link),
    * as the daemon's Manager.LinkPullRequest: a GitHub pull request URL or owner/name#N, its
    * slug GitHub's when the gh cache knows the pull request (a renamed repository, case). A
    * URL linked already (case aside) is kept, and a copy from a child becomes the thread's
@@ -3768,22 +3769,11 @@ export class World {
    * thread is published either way; the copies up the chain carry no review.
    */
   linkPullRequestByHand(id: string, ref: string, review?: { headSha: string }): { linked: boolean; link: MockThread["linkedPullRequests"][number] } {
-    const t = trimSpace(ref);
-    const owner = "([A-Za-z0-9][A-Za-z0-9_-]{0,38})";
-    const name = "([A-Za-z0-9._-]{1,100})";
-    const m = new RegExp(`^${owner}/${name}#([0-9]{1,9})$`).exec(t) ?? new RegExp(`^(?:https?://)?(?:www\\.)?github\\.com/${owner}/${name}/pull/([0-9]{1,9})(?:[/?#].*)?$`).exec(t);
-    if (!m || m[2] === "." || m[2] === "..") {
-      throw new CommandError("invalid", `invalid argument: ${goQuote(t)} is not a GitHub pull request (want a https://github.com/owner/name/pull/123 URL or owner/name#123)`);
-    }
-    const number = Number(m[3] ?? "0");
-    if (number <= 0) throw new CommandError("invalid", `invalid argument: pull request number in ${goQuote(t)}`);
-    let slug = `${m[1] ?? ""}/${m[2] ?? ""}`;
-    // canonicalPullRequestSlug: GitHub's name for it, from the cached pull request's URL.
-    const known = /^https:\/\/github\.com\/([^/]+\/[^/]+)\/pull\/(\d+)$/.exec(this.gh.findPr(slug, number)?.url ?? "");
-    if (known && Number(known[2]) === number) slug = known[1] ?? slug;
-    const url = `https://github.com/${slug}/pull/${String(number)}`;
+    const { slug, number, url } = this.pullRequestRef(ref);
     // The ref is parsed before the thread is looked up (Manager.LinkPullRequest).
     const s = this.thread(id);
+    // clearOffLocked: a link by hand or a review lets it be linked again.
+    if (isOff(s, url)) s.pullRequestsOff = (s.pullRequestsOff ?? []).filter((u) => u.toLowerCase() !== url.toLowerCase());
     const at = s.linkedPullRequests.findIndex((l) => l.url.toLowerCase() === url.toLowerCase());
     const had = s.linkedPullRequests[at];
     const marked = (prev?: MockReview): MockReview | undefined => (review ? { headSha: review.headSha || (prev?.headSha ?? ""), at: new Date() } : prev);
@@ -3802,6 +3792,43 @@ export class World {
     this.publishThread(s);
     this.copyLinkUp(s, link);
     return { linked: true, link };
+  }
+
+  /** ParsePullRequestLink and canonicalPullRequestSlug: a GitHub pull request URL or owner/name#N, its slug GitHub's when the gh cache knows the pull request. */
+  private pullRequestRef(ref: string): { slug: string; number: number; url: string } {
+    const t = trimSpace(ref);
+    const owner = "([A-Za-z0-9][A-Za-z0-9_-]{0,38})";
+    const name = "([A-Za-z0-9._-]{1,100})";
+    const m = new RegExp(`^${owner}/${name}#([0-9]{1,9})$`).exec(t) ?? new RegExp(`^(?:https?://)?(?:www\\.)?github\\.com/${owner}/${name}/pull/([0-9]{1,9})(?:[/?#].*)?$`).exec(t);
+    if (!m || m[2] === "." || m[2] === "..") {
+      throw new CommandError("invalid", `invalid argument: ${goQuote(t)} is not a GitHub pull request (want a https://github.com/owner/name/pull/123 URL or owner/name#123)`);
+    }
+    const number = Number(m[3] ?? "0");
+    if (number <= 0) throw new CommandError("invalid", `invalid argument: pull request number in ${goQuote(t)}`);
+    let slug = `${m[1] ?? ""}/${m[2] ?? ""}`;
+    // canonicalPullRequestSlug: GitHub's name for it, from the cached pull request's URL.
+    const known = /^https:\/\/github\.com\/([^/]+\/[^/]+)\/pull\/(\d+)$/.exec(this.gh.findPr(slug, number)?.url ?? "");
+    if (known && Number(known[2]) === number) slug = known[1] ?? slug;
+    return { slug, number, url: `https://github.com/${slug}/pull/${String(number)}` };
+  }
+
+  /**
+   * A pull request taken off the thread by hand, and kept off (thread.pr.link --linked=false,
+   * Manager.UnlinkPullRequest): Claude's record, a branch and a child no longer link it, only a
+   * link by hand or a review. Whether the thread had it; one that it did not have is kept off
+   * all the same, and nothing that the thread shows changes then.
+   */
+  unlinkPullRequestByHand(id: string, ref: string): { removed: boolean; slug: string; number: number; url: string } {
+    const parsed = this.pullRequestRef(ref);
+    const s = this.thread(id);
+    const at = s.linkedPullRequests.findIndex((l) => l.url.toLowerCase() === parsed.url.toLowerCase());
+    const had = s.linkedPullRequests[at];
+    const url = had?.url ?? parsed.url;
+    if (!isOff(s, url)) s.pullRequestsOff = [...(s.pullRequestsOff ?? []), url];
+    if (!had) return { removed: false, ...parsed, url };
+    s.linkedPullRequests = s.linkedPullRequests.filter((_, i) => i !== at);
+    this.publishThread(s);
+    return { removed: true, ...parsed, url };
   }
 
   /**
@@ -6310,9 +6337,9 @@ export class World {
     return null;
   }
 
-  /** pr.ask, pr.explain, pr.fix.findings (mock/prThreads.ts) and pr.task (mock/prTask.ts), over the world. */
+  /** pr.task (mock/prTask.ts, mock/prThreads.ts), over the world. */
   private prThreadEntries(): CommandEntry[] {
-    const d: PrThreadDeps = {
+    const d: PrTaskDeps = {
       pullRequest: (slug, n, refresh) => prDetailCall(() => this.gh.prDetails.get(slug, n, refresh)),
       fetch: async (mainPath, branch) => {
         gitOpResult(await fetchOp(this, mainPath, "origin", branch));
@@ -6363,9 +6390,8 @@ export class World {
       defaults: () => this.threadDefaults(),
       failNext: this.gh.prDetails.failNext,
       delayMs: () => this.gh.prDetails.threadDelayMs,
-      threadJson: (id) => this.operationResult("thread.get", { id }),
     };
-    return [...prThreadCommands(d), prTaskCommand(d)];
+    return [prTaskCommand(d)];
   }
 
   /** The registry: definitions plus a `when` predicate over the caller's context. */
@@ -6459,7 +6485,7 @@ export class World {
     const entries = this.declaredRegistry();
     const kb = this.settings.keybindings();
     const defaults: Record<string, string> = this.threadDefaults();
-    const startsThread = new Set(["thread.new", "thread.new-like", "pr.ask", "pr.explain", "pr.fix.findings", "pr.task", "theme.ask"]);
+    const startsThread = new Set(["thread.new", "thread.new-like", "pr.task", "theme.ask"]);
     // threads.default_snooze: where cmd+shift+s (thread.snooze.default) puts a thread.
     const snooze = this.settings.values()["threads.default_snooze"] ?? "";
     return entries.map((e) => ({
@@ -6646,4 +6672,9 @@ export class World {
       throw hinted(err);
     }
   }
+}
+
+/** Whether the pull request at url was taken off the thread by hand (Thread.PullRequestsOff). */
+function isOff(s: MockThread, url: string): boolean {
+  return (s.pullRequestsOff ?? []).some((u) => u.toLowerCase() === url.toLowerCase());
 }

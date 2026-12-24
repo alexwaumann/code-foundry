@@ -74,7 +74,7 @@
 
   // What is wrong with a call, as {failure}, or its arguments as JSON has them.
   function checked(name, args, options, limit) {
-    if (typeof name !== "string" || name === "") return { failure: failure("invalid", "the first argument is the name of an operation, such as \"pr.dashboard\"") };
+    if (typeof name !== "string" || name === "") return { failure: failure("invalid", "the first argument is the name of an operation, such as \"pr.list\"") };
     if (args === undefined || args === null) args = {};
     if (typeof args !== "object" || Array.isArray(args)) return { failure: failure("invalid", "the arguments of " + name + " are an object") };
     var wrong = wrongOptions(options);

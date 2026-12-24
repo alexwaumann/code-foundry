@@ -143,19 +143,19 @@ test.describe("Pull Requests page", () => {
 
   // cmd+shift+d is the thread's diff in the shell; Show Pull Requests has no chord: the palette and
   // a pane's + open the page (+: src/components/shell/linkedTabs.test.tsx).
-  test("the palette runs view.pullrequests, and the CLI's opens the page's tab too", async ({ page }) => {
+  test("the palette runs pr.dashboard.open, and the CLI's opens the page's tab too", async ({ page }) => {
     await seedLayout(paneNode("p-1", [threadTab("s-1")]), "p-1");
     await openShellApp(page);
     await expect(page.locator('[data-testid="thread-pane"][data-thread-id="s-1"]')).toBeVisible();
-    await paletteRun(page, "Show Pull Requests", "view.pullrequests");
+    await paletteRun(page, "Show Pull Requests", "pr.dashboard.open");
     await expect(page.getByTestId("prs-page")).toBeVisible();
-    expect((await invocations()).some((i) => i.name === "view.pullrequests")).toBe(true);
+    expect((await invocations()).some((i) => i.name === "pr.dashboard.open")).toBe(true);
 
     // The CLI's (the user's, outside a thread) does the same through the layout alone: the space's
     // one Pull Requests tab, shown.
     await page.locator('[data-testid="shell-tab"][data-kind="thread"] [role="tab"]').click();
     await expect(page.getByTestId("prs-page")).toHaveCount(0);
-    expect((await invokeAs("", "view.pullrequests")).ok).toBe(true);
+    expect((await invokeAs("", "pr.dashboard.open")).ok).toBe(true);
     await expect(page.getByTestId("prs-page")).toBeVisible();
     const kinds = async () => {
       const root = (await layoutState()).spaces[0]?.root;

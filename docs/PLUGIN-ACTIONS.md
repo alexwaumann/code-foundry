@@ -245,14 +245,14 @@ Pull requests.
 
 | | Arguments | What it does | Replaces today's |
 | --- | --- | --- | --- |
-| `pr.list` ᴿ | query, repo, branch, state, relation (authored / review-requested / reviewed / merged / project), fresh, *list* | The pull requests the app knows, what each needs, and what of it the user should do. | `pr.dashboard`, `pr.branch`, `pr.viewer` |
-| `pr.get` ᴿ | *pr* or thread, fresh | All about one: checks, conversation, whether it can merge or why not, and the thread its work would go to. | `pr.detail`, `pr.checks`, `pr.refresh` |
+| `pr.list` ᴿ | query, repo, branch, state, relation (authored / review-requested / reviewed / merged / project), fresh, limit | The pull requests the app knows, what each needs, and what of it the user should do. | `pr.dashboard`, `pr.branch`, `pr.viewer` |
+| `pr.get` ᴿ | *pr* or thread, fresh | All about one: checks, conversation, whether it can merge or why not, and the thread its work would go to. | `pr.detail`, `pr.checks`, `pr.refresh`, and `pr.get` (now `pullRequest` alone) |
 | `pr.reviewers` ᴿ | *pr*, query | Who can be asked to review a pull request, narrowed by a search. |  |
 | `pr.image` ᴿ | *pr*, **url** | A GitHub-hosted raster image from the current pull request. |  |
-| `pr.open` | *pr* or worktree, browser, thread, *place* | Open a pull request in a tab, or on GitHub with `browser`. | `view.open.pr`, `pr.show` |
-| `pr.dashboard.open` | *place* | Open the pull requests dashboard. | `view.pullrequests` |
+| `pr.open` | *pr* or worktree, browser, thread, pane, focus | Open a pull request in a tab, or on GitHub with `browser`. | `view.open.pr`, `pr.show`, and `pr.open` (now `browser`) |
+| `pr.dashboard.open` | pane, focus | Open the pull requests dashboard. | `view.pullrequests` |
 | `pr.goto` | query | Jump to a pull request by number or title: every pull request the app knows, in every repository, open ones first. |  |
-| `pr.task` | *pr*, **kind** (ask / explain / review / findings / checks / changes / conversations / conflicts / behind), text, pick, thread, worktree, clone, *worker* | Give an agent something to do about a pull request. | `pr.thread.task`, `pr.ask`, `pr.thread.ask`, `pr.explain`, `pr.thread.explain`, `pr.fix.findings`, `pr.thread.fix` |
+| `pr.task` | *pr*, **kind** (ask / explain / review / findings / checks / changes / conversations / conflicts / behind), text, pick, thread, worktree, clone, model, effort, focus | Give an agent something to do about a pull request. | `pr.task` (its kind `review-request` is now `review`, and `review` is `changes`), `pr.thread.task`, `pr.ask`, `pr.thread.ask`, `pr.explain`, `pr.thread.explain`, `pr.fix.findings`, `pr.thread.fix` |
 | `pr.create` | worktree, title, body, draft, base | Push the branch and open a pull request for it. |  |
 | `pr.merge` | *pr*, **method**, **head**, delete-branch | Merge a pull request if its head is still that commit. |  |
 | `pr.auto-merge` | *pr*, method, head, on | Merge once the checks and reviews allow it, or call that off. |  |
@@ -263,6 +263,14 @@ Pull requests.
 | `pr.comment` | *pr*, **body** | Post a comment on a pull request's conversation (not a review). |  |
 | `pr.checkbox` | *pr*, **index**, **checked**, text | Tick or untick one task-list item of a pull request's description, as on GitHub. |  |
 | `pr.revert` | *pr* | Open a pull request that reverses a merged one (GitHub's Revert button). |  |
+
+Built so far, as of the rename. `pr.list` and `pr.get` give what the app has today: what a pull request needs, whether it
+can merge and where its work would go are still worked out by the window (the pull request views, below). `pr.list` takes
+`limit` and says `more`, without `after` and `next`: its lists are the app's copy, whole. *place* is `pane` and `focus`, as
+for the other tabs, and of *worker* `pr.task` takes `model`, `effort` and `focus`. A part of `pr.get` asks GitHub for no
+more than the read it replaced: `pullRequest` alone nothing for a listed pull request, with `commit.sha`, `commit.checks`,
+`fetchedAt` and `error` the checks, and anything else the whole detail. `fresh` on `pr.list` polls at most once in 10
+seconds.
 
 ## Artifacts and plugins
 

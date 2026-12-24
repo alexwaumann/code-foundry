@@ -15,13 +15,10 @@ import (
 // is an address like any other, which url.open opens.
 
 func init() {
-	provide(func(Deps) plugin.Provider { return plugin.ToTab(pageapi.PRShow, prShow{}) })
+	provide(func(Deps) plugin.Provider { return plugin.ToTab(pageapi.PROpen, prOpen{}) })
 	provide(func(Deps) plugin.Provider { return plugin.ToTab(pageapi.PRDiffShow, prDiffShow{}) })
-	provide(func(Deps) plugin.Provider { return plugin.ToThread(pageapi.PRThreadLink, prThread("link")) })
-	provide(func(Deps) plugin.Provider { return plugin.ToThread(pageapi.PRThreadAsk, prThread("ask")) })
-	provide(func(Deps) plugin.Provider { return plugin.ToThread(pageapi.PRThreadExplain, prThread("explain")) })
-	provide(func(Deps) plugin.Provider { return plugin.ToThread(pageapi.PRThreadFix, prThread("fix")) })
-	provide(func(Deps) plugin.Provider { return plugin.ToThread(pageapi.PRThreadTask, prThreadTask{}) })
+	provide(func(Deps) plugin.Provider { return plugin.ToThread(pageapi.ThreadPRLink, prLink{}) })
+	provide(func(Deps) plugin.Provider { return plugin.ToThread(pageapi.PRTask, prTask{}) })
 }
 
 func prTab(kind, title string, t pageapi.PullRequestTarget) *layout.Tab {
@@ -29,11 +26,11 @@ func prTab(kind, title string, t pageapi.PullRequestTarget) *layout.Tab {
 	return &layout.Tab{Kind: kind, Title: title + "#" + n, Params: map[string]string{"slug": t.Repo, "number": n}}
 }
 
-type prShow struct{}
+type prOpen struct{}
 
-func (prShow) Normalize(a *pageapi.PullRequestTarget) error { return normalizeTarget(a) }
+func (prOpen) Normalize(a *pageapi.PullRequestTarget) error { return normalizeTarget(a) }
 
-func (prShow) Find(_ context.Context, a pageapi.PullRequestTarget) (*layout.Tab, error) {
+func (prOpen) Find(_ context.Context, a pageapi.PullRequestTarget) (*layout.Tab, error) {
 	return prTab("pullrequest", "", a), nil
 }
 
@@ -55,21 +52,41 @@ func (prDiffShow) Find(_ context.Context, a pageapi.PRDiffShowArgs) (*layout.Tab
 	return tb, nil
 }
 
-// prThread hands the pull request to a thread, for what the word says.
-type prThread string
-
-func (prThread) Normalize(a *pageapi.PullRequestTarget) error { return normalizeTarget(a) }
-
-func (p prThread) Find(_ context.Context, a pageapi.PullRequestTarget) (plugin.ThreadWork, error) {
-	return plugin.ThreadWork{Repo: a.Repo, Number: a.Number, Operation: string(p)}, nil
+// picked refuses a pick of false: a page cannot name the thread, the user picks it.
+func picked(pick *bool) error {
+	if pick != nil && !*pick {
+		return errors.New("from a page the user picks the thread: leave pick out, or give true")
+	}
+	return nil
 }
 
-type prThreadTask struct{}
+// prLink links the pull request to a thread that the user picks.
+type prLink struct{}
 
-func (prThreadTask) Normalize(a *pageapi.PRThreadTaskArgs) error {
+func (prLink) Normalize(a *pageapi.ThreadPRLinkArgs) error {
+	if err := picked(a.Pick); err != nil {
+		return err
+	}
+	a.Pick = nil
 	return normalizeTarget(&a.PullRequestTarget)
 }
 
-func (prThreadTask) Find(_ context.Context, a pageapi.PRThreadTaskArgs) (plugin.ThreadWork, error) {
+func (prLink) Find(_ context.Context, a pageapi.ThreadPRLinkArgs) (plugin.ThreadWork, error) {
+	return plugin.ThreadWork{Repo: a.Repo, Number: a.Number, Operation: "link"}, nil
+}
+
+// prTask gives the pull request to a thread that the user picks, or to a new one, for what its
+// kind says.
+type prTask struct{}
+
+func (prTask) Normalize(a *pageapi.PRTaskArgs) error {
+	if err := picked(a.Pick); err != nil {
+		return err
+	}
+	a.Pick = nil
+	return normalizeTarget(&a.PullRequestTarget)
+}
+
+func (prTask) Find(_ context.Context, a pageapi.PRTaskArgs) (plugin.ThreadWork, error) {
 	return plugin.ThreadWork{Repo: a.Repo, Number: a.Number, Operation: "task", Task: string(a.Kind)}, nil
 }

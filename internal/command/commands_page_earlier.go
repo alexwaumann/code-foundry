@@ -19,7 +19,7 @@ var removedCalls = []removedCall{
 	{regexp.MustCompile(`\bcf\.(?:on|off)\s*\(`), "cf.on", "cf.watch(name, args, fn) follows a resource"},
 	{regexp.MustCompile(`\bcfView\.on\s*\(`), "cfView.on", "cfView.watch(name, args, fn) follows a resource"},
 	{regexp.MustCompile(`\buseEvent\b`), "useEvent", "useResource follows a resource"},
-	{regexp.MustCompile(`\bprefetchPullRequest\b`), "prefetchPullRequest", `prefetch("pr.detail", target), and call what it returns to end it`},
+	{regexp.MustCompile(`\bprefetchPullRequest\b`), "prefetchPullRequest", `prefetch("pr.get", target), and call what it returns to end it`},
 	{regexp.MustCompile(`\bcfView\.permissions\b`), "cfView.permissions", "a trusted page may use everything, so ask for nothing; cfView.workInBackground() keeps it working behind another tab"},
 	{regexp.MustCompile(`\bcfView\.open\s*\(`), "cfView.open", `cfView.invoke("thread.open", { id }) opens a thread, and cfView.invoke("terminal.new", { thread }) a terminal`},
 	{regexp.MustCompile(`\bcredentials\??\.connect\s*\(`), "credentials.connect", `credentials.configure(key, { origin }) sets up both`},

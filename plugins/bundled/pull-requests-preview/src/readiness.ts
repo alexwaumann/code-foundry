@@ -1,4 +1,7 @@
 import type { Check, MergeMethod, PullRequestTaskKind } from "@cf/view";
+
+/** The kinds of pr.task that a requirement hands to a thread: not those that start one of their own. */
+type RowTask = Exclude<PullRequestTaskKind, "ask" | "explain" | "findings">;
 import type { Detail } from "./data.js";
 import { reviewAccess } from "./feedback.js";
 import type { Tone } from "./model.js";
@@ -11,10 +14,10 @@ export const methods = {
 export type Method = keyof typeof methods;
 export type Operation = "merge" | "auto";
 export type Change = "ready" | "draft" | "close" | "reopen" | "revert" | "cancel";
-export const taskLabels: Record<PullRequestTaskKind, string> = {
-  checks: "Fix", review: "Address", conversations: "Address", conflicts: "Resolve", behind: "Update", "review-request": "Review",
+export const taskLabels: Record<RowTask, string> = {
+  checks: "Fix", changes: "Address", conversations: "Address", conflicts: "Resolve", behind: "Update", review: "Review",
 };
-export interface Requirement { requested?: boolean; check?: "rollup" | "approval"; link?: string; task?: PullRequestTaskKind; text: string; detail?: string; tone: Tone }
+export interface Requirement { requested?: boolean; check?: "rollup" | "approval"; link?: string; task?: RowTask; text: string; detail?: string; tone: Tone }
 export interface Readiness {
   title: string;
   tone: Tone;
@@ -86,16 +89,16 @@ function requirements(d: Detail, login: string) {
   const required = pr.review.decision === "review-required";
   const changes = d.reviewers.items.filter(r => !r.stale && r.state === "changes-requested");
   if (pr.review.decision === "changes-requested" || changes.length) {
-    rows.push({ tone: "error", text: "Changes requested", task: "review", detail: changes.map(r => "@" + r.login).join(", ") });
+    rows.push({ tone: "error", text: "Changes requested", task: "changes", detail: changes.map(r => "@" + r.login).join(", ") });
   } else if (pr.review.decision === "approved") {
     rows.push({ tone: "success", text: "Review approved" });
   }
   const { requested } = reviewAccess(d, login);
   if (required || pending) {
-    rows.push({ requested, tone: required || requested ? "warning" : "accent", task: requested ? "review-request" : undefined, text: required ? "Review required" : "Review requested", detail: pending });
+    rows.push({ requested, tone: required || requested ? "warning" : "accent", task: requested ? "review" : undefined, text: required ? "Review required" : "Review requested", detail: pending });
   }
   if (login && d.reviewers.items.some(r => r.stale && r.kind === "user" && r.login.toLowerCase() === login.toLowerCase())) {
-    rows.push({ tone: "warning", task: requested ? undefined : "review-request", text: "New commits since your review" });
+    rows.push({ tone: "warning", task: requested ? undefined : "review", text: "New commits since your review" });
   }
   const threads = d.reviewThreads.items.filter(t => !t.resolved);
   if (threads.length) {
@@ -156,7 +159,7 @@ export function readiness(d: Detail, login: string): Readiness {
   else if (behind) rows.unshift({ tone: "warning", task: "behind", text: "Update this branch from " + base });
   else if (mergeable === "mergeable") rows.push({ tone: "success", text: "No conflicts with " + base });
   if (!writer && !own) {
-    for (const row of rows) if (row.task !== "review-request") delete row.task;
+    for (const row of rows) if (row.task !== "review") delete row.task;
   }
   if (blocked && !rows.some(r => r.tone === "error" || r.tone === "warning")) {
     rows.unshift({ tone: "warning", text: "Branch protection requirements are still pending" });

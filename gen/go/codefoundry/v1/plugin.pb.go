@@ -3030,9 +3030,10 @@ type ThreadWork struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
 	Repo   string                 `protobuf:"bytes,1,opt,name=repo,proto3" json:"repo,omitempty"`
 	Number int32                  `protobuf:"varint,2,opt,name=number,proto3" json:"number,omitempty"`
-	// link, ask, explain, fix or task
+	// link (thread.pr.link) or task (pr.task)
 	Operation string `protobuf:"bytes,3,opt,name=operation,proto3" json:"operation,omitempty"`
-	// For a task: checks, review, conversations, conflicts, behind or review-request.
+	// For a task: pr.task's kind (ask, explain, findings, review, checks, changes,
+	// conversations, conflicts or behind).
 	Task          string `protobuf:"bytes,4,opt,name=task,proto3" json:"task,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

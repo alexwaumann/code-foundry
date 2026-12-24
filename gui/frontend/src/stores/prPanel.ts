@@ -1,8 +1,8 @@
 /**
  * The Pull request surface's state and actions (components/pr). Inner view state lives
  * per panel tab, keyed by panel key + tab id, so switching panel tabs (or selections)
- * keeps it, and closing the tab drops it. Actions are registry commands (pr.refresh,
- * pr.review.request, pr.review, pr.revert, pr.merge, pr.ready, pr.draft, pr.auto-merge, thread.pr.link)
+ * keeps it, and closing the tab drops it. Actions are registry commands (pr.get --fresh,
+ * pr.request-review, pr.review, pr.revert, pr.merge, pr.draft, pr.auto-merge, thread.pr.link)
  * or existing store actions (openUrl, copyText); components
  * call these, never RPCs.
  */
@@ -46,12 +46,12 @@ export const sectionOpenByDefault: Record<PrSection, boolean> = { description: t
 interface PrPanelState {
   /** By the pull request tab's layout id, linked or not (a tab is known by its id wherever it is). */
   byTab: Readonly<Record<string, PrTabState>>;
-  /** pullRequestKey → a pr.refresh in flight. */
+  /** pullRequestKey → a pr.get --fresh in flight. */
   refreshing: Readonly<Record<string, boolean>>;
-  /** pullRequestKey + "\u0000" + login → a pr.review.request in flight. */
+  /** pullRequestKey + "\u0000" + login → a pr.request-review in flight. */
   requesting: Readonly<Record<string, boolean>>;
   /**
-   * requestingKey → what the last successful pr.review.request from the picker left
+   * requestingKey → what the last successful pr.request-review from the picker left
    * (true: requested). The daemon has checked GitHub took it, so the row shows this over
    * the candidates until the picker closes (clearConfirmedRequests): a re-read that lags
    * GitHub, or is still running, never flips the check back.
@@ -61,7 +61,7 @@ interface PrPanelState {
   merging: Readonly<Record<string, MergeMethodView>>;
   /** pullRequestKey → the verdict of the pr.review in flight (until the detail shows it): the Review button's busy words. */
   reviewing: Readonly<Record<string, Verdict>>;
-  /** pullRequestKey → the pr.ready, pr.draft or pr.auto-merge in flight (until the detail shows it). */
+  /** pullRequestKey → the pr.draft or pr.auto-merge in flight (until the detail shows it). */
   changing: Readonly<Record<string, PrChange>>;
   /** pullRequestKey → a pr.revert in flight (from its confirmation on). */
   reverting: Readonly<Record<string, boolean>>;
@@ -153,7 +153,7 @@ export const prArgs = (ref: PrRef): Record<string, string> => ({ repo: ref.slug,
  */
 export function reviewArgs(ref: PrRef, verdict: Verdict, body: string, head: string): Record<string, string> {
   const b = body.trim();
-  return { ...prArgs(ref), verdict, ...(b === "" ? {} : { body: b }), ...(head === "" ? {} : { "head-sha": head }) };
+  return { ...prArgs(ref), verdict, ...(b === "" ? {} : { body: b }), ...(head === "" ? {} : { head }) };
 }
 
 export function pullRequestUrl(ref: PrRef): string {
@@ -161,7 +161,7 @@ export function pullRequestUrl(ref: PrRef): string {
 }
 
 /**
- * Menu → Refresh: pr.refresh fetches from GitHub, quietly (the menu shows the progress and
+ * Menu → Refresh: pr.get --fresh fetches from GitHub, quietly (the menu shows the progress and
  * the new time). Its result is the fresh detail, written straight into the resource: no
  * second read. A failure is toasted and recorded as the entry's error over the copy shown
  * ("Could not refresh"), which keeps its own lastError.
@@ -171,7 +171,7 @@ export async function refreshPullRequest(ref: PrRef): Promise<boolean> {
   if (usePrPanelStore.getState().refreshing[key]) return false;
   usePrPanelStore.setState((s) => ({ refreshing: { ...s.refreshing, [key]: true } }));
   try {
-    const res = await runCommandForResult("pr.refresh", prArgs(ref), {
+    const res = await runCommandForResult("pr.get", { ...prArgs(ref), fresh: "true" }, {
       quiet: true,
       onError: (message) => {
         pullRequestDetailResource.set(key, { error: message });
@@ -236,7 +236,7 @@ export async function setReviewRequest(ref: PrRef, login: string, kind: "user" |
   const key = pullRequestKey(ref.slug, ref.number);
   try {
     // The picker's row shows the new state: no success toast.
-    const ok = await runCommand("pr.review.request", { ...prArgs(ref), login, kind, requested: String(requested) }, undefined, { inView: true });
+    const ok = await runCommand("pr.request-review", { ...prArgs(ref), login, kind, requested: String(requested) }, undefined, { inView: true });
     if (ok) usePrPanelStore.setState((s) => ({ confirmed: { ...s.confirmed, [busy]: requested } }));
     return ok;
   } finally {
@@ -397,7 +397,7 @@ export async function submitReview(ref: PrRef, verdict: Verdict, body: string, h
 }
 
 /**
- * Runs one of the pull request's state changes (pr.ready, pr.draft, pr.auto-merge), the
+ * Runs one of the pull request's state changes (pr.draft either way, pr.auto-merge), the
  * daemon's message toasted unless `source` is a control the panel shows the change in. Busy (`changing`) until the detail is read again, so the box
  * shows the new state when its button comes back; a failure frees it at once. A second
  * call while one runs sends nothing.
@@ -425,9 +425,9 @@ export function usePullRequestChange(ref: PrRef): PrChange | null {
   return usePrPanelStore((s) => s.changing[pullRequestKey(ref.slug, ref.number)] ?? null);
 }
 
-/** The draft row's Ready for review (pr.ready) and the menu's Convert to draft (pr.draft), both `inView`: the panel shows the change. */
+/** The draft row's Ready for review (pr.draft --draft=false) and the menu's Convert to draft (pr.draft), both `inView`: the panel shows the change. */
 export function setPullRequestDraft(ref: PrRef, draft: boolean, source: CommandSource = {}): Promise<boolean> {
-  return changePullRequest(ref, draft ? "draft" : "ready", draft ? "pr.draft" : "pr.ready", prArgs(ref), source);
+  return changePullRequest(ref, draft ? "draft" : "ready", "pr.draft", draft ? prArgs(ref) : { ...prArgs(ref), draft: "false" }, source);
 }
 
 /** A task box of a pull request's description: its pullRequestKey and its index. */
@@ -463,7 +463,7 @@ export async function setTaskChecked(ref: PrRef, item: TaskItem, checked: boolea
 /** pr.auto-merge's args: on with a method and the head shown (refused if it moved), or --on=false. */
 export function autoMergeArgs(ref: PrRef, method: MergeMethodView | null, headSha: string): Record<string, string> {
   if (method === null) return { ...prArgs(ref), on: "false" };
-  return { ...prArgs(ref), method, ...(headSha ? { "head-sha": headSha } : {}) };
+  return { ...prArgs(ref), method, ...(headSha ? { head: headSha } : {}) };
 }
 
 /**
@@ -476,9 +476,9 @@ export function setAutoMerge(ref: PrRef, method: MergeMethodView | null, headSha
   return changePullRequest(ref, method === null ? "cancel-auto-merge" : "auto-merge", "pr.auto-merge", autoMergeArgs(ref, method, headSha), { inView: true });
 }
 
-/** Menu → Link to this thread: thread.pr.link (a manual link; there is no unlink). */
+/** Menu → Link to this thread: thread.pr.link (a manual link). */
 export function linkPullRequestToThread(threadId: string, ref: PrRef): Promise<boolean> {
-  return runCommand("thread.pr.link", { id: threadId, pr: `${ref.slug}#${String(ref.number)}` });
+  return runCommand("thread.pr.link", { thread: threadId, repo: ref.slug, number: String(ref.number) });
 }
 
 /** Menu → Copy link (and shift+cmd+c in the panel). */

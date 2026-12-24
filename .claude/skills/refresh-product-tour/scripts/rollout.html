@@ -53,9 +53,9 @@
     }));
   }
   buttons.forEach((b, i) => b.onclick = () => { filtering = !!i; draw(); });
-  cf.watch("pr.dashboard", {}, ({ ok, data }) => {
+  cf.watch("pr.list", { relation: "authored" }, ({ ok, data }) => {
     if (!ok) return;
-    prs = data.authored.filter(p => [86, 142].includes(p.number)).sort((a,b) => a.number - b.number);
+    prs = data.items.filter(p => [86, 142].includes(p.number)).sort((a,b) => a.number - b.number);
     draw();
   });
 </script>

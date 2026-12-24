@@ -99,6 +99,11 @@ func (g *askedGitHub) PullRequestChecks(_ context.Context, repoSlug string, numb
 	return res.Msg, err
 }
 
+func (g *askedGitHub) PollLists(context.Context) error {
+	_, err := ask[struct{}](g, "poll")
+	return err
+}
+
 // takeAsked is what it was asked since the last time.
 func (g *askedGitHub) takeAsked() []string {
 	g.mu.Lock()
@@ -156,35 +161,36 @@ func TestWatches(t *testing.T) {
 	const lease = gh.DefaultHotLease / 2
 	for _, tc := range []struct {
 		op, args string
-		asks     string
+		fields   []string
+		asks     []string // at each read
 		at       []string
 		every    time.Duration
 	}{
-		{"pr.viewer", `{}`, "viewer", []string{"another viewer"}, 0},
-		{"pr.dashboard", `{}`, "dashboard projects=false", []string{"a poll", "another viewer", "the dashboard"}, 0},
-		{"pr.dashboard", `{"projects":true}`, "dashboard projects=true", []string{"a poll", "another viewer", "the dashboard"}, lease},
-		{"pr.branch", `{"repo":"O/R","branch":" topic "}`, "branch o/r topic", []string{"another viewer", "the branch"}, lease},
-		{"pr.detail", `{"repo":"O/R","number":7}`, "detail o/r#7", []string{"another viewer", "its record", "the pull request", "the pull request unchanged"}, time.Minute},
-		{"pr.get", `{"repo":"O/R","number":7}`, "summary o/r#7", []string{"another viewer", "its record"}, lease},
-		{"pr.checks", `{"repo":"O/R","number":7}`, "checks o/r#7", []string{"another viewer", "its record"}, lease},
-		{"repo.activity", `{"repo":"O/R"}`, "activity o/r", []string{"a poll", "another viewer", "the dashboard", "the repo"}, 0},
-		{"pr.reviewers", `{"repo":"O/R","number":7,"query":" a b"}`, `reviewers o/r#7 " a b"`, []string{"another viewer", "the pull request"}, 0},
+		{"pr.list", `{}`, nil, []string{"viewer", "dashboard projects=false"}, []string{"a poll", "another viewer", "the dashboard"}, 0},
+		{"pr.list", `{"relation":"project"}`, nil, []string{"viewer", "dashboard projects=true"}, []string{"a poll", "another viewer", "the dashboard"}, lease},
+		{"pr.list", `{"repo":"O/R","branch":" topic "}`, nil, []string{"viewer", "branch o/r topic"}, []string{"another viewer", "the branch"}, lease},
+		{"pr.get", `{"repo":"O/R","number":7}`, nil, []string{"detail o/r#7"}, []string{"another viewer", "its record", "the pull request", "the pull request unchanged"}, time.Minute},
+		// A page that draws a row costs what that row does, and one with its checks those too.
+		{"pr.get", `{"repo":"O/R","number":7}`, []string{"pullRequest"}, []string{"summary o/r#7"}, []string{"another viewer", "its record"}, lease},
+		{"pr.get", `{"repo":"O/R","number":7}`, []string{"pullRequest.title", "commit.checks"}, []string{"summary o/r#7", "checks o/r#7"}, []string{"another viewer", "its record"}, lease},
+		{"repo.activity", `{"repo":"O/R"}`, nil, []string{"activity o/r"}, []string{"a poll", "another viewer", "the dashboard", "the repo"}, 0},
+		{"pr.reviewers", `{"repo":"O/R","number":7,"query":" a b"}`, nil, []string{`reviewers o/r#7 " a b"`}, []string{"another viewer", "the pull request"}, 0},
 	} {
 		tested[tc.op] = true
-		t.Run(tc.op+" "+tc.args, func(t *testing.T) {
+		t.Run(tc.op+" "+tc.args+" "+strings.Join(tc.fields, ","), func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				d, github := deps(), &askedGitHub{}
 				d.Gh, d.PullRequests = github, github
 				m := manager(t, d)
 				ctx, cancel := context.WithCancel(t.Context())
 				defer cancel()
-				if _, err := m.WatchData(ctx, plugin.DataCall{Resource: tc.op, Args: tc.args}); err != nil {
+				if _, err := m.WatchData(ctx, plugin.DataCall{Resource: tc.op, Args: tc.args, Select: tc.fields}); err != nil {
 					t.Fatal(err)
 				}
 				want := func(when string, reads int) {
 					t.Helper()
 					synctest.Wait()
-					if got := github.takeAsked(); !slices.Equal(got, slices.Repeat([]string{tc.asks}, reads)) {
+					if got := github.takeAsked(); !slices.Equal(got, slices.Repeat(tc.asks, reads)) {
 						t.Errorf("%s: asked %q, want %d times %q", when, got, reads, tc.asks)
 					}
 				}
@@ -240,7 +246,7 @@ func TestWatchChecksOfAThread(t *testing.T) {
 			return "O/R", n, id == "s-1" && n > 0
 		}
 		m := manager(t, d)
-		values, err := m.WatchData(t.Context(), plugin.DataCall{Resource: "pr.checks", Thread: "s-1"})
+		values, err := m.WatchData(t.Context(), plugin.DataCall{Resource: "pr.get", Thread: "s-1", Select: []string{"commit.checks"}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -259,14 +265,14 @@ func TestWatchChecksOfAThread(t *testing.T) {
 			asked  []string
 		}{
 			{"a thread that changed otherwise", 0, updated, nil},
-			{"a pull request of the branch", 7, publish(gh.BranchPullRequestsUpdated{Slug: "o/r", HeadRef: "topic"}), []string{"checks O/R#7"}},
+			{"a pull request of the branch", 7, publish(gh.BranchPullRequestsUpdated{Slug: "o/r", HeadRef: "topic"}), []string{"summary O/R#7", "checks O/R#7"}},
 			{"the same", 7, updated, nil},
-			{"its record", 7, record("o/r", 7), []string{"checks O/R#7"}},
+			{"its record", 7, record("o/r", 7), []string{"summary O/R#7", "checks O/R#7"}},
 			{"another record", 7, record("o/r", 8), nil},
 			{"another thread", 8, publish[thread.Event](thread.Updated{Thread: thread.Thread{ID: "s-2"}}), nil},
-			{"one that was linked", 8, updated, []string{"checks O/R#8"}},
-			{"another branch", 9, publish[project.Event](project.WorktreeUpdated{}), []string{"checks O/R#9"}},
-			{"its record then", 9, record("o/r", 9), []string{"checks O/R#9"}},
+			{"one that was linked", 8, updated, []string{"summary O/R#8", "checks O/R#8"}},
+			{"another branch", 9, publish[project.Event](project.WorktreeUpdated{}), []string{"summary O/R#9", "checks O/R#9"}},
+			{"its record then", 9, record("o/r", 9), []string{"summary O/R#9", "checks O/R#9"}},
 			{"the record of the one before", 9, record("o/r", 7), nil},
 		} {
 			number.Store(step.number)
@@ -285,10 +291,10 @@ func TestChecksOnceAreFetched(t *testing.T) {
 	d, github := deps(), &askedGitHub{}
 	d.Gh, d.PullRequests = github, github
 	m := manager(t, d)
-	if res := m.ReadData(t.Context(), plugin.DataCall{Resource: "pr.checks", Args: `{"repo":"o/r","number":7}`}); res.Err != nil {
+	if res := m.ReadData(t.Context(), plugin.DataCall{Resource: "pr.get", Args: `{"repo":"o/r","number":7}`, Select: []string{"commit.checks"}}); res.Err != nil {
 		t.Fatal(res.Err)
 	}
-	if got, want := github.takeAsked(), []string{"checks now o/r#7"}; !slices.Equal(got, want) {
+	if got, want := github.takeAsked(), []string{"summary o/r#7", "checks now o/r#7"}; !slices.Equal(got, want) {
 		t.Errorf("asked %q, want %q", got, want)
 	}
 }
@@ -300,10 +306,11 @@ func (*polledGitHub) GetDashboard(context.Context, *connect.Request[v1.GetDashbo
 	now := timestamppb.Now()
 	return connect.NewResponse(&v1.GetDashboardResponse{
 		Authored: []*v1.PullRequest{{RepoSlug: "o/r", Number: 7, Title: "One"}}, FetchedAt: now, ProjectsFetchedAt: now,
+		ProjectOpen: &v1.ProjectPullRequests{PullRequests: []*v1.PullRequest{{RepoSlug: "o/r", Number: 8, Title: "Two"}}, TotalCount: 1},
 	}), nil
 }
 
-// What the declaration of pr.dashboard promises: a page that does not select the times hears
+// What the declaration of pr.list promises: a page that does not select the times hears
 // nothing of a poll that found nothing new.
 func TestDashboardWithoutItsTimes(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
@@ -311,7 +318,7 @@ func TestDashboardWithoutItsTimes(t *testing.T) {
 		d.Gh = &polledGitHub{}
 		m := manager(t, d)
 		watch := func(fields ...string) <-chan plugin.ResourceSnapshot {
-			ch, err := m.WatchData(t.Context(), plugin.DataCall{Resource: "pr.dashboard", Args: `{"projects":true}`, Select: fields})
+			ch, err := m.WatchData(t.Context(), plugin.DataCall{Resource: "pr.list", Args: `{"relation":"project"}`, Select: fields})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -319,7 +326,7 @@ func TestDashboardWithoutItsTimes(t *testing.T) {
 			<-ch
 			return ch
 		}
-		whole, rows := watch(), watch("authored", "projectOpen")
+		whole, rows := watch(), watch("items")
 		time.Sleep(gh.DefaultPollInterval)
 		bus.Publish(d.Bus, gh.Polled{})
 		time.Sleep(time.Second)

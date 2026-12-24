@@ -537,9 +537,10 @@ message FrontendConfirmation {
 message ThreadWork {
   string repo = 1;
   int32 number = 2;
-  // link, ask, explain, fix or task
+  // link (thread.pr.link) or task (pr.task)
   string operation = 3;
-  // For a task: checks, review, conversations, conflicts, behind or review-request.
+  // For a task: pr.task's kind (ask, explain, findings, review, checks, changes,
+  // conversations, conflicts or behind).
   string task = 4;
 }
 

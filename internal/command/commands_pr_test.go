@@ -24,7 +24,7 @@ func newPullRequestRegistry(t *testing.T) (*command.Registry, *commandtest.Gh) {
 
 func TestPullRequestCommandsAvailability(t *testing.T) {
 	reg, _ := newPullRequestRegistry(t)
-	for _, name := range []string{"pr.revert", "pr.review.request", "pr.refresh"} {
+	for _, name := range []string{"pr.revert", "pr.request-review"} {
 		c, ok := reg.Get(name)
 		if !ok {
 			t.Fatalf("%s not registered", name)
@@ -39,10 +39,8 @@ func TestPullRequestCommandsAvailability(t *testing.T) {
 	if c, _ := reg.Get("pr.revert"); c.Confirm == "" {
 		t.Error("pr.revert needs confirmation")
 	}
-	for _, name := range []string{"pr.review.request", "pr.refresh"} {
-		if c, _ := reg.Get(name); c.Confirm != "" {
-			t.Errorf("%s asks for confirmation", name)
-		}
+	if c, _ := reg.Get("pr.request-review"); c.Confirm != "" {
+		t.Error("pr.request-review asks for confirmation")
 	}
 }
 
@@ -74,36 +72,23 @@ func TestPullRequestCommands(t *testing.T) {
 			wantErr: command.ErrInvalidArgs},
 		{name: "revert number not an int", cmd: "pr.revert", args: map[string]string{"repo": "o/r", "number": "seven"}, confirmed: true,
 			wantErr: command.ErrInvalidArgs},
-		{name: "request a user (defaults)", cmd: "pr.review.request", args: map[string]string{"repo": "o/r", "number": "7", "login": "kim"},
+		{name: "request a user (defaults)", cmd: "pr.request-review", args: map[string]string{"repo": "o/r", "number": "7", "login": "kim"},
 			wantReq: command.SetReviewRequestParams{RepoSlug: "o/r", Number: 7, Login: "kim", Kind: v1.ReviewerKind_REVIEWER_KIND_USER, Requested: true},
 			wantMsg: "Requested a review from kim on #7"},
-		{name: "withdraw a team", cmd: "pr.review.request",
+		{name: "withdraw a team", cmd: "pr.request-review",
 			args:    map[string]string{"repo": "o/r", "number": "7", "login": "acme/core", "kind": "team", "requested": "false"},
 			wantReq: command.SetReviewRequestParams{RepoSlug: "o/r", Number: 7, Login: "acme/core", Kind: v1.ReviewerKind_REVIEWER_KIND_TEAM},
 			wantMsg: "Withdrew the review request for acme/core on #7"},
-		{name: "request: bad kind", cmd: "pr.review.request", args: map[string]string{"repo": "o/r", "number": "7", "login": "kim", "kind": "robot"},
+		{name: "request: bad kind", cmd: "pr.request-review", args: map[string]string{"repo": "o/r", "number": "7", "login": "kim", "kind": "robot"},
 			wantErr: command.ErrInvalidArgs},
-		{name: "request: blank login", cmd: "pr.review.request", args: map[string]string{"repo": "o/r", "number": "7", "login": "  "},
+		{name: "request: blank login", cmd: "pr.request-review", args: map[string]string{"repo": "o/r", "number": "7", "login": "  "},
 			wantErr: command.ErrInvalidArgs},
-		{name: "request: no push access", cmd: "pr.review.request", args: map[string]string{"repo": "o/r", "number": "7", "login": "kim"},
+		{name: "request: no push access", cmd: "pr.request-review", args: map[string]string{"repo": "o/r", "number": "7", "login": "kim"},
 			backend: func(g *commandtest.Gh) {
 				g.Err = connect.NewError(connect.CodePermissionDenied, errors.New("Must have push access"))
 			},
 			wantReq:  command.SetReviewRequestParams{RepoSlug: "o/r", Number: 7, Login: "kim", Kind: v1.ReviewerKind_REVIEWER_KIND_USER, Requested: true},
 			wantCode: connect.CodePermissionDenied},
-		{name: "refresh", cmd: "pr.refresh", args: map[string]string{"repo": "O/R", "number": "7"},
-			wantReq: &v1.GetPullRequestDetailRequest{RepoSlug: "O/R", Number: 7, Refresh: true}, wantMsg: "Refreshed #7: t"},
-		{name: "refresh served the cached copy: an error", cmd: "pr.refresh", args: map[string]string{"repo": "o/r", "number": "7"},
-			backend: func(g *commandtest.Gh) {
-				g.Detail = &v1.PullRequestDetail{PullRequest: &v1.PullRequest{Number: 7}, LastError: "cannot reach github"}
-			},
-			wantReq:  &v1.GetPullRequestDetailRequest{RepoSlug: "o/r", Number: 7, Refresh: true},
-			wantCode: connect.CodeUnavailable},
-		{name: "refresh: not found passes through", cmd: "pr.refresh", args: map[string]string{"repo": "o/r", "number": "8"},
-			backend: func(g *commandtest.Gh) {
-				g.Err = connect.NewError(connect.CodeNotFound, errors.New("no such pull request"))
-			},
-			wantReq: &v1.GetPullRequestDetailRequest{RepoSlug: "o/r", Number: 8, Refresh: true}, wantCode: connect.CodeNotFound},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

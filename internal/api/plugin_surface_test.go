@@ -282,7 +282,7 @@ func TestSurfaceDevSettle(t *testing.T) {
 
 func TestExecutablePageStream(t *testing.T) {
 	const entry = "ui/board.html"
-	v := &plugin.SurfaceView{Instance: "demo/board/global", Version: 7, PreferencesID: "binding", Reads: []string{"thread.list"}, Commands: []string{"pr.refresh"},
+	v := &plugin.SurfaceView{Instance: "demo/board/global", Version: 7, PreferencesID: "binding", Reads: []string{"thread.list"}, Commands: []string{"pr.merge"},
 		PageAssets: &plugin.PageAssets{Entry: entry, Files: map[string]pack.Asset{
 			entry: {MIME: "text/html", Data: []byte("board")},
 		}}}
@@ -292,7 +292,7 @@ func TestExecutablePageStream(t *testing.T) {
 	got := surfaceUpdateToProto(plugin.SurfaceUpdate{View: v}).GetView()
 	if got.Frontend != nil || got.GetPageAssets().GetEntry() != entry ||
 		string(got.GetPageAssets().GetFiles()[entry].GetData()) != "board" || got.PreferencesId != "binding" ||
-		fmt.Sprint(got.GetPageAssets().GetReads(), got.GetPageAssets().GetCommands()) != "[thread.list] [pr.refresh]" {
+		fmt.Sprint(got.GetPageAssets().GetReads(), got.GetPageAssets().GetCommands()) != "[thread.list] [pr.merge]" {
 		t.Fatalf("wrong executable page stream: %v", got)
 	}
 }

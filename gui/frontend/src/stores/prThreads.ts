@@ -1,6 +1,6 @@
 /**
- * Threads about a pull request, from the PR surface's menu: pr.ask, pr.explain and
- * pr.fix.findings (internal/command/commands_prthread.go). Each starts a thread
+ * Threads about a pull request, from the PR surface's menu: pr.task ask, explain and
+ * findings (internal/command/commands_prtask.go). Each starts a thread
  * with a prompt about the pull request. The daemon picks the worktree (ask and explain
  * prefer the caller's active worktree, which getUiContext already sends, so no worktree
  * arg is passed; fix.findings may fetch and create one) and focuses the new thread with
@@ -18,10 +18,11 @@ import { useUiStore } from "./ui";
 
 export type PrThreadKind = "ask" | "explain" | "fix";
 
-export const PR_THREAD_COMMANDS: Readonly<Record<PrThreadKind, string>> = {
-  ask: "pr.ask",
-  explain: "pr.explain",
-  fix: "pr.fix.findings",
+/** pr.task's kind for each. */
+export const PR_THREAD_KINDS: Readonly<Record<PrThreadKind, string>> = {
+  ask: "ask",
+  explain: "explain",
+  fix: "findings",
 };
 
 interface PrThreadsState {
@@ -33,14 +34,14 @@ export const usePrThreadsStore = create<PrThreadsState>()(() => ({ starting: {} 
 
 export const startingKey = (ref: PrRef, kind: PrThreadKind): string => `${pullRequestKey(ref.slug, ref.number)}\u0000${kind}`;
 
-/** The command's args: the pull request, and pr.ask's question (trimmed). */
+/** pr.task's args: the pull request, the kind, and ask's question (trimmed). */
 export function prThreadArgs(kind: PrThreadKind, ref: PrRef, question = ""): Record<string, string> {
-  const args: Record<string, string> = { repo: ref.slug, number: String(ref.number) };
-  if (kind === "ask") args.question = question.trim();
+  const args: Record<string, string> = { repo: ref.slug, number: String(ref.number), kind: PR_THREAD_KINDS[kind] };
+  if (kind === "ask") args.text = question.trim();
   return args;
 }
 
-/** How long pr.fix.findings runs before its "Preparing worktree" toast shows. */
+/** How long pr.task findings runs before its "Preparing worktree" toast shows. */
 export const PREPARING_TOAST_DELAY_MS = 200;
 
 /**
@@ -121,20 +122,20 @@ export function unlessSelected(id: string, show: () => void, graceMs = focusGrac
  * Runs the command for kind. Resolves the new thread's id (an empty string when the
  * result names none), or null when it failed (toasted by runCommandForResult), the
  * question is blank, or the same command for this pull request is already running.
- * pr.fix.findings shows a "Preparing worktree" toast while it runs (preparingToast), as it
+ * findings shows a "Preparing worktree" toast while it runs (preparingToast), as it
  * may fetch and create a worktree. "Thread started" with Open (openStartedThread) shows only
  * when the new thread did not become the selected one (unlessSelected): the daemon's
  * FocusThread normally selects it, and the thread on screen is the result.
  */
 export async function startPrThread(kind: PrThreadKind, ref: PrRef, question = ""): Promise<string | null> {
   const args = prThreadArgs(kind, ref, question);
-  if (kind === "ask" && !args.question) return null;
+  if (kind === "ask" && !args.text) return null;
   const busy = startingKey(ref, kind);
   if (usePrThreadsStore.getState().starting[busy]) return null;
   usePrThreadsStore.setState((s) => ({ starting: { ...s.starting, [busy]: true } }));
   const preparing = kind === "fix" ? preparingToast(ref) : undefined;
   try {
-    const res = await runCommandForResult(PR_THREAD_COMMANDS[kind], args, { quiet: true });
+    const res = await runCommandForResult("pr.task", args, { quiet: true });
     if (!res) return null;
     const id = parseThreadResult(res.resultJson) ?? "";
     if (res.message) {

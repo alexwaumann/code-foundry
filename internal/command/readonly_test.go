@@ -9,7 +9,7 @@ import (
 
 // readOnly is every command that only reads (Command.ReadOnly): a page's bridge runs these
 // without a user gesture. Adding a verb here is a decision: it must create, change, send,
-// run, open or write nothing and move no window. A refresh (project.refresh, pr.refresh,
+// run, open or write nothing and move no window. A refresh (project.refresh,
 // app.update.check, skill.refresh) is not here: it makes the daemon do work. A new verb is
 // a change until it is added.
 //
@@ -18,12 +18,15 @@ import (
 // cached, writes the database and publishes the change), skill.search (--refresh is
 // skill.refresh) and plugin.browse (--refresh, or an index older than an hour, fetches
 // the registries and writes the cache). A page lists them from a click. Kept on purpose:
-//   - pr.checks reads the gh store's cache and asks GitHub only after about 30 s or once
+//   - pr.get reads the gh store's cache and asks GitHub only after about 30 s or once
 //     the poll saw the pull request move, through the store's one queue, which coalesces
 //     the same request: a page polling a pull request costs what its PR panel does. A
 //     page looping over many pull requests spends the shared GraphQL budget, and a rate
 //     limit pauses the poller; the daemon cannot tell one page's calls from the CLI's
-//     (they share a context), so there is no per-caller rate.
+//     (they share a context), so there is no per-caller rate. Any page could already ask
+//     for pr.get --fresh unasked, under its name before 1.0.0.
+//   - pr.list reads the app's copy; --fresh polls at most once in 10 s however often it
+//     is asked (api.freshPollFloor).
 //   - thread.wait and action.wait can block for up to 24 h (action.wait without a
 //     limit). Both end with the request's context, and an aborted Connect call ends that
 //     (api.TestInvokeCancelReachesTheCommand): the GUI aborts a page's call when the page
@@ -41,7 +44,7 @@ var readOnly = []string{
 	"ember.memory.list", "ember.recall", "ember.request.list", "ember.request.messages", "ember.request.get", "ember.status", "ember.task.list", "ember.task.get", "ember.task.versions",
 	"memory.get", "notification.list", "page.check", "page.get",
 	"plugin.environment", "plugin.list", "plugin.logs", "plugin.menu", "plugin.secrets.list", "plugin.wakes",
-	"pr.checks",
+	"pr.get", "pr.list",
 	"project.list",
 	"request.list",
 	"settings.get", "settings.file",
@@ -86,7 +89,8 @@ func TestReadOnlyMarker(t *testing.T) {
 		{"thread.get", true},
 		{"thread.wait", true},
 		{"action.wait", true},
-		{"pr.checks", true},
+		{"pr.get", true},
+		{"pr.list", true},
 		{"settings.get", true},
 		{"daemon.capabilities", true},
 		{"ui.presence", true},
@@ -107,7 +111,6 @@ func TestReadOnlyMarker(t *testing.T) {
 		{"skill.search", false},
 		{"plugin.browse", false},
 		{"project.refresh", false},
-		{"pr.refresh", false},
 		{"app.update.check", false},
 		// They move the user's screen.
 		{"artifact.attach", false}, {"artifact.open", false}, {"page.open", false}, {"view.visual", false},

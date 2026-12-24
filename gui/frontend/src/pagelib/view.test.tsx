@@ -16,21 +16,21 @@ describe("the plugin SDK and injected client", () => {
 
   it("ignores snapshots and replies sent through window.postMessage", async () => {
     const { page, view, deliver } = await loadSDK();
-    const snap = { instance: "demo", version: 1, reads: ["pr.detail"], commands: [], actions: [], theme: {} };
+    const snap = { instance: "demo", version: 1, reads: ["pr.get"], commands: [], actions: [], theme: {} };
     function broadcast(data: object) {
       page.dispatchEvent(new MessageEvent("message", { source: window, data }));
     }
     broadcast({ type: "cf:view:snapshot", ...snap });
     expect(view.getSnapshot()).toBeNull();
     deliver("snapshot", snap);
-    const pending = view.read("pr.detail", { repo: "org/repo", number: 1 });
+    const pending = view.read("pr.get", { repo: "org/repo", number: 1 });
     broadcast({ type: "cf:view:response", id: 1, result: { ok: true, data: "wrong" } });
     deliver("response", { id: 1, result: { ok: true, data: "right" } });
     expect(await pending).toMatchObject({ ok: true, data: "right" });
   });
 
   describe("after an action", () => {
-    const snap = { instance: "demo", version: 1, reads: ["pr.viewer"], commands: ["thread.pin"], requests: ["save"], actions: ["click"], theme: {} };
+    const snap = { instance: "demo", version: 1, reads: ["pr.list"], commands: ["thread.pin"], requests: ["save"], actions: ["click"], theme: {} };
     const task = (run: () => void) => {
       const { port1, port2 } = new MessageChannel();
       port1.onmessage = () => { port1.close(); run(); };
@@ -43,7 +43,7 @@ describe("the plugin SDK and injected client", () => {
       deliver("snapshot", snap);
       const log: string[] = [];
       // React asks for a task to draw in, and that one for another to run the effects in.
-      view.watch("pr.viewer", {}, ({ data }) => { task(() => { log.push("drawn " + String(data?.account?.login)); task(() => { log.push("effects"); }); }); });
+      view.watch("pr.list", {}, ({ data }) => { task(() => { log.push("drawn " + String(data?.account?.login)); task(() => { log.push("effects"); }); }); });
       const id = sent("watchResource")[0]?.id;
       for (const [type, act] of Object.entries({
         invoke: () => view.invoke("thread.pin", { id: "s-1", pinned: true }), request: () => view.request("save", {}), act: () => view.act("click"),
@@ -62,7 +62,7 @@ describe("the plugin SDK and injected client", () => {
     it("says that it is done, also when the page gets another target right then", async () => {
       const { view, deliver, sent } = await loadSDK();
       deliver("snapshot", snap);
-      view.watch("pr.viewer", {}, () => {});
+      view.watch("pr.list", {}, () => {});
       const done = view.invoke("thread.pin", { id: "s-1", pinned: true });
       deliver("response", { id: sent("invoke")[0]?.id, result: { ok: true, data: "done" } });
       deliver("snapshot", { ...snap, instance: "another" });
@@ -72,7 +72,7 @@ describe("the plugin SDK and injected client", () => {
     it("has what useResource reads in the component already", async () => {
       const { view, useResource, deliver, sent } = await loadSDK();
       deliver("snapshot", snap);
-      const live = renderHook(() => useResource("pr.viewer", {}));
+      const live = renderHook(() => useResource("pr.list", {}));
       const id = sent("watchResource")[0]?.id;
       deliver("resource", { values: [{ id, result: value("old") }] });
       let seen;
@@ -87,25 +87,25 @@ describe("the plugin SDK and injected client", () => {
   it("prefetches for the target it is on, and ends that", async () => {
     const { view, deliver, counts, post } = await loadSDK();
     const target = { repo: "a/b", number: 4 };
-    view.prefetch("pr.detail", target)(); // too early, and only a hint
+    view.prefetch("pr.get", target)(); // too early, and only a hint
     expect(counts("prefetch")).toBe(0);
-    deliver("snapshot", { instance: "demo", version: 2, reads: ["pr.detail"], commands: [], actions: [], theme: {} });
+    deliver("snapshot", { instance: "demo", version: 2, reads: ["pr.get"], commands: [], actions: [], theme: {} });
     const sent = (from: number) => post.mock.calls.slice(from).map(([msg]) => msg as Record<string, unknown>);
     const from = post.mock.calls.length;
-    view.prefetch("pr.detail", target)();
-    const asked = { type: "cf:view:prefetch", version: 2, command: "pr.detail", args: target };
+    view.prefetch("pr.get", target)();
+    const asked = { type: "cf:view:prefetch", version: 2, command: "pr.get", args: target };
     expect(sent(from)).toEqual([{ ...asked, id: expect.any(Number) as number }, { type: "cf:view:endPrefetch", id: sent(from)[0]?.id }]);
   });
 
   it("says in the page's errors what it cannot prefetch, and goes on", async () => {
     const { view, deliver, post } = await loadSDK();
-    deliver("snapshot", { instance: "demo", version: 1, reads: ["pr.detail"], commands: [], actions: [], theme: {} });
+    deliver("snapshot", { instance: "demo", version: 1, reads: ["pr.get"], commands: [], actions: [], theme: {} });
     const prefetch = (name: string, args?: object) => (view.prefetch as (name: string, args?: object) => () => void)(name, args);
     const errors = () => post.mock.calls.map(([msg]) => msg as Record<string, unknown>).filter(m => m.type === "cf:view:error").map(m => m.message);
     prefetch("pr.merge")();
     const cyclic: Record<string, unknown> = {};
     cyclic.self = cyclic;
-    prefetch("pr.detail", cyclic)();
+    prefetch("pr.get", cyclic)();
     deliver("prefetchRefused", { error: "git.compare cannot be prefetched" });
     expect(errors()).toEqual(["prefetch: pr.merge is unavailable", "prefetch: invalid arguments", "prefetch: git.compare cannot be prefetched"]);
   });
@@ -148,11 +148,11 @@ describe("the plugin SDK and injected client", () => {
 
   it("keys React snapshots by target, keeps data on a failed refresh and drops it when switching", async () => {
     const { useResource, deliver, counts, post } = await loadSDK();
-    const live = renderHook((number: number) => useResource("pr.detail", number ? { repo: "org/repo", number } : null), { initialProps: 4 });
+    const live = renderHook((number: number) => useResource("pr.get", number ? { repo: "org/repo", number } : null), { initialProps: 4 });
     expect(live.result.current).toEqual({ loading: true });
     expect(counts("watchResource")).toBe(0);
-    deliver("snapshot", { instance: "demo", version: 1, reads: ["pr.detail"], commands: [], actions: [], theme: {} });
-    expect(post.mock.calls.at(-1)?.[0]).toEqual({ type: "cf:view:watchResource", id: 1, version: 1, command: "pr.detail", args: { repo: "org/repo", number: 4 } });
+    deliver("snapshot", { instance: "demo", version: 1, reads: ["pr.get"], commands: [], actions: [], theme: {} });
+    expect(post.mock.calls.at(-1)?.[0]).toEqual({ type: "cf:view:watchResource", id: 1, version: 1, command: "pr.get", args: { repo: "org/repo", number: 4 } });
     const data = { body: "First" };
     deliver("resource", { id: 1, result: { ok: true, data } });
     expect(live.result.current).toEqual({ loading: false, data });
@@ -176,9 +176,9 @@ describe("the plugin SDK and injected client", () => {
 
   it("subscribes again for other fields, and not for the same ones written anew or in another order", async () => {
     const { useResource, deliver, sent } = await loadSDK();
-    deliver("snapshot", { instance: "demo", version: 1, reads: ["pr.detail"], commands: [], actions: [], theme: {} });
+    deliver("snapshot", { instance: "demo", version: 1, reads: ["pr.get"], commands: [], actions: [], theme: {} });
     type Fields = readonly ("body" | "fetchedAt")[] | undefined;
-    const live = renderHook((select: Fields) => useResource("pr.detail", { repo: "org/repo", number: 4 }, select && { select: [...select] }), { initialProps: ["fetchedAt", "body"] as Fields });
+    const live = renderHook((select: Fields) => useResource("pr.get", { repo: "org/repo", number: 4 }, select && { select: [...select] }), { initialProps: ["fetchedAt", "body"] as Fields });
     const selected = () => sent("watchResource").map(({ select }) => select);
     expect(selected()).toEqual([["body", "fetchedAt"]]);
     const data = { body: "First" };
@@ -196,17 +196,17 @@ describe("the plugin SDK and injected client", () => {
 
   it("sends the fields of a read and of a watch beside their arguments", async () => {
     const { view, deliver, post } = await loadSDK();
-    deliver("snapshot", { instance: "demo", version: 1, reads: ["pr.detail"], commands: [], actions: [], theme: {} });
+    deliver("snapshot", { instance: "demo", version: 1, reads: ["pr.get"], commands: [], actions: [], theme: {} });
     const args = { repo: "a/b", number: 4 };
     const { signal } = new AbortController();
     const select = ["body"] as const;
     const from = post.mock.calls.length;
-    void view.read("pr.detail", args, { select });
-    void view.read("pr.detail", args, { signal, select });
-    void view.read("pr.detail", args, { signal });
-    view.watch("pr.detail", args, () => {}, { select });
-    view.watch("pr.detail", args, () => {});
-    const read = { type: "cf:view:read", version: 1, command: "pr.detail", args };
+    void view.read("pr.get", args, { select });
+    void view.read("pr.get", args, { signal, select });
+    void view.read("pr.get", args, { signal });
+    view.watch("pr.get", args, () => {}, { select });
+    view.watch("pr.get", args, () => {});
+    const read = { type: "cf:view:read", version: 1, command: "pr.get", args };
     const watch = { ...read, type: "cf:view:watchResource" };
     expect(post.mock.calls.slice(from).map(([msg]) => ({ ...msg as object, id: 0 }))).toStrictEqual([
       { ...read, select }, { ...read, select }, read, { ...watch, select }, watch,
@@ -253,7 +253,7 @@ describe("the plugin SDK and injected client", () => {
   });
 
   describe("behind another tab, where the host runs no reads", () => {
-    const snap = { instance: "demo", version: 1, reads: ["thread.list", "pr.detail"], commands: ["thread.pin"], actions: [], theme: {} };
+    const snap = { instance: "demo", version: 1, reads: ["thread.list", "pr.get"], commands: ["thread.pin"], actions: [], theme: {} };
     const ok = (limit: number) => ({ ok: true, data: { threads: [], limit } });
     const list = (limit: number) => ({ type: "cf:view:read", version: 1, command: "thread.list", args: { limit } });
 
@@ -291,12 +291,12 @@ describe("the plugin SDK and injected client", () => {
       deliver("held", { id: 1 });
       // More than can wait, as a watch that moves with every save would have it.
       for (let i = 0; i < 70; i++) reads.push(view.read("thread.list", { limit: 1 }));
-      const other = view.read("pr.detail", { repo: "o/r", number: 1 });
+      const other = view.read("pr.get", { repo: "o/r", number: 1 });
       // The one that the rest wait with goes, and they do not.
       controller.abort();
       expect(await reads[0]).toMatchObject({ ok: false, code: "cancelled" });
       deliver("resume", {});
-      expect(sent("read").slice(1).map(msg => [msg.id, msg.command])).toEqual([[2, "pr.detail"], [3, "thread.list"]]);
+      expect(sent("read").slice(1).map(msg => [msg.id, msg.command])).toEqual([[2, "pr.get"], [3, "thread.list"]]);
       deliver("response", { id: 2, result: { ok: true } });
       deliver("response", { id: 3, result: ok(1) });
       expect((await other).ok).toBe(true);
@@ -441,7 +441,7 @@ describe("the plugin SDK and injected client", () => {
     const { view, deliver, counts } = await loadSDK();
     const largest = Math.max(...[...pageOperations.values()].filter(op => op.kind !== "read").map(op => op.argsLimit));
     deliver("snapshot", { instance: "detail", version: 1, reads: [], commands: ["pr.review"], actions: [], theme: {} });
-    const args = { repo: "org/repo", number: 7, headSha: "a".repeat(40), verdict: "comment", body: "" } as const;
+    const args = { repo: "org/repo", number: 7, head: "a".repeat(40), verdict: "comment", body: "" } as const;
     const body = "x".repeat(largest - JSON.stringify(args).length);
     const submit = view.invoke("pr.review", { ...args, body });
     expect(counts("invoke")).toBe(1);
@@ -492,10 +492,10 @@ describe("the plugin SDK and injected client", () => {
     const { view, deliver, counts, post } = await loadSDK();
     deliver("snapshot", { instance: "board", version: 2, reads: ["pr.reviewers"], commands: [], actions: [], theme: {} });
     const listener = vi.fn();
-    const stop = view.watch("pr.viewer", {}, listener);
+    const stop = view.watch("pr.list", {}, listener);
     expect(listener).not.toHaveBeenCalled();
     await Promise.resolve();
-    expect(listener).toHaveBeenCalledWith({ ok: false, code: "invalid", error: 'there is no resource "pr.viewer"' });
+    expect(listener).toHaveBeenCalledWith({ ok: false, code: "invalid", error: 'there is no resource "pr.list"' });
     expect(counts("watchResource")).toBe(0);
     stop();
     const controller = new AbortController();
@@ -513,8 +513,8 @@ describe("the plugin SDK and injected client", () => {
 
   it("tells a list of fields that is not in the options what to write, and asks for nothing", async () => {
     const { useResource, deliver, counts } = await loadSDK();
-    deliver("snapshot", { instance: "demo", version: 1, reads: ["pr.detail"], commands: [], actions: [], theme: {} });
-    const { result } = renderHook(() => useResource("pr.detail", { repo: "org/repo", number: 4 }, ["body"] as never));
+    deliver("snapshot", { instance: "demo", version: 1, reads: ["pr.get"], commands: [], actions: [], theme: {} });
+    const { result } = renderHook(() => useResource("pr.get", { repo: "org/repo", number: 4 }, ["body"] as never));
     expect(result.current).toMatchObject({ loading: false, code: "invalid", error: expect.stringContaining("as { select: [...] }") as string });
     expect(counts("watchResource")).toBe(0);
   });

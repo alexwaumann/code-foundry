@@ -24,7 +24,7 @@ import (
 // The item verbs that open one item of a thread: a file (File tab), a changed file's diff
 // (Diff tab) and a pull request (Pull request tab), as a tab linked to the thread
 // (commands_view_open.go). They are scoped to a thread, the app's selection included (its
-// context names it): the item is the thread's. The one exception is view.open.pr --repo with no
+// context names it): the item is the thread's. The one exception is pr.open --repo with no
 // thread, which opens any pull request the gh store can read in a tab of no thread, as the Pull
 // Requests page does (runPanelPR; a GitHub notification's Open PR runs it). Each checks the item
 // first, so a call that would show nothing fails instead.
@@ -65,7 +65,7 @@ var (
 	_ WorktreeComparer = codefoundryv1connect.ProjectServiceHandler(nil)
 )
 
-// itemCommands are view.open.file, view.open.diff and view.open.pr.
+// itemCommands are view.open.file and view.open.diff; pr.open is the third (commands_pr_open.go).
 func (d ViewDeps) itemCommands() []Command {
 	thread := openThreadArg
 	return []Command{
@@ -106,26 +106,6 @@ func (d ViewDeps) itemCommands() []Command {
 			When:         func(c Context) bool { return hasWorktreeThreadContext(c) || cliThread(c) },
 			Args:         append(diffArgs(), thread, openFocusArg, openPaneArg),
 			Run:          d.runPanelDiff,
-		},
-		{
-			Name:      "view.open.pr",
-			JSON:      panelJSON,
-			NoPalette: true,
-			Title:     "Open Pull Request Tab",
-			Description: "Open a pull request in a tab " + openLead +
-				"the pull request's summary, checks, reviews, timeline and changed files, with Merge and Review. " +
-				"With --repo and no thread, any pull request GitHub shows you, in a tab of no thread in the user's current space, as the Pull Requests page opens one.",
-			Category:     "View",
-			NoKeybinding: true,
-			// Any caller: with no thread, --repo names the pull request (Run refuses neither).
-			Args: []ArgSpec{
-				{Name: "number", Type: Int, Required: true, Positional: true,
-					Description: "Pull request number: one the thread links, else one in its project's GitHub repository (with --repo: one there)"},
-				{Name: "repo", Type: String,
-					Description: `GitHub repository, "owner/name", of the pull request: with no thread, its tab is one of no thread; with one, it names the repository instead of the thread's links and project`},
-				thread, openFocusArg, openPaneArg,
-			},
-			Run: d.runPanelPR,
 		},
 	}
 }
@@ -311,7 +291,7 @@ func (d ViewDeps) readCheck(ctx context.Context, t *v1.Thread, a Args) (params m
 	return params, res.Msg.GetOutsideHome(), nil
 }
 
-// runPanelPR is view.open.pr: the thread's tab (showItem, prCheck), or with --repo and
+// runPanelPR is pr.open's tab: the thread's tab (showItem, prCheck), or with --repo and
 // no thread a tab of no thread in the current space, placed as the Pull Requests page's rows
 // place theirs (gui/frontend/src/stores/prPanel.ts openPullRequestInPanel: open_surface
 // with no thread, in the focused pane). A pull request tab is one per space whatever its
@@ -344,7 +324,7 @@ func (d ViewDeps) runPanelPR(ctx context.Context, uctx Context, a Args) (Result,
 	return out.result(uctx), nil
 }
 
-// repoArg is view.open.pr's --repo, trimmed: "" when not given, else "owner/name".
+// repoArg is pr.open's --repo, trimmed: "" when not given, else "owner/name".
 func repoArg(a Args) (string, error) {
 	slug := strings.TrimSpace(a.String("repo"))
 	if slug == "" {
@@ -360,7 +340,7 @@ func repoArg(a Args) (string, error) {
 	return slug, nil
 }
 
-// prNumber is view.open.pr's number, from 1.
+// prNumber is pr.open's number, from 1.
 func prNumber(a Args) (int, error) {
 	n := a.Int("number")
 	if n <= 0 {
@@ -369,7 +349,7 @@ func prNumber(a Args) (int, error) {
 	return n, nil
 }
 
-// prCheck is view.open.pr's check for a thread: the number names a pull request in
+// prCheck is pr.open's check for a thread: the number names a pull request in
 // --repo's repository when given, else one the thread links (in whichever
 // repository), else one in the thread's project's GitHub repository, and the gh store can
 // read it (from its cache, else GitHub).

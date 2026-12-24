@@ -265,7 +265,7 @@ export function showView(name: string, params?: Readonly<Record<string, string>>
         setPages({ settingsOpen: false, usageOpen: false, themesOpen: false, helpOpen: false }, () => void showPluginView(name));
         return true;
       }
-      // The Pull Requests and Projects pages are tabs: view.pullrequests and view.projects open
+      // The Pull Requests and Projects pages are tabs: pr.dashboard.open and view.projects open
       // them in the layout and send nothing.
       return false;
   }

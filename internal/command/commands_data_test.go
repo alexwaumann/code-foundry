@@ -47,7 +47,7 @@ func TestDataList(t *testing.T) {
 	if len(lines) != len(pageapi.Resources())+1 {
 		t.Errorf("%d lines for %d resources", len(lines), len(pageapi.Resources()))
 	}
-	for _, want := range []string{"pr.detail", "thread.get"} {
+	for _, want := range []string{"pr.get", "thread.get"} {
 		if !strings.Contains(all.Message, "\n"+want+" ") {
 			t.Errorf("%s is not listed", want)
 		}
@@ -77,7 +77,7 @@ func TestDataList(t *testing.T) {
 	if got := list(map[string]string{"resource": "git.compare"}).Message; !strings.Contains(got, "[base]: {") {
 		t.Errorf("no members of base in\n%s", got)
 	}
-	if got := list(map[string]string{"resource": "pr.checks"}).Message; !strings.Contains(got, "[thread]: string. The thread's id. Yours if left out.") {
+	if got := list(map[string]string{"resource": "pr.get"}).Message; !strings.Contains(got, "[thread]: string. The thread's id. Yours if left out.") {
 		t.Errorf("no thread in\n%s", got)
 	}
 
@@ -89,11 +89,11 @@ func TestDataList(t *testing.T) {
 func TestDataRead(t *testing.T) {
 	r, b := dataRegistry(t)
 	res, err := r.Invoke(t.Context(), command.Context{ActiveThreadID: "s-1"}, "data.read",
-		map[string]string{"resource": "pr.detail", "args": `{"number":7}`, "select": "a.b, c\nd,"})
+		map[string]string{"resource": "pr.get", "args": `{"number":7}`, "select": "a.b, c\nd,"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []command.DataRequest{{Resource: "pr.detail", ArgsJSON: `{"number":7}`, Select: []string{"a.b", "c", "d"}, ThreadID: "s-1", By: command.Asker{Thread: "s-1"}}}
+	want := []command.DataRequest{{Resource: "pr.get", ArgsJSON: `{"number":7}`, Select: []string{"a.b", "c", "d"}, ThreadID: "s-1", By: command.Asker{Thread: "s-1"}}}
 	if !reflect.DeepEqual(b.asked, want) {
 		t.Errorf("asked %+v, want %+v", b.asked, want)
 	}
@@ -104,7 +104,7 @@ func TestDataRead(t *testing.T) {
 		t.Errorf("--json gives %s, %v", js, err)
 	}
 	b.err = pageapi.Errorf(pageapi.NotFound, "no such pull request")
-	if _, err := r.Invoke(t.Context(), command.Context{}, "data.read", map[string]string{"resource": "pr.detail"}); pageapi.CodeOf(err) != pageapi.NotFound {
+	if _, err := r.Invoke(t.Context(), command.Context{}, "data.read", map[string]string{"resource": "pr.get"}); pageapi.CodeOf(err) != pageapi.NotFound {
 		t.Errorf("a failed read: %v", err)
 	}
 }
@@ -112,7 +112,7 @@ func TestDataRead(t *testing.T) {
 // Invoke has no way to print more than once.
 func TestDataWatchIsTheCLIs(t *testing.T) {
 	r, b := dataRegistry(t)
-	if _, err := r.Invoke(t.Context(), command.Context{}, "data.watch", map[string]string{"resource": "pr.viewer"}); err == nil || len(b.asked) != 0 {
+	if _, err := r.Invoke(t.Context(), command.Context{}, "data.watch", map[string]string{"resource": "pr.list"}); err == nil || len(b.asked) != 0 {
 		t.Errorf("data.watch: %v, asked %v", err, b.asked)
 	}
 }

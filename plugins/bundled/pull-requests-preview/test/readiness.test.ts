@@ -133,14 +133,14 @@ it("offers a single personal review and restricts tasks that push to the author 
   const d = detail({ mergeStatus: "behind", decision: "changes-requested",
     canUpdate: false, reviewers, reviewThreads: [{ resolved: false }] }, checks);
   const tasks = (login: string) => readiness(d, login).rows.flatMap(r => r.task ?? []);
-  expect(tasks("me")).toEqual(["review-request"]);
+  expect(tasks("me")).toEqual(["review"]);
   expect(tasks("other")).toEqual([]);
-  expect(tasks("Aria")).toEqual(["behind", "checks", "review", "conversations"]);
+  expect(tasks("Aria")).toEqual(["behind", "checks", "changes", "conversations"]);
   reviewers[0]!.kind = "team";
   expect(tasks("me")).toEqual([]);
   d.viewer.canUpdate = true;
   d.commit.mergeStatus = "dirty";
-  expect(tasks("me")).toEqual(["conflicts", "checks", "review", "conversations"]);
+  expect(tasks("me")).toEqual(["conflicts", "checks", "changes", "conversations"]);
   d.pullRequest.state = "closed";
   expect(tasks("me")).toEqual([]);
 });

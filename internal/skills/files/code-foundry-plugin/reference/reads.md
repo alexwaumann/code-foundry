@@ -18,12 +18,8 @@ code-foundry-pages skill).
 
 | Read | Arguments | Data |
 | --- | --- | --- |
-| "pr.viewer" | `{}` | `authenticated`, the signed-in `account`, `fetchedAt` and `error`. |
-| "pr.dashboard" | `{}` or `{ projects: true }` | `account`, the lists `authored`, `reviewRequested`, `reviewed` and `recentlyMerged`, `stats` (monthly activity), `trackedRepos`, and with `projects` the lists `projectOpen` and `projectMerged`. |
-| "pr.branch" | `{ repo, branch }` | `items`: the pull requests whose head is the branch. |
-| "pr.get" | `{ repo, number }` | One `PullRequest`, as a row of the lists above has it: title, state, `head` and `base`, the counts of its `checks`, `review`. `review.requested` and `review.latest` are the first 10 `items`, with `more` and GitHub's `total` (left out for a closed PR). |
-| "pr.checks" | `{ repo, number }`, or `{}` for the thread's PR | `checks`: the counts and `items`, each check with its status, conclusion and link. The counts can be newer: with `total` above 0 and no `items` there are checks, not listed yet. With `mayAppearUntil` there are none yet: GitHub can take a minute to list them after a push, so read again then before you say that there are none. |
-| "pr.detail" | `{ repo, number }` | The PR now (`pullRequest`), the checks, commits and mergeability of one `commit`, and `body`, `labels`, `reviewers`, `comments`, `reviewThreads`, what the user may do (`viewer`, `merging`) and `refreshing`. [The two parts](#the-two-parts-of-prdetail). |
+| "pr.list" | `{ relation?, state?, query?, limit? }`, or `{ repo, branch }` | The pull requests that match in `items` (`more`, `total`), and whose lists they are: the signed-in `account`, `authenticated`, `trackedRepos`, `stats` (monthly activity), `disabled`, `fetchedAt` and `error`. `relation` is one list: "authored", "review-requested", "reviewed", "merged" (the last 7 days) or "project" (the user's projects' pull requests that no other list has, with a `searchUrl` in one `state`). Without it, the first four together. `{ repo, branch }` are those whose head is that branch, of any relation. |
+| "pr.get" | `{ repo, number }`, or `{}` for the thread's PR | The PR now (`pullRequest`, as a row of "pr.list" has it: title, state, `head` and `base`, the counts of its `checks`, `review`), the checks, commits and mergeability of one `commit`, and `body`, `labels`, `reviewers`, `comments`, `reviewThreads`, what the user may do (`viewer`, `merging`) and `refreshing`. `review.requested` and `review.latest` are the first 10 `items`, with `more` and GitHub's `total` (left out for a closed PR). [What it asks for](#what-prget-asks-for). |
 | "pr.reviewers" | `{ repo, number, query? }` | `items`: users and teams to ask for a review, those asked already first. `more`: more people match, so ask with more of the name. Limit the search text to 256 UTF-8 bytes. |
 | "repo.activity" | `{ repo }` | The `defaultBranch` with its last `commit` and its `checks`, the user's recently merged PRs and monthly counts. For a repository that no project is of, `tracked` is false and only those PRs are there. |
 | "repo.get" | `{ repo }` | One repository of GitHub and where the app would clone it. Not a watch. |
@@ -32,20 +28,23 @@ code-foundry-pages skill).
 Take the one that has what you show. They differ in what they ask of GitHub, which allows the
 user only so many requests an hour:
 
-- **None of their own**: "pr.viewer", "pr.dashboard", "pr.branch" and "repo.activity" are what the
-  app polls about once a minute. "pr.get" joins that poll while you watch it, for up to 100
-  PRs at a time that are on no list, and asks once for a PR that the app has never seen.
-- **When something moved**: a watch of "pr.checks" asks for the checks when their counts or the
-  head changed. While checks run and the app is in front, the app looks about every 15
-  seconds (at eight PRs at most). `fetchedAt` moves with each request, so select `checks`.
-- **Each PR by itself**: "pr.detail" asks for everything, once a minute while it is watched, however
-  many watch it. It is for the one PR that is open, not for rows.
+- **None of their own**: "pr.list" and "repo.activity" are what the app polls about once a
+  minute, and so is "pr.get" with `pullRequest` alone selected: that joins the poll while you
+  watch it, for up to 100 PRs at a time that are on no list, and asks once for a PR that the app
+  has never seen. `fresh: true` asks again now, at most once in 10 seconds for the lists.
+- **When something moved**: "pr.get" with no more than `pullRequest`, `commit.sha`,
+  `commit.current`, `commit.checks`, `fetchedAt` and `error` selected asks for the checks when
+  their counts or the head changed. While checks run and the app is in front, the app looks about
+  every 15 seconds (at eight PRs at most). `fetchedAt` moves with each request, so select it only
+  if you show it.
+- **Each PR by itself**: "pr.get" with any other field asks for everything, once a minute while it
+  is watched, however many watch it. It is for the one PR that is open, not for rows.
 - **Every call**: "repo.get", "repo.search" and a search with "pr.reviewers".
 
 A read that gives one list has it in `items`, whatever is in it. A list that can be cut short is
 `{ items, more, total? }`: `items` are then the first rows, `more` says
 there are others, and `total`, where GitHub counts them, how many: "30 of 112". The lists of
-"pr.dashboard" have `total`; "repo.activity"'s `recentlyMerged` has only `more`, since GitHub does
+"pr.list" have `total`; "repo.activity"'s `recentlyMerged` has only `more`, since GitHub does
 not count them for each repository.
 
 Detail and branch reads take any target available to the signed-in account, even without a
@@ -57,9 +56,9 @@ Tell pull requests apart by `id`, GitHub's node id, which stays when a repositor
 reads can arrive in any order: of two with the same pull request the higher `revision` is the newer.
 Watches need no such check ([why](#what-belongs-together-comes-together)).
 
-### The two parts of "pr.detail"
+### What "pr.get" asks for
 
-- `pullRequest` is what "pr.get" gives at that moment, the same in every field.
+- `pullRequest` is the row that "pr.list" gives at that moment, the same in every field.
 - `commit` is what was read of one commit, all of it of the commit in its `sha`: `checks` (the
   counts and their `items`), `commits` (`{ items, more, total }`), `mergeable`, `mergeStatus`,
   `additions`, `deletions`, `changedFiles` and `baseSha`.
@@ -69,14 +68,14 @@ GitHub has been asked, and says so with `current: false`. Otherwise `current` is
 have is equal. The `stale` of a reviewer and the lines of `reviewThreads` are of `commit` too.
 
 Take the title, state and branches from `pullRequest`, and whatever says how ready it is from
-`commit`. **A merge, auto-merge or review sends `commit.sha`** as `headSha`, the commit whose checks
+`commit`. **A merge, auto-merge or review sends `commit.sha`** as `head`, the commit whose checks
 your page shows. `pullRequest.head.sha` can be one that the user has seen nothing of.
 
 ```js
-const stop = cfView.watch("pr.dashboard", {}, result => {
+const stop = cfView.watch("pr.list", { relation: "review-requested" }, result => {
   showError(result.ok ? "" : result.error)
-  renderQueue(result.data?.reviewRequested.items) // without data there is none to show
-}, { select: ["reviewRequested.items.url", "reviewRequested.items.title"] })
+  renderQueue(result.data?.items) // without data there is none to show
+}, { select: ["items.url", "items.title"] })
 // Call stop() when leaving the queue.
 ```
 
@@ -88,8 +87,8 @@ Stop watching targets you no longer display. For React, import `useResource` fro
 
 ```tsx
 function Title({ target }) {
-  const { data, error } = useResource("pr.get", target, { select: ["title"] })
-  return <h2>{data?.title ?? error ?? "Loading…"}</h2>
+  const { data, error } = useResource("pr.get", target, { select: ["pullRequest.title"] })
+  return <h2>{data?.pullRequest.title ?? error ?? "Loading…"}</h2>
 }
 ```
 
@@ -104,7 +103,7 @@ Inspect what a view may call with `code-foundry plugin surface <name> <surface> 
 To inspect a single result as that view gets it, run
 
 ```sh
-code-foundry plugin surface my-board board --read pr.detail \
+code-foundry plugin surface my-board board --read pr.get \
   --args '{"repo":"owner/name","number":42}' --select pullRequest.title --json
 ```
 
@@ -115,8 +114,8 @@ keep it in a store of your own:
 
 ```tsx
 function Row({ pr }) {
-  const { data } = useResource("pr.get", pr, { select: ["title", "checks.state"] })
-  return <li>{data?.title} {data?.checks?.state}</li>
+  const { data } = useResource("pr.get", pr, { select: ["pullRequest.title", "pullRequest.checks.state"] })
+  return <li>{data?.pullRequest.title} {data?.pullRequest.checks?.state}</li>
 }
 ```
 
@@ -184,11 +183,11 @@ fields and no others, in the same shape as before:
 import { useResource } from "@cf/view"
 
 function ReviewQueue() {
-  const { data, error } = useResource("pr.dashboard", {}, { select: [
-    "reviewRequested.items.url", "reviewRequested.items.title", "reviewRequested.items.checks.state",
+  const { data, error } = useResource("pr.list", { relation: "review-requested" }, { select: [
+    "items.url", "items.title", "items.checks.state",
   ] })
   if (!data) return <p>{error ?? "Loading…"}</p>
-  return <ul>{data.reviewRequested.items.map(pr => <li key={pr.url}>{pr.title} {pr.checks?.state}</li>)}</ul>
+  return <ul>{data.items.map(pr => <li key={pr.url}>{pr.title} {pr.checks?.state}</li>)}</ul>
 }
 ```
 
@@ -197,13 +196,13 @@ to each of its rows. One that ends at an object or a list (`"viewer"`) takes all
 optional field can still be missing.
 
 **Select what you draw in every watch that stays open.** A watch calls back when something it
-selected changed, and only then. The app asks GitHub about once a minute, and "pr.dashboard" as a
+selected changed, and only then. The app asks GitHub about once a minute, and "pr.list" as a
 whole changes each time, because its `fetchedAt` does. The list above renders again when a title,
 a check or the list itself changed. Other pages may watch the same value and select other
 fields: the app still reads it once for all.
 
 ```js
-const stop = cfView.watch("pr.detail", target, render, { select: ["pullRequest.title", "commit.checks.items"] })
+const stop = cfView.watch("pr.get", target, render, { select: ["pullRequest.title", "commit.checks.items"] })
 const result = await cfView.read("thread.list", {}, { signal, select: ["items.id", "items.name"] })
 ```
 
@@ -220,8 +219,8 @@ A prefetch takes none: it serves any selection.
 
 Everything that one change means for the watches of a page reaches it in one message, and React
 draws it in one commit. An archived thread leaves the one "thread.list" as it enters the other, a
-new name is in "thread.list" and "thread.get" at once, and "pr.get", "pr.dashboard" and
-"pr.detail" show one state of a pull request. So let each component watch what it draws. Do not
+new name is in "thread.list" and "thread.get" at once, and "pr.get" and "pr.list" show one
+state of a pull request. So let each component watch what it draws. Do not
 merge two watches, compare their revisions, or wait for a second one.
 
 The limit is a quarter of a second: a watch that needs longer, as one that has to ask GitHub,
@@ -299,8 +298,8 @@ object (`data`), not on its `revision`.
 
 For what the backend itself needs. What a page shows, it watches itself.
 
-`pluginsdk.Read` and `pluginsdk.Watch` take a declaration of `pluginsdk/pageapi` (`PRDetail` is
-"pr.detail"), which has the types of its arguments and its result. The last arguments are the
+`pluginsdk.Read` and `pluginsdk.Watch` take a declaration of `pluginsdk/pageapi` (`PRGet` is
+"pr.get"), which has the types of its arguments and its result. The last arguments are the
 paths to select; the other fields of the result are then zero.
 
 ```go
@@ -310,8 +309,8 @@ import (
 )
 
 Init: func(_ context.Context, h *pluginsdk.Host) error {
-	updates, err := pluginsdk.Watch(context.Background(), h, pageapi.PRBranch,
-		pageapi.PRBranchArgs{Repo: "owner/name", Branch: "main"}, "items.number", "items.checks.state")
+	updates, err := pluginsdk.Watch(context.Background(), h, pageapi.PRList,
+		pageapi.PRListArgs{Repo: "owner/name", Branch: "main"}, "items.number", "items.checks.state")
 	if err != nil {
 		return err // refused: it would be again
 	}
@@ -346,8 +345,8 @@ and plugin that wants the same, also where they select other fields. In tests, `
 
 ```sh
 code-foundry data list                       # every resource, its arguments, whether it can be watched
-code-foundry data list pr.detail --paths     # one, with what each argument is and the fields to select
-code-foundry data read pr.detail --args '{"repo":"owner/name","number":42}' --select pullRequest.title
+code-foundry data list pr.get --paths     # one, with what each argument is and the fields to select
+code-foundry data read pr.get --args '{"repo":"owner/name","number":42}' --select pullRequest.title
 code-foundry data watch git.worktrees --args '{"project":"…"}' --select worktrees.branch
 ```
 

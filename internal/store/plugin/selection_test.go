@@ -23,7 +23,7 @@ type clock struct {
 
 func newClock(t *testing.T) *clock {
 	c := &clock{text: "first"}
-	c.env = withBranches(t, func(_ context.Context, a pageapi.PRBranchArgs) (value, error) {
+	c.env = withBranches(t, func(_ context.Context, a onBranchArgs) (value, error) {
 		if a.Branch != "topic" {
 			return value{}, pageapi.Errorf(pageapi.NotFound, "no such branch")
 		}

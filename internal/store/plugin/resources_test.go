@@ -39,7 +39,7 @@ func waitClosed(t *testing.T, ch <-chan plugin.ResourceSnapshot) {
 // What a mounted page may follow, and how its watch ends: with its tab, or with the plugin.
 func TestResourceWatch(t *testing.T) {
 	var calls atomic.Int32
-	e := withBranches(t, func(context.Context, pageapi.PRBranchArgs) (value, error) {
+	e := withBranches(t, func(context.Context, onBranchArgs) (value, error) {
 		n := calls.Add(1)
 		if n == 2 {
 			return value{}, errors.New("temporary outage")

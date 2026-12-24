@@ -111,8 +111,8 @@ type Checks struct {
 	MayAppearUntil time.Time `json:"mayAppearUntil,omitzero" doc:"There are no checks, but the open pull request was opened, pushed to or otherwise changed so recently that GitHub may not have listed them: read again then before you take it for one without checks. Left out when there are checks, and once that time has passed."`
 }
 
-// PullRequest is one pull request as the lists have it: pr.get gives it, and so do the rows of
-// pr.dashboard, pr.branch and repo.activity.
+// PullRequest is one pull request as the lists have it: the rows of pr.list and repo.activity,
+// and pullRequest of pr.get.
 type PullRequest struct {
 	Repo   string `json:"repo" doc:"owner/name"`
 	Number int32  `json:"number"`
@@ -151,7 +151,7 @@ type PullRequest struct {
 type PullRequestHead struct {
 	Repo   string `json:"repo,omitempty" doc:"owner/name. Left out when the fork is gone, or for a closed pull request, which is read with less."`
 	Branch string `json:"branch,omitempty"`
-	SHA    string `json:"sha" doc:"The head now. Where pr.detail's checks or commits are shown too, a merge and a review take its commit.sha."`
+	SHA    string `json:"sha" doc:"The head now. Where pr.get's checks or commits are shown too, a merge and a review take its commit.sha."`
 }
 
 // PullRequestBase is where a pull request's changes go.
@@ -217,41 +217,20 @@ type PullRequests struct {
 	Total int32         `json:"total" doc:"How many GitHub has."`
 }
 
-// Viewer is pr.viewer's result: who is signed in to GitHub.
-type Viewer struct {
-	Account       *Account  `json:"account,omitempty" doc:"Left out until it is known."`
-	Authenticated bool      `json:"authenticated"`
-	FetchedAt     time.Time `json:"fetchedAt,omitzero"`
-	Error         string    `json:"error,omitempty" doc:"Why the last fetch failed."`
-}
-
-// Dashboard is pr.dashboard's result.
-type Dashboard struct {
-	Account       *Account `json:"account,omitempty" doc:"Who the lists are of. Left out until it is known."`
-	Authenticated bool     `json:"authenticated"`
-	Disabled      bool     `json:"disabled" doc:"The setting github.dashboards_enabled is off: the lists are empty and not polled."`
-
-	Authored        PullRequests   `json:"authored" doc:"Open, by the user."`
-	ReviewRequested PullRequests   `json:"reviewRequested" doc:"Open, asking the user for a review."`
-	Reviewed        PullRequests   `json:"reviewed" doc:"Open, reviewed by the user and not by them, except those that ask them again."`
-	RecentlyMerged  PullRequests   `json:"recentlyMerged" doc:"Merged in the last 7 days, of the user, reviewed by them or assigned to them."`
-	Stats           *ActivityStats `json:"stats,omitempty"`
-	FetchedAt       time.Time      `json:"fetchedAt,omitzero"`
-	Error           string         `json:"error,omitempty"`
-
-	TrackedRepos      []string             `json:"trackedRepos" doc:"The repositories of the user's projects, in lower case. The lists above are not cut to them."`
-	ProjectOpen       *ProjectPullRequests `json:"projectOpen,omitempty" doc:"With projects: the open pull requests of the tracked repositories that none of the lists above has."`
-	ProjectMerged     *ProjectPullRequests `json:"projectMerged,omitempty" doc:"With projects: every pull request merged in a tracked repository in the last 7 days."`
-	ProjectsFetchedAt time.Time            `json:"projectsFetchedAt,omitzero"`
-	ProjectsError     string               `json:"projectsError,omitempty" doc:"Why the last fetch of the two project lists failed: they are the last good ones then."`
-}
-
-// ProjectPullRequests is one search over the user's projects.
-type ProjectPullRequests struct {
+// PullRequestList is pr.list's result: the pull requests that match, and whose lists they are.
+type PullRequestList struct {
 	Items     []PullRequest `json:"items" doc:"Most recently updated first."`
-	More      bool          `json:"more"`
-	Total     int32         `json:"total"`
-	SearchURL string        `json:"searchUrl,omitempty" doc:"The same search on GitHub."`
+	More      bool          `json:"more" doc:"There are more than are here: GitHub has more of one list than it gives, or limit cut it."`
+	Total     int32         `json:"total" doc:"How many match. Of one relation without repo, state and query, how many GitHub has."`
+	SearchURL string        `json:"searchUrl,omitempty" doc:"The same search on GitHub, for the projects' list in one state."`
+
+	Account       *Account       `json:"account,omitempty" doc:"Who the lists are of. Left out until it is known."`
+	Authenticated bool           `json:"authenticated"`
+	Disabled      bool           `json:"disabled" doc:"The setting github.dashboards_enabled is off: the user's lists are empty and not polled."`
+	TrackedRepos  []string       `json:"trackedRepos" doc:"The repositories of the user's projects, in lower case. The user's lists are not cut to them."`
+	Stats         *ActivityStats `json:"stats,omitempty"`
+	FetchedAt     time.Time      `json:"fetchedAt,omitzero" doc:"When the list was read from GitHub."`
+	Error         string         `json:"error,omitempty" doc:"Why the last fetch of the list failed: it is the last good one then. Or why the account is not known."`
 }
 
 // ActivityStats is the user's activity on GitHub month by month.
@@ -274,17 +253,10 @@ type MonthActivity struct {
 	Merged  int32  `json:"merged"`
 }
 
-// BranchPullRequests is pr.branch's result.
-type BranchPullRequests struct {
-	Items     []PullRequest `json:"items"`
-	FetchedAt time.Time     `json:"fetchedAt,omitzero"`
-	Error     string        `json:"error,omitempty"`
-}
-
-// PullRequestDetail is pr.detail's result: the pull request as it is now, what was read of one
+// PullRequestDetail is pr.get's result: the pull request as it is now, what was read of one
 // commit of it, and what belongs to neither.
 type PullRequestDetail struct {
-	PullRequest PullRequest         `json:"pullRequest" doc:"The pull request now: what pr.get gives."`
+	PullRequest PullRequest         `json:"pullRequest" doc:"The pull request now, as pr.list has it."`
 	Commit      PullRequestAtCommit `json:"commit" doc:"What was read of one commit. After a push that is the commit before, until GitHub has been asked again."`
 
 	Body          string                   `json:"body" doc:"Markdown, as written. It can be \"\"."`
@@ -309,7 +281,7 @@ type PullRequestDetail struct {
 // commit. The fields that a PullRequest has too have the same names, and are equal to those of
 // pullRequest while the commit is its head.
 type PullRequestAtCommit struct {
-	SHA          string             `json:"sha" doc:"The commit. A merge, auto-merge or review of what is shown here takes it as its headSha."`
+	SHA          string             `json:"sha" doc:"The commit. A merge, auto-merge or review of what is shown here takes it as its head."`
 	BaseSHA      string             `json:"baseSha,omitempty"`
 	Current      bool               `json:"current" doc:"Whether it is still the pull request's head. If not, what belongs to the new one is on its way."`
 	Checks       Checks             `json:"checks"`

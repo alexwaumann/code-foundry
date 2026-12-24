@@ -1269,19 +1269,6 @@
     "plugin.wakes": {
       "noKeybinding": true
     },
-    "pr.ask": {
-      "args": {
-        "number": {
-          "required": true
-        },
-        "question": {
-          "required": true
-        },
-        "repo": {
-          "required": true
-        }
-      }
-    },
     "pr.auto-merge": {
       "confirm": "Turn on auto-merge for #{number} in {repo} with {method}?",
       "confirmLabel": "Turn on",
@@ -1315,15 +1302,6 @@
         }
       }
     },
-    "pr.checks": {
-      "noKeybinding": true,
-      "args": {
-        "thread": {
-          "context": "thread",
-          "id": "thread"
-        }
-      }
-    },
     "pr.close": {
       "confirm": "Close #{number} in {repo} without merging it?",
       "confirmLabel": "Close pull request",
@@ -1337,6 +1315,11 @@
         },
         "repo": {
           "required": true
+        }
+      },
+      "rows": {
+        "pr.close --closed=false": {
+          "noKeybinding": true
         }
       }
     },
@@ -1365,6 +1348,13 @@
         }
       }
     },
+    "pr.dashboard.open": {
+      "args": {
+        "pane": {
+          "id": "pane"
+        }
+      }
+    },
     "pr.draft": {
       "args": {
         "number": {
@@ -1373,29 +1363,31 @@
         "repo": {
           "required": true
         }
-      }
-    },
-    "pr.explain": {
-      "args": {
-        "number": {
-          "required": true
-        },
-        "repo": {
-          "required": true
+      },
+      "rows": {
+        "pr.draft --draft=false": {
+          "noKeybinding": true
         }
       }
     },
-    "pr.fix.findings": {
+    "pr.get": {
+      "noKeybinding": true,
       "args": {
-        "number": {
-          "required": true
-        },
-        "repo": {
-          "required": true
+        "thread": {
+          "context": "thread",
+          "id": "thread"
+        }
+      },
+      "rows": {
+        "pr.get --fresh": {
+          "noKeybinding": true
         }
       }
     },
     "pr.goto": {},
+    "pr.list": {
+      "noKeybinding": true
+    },
     "pr.merge": {
       "confirm": "Merge #{number} in {repo} with {method}?",
       "confirmLabel": "Merge",
@@ -1405,7 +1397,7 @@
         "confirmIf"
       ],
       "args": {
-        "head-sha": {
+        "head": {
           "required": true
         },
         "method": {
@@ -1420,39 +1412,32 @@
       }
     },
     "pr.open": {
-      "computed": [
-        "when",
-        "whyUnavailable"
-      ],
+      "noKeybinding": true,
       "args": {
+        "pane": {
+          "id": "pane"
+        },
+        "thread": {
+          "context": "thread",
+          "id": "thread"
+        },
         "worktree": {
-          "context": "worktree",
-          "required": true
+          "context": "worktree"
+        }
+      },
+      "rows": {
+        "pr.open --browser": {
+          "computed": [
+            "when"
+          ]
         }
       }
     },
-    "pr.ready": {
+    "pr.request-review": {
       "args": {
-        "number": {
+        "login": {
           "required": true
         },
-        "repo": {
-          "required": true
-        }
-      }
-    },
-    "pr.refresh": {
-      "args": {
-        "number": {
-          "required": true
-        },
-        "repo": {
-          "required": true
-        }
-      }
-    },
-    "pr.reopen": {
-      "args": {
         "number": {
           "required": true
         },
@@ -1475,7 +1460,7 @@
     },
     "pr.review": {
       "args": {
-        "head-sha": {
+        "head": {
           "required": true
         },
         "number": {
@@ -1485,19 +1470,6 @@
           "required": true
         },
         "verdict": {
-          "required": true
-        }
-      }
-    },
-    "pr.review.request": {
-      "args": {
-        "login": {
-          "required": true
-        },
-        "number": {
-          "required": true
-        },
-        "repo": {
           "required": true
         }
       }
@@ -1515,6 +1487,17 @@
         },
         "thread": {
           "id": "thread"
+        }
+      },
+      "rows": {
+        "pr.task --kind ask": {
+          "noKeybinding": true
+        },
+        "pr.task --kind explain": {
+          "noKeybinding": true
+        },
+        "pr.task --kind findings": {
+          "noKeybinding": true
         }
       }
     },
@@ -2746,13 +2729,16 @@
         "when"
       ],
       "args": {
-        "id": {
+        "number": {
+          "required": true
+        },
+        "repo": {
+          "required": true
+        },
+        "thread": {
           "context": "thread",
           "required": true,
           "id": "thread"
-        },
-        "pr": {
-          "required": true
         }
       }
     },
@@ -3374,21 +3360,6 @@
         }
       }
     },
-    "view.open.pr": {
-      "noKeybinding": true,
-      "args": {
-        "number": {
-          "required": true
-        },
-        "pane": {
-          "id": "pane"
-        },
-        "thread": {
-          "context": "thread",
-          "id": "thread"
-        }
-      }
-    },
     "view.projects": {
       "args": {
         "pane": {
@@ -3396,13 +3367,6 @@
         },
         "project": {
           "id": "project"
-        }
-      }
-    },
-    "view.pullrequests": {
-      "args": {
-        "pane": {
-          "id": "pane"
         }
       }
     },

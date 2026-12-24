@@ -2,8 +2,18 @@ package pageop
 
 import (
 	"context"
+	"errors"
+	"strings"
+	"sync"
 
+	"connectrpc.com/connect"
+
+	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/command"
+	"github.com/alexwaumann/code-foundry/internal/store/gh"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
+	"github.com/alexwaumann/code-foundry/internal/store/project"
+	"github.com/alexwaumann/code-foundry/internal/store/thread"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
@@ -11,20 +21,201 @@ func init() {
 	provide(func(d Deps) plugin.Provider { return plugin.Watched(pageapi.PRGet, prGet{d}) })
 }
 
-// prGet is one pull request as the lists have it, from the GitHub store's record of it. The
-// store polls it for a while after each read, in the request that it makes for the lists.
+// prGet is one pull request, the one named or else that of a thread. Its parts cost apart: the
+// row is the GitHub store's record, which costs no request for a pull request that it knows;
+// the checks are one request when they moved; the rest is the detail, which a watch has
+// fetched as often as the app's own view of it does. What a call selects decides which it
+// reads (plugin.Parted), so that a page that shows a row asks GitHub for nothing more.
 type prGet struct{ Deps }
 
-func (prGet) Normalize(a *pageapi.PullRequestTarget) error { return normalizeTarget(a) }
+// The parts of pr.get, the whole of it being "".
+const (
+	prPartRow    = "row"
+	prPartChecks = "checks"
+)
 
-func (p prGet) Read(ctx context.Context, a pageapi.PullRequestTarget) (pageapi.PullRequest, error) {
-	pr, err := p.PullRequests.PullRequestSummary(ctx, a.Repo, int(a.Number))
-	if err != nil {
-		return pageapi.PullRequest{}, &pageapi.Error{Code: failure(err), Err: err}
+func (prGet) Normalize(a *pageapi.PRGetArgs) error {
+	if a.Repo == "" && a.Number == nil {
+		if a.Thread == "" {
+			return errors.New("name a pull request with repo and number, or a thread")
+		}
+		return nil
 	}
-	return pullRequestOf(pr), nil
+	target := pageapi.PullRequestTarget{Repo: a.Repo}
+	if a.Number != nil {
+		target.Number = *a.Number
+	}
+	if err := normalizeTarget(&target); err != nil {
+		return err
+	}
+	a.Repo, a.Thread = target.Repo, "" // whoever asks
+	return nil
 }
 
-func (p prGet) Changes(a pageapi.PullRequestTarget) []plugin.Change {
-	return []plugin.Change{p.pullRequestMoved(a), p.anotherViewer(), lease()}
+// Part is the row for fields of pullRequest alone, the checks for those with the commit's sha,
+// checks and whether it is current, and the times of the fetch, and else the whole.
+func (prGet) Part(fields []string) string {
+	if len(fields) == 0 {
+		return ""
+	}
+	part := prPartRow
+	for _, f := range fields {
+		switch {
+		case f == "pullRequest" || strings.HasPrefix(f, "pullRequest."):
+		case f == "commit.sha" || f == "commit.current" || f == "commit.checks" || strings.HasPrefix(f, "commit.checks.") || f == "fetchedAt" || f == "error":
+			part = prPartChecks
+		default:
+			return ""
+		}
+	}
+	return part
+}
+
+func (p prGet) Read(ctx context.Context, a pageapi.PRGetArgs) (pageapi.PullRequestDetail, error) {
+	return p.ReadPart(ctx, a, "")
+}
+
+func (p prGet) ReadPart(ctx context.Context, a pageapi.PRGetArgs, part string) (pageapi.PullRequestDetail, error) {
+	target, err := p.target(ctx, a)
+	if err != nil {
+		return pageapi.PullRequestDetail{}, err
+	}
+	failed := func(err error) error { return &pageapi.Error{Code: failure(err), Err: err} }
+	// A watch gets what the polls bring: asking GitHub at each of its reads would be a poll of
+	// its own, each answer a reason for the next.
+	if a.Fresh && !plugin.Followed(ctx) {
+		if _, err := p.Gh.GetPullRequestDetail(ctx, connect.NewRequest(&v1.GetPullRequestDetailRequest{
+			RepoSlug: target.Repo, Number: target.Number, Refresh: true,
+		})); err != nil {
+			return pageapi.PullRequestDetail{}, failed(err)
+		}
+	}
+	switch part {
+	case prPartRow, prPartChecks:
+		pr, err := p.PullRequests.PullRequestSummary(ctx, target.Repo, int(target.Number))
+		if err != nil {
+			return pageapi.PullRequestDetail{}, failed(err)
+		}
+		out := pageapi.PullRequestDetail{PullRequest: pullRequestOf(pr)}
+		if part == prPartRow {
+			// The selection leaves the commit out; what there is of it is the row's head.
+			out.Commit = pageapi.PullRequestAtCommit{SHA: out.PullRequest.Head.SHA, Current: true}
+			return out, nil
+		}
+		var from command.PullRequestChecksBackend = p.Gh
+		if plugin.Followed(ctx) {
+			from = followedChecks{p.PullRequests}
+		}
+		c, err := command.ReadPullRequestChecks(ctx, from, target.Repo, int(target.Number))
+		if err != nil {
+			return pageapi.PullRequestDetail{}, failed(err)
+		}
+		head := c.PullRequest.GetHeadSha()
+		out.Commit = pageapi.PullRequestAtCommit{SHA: head, Current: strings.EqualFold(head, out.PullRequest.Head.SHA), Checks: c.Checks}
+		out.FetchedAt, out.Error = c.FetchedAt, c.Error
+		return out, nil
+	}
+	d, now, err := p.PullRequests.PullRequestDetail(ctx, target.Repo, int(target.Number))
+	if err != nil {
+		return pageapi.PullRequestDetail{}, failed(err)
+	}
+	return detailOf(d, now), nil
+}
+
+// target is the pull request that a is about.
+func (p prGet) target(ctx context.Context, a pageapi.PRGetArgs) (pageapi.PullRequestTarget, error) {
+	if a.Number != nil {
+		return pageapi.PullRequestTarget{Repo: a.Repo, Number: *a.Number}, nil
+	}
+	slug, number, ok := p.ThreadPullRequest(ctx, string(a.Thread))
+	if !ok {
+		return pageapi.PullRequestTarget{}, pageapi.Errorf(pageapi.NotFound, "the thread has no pull request")
+	}
+	return pageapi.PullRequestTarget{Repo: slug, Number: int32(number)}, nil
+}
+
+// followedChecks are the checks for a watch. The store's polls have the counts, so it asks
+// GitHub only when those moved, where one who reads once has them asked for if they are older
+// than half a minute.
+type followedChecks struct{ PullRequests }
+
+func (f followedChecks) GetPullRequest(ctx context.Context, repoSlug string, number int) (*command.GetPullRequestResult, error) {
+	return f.PullRequestChecks(ctx, repoSlug, number)
+}
+
+func (p prGet) Changes(a pageapi.PRGetArgs) []plugin.Change { return p.ChangesPart(a, "") }
+
+func (p prGet) ChangesPart(a pageapi.PRGetArgs, part string) []plugin.Change {
+	out := []plugin.Change{p.anotherViewer()}
+	if part != "" {
+		// The store polls a pull request that somebody follows for a while after each read.
+		out = append(out, lease())
+	} else {
+		// As often as the app's own view of it reads (gui/frontend/src/stores/gh.ts). No poll
+		// covers a pull request that is in no list, so only a read finds its copy too old. The
+		// store decides: it asks GitHub at most once an interval, however many read.
+		out = append(out, plugin.Every(gh.DefaultPollInterval))
+	}
+	if a.Number != nil {
+		t := pageapi.PullRequestTarget{Repo: a.Repo, Number: *a.Number}
+		// pullRequest is the row, whoever reads that. The store tells of the two apart for a
+		// detail that it no longer has in memory.
+		out = append(out, p.pullRequestMoved(t))
+		if part == "" {
+			// One that found nothing new still ends the refresh that the value shows, and moves
+			// its time.
+			out = append(out, p.detailFetched(t, true))
+		}
+		return out
+	}
+	// A thread's pull request is the one of its branch, or the last one linked, so it can be
+	// another one later. What may make it so happens often, and is a reason to read only if
+	// it did.
+	t := &threadTarget{find: func() (string, int, bool) { return p.ThreadPullRequest(context.Background(), string(a.Thread)) }}
+	t.another()
+	out = append(out,
+		plugin.On(p.Bus, func(e gh.PullRequestUpdated) bool { return t.another() || t.is(e.Slug, e.Number) }),
+		plugin.On(p.Bus, func(gh.BranchPullRequestsUpdated) bool { return t.another() }),
+		plugin.On(p.Bus, func(e project.Event) bool {
+			_, ok := e.(project.WorktreeUpdated)
+			return ok && t.another()
+		}),
+		plugin.On(p.Bus, func(e thread.Event) bool {
+			switch e := e.(type) {
+			case thread.Updated:
+				return e.Thread.ID == string(a.Thread) && t.another()
+			case thread.Removed:
+				return e.ID == string(a.Thread)
+			}
+			return false
+		}))
+	if part == "" {
+		out = append(out, plugin.On(p.Bus, func(e gh.PullRequestDetailUpdated) bool { return t.is(e.Slug, e.Number) }))
+	}
+	return out
+}
+
+// threadTarget is the pull request that a thread is about, as it was when somebody last looked.
+type threadTarget struct {
+	find func() (slug string, number int, ok bool)
+
+	mu     sync.Mutex
+	slug   string
+	number int
+}
+
+// another looks again, and reports whether it is another one than before.
+func (t *threadTarget) another() bool {
+	slug, number, _ := t.find()
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	changed := slug != t.slug || number != t.number
+	t.slug, t.number = slug, number
+	return changed
+}
+
+func (t *threadTarget) is(slug string, number int) bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return number == t.number && strings.EqualFold(slug, t.slug)
 }

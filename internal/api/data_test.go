@@ -52,7 +52,7 @@ func TestWatchData(t *testing.T) {
 	c := codefoundryv1connect.NewDataServiceClient(srv.Client(), srv.URL)
 	watch := func() (got []string, err error) {
 		t.Helper()
-		s, err := c.Watch(t.Context(), connect.NewRequest(&v1.WatchDataRequest{Resource: "pr.viewer", ArgsJson: "{}", Select: []string{"n"}, ThreadId: "s-1"}))
+		s, err := c.Watch(t.Context(), connect.NewRequest(&v1.WatchDataRequest{Resource: "pr.list", ArgsJson: "{}", Select: []string{"n"}, ThreadId: "s-1"}))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -71,7 +71,7 @@ func TestWatchData(t *testing.T) {
 	if got, err := watch(); err != nil || !slices.Equal(got, want) {
 		t.Errorf("got %q %v, want %q", got, err, want)
 	}
-	if want := (plugin.DataCall{Resource: "pr.viewer", Args: "{}", Select: []string{"n"}, Thread: "s-1", By: command.Asker{Thread: "s-1"}}); !reflect.DeepEqual(f.asked, want) {
+	if want := (plugin.DataCall{Resource: "pr.list", Args: "{}", Select: []string{"n"}, Thread: "s-1", By: command.Asker{Thread: "s-1"}}); !reflect.DeepEqual(f.asked, want) {
 		t.Errorf("asked %+v, want %+v", f.asked, want)
 	}
 	f.err = pageapi.Errorf(pageapi.Invalid, "no such field")
@@ -93,7 +93,7 @@ func TestReadDataFailures(t *testing.T) {
 		{&pageapi.Error{Code: pageapi.Unavailable, Err: connect.NewError(connect.CodeUnavailable, errors.New("why"))}, "unavailable", connect.CodeFailedPrecondition},
 		{connect.NewError(connect.CodeCanceled, errors.New("why")), "failed", connect.CodeFailedPrecondition},
 	} {
-		_, err := NewData(&fakeData{values: []plugin.ResourceSnapshot{{Err: tc.err}}}).ReadData(t.Context(), command.DataRequest{Resource: "pr.viewer"})
+		_, err := NewData(&fakeData{values: []plugin.ResourceSnapshot{{Err: tc.err}}}).ReadData(t.Context(), command.DataRequest{Resource: "pr.list"})
 		var ce *connect.Error
 		if !errors.As(err, &ce) || ce.Code() != tc.want || ce.Message() != "why" || failureCode(t, err) != tc.code {
 			t.Errorf("%v: got %v (%s), want %v (%s)", tc.err, err, failureCode(t, err), tc.want, tc.code)

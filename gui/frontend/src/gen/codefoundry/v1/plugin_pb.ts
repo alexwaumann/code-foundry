@@ -1455,14 +1455,15 @@ export type ThreadWork = Message<"codefoundry.v1.ThreadWork"> & {
   number: number;
 
   /**
-   * link, ask, explain, fix or task
+   * link (thread.pr.link) or task (pr.task)
    *
    * @generated from field: string operation = 3;
    */
   operation: string;
 
   /**
-   * For a task: checks, review, conversations, conflicts, behind or review-request.
+   * For a task: pr.task's kind (ask, explain, findings, review, checks, changes,
+   * conversations, conflicts or behind).
    *
    * @generated from field: string task = 4;
    */

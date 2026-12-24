@@ -126,8 +126,8 @@ func (p *page) watch(t *testing.T, calls, over []string) {
 	}
 	for _, call := range calls {
 		p.watches = append(p.watches, call)
-		name, args, _ := strings.Cut(call, " ")
-		start = append(start, &v1.PageWatch{Id: uint64(len(p.watches)), Resource: name, ArgsJson: cmp.Or(args, "{}")})
+		name, args, fields := parseCall(call)
+		start = append(start, &v1.PageWatch{Id: uint64(len(p.watches)), Resource: name, ArgsJson: args, Select: fields})
 	}
 	if _, err := p.d.Plugin.ChangePageWatches(t.Context(), connect.NewRequest(&v1.ChangePageWatchesRequest{Session: session, Start: start, End: end})); err != nil {
 		t.Fatal(err)
@@ -229,8 +229,12 @@ func (p *page) fresh(t *testing.T, skip func(call string) bool) map[string]strin
 			continue
 		}
 		wg.Go(func() {
-			name, args, _ := strings.Cut(call, " ")
-			value, err := p.d.run(t, true, "data.read", map[string]any{"resource": name, "args": cmp.Or(args, "{}")})
+			name, args, fields := parseCall(call)
+			read := map[string]any{"resource": name, "args": args}
+			if len(fields) > 0 {
+				read["select"] = strings.Join(fields, "\n")
+			}
+			value, err := p.d.run(t, true, "data.read", read)
 			if err != nil {
 				value = readCode(err)
 				if strings.Contains(err.Error(), "omitempty") { // publicrecord.RefuseUnset
@@ -244,6 +248,14 @@ func (p *page) fresh(t *testing.T, skip func(call string) bool) map[string]strin
 	}
 	wg.Wait()
 	return out
+}
+
+// parseCall takes a watch apart: `pr.get {"number":1} select pullRequest commit` is a watch of
+// pr.get that selects two fields, as a page that draws only them has it.
+func parseCall(call string) (name, args string, fields []string) {
+	name, rest, _ := strings.Cut(call, " ")
+	rest, sel, _ := strings.Cut(rest, " select ")
+	return name, cmp.Or(strings.TrimSpace(rest), "{}"), strings.Fields(sel)
 }
 
 func readCode(err error) string {

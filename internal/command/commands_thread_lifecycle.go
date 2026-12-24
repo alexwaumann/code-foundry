@@ -457,7 +457,7 @@ func RegisterThreadLifecycle(r *Registry, b ThreadBackend, e Emitter, opts ...Th
 		threadWorkspaceCmd(b, idArg),
 		threadProjectAdd(b, idArg),
 		threadProjectRemove(b, idArg),
-		threadPRLink(b, idArg),
+		threadPRLink(b),
 		threadReseedCmd(b, idArg),
 	)...)
 }

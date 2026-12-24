@@ -21,7 +21,7 @@ vi.mock("@/api/artifactResources", async original => ({
 }));
 
 const doc = { path: "/boards/a.html", artifactId: "a", documentId: "d" };
-const read = { type: "cf:view:read", id: 1, command: "pr.viewer", args: {}, version: 1 };
+const read = { type: "cf:view:read", id: 1, command: "pr.list", args: {}, version: 1 };
 const watch = { ...read, type: "cf:view:watchResource", id: 2 };
 const result: PageResult<unknown> = { ok: true, data: { authenticated: false } };
 
@@ -45,14 +45,14 @@ it("prefetches in view only, beside the eight calls of the page", async () => {
   const { client, post } = open();
   const ahead = vi.mocked(prefetchArtifactResource).mockResolvedValue();
   vi.mocked(readArtifactResource).mockReturnValue(new Promise(() => {}));
-  const msg = { ...read, type: "cf:view:prefetch", command: "pr.viewer" };
+  const msg = { ...read, type: "cf:view:prefetch", command: "pr.list" };
   for (let id = 1; id <= 8; id++) client.receive({ ...read, id });
   client.receive({ ...msg, id: 9 });
   await vi.advanceTimersByTimeAsync(1000);
-  expect(ahead.mock.calls.map(([query]) => query)).toEqual([{ ...doc, resource: "pr.viewer", argsJson: "{}" }]);
-  client.receive({ ...msg, id: 10, command: "pr.dashboard" });
+  expect(ahead.mock.calls.map(([query]) => query)).toEqual([{ ...doc, resource: "pr.list", argsJson: "{}" }]);
+  client.receive({ ...msg, id: 10, command: "pr.get" });
   client.setHidden(true, true);
-  client.receive({ ...msg, id: 11, command: "pr.dashboard" });
+  client.receive({ ...msg, id: 11, command: "pr.get" });
   await vi.advanceTimersByTimeAsync(1000);
   expect(ahead).toHaveBeenCalledOnce();
   expect(post).not.toHaveBeenCalled();
@@ -149,14 +149,14 @@ it("rejects malformed messages and crossing the read and action channels", () =>
 it("hands the fields of a read and of a watch on, and refuses what is no list of them", async () => {
   const { post, client } = open();
   vi.mocked(readArtifactResource).mockReturnValue(new Promise(() => {}));
-  const select = ["viewer.login"];
+  const select = ["account.login"];
   client.receive({ ...read, select });
   client.receive({ ...watch, select });
-  const query = { ...doc, resource: "pr.viewer", argsJson: "{}", select };
+  const query = { ...doc, resource: "pr.list", argsJson: "{}", select };
   expect(readArtifactResource).toHaveBeenCalledExactlyOnceWith(query, expect.any(AbortSignal));
-  await vi.waitFor(() => { expect(watchDaemon.started()).toEqual([{ id: 2, resource: "pr.viewer", argsJson: "{}", select }]); });
+  await vi.waitFor(() => { expect(watchDaemon.started()).toEqual([{ id: 2, resource: "pr.list", argsJson: "{}", select }]); });
   expect(watchDaemon.streams[0]?.page).toEqual(doc);
-  for (const wrong of ["viewer.login", null, [1], { 0: "viewer" }]) {
+  for (const wrong of ["account.login", null, [1], { 0: "viewer" }]) {
     for (const [msg, type] of [[read, "response"], [watch, "resource"]] as const) {
       client.receive({ ...msg, id: 9, select: wrong });
       expect(post).toHaveBeenLastCalledWith({ type: `cf:view:${type}`, id: 9, result: { ok: false, code: "invalid", error: "select is a list of paths to fields" } }, "*");
@@ -257,7 +257,7 @@ it("needs a slot to read in the background and never runs actions even with a st
   const hold = pendingRead();
   vi.mocked(readArtifactResource).mockReturnValue(hold.promise);
   client.setHidden(true, true);
-  client.receive({ ...read, type: "cf:view:invoke", command: "pr.show", args: { repo: "org/repo", number: 7 } });
+  client.receive({ ...read, type: "cf:view:invoke", command: "pr.open", args: { repo: "org/repo", number: 7 } });
   expect(press).not.toHaveBeenCalled();
   expect(post.mock.lastCall?.[0]).toMatchObject({ result: { ok: false } });
   client.receive(read);
@@ -347,7 +347,7 @@ it("gives every read that meets a hidden page back to it, also one of a connecte
   client.receive({ ...service, id: 4 });
   client.receive({ ...service, type: "cf:view:credentialStatus", args: {}, id: 5 });
   client.receive({ ...service, type: "cf:view:credential", args: {}, id: 6 });
-  client.receive({ ...read, type: "cf:view:invoke", command: "pr.show", id: 7 });
+  client.receive({ ...read, type: "cf:view:invoke", command: "pr.open", id: 7 });
   expect(told().slice(2)).toEqual([["held", 3], ["held", 4], ["held", 5], ["response", 6], ["response", 7]]);
   client.setHidden(false);
   expect(told().slice(7)).toEqual([["resume", undefined]]);

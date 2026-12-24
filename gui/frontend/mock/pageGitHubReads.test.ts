@@ -12,32 +12,36 @@ const repo = "alexwaumann/code-foundry";
 it("reads and watches a pull request, its checks and its repository", async () => {
   const world = new World();
   const stop = new AbortController();
-  const read = async <N extends keyof ReadTypes>(resource: N, args: object = {}) =>
-    JSON.parse(await pageResource(world, page, { resource, argsJson: JSON.stringify(args) }, stop.signal)) as ReadTypes[N][1];
+  const read = async <N extends keyof ReadTypes>(resource: N, args: object = {}, select?: string[]) =>
+    JSON.parse(await pageResource(world, page, { resource, argsJson: JSON.stringify(args), ...(select && { select }) }, stop.signal)) as ReadTypes[N][1];
   const failure = (resource: keyof ReadTypes, args: object) => read(resource, args).then(
     () => { throw new Error("it was read"); },
     (err: unknown) => ConnectError.from(err).findDetails(PageCallFailureSchema)[0]?.code);
-  const watch = <N extends keyof ReadTypes>(resource: N, args: object, caller = page) => {
-    const updates = watchPageResource(world, caller, { resource, argsJson: JSON.stringify(args) }, stop.signal);
+  const watch = <N extends keyof ReadTypes>(resource: N, args: object, caller = page, select?: string[]) => {
+    const updates = watchPageResource(world, caller, { resource, argsJson: JSON.stringify(args), ...(select && { select }) }, stop.signal);
     return async () => JSON.parse(((await updates.next()).value as { dataJson: string }).dataJson) as ReadTypes[N][1];
   };
+  const authored = async () => (await read("pr.list", { relation: "authored" })).items;
 
   // A row of a list and the pull request by itself are the same record.
-  const board = await read("pr.dashboard", { projects: true });
-  expect(board.authored.total).toBeGreaterThanOrEqual(board.authored.items.length);
-  expect(board.reviewed.more).toBe(board.reviewed.total > board.reviewed.items.length);
-  const row = board.authored.items.find((pr) => pr.number === 142);
-  const summary = watch("pr.get", { repo: repo.toUpperCase(), number: 142 });
+  const board = await read("pr.list");
+  expect(board.total).toBeGreaterThanOrEqual(board.items.length);
+  const reviewed = await read("pr.list", { relation: "reviewed" });
+  expect(reviewed.more).toBe(reviewed.total > reviewed.items.length);
+  const row = (await authored()).find((pr) => pr.number === 142);
+  expect(board.items).toContainEqual(row);
+  const watched = watch("pr.get", { repo: repo.toUpperCase(), number: 142 }, page, ["pullRequest"]);
+  const summary = async () => (await watched()).pullRequest;
   expect(await summary()).toEqual(row);
   world.gh.mark(repo, 142, { title: "Renamed" });
   const renamed = await summary();
   expect(renamed.title).toBe("Renamed");
   expect(renamed.revision).toBeGreaterThan(row?.revision ?? 0);
-  expect(renamed).toEqual((await read("pr.dashboard")).authored.items.find((pr) => pr.number === 142));
+  expect(renamed).toEqual((await authored()).find((pr) => pr.number === 142));
   // After a push the detail keeps the commit that it was read of until it is read again, and its
   // pull request is the new one's at once.
   const head = "a".repeat(40);
-  const before = await read("pr.detail", { repo, number: 142 });
+  const before = await read("pr.get", { repo, number: 142 });
   expect(before.pullRequest).toEqual(renamed);
   const { state: _, ...counts } = renamed.checks ?? {};
   expect(before.commit).toMatchObject({ sha: renamed.head.sha, current: true, checks: counts, commits: { total: before.commit.commits.items.length } });
@@ -45,18 +49,17 @@ it("reads and watches a pull request, its checks and its repository", async () =
   const pushed = await summary();
   expect(pushed.head.sha).toBe(head);
   expect(pushed.revision).toBeGreaterThan(renamed.revision);
-  const behind = await read("pr.detail", { repo, number: 142 });
+  const behind = await read("pr.get", { repo, number: 142 });
   expect(behind.pullRequest).toEqual(pushed);
   expect(behind.commit).toEqual({ ...before.commit, current: false });
   // One that is on no list is asked for.
-  expect(await read("pr.get", { repo, number: 147 })).toMatchObject({ repo, number: 147 });
+  expect((await read("pr.get", { repo, number: 147 }, ["pullRequest"])).pullRequest).toMatchObject({ repo, number: 147 });
   expect(await failure("pr.get", { repo, number: 99999 })).toBe("not-found");
   // Its reviews and requests are the first few of what GitHub counts, and a closed one has no count.
-  const projects = await read("pr.dashboard", { projects: true });
-  const many = projects.projectOpen?.items.find((pr) => pr.number === 148);
+  const many = (await read("pr.list", { relation: "project", state: "open" })).items.find((pr) => pr.number === 148);
   expect(many?.review.requested).toEqual({ items: [{ kind: "user", login: "teammate-lee" }, { kind: "user", login: "someone" }], more: true, total: 12 });
   expect(many?.review.latest).toEqual({ items: [], more: false, total: 0 });
-  const merged = projects.recentlyMerged.items[0];
+  const merged = (await read("pr.list", { relation: "merged" })).items[0];
   expect(merged?.state).toBe("merged");
   expect(merged?.review).toMatchObject({ requested: { items: [], more: false }, latest: { items: [], more: false } });
   expect(merged?.review.requested).not.toHaveProperty("total");
@@ -65,10 +68,10 @@ it("reads and watches a pull request, its checks and its repository", async () =
   const thread = [...world.threads.values()].find((t) => t.linkedPullRequests.length === 0 && !t.projectId);
   if (!thread) throw new Error("no thread without a project");
   world.linkPullRequestByHand(thread.id, `${repo}#145`);
-  const checks = watch("pr.checks", {}, { ...page, thread: thread.id });
-  expect(await checks()).toMatchObject({ repo, number: 145 });
+  const checks = watch("pr.get", {}, { ...page, thread: thread.id }, ["pullRequest.repo", "pullRequest.number", "commit.checks"]);
+  expect((await checks()).pullRequest).toEqual({ repo, number: 145 });
   world.linkPullRequestByHand(thread.id, `${repo}#142`);
-  expect(await checks()).toMatchObject({ repo, number: 142 });
+  expect((await checks()).pullRequest).toEqual({ repo, number: 142 });
 
   const activity = await read("repo.activity", { repo });
   expect(activity).toMatchObject({ repo, tracked: true, recentlyMerged: { more: false } });

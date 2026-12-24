@@ -129,7 +129,7 @@ export function branchDelete(d: PullRequestDetailView): BranchDelete {
  */
 export function mergeArgs(ref: PrRef, method: MergeMethodView, deleteBranch: boolean, headSha: string): Record<string, string> {
   const args: Record<string, string> = { repo: ref.slug, number: String(ref.number), method, "delete-branch": String(deleteBranch) };
-  if (headSha) args["head-sha"] = headSha;
+  if (headSha) args.head = headSha;
   return args;
 }
 

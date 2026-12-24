@@ -13,7 +13,7 @@ import (
 // DataParams name a resource and what is wanted of it. Args is its argument object, {} if
 // absent, and Select the paths of the fields wanted, all of them if empty.
 type DataParams struct {
-	// Resource is the resource's name: "pr.detail" for pageapi.PRDetail.
+	// Resource is the resource's name: "pr.get" for pageapi.PRGet.
 	Resource string `json:"resource"`
 	// Args are its arguments as a JSON object.
 	Args json.RawMessage `json:"args,omitempty"`
@@ -21,13 +21,13 @@ type DataParams struct {
 	Select []string `json:"select,omitempty"`
 }
 
-// Read reads one of the app's resources, such as pageapi.PRDetail: what pages read, with the
+// Read reads one of the app's resources, such as pageapi.PRReviewers: what pages read, with the
 // same arguments and the same result.
 //
-//	pr, err := pluginsdk.Read(ctx, h, pageapi.PRDetail, pageapi.PullRequestTarget{Repo: "o/r", Number: 7})
+//	pr, err := pluginsdk.Read(ctx, h, pageapi.PRReviewers, pageapi.PRReviewersArgs{PullRequestTarget: pageapi.PullRequestTarget{Repo: "o/r", Number: 7}})
 //
 // With paths it selects fields of the result: dotted names as they are in JSON, which go
-// through a list to each of its elements ("pullRequest.title", "commit.checks.items.name").
+// through a list to each of its elements ("items.login", "items.requested").
 // The result has those fields alone, and the others are zero. A path that the result does not
 // have is refused.
 //
@@ -67,7 +67,7 @@ type Update[R any] struct {
 // hears of nothing but a change in those. Everybody who watches the same resource with the same
 // arguments shares the host's work, whatever they select.
 //
-//	updates, err := pluginsdk.Watch(ctx, h, pageapi.PRDetail, target, "pullRequest.title")
+//	updates, err := pluginsdk.Watch(ctx, h, pageapi.PRReviewers, args, "items.login")
 //	for u := range updates {
 //
 // It ends, and the channel closes, with ctx or the plugin's process. The process ends with the

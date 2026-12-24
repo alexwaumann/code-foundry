@@ -48,7 +48,7 @@ func readablePR() *commandtest.PullRequestChecks {
 // The GUI's caller as notification.act passes it on: the window's view, no thread.
 var appNoThread = command.Context{Window: true, ActiveView: "thread"}
 
-// view.open.pr --repo with no thread: the pull request's tab of no thread in the current
+// pr.open --repo with no thread: the pull request's tab of no thread in the current
 // space, by the placement the Pull Requests page's rows use (the focused pane), focused for the
 // user's call; refused, opening nothing, without a repository or when the gh store cannot read it.
 func TestViewOpenPRWithoutThread(t *testing.T) {
@@ -80,7 +80,7 @@ func TestViewOpenPRWithoutThread(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			f := newPRFixture(t, tt.prs)
 			before := len(f.store.Ops())
-			res, err := f.reg.Invoke(context.Background(), tt.ctx, "view.open.pr", tt.args)
+			res, err := f.reg.Invoke(context.Background(), tt.ctx, "pr.open", tt.args)
 			if checkItemErr(t, err, tt.code, tt.argErr) {
 				if len(f.store.Ops()) != before || len(f.tabsOf("pullrequest")) != 0 {
 					t.Errorf("a refusal opened a tab: %+v", f.tabsOf("pullrequest"))
@@ -114,8 +114,8 @@ func TestViewOpenPRWithoutThread(t *testing.T) {
 			if got := f.focus(); got != wantAt {
 				t.Errorf("focus = %s, want %s", got, wantAt)
 			}
-			out := res.JSON.(command.PanelResult)
-			if out.Thread != "" || out.TabThread != "" || out.Tab != tb.ID || out.TabFocused != tt.wantFocus || out.ThreadNotOpen {
+			out := must(panelOf(res))
+			if out.Existing || out.TabFocused != tt.wantFocus {
 				t.Errorf("JSON = %+v", out)
 			}
 			if tt.ctx.ActiveView != "" && res.Message != "" {
@@ -147,11 +147,13 @@ func TestViewOpenPRIsOneTab(t *testing.T) {
 	}
 	byThread := func(t *testing.T, f prFixture) string {
 		t.Helper()
-		return f.run(t, selfCLI, "view.open.pr", map[string]string{"number": "77", "repo": "acme/web"}).JSON.(command.PanelResult).Tab
+		f.run(t, selfCLI, "pr.open", map[string]string{"number": "77", "repo": "acme/web"})
+		return f.tabsOf("pullrequest")[0].ID
 	}
 	byCommand := func(t *testing.T, f prFixture) string {
 		t.Helper()
-		id := f.run(t, fromCLI, "view.open.pr", map[string]string{"number": "77", "repo": "Acme/Web"}).JSON.(command.PanelResult).Tab
+		f.run(t, fromCLI, "pr.open", map[string]string{"number": "77", "repo": "Acme/Web"})
+		id := f.tabsOf("pullrequest")[0].ID
 		f.run(t, fromCLI, "tab.focus", map[string]string{"tab": "t-a"})
 		return id
 	}
@@ -167,9 +169,9 @@ func TestViewOpenPRIsOneTab(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			f := newPRFixture(t, readablePR())
 			first := tt.first(t, f)
-			res := f.run(t, appNoThread, "view.open.pr", map[string]string{"number": "77", "repo": "ACME/web", "focus": "true"})
-			out := res.JSON.(command.PanelResult)
-			if prs := f.tabsOf("pullrequest"); len(prs) != 1 || out.Tab != first || !out.Existing || out.TabThread != tt.wantThread {
+			res := f.run(t, appNoThread, "pr.open", map[string]string{"number": "77", "repo": "ACME/web", "focus": "true"})
+			out := must(panelOf(res))
+			if prs := f.tabsOf("pullrequest"); len(prs) != 1 || prs[0].ID != first || !out.Existing || prs[0].Thread != tt.wantThread {
 				t.Fatalf("tabs %+v, JSON %+v: want the first tab %s, used where it is", prs, out, first)
 			}
 			sp, p, _ := f.state().FindTab(first)
@@ -181,14 +183,14 @@ func TestViewOpenPRIsOneTab(t *testing.T) {
 	t.Run("from the CLI the message says whose it is", func(t *testing.T) {
 		f := newPRFixture(t, readablePR())
 		byCommand(t, f)
-		if res := f.run(t, fromCLI, "view.open.pr", map[string]string{"number": "77", "repo": "acme/web"}); !strings.Contains(res.Message, "(of no thread) is already open in pane p-main") {
+		if res := f.run(t, fromCLI, "pr.open", map[string]string{"number": "77", "repo": "acme/web"}); !strings.Contains(res.Message, "(of no thread) is already open in pane p-main") {
 			t.Errorf("message = %q", res.Message)
 		}
 	})
 }
 
 // A GitHub card's Open PR (internal/daemon/github_notifications_rules.go openAction) runs
-// view.open.pr itself through notification.act: from the bell (a view, no thread) and from the
+// pr.open itself through notification.act: from the bell (a view, no thread) and from the
 // CLI, the pull request's tab of no thread opens focused and the card stays; pressed again, the
 // same tab. A pull request the gh store cannot read fails the act and opens nothing.
 func TestGitHubNotificationOpensThePRTab(t *testing.T) {
@@ -196,7 +198,7 @@ func TestGitHubNotificationOpensThePRTab(t *testing.T) {
 	post := func(t *testing.T, f prFixture) string {
 		t.Helper()
 		res, err := f.notes.Post(ctx, notification.Post{Source: notification.SourceGitHub, Key: "pr/acme/web#77/review-requested", Title: "Review requested",
-			Actions: []notification.ActionSpec{{Action: notification.Action{Label: "Open PR", Kind: notification.KindCommand, Command: "view.open.pr",
+			Actions: []notification.ActionSpec{{Action: notification.Action{Label: "Open PR", Kind: notification.KindCommand, Command: "pr.open",
 				Args: map[string]string{"repo": "Acme/web", "number": "77", "focus": "true"}}, Resolves: new(false)}}})
 		if err != nil {
 			t.Fatal(err)

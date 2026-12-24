@@ -8,7 +8,7 @@ import { injected } from "./bridge";
 Object.defineProperty(document, "fonts", { value: { ready: new Promise(() => undefined) } });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
-const snap = { instance: "demo", version: 1, reads: ["pr.detail"], commands: [], actions: [], theme: {} };
+const snap = { instance: "demo", version: 1, reads: ["pr.get"], commands: [], actions: [], theme: {} };
 const args = { repo: "o/r", number: 4 };
 const settled = () => Promise.resolve();
 
@@ -31,7 +31,7 @@ async function load() {
     const { data, ...rest } = more;
     sdk.deliver("resource", { values: [{ id, result: { ok: false, error: code, code, ...(data !== undefined && { data }) }, ...rest }] });
   };
-  const watch = (listener: (value: unknown) => void, of: object = args, select?: string[]) => sdk.view.watch("pr.detail", of as typeof args, listener, { select } as never);
+  const watch = (listener: (value: unknown) => void, of: object = args, select?: string[]) => sdk.view.watch("pr.get", of, listener, { select } as never);
   return { ...sdk, ids, say, sayBefore, fail, watch };
 }
 
@@ -80,7 +80,7 @@ it("has all values of a message in place before anybody hears of one, whoever th
   vi.stubGlobal("reportError", reported);
   const seen: unknown[] = [];
   const { watchKey, watched } = injected().sdk;
-  const title = watched(watchKey("pr.detail", args, ["title"]));
+  const title = watched(watchKey("pr.get", args, ["title"]));
   title.subscribe(() => {});
   watch(() => { throw new Error("author"); });
   // Reads, while it hears of its own value, what a component of other fields would draw.
@@ -96,7 +96,7 @@ it("draws what one message changes in one commit, with one object, and nothing f
   const { useResource, say, ids } = await open();
   const commit = vi.fn(), drew = vi.fn<(name: string, data: unknown) => void>();
   function Row({ name, select }: { name: string; select?: string[] }) {
-    drew(name, useResource("pr.detail", args, { select } as never).data);
+    drew(name, useResource("pr.get", args, { select } as never).data);
     return null;
   }
   const drawn = () => { const rows = drew.mock.calls; drew.mockClear(); return rows; };
@@ -121,11 +121,11 @@ it("draws what one message changes in one commit, with one object, and nothing f
 
 it("draws a component that mounts later with the value that is there, and disturbs no other", async () => {
   const { useResource, say, sent } = await open();
-  const first = renderHook(() => useResource("pr.detail", args));
+  const first = renderHook(() => useResource("pr.get", args));
   say([1, { title: "a" }]);
   const held = first.result.current;
   const states: unknown[] = [];
-  const later = renderHook(() => { const state = useResource("pr.detail", { number: 4, repo: "o/r" }); states.push(state); return state; });
+  const later = renderHook(() => { const state = useResource("pr.get", { number: 4, repo: "o/r" }); states.push(state); return state; });
   expect(states).toEqual([held]);
   later.unmount();
   await settled();
@@ -136,7 +136,7 @@ it("draws a component that mounts later with the value that is there, and distur
 
 it("keeps the watches through StrictMode and through a list in another order", async () => {
   const { useResource, sent } = await open();
-  const Row = ({ n }: { n: number }) => { useResource("pr.detail", { ...args, number: n }); return null; };
+  const Row = ({ n }: { n: number }) => { useResource("pr.get", { ...args, number: n }); return null; };
   // The key has the place, so every row is mounted anew.
   const List = ({ of }: { of: number[] }): ReactNode => of.map((n, i) => <Row key={`${String(i)} ${String(n)}`} n={n} />);
   const list = render(<StrictMode><List of={[1, 2, 3]} /></StrictMode>);
@@ -152,7 +152,7 @@ it("keeps the watches through StrictMode and through a list in another order", a
 
 it("asks again for a watch that the host gave up, once somebody else wants it", async () => {
   const { useResource, ids, say, fail, watch } = await open();
-  const first = renderHook(() => useResource("pr.detail", args));
+  const first = renderHook(() => useResource("pr.get", args));
   say([1, "a"]);
   fail(1, "failed", { ended: true });
   // Nobody follows the value any more.
@@ -167,7 +167,7 @@ it("asks again for a watch that the host gave up, once somebody else wants it", 
 
 it("shows the last value beside a failure until that is cleared, and hands both to whoever comes later", async () => {
   const { useResource, ids, say, fail, watch } = await open();
-  const { result } = renderHook(() => useResource("pr.detail", args));
+  const { result } = renderHook(() => useResource("pr.get", args));
   const heard = vi.fn();
   watch(heard);
   const last = () => heard.mock.calls.at(-1)?.[0] as unknown;
@@ -183,7 +183,7 @@ it("shows the last value beside a failure until that is cleared, and hands both 
   }
   const joined = vi.fn();
   watch(joined);
-  expect(renderHook(() => useResource("pr.detail", args)).result.current).toBe(result.current);
+  expect(renderHook(() => useResource("pr.get", args)).result.current).toBe(result.current);
   await settled();
   expect(joined.mock.calls).toEqual([[last()]]);
 
@@ -200,14 +200,14 @@ it("shows the last value beside a failure until that is cleared, and hands both 
 
 it("has what was missed if it begins with a failure", async () => {
   const { useResource, ids, fail } = await open();
-  const { result } = renderHook(() => useResource("pr.detail", args));
+  const { result } = renderHook(() => useResource("pr.get", args));
   fail(ids()[0], "unavailable", { data: "a" });
   expect(result.current).toEqual({ loading: false, data: "a", error: "unavailable", code: "unavailable" });
 });
 
 it("has nothing of another target beside a failure", async () => {
   const { useResource, ids, say, fail, deliver, view } = await open();
-  const { result } = renderHook(() => useResource("pr.detail", args));
+  const { result } = renderHook(() => useResource("pr.get", args));
   say([ids()[0], "a"]);
   deliver("snapshot", { ...snap, instance: "other" });
   await act(() => vi.waitFor(() => { expect(view.getSnapshot()?.instance).toBe("other"); expect(ids()).toHaveLength(2); }));
@@ -217,7 +217,7 @@ it("has nothing of another target beside a failure", async () => {
 
 it("takes the first value of each watch for a picture, and no other", async () => {
   const { useResource, say } = await open({ capture: true });
-  const { result } = renderHook(() => useResource("pr.detail", args));
+  const { result } = renderHook(() => useResource("pr.get", args));
   say([1, "first"]);
   say([1, "second"]);
   expect(result.current.data).toBe("first");
@@ -232,7 +232,7 @@ it("has room for a thousand watches, tells one more, and has room again once som
   await settled();
   const error = expect.stringContaining("already has 1000 watches") as string;
   expect(refused.mock.calls).toEqual([[{ ok: false, code: "too-many", error }]]);
-  const { result } = renderHook(() => useResource("pr.detail", { ...args, number: 1001 }));
+  const { result } = renderHook(() => useResource("pr.get", { ...args, number: 1001 }));
   expect(result.current).toEqual({ loading: false, code: "too-many", error });
   // One more listener of a watch that there is needs no room.
   watch(refused, { ...args, number: 1 });
@@ -252,6 +252,6 @@ it("refuses arguments that are no JSON", async () => {
   const listener = vi.fn();
   watch(listener, { number: 4n });
   await settled();
-  expect(listener.mock.calls).toEqual([[{ ok: false, code: "invalid", error: "the arguments of pr.detail are not JSON" }]]);
+  expect(listener.mock.calls).toEqual([[{ ok: false, code: "invalid", error: "the arguments of pr.get are not JSON" }]]);
   expect(sent("watchResource")).toEqual([]);
 });

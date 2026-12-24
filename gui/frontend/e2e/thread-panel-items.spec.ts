@@ -3,7 +3,7 @@ import { CF, invokeAs, openApp, resetMock, row, threadsOpenAsTabs } from "./fixt
 import { openRowThread } from "./shell-threads";
 
 /**
- * view.open.file, view.open.diff and view.open.pr from inside a thread: the model in s-1 opens
+ * view.open.file, view.open.diff and pr.open from inside a thread: the model in s-1 opens
  * a file, a changed file's diff and a pull request as tabs linked to it while the user looks at
  * s-2. Nothing in the window changes; the tabs are beside s-1 when the user goes to it.
  */
@@ -37,7 +37,7 @@ test("a thread's model opens a file, a diff and a pull request in its own panel;
   const beside = /^opened tab t-\w+ beside thread s-1; windows=1$/;
   expect(await inS1("view.open.file", { path: `${CF}/README.md`, line: "3" })).toMatch(beside);
   expect(await inS1("view.open.diff", { path: `${CF}/README.md` })).toMatch(beside);
-  expect(await inS1("view.open.pr", { number: "145" })).toMatch(beside);
+  expect(await inS1("pr.open", { number: "145" })).toMatch(beside);
 
   // The user's view did not change: s-2's tab is the only one.
   await expect(page.getByTestId("shell-tab")).toHaveCount(1);

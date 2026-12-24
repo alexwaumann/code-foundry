@@ -161,18 +161,18 @@ const byAuthor = (p: PrInit) => (p.author ? `by ${p.author}, ` : "");
 /** strconv.Quote for a title in a prompt. */
 const quote = (s: string) => JSON.stringify(s).replaceAll("\u2028", "\\u2028").replaceAll("\u2029", "\\u2029");
 
-/** openAction: Open PR, the pull request's tab in the app (view.open.pr), which never resolves the card. */
+/** openAction: Open PR, the pull request's tab in the app (pr.open), which never resolves the card. */
 function openAction(p: PrInit): MockNotificationAction {
-  return { label: "Open PR", kind: "command", arg: "view.open.pr", args: { repo: repoName(p), number: String(p.number), focus: "true" }, resolves: false };
+  return { label: "Open PR", kind: "command", arg: "pr.open", args: { repo: repoName(p), number: String(p.number), focus: "true" }, resolves: false };
 }
 
 function startAction(label: string, prompt: string, p: PrInit, input: GhNotifyInput): MockNotificationAction {
   return { label, kind: "start", arg: prompt, projectId: input.projects.get(p.repoSlug.toLowerCase()) ?? "", resolves: true };
 }
 
-/** reviewTaskAction: the pull request page's pr.task review-request, which never resolves the card. */
+/** reviewTaskAction: the pull request page's pr.task review, which never resolves the card. */
 function reviewTaskAction(label: string, p: PrInit, extra: Record<string, string>): MockNotificationAction {
-  return { label, kind: "command", arg: "pr.task", args: { repo: repoName(p), number: String(p.number), kind: "review-request", ...extra }, resolves: false };
+  return { label, kind: "command", arg: "pr.task", args: { repo: repoName(p), number: String(p.number), kind: "review", ...extra }, resolves: false };
 }
 
 /** reviewActions: a review card's thread and buttons (onlyOpen: the dismissed review a review thread covers). */

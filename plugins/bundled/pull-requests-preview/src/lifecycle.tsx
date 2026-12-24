@@ -13,9 +13,11 @@ const labels = {
   draft: "Convert to draft", close: "Close pull request", reopen: "Reopen pull request", revert: "Revert…",
 };
 const commands = {
-  merge: "pr.merge", auto: "pr.auto-merge", cancel: "pr.auto-merge", ready: "pr.ready",
-  draft: "pr.draft", close: "pr.close", reopen: "pr.reopen", revert: "pr.revert",
+  merge: "pr.merge", auto: "pr.auto-merge", cancel: "pr.auto-merge", ready: "pr.draft",
+  draft: "pr.draft", close: "pr.close", reopen: "pr.close", revert: "pr.revert",
 } as const;
+/** The switches that turn a command's change back: ready is pr.draft's off, reopen pr.close's. */
+const off: Partial<Record<keyof typeof commands, { draft: false } | { closed: false }>> = { ready: { draft: false }, reopen: { closed: false } };
 
 interface Outcome { text: string; revert?: number; pending?: boolean; warning?: boolean }
 type Recorded = Outcome & { operation: Change | Operation; fetchedAt?: string };
@@ -69,7 +71,7 @@ export function Lifecycle(props: Omit<EditorProps, "close"> & { now: number; hos
         const problem = mergeGuard(detail, latest.detail, key, chosen, answer.checked,
           latest.writable && login === latest.login && !!latest.grants?.includes(commands[key]), latest.login);
         if (problem || !chosen) { actions.fail(problem || "Select a merge method."); return; }
-        const args = { ...target, method: chosen, headSha: commit.sha };
+        const args = { ...target, method: chosen, head: commit.sha };
         if (auto) void actions.run(key, () => view.invoke("pr.auto-merge", args),
           message => record(key, { text: message || "Auto-merge requested" }));
         else void actions.run(key, () => view.invoke("pr.merge", { ...args, deleteBranch: answer.checked }), (message, data) => {
@@ -84,7 +86,7 @@ export function Lifecycle(props: Omit<EditorProps, "close"> & { now: number; hos
       });
     } else {
       void actions.run(key, () => key === "cancel" ? view.invoke("pr.auto-merge", { ...target, on: false }) :
-        view.invoke(commands[key], target), message => record(key, { text: message || "Change requested" }));
+        view.invoke(commands[key], { ...target, ...off[key] }), message => record(key, { text: message || "Change requested" }));
     }
   }
 
@@ -141,7 +143,7 @@ export function Lifecycle(props: Omit<EditorProps, "close"> & { now: number; hos
       {told.pending || told.warning ? <CircleAlert className="warning" /> : <CircleCheck className="success" />}
       <span>{told.text}</span>
       {revert && <button className="text-link" disabled={busy} onClick={() => void actions.run("open", () => hosted
-        ? view.invoke("pr.show", { repo: target.repo, number: revert })
+        ? view.invoke("pr.open", { repo: target.repo, number: revert })
         : view.invoke("surface.open", { surface: "detail", repo: target.repo, number: revert }))}>Open #{revert}</button>}
       <button className="icon push" aria-label="Dismiss outcome" onClick={() => setOutcome(null)}><X /></button>
     </div>}

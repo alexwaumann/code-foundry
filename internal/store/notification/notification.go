@@ -43,7 +43,7 @@ const SourcePlugins = "plugins"
 
 // SourceGitHub is the source of the daemon's own notifications from the GitHub poll (one
 // per pull request and kind). Like SourcePlugins, its command actions name a registry
-// verb itself (Open PR is view.open.pr).
+// verb itself (Open PR is pr.open).
 const SourceGitHub = "github"
 
 // SourceApp is the source of the daemon's own notices about the app itself (shown as

@@ -10,10 +10,10 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk/plugintest"
 )
 
-var branch = pageapi.PRBranchArgs{Repo: "o/r", Branch: "topic"}
+var branch = pageapi.PRListArgs{Repo: "o/r", Branch: "topic"}
 
-func pullRequests(title, state string) pageapi.BranchPullRequests {
-	return pageapi.BranchPullRequests{Items: []pageapi.PullRequest{{Number: 7, Title: title, Head: pageapi.PullRequestHead{SHA: state}}}}
+func pullRequests(title, state string) pageapi.PullRequestList {
+	return pageapi.PullRequestList{Items: []pageapi.PullRequest{{Number: 7, Title: title, Head: pageapi.PullRequestHead{SHA: state}}}}
 }
 
 // host runs a plugin that does nothing, and gives both ends.
@@ -43,8 +43,8 @@ func next[R any](t *testing.T, updates <-chan pluginsdk.Update[R]) pluginsdk.Upd
 
 func TestReadData(t *testing.T) {
 	h, _ := host(t, plugintest.Options{Data: []plugintest.Data{
-		plugintest.DataOf(pageapi.PRBranch, branch, pullRequests("First", "abc")),
-		plugintest.DataError(pageapi.PRDetail, pageapi.PullRequestTarget{Repo: "o/r", Number: 8}, pageapi.Unavailable, "offline"),
+		plugintest.DataOf(pageapi.PRList, branch, pullRequests("First", "abc")),
+		plugintest.DataError(pageapi.PRReviewers, pageapi.PRReviewersArgs{PullRequestTarget: pageapi.PullRequestTarget{Repo: "o/r", Number: 8}}, pageapi.Unavailable, "offline"),
 	}})
 	ctx := context.Background()
 	for name, tc := range map[string]struct {
@@ -58,7 +58,7 @@ func TestReadData(t *testing.T) {
 		"no such path": {paths: []string{"items.titel"}, code: pageapi.Invalid},
 	} {
 		t.Run(name, func(t *testing.T) {
-			got, err := pluginsdk.Read(ctx, h, pageapi.PRBranch, branch, tc.paths...)
+			got, err := pluginsdk.Read(ctx, h, pageapi.PRList, branch, tc.paths...)
 			if pageapi.CodeOf(err) != tc.code {
 				t.Fatalf("%v", err)
 			}
@@ -67,10 +67,10 @@ func TestReadData(t *testing.T) {
 			}
 		})
 	}
-	if _, err := pluginsdk.Read(ctx, h, pageapi.PRDetail, pageapi.PullRequestTarget{Repo: "o/r", Number: 8}); pageapi.CodeOf(err) != pageapi.Unavailable || err.Error() != "offline" {
+	if _, err := pluginsdk.Read(ctx, h, pageapi.PRReviewers, pageapi.PRReviewersArgs{PullRequestTarget: pageapi.PullRequestTarget{Repo: "o/r", Number: 8}}); pageapi.CodeOf(err) != pageapi.Unavailable || err.Error() != "offline" {
 		t.Errorf("a failed read: %v", err)
 	}
-	if _, err := pluginsdk.Read(ctx, h, pageapi.PRDetail, pageapi.PullRequestTarget{Repo: "o/r", Number: 9}); pageapi.CodeOf(err) != pageapi.NotFound {
+	if _, err := pluginsdk.Read(ctx, h, pageapi.PRReviewers, pageapi.PRReviewersArgs{PullRequestTarget: pageapi.PullRequestTarget{Repo: "o/r", Number: 9}}); pageapi.CodeOf(err) != pageapi.NotFound {
 		t.Errorf("a read that the test gave nothing for: %v", err)
 	}
 	if _, err := pluginsdk.Read(ctx, h, pageapi.FileURL, pageapi.FileTarget{Path: "/a"}); pageapi.CodeOf(err) != pageapi.Invalid {
@@ -82,67 +82,67 @@ func TestWatchData(t *testing.T) {
 	h, fake := host(t, plugintest.Options{})
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	titles, err := pluginsdk.Watch(ctx, h, pageapi.PRBranch, branch, "items.title")
+	titles, err := pluginsdk.Watch(ctx, h, pageapi.PRList, branch, "items.title")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if u := next(t, titles); pageapi.CodeOf(u.Err) != pageapi.NotFound {
 		t.Fatalf("nothing is there yet: %+v", u)
 	}
-	fake.SetData(plugintest.DataOf(pageapi.PRBranch, branch, pullRequests("First", "abc")))
+	fake.SetData(plugintest.DataOf(pageapi.PRList, branch, pullRequests("First", "abc")))
 	if u := next(t, titles); u.Err != nil || u.Value.Items[0].Title != "First" || u.Value.Items[0].Head.SHA != "" {
 		t.Fatalf("%+v", u)
 	}
 	// Another commit is nothing to a watch of titles, so what comes next is the next title.
-	fake.SetData(plugintest.DataOf(pageapi.PRBranch, branch, pullRequests("First", "def")))
-	fake.SetData(plugintest.DataOf(pageapi.PRBranch, branch, pullRequests("Second", "def")))
+	fake.SetData(plugintest.DataOf(pageapi.PRList, branch, pullRequests("First", "def")))
+	fake.SetData(plugintest.DataOf(pageapi.PRList, branch, pullRequests("Second", "def")))
 	if u := next(t, titles); u.Value.Items[0].Title != "Second" {
 		t.Fatalf("%+v", u)
 	}
 	// A failure leaves the value, unless it says that there is none. A read never has both.
-	fake.SetData(plugintest.DataError(pageapi.PRBranch, branch, pageapi.Unavailable, "offline"))
+	fake.SetData(plugintest.DataError(pageapi.PRList, branch, pageapi.Unavailable, "offline"))
 	if u := next(t, titles); pageapi.CodeOf(u.Err) != pageapi.Unavailable || !u.Kept || u.Value.Items[0].Title != "Second" || u.Value.Items[0].Head.SHA != "" {
 		t.Fatalf("offline: %+v", u)
 	}
-	if v, err := pluginsdk.Read(ctx, h, pageapi.PRBranch, branch); pageapi.CodeOf(err) != pageapi.Unavailable || len(v.Items) > 0 {
+	if v, err := pluginsdk.Read(ctx, h, pageapi.PRList, branch); pageapi.CodeOf(err) != pageapi.Unavailable || len(v.Items) > 0 {
 		t.Fatalf("a read offline: %+v %v", v, err)
 	}
-	fake.SetData(plugintest.DataError(pageapi.PRBranch, branch, pageapi.NotFound, "gone"))
+	fake.SetData(plugintest.DataError(pageapi.PRList, branch, pageapi.NotFound, "gone"))
 	if u := next(t, titles); pageapi.CodeOf(u.Err) != pageapi.NotFound || u.Kept || len(u.Value.Items) > 0 {
 		t.Fatalf("gone: %+v", u)
 	}
-	fake.SetData(plugintest.DataError(pageapi.PRBranch, branch, pageapi.Unavailable, "offline"))
+	fake.SetData(plugintest.DataError(pageapi.PRList, branch, pageapi.Unavailable, "offline"))
 	if u := next(t, titles); pageapi.CodeOf(u.Err) != pageapi.Unavailable || u.Kept || len(u.Value.Items) > 0 {
 		t.Fatalf("offline after it was gone: %+v", u)
 	}
-	if w := fake.DataWatches(); len(w) != 1 || w[0].Resource != "pr.branch" {
+	if w := fake.DataWatches(); len(w) != 1 || w[0].Resource != "pr.list" {
 		t.Fatalf("the plugin watches %+v", w)
 	}
 	cancel()
 	for range titles {
 	}
 	fake.WaitFor(5*time.Second, func(h *plugintest.Host) bool { return len(h.DataWatches()) == 0 })
-	if _, err := pluginsdk.Watch(context.Background(), h, pageapi.PRBranch, branch, "nope"); pageapi.CodeOf(err) != pageapi.Invalid {
+	if _, err := pluginsdk.Watch(context.Background(), h, pageapi.PRList, branch, "nope"); pageapi.CodeOf(err) != pageapi.Invalid {
 		t.Errorf("an unknown path: %v", err)
 	}
 }
 
 // TestWatchSlowReceiver: one who does not receive holds up nobody and still gets the newest.
 func TestWatchSlowReceiver(t *testing.T) {
-	h, fake := host(t, plugintest.Options{Data: []plugintest.Data{plugintest.DataOf(pageapi.PRBranch, branch, pullRequests("0", ""))}})
+	h, fake := host(t, plugintest.Options{Data: []plugintest.Data{plugintest.DataOf(pageapi.PRList, branch, pullRequests("0", ""))}})
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	slow, err := pluginsdk.Watch(ctx, h, pageapi.PRBranch, branch)
+	slow, err := pluginsdk.Watch(ctx, h, pageapi.PRList, branch)
 	if err != nil {
 		t.Fatal(err)
 	}
-	quick, err := pluginsdk.Watch(ctx, h, pageapi.PRBranch, branch)
+	quick, err := pluginsdk.Watch(ctx, h, pageapi.PRList, branch)
 	if err != nil {
 		t.Fatal(err)
 	}
 	next(t, quick)
 	for _, title := range []string{"1", "2", "3"} {
-		fake.SetData(plugintest.DataOf(pageapi.PRBranch, branch, pullRequests(title, "")))
+		fake.SetData(plugintest.DataOf(pageapi.PRList, branch, pullRequests(title, "")))
 		if u := next(t, quick); u.Value.Items[0].Title != title {
 			t.Fatalf("%+v, want %s", u, title)
 		}
@@ -157,13 +157,13 @@ func TestWatchSlowReceiver(t *testing.T) {
 func TestWatchInInit(t *testing.T) {
 	got := make(chan string, 1)
 	fake := plugintest.Start(t, pluginsdk.Plugin{Init: func(ctx context.Context, h *pluginsdk.Host) error {
-		updates, err := pluginsdk.Watch(ctx, h, pageapi.PRBranch, branch)
+		updates, err := pluginsdk.Watch(ctx, h, pageapi.PRList, branch)
 		if err != nil {
 			return err
 		}
 		got <- (<-updates).Value.Items[0].Title
 		return nil
-	}}, plugintest.Options{Data: []plugintest.Data{plugintest.DataOf(pageapi.PRBranch, branch, pullRequests("First", ""))}})
+	}}, plugintest.Options{Data: []plugintest.Data{plugintest.DataOf(pageapi.PRList, branch, pullRequests("First", ""))}})
 	select {
 	case title := <-got:
 		if title != "First" {
@@ -177,8 +177,8 @@ func TestWatchInInit(t *testing.T) {
 
 // TestWatchEndsWithHost: the host going away closes the channel.
 func TestWatchEndsWithHost(t *testing.T) {
-	h, fake := host(t, plugintest.Options{Data: []plugintest.Data{plugintest.DataOf(pageapi.PRBranch, branch, pullRequests("First", ""))}})
-	updates, err := pluginsdk.Watch(context.Background(), h, pageapi.PRBranch, branch)
+	h, fake := host(t, plugintest.Options{Data: []plugintest.Data{plugintest.DataOf(pageapi.PRList, branch, pullRequests("First", ""))}})
+	updates, err := pluginsdk.Watch(context.Background(), h, pageapi.PRList, branch)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -186,7 +186,7 @@ func TestWatchEndsWithHost(t *testing.T) {
 	_ = fake.Shutdown(context.Background())
 	for range updates {
 	}
-	if _, err := pluginsdk.Read(context.Background(), h, pageapi.PRBranch, branch); pageapi.CodeOf(err) != pageapi.Unavailable {
+	if _, err := pluginsdk.Read(context.Background(), h, pageapi.PRList, branch); pageapi.CodeOf(err) != pageapi.Unavailable {
 		t.Errorf("a read without a host: %v", err)
 	}
 }

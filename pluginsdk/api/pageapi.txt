@@ -268,10 +268,6 @@ BackgroundShell.Description string `json:"description,omitempty"`
 BackgroundShell.Ports []int32 `json:"ports"`
 BackgroundShell.StartedAt time.Time `json:"startedAt,omitzero"`
 BackgroundShell.TaskID string `json:"taskId"`
-type BranchPullRequests struct
-BranchPullRequests.Error string `json:"error,omitempty"`
-BranchPullRequests.FetchedAt time.Time `json:"fetchedAt,omitzero"`
-BranchPullRequests.Items []PullRequest `json:"items"`
 type BuiltinCommands struct
 BuiltinCommands.Items []SlashCommand `json:"items"`
 BuiltinCommands.Version string `json:"claudeCodeVersion,omitempty"`
@@ -447,22 +443,6 @@ DaemonVersion.SourceRef string `json:"sourceRef,omitempty"`
 DaemonVersion.SourceURL string `json:"sourceUrl"`
 DaemonVersion.Version string `json:"version"`
 DaemonVersion.WelcomePage string `json:"welcomePage"`
-type Dashboard struct
-Dashboard.Account *Account `json:"account,omitempty"`
-Dashboard.Authenticated bool `json:"authenticated"`
-Dashboard.Authored PullRequests `json:"authored"`
-Dashboard.Disabled bool `json:"disabled"`
-Dashboard.Error string `json:"error,omitempty"`
-Dashboard.FetchedAt time.Time `json:"fetchedAt,omitzero"`
-Dashboard.ProjectMerged *ProjectPullRequests `json:"projectMerged,omitempty"`
-Dashboard.ProjectOpen *ProjectPullRequests `json:"projectOpen,omitempty"`
-Dashboard.ProjectsError string `json:"projectsError,omitempty"`
-Dashboard.ProjectsFetchedAt time.Time `json:"projectsFetchedAt,omitzero"`
-Dashboard.RecentlyMerged PullRequests `json:"recentlyMerged"`
-Dashboard.ReviewRequested PullRequests `json:"reviewRequested"`
-Dashboard.Reviewed PullRequests `json:"reviewed"`
-Dashboard.Stats *ActivityStats `json:"stats,omitempty"`
-Dashboard.TrackedRepos []string `json:"trackedRepos"`
 type DefaultBranchStatus struct
 DefaultBranchStatus.Branch string `json:"branch"`
 DefaultBranchStatus.Checks *CheckRollup `json:"checks,omitempty"`
@@ -1343,26 +1323,20 @@ type OnThread struct
 OnThread.ID Thread `json:"id"`
 type PRAutoMergeArgs struct
 PRAutoMergeArgs embeds PullRequestTarget
-PRAutoMergeArgs.HeadSHA string `json:"headSha,omitempty"`
+PRAutoMergeArgs.HeadSHA string `json:"head,omitempty"`
 PRAutoMergeArgs.Method MergeMethod `json:"method,omitempty"`
 PRAutoMergeArgs.On *bool `json:"on,omitempty"`
-type PRBranchArgs struct
-PRBranchArgs.Branch string `json:"branch"`
-PRBranchArgs.Repo string `json:"repo"`
 type PRCheckboxArgs struct
 PRCheckboxArgs embeds PullRequestTarget
 PRCheckboxArgs.Checked bool `json:"checked"`
 PRCheckboxArgs.Index int32 `json:"index" min:"0"`
 PRCheckboxArgs.Text string `json:"text,omitempty"`
-type PRChecksArgs struct
-PRChecksArgs.Number *int32 `json:"number,omitempty" min:"1"`
-PRChecksArgs.Repo string `json:"repo,omitempty"`
-PRChecksArgs.Thread Thread `json:"thread,omitempty"`
+type PRCloseArgs struct
+PRCloseArgs embeds PullRequestTarget
+PRCloseArgs.Closed *bool `json:"closed,omitempty"`
 type PRCommentArgs struct
 PRCommentArgs embeds PullRequestTarget
 PRCommentArgs.Body string `json:"body" max:"65536"`
-type PRDashboardArgs struct
-PRDashboardArgs.Projects bool `json:"projects,omitempty"`
 type PRDiffArgs struct
 PRDiffArgs embeds PullRequestRevision
 PRDiffArgs.BaseSHA string `json:"baseSha,omitempty"`
@@ -1371,33 +1345,57 @@ PRDiffArgs.Offset int `json:"offset,omitempty" min:"0"`
 type PRDiffShowArgs struct
 PRDiffShowArgs embeds PullRequestTarget
 PRDiffShowArgs.Path string `json:"path,omitempty"`
+type PRDraftArgs struct
+PRDraftArgs embeds PullRequestTarget
+PRDraftArgs.Draft *bool `json:"draft,omitempty"`
 type PRFileArgs struct
 PRFileArgs embeds PullRequestRevision
 PRFileArgs.Path string `json:"path"`
+type PRGetArgs struct
+PRGetArgs.Fresh bool `json:"fresh,omitempty"`
+PRGetArgs.Number *int32 `json:"number,omitempty" min:"1"`
+PRGetArgs.Repo string `json:"repo,omitempty"`
+PRGetArgs.Thread Thread `json:"thread,omitempty"`
 type PRImageArgs struct
 PRImageArgs embeds PullRequestTarget
 PRImageArgs.URL string `json:"url"`
+type PRListArgs struct
+PRListArgs.Branch string `json:"branch,omitempty"`
+PRListArgs.Fresh bool `json:"fresh,omitempty"`
+PRListArgs.Limit *int32 `json:"limit,omitempty" min:"1"`
+PRListArgs.Query string `json:"query,omitempty" max:"256"`
+PRListArgs.Relation PRRelation `json:"relation,omitempty"`
+PRListArgs.Repo string `json:"repo,omitempty"`
+PRListArgs.State PullRequestState `json:"state,omitempty"`
 type PRMergeArgs struct
 PRMergeArgs embeds PullRequestTarget
 PRMergeArgs.DeleteBranch bool `json:"deleteBranch,omitempty"`
-PRMergeArgs.HeadSHA string `json:"headSha"`
+PRMergeArgs.HeadSHA string `json:"head"`
 PRMergeArgs.Method MergeMethod `json:"method"`
+type PRRelation string
+PRRelation has "authored"
+PRRelation has "review-requested"
+PRRelation has "reviewed"
+PRRelation has "merged"
+PRRelation has "project"
+func (PRRelation) Values() []string
+type PRRequestReviewArgs struct
+PRRequestReviewArgs embeds PullRequestTarget
+PRRequestReviewArgs.Kind ReviewerKind `json:"kind,omitempty"`
+PRRequestReviewArgs.Login string `json:"login"`
+PRRequestReviewArgs.Requested *bool `json:"requested,omitempty"`
 type PRReviewArgs struct
 PRReviewArgs embeds PullRequestTarget
 PRReviewArgs.Body string `json:"body,omitempty" max:"65536"`
-PRReviewArgs.HeadSHA string `json:"headSha"`
+PRReviewArgs.HeadSHA string `json:"head"`
 PRReviewArgs.Verdict ReviewVerdict `json:"verdict"`
-type PRReviewRequestArgs struct
-PRReviewRequestArgs embeds PullRequestTarget
-PRReviewRequestArgs.Kind ReviewerKind `json:"kind,omitempty"`
-PRReviewRequestArgs.Login string `json:"login"`
-PRReviewRequestArgs.Requested *bool `json:"requested,omitempty"`
 type PRReviewersArgs struct
 PRReviewersArgs embeds PullRequestTarget
 PRReviewersArgs.Query string `json:"query,omitempty"`
-type PRThreadTaskArgs struct
-PRThreadTaskArgs embeds PullRequestTarget
-PRThreadTaskArgs.Kind PullRequestTaskKind `json:"kind"`
+type PRTaskArgs struct
+PRTaskArgs embeds PullRequestTarget
+PRTaskArgs.Kind PullRequestTaskKind `json:"kind"`
+PRTaskArgs.Pick *bool `json:"pick,omitempty"`
 type PassedUpRequest struct
 PassedUpRequest.Assuming string `json:"assuming,omitempty"`
 PassedUpRequest.ByApp bool `json:"byApp,omitempty"`
@@ -1717,11 +1715,6 @@ type ProjectInspectArgs struct
 ProjectInspectArgs.Path string `json:"path"`
 type ProjectListResult struct
 ProjectListResult.Items []ProjectSummary `json:"items"`
-type ProjectPullRequests struct
-ProjectPullRequests.Items []PullRequest `json:"items"`
-ProjectPullRequests.More bool `json:"more"`
-ProjectPullRequests.SearchURL string `json:"searchUrl,omitempty"`
-ProjectPullRequests.Total int32 `json:"total"`
 type ProjectRefs struct
 ProjectRefs.DefaultBranch string `json:"defaultBranch,omitempty"`
 ProjectRefs.DefaultRef string `json:"defaultRef,omitempty"`
@@ -1802,14 +1795,6 @@ PullRequestAtCommit.SHA string `json:"sha"`
 type PullRequestBase struct
 PullRequestBase.Branch string `json:"branch,omitempty"`
 PullRequestBase.SHA string `json:"sha,omitempty"`
-type PullRequestChecks struct
-PullRequestChecks.Checks Checks `json:"checks"`
-PullRequestChecks.Error string `json:"error,omitempty"`
-PullRequestChecks.FetchedAt time.Time `json:"fetchedAt,omitzero"`
-PullRequestChecks.HeadSHA string `json:"headSha,omitempty"`
-PullRequestChecks.Number int32 `json:"number"`
-PullRequestChecks.Repo string `json:"repo"`
-PullRequestChecks.URL string `json:"url,omitempty"`
 type PullRequestComment struct
 PullRequestComment.Author *Person `json:"author,omitempty"`
 PullRequestComment.Body string `json:"body"`
@@ -1867,6 +1852,18 @@ PullRequestLabel.Name string `json:"name"`
 type PullRequestLabels struct
 PullRequestLabels.Items []PullRequestLabel `json:"items"`
 PullRequestLabels.More bool `json:"more"`
+type PullRequestList struct
+PullRequestList.Account *Account `json:"account,omitempty"`
+PullRequestList.Authenticated bool `json:"authenticated"`
+PullRequestList.Disabled bool `json:"disabled"`
+PullRequestList.Error string `json:"error,omitempty"`
+PullRequestList.FetchedAt time.Time `json:"fetchedAt,omitzero"`
+PullRequestList.Items []PullRequest `json:"items"`
+PullRequestList.More bool `json:"more"`
+PullRequestList.SearchURL string `json:"searchUrl,omitempty"`
+PullRequestList.Stats *ActivityStats `json:"stats,omitempty"`
+PullRequestList.Total int32 `json:"total"`
+PullRequestList.TrackedRepos []string `json:"trackedRepos"`
 type PullRequestReviewThread struct
 PullRequestReviewThread.Comments PullRequestComments `json:"comments"`
 PullRequestReviewThread.ID string `json:"id"`
@@ -1903,12 +1900,15 @@ type PullRequestTarget struct
 PullRequestTarget.Number int32 `json:"number" min:"1"`
 PullRequestTarget.Repo string `json:"repo"`
 type PullRequestTaskKind string
-PullRequestTaskKind has "checks"
+PullRequestTaskKind has "ask"
+PullRequestTaskKind has "explain"
 PullRequestTaskKind has "review"
+PullRequestTaskKind has "findings"
+PullRequestTaskKind has "checks"
+PullRequestTaskKind has "changes"
 PullRequestTaskKind has "conversations"
 PullRequestTaskKind has "conflicts"
 PullRequestTaskKind has "behind"
-PullRequestTaskKind has "review-request"
 func (PullRequestTaskKind) Values() []string
 type PullRequests struct
 PullRequests.Items []PullRequest `json:"items"`
@@ -2595,6 +2595,9 @@ ThreadNameMatches.Total int32 `json:"total"`
 type ThreadOpenArgs struct
 ThreadOpenArgs.Focus *bool `json:"focus,omitempty"`
 ThreadOpenArgs.ID string `json:"id"`
+type ThreadPRLinkArgs struct
+ThreadPRLinkArgs embeds PullRequestTarget
+ThreadPRLinkArgs.Pick *bool `json:"pick,omitempty"`
 type ThreadPendingArgs struct
 ThreadPendingArgs.ID string `json:"id,omitempty"`
 type ThreadPinArgs struct
@@ -3036,11 +3039,6 @@ UserRequest.Summary string `json:"summary"`
 UserRequest.TerminalID string `json:"terminalId,omitempty"`
 UserRequest.ThreadID string `json:"threadId"`
 UserRequest.Title string `json:"title"`
-type Viewer struct
-Viewer.Account *Account `json:"account,omitempty"`
-Viewer.Authenticated bool `json:"authenticated"`
-Viewer.Error string `json:"error,omitempty"`
-Viewer.FetchedAt time.Time `json:"fetchedAt,omitzero"`
 type ViewerScope struct
 ViewerScope.CanClose bool `json:"canClose"`
 ViewerScope.CanReopen bool `json:"canReopen"`
@@ -3198,34 +3196,23 @@ var MemoryGet = watch[None, AppMemory]("memory.get", AnyPage)
 var NotificationGet = watch[NotificationArgs, Notification]("notification.get", AnyPage)
 var NotificationList = watch[NotificationListArgs, Notifications]("notification.list", AnyPage)
 var PRAutoMerge = action[PRAutoMergeArgs, None]("pr.auto-merge", AnyPage)
-var PRBranch = watch[PRBranchArgs, BranchPullRequests]("pr.branch", AnyPage)
 var PRCheckbox = action[PRCheckboxArgs, None]("pr.checkbox", AnyPage)
-var PRChecks = watch[PRChecksArgs, PullRequestChecks]("pr.checks", AnyPage)
-var PRClose = action[PullRequestTarget, None]("pr.close", AnyPage)
+var PRClose = action[PRCloseArgs, None]("pr.close", AnyPage)
 var PRComment = action[PRCommentArgs, None]("pr.comment", AnyPage)
-var PRDashboard = watch[PRDashboardArgs, Dashboard]("pr.dashboard", AnyPage)
-var PRDetail = watch[PullRequestTarget, PullRequestDetail]("pr.detail", AnyPage)
 var PRDiff = readFixed[PRDiffArgs, DiffPart]("pr.diff", AnyPage)
 var PRDiffShow = navigation[PRDiffShowArgs, NavigationResult]("pr.diff.show", AnyPage)
-var PRDraft = action[PullRequestTarget, None]("pr.draft", AnyPage)
+var PRDraft = action[PRDraftArgs, None]("pr.draft", AnyPage)
 var PRFile = readFixed[PRFileArgs, PullRequestFile]("pr.file", AnyPage)
-var PRGet = watch[PullRequestTarget, PullRequest]("pr.get", AnyPage)
+var PRGet = watch[PRGetArgs, PullRequestDetail]("pr.get", AnyPage)
 var PRImage = read[PRImageArgs, PullRequestImage]("pr.image", AnyPage)
+var PRList = watch[PRListArgs, PullRequestList]("pr.list", AnyPage)
 var PRMerge = action[PRMergeArgs, *MergeOutcome]("pr.merge", AnyPage)
-var PRReady = action[PullRequestTarget, None]("pr.ready", AnyPage)
-var PRRefresh = action[PullRequestTarget, None]("pr.refresh", AnyPage)
-var PRReopen = action[PullRequestTarget, None]("pr.reopen", AnyPage)
+var PROpen = navigation[PullRequestTarget, NavigationResult]("pr.open", AnyPage)
+var PRRequestReview = action[PRRequestReviewArgs, None]("pr.request-review", AnyPage)
 var PRRevert = action[PullRequestTarget, *RevertOutcome]("pr.revert", AnyPage)
 var PRReview = action[PRReviewArgs, *ReviewOutcome]("pr.review", AnyPage)
-var PRReviewRequest = action[PRReviewRequestArgs, None]("pr.review.request", AnyPage)
 var PRReviewers = watch[PRReviewersArgs, ReviewerCandidates]("pr.reviewers", AnyPage)
-var PRShow = navigation[PullRequestTarget, NavigationResult]("pr.show", AnyPage)
-var PRThreadAsk = navigation[PullRequestTarget, None]("pr.thread.ask", AnyPage)
-var PRThreadExplain = navigation[PullRequestTarget, None]("pr.thread.explain", AnyPage)
-var PRThreadFix = navigation[PullRequestTarget, None]("pr.thread.fix", AnyPage)
-var PRThreadLink = navigation[PullRequestTarget, None]("pr.thread.link", AnyPage)
-var PRThreadTask = navigation[PRThreadTaskArgs, None]("pr.thread.task", AnyPage)
-var PRViewer = watch[None, Viewer]("pr.viewer", AnyPage)
+var PRTask = navigation[PRTaskArgs, None]("pr.task", AnyPage)
 var PluginBrowse = watch[None, PluginCatalog]("plugin.browse", AnyPage)
 var PluginEnvironments = watch[PluginEnvironmentArgs, PluginEnvironmentList]("plugin.environment", AnyPage)
 var PluginGet = watch[PluginArgs, PluginDetails]("plugin.get", AnyPage)
@@ -3271,6 +3258,7 @@ var ThreadItem = read[ThreadItemArgs, TranscriptItem]("thread.item", AnyPage)
 var ThreadList = watch[ThreadFilter, ThreadListResult]("thread.list", AnyPage)
 var ThreadMCP = watch[ThreadIDArgs, ThreadMCPStatus]("thread.mcp", AnyPage)
 var ThreadOpen = navigation[ThreadOpenArgs, NavigationResult]("thread.open", AnyPage)
+var ThreadPRLink = navigation[ThreadPRLinkArgs, None]("thread.pr.link", AnyPage)
 var ThreadPending = watch[ThreadPendingArgs, PendingRequests]("thread.pending", AnyPage)
 var ThreadPin = action[ThreadPinArgs, None]("thread.pin", LinkedThread)
 var ThreadPlacement = read[ThreadPlacementArgs, PlacementReport]("thread.placement", AnyPage)

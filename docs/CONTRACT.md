@@ -154,12 +154,12 @@ after it needs the next major version.
 * **One read has one name.** What a page reads as `theme.get` the CLI reads as `theme get`, and no two
   reads give the same record (`read-twin`): the threads of a plugin are `thread.list` with its name,
   not a verb of their own. A read of one thing is `<thing>.get` and one of many `<thing>.list`;
-  `show` takes somebody somewhere (`pr.show`, `diff.show`), so nothing that only reads is called that
+  `show` takes somebody somewhere (`diff.show`, `pr.diff.show`), so nothing that only reads is called that
   (`read-show`). A name that is a part of another's family is under it (`thread.snooze.events`, beside
   `thread.snooze`). Two reads of the same subject with different records are two things and keep two
   names: `thread.transcript` is what a page draws, `thread.read` a log that an agent reads.
 * **Same name, same thing.** A command and a page operation that share a name take the same arguments
-  (`headSha` is `--head-sha`), with the same defaults, and give the same JSON. A flag that makes sense
+  (`deleteBranch` is `--delete-branch`), with the same defaults, and give the same JSON. A flag that makes sense
   at a command line alone (`--follow`) says so with `CLIOnly`. What only the app sets is no part of
   the contract and is marked `Internal` (`internal/command`): a flag whose doc says that the app sets it is refused
   (`command-internal`). Every command declares what `--json`

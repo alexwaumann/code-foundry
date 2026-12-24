@@ -13,7 +13,7 @@ interface PullRequestRevision extends PullRequestTarget {
   headSha: string;
 }
 
-/** A pull request's patch. Give both commits of the `commit` of "pr.detail": the same head has another patch when its base moves. */
+/** A pull request's patch. Give both commits of the `commit` of "pr.get": the same head has another patch when its base moves. */
 export interface PullRequestDiffTarget extends PullRequestRevision {
   baseSha?: string;
 }
@@ -136,7 +136,7 @@ function openDiff(key: string) {
   };
 }
 
-/** A pull request's diff, in files for `Diff`. Another `headSha` or `baseSha` reads it again, so give both as "pr.detail" has them now. Without `baseSha` a base that moves goes unseen. Null reads nothing. */
+/** A pull request's diff, in files for `Diff`. Another `headSha` or `baseSha` reads it again, so give both as "pr.get" has them now. Without `baseSha` a base that moves goes unseen. Null reads nothing. */
 export function usePullRequestDiff(target: PullRequestDiffTarget | null): PullRequestDiffState {
   const instance = useInstance();
   const key = JSON.stringify({ target: target && { repo: target.repo, number: target.number }, instance });

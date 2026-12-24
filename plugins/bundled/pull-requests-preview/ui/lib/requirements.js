@@ -27,8 +27,8 @@ export function Requirements({ target, detail, login, actions, writable, links }
     const grants = useView()?.commands;
     const rows = readiness(detail, login).rows;
     const approvals = detail.commit.checks.items.filter(c => checkTone(c) === "approval");
-    const fix = rows.some(r => r.task === "checks") && grants?.includes("pr.thread.task") && writable && !actions.busy;
-    return _jsxs("div", { className: "requirements", children: [_jsx(Runs, { detail: detail, links: links, fix: fix ? () => void actions.run("checks", () => view.invoke("pr.thread.task", { ...target, kind: "checks" })) : undefined }), rows.filter(row => row.check !== "rollup").map(row => {
+    const fix = rows.some(r => r.task === "checks") && grants?.includes("pr.task") && writable && !actions.busy;
+    return _jsxs("div", { className: "requirements", children: [_jsx(Runs, { detail: detail, links: links, fix: fix ? () => void actions.run("checks", () => view.invoke("pr.task", { ...target, kind: "checks" })) : undefined }), rows.filter(row => row.check !== "rollup").map(row => {
                 const approval = row.check === "approval";
                 const request = row.requested;
                 const Mark = request ? Eye : approval ? ShieldAlert : row.tone === "success" ? CircleCheck :
@@ -38,6 +38,6 @@ export function Requirements({ target, detail, login, actions, writable, links }
                     request ? "Your review is requested" : row.text;
                 const note = approval ? "A maintainer has to approve the run before it starts." : request ?
                     (detail.pullRequest.author?.login || "The author") + " asked for your review" : row.detail;
-                return _jsxs("section", { className: "requirement", children: [_jsx(Mark, { className: row.tone }), _jsxs("div", { className: "condition", children: [_jsx("strong", { children: text }), note && _jsx("p", { className: "muted", children: note })] }), row.link && grants?.includes("url.open") && _jsxs("button", { className: "control", disabled: !!actions.busy, onClick: () => links.external(row.link), children: ["Approve on GitHub ", _jsx(ExternalLink, {})] }), kind && grants?.includes("pr.thread.task") && _jsxs("button", { className: "control", disabled: !!actions.busy || !writable, onClick: () => void actions.run(kind, () => view.invoke("pr.thread.task", { ...target, kind })), children: [taskLabels[kind], " in new thread"] })] }, row.text);
+                return _jsxs("section", { className: "requirement", children: [_jsx(Mark, { className: row.tone }), _jsxs("div", { className: "condition", children: [_jsx("strong", { children: text }), note && _jsx("p", { className: "muted", children: note })] }), row.link && grants?.includes("url.open") && _jsxs("button", { className: "control", disabled: !!actions.busy, onClick: () => links.external(row.link), children: ["Approve on GitHub ", _jsx(ExternalLink, {})] }), kind && grants?.includes("pr.task") && _jsxs("button", { className: "control", disabled: !!actions.busy || !writable, onClick: () => void actions.run(kind, () => view.invoke("pr.task", { ...target, kind })), children: [taskLabels[kind], " in new thread"] })] }, row.text);
             })] });
 }

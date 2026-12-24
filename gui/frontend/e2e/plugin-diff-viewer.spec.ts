@@ -47,7 +47,7 @@ const PAGE = `<p id="of"></p><p id="now"></p><button id="sides">Staged</button><
   async function patch({ repo, number }) {
     if (last) return;
     last = "read";
-    const pr = await read("pr.detail", { repo, number });
+    const pr = await read("pr.get", { repo, number });
     const diff = pr && await read("pr.diff", { repo, number, headSha: pr.commit.sha });
     if (diff) $("files").textContent = diff.text.match(/^diff --git .*$/gm).join(", ");
   }

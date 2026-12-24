@@ -22,7 +22,7 @@ const (
 func TestPullRequestMerge(t *testing.T) {
 	const shown = "e2e0142e2e0142e2e0142e2e0142e2e0142e2e01"
 	args := func(kv ...string) map[string]string {
-		m := map[string]string{"repo": "o/r", "number": "142", "head-sha": shown}
+		m := map[string]string{"repo": "o/r", "number": "142", "head": shown}
 		for i := 0; i+1 < len(kv); i += 2 {
 			m[kv[i]] = kv[i+1]
 		}
@@ -55,7 +55,7 @@ func TestPullRequestMerge(t *testing.T) {
 			wantReq: command.MergePullRequestParams{RepoSlug: "o/r", Number: 142, Method: methodSquash, ExpectedHeadSHA: shown}, wantMsg: "Merged #142 (abcdef0)"},
 		{name: "method is required", args: args(), confirmed: true, wantErr: command.ErrInvalidArgs},
 		{name: "unknown method", args: args("method", "octopus"), confirmed: true, wantErr: command.ErrInvalidArgs},
-		{name: "bad number", args: map[string]string{"repo": "o/r", "number": "0", "method": "squash", "head-sha": shown}, confirmed: true,
+		{name: "bad number", args: map[string]string{"repo": "o/r", "number": "0", "method": "squash", "head": shown}, confirmed: true,
 			wantErr: command.ErrInvalidArgs},
 		{name: "head moved passes through", args: args("method", "squash"), confirmed: true,
 			backend: func(g *commandtest.Gh) {
@@ -114,29 +114,29 @@ func TestPullRequestMergeConfirmMessage(t *testing.T) {
 		args   map[string]string
 		want   string
 	}{
-		{name: "squash, head shown", detail: pr("main", "feat/sidebar", false), args: map[string]string{"method": "squash", "head-sha": shown},
+		{name: "squash, head shown", detail: pr("main", "feat/sidebar", false), args: map[string]string{"method": "squash", "head": shown},
 			want: "Merge #142 “Sidebar polish” into main in o/r with squash?"},
 		{name: "merge commit, deleting the branch", detail: pr("main", "feat/sidebar", false),
-			args: map[string]string{"method": "merge", "delete-branch": "true", "head-sha": shown},
+			args: map[string]string{"method": "merge", "delete-branch": "true", "head": shown},
 			want: "Merge #142 “Sidebar polish” into main in o/r with a merge commit? Branch origin/feat/sidebar is deleted afterwards."},
 		{name: "a fork's branch is not mentioned", detail: pr("develop", "patch-1", true),
-			args: map[string]string{"method": "rebase", "delete-branch": "true", "head-sha": shown},
+			args: map[string]string{"method": "rebase", "delete-branch": "true", "head": shown},
 			want: "Merge #142 “Sidebar polish” into develop in o/r with rebase?"},
 		{name: "the default branch is not mentioned", detail: pr("release", "main", false),
-			args: map[string]string{"method": "squash", "delete-branch": "true", "head-sha": shown},
+			args: map[string]string{"method": "squash", "delete-branch": "true", "head": shown},
 			want: "Merge #142 “Sidebar polish” into release in o/r with squash?"},
 		{name: "the base branch is not mentioned", detail: pr("release", "release", false),
-			args: map[string]string{"method": "squash", "delete-branch": "true", "head-sha": shown},
+			args: map[string]string{"method": "squash", "delete-branch": "true", "head": shown},
 			want: "Merge #142 “Sidebar polish” into release in o/r with squash?"},
 		{name: "no title: none quoted", detail: func() *v1.PullRequestDetail { d := pr("main", "x", false); d.PullRequest.Title = ""; return d }(),
-			args: map[string]string{"method": "squash", "head-sha": shown}, want: "Merge #142 into main in o/r with squash?"},
+			args: map[string]string{"method": "squash", "head": shown}, want: "Merge #142 into main in o/r with squash?"},
 		{name: "a long title is cut", detail: func() *v1.PullRequestDetail {
 			d := pr("main", "x", false)
 			d.PullRequest.Title = strings.Repeat("a", 79) + "bc"
 			return d
-		}(), args: map[string]string{"method": "squash", "head-sha": shown}, want: "Merge #142 “" + strings.Repeat("a", 79) + "…” into main in o/r with squash?"},
+		}(), args: map[string]string{"method": "squash", "head": shown}, want: "Merge #142 “" + strings.Repeat("a", 79) + "…” into main in o/r with squash?"},
 		{name: "detail unreadable: the static message", err: connect.NewError(connect.CodeUnavailable, errors.New("offline")),
-			args: map[string]string{"method": "squash", "head-sha": shown}, want: "Merge #142 in o/r with squash?"},
+			args: map[string]string{"method": "squash", "head": shown}, want: "Merge #142 in o/r with squash?"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -172,7 +172,7 @@ func TestPullRequestMergeJSONAndAvailability(t *testing.T) {
 		t.Fatalf("pr.merge: registered %t, confirm %q", ok, c.Confirm)
 	}
 	res, err := reg.Invoke(context.Background(), command.Context{}, "pr.merge",
-		map[string]string{"repo": "o/r", "number": "142", "method": "squash", "delete-branch": "true", "head-sha": "e2e0142e2e0142e2e0142e2e0142e2e0142e2e01"}, command.Confirmed(true))
+		map[string]string{"repo": "o/r", "number": "142", "method": "squash", "delete-branch": "true", "head": "e2e0142e2e0142e2e0142e2e0142e2e0142e2e01"}, command.Confirmed(true))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -84,22 +84,22 @@ it("keeps credential values and plugin identity out of the SDK calls", async () 
 
 it("sends an artifact's early reads at once and holds a plugin's until it is connected", async () => {
   const { sdk, post, receive } = load(true);
-  const read = sdk.read("pr.viewer");
-  expect(post).toHaveBeenCalledWith({ type: "cf:view:read", id: 1, command: "pr.viewer", args: {}, version: 1 });
+  const read = sdk.read("pr.list");
+  expect(post).toHaveBeenCalledWith({ type: "cf:view:read", id: 1, command: "pr.list", args: {}, version: 1 });
   const result = { ok: true, data: { authenticated: false } };
   receive("response", { id: 1, result });
   await expect(read).resolves.toEqual(result);
   const plugin = load(false);
-  const early = plugin.sdk.read("pr.viewer");
+  const early = plugin.sdk.read("pr.list");
   expect(plugin.post).not.toHaveBeenCalled();
-  plugin.receive("snapshot", { instance: "demo", version: 4, theme: {}, reads: ["pr.viewer"], scheme: "light" });
-  expect(plugin.post).toHaveBeenCalledExactlyOnceWith({ type: "cf:view:read", id: 1, command: "pr.viewer", args: {}, version: 4 });
+  plugin.receive("snapshot", { instance: "demo", version: 4, theme: {}, reads: ["pr.list"], scheme: "light" });
+  expect(plugin.post).toHaveBeenCalledExactlyOnceWith({ type: "cf:view:read", id: 1, command: "pr.list", args: {}, version: 4 });
   plugin.receive("response", { id: 1, result });
   await expect(early).resolves.toEqual(result);
-  await expect(sdk.read("pr.branch", { repo: "a/b", branch: "b".repeat(8192) })).resolves.toMatchObject({ ok: false, code: "invalid" });
+  await expect(sdk.read("pr.list", { repo: "a/b", branch: "b".repeat(8192) })).resolves.toMatchObject({ ok: false, code: "invalid" });
   // The shell hears that it was refused, for a check of the page.
   expect(post).toHaveBeenCalledTimes(2);
-  expect(post).toHaveBeenLastCalledWith(expect.objectContaining({ type: "cf:view:refused", call: 'cf.read("pr.branch")', code: "invalid" }));
+  expect(post).toHaveBeenLastCalledWith(expect.objectContaining({ type: "cf:view:refused", call: 'cf.read("pr.list")', code: "invalid" }));
 });
 
 it("forwards an artifact's explicit thread id without adding a caller", async () => {
@@ -131,16 +131,16 @@ it("opens dialogs only for plugins, and an action can follow one", async () => {
   expect(load(true).sdk.dialogs).toBeUndefined();
   const { sdk, post, receive } = load(false);
   if (!sdk.dialogs) throw new Error("Missing dialog client");
-  receive("snapshot", { instance: "demo", version: 1, theme: {}, commands: ["pr.refresh"], scheme: "light" });
+  receive("snapshot", { instance: "demo", version: 1, theme: {}, commands: ["pr.revert"], scheme: "light" });
   const spec = { kind: "confirm", title: "Sync", confirm: "Continue" } as const;
   const answer = sdk.dialogs.open(spec);
   expect(post).toHaveBeenCalledWith({ type: "cf:view:dialog", id: 1, version: 1, command: "dialogs.open", args: { spec, initial: {} } });
   const action = answer.then(result => {
     if (!result.ok) throw new Error("Expected confirmation");
-    void sdk.invoke("pr.refresh", { repo: "owner/repo", number: 1 });
+    void sdk.invoke("pr.revert", { repo: "owner/repo", number: 1 });
   });
   receive("response", { id: 1, result: { ok: true, data: {} } });
   await action;
-  expect(post.mock.lastCall?.[0]).toMatchObject({ type: "cf:view:invoke", id: 2, command: "pr.refresh" });
+  expect(post.mock.lastCall?.[0]).toMatchObject({ type: "cf:view:invoke", id: 2, command: "pr.revert" });
   receive("response", { id: 2, result: { ok: true } });
 });

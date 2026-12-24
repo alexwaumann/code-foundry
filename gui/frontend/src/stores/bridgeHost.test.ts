@@ -1041,8 +1041,8 @@ describe("bridge host: a page written for an earlier bridge", () => {
   });
 
   it.each<[string, object]>([
-    ["reads", { type: "cf:read", id: "a", name: "pr.viewer", args: {} }],
-    ["watches", { type: "cf:watch", id: "a", name: "pr.viewer", args: {} }],
+    ["reads", { type: "cf:read", id: "a", name: "pr.list", args: {} }],
+    ["watches", { type: "cf:watch", id: "a", name: "pr.list", args: {} }],
     ["runs a command", { type: "cf:run", id: "a", verb: "layout.get", args: {} }],
     ["fetches", { type: "cf:fetch", id: "a", url: "https://a.example/" }],
     ["looks for what is gone", { type: "cf:gone", member: "cf.on" }],
@@ -1100,7 +1100,7 @@ describe("bridge host: a page written for an earlier bridge", () => {
     const heard = vi.fn();
     const h = createBridgeHost({ page: REFUSED, pageName: "page.html", resources: framedResources, userPresent: () => true, post: () => {}, onOutdated: heard });
     h.receive(oldHello);
-    h.receive({ cf: 1, type: "cf:read", id: "a", name: "pr.viewer", args: {} });
+    h.receive({ cf: 1, type: "cf:read", id: "a", name: "pr.list", args: {} });
     expect(heard).not.toHaveBeenCalled();
   });
 });

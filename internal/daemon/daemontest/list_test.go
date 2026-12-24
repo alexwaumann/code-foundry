@@ -29,7 +29,7 @@ var nothing = map[reason]string{
 		file.find file.find.text file.search file.search.next file.search.previous
 		page.find page.find.next page.find.previous
 		pane.close pane.collapse pane.focus pane.fullscreen pane.move pane.resize
-		plugin.open pr.goto search.open
+		plugin.open pr.dashboard.open pr.goto search.open
 		space.focus space.move space.new space.rename tab.close tab.focus tab.move tab.reopen
 		terminal.cycle terminal.find terminal.find.next terminal.find.previous terminal.open
 		theme.edit theme.pick
@@ -38,7 +38,7 @@ var nothing = map[reason]string{
 		thread.space.move
 		ui.focus.project ui.notify ui.palette.open
 		view.back view.forward view.open.diff view.open.gallery view.open.mcp
-		view.open.pr view.projects view.pullrequests view.settings view.thread-diff view.thread-info view.usage`,
+		view.projects view.settings view.thread-diff view.thread-info view.usage`,
 	outside: `
 		editor.open file.reveal notifications.test plugin.new pr.open settings.reveal url.open
 		workspace.open.editor workspace.reveal worktree.open.editor worktree.reveal`,

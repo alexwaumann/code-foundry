@@ -42,13 +42,16 @@ const refused: Readonly<Record<string, (args: Args) => string | false>> = {
   "file.open": (a) => !!a.endLine && Number(a.endLine) < Number(a.line ?? Infinity) && "endLine is the last line of a range, and line is its first",
   "diff.show": (a) => diffRefused(a as never),
   "url.open": (a) => !isWeb(String(a.url)) && NOT_WEB,
-  "pr.merge": (a) => !isSha(a.headSha) && "pr.merge needs the full headSha shown in the review",
+  "pr.merge": (a) => !isSha(a.head) && "pr.merge needs the full head shown in the review",
   "pr.auto-merge": (a) => a.on === false
-    ? (!!a.method || !!a.headSha) && "omit method and headSha when turning off auto-merge"
-    : (!a.method || !isSha(a.headSha)) && "pr.auto-merge needs a method and the full headSha shown in the review",
+    ? (!!a.method || !!a.head) && "omit method and head when turning off auto-merge"
+    : (!a.method || !isSha(a.head)) && "pr.auto-merge needs a method and the full head shown in the review",
   "pr.comment": (a) => !String(a.body).trim() && "a body is required",
-  "pr.review": (a) => !isSha(a.headSha) ? "pr.review needs the full headSha shown in the review" : a.verdict !== "approve" && !String(a.body ?? "").trim() && "a body is required",
+  "pr.review": (a) => !isSha(a.head) ? "pr.review needs the full head shown in the review" : a.verdict !== "approve" && !String(a.body ?? "").trim() && "a body is required",
   "pr.diff.show": (a) => !!a.path && !isRepoPath(String(a.path)) && "expected a repository-relative file path",
+  // picked: a page cannot choose the thread itself.
+  "pr.task": (a) => a.pick === false && "from a page the user picks the thread: leave pick out, or give true",
+  "thread.pr.link": (a) => a.pick === false && "from a page the user picks the thread: leave pick out, or give true",
 };
 
 function checkedArgs(name: string, json: string, thread?: string): Args {
