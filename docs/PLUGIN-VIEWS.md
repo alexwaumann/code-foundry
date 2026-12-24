@@ -391,3 +391,6 @@ Ember is then on for everybody.
 
 **The keys that a user has changed are translated by one upgrade step for each area.** A step runs once on a home, so a single step
 would miss the areas that land after it on a tip build.
+
+**One UI test fails now and then**: `snooze-event.spec.ts:35`, about one run in eight, also before this stage. The thread's
+menu is open, but its Snooze submenu does not open on hover; why is not known yet. Everything else in `make gui-e2e` passes on `9a90e64889`.
