@@ -120,6 +120,13 @@
  *                                                 does until the shell reads ^C)
  *   POST /__mock/terminal/new?delay=700&fail=reason   (terminal.new takes that long; its next run
  *                                                 fails with that reason; reset: at once, no failure)
+ *   POST /__mock/request?thread=s-1&command=terminal.new&run=brew install jq[&reason=…][&<arg>=…]
+ *                                                (thread s-1's own CLI calls the command: a sandboxed
+ *                                                 thread's call that asks puts a request on its card,
+ *                                                 mock/requests.ts; the answer is what the thread read)
+ *   POST /__mock/request/exit?code=1             (the next command that the user allows ends with it)
+ *   POST /__mock/sandbox?thread=s-1&on=false     (Claude says that thread s-1 runs without a sandbox;
+ *                                                 every thread is in one until then)
  *   POST /__mock/terminal/facts?id=t-0123456789ab[&liveCwd=/tmp][&foreground=make dev][&lastCommand=…]
  *                                                (what the process table says of a terminal: its
  *                                                 directory, its foreground job, its last command)
@@ -317,7 +324,7 @@ import { Code, ConnectError, cors as connectCors, type ConnectRouter } from "@co
 import { compressionGzip, connectNodeAdapter } from "@connectrpc/connect-node";
 import { create, fromJson, type JsonValue, type MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
-import { CommandFailedSchema, CommandService, ConfirmationRequiredSchema } from "../src/gen/codefoundry/v1/command_pb";
+import { CallOrigin, CommandFailedSchema, CommandService, ConfirmationRequiredSchema, UiContextSchema } from "../src/gen/codefoundry/v1/command_pb";
 import { SettingsService, SettingsValidationErrorsSchema } from "../src/gen/codefoundry/v1/settings_pb";
 import { EventService, EventSource } from "../src/gen/codefoundry/v1/events_pb";
 import { FilesystemService } from "../src/gen/codefoundry/v1/filesystem_pb";
@@ -1240,6 +1247,31 @@ function control(req: IncomingMessage, res: ServerResponse, path: string, q: URL
         json(res, 404, { error: err instanceof Error ? err.message : String(err) });
       }
       break;
+    case "POST /__mock/request": {
+      const thread = q.get("thread") ?? "", command = q.get("command") ?? "terminal.new";
+      const args: Record<string, string> = {};
+      for (const [k, v] of q) if (k !== "thread" && k !== "command") args[k] = v;
+      const ctx = create(UiContextSchema, { activeThreadId: thread, origin: CallOrigin.CLI });
+      Promise.resolve(world.invoke(command, ctx, args, false, true)).then(
+        (out) => {
+          json(res, 200, typeof out === "string" ? { message: out } : out);
+        },
+        (err: unknown) => {
+          json(res, 400, { error: err instanceof Error ? err.message : String(err) });
+        },
+      );
+      break;
+    }
+    case "POST /__mock/request/exit":
+      world.requests.nextExit = Number(q.get("code") ?? "0");
+      json(res, 200, { code: world.requests.nextExit });
+      break;
+    case "POST /__mock/sandbox": {
+      const thread = q.get("thread") ?? "";
+      world.requests.setSandboxed(thread, q.get("on") !== "false");
+      json(res, 200, { thread, sandboxed: world.requests.sandboxed(thread) });
+      break;
+    }
     case "POST /__mock/terminal/new":
       if (q.has("delay")) world.terminalNewDelayMs = Number(q.get("delay"));
       if (q.has("fail")) world.terminalNewFail = q.get("fail") ?? "";

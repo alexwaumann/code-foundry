@@ -15,8 +15,9 @@ import {
 import { ThreadSubscriptionCondition, ThreadSubscriptionTarget } from "../../../src/gen/codefoundry/v1/thread_subscriptions_pb";
 import { verb, type CommandEntry } from "../../command";
 import { CommandError } from "../../errors";
-import { callerThread, givenArg, goQuote } from "../../invoke";
+import { callerIsUser, callerThread, givenArg, goQuote } from "../../invoke";
 import { MODELS } from "../../models";
+import { isAppRequest, NOT_USERS } from "../../requests";
 import { oneLine } from "../../thread";
 import type { World } from "../../world";
 import { answeredLine, describeRequest, parseAnswers, pendingIds, pendingLines, pendingRecords, questionTexts, requestItem, requestResolved, respondedBefore, stillPending, threadLabel, askingThread, type ItemInit } from "./format";
@@ -233,7 +234,7 @@ export function messageCommands(world: World): CommandEntry[] {
     }),
     verb("thread.respond", {
       when: hasThread,
-      run: (_ctx, a) => {
+      run: (ctx, a) => {
         const id = a.id ?? "";
         // An answer alone allows the question.
         const decision = (a.decision || "allow") as "allow" | "allow-session" | "deny";
@@ -242,7 +243,14 @@ export function messageCommands(world: World): CommandEntry[] {
         logs.calls.push(`respond ${id} ${decision}${req ? ` ${req}` : ""}${a.answer ? ` answer=${a.answer}` : ""}${message ? ` message=${message}` : ""}`);
         world.thread(id);
         const items = logs.itemsOf(id);
-        const pendingList = logs.pendingOf(id);
+        let pendingList = logs.pendingOf(id);
+        if (!callerIsUser(ctx)) {
+          // usersOwn: what the app asks only the user answers, and it is not among what the caller can.
+          if (isAppRequest(req)) throw new ConnectError(NOT_USERS, Code.PermissionDenied);
+          const all = pendingList.length;
+          pendingList = pendingList.filter((p) => !isAppRequest(p.requestId ?? ""));
+          if (req === "" && all > 0 && pendingList.length === 0) throw new ConnectError(NOT_USERS, Code.PermissionDenied);
+        }
         respondArgs(a, pendingLines(id, items, pendingList));
         const pending = pendingList.find((p) => req === "" || p.requestId === req);
         if (!pending) {

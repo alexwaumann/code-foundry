@@ -294,6 +294,12 @@ export const appReads: Record<string, (read: { world: World; args: Args }) => un
   "plugin.browse": ({ world }) => message(BrowsePluginsResponseSchema, world.plugins.registry.browse(false)),
   "plugin.menu": ({ world, args }) => pluginMenuList(world, args),
 
+  // pageop/requests.go: what threads asked the app to do and the user has to allow first.
+  "request.list": ({ world, args }) => {
+    const thread = word(args.thread);
+    if (thread && !world.threads.has(thread)) throw pageReadFailed(`no thread with the id ${goQuote(thread)}`, "not-found");
+    return { items: world.requests.list(thread).map((r) => world.requests.record(r)) };
+  },
 };
 
 /** The events after which a watch of one of them reads again (the providers' Changes). */
@@ -330,6 +336,7 @@ export function appChanges(world: World, resource: string, signal: AbortSignal):
     case "backdrop.list": return world.backdrops.changes.subscribe(signal);
     case "theme.check": return world.themes.reported.subscribe(signal);
     case "plugin.logs": return world.plugins.logHub.subscribe(signal);
+    case "request.list": return world.requests.changes.subscribe(signal);
   }
   return undefined;
 }

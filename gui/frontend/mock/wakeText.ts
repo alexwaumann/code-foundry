@@ -119,7 +119,7 @@ function wakeMessage(title: string, payload: unknown): WakeMessage {
 }
 
 /** wakeTextMessage: the header, then a plain-text body; the JSON only in wakeJson. */
-function wakeTextMessage(title: string, payload: unknown, body: string): WakeMessage {
+export function wakeTextMessage(title: string, payload: unknown, body: string): WakeMessage {
   const m = wakeMessage(title, payload);
   return { ...m, text: `${PREFIX}${title}${body ? `\n\n${body}` : ""}` };
 }

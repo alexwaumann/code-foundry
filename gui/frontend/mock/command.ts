@@ -6,6 +6,8 @@
 import type { ArgType, UiContext } from "../src/gen/codefoundry/v1/command_pb";
 import { daemonCommand, declaredCommand, enumFollowsState, titleFollowsState, type DeclaredCommand } from "./gen";
 import type { InvokeOut } from "./gitops";
+import type { CallContext } from "./invoke";
+import type { MockAsk } from "./requests";
 
 export interface ArgDef {
   name: string;
@@ -176,6 +178,11 @@ export interface CommandEntry {
   declared?: DeclaredCommand;
   when: (ctx: UiContext | undefined) => boolean;
   run: (ctx: UiContext | undefined, args: Record<string, string>) => string | Promise<InvokeOut>;
+  /**
+   * Command.Asks: what a sandboxed thread's call, or a page's, asks the user before it runs, and
+   * what a yes carries out (mock/requests.ts); null when this call asks nothing.
+   */
+  asks?: (ctx: CallContext, args: Record<string, string>) => MockAsk | null;
 }
 
 /** What an entry for a daemon command still has to say: the rest is the daemon's declaration. */
@@ -187,6 +194,7 @@ export interface VerbBehaviour extends Pick<CmdDef, "whyUnavailable" | "confirm"
   /** What a row computes when asked (Row.When, Row.DynamicTitle), by its call. */
   rows?: Record<string, { when?: CommandEntry["when"]; title?: string }>;
   run: CommandEntry["run"];
+  asks?: CommandEntry["asks"];
 }
 
 /**
@@ -196,9 +204,9 @@ export interface VerbBehaviour extends Pick<CmdDef, "whyUnavailable" | "confirm"
  */
 export function verb(name: string, behaviour: VerbBehaviour): CommandEntry {
   if (!daemonCommand(name)) throw new Error(`${name} is not a command the daemon registers (mock/gen/commands.json; make mockgen)`);
-  const { when, run, enums, rows, ...rest } = behaviour;
+  const { when, run, enums, rows, asks, ...rest } = behaviour;
   // asDaemonDeclares keeps an own arg only for what the daemon computes: its choices and its miss.
   const args = Object.entries(enums ?? {}).map(([arg, e]) => ({ name: arg, type: 0 as ArgType, required: false, description: "", enumValues: e.values?.(), enumMiss: e.miss }));
   const ownRows = Object.entries(rows ?? {}).map(([call, r]) => ({ call, args: {}, description: "", category: "", keybindings: [], title: r.title ?? "", when: r.when }));
-  return { cmd: asDaemonDeclares({ name, title: "", category: "", description: "", keybindings: [], args, rows: ownRows, ...rest }), when: when ?? (() => true), run };
+  return { cmd: asDaemonDeclares({ name, title: "", category: "", description: "", keybindings: [], args, rows: ownRows, ...rest }), when: when ?? (() => true), run, ...(asks ? { asks } : {}) };
 }
