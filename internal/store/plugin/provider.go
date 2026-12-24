@@ -260,12 +260,11 @@ func provide[A, V any](op pageapi.Operation, r Reader[A, V], changes func(A) []C
 		if err != nil {
 			return pageRead{}, argumentError(err)
 		}
-		key := keyOf(op, args)
+		n, ok := r.(Namer[A])
+		key, read, more := keyOf(op, args), r.Read, changes
 		if drop != nil {
 			key.args += " kept"
 		}
-		n, ok := r.(Namer[A])
-		key, read, more := keyOf(op, args), r.Read, changes
 		if p, ok := r.(Parted[A, V]); ok {
 			part := p.Part(call.fields)
 			key.args += "\x00" + part // who selects another part reads another value
