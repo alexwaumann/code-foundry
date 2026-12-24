@@ -206,8 +206,9 @@ type Scaffolder struct {
 	Go       GoFunc
 }
 
-// New scaffolds plugin name in parent with owner's module path (see Scaffold).
+// New scaffolds plugin name in parent (Home when "") with owner's module path (see Scaffold).
 func (s Scaffolder) New(ctx context.Context, name, parent, owner, starter string) (Result, error) {
+	parent = cmp.Or(parent, s.Home)
 	switch starter {
 	case "pulse", "checklist":
 		tmpl, err := fs.Sub(plugins.Frontend, "examples/"+starter)

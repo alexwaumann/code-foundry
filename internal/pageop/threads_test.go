@@ -143,7 +143,7 @@ var threadWatches = []struct {
 	{"thread.pending", `{"id":"s-0000000000a1"}`, []string{"the thread", "its requests"}, 0},
 	{"thread.pending", `{}`, []string{"the thread", "another thread", "a removed thread", "its requests", "another's requests"}, 0},
 	{"thread.transcript", `{"id":"s-0000000000a1"}`, []string{"an item", "an item's change", "an item's text", "a new conversation"}, 0},
-	{"thread.mcp", `{"id":"s-0000000000a1"}`, []string{"its MCP servers"}, 0},
+	{"mcp.list", `{"thread":"s-0000000000a1"}`, []string{"its MCP servers"}, 0},
 	{"thread.commands", `{"id":"s-0000000000a1"}`, []string{"its slash commands"}, 0},
 	{"thread.subscriptions", `{"id":"s-0000000000a1"}`, []string{"its subscriptions"}, 10 * time.Minute},
 	{"thread.subscriptions", `{}`, []string{"its subscriptions", "another's subscriptions"}, 10 * time.Minute},
@@ -650,12 +650,12 @@ func TestMCPErrorsHaveNoCredentials(t *testing.T) {
 	} {
 		d.store.PutMcp("s-1", &thread.McpStatus{Servers: []thread.McpServer{{Name: "a", Error: text}}})
 		var got pageapi.ThreadMCPStatus
-		v := m.ReadArtifactResource(t.Context(), "thread.mcp", `{"id":"s-1"}`)
+		v := m.ReadArtifactResource(t.Context(), "mcp.list", `{"thread":"s-1"}`)
 		if err := json.Unmarshal(v.Data, &got); err != nil {
 			t.Fatal(err, v.Err)
 		}
-		if got.Servers[0].Error != want {
-			t.Errorf("%q: %q, want %q", text, got.Servers[0].Error, want)
+		if got.Items[0].Error != want {
+			t.Errorf("%q: %q, want %q", text, got.Items[0].Error, want)
 		}
 		if strings.Contains(string(v.Data), "hunter2") {
 			t.Errorf("%q is in %s", "hunter2", v.Data)
@@ -676,7 +676,7 @@ func TestWrongThreadArguments(t *testing.T) {
 		"thread.attachment":         {`{}`, `{"path":"/a.png","offset":-1}`},
 		"thread.usage":              {`{"agent":"a"}`, `{"since":"yesterday"}`, `{"since":"2026-13-01"}`},
 		"thread.agents":             {`{}`},
-		"thread.mcp":                {`{}`},
+		"mcp.list":                  {`{}`},
 		"thread.commands":           {`{}`},
 		"thread.checkouts":          {`{}`},
 		"thread.snooze.events":      {`{}`},
@@ -693,7 +693,7 @@ func TestWrongThreadArguments(t *testing.T) {
 	}
 	for op, args := range map[string]string{
 		"thread.transcript": `{"id":"s-9"}`, "thread.item": `{"id":"s-1","item":"gone"}`, "thread.agents": `{"id":"s-9"}`, "thread.usage": `{"id":"s-9"}`,
-		"thread.pending": `{"id":"s-9"}`, "thread.mcp": `{"id":"s-9"}`, "thread.commands": `{"id":"s-9"}`, "thread.checkouts": `{"id":"s-9"}`,
+		"thread.pending": `{"id":"s-9"}`, "mcp.list": `{"thread":"s-9"}`, "thread.commands": `{"id":"s-9"}`, "thread.checkouts": `{"id":"s-9"}`,
 	} {
 		if v := m.ReadArtifactResource(t.Context(), op, args); plugin.ReadErrorCode(v.Err) != pageapi.NotFound {
 			t.Errorf("%s %s: %s %v", op, args, v.Data, v.Err)

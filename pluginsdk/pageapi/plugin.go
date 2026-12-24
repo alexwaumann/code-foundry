@@ -2,8 +2,8 @@ package pageapi
 
 // A plugin's own tabs and companion terminals.
 var (
-	// SurfaceOpen is surface.open.
-	SurfaceOpen = navigation[SurfaceOpenArgs, NavigationResult]("surface.open", InstalledPlugin, changes(), "Opens another surface of this plugin, for an item or a pull request if it has that scope.")
+	// PluginOpen is plugin.open.
+	PluginOpen = navigation[PluginOpenArgs, NavigationResult]("plugin.open", InstalledPlugin, changes(), "Opens another view of this plugin, for an item or a pull request if it has that scope.")
 
 	// CompanionStatus is companion.status.
 	CompanionStatus = read[CompanionArgs, CompanionState]("companion.status", InstalledPlugin, "Whether the task's companion terminal is open.")
@@ -13,12 +13,13 @@ var (
 	_ = action[CompanionArgs, None]("companion.detach", InstalledPlugin, changes("terminal.get", "terminal.list"), "Lets go of the task's companion terminal and keeps it open.")
 )
 
-// SurfaceOpenArgs are surface.open's: an item, or a repository and a number, or neither.
-type SurfaceOpenArgs struct {
-	Surface string `json:"surface"`
-	Repo    string `json:"repo,omitempty"`
-	Number  int32  `json:"number,omitempty"`
-	Item    string `json:"item,omitempty"`
+// PluginOpenArgs are plugin.open's: the view, and an item, or a repository and a number, or
+// neither.
+type PluginOpenArgs struct {
+	View   string `json:"view"`
+	Repo   string `json:"repo,omitempty"`
+	Number int32  `json:"number,omitempty"`
+	Item   string `json:"item,omitempty"`
 }
 
 // CompanionArgs name a companion terminal by the plugin's own task key.

@@ -12,17 +12,19 @@ import (
 
 	"connectrpc.com/connect"
 
+	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/store/skill"
 	"github.com/alexwaumann/code-foundry/internal/store/skill/marketplace"
 	"github.com/alexwaumann/code-foundry/internal/termlabel"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// skill.*: the Skills marketplace. Browse searches the marketplaces Claude Code has;
-// install, enable, disable, update and uninstall act on a marketplace plugin (through
-// `claude plugin`) or a standalone skill (a directory in ~/.claude/skills); remove
-// deletes a local skill; setup runs a skill's setup script in a terminal tab. The
-// plugin.* commands (Code Foundry's own plugins) are another thing.
+// skill.*: the Skills marketplace. List says what is installed, or what a checkout's .claude
+// folder offers; search searches the marketplaces Claude Code has; install, enable, update and
+// uninstall act on a marketplace plugin (through `claude plugin`) or a standalone skill (a
+// directory in ~/.claude/skills); enable --plugin turns one of a Code Foundry plugin's skills on
+// or off; setup runs a skill's setup script in a terminal tab. The plugin.* commands (Code
+// Foundry's own plugins) are another thing.
 
 // SkillBackend is the skill store (*skill.Store) as the skill.* commands use it.
 type SkillBackend interface {
@@ -35,7 +37,6 @@ type SkillBackend interface {
 	Update(ctx context.Context, name string, kind marketplace.Kind) ([]skill.Change, error)
 	Updates(kind marketplace.Kind) []skill.Installed
 	Uninstall(ctx context.Context, name string, kind marketplace.Kind) (skill.Change, error)
-	Remove(ctx context.Context, name string) (skill.Change, error)
 	Setup(ctx context.Context, name string) (skill.SetupPlan, error)
 }
 
@@ -43,12 +44,19 @@ var _ SkillBackend = (*skill.Store)(nil)
 
 // SkillDeps are the skill.* commands' dependencies. skill.setup starts its terminal
 // through Terminal (as terminal.new does), owned by the context's thread (Thread) or
-// worktree (Project).
+// worktree (Project). Plugins turns a Code Foundry plugin's skills on and off (skill.enable
+// --plugin); without it that is refused.
 type SkillDeps struct {
 	Skills   SkillBackend
 	Terminal TerminalBackend
 	Project  ProjectLister
 	Thread   ThreadBackend
+	Plugins  PluginSkills
+}
+
+// PluginSkills is the switch of a Code Foundry plugin's skills (PluginBackend.SetSkill).
+type PluginSkills interface {
+	SetSkill(ctx context.Context, name, skillName string, enabled bool) (*v1.Plugin, error)
 }
 
 // RestartWarning is what disabling or uninstalling a plugin or skill means for threads.
@@ -57,18 +65,19 @@ const RestartWarning = "Threads that are running keep it until they restart. New
 // NoSkillOwner is how skill.setup refuses a context with no thread or project.
 const NoSkillOwner = "select a thread or project first"
 
-// RegisterSkill registers skill.search, skill.install, skill.enable, skill.disable,
-// skill.update, skill.uninstall, skill.remove, skill.setup and skill.refresh.
+// RegisterSkill registers skill.list, skill.search, skill.install, skill.enable, skill.update,
+// skill.uninstall and skill.setup.
 func RegisterSkill(r *Registry, d SkillDeps) error {
 	if d.Skills == nil {
 		d.Skills = noSkills{}
 	}
-	nameArg := ArgSpec{Name: "name", Type: String, Required: true, Positional: true,
+	nameArg := ArgSpec{Name: "skill", Type: String, Required: true, Positional: true,
 		Description: "The plugin or skill's name (code-foundry skill search); <name>@<marketplace> names a plugin"}
 	kindArg := ArgSpec{Name: "kind", Type: Enum, Enum: []string{string(marketplace.KindPlugin), string(marketplace.KindSkill)},
 		Description: "plugin or skill, when a plugin and a skill share the name"}
-	kindOf := func(a Args) marketplace.Kind { return marketplace.Kind(a.String("kind")) }
+	kindOf := marketplaceKind
 	return r.RegisterAll(
+		skillListCommand(r),
 		Command{
 			Name:      "skill.search",
 			JSON:      reflect.TypeFor[pageapi.SkillSearchResult](),
@@ -76,27 +85,34 @@ func RegisterSkill(r *Registry, d SkillDeps) error {
 			Title:     "Search Skills",
 			Description: "Search the plugins and skills of the marketplaces Claude Code has (claude plugin marketplace list): " +
 				"name, description, keywords and author, name matches first; no query lists them by name. " +
-				"Shows what is installed and each marketplace's state.",
+				"Shows what is installed and each marketplace's state. --fresh updates every marketplace first " +
+				"(claude plugin marketplace update; network), which the app also does every hour.",
 			Category:     "Skill",
 			NoKeybinding: true,
+			// The row keeps the title and the place in the palette of the refresh it took over.
+			Rows: []Row{{Args: map[string]string{"fresh": "true"}, Title: "Refresh Skill Marketplaces"}},
 			Args: []ArgSpec{
 				{Name: "query", Type: String, Positional: true, Description: "Words that must all match (case-insensitive)"},
 				{Name: "tier", Type: Enum, Enum: []string{string(marketplace.TierEnterprise), string(marketplace.TierCommunity)}, Description: "Only this tier"},
 				{Name: "kind", Type: Enum, Enum: []string{string(marketplace.KindPlugin), string(marketplace.KindSkill)}, Description: "Only plugins or only skills"},
 				{Name: "limit", Type: Int, Default: "50", Description: "At most this many (up to 500)"},
 				{Name: "after", Type: String, Description: "Go on after a page of the same search: its next"},
-				{Name: "refresh", Type: Bool, CLIOnly: true, Description: "Update the marketplaces first (claude plugin marketplace update; network)"},
+				{Name: "fresh", Type: Bool, Description: "Update the marketplaces first (claude plugin marketplace update; network)"},
 			},
 			Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
 				var refreshErr error
-				if a.Bool("refresh") {
+				if a.Bool("fresh") {
 					refreshErr = d.Skills.Refresh(ctx)
+					if refreshErr != nil && len(d.Skills.Snapshot().Registries) == 0 {
+						return Result{}, Failed(refreshErr)
+					}
 				}
 				var warnings []string
 				if refreshErr != nil {
 					warnings = append(warnings, "the marketplaces were not updated: "+refreshErr.Error())
 				}
-				found, err := readOnce[pageapi.SkillSearchResult](ctx, r, uctx, "skill.search", a, nil)
+				// Fetched above already, so that its failure is the command's.
+				found, err := readOnce[pageapi.SkillSearchResult](ctx, r, uctx, "skill.search", a, map[string]any{"fresh": nil})
 				if err != nil {
 					return Result{}, err
 				}
@@ -115,48 +131,14 @@ func RegisterSkill(r *Registry, d SkillDeps) error {
 			Args:     []ArgSpec{nameArg, kindArg},
 			Asks:     installSkillAsk(d.Skills),
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-				ch, err := d.Skills.Install(ctx, a.String("name"), kindOf(a))
+				ch, err := d.Skills.Install(ctx, a.String("skill"), kindOf(a))
 				if err != nil {
 					return Result{}, skillErr(err)
 				}
 				return Result{Message: changeLine(ch), JSON: skillChange(ch)}, nil
 			},
 		},
-		Command{
-			Name:        "skill.enable",
-			JSON:        skillChangeJSON,
-			NoPalette:   true,
-			Title:       "Enable Skill",
-			Description: "Enable an installed marketplace plugin (claude plugin enable), or move a disabled skill back into ~/.claude/skills.",
-			Category:    "Skill",
-			Args:        []ArgSpec{nameArg, kindArg},
-			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-				ch, err := d.Skills.Enable(ctx, a.String("name"), kindOf(a))
-				if err != nil {
-					return Result{}, skillErr(err)
-				}
-				return Result{Message: changeLine(ch), JSON: skillChange(ch)}, nil
-			},
-		},
-		Command{
-			Name:      "skill.disable",
-			JSON:      skillChangeJSON,
-			NoPalette: true,
-			Title:     "Disable Skill",
-			Description: "Disable an installed marketplace plugin (claude plugin disable), or move a skill out of ~/.claude/skills " +
-				"into Code Foundry's disabled skills (skill enable brings it back). " + RestartWarning,
-			Category:     "Skill",
-			Args:         []ArgSpec{nameArg, kindArg},
-			Confirm:      "Disable {name}? " + RestartWarning,
-			ConfirmLabel: "Disable",
-			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-				ch, err := d.Skills.Disable(ctx, a.String("name"), kindOf(a))
-				if err != nil {
-					return Result{}, skillErr(err)
-				}
-				return Result{Message: changeLine(ch), JSON: skillChange(ch)}, nil
-			},
-		},
+		skillEnableCommand(d, nameArg, kindArg),
 		Command{
 			Name:  "skill.update",
 			JSON:  reflect.TypeFor[SkillChangeList](),
@@ -166,14 +148,14 @@ func RegisterSkill(r *Registry, d SkillDeps) error {
 				"A skill's setup counts as done only while its setup script is unchanged.",
 			Category: "Skill",
 			Args: []ArgSpec{
-				{Name: "name", Type: String, Positional: true, Description: "The plugin or skill (default: every one with an update)"},
+				{Name: "skill", Type: String, Positional: true, Description: "The plugin or skill (default: every one with an update)"},
 				kindArg,
 				{Name: "check", Type: Bool, Description: "List the updates and install none"},
 			},
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 				if a.Bool("check") {
 					ups := d.Skills.Updates(kindOf(a))
-					if name := a.String("name"); name != "" {
+					if name := a.String("skill"); name != "" {
 						ups = filterInstalled(ups, name)
 					}
 					offers := make([]SkillChange, 0, len(ups))
@@ -186,7 +168,7 @@ func RegisterSkill(r *Registry, d SkillDeps) error {
 					}
 					return Result{Message: formatSkillUpdates(installedViews(ups)), JSON: SkillChangeList{Items: offers}}, nil
 				}
-				chs, err := d.Skills.Update(ctx, a.String("name"), kindOf(a))
+				chs, err := d.Skills.Update(ctx, a.String("skill"), kindOf(a))
 				if err != nil {
 					return Result{}, skillErr(err)
 				}
@@ -210,40 +192,14 @@ func RegisterSkill(r *Registry, d SkillDeps) error {
 			NoPalette: true,
 			Title:     "Uninstall Skill",
 			Description: "Uninstall a marketplace plugin (claude plugin uninstall) or delete a skill Code Foundry installed (from " +
-				"~/.claude/skills or the disabled skills) and its record. A local skill is deleted with skill remove. " + RestartWarning,
+				"~/.claude/skills or the disabled skills) and its record. A local skill, one that Code Foundry did not install, is " +
+				"the user's own folder, which it leaves alone. " + RestartWarning,
 			Category:     "Skill",
 			Args:         []ArgSpec{nameArg, kindArg},
-			Confirm:      "Uninstall {name}? " + RestartWarning,
+			Confirm:      "Uninstall {skill}? " + RestartWarning,
 			ConfirmLabel: "Uninstall",
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-				ch, err := d.Skills.Uninstall(ctx, a.String("name"), kindOf(a))
-				if err != nil {
-					return Result{}, skillErr(err)
-				}
-				return Result{Message: changeLine(ch), JSON: skillChange(ch)}, nil
-			},
-		},
-		Command{
-			Name:      "skill.remove",
-			JSON:      skillChangeJSON,
-			NoPalette: true,
-			Title:     "Remove Local Skill",
-			Description: "Delete a local skill: a directory in ~/.claude/skills Code Foundry did not install (a symlink is removed, " +
-				"not what it points at). " + RestartWarning,
-			Category:     "Skill",
-			Args:         []ArgSpec{{Name: "name", Type: String, Required: true, Positional: true, Description: "The local skill's directory name"}},
-			Confirm:      "Remove the local skill {name}? This deletes its directory. " + RestartWarning,
-			ConfirmLabel: "Remove",
-			DynamicConfirm: func(_ context.Context, _ Context, a Args) string {
-				for _, in := range d.Skills.Snapshot().Installed {
-					if in.Kind == marketplace.KindSkill && in.Local && in.Name == a.String("name") {
-						return "Remove the local skill " + in.Name + "? This deletes " + in.Dir + ". " + RestartWarning
-					}
-				}
-				return ""
-			},
-			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-				ch, err := d.Skills.Remove(ctx, a.String("name"))
+				ch, err := d.Skills.Uninstall(ctx, a.String("skill"), kindOf(a))
 				if err != nil {
 					return Result{}, skillErr(err)
 				}
@@ -258,9 +214,9 @@ func RegisterSkill(r *Registry, d SkillDeps) error {
 			Description: "Run a skill's setup script (/bin/sh <script> in the skill's directory) in a terminal tab " +
 				"of the active thread or worktree; when it exits 0 the skill no longer needs setup.",
 			Category: "Skill",
-			Args:     []ArgSpec{{Name: "name", Type: String, Required: true, Positional: true, Description: "The skill's name"}},
+			Args:     []ArgSpec{{Name: "skill", Type: String, Required: true, Positional: true, Description: "The skill's name"}},
 			CallDetail: func(ctx context.Context, _ Context, a Args) (string, error) {
-				plan, err := d.Skills.Setup(ctx, a.String("name"))
+				plan, err := d.Skills.Setup(ctx, a.String("skill"))
 				if err != nil {
 					return "", skillErr(err)
 				}
@@ -271,7 +227,7 @@ func RegisterSkill(r *Registry, d SkillDeps) error {
 				if err != nil {
 					return Result{}, err
 				}
-				plan, err := d.Skills.Setup(ctx, a.String("name"))
+				plan, err := d.Skills.Setup(ctx, a.String("skill"))
 				if err != nil {
 					return Result{}, skillErr(err)
 				}
@@ -282,30 +238,6 @@ func RegisterSkill(r *Registry, d SkillDeps) error {
 					return Result{}, err
 				}
 				return terminalResult(ctx, r, fmt.Sprintf("running %s's setup (%s) in terminal %s", plan.Name, plan.Script, t.GetId()), t.GetId())
-			},
-		},
-		Command{
-			Name:  "skill.refresh",
-			JSON:  reflect.TypeFor[pageapi.MarketplaceList](),
-			Title: "Refresh Skill Marketplaces",
-			Description: "Update every marketplace Claude Code has (claude plugin marketplace update) and read them again. " +
-				"It also runs every hour.",
-			Category: "Skill",
-			Run: func(ctx context.Context, _ Context, _ Args) (Result, error) {
-				err := d.Skills.Refresh(ctx)
-				snap := d.Skills.Snapshot()
-				if err != nil && len(snap.Registries) == 0 {
-					return Result{}, Failed(err)
-				}
-				msg := formatRegistries(snap)
-				if err != nil {
-					msg += "\nerror: " + err.Error()
-				}
-				list, err := readOperation[pageapi.MarketplaceList](ctx, r, "skill.registries", nil)
-				if err != nil {
-					return Result{}, err
-				}
-				return Result{Message: msg, JSON: list}, nil
 			},
 		},
 	)
@@ -341,7 +273,7 @@ func skillErr(err error) error {
 	}
 	for _, refusal := range []error{skill.ErrNotFound, skill.ErrAmbiguous, skill.ErrCollision, skill.ErrLocal, skill.ErrNoSetup, skill.ErrInvalidName} {
 		if errors.Is(err, refusal) {
-			return InvalidArg("name", "%s", err)
+			return InvalidArg("skill", "%s", err)
 		}
 	}
 	return Failed(err)
@@ -374,8 +306,6 @@ func changeLine(ch skill.Change) string {
 		if ch.Registry != "" {
 			line += " from " + ch.Registry
 		}
-	case ch.Op == skill.OpRemove:
-		line = "removed local skill " + ch.Name
 	default:
 		line = pastOp(ch.Op) + " " + what
 	}
@@ -401,12 +331,13 @@ type SkillChangeList struct {
 	Items []SkillChange `json:"items" doc:"Each that was updated, or with check that has an update."`
 }
 
-// SkillChange is the --json of skill.install, skill.enable, skill.disable, skill.uninstall and
-// skill.remove, and one of skill.update's.
+// SkillChange is the --json of skill.install, skill.enable and skill.uninstall, and one of
+// skill.update's.
 type SkillChange struct {
 	Op              SkillOp           `json:"op"`
 	Kind            pageapi.SkillKind `json:"kind"`
 	Name            string            `json:"name"`
+	Plugin          string            `json:"plugin,omitempty" doc:"The Code Foundry plugin whose skill it is, with skill.enable --plugin."`
 	Registry        string            `json:"registry,omitempty" doc:"The marketplace."`
 	Message         string            `json:"message,omitempty" doc:"What Claude Code said, for a plugin."`
 	Version         string            `json:"version,omitempty" doc:"The version afterwards. A skill's is the day of its last commit, as YYYYMMDD. With skill.update --check, the one on offer."`
@@ -422,7 +353,7 @@ type SkillChange struct {
 type SkillOp string
 
 func (SkillOp) Values() []string {
-	return []string{"install", "enable", "disable", "update", "uninstall", "remove"}
+	return []string{"install", "enable", "disable", "update", "uninstall"}
 }
 
 // skillChangeJSON is the --json of the skill verbs that change one.
@@ -574,9 +505,6 @@ var errNoSkills = connect.NewError(connect.CodeUnimplemented, errors.New("the sk
 func (noSkills) Snapshot() *skill.Snapshot                  { return &skill.Snapshot{} }
 func (noSkills) Refresh(context.Context) error              { return errNoSkills }
 func (noSkills) Updates(marketplace.Kind) []skill.Installed { return nil }
-func (noSkills) Remove(context.Context, string) (skill.Change, error) {
-	return skill.Change{}, errNoSkills
-}
 func (noSkills) Setup(context.Context, string) (skill.SetupPlan, error) {
 	return skill.SetupPlan{}, errNoSkills
 }

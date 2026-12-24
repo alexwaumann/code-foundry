@@ -29,6 +29,11 @@ type Placement struct {
 	// Pane is where (a pane's "+" menu). Without one the placement rules say where, and a tab
 	// of the same identity that is open is shown where it is.
 	Pane string
+	// Index, Edge and Size place it as layout.OpenSurface does: at Index in Pane's strip, or in a
+	// new pane on Edge of Pane (of the whole pane area without one) that takes Size of the room.
+	Index *int
+	Edge  layout.Edge
+	Size  float64
 	// Focus takes the user's focus to the tab.
 	Focus bool
 	// By is the thread that asked (layout.OpenSurface.By).
@@ -172,7 +177,7 @@ func (m *Manager) showCommands(name string, mf pluginsdk.Manifest) []command.Com
 			Name:  ShowCommand(name, spec.ID),
 			Title: "Show " + spec.Title,
 			Description: fmt.Sprintf("Open %s's %s surface %s (%s scope). Available where the surface is: "+
-				"`code-foundry plugin surface %s %s` prints its view.", displayName(mf), spec.Title, as, spec.Scope, name, spec.ID),
+				"`code-foundry plugin check %s %s` prints its view.", displayName(mf), spec.Title, as, spec.Scope, name, spec.ID),
 			Category:       displayName(mf),
 			Args:           args,
 			When:           func(uctx command.Context) bool { return m.surfaceAvailability(spec, uctx).ok },

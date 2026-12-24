@@ -10,13 +10,13 @@ import (
 // readOnly is every command that only reads (Command.ReadOnly): a page's bridge runs these
 // without a user gesture. Adding a verb here is a decision: it must create, change, send,
 // run, open or write nothing and move no window. A refresh (project.refresh,
-// app.update, skill.refresh) is not here: it makes the daemon do work. A new verb is
+// app.update, skill.search --fresh) is not here: it makes the daemon do work. A new verb is
 // a change until it is added.
 //
 // The marker is per verb, not per call, so a verb with a flag that does work is not
-// read-only: thread.mcp (it can start a stopped Claude, asks Claude when nothing is
-// cached, writes the database and publishes the change), skill.search (--refresh is
-// skill.refresh) and plugin.browse (--refresh, or an index older than an hour, fetches
+// read-only: mcp.list (it can start a stopped Claude, asks Claude when nothing is
+// cached, writes the database and publishes the change), skill.search (--fresh reads
+// the marketplaces again) and plugin.search (--fresh, or an index older than an hour, fetches
 // the registries and writes the cache). A page lists them from a click. Kept on purpose:
 //   - pr.get reads the gh store's cache and asks GitHub only after about 30 s or once
 //     the poll saw the pull request move, through the store's one queue, which coalesces
@@ -41,7 +41,8 @@ var readOnly = []string{
 	"ember.followup.list",
 	"ember.memory.list", "ember.recall", "ember.request.list", "ember.request.messages", "ember.request.get", "ember.status", "ember.task.list", "ember.task.versions",
 	"memory.list", "notification.list", "page.check", "page.get",
-	"plugin.environment", "plugin.list", "plugin.logs", "plugin.menu", "plugin.secrets.list", "plugin.wakes",
+	"plugin.list", "plugin.logs", "plugin.menu", "plugin.secrets.list",
+	"skill.list",
 	"pr.get", "pr.list",
 	"project.list",
 	"request.list",
@@ -103,9 +104,9 @@ func TestReadOnlyMarker(t *testing.T) {
 		{"pr.merge", false},
 		{"ember.task.add", false},
 		// Refreshes make the daemon work, and so do verbs with a refreshing flag.
-		{"thread.mcp", false},
+		{"mcp.list", false},
 		{"skill.search", false},
-		{"plugin.browse", false},
+		{"plugin.search", false},
 		{"project.refresh", false},
 		{"app.update", false},
 		// They move the user's screen.

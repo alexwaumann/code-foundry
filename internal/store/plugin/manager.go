@@ -82,7 +82,7 @@ type Options struct {
 	Secrets SecretStore
 	Bus     *bus.Bus     // default: a private bus
 	Log     *slog.Logger // default: slog.Default()
-	// Home is the directory `plugin dev` folders must be inside ("" checks nothing).
+	// Home is the directory a folder that `plugin install` links must be inside ("" checks nothing).
 	Home string
 	// HostVersion is sent in initialize.
 	HostVersion string
@@ -905,7 +905,7 @@ func (m *Manager) dev(ctx context.Context, dir string, consent, dryRun, force bo
 			p.State, p.Enabled = cur.State, cur.Enabled
 		}
 		// Whether it watches once it is on, and what it builds with then: the row stays over a
-		// link to another folder. plugin.dev's question shows a sandboxed thread the build.
+		// link to another folder. plugin.install's question of a folder shows a sandboxed thread the build.
 		p.DevWatch, p.DevBuild.Command = r.DevWatch, devConfig(real, r.DevBuild, mf).build
 		return EnableResult{Plugin: p, NeedsConsent: needs, Consent: text}, nil
 	}

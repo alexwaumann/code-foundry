@@ -65,7 +65,7 @@ func TestCommandErrorCodes(t *testing.T) {
 // failure: its words without the code, and the CommandFailed detail (the CLI exits 1).
 func TestCommandErrorDevBuildFailed(t *testing.T) {
 	store := fmt.Errorf("%w (exit 2); the running plugin is unchanged:\nmain.go:3: undefined: x", plugin.ErrDevBuildFailed)
-	err := commandError("plugin.dev", pluginError(store))
+	err := commandError("plugin.install", pluginError(store))
 	var ce *connect.Error
 	if !errors.As(err, &ce) || ce.Code() != connect.CodeFailedPrecondition || ce.Message() != store.Error() {
 		t.Fatalf("got %v", err)
@@ -73,7 +73,7 @@ func TestCommandErrorDevBuildFailed(t *testing.T) {
 	failed := false
 	for _, d := range ce.Details() {
 		if m, derr := d.Value(); derr == nil {
-			if cf, ok := m.(*v1.CommandFailed); ok && cf.GetCommand() == "plugin.dev" {
+			if cf, ok := m.(*v1.CommandFailed); ok && cf.GetCommand() == "plugin.install" {
 				failed = true
 			}
 		}

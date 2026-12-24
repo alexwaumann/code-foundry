@@ -63,8 +63,8 @@ func TestThreadCommandsAskOnce(t *testing.T) {
 		{"thread.get", map[string]string{"id": "s1"}, "answer 1"},
 		{"thread.prompts", nil, "answer 1"},
 		{"thread.snooze.events", map[string]string{"id": "s1"}, "answer 1"},
-		{"thread.mcp", map[string]string{"id": "s1"}, "answer 1"},
-		{"thread.mcp-reconnect", map[string]string{"id": "s1", "server": "answer 1"}, "reconnected answer 1: connected"},
+		{"mcp.list", map[string]string{"thread": "s1"}, "answer 1"},
+		{"mcp.reconnect", map[string]string{"thread": "s1", "server": "answer 1"}, "reconnected answer 1: connected"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.cmd, func(t *testing.T) {

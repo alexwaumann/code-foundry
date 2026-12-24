@@ -108,6 +108,7 @@ func (r *Registry) ask(ctx context.Context, c Command, uctx Context, args Args, 
 // restart still carries out, "allow in this thread" remembers the same call after one, and the
 // request that the thread reads holds nothing that opens another call.
 func (r *Registry) CarryOut(ctx context.Context, thread string, call request.Call) (Result, error) {
+	call = earlierCall(call)
 	if c, ok := r.Get(call.Command); ok {
 		r.sealCall(c, &call)
 	}

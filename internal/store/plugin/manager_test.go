@@ -541,7 +541,7 @@ func TestDevOutsideHome(t *testing.T) {
 	}
 }
 
-// TestLinkInsidePluginsDir: `plugin dev` / `plugin install <folder>` on a folder inside
+// TestLinkInsidePluginsDir: `plugin install <folder>` on a folder inside
 // the plugins directory (where `plugin list` tells users to write plugins) is refused,
 // even with --force, and the package is left alone.
 func TestLinkInsidePluginsDir(t *testing.T) {

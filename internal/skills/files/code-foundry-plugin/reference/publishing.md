@@ -123,8 +123,8 @@ tar -tzf dist/<name>-<version>-darwin-arm64.tar.gz     # plugin.json, bin/<name>
 A local `make dist` does not reproduce CI's tarballs byte for byte (another Go
 toolchain, other file times), so the registry entry's hashes must come from the
 release's own `checksums.txt`, never a local one (`make registry-entry` downloads it). To try a release by hand, unpack it into a
-folder **under the home directory** and `code-foundry plugin dev <folder> --yes`
-(`plugin dev` refuses folders elsewhere, `/tmp` included; a plugin linked from another
+folder **under the home directory** and `code-foundry plugin install <folder> --enable --yes`
+(`plugin install` refuses folders elsewhere, `/tmp` included; a plugin linked from another
 folder before needs `--force`, not only `--yes`: it deletes that link's secrets and data).
 
 ## The registry entry
@@ -169,7 +169,7 @@ code-foundry settings get --keys plugins.registries
 
 It prints them with commas between, each one `<owner>/<repo>`,
 `https://github.com/<owner>/<repo>` (the repository `<owner>/<repo>`) or an index URL;
-an empty line when there is none. (`code-foundry plugin browse` names each with its
+an empty line when there is none. (`code-foundry plugin search` names each with its
 plugins, or says none is configured.)
 
 - **One**: the pull request goes there.
@@ -202,7 +202,7 @@ git push -u origin HEAD && gh pr create --repo <registry> --fill
 The registry's CI downloads each tarball, checks the SHA-256, reads `plugin.json` from it,
 checks that name, version and protocol match and that the `exec` file is in it. When
 the pull request merges, `index.json` is regenerated, and users whose `plugins.registries`
-lists the registry see the plugin in Browse and `code-foundry plugin browse`. Without the
+lists the registry see the plugin in Browse and `code-foundry plugin search`. Without the
 registry configured, `code-foundry plugin install <owner>/<repo>` installs straight from
 the release: it checks each tarball against the release's `checksums.txt` and later offers that
 repository's newer releases as updates. A release without that file is not installed.

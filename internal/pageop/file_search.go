@@ -32,7 +32,6 @@ func init() {
 	provide(func(d Deps) plugin.Provider { return plugin.OneShot(pageapi.FileInfer, fileInfer{d}) })
 	provide(func(d Deps) plugin.Provider { return plugin.OneShot(pageapi.FileDirectories, fileDirectories{d}) })
 	provide(func(d Deps) plugin.Provider { return plugin.OneShot(pageapi.FileIgnored, fileIgnored{d}) })
-	provide(func(d Deps) plugin.Provider { return plugin.OneShot(pageapi.CheckoutSkills, checkoutSkills{d}) })
 }
 
 // place is the checkout that a search's source is, for its matches.
@@ -308,18 +307,11 @@ func (p fileIgnored) Read(ctx context.Context, a pageapi.FileIgnoredArgs) (pagea
 	return out, nil
 }
 
-// checkoutSkills is the skills and commands in checkouts and in the home folder.
+// checkoutSkills is the skills and commands in checkouts and in the home folder, for skill.list.
 type checkoutSkills struct{ Deps }
 
-func (checkoutSkills) Normalize(a *pageapi.CheckoutSkillsArgs) error {
-	if len(a.Checkouts) == 0 && !a.User {
-		return errors.New("expected checkouts or user")
-	}
-	return checkCheckouts(a.Checkouts, 0)
-}
-
-func (p checkoutSkills) Read(ctx context.Context, a pageapi.CheckoutSkillsArgs) (pageapi.CheckoutSkillList, error) {
-	out := pageapi.CheckoutSkillList{Items: []pageapi.CheckoutSkill{}}
+func (p checkoutSkills) Read(ctx context.Context, checkouts []string, user bool) ([]pageapi.CheckoutSkill, error) {
+	out := struct{ Items []pageapi.CheckoutSkill }{Items: []pageapi.CheckoutSkill{}}
 	hidden := p.Files.Hidden()
 	add := func(folder string, nested bool, at place) {
 		for _, s := range fsx.ReadSkills(filepath.Join(folder, ".claude"), nested, slog.Default()) {
@@ -328,16 +320,16 @@ func (p checkoutSkills) Read(ctx context.Context, a pageapi.CheckoutSkillsArgs) 
 			}
 		}
 	}
-	for _, path := range a.Checkouts {
+	for _, path := range checkouts {
 		if err := ctx.Err(); err != nil {
-			return out, err
+			return nil, err
 		}
 		if src, at, err := p.sourceAt(path); err == nil {
 			add(src.Dir, true, at)
 		}
 	}
-	if a.User {
+	if user {
 		add(p.Files.Roots.Home, false, place{})
 	}
-	return out, nil
+	return out.Items, nil
 }

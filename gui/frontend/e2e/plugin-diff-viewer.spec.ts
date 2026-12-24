@@ -150,12 +150,12 @@ test("a thread's words are in the app's band above the page, and stay while the 
   expect((over?.y ?? 0) + (over?.height ?? 0)).toBeLessThanOrEqual((under?.y ?? 0) + 1);
 
   await disk("plugin.json", "{");
-  await invokeAs("", "plugin.restart", { name: "side-viewer" });
+  await invokeAs("", "plugin.restart", { plugin: "side-viewer" });
   await expect(page.getByTestId("diff-surface")).toBeVisible();
   await expect(page.getByTestId("native-page")).toHaveCount(0);
   await expect(band).toHaveCount(1);
   await disk("plugin.json", MANIFEST);
-  await invokeAs("", "plugin.restart", { name: "side-viewer" });
+  await invokeAs("", "plugin.restart", { plugin: "side-viewer" });
   await expect(page.getByTestId("diff-surface")).toHaveCount(0);
 
   await page.getByTestId("diff-reveal").click();

@@ -150,6 +150,10 @@ func (cl *cli) absPath(p string) (string, error) {
 	return filepath.Join(wd, p), nil
 }
 
+// pathRefs are the args, by command, that name a folder or something else: a relative folder
+// is made absolute as a path's is (plugin install ., where a name is a registry's plugin).
+var pathRefs = map[string]string{"plugin.install": "ref"}
+
 // relativeRef reports whether an id arg's value is written as a relative path: ".",
 // "..", or one starting "./" or "../".
 func relativeRef(v string) bool {
@@ -399,7 +403,7 @@ func (cl *cli) runRegistry(ctx context.Context, args []string) error {
 			if v, err = cl.absPaths(v, f.spec.GetRepeatable()); err != nil {
 				return err
 			}
-		} else if f.spec.GetId() && relativeRef(v) {
+		} else if (f.spec.GetId() || pathRefs[cmd.GetName()] == f.spec.GetName()) && relativeRef(v) {
 			// A project ref may be a path inside the project, which the daemon matches
 			// only when absolute: `--project .` from inside a repo. No other id kind takes
 			// a path, so for them such a value was never valid either way.

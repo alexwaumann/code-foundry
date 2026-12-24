@@ -81,12 +81,12 @@ test("the original takes the tab while the plugin fails and for a thread's edit 
   await expect(viewer(page).locator("#place")).toHaveText("line 12, jumps 1");
 
   await disk("plugin.json", "{");
-  await invokeAs("", "plugin.restart", { name: "place-viewer" });
+  await invokeAs("", "plugin.restart", { plugin: "place-viewer" });
   await expect(file(page)).toHaveAttribute("data-path", FILE);
   await expect(page.getByTestId("native-page")).toHaveCount(0);
 
   await disk("plugin.json", MANIFEST);
-  await invokeAs("", "plugin.restart", { name: "place-viewer" });
+  await invokeAs("", "plugin.restart", { plugin: "place-viewer" });
   await expect(viewer(page).locator("#place")).toHaveText("line 12, jumps 1");
   await expect(file(page)).toHaveCount(0);
 
@@ -160,7 +160,7 @@ test("the files of a pane share two documents, and none is seen with another's t
 
   // Another package takes none of them over, though it starts during a switch.
   await disk("ui/index.html", PAGE.replace('id="path">', 'id="path" title="new">'));
-  await Promise.all([invokeAs("", "plugin.restart", { name: "place-viewer" }), tab("three").click()]);
+  await Promise.all([invokeAs("", "plugin.restart", { plugin: "place-viewer" }), tab("three").click()]);
   await expect(viewer(page).locator("#path[title=new]")).toHaveText(at("three"));
   await tab("two").click();
   await expect(viewer(page).locator("#path[title=new]")).toHaveText(at("two"));

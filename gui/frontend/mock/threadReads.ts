@@ -264,9 +264,11 @@ export const threadReads: Record<string, (read: PageRead) => unknown> = {
   "thread.snooze.events": ({ world, args }) => snoozeChoices(lifecycle.snoozeEvents(world, threadID(args))),
   "thread.commands": ({ world, args }) => ({ items: message(BuiltinSlashCommandsResponseSchema, { commands: world.logs.slashCommandsOf(threadID(args)) }).commands }),
   "thread.commands.builtin": () => ({ items: message(BuiltinSlashCommandsResponseSchema, { commands: builtinSlashCommandsFixture() }).commands, claudeCodeVersion: "2.1.339" }),
-  "thread.mcp": async ({ world, args }) => {
-    const { status } = message(McpStatusResponseSchema, { status: await mcpStatusStarted(world, threadID(args), false) }) as { status?: Json };
-    return { checked: !!status, checkedAt: status?.checkedAt, servers: list(status?.servers).map((s) => ({ ...s, state: s.status })) };
+  "mcp.list": async ({ world, args }) => {
+    const id = text(args.thread).trim();
+    if (!id) throw pageReadRefused("name a thread with thread");
+    const { status } = message(McpStatusResponseSchema, { status: await mcpStatusStarted(world, id, false) }) as { status?: Json };
+    return { checked: !!status, checkedAt: status?.checkedAt, items: list(status?.servers).map((s) => ({ ...s, state: s.status })) };
   },
   "thread.prompts": prompts,
   "thread.search": search,

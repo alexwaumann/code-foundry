@@ -300,13 +300,13 @@ What agents make, and what people add to the app.
 | | Arguments | What it does | Replaces today's |
 | --- | --- | --- | --- |
 | `plugin.list` ᴿ | plugin | Plugins with their views, versions, wakes and environment. | `plugin.get`, `plugin.wakes`, `plugin.environment` |
-| `plugin.search` ᴿ | query, fresh | Find plugins in the shop. | `plugin.browse` |
+| `plugin.search` ᴿ | query, fresh | Find plugins in the shop. With `fresh`, it reads the registries again first. | `plugin.browse` |
 | `plugin.logs` ᴿ | **plugin**, *history* | The newest lines of a plugin's log. |  |
-| `plugin.check` ᴿ | **plugin**, **view**, what it shows, width, height, settle, shot, design | Draw a plugin's view off screen and say what went wrong. | `plugin.surface` |
-| `plugin.act` | **plugin**, **view**, what it shows, action or request, args, settle, quiet | Do what a click in a plugin's page would, for tests. |  |
-| `plugin.open` | **plugin**, **view**, what it shows, thread, dialog, *place* | Open a plugin's page in a tab, or in a dialog over the window. | `surface.open` |
-| `plugin.new` | **name**, dir, from, owner | Start a plugin, from a template or as a copy of another plugin. | `plugin.copy` |
-| `plugin.install` ⚿ | **ref**, enable, watch, build, force | Install a plugin, or link a folder. With `watch`, build it again on each change. | `plugin.dev` |
+| `plugin.check` ᴿ | **plugin**, **view**, what it shows, model, read, select, args, version, watch, width, height, settle, shot, design | Draw a plugin's view off screen and say what went wrong. With `model` or `read`, what its page sees. | `plugin.surface` |
+| `plugin.act` | **plugin**, **view**, what it shows, action, request or invoke, args, version, settle, quiet | Do what a click in a plugin's page would, for tests. |  |
+| `plugin.open` | **plugin**, **view**, what it shows, thread, *place* | Open a plugin's page in a tab. No plugin's view opens in a dialog yet, so there is no `dialog`. | `surface.open` |
+| `plugin.new` | **name**, dir, from, owner | Start a plugin, from a template (minimal, checklist, pulse) or as a copy of a bundled plugin. | `plugin.copy` |
+| `plugin.install` ⚿ | **ref**, enable, watch, build, force, fresh | Install a plugin, or link a folder. With `watch`, build it again on each change. A folder that is only linked is not watched, and `watch` or `build` go with `enable`. | `plugin.dev` |
 | `plugin.enable` ⚿ | **plugin**, enabled | Turn a plugin on or off. | `plugin.disable` |
 | `plugin.restart` | **plugin** | Re-read a plugin's manifest and start it afresh, also after it failed. |  |
 | `plugin.update` | plugin | Install the newer versions the registries list, of one plugin or of every installed plugin; --check only lists them. |  |
@@ -316,8 +316,8 @@ What agents make, and what people add to the app.
 
 | | Arguments | What it does | Replaces today's |
 | --- | --- | --- | --- |
-| `skill.list` ᴿ | skill, worktree, user | The skills that are installed, or those of one checkout. | `skill.installed`, `checkout.skills` |
-| `skill.search` ᴿ | query, tier, kind, fresh, *list* | A search of what the marketplaces offer, best match first. | `skill.registries`, `skill.refresh` |
+| `skill.list` ᴿ | skill, worktree, user | The skills that are installed, or those in the `.claude` folders of checkouts and of the user. | `skill.installed`, `checkout.skills` |
+| `skill.search` ᴿ | query, tier, kind, fresh, *list* | A search of what the marketplaces offer, best match first, with the marketplaces themselves. | `skill.registries`, `skill.refresh` |
 | `skill.install` ⚿ | **skill** | Install a skill. |  |
 | `skill.enable` | **skill**, plugin, enabled | Turn a skill on or off, also one of a plugin. | `skill.disable`, `plugin.skills.enable`, `plugin.skills.disable` |
 | `skill.setup` | **skill** | Run a skill's setup in a terminal. |  |
@@ -328,9 +328,9 @@ What agents make, and what people add to the app.
 
 | | Arguments | What it does | Replaces today's |
 | --- | --- | --- | --- |
-| `mcp.list` ᴿ | thread | The MCP servers of a thread and their tools. | `thread.mcp` |
+| `mcp.list` ᴿ | thread | The MCP servers of a thread and their tools. From the CLI, `fresh` asks Claude again and checks every server. | `thread.mcp` |
 | `mcp.open` | thread, *place* | Open the MCP servers of a thread. | `view.open.mcp` |
-| `mcp.reconnect` | server, thread | Connect again to one server, or check all of them. | `thread.mcp-reconnect` |
+| `mcp.reconnect` | **server**, thread | Connect again to one server. Checking all of them is a fresh `mcp.list`. | `thread.mcp-reconnect` |
 
 ## Window
 
@@ -517,7 +517,7 @@ terminal asks only in a sandboxed thread. How it works is in [PLUGIN-VIEWS.md](P
 | `terminal.detach` | No plugin uses it. Another key gives another shell. |
 | `plugin.menu.run` | The menu runs the plugin's command by its own name. |
 | `plugin.reload` | The app watches the folder. |
-| `skill.delete` | Turn it off, or ask an agent to delete the folder. |
+| `skill.delete` | Code Foundry did not install a local skill, so it cannot turn it off either: its folder is the user's to delete, or an agent's. |
 | `dictation.start`, `dictation.stop` | A script that calls them never gets the words. |
 | `data.read`, `data.watch` | Every read has its own name, and `--watch`. |
 

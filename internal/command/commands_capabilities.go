@@ -611,7 +611,7 @@ func capPlugins(ctx context.Context, env capEnv) (capDetail, error) {
 	}
 	js := CapabilityPlugins{Plugins: []CapabilityPlugin{}}
 	var b strings.Builder
-	fmt.Fprintf(&b, "plugins: %d installed. `code-foundry plugin list` shows their state, `plugin browse` the registries' plugins; "+
+	fmt.Fprintf(&b, "plugins: %d installed. `code-foundry plugin list` shows their state, `plugin search` the registries' plugins; "+
 		"building one is the code-foundry-plugin skill.\n", len(plugins))
 	for _, p := range plugins {
 		cp := CapabilityPlugin{Name: p.GetName(), Version: p.GetVersion(), Enabled: p.GetEnabled(),

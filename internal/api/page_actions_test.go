@@ -154,7 +154,7 @@ func TestArtifactActions(t *testing.T) {
 	const target = `{"repo":"Org/Repo","number":7}`
 	const askTarget = `{"repo":"Org/Repo","number":7,"kind":"ask","pick":true}`
 	fail(invoke(ctx, "plugin.enable", "{}"), connect.CodeInvalidArgument)
-	fail(invoke(ctx, "surface.open", `{"surface":"main"}`), connect.CodeInvalidArgument)
+	fail(invoke(ctx, "plugin.open", `{"view":"main"}`), connect.CodeInvalidArgument)
 	e.trust(t, path, false)
 	fail(invoke(ctx, "thread.rename", rename), connect.CodePermissionDenied)
 	p = e.trust(t, path, true)

@@ -107,7 +107,7 @@ func TestYesIsLoggedWhenItSkipsAQuestion(t *testing.T) {
 
 // needsConsent are the commands whose question is the user's consent to run somebody's code.
 // Taking a name off lets a page or a plugin bring in other code on its own word.
-var needsConsent = []string{"plugin.dev", "plugin.enable", "plugin.install"}
+var needsConsent = []string{"plugin.enable", "plugin.install"}
 
 func TestConsentIsNeverGivenForTheUser(t *testing.T) {
 	var got []string
@@ -123,19 +123,19 @@ func TestConsentIsNeverGivenForTheUser(t *testing.T) {
 	}
 
 	reg, b := pluginFixture(t)
-	if err := command.RegisterPluginRegistry(reg, &commandtest.PluginRegistry{}, nil); err != nil {
-		t.Fatal(err)
+	calls := []struct {
+		verb string
+		args map[string]string
+	}{
+		{"plugin.enable", map[string]string{"plugin": "hello"}},
+		{"plugin.install", map[string]string{"ref": "/src/hello", "watch": "true"}},
+		{"plugin.install", map[string]string{"ref": "o/hello", "enable": "true"}},
 	}
-	calls := map[string]map[string]string{
-		"plugin.enable":  {"name": "hello"},
-		"plugin.dev":     {"path": "/src/hello"},
-		"plugin.install": {"ref": "o/hello", "enable": "true"},
-	}
-	for _, verb := range needsConsent {
+	for _, call := range calls {
 		for name, ctx := range map[string]command.Context{"page": fromPage, "plugin": fromPlugin, "GUI": fromGUI} {
-			t.Run(name+"/"+verb, func(t *testing.T) {
+			t.Run(name+"/"+call.verb+"/"+call.args["ref"], func(t *testing.T) {
 				before := len(b.Requests())
-				_, err := reg.Invoke(context.Background(), ctx, verb, calls[verb], command.Yes(name))
+				_, err := reg.Invoke(context.Background(), ctx, call.verb, call.args, command.Yes(name))
 				if asked(err) == nil {
 					t.Fatalf("err = %v, want the question", err)
 				}

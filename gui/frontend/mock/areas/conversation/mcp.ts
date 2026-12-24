@@ -1,7 +1,7 @@
 /**
  * A thread's MCP servers (internal/store/thread/mcp.go, internal/command/commands_mcp.go):
- * McpStatus and McpReconnect with the store's refusals, thread.mcp's FormatMcpStatus table,
- * thread.mcp-reconnect's words, and view.open.mcp.
+ * McpStatus and McpReconnect with the store's refusals, mcp.list's FormatMcpStatus table,
+ * mcp.reconnect's words, and mcp.open.
  * The servers and the reconnect's outcome are mock/mcp.ts's fixtures.
  */
 import { timestampDate, type Timestamp } from "@bufbuild/protobuf/wkt";
@@ -61,7 +61,7 @@ export function formatMcpStatus(st: McpStatusInit | undefined, full: boolean, no
   for (const s of servers) {
     const lines: string[] = [];
     if (s.error) lines.push(`  error: ${s.error}`);
-    if (s.status === McpServerStatus.NEEDS_AUTH) lines.push(`  needs login: run claude in a shell and log in with /mcp, then thread mcp-reconnect --server '${s.name ?? ""}'`);
+    if (s.status === McpServerStatus.NEEDS_AUTH) lines.push(`  needs login: run claude in a shell and log in with /mcp, then mcp reconnect '${s.name ?? ""}'`);
     if (full && (s.tools?.length ?? 0) > 0) {
       const hints = (t: NonNullable<typeof s.tools>[number]) => [t.readOnly ? "read-only" : "writes", ...(t.destructive ? ["destructive"] : []), ...(t.openWorld ? ["open-world"] : [])].join(", ");
       lines.push(...goTable((s.tools ?? []).map((t) => [`  ${t.name ?? ""}`, hints(t), firstLine(t.description)])).split("\n"));
@@ -112,30 +112,30 @@ export function mcpCommands(world: World): CommandEntry[] {
       },
     });
   return [
-    verb("thread.mcp", {
+    verb("mcp.list", {
       when: hasThread,
       run: async (_ctx, a) => {
-        const id = a.id ?? "";
-        const refresh = a.refresh === "true";
+        const id = a.thread ?? "";
+        const refresh = a.fresh === "true";
         world.logs.calls.push(`mcp ${id}${refresh ? " refresh" : ""}`);
         const st = await mcpStatusStarted(world, id, refresh);
-        return { message: formatMcpStatus(st, a.full === "true"), resultJson: JSON.stringify(await readFor(world, "thread.mcp", { id })) };
+        return { message: formatMcpStatus(st, a.full === "true"), resultJson: JSON.stringify(await readFor(world, "mcp.list", { thread: id })) };
       },
     }),
-    verb("thread.mcp-reconnect", {
+    verb("mcp.reconnect", {
       when: hasThread,
       run: async (_ctx, a) => {
-        const id = a.id ?? "";
+        const id = a.thread ?? "";
         const server = a.server ?? "";
         world.logs.calls.push(`mcp-reconnect ${id} ${server}`);
         const res = await mcpReconnect(world, id, server);
         const s = res.status.servers?.find((x) => x.name === server);
         const status = s ? word(s.status) : "not listed any more";
         const message = res.error ? `reconnect ${server} failed: ${res.error} (${status})` : `reconnected ${server}: ${status}`;
-        // McpReconnected: the servers as thread.mcp reads them, and Claude's error.
-        return { message, resultJson: JSON.stringify({ status: await readFor(world, "thread.mcp", { id }), ...(res.error ? { error: res.error } : {}) }) };
+        // McpReconnected: the servers as mcp.list reads them, and Claude's error.
+        return { message, resultJson: JSON.stringify({ status: await readFor(world, "mcp.list", { thread: id }), ...(res.error ? { error: res.error } : {}) }) };
       },
     }),
-    open("view.open.mcp"),
+    open("mcp.open"),
   ];
 }

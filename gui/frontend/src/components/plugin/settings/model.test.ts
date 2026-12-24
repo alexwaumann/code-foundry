@@ -106,7 +106,6 @@ describe("a row", () => {
     ["updating", offered, "update", null, undefined, { kind: "updating" }],
     ["finished", {}, null, null, "2.0.0", { kind: "updated", version: "2.0.0" }],
     ["restarting", {}, "restart", null, undefined, { kind: "working", words: "Restarting…" }],
-    ["reloading", {}, "reload", null, undefined, { kind: "working", words: "Reloading…" }],
     ["uninstalling", offered, "uninstall", null, undefined, { kind: "working", words: "Uninstalling…" }],
     ["a flip shows on the switch alone", {}, "disable", null, undefined, null],
     ["a held update", { heldUpdate: held }, null, null, undefined, { kind: "held", version: "1.4.0", minHostVersion: "0.31.0" }],
@@ -140,14 +139,14 @@ describe("a row", () => {
 describe("the row's menu", () => {
   const noop = () => undefined;
   const menu = (p: PluginView, o: { available?: string[]; busy?: boolean } = {}): OverflowItem[] =>
-    pluginMenu(p, { available: new Set(o.available ?? []), busy: o.busy ?? false, onSurface: noop, onRestart: noop, onLogs: noop, onSecrets: noop, onReload: noop, onCopy: noop, onUninstall: noop });
+    pluginMenu(p, { available: new Set(o.available ?? []), busy: o.busy ?? false, onSurface: noop, onRestart: noop, onLogs: noop, onSecrets: noop, onCopy: noop, onUninstall: noop });
   const labels = (items: readonly OverflowItem[]) => items.map((i) => (i === "separator" ? "---" : i.label));
 
   it.each([
     ["a running plugin", plugin({ name: "p" }), ["Restart", "Logs", "Secrets", "---", "Uninstall"]],
     ["a disabled one", plugin({ name: "p", enabled: false, surfaces: [surface("a")] }), ["Logs", "Secrets", "---", "Uninstall"]],
     ["with surfaces", plugin({ name: "p", surfaces: [surface("a"), surface("b")] }), ["Open A", "Open B", "Restart", "Logs", "Secrets", "---", "Uninstall"]],
-    ["a dev plugin", plugin({ name: "p", dev: true }), ["Restart", "Logs", "Secrets", "Reload", "---", "Uninstall"]],
+    ["a dev plugin", plugin({ name: "p", dev: true }), ["Restart", "Logs", "Secrets", "---", "Uninstall"]],
     ["one made for another Code Foundry", plugin({ name: "p", state: "incompatible", needsUpdate: "plugin", surfaces: [surface("a")] }), ["Logs", "Secrets", "---", "Uninstall"]],
   ])("%s", (_name, p, want) => {
     expect(labels(menu(p))).toEqual(want);
@@ -162,7 +161,7 @@ describe("the row's menu", () => {
 
   it("a busy row starts nothing more; Logs still opens", () => {
     const disabled = menu(plugin({ name: "p", dev: true }), { busy: true }).flatMap((i) => (i !== "separator" && i.disabled ? [i.label] : []));
-    expect(disabled).toEqual(["Restart", "Reload", "Uninstall"]);
+    expect(disabled).toEqual(["Restart", "Uninstall"]);
   });
 });
 

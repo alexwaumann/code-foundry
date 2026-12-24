@@ -20,7 +20,6 @@ const m = vi.hoisted(() => ({
   disable: vi.fn(),
   update: vi.fn(),
   uninstall: vi.fn(),
-  remove: vi.fn(),
   setup: vi.fn(),
   install: vi.fn(),
   search: vi.fn(),
@@ -34,7 +33,6 @@ vi.mock("@/stores/skill", async (orig) => ({
   disableSkill: m.disable,
   updateSkill: m.update,
   uninstallSkill: m.uninstall,
-  removeLocalSkill: m.remove,
   runSkillSetup: m.setup,
   installSkill: m.install,
   searchSkills: m.search,
@@ -199,7 +197,7 @@ const type = (text: string) => {
 };
 
 beforeEach(() => {
-  for (const f of [m.enable, m.disable, m.update, m.uninstall, m.remove, m.setup, m.install, m.search, m.refresh]) f.mockReset().mockResolvedValue(true);
+  for (const f of [m.enable, m.disable, m.update, m.uninstall, m.setup, m.install, m.search, m.refresh]) f.mockReset().mockResolvedValue(true);
   notify.mockReset();
   m.owner.value = true;
   resetUpdateRuns();
@@ -328,7 +326,7 @@ describe("a row's menu", () => {
   it("Uninstall asks with the restart warning, then runs without the daemon asking again", async () => {
     let answered: boolean | undefined;
     m.uninstall.mockImplementation(async () => {
-      answered = await confirmPresenter("skill.uninstall")?.({ name: "skill.uninstall", args: { name: "pr-review" }, message: "" } as never);
+      answered = await confirmPresenter("skill.uninstall")?.({ name: "skill.uninstall", args: { skill: "pr-review" }, message: "" } as never);
       return true;
     });
     show();
@@ -350,18 +348,11 @@ describe("a row's menu", () => {
     });
   });
 
-  it("a local skill's Delete says it deletes the folder, with Cancel focused", async () => {
+  it("a local skill's menu has no Uninstall: Code Foundry did not install it, so its folder is the user's", async () => {
     show();
-    openMenu(within(installedRow("my-notes")).getByTestId("skill-row-menu"));
-    const item = await screen.findByTestId("skill-menu-remove");
-    expect(item.textContent).toBe("Delete");
-    fireEvent.click(item);
-    const dialog = await screen.findByTestId("skill-confirm");
-    expect(dialog.textContent).toContain("/Users/dev/.claude/skills/my-notes");
-    expect(within(dialog).getByText("Delete my-notes?")).toBeTruthy();
-    expect(within(dialog).getByTestId("skill-confirm-ok").textContent).toBe("Delete");
-    expect(within(dialog).getByTestId("skill-confirm-ok").getAttribute("data-variant")).toBe("destructive");
-    expect(document.activeElement).toBe(within(dialog).getByTestId("skill-confirm-cancel"));
+    fireEvent.contextMenu(installedRow("my-notes"));
+    const menu = await screen.findByTestId("skill-row-menu-context");
+    expect(within(menu).getAllByRole("menuitem").map((i) => i.textContent)).toEqual(["View SKILL.md"]);
   });
 
   it("right-click opens the same menu", async () => {

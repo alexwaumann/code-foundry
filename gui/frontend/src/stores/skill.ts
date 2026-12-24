@@ -34,11 +34,11 @@ import { useViewsStore } from "./views";
 import { runCommandForResult } from "./commands";
 import { getUiContext } from "./context";
 
-/** The daemon's RestartWarning (internal/command/commands_skill.go): disable, uninstall and remove say it. */
+/** The daemon's RestartWarning (internal/command/commands_skill.go): disabling and uninstalling say it. */
 export const RESTART_WARNING = "Threads that are running keep it until they restart. New threads pick this up at once.";
 
 /** What a row can have done to it. */
-export type SkillAction = "install" | "enable" | "disable" | "update" | "uninstall" | "remove" | "setup";
+export type SkillAction = "install" | "enable" | "disable" | "update" | "uninstall" | "setup";
 
 /** A failed action, shown under its row (the daemon's words). */
 export interface SkillFailure {
@@ -79,7 +79,7 @@ export interface SkillMarketplaceState {
   installedError: string;
   registries: SkillRegistriesView | null;
   registriesError: string;
-  /** skill.refresh is running (the Registries section's Refresh). */
+  /** skill.search --fresh is running (the Registries section's Refresh). */
   refreshing: boolean;
   /** The last epoch the daemon announced. */
   epoch: number;
@@ -338,12 +338,20 @@ function markEnabled(key: string, enabled: boolean): void {
   useSkillMarketplaceStore.setState((s) => (s.installed ? { installed: { ...s.installed, installed: s.installed.installed.map((r) => (r.key === key ? { ...r, enabled } : r)) } } : {}));
 }
 
+/** The command each action runs: disabling is skill.enable with enabled false. */
+const COMMANDS: Readonly<Record<SkillAction, string>> = {
+  install: "skill.install", enable: "skill.enable", disable: "skill.enable", update: "skill.update", uninstall: "skill.uninstall", setup: "skill.setup",
+};
+
+/** The command an action runs, for a confirm presenter that knows the action (stores/skillConfirm.ts). */
+export const skillCommandOf = (action: SkillAction): string => COMMANDS[action];
+
 /**
  * Runs one skill.* command for a row: busy while it runs, its failure kept under the row
  * (and toasted), a re-read after it. Null when it failed or the user declined a confirm.
  * A row already busy is left alone (null). No success toast: the row shows the new state
- * (its switch, Installed, its version; an uninstalled or removed row goes; setup's terminal
- * tab comes forward), as a saved setting does.
+ * (its switch, Installed, its version; an uninstalled row goes; setup's terminal tab comes
+ * forward), as a saved setting does.
  */
 async function act(item: SkillItemRef, action: SkillAction, args: Record<string, string>, opts: { ctx?: UiContextView } = {}): Promise<InvokeResultView | null> {
   const key = skillItemKey(item.kind, item.name, item.registry);
@@ -351,7 +359,7 @@ async function act(item: SkillItemRef, action: SkillAction, args: Record<string,
   setBusy(key, action);
   let failure = "";
   try {
-    const res = await deps.run(`skill.${action}`, args, { ...opts, inView: true, onError: (m) => (failure = m) });
+    const res = await deps.run(COMMANDS[action], args, { ...opts, inView: true, onError: (m) => (failure = m) });
     useSkillMarketplaceStore.setState((s) => ({ failures: applySkillFailure(s.failures, key, res === null && failure ? { action, message: failure } : null) }));
     if (res !== null && (action === "enable" || action === "disable")) markEnabled(key, action === "enable");
     if (res !== null) scheduleReload();
@@ -363,7 +371,7 @@ async function act(item: SkillItemRef, action: SkillAction, args: Record<string,
 
 /** The name and kind every action on a plugin or skill passes (the kind always, so a shared name never asks). */
 function nameKind(item: SkillItemRef): Record<string, string> {
-  return { name: skillCommandName(item.kind, item.name, item.registry), kind: item.kind };
+  return { skill: skillCommandName(item.kind, item.name, item.registry), kind: item.kind };
 }
 
 /** Installs a Browse entry: claude plugin install, or a copy into ~/.claude/skills. */
@@ -377,7 +385,7 @@ export async function enableSkill(item: SkillItemRef): Promise<boolean> {
 
 /** Disables (the daemon asks first, with the restart warning). */
 export async function disableSkill(item: SkillItemRef): Promise<boolean> {
-  return (await act(item, "disable", nameKind(item))) !== null;
+  return (await act(item, "disable", { ...nameKind(item), enabled: "false" })) !== null;
 }
 
 /** Updates to the marketplace's version (a missing skill is reinstalled). */
@@ -388,11 +396,6 @@ export async function updateSkill(item: SkillItemRef): Promise<boolean> {
 /** Uninstalls a plugin or a skill Code Foundry installed (the daemon asks first, with the restart warning). */
 export async function uninstallSkill(item: SkillItemRef): Promise<boolean> {
   return (await act(item, "uninstall", nameKind(item))) !== null;
-}
-
-/** Deletes a local skill's directory (skill.remove; the daemon asks first, naming it). It takes no kind: only skills are local. */
-export async function removeLocalSkill(item: SkillItemRef): Promise<boolean> {
-  return (await act(item, "remove", { name: item.name })) !== null;
 }
 
 /** Whether skill.setup has an owner for its terminal in ctx: a thread, a worktree or a project. */
@@ -406,18 +409,18 @@ export function canRunSetup(ctx: UiContextView = deps.context()): boolean {
  * shows its tab (and leaves Settings).
  */
 export async function runSkillSetup(item: SkillItemRef, opts: { reveal?: boolean } = {}): Promise<string | null> {
-  const res = await act(item, "setup", { name: item.name }, { ctx: deps.context() });
+  const res = await act(item, "setup", { skill: item.name }, { ctx: deps.context() });
   const id = res ? terminalIdFromResult(res.resultJson) : null;
   if (id && opts.reveal) deps.reveal(id);
   return id;
 }
 
-/** Updates every marketplace (skill.refresh: claude plugin marketplace update; network) and re-reads. */
+/** Updates every marketplace (skill.search --fresh: claude plugin marketplace update; network) and re-reads. */
 export async function refreshSkillMarketplaces(): Promise<boolean> {
   if (useSkillMarketplaceStore.getState().refreshing) return false;
   useSkillMarketplaceStore.setState({ refreshing: true });
   try {
-    const res = await deps.run("skill.refresh", {}, {});
+    const res = await deps.run("skill.search", { fresh: "true" }, {});
     if (res !== null) scheduleReload();
     return res !== null;
   } finally {

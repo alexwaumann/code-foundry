@@ -163,7 +163,7 @@ func TestKeyTablesAreCommandsNames(t *testing.T) {
 	}
 	// pr.open kept its name, and a key gives it a flag that it did not need before (keysGitHub).
 	kept := map[string]bool{"pr.open": true}
-	for step, table := range map[string]map[string]string{"keys-window": keysWindow, "keys-github": keysGitHub, "keys-app": keysApp} {
+	for step, table := range map[string]map[string]string{"keys-window": keysWindow, "keys-github": keysGitHub, "keys-app": keysApp, "keys-plugins": keysPlugins} {
 		for from, to := range table {
 			if _, ok := command.Renamed(from); !ok && !kept[from] {
 				t.Errorf("%s: %s is no name that internal/command renamed", step, from)

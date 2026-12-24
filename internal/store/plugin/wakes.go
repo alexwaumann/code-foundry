@@ -285,7 +285,7 @@ func (m *Manager) sweepWakes() {
 func (m *Manager) ResolveWake(_ context.Context, threadID, projectID, target string, args map[string]string) (map[string]string, error) {
 	plugin, source, err := parseWakeTarget(target)
 	if err != nil {
-		return nil, fmt.Errorf("%w: %v (code-foundry plugin wakes lists the wake sources)", ErrInvalidArgument, err)
+		return nil, fmt.Errorf("%w: %v (code-foundry plugin list <plugin> lists its wake sources)", ErrInvalidArgument, err)
 	}
 	p, ok := m.Snapshot().Plugin(plugin)
 	switch {
@@ -304,7 +304,7 @@ func (m *Manager) ResolveWake(_ context.Context, threadID, projectID, target str
 		if len(names) > 0 {
 			has = "it has " + strings.Join(names, ", ")
 		}
-		return nil, fmt.Errorf("%w: plugin %s has no wake source %q (%s; code-foundry plugin wakes %s)", ErrNotFound, plugin, source, has, plugin)
+		return nil, fmt.Errorf("%w: plugin %s has no wake source %q (%s; code-foundry plugin list %s)", ErrNotFound, plugin, source, has, plugin)
 	}
 	ctxv := m.wakeContext(threadID, projectID)
 	out := map[string]string{}

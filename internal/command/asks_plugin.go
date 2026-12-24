@@ -47,14 +47,18 @@ func installPluginAsk(b PluginRegistryBackend) func(context.Context, Context, Ar
 	}
 }
 
-// enablePluginAsk is plugin.enable's question: nothing to ask of a plugin that is on.
+// enablePluginAsk is plugin.enable's question: nothing to ask of a plugin that is on, or of
+// turning one off.
 func enablePluginAsk(b PluginBackend) func(context.Context, Context, Args) (*request.Ask, error) {
 	return func(ctx context.Context, _ Context, a Args) (*request.Ask, error) {
-		p, ok := pluginByName(ctx, b, a.String("name"))
+		if !a.Bool("enabled") {
+			return nil, nil
+		}
+		p, ok := pluginByName(ctx, b, a.String("plugin"))
 		if !ok || p.GetEnabled() {
 			return nil, nil // the call says what is wrong, or does nothing
 		}
-		args := map[string]string{"name": p.GetName()}
+		args := map[string]string{"plugin": p.GetName(), "enabled": "true"}
 		note := "The user enabled it before. It starts again, with the access it had."
 		if p.GetNeedsConsent() {
 			note = consentFacts(p.GetConsentText())
@@ -104,13 +108,14 @@ func buildNote(dir string) string {
 	return "The build runs in " + tildePath(dir) + " with your login shell, now and each time a file there changes, and does what the files there say then."
 }
 
-// devPluginAsk is plugin.dev's question: when it links a plugin that has not been agreed to,
-// turns one on again, or starts a build that is not running already (a watch, a new build
-// command, another folder). A thread that works on a plugin calls it again and again, so a yes
-// to the build alone may stand for the rest of the thread.
+// devPluginAsk is the question of plugin.install with a folder that it enables or builds:
+// when it links a plugin that has not been agreed to, turns one on again, or starts a build that
+// is not running already (a watch, a new build command, another folder). A thread that works on
+// a plugin calls it again and again, so a yes to the build alone may stand for the rest of the
+// thread.
 func devPluginAsk(b PluginBackend) func(context.Context, Context, Args) (*request.Ask, error) {
 	return func(ctx context.Context, _ Context, a Args) (*request.Ask, error) {
-		path := a.Path("path")
+		path := devParams(a).Path
 		dry, err := b.Dev(ctx, DevPluginParams{Path: path, DryRun: true, Force: a.Bool("force")})
 		if err != nil || dry == nil {
 			return nil, nil // the call refuses it
@@ -130,7 +135,8 @@ func devPluginAsk(b PluginBackend) func(context.Context, Context, Args) (*reques
 		if err := shown("build", build); err != nil {
 			return nil, err
 		}
-		args := map[string]string{"path": path, "force": strconv.FormatBool(a.Bool("force"))}
+		// enable keeps the call on this way when it gives neither --watch nor --build.
+		args := map[string]string{"ref": path, "enable": "true", "force": strconv.FormatBool(a.Bool("force"))}
 		if a.Has("watch") {
 			args["watch"] = strconv.FormatBool(watch)
 		}
@@ -138,7 +144,7 @@ func devPluginAsk(b PluginBackend) func(context.Context, Context, Args) (*reques
 			args["build"] = a.String("build")
 		}
 		ask := &request.Ask{Summary: "Develop the plugin " + p.GetName() + " in " + tildePath(p.GetDevPath()), Deny: denyLabel,
-			Call: &request.Call{Command: "plugin.dev", Args: args}}
+			Call: &request.Call{Command: "plugin.install", Args: args}}
 		var notes []string
 		switch {
 		case dry.NeedsConsent:
@@ -227,7 +233,7 @@ func installSource(ctx context.Context, b PluginRegistryBackend, ref string) plu
 // plugin can also bring hooks and MCP servers, which run as the user outside any sandbox.
 func installSkillAsk(skills SkillBackend) func(context.Context, Context, Args) (*request.Ask, error) {
 	return func(_ context.Context, _ Context, a Args) (*request.Ask, error) {
-		e, err := skills.EntryRef(a.String("name"), marketplace.Kind(a.String("kind")))
+		e, err := skills.EntryRef(a.String("skill"), marketplace.Kind(a.String("kind")))
 		if err != nil {
 			return nil, nil // the call says it
 		}
@@ -238,16 +244,16 @@ func installSkillAsk(skills SkillBackend) func(context.Context, Context, Args) (
 		if e.By != "" {
 			from += ", by " + e.By
 		}
-		args := map[string]string{"name": e.Name, "kind": string(e.Kind)}
+		args := map[string]string{"skill": e.Name, "kind": string(e.Kind)}
 		what, note := "skill", from+". Claude Code loads it in every new session, in Code Foundry and outside it."
 		if e.SetupScript != "" {
 			note += " It has a setup script, which runs outside the sandbox when it is set up."
 		}
 		if e.Kind == marketplace.KindPlugin {
-			args["name"] = e.Name + "@" + e.Registry
+			args["skill"] = e.Name + "@" + e.Registry
 			what, note = "Claude Code plugin", from+". Claude Code loads it in every new session, in Code Foundry and outside it, and its hooks and MCP servers run programs as you there."
 		}
-		if err := shown("name", e.Name+e.By); err != nil {
+		if err := shown("skill", e.Name+e.By); err != nil {
 			return nil, err
 		}
 		return &request.Ask{

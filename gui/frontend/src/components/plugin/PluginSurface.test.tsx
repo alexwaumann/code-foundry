@@ -162,7 +162,7 @@ describe("PluginSurface", () => {
     expect(screen.queryByText("Compare")).toBeNull();
     fireEvent.click(within(surface()).getByTestId("plugin-restart"));
     await tick();
-    expect(invocationsOf("plugin.restart").map((i) => i.args)).toEqual([{ name: "hello" }]);
+    expect(invocationsOf("plugin.restart").map((i) => i.args)).toEqual([{ plugin: "hello" }]);
     await send({ kind: "state", instance: INSTANCE, phase: "live", message: "", pluginState: "running" });
     expect(within(surface()).queryByTestId("plugin-down")).toBeNull();
     expect(surface().dataset.phase).toBe("live");
@@ -256,7 +256,7 @@ describe("PluginSurface's own states", () => {
       fireEvent.click(within(notice).getByTestId("plugin-enable"));
       await Promise.resolve();
     });
-    expect(invocationsOf("plugin.enable").map((i) => i.args)).toEqual([{ name: "hello" }]);
+    expect(invocationsOf("plugin.enable").map((i) => i.args)).toEqual([{ plugin: "hello" }]);
   });
 
   it("just turned on, before its commands re-list: the opening bars, not Not available here; one that cannot load has none either, and says why", async () => {
@@ -296,7 +296,7 @@ describe("a plugin's intents", () => {
       applyIntent({ kind: "showView", name: "panel.plugin.hello.demo?repo=Owner%2FRepo&number=42" });
     });
     await waitFor(() => {
-      expect(invocationsOf("plugin.open")[0]?.args).toEqual({ name: "hello", surface: "demo", repo: "Owner/Repo", number: "42" });
+      expect(invocationsOf("plugin.open")[0]?.args).toEqual({ plugin: "hello", view: "demo", repo: "Owner/Repo", number: "42" });
     });
     expect(useUiStore.getState().selection).toEqual({ kind: "thread", id: "s-3" });
   });

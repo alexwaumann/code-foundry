@@ -9,7 +9,7 @@ A wake source is an event an agent's thread waits for instead of polling: the ag
 host sends the plugin `wake/subscribed`, and the plugin fires the source (`h.FireWake`,
 below) when the event happens; every subscribed thread whose args the fire's
 match covers gets a `[code-foundry wake]` message. A wake only
-reaches threads that asked for it. `code-foundry plugin wakes <name>` lists them.
+reaches threads that asked for it. `code-foundry plugin list <name>` lists them.
 
 ```json
 "wakes": [
@@ -28,7 +28,7 @@ reaches threads that asked for it. `code-foundry plugin wakes <name>` lists them
 | Field | Rules |
 |---|---|
 | `name` | Required, a name as in `manifest.md`, unique. The subscription's target is `<plugin>/<name>`. |
-| `title` | Required, up to 80 characters; `plugin wakes` and `thread subscriptions` show it. |
+| `title` | Required, up to 80 characters; `plugin list <name>` and `thread subscriptions` show it. |
 | `description` | Up to 300 characters: when it fires, what the payload carries, what one subscription is about. |
 | `args` | Up to 16. Each: `name` (kebab case), `type` `string` (default), `int`, `bool`, `enum` (with `enum`) or `duration` (Go, over 0: `10s`), `description`, `required`, `default`, `context`. |
 
@@ -39,7 +39,7 @@ Otherwise the `default` is kept; a `required` arg left without a value refuses t
 subscription, naming it. An optional arg without a value is absent, so that
 subscription matches every fire of the source. Values are one line, at most 512 bytes.
 
-`plugin wakes` prints each arg's type, `required`, and its default after it ("default
+`plugin list <name>` prints each arg's type, `required`, and its default after it ("default
 this thread's id", "… pull request", "… project" for a context arg, else the `default`
 value), so an arg's `description` says what it selects ("Only this outcome"), never its
 default.

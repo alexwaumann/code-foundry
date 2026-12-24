@@ -78,7 +78,7 @@ is left out, and nothing says that it was.
 | "file.infer" | `{ checkouts, path, after? }` | The files that a path in a text may mean: `items`, `more`, and `next` to give as `after`. Open the only one, or ask. |
 | "file.directories" | `{ prefix }` | Folders that complete a path as it is typed: `items` (`path`, `name`, `git`), `more`, `completion`. |
 | "file.ignored" | `{ project, text?, limit? }` | What Git ignores in a project, and what `text` as a pattern would include in searches. |
-| "checkout.skills" | `{ checkouts?, user? }` | `items`: the skills of the checkouts' and the user's `.claude` folders: `name`, `description`, `path`. |
+| "skill.list" | `{ worktree?, user? }` | With `worktree` (the paths of checkouts) or `user`, `folders`: the skills of the checkouts' and the user's `.claude` folders: `name`, `description`, `path`. |
 
 A path in a result is relative to its `checkout`, so `{ base: checkout, path }` reads or opens
 it. Positions and ranges count characters as `Array.from(text)` has them.

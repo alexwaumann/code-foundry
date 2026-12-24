@@ -119,12 +119,12 @@ type Plugin struct {
 	Name string
 	// Dir is the package directory (a dev link resolved to the author's folder).
 	Dir string
-	// Dev: linked with `plugin dev`; DevPath is the linked folder. Dev plugins back off
+	// Dev: a folder linked with `plugin install <folder>`; DevPath is the linked folder. Dev plugins back off
 	// at most 2 s and never fail for crashing.
 	Dev     bool
 	DevPath string
 	// DevWatch: the daemon watches DevPath, builds on a change with DevBuild.Command and
-	// restarts the plugin (`plugin dev --watch`, devwatch.go). DevBuild is set for every
+	// restarts the plugin (`plugin install <folder> --enable --watch`, devwatch.go). DevBuild is set for every
 	// dev plugin; its State only while watched.
 	DevWatch bool
 	DevBuild DevBuild

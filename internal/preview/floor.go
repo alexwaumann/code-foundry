@@ -187,7 +187,7 @@ func (f Floor) InConfigHome(p string) bool {
 
 // KeptFromThreads reports whether p (absolute, cleaned) lies in a config home outside its
 // checkouts and its artifacts folder: what the daemon writes at a path that a thread chose may
-// not reach it (plugin new, plugin copy). A sandboxed thread writes in the artifacts folder
+// not reach it (plugin new). A sandboxed thread writes in the artifacts folder
 // itself, so it stays open, also by its old name where that leads to it; the token, the database
 // and its neighbours, the settings, the plugins and the versions of artifacts do not. It decides
 // as InConfigHome does, by file identity too.

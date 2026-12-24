@@ -153,7 +153,7 @@ func TestNextDaemonStopsWhatADeadOneLeft(t *testing.T) {
 		}
 	}
 	later(c, "thread.new", map[string]string{"prompt": "Go"})
-	later(c, "plugin.dev", map[string]string{"path": filepath.Join(home, "stuck"), "watch": "true", "build": stays("build")})
+	later(c, "plugin.install", map[string]string{"ref": filepath.Join(home, "stuck"), "enable": "true", "watch": "true", "build": stays("build")})
 	was := map[string]int{}
 	for _, kind := range []string{"claude", "command", "action", "left", "terminal", "backend", "build"} {
 		was[kind] = pids(kind, 1)[0]

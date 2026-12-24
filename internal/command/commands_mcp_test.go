@@ -51,7 +51,7 @@ func TestMcpCommandsAvailability(t *testing.T) {
 		{"no thread", command.Context{Window: true, ActiveView: "projects"}, false},
 	}
 	for _, tt := range tests {
-		for _, name := range []string{"thread.mcp", "thread.mcp-reconnect", "view.open.mcp"} {
+		for _, name := range []string{"mcp.list", "mcp.reconnect", "mcp.open"} {
 			c, _ := reg.Get(name)
 			if got := c.Available(tt.ctx); got != tt.want {
 				t.Errorf("%s %s: available = %v", tt.name, name, got)
@@ -72,34 +72,34 @@ func TestMcpCommands(t *testing.T) {
 		wantCalls []string
 	}{
 		{
-			name: "table", cmd: "thread.mcp", args: map[string]string{"id": "s1"},
+			name: "table", cmd: "mcp.list", args: map[string]string{"thread": "s1"},
 			wantMsg: []string{
 				"MCP servers: 1 of 3 connected (checked 12s ago, at the start of the last turn)",
 				"SERVER", "github      connected", "1.12.0", "linear      needs login", "playwright  failed",
-				"error: spawn npx ENOENT", "needs login: run claude in a shell and log in with /mcp, then thread mcp-reconnect --server 'linear'",
+				"error: spawn npx ENOENT", "needs login: run claude in a shell and log in with /mcp, then mcp reconnect 'linear'",
 			},
 			notMsg:    []string{"get_pull_request"},
 			wantCalls: []string{"McpStatus s1"},
 		},
 		{
-			name: "full", cmd: "thread.mcp", args: map[string]string{"id": "s1", "full": "true", "refresh": "true"},
+			name: "full", cmd: "mcp.list", args: map[string]string{"thread": "s1", "full": "true", "fresh": "true"},
 			wantMsg:   []string{"(checked just now)\n", "get_pull_request    read-only                        Get details of a pull request\n", "merge_pull_request  writes, destructive, open-world\n"},
 			wantCalls: []string{"McpStatus s1 refresh"},
 		},
 		{
-			name: "reconnect", cmd: "thread.mcp-reconnect", args: map[string]string{"id": "s1", "server": "playwright"},
+			name: "reconnect", cmd: "mcp.reconnect", args: map[string]string{"thread": "s1", "server": "playwright"},
 			wantMsg: []string{"reconnected playwright: connected"}, wantCalls: []string{"McpReconnect s1 playwright"},
 		},
 		{
-			name: "reconnect still failing", cmd: "thread.mcp-reconnect", args: map[string]string{"id": "s1", "server": "linear"}, reconnErr: "needs login",
+			name: "reconnect still failing", cmd: "mcp.reconnect", args: map[string]string{"thread": "s1", "server": "linear"}, reconnErr: "needs login",
 			wantMsg: []string{"reconnect linear failed: needs login (needs login)"}, wantCalls: []string{"McpReconnect s1 linear"},
 		},
 		{
-			name: "unknown server", cmd: "thread.mcp-reconnect", args: map[string]string{"id": "s1", "server": "nope"},
+			name: "unknown server", cmd: "mcp.reconnect", args: map[string]string{"thread": "s1", "server": "nope"},
 			wantErr: connect.CodeNotFound, wantCalls: []string{"McpReconnect s1 nope"},
 		},
 		{
-			name: "unknown thread", cmd: "thread.mcp", args: map[string]string{"id": "nope"},
+			name: "unknown thread", cmd: "mcp.list", args: map[string]string{"thread": "nope"},
 			wantErr: connect.CodeNotFound, wantCalls: []string{"McpStatus nope"},
 		},
 	}
@@ -135,12 +135,12 @@ func TestMcpCommands(t *testing.T) {
 	}
 }
 
-// view.open.mcp from the app opens the selected thread's MCP tab, and
+// mcp.open from the app opens the selected thread's MCP tab, and
 // sends no intent.
 func TestViewPanelMcpOpensATab(t *testing.T) {
 	reg, _, emit := newMcpRegistry(t)
 	uctx := command.Context{ActiveThreadID: "s1", Window: true, ActiveView: "thread"}
-	res, err := reg.Invoke(context.Background(), uctx, "view.open.mcp", nil)
+	res, err := reg.Invoke(context.Background(), uctx, "mcp.open", nil)
 	if err != nil {
 		t.Fatal(err)
 	}

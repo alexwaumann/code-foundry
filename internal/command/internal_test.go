@@ -29,7 +29,7 @@ var (
 	internalArgs = []string{
 		"file.export --replaces", "page.export --replaces", "pane.close --next",
 		"pane.focus --to", "pane.move --to",
-		"plugin.act --asked", "plugin.dev --consent-digest", "plugin.enable --consent-digest",
+		"plugin.act --asked", "plugin.enable --consent-digest", "plugin.install --consent-digest",
 		"tab.close --next", "thread.archive --next",
 		"thread.new --background-setup", "thread.new --compose", "thread.new --composer-prompt", "thread.new --draft-json",
 		"thread.new-like --background-setup", "thread.new-like --compose", "thread.new-like --composer-prompt", "thread.new-like --draft-json",

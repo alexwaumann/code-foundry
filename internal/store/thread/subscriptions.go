@@ -550,7 +550,7 @@ func subscribeTarget(o SubscribeOptions) (TargetKind, string, Condition, error) 
 		return TargetPullRequest, target, c, nil
 	case plugin != "":
 		if p, src, ok := strings.Cut(plugin, "/"); !ok || p == "" || src == "" || strings.Contains(src, "/") {
-			return "", "", "", fmt.Errorf("%w: %q is not <plugin>/<source> (code-foundry plugin wakes lists them)", ErrInvalidArgument, plugin)
+			return "", "", "", fmt.Errorf("%w: %q is not <plugin>/<source> (code-foundry plugin list <plugin> lists them)", ErrInvalidArgument, plugin)
 		}
 		switch o.Condition {
 		case "", CondFired, CondSettled:

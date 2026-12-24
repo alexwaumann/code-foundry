@@ -89,11 +89,11 @@ function team(w, scene) {
       if (!plugin || scene === "plugin-prompt") return;
       ask(pluginPrompt, scene === "plugin-build" ? 12 : 48);
       text("I’ll build a local plugin you can open in any workspace.");
-      run("code-foundry plugin new csv-diff ~ --frontend", "Created code-foundry-plugin-csv-diff");
+      run("code-foundry plugin new csv-diff ~ --from pulse", "Created code-foundry-plugin-csv-diff");
       text("I added two ways to compare the exports. I’ll test them with the same 38 transactions in reverse order.");
       run("bun test csv-diff", scene === "plugin-build" ? undefined : "3 passed");
       if (scene === "plugin-build") return;
-      run("code-foundry plugin dev ~/code-foundry-plugin-csv-diff --follow=false --yes", "running");
+      run("code-foundry plugin install ~/code-foundry-plugin-csv-diff --enable --follow=false --yes", "running");
       text("**CSV diff is ready.** Open **Compare CSVs** from the **+** menu in any pane. Try the sample exports or paste your own.");
       end(37);
     }

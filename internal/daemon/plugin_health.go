@@ -92,7 +92,7 @@ var openPluginsAction = notification.ActionSpec{Action: notification.Action{
 
 func pluginAction(label, command, plugin string) notification.ActionSpec {
 	return notification.ActionSpec{Action: notification.Action{
-		Label: label, Kind: notification.KindCommand, Command: command, Args: map[string]string{"name": plugin},
+		Label: label, Kind: notification.KindCommand, Command: command, Args: map[string]string{"plugin": plugin},
 	}, Resolves: noResolve}
 }
 

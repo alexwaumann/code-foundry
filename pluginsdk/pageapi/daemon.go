@@ -7,7 +7,7 @@ var (
 	// AppStatusRead is app.status.
 	AppStatusRead = watch[None, AppStatus]("app.status", AnyPage, "Which version of Code Foundry runs and its source, whether there is a newer one and how far its download is, the daemon's process, and whether the user has the window in front. update.progress moves several times a second during a download, so leave it out of select if you do not show it.")
 	// DaemonCapabilities is daemon.capabilities.
-	DaemonCapabilities = watch[None, Capabilities]("daemon.capabilities", AnyPage, "What Code Foundry can do: its commands, the pages and panels they open, what it draws of a reply, and the skills every thread gets. It is long, so select a part. What plugins add is in plugin.list, installed skills in skill.installed, and settings in settings.get.")
+	DaemonCapabilities = watch[None, Capabilities]("daemon.capabilities", AnyPage, "What Code Foundry can do: its commands, the pages and panels they open, what it draws of a reply, and the skills every thread gets. It is long, so select a part. What plugins add is in plugin.list, installed skills in skill.list, and settings in settings.get.")
 )
 
 // AppStatus is app.status's result.

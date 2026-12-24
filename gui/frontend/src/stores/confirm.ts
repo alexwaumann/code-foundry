@@ -55,7 +55,7 @@ const presenters = new Map<string, ConfirmPresenter>();
 
 /**
  * Lets a command confirm in its own dialog instead of the generic one (the plugin
- * consent dialog for plugin.enable and plugin.dev). Returns the unregister function.
+ * consent dialog for plugin.enable and plugin.install). Returns the unregister function.
  */
 export function registerConfirmPresenter(command: string, p: ConfirmPresenter): () => void {
   presenters.set(command, p);

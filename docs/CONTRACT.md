@@ -113,9 +113,9 @@ after it needs the next major version.
   later. It is an object, never a bare list (`list-bare`), since an array can gain nothing, not even
   that there is more of it. What is about the list stands beside `items` (`unseen` of
   `notification.list`, `pluginsDir` of `plugin.list`). A result with several lists names each for what
-  is in it (`theme.list`, `ember.followup.list`), and so does a record that has a list among its facts
-  (`servers` of `thread.mcp`, whose first fact is whether Claude has told them). A `<thing>.list`
-  gives its list in `items` all the same (`memory.list`, beside its limits). A field that is a list,
+  is in it (`theme.list`, `ember.followup.list`), and so does a record that has a list among its
+  facts. A `<thing>.list` gives its list in `items` all the same (`memory.list`, beside its limits;
+  `mcp.list`, beside whether Claude has told it the servers). A field that is a list,
   always whole, is an array, and the lint refuses one whose doc ends it at some number ("at most 20").
 * **A yes/no flag that is given is a value.** `--open=false` closes, however often it is said; only
   a call without the flag toggles, where a verb toggles at all. So one yes/no is one flag, never two

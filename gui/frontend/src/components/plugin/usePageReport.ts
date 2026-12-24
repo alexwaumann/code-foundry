@@ -4,7 +4,7 @@ import type { PageError } from "@/lib/pageErrors";
 
 /**
  * Tells the daemon what went wrong in the document on screen, which is where the plugin's log
- * and `plugin surface` have it from. `failure` is why it ended, null while it is up. A document
+ * and `plugin check` have it from. `failure` is why it ended, null while it is up. A document
  * without errors is only worth a word when the one before it had some.
  */
 export function usePageReport(page: { instance: string; preferencesId: string | undefined; version: number }, failure: string | null, errors: readonly PageError[]) {

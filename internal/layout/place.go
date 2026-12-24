@@ -76,6 +76,11 @@ func viewport(w, h float64) (float64, float64) {
 //
 // Merge says that Tab has only the params that were asked for, "" for one to take away. An open
 // tab of its identity keeps the others, and its title (mergeTab).
+//
+// Index and Edge say where it goes when the caller says it, as move_tab takes them: Index its
+// place in Pane's strip, Edge a new pane on that side of Pane, or of the whole pane area without
+// one, which takes Frac of the room. The tab is placed, and then moved there, in one change; an
+// open tab moves too. It is then placed now, also from inside a thread whose tab is not shown.
 type OpenSurface struct {
 	// ResumeCompanion is a daemon-only selector. Resolve an existing task
 	// instead of passing a snapshot of a possibly moved or reset terminal.
@@ -89,6 +94,9 @@ type OpenSurface struct {
 	User   bool    `json:"user,omitempty"`
 	By     string  `json:"by,omitempty"`
 	Merge  bool    `json:"merge,omitempty"`
+	Index  *int    `json:"index,omitempty"`
+	Edge   Edge    `json:"edge,omitempty"`
+	Frac   float64 `json:"frac,omitempty"`
 	W      float64 `json:"w,omitempty"`
 	H      float64 `json:"h,omitempty"`
 }
@@ -131,7 +139,11 @@ func (o *OpenSurface) apply(t *tx) (Result, error) {
 			return Result{}, err
 		}
 	}
-	if o.By != "" && !o.Focus && tb.IsLinked() && tb.Kind != "compose" && t.ownerOnScreen(tb.Thread) == "" && t.ownerOnScreen(o.By) == "" {
+	placed := o.Index != nil || o.Edge != ""
+	if placed && (o.Kind() == "compose" || o.Index != nil && o.Pane == "" || o.Index != nil && o.Edge != "") {
+		return Result{}, fmt.Errorf("index goes with a pane and no edge, and a composer goes where a thread opens: %w", ErrInvalidArgument)
+	}
+	if !placed && o.By != "" && !o.Focus && tb.IsLinked() && tb.Kind != "compose" && t.ownerOnScreen(tb.Thread) == "" && t.ownerOnScreen(o.By) == "" {
 		return t.openLater(sp, tb, o.Merge, o.Pane, o.By)
 	}
 	if o.Merge {
@@ -150,10 +162,58 @@ func (o *OpenSurface) apply(t *tx) (Result, error) {
 	// does not open an owner). A tab that is already open keeps its own (placeExisting).
 	tb.Stays = o.User && tb.IsLinked() && !t.ownerOpen(sp, tb.Thread)
 	res, err := t.place(sp, pane, tb, o.Focus, w, h)
+	if err == nil && placed {
+		res, err = t.moveOpened(res, o)
+	}
 	if err == nil && keep != nil && res.Pane == keep.ID && keep.TabIndex(o.Behind) >= 0 {
 		keep.Active = o.Behind
 	}
 	return res, err
+}
+
+// moveOpened moves the tab that o just placed (res) where o's Index and Edge say, as move_tab
+// does, and leaves the user's focus where it was unless o takes it.
+func (t *tx) moveOpened(res Result, o *OpenSurface) (Result, error) {
+	sp, err := t.space(res.Space)
+	if err != nil {
+		return Result{}, err
+	}
+	focused, mru := sp.Focus, slices.Clone(sp.MRU)
+	var active string
+	if fp := paneByID(sp, focused); fp != nil {
+		active = fp.Active
+	}
+	mv := &MoveTab{Tab: res.Tab, Pane: o.Pane, Index: o.Index, Edge: o.Edge, Frac: o.Frac, W: o.W, H: o.H}
+	moved, err := mv.apply(t)
+	if err != nil {
+		return Result{}, err
+	}
+	res.Space, res.Pane, res.Rule = moved.Space, moved.Pane, "pane"
+	to, err := t.space(moved.Space)
+	if err != nil {
+		return Result{}, err
+	}
+	pane := paneByID(to, moved.Pane)
+	if o.Focus || pane == nil {
+		return res, nil
+	}
+	// move_tab focuses what it moves: give the focus back, and show the tab as a placed one.
+	if fp := paneByID(sp, focused); fp != nil {
+		sp.Focus, sp.MRU = focused, mru
+		if fp.TabIndex(active) >= 0 {
+			fp.Active = active
+		}
+	}
+	t.show(to, pane, res.Tab, false)
+	return res, nil
+}
+
+// Kind is the kind of the tab that it opens, "" for none.
+func (o *OpenSurface) Kind() string {
+	if o.Tab == nil {
+		return ""
+	}
+	return o.Tab.Kind
 }
 
 // place opens tab tb in space sp by the rules above; chosen is the caller's pane or nil.

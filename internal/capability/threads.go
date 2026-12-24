@@ -47,7 +47,7 @@ var threadProcedures = map[string]bool{
 	v1connect.SearchServiceGetProcedure:        true,
 	v1connect.SearchServiceStopProcedure:       true,
 
-	// plugin surface, plugin dev and plugin logs, for writing a plugin. They only read: a page as
+	// plugin check, plugin install and plugin logs, for writing a plugin. They only read: a page as
 	// it changes, a picture of one, and what the plugin logs, as plugin.logs prints it.
 	v1connect.PluginServiceWatchSurfaceProcedure: true,
 	v1connect.PluginServiceShotSurfaceProcedure:  true,

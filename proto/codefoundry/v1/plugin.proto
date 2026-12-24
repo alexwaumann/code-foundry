@@ -56,7 +56,7 @@ service PluginService {
   // Act forwards one of the page's actions to the plugin as surface/act and returns once
   // the plugin has answered; its error is the plugin's message (the GUI toasts it).
   rpc Act(SurfaceActRequest) returns (SurfaceActResponse) {}
-  // ShotSurface is a PNG of a surface instance as the app draws it (plugin surface
+  // ShotSurface is a PNG of a surface instance as the app draws it (plugin check
   // --shot). The daemon hands the request to the app's host, which holds
   // UiService.WatchShots, and waits up to 15 s for its PublishShot; it never writes a file
   // and never starts the app. FailedPrecondition when no app is open or the app could not
@@ -154,7 +154,7 @@ message Plugin {
   bool enabled = 6;
   reserved 7, 13, 14, 23, 36;
   reserved "disabled_reason", "permissions", "granted", "capabilities", "page_credentials";
-  // Linked with `plugin dev`; dev_path is the linked folder.
+  // A folder that `plugin install` linked; dev_path is the folder.
   bool dev = 8;
   string dev_path = 9;
   // The package directory.
@@ -191,7 +191,7 @@ message Plugin {
   // --plugin <plugin>/<source>`.
   repeated PluginWake wakes = 31;
   // A dev plugin whose folder the daemon watches: on a change it runs dev_build.command
-  // and restarts the plugin (`plugin dev --watch`).
+  // and restarts the plugin (`plugin install <folder> --watch`).
   bool dev_watch = 32;
   // A dev plugin's build command and, while watched, its last build.
   PluginDevBuild dev_build = 33;
@@ -372,7 +372,7 @@ message SurfaceRef {
   string surface = 2;
   UiContext context = 3;
   // Instead of a surface and target: the key of an instance the daemon already has (one
-  // opened before, e.g. by plugin.surface), as SurfaceState.instance names it.
+  // opened before, e.g. by plugin.check), as SurfaceState.instance names it.
   string instance = 4;
   // A plugin tab's saved scope, e.g. pr:owner/name#42 or item:build-7, or the file a File
   // tab shows, file:/absolute/path, with its thread in context.
@@ -692,9 +692,9 @@ message SurfaceActResponse {
 message ShotSurfaceRequest {
   // The surface, with the context the panel would show it in.
   SurfaceRef ref = 1;
-  // The instance that plugin.surface opened (SurfaceState.instance).
+  // The instance that plugin.check opened (SurfaceState.instance).
   string instance = 2;
-  // Draw a view of at least this version (the one plugin surface printed).
+  // Draw a view of at least this version (the one plugin check printed).
   uint64 min_version = 3;
   // The viewport in CSS pixels (0: 420 by 900; 280 to 1600 wide, 200 to 4000 tall).
   int32 width = 4;

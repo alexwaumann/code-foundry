@@ -16,7 +16,10 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	core "github.com/alexwaumann/code-foundry/internal/layout"
 	"github.com/alexwaumann/code-foundry/internal/shot"
+	layoutstore "github.com/alexwaumann/code-foundry/internal/store/layout"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // GetSurfaceParams is what Plugin.GetSurface takes.
@@ -36,7 +39,7 @@ type GetSurfaceResult struct {
 	View *v1.SurfaceView
 }
 
-// PluginSurfaceBackend is what plugin.surface and plugin.act need of internal/api's Plugin.
+// PluginSurfaceBackend is what plugin.check, plugin.act and plugin.open need of internal/api's Plugin.
 type PluginSurfaceBackend interface {
 	GetSurface(context.Context, GetSurfaceParams) (*GetSurfaceResult, error)
 	Act(context.Context, *connect.Request[v1.SurfaceActRequest]) (*connect.Response[v1.SurfaceActResponse], error)
@@ -51,26 +54,26 @@ func UiContextToProto(c Context) *v1.UiContext {
 	}
 }
 
-// surfaceArgs are the args naming a surface instance: plugin, surface, and the
+// surfaceArgs are the args naming a surface instance: plugin, view, and the
 // context its scope reads (thread or project; --context-* work too).
 func surfaceArgs() []ArgSpec {
 	return []ArgSpec{
-		{Name: "name", Type: String, Required: true, Positional: true, Description: "Plugin name (code-foundry plugin list)"},
-		{Name: "surface", Type: String, Required: true, Positional: true, Description: "Surface id (code-foundry plugin list shows them)"},
-		{Name: "thread", Type: String, Context: ContextThread, ID: ThreadID, Description: "Thread a thread or pr scoped surface is for" + IDHelp},
-		{Name: "repo", Type: String, Description: "Repository owner/name for a pr surface (with --number)"},
+		{Name: "plugin", Type: String, Required: true, Positional: true, Description: "Plugin name (code-foundry plugin list)"},
+		{Name: "view", Type: String, Required: true, Positional: true, Description: "The view's id (code-foundry plugin list shows them)"},
+		{Name: "thread", Type: String, Context: ContextThread, ID: ThreadID, Description: "Thread a thread or pr scoped view is for" + IDHelp},
+		{Name: "repo", Type: String, Description: "Repository owner/name for a pr view (with --number)"},
 		{Name: "number", Type: Int, Description: "Pull request number for --repo"},
-		{Name: "item", Type: String, Description: "Stable id for an item surface"},
-		{Name: "file", Type: Path, Description: "File for a file surface (with --thread as the thread of its tab)"},
-		{Name: "worktree", Type: Path, Description: "Checkout for a worktree surface, as the app's Diff tab gives it (with --thread as the thread of its tab)"},
-		{Name: "project", Type: String, Context: ContextProject, Description: "Project a project scoped surface is for"},
+		{Name: "item", Type: String, Description: "Stable id for an item view"},
+		{Name: "file", Type: Path, Description: "File for a file view (with --thread as the thread of its tab)"},
+		{Name: "worktree", Type: Path, Description: "Checkout for a worktree view, as the app's Diff tab gives it (with --thread as the thread of its tab)"},
+		{Name: "project", Type: String, Context: ContextProject, Description: "Project a project scoped view is for"},
 	}
 }
 
 // Explicit targets are independent of the caller's current selection.
 // Only a deliberate --thread can link the tab to a thread.
 func surfaceRef(uctx Context, a Args) (*v1.SurfaceRef, error) {
-	ref := &v1.SurfaceRef{Plugin: a.String("name"), Surface: a.String("surface"), Context: UiContextToProto(uctx)}
+	ref := &v1.SurfaceRef{Plugin: a.String("plugin"), Surface: a.String("view"), Context: UiContextToProto(uctx)}
 	var given []string // the kinds of target
 	for _, name := range []string{"file", "worktree", "item", "repo", "number"} {
 		if a.Blank(name) {
@@ -109,18 +112,27 @@ func surfaceRef(uctx Context, a Args) (*v1.SurfaceRef, error) {
 
 // PluginTabBackend opens a validated plugin target in the daemon layout.
 type PluginTabBackend interface {
-	// OpenPluginTab opens ref's tab in pane ("" places it), for the thread by when one asked
-	// (Context.AskingThread).
-	OpenPluginTab(ctx context.Context, ref *v1.SurfaceRef, pane string, focus bool, by string) (Result, error)
+	// OpenPluginTab opens ref's tab where at says.
+	OpenPluginTab(ctx context.Context, ref *v1.SurfaceRef, at PluginPlacement) (Result, error)
 }
 
-func pluginOpen(b PluginSurfaceBackend) Command {
+// PluginPlacement is where plugin.open puts a tab: as placeArgs say it (the zero place lets the
+// placement rules say), whether it takes the user's focus, and the thread that asked
+// (Context.AskingThread).
+type PluginPlacement struct {
+	Pane  string
+	Index *int
+	Edge  core.Edge
+	Size  float64
+	Focus bool
+	By    string
+}
+
+func pluginOpen(b PluginSurfaceBackend, lay layoutstore.Store) Command {
 	return Command{
-		Name: "plugin.open", JSON: reflect.TypeFor[PluginTab](), Title: "Open Plugin Tab", Category: "Plugin", NoPalette: true, NoKeybinding: true,
-		Description: "Open or find a plugin tab. Address a pull request with --repo and --number, or a plugin item with --item. Link it with --thread if desired.",
-		Args: append(slices.DeleteFunc(surfaceArgs(), func(a ArgSpec) bool { return slices.Contains([]string{"project", "file", "worktree"}, a.Name) }),
-			ArgSpec{Name: "pane", Type: String, ID: PaneID, Description: "Place a new tab in this pane" + IDHelp},
-			ArgSpec{Name: "focus", Type: Bool, Description: "Take focus when the user asks to see the tab"}),
+		Name: "plugin.open", JSON: reflect.TypeFor[pageapi.NavigationResult](), Title: "Open Plugin Tab", Category: "Plugin", NoPalette: true, NoKeybinding: true,
+		Description: "Open or find a plugin's view in a tab. Address a pull request with --repo and --number, or a plugin item with --item. Link it with --thread if desired.",
+		Args:        append(pluginOpenArgs(), placeArgsNotForPages()...),
 		Run: func(ctx context.Context, c Context, a Args) (Result, error) {
 			backend, ok := b.(PluginTabBackend)
 			if !ok {
@@ -130,16 +142,40 @@ func pluginOpen(b PluginSurfaceBackend) Command {
 			if err != nil {
 				return Result{}, err
 			}
-			focus := c.FromUser()
-			if a.Given("focus") {
-				focus = a.Bool("focus")
+			var st *core.State
+			if lay != nil {
+				st = lay.Snapshot().State
+			} else if a.Has("beside") {
+				return Result{}, errNoLayout
 			}
-			return backend.OpenPluginTab(ctx, ref, a.String("pane"), focus, c.AskingThread())
+			p, err := layout{}.place(st, a, "")
+			if err != nil {
+				return Result{}, err
+			}
+			res, err := backend.OpenPluginTab(ctx, ref, PluginPlacement{Pane: p.Pane, Index: p.Index, Edge: p.Edge, Size: p.Size,
+				Focus: wantsFocus(c, a), By: c.AskingThread()})
+			if tab, ok := res.JSON.(PluginTab); ok {
+				// What a page's plugin.open gives: the message has the tab's ids.
+				res.JSON = pageapi.NavigationResult{Existing: tab.Existing, Focused: tab.Focused}
+			}
+			return res, err
 		},
 	}
 }
 
-// settleArg is plugin.surface's and plugin.act's --settle.
+// pluginOpenArgs are plugin.open's own: surfaceArgs but a file, worktree or project view's. A
+// page's plugin.open opens a view of its own plugin for its own thread, so it names neither.
+func pluginOpenArgs() []ArgSpec {
+	args := slices.DeleteFunc(surfaceArgs(), func(a ArgSpec) bool { return slices.Contains([]string{"project", "file", "worktree"}, a.Name) })
+	for i, a := range args {
+		if a.Name == "plugin" || a.Name == "thread" {
+			args[i] = notForPages(a)
+		}
+	}
+	return args
+}
+
+// settleArg is plugin.check's and plugin.act's --settle.
 func settleArg(def, what string) ArgSpec {
 	return withDefault(ArgSpec{Name: "settle", Type: String,
 		Description: "Wait until no new view has come for this long (a Go duration: 2s, 500ms; at most 30s) " + what}, def)
@@ -161,21 +197,21 @@ func settleOf(a Args) (time.Duration, error) {
 	return min(d, maxSettle), nil
 }
 
-// RegisterPluginSurface registers plugin.surface and plugin.act: a plugin surface
+// RegisterPluginSurface registers plugin.open, and plugin.check and plugin.act: a plugin's view
 // without the GUI, for debugging and for agents.
-func RegisterPluginSurface(r *Registry, b PluginSurfaceBackend) error {
+func RegisterPluginSurface(r *Registry, b PluginSurfaceBackend, lay layoutstore.Store) error {
 	return r.RegisterAll(needs(b,
-		pluginOpen(b),
+		pluginOpen(b, lay),
 		Command{
-			Name:      "plugin.surface",
+			Name:      "plugin.check",
 			JSON:      pluginSurfaceJSON,
 			NoPalette: true,
-			Title:     "Show Plugin Surface View",
-			Description: "Open a plugin surface for a context (a thread for a thread scoped one: --context-thread) as the " +
+			Title:     "Check Plugin View",
+			Description: "Open a plugin's view for a context (a thread for a thread scoped one: --context-thread) as the " +
 				"tab would, wait for its view, and print what its page is given: the model, the actions and the requests " +
 				"(code-foundry plugin act). It returns at the first view; --settle 2s waits until no new view has " +
-				"come for 2 s (a surface that shows \"Loading\" first). --watch keeps printing new views and toasts " +
-				"(CLI). --shot out.png then writes a PNG of the surface as the open app draws it (CLI).",
+				"come for 2 s (a view that shows \"Loading\" first). --watch keeps printing new views and toasts " +
+				"(CLI). --shot out.png then writes a PNG of the view as the open app draws it (CLI).",
 			Category:     "Plugin",
 			NoKeybinding: true,
 			Args: append(surfaceArgs(), settleArg("", "before printing"),
@@ -185,7 +221,7 @@ func RegisterPluginSurface(r *Registry, b PluginSurfaceBackend) error {
 				ArgSpec{Name: "select", Type: String, Repeatable: true, Description: "With --read: " + selectDescription},
 				ArgSpec{Name: "watch", Type: Bool, Description: "CLI: keep printing updates until interrupted (text, so not with --json)"},
 				ArgSpec{Name: "design", Type: Path, Description: "CLI: write four PNGs and report.json to a new directory. Checks light and dark at 320 and 840 CSS pixels wide with the app open"},
-				ArgSpec{Name: "shot", Type: Path, Description: "CLI: after the view, write a PNG of the surface as the app draws it to this file (the app must be open)"},
+				ArgSpec{Name: "shot", Type: Path, Description: "CLI: after the view, write a PNG of the view as the app draws it to this file (the app must be open)"},
 				withDefault(ArgSpec{Name: "width", Type: Int, Description: fmt.Sprintf("--shot's viewport width in CSS pixels (%d to %d)", shot.MinWidth, shot.MaxWidth)}, strconv.Itoa(shot.DefaultWidth)),
 				withDefault(ArgSpec{Name: "height", Type: Int, Description: fmt.Sprintf("--shot's viewport height in CSS pixels (%d to %d); a taller view is cut off", shot.MinHeight, shot.MaxHeight)}, strconv.Itoa(shot.DefaultHeight)),
 			),
@@ -222,16 +258,16 @@ func RegisterPluginSurface(r *Registry, b PluginSurfaceBackend) error {
 			Name:      "plugin.act",
 			JSON:      pluginSurfaceJSON,
 			NoPalette: true,
-			Title:     "Act on Plugin Surface",
-			Description: "Run one of the actions of a plugin surface's page, as a click in the page would. Name it by its " +
-				"key (code-foundry plugin surface lists them). It goes to the plugin, whose error is the command's. Then it prints " +
+			Title:     "Act on Plugin View",
+			Description: "Run one of the actions of a plugin view's page, as a click in the page would. Name it by its " +
+				"key (code-foundry plugin check lists them). It goes to the plugin, whose error is the command's. Then it prints " +
 				"the view once no new one has come for --settle (default 500ms); --quiet prints only what happened.",
 			Category:     "Plugin",
 			NoKeybinding: true,
 			Args: append(surfaceArgs(),
 				ArgSpec{Name: "action", Type: String, Positional: true, Description: "The action's name"},
 				ArgSpec{Name: "request", Type: String, Description: "Send --args to a request listed by the current page of a plugin with a backend and print its JSON reply"},
-				ArgSpec{Name: "invoke", Type: String, Description: "Run one of the actions of the app listed as commands by plugin surface --model and print its result. A question it has goes to the app's window, unless --yes answers it."},
+				ArgSpec{Name: "invoke", Type: String, Description: "Run one of the actions of the app listed as commands by plugin check --model and print its result. A question it has goes to the app's window, unless --yes answers it."},
 				pageArgsArg, pageVersionArg,
 				ArgSpec{Name: "asked", Type: String, Internal: ForQuestion, Description: "What the user said yes to: a call that is no longer that runs nothing"},
 				settleArg("500ms", "before printing the view"),
@@ -317,22 +353,22 @@ func pluginAct(ctx context.Context, b PluginSurfaceBackend, uctx Context, a Args
 	}
 	view := got.View
 	if view == nil {
-		return Result{}, fmt.Errorf("%s %s sent no view yet (%s)", a.String("name"), a.String("surface"), surfaceStateWords(got.State))
+		return Result{}, fmt.Errorf("%s %s sent no view yet (%s)", a.String("plugin"), a.String("view"), surfaceStateWords(got.State))
 	}
 	req := &v1.SurfaceActRequest{Ref: ref, Instance: view.GetInstance(), Version: cmp.Or(uint64(max(a.Int("version"), 0)), view.GetVersion()),
 		Action: key, Context: ref.Context}
 	// An action runs the plugin's own code, so an unnamed caller is asked about the action
 	// itself. The question pins the view it saw, so that is the version a yes comes back with.
 	asked := func(version uint64) string {
-		return actAsked(a.String("name"), a.String("surface"), version, key)
+		return actAsked(a.String("plugin"), a.String("view"), version, key)
 	}
 	agreed, err := agreedTo(ctx, uctx, a, asked(req.GetVersion()))
 	if err != nil {
 		return Result{}, err
 	}
 	if !agreed {
-		return Result{}, &ConfirmError{Command: "plugin.act", Title: "Act on Plugin Surface", Label: "Allow",
-			Message: fmt.Sprintf("Press %q on the %q surface of plugin %q?", key, a.String("surface"), a.String("name")),
+		return Result{}, &ConfirmError{Command: "plugin.act", Title: "Act on Plugin View", Label: "Allow",
+			Message: fmt.Sprintf("Press %q on the %q view of plugin %q?", key, a.String("view"), a.String("plugin")),
 			Bind:    map[string]string{"version": strconv.FormatUint(view.GetVersion(), 10), "asked": asked(view.GetVersion())}}
 	}
 	res, err := b.Act(ctx, connect.NewRequest(req))
@@ -382,7 +418,7 @@ func pageErrorLines(s *v1.SurfaceState) []string {
 	return out
 }
 
-// FormatSurface is plugin.surface's output: the instance, its state, what its page did not
+// FormatSurface is plugin.check's output: the instance, its state, what its page did not
 // catch, and what the page is given (indented JSON).
 func FormatSurface(res *GetSurfaceResult) string {
 	var sb strings.Builder
@@ -406,7 +442,7 @@ func FormatSurface(res *GetSurfaceResult) string {
 	return strings.TrimRight(sb.String(), "\n")
 }
 
-// FormatSurfaceUpdate is one WatchSurface update as plugin.surface --watch prints it;
+// FormatSurfaceUpdate is one WatchSurface update as plugin.check --watch prints it;
 // "" for a heartbeat.
 func FormatSurfaceUpdate(u *v1.SurfaceUpdate) string {
 	switch {

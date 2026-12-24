@@ -6,7 +6,7 @@ import (
 )
 
 // TakeoverError refuses a plugin package whose name another source's plugin has, or had and
-// left its consent, secrets, data or threads behind. plugin.install and plugin.dev answer it with
+// left its consent, secrets, data or threads behind. plugin.install answers it with
 // the question whether to delete those, which --force answers.
 type TakeoverError struct {
 	Name     string

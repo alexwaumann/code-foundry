@@ -2,7 +2,7 @@
  * The plugin store in the mock daemon (internal/store/plugin Manager, as PluginService
  * serves it): the installed plugins and their manifests, enable/disable/restart with the
  * states they pass through, consent and its digest, logs, secrets, the session
- * environment, plugin health cards, install/update/uninstall, plugin.dev links, and the
+ * environment, plugin health cards, install/update/uninstall, folder links, and the
  * surfaces: their scopes, instances (opened, closed and reopened as their context comes
  * and goes), GetSurface and acts checked against the view version they name.
  *
@@ -108,7 +108,7 @@ function precondition(msg: string): ConnectError {
   return new ConnectError(`failed precondition: ${msg}`, Code.FailedPrecondition);
 }
 
-/** command.TakeoverError: a name another source's plugin left its data behind under, which plugin.install and plugin.dev ask about. */
+/** command.TakeoverError: a name another source's plugin left its data behind under, which plugin.install asks about. */
 export interface Takeover {
   name: string;
   from: string;
@@ -461,7 +461,7 @@ const DEFAULT_SURFACE_WAIT_MS = 10_000;
 const GET_SURFACE_SETTLE_MS = 200;
 const MAX_SURFACE_SETTLE_MS = 30_000;
 
-/** ShotSurface's and plugin.surface's viewport bounds (internal/shot). */
+/** ShotSurface's and plugin.check's viewport bounds (internal/shot). */
 export const SHOT = { minWidth: 280, maxWidth: 1600, minHeight: 200, maxHeight: 4000, width: 420, height: 900 };
 
 export class MockPlugins {
@@ -1154,7 +1154,7 @@ export class MockPlugins {
   }
 
   /**
-   * Reload (plugin.reload): every folder read again. A plugin whose folder went is stopped,
+   * Reload, after a change in the plugins folder or a manifest (plugin.WatchFolder): every folder read again. A plugin whose folder went is stopped,
    * let go and dropped (removedName); one whose folder came back returns as its row left it.
    */
   reload(): void {
@@ -1454,7 +1454,7 @@ export class MockPlugins {
     this.start(p);
   }
 
-  /** plugin.dev: link the folder under its manifest's name and enable it (dry run: only what enabling would ask). */
+  /** plugin.install of a folder that it enables: link the folder under its manifest's name and enable it (dry run: only what enabling would ask). */
   dev(
     dir: string,
     o: { consent: boolean; dryRun: boolean; force: boolean; shown?: string; watch?: boolean; build?: string },
@@ -1477,7 +1477,7 @@ export class MockPlugins {
     if (o.dryRun || (needs && !o.consent)) {
       const shown = cur ? this.msg(cur) : undefined;
       return {
-        // Whether it watches once it is on, and what it builds with: plugin.dev's question shows a sandboxed thread the build.
+        // Whether it watches once it is on, and what it builds with: plugin.install's question shows a sandboxed thread the build.
         plugin: {
           ...(shown ?? {}), name, dir: real, dev: true, devPath: real, version: m.version, displayName: displayName(m), state: cur?.state ?? PluginState.DISABLED, enabled: cur?.enabled ?? false, needsConsent: needs, issues: warnings,
           devWatch: cur?.devWatch ?? false, devBuild: create(PluginDevBuildSchema, { command: devBuildCommand(cur?.devBuild ?? "") }),
@@ -1505,7 +1505,7 @@ export class MockPlugins {
     const ref = raw.trim();
     if (ref === "") throw invalid("what to install: a plugin name, owner/repo, or a folder");
     if (ref.startsWith("/") || ref.startsWith("~")) return { kind: "path", target: ref.startsWith("~") ? HOME + ref.slice(1) : ref, version: "" };
-    if (ref.startsWith(".")) throw invalid(`${q(ref)} is a relative path: give an absolute one, or run \`code-foundry plugin dev ${ref}\`, which resolves it`);
+    if (ref.startsWith(".")) throw invalid(`${q(ref)} is a relative path: give an absolute one, or run \`code-foundry plugin install ${ref}\` in a terminal, which resolves it`);
     if (ref.includes("/")) {
       const [repo = "", tag = ""] = ref.split("@");
       if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo) || ref.split("@").length > 2) throw invalid(`${q(ref)} is not owner/repo[@vX.Y.Z]`);
@@ -1520,7 +1520,7 @@ export class MockPlugins {
     return { kind: "registry", target: name, version };
   }
 
-  /** plugin.install: a registry name, a GitHub release, or a folder (linked like plugin dev). */
+  /** plugin.install: a registry name, a GitHub release, or a folder (linked only; enabling one is dev). */
   async install(req: { ref: string; force: boolean; enable: boolean; consent: boolean }): Promise<InstallInit> {
     const ref = this.parseRef(req.ref);
     if (ref.kind === "path") return this.installLink(ref.target, req);
@@ -1959,7 +1959,7 @@ export class MockPlugins {
     }
   }
 
-  /** plugin.surface (api.Plugin.GetSurface): open it as a tab would, wait for a current view and settle. */
+  /** plugin.check (api.Plugin.GetSurface): open it as a tab would, wait for a current view and settle. */
   async getSurface(req: { ref?: SurfaceRef; waitMs: number; settleMs: number }, outerSignal?: AbortSignal): Promise<SurfaceInit> {
     const ref = req.ref ?? ({ plugin: "", surface: "", instance: "" } as SurfaceRef);
     const ac = new AbortController();
@@ -2288,15 +2288,18 @@ export class MockPlugins {
   }
 
   openPluginTab(ctx: UiContext | undefined, a: Record<string, string>): InvokeOut {
-    const p = this.plugins.get(a.name ?? "");
+    const p = this.plugins.get(a.plugin ?? "");
     if (!p) throw notFound("no such plugin");
-    const s = p.manifest.surfaces.find((view) => view.id === a.surface);
+    const s = p.manifest.surfaces.find((view) => view.id === a.view);
     if (!s) throw notFound("no such surface");
     if (a.item !== undefined || a.repo !== undefined || a.number !== undefined) throw precondition("the mock daemon opens no tab for an item or a pull request");
     const available = this.surfaceAvailable(p, s, ctx);
     if (!available.ok) throw precondition(available.reason);
     if (s.scope === "project" || s.scope === "worktree") throw precondition("use the surface's show command for this scope");
-    return this.placeTab(p, s, this.scopeOf(s, ctx).threadId, ctx, a);
+    const out = this.placeTab(p, s, this.scopeOf(s, ctx).threadId, ctx, a);
+    // What a page's plugin.open gives (pageapi.NavigationResult): the message has the tab's ids.
+    const tab = JSON.parse(out.resultJson) as { existing?: boolean; focused?: boolean };
+    return { ...out, resultJson: JSON.stringify({ existing: tab.existing === true, focused: tab.focused === true }) };
   }
 
   private placeTab(p: MockPlugin, s: ManifestSurface, thread: string, ctx: UiContext | undefined, a: Record<string, string>): InvokeOut {
@@ -2338,7 +2341,7 @@ export class MockPlugins {
         name: `plugin.${p.name}.show.${s.id}`,
         title: `Show ${s.title}`,
         category: display,
-        description: `Open ${display}'s ${s.title} surface ${as} (${scope} scope). Available where the surface is: \`code-foundry plugin surface ${p.name} ${s.id}\` prints its view.`,
+        description: `Open ${display}'s ${s.title} surface ${as} (${scope} scope). Available where the surface is: \`code-foundry plugin check ${p.name} ${s.id}\` prints its view.`,
         keybindings: [],
         args,
         whyUnavailable: (ctx) => this.availability(s, ctx).reason,

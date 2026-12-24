@@ -2,6 +2,8 @@ package pageop
 
 import (
 	"context"
+	"errors"
+	"strings"
 
 	"connectrpc.com/connect"
 
@@ -13,7 +15,7 @@ import (
 )
 
 func init() {
-	provide(func(d Deps) plugin.Provider { return plugin.Watched(pageapi.ThreadMCP, threadMCP{d}) })
+	provide(func(d Deps) plugin.Provider { return plugin.Watched(pageapi.MCPList, threadMCP{d}) })
 }
 
 // threadMCP is a thread's MCP servers as Claude last reported them. The app knows nothing of
@@ -21,16 +23,21 @@ func init() {
 // the text of an error can quote them.
 type threadMCP struct{ Deps }
 
-func (threadMCP) Normalize(a *pageapi.ThreadIDArgs) error { return needID(&a.ID) }
+func (threadMCP) Normalize(a *pageapi.MCPListArgs) error {
+	if a.Thread = strings.TrimSpace(a.Thread); a.Thread == "" {
+		return errors.New("name a thread with thread")
+	}
+	return nil
+}
 
-func (p threadMCP) Read(ctx context.Context, a pageapi.ThreadIDArgs) (out pageapi.ThreadMCPStatus, err error) {
-	res, err := answer(p.Thread.McpStatus(ctx, connect.NewRequest(&v1.McpStatusRequest{ThreadId: a.ID})))
+func (p threadMCP) Read(ctx context.Context, a pageapi.MCPListArgs) (out pageapi.ThreadMCPStatus, err error) {
+	res, err := answer(p.Thread.McpStatus(ctx, connect.NewRequest(&v1.McpStatusRequest{ThreadId: a.Thread})))
 	if err != nil {
 		return out, err
 	}
 	return publicrecord.ThreadMCP(res.GetStatus()), nil
 }
 
-func (p threadMCP) Changes(a pageapi.ThreadIDArgs) []plugin.Change {
-	return []plugin.Change{p.onThreadLog(a.ID, thread.McpChanged{}), p.onAnswering(a.ID)}
+func (p threadMCP) Changes(a pageapi.MCPListArgs) []plugin.Change {
+	return []plugin.Change{p.onThreadLog(a.Thread, thread.McpChanged{}), p.onAnswering(a.Thread)}
 }

@@ -18,7 +18,7 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk"
 )
 
-// `plugin dev --watch`: one goroutine per watched dev plugin polls its folder, and
+// `plugin install <folder> --watch`: one goroutine per watched dev plugin polls its folder, and
 // after an edit runs its build (devbuild.go) and restarts it. Polling, not FSEvents:
 // the cgo stream belongs to the project store, which this store may not import, and a
 // dev folder is small.
@@ -364,7 +364,7 @@ func (m *Manager) setDevWatchRow(ctx context.Context, name string, on bool, buil
 	dev, r, loaded := e.dev, e.row, e.loaded
 	m.mu.Unlock()
 	if !dev {
-		return fmt.Errorf("%w: plugin %s is not a dev plugin (link it with `code-foundry plugin dev <folder>`)", ErrFailedPrecondition, name)
+		return fmt.Errorf("%w: plugin %s is not a dev plugin (link it with `code-foundry plugin install <folder> --enable`)", ErrFailedPrecondition, name)
 	}
 	r.Name, r.DevWatch = name, on
 	if b := strings.TrimSpace(build); b != "" {

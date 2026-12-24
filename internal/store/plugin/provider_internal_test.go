@@ -53,7 +53,7 @@ func TestCheckProviders(t *testing.T) {
 	byAct := ByCommand(act, nil, nil)
 	show := pageapi.NewNavigation[pageapi.None, pageapi.None]("test.show", pageapi.AnyPage)
 	byShow := ToThread(show, nowhere{})
-	ops, all := []pageapi.Operation{one, two, companion, act.Operation, show.Operation, pageapi.SurfaceOpen.Operation}, []Provider{byOne, byTwo, byAct, byShow}
+	ops, all := []pageapi.Operation{one, two, companion, act.Operation, show.Operation, pageapi.PluginOpen.Operation}, []Provider{byOne, byTwo, byAct, byShow}
 	for _, tc := range []struct {
 		want      string
 		ops       []pageapi.Operation

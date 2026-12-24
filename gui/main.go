@@ -235,7 +235,7 @@ func main() {
 	inputs := newInputReporter(&coreAudioInputs{}, p.InputNames(), log)
 	go inputs.run(watchCtx)
 	go watchDictation(watchCtx, daemonService.connect, daemonService.endpoint, newAVMicrophone(log), anywhere, overlayService, dictationObservers{hold.composers, hold, pasteLast}, inputs, log)
-	// The host draws `plugin surface --shot` for the daemon in a window never on a display
+	// The host draws `plugin check --shot` for the daemon in a window never on a display
 	// (shot.go). Stopped as the app starts quitting, before its windows go.
 	shotService.panel = newShotWindow(app, log)
 	shotService.publish = publishShot(daemonService.connect)

@@ -184,7 +184,7 @@ const (
 	// From a marketplace: a plugin, or a skill Code Foundry installed whose directory is
 	// there.
 	InstalledSkillState_INSTALLED_SKILL_STATE_INSTALLED InstalledSkillState = 1
-	// A skill directory in ~/.claude/skills Code Foundry did not install: only skill.remove.
+	// A skill directory in ~/.claude/skills Code Foundry did not install: only turned off or on, its folder the user's to delete.
 	InstalledSkillState_INSTALLED_SKILL_STATE_LOCAL InstalledSkillState = 2
 	// A skill Code Foundry installed whose directory is gone: skill.update reinstalls it,
 	// skill.uninstall forgets it.
@@ -422,7 +422,7 @@ type SearchSkillsRequest struct {
 	// At most this many entries: 50 when 0, capped at 500.
 	Limit int32 `protobuf:"varint,4,opt,name=limit,proto3" json:"limit,omitempty"`
 	// Update the marketplaces first (`claude plugin marketplace update`; network). The
-	// Settings page uses skill.refresh instead.
+	// Settings page refreshes with skill.search --fresh instead.
 	Refresh bool `protobuf:"varint,5,opt,name=refresh,proto3" json:"refresh,omitempty"`
 	// Skip this many matches: the next page. Ranks are stable within an epoch.
 	Offset        int32 `protobuf:"varint,6,opt,name=offset,proto3" json:"offset,omitempty"`
@@ -949,7 +949,7 @@ type SkillRegistry struct {
 	Shallow bool `protobuf:"varint,10,opt,name=shallow,proto3" json:"shallow,omitempty"`
 	// When the checkout was last read; unset when it never was.
 	ReadAt *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=read_at,json=readAt,proto3" json:"read_at,omitempty"`
-	// When Claude Code last updated it for us (skill.refresh, the hourly tick); unset
+	// When Claude Code last updated it for us (skill.search --fresh, the hourly tick); unset
 	// when not since the daemon started.
 	RefreshedAt *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=refreshed_at,json=refreshedAt,proto3" json:"refreshed_at,omitempty"`
 	// Why the last read or refresh failed; the entries are the last good read's.

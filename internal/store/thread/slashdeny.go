@@ -42,7 +42,7 @@ var slashDenied = map[string]SlashDenial{
 	"model":  {SlashReplaced, "Change the model with the composer's model selector (or `thread.set-model`), not /model."},
 	"effort": {SlashReplaced, "Change the reasoning level with the composer's reasoning picker (or `thread.set-effort`), not /effort."},
 	"fast":   {SlashReplaced, "Pick the model with the composer's model selector (or `thread.set-model`), not /fast."},
-	"mcp":    {SlashReplaced, "Manage MCP servers in the MCP panel (or `thread.mcp`), not /mcp."},
+	"mcp":    {SlashReplaced, "Manage MCP servers in the MCP panel (or `mcp.list`), not /mcp."},
 	"rename": {SlashReplaced, "Rename the thread with Rename Thread (or `thread.rename`), not /rename."},
 	"clear":  {SlashReplaced, "Start a new thread instead of clearing this one."},
 

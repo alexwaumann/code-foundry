@@ -137,17 +137,17 @@ export const fileSearchReads: Readonly<Record<string, Answer>> = {
     const { suggestions, truncated, ...rest } = suggestIncludeIgnored(projectId, true, [...includes(world), ...(project.includeIgnored ?? [])], text, most, (rel) => hidden(`${project.path}/${rel}`));
     return { items: suggestions.map(({ isDir, ...e }) => ({ ...e, dir: isDir })), more: truncated, ...rest };
   },
-  "checkout.skills": ({ world, args }) => {
-    const { checkouts = [], user = false } = args as unknown as ReadTypes["checkout.skills"][0];
-    if (!checkouts.length && !user) throw pageReadRefused("expected checkouts or user");
-    checkCheckouts(checkouts, 0);
-    const of = checkouts.flatMap((path) => {
-      try {
-        const src = sourceAt(world, path);
-        return listSkills(world.projects, [src], false).map((s) => ({ ...s, checkout: src.path }));
-      } catch { return []; } // one that is gone
-    });
-    const users = user ? listSkills(world.projects, [], true).filter((s) => s.scope === SkillScope.USER) : [];
-    return { items: [...of, ...users].filter((s) => !hidden(s.path ?? "")) };
-  },
 };
+
+/** The skills and commands in checkouts' .claude folders and in the user's own, as skill.list has them with worktree or user. */
+export function checkoutSkills(world: World, checkouts: string[], user: boolean) {
+  checkCheckouts(checkouts, 0);
+  const of = checkouts.flatMap((path) => {
+    try {
+      const src = sourceAt(world, path);
+      return listSkills(world.projects, [src], false).map((s) => ({ ...s, checkout: src.path }));
+    } catch { return []; } // one that is gone
+  });
+  const users = user ? listSkills(world.projects, [], true).filter((s) => s.scope === SkillScope.USER) : [];
+  return [...of, ...users].filter((s) => !hidden(s.path ?? ""));
+}

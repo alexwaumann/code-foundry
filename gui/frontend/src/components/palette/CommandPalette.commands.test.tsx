@@ -50,7 +50,8 @@ const COMMANDS: CommandView[] = [
   cmd("terminal.remove", "Remove Terminal", { category: "Terminal", noPalette: true }),
   cmd("project.refresh", "Refresh Project", { category: "Project" }),
   cmd("worktree.create", "Create Worktree", { category: "Project", args: [arg("branch", { description: "Branch name" })] }),
-  cmd("plugin.dev", "Develop Plugin", { category: "Plugin", noPalette: true, args: [arg("path", { description: "The plugin's folder" })] }),
+  cmd("plugin.install", "Install Plugin", { category: "Plugin", noPalette: true, args: [arg("ref", { description: "name[@version], owner/repo[@vX.Y.Z], or /absolute/folder" }), arg("enable", { type: "bool", required: false })] }),
+  cmd("plugin.install", "Develop Plugin", { call: "plugin.install --enable", given: { enable: "true" }, category: "Plugin", noPalette: true, args: [arg("ref", { description: "name[@version], owner/repo[@vX.Y.Z], or /absolute/folder" }), arg("enable", { type: "bool", required: false })] }),
   cmd("theme.set", "Set Theme", { category: "Appearance", args: [arg("theme", { type: "enum", enumValues: ["catppuccin-mocha", "github-dark", "nord"], defaultValue: "nord" })] }),
 ];
 
@@ -365,9 +366,9 @@ describe("a pick while the palette closes (its exit animation keeps it on screen
 });
 
 describe("opened on a command", () => {
-  it("a NoPalette command a button names is asked for its args and runs, though the list never shows it", async () => {
+  it("a NoPalette row a button names is asked for its args and runs, though the list never shows it", async () => {
     await openPalette();
-    expect(row("plugin.dev")).toBeNull();
+    expect(row("plugin.install")).toBeNull();
     act(() => {
       useUiStore.getState().closePalette();
     });
@@ -375,14 +376,16 @@ describe("opened on a command", () => {
 
     // The Plugins page's "Add a dev plugin".
     act(() => {
-      useUiStore.getState().openPalette("", "plugin.dev");
+      useUiStore.getState().openPalette("", "plugin.install --enable");
     });
     await settle();
     expect(palette()?.dataset.mode).toBe("args");
+    // The folder is asked for as a path, though the command's ref also takes a registry's name.
+    expect(input().getAttribute("placeholder")).toBe("The plugin's folder");
     await type("~/src/my-plugin");
     await enter();
     expect(palette()).toBeNull();
-    expect(invocationsOf("plugin.dev").map((i) => i.args)).toEqual([{ path: "~/src/my-plugin" }]);
+    expect(invocationsOf("plugin.install").map((i) => i.args)).toEqual([{ ref: "~/src/my-plugin", enable: "true" }]);
   });
 
   it("a command that cannot start in the context is not opened into: the list shows instead", async () => {

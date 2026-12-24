@@ -27,7 +27,7 @@ var nothing = map[reason]string{
 		composer.draft.clear composer.draft.discard composer.draft.label composer.draft.open composer.draft.start
 		composer.history composer.new composer.stage
 		file.find file.find.text file.search file.search.next file.search.previous
-		page.find page.find.next page.find.previous
+		mcp.open page.find page.find.next page.find.previous
 		pane.close pane.collapse pane.focus pane.fullscreen pane.move pane.resize
 		plugin.open pr.dashboard.open pr.goto search.open
 		space.focus space.move space.new space.rename tab.close tab.focus tab.move tab.reopen
@@ -36,14 +36,14 @@ var nothing = map[reason]string{
 		thread.focus thread.goto thread.info thread.move.open thread.needs.next thread.next thread.open thread.previous
 		thread.space.move
 		app.open palette.open ui.focus.project
-		view.back view.forward view.open.diff view.open.gallery view.open.mcp
+		view.back view.forward view.open.diff view.open.gallery
 		view.projects settings.open view.thread-diff view.thread-info view.usage`,
 	outside: `
-		editor.open file.reveal plugin.new pr.open settings.reveal url.open
+		editor.open file.reveal pr.open settings.reveal url.open
 		workspace.open.editor workspace.reveal worktree.open.editor worktree.reveal`,
 	ends: `app.restart daemon.start daemon.stop`,
 	private: `
-		page.trust page.update.dismiss plugin.act plugin.secrets.delete plugin.surface`,
+		page.trust page.update.dismiss plugin.act plugin.secrets.delete plugin.check`,
 	plugins: `plugin.menu.run`,
 }
 
@@ -59,8 +59,8 @@ var elsewhere = []covered{
 		"dictation.vocabulary.list", "internal/pageop.TestDictationVocabularyWatch"},
 	{"file.save", "a File tab, whose window saves the file",
 		"file.stat git.changes thread.checkouts", "internal/store/project.TestWrittenFileIsShown"},
-	{"plugin.browse plugin.install plugin.update", "a plugin registry",
-		"plugin.browse plugin.get plugin.installs plugin.list", "internal/store/plugin.TestRegistryInstallUpdateUninstall internal/pageop.TestPluginInstalls"},
+	{"plugin.search plugin.update", "a plugin registry",
+		"plugin.list plugin.search", "internal/store/plugin.TestRegistryInstallUpdateUninstall"},
 	{"thread.shell.stop", "a process that Claude has left running",
 		"thread.get thread.list thread.transcript", "internal/store/thread.TestServerPortsAndStopThroughTheStream"},
 }

@@ -1,2 +1,2 @@
-# make plugins builds the executable here, so `plugin dev plugins/examples/hello` runs it.
+# make plugins builds the executable here, so `plugin install ./plugins/examples/hello --enable` runs it.
 /bin/

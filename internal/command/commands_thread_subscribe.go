@@ -297,7 +297,7 @@ func subscribeTargetArgs(a Args, timers int) (thread, run, pr, plugin string, er
 		}
 	}
 	if n != 1 {
-		return "", "", "", "", InvalidArg("thread", "give exactly one target: thread (a thread id), run (an action run id), pr (owner/name#123 or a pull request URL), plugin (<plugin>/<source>; code-foundry plugin wakes lists them), or a timer (at or every)")
+		return "", "", "", "", InvalidArg("thread", "give exactly one target: thread (a thread id), run (an action run id), pr (owner/name#123 or a pull request URL), plugin (<plugin>/<source>; code-foundry plugin list <plugin> lists them), or a timer (at or every)")
 	}
 	return thread, run, pr, plugin, nil
 }
@@ -328,7 +328,7 @@ func threadSubscribe(b ThreadBackend) Command {
 		NoPalette: true,
 		Title:     "Subscribe Thread to Wakes",
 		Description: "Wake a thread with a message when another thread settles, " +
-			"an action run finishes, a pull request's checks finish, a plugin wake fires (plugin wakes), or at a time or every interval (at, every). " +
+			"an action run finishes, a pull request's checks finish, a plugin wake fires (plugin list <plugin>), or at a time or every interval (at, every). " +
 			"Fires on each change into the condition, and at once when already met; once by default, every time with repeat. " +
 			"Refuses a wake that cannot fire; warns when it may not.",
 		Category:     "Thread",
@@ -338,7 +338,7 @@ func threadSubscribe(b ThreadBackend) Command {
 			{Name: "thread", Type: String, ID: ThreadID, Description: "Target thread id" + IDHelp},
 			{Name: "run", Type: String, ID: RunID, Description: "Target action run id (r-…; see action runs)" + IDHelp},
 			{Name: "pr", Type: String, Description: "Target pull request: owner/name#123 or its URL"},
-			{Name: "plugin", Type: String, Description: "Target wake source, <plugin>/<source> (code-foundry plugin wakes lists them)"},
+			{Name: "plugin", Type: String, Description: "Target wake source, <plugin>/<source> (code-foundry plugin list <plugin> lists them)"},
 			{Name: "arg", Type: String, Repeatable: true, Description: "A wake source's arg as name=value; " +
 				"args with a context default to this thread's (its id, pull request, project)"},
 			{Name: "at", Type: String, Description: "A timer: wake once at this time, RFC 3339 (2026-10-20T09:00:00-05:00) or a duration from now (30m, 2h)"},

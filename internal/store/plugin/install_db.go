@@ -18,7 +18,7 @@ const (
 	KindRegistry InstallKind = "registry"
 	// KindGitHub: a GitHub release; Source is owner/repo.
 	KindGitHub InstallKind = "github"
-	// KindPath: a folder linked like `plugin dev`; Source is the folder.
+	// KindPath: a folder that `plugin install` linked; Source is the folder.
 	KindPath InstallKind = "path"
 )
 

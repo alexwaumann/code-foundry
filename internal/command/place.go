@@ -25,6 +25,16 @@ func placeArgs() []ArgSpec {
 	}
 }
 
+// placeArgsNotForPages are placeArgs for a verb that a page calls without them: a page names
+// no pane, and takes no focus.
+func placeArgsNotForPages() []ArgSpec {
+	out := placeArgs()
+	for i := range out {
+		out[i] = notForPages(out[i])
+	}
+	return out
+}
+
 // place is where placeArgs say: at Index in Pane (nil: the end); or, with an Edge, in a new pane
 // on that edge of Pane, or of the whole pane area without one, which takes Size of the room (0:
 // the default). The ops of internal/layout take it as these four. The zero place is none given.

@@ -150,7 +150,7 @@ func TestPluginPageWithYes(t *testing.T) {
 		s.Available["demo/main"] = true
 		s.Call = said(yes)
 		reg := command.NewRegistry()
-		if err := command.RegisterPluginSurface(reg, NewPlugin(plugintest.New(bus.New())).WithSurfaces(s)); err != nil {
+		if err := command.RegisterPluginSurface(reg, NewPlugin(plugintest.New(bus.New())).WithSurfaces(s), nil); err != nil {
 			t.Fatal(err)
 		}
 		ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
@@ -163,7 +163,7 @@ func TestPluginPageWithYes(t *testing.T) {
 			s.Push(plugin.SurfaceUpdate{View: &plugin.SurfaceView{Instance: key, Version: 7, PreferencesID: "b", Frontend: &plugin.FrontendPage{Entry: "ui/index.html"}, Commands: []string{"pr.merge"}}})
 		}()
 		if _, err := reg.Invoke(ctx, command.Context{Origin: command.OriginCLI}, "plugin.act",
-			map[string]string{"name": "demo", "surface": "main", "thread": "s-1", "invoke": "pr.merge", "args": "{}"}, command.Confirmed(yes)); err != nil {
+			map[string]string{"plugin": "demo", "view": "main", "thread": "s-1", "invoke": "pr.merge", "args": "{}"}, command.Confirmed(yes)); err != nil {
 			t.Fatal(err)
 		}
 	}

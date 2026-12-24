@@ -181,8 +181,8 @@ func exampleReferences() []reference {
 // pluginVerbOrder is the order of the plugin.* verbs in cli.md: the development loop
 // first. Verbs not named here follow by name.
 var pluginVerbOrder = []string{
-	"plugin.new", "plugin.dev", "plugin.list", "plugin.logs", "plugin.surface", "plugin.act", "plugin.restart",
-	"plugin.reload", "plugin.enable", "plugin.disable", "plugin.environment", "plugin.secrets.list", "plugin.secrets.delete",
+	"plugin.new", "plugin.install", "plugin.list", "plugin.logs", "plugin.check", "plugin.act", "plugin.open", "plugin.restart",
+	"plugin.enable", "plugin.secrets.list", "plugin.secrets.delete",
 }
 
 // pluginHelpers are commands outside plugin.* a plugin author uses while debugging.
@@ -201,11 +201,11 @@ func pluginCLIReference(w io.Writer, src Sources) {
 	header(w, "The code-foundry CLI for plugin development", "commands", src)
 	fmt.Fprint(w, `
 Every command below is the text `+"`code-foundry help <command>`"+` prints. Run one by its dotted name or
-with spaces (`+"`code-foundry plugin.dev ...` = `code-foundry plugin dev ...`"+`); `+"`<arg>`"+` is positional and
+with spaces (`+"`code-foundry plugin.install ...` = `code-foundry plugin install ...`"+`); `+"`<arg>`"+` is positional and
 every arg is also a `+"`--flag`"+`. A plugin's own commands are `+"`code-foundry plugin <name> <command>`"+`
 (`+"`plugin.<name>.<command>`"+`; a dotted command name takes spaces too), and each surface adds
 `+"`plugin <name> show <surface>`"+`, which opens it in the GUI (without a GUI it does nothing; use
-`+"`plugin surface`"+`).
+`+"`plugin check`"+`).
 
 Every command also takes these flags:
 
@@ -224,8 +224,8 @@ Not in the registry, built into the CLI:
 
 Reading the output: an error your plugin returned prints as `+"`code-foundry plugin.<name>.<command>: <message>`"+`
 (exit 1). `+"`plugin act`"+` runs an action of the page, as a click would, then prints the page once no new one
-has come for `+"`--settle`"+` (default 500ms). `+"`plugin surface`"+` returns at the first page (a surface that loads may
-say so first): add `+"`--settle 2s`"+` to wait for it. `+"`plugin surface --json`"+` carries the page as a JSON
+has come for `+"`--settle`"+` (default 500ms). `+"`plugin check`"+` returns at the first page (a surface that loads may
+say so first): add `+"`--settle 2s`"+` to wait for it. `+"`plugin check --json`"+` carries the page as a JSON
 string in `+"`view.pageJson`"+` (decode it twice, or use `+"`--model --json`"+`).
 `)
 	var verbs, helpers []*v1.Command

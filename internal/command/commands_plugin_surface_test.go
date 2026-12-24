@@ -22,12 +22,12 @@ func TestPluginSurfaceCommands(t *testing.T) {
 		View:  &v1.SurfaceView{Instance: "hello/demo/thread:s-1", Version: 4, PageJson: `{"key":"runs","title":"Runs","actions":[{"name":"save","label":"Save"}]}`},
 	}}
 	reg := newRegistry()
-	if err := command.RegisterPluginSurface(reg, b); err != nil {
+	if err := command.RegisterPluginSurface(reg, b, nil); err != nil {
 		t.Fatal(err)
 	}
 	ctx := context.Background()
 	uctx := command.Context{ActiveThreadID: "s-1"}
-	res, err := reg.Invoke(ctx, uctx, "plugin.surface", map[string]string{"name": "hello", "surface": "demo"})
+	res, err := reg.Invoke(ctx, uctx, "plugin.check", map[string]string{"plugin": "hello", "view": "demo"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -43,21 +43,21 @@ func TestPluginSurfaceCommands(t *testing.T) {
 	// --settle asks the daemon to wait for quiet, at most 30 s.
 	for settle, ms := range map[string]int{"2s": 2000, "5m": 30000} {
 		n := len(b.Requests())
-		if _, err := reg.Invoke(ctx, uctx, "plugin.surface", map[string]string{"name": "hello", "surface": "demo", "settle": settle}); err != nil {
+		if _, err := reg.Invoke(ctx, uctx, "plugin.check", map[string]string{"plugin": "hello", "view": "demo", "settle": settle}); err != nil {
 			t.Fatal(err)
 		}
 		if got := b.Requests()[n].(command.GetSurfaceParams).SettleMS; got != ms {
 			t.Errorf("--settle %s: SettleMS %d, want %d", settle, got, ms)
 		}
 	}
-	if _, err := reg.Invoke(ctx, uctx, "plugin.surface", map[string]string{"name": "hello", "surface": "demo", "settle": "soon"}); err == nil ||
+	if _, err := reg.Invoke(ctx, uctx, "plugin.check", map[string]string{"plugin": "hello", "view": "demo", "settle": "soon"}); err == nil ||
 		!strings.Contains(err.Error(), "not a duration") {
 		t.Errorf("bad --settle: %v", err)
 	}
 
 	// The act, then the view after a 500 ms settle.
 	n := len(b.Requests())
-	res, err = reg.Invoke(ctx, uctx, "plugin.act", map[string]string{"name": "hello", "surface": "demo", "action": "save"})
+	res, err = reg.Invoke(ctx, uctx, "plugin.act", map[string]string{"plugin": "hello", "view": "demo", "action": "save"})
 	if err != nil || !strings.HasPrefix(res.Message, "acted on save (view version 4)\ninstance hello/demo/thread:s-1: live\nview version 4:") {
 		t.Fatalf("act = %q, %v", res.Message, err)
 	}
@@ -73,19 +73,19 @@ func TestPluginSurfaceCommands(t *testing.T) {
 		t.Errorf("act --json %s", js)
 	}
 	n = len(b.Requests())
-	res, err = reg.Invoke(ctx, uctx, "plugin.act", map[string]string{"name": "hello", "surface": "demo", "action": "click", "quiet": "true"})
+	res, err = reg.Invoke(ctx, uctx, "plugin.act", map[string]string{"plugin": "hello", "view": "demo", "action": "click", "quiet": "true"})
 	if err != nil || res.Message != "acted on click (view version 4)" || len(b.Requests()) != n+2 {
 		t.Errorf("act --quiet = %q, %v (%d requests)", res.Message, err, len(b.Requests())-n)
 	}
-	if _, err := reg.Invoke(ctx, uctx, "plugin.act", map[string]string{"name": "hello", "surface": "demo"}); err == nil || !strings.Contains(err.Error(), "name the action") {
+	if _, err := reg.Invoke(ctx, uctx, "plugin.act", map[string]string{"plugin": "hello", "view": "demo"}); err == nil || !strings.Contains(err.Error(), "name the action") {
 		t.Errorf("act without an action: %v", err)
 	}
-	res, err = reg.Invoke(ctx, uctx, "plugin.act", map[string]string{"name": "hello", "surface": "demo", "action": "open", "version": "2", "quiet": "true"})
+	res, err = reg.Invoke(ctx, uctx, "plugin.act", map[string]string{"plugin": "hello", "view": "demo", "action": "open", "version": "2", "quiet": "true"})
 	if err != nil || res.Message != "acted on open (view version 2)" {
 		t.Errorf("act with version = %q, %v", res.Message, err)
 	}
 	b.Got = &command.GetSurfaceResult{State: &v1.SurfaceState{Phase: v1.SurfacePhase_SURFACE_PHASE_NOT_RESPONDING, Message: "no view 10s after opening"}}
-	if _, err := reg.Invoke(ctx, uctx, "plugin.act", map[string]string{"name": "hello", "surface": "demo", "action": "x"}); err == nil ||
+	if _, err := reg.Invoke(ctx, uctx, "plugin.act", map[string]string{"plugin": "hello", "view": "demo", "action": "x"}); err == nil ||
 		!strings.Contains(err.Error(), "sent no view yet (not responding: no view 10s after opening)") {
 		t.Errorf("no view: %v", err)
 	}
@@ -244,21 +244,21 @@ func TestPullRequestChecksText(t *testing.T) {
 func TestHeadlessPageFlags(t *testing.T) {
 	b := &commandtest.PluginSurface{}
 	r := newRegistry()
-	if err := command.RegisterPluginSurface(r, b); err != nil {
+	if err := command.RegisterPluginSurface(r, b, nil); err != nil {
 		t.Fatal(err)
 	}
 	for _, tc := range []struct {
 		verb  string
 		flags map[string]string
 	}{
-		{"surface", map[string]string{"model": "true", "watch": "true"}},
-		{"surface", map[string]string{"read": "thread.list", "shot": "a.png"}},
-		{"surface", map[string]string{"model": "true", "read": "thread.list"}},
-		{"surface", map[string]string{"read": "thread.list", "version": "0"}},
-		{"surface", map[string]string{"model": "true", "select": "id"}},
-		{"surface", map[string]string{"select": "id"}},
-		{"surface", map[string]string{"read": "thread.list", "args": "null"}},
-		{"surface", map[string]string{"args": "{}"}},
+		{"check", map[string]string{"model": "true", "watch": "true"}},
+		{"check", map[string]string{"read": "thread.list", "shot": "a.png"}},
+		{"check", map[string]string{"model": "true", "read": "thread.list"}},
+		{"check", map[string]string{"read": "thread.list", "version": "0"}},
+		{"check", map[string]string{"model": "true", "select": "id"}},
+		{"check", map[string]string{"select": "id"}},
+		{"check", map[string]string{"read": "thread.list", "args": "null"}},
+		{"check", map[string]string{"args": "{}"}},
 		{"act", map[string]string{"invoke": "thread.pin", "args": "[]"}},
 		{"act", map[string]string{"request": "save", "args": "[]"}},
 		{"act", map[string]string{"request": "save", "action": "reset"}},
@@ -267,13 +267,13 @@ func TestHeadlessPageFlags(t *testing.T) {
 		{"act", map[string]string{"invoke": "thread.pin", "action": "submit"}},
 		{"act", map[string]string{"args": "{}", "action": "foo"}},
 	} {
-		tc.flags["name"], tc.flags["surface"] = "demo", "main"
+		tc.flags["plugin"], tc.flags["view"] = "demo", "main"
 		if _, err := r.Invoke(t.Context(), command.Context{Origin: command.OriginCLI}, "plugin."+tc.verb, tc.flags); !errors.Is(err, command.ErrInvalidArgs) {
 			t.Errorf("flags %v: %v", tc.flags, err)
 		}
 	}
 	for _, origin := range []v1.CallOrigin{command.OriginPage, command.OriginPlugin, command.OriginUnknown} {
-		if _, err := r.Invoke(t.Context(), command.Context{Origin: origin}, "plugin.act", map[string]string{"name": "demo", "surface": "main", "invoke": "thread.pin"}, command.Confirmed(true)); err == nil || !strings.Contains(err.Error(), "CLI") {
+		if _, err := r.Invoke(t.Context(), command.Context{Origin: origin}, "plugin.act", map[string]string{"plugin": "demo", "view": "main", "invoke": "thread.pin"}, command.Confirmed(true)); err == nil || !strings.Contains(err.Error(), "CLI") {
 			t.Errorf("origin %v: %v", origin, err)
 		}
 	}
@@ -285,12 +285,12 @@ func TestHeadlessPageFlags(t *testing.T) {
 func TestSurfaceTarget(t *testing.T) {
 	b := &commandtest.PluginSurface{Got: &command.GetSurfaceResult{State: &v1.SurfaceState{Instance: "demo/detail/pr:a/b#7", Phase: v1.SurfacePhase_SURFACE_PHASE_LIVE}}}
 	reg := newRegistry()
-	if err := command.RegisterPluginSurface(reg, b); err != nil {
+	if err := command.RegisterPluginSurface(reg, b, nil); err != nil {
 		t.Fatal(err)
 	}
 	c := command.Context{ActiveThreadID: "s-1", ActiveProjectID: "p-1", Origin: command.OriginCLI}
-	args := map[string]string{"name": "demo", "surface": "detail", "repo": "A/b", "number": "7"}
-	if _, err := reg.Invoke(t.Context(), c, "plugin.surface", args); err != nil {
+	args := map[string]string{"plugin": "demo", "view": "detail", "repo": "A/b", "number": "7"}
+	if _, err := reg.Invoke(t.Context(), c, "plugin.check", args); err != nil {
 		t.Fatal(err)
 	}
 	ref := b.Requests()[0].(command.GetSurfaceParams).Ref
@@ -298,19 +298,19 @@ func TestSurfaceTarget(t *testing.T) {
 		t.Fatal(ref)
 	}
 	args["thread"] = "s-2"
-	if _, err := reg.Invoke(t.Context(), c, "plugin.surface", args); err != nil {
+	if _, err := reg.Invoke(t.Context(), c, "plugin.check", args); err != nil {
 		t.Fatal(err)
 	}
 	if ref := b.Requests()[1].(command.GetSurfaceParams).Ref; ref.Context.ActiveThreadId != "s-2" {
 		t.Fatal(ref)
 	}
-	if _, err := reg.Invoke(t.Context(), c, "plugin.surface", map[string]string{"name": "demo", "surface": "viewer", "file": "/wt/a.go"}); err != nil {
+	if _, err := reg.Invoke(t.Context(), c, "plugin.check", map[string]string{"plugin": "demo", "view": "viewer", "file": "/wt/a.go"}); err != nil {
 		t.Fatal(err)
 	}
 	if ref := b.Requests()[2].(command.GetSurfaceParams).Ref; ref.Target != "file:/wt/a.go" || ref.Context.ActiveThreadId != "" {
 		t.Fatal(ref)
 	}
-	if _, err := reg.Invoke(t.Context(), c, "plugin.surface", map[string]string{"name": "demo", "surface": "changes", "worktree": "/wt", "thread": "s-2"}); err != nil {
+	if _, err := reg.Invoke(t.Context(), c, "plugin.check", map[string]string{"plugin": "demo", "view": "changes", "worktree": "/wt", "thread": "s-2"}); err != nil {
 		t.Fatal(err)
 	}
 	if ref := b.Requests()[3].(command.GetSurfaceParams).Ref; ref.Target != "worktree:/wt" || ref.Context.ActiveThreadId != "s-2" || ref.Context.ActiveWorktreePath != "" {
@@ -321,8 +321,8 @@ func TestSurfaceTarget(t *testing.T) {
 		{"file": ""}, {"file": "/wt/a.go", "item": "a"}, {"file": "/wt/a.go", "project": "p-2"},
 		{"repo": "A/b"}, {"number": "3"}, {"number": "0", "repo": "a/b"}, {"number": "4294967297", "repo": "a/b"}, {"repo": "a/b", "number": "3", "item": "4"}, {"item": "a", "project": "p-2"}, {"item": ""},
 	} {
-		bad["name"], bad["surface"] = "demo", "detail"
-		if _, err := reg.Invoke(t.Context(), c, "plugin.surface", bad); !errors.Is(err, command.ErrInvalidArgs) {
+		bad["plugin"], bad["view"] = "demo", "detail"
+		if _, err := reg.Invoke(t.Context(), c, "plugin.check", bad); !errors.Is(err, command.ErrInvalidArgs) {
 			t.Errorf("accepted %v: %v", bad, err)
 		}
 	}

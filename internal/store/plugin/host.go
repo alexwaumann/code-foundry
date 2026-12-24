@@ -151,8 +151,8 @@ func managementVerb(name string) bool {
 	if !ok {
 		return false
 	}
-	// Two-segment names always belong to the host. Adding plugin.copy
-	// need not invalidate a package that already uses plugin.copy.show.*.
+	// Two-segment names always belong to the host. Adding plugin.clone
+	// need not invalidate a package that already uses plugin.clone.show.*.
 	verb, _, nested := strings.Cut(rest, ".")
 	return !nested || hostkit.ReservedName(verb)
 }

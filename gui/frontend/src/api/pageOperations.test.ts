@@ -7,7 +7,7 @@ it("offers a trusted page what does not need a plugin, reads apart from the rest
   expect(artifactActions).toEqual(expect.arrayContaining(["pr.merge", "pr.open", "thread.pin"]));
   const all = [...artifactReads, ...artifactActions];
   expect(new Set(all).size).toBe(all.length);
-  for (const name of ["surface.open", "companion.status", "companion.open"]) expect(all).not.toContain(name);
+  for (const name of ["plugin.open", "companion.status", "companion.open"]) expect(all).not.toContain(name);
 });
 
 it("lets a page watch only what is declared as a watch", () => {

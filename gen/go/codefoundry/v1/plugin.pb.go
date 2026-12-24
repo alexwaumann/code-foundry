@@ -676,7 +676,7 @@ type Plugin struct {
 	Description string                 `protobuf:"bytes,4,opt,name=description,proto3" json:"description,omitempty"`
 	State       PluginState            `protobuf:"varint,5,opt,name=state,proto3,enum=codefoundry.v1.PluginState" json:"state,omitempty"`
 	Enabled     bool                   `protobuf:"varint,6,opt,name=enabled,proto3" json:"enabled,omitempty"`
-	// Linked with `plugin dev`; dev_path is the linked folder.
+	// A folder that `plugin install` linked; dev_path is the folder.
 	Dev     bool   `protobuf:"varint,8,opt,name=dev,proto3" json:"dev,omitempty"`
 	DevPath string `protobuf:"bytes,9,opt,name=dev_path,json=devPath,proto3" json:"dev_path,omitempty"`
 	// The package directory.
@@ -713,7 +713,7 @@ type Plugin struct {
 	// --plugin <plugin>/<source>`.
 	Wakes []*PluginWake `protobuf:"bytes,31,rep,name=wakes,proto3" json:"wakes,omitempty"`
 	// A dev plugin whose folder the daemon watches: on a change it runs dev_build.command
-	// and restarts the plugin (`plugin dev --watch`).
+	// and restarts the plugin (`plugin install <folder> --watch`).
 	DevWatch bool `protobuf:"varint,32,opt,name=dev_watch,json=devWatch,proto3" json:"dev_watch,omitempty"`
 	// A dev plugin's build command and, while watched, its last build.
 	DevBuild *PluginDevBuild `protobuf:"bytes,33,opt,name=dev_build,json=devBuild,proto3" json:"dev_build,omitempty"`
@@ -2021,7 +2021,7 @@ type SurfaceRef struct {
 	Surface string                 `protobuf:"bytes,2,opt,name=surface,proto3" json:"surface,omitempty"`
 	Context *UiContext             `protobuf:"bytes,3,opt,name=context,proto3" json:"context,omitempty"`
 	// Instead of a surface and target: the key of an instance the daemon already has (one
-	// opened before, e.g. by plugin.surface), as SurfaceState.instance names it.
+	// opened before, e.g. by plugin.check), as SurfaceState.instance names it.
 	Instance string `protobuf:"bytes,4,opt,name=instance,proto3" json:"instance,omitempty"`
 	// A plugin tab's saved scope, e.g. pr:owner/name#42 or item:build-7, or the file a File
 	// tab shows, file:/absolute/path, with its thread in context.
@@ -4149,9 +4149,9 @@ type ShotSurfaceRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The surface, with the context the panel would show it in.
 	Ref *SurfaceRef `protobuf:"bytes,1,opt,name=ref,proto3" json:"ref,omitempty"`
-	// The instance that plugin.surface opened (SurfaceState.instance).
+	// The instance that plugin.check opened (SurfaceState.instance).
 	Instance string `protobuf:"bytes,2,opt,name=instance,proto3" json:"instance,omitempty"`
-	// Draw a view of at least this version (the one plugin surface printed).
+	// Draw a view of at least this version (the one plugin check printed).
 	MinVersion uint64 `protobuf:"varint,3,opt,name=min_version,json=minVersion,proto3" json:"min_version,omitempty"`
 	// The viewport in CSS pixels (0: 420 by 900; 280 to 1600 wide, 200 to 4000 tall).
 	Width  int32 `protobuf:"varint,4,opt,name=width,proto3" json:"width,omitempty"`

@@ -5,7 +5,7 @@
  */
 import { create, type DescMessage, type MessageInitShape } from "@bufbuild/protobuf";
 import { EventSource } from "../src/gen/codefoundry/v1/events_pb";
-import { BrowsePluginsResponseSchema, ListPluginsResponseSchema, PluginEnvironmentResponseSchema, PluginInstallPhase, PluginLogsResponseSchema } from "../src/gen/codefoundry/v1/plugin_pb";
+import { BrowsePluginsResponseSchema, ListPluginsResponseSchema, PluginEnvironmentResponseSchema, PluginLogsResponseSchema } from "../src/gen/codefoundry/v1/plugin_pb";
 import { GetSettingsSchemaResponseSchema, ListBackdropsResponseSchema, SettingsSnapshotSchema, SettingType } from "../src/gen/codefoundry/v1/settings_pb";
 import { ListInstalledSkillsResponseSchema, ListSkillRegistriesResponseSchema, SearchSkillsRequestSchema, SearchSkillsResponseSchema, SkillKindSchema, SkillTierSchema } from "../src/gen/codefoundry/v1/skill_pb";
 import { GetUpdateStatusResponseSchema } from "../src/gen/codefoundry/v1/update_pb";
@@ -14,12 +14,13 @@ import { CommandError } from "./errors";
 import { CAPABILITIES } from "./gen";
 import { afterItem, cursor, moved } from "./gitCompare";
 import { goQuote } from "./invoke";
+import { checkoutSkills } from "./pageFileSearch";
 import { pageReadFailed, pageReadRefused } from "./pageReadFailed";
 import { MAX_CLOSED_PAGE } from "./notifications";
 import { limited } from "./pageOwnReads";
 import { WELCOME_PAGE } from "./pages";
 import { pluginMenuList } from "./pluginMenu";
-import { parsePublic, publicJson, publicWord } from "./publicValue";
+import { parsePublic, publicJson } from "./publicValue";
 import { publicSetting } from "./settingValue";
 import { groups as settingGroups, PATH as SETTINGS_PATH } from "./settings";
 import { versionOf } from "./userThemes";
@@ -169,11 +170,19 @@ function notifications(world: World, args: Args) {
 
 // ---- Plugins ------------------------------------------------------------------------
 
-/** A plugin as plugin.list and plugin.get give it: what last went wrong is its error, its protocol
- * once it ran, and the last dev build that ended at endedAt, with its exit code. */
-function plugins(world: World) {
+/** The plugins as plugin.list gives them: what last went wrong is a plugin's error, its protocol
+ * once it ran, and the last dev build that ended at endedAt, with its exit code; and what each
+ * adds to new threads, with the names of its variables alone. With plugin, that one. */
+function plugins(world: World, args: Args = {}) {
   const { plugins, ...dirs } = message(ListPluginsResponseSchema, { plugins: world.plugins.list(), ...world.plugins.dirs() });
-  return { ...dirs, items: list(plugins).map(({ protocol, ...p }) => renamed({ ...p, ...(protocol ? { protocol } : {}), ...(p.devBuild ? { devBuild: devBuild(p.devBuild as Json) } : {}) }, "lastError", "error")) };
+  const name = args.plugin === undefined || args.plugin === "" ? "" : named(args.plugin, "a plugin's name");
+  const envs = new Map(pluginEnvironments(world).map((e) => [e.plugin, e]));
+  const items = list(plugins).filter((p) => !name || p.name === name).map(({ protocol, ...p }) => {
+    const env = envs.get(p.name);
+    return renamed({ ...p, ...(protocol ? { protocol } : {}), ...(p.devBuild ? { devBuild: devBuild(p.devBuild as Json) } : {}), ...(env ? { environment: env } : {}) }, "lastError", "error");
+  });
+  if (name && items.length === 0) throw missing("plugin", name);
+  return { ...dirs, items };
 }
 
 function devBuild(b: Json): Json {
@@ -181,19 +190,13 @@ function devBuild(b: Json): Json {
   return rest.endedAt ? { ...rest, exitCode } : rest;
 }
 
-const pluginName = (args: Args) => named(args.name, "a plugin's name");
-
-function installed(world: World, name: string): Json {
-  const found = plugins(world).items.find((p) => p.name === name);
-  if (!found) throw missing("plugin", name);
-  return found;
-}
+const pluginName = (args: Args) => named(args.plugin, "a plugin's name");
 
 function pluginLogs(world: World, args: Args) {
   const name = pluginName(args), limit = limited(args.limit, 200, 1000);
   const [before, after] = [logCursor(args.before), logCursor(args.after)];
   if (before && after) throw pageReadRefused("before and after together: give one");
-  installed(world, name);
+  plugins(world, { plugin: name });
   const log = message(PluginLogsResponseSchema, world.plugins.logs(name));
   const lines = list(log.lines).map(({ time, ...l }) => ({ ...l, seq: Number(l.seq), ...(time ? { createdAt: time } : {}) }));
   // From after on, the first lines; else the last, before before when it is given.
@@ -218,11 +221,43 @@ function logCursor(cursor: unknown): number {
   return seq;
 }
 
-function pluginEnvironment(world: World, args: Args) {
-  const name = word(args.name);
-  if (name) installed(world, name);
-  const { environments } = message(PluginEnvironmentResponseSchema, { environments: world.plugins.environment(name) });
-  return { items: list(environments).map(({ env, ...e }) => ({ ...e, variables: list(env).map((v) => v.key) })) };
+function pluginEnvironments(world: World): Json[] {
+  const { environments } = message(PluginEnvironmentResponseSchema, { environments: world.plugins.environment("") });
+  return list(environments).map(({ env, ...e }) => ({ ...e, variables: list(env).map((v) => v.key) }));
+}
+
+/** plugin.search: the registries' plugins whose name, display name or description has every word of query. */
+function pluginSearch(world: World, args: Args) {
+  const words = word(args.query).toLowerCase().split(/\s+/).filter(Boolean);
+  const res = message(BrowsePluginsResponseSchema, world.plugins.registry.browse(args.fresh === true));
+  const has = (e: Json) => {
+    const all = [e.name, e.displayName, e.description].map((t) => (typeof t === "string" ? t : "")).join("\n").toLowerCase();
+    return words.every((w) => all.includes(w));
+  };
+  return { ...res, entries: list(res.entries).filter(has) };
+}
+
+/** skill.list: what is installed, one of it, or the skills in checkouts' and the user's .claude folders. */
+function skillList(world: World, args: Args) {
+  const name = word(args.skill), worktree = (args.worktree as string[] | undefined) ?? [], user = args.user === true;
+  if (worktree.length > 0 || user) {
+    const folders = checkoutSkills(world, worktree, user).filter((s) => !name || s.name === name);
+    return { items: [], folders };
+  }
+  const { installed, ...rest } = message(ListInstalledSkillsResponseSchema, world.skills.list());
+  const updated = (s: Json) => renamed(s, "lastUpdated", "updatedAt");
+  const items = list(installed).filter((s) => !name || s.id === name || s.name === name).map((s) => ({ ...updated(s), ...(s.update ? { update: updated(s.update as Json) } : {}) }));
+  if (name && items.length === 0) throw missing("skill", name);
+  return { ...rest, items, folders: [] };
+}
+
+/** The marketplaces that skill.search searches, with what went wrong listing them. */
+function marketplaces(world: World) {
+  const { registries, error, expectedMarketplace, refreshing } = message(ListSkillRegistriesResponseSchema, world.skills.registries());
+  return {
+    marketplaces: list(registries).map((r) => ({ ...renamed(r, "refreshedAt", "fetchedAt"), url: withoutLogin(r.url), error: withoutLogin(r.error) })),
+    refreshing, ...(error ? { marketplacesError: withoutLogin(error) } : {}), expectedMarketplace,
+  };
 }
 
 // ---- All of them --------------------------------------------------------------------
@@ -254,15 +289,7 @@ export const appReads: Record<string, (read: { world: World; args: Args }) => un
 
   "notification.list": ({ world, args }) => notifications(world, args),
 
-  "skill.installed": ({ world }) => {
-    const { installed, ...rest } = message(ListInstalledSkillsResponseSchema, world.skills.list());
-    const updated = (s: Json) => renamed(s, "lastUpdated", "updatedAt");
-    return { ...rest, items: list(installed).map((s) => ({ ...updated(s), ...(s.update ? { update: updated(s.update as Json) } : {}) })) };
-  },
-  "skill.registries": ({ world }) => {
-    const { registries, ...rest } = message(ListSkillRegistriesResponseSchema, world.skills.registries());
-    return { ...rest, items: list(registries).map((r) => ({ ...renamed(r, "refreshedAt", "fetchedAt"), url: withoutLogin(r.url), error: withoutLogin(r.error) })) };
-  },
+  "skill.list": ({ world, args }) => skillList(world, args),
   "skill.search": ({ world, args }) => {
     if (args.tier === "public") throw pageReadRefused("a search is for the tier enterprise or community, or for all of them without one");
     const after = word(args.after), { start } = cursor(after), limit = limited(args.limit, 50, 500);
@@ -274,17 +301,12 @@ export const appReads: Record<string, (read: { world: World; args: Args }) => un
     const { entries, total } = search(start, limit);
     const items = list(entries).map((e) => renamed(e, "lastUpdated", "updatedAt")), at = start + items.length;
     const more = items.length > 0 && at < Number(total);
-    return { items, more, ...(more && { next: next(at, items.at(-1)) }), total };
+    return { items, more, ...(more && { next: next(at, items.at(-1)) }), total, ...marketplaces(world) };
   },
 
-  "plugin.list": ({ world }) => plugins(world),
-  "plugin.get": ({ world, args }) => installed(world, pluginName(args)),
+  "plugin.list": ({ world, args }) => plugins(world, args),
   "plugin.logs": ({ world, args }) => pluginLogs(world, args),
-  "plugin.environment": ({ world, args }) => pluginEnvironment(world, args),
-  "plugin.installs": ({ world }) => ({
-    items: world.plugins.registry.installs.map((i) => ({ ...i, phase: publicWord(PluginInstallPhase[i.phase]), message: withoutLogin(i.message), updatedAt: i.at.toISOString() })),
-  }),
-  "plugin.browse": ({ world }) => message(BrowsePluginsResponseSchema, world.plugins.registry.browse(false)),
+  "plugin.search": ({ world, args }) => pluginSearch(world, args),
   "plugin.menu": ({ world, args }) => pluginMenuList(world, args),
 
   // pageop/requests.go: what threads asked the app to do and the user has to allow first.
@@ -305,15 +327,11 @@ export const appSources: Readonly<Record<string, readonly EventSource[]>> = {
   "app.status": [EventSource.UPDATE],
   "artifact.list": [EventSource.PROJECT, EventSource.THREAD_LIST],
   "notification.list": [EventSource.NOTIFICATION],
-  "skill.installed": [EventSource.SKILL],
-  "skill.registries": [EventSource.SKILL],
+  "skill.list": [EventSource.SKILL],
   "skill.search": [EventSource.SKILL],
   "plugin.list": [EventSource.PLUGIN],
-  "plugin.get": [EventSource.PLUGIN],
   "plugin.logs": [EventSource.PLUGIN],
-  "plugin.environment": [EventSource.PLUGIN],
-  "plugin.installs": [EventSource.PLUGIN],
-  "plugin.browse": [EventSource.PLUGIN],
+  "plugin.search": [EventSource.PLUGIN],
   // A thread's facts, its project's and its branch's pull requests, and what the plugins say.
   "plugin.menu": [EventSource.PLUGIN, EventSource.THREAD, EventSource.PROJECT, EventSource.GH],
 };

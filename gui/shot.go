@@ -10,7 +10,7 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 )
 
-// Plugin surface shots: the daemon hands the host each `plugin surface --shot` request on
+// Plugin surface shots: the daemon hands the host each `plugin check --shot` request on
 // UiService.WatchShots (shotwatch.go). The host draws the surface in a window the user never
 // sees (shot_darwin.go), with the shot page (frontend/shot.html), snapshots the webview and
 // answers with UiService.PublishShot. One request at a time, in the order they came. A

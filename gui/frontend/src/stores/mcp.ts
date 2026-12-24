@@ -2,7 +2,7 @@
  * A thread's MCP servers for the MCP surface. The status itself lives in the thread store's
  * log (fed by the thread's ThreadService.WatchThread, which is open whenever the thread is
  * selected); this store holds what the GUI is doing to it: reconnects and refreshes in flight.
- * Both are registry commands (thread.mcp-reconnect, thread.mcp --refresh) run with the
+ * Both are registry commands (mcp.reconnect, mcp.list --fresh) run with the
  * thread's context; their answers reach the panel through the Watch like any other check.
  */
 import { notify } from "@/lib/notify";
@@ -17,7 +17,7 @@ import { threadContext } from "./threadActions";
 import { useThreadStore } from "./thread";
 import { useThreadsStore } from "./threads";
 
-export const MCP_COMMANDS = { status: "thread.mcp", reconnect: "thread.mcp-reconnect" } as const;
+export const MCP_COMMANDS = { status: "mcp.list", reconnect: "mcp.reconnect" } as const;
 
 interface McpState {
   /** Servers being reconnected, by thread and server name. */
@@ -118,7 +118,7 @@ function setRefreshing(threadId: string, on: boolean): void {
   });
 }
 
-/** The error of a thread.mcp-reconnect result, "" when it went through. */
+/** The error of an mcp.reconnect result, "" when it went through. */
 export function reconnectError(resultJson: string): string {
   try {
     const v = JSON.parse(resultJson) as { error?: unknown };
@@ -129,7 +129,7 @@ export function reconnectError(resultJson: string): string {
 }
 
 /**
- * Reconnects one server (thread.mcp-reconnect). While it runs the card says Connecting…
+ * Reconnects one server (mcp.reconnect). While it runs the card says Connecting…
  * with a spinner on its button. A server that still fails is toasted with Claude's reason
  * (the card shows it too, from the check that follows). Resolves whether it connected.
  */
@@ -137,7 +137,7 @@ export async function reconnectMcp(threadId: string, name: string): Promise<bool
   if (useMcpStore.getState().reconnecting[threadId]?.[name]) return false;
   setReconnecting(threadId, name, true);
   try {
-    const res = await runCommandForResult(MCP_COMMANDS.reconnect, { id: threadId, server: name }, { ctx: threadContext(threadId), quiet: true });
+    const res = await runCommandForResult(MCP_COMMANDS.reconnect, { thread: threadId, server: name }, { ctx: threadContext(threadId), quiet: true });
     if (!res) return false;
     const err = reconnectError(res.resultJson);
     if (err) notify({ level: "error", title: `Could not reconnect ${name}`, description: err });
@@ -147,12 +147,12 @@ export async function reconnectMcp(threadId: string, name: string): Promise<bool
   }
 }
 
-/** Re-checks the thread's servers (thread.mcp --refresh, the header's button). */
+/** Re-checks the thread's servers (mcp.list --fresh, the header's button). */
 export async function refreshMcp(threadId: string): Promise<boolean> {
   if (useMcpStore.getState().refreshing[threadId]) return false;
   setRefreshing(threadId, true);
   try {
-    return (await runCommandForResult(MCP_COMMANDS.status, { id: threadId, refresh: "true" }, { ctx: threadContext(threadId), quiet: true })) !== null;
+    return (await runCommandForResult(MCP_COMMANDS.status, { thread: threadId, fresh: "true" }, { ctx: threadContext(threadId), quiet: true })) !== null;
   } finally {
     setRefreshing(threadId, false);
   }

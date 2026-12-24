@@ -21,7 +21,7 @@ type row struct {
 	// Origin is the source the consent, secrets and data belong to (origin.go, migration
 	// 0033); "" when not known.
 	Origin string
-	// DevWatch and DevBuild are `plugin dev --watch` and its --build (devwatch.go,
+	// DevWatch and DevBuild are `plugin install <folder> --watch` and its --build (devwatch.go,
 	// migration 0060); "" builds with DefaultDevBuild.
 	DevWatch bool
 	DevBuild string

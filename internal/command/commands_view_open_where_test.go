@@ -132,7 +132,7 @@ func TestViewOpenWhileTheThreadIsNotOnScreen(t *testing.T) {
 			t.Errorf("message = %q\nwant      %q", got, want)
 		}
 	}
-	run("view.open.mcp", nil)
+	run("mcp.open", nil)
 	if _, err := store.Apply(ctx, &core.KeepTab{Tab: "t-n2"}, layoutstore.ApplyOptions{}); err != nil {
 		t.Fatal(err)
 	}

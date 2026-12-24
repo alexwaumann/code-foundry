@@ -25,8 +25,8 @@ var (
 	ThreadCommands = watch[ThreadIDArgs, SlashCommandList]("thread.commands", AnyPage, "The slash commands of a thread, as its Claude last gave them. There are none before its first start.")
 	// ThreadBuiltinCommands is thread.commands.builtin.
 	ThreadBuiltinCommands = read[None, BuiltinCommands]("thread.commands.builtin", AnyPage, "The slash commands that Claude Code has by itself, for a thread that has not started yet.")
-	// ThreadMCP is thread.mcp.
-	ThreadMCP = watch[ThreadIDArgs, ThreadMCPStatus]("thread.mcp", AnyPage, "The MCP servers of a thread and their tools, as they were last checked. How a server is set up is not in it.")
+	// MCPList is mcp.list.
+	MCPList = watch[MCPListArgs, ThreadMCPStatus]("mcp.list", AnyPage, "The MCP servers of a thread and their tools, as they were last checked. How a server is set up is not in it.")
 	// ThreadPrompts is thread.prompts.
 	ThreadPrompts = read[ThreadPromptsArgs, PromptList]("thread.prompts", AnyPage, "The messages the user sent, the newest first: in one thread, in the threads of projects, or in all of them.")
 	// ThreadSearch is thread.search.
@@ -494,7 +494,7 @@ type WaitTarget struct {
 	Repo     string         `json:"repo,omitempty" doc:"owner/name of a pull request."`
 	Number   int32          `json:"number,omitempty" doc:"Of a pull request."`
 	Plugin   string         `json:"plugin,omitempty"`
-	Event    string         `json:"event,omitempty" doc:"The name of the plugin's event, as wakes of plugin.get has it."`
+	Event    string         `json:"event,omitempty" doc:"The name of the plugin's event, as wakes of plugin.list has it."`
 	At       time.Time      `json:"at,omitzero" doc:"When a timer fires that does so once."`
 	Every    string         `json:"every,omitempty" doc:"How often a timer repeats, such as 1h30m."`
 }
@@ -555,11 +555,16 @@ type SlashCommand struct {
 	Builtin      bool     `json:"builtin,omitempty" doc:"Claude Code's own, not a skill or command of the user, a project or a plugin."`
 }
 
-// ThreadMCPStatus is thread.mcp's result.
+// MCPListArgs are mcp.list's.
+type MCPListArgs struct {
+	Thread string `json:"thread" doc:"The thread's id. A plugin's page in a thread's tab has it from its view."`
+}
+
+// ThreadMCPStatus is mcp.list's result.
 type ThreadMCPStatus struct {
 	Checked   bool        `json:"checked" doc:"False for a thread whose Claude has not told its servers yet, so that no server is known."`
 	CheckedAt time.Time   `json:"checkedAt,omitzero" doc:"Moves with each check, also one that finds the same."`
-	Servers   []MCPServer `json:"servers"`
+	Items     []MCPServer `json:"items"`
 }
 
 // MCPServer is an MCP server of a thread.

@@ -10,33 +10,34 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// The lists of projects, workspaces, editors and plugins' environments, and the settings file,
-// are one read each, which the text shows and --json is.
+// The lists of projects, workspaces and editors, a plugin with its environment, and the settings
+// file, are one read each, which the text shows and --json is.
 func TestListCommandsReadOnce(t *testing.T) {
 	for _, tt := range []struct {
 		cmd, resource string
+		args          map[string]string
 		register      func(*command.Registry) error
 		next          func(n int) any
 		want          string
 	}{
-		{"project.list", "project.list", func(r *command.Registry) error { return command.RegisterProject(r, &commandtest.Project{}, nil) },
+		{"project.list", "project.list", nil, func(r *command.Registry) error { return command.RegisterProject(r, &commandtest.Project{}, nil) },
 			func(n int) any {
 				return pageapi.ProjectListResult{Items: []pageapi.ProjectSummary{{ID: "p-1", Name: fmt.Sprintf("answer%d", n), Path: "/src/app", Git: true}}}
 			}, "answer1 (p-1) /src/app"},
-		{"workspace.list", "workspace.list", func(r *command.Registry) error {
+		{"workspace.list", "workspace.list", nil, func(r *command.Registry) error {
 			return command.RegisterWorkspace(r, listWorkspaces{})
 		}, func(n int) any {
 			return pageapi.WorkspaceListResult{Items: []pageapi.WorkspaceSummary{{ID: "w-1", Name: fmt.Sprintf("answer%d", n), ProjectIDs: []string{}, Skills: []string{}, ManagedDir: "/m"}}}
 		}, "answer1 (w-1): 0 projects, folder /m"},
-		{"editor.list", "editor.list", func(r *command.Registry) error { return command.RegisterGitOps(r, command.GitOpsDeps{}) },
+		{"editor.list", "editor.list", nil, func(r *command.Registry) error { return command.RegisterGitOps(r, command.GitOpsDeps{}) },
 			func(n int) any {
 				return pageapi.EditorListResult{Items: []pageapi.EditorApp{{Name: fmt.Sprintf("answer%d", n), BundleID: "com.x", Path: "/Applications/X.app"}}}
 			}, "answer1  com.x"},
-		{"plugin.environment", "plugin.environment", func(r *command.Registry) error { return command.RegisterPlugin(r, &commandtest.Plugin{}) },
+		{"plugin.list", "plugin.list", map[string]string{"plugin": "p"}, func(r *command.Registry) error { return command.RegisterPlugin(r, &commandtest.Plugin{}) },
 			func(n int) any {
-				return pageapi.PluginEnvironmentList{Items: []pageapi.PluginEnvironment{{Plugin: fmt.Sprintf("answer%d", n), Variables: []string{"TOKEN"},
-					PathPrepend: []string{}, AddDirs: []string{}, Issues: []string{}}}}
-			}, "plugin answer1\n  scope: every thread\n  env TOKEN"},
+				return pageapi.Plugins{Items: []pageapi.PluginDetails{{Name: "p", Environment: &pageapi.PluginEnvironment{Plugin: "p", Variables: []string{fmt.Sprintf("ANSWER%d", n)},
+					PathPrepend: []string{}, AddDirs: []string{}, Issues: []string{}}}}}
+			}, "plugin p\n  scope: every thread\n  env ANSWER1"},
 	} {
 		t.Run(tt.cmd, func(t *testing.T) {
 			r := command.NewRegistry()
@@ -44,7 +45,7 @@ func TestListCommandsReadOnce(t *testing.T) {
 				t.Fatal(err)
 			}
 			data := changingData(r, tt.resource, tt.next)
-			res, err := r.Invoke(context.Background(), command.Context{}, tt.cmd, nil)
+			res, err := r.Invoke(context.Background(), command.Context{}, tt.cmd, tt.args)
 			if err != nil {
 				t.Fatal(err)
 			}

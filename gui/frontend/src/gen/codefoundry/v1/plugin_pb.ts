@@ -211,7 +211,7 @@ export type Plugin = Message<"codefoundry.v1.Plugin"> & {
   enabled: boolean;
 
   /**
-   * Linked with `plugin dev`; dev_path is the linked folder.
+   * A folder that `plugin install` linked; dev_path is the folder.
    *
    * @generated from field: bool dev = 8;
    */
@@ -344,7 +344,7 @@ export type Plugin = Message<"codefoundry.v1.Plugin"> & {
 
   /**
    * A dev plugin whose folder the daemon watches: on a change it runs dev_build.command
-   * and restarts the plugin (`plugin dev --watch`).
+   * and restarts the plugin (`plugin install <folder> --watch`).
    *
    * @generated from field: bool dev_watch = 32;
    */
@@ -915,7 +915,7 @@ export type SurfaceRef = Message<"codefoundry.v1.SurfaceRef"> & {
 
   /**
    * Instead of a surface and target: the key of an instance the daemon already has (one
-   * opened before, e.g. by plugin.surface), as SurfaceState.instance names it.
+   * opened before, e.g. by plugin.check), as SurfaceState.instance names it.
    *
    * @generated from field: string instance = 4;
    */
@@ -1998,14 +1998,14 @@ export type ShotSurfaceRequest = Message<"codefoundry.v1.ShotSurfaceRequest"> & 
   ref?: SurfaceRef | undefined;
 
   /**
-   * The instance that plugin.surface opened (SurfaceState.instance).
+   * The instance that plugin.check opened (SurfaceState.instance).
    *
    * @generated from field: string instance = 2;
    */
   instance: string;
 
   /**
-   * Draw a view of at least this version (the one plugin surface printed).
+   * Draw a view of at least this version (the one plugin check printed).
    *
    * @generated from field: uint64 min_version = 3;
    */
@@ -3333,7 +3333,7 @@ export const PluginService: GenService<{
     output: typeof SurfaceActResponseSchema;
   },
   /**
-   * ShotSurface is a PNG of a surface instance as the app draws it (plugin surface
+   * ShotSurface is a PNG of a surface instance as the app draws it (plugin check
    * --shot). The daemon hands the request to the app's host, which holds
    * UiService.WatchShots, and waits up to 15 s for its PublishShot; it never writes a file
    * and never starts the app. FailedPrecondition when no app is open or the app could not

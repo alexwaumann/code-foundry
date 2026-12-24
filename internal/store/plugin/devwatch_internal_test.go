@@ -363,7 +363,7 @@ func TestDevWatchBuildFails(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			r := newDevRig(t, "true", func(o *Options) { o.DevBuildTimeout = tt.timeout })
 			pid := r.plugin().PID
-			// The build command is the plugin's: change it the way `plugin dev --build` does.
+			// The build command is the plugin's: change it the way `plugin install <folder> --build` does.
 			done := make(chan error, 1)
 			go func() {
 				_, err := r.m.SetDevWatch(context.Background(), "w", true, tt.build)
@@ -423,7 +423,7 @@ func TestDevWatchOff(t *testing.T) {
 	if r.m.devWatcher("w") != nil {
 		t.Error("watched while disabled")
 	}
-	// A dry run says what plugin.dev would start again, the watch and its build, while
+	// A dry run says what plugin.install of a folder would start again, the watch and its build, while
 	// nothing is watched now: a sandboxed thread's question shows the build (devPluginAsk).
 	res, err := r.m.Dev(context.Background(), r.dir, false, true, false)
 	if err != nil || !res.Plugin.DevWatch || res.Plugin.DevBuild.Command != "true" || res.Plugin.Enabled {

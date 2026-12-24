@@ -5,7 +5,7 @@ committed or not, kept up to date while the thread works. It needs no build step
 this folder.
 
 ```sh
-code-foundry plugin dev "$PWD" --watch --follow=false
+code-foundry plugin install "$PWD" --watch --follow=false
 code-foundry plugin changes show diff
 ```
 

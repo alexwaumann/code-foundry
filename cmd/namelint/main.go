@@ -24,19 +24,23 @@ import (
 // kept are the files, and the directories (with a "/" after them), that name old commands on
 // purpose.
 var kept = map[string]string{
-	"internal/command/renamed.go":                 "the table itself",
-	"internal/command/all/testdata/":              "the names of 0.x",
-	"gui/frontend/mock/gen/renamed.json":          "generated from the table",
-	"docs/PLUGIN-ACTIONS.md":                      "the list says what each new name replaces",
-	"docs/PLUGIN-INTERNAL.md":                     "the list says what each new name replaces",
-	"docs/PLUGIN-VIEWS.md":                        "the decisions that led to the new names",
-	"internal/db/migrations/":                     "a merged migration is not edited",
-	"CHANGELOG.md":                                "what was released had the old names",
-	"internal/upgrade/":                           "a step turns what an earlier version left into what this one reads",
-	"internal/store/notification/present.go":      "a notification that an earlier version stored names the command it had then",
-	"internal/store/notification/present_test.go": "the notifications that an earlier version stored",
+	"internal/command/renamed.go":                                         "the table itself",
+	"internal/command/all/testdata/":                                      "the names of 0.x",
+	"gui/frontend/mock/gen/renamed.json":                                  "generated from the table",
+	"docs/PLUGIN-ACTIONS.md":                                              "the list says what each new name replaces",
+	"docs/PLUGIN-INTERNAL.md":                                             "the list says what each new name replaces",
+	"docs/PLUGIN-VIEWS.md":                                                "the decisions that led to the new names",
+	"internal/db/migrations/":                                             "a merged migration is not edited",
+	"CHANGELOG.md":                                                        "what was released had the old names",
+	"internal/upgrade/":                                                   "a step turns what an earlier version left into what this one reads",
+	"internal/store/notification/present.go":                              "a notification that an earlier version stored names the command it had then",
+	"internal/store/notification/present_test.go":                         "the notifications that an earlier version stored",
+	"internal/command/asks_earlier.go":                                    "a request that an earlier version stored names the command it had then",
+	"internal/command/asks_earlier_test.go":                               "the requests that an earlier version stored",
+	"internal/store/request/earlier_test.go":                              "what the user allowed under the names of an earlier version",
+	"internal/store/plugin/earlier_names_test.go":                         "what a plugin of an earlier version reads",
 	"internal/skills/files/code-foundry-pages/reference/earlier-pages.md": "what an earlier page called, beside the call of now",
-	"cmd/namelint/": "the lint's own examples",
+	"cmd/namelint/":                                                       "the lint's own examples",
 }
 
 // otherThings are old names of commands that are also the name of something else, which keeps

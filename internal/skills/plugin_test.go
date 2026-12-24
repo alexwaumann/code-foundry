@@ -76,13 +76,13 @@ func TestRenderPluginSkill(t *testing.T) {
 	// cli.md: every plugin verb's help and the debugging helpers, the common flags once,
 	// and no installed plugin's commands.
 	cli := string(files[skills.Plugin+"/reference/cli.md"])
-	for _, verb := range []string{"plugin.dev", "plugin.act", "plugin.secrets.delete", "pr.get"} {
+	for _, verb := range []string{"plugin.install", "plugin.act", "plugin.secrets.delete", "pr.get"} {
 		if !strings.Contains(cli, "### "+verb+"\n") {
 			t.Errorf("cli.md lacks %s", verb)
 		}
 	}
-	if strings.Index(cli, "### plugin.dev") > strings.Index(cli, "### plugin.list") {
-		t.Error("cli.md does not start with plugin.dev")
+	if strings.Index(cli, "### plugin.new") > strings.Index(cli, "### plugin.list") {
+		t.Error("cli.md does not start with plugin.new")
 	}
 	if n := strings.Count(cli, "--context-thread id"); n != 1 {
 		t.Errorf("cli.md lists the common flags %d times", n)

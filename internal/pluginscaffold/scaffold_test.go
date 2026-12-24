@@ -315,7 +315,7 @@ func TestStandaloneStarter(t *testing.T) {
 		t.Fatalf("standalone: %+v %v", m, err)
 	}
 	readme, err := os.ReadFile(filepath.Join(res.Dir, "README.md"))
-	if err != nil || !strings.Contains(string(readme), "plugin surface release-review review --design") {
+	if err != nil || !strings.Contains(string(readme), "plugin check release-review review --design") {
 		t.Fatalf("review instructions: %s %v", readme, err)
 	}
 }

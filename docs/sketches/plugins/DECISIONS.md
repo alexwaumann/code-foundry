@@ -153,7 +153,7 @@ no new auth. A GitHub Action in the registry repo validates PRs that add or bump
 `code-foundry-plugin` is a third daemon-written skill (`internal/skills`, same `--add-dir`
 as the other two): how to scaffold a plugin against `pluginsdk`, the manifest, the
 protocol, every primitive with an example, the secrets / threads / terminals / env-hook
-APIs, `plugin dev` for local iteration, `plugin surface` / `plugin act` for debugging
+APIs, `plugin install --enable` for local iteration, `plugin check` / `plugin act` for debugging
 without the GUI, the registry publishing flow, and the design rules a plugin UI must
 follow. Reference files beside `SKILL.md`; no `` !`command` `` (blocked by managed
 settings). **The two example plugin repositories must be built by agents using this
@@ -169,7 +169,7 @@ screenshots for anything visible. **Do not merge.**
 | PR | Branch | Contents |
 |---|---|---|
 | 1 | `cf/plugins-1-core` | This directory's docs; `pluginsdk` nested module (types for every v1 node, jsonrpc, Serve, Host, plugintest); `internal/store/plugin` (discovery, migration, actor lifecycle, backoff, logs, ping, consent state); secrets store; `Registry.ReplacePrefix` + dynamic commands + `host/invoke` allowlist; `PluginService` (list / enable / disable / restart / logs / secrets); EventService `plugin` source; `plugin.*` CLI verbs; `plugins/examples/hello`; python testdata plugin; `make plugins` |
-| 2 | `cf/plugins-2-surfaces` | Surface instances, view validation (every v1 node incl. tabs, fieldset, option sources, duration; thread/terminal nodes validated but inert), coalescing, `WatchSurface` / `Act`, `surface/*`, `view/*`, `context/set`; predicate compiler + evaluator; facts incl. async PR checks; `plugin.<n>.show.<s>` commands; `pr.checks` read command; `UiIntent.InvokeCommand`; `plugin surface` / `plugin act` debug verbs; hello gains a surface |
+| 2 | `cf/plugins-2-surfaces` | Surface instances, view validation (every v1 node incl. tabs, fieldset, option sources, duration; thread/terminal nodes validated but inert), coalescing, `WatchSurface` / `Act`, `surface/*`, `view/*`, `context/set`; predicate compiler + evaluator; facts incl. async PR checks; `plugin.<n>.show.<s>` commands; `pr.checks` read command; `UiIntent.InvokeCommand`; `plugin check` / `plugin act` debug verbs; hello gains a surface |
 | 3 | `cf/plugins-3-events-flags-env` | `events/subscribe` + feed; thread flags (store, proto, clearing); GUI sidebar / line-2 / dock edits; session env hook (env, pathPrepend, addDirs) through the spawn-extras slot |
 | 4 | `cf/plugins-4-skill` | The `code-foundry-plugin` skill + reference files, rendered from the registry where possible; `docs/ARCHITECTURE.md` plugin section |
 | 5 | `cf/plugins-5-gui` | `api/plugin.ts`, stores, generic surface kind + registry fall-through, renderer for every v1 node (tabs included), consent dialog, Settings → Plugins (Installed), mock-daemon fixtures, Playwright shots dark + light at 400 and 280 px |

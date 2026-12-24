@@ -86,24 +86,15 @@ export function toggleChip<T extends string>(on: readonly T[], value: T): T[] {
 }
 
 /** The confirming actions: the page asks with its own dialog, then runs the command preconfirmed. A switch does not ask. */
-export type ConfirmAction = Extract<SkillAction, "uninstall" | "remove">;
+export type ConfirmAction = Extract<SkillAction, "uninstall">;
 
 /** The confirm dialog's words for an action on a row. */
-export function confirmCopy(action: ConfirmAction, r: Pick<InstalledSkillView, "kind" | "name" | "dir">): { title: string; body: string; label: string } {
-  switch (action) {
-    case "uninstall":
-      return {
-        title: `Uninstall ${r.name}?`,
-        body: `${r.kind === "plugin" ? "Claude Code removes the plugin and its skills" : "Its directory is deleted"}; you can install it again from Browse all. ${RESTART_WARNING}`,
-        label: "Uninstall",
-      };
-    case "remove":
-      return {
-        title: `Delete ${r.name}?`,
-        body: `This deletes ${r.dir || "its directory"}, a skill you wrote: no marketplace has it, so it cannot be installed again. ${RESTART_WARNING}`,
-        label: "Delete",
-      };
-  }
+export function confirmCopy(_action: ConfirmAction, r: Pick<InstalledSkillView, "kind" | "name" | "dir">): { title: string; body: string; label: string } {
+  return {
+    title: `Uninstall ${r.name}?`,
+    body: `${r.kind === "plugin" ? "Claude Code removes the plugin and its skills" : "Its directory is deleted"}; you can install it again from Browse all. ${RESTART_WARNING}`,
+    label: "Uninstall",
+  };
 }
 
 // ---------------------------------------------------------------------------------------
@@ -195,7 +186,6 @@ export function rowMain(
   updatedTo: string | undefined,
 ): RowMain {
   if (busy === "uninstall") return { kind: "working", words: "Uninstalling…" };
-  if (busy === "remove") return { kind: "working", words: "Deleting…" };
   if (r.state === "local") return null;
   if (r.state === "missing") return { kind: "reinstall" };
   if (busy === "update") return { kind: "updating" };
@@ -217,8 +207,9 @@ export const SKILL_FILE = "SKILL.md";
 
 /**
  * A row's ⋯ menu, also its right-click menu: text only. A plugin has only Uninstall; a skill
- * can show its file (not a missing one) and run its setup script again. Disable and Update
- * are on the row. Setup needs an owner for its terminal: without one the item says so.
+ * can show its file (not a missing one) and run its setup script again, and a local one has
+ * no Uninstall. Disable and Update are on the row. Setup needs an owner for its terminal:
+ * without one the item says so.
  */
 export function skillMenu(
   r: Pick<InstalledSkillView, "kind" | "state" | "dir" | "setupScript">,
@@ -229,16 +220,17 @@ export function skillMenu(
     if (r.dir) items.push({ label: "View SKILL.md", onSelect: o.onView, testId: "skill-menu-view" });
     if (r.setupScript) items.push({ label: "Run setup again", onSelect: o.onSetup, testId: "skill-menu-setup", disabled: !o.owner || o.busy, ...(o.owner ? {} : { hint: o.noOwner }) });
   }
+  // Code Foundry did not install a local skill: its folder is the user's to delete, or an agent's.
+  if (r.state === "local") return items;
   if (items.length > 0) items.push("separator");
-  const action = r.state === "local" ? "remove" : "uninstall";
   items.push({
-    label: action === "remove" ? "Delete" : "Uninstall",
+    label: "Uninstall",
     onSelect: () => {
-      o.onConfirm(action);
+      o.onConfirm("uninstall");
     },
     destructive: true,
     disabled: o.busy,
-    testId: `skill-menu-${action}`,
+    testId: "skill-menu-uninstall",
   });
   return items;
 }

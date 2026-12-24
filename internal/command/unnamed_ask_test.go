@@ -313,10 +313,10 @@ func TestPluginActCallers(t *testing.T) {
 		View:  &v1.SurfaceView{Instance: "hello/demo/thread:s-1", Version: 4, PageJson: `{"key":"board","title":"Board","actions":[{"name":"deploy","label":"Deploy"}]}`},
 	}}
 	reg := newRegistry()
-	if err := command.RegisterPluginSurface(reg, b); err != nil {
+	if err := command.RegisterPluginSurface(reg, b, nil); err != nil {
 		t.Fatal(err)
 	}
-	args := map[string]string{"name": "hello", "surface": "demo", "action": "deploy", "quiet": "true"}
+	args := map[string]string{"plugin": "hello", "view": "demo", "action": "deploy", "quiet": "true"}
 	tests := []struct {
 		name  string
 		ctx   command.Context
@@ -409,10 +409,10 @@ func TestPluginActYesCoversWhatWasAsked(t *testing.T) {
 				View:  &v1.SurfaceView{Instance: "hello/demo/thread:s-1", Version: 4, PageJson: `{"key":"board","title":"Board"}`},
 			}}
 			reg := newRegistry()
-			if err := command.RegisterPluginSurface(reg, b); err != nil {
+			if err := command.RegisterPluginSurface(reg, b, nil); err != nil {
 				t.Fatal(err)
 			}
-			again := yes(t, reg, fromUnknown, map[string]string{"name": "hello", "surface": "demo", "action": "go", "quiet": "true"})
+			again := yes(t, reg, fromUnknown, map[string]string{"plugin": "hello", "view": "demo", "action": "go", "quiet": "true"})
 			if tt.change != nil {
 				tt.change(again)
 			}

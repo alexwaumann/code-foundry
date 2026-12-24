@@ -13,9 +13,16 @@ export function promptedArgs(c: CommandView): ArgSpecView[] {
   const live = liveArgOf(callOf(c));
   const given = c.given ?? {};
   return c.args
-    .filter((a) => (a.required && !(a.name in given)) || (c.asks ? c.asks.includes(a.name) : a.type === "enum") || a.name === live)
+    .filter((a) => (a.required && !(a.name in given)) || (c.asks ? c.asks.includes(a.name) : a.type === "enum" && !PLACE_ENUMS.has(a.name)) || a.name === live)
     .map((a) => (a.name in given ? { ...a, defaultValue: given[a.name] ?? "" } : a));
 }
+
+/**
+ * The enums of where a verb puts a tab (internal/command's placeArgs: --edge with --beside, and
+ * --outer). A tab that the palette opens goes where the placement rules say, so it asks neither,
+ * as it asks none of the other place args (Show MCP Servers).
+ */
+const PLACE_ENUMS: ReadonlySet<string> = new Set(["edge", "outer"]);
 
 /** Pick-list value for "leave this optional arg unset" (an enum without a default). */
 export const UNSET_CHOICE = "__unset";

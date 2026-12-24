@@ -1,6 +1,6 @@
 ---
 name: code-foundry-plugin
-description: "Build, debug and publish a Code Foundry plugin. Use for packaged HTML, CSS and JavaScript, Go plugins, tabs, commands, watches, plugin.json, cfView, pluginsdk or plugintest, for the code-foundry plugin dev, logs, surface or act commands, or for a plugin registry."
+description: "Build, debug and publish a Code Foundry plugin. Use for packaged HTML, CSS and JavaScript, Go plugins, tabs, commands, watches, plugin.json, cfView, pluginsdk or plugintest, for the code-foundry plugin install, logs, check or act commands, or for a plugin registry."
 ---
 
 # Building a Code Foundry plugin
@@ -10,8 +10,8 @@ description: "Build, debug and publish a Code Foundry plugin. Use for packaged H
 Every surface is an HTML page of the package. Standalone (`global`) and
 linked (`thread`) surfaces can coexist. Read `reference/pages.md` before building a page.
 
-- **Frontend only.** Start with `code-foundry plugin new <name> <dir> --template checklist`
-  for HTML, CSS and plain JavaScript or use `--frontend` for React. Use the
+- **Frontend only.** Start with `code-foundry plugin new <name> <dir> --from checklist`
+  for HTML, CSS and plain JavaScript or use `--from pulse` for React. Use the
   public SDK for host data and operations. React and TypeScript
   are optional. Prefer `@cf/ui` controls in React.
 - **Frontend with a backend.** Add an executable for integrations,
@@ -65,14 +65,14 @@ needing an update. See "A plugin made for an older Code Foundry" in `reference/m
 4. **Serve**: in `main.go`, `pluginsdk.Serve(pluginsdk.Plugin{...})` with a handler for each
    manifest command (`Commands`, by name) and surface (`Surfaces`, by id), plus `Init`
    and `Shutdown` as needed.
-5. **Run**: `code-foundry plugin dev "$PWD" --watch --follow=false` builds (`make build`)
+5. **Run**: `code-foundry plugin install "$PWD" --watch --follow=false` builds (`make build`)
    and restarts it after source edits. Edits to `ui/` files reload
    the page in place (`reference/pages.md`).
    The first time it prints a question (what is enabled and from where) and exits 3: show
    the user that text and re-run with `--yes` once they say yes. Later edits never ask again. `plugin list` must say
    `running (dev, watching)`.
 6. **Check** stderr, refusals and page errors with `code-foundry plugin logs <name> --limit 50`.
-   Drive `plugin <name> <command>`, `plugin surface` and `plugin act`
+   Drive `plugin <name> <command>`, `plugin check` and `plugin act`
    (`reference/testing.md`). Inspect pages with `--model --json` and
    check schemes and widths with `--design <new-dir>`.
 7. **Test**: `go test ./...` with plugintest: every command and current action. Check the

@@ -652,7 +652,7 @@ describe("ThreadInfoCard: other scenarios", () => {
     await pick(within(menu).getByTestId("ti-mcp-reconnect"));
     expect(screen.queryByTestId("ti-mcp-menu")).toBeNull();
     await waitFor(() => {
-      expect(invocationsOf("thread.mcp-reconnect").map((i) => i.args)).toEqual([{ id, server: "playwright" }]);
+      expect(invocationsOf("mcp.reconnect").map((i) => i.args)).toEqual([{ thread: id, server: "playwright" }]);
     });
     // The daemon's next check: playwright connected.
     setLog(id, { mcp: servers("connected") });

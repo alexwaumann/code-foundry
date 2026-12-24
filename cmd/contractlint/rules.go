@@ -380,8 +380,8 @@ var aboutLists = []string{"total", "error", "fetchedAt", "readAt", "refreshing",
 
 // namedLists finds a result that is one list, always whole, under another name than items (one that
 // is cut is list-items' to find): that of a <thing>.list, and any with nothing in it but the list
-// and what is about it. A result with several lists names each, and one with facts of its own
-// (thread.mcp's checked) is a record that has a list.
+// and what is about it. A result with several lists names each, and one with facts of its own is
+// a record that has a list, unless it is a <thing>.list (mcp.list's checked stands beside items).
 func namedLists(c contract, r report) {
 	check := func(at decl, what, name string, t reflect.Type) {
 		if t != nil && t.Kind() == reflect.Pointer {

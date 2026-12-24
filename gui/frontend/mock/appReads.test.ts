@@ -3,9 +3,9 @@ import { create } from "@bufbuild/protobuf";
 import { ConnectError } from "@connectrpc/connect";
 import { expect, it, onTestFinished, vi } from "vitest";
 import { UiContextSchema } from "../src/gen/codefoundry/v1/command_pb";
-import { PageCallFailureSchema, PluginInstallPhase } from "../src/gen/codefoundry/v1/plugin_pb";
+import { PageCallFailureSchema } from "../src/gen/codefoundry/v1/plugin_pb";
 import type {
-  BackdropPart, Notifications, PluginDetails, PluginEnvironmentList, PluginInstallList, PluginLog, Plugins, Settings, SkillSearchResult, Themes,
+  BackdropPart, Notifications, PluginLog, Plugins, Settings, SkillSearchResult, Themes,
 } from "../src/pagelib/operations";
 import { appReads } from "./appReads";
 import { pageResource, watchPageResource } from "./pageResources";
@@ -36,7 +36,7 @@ it("answers every read about the app in the declared shape", async () => {
   const { world, read, stop } = reader();
   world.backdrops.import("/pictures/a.png");
   const args: Record<string, object> = {
-    "plugin.get": { name: "hello" }, "plugin.logs": { name: "hello" },
+    "plugin.logs": { plugin: "hello" },
     "backdrop.read": { name: world.backdrops.list()[0]?.name }, "plugin.menu": { repo: "org/repo", number: 7 },
   };
   for (const resource of Object.keys(appReads)) expect(await read(resource, args[resource]), resource).toBeTypeOf("object");
@@ -51,7 +51,7 @@ it("gives a list and its one item the same record", async () => {
   onTestFinished(() => { vi.useRealTimers(); });
   const { read, stop } = reader();
   const { items: plugins } = await read<Plugins>("plugin.list");
-  for (const p of plugins) expect(await read<PluginDetails>("plugin.get", { name: p.name })).toEqual(p);
+  for (const p of plugins) expect((await read<Plugins>("plugin.list", { plugin: p.name })).items).toEqual([p]);
   const { themes, dark } = await read<Themes>("theme.list");
   expect(themes.filter((t) => t.selected).map((t) => t.id)).toContain(dark);
   for (const t of themes) expect((await read<Themes>("theme.list", { theme: t.id })).themes).toEqual([t]);
@@ -62,9 +62,10 @@ it("gives a list and its one item the same record", async () => {
 
 it("gives the names of variables, and what a page asks of the settings", async () => {
   const { read, failure, world, watch, stop } = reader();
-  const { items: environments } = await read<PluginEnvironmentList>("plugin.environment", { name: "hello" });
-  expect(environments).toMatchObject([{ plugin: "hello", variables: ["CF_HELLO"] }]);
-  expect(environments[0]).not.toHaveProperty("env");
+  const [hello] = (await read<Plugins>("plugin.list", { plugin: "hello" })).items;
+  expect(hello?.environment).toMatchObject({ plugin: "hello", variables: ["CF_HELLO"] });
+  expect(hello?.environment).not.toHaveProperty("env");
+  expect(await failure("plugin.list", { plugin: "nope" })).toBe('not-found: no plugin "nope"');
 
   const theme = { keys: ["appearance.theme"] };
   expect(await failure("settings.get", { keys: ["nope"] })).toBe('not-found: no setting "nope"');
@@ -108,14 +109,9 @@ it("gives each setting's value as the JSON its type says", async () => {
   stop.abort();
 });
 
-it("follows an install, a plugin's log and a theme's check", async () => {
+it("follows a plugin's log and a theme's check", async () => {
   const { world, watch, stop } = reader();
-  const installs = watch("plugin.installs", {}, ["items.phase", "items.message"]);
-  expect(await installs<PluginInstallList>()).toEqual({ items: [] });
-  world.plugins.registry.progress("demo", "demo", "1.0.0", PluginInstallPhase.DOWNLOADING, "from https://me:pa55@example.com/x", 5);
-  expect(await installs<PluginInstallList>()).toEqual({ items: [{ phase: "downloading", message: "from https://example.com/x" }] });
-
-  const log = watch("plugin.logs", { name: "hello", limit: 1 }, ["items.seq", "before"]);
+  const log = watch("plugin.logs", { plugin: "hello", limit: 1 }, ["items.seq", "before"]);
   const last = (await log<PluginLog>()).items[0]?.seq ?? 0;
   world.plugins.restart("hello");
   expect((await log<PluginLog>()).items[0]?.seq).toBeGreaterThan(last);

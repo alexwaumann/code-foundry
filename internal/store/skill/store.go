@@ -31,8 +31,8 @@ var (
 	// ErrCollision is a skill directory Code Foundry did not install from that entry in
 	// the way of an install, enable or disable (a *CollisionError).
 	ErrCollision = errors.New("name taken")
-	// ErrLocal is an operation other than Remove on a local skill (one Code Foundry did
-	// not install), or Remove on one it did.
+	// ErrLocal is an operation on a local skill (one Code Foundry did not install) that
+	// only an installed one has.
 	ErrLocal = errors.New("local skill")
 	// ErrNoSetup is Setup for a skill without a setup script.
 	ErrNoSetup = errors.New("no setup script")

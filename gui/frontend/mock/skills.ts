@@ -11,7 +11,8 @@
  * (missing), the local skill my-notes, and a dozen more up to date for a long list.
  *
  * Controls (POST /__mock/skills?…, mock/server.ts): fail=skill.install&error=… (that
- * command fails with the message until cleared with an empty error), registries=none|default
+ * command fails with the message until cleared with an empty error; fail=skill.search fails
+ * the fetch of --fresh), registries=none|default
  * (Claude Code without the marketplace), listError=… (`marketplace list` failed: the
  * registries' error), pluginsError=…, epoch=1 (a read, as the hourly refresh makes).
  * GET /__mock/skills: { calls, epoch, installed }.
@@ -19,7 +20,7 @@
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import type { UiContext } from "../src/gen/codefoundry/v1/command_pb";
-import type { SkillSearchResult } from "../src/pagelib/operations";
+import type { CheckoutSkill, SkillListResult, SkillSearchResult } from "../src/pagelib/operations";
 import { cursor } from "./gitCompare";
 import {
   InstalledSkillState,
@@ -36,7 +37,7 @@ import {
 } from "../src/gen/codefoundry/v1/skill_pb";
 import { type CommandEntry, verb } from "./command";
 import { CommandError } from "./errors";
-import { DENY_LABEL, shown, type MockAsk } from "./requests";
+import { DENY_LABEL, shown, tildePath, type MockAsk } from "./requests";
 import type { InvokeOut } from "./gitops";
 import { table } from "./tabwriter";
 import type { World } from "./world";
@@ -53,7 +54,6 @@ const DISABLED_DIR = "/Users/dev/.code-foundry/skills/disabled";
 const PLUGIN_CACHE = `/Users/dev/.claude/plugins/cache/${SKILL_MARKETPLACE}`;
 const STEP_MS = 250;
 /** The daemon's RestartWarning. */
-const RESTART_WARNING = "Threads that are running keep it until they restart. New threads pick this up at once.";
 
 type Kind = "plugin" | "skill";
 type Tier = "enterprise" | "community";
@@ -336,6 +336,26 @@ function formatRegistries(registries: RegistryView[], error: string): string {
   return out.replace(/\n+$/, "");
 }
 
+/** formatInstalledSkills: skill.list's table of what is installed. */
+function formatInstalledSkills(list: SkillListResult): string {
+  const rows = list.items.map((s) => {
+    let state: string = s.state === "installed" && !s.enabled ? "disabled" : s.state;
+    if (s.needsSetup) state += " (needs setup)";
+    return [s.id, s.kind, state, s.version || "-", s.update?.version ?? "-", s.registry || "-"];
+  });
+  let out = rows.length === 0 ? "no skills or Claude Code plugins are installed (code-foundry skill search finds some)" : table([["ID", "KIND", "STATE", "VERSION", "UPDATE", "MARKETPLACE"], ...rows]);
+  if (list.pluginsError) out += `\nClaude Code's plugins could not be listed: ${list.pluginsError}`;
+  return out.replace(/\n+$/, "");
+}
+
+/** formatFolderSkills: skill.list's table of the skills in .claude folders. */
+function formatFolderSkills(found: CheckoutSkill[]): string {
+  if (found.length === 0) return "no skills or commands in those .claude folders";
+  const cut = (t: string) => (Array.from(t).length <= 60 ? t : `${Array.from(t).slice(0, 59).join("").trim()}…`);
+  const rows = found.map((s) => [`/${s.name}`, s.checkout ? tildePath(s.checkout) : "~", cut(s.description ?? "")]);
+  return table([["NAME", "CHECKOUT", "DESCRIPTION"], ...rows]).split("\n").map((l) => l.trimEnd()).join("\n");
+}
+
 /** formatSkillUpdates: skill.update --check's table. */
 function formatSkillUpdates(l: { kind: Kind; name: string; registry?: string; version?: string; update: string }[]): string {
   if (l.length === 0) return "every plugin and skill is up to date";
@@ -517,9 +537,9 @@ export class MockSkills {
     this.bump();
   }
 
-  /** A refresh: Claude Code updates the checkout (now), or the failure set for skill.refresh. Returns the failure. */
+  /** skill.search --fresh: Claude Code updates the checkout (now), or the failure set for skill.search. Returns the failure. */
   private refreshNow(): string {
-    const fail = this.failures.get("skill.refresh") ?? "";
+    const fail = this.failures.get("skill.search") ?? "";
     this.registryError = fail;
     if (!fail) {
       this.readAt = new Date();
@@ -549,7 +569,7 @@ export class MockSkills {
   private installAsk(a: Record<string, string>): MockAsk | null {
     let e: Entry;
     try {
-      e = this.entry(a.name ?? "", a.kind ?? "");
+      e = this.entry(a.skill ?? "", a.kind ?? "");
     } catch {
       return null; // the call says it
     }
@@ -565,7 +585,7 @@ export class MockSkills {
     shown("name", e.name + e.by);
     return {
       title: `Install the ${what} ${e.name}?`, summary: `Install the ${what} ${e.name}`, command: "", note, allow: "Install", deny: DENY_LABEL, inThread: false,
-      call: { command: "skill.install", args: { name, kind: e.kind } },
+      call: { command: "skill.install", args: { skill: name, kind: e.kind } },
     };
   }
 
@@ -587,7 +607,7 @@ export class MockSkills {
   }
 
   private local(i: Inst, op: string): void {
-    if (!i.registry) throw new CommandError("invalid", `skill ${i.name} is local (Code Foundry did not install it), so it cannot be ${op}; remove deletes it`);
+    if (!i.registry) throw new CommandError("invalid", `skill ${i.name} is local (Code Foundry did not install it), so it cannot be ${op}: its folder is yours to delete`);
   }
 
   /** The command's failure, when one is set; after the first step, like a real one. */
@@ -667,10 +687,26 @@ export class MockSkills {
 
   commands(world: World): CommandEntry[] {
     return [
+      verb("skill.list", {
+        run: async (_c, a) => {
+          this.record("skill.list", a, ["skill", "worktree", "user"]);
+          // A repeatable arg travels as its values joined by newlines.
+          const worktree = (a.worktree ?? "").split("\n").filter(Boolean);
+          const folders = worktree.length > 0 || a.user === "true";
+          const list = await world.operationResult("skill.list", { ...(a.skill ? { skill: a.skill } : {}), ...(worktree.length ? { worktree } : {}), ...(a.user === "true" ? { user: true } : {}) }) as SkillListResult;
+          return { message: folders ? formatFolderSkills(list.folders) : formatInstalledSkills(list), resultJson: JSON.stringify(list) };
+        },
+      }),
       verb("skill.search", {
         run: async (_c, a) => {
-          this.record("skill.search", a, ["query", "tier", "kind", "limit", "after", "refresh"]);
-          const refreshError = a.refresh === "true" ? this.refreshNow() : "";
+          this.record("skill.search", a, ["query", "tier", "kind", "limit", "after", "fresh"]);
+          let refreshError = "";
+          if (a.fresh === "true") {
+            if (!this.noRegistries) await new Promise((r) => setTimeout(r, STEP_MS * 3));
+            refreshError = this.refreshNow();
+            // A fetch that failed with no marketplace to show is the command's own failure.
+            if (refreshError && this.registryViews().registries.length === 0) throw new CommandError("unavailable", refreshError, true);
+          }
           const found = await world.operationResult("skill.search", {
             ...(a.query ? { query: a.query } : {}), ...(a.kind ? { kind: a.kind } : {}), ...(a.tier ? { tier: a.tier } : {}), limit: Number(a.limit ?? 50), ...(a.after ? { after: a.after } : {}),
           }) as SkillSearchResult;
@@ -683,8 +719,8 @@ export class MockSkills {
       verb("skill.install", {
         asks: (_c, a) => this.installAsk(a),
         run: async (_c, a) => {
-          this.record("skill.install", a, ["name", "kind", "reason"]);
-          const e = this.entry(a.name ?? "", a.kind ?? "");
+          this.record("skill.install", a, ["skill", "kind", "reason"]);
+          const e = this.entry(a.skill ?? "", a.kind ?? "");
           const had = this.instOf(e);
           if (had) return { message: `${this.what(had)} ${had.version} is installed already`, resultJson: this.change("install", had, { unchanged: true }) };
           const taken = this.installed.get(instKey(e.kind, e.name));
@@ -696,21 +732,23 @@ export class MockSkills {
           return { message: `installed ${this.what(i)} ${i.version} from ${SKILL_MARKETPLACE}${i.kind === "skill" ? ` (${this.dirOf(i)})` : ""}${this.setupLine(i)}`, resultJson: this.change("install", i, { needsSetup: !i.setupDone }) };
         },
       }),
-      verb("skill.enable", { run: async (_c, a) => this.toggle("skill.enable", a, true) }),
-      verb("skill.disable", { run: async (_c, a) => this.toggle("skill.disable", a, false) }),
+      verb("skill.enable", {
+        confirmIf: (_c, a) => a.enabled === "false" && !a.plugin,
+        run: async (_c, a) => (a.plugin ? this.pluginSkill(world, a) : this.toggle("skill.enable", a, a.enabled !== "false")),
+      }),
       verb("skill.update", {
         run: async (_c, a) => {
-          this.record("skill.update", a, ["name", "kind", "check"]);
+          this.record("skill.update", a, ["skill", "kind", "check"]);
           if (a.check === "true") {
             const sorted = [...this.installed.values()].sort((x, y) => x.name.toLowerCase().localeCompare(y.name.toLowerCase()) || x.kind.localeCompare(y.kind));
             const views = sorted
-              .filter((i) => this.offer(i) !== "" && (!a.kind || i.kind === a.kind) && (!a.name || i.name === a.name || installedId(i) === a.name))
+              .filter((i) => this.offer(i) !== "" && (!a.kind || i.kind === a.kind) && (!a.skill || i.name === a.skill || installedId(i) === a.skill))
               .map((i) => ({ kind: i.kind, name: i.name, ...(i.registry ? { registry: i.registry } : {}), ...(i.version ? { version: i.version } : {}), update: this.offer(i), enabled: i.enabled }));
             // Each offer: the version on offer, and the one installed as previousVersion.
             const offers = views.map((v) => ({ op: "update", kind: v.kind, name: v.name, ...(v.registry ? { registry: v.registry } : {}), version: v.update, ...(v.version ? { previousVersion: v.version } : {}) }));
             return { message: formatSkillUpdates(views), resultJson: JSON.stringify({ items: offers }) };
           }
-          const targets = a.name ? [this.inst(a.name, a.kind ?? "")] : [...this.installed.values()].filter((i) => this.offer(i) !== "" && (!a.kind || i.kind === a.kind));
+          const targets = a.skill ? [this.inst(a.skill, a.kind ?? "")] : [...this.installed.values()].filter((i) => this.offer(i) !== "" && (!a.kind || i.kind === a.kind));
           const changes: string[] = [];
           const lines: string[] = [];
           for (const i of targets) {
@@ -743,8 +781,8 @@ export class MockSkills {
       }),
       verb("skill.uninstall", {
         run: async (_c, a) => {
-          this.record("skill.uninstall", a, ["name", "kind"]);
-          const i = this.inst(a.name ?? "", a.kind ?? "");
+          this.record("skill.uninstall", a, ["skill", "kind"]);
+          const i = this.inst(a.skill ?? "", a.kind ?? "");
           this.local(i, "uninstalled");
           await this.step("skill.uninstall");
           this.installed.delete(instKey(i.kind, i.name));
@@ -752,59 +790,37 @@ export class MockSkills {
           return { message: `uninstalled ${this.what(i)}`, resultJson: this.change("uninstall", i) };
         },
       }),
-      verb("skill.remove", {
-        // DynamicConfirm: the local skill's directory, when there is one; else the template.
-        confirm: (_c, a) => {
-          const i = this.installed.get(instKey("skill", a.name ?? ""));
-          return i && !i.registry ? `Remove the local skill ${i.name}? This deletes ${this.dirOf(i)}. ${RESTART_WARNING}` : "";
-        },
-        run: async (_c, a) => {
-          this.record("skill.remove", a, ["name"]);
-          const i = this.installed.get(instKey("skill", a.name ?? ""));
-          if (!i) throw new CommandError("invalid", `no installed skill named "${a.name ?? ""}"`);
-          if (i.registry) throw new CommandError("invalid", `skill ${i.name} was installed from ${i.registry}: uninstall it instead`);
-          await this.step("skill.remove", 1);
-          this.installed.delete(instKey("skill", i.name));
-          this.bump();
-          // Store.Remove's Change has no dir: the directory is gone.
-          return { message: `removed local skill ${i.name}`, resultJson: this.change("remove", i, { dir: undefined }) };
-        },
-      }),
       verb("skill.setup", {
         // Store.Setup's plan, which an unnamed caller's question shows before anything else is checked.
         callDetail: (_ctx, a) => {
-          const { i, script } = this.setupPlan(a.name ?? "");
+          const { i, script } = this.setupPlan(a.skill ?? "");
           return `It runs ${JSON.stringify(`/bin/sh ${script}`)} in ${JSON.stringify(this.dirOf(i))}`;
         },
         run: async (ctx, a) => {
-          this.record("skill.setup", a, ["name"]);
+          this.record("skill.setup", a, ["skill"]);
           if (!ctx?.activeThreadId && !ctx?.activeWorktreePath && !ctx?.activeProjectId) throw new CommandError("invalid", "select a thread or project first");
-          const { i, script } = this.setupPlan(a.name ?? "");
+          const { i, script } = this.setupPlan(a.skill ?? "");
           await this.step("skill.setup", 1);
           const t = this.deps.startSetup(ctx, i.name, this.dirOf(i), script);
           if (!t) throw new CommandError("invalid", "select a thread or project first");
           return { message: `running ${i.name}'s setup (${script}) in terminal ${t.id}`, resultJson: JSON.stringify(await world.operationResult("terminal.get", { id: t.id })) };
         },
       }),
-      verb("skill.refresh", {
-        run: async (_c, a) => {
-          this.record("skill.refresh", a, []);
-          if (!this.noRegistries) await new Promise((r) => setTimeout(r, STEP_MS * 3));
-          const err = this.refreshNow();
-          const { registries, error } = this.registryViews();
-          // A refresh that failed with no marketplace to show is the command's own failure.
-          if (err && registries.length === 0) throw new CommandError("unavailable", err, true);
-          let msg = formatRegistries(registries, error);
-          if (err) msg += `\nerror: ${err}`;
-          return { message: msg, resultJson: JSON.stringify(await world.operationResult("skill.registries")) };
-        },
-      }),
     ];
   }
 
+  /** skill.enable --plugin: one of a Code Foundry plugin's skills on or off for every thread. */
+  private pluginSkill(world: World, a: Record<string, string>): InvokeOut {
+    this.record("skill.enable", a, ["skill", "plugin", "enabled", "kind"]);
+    if (a.kind !== undefined) throw new CommandError("invalid", "a Code Foundry plugin's skill is a skill: --kind is for one of a marketplace");
+    const on = a.enabled !== "false", plugin = a.plugin ?? "", name = a.skill ?? "";
+    world.plugins.setSkill(plugin, name, on);
+    return { message: `turned ${on ? "on" : "off"} skill ${name} of plugin ${plugin}`, resultJson: JSON.stringify({ op: on ? "enable" : "disable", kind: "skill", name, plugin }) };
+  }
+
   private async toggle(name: string, a: Record<string, string>, enable: boolean): Promise<InvokeOut> {
-    this.record(name, a, ["name", "kind"]);
-    const i = this.inst(a.name ?? "", a.kind ?? "");
+    this.record(name, a, ["skill", "enabled", "plugin", "kind"]);
+    const i = this.inst(a.skill ?? "", a.kind ?? "");
     this.local(i, enable ? "enabled" : "disabled");
     const op = enable ? "enable" : "disable";
     if (i.enabled === enable) return { message: `${this.what(i)} is ${op}d already`, resultJson: this.change(op, i, { unchanged: true }) };

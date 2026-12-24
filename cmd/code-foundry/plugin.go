@@ -11,6 +11,7 @@ import (
 	"io"
 	"os"
 	"strconv"
+	"strings"
 
 	"connectrpc.com/connect"
 
@@ -22,8 +23,9 @@ import (
 )
 
 // cliFollower keeps printing a plugin's log after a command succeeded (its result is
-// printed first): plugin logs --follow, and plugin dev, which follows by default when
-// run from a terminal (--follow=false: do not; an agent's CLI never follows unasked).
+// printed first): plugin logs --follow, and plugin install of a folder that it enables, which
+// follows by default when run from a terminal (--follow=false: do not; an agent's CLI never
+// follows unasked).
 // The command still comes from the registry; only the CLI streams
 // (PluginService.FollowLogs), because a command's Result is one-shot.
 type cliFollower struct {
@@ -31,9 +33,9 @@ type cliFollower struct {
 	onTerminal bool
 	// target names the plugin and how many earlier lines to print first.
 	target func(vals map[string]string, res *v1.InvokeCommandResponse) (name string, lines int32, ok bool)
-	// follow, when set, replaces following the plugin's log (plugin surface --watch).
+	// follow, when set, replaces following the plugin's log (plugin check --watch).
 	follow func(ctx context.Context, cl *cli, c *client.Client, res *v1.InvokeCommandResponse) error
-	// flag is the flag that asks to follow ("" is follow): only it, so plugin dev's
+	// flag is the flag that asks to follow ("" is follow): only it, so plugin install's
 	// --watch (the daemon's watch) does not stream.
 	flag string
 }
@@ -44,23 +46,29 @@ var cliFollowers = map[string]cliFollower{
 		if err != nil {
 			n = 200
 		}
-		return vals["name"], int32(n), true
+		return vals["plugin"], int32(n), true
 	}},
-	"plugin.surface": {
+	"plugin.check": {
 		target: func(_ map[string]string, _ *v1.InvokeCommandResponse) (string, int32, bool) { return "", 0, true },
 		follow: watchSurface,
 		flag:   "watch",
 	},
-	"plugin.dev": {onTerminal: true, target: func(_ map[string]string, res *v1.InvokeCommandResponse) (string, int32, bool) {
-		var dev command.DevPlugin
-		if err := json.Unmarshal([]byte(res.GetResultJson()), &dev); err != nil || dev.Plugin.Name == "" {
+	"plugin.install": {onTerminal: true, target: func(vals map[string]string, res *v1.InvokeCommandResponse) (string, int32, bool) {
+		// Only a folder that it enabled runs: an install from a registry stays off.
+		ref := vals["ref"]
+		folder := strings.HasPrefix(ref, "/") || strings.HasPrefix(ref, "~")
+		if !folder || vals["enable"] != "true" && vals["watch"] == "" && vals["build"] == "" {
 			return "", 0, false
 		}
-		return dev.Plugin.Name, 20, true
+		var got command.PluginInstalled
+		if err := json.Unmarshal([]byte(res.GetResultJson()), &got); err != nil || got.Plugin.Name == "" {
+			return "", 0, false
+		}
+		return got.Plugin.Name, 20, true
 	}},
 }
 
-// flagName is the follower's flag: --follow; plugin surface: --watch.
+// flagName is the follower's flag: --follow; plugin check: --watch.
 func (f cliFollower) flagName() string { return cmp.Or(f.flag, "follow") }
 
 // asked: the follower's flag as it was given (on), and whether it was.
@@ -98,16 +106,16 @@ func (cl *cli) refuseFollowJSON(name string, flags []*argFlag) error {
 }
 
 // watchSurface prints a surface instance's updates (PluginService.WatchSurface) until
-// ctx ends: plugin surface --watch, after the first view was printed.
+// ctx ends: plugin check --watch, after the first view was printed.
 func watchSurface(ctx context.Context, cl *cli, c *client.Client, res *v1.InvokeCommandResponse) error {
 	var got command.PluginSurface
 	if err := json.Unmarshal([]byte(res.GetResultJson()), &got); err != nil || got.Instance == "" {
-		return fmt.Errorf("plugin.surface: no instance to watch")
+		return fmt.Errorf("plugin.check: no instance to watch")
 	}
 	inst := got.Instance
 	stream, err := c.Plugin.WatchSurface(ctx, connect.NewRequest(&v1.WatchSurfaceRequest{Ref: &v1.SurfaceRef{Instance: inst}}))
 	if err != nil {
-		return cl.invokeFailed("plugin.surface", err)
+		return cl.invokeFailed("plugin.check", err)
 	}
 	defer func() { _ = stream.Close() }()
 	fmt.Fprintf(cl.stderr, "watching %s (Ctrl-C to stop)\n", inst)
@@ -117,7 +125,7 @@ func watchSurface(ctx context.Context, cl *cli, c *client.Client, res *v1.Invoke
 		}
 	}
 	if err := stream.Err(); err != nil && ctx.Err() == nil {
-		return cl.invokeFailed("plugin.surface", err)
+		return cl.invokeFailed("plugin.check", err)
 	}
 	return nil
 }
@@ -140,18 +148,18 @@ func (cl *cli) followPluginLog(ctx context.Context, c *client.Client, name strin
 }
 
 // cliAfter runs after a command's result is printed (with --json, before that) and before any
-// follower, for a "CLI:" arg the daemon's command does not act on (plugin surface --shot), or
+// follower, for a "CLI:" arg the daemon's command does not act on (plugin check --shot), or
 // for what is done only once the daemon has answered (a restart). out is where its lines go
 // (stderr under --json, so stdout stays one JSON value).
 type cliAfter func(ctx context.Context, cl *cli, c *client.Client, uctx *v1.UiContext, vals map[string]string, res *v1.InvokeCommandResponse, out io.Writer) error
 
 var cliAfters = map[string]cliAfter{
-	"plugin.surface": writeSurfaceShot,
-	"daemon.stop":    waitForStop,
-	"app.restart":    waitForStop,
+	"plugin.check": writeSurfaceShot,
+	"daemon.stop":  waitForStop,
+	"app.restart":  waitForStop,
 }
 
-// writeSurfaceShot is plugin surface --shot: a PNG of the instance the command printed,
+// writeSurfaceShot is plugin check --shot: a PNG of the instance the command printed,
 // from the app (PluginService.ShotSurface), written to the file. The daemon never writes
 // it and never starts the app; without one the shot fails with the reason, exit 1, and with
 // --json what the surface answered is the failure's data.
@@ -160,7 +168,7 @@ func writeSurfaceShot(ctx context.Context, cl *cli, c *client.Client, uctx *v1.U
 	if path == "" && design == "" {
 		return nil
 	}
-	fail := func(msg string) error { return cl.failedWith("plugin.surface", pageapi.Failed, msg) }
+	fail := func(msg string) error { return cl.failedWith("plugin.check", pageapi.Failed, msg) }
 	var got command.PluginSurface
 	if err := json.Unmarshal([]byte(res.GetResultJson()), &got); err != nil || got.Instance == "" {
 		return fail("no screenshot: no surface instance in the result")
@@ -170,7 +178,7 @@ func writeSurfaceShot(ctx context.Context, cl *cli, c *client.Client, uctx *v1.U
 	}
 	take := func(scheme string, width, height int32) (*v1.ShotSurfaceResponse, error) {
 		r, err := c.Plugin.ShotSurface(ctx, connect.NewRequest(&v1.ShotSurfaceRequest{
-			Ref:        &v1.SurfaceRef{Plugin: vals["name"], Surface: vals["surface"], Context: uctx},
+			Ref:        &v1.SurfaceRef{Plugin: vals["plugin"], Surface: vals["view"], Context: uctx},
 			Instance:   got.Instance,
 			MinVersion: got.Version,
 			Width:      width, Height: height, Scheme: scheme,
@@ -191,7 +199,7 @@ func writeSurfaceShot(ctx context.Context, cl *cli, c *client.Client, uctx *v1.U
 	m, err := take("", int32(width), int32(height))
 	if err != nil {
 		if ce := (*connect.Error)(nil); errors.As(err, &ce) {
-			return cl.failedWith("plugin.surface", errorCode(ce), ce.Message())
+			return cl.failedWith("plugin.check", errorCode(ce), ce.Message())
 		}
 		return fail("no screenshot: " + err.Error())
 	}

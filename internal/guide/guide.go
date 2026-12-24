@@ -199,7 +199,7 @@ func writeCategory(w io.Writer, level, cat string, list []*v1.Command, detailed 
 // and archive (a Conventions line; the usage shows [--ids]), nor descendants-of and
 // archive's include-root (a Conventions line), nor a plugin arg (plugins' own threads,
 // plugin wake sources and their --arg: left out like the plugin namespace; the skills and
-// `plugin wakes` carry them).
+// `plugin list <plugin>` carry them).
 func guideShowsArg(a *v1.ArgSpec) bool {
 	return !threadIDArg(a) && !threadIDsArg(a) &&
 		a.GetName() != "plugin" && a.GetName() != "arg" && a.GetName() != "descendants-of" && a.GetName() != "include-root"

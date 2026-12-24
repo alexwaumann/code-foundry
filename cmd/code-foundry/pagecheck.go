@@ -12,7 +12,7 @@ import (
 
 // cliOutput writes a file a command's result carries and takes it out of the result, before
 // the result is printed: page.check --shot. The check's one render answers with its PNG in
-// the result, so the CLI writes it as plugin surface --shot does, not the daemon, and
+// the result, so the CLI writes it as plugin check --shot does, not the daemon, and
 // --json prints the report without the bytes.
 type cliOutput func(cl *cli, vals map[string]string, res *v1.InvokeCommandResponse) error
 

@@ -59,3 +59,18 @@ export function hasLiveChoices(command: string): boolean {
   if (!live || live.known?.() === false) return true;
   return live.choices().length > 0;
 }
+
+/**
+ * String args that a call takes a folder for, which the palette asks for as a path: plugin.install
+ * takes a registry's name too, and the row that enables a folder (the Plugins page's "Add a dev
+ * plugin") asks for one.
+ */
+const pathArgs: Readonly<Record<string, { arg: string; placeholder: string }>> = {
+  "plugin.install --enable": { arg: "ref", placeholder: "The plugin's folder" },
+};
+
+/** What the palette shows in an empty field when it asks for this command's (its callOf) arg as a path, though its type is a string; undefined when it does not. */
+export function pathPlaceholder(command: string, arg: string): string | undefined {
+  const p = pathArgs[command];
+  return p?.arg === arg ? p.placeholder : undefined;
+}

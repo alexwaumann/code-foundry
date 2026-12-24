@@ -665,7 +665,7 @@ function snoozeUntilEvent(w: World, s: MockThread, ev: NonNullable<SnoozeAsk["ev
     if (!known.enabled) throw precondition(`plugin ${p} is disabled; enable it to subscribe to its wake sources`);
     const sources = w.plugins.wakeSources().filter((x) => x.target.startsWith(`${p}/`));
     const source = sources.find((x) => x.target === plugin);
-    if (!source) throw notFound(`not found: plugin ${p} has no wake source "${src}" (${sources.length > 0 ? `it has ${sources.map((x) => x.target.slice(p.length + 1)).join(", ")}` : "it declares none"}; code-foundry plugin wakes ${p})`);
+    if (!source) throw notFound(`not found: plugin ${p} has no wake source "${src}" (${sources.length > 0 ? `it has ${sources.map((x) => x.target.slice(p.length + 1)).join(", ")}` : "it declares none"}; code-foundry plugin list ${p})`);
     const title = source.title || src;
     const pluginName = source.pluginName || p;
     next = { kind: "plugin", target: plugin, condition: "fired", args: { ...ev.args }, title, pluginName, label: src, waitingFor: `${title} (${pluginName})`, since: new Date() };

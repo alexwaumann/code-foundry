@@ -14,11 +14,11 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/childproc"
 )
 
-// The build `plugin dev --watch` runs (devwatch.go) after an edit, before restarting the
+// The build `plugin install <folder> --watch` runs (devwatch.go) after an edit, before restarting the
 // plugin.
 
 const (
-	// DefaultDevBuild is the build command when `plugin dev --build` names none.
+	// DefaultDevBuild is the build command when `plugin install <folder> --build` names none.
 	DefaultDevBuild = "make build"
 	// DefaultDevBuildTimeout bounds one build.
 	DefaultDevBuildTimeout = 5 * time.Minute

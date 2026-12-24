@@ -89,34 +89,34 @@ func TestSkillCommands(t *testing.T) {
 		{name: "browse filtered and limited", cmd: "skill.search", args: map[string]string{"kind": "skill", "tier": "enterprise", "limit": "1"},
 			wantMsg: "1 of 2 shown (more: --after 1."},
 		{name: "browse a bad tier", cmd: "skill.search", args: map[string]string{"tier": "gold"}, wantErr: command.ErrInvalidArgs},
-		{name: "install a skill", cmd: "skill.install", args: map[string]string{"name": "pr-review"},
+		{name: "install a skill", cmd: "skill.install", args: map[string]string{"skill": "pr-review"},
 			wantMsg: "installed skill pr-review 20260305 from ai-marketplace (" + filepath.Join(f.skillsDir, "pr-review") + ")\n" +
 				"it has a setup script (install.sh); run it in a terminal with: code-foundry skill setup pr-review"},
-		{name: "install it again", cmd: "skill.install", args: map[string]string{"name": "pr-review"}, wantMsg: "skill pr-review 20260305 is installed already"},
-		{name: "install a plugin", cmd: "skill.install", args: map[string]string{"name": "enterprise-data"},
+		{name: "install it again", cmd: "skill.install", args: map[string]string{"skill": "pr-review"}, wantMsg: "skill pr-review 20260305 is installed already"},
+		{name: "install a plugin", cmd: "skill.install", args: map[string]string{"skill": "enterprise-data"},
 			wantMsg: "installed plugin enterprise-data@ai-marketplace 1.4.0 from ai-marketplace"},
 		{name: "browse shows installed", cmd: "skill.search", args: map[string]string{"query": "pr-review"}, wantMsg: "pr-review  skill  enterprise  20260305  enabled"},
-		{name: "install unknown", cmd: "skill.install", args: map[string]string{"name": "nope"}, wantErr: command.ErrInvalidArgs, wantMsg: `no plugin or skill named "nope"`},
-		{name: "install ambiguous", cmd: "skill.install", args: map[string]string{"name": "lint-kit"}, wantMsg: "lint-kit",
+		{name: "install unknown", cmd: "skill.install", args: map[string]string{"skill": "nope"}, wantErr: command.ErrInvalidArgs, wantMsg: `no plugin or skill named "nope"`},
+		{name: "install ambiguous", cmd: "skill.install", args: map[string]string{"skill": "lint-kit"}, wantMsg: "lint-kit",
 			wantErr: command.ErrInvalidArgs}, // only a plugin here: claude does not offer it
-		{name: "disable asks", cmd: "skill.disable", args: map[string]string{"name": "pr-review"}, wantErr: command.ErrNeedsConfirmation,
+		{name: "disable asks", cmd: "skill.enable", args: map[string]string{"skill": "pr-review", "enabled": "false"}, wantErr: command.ErrNeedsConfirmation,
 			wantMsg: "Disable pr-review? Threads that are running keep it until they restart. New threads pick this up at once."},
-		{name: "disable", cmd: "skill.disable", args: map[string]string{"name": "pr-review"}, yes: true, wantMsg: "disabled skill pr-review"},
-		{name: "disable again", cmd: "skill.disable", args: map[string]string{"name": "pr-review"}, yes: true, wantMsg: "skill pr-review is disabled already"},
-		{name: "enable", cmd: "skill.enable", args: map[string]string{"name": "pr-review"}, wantMsg: "enabled skill pr-review"},
-		{name: "disable a plugin", cmd: "skill.disable", args: map[string]string{"name": "enterprise-data", "kind": "plugin"}, yes: true,
+		{name: "disable", cmd: "skill.enable", args: map[string]string{"skill": "pr-review", "enabled": "false"}, yes: true, wantMsg: "disabled skill pr-review"},
+		{name: "disable again", cmd: "skill.enable", args: map[string]string{"skill": "pr-review", "enabled": "false"}, yes: true, wantMsg: "skill pr-review is disabled already"},
+		{name: "enable", cmd: "skill.enable", args: map[string]string{"skill": "pr-review"}, wantMsg: "enabled skill pr-review"},
+		{name: "disable a plugin", cmd: "skill.enable", args: map[string]string{"skill": "enterprise-data", "kind": "plugin", "enabled": "false"}, yes: true,
 			wantMsg: "disabled plugin enterprise-data@ai-marketplace"},
 		{name: "update check", cmd: "skill.update", args: map[string]string{"check": "true"}, wantMsg: "every plugin and skill is up to date"},
-		{name: "update one", cmd: "skill.update", args: map[string]string{"name": "pr-review"}, wantMsg: "skill pr-review 20260305 is up to date"},
+		{name: "update one", cmd: "skill.update", args: map[string]string{"skill": "pr-review"}, wantMsg: "skill pr-review 20260305 is up to date"},
 		{name: "update every", cmd: "skill.update", wantMsg: "every plugin and skill is up to date"},
-		{name: "uninstall asks", cmd: "skill.uninstall", args: map[string]string{"name": "pr-review"}, wantErr: command.ErrNeedsConfirmation,
+		{name: "uninstall asks", cmd: "skill.uninstall", args: map[string]string{"skill": "pr-review"}, wantErr: command.ErrNeedsConfirmation,
 			wantMsg: "Uninstall pr-review? Threads that are running keep it until they restart."},
-		{name: "uninstall", cmd: "skill.uninstall", args: map[string]string{"name": "pr-review"}, yes: true, wantMsg: "uninstalled skill pr-review"},
-		{name: "uninstall a plugin", cmd: "skill.uninstall", args: map[string]string{"name": "enterprise-data@ai-marketplace"}, yes: true,
+		{name: "uninstall", cmd: "skill.uninstall", args: map[string]string{"skill": "pr-review"}, yes: true, wantMsg: "uninstalled skill pr-review"},
+		{name: "uninstall a plugin", cmd: "skill.uninstall", args: map[string]string{"skill": "enterprise-data@ai-marketplace"}, yes: true,
 			wantMsg: "uninstalled plugin enterprise-data@ai-marketplace"},
-		{name: "uninstall again", cmd: "skill.uninstall", args: map[string]string{"name": "enterprise-data"}, yes: true,
+		{name: "uninstall again", cmd: "skill.uninstall", args: map[string]string{"skill": "enterprise-data"}, yes: true,
 			wantErr: command.ErrInvalidArgs, wantMsg: `no installed plugin or skill named "enterprise-data"`},
-		{name: "refresh", cmd: "skill.refresh", wantMsg: "marketplace ai-marketplace (acme/ai-marketplace): 4 plugin(s), 3 skill(s)"},
+		{name: "refresh", cmd: "skill.search", args: map[string]string{"fresh": "true"}, wantMsg: "marketplace ai-marketplace (acme/ai-marketplace): 4 plugin(s), 3 skill(s)"},
 	}
 	for _, st := range steps {
 		res, err := f.invoke(t, command.Context{}, st.cmd, st.args, st.yes)
@@ -154,16 +154,16 @@ func TestSkillCommandRefusals(t *testing.T) {
 		failed  bool
 		wantMsg string
 	}{
-		{"ambiguous", "skill.disable", map[string]string{"name": "lint-kit"}, command.ErrInvalidArgs, false,
+		{"ambiguous", "skill.enable", map[string]string{"skill": "lint-kit", "enabled": "false"}, command.ErrInvalidArgs, false,
 			`"lint-kit" is both a plugin and a skill; choose one with --kind plugin or --kind skill`},
-		{"local uninstall", "skill.uninstall", map[string]string{"name": "lint-kit", "kind": "skill"}, command.ErrInvalidArgs, false,
-			"skill lint-kit is local (Code Foundry did not install it), so it cannot be uninstalled; remove deletes it"},
-		{"local collision", "skill.install", map[string]string{"name": "sql-helper"}, command.ErrInvalidArgs, false,
+		{"local uninstall", "skill.uninstall", map[string]string{"skill": "lint-kit", "kind": "skill"}, command.ErrInvalidArgs, false,
+			"skill lint-kit is local (Code Foundry did not install it), so it cannot be uninstalled: its folder is yours to delete"},
+		{"local collision", "skill.install", map[string]string{"skill": "sql-helper"}, command.ErrInvalidArgs, false,
 			"already exists and Code Foundry did not install it"},
-		{"claude refuses", "skill.install", map[string]string{"name": "lint-kit", "kind": "plugin"}, command.ErrInvalidArgs, false,
+		{"claude refuses", "skill.install", map[string]string{"skill": "lint-kit", "kind": "plugin"}, command.ErrInvalidArgs, false,
 			`install plugin lint-kit@ai-marketplace: Plugin "lint-kit" not found in marketplace "ai-marketplace"`},
-		{"claude fails", "skill.enable", map[string]string{"name": "lint-kit", "kind": "plugin"}, nil, true, "boom"},
-		{"setup without a context", "skill.setup", map[string]string{"name": "lint-kit"}, command.ErrInvalidArgs, false, "select a thread or project first"},
+		{"claude fails", "skill.enable", map[string]string{"skill": "lint-kit", "kind": "plugin"}, nil, true, "boom"},
+		{"setup without a context", "skill.setup", map[string]string{"skill": "lint-kit"}, command.ErrInvalidArgs, false, "select a thread or project first"},
 	}
 	f.claude.Fail("plugin enable", &skill.ClaudeError{Args: []string{"plugin", "enable"}, Msg: "boom"})
 	for _, tt := range tests {
@@ -178,7 +178,7 @@ func TestSkillCommandRefusals(t *testing.T) {
 
 func TestSkillSetupCommand(t *testing.T) {
 	f := newSkillFixture(t)
-	if _, err := f.invoke(t, command.Context{}, "skill.install", map[string]string{"name": "pr-review"}, false); err != nil {
+	if _, err := f.invoke(t, command.Context{}, "skill.install", map[string]string{"skill": "pr-review"}, false); err != nil {
 		t.Fatal(err)
 	}
 	dir := filepath.Join(f.skillsDir, "pr-review")
@@ -193,7 +193,7 @@ func TestSkillSetupCommand(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			res, err := f.invoke(t, tt.ctx, "skill.setup", map[string]string{"name": "pr-review"}, false)
+			res, err := f.invoke(t, tt.ctx, "skill.setup", map[string]string{"skill": "pr-review"}, false)
 			if err != nil || res.Message != "running pr-review's setup (install.sh) in terminal t1" {
 				t.Fatalf("setup = %q, %v", res.Message, err)
 			}
@@ -219,11 +219,11 @@ func TestSkillSetupCommand(t *testing.T) {
 		{"unknown", "nope", `no installed skill named "nope"`},
 	} {
 		if tt.name == "no script" {
-			if _, err := f.invoke(t, command.Context{}, "skill.install", map[string]string{"name": tt.skill}, false); err != nil {
+			if _, err := f.invoke(t, command.Context{}, "skill.install", map[string]string{"skill": tt.skill}, false); err != nil {
 				t.Fatal(err)
 			}
 		}
-		_, err := f.invoke(t, command.Context{ActiveThreadID: "s1"}, "skill.setup", map[string]string{"name": tt.skill}, false)
+		_, err := f.invoke(t, command.Context{ActiveThreadID: "s1"}, "skill.setup", map[string]string{"skill": tt.skill}, false)
 		if !errors.Is(err, command.ErrInvalidArgs) || !strings.Contains(err.Error(), tt.want) {
 			t.Errorf("%s: %v", tt.name, err)
 		}
@@ -236,7 +236,7 @@ func TestSkillCommandsWithoutStore(t *testing.T) {
 	if err := command.RegisterSkill(r, command.SkillDeps{}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := r.Invoke(context.Background(), command.Context{}, "skill.install", map[string]string{"name": "x"}); err == nil {
+	if _, err := r.Invoke(context.Background(), command.Context{}, "skill.install", map[string]string{"skill": "x"}); err == nil {
 		t.Error("install without a store succeeded")
 	}
 }

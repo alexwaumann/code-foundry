@@ -75,7 +75,7 @@ func Start(t *testing.T, github func(*gh.Options)) *Daemon {
 		"CF_FAKE_CLAUDE": filepath.Join(d.Claude, "turns.jsonl"), "CF_FAKE_CLAUDE_MCP": filepath.Join(testdata, "mcp.jsonl"),
 		// The plugin and skill registries refresh on the update tick, 30 s after the daemon
 		// starts. A story that took that long on a busy machine had the refresh land inside
-		// whatever action ran then, which then changed skill.registries or skill.installed
+		// whatever action ran then, which then changed skill.search or skill.list
 		// without saying so. No story is about the tick: it comes after the story.
 		"CODE_FOUNDRY_UPDATE_DELAY": "24h",
 	} {

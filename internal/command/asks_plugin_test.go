@@ -66,7 +66,7 @@ func newInstallFixture(t *testing.T) installFixture {
 	}
 	if err := errors.Join(
 		command.RegisterPlugin(f.reg, f.plug),
-		command.RegisterPluginRegistry(f.reg, f.pkgs, nil),
+		command.RegisterPluginRegistry(f.reg, f.pkgs, f.plug, nil),
 		command.RegisterSkill(f.reg, command.SkillDeps{Skills: f.skills}),
 	); err != nil {
 		t.Fatal(err)
@@ -75,7 +75,8 @@ func newInstallFixture(t *testing.T) installFixture {
 	return f
 }
 
-// What a sandboxed thread's install, enable or link of a plugin or skill asks: what it is,
+// What a sandboxed thread's install, enable or link of a plugin or skill asks (turning one off
+// asks nothing): what it is,
 // where it comes from and what it can do, and the call that a yes makes, pinned to what was
 // shown. Nothing is installed or enabled before the yes.
 func TestPluginsAsk(t *testing.T) {
@@ -105,62 +106,68 @@ func TestPluginsAsk(t *testing.T) {
 				" If it takes the name of a plugin from another source, that plugin's secrets, data and threads are deleted.",
 			Call: &request.Call{Command: "plugin.install", Args: map[string]string{"ref": "ann/pulse@v2.0.0", "enable": "false", "force": "true"}},
 		}},
-		{"enable, the first time", "plugin.enable", map[string]string{"name": "pulse"}, &request.Ask{
+		{"enable, the first time", "plugin.enable", map[string]string{"plugin": "pulse"}, &request.Ask{
 			Title: "Enable the plugin Pulse 1.2.0?", Summary: "Enable the plugin pulse", Allow: "Enable",
 			Note: "It comes from the registry code-foundry. It can read your files and runs programs as you (./bin/pulse).",
-			Call: &request.Call{Command: "plugin.enable", Args: map[string]string{"name": "pulse", "consent-digest": command.ConfirmDigest(pulseConsent)}},
+			Call: &request.Call{Command: "plugin.enable", Args: map[string]string{"plugin": "pulse", "enabled": "true", "consent-digest": command.ConfirmDigest(pulseConsent)}},
 		}},
-		{"enable again", "plugin.enable", map[string]string{"name": "board"}, &request.Ask{
+		{"enable again", "plugin.enable", map[string]string{"plugin": "board"}, &request.Ask{
 			Title: "Enable the plugin Board 2.0.0?", Summary: "Enable the plugin board", Allow: "Enable",
 			Note: "The user enabled it before. It starts again, with the access it had.",
-			Call: &request.Call{Command: "plugin.enable", Args: map[string]string{"name": "board"}},
+			Call: &request.Call{Command: "plugin.enable", Args: map[string]string{"plugin": "board", "enabled": "true"}},
 		}},
-		{"enable, when it is on", "plugin.enable", map[string]string{"name": "notes"}, nil},
-		{"enable a dev plugin that is watched", "plugin.enable", map[string]string{"name": "kite"}, &request.Ask{
+		{"enable, when it is on", "plugin.enable", map[string]string{"plugin": "notes"}, nil},
+		{"disable", "plugin.enable", map[string]string{"plugin": "notes", "enabled": "false"}, nil},
+		{"enable a dev plugin that is watched", "plugin.enable", map[string]string{"plugin": "kite"}, &request.Ask{
 			Title: "Enable the plugin kite and run its build outside the sandbox?", Summary: "Enable the plugin kite", Command: "npm run build", Allow: "Enable and build",
 			Note: "The user enabled it before. It starts again, with the access it had." +
 				" The build runs in /Users/x/kite with your login shell, now and each time a file there changes, and does what the files there say then.",
-			Call: &request.Call{Command: "plugin.enable", Args: map[string]string{"name": "kite"}},
+			Call: &request.Call{Command: "plugin.enable", Args: map[string]string{"plugin": "kite", "enabled": "true"}},
 		}},
-		{"link a plugin nobody agreed to", "plugin.dev", map[string]string{"path": "/Users/x/mine"}, &request.Ask{
+		{"link a folder only", "plugin.install", map[string]string{"ref": "/Users/x/mine"}, &request.Ask{
+			Title: "Install the plugin in /Users/x/mine?", Summary: "Install the plugin /Users/x/mine", Allow: "Install",
+			Note: "It is linked from that folder. It can read your files and run programs as you. It stays off until it is enabled, which asks again.",
+			Call: &request.Call{Command: "plugin.install", Args: map[string]string{"ref": "/Users/x/mine", "enable": "false", "force": "false"}},
+		}},
+		{"link a plugin nobody agreed to", "plugin.install", map[string]string{"ref": "/Users/x/mine", "enable": "true"}, &request.Ask{
 			Title: "Link and enable the plugin mine?", Summary: "Develop the plugin mine in /Users/x/mine", Allow: "Enable",
 			Note: "It can read your files and runs programs as you (./mine).",
-			Call: &request.Call{Command: "plugin.dev", Args: map[string]string{"path": "/Users/x/mine", "force": "false",
+			Call: &request.Call{Command: "plugin.install", Args: map[string]string{"ref": "/Users/x/mine", "enable": "true", "force": "false",
 				"consent-digest": command.ConfirmDigest("Enable mine 0.1.0? It can read your files and runs programs as you (./mine).")}},
 		}},
-		{"watch: its build starts to run", "plugin.dev", map[string]string{"path": "/Users/x/clock", "watch": "true"}, &request.Ask{
+		{"watch: its build starts to run", "plugin.install", map[string]string{"ref": "/Users/x/clock", "watch": "true"}, &request.Ask{
 			Title: "Run the build of the plugin clock outside the sandbox?", Summary: "Develop the plugin clock in /Users/x/clock", Command: "make build",
 			Allow: "Run the build", InThread: true, Note: "The build runs in /Users/x/clock with your login shell, now and each time a file there changes, and does what the files there say then.",
-			Call: &request.Call{Command: "plugin.dev", Args: map[string]string{"path": "/Users/x/clock", "force": "false", "watch": "true"}},
+			Call: &request.Call{Command: "plugin.install", Args: map[string]string{"ref": "/Users/x/clock", "enable": "true", "force": "false", "watch": "true"}},
 		}},
-		{"another build", "plugin.dev", map[string]string{"path": "/Users/x/radar", "build": "npm run build"}, &request.Ask{
+		{"another build", "plugin.install", map[string]string{"ref": "/Users/x/radar", "build": "npm run build"}, &request.Ask{
 			Title: "Run the build of the plugin radar outside the sandbox?", Summary: "Develop the plugin radar in /Users/x/radar", Command: "npm run build",
 			Allow: "Run the build", InThread: true, Note: "The build runs in /Users/x/radar with your login shell, now and each time a file there changes, and does what the files there say then.",
-			Call: &request.Call{Command: "plugin.dev", Args: map[string]string{"path": "/Users/x/radar", "force": "false", "build": "npm run build"}},
+			Call: &request.Call{Command: "plugin.install", Args: map[string]string{"ref": "/Users/x/radar", "enable": "true", "force": "false", "build": "npm run build"}},
 		}},
-		{"the same watch again", "plugin.dev", map[string]string{"path": "/Users/x/radar", "watch": "true", "build": " make build "}, nil},
-		{"watch off", "plugin.dev", map[string]string{"path": "/Users/x/clock", "watch": "false"}, nil},
-		{"on again, and its build", "plugin.dev", map[string]string{"path": "/Users/x/tide", "watch": "true"}, &request.Ask{
+		{"the same watch again", "plugin.install", map[string]string{"ref": "/Users/x/radar", "watch": "true", "build": " make build "}, nil},
+		{"watch off", "plugin.install", map[string]string{"ref": "/Users/x/clock", "enable": "true", "watch": "false"}, nil},
+		{"on again, and its build", "plugin.install", map[string]string{"ref": "/Users/x/tide", "watch": "true"}, &request.Ask{
 			Title: "Enable the plugin tide and run its build outside the sandbox?", Summary: "Develop the plugin tide in /Users/x/tide", Command: "make build",
 			Allow: "Enable and build", Note: "The user enabled it before. It starts again, with the access it had." +
 				" The build runs in /Users/x/tide with your login shell, now and each time a file there changes, and does what the files there say then.",
-			Call: &request.Call{Command: "plugin.dev", Args: map[string]string{"path": "/Users/x/tide", "force": "false", "watch": "true"}},
+			Call: &request.Call{Command: "plugin.install", Args: map[string]string{"ref": "/Users/x/tide", "enable": "true", "force": "false", "watch": "true"}},
 		}},
-		{"on again", "plugin.dev", map[string]string{"path": "/Users/x/tide"}, &request.Ask{
+		{"on again", "plugin.install", map[string]string{"ref": "/Users/x/tide", "enable": "true"}, &request.Ask{
 			Title: "Enable the plugin tide?", Summary: "Develop the plugin tide in /Users/x/tide", Allow: "Enable",
 			Note: "The user enabled it before. It starts again, with the access it had.",
-			Call: &request.Call{Command: "plugin.dev", Args: map[string]string{"path": "/Users/x/tide", "force": "false"}},
+			Call: &request.Call{Command: "plugin.install", Args: map[string]string{"ref": "/Users/x/tide", "enable": "true", "force": "false"}},
 		}},
-		{"a skill", "skill.install", map[string]string{"name": "pdf"}, &request.Ask{
+		{"a skill", "skill.install", map[string]string{"skill": "pdf"}, &request.Ask{
 			Title: "Install the skill pdf?", Summary: "Install the skill pdf", Allow: "Install",
 			Note: "It comes from the marketplace skills (community), by Ann. Claude Code loads it in every new session, in Code Foundry and outside it." +
 				" It has a setup script, which runs outside the sandbox when it is set up.",
-			Call: &request.Call{Command: "skill.install", Args: map[string]string{"name": "pdf", "kind": "skill"}},
+			Call: &request.Call{Command: "skill.install", Args: map[string]string{"skill": "pdf", "kind": "skill"}},
 		}},
-		{"a Claude Code plugin", "skill.install", map[string]string{"name": "lint"}, &request.Ask{
+		{"a Claude Code plugin", "skill.install", map[string]string{"skill": "lint"}, &request.Ask{
 			Title: "Install the Claude Code plugin lint?", Summary: "Install the Claude Code plugin lint", Allow: "Install",
 			Note: "It comes from the marketplace tools (enterprise). Claude Code loads it in every new session, in Code Foundry and outside it, and its hooks and MCP servers run programs as you there.",
-			Call: &request.Call{Command: "skill.install", Args: map[string]string{"name": "lint@tools", "kind": "plugin"}},
+			Call: &request.Call{Command: "skill.install", Args: map[string]string{"skill": "lint@tools", "kind": "plugin"}},
 		}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -202,7 +209,7 @@ func TestPluginsAsk(t *testing.T) {
 func TestPluginsAskOnlyInASandbox(t *testing.T) {
 	for _, ctx := range []command.Context{byThread("s-free"), {ActiveThreadID: "s-1", Window: true, ActiveView: "plugins"}} {
 		f := newInstallFixture(t)
-		if _, err := f.reg.Invoke(t.Context(), ctx, "plugin.enable", map[string]string{"name": "board"}); err != nil {
+		if _, err := f.reg.Invoke(t.Context(), ctx, "plugin.enable", map[string]string{"plugin": "board"}); err != nil {
 			t.Fatal(err)
 		}
 		if a := f.queue.take(); a != nil || f.changed() != 1 {
@@ -216,7 +223,7 @@ func TestPluginsAskOnlyInASandbox(t *testing.T) {
 // thread that reads the request cannot hand the values on as its own.
 func TestPluginsAskKeptOverARestart(t *testing.T) {
 	f := newInstallFixture(t)
-	if _, err := f.reg.Invoke(t.Context(), byThread("s-1"), "plugin.enable", map[string]string{"name": "pulse", "reason": "to try it"}); err != nil {
+	if _, err := f.reg.Invoke(t.Context(), byThread("s-1"), "plugin.enable", map[string]string{"plugin": "pulse", "reason": "to try it"}); err != nil {
 		t.Fatal(err)
 	}
 	a := f.queue.take()
@@ -237,7 +244,7 @@ func TestPluginsAskKeptOverARestart(t *testing.T) {
 func TestPluginsAskWhenTheBuildCannotBeRead(t *testing.T) {
 	f := newInstallFixture(t)
 	f.plug.DevErrs = map[string]error{"/Users/x/tide": errors.New("invalid argument: /Users/x/tide: no plugin.json")}
-	_, err := f.reg.Invoke(t.Context(), byThread("s-1"), "plugin.enable", map[string]string{"name": "tide", "reason": "to try it"})
+	_, err := f.reg.Invoke(t.Context(), byThread("s-1"), "plugin.enable", map[string]string{"plugin": "tide", "reason": "to try it"})
 	if err == nil || !strings.Contains(err.Error(), "what enabling the plugin tide would build cannot be read from /Users/x/tide, so nothing was asked: invalid argument: /Users/x/tide: no plugin.json") {
 		t.Fatalf("err = %v", err)
 	}
@@ -251,7 +258,7 @@ func (f installFixture) changed() int {
 	n := f.skills.installs
 	for _, c := range f.plug.Requests() {
 		switch c := c.(type) {
-		case commandtest.EnablePlugin:
+		case commandtest.EnablePlugin, commandtest.DisablePlugin:
 			n++
 		case command.DevPluginParams:
 			if !c.DryRun {

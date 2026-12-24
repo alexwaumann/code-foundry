@@ -10,9 +10,9 @@ its Go type; `pluginsdk.LoadManifest(data)` parses and validates it as the host 
 (the example's `TestManifest` runs it). Unknown fields are warnings, never errors: they
 show in `code-foundry plugin list`'s NOTE column.
 
-To customize a plugin that ships with the app, use `code-foundry plugin copy NAME`.
+To customize a plugin that ships with the app, use `code-foundry plugin new my-NAME --from NAME`.
 It writes the full package to `~/code-foundry-plugin-my-NAME` and links it disabled.
-Choose a fresh id with `--as` and an existing parent folder with `--dir`.
+`my-NAME` is the copy's id; give an existing parent folder after it for another place than your home.
 Edit the copy, then let the user turn it on with `plugin enable my-NAME`.
 The copy has independent settings and data. App upgrades leave your files alone.
 
@@ -103,7 +103,7 @@ threads, and is not started: Settings, `plugin list` and its tabs say "<name> ne
 (or, for a newer protocol, that it needs a newer Code Foundry), with Update where the registry
 has a version that runs. Its threads keep working; a file, diff or pull request view it
 provides falls back to the app's own. `plugin enable` and `plugin restart` refuse it and say
-why, and `plugin dev` and `plugin install <folder>` refuse to load it. Its commands, run from
+why, and `plugin install <folder>` refuses to load it. Its commands, run from
 its bell cards, the CLI or a page, say "<name> <version> needs an update to run here: update it
 in Settings → Plugins" (to you, as its author, what to change in plugin.json). The rest of the
 manifest is read only as far as its name, version and display name, so fields that no longer
@@ -123,7 +123,7 @@ To move such a plugin to this Code Foundry:
    `SurfaceAct` is in `Name`; `PluginThread` and `PluginTerminal` have `ID`.
 3. A program that used `CODE_FOUNDRY_ENDPOINT` and `CODE_FOUNDRY_TOKEN` calls `Host.Invoke`,
    `Read` or `Watch` instead.
-4. Bump `version`, run `go test ./...` and `plugin dev`, and release it (`publishing.md`).
+4. Bump `version`, run `go test ./...` and `plugin install <folder> --enable`, and release it (`publishing.md`).
 
 ## Commands
 
@@ -224,7 +224,7 @@ The context carries ids and one path: `WorktreePath`, the folder the thread work
 
 | Scope | One instance per | Context the plugin gets (`SurfaceOpen.Context`) | Debug it with |
 |---|---|---|---|
-| `global` | Code Foundry | nothing | `plugin surface <name> <id>` |
+| `global` | Code Foundry | nothing | `plugin check <name> <id>` |
 | `thread` | thread | the thread, its project, worktree, workspace | `--thread <id>` (default: yours) |
 | `project` | project | the project | `--project <id>` |
 | `worktree` | worktree, and for a Diff tab (with `provides: "diff"`) tab | the worktree; for a Diff tab its project and the tab's thread too | `--context-worktree <path>`, or `--worktree /absolute/path` as a Diff tab |
@@ -232,7 +232,7 @@ The context carries ids and one path: `WorktreePath`, the folder the thread work
 | `item` | plugin item | `item` | `--item build-7` |
 | `file` | file and thread (with `provides: "file"`) | `path`, the project and worktree that hold it, the tab's thread | `--file /absolute/path` |
 
-Use the same flags with `plugin surface` and `plugin act`. The global
+Use the same flags with `plugin check` and `plugin act`. The global
 `--context-thread` also works for a thread. Use
 `plugin open` to address the tab directly. See `navigation.md` for
 examples of opening related tabs from a page.
@@ -258,8 +258,8 @@ only when the user asks to see it.
 `"skills": "skills"` names a folder of the package. Each folder in it with a `SKILL.md` is one
 Claude Code skill. While the plugin is enabled, the host copies each one into the skills that
 every thread loads, running threads too, and takes it away on disable or uninstall. The user
-can turn each one off in Settings → Plugins or with `code-foundry plugin skills disable
-<plugin> <skill>`. The consent question says how many skills the plugin adds. Skills alone
+can turn each one off in Settings → Plugins or with `code-foundry skill enable <skill>
+--plugin <plugin> --enabled=false`. The consent question says how many skills the plugin adds. Skills alone
 are no plugin: the package still has an `exec` or a page.
 
 - **Name.** The host names each skill after the plugin, so two plugins never collide. A
@@ -313,7 +313,7 @@ fact    := segment ("." segment)*        segment := [A-Za-z_][A-Za-z0-9_-]*
   `"github-actions" in pr.checks.provider`, `project.repo in ["acme/api", "acme/web"]`.
 - Facts about pull request checks are fetched lazily, the first time a clause reads them
   for a thread: until they arrive the clause is "not known yet" (unavailable: `plugin
-  surface` fails with `not known yet (…waits on a pull request's checks)`, `plugin list`
+  check` fails with `not known yet (…waits on a pull request's checks)`, `plugin list`
   shows the surface as `unknown`); retry a few seconds later. Once known they are fetched
   again when the GitHub poll sees the pull request's head or checks move (at the latest
   every 10 minutes), and availability is re-announced when they changed. A new thread's branch is matched to its pull

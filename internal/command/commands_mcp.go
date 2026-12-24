@@ -16,8 +16,8 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// A thread's MCP servers: thread.mcp prints them, thread.mcp-reconnect reconnects
-// one, view.open.mcp opens the GUI's MCP surface.
+// A thread's MCP servers: mcp.list prints them, mcp.reconnect reconnects one, mcp.open opens
+// the GUI's MCP surface.
 
 // McpReconnectResult is what Thread.McpReconnect gives.
 type McpReconnectResult struct {
@@ -32,69 +32,69 @@ type McpReconnectResult struct {
 type McpBackend interface {
 	McpStatus(context.Context, *connect.Request[v1.McpStatusRequest]) (*connect.Response[v1.McpStatusResponse], error)
 	McpReconnect(ctx context.Context, threadID, serverName string) (*McpReconnectResult, error)
-	// view.open.mcp --thread checks the thread exists.
+	// mcp.open --thread checks the thread exists.
 	ThreadGetter
 }
 
 // McpOption configures RegisterMcp.
 type McpOption func(*tabs)
 
-// WithMcpLayout gives view.open.mcp the window's layout, where it opens the thread's MCP tab.
-// Without it view.open.mcp refuses: there is nowhere to open the tab.
+// WithMcpLayout gives mcp.open the window's layout, where it opens the thread's MCP tab.
+// Without it mcp.open refuses: there is nowhere to open the tab.
 func WithMcpLayout(l layoutstore.Store) McpOption {
 	return func(o *tabs) { o.store = l }
 }
 
-// RegisterMcp registers thread.mcp, thread.mcp-reconnect and view.open.mcp.
+// RegisterMcp registers mcp.list, mcp.reconnect and mcp.open.
 func RegisterMcp(r *Registry, b McpBackend, e Emitter, opts ...McpOption) error {
 	var o tabs
 	for _, opt := range opts {
 		opt(&o)
 	}
-	idArg := ArgSpec{Name: "id", Type: String, Required: true, Context: ContextThread, ID: ThreadID, Description: "Thread id" + IDHelp}
+	threadArg := ArgSpec{Name: "thread", Type: String, Required: true, Context: ContextThread, ID: ThreadID, Description: "The thread" + IDHelp}
 	cmds := []Command{
 		{
-			Name:      "thread.mcp",
+			Name:      "mcp.list",
 			JSON:      reflect.TypeFor[pageapi.ThreadMCPStatus](),
 			NoPalette: true,
 			Title:     "Show Thread MCP Servers",
 			Description: "Print a thread's MCP servers as Claude last reported them (checked at the start of every turn): " +
 				"status, scope, transport, version and tool count; --full adds each server's tools.",
-			Category:     "Thread",
+			Category:     "MCP",
 			NoKeybinding: true,
 			Args: []ArgSpec{
-				positional(idArg),
-				{Name: "refresh", Type: Bool, CLIOnly: true, Description: "Ask Claude now instead of showing the last check (starts Claude if it is not running)"},
+				positional(threadArg),
+				{Name: "fresh", Type: Bool, CLIOnly: true, Description: "Ask Claude now instead of showing the last check (starts Claude if it is not running)"},
 				{Name: "full", Type: Bool, CLIOnly: true, Description: "List each server's tools with their hints"},
 			},
 			When: hasThread,
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-				res, err := b.McpStatus(ctx, connect.NewRequest(&v1.McpStatusRequest{ThreadId: a.String("id"), Refresh: a.Bool("refresh")}))
+				res, err := b.McpStatus(ctx, connect.NewRequest(&v1.McpStatusRequest{ThreadId: a.String("thread"), Refresh: a.Bool("fresh")}))
 				if err != nil {
 					return Result{}, err
 				}
 				st := res.Msg.GetStatus()
-				// The text and --json (as thread.mcp reads it) of one answer, also of one that
-				// --refresh asked Claude for.
+				// The text and --json (as mcp.list reads it) of one answer, also of one that
+				// --fresh asked Claude for.
 				return Result{Message: FormatMcpStatus(st, a.Bool("full"), time.Now()), JSON: publicrecord.ThreadMCP(st)}, nil
 			},
 		},
 		Command{
-			Name:      "thread.mcp-reconnect",
+			Name:      "mcp.reconnect",
 			JSON:      reflect.TypeFor[McpReconnected](),
 			NoPalette: true,
 			Title:     "Reconnect Thread MCP Server",
 			Description: "Reconnect one of a thread's MCP servers (starting Claude if it is not running), then check them again. " +
 				"It picks up a login made with /mcp in an interactive claude (a terminal tab).",
-			Category: "Thread",
+			Category: "MCP",
 			Args: []ArgSpec{
-				idArg,
-				{Name: "server", Type: String, Required: true, Description: "The server's name as thread.mcp prints it"},
+				{Name: "server", Type: String, Required: true, Positional: true, Description: "The server's name as mcp list prints it"},
+				threadArg,
 			},
 			When: hasThread,
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 				name := a.String("server")
-				res, err := b.McpReconnect(ctx, a.String("id"), name)
+				res, err := b.McpReconnect(ctx, a.String("thread"), name)
 				if err != nil {
 					return Result{}, err
 				}
@@ -108,7 +108,7 @@ func RegisterMcp(r *Registry, b McpBackend, e Emitter, opts ...McpOption) error 
 				if e := res.Error; e != "" {
 					msg = fmt.Sprintf("reconnect %s failed: %s (%s)", name, e, status)
 				}
-				// The check after the attempt, which the answer has, as thread.mcp reads it.
+				// The check after the attempt, which the answer has, as mcp.list reads it.
 				return Result{Message: msg, JSON: McpReconnected{Status: publicrecord.ThreadMCP(res.Status), Error: res.Error}}, nil
 			},
 		},
@@ -116,10 +116,10 @@ func RegisterMcp(r *Registry, b McpBackend, e Emitter, opts ...McpOption) error 
 	return r.RegisterAll(needs(b, append(cmds, mcpOpenCommand(o, b, e))...)...)
 }
 
-// mcpOpenCommand is view.open.mcp.
+// mcpOpenCommand is mcp.open.
 func mcpOpenCommand(o tabs, b McpBackend, e Emitter) Command {
 	return Command{
-		Name:  "view.open.mcp",
+		Name:  "mcp.open",
 		JSON:  panelJSON,
 		Title: "Show MCP Servers",
 		Description: "Open the MCP surface " + openLead +
@@ -127,7 +127,7 @@ func mcpOpenCommand(o tabs, b McpBackend, e Emitter) Command {
 		Category: "View",
 		// No default chord: in the app the thread info card's MCP row opens it.
 		When: hasThread,
-		Args: []ArgSpec{openThreadArg, openFocusArg, openPaneArg},
+		Args: append([]ArgSpec{openThreadArg}, placeArgs()...),
 		Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
 			id := a.String("thread")
 			if id == "" {
@@ -231,7 +231,7 @@ func FormatMcpStatus(st *v1.ThreadMcpStatus, full bool, now time.Time) string {
 			lines = append(lines, "  error: "+e)
 		}
 		if s.GetStatus() == v1.McpServerStatus_MCP_SERVER_STATUS_NEEDS_AUTH {
-			lines = append(lines, "  needs login: run claude in a shell and log in with /mcp, then thread mcp-reconnect --server '"+s.GetName()+"'")
+			lines = append(lines, "  needs login: run claude in a shell and log in with /mcp, then mcp reconnect '"+s.GetName()+"'")
 		}
 		if full && len(s.GetTools()) > 0 {
 			var tb strings.Builder

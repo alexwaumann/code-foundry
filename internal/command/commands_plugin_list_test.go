@@ -13,8 +13,10 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-func TestPluginWakes(t *testing.T) {
-	// The text of plugin.list is the service's; the wake sources are the read plugin.list.
+// plugin.list with a plugin prints its row, its wake sources and what it adds to new threads, of
+// the one read that is its --json.
+func TestPluginListOne(t *testing.T) {
+	// The table of plugin.list is the service's; the wake sources are the read plugin.list.
 	b := &commandtest.Plugin{Plugins: []*v1.Plugin{
 		{Name: "gh", DisplayName: "GitHub", Version: "0.1.0", State: v1.PluginState_PLUGIN_STATE_RUNNING, Enabled: true,
 			Wakes: []*v1.PluginWake{{Name: "checks-done", Title: "Checks done", Description: "Every check on the head completed.",
@@ -29,7 +31,7 @@ func TestPluginWakes(t *testing.T) {
 		{Name: "quiet", Version: "1.0.0", State: v1.PluginState_PLUGIN_STATE_RUNNING, Enabled: true},
 	}}
 	reg := newRegistry()
-	commandtest.WithData(reg).Answer("plugin.list", pageapi.Plugins{Items: []pageapi.PluginDetails{
+	all := []pageapi.PluginDetails{
 		{Name: "gh", DisplayName: "GitHub", Version: "0.1.0", State: "running", Enabled: true,
 			Wakes: []pageapi.PluginWake{{Name: "checks-done", Title: "Checks done", Description: "Every check on the head completed.",
 				SubscribeLine: "code-foundry thread subscribe --plugin gh/checks-done",
@@ -40,60 +42,63 @@ func TestPluginWakes(t *testing.T) {
 		{Name: "hello", Version: "0.1.0", State: "disabled",
 			Wakes: []pageapi.PluginWake{{Name: "tick", Title: "Tick", SubscribeLine: "code-foundry thread subscribe --plugin hello/tick",
 				Args: []pageapi.PluginWakeArg{{Name: "every", Type: "duration", DefaultValue: "10s", Description: "How often"}}}}},
-		{Name: "quiet", Version: "1.0.0", State: "running", Enabled: true},
-	}})
+		{Name: "quiet", Version: "1.0.0", State: "running", Enabled: true, Environment: &pageapi.PluginEnvironment{
+			Plugin: "quiet", Variables: []string{"TOKEN"}, PathPrepend: []string{"/opt/quiet/bin"}}},
+	}
+	commandtest.WithData(reg).AnswerFunc("plugin.list", func(raw json.RawMessage) (any, error) {
+		var a pageapi.PluginListArgs
+		_ = json.Unmarshal(raw, &a)
+		for _, p := range all {
+			if p.Name == a.Plugin {
+				return pageapi.Plugins{Items: []pageapi.PluginDetails{p}}, nil
+			}
+		}
+		if a.Plugin != "" {
+			return nil, command.InvalidArg("plugin", "no plugin %q", a.Plugin)
+		}
+		return pageapi.Plugins{Items: all}, nil
+	})
 	if err := command.RegisterPlugin(reg, b); err != nil {
 		t.Fatal(err)
 	}
 	invoke := func(args map[string]string) (command.Result, error) {
-		return reg.Invoke(context.Background(), command.Context{}, "plugin.wakes", args)
+		return reg.Invoke(context.Background(), command.Context{}, "plugin.list", args)
 	}
-	res, err := invoke(nil)
+	res, err := invoke(map[string]string{"plugin": "gh"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := "gh/checks-done — Checks done\n" +
+	want := "wake sources:\n" +
+		"gh/checks-done — Checks done\n" +
 		"  Every check on the head completed.\n" +
 		"  --arg pr=… (string, required, default this thread's pull request): owner/name#123\n" +
 		"  --arg conclusion=… (enum success|failure)\n" +
-		"  code-foundry thread subscribe --plugin gh/checks-done\n" +
-		"\n" +
-		"hello/tick — Tick [plugin disabled: enable it to subscribe]\n" +
-		"  --arg every=… (duration, default 10s): How often\n" +
-		"  code-foundry thread subscribe --plugin hello/tick"
-	if res.Message != want {
-		t.Errorf("message =\n%s\nwant\n%s", res.Message, want)
+		"  code-foundry thread subscribe --plugin gh/checks-done\n\n" +
+		"plugin gh adds nothing to new threads"
+	if !strings.HasPrefix(res.Message, "NAME") || strings.Contains(res.Message, "hello") || !strings.HasSuffix(res.Message, want) {
+		t.Errorf("gh =\n%s\nwant it to end in\n%s", res.Message, want)
 	}
 	js, err := res.EncodeJSON()
 	if err != nil {
 		t.Fatal(err)
 	}
-	var sources command.WakeSourceList
-	err = json.Unmarshal([]byte(js), &sources)
-	if out := sources.Items; err != nil || len(out) != 2 || out[0].Target != "gh/checks-done" ||
-		out[0].Args[0].Context != "pr" || out[1].Enabled || out[1].State != "disabled" {
+	var list pageapi.Plugins
+	if err := json.Unmarshal([]byte(js), &list); err != nil || len(list.Items) != 1 || list.Items[0].Wakes[0].Args[0].Context != "pr" {
 		t.Errorf("json = %s (%v)", js, err)
 	}
 
-	if res, err := invoke(map[string]string{"name": "hello"}); err != nil || strings.Contains(res.Message, "gh/") || !strings.HasPrefix(res.Message, "hello/tick") {
+	if res, err := invoke(map[string]string{"plugin": "hello"}); err != nil || !strings.Contains(res.Message, "hello/tick — Tick [plugin disabled: enable it to subscribe]") {
 		t.Errorf("hello = %q, %v", res.Message, err)
 	}
-	if res, err := invoke(map[string]string{"name": "quiet"}); err != nil || res.Message != "plugin quiet declares no wake sources" {
+	res, err = invoke(map[string]string{"plugin": "quiet"})
+	if err != nil || !strings.Contains(res.Message, "wake sources:\n  none") || !strings.Contains(res.Message, "  env TOKEN\n  PATH += /opt/quiet/bin") {
 		t.Errorf("quiet = %q, %v", res.Message, err)
 	}
-	if _, err := invoke(map[string]string{"name": "nope"}); !errors.Is(err, command.ErrInvalidArgs) {
+	if _, err := invoke(map[string]string{"plugin": "nope"}); !errors.Is(err, command.ErrInvalidArgs) {
 		t.Errorf("nope = %v", err)
 	}
-	list, err := reg.Invoke(context.Background(), command.Context{}, "plugin.list", nil)
-	if err != nil || !strings.Contains(list.Message, " checks-done ") || !strings.Contains(list.Message, " tick ") {
-		t.Errorf("plugin list =\n%s\n%v", list.Message, err)
-	}
-	empty := &commandtest.Plugin{}
-	reg = newRegistry()
-	if err := command.RegisterPlugin(reg, empty); err != nil {
-		t.Fatal(err)
-	}
-	if res, err := reg.Invoke(context.Background(), command.Context{}, "plugin.wakes", nil); err != nil || res.Message != "no plugin declares wake sources" {
-		t.Errorf("none = %q, %v", res.Message, err)
+	list2, err := invoke(nil)
+	if err != nil || !strings.Contains(list2.Message, " checks-done ") || !strings.Contains(list2.Message, " tick ") || strings.Contains(list2.Message, "wake sources:") {
+		t.Errorf("plugin list =\n%s\n%v", list2.Message, err)
 	}
 }
