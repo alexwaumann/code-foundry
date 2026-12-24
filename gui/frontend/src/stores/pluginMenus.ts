@@ -27,22 +27,45 @@ export function usePluginMenu(target: PluginMenuTarget): readonly PluginMenuGrou
 /** The pointer is on an item of an open menu. */
 const pointerOnMenuItem = (): boolean => document.querySelector('[role="menuitem"]:hover') !== null;
 
+/** pluginMenuKey → how many of its menus are open, and the answers waiting for them to close. */
+const openMenus = new Map<string, { count: number; waiting: (() => void)[] }>();
+
+/** Resolves once no menu of key is open. */
+function menusClosed(key: string): Promise<void> {
+  const open = openMenus.get(key);
+  if (!open) return Promise.resolve();
+  return new Promise((resolve) => open.waiting.push(resolve));
+}
+
 /**
- * Asks the daemon again what target's menu offers (the menu opened; `closed` resolves when it
- * closes). A failure, v0.29.0 without plugin.menu among them, leaves the menu without
+ * A menu of target opened: asks the daemon again what it offers, and returns what to call when
+ * the menu closes. A failure, v0.29.0 without plugin.menu among them, leaves the menu without
  * plugins. An answer can add or take away the Plugins item, which moves the items below it: with
  * the pointer on an item it waits until the menu closes, or a click would land on another item
- * or, between press and release, on none.
+ * or, between press and release, on none. Counted per target rather than per call: StrictMode
+ * closes a menu and opens it again in one commit, and its first answer must still wait.
  */
-export async function loadPluginMenu(target: PluginMenuTarget, closed: Promise<void>): Promise<void> {
+export function openPluginMenu(target: PluginMenuTarget): () => void {
   const key = pluginMenuKey(target);
+  const open = openMenus.get(key) ?? { count: 0, waiting: [] };
+  open.count++;
+  openMenus.set(key, open);
+  void loadPluginMenu(target, key);
+  return () => {
+    if (--open.count > 0) return;
+    openMenus.delete(key);
+    for (const resolve of open.waiting) resolve();
+  };
+}
+
+async function loadPluginMenu(target: PluginMenuTarget, key: string): Promise<void> {
   let groups: PluginMenuGroupView[];
   try {
     groups = await fetchPluginMenu(target, getUiContext());
   } catch {
     groups = [];
   }
-  if (pointerOnMenuItem()) await closed;
+  if (pointerOnMenuItem()) await menusClosed(key);
   usePluginMenusStore.setState((s) => ({ byKey: { ...s.byKey, [key]: groups } }));
 }
 

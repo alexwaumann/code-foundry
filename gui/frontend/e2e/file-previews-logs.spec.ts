@@ -23,11 +23,17 @@ async function openFile(page: Page, path: string): Promise<void> {
 /** How far the rows are from their bottom, px. */
 const fromBottom = (page: Page) => rows(page).evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop);
 
-/** The text of the row at the top of the box. */
+/**
+ * The text of the row across the top edge of the box; none until the rows for a new scroll
+ * position are drawn (the rows still drawn for the old one are all below it).
+ */
 const topRow = (page: Page) =>
   rows(page).evaluate((el) => {
-    const top = el.getBoundingClientRect().top;
-    const hit = [...el.querySelectorAll<HTMLElement>('[data-testid="file-log-row"]')].find((r) => r.getBoundingClientRect().bottom > top + 1);
+    const top = el.getBoundingClientRect().top + 1;
+    const hit = [...el.querySelectorAll<HTMLElement>('[data-testid="file-log-row"]')].find((r) => {
+      const box = r.getBoundingClientRect();
+      return box.top <= top && box.bottom > top;
+    });
     return hit?.textContent ?? "";
   });
 
