@@ -21,10 +21,9 @@ import (
 // waiting (commands_thread_cascade.go); idle, finished, errored and stopped threads
 // archive at once, and unarchiving never asks (nor cascades). A thread archiving itself
 // mid-turn is not asked about its own turn either: nothing is cut off, it is archived
-// when the turn ends (Deferred, docs/notes/self-put-away.md).
-// With ids it acts on several threads (commands_thread_bulk.go), with descendants-of on
-// a thread's subtree (commands_thread_descendants.go).
-// See docs/notes/archive-threads-1-daemon.md and docs/notes/thread-lifecycle.md.
+// when the turn ends (Deferred). With ids it acts on several threads
+// (commands_thread_bulk.go), with descendants-of on a thread's subtree
+// (commands_thread_descendants.go).
 func threadArchive(b ThreadBackend, idArg ArgSpec, l layoutstore.Store) Command {
 	return Command{
 		Name:  "thread.archive",
@@ -35,8 +34,8 @@ func threadArchive(b ThreadBackend, idArg ArgSpec, l layoutstore.Store) Command 
 			"A thread (or its page) may archive any thread, but unarchive only one it created (or below): another archived thread cannot be unarchived, messaged, pinned or snoozed by it: read it, or ask the user. " +
 			"On itself mid-turn: at turn's end.",
 		Category: "Thread",
-		// cmd+shift+a was a reserved view action (the Needs you jump, now thread.needs.next) until
-		// docs/notes/put-away-chords.md; a user's override already on it keeps it.
+		// cmd+shift+a was a reserved view action (the Needs you jump, now thread.needs.next)
+		// before it was this command's; a user's override already on it keeps it.
 		Keybindings:      []string{"cmd+shift+a"},
 		KeybindingsYield: true,
 		Args: []ArgSpec{

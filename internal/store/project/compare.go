@@ -19,9 +19,9 @@ import (
 	"unicode/utf8"
 )
 
-// Comparing any two sources of a checkout (docs/notes/diff-viewer-1.md):
-// CompareWorktree lists what differs and counts it, CompareFile reads one file's two
-// sides when someone looks at it, so a large comparison never reads every file.
+// Comparing any two sources of a checkout: CompareWorktree lists what differs and
+// counts it, CompareFile reads one file's two sides when someone looks at it, so a
+// large comparison never reads every file.
 //
 // Refs and paths come from callers, the model among them, so this is a boundary. A ref
 // is checked (checkRef) and resolved to a sha behind --end-of-options, and only the sha
@@ -30,8 +30,8 @@ import (
 // A read names its path behind `--literal-pathspecs … --`, or opens it under an os.Root,
 // and .git is refused both as a caller writes it and where its links lead.
 //
-// Every command runs under guarded: what a checkout's config can still start is in
-// docs/notes/diff-viewer-1.md.
+// Every command runs under guarded: the only thing a checkout's config can still
+// start is a clean filter (guarded says why).
 
 const (
 	// CompareFilesMax caps WorktreeCompare.Files; the totals still count every file.

@@ -308,7 +308,7 @@ func TestCompareListsWhatDetailLists(t *testing.T) {
 
 // hostileScript writes an executable that appends what ran it to canary, unless that was
 // the background `git status`, which runs repository config whatever a comparison does
-// (the note says so). It fails, as a hook may.
+// . It fails, as a hook may.
 func hostileScript(t *testing.T, dir, canary string) string {
 	t.Helper()
 	p := filepath.Join(dir, "evil")

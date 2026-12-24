@@ -5,16 +5,15 @@ import (
 	"slices"
 )
 
-// Preview tabs (docs/notes/shell-model.md, "Preview tabs"; decisions in
-// docs/notes/preview-tabs-1-daemon.md). A thread tab opened with OpenThread.Preview to look at
-// an archived or snoozed thread is a preview (Tab.Preview): the next preview opened in its
-// space replaces it, taking its place when it opens in the same pane, and nothing else does.
-// Whatever shows the user means to stay keeps it, for good: an explicit keep (keep_tab), its
-// tab moved alone or with its pane (move_tab, move_pane, merge_pane, swap_pane, move_thread),
-// one of its thread's surfaces opened (placement, add_tab, split_pane, set_quick open), and,
-// through the daemon's glue, the thread unarchived, woken, renamed or pinned (a sent message
-// unarchives and wakes). Reading never keeps it. A preview is never recorded for
-// reopen_closed: replaced or closed by hand, it leaves no trace.
+// Preview tabs. A thread tab opened with OpenThread.Preview to look at an archived or snoozed
+// thread is a preview (Tab.Preview): the next preview opened in its space replaces it, taking
+// its place when it opens in the same pane, and nothing else does. Whatever shows the user
+// means to stay keeps it, for good: an explicit keep (keep_tab), its tab moved alone or with
+// its pane (move_tab, move_pane, merge_pane, swap_pane, move_thread), one of its thread's
+// surfaces opened (placement, add_tab, split_pane, set_quick open), and, through the daemon's
+// glue, the thread unarchived, woken, renamed or pinned (a sent message unarchives and wakes).
+// Reading never keeps it. A preview is never recorded for reopen_closed: replaced or closed by
+// hand, it leaves no trace.
 //
 // A snoozed thread (ThreadState.Snoozed) whose tab opens shows only its conversation: its
 // remembered set and its quick terminal stay put away until it wakes (set_snoozed off), when

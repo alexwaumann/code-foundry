@@ -10,7 +10,7 @@ import (
 // keybinding fields, and which keybinding overrides name a command. Each command's
 // chords are its defaults, not the overridden ones the registry lists: the store applies
 // the overrides itself, and the registry has them from the last change by the time a
-// plugin's commands come or go (docs/notes/keybinding-reset-default.md).
+// plugin's commands come or go.
 func setSettingsCommands(st *settings.Store, reg *command.Registry) {
 	listed := reg.Declared()
 	cmds := make([]settings.CommandInfo, len(listed))

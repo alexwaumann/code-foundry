@@ -13,7 +13,7 @@ import (
 
 // thread.snooze given ids (the sidebar's bulk Snooze ▸ and its Snoozed header as a drop
 // target): every thread gets the same request, past one that fails, and nothing asks, busy
-// threads among them or not: a snooze cuts nothing off (docs/notes/snooze-without-teardown.md).
+// threads among them or not: a snooze cuts nothing off.
 func TestThreadSnoozeIDs(t *testing.T) {
 	a, b := idle("s-aaaa11112222", "one"), idle("s-bbbb33334444", "two")
 	busy := &v1.Thread{Id: "s-cccc55556666", Name: "three", State: v1.ThreadState_THREAD_STATE_CONNECTED, Status: v1.ThreadStatus_THREAD_STATUS_BUSY}

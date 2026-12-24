@@ -24,7 +24,7 @@ var searchSpeakers = map[thread.Speaker]v1.SearchSpeaker{
 	thread.SpeakerQuestion:  v1.SearchSpeaker_SEARCH_SPEAKER_QUESTION,
 }
 
-// Search finds threads by name and items by their visible text (docs/notes/search-3-index.md).
+// Search finds threads by name and items by their visible text.
 func (h *Thread) Search(ctx context.Context, req *connect.Request[v1.SearchThreadsRequest]) (*connect.Response[v1.SearchThreadsResponse], error) {
 	m := req.Msg
 	q := thread.SearchQuery{Query: m.GetQuery(), ProjectIDs: m.GetProjectIds(), Owner: m.GetOwner(), Limit: int(m.GetLimit()), PerThread: int(m.GetPerThread())}

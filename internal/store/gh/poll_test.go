@@ -544,8 +544,7 @@ func TestPollCacheRestart(t *testing.T) {
 	// reflects; the restart below must see them. Any poll row is not enough: Track's poll
 	// can write one before the branch is watched, and the poll that fetches the branch
 	// sets it in memory before it writes its rows. So wait for the branch's row and a poll
-	// row at least as new, which only the end of that poll (or a later one) writes
-	// (docs/notes/flaky-ci-tests.md).
+	// row at least as new, which only the end of that poll (or a later one) writes.
 	waitFor(t, "poll row", func() bool {
 		ctx := context.Background()
 		b, ok, err := loadActivityRow[BranchPullRequests](ctx, s.cache, activityBranchKey(branchKey{"o/r", "branch-1"}))

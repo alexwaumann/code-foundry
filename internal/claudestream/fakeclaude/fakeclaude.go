@@ -1,8 +1,7 @@
 // Package fakeclaude is a fake `claude -p` for the thread store's tests, built as
 // cmd/fakeclaude. It is its own small binary rather than the test binary re-executing
 // itself because a race-instrumented process takes about a second to start on macOS
-// (shadow memory), and the suite starts it a few hundred times (docs/notes/
-// fake-claude-binary.md).
+// (shadow memory), and the suite starts it a few hundred times.
 //
 // With CF_FAKE_CLAUDE set to a captured stream (internal/claudestream/testdata) it
 // answers the control requests the daemon sends, and for every user message replays
@@ -67,11 +66,10 @@
 // before its first system/init line until <dir>/turn-<n>.init exists. Both waits end
 // when stdin closes (the rest of the turn is then dropped, as a killed claude would).
 //
-// Queued messages (docs/notes/cancel-queued-messages.md): cancel_async_message writes a
-// command_lifecycle "cancelled" for the message, then answers {"cancelled":true}, the order
-// Claude Code 2.1.284 writes them in (claudestream/testdata/cancel-queued.wire.jsonl). With
-// CF_FAKE_CLAUDE_CANCEL=late it answers {"cancelled":false} and writes nothing else: Claude
-// had read the message.
+// Queued messages: cancel_async_message writes a command_lifecycle "cancelled" for the
+// message, then answers {"cancelled":true}, the order Claude Code 2.1.284 writes them in
+// (claudestream/testdata/cancel-queued.wire.jsonl). With CF_FAKE_CLAUDE_CANCEL=late it
+// answers {"cancelled":false} and writes nothing else: Claude had read the message.
 //
 // A turn on the way out: with CF_FAKE_CLAUDE_CLOSE_TURN (a duration) the next turn replays
 // that long after stdin closes, as real Claude does while a background agent it waits for

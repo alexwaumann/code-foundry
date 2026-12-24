@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// Held lead wakes (docs/notes/ember-fixes-1-wakes.md).
+// Held lead wakes.
 //
 // A lead (a thread with children of its own) ends turns while its team works: the first
 // one after it started its workers, then one per worker wake it handles. Each settle

@@ -17,8 +17,8 @@ type UnsnoozeBackend interface {
 
 // threadUnsnooze is thread.unsnooze: nothing is left of a thread's snooze. One still snoozed
 // or saved for later comes back to the list. One whose snooze ended needs attention "snooze
-// ended" until the user sends, snoozes again or archives (docs/notes/clear-woken-thread.md):
-// it stays where it is, idle at its prompt.
+// ended" until the user sends, snoozes again or archives: it stays where it is, idle at its
+// prompt.
 func threadUnsnooze(b ThreadBackend, idArg ArgSpec) Command {
 	return Command{
 		Name:  "thread.unsnooze",

@@ -129,7 +129,7 @@ type CapabilityRow struct {
 
 // RegisterCapabilities registers daemon.capabilities: what this app can do, as an index
 // of groups and one group in detail, read from r and the stores at the call so it is
-// never stale (docs/notes/control-4-capabilities.md).
+// never stale.
 func RegisterCapabilities(r *Registry, d CapabilitiesDeps) error {
 	r.mu.Lock()
 	r.capDeps = &d
@@ -374,7 +374,7 @@ const panelItems = "view.open.file (--path, --line), view.open.diff (--path, --b
 	"a chip the user clicks to open it in the File tab; .html files render there interactively (scripts on)."
 
 // inlinePage is how a thread shows an HTML page in its own conversation (view.inline,
-// commands_view_inline.go; docs/notes/inline-html.md).
+// commands_view_inline.go).
 const inlinePage = "view.visual --html - appends a fileless reply visual from stdin (see rendering). view.inline <path> (--title, --panel) adds a Page link to the conversation. Open launches its dedicated viewer. --panel also opens a tab beside you. Write durable pages in $CODE_FOUNDRY_PAGES with /cf/v1/theme.css and " + bridge.Path + "."
 
 // surfaceWhat is what a surface verb's description says the surface shows: what follows
@@ -398,8 +398,8 @@ func surfaceWhat(desc string) string {
 }
 
 // presenceRule is when a thread opens something in a tab beside it, and what
-// ui.presence is for (the help skill's "Showing things in the app",
-// docs/notes/control-7-skill-routing.md): on the user's request, no presence check.
+// ui.presence is for (the help skill's "Showing things in the app"): on the user's
+// request, no presence check.
 const presenceRule = "From a thread: when the user asks to see something, open it beside you (a \"show me\" is asking); " +
 	"after something worth seeing on your own, open it too unless a remembered preference says not to, and say so in your reply " +
 	"(no ui.notify: the turn's end alerts). `code-foundry ui.presence --json` only tells you whether to mention that the window " +

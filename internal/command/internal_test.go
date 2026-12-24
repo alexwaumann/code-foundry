@@ -12,8 +12,7 @@ import (
 
 // internalCommands and internalArgs are what only the app's window, agent search or an answer
 // to a question has. To make something internal takes it from the scripts, pages, plugins and
-// agents that use it, so it is a decision: a name goes in here with it
-// (docs/notes/internal-commands.md).
+// agents that use it, so it is a decision: a name goes in here with it.
 var (
 	internalCommands = []string{
 		"composer.draft.clear", "composer.draft.discard", "composer.draft.label", "composer.draft.open", "composer.draft.start",

@@ -11,11 +11,10 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/gh"
 )
 
-// stateCommands are the pull request panel's direct state changes
-// (docs/notes/pr-daemon-actions.md): pr.ready and pr.draft (GhService.SetPullRequestDraft),
-// pr.auto-merge (GhService.SetPullRequestAutoMerge), pr.checkbox
-// (commands_pr_checkbox.go), and pr.close and pr.reopen (commands_pr_close.go). The
-// daemon refuses what the pull request's state rules out (not open, already so,
+// stateCommands are the pull request panel's direct state changes: pr.ready and pr.draft
+// (GhService.SetPullRequestDraft), pr.auto-merge (GhService.SetPullRequestAutoMerge),
+// pr.checkbox (commands_pr_checkbox.go), and pr.close and pr.reopen (commands_pr_close.go).
+// The daemon refuses what the pull request's state rules out (not open, already so,
 // auto-merge or the method disallowed) and relays GitHub's refusals; these only shape
 // the request.
 func stateCommands(b GhBackend, slug, number ArgSpec) []Command {

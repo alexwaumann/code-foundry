@@ -113,9 +113,8 @@ func decodeWritten(data []byte) (raw, written map[string]string, err error) {
 // without an "unknown setting" issue, and the next save leaves it out.
 // projects.worktree_dir went when the app took over where worktrees go (always
 // <config home>/worktrees/<owner>/<repo>/<branch>). threads.show_created_threads went
-// when a thread another thread created was never in the sidebar any more
-// (docs/notes/no-sidebar-override-2-daemon.md). appearance.panel_keep_open went with the
-// side panel (docs/notes/shell-22-retire-verbs.md).
+// when a thread another thread created was never in the sidebar any more.
+// appearance.panel_keep_open went with the side panel.
 var retiredKeys = []string{
 	GroupProjects + ".worktree_dir",
 	GroupThreads + ".show_created_threads",
@@ -125,9 +124,9 @@ var retiredKeys = []string{
 // movedKeys are settings that took a new key: old key -> new key. A file that still sets
 // the old key reads as if it set the new one (unless it sets that too, which wins), and
 // the next save writes only the new key. threads.naming_model became models.utility when
-// the utility model became the model for all of the app's small jobs
-// (docs/notes/search-1-utility-model.md); threads.scrollback_lines became
-// appearance.scrollback_lines once only the terminals' shells read it, not threads.
+// the utility model became the model for all of the app's small jobs;
+// threads.scrollback_lines became appearance.scrollback_lines once only the terminals'
+// shells read it, not threads.
 var movedKeys = map[string]string{
 	GroupThreads + ".naming_model":     KeyUtilityModel,
 	GroupThreads + ".scrollback_lines": KeyScrollback,
@@ -235,8 +234,7 @@ func dropRetiredKeys(raw map[string]string) {
 // (in any spelling the keybinding parser reads as it) reads as unset, so the command keeps
 // its default now and the chord's new owner gets it; the next save leaves it out. Any other
 // chord the user bound stays. dictation.toggle had cmd+shift+m by default until 2026-11-03
-// (the hold key replaced it); pane.collapse has it now
-// (docs/notes/shell-25g-race-chord.md).
+// (the hold key replaced it); pane.collapse has it now.
 var retiredChords = map[string]string{
 	KeybindingKey("dictation.toggle"): "cmd+shift+m",
 }

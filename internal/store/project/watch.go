@@ -17,7 +17,7 @@ import (
 // are the minimal set of directories covering every worktree root (streamRoots), and
 // every event below them is routed by path (route) through a table of known
 // directories: each project's git admin dirs and worktree roots (desiredWatches).
-// classify decides what an event asks for; docs/notes/fsevents-watcher.md mirrors it.
+// classify decides what an event asks for.
 
 // watchKind says what a known directory is.
 type watchKind uint8
@@ -117,9 +117,8 @@ func (a action) String() string {
 }
 
 // classify maps an event on entry name inside a known directory of kind to an
-// action. It is the single source of truth for what triggers a refresh; the table in
-// docs/notes/fsevents-watcher.md mirrors it. route calls it with the event path's
-// base name and the nearest known directory above the path.
+// action. It is the single source of truth for what triggers a refresh. route calls
+// it with the event path's base name and the nearest known directory above the path.
 func classify(kind watchKind, name string, o op) action {
 	// <common>/config.lock appearing means config is about to be rewritten (remote
 	// add/remove, url change). The lock triggers a reconcile itself: its debounce

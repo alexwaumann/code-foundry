@@ -8,13 +8,13 @@ import (
 	"unicode/utf8"
 )
 
-// A created thread can ask its creator something and keep working (docs/notes/thread-ask.md).
-// Until now a child had two ways to ask, and both stopped it: end its turn on a question in
-// prose, or its question tool, which holds the turn. An ask is a wake, so it is labelled, it
-// starts an idle creator and it counts against the creator's wake limit. The answer needs
-// nothing new: `thread send` reaches a working thread at its next tool call. --assuming is
-// required because a thread that goes on has to go on doing something, and because the
-// creator can then say nothing when the assumption is right.
+// A created thread can ask its creator something and keep working. Until now a child had two
+// ways to ask, and both stopped it: end its turn on a question in prose, or its question
+// tool, which holds the turn. An ask is a wake, so it is labelled, it starts an idle creator
+// and it counts against the creator's wake limit. The answer needs nothing new: `thread send`
+// reaches a working thread at its next tool call. --assuming is required because a thread
+// that goes on has to go on doing something, and because the creator can then say nothing
+// when the assumption is right.
 
 // MaxAskRunes bounds a question and an assumption.
 const MaxAskRunes = 4000

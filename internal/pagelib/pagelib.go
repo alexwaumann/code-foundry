@@ -1,8 +1,8 @@
-// Package pagelib serves the page library (docs/notes/page-library.md): what a page the
-// model shows loads from /cf/v1/ to be a React app built from the app's own components, with
-// no build step. React as ES modules, @cf/ui (every components/ui component and cn) with
-// its stylesheet, @cf/icons (lucide-react's icons), the TSX loader /cf/v1/jsx.js that installs
-// the import map, and the Tailwind browser runtime with the app's theme.
+// Package pagelib serves the page library: what a page the model shows loads from /cf/v1/ to
+// be a React app built from the app's own components, with no build step. React as ES modules,
+// @cf/ui (every components/ui component and cn) with its stylesheet, @cf/icons (lucide-react's
+// icons), the TSX loader /cf/v1/jsx.js that installs the import map, and the Tailwind browser
+// runtime with the app's theme.
 //
 // Pages are files that live for years, so the addresses have a version (Contains says what v1
 // is), and the ones from before there was a number serve v1 for good (Routes).

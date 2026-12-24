@@ -21,8 +21,8 @@
 // the commands' When and plugin.<name>.show.<surface>.
 //
 // The store publishes an immutable Snapshot behind an atomic pointer and Changed /
-// Removed events on the bus, like every store. See docs/notes/plugins-1-core.md and the
-// design in docs/sketches/plugins/.
+// Removed events on the bus, like every store. The first design is in
+// docs/sketches/plugins/.
 package plugin
 
 import (

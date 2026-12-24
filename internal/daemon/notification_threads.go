@@ -32,8 +32,8 @@ func threadExists(snap func() *thread.Snapshot) func(string) bool {
 
 // startNotificationThreads withdraws a removed thread's notifications (thread.Removed),
 // and sweeps at start and every minute for any whose thread is gone. An archived thread
-// keeps its notifications: they stay in the bell, which is where the user finds it
-// (docs/notes/notifications-1-store.md). The returned func stops it.
+// keeps its notifications: they stay in the bell, which is where the user finds it. The
+// returned func stops it.
 func startNotificationThreads(ctx context.Context, log *slog.Logger, store notificationThreads, threads func() *thread.Snapshot, b *bus.Bus) func() {
 	ctx, cancel := context.WithCancel(ctx)
 	events := bus.Subscribe[thread.Event](b, 256)

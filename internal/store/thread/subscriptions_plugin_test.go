@@ -333,9 +333,9 @@ func TestPluginWakeLimit(t *testing.T) {
 }
 
 // What "delivered" means for a plugin fire (a notification attached to it is raised only
-// when it reached no thread, docs/notes/notifications-2-plugins.md): a stopped or snoozed
-// subscriber counts, since the wake starts it (and unsnoozes it); an archived one does
-// not, since archiving ended its subscriptions.
+// when it reached no thread): a stopped or snoozed subscriber counts, since the wake
+// starts it (and unsnoozes it); an archived one does not, since archiving ended its
+// subscriptions.
 func TestPluginWakeDelivered(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)

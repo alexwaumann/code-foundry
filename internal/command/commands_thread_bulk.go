@@ -14,13 +14,12 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// Several threads at once (docs/notes/agent-cli-feedback-2.md): thread.remove and
-// thread.archive take ids, a comma-separated list, besides id. Each entry resolves like
-// any thread id (an IDList arg, resolve.go) before anything runs, so a typo acts on
-// none; then the backend call runs per thread, past one that fails, and the result
-// names the failures and exits 1. There are no label or creator selectors on these
-// destructive commands: a caller lists the ids first (thread.reports, thread.list
-// --json) and passes them.
+// Several threads at once: thread.remove and thread.archive take ids, a comma-separated
+// list, besides id. Each entry resolves like any thread id (an IDList arg, resolve.go)
+// before anything runs, so a typo acts on none; then the backend call runs per thread,
+// past one that fails, and the result names the failures and exits 1. There are no
+// label or creator selectors on these destructive commands: a caller lists the ids
+// first (thread.reports, thread.list --json) and passes them.
 
 // threadIDsArg is the ids arg of thread.remove and thread.archive.
 var threadIDsArg = ArgSpec{Name: "ids", Type: String, ID: ThreadID, IDList: true, Repeatable: true,
@@ -138,10 +137,10 @@ const (
 // removeConfirm is thread.remove's confirmation: of the one thread, or of several
 // given ids, each named (threadNameOrID; an id the daemon does not list stays an id);
 // "" without a target (Run says what is missing). When one of them has worktrees Code
-// Foundry made (madeWorktree), it says the daemon removes the clean ones
-// (docs/notes/remove-cleans-worktrees.md). It names the hidden child threads below the
-// removed ones, which go too (removedAlong), and how many of them are still working, and the
-// pages in all their pages directories (under pagesRoot), which go with what is saved in them.
+// Foundry made (madeWorktree), it says the daemon removes the clean ones. It names the hidden
+// child threads below the removed ones, which go too (removedAlong), and how many of them are
+// still working, and the pages in all their pages directories (under pagesRoot), which go with
+// what is saved in them.
 func removeConfirm(ctx context.Context, b ThreadBackend, pagesRoot string, a Args) string {
 	ids, err := targetThreads(a)
 	if err != nil || len(ids) == 0 {

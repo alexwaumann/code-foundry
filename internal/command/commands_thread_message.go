@@ -14,10 +14,10 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// thread.message.cancel and thread.message.resend (docs/notes/cancel-queued-messages.md):
-// take back your own message Claude has not read (the queued bubble's and the not sent
-// bubble's Cancel), and send a not sent one again (its Re-send). The daemon decides what
-// can be taken back and refuses the rest with why (internal/store/thread cancel.go).
+// thread.message.cancel and thread.message.resend: take back your own message Claude has
+// not read (the queued bubble's and the not sent bubble's Cancel), and send a not sent
+// one again (its Re-send). The daemon decides what can be taken back and refuses the rest
+// with why (internal/store/thread cancel.go).
 
 // MessageBackend is the slice of ThreadService thread.message.cancel and
 // thread.message.resend need.

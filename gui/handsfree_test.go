@@ -11,7 +11,7 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 )
 
-// A dictation that a double tap locked, through the service (docs/notes/dictation-hold-key.md).
+// A dictation that a double tap locked, through the service.
 
 // pump is the service's loop taking what finished runs say, until cond.
 func (r *holdRig) pump(t *testing.T, what string, cond func() bool) {

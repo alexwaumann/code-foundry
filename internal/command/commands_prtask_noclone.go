@@ -11,10 +11,10 @@ import (
 
 // pr.task --clone=false: a review-request of a repository that no project is a clone of
 // starts a thread with no project rather than cloning it. The bell's "Review in new
-// thread" passes it (docs/notes/notifications-github.md): a review request from any
-// repository on GitHub must not clone it into the projects folder unasked. The thread
-// reads the pull request through gh, and is still linked to it as a review. With a
-// clone, it changes nothing: the thread starts in the worktree on the head branch.
+// thread" passes it: a review request from any repository on GitHub must not clone it
+// into the projects folder unasked. The thread reads the pull request through gh, and
+// is still linked to it as a review. With a clone, it changes nothing: the thread
+// starts in the worktree on the head branch.
 
 var prTaskCloneArg = ArgSpec{Name: "clone", Type: Bool,
 	Description: "Clone the repository when no project is a clone of it (default); false, for review-request only: start the thread with no project then"}

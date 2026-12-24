@@ -243,7 +243,7 @@ func (by actionCaller) logged() string {
 	return "plugin:" + by.actor.name
 }
 
-// invokeError maps a registry error to the protocol's codes (ARCHITECTURE.md §B.3).
+// invokeError maps a registry error to the protocol's codes.
 func invokeError(err error) error {
 	var ce *command.ConfirmError
 	switch {

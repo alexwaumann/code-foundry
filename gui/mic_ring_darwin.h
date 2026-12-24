@@ -1,6 +1,6 @@
 // A single-producer single-consumer ring of float samples, from the microphone's realtime IO
-// thread to its drain queue (docs/notes/dictation-auhal.md). Plain C with no audio in it, so it
-// can be compiled and run on its own.
+// thread to its drain queue. Plain C with no audio in it, so it can be compiled and run on its
+// own.
 //
 // Neither side locks or allocates. head and tail count samples ever written and read, so
 // head - tail is what is waiting; only the low bits index buf. Each side stores only its own

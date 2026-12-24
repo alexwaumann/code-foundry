@@ -57,8 +57,8 @@ const envDisclaimed = "CODE_FOUNDRY_GUI_DISCLAIMED"
 
 // respawnDisclaimed starts this executable again as its own responsible process when
 // it is not one, so the microphone prompt names Code Foundry rather than the terminal it
-// was started from (docs/notes/dictation-3-host.md). It reports whether it did: the
-// caller then exits. Called first thing in main, before any window or goroutine.
+// was started from. It reports whether it did: the caller then exits. Called first thing
+// in main, before any window or goroutine.
 func respawnDisclaimed(log *slog.Logger) bool {
 	if os.Getenv(envDisclaimed) != "" {
 		_ = os.Unsetenv(envDisclaimed) // the daemon and its threads inherit the environment

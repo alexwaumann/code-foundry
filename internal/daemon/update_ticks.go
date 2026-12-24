@@ -15,11 +15,11 @@ import (
 const updateTick = time.Minute
 
 // onUpdateChecks runs check whenever the app's updater has checked for a release (an
-// update.Event with a new LastCheckedAt: hourly, docs/notes/update-check-hourly.md). A
-// build whose updater is disabled (a dev build) runs check on the same cadence by
-// itself: after update.DefaultInitialDelay (or $CODE_FOUNDRY_UPDATE_DELAY),
-// then every update.DefaultInterval. The plugin and skill registries ride it. stop
-// waits for a check in flight.
+// update.Event with a new LastCheckedAt: hourly). A build whose updater is disabled (a
+// dev build) runs check on the same cadence by itself: after
+// update.DefaultInitialDelay (or $CODE_FOUNDRY_UPDATE_DELAY), then every
+// update.DefaultInterval. The plugin and skill registries ride it. stop waits for a
+// check in flight.
 func onUpdateChecks(ctx context.Context, b *bus.Bus, u update.Service, check func(ctx context.Context)) (stop func()) {
 	ctx, cancel := context.WithCancel(ctx)
 	var wg sync.WaitGroup

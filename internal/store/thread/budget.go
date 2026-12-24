@@ -4,11 +4,11 @@ import (
 	"fmt"
 )
 
-// The budget stop (docs/notes/agents-2-metadata.md). A thread with a budget (BudgetUSD
-// > 0) is interrupted when its cost (UsageCost of its usage, the API's cost_usd)
-// reaches the budget while Claude works: the runner checks after every usage publish
-// (publishUsage, at most once per transcript poll with a new priced response). It
-// interrupts the turn, sets NeedsAttention ReasonBudgetReached and appends a note.
+// The budget stop. A thread with a budget (BudgetUSD > 0) is interrupted when its cost
+// (UsageCost of its usage, the API's cost_usd) reaches the budget while Claude works:
+// the runner checks after every usage publish (publishUsage, at most once per
+// transcript poll with a new priced response). It interrupts the turn, sets
+// NeedsAttention ReasonBudgetReached and appends a note.
 //
 // Once per budget value: the stop records the budget it fired for (BudgetHitUSD,
 // persisted, so a daemon restart does not fire it again) and fires only while that
@@ -23,8 +23,8 @@ const ReasonBudgetReached = "budget reached"
 
 // budgetNoteText is the note the budget stop appends. Claude itself does not see it: the
 // interrupt reaches it as Claude Code's own "The user doesn't want to proceed with this
-// tool use" (docs/notes/orch-small-fixes.md), so the note says what really happened;
-// Claude learns it from the resume note its next message starts with (resumenote.go).
+// tool use", so the note says what really happened; Claude learns it from the resume
+// note its next message starts with (resumenote.go).
 func budgetNoteText(budget float64) string {
 	return "Code Foundry stopped this turn: the spending limit of " + FormatUSD(budget) +
 		" was reached; nothing was rejected by the user. Raise it with `code-foundry thread budget`, then send a message to continue."

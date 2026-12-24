@@ -90,17 +90,17 @@ type stores struct {
 	thread *thread.Manager
 	// ember is the resident agent's store (ember.go); closed before thread.
 	ember *ember.Store
-	// search is the search dialog's history and agent search's hidden runs
-	// (docs/notes/search-5-agent-daemon.md); closed before thread, stopping its runs.
+	// search is the search dialog's history and agent search's hidden runs; closed
+	// before thread, stopping its runs.
 	search *search.Store
 	// memory is the app memory (<home>/memory/), the user's standing preferences:
 	// thread reads it at every spawn, the memory.* commands write it, MemoryService and
 	// EventService watch its snapshots. It holds no resources.
 	memory *memory.Store
-	// themes is the user's colour themes (<home>/themes/, docs/notes/user-themes.md): the
-	// theme.* commands write it, the settings store validates the theme slots against it
-	// (OnChange, before it publishes) and EventService watches its snapshots.
-	// Its watch ends with the daemon's context.
+	// themes is the user's colour themes (<home>/themes/): the theme.* commands write it,
+	// the settings store validates the theme slots against it (OnChange, before it
+	// publishes) and EventService watches its snapshots. Its watch ends with the daemon's
+	// context.
 	themes *usertheme.Store
 	// update checks for and installs new releases (disabled in dev builds).
 	update *update.Store
@@ -166,9 +166,9 @@ type stores struct {
 	// stopLayout stops the glue that keeps the layout true to threads and terminals
 	// (layout.go).
 	stopLayout func()
-	// notification holds the bell's notifications (docs/notes/notifications-1-store.md);
-	// opened after thread, whose threads a notification may name, and closed before the
-	// db, stopping its show_at and snooze loop.
+	// notification holds the bell's notifications; opened after thread, whose threads a
+	// notification may name, and closed before the db, stopping its show_at and snooze
+	// loop.
 	notification *notification.Manager
 	// stopNotificationThreads stops the glue that withdraws a removed thread's
 	// notifications (notification_threads.go).
@@ -336,7 +336,7 @@ func openStores(ctx context.Context, log *slog.Logger, p paths.Paths, children *
 	claude := cmp.Or(settings.ExpandedPath(cfg.Advanced.ClaudePath), "claude")
 	s.memory = memory.New(memory.Options{Dir: p.Memory(), Bus: s.bus, Log: log.With("store", "memory")})
 	s.memory.Load()
-	// Hand edits reach the Settings page within a moment (docs/notes/memory-fixes-2.md).
+	// Hand edits reach the Settings page within a moment.
 	s.memory.Watch(ctx)
 	s.archived = &archiveCleaner{
 		log: log.With("store", "thread"), projects: s.project,
@@ -356,12 +356,12 @@ func openStores(ctx context.Context, log *slog.Logger, p paths.Paths, children *
 		// A Move without a placement follows threads.default_worktree, as the composer does.
 		NewWorktreeDefault: newWorktreeDefault(s.settings),
 		AttachmentsDir:     p.Attachments(), SkillsDir: p.Claude(), Env: threadEnv(endpoint), Token: caps.ThreadToken, CacheTTL: cfg.CacheTTL(),
-		// The user's standing preferences, read at every spawn into the system prompt
-		// (docs/notes/control-3-app-memory.md).
+		// The user's standing preferences, read at every spawn into the system
+		// prompt.
 		Memory: s.memory.Injected,
 		// Development aids: how long a thread's process stays up at least, and how often
 		// idle threads are checked against their cache expiry (Go durations; unset or
-		// invalid: the defaults, 5m and 30s). See docs/notes/thread-lifecycle.md.
+		// invalid: the defaults, 5m and 30s).
 		IdleGrace:         envDuration(log, "CODE_FOUNDRY_IDLE_GRACE"),
 		IdleCheckInterval: envDuration(log, "CODE_FOUNDRY_IDLE_CHECK"),
 		// A new thread's worktree runs its project's on-worktree-create actions in the
@@ -383,15 +383,15 @@ func openStores(ctx context.Context, log *slog.Logger, p paths.Paths, children *
 		PullRequest:       pullRequestForWake(s.gh),
 		LookupPullRequest: lookupPullRequestForWake(s.gh),
 		WatchPullRequests: watchPullRequestsForWake(log.With("store", "gh"), s.gh),
-		// A snooze until a pull request event offers and resolves the thread's
-		// (docs/notes/snooze-until-event.md).
+		// A snooze until a pull request event offers and resolves the
+		// thread's.
 		ThreadPullRequests: threadPullRequestTargets(s.project, s.gh),
 		// An archived thread's worktree-mode worktrees nobody else has go (cleanup_archived.go).
 		Archived: s.archived.archived,
-		// And a removed thread's, the same way (docs/notes/remove-cleans-worktrees.md).
+		// And a removed thread's, the same way.
 		Removed: s.archived.removed,
 		// An open thread view counts as the user seeing the thread only while a GUI
-		// window is visible and key (docs/notes/alerts-foreground.md).
+		// window is visible and key.
 		Attended: func() bool { return pres.Current().Attended },
 		// Before an archived or removed thread's shells go, the layout closes its tabs
 		// (layout.go; a snooze closes them on the thread's update, its shells running on).

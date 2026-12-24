@@ -11,9 +11,8 @@ import (
 	"testing"
 )
 
-// fixture lines were captured from Claude Code 2.1.296 with haiku (docs/notes/
-// rendered-threads-1-daemon.md); big fields (the initialize command list, thinking
-// signatures, image data) are trimmed.
+// fixture lines were captured from Claude Code 2.1.296 with haiku; big fields (the
+// initialize command list, thinking signatures, image data) are trimmed.
 func fixture(t *testing.T, name string) [][]byte {
 	t.Helper()
 	data, err := os.ReadFile(filepath.Join("testdata", name+".jsonl"))

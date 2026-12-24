@@ -12,9 +12,9 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 )
 
-// The review cards and review threads (docs/notes/notifications-github.md): a thread
-// pr.task review-request handed a pull request (its link's Role is review) is the pull
-// request's review thread. "Review requested" and "Review again" follow it:
+// The review cards and review threads: a thread pr.task review-request handed a pull
+// request (its link's Role is review) is the pull request's review thread. "Review
+// requested" and "Review again" follow it:
 //
 //   - no review thread: Open PR and Review in new thread (pr.task review-request
 //     --clone=false, focused: a worktree on the head branch and the review link);

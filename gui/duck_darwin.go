@@ -7,8 +7,8 @@ package main
 #include <stdlib.h>
 #include <string.h>
 
-// The default output's volumes (docs/notes/dictation-other-audio.md). CoreAudio's property calls
-// are thread-safe and none needs a permission. Scope output throughout, for volumes.
+// The default output's volumes. CoreAudio's property calls are thread-safe and none needs a
+// permission. Scope output throughout, for volumes.
 
 static AudioObjectPropertyAddress cfVolAddress(AudioObjectPropertySelector selector, UInt32 element) {
 	AudioObjectPropertyAddress a = {selector, kAudioObjectPropertyScopeOutput, element};

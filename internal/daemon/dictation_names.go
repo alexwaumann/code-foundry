@@ -15,8 +15,8 @@ import (
 // maxNamedThreads is how many of a project's threads give names, the last ones worked in.
 const maxNamedThreads = 20
 
-// nameSources is where dictation finds a project's names for dictation.project_names
-// (docs/notes/dictation-vocabulary.md): what the daemon holds already, and the file index's list.
+// nameSources is where dictation finds a project's names for dictation.project_names: what the
+// daemon holds already, and the file index's list.
 type nameSources struct {
 	projects func() *project.Snapshot
 	threads  func() *thread.Snapshot

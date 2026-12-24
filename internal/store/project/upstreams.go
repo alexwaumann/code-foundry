@@ -8,18 +8,17 @@ import (
 	"strings"
 )
 
-// Upstream check (docs/notes/project-packed-refs-upstream-check.md). A rewrite of the
-// common dir's packed-refs or config is shared by every worktree, and may change any
-// worktree's upstream: `fetch --prune` deleting a packed remote-tracking ref (its
-// upstream is gone, ahead/behind 0), `git branch -u` or `git push -u` (a new upstream).
-// It usually changes nothing a status shows: since git 2.54, auto maintenance after a
-// fetch, commit, merge or rebase runs `git pack-refs --all --prune --auto` in the
-// foreground whenever enough loose refs piled up, which rewrites packed-refs and
-// deletes the loose files without changing any ref's value. So instead of a status for
-// every worktree, such an event requests jobUpstreams for the project: one
-// `git for-each-ref` reads every branch worktree's ref, upstream and upstream
-// ahead/behind, and a status is requested only for the worktrees where that differs
-// from what their published status says.
+// Upstream check. A rewrite of the common dir's packed-refs or config is shared by
+// every worktree, and may change any worktree's upstream: `fetch --prune` deleting a
+// packed remote-tracking ref (its upstream is gone, ahead/behind 0), `git branch -u` or
+// `git push -u` (a new upstream). It usually changes nothing a status shows: since git
+// 2.54, auto maintenance after a fetch, commit, merge or rebase runs `git pack-refs
+// --all --prune --auto` in the foreground whenever enough loose refs piled up, which
+// rewrites packed-refs and deletes the loose files without changing any ref's value. So
+// instead of a status for every worktree, such an event requests jobUpstreams for the
+// project: one `git for-each-ref` reads every branch worktree's ref, upstream and
+// upstream ahead/behind, and a status is requested only for the worktrees where that
+// differs from what their published status says.
 //
 // The comparison errs one way only: a worktree is left alone only when its published
 // status already shows what git reported after the rewrite. Each slot is compared

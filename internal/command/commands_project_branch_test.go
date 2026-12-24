@@ -13,8 +13,8 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
 )
 
-// project.branch.delete deletes a branch whose worktree is gone (W4 finding 3), the
-// project by id or name.
+// project.branch.delete deletes a branch whose worktree is gone, the project by id
+// or name.
 func TestProjectBranchDelete(t *testing.T) {
 	projects := []*v1.Project{
 		{Id: "r1", Name: "app", Git: true}, {Id: "r2", Name: "twin", Git: true}, {Id: "r3", Name: "twin", Git: true},

@@ -7,14 +7,13 @@ import (
 	"strings"
 )
 
-// Lazy base counts (docs/notes/project-lazy-base-counts.md). A move of
-// origin/<default> changes only the base comparison of a worktree (ahead/behind
-// against the base, and whether its work landed; for a worktree whose upstream is
-// origin/<default> itself, its upstream ahead/behind, the same comparison), never its
-// dirty state. So when the
-// base moves, resolveBase refreshes the status of active worktrees (a live thread or a
-// watched detail) as before, and requests jobBaseCounts for the project, which brings
-// every other worktree's base comparison up to date without a `git status`:
+// Lazy base counts. A move of origin/<default> changes only the base comparison of a
+// worktree (ahead/behind against the base, and whether its work landed; for a worktree
+// whose upstream is origin/<default> itself, its upstream ahead/behind, the same
+// comparison), never its dirty state. So when the base moves, resolveBase refreshes
+// the status of active worktrees (a live thread or a watched detail) as before, and
+// requests jobBaseCounts for the project, which brings every other worktree's base
+// comparison up to date without a `git status`:
 //
 //   - one `git for-each-ref --format=... %(ahead-behind:<base>) refs/heads/<branch>...`
 //     (git 2.41+) for the worktrees on a branch whose ref is at their published HEAD;

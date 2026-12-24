@@ -145,7 +145,7 @@ func TestShowHTMLLiveStoppedAndRestart(t *testing.T) {
 // TestPageOutsideATurnEndsNoTurn: a page shown in a connected thread at its prompt (from
 // a terminal or a child, view.inline --thread) is no turn of its own: however the
 // process ends afterwards, no "Interrupted" turn end follows it, and the log ends with
-// the page (inline-html-2-fixes.md).
+// the page.
 func TestPageOutsideATurnEndsNoTurn(t *testing.T) {
 	t.Parallel()
 	type end func(e *env, s Thread)

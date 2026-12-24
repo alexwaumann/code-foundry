@@ -22,8 +22,8 @@ type EmberStore interface {
 
 var _ EmberStore = (*ember.Store)(nil)
 
-// Ember implements codefoundryv1connect.EmberServiceHandler over the Ember store
-// (docs/notes/ember-2-store.md).
+// Ember implements codefoundryv1connect.EmberServiceHandler over the Ember
+// store.
 type Ember struct {
 	store EmberStore
 	bus   *bus.Bus

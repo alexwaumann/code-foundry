@@ -14,7 +14,7 @@
 // updatedAt, head and check counts, each tracked default branch's head and check counts,
 // watched branches, and the monthly stats when due). Details are fetched only for pull
 // requests whose fingerprint changed, and failing-check lists only for default branches
-// whose failure count or head changed. See docs/notes/gh-viewer-polling.md.
+// whose failure count or head changed.
 //
 // Results are cached in SQLite (Migrate creates the gh_* tables), so reads are served
 // from the last-known state immediately on daemon start. Readers get an immutable

@@ -359,10 +359,9 @@ func runOps(t *testing.T, data []byte, maxSteps int) {
 	}
 }
 
-// checkCollapsed pins who changes a pane's collapsed mark (docs/notes/shell-25d-collapse.md):
-// only set_collapsed collapses a pane that was there (a pane reopen_closed rebuilds may come
-// back collapsed: docs/notes/shell-25f-sizes.md); an op that keeps the user's focus opens one only when it
-// is set_collapsed or the pane is the last of its space that could be open.
+// checkCollapsed pins who changes a pane's collapsed mark: only set_collapsed collapses a pane that was
+// there (a pane reopen_closed rebuilds may come back collapsed); an op that keeps the user's focus opens
+// one only when it is set_collapsed or the pane is the last of its space that could be open.
 func checkCollapsed(t *testing.T, step int, opJSON string, op Op, opts Options, before, after *State) {
 	t.Helper()
 	_, setting := op.(*SetCollapsed)
@@ -382,12 +381,11 @@ func checkCollapsed(t *testing.T, step int, opJSON string, op Op, opts Options, 
 	}
 }
 
-// checkRoom pins room for panes (docs/notes/shell-25f-sizes.md): an op that lays panes out
-// never takes a space that fit its pane area to one that does not, except by opening a pane
-// the user collapsed (always allowed: folding copes), by reopening a closed pane, which comes
-// back collapsed when it does not fit open (and may not fit even so: its 36 px), or by putting
-// a tab into the focused pane when no open pane of the space could take it (hostPane's last
-// resort).
+// checkRoom pins room for panes: an op that lays panes out never takes a space that fit its
+// pane area to one that does not, except by opening a pane the user collapsed (always allowed:
+// folding copes), by reopening a closed pane, which comes back collapsed when it does not fit
+// open (and may not fit even so: its 36 px), or by putting a tab into the focused pane when no
+// open pane of the space could take it (hostPane's last resort).
 func checkRoom(t *testing.T, step int, opJSON string, op Op, before, after *State, res Result) {
 	t.Helper()
 	if !Measures(op) {

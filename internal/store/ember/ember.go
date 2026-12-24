@@ -1,9 +1,8 @@
-// Package ember is the store of Ember, the daemon's resident agent
-// (docs/notes/ember-2-store.md): one resident thread (thread.Manager.EnsureResident,
-// name "ember") that plans the user's work, creates worker threads by its skill,
-// follows them through wakes and reports in its own chat. On its own it
-// never edits files: it runs only the code-foundry CLI and reads (rules.md; a piece the
-// user explicitly tells it to do itself is the exception).
+// Package ember is the store of Ember, the daemon's resident agent: one resident thread
+// (thread.Manager.EnsureResident, name "ember") that plans the user's work, creates
+// worker threads by its skill, follows them through wakes and reports in its own chat.
+// On its own it never edits files: it runs only the code-foundry CLI and reads
+// (rules.md; a piece the user explicitly tells it to do itself is the exception).
 //
 // The store owns:
 //
@@ -23,11 +22,11 @@
 //   - the task board (ember_tasks): Ember's units of work, each optionally owned by a
 //     worker thread whose status and report are derived when the board is read;
 //   - private review versions in versions.sqlite, including a bounded capture
-//     of the worker's changes (docs/notes/ember-review-versions.md);
+//     of the worker's changes;
 //   - private request links in requests.json, joining delivered user messages
-//     and top-level tasks across epochs (docs/notes/ember-requests.md);
+//     and top-level tasks across epochs;
 //   - private follow-ups and proposals in followups.json, including their
-//     one-shot wakes and outcomes (docs/notes/ember-followup-store.md);
+//     one-shot wakes and outcomes;
 //   - the worker defaults: a thread Ember (or a thread below it) creates without a model
 //     runs on the next of ember.worker_models (round robin) at ember.worker_effort.
 //
@@ -200,8 +199,8 @@ type Snapshot struct {
 	Timers []Timer
 }
 
-// Timer is one of Ember's pending timers: a timer wake subscription of its thread
-// (docs/notes/ember-fixes-2-timers.md).
+// Timer is one of Ember's pending timers: a timer wake subscription of its
+// thread.
 type Timer struct {
 	// ID is the subscription's ("sub-…"): thread unsubscribe takes it.
 	ID string

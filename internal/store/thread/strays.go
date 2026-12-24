@@ -12,14 +12,14 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/project"
 )
 
-// Stray processes (docs/notes/ember-fixes-2-small.md). Claude runs in a process group
-// of its own, and once it exits the daemon signals that group (killGroup, stream.go),
-// but Claude Code starts every Bash call in a new process group: a server a Bash call
-// put in the background (`pnpm dev &`) is outside Claude's group, re-parented to
-// launchd once its shell ends, and would outlive the thread, its archive and its
-// worktree. Archive and Remove therefore look, once Claude is gone, for what the
-// thread left running in its cwd: the orphans (parent launchd) whose working directory
-// is in it and that started after the thread was made.
+// Stray processes. Claude runs in a process group of its own, and once it exits the
+// daemon signals that group (killGroup, stream.go), but Claude Code starts every Bash
+// call in a new process group: a server a Bash call put in the background (`pnpm dev
+// &`) is outside Claude's group, re-parented to launchd once its shell ends, and would
+// outlive the thread, its archive and its worktree. Archive and Remove therefore look,
+// once Claude is gone, for what the thread left running in its cwd: the orphans
+// (parent launchd) whose working directory is in it and that started after the thread
+// was made.
 //
 // They are stopped (their process groups) only in a worktree Code Foundry made, under
 // Options.WorktreeRoot. In any other cwd, a project's own checkout above all, they are

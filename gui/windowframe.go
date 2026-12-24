@@ -19,14 +19,14 @@ import (
 // and shrinks or slides onto the screen where it does not, so a frame saved on an external
 // monitor opens on the laptop's own screen. Fullscreen is never saved; it is a mode, not
 // a frame. A first launch takes firstLaunchShare of the primary screen's work area (the
-// screen minus the menu bar and the Dock), centred (docs/notes/window-frame.md).
+// screen minus the menu bar and the Dock), centred.
 
 const (
 	// The window's minimum fits the sidebar at its minimum width (240, lined up with the top
 	// bar's sidebar toggle) and one pane at its 480x400 minimum with a folded column beside
 	// it: 240 + 12 + 480 + 12 + 36 + 12 = 792 wide, under 940; 56 (the top bar) + 400 + 12 =
 	// 468 tall, under 500. Panes that cannot keep their minimum fold to rails
-	// (gui/frontend/src/shell/geometry/rails.ts; docs/notes/shell-25f-sizes.md).
+	// (gui/frontend/src/shell/geometry/rails.ts).
 	windowMinWidth  = 940
 	windowMinHeight = 500
 	// firstLaunchShare is the share of the primary work area a first launch takes: nearly

@@ -12,9 +12,8 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/workspace"
 )
 
-// Listing threads for agents (thread.list; docs/notes/agents-5-cli.md): an agent with
-// hundreds of archived threads asks the daemon for the few it cares about instead of
-// reading them all.
+// Listing threads for agents (thread.list): an agent with hundreds of archived
+// threads asks the daemon for the few it cares about instead of reading them all.
 
 // CreatedByUser is ListOptions.CreatedBy for threads no thread created.
 const CreatedByUser = "user"

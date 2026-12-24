@@ -7,13 +7,13 @@ import (
 	"time"
 )
 
-// Auto-tidy (docs/notes/auto-tidy.md): the daemon steps idle threads down the sidebar on its
-// own, Active → Snoozed (saved for later, no alarm) → Archived, each after a time the user
-// sets (threads.auto_save_after, threads.auto_archive_after; both off by default). The
-// daemon's glue (internal/daemon/auto_tidy.go) decides on its tick which threads, adding the
-// rules this store cannot see (a notification naming the thread), and posts the bell card;
-// this file holds the thread rules and the two acts, each checking its rule again under m.mu
-// so a thread that changed since the glue looked is left alone.
+// Auto-tidy: the daemon steps idle threads down the sidebar on its own, Active → Snoozed
+// (saved for later, no alarm) → Archived, each after a time the user sets
+// (threads.auto_save_after, threads.auto_archive_after; both off by default). The daemon's
+// glue (internal/daemon/auto_tidy.go) decides on its tick which threads, adding the rules
+// this store cannot see (a notification naming the thread), and posts the bell card; this
+// file holds the thread rules and the two acts, each checking its rule again under m.mu so a
+// thread that changed since the glue looked is left alone.
 //
 // The clock of the first step is LastActivityAt: the thread's creation, each start of its
 // process, every message sent to Claude (the user's, another thread's, a wake), the user's
@@ -81,10 +81,10 @@ func AutoSaveDue(t Thread, exists func(id string) bool, idleBefore time.Time) bo
 
 // AutoArchiveDue reports whether auto-tidy's second step applies to t now: it is saved for
 // later (no alarm: a timed snooze is never archived by it, nor a snooze until an event, which
-// is a save for later waiting on something: docs/notes/snooze-until-event.md), by the user or
-// by AutoSave, since before savedBefore (now minus threads.auto_archive_after), not archived,
-// not pinned, and it may be stepped down (TidyRefusal: a saved thread that works because
-// another thread wrote to it stays until it rests).
+// is a save for later waiting on something), by the user or by AutoSave, since before
+// savedBefore (now minus threads.auto_archive_after), not archived, not pinned, and it may be
+// stepped down (TidyRefusal: a saved thread that works because another thread wrote to it
+// stays until it rests).
 func AutoArchiveDue(t Thread, exists func(id string) bool, savedBefore time.Time) bool {
 	return t.ArchivedAt.IsZero() && t.SnoozedUntil.IsZero() && t.SnoozeEvent == nil && !t.SavedAt.IsZero() && !t.Pinned &&
 		t.SavedAt.Before(savedBefore) && TidyRefusal(t, exists) == ""

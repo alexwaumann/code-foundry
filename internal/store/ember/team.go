@@ -7,11 +7,11 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 )
 
-// A task's team (docs/notes/ember-fixes-1-gui.md): the threads below its worker thread
-// (those it created, those they created, and so on), so a lead's workers show on the
-// board, count in "N threads working" and bring a worker's prompt to Ember's row. Derived
-// for open tasks only (todo, doing, blocked): a finished task's team does not change the
-// board, and leaving it out keeps their activity from republishing it.
+// A task's team: the threads below its worker thread (those it created, those they
+// created, and so on), so a lead's workers show on the board, count in "N threads
+// working" and bring a worker's prompt to Ember's row. Derived for open tasks only (todo,
+// doing, blocked): a finished task's team does not change the board, and leaving it out
+// keeps their activity from republishing it.
 
 // MaxTeamList is how many of a team's threads Team.Members lists.
 const MaxTeamList = 10

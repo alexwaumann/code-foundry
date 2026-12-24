@@ -5,10 +5,10 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// A thread putting itself away (docs/notes/self-put-away.md). Mid-turn, thread.archive
-// and thread.snooze on the thread the CLI runs in wait for the turn's end: closing
-// Claude at once would kill the very Bash call that asked, and the request with it.
-// The daemon decides (it knows whether a turn runs); these say who asks and what came of it.
+// A thread putting itself away. Mid-turn, thread.archive and thread.snooze on the thread the
+// CLI runs in wait for the turn's end: closing Claude at once would kill the very Bash call
+// that asked, and the request with it. The daemon decides (it knows whether a turn runs);
+// these say who asks and what came of it.
 
 // whenTurnEnds is what a deferred put-away's message ends with.
 const whenTurnEnds = "when this turn ends"

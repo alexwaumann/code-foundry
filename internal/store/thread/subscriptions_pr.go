@@ -11,10 +11,10 @@ import (
 	"time"
 )
 
-// Wake subscriptions to pull requests (docs/notes/gh-events-3-pr-wake.md). The target
-// is "owner/name#123" (lower-case slug; ParsePullRequestTarget also takes a pull
-// request URL). The thread store does not know the GitHub store: the daemon asks GitHub
-// for it at subscribe time (Options.LookupPullRequest), tells it every change a poll saw
+// Wake subscriptions to pull requests. The target is "owner/name#123" (lower-case slug;
+// ParsePullRequestTarget also takes a pull request URL). The thread store does not know
+// the GitHub store: the daemon asks GitHub for it at subscribe time
+// (Options.LookupPullRequest), tells it every change a poll saw
 // (Manager.PullRequestChanged, from the GitHub store's PullRequestChanged), and keeps the
 // watched pull requests in the poll (Options.WatchPullRequests). A poll coalesces a pull
 // request's changes into one event, so a subscription fires at most once per poll, with

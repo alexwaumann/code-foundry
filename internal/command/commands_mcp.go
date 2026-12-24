@@ -17,8 +17,8 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// A thread's MCP servers (docs/notes/mcp-panel.md): thread.mcp prints them,
-// thread.mcp-reconnect reconnects one, view.open.mcp opens the GUI's MCP surface.
+// A thread's MCP servers: thread.mcp prints them, thread.mcp-reconnect reconnects
+// one, view.open.mcp opens the GUI's MCP surface.
 
 // McpBackend is the slice of ThreadService the MCP commands need, in generated Connect
 // signatures. The API handler, any ThreadServiceHandler and a ThreadServiceClient

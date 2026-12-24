@@ -4,11 +4,11 @@ import (
 	"strings"
 )
 
-// What thread search indexes (docs/notes/search-3-index.md): the text of an item that
-// stays visible when a turn folds. A registry by item kind: a kind without an entry is
-// never indexed (tool calls, commands and their output, thinking, permission requests,
-// notes, errors, turn ends, compactions, command output, html and theme cards), and an
-// entry may still say "" for an item of its kind (a wake, an API error).
+// What thread search indexes: the text of an item that stays visible when a turn
+// folds. A registry by item kind: a kind without an entry is never indexed (tool
+// calls, commands and their output, thinking, permission requests, notes, errors, turn
+// ends, compactions, command output, html and theme cards), and an entry may still say
+// "" for an item of its kind (a wake, an API error).
 
 // Speaker is who an indexed item's text belongs to.
 type Speaker string

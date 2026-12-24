@@ -12,11 +12,11 @@ import (
 )
 
 // threadMove is thread.move: take a thread without a project into a project or a
-// workspace (docs/notes/move-no-project-1-daemon.md). The placement flags are
-// thread.new's: new-worktree (a new branch, or branch for an existing one, from base),
-// new-worktree=false (the project's folder), worktree (an existing checkout); none of
-// them leaves it to threads.default_worktree. No base-from-origin (the setting applies;
-// the guide has no room). NoPalette: it needs a place; the GUI opens a picker.
+// workspace. The placement flags are thread.new's: new-worktree (a new branch, or
+// branch for an existing one, from base), new-worktree=false (the project's folder),
+// worktree (an existing checkout); none of them leaves it to threads.default_worktree.
+// No base-from-origin (the setting applies; the guide has no room). NoPalette: it needs
+// a place; the GUI opens a picker.
 func threadMove(r *Registry, b ThreadBackend, idArg ArgSpec) Command {
 	return Command{
 		Name:        "thread.move",

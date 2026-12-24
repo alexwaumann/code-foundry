@@ -12,10 +12,10 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 )
 
-// The ways out of a thread's setup (docs/notes/instant-threads-2-actions.md). The GUI
-// offers them in the composer: Cancel while a setup runs; Try again and Edit after it
-// failed or was cancelled, with thread.remove beside them. No chord and no palette
-// entry: they fit one moment of one thread, and When cannot see its state.
+// The ways out of a thread's setup. The GUI offers them in the composer: Cancel while
+// a setup runs; Try again and Edit after it failed or was cancelled, with
+// thread.remove beside them. No chord and no palette entry: they fit one moment of
+// one thread, and When cannot see its state.
 
 // keptClause says which worktrees a cleanup left, "" when none.
 func keptClause(kept []string) string {

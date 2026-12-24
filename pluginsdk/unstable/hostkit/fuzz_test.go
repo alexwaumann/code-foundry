@@ -12,8 +12,8 @@ import (
 	"time"
 )
 
-// Fuzz targets for the wire (docs/notes/plugins-9-fuzz.md), the manifest's is in pluginsdk.
-// `make fuzz` runs each briefly; regression inputs live in testdata/fuzz/<target>/.
+// Fuzz targets for the wire, the manifest's is in pluginsdk. `make fuzz` runs each briefly;
+// regression inputs live in testdata/fuzz/<target>/.
 
 // chunkReader hands out data in pieces whose sizes come from cuts, then io.EOF.
 type chunkReader struct {

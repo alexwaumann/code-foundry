@@ -12,15 +12,15 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/fsx"
 )
 
-// The media route streams one video or audio file to the File tab's player
-// (docs/notes/file-previews-2-daemon.md). A <video src> or <audio src> sends no header, so,
-// as for a page, the credential is a grant in the URL: FilesystemService.StreamFile mints
-// one per file in the same table as the preview's, and GET /media/<grant>/<name> serves it
-// with Range support. Unlike a preview grant it is not held to the Floor but to ReadFile's
-// own rules, asked again on every request (fsx.OpenMedia): the file the path leads to
-// now, under home or a temp folder, symlinks resolved, and a media type by name, both the
-// path's and the real file's. It runs no script and reads no other file, so it gives
-// nothing ReadFile does not, and only a media type is ever served: this is no file server.
+// The media route streams one video or audio file to the File tab's player. A <video src>
+// or <audio src> sends no header, so, as for a page, the credential is a grant in the URL:
+// FilesystemService.StreamFile mints one per file in the same table as the preview's, and
+// GET /media/<grant>/<name> serves it with Range support. Unlike a preview grant it is not
+// held to the Floor but to ReadFile's own rules, asked again on every request
+// (fsx.OpenMedia): the file the path leads to now, under home or a temp folder, symlinks
+// resolved, and a media type by name, both the path's and the real file's. It runs no
+// script and reads no other file, so it gives nothing ReadFile does not, and only a media
+// type is ever served: this is no file server.
 //
 // It is mounted on the API listener, outside the bearer check, not on the pages listener:
 // a page there has that listener's origin and could fetch a media grant's bytes as its

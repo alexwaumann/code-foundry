@@ -10,13 +10,13 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 )
 
-// thread.pass-up (docs/notes/pass-up-question.md, docs/notes/pass-up-permission.md): a lead
-// passes a worker's question or permission prompt up to the user without answering it and
-// without stopping. It becomes the lead's ask in Needs you; the user's answer goes straight
-// to the worker and the lead gets a wake saying what it was. A worker's question is the
-// lead's to answer: this is only for a product decision the lead genuinely does not know,
-// and a permission prompt only when the lead's own answer is refused or the call is not its
-// to make, so the help says so in the agreed words and no more.
+// thread.pass-up: a lead passes a worker's question or permission prompt up to the user
+// without answering it and without stopping. It becomes the lead's ask in Needs you; the
+// user's answer goes straight to the worker and the lead gets a wake saying what it was. A
+// worker's question is the lead's to answer: this is only for a product decision the lead
+// genuinely does not know, and a permission prompt only when the lead's own answer is
+// refused or the call is not its to make, so the help says so in the agreed words and no
+// more.
 //
 // The name: "pass up" is what the user called it, and it says the direction (to the user,
 // above the lead) and that the lead hands it on rather than answering. "escalate" reads as

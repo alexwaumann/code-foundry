@@ -9,13 +9,13 @@ import (
 	"time"
 )
 
-// Ticking a task-list box of a pull request's description from the panel
-// (docs/notes/pr-checkbox.md). GitHub has no compare-and-set for a description, so the
-// box is flipped in a copy read just before the write, never in the cached detail's, and
-// only if that copy's item still reads as the client showed it. Calls for one pull
-// request hold its merge lock from the read to the write: two quick clicks each see the
-// other's result. An edit landing between one read and its write is lost; GitHub offers
-// no way to close that window, so it is as short as two requests.
+// Ticking a task-list box of a pull request's description from the panel. GitHub has no
+// compare-and-set for a description, so the box is flipped in a copy read just before
+// the write, never in the cached detail's, and only if that copy's item still reads as
+// the client showed it. Calls for one pull request hold its merge lock from the read to
+// the write: two quick clicks each see the other's result. An edit landing between one
+// read and its write is lost; GitHub offers no way to close that window, so it is as
+// short as two requests.
 
 // Query names of the documents (queries/).
 const (

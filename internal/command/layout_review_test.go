@@ -18,7 +18,7 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// Rules from the review of the shell (docs/notes/shell-review-fixes-daemon.md).
+// Rules from the review of the shell.
 
 // An archived thread lives in no space: opened from a space that is not the default one, its
 // tab opens there and the window stays in that space. A thread with no record that is not

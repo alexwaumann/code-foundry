@@ -623,8 +623,7 @@ func TestSearchSkipsABadHolderRow(t *testing.T) {
 // both thread_items lookups, and never through the table's autoindexes: without the unary
 // + on thread_id, SQLite probes (thread_id, item_id) once per thread of scope for every
 // match, through sqlite_autoindex_thread_items_2 (the UNIQUE) or through this index
-// (item_id=? AND thread_id=?); that took 53 s for "the" on the 400k-item database
-// (docs/notes/search-3-index.md).
+// (item_id=? AND thread_id=?); that took 53 s for "the" on the 400k-item database.
 func TestSearchQueryPlan(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)

@@ -302,8 +302,8 @@ func TestThreadSendWaitDoesNotRenewNotify(t *testing.T) {
 	}
 }
 
-// waitHint is the line thread.subscribe adds when it added a subscription
-// (docs/notes/waiting-thread-look.md).
+// waitHint is the line thread.subscribe adds when it added a
+// subscription.
 func waitHint(id string) string {
 	return "\n" + id + " is now waiting and may be out of the user's sight; if they need to look at something meanwhile, run " +
 		"code-foundry thread look \"<what to look at>\" (it does nothing when the thread is on their screen)."

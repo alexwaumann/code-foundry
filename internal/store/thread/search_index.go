@@ -10,13 +10,12 @@ import (
 	"time"
 )
 
-// The thread search index (migration 0054, docs/notes/search-3-index.md): one contentless
-// FTS5 trigram document per item id holding searchTexts' text. It is kept current on the
-// item write path: every saveItem/saveItems writes the row and its document in one
-// transaction (a new item, and an in-place rewrite: a question's answers). A document goes
-// with the last thread_items row holding its id (the thread_items_search_gone trigger), so
-// removing a thread needs nothing here. Threads that existed before the index are filled in
-// at startup by backfillSearch.
+// The thread search index (migration 0054): one contentless FTS5 trigram document per item
+// id holding searchTexts' text. It is kept current on the item write path: every
+// saveItem/saveItems writes the row and its document in one transaction (a new item, and an
+// in-place rewrite: a question's answers). A document goes with the last thread_items row
+// holding its id (the thread_items_search_gone trigger), so removing a thread needs nothing
+// here. Threads that existed before the index are filled in at startup by backfillSearch.
 //
 // What is never indexed: anything that is not a thread. Only the thread store writes
 // thread_items, and only for its threads (the row references threads), so a run that is not

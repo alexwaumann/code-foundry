@@ -29,7 +29,7 @@ var _ PageBackend = (*pagestore.Store)(nil)
 const pageCategory = "Pages"
 
 // PageView is page.get's and page.trust.set's JSON. Owners are every thread that owns the
-// page, its default thread first (docs/notes/page-storage-per-file.md).
+// page, its default thread first.
 type PageView struct {
 	// Path is the file's absolute path, symlinks resolved.
 	Path string `json:"path"`

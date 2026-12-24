@@ -8,9 +8,8 @@ import (
 // A default change is a setting whose schema default changed in a way an existing user
 // would notice. A new home gets the new default; a home from before the change keeps
 // what it had: once, at the first start after the change, the daemon writes the old
-// default into the settings file when the file does not set the key
-// (docs/notes/threads-open-as-3-default.md). After that the value is the user's like any
-// other, and the key is never looked at again.
+// default into the settings file when the file does not set the key. After that the
+// value is the user's like any other, and the key is never looked at again.
 //
 // The step's progress lives in the marker file of the once clears (settings.toml.cleared,
 // once.go), one id per line, so an older daemon keeps the lines:
@@ -32,8 +31,8 @@ type defaultChange struct {
 
 // defaultChanges are the default changes, in the order they were made.
 //
-// threads-open-as-panes: layout.threads_open_as defaulted to tabs until 2026-11-19
-// (docs/notes/threads-open-as-3-default.md).
+// threads-open-as-panes: layout.threads_open_as defaulted to tabs until
+// 2026-11-19.
 var defaultChanges = []defaultChange{
 	{id: ThreadsOpenAsPanesDefault, key: KeyThreadsOpenAs, old: ThreadsOpenAsTabs},
 }

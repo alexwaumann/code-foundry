@@ -244,6 +244,6 @@ type Store interface {
 	AtPrompt(ctx context.Context, id string) (bool, error)
 	// SetLabels replaces a terminal's labels (Terminal.Labels) and publishes the change. The
 	// process is not touched. The first-load import uses it to make a running shell a
-	// thread's quick terminal (docs/notes/shell-18-legacy-import.md).
+	// thread's quick terminal.
 	SetLabels(ctx context.Context, id string, labels map[string]string) (Terminal, error)
 }

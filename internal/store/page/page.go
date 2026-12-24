@@ -1,5 +1,5 @@
 // Package page keeps what the daemon knows about the HTML pages the GUI shows in frames
-// with the bridge (docs/notes/page-ownership-daemon.md, page-storage-per-file.md):
+// with the bridge:
 //
 //   - who owns each page file: every thread that showed it (view.inline, view.open.page)
 //     or wrote it (Claude's Write, Edit, MultiEdit), and the thread whose pages directory
@@ -17,10 +17,9 @@
 // its volume stores it (fsx.OnDiskPath): APFS ignores case and Unicode normalisation, so
 // …/case/report.html and an NFC spelling of a folder Finder named NFD are one page. A row
 // or a storage directory kept under another spelling of the file (by a daemon from before
-// on-disk keys, docs/notes/page-path-identity.md) is still the file's: reads find it, and
-// an owner is written to it too. A file the preview refuses (Options.Guarded), one outside
-// home and the pages root, and one that is not a regular .html or .htm file never gets an
-// owner, trust or storage.
+// on-disk keys) is still the file's: reads find it, and an owner is written to it too. A
+// file the preview refuses (Options.Guarded), one outside home and the pages root, and one
+// that is not a regular .html or .htm file never gets an owner, trust or storage.
 package page
 
 import (
@@ -136,17 +135,16 @@ func (a Access) How() string {
 
 // Changed is published on the bus (bus.Publish[page.Changed]) when the page at Path got
 // a new owner (Record) or its trust changed (SetTrust, RecordCreation), so every frame showing it
-// reads its access again (docs/notes/page-access-live.md). A removed thread's pages lose
-// that owner without one: the API's page source tells clients from thread.Removed.
+// reads its access again. A removed thread's pages lose that owner without one: the API's page
+// source tells clients from thread.Removed.
 type Changed struct {
 	// Path is the page's resolved path (Access.Path).
 	Path string
 }
 
 // StorageChanged is published on the bus when a write changed the storage of the page at
-// Path (SetStorage), so every client with a copy of the page open reads it again
-// (docs/notes/page-storage-change-event.md). A write that set a key to the value it had
-// publishes nothing.
+// Path (SetStorage), so every client with a copy of the page open reads it again. A
+// write that set a key to the value it had publishes nothing.
 type StorageChanged struct {
 	// Path is the page's resolved path (Access.Path).
 	Path string

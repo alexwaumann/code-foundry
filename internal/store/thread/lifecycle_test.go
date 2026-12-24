@@ -13,8 +13,8 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/bus"
 )
 
-// The thread lifecycle (lifecycle.go, docs/notes/thread-lifecycle.md): a message starts a
-// stopped thread, an idle one stops at its cache expiry.
+// The thread lifecycle (lifecycle.go): a message starts a stopped thread, an idle one
+// stops at its cache expiry.
 
 // userItems are the thread's user messages' texts, in order.
 func userItems(items []Item) []string {
@@ -774,8 +774,8 @@ func TestIdleStopHoldsForTheWake(t *testing.T) {
 }
 
 // An archived thread is stopped already: the check passes it by. A snoozed or saved
-// thread's process runs on (docs/notes/snooze-without-teardown.md): the idle stop stops it
-// at its prompt cache expiry as any other's, and it stays snoozed.
+// thread's process runs on: the idle stop stops it at its prompt cache expiry as any
+// other's, and it stays snoozed.
 func TestIdleStopSkipsStopped(t *testing.T) {
 	t.Parallel()
 	e, clock := idleEnv(t, "text-table", nil)

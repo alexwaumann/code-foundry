@@ -12,14 +12,14 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/claudestream"
 )
 
-// Forking from a turn (docs/notes/fork-from-turn.md). `thread fork --at <turn end>`
-// starts a fork whose conversation is the parent's up to and including that turn:
-// claude --resume <parent> --fork-session --resume-session-at <uuid>, which keeps the
-// loaded transcript up to and including the record <uuid> (claude.go). The daemon does
-// not store a turn's last record (a turn end item is turn-<result uuid>, and a result
-// is not a transcript record), so the cut is worked out at fork time from the items and
-// the transcript, all before anything is spawned: Claude refuses an unknown uuid only
-// once it runs ("No message found with message.uuid of: …", exit 1).
+// Forking from a turn. `thread fork --at <turn end>` starts a fork whose conversation
+// is the parent's up to and including that turn: claude --resume <parent>
+// --fork-session --resume-session-at <uuid>, which keeps the loaded transcript up to
+// and including the record <uuid> (claude.go). The daemon does not store a turn's last
+// record (a turn end item is turn-<result uuid>, and a result is not a transcript
+// record), so the cut is worked out at fork time from the items and the transcript, all
+// before anything is spawned: Claude refuses an unknown uuid only once it runs ("No
+// message found with message.uuid of: …", exit 1).
 //
 // The rule: the cut is the parent of the record that opens the next turn. The next
 // turn's opening is found from the items after the turn end, in timeline order: a

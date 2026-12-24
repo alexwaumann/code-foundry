@@ -7,7 +7,7 @@ import (
 
 // writeLayoutConventions is `code-foundry guide layout`'s section above its commands: how a
 // thread's model reads and arranges the window's spaces, panes and tabs without taking the
-// user's focus (docs/notes/shell-model.md, docs/notes/shell-4-commands.md).
+// user's focus.
 func writeLayoutConventions(w io.Writer) {
 	p := func(format string, a ...any) { fmt.Fprintf(w, format+"\n", a...) }
 	p("")

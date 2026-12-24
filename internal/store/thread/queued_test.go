@@ -11,8 +11,8 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/claudestream"
 )
 
-// Frames as Claude Code 2.1.303 writes them (probed for docs/notes/orch-queued-placement.md),
-// cut to what the projection reads.
+// Frames as Claude Code 2.1.303 writes them (captured from real runs), cut to what the
+// projection reads.
 func toolUse(msg, id string) string {
 	return fmt.Sprintf(`{"type":"assistant","message":{"id":%q,"model":"claude-haiku-5-5","content":[{"type":"tool_use","id":%q,"name":"Bash","input":{"command":"sleep 4"}}]},"parent_tool_use_id":null}`, msg, id)
 }

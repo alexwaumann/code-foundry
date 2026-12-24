@@ -14,10 +14,10 @@ import (
 	core "github.com/alexwaumann/code-foundry/internal/layout"
 )
 
-// view.open.diff (docs/notes/diff-viewer-3.md): what a thread shows in a Diff tab. Its
-// check is the tab's own read (ProjectService.CompareWorktree), so a call that would show
-// nothing fails instead. The checkout's own tab is the user's: a call that names a side,
-// narrows the list, says something or hides a control gets a tab of its own (the "thread" param).
+// view.open.diff: what a thread shows in a Diff tab. Its check is the tab's own read
+// (ProjectService.CompareWorktree), so a call that would show nothing fails instead. The
+// checkout's own tab is the user's: a call that names a side, narrows the list, says something or
+// hides a control gets a tab of its own (the "thread" param).
 
 const (
 	// maxDiffTitle is the longest --title, in characters: it is a tab's name.

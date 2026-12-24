@@ -11,8 +11,7 @@ import (
 	"unicode/utf8"
 )
 
-// Firing and delivering wakes (subscriptions.go, docs/notes/agents-4-wake.md,
-// docs/notes/wake-detail.md).
+// Firing and delivering wakes (subscriptions.go).
 //
 // A wake is a user message (Origin OriginWake) whose text is one header line, then a
 // fenced JSON block:
@@ -582,7 +581,7 @@ type wakeDetail struct {
 
 // Wake detail bounds: the last assistant message (runes) and a pending request's tool
 // input (bytes). 16 Ki runes is over three times the longest final message of 425 a
-// child wrote (docs/notes/wake-final-message.md): the cut is a safety net, not a summary.
+// child wrote: the cut is a safety net, not a summary.
 const (
 	maxLastMessage  = 16 << 10
 	maxPendingInput = 4 << 10

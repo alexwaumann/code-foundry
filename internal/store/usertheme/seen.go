@@ -12,11 +12,11 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/theme"
 )
 
-// The seen index (docs/notes/theme-fuzz-daemon.md): every user theme id the store has read
-// valid, with its from, kept in SeenFile in the themes directory. A theme that is no
-// longer valid counts as gone with that from (theme.Set.Fallback), so a slot falls back
-// the same way whether the theme went while the daemon ran, before it restarted, or while
-// the app was closed. A dot file: a read skips it, and the watch ignores it.
+// The seen index: every user theme id the store has read valid, with its from, kept in
+// SeenFile in the themes directory. A theme that is no longer valid counts as gone with
+// that from (theme.Set.Fallback), so a slot falls back the same way whether the theme went
+// while the daemon ran, before it restarted, or while the app was closed. A dot file: a
+// read skips it, and the watch ignores it.
 const (
 	SeenFile = ".seen.json"
 	// maxSeen bounds the index; past it the gone ids go first, by id.

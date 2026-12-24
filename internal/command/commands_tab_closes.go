@@ -7,8 +7,7 @@ import (
 )
 
 // closesWithThreadCommand is tab.closes-with-thread: a linked tab's "Closes with thread"
-// switch (docs/notes/tab-closes-with-thread.md). The row under a linked tab's strip and the
-// tab's context menu run it.
+// switch. The row under a linked tab's strip and the tab's context menu run it.
 func (l layout) closesWithThreadCommand() Command {
 	return Command{
 		Name: "tab.closes-with-thread", Title: "Closes with Thread", Category: layoutCategory,

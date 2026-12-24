@@ -24,9 +24,8 @@ const (
 
 // Ledger records on disk the long-lived processes a daemon starts, one small file each while
 // it runs, so the next daemon of the same home can stop those of one that died: macOS ends no
-// child with its parent, and a Claude finishes its turn without one (docs/notes/r2-orphans.md).
-// A record that cannot be written or read is logged and holds nothing up. A nil *Ledger
-// records nothing.
+// child with its parent, and a Claude finishes its turn without one. A record that cannot be
+// written or read is logged and holds nothing up. A nil *Ledger records nothing.
 type Ledger struct {
 	dir string
 	log *slog.Logger

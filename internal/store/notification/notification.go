@@ -1,9 +1,9 @@
 // Package notification is the notification store: what plugins and the notification.post
-// command put in the bell (docs/notes/notifications-1-store.md). A notification is one
-// per source and key; the store applies the key rules (a re-post with the same content is
-// dropped, a changed one updates in place, a dismissed key stays dismissed until its
-// content changes), holds show_at and snooze on the wall clock, and records what the
-// user did with each (dismissed, acted on) or what the source did (withdrew it).
+// command put in the bell. A notification is one per source and key; the store applies
+// the key rules (a re-post with the same content is dropped, a changed one updates in
+// place, a dismissed key stays dismissed until its content changes), holds show_at and
+// snooze on the wall clock, and records what the user did with each (dismissed, acted on)
+// or what the source did (withdrew it).
 //
 // It persists notifications in SQLite, publishes an immutable Snapshot behind an atomic
 // pointer and a Changed event per change on the bus. Changed says which notifications
@@ -34,26 +34,24 @@ var (
 const SourceCommand = "command"
 
 // SourcePlugins is the source of the daemon's own notifications about plugins that stopped
-// (one per plugin, keyed by its name; docs/notes/notifications-plugin-health.md). Its
-// command actions name a registry verb itself (plugin.restart, view.settings), not a
-// plugin's manifest command.
+// (one per plugin, keyed by its name). Its command actions name a registry verb itself
+// (plugin.restart, view.settings), not a plugin's manifest command.
 const SourcePlugins = "plugins"
 
 // SourceGitHub is the source of the daemon's own notifications from the GitHub poll (one
-// per pull request and kind; docs/notes/notifications-github.md). Like SourcePlugins, its
-// command actions name a registry verb itself (Open PR is view.open.pr).
+// per pull request and kind). Like SourcePlugins, its command actions name a registry
+// verb itself (Open PR is view.open.pr).
 const SourceGitHub = "github"
 
 // SourceApp is the source of the daemon's own notices about the app itself (shown as
-// "Code Foundry"): the one-time notice that a default changed
-// (docs/notes/threads-open-as-3-default.md). Like SourcePlugins, its command actions name a
-// registry verb itself (Open settings is view.settings --setting).
+// "Code Foundry"): the one-time notice that a default changed. Like SourcePlugins, its
+// command actions name a registry verb itself (Open settings is view.settings --setting).
 const SourceApp = "app"
 
 // SourceThreads is the source of the daemon's own notifications about threads it put away
-// on its own (auto-tidy: "3 idle threads were saved for later"; docs/notes/auto-tidy.md),
-// one per kind under a fixed key, replaced each time. Its command action names a registry
-// verb itself (view.settings).
+// on its own (auto-tidy: "3 idle threads were saved for later"), one per kind under a
+// fixed key, replaced each time. Its command action names a registry verb itself
+// (view.settings).
 const SourceThreads = "threads"
 
 // Level is how serious a notification is. There is no success level.
@@ -172,7 +170,7 @@ type Notification struct {
 	SnoozedUntil time.Time
 	// Seen: the user has seen it since it last arrived (the bell's panel showed it, or they
 	// acted on it). Every arrival makes it unseen; an in-place update does not. The bell's
-	// corner badge shows while a shown one is unseen (docs/notes/notification-seen.md).
+	// corner badge shows while a shown one is unseen.
 	Seen bool
 }
 

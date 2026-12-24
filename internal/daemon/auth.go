@@ -114,9 +114,9 @@ func loopbackHandler(token string, caps *capability.Registry, pagePrefixes []str
 	return m
 }
 
-// newTunnel is the WebSocket tunnel for the GUI's streams (docs/notes/ws-tunnel.md): the
-// pages origin stops at allowedOrigin before any upgrade, and a call that passes runs behind
-// the same bearer check as over HTTP, with the token from the tunnel's first frame.
+// newTunnel is the WebSocket tunnel for the GUI's streams: the pages origin stops at
+// allowedOrigin before any upgrade, and a call that passes runs behind the same bearer check
+// as over HTTP, with the token from the tunnel's first frame.
 func newTunnel(log *slog.Logger, token string, caps *capability.Registry, pagesPort int, devOrigins []string, rest http.Handler) *wstunnel.Tunnel {
 	return wstunnel.New(wstunnel.Options{
 		AllowOrigin: func(origin string) bool { return allowedOrigin(origin, pagesPort, devOrigins) },
@@ -141,14 +141,12 @@ var (
 // cors lets the Wails webview (origin wails://localhost, or wails://localhost:9245 in
 // `wails3 dev`) call the bearer-protected API, and with it, only in dev mode
 // (`daemon --dev`), the dev frontend in a browser at the loopback origins devOrigins lists
-// (EnvDevOrigins, docs/notes/phase1e-gui.md). The bearer token is the boundary, but no
-// other origin is reflected: not `null` (an opaque-origin page,
-// docs/notes/preview-scope-floor.md), not this daemon's pages origin (loopback on
-// pagesPort, which a page has once its frame is same-origin with its own URL,
-// docs/notes/bridge-1-daemon.md), and not any other loopback port, which may be another
-// daemon's pages origin: a page served by a test daemon beside this one must not be able
-// to call this daemon's API even holding its token (docs/notes/bridge-fix-crosshome.md).
-// A request from another origin gets no CORS headers, so the browser blocks it (a
+// (EnvDevOrigins). The bearer token is the boundary, but no other origin is reflected: not
+// `null` (an opaque-origin page), not this daemon's pages origin (loopback on pagesPort,
+// which a page has once its frame is same-origin with its own URL), and not any other
+// loopback port, which may be another daemon's pages origin: a page served by a test
+// daemon beside this one must not be able to call this daemon's API even holding its
+// token. A request from another origin gets no CORS headers, so the browser blocks it (a
 // preflight falls through to the bearer check and is 401). Preflights are answered before
 // auth because browsers never attach Authorization to them.
 func cors(pagesPort int, devOrigins []string, next http.Handler) http.Handler {

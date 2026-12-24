@@ -6,11 +6,11 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 )
 
-// layoutCreators is the layout store's Creators (docs/notes/linked-tabs-ownership.md): each
-// thread whose creator still exists, mapped to that creator. An archived creator exists; a
-// removed one is not in the snapshot, so its children are their own leads, as the sidebar has
-// them (gui lib/inSidebar.ts leadOf). The map is built once per thread snapshot (snapshots are
-// immutable and replaced on every change) and shared read-only by every op until the next.
+// layoutCreators is the layout store's Creators: each thread whose creator still exists,
+// mapped to that creator. An archived creator exists; a removed one is not in the snapshot, so
+// its children are their own leads, as the sidebar has them (gui lib/inSidebar.ts leadOf). The
+// map is built once per thread snapshot (snapshots are immutable and replaced on every change)
+// and shared read-only by every op until the next.
 func layoutCreators(snap func() *thread.Snapshot) func() map[string]string {
 	var mu sync.Mutex
 	var from *thread.Snapshot

@@ -17,11 +17,10 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 )
 
-// GitHub notifications (docs/notes/notifications-github.md): the daemon posts to the bell
-// from what the GitHub store already polls, and withdraws each card as soon as its
-// condition is known to be gone. The rules are a pure function
-// (github_notifications_rules.go); this glue gathers its input from the stores and
-// reconciles the notification store with its outcome after every change.
+// GitHub notifications: the daemon posts to the bell from what the GitHub store already
+// polls, and withdraws each card as soon as its condition is known to be gone. The rules
+// are a pure function (github_notifications_rules.go); this glue gathers its input from
+// the stores and reconciles the notification store with its outcome after every change.
 
 const (
 	// githubNotifyDebounce gathers a burst of events (a poll, a thread's turn) into one

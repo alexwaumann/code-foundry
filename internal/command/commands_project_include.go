@@ -11,8 +11,7 @@ import (
 
 // includeCommand is project.files.include: set a project's include patterns, the
 // git-ignored files its file search lists too on top of the files.include_ignored
-// setting's (docs/notes/file-search-1-includes.md). The whole list at once,
-// comma-separated, "" to clear it.
+// setting's. The whole list at once, comma-separated, "" to clear it.
 func includeCommand(r *Registry, b ProjectBackend, projectArg ArgSpec) Command {
 	projectArg.Positional = true
 	return Command{

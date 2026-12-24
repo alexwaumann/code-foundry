@@ -14,8 +14,7 @@ import (
 
 // thread.respond on a request that is no longer pending: an agent retries its answer
 // (same id) after it went through, or after the request was cancelled, or another
-// answer lands between the verb's read and its own
-// (docs/notes/thread-respond-resolved-requests.md).
+// answer lands between the verb's read and its own.
 
 // requestItem is the newest permission or question item of request id in snap.
 func requestItem(snap *v1.ThreadItemsSnapshot, id string) *v1.ThreadItem {

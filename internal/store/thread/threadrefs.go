@@ -7,8 +7,8 @@ import (
 
 // Thread references in a message.
 //
-// The GUI composer's thread tag (docs/notes/composer-thread-pr-tags.md) reaches the
-// daemon as one bracketed line naming another thread by its Code Foundry id:
+// The GUI composer's thread tag reaches the daemon as one bracketed line naming
+// another thread by its Code Foundry id:
 //
 //	[Thread "Fix resize race" (id s-0123456789ab)]
 //

@@ -7,8 +7,7 @@ import "time"
 // may carry nothing before the daemon sends a StreamHeartbeat. It is the stream's only
 // sign of life: a hung or stopped daemon keeps the socket open and says nothing, and the
 // GUI's liveness watchdog (gui/frontend/src/api/stream.ts HEARTBEAT_MS, LIVENESS_MS)
-// reconnects a stream that heartbeated and then went silent. Keep the two equal
-// (docs/notes/ws-stall-workarounds.md).
+// reconnects a stream that heartbeated and then went silent. Keep the two equal.
 const HeartbeatInterval = 5 * time.Second
 
 // heartbeat fires once a stream has been silent for its interval. Streams select on C

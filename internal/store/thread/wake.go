@@ -4,12 +4,12 @@ import "time"
 
 // The wake after a background end. When one of the thread's own background shells or
 // background agent runs ends while Claude is idle at its prompt, Claude starts a turn by
-// itself to report it (system/init, a reply, a result: docs/notes/background-shells.md,
-// agents-1-daemon.md), a moment after the end frame. Until that turn ends the thread is
-// not really idle: an effort restart (maybeRestart) in that gap would close stdin under
-// the reply. So the end sets wakePending, the next result clears it, and a fallback timer
-// (Options.WakeTimeout) clears it when no turn comes. Thread.WakePending mirrors it on
-// the row (not persisted, not on the proto) and Thread.BackgroundWork counts it.
+// itself to report it (system/init, a reply, a result), a moment after the end frame.
+// Until that turn ends the thread is not really idle: an effort restart (maybeRestart) in
+// that gap would close stdin under the reply. So the end sets wakePending, the next
+// result clears it, and a fallback timer (Options.WakeTimeout) clears it when no turn
+// comes. Thread.WakePending mirrors it on the row (not persisted, not on the proto) and
+// Thread.BackgroundWork counts it.
 
 // expectWake notes that a background end (what) may wake Claude: only when it arrived at
 // the prompt (an end during a turn is reported in that turn).

@@ -16,11 +16,10 @@ import (
 	layoutstore "github.com/alexwaumann/code-foundry/internal/store/layout"
 )
 
-// The window shell's layout as commands (docs/notes/shell-model.md, docs/ARCHITECTURE.md,
-// docs/notes/shell-4-commands.md): spaces, panes, tabs and a thread's own tab.
-// Every verb runs one op of internal/layout through the layout store, which serialises them,
-// lays panes out in the viewport the last window reported and publishes the result; the
-// window only renders it.
+// The window shell's layout as commands (docs/ARCHITECTURE.md): spaces, panes, tabs and a
+// thread's own tab. Every verb runs one op of internal/layout through the layout store,
+// which serialises them, lays panes out in the viewport the last window reported and
+// publishes the result; the window only renders it.
 //
 // Two rules make the same verbs safe for a model:
 //   - From inside a thread (a thread's CLI, a page or a plugin: not Context.FromUser) a verb
@@ -97,7 +96,7 @@ func layoutErr(err error) error {
 		code = connect.CodeDeadlineExceeded
 	}
 	if core.IsNoRoom(err) {
-		// The reason alone, as the user reads it (docs/notes/shell-model.md, "Room for panes").
+		// The reason alone, as the user reads it.
 		return connect.NewError(code, errors.New(core.NoRoom))
 	}
 	return connect.NewError(code, err)

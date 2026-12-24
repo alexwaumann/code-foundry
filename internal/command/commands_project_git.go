@@ -9,8 +9,7 @@ import (
 )
 
 // whyNoWorktree explains an unavailable worktree command: which flag is missing, else
-// why git commands are unavailable (W4 finding 2: "not available in this context" did
-// not say).
+// why git commands are unavailable ("not available in this context" did not say).
 func whyNoWorktree(notGit NotGitFunc) func(Context) string {
 	return func(c Context) string {
 		if !hasActiveWorktree(c) {

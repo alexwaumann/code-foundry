@@ -163,8 +163,10 @@ type guardedKey struct{}
 // not stop and which runs a post-index-change hook. For a read a caller asked for, of a
 // checkout that may not be trusted. A context rather than arguments so that it holds for
 // the commands shared with the rest of the store. Without the refresh `git diff` lists a
-// file whose stat alone changed; parseCompareZ has that case. Filters are not covered;
-// docs/notes/diff-viewer-1.md says why.
+// file whose stat alone changed; parseCompareZ has that case. Clean filters still run:
+// a file on disk is what a filter turns into the stored bytes (LFS, git-crypt), so
+// without them every such file would differ from its own commit, and git can only
+// switch them off by name.
 func guarded(ctx context.Context) context.Context {
 	return context.WithValue(ctx, guardedKey{}, true)
 }

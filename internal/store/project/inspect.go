@@ -12,11 +12,10 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/fsx"
 )
 
-// Folder inspection for the Add Project dialog's folder-of-repos scan
-// (docs/notes/workspaces-v2-6-scan.md): before a folder is added, the dialog asks what
-// Register would make of it. A folder that is not a git repository but holds git
-// repositories one level down can be added as a rooted workspace of those repositories
-// instead of one plain project.
+// Folder inspection for the Add Project dialog's folder-of-repos scan: before a folder
+// is added, the dialog asks what Register would make of it. A folder that is not a git
+// repository but holds git repositories one level down can be added as a rooted
+// workspace of those repositories instead of one plain project.
 
 // Folder is what Inspect found at a path.
 type Folder struct {

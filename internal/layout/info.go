@@ -2,8 +2,7 @@ package layout
 
 import "fmt"
 
-// A thread's info card, shown or hidden per thread (docs/notes/shell-model.md, "Thread info is
-// per thread"; docs/notes/shell-25a-test-feedback.md). The window draws it; the layout keeps the
+// A thread's info card, shown or hidden per thread. The window draws it; the layout keeps the
 // choice with the thread, so it follows the thread across panes, spaces and restarts.
 
 func init() {

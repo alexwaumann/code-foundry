@@ -83,8 +83,8 @@ func TestHeldTerminals(t *testing.T) {
 	}
 }
 
-// A restart's restore (docs/notes/terminal-restore.md): replace_terminal and set_quick carry the
-// command the old shell was running to the "Run again" line; without one they leave it be.
+// A restart's restore: replace_terminal and set_quick carry the command the old shell was
+// running to the "Run again" line; without one they leave it be.
 func TestTerminalRestoreRan(t *testing.T) {
 	base := func() *State {
 		st, _, err := Decode([]byte(ringState), &SeqIDs{})

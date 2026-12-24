@@ -52,7 +52,7 @@ func TestThreadSnooze(t *testing.T) {
 		{name: "a disconnected thread snoozes without asking", args: map[string]string{"id": "s5", "until": "2099-01-02T15:04:00Z"},
 			current: &v1.Thread{Name: "drv", State: v1.ThreadState_THREAD_STATE_DISCONNECTED, Status: v1.ThreadStatus_THREAD_STATUS_ERROR, StatusReason: "interrupted"},
 			wantMsg: farMsg},
-		// A snooze cuts nothing off (docs/notes/snooze-without-teardown.md): never a question.
+		// A snooze cuts nothing off: never a question.
 		{name: "a working thread snoozes without asking", args: map[string]string{"id": "s5", "until": "2099-01-02T15:04:00Z"}, current: busy,
 			wantMsg: farMsg, wantReqs: []proto.Message{snoozeFar}},
 		{name: "a starting thread snoozes without asking", args: map[string]string{"id": "s5", "until": "2099-01-02T15:04:00Z"},
@@ -79,7 +79,7 @@ func TestThreadSnooze(t *testing.T) {
 			wantErr: command.ErrInvalidArgs, wantReqs: []proto.Message{}},
 		{name: "a past until fails without asking", args: map[string]string{"id": "s5", "until": "2001-01-01"}, current: busy,
 			wantErr: command.ErrInvalidArgs, wantReqs: []proto.Message{}},
-		// Until an event (docs/notes/snooze-until-event.md).
+		// Until an event.
 		{name: "until a pull request event", args: map[string]string{"id": "s5", "until-pr": "#812", "on": "merged"}, current: busy,
 			wantMsg:  "snoozed thread drv (s5) until merged on #812",
 			wantReqs: []proto.Message{&v1.SnoozeThreadRequest{Id: "s5", Event: &v1.SnoozeEvent{PullRequest: "#812", Condition: "merged"}}}},
@@ -153,8 +153,8 @@ func TestThreadSnooze(t *testing.T) {
 	}
 }
 
-// A snooze cuts nothing off, so thread.snooze has no confirmation of any kind
-// (docs/notes/snooze-without-teardown.md).
+// A snooze cuts nothing off, so thread.snooze has no confirmation of any
+// kind.
 func TestThreadSnoozeNeverConfirms(t *testing.T) {
 	reg, _, _ := newLifecycleRegistry(t)
 	c, ok := reg.Get("thread.snooze")

@@ -117,7 +117,7 @@ func TestCanTake(t *testing.T) {
 // fitCase is one entry of testdata/fits.json: a tree with tabs of every kind the minimum tells
 // apart and some panes collapsed, an area, the tree's minimum and whether it fits. The GUI's
 // geometry reads it (gui/frontend/src/shell/geometry/fit.test.ts): its minimumOf and treeFits
-// must give the same answers (docs/notes/shell-25f-sizes.md).
+// must give the same answers.
 type fitCase struct {
 	Root *Node   `json:"root"`
 	W    float64 `json:"w"`

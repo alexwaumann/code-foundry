@@ -9,8 +9,8 @@ import (
 )
 
 // closeOthersCommand is tab.close-others: every tab of a tab's pane but that one closes, in
-// one layout op (core.CloseOtherTabs), so one tab.reopen brings them all back
-// (docs/notes/tab-close-others.md). Every tab's context menu runs it.
+// one layout op (core.CloseOtherTabs), so one tab.reopen brings them all back. Every tab's
+// context menu runs it.
 func (l layout) closeOthersCommand() Command {
 	return Command{
 		Name: "tab.close-others", Title: "Close Other Tabs", Category: layoutCategory,

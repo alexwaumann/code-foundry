@@ -14,15 +14,14 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk/unstable/hostkit"
 )
 
-// Wake sources (docs/notes/plugins-wake-sources.md). A plugin declares the events an
-// agent may wait for in its manifest (Manifest.Wakes); an agent subscribes its thread
-// with `code-foundry thread subscribe --plugin <plugin>/<source> [--arg k=v …]`; the host
-// tells the plugin (wake/subscribed, again for every live subscription after each
-// start with rearm set, then wake/armed, so a restarted plugin re-arms and drops what
-// ended while it was down) and the plugin fires the source
-// (Host.FireWake) when the event happens. The host delivers a wake message into every
-// subscribed thread whose args the fire's match covers. A wake goes
-// only to threads that asked for it.
+// Wake sources. A plugin declares the events an agent may wait for in its manifest
+// (Manifest.Wakes); an agent subscribes its thread with `code-foundry thread subscribe
+// --plugin <plugin>/<source> [--arg k=v …]`; the host tells the plugin (wake/subscribed,
+// again for every live subscription after each start with rearm set, then wake/armed, so
+// a restarted plugin re-arms and drops what ended while it was down) and the plugin fires
+// the source (Host.FireWake) when the event happens. The host delivers a wake message
+// into every subscribed thread whose args the fire's match covers. A wake goes only to
+// threads that asked for it.
 
 // Wake arg contexts: an arg with one defaults to the subscribing thread's id, its pull
 // request ("owner/name#123": its branch's, else the first it linked) or its project's

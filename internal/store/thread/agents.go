@@ -10,13 +10,13 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/claudestream"
 )
 
-// A thread's subagent runs as they happen (docs/notes/agents-1-daemon.md). The runs are
-// the AgentRun records the transcripts already give (usage_runs.go: identity, Open,
-// Usage); the stream's task frames (claudestream.Task) add their lifecycle: status,
-// current activity, Claude's counters, the report or the error. Both are applied on the
-// runner goroutine to the same runUsage, so there is one record per run, persisted in
-// thread_agent_runs and published on the Thread (AgentRuns) and on the thread's log
-// (ItemsSnapshot.Agents, AgentsChanged; agents_runner.go).
+// A thread's subagent runs as they happen. The runs are the AgentRun records the
+// transcripts already give (usage_runs.go: identity, Open, Usage); the stream's task
+// frames (claudestream.Task) add their lifecycle: status, current activity, Claude's
+// counters, the report or the error. Both are applied on the runner goroutine to the
+// same runUsage, so there is one record per run, persisted in thread_agent_runs and
+// published on the Thread (AgentRuns) and on the thread's log (ItemsSnapshot.Agents,
+// AgentsChanged; agents_runner.go).
 //
 // The frames are the source: a run's task_started makes it running, task_updated and
 // task_notification end it (completed is done, anything else failed), and a SendMessage

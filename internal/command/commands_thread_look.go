@@ -11,15 +11,15 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// thread.look (docs/notes/waiting-thread-look.md): a thread asks the user to look at it.
-// A thread waiting on its subscriptions sorts under Working, where the user rarely looks;
-// this is its one quiet way to be seen without a status change. It posts a bell
-// notification naming the thread (level warning, time-sensitive, so the row's mark and the
-// bell take the attention tone) under SourceCommand with the fixed key
-// notification.LookKey(thread): one per thread, a second post replaces the first in place.
-// The app decides whether it is needed: with the thread's own tab open in the space the
-// user's window shows, nothing is posted. The daemon withdraws it when the user sees the
-// thread or the thread's turn ends needing them (internal/daemon/thread_look.go).
+// thread.look: a thread asks the user to look at it. A thread waiting on its subscriptions
+// sorts under Working, where the user rarely looks; this is its one quiet way to be seen
+// without a status change. It posts a bell notification naming the thread (level warning,
+// time-sensitive, so the row's mark and the bell take the attention tone) under
+// SourceCommand with the fixed key notification.LookKey(thread): one per thread, a second
+// post replaces the first in place. The app decides whether it is needed: with the
+// thread's own tab open in the space the user's window shows, nothing is posted. The
+// daemon withdraws it when the user sees the thread or the thread's turn ends needing them
+// (internal/daemon/thread_look.go).
 
 // ThreadLookDeps are what thread.look uses. A nil Notes registers it failing with
 // Unimplemented; a nil Layout never knows what is on screen, so it always posts.

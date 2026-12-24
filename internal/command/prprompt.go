@@ -15,7 +15,7 @@ import (
 )
 
 // Prompts for the threads pr.ask, pr.explain and pr.fix.findings start. Pure functions
-// of the pull request detail; see docs/notes/pr-thread-commands.md for the templates.
+// of the pull request detail.
 
 const (
 	// maxPRText caps every pull-request-sourced string in a prompt (runes).

@@ -1,6 +1,6 @@
-// Package capability is the daemon's scoped credentials (docs/notes/search-5-agent-daemon.md):
-// a bearer token that is not the daemon's token and lets its holder do only what its
-// Scope allows, until it is revoked or expires.
+// Package capability is the daemon's scoped credentials: a bearer token that is not the
+// daemon's token and lets its holder do only what its Scope allows, until it is revoked or
+// expires.
 //
 // Agent search's hidden run carries one instead of the daemon token, so the CLI inside it
 // can search and read threads and report hits for its own search and nothing else, even
@@ -15,7 +15,7 @@
 //
 // It also says who a request is from (Caller), which is read from its token and from nothing
 // the request says of itself: the daemon's own token is the app's window, and every thread's
-// processes carry a token of that thread (docs/notes/internal-commands.md).
+// processes carry a token of that thread.
 package capability
 
 import (

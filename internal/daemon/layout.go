@@ -18,21 +18,21 @@ import (
 )
 
 // The glue between the thread and terminal stores and the layout store
-// (docs/ARCHITECTURE.md, docs/notes/shell-6-lifecycle.md). The layout store
-// never looks at threads or terminals; this file turns their events into layout ops, and the
-// layout's commits into what they mean for terminals:
+// (docs/ARCHITECTURE.md). The layout store never looks at threads or terminals; this file
+// turns their events into layout ops, and the layout's commits into what they mean for
+// terminals:
 //
 //   - A new thread joins its creator's space, else the current space. (A user's thread sent
 //     from a composer tab takes the composer's place: thread.new --compose applies that.)
 //     An unarchived thread joins the current space.
-//   - Preview tabs (docs/notes/preview-tabs-1-daemon.md): a thread unarchived, woken (the
-//     user's message wakes it too), renamed or pinned keeps its preview tab (keep_tab).
-//   - A thread snoozed (in either form; docs/notes/snooze-without-teardown.md): snooze_thread
-//     closes its tab and linked tabs as closing its tab does, their terminals running on,
-//     and marks it snoozed, so a tab opened while it is snoozed opens without its set. When
-//     it wakes (set_snoozed) its tab goes back where the snooze closed it, with its set (the
-//     commit's Fresh and FreshQuick start shells as any restore's do: a layout saved before
-//     this may still hold terminals a snooze ended).
+//   - Preview tabs: a thread unarchived, woken (the user's message wakes it too), renamed
+//     or pinned keeps its preview tab (keep_tab).
+//   - A thread snoozed (in either form): snooze_thread closes its tab and linked tabs as
+//     closing its tab does, their terminals running on, and marks it snoozed, so a tab opened
+//     while it is snoozed opens without its set. When it wakes (set_snoozed) its tab goes
+//     back where the snooze closed it, with its set (the commit's Fresh and FreshQuick start
+//     shells as any restore's do: a layout saved before this may still hold terminals a
+//     snooze ended).
 //   - A thread being archived or removed (thread.Options.ShellsGoing, called before its
 //     shells go): archive_thread.
 //   - A removed thread: archive_thread, which drops whatever the layout still has of it.
@@ -55,7 +55,7 @@ import (
 // in the folder it was last in instead (layout_restore.go), and waits for it unswept. The sweep, like a terminal's removal, judges only what
 // the layout held after the last commit the glue acted on: a tab a later commit restored
 // still names its old, ended terminal until the glue starts its fresh shell, and is judged
-// after that (docs/notes/shell-25g-race-chord.md).
+// after that.
 //
 // The bus drops an event for a subscriber whose buffer is full and counts the drop. When the
 // layout or thread subscription has dropped one, the glue catches up from the stores'
@@ -281,7 +281,7 @@ func (g *layoutGlue) threadEvent(ev thread.Event) {
 		}
 		if ts := g.state().Threads[t.ID]; seen && !was.snoozed && now.snoozed && (ts == nil || !ts.Snoozed) {
 			// Snoozed just now: its tabs close as a close of its tab closes them, their
-			// terminals running on (docs/notes/snooze-without-teardown.md).
+			// terminals running on.
 			g.apply(&core.SnoozeThread{Thread: t.ID})
 		}
 		if ts := g.state().Threads[t.ID]; now.snoozed != (ts != nil && ts.Snoozed) {

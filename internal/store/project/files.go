@@ -18,7 +18,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/bus"
 )
 
-// Per-file change events (docs/notes/gh-events-2-worktree-files.md).
+// Per-file change events.
 //
 // onEvents hands every tree hit of a live worktree (SetLiveWorktrees) to the files
 // collector, keyed by the worktree's jobFiles key, and triggers that key on treeDeb: the

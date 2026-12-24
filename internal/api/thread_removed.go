@@ -10,9 +10,9 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 )
 
-// Removed threads (docs/notes/removed-thread-signal.md): the store keeps a tombstone of
-// a removed thread for a day. A look-up of its id is NOT_FOUND carrying a RemovedThread
-// detail, Wait answers with it, and List adds the matching ones on include_removed.
+// Removed threads: the store keeps a tombstone of a removed thread for a day. A look-up
+// of its id is NOT_FOUND carrying a RemovedThread detail, Wait answers with it, and
+// List adds the matching ones on include_removed.
 
 // removedToProto maps a tombstone.
 func removedToProto(r thread.RemovedThread) *v1.RemovedThread {

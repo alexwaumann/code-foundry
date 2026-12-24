@@ -2,8 +2,7 @@ package layout
 
 import "fmt"
 
-// "Closes with thread", one switch per linked tab (docs/notes/shell-model.md, "Linked
-// surfaces"; docs/notes/tab-closes-with-thread.md). On (the default): the tab closes and comes
+// "Closes with thread", one switch per linked tab. On (the default): the tab closes and comes
 // back with its owners (owners.go). Off (Tab.Stays): it stays where it is when they close; it
 // is still linked. open_surface sets the starting value (OpenSurface.User).
 

@@ -13,8 +13,7 @@ import (
 // read from its managed dir by the workspace store, which does not watch the disk: it
 // reads them again at every EnsureDirs. A thread writes them with its file tools, so
 // when a thread that references a workspace ends a turn the daemon asks the store to
-// look again (docs/notes/workspaces-v2-4-projects-page.md). The store publishes an
-// update only when something changed.
+// look again. The store publishes an update only when something changed.
 
 // workspaceDirs is the part of the workspace store this needs. *workspace.Manager
 // implements it.

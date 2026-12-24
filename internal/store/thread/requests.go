@@ -12,11 +12,11 @@ import (
 	"unicode/utf8"
 )
 
-// Idempotent thread creation (thread.new --key; docs/notes/agents-5-cli.md). An
-// agent that retries `thread new` after its CLI call timed out must not start a second
-// thread: Create with a request id its creator (CreateOptions.CreatedBy, "" for the
-// user) used within RequestIDTTL returns the thread made the first time. Keys persist in
-// thread_requests (migration 0025) and go with their thread.
+// Idempotent thread creation (thread.new --key). An agent that retries `thread new`
+// after its CLI call timed out must not start a second thread: Create with a request id
+// its creator (CreateOptions.CreatedBy, "" for the user) used within RequestIDTTL
+// returns the thread made the first time. Keys persist in thread_requests (migration
+// 0025) and go with their thread.
 
 // MaxRequestIDLen bounds a request id, in characters.
 const MaxRequestIDLen = 128

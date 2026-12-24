@@ -17,11 +17,11 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/shot"
 )
 
-// page.check (docs/notes/page-self-check.md): the author of a page learns what happened
-// when it really ran. The daemon has no browser, so the app's host renders the page once in
-// its hidden shot window, as a card of the thread it acts for would, and the GUI's frame
-// reports what it saw (PageService.CheckPage). The CLI writes --shot's PNG itself
-// (cmd/code-foundry, cliOutputs), as plugin surface --shot does.
+// page.check: the author of a page learns what happened when it really ran. The daemon has
+// no browser, so the app's host renders the page once in its hidden shot window, as a card
+// of the thread it acts for would, and the GUI's frame reports what it saw
+// (PageService.CheckPage). The CLI writes --shot's PNG itself (cmd/code-foundry,
+// cliOutputs), as plugin surface --shot does.
 
 // PageChecker is PageService.CheckPage, in the generated Connect signature.
 type PageChecker interface {

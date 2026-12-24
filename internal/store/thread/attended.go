@@ -2,8 +2,8 @@ package thread
 
 import "strings"
 
-// Attended: whether an open thread view counts as the user seeing the thread
-// (docs/notes/alerts-foreground.md).
+// Attended: whether an open thread view counts as the user seeing the
+// thread.
 //
 // A viewer (WatchItems) acknowledges what Claude produced (runner.acknowledge) and
 // tells the seen hooks (seen.go), but only while the daemon's presence is attended: a GUI
@@ -14,10 +14,10 @@ import "strings"
 // viewer is acknowledged and the seen hook hears of it, as if the view had just
 // opened. Answering a request is an explicit act and always acknowledges.
 //
-// A thread with no runner follows the same rule on its saved status (seenStoppedLocked,
-// docs/notes/done-on-stopped-threads.md): a viewer opening while attended, presence
-// rising with one open, and a runner detaching with one open while attended each clear
-// what the runner's acknowledge would have.
+// A thread with no runner follows the same rule on its saved status
+// (seenStoppedLocked): a viewer opening while attended, presence rising with one open,
+// and a runner detaching with one open while attended each clear what the runner's
+// acknowledge would have.
 
 // attended reports whether the user is looking at the app now; true without
 // Options.Attended. Safe with m.mu held: the daemon's Options.Attended reads

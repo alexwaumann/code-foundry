@@ -5,7 +5,7 @@
 // the next rev. It never looks at threads or terminals: the daemon's glue turns their
 // events into operations.
 //
-// See docs/ARCHITECTURE.md and docs/notes/shell-3-layout-store.md.
+// See docs/ARCHITECTURE.md.
 package layout
 
 import (
@@ -101,7 +101,7 @@ type Event struct {
 	Delta    Delta
 	// Op is the name of the op that made the commit, and Result what it reported: the
 	// daemon's glue ends the terminals of the tabs it closed and starts the fresh shells it
-	// restored (docs/notes/shell-6-lifecycle.md). Neither reaches a client.
+	// restored. Neither reaches a client.
 	Op     string
 	Result core.Result
 	// State is the whole state after the commit (Go only): a subscriber that missed events
@@ -164,7 +164,7 @@ func Diff(prev, next *core.State) Delta {
 
 // FocusOnly reports whether prev and next differ only in focus: the current space, each
 // space's focused pane and MRU, and each pane's active tab. The store writes such a change
-// through at most once a second (docs/notes/shell-3-layout-store.md).
+// through at most once a second.
 func FocusOnly(prev, next *core.State) bool {
 	return reflect.DeepEqual(withoutFocus(prev), withoutFocus(next))
 }

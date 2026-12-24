@@ -12,9 +12,8 @@ import (
 )
 
 // ViewUsage is the ShowView name of the Usage page: token usage and its cost over every
-// thread the daemon tracks (docs/notes/session-usage.md). A window shows it (a window
-// that shows it already keeps it); only the window's own key and sidebar button toggle
-// it, like the settings page.
+// thread the daemon tracks. A window shows it (a window that shows it already keeps
+// it); only the window's own key and sidebar button toggle it, like the settings page.
 const ViewUsage = "usage"
 
 // ViewBack is the ShowView name that goes back to what had the focus before (a tab, a pane,
@@ -28,8 +27,8 @@ const ViewBack = "back"
 const ViewForward = "forward"
 
 // ViewThreadPrevious is the ShowView name that selects the thread above the current one in
-// the window's sidebar order, wrapping at the top (docs/notes/thread-neighbours.md). An
-// action on per-window GUI state like ViewBack; from a page it selects the last row.
+// the window's sidebar order, wrapping at the top. An action on per-window GUI state like
+// ViewBack; from a page it selects the last row.
 const ViewThreadPrevious = "thread.previous"
 
 // ViewThreadNext is the ShowView name that selects the thread below the current one in the
@@ -78,9 +77,8 @@ type ViewDeps struct {
 	// view.projects open their tabs in it, and view.thread-diff moves between a thread and
 	// its diff (commands_view_open.go). Nil: those verbs refuse (there is nowhere to open a tab).
 	Layout layoutstore.Store
-	// PageShown records a thread as the owner of a page view.open.page showed
-	// (docs/notes/page-ownership-daemon.md); view.inline's ShowHtml records its own. Nil:
-	// not recorded.
+	// PageShown records a thread as the owner of a page view.open.page showed;
+	// view.inline's ShowHtml records its own. Nil: not recorded.
 	PageShown func(ctx context.Context, threadID, path string)
 	// TakesSelfContained says whether the page at an absolute path may be a self-contained one: one
 	// from before new ones were refused. An error is a path that is no page. Nil: every page may.
@@ -197,8 +195,8 @@ func RegisterView(r *Registry, d ViewDeps) error {
 			Title:       "Show Pull Requests",
 			Description: "Show the Pull Requests page, its tab in the current space: pull requests that need your review, your open ones with what each needs, and recent merges, in every repository.",
 			Category:    "View",
-			// No default chord since the shell (docs/notes/shell-model.md, "Keys": the sidebar's row,
-			// the palette and a pane's "+" open it); bindable in settings.
+			// No default chord (the sidebar's row, the palette and a pane's "+" open it); bindable in
+			// settings.
 			Args: []ArgSpec{pageFocusArg, openPaneArg},
 			Run:  pageTab(tabPRs),
 		},
@@ -238,7 +236,7 @@ func RegisterView(r *Registry, d ViewDeps) error {
 			Title:       "Previous Thread",
 			Description: "Select the thread above the current one in the sidebar.",
 			Category:    "View",
-			// cmd+shift+[ is tab.previous since the shell (docs/notes/shell-model.md, "Keys").
+			// cmd+shift+[ is tab.previous since the shell.
 			Run: show(ViewThreadPrevious),
 		},
 		{

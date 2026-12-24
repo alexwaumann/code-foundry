@@ -14,12 +14,12 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 )
 
-// Thread metadata for agents that create and supervise other threads
-// (docs/notes/agents-2-metadata.md): thread.get prints one thread, thread.label edits
-// its labels, thread.report records how its task went and thread.budget sets its
-// spending limit. thread.new's created-by, brief, labels and budget args set them at
-// creation (commands_thread_lifecycle.go). Every id defaults to the context thread, so
-// an agent acts on its own thread unless it names another.
+// Thread metadata for agents that create and supervise other threads: thread.get
+// prints one thread, thread.label edits its labels, thread.report records how its task
+// went and thread.budget sets its spending limit. thread.new's created-by, brief,
+// labels and budget args set them at creation (commands_thread_lifecycle.go). Every id
+// defaults to the context thread, so an agent acts on its own thread unless it names
+// another.
 
 // MetadataBackend is the slice of ThreadService the metadata commands need.
 type MetadataBackend interface {
@@ -78,8 +78,8 @@ func labelList(s *v1.Thread) string {
 }
 
 // staleNote follows a report made before its thread's last message (Thread.report_stale,
-// the wake's rule), whose status thread.get and thread.reports mark with "*" (E6 §4.2,
-// W4 finding 5: a superseded done looked current).
+// the wake's rule), whose status thread.get and thread.reports mark with "*": a
+// superseded done looked current.
 const staleNote = "(report predates its last message)"
 
 // threadDetail is thread.get's text: one "key: value" line per fact the thread has.
@@ -247,10 +247,10 @@ func threadLabelCmd(b ThreadBackend, idArg ArgSpec) Command {
 }
 
 // AskAnswerRule is how a thread ask's answer reaches the thread that asked, in the help and
-// in the command's reply (docs/notes/ask-answer-wording.md). The older text said only "at your
-// next tool call", and a thread with nothing left to do made tool calls to get it: sleeps
-// and timers in the background, which also showed it waiting on shells to its lead. The
-// same rule is in the thread store's CreatedThreadPrompt, in its own words.
+// in the command's reply. The older text said only "at your next tool call", and a thread with
+// nothing left to do made tool calls to get it: sleeps and timers in the background, which
+// also showed it waiting on shells to its lead. The same rule is in the thread store's
+// CreatedThreadPrompt, in its own words.
 const AskAnswerRule = "The answer arrives as a message: at your next tool call, or as a new turn once yours has ended. " +
 	"Never wait for it with sleep, a timer or polling: with nothing left to do, end your turn"
 

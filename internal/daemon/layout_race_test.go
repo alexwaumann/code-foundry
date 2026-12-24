@@ -17,9 +17,9 @@ import (
 
 // A terminal tab (or quick terminal) restored as a fresh shell names its old, ended terminal
 // from the commit that puts it back until the glue acts on that commit and starts the shell.
-// A sweep, or the old shell's removal, in that window must not close it
-// (docs/notes/shell-25g-race-chord.md). The glue runs here without its loop: each test calls
-// its steps in the order of the race, so nothing waits on timing.
+// A sweep, or the old shell's removal, in that window must not close it. The glue runs here
+// without its loop: each test calls its steps in the order of the race, so nothing waits on
+// timing.
 
 // steppedGlue is a glue whose steps the test calls: newGlueEnv's helpers over a glue with no
 // loop and no start sweep.

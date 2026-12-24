@@ -12,8 +12,8 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/project"
 )
 
-// A thread's project set after Create (docs/notes/thread-project-set.md): AddProject
-// and RemoveProject add a member or drop one that is not the cwd.
+// A thread's project set after Create: AddProject and RemoveProject add a member or
+// drop one that is not the cwd.
 //
 // An added member gets a checkout by the creation rule: in worktree mode a git
 // project's worktree for the thread's branch (memberWorktree, else made, with Create's

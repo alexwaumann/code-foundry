@@ -23,7 +23,7 @@ const (
 
 // invokeAsWindow runs a command as the app's window does, and returns its result's JSON. The view
 // makes it the window's: a call that names none is an unnamed caller's, and the commands that are the
-// window's alone want its token too (docs/notes/internal-commands.md).
+// window's alone want its token too.
 func invokeAsWindow(ctx context.Context, c codefoundryv1connect.CommandServiceClient, name string, args map[string]string) (string, error) {
 	res, err := c.Invoke(ctx, connect.NewRequest(&v1.InvokeCommandRequest{
 		Name: name, Args: args, Context: &v1.UiContext{ActiveView: "dictation"},

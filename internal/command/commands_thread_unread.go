@@ -10,9 +10,8 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// thread.unread (docs/notes/thread-mark-unread.md): "Mark as Unread". An idle thread
-// goes back to the Done a turn that ended unseen leaves (needs attention "finished"),
-// so the user comes back to it.
+// thread.unread: "Mark as Unread". An idle thread goes back to the Done a turn that
+// ended unseen leaves (needs attention "finished"), so the user comes back to it.
 //
 // Available wherever a thread is, like thread.pin and thread.interrupt: the window's
 // command list is fetched when the context changes, not when the thread's status does,
@@ -22,8 +21,7 @@ import (
 // (gui/frontend/src/lib/markUnread.ts).
 //
 // With ids it marks several (commands_thread_bulk.go), past one the daemon refuses: the
-// sidebar's bulk menu, which offers it only when every selected thread can be marked
-// (docs/notes/put-away-chords.md).
+// sidebar's bulk menu, which offers it only when every selected thread can be marked.
 
 // UnreadBackend is the slice of ThreadService thread.unread needs.
 type UnreadBackend interface {

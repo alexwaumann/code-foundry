@@ -15,9 +15,8 @@ import (
 //   - viewActions in gui/frontend/src/keys/bindings.ts: GUI-local actions that win over
 //     any command, even in a focused terminal (a command bound there never fires). The
 //     nine ctrl+cmd+<digit> chords switch to that space (space.switch --index: a chord
-//     cannot carry an argument, docs/notes/shell-model.md "Keys"). cmd+shift+a was the
-//     Needs you jump's until that became a command, thread.needs.next on cmd+shift+n, and
-//     the chord thread.archive's (docs/notes/put-away-chords.md);
+//     cannot carry an argument). cmd+shift+a was the Needs you jump's until that became a
+//     command, thread.needs.next on cmd+shift+n, and the chord thread.archive's;
 //   - editingChords in gui/frontend/src/keys/chord.ts: clipboard/undo, always left to
 //     the focused terminal or text field;
 //   - the Wails app menu (gui/app.go appMenu): quit, hide, hide others, minimize, full
@@ -25,9 +24,6 @@ import (
 //   - cmd+shift+c: the Pull request surface copies its link (COPY_LINK_CHORD in
 //     gui/frontend/src/components/pr/keys.ts). The surface handles it before the registry
 //     while it has focus, so a command bound to it would never fire there.
-//
-// See docs/notes/phase1e-gui.md, docs/notes/phase2-integration.md and
-// docs/notes/shell-20-cutover.md.
 var ReservedChords = []string{
 	// viewActions
 	"cmd+k", "cmd+b",

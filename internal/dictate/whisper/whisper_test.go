@@ -8,8 +8,8 @@ import (
 )
 
 // The embedded Silero model loads from memory and scores a stream window by window. (The
-// whisper model is too big for a test; docs/notes/dictation-1-engine.md has the manual
-// check.)
+// whisper model is too big for a test: try it with code-foundry-dictate --transcribe
+// x.wav --model <file>.)
 func TestEmbeddedVAD(t *testing.T) {
 	e := Start(slog.New(slog.NewTextHandler(io.Discard, nil)))
 	defer e.Close()

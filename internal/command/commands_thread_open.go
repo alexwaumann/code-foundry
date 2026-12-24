@@ -15,7 +15,7 @@ import (
 
 // A thread's own tab: opening it (a sidebar click, the CLI), closing it from its space (its
 // linked tabs are remembered and come back when it opens again) and moving it to another
-// space with its linked tabs (docs/notes/shell-model.md, "Linked surfaces").
+// space with its linked tabs.
 
 // layoutThreadArg is the thread a verb acts on; context-bound, so the app's active thread is
 // its default there. From inside a thread it must be given (thread verbs default to the
@@ -68,8 +68,7 @@ func (l layout) threadIn(ctx context.Context, uctx Context, a Args, arg string) 
 
 // isChild reports whether another thread created th and that creator still exists (an archived
 // one does): the sidebar rule's hidden child, which its lead manages, so the user's open of it
-// may be a preview (docs/notes/shell-model.md, "Preview tabs"). A creator that is gone makes it
-// a thread of the sidebar again.
+// may be a preview. A creator that is gone makes it a thread of the sidebar again.
 func (l layout) isChild(ctx context.Context, th *v1.Thread) (bool, error) {
 	by := th.GetCreatedBy()
 	if by == "" || l.thread == nil {
@@ -285,10 +284,9 @@ type SpaceMoveResult struct {
 }
 
 // moveThreadsToSpace is thread.space.move given ids (the sidebar's bulk Move to space ▸ and
-// a selection dropped on a space tab, docs/notes/sidebar-bulk-select.md): one
-// MoveThreadToSpace per thread, in order, past one that fails (eachThread); a thread that
-// already lives there fails as it does alone. The ids are resolved by Invoke (an IDList arg),
-// so a typo moves none.
+// a selection dropped on a space tab): one MoveThreadToSpace per thread, in order, past one
+// that fails (eachThread); a thread that already lives there fails as it does alone. The ids
+// are resolved by Invoke (an IDList arg), so a typo moves none.
 func (l layout) moveThreadsToSpace(ctx context.Context, uctx Context, ids []string, space string) (Result, error) {
 	if len(ids) == 0 {
 		return Result{}, InvalidArg("ids", "name at least one thread")

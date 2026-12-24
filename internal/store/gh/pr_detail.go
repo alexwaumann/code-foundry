@@ -17,14 +17,13 @@ import (
 // The fields that a pull request has in every list too (FullPullRequest.PullRequest) are
 // its record's (pr_record.go), whatever the age of the rest. The rest is cached:
 //
-// Cache rules (docs/notes/gh-pr-detail.md, docs/notes/gh-detail-cache-confirm.md,
-// docs/notes/pr-detail-stale-first.md): an entry is current until a poll saw the pull
-// request's fingerprint move (updatedAt, state, head, check rollup) or it is too old.
-// The poll marks a moved entry stale and publishes PullRequestDetailUpdated, so an open
-// panel re-reads. Too old is past the poll interval (closedDetailTTL for merged and
-// closed pull requests), unless a recent poll confirmed the entry: it saw the
-// fingerprint unchanged (fullEntry.serves). Only pull requests the poll covers
-// (dashboards, watched branches) are ever confirmed.
+// Cache rules: an entry is current until a poll saw the pull request's fingerprint move
+// (updatedAt, state, head, check rollup) or it is too old. The poll marks a moved entry
+// stale and publishes PullRequestDetailUpdated, so an open panel re-reads. Too old is
+// past the poll interval (closedDetailTTL for merged and closed pull requests), unless
+// a recent poll confirmed the entry: it saw the fingerprint unchanged
+// (fullEntry.serves). Only pull requests the poll covers (dashboards, watched branches)
+// are ever confirmed.
 //
 // A read never waits for GitHub while any copy exists (FullPullRequest): a copy that is
 // not current comes back at once marked Refreshing, one fetch is queued behind the jobs

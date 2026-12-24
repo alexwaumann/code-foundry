@@ -9,7 +9,7 @@ import (
 
 // Fixtures in testdata/ are real GitHub GraphQL response bodies captured with the
 // queries in queries/ and poll_query.go (viewer identity sanitized to octocat), except
-// files named *_synthetic.json. See docs/notes/gh-viewer-polling.md.
+// files named *_synthetic.json.
 
 func fixture(t *testing.T, name string) []byte {
 	t.Helper()

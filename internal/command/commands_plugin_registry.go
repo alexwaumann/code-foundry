@@ -77,9 +77,9 @@ func pluginUpdates(ups []*v1.PluginUpdate) []PluginUpdateOutcome {
 	return out
 }
 
-// plugin.browse, plugin.install, plugin.update and plugin.uninstall
-// (docs/notes/plugins-7-registry.md): the plugin registries (the plugins.registries
-// setting) and installing from them, from a GitHub release, or from a folder.
+// plugin.browse, plugin.install, plugin.update and plugin.uninstall: the plugin
+// registries (the plugins.registries setting) and installing from them, from a
+// GitHub release, or from a folder.
 
 // PluginRegistryBackend is the slice of PluginService the registry verbs need.
 type PluginRegistryBackend interface {

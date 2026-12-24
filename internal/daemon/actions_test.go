@@ -108,10 +108,9 @@ func TestActionCleanup(t *testing.T) {
 	}
 }
 
-// A snooze only hides a thread (docs/notes/snooze-without-teardown.md): neither the snooze,
-// nor the updates of the thread working on snoozed, nor a save for later kill its runs. The
-// last event, another thread's removal, orders the check: the events go through one
-// goroutine in order.
+// A snooze only hides a thread: neither the snooze, nor the updates of the thread working
+// on snoozed, nor a save for later kill its runs. The last event, another thread's removal,
+// orders the check: the events go through one goroutine in order.
 func TestActionCleanupNeverKillsAtASnooze(t *testing.T) {
 	runs := []action.Run{{ID: "r1", ThreadID: "s1"}, {ID: "r3", ThreadID: "s2"}}
 	b := bus.New()

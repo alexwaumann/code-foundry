@@ -8,8 +8,8 @@ import (
 	"time"
 )
 
-// Timer wake subscriptions (docs/notes/ember-1-primitives.md). A thread asks to be woken
-// at a time (SubscribeOptions.TargetAt, once) or every interval (TargetEvery, at least
+// Timer wake subscriptions. A thread asks to be woken at a time
+// (SubscribeOptions.TargetAt, once) or every interval (TargetEvery, at least
 // MinTimerEvery, repeating until unsubscribed): TargetTimer, CondFired. The target id is
 // the schedule itself, "at:<RFC 3339 UTC>" or "every:<duration>", so the same timer
 // twice is the same subscription (Subscribe's existed). A timer never fires at subscribe

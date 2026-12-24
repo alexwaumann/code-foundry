@@ -384,7 +384,7 @@ func (e *env) waitItems(id, what string, cond func([]Item) bool) []Item {
 
 // lookUntil looks for cond every 5 ms until it holds, for what nothing announces. It has no
 // limit of its own: the test's end (go test's -timeout) is the guard for a hang, and after
-// each minute it says on stderr what it still waits for (docs/notes/slow-suite.md).
+// each minute it says on stderr what it still waits for.
 func lookUntil(t *testing.T, what string, cond func() bool) {
 	t.Helper()
 	said := time.Now()

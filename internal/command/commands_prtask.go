@@ -14,12 +14,11 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 )
 
-// pr.task: the pull request panel's "have the thread handle it" actions
-// (docs/notes/pr-tasks.md). It reads the pull request, builds the prompt for the task
-// kind (prtaskprompt.go), and either sends it into an existing thread (--thread, as
-// thread.send: mid-turn when the thread works) or starts a thread for it in the
-// worktree on the pull request's head branch, cloning the repository first when no
-// project is a clone of it.
+// pr.task: the pull request panel's "have the thread handle it" actions. It reads the
+// pull request, builds the prompt for the task kind (prtaskprompt.go), and either
+// sends it into an existing thread (--thread, as thread.send: mid-turn when the
+// thread works) or starts a thread for it in the worktree on the pull request's head
+// branch, cloning the repository first when no project is a clone of it.
 
 // prTask is one pr.task kind.
 type prTask struct {
@@ -56,7 +55,7 @@ type PRTaskResult struct {
 	// to the pull request came through, ViaThreadID), or the new one.
 	ThreadID string `json:"threadId"`
 	// ViaThreadID is the --thread thread when the task was forwarded from it to the
-	// thread that owns its link to the pull request (ThreadID; docs/notes/pr-task-forward.md).
+	// thread that owns its link to the pull request (ThreadID).
 	ViaThreadID string `json:"viaThreadId,omitempty"`
 	// Sent: the task went into an existing thread as a message; false when a thread was
 	// started for it.
@@ -216,7 +215,7 @@ func prTaskBy(uctx Context) string {
 // removed when th was removed since it was read.
 func (d PullRequestThreadDeps) sendPRTaskTo(ctx context.Context, uctx Context, th *v1.Thread, prompt string) (int64, *v1.RemovedThread, error) {
 	// A task from a thread carries no reply wanted: the turn that handles it is the result,
-	// and a forward wakes the sender with it (docs/notes/thread-reply-mark.md).
+	// and a forward wakes the sender with it.
 	req := &v1.SendThreadMessageRequest{ThreadId: th.GetId(), Text: prompt, ByThreadId: prTaskBy(uctx)}
 	if by := req.GetByThreadId(); by != "" && by != th.GetId() {
 		req.Reply = v1.ReplyMark_REPLY_MARK_NONE

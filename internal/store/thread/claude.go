@@ -118,10 +118,9 @@ type spawnArgs struct {
 	allowedTools, disallowedTools []string
 }
 
-// streamArgs are the protocol flags of every thread's claude (docs/notes/rendered-threads-handoff.md
-// §2): no positional prompt, the first prompt is the first stdin message;
-// --permission-prompt-tool stdio routes permission prompts to us as can_use_tool
-// control requests (--permission-prompts host does not). The transcript is still
+// streamArgs are the protocol flags of every thread's claude: no positional prompt, the first prompt
+// is the first stdin message; --permission-prompt-tool stdio routes permission prompts to us as
+// can_use_tool control requests (--permission-prompts host does not). The transcript is still
 // written (no --no-session-persistence): naming, usage, PR links and /clear read it.
 var streamArgs = []string{
 	"-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",

@@ -15,13 +15,11 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/update"
 )
 
-// Dictation (docs/notes/dictation-2-daemon.md): the store keeps the model in
-// <home>/dictation/models, runs the engine (code-foundry-dictate, beside this executable)
-// while dictation.enabled is on (live: every settings change calls ConfigChanged) and
-// keeps the model loaded. A finished download turns dictation.enabled on. The model
-// downloads from GitHub through gh first, then Hugging Face
-// (docs/notes/dictation-6-model-mirror.md); the small clean-up model follows by itself, from
-// GitHub alone (docs/notes/dictation-cleanup-model.md).
+// Dictation: the store keeps the model in <home>/dictation/models, runs the engine
+// (code-foundry-dictate, beside this executable) while dictation.enabled is on (live: every
+// settings change calls ConfigChanged) and keeps the model loaded. A finished download turns
+// dictation.enabled on. The model downloads from GitHub through gh first, then Hugging Face;
+// the small clean-up model follows by itself, from GitHub alone.
 
 // EnvDictateBin overrides where the engine is found (development: a build in another
 // worktree, or a stand-in).

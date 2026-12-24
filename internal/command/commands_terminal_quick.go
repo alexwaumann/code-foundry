@@ -15,8 +15,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/termlabel"
 )
 
-// Terminals in the shell window's layout (docs/notes/shell-model.md, "Terminals" and the key
-// table; docs/notes/shell-6-lifecycle.md): the tab a new shell gets, the thread's quick
+// Terminals in the shell window's layout: the tab a new shell gets, the thread's quick
 // terminal (cmd+j) and the ring of its terminal tabs (cmd+shift+j). No default chords until
 // the shell is the window.
 

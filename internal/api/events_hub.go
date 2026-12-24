@@ -40,7 +40,7 @@ type hubEvent struct {
 // numbers each live event (Event.seq: 1, 2, 3, ... for the daemon's lifetime, so one
 // event has the same seq on every stream), keeps the last eventLogSize of them, and
 // queues them to the streams that want their source. Snapshots and heartbeats are
-// per stream and carry no seq. See docs/notes/agents-1-wait-events.md.
+// per stream and carry no seq.
 type eventHub struct {
 	ctx context.Context // the topics' subscriptions end with it
 	// epoch is stamped on every event (Event.epoch): the daemon instance.

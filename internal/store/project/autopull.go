@@ -5,12 +5,12 @@ import (
 	"sync"
 )
 
-// Auto pull (docs/notes/auto-pull.md). After each scheduled fetch of a live project,
-// once its statuses are refreshed, every checkout on the project's default branch that
-// can take a fast-forward (Status.CanFastForward) and is not busy is pulled with
-// AutoPull.Pull. The store decides which checkouts qualify; the daemon says whether
-// the setting is on, what is busy, and runs the pull (through gitops), so this package
-// knows neither threads, actions nor gitops.
+// Auto pull. After each scheduled fetch of a live project, once its statuses are
+// refreshed, every checkout on the project's default branch that can take a
+// fast-forward (Status.CanFastForward) and is not busy is pulled with AutoPull.Pull.
+// The store decides which checkouts qualify; the daemon says whether the setting is
+// on, what is busy, and runs the pull (through gitops), so this package knows neither
+// threads, actions nor gitops.
 
 // AutoPull is what SetAutoPull hands the store. A nil Enabled, Busy or Pull turns
 // auto pull off.

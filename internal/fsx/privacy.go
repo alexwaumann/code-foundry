@@ -12,7 +12,7 @@ import (
 
 // ErrNotPermitted matches ReadFile's and Writer.Write's error for a file macOS's privacy
 // protection (TCC) would not let the daemon open: EPERM from open(2), which plain file
-// modes never give (they give EACCES). See docs/notes/tcc-read-errors.md.
+// modes never give (they give EACCES).
 var ErrNotPermitted = errors.New("not permitted")
 
 // notPermittedError says which app macOS checked and where to allow it.

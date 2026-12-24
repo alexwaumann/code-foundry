@@ -42,9 +42,8 @@ func soundVolume(ctx context.Context, b SettingsBackend, a Args) (int, error) {
 
 // RegisterNotifications registers notifications.test, which makes every connected GUI
 // play the attention alert sound once (UiIntent.PlayAlertSound): a preview, regardless of
-// focus, the alert cooldown and the notifications.sound toggle
-// (docs/notes/dock-alerts.md). The settings page's Play button runs it with the slider's
-// value.
+// focus, the alert cooldown and the notifications.sound toggle. The settings page's Play
+// button runs it with the slider's value.
 func RegisterNotifications(r *Registry, b SettingsBackend, e Emitter) error {
 	return r.Register(Command{
 		Name:        "notifications.test",

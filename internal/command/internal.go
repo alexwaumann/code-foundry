@@ -12,10 +12,10 @@ import (
 )
 
 // Internal is what a command or an argument is for when it is the app's own part of
-// something, and no use to a person, a script or an agent (docs/notes/internal-commands.md).
-// What is marked is not listed to anybody else, so help, the guide, the skills, completion,
-// daemon.capabilities and cmd/contractlint have none of it, and Invoke refuses it. Who a
-// caller is comes from its credential, never from what it says (Context.Window).
+// something, and no use to a person, a script or an agent. What is marked is not listed to
+// anybody else, so help, the guide, the skills, completion, daemon.capabilities and
+// cmd/contractlint have none of it, and Invoke refuses it. Who a caller is comes from its
+// credential, never from what it says (Context.Window).
 type Internal int
 
 const (

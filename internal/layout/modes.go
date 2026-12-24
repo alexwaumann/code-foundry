@@ -5,9 +5,8 @@ import (
 	"slices"
 )
 
-// Threads open as (docs/notes/shell-model.md, "Threads open as"; decisions in
-// docs/notes/threads-open-as-1-rules.md). The setting layout.threads_open_as says how a
-// thread's own tab opens:
+// Threads open as. The setting layout.threads_open_as says how a thread's own tab
+// opens:
 //
 //   - Tabs: as a tab beside the others, by the placement rules (place.go threadHost).
 //   - Panes: a pane that shows a thread (a thread pane) holds exactly that thread's tab, or a

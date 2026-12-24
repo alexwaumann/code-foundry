@@ -4,8 +4,7 @@ import "context"
 
 // ViewFileFind is the ShowView name of file.find: the file finder (Go to File…) over the
 // thread on screen. An action on per-window GUI state like ViewThreadInfo: a window that
-// shows a thread with a project opens the finder over it, any other ignores it
-// (docs/notes/file-finder-2-gui.md).
+// shows a thread with a project opens the finder over it, any other ignores it.
 const ViewFileFind = "file.find"
 
 // canFindFiles is file.find's availability: a thread view whose thread has a project or

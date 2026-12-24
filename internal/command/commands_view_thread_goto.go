@@ -5,9 +5,9 @@ import (
 	"reflect"
 )
 
-// ViewThreadGoto is the ShowView name of thread.goto: the palette's Go to Thread page
-// (docs/notes/palette-go-to-thread.md), an action on per-window GUI state like ViewSearch.
-// Every window opens it over whatever it shows.
+// ViewThreadGoto is the ShowView name of thread.goto: the palette's Go to Thread page, an
+// action on per-window GUI state like ViewSearch. Every window opens it over whatever it
+// shows.
 const ViewThreadGoto = "thread.goto"
 
 // threadGotoCommand is thread.goto. The GUI presents it in the window (keys/bindings.ts):

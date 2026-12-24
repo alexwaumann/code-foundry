@@ -16,9 +16,9 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/page"
 )
 
-// Page checks (page.check; docs/notes/page-self-check.md): the daemon has no browser, so
-// the app's host renders the page in its hidden shot window, as a card of the thread it acts
-// for would, and answers what the render saw. The broker is the plugin shots' one.
+// Page checks (page.check): the daemon has no browser, so the app's host renders the page in
+// its hidden shot window, as a card of the thread it acts for would, and answers what the
+// render saw. The broker is the plugin shots' one.
 
 const (
 	// PageCheckWidth is a check's card width when none is asked for: a thread pane's

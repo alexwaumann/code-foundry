@@ -18,7 +18,7 @@ import (
 // the code does now. Read the diff before committing it.
 var update = flag.Bool("update", false, "rewrite the expected parts of testdata cases")
 
-// opCase is one testdata/ops/*.json file (docs/notes/shell-1-layout-model.md).
+// opCase is one testdata/ops/*.json file.
 type opCase struct {
 	Doc   string          `json:"doc"`
 	State json.RawMessage `json:"state"`

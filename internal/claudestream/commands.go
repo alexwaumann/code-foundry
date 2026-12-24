@@ -1,11 +1,11 @@
 package claudestream
 
-// Slash commands (docs/notes/slash-commands-1-daemon.md). The initialize reply lists
-// every command Claude would run for "/name": skills (user, project, plugin, bundled),
-// user and project commands, and Claude's own built-ins. When the list changes during a
-// session (a skill file written to a watched .claude/skills, skills discovered as the
-// agent works in a subdirectory, reload_skills) Claude pushes the whole new list as
-// system/commands_changed; a host replaces its copy with it.
+// Slash commands. The initialize reply lists every command Claude would run for
+// "/name": skills (user, project, plugin, bundled), user and project commands, and
+// Claude's own built-ins. When the list changes during a session (a skill file written
+// to a watched .claude/skills, skills discovered as the agent works in a subdirectory,
+// reload_skills) Claude pushes the whole new list as system/commands_changed; a host
+// replaces its copy with it.
 
 // SlashCommand is one entry of initialize's commands (sdk.d.ts SlashCommand).
 type SlashCommand struct {

@@ -3,7 +3,7 @@
 // (a dev server a Bash call put in the background). Claude Code starts each Bash call
 // in a process group of its own, so a background process outlives Claude, re-parented
 // to launchd, outside Claude's group; its working directory is what still ties it to
-// the thread (docs/notes/ember-fixes-2-small.md).
+// the thread.
 //
 // macOS only: the process table comes from sysctl kern.proc.uid, each executable from
 // kern.procargs2 (macOS hides other processes' environments, but not that), and the

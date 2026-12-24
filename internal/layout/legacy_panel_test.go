@@ -10,7 +10,7 @@ import (
 // panelCase is one case of testdata/legacy/panel.json: a stored side panel value (stored, as
 // JSON, or raw, a string that is not JSON) and the entries the TypeScript store held after
 // rehydrating it (captured from gui/frontend/src/stores/panel.ts with the inputs of its
-// panel.test.ts and panel.migrate.test.ts; docs/notes/shell-18-legacy-import.md).
+// panel.test.ts and panel.migrate.test.ts).
 type panelCase struct {
 	Doc    string          `json:"doc"`
 	Stored json.RawMessage `json:"stored,omitempty"`

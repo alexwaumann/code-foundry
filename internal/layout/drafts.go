@@ -8,13 +8,12 @@ import (
 	"unicode/utf8"
 )
 
-// Composer drafts (docs/notes/shell-model.md, "The composer"; decisions in
-// docs/notes/shell-2b-drafts.md). A compose tab is either the space's EMPTY composer (no
-// "draft" param, keyed "compose": at most one per space) or a DRAFT (param "draft" = its id,
-// keyed "compose:draft:<id>"). Each space lists its drafts, newest first, whether or not each
-// has a tab open; the empty composer is never listed. A draft's tab is open in at most one
-// place, in the space that lists it: a draft dragged to another space takes its entry along.
-// The draft's text is not in the layout; only its id, label and the tab's other params are.
+// Composer drafts. A compose tab is either the space's EMPTY composer (no "draft" param,
+// keyed "compose": at most one per space) or a DRAFT (param "draft" = its id, keyed
+// "compose:draft:<id>"). Each space lists its drafts, newest first, whether or not each has a
+// tab open; the empty composer is never listed. A draft's tab is open in at most one place,
+// in the space that lists it: a draft dragged to another space takes its entry along. The
+// draft's text is not in the layout; only its id, label and the tab's other params are.
 
 // DraftParam is the compose tab param that holds its draft's id.
 const DraftParam = "draft"

@@ -1,4 +1,4 @@
-// Package pricing prices Claude API token usage (docs/notes/session-usage.md).
+// Package pricing prices Claude API token usage.
 //
 // Rates are USD per million tokens, Claude API first-party, from
 // platform.claude.com/docs/en/about-claude/pricing (fetched 2026-10-10). Partner clouds

@@ -15,12 +15,12 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/termlabel"
 )
 
-// legacyImport is LayoutService.ImportLegacy's daemon side (api.LegacyImporter;
-// docs/notes/shell-18-legacy-import.md): it gives the pure import (internal/layout,
-// legacy.go) the threads and terminals the daemon has, commits it through the layout store
-// (once in the database's life), then labels each shell the import made a thread's quick
-// terminal. Labelling is metadata: no process is touched. Terminals do not survive a
-// daemon restart, so a crash between the commit and the labels leaves no shell to label.
+// legacyImport is LayoutService.ImportLegacy's daemon side (api.LegacyImporter): it gives
+// the pure import (internal/layout, legacy.go) the threads and terminals the daemon has,
+// commits it through the layout store (once in the database's life), then labels each
+// shell the import made a thread's quick terminal. Labelling is metadata: no process is
+// touched. Terminals do not survive a daemon restart, so a crash between the commit and
+// the labels leaves no shell to label.
 type legacyImport struct {
 	log       *slog.Logger
 	layout    layoutstore.Store

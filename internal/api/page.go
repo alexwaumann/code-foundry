@@ -17,7 +17,7 @@ import (
 )
 
 // PageStore is the page store (*page.Store) as PageService, PreviewFile and the page.*
-// commands use it (docs/notes/page-ownership-daemon.md).
+// commands use it.
 type PageStore interface {
 	Access(ctx context.Context, path string) (page.Access, error)
 	BeginArtifactUse(context.Context, page.ArtifactDocument) (context.Context, func(), error)

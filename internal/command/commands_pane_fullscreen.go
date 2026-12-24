@@ -3,8 +3,7 @@ package command
 import "context"
 
 // ViewPaneFullscreen is the ShowView name of pane.fullscreen: the shell window shows one pane
-// over its whole pane area (the top bar and the sidebar stay), or every pane again
-// (docs/notes/shell-model.md, "Full screen"; docs/notes/shell-19-rails-fullscreen.md). Window
+// over its whole pane area (the top bar and the sidebar stay), or every pane again. Window
 // state, like view.thread-info: nothing in the layout changes, and each window keeps its own.
 // Params: "mode" is "on", "off" or "toggle"; "pane", when given, is the pane to show (the
 // window focuses it first).

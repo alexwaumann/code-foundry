@@ -6,18 +6,16 @@ import (
 	"strings"
 )
 
-// The app memory (internal/store/memory, docs/notes/control-3-app-memory.md): the
-// user's standing preferences about the app and how the model behaves in it, kept with
-// the memory.* commands. Every spawn reads them (Options.Memory) and appends them after
-// ThreadPrompt.
+// The app memory (internal/store/memory): the user's standing preferences about the app
+// and how the model behaves in it, kept with the memory.* commands. Every spawn reads
+// them (Options.Memory) and appends them after ThreadPrompt.
 //
 // Claude records the system prompt on a conversation's first request and reuses it on
 // --resume, so only a fresh conversation (a create, a reseed, an Ember epoch) gets the
 // memory as it is now. The row keeps a hash of the entries its conversation last got
 // (Thread.MemoryHash): a fresh spawn sets it; a resumed one (a restart, a fork, a start
 // on send) whose memory differs sends the whole list again before the next message
-// Claude gets (memoryRefresh, runner.sendMessage), then takes the new hash
-// (docs/notes/control-6-memory-fixes.md).
+// Claude gets (memoryRefresh, runner.sendMessage), then takes the new hash.
 
 // MemoryHeading is the line before the app memory's entries in the system prompt.
 const MemoryHeading = "What you remember about the user's standing preferences for code-foundry " +

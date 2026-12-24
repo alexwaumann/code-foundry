@@ -35,7 +35,7 @@ func runDaemon(ctx context.Context, cl *cli, args []string) error {
 		}
 	}
 	// Loopback origins only in dev mode: any other would also let another daemon's pages
-	// call this API (docs/notes/bridge-fix-crosshome.md).
+	// call this API.
 	var devOrigins []string
 	list := os.Getenv(daemon.EnvDevOrigins)
 	switch {

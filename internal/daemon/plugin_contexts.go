@@ -15,8 +15,7 @@ type pluginContexts interface{ ContextsChanged() }
 
 // startPluginContexts tells the plugin store when a thread or project changed, so an
 // open surface whose thread was archived or removed, or whose project was removed, or
-// whose when clause stopped holding closes at once (docs/notes/plugins-10-host-gaps.md).
-// The store batches the calls.
+// whose when clause stopped holding closes at once. The store batches the calls.
 func startPluginContexts(ctx context.Context, b *bus.Bus, plugins pluginContexts) (stop func()) {
 	ctx, cancel := context.WithCancel(ctx)
 	threads := bus.Subscribe[thread.Event](b, 256)

@@ -9,11 +9,11 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 )
 
-// Hidden children (docs/notes/no-sidebar-override-2-daemon.md). A thread another thread
-// created is its creator's and stays out of the sidebar while its creator exists;
-// nothing shows it (the user forks it to take its work over). Archiving or removing a
-// thread takes every thread below it along: thread.archive asks first when any of those
-// is still working, thread.remove names them (commands_thread_bulk.go).
+// Hidden children. A thread another thread created is its creator's and stays out of
+// the sidebar while its creator exists; nothing shows it (the user forks it to take its
+// work over). Archiving or removing a thread takes every thread below it along:
+// thread.archive asks first when any of those is still working, thread.remove names
+// them (commands_thread_bulk.go).
 
 // forkToKeep is how the user keeps a hidden child's work before its creator takes it
 // along: fork it, the fork is the user's. Fork Thread names the command, not its CLI

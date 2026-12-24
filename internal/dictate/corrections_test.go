@@ -58,7 +58,7 @@ func termText(t Correction) string {
 }
 
 // TestCorrections holds the two tables: what is learned from corrections, and that ordinary edits
-// teach nothing (docs/notes/dictation-corrections.md has the counts).
+// teach nothing.
 func TestCorrections(t *testing.T) {
 	l := english(t)
 	for _, tt := range []struct{ file, not string }{

@@ -19,7 +19,7 @@ type ProjectSetBackend interface {
 }
 
 // setChangeNote is how both commands end: what a live Claude does, and the workspace a
-// thread left, "<name> (<id>)" (docs/notes/thread-project-set.md).
+// thread left, "<name> (<id>)".
 func setChangeNote(before string, s *v1.Thread) string {
 	msg := ""
 	if before != "" && s.GetWorkspaceId() == "" {

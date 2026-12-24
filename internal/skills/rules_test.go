@@ -159,7 +159,7 @@ var rules = []rule{
 	// Questions about its own chat and memory need no worker.
 	{file: emberFile, says: []string{"answer history and memory questions yourself", "ember recall"}},
 	{file: skills.Ember + "/reference/requests.md", says: []string{"ember recall --around", "never silently link", "cf-task://", "ember memory edit", "ember memory forget", "ember chat ·", "paraphrases"}},
-	// The first battle test: steering a worker, its questions, the task loop (S1 to S6).
+	// Steering a worker, its questions, the task loop.
 	{file: emberFile, says: []string{
 		"ember task add", "ember task start", "--notify", "--labels ember,<task id>", "never pass --model", "cf-task://", `reference/leads\.md`,
 		"ember remember", "ember board", "skill tool", "never progress", "thread send --id <worker>", "thread respond --id <worker>"}},

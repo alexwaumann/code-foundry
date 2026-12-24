@@ -13,7 +13,7 @@ import (
 
 // The commands the settings page offers no keybinding for: CLI queries that print, a
 // wait, and verbs the CLI uses to drive the GUI. A new command is bindable unless it is
-// added here (docs/notes/settings-pages-schema.md).
+// added here.
 func TestNoKeybindingCommands(t *testing.T) {
 	f := newFixture(t)
 	want := []string{
@@ -226,8 +226,8 @@ func TestShellKeyTable(t *testing.T) {
 	}
 }
 
-// The chords the spec retires (docs/notes/shell-model.md, "Keys") are bound to nothing and
-// not reserved: free for a user's own binding. The pages they opened keep no chord.
+// The chords the spec retires are bound to nothing and not reserved: free for a user's own
+// binding. The pages they opened keep no chord.
 func TestRetiredChords(t *testing.T) {
 	f := newFixture(t)
 	retired := map[string]string{
@@ -257,8 +257,7 @@ func TestRetiredChords(t *testing.T) {
 			t.Errorf("%s keybindings = %v, want none", name, c.Keybindings)
 		}
 	}
-	// The side and bottom panel verbs went with their panels (docs/notes/shell-22-retire-verbs.md):
-	// a chord can name none of them.
+	// The side and bottom panel verbs went with their panels: a chord can name none of them.
 	for _, name := range []string{"view.panel.toggle", "view.panel.expand", "view.panel.new-tab", "view.panel.split", "view.bottom.toggle"} {
 		if _, ok := f.reg.Get(name); ok {
 			t.Errorf("%s is still registered", name)
@@ -338,7 +337,7 @@ func TestValidateBinding(t *testing.T) {
 		{in: "Shift+Cmd+A", want: "cmd+shift+a"},
 		// tab.close's default since the shell: bindable, no longer the side panel's.
 		{in: "cmd+w", want: "cmd+w"},
-		// Retired with the side panel's split (shell-model.md, "Keys").
+		// Retired with the side panel's split.
 		{in: `alt+cmd+\`, want: `cmd+alt+\`},
 		{in: `cmd+\`, want: `cmd+\`},
 		// The space chords are GUI view actions.

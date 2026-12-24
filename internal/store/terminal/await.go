@@ -10,8 +10,8 @@ import (
 // AwaitOutput returns once terminal id has printed something and then been quiet for
 // `quiet` (a shell's first output is usually its prompt; a startup file printing ahead
 // of it gets the quiet period). Input written before that is echoed by the PTY's line
-// discipline before the shell's line editor takes over, so the line shows twice
-// (docs/notes/bottom-panel-autoshell.md); terminal.new --run waits with this first.
+// discipline before the shell's line editor takes over, so the line shows twice;
+// terminal.new --run waits with this first.
 //
 // It fails with ctx's error when ctx ends first, with ErrExited when the process exits
 // before printing, and with ErrSlowSubscriber when its subscription is dropped. It works

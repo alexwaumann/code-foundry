@@ -1,9 +1,9 @@
 // Package usertheme is the user's own colour themes: one JSON file per theme in the
 // themes directory (paths.Themes), in the curated catalog's format plus `from` and
-// `createdBy` (theme.File; docs/notes/user-themes.md). The theme.* commands write it
-// through Store (Save, Duplicate, Restore, Delete, DeleteFile); a file written or edited
-// by hand is read the same way. A file that does not validate is listed in the snapshot's
-// Issues with why, never rewritten by a read; DeleteFile removes one on request.
+// `createdBy` (theme.File). The theme.* commands write it through Store (Save, Duplicate,
+// Restore, Delete, DeleteFile); a file written or edited by hand is read the same way. A
+// file that does not validate is listed in the snapshot's Issues with why, never
+// rewritten by a read; DeleteFile removes one on request.
 //
 // Every read leaves a Snapshot; one that differs from the last runs the OnChange hooks
 // (the settings store, which validates appearance.theme_dark / theme_light against the

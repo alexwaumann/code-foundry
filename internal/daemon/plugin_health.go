@@ -15,10 +15,10 @@ import (
 )
 
 // The daemon's own notifications about plugins that stopped (source "plugins", one per
-// plugin keyed by its name; docs/notes/notifications-plugin-health.md): a plugin that
-// failed for good, or one the daemon turned off, gets a card in the bell, and the card goes
-// as soon as that no longer holds. The rules are pluginHealth's; the glue below applies them
-// to the notification store on every plugin event. Neither store imports the other.
+// plugin keyed by its name): a plugin that failed for good, or one the daemon turned off,
+// gets a card in the bell, and the card goes as soon as that no longer holds. The rules are
+// pluginHealth's; the glue below applies them to the notification store on every plugin
+// event. Neither store imports the other.
 
 // pluginHealthStore is the part of the notification store the glue drives.
 // *notification.Manager implements it.

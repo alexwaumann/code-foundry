@@ -15,7 +15,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/workspace"
 )
 
-// Branch names of new worktrees and new workspaces (docs/notes/branch-naming-modes.md).
+// Branch names of new worktrees and new workspaces.
 //
 // The projects.branch_naming setting picks a mode (BranchNaming, read per Create
 // through Options.BranchNaming):

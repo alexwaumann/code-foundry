@@ -10,12 +10,12 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/fsx"
 )
 
-// Owned threads (docs/notes/plugins-6-thread-terminal.md): a thread someone other than
-// the user owns, a plugin's ("plugin:<name>", thread/create). The store treats the owner
-// as an opaque tag set once at Create: an owned thread runs, stops at cache expiry,
-// starts on a message and counts its usage like any other, but a filtered List leaves it
-// out unless asked (ListOptions.Owner, All), and clients hide it from the user's lists.
-// Its creator gives it a cwd of its own (CreateOptions.Cwd) rather than the home dir.
+// Owned threads: a thread someone other than the user owns, a plugin's ("plugin:<name>",
+// thread/create). The store treats the owner as an opaque tag set once at Create: an
+// owned thread runs, stops at cache expiry, starts on a message and counts its usage
+// like any other, but a filtered List leaves it out unless asked (ListOptions.Owner,
+// All), and clients hide it from the user's lists. Its creator gives it a cwd of its own
+// (CreateOptions.Cwd) rather than the home dir.
 
 // ownerPattern is an owner tag: a kind, a colon, a name ("plugin:gh-actions").
 var ownerPattern = regexp.MustCompile(`^[a-z]+:[a-z0-9][a-z0-9-]{0,63}$`)

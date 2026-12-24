@@ -8,7 +8,7 @@ import (
 	"unicode"
 )
 
-// Regenerating a thread's name (docs/notes/regenerate-thread-name.md).
+// Regenerating a thread's name.
 //
 // RegenerateName asks the utility model for a title naming the thread's overall task,
 // from its first message, its current name and an even sample of its latest turns

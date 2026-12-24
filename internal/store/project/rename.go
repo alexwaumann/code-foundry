@@ -9,9 +9,9 @@ import (
 	"golang.org/x/text/unicode/norm"
 )
 
-// Renaming a project (docs/notes/projects-table-3-rename.md). Registration names a
-// project after its folder; Rename changes only the stored display name. The folder,
-// worktree paths (worktreeKey reads the folder, not the name) and branches stay.
+// Renaming a project. Registration names a project after its folder; Rename changes
+// only the stored display name. The folder, worktree paths (worktreeKey reads the
+// folder, not the name) and branches stay.
 
 // reservedName is the primary keyword (workspace.PrimaryWorkspace): a project with
 // that name wins over the keyword wherever a primary is named, so a rename may not

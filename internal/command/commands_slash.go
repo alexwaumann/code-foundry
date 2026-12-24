@@ -15,8 +15,8 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// A running thread's slash commands (docs/notes/slash-commands-1-daemon.md):
-// thread.commands prints what the composer's "/" offers.
+// A running thread's slash commands: thread.commands prints what the
+// composer's "/" offers.
 
 // SlashBackend is the slice of ThreadService thread.commands needs, in generated Connect
 // signatures. The API handler, any ThreadServiceHandler and a ThreadServiceClient

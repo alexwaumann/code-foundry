@@ -14,13 +14,11 @@ import (
 	layoutstore "github.com/alexwaumann/code-foundry/internal/store/layout"
 )
 
-// view.open.*: a thread's surfaces as tabs of the shell window's layout (docs/notes/shell-model.md,
-// "Linked surfaces"; docs/notes/shell-7-view-open.md).
+// view.open.*: a thread's surfaces as tabs of the shell window's layout.
 //
 // Each verb checks its item as it always has, then opens a tab linked to the thread through the
 // layout's open_surface, placed by the rules (or focused where it is, when a tab of the same
-// identity is open). The tab is the whole effect: no intent goes to the windows
-// (docs/notes/shell-22-retire-verbs.md).
+// identity is open). The tab is the whole effect: no intent goes to the windows.
 //
 // Focus follows the layout verbs' rule: the user's call (the app, the CLI outside a thread)
 // focuses the tab; a thread's never does without --focus.
@@ -55,14 +53,13 @@ func (o tabs) open(ctx context.Context, uctx Context, tb *core.Tab, pane string,
 }
 
 // where says, for the result of an item verb that opened tab id for thread, what the layout
-// now holds that its message must not get wrong (docs/notes/shell-24d-spec-differences.md,
-// 3 and 4): the thread of an open tab it used (another thread's, or none: a file is one per
-// path), and, when thread's own tab is open in no space, where its tab went instead of beside
-// it. A closed thread's surface goes to its space's focused pane (or, by smart placement, a
-// pane holding tabs of its kind), behind the tab shown there when the call keeps the user's
-// focus; before any window has loaded the layout (the first-load
-// import has not run), the import takes it into the thread's remembered set, so it shows when
-// the thread is opened.
+// now holds that its message must not get wrong: the thread of an open tab it used (another
+// thread's, or none: a file is one per path), and, when thread's own tab is open in no space,
+// where its tab went instead of beside it. A closed thread's surface goes to its space's
+// focused pane (or, by smart placement, a pane holding tabs of its kind), behind the tab
+// shown there when the call keeps the user's focus; before any window has loaded the layout
+// (the first-load import has not run), the import takes it into the thread's remembered set,
+// so it shows when the thread is opened.
 func (o tabs) where(r *PanelResult, thread string) {
 	snap := o.store.Snapshot()
 	st := snap.State
@@ -279,7 +276,7 @@ func (d ViewDeps) showPageTab(ctx context.Context, uctx Context, a Args, kind st
 
 // threadDiffCommand is view.thread-diff, the key for "the thread's diff, and back": from a
 // thread's tab or any surface linked to it, the thread's diff (its checkout's), focused; from
-// that diff, the thread's tab. Its chord is cmd+shift+d (docs/notes/shell-model.md, "Keys").
+// that diff, the thread's tab. Its chord is cmd+shift+d.
 func (d ViewDeps) threadDiffCommand() Command {
 	l := layout{store: d.Layout}
 	return Command{

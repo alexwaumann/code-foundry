@@ -22,9 +22,9 @@ type ThreadInfoResult struct {
 }
 
 // threadInfoCommand is thread.info: shows or hides one thread's info card, kept with the thread
-// in the layout (docs/notes/shell-model.md, "Thread info is per thread"). view.thread-info (the
-// key and the header's button) reaches the window, which knows whether the pane has room for the
-// card, and runs this with --open or --open=false when it does.
+// in the layout. view.thread-info (the key and the header's button) reaches the window, which
+// knows whether the pane has room for the card, and runs this with --open or --open=false when
+// it does.
 func (l layout) threadInfoCommand() Command {
 	return Command{
 		Name: "thread.info", Title: "Show or Hide Thread Info", Category: layoutCategory,

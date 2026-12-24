@@ -102,8 +102,8 @@ func TestDefaultWindowBackground(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Theme files (docs/notes/theme-slots-1-engine.md): the sheet is the --cf-canvas slot,
-	// base.canvas unless the theme overrides it.
+	// Theme files: the sheet is the --cf-canvas slot, base.canvas unless the theme
+	// overrides it.
 	var catalog []struct {
 		ID   string `json:"id"`
 		Base struct {

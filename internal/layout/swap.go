@@ -2,10 +2,10 @@ package layout
 
 import "slices"
 
-// Smart swap (docs/notes/shell-model.md, "Linked surfaces"): when a thread tab gains focus,
-// every pane of its space whose active tab is another thread's surface of the same kind
-// switches to this thread's, when one is already open in that pane. Nothing is opened, moved
-// or closed. ApplyWith runs it after any op that leaves a thread tab newly focused.
+// Smart swap: when a thread tab gains focus, every pane of its space whose active tab is
+// another thread's surface of the same kind switches to this thread's, when one is already
+// open in that pane. Nothing is opened, moved or closed. ApplyWith runs it after any op that
+// leaves a thread tab newly focused.
 
 // focusPoint is what has the focus: the current space, its focused tab, and that tab's thread
 // when it is a thread tab.

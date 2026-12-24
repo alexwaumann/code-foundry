@@ -12,7 +12,7 @@ import (
 )
 
 // One file is one page however its path is spelled: letter case and NFC or NFD names on a
-// volume that ignores both (docs/notes/page-path-identity.md).
+// volume that ignores both.
 func TestSpellingsAreOnePage(t *testing.T) {
 	ctx := context.Background()
 	e := newEnv(t)

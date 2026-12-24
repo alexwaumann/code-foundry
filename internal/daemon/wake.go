@@ -10,9 +10,9 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 )
 
-// Wake subscriptions to action runs (docs/notes/agents-4-wake.md): the thread store
-// does not know the action store, so the daemon looks runs up for it
-// (thread.Options.ActionRun) and tells it about every run's end (startWakeRuns).
+// Wake subscriptions to action runs: the thread store does not know the action
+// store, so the daemon looks runs up for it (thread.Options.ActionRun) and tells it
+// about every run's end (startWakeRuns).
 
 // runGetter is the part of the action store wake subscriptions read. *action.Manager
 // implements it.

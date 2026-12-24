@@ -10,7 +10,7 @@ import (
 )
 
 // ShowHtml implements ThreadService: an html item in the thread's conversation
-// (code-foundry view.inline; docs/notes/inline-html.md).
+// (code-foundry view.inline).
 func (h *Thread) ShowHtml(ctx context.Context, req *connect.Request[v1.ShowThreadHtmlRequest]) (*connect.Response[v1.ShowThreadHtmlResponse], error) {
 	res, err := h.store.ShowHTML(ctx, req.Msg.GetThreadId(), req.Msg.GetPath(), req.Msg.GetTitle(),
 		thread.ShowHTMLOptions{Markup: req.Msg.GetMarkup(), Icon: req.Msg.GetIcon(), Description: req.Msg.GetDescription(), Thumbnail: req.Msg.GetThumbnail(), Again: req.Msg.GetAgain(), Panel: req.Msg.GetPanel()})

@@ -9,10 +9,9 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/termlabel"
 )
 
-// A terminal's tab closed by the user ends its shell; reopened (docs/notes/shell-model.md,
-// "Reopening closed tabs") it gets a fresh one where the old one started: the thread's
-// checkout, linked to the thread, or the home directory for a free terminal. The tab keeps
-// its manual name.
+// A terminal's tab closed by the user ends its shell; reopened it gets a fresh one where
+// the old one started: the thread's checkout, linked to the thread, or the home directory
+// for a free terminal. The tab keeps its manual name.
 func TestLayoutGlueReopenedTerminalsStartFresh(t *testing.T) {
 	home, err := os.UserHomeDir()
 	if err != nil {

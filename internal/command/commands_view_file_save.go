@@ -11,8 +11,8 @@ import (
 // (the CLI, a thread's model, a page's bridge, a plugin), all refused. A draft is the
 // user's to save: a half-typed one must not land on disk because an agent asked, and it
 // lives in the window's memory, so nothing here could reach it anyway. For the same reason
-// there is no intent and no args (docs/notes/file-edit-2-gui.md). It is registered at all
-// for the chord, the palette and the keybindings page.
+// there is no intent and no args. It is registered at all for the chord, the palette and
+// the keybindings page.
 func (d ViewDeps) fileSaveCommand() Command {
 	return Command{
 		Internal:    ForWindow,

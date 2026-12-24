@@ -8,7 +8,7 @@ import (
 // ViewComposerHistory is the ShowView name of composer.history: the "Previous prompts"
 // picker. An action on per-window GUI state like ViewBack: a window whose keyboard is in
 // a composer opens the picker above it, any other window opens its command palette on
-// the prompts list (docs/notes/prompt-history-2-picker.md).
+// the prompts list.
 const ViewComposerHistory = "composer.history"
 
 // composerHistoryCommand is composer.history: the prompts the user sent, to pick one

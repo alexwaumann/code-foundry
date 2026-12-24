@@ -19,7 +19,7 @@ import (
 
 // A skill that names a renamed verb or flag sends the model into a failed call, and no
 // other test reads the prose, so TestSkillFilesResolve checks what the static files write
-// against the live registry (docs/notes/guide-budgets.md). What counts as a command:
+// against the live registry. What counts as a command:
 //
 //   - `code-foundry <verb> [--flag]` in an inline span, a plain or sh fence, a heredoc or
 //     a quoted prompt, wherever a line wraps;

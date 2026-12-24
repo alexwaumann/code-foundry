@@ -16,13 +16,13 @@ package main
 #include <unistd.h>
 #include "mic_ring_darwin.h"
 
-// The microphone for dictation (docs/notes/dictation-auhal.md). Go calls these from one
-// goroutine (avMicrophone's actor). Capture is an input-only AUHAL unit: AVAudioEngine woke
-// Bluetooth headsets, reconfigured when moved to a device, and could not be released safely.
-// Nothing that runs by itself enters Go. The permission reply, the drain queue and the
-// hardware watch write to pipes that Go reads, and the realtime input callback only reaches
-// the drain queue, through a ring. Every write end is a dup the writing side owns, with
-// SIGPIPE off. AVFoundation is left with the permission calls and the converter.
+// The microphone for dictation. Go calls these from one goroutine (avMicrophone's actor).
+// Capture is an input-only AUHAL unit: AVAudioEngine woke Bluetooth headsets, reconfigured
+// when moved to a device, and could not be released safely. Nothing that runs by itself
+// enters Go. The permission reply, the drain queue and the hardware watch write to pipes
+// that Go reads, and the realtime input callback only reaches the drain queue, through a
+// ring. Every write end is a dup the writing side owns, with SIGPIPE off. AVFoundation is
+// left with the permission calls and the converter.
 
 // cfMicPermission is AVCaptureDevice's authorization status for audio:
 // 0 not determined, 1 restricted, 2 denied, 3 authorized.

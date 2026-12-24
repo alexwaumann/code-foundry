@@ -32,8 +32,8 @@ type SearchStore interface {
 
 var _ SearchStore = (*search.Store)(nil)
 
-// Search implements codefoundryv1connect.SearchServiceHandler over the search store
-// (docs/notes/search-5-agent-daemon.md).
+// Search implements codefoundryv1connect.SearchServiceHandler over the search
+// store.
 type Search struct {
 	store SearchStore
 	bus   *bus.Bus

@@ -10,7 +10,7 @@ import (
 
 // WelcomeFile is the first-run tutorial page's name in the pages root (paths.Paths.Pages):
 // PlaceWelcome writes it there, beside the threads' directories, so a first run's prompt
-// can name one fixed path (docs/notes/welcome-page.md).
+// can name one fixed path.
 const WelcomeFile = "welcome.html"
 
 // welcomeSource is the page in the embedded pages skill, the one source of both the copy

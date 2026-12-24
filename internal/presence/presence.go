@@ -1,13 +1,13 @@
 // Package presence is whether the user is looking at the app. The daemon derives it
 // from the GUI clients holding an EventService.Watch stream (api.Clients is the one
-// writer), and any store may read it or follow its changes with no new plumbing
-// (docs/notes/alerts-foreground.md). Nothing about it is stored.
+// writer), and any store may read it or follow its changes with no new plumbing.
+// Nothing about it is stored.
 package presence
 
 import "sync"
 
 // Kind is how present the GUI is: none, background or foreground. It paces the GitHub
-// poll (docs/notes/gh-poll-tiers.md). The order matters: a higher Kind is more present.
+// poll. The order matters: a higher Kind is more present.
 type Kind int
 
 const (

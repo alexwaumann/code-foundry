@@ -9,7 +9,7 @@ import (
 	"unicode/utf8"
 )
 
-// Provisional names (docs/notes/provisional-names.md).
+// Provisional names.
 //
 // The namer can take a while or fail (a rate limit), so a thread with a first prompt
 // and no explicit name gets a provisional name from the prompt at once: Thread.Name with

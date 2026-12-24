@@ -5,11 +5,10 @@
 // a rooted one came from a real folder (root_path) and its managed dir holds symlinks
 // CLAUDE.md, AGENTS.md and .claude to the same names under the root. A workspace has no
 // branch and no worktrees: those are a thread's (its project set and the checkouts it
-// records; docs/notes/thread-checkouts.md).
+// records).
 //
 // The store persists workspaces in SQLite, publishes an immutable Snapshot behind an
 // atomic pointer and emits Updated/Removed events on the bus. It never looks at threads.
-// See docs/notes/workspaces-v2-handoff.md and docs/notes/workspaces-v2-2-workspaces.md.
 package workspace
 
 import (

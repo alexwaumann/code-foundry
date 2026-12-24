@@ -6,8 +6,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/claudestream"
 )
 
-// streamStatus is a thread's status: it follows the stream, never a screen (decision 8
-// of the rendered threads handoff).
+// streamStatus is a thread's status: it follows the stream, never a screen.
 //
 //   - Unknown "starting" until the initialize handshake succeeds.
 //   - Busy "working" from a send (or a turn Claude starts itself: a background task's

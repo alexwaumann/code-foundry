@@ -15,9 +15,9 @@ type Learned struct {
 }
 
 // Learn adds what the user taught by making edited out of written, a text dictation wrote in one of
-// the app's composers (dictate.Corrections, docs/notes/dictation-corrections.md). The user asked for
-// nothing, so what cannot be added is left out without a word: a full list, a sound that has a
-// spelling already, a term or a form that was taken off by hand.
+// the app's composers (dictate.Corrections). The user asked for nothing, so what cannot be added is
+// left out without a word: a full list, a sound that has a spelling already, a term or a form that
+// was taken off by hand.
 func (s *Store) Learn(written, edited string) []Learned {
 	s.mu.Lock()
 	on := s.enabled && s.prefs.LearnCorrections && s.vocab.err == nil

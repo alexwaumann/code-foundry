@@ -12,8 +12,7 @@ import (
 
 // thread.snooze.default (cmd+shift+s) is thread.snooze given the default preset: the setting
 // threads.default_snooze reaches it as its to arg's default (Overrides.ArgDefaults), and it
-// asks what thread.snooze asks: nothing, a snooze cuts nothing off
-// (docs/notes/snooze-without-teardown.md).
+// asks what thread.snooze asks: nothing, a snooze cuts nothing off.
 func TestThreadSnoozeDefault(t *testing.T) {
 	a := idle("s-aaaa11112222", "one")
 	busy := &v1.Thread{Id: "s-cccc55556666", Name: "three", State: v1.ThreadState_THREAD_STATE_CONNECTED, Status: v1.ThreadStatus_THREAD_STATUS_BUSY}

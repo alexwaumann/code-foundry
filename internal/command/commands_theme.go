@@ -29,9 +29,9 @@ const (
 // themeSlotKey is each scheme's setting.
 var themeSlotKey = map[string]string{theme.SchemeDark: keyThemeDark, theme.SchemeLight: keyThemeLight}
 
-// ThemeBackend is the user's own themes, the theme files in the themes directory
-// (docs/notes/user-themes.md), as the theme.* commands read and write them.
-// *usertheme.Store implements it.
+// ThemeBackend is the user's own themes, the theme files in the themes
+// directory, as the theme.* commands read and write them. *usertheme.Store
+// implements it.
 type ThemeBackend interface {
 	// Dir is the themes directory.
 	Dir() string
@@ -120,8 +120,8 @@ type ThemeDeps struct {
 	Settings SettingsBackend
 	// Themes is the user's theme files; nil: the catalog only.
 	Themes ThemeBackend
-	// Cards puts a theme card in the thread a theme.save runs from
-	// (docs/notes/theme-model-flow.md); nil: no card.
+	// Cards puts a theme card in the thread a theme.save runs
+	// from; nil: no card.
 	Cards ThemeCardShower
 	// Emitter shows the toast for a theme a thread applied, and counts the app windows
 	// that could report on a saved theme's contrast; nil: none.
@@ -139,12 +139,11 @@ type ThemeDeps struct {
 
 // RegisterTheme registers the theme.* commands but theme.pick: list, set-dark,
 // set-light, set-scheme and reset (the appearance.theme_dark / theme_light / theme settings),
-// and show, save, duplicate, restore and delete (the user's own themes,
-// docs/notes/user-themes.md). The settings store validates a slot against the themes and
-// the scheme; the slot args list the scheme's ids (the user's included, again at every
-// call), so the palette offers a pick list, and a value that is not one says why (another
-// scheme's, curated, gone). Without themes (nil) only the curated catalog is known and the
-// user-theme verbs fail Unimplemented.
+// and show, save, duplicate, restore and delete (the user's own themes). The settings store
+// validates a slot against the themes and the scheme; the slot args list the scheme's ids
+// (the user's included, again at every call), so the palette offers a pick list, and a value
+// that is not one says why (another scheme's, curated, gone). Without themes (nil) only the
+// curated catalog is known and the user-theme verbs fail Unimplemented.
 func RegisterTheme(r *Registry, d ThemeDeps) error {
 	b, themes := d.Settings, d.Themes
 	values := func(ctx context.Context) (map[string]string, error) {
@@ -454,10 +453,10 @@ type themeUndo struct {
 	gone        bool
 }
 
-// themeUndoOf is the card's Undo (docs/notes/theme-fuzz-daemon.md): what the slot showed
-// immediately before this save, when the save changed what it shows. A slot on another
-// theme goes back to it; a slot already on this theme goes back to the colours the save
-// replaced (the version the store kept); a save that changed no colour has none.
+// themeUndoOf is the card's Undo: what the slot showed immediately before this save,
+// when the save changed what it shows. A slot on another theme goes back to it; a slot
+// already on this theme goes back to the colours the save replaced (the version the
+// store kept); a save that changed no colour has none.
 func themeUndoOf(applied bool, before string, was theme.File, existed bool, saved usertheme.Saved, set theme.Set) themeUndo {
 	switch {
 	case !applied || before == "":

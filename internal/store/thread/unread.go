@@ -7,10 +7,10 @@ import (
 	"strings"
 )
 
-// Mark as unread (docs/notes/thread-mark-unread.md). The user puts an idle thread back
-// into the status a turn that ended unseen has, NeedsAttention "finished" (the sidebar's
-// Done), to come back to it later. Nothing new is stored: from then on it is a Done
-// thread, cleared as one is (runner.acknowledge, seenStoppedLocked), saved as one is.
+// Mark as unread. The user puts an idle thread back into the status a turn that ended
+// unseen has, NeedsAttention "finished" (the sidebar's Done), to come back to it later.
+// Nothing new is stored: from then on it is a Done thread, cleared as one is
+// (runner.acknowledge, seenStoppedLocked), saved as one is.
 //
 // One thing differs: the thread may be showing when it is marked (it has a viewer and
 // presence is attended), and that view must not see it at once. The mark is held

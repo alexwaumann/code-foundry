@@ -143,8 +143,8 @@ func TestResolve(t *testing.T) {
 // Every thread that shows or writes a page owns it, whichever spelling it used, in the
 // order each first did; the first stays the page's default however often others show or
 // write it, and a thread showing it again keeps its place with its latest how. A refused path
-// and an unknown thread record nothing. (ownership fuzz #1 and #2: one row per page, latest
-// wins, lost the earlier owners.)
+// and an unknown thread record nothing. (One row per page, latest wins, lost the earlier
+// owners.)
 func TestRecordKeepsEveryOwner(t *testing.T) {
 	ctx := context.Background()
 	e := newEnv(t)
@@ -195,7 +195,7 @@ func TestRecordKeepsEveryOwner(t *testing.T) {
 // A removed thread's claims go with its row: the page keeps its other owners, the next
 // becoming its default, and only a page with none left is no one's. Its trust does not
 // change. One whose row is still there but which the thread store says is removed
-// reads as gone too. (ownership fuzz #2, thread-pages #2.)
+// reads as gone too.
 func TestRemovedThreadLeavesOtherOwners(t *testing.T) {
 	ctx := context.Background()
 	e := newEnv(t)

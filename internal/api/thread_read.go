@@ -14,9 +14,8 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 )
 
-// Pages of a thread's items for agents (ListThreadItemsRequest.query, thread.read;
-// docs/notes/agents-5-cli.md): the last few items of a role, or the ones after an item,
-// and where to read on.
+// Pages of a thread's items for agents (ListThreadItemsRequest.query, thread.read): the
+// last few items of a role, or the ones after an item, and where to read on.
 
 // itemPage is a query's answer before mapping.
 type itemPage struct {
@@ -29,9 +28,8 @@ type itemPage struct {
 // pageItems selects q's page of items: those of q's role; after q.since (an item id, else
 // an ordinal) the first q.last of them by ordinal, else the last q.last, with q.before of
 // those before it; q.last 0 is every one. The page is in the log's order: by ordinal, except a message Claude read later than
-// it arrived sits where it read it (docs/notes/orch-queued-placement.md); counting by
-// ordinal keeps since from skipping it. A since that names no item of the thread and is
-// no number is NotFound.
+// it arrived sits where it read it; counting by ordinal keeps since from skipping it. A since that names no item of the
+// thread and is no number is NotFound.
 func pageItems(items []thread.Item, q *v1.ThreadItemsQuery) (itemPage, error) {
 	if q.GetSince() != "" && q.GetBefore() != "" {
 		return itemPage{}, connect.NewError(connect.CodeInvalidArgument, errors.New("give before or after, not both"))

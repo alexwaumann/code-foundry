@@ -22,12 +22,12 @@ import (
 )
 
 // The item verbs that open one item of a thread: a file (File tab), a changed file's diff
-// (Diff tab) and a pull request (Pull request tab) (docs/notes/control-5-fixes.md), as a tab
-// linked to the thread (commands_view_open.go). They are scoped to a thread, the app's
-// selection included (its context names it): the item is the thread's. The one exception is
-// view.open.pr --repo with no thread, which opens any pull request the gh store can read
-// in a tab of no thread, as the Pull Requests page does (runPanelPR; a GitHub notification's
-// Open PR runs it). Each checks the item first, so a call that would show nothing fails instead.
+// (Diff tab) and a pull request (Pull request tab), as a tab linked to the thread
+// (commands_view_open.go). They are scoped to a thread, the app's selection included (its
+// context names it): the item is the thread's. The one exception is view.open.pr --repo with no
+// thread, which opens any pull request the gh store can read in a tab of no thread, as the Pull
+// Requests page does (runPanelPR; a GitHub notification's Open PR runs it). Each checks the item
+// first, so a call that would show nothing fails instead.
 //
 // The tabs' params are what the window's surfaces read:
 //   - a File tab: path (absolute), line (1-based, optional), project and base (the thread's
@@ -164,8 +164,8 @@ func (d ViewDeps) runPanelFile(ctx context.Context, uctx Context, a Args) (Resul
 const editNext = "; the user is asked to edit it: end your turn, a message says when it is saved; then continue without reading its values"
 
 // editCheck is view.open.file --edit's check: the tab could edit and save the file, or
-// make it (docs/notes/file-edit-3-agent.md). A file the agent may not read comes through
-// here, so nothing from inside it reaches the params, the result or an error.
+// make it. A file the agent may not read comes through here, so nothing from inside it
+// reaches the params, the result or an error.
 func (d ViewDeps) editCheck(ctx context.Context, t *v1.Thread, a Args, asker string) (map[string]string, error) {
 	line, err := fileLine(a)
 	if err != nil {

@@ -11,8 +11,8 @@ package main
 #include <stdlib.h>
 #include <unistd.h>
 
-// The Mac's input devices (docs/notes/dictation-microphone.md). Reading these opens nothing and
-// needs no permission. CoreAudio's property calls are thread-safe.
+// The Mac's input devices. Reading these opens nothing and needs no permission. CoreAudio's
+// property calls are thread-safe.
 
 static AudioObjectPropertyAddress cfInAddress(AudioObjectPropertySelector selector, AudioObjectPropertyScope scope) {
 	AudioObjectPropertyAddress a = {selector, scope, kAudioObjectPropertyElementMain};

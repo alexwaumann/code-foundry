@@ -9,9 +9,9 @@ import (
 )
 
 // The poll fixtures are real responses to pollPlan.build documents, captured
-// 2026-10-08 (see docs/notes/gh-viewer-polling.md for the recipe); their stats part
-// (m<k>, r<i>_m<k>, contributions, r<i>.history) was recaptured on 2026-10-17 for six
-// months (docs/notes/gh-stats-six-months.md):
+// 2026-10-08 (GH_DUMP_QUERIES=<dir> writes the documents to send again); their stats
+// part (m<k>, r<i>_m<k>, contributions, r<i>.history) was recaptured on 2026-10-17
+// for six months:
 //
 //   - poll_partial.json: the authenticated account (no pull requests), viewer sanitized
 //     to octocat, with a repository that does not exist (a partial error at r3).

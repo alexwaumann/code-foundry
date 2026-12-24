@@ -44,8 +44,8 @@ func (c *testClock) opts(interval ...time.Duration) func(*Options) {
 	}
 }
 
-// A snooze only hides the thread (docs/notes/snooze-without-teardown.md): its process, its
-// shells and its pin stay as they are; an archived thread is unarchived.
+// A snooze only hides the thread: its process, its shells and its pin stay as they are; an
+// archived thread is unarchived.
 func TestSnooze(t *testing.T) {
 	t.Parallel()
 	tests := []struct {

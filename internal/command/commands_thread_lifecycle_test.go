@@ -88,7 +88,7 @@ func TestThreadLifecycleCommands(t *testing.T) {
 			wantReqs: []proto.Message{&v1.CreateThreadRequest{ProjectId: "r1", PermissionMode: auto, NewWorktree: &v1.NewWorktree{}}}},
 		{name: "base needs new worktree", cmd: "thread.new", args: map[string]string{"project": "r1", "base": "main"}, wantErr: command.ErrInvalidArgs},
 		// --base-from-origin overrides projects.base_from_origin for this worktree; unset
-		// leaves the field nil so the setting decides (docs/notes/thread-new-base-origin.md).
+		// leaves the field nil so the setting decides.
 		{name: "new worktree from a local branch, not origin's", cmd: "thread.new",
 			args: map[string]string{"project": "r1", "new-worktree": "true", "base": "feat/lead", "base-from-origin": "no"},
 			wantReqs: []proto.Message{&v1.CreateThreadRequest{ProjectId: "r1", PermissionMode: auto,
@@ -179,8 +179,7 @@ func TestThreadLifecycleCommands(t *testing.T) {
 			wantMsg:  "created thread s1 in /wt",
 			wantReqs: []proto.Message{&v1.CreateThreadRequest{WorktreePath: "/wt", Model: "claude-opus-5-5[1m]", PermissionMode: auto}}, wantIntent: focusIntent("s1")},
 		{name: "new model outside the registry", cmd: "thread.new", args: map[string]string{"worktree": "/wt", "model": "claude-opus-5-5"}, wantErr: command.ErrInvalidArgs},
-		// Gone (docs/notes/thread-lifecycle.md): a message starts a thread, the daemon
-		// stops idle ones.
+		// Gone: a message starts a thread, the daemon stops idle ones.
 		{name: "no close", cmd: "thread.close", args: map[string]string{"id": "s5"}, wantErr: command.ErrUnknownCommand},
 		{name: "no reconnect", cmd: "thread.reconnect", args: map[string]string{"id": "s5"}, current: disconnected, wantErr: command.ErrUnknownCommand},
 		{name: "rename", cmd: "thread.rename", ctx: command.Context{ActiveThreadID: "s5"}, args: map[string]string{"name": "new"},
@@ -209,7 +208,7 @@ func TestThreadLifecycleCommands(t *testing.T) {
 			ctx: command.Context{ActiveThreadID: "s5", Window: true, ActiveView: "thread", ActiveWorkspaceID: "w-1"}, args: map[string]string{"project": "api"},
 			current:  &v1.Thread{ProjectId: "web", ProjectIds: []string{"web"}, WorkspaceId: "w-1"},
 			wantReqs: []proto.Message{&v1.GetThreadRequest{Id: "s5"}, &v1.RunInThreadRequest{Id: "s5", ProjectId: "api"}}},
-		// Nowhere else to run (fuzz D finding 10): the GUI is not offered it; the CLI is, and the daemon says why.
+		// Nowhere else to run: the GUI is not offered it; the CLI is, and the daemon says why.
 		{name: "run in from the GUI: one project, no workspace", cmd: "thread.run-in",
 			ctx: command.Context{ActiveThreadID: "s5", Window: true, ActiveView: "thread"}, args: map[string]string{"project": "api"},
 			current: &v1.Thread{ProjectId: "web", ProjectIds: []string{"web"}}, wantErr: command.ErrUnavailable},
@@ -299,10 +298,10 @@ func TestThreadLifecycleCommands(t *testing.T) {
 	}
 }
 
-// Which thread-starting calls move the windows (docs/notes/child-never-takes-view.md):
-// the user's own creation does; a thread another thread created (created-by) never does,
-// --focus or not; focus=false (what a page's bridge sends unless the page asks) does not;
-// thread.focus does, explicitly, so the window selects even a hidden child.
+// Which thread-starting calls move the windows: the user's own creation does; a thread
+// another thread created (created-by) never does, --focus or not; focus=false (what a
+// page's bridge sends unless the page asks) does not; thread.focus does, explicitly, so
+// the window selects even a hidden child.
 func TestThreadCreatedFocus(t *testing.T) {
 	for _, tt := range []struct {
 		name string

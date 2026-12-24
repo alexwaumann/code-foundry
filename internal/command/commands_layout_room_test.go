@@ -11,9 +11,8 @@ import (
 	layoutstore "github.com/alexwaumann/code-foundry/internal/store/layout"
 )
 
-// A space holds only as many open panes as fit (docs/notes/shell-model.md, "Room for panes";
-// docs/notes/shell-25f-sizes.md). The seeded Main space has two panes in a row in the default
-// 1180 x 820 area: a third column does not fit, a row under them does.
+// A space holds only as many open panes as fit. The seeded Main space has two panes in a row
+// in the default 1180 x 820 area: a third column does not fit, a row under them does.
 func TestLayoutVerbsRefuseWithoutRoom(t *testing.T) {
 	tests := []struct {
 		name string

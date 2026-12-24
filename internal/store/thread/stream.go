@@ -19,8 +19,7 @@ import (
 // The stdio runner: a thread's claude runs as `claude -p` over stream-json
 // (claudestream). The control protocol carries the conversation, permission requests,
 // interrupts and mode switches; the transcript is still tailed for naming, usage, PR
-// links and /clear (runner.go). See docs/notes/rendered-threads-1-daemon.md and
-// docs/notes/rendered-only-daemon.md.
+// links and /clear (runner.go).
 
 // Stream timing.
 const (

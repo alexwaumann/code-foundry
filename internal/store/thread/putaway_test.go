@@ -657,9 +657,9 @@ func TestPutAwaySelfArchiveWakesNoOne(t *testing.T) {
 	}
 }
 
-// Snoozing leaves the status as it is (docs/notes/snooze-without-teardown.md): a working
-// thread works on, one asking still asks, an idle one is idle, and what was wrong before
-// stays. Nothing reads "interrupted" or "snoozed".
+// Snoozing leaves the status as it is: a working thread works on, one asking still asks,
+// an idle one is idle, and what was wrong before stays. Nothing reads "interrupted" or
+// "snoozed".
 func TestSnoozeStatus(t *testing.T) {
 	t.Parallel()
 	snooze := func(e *env, id string) (Thread, error) { return e.m.Snooze(e.ctx(), id, time.Now().Add(time.Hour)) }

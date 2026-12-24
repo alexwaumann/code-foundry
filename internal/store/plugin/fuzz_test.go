@@ -14,8 +14,8 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk/unstable/hostkit"
 )
 
-// Fuzz targets for the daemon side of plugins (docs/notes/plugins-9-fuzz.md). `make fuzz`
-// runs each briefly; regression inputs live in testdata/fuzz/<target>/.
+// Fuzz targets for the daemon side of plugins. `make fuzz` runs each briefly; regression
+// inputs live in testdata/fuzz/<target>/.
 
 // FuzzDecodePage: an accepted page is stable JSON that is accepted again, so a viewer never
 // gets what the daemon itself would refuse.

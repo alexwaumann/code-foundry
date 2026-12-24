@@ -13,7 +13,7 @@ import (
 // "Bash make check". The projector follows the top-level tool calls in flight (busyCalls);
 // the runner publishes the latest started one's line with the status (runner.go
 // publishStatus), only while the status is busy and not compacting (busyToolFor). Not
-// persisted. See docs/notes/sidebar-inbox-1-busy-tool.md.
+// persisted.
 
 // maxBusyTool caps the line in runes; the row truncates it further.
 const maxBusyTool = 160

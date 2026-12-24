@@ -8,10 +8,9 @@ import (
 	"strings"
 )
 
-// Deleting a branch whose worktree is gone (docs/notes/orch-cli-batch.md, W4 finding 3):
-// once `project worktree remove` ran, --delete-branch had nothing to point at, and an
-// orchestrator told to discard a child's work deleted the branch (and origin's) with raw
-// git behind the daemon's back.
+// Deleting a branch whose worktree is gone: once `project worktree remove` ran,
+// --delete-branch had nothing to point at, and an orchestrator told to discard a child's
+// work deleted the branch (and origin's) with raw git behind the daemon's back.
 
 // DeleteBranchOptions configures GitChanges.DeleteBranch.
 type DeleteBranchOptions struct {

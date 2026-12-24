@@ -6,7 +6,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/claudestream"
 )
 
-// Context totals of rendered threads (docs/notes/rendered-threads-cold-cache.md).
+// Context totals of rendered threads.
 //
 // After every result the thread records its context size (Thread.ContextTokens), the
 // model that answered and when (LastResultAt). The prompt cache refreshes on every hit,

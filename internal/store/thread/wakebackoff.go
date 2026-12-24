@@ -2,7 +2,7 @@ package thread
 
 import "time"
 
-// Wakes to a thread whose Claude does not start (docs/notes/thread-lifecycle-fixes.md).
+// Wakes to a thread whose Claude does not start.
 //
 // A wake to a stopped thread starts it (drain → Send → startStopped). When Claude
 // cannot start (logged out, expired credentials, a broken install), every timer or

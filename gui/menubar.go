@@ -9,7 +9,7 @@ import (
 // bar: the hold key has to work with no window open, so closing the window hides it, and the
 // Dock icon goes with it, instead of quitting. Quit (the menu bar item's, ⌘Q, a relaunch)
 // still ends the process. With either off nothing here acts: the window closes and the app
-// quits, as ever (docs/notes/dictate-anywhere-settings.md).
+// quits, as ever.
 
 // menuBarHost is what menuBar asks of AppKit (appMenuBarHost; a fake in tests). A menuBar
 // calls it with its lock held and from any goroutine, never from the main thread.

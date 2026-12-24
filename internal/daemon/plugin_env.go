@@ -11,10 +11,9 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/termlabel"
 )
 
-// The plugins' session environment beyond a thread's spawn
-// (docs/notes/plugins-env-restart.md): running threads learn that it changed
-// (startPluginEnvWatch), and new shells get it when they start
-// (pluginShellExtras).
+// The plugins' session environment beyond a thread's spawn: running threads
+// learn that it changed (startPluginEnvWatch), and new shells get it when
+// they start (pluginShellExtras).
 
 // envChecker is the thread store's staleness check (thread.Manager.CheckSpawnExtras).
 type envChecker interface{ CheckSpawnExtras(ctx context.Context) }

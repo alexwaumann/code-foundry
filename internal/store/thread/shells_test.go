@@ -95,9 +95,8 @@ func TestRemoveFailsWhileAShellWillNotDie(t *testing.T) {
 }
 
 // Options.ShellsGoing hears of an archive and a removal before the thread's shells go: a
-// shell is still running when it is called (docs/notes/shell-6-lifecycle.md), and gone
-// after. A snooze and a save for later remove nothing and call nothing: the shell runs on
-// (docs/notes/snooze-without-teardown.md).
+// shell is still running when it is called, and gone after. A snooze and a save for later
+// remove nothing and call nothing: the shell runs on.
 func TestShellsGoingBeforeTheShellsGo(t *testing.T) {
 	t.Parallel()
 	type call struct {

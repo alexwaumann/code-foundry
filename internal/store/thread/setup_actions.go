@@ -11,9 +11,8 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/project"
 )
 
-// The ways out of a setup that did not finish (docs/notes/instant-threads-2-actions.md).
-// The GUI's composer note offers them after a failure or a cancel, and Cancel during a
-// setup:
+// The ways out of a setup that did not finish. The GUI's composer note offers them after
+// a failure or a cancel, and Cancel during a setup:
 //
 //   - RetrySetup goes on at the step that failed, what is done staying done; after a cancel
 //     it starts over, since nothing is left.

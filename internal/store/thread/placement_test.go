@@ -6,9 +6,8 @@ import (
 	"testing"
 )
 
-// The inheritance matrix (docs/notes/workspaces-v2-handoff.md §4): a thread made inside
-// another copies its set, branch, workspace, primary and mode unless told otherwise;
-// like is the same, explicit.
+// The inheritance matrix: a thread made inside another copies its set, branch,
+// workspace, primary and mode unless told otherwise; like is the same, explicit.
 func TestDecidePlacement(t *testing.T) {
 	t.Parallel()
 	// A multi-project parent in worktree mode on feat/x, running in web.
@@ -130,7 +129,7 @@ func TestDecidePlacement(t *testing.T) {
 		{name: "like of a thread without a project, with a workspace: the workspace places it", src: &home, explicit: true,
 			req:  placeRequest{workspaceID: "w-9", wsMembers: []string{"docs"}, wsDefault: "docs"},
 			want: placement{projectIDs: []string{"docs"}, primary: "docs", workspaceID: "w-9"}},
-		// thread new-like --project workspace: the like thread's own workspace folder (fuzz D finding 2).
+		// thread new-like --project workspace: the like thread's own workspace folder.
 		{name: "like: its workspace's folder as the primary", src: &wtParent, cos: wtCheckouts, explicit: true,
 			req:  placeRequest{wsPrimary: true},
 			want: placement{projectIDs: []string{"api", "web"}, workspacePrimary: true, worktreeMode: true, branch: "feat/x", workspaceID: "w-1", from: "p"}},

@@ -11,14 +11,14 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// A thread's subtree (docs/notes/orch-descendants.md): thread.list, thread.reports and
-// thread.archive take descendants-of, the thread whose tree to act on. The daemon
-// selects it (ThreadFilter.descendants_of: tree order, Thread.depth, totals), so it
-// composes with the other filters; created-by stays one level. The list and the
-// reports indent each row two spaces per level under the root, with "↳ " before the
-// name of a thread below it, and add each thread's cost and a total line. Archive acts
-// on the threads below the root (the root too with include-root) and always confirms:
-// the caller has not seen the ids.
+// A thread's subtree: thread.list, thread.reports and thread.archive take
+// descendants-of, the thread whose tree to act on. The daemon selects it
+// (ThreadFilter.descendants_of: tree order, Thread.depth, totals), so it composes with
+// the other filters; created-by stays one level. The list and the reports indent each
+// row two spaces per level under the root, with "↳ " before the name of a thread below
+// it, and add each thread's cost and a total line. Archive acts on the threads below
+// the root (the root too with include-root) and always confirms: the caller has not
+// seen the ids.
 
 // descendantsArg is the descendants-of arg of thread.list, thread.reports and
 // thread.archive, with what it does there.

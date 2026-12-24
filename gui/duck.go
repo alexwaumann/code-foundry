@@ -17,10 +17,10 @@ import (
 	"time"
 )
 
-// "Other audio: Lower" (docs/notes/dictation-other-audio.md): while a hold lasts, the default
-// output ramps down to duckFactor of its volume and back. The ramp is Hex's output_ducking.rs
-// (MIT, see frontend/public/HEX-LICENSE.md). It runs on the ducker's one goroutine, so nothing
-// the hold does ever waits for it.
+// "Other audio: Lower": while a hold lasts, the default output ramps down to duckFactor of its
+// volume and back. The ramp is Hex's output_ducking.rs (MIT, see
+// frontend/public/HEX-LICENSE.md). It runs on the ducker's one goroutine, so nothing the hold
+// does ever waits for it.
 //
 // The volume must never stay low. A marker on disk says what to put back from before the first
 // write until the volume is back, so a crash or a kill is put right at the next launch.

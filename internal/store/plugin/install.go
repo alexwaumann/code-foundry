@@ -20,7 +20,7 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk/unstable/pack"
 )
 
-// Install, uninstall and dev links (docs/notes/plugins-7-registry.md).
+// Install, uninstall and dev links.
 //
 // An install resolves its ref (a registry name, a GitHub release, or a folder), downloads
 // this platform's tarball into plugins/.staging/<name>-*/, checks its SHA-256 (the index

@@ -9,12 +9,11 @@ import (
 	"time"
 )
 
-// Stop waiting (docs/notes/wait-list-daemon.md): the user takes back a thread that would
-// otherwise be woken. Everything that would wake it goes, in one step: its subscriptions
-// of every kind (a repeat one too), the wakes already queued or held for it, and its
-// background shells. It only stops listening: its child threads keep working, and its
-// subagents run to their end (nothing can stop one run), so a thread with subagents
-// stays waiting on them.
+// Stop waiting: the user takes back a thread that would otherwise be woken. Everything
+// that would wake it goes, in one step: its subscriptions of every kind (a repeat one
+// too), the wakes already queued or held for it, and its background shells. It only
+// stops listening: its child threads keep working, and its subagents run to their end
+// (nothing can stop one run), so a thread with subagents stays waiting on them.
 
 // StopWaitingResult is what StopWaiting did.
 type StopWaitingResult struct {

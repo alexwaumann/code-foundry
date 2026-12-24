@@ -18,11 +18,11 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// thread.reports (docs/notes/agent-cli-feedback-2.md): the reports of many threads in
-// one call, for an agent that created them and would otherwise read each with
-// thread.get or harvest its wake messages. It reads ThreadService.List with a
-// ThreadFilter like thread.list; the report status is filtered here, since the filter
-// has no field for it. --json has a compact ReportedThread for each, not whole threads.
+// thread.reports: the reports of many threads in one call, for an agent that created
+// them and would otherwise read each with thread.get or harvest its wake messages. It
+// reads ThreadService.List with a ThreadFilter like thread.list; the report status is
+// filtered here, since the filter has no field for it. --json has a compact
+// ReportedThread for each, not whole threads.
 
 // ThreadReportsStatuses are thread.reports' status values: a report status
 // (ThreadReportStatuses), finished for the daemon's own, or none for threads without a

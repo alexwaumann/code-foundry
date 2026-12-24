@@ -8,8 +8,8 @@ import (
 )
 
 // autoSavedWords is what thread.get adds after "saved for later" for a thread auto-tidy saved
-// (Thread.auto_saved_after; docs/notes/auto-tidy.md): " automatically, after 3 days without
-// activity"; "" for one the user saved.
+// (Thread.auto_saved_after): " automatically, after 3 days without activity"; "" for one the
+// user saved.
 func autoSavedWords(after *durationpb.Duration) string {
 	if after == nil || after.AsDuration() <= 0 {
 		return ""

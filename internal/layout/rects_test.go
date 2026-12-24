@@ -11,7 +11,7 @@ import (
 	"testing"
 )
 
-// rectCase is one entry of testdata/rects.json (docs/notes/shell-1-layout-model.md).
+// rectCase is one entry of testdata/rects.json.
 type rectCase struct {
 	Doc        string                       `json:"doc"`
 	Root       *Node                        `json:"root"`

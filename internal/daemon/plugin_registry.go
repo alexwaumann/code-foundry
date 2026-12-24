@@ -13,8 +13,8 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/update"
 )
 
-// The plugin registries (docs/notes/plugins-7-registry.md): the client the plugin store
-// installs through, the plugins.registries setting, and the update check.
+// The plugin registries: the client the plugin store installs through, the
+// plugins.registries setting, and the update check.
 
 // pluginRegistryClient reads the plugins.registries setting's registries, github.com
 // ones with the user's gh (advanced.gh_path, else PATH and Homebrew), and caches their

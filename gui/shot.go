@@ -10,13 +10,13 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 )
 
-// Plugin surface shots (docs/notes/plugin-surface-shot-host.md): the daemon hands the host
-// each `plugin surface --shot` request on UiService.WatchShots (shotwatch.go). The host
-// draws the surface in a window the user never sees (shot_darwin.go), with the shot page
-// (frontend/shot.html), snapshots the webview and answers with UiService.PublishShot. One
-// request at a time, in the order they came. A request with a page is a page check
-// (docs/notes/page-self-check.md): the page renders it in a card's frame and reports what it
-// saw (Checked); the host snapshots the frame when asked and answers with the report.
+// Plugin surface shots: the daemon hands the host each `plugin surface --shot` request on
+// UiService.WatchShots (shotwatch.go). The host draws the surface in a window the user never
+// sees (shot_darwin.go), with the shot page (frontend/shot.html), snapshots the webview and
+// answers with UiService.PublishShot. One request at a time, in the order they came. A
+// request with a page is a page check: the page renders it in a card's frame and reports
+// what it saw (Checked); the host snapshots the frame when asked and answers with the
+// report.
 
 const (
 	// shotHostTimeout is how long a request has from the moment the host receives it to

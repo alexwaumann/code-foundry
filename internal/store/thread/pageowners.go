@@ -8,12 +8,12 @@ import (
 	"time"
 )
 
-// Pages' owners (docs/notes/page-ownership-daemon.md): the daemon keeps which thread owns
-// each HTML page file, so the GUI gives a page its thread's bridge without the thread's
-// log. This store says when a thread shows a page (ShowHTML: view.inline) or its Claude
-// writes or edits one (a Write, Edit or MultiEdit call that succeeded, the thread's own or
-// a subagent's); the page store (internal/store/page) keeps it, latest wins. A page written
-// any other way (a Bash redirect, a script) is not seen here: it is owned once it is shown.
+// Pages' owners: the daemon keeps which thread owns each HTML page file, so the GUI gives a
+// page its thread's bridge without the thread's log. This store says when a thread shows a
+// page (ShowHTML: view.inline) or its Claude writes or edits one (a Write, Edit or
+// MultiEdit call that succeeded, the thread's own or a subagent's); the page store
+// (internal/store/page) keeps it, latest wins. A page written any other way (a Bash
+// redirect, a script) is not seen here: it is owned once it is shown.
 //
 // A page its Claude creates is also trusted (createdPage). Nothing else here grants trust:
 // not a show, not an edit, not a transcript's replay.

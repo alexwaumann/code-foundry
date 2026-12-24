@@ -18,7 +18,7 @@ var promptScopes = map[v1.PromptScope]thread.PromptScope{
 	v1.PromptScope_PROMPT_SCOPE_ALL:     thread.PromptScopeAll,
 }
 
-// ListPrompts lists the prompts the user sent (docs/notes/prompt-history-1-daemon.md).
+// ListPrompts lists the prompts the user sent.
 func (h *Thread) ListPrompts(ctx context.Context, req *connect.Request[v1.ListPromptsRequest]) (*connect.Response[v1.ListPromptsResponse], error) {
 	m := req.Msg
 	ps, err := h.store.ListPrompts(ctx, thread.PromptQuery{Scope: promptScopes[m.GetScope()], ThreadID: m.GetThreadId(),

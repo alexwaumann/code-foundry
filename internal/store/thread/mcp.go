@@ -12,13 +12,13 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/claudestream"
 )
 
-// A thread's MCP servers (docs/notes/mcp-panel.md). Claude pushes nothing when
-// a server's status changes, so the runner asks (mcp_status) after every system/init,
-// i.e. at the start of each turn, again every few seconds while a server is still
-// connecting, and after the user's own reconnects. The answer is cached on the thread's
-// log and persisted (threadcache_db.go): a thread whose process stopped (lifecycle.go)
-// keeps its last check, also across a daemon restart. Every new answer is an McpChanged
-// event in the thread's seq order, so ThreadService.WatchThread carries it.
+// A thread's MCP servers. Claude pushes nothing when a server's status changes, so the
+// runner asks (mcp_status) after every system/init, i.e. at the start of each turn,
+// again every few seconds while a server is still connecting, and after the user's own
+// reconnects. The answer is cached on the thread's log and persisted
+// (threadcache_db.go): a thread whose process stopped (lifecycle.go) keeps its last
+// check, also across a daemon restart. Every new answer is an McpChanged event in the
+// thread's seq order, so ThreadService.WatchThread carries it.
 
 // McpTrigger says what made the daemon check the servers.
 type McpTrigger string

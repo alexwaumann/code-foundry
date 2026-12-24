@@ -5,7 +5,7 @@ import (
 	"slices"
 )
 
-// Branch links (docs/notes/linked-prs-branch.md, docs/notes/linked-prs-default-branch.md).
+// Branch links.
 //
 // A thread's links also include every pull request whose head is a branch the thread
 // works on, in its project's repository, other than the project's default branch. The

@@ -14,17 +14,16 @@
 //   - An action run in a terminal (internal/store/action) has Kind = KindAction, the
 //     same owner labels as a shell (Thread, Project, Worktree), plus Action (the action's
 //     id), ActionName (its name when it started) and ActionRun (the run's id).
-//   - A skill's setup script (skill.setup; docs/notes/skills-2-lifecycle.md) has Kind =
-//     KindSetup, the same owner labels as a shell, plus Skill (the skill's name) and
-//     Title ("Setup <name>", the tab's title). Like an action run it stays when it exits,
-//     so the output can be read; the daemon records a setup that exited 0.
+//   - A skill's setup script (skill.setup) has Kind = KindSetup, the same owner labels as
+//     a shell, plus Skill (the skill's name) and Title ("Setup <name>", the tab's title).
+//     Like an action run it stays when it exits, so the output can be read; the daemon
+//     records a setup that exited 0.
 //
-// A free shell (terminal.new-free; docs/notes/shell-5-terminal.md) has Kind = KindShell and
-// no owner labels at all: no Thread, Project or Worktree. It starts in the home directory
-// and belongs to the window's tab that shows it, not to a thread or a project: the
-// reaper removes it when it exits, and never because a thread, worktree or project went
-// away. IsFree tells it apart; it is an explicit case, not a shell whose owner is
-// missing.
+// A free shell (terminal.new-free) has Kind = KindShell and no owner labels at all: no
+// Thread, Project or Worktree. It starts in the home directory and belongs to the window's
+// tab that shows it, not to a thread or a project: the reaper removes it when it exits, and
+// never because a thread, worktree or project went away. IsFree tells it apart; it is an
+// explicit case, not a shell whose owner is missing.
 //
 // A thread's shell may sit in its quick slot (Slot = SlotQuick): the one terminal under the
 // thread's conversation. A thread has at most one running quick shell; terminal.new
@@ -34,11 +33,11 @@
 // id, so whatever showed the old terminal (a tab) can move to the new one before the old
 // one is removed.
 //
-// A plugin's terminal (terminal/create; docs/notes/plugins-6-thread-terminal.md) has Kind
-// = KindPlugin, Plugin = the plugin's name and Title = the title it gave. It belongs to
-// the plugin, not to a thread or worktree: the plugin's surfaces show it, and the bottom
-// panel shows it only when the user opens it there. It is closed when the plugin is
-// disabled or uninstalled; terminal.close and the shell reaper leave it alone.
+// A plugin's terminal (terminal/create) has Kind = KindPlugin, Plugin = the plugin's name
+// and Title = the title it gave. It belongs to the plugin, not to a thread or worktree:
+// the plugin's surfaces show it, and the bottom panel shows it only when the user opens
+// it there. It is closed when the plugin is disabled or uninstalled; terminal.close and
+// the shell reaper leave it alone.
 //
 // Claude itself never runs in a terminal. A terminal without labels
 // (TerminalService.Create called directly) belongs to nothing.

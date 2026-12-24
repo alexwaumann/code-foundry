@@ -15,9 +15,9 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/dictate"
 )
 
-// The Mac's input devices for the Microphone row (docs/notes/dictation-microphone.md). The host
-// lists them and reports to the daemon as it reports Accessibility: only while dictation is on,
-// when the snapshot says otherwise, so a restarted daemon is told again.
+// The Mac's input devices for the Microphone row. The host lists them and reports to the daemon
+// as it reports Accessibility: only while dictation is on, when the snapshot says otherwise, so
+// a restarted daemon is told again.
 
 const (
 	// inputRecheck catches what no notification says: the lid, a missed change.

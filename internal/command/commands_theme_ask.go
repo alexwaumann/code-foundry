@@ -17,12 +17,11 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// theme.ask (docs/notes/theme-model-flow.md): "Ask the model" on the Themes page. It
-// starts a no-project thread (cwd $HOME) whose first message is the user's description,
-// with the context in the thread's own system prompt append (docs/notes/theme-followups.md),
-// and focuses it; the model saves and applies the theme with theme.save, whose card and
-// toast follow. --pair asks for the other scheme's pair of one of the user's themes (the
-// editor's "Also make a light pair").
+// theme.ask: "Ask the model" on the Themes page. It starts a no-project thread (cwd $HOME)
+// whose first message is the user's description, with the context in the thread's own system
+// prompt append, and focuses it; the model saves and applies the theme with theme.save,
+// whose card and toast follow. --pair asks for the other scheme's pair of one of the user's
+// themes (the editor's "Also make a light pair").
 
 // ThemeAskDeps are theme.ask's dependencies.
 type ThemeAskDeps struct {

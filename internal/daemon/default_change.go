@@ -12,9 +12,9 @@ import (
 )
 
 // A changed default keeps the old value on a home from before the change, and tells the
-// user once that the new one exists (docs/notes/threads-open-as-3-default.md). The settings
-// store owns the step and its markers (internal/store/settings defaultchange.go); this is
-// the glue: whether the home is new, and the notice.
+// user once that the new one exists. The settings store owns the step and its markers
+// (internal/store/settings defaultchange.go); this is the glue: whether the home is new,
+// and the notice.
 
 // homeExisted reports whether the home has data from before this start: its database. Every
 // daemon start opens (and so creates) it, so a home without one has never run a daemon.

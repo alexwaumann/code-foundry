@@ -13,10 +13,10 @@ import (
 )
 
 // A pull request a command opens (pr.create, which also answers with the branch's open
-// one; pr.revert) is linked to the thread that ran it, the way thread.pr.link links one
-// (docs/notes/pr-create-links-thread.md): deduplicated by URL, never removed, copied up
-// the CreatedBy chain. The thread is Context.CallerThreadID: the thread whose CLI ran the
-// command, or the thread selected in the app. No thread, no link.
+// one; pr.revert) is linked to the thread that ran it, the way thread.pr.link links one:
+// deduplicated by URL, never removed, copied up the CreatedBy chain. The thread is
+// Context.CallerThreadID: the thread whose CLI ran the command, or the thread selected in
+// the app. No thread, no link.
 
 // ThreadLink is what linking an opened pull request to the calling thread did, in
 // pr.create's --json as "threadLink".

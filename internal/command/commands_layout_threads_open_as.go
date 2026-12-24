@@ -30,8 +30,7 @@ func (ThreadsOpenAs) Values() []string {
 }
 
 // threadsOpenAsCommand is layout.threads-open-as.preview: the count the GUI's confirm dialog
-// shows before `settings.set layout.threads_open_as …` converts the layout
-// (docs/notes/threads-open-as-1-rules.md).
+// shows before `settings.set layout.threads_open_as …` converts the layout.
 func (l layout) threadsOpenAsCommand() Command {
 	return Command{
 		Internal: ForWindow,

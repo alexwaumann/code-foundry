@@ -7,12 +7,12 @@ import (
 	"os"
 )
 
-// A page a thread shows paints in the app's theme from its first byte
-// (docs/notes/inline-page-frame.md). The GUI draws the theme's surface behind the document:
-// HtmlFrame's box behind an iframe, the page view itself behind a trusted page
-// (pageview_darwin.m). A document that has not painted yet, or has no background of its own,
-// shows it through a transparent canvas, where one with no colour-scheme would get a white
-// one in a dark frame. So the daemon writes, as the first thing in the document's <head>,
+// A page a thread shows paints in the app's theme from its first byte. The GUI draws the
+// theme's surface behind the document: HtmlFrame's box behind an iframe, the page view
+// itself behind a trusted page (pageview_darwin.m). A document that has not painted yet, or
+// has no background of its own, shows it through a transparent canvas, where one with no
+// colour-scheme would get a white one in a dark frame. So the daemon writes, as the first
+// thing in the document's <head>,
 //
 //	<meta name="color-scheme" content="dark">
 //	<style>:where(html){--cf-page-canvas:transparent}</style>

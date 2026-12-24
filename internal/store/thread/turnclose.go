@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// Closing a turn whose process ended without a result (docs/notes/thread-fold-1-daemon.md).
+// Closing a turn whose process ended without a result.
 //
 // Claude ends every turn it runs with a result (project.go writes the turn_end), an
 // interrupt included. When the process itself ends while a turn is open there is no
@@ -71,11 +71,11 @@ func isForkNote(it Item) bool {
 
 // startsTurn reports whether an item of kind k can be a turn's first: not an error, a
 // note, an html or theme item or a command output. Those are what the daemon appends on
-// its own, outside a turn too: a note, an html or theme item a verb put in an idle thread
-// (inline-html-2-fixes.md), an effort restart's "Set reasoning to …" and "Restarted
-// Claude". Alone they are no turn, so a process ending after them writes no
-// "Interrupted" turn end; inside a turn they follow its first message. A local command's
-// output comes after the message that ran it.
+// its own, outside a turn too: a note, an html or theme item a verb put in an idle
+// thread, an effort restart's "Set reasoning to …" and "Restarted Claude". Alone they are
+// no turn, so a process ending after them writes no "Interrupted" turn end; inside a turn
+// they follow its first message. A local command's output comes after the message that
+// ran it.
 func startsTurn(k ItemKind) bool {
 	return k != KindError && k != KindNote && k != KindHTML && k != KindTheme && k != KindCommandOutput
 }

@@ -2,9 +2,7 @@
 // registry (CommandService.List, []*v1.Command) and the settings schema
 // ([]*v1.SettingField): the CLI's `code-foundry guide` (Write) and the reference files
 // of the skills the daemon ships to every thread (internal/skills, WriteIndex and
-// WriteSettings). It only formats; callers list the commands and fields. See
-// docs/notes/agents-5-cli.md, docs/notes/agent-skills.md and
-// docs/notes/guide-command-index.md.
+// WriteSettings). It only formats; callers list the commands and fields.
 package guide
 
 import (
@@ -119,12 +117,10 @@ func InPluginNamespace(c *v1.Command) bool {
 }
 
 // LeftOut reports whether the guide leaves c out: the plugin namespace, the Skills
-// marketplace (skill.*: the user's settings, not an agent's work; docs/notes/
-// skills-2-lifecycle.md), dictation (dictation.*: the user's microphone;
-// docs/notes/dictation-2-daemon.md), the search dialog's history and agent search
-// (search.*: the user's; the hidden run gets its own verbs in its prompt;
-// docs/notes/search-5-agent-daemon.md), and whatever the registry marks (Command.NoIndex).
-// `code-foundry commands` and `help <command>` still show them.
+// marketplace (skill.*: the user's settings, not an agent's work), dictation (dictation.*:
+// the user's microphone), the search dialog's history and agent search (search.*: the
+// user's; the hidden run gets its own verbs in its prompt), and whatever the registry
+// marks (Command.NoIndex). `code-foundry commands` and `help <command>` still show them.
 func LeftOut(c *v1.Command) bool {
 	return c.GetNoIndex() || InPluginNamespace(c) || strings.HasPrefix(c.GetName(), "skill.") || strings.HasPrefix(c.GetName(), "dictation.") ||
 		strings.HasPrefix(c.GetName(), "search.")

@@ -12,8 +12,7 @@ import (
 // the thread's tab opens in a layout that window does not draw. The registry marks a window's
 // calls, so the layout store keeps that tab apart and the first-load import closes it: the first
 // load is one empty space. The same verbs from the CLI or a thread's model, or the CLI acting
-// on the window's tab, arrange the space on purpose, and the import leaves it as it is
-// (docs/notes/shell-24a-import-moves.md, item 3).
+// on the window's tab, arrange the space on purpose, and the import leaves it as it is.
 func TestImportAfterAnOldWindowsChord(t *testing.T) {
 	ctx := context.Background()
 	tests := []struct {

@@ -1,10 +1,10 @@
-// Package skill is the Skills marketplace store (docs/notes/skills-1-registry.md): the
-// marketplaces Claude Code has (`claude plugin marketplace list`), each checkout read
-// into plugin and skill entries (package marketplace), Browse's search over them, and
-// what is installed: Claude Code's plugins (`claude plugin list`) and the skill
-// directories in ~/.claude/skills and the disabled dir, joined with skill_installs. It
-// publishes a Snapshot on the bus whenever it re-reads. It never clones: Refresh asks
-// Claude Code to update its checkouts (`claude plugin marketplace update <name>`).
+// Package skill is the Skills marketplace store: the marketplaces Claude Code has
+// (`claude plugin marketplace list`), each checkout read into plugin and skill entries
+// (package marketplace), Browse's search over them, and what is installed: Claude
+// Code's plugins (`claude plugin list`) and the skill directories in ~/.claude/skills
+// and the disabled dir, joined with skill_installs. It publishes a Snapshot on the bus
+// whenever it re-reads. It never clones: Refresh asks Claude Code to update its
+// checkouts (`claude plugin marketplace update <name>`).
 package skill
 
 import (

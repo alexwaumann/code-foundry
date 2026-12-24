@@ -11,22 +11,20 @@ import (
 	"time"
 )
 
-// Passing a worker's question up to the user (docs/notes/pass-up-question.md). A worker's
-// question is its lead's to answer; for a product decision the lead genuinely does not
-// know, the lead runs `thread pass-up` and keeps working. The question then is an ask on
-// the lead, at the level of its own: a question item in the lead's timeline (Request.PassedUp
-// set) that the existing pending list, Needs you, the popup and the docked card show, and
-// the lead's status reads NeedsAttention "question: From <worker>: …" while it is open.
-// The answer goes straight to the worker (its question tool answered as in its own thread,
-// or a thread ask answered as the lead's message), and the lead gets a wake saying what
-// the user answered.
+// Passing a worker's question up to the user. A worker's question is its lead's to answer;
+// for a product decision the lead genuinely does not know, the lead runs `thread pass-up` and
+// keeps working. The question then is an ask on the lead, at the level of its own: a question
+// item in the lead's timeline (Request.PassedUp set) that the existing pending list, Needs
+// you, the popup and the docked card show, and the lead's status reads NeedsAttention
+// "question: From <worker>: …" while it is open. The answer goes straight to the worker (its
+// question tool answered as in its own thread, or a thread ask answered as the lead's
+// message), and the lead gets a wake saying what the user answered.
 //
 // A worker's pending question-tool prompt, its latest thread ask the lead has not
-// answered, or its pending permission prompt (docs/notes/pass-up-permission.md: the lead
-// passes one up when its own answer is refused or the call is not its to make, and the
-// app passes one up itself when the lead ended a turn it was told of it in without
-// answering, passup_backstop.go). Only by a thread above the worker (createdByLocked),
-// once per request, while it is open.
+// answered, or its pending permission prompt (the lead passes one up when its own answer
+// is refused or the call is not its to make, and the app passes one up itself when the
+// lead ended a turn it was told of it in without answering, passup_backstop.go). Only by
+// a thread above the worker (createdByLocked), once per request, while it is open.
 //
 // The open pass-ups live in memory (Manager.passUps); the item persists in the lead's log
 // as JSON, so nothing needs a migration. A daemon restart withdraws them all: the workers'

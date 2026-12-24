@@ -5,9 +5,8 @@
 // gui/frontend/themes/convert.ts (`bun run themes`) and committed; its drift test covers
 // this copy too. Never edit it by hand. The user's own themes are files in the themes
 // directory (store/usertheme, file.go); a Set is both (set.go). The colours are resolved
-// only in the GUI (docs/notes/theme-slots-1-engine.md); the daemon keeps the GUI's
-// published slots for the frame stylesheet (frame.go, docs/notes/theme-css-route.md) and
-// derives none.
+// only in the GUI; the daemon keeps the GUI's published slots for the frame stylesheet
+// (frame.go) and derives none.
 package theme
 
 import (

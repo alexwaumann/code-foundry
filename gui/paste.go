@@ -181,8 +181,8 @@ func spaceBetween(before, next string) bool {
 	return last != '\n' && first != '\n' && !strings.ContainsRune(openingPunctuation, last) && !strings.ContainsRune(closingPunctuation, first)
 }
 
-// smartSpaced is text for a caret right after previous (docs/notes/dictation-smart-spacing.md);
-// known is false when the app did not say, or text is selected, which leaves it as it is.
+// smartSpaced is text for a caret right after previous; known is false when the app did not
+// say, or text is selected, which leaves it as it is.
 func smartSpaced(text string, previous rune, known bool) string {
 	if known && needsLeadingSpace(previous, text) {
 		return " " + text

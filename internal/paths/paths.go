@@ -178,10 +178,10 @@ func (p Paths) Pages() string { return filepath.Join(p.home, "pages") }
 
 // PageStorage holds one directory per thread, named by its id, with what that thread's
 // pages kept through the bridge's cf.storage before it was kept per page file
-// (internal/store/thread pagestorage.go; docs/notes/page-storage-per-file.md): carried
-// over to the pages once, read by an older GUI, never rewritten. Removed with the thread.
-// Not under Pages: the preview route serves that, and a page's stored values (an API
-// token) are not a page's to fetch as a file.
+// (internal/store/thread pagestorage.go): carried over to the pages once, read by an
+// older GUI, never rewritten. Removed with the thread. Not under Pages: the preview route
+// serves that, and a page's stored values (an API token) are not a page's to fetch as a
+// file.
 func (p Paths) PageStorage() string { return filepath.Join(p.home, "page-storage") }
 
 // PageFileStorage holds what each page keeps through cf.storage, whichever thread it acts
@@ -219,13 +219,12 @@ func (p Paths) DisabledSkills() string { return filepath.Join(p.home, "skills", 
 func (p Paths) Memory() string { return filepath.Join(p.home, "memory") }
 
 // Themes is the user's own colour themes, one <id>.json theme file each
-// (internal/store/usertheme, docs/notes/user-themes.md). The theme.* commands write it;
-// a file written by hand is read the same way.
+// (internal/store/usertheme). The theme.* commands write it; a file written by hand is
+// read the same way.
 func (p Paths) Themes() string { return filepath.Join(p.home, "themes") }
 
 // Workspaces holds each workspace's managed dir, <home>/workspaces/<id>: its
-// instructions and skills, or links to a rooted workspace's
-// (docs/notes/workspaces-v2-2-workspaces.md).
+// instructions and skills, or links to a rooted workspace's.
 func (p Paths) Workspaces() string { return filepath.Join(p.home, "workspaces") }
 
 // DictationModels holds the dictation model (internal/store/dictation): downloaded once
@@ -253,8 +252,7 @@ func (p Paths) WindowZoom() string { return filepath.Join(p.home, "window-zoom.j
 func (p Paths) WindowFrame() string { return filepath.Join(p.home, "window-frame.json") }
 
 // LoweredAudio is the directory of markers for an output volume the GUI host has lowered for
-// a hold, one file per device, which the next launch reads after a crash
-// (docs/notes/dictation-other-audio.md).
+// a hold, one file per device, which the next launch reads after a crash.
 func (p Paths) LoweredAudio() string { return filepath.Join(p.home, "audio-lowered") }
 
 // InputNames is the last name seen for each input device, so the settings page can name a

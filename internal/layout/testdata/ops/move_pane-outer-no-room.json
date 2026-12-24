@@ -1,5 +1,5 @@
 {
-  "doc": "A pane moved onto the outer left edge is refused when the result would not fit: in a 912px wide grid the diff and the column beside it need 480 + 12 + 480 = 972px (docs/notes/shell-25f-sizes.md). The layout does not change.",
+  "doc": "A pane moved onto the outer left edge is refused when the result would not fit: in a 912px wide grid the diff and the column beside it need 480 + 12 + 480 = 972px. The layout does not change.",
   "state": {
     "v": 1,
     "spaces": [

@@ -7,8 +7,7 @@
 // settings schema at every start (internal/guide), so they never drift from the build
 // that serves them. Nothing in a skill runs a shell command when it loads (managed
 // settings may forbid it): whatever is dynamic is rendered here, including the
-// {{cf.<name>}} placeholders of static files (plugin.go). See
-// docs/notes/agent-skills.md and docs/notes/plugins-4-skill.md.
+// {{cf.<name>}} placeholders of static files (plugin.go).
 package skills
 
 import (
@@ -28,8 +27,8 @@ import (
 
 // The skills' names (their directories under .claude/skills).
 const (
-	// Entry routes a thread to the other skills and to daemon.capabilities
-	// (docs/notes/control-4-capabilities.md).
+	// Entry routes a thread to the other skills and to
+	// daemon.capabilities.
 	Entry       = "code-foundry"
 	Orchestrate = "code-foundry-orchestrate"
 	Help        = "code-foundry-help"

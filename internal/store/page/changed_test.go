@@ -10,7 +10,7 @@ import (
 
 // A new owner (Record) or another trust (SetTrust, RecordCreation) publishes Changed with the page's
 // resolved path, so every frame on it reads its access again; the same owner recording
-// again, or a page created again, is no news (docs/notes/page-access-live.md).
+// again, or a page created again, is no news.
 func TestChangedPublished(t *testing.T) {
 	e := newEnv(t)
 	b := bus.New()
@@ -69,7 +69,7 @@ func TestChangedPublished(t *testing.T) {
 
 // A write that changes a page's storage publishes StorageChanged with the page's resolved
 // path, so every open copy of the page in any client reads it again; a write that changes
-// nothing, or is refused, is no news (docs/notes/page-storage-change-event.md).
+// nothing, or is refused, is no news.
 func TestStorageChangedPublished(t *testing.T) {
 	e := newEnv(t)
 	b := bus.New()

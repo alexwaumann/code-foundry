@@ -14,8 +14,8 @@ import (
 
 // themeDeleteCommand is theme.delete: one of the user's themes (a slot on it moves first
 // to its fallback, and back if the file cannot be removed), or a file in the themes
-// directory that did not load (--file, or the id of its name; docs/notes/theme-fuzz-daemon.md).
-// Only those ask first: a curated or unknown id is refused without a confirmation.
+// directory that did not load (--file, or the id of its name). Only those ask first: a curated
+// or unknown id is refused without a confirmation.
 func themeDeleteCommand(d ThemeDeps, values func(context.Context) (map[string]string, error), set func() theme.Set,
 	setSlot func(context.Context, string, string) (string, string, error)) Command {
 	themes := d.Themes

@@ -8,9 +8,9 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// The check of the actions a page names (docs/notes/author-guides.md). A page that calls a verb of
-// cf.run with cf.invoke or an operation with cf.run, or an action with another's argument, shows
-// fine and fails only when somebody presses the button, which page.check does not do.
+// The check of the actions a page names. A page that calls a verb of cf.run with cf.invoke or an
+// operation with cf.run, or an action with another's argument, shows fine and fails only when
+// somebody presses the button, which page.check does not do.
 
 // WarnUnknownAction takes the calls, each with what is wrong with it.
 const WarnUnknownAction = "page calls actions in a way that always fails: %s. The code-foundry-pages skill's reference/verbs.md has " +

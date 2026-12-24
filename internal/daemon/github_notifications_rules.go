@@ -10,12 +10,12 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/notification"
 )
 
-// The GitHub notifications' rules (docs/notes/notifications-github.md): a pure function
-// from the GitHub store's dashboard (and the threads linked to its pull requests, and
-// the projects tracking its repositories) to the cards that should be in the bell, and
-// to which of the source's active cards are known to be gone. Only positive knowledge
-// withdraws: a pull request missing from a list cut at its page size, or known only by
-// its fingerprint, keeps its cards as they are.
+// The GitHub notifications' rules: a pure function from the GitHub store's dashboard
+// (and the threads linked to its pull requests, and the projects tracking its
+// repositories) to the cards that should be in the bell, and to which of the source's
+// active cards are known to be gone. Only positive knowledge withdraws: a pull request
+// missing from a list cut at its page size, or known only by its fingerprint, keeps its
+// cards as they are.
 
 // githubSource is the notifications' source; the bell shows it as "GitHub".
 const githubSource = notification.SourceGitHub
@@ -275,11 +275,11 @@ const (
 	whyDismissed
 )
 
-// reviewAgain is the PRs inbox's stale rule (gui/frontend/src/components/prs/reviewQueue.ts,
-// docs/notes/prs-inbox-2-gui.md) for a pull request in the reviewed list: the viewer's
-// latest review is not on the head (one without a commit counts: GitHub has none when a
-// force-push dropped it), or it was dismissed. An unknown head never makes it stale, and
-// no review of the viewer's reads as "commented", not stale.
+// reviewAgain is the PRs inbox's stale rule (gui/frontend/src/components/prs/reviewQueue.ts)
+// for a pull request in the reviewed list: the viewer's latest review is not on the head
+// (one without a commit counts: GitHub has none when a force-push dropped it), or it was
+// dismissed. An unknown head never makes it stale, and no review of the viewer's reads as
+// "commented", not stale.
 func reviewAgain(p gh.PullRequest, viewer string) (ghWhy, bool) {
 	mine, ok := latestReviewBy(p, viewer)
 	switch {

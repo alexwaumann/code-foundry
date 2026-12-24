@@ -417,7 +417,7 @@ func TestThreadWatchHeartbeatKeepsSeq(t *testing.T) {
 
 // TestThreadWatchQuietAfterSnapshot: until the interval is over, nothing follows the
 // snapshot. The heartbeats that used to chase a snapshot were for fetch in WKWebView,
-// which held a message's end back; the tunnel does not (docs/notes/ws-stall-workarounds.md).
+// which held a message's end back; the tunnel does not.
 func TestThreadWatchQuietAfterSnapshot(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		ctx, cancel := context.WithTimeout(t.Context(), 2*time.Hour)

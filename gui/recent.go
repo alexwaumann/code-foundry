@@ -11,9 +11,9 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 )
 
-// The recent dictations (docs/notes/dictation-recent.md): a dictation that landed in the wrong
-// place, or nowhere, can be had again. They are in this process's memory and nowhere else: not on
-// disk, not in a log, and the daemon has none of them. Only the picker's page is ever sent them.
+// The recent dictations: a dictation that landed in the wrong place, or nowhere, can be had
+// again. They are in this process's memory and nowhere else: not on disk, not in a log, and the
+// daemon has none of them. Only the picker's page is ever sent them.
 
 // recentMost is how many are kept.
 const recentMost = 20
@@ -131,8 +131,8 @@ const cliClientID = "cli"
 
 // composerDictations keeps what is dictated into the app's composers. The window runs those
 // sessions and puts their words in, so the host does not have them: it reads the session's stream
-// beside the window, with the token every client of the daemon has
-// (docs/notes/dictation-session-private.md). A dictation watcher's observer.
+// beside the window, with the token every client of the daemon has. A dictation watcher's
+// observer.
 type composerDictations struct {
 	recent *recentDictations
 	log    *slog.Logger

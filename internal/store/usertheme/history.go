@@ -14,12 +14,11 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/theme"
 )
 
-// Versions (docs/notes/theme-fuzz-daemon.md): every valid version of a user theme the
-// store sees replaced (a save, the editor's Save, a thread's refinement, a hand edit) or
-// removed by hand is kept in HistoryDir/<id>/<version>.json, the newest MaxHistory per
-// theme, so a theme card's Undo can put the previous colours back (Restore). Delete
-// removes a theme's versions with it. HistoryDir is a dot directory: a read skips it, and
-// the watch ignores it.
+// Versions: every valid version of a user theme the store sees replaced (a save, the
+// editor's Save, a thread's refinement, a hand edit) or removed by hand is kept in
+// HistoryDir/<id>/<version>.json, the newest MaxHistory per theme, so a theme card's Undo
+// can put the previous colours back (Restore). Delete removes a theme's versions with it.
+// HistoryDir is a dot directory: a read skips it, and the watch ignores it.
 const (
 	HistoryDir = ".history"
 	// MaxHistory bounds the versions kept per theme.

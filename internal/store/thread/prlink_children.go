@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-// Child threads' links (docs/notes/linked-prs-children.md).
+// Child threads' links.
 //
 // A thread's links include every link of the threads it created (CreatedBy), and of
 // theirs, transitively. The union is materialized: when a thread gains a link, each

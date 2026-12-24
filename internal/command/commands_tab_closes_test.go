@@ -12,8 +12,8 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// tab.closes-with-thread sets or toggles a linked tab's switch (docs/notes/tab-closes-with-thread.md);
-// a thread's own tab has none, and from inside a thread the tab must be named.
+// tab.closes-with-thread sets or toggles a linked tab's switch; a thread's own tab has none, and from
+// inside a thread the tab must be named.
 func TestTabClosesWithThread(t *testing.T) {
 	f := newLayoutFixture(t)
 	stays := func() bool { _, _, tb := f.state().FindTab("t-diff"); return tb.Stays }

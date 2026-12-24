@@ -13,7 +13,7 @@ import (
 // focus and MRU, and drags dropped on it, each with the state the daemon's op leaves. The GUI's
 // drop preview reads the same file (gui/frontend/src/shell/drag/drop.test.ts): the rectangle it
 // highlights must be the one the dropped tab's or pane's pane is drawn at after the op, rails and
-// minimums included (docs/notes/shell-25b-audits.md).
+// minimums included.
 type dropCase struct {
 	Root  *Node      `json:"root"`
 	W     float64    `json:"w"`
@@ -25,8 +25,7 @@ type dropCase struct {
 
 // dropTest is one drag: what is dragged and where it lands, in the GUI's terms (shell/drag
 // targets.ts DragSource and DropTarget), and the space after the op the drop runs; or Refused
-// when the op refuses it for want of room (fit.go): the GUI must not offer that target
-// (docs/notes/shell-25f-sizes.md).
+// when the op refuses it for want of room (fit.go): the GUI must not offer that target.
 type dropTest struct {
 	Source  dropSource `json:"source"`
 	Target  dropTarget `json:"target"`

@@ -19,16 +19,14 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk/unstable/hostkit"
 )
 
-// Plugin threads (thread/create, thread/send, thread/archive, thread/list;
-// docs/notes/plugins-6-thread-terminal.md): Claude threads a plugin owns. The
-// thread store keeps them like any thread, owned by "plugin:<name>", which hides them
-// from the user's lists; this side checks the arguments (the env and
-// add-dirs under the session environment's rules), names the owner, lets a plugin reach
-// only its own threads, archives them when the plugin is disabled (or its package goes
-// without an uninstall), and removes them when it is uninstalled or taken over by a
-// package from another source (docs/notes/plugins-plugin-threads-remove.md). A thread's
-// own env replaces its plugin's session environment for it (SessionEnvironment skips the
-// owner).
+// Plugin threads (thread/create, thread/send, thread/archive, thread/list): Claude
+// threads a plugin owns. The thread store keeps them like any thread, owned by
+// "plugin:<name>", which hides them from the user's lists; this side checks the
+// arguments (the env and add-dirs under the session environment's rules), names the
+// owner, lets a plugin reach only its own threads, archives them when the plugin is
+// disabled (or its package goes without an uninstall), and removes them when it is
+// uninstalled or taken over by a package from another source. A thread's own env
+// replaces its plugin's session environment for it (SessionEnvironment skips the owner).
 
 // ThreadSpec is a plugin thread as the thread store makes it: Env ("KEY=VALUE") and
 // AddDirs already checked.

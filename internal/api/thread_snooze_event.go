@@ -12,8 +12,8 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 )
 
-// Snoozing a thread until an event (internal/store/thread/snooze_event.go,
-// docs/notes/snooze-until-event.md).
+// Snoozing a thread until an event
+// (internal/store/thread/snooze_event.go).
 
 // snoozeUntilEvent is Snooze with an event. A thread asking it of itself needs no deferral:
 // a snooze cuts nothing off.

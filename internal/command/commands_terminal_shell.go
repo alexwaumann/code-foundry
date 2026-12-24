@@ -18,9 +18,9 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/termlabel"
 )
 
-// The terminals of the shell window (docs/notes/shell-model.md, "Terminals"): a free shell
-// that belongs to no thread or project, a reset that starts a fresh shell in the owner's
-// directory, and "Run again" for the last command.
+// The terminals of the shell window: a free shell that belongs to no thread or project, a
+// reset that starts a fresh shell in the owner's directory, and "Run again" for the last
+// command.
 
 // commandCut is how the daemon ends a command line it cut at its cap (Terminal.foreground
 // and last_command; terminal.CommandCut). A quoted line never ends in it.
@@ -48,7 +48,7 @@ func shellWindowTerminalCommands(r *Registry, d TerminalDeps, idArg ArgSpec, qui
 				"It belongs to no thread or project: it ends when it exits or is closed, never because a thread or project goes. " +
 				"--argv runs something else; with --run, a command line is typed into it once it has printed its prompt.",
 			// No key of its own: cmd+t opens one where no thread is in context (the app's
-			// presenter), and cmd+shift+t reopens a closed tab (docs/notes/shell-model.md, "Keys").
+			// presenter), and cmd+shift+t reopens a closed tab.
 			Category: "Terminal",
 			Args: []ArgSpec{
 				{Name: "argv", Type: String, Description: `Command line, split like a shell would (e.g. "htop -d 5")`},

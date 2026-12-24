@@ -3,7 +3,7 @@
 // clean whisper's output. The model itself (whisper.cpp and Silero VAD over cgo) is a
 // Backend, implemented by internal/dictate/whisper; everything here is pure Go.
 //
-// Protocol (newline-delimited JSON over stdin/stdout; docs/notes/dictation-1-engine.md):
+// Protocol (newline-delimited JSON over stdin/stdout):
 //
 //	request   {"id":n,"method":m,"params":{...}}   daemon -> engine
 //	reply     {"id":n,"result":{...}} | {"id":n,"error":{"message":"..."}}

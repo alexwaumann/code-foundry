@@ -11,10 +11,10 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 )
 
-// Thread activity drives the project store's git refreshes
-// (docs/notes/git-activity-tiers.md). The project store does not know the thread store,
-// so the daemon tells it which worktrees have a live thread (their projects are polled
-// and fetched on the live tier) and when a thread changed files in one.
+// Thread activity drives the project store's git refreshes. The project store does not
+// know the thread store, so the daemon tells it which worktrees have a live thread
+// (their projects are polled and fetched on the live tier) and when a thread changed
+// files in one.
 
 // projectActivity is the part of the project store thread activity drives.
 // *project.Git implements it.

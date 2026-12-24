@@ -4,7 +4,7 @@ import (
 	core "github.com/alexwaumann/code-foundry/internal/layout"
 )
 
-// Terminal command lines and who reads them (docs/notes/shell-24a-import-moves.md, item 7).
+// Terminal command lines and who reads them.
 //
 // A terminal's foreground and last command lines (Terminal.foreground, last_command) and the
 // line a snoozed terminal's tab keeps for "Run again" (the "ran" param, a remembered tab's

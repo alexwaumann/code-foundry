@@ -15,8 +15,8 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/update"
 )
 
-// The Skills marketplace (docs/notes/skills-1-registry.md): the store reading the
-// marketplaces Claude Code has, its start-up read and its hourly refresh.
+// The Skills marketplace: the store reading the marketplaces Claude Code has, its
+// start-up read and its hourly refresh.
 
 // newSkillStore builds the skill store. claude is the claude executable the other
 // stores run: advanced.claude_path as of the daemon's start, else "claude" from PATH.

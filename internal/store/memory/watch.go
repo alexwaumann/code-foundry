@@ -13,12 +13,11 @@ import (
 	"github.com/fsnotify/fsnotify"
 )
 
-// The directory watch (docs/notes/memory-fixes-2.md): a hand edit, a file deleted in
-// Finder or another program writing the directory reaches the Settings page within a
-// moment, not with the next read. Like the settings store's watch of settings.toml it
-// is fsnotify (kqueue here: no cgo, a descriptor per file, at most 40 entries and the
-// index). The store's own writes are seen too; their read changes nothing, so nothing
-// is published twice.
+// The directory watch: a hand edit, a file deleted in Finder or another program
+// writing the directory reaches the Settings page within a moment, not with the next
+// read. Like the settings store's watch of settings.toml it is fsnotify (kqueue here:
+// no cgo, a descriptor per file, at most 40 entries and the index). The store's own
+// writes are seen too; their read changes nothing, so nothing is published twice.
 const (
 	// watchDebounce coalesces the events one write or one save produces.
 	watchDebounce = 100 * time.Millisecond

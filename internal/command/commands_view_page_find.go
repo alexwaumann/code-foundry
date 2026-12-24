@@ -2,11 +2,11 @@ package command
 
 import "context"
 
-// The ShowView names of the find in a page (docs/notes/page-find.md): an action on per-window
-// GUI state like ViewFileSearch. page.find opens the find bar over the page with the keyboard,
-// or over the page on screen when none has it (or focuses the bar and selects its query);
-// page.find.next and page.find.previous make the next or previous match current, opening the
-// bar when it is closed. A window with no such page on screen ignores them.
+// The ShowView names of the find in a page: an action on per-window GUI state like
+// ViewFileSearch. page.find opens the find bar over the page with the keyboard, or over the
+// page on screen when none has it (or focuses the bar and selects its query); page.find.next
+// and page.find.previous make the next or previous match current, opening the bar when it is
+// closed. A window with no such page on screen ignores them.
 const (
 	ViewPageFind         = "page.find"
 	ViewPageFindNext     = "page.find.next"

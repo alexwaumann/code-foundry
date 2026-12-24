@@ -117,7 +117,7 @@ type neighbourCase struct {
 
 // neighbourCases are random trees of 3 to 9 panes (several tabs a pane, so a pane's recency is its most
 // recent tab's) with a random MRU, generated from a fixed seed. The last ten have panes the user
-// collapsed (laid out as rails by Rects, docs/notes/shell-25d-collapse.md).
+// collapsed (laid out as rails by Rects).
 func neighbourCases() []*neighbourCase {
 	r := rand.New(rand.NewPCG(13, 17))
 	var out []*neighbourCase

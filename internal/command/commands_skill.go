@@ -19,12 +19,11 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// skill.* (docs/notes/skills-2-lifecycle.md): the Skills marketplace. Browse searches
-// the marketplaces Claude Code has; install, enable, disable, update and uninstall act
-// on a marketplace plugin (through `claude plugin`) or a standalone skill (a directory
-// in ~/.claude/skills); remove deletes a local skill; setup runs a skill's setup script
-// in a terminal tab. The plugin.* commands (Code Foundry's own plugins) are
-// another thing.
+// skill.*: the Skills marketplace. Browse searches the marketplaces Claude Code has;
+// install, enable, disable, update and uninstall act on a marketplace plugin (through
+// `claude plugin`) or a standalone skill (a directory in ~/.claude/skills); remove
+// deletes a local skill; setup runs a skill's setup script in a terminal tab. The
+// plugin.* commands (Code Foundry's own plugins) are another thing.
 
 // SkillBackend is the skill store (*skill.Store) as the skill.* commands use it.
 type SkillBackend interface {

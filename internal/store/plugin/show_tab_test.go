@@ -23,8 +23,7 @@ func (o tabsOver) OpenTab(ctx context.Context, tb *core.Tab, at plugin.Placement
 // linked to the thread, placed by the rules beside it like the view.open verbs, and sends no
 // intent. One tab per surface and thread: a second call finds it, another thread gets its own.
 // The user's own call takes the focus; a thread's model, a page or a plugin never does
-// without --focus. A surface of another scope still goes to the windows as an intent
-// (docs/notes/shell-24a-import-moves.md, item 5).
+// without --focus. A surface of another scope still goes to the windows as an intent.
 func TestShowCommandOpensALinkedTab(t *testing.T) {
 	store := layouttest.New(nil)
 	// Thread s-1's tab is open beside the Projects page; s-2's is open too.

@@ -12,7 +12,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/bus"
 )
 
-// Thread items: a thread's conversation (docs/notes/rendered-threads-1-daemon.md).
+// Thread items: a thread's conversation.
 //
 // The stdio runner (stream.go) projects the CLI's stream into items (project.go). Each
 // item gets the next ordinal when it first appears; text that is still streaming lives
@@ -167,8 +167,7 @@ type Item struct {
 	PlacedAfter int64
 	// ReadAt: when Claude read a user_message that waited queued (consume's "started"),
 	// zero for every other item, and for messages read before the field existed. The GUI
-	// splits a steered turn at it (docs/notes/steer-segments.md). Not UpdatedAt: later
-	// edits move that.
+	// splits a steered turn at it. Not UpdatedAt: later edits move that.
 	ReadAt time.Time
 	// Unsent: a user_message that was queued when Claude's process ended or dropped it
 	// (closeUnfinished, a "cancelled" lifecycle, a failed delivery): Claude never read it.

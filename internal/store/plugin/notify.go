@@ -12,10 +12,9 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk/unstable/hostkit"
 )
 
-// Notifications (docs/notes/notifications-2-plugins.md): a
-// plugin posts notifications to the bell and withdraws them by key. The notification
-// store keeps them (the daemon adapts it as NotificationSink) under source = the
-// plugin's name, so a plugin only ever reaches its own keys. This side checks the
+// Notifications: a plugin posts notifications to the bell and withdraws them by key. The
+// notification store keeps them (the daemon adapts it as NotificationSink) under source
+// = the plugin's name, so a plugin only ever reaches its own keys. This side checks the
 // rate, checks that a command action names one of the plugin's own
 // manifest commands (with args that command declares), routes a notification attached to
 // wake/fire (wakes.go), and withdraws a plugin's notifications when it is disabled or

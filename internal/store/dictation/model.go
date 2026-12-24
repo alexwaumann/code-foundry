@@ -52,15 +52,14 @@ var Models = []Model{
 		Title: "Whisper Large v3 Turbo",
 		Sources: []Source{
 			// A copy on the app's release repository, first: gh reaches GitHub through
-			// the user's login and proxy where huggingface.co is blocked
-			// (docs/notes/dictation-6-model-mirror.md). Pinned rather than
-			// version.Repo(), so dev builds and a release-repo override find it too.
+			// the user's login and proxy where huggingface.co is blocked. Pinned
+			// rather than version.Repo(), so dev builds and a release-repo override
+			// find it too.
 			{GitHub: &ReleaseAsset{Repo: "alexwaumann/code-foundry", Tag: "models-whisper-large-v3-turbo-q8_0", Asset: "ggml-large-v3-turbo-q8_0.bin"}},
 			{URL: "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q8_0.bin"},
 		},
 		// The Git LFS oid of the file at that URL, checked against a download on
-		// 2026-10-29 (docs/notes/dictation-2-daemon.md); the release asset's digest is
-		// the same.
+		// 2026-10-29; the release asset's digest is the same.
 		Size:   874188075,
 		SHA256: "317eb69c11673c9de1e1f0d459b253999804ec71ac4c23c17ecf5fbe24e259a1",
 	},

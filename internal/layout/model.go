@@ -4,9 +4,8 @@
 //
 // It does no I/O and imports no store. Operations are values (Op) applied by Apply to a copy
 // of a State; the result is always in normal form (Check), or the operation fails and the
-// State it was given is untouched. The specification is docs/notes/shell-model.md; the build is
-// summed up in docs/notes/shell-build.md; this package's decisions and its JSON test case format are
-// in docs/notes/shell-1-layout-model.md.
+// State it was given is untouched. What each op does is pinned by a case in testdata/ops, one JSON
+// file each (cases_test.go).
 package layout
 
 import (
@@ -100,7 +99,7 @@ type Tab struct {
 	// Stays: "Closes with thread" is off for this linked tab (owners.go): it stays where it is
 	// when its owners' tabs close, move or are replaced, and is never put away. Still linked.
 	// False (the default, and every tab stored before the flag) closes and comes back with
-	// its thread (docs/notes/tab-closes-with-thread.md).
+	// its thread.
 	Stays bool `json:"stays,omitempty"`
 }
 
@@ -218,9 +217,8 @@ type Quick struct {
 	Open   bool    `json:"open"`
 	Height float64 `json:"height,omitempty"`
 	// Fresh: a snooze ended it while it was open (Open is then false), when a snooze still
-	// ended a thread's shells (a layout saved before docs/notes/snooze-without-teardown.md).
-	// It comes back open, as a fresh shell the caller starts (Result.FreshQuick), when the
-	// thread's tab opens.
+	// ended a thread's shells (a layout saved by an older version). It comes back open, as a
+	// fresh shell the caller starts (Result.FreshQuick), when the thread's tab opens.
 	Fresh bool `json:"fresh,omitempty"`
 	// Ran is the command its shell was running when a snooze ended it, for its "Run again"
 	// line, until that runs or is dismissed (SetQuick.ForgetRan).
@@ -236,9 +234,9 @@ type Remembered struct {
 // RememberedTab is one remembered linked tab and where it was.
 type RememberedTab struct {
 	Tab *Tab `json:"tab"`
-	// Space is the space it was in when that is not its thread's (a snooze took the thread's
-	// terminal tabs from every space, before docs/notes/snooze-without-teardown.md): it goes
-	// back there. Empty: the thread's space.
+	// Space is the space it was in when that is not its thread's (in older versions a snooze
+	// took the thread's terminal tabs from every space): it goes back there. Empty: the
+	// thread's space.
 	Space    string  `json:"space,omitempty"`
 	Pane     string  `json:"pane"`
 	Index    int     `json:"index"`
@@ -260,7 +258,7 @@ type Beside struct {
 }
 
 // Fresh is a terminal that comes back as a fresh shell: one a snooze ended, in a layout saved
-// before docs/notes/snooze-without-teardown.md (a snooze now leaves terminals running).
+// by an older version (a snooze now leaves terminals running).
 type Fresh struct {
 	Name string `json:"name,omitempty"`
 	Ran  string `json:"ran,omitempty"`

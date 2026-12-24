@@ -2,12 +2,12 @@ package command
 
 import "context"
 
-// The ShowView names of the terminal's find (docs/notes/terminal-find.md): an action on
-// per-window GUI state like ViewThreadFind. terminal.find opens the find bar over the
-// terminal with the keyboard, or over the terminal on screen when none has it (or focuses
-// the bar and selects its query); terminal.find.next and terminal.find.previous make the
-// next or previous match current, opening the bar when it is closed. A window with no
-// terminal on screen ignores them.
+// The ShowView names of the terminal's find: an action on per-window GUI state like
+// ViewThreadFind. terminal.find opens the find bar over the terminal with the keyboard,
+// or over the terminal on screen when none has it (or focuses the bar and selects its
+// query); terminal.find.next and terminal.find.previous make the next or previous match
+// current, opening the bar when it is closed. A window with no terminal on screen ignores
+// them.
 const (
 	ViewTerminalFind         = "terminal.find"
 	ViewTerminalFindNext     = "terminal.find.next"

@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-// Reply marks on thread-to-thread messages (replies.go, docs/notes/thread-reply-mark.md).
+// Reply marks on thread-to-thread messages (replies.go).
 
 func TestCheckReply(t *testing.T) {
 	t.Parallel()

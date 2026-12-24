@@ -1,8 +1,7 @@
 // Package textsearch searches the contents of a thread's checkouts with the shipped
 // ripgrep (FilesystemService.SearchText). It searches exactly the files file search lists
 // (fsx.FileIndex.Files: git's view plus the included ignored files, or the walk), handing
-// ripgrep their paths, so a file is findable by name and by contents, or by neither. See
-// docs/notes/file-search-4-text-rpc.md.
+// ripgrep their paths, so a file is findable by name and by contents, or by neither.
 package textsearch
 
 import (

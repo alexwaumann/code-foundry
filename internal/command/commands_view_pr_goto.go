@@ -2,9 +2,9 @@ package command
 
 import "context"
 
-// ViewPullRequestGoto is the ShowView name of pr.goto: the palette's Go to Pull Request page
-// (docs/notes/palette-go-to-pull-request.md), an action on per-window GUI state like
-// ViewThreadGoto. Every window opens it over whatever it shows.
+// ViewPullRequestGoto is the ShowView name of pr.goto: the palette's Go to Pull Request
+// page, an action on per-window GUI state like ViewThreadGoto. Every window opens it over
+// whatever it shows.
 const ViewPullRequestGoto = "pr.goto"
 
 // prGotoCommand is pr.goto. The GUI presents it in the window (keys/bindings.ts): a quick

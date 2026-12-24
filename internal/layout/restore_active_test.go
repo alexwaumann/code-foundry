@@ -6,7 +6,7 @@ import "testing"
 // the set has no pane, as an imported one) shows, in each pane it lands in, the tab that was
 // active when the set was remembered; with none, the first tab that landed there. Placing one
 // tab at a time used to leave the last one active in a pane that already existed and the
-// first in a new pane (docs/notes/shell-24a-import-moves.md, item 2).
+// first in a new pane.
 func TestRestoreShowsTheRememberedActiveTab(t *testing.T) {
 	// rec is a remembered file tab of th-a with no pane (placed fresh).
 	rec := func(id string, active bool) string {

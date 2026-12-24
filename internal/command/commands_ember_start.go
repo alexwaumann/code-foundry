@@ -18,10 +18,9 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// ember.task.start: one piece of Ember's work in one call (docs/notes/ember-fixes-1-skill-cli.md,
-// docs/notes/ember-fixes-2-tasks.md). It starts the worker through thread.new exactly
-// as the code-foundry-ember skill prescribes, then writes the task (doing, linked to
-// it): a new one, or with --task an existing todo or blocked one (a piece Ember planned
+// ember.task.start: one piece of Ember's work in one call. It starts the worker through
+// thread.new exactly as the code-foundry-ember skill prescribes, then writes the task (doing,
+// linked to it): a new one, or with --task an existing todo or blocked one (a piece Ember planned
 // up front, or one whose start an app restart cut). Nothing is written when the worker
 // does not start, so no doing task is left without a worker.
 

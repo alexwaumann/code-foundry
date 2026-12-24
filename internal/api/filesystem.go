@@ -124,8 +124,8 @@ func (h *Filesystem) WithPagesPort(port int) *Filesystem {
 // http://<grant>.localhost:<port>/<rel> (preview.GrantURL), for a client that asked for it
 // (PreviewFileRequest.grant_host: its App Transport Security allows *.localhost); else under
 // the preview route on the listener's loopback origin, which every client loads, so a GUI
-// from before grant hosts that an update left running beside this daemon still shows pages
-// (docs/notes/page-preview-serving.md). Root-relative without a pages listener.
+// from before grant hosts that an update left running beside this daemon still shows pages.
+// Root-relative without a pages listener.
 func (h *Filesystem) previewURL(grant, rel string, grantHost bool) string {
 	switch {
 	case h.pagesPort == 0:
@@ -139,7 +139,7 @@ func (h *Filesystem) previewURL(grant, rel string, grantHost bool) string {
 
 // WithIncludeIgnored makes file search list the git-ignored files that all's patterns
 // (the files.include_ignored setting's, read at every search) and each project's own
-// include (docs/notes/file-search-1-includes.md).
+// include.
 func (h *Filesystem) WithIncludeIgnored(all func() []string) *Filesystem {
 	h.includeAll = all
 	return h
@@ -163,7 +163,7 @@ func (h *Filesystem) WithTemp(temps []string) *Filesystem {
 }
 
 // WithPages makes PreviewFile answer, with the grant, who owns the page and whether it is
-// trusted (docs/notes/page-ownership-daemon.md).
+// trusted.
 func (h *Filesystem) WithPages(pages PageStore) *Filesystem {
 	h.pages = pages
 	return h

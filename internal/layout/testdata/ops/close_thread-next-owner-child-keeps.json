@@ -1,5 +1,5 @@
 {
-  "doc": "Closing a lead with next its child (docs/notes/linked-tabs-ownership.md, next-thread-after-close.md): the child's tab takes the lead's place, so it counts as open and the child's diff stays, as it would with the child's tab already open. The lead's own diff, which the child does not own, joins the lead's remembered set.",
+  "doc": "Closing a lead with next its child: the child's tab takes the lead's place, so it counts as open and the child's diff stays, as it would with the child's tab already open. The lead's own diff, which the child does not own, joins the lead's remembered set.",
   "state": {
     "v": 1,
     "spaces": [

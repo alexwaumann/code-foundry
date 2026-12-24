@@ -11,7 +11,7 @@ import (
 // (for left and right) or the left (for top and bottom), else by id. "" when nothing touches
 // that side. The GUI's neighbour (gui/frontend/src/shell/geometry/neighbours.ts) is the same
 // rule on the frame it renders (rails, minimums); the CLI's runs on Rects in the stored
-// viewport. testdata/neighbour.json holds both to it (docs/notes/shell-25b-audits.md).
+// viewport. testdata/neighbour.json holds both to it.
 func (l *Layout) Neighbour(root *Node, pane string, side Edge, mru []string) string {
 	ids := l.SideNeighbours(pane, side)
 	if len(ids) == 0 {

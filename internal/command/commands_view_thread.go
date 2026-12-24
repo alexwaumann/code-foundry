@@ -11,10 +11,9 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 )
 
-// The item verbs act on one thread's tabs (docs/notes/control-1-thread-scoped-views.md,
-// shell-22-retire-verbs.md): --thread, which defaults to the thread the CLI runs in
-// ($CODE_FOUNDRY_THREAD) or the app's selected thread, names the thread whose tab opens. The
-// tab is the whole effect: the layout's open_surface places it beside the thread
+// The item verbs act on one thread's tabs: --thread, which defaults to the thread the CLI
+// runs in ($CODE_FOUNDRY_THREAD) or the app's selected thread, names the thread whose tab
+// opens. The tab is the whole effect: the layout's open_surface places it beside the thread
 // (commands_view_open.go), and no intent goes to the windows. A model in a thread can show
 // the user something without taking over what the user looks at; --focus takes them there.
 

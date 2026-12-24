@@ -10,7 +10,7 @@ import (
 )
 
 // Putting a thread away: archive and, since a snooze closes nothing, the bookkeeping a
-// snooze shares with it (docs/notes/self-put-away.md, docs/notes/snooze-without-teardown.md).
+// snooze shares with it.
 //
 // An archive closes the thread, and a close that cuts off a turn must not read as a
 // failure: record.away names what closes it, so the close's end (detach) publishes the
@@ -29,7 +29,7 @@ import (
 
 // ReasonSnoozed is the StatusReason, with StatusIdle, of a thread whose turn (or pending
 // request) a snooze cut off, when a snooze still closed the thread: stopped on purpose,
-// not interrupted. Rows saved before docs/notes/snooze-without-teardown.md may carry it.
+// not interrupted. Rows saved by an older version may carry it.
 const ReasonSnoozed = "snoozed"
 
 // PutAwayKind is how a thread is put away.

@@ -13,9 +13,9 @@ import (
 	"unicode/utf8"
 )
 
-// The commits of a comparison (docs/notes/diff-commits.md): the Diff tab's Commits section.
-// WorktreeDetail's log is HEAD against the checkout's base, with no parents or messages, and
-// the section follows the two sides instead.
+// The commits of a comparison: the Diff tab's Commits section. WorktreeDetail's log is HEAD
+// against the checkout's base, with no parents or messages, and the section follows the two
+// sides instead.
 
 const (
 	// CompareCommitsMax caps the list: a branch that long is read by ranges, not row by row.

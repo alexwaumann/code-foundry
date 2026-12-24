@@ -11,8 +11,8 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/workspace"
 )
 
-// Moving a thread without a project into a project or a workspace (Move;
-// docs/notes/move-no-project-1-daemon.md).
+// Moving a thread without a project into a project or a workspace
+// (Move).
 //
 // A user starts a thread without a project (it runs in the home folder) to look into
 // something, then wants to keep working on it in a project. Move places it exactly as

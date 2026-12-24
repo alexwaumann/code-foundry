@@ -5,14 +5,13 @@ import (
 	"unicode"
 )
 
-// The slash commands the composer does not offer (docs/notes/slash-commands-1-daemon.md).
-// A deny list, not an allow list: every command Claude reports is shown unless it is
-// here, so new skills, user and project commands and Claude's new built-ins appear
-// without a change. Only Claude's own commands (SlashCommand.Builtin) are checked:
-// skills and user, project and plugin commands are never denied, even one whose name is
-// in the table. The replaced group is also guarded at send time (refusedSlashCommand):
-// a message starting with "/clear" is refused with the entry's Refusal, which points at
-// the app's own control.
+// The slash commands the composer does not offer. A deny list, not an allow list: every
+// command Claude reports is shown unless it is here, so new skills, user and project
+// commands and Claude's new built-ins appear without a change. Only Claude's own commands
+// (SlashCommand.Builtin) are checked: skills and user, project and plugin commands are
+// never denied, even one whose name is in the table. The replaced group is also guarded
+// at send time (refusedSlashCommand): a message starting with "/clear" is refused with
+// the entry's Refusal, which points at the app's own control.
 
 // SlashDenyReason says why a slash command is not offered.
 type SlashDenyReason string

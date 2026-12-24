@@ -13,8 +13,7 @@ import (
 )
 
 // Ports: the TCP ports a running run listens on, so a dev server a project's Action
-// started is known like one in a thread's background shell
-// (docs/notes/action-run-ports.md, docs/notes/thread-servers.md).
+// started is known like one in a thread's background shell.
 //
 // Every running run's process tree is probed with one sysctl and one lsof call: 1, 3 and
 // 10 seconds after any run starts, then every 10 seconds, and not at all while no run

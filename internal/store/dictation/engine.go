@@ -23,7 +23,7 @@ import (
 // daemon's requests {"id":n,"method":…,"params":…} get {"id":n,"result":…} or
 // {"id":n,"error":{"message":…}}; its notifications ({"method":"audio",…}) get nothing;
 // the engine's events are {"event":…,"params":…}. The methods, events and their params
-// are internal/dictate's, the engine's own side of it (docs/notes/dictation-1-engine.md).
+// are internal/dictate's, the engine's own side of it.
 
 // Event is one event from the engine.
 type Event struct {

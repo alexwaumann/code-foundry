@@ -10,16 +10,15 @@ import (
 	"strings"
 )
 
-// Resident threads (docs/notes/ember-1-primitives.md): the daemon's own long-lived agent
-// threads, one per name ("ember"), made only by EnsureResident. A resident thread is an
-// ordinary headless thread otherwise (a message starts it, it stops at its cache expiry,
-// Reseed gives it fresh sessions), with these differences: it has no project or
-// worktree (it runs in a directory of its own, which EnsureResident makes); it is never
-// auto-named; Archive, Snooze, Remove and Fork refuse it (ErrFailedPrecondition), so the
-// hidden-children cascade and the archive logic never stop it; a filtered List leaves it
-// out unless ListOptions.IncludeResident or All asks; and clients keep it out of the
-// user's lists. Threads it creates (thread.new from inside it) are its children as
-// usual.
+// Resident threads: the daemon's own long-lived agent threads, one per name ("ember"),
+// made only by EnsureResident. A resident thread is an ordinary headless thread
+// otherwise (a message starts it, it stops at its cache expiry, Reseed gives it fresh
+// sessions), with these differences: it has no project or worktree (it runs in a
+// directory of its own, which EnsureResident makes); it is never auto-named; Archive,
+// Snooze, Remove and Fork refuse it (ErrFailedPrecondition), so the hidden-children
+// cascade and the archive logic never stop it; a filtered List leaves it out unless
+// ListOptions.IncludeResident or All asks; and clients keep it out of the user's lists.
+// Threads it creates (thread.new from inside it) are its children as usual.
 
 // ThreadKind is what kind of thread a Thread is. Values mirror codefoundry.v1.ThreadKind.
 type ThreadKind int

@@ -16,15 +16,14 @@ import (
 	"github.com/yuin/goldmark/util"
 )
 
-// Rendered text for agent search's quotes (docs/notes/search-5-agent-daemon.md): a hit's
-// quote is stored as the words read in the rendered reply, the plain text the GUI's
-// locateQuote anchors a citation in (gui/frontend/src/lib/citation.ts; white space aside),
-// not as the raw markdown thread read --full prints. renderedText reads a reply as
-// gui/frontend/src/lib/markdownText does: the same CommonMark + GFM parse (goldmark here,
-// remark there) and the same reading of the tree. testdata/rendered_text.json, written by
-// the GUI's markdownText, holds the cases both sides' tests check. Each output rune keeps
-// the index of the source rune it came from, so the part of the source a quote matched
-// can be read rendered.
+// Rendered text for agent search's quotes: a hit's quote is stored as the words read in
+// the rendered reply, the plain text the GUI's locateQuote anchors a citation in
+// (gui/frontend/src/lib/citation.ts; white space aside), not as the raw markdown thread
+// read --full prints. renderedText reads a reply as gui/frontend/src/lib/markdownText
+// does: the same CommonMark + GFM parse (goldmark here, remark there) and the same reading
+// of the tree. testdata/rendered_text.json, written by the GUI's markdownText, holds the
+// cases both sides' tests check. Each output rune keeps the index of the source rune it
+// came from, so the part of the source a quote matched can be read rendered.
 
 // mapped is text with, for each rune, the index of the source rune it came from.
 type mapped struct {

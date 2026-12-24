@@ -7,8 +7,8 @@ import (
 	"time"
 )
 
-// Activity tiers (docs/notes/git-activity-tiers.md). The fetch loop and the backstop
-// poll's reconcile run each project on one of two cadences:
+// Activity tiers. The fetch loop and the backstop poll's reconcile run each project
+// on one of two cadences:
 //
 //   - live: some worktree of the project is active: it has a live thread
 //     (SetLiveWorktrees: not archived, not snoozed) or was asked for its detail
@@ -22,8 +22,7 @@ import (
 //
 // The poll's status refreshes are tiered per worktree (wtPollSched): an active worktree
 // is refreshed when its status is older than PollInterval, any other one when it is
-// older than IdlePollInterval, even when a sibling is live
-// (docs/notes/project-rescan-idle-poll.md).
+// older than IdlePollInterval, even when a sibling is live.
 //
 // A project or worktree that turns active is checked at once: a fetch, reconcile or
 // status older than the live interval runs now rather than at the next tick. Threads

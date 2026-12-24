@@ -13,7 +13,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/claudestream"
 )
 
-// Cancel and Re-send a message Claude has not read (docs/notes/cancel-queued-messages.md).
+// Cancel and Re-send a message Claude has not read.
 //
 // A message the user sends while Claude works waits in Claude Code's queue (queued.go).
 // Cancel takes it back before Claude reads it: Claude Code's cancel_async_message
@@ -126,11 +126,11 @@ func userOwn(it Item) bool {
 }
 
 // holdUserQueued takes the user's own queued messages out of Claude's queue before an
-// interrupt (docs/notes/cancel-queued-messages.md): Claude would otherwise start them at
-// once as the next turn. Each one Claude gives back becomes Unsent where it is (consume;
-// its "cancelled" lifecycle does the same); one Claude read meanwhile runs as usual, and
-// a request that fails is logged and skipped: the interrupt goes ahead either way. Each
-// request gets timeout. It returns the ids it held.
+// interrupt: Claude would otherwise start them at once as the next turn. Each one Claude
+// gives back becomes Unsent where it is (consume; its "cancelled" lifecycle does the
+// same); one Claude read meanwhile runs as usual, and a request that fails is logged and
+// skipped: the interrupt goes ahead either way. Each request gets timeout. It returns
+// the ids it held.
 func holdUserQueued(ctx context.Context, w itemWriter, conn *claudestream.Conn, timeout time.Duration, log *slog.Logger) []string {
 	var held []string
 	for _, id := range w.log.userQueued() {

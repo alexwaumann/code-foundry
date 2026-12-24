@@ -14,7 +14,7 @@ import (
 )
 
 // Snooze with an event goes to SnoozeUntilEvent and comes back with what it waits on; the
-// thread carries why a past one ended (docs/notes/snooze-until-event.md).
+// thread carries why a past one ended.
 func TestThreadSnoozeEvent(t *testing.T) {
 	now := time.Date(2026, 11, 19, 9, 0, 0, 0, time.UTC)
 	tests := []struct {

@@ -15,7 +15,7 @@ import (
 	"unicode"
 )
 
-// Ignored files that file search still lists (docs/notes/file-search-1-includes.md).
+// Ignored files that file search still lists.
 //
 // A git checkout's candidates are git's view (tracked plus untracked files that are not
 // ignored). Include patterns, .gitignore-style, add ignored files back: the

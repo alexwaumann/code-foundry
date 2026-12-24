@@ -12,9 +12,9 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/workspace"
 )
 
-// Prompt history (docs/notes/prompt-history-1-daemon.md): the prompts the user sent, for
-// the composer's recall and the palette. Nothing is stored for it: ListPrompts reads the
-// user_message rows of thread_items, newest first, and keeps the user's own.
+// Prompt history: the prompts the user sent, for the composer's recall and the palette.
+// Nothing is stored for it: ListPrompts reads the user_message rows of thread_items,
+// newest first, and keeps the user's own.
 //
 // Left out: wake messages (Origin), messages another thread sent (SentBy: the CLI's
 // $CODE_FOUNDRY_THREAD, a created thread's first prompt), subagent messages, and

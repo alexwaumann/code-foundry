@@ -1,5 +1,5 @@
 // Command pluginpack packs plugin package directories into release tarballs for a plugin
-// registry (docs/notes/plugins-7-registry.md):
+// registry:
 //
 //	go run github.com/alexwaumann/code-foundry/pluginsdk/cmd/pluginpack@<version> \
 //	    -out dist -repo owner/code-foundry-plugin-x -entry dist/x.json \

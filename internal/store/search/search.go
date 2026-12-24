@@ -1,7 +1,7 @@
-// Package search is the search dialog's daemon side (docs/notes/search-5-agent-daemon.md):
-// its history, the last MaxEntries searches of both modes, and Agent search, a hidden
-// one-shot Claude run on the utility model that searches the user's threads with the CLI
-// (thread search, thread read) and reports the messages that answer the user's question.
+// Package search is the search dialog's daemon side: its history, the last MaxEntries
+// searches of both modes, and Agent search, a hidden one-shot Claude run on the utility
+// model that searches the user's threads with the CLI (thread search, thread read) and
+// reports the messages that answer the user's question.
 //
 // The run is no thread: the store starts claude itself over stream-json
 // (internal/claudestream), so it never reaches the thread store's snapshot, the sidebar,

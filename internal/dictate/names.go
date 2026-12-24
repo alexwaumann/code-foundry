@@ -92,8 +92,7 @@ type lexicon struct {
 
 // pickNames is the candidates worth priming Whisper with, the best first: none that English has or
 // Whisper knows, and none that is two such words written together. "xterm" and "Kowalczyk", never
-// "composer", "sidebar" or "prtask", which people mean as the words they are
-// (docs/notes/dictation-vocabulary.md).
+// "composer", "sidebar" or "prtask", which people mean as the words they are.
 func pickNames(candidates []string, lex lexicon) []string {
 	var out []string
 	for _, w := range candidates {

@@ -19,11 +19,11 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk/unstable/hostkit"
 )
 
-// Plugin is the skill for building Code Foundry plugins (docs/notes/plugins-4-skill.md).
-// Its SKILL.md and most references are static; the CLI and host command references are
-// rendered from the registry, the example is plugins/examples/minimal, and a few
-// values (the SDK commit to pin, the example's path, the host facts) are filled into the
-// static files as placeholders.
+// Plugin is the skill for building Code Foundry plugins. Its SKILL.md and most
+// references are static; the CLI and host command references are rendered from the
+// registry, the example is plugins/examples/minimal, and a few values (the SDK commit to
+// pin, the example's path, the host facts) are filled into the static files as
+// placeholders.
 const Plugin = "code-foundry-plugin"
 
 // placeholder is a value filled into static skill files: {{cf.<name>}}.

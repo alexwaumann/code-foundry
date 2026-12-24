@@ -9,7 +9,7 @@ import (
 )
 
 // SetWorkspace sets or clears a thread's workspace reference. The store resolves the
-// workspace and validates (docs/notes/workspaces-v2-3-composer.md).
+// workspace and validates.
 func (h *Thread) SetWorkspace(ctx context.Context, req *connect.Request[v1.SetThreadWorkspaceRequest]) (*connect.Response[v1.SetThreadWorkspaceResponse], error) {
 	s, err := h.store.SetWorkspace(ctx, req.Msg.GetId(), req.Msg.GetWorkspace())
 	if err != nil {

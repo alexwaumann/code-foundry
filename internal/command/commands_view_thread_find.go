@@ -5,11 +5,11 @@ import (
 	"reflect"
 )
 
-// The ShowView names of the in-thread find (docs/notes/search-2-thread-find.md): an action
-// on per-window GUI state like ViewFileFind. thread.find opens the find bar over the
-// thread on screen (or focuses it and selects its query); thread.find.next and
-// thread.find.previous make the next or previous match current, opening the bar when it
-// is closed. A window that shows no thread ignores them.
+// The ShowView names of the in-thread find: an action on per-window GUI state like
+// ViewFileFind. thread.find opens the find bar over the thread on screen (or focuses it
+// and selects its query); thread.find.next and thread.find.previous make the next or
+// previous match current, opening the bar when it is closed. A window that shows no thread
+// ignores them.
 const (
 	ViewThreadFind         = "thread.find"
 	ViewThreadFindNext     = "thread.find.next"

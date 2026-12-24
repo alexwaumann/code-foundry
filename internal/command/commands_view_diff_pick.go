@@ -11,16 +11,16 @@ import (
 	core "github.com/alexwaumann/code-foundry/internal/layout"
 )
 
-// The checkout's own Diff tab is the user's (docs/notes/shell-gaps-c-identity.md, gap 21): a
-// view.open.diff that frames nothing (no side, note, title, hide or narrowed list, so no asker)
-// only picks a file in it, and what the user compares, filters and folds there stays. The
-// daemon does the pick in the open_surface it sends, so the window only reads the tab's params
-// (docs/notes/shell-22-retire-verbs.md; the window's half was stores/threadPanelIntent.ts).
+// The checkout's own Diff tab is the user's: a view.open.diff that frames nothing (no side,
+// note, title, hide or narrowed list, so no asker) only picks a file in it, and what the user
+// compares, filters and folds there stays. The daemon does the pick in the open_surface it
+// sends, so the window only reads the tab's params (the window's half was
+// stores/threadPanelIntent.ts).
 //
 // The call found its file in the default sides. When the user's tab compares others, the file
 // is picked there only if they list it too, and otherwise it opens in a tab of the asker's own,
 // as a call naming those sides would: "no longer in this comparison" about a file that never
-// was would leave the thread thinking the user sees its change (docs/notes/diff-fuzz-fixes.md).
+// was would leave the thread thinking the user sees its change.
 
 // diffCommitParams are a Diff tab's params while it shows one commit from its Commits list:
 // the commit and the sides and file All changes goes back to.

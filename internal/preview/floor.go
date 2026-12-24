@@ -38,7 +38,7 @@ var homeMarkers = []string{filepath.Base(paths.New("").Token()), filepath.Base(p
 // in, and the credential folders under home. A grant's tree may also never be home itself
 // or contain any of those, so a page previewed from ~/report.html cannot read
 // ~/.code-foundry/daemon.token, and a page served by a test daemon cannot read the real
-// daemon's (docs/notes/preview-scope-floor.md).
+// daemon's.
 //
 // The homes known up front are the current config home and the default one
 // (~/.code-foundry). Any other, another daemon's CODE_FOUNDRY_HOME, is found by its

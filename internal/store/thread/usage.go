@@ -11,8 +11,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/pricing"
 )
 
-// Thread usage (docs/notes/session-usage.md, design in
-// docs/sketches/session-usage/DESIGN.md).
+// Thread usage (design: docs/sketches/session-usage/DESIGN.md).
 //
 // Every API response is one or more "assistant" records in the transcript carrying
 // message.model and message.usage. A streamed response is written as one record per
@@ -120,7 +119,7 @@ type usageFold struct {
 	// transcript starts with a copy of its parent's records, which were billed to the
 	// parent; the copies keep their original times, while the fork's own requests come
 	// after the fork was created. (Claude rewrites the copies' sessionId to the fork's,
-	// and session_id does not reliably name the requester: docs/notes/session-usage.md.)
+	// and session_id does not reliably name the requester.)
 	notBefore time.Time
 
 	buckets  map[usageKey]*UsageBucket

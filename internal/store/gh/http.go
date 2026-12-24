@@ -177,9 +177,8 @@ func (r *HTTPRunner) Close() {
 // an HTTP/2 connection after ~30s idle (measured 2026-10: reused after 28s, new after
 // 31s; re-verified 2026-11: even with HTTP/2 PINGs at 15s and 20s ACKed by GitHub,
 // api.github.com still sends GOAWAY NO_ERROR and closes the connection ~30-32s after
-// the last HTTP stream, see docs/notes/perf-gh-http2-keepwarm.md). Keeping 25s avoids
-// racing the server's close while WarmConnection (keepwarm.go) pre-warms on foreground
-// presence rise.
+// the last HTTP stream). Keeping 25s avoids racing the server's close while
+// WarmConnection (keepwarm.go) pre-warms on foreground presence rise.
 const idleConnTimeout = 25 * time.Second
 
 // newHTTPClient keeps connections to api.github.com alive between the requests of a

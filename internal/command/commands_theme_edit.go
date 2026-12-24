@@ -12,8 +12,8 @@ import (
 )
 
 // ViewThemeEditPrefix is the ShowView name of the Themes page editing one of the user's
-// themes: "themes.edit.<id>" (docs/notes/theme-editor.md). The page opens on the
-// theme's scheme with the editor beside the gallery.
+// themes: "themes.edit.<id>". The page opens on the theme's scheme with the editor
+// beside the gallery.
 const ViewThemeEditPrefix = ViewThemes + ".edit."
 
 // RegisterThemeEdit registers theme.edit, which opens the GUI's Themes page in edit mode

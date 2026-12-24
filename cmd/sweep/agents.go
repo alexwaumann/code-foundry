@@ -10,11 +10,9 @@ import (
 	"strings"
 )
 
-// The agents (docs/notes/local-sweep.md): one coordinator thread in T3 Code per swept
-// branch, made once and told of every red sweep and of the green one that ends a red
-// stretch. It fixes the branch itself and starts a new reviewer, a child of its own, for
-// each review. The sweep starts no other thread: T3's CLI can make a thread and message
-// one, but not pin one or notify, so the coordinator does those with its own tools. Their briefs are in the repository (scripts/sweep/), and every message asks the
+// The agents: one coordinator thread in T3 Code per swept branch, made once and told of every red sweep and of the green one that ends a red stretch. It fixes the
+// branch itself and starts a new reviewer, a child of its own, for each review. The sweep starts no other thread: T3's CLI can make a thread and message one, but
+// not pin one or notify, so the coordinator does those with its own tools. Their briefs are in the repository (scripts/sweep/), and every message asks the
 // coordinator to read them again at the swept commit.
 
 const (

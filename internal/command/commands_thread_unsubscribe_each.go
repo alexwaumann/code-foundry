@@ -12,11 +12,10 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// Several subscriptions at once (docs/notes/thread-unsubscribe-several-ids.md):
-// thread.unsubscribe's subscription arg is a repeatable positional id list, so
-// `thread unsubscribe a b` and `thread unsubscribe a,b` both reach unsubscribeEach with
-// the full ids, suffixes resolved and repeats dropped by Invoke. One id keeps the single
-// call and its answer.
+// Several subscriptions at once: thread.unsubscribe's subscription arg is a repeatable
+// positional id list, so `thread unsubscribe a b` and `thread unsubscribe a,b` both
+// reach unsubscribeEach with the full ids, suffixes resolved and repeats dropped by
+// Invoke. One id keeps the single call and its answer.
 
 // UnsubscribeResult is thread.unsubscribe's --json: the subscriptions removed and the ids
 // whose removal failed, with why.

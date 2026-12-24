@@ -16,8 +16,8 @@ type SearchActivitySource interface {
 var _ SearchActivitySource = (*search.Store)(nil)
 
 // searchSource is EventService's search source: the sidebar row's SearchActivity, on
-// connect and per change (docs/notes/search-sidebar-row.md). It rides the one event
-// stream: the GUI has five stream slots, and the row is on screen all session.
+// connect and per change. It rides the one event stream: the GUI has five stream
+// slots, and the row is on screen all session.
 type searchSource struct {
 	store SearchActivitySource
 	bus   *bus.Bus

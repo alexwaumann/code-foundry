@@ -2,12 +2,12 @@ package command
 
 import "context"
 
-// The ShowView names of the find in a File tab (docs/notes/file-find-in-file.md): an action
-// on per-window GUI state like ViewTerminalFind. file.search opens the find bar of the File
-// tab with the keyboard, or of the File tab on screen when none has it (or focuses the bar
-// and selects its query); file.search.next and file.search.previous make the next or
-// previous match current, opening the bar when it is closed. A window with no searchable
-// File tab on screen ignores them. Not file.find: that is Go to File (cmd+p).
+// The ShowView names of the find in a File tab: an action on per-window GUI state like
+// ViewTerminalFind. file.search opens the find bar of the File tab with the keyboard, or of
+// the File tab on screen when none has it (or focuses the bar and selects its query);
+// file.search.next and file.search.previous make the next or previous match current,
+// opening the bar when it is closed. A window with no searchable File tab on screen ignores
+// them. Not file.find: that is Go to File (cmd+p).
 const (
 	ViewFileSearch         = "file.search"
 	ViewFileSearchNext     = "file.search.next"

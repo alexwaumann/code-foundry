@@ -9,9 +9,8 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 )
 
-// threadNewLike is thread.new-like, "New thread on this branch"
-// (docs/notes/workspaces-v2-handoff.md §6): a new thread with the source thread's
-// project set, branch, primary, workspace reference and mode, through
+// threadNewLike is thread.new-like, "New thread on this branch": a new thread with the
+// source thread's project set, branch, primary, workspace reference and mode, through
 // CreateThreadRequest.like_thread_id (thread new --like). Only the prompt and the
 // Claude options are new; project picks another primary among the source's checkouts.
 // The GUI presents it as the composer prefilled from the thread; sent from a composer tab

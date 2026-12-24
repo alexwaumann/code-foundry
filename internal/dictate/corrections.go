@@ -6,10 +6,10 @@ import (
 	"unicode"
 )
 
-// What a correction teaches (docs/notes/dictation-corrections.md): the user fixed a word that
-// dictation got wrong, and the word they typed is how it is spelled. Most edits of a dictated text
-// are something else, a better word, another day, a plural, and one learned by mistake changes
-// everything dictated later, so all that is in doubt teaches nothing.
+// What a correction teaches: the user fixed a word that dictation got wrong, and the word they
+// typed is how it is spelled. Most edits of a dictated text are something else, a better word,
+// another day, a plural, and one learned by mistake changes everything dictated later, so all that
+// is in doubt teaches nothing.
 //
 // Reading the replacements off a word diff, what makes a word look like a name and how much change
 // is a rewrite start from Hex's correction_terms.rs and correction_pairs.rs (MIT, see

@@ -10,9 +10,8 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk/unstable/hostkit"
 )
 
-// The fuzz target for the manifest (docs/notes/plugins-9-fuzz.md), the wire's are in
-// unstable/hostkit. `make fuzz` runs each briefly; regression inputs live in
-// testdata/fuzz/<target>/.
+// The fuzz target for the manifest, the wire's are in unstable/hostkit. `make fuzz`
+// runs each briefly; regression inputs live in testdata/fuzz/<target>/.
 
 // manifestSeeds are the real manifests in this repository, when the test runs inside it.
 func manifestSeeds(f *testing.F) {

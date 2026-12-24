@@ -112,8 +112,8 @@ func (h *Project) Register(ctx context.Context, req *connect.Request[v1.Register
 }
 
 // WithBeforeUnregister sets what runs before Unregister forgets a project: the daemon
-// cleans up the worktrees the app made for it that nothing uses (docs/notes/
-// workspaces-v2-fix-2-threads.md), which nothing can remove once it is gone.
+// cleans up the worktrees the app made for it that nothing uses, which nothing can
+// remove once it is gone.
 func (h *Project) WithBeforeUnregister(f func(ctx context.Context, projectID string)) *Project {
 	h.beforeUnregister = f
 	return h

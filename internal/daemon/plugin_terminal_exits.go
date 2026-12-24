@@ -15,7 +15,7 @@ type pluginTerminalExits interface {
 }
 
 // startPluginTerminalExits tells the plugin store when a plugin terminal's process exits,
-// once per terminal, so its plugin gets terminal/exited (docs/notes/plugins-10-host-gaps.md).
+// once per terminal, so its plugin gets terminal/exited.
 func startPluginTerminalExits(ctx context.Context, log *slog.Logger, terms terminal.Store, plugins pluginTerminalExits) (stop func()) {
 	ctx, cancel := context.WithCancel(ctx)
 	events, err := terms.Watch(ctx)

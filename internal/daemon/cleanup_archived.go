@@ -13,17 +13,14 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 )
 
-// Cleanup on archive (docs/notes/workspaces-v2-1-threads.md). When a thread is
-// archived, each of its worktree-mode checkouts (thread.Checkout.WorktreeMode: any member
-// that has git, at the path the thread records, whatever it has checked out; never a
-// main checkout; docs/notes/thread-checkouts.md) goes
-// at once when the app made it, its status is clean with no operation in progress
-// (project.ArchivedVerdict), no other thread that is not archived has it as a checkout
-// or its cwd, and no terminal is open in it
-// (cleanupHold). Never its branch. Runs in the background, after the archive. A removed
-// thread's go the same way, after the removal (Options.Removed;
-// docs/notes/remove-cleans-worktrees.md): the abandoned sweep (cleanup.go) stays the
-// backstop for what neither reaches.
+// Cleanup on archive. When a thread is archived, each of its worktree-mode checkouts
+// (thread.Checkout.WorktreeMode: any member that has git, at the path the thread records,
+// whatever it has checked out; never a main checkout) goes at once when the app made it,
+// its status is clean with no operation in progress (project.ArchivedVerdict), no other
+// thread that is not archived has it as a checkout or its cwd, and no terminal is open in
+// it (cleanupHold). Never its branch. Runs in the background, after the archive. A
+// removed thread's go the same way, after the removal (Options.Removed): the abandoned
+// sweep (cleanup.go) stays the backstop for what neither reaches.
 
 // archiveCleanupTimeout bounds one archived or removed thread's cleanup (a refresh per
 // member).

@@ -12,11 +12,11 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 )
 
-// Plugin wake sources (docs/notes/plugins-wake-sources.md): the thread store keeps the
-// subscriptions and delivers the wakes, the plugin store knows the sources and talks
-// to the plugins. Neither imports the other: threadPluginWakes is the plugin store as
-// the thread store needs it (thread.PluginWakes), pluginWakeSink the thread store as
-// the plugin store needs it (plugin.WakeSink).
+// Plugin wake sources: the thread store keeps the subscriptions and delivers the
+// wakes, the plugin store knows the sources and talks to the plugins. Neither imports
+// the other: threadPluginWakes is the plugin store as the thread store needs it
+// (thread.PluginWakes), pluginWakeSink the thread store as the plugin store needs it
+// (plugin.WakeSink).
 
 // wakeResolver is the part of the plugin store thread.PluginWakes needs. *plugin.Manager
 // implements it.
@@ -60,8 +60,8 @@ func (w threadPluginWakes) Describe(target string) (string, string) {
 var _ thread.PluginSources = threadPluginWakes{}
 
 // Sources lists the wake sources of running plugins with the args each takes for t (the
-// Until event menu, docs/notes/snooze-until-event.md): a source whose args cannot be
-// resolved for t (a required arg with no value) is left out.
+// Until event menu): a source whose args cannot be resolved for t (a required arg with
+// no value) is left out.
 func (w threadPluginWakes) Sources(ctx context.Context, t thread.Thread) []thread.PluginSource {
 	var out []thread.PluginSource
 	for _, p := range w.plugins.Snapshot().Plugins {

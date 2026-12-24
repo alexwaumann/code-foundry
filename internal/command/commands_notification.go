@@ -19,9 +19,8 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// NotificationDeps are what the notification.* commands use (docs/notes/notifications-1-store.md).
-// A nil Store registers them failing with Unimplemented. Now is the clock --show-at and
-// --until are read against (default time.Now).
+// NotificationDeps are what the notification.* commands use. A nil Store registers them failing
+// with Unimplemented. Now is the clock --show-at and --until are read against (default time.Now).
 type NotificationDeps struct {
 	Store notification.Store
 	Now   func() time.Time

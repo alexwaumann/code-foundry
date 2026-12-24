@@ -13,7 +13,7 @@ import (
 )
 
 // The projection from the stream-json stream to thread items. Facts it relies on
-// (Claude Code 2.1.296; docs/notes/rendered-threads-handoff.md §2):
+// (Claude Code 2.1.296):
 //
 //   - Only top-level output is streamed (stream_event with parent_tool_use_id null):
 //     content_block_start opens a text, thinking or tool_use block, deltas extend it.

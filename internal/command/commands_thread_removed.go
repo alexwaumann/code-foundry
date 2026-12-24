@@ -13,10 +13,10 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 )
 
-// Removed threads (docs/notes/removed-thread-signal.md). The daemon remembers a removed
-// thread for a day (v1.RemovedThread): thread.wait, thread.send and thread.get on its
-// id say it was removed and exit 1, instead of the usage exit 2 of an unknown id, and
-// thread.reports --all and thread.list --all list it.
+// Removed threads. The daemon remembers a removed thread for a day (v1.RemovedThread):
+// thread.wait, thread.send and thread.get on its id say it was removed and exit 1,
+// instead of the usage exit 2 of an unknown id, and thread.reports --all and
+// thread.list --all list it.
 
 // removedFrom returns the RemovedThread a NOT_FOUND error carries, when it does.
 func removedFrom(err error) (*v1.RemovedThread, bool) {
@@ -36,7 +36,7 @@ func removedFrom(err error) (*v1.RemovedThread, bool) {
 
 // removedLine is the first line every command prints for a removed thread: "thread
 // <name> (<id>) was removed at <time>". thread.get, thread.wait, thread.send and
-// thread.read print it alike (E4 4.5, W4 finding 4).
+// thread.read print it alike.
 func removedLine(r *v1.RemovedThread) string {
 	line := "thread " + r.GetId()
 	if r.GetName() != "" {

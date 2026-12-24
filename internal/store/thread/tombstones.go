@@ -11,13 +11,13 @@ import (
 	"time"
 )
 
-// Removed threads (docs/notes/removed-thread-signal.md). Remove forgets a thread, but an
-// agent that created it, waits on it or is subscribed to it should learn that the user
-// removed it, not see "not found" as for a typo. So Remove keeps a tombstone, in memory
-// for RemovedTTL (a daemon restart forgets them, like the wake limit): ids and names,
-// the creator, the labels, the last report and when. A lookup of the id is then a
-// *RemovedError (it wraps ErrNotFound), the Wait RPC answers "removed", a removal fires
-// a CondRemoved wake (subscriptions_removed.go), and thread.reports --all lists them.
+// Removed threads. Remove forgets a thread, but an agent that created it, waits on it or
+// is subscribed to it should learn that the user removed it, not see "not found" as for
+// a typo. So Remove keeps a tombstone, in memory for RemovedTTL (a daemon restart
+// forgets them, like the wake limit): ids and names, the creator, the labels, the last
+// report and when. A lookup of the id is then a *RemovedError (it wraps ErrNotFound),
+// the Wait RPC answers "removed", a removal fires a CondRemoved wake
+// (subscriptions_removed.go), and thread.reports --all lists them.
 //
 // While Remove closes the thread its record carries Thread.Removing: the thread meets no
 // condition then (Meets), so neither a wait nor a wake mistakes the closing snapshot
@@ -33,7 +33,7 @@ type RemovedThread struct {
 	ProjectID   string
 	WorkspaceID string
 	// WorktreePath is the thread's cwd when it was removed: worktree cleanup lets the
-	// worktree of a removed thread go at once (docs/notes/ember-fixes-2-small.md).
+	// worktree of a removed thread go at once.
 	WorktreePath string
 	// CreatedBy is the creator's id ("" for the user); Owner the owner (owner.go).
 	CreatedBy string

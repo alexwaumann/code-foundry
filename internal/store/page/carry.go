@@ -16,16 +16,15 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/pagestorage"
 )
 
-// The carry-over (docs/notes/page-storage-per-file.md). Before storage was per page file,
-// a thread's pages kept cf.storage in one blob per thread (<ThreadStorageRoot>/<thread
-// id>/storage.json), and nothing says which page wrote which key. Migration 0068 lists in
-// page_storage_carry the pages each thread's blob may hold data of: the pages it owns, the
-// pages its conversation showed (record: it becomes their owner here too, as it showed them
-// before owners were kept) and every page in its pages directory (path ""). carry copies the
-// whole blob into each of those pages' storage, merged with what the page's storage already
-// holds (a page no thread owned kept its own), and crosses the rows off. The blobs are read,
-// never written or removed: an older GUI still reads them (ThreadService.PageStorage), and
-// they go with their thread as before.
+// The carry-over. Before storage was per page file, a thread's pages kept cf.storage in one
+// blob per thread (<ThreadStorageRoot>/<thread id>/storage.json), and nothing says which
+// page wrote which key. Migration 0068 lists in page_storage_carry the pages each thread's
+// blob may hold data of: the pages it owns, the pages its conversation showed (record: it
+// becomes their owner here too, as it showed them before owners were kept) and every page in
+// its pages directory (path ""). carry copies the whole blob into each of those pages'
+// storage, merged with what the page's storage already holds (a page no thread owned kept
+// its own), and crosses the rows off. The blobs are read, never written or removed: an older
+// GUI still reads them (ThreadService.PageStorage), and they go with their thread as before.
 //
 // What wins a key two of them hold: the one whose file was written last (its storage.json's
 // modification time), the page's own storage among equals. The merged storage is kept under
@@ -387,9 +386,9 @@ func sameStorage(a, b map[string]json.RawMessage) bool {
 }
 
 // ThreadRemoved removes the storage of every page in thread id's pages directory, which goes
-// with the thread (docs/notes/page-storage-per-file.md). The storage of a page anywhere else
-// stays: the file is still there for its other owners, or for the user to allow. The daemon
-// calls it when the thread is removed.
+// with the thread. The storage of a page anywhere else stays: the file is still there for
+// its other owners, or for the user to allow. The daemon calls it when the thread is
+// removed.
 func (s *Store) ThreadRemoved(id string) {
 	if s.o.StorageRoot == "" || id == "" || strings.ContainsAny(id, `/\`) {
 		return

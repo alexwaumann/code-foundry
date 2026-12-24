@@ -13,15 +13,14 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/fsx"
 )
 
-// A thread's slash commands (docs/notes/slash-commands-1-daemon.md): the list Claude
-// reports in its initialize reply, replaced by every system/commands_changed push, minus
-// the deny table (slashdeny.go). Cached on the thread's log and persisted
-// (threadcache_db.go): a thread whose process stopped (lifecycle.go) keeps offering the
-// last list, also across a daemon restart, until the next handshake replaces it. Of that
-// list it offers what "/name" still runs: a plugin's skill whose folder is gone (the plugin
-// was turned off or removed, or the skill's switch is off) is left out until it is back.
-// Every change is a SlashCommandsChanged event in the thread's seq order, so
-// ThreadService.Watch carries it.
+// A thread's slash commands: the list Claude reports in its initialize reply, replaced by
+// every system/commands_changed push, minus the deny table (slashdeny.go). Cached on the
+// thread's log and persisted (threadcache_db.go): a thread whose process stopped
+// (lifecycle.go) keeps offering the last list, also across a daemon restart, until the next
+// handshake replaces it. Of that list it offers what "/name" still runs: a plugin's skill
+// whose folder is gone (the plugin was turned off or removed, or the skill's switch is off)
+// is left out until it is back. Every change is a SlashCommandsChanged event in the
+// thread's seq order, so ThreadService.Watch carries it.
 
 // SlashCommand is one slash command a thread offers. A value: never mutate one
 // read from a snapshot or an event.

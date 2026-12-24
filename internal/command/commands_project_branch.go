@@ -11,9 +11,9 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 )
 
-// project.branch.delete (docs/notes/orch-cli-batch.md, W4 finding 3): once a worktree
-// is removed, --delete-branch has nothing to point at; an orchestrator told to discard
-// a child's work then deleted its branch, and origin's, with raw git.
+// project.branch.delete: once a worktree is removed, --delete-branch has nothing to
+// point at; an orchestrator told to discard a child's work then deleted its branch,
+// and origin's, with raw git.
 
 // branchDeleteCommand is project.branch.delete.
 func branchDeleteCommand(r *Registry, b ProjectBackend, notGit NotGitFunc) Command {

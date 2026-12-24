@@ -11,7 +11,7 @@ import (
 
 // listText is how the settings file has a List field: as the one text it was before lists had
 // a type, so that an app from before then reads what this one writes. A TOML array of the
-// items reads too, as it always did (docs/notes/settings-json-values.md).
+// items reads too, as it always did.
 type listText struct {
 	// spaces: white space separates items too, not only commas.
 	spaces bool
