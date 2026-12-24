@@ -1,6 +1,7 @@
 package preview
 
 import (
+	"encoding/hex"
 	"errors"
 	"io"
 	"log/slog"
@@ -532,5 +533,45 @@ func TestHandlerHomeLinksIntoTemp(t *testing.T) {
 	replace(t, at("private/tmp/hop.html"), at("private/tmp/planted.html"))
 	if status, body := fetch(h, Prefix+tree+"/hop.html"); status != 404 {
 		t.Errorf("repointed: got %d %q, want 404", status, body)
+	}
+}
+
+// The artifacts folder had another name before 1.0.0, which is a link to it now: a page opened by
+// either name gets the grant it had before the move, and with it its origin, and it is served also
+// when the config home is in a temp folder, where a grant follows no link.
+func TestGrantsPagesLink(t *testing.T) {
+	f, at := tempFloor(t)
+	cfg := at("tmp/cf-1")
+	write(t, filepath.Join(cfg, "artifacts", "s-1", "page.html"), "<p>page</p>")
+	if err := os.Symlink("artifacts", filepath.Join(cfg, "pages")); err != nil {
+		t.Fatal(err)
+	}
+	f = NewFloor(at("home"), paths.New(cfg)).WithTemp(f.temps)
+	key := []byte("0123456789abcdef0123456789abcdef")
+	g := NewGrants(f).WithKey(key)
+	byOld, err := g.Grant(filepath.Join(cfg, "pages", "s-1"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	byNew, err := g.Grant(filepath.Join(cfg, "artifacts", "s-1"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	before := hex.EncodeToString(derive(key, entry{dir: filepath.Join(cfg, "pages", "s-1")}))
+	if byOld != before || byNew != before {
+		t.Errorf("grants %q by the old name and %q by the new one, want %q as before the move", byOld, byNew, before)
+	}
+	one, err := g.GrantFile(filepath.Join(cfg, "pages", "s-1", "page.html"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := hex.EncodeToString(derive(key, entry{dir: filepath.Join(cfg, "pages", "s-1"), file: filepath.Join(cfg, "pages", "s-1", "page.html")})); one != want {
+		t.Errorf("a one-file grant %q, want %q", one, want)
+	}
+	h := Handler(g, nil, slog.Default())
+	for _, id := range []string{byOld, one} {
+		if status, body := fetch(h, Prefix+id+"/page.html"); status != 200 || body != "<p>page</p>" {
+			t.Errorf("%s: %d %q", id, status, body)
+		}
 	}
 }

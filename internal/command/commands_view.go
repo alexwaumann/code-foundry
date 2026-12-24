@@ -97,9 +97,10 @@ type ViewDeps struct {
 	// origin on the pages listener (as FilesystemService.PreviewFile grants it), and says the
 	// URL. Nil: page.open --browser fails with Unimplemented.
 	PageInBrowser func(ctx context.Context, path string) (url string, err error)
-	// PagesRoot is the directory the threads' pages directories are in (paths.Pages):
+	// PagesRoot is the artifacts folder, where the threads' folders are (paths.Artifacts):
 	// page.open takes a page there even when it is outside home (a CODE_FOUNDRY_HOME
-	// beside the user's, as the page store does). Empty: home only.
+	// beside the user's, as the page store does), also by the link with its old name, which
+	// leads there. Empty: home only.
 	PagesRoot string
 }
 

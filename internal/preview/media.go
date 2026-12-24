@@ -40,6 +40,7 @@ func (g *Grants) GrantMedia(path string) (string, error) {
 	if _, ok := fsx.MediaType(path); !ok || !filepath.IsAbs(path) || filepath.Clean(path) != path {
 		return "", fmt.Errorf("%w: %s", ErrNotMedia, path)
 	}
+	path = g.floor.inFolder(path)
 	return g.mint(entry{dir: filepath.Dir(path), file: path, media: true})
 }
 

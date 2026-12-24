@@ -1098,7 +1098,7 @@ export enum PageOwnerSource {
   WRITTEN = 2,
 
   /**
-   * It lies in the thread's pages directory (<home>/pages/<thread id>/), and the thread
+   * It lies in the thread's folder of artifacts (<home>/artifacts/<thread id>/), and the thread
    * neither showed nor wrote it.
    *
    * @generated from enum value: PAGE_OWNER_SOURCE_PAGES_DIRECTORY = 3;

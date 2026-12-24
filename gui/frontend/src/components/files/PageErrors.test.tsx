@@ -16,7 +16,7 @@ vi.mock("@/api/command", async (orig) => ({ ...(await orig<typeof import("@/api/
  * e2e/bridge.spec.ts.
  */
 
-const PAGE = "Bridge check (~/.code-foundry/pages/bridge.html)";
+const PAGE = "Bridge check (~/.code-foundry/artifacts/bridge.html)";
 
 /** The bridge test page's three presses: thread.list misspelt twice, then a verb that does not exist. */
 function errors(): PageError[] {

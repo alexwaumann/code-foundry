@@ -155,7 +155,7 @@ func commandsIndexPath(skillsDir string) string {
 // welcome.md.
 func welcomePage(pagesDir string) string {
 	if pagesDir == "" {
-		return "<the home>/pages/" + WelcomeFile
+		return "<the home>/artifacts/" + WelcomeFile
 	}
 	return WelcomePath(pagesDir)
 }

@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 )
 
-// WelcomeFile is the first-run tutorial page's name in the pages root (paths.Paths.Pages):
+// WelcomeFile is the first-run tutorial page's name in the artifacts folder (paths.Paths.Artifacts):
 // PlaceWelcome writes it there, beside the threads' directories, so a first run's prompt
 // can name one fixed path.
 const WelcomeFile = "welcome.html"

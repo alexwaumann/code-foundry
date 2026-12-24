@@ -235,7 +235,7 @@ a tab and a command name. The daemon finds it by its file too, with links resolv
   made, and removing the first takes nothing from it.
 - **A link that was taken off stays off**, until the thread edits it or the user links it again. Off is
   a row and not a missing one, since the next attach would otherwise bring it back.
-- **It goes with the last thread that links it.** A thread's folder of pages is deleted once the
+- **It goes with the last thread that links it.** A thread's folder of artifacts is deleted once the
   thread is gone and nothing in it is an artifact that somebody links. Only a folder named exactly
   as a thread's id is one: any other, and a file elsewhere, is the user's and is never deleted.
 - An edit is seen in the path of Claude's edit and write calls.
@@ -315,6 +315,8 @@ Everything is in `~/.code-foundry`, or in `$CODE_FOUNDRY_HOME`. `internal/paths`
 | Settings | `settings.toml`, which the user may edit |
 | Worktrees and projects the app makes | `worktrees/`, `projects/` |
 | Plugins, and what they keep | `plugins/`, `plugin-data/` |
+| Artifacts that threads make, a folder for each thread | `artifacts/`. Before 1.0.0 it was `pages/`, which stays as a link to it |
+| What pages keep (`cf.storage`), their trust, the names of their keys | `page-file-storage/`, a folder for each page's path |
 | Versions of saved artifacts, which no thread may change | `artifact-versions/` |
 | Memory, themes, Ember's home, logs | `memory/`, `themes/`, `residents/`, `logs/` |
 | Skills for threads | `claude/`, written again by the daemon at each start |
@@ -329,6 +331,12 @@ before the first store opens, in the order of their versions, and `upgrades/done
 a home has had. A step that fails is tried again at the next start, and only one that a store cannot
 live without stops the daemon. Steps are never deleted: a user may update from any version to any
 later one. So a step reads the old shape by itself, and not through code that follows today's.
+
+**Paths that were given out stay valid.** Threads' sessions, conversations, layouts and pages name
+files by their path. A folder that moves leaves a link with its old name, and everything that keys
+a file (the page store, the artifact store, the preview's floor) does so by its path with links
+resolved, so the old path leads to the same records. What compares paths by their names, such as
+the folders a thread's Claude is given, takes the old name too.
 
 Claude Code's own transcripts stay where it puts them. The app reads them for usage and links.
 

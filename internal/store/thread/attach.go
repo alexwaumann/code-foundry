@@ -73,7 +73,7 @@ func (m *Manager) AttachArtifact(ctx context.Context, id string, o AttachOptions
 		return Attached{}, err
 	}
 	if kind == artifact.Page {
-		if err := checkPage(m.opts.Home, m.opts.PagesRoot, o.Files[0]); err != nil {
+		if err := checkPage(m.opts.Home, []string{m.opts.PagesRoot, m.opts.PagesLink}, o.Files[0]); err != nil {
 			return Attached{}, err
 		}
 	}

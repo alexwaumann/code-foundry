@@ -201,3 +201,33 @@ func TestPageTrustSDK(t *testing.T) {
 		t.Fatal("old session revived")
 	}
 }
+
+// An agent's edit of a page it did not create says nothing about trust, at that time or
+// after a restart, whatever the thread did with the page before. It owns it all the same.
+func TestEditedPageStaysUntrusted(t *testing.T) {
+	e := newEnv(t)
+	path := e.file(e.home, "downloaded.html")
+	for _, how := range []string{Written, Shown, Written} {
+		if err := e.s.Record(t.Context(), "t-a", path, how); err != nil {
+			t.Fatal(err)
+		}
+		for range 2 {
+			if a := e.access(path); a.Trusted || a.Owner != "t-a" || a.How() != how {
+				t.Fatalf("%s: %+v", how, a)
+			}
+			e.open()
+		}
+	}
+}
+
+// record keeps text as the trust record of the page at path.
+func (e *env) record(path, text string) string {
+	e.t.Helper()
+	dir := e.s.storageDir(real(e.t, path))
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		e.t.Fatal(err)
+	}
+	e.put(filepath.Join(dir, pathFile), real(e.t, path))
+	e.put(filepath.Join(dir, artifactFile), text)
+	return filepath.Join(dir, artifactFile)
+}

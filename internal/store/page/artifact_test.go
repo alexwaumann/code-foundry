@@ -167,7 +167,6 @@ func TestRevokedTrustSticks(t *testing.T) {
 					func() error { return e.s.RecordCreation(ctx, path) },
 					func() error { return e.s.Record(ctx, "t-a", path, Shown) },
 					func() error { return e.s.Record(ctx, "t-a", path, Written) },
-					func() error { e.answer(real(t, path), true); return nil },
 					func() error { e.open(); return nil },
 				} {
 					if err := act(); err != nil {
@@ -278,7 +277,8 @@ func TestTrustFollowsTheCanonicalPath(t *testing.T) {
 
 // Records written while trust was bound to a file's bytes, or by capability, keep their
 // trust, also for a page that lost it because the bytes changed. What they say of single
-// capabilities no longer counts; a refusal of the bridge does. Reading rewrites none.
+// capabilities no longer counts. A refusal of the bridge was made a suspension by the update
+// to 1.0.0 (internal/upgrade). Reading rewrites none.
 func TestRecordsFromBefore(t *testing.T) {
 	const identity = `"id":"OLD","file":"1:2:3:4","digest":"aaaa","size":9`
 	for _, tt := range []struct {
@@ -289,7 +289,6 @@ func TestRecordsFromBefore(t *testing.T) {
 		{"created", `{` + identity + `,"document_id":"D","revision":"R","decisions":{"pr.read":true,"pr.review":false}}`, true, false},
 		{"by hand, the bridge never asked", `{"manual":true,` + identity + `,"document_id":"D","revision":"R"}`, true, true},
 		{"by hand, the bridge allowed", `{"manual":true,"bridge":1,` + identity + `,"document_id":"D","sdk":false,"revision":"R"}`, true, true},
-		{"by hand, the bridge refused", `{"manual":true,"bridge":2,` + identity + `,"document_id":"D","revision":"R"}`, false, false},
 		{"revoked", `{"manual":true,"suspended":true,` + identity + `,"document_id":"D","revision":"R"}`, false, false},
 	} {
 		t.Run(tt.name, func(t *testing.T) {

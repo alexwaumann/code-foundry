@@ -100,7 +100,7 @@ export type VersionResponse = Message<"codefoundry.v1.VersionResponse"> & {
 
   /**
    * Absolute path of the first-run welcome page the daemon places at every start
-   * (<home>/pages/welcome.html); the GUI's zero-projects composer names it.
+   * (<home>/artifacts/welcome.html); the GUI's zero-projects composer names it.
    *
    * @generated from field: string welcome_page = 4;
    */

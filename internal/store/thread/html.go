@@ -43,20 +43,25 @@ type HTMLPage struct {
 }
 
 // checkPage is what a page's path has to be to be attached: absolute, to a regular .html or .htm
-// file under home or the artifacts folder (paths.Pages, outside home with a side-by-side
-// CODE_FOUNDRY_HOME), symlinks followed, as the page store takes it (internal/store/page). Each
-// refusal says what to do instead.
-func checkPage(home, pages, path string) error {
+// file under home or the artifacts folder (pages: paths.Artifacts and the link with its old name,
+// outside home with a side-by-side CODE_FOUNDRY_HOME), symlinks followed, as the page store takes
+// it (internal/store/page). Each refusal says what to do instead.
+func checkPage(home string, pages []string, path string) error {
 	if path == "" || !filepath.IsAbs(path) {
 		return fmt.Errorf("%w: path %q is not an absolute path", ErrInvalidArgument, path)
 	}
 	path = filepath.Clean(path)
 	outside := func(how string) error {
 		return fmt.Errorf("%w: %s %s your home directory, and a page must be under it: write it to your "+
-			"pages directory ($%s) or elsewhere under home, or show it without the bridge in a tab with view.open.file",
+			"folder of artifacts ($%s) or elsewhere under home, or show it without the bridge in a tab with view.open.file",
 			ErrInvalidArgument, path, how, paths.EnvPages)
 	}
-	roots := append(spellings(home), spellings(pages)...)
+	roots := spellings(home)
+	for _, p := range pages {
+		if p != "" {
+			roots = append(roots, spellings(p)...)
+		}
+	}
 	if !withinAny(roots, path) {
 		return outside("is outside")
 	}

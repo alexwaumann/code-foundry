@@ -68,8 +68,9 @@ const (
 	// PagesDirectory: the file is in the thread's pages directory, and the thread neither
 	// showed nor wrote it.
 	PagesDirectory = "pages-directory"
-	// edited is how a row keeps Written when the page was not trusted then: an agent's edit
-	// of a page does not make it trusted (agentWrote). An Owner says Written for it.
+	// edited is how a row keeps Written when the page was not trusted then. Until 1.0.0 a
+	// Written row trusted the page, and the update wrote that into the page's record
+	// (internal/upgrade): an agent's edit does not. An Owner says Written for it.
 	edited = "edited"
 )
 
@@ -155,7 +156,9 @@ type Options struct {
 	DB       *sql.DB
 	// Home is the user's home directory (fsx.HomeRoot). Pages are under it.
 	Home string
-	// PagesRoot holds a pages directory per thread (paths.Paths.Pages).
+	// PagesRoot is the artifacts folder, with a directory per thread (paths.Paths.Artifacts).
+	// Pages are keyed by their path with links resolved, so the link with its old name
+	// (paths.Paths.PagesLink) leads to the same records.
 	PagesRoot string
 	// StorageRoot holds every page's storage, a directory per page file
 	// (paths.Paths.PageFileStorage). Empty: none kept.
@@ -336,7 +339,7 @@ func (s *Store) publish(real string) {
 	}
 }
 
-// keys are the keys table (page_owners or page_consent) has rows of the page at real
+// keys are the keys table (page_owners) has rows of the page at real
 // under: real, and any other spelling of the file (fsx.OtherSpelling), kept by a daemon
 // from before keys were on-disk spellings. The newest row first; real first among rows
 // of the same time.
@@ -386,15 +389,6 @@ func (s *Store) write(ctx context.Context, table, real string, upsert func(tx *s
 		}
 	}
 	return tx.Commit()
-}
-
-// newest is the key of table's newest row for the page at real (keys), "" for none.
-func (s *Store) newest(ctx context.Context, table, real string) (string, error) {
-	keys, err := s.keys(ctx, s.o.DB, table, real)
-	if err != nil || len(keys) == 0 {
-		return "", err
-	}
-	return keys[0], nil
 }
 
 // Access is what the daemon says about the page at path (see Access); Resolve's errors

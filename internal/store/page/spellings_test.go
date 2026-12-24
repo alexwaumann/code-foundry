@@ -94,8 +94,6 @@ func TestRowsUnderOlderSpellings(t *testing.T) {
 		args []any
 	}{
 		{`INSERT INTO page_owners (path, thread_id, how, first_at, updated_at) VALUES (?, 't-b', 'shown', 5, 5)`, []any{lower}},
-		{`INSERT INTO page_consent (path, allowed, updated_at) VALUES (?, 1, 5)`, []any{nfc}},
-		{`INSERT INTO page_consent (path, allowed, updated_at) VALUES (?, 0, 3)`, []any{lower}},
 	} {
 		if _, err := e.db.Exec(q.sql, q.args...); err != nil {
 			t.Fatal(err)
@@ -111,10 +109,13 @@ func TestRowsUnderOlderSpellings(t *testing.T) {
 	if _, err := pagestorage.Set(dir, "k", strp("1"), "page", e.s.o.Log); err != nil {
 		t.Fatal(err)
 	}
+	if err := pagestorage.WriteAtomic(filepath.Join(dir, artifactFile), []byte(`{"id":"OLD","manual":true}`)); err != nil {
+		t.Fatal(err)
+	}
 
 	a := e.access(board)
-	if a.Path != board || !a.Owns("t-b") || !a.Trusted {
-		t.Fatalf("older rows: %+v; want t-b's, trusted (the newest answer), keyed %s", a, board)
+	if a.Path != board || !a.Owns("t-b") || !a.Trusted || a.ArtifactID != "OLD" {
+		t.Fatalf("older rows: %+v; want t-b's, trusted by the older record, keyed %s", a, board)
 	}
 	e.gone["t-b"] = true
 	if got, err := e.s.Storage(ctx, board); err != nil || got["k"] != "1" {
@@ -137,12 +138,16 @@ func TestRowsUnderOlderSpellings(t *testing.T) {
 			t.Errorf("trusted under %q after the revoke", p)
 		}
 	}
-	// A row of another file that only looks alike is not this page's.
+	// The record of another file that only looks alike is not this page's.
 	other := real(t, e.file(e.home, "Other.html"))
-	if _, err := e.db.Exec(`INSERT INTO page_consent (path, allowed, updated_at) VALUES (?, 1, 99999)`, filepath.Join(real(t, e.home), "other.htm")); err != nil {
+	alike := filepath.Join(real(t, e.home), "other.htm")
+	alikeDir := e.s.storageDir(alike)
+	if err := os.MkdirAll(alikeDir, 0o700); err != nil {
 		t.Fatal(err)
 	}
+	e.put(filepath.Join(alikeDir, pathFile), alike)
+	e.put(filepath.Join(alikeDir, artifactFile), `{"id":"ALIKE","manual":true}`)
 	if e.access(other).Trusted {
-		t.Errorf("a look-alike row of no file answered for %s", other)
+		t.Errorf("a look-alike record of no file answered for %s", other)
 	}
 }

@@ -84,3 +84,29 @@ func TestSpawnChildContext(t *testing.T) {
 		}
 	}
 }
+
+// On a home from before 1.0.0 the artifacts folder has a link with its old name, which threads
+// from before were told: Claude gets it as a folder too, so that a path through it is allowed.
+// A home without it gets the folder alone.
+func TestSpawnPagesLink(t *testing.T) {
+	t.Parallel()
+	for _, linked := range []bool{true, false} {
+		home := t.TempDir()
+		artifacts, link := filepath.Join(home, "artifacts"), filepath.Join(home, "pages")
+		if linked {
+			if err := os.Symlink("artifacts", link); err != nil {
+				t.Fatal(err)
+			}
+		}
+		e := newEnv(t, func(o *Options) { o.PagesRoot, o.PagesLink = artifacts, link })
+		s := e.connected(CreateOptions{})
+		got := addDirs(e.spec(s.ID).Argv)
+		want := []string{artifacts}
+		if linked {
+			want = append(want, link)
+		}
+		if i := slices.Index(got, artifacts); i < 0 || !slices.Equal(got[i:i+len(want)], want) || !linked && slices.Contains(got, link) {
+			t.Errorf("linked %v: --add-dir %q, want %q", linked, got, want)
+		}
+	}
+}

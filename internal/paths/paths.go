@@ -44,8 +44,9 @@ const (
 // thread's agent belongs to that thread (a tab linked to it).
 const EnvThread = "CODE_FOUNDRY_THREAD"
 
-// EnvPages is the directory a thread's claude writes the pages it shows in (Pages/<id>),
-// set in every Claude process the daemon spawns for a thread.
+// EnvPages is the directory a thread's claude makes its artifacts in (Artifacts/<id>), set in
+// every Claude process the daemon spawns for a thread. Its name is from before the folder was
+// the artifacts folder, and stays: pages and skills that threads wrote name it.
 const EnvPages = "CODE_FOUNDRY_PAGES"
 
 // Every action run (internal/store/action) gets these: the project's main checkout and
@@ -176,16 +177,22 @@ func (p Paths) Output() string { return filepath.Join(p.home, "output") }
 // id>, each run's TMPDIR, removed with its history entry.
 func (p Paths) Search() string { return filepath.Join(p.home, "search") }
 
-// Pages is the artifacts folder: one directory per thread, named by its id, where that thread
+// Artifacts is the artifacts folder: one directory per thread, named by its id, where that thread
 // makes new pages, documents and images (EnvPages). Every thread may write in all of it
 // (--add-dir, internal/store/thread childcontext.go), since the artifact it links can be one that
 // another made. A directory goes with its thread unless an artifact in it stays
 // (internal/store/artifact folders.go). The preview route may serve it (internal/preview
 // floor.go), unlike the rest of the config home.
-func (p Paths) Pages() string { return filepath.Join(p.home, "pages") }
+func (p Paths) Artifacts() string { return filepath.Join(p.home, "artifacts") }
+
+// PagesLink is the artifacts folder's name before 1.0.0, which the update left as a link to it
+// (internal/upgrade artifacts.go): conversations, threads' sessions, layouts and pages from before
+// name files by it. Only a home from before has it. The stores key files by the path with links
+// resolved, so it leads to the same records; what compares paths by their names takes it too.
+func (p Paths) PagesLink() string { return filepath.Join(p.home, "pages") }
 
 // ArtifactVersions holds the versions of artifacts: <id>/<number>/<position>/<name>, read-only
-// (internal/store/artifact versions.go). Not under Pages, where every thread may write: no thread
+// (internal/store/artifact versions.go). Not under Artifacts, where every thread may write: no thread
 // is given this folder, and the preview route does not serve it.
 func (p Paths) ArtifactVersions() string { return filepath.Join(p.home, "artifact-versions") }
 
@@ -197,7 +204,7 @@ func (p Paths) PageStorage() string { return filepath.Join(p.home, "page-storage
 // PageFileStorage holds what each page keeps through cf.storage, whichever thread it acts
 // for, one directory per page file, named by a hash of its path (internal/store/page).
 // Removed when the page's file has been gone 30 days (at the daemon's start), or with the
-// thread whose pages directory held it. Not under Pages: the preview route serves that, and
+// thread whose pages directory held it. Not under Artifacts: the preview route serves that, and
 // a page's stored values (an API token) are not a page's to fetch as a file.
 func (p Paths) PageFileStorage() string { return filepath.Join(p.home, "page-file-storage") }
 

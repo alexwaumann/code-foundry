@@ -284,15 +284,22 @@ artifact's record, found by its id:
 | `artifact.delete` | after the user agrees: the record, its versions, and its files in the artifacts folder. A file in a checkout stays |
 | `thread.artifact.link` | links one to a thread, or takes it off, as `thread.pr.link` does |
 
-**The move (settled).** Once, when the first 1.0.0 daemon starts:
+**The move (built: the step `artifacts-folder` in `internal/upgrade`).** Once, when the first 1.0.0 daemon starts:
 
 1. `~/.code-foundry/pages` is renamed to `~/.code-foundry/artifacts`. Its folders per thread stay as they are. From
    then on, a folder's name says only where a file was made. A link with the old name stays, since old replies, and what Claude remembers of a conversation, name the old paths. The daemon
    follows links already, so there is still one place and one record.
-2. Trust, owners, stored data and Keychain items, which are found by a page's path today, are written to its record.
-3. The database and the records are copied first, and a failure leaves everything as it was, for the next start.
+2. Trust, owners and stored data, which are found by a page's path, go to its new path: a page's folder in
+   `page-file-storage` is renamed after it, and the rows that name it get the new path. What older versions kept apart
+   from the trust record (the user's answers, an agent's write) is written into it first, and nothing reads them after.
+   Keychain items are never touched: a folder that moves keeps the name they were saved under. Finding all of it by
+   the artifact's id instead of by the path is left for later: every old path leads to the new one through the link,
+   so nothing is lost by a path in the meantime.
+3. The database and the storage folders are copied first, and a failure leaves everything as it was, for the next start.
+   What was in the way of the new name, such as a folder `artifacts` that the user made, is kept under another name.
 
-A page in a checkout stays there, because it is part of the user's repository. It gets a record all the same.
+A page in a checkout stays there, because it is part of the user's repository. It gets a record all the same: not
+from the move, but when a thread attaches it, as today.
 
 A page opened outside Code Foundry should look the same. Today its styles come from the daemon, so as a plain file it has
 none. It opens in the browser through the daemon, and is exported as one file with the styles in it.
@@ -344,7 +351,7 @@ version straight to 1.0.0 keeps their threads, projects and settings, and loses 
 | Settings steps that 0.29.0 has done: keeping Tabs on an old home, two resets | about 500 | Being removed |
 | The window's ways around an older daemon, in about 35 places | | Being removed: one check. If the versions differ, the window says so with Restart now |
 | The way back to a build from before 0.22 (`LayoutWayBack`) | about 100, and its SQL | Being removed |
-| Trust worked out from the answers of older versions (`olderTrust`) | | With the move of the pages, which needs it a last time |
+| Trust worked out from the answers of older versions (`olderTrust`) | | Done: the move writes it into the records |
 
 **What has to stay, since removing it would cost a user something of theirs:**
 

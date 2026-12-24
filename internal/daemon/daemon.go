@@ -252,7 +252,7 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 	pages, err := page.New(ctx, page.Options{
 		Services:    pageFetch,
 		Credentials: plugin.Keychain{Service: pluginKeychainService(p) + "-artifact"}, CredentialMaxBytes: plugin.MaxSecretBytes,
-		DB: st.db, Home: st.home, PagesRoot: p.Pages(), StorageRoot: p.PageFileStorage(), Guarded: grants.Guarded,
+		DB: st.db, Home: st.home, PagesRoot: p.Artifacts(), StorageRoot: p.PageFileStorage(), Guarded: grants.Guarded,
 		ThreadExists: func(id string) bool { _, ok := st.thread.Snapshot().Thread(id); return ok },
 		Log:          log.With("store", "page"), Bus: events,
 	})
@@ -296,7 +296,7 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 		artifacts.Opened(ctx, threadID, path, artifact.ByUser)
 	}
 	pageLinks := preview.NewPageLinks(pageFiles, "http://"+tcpLn.Addr().String(), log.With("component", "page-files"))
-	healthAPI := api.NewHealth(started, opts.Version, skills.WelcomePath(p.Pages()))
+	healthAPI := api.NewHealth(started, opts.Version, skills.WelcomePath(p.Artifacts()))
 	notificationAPI, skillAPI := api.NewNotification(st.notification), api.NewSkill(st.skills)
 	shipped := shippedSkills(log, p.Claude())
 	var pluginReads pageop.Plugins // set below: the plugin store takes the providers that read it
@@ -434,7 +434,7 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 		Artifacts:          artifacts,
 		Attach:             threadAPI,
 		PageCheck:          pageAPI,
-		PagesRoot:          p.Pages(),
+		PagesRoot:          p.Artifacts(),
 		PageInBrowser:      pageInBrowser(filesystemAPI, st.desktop),
 		PageExport:         pageExporter(filesystemAPI, pagesHandler(newPageRoutes(grants, liveTheme, log), grantHost(grants, liveTheme, log))),
 		TakesSelfContained: pages.TakesSelfContained,
@@ -480,11 +480,11 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 		Day: devTidyDay(log, opts.Dev),
 	})()
 	commandAPI := api.NewCommand(commands).WithPages(pages, st.home)
-	installSkills(ctx, log.With("component", "skills"), p.Claude(), p.Pages(), opts.Version, commandAPI, settingsAPI, st.settings)
+	installSkills(ctx, log.With("component", "skills"), p.Claude(), p.Artifacts(), opts.Version, commandAPI, settingsAPI, st.settings)
 	// The install carried the plugins' skills over; one whose name a skill of this build
 	// takes now is reported on its plugin.
 	plugins.SyncSkills()
-	placeWelcome(ctx, log.With("component", "skills"), p.Pages(), pages)
+	placeWelcome(ctx, log.With("component", "skills"), p.Artifacts(), pages)
 	routes := []api.Route{
 		healthAPI.Route(),
 		commandAPI.Route(),

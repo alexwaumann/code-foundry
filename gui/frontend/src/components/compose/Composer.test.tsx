@@ -18,7 +18,7 @@ vi.mock("@/api/command", async (orig) => ({ ...(await orig<typeof import("@/api/
 vi.mock("@/api/project", async (orig) => ({ ...(await orig<typeof import("@/api/project")>()), listRefs: () => new Promise(() => undefined) }));
 vi.mock("@/api/filesystem", async (orig) => ({ ...(await orig<typeof import("@/api/filesystem")>()), listSkills: () => new Promise(() => undefined) }));
 // The daemon's placed welcome page (HealthService.Version).
-const PAGE = "/Users/me/.code-foundry/pages/welcome.html";
+const PAGE = "/Users/me/.code-foundry/artifacts/welcome.html";
 vi.mock("@/api/health", async (orig) => ({ ...(await orig<typeof import("@/api/health")>()), welcomePage: () => Promise.resolve(PAGE) }));
 
 const project = (id: string): ProjectView => ({
@@ -95,7 +95,7 @@ describe("the first-run welcome", () => {
 
   it("the exact prompt, naming the placed page", () => {
     expect(welcomePrompt(PAGE)).toBe(
-      "I just installed Code Foundry and have no projects yet. This is the welcome tutorial: open the page /Users/me/.code-foundry/pages/welcome.html in a tab beside this conversation and walk me through it.",
+      "I just installed Code Foundry and have no projects yet. This is the welcome tutorial: open the page /Users/me/.code-foundry/artifacts/welcome.html in a tab beside this conversation and walk me through it.",
     );
   });
 

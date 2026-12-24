@@ -298,7 +298,7 @@ func TestStartStopsWhenFilesCannotBePutBack(t *testing.T) {
 	h := oldHome(t)
 	h.write("pages/a.html", "page")
 	err := h.start(Step{To: "1.0.0", Name: "a", Does: "Changes files", Run: func(ctx context.Context, h *Home) error {
-		if err := h.Backup(ctx, h.Paths.Pages()); err != nil {
+		if err := h.Backup(ctx, h.Paths.PagesLink()); err != nil {
 			return err
 		}
 		if err := os.RemoveAll(filepath.Join(h.Paths.Upgrades(), "backups")); err != nil {
@@ -306,7 +306,7 @@ func TestStartStopsWhenFilesCannotBePutBack(t *testing.T) {
 		}
 		return errors.New("no luck")
 	}})
-	if !errors.Is(err, errNotPutBack) || !strings.Contains(err.Error(), h.Pages()) {
+	if !errors.Is(err, errNotPutBack) || !strings.Contains(err.Error(), h.PagesLink()) {
 		t.Errorf("err %v; want one that names the folder", err)
 	}
 }

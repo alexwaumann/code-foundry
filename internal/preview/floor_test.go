@@ -37,8 +37,9 @@ func TestFloor(t *testing.T) {
 		{"config home worktree", f, h(".code-foundry/worktrees/app/wt"), false, true},
 		{"config home worktrees folder", f, h(".code-foundry/worktrees"), false, true},
 		{"config home project", f, h(".code-foundry/projects/app"), false, true},
-		{"a thread's pages", f, h(".code-foundry/pages/s-1"), false, true},
-		{"a thread's page", f, h(".code-foundry/pages/s-1/form.html"), false, true},
+		{"a thread's artifacts", f, h(".code-foundry/artifacts/s-1"), false, true},
+		{"a thread's page", f, h(".code-foundry/artifacts/s-1/form.html"), false, true},
+		{"a thread's page by the folder's old name", f, h(".code-foundry/pages/s-1/form.html"), false, true},
 		{"a thread's TMPDIR", f, h(".code-foundry/tmp/s-1"), true, false},
 		{"ssh", f, h(".ssh"), true, false},
 		{"ssh key", f, h(".ssh/id_ed25519"), true, false},
@@ -152,6 +153,7 @@ func TestFloorInConfigHomeOpenRoots(t *testing.T) {
 		{"worktrees, missing", h(".code-foundry/worktrees"), true, false},
 		{"worktrees, another case", h(".code-foundry/WORKTREES"), true, false},
 		{"projects, another case", h(".code-foundry/Projects"), true, false},
+		{"artifacts, missing", h(".code-foundry/artifacts"), true, false},
 		{"pages, missing", h(".code-foundry/pages"), true, false},
 		{"below missing projects", h(".code-foundry/projects/app/main.go"), false, false},
 		{"below missing worktrees", h(".code-foundry/worktrees/app/main.go"), false, false},
@@ -384,5 +386,38 @@ func TestFloorTempRootMarker(t *testing.T) {
 	}
 	if !isGuarded(t, f, at("private/tmp/cfg/db.sqlite")) {
 		t.Error("Guarded(cfg/db.sqlite) = false, want true")
+	}
+}
+
+// On a home from before 1.0.0 the artifacts folder has a link with its old name: a page is read by
+// either name, and the rest of the config home by neither.
+func TestFloorPagesLink(t *testing.T) {
+	home, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := func(rel string) string { return filepath.Join(home, rel) }
+	write(t, h(".code-foundry/daemon.token"), "x")
+	write(t, h(".code-foundry/artifacts/s-1/form.html"), "x")
+	if err := os.Symlink("artifacts", h(".code-foundry/pages")); err != nil {
+		t.Fatal(err)
+	}
+	f := NewFloor(home, paths.New(h(".code-foundry")))
+	for _, tc := range []struct {
+		p       string
+		guarded bool
+	}{
+		{h(".code-foundry/artifacts/s-1/form.html"), false},
+		{h(".code-foundry/pages/s-1/form.html"), false},
+		{h(".code-foundry/pages"), false},
+		{h(".code-foundry/daemon.token"), true},
+		{h(".code-foundry/pages/../daemon.token"), true},
+	} {
+		if got := isGuarded(t, f, filepath.Clean(tc.p)); got != tc.guarded {
+			t.Errorf("Guarded(%s) = %v, want %v", tc.p, got, tc.guarded)
+		}
+	}
+	if !f.InConfigHome(h(".code-foundry/pages/s-1/form.html")) {
+		t.Error("a page by the old name is no checkout, to write")
 	}
 }
