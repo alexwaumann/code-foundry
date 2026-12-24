@@ -386,7 +386,7 @@ Ember is then on for everybody.
 | One-time code | #1430, #1432, #1434. Steps have their place: `internal/upgrade` (#1436) | `olderTrust`, with the move of the pages |
 | Unused RPCs | 264 to 179 (#1433, #1439) | The threads' 50: branch `refactor/thread-commands-without-rpcs`, written, with `scripts/wip-compare/README.md` on what is left |
 | Names | Keys and rows with arguments, the table of old names, and the guide for each area (#1437) | Window: branch `refactor/window-names`, with what is left in its commit message. Then Work, Code, GitHub, Artifacts and plugins, App |
-| Requests | Nothing on main | Branch `feat/request-queue-commands`: the daemon's half of the first pull request works in tests. The card, the mock, terminal reads, output files, the rest of the 20 actions, and a try with real threads. Its migration becomes 0077 |
+| Requests | Command lines and actions (#1444). Terminal reads and output files (#1447) | Plugin and skill installs, and Code Foundry's own folder: #1451. Then the settings that name a program, the permission modes, and what speaks for the user. The daemon's socket takes a caller without a token for the user, also from inside a thread |
 | Artifacts | Record, links and actions (#1438). Versions, saving, deleting, export and the browser: branch `feat/artifact-versions` | The move of the pages, the tag in the composer: designed in a comment on #1438. Then the UI |
 | Dialogs | | On hold |
 

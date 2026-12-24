@@ -86,6 +86,13 @@ origin and streams would use them up. The pages listener serves files and no API
   would get past its sandbox (a command line to run, an action to save) does not run: it waits for
   the user's yes as a request (`internal/store/request`), and the thread is woken with how it went.
   Claude's init message says whether a thread is sandboxed; until it does, the daemon takes it to be.
+- A sandboxed thread reads by itself only the terminals of the commands that the user allowed it.
+  The others hold what the user typed and saw, so a read of one asks, by every way to it: `data.read`
+  asks, and a watch or a page of the thread's is refused what it would have to ask for
+  (`request/reads.go`). An agent's event stream has no command lines.
+- What a thread is told the end of, it has whole in `<home>/output/<thread>/`: a command's output,
+  written as it prints, and a terminal it read. Only the daemon writes there, and a sandbox lets the
+  thread read it. A thread keeps 100 MB, the oldest going first, until it is archived.
 - A thread uses loopback because a sandbox can keep it from the socket.
 - A page has no token. It sends messages to the frontend, which knows from where they come which page
   asks. The API also refuses the origin of the pages listener, so a page that got hold of a
